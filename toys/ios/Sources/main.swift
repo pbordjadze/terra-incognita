@@ -36,27 +36,14 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     let caption = UILabel()
     let captionGlass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
     var captionText: String?
-    lazy var infoElement = InfoElement(accessibilityContainer: self)
     /// The toy's own buttons (toy_buttons: Terra's lights), kept by label so VoiceOver's focus stays put.
     var buttonElements: [String: ButtonElement] = [:]
-    /// The sheet (toy-kit's info.rs: the one mark's), in the system's text on a dark glass over the live
-    /// scene, above the mark: the toy's few rules (and, if it gives one, a dimmer note); under them the rules
-    /// as switches, a row each (switches.rs: they stay as the reader leaves them); under a hairline, its
-    /// buttons ("Show me", "Where this comes from", which takes the sheet's place). A tap off the sheet closes
-    /// it (the kit's), a tap on it does nothing but its controls; it scrolls if the reader's text size needs.
-    /// A toy may hang it from the top instead (`toy_card_at_top`, asked as it opens).
-    /// tools/kit/shell_text.py draws the same for the Linux check's screenshots: change both together.
-    let rules = PanelGlass(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
-    let rulesScroll = UIScrollView()
-    let rulesLabel = UILabel()
-    var rulesText: String?
-    var cardTop = false
-    var switchCells: [(UILabel, UISwitch)] = []
-    var switchesText: String?
-    let hairline = UIView()
-    var moreButtons: [UIButton] = []
-    var moreText: String?
-    /// Words the toy places itself (toy_label: Terra's postcard), in the system's text in the toy's box.
+    /// The frame's own controls (Controls.swift) and the system sheet while it shows (Sheet.swift).
+    let backButton = GlassButton(symbol: "chevron.backward", label: "Back")
+    let infoButton = GlassButton(symbol: "info", label: "About this toy")
+    let edgePan = UIScreenEdgePanGestureRecognizer()
+    var sheet: ToySheet?
+
     let label = UILabel()
     var labelNow: Chrome.Label?
     /// (TOY_OPEN=rules, origins, switches or info, or several with commas, set by tools/toys/sim_launch.sh: opens
@@ -99,24 +86,11 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         title.isUserInteractionEnabled = false
         title.alpha = 0
         addSubview(title)
-        rules.layer.cornerRadius = 16
-        rules.layer.cornerCurve = .continuous
-        rules.clipsToBounds = true
-        // (a dark tint on the glass, so it stays dark over paper as over night)
-        rules.contentView.backgroundColor = UIColor(white: 0.06, alpha: 0.62)
-        rules.alpha = 0
-        rules.isHidden = true
-        rulesLabel.numberOfLines = 0
-        rulesLabel.isAccessibilityElement = true
-        rulesScroll.addSubview(rulesLabel)
-        hairline.backgroundColor = UIColor(white: 1, alpha: 0.16)
-        rulesScroll.addSubview(hairline)
-        rules.contentView.addSubview(rulesScroll)
-        addSubview(rules)
         label.numberOfLines = 0
         label.isUserInteractionEnabled = false
         label.alpha = 0
         addSubview(label)
+        makeControls()
         let env = ProcessInfo.processInfo.environment
         if let what = env["TOY_OPEN"] {
             let first = CACurrentMediaTime() + (Double(env["TOY_OPEN_AFTER"] ?? "") ?? 8), every = Double(env["TOY_OPEN_EVERY"] ?? "") ?? 6
@@ -145,6 +119,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         log.withCString { toy_set_log($0) }
         shell = assets.withCString { toy_new(Unmanaged.passUnretained(metal).toOpaque(), w, h, Double(metal.contentsScale), $0) }
         guard let shell else { NSLog("toy: the library did not start"); return }
+        // the mark and the way back are this frame's own controls: the kit draws neither
+        tell(["frame": ["native_chrome": true]])
         toy_set_reduce_motion(shell, UIAccessibility.isReduceMotionEnabled)
         toy_set_night(shell, traitCollection.userInterfaceStyle == .dark)
         let store = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("toy.json").path
@@ -295,8 +271,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
             metal.drawableSize = CGSize(width: CGFloat(w), height: CGFloat(h))
             toy_resize(shell, w, h, Double(metal.contentsScale))
         }
-        if rulesText != nil { layoutRules() }
         layoutTitle()
+        layoutControls()
     }
 
     @objc func tick(_ link: CADisplayLink) {
@@ -320,12 +296,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         chrome = c
         showTitle(c.title)
         showCaption(c.caption)
-        let rules = c.sheet.flatMap { $0.page == "rules" ? $0 : nil }
-        let switches = rules.flatMap { r in
-            r.switches.isEmpty ? nil : r.switches.map { "\($0.label)\t\($0.on ? 1 : 0)\n" }.joined()
-        }
-        let more = rules.map { r in (r.demo ? "demo\n" : "") + (r.origins ? "origins\n" : "") }
-        showRules(c.sheet.map(ToyView.sheetText), switches, more)
+        showControls(c)
+        showSheet(c.sheet, about: c.about)
         showLabel(c.label)
         if senses != c.senses { startMotion() }
     }
@@ -363,156 +335,10 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         label.alpha = l.alpha
     }
 
-    /// The switches (lines of label, a tab, 1 or 0) under the rules, made or updated.
-    func setSwitches(_ text: String?, animated: Bool) {
-        let rows = (text ?? "").split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false) }.filter { $0.count == 2 }
-        if rows.count != switchCells.count {
-            for (label, toggle) in switchCells { label.removeFromSuperview(); toggle.removeFromSuperview() }
-            switchCells = (0..<rows.count).map { i in
-                let label = UILabel()
-                label.font = UIFont.preferredFont(forTextStyle: .callout)
-                label.adjustsFontForContentSizeCategory = true
-                label.numberOfLines = 1
-                label.textColor = .white
-                label.isAccessibilityElement = false
-                let toggle = UISwitch()
-                toggle.tag = i
-                toggle.addTarget(self, action: #selector(switchChanged(_:)), for: .valueChanged)
-                rulesScroll.addSubview(label)
-                rulesScroll.addSubview(toggle)
-                return (label, toggle)
-            }
-        }
-        for (i, row) in rows.enumerated() {
-            let (label, toggle) = switchCells[i]
-            let on = row[1] == "1"
-            label.text = String(row[0])
-            label.alpha = on ? 0.95 : 0.55
-            toggle.accessibilityLabel = label.text
-            if toggle.isOn != on { toggle.setOn(on, animated: animated) }
-        }
-    }
-
-    @objc func switchChanged(_ toggle: UISwitch) {
-        tell(["switch": ["i": toggle.tag, "on": toggle.isOn] as [String: Any]])
-    }
-
-    /// The sheet's buttons ("demo", "origins", a line each), made or updated.
-    func setMore(_ text: String?) {
-        guard text != moreText else { return }
-        moreText = text
-        for b in moreButtons { b.removeFromSuperview() }
-        let titles = ["demo": "Show me", "origins": "Where this comes from"]
-        moreButtons = (text ?? "").split(separator: "\n").compactMap { what in
-            guard let title = titles[String(what)] else { return nil }
-            let b = UIButton(type: .system)
-            b.setTitle(title, for: .normal)
-            b.titleLabel?.font = UIFont.preferredFont(forTextStyle: .callout)
-            b.titleLabel?.adjustsFontForContentSizeCategory = true
-            b.tintColor = UIColor(red: 0.49, green: 0.75, blue: 1.0, alpha: 1)
-            b.accessibilityIdentifier = String(what)
-            b.addTarget(self, action: #selector(morePressed(_:)), for: .touchUpInside)
-            rulesScroll.addSubview(b)
-            return b
-        }
-        hairline.isHidden = moreButtons.isEmpty
-    }
-
-    @objc func morePressed(_ b: UIButton) {
-        if b.accessibilityIdentifier == "demo" { tell(["demo": ["t": CACurrentMediaTime()]]) } else { tell("origins") }
-    }
-
-    /// The sheet: the rules (or the origins in their place), the switches and the buttons; nil hides it.
-    func showRules(_ text: String?, _ switches: String?, _ more: String?) {
-        let opening = rulesText == nil
-        let changed = text != rulesText || switches != switchesText || more != moreText
-        guard changed else { return }
-        let textChanged = text != rulesText
-        rulesText = text
-        switchesText = text == nil ? nil : switches
-        guard let text else {
-            setMore(nil)
-            UIView.animate(withDuration: 0.3, animations: { self.rules.alpha = 0 }, completion: { _ in
-                if self.rulesText == nil { self.rules.isHidden = true }
-            })
-            UIAccessibility.post(notification: .layoutChanged, argument: nil)
-            return
-        }
-        setSwitches(switchesText, animated: !opening)
-        setMore(more)
-        if textChanged {
-            let parts = text.components(separatedBy: "\n\n")
-            let body = UIFont.preferredFont(forTextStyle: .callout), note = UIFont.preferredFont(forTextStyle: .footnote)
-            let lines = NSMutableParagraphStyle()
-            lines.paragraphSpacing = 7
-            let noteStyle = NSMutableParagraphStyle()
-            noteStyle.paragraphSpacingBefore = 6
-            let bodyAttributes: [NSAttributedString.Key: Any] = [.font: body, .foregroundColor: UIColor(white: 1, alpha: 0.95), .paragraphStyle: lines]
-            let s = NSMutableAttributedString(string: parts[0], attributes: bodyAttributes)
-            if parts.count > 1, !parts[1...].joined().isEmpty {
-                let noteAttributes: [NSAttributedString.Key: Any] = [.font: note, .foregroundColor: UIColor(white: 1, alpha: 0.64), .paragraphStyle: noteStyle]
-                s.append(NSAttributedString(string: "\n" + parts[1...].joined(separator: "\n"), attributes: noteAttributes))
-            }
-            rulesLabel.attributedText = s
-            rulesLabel.accessibilityLabel = parts.joined(separator: ". ")
-            rulesLabel.isHidden = text.isEmpty
-        }
-        if opening { cardTop = chrome?.sheet?.top ?? false }
-        layoutRules()
-        guard opening else { return }
-        rules.isHidden = false
-        UIView.animate(withDuration: 0.25) { self.rules.alpha = 1 }
-        var first: UIView? = rulesLabel
-        if text.isEmpty {
-            first = (switchCells.first?.1 as UIView?) ?? (moreButtons.first as UIView?)
-        }
-        UIAccessibility.post(notification: .screenChanged, argument: first)
-    }
-
-    /// The sheet's place: at most 480 points wide, centred, its foot 60 points above the screen's (clear of
-    /// the mark), as tall as it needs up to the safe area's top; or, for a toy that asks, hung 8 points below
-    /// the safe area's top. Inside: the text, then a row a switch (its label left, the switch right), then a
-    /// hairline and the buttons in a row.
-    func layoutRules() {
-        let w = min(bounds.width - 32, 480), pad = UIEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
-        let inner = w - pad.left - pad.right
-        let text = rulesLabel.isHidden ? .zero : rulesLabel.sizeThatFits(CGSize(width: inner, height: .greatestFiniteMagnitude))
-        rulesLabel.frame = CGRect(origin: .zero, size: CGSize(width: inner, height: text.height))
-        var y = text.height
-        if !switchCells.isEmpty {
-            y += text.height > 0 ? 6 : 0
-            let row = max(38, ceil(switchCells[0].0.font.lineHeight) + 16)
-            for (label, toggle) in switchCells {
-                toggle.center = CGPoint(x: inner - toggle.frame.width / 2, y: y + row / 2)
-                label.frame = CGRect(x: 0, y: y, width: inner - toggle.frame.width - 8, height: row)
-                y += row
-            }
-        }
-        if !moreButtons.isEmpty {
-            y += 6
-            hairline.frame = CGRect(x: 0, y: y, width: inner, height: 1 / max(contentScaleFactor, 1))
-            y += 6
-            var x: CGFloat = 0, rowH: CGFloat = 34
-            for b in moreButtons {
-                let size = b.sizeThatFits(CGSize(width: inner, height: 60))
-                if x > 0 && x + size.width > inner { x = 0; y += rowH }
-                rowH = max(34, size.height)
-                b.frame = CGRect(x: x, y: y, width: size.width, height: rowH)
-                x += size.width + 24
-            }
-            y += rowH
-        }
-        let foot = bounds.height - 60
-        let h = min(y + pad.top + pad.bottom, foot - safeAreaInsets.top - 8)
-        rules.frame = CGRect(x: (bounds.width - w) / 2, y: cardTop ? safeAreaInsets.top + 8 : foot - h, width: w, height: h)
-        rulesScroll.frame = rules.contentView.bounds.inset(by: pad)
-        rulesScroll.contentSize = CGSize(width: inner, height: y)
-    }
-
-    /// VoiceOver's two-finger scrub closes the sheet.
+    /// VoiceOver's two-finger scrub: the way back, or the demo stopped (the sheet answers its own).
     override func accessibilityPerformEscape() -> Bool {
-        guard rulesText != nil else { return false }
-        tell("close")
+        guard chrome?.back != nil || captionText != nil else { return false }
+        goBack()
         return true
     }
 
@@ -526,7 +352,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     }
 
     func layoutTitle() {
-        let w = min(bounds.width - 96, 420)
+        let w = min(bounds.width - 152, 420)
         title.frame = CGRect(x: (bounds.width - w) / 2, y: safeAreaInsets.top + 14, width: w, height: 24)
     }
 
@@ -626,11 +452,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         get {
             var out: [Any] = []
             guard shell != nil, let chrome else { return [] }
-            if rulesText != nil {
-                if !rulesLabel.isHidden { out.append(rulesLabel) }
-                out.append(contentsOf: switchCells.map { $0.1 })
-                out.append(contentsOf: moreButtons)
-            }
+            if !backButton.isHidden { out.append(backButton) }
             if titleText != nil { title.isAccessibilityElement = true; out.append(title) }
             if label.isAccessibilityElement { out.append(label) }
             for (i, b) in chrome.buttons.enumerated() where b.at.count == 2 {
@@ -641,10 +463,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
                 e.accessibilityFrameInContainerSpace = CGRect(x: b.at[0] - 22, y: b.at[1] - 22, width: 44, height: 44)
                 out.append(e)
             }
-            if let at = chrome.mark.at, at.count == 2 {
-                infoElement.accessibilityFrameInContainerSpace = CGRect(x: at[0] - 22, y: at[1] - 22, width: 44, height: 44)
-                out.append(infoElement)
-            }
+            if !infoButton.isHidden { out.append(infoButton) }
             return out
         }
         set {}
@@ -676,19 +495,6 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { send(touches, 3) }
 }
 
-final class InfoElement: UIAccessibilityElement {
-    override init(accessibilityContainer container: Any) {
-        super.init(accessibilityContainer: container)
-        accessibilityLabel = "About this toy"
-        accessibilityTraits = .button
-    }
-    override func accessibilityActivate() -> Bool {
-        guard let view = accessibilityContainer as? ToyView else { return false }
-        view.tell(["mark": ["t": CACurrentMediaTime()]])
-        return true
-    }
-}
-
 /// One of the toy's own buttons (toy_buttons), pressed by its index in this frame's list.
 final class ButtonElement: UIAccessibilityElement {
     var index = 0
@@ -702,14 +508,6 @@ final class ButtonElement: UIAccessibilityElement {
         UIAccessibility.post(notification: .layoutChanged, argument: nil)
         return true
     }
-}
-
-/// The sheet's glass: it keeps the touches that land on it (between its switches) from the scene below.
-final class PanelGlass: UIVisualEffectView {
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {}
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {}
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {}
 }
 
 final class ToyController: UIViewController {

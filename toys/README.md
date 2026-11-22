@@ -80,7 +80,9 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     gesture (strokes, played as real touches under a ghost fingertip) and one short line (under ten words:
     what it is and the gesture); the shell sets the line on a small dark glass. The demo opens by itself a
     second into a toy's first visit (`info::First`; in Terra, each toy's first opening since launch).
-    A toy with `rules()` makes the mark open one sheet instead (the shell's, light on the live scene): in two
+    A toy with `rules()` makes the mark open one sheet instead (the frame's own: on an iPhone the system's
+    sheet, its fitted height undimmed so the toy stays live above it, and the mark an info button at the top
+    right, with a back button and the edge's swipe for the way back): in two
     to four short lines (about fifty words), the rules the real thing follows (the starlings' seven
     nearest, a wave faster in deeper water) and how a finger joins in; under them each rule of
     `switches()` as a line with its switch; then "Show me" (the demo again) and, for a toy with

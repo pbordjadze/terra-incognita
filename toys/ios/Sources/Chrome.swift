@@ -109,13 +109,4 @@ extension ToyView {
         guard let shell else { return }
         "\"\(word)\"".withCString { toy_send(shell, $0) }
     }
-
-    /// The sheet's text as the glass shows it: the lines, then a blank line and the dimmer notes (the toy's
-    /// own, then the style's credit).
-    static func sheetText(_ s: Chrome.Sheet) -> String {
-        var notes = s.note.isEmpty ? [] : [s.note]
-        if let c = s.style { notes.append(c.credit) }
-        let body = s.lines.joined(separator: "\n")
-        return notes.isEmpty ? body : body + "\n\n" + notes.joined(separator: "\n")
-    }
 }

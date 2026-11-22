@@ -1,0 +1,89 @@
+// The iPhone's own controls around the toy, where the kit drew its own before (toy-kit's chrome.rs, `In::Frame`
+// with native_chrome): a back button and the left edge's swipe for the chrome's way back (Terra: back to the
+// Earth), and an info button for the toy's mark, with an amber dot while a rule is switched off. Liquid Glass
+// where the system has it (iOS 26), a blurred disc before it. The sheet they open is Sheet.swift's.
+import UIKit
+
+/// A round glass button with an SF Symbol, 44 points across, and a dot it can show at its shoulder.
+final class GlassButton: UIButton {
+    let dot = UIView()
+
+    init(symbol: String, label: String) {
+        super.init(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        var c: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            c = .glass()
+        } else {
+            c = .filled()
+            let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+            c.background.customView = blur
+            c.baseForegroundColor = .white
+        }
+        c.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
+        c.cornerStyle = .capsule
+        c.contentInsets = .zero
+        configuration = c
+        accessibilityLabel = label
+        dot.backgroundColor = UIColor(red: 1.0, green: 0.72, blue: 0.2, alpha: 1)
+        dot.layer.cornerRadius = 4.5
+        dot.frame = CGRect(x: 33, y: 2, width: 9, height: 9)
+        dot.isUserInteractionEnabled = false
+        dot.isHidden = true
+        addSubview(dot)
+        alpha = 0
+        isHidden = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Shown or hidden, faded.
+    func show(_ on: Bool) {
+        guard on == isHidden else { return }
+        if on { isHidden = false }
+        UIView.animate(withDuration: 0.25, animations: { self.alpha = on ? 1 : 0 }, completion: { _ in
+            if self.alpha == 0 { self.isHidden = true }
+        })
+    }
+}
+
+extension ToyView {
+    /// The buttons and the edge's swipe, made once.
+    func makeControls() {
+        backButton.addAction(UIAction { [weak self] _ in self?.goBack() }, for: .touchUpInside)
+        infoButton.addAction(UIAction { [weak self] _ in self?.tell(["mark": ["t": CACurrentMediaTime()]]) }, for: .touchUpInside)
+        addSubview(backButton)
+        addSubview(infoButton)
+        edgePan.edges = .left
+        edgePan.addTarget(self, action: #selector(edgeSwiped(_:)))
+        edgePan.isEnabled = false
+        addGestureRecognizer(edgePan)
+    }
+
+    /// The controls as the chrome says: the back button while there is a way back, the info button while the
+    /// toy has a mark (its dot while a rule is off).
+    func showControls(_ c: Chrome) {
+        backButton.show(c.back != nil)
+        if let back = c.back { backButton.accessibilityLabel = back }
+        edgePan.isEnabled = c.back != nil || c.caption != nil
+        infoButton.show(c.mark.what != "none")
+        infoButton.dot.isHidden = !c.mark.off
+        infoButton.accessibilityLabel = c.mark.what == "demo" ? "Show me" : "About this toy"
+        infoButton.accessibilityValue = c.mark.off ? "A rule is off" : nil
+    }
+
+    /// In the safe area's top corners, 16 points in.
+    func layoutControls() {
+        let top = max(safeAreaInsets.top, 12) + 4
+        backButton.frame = CGRect(x: safeAreaInsets.left + 16, y: top, width: 44, height: 44)
+        infoButton.frame = CGRect(x: bounds.width - safeAreaInsets.right - 60, y: top, width: 44, height: 44)
+    }
+
+    /// The chrome's way back (with the sheet or the demo showing, the kit closes that first).
+    func goBack() {
+        tell(["back": ["t": CACurrentMediaTime()]])
+    }
+
+    @objc func edgeSwiped(_ g: UIScreenEdgePanGestureRecognizer) {
+        guard g.state == .ended else { return }
+        if g.translation(in: self).x > 60 || g.velocity(in: self).x > 400 { goBack() }
+    }
+}
