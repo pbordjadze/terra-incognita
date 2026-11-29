@@ -174,6 +174,9 @@ def main() -> None:
     hhmmss = issued.split(' at ')[1].split()[1]
     delay = round(float(hhmmss.split(':')[2]) - 29.73 + 60 * (int(hhmmss.split(':')[1]) - 30), 1)
     poly = next(f for f in alert['alerts'][0]['features'] if f['id'] == 'Polygon')['geometry']['coordinates'][0]
+    # the toy's shader takes exactly eight corners (a closed ring of nine points)
+    if len(poly) != 9 or poly[0] != poly[-1]:
+        raise SystemExit(f'the alert polygon has {len(poly)} points; the toy takes a closed ring of 9')
     h = heights(cache)
     land = np.clip(h, 0, None)
     r = blur(np.log1p(land / 40.0) / np.log1p(3000 / 40.0), 1.2)

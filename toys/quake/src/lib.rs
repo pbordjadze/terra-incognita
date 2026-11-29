@@ -139,14 +139,14 @@ impl Quake {
         for (q, got) in &mut self.running {
             let r = q.r(p);
             let (u, v) = quake::uv(data, p);
-            let strength = quake::pgv(sheet.at(u, v, 2)) * q.scale / quake::PGV_TOP;
+            let (seen, alone) = (quake::pgv(sheet.at(u, v, 2)), quake::pgv(sheet.at(u, v, 3)));
+            let strength = if self.on[0] { seen } else { alone } * q.scale / quake::PGV_TOP;
             if !got[0] && t - q.t0 > r / VP {
                 got[0] = true;
                 if self.on[1] && strength > 0.02 {
                     ctx.feel(Haptic::Tick);
                 }
             }
-            let (seen, alone) = (quake::pgv(sheet.at(u, v, 2)), quake::pgv(sheet.at(u, v, 3)));
             if !got[1] && t - q.t0 > r / VS + quake::delay(seen, alone, self.on[0]) {
                 got[1] = true;
                 ctx.feel(match strength {
@@ -274,6 +274,8 @@ impl Toy for Quake {
         let k = self.place_at([e.x, e.y]);
         self.spot = Some((k, self.t));
         ctx.haptic();
+        // the quake begins again from where you stand: the waves already out are put away, so none is felt twice
+        self.running.clear();
         self.begin(0);
     }
 
@@ -329,11 +331,13 @@ impl Toy for Quake {
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let (c, kpp) = self.view();
+        // where each place is drawn: lifted by its ground, as `place_at` undoes
+        let lift = DEPTH * SPACING_PT;
         let at = |lon: f64, lat: f64| {
             let k = quake::km(&self.data, lon, lat);
             [
                 self.size_pt[0] * 0.5 + (k[0] - c[0]) / kpp,
-                self.size_pt[1] * 0.5 - (k[1] - c[1]) / kpp,
+                self.size_pt[1] * 0.5 - (k[1] - c[1]) / kpp - self.signal(k) * lift,
             ]
         };
         vec![
@@ -378,7 +382,8 @@ impl Toy for Quake {
     fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
         if let Some(o) = self.on.get_mut(i) {
             *o = on;
-            // show the difference at once: the mainshock again
+            // show the difference at once: the mainshock again, alone
+            self.running.clear();
             self.begin(0);
         }
     }

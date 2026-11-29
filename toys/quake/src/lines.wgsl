@@ -106,7 +106,7 @@ fn quake(k: vec2<f32>, s: vec4<f32>) -> f32 {
   var v = clamp(0.7 * s.r + 0.3 * pow(s.g, 0.8), 0.0, 1.0);
   // a second camera keyed in: a small white disc where a finger stands
   let ds = length(k - u.spot.xy);
-  v += u.spot.z * 0.55 * (1.0 - smoothstep(0.4, 1.4, ds));
+  v = min(v + u.spot.z * 0.55 * (1.0 - smoothstep(0.4, 1.4, ds)), 1.0);
   // the alert: every phone where it went out lights at once (the city's lights, inside its polygon)
   var alert = 0.0;
   if (u.spot.w > 0.0 && alerted(k)) { alert = u.spot.w * pow(s.g, 1.5); }
