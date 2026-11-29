@@ -116,3 +116,15 @@ Maker's answer: taken: darkness grows with the slip face's height, so tall dunes
 ## Barchans in ink-wash · Round 3 · 2026-11-21 ET · build round 2 fixes · critic fresh
 First: the paper, the empty space and the seal's place are right; the ink is not | Weakest: a dashed outline round every dune (the tide line); straight streaks like a smudge tool; the slip face a small sharp pocket; mid-greys only; a timid seal | Change: no outline; strokes along the arc; the deepest ink a band along the lee curve; near-black accents and near-vanishing washes; a seal half again as large | Ship: no
 Maker's answer: taken: the tide line and the streaks removed; the back a clear pale wash with its own soft edge; the slip faces deeper toward near-black; the seal larger, stronger, its edges broken. Not taken: strokes following each crescent's arc (needs the dune's own geometry, a further pass) · Conductor: done, three rounds (the cap); checked by eye after the fixes (crescents read as pale washes with dark lee curves); brushwork along the arc carried to the owner
+
+## The Quake · Round 1 · 2026-11-28 ET · build 0a762af · critic fresh
+First: Rutt/Etra lines, beautiful at once; then rings out of the water | Weakest: a pebble in a pond, not LA: flat basin, no coast, uniform circles | Change: the city's shape in the lines, the shaking uneven across the basin | Couldn't judge: sound, the tap on a phone, the sheet | Ship: no
+Maker's answer: taken: the sea at a lower black level so the coast and Palos Verdes show, heights on a log scale, the S wave late on soft ground, finer halos, shorter text · Conductor: continue
+
+## The Quake · Round 2 · 2026-11-28 ET · build 32fc6a3 · critic fresh
+First: at rest finally a place (the bay, Palos Verdes); during the quake rings again | Weakest: shaking the same everywhere; soft ground on and off look alike | Change: the ground visibly bends the waves | Couldn't judge: sound, haptics | Ship: no
+Maker's answer: taken: the ground's share of the swing drawn whole, the delay up to 1.8 s, the shaking at 16 bits (its 8-bit steps had broken the lines), lines drawn as pieces between samples · Conductor: continue
+
+## The Quake · Round 3 · 2026-11-28 ET · build review fixes · critic fresh
+First: beautiful at once, the coast reads; then still a pond ripple, but one patch in the north rings on alone after the rest is still | Weakest: the outer wavefront stays a circle; soft ground shows as longer ringing and extra strands, not a dented front | Change: deform the front where the ground is soft | Couldn't judge: the sheet, sound by ear, the marker on a phone | Ship: no
+Maker's answer: partly: the alert's glow halved and shortened (it read as a panel). Not taken: bending the leading front, which would be untrue: the first arrivals come up through the crust, round; what soft ground does is slow, swell and prolong the shaking behind the front, which the toy draws. · Conductor: done (3 rounds); the rest goes to the owner's look

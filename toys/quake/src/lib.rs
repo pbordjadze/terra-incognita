@@ -124,7 +124,7 @@ impl Quake {
         if a < 0.0 {
             return 0.0;
         }
-        (a / 0.15).min(1.0) * (-a / 1.4).exp()
+        (a / 0.15).min(1.0) * (-a / 0.8).exp()
     }
 
     /// The listener: where the finger stands, else the screen's middle.

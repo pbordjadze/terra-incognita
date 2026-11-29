@@ -117,7 +117,7 @@ fn quake(k: vec2<f32>, s: vec4<f32>) -> f32 {
   let d = v * u.raster.w + swing * 2.6 * sp;
   // the beam: video brightness over the black level, and brighter where the line is shaking
   let land = smoothstep(0.0, 0.02, s.r);
-  let z = u.view.w * (0.35 + 0.65 * land) + v * 0.95 + min(abs(swing) * 1.6, 1.3) + alert * 0.9;
+  let z = u.view.w * (0.35 + 0.65 * land) + v * 0.95 + min(abs(swing) * 1.6, 1.3) + alert * 0.5;
   let r = d_range();
   let n = clamp((d - r.x) / (r.y - r.x), 0.0, 1.0) * 65535.0;
   let hi = floor(n / 256.0);
