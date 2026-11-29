@@ -21,8 +21,8 @@ fn halo(p: vec2<f32>, r: f32) -> f32 {
 // white, the lines thrown hardest a red
 fn key(l: f32) -> vec3<f32> {
   if (l < 0.16) { return vec3<f32>(0.10, 0.16, 0.62); }
-  if (l < 0.60) { return vec3<f32>(0.16, 0.86, 0.58); }
-  if (l < 0.85) { return vec3<f32>(1.00, 0.86, 0.52); }
+  if (l < 0.70) { return vec3<f32>(0.16, 0.86, 0.58); }
+  if (l < 1.10) { return vec3<f32>(1.00, 0.86, 0.52); }
   return vec3<f32>(1.00, 0.36, 0.24);
 }
 
@@ -32,13 +32,13 @@ fn key(l: f32) -> vec3<f32> {
   let core = at(p) * 0.6 + (at(p + vec2<f32>(1.0, 0.0)) + at(p - vec2<f32>(1.0, 0.0))) * 0.2;
   let near = halo(p, 2.2 * ppp);
   let far = halo(p, 6.5 * ppp);
-  var l = core + 0.22 * near + 0.10 * far;
+  var l = core + 0.20 * near + 0.05 * far;
   // the camera's own raster: 525 lines down the picture, faint
   let row = fc.y / u.screen.y * 525.0;
   l *= 0.9 + 0.1 * cos(row * 6.2831853);
   // the tube's grain, new each frame
   let g = hash(fc.xy + vec2<f32>(u.screen.w * 61.0, u.screen.w * 17.0)) - 0.5;
-  l = max(l + g * 0.035 * min(l * 4.0, 1.0), 0.0);
+  l = max(l + g * 0.02 * min(l * 4.0, 1.0), 0.0);
   // the level decides the key; how bright it is in its key follows the signal
   let c = key(l) * clamp(l * 2.2, 0.0, 1.0);
   // the edges of the camera's field fall off

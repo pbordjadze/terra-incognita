@@ -69,7 +69,7 @@ impl Quake {
         if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v) {
             return 0.0;
         }
-        (0.5 * self.sheet.at(u, v, 0) + 0.5 * self.sheet.at(u, v, 1).powf(0.8)).min(1.0)
+        (0.7 * self.sheet.at(u, v, 0) + 0.3 * self.sheet.at(u, v, 1).powf(0.8)).min(1.0)
     }
 
     /// The place under a point on the screen: the lines are lifted by the ground, so the place drawn at
@@ -146,7 +146,8 @@ impl Quake {
                     ctx.feel(Haptic::Tick);
                 }
             }
-            if !got[1] && t - q.t0 > r / VS {
+            let (seen, alone) = (quake::pgv(sheet.at(u, v, 2)), quake::pgv(sheet.at(u, v, 3)));
+            if !got[1] && t - q.t0 > r / VS + quake::delay(seen, alone, self.on[0]) {
                 got[1] = true;
                 ctx.feel(match strength {
                     s if s > 0.25 => Haptic::Thud,
@@ -357,9 +358,9 @@ impl Toy for Quake {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[
-                "A magnitude 5.0, 12.8 km under Santa Monica Bay, 9:30 AM, November 28, 2026.",
-                "Two waves leave at once: a quick jolt at 6 km a second, then the roll at 3.5. Count the seconds between them: each is about 8 km.",
-                "Each place swings as hard as the 26,916 people who reported it felt. Tap to stand there; shake for the aftershocks.",
+                "The magnitude 5.0 under Santa Monica Bay, 9:30 AM, November 28, 2026.",
+                "Two waves leave at once: a quick jolt, then the roll. Count the seconds between them: each is about 8 km.",
+                "Each place swings as hard as people there said it shook. Tap to stand somewhere; shake for aftershocks.",
             ],
             "",
         ))

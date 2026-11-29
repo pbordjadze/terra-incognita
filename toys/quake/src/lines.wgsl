@@ -55,13 +55,15 @@ fn quake(k: vec2<f32>, s: vec4<f32>) -> f32 {
   let coda = select(CODA, CODA * clamp(seen / alone, 0.6, 2.5), soft);
   // the wavefronts are never perfect circles: the crust's own small differences, a slow wobble of phase
   let wob = (vnoise(k * 0.2) - 0.5) * 1.2;
+  let delay = select(0.0, 0.8 * clamp(log(seen / alone), 0.0, 1.2), soft);
   var sum = 0.0;
   for (var i = 0; i < 4; i++) {
     let e = u.ev[i];
     if (e.x < 0.0) { continue; }
     let d = k - u.evp[i].xy;
     let r = sqrt(dot(d, d) + e.z * e.z);
-    let ts = e.x - r / VS;
+    // soft sediments are slow: the shaking arrives a little later where the ground amplified it
+    let ts = e.x - r / VS - delay;
     var w = 0.0;
     if (ts > 0.0) {
       w += smoothstep(0.0, 0.3, ts) * exp(-ts / coda) * sin(TAU * FS * ts + wob);
@@ -82,7 +84,7 @@ fn quake(k: vec2<f32>, s: vec4<f32>) -> f32 {
   let k = u.view.xy + vec2<f32>(x_px - u.screen.x * 0.5, u.screen.y * 0.5 - y_px) * u.view.z;
   let s = sheet_at(k);
   // the input camera's video: the ground's height and the city's lights, one signal
-  var v = clamp(0.5 * s.r + 0.5 * pow(s.g, 0.8), 0.0, 1.0);
+  var v = clamp(0.7 * s.r + 0.3 * pow(s.g, 0.8), 0.0, 1.0);
   // a second camera keyed in: a small white disc where a finger stands
   let ds = length(k - u.spot.xy);
   v += u.spot.z * 0.55 * (1.0 - smoothstep(0.4, 1.4, ds));
@@ -95,7 +97,8 @@ fn quake(k: vec2<f32>, s: vec4<f32>) -> f32 {
   let swing = sign(q) * pow(min(abs(q), 1.0), 0.6);
   let d = v * u.raster.w + swing * 2.6 * sp;
   // the beam: video brightness over the black level, and brighter where the line is shaking
-  let z = u.view.w + v * 0.95 + min(abs(swing) * 1.6, 1.3) + alert * 0.9;
+  let land = smoothstep(0.0, 0.02, s.r);
+  let z = u.view.w * (0.35 + 0.65 * land) + v * 0.95 + min(abs(swing) * 1.6, 1.3) + alert * 0.9;
   let r = d_range();
   let n = clamp((d - r.x) / (r.y - r.x), 0.0, 1.0) * 65535.0;
   let hi = floor(n / 256.0);

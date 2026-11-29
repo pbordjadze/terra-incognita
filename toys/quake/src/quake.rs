@@ -141,6 +141,16 @@ pub fn coda(seen: f64, alone: f64, soft: bool) -> f64 {
     }
 }
 
+/// How much later the S wave arrives on soft ground (s): sediments are slower than rock, so where the
+/// ground amplified the shaking it also came a little late (drawn: SOURCES.md).
+pub fn delay(seen: f64, alone: f64, soft: bool) -> f64 {
+    if soft {
+        0.8 * (seen / alone).ln().clamp(0.0, 1.2)
+    } else {
+        0.0
+    }
+}
+
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
     let k = ((x - a) / (b - a)).clamp(0.0, 1.0);
     k * k * (3.0 - 2.0 * k)
@@ -171,7 +181,10 @@ pub fn felt(sheet: &Sheet, d: &Data, q: &Running, p: [f64; 2], t: f64, on: &[boo
     let here = if on[0] { seen } else { alone } * q.scale;
     let r = q.r(p);
     let te = t - q.t0;
-    let s = s_wave(te - r / VS, coda(seen, alone, on[0]));
+    let s = s_wave(
+        te - r / VS - delay(seen, alone, on[0]),
+        coda(seen, alone, on[0]),
+    );
     let pw = if on[1] { p_wave(te - r / VP) } else { 0.0 };
     here / PGV_TOP * (s + pw)
 }

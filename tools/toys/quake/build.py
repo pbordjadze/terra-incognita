@@ -7,7 +7,8 @@ earthquake under Santa Monica Bay on November 28, 2026 (USGS event ci41581136), 
 Writes toys/quake/data/la.png and toys/quake/data/quake.json. Never hand-edit them; rebuild.
 
 la.png, RGBA8, BOX below (west, south, east, north; north at the top), W x H texels:
-  R  the ground's height: sqrt(metres / 3000), sea 0, softened over 1.2 texels (AWS Terrain Tiles, Terrarium encoding, zoom 10:
+  R  the ground's height: log(1 + metres / 40) / log(1 + 3000 / 40) (low hills count), sea 0, softened over
+     1.2 texels (AWS Terrain Tiles, Terrarium encoding, zoom 10:
      SRTM and others, via Mapzen's elevation tiles on the AWS Open Data registry)
   G  the night's lights (NASA VIIRS Black Marble, 2016, through NASA GIBS' WMS), 0..1, softened over 1.6
      texels (its 500 m pixels would step the lines)
@@ -174,7 +175,7 @@ def main() -> None:
     poly = next(f for f in alert['alerts'][0]['features'] if f['id'] == 'Polygon')['geometry']['coordinates'][0]
     h = heights(cache)
     land = np.clip(h, 0, None)
-    r = blur(np.sqrt(land / 3000.0), 1.2)
+    r = blur(np.log1p(land / 40.0) / np.log1p(3000 / 40.0), 1.2)
     g = blur(lights(cache), 1.6)
     b, al = shaking(cache, q)
     rgba = np.stack([r, g, b, al], -1)
