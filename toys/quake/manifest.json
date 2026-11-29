@@ -1,0 +1,8 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). Built data under toys/quake/data/ is the toy's own; never hand-edit it (python3 tools/toys/quake/build.py).",
+  "files": {
+    "quake-la.png": "toys/quake/data/la.png",
+    "quake.json": "toys/quake/data/quake.json",
+    "quake-site.png": "toys/quake/data/site.png"
+  }
+}

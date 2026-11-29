@@ -1,0 +1,25 @@
+[package]
+name = "quake"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Quake (a working title): the M5.0 earthquake under Santa Monica Bay on November 28, 2026, its waves crossing the Los Angeles basin as hard as the people there said they felt it, drawn on a Rutt/Etra scan processor."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "quake-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

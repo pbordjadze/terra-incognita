@@ -36,6 +36,7 @@ shimmering = { path = "../shimmering" }
 redcrabs = { path = "../redcrabs" }
 marsh = { path = "../marsh" }
 delta = { path = "../delta" }
+quake = { path = "../quake" }
 
 [[bin]]
 name = "terra-check"
