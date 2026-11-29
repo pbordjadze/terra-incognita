@@ -18,6 +18,8 @@ la.png, RGBA8, BOX below (west, south, east, north; north at the top), W x H tex
   A  the same from distance alone: the median intensity of all reports at that hypocentral distance
      (USGS's binned medians), through the same conversion
 
+site.png, RGBA8, the same texels: B and A of la.png at 16 bits, (R high, G low) and (B high, A low).
+
 quake.json: the box, the mainshock (place, depth, time, magnitude), the aftershocks of M3.4 and up that day
 (USGS ComCat), the ShakeAlert message's delay and its first shaking polygon (the shake-alert product).
 """
@@ -141,7 +143,6 @@ def shaking(cache: Path, q: dict) -> tuple[np.ndarray, np.ndarray]:
     seen = np.where(wt > 0, acc / np.maximum(wt, 1e-9), alone) * trust + alone * (1 - trust)
     def enc(m: np.ndarray) -> np.ndarray:
         return np.clip((pgv(m) + 1.5) / 3.0, 0, 1)
-
     return enc(seen), enc(alone)
 
 
@@ -181,6 +182,12 @@ def main() -> None:
     rgba = np.stack([r, g, b, al], -1)
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').save(OUT / 'la.png', optimize=True)
+    # the shaking again at 16 bits a value (8 would step the waves' phase on soft ground): high, low bytes
+    def split(x: np.ndarray) -> list[np.ndarray]:
+        n = np.round(np.clip(x, 0, 1) * 65535).astype(np.uint32)
+        return [(n >> 8).astype(np.uint8), (n & 255).astype(np.uint8)]
+    site = np.stack(split(b) + split(al), -1)
+    Image.fromarray(site, 'RGBA').save(OUT / 'site.png', optimize=True)
     meta = {
         '_': 'Built by tools/toys/quake/build.py; never hand-edit. Sources: SOURCES.md.',
         'box': BOX, 'size': [W, H], 'mainshock': q, 'aftershocks': after,

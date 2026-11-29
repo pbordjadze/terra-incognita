@@ -21,7 +21,6 @@ fn deflection(i: i32, j: i32) -> vec2<f32> {
   // the sample under this pixel, and the fraction toward the next
   let fx = fc.x / u.screen.x * n - 0.5;
   let i0 = i32(floor(fx));
-  let f = fx - floor(fx);
   let px_a_sample = u.screen.x / n;
   // the lines that may pass here: from a little above this row to those a full deflection below
   let j_lo = i32(floor(fc.y / sp - 0.5 - BELOW));
@@ -29,16 +28,32 @@ fn deflection(i: i32, j: i32) -> vec2<f32> {
   let w_core = 0.45 * ppp;
   var e = 0.0;
   for (var j = max(j_lo, 0); j <= min(j_hi, lines_n - 1); j++) {
-    let a = deflection(i0, j);
-    let b = deflection(i0 + 1, j);
     let base = (f32(j) + 0.5) * sp;
-    let y = base - mix(a.x, b.x, f);
-    let z = mix(a.y, b.y, f);
-    let slope = (b.x - a.x) / px_a_sample;
-    let stretch = sqrt(1.0 + slope * slope);
-    let dist = abs(fc.y - y) / stretch;
-    let core = exp(-0.5 * dist * dist / (w_core * w_core));
-    e += z * core / stretch;
+    // the line near here as three straight pieces between its samples: a steep stretch stays unbroken
+    var pts: array<vec3<f32>, 4>;
+    for (var m = 0; m < 4; m++) {
+      let i = i0 - 1 + m;
+      let d = deflection(i, j);
+      pts[m] = vec3<f32>((f32(i) + 0.5) * px_a_sample, base - d.x, d.y);
+    }
+    var best = 1e9;
+    var z = 0.0;
+    var stretch = 1.0;
+    for (var m = 0; m < 3; m++) {
+      let a = pts[m].xy;
+      let b = pts[m + 1].xy;
+      let ab = b - a;
+      let h = clamp(dot(fc.xy - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+      let q = fc.xy - (a + ab * h);
+      let dd = dot(q, q);
+      if (dd < best) {
+        best = dd;
+        z = mix(pts[m].z, pts[m + 1].z, h);
+        stretch = length(ab) / max(abs(ab.x), 1e-3);
+      }
+    }
+    let core = exp(-0.5 * best / (w_core * w_core));
+    e += z * core / sqrt(stretch);
   }
   let p = textureLoad(prev, vec2<i32>(fc.xy), 0).r;
   // the phosphor's afterglow: what was lit, a fraction of it, less a little (an 8-bit tube never quite clears)

@@ -227,6 +227,11 @@ impl Toy for Quake {
         let data: Data = serde_json::from_slice(&ctx.assets.read("quake.json")?)?;
         let px = decode(&ctx.assets.read("quake-la.png")?, 4)?;
         let tex = Texture::flat(&ctx.gpu, "quake sheet", &px);
+        let site = Texture::flat(
+            &ctx.gpu,
+            "quake site",
+            &decode(&ctx.assets.read("quake-site.png")?, 4)?,
+        );
         let sheet = Sheet {
             w: px.width as usize,
             h: px.height as usize,
@@ -235,7 +240,7 @@ impl Toy for Quake {
         let mut q = Quake {
             data,
             sheet,
-            scan: scan::Scan::new(&ctx.gpu, tex.view),
+            scan: scan::Scan::new(&ctx.gpu, tex.view, site.view),
             sound: sound::Sound::default(),
             running: Vec::new(),
             next: 0,

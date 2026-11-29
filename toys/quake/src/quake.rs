@@ -145,7 +145,7 @@ pub fn coda(seen: f64, alone: f64, soft: bool) -> f64 {
 /// ground amplified the shaking it also came a little late (drawn: SOURCES.md).
 pub fn delay(seen: f64, alone: f64, soft: bool) -> f64 {
     if soft {
-        0.8 * (seen / alone).ln().clamp(0.0, 1.2)
+        1.5 * (seen / alone).ln().clamp(0.0, 1.2)
     } else {
         0.0
     }

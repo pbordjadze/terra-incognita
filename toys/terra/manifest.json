@@ -35,6 +35,7 @@
     "night.jpg": "Globe/ground/night.jpg",
     "plain.jpg": "toys/meander/data/plain.jpg",
     "quake-la.png": "toys/quake/data/la.png",
+    "quake-site.png": "toys/quake/data/site.png",
     "quake.json": "toys/quake/data/quake.json",
     "terrain.png": "Globe/terrain.png",
     "tides.bin": "toys/bore/data/tides.bin"

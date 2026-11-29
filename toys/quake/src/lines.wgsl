@@ -1,6 +1,23 @@
 // lines: one texel a sample of a scan line. x: the sample along the line, y: the line.
 @group(0) @binding(1) var sheet: texture_2d<f32>;
 @group(0) @binding(2) var lin: sampler;
+@group(0) @binding(3) var site: texture_2d<f32>;
+
+// the reported and the distance-alone shaking at 16 bits, bilinear by hand (packed values can't be filtered)
+fn site_at(k: vec2<f32>) -> vec2<f32> {
+  let dim = vec2<f32>(textureDimensions(site));
+  let uv = clamp(vec2<f32>((k.x - u.sheet.x) / u.sheet.z, (u.sheet.y - k.y) / u.sheet.w), vec2<f32>(0.0), vec2<f32>(1.0));
+  let p = uv * dim - 0.5;
+  let i = vec2<i32>(floor(p));
+  let f = p - floor(p);
+  let hi = vec2<i32>(dim) - vec2<i32>(1);
+  var v: array<vec2<f32>, 4>;
+  for (var n = 0; n < 4; n++) {
+    let t = textureLoad(site, clamp(i + vec2<i32>(n % 2, n / 2), vec2<i32>(0), hi), 0) * 255.0;
+    v[n] = vec2<f32>(t.r * 256.0 + t.g, t.b * 256.0 + t.a) / 65535.0;
+  }
+  return mix(mix(v[0], v[1], f.x), mix(v[2], v[3], f.x), f.y);
+}
 
 const TAU: f32 = 6.2831853;
 const VP: f32 = 6.0;
@@ -48,14 +65,16 @@ fn vnoise(p: vec2<f32>) -> f32 {
 
 // the quakes' summed swing at a place, over the strongest reported (signed)
 fn quake(k: vec2<f32>, s: vec4<f32>) -> f32 {
-  let seen = pgv(s.b);
-  let alone = pgv(s.a);
+  let sa = site_at(k);
+  let seen = pgv(sa.x);
+  let alone = pgv(sa.y);
   let soft = u.on.x > 0.5;
-  let here = select(alone, seen, soft) / PGV_TOP;
+  // the drawing's swing: distance's share eased (the 0.6 power below), the ground's own share kept whole
+  let here = select(alone, alone * pow(seen / alone, 1.0 / 0.6), soft) / PGV_TOP;
   let coda = select(CODA, CODA * clamp(seen / alone, 0.6, 2.5), soft);
   // the wavefronts are never perfect circles: the crust's own small differences, a slow wobble of phase
   let wob = (vnoise(k * 0.2) - 0.5) * 1.2;
-  let delay = select(0.0, 0.8 * clamp(log(seen / alone), 0.0, 1.2), soft);
+  let delay = select(0.0, 1.5 * clamp(log(seen / alone), 0.0, 1.2), soft);
   var sum = 0.0;
   for (var i = 0; i < 4; i++) {
     let e = u.ev[i];

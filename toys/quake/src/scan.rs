@@ -41,6 +41,7 @@ pub struct Scan {
     uniform: wgpu::Buffer,
     sampler: wgpu::Sampler,
     sheet: wgpu::TextureView,
+    site: wgpu::TextureView,
     lines_pipe: wgpu::RenderPipeline,
     beam_pipe: wgpu::RenderPipeline,
     rescan_pipe: wgpu::RenderPipeline,
@@ -190,7 +191,7 @@ fn pass(
 }
 
 impl Scan {
-    pub fn new(gpu: &Gpu, sheet: wgpu::TextureView) -> Scan {
+    pub fn new(gpu: &Gpu, sheet: wgpu::TextureView, site: wgpu::TextureView) -> Scan {
         let uniform = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("scan"),
             size: std::mem::size_of::<Uniform>() as u64,
@@ -209,6 +210,7 @@ impl Scan {
             &[
                 tex_ty(true),
                 wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                tex_ty(false),
             ],
         );
         let two_bgl = layout(gpu, "scan beam", &[tex_ty(false), tex_ty(false)]);
@@ -238,6 +240,7 @@ impl Scan {
             uniform,
             sampler,
             sheet,
+            site,
             lines_bgl,
             two_bgl,
             one_bgl,
@@ -281,7 +284,11 @@ impl Scan {
         let lines_bind = self.bind(
             gpu,
             &self.lines_bgl,
-            &[Slot::Tex(&self.sheet), Slot::Samp(&self.sampler)],
+            &[
+                Slot::Tex(&self.sheet),
+                Slot::Samp(&self.sampler),
+                Slot::Tex(&self.site),
+            ],
         );
         let beam_bind = [0, 1].map(|i| {
             self.bind(

@@ -64,8 +64,9 @@ ground, lights and shaking on one sheet, and `data/quake.json`, the sequence and
 - **Invented:** the number of lines (one every 6.5 points, far fewer than the RE-4's 525 or 945, so they
   read on a phone), the colorizer's four colours, the lift's depth, the swing drawn as velocity to the 0.6
   power (so far places and small aftershocks still show), the waves' shapes (a 1.1 Hz S pulse dying over
-  1.6 s, longer on soft ground in proportion to its amplification, up to 2.5 times, and up to 1 s late there,
-  as slow sediments delay it; a 2.6 Hz P pulse
+  1.6 s, longer on soft ground in proportion to its amplification, up to 2.5 times, and up to 1.8 s late there,
+  as slow sediments delay it; the ground's own share of the swing drawn whole while distance's is eased by the 0.6
+  power, so that where the ground amplified the shaking shows; a 2.6 Hz P pulse
   at a third the strength), the crust's slight unevenness in the wavefronts, an aftershock's shaking as
   the mainshock's pattern scaled by 10^(0.8 ΔM), the sound (a filtered rumble as strong as the shaking
   where you stand, two soft notes for the alert), and the white disc keyed in where a finger stands.
