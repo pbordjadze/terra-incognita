@@ -215,7 +215,7 @@ fn far_places() -> Vec<Door> {
     ]
 }
 
-/// The toys built on one thing the phone feels (Nov 18): the compass, the tilt.
+/// The toys built on one thing the phone feels (Nov 18): the compass, the tilt, a shake.
 fn senses() -> Vec<Door> {
     vec![
         Door {
@@ -237,6 +237,16 @@ fn senses() -> Vec<Door> {
             tint: [0.36, 0.62, 0.30],
             degree: 1,
             open: rooms::open::<delta::Delta>,
+        },
+        Door {
+            id: "quake",
+            name: "The Quake",
+            place: "Los Angeles, California",
+            line: "November 28's quake, crossing the city as it was felt.",
+            at: [quake::PLACE.0, quake::PLACE.1],
+            tint: [0.25, 0.88, 0.60],
+            degree: 2,
+            open: rooms::open::<quake::Quake>,
         },
     ]
 }

@@ -1,0 +1,3 @@
+{ "_": "The rules' switches: with soft ground off, every place at one distance shakes alike, rings as briefly as rock; then with the first wave off, no jolt runs ahead of the roll.", "size": [1170, 2532], "ppp": 3, "seconds": 24, "fps": 20,
+  "events": [ { "t": 1.0, "tap": "rules" }, { "t": 1.3, "switch": [0, false] }, { "t": 2.0, "tap": [195, 60], "inert": true }, { "t": 13.0, "tap": "rules" }, { "t": 13.3, "switch": [1, false] }, { "t": 14.0, "tap": [195, 60], "inert": true } ],
+  "shots": [{ "t": 1.2, "name": "sheet" }, { "t": 9.0, "name": "one-distance" }, { "t": 16.5, "name": "no-jolt" }, { "t": 21.0, "name": "roll-alone" }] }

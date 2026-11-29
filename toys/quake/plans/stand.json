@@ -1,0 +1,40 @@
+{
+ "_": "A finger stands in the San Fernando Valley: the quake begins again; the jolt reaches it, then, seconds later, the roll.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 16,
+ "fps": 30,
+ "events": [
+  {
+   "t": 2.0,
+   "tap": "san-fernando"
+  }
+ ],
+ "shots": [
+  {
+   "t": 1.9,
+   "name": "before"
+  },
+  {
+   "t": 2.4,
+   "name": "standing"
+  },
+  {
+   "t": 9.3,
+   "name": "jolt"
+  },
+  {
+   "t": 14.0,
+   "name": "roll"
+  }
+ ],
+ "audio": true,
+ "film": {
+  "from": 0.0,
+  "to": 16.0,
+  "every": 0.0667
+ }
+}
