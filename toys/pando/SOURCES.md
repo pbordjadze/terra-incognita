@@ -92,10 +92,11 @@ autumn gold above is no longer drawn: the plotter has one ink.
   microfilm plotter" (above).
 - So the long way is near silence, and the only sound the machine that made the frames (`src/sound.rs`): a
   new drawing as often as the wind gusts over the grove's steady breeze (none in the breeze alone, up to a
-  dozen a second in a strong gust), each
-  beginning with the camera advancing the film (a knock of the claw, the click of the film seating), then
-  the one pen scratching out the drawing's lines one after another, more strokes the more lines the drawing
-  has, as many as the time between drawings allows. A finger put down starts a drawing at once; a dive to the next scale winds the film on with the
-  motor's whirr.
+  dozen a second in a strong gust), each beginning with the camera advancing the film (a knock of the claw,
+  the click of the film seating), then the lines drawn one after another, more the more lines the drawing
+  has, as many as the time between drawings allows. A microfilm plotter draws with a cathode-ray tube's
+  beam, not a pen, so each line is heard as the thin whine of the deflection coils swinging the beam (the
+  pen in the look is the program's, `pen.rs`). A finger put down starts a drawing at once; a dive to the
+  next scale winds the film on with the motor's whirr.
 - **Drawn, not sourced:** every sound of the plotter and its camera (the CalComp 835's own were not found),
-  how often it draws, the strokes' pitch and length.
+  how often it draws, the coils' whine (that they sing at all), the lines' pitch and length.

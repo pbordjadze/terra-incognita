@@ -1,13 +1,15 @@
 //! Pando's sound, in its style's voice: Csuri and Shaffer's Hummingbird (1967) is catalogued as silent
 //! (SOURCES.md), so the long way is near silence, and the only sound the machine that made its frames: a
-//! microfilm plotter drawing each picture line by line with its one pen, then its camera advancing the
-//! film to the next frame. Here a new drawing is made as often as the wind gusts over its mean (none in
-//! the steady breeze, many in a gust); each begins with the camera's advance, a clunk of the claw and the film, and then the
-//! pen scratches out its lines one after another, as many as the drawing has, short and dry. A finger put
-//! down starts a drawing at once; a dive to the next scale winds the film on with the motor's whirr.
+//! microfilm plotter, which drew with no pen but a cathode-ray tube's beam, swung line by line by its
+//! deflection coils and exposed straight onto the film, its camera then advancing to the next frame. Here a
+//! new drawing is made as often as the wind gusts over its mean (none in the steady breeze, many in a
+//! gust); each begins with the camera's advance, a clunk of the claw and the film, and then the beam draws
+//! its lines one after another, as many as the drawing has, each a thin whine of the coils swinging it. A
+//! finger put down starts a drawing at once; a dive to the next scale winds the film on with the motor's
+//! whirr.
 
 use std::sync::Arc;
-use toy_kit::voice::{soft, Ear, Noise, OnePole, Svf};
+use toy_kit::voice::{sine, soft, Ear, Noise, OnePole, Svf};
 use toy_kit::Synth;
 
 /// What the sound hears, set each step and each drawing.
@@ -27,7 +29,7 @@ pub struct Ears {
 const DRAWINGS: f32 = 12.0;
 const GUST: f32 = 9.0;
 const FEWEST: f32 = 0.3;
-/// The pen's gaps: before a drawing's first stroke, and between strokes (on average), seconds.
+/// The beam's gaps: before a drawing's first stroke, and between strokes (on average), seconds.
 const LEAD_S: f32 = 0.02;
 const GAP_S: f32 = 0.009;
 /// The most strokes heard in one drawing.
@@ -41,13 +43,14 @@ pub struct Sound {
     /// The camera's advance: the clunk's level and the drum's phase.
     clunk: f32,
     clunk_phase: f32,
-    /// The pen: strokes left in this drawing, samples left of this stroke and of the gap after it, its
+    /// The beam: strokes left in this drawing, samples left of this stroke and of the gap after it, its
     /// pitch, and how long a stroke lasts (seconds).
     strokes: u32,
     stroke_left: f32,
     gap_left: f32,
     stroke_hz: f32,
     pen: f32,
+    beam_phase: f32,
     band: Svf,
     /// The motor winding on: its level, phase.
     whirr: f32,
@@ -68,6 +71,7 @@ fn clean(v: f32) -> f32 {
 
 impl Sound {
     pub fn new(ears: Arc<Ears>) -> Sound {
+        sine(0.0); // the sine table, built here rather than on the audio thread
         Sound {
             ears,
             noise: Noise::new(0x2545_f491),
@@ -79,6 +83,7 @@ impl Sound {
             gap_left: 0.0,
             stroke_hz: 2500.0,
             pen: 0.0,
+            beam_phase: 0.0,
             band: Svf::default(),
             whirr: 0.0,
             whirr_phase: 0.0,
@@ -88,7 +93,7 @@ impl Sound {
         }
     }
 
-    /// A new drawing: the camera advances, and the pen has this many strokes to make in `secs`.
+    /// A new drawing: the camera advances, and the beam has this many strokes to make in `secs`.
     fn drawing(&mut self, secs: f32, sr: f32) {
         self.drawn = self.drawn.wrapping_add(1);
         self.clunk = 1.0;
@@ -156,12 +161,14 @@ impl Synth for Sound {
                     self.clunk = 0.0;
                 }
             }
-            // the pen: one stroke after another, dry scratches through a narrow band
+            // the beam: one line after another, the coils' thin whine as they swing it, and the hiss of
+            // its switching on
             if self.stroke_left > 0.0 {
                 self.stroke_left -= 1.0;
+                self.beam_phase = (self.beam_phase + self.stroke_hz * dt).fract();
                 let n = self.noise.white();
-                let b = self.band.tick(n, self.stroke_hz, 0.25, sr).band;
-                s += b * 0.22;
+                let b = self.band.tick(n, self.stroke_hz * 2.0, 0.3, sr).band;
+                s += sine(self.beam_phase) * 0.1 + b * 0.08;
                 if self.stroke_left <= 0.0 {
                     self.gap_left = (0.004 + 0.01 * (self.noise.white() * 0.5 + 0.5)) * sr;
                 }
@@ -170,8 +177,8 @@ impl Synth for Sound {
                 if self.gap_left <= 0.0 && self.strokes > 0 {
                     self.strokes -= 1;
                     self.stroke_left = self.pen * (0.5 + (self.noise.white() * 0.5 + 0.5)) * sr;
-                    // each stroke at its own speed: a faster pen scratches higher
-                    self.stroke_hz = 1800.0 + 2600.0 * (self.noise.white() * 0.5 + 0.5);
+                    // each line at its own speed: the coils swung faster whine higher
+                    self.stroke_hz = 2400.0 + 3600.0 * (self.noise.white() * 0.5 + 0.5);
                 }
             }
             // the film wound on: the motor's whirr
