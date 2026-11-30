@@ -1,0 +1,3 @@
+{ "_": "The other two switches, mid-fountain: steam in air warm enough not to condense is clear (the cloud goes, the water stays), and water that swallowed no red light would be clear, not blue.", "size": [1170, 2532], "ppp": 3, "seconds": 6, "fps": 24,
+  "events": [ { "t": 2.3, "tap": "switches" }, { "t": 2.5, "switch": [1, false] }, { "t": 2.7, "switch": [2, false] }, { "t": 3.0, "tap": [195, 300], "inert": true } ],
+  "shots": [ { "t": 2.2, "name": "on" }, { "t": 3.2, "name": "off" }, { "t": 5.5, "name": "after" } ] }
