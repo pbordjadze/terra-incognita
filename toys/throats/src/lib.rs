@@ -9,8 +9,10 @@
 //! *Permutations* drew its dots.
 
 pub mod sim;
+mod sound;
 
 use sim::Hill;
+use std::sync::Arc;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Toy};
 
 /// The hillside, rocks (a torus).
@@ -36,7 +38,12 @@ struct U {
     ppp: f32,
     night: f32,
     grid: [f32; 2],
-    _p: [f32; 2],
+    /// 1 under Reduce Motion: the dots keep still on their rocks
+    still: f32,
+    _p: f32,
+    /// where the dots' figure turns round (rocks)
+    hub: [f32; 2],
+    _q: [f32; 2],
 }
 
 struct Finger {
@@ -46,6 +53,7 @@ struct Finger {
 
 pub struct Throats {
     hill: Hill,
+    ears: Arc<sound::Ears>,
     tex: wgpu::Texture,
     ubuf: wgpu::Buffer,
     bind: wgpu::BindGroup,
@@ -53,6 +61,9 @@ pub struct Throats {
     texels: Vec<[f32; 4]>,
     /// world point at the screen's centre (rocks) and points a rock
     center: [f64; 2],
+    /// where the dots' figure turns round: the view's middle when the toy opened, then fixed to the
+    /// hill, so a pinch or a pan never moves a dot to another orbit
+    hub: [f64; 2],
     pt: f64,
     acc: f64,
     t: f64,
@@ -104,10 +115,29 @@ impl Throats {
                 dir,
             );
         }
+        self.ears.pour(k, laid);
         if laid > 0 && self.t - self.last_haptic > 0.09 {
             self.last_haptic = self.t;
             ctx.haptic();
         }
+    }
+
+    /// The rocks' texture: four numbers a rock (`draw` fills it).
+    fn rock_texture(gpu: &toy_kit::Gpu) -> wgpu::Texture {
+        gpu.texture(&wgpu::TextureDescriptor {
+            label: Some("rocks"),
+            size: wgpu::Extent3d {
+                width: W as u32,
+                height: H as u32,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
     }
 
     /// Where the hill opens: the window of the screen's size with the most rocks held (least grass),
@@ -149,69 +179,14 @@ impl Toy for Throats {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let hill = Hill::seeded(W, H, SEED);
         let gpu = &ctx.gpu;
-        let tex = gpu.texture(&wgpu::TextureDescriptor {
-            label: Some("rocks"),
-            size: wgpu::Extent3d {
-                width: W as u32,
-                height: H as u32,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba32Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
+        let tex = Self::rock_texture(gpu);
         let ubuf = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("hill-u"),
             size: std::mem::size_of::<U>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bgl = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("hill"),
-                entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        count: None,
-                    },
-                ],
-            });
+        let bgl = bind_layout(gpu);
         let relief = gpu.texture(&wgpu::TextureDescriptor {
             label: Some("relief"),
             size: wgpu::Extent3d {
@@ -282,6 +257,7 @@ impl Toy for Throats {
         let pts = ctx.points();
         Ok(Throats {
             hill,
+            ears: Arc::default(),
             tex,
             ubuf,
             bind,
@@ -289,6 +265,7 @@ impl Toy for Throats {
             texels: vec![[0.0; 4]; W * H],
             // (where the view opens is chosen once the hill has run ahead: `warm`)
             center: [W as f64 * 0.5, H as f64 * 0.5],
+            hub: [W as f64 * 0.5, H as f64 * 0.5],
             pt: Self::open_pt(pts),
             acc: 0.0,
             t: 0.0,
@@ -326,6 +303,7 @@ impl Toy for Throats {
         }
         let pts = self.size_pt;
         self.center = Self::opening(&self.hill, pts.map(|v| v / Self::open_pt(pts)));
+        self.hub = self.center;
         true
     }
 
@@ -387,12 +365,17 @@ impl Toy for Throats {
         }
     }
 
+    fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
+    }
+
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         self.acc += dt * STEP_HZ;
         while self.acc >= 1.0 {
             self.acc -= 1.0;
             self.hill.step();
+            self.ears.heard(&self.hill.kind, self.hill.taken());
         }
         self.hill.reveal(self.acc as f32, dt as f32);
     }
@@ -442,7 +425,10 @@ impl Toy for Throats {
             ppp,
             night: 0.0,
             grid: [W as f32, H as f32],
-            _p: [0.0; 2],
+            still: if ctx.reduce_motion { 1.0 } else { 0.0 },
+            _p: 0.0,
+            hub: [self.hub[0] as f32, self.hub[1] as f32],
+            _q: [0.0; 2],
         };
         gpu.queue
             .write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
@@ -513,3 +499,49 @@ impl Toy for Throats {
 }
 
 toy_kit::ios_shell!(Throats);
+
+/// The hill pass's bindings: the uniform, the rocks, the relief and its sampler.
+fn bind_layout(gpu: &toy_kit::Gpu) -> wgpu::BindGroupLayout {
+    gpu.device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("hill"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        })
+}

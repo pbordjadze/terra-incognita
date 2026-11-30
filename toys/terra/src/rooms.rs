@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use toy_kit::info::{Demo, Rules};
 use toy_kit::switches::Switch;
-use toy_kit::{Assets, Camera, Ctx, Gpu, PointerEvent, Synth, Toy};
+use toy_kit::{Assets, Camera, Ctx, PointerEvent, Synth, Toy};
 
 /// Terra's data, shared by every toy it opens (the toys' manifests merged: `manifest.json`).
 pub struct Shared(pub Arc<dyn Assets>);
@@ -31,6 +31,8 @@ pub trait Room {
     fn rules(&self) -> Option<Rules>;
     fn origins(&self) -> Option<Rules>;
     fn style(&self) -> Option<toy_kit::info::Style>;
+    /// The toy's quiet line at the top (`Toy::title`).
+    fn title(&self) -> Option<String>;
     fn card_at_top(&self) -> bool;
     fn switches(&self) -> Vec<Switch>;
     fn set_switch(&mut self, i: usize, on: bool);
@@ -64,12 +66,7 @@ pub struct Inside<T: Toy> {
 /// A new context on the same device and data, the screen's size and settings.
 pub fn context(from: &Ctx, assets: &Arc<dyn Assets>) -> Ctx {
     let g = &from.gpu;
-    let gpu = Gpu {
-        device: g.device.clone(),
-        queue: g.queue.clone(),
-        format: g.format,
-        adapter_info: g.adapter_info.clone(),
-    };
+    let gpu = g.clone();
     let mut ctx = Ctx::new(
         gpu,
         Box::new(Shared(assets.clone())),
@@ -181,6 +178,9 @@ impl<T: Toy> Room for Inside<T> {
     }
     fn style(&self) -> Option<toy_kit::info::Style> {
         self.toy.style()
+    }
+    fn title(&self) -> Option<String> {
+        self.toy.title()
     }
     fn card_at_top(&self) -> bool {
         self.toy.card_at_top(&self.ctx)

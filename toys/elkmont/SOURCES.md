@@ -38,8 +38,17 @@ What is measured, what is drawn, and from where. No data file is bundled: the wo
   and the nearest females may answer it; a rested male who sees it starts his burst.
 - **The woods**: the trail, trunks, canopy, rhododendron and leaf litter are made up after the place, as is
   the night's haze, the stars in the canopy's gaps, and the dusk at the start.
-- **The sound**: the Little River and a far gray treefrog's trill, drawn from noise; the fireflies are
-  silent.
+- **The sound** (McLaren's scratched track, `src/sound.rs`): Blinkity Blank's credits are "Music:
+  Maurice Blackburn" with five jazz musicians (https://nfb.ca/film/blinkity-blank); Wikipedia (secondary)
+  adds "graphical sounds created by McLaren scratching onto the film's optical soundtrack". McLaren's
+  method is his own film's subject: in Dots "both sound and visuals were created entirely by Norman
+  McLaren drawing directly upon the film with ordinary pen and ink" (https://nfb.ca/film/dots); his
+  synthetic sound was "a small orchestra of clicking, thudding, buzzing and drumlike timbres" (BFI,
+  secondary). So each synchronous flash is a burst of drawn marks on one mono optical track
+  (`toy_kit::voice::optical`), thicker the more fireflies flash together, each flash of a train the next
+  card up a blues scale over C (a square card, a hard stripe, when many flash at once, a soft swelling saw when few; a flash's stragglers thicken its mark); your lamp's
+  flash a thud. Drawn: the cards' shapes, the scale, the loudness. No jazz layer, no river: the track is
+  blank between marks.
 
 ## The look: engraved on black film (after the real method; the details drawn)
 
@@ -49,8 +58,15 @@ What is measured, what is drawn, and from where. No data file is bundled: the wo
   his notes, made to "investigate the possibilities of intermittent animation"
   (https://blog.animationstudies.org/?p=266, quoting his technical notes). The NFB's copy of the notes
   refused automated fetches and was not read.
-- Here (`src/engraved.rs`, `src/engraved.wgsl`): the woods drawn as before and read into a grid; the
-  fireflies scratched through as ragged points, the trunks and ferns as scratches along their edges cut
-  anew each frame, on some runs of three frames and not others (on all while a burst lights the woods);
-  twenty-four frames a second. Under Reduce Motion every frame is cut and nothing boils.
-- **Drawn, not sourced:** the dyes and their colours, the runs of three, the dust; stars held below the fireflies' light.
+- Here (`src/engraved.rs`) nothing is drawn and then filtered: each film frame is black leader, and the
+  engraver cuts on it, by hand, what that frame carries: a trunk's edges cut in a few overlapping strokes of the
+  blade (one line when far), a few nicks of bark, all cut shallower than the rest; a fern's fronds hooked cuts with nicks for leaflets; a
+  rhododendron clump a few short curls; a firefly a prick of the needle, a tiny hole torn into points, on the
+  frames it is lit, and only those. Each frame is cut anew, so a cut lands a little elsewhere, wobbles, tapers
+  where the blade went in and came up, follows the hand's pressure, skips and burrs, never the same twice.
+  Then a brushful of dye smeared along a stretch of each mark off register: that stretch of the cut coloured,
+  the rest left clear, the smear faint on the black beside it. The woods are cut on some runs of four frames
+  (at most six blinks a second) and not others (on all while a burst lights
+  them); between, the frame is blank but for the fireflies. Twenty-four frames a second. Under Reduce Motion
+  every frame is the same cut and the woods stay.
+- **Drawn, not sourced:** the dyes and their colours (amber, rose, muddy green, warm yellow, a pale blue for the finger), the runs of four, which marks stand for which plants, how the hand wobbles and skips.

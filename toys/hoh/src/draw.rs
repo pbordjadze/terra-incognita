@@ -208,13 +208,18 @@ impl Scene<'_> {
     fn axis(&self, t: &Tree, lean: Option<([f32; 2], f32)>, up: f32, out: f32) -> Option<[f32; 2]> {
         let (dir, a) = lean.unwrap_or(([1.0, 0.0], 0.0));
         let (s, c) = a.sin_cos();
-        // across the axis (for a crown's width): horizontal, square to the fall
-        let side = [-dir[1], dir[0]];
-        let side = if lean.is_some() { side } else { [1.0, 0.0] };
+        // across the axis (for a crown's width): across the view, turned with the trunk as it falls (the
+        // whole tree rotating about the level line square to its fall), so the crown neither jumps when
+        // the fall starts nor goes edge-on; never below the floor in the last moments before it lands
+        let side = [
+            c + dir[1] * dir[1] * (1.0 - c),
+            -dir[0] * s,
+            -dir[0] * dir[1] * (1.0 - c),
+        ];
         self.view.project([
             t.x + dir[0] * s * up + side[0] * out,
-            t.base + c * up,
-            t.z + dir[1] * s * up + side[1] * out,
+            (t.base + c * up + side[1] * out).max(0.05),
+            t.z + dir[1] * s * up + side[2] * out,
         ])
     }
 
@@ -300,7 +305,9 @@ impl Scene<'_> {
         if t.h > 20.0 && lean.is_none() {
             self.beards(p, t, k, fz, alpha);
         }
-        self.crown(p, t, lean, k, fz, light, alpha, brown);
+        // a falling crown's tiers are sized for where it is now: coming toward the eye, it fills in
+        let kc = if lean.is_some() { self.k(zf) } else { k };
+        self.crown(p, t, lean, kc, fz, light, alpha, brown);
     }
 
     /// Roots that grew down round a log to the floor: legs, splayed, as tall as the log was.
@@ -422,7 +429,7 @@ impl Scene<'_> {
         let green = mix3(green, MIST, fz * 0.92);
         // tiers about 3.5 px apart, but on a near tree no branch thicker than a few px: more of them
         let cap = 3.5 * self.ppp;
-        let tiers = ((len * k / (3.5 * self.ppp)).max(len * k * 0.45 / cap) as usize).clamp(2, 90);
+        let tiers = ((len * k / (3.5 * self.ppp)).max(len * k * 0.45 / cap) as usize).clamp(2, 240);
         let thick = (len / tiers as f32 * k * 0.45).clamp(0.5 * self.ppp, cap);
         for i in 0..tiers {
             let u = i as f32 / tiers as f32;
@@ -555,23 +562,35 @@ impl Scene<'_> {
             let len = fe.s * (0.75 + 0.4 * hash(fe.seed, 30 + i));
             let sway = (self.t * 0.8 + hash(fe.seed, 60 + i) * 6.0).sin() * 0.03;
             let mut prev = c;
-            for s in 1..=4 {
-                let u = s as f32 / 4.0;
-                // up and out, the tip arching over
-                let out = len * u;
-                let lift = len * (0.9 * u - 0.75 * u * u);
+            // a fountain: the frond rises steeply from the crown, then arches over, its leaflets
+            // cut along both edges where the fern is near enough to show them
+            let leaflets = fe.s * k > 30.0 * self.ppp;
+            for s in 1..=5 {
+                let u = s as f32 / 5.0;
+                let out = len * u * 0.75;
+                let lift = len * (1.5 * u - 0.95 * u * u);
                 let q = [
                     c[0] - (a + sway).cos() * out * k,
                     c[1] - lift * k - (a.sin() - 0.5) * out * k * 0.15,
                 ];
-                let w = (0.07 * len * (1.0 - u * 0.7) * k).max(0.35 * self.ppp);
-                p.line(
-                    prev,
-                    q,
-                    w,
-                    self.ppp,
-                    rgba(if s < 2 { dark } else { green }, 1.0),
-                );
+                let w = (0.045 * len * (1.0 - u * 0.7) * k).max(0.3 * self.ppp);
+                let col = rgba(if s < 2 { dark } else { green }, 1.0);
+                p.line(prev, q, w, self.ppp, col);
+                if leaflets && s > 1 {
+                    // two leaflets a piece, angled toward the tip, shorter toward it
+                    let (dx, dy) = (q[0] - prev[0], q[1] - prev[1]);
+                    let l = (dx * dx + dy * dy).sqrt().max(1e-3);
+                    let (tx, ty) = (dx / l, dy / l);
+                    let leaf = len * 0.16 * (1.1 - u) * k;
+                    for side in [-1.0f32, 1.0] {
+                        let m = [(prev[0] + q[0]) * 0.5, (prev[1] + q[1]) * 0.5];
+                        let e = [
+                            m[0] + (-ty * side + tx * 0.6) * leaf,
+                            m[1] + (tx * side + ty * 0.6) * leaf,
+                        ];
+                        p.line(m, e, w * 0.6, self.ppp, col);
+                    }
+                }
                 prev = q;
             }
         }

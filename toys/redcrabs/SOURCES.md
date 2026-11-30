@@ -15,3 +15,10 @@ session; to be checked against the pages before the toy's text is final.
 
 What is made up: the island's layout on the screen (one road, one underpass, the shore), the crabs'
 number on it (about 2,600), the day's length (50 seconds) and how quickly the forest dries.
+
+## The sound (drawn, `src/sound.rs`)
+
+Red Crabs has no historic style, so its sound is the place's own, made live from the walk (no
+recording): legs ticking on dry leaf litter, brighter on the road's tarmac, as many as are walking and
+placed where they are; the showers as rain hissing on leaves; the surf at the shore, swelling as crabs
+reach the sea. All drawn.

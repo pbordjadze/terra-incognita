@@ -1,24 +1,11 @@
 {
- "_": "Left alone: the basin at rest, then the mainshock under the bay a second in; the P wave reaches the coast, the alert goes out, the S wave's roll crosses the city.",
- "size": [
-  1179,
-  2556
- ],
+ "_": "Left alone: the basin at rest, then Northridge (M6.7, 1994) under the San Fernando Valley a second in; its tear runs along the fault for about twelve seconds, the P wave reaches the city, the alert goes out, the S wave's slow roll crosses the basin; its first aftershocks follow.",
+ "size": [1179, 2556],
  "ppp": 3,
- "seconds": 14,
+ "seconds": 22,
  "fps": 30,
  "events": [],
- "shots": [
-  0.8,
-  4.0,
-  6.0,
-  9.0,
-  13.0
- ],
+ "shots": [0.8, 4.0, 7.0, 11.0, 16.0, 21.0],
  "audio": true,
- "film": {
-  "from": 0.0,
-  "to": 14.0,
-  "every": 0.0667
- }
+ "film": {"from": 0.0, "to": 22.0, "every": 0.0667}
 }

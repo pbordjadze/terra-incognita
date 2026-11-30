@@ -56,7 +56,7 @@ pub async fn run<T: Toy>(canvas_id: &str, key: &str) -> Result<(), JsValue> {
         height: h,
         present_mode: wgpu::PresentMode::Fifo,
         desired_maximum_frame_latency: 2,
-        alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+        alpha_mode: gpu.alpha_mode,
         view_formats: vec![],
     };
     surface.configure(&gpu.device, &config);

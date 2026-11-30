@@ -1,5 +1,8 @@
 # Frost: what it should sound like (row 254, written before reading the tools)
 
+*Since November 30, 2026 the same playing is voiced in the style's period (an early-1970s studio, sliding from key
+drawing to key drawing: `src/sound.rs`, SOURCES.md › The sound); what follows is the brief it was first built to.*
+
 The owner: "Frost is very good just a little more musicality now." Today the sound is a crackle you
 hear, a rate of clicks following the freezing. It should be something you play with a finger.
 

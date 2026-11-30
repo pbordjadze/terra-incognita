@@ -6,6 +6,7 @@
 
 pub mod crabs;
 pub mod fence;
+mod sound;
 
 use crabs::{Island, State, BODY, RULES, SHOWER_M, SHOWER_S};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -40,6 +41,7 @@ pub struct RedCrabs {
     size_pt: [f64; 2],
     /// Steps of the opening still to run ahead before it is shown (`Toy::warm`).
     run_ahead: usize,
+    ears: std::sync::Arc<sound::Ears>,
 }
 
 fn scale(size: [f64; 2]) -> f32 {
@@ -205,6 +207,7 @@ impl Toy for RedCrabs {
         let island = rained(w, h);
         Ok(RedCrabs {
             island,
+            ears: Default::default(),
             ground: Backdrop::new(&ctx.gpu, "redcrabs-ground", include_str!("ground.wgsl")),
             painter: Painter::new(&ctx.gpu),
             finger: None,
@@ -300,12 +303,17 @@ impl Toy for RedCrabs {
         ctx.haptic();
     }
 
+    fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
+    }
+
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         let dt = (dt as f32).clamp(0.0, 0.1);
         // two half steps keep the crabs off each other's backs on a slow frame
         self.island.step(dt * 0.5);
         self.island.step(dt * 0.5);
+        self.ears.hear(&self.island);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

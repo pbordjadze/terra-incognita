@@ -5,11 +5,12 @@
 // height in cm, the cell in cm, 0).
 
 // Drawn as beads on a dark ground, after Ishu Patel's *Bead Game* (beads.rs; SOURCES.md): the sand is not
-// painted but laid in beads, one where a ripple's crest stands, none where the crabs have sifted it away or
-// a finger has drawn, darker and bluer where it is wet; the swash is a sheet of turquoise and white beads.
+// painted but laid in beads, packed close, paler where a ripple's crest stands and duller in its trough,
+// thin and darker where the crabs have sifted it, none where a finger has drawn, darker and bluer where
+// it is wet; the swash is a sheet of turquoise and white beads.
 
-const GROUND = vec3<f32>(0.035, 0.03, 0.03);
-const SAND_BEAD = vec3<f32>(0.72, 0.60, 0.42);
+const GROUND = vec3<f32>(0.05, 0.035, 0.025);
+const SAND_BEAD = vec3<f32>(0.92, 0.74, 0.48);
 const SEA_BEAD = vec3<f32>(0.10, 0.62, 0.66);
 const FOAM_BEAD = vec3<f32>(0.92, 0.94, 0.92);
 // beads this far apart, centimetres
@@ -65,9 +66,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let patchy = 0.35 + 0.65 * smoothstep(0.3, 0.8, noise2(mat2x2<f32>(0.8, 0.6, -0.6, 0.8) * bc * 0.09));
   let crest = smoothstep(0.35, 0.9, cos(wv) * 0.5 + 0.5) * patchy;
   let h = hash2(id);
-  // a bead where a crest stands on untouched sand; none on sifted sand or in a furrow
-  var show = step(h, crest * 0.95) * (1.0 - step(0.35, worked)) * (1.0 - step(0.3, f.z));
-  var col = SAND_BEAD * (0.8 + 0.4 * hash2(id + 3.1));
+  // untouched sand packed with beads, paler on a crest; sifted sand thin, a bead here and there and
+  // darker; none in a furrow
+  let sifted = step(0.35, worked);
+  var show = mix(step(h, 0.9), step(h, 0.3), sifted) * (1.0 - step(0.3, f.z));
+  var col = SAND_BEAD * (0.8 + 0.25 * hash2(id + 3.1)) * mix(1.05 + 0.35 * crest, 0.6, sifted);
   col = mix(col, col * vec3<f32>(0.55, 0.62, 0.72), smoothstep(0.3, 1.0, wet));
   // the swash: a sheet of sea beads, white along its edge
   let front = u.p0.x;

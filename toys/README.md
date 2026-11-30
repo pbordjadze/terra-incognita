@@ -27,7 +27,7 @@ the owner's to decide):
 | Bats: millions of free-tailed bats leave Bracken Cave at dusk in a turning column and stream away; you are the hawk, and a dive ripples down the stream | `bats/` | `com.pbordjadze.toy.bats` | inside Terra |
 | Huddle: emperor penguins on Atka Bay's sea ice in a winter wind; the cold edge walks round to the lee and waves of small steps run through; a finger turns the wind | `huddle/` | `com.pbordjadze.toy.huddle` | inside Terra |
 | The Wave: Estadio Azteca at night, 87,000 phone lights; swipe the stands and, if enough stand, a Mexican wave runs round the bowl (an excitable medium) | `wave/` | `com.pbordjadze.toy.wave` | inside Terra |
-| Catatumbo: lightning over Lake Maracaibo forks down to your finger by dielectric breakdown; its thunder is the bolt's own (row 327) | `catatumbo/` | `com.pbordjadze.toy.catatumbo` | inside Terra |
+| Catatumbo: lightning over Lake Maracaibo forks down to your finger by dielectric breakdown; its thunder is the bolt's own, and drives the lake's trace on an oscilloscope drawn as Mary Ellen Bute drew (row 327) | `catatumbo/` | `com.pbordjadze.toy.catatumbo` | inside Terra |
 | Bubblers: sand-bubbler crabs at Phuket lay starbursts of sifted sand; a tap is a footstep they flee (row 327) | `bubblers/` | `com.pbordjadze.toy.bubblers` | inside Terra |
 | Barchans: crescent dunes walking the Sahara near Tarfaya by Werner's slab rule; drag to turn the wind (row 327; off Terra's map since Nov 22, 2026, The Silver Dragon in its place) | `barchans/` | `com.pbordjadze.toy.barchans` | none: not on the phone |
 | Pando: the aspen clone in Utah that looks like a forest and is one tree; drag to blow, tap into one stem, one leaf, its pores (row 334) | `pando/` | `com.pbordjadze.toy.pando` | inside Terra |
@@ -38,7 +38,7 @@ the owner's to decide):
 | The Delta: the Okavango Delta, Botswana, in flood, from the air; land so flat that the phone's tilt decides where the flood spreads before it sinks into the Kalahari sand; a finger presses a low place | `delta/` | `com.pbordjadze.toy.delta` | inside Terra |
 | Fairy Circles: the bare circles in NamibRand's grass, spaced like a honeycomb by the grass's own competition for water; a finger rains (off Terra's map since Nov 21, 2026: it never visibly moved) | `fairy/` | `com.pbordjadze.toy.fairy` | none: not on the phone |
 | The Silver Dragon: the Qiantang River's tidal bore at Yanguan, China, in ink wash; the tide comes up the river as one breaking wave and bursts along the seawall by the crowd; drag the moon through its month and the bore grows at springs, fades at neaps | `bore/` | `com.pbordjadze.toy.bore` | inside Terra |
-| The Quake: the M5.0 under Santa Monica Bay on November 28, 2026, its two waves crossing the Los Angeles basin at their real speeds as hard as 26,916 people reported feeling them, on a Rutt/Etra scan processor; a tap stands you somewhere and it begins again, jolt then roll; a shake brings the next aftershock | `quake/` | `com.pbordjadze.toy.quake` | inside Terra |
+| The Quake: earthquakes under the Los Angeles basin on a Rutt/Etra scan processor; a held finger tears a fault, longer for bigger (Wells & Coppersmith), its two waves crossing the basin at their real speeds as hard as NGA-West2's median and the ground's reported amplification say; big ones bring Reasenberg & Jones aftershocks, a shake the next; a tap stands you somewhere, jolt then roll; left alone, the basin's great quakes of the last century in turn | `quake/` | `com.pbordjadze.toy.quake` | inside Terra |
 | The Scramble: Shibuya Crossing, Tokyo, from high over its corner; every light stops the cars at once and people cross from every corner, and the flows meeting head on sort themselves into lanes, each crosser's path plotted in ink as the Computer Technique Group plotted in 1968; a tap changes the lights, a drag walks one of your own | `scramble/` | `com.pbordjadze.toy.scramble` | inside Terra |
 | The Monarchs: monarch butterflies wintering in clusters on the oyamel firs at El Rosario, Michoacán, drawn in coloured pencil on frosted cels after Frédéric Back; each warms in the sun and flies when warm enough, takes off when a cloud comes and clusters again in the shade; drag to move the sun, shake for a cold gust | `monarchs/` | `com.pbordjadze.toy.monarchs` | inside Terra |
 | The Sardine Run: a sardine bait ball off Port St Johns on South Africa's Wild Coast, milling out of Couzin's three zones while dolphins drive it up and Cape gannets dive in, in Lotte Reiniger's cut paper on a lit table; draw down from the sky to dive as a gannet, hold in the water to swim as a dolphin, shake for a bronze whaler | `sardines/` | `com.pbordjadze.toy.sardines` | inside Terra |
@@ -98,6 +98,14 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     text and says what it is. `plans/rules.json` photographs it, `plans/info.json` plays the demo
     (`"show": "demo"`); `python3 tools/kit/shell_text.py <out>` draws the shell's text on the check's
     shots (the Simulator's `rules.png` is the real one).
+  - **Every toy on Terra's globe has its own sound, in its style's period voice** (`docs/voices.md`): made
+    live from its simulation (no recordings, nothing borrowed), playing the way its style's own sound was
+    made, as specifically and strangely as its picture: the film's own technique where it had one (drawn
+    optical sound, an oscilloscope's signals, pendulums), its year's instrument where it was silent, the
+    machine's real limits and artefacts kept. A touch plays it: what a finger does is heard at once, as on
+    an instrument. Built on `toy_kit::voice` (`docs/kit.md`); the toy's SOURCES.md says under "The sound"
+    what is attested and what is drawn; a plan records it (`"audio": true`), near -16 LUFS;
+    `tools/toys/voices_check.py` (in `ci/lint.sh`) fails a globe toy without them.
   - `field` (field.rs): a grid of four numbers a cell the toy writes on the CPU, uploaded as half floats and
     drawn by a full-screen fragment of its own (the backdrop's, with `fld(cell)` to sample it):
     Bubblers' sand, Barchans' heights.
@@ -145,6 +153,12 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
   measured, what is drawn, the licence and the credit).
 - `ios/`: the one Swift shell for every toy (a CAMetalLayer, touches, haptics, the sound through
   AVAudioEngine in the ambient category, the state kept in the background) and `build.sh <toy>`.
+- `android/` and `terra-android/`: Terra on Android. `terra-android` is Terra's library on the one frame core
+  behind JNI calls (Vulkan, or OpenGL ES where a phone's Vulkan refuses; AAudio for the sound); `android/` is the
+  Kotlin frame around it in Compose and Material 3 (the wallpaper's colours where the phone gives them, a
+  standard bottom sheet that leaves the toy live, the system's predictive back as the way back, haptics in the
+  vibrator's composed primitives where it has them) and `build.sh` (the APK). `tools/toys/android_launch.sh`
+  opens it in an emulator.
 - `tools/toys/`: `assets.py` (a toy's data directory), `icon.py`, `film.sh` (a played film to MP4 and a
   contact sheet), `ci_plan.py` (what CI does for a push), `starter.rs.in` (the first toy file).
 - `.github/workflows/toys.yml`: CI (its header). `ci/sidestore_apps.json` lists every app the
