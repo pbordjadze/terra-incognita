@@ -31,14 +31,11 @@ the bats are worked out from the constants and rules in `src/`.
 - The hawk follows the finger on a spring, so a flick is a stoop; it folds its wings when fast and is
   drawn larger than life (a 1.3 m wingspan, shown at least 30 points across) so it can be seen.
 
-## The look and the sound (drawn)
+## The look (drawn)
 
 - The sky (a dusk gradient toward the west, the Earth's shadow behind, thin clouds, the first stars),
   the hills, the scrub, the sinkhole and the near junipers: drawn in `land.wgsl`, no data.
-- The clicks are what a heterodyne bat detector by the cave would make of the bats' calls, which are
-  too high to hear: short tones of 1.7–4 kHz, more of them the more bats are low in the column, a
-  flurry when a ripple runs. Under them, crickets; the air past the hawk when it dives. All synthesised
-  in `sound.rs`; no recordings.
+- The sound: below, *The sound*.
 
 ## The look: a pinscreen film (after the real method; the details drawn)
 
@@ -60,3 +57,19 @@ the bats are worked out from the constants and rules in `src/`.
   twice), the grain and flicker, the hawk drawn pale inside a dark edge so it reads against both the
   deep sky and the glow. Pins pushed by a program, not by hand: the toy's picture of the method.
 
+## The sound: an orchestra off a 78
+
+- The film's soundtrack was a commercial record: "Musique : Moussorgsky arrangement de Rimsky Korsakoff
+  Hamelle et Bessel, éditeurs"; "Disque His Master's Voice, interprété par le London Symphony Orchestra, sous
+  la direction d'Albert Coates"; "Film 35 mm noir et blanc, sonore" (Centre Pompidou,
+  centrepompidou.fr/en/ressources/oeuvre/cezK8g). No source found says the makers made any sound of their
+  own; the music came off a disc.
+- Here (`src/sound.rs`) an orchestra, synthesised, plays the dusk, and is heard as off a disc. The strings
+  are the column by the cave mouth: a whirling figure in D minor (the key of Mussorgsky's piece), bowed
+  tremolo, the octave above joining as the column thickens. The brass, a low D minor chord, is struck the
+  moment a finger dives and swells with the stoop. A swerve running down the stream is a woodwind run down
+  the scale; a bat taken, the timpani and a cymbal. Then the disc: one groove, so near mono; a band of
+  roughly 100 Hz to 5 kHz; the needle's hiss and crackle; the turntable's wow once a turn at 78 rpm, and a
+  scratch ticking at every turn.
+- **Drawn, not sourced:** the figure (not Mussorgsky's notes), the voicing, every level; the recording's
+  band (an estimate), the wow's depth, the crackle and the scratch. Coates's record was not heard.

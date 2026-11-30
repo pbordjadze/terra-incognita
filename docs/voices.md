@@ -5,6 +5,10 @@ style's sound was made: with the film's own sound technique where it had one, an
 instrument where the film was silent. The shared pieces are `toy_kit::voice` (`docs/kit.md`); each
 toy's SOURCES.md says what is attested and what is drawn.
 
+As specific and strange as the pictures: the machine's real limits and artefacts are kept, not smoothed
+away, and a touch is heard at once, so tapping a toy is playing its era's instrument. Every toy on the
+globe has one (`toys/README.md`; `tools/toys/voices_check.py` holds to it).
+
 ## The instruments
 
 ### Six-operator FM, 1983 (`toy_kit::voice::fm`)
@@ -56,3 +60,17 @@ sample-and-hold of uniform noise).
 | The Delta | Sandin, the Image Processor (1973) | performed live beside a synthesizer (Snyder; EMU in 1976) | a Moog-style modular patch, on `voice::analog` |
 | Shimmering | Cuba, Calculated Movements (1985) | two electronic scores for odd and even episodes (Simon, Wetherwax, Harris), instruments unknown | its year's two means in turn, FM and modular, on `voice::fm` and `voice::analog` |
 | Red Crabs | none | | the place's own sounds, drawn from the walk |
+| Elkmont | McLaren, Blinkity Blank (1955) | Blackburn's jazz and (Wikipedia) McLaren's scratched track | McLaren's drawn and scratched marks, on `voice::optical` |
+| Catatumbo | Bute, Abstronic (1952) | Copland's Hoe-Down and Gillis's Ranch House Party; her figures "produced by audio stimuli" | the beam's own inputs heard: the deck's Lissajous pairs and each bolt's channel as X–Y, over the storm |
+| Mosquito Bay | Fischinger, the Lumigraph (1950) | none of its own: played to LP records | Fischinger's Ornament Sound (1932): four parallel tracks of cut templates, redrawn a frame at a time, on `voice::optical` |
+| Bubblers | Patel, Bead Game (1977) | J.P. Ghosh's tabla | a modal tabla playing teentaal's theka, as much of it as the crabs are busy; a footstep a DHA with the heel's bend |
+| Hoh | Bartosch, L'Idée (1932; scored 1934) | Honegger's score with an ondes Martenot | an ondes line on the ring, following the young trees' race, through the Palme's strings and the Métallique's gong |
+| The Quake | Rutt/Etra Scan Processor (1973) | the Vasulkas' sound from the same signals as the image | the lines' deflecting voltage as a VCO's pitch, energy-gated static, the raster's buzz; a held tear a climbing pulse, on `voice::analog` |
+| Bats | Alexeieff and Parker, Night on Bald Mountain (1933) | an HMV record: the LSO under Coates, Rimsky-Korsakov's Mussorgsky | a synthesised orchestra (strings the column, brass the dive, winds the swerves) through a 78 rpm disc's band, wow and crackle |
+| Huddle | Konstantinov's team, Kitty (1968) | none (wordless; one "Meow") | Moscow's ANS by period and place (an invention): the huddle read as a plate under a sweeping line, 72 steps an octave |
+| Pando | Csuri and Shaffer, Hummingbird (1967) | silent (catalogues, unverified) | near silence: only the plotter, its camera advancing a frame and its tube's deflection coils whining as the beam draws each line, as often as the wind gusts |
+| The Wave | Knowlton, BEFLIX (1963) | the 1963 film's not found (unverified: a summary says silent); the Poem Fields' music added after, one a computer's "ascending and descending tones" | MUSIC IV's lab and year: Shepard's endlessly climbing scale, a semitone a section as the crest comes round; Knowlton's endless speed-up as the crowd's clapping; the roar a random generator, on `voice::music` |
+| Frost | Foldès, Metadata (1971) | Blackburn and Clavier (NFB), instruments unknown | an early-70s studio's oscillators and ladder, played as the film was drawn: taken at each key drawing, slid between them |
+| The Silver Dragon | Te Wei, Little Tadpoles Looking for Mama (1960) | Wu Yingju's score, instruments unknown | a folk ensemble playing the storm: the drum's quickening roll the roar, the zither's tremolo the breaking, the great gong when it reaches the wall beside us, the dizi the crowd's waiting; a dragged moon plucks a string a day |
+| Nazaré | Max, Carla's Island (1981) | Carla Winter's "kitschy" score (one blog), instruments unknown | the sea as the picture sums it: the swell's period raised into a chord swelling at each crest, a crash each wave, a string machine's tune a note a wave, a swipe a run up the strings; all of it eight bits |
+| Meander | Leaf, Sand, or Peter and the Wolf (1969) | not found (Prokofiev's? unconfirmed) | the sand's grains on the glass as the finger pushes them, and the fable's convention of a voice for each thing: the river a reed, a cut the horns |

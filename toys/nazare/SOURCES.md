@@ -78,5 +78,22 @@ What is measured, what is modelled, what is drawn, and from where. The floor is 
 - **The tow surfer**: 1.8 m on a pale board, on the big wave's face while it stands, for its scale.
 - **Time**: 2.2 seconds of sea a second from the fort, real time down at the wall.
 - **The scene**: a winter sunset from the west-south-west, the sun going down over a few minutes.
-- **The sound**: a crash each time a crest reaches the peak, as loud as it is tall (the sets loudest), over a
-  low roar, louder down at the wall; the biggest tap the hand.
+- **The sound**: below (*The sound*); the biggest crashes tap the hand.
+
+## The sound: the sea's sum, eight bits
+
+- *Carla's Island*: SIGGRAPH's entries give no sound credit (https://history.siggraph.org/?p=21106,
+  https://history.siggraph.org/?p=97809); one blog (secondary) says "Also adding immeasurably to the
+  character of the film is Carla Winter's wonderfully kitschy soundtrack"
+  (https://spirochaetetrail.blogspot.com/2017/07/carlas-island-1981.html). No page found names its
+  instruments, and nothing says Max made the sound by the picture's means.
+- So (`src/sound.rs`) the sea is heard the way the picture is made: the swell's own period, raised twelve
+  octaves, is a chord of a few partials (a 17 s swell about 240 Hz, longer swells lower) that swells as each
+  crest comes through the peak; each wave that breaks there crashes, as loud as it is tall; a plain sweet tune
+  on a string machine of the period takes one note for each wave, its filter closing as the sun goes down
+  (as the picture's colour table changes); a swipe that sends a swell is a run up the strings at once,
+  longer for a longer swell. And every sample is rounded to eight bits, as every pixel was: the quiet tails
+  step down and stop.
+- **Drawn, not sourced:** the string machine and the tune (a nod to "kitschy", not Winter's score), the
+  chord's partials, the period's raising, the eight-bit rounding of sound (the paper's eight bits were the
+  picture's), and every level and length.
