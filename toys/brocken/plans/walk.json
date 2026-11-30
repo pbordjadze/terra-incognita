@@ -1,0 +1,6 @@
+{ "_": "A finger drags the walker along the ridge, right, then back left: where the cloud laps close under a crag the giant towers, where it lies far off it shrinks; the fantascope's carriage rolls after it, its lens a beat behind; footfalls on the granite.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 30,
+  "events": [
+    { "t": 1.0, "down": [210, 620], "id": 1 }, { "t": 1.2, "move": [260, 610], "id": 1 }, { "t": 1.4, "move": [330, 600], "id": 1 },
+    { "t": 6.0, "move": [200, 600], "id": 1 }, { "t": 6.3, "move": [80, 600], "id": 1 }, { "t": 11.0, "up": [80, 600], "id": 1 } ],
+  "film": { "from": 0.5, "to": 15.5, "every": 0.1, "fingers": true },
+  "shots": [0.9, 3.0, 5.5, 8.0, 10.5, 15.0], "audio": true }
