@@ -206,7 +206,8 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
   let rip = smoothstep(0.35, 0.65, fbm(vec2<f32>(p.x / 22.0, m.y * 4.0)));
   // the moon on thin water and glassy sand: glints in the ripples, a little different every few exposures
   let flick = floor(u.head.w * 2.5);
-  let glint = smoothstep(0.56, 0.72, noise2(vec2<f32>(p.x / 7.0 + flick * 2.3, m.y * 11.0 + flick * 1.7)));
+  // short level dashes only, a point or two high, never a blob
+  let glint = smoothstep(0.62, 0.76, noise2(vec2<f32>(p.x / 6.0 + flick * 2.3, p.y / 0.9 + flick * 1.7)));
   if (up < wet) {
     // wet sand: darker, smoothed with the chamois, glossy
     tone = 0.62 + (fbm(m * vec2<f32>(0.8, 1.6)) - 0.5) * 0.08;

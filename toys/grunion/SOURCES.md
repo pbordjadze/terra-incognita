@@ -53,7 +53,8 @@ seconds (Fl G 15s; US Coast Guard light list, as given by Wikipedia's "Los Angel
   about thirty seconds) while the males lie bent round her; then she wriggles free and goes back with the next wave to reach her. With
   "Males curl round her" off, the females go back with the outflowing water, unlaid. "Full moon" off is the
   same run at the new moon (they run on both); the moon and its road are rubbed out and more stars come.
-- Invented: the beach's slope (1 in 14) and the waves' timing and reach; how many fish; that each spawning
+- Invented: the beach's slope (1 in 14) and the waves' timing and reach; how many fish; that at most three males lie round
+  each female (the real number is up to eight; more read as a tangle at phone size); that each spawning
   leaves a hollow that fills in after fourteen seconds; the eggs' "ripe" age (55% of a night); the run
   never ending. Cabrillo's outer beach faces the open sea with the breakwater and Angels Gate to the left
   and the Point Fermin bluff to the right; Catalina's low outline on the horizon is drawn where it would

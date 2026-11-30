@@ -95,16 +95,18 @@ pub struct School {
 
 /// A fish on the sand between waves: it flips, and the next wave to reach it takes it back.
 fn flipping(f: &mut Fish, covered: bool, flow: f32, dt: f32, males_on: bool) {
-    // a flip now and then hops it a little
-    if (f.phase * 0.5).sin() > 0.97 {
+    // a flip now and then hops it a little (a spent fish only heads for the sea)
+    if !f.spent && (f.phase * 0.5).sin() > 0.97 {
         f.heading += (f.phase * 1.7).sin() * 2.0 * dt;
         f.x += f.heading.sin() * 0.25 * dt;
         f.up += -f.heading.cos() * 0.12 * dt;
     }
     // a spent fish wriggles down the sand toward the water, not waiting for it
+    // straight down the beach to the water, lying aslant to it, never up onto the dry sand
     if f.spent && !covered {
-        f.up -= f.heading.cos() * 0.16 * dt;
-        f.x += f.heading.sin() * 0.1 * dt;
+        let aslant = if f.heading.sin() >= 0.0 { 0.8 } else { -0.8 };
+        f.heading += (aslant - f.heading) * (dt * 3.0).min(1.0);
+        f.up -= 0.2 * dt;
     }
     // the wave that landed it drains away below it; the next one to reach it takes it back
     if covered && f.t > 2.0 {
@@ -253,7 +255,6 @@ impl School {
                     f.state = State::Flipping;
                     f.spent = true;
                     f.t = 0.0;
-                    f.heading = (f.x * 37.0).sin() * 0.6;
                 }
             }
             State::Gone => {}
@@ -294,7 +295,7 @@ impl School {
             let mut curled = 0;
             for j in 0..self.fish.len() {
                 let m = &self.fish[j];
-                if m.female || m.spent || m.state != State::Flipping || curled >= 8 {
+                if m.female || m.spent || m.state != State::Flipping || curled >= 3 {
                     continue;
                 }
                 let d = ((m.x - fx).powi(2) + (m.up - fu).powi(2)).sqrt();

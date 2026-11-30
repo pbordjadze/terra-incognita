@@ -79,3 +79,22 @@ turn for the sea and wriggle back down the sand instead of lying in a heap. Ever
 a soft core and four rays of their own lengths fading out, turned a little each time.
 
 **Conductor:** the coordinator's last check, round 5 (knot only).
+
+## Round 5 (knot only, last check) · 2026-11-30 ET · 36bf0e9b · fresh critic (coordinator-run)
+
+| First | Weakest | Change | Couldn't judge | Ship |
+| --- | --- | --- | --- | --- |
+| Clusters of charcoal creatures with ringed eyes on wet sand: pointed wedges with striped fish fanned round them, soft glints, faint scuffs. The knot passes at every zoom | Off the knot: males leaving a finished knot wriggled down the screen onto the dry sand, each a lone near-vertical shaft; the moon's gold on the glassy sand broke into an upright blob beside a U | Send departing fish up to the swash and fade them into the water; the gold on glassy sand only short level glints | Motion, sound, tap feel | No (the fix is small) |
+
+Also (polish): knots with five or more males read as spiders; the crater collar barely shows.
+
+**Maker:** taken. A spent fish (male or female) now heads straight down the beach to the water, lying
+aslant to it, never up the sand; the next wave takes it out. The moon on thin water and glassy sand is
+short level dashes a point or two high. At most three males lie round a female; the crater's smudge is
+darker. Checked at full zoom on start, waves and switches stills and the film's contact sheet: no fish on
+the dry band, no upright shape on the sand.
+
+**Conductor:** done (the coordinator called it after round 5; no more rounds). Left open: the breaker,
+the swash's edge and the moon disc are drawn smooth rather than rubbed; no plum (the sheet keeps to
+charcoal and two pastels); Cabrillo not named on screen; a knot reads as "a creature with an eye" more
+than plainly a fish head.
