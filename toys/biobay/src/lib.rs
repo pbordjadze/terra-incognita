@@ -1,14 +1,19 @@
-//! Mosquito Bay (a working title), the Paint by Moonlight toy: Puerto Mosquito on Vieques, Puerto Rico, at
-//! night, seen over a kayak's side, the water in Paint by Moonlight's night paper. The bay is thick with
+//! Mosquito Bay (a working title): Puerto Mosquito on Vieques, Puerto Rico, at night. The bay is thick with
 //! dinoflagellates that flash blue when the water around them is stirred (`bay.rs`), so a finger drawn
 //! through it paints with light, fish streak where they swim and dart from the finger, and a shake brings a
 //! shower whose every drop sparks. Each flash spends a cell's light, which comes back slowly; and the moon,
-//! when it is up, drowns the light out (its glints in the app's moonlight paints). painting-company row 359.
+//! when it is up, drowns the light out. painting-company row 359.
+//!
+//! Drawn on Oskar Fischinger's Lumigraph (Los Angeles, 1950; `skin.rs`): the bay's light pushes a rubber skin
+//! forward into beams that skim it from slits along the four edges, each through its colour wheel, in a dark
+//! room; a new touch pulls the next wheel round, as the instrument's second player did with its ropes.
 
 pub mod bay;
+pub mod skin;
 pub mod sound;
 
 use bay::{Bay, CELL, RULES};
+use skin::{Skin, Wheels};
 use sound::{Sound, Splash};
 use toy_kit::backdrop::BackdropParams;
 use toy_kit::field::Field;
@@ -31,6 +36,8 @@ struct Finger {
 
 pub struct MosquitoBay {
     bay: Bay,
+    skin: Skin,
+    wheels: Wheels,
     field: Field,
     texels: Vec<[f32; 4]>,
     sound: Sound,
@@ -78,6 +85,17 @@ fn paddle_stroke(w: f32, h: f32) -> Vec<[f32; 2]> {
         .collect()
 }
 
+/// The Lumigraph's field: the skin's grid twice over, side by side (`Skin::texels`).
+fn lumigraph(ctx: &Ctx, bay: &Bay) -> Field {
+    Field::new(
+        &ctx.gpu,
+        "biobay-lumigraph",
+        [bay.gw as u32 * 2, bay.gh as u32],
+        include_str!("bay.wgsl"),
+        None,
+    )
+}
+
 impl Toy for MosquitoBay {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size_pt = ctx.points();
@@ -96,15 +114,15 @@ impl Toy for MosquitoBay {
         for _ in 0..8 {
             bay.step(1.0 / 30.0);
         }
-        let field = Field::new(
-            &ctx.gpu,
-            "biobay-water",
-            [bay.gw as u32, bay.gh as u32],
-            include_str!("bay.wgsl"),
-            None,
-        );
+        let mut skin = Skin::new(bay.gw, bay.gh);
+        for _ in 0..20 {
+            skin.step(&bay.light, &bay.bodies(), 1.0 / 30.0);
+        }
+        let field = lumigraph(ctx, &bay);
         Ok(MosquitoBay {
             bay,
+            skin,
+            wheels: Wheels::default(),
             field,
             texels: Vec::new(),
             sound: Sound::default(),
@@ -128,13 +146,8 @@ impl Toy for MosquitoBay {
             let on = self.bay.on;
             self.bay = Bay::new(w, h, 0x00B1_0BA7);
             self.bay.on = on;
-            self.field = Field::new(
-                &ctx.gpu,
-                "biobay-water",
-                [self.bay.gw as u32, self.bay.gh as u32],
-                include_str!("bay.wgsl"),
-                None,
-            );
+            self.skin = Skin::new(self.bay.gw, self.bay.gh);
+            self.field = lumigraph(ctx, &self.bay);
         }
     }
 
@@ -149,6 +162,7 @@ impl Toy for MosquitoBay {
                     t: self.t,
                 });
                 self.bay.touch(p);
+                self.wheels.pull();
                 ctx.haptic();
                 self.sound.send(&[self.splash(p, 0.22, 0.06, 0.45, 0.0)]);
             }
@@ -174,6 +188,8 @@ impl Toy for MosquitoBay {
         let dt = (dt as f32).clamp(0.0, 0.1);
         self.t = t;
         self.bay.step(dt);
+        self.skin.step(&self.bay.light, &self.bay.bodies(), dt);
+        self.wheels.step(dt);
         let up = if self.bay.on[0] { 0.0 } else { 1.0 };
         self.moon += (up - self.moon) * (1.0 - (-dt / MOON_S).exp());
         let mut splashes = Vec::new();
@@ -202,7 +218,7 @@ impl Toy for MosquitoBay {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        self.bay.texels(&mut self.texels);
+        self.skin.texels(&self.bay.light, &mut self.texels);
         self.field.upload(&ctx.gpu, &self.texels);
         let s = self.k * ctx.ppp as f32;
         let params = BackdropParams {
@@ -212,7 +228,16 @@ impl Toy for MosquitoBay {
                 self.size_pt[0] as f32 / self.k * 0.5,
                 self.size_pt[1] as f32 / self.k * 0.5,
             ],
-            p: [self.moon, CELL, self.bay.w, 0.0, 0.0, 0.0, 0.0, 0.0],
+            p: [
+                self.moon,
+                CELL,
+                self.bay.w,
+                self.bay.gw as f32,
+                self.wheels.at[0],
+                self.wheels.at[1],
+                self.wheels.at[2],
+                self.wheels.at[3],
+            ],
         };
         let size = [ctx.width, ctx.height];
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -245,6 +270,15 @@ impl Toy for MosquitoBay {
                 [s[0] * 0.8, s[1] * 0.6],
             )],
         ))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "the Lumigraph",
+            maker: "Oskar Fischinger",
+            place: "Los Angeles",
+            year: 1950,
+        })
     }
 
     fn rules(&self) -> Option<info::Rules> {
