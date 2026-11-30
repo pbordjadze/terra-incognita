@@ -161,12 +161,12 @@ impl LightPillars {
             .fleet
             .boats
             .iter()
-            .enumerate()
-            .filter(|(_, b)| b.level > 0.02)
-            .map(|(i, b)| {
+            .filter(|b| b.level > 0.02)
+            .map(|b| {
                 let rk = (b.d * 0.001).max(0.8);
                 let glow = b.strength() * st.fill * (st.plates * calm + 0.06) / rk;
-                let flashes = self.air.by_boat.get(i).copied().unwrap_or(0.0);
+                // by the boat's id: the fleet may have changed since the film's last frame
+                let flashes = self.air.flashes(b.id);
                 (glow * 0.55 + (flashes * 4.0).sqrt() * 0.6, b)
             })
             .collect();

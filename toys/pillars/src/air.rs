@@ -94,8 +94,8 @@ pub struct Air {
     t: f32,
     seed: u32,
     pub glints: Vec<Glint>,
-    /// this frame's flashed light, boat by boat (the fleet's order)
-    pub by_boat: Vec<f32>,
+    /// this frame's flashed light, boat by boat: (its id, the light)
+    pub by_boat: Vec<(u32, f32)>,
 }
 
 impl Air {
@@ -255,6 +255,14 @@ impl Air {
         }
     }
 
+    /// The flash energy the last film frame gave boat `id`'s pillar (0 for a boat it didn't know).
+    pub fn flashes(&self, id: u32) -> f32 {
+        self.by_boat
+            .iter()
+            .find(|(b, _)| *b == id)
+            .map_or(0.0, |(_, v)| *v)
+    }
+
     /// This frame's flashes, with the exact mirror geometry (`ppp` pixels a point, for the smallest disc).
     pub fn flash(&mut self, boats: &[Boat], cam: &Camera, ppp: f32) {
         self.glints.clear();
@@ -272,7 +280,7 @@ impl Air {
             .map(|b| (b.pos(), b.lamp.rgb(), b.strength(), b.a))
             .collect();
         self.by_boat.clear();
-        self.by_boat.resize(boats.len(), 0.0);
+        self.by_boat.extend(boats.iter().map(|b| (b.id, 0.0)));
         let t = self.t;
         for i in 0..self.crystals.len() {
             let c = self.crystals[i];
@@ -327,7 +335,7 @@ impl Air {
                 let r_km = lp[2] * 0.001;
                 let v = m * power * optics::fresnel(cos_i, optics::N_ICE) / (r_km * r_km).max(0.25);
                 sum += v;
-                self.by_boat[j] += v;
+                self.by_boat[j].1 += v;
                 for k in 0..3 {
                     rgb[k] += v * col[k];
                 }
@@ -380,6 +388,30 @@ mod tests {
             }
         }
         eprintln!("worst flash {worst:.2} ms");
+    }
+
+    #[test]
+    fn a_pillars_flashes_follow_its_boat_when_the_fleet_changes() {
+        let cam = Camera::new([393.0, 852.0]);
+        let fleet = Fleet::new();
+        let mut air = Air::new(&fleet.boats, &cam);
+        let mut lit = None;
+        for _ in 0..240 {
+            air.step(&fleet.boats, &cam, 1.0 / 24.0);
+            air.flash(&fleet.boats, &cam, 3.0);
+            lit = (1..fleet.boats.len()).find(|&i| air.by_boat[i].1 > 0.0);
+            if lit.is_some() {
+                break;
+            }
+        }
+        let i = lit.expect("a flash on a boat past the first");
+        let (id, v) = air.by_boat[i];
+        // the first boat put out before the next film frame: the others' flashes stay theirs
+        let left: Vec<Boat> = fleet.boats[1..].to_vec();
+        assert_eq!(left[i - 1].id, id);
+        assert_eq!(air.flashes(left[i - 1].id), v);
+        assert_eq!(air.flashes(fleet.boats[0].id), air.by_boat[0].1);
+        assert_eq!(air.flashes(u32::MAX), 0.0);
     }
 
     #[test]
