@@ -1,6 +1,7 @@
 //! Meander (a working title): a river on the Rio Beni's floodplain that wanders and leaves oxbow lakes.
 pub mod sand;
 pub mod sim;
+pub mod sound;
 
 /// A full turn as the river was tuned with it: 6.283, not TAU, so its opening course keeps its shape.
 #[allow(clippy::approx_constant)] // 6.283, not TAU: the river was tuned with it
