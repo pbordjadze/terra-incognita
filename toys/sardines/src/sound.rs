@@ -54,7 +54,8 @@ struct Voice {
     /// thumps sounding: age (s), loudness, its own low-pass state
     hits: Vec<[f32; 3]>,
     /// whistles sounding: age (s), start pitch
-    calls: Vec<[f32; 2]>,
+    /// whistles: how long sounding (s), the base pitch (Hz), the phase (rad)
+    calls: Vec<[f32; 3]>,
     busy: f32,
     t: f64,
 }
@@ -77,7 +78,7 @@ impl Synth for Voice {
             }
             for _ in 0..s.whistles {
                 let p = 7000.0 + 3000.0 * (self.t.sin() as f32).abs();
-                self.calls.push([0.0, p]);
+                self.calls.push([0.0, p, 0.0]);
             }
             s.whistles = 0;
             busy = s.busy;
@@ -109,7 +110,8 @@ impl Synth for Voice {
                 let x = c[0] / len;
                 let env = (x * (1.0 - x)).max(0.0) * 4.0;
                 let pitch = c[1] * (1.0 + 0.5 * x + 0.08 * (x * 25.0).sin());
-                s += (std::f32::consts::TAU * pitch * c[0]).sin() * env * 0.018;
+                c[2] = (c[2] + std::f32::consts::TAU * pitch * dt) % std::f32::consts::TAU;
+                s += c[2].sin() * env * 0.018;
             }
             self.calls.retain(|c| c[0] < 0.55);
             self.t += dt as f64;
