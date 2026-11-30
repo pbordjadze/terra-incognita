@@ -27,7 +27,7 @@ pub mod sound;
 pub mod trail;
 pub mod view;
 
-use crowd::{Crowd, Stage};
+use crowd::Crowd;
 use pen::Pens;
 use signal::{Phase, Signal};
 use site::Site;
@@ -156,10 +156,6 @@ impl Scramble {
     fn touch_at(&self, e: &PointerEvent) -> Option<site::V2> {
         self.view.ground([e.x as f32, e.y as f32])
     }
-
-    fn yours(&self) -> bool {
-        self.crowd.walkers.iter().any(|w| w.stage == Stage::Yours)
-    }
 }
 
 impl Toy for Scramble {
@@ -261,7 +257,10 @@ impl Toy for Scramble {
                 let Some(f) = self.finger.take() else { return };
                 if f.moved {
                     self.crowd.release();
-                } else if self.signal.change(self.t) {
+                    return;
+                }
+                self.sound.tap();
+                if self.signal.change(self.t) {
                     ctx.feel(Haptic::Firm);
                 } else {
                     ctx.feel(Haptic::Tick);
@@ -276,10 +275,8 @@ impl Toy for Scramble {
             self.acc -= DT;
             self.step();
         }
-        let (wait, cross) = self.crowd.counts();
         let lamp = self.signal.go() && self.signal.age(self.t) < signal::WALK_S;
-        self.sound
-            .set(cross as f32, wait as f32, lamp, self.yours());
+        self.sound.hear(&self.crowd, lamp);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -400,6 +397,12 @@ impl Toy for Scramble {
                 "A FORTRAN program on Japan IBM's 7090 drove a CalComp drum plotter's one pen across a roll of paper.",
             )
             .see("See it at the V&A", "https://collections.vam.ac.uk/item/O155000/print-running-cola-is-africa"),
+            Exhibit::sound(
+                "Free Stochastic Music",
+                "Iannis Xenakis, IBM France, Paris, 1962",
+                "A FORTRAN program on an IBM 7090, CTG's machine, drew every note of a mass by chance: its start, instrument, pitch, glissando, length and loudness.",
+            )
+            .see("Read about it from Open Book Publishers", "https://books.openbookpublishers.com/10.11647/obp.0390.08.pdf"),
             Exhibit::real(
                 "Social force model for pedestrian dynamics",
                 "Dirk Helbing and Péter Molnár, Stuttgart, 1995",
