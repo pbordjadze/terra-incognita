@@ -116,7 +116,7 @@ impl Brocken {
             [s.pose.arm[0], s.pose.arm[1], s.pose.leg[0], s.pose.leg[1]],
             [w * 0.5, horizon + s.sun * ppd, unit, ratio],
             [s.spectre.blur() * unit * 0.12, lit, 3.2, 2.4],
-            [gppd, glory_blur, 0.85 * lit, 6.0 * ppp],
+            [gppd, glory_blur, 0.65 * lit, 6.0 * ppp],
         ]
     }
 }
@@ -300,7 +300,7 @@ impl Toy for Brocken {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "With the low sun behind you and mist below, your shadow falls deep into the mist and looks like a giant.",
-            "Round its head shines a glory, rings red outside. Smaller droplets make bigger rings, and you see them only round your own head.",
+            "Round its head shines a glory, each ring red outside. The smaller the droplets, the wider the rings.",
             "Drag to walk the ridge and raise your arms.",
         ]))
     }

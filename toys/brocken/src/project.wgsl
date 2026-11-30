@@ -138,7 +138,7 @@ fn beam(px: vec2<f32>, c: vec2<f32>, r: f32) -> f32 {
   let dens = smoke_at(pw + ew) * (0.35 + 1.3 * billow);
   let above = smoke_at(pw - vec2<f32>(0.0, 14.0 * pt)) * (0.55 + 0.9 * fbm2(bq + warp * 1.4 - vec2<f32>(0.0, 0.25)));
   let tops = clamp((dens - above) * 2.5, -0.4, 1.0);
-  let catch_light = (1.0 - exp(-dens * u.spectre2.w)) * (0.85 + 0.35 * tops);
+  let catch_light = (1.0 - exp(-max(dens - 0.02, 0.0) * u.spectre2.w)) * (0.85 + 0.35 * tops);
   // thin smoke scatters blue, thick smoke white
   let smoke_col = mix(vec3<f32>(0.62, 0.7, 0.95), vec3<f32>(1.0), clamp(dens * 1.2, 0.0, 1.0));
 

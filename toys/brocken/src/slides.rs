@@ -131,22 +131,36 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     p.glaze(BISTRE, shadow * 0.5);
     // the sky is dim beside the sunlit cloud: a thin black over all of it
     p.black(0.5);
+    // above the dusk band the glass is the opaque ground, laid with a brush: only the picture shows
+    let ground = 5.0
+        + (noise(az * 0.12, 0.5, 19) - 0.5) * 4.0
+        + (noise(az * 0.6, el * 0.3, 20) - 0.5) * 2.5
+        + bristles(x, y, 0.05, 3.0, 21) * 1.2;
+    p.black(smooth(ground - 4.0, ground + 2.0, el));
     // the cloud sea's far reach, catching the last light: pale, painted thin, fading to the black where
     // the smoke takes over nearer
-    p.black(smooth(0.1, -0.4, el));
-    let far = smooth(0.1, -0.3, el) * (1.0 - smooth(-2.0, -3.2, el));
-    let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6;
+    // its top is not a ruled line: low billows along the horizon, lit on their tops
+    let edge = -0.35
+        + (noise(az * 0.35, 4.0, 15) - 0.5) * 0.6
+        + (noise(az * 1.3, 5.0, 16) - 0.5) * 0.2;
+    p.black(smooth(edge, edge - 0.5, el));
+    // and its near edge, where it falls away into the valley, is ragged too
+    let lo = -3.9 + (noise(az * 0.4, 7.0, 18) - 0.5) * 2.0 + (noise(az * 1.7, 8.0, 22) - 0.5) * 0.6;
+    let far = smooth(edge, edge - 0.35, el) * smooth(lo - 0.9, lo + 0.4, el);
+    let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6
+        + bristles(x, y, 0.0, 3.0, 17) * 0.15;
+    let crown = smooth(edge - 0.9, edge - 0.1, el);
     let mut c = Plate::clear();
-    c.glaze(GAMBOGE, 0.45 + ripple * 0.3)
-        .glaze(MADDER, 0.45 + ripple * 0.2)
-        .glaze(INDIGO, 0.12 - ripple * 0.1);
-    c.black(0.45 + 0.5 * smooth(-0.8, -3.0, el));
+    c.glaze(GAMBOGE, 0.3 + ripple * 0.3 - crown * 0.1)
+        .glaze(MADDER, 0.32 + ripple * 0.2)
+        .glaze(INDIGO, 0.1 - ripple * 0.1 + smooth(-1.0, -4.0, el) * 0.3);
+    c.black(0.38 - crown * 0.08 + 0.35 * smooth(-1.0, -4.5, el));
     for k in 0..3 {
         p.t[k] = p.t[k] * (1.0 - far) + c.t[k] * far;
     }
     // the valley below the cloud, seen only when the cloud is gone: spruce-dark slopes falling away,
     // a few windows lit down in the dusk
-    let valley = smooth(-2.6, -4.2, el);
+    let valley = smooth(lo + 0.6, lo - 0.6, el);
     if valley > 0.0 {
         let mut d = Plate::clear();
         let trees = (noise(az * 9.0, el * 6.0, 81) - 0.5) * 0.8
@@ -250,6 +264,7 @@ fn rock(u: f32, v: f32) -> [f32; 4] {
             .glaze(VERDIGRIS, 1.2 * ground_t)
             .glaze(INDIGO, 1.2 + tree);
         p.black(0.35 + 0.4 * smooth(0.0, 0.15, fy - rock_top(xm)));
+        p.black(smooth(0.8, 0.95, fy) * 0.9);
         let a = ground.max(tree);
         for c in 0..3 {
             p.t[c] *= a;
@@ -274,14 +289,16 @@ fn rock(u: f32, v: f32) -> [f32; 4] {
     let lichen = (noise(x * 0.04, y * 0.06, 29) - 0.66).max(0.0) * 3.0 * light;
     p.glaze(VERDIGRIS, lichen * 0.5);
     for c in 0..3 {
-        p.t[c] += (GAMBOGE[c] * 0.92 - p.t[c]) * shoulder * shoulder * 0.55;
+        p.t[c] += (GAMBOGE[c] * 0.92 - p.t[c]) * shoulder * shoulder * 0.45;
     }
     // the cracks of the joints, and the dark where blocks meet
     if (noise(x * 0.03, y * 0.08, 21) - 0.5).abs() < 0.012 {
         p.black(0.75);
     }
     p.black(smooth(0.82, 1.02, r) * 0.85);
-    p.black(row * 0.18);
+    p.black(row * 0.3);
+    // the opaque ground: the near rocks sink into the hall's black
+    p.black(smooth(0.8, 0.95, fy) * 0.9);
     let a = edge.max(ground);
     for c in 0..3 {
         p.t[c] *= edge + (1.0 - edge) * 0.08 * ground;
@@ -337,15 +354,17 @@ fn body(u: f32, v: f32) -> [f32; 4] {
         return p.rgba();
     }
     let mut g = Plate::clear();
-    let streak = bristles(x, y, 1.57, 1.6, 41) * 0.3;
+    let streak = bristles(x, y, 1.57, 1.1, 41) * 0.55 + (noise(x * 0.05, y * 0.02, 42) - 0.5) * 0.5;
     // the greatcoat: copper green over bistre, thin where the light falls full, thick at its turned edges
     let edge = smooth(0.4, 1.0, q[0].abs() / half.max(1e-3));
     let fold = (((q[0] * 70.0 + q[1] * 6.0).sin() * 0.5 + 0.5).powi(6)) * smooth(0.55, 0.3, q[1]);
     let vent = smooth(0.006, 0.0, q[0].abs()) * smooth(0.45, 0.4, q[1]);
-    let coat_t = 0.5 + edge * 1.6 + fold * 0.9 + vent * 2.0 + streak;
-    g.glaze(VERDIGRIS, coat_t * coat * 1.2);
-    g.glaze(BISTRE, (1.0 + edge) * coat);
-    g.glaze(INDIGO, (0.35 + edge * 0.6) * coat);
+    // the low sun behind the onlooker lights his back best at the shoulders; the skirts fall into shade
+    let shade = smooth(0.78, 0.25, q[1]);
+    let coat_t = 0.8 + edge * 2.0 + fold * 1.2 + vent * 2.0 + streak + shade * 0.9;
+    g.glaze(VERDIGRIS, coat_t * coat * 0.8);
+    g.glaze(BISTRE, (1.3 + edge + shade * 0.5) * coat);
+    g.glaze(INDIGO, (0.45 + edge * 0.7 + shade * 0.4) * coat);
     // a lighter collar turned up, the hair and its queue tied with a dark ribbon, the hat
     g.glaze(VERDIGRIS, collar * 0.4).glaze(BISTRE, collar * 0.4);
     let hair = head.max(queue) * (1.0 - hat_brim);
@@ -353,12 +372,12 @@ fn body(u: f32, v: f32) -> [f32; 4] {
         .glaze(SIENNA, hair * 0.6);
     let hat = hat_brim.max(hat_crown);
     let band = inside((q[1] - 0.935).abs() - 0.006, 0.003) * hat_crown;
-    g.glaze(INDIGO, hat * (2.2 + streak))
-        .glaze(BISTRE, hat * 1.4);
+    g.glaze(INDIGO, hat * (2.8 + streak))
+        .glaze(BISTRE, hat * 2.0);
     g.black(band * 0.6);
     let lit_rim = smooth(0.9, 0.96, q[1]) * hat_crown;
     for c in 0..3 {
-        g.t[c] += (GAMBOGE[c] * 0.5 - g.t[c]) * lit_rim * 0.4;
+        g.t[c] += (GAMBOGE[c] * 0.3 - g.t[c]) * lit_rim * 0.25;
     }
     g.mass(a);
     for c in 0..3 {
@@ -398,10 +417,10 @@ fn arm(u: f32, v: f32) -> [f32; 4] {
         g.black(1.0);
         return g.rgba();
     }
-    let streak = bristles(x, y, 1.57, 1.4, 43) * 0.3;
+    let streak = bristles(x, y, 1.57, 1.0, 43) * 0.5;
     let edge = smooth(0.012, 0.036, q[0].abs());
-    g.glaze(VERDIGRIS, sleeve * (0.9 + edge * 1.4 + streak) * 1.2);
-    g.glaze(BISTRE, sleeve * (1.1 + edge));
+    g.glaze(VERDIGRIS, sleeve * (1.1 + edge * 1.6 + streak) * 0.8);
+    g.glaze(BISTRE, sleeve * (1.7 + edge));
     g.glaze(INDIGO, sleeve * (0.35 + edge * 0.6));
     let cuff = inside((q[1] + 0.325).abs() - 0.012, 0.004) * sleeve;
     g.glaze(BISTRE, cuff * 0.8);
@@ -444,7 +463,8 @@ fn leg(u: f32, v: f32) -> [f32; 4] {
     }
     let streak = bristles(x, y, 1.57, 1.4, 47) * 0.3;
     g.glaze(GAMBOGE, thigh * 0.6)
-        .glaze(SIENNA, thigh * (0.6 + streak));
+        .glaze(SIENNA, thigh * (0.6 + streak))
+        .glaze(BISTRE, thigh * (0.9 + streak));
     g.glaze(BISTRE, b * (2.4 + streak)).glaze(INDIGO, b * 0.8);
     g.mass(a);
     for c in 0..3 {
@@ -485,7 +505,7 @@ fn glory(u: f32, v: f32) -> [f32; 4] {
     let streak = 1.0 + bristles(x, y, ang, 2.0, 63) * 0.12;
     let mut p = Plate::clear();
     for c in 0..3 {
-        let g = GLORY[0][i0][c] + (GLORY[0][i1][c] - GLORY[0][i0][c]) * f;
+        let g = GLORY[1][i0][c] + (GLORY[1][i1][c] - GLORY[1][i0][c]) * f;
         p.t[c] = ((g - 1.0) * 0.16 * streak).clamp(0.0, 1.0);
     }
     p.black(smooth(0.9, 1.0, r));

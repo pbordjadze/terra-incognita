@@ -41,7 +41,7 @@ building the toy (November 30, 2026); translations from French and German are ou
   bluish inside and red outside, as English Wikipedia, *Glory (optical phenomenon)*
   (https://en.wikipedia.org/wiki/Glory_(optical_phenomenon)) has them: "red on the outside and bluish
   towards the centre", with the number of rings set by "the uniformity of droplet size". The rings scale
-  as 1/radius; each bank's droplets are 5–9.5 µm and grow slowly as it ages, so its glory slowly shrinks.
+  as 1/radius; each bank's droplets are 7.5–13 µm (**chosen**, about a stratus cloud's typical size) and grow slowly as it ages, so its glory slowly shrinks.
   Mixed sizes smear the rings: the toy shows that by throwing the glory out of focus (a lens's blur is
   even across the rings, where a spread of sizes smears the outer rings more: a stand-in).
 

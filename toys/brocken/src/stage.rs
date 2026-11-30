@@ -93,7 +93,7 @@ impl Bank {
             age: if first { 5.4 } else { 0.0 },
             stay: 26.0 + 18.0 * h(1),
             clear: 5.0 + 5.0 * h(2),
-            radius: 5.0 + 4.5 * h(3),
+            radius: 7.5 + 5.5 * h(3),
             top: 0.335 + 0.03 * h(4),
             n,
         }
