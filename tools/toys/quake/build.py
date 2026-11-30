@@ -20,8 +20,12 @@ la.png, RGBA8, BOX below (west, south, east, north; north at the top), W x H tex
 
 site.png, RGBA8, the same texels: B and A of la.png at 16 bits, (R high, G low) and (B high, A low).
 
-quake.json: the box, the mainshock (place, depth, time, magnitude), the aftershocks of M3.4 and up that day
-(USGS ComCat), the ShakeAlert message's delay and its first shaking polygon (the shake-alert product).
+quake.json: the box, the origin the toy measures from (the November 28 epicentre, as la.png's shaking is that
+quake's), the basin's great earthquakes of the last century that the toy plays when left alone (USGS ComCat, by
+event id; each with its fault's rough strike, from the literature: SOURCES.md), and the November 28 ShakeAlert
+message's delay (the shake-alert product).
+
+    python3 tools/toys/quake/build.py --meta-only   rewrites quake.json alone, leaving the sheets as they are
 """
 import argparse
 import io
@@ -146,44 +150,58 @@ def shaking(cache: Path, q: dict) -> tuple[np.ndarray, np.ndarray]:
     return enc(seen), enc(alone)
 
 
-# the day's sequence, M3.4 and up, within 25 km of the mainshock
-SEQUENCE = (f'{COMCAT}?format=geojson&starttime=2026-11-28&endtime=2026-11-29&minmagnitude=3.4'
-            '&latitude=33.857&longitude=-118.46&maxradiuskm=25&orderby=time-asc')
+# the basin's great quakes, in the order the toy plays them: ComCat id, the name it goes by, its year, and its
+# fault's strike in degrees east of north (rough; the toy tears each both ways along it: SOURCES.md)
+HISTORY = (
+    ('ci3144585', 'Northridge', 1994, 122.0),
+    ('ci3359741', 'Long Beach', 1933, 320.0),
+    ('ci731691', 'Whittier Narrows', 1987, 280.0),
+    ('ci3347678', 'San Fernando', 1971, 290.0),
+    (EVENT, 'Santa Monica Bay', 2026, 290.0),
+)
+
+
+def meta(cache: Path) -> dict:
+    hist = []
+    for eid, name, year, strike in HISTORY:
+        f = json.loads(fetch(f'{COMCAT}?format=geojson&eventid={eid}', cache))
+        lo, la, d = f['geometry']['coordinates']
+        hist.append({'id': eid, 'name': name, 'year': year, 'lon': round(lo, 5), 'lat': round(la, 5),
+                     'depth_km': round(d, 2), 'mag': round(f['properties']['mag'], 2), 'strike': strike})
+    origin = next(h for h in hist if h['id'] == EVENT)
+    alert = json.loads(fetch(ALERT, cache))
+    issued = alert['properties']['announcement']  # "Reviewed: ShakeAlert Message issued at 2026-11-28 17:30:34.5 UTC."
+    hhmmss = issued.split(' at ')[1].split()[1]
+    delay = round(float(hhmmss.split(':')[2]) - 29.73 + 60 * (int(hhmmss.split(':')[1]) - 30), 1)
+    return {
+        '_': 'Built by tools/toys/quake/build.py; never hand-edit. Sources: SOURCES.md.',
+        'box': BOX, 'size': [W, H], 'origin': {'lon': origin['lon'], 'lat': origin['lat'],
+                                              'depth_km': origin['depth_km']},
+        'history': hist, 'alert_s': delay,
+        'pgv_encoding': 'log10(cm/s) = value * 3 - 1.5',
+        'felt_reports': 26916,
+    }
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--cache', default=str(ROOT / 'toys' / 'build' / 'quake-cache'))
+    ap.add_argument('--meta-only', action='store_true', help='rewrite quake.json alone')
     a = ap.parse_args()
     cache = Path(a.cache)
     cache.mkdir(parents=True, exist_ok=True)
-    feats = json.loads(fetch(SEQUENCE, cache))['features']
-    main_f = next(f for f in feats if f['id'] == EVENT)
-    t0 = main_f['properties']['time']
-
-    def ev(f: dict) -> dict:
-        lo, la, d = f['geometry']['coordinates']
-        return {'id': f['id'], 'lon': lo, 'lat': la, 'depth_km': d, 'mag': round(f['properties']['mag'], 2),
-                'after_s': round((f['properties']['time'] - t0) / 1000, 1)}
-
-    q = ev(main_f)
-    q['time_utc'] = '2026-11-28T17:30:29.73Z'
-    after = [ev(f) for f in feats if f['properties']['time'] > t0]
-    alert = json.loads(fetch(ALERT, cache))
-    issued = alert['properties']['announcement']  # "Reviewed: ShakeAlert Message issued at 2026-11-28 17:30:34.5 UTC."
-    hhmmss = issued.split(' at ')[1].split()[1]
-    delay = round(float(hhmmss.split(':')[2]) - 29.73 + 60 * (int(hhmmss.split(':')[1]) - 30), 1)
-    poly = next(f for f in alert['alerts'][0]['features'] if f['id'] == 'Polygon')['geometry']['coordinates'][0]
-    # the toy's shader takes exactly eight corners (a closed ring of nine points)
-    if len(poly) != 9 or poly[0] != poly[-1]:
-        raise SystemExit(f'the alert polygon has {len(poly)} points; the toy takes a closed ring of 9')
+    m = meta(cache)
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / 'quake.json').write_text(json.dumps(m, indent=1) + '\n')
+    print(f'quake.json: {len(m["history"])} quakes; alert at {m["alert_s"]} s')
+    if a.meta_only:
+        return
     h = heights(cache)
     land = np.clip(h, 0, None)
     r = blur(np.log1p(land / 40.0) / np.log1p(3000 / 40.0), 1.2)
     g = blur(lights(cache), 1.6)
-    b, al = shaking(cache, q)
+    b, al = shaking(cache, m['origin'])
     rgba = np.stack([r, g, b, al], -1)
-    OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').save(OUT / 'la.png', optimize=True)
     # the shaking again at 16 bits a value (8 would step the waves' phase on soft ground): high, low bytes
     def split(x: np.ndarray) -> list[np.ndarray]:
@@ -191,16 +209,7 @@ def main() -> None:
         return [(n >> 8).astype(np.uint8), (n & 255).astype(np.uint8)]
     site = np.stack(split(b) + split(al), -1)
     Image.fromarray(site, 'RGBA').save(OUT / 'site.png', optimize=True)
-    meta = {
-        '_': 'Built by tools/toys/quake/build.py; never hand-edit. Sources: SOURCES.md.',
-        'box': BOX, 'size': [W, H], 'mainshock': q, 'aftershocks': after,
-        'alert_s': delay, 'alert_polygon': [[round(x, 4), round(y, 4)] for x, y in poly],
-        'pgv_encoding': 'log10(cm/s) = value * 3 - 1.5',
-        'felt_reports': 26916,
-    }
-    (OUT / 'quake.json').write_text(json.dumps(meta, indent=1) + '\n')
-    print(f'la.png {W}x{H}; {len(after)} aftershocks; alert at {delay} s; '
-          f'height max {h.max():.0f} m; shaking B {b.min():.2f}..{b.max():.2f}')
+    print(f'la.png {W}x{H}; height max {h.max():.0f} m; shaking B {b.min():.2f}..{b.max():.2f}')
 
 
 if __name__ == '__main__':
