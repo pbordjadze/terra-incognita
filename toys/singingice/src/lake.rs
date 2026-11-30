@@ -138,7 +138,7 @@ pub struct Lake {
 }
 
 /// Where Marey's instruments stand: the metre rule lies on the ice across the view, and the dial on its post.
-pub const RULE_AT: [f32; 2] = [0.4, 5.4];
+pub const RULE_AT: [f32; 2] = [1.6, 4.4];
 pub const DIAL_AT: [f32; 3] = [-2.3, 1.05, 6.6];
 pub const DIAL_R: f32 = 0.24;
 /// The dial's needle turns once in a second and a half, and its face is cut into eighteen.
@@ -232,15 +232,10 @@ impl Lake {
             s.line(a, b, 0.7 * v.ppp, 0.8 * v.ppp, 0.035);
             // the snowfields under the crest, in a few runs down the slope
             let sn = h((w[0][0] * 1000.0) as i32 as u32);
-            if sn > 0.55 {
-                let d = (w[0][1] * v.f * 0.6).max(1.0);
-                s.line(
-                    a,
-                    [a[0] + 0.3 * d, a[1] + d],
-                    0.6 * v.ppp,
-                    1.0 * v.ppp,
-                    0.012,
-                );
+            if sn > 0.8 && w[0][1] > 0.012 {
+                let d = (w[0][1] * v.f * 0.45).max(1.0);
+                let lean = if sn > 0.9 { 0.8 } else { -0.8 };
+                s.line(a, [a[0] + lean * d, a[1] + d], 0.5 * v.ppp, 1.2 * v.ppp, 0.008);
             }
         }
         // the shore's ice edge, a long low glint at the foot of the hills
@@ -286,33 +281,29 @@ fn stack(s: &mut Shot, v: &View, st: &Stack, i: u32) {
         let rx = v.px(r, z);
         // seen from above at a slant: flat in the view's tilt
         let ry = (rx * (EYE / z.max(EYE)).max(0.08)).max(0.4 * v.ppp);
-        let lum = (0.022 + 0.025 * h(i * 31 + k as u32)) * (1.0 - 0.5 * d);
+        let lum = (0.016 + 0.018 * h(i * 31 + k as u32)) * (1.0 - 0.6 * d);
         // the far ones are lost in the ice's sheen
         let lum = lum * (1.0 - (z / 60.0)).clamp(0.0, 1.0);
-        s.ellipse(c, rx, ry, lum, v.ppp);
+        s.ellipse(c, rx, ry, lum, v.ppp * (0.6 + 2.5 * d));
     }
 }
 
 /// The metre rule lying on the ice: two metres in tenths, white and black in turn.
 fn rule(s: &mut Shot, v: &View) {
     let [x0, z0] = RULE_AT;
-    for k in 0..20 {
-        if k % 2 == 1 {
-            continue;
-        }
-        let a = v.project([x0 + 0.1 * k as f32, 0.02, z0]);
-        let b = v.project([x0 + 0.1 * (k + 1) as f32, 0.02, z0]);
+    // lying on the ice, pointing away from the camera: two metres in tenths
+    for k in (0..20).step_by(2) {
+        let a = v.project([x0, 0.02, z0 + 0.1 * k as f32]);
+        let b = v.project([x0, 0.02, z0 + 0.1 * (k + 1) as f32]);
         if let (Some((a, z)), Some((b, _))) = (a, b) {
-            let wdt = v.px(0.025, z);
-            s.line(a, b, wdt, 0.6 * v.ppp, 0.5);
+            s.line(a, b, v.px(0.022, z), 0.6 * v.ppp, 0.45);
         }
     }
-    // its edges, a hairline the length of it
     for side in [-0.03f32, 0.03] {
-        let a = v.project([x0, 0.02, z0 + side]);
-        let b = v.project([x0 + 2.0, 0.02, z0 + side]);
+        let a = v.project([x0 + side, 0.02, z0]);
+        let b = v.project([x0 + side, 0.02, z0 + 2.0]);
         if let (Some((a, _)), Some((b, _))) = (a, b) {
-            s.line(a, b, 0.35 * v.ppp, 0.5 * v.ppp, 0.06);
+            s.line(a, b, 0.35 * v.ppp, 0.5 * v.ppp, 0.05);
         }
     }
 }
@@ -324,6 +315,14 @@ fn dial(s: &mut Shot, v: &View, t: f64) {
         return;
     };
     let r = v.px(DIAL_R, z);
+    // its stand: three legs to the ice, painted black but catching a little sun
+    for k in 0..3 {
+        let a = k as f32 * 2.1 + 0.4;
+        let foot = [DIAL_AT[0] + 0.35 * a.cos(), 0.0, DIAL_AT[2] + 0.35 * a.sin()];
+        if let Some((f, _)) = v.project(foot) {
+            s.line([c[0], c[1] + r], f, 0.5 * v.ppp, 0.6 * v.ppp, 0.006);
+        }
+    }
     s.ring(c, r, 0.6 * v.ppp, 0.7 * v.ppp, 0.35);
     for k in 0..18 {
         let a = k as f32 / 18.0 * std::f32::consts::TAU;

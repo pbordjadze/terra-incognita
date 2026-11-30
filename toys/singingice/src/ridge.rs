@@ -3,7 +3,7 @@
 //! go it shoves at the ridge: a stretch of slabs heaves up in jolts, each jolt a bang in the ice, and the
 //! plate catches the slabs' edges at each pose, a fan of rising lines.
 
-use crate::lake::{Rng, View};
+use crate::lake::{h, Rng, View};
 use crate::shot::Shot;
 use crate::sound::{Hit, Kind};
 
@@ -44,7 +44,7 @@ impl Ridge {
                 at: [a[0] + u[0] * s - u[1] * off, a[1] + u[1] * s + u[0] * off],
                 w,
                 hgt: r.range(0.35, 1.5) * (0.5 + 0.5 * ((s / len) * 3.1).sin().abs()),
-                lean: r.range(-0.7, 0.7),
+                lean: r.range(-1.2, 1.2),
                 lift: 0.0,
                 goal: None,
             });
@@ -114,48 +114,50 @@ impl Ridge {
         }
     }
 
-    /// Each slab: its outline and a few strokes of light on its face, the far ones fainter.
+    /// Each slab a broken shard of the sheet stood on edge: its broken edges catch the sun (the clear ice
+    /// between them hardly does), a few streaks of light down its face, the far ones fainter.
     pub fn expose(&self, s: &mut Shot, v: &View) {
-        let u = self.u;
         for (i, sl) in self.slabs.iter().enumerate() {
-            let (c, sn) = (sl.lean.cos(), sl.lean.sin());
-            // up the slab: tilted toward the camera (-z across the ridge's normal) by its lean
-            let nrm = [-u[1], u[0]];
-            let up = [-nrm[0] * sn, c, -nrm[1] * sn];
-            let corner = |a: f32, b: f32| {
-                [
-                    sl.at[0] + u[0] * a * sl.w * 0.5 + up[0] * b,
-                    sl.lift * 0.6 + up[1] * b - 0.3,
-                    sl.at[1] + u[1] * a * sl.w * 0.5 + up[2] * b,
-                ]
-            };
-            let pts = [
-                corner(-1.0, 0.0),
-                corner(1.0, 0.0),
-                corner(0.9, sl.hgt),
-                corner(-0.8, sl.hgt * 0.92),
-            ];
-            let pr: Vec<_> = pts.iter().filter_map(|p| v.project(*p)).collect();
-            if pr.len() < 4 {
-                continue;
-            }
-            let z = pr[0].1;
-            let lum =
-                (0.07 * (1.0 - z / 140.0)).max(0.015) * (0.7 + 0.6 * crate::lake::h(i as u32 * 13));
-            let wdt = (0.5 * v.ppp * (30.0 / z)).clamp(0.4 * v.ppp, 1.3 * v.ppp);
-            for k in 1..4 {
-                s.line(pr[k].0, pr[(k + 1) % 4].0, wdt, 0.6 * v.ppp, lum);
-            }
-            // the face catching the low sun, in a few strokes across it
-            let face = lum * if sn < 0.0 { 0.35 } else { 0.18 };
-            for j in 1..4 {
-                let f = j as f32 / 4.0;
-                let a = lerp(pr[0].0, pr[3].0, f);
-                let b = lerp(pr[1].0, pr[2].0, f);
-                let thick = (pr[3].0[1] - pr[0].0[1]).abs() / 8.0;
-                s.line(a, b, thick.max(0.5 * v.ppp), thick.max(0.5 * v.ppp), face);
+            if let Some(pr) = self.shard(sl, i as u32, v) {
+                let z = pr[0].1;
+                let lum = (0.03 * (1.0 - z / 140.0)).max(0.008) * (0.7 + 0.6 * h(i as u32 * 13));
+                let wdt = (0.5 * v.ppp * (30.0 / z)).clamp(0.4 * v.ppp, 1.3 * v.ppp);
+                for k in 1..5 {
+                    s.line(pr[k].0, pr[(k + 1) % 5].0, wdt, 0.6 * v.ppp, lum);
+                }
+                // the face: the clear ice catches only a glint, along the longest broken edge
+                let mid = lerp(pr[2].0, pr[4].0, 0.5);
+                s.line(lerp(pr[0].0, pr[1].0, 0.5), mid, wdt * 3.0, 2.0 * v.ppp, lum * 0.15);
             }
         }
+    }
+
+    /// A slab's five corners on the screen: its foot (two), a shoulder, its broken peak, a shoulder.
+    fn shard(&self, sl: &Slab, i: u32, v: &View) -> Option<Vec<([f32; 2], f32)>> {
+        // each slab turned a little off the ridge's run
+        let yaw = (h(i * 7 + 1) - 0.5) * 0.9;
+        let (cy, sy) = (yaw.cos(), yaw.sin());
+        let u = [self.u[0] * cy - self.u[1] * sy, self.u[0] * sy + self.u[1] * cy];
+        let (c, sn) = (sl.lean.cos(), sl.lean.sin());
+        let nrm = [-u[1], u[0]];
+        let up = [-nrm[0] * sn, c, -nrm[1] * sn];
+        let corner = |a: f32, b: f32| {
+            [
+                sl.at[0] + u[0] * a * sl.w * 0.5 + up[0] * b,
+                sl.lift * 0.6 + up[1] * b - 0.3,
+                sl.at[1] + u[1] * a * sl.w * 0.5 + up[2] * b,
+            ]
+        };
+        let j = |k: u32| h(i * 31 + k);
+        let pts = [
+            corner(-1.0, 0.0),
+            corner(1.0, 0.0),
+            corner(1.0 - 0.4 * j(1), sl.hgt * (0.35 + 0.4 * j(2))),
+            corner(0.8 * j(3) - 0.4, sl.hgt),
+            corner(-1.0 + 0.4 * j(4), sl.hgt * (0.3 + 0.4 * j(5))),
+        ];
+        let pr: Vec<_> = pts.iter().filter_map(|p| v.project(*p)).collect();
+        (pr.len() == 5).then_some(pr)
     }
 }
 

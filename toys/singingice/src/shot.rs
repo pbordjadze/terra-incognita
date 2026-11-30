@@ -71,27 +71,14 @@ impl Shot<'_> {
         self.line(c, c, r * 0.5, r, lum * HALATION);
     }
 
-    /// A flat ellipse (a bubble seen at a slant): its rim brightest, a faint fill.
-    pub fn ellipse(&mut self, c: [f32; 2], rx: f32, ry: f32, lum: f32, ppp: f32) {
-        if rx < 1.2 * ppp {
-            self.disc(c, rx.max(0.5 * ppp), 0.7 * ppp, lum);
-            return;
+    /// A flat disc seen at a slant (a bubble in the ice): a soft filled ellipse, `blur` px softer for the
+    /// ice it is seen through, its rim a little brighter.
+    pub fn ellipse(&mut self, c: [f32; 2], rx: f32, ry: f32, lum: f32, blur: f32) {
+        let ry = ry.min(rx);
+        let half = (rx - ry).max(0.0);
+        self.line([c[0] - half, c[1]], [c[0] + half, c[1]], ry * 0.8, ry * 0.12 + blur, lum);
+        if rx > 4.0 {
+            self.ring(c, rx * 0.92, (0.12 * ry).max(0.6), blur.max(0.8), lum * 0.9);
         }
-        let n = ((rx / (1.5 * ppp)) as usize).clamp(14, 40);
-        let at = |k: usize| {
-            let a = k as f32 / n as f32 * std::f32::consts::TAU;
-            [c[0] + a.cos() * rx, c[1] + a.sin() * ry]
-        };
-        let w = (0.35 * ry).clamp(0.4 * ppp, 1.1 * ppp);
-        for k in 0..n {
-            self.line(at(k), at(k + 1), w, 0.6 * ppp, lum);
-        }
-        self.line(
-            [c[0] - rx * 0.5, c[1]],
-            [c[0] + rx * 0.5, c[1]],
-            ry * 0.45,
-            ry * 0.5,
-            lum * 0.12,
-        );
     }
 }

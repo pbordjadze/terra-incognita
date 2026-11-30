@@ -428,9 +428,9 @@ impl Toy for SingingIce {
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
-            "Lake Baikal's ice is a metre thick and floats like a plate. High notes travel through it faster than low ones, so a far knock arrives as a falling \u{201c}pew\u{201d}.",
+            "Lake Baikal's ice is a metre thick, clear, with methane bubbles frozen in it, and it floats like a plate. High notes travel through it faster than low ones, so a far knock arrives as a falling \u{201c}pew\u{201d}.",
             "Cold draws the ice tight until it cracks; warmth swells it and heaves the ridges.",
-            "Tap to skim a stone. Hold still and the ice cracks under you.",
+            "Tap to skim a stone. Hold a finger down to stand there; stand still and the ice cracks under you.",
         ]))
     }
 

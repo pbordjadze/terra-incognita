@@ -1,7 +1,7 @@
 //! The plate: one glass dry plate in the camera's back, kept for a whole take. Every exposure's light is
 //! added to what it has already had (a float texture that nothing clears until the plate is changed),
 //! and what the reader sees is that sum developed and printed: the gelatine's characteristic curve (a
-//! toe, then density rising with the log of the light, then a shoulder where the silver is used up), the
+//! toe, then density rising with the log of the light over a wide latitude, then a shoulder where the silver is used up), the
 //! emulsion's grain (its own for each plate), the fog that every exposure adds from the dark field ("the
 //! ultimate sum of these insignificant effects will finally become appreciable", Marey), the lens's fall
 //! off to the corners, dust on the negative printed as white specks, and the print's warm black and cream.
@@ -47,8 +47,10 @@ fn vnoise(p: vec2<f32>) -> f32 {
   // uneven development: the developer flowed over the plate unevenly
   e = e * (0.93 + 0.14 * vnoise(uv * vec2<f32>(3.0, 6.0) + s));
   // the characteristic curve: toe, straight line, shoulder
-  var d = 1.0 - exp(-1.35 * max(e, 0.0));
-  d = d * d * (1.5 - 0.5 * d);
+  // (a dry plate's long straight line: density rises with the log of the light over a wide range)
+  let le = max(e, 0.0);
+  var d = clamp(log2(1.0 + 3.0 * le) / log2(1.0 + 3.0 * 7.0), 0.0, 1.0);
+  d = d * d * (2.2 - 1.2 * d) * smoothstep(0.0, 0.25, le + 0.02);
   // grain: clumps of silver, finer where the plate saw much light; each plate its own
   let gp = px / max(u.ppp * 0.9, 1.0);
   let g = (hash(floor(gp) + s) - 0.5) * 0.7 + (vnoise(gp * 0.35 + s) - 0.5) * 0.6;
