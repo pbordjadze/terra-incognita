@@ -1,0 +1,4 @@
+{"_": "A tap on the water is an oar: a splash whose rings cross as moiré, and the lights above it go out in a spreading wave, then relight one by one. A tap on the ceiling is a voice: the same from there. Then a shake rocks the boat and the reflection breaks.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 30,
+ "events": [{"t": 2.0, "tap": [196, 760]}, {"t": 8.0, "tap": [120, 260]}, {"t": 13.0, "shake": true}],
+ "film": {"from": 0.5, "to": 17.5, "every": 0.1, "fingers": true},
+ "shots": [{"t": 1.9, "name": "before"}, {"t": 2.6, "name": "oar"}, {"t": 4.0, "name": "dark"}, {"t": 7.5, "name": "relit"}, {"t": 9.2, "name": "voice"}, {"t": 13.8, "name": "rocking"}], "audio": true}
