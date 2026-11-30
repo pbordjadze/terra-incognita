@@ -38,8 +38,17 @@ What is measured, what is drawn, and from where. No data file is bundled: the wo
   and the nearest females may answer it; a rested male who sees it starts his burst.
 - **The woods**: the trail, trunks, canopy, rhododendron and leaf litter are made up after the place, as is
   the night's haze, the stars in the canopy's gaps, and the dusk at the start.
-- **The sound**: the Little River and a far gray treefrog's trill, drawn from noise; the fireflies are
-  silent.
+- **The sound** (McLaren's scratched track, `src/sound.rs`): Blinkity Blank's credits are "Music:
+  Maurice Blackburn" with five jazz musicians (https://nfb.ca/film/blinkity-blank); Wikipedia (secondary)
+  adds "graphical sounds created by McLaren scratching onto the film's optical soundtrack". McLaren's
+  method is his own film's subject: in Dots "both sound and visuals were created entirely by Norman
+  McLaren drawing directly upon the film with ordinary pen and ink" (https://nfb.ca/film/dots); his
+  synthetic sound was "a small orchestra of clicking, thudding, buzzing and drumlike timbres" (BFI,
+  secondary). So each synchronous flash is a burst of drawn marks on one mono optical track
+  (`toy_kit::voice::optical`), thicker the more fireflies flash together, each flash of a train the next
+  card up a blues scale over C (square cards for hard stripes, soft saws for swelling ones); your lamp's
+  flash a thud. Drawn: the cards' shapes, the scale, the loudness. No jazz layer, no river: the track is
+  blank between marks.
 
 ## The look: engraved on black film (after the real method; the details drawn)
 
