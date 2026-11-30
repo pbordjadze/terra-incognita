@@ -27,6 +27,9 @@ pub struct Square {
     pub wet: Vec<bool>,
     /// only the rows between these are drawn (a wader above its waterline, its reflection below it)
     pub clip: [f32; 2],
+    /// the scan-converter's scratch (one row's coverage, a sub-row's crossings), kept between polygons
+    row: Vec<f32>,
+    xs: Vec<f32>,
 }
 
 /// A small hash to 0..1.
@@ -94,6 +97,30 @@ impl Ink {
     }
 }
 
+/// An ink made ready for laying texel by texel: its logarithms, its stroke's direction and offsets worked
+/// out once a polygon instead of once a texel.
+struct Laid {
+    ln: [f32; 3],
+    strength: f32,
+    pool: f32,
+    streak: f32,
+    dir: [f32; 2],
+    off: [f32; 2],
+}
+
+impl Laid {
+    fn of(ink: &Ink) -> Laid {
+        Laid {
+            ln: ink.color.map(|c| c.max(0.001).ln()),
+            strength: ink.strength,
+            pool: ink.pool,
+            streak: ink.streak,
+            dir: [ink.angle.cos(), ink.angle.sin()],
+            off: [(ink.seed % 97) as f32 * 3.1, (ink.seed % 89) as f32 * 7.7],
+        }
+    }
+}
+
 impl Default for Square {
     fn default() -> Self {
         Square::new()
@@ -125,6 +152,8 @@ impl Square {
             ghost: 0.0,
             wet: vec![false; N * N],
             clip: [f32::MIN, f32::MAX],
+            row: vec![0.0; N],
+            xs: Vec::with_capacity(16),
         }
     }
 
@@ -134,16 +163,16 @@ impl Square {
         self.wet.fill(false);
     }
 
-    fn streak_at(&self, x: f32, y: f32, ink: &Ink) -> f32 {
-        let (c, s) = (ink.angle.cos(), ink.angle.sin());
-        let u = (x * c + y * s) * 0.5 + (ink.seed % 97) as f32 * 3.1;
-        let v = (-x * s + y * c) * 2.2 + (ink.seed % 89) as f32 * 7.7;
+    fn streak_at(&self, x: f32, y: f32, ink: &Laid) -> f32 {
+        let [c, s] = ink.dir;
+        let u = (x * c + y * s) * 0.5 + ink.off[0];
+        let v = (-x * s + y * c) * 2.2 + ink.off[1];
         let (iu, iv) = (u.rem_euclid(128.0) as usize, v.rem_euclid(128.0) as usize);
         self.streak[iv * 128 + iu]
     }
 
     /// Lays `ink` into texel `i` with coverage `a` and the pooling factor `edge` (0 inside, 1 at the side).
-    fn lay(&mut self, i: usize, a: f32, edge: f32, x: f32, y: f32, ink: &Ink) {
+    fn lay(&mut self, i: usize, a: f32, edge: f32, x: f32, y: f32, ink: &Laid) {
         if a <= 0.002 {
             return;
         }
@@ -156,20 +185,21 @@ impl Square {
             k *= self.ghost * self.cov[i];
             let t = &mut self.t[i];
             for c in 0..3 {
-                t[c] *= ink.color[c].max(0.001).powf(k);
+                t[c] *= (ink.ln[c] * k).exp();
             }
             return;
         }
         let t = &mut self.t[i];
         for c in 0..3 {
-            t[c] *= ink.color[c].max(0.001).powf(k);
+            t[c] *= (ink.ln[c] * k).exp();
         }
         self.cov[i] = self.cov[i].max(a);
     }
 
     /// A transparent wash into a polygon (texel coordinates), anti-aliased, pooled at its sides.
     pub fn wash(&mut self, pts: &[[f32; 2]], ink: &Ink) {
-        self.fill(pts, |sq, i, a, edge, x, y| sq.lay(i, a, edge, x, y, ink));
+        let ink = Laid::of(ink);
+        self.fill(pts, |sq, i, a, edge, x, y| sq.lay(i, a, edge, x, y, &ink));
     }
 
     /// Scrapes a polygon clear of earlier washes (the gelatine as it was), keeping it figure.
@@ -204,8 +234,9 @@ impl Square {
             y1 = y1.max(p[1]);
         }
         let (ya, yb) = self.rows(y0, y1);
-        let mut row = vec![0.0f32; N];
-        let mut xs: Vec<f32> = Vec::with_capacity(8);
+        let mut row = std::mem::take(&mut self.row);
+        let mut xs = std::mem::take(&mut self.xs);
+        row.resize(N, 0.0);
         for y in ya..yb {
             let (mut lo, mut hi) = (N, 0usize);
             let mut span_l = f32::MAX;
@@ -252,6 +283,8 @@ impl Square {
                 f(self, y * N + x, a, edge, xf, y as f32 + 0.5);
             }
         }
+        self.row = row;
+        self.xs = xs;
     }
 
     /// A pen line through `pts` in India ink, `w` texels wide, swelling and thinning by the hand.
@@ -311,6 +344,7 @@ impl Square {
 
     /// A soft round dab of colour (a drop of ink, a light's glint), coverage falling off to its edge.
     pub fn dab(&mut self, c: [f32; 2], r: f32, ink: &Ink) {
+        let ink = &Laid::of(ink);
         let x0 = (c[0] - r - 1.0).floor().max(0.0) as usize;
         let x1 = (c[0] + r + 1.0).ceil().clamp(0.0, N as f32) as usize;
         let (y0, y1) = self.rows(c[1] - r - 1.0, c[1] + r + 1.0);
@@ -336,13 +370,19 @@ impl Square {
             let s = self.streak[(y / 3 % 128) * 128 + (x * 2 + y / 5) % 128];
             0.006 + 0.014 * s * s
         };
+        // which 4×4 blocks of this row the brush stopped a hair short in (one draw a block)
+        let mut short = [false; N / 4];
         for y in 0..N {
+            if y % 4 == 0 {
+                for (bx, s) in short.iter_mut().enumerate() {
+                    *s = hash(frame.wrapping_mul(31) ^ bx as u32, y as u32 >> 2) > 0.93;
+                }
+            }
             for x in 0..N {
                 let i = y * N + x;
                 let mut c = self.cov[i];
                 // the black's edge: up to the outline, sometimes a hair short of it
-                if c < 0.98 && hash(frame.wrapping_mul(31) ^ (x as u32 >> 2), y as u32 >> 2) > 0.93
-                {
+                if c < 0.98 && short[x / 4] {
                     let mut near: f32 = 0.0;
                     for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
                         let (xx, yy) = (x as i32 + dx, y as i32 + dy);
@@ -352,16 +392,22 @@ impl Square {
                     }
                     c = c.max(near * 0.8);
                 }
-                let mut black = 1.0 - c;
-                if hash(frame, i as u32) > 0.99993 {
-                    black *= 0.2; // a pinhole
-                }
+                let black = 1.0 - c;
                 let open = 1.0 - black * (1.0 - leak(x, y));
                 let o = &mut out[i * 4..i * 4 + 4];
                 for k in 0..3 {
                     o[k] = (self.t[i][k] * open * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
                 }
                 o[3] = (c * 255.0) as u8;
+            }
+        }
+        // a few pinholes in the black, new in every drawing
+        for k in 0..18u32 {
+            let i = ((hash(frame, k) * (N * N) as f32) as usize).min(N * N - 1);
+            let black = 0.2 * (1.0 - self.cov[i]);
+            let open = 1.0 - black * (1.0 - leak(i % N, i / N));
+            for c in 0..3 {
+                out[i * 4 + c] = (self.t[i][c] * open * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
             }
         }
     }
