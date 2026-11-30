@@ -17,7 +17,7 @@
 //!   down the scale.
 //! - Under them the freezing's ticks, as many as cells freezing.
 
-use std::sync::atomic::{fence, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use toy_kit::voice::analog::{Ladder, SampleHold, Vco, Wave};
 use toy_kit::voice::{soft, Ear, Noise, Svf};
@@ -289,10 +289,16 @@ impl Studio {
         self.snaps.key(c(e.snaps.get()).clamp(0.0, 200.0));
         let f = c(e.sing_f.get()).clamp(0.0, 4000.0);
         // the song's pitch: a new song starts on its note rather than sliding up from nothing
-        if self.sing.to <= 0.0 || self.sing_f.to <= 0.0 {
-            self.sing_f.to = f;
+        // and an ending one keeps its note while it fades, rather than diving with the pitch the window
+        // no longer sends
+        if f <= 0.0 {
+            self.sing_f.key(self.sing_f.to);
+        } else {
+            if self.sing.to <= 0.0 || self.sing_f.to <= 0.0 {
+                self.sing_f.to = f;
+            }
+            self.sing_f.key(f);
         }
-        self.sing_f.key(f);
         self.sing.key(c(e.sing.get()).clamp(0.0, 1.0));
         self.touch_pan.key(c(e.touch_pan.get()).clamp(-1.0, 1.0));
     }
@@ -314,9 +320,9 @@ impl Studio {
 
     fn take_notes(&mut self) {
         let written = self.ears.written.load(Ordering::Acquire);
-        fence(Ordering::Acquire);
-        if written.wrapping_sub(self.read) > NOTES as u32 {
-            self.read = written.wrapping_sub(NOTES as u32);
+        // overrun: the latest notes but one, so the slot the window writes next is never read
+        if written.wrapping_sub(self.read) >= NOTES as u32 {
+            self.read = written.wrapping_sub(NOTES as u32 - 1);
         }
         while self.read != written {
             let s = &self.ears.notes[self.read as usize % NOTES];
@@ -469,7 +475,7 @@ impl Synth for Studio {
                     self.rush_lad = Ladder::default();
                 }
             }
-            let (l, r) = (soft(l * 2.6), soft(r * 2.6));
+            let (l, r) = (soft(l * 2.3), soft(r * 2.3));
             if channels >= 2 {
                 out[f * channels] = l;
                 out[f * channels + 1] = r;
@@ -547,6 +553,44 @@ mod tests {
             assert!((got - want).abs() < want * 0.01 + 2.0, "{got} vs {want}");
             assert!(peak < 0.5);
         }
+    }
+
+    #[test]
+    fn a_second_strike_slides_in_from_the_first() {
+        let c = Crackle::default();
+        let mut s = c.synth();
+        let (a, b) = (note(0), note(4));
+        let strike = |f| Note::Strike {
+            f,
+            pan: 0.0,
+            amp: 0.25,
+            damp: 0.0,
+        };
+        c.play(strike(a));
+        render(&c, &mut s, 0.5);
+        c.play(strike(b));
+        let x = render(&c, &mut s, 0.6);
+        let early = peak_hz(&x[0..2400], a * 0.8, b * 1.2);
+        let late = peak_hz(&x[12000..21600], a * 0.8, b * 1.2);
+        println!("measured: a second strike: {early:.0} Hz at first, {late:.0} Hz a key later (from {a:.0} to {b:.0})");
+        assert!(early < (a * b).sqrt(), "{early}");
+        assert!((late - b).abs() < b * 0.02, "{late}");
+    }
+
+    #[test]
+    fn a_song_let_go_keeps_its_note_as_it_fades() {
+        let c = Crackle::default();
+        let mut s = c.synth();
+        let f = note(5);
+        c.touch(0.0, 0.0, f, 0.8, 0.0);
+        render(&c, &mut s, 0.6);
+        c.touch(0.0, 0.0, 0.0, 0.0, 0.0);
+        // the next key takes the lift (at once: keys fall every 0.2 s); over the fade it stays at its note
+        let x = render(&c, &mut s, 0.5);
+        let tail = &x[480..7680];
+        let got = peak_hz(tail, 40.0, f * 1.5);
+        println!("measured: the song let go sounds at {got:.0} Hz as it fades (its note {f:.0})");
+        assert!((got - f).abs() < f * 0.03, "{got}");
     }
 
     #[test]

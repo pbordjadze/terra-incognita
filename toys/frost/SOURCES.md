@@ -78,7 +78,7 @@ colours); the frosted glass a little paler inside the ice.
   says what the score was played on, and nothing found says the NRC's computer made any of the sound.
 - So (`src/sound.rs`) the window is voiced on an electronic studio of the early 1970s (oscillators and a
   four-pole ladder filter, `toy_kit::voice::analog`), and played the way the pictures were made: what the
-  frost asks of the sound is taken only at each key drawing (every 0.2 s, as the picture's keys), and the
+  frost asks of the sound is taken only at each key drawing (every 0.2 s, the picture's keys' pace, on the sound's own clock), and the
   machine draws the line between, so every pitch slides and every level ramps from key to key. A struck
   note sounds at once and slides in from the last one struck; each crystal's note slides from the one
   before; the finger's song is carried key to key.
