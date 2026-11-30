@@ -7,54 +7,54 @@
 use crate::glass::*;
 use crate::glory_table::{ANGLE_MAX, GLORY, N};
 
-pub const ATLAS: [usize; 2] = [2048, 1664];
+pub const ATLAS: [usize; 2] = [2048, 832];
 pub const SKY: Region = Region {
-    x: 0,
+    x: 1024,
     y: 0,
-    w: 2048,
-    h: 640,
+    w: 1024,
+    h: 320,
 };
 pub const ROCK: Region = Region {
     x: 0,
-    y: 640,
-    w: 2048,
-    h: 512,
+    y: 0,
+    w: 1024,
+    h: 256,
 };
 pub const BODY: Region = Region {
     x: 0,
-    y: 1152,
+    y: 320,
     w: 256,
     h: 512,
 };
 /// Two arms side by side: the left (no staff), the right (holding the staff).
 pub const ARM: Region = Region {
     x: 256,
-    y: 1152,
+    y: 320,
     w: 256,
     h: 512,
 };
 pub const LEG: Region = Region {
     x: 512,
-    y: 1152,
+    y: 320,
     w: 128,
     h: 256,
 };
 pub const FIELD: Region = Region {
     x: 640,
-    y: 1152,
-    w: 512,
-    h: 512,
+    y: 320,
+    w: 256,
+    h: 256,
 };
 pub const GLORYR: Region = Region {
     x: 1152,
-    y: 1152,
+    y: 320,
     w: 512,
     h: 512,
 };
 /// The scene lantern's mat: a glass over the whole screen, black but for a brushed oval window.
 pub const MAT: Region = Region {
     x: 1664,
-    y: 1152,
+    y: 320,
     w: 256,
     h: 512,
 };
@@ -75,8 +75,8 @@ pub const HIP: [f32; 2] = [0.04, 0.47];
 pub const ARM_Y: [f32; 2] = [0.05, -0.95];
 pub const LEG_Y: [f32; 2] = [0.0, -0.5];
 
-/// Every slide, in rows of this many at a time.
-pub const SLICE_ROWS: usize = 48;
+/// Every slide is painted about this many texels at a time (a few milliseconds on a phone).
+pub const SLICE_PX: usize = 16_384;
 
 pub fn jobs() -> Vec<(Region, u8)> {
     vec![
@@ -114,7 +114,30 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     let az = (u * 2.0 - 1.0) * SKY_AZ;
     let el = (1.0 - v * 2.0) * SKY_EL;
     let (x, y) = (u * 2048.0, v * 640.0);
+    // high up the glass is all opaque ground (see the brushed black below): nothing to paint
+    if el > 11.6 {
+        return [0.0; 4];
+    }
     let mut p = Plate::clear();
+    // below the far cloud's top the sky is never seen: black glass there
+    if el < -1.3 {
+        p.black(1.0);
+    } else {
+        dusk(&mut p, az, el, x, y);
+    }
+    // the cloud sea's far reach and the valley under it, all below the horizon
+    if el < 0.2 {
+        cloud_sea(&mut p, az, el, x, y);
+    }
+    if el > -1.9 && el < 1.6 {
+        hills(&mut p, az, el, x, y);
+    }
+    p.rgba()
+}
+
+/// The evening sky over the far side: blue overhead, the antitwilight arch, the Earth's shadow, and
+/// above them the glass's opaque ground.
+fn dusk(p: &mut Plate, az: f32, el: f32, x: f32, y: f32) {
     let streak = bristles(x, y, 0.03, 6.0, 11) * 0.1;
     // the sky's glazes, laid in long horizontal strokes
     let blue = 0.5 + smooth(5.0, 14.0, el) * 0.6 + smooth(10.0, 20.0, el) * 0.7;
@@ -137,24 +160,30 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
         + (noise(az * 0.6, el * 0.3, 20) - 0.5) * 2.5
         + bristles(x, y, 0.05, 3.0, 21) * 1.2;
     p.black(smooth(ground - 4.0, ground + 2.0, el));
-    // the cloud sea's far reach, catching the last light: pale, painted thin, fading to the black where
-    // the smoke takes over nearer
-    // its top is not a ruled line: low billows along the horizon, lit on their tops
+}
+
+/// The cloud sea's far reach and, below its ragged near edge, the valley.
+fn cloud_sea(p: &mut Plate, az: f32, el: f32, x: f32, y: f32) {
+    // catching the last light: pale, painted thin; its top is not a ruled line but low billows along
+    // the horizon, lit on their tops
     let edge =
         -0.35 + (noise(az * 0.35, 4.0, 15) - 0.5) * 0.6 + (noise(az * 1.3, 5.0, 16) - 0.5) * 0.2;
     p.black(smooth(edge, edge - 0.5, el));
     // and its near edge, where it falls away into the valley, is ragged too
     let lo = -4.8 + (noise(az * 0.4, 7.0, 18) - 0.5) * 2.0 + (noise(az * 1.7, 8.0, 22) - 0.5) * 0.6;
     let far = smooth(edge, edge - 0.35, el) * smooth(lo - 0.9, lo + 0.4, el);
-    let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6 + bristles(x, y, 0.0, 3.0, 17) * 0.15;
-    let crown = smooth(edge - 0.9, edge - 0.1, el);
-    let mut c = Plate::clear();
-    c.glaze(GAMBOGE, 0.3 + ripple * 0.3 - crown * 0.1)
-        .glaze(MADDER, 0.32 + ripple * 0.2)
-        .glaze(INDIGO, 0.1 - ripple * 0.1 + smooth(-1.0, -4.0, el) * 0.3);
-    c.black(0.38 - crown * 0.08 + 0.35 * smooth(-1.0, -4.5, el));
-    for k in 0..3 {
-        p.t[k] = p.t[k] * (1.0 - far) + c.t[k] * far;
+    if far > 0.0 {
+        let ripple =
+            (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6 + bristles(x, y, 0.0, 3.0, 17) * 0.15;
+        let crown = smooth(edge - 0.9, edge - 0.1, el);
+        let mut c = Plate::clear();
+        c.glaze(GAMBOGE, 0.3 + ripple * 0.3 - crown * 0.1)
+            .glaze(MADDER, 0.32 + ripple * 0.2)
+            .glaze(INDIGO, 0.1 - ripple * 0.1 + smooth(-1.0, -4.0, el) * 0.3);
+        c.black(0.38 - crown * 0.08 + 0.35 * smooth(-1.0, -4.5, el));
+        for k in 0..3 {
+            p.t[k] = p.t[k] * (1.0 - far) + c.t[k] * far;
+        }
     }
     // the valley below the cloud, seen only when the cloud is gone: spruce-dark slopes falling away,
     // a few windows lit down in the dusk
@@ -181,6 +210,10 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
             p.t[k] = p.t[k] * (1.0 - valley) + d.t[k] * valley;
         }
     }
+}
+
+/// The Harz's last tops standing out of the cloud.
+fn hills(p: &mut Plate, az: f32, el: f32, x: f32, y: f32) {
     // the hilltops: low humps above the cloud, spruce along their crests
     let mut hill = -9.0f32;
     // the Harz's tops are long and rounded, not peaks: low swells, the highest barely a degree up
@@ -212,12 +245,43 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     for c in 0..3 {
         p.t[c] = p.t[c] * (1.0 - in_hill) + h.t[c] * in_hill;
     }
-    p.rgba()
 }
 
 /// The ridge-top at `x` m along it (screen fraction of the height): woolsack granite, rounded blocks.
 pub fn rock_top(x: f32) -> f32 {
     crate::stage::ground(x) - 0.006
+}
+
+/// One woolsack block of the ridge: its middle and half sizes (metres along, metres down the screen).
+struct Blob {
+    bx: f32,
+    rx: f32,
+    ry: f32,
+    cy: f32,
+    k: i32,
+}
+
+/// The blocks, three rows of them, nearer ones bigger, laid once (a pixel then looks only at its own).
+fn rock_blobs() -> &'static [Vec<Blob>; 3] {
+    static BLOBS: std::sync::OnceLock<[Vec<Blob>; 3]> = std::sync::OnceLock::new();
+    BLOBS.get_or_init(|| {
+        std::array::from_fn(|row| {
+            let (rx0, ry0, drop) = [(0.42, 0.17, 0.0), (0.8, 0.3, 0.42), (1.4, 0.5, 1.2)][row];
+            let mut out = Vec::new();
+            let mut k = 0i32;
+            let mut bx = -ROCK_M - 1.5 + hash(row as i32, 9, 5) * 0.6;
+            while bx < ROCK_M + 1.5 {
+                let h = |n: i32| hash(k * 7 + row as i32, n, 3);
+                let rx = rx0 * (0.75 + 0.5 * h(1));
+                let ry = ry0 * (0.75 + 0.45 * h(2));
+                let cy = rock_top(bx) * 8.7 + drop + ry * 0.92 + 0.06 * h(3);
+                out.push(Blob { bx, rx, ry, cy, k });
+                bx += rx * (1.45 + 0.5 * h(4));
+                k += 1;
+            }
+            out
+        })
+    })
 }
 
 /// The summit's granite in the near ground: rounded blocks (the Brocken granite's woolsack weathering)
@@ -230,26 +294,20 @@ fn rock(u: f32, v: f32) -> [f32; 4] {
     // metres down the screen (a screen fraction is about 8.7 m of ground at the walker)
     let ym = fy * 8.7;
     let mut best: Option<([f32; 2], f32, f32)> = None;
-    for row in 0..3 {
-        let (rx0, ry0, drop) = [(0.42, 0.17, 0.0), (0.8, 0.3, 0.42), (1.4, 0.5, 1.2)][row];
-        let mut k = 0i32;
-        let mut bx = -ROCK_M - 1.5 + hash(row as i32, 9, 5) * 0.6;
-        while bx < ROCK_M + 1.5 {
-            let h = |n: i32| hash(k * 7 + row as i32, n, 3);
-            let rx = rx0 * (0.75 + 0.5 * h(1));
-            let ry = ry0 * (0.75 + 0.45 * h(2));
-            let cy = rock_top(bx) * 8.7 + drop + ry * 0.92 + 0.06 * h(3);
-            let q = [(xm - bx) / rx, (ym - cy) / ry];
+    for (row, blobs) in rock_blobs().iter().enumerate() {
+        for b in blobs {
+            if (xm - b.bx).abs() > b.rx * 1.4 || (ym - b.cy).abs() > b.ry * 1.4 {
+                continue;
+            }
+            let q = [(xm - b.bx) / b.rx, (ym - b.cy) / b.ry];
             let ang = q[1].atan2(q[0]);
-            let lump = 1.0 + (noise(ang * 1.3 + k as f32, row as f32, 23) - 0.5) * 0.35;
+            let lump = 1.0 + (noise(ang * 1.3 + b.k as f32, row as f32, 23) - 0.5) * 0.35;
             let r = (q[0] * q[0] + q[1] * q[1]).sqrt() / lump;
             // a woolsack: rounder on top, flattened where it sits
             let r = if q[1] > 0.0 { r.max(q[1] * 1.15) } else { r };
-            if r < 1.0 + 0.02 / ry {
+            if r < 1.0 + 0.02 / b.ry {
                 best = Some((q, r, row as f32));
             }
-            bx += rx * (1.45 + 0.5 * h(4));
-            k += 1;
         }
     }
     let ground = smooth(rock_top(xm) + 0.004, rock_top(xm) + 0.012, fy);
@@ -270,7 +328,7 @@ fn rock(u: f32, v: f32) -> [f32; 4] {
         p.mass(a);
         return p.rgba();
     };
-    let edge = inside(r - 1.0, 0.04);
+    let edge = inside(r - 1.0, 0.1);
     // the light falls on the block from the onlooker's side, a little from above: full on its face,
     // most on its upper shoulder
     let face = (1.0 - r * r).max(0.0).sqrt();
@@ -290,7 +348,7 @@ fn rock(u: f32, v: f32) -> [f32; 4] {
         p.t[c] += (GAMBOGE[c] * 0.92 - p.t[c]) * shoulder * shoulder * 0.45;
     }
     // the cracks of the joints, and the dark where blocks meet
-    if (noise(x * 0.03, y * 0.08, 21) - 0.5).abs() < 0.012 {
+    if (noise(x * 0.03, y * 0.08, 21) - 0.5).abs() < 0.02 {
         p.black(0.75);
     }
     p.black(smooth(0.7, 1.02, r) * 0.6);

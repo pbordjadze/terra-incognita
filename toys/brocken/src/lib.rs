@@ -19,7 +19,7 @@ pub mod stage;
 
 use glass::Atlas;
 use lantern::{Lanterns, Uniform};
-use slides::{ATLAS, SLICE_ROWS};
+use slides::{ATLAS, SLICE_PX};
 use sound::{Cue, Sound};
 use stage::{smooth, Stage, RULES, WALKER_M};
 use toy_kit::switches::Switch;
@@ -46,6 +46,8 @@ pub struct Brocken {
     stage: Stage,
     lanterns: Lanterns,
     atlas: Option<Atlas>,
+    /// the painted atlas's mip chain, going up one level a slice
+    mips: Option<(glass::Mips, u32)>,
     painting: Vec<(glass::Region, u8, usize)>,
     sound: Sound,
     finger: Option<Finger>,
@@ -153,9 +155,10 @@ impl Toy for Brocken {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let painting = slides::jobs().into_iter().map(|(r, k)| (r, k, 0)).collect();
         Ok(Brocken {
-            stage: Stage::new(),
+            stage: Stage::cold(),
             lanterns: Lanterns::new(&ctx.gpu),
             atlas: Some(Atlas::new(ATLAS[0], ATLAS[1])),
+            mips: None,
             painting,
             sound: Sound::default(),
             finger: None,
@@ -165,19 +168,29 @@ impl Toy for Brocken {
         })
     }
 
-    /// The slides are painted a few rows at a time, then sent to the lanterns.
+    /// The slides are painted a few rows at a time, then sent to the lanterns a mip level at a time.
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        let Some(atlas) = self.atlas.as_mut() else {
-            return true;
-        };
-        if let Some(job) = self.painting.iter_mut().find(|j| j.2 < j.0.h) {
-            let rows = job.2..job.2 + SLICE_ROWS;
-            slides::paint(atlas, job.0, job.1, rows);
-            job.2 += SLICE_ROWS;
+        if !self.stage.warm() {
             return false;
         }
-        self.lanterns.upload_atlas(&ctx.gpu, atlas);
-        self.atlas = None;
+        if let Some(atlas) = self.atlas.as_mut() {
+            if let Some(job) = self.painting.iter_mut().find(|j| j.2 < j.0.h) {
+                let n = (SLICE_PX / job.0.w).max(1);
+                slides::paint(atlas, job.0, job.1, job.2..job.2 + n);
+                job.2 += n;
+                return false;
+            }
+            self.mips = self.atlas.take().map(|a| (glass::Mips::new(a), 0));
+        }
+        let Some((mips, level)) = self.mips.as_mut() else {
+            return true;
+        };
+        self.lanterns.upload_level(&ctx.gpu, *level, mips.next_level());
+        *level += 1;
+        if *level < lantern::MIPS {
+            return false;
+        }
+        self.mips = None;
         true
     }
 

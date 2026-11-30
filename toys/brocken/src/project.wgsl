@@ -113,10 +113,10 @@ fn beam(px: vec2<f32>, c: vec2<f32>, r: f32) -> f32 {
   // the scene lantern: the sky glass (azimuth, elevation) and the rock glass (metres, screen fraction)
   let az = (px.x - cx) / ppd + u.view.z;
   let el = (u.view.y - px.y) / ppd;
-  let sky = glass(R_SKY, vec2<f32>((az / SKY_AZ + 1.0) * 0.5, (1.0 - el / SKY_EL) * 0.5), 0.6);
+  let sky = glass(R_SKY, vec2<f32>((az / SKY_AZ + 1.0) * 0.5, (1.0 - el / SKY_EL) * 0.5), 0.0);
   let xm = (px.x - cx) / u.rock.x + u.view.w;
   let fy = px.y / u.screen.y;
-  let rock = glass(R_ROCK, vec2<f32>((xm / ROCK_M + 1.0) * 0.5, (fy - u.rock.y) / (1.0 - u.rock.y)), 0.9);
+  let rock = glass(R_ROCK, vec2<f32>((xm / ROCK_M + 1.0) * 0.5, (fy - u.rock.y) / (1.0 - u.rock.y)), 0.4);
   let lamp0 = u.lamps.x * beam(px, vec2<f32>(cx, u.screen.y * 0.45), u.screen.y * 0.75);
   let mat = glass(R_MAT, px / u.screen.xy, 1.0).rgb;
   var col = sky.rgb * u.rock.w * vec3<f32>(0.75, 0.8, 1.0) * lamp0 * mat;
