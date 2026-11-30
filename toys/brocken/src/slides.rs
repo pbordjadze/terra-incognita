@@ -42,8 +42,8 @@ pub const LEG: Region = Region {
 pub const FIELD: Region = Region {
     x: 640,
     y: 320,
-    w: 512,
-    h: 512,
+    w: 256,
+    h: 256,
 };
 pub const GLORYR: Region = Region {
     x: 1152,
@@ -119,6 +119,25 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
         return [0.0; 4];
     }
     let mut p = Plate::clear();
+    // below the far cloud's top the sky is never seen: black glass there
+    if el < -1.3 {
+        p.black(1.0);
+    } else {
+        dusk(&mut p, az, el, x, y);
+    }
+    // the cloud sea's far reach and the valley under it, all below the horizon
+    if el < 0.2 {
+        cloud_sea(&mut p, az, el, x, y);
+    }
+    if el > -1.9 && el < 1.6 {
+        hills(&mut p, az, el, x, y);
+    }
+    p.rgba()
+}
+
+/// The evening sky over the far side: blue overhead, the antitwilight arch, the Earth's shadow, and
+/// above them the glass's opaque ground.
+fn dusk(p: &mut Plate, az: f32, el: f32, x: f32, y: f32) {
     let streak = bristles(x, y, 0.03, 6.0, 11) * 0.1;
     // the sky's glazes, laid in long horizontal strokes
     let blue = 0.5 + smooth(5.0, 14.0, el) * 0.6 + smooth(10.0, 20.0, el) * 0.7;
@@ -141,24 +160,30 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
         + (noise(az * 0.6, el * 0.3, 20) - 0.5) * 2.5
         + bristles(x, y, 0.05, 3.0, 21) * 1.2;
     p.black(smooth(ground - 4.0, ground + 2.0, el));
-    // the cloud sea's far reach, catching the last light: pale, painted thin, fading to the black where
-    // the smoke takes over nearer
-    // its top is not a ruled line: low billows along the horizon, lit on their tops
+}
+
+/// The cloud sea's far reach and, below its ragged near edge, the valley.
+fn cloud_sea(p: &mut Plate, az: f32, el: f32, x: f32, y: f32) {
+    // catching the last light: pale, painted thin; its top is not a ruled line but low billows along
+    // the horizon, lit on their tops
     let edge =
         -0.35 + (noise(az * 0.35, 4.0, 15) - 0.5) * 0.6 + (noise(az * 1.3, 5.0, 16) - 0.5) * 0.2;
     p.black(smooth(edge, edge - 0.5, el));
     // and its near edge, where it falls away into the valley, is ragged too
     let lo = -4.8 + (noise(az * 0.4, 7.0, 18) - 0.5) * 2.0 + (noise(az * 1.7, 8.0, 22) - 0.5) * 0.6;
     let far = smooth(edge, edge - 0.35, el) * smooth(lo - 0.9, lo + 0.4, el);
-    let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6 + bristles(x, y, 0.0, 3.0, 17) * 0.15;
-    let crown = smooth(edge - 0.9, edge - 0.1, el);
-    let mut c = Plate::clear();
-    c.glaze(GAMBOGE, 0.3 + ripple * 0.3 - crown * 0.1)
-        .glaze(MADDER, 0.32 + ripple * 0.2)
-        .glaze(INDIGO, 0.1 - ripple * 0.1 + smooth(-1.0, -4.0, el) * 0.3);
-    c.black(0.38 - crown * 0.08 + 0.35 * smooth(-1.0, -4.5, el));
-    for k in 0..3 {
-        p.t[k] = p.t[k] * (1.0 - far) + c.t[k] * far;
+    if far > 0.0 {
+        let ripple =
+            (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6 + bristles(x, y, 0.0, 3.0, 17) * 0.15;
+        let crown = smooth(edge - 0.9, edge - 0.1, el);
+        let mut c = Plate::clear();
+        c.glaze(GAMBOGE, 0.3 + ripple * 0.3 - crown * 0.1)
+            .glaze(MADDER, 0.32 + ripple * 0.2)
+            .glaze(INDIGO, 0.1 - ripple * 0.1 + smooth(-1.0, -4.0, el) * 0.3);
+        c.black(0.38 - crown * 0.08 + 0.35 * smooth(-1.0, -4.5, el));
+        for k in 0..3 {
+            p.t[k] = p.t[k] * (1.0 - far) + c.t[k] * far;
+        }
     }
     // the valley below the cloud, seen only when the cloud is gone: spruce-dark slopes falling away,
     // a few windows lit down in the dusk
@@ -185,6 +210,10 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
             p.t[k] = p.t[k] * (1.0 - valley) + d.t[k] * valley;
         }
     }
+}
+
+/// The Harz's last tops standing out of the cloud.
+fn hills(p: &mut Plate, az: f32, el: f32, x: f32, y: f32) {
     // the hilltops: low humps above the cloud, spruce along their crests
     let mut hill = -9.0f32;
     // the Harz's tops are long and rounded, not peaks: low swells, the highest barely a degree up
@@ -216,7 +245,6 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     for c in 0..3 {
         p.t[c] = p.t[c] * (1.0 - in_hill) + h.t[c] * in_hill;
     }
-    p.rgba()
 }
 
 /// The ridge-top at `x` m along it (screen fraction of the height): woolsack granite, rounded blocks.
@@ -268,7 +296,7 @@ fn rock(u: f32, v: f32) -> [f32; 4] {
     let mut best: Option<([f32; 2], f32, f32)> = None;
     for (row, blobs) in rock_blobs().iter().enumerate() {
         for b in blobs {
-            if (xm - b.bx).abs() > b.rx * 1.4 {
+            if (xm - b.bx).abs() > b.rx * 1.4 || (ym - b.cy).abs() > b.ry * 1.4 {
                 continue;
             }
             let q = [(xm - b.bx) / b.rx, (ym - b.cy) / b.ry];
