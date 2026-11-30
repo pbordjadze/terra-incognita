@@ -1265,6 +1265,7 @@ dependencies = [
  "pando",
  "quake",
  "redcrabs",
+ "scramble",
  "serde",
  "serde_json",
  "shimmering",
