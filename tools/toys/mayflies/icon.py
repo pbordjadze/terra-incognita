@@ -16,6 +16,11 @@ N = 1024
 S = 2  # drawn at twice the size and brought down, for a smooth line
 
 
+def lum(p: float | tuple[int, ...]) -> float:
+    """A pixel's value, whether the image gives a number or a tuple."""
+    return float(p if isinstance(p, (int, float)) else p[0])
+
+
 def main() -> None:
     rng = random.Random(1908)
     img = Image.new('L', (N * S, N * S), 0)
@@ -52,15 +57,16 @@ def main() -> None:
             pts.append((cx + 150 * x, cy + 60 * y))
         line(pts)
     line([(60, 930), (330, 935), (700, 928), (964, 932)])
-    img = img.resize((N, N), Image.LANCZOS)
+    img = img.resize((N, N), Image.Resampling.LANCZOS)
     glow = img.filter(ImageFilter.GaussianBlur(5))
     out = Image.new('RGB', (N, N))
     px = out.load()
     a, g = img.load(), glow.load()
+    assert px is not None and a is not None and g is not None
     for y in range(N):
         for x in range(N):
             r = ((x - N / 2) ** 2 + (y - N / 2) ** 2) / (N * N / 2)
-            v = min(255, a[x, y] * 0.92 + g[x, y] * 0.25 + 10) * (1 - 0.35 * r) + rng.gauss(0, 4)
+            v = min(255, lum(a[x, y]) * 0.92 + lum(g[x, y]) * 0.25 + 10) * (1 - 0.35 * r) + rng.gauss(0, 4)
             v = max(0, min(255, v))
             px[x, y] = (int(v), int(v * 0.985), int(v * 0.95))
     out.save(ROOT / 'toys' / 'mayflies' / 'icon.png')

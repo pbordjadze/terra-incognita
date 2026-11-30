@@ -133,7 +133,7 @@ fn land_curtain(f: u32, x: f32, v: f32) -> Landed {
     w *= 1.0 - smoothstep(reach - 0.45, reach, g);
     // flaming: a wave of light running up the rays
     if fb.y >= 0.0 {
-        w *= 0.5 + 2.8 * exp(-pow((g - fb.y) / 0.1, 2.0));
+        w *= 0.5 + 2.8 * exp(-sq2((g - fb.y) / 0.1));
     }
     // in a storm the harder electrons reach lower: the strip's lip is painted for the nitrogen below
     // and only some stretches of the lip go pink, where the hardest electrons happen to fall
@@ -251,4 +251,9 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VOut {
 @fragment
 fn fs_main(i: VOut) -> @location(0) vec4f {
     return vec4f(i.light, 1.0);
+}
+
+// a square by hand: Metal's pow() of a negative base is NaN
+fn sq2(x: f32) -> f32 {
+    return x * x;
 }

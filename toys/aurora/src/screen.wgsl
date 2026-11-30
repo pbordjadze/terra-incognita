@@ -101,7 +101,7 @@ fn tree(p: vec2f, cx: f32, base: f32, h: f32, id: f32, edge: f32) -> f32 {
         let clump = smoothstep(0.25, 0.75, hash(vec2f(id * 2.1 + floor(b / 5.0) + side * 1.7, 6.3)));
         var len = w * pow(1.0 - root, 1.05) * (0.3 + 0.8 * hb) * (0.35 + 0.65 * clump);
         // the club near the top: short, crowded, bushy
-        len *= 1.0 + 1.1 * exp(-pow((root - 0.84) / 0.05, 2.0)) * (0.5 + hb);
+        len *= 1.0 + 1.1 * exp(-sq2((root - 0.84) / 0.05)) * (0.5 + hb);
         len *= 1.0 - 0.85 * smoothstep(0.9, 0.95, root);
         let uu = dx / max(len, 1e-5);
         if uu > 1.0 {
@@ -139,7 +139,7 @@ fn spruce(p: vec2f, hz: f32) -> f32 {
             // a narrow spire with a ragged edge, a knot of crown near the top
             let rag = hash(vec2f(id, floor(rel * 9.0)));
             var half = h * 0.12 * pow(1.0 - rel, 0.9) * (0.55 + 0.6 * rag);
-            half += h * 0.035 * exp(-pow((rel - 0.82) / 0.07, 2.0));
+            half += h * 0.035 * exp(-sq2((rel - 0.82) / 0.07));
             dark = max(dark, smoothstep(half + 0.0007, half - 0.0007, abs(p.x - cx - lean)));
         }
     }
@@ -149,7 +149,7 @@ fn spruce(p: vec2f, hz: f32) -> f32 {
 // The near shore, a second card in front: a rounded outcrop of the Canadian Shield's bare rock on the left,
 // and on it a few tall black spruce close by, their tops high in the sky.
 fn rock_top(x: f32) -> f32 {
-    return 1.0 - 0.21 * exp(-pow((x + 0.02) / 0.2, 2.0)) - 0.012 * sin(x * 37.0) * exp(-x * 6.0)
+    return 1.0 - 0.21 * exp(-sq2((x + 0.02) / 0.2)) - 0.012 * sin(x * 37.0) * exp(-x * 6.0)
         - 0.008 * sin(x * 91.0 + 1.3);
 }
 
@@ -231,7 +231,7 @@ fn fs_main(i: VOut) -> @location(0) vec4f {
         light += vec3f(0.0001, 0.00015, 0.0003);
     }
     // the ultramarine flood lamp, faint, low on the screen
-    let flood = exp(-pow((p.y - hz) / 0.12, 2.0)) * u.record.z * select(0.25, 1.0, p.y <= hz);
+    let flood = exp(-sq2((p.y - hz) / 0.12)) * u.record.z * select(0.25, 1.0, p.y <= hz);
     light += vec3f(0.0006, 0.0008, 0.0034) * flood;
     light *= lamp_tint();
     light *= 1.0 - trees * 0.97;
@@ -243,4 +243,9 @@ fn fs_main(i: VOut) -> @location(0) vec4f {
     c *= 1.0 + grain;
     c = pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.2));
     return vec4f(c, 1.0);
+}
+
+// a square by hand: Metal's pow() of a negative base is NaN
+fn sq2(x: f32) -> f32 {
+    return x * x;
 }

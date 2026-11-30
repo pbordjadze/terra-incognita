@@ -452,94 +452,122 @@ fn draw_fly(tr: &mut Tracer, sc: &Scene, i: usize, pose: &Pose) {
     }
     let female = pose.kind != Kind::Male;
     let body = (if female { 0.034 } else { 0.03 } * G * v.scale(z)).min(60.0);
-    let key = 0x1_0000_0000 + i as u64 * 8;
     match pose.form {
-        Form::Spent { bloom } => {
-            let a = hash(i as u64, 11) * std::f64::consts::TAU;
-            let fy = (EYE / z).clamp(0.12, 0.8);
-            let fy = fy + (0.45 - fy).max(0.0) * bloom;
-            let s = body * (1.0 + 0.5 * bloom);
-            let (sn, cs) = a.sin_cos();
-            let xf = Xf {
-                at: c,
-                d: [s * cs, -s * sn * fy],
-                n: [-s * sn, -s * cs * fy],
-            };
-            tr.thing(key + 5, (0.08 * body).clamp(0.12, 0.45));
-            if body > 1.2 {
-                glyph::spent(
-                    &mut Pen { t: tr, xf },
-                    bloom,
-                    if female { 1.0 } else { 1.8 },
-                );
-            }
-        }
-        Form::Moulting(u) => moulting(tr, c, body, u, key),
+        Form::Spent { bloom } => spent_fly(tr, (c, z), body, i, bloom, female),
+        Form::Moulting(u) => moulting(tr, c, body, u, fly_key(i)),
         Form::Split(_) => {}
-        Form::Flying { adult } => {
-            let dir = heading(sc, i, c, pose);
-            let beat = ((sc.n + i as u64) % 3) as f64 * 0.27;
-            let flower = pose.turn.is_some();
-            let tails = match (female, adult) {
-                (true, _) => 0.9,
-                // in the flower the tails trail in close behind (and keep the flower readable)
-                (false, _) if flower => 0.8,
-                // the male's tails 6–8 cm to his 3 cm body (SOURCES.md); the subimago's 60% of it
-                (false, true) => 2.2,
-                (false, false) => 1.3,
-            };
-            let lod = if body < 2.6 {
-                0
-            } else if body < 5.5 && !(flower && body >= 3.0) {
-                1
-            } else {
-                2
-            };
-            // the female at a flower's heart drawn larger, and gone over twice, so the ring reads round her
-            let heart = flower && female;
-            let body = if heart { body * 1.35 } else { body };
-            tr.thing(key + lod, (0.025 * body).clamp(0.12, 0.3));
-            let mut pen = Pen {
-                t: tr,
-                xf: Xf::facing(c, dir, body),
-            };
-            if heart && lod == 2 {
-                glyph::fly(
-                    &mut pen,
-                    FlyLook {
-                        beat,
-                        tails,
-                        dull: true,
-                        open: 1.0,
-                        sway: 0.0,
-                    },
-                );
-                pen.t.thing(key + 3, 0.2);
-            }
-            match lod {
-                0 => glyph::fly_tick(
-                    &mut Pen {
-                        t: pen.t,
-                        xf: Xf::facing(c, dir, body.max(2.4)),
-                    },
-                    beat,
-                ),
-                1 => glyph::fly_small(&mut pen, beat, tails * 0.8),
-                _ => glyph::fly(
-                    &mut pen,
-                    FlyLook {
-                        beat,
-                        tails,
-                        dull: !adult,
-                        open: 1.0,
-                        sway: 0.25 * (sc.t * 3.0 + i as f64).sin(),
-                    },
-                ),
-            }
-            if let Some(u) = pose.laying {
-                eggs(tr, c, body, u, key + 4, dir);
-            }
-        }
+        Form::Flying { adult } => flying(tr, sc, i, pose, c, body, adult),
+    }
+}
+
+fn fly_key(i: usize) -> u64 {
+    0x1_0000_0000 + i as u64 * 8
+}
+
+/// A dead fly lying on the water, opening into a blossom.
+fn spent_fly(
+    tr: &mut Tracer,
+    (c, z): ([f64; 2], f64),
+    body: f64,
+    i: usize,
+    bloom: f64,
+    female: bool,
+) {
+    let a = hash(i as u64, 11) * std::f64::consts::TAU;
+    let fy = (EYE / z).clamp(0.12, 0.8);
+    let fy = fy + (0.45 - fy).max(0.0) * bloom;
+    let s = body * (1.0 + 0.5 * bloom);
+    let (sn, cs) = a.sin_cos();
+    let xf = Xf {
+        at: c,
+        d: [s * cs, -s * sn * fy],
+        n: [-s * sn, -s * cs * fy],
+    };
+    tr.thing(fly_key(i) + 5, (0.08 * body).clamp(0.12, 0.45));
+    if body > 1.2 {
+        glyph::spent(
+            &mut Pen { t: tr, xf },
+            bloom,
+            if female { 1.0 } else { 1.8 },
+        );
+    }
+}
+
+/// How long a flying fly's tails are drawn (body lengths).
+fn tails_of(female: bool, adult: bool, flower: bool) -> f64 {
+    match (female, adult) {
+        (true, _) => 0.9,
+        // in the flower the tails trail in close behind (and keep the flower readable)
+        (false, _) if flower => 0.8,
+        // the male's tails 6–8 cm to his 3 cm body (SOURCES.md); the subimago's 60% of it
+        (false, true) => 2.2,
+        (false, false) => 1.3,
+    }
+}
+
+/// How much of a fly is drawn at this size: 0 a tick, 1 small, 2 whole (a flower's always whole).
+fn lod_of(body: f64, flower: bool) -> u64 {
+    if body < 2.6 {
+        0
+    } else if body < 5.5 && !(flower && body >= 3.0) {
+        1
+    } else {
+        2
+    }
+}
+
+/// A fly in the air, facing its way, drawn as much as its size allows.
+fn flying(tr: &mut Tracer, sc: &Scene, i: usize, pose: &Pose, c: [f64; 2], body: f64, adult: bool) {
+    let key = fly_key(i);
+    let female = pose.kind != Kind::Male;
+    let dir = heading(sc, i, c, pose);
+    let beat = ((sc.n + i as u64) % 3) as f64 * 0.27;
+    let flower = pose.turn.is_some();
+    let tails = tails_of(female, adult, flower);
+    let lod = lod_of(body, flower);
+    // the female at a flower's heart drawn larger, and gone over twice, so the ring reads round her
+    let heart = flower && female;
+    let body = if heart { body * 1.35 } else { body };
+    tr.thing(key + lod, (0.025 * body).clamp(0.12, 0.3));
+    let mut pen = Pen {
+        t: tr,
+        xf: Xf::facing(c, dir, body),
+    };
+    if heart && lod == 2 {
+        glyph::fly(
+            &mut pen,
+            FlyLook {
+                beat,
+                tails,
+                dull: true,
+                open: 1.0,
+                sway: 0.0,
+            },
+        );
+        pen.t.thing(key + 3, 0.2);
+    }
+    match lod {
+        0 => glyph::fly_tick(
+            &mut Pen {
+                t: pen.t,
+                xf: Xf::facing(c, dir, body.max(2.4)),
+            },
+            beat,
+        ),
+        1 => glyph::fly_small(&mut pen, beat, tails * 0.8),
+        _ => glyph::fly(
+            &mut pen,
+            FlyLook {
+                beat,
+                tails,
+                dull: !adult,
+                open: 1.0,
+                sway: 0.25 * (sc.t * 3.0 + i as f64).sin(),
+            },
+        ),
+    }
+    if let Some(u) = pose.laying {
+        eggs(tr, c, body, u, key + 4, dir);
     }
 }
 
