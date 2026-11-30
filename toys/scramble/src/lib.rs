@@ -391,6 +391,30 @@ impl Toy for Scramble {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Running Cola is Africa",
+                "The Computer Technique Group, Tokyo, 1967–68",
+                "A FORTRAN program on Japan IBM's 7090 drove a CalComp drum plotter's one pen across a roll of paper.",
+            )
+            .see("See it at the V&A", "https://collections.vam.ac.uk/item/O155000/print-running-cola-is-africa"),
+            Exhibit::real(
+                "Social force model for pedestrian dynamics",
+                "Dirk Helbing and Péter Molnár, Stuttgart, 1995",
+                "Walkers pushed only by where they are going and by keeping their distance sort themselves into lanes.",
+            )
+            .see("Read the paper", "https://arxiv.org/abs/cond-mat/9805244"),
+            Exhibit::place(
+                "Shibuya Scramble Crossing",
+                "Shibuya, Tokyo",
+                "Outside Shibuya Station's Hachikō exit, every light stops the cars at once and people cross from every corner.",
+            )
+            .see("Plan a visit with GO TOKYO", "https://www.gotokyo.org/en/spot/78/index.html"),
+        ]
+    }
+
     fn switches(&self) -> Vec<Switch> {
         Switch::all(&RULES, &self.on)
     }

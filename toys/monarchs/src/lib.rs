@@ -296,6 +296,30 @@ impl Toy for Monarchs {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "The Man Who Planted Trees",
+                "Frédéric Back, Radio-Canada, Montreal, 1987",
+                "About 20,000 drawings in coloured pencil, each straight onto a frosted cel, fading into one another.",
+            )
+            .see("See it at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
+            Exhibit::real(
+                "Density estimates of monarch butterflies overwintering in central Mexico",
+                "Wayne Thogmartin and others, 2017",
+                "Counted on the oyamel firs: between 6.9 and 60.9 million monarchs to a hectare.",
+            )
+            .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5408724/"),
+            Exhibit::place(
+                "El Rosario sanctuary",
+                "Ocampo, Michoacán, Mexico",
+                "Between November and March the monarchs fill the fir forests of El Rosario, Sierra Chincua and Senguio.",
+            )
+            .see("Plan a visit with Visit Mexico", "https://visitmexico.com/en/actividad/616/santuarios-de-la-mariposa-monarca"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[

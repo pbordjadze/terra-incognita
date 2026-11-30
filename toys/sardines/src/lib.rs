@@ -381,6 +381,30 @@ impl Toy for Sardines {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "The Adventures of Prince Achmed",
+                "Lotte Reiniger, Berlin, 1926",
+                "Figures cut from black card with hinged limbs, moved a frame at a time on a glass table lit from below.",
+            )
+            .see("See it at ACMI", "https://www.acmi.net.au/works/100855--die-abenteuer-des-prinzen-achmed-the-adventures-of-prince-achmed/"),
+            Exhibit::real(
+                "Collective memory and spatial sorting in animal groups",
+                "Iain Couzin and others, 2002",
+                "Animals that only keep apart, line up and stay close, each at its own range, swarm, mill or stream together.",
+            )
+            .see("Read the study", "https://doi.org/10.1006/jtbi.2002.3065"),
+            Exhibit::place(
+                "The Sardine Run",
+                "Port St Johns, the Wild Coast, South Africa",
+                "From May to July the shoals pass Coffee Bay, Port St Johns and Mboyti, and boats go out to the bait balls.",
+            )
+            .see("Plan a visit with Visit Eastern Cape", "https://visiteasterncape.co.za/?p=17503"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[
