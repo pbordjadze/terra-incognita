@@ -12,8 +12,8 @@ const CREEP: f32 = 2600.0;
 /// How fast the film goes with the moss's hold switched off (a second, of a full film).
 const DRAIN: f32 = 0.55;
 /// The sun under a finger: how far it reaches (µm) and how fast it dries the film there (a second).
-pub const SUN_R: f32 = 150.0;
-const SUN_RATE: f32 = 3.2;
+pub const SUN_R: f32 = 300.0;
+const SUN_RATE: f32 = 4.0;
 /// A lens spreads to its full size in about this long (s), and is gone into the film after `LENS_S`.
 const SPREAD_S: f32 = 0.16;
 pub const LENS_S: f32 = 1.1;
@@ -255,7 +255,7 @@ mod tests {
             w.step(1.0 / 30.0, &[]);
         }
         assert!(w.at(p) > 0.9);
-        let far = [300.0, 2000.0];
+        let far = [200.0, 2350.0];
         for _ in 0..300 {
             w.step(1.0 / 30.0, &[]);
         }

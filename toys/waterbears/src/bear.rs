@@ -13,7 +13,7 @@ use crate::world::{at, dir, ease, fin, wrap, Rng};
 
 /// Body lengths (µm): an adult herbivore, an adult carnivore.
 pub const RAM_LEN: f32 = 300.0;
-pub const MIL_LEN: f32 = 480.0;
+pub const MIL_LEN: f32 = 400.0;
 /// Below this wetness a bear can't stay active; above `WAKE` a tun wakes.
 pub const DRY: f32 = 0.3;
 pub const WAKE: f32 = 0.6;

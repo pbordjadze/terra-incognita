@@ -110,6 +110,8 @@ fn cells(pen: &mut Pen, moss: &Moss, k: usize, cover: Cover) {
 /// A green cell: its wall a small ring, and inside it a dot for each chloroplast it still holds. As the
 /// leaf dries (`open` falls) the ring pinches to a slit across the leaf, the cell shrivelled.
 fn green(pen: &mut Pen, (p, r, along): ([f32; 2], f32, f32), open: f32, full: f32, mark: u32) {
+    // cells are not stamped: each its own size (fixed from drawing to drawing, as the cell is)
+    let r = r * (0.72 + 0.3 * crate::world::h(mark ^ 0x9E11));
     if open > 0.92 {
         pen.ring(p, r * 0.82, 0.45, mark);
     } else {

@@ -322,7 +322,8 @@ impl Toy for WaterBears {
                 if let Some(f) = self.fingers.iter_mut().find(|f| f.id == e.id) {
                     f.moved += dist(f.at, p) * k;
                     f.at = p;
-                    if f.moved > 12.0 && !f.nudged {
+                    // a drag that began on a bear is still the sun once it has gone on past it
+                    if f.moved > 12.0 && (!f.nudged || f.moved > 40.0) {
                         f.sun = true;
                     }
                 }

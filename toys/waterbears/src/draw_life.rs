@@ -282,7 +282,9 @@ fn legs(pen: &mut Pen, b: &Bear, s: &Shape, d: [f32; 2]) {
 }
 
 fn lobe(pen: &mut Pen, b: &Bear, d: [f32; 2], base: [f32; 2], foot: [f32; 2], l: f32, mark: u32) {
-    let (w0, w1) = (l * 0.075, l * 0.052);
+    // no two legs alike: each its own girth, as a hand draws them
+    let girth = 0.85 + 0.35 * h(mix(mark, 77));
+    let (w0, w1) = (l * 0.075 * girth, l * 0.052 * girth);
     let ax = sub(foot, base);
     let n = (ax[0] * ax[0] + ax[1] * ax[1]).sqrt().max(1e-3);
     let (tx, ty) = (ax[0] / n, ax[1] / n);
@@ -302,11 +304,12 @@ fn lobe(pen: &mut Pen, b: &Bear, d: [f32; 2], base: [f32; 2], foot: [f32; 2], l:
     }
     lobe[7] = p(foot[0] - nx * w1, foot[1] - ny * w1);
     lobe[8] = p(base[0] - nx * w0, base[1] - ny * w0);
-    pen.line(&lobe, 0.85, mark);
+    pen.blank(p(base[0], base[1]), p(foot[0], foot[1]), w1 * 0.9);
+    pen.line(&lobe, 1.0, mark);
     // two claws on the foot, hooked toward the head (the hind pair's backward)
     let fwd = if base[0] < -0.3 * l { -1.0 } else { 1.0 };
     let tip = [foot[0] + tx * w1, foot[1] + ty * w1];
-    let c = l * 0.045;
+    let c = l * 0.045 * (0.8 + 0.4 * h(mix(mark, 78)));
     for (j, k) in [-0.5f32, 0.5].iter().enumerate() {
         let root = [tip[0] + fwd * k * w1, tip[1]];
         let mid = [root[0] + tx * c + fwd * k * c * 0.3, root[1] + ty * c];
