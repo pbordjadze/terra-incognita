@@ -60,10 +60,10 @@ does the same sum, so the pool's sheets deepen toward the pipe.
 
 ### What is invented or changed
 
-- **Time.** The jet runs in real time (up in about 2–3 s); the bulge is drawn slowed, about a second
+- **Time.** The jet runs in real time (up in about 2–3 s); the bulge is drawn slowed, about 1.4 s
   (measured 0.74±0.27 s), so it is seen. The waiting is cut from minutes to about 17 s (refill 3.5 s, trap
   2.5 s, then a bubble collapse every 1.1–1.9 s), so the toy keeps the cycle's order and rhythm but not its
-  length. It opens on the dome already lifting, the burst under a second in, and a second fountain after
+  length. It opens on the dome already lifting, the burst about a second in, and a second fountain after
   it (Strokkur's doubles are real; that the first is a double is chosen).
 - **The pipe as numbers.** 24 one-metre cells of temperature, mixing up and down; each collapse puts
   about 1.5 °C into the water round 6 m down; the fountain's height comes from how much heat the top 16 m

@@ -1,3 +1,3 @@
-{ "_": "Left alone: it opens on a fountain (the pool already lifting into a blue dome, the burst under a second in, the water up the whole sky, its steam thinning off downwind), a second fountain after it, then the pipe refills, knocks, and heaves with each collapsing bubble until the next, about 17 s on.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 24, "events": [],
+{ "_": "Left alone: it opens on a fountain (the pool already lifting into a blue dome, the burst a second in, the water up the whole sky, its steam a thin veil off downwind, the basin drained after it), a second fountain after it, then the pipe refills, knocks, and heaves with each collapsing bubble until the next, about 17 s on.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 24, "events": [],
   "film": { "from": 0.0, "to": 40.0, "every": 0.0416667 },
-  "shots": [0.0, 0.4, 0.8, 1.4, 2.4, 3.6, 6.0, 9.4, 16.0, 24.0, 27.0, 32.0], "audio": true }
+  "shots": [0.0, 0.5, 1.0, 1.6, 2.6, 4.0, 6.0, 8.8, 9.6, 16.0, 26.0, 26.8, 27.6, 32.0], "audio": true }

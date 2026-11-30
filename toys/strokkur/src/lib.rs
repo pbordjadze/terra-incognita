@@ -277,7 +277,7 @@ impl Toy for Strokkur {
         let p = ctx.points();
         let at = [p[0] * 0.5, p[1] * 0.72];
         Some(info::Demo::new(
-            "Strokkur boils over every few minutes. Tap: soap.",
+            "Strokkur boils over again and again. Tap: soap.",
             vec![info::Stroke::tap(0.6, at), info::Stroke::hold(1.8, 1.6, at)],
         ))
     }

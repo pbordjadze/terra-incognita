@@ -108,8 +108,8 @@ impl Geyser {
             heave: 0.0,
             heave_v: 0.0,
             stage: Stage::Bulge {
-                t: 0.5,
-                dur: 1.3,
+                t: 0.6,
+                dur: 1.5,
                 top: 0.75,
             },
             since: 0.0,
@@ -305,12 +305,12 @@ impl Geyser {
     }
 
     fn begin_bulge(&mut self, scale: f64) {
-        let mut dur = (1.05 + self.rng.s() as f64 * 0.25).max(0.6);
+        let mut dur = (1.4 + self.rng.s() as f64 * 0.3).max(0.8);
         if self.eruptions == 0 {
             // the one it opens on is one of the slower ones, so it is seen
-            dur = 1.3;
+            dur = 1.5;
         }
-        let top = (0.25 + 0.5 * self.rng.f() as f64) * scale.max(0.6);
+        let top = (0.4 + 0.45 * self.rng.f() as f64) * scale.max(0.7);
         self.stage = Stage::Bulge { t: 0.0, dur, top };
         self.events.push(Event::Bulge);
     }
@@ -356,6 +356,10 @@ impl Geyser {
     fn jet(&mut self, t: f64, dur: f64, v0: f64) {
         if t < dur {
             self.stage = Stage::Jet { t, dur, v0 };
+            if self.rules.pressure {
+                // the pool goes up with the fountain and down the pipe after it: the basin empties
+                self.level = self.level.min(-0.95 * (t / dur).min(1.0).sqrt());
+            }
             return;
         }
         if !self.rules.pressure {
@@ -363,7 +367,7 @@ impl Geyser {
             return;
         }
         self.events.push(Event::Drain);
-        self.level = -0.75;
+        self.level = -0.95;
         self.kick(-0.6);
         self.cool();
         if self.more > 0 {
@@ -410,7 +414,7 @@ impl Geyser {
                 let k = (t / dur).clamp(0.0, 1.0);
                 // it rises faster and faster until it bursts (measured: faster than exponentially, mostly in its
                 // last quarter second; drawn gentler, so the dome is seen for more of its life)
-                (top * k.powf(1.5), ((k - 0.8) / 0.2).clamp(0.0, 1.0))
+                (top * k.powf(1.2), ((k - 0.82) / 0.18).clamp(0.0, 1.0))
             }
             _ => (0.0, 0.0),
         }

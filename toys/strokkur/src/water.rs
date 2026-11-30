@@ -200,8 +200,8 @@ impl Water {
                 continue;
             }
             // at the top of its flight some of the water goes to steam and drifts
-            if apex && p[1] > 4.0 && self.rng.f() < 0.1 {
-                steam.puff_at(p, 1.6 + s * 1.5, 2.0);
+            if apex && p[1] > 4.0 && self.rng.f() < 0.04 {
+                steam.puff_thin([p[0] + 1.5, p[1], p[2]], 1.4 + s * 1.2, 1.6, 0.55);
             }
             i += 1;
         }
@@ -256,7 +256,8 @@ impl Water {
         // the sinter basin, wet and grey where the water has drained from it
         let basin = ground_ellipse(cam, [0.0, 0.0], POOL_R, 30, &mut rng);
         c.fan(centre, &basin, &Mat::cello([0.78, 0.8, 0.8]), 70.0, 0.0);
-        let k = 1.0 + g.level.min(0.0) as f32 * 0.24;
+        // (drained, the water stands down in the basin: its sheets shrink toward the pipe, the wet sinter bare)
+        let k = 1.0 + g.level.min(0.0) as f32 * 0.42;
         // sheets of blue, each smaller, toward the pipe
         for j in 0..5 {
             let r = POOL_R * k * (0.97 - 0.135 * j as f32);
@@ -396,7 +397,10 @@ impl Water {
                 })
                 .collect();
             let s = cam.scale(0.0);
-            let width = |u: f32, r: &mut Rng| (0.75 + 2.4 * u.powf(1.3)) * s * (1.0 + 0.28 * r.s());
+            // (it widens with height, not with its share of the column, so a low one is no mushroom)
+            let width = |u: f32, r: &mut Rng| {
+                (0.7 + 2.4 * (u * top / 30.0).min(1.0).powf(1.3)) * s * (1.0 + 0.28 * r.s())
+            };
             let half: Vec<[f32; 2]> = (0..=n)
                 .map(|k| {
                     let u = k as f32 / n as f32;
@@ -411,16 +415,16 @@ impl Water {
                 .collect();
             // the water first: a body of pale blue cellophane, a deeper core, the lamp through both; the side
             // away from the low sun a sheet of violet, a streak of paraffin where the light catches the near
-            // side, and paraffin only over the top third, where the water breaks into spray and steam
+            // side, and a thin paraffin only at the crown, where the water breaks into spray
             c.ribbon(&line, &half, &Mat::cello([0.8, 0.93, 1.0]), 110.0);
             let core: Vec<[f32; 2]> = half.iter().map(|h| [h[0] * 0.45, h[1] * 0.45]).collect();
-            c.ribbon(&line, &core, &Mat::cello([0.76, 0.91, 1.0]), 111.0);
+            c.ribbon(&line, &core, &Mat::cello([0.7, 0.88, 1.0]), 111.0);
             let shade: Vec<[f32; 2]> = half.iter().map(|h| [-h[0] * 0.2, h[1] * 0.9]).collect();
             c.ribbon(&line, &shade, &Mat::cello([0.9, 0.86, 1.0]), 112.0);
             let glint: Vec<[f32; 2]> = half.iter().map(|h| [h[0] * 0.75, -h[1] * 0.5]).collect();
             c.ribbon(&line, &glint, &Mat::wax([1.0, 1.0, 1.0]).paler(0.35), 113.0);
-            let from = n * 2 / 3;
-            let veil = if condense { 0.0 } else { 0.6 };
+            let from = n - 3;
+            let veil = if condense { 0.6 } else { 0.85 };
             c.ribbon(
                 &line[from..],
                 &half[from..],

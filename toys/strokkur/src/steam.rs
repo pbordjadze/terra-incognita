@@ -84,13 +84,14 @@ impl Steam {
 
     /// The fountain's top giving off its steam, a big cloud that keeps rising on its own heat.
     pub fn plume(&mut self, top: f32, dt: f32) {
-        let n = (dt * 3.0 + self.rng.f()) as usize;
+        let n = (dt * 1.6 + self.rng.f()) as usize;
         for _ in 0..n {
             let y = top * self.rng.range(0.55, 1.0);
             let lean = self.wind * 0.012 * y * y / top.max(1.0);
-            let p = [lean + self.rng.s() * 1.5, y, self.rng.s() * 1.0];
+            // (off the column's downwind side, so the water stays in view)
+            let p = [lean + 2.2 + self.rng.f() * 1.5, y, self.rng.s() * 1.0];
             let (r, up) = (self.rng.range(1.4, 2.8), self.rng.range(1.2, 3.0));
-            self.puff_thin(p, r, up, 0.35);
+            self.puff_thin(p, r, up, 0.6);
         }
     }
 
@@ -149,7 +150,9 @@ impl Steam {
             let lobes = 3.0 + (p.seed % 4) as f32;
             let ph = rng.f() * 6.0;
             let n = 14 + (r / (5.0 * cam.size[0] / 1179.0)).min(22.0) as usize;
-            let rim = outline(at, n, 0.0, &mut rng, 0.8, |a| {
+            // (big cuts are cut with more, gentler snips: a crumpled edge reads as tissue, not cloud)
+            let jag = if r > 40.0 { 0.4 } else { 0.8 };
+            let rim = outline(at, n, 0.0, &mut rng, jag, |a| {
                 puff(r, r * 0.72, lobes, ph, a)
             });
             c.fan(
