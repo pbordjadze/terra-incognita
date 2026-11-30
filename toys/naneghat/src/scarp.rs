@@ -8,6 +8,7 @@
 use crate::air::{self, noise};
 use crate::cuts::{outline, Cuts, Look, CARD, CEL, GOUACHE};
 use crate::stand::{add, wobble, View};
+use crate::water::Water;
 
 /// A flow's thickness (m): air::face steps at the same height.
 const FLOW: f32 = 4.5;
@@ -31,19 +32,32 @@ pub fn wall(v: &View, along: f32, y: f32) -> [f32; 2] {
 pub fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
     // the wall going away, in cards a little paler the further they are, in the wet air
     let cuts = [0.0, 3.0, 8.0, 16.0, 30.0, 70.0];
+    // and, lower down, deeper in the valley's cloud: each card cut again across, paler the lower
+    let rows = [0.0, -12.0, -18.0, -24.0, -30.0, -38.0, -DOWN];
     for i in 0..cuts.len() - 1 {
         let far = i as f32 / 4.0;
         let tone = [0.13 + 0.12 * far, 0.12 + 0.13 * far, 0.11 + 0.14 * far, 1.0];
-        let look = Look::new(tone, 1.0 * v.k, CARD, 5.0 + i as f32);
         let (a0, a1) = (cuts[i], cuts[i + 1]);
         let col = |y: f32| -> Vec<[f32; 2]> {
             (0..=8)
                 .map(|j| wall(v, a0 + (a1 - a0) * j as f32 / 8.0, y))
                 .collect()
         };
-        c.quads(&col(0.0), &col(-DOWN), &look, wall(v, a0, 0.0));
+        for r in 0..rows.len() - 1 {
+            let look = Look::new(
+                haze(tone, 0.5 * (rows[r] + rows[r + 1])),
+                1.0 * v.k,
+                CARD,
+                5.0 + i as f32,
+            );
+            c.quads(
+                &col(rows[r]),
+                &col(rows[r + 1]),
+                &look,
+                wall(v, a0, rows[r]),
+            );
+        }
     }
-    let rock = Look::new([0.13, 0.12, 0.11, 1.0], 1.0 * v.k, CARD, 5.0);
     // its edge against the valley, the flows' steps
     let n = 80;
     let edge: Vec<[f32; 2]> = (0..=n)
@@ -52,7 +66,12 @@ pub fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
             v.at(2, [air::face(y), y])
         })
         .collect();
-    c.ribbon(&edge, [1.2 * v.s, 0.0], &rock, v.at(2, [0.0, 0.0]));
+    for part in 0..n / 10 {
+        let (i0, i1) = (part * 10, (part * 10 + 10).min(n));
+        let y = -DOWN + DOWN * (i0 + i1) as f32 * 0.5 / n as f32;
+        let look = Look::new(haze([0.13, 0.12, 0.11, 1.0], y), 1.0 * v.k, CARD, 5.0);
+        c.ribbon(&edge[i0..=i1], [1.2 * v.s, 0.0], &look, v.at(2, [0.0, 0.0]));
+    }
     // the top edge, receding: the lip going on along the scarp
     let top: Vec<[f32; 2]> = (0..=30)
         .map(|i| {
@@ -71,13 +90,13 @@ pub fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
 
 /// Each flow: the ledge on its top, the moss hanging under it, joints down its body.
 fn flows(c: &mut Cuts, v: &View) {
-    let ledge = Look::new([0.25, 0.24, 0.22, 1.0], 1.0 * v.k, CARD, 6.0);
-    let moss = Look::new([0.14, 0.21, 0.09, 1.0], 1.0 * v.k, CEL, 7.0);
-    let fern = Look::new([0.2, 0.3, 0.12, 1.0], 1.0 * v.k, CEL, 8.0);
-    let joint = Look::new([0.075, 0.07, 0.065, 1.0], 1.0 * v.k, CARD, 9.0);
     let n = 24;
     for k in 1..=(DOWN / FLOW) as usize {
         let y = -FLOW * k as f32 + 0.02;
+        let ledge = Look::new(haze([0.25, 0.24, 0.22, 1.0], y), 1.0 * v.k, CARD, 6.0);
+        let moss = Look::new(haze([0.14, 0.21, 0.09, 1.0], y), 1.0 * v.k, CEL, 7.0);
+        let fern = Look::new(haze([0.2, 0.3, 0.12, 1.0], y), 1.0 * v.k, CEL, 8.0);
+        let joint = Look::new(haze([0.075, 0.07, 0.065, 1.0], y), 1.0 * v.k, CARD, 9.0);
         let kf = k as f32;
         // joints first, so the ledge and moss lie over their tops
         let mut a = 0.8 + 1.3 * noise(kf, 0.5);
@@ -240,14 +259,14 @@ fn skyline(c: &mut Cuts, v: &View, top: &[[f32; 2]], t: f32, gust: f32) {
 
 /// The stream reaching the lip: a white tongue in its notch, its glints moved along each drawing.
 fn stream(c: &mut Cuts, v: &View, frame: u32, t: f32) {
-    let water = Look::new([0.84, 0.88, 0.87, 0.95], 1.0 * v.k, GOUACHE, 12.0);
+    let water = Look::new([0.58, 0.63, 0.62, 0.95], 1.0 * v.k, CEL, 12.0);
     let line: Vec<[f32; 2]> = (0..=10)
         .map(|i| {
             let x = 0.2 + 3.0 * i as f32 / 10.0;
             v.at(2, [x, 0.12 - x * 0.05])
         })
         .collect();
-    let w: Vec<f32> = (0..=10).map(|i| (0.22 - 0.012 * i as f32) * v.s).collect();
+    let w: Vec<f32> = (0..=10).map(|i| (0.12 - 0.005 * i as f32) * v.s).collect();
     c.strip(&line, &w, &water);
     let glint = Look::new([0.97, 0.98, 0.96, 1.0], 0.8 * v.k, GOUACHE, 13.0);
     for i in 0..4 {
@@ -256,4 +275,55 @@ fn stream(c: &mut Cuts, v: &View, frame: u32, t: f32) {
         let p = add(v.at(2, [x, 0.18 - x * 0.05]), wobble(i, frame, 0.3 * v.k));
         c.strip(&[p, [p[0] - 0.35 * v.s, p[1]]], &[0.04 * v.s], &glint);
     }
+}
+
+/// The stream as it goes over: a tongue of white gouache from the channel out over the lip, along where the
+/// water just poured is now (its parcels' mean place by age), so it bends back up in a gust and falls in a lull,
+/// thick when a tap pours more, its edges torn anew each drawing.
+pub fn tongue(c: &mut Cuts, v: &View, water: &Water, frame: u32) {
+    const BINS: usize = 9;
+    const SPAN: f32 = 1.35;
+    let mut sum = [[0.0f32; 3]; BINS];
+    for q in water.drops.iter() {
+        if q.age < SPAN && q.d > 0.003 {
+            let b = ((q.age / SPAN) * BINS as f32) as usize;
+            let s = &mut sum[b.min(BINS - 1)];
+            s[0] += q.p[0];
+            s[1] += q.p[1];
+            s[2] += 1.0;
+        }
+    }
+    let mut line = vec![v.at(2, [0.9, 0.14]), v.at(2, [0.35, 0.12])];
+    let mut w = vec![0.12 * v.s, 0.16 * v.s];
+    for (i, s) in sum.iter().enumerate() {
+        if s[2] < 2.0 {
+            break;
+        }
+        let p = [s[0] / s[2], s[1] / s[2]];
+        let u = i as f32 / BINS as f32;
+        line.push(add(v.at(2, p), wobble(i as u32 * 5 + 2, frame, 0.6 * v.k)));
+        let torn = 0.75 + 0.5 * noise(i as f32 * 1.7, frame as f32 * 0.5);
+        w.push((0.07 * s[2].sqrt()).min(0.9) * (1.0 - 0.6 * u) * torn * v.s);
+    }
+    if line.len() < 3 {
+        return;
+    }
+    let white = Look::new([0.9, 0.92, 0.91, 0.97], 0.8 * v.k, GOUACHE, 21.0);
+    c.strip(&line, &w, &white);
+    let thin: Vec<f32> = w.iter().map(|x| x * 0.45).collect();
+    let core = Look::new([0.97, 0.98, 0.97, 1.0], 0.6 * v.k, CEL, 22.0);
+    c.strip(&line, &thin, &core);
+}
+
+/// A colour on the wall `y` m below the lip, seen through the valley's cloud: the lower, the nearer the cloud's
+/// grey, until near the bottom the rock is only a shade in it.
+fn haze(c: [f32; 4], y: f32) -> [f32; 4] {
+    const FOG: [f32; 3] = [0.5, 0.55, 0.55];
+    let m = 0.85 * crate::stand::smooth(9.0, 25.0, -y);
+    [
+        c[0] + (FOG[0] - c[0]) * m,
+        c[1] + (FOG[1] - c[1]) * m,
+        c[2] + (FOG[2] - c[2]) * m,
+        c[3],
+    ]
 }

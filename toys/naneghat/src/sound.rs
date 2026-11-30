@@ -238,11 +238,11 @@ impl Ans {
         let (mut l, mut rr) = (0.0f32, 0.0f32);
         // the glissando, stepping through the grid toward where it is going
         if self.gliss_amp > 1e-4 {
-            // it moves 60 grid steps a second but sounds only every sixth (a semitone): the line
-            // drawn across the plate lands on the grid's rows, so it is heard as a stair, ten treads a second
+            // it moves 60 grid steps a second but sounds only every twelfth (a whole tone): the line
+            // drawn across the plate lands on the grid's rows, so it is heard as a stair, five treads a second
             let rate_steps = 60.0 / r;
             self.gliss_at += (self.gliss_to - self.gliss_at).clamp(-rate_steps, rate_steps);
-            let n = (self.gliss_at / 6.0).round() * 6.0 + 12.0;
+            let n = (self.gliss_at / 12.0).round() * 12.0 + 12.0;
             self.gliss.phase = (self.gliss.phase + grid(n) / r).fract();
             let v = self.sine(self.gliss.phase) * 0.09 * self.gliss_amp;
             l += v;
@@ -301,7 +301,8 @@ impl Synth for Ans {
             let flutter = 1.0 + 0.004 * (self.scan * std::f32::consts::TAU).sin();
             let (mut l, mut rr) = (0.0f32, 0.0f32);
             // the updraft's band
-            let centre = step_of(band_hz(self.gust));
+            // the band moves a semitone at a time, as the plate's mask is slid by hand from row to row
+            let centre = (step_of(band_hz(self.gust)) / 6.0).round() * 6.0;
             let band_amp = 0.075 * self.gust.powf(1.4).min(2.5) * up_level;
             for i in 0..BAND {
                 let line = &mut self.band[i];

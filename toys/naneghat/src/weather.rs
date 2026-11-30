@@ -35,7 +35,7 @@ pub struct Sky {
     bands: [Band; 4],
     wisps: [Band; 2],
     /// the valley's cloud the wall sinks into, slow, low on the front glass
-    low: [Band; 3],
+    low: [Band; 4],
     rng: Rng,
     owed: f32,
     pub on_updraft: bool,
@@ -63,6 +63,7 @@ impl Sky {
             band(&mut rng, 0.86, 7.0),
             band(&mut rng, 0.95, -5.0),
             band(&mut rng, 0.78, 4.0),
+            band(&mut rng, 1.02, -3.0),
         ];
         let mut s = Sky {
             clouds: Vec::with_capacity(MAX_CLOUDS),
@@ -206,7 +207,7 @@ impl Sky {
             let len = 1.3 * v.w;
             let period = v.w + len;
             let x0 = (b.x * v.k).rem_euclid(period) - len * 0.5;
-            let look = Look::new([0.3, 0.0, 0.0, 0.8], 26.0 * v.k, PAPER, 40.0 + i as f32);
+            let look = Look::new([0.55, 0.0, 0.0, 1.0], 26.0 * v.k, PAPER, 40.0 + i as f32);
             for x in [x0, x0 - period] {
                 // a sheet torn into billows: overlapping pieces along it, their tops at different heights
                 for j in 0..5 {

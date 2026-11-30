@@ -130,6 +130,21 @@ impl Cuts {
         }
     }
 
+    /// Shadows of the pieces laid since vertex `from`, cast `off` (px) onto the glass beneath, `a` as dark as
+    /// black at full, their edges softened by `soft` (px): drawn first, under the pieces.
+    pub fn shadows(&mut self, from: usize, off: [f32; 2], a: f32, soft: f32) {
+        let n = self.v.len() - from;
+        for i in from..from + n {
+            let mut s = self.v[i];
+            s.pos = [s.pos[0] + off[0], s.pos[1] + off[1]];
+            s.col = [0.0, 0.0, 0.0, s.col[3] * a];
+            s.ext[1] = s.ext[1].max(soft);
+            s.ext[2] = CARD;
+            self.v.push(s);
+        }
+        self.v[from..].rotate_right(n);
+    }
+
     /// A strip along a centreline, `w` its half-width at each point (a blade of grass, a jet of water).
     pub fn strip(&mut self, line: &[[f32; 2]], w: &[f32], k: &Look) {
         let n = line.len();

@@ -208,11 +208,17 @@ fn flecks(c: &mut Cuts, v: &View, water: &Water, frame: u32) {
         let p = add(v.at(2, q.p), wobble(q.seed, frame, 0.35 * v.k));
         let lump = q.d > 0.006;
         // a lump a torn scrap of white; a drop a fleck drawn out along its way, as the eye smears it
+        // near the lip the water is still in pieces, torn from the stream: a parcel standing for many
+        // drops is cut as one scrap, larger the more it holds; high up it is only flecks in the spray
+        let low = 1.0 - smooth(5.0, 14.0, q.p[1]);
+        let held = 1.0 + 1.6 * low * (q.n.sqrt().min(6.0) / 6.0 + (q.d * 400.0).min(1.0));
         let r = if lump {
-            (3.0 + 600.0 * q.d.min(0.035)) * v.k * 0.6
+            (3.0 + 600.0 * q.d.min(0.035)) * v.k * 0.7
         } else {
-            (0.9 + 350.0 * q.d) * v.k * 0.5
+            (0.9 + 350.0 * q.d) * v.k * 0.5 * held
         };
+        let r = r.min(26.0 * v.k);
+        let lump = lump || held > 1.8;
         let sp = (q.v[0] * q.v[0] + q.v[1] * q.v[1]).sqrt().max(0.01);
         let stretch = 1.0 + (sp * if lump { 0.06 } else { 0.25 }).min(3.0);
         let ang = (-q.v[1]).atan2(q.v[0]);
@@ -254,14 +260,20 @@ fn spray(c: &mut Cuts, v: &View, water: &Water) {
         let p = v.at(2, q.p);
         let mist = q.d < 0.0008;
         let (r, a) = if mist {
-            (30.0 * v.k, (0.012 * q.n.sqrt()).min(0.2))
+            (30.0 * v.k, (0.009 * q.n.sqrt()).min(0.16))
         } else {
             (
                 (14.0 + 500.0 * q.d.min(0.02)) * v.k,
-                (0.09 * q.n.sqrt()).min(0.35),
+                (0.06 * q.n.sqrt()).min(0.3),
             )
         };
-        let a = a * fade(q.age);
+        // near the lip the water is pieces, not yet spray: the paper thickens only as it rises
+        let aloft = if mist {
+            0.15 + 0.85 * smooth(4.0, 14.0, q.p[1])
+        } else {
+            0.1 + 0.9 * smooth(5.0, 16.0, q.p[1])
+        };
+        let a = a * fade(q.age) * aloft;
         let look = Look::new([1.0, 1.0, 1.0, a], r, SPRAY, 0.0);
         let rim = outline(p, r, 1.0, 1.0, 0.0, 0.0, 7);
         c.blob(p, &rim, &look);
@@ -353,8 +365,17 @@ pub fn lay(
     sky.mist(c, v, frame);
     paper[3] = a..mark(c);
     let a = mark(c);
+    crate::scarp::tongue(c, v, water, frame);
     flecks(c, v, water, frame);
     near(c, v, water, gust, frame, t);
+    // the front glass's pieces cast their shadows down onto the glass beneath, from the lamp above
+    c.shadows(a as usize, [0.9 * v.k, 3.5 * v.k], 0.3, 6.0 * v.k);
     pieces[3] = a..mark(c);
     Laid { paper, pieces }
+}
+
+/// 0 below `a`, 1 above `b`, smooth between.
+pub fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let u = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    u * u * (3.0 - 2.0 * u)
 }
