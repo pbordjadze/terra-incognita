@@ -65,7 +65,7 @@ impl Rack {
     pub fn new(rate: f32) -> Rack {
         Rack {
             rate,
-            voices: Vec::new(),
+            voices: Vec::with_capacity(26),
             seed: 0xbead_f00d,
             roll: 0.0,
             roll_ph: 0.0,

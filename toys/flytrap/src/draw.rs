@@ -32,7 +32,7 @@ pub fn trap(m: &mut Mesh, tr: &Trap) {
     };
     let open_count = n > 0 && k > 0.05 && tr.is_open();
     for lobe in 0..2 {
-        let mut grid = vec![[Vert::default(); RHO.len()]; NS + 1];
+        let mut grid = [[Vert::default(); RHO.len()]; NS + 1];
         for (i, row) in grid.iter_mut().enumerate() {
             let s = -1.0 + 2.0 * i as f32 / NS as f32;
             for (j, &rho) in RHO.iter().enumerate() {

@@ -507,7 +507,8 @@ pub fn snapped(
     let mut caught = None;
     for (i, b) in bugs.iter_mut().enumerate() {
         if let On::Lobe { trap: tr, rho, .. } = b.on {
-            if tr != trap || b.caught {
+            // a husk left from the last meal (or anything gone) isn't prey
+            if tr != trap || b.caught || b.husk || b.dead || b.gone {
                 continue;
             }
             if rho > 0.9 || caught.is_some() {

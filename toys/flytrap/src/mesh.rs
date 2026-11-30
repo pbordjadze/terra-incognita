@@ -47,10 +47,13 @@ pub struct Mesh {
 
 impl Mesh {
     pub fn new(cam: Cam) -> Mesh {
-        Mesh {
-            v: Vec::with_capacity(60_000),
-            cam,
-        }
+        Mesh::reuse(cam, Vec::with_capacity(60_000))
+    }
+
+    /// A mesh writing into last drawing's vertex buffer, emptied (no allocation once it has grown).
+    pub fn reuse(cam: Cam, mut v: Vec<Vert>) -> Mesh {
+        v.clear();
+        Mesh { v, cam }
     }
 
     pub fn tri(&mut self, a: Vert, b: Vert, c: Vert) {

@@ -52,7 +52,9 @@ impl Cam {
     /// The lens for a target of `w`×`h` pixels.
     pub fn new(w: f32, h: f32) -> Cam {
         // aimed so the hero trap sits a little above the middle, the near rosettes below it
-        let hero = leaves()[0].frame().mid;
+        // (the layout is fixed: where the hero's trap sits is worked out once)
+        static HERO: std::sync::OnceLock<V3> = std::sync::OnceLock::new();
+        let hero = *HERO.get_or_init(|| leaves()[0].frame().mid);
         let at = [hero[0] + 0.6, hero[1] - 0.9, hero[2] + 1.0];
         let eye = [at[0] - 0.6, 6.0, -10.5];
         let fwd = norm(sub(at, eye));

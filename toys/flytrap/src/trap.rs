@@ -253,7 +253,7 @@ impl Trap {
                             t0: t,
                             from: self.gape,
                         };
-                        ev.push(Event::Reopen { fed: true });
+                        ev.push(Event::Reopen { fed: self.fed });
                     }
                 }
             }
