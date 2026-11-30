@@ -242,7 +242,7 @@ fn senses() -> Vec<Door> {
             id: "quake",
             name: "The Quake",
             place: "Los Angeles, California",
-            line: "November 28's quake, crossing the city as it was felt.",
+            line: "Hold to tear a fault under the city: longer, bigger.",
             at: [quake::PLACE.0, quake::PLACE.1],
             tint: [0.25, 0.88, 0.60],
             degree: 2,
