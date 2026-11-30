@@ -57,8 +57,10 @@ grep -i "terra" "$OUT/logcat.txt" | head -60 > "$OUT/terra-log.txt" || true
 if ! grep -q "the toy started" "$OUT/logcat.txt"; then
   echo "Terra never started its toy:"; tail -20 "$OUT/terra-log.txt"; exit 1
 fi
-if grep -qE "gpu: |did not start|panicked" "$OUT/terra-log.txt"; then
-  echo "Terra logged a GPU error or a panic:"; grep -E "gpu: |did not start|panicked" "$OUT/terra-log.txt"; exit 1
+# (the kit's own "gpu: <adapter>; max buffer ..." line is the device it got, not an error)
+ERRORS="$(grep -E "gpu: |did not start|panic" "$OUT/terra-log.txt" | grep -v "max buffer" || true)"
+if [ -n "$ERRORS" ]; then
+  echo "Terra logged a GPU error or a panic:"; echo "$ERRORS"; exit 1
 fi
 echo "Terra ran on $(adb shell getprop ro.product.model) (Android $(adb shell getprop ro.build.version.release)):"
 grep -E "launch:" "$OUT/terra-log.txt" | head -5
