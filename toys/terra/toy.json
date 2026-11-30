@@ -7,7 +7,6 @@
     "open_ms": 1500,
     "frame_ms": 24,
     "spike_ms": 100,
-    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 and 30 s) on a 4-core cloud machine: Terra's own opening is the app's launch (720 to 860 ms here: the globe, its data, every door); its slowest frames, 1 in 100 up to 16 ms and 53 ms the slowest, are the held toys it plays (Murmuration's, Delta's and Frost's frames above), each toy's own check holding them to their ceilings. Its resident memory holds over CI's 30 s runs (8 to 30 MB) but grows 239 MB over 120 s (seed 101): Mesa's lavapipe's memory as it draws toy after toy, with Terra's own heap near 13 MB, so a long run's ceiling, not a leak.",
-    "rss_growth_mb": 300
+    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 and 30 s) on a 4-core cloud machine: Terra's own opening is the app's launch (720 to 860 ms here: the globe, its data, every door); its slowest frames, 1 in 100 up to 16 ms and 53 ms the slowest, are the held toys it plays (Murmuration's, Delta's and Frost's frames above), each toy's own check holding them to their ceilings."
   }
 }

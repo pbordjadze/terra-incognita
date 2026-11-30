@@ -376,6 +376,7 @@ impl<T: Toy> Monkey<T> {
             for _ in 0..180 {
                 self.t += 1.0 / 60.0;
                 self.host.update(self.t);
+                super::beat();
             }
             if self.host.toy.back(&self.host.ctx).is_none() {
                 break;
@@ -385,6 +386,7 @@ impl<T: Toy> Monkey<T> {
         for _ in 0..180 {
             self.t += 1.0 / 60.0;
             self.host.update(self.t);
+            super::beat();
         }
         self.host.draw(&self.target.view);
         let _ = self
@@ -431,7 +433,7 @@ impl<T: Toy> Monkey<T> {
                 walk(&v, String::new(), &mut self.numbers, &mut nulls);
                 if let Some(at) = nulls.first() {
                     self.fail(format!(
-                        "what it saves has null where it had a number (a NaN or infinity): {at}"
+                        "what it saves has null where it had a number (a NaN or infinity, or a number saved as an Option that became None): {at}"
                     ));
                 }
             }

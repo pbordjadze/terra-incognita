@@ -3,7 +3,7 @@
   "name": "Hoh",
   "bundleIdentifier": "com.pbordjadze.toy.hoh",
   "perf": {
-    "rss_growth_mb": 180,
-    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 and 30 s) on a 4-core cloud machine: the resident memory rises about 110 MB in a toy's first half minute, then holds (75 and 6 MB on the next seeds). Not a leak: heaptrack puts it in Mesa's lavapipe, whose memory grows with the shapes it has drawn, while Hoh's own forest is bounded and the GPU's stays at 12 MB."
+    "heap_growth_mb": 32,
+    "why": "measured Nov 30, 2026 by the monkey: Hoh's heap grows about 21 MB over its first minute and then stops (3.5 MB at 4 s, 24.6 MB at 60 s and at 120 s, seed 1). As the forest matures, its painter's shape list reaches a larger high-water mark (about 260,000 shapes at the peak). That is not a leak, but it is a lot to draw each frame."
   }
 }

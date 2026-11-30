@@ -22,7 +22,8 @@
 //!   [`Budget`]: the November 22 freeze (a toy's run-ahead in `new`, 3.2 s on the web) fails here.
 //! - **Frames are quick**: the fingers' events and the update (the CPU's part of a frame) of the slowest
 //!   1 in 100 frames, and the single slowest (a lag spike), under the budget.
-//! - **Memory is bounded**: the GPU's live bytes and the process's resident memory, from a few seconds in to
+//! - **Memory is bounded**: the GPU's live bytes and the Rust heap's (heap.rs; resident memory is reported
+//!   and judged only loosely, Mesa's lavapipe keeping the pages it touched), from a few seconds in to
 //!   the end (the toy back at its first size), grow by no more than the budget: a particle system or a
 //!   cache that grows without end fails.
 //!
@@ -58,7 +59,12 @@ pub struct Budget {
     pub spike_ms: f64,
     /// The GPU's live bytes, grown from a few seconds in to the end.
     pub gpu_growth_mb: f64,
-    /// The process's resident memory, grown the same way.
+    /// The Rust heap's live bytes (the toy's and the kit's own memory, no driver's: heap.rs), grown the same
+    /// way.
+    pub heap_growth_mb: f64,
+    /// The process's resident memory, grown the same way. Reported, judged only past this much: Mesa's
+    /// lavapipe keeps the pages it touched, so on Linux it grows with targets made and let go (a resize),
+    /// leak or not.
     pub rss_growth_mb: f64,
     /// Why a toy needs more than the kit's budget (its `toy.json`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -73,7 +79,8 @@ impl Default for Budget {
             frame_ms: 8.0,
             spike_ms: 50.0,
             gpu_growth_mb: 16.0,
-            rss_growth_mb: 96.0,
+            heap_growth_mb: 16.0,
+            rss_growth_mb: 512.0,
             why: None,
         }
     }
@@ -111,6 +118,9 @@ pub struct Measures {
     pub spike_at: f64,
     pub spike_after: Vec<String>,
     pub gpu_mb: [f64; 2],
+    pub heap_mb: [f64; 2],
+    /// The heap halfway (settled as at the ends).
+    pub heap_half_mb: f64,
     pub rss_mb: [f64; 2],
     pub flat_frames: usize,
     pub failures: Vec<String>,
@@ -152,6 +162,41 @@ fn panic_hook(name: &'static str) {
     }));
 }
 
+/// The watchdog's clock: when the monkey last got a frame (or a slice of warming) back from the toy,
+/// in milliseconds since the run began.
+static BEAT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+/// Seconds without a frame back before the monkey calls it a hang (an update that never returns: Frost's
+/// creep searching a 1×1 window for glass forever, found by the steam-press sweep).
+const HANG_S: u64 = 90;
+
+pub(super) fn beat() {
+    let ms = START.get_or_init(Instant::now).elapsed().as_millis() as u64;
+    BEAT.store(ms, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A thread that fails the check, with the seed and the last actions, when the toy stops giving frames back.
+fn watchdog(name: &'static str) {
+    beat();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let now = START.get_or_init(Instant::now).elapsed().as_millis() as u64;
+        let last = BEAT.load(std::sync::atomic::Ordering::Relaxed);
+        if now.saturating_sub(last) > HANG_S * 1000 {
+            let seed = SEED.load(std::sync::atomic::Ordering::Relaxed);
+            eprintln!(
+                "chaos: {name} HUNG: no frame back for {HANG_S} s, seed {seed}; the last actions:"
+            );
+            for l in recent(24) {
+                eprintln!("  {l}");
+            }
+            eprintln!("chaos: again with `{name}-check chaos --seeds {seed}`");
+            std::process::exit(1);
+        }
+    });
+}
+
 #[path = "check_chaos_monkey.rs"]
 mod monkey; // (what the monkey does, and what it holds the toy to)
 use monkey::Monkey;
@@ -161,6 +206,10 @@ use monkey::{not_a_number, Rng};
 fn gpu_mb(g: &Gpu) -> f64 {
     let c = g.device.get_internal_counters();
     (c.hal.buffer_memory.read() + c.hal.texture_memory.read()) as f64 / 1048576.0
+}
+
+fn heap_mb() -> f64 {
+    crate::heap::live_bytes().unwrap_or(0) as f64 / 1048576.0
 }
 
 fn rss_mb() -> f64 {
@@ -208,6 +257,7 @@ fn open<T: Toy>(
     loop {
         let t = Instant::now();
         let done = toy.warm(&mut ctx);
+        beat();
         m.slices += 1;
         m.slice_ms = m.slice_ms.max(t.elapsed().as_secs_f64() * 1000.0);
         if done {
@@ -226,6 +276,7 @@ fn run<T: Toy>(
     s: ([u32; 2], f64),
 ) -> anyhow::Result<Measures> {
     SEED.store(seed, std::sync::atomic::Ordering::Relaxed);
+    beat();
     RECENT.lock().map(|mut r| r.clear()).ok();
     let mut m = Measures {
         seed,
@@ -238,6 +289,7 @@ fn run<T: Toy>(
     let mut spike = (0.0f64, 0.0f64, Vec::new());
     let (mut sim, mut next_draw, mut next_deep) = (0.0f64, 0.0f64, 1.0f64);
     let warm_up = seconds.min(4.0);
+    let mut readings = 0;
     while sim < seconds {
         // a phone's frames: mostly a 60th of a second, some slow ones, now and then a hitch
         let dt = match k.rng.below(100) {
@@ -253,6 +305,7 @@ fn run<T: Toy>(
         k.feel(dt);
         k.sheet(dt);
         k.host.update(k.t);
+        beat();
         let cost = start.elapsed().as_secs_f64() * 1000.0;
         let _ = k.host.take_events();
         // (the first seconds are the toy settling: its pipelines made, its caches filled)
@@ -272,10 +325,16 @@ fn run<T: Toy>(
             k.host.draw(&k.target.view);
             let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
         }
-        if m.gpu_mb[0] == 0.0 && sim >= warm_up {
-            // (with nothing open, at the first size, as at the end: monkey.rs's `settle`)
+        // memory read with nothing open, at the first size, as at the end (monkey.rs's `settle`): a few
+        // seconds in, and halfway, so a heap still growing then is told from one that grew once and stopped
+        if readings == 0 && sim >= warm_up {
             k.settle();
-            (m.gpu_mb[0], m.rss_mb[0]) = (gpu_mb(gpu), rss_mb());
+            (m.gpu_mb[0], m.heap_mb[0], m.rss_mb[0]) = (gpu_mb(gpu), heap_mb(), rss_mb());
+            readings = 1;
+        } else if readings == 1 && sim >= seconds / 2.0 {
+            k.settle();
+            m.heap_half_mb = heap_mb();
+            readings = 2;
         }
     }
     finish(&mut k, &mut m, gpu, costs, spike)?;
@@ -292,13 +351,14 @@ fn finish<T: Toy>(
     spike: (f64, f64, Vec<String>),
 ) -> anyhow::Result<()> {
     k.settle();
+    // (before the frame is read back: its pixels are 12 MB of the heap)
+    (m.gpu_mb[1], m.heap_mb[1], m.rss_mb[1]) = (gpu_mb(gpu), heap_mb(), rss_mb());
     k.host.draw(&k.target.view);
     let px = k.target.read(&k.host.ctx.gpu);
     if flat(&px) {
         m.flat_frames += 1;
     }
     k.invariants(true);
-    (m.gpu_mb[1], m.rss_mb[1]) = (gpu_mb(gpu), rss_mb());
     costs.sort_by(|a, b| a.partial_cmp(b).unwrap());
     m.frames = costs.len();
     m.actions = k.actions.len();
@@ -352,6 +412,20 @@ fn judge(all: &[Measures], b: &Budget) -> Vec<String> {
             "MB",
         ),
         over(
+            "the Rust heap grew",
+            most(|m| m.heap_mb[1] - m.heap_mb[0]),
+            b.heap_growth_mb,
+            "MB",
+        ),
+        over(
+            // past the most it held at either earlier reading: a buffer's high-water that comes and goes
+            // (a toy remade by a restore starts its shape list empty) is not growth; a climbing heap is
+            "the Rust heap still growing in the second half",
+            most(|m| m.heap_mb[1] - m.heap_half_mb.max(m.heap_mb[0])),
+            b.heap_growth_mb / 2.0,
+            "MB",
+        ),
+        over(
             "resident memory grew",
             most(|m| m.rss_mb[1] - m.rss_mb[0]),
             b.rss_growth_mb,
@@ -389,6 +463,7 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
     // the device's clock: a host warms its toys in slices that fit a frame, as on the phone
     crate::clock::device();
     panic_hook(name);
+    watchdog(name);
     println!("chaos: {name}, seeds {seeds:?}, {seconds} s each; budget {budget:?}");
     let mut all = Vec::new();
     for seed in seeds {
@@ -415,9 +490,9 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
 
 fn print(m: &Measures) {
     println!(
-        "seed {}: {} frames, {} actions; open {:.1} ms, {} warming slices (longest {:.1} ms); frames {:.2} ms typical, {:.2} ms 1 in 100, slowest {:.1} ms at t={:.1}; GPU {:.1} -> {:.1} MB, resident {:.0} -> {:.0} MB",
+        "seed {}: {} frames, {} actions; open {:.1} ms, {} warming slices (longest {:.1} ms); frames {:.2} ms typical, {:.2} ms 1 in 100, slowest {:.1} ms at t={:.1}; GPU {:.1} -> {:.1} MB, heap {:.1} -> {:.1} MB, resident {:.0} -> {:.0} MB",
         m.seed, m.frames, m.actions, m.open_ms, m.slices, m.slice_ms, m.frame_p50_ms, m.frame_p99_ms,
-        m.spike_ms, m.spike_at, m.gpu_mb[0], m.gpu_mb[1], m.rss_mb[0], m.rss_mb[1]
+        m.spike_ms, m.spike_at, m.gpu_mb[0], m.gpu_mb[1], m.heap_mb[0], m.heap_mb[1], m.rss_mb[0], m.rss_mb[1]
     );
     if m.spike_ms > 0.0 {
         println!(
