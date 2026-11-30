@@ -42,7 +42,7 @@ const STRIDE: f32 = 0.75;
 /// The sky's clouds drift round the painted sphere this fast (radians a second).
 const DRIFT: f32 = 0.0035;
 /// Sky rows painted a warm slice.
-const ROWS_A_SLICE: usize = 48;
+const ROWS_A_SLICE: usize = 24;
 
 struct Finger {
     id: u64,

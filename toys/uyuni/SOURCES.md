@@ -87,9 +87,9 @@ several photos, each with a different colored filter." (of Utah's equipment in 1
 How it is followed (`sky.rs`, `frame.wgsl`, `film.wgsl`):
 
 - The sky is painted as a paint program paints: flat fills, the sky in bands (no gradient), each cumulus a
-  heap of round dabs each with one flat level, the hills flat; then one pass of a small box filter, as ROOMB
-  is ROOM softened. It is stored by azimuth across and polar angle down, and looked up by the reflected ray's
-  two angles.
+  heap of round dabs each with one flat level, the hills flat, every edge a hard step between texels, as in
+  ROOM. It is stored by azimuth across and polar angle down, and looked up by the reflected ray's two
+  angles, one texel for each picture element, unfiltered, so the paint's edges are the frame's stair-steps.
 - The frame buffer has 512 lines; each picture element is one sample, so where the water meets a ridge the
   edge is a stair-step. The flat's normal is known at every element; the ray from the eye is reflected about
   it, using the surface's position as well as its normal, the paper's own correction (a flat mirror lit by
@@ -139,12 +139,15 @@ walker turns.
   twenty), and rain dissolving the ridges in seconds are invented for the toy; in the field crusts grow by
   millimetres a month.
 - The dark lines under the water where the sheets sink (wet salt is darker) are invented.
-- The water's reflectance is Fresnel's rise toward grazing laid over a floor of 0.42 so the mirror holds to
+- The water's reflectance is Fresnel's rise toward grazing laid over a floor of 0.62 so the mirror holds to
   the walker's feet; Blinn and Newell had no Fresnel term.
-- The sky is painted 1024 × 512 a sky, not the paper's 256 × 256: the teapot never showed its environment
-  directly, and here the sky fills half the screen. The paper's images are black and white; the colour by
-  three filtered exposures follows what Utah's history records of 1968, not anything recorded of Blinn's 1976
-  pictures. The ridges' crests are sharpened close to (the texture's blend steepened).
+- The sky is painted 2048 × 512 a sky, the upper half of the sphere only, not the paper's 256 × 256: the
+  teapot never showed its environment directly, and here the sky fills half the screen, so the map is as fine
+  as the frame buffer's lines. Blinn and Newell filtered their textures; this lookup is not filtered,
+  softening ROOM into ROOMB is left out, and the ripples' Fourier synthesis keeps the paper's filter instead.
+  The paper's images are black and white; the colour by three filtered exposures follows what Utah's history
+  records of 1968, not anything recorded of Blinn's 1976 pictures. The ridges' crests are sharpened close to
+  (the texture's blend steepened).
 - Raindrops too small to draw one by one roughen the water as a flickering noise; the drops' and steps' rings
   are drawn as four wave trains each.
 - Using the sky as the oscillators' stored functions is this toy's invention. MUSIC V was Bell Labs', not

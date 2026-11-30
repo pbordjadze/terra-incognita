@@ -1,4 +1,4 @@
-{ "_": "Left alone from the opening: the shower ending on the mirror, rings everywhere, the squall's sky clearing to the afternoon's; then a tap near and one far.", "size": [1179, 2556], "ppp": 3, "seconds": 10, "fps": 30,
+{ "_": "Left alone from the opening: the shower's last drops on the mirror, the squall's sky clearing to the afternoon's; then a tap near and one far.", "size": [1179, 2556], "ppp": 3, "seconds": 10, "fps": 30,
   "events": [ { "t": 6.0, "tap": "near" }, { "t": 7.5, "tap": "middle" } ],
   "film": { "from": 0.0, "to": 10.0, "every": 0.0333333 },
   "shots": [0.1, 2.0, 5.0, 8.0, 10.0], "audio": true }

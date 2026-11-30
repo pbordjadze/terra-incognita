@@ -1,8 +1,10 @@
 //! The environment map: the sky over the salar painted, as Blinn painted the room his teapot reflects, in flat
-//! fills a paint program lays down, one shape after another, then softened by one pass of a low-pass filter
-//! (his room map, ROOMB, is the same flat shapes blurred: SOURCES.md). It is stored as Blinn and Newell
-//! stored theirs, as an intensity map "indexed by the polar coordinate angles" of a ray: azimuth across,
-//! the angle down from the zenith down the page.
+//! fills a paint program lays down, one shape after another, each edge a hard step from one texel to the next
+//! (his room map, ROOM, is nine flat levels: SOURCES.md). It is stored as Blinn and Newell stored theirs, as
+//! an intensity map "indexed by the polar coordinate angles" of a ray: azimuth across, the angle down from
+//! the zenith down the page. Only the upper half is painted: a flat mirror only ever reflects the sky, and
+//! the map's rows all go to it, about as fine as the frame buffer's lines, so each picture element's one
+//! lookup lands on one painted texel and the paint's edges come out as the frame's stair-steps.
 //!
 //! Two skies are painted, one above the other in one picture: the clear afternoon of the wet season and the
 //! squall that brings the rain. The shader crossfades between them as it rains.
@@ -11,9 +13,9 @@
 //! green and blue filters onto one frame of film. So each sky is three grey pictures, one a separation, and a
 //! texel's red, green and blue are the three paintings at that place.
 
-/// The map's size: `W` across (360 degrees of azimuth), `H` down (180 degrees from zenith to nadir) a sky;
+/// The map's size: `W` across (360 degrees of azimuth), `H` down (90 degrees, zenith to horizon) a sky;
 /// the texture holds both skies, `2 * H` tall.
-pub const W: usize = 1024;
+pub const W: usize = 2048;
 pub const H: usize = 512;
 
 /// Where the light comes from, as the paper's "traditional light source": the afternoon sun, behind the
@@ -116,6 +118,33 @@ fn cumulus(dabs: &mut Vec<Dab>, seed: &mut u32, az: f32, dist_km: f32, tower: f3
     }
 }
 
+/// A small cumulus high overhead: a few dabs in a clump, the sun's side lit.
+fn puff(dabs: &mut Vec<Dab>, seed: &mut u32, az: f32, el: f32, lit: [Rgb; 4]) {
+    let n = 3 + (rng(seed) * 5.0) as usize;
+    let size = 1.6 + 2.8 * rng(seed);
+    // degrees of azimuth shrink toward the zenith
+    let across = 1.0 / el.to_radians().cos().max(0.2);
+    for i in 0..n {
+        let f = i as f32 / n as f32;
+        let x = (f - 0.5) * size * 2.2 + (rng(seed) - 0.5) * size * 0.6;
+        let y = (rng(seed) - 0.5) * size * 0.8;
+        let fill = if x > size * 0.3 || y > size * 0.2 {
+            lit[0]
+        } else if rng(seed) > 0.4 {
+            lit[1]
+        } else {
+            lit[2]
+        };
+        dabs.push(Dab {
+            az: az + x * across,
+            el: (el + y).min(89.0),
+            r: size * (0.5 + 0.4 * rng(seed)),
+            base: -1.0,
+            fill,
+        });
+    }
+}
+
 fn clear_sky() -> Sky {
     let mut seed = 0x0051_A1A5;
     let mut dabs = Vec::new();
@@ -147,6 +176,12 @@ fn clear_sky() -> Sky {
         (-70.0, 21.0, 0.6),
     ] {
         cumulus(&mut dabs, &mut seed, az, dist, tower, lit);
+    }
+    // and fair-weather puffs overhead, which the water at the walker's feet mirrors
+    for i in 0..90 {
+        let az = -180.0 + i as f32 * 4.0 + (rng(&mut seed) - 0.5) * 6.0;
+        let el = 24.0 + 50.0 * rng(&mut seed).powf(1.4);
+        puff(&mut dabs, &mut seed, az, el, lit);
     }
     Sky {
         zenith: [22.0, 56.0, 146.0],
@@ -186,16 +221,16 @@ fn hills(storm: bool) -> Vec<Hill> {
     let c = |r: f32, g: f32, b: f32| [r * k, g * k, b * k];
     let mut v = vec![
         Hill {
-            az: 22.0,
-            half_width: 11.0,
-            height: 2.1,
+            az: 9.0,
+            half_width: 14.0,
+            height: 4.2,
             fill: c(124.0, 116.0, 142.0),
             streak: Some((c(152.0, 128.0, 124.0), 0.62)),
         },
         Hill {
-            az: -31.0,
-            half_width: 2.2,
-            height: 0.55,
+            az: -12.0,
+            half_width: 3.0,
+            height: 0.9,
             fill: c(84.0, 82.0, 78.0),
             streak: None,
         },
@@ -232,8 +267,8 @@ fn wrap(a: f32) -> f32 {
 }
 
 impl Sky {
-    /// The painting's fill at one texel (azimuth and elevation in degrees).
-    fn at(&self, az: f32, el: f32) -> Rgb {
+    /// The painting's fill at one texel (azimuth and elevation in degrees), of the dabs `near` that row.
+    fn at(&self, az: f32, el: f32, near: &[usize]) -> Rgb {
         if el < 0.0 {
             return self.ground;
         }
@@ -263,8 +298,10 @@ impl Sky {
                 }
             }
         }
-        for d in &self.dabs {
-            if el >= d.base && (el - d.el).abs() < d.r + 0.1 && apart(az, el, d.az, d.el) < d.r {
+        let across = 1.0 / el.to_radians().cos().max(0.01);
+        for &i in near {
+            let d = &self.dabs[i];
+            if wrap(az - d.az).abs() < d.r * across + 0.5 && apart(az, el, d.az, d.el) < d.r {
                 c = d.fill;
             }
         }
@@ -275,9 +312,8 @@ impl Sky {
 /// The two skies painted into one picture, row by row, so the work can be spread over frames (`Toy::warm`).
 pub struct Painting {
     skies: [Sky; 2],
-    /// the three separations, interleaved, as floats until blurred
-    raw: Vec<Rgb>,
     row: usize,
+    /// the three separations, one byte each, and a fourth unused
     pub texels: Vec<u8>,
     pub done: bool,
 }
@@ -292,14 +328,13 @@ impl Painting {
     pub fn new() -> Painting {
         Painting {
             skies: [clear_sky(), storm_sky()],
-            raw: vec![[0.0; 3]; W * H * 2],
             row: 0,
-            texels: Vec::new(),
+            texels: vec![255; W * H * 2 * 4],
             done: false,
         }
     }
 
-    /// Paints `rows` more rows; true once every row is painted and the picture filtered.
+    /// Paints `rows` more rows; true once every row is painted.
     pub fn work(&mut self, rows: usize) -> bool {
         if self.done {
             return true;
@@ -307,62 +342,33 @@ impl Painting {
         let end = (self.row + rows).min(H * 2);
         for y in self.row..end {
             let (sky, yy) = if y < H { (0, y) } else { (1, y - H) };
-            let el = 90.0 - (yy as f32 + 0.5) / H as f32 * 180.0;
+            let sky = &self.skies[sky];
+            let el = 90.0 - (yy as f32 + 0.5) / H as f32 * 90.0;
+            // the dabs this row passes through
+            let near: Vec<usize> = (0..sky.dabs.len())
+                .filter(|&i| {
+                    let d = &sky.dabs[i];
+                    el >= d.base && (el - d.el).abs() < d.r
+                })
+                .collect();
             for x in 0..W {
                 let az = (x as f32 + 0.5) / W as f32 * 360.0 - 180.0;
-                self.raw[y * W + x] = self.skies[sky].at(az, el);
+                let c = sky.at(az, el, &near);
+                let o = (y * W + x) * 4;
+                for k in 0..3 {
+                    self.texels[o + k] = c[k].round().clamp(0.0, 255.0) as u8;
+                }
             }
         }
         self.row = end;
-        if self.row >= H * 2 {
-            self.filter();
-            self.done = true;
-        }
+        self.done = self.row >= H * 2;
         self.done
-    }
-
-    /// The one pass of low-pass filtering Blinn's room map shows: a small box blur across and down (wrapping
-    /// round in azimuth), which softens the paint program's edges without losing its flat levels.
-    fn filter(&mut self) {
-        const R: i32 = 1;
-        let mut tmp = vec![[0.0f32; 3]; W * H * 2];
-        for y in 0..H * 2 {
-            for x in 0..W {
-                let mut s = [0.0; 3];
-                for dx in -R..=R {
-                    let xx = (x as i32 + dx).rem_euclid(W as i32) as usize;
-                    let p = self.raw[y * W + xx];
-                    s = [s[0] + p[0], s[1] + p[1], s[2] + p[2]];
-                }
-                tmp[y * W + x] = s;
-            }
-        }
-        let n = ((2 * R + 1) * (2 * R + 1)) as f32;
-        self.texels = vec![0; W * H * 2 * 4];
-        for y in 0..H * 2 {
-            // never blur across the seam between the two skies
-            let (lo, hi) = if y < H { (0, H - 1) } else { (H, 2 * H - 1) };
-            for x in 0..W {
-                let mut s = [0.0; 3];
-                for dy in -R..=R {
-                    let yy = (y as i32 + dy).clamp(lo as i32, hi as i32) as usize;
-                    let p = tmp[yy * W + x];
-                    s = [s[0] + p[0], s[1] + p[1], s[2] + p[2]];
-                }
-                let o = (y * W + x) * 4;
-                for c in 0..3 {
-                    self.texels[o + c] = (s[c] / n).round().clamp(0.0, 255.0) as u8;
-                }
-                self.texels[o + 3] = 255;
-            }
-        }
-        self.raw = Vec::new();
     }
 
     /// One row of a separation-averaged sky (0 clear), as brightness 0..1 across azimuth: the stored function
     /// the sound's oscillators read (sound.rs). `el` in degrees.
     pub fn row(&self, sky: usize, el: f32) -> Vec<f32> {
-        let y = (((90.0 - el) / 180.0 * H as f32) as usize).min(H - 1) + sky.min(1) * H;
+        let y = (((90.0 - el) / 90.0 * H as f32) as usize).min(H - 1) + sky.min(1) * H;
         (0..W)
             .map(|x| {
                 let o = (y * W + x) * 4;

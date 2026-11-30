@@ -55,19 +55,23 @@ struct Shared {
 #[derive(Clone, Default)]
 pub struct Sound(Arc<Mutex<Shared>>);
 
-/// GEN: a stored function of 512 samples from any row of values, resampled, its mean taken out and its peak
-/// set to one; the last sample equals the first.
+/// GEN: a stored function of 512 samples: a sine, and over it any row of values, resampled, its mean taken
+/// out and its peak set to one; the last sample equals the first.
 pub fn gen(row: &[f32]) -> Vec<f32> {
+    let sine: Vec<f32> = (0..NF)
+        .map(|k| (k as f32 / (NF - 1) as f32 * std::f32::consts::TAU).sin())
+        .collect();
     if row.is_empty() {
-        return (0..NF)
-            .map(|k| (k as f32 / (NF - 1) as f32 * std::f32::consts::TAU).sin())
-            .collect();
+        return sine;
     }
     let mut f: Vec<f32> = (0..NF - 1).map(|k| row[k * row.len() / (NF - 1)]).collect();
     let mean = f.iter().sum::<f32>() / f.len() as f32;
-    let peak = f.iter().fold(1e-4f32, |m, v| m.max((v - mean).abs()));
-    for v in &mut f {
-        *v = (*v - mean) / peak;
+    let peak = f.iter().fold(0.0f32, |m, v| m.max((v - mean).abs()));
+    // a GEN sums its parts: the fundamental, and the sky's row over it, so a row of plain blue still sings
+    let share = if peak < 0.01 { 0.0 } else { 0.55 };
+    for (k, v) in f.iter_mut().enumerate() {
+        let sky = if share > 0.0 { (*v - mean) / peak } else { 0.0 };
+        *v = sine[k] * (1.0 - share) + sky * share;
     }
     f.push(f[0]);
     f

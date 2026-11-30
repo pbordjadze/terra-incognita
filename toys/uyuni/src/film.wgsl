@@ -16,13 +16,13 @@ fn tube(q: vec2<f32>, ch: i32) -> f32 {
   for (var k = 0; k < 2; k++) {
     let y = line + f32(k);
     let dy = q.y - (y + 0.5);
-    // the spot's height across the line: the lines just merge, a faint ripple between them
-    let w = exp(-(dy * dy) / (2.0 * 0.42 * 0.42));
+    // the spot's height across the line: the lines merge, the faintest ripple between them
+    let w = exp(-(dy * dy) / (2.0 * 0.5 * 0.5));
     let yi = clamp(i32(y), 0, size.y - 1);
     // along the line the beam steps from element to element, softened a little by its own width
     let x = q.x - 0.5;
     let x0 = floor(x);
-    let fx = smoothstep(0.3, 0.7, x - x0);
+    let fx = smoothstep(0.42, 0.58, x - x0);
     let a = textureLoad(fbt, vec2(clamp(i32(x0), 0, size.x - 1), yi), 0)[ch];
     let b = textureLoad(fbt, vec2(clamp(i32(x0) + 1, 0, size.x - 1), yi), 0)[ch];
     sum += w * mix(a, b, fx);

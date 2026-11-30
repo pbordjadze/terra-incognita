@@ -1,4 +1,4 @@
-{ "_": "Steps on the still mirror: a tap near, one in the middle distance, one far; each sends its rings across the reflected sky, the short ripples running ahead. Late in the rain, so the water has stilled.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 30,
+{ "_": "Steps on the still mirror: a tap near, one in the middle distance, one far; each sends its rings across the reflected sky, the short ripples running ahead. After the shower, so the water has stilled.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 30,
   "events": [ { "t": 7.0, "tap": "near" }, { "t": 8.5, "tap": "middle" }, { "t": 10.0, "tap": "far" }, { "t": 11.5, "tap": "cloud" } ],
   "film": { "from": 6.5, "to": 16.0, "every": 0.0333333, "fingers": true },
   "shots": [6.9, 8.0, 9.5, 11.0, 13.0, 15.5], "audio": true }

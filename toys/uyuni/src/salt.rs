@@ -47,8 +47,8 @@ const SQUALL: f32 = 74.0;
 /// From here the crust's ridges hold the convection still.
 const PINNED: f32 = 36.0;
 const FLOODED: f32 = 81.0;
-/// Where the toy opens: the shower ending on the mirror.
-pub const OPENING_S: f32 = 3.0;
+/// Where the toy opens: the shower's last drops on the mirror, the sky clearing.
+pub const OPENING_S: f32 = 5.5;
 
 /// The rules a reader can turn off (`Toy::switches`), in this order: the mirror, the wind, the convection.
 pub const RULES: [&str; 3] = [

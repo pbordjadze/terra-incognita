@@ -26,7 +26,8 @@ fn sinc2(x: f32) -> f32 {
 fn env(r: vec3<f32>) -> vec3<f32> {
   let az = atan2(r.x, r.z) - u.sun.w;
   let x = az / (2.0 * PI) + 0.5;
-  let v = clamp(acos(clamp(r.y, -1.0, 1.0)) / PI, 0.0005, 0.9995) * 0.5;
+  // the map holds the upper half of the sphere, zenith to horizon; each lookup one texel, unfiltered
+  let v = clamp(acos(clamp(r.y, 0.0, 1.0)) / (0.5 * PI), 0.0005, 0.9995) * 0.5;
   let a = textureSampleLevel(envt, senv, vec2(x, v), 0.0).rgb;
   let b = textureSampleLevel(envt, senv, vec2(x, v + 0.5), 0.0).rgb;
   return mix(a, b, u.water.y);
@@ -180,7 +181,7 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
     // how much the water reflects: Fresnel's rise toward grazing, over a floor so the mirror holds near the
     // feet (an invented compromise: see SOURCES.md)
     let fres = 0.02 + 0.98 * pow(1.0 - cos_i, 5.0);
-    let kr = (0.42 + 0.58 * fres) * u.water.z;
+    let kr = (0.62 + 0.38 * fres) * u.water.z;
     // the salt under the water, darker along the sinking sheets the convection is laying out
     let under = salt * (sky_light + lam * 0.7) * (1.0 - 0.16 * c.y * smoothstep(0.0, 0.01, depth)) * 0.82;
     // the paper's highlight off the water, so a ripple shows even where nothing is mirrored
