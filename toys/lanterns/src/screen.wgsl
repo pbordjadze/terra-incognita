@@ -43,7 +43,13 @@ fn spread(uv: vec2<f32>, dir: vec2<f32>) -> vec4<f32> {
   // the paper: kozo fibres and thicker clouds hold back more of the light; thin places let more through
   let fib = textureSampleLevel(washi, repeat_s, fc / u.out.z, 0.0).r;
   let fib2 = textureSampleLevel(washi, repeat_s, fc / (u.out.z * 3.7) + vec2<f32>(0.31, 0.77), 0.0).r;
-  let paper = 0.80 + 0.42 * (fib - 0.5) + 0.25 * (fib2 - 0.5);
+  // the screen is sheets of Mino paper pasted edge over edge: where two overlap, more light is held back
+  let sheet = u.out.x / 3.0;
+  let sp = fc / vec2<f32>(sheet, sheet * 1.38) + vec2<f32>(0.37, 0.21);
+  let wob = 0.004 * sin(fc.yx / sheet * 9.0 + vec2<f32>(1.3, 4.1));
+  let dd = abs(fract(sp + wob) - 0.5);
+  let lap = smoothstep(0.489, 0.497, max(dd.x, dd.y * 1.0));
+  let paper = (0.80 + 0.42 * (fib - 0.5) + 0.25 * (fib2 - 0.5)) * (1.0 - 0.42 * lap);
   // the dark hall's stray light on the screen, so the paper is just there even where nothing is thrown
   let room = vec3<f32>(0.010, 0.0075, 0.0055) * (0.6 + 0.9 * fib);
   var c = lit * paper + glow * 0.42 * (0.85 + 0.3 * fib) + room;

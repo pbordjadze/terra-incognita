@@ -11,7 +11,7 @@
 
 use crate::rng::Rng;
 use crate::sky::{self, Lantern, Stage, HELD_Z, PACE};
-use crate::slides::{BODY_V, CELL, PANES, RING_V};
+use crate::slides::{BODY_V, CELL, PANES, RING_V, YOURS};
 use crate::valley::CROWD_V;
 
 /// Hand-held furo.
@@ -40,6 +40,8 @@ pub enum Cue {
     Rises { pan: f32, finger: bool },
     /// let go too soon: it settles back into the hands
     Sags { pan: f32 },
+    /// a finger's lantern has heated enough to lift itself: it pulls at the hands
+    Pulls { pan: f32 },
     /// the crown caught fire
     Catches { pan: f32 },
     /// the cloth comes down over a lens
@@ -65,6 +67,10 @@ pub struct Furo {
     /// seconds till this projectionist lights the next
     idle: f32,
     pub finger: Option<u64>,
+    /// which slide is in the gate (`slides::YOURS` for a finger's lantern)
+    pub row: usize,
+    /// a finger's lantern has begun to pull at the hands (said once)
+    pulled: bool,
     phase: [f32; 3],
     seed: u32,
 }
@@ -147,6 +153,12 @@ impl Furo {
         let Some(l) = &self.lantern else { return };
         let (dt, size, t) = (now.dt, now.size, now.t);
         let (c, pane_h) = aim(self.phase, l, size, t);
+        if self.finger.is_some() && !self.pulled && l.pull(true) > 0.0 {
+            self.pulled = true;
+            cues.push(Cue::Pulls {
+                pan: pan_of(c[0], size),
+            });
+        }
         let k_at = 1.0 - (-dt / 0.06).exp();
         let k_size = 1.0 - (-dt / 0.14).exp();
         self.at[0] += (c[0] - self.at[0]) * k_at;
@@ -250,6 +262,8 @@ impl Furo {
             flicker: 1.0,
             idle: 0.0,
             finger: None,
+            row: 0,
+            pulled: false,
             phase: [seed as f32 * 1.3, seed as f32 * 2.1, seed as f32 * 0.7],
             seed,
         }
@@ -264,8 +278,12 @@ fn aim(phase: [f32; 3], l: &Lantern, size: [f32; 2], t: f32) -> ([f32; 2], f32) 
         let mut c = [ring[0], ring[1] - (RING_V - 0.5) * pane_h];
         // a lantern pulling at the hands tugs up in little jerks
         if let Stage::Held { .. } = l.stage {
-            let tug = (l.pull(true) / (l.mass() * 9.81)).clamp(0.0, 0.3);
-            c[1] -= pane_h * tug * 0.12 * (0.6 + 0.4 * (t * 9.0 + phase[0]).sin());
+            let pull = l.pull(true) / (l.mass() * 9.81);
+            if pull > 0.0 {
+                // it lifts itself: up off the hands, straining in jerks
+                let tug = 0.4 + pull.min(0.6);
+                c[1] -= pane_h * tug * 0.07 * (0.75 + 0.25 * (t * 9.0 + phase[0]).sin().signum());
+            }
         }
         // the hand that holds the furo is never quite still
         let sway = pane_h * 0.006;
@@ -303,6 +321,8 @@ impl Troupe {
         let f = &mut self.furo[i];
         f.lantern = Some(l);
         f.finger = finger;
+        f.row = if finger.is_some() { YOURS } else { i % YOURS };
+        f.pulled = false;
         f.slide = 0.0;
         f.slide_to = 0.0;
         f.at = c;
@@ -382,6 +402,36 @@ impl Troupe {
         self.gust = 1.0 + 0.25 * (t * 0.11).sin() + 0.12 * (t * 0.37 + 1.0).sin();
         for i in 0..HANDS {
             self.step_one(i, dt);
+        }
+        self.make_room(dt);
+    }
+
+    /// While a finger holds a lantern, the crowd's held lanterns near it are carried aside, so the finger's is
+    /// alone in front.
+    fn make_room(&mut self, dt: f32) {
+        let Some(mine) = self.furo.iter().find_map(|f| {
+            let l = f.lantern.as_ref()?;
+            matches!(l.stage, Stage::Held { by_finger: true }).then(|| l.pos[0].atan2(l.pos[1]))
+        }) else {
+            return;
+        };
+        for f in &mut self.furo {
+            let Some(l) = &mut f.lantern else { continue };
+            if !matches!(l.stage, Stage::Held { by_finger: false }) {
+                continue;
+            }
+            let b = l.pos[0].atan2(l.pos[1]);
+            let gap = b - mine;
+            if gap.abs() < 0.42 {
+                // walked aside at a brisk step, toward the side with more room
+                let side = if gap.abs() < 1e-3 {
+                    -mine.signum()
+                } else {
+                    gap.signum()
+                };
+                let edge = (HALF_BEARING * 0.92).tan() * l.pos[1];
+                l.pos[0] = (l.pos[0] + side * 2.2 * dt).clamp(-edge, edge);
+            }
         }
     }
 

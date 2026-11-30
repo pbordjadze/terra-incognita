@@ -28,7 +28,8 @@ fn slide(f: F, s: vec2<f32>) -> vec3<f32> {
   let r = slide(f, (q * (1.0 + ca)) * 0.5 + 0.5).r;
   let g = slide(f, q * 0.5 + 0.5).g;
   let b = slide(f, (q * (1.0 - ca)) * 0.5 + 0.5).b;
-  var t = vec3<f32>(r, g, b);
+  // the black ground isn't quite black: each gate shows as a faint glow round its figure, as on a real show
+  var t = vec3<f32>(r, g, b) + vec3<f32>(f.lamp.w);
   // the black ground's leak shows the gate only as a faint warm glow, rounded by the lens's falloff
   let d2 = dot(q, q);
   let vignette = max(1.0 - 0.32 * d2, 0.0);

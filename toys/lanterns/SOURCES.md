@@ -86,7 +86,8 @@ the lens); "約4センチ角の絵入りの薄いガラス"; "1枚の種板に�
 
 - **Five hand-held furo**, each with one lantern slide of five panes side by side (in the hands slack; in the
   hands full; let go; guttering; the crown alight), pushed a pane at a time through the gate as the lantern's
-  state changes (`troupe.rs`). The projectionist follows the lantern: walks the furo across, carries it nearer
+  state changes (`troupe.rs`). A sixth slide, white paper with one big 福, is the lantern a finger holds,
+  and the crowd's held lanterns step aside for it. The projectionist follows the lantern: walks the furo across, carries it nearer
   the screen as the lantern recedes, racks focus after (the figure goes soft while it changes size), never
   holds it quite still, waves a hand across the lens for the flame's flicker, and lowers the cloth over the
   lens to put it out. Three furo **on stands**: the valley at Shifen, the moon, and a long slide of far
@@ -94,7 +95,7 @@ the lens); "約4センチ角の絵入りの薄いガラス"; "1枚の種板に�
   end the cloth comes down while it is pushed back).
 - **The slides are painted, not drawn** (`glass.rs`): each pane is kept as its transmission. Figures are dye
   washes on clear glass that pool darker at their edges and streak along the brush; outlines and the wishes
-  (平安, 大吉, 天, 吉) are sumi strokes, thick and thin, running dry; everything else is blacked out with
+  (平安, 大吉, 太平, 天, 吉, 福) are sumi strokes, thick and thin, running dry; everything else is blacked out with
   sumi, which lets a trace through. Painted once by `examples/plates.rs` into `data/` (the troupe's box of
   slides) and loaded as the toy opens.
 - **The screen** (`show.rs`, `furo.wgsl`, `screen.wgsl`): every lamp's light through its slide adds on the
@@ -108,6 +109,8 @@ the lens); "約4センチ角の絵入りの薄いガラス"; "1枚の種板に�
 
 - The sizes on the screen: a lantern's figure shrinks as distance^-0.7 (a performer's judgement, kinder than a
   lens's 1/distance, so a lantern stays a lantern, not a dot, until it is put out).
+- The screen as pasted sheets of Mino paper whose overlaps hold back a little more light, and each gate's faint
+  glow round its figure (the black ground passing a trace of the lamp).
 - The far lanterns' long pulled slide (the mechanism is Willis's "pushing/pulling"; a strip of far lanterns is
   ours), the half-resolution light, the glow's width, the oil lamp's colour.
 - The heat transfer: paper loses 6 W/m² K in still air plus 3 a m/s of air past it; 70% of the flame's heat

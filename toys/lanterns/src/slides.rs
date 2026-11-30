@@ -16,9 +16,12 @@ use crate::rng::{fbm, Rng};
 
 /// A pane's size on the slide (px).
 pub const CELL: [usize; 2] = [256, 352];
-/// Panes on a lantern slide, and slides (one a hand-held furo).
+/// Panes on a lantern slide, and slides: one for each hand-held furo, and the last for the lantern a finger
+/// holds (its own paper and its own wish, so it is never mistaken for the crowd's).
 pub const PANES: usize = 5;
-pub const SLIDES: usize = 5;
+pub const SLIDES: usize = 6;
+/// The finger's slide.
+pub const YOURS: usize = SLIDES - 1;
 /// The valley's pane (px), and the moon's beside it on the same plate.
 pub const VALLEY: [usize; 2] = [512, 1110];
 pub const MOON_PX: usize = 256;
@@ -39,9 +42,10 @@ const PAPERS: [(Dye, Dye); SLIDES] = [
     (KIHADA, BENI),
     (GOFUN, SHU),
     (SHU, KIHADA),
+    (GOFUN, GOFUN),
 ];
 
-/// Characters brushed on the faces, as strokes in a unit box (平安 大吉 天 福-less: simple ones).
+/// Characters brushed on the faces, as strokes in a unit box (平安 大吉 太平 天 吉, and 福 for the finger's).
 const PING: &[&[[f32; 2]]] = &[
     &[[0.15, 0.15], [0.85, 0.15]],
     &[[0.33, 0.27], [0.40, 0.42]],
@@ -62,6 +66,30 @@ const DA: &[&[[f32; 2]]] = &[
     &[[0.5, 0.04], [0.48, 0.46], [0.12, 0.96]],
     &[[0.52, 0.44], [0.90, 0.96]],
 ];
+/// 太: 大 with its dot.
+const TAI: &[&[[f32; 2]]] = &[
+    &[[0.08, 0.36], [0.92, 0.36]],
+    &[[0.5, 0.04], [0.48, 0.46], [0.12, 0.96]],
+    &[[0.52, 0.44], [0.90, 0.96]],
+    &[[0.42, 0.70], [0.52, 0.84]],
+];
+/// 福, the finger's lantern's one wish, big.
+const FU: &[&[[f32; 2]]] = &[
+    &[[0.17, 0.02], [0.24, 0.12]],
+    &[[0.04, 0.26], [0.32, 0.26], [0.08, 0.58]],
+    &[[0.2, 0.42], [0.2, 0.98]],
+    &[[0.24, 0.58], [0.34, 0.70]],
+    &[[0.46, 0.06], [0.96, 0.06]],
+    &[[0.53, 0.16], [0.53, 0.36]],
+    &[[0.53, 0.16], [0.89, 0.16], [0.89, 0.36]],
+    &[[0.53, 0.35], [0.89, 0.35]],
+    &[[0.49, 0.46], [0.49, 0.98]],
+    &[[0.49, 0.46], [0.94, 0.46], [0.94, 0.98]],
+    &[[0.49, 0.97], [0.94, 0.97]],
+    &[[0.715, 0.46], [0.715, 0.98]],
+    &[[0.49, 0.72], [0.94, 0.72]],
+];
+const NONE: &[&[[f32; 2]]] = &[];
 const JI: &[&[[f32; 2]]] = &[
     &[[0.15, 0.17], [0.85, 0.17]],
     &[[0.5, 0.02], [0.5, 0.44]],
@@ -277,9 +305,28 @@ fn creases(g: &mut Glass, outline: &[[f32; 2]], seed: u32) {
 
 /// The wishes brushed on the faces: two characters down each.
 fn wishes(g: &mut Glass, shape: &Shape, ox: f32, s: usize) {
-    let sets: [[&[&[[f32; 2]]]; 4]; 3] =
-        [[PING, AN, DA, JI], [TIAN, PING, JI, AN], [DA, JI, PING, AN]];
-    let set = sets[s % 3];
+    if s == YOURS {
+        // one big 福 across the near face
+        let size = 74.0;
+        let x0 = ox + shape.cx - shape.top_half * 0.62 + shape.lean * 0.3;
+        let y = shape.top + (shape.ring - shape.top) * 0.24;
+        for st in FU {
+            let pts: Vec<[f32; 2]> = st
+                .iter()
+                .map(|p| [x0 + p[0] * size, y + p[1] * size * 1.1])
+                .collect();
+            g.stroke(&pts, &|u| 7.0 - 2.5 * u, SUMI, 2.2, 0.5);
+        }
+        return;
+    }
+    let sets: [[&[&[[f32; 2]]]; 4]; 5] = [
+        [PING, AN, DA, JI],
+        [TAI, PING, JI, NONE],
+        [DA, JI, PING, AN],
+        [TIAN, NONE, PING, AN],
+        [JI, NONE, TAI, PING],
+    ];
+    let set = sets[s % 5];
     let size = 30.0;
     let y0 = shape.top + (shape.ring - shape.top) * 0.22;
     for (face, cx) in [

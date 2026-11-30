@@ -144,6 +144,14 @@ impl Sound {
                 );
                 Self::push(s, 0.9, note(to, 0.35, pan, 0.6));
             }
+            Cue::Pulls { pan } => {
+                // it pulls: the clappers struck hard and quick, the big drum once, a bright high string
+                Self::push(s, 0.0, Ev::Clap { amp: 1.0, pan });
+                Self::push(s, 0.07, Ev::Clap { amp: 0.85, pan });
+                Self::push(s, 0.0, Ev::Drum { amp: 0.45, pan });
+                Self::push(s, 0.12, note(degree(7), 0.6, pan, 1.0));
+                Self::push(s, 0.3, note(degree(9), 0.45, pan, 1.0));
+            }
             Cue::Sags { pan } => {
                 Self::push(
                     s,

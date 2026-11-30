@@ -107,26 +107,26 @@ fn street(g: &mut Glass, w: f32, h: f32) {
             }
         }
     }
+    // between the rails and past them, the sleepers, dark against the lit bed, so it reads as a track
+    for k in 0..22 {
+        let s = (k as f32 / 22.0).powf(1.7);
+        let y = h - (h - horizon) * s;
+        let half = (0.21 - 0.19 * s) * w;
+        g.stroke(
+            &[[0.5 * w - half, y], [0.5 * w + half, y]],
+            &|_| 7.0 * (1.0 - s) + 1.0,
+            SUMI,
+            0.9,
+            0.3,
+        );
+    }
     // the track: two rails shining in the shop light, converging to the valley
     for (a, b) in [(0.33, 0.488), (0.67, 0.512)] {
         g.scrape(
             &[[a * w, h], [b * w, horizon + 2.0]],
-            &|u| 3.0 * (1.0 - u) + 0.6,
+            &|u| 5.0 * (1.0 - u) + 0.8,
             KIHADA,
             0.5,
-        );
-    }
-    // between the rails, sleepers faintly
-    for k in 0..14 {
-        let s = (k as f32 / 14.0).powf(1.8);
-        let y = h - (h - horizon) * s;
-        let half = (0.17 - 0.155 * s) * w;
-        g.stroke(
-            &[[0.5 * w - half, y], [0.5 * w + half, y]],
-            &|_| 2.0 * (1.0 - s) + 0.5,
-            TAN,
-            0.6,
-            0.3,
         );
     }
 }
