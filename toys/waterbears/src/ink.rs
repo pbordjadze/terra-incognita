@@ -98,8 +98,8 @@ impl Pen<'_> {
             if let Some(a) = prev {
                 if !(dry && self.r(mark, 500 + i as u32) < 0.25) {
                     // pressure: swells through the stroke, lifts at the end
-                    let press = (0.62 + 0.38 * (std::f32::consts::PI * u).sin())
-                        * (0.85 + 0.3 * self.r(mark, 700 + i as u32));
+                    let press = (0.45 + 0.55 * (std::f32::consts::PI * u).sin())
+                        * (0.7 + 0.6 * self.r(mark, 700 + i as u32));
                     self.p.line(
                         a,
                         p,

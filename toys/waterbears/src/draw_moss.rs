@@ -28,6 +28,14 @@ fn leaf(pen: &mut Pen, moss: &Moss, k: usize, cover: Cover) {
     let seed = 1000 + k as u32 * 7919;
     let shows = |p: [f32; 2]| moss.shows(k, p) && !covered(cover, p);
     let n = 48;
+    // the blade lies over the water's marks: paper along it first
+    for i in 0..n {
+        let (u0, u1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+        let w = leaf.half_at(0.5 * (u0 + u1)) * 0.97;
+        if w > 1.0 {
+            pen.blank(leaf.centre(u0), leaf.centre(u1), w);
+        }
+    }
     let mut edge = [[0.0f32; 2]; 2 * 48 + 1];
     // the margin: up one side, round the tip, down the other; and a second line just inside it
     for (ring, inset) in [(0u32, 1.0f32), (1, 0.9)] {
@@ -112,7 +120,9 @@ fn cells(pen: &mut Pen, moss: &Moss, k: usize, cover: Cover) {
 fn green(pen: &mut Pen, (p, r, along): ([f32; 2], f32, f32), open: f32, full: f32, mark: u32) {
     // cells are not stamped: each its own size (fixed from drawing to drawing, as the cell is)
     let r = r * (0.72 + 0.3 * crate::world::h(mark ^ 0x9E11));
-    if open > 0.92 {
+    if crate::world::h(mark ^ 0x3A11) > 0.62 {
+        // no wall drawn: only its chloroplasts, a dotted fill
+    } else if open > 0.92 {
         pen.ring(p, r * 0.82, 0.45, mark);
     } else {
         let thin = 0.25 + 0.75 * open;
@@ -142,7 +152,7 @@ pub fn water(
     segs: &mut Vec<([f32; 2], u32, [f32; 2], u32)>,
 ) {
     stipple(pen, water, moss, cover);
-    for (level, w, ring) in [(0.5f32, 1.15f32, 0u32), (0.78, 0.6, 1), (0.24, 0.6, 2)] {
+    for (level, w, ring) in [(0.5f32, 1.15f32, 0u32), (0.24, 0.6, 2)] {
         segs.clear();
         water.contour(level, segs);
         for &(a, ia, b, ib) in segs.iter() {
@@ -196,7 +206,7 @@ fn lenses(pen: &mut Pen, water: &Water) {
     for (n, l) in water.lenses.iter().enumerate() {
         let r = l.radius();
         let fade = 1.0 - l.age / LENS_S;
-        let rings = (1.0 + 3.0 * fade).round() as u32;
+        let rings = (1.0 + 2.0 * fade).round() as u32;
         let seed = mix(0xD80B, (l.at[0] * 7.0 + l.at[1] * 13.0) as u32 ^ n as u32);
         for i in 0..rings {
             let k = 1.0 - 0.17 * i as f32;

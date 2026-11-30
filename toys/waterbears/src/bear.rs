@@ -269,7 +269,7 @@ impl Bear {
             self.set(State::Die);
             env.ev.push(Event::Die { x, voice: v });
         } else if matches!(self.state, State::Tun | State::Curl) && wet > WAKE {
-            self.dur = env.rng.range(3.5, 7.0) * self.tun.max(0.3);
+            self.dur = env.rng.range(1.2, 2.2) * self.tun.max(0.5);
             self.set(State::Wake);
             env.ev.push(Event::Swell { x, voice: v });
         }
@@ -552,12 +552,15 @@ mod tests {
         assert_eq!(b.state, State::Tun);
         water.holds = true;
         water.drop(b.p, 300.0);
-        for _ in 0..400 {
+        let mut woke = false;
+        for _ in 0..120 {
             water.step(1.0 / 30.0, &[]);
             let mut e = env(&water, &mut moss, &mut rng, &mut ev, true);
             b.step(1.0 / 30.0, &mut e);
+            woke |= b.state.active();
         }
-        assert!(b.state.active(), "{:?}", b.state);
+        // awake within four seconds of the drop (it may walk off the wet patch and curl again)
+        assert!(woke, "{:?}", b.state);
     }
 
     #[test]

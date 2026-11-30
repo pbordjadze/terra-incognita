@@ -427,21 +427,36 @@ pub fn worm(pen: &mut Pen, w: &Worm) {
     if !pen.seen(w.pts[WN / 2], 400.0) {
         return;
     }
-    let mut edge = [[0.0f32; 2]; 2 * WN];
+    // the thrash: a wave running down the body from the head, gone when it coils
+    let mut pts = w.pts;
+    let amp = 24.0 * (1.0 - w.coil);
     for i in 0..WN {
         let a = w.pts[i.saturating_sub(1)];
         let b = w.pts[(i + 1).min(WN - 1)];
         let t = sub(b, a);
         let n = (t[0] * t[0] + t[1] * t[1]).sqrt().max(1e-3);
+        let u = i as f32 / (WN - 1) as f32;
+        let y = amp * (u * 9.0 - w.phase).sin() * (0.3 + 0.7 * u);
+        pts[i] = [w.pts[i][0] - t[1] / n * y, w.pts[i][1] + t[0] / n * y];
+    }
+    for i in 1..WN {
+        pen.blank(pts[i - 1], pts[i], 8.0);
+    }
+    let mut edge = [[0.0f32; 2]; 2 * WN];
+    for i in 0..WN {
+        let a = pts[i.saturating_sub(1)];
+        let b = pts[(i + 1).min(WN - 1)];
+        let t = sub(b, a);
+        let n = (t[0] * t[0] + t[1] * t[1]).sqrt().max(1e-3);
         let (nx, ny) = (-t[1] / n, t[0] / n);
         let u = i as f32 / (WN - 1) as f32;
         let th = 10.0 * (std::f32::consts::PI * (0.04 + 0.92 * u)).sin().powf(0.45);
-        edge[i] = [w.pts[i][0] + nx * th, w.pts[i][1] + ny * th];
-        edge[2 * WN - 1 - i] = [w.pts[i][0] - nx * th, w.pts[i][1] - ny * th];
+        edge[i] = [pts[i][0] + nx * th, pts[i][1] + ny * th];
+        edge[2 * WN - 1 - i] = [pts[i][0] - nx * th, pts[i][1] - ny * th];
     }
     pen.closed(&edge, 1.0, mix(w.seed, 1));
     for i in (1..WN - 1).step_by(2) {
-        let p = w.pts[i];
+        let p = pts[i];
         let j = pen.r(w.seed, 10 + i as u32) - 0.5;
         pen.dot(
             [p[0] + j * 6.0, p[1] - j * 6.0],

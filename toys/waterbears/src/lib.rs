@@ -112,7 +112,7 @@ impl WaterBears {
 
     /// A drop lands at `p` (µm), `size` 0..1.
     fn drop(&mut self, p: [f32; 2], size: f32) {
-        self.water.drop(p, 130.0 + 120.0 * size);
+        self.water.drop(p, 200.0 + 140.0 * size);
         self.ev.push(Event::Drop {
             x: (p[0] / self.size[0]).clamp(0.0, 1.0),
             size,
@@ -194,7 +194,7 @@ impl WaterBears {
             size: [ctx.width as f32, ctx.height as f32],
             hand: 1.0,
         };
-        draw_moss::moss(&mut pen, &self.moss, &self.cover);
+        // the water first: the leaves and the animals lie over its marks
         draw_moss::water(
             &mut pen,
             &self.water,
@@ -202,6 +202,7 @@ impl WaterBears {
             &self.cover,
             &mut self.segs,
         );
+        draw_moss::moss(&mut pen, &self.moss, &self.cover);
         for c in &self.life.cuticles {
             draw_life::cuticle(&mut pen, c);
         }
@@ -303,6 +304,12 @@ impl Toy for WaterBears {
                     &mut self.ev,
                     self.size,
                 );
+                // a tap on a tun is a drop on it (it rolls, and the water wakes it), not a nudge
+                let on_tun = self.life.bears.iter().any(|b| {
+                    matches!(b.state, State::Tun | State::Curl)
+                        && dist(b.p, p) < b.len() * 0.4 + reach
+                });
+                let nudged = nudged && !on_tun;
                 if nudged {
                     ctx.haptic();
                 }
@@ -474,8 +481,8 @@ impl Toy for WaterBears {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In moss on a Sapporo pavement, water bears walk the film of water on the leaves and suck out moss cells.",
-            "When the moss dries they curl into tuns and can wait for years. Water wakes them.",
+            "In moss on a Sapporo pavement, water bears walk the thin film of water on the leaves and suck out moss cells.",
+            "When the moss dries they curl into tuns, ringed barrels that can wait for years. Water wakes them.",
             "Drag to dry the moss, tap to drop water, touch a bear to nudge it. Shake for rain.",
         ]))
     }

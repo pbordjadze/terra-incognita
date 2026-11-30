@@ -57,7 +57,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     halo = halo + ink_at(uv + vec2<f32>(cos(t), sin(t)) * r / u.size);
   }
   halo = halo / 8.0;
-  var lum = exposure * (pow(a, 0.8) * 0.92 + 0.22 * halo);
+  var lum = exposure * (pow(a, 0.8) * 0.95 + 0.1 * halo);
   lum = lum + fog + fibres(px, seed, ppp) * 0.012 * (1.0 - a);
   // the grain of this frame of film
   let g = hash2(floor(px / (1.2 * ppp)) + vec2<f32>(seed * 17.0, seed * 3.0)) - 0.5;

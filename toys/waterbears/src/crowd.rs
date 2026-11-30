@@ -174,7 +174,7 @@ impl Rotifer {
 pub struct Worm {
     pub pts: [[f32; 2]; WN],
     pub heading: f32,
-    phase: f32,
+    pub phase: f32,
     pub coil: f32,
     pub dry: bool,
     pub lash: f32,
