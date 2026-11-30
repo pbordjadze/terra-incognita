@@ -99,6 +99,11 @@ echo "== toy-log.txt"; cat "$OUT/toy-log.txt" 2> /dev/null || echo "(none)"
 if grep -q "gpu: " "$OUT/toy-log.txt" 2> /dev/null && grep -q -E "gpu: .*(Error|error|lost)" "$OUT/toy-log.txt"; then
   echo "FAIL  $TOY logged a GPU error in the Simulator (toy-log.txt above)"; gpu_error=1
 fi
+# a toy that never started (its device refused, its data missing) leaves the app open on a blank screen: alive,
+# and nothing works; the kit logs it (shell.rs) and so does the Swift shell (main.swift)
+if grep -q -E "did not start|panic at " "$OUT/toy-log.txt" "$OUT/stderr.txt" 2> /dev/null; then
+  echo "FAIL  $TOY did not start, or panicked, in the Simulator (toy-log.txt and stderr say why)"; gpu_error=1
+fi
 echo "== stderr (last 40 lines)"; tail -40 "$OUT/stderr.txt" 2> /dev/null || true
 if [ "${gpu_error:-0}" = 1 ]; then
   exit 1
