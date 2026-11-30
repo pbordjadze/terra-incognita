@@ -44,3 +44,22 @@ the ripples, not a column. The dry band carries the watchers' footprints, two wa
 not added: the sheet keeps to charcoal and two pastels, as Kentridge's do (left open).
 
 **Conductor:** round 3.
+
+## Round 3 · 2026-11-30 ET · 484915d3 · fresh critic (coordinator-run)
+
+| First | Weakest | Change | Couldn't judge | Ship |
+| --- | --- | --- | --- | --- |
+| The moon and its broken road on hatched water; a breaker at once; the swash surging up with a crowd of silver fish at 3 s ("the best moment in the toy: it reads as a real run"); fish stranded and standing; gold crosses on a spawning; stacked bands with footprints in the dry band | The spawning knot on the sand: the female a pale round-topped shaft, the males hooks at her base; in rows (new moon) it falls back to round 1's reading. Round 2's stickers partly fixed (good in water, still noodles on sand) | A knot should read as a silver fish half-buried head-up in wet sand with fish lying round her: short, head, eye and gill above a sand collar; males flat beside her, tapering | The sound; the stutter; tap feel; ghosts over minutes; the native panels; whether the rising-tide switch reads in one still | No |
+
+Also: the sparkles as four stamped plus signs (two per spawning, two spawnings), not glints; the dark pills
+of the nest hollows read as UI; the breaker, the swash/sand seam and the moon disc rendered, not rubbed;
+no plum; Cabrillo not named on screen.
+
+**Maker:** the knot taken, and the small marks. She is now only a head above the sand (buried to her
+fins, as the sources say): short and pointed, grey with her back darker, a rubbed-out gill cover, an eye
+ringed in silver, a mouth's notch, in a dark collar of churned sand. The males lie flat on the sand fanned
+to one side of her, snouts at her, barely bent, drawn as the other fish. The sparkles are glints: a soft
+core and fine fading rays. The hollows are soft scuffs. Left open: the breaker, seam and moon's rendering;
+plum (the sheet keeps to Kentridge's two pastels).
+
+**Conductor:** the coordinator granted one extra round for the knot only: round 4.

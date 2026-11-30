@@ -84,7 +84,7 @@ impl Hand<'_> {
             q[1] += self.wobble(seed + 3.1, k) * jit;
         }
         // its own grey, and which side its back is turned to
-        let grey = 0.4 + 0.12 * self.wobble(seed, 99).abs() - lighter;
+        let grey = 0.48 + 0.12 * self.wobble(seed, 99).abs() - lighter;
         let back = if (seed * 7.3).sin() > 0.0 { 1.0 } else { -1.0 };
         let soft = (w * 0.4).max(0.9);
         // the body's half-width from tail (0) to snout (6)
@@ -97,7 +97,8 @@ impl Hand<'_> {
         // a soft charcoal contour round the body, then the body's grey inside it
         for k in 0..6 {
             let r = w * (PROFILE[k] + PROFILE[k + 1]) * 0.5 + (w * 0.22).max(0.5);
-            self.p.line(sp[k], sp[k + 1], r, soft, [0.82, 0.0, 0.0, 0.8]);
+            self.p
+                .line(sp[k], sp[k + 1], r, soft, [0.82, 0.0, 0.0, 0.8]);
         }
         for k in 0..6 {
             let r = w * (PROFILE[k] + PROFILE[k + 1]) * 0.5;
@@ -152,77 +153,127 @@ impl Hand<'_> {
             .disc(e, (w * 0.22).max(0.5), 0.5, [0.97, 0.0, 0.0, 0.9]);
     }
 
-    /// A female drilled in tail first, her head and shoulders out of the sand, leaning a little, sinking to
-    /// her pectoral fins as she lays: drawn as the lying fish are, grey and silver, with her eye and mouth.
+    /// A female drilled in tail first and buried to her pectoral fins: only her head shows above a collar
+    /// of churned wet sand, short and pointed, grey with her back darker, a silver gill, her eye and mouth.
     fn upright(&mut self, f: &Fish) {
         let sink = match f.state {
-            State::Drilling => (f.t / 2.6).min(1.0) * 0.56,
-            _ => 0.58,
+            State::Drilling => 0.3 + (f.t / 2.6).min(1.0) * 0.45,
+            _ => 0.75,
         };
         let shown = LEN * (1.0 - sink);
         let drilling = f.state == State::Drilling;
         let sway =
-            (f.phase * if drilling { 2.0 } else { 0.4 }).sin() * if drilling { 0.12 } else { 0.03 };
+            (f.phase * if drilling { 2.0 } else { 0.4 }).sin() * if drilling { 0.15 } else { 0.04 };
         let (Some(base), Some(top)) = (self.at(f.x, f.up, 0.0), self.at(f.x, f.up, shown)) else {
             return;
         };
+        let seed = f.x * 17.0 + f.round[1] * 3.0 + 0.5;
         // she leans, each her own way
-        let lean = f.heading.sin() * 0.35 + sway;
+        let lean = f.heading.sin() * 0.25 + sway;
         let (ls, lc) = lean.sin_cos();
         let v = [top[0] - base[0], top[1] - base[1]];
         let dir = [v[0] * lc - v[1] * ls, v[0] * ls + v[1] * lc];
-        let w = self.px_m(f.up) * LEN * 0.1;
-        // the sand she has churned round her: a smudge, not a line
-        let cs = self.px_m(f.up) * 0.04;
+        let l = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-3);
+        let side = [-dir[1] / l, dir[0] / l];
+        let jit = self.wobble(seed, 7) * 0.4;
+        let at = |t: f32, o: f32| {
+            [
+                base[0] + dir[0] * t + side[0] * o + jit,
+                base[1] + dir[1] * t + side[1] * o,
+            ]
+        };
+        let m = self.px_m(f.up);
+        let w = m * LEN * 0.1;
+        let soft = (w * 0.35).max(0.9);
+        // the collar of churned wet sand round her: a dark smudge, its near lip lighter
+        let cs = m * 0.045;
         self.p.line(
             [base[0] - cs, base[1]],
             [base[0] + cs, base[1]],
-            w * 0.6,
-            w * 0.8,
-            [0.75, 0.0, 0.0, 0.5],
+            cs * 0.35,
+            cs * 0.5,
+            [0.8, 0.0, 0.0, 0.7],
         );
-        // her spine from the sand to the snout, a fish's body standing; the profile does the rest
-        let mut spine = [[0.0f32; 2]; 7];
-        for (k, q) in spine.iter_mut().enumerate() {
-            let t = k as f32 / 6.0;
-            *q = [base[0] + dir[0] * t, base[1] + dir[1] * t];
+        // her head: broad at the sand, pointed at the snout, a soft contour then her grey
+        const HEAD: [(f32, f32); 4] = [(0.0, 1.0), (0.45, 0.85), (0.78, 0.5), (1.0, 0.12)];
+        for (tone, grow) in [(0.85, 0.22), (0.45, 0.0)] {
+            for k in 0..3 {
+                let (t0, r0) = HEAD[k];
+                let (t1, r1) = HEAD[k + 1];
+                let r = w * (r0 + r1) * 0.5 + (w * grow).max(if grow > 0.0 { 0.5 } else { 0.0 });
+                self.p.line(
+                    at(t0, 0.0),
+                    at(t1, 0.0),
+                    r.max(0.6),
+                    soft,
+                    [tone, 0.0, 0.0, 0.9],
+                );
+            }
         }
-        // under the sand the tail isn't drawn: begin her at the fins, broad
-        spine[0] = spine[1];
-        self.body(&spine, w, f, 0.0);
-        // her mouth: a notch at the snout
-        let m = [base[0] + dir[0] * 0.95, base[1] + dir[1] * 0.95];
-        let l = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-3);
-        let side = [-dir[1] / l, dir[0] / l];
+        // her back, pressed darker along one side
+        let back = if (seed * 7.3).sin() > 0.0 { 1.0 } else { -1.0 };
         self.p.line(
-            m,
-            [m[0] - side[0] * w * 0.4, m[1] - side[1] * w * 0.4],
-            (w * 0.1).max(0.4),
+            at(0.05, w * 0.55 * back),
+            at(0.8, w * 0.3 * back),
+            (w * 0.28).max(0.5),
+            soft * 0.6,
+            [0.85, 0.0, 0.0, 0.85],
+        );
+        // the silver of her gill cover, rubbed out in an arc across her head
+        self.p.line(
+            at(0.25, -w * 0.7 * back),
+            at(0.42, w * 0.25 * back),
+            (w * 0.18).max(0.5),
+            soft * 0.6,
+            [0.1, 0.0, 0.0, 0.9],
+        );
+        self.p.line(
+            at(0.05, -w * 0.55 * back),
+            at(0.25, -w * 0.6 * back),
+            (w * 0.22).max(0.5),
+            soft,
+            [0.15, 0.0, 0.0, 0.8],
+        );
+        // her eye: a rubbed-out ring round a dark pupil
+        let e = at(0.6, -w * 0.12 * back);
+        self.p
+            .disc(e, (w * 0.26).max(0.8), 0.6, [0.12, 0.0, 0.0, 1.0]);
+        self.p
+            .disc(e, (w * 0.13).max(0.5), 0.5, [0.97, 0.0, 0.0, 1.0]);
+        // her mouth: a notch at the snout
+        self.p.line(
+            at(0.9, 0.0),
+            at(0.84, -w * 0.4 * back),
+            (w * 0.08).max(0.4),
             0.6,
             [0.95, 0.0, 0.0, 0.9],
         );
     }
 
-    /// A male lying on the sand against her, his snout at her side, his body curving round her: a whole
-    /// fish, bent, drawn as the others are.
+    /// A male lying flat on the sand beside her, his snout at her side and his body stretched away from
+    /// her, barely bent: a whole fish, drawn as the others are.
     fn curled(&mut self, f: &Fish) {
         let (cx, cu) = (f.round[0], f.round[1]);
         let a0 = ((f.up - cu) / 0.8).atan2(f.x - cx);
-        let wr = (f.phase * 0.8).sin() * 0.06;
-        // which way he curls, his own
+        let wr = (f.phase * 0.8).sin() * 0.05;
+        // which way his body sweeps, his own
         let turn = if f.heading.cos() > 0.0 { 1.0 } else { -1.0 };
+        let snout = [cx + a0.cos() * 0.022, cu + a0.sin() * 0.022 * 0.8];
         let mut spine = [[0.0f32; 2]; 7];
         for (k, q) in spine.iter_mut().enumerate() {
-            // tail (k = 0) out on the sand to snout (6) against her
+            // tail (k = 0) out on the sand to snout (6) at her side
             let t = 1.0 - k as f32 / 6.0;
-            let rr = 0.03 + LEN * 0.6 * t;
-            let a = a0 + turn * (1.5 + wr) * t;
-            let Some(p) = self.at(cx + a.cos() * rr, cu + a.sin() * rr * 0.8, 0.0) else {
+            let a = a0 + turn * (0.35 * t + wr);
+            let Some(p) = self.at(
+                snout[0] + a.cos() * LEN * 0.95 * t,
+                snout[1] + a.sin() * LEN * 0.95 * t * 0.8,
+                0.0,
+            ) else {
                 return;
             };
             *q = p;
         }
-        let w = self.px_m(f.up) * LEN * 0.065;
+        let w = self.px_m(f.up) * LEN * 0.07;
         self.body(&spine, w, f, 0.0);
     }
 
@@ -234,12 +285,14 @@ impl Hand<'_> {
                 continue;
             }
             if let Some(b) = self.at(n.x, n.up, 0.0) {
-                let w = self.px_m(n.up) * 0.035;
-                self.line(
-                    [b[0] - w, b[1] + w * 0.2],
-                    [b[0] + w, b[1] + w * 0.2],
+                // a soft scuff in the wet sand, not a mark
+                let w = self.px_m(n.up) * 0.03;
+                self.p.line(
+                    [b[0] - w, b[1]],
+                    [b[0] + w, b[1]],
                     w * 0.3,
-                    [0.85, 0.0, 0.0, fade],
+                    w * 0.5,
+                    [0.72, 0.0, 0.0, 0.5 * fade],
                 );
             }
         }
@@ -280,16 +333,23 @@ impl Hand<'_> {
             };
             let grow = (age / 0.15).min(1.0);
             let fade = (1.0 - (age - 0.3).max(0.0) / 0.6).max(0.0);
-            let m = self.px_m(sp[1]) * 0.03 * grow;
+            let m = self.px_m(sp[1]) * 0.024 * grow;
             let c = [0.02, 0.0, 0.95, fade];
-            // Paint by Moonlight's sparkle: a four-pointed star, its rays tapering
+            // Paint by Moonlight's sparkle, as a glint of moonlight on wet scales: a soft bright core and
+            // four fine rays fading out from it
+            self.p.disc(b, m * 0.22, m * 0.25, c);
             for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.3), (0.0, -1.3)] {
                 let tip = [b[0] + dx * m, b[1] + dy * m];
-                let half = [b[0] + dx * m * 0.45, b[1] + dy * m * 0.45];
-                self.line(b, half, m * 0.16, c);
-                self.line(half, tip, m * 0.07, c);
+                let half = [b[0] + dx * m * 0.4, b[1] + dy * m * 0.4];
+                self.p.line(b, half, (m * 0.06).max(0.5), m * 0.05, c);
+                self.p.line(
+                    half,
+                    tip,
+                    (m * 0.025).max(0.4),
+                    m * 0.04,
+                    [c[0], c[1], c[2], c[3] * 0.6],
+                );
             }
-            self.p.disc(b, m * 0.3, 0.8, c);
         }
     }
 }

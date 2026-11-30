@@ -49,15 +49,16 @@ seconds (Fl G 15s; US Coast Guard light list, as given by Wikipedia's "Los Angel
   ebb.
 - The fish (`fish.rs`): each wave brings eight to eighteen, a female with one to four males, or males
   alone; they ride the swash up and are left on the sand as it drains. A female with males beside her drills
-  in (2.6 s), upright, sinking to her fins, and lays (8 s: shortened from about thirty seconds) while the
-  males curve round her; then she wriggles free and goes back with the next wave to reach her. With
+  in (2.6 s), tail first, her head out of the sand and sinking to her fins, and lays (8 s: shortened from
+  about thirty seconds) while the males lie bent round her; then she wriggles free and goes back with the next wave to reach her. With
   "Males curl round her" off, the females go back with the outflowing water, unlaid. "Full moon" off is the
   same run at the new moon (they run on both); the moon and its road are rubbed out and more stars come.
 - Invented: the beach's slope (1 in 14) and the waves' timing and reach; how many fish; that each spawning
   leaves a hollow that fills in after fourteen seconds; the eggs' "ripe" age (55% of a night); the run
   never ending. Cabrillo's outer beach faces the open sea with the breakwater and Angels Gate to the left
   and the Point Fermin bluff to the right; Catalina's low outline on the horizon is drawn where it would
-  plausibly stand, not surveyed. The moon is drawn about five times its size, at 10° up, a little left of
+  plausibly stand, not surveyed. The footprints in the dry sand are the watchers' (the aquarium's guided
+  nights), invented. The moon is drawn about five times its size, at 10° up, a little left of
   straight out (a few nights after the full moon it rises in the east-south-east an hour or two after
   sunset). The lighthouse's green flash is drawn as a rubbed-out white flash: the sheet keeps to two
   pastels, as Kentridge's do.
@@ -104,8 +105,11 @@ blue pool depicted in this pivotal drawing."
   40% stays, varying stroke to stroke) and drags a little of what it lifted round the stroke; everything
   else fades very slowly, as a chamois wipe would. So a fish that moves leaves a grey trail of where it
   was, the foam leaves the lines of past fronts, a moon put out leaves its ghost.
-- Light is rubbed out of charcoal, as Kentridge draws it: the moon, its road on the water and on the wet
-  sand, the foam, the fish's silver flank, the lighthouse's flash. Blue pastel is the water (his *Felix in
+- Light is rubbed out of charcoal, as Kentridge draws it: the moon, its road on the water (glints on the
+  swash and on the glassy sand just above it, none on dry sand), the foam, the fish's silver flank, the
+  lighthouse's flash.
+- The fish are drawn by hand each exposure, never quite the same twice: a soft contour, a grey body, the
+  back pressed darker, the silver flank rubbed out; so they boil a little as his figures do. Blue pastel is the water (his *Felix in
   Exile*); the second pastel is gold, for moonlight. Charcoal laid over pastel buries it.
 - The sheet is shown as photographed: the paper's colour and tooth at full resolution, charcoal from grey to
   near black, a little fall-off at the corners, and the lamps' small flicker from one exposure to the next.

@@ -296,14 +296,9 @@ impl School {
                     m.state = State::Curled;
                     m.t = 0.0;
                     m.round = [fx, fu];
-                    // round her on the sand, each from his own side
-                    // left and right of her, the later ones further round behind
-                    let fan = 0.2 + 0.45 * (curled / 2) as f32;
-                    let a = if curled % 2 == 0 {
-                        -fan
-                    } else {
-                        std::f32::consts::PI + fan
-                    };
+                    // fanned out behind her to one side, each lying a little further round
+                    let sgn = if fx.to_bits() % 2 == 0 { 1.0 } else { -1.0 };
+                    let a = std::f32::consts::FRAC_PI_2 + sgn * (0.6 + 0.32 * curled as f32);
                     m.x = fx + a.cos() * 0.045;
                     m.up = fu + a.sin() * 0.03;
                     m.heading = a + 1.57;
