@@ -62,3 +62,36 @@ The sun keeps up with the finger. Comb notes ring about half as long, and a drag
 A rules line now names the moon jellies and the pink layer. Not done: the elongation is on the disc
 glass and undone in projection, as on Muybridge's discs, so it is not seen; the field stays the lamp's
 round field cut by the phone's sides.
+
+## Round 3 · 2026-11-30 03:20 ET · build e2c0b955 · critic (via main)
+
+- **First:** a tall oval with a sky strip, trees and a sun at top right; a wall of ochre half-domes with
+  fringed arms, plainly jellyfish now but tilted paper cut-outs, not glowing bells; the blue band of shade
+  the swarm stops short of; a thin pink floor. Left alone, little visibly moves: the bells hardly contract
+  and the swarm creeps; the flicker is a faint shimmer.
+- **Weakest:** flat stamped figures in a pile, about 200 identical shapes leaning the same way with only a
+  slight pulse; not the golden, breathing swarm of the photographs.
+- **Change:** each bell visibly breathes, a big, slow, unmistakable contraction on its own short cycle,
+  and fewer of them.
+- **Round 2:** the thin floor, the swarm through the water, the moon jellies' faces and the clots fixed;
+  the lamp's falloff better; the pulse and the untouched ten seconds not. The drag and the day and night
+  are the best thing in it.
+- **Couldn't judge:** the sound by ear (the spectrograms show overlapping low notes under dense ticks:
+  a hum rather than plucks); the flicker on a real screen.
+- **Style:** still not a zoopraxiscope: flat vector through a View-Master oval; wants a few distinct
+  figures lit in a round field against darkness, hand colour over ink, a strong flicker.
+- **Ship:** no.
+
+The no-context reader read it right (golden jellyfish following a sun you drag, Jellyfish Lake); the
+trees' shade read only as a faint wash, the anemones barely, and jellies passing the pink floor as red.
+
+**Maker (final pass, no critic after it):** the bell's contraction is half as large again (38% narrower
+and half again as tall at its peak), so each drawing cycle reads as a beat; 200 medusae, not 260; comb
+notes come at under half the rate and higher on the comb, and the projector's tick is softer.
+
+**Called done at the cap of three rounds.** Left open for the owner: the style still reads to every
+critic as a flat illustration rather than a projected disc. What they ask for (a few figures alone in a
+round field against darkness, a strong flicker) pulls against the toy's lake, its slides behind the
+figures and its photosensitivity limit; the flicker stays at 8%. The anemones and the shade's trees read
+weakly at phone size. The figures all lean the same way when they share a course, as a migrating swarm
+does, which the critic reads as stamped.

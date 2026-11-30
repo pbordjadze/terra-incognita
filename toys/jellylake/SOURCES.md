@@ -141,3 +141,16 @@ squeeze would make it upright). Muybridge's discs showed horses, athletes and da
   at a cylinder of quicklime").
 - **Invented:** the comb's tuning (D major, 29 teeth from A3), the disc's four chords, and which tooth
   a medusa plucks (higher in the water, higher on the comb; big bells low, small ones high).
+
+## Museum card
+
+Both fetched November 30, 2026, and resolving (200).
+
+- **Real:** <https://marinelakes.ucmerced.edu/Lakes/OTMigrate.html>: "Migrations by Mastigias", the
+  daily migration of the golden jellyfish across Ongeim'l Tketau toward the sun and their stop at the
+  trees' shadows, with the lake's photographs and maps. Host: the University of California, Merced
+  (Dawson's marine lakes pages).
+- **Look:** <https://muybridgeinkingston.co.uk/highlights/>: the Muybridge Collection's highlights,
+  with the zoopraxiscope itself and its painted glass discs (disc 19's rings of horses, discs 33 and 37)
+  and how Muybridge elongated the figures to undo the projector's squeeze. Host: Kingston Museum (the
+  Royal Borough of Kingston upon Thames), which holds Muybridge's own zoopraxiscope and discs.

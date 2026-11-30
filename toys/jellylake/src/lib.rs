@@ -106,7 +106,7 @@ impl JellyfishLake {
         let bar = self.bar();
         // a music box plays a few notes a second, more as more bells beat near the glass
         let near: f32 = ev.strokes.iter().map(|s| s[3]).sum();
-        let mut due = self.notes_due.get() + near * 0.09;
+        let mut due = self.notes_due.get() + near * 0.04;
         for s in ev.strokes.iter() {
             if due < 1.0 {
                 break;
@@ -115,7 +115,7 @@ impl JellyfishLake {
             let height = 1.0 - ((s[1] - SURFACE) / (CHEMOCLINE - SURFACE)).clamp(0.0, 1.0);
             // big bells low on the comb, small ones high
             let shift = [-5.0, 2.0, 0.0, 7.0][s[2] as usize % 4];
-            let want = (4.0 + height * 18.0 + shift).clamp(0.0, TEETH as f32 - 1.0);
+            let want = (8.0 + height * 16.0 + shift).clamp(0.0, TEETH as f32 - 1.0);
             let amp = 0.08 + 0.22 * s[3] * self.lake.daylight().max(0.35);
             notes.push(Note::Pluck(
                 chord_tooth(want, bar),
@@ -124,7 +124,7 @@ impl JellyfishLake {
                 0.0,
             ));
         }
-        self.notes_due.set(due.min(2.0));
+        self.notes_due.set(due.min(1.2));
         for &x in ev.caught.iter().take(2) {
             notes.push(Note::Hush(chord_tooth(4.0, bar), self.pan(x)));
         }

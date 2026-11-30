@@ -44,7 +44,7 @@ pub fn bank_fracs(v: f32) -> (f32, f32) {
 }
 
 /// How many medusae are drawn.
-pub const COUNT: usize = 260;
+pub const COUNT: usize = 200;
 /// The water's index of refraction.
 const WATER_N: f32 = 1.333;
 

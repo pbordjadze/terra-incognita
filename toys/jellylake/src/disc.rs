@@ -101,7 +101,7 @@ pub fn contraction(p: f32) -> f32 {
 /// the bell's margin at y = 0): a deep dome of a bell, and under it the mass of its eight frilled oral arms.
 pub fn golden_at(p: f32, x: f32, y: f32) -> u8 {
     let c = contraction(p);
-    let (a, h) = (1.0 - 0.28 * c, 0.72 + 0.24 * c);
+    let (a, h) = (1.0 - 0.38 * c, 0.68 + 0.36 * c);
     let outer = (x / a).abs().powf(2.3) + (y / h).abs().powf(2.0);
     // the margin's lappets hang a little below the rim, curling in as the bell closes
     let scallop = 0.035 * (x * 31.0).sin().abs();

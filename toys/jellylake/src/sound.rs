@@ -277,7 +277,7 @@ impl Synth for Voice {
                 *k -= dt;
             }
             self.ticks.retain(|k| *k > 0.0);
-            let tick = svf(&mut self.tick_f, tick, f_tick, 0.25) * 0.3;
+            let tick = svf(&mut self.tick_f, tick, f_tick, 0.25) * 0.2;
             let whirr = svf(&mut self.whirr, noise, f_whirr, 0.7) * 0.05 * (self.crank / 12.0);
             let n2 = self.noise();
             let hiss = svf(&mut self.hiss, n2, f_hiss, 1.4) * 0.008;
