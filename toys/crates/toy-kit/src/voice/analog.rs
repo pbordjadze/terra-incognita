@@ -70,6 +70,11 @@ impl Ladder {
         let mut u = (x - 4.0 * res.clamp(0.0, 1.0) * self.s[3]).tanh();
         for s in self.s.iter_mut() {
             *s += g * (u - *s);
+            // fed silence, each stage comes to rest at exactly zero, not in slow subnormal numbers
+            // (wasm has no flush-to-zero)
+            if s.abs() < 1e-20 {
+                *s = 0.0;
+            }
             u = *s;
         }
         self.s[3]

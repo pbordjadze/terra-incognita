@@ -7,7 +7,7 @@
 //! sound". Under it the raster's own hum, its field rate's buzz, louder as the yoke works harder. A finger
 //! held on the fault is a second oscillator, a narrow pulse climbing as the tear's magnitude does, each
 //! whole magnitude passed a slip of the picture's vertical hold. When the alert goes out, two plain tones
-//! from the same oscillators (the phones in every pocket).
+//! (the phones in every pocket).
 
 use std::sync::Arc;
 use toy_kit::voice::analog::{Ladder, Vco, Wave};
@@ -106,7 +106,7 @@ impl Synth for Sound {
             let ground = self
                 .ladder
                 .tick((saw * en + hiss) * 1.4, 180.0 + 3200.0 * en, 0.35, sr);
-            // the raster's hum, and its vertical hold slipping: the buzz jumps and wavers
+            // the raster's hum, and its vertical hold slipping: the buzz jumps up and comes back
             let roll = 1.0 + 0.4 * self.slip;
             let buzz = self.field.tick(Wave::Pulse(12), FIELD_HZ * roll, sr)
                 * (0.012 + 0.07 * en + 0.25 * self.slip);
@@ -116,7 +116,7 @@ impl Synth for Sound {
             }
             // the finger's tear, a narrow pulse climbing with the magnitude
             let tear = self.tear.tick(Wave::Pulse(20), th, sr) * hold * 0.22;
-            // the alert: two tones from the same oscillators, back and forth
+            // the alert: two plain tones, back and forth
             self.t += 1.0 / rate;
             let note = if (self.t * 2.5).fract() < 0.5 {
                 880.0

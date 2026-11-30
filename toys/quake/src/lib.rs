@@ -23,6 +23,8 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Toy};
 /// Where it is (lon, lat): the middle of the basin's quakes, under Santa Monica Bay.
 pub const PLACE: (f64, f64) = (-118.46, 33.857);
 /// What the screen shows: its centre (lon, lat), and at least this much (km wide, km high).
+/// A finger down this long (s) is holding the fault, and is heard; a tap is quicker.
+const HELD_S: f64 = 0.15;
 const CENTRE: (f64, f64) = (-118.36, 33.97);
 const SPAN: [f64; 2] = [46.0, 95.0];
 /// The raster: points between lines, and how far a full signal lifts a line (in line spacings).
@@ -545,9 +547,16 @@ impl Toy for Quake {
         let chime = self.alert().map_or(0.0, |a| a.2);
         let e = &self.ears;
         e.energy.set((s * 2.0).min(1.0) as f32);
-        e.swing.set((swing * 2.0).clamp(-1.0, 1.0) as f32);
+        // eased as the lines' deflection is (`lines.wgsl`), to its full swing at 1
+        let a = swing.abs();
+        let eased = (a.min(1.0).powf(0.6) + a.max(1.0).ln()).min(2.5) / 2.5;
+        e.swing.set((swing.signum() * eased) as f32);
         e.chime.set(chime as f32);
-        e.held.set(if self.hold.is_some() { 1.0 } else { 0.0 });
+        // a finger held on the fault, not a tap to stand somewhere: heard once it has stayed a moment
+        let holding = self
+            .hold
+            .is_some_and(|h| h.quake.is_some() || t - h.since > HELD_S);
+        e.held.set(if holding { 1.0 } else { 0.0 });
         let torn = self.held().map_or(0.0, |q| q.mag(t - q.t0));
         e.mag.set(torn as f32);
     }
