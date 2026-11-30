@@ -1,0 +1,4 @@
+{ "_": "A torch held on the sand beside the crawl: the nearest hatchlings turn off their course to it and circle in its pool; the finger drags and they follow; lifted, they find the sea again.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 30,
+  "events": [ { "t": 1.0, "hold": [250, 560], "for": 4.0 }, { "t": 5.0, "drag": [[250, 560], [80, 640]], "for": 3.0 } ],
+  "film": { "from": 0, "to": 18, "every": 0.1, "fingers": true },
+  "shots": [ { "t": 0.9, "name": "before" }, { "t": 4.5, "name": "held" }, { "t": 7.5, "name": "dragged" }, { "t": 16.0, "name": "let-go" } ], "audio": true }

@@ -1,0 +1,25 @@
+[package]
+name = "victoria"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Victoria (a working title): the giant water lily of the Amazon opening white at dusk, then pink the next night, with its beetles, drawn as Disney's Ink and Paint department made Flowers and Trees (1932)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "victoria-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
