@@ -247,7 +247,8 @@ impl In {
             | In::Origins
             | In::Close
             | In::Switch { .. }
-            | In::Reader { .. } => None,
+            | In::Reader { .. }
+            | In::Wing { .. } => None,
         }
     }
 }

@@ -222,6 +222,10 @@ fn message(r: &mut Rng, t: f64) -> String {
         7 => format!(r#"{{"press": {{"i": {i}, "t": {t}}}}}"#),
         8 => format!(r#"{{"back": {{"t": {t}}}}}"#),
         9 => format!(r#"{{"reader": {{"on": {}}}}}"#, r.chance(0.5)),
+        11 if r.chance(0.5) => {
+            let k = ["look", "sound", "real", "place", "nowhere"][r.below(5)];
+            format!(r#"{{"wing": {{"kind": "{k}"}}}}"#)
+        }
         10 => {
             let junk = [
                 "",
@@ -242,7 +246,7 @@ fn message(r: &mut Rng, t: f64) -> String {
 }
 
 /// Where a `null` may stand in the chrome's JSON (an absent optional part); anywhere else is a number lost.
-const NULLABLE: [&str; 9] = [
+const NULLABLE: [&str; 10] = [
     ".about",
     ".sheet",
     ".caption",
@@ -251,6 +255,7 @@ const NULLABLE: [&str; 9] = [
     ".back",
     ".mark.at",
     ".sheet.style",
+    ".sheet.wing",
     ".events",
 ];
 

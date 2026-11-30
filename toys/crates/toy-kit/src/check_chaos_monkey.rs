@@ -365,7 +365,7 @@ impl<T: Toy> Monkey<T> {
         if !r.every(0.4, dt) {
             return;
         }
-        let (t, k, on) = (self.t, r.below(9), r.f() < 0.5);
+        let (t, k, on) = (self.t, r.below(10), r.f() < 0.5);
         let n = self.host.toy.switches().len() + 1;
         let b = self.host.toy.buttons(&self.host.ctx).len() + 2;
         let e = match k {
@@ -377,8 +377,11 @@ impl<T: Toy> Monkey<T> {
             5 => In::Switch { i: r.below(n), on },
             6 => In::Press { i: r.below(b), t },
             7 => In::Back { t },
+            8 => In::Reader { on },
             // (not `In::Frame`: a frame says it once, as it starts; the kit's own tests send it at random)
-            _ => In::Reader { on },
+            _ => In::Wing {
+                kind: crate::museum::Kind::ALL[r.below(crate::museum::Kind::ALL.len())],
+            },
         };
         self.act(format!("the frame sends {e:?}"));
         self.host.send(e);
@@ -539,7 +542,7 @@ impl<T: Toy> Monkey<T> {
 }
 
 /// The chrome's parts that may be `null` (absent); a `null` anywhere else is a number that wasn't one.
-const NULLABLE: [&str; 8] = [
+const NULLABLE: [&str; 9] = [
     ".about",
     ".sheet",
     ".caption",
@@ -548,6 +551,7 @@ const NULLABLE: [&str; 8] = [
     ".back",
     ".mark.at",
     ".sheet.style",
+    ".sheet.wing",
 ];
 
 fn chrome_nulls(v: &serde_json::Value, path: String, out: &mut Vec<String>) {
