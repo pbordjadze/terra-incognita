@@ -25,12 +25,13 @@ pub struct View {
 impl View {
     pub fn of(width: u32, height: u32, ppp: f64) -> View {
         let (w, h) = (width as f32, height as f32);
-        let wl = 0.4 * h;
-        // the kilometre across, unless the screen is so wide the basin would fall off the bottom
-        let s = (w / fjord::VIEW_W).min((h - wl) / 860.0);
+        // close on the front and the waterline: the sill to the front across, the slabs' draft below and
+        // the sky and the brash large above; the deep basin's floor and the rock under it cut away
+        let wl = 0.52 * h;
+        let s = (w / fjord::VIEW_W).min((h - wl) / 560.0);
         View {
             s,
-            x0: fjord::VIEW_W * 0.5 - 20.0 - w * 0.5 / s,
+            x0: fjord::VIEW_CX - w * 0.5 / s,
             wl,
             pt: ppp as f32,
             w,
@@ -45,7 +46,7 @@ impl View {
     }
     /// The horizon (px): the far end of the fjord, above the waterline.
     pub fn horizon(&self) -> f32 {
-        self.wl - 0.075 * self.h
+        self.wl - 0.2 * self.h
     }
     pub fn right(&self) -> f32 {
         self.x0 + self.w / self.s

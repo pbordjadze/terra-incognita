@@ -351,7 +351,19 @@ impl Body {
     pub fn touch_ground(&mut self, bed: impl Fn(f32) -> f32, face: impl Fn(f32) -> f32) -> f32 {
         let mut grind = 0.0f32;
         self.touched = false;
-        let world = self.world();
+        let corners = self.world();
+        // the corners, and points along each edge (a flat bottom can sit on a crest between its corners)
+        let mut world = Vec::with_capacity(corners.len() * 4);
+        for (i, &a) in corners.iter().enumerate() {
+            let c = corners[(i + 1) % corners.len()];
+            world.push(a);
+            let len = ((c[0] - a[0]).powi(2) + (c[1] - a[1]).powi(2)).sqrt();
+            let n = ((len / 30.0) as usize).min(12);
+            for k in 1..n {
+                let f = k as f32 / n as f32;
+                world.push([a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f]);
+            }
+        }
         for q in world {
             let b = bed(q[0]);
             if q[1] < b {

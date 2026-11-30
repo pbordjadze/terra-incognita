@@ -14,9 +14,10 @@ the plate are made in code.
   spend substantial amounts of time on the sill" (Kajanto, Straneo & Nisancioglu 2023, *The
   Cryosphere* 17, 371–390, https://doi.org/10.5194/tc-17-371-2023, fetched from
   https://par.nsf.gov/servlets/purl/10485679). The toy's bed (`fjord.rs`, `bed`) is that section:
-  a basin near 800 m behind a sill whose crest is about 250 m down. The sill's switch drops it to
-  the basin's depth. The glacier stands on a shoal about 500 m down, so its slabs are shorter than
-  the basin is wide; that shoal is the toy's own, to fit the squeezed fjord.
+  a basin behind a sill whose crest is about 250 m down (the toy's basin is 700 m, a little shallower
+  than the real one). The sill's switch drops it to the basin's depth. The glacier stands on a shoal
+  about 330 m down, so its slabs are shorter than the basin is wide; that shoal is the toy's own, to
+  fit the squeezed fjord, and so its slabs are shorter than the real front is tall.
 - **The glacier's pace.** Wikipedia's Jakobshavn Glacier page
   (https://en.wikipedia.org/wiki/Jakobshavn_Glacier) gives about 20 m a day, then annual averages
   above 45 m a day, and says it has slowed since. "Tens of metres a day" in the rules is that range.
@@ -49,8 +50,9 @@ the plate are made in code.
 
 ## Drawn
 
-- The fjord is squeezed: about a kilometre of it is on the screen, the sill brought near the front so
-  both show (the real sill is some 50 km out). The bed's line is a sketch of the section above, not a
+- The fjord is squeezed: about 640 m of it is on the screen, the sill brought within 500 m of the
+  front so both show (the real sill is some 50 km out). The camera sits close on the front and the
+  waterline; the basin's floor and the rock under it are mostly cut away. The bed's line is a sketch of the section above, not a
   survey; its rubble is invented.
 - Time runs fast and gravity is 70 times Earth's, so a capsize that takes minutes takes seconds and
   the glacier's metres a day are metres a second. The wave is drawn 3 times its height, and the
@@ -58,7 +60,9 @@ the plate are made in code.
 - The crevasses, their spacing (130–400 m, with one gap in six wider and so a stable slab), the
   seracs, the notch at the waterline and the hollow at the foot are the toy's own rules for when and
   where it breaks. A finger hastens them.
-- The light, the clouds and the far bergs.
+- The light, the clouds, the far bergs, and the two towering bergs and the glacier's face going away
+  across the fjord, painted on the plate's glass in the manner of Riou's plates, not drawn from any
+  photograph. The opening's slab already going over and the berg stranded on the sill are staged.
 
 ## The look: Karel Zeman's *Vynález zkázy* (1958)
 

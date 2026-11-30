@@ -57,6 +57,8 @@ pub struct Calving {
     cut_at: Option<i64>,
     /// The film frame the field was last sampled at.
     sampled: Option<i64>,
+    /// The glacier front's x when it was (m), for the plate's far front.
+    front_at: f32,
     ears: Ears,
     spray: Vec<Spray>,
     floes: Vec<[f32; 3]>,
@@ -270,6 +272,7 @@ impl Calving {
 
     /// The field for this film frame: churn, plume, the surface's height and the bed, column by column.
     fn sample(&mut self) {
+        self.front_at = self.fjord.glacier.front;
         let sill = self.fjord.on[3];
         for c in 0..sea::MW {
             let x = sea::MX0 + (c as f32 + 0.5) * sea::MCELL;
@@ -312,7 +315,7 @@ impl Calving {
                 pw[0],
                 pw[1],
                 WAVE_DRAWN,
-                d as f32 / FPS as f32,
+                self.front_at,
             ],
         };
         // the cut-outs were placed by `update` (on twos); a fresh film after a resize places them now
@@ -370,7 +373,7 @@ impl Toy for Calving {
             r ^= r << 5;
             let b = (r >> 8) as f32 / 16_777_216.0;
             // thick by the front, thinning down the fjord
-            floes.push([670.0 - 640.0 * a * a, 5.0 + 12.0 * b, a + b * 7.0]);
+            floes.push([720.0 - 600.0 * a * a, 5.0 + 12.0 * b, a + b * 7.0]);
         }
         let mut toy = Calving {
             fjord: Fjord::new(seed),
@@ -381,6 +384,7 @@ impl Toy for Calving {
             drawn: None,
             cut_at: None,
             sampled: None,
+            front_at: 700.0,
             ears: Ears::default(),
             spray: Vec::new(),
             floes,
@@ -613,7 +617,7 @@ impl Toy for Calving {
         {
             out.push(("berg".to_string(), pt([b.pos[0], b.pos[1].min(-40.0)])));
         }
-        out.push(("water".to_string(), pt([v.x0 + 60.0, -60.0])));
+        out.push(("water".to_string(), pt([fjord::VIEW_CX - 40.0, -60.0])));
         out
     }
 
