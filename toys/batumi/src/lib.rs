@@ -251,7 +251,7 @@ impl Batumi {
 
     /// A point on the plain ahead (for the demo and the plans).
     fn plain(&self) -> [f64; 2] {
-        let a = 0.65 * self.view.half_a();
+        let a = 0.75 * self.view.half_a();
         let b = view::shore(a) + 0.5 * (view::fore(a) - view::shore(a));
         self.view.at(a, b)
     }
@@ -291,15 +291,17 @@ impl Toy for Batumi {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        let total = drawings::KINDS * drawings::POSES * drawings::HEADINGS;
+        let per = drawings::KINDS * drawings::POSES * drawings::HEADINGS;
+        let total = drawings::ELEVS.len() * per;
         match self.stage {
             Stage::Drawings(i) => {
                 let end = (i + 24).min(total);
                 for c in i..end {
-                    let k = c / (drawings::POSES * drawings::HEADINGS);
+                    let e = c / per;
+                    let k = c % per / (drawings::POSES * drawings::HEADINGS);
                     let p = c / drawings::HEADINGS % drawings::POSES;
                     let j = c % drawings::HEADINGS;
-                    drawings::draw(&mut self.drawings, k, p, j);
+                    drawings::draw(&mut self.drawings, e, k, p, j);
                 }
                 self.stage = if end >= total {
                     Stage::Atlas
@@ -474,9 +476,9 @@ impl Toy for Batumi {
             let y = sky::CLOUD_BASE + 60.0;
             if let Some(p) = self
                 .view
-                .project([t.x - 0.08 * y, y + 60.0, t.z + 0.12 * y])
+                .project([t.x - 0.08 * y, y + 60.0, t.z + sky::SUN * y])
             {
-                a.push(("above kettle".into(), [p[0], p[1]]));
+                a.push(("above kettle".into(), [p[0], p[1].max(0.06 * self.view.h)]));
             }
         }
         a

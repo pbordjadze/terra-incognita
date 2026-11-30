@@ -12,7 +12,9 @@ pub const WIND: f64 = 2.5;
 /// The kettle's corkscrew: how far round it turns per metre climbed (four turns in 850 m).
 pub const TWIST: f64 = 4.0 * std::f64::consts::TAU / 850.0;
 /// Where cumulus forms: the condensation level (m).
-pub const CLOUD_BASE: f64 = 950.0;
+pub const CLOUD_BASE: f64 = 850.0;
+/// How far nearer us a cloud's shadow falls, per metre of its height: a sun about 70 degrees up.
+pub const SUN: f64 = 0.3;
 
 #[derive(Clone, Debug)]
 pub struct Thermal {
@@ -87,7 +89,7 @@ impl Cloud {
     /// shadow falls nearly under its cloud, a little nearer us (the sun's height is drawn higher than an
     /// afternoon in September has it, so that a cloud laid over a kettle shades the kettle's own ground).
     pub fn shadow(&self) -> [f64; 2] {
-        [self.x + 0.08 * self.y, self.z - 0.12 * self.y]
+        [self.x + 0.08 * self.y, self.z - SUN * self.y]
     }
     /// How far its shadow reaches (m).
     pub fn shade_r(&self) -> f64 {
@@ -102,6 +104,8 @@ pub struct Sky {
     seed: u64,
     spawn: f64,
     cloud_spawn: f64,
+    /// how many kettles the sun kept going a moment ago
+    natural_was: usize,
     /// the rules (switches): warm air rises; shade stops it
     pub rises: bool,
     pub shade: bool,
@@ -123,6 +127,7 @@ impl Sky {
             seed: 0x5A11_7A50,
             spawn: 90.0,
             cloud_spawn: 200.0,
+            natural_was: 0,
             rises: true,
             shade: true,
         }
@@ -318,6 +323,11 @@ impl Sky {
             .iter()
             .filter(|t| t.finger.is_none() && t.w > 0.8)
             .count();
+        // a kettle broken: the sun is still on the land, and another soon starts rising somewhere else
+        if natural < self.natural_was {
+            self.spawn = self.spawn.min(10.0);
+        }
+        self.natural_was = natural;
         if self.spawn <= 0.0 && natural < 3 && self.rises {
             self.spawn = 40.0 + 60.0 * self.rnd();
             if let Some((x, z, g)) = self.sunny_spot(view) {
@@ -341,7 +351,7 @@ impl Sky {
     fn sunny_spot(&mut self, view: &View) -> Option<(f64, f64, f64)> {
         for _ in 0..8 {
             let a = (self.rnd() * 1.4 - 0.2) * view.half_a();
-            let z = 1100.0 + 1500.0 * self.rnd();
+            let z = 1000.0 + 1400.0 * self.rnd();
             let b = (EYE - 10.0) / z;
             // clear of the thermals already rising, whose clouds would shade it (or it theirs)
             let clear = self

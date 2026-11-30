@@ -10,7 +10,7 @@ fn a_warmed_thermal_gathers_a_kettle() {
     let mut sky = Sky::new();
     let mut flock = Flock::new();
     batumi::scene::open(&mut sky, &mut flock, &view);
-    let a = 0.65 * view.half_a();
+    let a = 0.75 * view.half_a();
     let b = batumi::view::shore(a) + 0.5 * (batumi::view::fore(a) - batumi::view::shore(a));
     let g = view.ground(view.at(a, b)).expect("land");
     let id = sky.add_thermal(g[0], g[2], g[1], 1.2);

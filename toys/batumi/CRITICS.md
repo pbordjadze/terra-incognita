@@ -80,3 +80,26 @@ Maker's answer: taken. The kettle is drawn as one loose corkscrew of birds turni
 carries its phase; a bird settles onto its place on it), four turns from bottom to top, wide and thick low over
 the plain and tightening upward; a still now shows the spiral. Wings slimmer, their tips grey rather than black;
 the groves fainter. · Conductor: round 5, the last the coordinator allowed.
+
+## Round 5 · 2026-11-30 · build e0ce60ec · critic: fresh agent run by the coordinator
+First: a screen-tall zigzag of birds from the cumulus to the plain, and then, in one still, a corkscrew (fixed);
+the calm airbrushed stage; one big buzzard drifting across. | Weakest: the birds one at a time: any bird not
+seen from straight below drawn as an upright capsule with a short crossbar (the plan-view drawing turned, not a
+wing foreshortened by its bank); the helix one bird thick, beads on a wire. | Change: every bird in the kettle a
+soaring raptor at its own angle, banked or side-on wings a thin line or shallow V; the helix thickened into a
+churning crowd. | Also: the warmed kettle tangles with the big one; after a kettle breaks the sky stays empty;
+the lower turns hang over the sea and shoreline; the warm air still wavy hairs. | Couldn't judge: touch, frame
+rate, the song by ear. | Ship: no.
+No-context reader: raptors migrating past Batumi; one long column snaking from the shore into a cloud, no
+separate rings; holding the land raises wavy lines that birds bunch on; dragging a cloud breaks the column.
+Confusing: birds drawn from above in side view; nothing marks the warmed land; "to the left" never shows.
+Maker's answer: taken, on the coordinator's list. Each drawing is now made from two heights below the bird, and
+banked only as far as keeps its wings a thin line or a shallow V (soaring wings get a slight dihedral); a bird
+flying straight at us or away is drawn a step turned. The kettle is two strands half a turn apart, each a crowd
+spread round and out from the axis. It stands 850 m off over the plain below the hill (cloud base 850 m), its
+birds seated low, and newcomers come in low to its bottom turns, so the lower turns stay over the fields. The
+warmed spot moved further right, clear of the big kettle on screen. A broken kettle brings on a new one within
+seconds. A cloud's shadow falls nearer us (a sun about 70 degrees up), so a cloud laid over the kettle sits in
+the picture. Left open: the warm air's wavy lines, the plain's blotches and icon-like houses.
+Called after 5 by the coordinator: the cap of five rounds reached; no sixth critic. Stills re-shot for the
+coordinator to judge.

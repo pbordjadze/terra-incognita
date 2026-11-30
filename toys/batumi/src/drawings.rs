@@ -14,6 +14,10 @@ pub const COLS: usize = 20;
 pub const HEADINGS: usize = 12;
 pub const POSES: usize = 4;
 pub const KINDS: usize = 5;
+/// How far below a bird we look from (rad): two drawings of each, near our eye's height and well above it.
+pub const ELEVS: [f32; 2] = [0.3, 0.8];
+/// The most a drawing's wings tip towards us (rad).
+const TILT: f32 = 0.3;
 pub const SOAR: usize = 0;
 pub const GLIDE: usize = 1;
 pub const FLAP: usize = 2;
@@ -228,7 +232,7 @@ fn wing(m: &Model, side: f32, sweep: f32, lift: f32) -> Part {
     let mut tips = vec![to3([0.38, 0.12 * c])];
     tips.extend(fingers.iter().map(|&p| to3(p)));
     tips.push(to3([0.36, -0.45 * c]));
-    marks.push((tips, 0.5 * (m.dark + m.under)));
+    marks.push((tips, 0.3 * m.dark + 0.7 * m.under));
     let band: Vec<[f32; 2]> = trail
         .iter()
         .copied()
@@ -388,7 +392,8 @@ fn body(m: &Model) -> Vec<Part> {
 /// The pose's sweep, wing lift and bank.
 fn pose(p: usize) -> (f32, f32, f32) {
     match p {
-        SOAR => (0.05, 0.0, 0.42),
+        // a soaring raptor's wings held in a shallow V
+        SOAR => (0.05, 0.1, 0.42),
         GLIDE => (0.55, -0.02, 0.0),
         FLAP => (0.18, 0.45, 0.0),
         _ => (0.25, -0.35, 0.0),
@@ -396,13 +401,25 @@ fn pose(p: usize) -> (f32, f32, f32) {
 }
 
 /// Draws one drawing into its cell of the sheet: species `k`, pose `p`, heading `j` of twelve.
-pub fn draw(sheet: &mut Sheet, k: usize, p: usize, j: usize) {
+pub fn draw(sheet: &mut Sheet, e: usize, k: usize, p: usize, j: usize) {
     let m = &MODELS[k];
     let (sweep, lift, bank) = pose(p);
+    let heading = j as f32 / HEADINGS as f32 * std::f32::consts::TAU;
+    let elev = ELEVS[e];
+    // Crossing our view, a bird's bank and our looking up both tip its wings towards us; past a little
+    // of that the drawing reads as an upright bar, not a bird, so the drawing banks it only as far as
+    // keeps its wings a thin line or a shallow V (a cartoonist's cheat on the model sheet).
+    let towards = -heading.sin() * elev;
+    let tilt = bank + towards;
+    let bank = if tilt.abs() > TILT {
+        TILT.copysign(tilt) - towards
+    } else {
+        bank
+    };
     let turn = Turn {
-        heading: j as f32 / HEADINGS as f32 * std::f32::consts::TAU,
+        heading,
         bank,
-        elev: 0.95,
+        elev,
     };
     let mut parts = body(m);
     parts.push(wing(m, 1.0, sweep, lift));
@@ -416,7 +433,7 @@ pub fn draw(sheet: &mut Sheet, k: usize, p: usize, j: usize) {
             .partial_cmp(&depth(a))
             .unwrap_or(std::cmp::Ordering::Equal)
     });
-    let cell = (k * POSES * HEADINGS + p * HEADINGS + j) as f32;
+    let cell = (((e * KINDS + k) * POSES + p) * HEADINGS + j) as f32;
     let ox = (cell as usize % COLS * CELL) as f32;
     let oy = (cell as usize / COLS * CELL) as f32;
     let s = CELL as f32 * 0.9;
@@ -443,15 +460,24 @@ pub fn draw(sheet: &mut Sheet, k: usize, p: usize, j: usize) {
 
 /// Which drawing a bird is: its species, pose, and heading relative to our line of sight (rad, 0 flying
 /// away from us); a bird circling the other way is the cel turned over.
-pub fn index(kind: usize, pose: usize, rel: f64, mirror: bool) -> (usize, bool) {
+pub fn index(elev: usize, kind: usize, pose: usize, rel: f64, mirror: bool) -> (usize, bool) {
     let r = if mirror { -rel } else { rel };
-    let j = ((r / std::f64::consts::TAU * HEADINGS as f64).round() as i64)
-        .rem_euclid(HEADINGS as i64) as usize;
-    (kind * POSES * HEADINGS + pose * HEADINGS + j, mirror)
+    let f = r / std::f64::consts::TAU * HEADINGS as f64;
+    let mut j = f.round() as i64;
+    // flying straight at us or away, a bird is a wing's edge and a blob of body: it is drawn a step
+    // turned, as it is a moment before or after
+    if j.rem_euclid(HEADINGS as i64 / 2) == HEADINGS as i64 / 4 {
+        j += if f < j as f64 { -1 } else { 1 };
+    }
+    let j = j.rem_euclid(HEADINGS as i64) as usize;
+    (
+        ((elev * KINDS + kind) * POSES + pose) * HEADINGS + j,
+        mirror,
+    )
 }
 
 /// The atlas's size in px.
 pub fn atlas_size() -> [usize; 2] {
-    let n = KINDS * POSES * HEADINGS;
+    let n = ELEVS.len() * KINDS * POSES * HEADINGS;
     [COLS * CELL, n.div_ceil(COLS) * CELL]
 }

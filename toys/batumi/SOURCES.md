@@ -61,16 +61,21 @@ honey buzzards:
 - the sink rates (1.15 m/s gliding and 0.85 m/s circling), the kettle's shape: drawn as one loose corkscrew of birds turning as a whole, four turns from
   bottom to top, wide (about 125 m) and thick low over the ground and tightening upward. Real kettles are
   looser, a boil of birds each on its own circle; the corkscrew is an animator's order put on it so a still
-  shows the gyre. A bird coming in settles onto it; how fast a thermal
+  shows the gyre. It is drawn as two strands half a turn apart, each a crowd a sixth of a turn wide and
+  spread in and out from the axis, so it churns as a crowd and the spiral still shows. A bird coming in
+  settles onto it, and most newcomers come in low to the strongest kettle's bottom turns. The big kettle
+  stands 850 m off, over the plain below our hill, so its lower turns are seen against the fields. When a
+  kettle breaks, another starts rising elsewhere within a few seconds of the sky's time (the sun is still on
+  the land); how fast a thermal
   strengthens and weakens, and the 2.5 m/s north wind;
 - how far a bird sees: a kettle from 6 km, bare warm air from 800 m. The toy's own rule is that a bird sees
   ground a finger is warming from 6 km off, because that is how a finger joins in. Real raptors use other
   birds to find lift, but the toy's distances are not measured ones;
 - a bird that leaves a thermal goes on to the next one and never back to the same one;
-- the cumulus that grows on a strong thermal at 950 m (the kettle's top held just under it) (the cloud base is lowered from a likelier 1,300 m or
-  so, to keep it in the picture over a kettle a kilometre off), moving with its thermal, and the cloud shadow (about two thirds of the cloud's width) that kills the thermal under
+- the cumulus that grows on a strong thermal at 850 m (the kettle's top held just under it) (the cloud base is lowered from a likelier 1,300 m or
+  so, to keep it in the picture over a kettle 850 m off), moving with its thermal, and the cloud shadow (about two thirds of the cloud's width) that kills the thermal under
   it. Both are textbook meteorology, but neither is measured here. The shadow falls nearly under its cloud, as
-  if the sun were higher than a September afternoon has it, so that a cloud laid over a kettle shades it;
+  if the sun were about 70 degrees up, higher than a September noon at Batumi has it (about 48), so that a cloud laid over a kettle shades it;
 - the scene runs 8 times faster than the sky does (`view.rs` SPEED), and the birds are drawn 18 times their
   true size (EXAG), because at true size a honey buzzard over the plain would be a pixel or two. Now and
   then a bird or two glides past close to the hill, as they do over the count's stations, swinging onto its
@@ -108,7 +113,11 @@ Movie Database's still (https://image.tmdb.org/t/p/original/gGy9oW9aefoOrJ70XKlc
    patterns painted on (dots on a dress). The toy's birds (`drawings.rs`, `raster.rs`) are inked with a
    pressed pen and filled with a few cel greys, the darker marks (fingers, carpal patches, tail bars) painted
    on. Each species is a model turned to 12 headings and 4 poses and seen from below, the way an animator
-   draws from a model sheet. A bird circling the other way uses the same drawing with the cel turned over.
+   draws from a model sheet, from two heights below it (near our eye's level and well below). A bird circling
+   the other way uses the same drawing with the cel turned over. Seen from near our level, a banked bird crossing
+   our view would truly show its wings tipped up into an upright bar; the sheet banks it only as far as keeps
+   the wings a thin line or a shallow V (a soaring raptor's slight dihedral), and a bird flying straight at us
+   or away is drawn a step turned, as a cartoonist cheats a model sheet so each drawing reads.
 3. **The trees carry white five-petalled blossoms with dark hearts**, and their branches curl. A framing
    tree drawn after them was tried and taken out: in pen over the spray it read as clip-art, not as the film.
 4. **Black and white on 35 mm**, with the grain and gate weave of an old print. The toy's camera

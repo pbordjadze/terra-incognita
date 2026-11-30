@@ -131,9 +131,11 @@ impl Flock {
     pub fn seat(&mut self, i: usize, sky: &Sky, t: u32, theta: f64, y: f64, r: Option<f64>) {
         let leave_u = self.rnd();
         if let (Some(b), Some(th)) = (self.birds.get_mut(i), sky.thermal(t)) {
+            let mut theta = theta;
             if let Some(r) = r {
-                b.r = r;
-                b.r_pref = r;
+                b.r = r * ring(leave_u);
+                b.r_pref = b.r;
+                theta += spread(leave_u);
             }
             b.state = State::Circle;
             b.th = Some(t);
@@ -148,7 +150,7 @@ impl Flock {
 
     /// `dt` of the sky's time, `real` of ours (wingbeats keep our time).
     pub fn run(&mut self, sky: &Sky, view: &View, dt: f64, real: f64) {
-        self.arrivals(view, dt);
+        self.arrivals(view, sky, dt);
         let follow = self.follow;
         // how many circle in each thermal (what a gliding bird can see from afar)
         let mut crowd: Vec<(u32, usize)> = sky.thermals.iter().map(|t| (t.id, 0)).collect();
@@ -208,7 +210,7 @@ impl Flock {
         }
     }
 
-    fn arrivals(&mut self, view: &View, dt: f64) {
+    fn arrivals(&mut self, view: &View, sky: &Sky, dt: f64) {
         self.near -= dt;
         if self.near <= 0.0 {
             self.near = 60.0 + 70.0 * self.rnd();
@@ -217,12 +219,22 @@ impl Flock {
         self.arrive -= dt;
         if self.burst.is_none() && self.arrive <= 0.0 && self.birds.len() < 320 {
             // most come in low from the north and find the kettles from below, feeding their bottoms
-            let z = 900.0 + 2200.0 * self.rnd();
-            let y = 180.0 + 550.0 * self.rnd().powf(1.6);
+            let mut z = 800.0 + 1800.0 * self.rnd();
+            let mut y = 130.0 + 550.0 * self.rnd().powf(2.0);
+            // and many make straight for the strongest kettle's bottom turns, low over the plain
+            let big = sky
+                .thermals
+                .iter()
+                .filter(|t| t.w > 1.2)
+                .max_by(|a, b| a.w.partial_cmp(&b.w).unwrap_or(std::cmp::Ordering::Equal));
+            if let Some(t) = big.filter(|_| self.rnd() < 0.6) {
+                z = t.z + 150.0 * (self.rnd() - 0.5);
+                y = t.ground + 90.0 + 110.0 * self.rnd();
+            }
             let x = (view.half_a() + 0.08) * z;
             let n = 3 + (self.rnd() * 12.0) as usize;
             self.burst = Some((n, [x, y, z]));
-            self.arrive = 6.0 + 18.0 * self.rnd();
+            self.arrive = 5.0 + 12.0 * self.rnd();
         }
         if let Some((n, at)) = self.burst {
             if self.rnd() < dt * 0.6 {
@@ -286,7 +298,10 @@ impl Flock {
                 (State::Glide, _) if b.bank.abs() > 0.3 => b.bank.signum(),
                 _ => -1.0,
             };
-            let (cell, mirror) = drawings::index(b.kind, pose, rel, turn > 0.0);
+            // seen from near our own height, or from well below
+            let up = (b.p[1] - EYE) / b.p[2].hypot(b.p[0]);
+            let elev = usize::from(up > 0.6);
+            let (cell, mirror) = drawings::index(elev, b.kind, pose, rel, turn > 0.0);
             let cx = (cell % drawings::COLS * drawings::CELL) as f32 / aw as f32;
             let cy = (cell / drawings::COLS * drawings::CELL) as f32 / ah as f32;
             let cw = drawings::CELL as f32 / aw as f32;
@@ -341,12 +356,12 @@ fn circle(b: &mut Bird, sky: &Sky, dt: f64) -> bool {
     };
     let lift = t.lift(b.p[1]);
     // its place on the kettle's corkscrew, which it settles into from wherever it came in
-    let slot = t.slot(b.p[1]) + 0.6 * (b.leave - 0.5);
+    let slot = t.slot(b.p[1]) + spread(b.leave);
     let jit = (b.theta - slot + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
         - std::f64::consts::PI;
     let settle = (dt * 0.08).min(1.0);
     let r = t.radius(b.p[1]);
-    b.r += (r * (0.8 + 0.4 * b.flap.sin().abs()) - b.r) * settle;
+    b.r += (r * ring(b.leave) * (0.85 + 0.3 * b.flap.sin().abs()) - b.r) * settle;
     b.theta = slot + jit * (1.0 - settle);
     b.turn = t.turn;
     let c = t.core(b.p[1]);
@@ -365,6 +380,23 @@ fn circle(b: &mut Bird, sky: &Sky, dt: f64) -> bool {
         return top;
     }
     false
+}
+
+/// Where round the kettle's corkscrew a bird keeps (rad from its slot): the kettle is two strands of
+/// birds half a turn apart, each a crowd a sixth of a turn wide, so it churns round its axis as a
+/// crowd and still reads as a corkscrew.
+fn spread(leave: f64) -> f64 {
+    let strand = if (leave * 17.0).fract() < 0.5 {
+        0.0
+    } else {
+        std::f64::consts::PI
+    };
+    strand + 1.1 * (leave - 0.5)
+}
+
+/// How far out from the kettle's axis a bird keeps, as a share of its radius there.
+fn ring(leave: f64) -> f64 {
+    0.7 + 0.45 * (leave * 7.0).fract()
 }
 
 /// How a gliding bird weighs a thermal it might make for (lower is better), or None when it can't see or

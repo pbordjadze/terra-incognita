@@ -11,9 +11,9 @@ use crate::view::{View, EYE};
 /// peeling off the big one's top toward Batumi, harriers low over the fields, a cumulus on the big one.
 pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
     let ha = view.half_a();
-    let z1 = 1050.0;
-    let a1 = 0.0 * ha;
-    let t1 = sky.add_thermal(a1 * z1 + 60.0, z1, 10.0, 2.3);
+    // near enough, over the plain below our hill, that its lower turns are seen against the fields
+    let z1 = 850.0;
+    let t1 = sky.add_thermal(10.0, z1, 10.0, 2.3);
     let z2 = 2300.0;
     let t2 = sky.add_thermal(0.7 * ha * z2, z2, 10.0, 1.9);
     for t in sky.thermals.iter_mut() {
@@ -44,8 +44,8 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
         for k in 0..n {
             let kind = pick(k);
             let i = flock.add([th.x, 300.0, th.z], kind, State::Glide);
-            let u = ((k as f64 + 0.5) / n as f64).powf(1.4);
-            let y = th.ground + 40.0 + (th.top - th.ground - 80.0) * u;
+            let u = ((k as f64 + 0.5) / n as f64).powf(1.7);
+            let y = th.ground + 80.0 + (th.top - th.ground - 120.0) * u;
             flock.seat(i, sky, t, th.slot(y), y, Some(th.radius(y)));
         }
     }

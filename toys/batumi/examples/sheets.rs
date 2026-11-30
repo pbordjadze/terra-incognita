@@ -20,10 +20,12 @@ fn main() {
     let out = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
     let [w, h] = drawings::atlas_size();
     let mut s = Sheet::new(w, h);
-    for k in 0..drawings::KINDS {
-        for p in 0..drawings::POSES {
-            for j in 0..drawings::HEADINGS {
-                drawings::draw(&mut s, k, p, j);
+    for e in 0..drawings::ELEVS.len() {
+        for k in 0..drawings::KINDS {
+            for p in 0..drawings::POSES {
+                for j in 0..drawings::HEADINGS {
+                    drawings::draw(&mut s, e, k, p, j);
+                }
             }
         }
     }
