@@ -1,0 +1,3 @@
+{ "_": "The rules' switches: with the sirocco off, the sea is the astronomical tide alone, and the Piazza drains within seconds back down to the stones.", "size": [1170, 2532], "ppp": 3, "seconds": 14, "fps": 20,
+  "events": [ { "t": 2.0, "tap": "switches" }, { "t": 2.3, "switch": [0, false] }, { "t": 3.2, "tap": [195, 60], "inert": true } ],
+  "shots": [ { "t": 2.2, "name": "open" }, { "t": 4.0, "name": "falling" }, { "t": 8.0, "name": "lower" }, { "t": 13.5, "name": "tide-alone" } ] }

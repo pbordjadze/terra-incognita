@@ -1,0 +1,395 @@
+//! One square of the band painted from the scene as it is: the water first (an aniline wash laid in
+//! horizontal strokes over every texel the water covers, the lit Basilica and the lamps mirrored in it in
+//! broken strokes of colour, the ripples ruled in ink, the margin drawn where it wets the stones), the drains
+//! boiling, then the boards and the people far to near, the pigeons, and last the ground painted out in black.
+//!
+//! Like the band's figures, the water is drawn in a cycle: its ripples are one of `RIPPLES` drawings, so the
+//! square comes round to a drawing already made as the band's did.
+
+use crate::band::{hash, Hand, Ink, Square, N};
+use crate::crowd::{Crowd, Lane, BOARD, DECK, ROWS};
+use crate::figure::{self, aniline as a, Place};
+use crate::view;
+use crate::water::Ground;
+
+/// Drawings in the water's cycle.
+pub const RIPPLES: u32 = 6;
+
+/// The décor's glass, at half size, for the reflections (RGB transmission 0..1).
+pub struct Decor {
+    pub w: usize,
+    pub h: usize,
+    pub rgb: Vec<[f32; 3]>,
+}
+
+impl Decor {
+    /// From the slide's RGBA8 pixels, halved.
+    pub fn from_slide(width: u32, height: u32, px: &[u8]) -> Decor {
+        let (w, h) = ((width / 2) as usize, (height / 2) as usize);
+        let mut rgb = vec![[0.0; 3]; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let mut c = [0.0; 3];
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let i = ((2 * y + dy) * width as usize + 2 * x + dx) * 4;
+                    for k in 0..3 {
+                        c[k] += px[i + k] as f32 / 255.0 * 0.25;
+                    }
+                }
+                rgb[y * w + x] = c;
+            }
+        }
+        Decor { w, h, rgb }
+    }
+
+    /// The glass at a slide pixel.
+    pub fn at(&self, p: [f32; 2]) -> [f32; 3] {
+        let x = ((p[0] * 0.5) as isize).clamp(0, self.w as isize - 1) as usize;
+        let y = ((p[1] * 0.5) as isize).clamp(0, self.h as isize - 1) as usize;
+        self.rgb[y * self.w + x]
+    }
+}
+
+/// What the square is painted from.
+pub struct Scene<'a> {
+    pub ground: &'a Ground,
+    pub crowd: &'a Crowd,
+    pub decor: &'a Decor,
+    /// the wind across (0..1) and whether the drains run
+    pub wind: f32,
+    pub drains: bool,
+    /// the band's frame number (which drawing of each cycle)
+    pub frame: u32,
+}
+
+/// Paints the whole square.
+pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>) {
+    sq.clear();
+    water(sq, s, depth);
+    drains(sq, s);
+    // boards and people, far to near
+    let mut order: Vec<(f32, Item)> = Vec::new();
+    for (k, p) in s.crowd.people.iter().enumerate() {
+        order.push((p.z, Item::Person(k)));
+    }
+    for (k, b) in s.crowd.boards.iter().enumerate() {
+        order.push((ROWS[b.row] + 0.4, Item::Board(k)));
+    }
+    for (k, g) in s.crowd.pigeons.iter().enumerate() {
+        order.push((g.z, Item::Pigeon(k)));
+    }
+    order.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    for (_, item) in order {
+        match item {
+            Item::Person(k) => person(sq, s, k),
+            Item::Board(k) => board(sq, s, k),
+            Item::Pigeon(k) => pigeon(sq, s, k),
+        }
+    }
+}
+
+enum Item {
+    Person(usize),
+    Board(usize),
+    Pigeon(usize),
+}
+
+/// The water: the depth under every texel of the ground, then the wash, the reflections, the ripples and
+/// the margin.
+fn water(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>) {
+    depth.clear();
+    depth.resize(N * N, 0.0);
+    let top = view::texel([0.0, view::foot()])[1].max(0.0) as usize;
+    let cyc = s.frame % RIPPLES;
+    let foot = view::foot();
+    for y in top..N {
+        for x in 0..N {
+            let t = [x as f32 + 0.5, y as f32 + 0.5];
+            if let Some(g) = view::ground(t) {
+                // the hand's wobble on the margin: its own for each drawing of the cycle
+                let wob = (hash(cyc * 7919 + (x as u32 >> 3), y as u32 >> 2) - 0.5) * 0.5;
+                depth[y * N + x] = s.ground.depth(g[0], g[1].min(61.5)) + wob;
+            }
+        }
+    }
+    let wind = s.wind;
+    for y in top..N {
+        let row_seed = cyc * 131 + (y as u32) / 3;
+        // ripples: each row band shifted as one stroke, by the drawing's own hand
+        let shift = (hash(row_seed, 1) - 0.5) * (6.0 + 22.0 * wind);
+        let sy = view::slide_of([0.0, y as f32 + 0.5])[1];
+        let fresnel = (1.0 - (sy - foot) / 900.0).clamp(0.25, 1.0);
+        for x in 0..N {
+            let i = y * N + x;
+            let d = depth[i];
+            if d <= 0.25 {
+                continue;
+            }
+            let p = view::slide_of([x as f32 + 0.5 + shift * 0.3, y as f32 + 0.5]);
+            let src = [p[0] + shift, 2.0 * foot - p[1]];
+            let refl = s.decor.at(src);
+            let cover = ((d - 0.25) / 1.2).clamp(0.0, 1.0);
+            let shallow = (d / 6.0).clamp(0.25, 1.0);
+            let st = hash(row_seed * 3 + (x as u32 >> 4), 5);
+            let mut c = [0.0; 3];
+            for k in 0..3 {
+                let wash = [0.07, 0.15, 0.19][k] * (0.8 + 0.4 * st);
+                c[k] = (wash + refl[k] * 1.15 * fresnel * shallow).min(0.95);
+            }
+            sq.t[i] = c;
+            sq.cov[i] = cover;
+        }
+    }
+    ripples(sq, s, depth, top, cyc);
+    margin(sq, depth, top, cyc);
+}
+
+/// The ripples ruled in ink across the water, closer and more broken in the wind; between them a stroke
+/// scraped clear where a lamp catches.
+fn ripples(sq: &mut Square, s: &Scene, depth: &[f32], top: usize, cyc: u32) {
+    let mut hand = Hand::new(cyc * 17 + 3);
+    let gap = 0.9 - 0.55 * s.wind;
+    let mut z = 2.5 + gap * (cyc as f32 / RIPPLES as f32);
+    while z < 60.0 {
+        let k = view::scale(z);
+        let (l, r) = crate::crowd::edges(z);
+        let mut x = l + hand.f() * 2.0;
+        while x < r {
+            let len = (0.4 + 1.2 * hand.f()) * (1.0 - 0.5 * s.wind);
+            let a0 = view::at(x, z, 0.0);
+            let a1 = view::at(x + len, z + len * 0.25 * s.wind, 0.0);
+            let mid = [(a0[0] + a1[0]) * 0.5, (a0[1] + a1[1]) * 0.5];
+            let (mx, my) = (mid[0] as isize, mid[1] as isize);
+            if my >= top as isize
+                && my < N as isize
+                && mx >= 0
+                && mx < N as isize
+                && depth[my as usize * N + mx as usize] > 1.5
+            {
+                let w = (0.022 * k).clamp(0.5, 1.6);
+                if hand.f() < 0.7 {
+                    sq.segment(a0, [a1[0], a1[1] - 0.6 * w * hand.f()], w, 0.55);
+                } else {
+                    sq.clear_poly(
+                        &[
+                            [a0[0], a0[1] - w],
+                            [a1[0], a1[1] - w],
+                            [a1[0], a1[1]],
+                            [a0[0], a0[1]],
+                        ],
+                        0.35,
+                    );
+                }
+            }
+            x += len + (0.5 + 1.5 * hand.f()) * (1.0 - 0.6 * s.wind);
+        }
+        z += gap * (1.0 + z / 14.0);
+    }
+}
+
+/// The water's edge where it wets the stones, in ink.
+fn margin(sq: &mut Square, depth: &[f32], top: usize, cyc: u32) {
+    for y in top + 1..N - 1 {
+        for x in 1..N - 1 {
+            let i = y * N + x;
+            let d = depth[i] > 0.6;
+            let up = depth[i - N] > 0.6;
+            let left = depth[i - 1] > 0.6;
+            if d && (!up || !left) && hash(cyc + x as u32 * 3, y as u32) > 0.15 {
+                let k = 1.0 - 0.7;
+                for c in 0..3 {
+                    sq.t[i][c] *= k;
+                }
+                sq.cov[i] = 1.0;
+            }
+        }
+    }
+}
+
+/// The drains boiling where the lagoon comes up through them: a dome of water scraped clear with rings
+/// round it, a drawing of six; once the water is deep, only the rings on its surface.
+fn drains(sq: &mut Square, s: &Scene) {
+    if !s.drains {
+        return;
+    }
+    for (k, d) in s.ground.drains.iter().enumerate() {
+        if d.flow < 0.4 {
+            continue;
+        }
+        let deep = s.ground.depth(d.x, d.z);
+        let c = view::at(d.x, d.z, 0.0);
+        if c[1] < 0.0 || c[1] >= N as f32 || c[0] < -20.0 || c[0] > N as f32 + 20.0 {
+            continue;
+        }
+        let m = view::scale(d.z);
+        let phase = (s.frame + k as u32 * 5) % 6;
+        let boil = (d.flow / 4.0).clamp(0.3, 1.0);
+        let mut hand = Hand::new(k as u32 * 31 + phase);
+        // the grate
+        let gw = 0.25 * m;
+        sq.ink(
+            &[[c[0] - gw, c[1]], [c[0] + gw, c[1]]],
+            (0.04 * m).max(0.8),
+            &mut hand,
+        );
+        if deep < 14.0 {
+            let h = (0.05 + 0.12 * boil) * m * (0.7 + 0.3 * ((phase as f32) * 1.05).sin());
+            let dome = [
+                [c[0] - 0.3 * m, c[1]],
+                [c[0] - 0.12 * m, c[1] - h * 0.8],
+                [c[0], c[1] - h],
+                [c[0] + 0.12 * m, c[1] - h * 0.8],
+                [c[0] + 0.3 * m, c[1]],
+            ];
+            sq.clear_poly(&dome, 0.8);
+            sq.wash(&dome, &Ink::new(a::WATER, 0.5, 91 + phase).flat());
+            sq.ink(&dome, (0.02 * m).max(0.6), &mut hand);
+            for j in 0..2 {
+                let r = (0.25 + 0.3 * (phase as f32 + 3.0 * j as f32) / 6.0) * m;
+                let drops = [-0.6f32, 0.7];
+                let p = [c[0] + drops[j] * r, c[1] - h * (0.6 + 0.4 * hand.f())];
+                sq.dab(
+                    p,
+                    (0.03 * m).max(0.8),
+                    &Ink::new([0.95, 0.97, 1.0], 0.2, 5).flat(),
+                );
+            }
+        }
+        for j in 0..2 {
+            let r = (0.3 + 0.5 * ((phase + 3 * j) % 6) as f32 / 6.0) * m * (0.6 + boil);
+            let ring: Vec<[f32; 2]> = (0..=16)
+                .map(|i| {
+                    let t = i as f32 / 16.0 * std::f32::consts::TAU;
+                    [c[0] + t.cos() * r, c[1] + t.sin() * r * 0.22]
+                })
+                .collect();
+            sq.ink(&ring, (0.018 * m).max(0.6), &mut hand);
+        }
+    }
+}
+
+/// A board on its trestles (or afloat), in Bismarck brown, its ends' legs in ink.
+fn board(sq: &mut Square, s: &Scene, k: usize) {
+    let b = &s.crowd.boards[k];
+    let z = ROWS[b.row];
+    let x0 = b.x + b.drift[0];
+    let x1 = x0 + BOARD;
+    let pav = s.ground.paving(x0 + 1.0, z);
+    let deck = ((DECK - pav) / 100.0).max(0.1) + b.drift[1];
+    let tilt = b.drift[2];
+    let lift0 = deck - tilt * 0.3;
+    let lift1 = deck + tilt * 0.3;
+    let (zn, zf) = (z - 0.5, z + 0.5);
+    let top = [
+        view::at(x0, zf, lift0),
+        view::at(x1, zf, lift1),
+        view::at(x1, zn, lift1),
+        view::at(x0, zn, lift0),
+    ];
+    let thick = 0.06;
+    let face = [
+        view::at(x0, zn, lift0),
+        view::at(x1, zn, lift1),
+        view::at(x1, zn, lift1 - thick),
+        view::at(x0, zn, lift0 - thick),
+    ];
+    let mut hand = Hand::new(k as u32 * 11 + 1);
+    if b.drift[1] <= 0.0 {
+        for x in [x0 + 0.15, x1 - 0.15] {
+            let pav = s.ground.paving(x, zn);
+            let leg_top = view::at(x, zn, deck - thick);
+            let foot = view::at(x, zn, ((pav - pav) / 100.0).max(0.0));
+            sq.ink(
+                &[leg_top, foot],
+                (0.035 * view::scale(zn)).max(0.8),
+                &mut hand,
+            );
+        }
+    }
+    let mut wood = Ink::new(a::BROWN, 0.9, 200 + k as u32);
+    wood.angle = 0.0;
+    sq.wash(&top, &wood);
+    let mut side = wood;
+    side.strength = 1.6;
+    sq.wash(&face, &side);
+    sq.outline(&top, 1.0, &mut hand);
+    sq.outline(&face, 0.9, &mut hand);
+    // a plank's joints
+    for f in [0.33f32, 0.66] {
+        let xa = x0 + BOARD * f;
+        sq.ink(
+            &[view::at(xa, zf, deck), view::at(xa, zn, deck)],
+            0.6,
+            &mut hand,
+        );
+    }
+    // under water: washed over
+    if let Some(w) = s.ground.surface(x0 + 1.0, z) {
+        if w > DECK + 1.0 && b.drift[1] <= 0.0 {
+            let mut wi = Ink::new(a::WATER, 0.9, 7);
+            wi.pool = 0.0;
+            sq.wash(&top, &wi);
+            sq.wash(&face, &wi);
+        }
+    }
+}
+
+fn person(sq: &mut Square, s: &Scene, k: usize) {
+    let p = &s.crowd.people[k];
+    let lift = p.lift(s.ground);
+    let scale = view::scale(p.z);
+    let at = view::at(p.x, p.z, lift);
+    if at[0] < -0.6 * scale || at[0] > N as f32 + 0.6 * scale || at[1] - 2.0 * scale > N as f32 {
+        return;
+    }
+    let place = Place {
+        at,
+        scale,
+        facing: p.dir.signum(),
+        water: p.water(s.ground),
+        wind: s.wind,
+    };
+    let kf = ((p.phase * 8.0) as u32) % 8;
+    figure::person(
+        sq,
+        &p.look,
+        &place,
+        kf,
+        (p.tilt * place.facing, p.inside_out),
+    );
+    if p.crew.is_some_and(|c| c.1) && p.crew.is_some_and(|c| c.0 == 0) {
+        // the board the crew carries between them, on their shoulders
+        let y = 1.45 * p.look.height / 1.7;
+        let (xa, xb) = (p.x - 0.4, p.x + 2.6);
+        let plank = [
+            view::at(xa, p.z, y + 0.05),
+            view::at(xb, p.z, y + 0.05),
+            view::at(xb, p.z, y - 0.03),
+            view::at(xa, p.z, y - 0.03),
+        ];
+        sq.wash(&plank, &Ink::new(a::BROWN, 1.0, 9));
+        sq.outline(&plank, 1.0, &mut Hand::new(4));
+    }
+    let kf2 = (s.frame % RIPPLES) + k as u32 * 3;
+    figure::wade_over(sq, &place, 0.32 * p.look.height / 1.7, kf2);
+    if p.lane != Lane::Ground {
+        let _ = DECK;
+    }
+}
+
+fn pigeon(sq: &mut Square, s: &Scene, k: usize) {
+    let g = &s.crowd.pigeons[k];
+    let at = view::at(g.x, g.z, g.y);
+    if at[0] < -20.0 || at[0] > N as f32 + 20.0 || at[1] < -20.0 {
+        return;
+    }
+    let kf = (g.phase as u32) % if g.flying { 4 } else { 2 };
+    let facing = if g.flying {
+        -1.0
+    } else if hash(g.seed, 1) < 0.5 {
+        1.0
+    } else {
+        -1.0
+    };
+    figure::pigeon(sq, at, view::scale(g.z), facing, kf, g.flying, g.seed);
+}
