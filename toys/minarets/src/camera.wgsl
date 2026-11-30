@@ -59,9 +59,14 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let on = select(0.0, 1.0, h > 0.82) * (1.0 - still);
     lum = mix(lum, lum * 0.25, on * clamp(1.5 - d, 0.0, 1.0));
   }
-  let hair_on = select(0.0, 1.0, fract(floor(e / 9.0) * 0.618) > 0.86) * (1.0 - still);
-  let hy = uv.y - 0.82 - 0.05 * sin(uv.x * 9.0 + floor(e / 9.0));
-  let hair = clamp(1.0 - abs(hy) * size.y / (0.9 * ppp), 0.0, 1.0) * select(0.0, 1.0, uv.x > 0.78);
+  // a hair caught at the edge of the gate for a few frames: rare, somewhere new each time, curling in
+  let hk = floor(e / 9.0);
+  let hair_on = select(0.0, 1.0, hash2(vec2<f32>(hk, 3.1)) > 0.93) * (1.0 - still);
+  let side = select(0.0, 1.0, hash2(vec2<f32>(hk, 6.1)) > 0.5);
+  let inx = mix(uv.x, 1.0 - uv.x, side);
+  let y0 = 0.15 + 0.7 * hash2(vec2<f32>(hk, 1.3));
+  let hy = uv.y - y0 - 0.03 * sin(inx * 40.0 + hk) - 0.25 * inx * inx;
+  let hair = clamp(1.0 - abs(hy) * size.y / (0.7 * ppp), 0.0, 1.0) * select(0.0, 1.0, inx < 0.1);
   lum = mix(lum, lum * 0.3, hair * hair_on);
 
   // the projector

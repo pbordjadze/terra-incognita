@@ -108,10 +108,14 @@ impl Minarets {
         let bottom = sheet.world([0.0, sheet.size[1]])[1];
         // the setting drawn lighter, so the towers are the picture
         p.touch = 0.62;
-        people::pine(&mut p, [-8.4, -0.6], 14.2, -0.3);
-        people::pine(&mut p, [8.5, -1.0], 13.0, 0.3);
+        people::pine(&mut p, [-9.4, -0.6], 14.2, -0.3);
+        people::pine(&mut p, [9.5, -1.0], 13.0, 0.3);
+        // the building only carries the towers: pale, open hatching, so the darkest marks are what moves
+        p.touch = 0.42;
+        p.open = 2.2;
         scene::facade(&mut p);
         p.touch = 1.0;
+        p.open = 1.0;
         for i in 0..2 {
             let f = Frame::new(i, pose.x[i]);
             let who = match i {

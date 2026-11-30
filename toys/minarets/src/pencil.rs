@@ -66,6 +66,8 @@ pub struct Pencil<'a> {
     pub wobble: f64,
     /// how hard it presses (1 full; lighter for what is only the setting)
     pub touch: f64,
+    /// how far apart it lays its hatching (1 as asked; more, the more open)
+    pub open: f64,
 }
 
 impl<'a> Pencil<'a> {
@@ -76,6 +78,7 @@ impl<'a> Pencil<'a> {
             sheet,
             wobble: 0.55,
             touch: 1.0,
+            open: 1.0,
         }
     }
 
@@ -165,7 +168,7 @@ impl<'a> Pencil<'a> {
             a[0].max(b[0]),
             a[1].max(b[1]),
         );
-        let gap = gap * self.sheet.ppp;
+        let gap = gap * self.sheet.ppp * self.open;
         let dir = [angle.cos(), -angle.sin()];
         let nrm = [-dir[1], dir[0]];
         let c = [(x0 + x1) * 0.5, (y0 + y1) * 0.5];

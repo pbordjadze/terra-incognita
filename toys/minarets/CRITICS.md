@@ -54,3 +54,26 @@ down, not prying off the roof. The bell is larger and dark bronze against the sk
 lantern, and when it strikes, short ring strokes flash either side for a moment, as an animator draws a ring.
 Measured from the films: a held tower ±33 px for the finger's ±36, the other answering about 0.4; taps in time
 build the left to ±47 px, three taps against its swing bring it to ±13 within a second.
+
+## Round 3
+
+- **First:** a crisp pencil elevation on near-white paper that reads as a 1950s film still; the left minaret
+  leaning hard with the caretaker's scowling face; the bell with ring strokes flashing; the pigeons; the trees.
+  The towers bend like columns, the balconies tilt with the shaft, the plinth stays put; taps send the
+  pigeons up; "Roof joins them" off leaves the right tower still and its bell quiet. Nothing from rounds 1–2
+  came back.
+- **Weakest:** at rest, the bottom half is the iwan: a flat front view whose dense cross-hatching is the
+  darkest, busiest mass on the screen, and never moves. The maker's "lighter hand" and "a little from the side"
+  don't show in the frames. The far tower's third is easy to miss against it.
+- **Change:** a quiet façade: pale, open hatching that only carries the towers, so the darkest marks are the
+  swaying shafts, the caretaker and the bell.
+- **Couldn't judge:** the sound; the feel of a tap or hold; the boil and frame rate on a phone; the sheet's
+  own look; whether the thin arc across the right windows reads as a projector hair or a stray mark.
+- **Ship:** yes, just: it works, it's funny and it's true; the heavy façade costs some charm.
+
+**Maker:** the façade is now drawn at well under half the pressure with its hatching more than twice as far
+apart, so the darkest marks on the screen are the shafts, the lanterns' figures and the bell; the pines moved
+out to the edges. The critic was right that the round-2 "lighter hand" was too slight to see, and the view
+from the side is only a foreshortening of the building's width, not something the eye reads as an angle. The
+arc was the projector's hair, always in the same place: it now comes rarely, curls in from one edge of the
+gate, and lands somewhere new each time. Done after three rounds, the last a yes; its one change made.
