@@ -100,8 +100,9 @@ fn upload_level(gpu: &Gpu, texture: &wgpu::Texture, m: u32, level: &Pixels) {
 
 /// A picture made into a mipped texture a piece at a time (`step`), for a toy's `warm`: the decoding, the
 /// widening to RGBA and each mip are separate pieces, so no one of them holds a frame for long (a
-/// 2048-texel picture is some 60 ms in one go on a fast machine, more on the web). The texture is
-/// exactly `Texture::from_pixels(&decode(bytes))`'s.
+/// 2048-texel picture is some 60 ms in one go on a fast machine, more on the web). The decoding starts at
+/// once on a thread of its own where there are threads (`Later`); in a browser it is a piece of its own.
+/// The texture is exactly `Texture::from_pixels(&decode(bytes))`'s.
 pub struct Loading {
     label: String,
     channels: u32,
@@ -110,7 +111,7 @@ pub struct Loading {
 }
 
 enum Stage {
-    Bytes(Vec<u8>),
+    Decoding(crate::later::Later<image::ImageResult<image::DynamicImage>>),
     Image(image::DynamicImage),
     Pixels(Pixels),
     Mips {
@@ -133,7 +134,9 @@ impl Loading {
             label: label.to_string(),
             channels,
             srgb,
-            stage: Stage::Bytes(bytes),
+            stage: Stage::Decoding(crate::later::Later::new(move || {
+                image::load_from_memory(&bytes)
+            })),
         }
     }
 
@@ -141,7 +144,14 @@ impl Loading {
     /// is an error, once.
     pub fn step(&mut self, gpu: &Gpu) -> anyhow::Result<bool> {
         self.stage = match std::mem::replace(&mut self.stage, Stage::Gone) {
-            Stage::Bytes(b) => Stage::Image(image::load_from_memory(&b)?),
+            Stage::Decoding(mut d) => {
+                if !d.ready() {
+                    self.stage = Stage::Decoding(d);
+                    return Ok(false);
+                }
+                let img = d.take().expect("decoded")?;
+                Stage::Image(img)
+            }
             Stage::Image(img) => Stage::Pixels(widen(img, self.channels)),
             Stage::Pixels(p) => {
                 let (texture, mips) = Texture::blank_mipped(gpu, &self.label, &p, self.srgb);

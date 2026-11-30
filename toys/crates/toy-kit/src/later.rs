@@ -68,6 +68,17 @@ impl<T: Send + 'static> Later<T> {
             _ => None,
         }
     }
+
+    /// The value, taken out, once `ready` has said it is made (and never again).
+    pub fn take(&mut self) -> Option<T> {
+        match std::mem::replace(&mut self.0, State::Taken) {
+            State::Made(v) => Some(v),
+            s => {
+                self.0 = s;
+                None
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -82,5 +93,7 @@ mod tests {
         }
         assert!(l.ready());
         assert_eq!(l.get(), Some(&42));
+        assert_eq!(l.take(), Some(42));
+        assert_eq!(l.take(), None);
     }
 }
