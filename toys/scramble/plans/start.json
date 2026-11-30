@@ -5,15 +5,15 @@
   2556
  ],
  "ppp": 3,
- "seconds": 50,
+ "seconds": 60,
  "fps": 30,
  "events": [],
  "shots": [
   { "t": 0.05, "name": "open" },
   { "t": 8.0, "name": "lanes" },
   { "t": 20.0, "name": "drawn" },
-  { "t": 33.0, "name": "cars" },
-  { "t": 46.0, "name": "next" }
+  { "t": 36.0, "name": "cars" },
+  { "t": 57.0, "name": "next" }
  ],
  "audio": true,
  "film": {

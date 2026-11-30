@@ -5,20 +5,70 @@
 //! in line with it (within 0.9 m to the side, 3 m ahead or behind), the share walking the other way: lanes
 //! make it small, a well-stirred crowd about a half.
 //!
+//! With `long <minutes>` it runs the lights that long instead, cars and all, with the switches as the
+//! toy opens, and prints at every red-every-way how many are still crossing (it should stay near none),
+//! waiting and about, and how many cars got through that cycle (some every cycle).
+//!
 //!     cd toys && cargo run --release -p scramble --example measure [-- path/to/shibuya.json]
+//!     cd toys && cargo run --release -p scramble --example measure -- long 20
 
-use scramble::crowd::{Crowd, Stage};
-use scramble::signal::Signal;
+use scramble::cars::Cars;
+use scramble::crowd::{Crowd, Stage, MOST};
+use scramble::signal::{Phase, Signal};
 use scramble::site::{dot, len, sub, Site};
 
 fn main() {
-    let path = std::env::args()
-        .nth(1)
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let long = args.iter().position(|a| a == "long");
+    let path = args
+        .iter()
+        .find(|a| a.ends_with(".json"))
+        .cloned()
         .unwrap_or_else(|| "scramble/data/shibuya.json".into());
     let site = Site::load(&std::fs::read(&path).expect("the site")).expect("parsed");
+    if let Some(i) = long {
+        let minutes: f32 = args.get(i + 1).and_then(|m| m.parse().ok()).unwrap_or(20.0);
+        return lights_long(&site, minutes);
+    }
     for rules in 0..4u32 {
         run(&site, rules & 1 == 0, rules & 2 == 0);
     }
+}
+
+/// The lights for `minutes`, cars and all: what is left over at each red every way.
+fn lights_long(site: &Site, minutes: f32) {
+    let mut crowd = Crowd::new(7);
+    for i in 0..420 {
+        crowd.arrive(site, i % 4, true);
+    }
+    let mut cars = Cars::new(site);
+    let mut signal = Signal::new(2.0 - scramble::signal::CARS_S - scramble::signal::CLEAR_S);
+    let dt = 1.0 / 30.0;
+    let mut t = 0.0f32;
+    let (mut through, mut most, mut full) = (0usize, 0usize, 0usize);
+    let mut was = signal.phase;
+    while t < minutes * 60.0 {
+        t += dt;
+        signal.step(t);
+        crowd.step(site, &signal, dt);
+        let before = cars.cars.len();
+        cars.step(&signal, &crowd, t, dt);
+        through += before.saturating_sub(cars.cars.len());
+        most = most.max(crowd.walkers.len());
+        full += usize::from(crowd.walkers.len() >= MOST);
+        if signal.phase == Phase::Clear && was != Phase::Clear {
+            let (wait, cross) = crowd.counts();
+            println!(
+                "t {t:6.0} s: still crossing {cross:3}, waiting {wait:4}, about {:4} (most {most:4}), cars through {through:3}, queued {:3}",
+                crowd.walkers.len(),
+                cars.cars.len()
+            );
+            through = 0;
+            most = 0;
+        }
+        was = signal.phase;
+    }
+    println!("steps at the cap of {MOST}: {full}");
 }
 
 fn run(site: &Site, step_aside: bool, wait: bool) {

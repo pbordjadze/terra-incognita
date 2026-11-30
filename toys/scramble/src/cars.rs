@@ -1,6 +1,6 @@
 //! The cars: on the two streets through the crossing, both ways, kept to the left as Japan drives. They
-//! go while their street has the green (one street, then the other) and queue at the stop line while
-//! people cross. Drawn, not measured: a car every few seconds, at a city crawl, as plotted boxes.
+//! go one street at a time while their light is green, and queue at the stop line while people cross.
+//! Drawn, not measured: a car every few seconds, at a city crawl, as plotted boxes.
 
 use crate::crowd::{Crowd, Rng, Stage};
 use crate::pen::Pens;
@@ -22,15 +22,20 @@ const GAP: f32 = 2.5;
 const STOP: f32 = 2.5;
 const PAINT: f32 = 3.0;
 const KEEP: f32 = 2.2;
-/// How far past its stop line a way runs through the crossing (m; the junction is about 45 m across).
-const THROUGH: f32 = 45.0;
+/// How far past its line a car looks for people still crossing before it starts (m): its own crosswalk
+/// and the near half of the crossing; one still on the far side it stops for when it comes to them.
+const LOOKS: f32 = 22.0;
 /// How far inside the road a car's middle must be for it to be on its street (m).
 const ON_ROAD: f32 = 0.8;
 /// A car comes along each way every so many seconds (drawn).
-const EVERY: f32 = 4.0;
-/// The cars' turn is shared: one street's cars go, then the other's (drawn); no car starts over its
-/// line in the last seconds of its street's share, so the crossing is clear before the other street goes.
+const EVERY: f32 = 8.0;
+/// The cars' turn is shared between the two streets, one at a time (drawn): the green goes to the
+/// other street once this street has had it this long (s) or has no one ready to go, and no car starts
+/// over its line in the turn's last seconds (s), so the crossing is clear before people walk.
+const HOLD: f32 = 10.0;
 const AMBER: f32 = 4.0;
+/// How near its line a car is ready to go (m).
+const READY: f32 = 30.0;
 
 pub struct Car {
     /// its way (a lane and a direction), how far along (m), its speed (m/s)
@@ -43,12 +48,18 @@ pub struct Cars {
     pub cars: Vec<Car>,
     /// each way: where it starts, its direction, its length, where a car's front stops (along it, m)
     ways: Vec<(V2, V2, f32, f32)>,
+    /// each way: how far along it a car is past the other street's lanes (m)
+    past: Vec<f32>,
     due: Vec<f32>,
     rng: Rng,
+    /// which street has the green (0 or 1), since when (s), and each way's path clear of crossers
+    turn: usize,
+    since: f32,
+    clear: Vec<bool>,
 }
 
-/// Whether anyone is still crossing in a way's path beyond its stop line (through the crossing): a car
-/// short of the line waits for them even on green, as drivers must yield to people on a crosswalk.
+/// Whether anyone is still crossing in a way's path just beyond its stop line: a car short of the line
+/// waits for them even on green, as drivers must yield to people on a crosswalk.
 fn someone_crossing(crowd: &Crowd, a: V2, d: V2, stop: f32) -> bool {
     crowd.walkers.iter().any(|p| {
         if p.stage != Stage::Cross {
@@ -56,7 +67,7 @@ fn someone_crossing(crowd: &Crowd, a: V2, d: V2, stop: f32) -> bool {
         }
         let q = sub(p.p, a);
         let along = dot(q, d) - stop;
-        (0.0..THROUGH).contains(&along) && dot(q, [-d[1], d[0]]).abs() < WIDE + 0.8
+        (0.0..LOOKS).contains(&along) && dot(q, [-d[1], d[0]]).abs() < WIDE + 0.8
     })
 }
 
@@ -104,28 +115,71 @@ impl Cars {
             }
         }
         let due = (0..ways.len()).map(|i| i as f32 * 1.1).collect();
+        // where each way crosses the other street's: the farthest of those crossings, and a car's width
+        let past = ways
+            .iter()
+            .enumerate()
+            .map(|(i, &(a, d, _, stop))| {
+                let cross = |u: V2, v: V2| u[0] * v[1] - u[1] * v[0];
+                ways.iter()
+                    .enumerate()
+                    .filter(|(j, _)| j / 2 != i / 2)
+                    .map(|(_, &(b, e, _, _))| cross(sub(b, a), e) / cross(d, e))
+                    .fold(stop, f32::max)
+                    + WIDE
+            })
+            .collect();
         Cars {
             cars: Vec::new(),
             ways,
+            past,
             due,
             rng: Rng::new(29),
+            turn: 0,
+            since: 0.0,
+            clear: Vec::new(),
         }
     }
 
-    /// Whether a way's street has the green now: the first half of the cars' turn is the first
-    /// street's, the second half the other's, each but its amber.
-    fn green(signal: &Signal, way: usize, t: f32) -> bool {
-        let half = crate::signal::CARS_S * 0.5;
-        let from = (way / 2) as f32 * half;
-        let age = signal.age(t);
-        signal.phase == crate::signal::Phase::Cars && age >= from && age < from + half - AMBER
+    /// Hands the green between the streets: to the other when this one has had it long enough or has
+    /// no one ready, and the other has. Returns whether cars may start over their lines at all now.
+    fn lights(&mut self, signal: &Signal, crowd: &Crowd, t: f32) -> bool {
+        self.clear.clear();
+        for &(a, d, _, stop) in &self.ways {
+            self.clear.push(!someone_crossing(crowd, a, d, stop));
+        }
+        let open = signal.phase == crate::signal::Phase::Cars
+            && signal.age(t) < crate::signal::CARS_S - AMBER;
+        if !open {
+            return false;
+        }
+        let mut ready = [false; 2];
+        for c in &self.cars {
+            let stop = self.ways[c.way].3;
+            let to_line = stop - c.s - LONG * 0.5;
+            if (-0.5..READY).contains(&to_line) && self.clear[c.way] {
+                ready[c.way / 2] = true;
+            }
+        }
+        let (cur, other) = (self.turn, 1 - self.turn);
+        if (!ready[cur] || t - self.since > HOLD) && ready[other] {
+            self.turn = other;
+            self.since = t;
+        }
+        true
     }
 
-    /// Whether a car of another street is still over its line, in the crossing.
+    /// Sets the cars' clock back by `by` seconds.
+    pub fn shift(&mut self, by: f32) {
+        self.since -= by;
+    }
+
+    /// Whether a car of another street is over its line and not yet past where it crosses this
+    /// street's lanes.
     fn box_busy(&self, way: usize) -> bool {
         self.cars.iter().any(|c| {
             let stop = self.ways[c.way].3;
-            c.way / 2 != way / 2 && c.s + LONG * 0.5 > stop && c.s - LONG < stop + THROUGH
+            c.way / 2 != way / 2 && c.s + LONG * 0.5 >= stop + 0.5 && c.s - LONG * 0.5 < self.past[c.way]
         })
     }
 
@@ -149,6 +203,7 @@ impl Cars {
         }
         // each car: as fast as the one ahead allows, and stopped at the line unless its light is green
         // or it is already over
+        let open = self.lights(signal, crowd, t);
         let n = self.cars.len();
         for i in 0..n {
             let (w, s) = (self.cars[i].way, self.cars[i].s);
@@ -156,11 +211,8 @@ impl Cars {
             let mut room = f32::MAX;
             let (a, d, _, _) = self.ways[w];
             let short = s + LONG * 0.5 < stop + 0.5;
-            if short
-                && (!Self::green(signal, w, t)
-                    || self.box_busy(w)
-                    || someone_crossing(crowd, a, d, stop))
-            {
+            let go = open && w / 2 == self.turn && self.clear[w] && !self.box_busy(w);
+            if short && !go {
                 room = stop - s - LONG * 0.5;
             }
             // and for anyone in the road ahead of it
