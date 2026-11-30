@@ -239,7 +239,7 @@ impl Record {
                     });
                 }
             }
-            Hit::Slump => {
+            Hit::Slump if self.drums.len() < 24 => {
                 self.drums.push(Drum {
                     f0: 98.0,
                     t: 0.0,
@@ -259,6 +259,7 @@ impl Record {
                     });
                 }
             }
+            Hit::Slump => {} // the drums are full: a slump among so many is not missed
         }
     }
 

@@ -136,7 +136,7 @@ impl Batik {
         }
         let u = U {
             size: [size[0] as f32, size[1] as f32],
-            frame: (frame % 4096) as f32,
+            frame: (frame % 997) as f32, // kept small: the spray noise multiplies it, and f32 loses its pixels past a few million
             ppp,
             off,
             flicker,

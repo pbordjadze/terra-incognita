@@ -81,6 +81,7 @@ impl Sound {
     pub fn synth(&self) -> Box<dyn Synth> {
         Box::new(Voice {
             shared: self.0.clone(),
+            inbox: Vec::with_capacity(96),
             tines: Vec::with_capacity(VOICES),
             waiting: Vec::with_capacity(64),
             clock: 0.0,
@@ -114,6 +115,8 @@ struct Tine {
 
 struct Voice {
     shared: Arc<Mutex<Shared>>,
+    /// the notes taken from the queue, swapped with it so neither side allocates on the audio thread
+    inbox: Vec<Note>,
     tines: Vec<Tine>,
     waiting: Vec<(f64, Note)>,
     clock: f64,
@@ -147,14 +150,19 @@ impl Voice {
     }
 
     fn take(&mut self) {
-        let (notes, crank) = match self.shared.lock() {
-            Ok(mut s) => (std::mem::take(&mut s.queue), s.crank),
+        // never wait on the sim's thread here: a busy lock leaves the notes for the next block
+        let crank = match self.shared.try_lock() {
+            Ok(mut s) => {
+                std::mem::swap(&mut s.queue, &mut self.inbox);
+                s.crank
+            }
             Err(_) => return,
         };
         if crank > 0.0 {
             self.crank = crank;
         }
-        for n in notes {
+        let mut notes = std::mem::take(&mut self.inbox);
+        for n in notes.drain(..) {
             let delay = match n {
                 Note::Pluck(_, _, _, d) => d as f64,
                 _ => 0.0,
@@ -163,6 +171,7 @@ impl Voice {
                 self.waiting.push((self.clock + delay, n));
             }
         }
+        self.inbox = notes;
     }
 
     fn start(&mut self, n: Note) {
@@ -285,8 +294,8 @@ impl Synth for Voice {
             let body = svf(&mut self.case[0], mono, f_case[0], 0.35) * 0.35
                 + svf(&mut self.case[1], mono, f_case[1], 0.3) * 0.18;
             let mech = tick + whirr + hiss;
-            let out_l = ((l * 0.8 + body + mech * 0.9) * self.gain * 0.5).clamp(-1.0, 1.0);
-            let out_r = ((r * 0.8 + body + mech * 1.1) * self.gain * 0.5).clamp(-1.0, 1.0);
+            let out_l = ((l * 0.8 + body + mech * 0.9) * self.gain).clamp(-1.0, 1.0);
+            let out_r = ((r * 0.8 + body + mech * 1.1) * self.gain).clamp(-1.0, 1.0);
             if channels >= 2 {
                 frame[0] = out_l;
                 frame[1] = out_r;

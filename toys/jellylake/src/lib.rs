@@ -248,12 +248,17 @@ impl Toy for JellyfishLake {
                 disc::rgba(&w.glass),
             );
             self.lantern.set_water(&ctx.gpu, t);
+            // a warm-up painting still under way is for the old shape: it would overwrite this one
+            self.water = None;
         }
         self.gate();
         self.lantern.figures(&ctx.gpu, &self.figures);
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        if !e.x.is_finite() || !e.y.is_finite() {
+            return;
+        }
         let x = e.x as f32;
         match e.phase {
             Phase::Down => {

@@ -64,6 +64,7 @@ impl Sound {
     pub fn synth(&self) -> Box<dyn Synth> {
         Box::new(Ensemble {
             mix: self.0.clone(),
+            inbox: Vec::with_capacity(48),
             voices: Vec::with_capacity(VOICES),
             reed: None,
             seed: 0x0c0f_fee1,
@@ -210,6 +211,8 @@ impl Reed {
 
 struct Ensemble {
     mix: Arc<Mutex<Mix>>,
+    /// the hits taken from the mix, swapped with it so neither side allocates on the audio thread
+    inbox: Vec<Hit>,
     voices: Vec<Voice>,
     reed: Option<Reed>,
     seed: u32,
@@ -432,17 +435,18 @@ impl Ensemble {
 
 impl Synth for Ensemble {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        let hits = if let Ok(mut m) = self.mix.lock() {
+        // never wait on the sim's thread here: a busy lock leaves the hits for the next block
+        if let Ok(mut m) = self.mix.try_lock() {
             self.whine += (m.whine - self.whine) * 0.5;
             self.lost = m.lost;
             self.walking = m.walking;
-            std::mem::take(&mut m.hits)
-        } else {
-            Vec::new()
-        };
-        for h in hits {
+            std::mem::swap(&mut m.hits, &mut self.inbox);
+        }
+        let mut hits = std::mem::take(&mut self.inbox);
+        for h in hits.drain(..) {
             self.strike(h);
         }
+        self.inbox = hits;
         let dt = 1.0 / rate.max(1.0) as f32;
         let ch = channels.max(1);
         // the band an optical track carries: one-pole highpass at ~90 Hz, two-pole lowpass at ~6 kHz
