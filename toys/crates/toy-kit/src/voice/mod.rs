@@ -7,6 +7,7 @@
 use std::f32::consts::{PI, TAU};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+pub mod analog;
 pub mod fm;
 pub mod media;
 pub mod music;

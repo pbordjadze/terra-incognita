@@ -39,6 +39,13 @@ too pure, too perfect" (of MUSIC V in the 1970s). Our reading, from MUSIC's gene
 a fetched page: the unit generators (`Osc` reading a stored function `Table` without interpolation, an
 oscillator run once as an envelope, `Rand`'s random values joined by lines) and the tables' length.
 
+### The voltage-controlled modular (`toy_kit::voice::analog`)
+
+Attested: the Image Processor was designed module by module from the Moog (Sandin, Eigenwelt); its
+performances had Bob Snyder on a "sound keyboard" and, in 1976, "an analog EMU synthesizer". Our
+reading: the modules' circuits (a polyBLEP oscillator, a four-pole ladder with tanh stages, a
+sample-and-hold of uniform noise).
+
 ## The toys
 
 | Toy | Style | The style's sound | Voice |
@@ -46,3 +53,4 @@ oscillator run once as an envelope, `Rand`'s random values joined by lines) and 
 | Murmuration | Kawaguchi, Growth (1983) | silent ("Color/Silent", SIGGRAPH archive) | its year's instrument: six-operator FM |
 | Throats | Whitney, Permutations (1968) | optical sound, a musician (Balachandra), instrument unknown | the Whitneys' pendulum sound (1943–44), on `voice::optical` |
 | Magnet Marsh | Sinden, Force, Mass and Motion (1965) | none found | its lab's computer music: MUSIC's unit generators, on `voice::music` |
+| The Delta | Sandin, the Image Processor (1973) | performed live beside a synthesizer (Snyder; EMU in 1976) | a Moog-style modular patch, on `voice::analog` |
