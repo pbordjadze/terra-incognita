@@ -1,6 +1,6 @@
 {
  "_": "Climbing out by hand: the fireflies' light and card touched, then inside the toy two fingers pinched together hard, past the toy's whole Earth: the toy shrinks back into its card over Terra's Earth, no mark needed.",
- "seconds": 11,
+ "seconds": 14.2,
  "fps": 20,
  "events": [
   {
@@ -9,10 +9,18 @@
   },
   {
    "t": 2.6,
+   "tap": "fireflies"
+  },
+  {
+   "t": 4.2,
+   "tap": "fireflies"
+  },
+  {
+   "t": 5.8,
    "tap": "card"
   },
   {
-   "t": 5.5,
+   "t": 8.7,
    "pinch": [
     [
      110,
@@ -29,23 +37,23 @@
  ],
  "shots": [
   {
-   "t": 2.2,
+   "t": 5.4,
    "name": "card"
   },
   {
-   "t": 4.8,
+   "t": 8.0,
    "name": "inside"
   },
   {
-   "t": 6.0,
+   "t": 9.2,
    "name": "pinched"
   },
   {
-   "t": 6.5,
+   "t": 9.7,
    "name": "going-down"
   },
   {
-   "t": 10.5,
+   "t": 13.7,
    "name": "back"
   }
  ]

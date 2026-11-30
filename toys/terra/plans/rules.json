@@ -5,7 +5,7 @@
   2532
  ],
  "ppp": 3,
- "seconds": 13,
+ "seconds": 14.6,
  "fps": 20,
  "events": [
   {
@@ -14,14 +14,18 @@
   },
   {
    "t": 2.1,
+   "tap": "murmuration"
+  },
+  {
+   "t": 3.7,
    "tap": "card"
   },
   {
-   "t": 9.0,
+   "t": 10.6,
    "tap": "rules"
   },
   {
-   "t": 11.5,
+   "t": 13.1,
    "tap": [
     195.0,
     253.2
@@ -35,19 +39,19 @@
    "name": "earth-first-launch"
   },
   {
-   "t": 1.8,
+   "t": 3.4,
    "name": "card"
   },
   {
-   "t": 8.9,
+   "t": 10.5,
    "name": "marks"
   },
   {
-   "t": 9.6,
+   "t": 11.2,
    "name": "rules"
   },
   {
-   "t": 12.6,
+   "t": 14.2,
    "name": "closed"
   }
  ]
