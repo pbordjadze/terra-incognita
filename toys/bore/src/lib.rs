@@ -13,6 +13,9 @@ pub mod view;
 
 use crowd::{Crowd, Stroke};
 use sound::Sound;
+
+/// Days in the moon's month (the drag plucks one string a day).
+const LUNATION: f64 = 29.53;
 use spray::Spray;
 use tide::{age_moon, read_library, slot, Front, Snap, Tide, AGES, YANGUAN};
 use toy_kit::backdrop::BackdropParams;
@@ -330,7 +333,14 @@ impl Toy for Bore {
             Phase::Move => {
                 let w = self.size_pt[0] * 0.72;
                 if let Some(d) = self.drag.as_ref().filter(|d| d.id == e.id) {
+                    let was = self.moon;
                     self.moon = (d.moon0 + (e.x - d.x0) / w).rem_euclid(1.0);
+                    // a string plucked for each day the moon is dragged past, heard at once
+                    let day = |m: f64| (m * LUNATION).floor() as i64;
+                    if day(was) != day(self.moon) {
+                        let spring = (std::f64::consts::TAU * self.moon).cos().abs();
+                        self.sound.day(spring as f32);
+                    }
                 }
             }
             _ => {
