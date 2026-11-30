@@ -7,7 +7,7 @@
 //! square comes round to a drawing already made as the band's did.
 
 use crate::band::{hash, Hand, Ink, Square, N};
-use crate::crowd::{Crowd, Lane, BOARD, DECK, ROWS};
+use crate::crowd::{Crowd, BOARD, DECK, ROWS};
 use crate::figure::{self, aniline as a, Place};
 use crate::view;
 use crate::water::Ground;
@@ -87,7 +87,11 @@ pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>, stage: usize) {
             drains(sq, s);
             rain(sq, s);
         }
-        _ => items(sq, s, stage == 3),
+        2 => items(sq, s, false),
+        _ => {
+            items(sq, s, true);
+            crate::post::post(sq, s);
+        }
     }
 }
 
@@ -135,8 +139,9 @@ fn depths(s: &Scene, depth: &mut Vec<f32>, top: usize) {
         if dy <= 0.5 {
             continue;
         }
-        for x in 0..N {
-            let px = view::slide_of([x as f32 + 0.5, 0.0])[0] - view::VX;
+        // the surface is found every other texel along the row (it changes slowly), the margin's wobble at each
+        for x in (0..N).step_by(2) {
+            let px = view::slide_of([x as f32 + 1.0, 0.0])[0] - view::VX;
             let z0 = f * eye / dy;
             let d = if z0 > front {
                 // on the wall: how far the water stands above this point of it
@@ -144,7 +149,7 @@ fn depths(s: &Scene, depth: &mut Vec<f32>, top: usize) {
                 s.ground.depth(px * front / f, front - 0.5) - up * 100.0
             } else {
                 let mut hs = s.ground.depth(px * z0 / f, z0) / 100.0;
-                for _ in 0..3 {
+                for _ in 0..2 {
                     let z = f * (eye - hs) / dy;
                     hs = s.ground.depth(px * z / f, z.min(61.5)) / 100.0;
                 }
@@ -153,6 +158,7 @@ fn depths(s: &Scene, depth: &mut Vec<f32>, top: usize) {
             // the hand's wobble on the margin: its own for each drawing of the cycle
             let wob = (hash(cyc * 7919 + (x as u32 >> 3), y as u32 >> 2) - 0.5) * 0.5;
             depth[y * N + x] = d.max(0.0) + wob;
+            depth[y * N + x + 1] = d.max(0.0) + wob;
         }
     }
 }
@@ -476,6 +482,8 @@ fn person(sq: &mut Square, s: &Scene, k: usize) {
                 ..place
             };
             sq.ghost = 0.55 * (hs / 0.08).min(1.0);
+            // the reflection begins at the surface: what is under the water reflects nothing
+            sq.clip[0] = base - hs * scale;
             figure::person(
                 sq,
                 &p.look,
@@ -484,7 +492,12 @@ fn person(sq: &mut Square, s: &Scene, k: usize) {
                 (p.tilt * place.facing, p.inside_out),
             );
             sq.ghost = 0.0;
+            sq.clip[0] = f32::MIN;
         }
+    }
+    // a wader is drawn only above the waterline: the legs below it are lost in the water already painted
+    if place.water > 0.01 {
+        sq.clip[1] = at[1] - place.water * scale;
     }
     figure::person(
         sq,
@@ -493,6 +506,7 @@ fn person(sq: &mut Square, s: &Scene, k: usize) {
         kf,
         (p.tilt * place.facing, p.inside_out),
     );
+    sq.clip[1] = f32::MAX;
     if p.crew.is_some_and(|c| c.1) && p.crew.is_some_and(|c| c.0 == 0) {
         // the board the crew carries between them, by its ends at their hands
         let y = 0.95 * p.look.height / 1.7;
@@ -508,9 +522,6 @@ fn person(sq: &mut Square, s: &Scene, k: usize) {
     }
     let kf2 = (s.frame % RIPPLES) + k as u32 * 3;
     figure::wade_over(sq, &place, 0.32 * p.look.height / 1.7, kf2);
-    if p.lane != Lane::Ground {
-        let _ = DECK;
-    }
 }
 
 fn pigeon(sq: &mut Square, s: &Scene, k: usize) {

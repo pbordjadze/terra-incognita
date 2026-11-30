@@ -146,9 +146,9 @@ impl Crowd {
         for (x, z, lane, dir, feet) in [
             (-2.4, ROWS[0], Lane::Boards(0), 1.0, Feet::Shoes),
             (-0.6, ROWS[0], Lane::Boards(0), 1.0, Feet::Shoes),
-            (2.6, ROWS[0], Lane::Boards(0), -1.0, Feet::Covers),
-            (-3.0, 17.0, Lane::Ground, 1.0, Feet::Covers),
-            (5.0, 26.0, Lane::Ground, -1.0, Feet::Wellies),
+            (1.4, ROWS[0], Lane::Boards(0), 1.0, Feet::Covers),
+            (3.0, 17.0, Lane::Ground, -1.0, Feet::Covers),
+            (-5.0, 26.0, Lane::Ground, 1.0, Feet::Wellies),
         ] {
             let look = c.look(feet);
             c.people
@@ -353,7 +353,8 @@ impl Crowd {
                 zs[(self.hand.f() * zs.len() as f32) as usize % zs.len()],
             )
         };
-        let dir = if self.hand.f() < 0.5 { 1.0 } else { -1.0 };
+        // one way along each lane, in file (as on the passerelle): no one meets anyone head on
+        let dir = lane_dir(z, lane);
         let (l, r) = edges(z);
         let x = if dir > 0.0 { l - 0.6 } else { r + 0.6 };
         let depth = if lane == Lane::Ground {
@@ -436,6 +437,21 @@ impl Crowd {
         self.boards
             .iter()
             .any(|b| b.row == row && (x - b.x - BOARD * 0.5).abs() <= BOARD * 0.5 + 0.3)
+    }
+}
+
+/// The way a lane runs: the near boards to the right, the far ones to the left, the wading lanes by turns.
+fn lane_dir(z: f32, lane: Lane) -> f32 {
+    match lane {
+        Lane::Boards(0) => 1.0,
+        Lane::Boards(_) => -1.0,
+        Lane::Ground => {
+            if (z.round() as i32).rem_euclid(2) == 0 {
+                1.0
+            } else {
+                -1.0
+            }
+        }
     }
 }
 

@@ -721,36 +721,47 @@ fn umbrella(
     );
 }
 
-/// The water over a figure's feet: the aniline water washed over its legs to the surface, and the ring the
-/// legs make in it, in ink.
+/// The ring a wader's legs make where they cut the water: the front of it ruled in ink, and under it a
+/// line scraped clear of the gelatine where the lamps catch the swell (the legs below it are not drawn).
 pub fn wade_over(sq: &mut Square, place: &Place, half_width: f32, k: u32) {
     if place.water <= 0.01 {
         return;
     }
     let s = place.scale;
     let y = place.at[1] - place.water * s;
-    let x0 = place.at[0] - half_width * s;
-    let x1 = place.at[0] + half_width * s;
-    let poly = [
-        [x0, y],
-        [x1, y],
-        [x1, place.at[1] + 2.0],
-        [x0, place.at[1] + 2.0],
-    ];
-    let mut wi = Ink::new(crate::figure::aniline::WATER, 1.1, 77 + k);
-    wi.angle = 0.0;
-    wi.pool = 0.0;
-    sq.wash(&poly, &wi);
+    let (cx, rx, ry) = (place.at[0], (half_width * 1.35 + 0.06) * s, 0.05 * s + 0.6);
+    let wob = 0.012 * s;
+    let ring = |a: f32, r: f32| {
+        [
+            cx + r * rx * a.cos(),
+            y + r * ry * a.sin() + wob * (a * 3.0 + k as f32).sin(),
+        ]
+    };
+    // the front half of the ring (the half nearer the eye lies below the waterline)
+    let front: Vec<[f32; 2]> = (0..=10)
+        .map(|i| ring(std::f32::consts::PI * i as f32 / 10.0, 1.0))
+        .collect();
     let mut hand = Hand::new(k * 13 + 5);
-    let wob = 0.04 * s;
-    let pts: Vec<[f32; 2]> = (0..7)
+    sq.ink(&front, (0.006 * s).clamp(0.5, 1.0), &mut hand);
+    // a second, wider ring spreading from the legs, broken
+    let outer: Vec<[f32; 2]> = (2..=8)
         .map(|i| {
-            let f = i as f32 / 6.0;
-            [
-                x0 - 0.1 * s + (x1 - x0 + 0.2 * s) * f,
-                y + wob * ((f * 9.0 + k as f32).sin()),
-            ]
+            ring(
+                std::f32::consts::PI * i as f32 / 10.0,
+                1.6 + 0.3 * ((k % 4) as f32 / 4.0),
+            )
         })
         .collect();
-    sq.ink(&pts, 0.9, &mut hand);
+    sq.ink(&outer, (0.004 * s).clamp(0.4, 0.8), &mut hand);
+    // the swell against the legs, scraped clear
+    let h = (0.012 * s).clamp(0.6, 1.6);
+    sq.clear_poly(
+        &[
+            [cx - rx * 0.8, y + 0.5],
+            [cx + rx * 0.8, y + 0.5],
+            [cx + rx * 0.7, y + 0.5 + h],
+            [cx - rx * 0.7, y + 0.5 + h],
+        ],
+        0.4,
+    );
 }

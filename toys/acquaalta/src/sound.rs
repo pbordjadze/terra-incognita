@@ -193,8 +193,11 @@ impl Voice {
                 pitch: 150.0,
                 on: true,
             };
+            // the pianist stops for the sirens, unless the storm is blowing: then the tremolo plays on under them
             if let Some(p) = self.piano.as_mut() {
-                p.rest = 4.8 + 1.6 * s.sirens.1 as f64 + 0.6;
+                if !s.cue.held {
+                    p.rest = 4.8 + 1.6 * s.sirens.1 as f64 + 0.6;
+                }
             }
         }
         if s.gates != self.seen.1 {
@@ -211,25 +214,43 @@ impl Voice {
         }
     }
 
-    /// The wind machine: the crank follows the wind at once; the canvas hisses in a band that rises with
-    /// its speed, chopped by the slats as they pass.
+    /// The wind machine: a slatted wooden drum cranked against a sheet of canvas. The crank follows the
+    /// finger at once; each slat drags the canvas in a whoosh, so the sound comes in strokes, faster and
+    /// higher as the drum spins up (a resonant band, the canvas's own note, rising with the speed), and the
+    /// drum's axle knocks once a turn.
     fn wind(&mut self, n: f32) -> f32 {
         let want = self.cue.wind.max(self.cue.push);
         let k = if want > self.crank { 0.0009 } else { 0.00012 };
         self.crank += (want - self.crank) * k;
         let speed = self.crank;
-        self.angle += (0.4 + 3.0 * speed) * 8.0 / self.rate; // eight slats a turn
-        let slat = 0.55 + 0.45 * (self.angle * std::f32::consts::TAU).sin().abs().powf(0.6);
-        // a band-pass whose centre follows the crank (two one-pole stages, high minus low)
-        let hi = (0.02 + 0.12 * speed).min(0.4);
-        let lo = (0.004 + 0.03 * speed).min(0.2);
-        self.wf[0] += hi * (n - self.wf[0]);
-        self.wf[1] += hi * (self.wf[0] - self.wf[1]);
-        self.wf[2] += lo * (self.wf[1] - self.wf[2]);
-        let band = self.wf[1] - self.wf[2];
-        // the canvas's whine at high speed
-        self.wf[3] += 0.3 * (band - self.wf[3]);
-        band * slat * speed * 2.6 + self.wf[3] * speed * speed * 0.6
+        let turns = (0.3 + 2.6 * speed) / self.rate; // turns a sample
+        let before = self.angle;
+        self.angle += turns * 8.0; // eight slats a turn
+                                   // a slat's stroke: a quick swell as it bites the canvas, a longer fall as it lets go
+        let ph = self.angle.fract();
+        let stroke = if ph < 0.25 {
+            ph / 0.25
+        } else {
+            ((1.0 - ph) / 0.75).powf(1.6)
+        };
+        let slat = 0.15 + 0.85 * stroke;
+        // the canvas's note: a resonant band (a state-variable filter) from about 300 Hz to 1.5 kHz
+        let fc = 280.0 + 1250.0 * speed * (0.92 + 0.08 * stroke);
+        let f = 2.0 * (std::f32::consts::PI * fc / self.rate).sin();
+        let q = 0.32;
+        let high = n - self.wf[0] - q * self.wf[1];
+        self.wf[1] += f * high;
+        self.wf[0] += f * self.wf[1];
+        let band = self.wf[1].clamp(-4.0, 4.0);
+        // the axle's knock, once a turn (a low, damped wooden note)
+        if (self.angle / 8.0).floor() > (before / 8.0).floor() {
+            self.wf[2] = 1.0;
+        }
+        self.wf[2] *= 0.9985;
+        self.wf[3] =
+            (self.wf[3] + 2.0 * std::f32::consts::PI * 95.0 / self.rate) % std::f32::consts::TAU;
+        let knock = self.wf[2] * self.wf[2] * self.wf[3].sin() * 0.25 * speed;
+        band * slat * speed * 0.9 + knock
     }
 
     /// The disc siren: a pulse of air each time a hole passes the jet, a buzzy, hollow tone, with the
@@ -324,6 +345,10 @@ impl Voice {
         };
         if let Some(p) = self.piano.as_mut() {
             p.mood = mood;
+            // a held finger brings the pianist back in at once, if the sirens had stopped him
+            if self.cue.held && p.rest > 0.25 {
+                p.rest = 0.25;
+            }
         }
     }
 }

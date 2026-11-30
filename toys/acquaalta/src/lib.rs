@@ -14,6 +14,7 @@ pub mod crowd;
 pub mod figure;
 pub mod piano;
 pub mod pigeon;
+pub mod post;
 pub mod project;
 pub mod scene;
 pub mod sound;

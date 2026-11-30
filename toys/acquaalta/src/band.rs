@@ -25,6 +25,8 @@ pub struct Square {
     pub ghost: f32,
     /// the texels that are open water (a reflection goes only there)
     pub wet: Vec<bool>,
+    /// only the rows between these are drawn (a wader above its waterline, its reflection below it)
+    pub clip: [f32; 2],
 }
 
 /// A small hash to 0..1.
@@ -122,6 +124,7 @@ impl Square {
             streak,
             ghost: 0.0,
             wet: vec![false; N * N],
+            clip: [f32::MIN, f32::MAX],
         }
     }
 
@@ -200,8 +203,7 @@ impl Square {
             y0 = y0.min(p[1]);
             y1 = y1.max(p[1]);
         }
-        let ya = (y0.floor().max(0.0)) as usize;
-        let yb = (y1.ceil().min(N as f32)) as usize;
+        let (ya, yb) = self.rows(y0, y1);
         let mut row = vec![0.0f32; N];
         let mut xs: Vec<f32> = Vec::with_capacity(8);
         for y in ya..yb {
@@ -278,8 +280,7 @@ impl Square {
         let r = w * 0.5;
         let x0 = (a[0].min(b[0]) - r - 1.0).floor().max(0.0) as usize;
         let x1 = (a[0].max(b[0]) + r + 1.0).ceil().clamp(0.0, N as f32) as usize;
-        let y0 = (a[1].min(b[1]) - r - 1.0).floor().max(0.0) as usize;
-        let y1 = (a[1].max(b[1]) + r + 1.0).ceil().clamp(0.0, N as f32) as usize;
+        let (y0, y1) = self.rows(a[1].min(b[1]) - r - 1.0, a[1].max(b[1]) + r + 1.0);
         let d = [b[0] - a[0], b[1] - a[1]];
         let len2 = (d[0] * d[0] + d[1] * d[1]).max(1e-6);
         for y in y0..y1 {
@@ -301,12 +302,18 @@ impl Square {
         }
     }
 
+    /// The rows from `y0` to `y1` that lie on the square and inside the clip.
+    fn rows(&self, y0: f32, y1: f32) -> (usize, usize) {
+        let a = y0.max(self.clip[0]).floor().clamp(0.0, N as f32) as usize;
+        let b = y1.min(self.clip[1]).ceil().clamp(0.0, N as f32) as usize;
+        (a, b.max(a))
+    }
+
     /// A soft round dab of colour (a drop of ink, a light's glint), coverage falling off to its edge.
     pub fn dab(&mut self, c: [f32; 2], r: f32, ink: &Ink) {
         let x0 = (c[0] - r - 1.0).floor().max(0.0) as usize;
         let x1 = (c[0] + r + 1.0).ceil().clamp(0.0, N as f32) as usize;
-        let y0 = (c[1] - r - 1.0).floor().max(0.0) as usize;
-        let y1 = (c[1] + r + 1.0).ceil().clamp(0.0, N as f32) as usize;
+        let (y0, y1) = self.rows(c[1] - r - 1.0, c[1] + r + 1.0);
         for y in y0..y1 {
             for x in x0..x1 {
                 let dx = x as f32 + 0.5 - c[0];
