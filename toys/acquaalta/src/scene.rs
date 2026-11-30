@@ -62,12 +62,35 @@ pub struct Scene<'a> {
     pub frame: u32,
 }
 
-/// Paints the whole square.
-pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>) {
-    sq.clear();
-    water(sq, s, depth);
-    drains(sq, s);
-    // boards and people, far to near
+/// The square is painted in `STAGES` slices, one an update between two turns of the band, so no one frame
+/// carries the whole drawing: the water's upper half, its lower half with the ripples, margin and drains, the
+/// far figures, the near ones (`NEAR` m and closer, few but large).
+pub const STAGES: usize = 4;
+const NEAR: f32 = 9.5;
+
+/// Paints slice `stage` of the square.
+pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>, stage: usize) {
+    let top = view::texel([0.0, view::foot()])[1].max(0.0) as usize;
+    let mid = (top + N) / 2;
+    match stage {
+        0 => {
+            sq.clear();
+            depths(s, depth, top);
+            wash(sq, s, depth, top..mid);
+        }
+        1 => {
+            wash(sq, s, depth, mid..N);
+            let cyc = s.frame % RIPPLES;
+            ripples(sq, s, depth, top, cyc);
+            margin(sq, depth, top, cyc);
+            drains(sq, s);
+        }
+        _ => items(sq, s, stage == 3),
+    }
+}
+
+/// The boards, people and pigeons, far to near: those beyond `NEAR`, or those within it.
+fn items(sq: &mut Square, s: &Scene, near: bool) {
     let mut order: Vec<(f32, Item)> = Vec::new();
     for (k, p) in s.crowd.people.iter().enumerate() {
         order.push((p.z, Item::Person(k)));
@@ -78,6 +101,7 @@ pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>) {
     for (k, g) in s.crowd.pigeons.iter().enumerate() {
         order.push((g.z, Item::Pigeon(k)));
     }
+    order.retain(|o| (o.0 <= NEAR) == near);
     order.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
     for (_, item) in order {
         match item {
@@ -94,14 +118,11 @@ enum Item {
     Pigeon(usize),
 }
 
-/// The water: the depth under every texel of the ground, then the wash, the reflections, the ripples and
-/// the margin.
-fn water(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>) {
+/// The depth of the water under every texel of the ground.
+fn depths(s: &Scene, depth: &mut Vec<f32>, top: usize) {
     depth.clear();
     depth.resize(N * N, 0.0);
-    let top = view::texel([0.0, view::foot()])[1].max(0.0) as usize;
     let cyc = s.frame % RIPPLES;
-    let foot = view::foot();
     for y in top..N {
         for x in 0..N {
             let t = [x as f32 + 0.5, y as f32 + 0.5];
@@ -112,11 +133,23 @@ fn water(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>) {
             }
         }
     }
+}
+
+/// The water's wash over rows `rows`: an aniline blue laid in horizontal strokes, the lit Basilica and the
+/// lamps mirrored in it, each stroke shifted by the hand (and by the wind); the shift wanders smoothly down
+/// the rows, so a reflection wavers rather than stepping.
+fn wash(sq: &mut Square, s: &Scene, depth: &[f32], rows: std::ops::Range<usize>) {
+    let cyc = s.frame % RIPPLES;
+    let foot = view::foot();
     let wind = s.wind;
-    for y in top..N {
+    for y in rows {
         let row_seed = cyc * 131 + (y as u32) / 3;
-        // ripples: each row band shifted as one stroke, by the drawing's own hand
-        let shift = (hash(row_seed, 1) - 0.5) * (6.0 + 22.0 * wind);
+        let band = y as f32 / 5.0;
+        let (b0, f) = (band.floor() as u32, band.fract());
+        let f = f * f * (3.0 - 2.0 * f);
+        let wave = |b: u32| hash(cyc * 131 + b, 1) - 0.5;
+        let shift = (wave(b0) * (1.0 - f) + wave(b0 + 1) * f) * (6.0 + 22.0 * wind)
+            + (hash(row_seed, 2) - 0.5) * (1.0 + 4.0 * wind);
         let sy = view::slide_of([0.0, y as f32 + 0.5])[1];
         let fresnel = (1.0 - (sy - foot) / 900.0).clamp(0.25, 1.0);
         for x in 0..N {
@@ -140,8 +173,6 @@ fn water(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>) {
             sq.cov[i] = cover;
         }
     }
-    ripples(sq, s, depth, top, cyc);
-    margin(sq, depth, top, cyc);
 }
 
 /// The ripples ruled in ink across the water, closer and more broken in the wind; between them a stroke
@@ -308,6 +339,9 @@ fn board(sq: &mut Square, s: &Scene, k: usize) {
     }
     let mut wood = Ink::new(a::BROWN, 0.9, 200 + k as u32);
     wood.angle = 0.0;
+    // the gelatine scraped clean under the plank first, so the water painted behind it doesn't show through
+    sq.clear_poly(&top, 1.0);
+    sq.clear_poly(&face, 1.0);
     sq.wash(&top, &wood);
     let mut side = wood;
     side.strength = 1.6;

@@ -52,6 +52,10 @@ pub struct Acqua {
     rgba: Vec<u8>,
     /// the square before, and which band frame each slot holds on the GPU
     prev: Vec<u8>,
+    /// the square being painted, in slices (`stage` the next), and whether to print their cost
+    next: Vec<u8>,
+    stage: usize,
+    timing: bool,
     held: [u32; 2],
     projector: Projector,
     /// which band slot is newest, and the band's frame count and when it last turned
@@ -70,21 +74,46 @@ pub struct Acqua {
 }
 
 impl Acqua {
-    /// Paints the next square of the band from the scene as it is now.
+    /// Paints the next slice of the coming square (`scene::STAGES` of them, then its finish); false once
+    /// the square is ready.
+    fn step(&mut self) -> bool {
+        if self.stage > scene::STAGES {
+            return false;
+        }
+        let next = self.frame.wrapping_add(1);
+        let t0 = toy_kit::wall_clock();
+        if self.stage < scene::STAGES {
+            let scene = Scene {
+                ground: &self.ground,
+                crowd: &self.crowd,
+                decor: &self.decor,
+                wind: self.wind as f32,
+                drains: self.on[1],
+                frame: next,
+            };
+            scene::paint(&mut self.square, &scene, &mut self.depth, self.stage);
+        } else {
+            self.square.finish(next, &mut self.next);
+        }
+        if self.timing {
+            eprintln!(
+                "stage {} {:.1} ms",
+                self.stage,
+                (toy_kit::wall_clock() - t0) * 1e3
+            );
+        }
+        self.stage += 1;
+        true
+    }
+
+    /// The drum turns to the next square: whatever of it is still unpainted is painted now.
     fn turn(&mut self) {
+        while self.step() {}
         self.frame = self.frame.wrapping_add(1);
-        let scene = Scene {
-            ground: &self.ground,
-            crowd: &self.crowd,
-            decor: &self.decor,
-            wind: self.wind as f32,
-            drains: self.on[1],
-            frame: self.frame,
-        };
-        scene::paint(&mut self.square, &scene, &mut self.depth);
         std::mem::swap(&mut self.prev, &mut self.rgba);
-        self.square.finish(self.frame, &mut self.rgba);
+        std::mem::swap(&mut self.rgba, &mut self.next);
         self.slot = 1 - self.slot;
+        self.stage = 0;
     }
 
     fn cue(&self) -> Cue {
@@ -120,6 +149,9 @@ impl Toy for Acqua {
             depth: Vec::new(),
             rgba: vec![0; band::N * band::N * 4],
             prev: vec![0; band::N * band::N * 4],
+            next: vec![0; band::N * band::N * 4],
+            stage: 0,
+            timing: std::env::var("ACQUA_TIME").is_ok(),
             held: [u32::MAX; 2],
             projector,
             slot: 0,
@@ -228,6 +260,8 @@ impl Toy for Acqua {
         if t - self.turned >= 1.0 / hz {
             self.turned = t - (t - self.turned) % (1.0 / hz);
             self.turn();
+        } else {
+            self.step();
         }
     }
 

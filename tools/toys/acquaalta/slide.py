@@ -624,7 +624,9 @@ def pavement(g: Glass) -> None:
         )
         / 255.0
     )
-    g.lighten(soften * np.clip(depth / 250.0, 0.2, 1.0), 0.5)
+    # strongest in the middle distance: near the foot of the glass a strip would read as a bar across it
+    near = np.clip(1.7 - depth / 450.0, 0.0, 1.0)
+    g.lighten(soften * np.clip(depth / 250.0, 0.2, 1.0) * near, 0.5)
     flags = noise((H, W), 10.0, 302) * noise((H, W), 3.0, 306)
     g.glaze(below * np.clip((flags - 0.3) * 3, 0, 1), UMBER, 0.25, 303, pool=0.0)
     glint = np.zeros((H, W), dtype=np.float32)
