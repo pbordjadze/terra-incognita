@@ -16,6 +16,8 @@ pub const EDGE: f32 = 0.02;
 /// How fast a streak travels across the picture, as a multiple of the real wind: a time-lapse.
 pub const LAPSE: f32 = 160.0;
 const STREAKS: usize = 54;
+/// The most breaths in the air at once.
+const MAX_PUFFS: usize = 24;
 
 /// Where things are on the screen: Masis' summit `x_m` px from the left, `spx` px a km across, heights
 /// `vex` times taller than they are wide (as a long lens and the eye make Ararat from Yerevan), the plain
@@ -193,8 +195,9 @@ impl Cel {
             q.s += ds * (q.age / 1.5).min(1.0);
         }
         self.puffs.retain(|p| p.age < 4.0);
-        if self.puffs.len() > 24 {
-            self.puffs.remove(0);
+        // the oldest go, however many came since the last frame
+        if self.puffs.len() > MAX_PUFFS {
+            self.puffs.drain(..self.puffs.len() - MAX_PUFFS);
         }
     }
 
