@@ -23,7 +23,7 @@ const STRIPE_LONG: f32 = 6.0;
 /// A walker's height (m).
 const TALL: f32 = 1.65;
 /// A crosser's trail, and the reader's, in pen widths.
-const TRAIL_WIDE: f32 = 2.4;
+const TRAIL_WIDE: f32 = 1.6;
 const YOURS_WIDE: f32 = 4.5;
 /// How much bigger the lamps are drawn than they are, and the least they measure (points).
 const LAMP_BIG: f32 = 1.8;

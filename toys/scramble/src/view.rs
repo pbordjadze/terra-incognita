@@ -47,8 +47,8 @@ const AWAY: f32 = 35.0;
 const HIGH: f32 = 85.0;
 /// How much of the screen's width the crossing's painted crosswalks take, and where (as a part of the
 /// screen's height) their middle sits.
-const FILL: f32 = 0.95;
-const LOW: f32 = 0.55;
+const FILL: f32 = 0.88;
+const LOW: f32 = 0.57;
 
 impl View {
     /// The camera over the corner, looking at the crossing's middle, the painted crosswalks (their whole
