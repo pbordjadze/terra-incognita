@@ -1,5 +1,5 @@
-//! Dark Sky (a working title): Flagstaff, Arizona, at night, from a rise southwest of town, the San Francisco
-//! Peaks to the north-northeast and the summer Milky Way standing over them. Flagstaff has limited its outdoor
+//! Dark Sky (a working title): Flagstaff, Arizona, on a summer night, from the fire lookout on Mount Elden's
+//! summit, looking south-southwest down on the town with the Milky Way's core standing over it. Flagstaff has limited its outdoor
 //! lights since 1958 and was named the world's first International Dark Sky City in 2001: its lamps are
 //! shielded, so they light the ground and not the air, and amber, which the eye's night vision makes less of
 //! when the air scatters it. A finger switches the town's lights, darkens whole streets, bares or shields a
@@ -54,6 +54,9 @@ pub const RULES: [&str; 4] = [
 const BRIGHTEN_S: f32 = 0.5;
 const DARKEN_S: f32 = 4.5;
 const LIT_EYE: f32 = 0.03;
+/// What the whole lit town in view adapts the eye to (cd/m², my reading: the lamps of a town spread below hold
+/// the eye at the low mesopic, a limit near V 5).
+const TOWN_EYE: f32 = 0.012;
 
 pub struct Skyglow {
     cam: Camera,
@@ -177,6 +180,18 @@ impl Skyglow {
             .map(|p| p.level * p.lumens * p.up_share / (p.dist * p.dist).max(1e5))
             .sum();
         target += glare * 0.01 * (1.0 + self.white);
+        // and to the lit town it looks down on: its lamps in view keep the eye from the dark (mesopic) as they
+        // would on the lookout; the brighter the town in view, the less the eye can open
+        let half = self.cam.half_across();
+        let (mut lit, mut all) = (0.0f32, 0.0f32);
+        for p in &self.town.projectors {
+            if camera::wrap(p.az - self.cam.az0).abs() < half {
+                let w = p.lumens / (p.dist * p.dist).max(1e6);
+                lit += p.level * w;
+                all += w;
+            }
+        }
+        target += TOWN_EYE * (lit / all.max(1e-9)).powi(2) * (1.0 + self.white);
         if !self.on[3] {
             target = target.max(LIT_EYE);
         }
@@ -326,6 +341,16 @@ impl Toy for Skyglow {
             toy.update(ctx, 0.0, 1.0 / 15.0);
         }
         toy.sky.settle();
+        // the old bare lamps' projectors start one after another as the toy opens, each line drawing its cone
+        for (k, p) in toy
+            .town
+            .projectors
+            .iter_mut()
+            .filter(|p| !p.shield)
+            .enumerate()
+        {
+            p.arc = -0.3 * k as f32;
+        }
         if std::env::var("SKYGLOW_DEBUG").is_ok() {
             toy.debug();
         }
@@ -451,7 +476,7 @@ impl Toy for Skyglow {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let a = touch::town_line(self);
         Some(info::Demo::new(
-            "Town lights scatter in the air. Drag to darken them.",
+            "Lamps throw light into the sky. Drag to darken them.",
             vec![info::Stroke::drag(0.4, 1.6, a[0], a[1])],
         ))
     }
@@ -467,10 +492,10 @@ impl Toy for Skyglow {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The lamps' upward light scatters in the air over Flagstaff, and the glow hides the faint stars and the Milky Way.",
-            "Shielded lamps light only the ground; amber glows less than white; cloud and snow throw it back.",
-            "Put the town out and, as the eyes adapt, the stars return.",
-            "Tap a light, drag along a street, hold to shield a lamp, shake for snow.",
+            "Drag along the town to put its lights out, or back on. Tap one light; hold one to shield it; shake for snow.",
+            "Each bare lamp throws a cone of light up into the air. Shielded, it lights only the ground.",
+            "The air turns that light into a glow that hides the faint stars. White glows more than amber; cloud and snow throw it back.",
+            "In the dark, the eyes adapt and the stars and the Milky Way return.",
         ]))
     }
 

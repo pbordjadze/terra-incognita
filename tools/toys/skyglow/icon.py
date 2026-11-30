@@ -41,13 +41,15 @@ def main() -> None:
     town = np.exp(-((y - 840) / 60.0) ** 2) * 0.18
     img += town[..., None] * amber
     rng = np.random.default_rng(7)
-    for _ in range(60):
-        lx, ly = rng.uniform(60, 980), 840 + rng.normal(0, 14)
+    for _ in range(260):
+        ly = 830 + 190 * rng.uniform(0, 1) ** 1.6
+        lx = rng.uniform(-200, 1224) * (0.35 + (ly - 830) / 190) + 512 * (0.65 - (ly - 830) / 190)
         img += (np.exp(-((x - lx) ** 2 + (y - ly) ** 2) / 18.0) * 0.9)[..., None] * amber
     for _ in range(70):
         sx, sy = rng.uniform(0, N), rng.uniform(0, 760)
         img += (np.exp(-((x - sx) ** 2 + (y - sy) ** 2) / rng.uniform(3, 9)) * rng.uniform(0.3, 0.8))[..., None]
-    img[y > 860] *= 0.0
+    # the ground under the town, dark, lit only by its lamps
+    img[y > 845] *= 0.35
     # the lamp itself
     img += (np.exp(-((x - 300) ** 2 + (y - 820) ** 2) / 60.0) * 2.0)[..., None] * np.array([1.0, 0.85, 0.6])
     out = ROOT / 'toys' / 'skyglow' / 'icon.png'

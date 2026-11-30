@@ -6,8 +6,8 @@
 /// The natural sky at the zenith on a clear moonless night, from 2,600 m (airglow, zodiacal light and the
 /// unresolved stars: Crumey takes 21.83 mag/arcsec² as "a truly dark sky").
 pub const NATURAL_ZENITH: f32 = 2.0e-4;
-/// The observer's field factor (Crumey's F; 2 is his "notional" typical observer).
-const FIELD_F: f32 = 2.0;
+/// The observer's field factor (Crumey's F: 1 is an experienced observer at a dark site, 2 his "notional" typical one).
+const FIELD_F: f32 = 1.0;
 /// Extinction at Flagstaff's height, V magnitudes an airmass (a dry site at 2,100 to 2,600 m; my reading).
 pub const EXTINCTION: f32 = 0.17;
 
@@ -107,10 +107,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_dark_sky_shows_sixth_magnitude_and_a_city_sky_fourth() {
-        // Crumey: 21.83 mag/arcsec² gives 6.93 - 2.5 log F, about 6.2 for F = 2
-        assert!((limiting_magnitude(21.83) - 6.18).abs() < 0.05);
-        assert!(limiting_magnitude(18.0) < 5.0);
+    fn a_dark_sky_shows_seventh_magnitude_and_a_bright_sky_less() {
+        // Crumey: 21.83 mag/arcsec² gives 6.93 - 2.5 log F, 6.93 for F = 1
+        assert!((limiting_magnitude(21.83) - 6.93).abs() < 0.05);
+        assert!(limiting_magnitude(18.0) < 6.0);
         assert!(limiting_magnitude(18.0) > limiting_magnitude(16.0));
         assert!((mu(lum(20.5)) - 20.5).abs() < 1e-3);
     }
@@ -121,7 +121,7 @@ mod tests {
         // threshold is a contrast of a few per cent, so the band goes only under a bright sky)
         let band = lum(21.2);
         assert!(band > glow_threshold(21.8));
-        assert!(band < glow_threshold(17.0));
+        assert!(band < glow_threshold(16.0));
         assert!(glow_threshold(18.5) / lum(18.5) < glow_threshold(21.8) / lum(21.8));
     }
 

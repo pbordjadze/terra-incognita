@@ -1,8 +1,8 @@
-//! Where things are on the glass. The eye stands on the rise southwest of Flagstaff and looks north-northeast
+//! Where things are on the glass. The eye stands at the lookout on Mount Elden and looks south-southwest
 //! (`az0`); the picture is cylindrical, azimuth across in equal degrees and altitude up in equal degrees, so a
 //! beam that stands straight up stands straight on the glass and the horizon is a level line. Near the horizon the
 //! degrees are drawn taller: below it `below` times (the town lies in a sliver a few degrees deep, and this opens
-//! it out), and for the first `LOW_DEG` above it `LOW_STRETCH` times (the Peaks stand 3 degrees over it), the way
+//! it out), and for the first `LOW_DEG` above it `LOW_STRETCH` times (the far skyline stands a degree or two over it), the way
 //! a painter lifts a skyline to be seen (SOURCES.md: drawn, not measured).
 //!
 //! The same mapping is in the shaders (`WGSL`), fed by `uniform`.

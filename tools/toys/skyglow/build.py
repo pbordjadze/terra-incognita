@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Skyglow's data: Flagstaff, Arizona, seen from the south, the eye raised over the pines seven kilometres south
-of downtown and looking north over the whole town to the San Francisco Peaks, with the sky over them. (No hill
-south of town stands that high: the ground there is a plateau within some 60 m of the town's. The eye is lifted
-so the town spreads below it, as from a rise; the directions it sees are true from that point.)
+"""Skyglow's data: Flagstaff, Arizona, from the fire lookout on the summit of Mount Elden (2,830 m, some 700 m
+over the town), looking south-southwest down over the whole town on a summer night near new moon, with the
+Milky Way's bright core standing over it.
 
     python3 tools/toys/skyglow/build.py [--cache <dir>]
 
@@ -27,8 +26,9 @@ sky.png, RGB8: the Milky Way's light, without the bright stars, in right ascensi
 skyglow.json:
   view     the eye: lon, lat, its height (m), the camera's azimuth az0 (degrees east of north)
   sky      the sky's clock: the local sidereal time (hours) the toy opens at, the latitude
-  stars    the Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991, through NASA HEASARC's
-           heasarc_bsc5p table), every star north of DEC_MIN to V 6.5: [RA deg, Dec deg, V, B-V]
+  stars    the Hipparcos Catalogue (ESA 1997, through NASA HEASARC's heasarc_hipparcos table, complete to about
+           V 7.3), every star north of DEC_MIN to V STAR_LIMIT, the faintest a dark-adapted eye at a dark site
+           makes out: [RA deg, Dec deg, V, B-V]
   lamps    the town's lights, in metres from the eye (x east, y north, z up): [x, y, z, kind, group, seen]
            kind 0 a street light (along OpenStreetMap's roads, by class), 1 a mapped street lamp, 2 a window (a
            building's centre), 3 a floodlight on a sports pitch, 4 a parking-lot light (a shop's or works'
@@ -54,10 +54,10 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'toys' / 'skyglow' / 'data'
 
-# the point south of town the eye stands over, on the line from Humphreys Peak through downtown, and how high
-EYE_AT = (-111.648, 35.130)
-RAISE = 450.0
-AZ0 = 2.0
+# Mount Elden's summit, where its fire lookout stands, the eye at the lookout's cab, and the way it looks
+EYE_AT = (-111.5975, 35.2410)
+RAISE = 12.0
+AZ0 = 205.0
 AZ_HALF = 50.0
 ALT_TOP, ALT_BOTTOM = 16.0, -44.0
 LAND_W, LAND_H = 1000, 600
@@ -65,12 +65,13 @@ MAX_KM = 60.0
 R_EARTH = 6371000.0
 REFRACTION = 0.13
 
-DEC_MIN = -50.0
+DEC_MIN = -75.0
 SKY_W, SKY_H = 2048, 800
 LOG_LO, LOG_HI = -3.4, -0.2
 
-# the night the toy opens on: 2026-03-16 at midnight MST (UTC-7), the winter Milky Way low along the north over the Peaks
-NIGHT_UTC = (2026, 3, 16, 7, 0)
+# the night the toy opens on: 2026-07-14 at midnight MST (UTC-7), near new moon, the Milky Way's core low in the
+# south-southwest over the town and the band climbing from it
+NIGHT_UTC = (2026, 7, 14, 7, 0)
 
 GROUP_M = 800.0
 TOWN_TOP_M = 2350.0
@@ -79,7 +80,8 @@ REACH_M = 15000.0
 TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 Z = 12
 DEM_BOX = (-111.86, 35.04, -111.36, 35.46)  # west, south, east, north
-BSC = 'https://heasarc.gsfc.nasa.gov/FTP/heasarc/dbase/tdat_files/heasarc_bsc5p.tdat.gz'
+HIP = 'https://heasarc.gsfc.nasa.gov/FTP/heasarc/dbase/tdat_files/heasarc_hipparcos.tdat.gz'
+STAR_LIMIT = 7.2
 MW = 'https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/milkyway_2020_4k.exr'
 OVERPASS = 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 OSM_BOX = (35.10, -111.76, 35.29, -111.50)  # south, west, north, east
@@ -346,7 +348,7 @@ def roads_json(dem: Dem, frame: Frame, eye_z: float, mains: list) -> list:
 # --- the sky ---------------------------------------------------------------------------------------------------
 
 def stars(cache: Path) -> list:
-    text = gzip.decompress(fetch(BSC, cache)).decode('latin-1')
+    text = gzip.decompress(fetch(HIP, cache)).decode('latin-1')
     fields = next(ln for ln in text.splitlines() if ln.startswith('line[1]')).split('=')[1].split()
     ra, dec, vmag, bv = (fields.index(k) for k in ('ra', 'dec', 'vmag', 'bv_color'))
     out = []
@@ -358,7 +360,7 @@ def stars(cache: Path) -> list:
         except ValueError:
             continue
         b = float(f[bv]) if f[bv].strip() else 0.6
-        if d >= DEC_MIN and v <= 6.5:
+        if d >= DEC_MIN and v <= STAR_LIMIT:
             out.append([round(r, 4), round(d, 4), round(v, 2), round(b, 2)])
     out.sort(key=lambda s: s[2])
     return out

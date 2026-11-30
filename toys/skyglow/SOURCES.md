@@ -9,8 +9,13 @@ the stars, the town's lamps and main roads), `data/land.png` (the ground as seen
 
 - **Flagstaff, Arizona.** Its first lighting ordinance, of April 15, 1958 (Ordinance 400), banned advertising
   searchlights, asked for by Lowell Observatory; a 1972 ordinance began asking for shielded fixtures; and on
-  October 24, 2001 it was named the world's first International Dark Sky City. The San Francisco Peaks stand
-  to the north, and the toy looks north over the town at them.
+  October 24, 2001 it was named the world's first International Dark Sky City.
+- **Where the eye stands:** the fire lookout on the summit of Mount Elden (2,830 m by the elevation tiles), on
+  the town's northeast edge, some 700 m over it; the eye is at the lookout's cab, 12 m over the summit, and
+  looks south-southwest (azimuth 205°) down over the town, 4 to 10 km off. On a summer night the Milky Way's
+  core stands low over the town from there: the picture the toy is about. (An earlier sketch looked north from
+  a rise south of town to the San Francisco Peaks, with the winter Milky Way over them; that sky is the faint
+  part of the band, and no rise south of town stands high enough to see the town spread out.)
 - **The ground:** AWS Terrain Tiles (Terrarium encoding, zoom 12; Mapzen, from SRTM, USGS NED and others),
   ray-cast from the eye through the Earth's curvature and refraction (k = 0.13) to the skyline and to where
   each pixel meets the ground.
@@ -18,10 +23,11 @@ the stars, the town's lamps and main roads), `data/land.png` (the ground as seen
   class (a lamp every so many metres for each class), buildings (windows), sports pitches (floods) and car
   parks (lot lamps); the motorways, trunks and primaries for the cars. Each lamp's height above the ground is
   the terrain's; whether the eye sees it is a line of sight over the terrain.
-- **The stars:** the Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), as HEASARC's
-  `bsc5p` table: positions, V magnitudes and B−V colours, 7,243 stars that rise there. They are placed by the
-  night's sidereal time (Meeus, *Astronomical Algorithms*, ch. 12), midnight of March 16, 2026, MST, when
-  the winter Milky Way stands low over the Peaks, and they turn with the sky in real time.
+- **The stars:** the Hipparcos Catalogue (ESA 1997, SP-1200), as HEASARC's `hipparcos` table: positions, V
+  magnitudes and B−V colours of the 18,757 stars to V 7.2 that rise there (the catalogue is complete to about
+  7.3; a dark-adapted eye at a dark site sees to about 6.5–7). They are placed by the night's sidereal time
+  (Meeus, *Astronomical Algorithms*, ch. 12), midnight of July 14, 2026, MST, near new moon, when the core of
+  the Milky Way stands in the south-southwest over the town, and they turn with the sky in real time.
 - **The Milky Way:** NASA's *Deep Star Maps 2020* (NASA/Goddard Space Flight Center Scientific Visualization
   Studio, SVS 4851; Gaia DR2: ESA/Gaia/DPAC), the 4k celestial map, read from its EXR, softened along right
   ascension near the pole, stored log-encoded.
@@ -42,7 +48,8 @@ the stars, the town's lamps and main roads), `data/land.png` (the ground as seen
 - **What the eye sees.** The faintest star seen against a sky of a given brightness, and the faintest
   extended light, follow Crumey, A. (2014), Human contrast threshold and astronomical visibility, *MNRAS* 442,
   2600–2619: μ = −2.5 log B + 12.58 (B in cd/m²); a naked-eye limit by its piecewise fit with a field factor
-  F = 2. The Milky Way shows only as far as it stands above the large-target threshold of the sky behind it.
+  F = 1 (his experienced observer; 2 is his typical one). The Milky Way shows only as far as it stands above the
+  large-target threshold of the sky behind it.
 - **Amber against white.** Low-pressure sodium (or narrow-band amber LED) makes the least skyglow for its
   lumens, high-pressure sodium about 2.4 times as much, a 4100 K white LED about 6.4 times, mostly because the
   dark-adapted eye is more sensitive to blue (Luginbuhl, C. B. et al. 2014, *Journal of Quantitative
@@ -87,8 +94,11 @@ How the toy does it the long way:
   throw nothing up, and their light reaches the sky only off the ground, as glow.
 - **The room.** The night is the black room. The glow (above) is the room's haze lit by the spill, the stars are
   pinholes behind it, and the Milky Way shows only as far as the eye can make it out through the glow.
-- **What is drawn rather than real:** there is no hill 450 m above the town where the eye stands (the eye is
-  raised so the town spreads below); the band of sky just over the horizon is drawn twice as tall as the rest;
+- **What is drawn rather than real:** the band of sky just over the horizon is drawn twice as tall as the rest,
+  and the ground below it opened out; the eye adapts to the lit town in view as well as to the sky (a town spread
+  below holds the eye near 0.012 cd/m², about a V 5 limit: my reading, not a measurement); the Milky Way's
+  unresolved stars glitter as a grain fixed to the sky, one speck a twelfth of a degree, placed at random, over
+  the map's smooth light;
   six old fixtures in view start unshielded, so the cones show from the start; lumens are estimates by kind;
   the glow is a calibrated model, not a radiative transfer.
 

@@ -129,17 +129,19 @@ pub fn pointer(toy: &mut Skyglow, ctx: &mut Ctx, e: PointerEvent) {
     }
 }
 
-/// A dragging finger at `at` sets every square within reach across, and nearer or farther along that line of
-/// sight within `DEEP` points: a swipe along the town sweeps a band of streets.
+/// A dragging finger at `at` sets every square within reach across, at any distance along that line of sight
+/// (the near ones below the glass's edge too): a swipe along the town sweeps the streets from the eye out.
 fn drag(toy: &mut Skyglow, ctx: &mut Ctx, at: [f32; 2], sets: bool) {
     let mut any = false;
     for i in 0..toy.town.projectors.len() {
-        if let Some(p) = place(toy, i) {
-            let near = (p[0] - at[0]).abs() < REACH * 0.8 && (p[1] - at[1]).abs() < DEEP;
-            if near && toy.town.projectors[i].on != sets {
-                switch(toy, i, sets);
-                any = true;
-            }
+        let p = &toy.town.projectors[i];
+        if p.lamps.is_empty() || p.on == sets {
+            continue;
+        }
+        let pt = toy.cam.to_pt(p.alt, p.az);
+        if (pt[0] - at[0]).abs() < REACH * 0.8 && pt[1] > toy.cam.horizon - DEEP {
+            switch(toy, i, sets);
+            any = true;
         }
     }
     if any {

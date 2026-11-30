@@ -113,14 +113,14 @@ impl Sky {
             let pt = cam.to_pt(alt, az);
             let m = self.margin[i].max(0.0);
             // a pinhole a size for its brightness: 0.5 px at the threshold, a few px for the brightest
-            let r = ppp * (0.32 + 0.2 * m.min(6.0));
+            let r = ppp * (0.4 + 0.2 * m.min(6.0));
             let twinkle = if still {
                 1.0
             } else {
                 let sc = (1.0 - alt / 60.0).clamp(0.0, 1.0) * 0.35;
                 1.0 + sc * ((t * (11.0 + (i % 7) as f32) + i as f32).sin())
             };
-            let a = v * (0.42 + 0.58 * (1.0 - (-0.55 * m).exp())) * twinkle;
+            let a = v * (0.62 + 0.38 * (1.0 - (-0.55 * m).exp())) * twinkle;
             let c = colour(s[3]);
             let px = [pt[0] * ppp, pt[1] * ppp];
             p.glow(px, px, r, 0.8 * ppp, [c[0], c[1], c[2], a.min(1.0)]);

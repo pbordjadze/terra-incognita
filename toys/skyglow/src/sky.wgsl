@@ -92,8 +92,19 @@ fn sky(alt: f32, az: f32, px: vec2<f32>) -> vec4<f32> {
   let m = milky_way(alt, az);
   // the band as the eye makes it out: nothing under its threshold, then brighter as it stands above it
   let r = m.w / glow_threshold(mu_lum(beff));
-  let seen = smoothstep(1.0, 3.0, r) * 0.2 * log2(1.0 + r);
-  var col = tint() * shown(b) + vec3<f32>(0.86, 0.88, 0.95) * mix(vec3<f32>(1.0), m.rgb, 0.35) * seen;
+  let x = max(r - 1.0, 0.0) * 0.25;
+  // the band is made of stars too faint to see one by one: a grain of them, fixed to the sky (one in each cell
+  // a twelfth of a degree across, somewhere in it, of its own brightness), so it glitters where it shows
+  let rd = radec(alt, az);
+  let q = vec2<f32>(rd.x * cos(radians(rd.y)), rd.y) * 12.0;
+  let cell = floor(q);
+  let off = vec2<f32>(hash2(cell + 1.7), hash2(cell + 4.3)) - 0.5;
+  let f = fract(q) - 0.5 - off * 0.6;
+  let hb = hash2(cell);
+  let speck = exp(-dot(f, f) / 0.03) * hb * hb;
+  let grain = (0.55 + 2.5 * speck) / 0.63;
+  let seen = 0.32 * x / (1.0 + x) * mix(1.0, grain, smoothstep(0.0, 0.5, x));
+  var col = tint() * shown(b) + vec3<f32>(0.86, 0.88, 0.95) * mix(vec3<f32>(1.0), m.rgb, 0.2) * seen;
   // the cloud deck: where a ray meets it (km east, north), drifting; lit from below by the town
   var cover = 0.0;
   if (u.b.z > 0.001) {
