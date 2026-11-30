@@ -160,6 +160,8 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
     fun away(away: Boolean) {
         if (handle == 0L) return
         TerraNative.away(handle, away)
+        // (the time in a toy ends as the app goes: its visit goes out now, not at a next frame that may never come)
+        if (away) TerraNative.events(handle)?.let(::events)
         if (away) sensors?.unregisterListener(this) else chrome?.senses?.let { sensing = null; sense(it) }
     }
 

@@ -14,7 +14,7 @@ const ORIGINS = new Set(['https://paulbordjadze.com', 'https://www.paulbordjadze
 function cors(request) {
   const o = request.headers.get('origin');
   return ORIGINS.has(o)
-    ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', vary: 'origin' }
+    ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' }
     : {};
 }
 
@@ -41,7 +41,7 @@ export default {
     const { success } = await env.LIMIT.limit({ key: ip });
     if (!success) return new Response('', { status: 429, headers: head });
     const text = await request.text();
-    if (text.length > 2048) return new Response('', { status: 413, headers: head });
+    if (text.length > 4096) return new Response('', { status: 413, headers: head });
     let body;
     try { body = JSON.parse(text); } catch { return new Response('', { status: 400, headers: head }); }
     // one visit, or a few kept while the phone was offline

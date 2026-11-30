@@ -19,6 +19,12 @@ struct Visit: Codable {
     static let endpoint = URL(string: "https://terra-visits.paul-bordjadze.workers.dev/v1/visit")!
     private static var waiting: [[String: Any]] = []
     private static var sending = false
+    /// Visits trimmed off the front while a send was out (that send's batch is that many shorter now).
+    private static var trimmed = 0
+    /// The time asked for to finish a send while the app is put away.
+    private static var background = UIBackgroundTaskIdentifier.invalid
+    /// One ephemeral session: no cookies, no cache.
+    private static let session = URLSession(configuration: .ephemeral)
 
     static func send(_ v: Visit) {
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
@@ -26,8 +32,16 @@ struct Visit: Codable {
             "toy": v.toy, "seconds": v.seconds, "returning": v.returning, "feel": v.feel ?? NSNull(),
             "laggy": v.laggy, "platform": "ios", "build": build,
         ])
-        if waiting.count > 16 { waiting.removeFirst(waiting.count - 16) }
+        if waiting.count > 16 {
+            if sending { trimmed += waiting.count - 16 }
+            waiting.removeFirst(waiting.count - 16)
+        }
         flush()
+    }
+
+    private static func endBackground() {
+        if background != .invalid { UIApplication.shared.endBackgroundTask(background) }
+        background = .invalid
     }
 
     private static func flush() {
@@ -38,13 +52,18 @@ struct Visit: Codable {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = body
         sending = true
-        // (an ephemeral session: no cookies, no cache)
-        URLSession(configuration: .ephemeral).dataTask(with: req) { _, resp, _ in
+        trimmed = 0
+        // (time to finish when the app is being put away, as it is when most visits end)
+        background = UIApplication.shared.beginBackgroundTask(withName: "visits") { Task { @MainActor in endBackground() } }
+        session.dataTask(with: req) { _, resp, _ in
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             Task { @MainActor in
                 sending = false
                 // sent, or refused as it is (a 4xx: sending it again won't help)
-                if (200..<500).contains(code) && code != 429 { waiting.removeFirst(min(batch, waiting.count)) }
+                if (200..<500).contains(code) && code != 429 {
+                    waiting.removeFirst(min(max(batch - trimmed, 0), waiting.count))
+                }
+                endBackground()
             }
         }.resume()
     }
@@ -71,7 +90,7 @@ extension ToyView {
         reactButton.accessibilityValue = [r.feel == "love" ? "Loved" : r.feel == "meh" ? "Meh" : nil, r.laggy ? "Laggy" : nil]
             .compactMap { $0 }.joined(separator: ", ")
         let pick = { [weak self] (feel: String?, laggy: Bool) in
-            self?.tell(["react": ["feel": feel ?? NSNull(), "laggy": laggy]])
+            self?.tell(["react": ["feel": feel ?? NSNull(), "laggy": laggy] as [String: Any]])
             self?.haptic.impactOccurred()
         }
         let love = UIAction(title: "Love it", image: UIImage(systemName: "heart"), state: r.feel == "love" ? .on : .off) { _ in

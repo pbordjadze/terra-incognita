@@ -38,6 +38,8 @@ object Visits {
                 c.doOutput = true
                 c.useCaches = false
                 c.setRequestProperty("Content-Type", "application/json")
+                // (not the default, which names the phone's model)
+                c.setRequestProperty("User-Agent", "Terra")
                 c.outputStream.use { it.write(JSONArray(batch).toString().toByteArray()) }
                 c.responseCode.also { c.disconnect() }
             }.getOrDefault(0)

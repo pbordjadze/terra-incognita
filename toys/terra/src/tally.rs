@@ -20,6 +20,9 @@ const WAITING: usize = 64;
 const DAYS: usize = 60;
 /// A time in a toy longer than this counts as this much (a phone left on a table).
 const LONGEST: f64 = 30.0 * 60.0;
+/// The most a gap between two frames counts (the clock's, not the frame's dt, which the kit holds to a tenth of a
+/// second: a toy at 5 frames a second would count half its time, and the laggy toys would weigh least).
+const GAP: f64 = 5.0;
 
 /// One toy's tally.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -42,9 +45,10 @@ pub struct Tallies {
     pub toys: BTreeMap<String, Tally>,
     #[serde(skip)]
     pub waiting: Vec<Visit>,
-    /// The toy open now and its seconds so far (not saved: a time in a toy ends when the app goes away).
+    /// The toy open now, its seconds so far, whether it was opened on an earlier day too, and the clock's
+    /// time at the last step (not saved: a time in a toy ends when the app goes away).
     #[serde(skip)]
-    now: Option<(String, f64, bool)>,
+    now: Option<(String, f64, bool, f64)>,
 }
 
 /// Today, as days since 1970 (UTC).
@@ -53,8 +57,8 @@ pub fn today() -> u32 {
 }
 
 impl Tallies {
-    /// A toy was opened (settled inside) on `day`.
-    pub fn open(&mut self, toy: &str, day: u32) {
+    /// A toy was opened (settled inside) on `day`, at `clock` (seconds, the wall clock).
+    pub fn open(&mut self, toy: &str, day: u32, clock: f64) {
         self.end();
         let t = self.toys.entry(toy.to_string()).or_default();
         let returning = t.days.iter().any(|&d| d < day);
@@ -65,19 +69,20 @@ impl Tallies {
                 t.days.remove(0);
             }
         }
-        self.now = Some((toy.to_string(), 0.0, returning));
+        self.now = Some((toy.to_string(), 0.0, returning, clock));
     }
 
-    /// `dt` seconds more in the toy open now.
-    pub fn step(&mut self, dt: f64) {
-        if let Some((_, s, _)) = self.now.as_mut() {
-            *s += dt.max(0.0);
+    /// Still in the toy open now at `clock`.
+    pub fn step(&mut self, clock: f64) {
+        if let Some((_, s, _, last)) = self.now.as_mut() {
+            *s += (clock - *last).clamp(0.0, GAP);
+            *last = clock;
         }
     }
 
     /// The time in the toy open now ended (left, or the app put away): a visit for the frame.
     pub fn end(&mut self) {
-        let Some((toy, s, returning)) = self.now.take() else {
+        let Some((toy, s, returning, _)) = self.now.take() else {
             return;
         };
         let s = s.min(LONGEST);
@@ -98,7 +103,7 @@ impl Tallies {
     /// The toy open now, if a time in one is going (it ends when the app goes away, and goes on at the next
     /// frame inside: `resume`).
     pub fn open_now(&self) -> Option<&str> {
-        self.now.as_ref().map(|(t, _, _)| t.as_str())
+        self.now.as_ref().map(|(t, ..)| t.as_str())
     }
 
     /// The reaction to `toy`.
@@ -115,14 +120,15 @@ impl Tallies {
         std::mem::take(&mut self.waiting)
     }
 
-    /// A time in `toy` goes on after the app came back (not a new opening: no open counted, no day).
-    pub fn resume(&mut self, toy: &str) {
+    /// A time in `toy` goes on after the app came back, at `clock` (not a new opening: no open counted, no
+    /// day).
+    pub fn resume(&mut self, toy: &str, clock: f64) {
         if self.now.is_none() {
             let returning = self
                 .toys
                 .get(toy)
                 .is_some_and(|t| t.days.first().is_some_and(|&d| d < today()));
-            self.now = Some((toy.to_string(), 0.0, returning));
+            self.now = Some((toy.to_string(), 0.0, returning, clock));
         }
     }
 }
@@ -135,7 +141,9 @@ mod tests {
     #[test]
     fn a_visit_is_its_toy_its_time_and_its_reaction() {
         let mut t = Tallies::default();
-        t.open("bats", 100);
+        t.open("bats", 100, 0.0);
+        t.step(4.0);
+        t.step(8.0);
         t.step(10.0);
         t.react(
             "bats",
@@ -144,7 +152,7 @@ mod tests {
                 laggy: false,
             },
         );
-        t.step(5.4);
+        t.step(15.4);
         t.end();
         let v = t.take();
         assert_eq!(v.len(), 1);
@@ -159,11 +167,11 @@ mod tests {
     #[test]
     fn a_return_is_an_opening_on_a_later_day() {
         let mut t = Tallies::default();
-        t.open("bats", 100);
+        t.open("bats", 100, 0.0);
         t.end();
-        t.open("bats", 100);
+        t.open("bats", 100, 0.0);
         t.end();
-        t.open("bats", 101);
+        t.open("bats", 101, 0.0);
         t.end();
         let v = t.take();
         assert_eq!(
@@ -177,16 +185,32 @@ mod tests {
     #[test]
     fn a_phone_left_on_a_table_counts_half_an_hour() {
         let mut t = Tallies::default();
-        t.open("quake", 1);
-        t.step(5.0 * 3600.0);
+        t.open("quake", 1, 0.0);
+        for i in 1..=5 * 3600 {
+            t.step(i as f64);
+        }
         t.end();
         assert_eq!(t.take()[0].seconds, 1800);
     }
 
     #[test]
+    fn a_slow_toy_counts_its_whole_time_but_not_a_sleep() {
+        let mut t = Tallies::default();
+        t.open("hoh", 1, 0.0);
+        // five frames a second for ten seconds
+        for i in 1..=50 {
+            t.step(i as f64 * 0.2);
+        }
+        // the phone slept an hour with the toy on screen
+        t.step(3610.0);
+        t.end();
+        assert_eq!(t.take()[0].seconds, 15);
+    }
+
+    #[test]
     fn the_save_keeps_the_tally_but_not_what_waits() {
         let mut t = Tallies::default();
-        t.open("frost", 3);
+        t.open("frost", 3, 0.0);
         t.step(2.0);
         t.end();
         let s = serde_json::to_string(&t).unwrap();

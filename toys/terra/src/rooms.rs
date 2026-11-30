@@ -279,8 +279,9 @@ impl crate::Terra {
     /// (`Ctx::show_info`).
     pub(crate) fn settle_inside(&mut self, ctx: &mut Ctx) {
         self.state = crate::State::Inside;
+        let id = self.life.doors[self.door].id;
         self.tally
-            .open(self.life.doors[self.door].id, crate::tally::today());
+            .open(id, crate::tally::today(), toy_kit::wall_clock());
         if self.seen.insert(self.door) {
             ctx.show_info();
         }

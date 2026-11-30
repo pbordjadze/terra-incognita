@@ -459,11 +459,11 @@ impl Toy for Terra {
                 }
             }
             State::Inside => {
-                let id = self.life.doors[self.door].id;
+                let (id, clock) = (self.life.doors[self.door].id, toy_kit::wall_clock());
                 if self.tally.open_now().is_none() {
-                    self.tally.resume(id);
+                    self.tally.resume(id, clock);
                 }
-                self.tally.step(dt);
+                self.tally.step(clock);
             }
             State::Closing { t0 } => {
                 if t - t0 >= self.grow_time() {

@@ -314,15 +314,18 @@ function events(ev) {
 // Each time in a toy that ends is a visit, sent to Terra's visits endpoint (tools/visits/worker.js) with no id of
 // anyone: the toy, the seconds, whether it was opened on an earlier day too, the reaction, and "web".
 const VISITS = 'https://terra-visits.paul-bordjadze.workers.dev/v1/visit';
+// (each visit is in one send at a time: taken out as it goes, put back if the send fails; sent as plain text, a
+// simple request with no preflight, which a keepalive send as the page goes away can't always make)
 let unsent = [];
 function sendVisit(v) {
   unsent.push({ toy: v.toy, seconds: v.seconds, returning: v.returning, feel: v.feel ?? null, laggy: v.laggy, platform: 'web' });
-  unsent = unsent.slice(-16);
-  const batch = unsent;
-  fetch(VISITS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(batch),
+  const batch = unsent.slice(-16);
+  unsent = [];
+  const back = () => { unsent = [...batch, ...unsent].slice(-16); };
+  fetch(VISITS, { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(batch),
     keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })
-    .then(r => { if (r.status !== 429 && r.status < 500) unsent = unsent.filter(x => !batch.includes(x)); })
-    .catch(() => { /* offline: tried again with the next */ });
+    .then(r => { if (r.status === 429 || r.status >= 500) back(); })
+    .catch(back);
 }
 const GLYPH = r => r.feel === 'love' ? '♥' : r.feel === 'meh' ? '👎' : r.laggy ? '🐢' : '♡';
 let reaction = null, reactKey = '';

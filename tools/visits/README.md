@@ -34,3 +34,8 @@ day, no address kept. It is how the toys are weighed: which stay, which are mend
 - Android: the INTERNET permission, for this alone. Google Play's Data safety form, if Terra goes there: App
   activity › App interactions, collected, not shared, not linked, for Analytics.
 - Web: the page sends the same to the same endpoint, without cookies or a referrer.
+
+## Checking it
+
+`react_check.cjs` opens a toy in a web build, picks reactions in the menu, goes back to the Earth and prints the
+visit the page sent (the endpoint stubbed): its header says how to run it.
