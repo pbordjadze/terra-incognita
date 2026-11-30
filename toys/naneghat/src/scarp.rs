@@ -1,0 +1,259 @@
+//! Glass 2's rock: the scarp seen from out over the valley, aslant, the face a broad wall of basalt going
+//! away to the right, the lip its top edge, the plateau only a fringe of grass and karvi along the skyline
+//! (SOURCES.md › The place). The Deccan's basalt lies in flows stacked one on another, so the wall is
+//! banded: each flow's top a ledge catching the light from above, moss and ferns hanging under it, the
+//! flow's body split by joints; water runs down it in threads, and other little falls come over its edge
+//! further along and are blown back up as the big one is. All cut from card and painted cel.
+
+use crate::air::{self, noise};
+use crate::cuts::{outline, Cuts, Look, CARD, CEL, GOUACHE};
+use crate::stand::{add, wobble, View};
+
+/// A flow's thickness (m): air::face steps at the same height.
+const FLOW: f32 = 4.5;
+/// How far the wall goes down (m) and how far along to the right (m).
+const DOWN: f32 = 60.0;
+const ALONG: f32 = 70.0;
+
+/// The eye's height (m, against the lip) and how far off the wall is seen aslant: lines along the wall meet
+/// this far (m) to the right of its edge, at the eye's height.
+const EYE: f32 = -14.0;
+const VANISH: f32 = 16.0;
+
+/// Where on the wall (m along from the lip, m up) a point is drawn: the wall goes away from the eye, so its
+/// flows' lines run together toward a point at the eye's height off to the right.
+pub fn wall(v: &View, along: f32, y: f32) -> [f32; 2] {
+    let x0 = air::face(y);
+    let q = VANISH / (VANISH + along.max(0.0));
+    v.at(2, [x0 + VANISH * (1.0 - q), EYE + (y - EYE) * q])
+}
+
+pub fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
+    // the wall going away, in cards a little paler the further they are, in the wet air
+    let cuts = [0.0, 3.0, 8.0, 16.0, 30.0, 70.0];
+    for i in 0..cuts.len() - 1 {
+        let far = i as f32 / 4.0;
+        let tone = [0.13 + 0.12 * far, 0.12 + 0.13 * far, 0.11 + 0.14 * far, 1.0];
+        let look = Look::new(tone, 1.0 * v.k, CARD, 5.0 + i as f32);
+        let (a0, a1) = (cuts[i], cuts[i + 1]);
+        let col = |y: f32| -> Vec<[f32; 2]> {
+            (0..=8)
+                .map(|j| wall(v, a0 + (a1 - a0) * j as f32 / 8.0, y))
+                .collect()
+        };
+        c.quads(&col(0.0), &col(-DOWN), &look, wall(v, a0, 0.0));
+    }
+    let rock = Look::new([0.13, 0.12, 0.11, 1.0], 1.0 * v.k, CARD, 5.0);
+    // its edge against the valley, the flows' steps
+    let n = 80;
+    let edge: Vec<[f32; 2]> = (0..=n)
+        .map(|i| {
+            let y = -DOWN + DOWN * i as f32 / n as f32;
+            v.at(2, [air::face(y), y])
+        })
+        .collect();
+    c.ribbon(&edge, [1.2 * v.s, 0.0], &rock, v.at(2, [0.0, 0.0]));
+    // the top edge, receding: the lip going on along the scarp
+    let top: Vec<[f32; 2]> = (0..=30)
+        .map(|i| {
+            let a = ALONG * i as f32 / 30.0;
+            add(
+                wall(v, a, 0.0),
+                [0.0, -(noise(a * 0.4, 1.0) - 0.5) * 0.4 * v.s],
+            )
+        })
+        .collect();
+    flows(c, v);
+    threads(c, v, frame, t, gust);
+    skyline(c, v, &top, t, gust);
+    stream(c, v, frame, t);
+}
+
+/// Each flow: the ledge on its top, the moss hanging under it, joints down its body.
+fn flows(c: &mut Cuts, v: &View) {
+    let ledge = Look::new([0.25, 0.24, 0.22, 1.0], 1.0 * v.k, CARD, 6.0);
+    let moss = Look::new([0.14, 0.21, 0.09, 1.0], 1.0 * v.k, CEL, 7.0);
+    let fern = Look::new([0.2, 0.3, 0.12, 1.0], 1.0 * v.k, CEL, 8.0);
+    let joint = Look::new([0.075, 0.07, 0.065, 1.0], 1.0 * v.k, CARD, 9.0);
+    let n = 24;
+    for k in 1..=(DOWN / FLOW) as usize {
+        let y = -FLOW * k as f32 + 0.02;
+        let kf = k as f32;
+        // joints first, so the ledge and moss lie over their tops
+        let mut a = 0.8 + 1.3 * noise(kf, 0.5);
+        while a < ALONG {
+            // not every column runs the flow's height: some stop short, some are only a crack
+            let lean = (noise(kf * 2.0, a) - 0.5) * 0.5;
+            let reach = 0.35 + 0.65 * noise(a * 2.3, kf * 0.7);
+            let near = VANISH / (VANISH + a);
+            if noise(a * 0.9, kf * 1.9) > 0.3 {
+                let top = y - 0.4 - 0.8 * noise(a, kf * 3.0);
+                let p = wall(v, a, top);
+                let m = wall(v, a + lean * 0.4, top - (FLOW - 0.7) * reach * 0.5);
+                let q = wall(v, a + lean, top - (FLOW - 0.7) * reach);
+                let w = (0.03 + 0.03 * noise(a * 3.1, kf)) * v.s * near.sqrt();
+                c.strip(&[p, m, q], &[w * 0.6, w, w * 0.4], &joint);
+            }
+            a += 1.4 + 2.6 * noise(a * 1.7, kf);
+        }
+        let along = |i: usize, m: usize| ALONG * (i as f32 / m as f32).powi(2);
+        let sag = |a: f32| (noise(a * 0.35, kf * 1.3) - 0.5) * 0.9;
+        let line: Vec<[f32; 2]> = (0..=n)
+            .map(|i| {
+                let a = along(i, n);
+                wall(v, a, y + sag(a))
+            })
+            .collect();
+        let w: Vec<f32> = (0..=n)
+            .map(|i| (0.05 + 0.05 * noise(i as f32 * 0.7, kf)) * v.s)
+            .collect();
+        c.strip(&line, &w, &ledge);
+        // the fringe of moss, ragged, longer where water runs
+        let hang: Vec<[f32; 2]> = (0..=n * 2)
+            .map(|i| {
+                let a = along(i, n * 2);
+                let h = 0.12 + 1.1 * noise(kf * 3.1 + a * 0.9, 2.0).powi(2);
+                wall(v, a, y + sag(a) - 0.08 - h)
+            })
+            .collect();
+        let upper: Vec<[f32; 2]> = (0..=n * 2)
+            .map(|i| {
+                let a = along(i, n * 2);
+                wall(v, a, y + sag(a) - 0.06)
+            })
+            .collect();
+        c.quads(&upper, &hang, &moss, wall(v, 0.0, y));
+        // ferns: bright tufts here and there along it
+        for j in 0..6 {
+            if noise(kf * 1.7, j as f32 * 2.3) < 0.45 {
+                continue;
+            }
+            let a = (j as f32 + noise(kf, j as f32)) * 4.0;
+            let near = VANISH / (VANISH + a);
+            let q = wall(v, a, y + sag(a) - 0.25 - 0.3 * noise(j as f32, kf * 2.0));
+            let r = (0.12 + 0.16 * noise(j as f32 * 3.0, kf)) * v.s * near;
+            let sx = 1.0 + 1.2 * noise(kf * 5.0, j as f32);
+            c.blob(
+                q,
+                &outline(q, r, sx, 0.7, 0.9, (k * 7 + j) as f32, 14),
+                &fern,
+            );
+        }
+    }
+}
+
+/// Water running down the wall in threads, and little falls further along the lip, blown back up.
+fn threads(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
+    let wet = Look::new([0.5, 0.55, 0.55, 0.3], 0.8 * v.k, GOUACHE, 18.0);
+    for j in 0..2 {
+        let a = 2.2 + 5.4 * j as f32 + 1.5 * noise(j as f32, 7.0);
+        let line: Vec<[f32; 2]> = (0..=16)
+            .map(|i| {
+                let y = -0.5 - DOWN * i as f32 / 16.0;
+                let wig = 0.25 * (y * 0.37 + j as f32 * 2.0).sin() + 0.15 * (y * 1.3).sin();
+                wall(v, a + wig, y)
+            })
+            .collect();
+        c.strip(&line, &[0.04 * v.s], &wet);
+    }
+    // the little falls: a thread over the edge, and as the gust is strong, a puff of it thrown up
+    let white = Look::new([0.86, 0.88, 0.87, 0.85], 0.9 * v.k, GOUACHE, 19.0);
+    for (j, &a) in [7.5f32, 14.0, 23.0].iter().enumerate() {
+        let lip = wall(v, a, 0.0);
+        let fall = (1.0 - gust).clamp(0.0, 1.0) * 6.0 + 1.0;
+        let down: Vec<[f32; 2]> = (0..=6)
+            .map(|i| {
+                let u = i as f32 / 6.0;
+                add(
+                    wall(v, a + 0.1 * u, -fall * u),
+                    wobble(j as u32 * 9 + i, frame, 0.3 * v.k),
+                )
+            })
+            .collect();
+        c.strip(
+            &down,
+            &[
+                0.09 * v.s,
+                0.07 * v.s,
+                0.05 * v.s,
+                0.03 * v.s,
+                0.02 * v.s,
+                0.01 * v.s,
+                0.005 * v.s,
+            ],
+            &white,
+        );
+        let up =
+            (gust - 0.6).max(0.0) * 2.5 * v.s * (1.0 + 0.25 * (t * 2.3 + j as f32 * 1.7).sin());
+        if up > 1.0 {
+            for i in 0..2 {
+                let u = (i as f32 + 1.0) / 2.0;
+                let q = [lip[0] + u * up * 0.5, lip[1] - u * up];
+                let r = (0.1 + 0.2 * u) * v.s * gust.min(1.5);
+                c.blob(
+                    q,
+                    &outline(
+                        q,
+                        r,
+                        1.2,
+                        0.9,
+                        0.7,
+                        (j * 3 + i) as f32 + frame as f32 * 0.1,
+                        10,
+                    ),
+                    &white,
+                );
+            }
+        }
+    }
+}
+
+/// The plateau's fringe on the skyline: grass, and clumps of karvi stems bent by the gust.
+fn skyline(c: &mut Cuts, v: &View, top: &[[f32; 2]], t: f32, gust: f32) {
+    let grass = Look::new([0.16, 0.23, 0.1, 1.0], 1.0 * v.k, CEL, 10.0);
+    let gl: Vec<[f32; 2]> = top.iter().map(|p| [p[0], p[1] - 0.05 * v.s]).collect();
+    c.strip(&gl, &[0.16 * v.s], &grass);
+    let shrub = Look::new([0.09, 0.12, 0.07, 1.0], 1.0 * v.k, CEL, 11.0);
+    for i in 0..10 {
+        let a = 2.0 + 3.2 * i as f32 + 1.4 * noise(i as f32, 3.0);
+        let tall = (0.8 + 0.8 * noise(i as f32, 5.0)) * v.s;
+        let foot = wall(v, a, 0.0);
+        for j in 0..5 {
+            let lean = (j as f32 - 2.0) * 0.12 + 0.3 * gust - 0.15
+                + 0.06 * gust * (t * 4.0 + i as f32).sin();
+            let h = tall * (0.7 + 0.3 * noise(j as f32 * 2.0, i as f32));
+            let line = [
+                foot,
+                [foot[0] + lean * h * 0.5, foot[1] - h * 0.5],
+                [foot[0] + lean * h, foot[1] - h],
+            ];
+            c.strip(&line, &[0.05 * v.s, 0.04 * v.s, 0.02 * v.s], &shrub);
+            let tip = line[2];
+            c.blob(
+                tip,
+                &outline(tip, 0.2 * v.s, 1.0, 1.6, 0.8, (i * 5 + j) as f32, 10),
+                &shrub,
+            );
+        }
+    }
+}
+
+/// The stream reaching the lip: a white tongue in its notch, its glints moved along each drawing.
+fn stream(c: &mut Cuts, v: &View, frame: u32, t: f32) {
+    let water = Look::new([0.84, 0.88, 0.87, 0.95], 1.0 * v.k, GOUACHE, 12.0);
+    let line: Vec<[f32; 2]> = (0..=10)
+        .map(|i| {
+            let x = 0.2 + 3.0 * i as f32 / 10.0;
+            v.at(2, [x, 0.12 - x * 0.05])
+        })
+        .collect();
+    let w: Vec<f32> = (0..=10).map(|i| (0.22 - 0.012 * i as f32) * v.s).collect();
+    c.strip(&line, &w, &water);
+    let glint = Look::new([0.97, 0.98, 0.96, 1.0], 0.8 * v.k, GOUACHE, 13.0);
+    for i in 0..4 {
+        let u = ((t * 0.8 + i as f32 * 0.25) % 1.0) * 3.0;
+        let x = 3.2 - u;
+        let p = add(v.at(2, [x, 0.18 - x * 0.05]), wobble(i, frame, 0.3 * v.k));
+        c.strip(&[p, [p[0] - 0.35 * v.s, p[1]]], &[0.04 * v.s], &glint);
+    }
+}

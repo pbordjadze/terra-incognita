@@ -231,6 +231,59 @@ fn band_hz(g: f32) -> f32 {
     150.0 + 330.0 * g.clamp(0.0, 2.2)
 }
 
+impl Ans {
+    /// The marks scratched on the plate over the steady lines: the glissando, the vertical scratch, the
+    /// grains. One sample of each, left and right.
+    fn marks(&mut self, r: f32) -> (f32, f32) {
+        let (mut l, mut rr) = (0.0f32, 0.0f32);
+        // the glissando, stepping through the grid toward where it is going
+        if self.gliss_amp > 1e-4 {
+            // it moves 60 grid steps a second but sounds only every sixth (a semitone): the line
+            // drawn across the plate lands on the grid's rows, so it is heard as a stair, ten treads a second
+            let rate_steps = 60.0 / r;
+            self.gliss_at += (self.gliss_to - self.gliss_at).clamp(-rate_steps, rate_steps);
+            let n = (self.gliss_at / 6.0).round() * 6.0 + 12.0;
+            self.gliss.phase = (self.gliss.phase + grid(n) / r).fract();
+            let v = self.sine(self.gliss.phase) * 0.09 * self.gliss_amp;
+            l += v;
+            rr += v;
+            self.gliss_amp *= 1.0 - 1.4 / r;
+        }
+        // the vertical scratch
+        if self.cluster_amp > 1e-4 {
+            let a = self.cluster_amp * 0.022;
+            for i in 0..CLUSTER {
+                let n = self.cluster_root + (i * 3) as f32;
+                self.cluster[i] = (self.cluster[i] + grid(n) / r).fract();
+                let v = self.table[(self.cluster[i] * TABLE as f32) as usize & (TABLE - 1)] * a;
+                if i % 2 == 0 {
+                    l += v;
+                } else {
+                    rr += v;
+                }
+            }
+            self.cluster_amp *= 1.0 - 1.6 / r;
+        }
+        // the grains
+        let mut gi = 0;
+        while gi < self.grains.len() {
+            let g = &mut self.grains[gi];
+            g.age += 1.0 / r;
+            if g.age > g.len {
+                self.grains.swap_remove(gi);
+                continue;
+            }
+            g.phase = (g.phase + g.inc).fract();
+            let env = (std::f32::consts::PI * g.age / g.len).sin();
+            let v = self.table[(g.phase * TABLE as f32) as usize & (TABLE - 1)] * g.amp * env;
+            l += v * (0.5 - g.pan * 0.5);
+            rr += v * (0.5 + g.pan * 0.5);
+            gi += 1;
+        }
+        (l, rr)
+    }
+}
+
 impl Synth for Ans {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         let ch = channels.max(1);
@@ -278,48 +331,9 @@ impl Synth for Ans {
                     rr += v;
                 }
             }
-            // the glissando, stepping through the grid toward where it is going
-            if self.gliss_amp > 1e-4 {
-                let rate_steps = 90.0 / r;
-                self.gliss_at += (self.gliss_to - self.gliss_at).clamp(-rate_steps, rate_steps);
-                let n = self.gliss_at.round() + 12.0;
-                self.gliss.phase = (self.gliss.phase + grid(n) / r).fract();
-                let v = self.sine(self.gliss.phase) * 0.09 * self.gliss_amp;
-                l += v;
-                rr += v;
-                self.gliss_amp *= 1.0 - 1.4 / r;
-            }
-            // the vertical scratch
-            if self.cluster_amp > 1e-4 {
-                let a = self.cluster_amp * 0.022;
-                for i in 0..CLUSTER {
-                    let n = self.cluster_root + (i * 3) as f32;
-                    self.cluster[i] = (self.cluster[i] + grid(n) / r).fract();
-                    let v = self.table[(self.cluster[i] * TABLE as f32) as usize & (TABLE - 1)] * a;
-                    if i % 2 == 0 {
-                        l += v;
-                    } else {
-                        rr += v;
-                    }
-                }
-                self.cluster_amp *= 1.0 - 1.6 / r;
-            }
-            // the grains
-            let mut gi = 0;
-            while gi < self.grains.len() {
-                let g = &mut self.grains[gi];
-                g.age += 1.0 / r;
-                if g.age > g.len {
-                    self.grains.swap_remove(gi);
-                    continue;
-                }
-                g.phase = (g.phase + g.inc).fract();
-                let env = (std::f32::consts::PI * g.age / g.len).sin();
-                let v = self.table[(g.phase * TABLE as f32) as usize & (TABLE - 1)] * g.amp * env;
-                l += v * (0.5 - g.pan * 0.5);
-                rr += v * (0.5 + g.pan * 0.5);
-                gi += 1;
-            }
+            let (ml, mr) = self.marks(r);
+            l += ml;
+            rr += mr;
             // the photocells' hiss and the hum of the mains (50 Hz in Moscow)
             let n1 = self.rand() * 2.0 - 1.0;
             let n2 = self.rand() * 2.0 - 1.0;
@@ -331,7 +345,10 @@ impl Synth for Ans {
             rr += self.hiss[1] * 0.006 + hum;
             // a gentle fade in at the start, and a soft limit
             self.level = (self.level + 1.0 / (0.6 * r)).min(1.0);
-            let (l, rr) = ((l * self.level * 1.4).tanh(), (rr * self.level * 1.4).tanh());
+            let (l, rr) = (
+                (l * self.level * 1.4).tanh(),
+                (rr * self.level * 1.4).tanh(),
+            );
             let i = f * ch;
             out[i] = l;
             if ch > 1 {

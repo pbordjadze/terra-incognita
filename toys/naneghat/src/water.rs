@@ -101,11 +101,11 @@ impl Water {
 
     /// A tap: the stream comes over in a surge for a second or two.
     pub fn pour(&mut self) {
-        self.surge = (self.surge + 90.0).min(160.0);
+        self.surge = (self.surge + 150.0).min(260.0);
     }
 
     fn emit(&mut self, dt: f32) {
-        self.surge *= (-dt / 1.1).exp();
+        self.surge *= (-dt / 1.6).exp();
         self.owed += (self.flow + self.surge) * dt;
         while self.owed >= 1.0 && self.drops.len() < MAX_DROPS {
             self.owed -= 1.0;
@@ -114,7 +114,7 @@ impl Water {
             let d = 0.018 + 0.02 * r.f();
             let p = [0.15 + 0.4 * r.f(), 0.05 + 0.35 * r.f()];
             let v = [-1.4 - 0.8 * r.f(), -0.3 * r.f()];
-            let seed = r.next();
+            let seed = r.u();
             self.drops.push(Drop {
                 p,
                 v,
@@ -135,7 +135,7 @@ impl Water {
                 LEFT - 6.0 + (RIGHT - LEFT + 6.0) * r.f(),
                 ABOVE - 2.0 * r.f(),
             ];
-            let seed = r.next();
+            let seed = r.u();
             self.rain.push(Drop {
                 p,
                 v: [3.0, -terminal(d)],
@@ -146,6 +146,51 @@ impl Water {
             });
         }
         self.rain_owed = self.rain_owed.min(4.0);
+    }
+
+    /// Tearing apart: a drop past the critical Weber number bursts like a bag, after its breakup time,
+    /// into two of half the volume (or, crowded, one parcel standing for twice as many), with a puff of mist.
+    fn tear(
+        &mut self,
+        q: &mut Drop,
+        born: &mut Vec<Drop>,
+        full: bool,
+        dt: f32,
+        gt: [f32; 2],
+        updraft: bool,
+    ) {
+        let w = air::wind(q.p, gt[0], gt[1], updraft);
+        let vr = ((w[0] - q.v[0]).powi(2) + (w[1] - q.v[1]).powi(2)).sqrt();
+        let we = RHO_AIR * vr * vr * q.d / SIGMA;
+        if we > WE_CRIT && q.d > 0.0004 {
+            // the time it takes: ~ d/vr · sqrt(ρw/ρa), a few hundredths of a second for a lump
+            let t_b = 1.5 * q.d / vr.max(0.5) * DENSITY_RATIO_SQRT;
+            if self.rng.f() < dt / t_b.max(dt) {
+                q.d *= 0.7937; // half the volume each
+                self.splits += 1;
+                let kick = 0.25 * vr.min(12.0);
+                if q.d > SPLIT_APART && !full && self.drops.len() + born.len() < MAX_DROPS * 4 / 5 {
+                    let mut c = *q;
+                    c.v[0] += kick * self.rng.s();
+                    c.v[1] += kick * self.rng.s();
+                    c.seed = self.rng.u();
+                    born.push(c);
+                } else {
+                    q.n *= 2.0;
+                }
+                // and a puff of mist off the bag's rim
+                if q.d > 0.003
+                    && self.rng.f() < 0.35
+                    && self.drops.len() + born.len() < MAX_DROPS * 9 / 10
+                {
+                    let mut m = *q;
+                    m.d = 0.00015 + 0.0003 * self.rng.f();
+                    m.n = q.n * 40.0;
+                    m.seed = self.rng.u();
+                    born.push(m);
+                }
+            }
+        }
     }
 
     /// One step of `dt` s in gust strength `g` at time `t`.
@@ -161,43 +206,8 @@ impl Water {
             if was_low && q.p[1] >= 0.5 && q.v[1] > 0.0 && q.p[0] < 2.0 {
                 self.up += q.n * q.d * q.d * q.d * 1e6;
             }
-            // tearing apart
             if self.breakup {
-                let w = air::wind(q.p, g, t, updraft);
-                let vr = ((w[0] - q.v[0]).powi(2) + (w[1] - q.v[1]).powi(2)).sqrt();
-                let we = RHO_AIR * vr * vr * q.d / SIGMA;
-                if we > WE_CRIT && q.d > 0.0004 {
-                    // the time it takes: ~ d/vr · sqrt(ρw/ρa), a few hundredths of a second for a lump
-                    let t_b = 1.5 * q.d / vr.max(0.5) * DENSITY_RATIO_SQRT;
-                    if self.rng.f() < dt / t_b.max(dt) {
-                        q.d *= 0.7937; // half the volume each
-                        self.splits += 1;
-                        let kick = 0.25 * vr.min(12.0);
-                        if q.d > SPLIT_APART
-                            && !full
-                            && self.drops.len() + born.len() < MAX_DROPS * 4 / 5
-                        {
-                            let mut c = q;
-                            c.v[0] += kick * self.rng.s();
-                            c.v[1] += kick * self.rng.s();
-                            c.seed = self.rng.next();
-                            born.push(c);
-                        } else {
-                            q.n *= 2.0;
-                        }
-                        // and a puff of mist off the bag's rim
-                        if q.d > 0.003
-                            && self.rng.f() < 0.35
-                            && self.drops.len() + born.len() < MAX_DROPS * 9 / 10
-                        {
-                            let mut m = q;
-                            m.d = 0.00015 + 0.0003 * self.rng.f();
-                            m.n = q.n * 40.0;
-                            m.seed = self.rng.next();
-                            born.push(m);
-                        }
-                    }
-                }
+                self.tear(&mut q, &mut born, full, dt, [g, t], updraft);
             }
             q.age += dt;
             let gone = q.p[1] < BELOW || q.p[1] > ABOVE || q.p[0] < LEFT || q.p[0] > RIGHT;

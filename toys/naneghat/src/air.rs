@@ -35,7 +35,7 @@ pub const RULE_GUSTS: usize = 2;
 pub struct Rng(pub u32);
 
 impl Rng {
-    pub fn next(&mut self) -> u32 {
+    pub fn u(&mut self) -> u32 {
         let mut x = self.0;
         x ^= x << 13;
         x ^= x >> 17;
@@ -45,7 +45,7 @@ impl Rng {
     }
     /// 0..1
     pub fn f(&mut self) -> f32 {
-        (self.next() >> 8) as f32 / (1u32 << 24) as f32
+        (self.u() >> 8) as f32 / (1u32 << 24) as f32
     }
     /// -1..1
     pub fn s(&mut self) -> f32 {

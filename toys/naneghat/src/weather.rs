@@ -5,7 +5,7 @@
 //! the top it is lifted toward the camera, so it covers more and veils what is under it more. A near wisp or
 //! two crosses the front glass. Pieces are torn, never cut, and their layers overlap so the cores are whiter.
 
-use crate::air::{self, Rng};
+use crate::air::{self, noise, Rng};
 use crate::cuts::{outline, Cuts, Look, PAPER};
 use crate::stand::View;
 use crate::water;
@@ -34,6 +34,8 @@ pub struct Sky {
     clouds: Vec<Cloud>,
     bands: [Band; 4],
     wisps: [Band; 2],
+    /// the valley's cloud the wall sinks into, slow, low on the front glass
+    low: [Band; 3],
     rng: Rng,
     owed: f32,
     pub on_updraft: bool,
@@ -57,10 +59,16 @@ impl Sky {
             band(&mut rng, 0.28, -4.0),
         ];
         let wisps = [band(&mut rng, 0.22, 40.0), band(&mut rng, 0.34, 55.0)];
+        let low = [
+            band(&mut rng, 0.86, 7.0),
+            band(&mut rng, 0.95, -5.0),
+            band(&mut rng, 0.78, 4.0),
+        ];
         let mut s = Sky {
             clouds: Vec::with_capacity(MAX_CLOUDS),
             bands,
             wisps,
+            low,
             rng,
             owed: 0.0,
             on_updraft: true,
@@ -126,6 +134,9 @@ impl Sky {
         for b in self.wisps.iter_mut() {
             b.x += b.speed * dt * gust;
         }
+        for b in self.low.iter_mut() {
+            b.x += b.speed * dt * (0.4 + 0.6 * gust);
+        }
     }
 
     /// Under glass 1: the fog bands, each a long strip of tracing paper slid sideways.
@@ -189,6 +200,26 @@ impl Sky {
             let rim = outline(ctr, len * 0.5, 1.0, 0.25, 0.55, b.seed, 72);
             let look = Look::new([0.9, 0.0, 0.0, 0.6], 24.0 * v.k, PAPER, 30.0 + i as f32);
             c.blob(ctr, &rim, &look);
+        }
+        // the valley's cloud: long torn sheets over the wall's foot, two layers where they overlap
+        for (i, b) in self.low.iter().enumerate() {
+            let len = 1.3 * v.w;
+            let period = v.w + len;
+            let x0 = (b.x * v.k).rem_euclid(period) - len * 0.5;
+            let look = Look::new([0.3, 0.0, 0.0, 0.8], 26.0 * v.k, PAPER, 40.0 + i as f32);
+            for x in [x0, x0 - period] {
+                // a sheet torn into billows: overlapping pieces along it, their tops at different heights
+                for j in 0..5 {
+                    let u = j as f32 / 4.0;
+                    let r = len * (0.16 + 0.06 * noise(b.seed, j as f32));
+                    let ctr = [
+                        x + len * u - v.w * 0.15,
+                        b.y * v.h + (noise(j as f32, b.seed) - 0.5) * 0.05 * v.h,
+                    ];
+                    let rim = outline(ctr, r, 1.0, 0.45, 0.6, b.seed + j as f32 * 3.0, 40);
+                    c.blob(ctr, &rim, &look);
+                }
+            }
         }
     }
 }

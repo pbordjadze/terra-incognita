@@ -9,6 +9,7 @@
 pub mod air;
 pub mod cuts;
 pub mod glass;
+pub mod scarp;
 pub mod sound;
 pub mod stand;
 pub mod water;
@@ -143,8 +144,14 @@ impl Naneghat {
         self.pass
             .upload(&ctx.gpu, &self.cuts.v, self.px, frame as f32);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.glass
-            .shoot(&ctx.gpu, &mut enc, &self.pass, &veil, &laid.paper, &laid.pieces);
+        self.glass.shoot(
+            &ctx.gpu,
+            &mut enc,
+            &self.pass,
+            &veil,
+            &laid.paper,
+            &laid.pieces,
+        );
         ctx.gpu.queue.submit([enc.finish()]);
     }
 }
@@ -280,7 +287,7 @@ impl Toy for Naneghat {
         self.shoot(ctx);
         let frame = (self.t * PROJECTOR).floor() as u32;
         let mut r = air::Rng(frame.wrapping_mul(0x2c1b_3c6d) | 1);
-        r.next();
+        r.u();
         let k = self.ppp as f32;
         let still = self.reduce_motion;
         let weave = if still {
@@ -346,7 +353,7 @@ impl Toy for Naneghat {
     fn demo(&self, ctx: &Ctx) -> Option<Demo> {
         let [w, h] = ctx.points();
         Some(Demo::new(
-            "Naneghat's waterfall blown upward. Drag down, then up.",
+            "Wind blows Naneghat's waterfall up. Drag down to calm.",
             vec![
                 Stroke::drag(0.4, 1.3, [0.55 * w, 0.32 * h], [0.55 * w, 0.62 * h]),
                 Stroke::drag(2.6, 1.3, [0.55 * w, 0.62 * h], [0.55 * w, 0.32 * h]),

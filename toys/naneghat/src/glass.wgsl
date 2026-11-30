@@ -80,9 +80,11 @@ fn fibres(px: vec2<f32>) -> f32 {
     let layers = m.r * 4.0;
     let lift = clamp(m.g / max(m.r, 0.004), 0.0, 1.0);
     // the spray, laid as torn tracing paper too, layer on layer where it is thicker
-    let tear = vnoise((px - drift * 1.6) / u.c.z * 0.05) - 0.5;
-    let b = m.b * 2.4 + tear * 0.55;
-    let spray = smoothstep(0.35, 0.47, b) + smoothstep(1.2, 1.32, b) + smoothstep(2.1, 2.22, b);
+    // torn, not cut: the edge wanders at two scales, and the fibres show at it
+    let q = (px - drift * 1.6) / u.c.z;
+    let tear = (vnoise(q * 0.05) - 0.5) * 0.6 + (vnoise(q * 0.22) - 0.5) * 0.35;
+    let b = m.b * 2.4 + tear;
+    let spray = smoothstep(0.62, 0.68, b) + smoothstep(1.25, 1.31, b) + smoothstep(2.0, 2.06, b);
     let n = layers + spray * 0.85;
     let diffuse = clamp(lift * 1.1 + layers * 0.08 + spray * 0.3, 0.0, 1.0) * smoothstep(0.0, 0.6, n);
     let under = mix(base_in, blur, diffuse);

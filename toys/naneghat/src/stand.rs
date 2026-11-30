@@ -13,7 +13,7 @@
 //! The hand moves only what moves, and never quite exactly (a fraction of a point each drawing); the camera
 //! creeps on its tripod, and each glass slides by its own share of that (the parallax a multiplane is for).
 
-use crate::air::{self, noise, Rng};
+use crate::air::{noise, Rng};
 use crate::cuts::{outline, Cuts, Look, CARD, CEL, GOUACHE, SPRAY};
 use crate::water::Water;
 use crate::weather::Sky;
@@ -21,8 +21,8 @@ use crate::weather::Sky;
 /// How far each glass slides when the camera creeps (the nearer, the more).
 const PAN: [f32; 4] = [0.12, 0.4, 1.0, 1.7];
 /// The view: metres across the screen's width, and where the lip is (fractions of the screen).
-const SPAN_M: f32 = 24.0;
-const LIP: [f32; 2] = [0.3, 0.6];
+const SPAN_M: f32 = 20.0;
+const LIP: [f32; 2] = [0.36, 0.44];
 
 #[derive(Clone, Copy)]
 pub struct View {
@@ -76,13 +76,13 @@ pub struct Laid {
 }
 
 /// The hand's error, the same piece the same way within one drawing: up to `amt` px either way.
-fn wobble(seed: u32, frame: u32, amt: f32) -> [f32; 2] {
+pub fn wobble(seed: u32, frame: u32, amt: f32) -> [f32; 2] {
     let mut r = Rng((seed ^ frame.wrapping_mul(0x9e37_79b9)) | 1);
-    r.next();
+    r.u();
     [r.s() * amt, r.s() * amt]
 }
 
-fn add(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
+pub fn add(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
     [a[0] + b[0], a[1] + b[1]]
 }
 
@@ -173,9 +173,9 @@ fn ridges(c: &mut Cuts, v: &View) {
         })
         .collect();
     c.ribbon(&back, [0.0, 0.5 * v.h], &grey, o);
-    let thumb = Look::new([0.4, 0.44, 0.44, 1.0], 1.5 * v.k, CARD, 4.0);
+    let thumb = Look::new([0.45, 0.49, 0.49, 1.0], 1.5 * v.k, CARD, 4.0);
     let base = add([0.88 * v.w, hz - 0.016 * v.h], o);
-    let tall = 0.1 * v.h;
+    let tall = 0.055 * v.h;
     let line: Vec<[f32; 2]> = (0..=8)
         .map(|i| {
             let u = i as f32 / 8.0;
@@ -197,196 +197,42 @@ fn ridges(c: &mut Cuts, v: &View) {
     c.strip(&line, &wide, &thumb);
 }
 
-/// Glass 2: the scarp, the plateau, its stream, its moss.
-fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
-    // the plateau, seen from where one stands on it: wet ground going away to its edge
-    let top: Vec<[f32; 2]> = (0..=40)
-        .map(|i| {
-            let x = 30.0 * i as f32 / 40.0;
-            v.at(2, [x, air::plateau(x)])
-        })
-        .collect();
-    // the ground in three cards, the far one palest in the wet air, the near darkest
-    let tones = [[0.2, 0.235, 0.16], [0.14, 0.17, 0.1], [0.095, 0.12, 0.07]];
-    let depth = v.h - top[0][1];
-    for (j, tone) in tones.iter().enumerate() {
-        let off = depth * [0.0, 0.12, 0.38][j];
-        let edge: Vec<[f32; 2]> = top
-            .iter()
-            .enumerate()
-            .map(|(i, p)| {
-                [
-                    p[0],
-                    p[1] + off
-                        + if j > 0 {
-                            (noise(i as f32 * 0.4, j as f32) - 0.5) * 0.04 * depth
-                        } else {
-                            0.0
-                        },
-                ]
-            })
-            .collect();
-        let card = Look::new(
-            [tone[0], tone[1], tone[2], 1.0],
-            1.0 * v.k,
-            CARD,
-            5.0 + j as f32,
-        );
-        c.ribbon(&edge, [0.0, v.h], &card, v.at(2, [0.0, 0.0]));
-    }
-    ground_patches(c, v);
-    // the face, seen aslant: the basalt's flows in steps, from below the view up to the lip (air::face)
-    let rock = Look::new([0.12, 0.115, 0.105, 1.0], 1.0 * v.k, CARD, 6.0);
-    let n = 60;
-    let face: Vec<[f32; 2]> = (0..=n)
-        .map(|i| {
-            let y = -48.0 + 48.0 * i as f32 / n as f32;
-            v.at(2, [air::face(y), y])
-        })
-        .collect();
-    let deep = |y: f32| 1.4 + (-y).min(6.0) * 0.12;
-    let back: Vec<[f32; 2]> = (0..=n)
-        .map(|i| {
-            let y = -48.0 + 48.0 * i as f32 / n as f32;
-            v.at(2, [air::face(y) + deep(y), y])
-        })
-        .collect();
-    // the face's piece: between its edge and where it turns away out of sight
-    c.quads(&face, &back, &rock, v.at(2, [0.0, 0.0]));
-    // moss and ferns hanging in ragged fringes under each flow's ledge
-    let moss = Look::new([0.15, 0.22, 0.1, 1.0], 1.2 * v.k, CEL, 8.0);
-    for k in 1..11 {
-        let y = -4.5 * k as f32 + 0.02;
-        let x0 = air::face(y - 0.02);
-        let d = deep(y);
-        let n = 7;
-        let fringe: Vec<[f32; 2]> = (0..=n)
-            .map(|j| {
-                let u = j as f32 / n as f32;
-                let hang = 0.15 + 0.6 * noise(k as f32 * 3.1 + u * 6.0, 2.0);
-                v.at(2, [x0 + d * u, y - hang])
-            })
-            .collect();
-        let up: Vec<[f32; 2]> = fringe.iter().map(|p| [p[0], p[1] - 0.6 * v.s]).collect();
-        c.quads(&up, &fringe, &moss, v.at(2, [x0, y]));
-    }
-    // water running down the face in threads, where the spray has fallen back on it
-    let wet = Look::new([0.55, 0.6, 0.6, 0.4], 0.8 * v.k, GOUACHE, 18.0);
-    for j in 0..2 {
-        let u = 0.3 + 0.35 * j as f32;
-        let line: Vec<[f32; 2]> = (0..=12)
-            .map(|i| {
-                let y = -2.0 - 44.0 * i as f32 / 12.0;
-                let x = air::face(y)
-                    + deep(y)
-                        * (u + 0.12 * (y * 0.37 + j as f32 * 2.0).sin() + 0.08 * (y * 1.3).sin());
-                v.at(2, [x, y])
-            })
-            .collect();
-        c.strip(&line, &[0.05 * v.s], &wet);
-    }
-    // the plateau's grass along its top, and the karvi shrubs
-    let grass = Look::new([0.17, 0.25, 0.1, 1.0], 1.0 * v.k, CEL, 8.0);
-    let gl: Vec<[f32; 2]> = top.iter().map(|p| [p[0], p[1] + 0.08 * v.s]).collect();
-    c.strip(&gl, &[0.22 * v.s], &grass);
-    // karvi along the skyline: clumps of upright stems, leafy at the top
-    let shrub = Look::new([0.09, 0.12, 0.07, 1.0], 1.0 * v.k, CEL, 9.0);
-    for i in 0..9 {
-        let x = 2.5 + 2.6 * i as f32 + 1.4 * noise(i as f32, 3.0);
-        let tall = (0.9 + 0.8 * noise(i as f32, 5.0)) * v.s;
-        let foot = v.at(2, [x, air::plateau(x)]);
-        for j in 0..5 {
-            let lean = (j as f32 - 2.0) * 0.12 + 0.3 * gust - 0.15 + 0.06 * gust * (t * 4.0 + i as f32).sin();
-            let h = tall * (0.7 + 0.3 * noise(j as f32 * 2.0, i as f32));
-            let line = [
-                foot,
-                [foot[0] + lean * h * 0.5, foot[1] - h * 0.5],
-                [foot[0] + lean * h, foot[1] - h],
-            ];
-            c.strip(&line, &[0.05 * v.s, 0.04 * v.s, 0.02 * v.s], &shrub);
-            let tip = line[2];
-            c.blob(
-                tip,
-                &outline(tip, 0.2 * v.s, 1.0, 1.6, 0.8, (i * 5 + j) as f32, 10),
-                &shrub,
-            );
-        }
-    }
-    // the stream in its channel, coming to the lip, its glints moved along a little each drawing
-    let water = Look::new([0.82, 0.86, 0.85, 0.95], 1.0 * v.k, GOUACHE, 11.0);
-    let line: Vec<[f32; 2]> = (0..=10)
-        .map(|i| {
-            let x = 0.3 + 6.0 * i as f32 / 10.0;
-            v.at(2, [x, air::plateau(x) + 0.12])
-        })
-        .collect();
-    c.strip(&line, &[0.12 * v.s], &water);
-    let glint = Look::new([0.95, 0.96, 0.94, 1.0], 0.8 * v.k, GOUACHE, 12.0);
-    for i in 0..4 {
-        let u = ((t * 0.6 + i as f32 * 0.25) % 1.0) * 6.0;
-        let x = 6.3 - u;
-        let p = add(
-            v.at(2, [x, air::plateau(x) + 0.16]),
-            wobble(i, frame, 0.3 * v.k),
-        );
-        c.strip(&[p, [p[0] - 0.4 * v.s, p[1]]], &[0.04 * v.s], &glint);
-    }
-}
-
-/// The plateau's ground: puddles holding the sky, tufts of new grass, dark stones, larger the nearer.
-fn ground_patches(c: &mut Cuts, v: &View) {
-    let puddle = Look::new([0.48, 0.53, 0.54, 1.0], 1.0 * v.k, CEL, 15.0);
-    let tuft = Look::new([0.2, 0.27, 0.12, 1.0], 1.0 * v.k, CEL, 16.0);
-    let dark = Look::new([0.08, 0.1, 0.06, 1.0], 1.0 * v.k, CEL, 17.0);
-    let o = v.at(2, [0.0, 0.0]);
-    for i in 0..46 {
-        let fi = i as f32;
-        // rows going toward the camera, down the screen: nearer, larger
-        let row = (fi / 46.0).powf(0.85);
-        let y = o[1] + 0.015 * v.h + row * (v.h - o[1]);
-        let x = o[0] + 0.02 * v.w + noise(fi * 3.7, 1.0) * (v.w - o[0]);
-        let size = (0.012 + 0.06 * row) * v.w;
-        let kind = (noise(fi * 1.3, 4.0) * 5.0) as u32;
-        if kind == 0 {
-            let ctr = [x, y];
-            c.blob(ctr, &outline(ctr, size, 2.4, 0.22, 0.35, fi, 22), &puddle);
-        } else {
-            // a stroke of grass lying across the ground, light or dark
-            let look = if kind % 2 == 0 { &tuft } else { &dark };
-            let len = size * 2.2;
-            let line = [
-                [x - len, y + size * 0.05],
-                [x, y - size * 0.06],
-                [x + len, y + size * 0.03],
-            ];
-            c.strip(&line, &[size * 0.05, size * 0.12, size * 0.04], look);
-        }
-    }
-}
-
 /// Glass 2's water: the lumps and big drops, white gouache flecks drawn out along their way.
 fn flecks(c: &mut Cuts, v: &View, water: &Water, frame: u32) {
     let mut drawn = 0;
     for q in water.drops.iter() {
-        if q.d < 0.0022 || drawn > 700 {
+        if q.d < 0.0009 || drawn > 1000 {
             continue;
         }
         drawn += 1;
         let p = add(v.at(2, q.p), wobble(q.seed, frame, 0.35 * v.k));
-        let r = (1.4 + 700.0 * q.d.min(0.03)) * v.k * 0.5;
+        let lump = q.d > 0.006;
+        // a lump a torn scrap of white; a drop a fleck drawn out along its way, as the eye smears it
+        let r = if lump {
+            (3.0 + 600.0 * q.d.min(0.035)) * v.k * 0.6
+        } else {
+            (0.9 + 350.0 * q.d) * v.k * 0.5
+        };
         let sp = (q.v[0] * q.v[0] + q.v[1] * q.v[1]).sqrt().max(0.01);
-        // drawn out along its way, as the eye smears a falling drop
-        let stretch = 1.0 + (sp * 0.12).min(2.0);
+        let stretch = 1.0 + (sp * if lump { 0.06 } else { 0.25 }).min(3.0);
         let ang = (-q.v[1]).atan2(q.v[0]);
-        let rim: Vec<[f32; 2]> =
-            outline([0.0, 0.0], r, stretch, 1.0, 0.45, (q.seed % 97) as f32, 7)
-                .into_iter()
-                .map(|e| {
-                    let (s, co) = ang.sin_cos();
-                    [p[0] + e[0] * co - e[1] * s, p[1] + e[0] * s + e[1] * co]
-                })
-                .collect();
-        let a = if q.d > 0.006 { 0.95 } else { 0.8 } * fade(q.age);
+        let rough = if lump { 0.7 } else { 0.3 };
+        let rim: Vec<[f32; 2]> = outline(
+            [0.0, 0.0],
+            r,
+            stretch,
+            1.0,
+            rough,
+            (q.seed % 97) as f32,
+            if lump { 11 } else { 6 },
+        )
+        .into_iter()
+        .map(|e| {
+            let (s, co) = ang.sin_cos();
+            [p[0] + e[0] * co - e[1] * s, p[1] + e[0] * s + e[1] * co]
+        })
+        .collect();
+        let a = if lump { 0.97 } else { 0.75 } * fade(q.age);
         let look = Look::new(
             [0.9, 0.92, 0.91, a],
             0.8 * v.k,
@@ -499,8 +345,7 @@ pub fn lay(
     sky.clouds(c, v, frame);
     paper[2] = a..mark(c);
     let a = mark(c);
-    scarp(c, v, frame, t, gust);
-    flecks(c, v, water, frame);
+    crate::scarp::scarp(c, v, frame, t, gust);
     pieces[2] = a..mark(c);
     // the spray under glass 3
     let a = mark(c);
@@ -508,6 +353,7 @@ pub fn lay(
     sky.mist(c, v, frame);
     paper[3] = a..mark(c);
     let a = mark(c);
+    flecks(c, v, water, frame);
     near(c, v, water, gust, frame, t);
     pieces[3] = a..mark(c);
     Laid { paper, pieces }

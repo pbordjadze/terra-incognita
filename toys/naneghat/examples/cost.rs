@@ -7,12 +7,16 @@ use naneghat::water::Water;
 use naneghat::weather::Sky;
 use std::time::Instant;
 fn main() {
-    let secs: f32 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(12.0);
+    let secs: f32 = std::env::args()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(12.0);
     let (mut g, mut w, mut sky) = (Gusts::new(1), Water::new(2), Sky::new(3));
     let mut cuts = Cuts::default();
     let v = View::new(1179.0, 2556.0, 3.0, 0.0);
     let dt = 1.0 / 60.0;
-    let (mut t, mut step_max, mut step_sum, mut lay_max, mut lay_sum, mut n, mut laid) = (0.0f32, 0.0f64, 0.0, 0.0f64, 0.0, 0, 0);
+    let (mut t, mut step_max, mut step_sum, mut lay_max, mut lay_sum, mut n, mut laid) =
+        (0.0f32, 0.0f64, 0.0, 0.0f64, 0.0, 0, 0);
     let mut verts = 0;
     while t < secs {
         let a = Instant::now();

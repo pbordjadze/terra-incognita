@@ -24,6 +24,9 @@ pub struct Vert {
     pub ext: [f32; 4],
 }
 
+/// A strip's last cross-section, as `strip` carries it on: its left edge, centre, right edge, half-width.
+type Edge = ([f32; 2], [f32; 2], [f32; 2], f32);
+
 /// A list of triangles being laid out.
 #[derive(Default)]
 pub struct Cuts {
@@ -134,7 +137,7 @@ impl Cuts {
             return;
         }
         let o = line[0];
-        let mut prev: Option<([f32; 2], [f32; 2], [f32; 2], f32)> = None;
+        let mut prev: Option<Edge> = None;
         for i in 0..n {
             let a = line[i.saturating_sub(1)];
             let b = line[(i + 1).min(n - 1)];
