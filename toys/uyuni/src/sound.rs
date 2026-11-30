@@ -39,7 +39,9 @@ pub enum Note {
     Crunch { amp: f32, pan: f32 },
 }
 
-#[derive(Default)]
+/// One stored function, kept inline so the orchestra copies it and never allocates or frees.
+type Func = [f32; NF];
+
 struct Shared {
     notes: Vec<Note>,
     /// the wind, the rain, how much of the flat is mirror, how fast the crust grows (all 0..1)
@@ -47,9 +49,35 @@ struct Shared {
     rain: f32,
     wet: f32,
     growing: f32,
-    /// the drone's stored function, when it is to change (the sky ahead, read again)
-    drone: Option<Vec<f32>>,
-    rows: Option<Vec<Vec<f32>>>,
+    /// the drone's stored function and the ring notes' (the sky ahead, read again; the sky's rows), each
+    /// with whether it is new since the orchestra last took it
+    drone: Func,
+    drone_new: bool,
+    rows: [Func; ROWS.len()],
+    rows_new: bool,
+}
+
+impl Default for Shared {
+    fn default() -> Self {
+        Shared {
+            notes: Vec::with_capacity(64),
+            wind: 0.0,
+            rain: 0.0,
+            wet: 0.0,
+            growing: 0.0,
+            drone: [0.0; NF],
+            drone_new: false,
+            rows: [[0.0; NF]; ROWS.len()],
+            rows_new: false,
+        }
+    }
+}
+
+/// A stored function from GEN's Vec.
+fn func(v: &[f32]) -> Func {
+    let mut f = [0.0; NF];
+    f.copy_from_slice(&v[..NF]);
+    f
 }
 
 #[derive(Clone, Default)]
@@ -101,13 +129,17 @@ impl Sound {
     /// The sky's rows for the ring notes (one per `ROWS`), once painted.
     pub fn rows(&self, rows: Vec<Vec<f32>>) {
         if let Ok(mut s) = self.0.lock() {
-            s.rows = Some(rows.iter().map(|r| gen(r)).collect());
+            for (to, r) in s.rows.iter_mut().zip(&rows) {
+                *to = func(&gen(r));
+            }
+            s.rows_new = true;
         }
     }
     /// The stretch of sky ahead, for the hum.
     pub fn drone(&self, row: &[f32]) {
         if let Ok(mut s) = self.0.lock() {
-            s.drone = Some(gen(row));
+            s.drone = func(&gen(row));
+            s.drone_new = true;
         }
     }
     pub fn synth(&self) -> Box<dyn Synth> {
@@ -171,9 +203,9 @@ struct Voice {
 
 struct Orchestra {
     shared: Arc<Mutex<Shared>>,
-    sine: Vec<f32>,
-    rows: Vec<Vec<f32>>,
-    drone: [Vec<f32>; 2],
+    sine: Func,
+    rows: [Func; ROWS.len()],
+    drone: [Func; 2],
     /// the crossfade from drone function 0 to 1
     fade: f32,
     drone_osc: [Osc; 4],
@@ -195,11 +227,11 @@ struct Orchestra {
 
 impl Orchestra {
     fn new(shared: Arc<Mutex<Shared>>) -> Orchestra {
-        let sine = gen(&[]);
+        let sine = func(&gen(&[]));
         Orchestra {
             shared,
-            rows: vec![sine.clone(); ROWS.len()],
-            drone: [sine.clone(), sine.clone()],
+            rows: [sine; ROWS.len()],
+            drone: [sine; 2],
             sine,
             fade: 1.0,
             drone_osc: [Osc::default(); 4],
@@ -242,18 +274,17 @@ impl Orchestra {
             }
         }
         self.target = [s.wind, s.rain, s.wet, s.growing];
-        if let Some(rows) = s.rows.take() {
-            self.rows = rows;
+        // the functions are copied, never moved in or dropped here: the audio thread neither allocates nor frees
+        if std::mem::take(&mut s.rows_new) {
+            self.rows = s.rows;
         }
-        if let Some(d) = s.drone.take() {
+        if std::mem::take(&mut s.drone_new) {
             // the new function comes in under the old one
             if self.fade >= 1.0 {
                 self.drone.swap(0, 1);
-                self.drone[1] = d;
                 self.fade = 0.0;
-            } else {
-                self.drone[1] = d;
             }
+            self.drone[1] = s.drone;
         }
     }
 

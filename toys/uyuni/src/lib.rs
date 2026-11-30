@@ -223,7 +223,12 @@ impl Uyuni {
         );
         let mut u = Uniform {
             cam: [self.view.at[0], self.view.at[1], self.view.yaw, EYE_M],
-            view: [TAN_HALF, self.view.aspect, PITCH, self.t as f32],
+            view: [
+                TAN_HALF,
+                self.view.aspect,
+                PITCH,
+                self.t.rem_euclid(water::WAVE_PERIOD) as f32,
+            ],
             fb: [
                 fb[0] as f32,
                 fb[1] as f32,
@@ -245,9 +250,11 @@ impl Uyuni {
             ..Default::default()
         };
         let dw = self.water.downwind();
-        u.wind = [dw[0], dw[1], 0.9, self.salt.rain()];
+        // the gusts' drift downwind at 0.9 m/s, each axis wrapped at the pattern's own period
+        let drift = |d: f32| (d as f64 * 0.9 * self.t).rem_euclid(water::GUST_PERIOD) as f32;
+        u.wind = [drift(dw[0]), drift(dw[1]), 0.0, self.salt.rain()];
         // the three exposures' registration: a fraction of a picture element, wandering frame to frame
-        let k = self.frame as f32;
+        let k = (self.frame % 9973) as f32;
         let still = if self.still { 0.0 } else { 1.0 };
         u.film = [
             0.35 + 0.08 * (k * 0.37).sin() * still,
@@ -375,7 +382,9 @@ impl Toy for Uyuni {
                     self.finger = Some(f);
                     return;
                 }
-                if !f.dragged {
+                // a step only for a finger lifted where it went down: a cancel (the system taking the touch,
+                // the sheet opening) lets it go and does nothing
+                if !f.dragged && e.phase == Phase::Up {
                     let s = self.screen01(p);
                     if let Some(at) = self.view.ground(s, 80.0) {
                         self.step_at(at, ctx);

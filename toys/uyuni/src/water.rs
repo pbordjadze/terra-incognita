@@ -13,6 +13,13 @@ const G: f32 = 9.81;
 const SIGMA: f32 = 7.2e-5;
 
 /// ω (rad/s) and the group speed (m/s) of a wave of wavenumber `k` (rad/m) on water `h` deep.
+/// The wind waves' clock wraps round every this many seconds (see `synthesise`), so it stays precise as an
+/// f32 however long the toy is open.
+pub const WAVE_PERIOD: f64 = 256.0;
+/// The gusts' pattern (frame.wgsl: noise of 64 cells a side, at 6.9 m and 2.3 m a cell) repeats every this
+/// many metres along each axis, so their drift wraps round without a jump.
+pub const GUST_PERIOD: f64 = 6.9 * 64.0;
+
 pub fn dispersion(k: f32, h: f32) -> (f32, f32) {
     let w = |k: f32| {
         ((G * k + SIGMA * k * k * k) * (k * h).tanh())
@@ -89,6 +96,10 @@ impl Water {
             let k = std::f32::consts::TAU / l;
             let a = self.wind_dir + (self.rand() - 0.5) * 1.75;
             let (w, _) = dispersion(k, FLOOD_M);
+            // each frequency a whole number of turns in `WAVE_PERIOD`, so the clock the shader is sent can
+            // wrap round without a jump in any wave (a shift of at most 0.012 rad/s)
+            let step = std::f32::consts::TAU / WAVE_PERIOD as f32;
+            let w = (w / step).round().max(1.0) * step;
             self.waves[i] = [a.sin() * k, a.cos() * k, w, 0.028 * (1.0 - 0.45 * f)];
         }
     }
