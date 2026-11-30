@@ -52,12 +52,10 @@ fn path(s: &Shot, vent: usize, d: f32) -> [f32; 2] {
     ]
 }
 
-pub fn lay(s: &Shot, st: &mut Stand) {
+/// The section's still pieces: the beds, the pipes and the block's edge (laid once, `Stand::still`).
+pub fn ground(s: &Shot, st: &mut Stand) {
     beds(s, st);
-    chamber(s, st);
     pipes(s, st);
-    slugs(s, st);
-    arrows(s, st);
     let at = &s.at;
     // the block's front edge, a ruled line of ink
     st.flat(
@@ -67,6 +65,14 @@ pub fn lay(s: &Shot, st: &mut Stand) {
         Look::plain(INK, 3.0),
         1.0,
     );
+}
+
+/// The section's moving pieces: the chamber swelling, the gas, the arrows.
+pub fn lay(s: &Shot, st: &mut Stand) {
+    chamber(s, st);
+    pocket(s, st);
+    slugs(s, st);
+    arrows(s, st);
 }
 
 fn beds(s: &Shot, st: &mut Stand) {
@@ -165,10 +171,17 @@ fn pipes(s: &Shot, st: &mut Stand) {
             Look::inked(0.38, Ink::Breccia, 0.5, 240.0 + vent as f32),
         );
     }
+
+}
+
+fn pocket(s: &Shot, st: &mut Stand) {
+    let at = &s.at;
+    let top = pipe(s, 0.0);
+    let half0 = at.ppm * (0.2 + 0.07);
     // gas sealed in under a held crater: a white pocket at the pipe's top, swelling
     let v = &s.mud.vents[0];
     if v.held && v.gas > 0.0 {
-        let r = (v.dome * 1.6 * at.ppm).min(half(0.0) * 2.2);
+        let r = (v.dome * 1.6 * at.ppm).min(half0 * 2.2);
         let c = [top[0], at.face + r * 0.6];
         st.piece(
             &ellipse(c, [r * 0.9, r * 0.6], 18, 0.0),

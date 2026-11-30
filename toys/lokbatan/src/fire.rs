@@ -3,7 +3,7 @@
 //! smoke as torn grey paper billows pushed up and away a step at a time. The column runs off the top
 //! of the frame: at Lökbatan it has stood 300 to 500 m (2001; 350 m in 1977).
 
-use crate::cut::{ellipse, hash, Ink, Look, Stand};
+use crate::cut::{hash, Ink, Look, Stand};
 use crate::mud;
 use crate::scene::Shot;
 use std::f32::consts::PI;
@@ -36,7 +36,7 @@ pub fn flame(s: &Shot, st: &mut Stand) {
         ];
         let r = half * (0.9 + 0.9 * u) * (0.8 + 0.3 * hash(kf, cut + 1.0));
         st.piece(
-            &ellipse(c, [r, r * 0.85], 14, kf + cut),
+            &billow(c, r, kf + 40.0),
             c,
             0.0,
             Look::inked(0.24 + 0.1 * u, Ink::Lines, 0.3, 530.0 + kf),
@@ -114,13 +114,7 @@ fn smoke(s: &Shot, st: &mut Stand, f: f32, age: f32) {
         if r < 2.0 {
             continue;
         }
-        let mut o = ellipse(c, [r, r * 0.82], 16, kf);
-        for (i, p) in o.iter_mut().enumerate() {
-            let a = PI * 2.0 * i as f32 / 16.0;
-            let bump = 1.0 + 0.12 * (a * 3.0 + kf).sin();
-            p[0] = c[0] + (p[0] - c[0]) * bump;
-            p[1] = c[1] + (p[1] - c[1]) * bump;
-        }
+        let o = billow(c, r, kf);
         st.piece(
             &o,
             c,
@@ -128,4 +122,16 @@ fn smoke(s: &Shot, st: &mut Stand, f: f32, age: f32) {
             Look::inked(0.3 + 0.12 * life, Ink::Lines, 0.25, 520.0 + kf),
         );
     }
+}
+
+/// A billow of smoke torn from grey paper: a round with a lumpy, torn edge, the same tear for the same seed.
+fn billow(c: [f32; 2], r: f32, seed: f32) -> Vec<[f32; 2]> {
+    let n = 18;
+    (0..n)
+        .map(|i| {
+            let a = PI * 2.0 * i as f32 / n as f32;
+            let bump = 1.0 + 0.12 * (a * 3.0 + seed).sin() + 0.16 * (hash(seed, i as f32) - 0.5);
+            [c[0] + r * bump * a.cos(), c[1] + 0.84 * r * bump * a.sin()]
+        })
+        .collect()
 }

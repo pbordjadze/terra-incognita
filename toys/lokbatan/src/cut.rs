@@ -85,6 +85,10 @@ pub struct Stand {
     /// The shadow's offset, in pixels (the lamps are above and to the left).
     pub shadow: [f32; 2],
     work: Vec<[f32; 2]>,
+    /// The pieces that don't move between drawings (the card, the hill, the section's beds), kept
+    /// triangulated, and what they were laid for.
+    base: (Vec<Vert>, Vec<u32>),
+    key: Option<u64>,
 }
 
 /// The most corners an outline is cut with after the scissors' resampling.
@@ -100,12 +104,28 @@ impl Stand {
             ppp,
             shadow: [1.6 * ppp, 2.2 * ppp],
             work: Vec::with_capacity(MAX_CORNERS),
+            base: (Vec::new(), Vec::new()),
+            key: None,
         }
     }
 
     pub fn clear(&mut self) {
         self.verts.clear();
         self.idx.clear();
+    }
+
+    /// Starts a drawing with the pieces that stay put: laid by `lay` only when `key` changes, and
+    /// otherwise copied as they were (a cut-out's background is laid once and left on the stand).
+    pub fn still(&mut self, key: u64, lay: impl FnOnce(&mut Stand)) {
+        self.clear();
+        if self.key == Some(key) {
+            self.verts.extend_from_slice(&self.base.0);
+            self.idx.extend_from_slice(&self.base.1);
+            return;
+        }
+        lay(self);
+        self.base = (self.verts.clone(), self.idx.clone());
+        self.key = Some(key);
     }
 
     /// Lays a piece cut along `outline` (pixels, either winding), with a shadow under it if `lifted`.

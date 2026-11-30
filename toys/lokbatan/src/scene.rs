@@ -96,10 +96,14 @@ pub struct Shot<'a> {
 
 impl Shot<'_> {
     pub fn lay(&self, st: &mut Stand) {
-        st.clear();
-        self.sky(st);
-        self.hill(st);
-        self.plain(st);
+        let at = &self.at;
+        let key = (at.w as u64) << 40 ^ (at.h as u64) << 16 ^ (self.drawing / 36) as u64;
+        st.still(key, |st| {
+            self.sky(st);
+            self.hill(st);
+            self.plain(st);
+            crate::section::ground(self, st);
+        });
         self.kid(st);
         self.flows_on(st, true);
         self.vent_mud(st, 1);
@@ -613,3 +617,32 @@ impl Shot<'_> {
 
 /// The tones, for the section and the fire to share.
 pub use tone::{CONE as CONE_TONE, INK, MUD_DRY, MUD_WET};
+
+#[cfg(test)]
+mod cost {
+    use super::*;
+
+    /// What laying one drawing costs on the CPU, at rest and at the height of an eruption (`--nocapture`
+    /// prints it; it fails only past 8 ms, about half a phone's frame, here in a test build).
+    #[test]
+    fn laying_a_drawing_is_cheap() {
+        let mut m = Mud::new(5);
+        let at = Layout::of(1179.0, 2556.0, 3.0);
+        let mut st = Stand::new(3.0);
+        let mut time = |m: &Mud, st: &mut Stand| {
+            let t0 = std::time::Instant::now();
+            for d in 0..20 {
+                Shot { mud: m, at, drawing: d, jolt: [0.0; 2] }.lay(st);
+            }
+            t0.elapsed().as_secs_f64() * 1000.0 / 20.0
+        };
+        let rest = time(&m, &mut st);
+        m.hold(0, true);
+        for _ in 0..(60.0 * (mud::ERUPT_HOLD + 3.0)) as usize {
+            m.step(1.0 / 60.0);
+        }
+        let fire = time(&m, &mut st);
+        eprintln!("lay: rest {rest:.2} ms, eruption {fire:.2} ms, {} corners", st.verts.len());
+        assert!(fire < 8.0);
+    }
+}
