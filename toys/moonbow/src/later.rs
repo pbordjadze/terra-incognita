@@ -11,8 +11,19 @@ pub struct Later<T> {
     done: Option<T>,
 }
 
-impl<T: Send + 'static> Later<T> {
-    pub fn new(f: impl FnOnce() -> T + Send + 'static) -> Later<T> {
+/// `Send` where the work runs on a thread; nothing on WebAssembly, where it runs on the one thread and the
+/// WebGPU types it holds aren't `Send`.
+#[cfg(not(target_arch = "wasm32"))]
+pub trait MaybeSend: Send {}
+#[cfg(not(target_arch = "wasm32"))]
+impl<T: Send> MaybeSend for T {}
+#[cfg(target_arch = "wasm32")]
+pub trait MaybeSend {}
+#[cfg(target_arch = "wasm32")]
+impl<T> MaybeSend for T {}
+
+impl<T: MaybeSend + 'static> Later<T> {
+    pub fn new(f: impl FnOnce() -> T + MaybeSend + 'static) -> Later<T> {
         Later {
             #[cfg(not(target_arch = "wasm32"))]
             job: Some(std::thread::spawn(f)),
