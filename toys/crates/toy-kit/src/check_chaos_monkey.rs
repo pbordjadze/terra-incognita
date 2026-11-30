@@ -362,6 +362,39 @@ impl<T: Toy> Monkey<T> {
         }
     }
 
+    /// Back to where the toy starts, for measuring memory: fingers up, the sheet shut, the first size, and
+    /// back until there is no way back (Terra: out of its toy, the card put away), then three seconds to
+    /// settle (a closing card fades, a host lets its toy go) and a frame drawn. So a host's memory is
+    /// compared with the same nothing open at the start and the end, whatever a seed left open.
+    pub(super) fn settle(&mut self) {
+        self.lift_all();
+        self.host.info.close();
+        let first = self.first;
+        self.resize(first);
+        // (each wait first: a toy still opening, or a host's leaving still under way, has no way back yet)
+        for _ in 0..6 {
+            for _ in 0..180 {
+                self.t += 1.0 / 60.0;
+                self.host.update(self.t);
+            }
+            if self.host.toy.back(&self.host.ctx).is_none() {
+                break;
+            }
+            self.host.toy.go_back(&mut self.host.ctx, self.t);
+        }
+        for _ in 0..180 {
+            self.t += 1.0 / 60.0;
+            self.host.update(self.t);
+        }
+        self.host.draw(&self.target.view);
+        let _ = self
+            .host
+            .ctx
+            .gpu
+            .device
+            .poll(wgpu::PollType::wait_indefinitely());
+    }
+
     pub(super) fn resize(&mut self, s: ([u32; 2], f64)) {
         if s != self.size {
             self.size = s;

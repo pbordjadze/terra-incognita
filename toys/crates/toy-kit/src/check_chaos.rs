@@ -273,11 +273,8 @@ fn run<T: Toy>(
             let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
         }
         if m.gpu_mb[0] == 0.0 && sim >= warm_up {
-            // (at the first size, as at the end: the target and a toy's screen-sized textures go with it)
-            let first = k.first;
-            k.resize(first);
-            k.host.draw(&k.target.view);
-            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+            // (with nothing open, at the first size, as at the end: monkey.rs's `settle`)
+            k.settle();
             (m.gpu_mb[0], m.rss_mb[0]) = (gpu_mb(gpu), rss_mb());
         }
     }
@@ -294,14 +291,7 @@ fn finish<T: Toy>(
     mut costs: Vec<f64>,
     spike: (f64, f64, Vec<String>),
 ) -> anyhow::Result<()> {
-    k.lift_all();
-    k.host.info.close();
-    let first = k.first;
-    k.resize(first);
-    for _ in 0..60 {
-        k.t += 1.0 / 60.0;
-        k.host.update(k.t);
-    }
+    k.settle();
     k.host.draw(&k.target.view);
     let px = k.target.read(&k.host.ctx.gpu);
     if flat(&px) {
