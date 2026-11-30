@@ -1,0 +1,26 @@
+[package]
+name = "ararat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Ararat (a working title): lenticular cap clouds standing over Ararat as seen from Yerevan; the wind blows through them; drag for wind, hold to breathe moisture in."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "ararat-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
