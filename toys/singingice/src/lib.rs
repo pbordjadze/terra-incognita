@@ -38,6 +38,13 @@ use toy_kit::{Ctx, Phase, PointerEvent, Toy};
 /// hold or a drag (no longer a tap).
 type Finger = (u64, [f64; 2], f64, [f64; 2], bool);
 
+/// The opening walker's path (m out on the ice) and how many exposures of it, and of the opening stone, the
+/// first plate already holds.
+const WALK_Z: f32 = 5.6;
+const WALKED: u32 = 16;
+const STONE_Z: f32 = 5.5;
+const FLOWN: u32 = 6;
+
 /// How many exposures of the still scene the first plate has had before the reader arrives.
 const PRIMED: u32 = 40;
 
@@ -93,6 +100,8 @@ pub struct SingingIce {
     next_far: f64,
     creak: f32,
     opening: u32,
+    /// the opening's walker is crossing the plate (not yet you)
+    passing: bool,
 }
 
 impl SingingIce {
@@ -161,8 +170,42 @@ impl SingingIce {
             let t = -EVERY_S * (PRIMED - k) as f64;
             self.lake.expose(&mut s, &v, t);
             self.ridge.expose(&mut s, &v);
+            if self.opening == 0 {
+                // first sight only: Marey's walker already crossing the near ice, a stone already
+                // skipping in close, each laid down at every opening of the disc
+                let left = PRIMED - k;
+                if left <= WALKED {
+                    for _ in 0..4 {
+                        self.figure.step(EVERY_S as f32 / 4.0);
+                    }
+                    self.figure.expose(&mut s, &v);
+                }
+                if left <= FLOWN {
+                    let mut heard = Vec::new();
+                    for st in self.stones.iter_mut() {
+                        for _ in 0..8 {
+                            st.step(EVERY_S as f32 / 8.0, &mut heard);
+                        }
+                        st.expose(&mut s, &v);
+                    }
+                }
+            }
         }
         self.exposures = PRIMED;
+        self.opening = self.opening.max(1);
+    }
+
+    /// First sight: Marey's subject walking across the near ice from the left, and a stone thrown in close.
+    fn open_scene(&mut self) {
+        let e = self.edge(WALK_Z);
+        self.figure.here = true;
+        self.figure.face = 0.0;
+        self.figure.at = [-e - 0.4, WALK_Z];
+        self.figure.to = [e + 1.5, WALK_Z];
+        self.passing = true;
+        // from beside the camera, out away from it: it skips off into the distance, staying in the picture
+        self.stones
+            .push(Stone::from_to([-1.2, 1.3, 1.5], [0.2, STONE_Z]));
     }
 
     /// Starts changing the plate (the dark slide comes down; then a fresh plate).
@@ -242,13 +285,7 @@ impl SingingIce {
                 });
             }
         }
-        // first sight: a stone already flying, then a crack across the view
-        if self.opening == 0 && self.t > 0.15 {
-            self.opening = 1;
-            let edge = self.edge(9.0);
-            self.stones.push(Stone::thrown([1.5, 9.0], edge));
-            self.ears.throw();
-        }
+        // first sight: then a crack across the view
         if self.opening == 1 && self.t > 0.7 {
             self.opening = 2;
             if self.on[1] {
@@ -264,6 +301,14 @@ impl SingingIce {
                 self.figure.here = false;
                 self.left_at = None;
             }
+        }
+        if self.passing {
+            // the opening's walker goes on out of the picture
+            if self.figure.at[0] >= self.figure.to[0] - 0.3 {
+                self.figure.here = false;
+                self.passing = false;
+            }
+            return;
         }
         if !self.figure.here || self.left_at.is_some() {
             return;
@@ -343,7 +388,9 @@ impl Toy for SingingIce {
             next_far: 2.5,
             creak: 0.0,
             opening: 0,
+            passing: false,
         };
+        toy.open_scene();
         toy.prime();
         Ok(toy)
     }
@@ -396,7 +443,9 @@ impl Toy for SingingIce {
                 f.4 = true;
             }
             if f.4 {
-                let (pt, first) = (f.3, !self.figure.here || self.left_at.is_some());
+                let first = !self.figure.here || self.left_at.is_some() || self.passing;
+                let pt = f.3;
+                self.passing = false;
                 let to = self.ice_at(pt);
                 let to = [to[0].clamp(-60.0, 60.0), to[1].clamp(3.5, 120.0)];
                 if first {

@@ -72,7 +72,7 @@ impl Shot<'_> {
     }
 
     /// A flat disc seen at a slant (a bubble in the ice): a soft filled ellipse, `blur` px softer for the
-    /// ice it is seen through, its rim a little brighter.
+    /// ice it is seen through.
     pub fn ellipse(&mut self, c: [f32; 2], rx: f32, ry: f32, lum: f32, blur: f32) {
         let ry = ry.min(rx);
         let half = (rx - ry).max(0.0);
@@ -80,11 +80,8 @@ impl Shot<'_> {
             [c[0] - half, c[1]],
             [c[0] + half, c[1]],
             ry * 0.8,
-            ry * 0.12 + blur,
-            lum,
+            ry * 0.05 + blur,
+            lum * 1.3,
         );
-        if rx > 4.0 {
-            self.ring(c, rx * 0.92, (0.12 * ry).max(0.6), blur.max(0.8), lum * 0.9);
-        }
     }
 }

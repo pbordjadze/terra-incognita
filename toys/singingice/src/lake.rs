@@ -137,7 +137,7 @@ pub struct Lake {
 }
 
 /// Where Marey's dial stands on its post, a little off to the left.
-pub const DIAL_AT: [f32; 3] = [-2.3, 1.05, 6.6];
+pub const DIAL_AT: [f32; 3] = [-2.6, 1.05, 10.5];
 pub const DIAL_R: f32 = 0.24;
 /// The dial's needle turns once in a second and a half, and its face is cut into eighteen.
 pub const DIAL_TURN_S: f64 = 1.5;
@@ -147,8 +147,13 @@ impl Lake {
         let mut r = Rng(seed | 1);
         let mut stacks = Vec::new();
         // the bubbles come up in fields over the seeps: a few clusters, each of many stacks
-        for _ in 0..10 {
-            let cz = r.range(7.0, 30.0);
+        for c in 0..12 {
+            // two fields in close, under the camera, the rest out across the ice
+            let cz = if c < 2 {
+                r.range(3.6, 5.2)
+            } else {
+                r.range(7.0, 30.0)
+            };
             let cx = r.range(-0.4, 0.4) * (cz + 5.0);
             let n = (4.0 + 10.0 * r.f()) as usize;
             for _ in 0..n {
@@ -273,7 +278,7 @@ fn old_crack(s: &mut Shot, v: &View, c: &OldCrack) {
     }
 }
 
-/// A stack of bubbles: each disc a flat ellipse seen down through the ice, its rim brightest.
+/// A stack of bubbles: each disc a flat ellipse seen down through the ice, sharp-edged where it lies shallow.
 fn stack(s: &mut Shot, v: &View, st: &Stack, i: u32) {
     for (k, &(r, d, ox, oz)) in st.discs.iter().enumerate() {
         let Some((c, z)) = v.project_in(st.x + ox, st.z + oz, d) else {
@@ -285,10 +290,12 @@ fn stack(s: &mut Shot, v: &View, st: &Stack, i: u32) {
         let rx = v.px(r, z);
         // seen from above at a slant: flat in the view's tilt
         let ry = (rx * (EYE / z.max(EYE)).max(0.08)).max(0.4 * v.ppp);
-        let lum = (0.005 + 0.006 * h(i * 31 + k as u32)) * (1.0 - 0.6 * d);
+        // the near ones whiter: seen through less ice and less of the ice's sheen
+        let close = 1.0 + 1.5 * ((9.0 - z) / 5.0).clamp(0.0, 1.0);
+        let lum = (0.005 + 0.006 * h(i * 31 + k as u32)) * (1.0 - 0.6 * d) * close;
         // the far ones are lost in the ice's sheen
         let lum = lum * (1.0 - (z / 60.0)).clamp(0.0, 1.0);
-        s.ellipse(c, rx, ry, lum, v.ppp * (0.6 + 2.5 * d));
+        s.ellipse(c, rx, ry, lum, v.ppp * (0.3 + 0.5 * d));
     }
 }
 

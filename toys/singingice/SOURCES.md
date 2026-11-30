@@ -125,7 +125,8 @@ Archive's text (https://archive.org/details/movement00mare):
   phone's speaker can carry it).
 - The phonograph's resonances (950 Hz, 1250 Hz, 2300 Hz), its band, the crank's wobble and once-a-second
   turn: no measured tinfoil machine was found.
-- The first plate's four seconds of the still scene before the reader arrives.
+- The first plate's four seconds of the still scene before the reader arrives, with the walker crossing and a stone
+  already thrown in its last moments.
 - The plate's characteristic curve, grain, halation, uneven development, dust, the print's tone, and the
   dark slide's sweep; the 200-exposure plate.
 - The drifting snow (pozemok)'s wisps and wind.

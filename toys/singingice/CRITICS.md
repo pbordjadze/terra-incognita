@@ -68,3 +68,10 @@ within 150 m, so the spectrogram of first sight has quiet seconds (about -40 dB)
 stone's fall and the crack under you stand alone; the toy sits at about -16 LUFS. Left open: the bubbles'
 softness (the ice's depth and Marey's long exposure both blur them; they are faint now), the dial (kept,
 faint, as Marey's own instrument), and the empty near ice at the bottom of the plate. Three rounds done.
+
+**Polish after the rounds (the batch lead's note, no further critic).** First sight was still mostly black
+with the near ice empty. The first plate now opens already holding Marey's walker crossing the near ice in
+a fan of exposures (he walks on out of the picture; a held finger takes him over), a stone thrown from
+beside the camera already skipping away in a receding row of images, and two bubble fields in close; the
+bubble discs are flat, sharp-edged fills with no circular rim, so they read as white discs, not bokeh. The
+dial moved back to 10.5 m so the walker passes in front of it, not through it.

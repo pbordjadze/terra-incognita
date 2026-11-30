@@ -31,7 +31,11 @@ impl Stone {
     /// skips on across the view. `edge` is how far out the picture's side is at that distance (m).
     pub fn thrown(to: [f32; 2], edge: f32) -> Stone {
         let side = if to[0] >= 0.0 { 1.0 } else { -1.0 };
-        let from = [side * (edge + 1.5), 1.3, to[1] + 0.12 * edge];
+        Stone::from_to([side * (edge + 1.5), 1.3, to[1] + 0.12 * edge], to)
+    }
+
+    /// Thrown from `from` (x, y, z) to touch first at `to` (x, z), and on the same way after.
+    pub fn from_to(from: [f32; 3], to: [f32; 2]) -> Stone {
         let (dx, dz) = (to[0] - from[0], to[1] - from[2]);
         let d = (dx * dx + dz * dz).sqrt().max(1.0);
         // a low skimming throw: some 15 m/s across, a little more for far ones
