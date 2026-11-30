@@ -83,6 +83,8 @@ pub struct Skyglow {
     still: bool,
     size_pt: [f64; 2],
     seed: u32,
+    /// The night's warm-up updates still to run (`warm`): the eye already adapted when the toy shows.
+    warming: u32,
 }
 
 impl Skyglow {
@@ -290,6 +292,10 @@ impl Skyglow {
     }
 }
 
+/// The warm-up: 90 updates of a fifteenth of a second (six seconds of night), ten to a slice.
+const WARM_UPDATES: u32 = 90;
+const WARM_SLICE: u32 = 10;
+
 impl Toy for Skyglow {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         toy_kit::step("skyglow: data");
@@ -332,19 +338,34 @@ impl Toy for Skyglow {
             still: ctx.reduce_motion,
             size_pt,
             seed: 0x00F1_A657,
+            warming: WARM_UPDATES,
         };
-        // the eye has been out a while: adapted to the night as it is
-        for _ in 0..90 {
-            toy.update(ctx, 0.0, 1.0 / 15.0);
+        if std::env::var("SKYGLOW_DEBUG").is_ok() {
+            toy.debug();
         }
-        toy.sky.settle();
+        Ok(toy)
+    }
+
+    // the eye has been out a while: the toy opens adapted to the night as it is, run ahead in slices
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        if self.warming == 0 {
+            return true;
+        }
+        for _ in 0..self.warming.min(WARM_SLICE) {
+            self.update(ctx, 0.0, 1.0 / 15.0);
+            self.warming -= 1;
+        }
+        if self.warming > 0 {
+            return false;
+        }
+        self.sky.settle();
         // the stars the warm-up saw come back are not news: none is heard when the sound starts
-        toy.sound.clear();
+        self.sound.clear();
         // the shell's first update, not the warm-up's, is the toy's time 0
-        toy.origin = None;
+        self.origin = None;
         // the old bare lamps: four throw their cones from the first frame, the rest start one after another, each
         // line drawing its cone
-        for (k, p) in toy
+        for (k, p) in self
             .town
             .projectors
             .iter_mut()
@@ -353,10 +374,7 @@ impl Toy for Skyglow {
         {
             p.arc = if k < 4 { 1.0 } else { -0.3 * (k - 4) as f32 };
         }
-        if std::env::var("SKYGLOW_DEBUG").is_ok() {
-            toy.debug();
-        }
-        Ok(toy)
+        true
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
