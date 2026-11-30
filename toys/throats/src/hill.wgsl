@@ -55,11 +55,11 @@ fn throat(k: i32) -> vec3<f32> {
 const ORBIT_S = 48.0;
 const RING = 2.0;
 // how far apart the monitor's dots stand when the hill is small on the screen (px)
-const DOT_PX = 64.0;
+const DOT_PX = 24.0;
 // how bright the still exposure under them is
 const LATTICE = 0.12;
 // how long the camera's shutter stays open on each frame (s)
-const SHUTTER_S = 0.16;
+const SHUTTER_S = 0.08;
 
 fn seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
   let ab = b - a;
@@ -181,11 +181,12 @@ fn dots(w: vec2<f32>, k: i32, si: i32, orbit: f32, still: f32, t: f32, pxc: f32)
   // harmonic (orange once, blue twice, yellow three times). So figures form, twist into spirals and
   // rosettes and come apart, and every ORBIT_S seconds every dot is back where it began and the field
   // snaps into its plain lattice. Two exposures on each frame: the hillside held still and out of focus,
-  // faint, which keeps the throats' own spirals; and over it the monitor's sparse dots, one for each block of
+  // faint, which keeps the throats' own spirals; and over it the monitor's dots, one for each block of
   // rocks about DOT_PX apart, bright, on orbits wide enough to cross their neighbours'. Close in, the
   // orbits still and each rock holds its lizard.
   let still = max(smoothstep(12.0, 26.0, pxc), u.still);
-  let si = i32(clamp(exp2(round(log2(DOT_PX / pxc))), 1.0, 8.0));
+  // blocks of at least two rocks until the orbits have stilled, so pinching in never drops the dots at once
+  let si = max(i32(clamp(exp2(round(log2(DOT_PX / pxc))), 1.0, 8.0)), select(1, 2, still < 1.0));
   let orbit = 0.9 * f32(si) * (1.0 - still);
   // each colour is its own pass through the printer, and each pass sits a little differently
   for (var k = 1; k <= 3; k++) {

@@ -1,0 +1,20 @@
+# Every version the Android frame builds with, in one place (CLAUDE.md › Staying current; Dependabot's gradle entry).
+[versions]
+agp = "8.11.1"
+kotlin = "2.2.0"
+compose-bom = "2025.06.01"
+activity = "1.10.1"
+core = "1.16.0"
+
+[libraries]
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
+compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+compose-icons = { group = "androidx.compose.material", name = "material-icons-core" }
+compose-ui = { group = "androidx.compose.ui", name = "ui" }
+activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity" }
+core = { group = "androidx.core", name = "core-ktx", version.ref = "core" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
