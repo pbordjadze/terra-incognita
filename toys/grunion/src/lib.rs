@@ -357,6 +357,48 @@ impl Toy for Grunion {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Felix in Exile",
+                "William Kentridge, Johannesburg, 1994",
+                "One charcoal drawing, changed and filmed a frame or two at a time; every erasure leaves its ghost.",
+            )
+            .see(
+                "See the Drawings for Projection at the Kentridge studio",
+                "https://www.kentridge.studio/william-kentridge-projects/drawings-for-projection/",
+            ),
+            Exhibit::sound(
+                "Paper Music",
+                "Philip Miller, Johannesburg, from 1994",
+                "Miller's string scores for Kentridge's films, from the trio for Felix in Exile on.",
+            )
+            .see(
+                "Hear about it from the composer",
+                "https://www.philipmiller.co.za/projects/paper-music",
+            ),
+            Exhibit::real(
+                "The Amazing Grunion",
+                "California Department of Fish and Wildlife",
+                "On a few nights after each full and new moon, grunion spawn on the sand just after high tide.",
+            )
+            .see(
+                "Read it at California Fish and Wildlife",
+                "https://wildlife.ca.gov/Fishing/Ocean/Grunion/Amazing",
+            ),
+            Exhibit::place(
+                "Cabrillo Beach, San Pedro",
+                "March to August, nights after a full or new moon",
+                "Cabrillo Marine Aquarium leads grunion nights on the beach; check its predicted runs.",
+            )
+            .see(
+                "Meet the grunion at Cabrillo Marine Aquarium",
+                "https://cma.recreation.parks.lacity.gov/events/meet-grunion",
+            ),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "A few nights after each full or new moon, March to August, grunion ride waves up California beaches just after high tide.",
