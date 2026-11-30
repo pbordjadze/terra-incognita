@@ -27,12 +27,14 @@ pub struct Layout {
 
 /// The plain's foreshortening: a metre toward the reader is this much of a metre down the screen.
 const FORE: f32 = 0.33;
+/// How far the plain runs toward the reader before the block is cut away (m).
+const DEPTH: f32 = 3.2;
 
 impl Layout {
     pub fn of(w: f32, h: f32, ppp: f32) -> Layout {
         let s = w.min(h * 0.56);
         let ppm = s / 3.9;
-        let base = h * 0.64;
+        let base = h * 0.53;
         Layout {
             w,
             h,
@@ -40,7 +42,7 @@ impl Layout {
             ppm,
             cx: w * 0.5,
             base,
-            face: base + 2.1 * FORE * ppm,
+            face: base + DEPTH * FORE * ppm,
             horizon: base - 1.2 * ppm,
         }
     }
@@ -69,7 +71,7 @@ impl Layout {
 }
 
 /// How far in front of the cone's foot the salse lies (m).
-pub const POOL_Z: f32 = 1.15;
+pub const POOL_Z: f32 = 1.75;
 
 /// The tones of the papers on the stand (0 black, 1 white card).
 mod tone {
@@ -454,7 +456,7 @@ impl Shot<'_> {
                 let o = s - flank;
                 // out toward the reader, then turned aside along the block's front edge
                 let z = 0.25 * (b - (foot_x - x0).abs()) + 0.9 * o;
-                let over = (z - 1.05).max(0.0);
+                let over = (z - (DEPTH - 1.05)).max(0.0);
                 (foot_x + f.side * (0.35 * o + over), 0.0, z - over)
             };
             let x = x + 0.14 * (s * 2.3 + f.seed).sin() * s.min(1.0);
@@ -562,10 +564,10 @@ impl Shot<'_> {
             let n = 22;
             for k in 0..n {
                 let a0 = TAU * k as f32 / n as f32;
-                let a1 = a0 + TAU * 0.6 / n as f32;
+                let a1 = a0 + TAU * 0.72 / n as f32;
                 let p = |a: f32| [rc[0] + rr * a.cos(), rc[1] + rr * FORE * a.sin()];
                 st.flat(
-                    &bar(p(a0), p(a1), 1.2 * at.ppp),
+                    &bar(p(a0), p(a1), 2.2 * at.ppp),
                     rc,
                     0.0,
                     Look::plain(tone::MUD_DRY, 92.0),

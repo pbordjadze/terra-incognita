@@ -3,8 +3,7 @@
 // positive's curve, its grain new every exposure, the lamps' fall-off to the corners, the frame
 // weaving in the gate, the exposure flickering from frame to frame as a hand-set stand's did, dust
 // on the negative (white) and on the print (black), now and then a scratch.
-// p.a: the weave (x, y px), the stop and the flicker (camera.rs's `gate` packs them), a scratch's x
-// (px, below 0 none). Stopped down for a flame, everything but the brightest whites prints darker.
+// p.a: the weave (x, y px), the flicker, a scratch's x (px, below 0 none).
 
 @fragment fn fs_surface(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
   let c = vec2<i32>(fc.xy);
@@ -34,9 +33,7 @@ fn speck(fc: vec2<f32>, k: f32, scale: f32) -> f32 {
   // the print's curve: a toe in the shadows, a shoulder in the lights, the base's fog under all
   let s = v * v * (3.0 - 2.0 * v);
   v = 0.025 + 0.95 * mix(v, s, 0.8);
-  let stop = floor(p.a.z) / 40.0;
-  v = v * (1.0 + fract(p.a.z) - 0.5);
-  v = v * (1.0 - 0.55 * stop * (1.0 - pow(clamp(v, 0.0, 1.0), 10.0)));
+  v = v * (1.0 + p.a.z);
   let r = (fc.xy / p.size - 0.5) * vec2<f32>(1.0, 0.75);
   v = v * (1.0 - 0.32 * dot(r, r));
   // grain: clumps of silver a pixel or two across, new each exposure, strongest in the mid-greys

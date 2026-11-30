@@ -226,8 +226,7 @@ impl Toy for Lokbatan {
             self.camera.load(&ctx.gpu, &self.stand);
             self.laid = Some(d);
         }
-        let fire = self.mud.eruption.as_ref().map_or(0.0, |e| e.flame());
-        self.camera.expose(&ctx.gpu, target, d, self.steady, fire);
+        self.camera.expose(&ctx.gpu, target, d, self.steady);
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {

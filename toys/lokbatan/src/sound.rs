@@ -122,7 +122,7 @@ struct Track {
     roll: f32,
     erupt_t: f32,
     /// The track: its band filters, the crackle's countdown, the sprocket's phase.
-    band: [f32; 5],
+    band: [f32; 6],
     crackle: f32,
     sprocket: f32,
     level: f32,
@@ -152,7 +152,7 @@ impl Track {
             surge: 1.0,
             roll: 0.0,
             erupt_t: 99.0,
-            band: [0.0; 5],
+            band: [0.0; 6],
             crackle: 0.3,
             sprocket: 0.0,
             level: 0.0,
@@ -179,9 +179,9 @@ impl Track {
                 Event::Plop { size, big, .. } => self.plop(size, big, rate),
                 Event::Erupt => {
                     self.erupt_t = 0.0;
-                    self.drum(0.7, 78.0);
+                    self.drum(0.7, 135.0);
                 }
-                Event::Thump { size, .. } => self.drum((size * 2.5).min(0.35), 88.0),
+                Event::Thump { size, .. } => self.drum((size * 2.5).min(0.35), 150.0),
             }
         }
     }
@@ -205,7 +205,7 @@ impl Track {
             self.pluck(note, (0.4 + 1.5 * size).min(0.85), rate);
         }
         if big {
-            self.drum(0.55, 96.0);
+            self.drum(0.55, 160.0);
         }
     }
 
@@ -325,7 +325,7 @@ impl Track {
             if self.roll >= 1.0 {
                 self.roll -= 1.0;
                 let a = 0.08 + 0.08 * (1.0 - t / 10.0);
-                self.drum(a, 82.0);
+                self.drum(a, 140.0);
             }
         }
         let n = self.rand() * 2.0 - 1.0;
@@ -353,15 +353,18 @@ impl Track {
         // four perforations a frame at 24 frames: 96 Hz
         self.sprocket = (self.sprocket + 96.0 * dt).fract();
         y += 0.008 * (self.sprocket * std::f32::consts::TAU).sin().signum();
-        // four poles down from 4.5 kHz (24 dB an octave), one up from 110 Hz
+        // four poles down from 4.5 kHz (24 dB an octave)
         let lp = 1.0 - (-dt * std::f32::consts::TAU * 4500.0).exp();
         for k in 0..4 {
             let prev = if k == 0 { y } else { self.band[k - 1] };
             self.band[k] += lp * (prev - self.band[k]);
         }
-        let hp = 1.0 - (-dt * std::f32::consts::TAU * 110.0).exp();
+        // and two poles up from 120 Hz: the track was thin in the bass
+        let hp = 1.0 - (-dt * std::f32::consts::TAU * 120.0).exp();
         self.band[4] += hp * (self.band[3] - self.band[4]);
-        self.band[3] - self.band[4]
+        let y = self.band[3] - self.band[4];
+        self.band[5] += hp * (y - self.band[5]);
+        y - self.band[5]
     }
 }
 

@@ -80,7 +80,7 @@ fn halo(st: &mut Stand, foot: [f32; 2], tall: f32, half: f32, f: f32) {
             c,
             0.0,
             Look::plain(1.0, 560.0 + k as f32),
-            0.09 * f,
+            0.15 * f,
         );
     }
 }
@@ -126,7 +126,7 @@ fn smoke(s: &Shot, st: &mut Stand, f: f32, age: f32) {
         let drift = life * life * at.w * 0.45 * (0.6 + 0.5 * hash(kf, 1.0));
         let c = [
             foot[0] + drift + (hash(kf, 2.0) - 0.5) * at.ppm * 0.6,
-            foot[1] - rise - at.ppm * 0.8,
+            foot[1] - rise - at.ppm * 0.25,
         ];
         let r = at.ppm
             * (0.5 + 1.4 * life)

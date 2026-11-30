@@ -29,7 +29,7 @@ pub const KID_H: f32 = 0.72;
 pub const KID_B: f32 = 0.6;
 /// The salse in front, on the plain: its middle and radius (m).
 pub const POOL_X: f32 = -1.08;
-pub const POOL_R: f32 = 0.62;
+pub const POOL_R: f32 = 0.78;
 
 /// Seconds a finger holds the cone before it erupts, and how long one runs.
 pub const ERUPT_HOLD: f32 = 3.2;
@@ -326,8 +326,8 @@ impl Mud {
         }
     }
 
-    /// A tap on vent `i`: a big dome tears now; otherwise a bubble comes up at once, swells for a
-    /// quarter of a second and goes.
+    /// A tap on vent `i`: a big dome tears now; otherwise a bubble comes up at once, swells for
+    /// three tenths of a second and goes.
     pub fn pop(&mut self, i: usize) {
         if i >= self.vents.len() {
             return;
@@ -338,7 +338,7 @@ impl Mud {
         }
         let s = self.rand();
         let size = match (self.vents[i].kind, i) {
-            (Kind::Salse, _) => 0.19 + 0.08 * s,
+            (Kind::Salse, _) => 0.34 + 0.1 * s,
             (_, 0) => 0.22 + 0.1 * s,
             _ => 0.12 + 0.04 * s,
         };
@@ -357,7 +357,7 @@ impl Mud {
         self.creep(dt);
         for r in &mut self.rings {
             r.age += dt;
-            r.r += dt * (0.55 - 0.25 * r.age).max(0.08);
+            r.r += dt * (0.9 - 0.4 * r.age).max(0.1);
         }
         self.rings.retain(|r| r.age < 1.8);
         for b in &mut self.bursts {
@@ -428,7 +428,7 @@ impl Mud {
             }
             if v.blow > 0.0 {
                 let want = std::f32::consts::TAU / 3.0 * v.blow.powi(3);
-                v.gas += dt * want / 0.25;
+                v.gas += dt * want / 0.3;
             }
             v.dome = Vent::dome_of(v.gas);
             let cap = if v.kind == Kind::Salse { 0.42 } else { 0.62 };
@@ -492,7 +492,7 @@ impl Mud {
             self.throw(Drop {
                 p: [x + (c - 0.5) * r * 1.6, y + 0.02],
                 v: [speed * ang.sin(), speed * ang.cos()],
-                r: 0.015 + 0.035 * c * (0.4 + r * 2.0),
+                r: 0.028 + 0.06 * c * (0.4 + r * 2.0),
                 landed: None,
                 block: false,
                 seed: a * 97.0,
