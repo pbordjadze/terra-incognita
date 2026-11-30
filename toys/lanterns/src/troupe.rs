@@ -494,7 +494,7 @@ impl Troupe {
         let near = |l: &&Lantern| match l.stage {
             Stage::Held { .. } => true,
             // one just let go is still low and near: a new one would rise through it
-            Stage::Free | Stage::Burning => l.pos[2] < 60.0,
+            Stage::Free | Stage::Burning => l.pos[2] < 25.0,
             Stage::Gone => false,
         };
         let held = self
@@ -522,7 +522,7 @@ impl Troupe {
                 best = (b, room);
             }
         }
-        if best.1 < 0.2 {
+        if best.1 < 0.26 {
             // no room yet: wait for the low ones to climb clear
             self.furo[i].idle = 0.6;
             return;
