@@ -172,17 +172,16 @@ fn boat(ray: vec3<f32>) -> vec2<f32> {
   if (up.y < 0.0) { up = -up; }
   let dn = dot(ray, up);
   if (dn >= -1e-3) { return vec2<f32>(-1.0, 0.0); }
-  let t = -0.5 / dn;
+  let t = -0.4 / dn;
   let x = t * dot(ray, right);
   let z = t * dot(ray, fwd);
-  if (z < -1.0 || z > 2.3) { return vec2<f32>(-1.0, 0.0); }
-  // the hull's plan: wide amidships, drawn in to a point at the stem
-  let k = clamp(z / 2.3, 0.0, 1.0);
-  let half = 0.55 * (1.0 - k * k) * (1.0 - 0.35 * k);
+  if (z < -1.0 || z > 0.85) { return vec2<f32>(-1.0, 0.0); }
+  // the hull's plan, drawn in to a point at the stem: only the stem shows, low in the view
+  let k = clamp(z / 0.85, 0.0, 1.0);
+  let half = 0.42 * pow(1.0 - k * k, 0.8);
   let edge = half - abs(x);
   if (edge < 0.0) { return vec2<f32>(-1.0, 0.0); }
-  // a thwart (the seat ahead) catches the light too
-  return vec2<f32>(t, min(edge, abs(z - 1.1) * 1.5 + 0.004));
+  return vec2<f32>(t, edge);
 }
 
 fn tone(x: vec3<f32>) -> vec3<f32> {
@@ -213,8 +212,8 @@ fn tone(x: vec3<f32>) -> vec3<f32> {
   }
   let b = boat(ray);
   if (b.x > 0.0 && (t < 0.0 || b.x < t)) {
-    // the boat's dark inside, its wet rim catching the colony's light
-    c = glow * (0.004 + u.f.w * 10.0) * exp(-b.y * b.y / 0.0002);
+    // the boat: an absence of light, its wet rim the faintest edge
+    c = glow * u.f.w * 2.5 * exp(-b.y * b.y / 0.0001);
   }
   let dither = (fract(sin(dot(px, vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   return vec4<f32>(tone(c) + vec3<f32>(dither), 1.0);

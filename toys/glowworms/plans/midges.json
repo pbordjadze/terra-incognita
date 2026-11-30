@@ -1,4 +1,4 @@
 {"_": "Fingers drawn up from the water lift midges off it; they fly to the brightest lights and stick in the snares, and are hauled up; each larva that eats dims.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 30,
- "events": [{"t": 1.0, "drag": [[160, 820], [200, 600]], "for": 1.0}, {"t": 3.0, "drag": [[260, 830], [230, 620]], "for": 1.0}, {"t": 5.0, "drag": [[90, 800], [180, 640]], "for": 1.2}, {"t": 7.5, "drag": [[300, 780], [150, 700]], "for": 1.5}],
+ "events": [{"t": 1.0, "drag": [[160, 720], [200, 520]], "for": 1.0}, {"t": 3.0, "drag": [[290, 730], [250, 540]], "for": 1.0}, {"t": 5.0, "drag": [[70, 740], [160, 560]], "for": 1.2}, {"t": 7.5, "drag": [[330, 700], [150, 640]], "for": 1.5}],
  "film": {"from": 0.5, "to": 19.5, "every": 0.1, "fingers": true},
  "shots": [{"t": 1.6, "name": "rising"}, {"t": 4.0, "name": "flying"}, {"t": 9.0, "name": "caught"}, {"t": 18.0, "name": "fed"}], "audio": true}

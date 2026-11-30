@@ -78,6 +78,9 @@ How the toy does it, the long way:
 - A disturbance is drawn only by the holes themselves: darkness spreading through the colony as they close,
   then each hole opening again on its own. The rock between the spots stays black: Belson's "jet black".
 - The boat's bow is a black shape against the reflection, its rim lit only by the colony's light: a reading.
+- The stream is a second projection of the same plate: every spot and every snare thrown again upside down where
+  the mirror shows it, moved by the ripples' tilt. The water gives back at least `MIRROR` of the light whatever
+  the Fresnel term says (calm water, eyes adapted to the dark): a reading, so that the colony is seen doubled.
 - The midges are the planetarium's comets: a head and a short trail. A reading.
 - The water's rings (a drip, the oar, a midge leaving, the hull as the boat rocks) are each a plate of
   concentric clear and dark rings, and the reflection is seen through all of them at once, so two sets crossing

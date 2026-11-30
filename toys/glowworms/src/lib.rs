@@ -83,13 +83,13 @@ pub struct Waitomo {
 fn boat_at(t: f64) -> V3 {
     let t = t as f32;
     let z = 2.4 - 4.8 * (-t / 16.0).exp() + 1.4 * (t * 0.013).sin();
-    [0.35 * (t * 0.031).sin(), 0.8, z]
+    [0.35 * (t * 0.031).sin(), 0.55, z]
 }
 
 fn camera(t: f64, rock: f32, w: f32, h: f32) -> Camera {
     let tt = t as f32;
     let yaw = 0.07 * (tt * 0.045 + 0.4).sin();
-    let pitch = 0.36 + 0.03 * (tt * 0.06).sin() + 0.045 * rock * (tt * 3.9).sin();
+    let pitch = 0.12 + 0.03 * (tt * 0.06).sin() + 0.045 * rock * (tt * 3.9).sin();
     let roll = 0.07 * rock * (tt * 3.0 + 1.0).sin();
     let bob = 0.02 * rock * (tt * 3.9).cos();
     let at = boat_at(t);
@@ -492,7 +492,7 @@ impl Toy for Waitomo {
         let s = self.pts;
         vec![
             ("ceiling".into(), [s[0] * 0.5, s[1] * 0.3]),
-            ("water".into(), [s[0] * 0.5, s[1] * 0.88]),
+            ("water".into(), [s[0] * 0.25, s[1] * 0.75]),
         ]
     }
 
@@ -503,8 +503,8 @@ impl Toy for Waitomo {
             vec![info::Stroke::drag(
                 0.4,
                 1.4,
-                [s[0] * 0.4, s[1] * 0.9],
-                [s[0] * 0.55, s[1] * 0.6],
+                [s[0] * 0.3, s[1] * 0.8],
+                [s[0] * 0.5, s[1] * 0.55],
             )],
         ))
     }
@@ -521,8 +521,8 @@ impl Toy for Waitomo {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "In the caves at Waitomo, glowworm larvae hang sticky threads from the ceiling and glow to lure midges up from the stream.",
-            "A hungry larva glows brighter. Noise makes them go dark; they relight one by one.",
-            "Drag up from the water to raise midges. Tap the water for an oar's splash, the ceiling for a voice. Shake to rock the boat.",
+            "A hungry larva glows brighter. A noise puts them out, and they relight one by one.",
+            "Tap to make a noise: an oar on the water, a voice in the air. Drag up from the water to raise midges. Shake to rock the boat.",
         ]))
     }
 

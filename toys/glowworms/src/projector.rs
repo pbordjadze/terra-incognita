@@ -42,7 +42,11 @@ const BRIGHT: f32 = 900.0;
 /// darkness of a disturbance shows, rather than every spot burnt to white.
 const SPOT: f32 = 140.0;
 /// Larvae nearer the eye than this have their snares drawn (m).
-const SNARES_NEAR: f32 = 6.5;
+const SNARES_NEAR: f32 = 11.0;
+/// The least of a spot's light the stream gives back, whatever the Fresnel term: the mirror is thrown as a
+/// second projection of the same plate, so the colony shows again upside down (a reading; still water in the
+/// dark reads this bright to an eye adapted to it).
+const MIRROR: f32 = 0.45;
 
 /// One splat for the GPU (`dome.wgsl`): a gaussian ellipse on the screen, centre `c` (pixels), its covariance
 /// `cov` (xx, xy, yy, pixels squared), its peak colour `rgb`.
@@ -264,7 +268,7 @@ impl Projector {
         }
         self.ambient = total / self.holes.len().max(1) as f32;
         if colony.on[SNARES] {
-            snares(colony, cam, t, &mut out.spots);
+            snares(colony, cam, water, t, &mut out.spots);
         }
         midges(colony, cam, water, t, &mut out.spots);
     }
@@ -311,22 +315,42 @@ fn reflect(
     let reach = len(sub(m, w));
     let m = add(m, [2.0 * s[0] * reach, 0.0, 2.0 * s[1] * reach]);
     let flip = |v: V3| [v[0], -v[1], v[2]];
-    Some((m, flip(a), flip(b), fresnel(cos) * 0.85))
+    Some((m, flip(a), flip(b), MIRROR + (1.0 - MIRROR) * fresnel(cos)))
 }
 
 /// The snares of the larvae near the eye: each a faint thread and its droplets, lit by the larva above
 /// (a droplet glints as brightly as the light it hangs under).
-fn snares(colony: &Colony, cam: &Camera, t: f32, out: &mut Vec<Spot>) {
+/// Each is drawn twice: as it hangs, and upside down in the stream, where the mirror shows it.
+fn snares(colony: &Colony, cam: &Camera, water: &Water, t: f32, out: &mut Vec<Spot>) {
+    let none = [0.0; 3];
     for l in &colony.larvae {
         let d = len(sub(l.p, cam.at));
         if d > SNARES_NEAR || l.glow < 0.02 {
             continue;
         }
+        let fade = 1.0 - (d / SNARES_NEAR).powi(2);
+        let lit = l.glow * fade * BRIGHT * 0.03 / (d * d).max(0.5);
         for k in l.first..l.first + l.count as u32 {
             let th = &colony.threads[k as usize];
-            thread(cam, l.p, l.glow, th, d, t, out);
+            let (a, b) = ends(l.p, th, t);
+            strand(cam, (a, b), lit, th, d, out);
+            if let (Some((ma, _, _, ka)), Some((mb, _, _, _))) = (
+                reflect(cam, water, a, (none, none), t),
+                reflect(cam, water, b, (none, none), t),
+            ) {
+                let dm = len(sub(ma, cam.at));
+                strand(cam, (ma, mb), lit * ka * (d / dm).powi(2), th, dm, out);
+            }
         }
     }
+}
+
+/// Where a thread hangs from and to now, swaying.
+fn ends(top: V3, th: &crate::colony::Thread, t: f32) -> (V3, V3) {
+    let sway =
+        (t * 0.6 + th.phase).sin() * 0.05 * th.len + th.shake * (t * 29.0 + th.phase).sin() * 0.012;
+    let a = add(top, [th.off[0], -0.003, th.off[1]]);
+    (a, add(a, [sway, -th.len, sway * 0.5]))
 }
 
 fn hash(a: u32, b: u32) -> f32 {
@@ -337,27 +361,21 @@ fn hash(a: u32, b: u32) -> f32 {
     (x & 0xFFFF) as f32 / 65535.0
 }
 
-fn thread(
+/// A thread from `a` (at its larva) to `b`, `d` from the eye: a hair of silk and its droplets.
+fn strand(
     cam: &Camera,
-    top: V3,
-    glow: f32,
+    (a, b): (V3, V3),
+    lit: f32,
     th: &crate::colony::Thread,
     d: f32,
-    t: f32,
     out: &mut Vec<Spot>,
 ) {
-    let sway =
-        (t * 0.6 + th.phase).sin() * 0.05 * th.len + th.shake * (t * 29.0 + th.phase).sin() * 0.012;
-    let a = add(top, [th.off[0], -0.003, th.off[1]]);
-    let b = add(a, [sway, -th.len, sway * 0.5]);
     let (Some((pa, _)), Some((pb, _))) = (cam.project(a), cam.project(b)) else {
         return;
     };
     if off(cam, pa, 40.0) && off(cam, pb, 40.0) {
         return;
     }
-    let fade = 1.0 - (d / SNARES_NEAR).powi(2);
-    let lit = glow * fade * BRIGHT * 0.03 / (d * d).max(0.5);
     let mid = [(pa[0] + pb[0]) * 0.5, (pa[1] + pb[1]) * 0.5];
     let half = [(pb[0] - pa[0]) * 0.5, (pb[1] - pa[1]) * 0.5];
     let hl = (half[0] * half[0] + half[1] * half[1]).sqrt();
