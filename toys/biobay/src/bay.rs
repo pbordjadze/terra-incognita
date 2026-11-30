@@ -193,6 +193,26 @@ impl Bay {
         }
     }
 
+    /// The fish as bodies under the skin (head, tail, how hard they press, cm): a cruising fish just brushes
+    /// the light, a darting one drives deep into it.
+    pub fn bodies(&self) -> Vec<([f32; 2], [f32; 2], f32)> {
+        if !self.on[2] {
+            return Vec::new();
+        }
+        self.fish
+            .iter()
+            .map(|f| {
+                let (c, s) = (f.heading.cos(), f.heading.sin());
+                let tail = [f.p[0] - c * f.len, f.p[1] - s * f.len];
+                (
+                    f.p,
+                    tail,
+                    0.75 + 0.5 * (f.speed / f.cruise - 1.0).clamp(0.0, 2.0),
+                )
+            })
+            .collect()
+    }
+
     pub fn rain(&mut self) {
         self.shower = SHOWER_S;
     }
@@ -236,8 +256,8 @@ impl Bay {
             trails.push((f.p, f.speed, f.len, [c, s]));
         }
         for (b, speed, len, dir) in trails {
-            // the body stirs along its length, the tail most
-            let amount = (speed / 60.0).clamp(0.08, 1.6) * dt * 5.5;
+            // the body stirs along its length, the tail most; a fish's wake is a short one, gone in a second
+            let amount = (speed / 60.0).clamp(0.08, 1.6) * dt * 2.6;
             let tail = [b[0] - dir[0] * len, b[1] - dir[1] * len];
             let n = 4;
             for i in 0..n {
