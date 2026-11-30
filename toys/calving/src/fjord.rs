@@ -141,8 +141,8 @@ impl Fjord {
     pub fn new(seed: u64) -> Fjord {
         let mut f = Fjord {
             glacier: Glacier {
-                front: 680.0,
-                cliff: 680.0,
+                front: 650.0,
+                cliff: 650.0,
                 crevs: Vec::new(),
                 seracs: Vec::new(),
                 serac_crack: 0.0,
@@ -202,51 +202,39 @@ impl Fjord {
         g.front + hollow + notch
     }
 
-    /// The opening: a slab off the front a moment ago, already leaning; an older berg on its side down the
-    /// fjord; one aground on the sill; a serac about to go.
+    /// The opening: the front loaded, its first crevasse most of the way down (a tap brings the slab off;
+    /// left alone it goes in a few seconds), a serac about to go, an older berg on its side still rocking
+    /// from its roll, and one aground on the sill.
     fn opening(&mut self) {
-        self.glacier.next_crev = self.glacier.front + 240.0;
+        self.glacier.next_crev = self.glacier.front + 175.0;
         while self.glacier.next_crev < 1500.0 {
             self.spawn_crev();
         }
-        // the first crevasse half way down already
+        let h_front = FREEBOARD - bed(self.glacier.front, true);
         if let Some(c) = self.glacier.crevs.first_mut() {
-            c.depth = 330.0;
+            c.depth = 0.64 * h_front;
         }
         self.new_seracs();
         self.glacier.serac_crack = 0.82;
         self.glacier.notch = 6.0;
         self.glacier.hollow = 30.0;
-        // the slab that just went: 640 m tall, 230 wide, leaning out
-        let h = -bed(self.glacier.front, true) - 8.0 + FREEBOARD;
-        let x1 = self.glacier.front - 150.0;
-        let x0 = x1 - 230.0;
-        let y0 = FREEBOARD - h;
-        let slab = slab_outline(
-            x0,
-            x1,
-            y0,
-            FREEBOARD,
-            &[x0 + 60.0, x0 + 130.0, x0 + 185.0],
-            0.0,
-        );
-        let mut b = Body::new(&slab, Kind::Slab, self.id());
-        b.ang = 0.22;
-        b.w = 0.1;
-        b.vel = [-8.0, 0.0];
-        b.start_ang = 0.0;
-        b.pos[1] -= 4.0;
+        // an older slab, rolled onto its side, still rocking
+        let old = rect(-10.0, -82.0, 150.0, 10.0);
+        let mut b = Body::new(&old, Kind::Slab, self.id());
+        b.rolled = true;
+        b.ang = -0.08;
+        b.w = 0.05;
         self.bodies.push(b);
         // one aground on the sill: deeper than the sill is
         let aground = rect(-160.0, -296.0, 100.0, 34.0);
         let mut a = Body::new(&aground, Kind::Slab, self.id());
         a.rolled = true;
         self.bodies.push(a);
-        // a wave already running from the leaning slab
+        // the last of its wave, running down the fjord
         for i in 0..sea::N {
             let x = sea::X0 + i as f32 * sea::DX;
-            let d = (x - 520.0) / 40.0;
-            self.sea.h[i] = 9.0 * (-d * d).exp();
+            let d = (x - 200.0) / 50.0;
+            self.sea.h[i] = 5.0 * (-d * d).exp();
         }
     }
 
@@ -449,7 +437,13 @@ impl Fjord {
         let mut b = Body::new(&outline, Kind::Slab, self.id());
         // it leaves with the shove of its own weight on the hollowed foot
         b.vel = [-9.0, 0.0];
-        b.w = if self.rand() < 0.6 { 0.02 } else { -0.02 };
+        // undercut at the waterline, it leans out as it goes: its top falls toward the sea
+        b.w = 0.06 + 0.02 * self.rand();
+        if rolls {
+            // already leaning and clear of the face as it breaks, so its foot doesn't catch
+            b.ang = 0.12;
+            b.pos[0] -= 18.0;
+        }
         self.bodies.push(b);
         self.glacier.front = x1;
         self.glacier.cliff = x1;
@@ -577,20 +571,6 @@ impl Fjord {
 /// An axis-aligned box (m).
 pub fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<[f32; 2]> {
     vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-}
-
-/// A plain slab with serac notches along its top.
-fn slab_outline(x0: f32, x1: f32, y0: f32, y1: f32, seracs: &[f32], _hollow: f32) -> Vec<[f32; 2]> {
-    let mut p = vec![[x0, y0], [x1, y0], [x1, y1]];
-    for &s in seracs.iter().rev() {
-        if s > x0 + 6.0 && s < x1 - 6.0 {
-            p.push([s + 3.0, y1]);
-            p.push([s, y1 - 9.0]);
-            p.push([s - 3.0, y1]);
-        }
-    }
-    p.push([x0, y1]);
-    p
 }
 
 /// The slab as it leaves the front: the face under water (hollowed at the bed, notched at the waterline),

@@ -20,7 +20,7 @@ pub const G: f32 = 9.81 * 70.0;
 /// Added mass (a fraction of the displaced water that moves with the berg) and drag.
 const ADDED: f32 = 0.35;
 const DRAG_LIN: f32 = 0.5;
-const DRAG_ANG: f32 = 0.2;
+const DRAG_ANG: f32 = 0.1;
 const DRAG_QUAD: f32 = 0.0016;
 /// Friction on rock and on ice, and how much a knock bounces.
 const MU_ROCK: f32 = 0.55;

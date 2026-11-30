@@ -36,7 +36,7 @@ const SEED: u64 = 0x0ca1_f0e5;
 /// The sim's step (s).
 const STEP: f32 = 1.0 / 240.0;
 /// How much higher the wave is drawn than it is (it is about 1% of a rolling berg's height).
-const WAVE_DRAWN: f32 = 1.6;
+const WAVE_DRAWN: f32 = 2.4;
 
 /// A finger on a berg: which berg, where on it (body frame), where the finger is (world m).
 struct Grab {
