@@ -153,9 +153,7 @@ impl Leafcutters {
         self.colony
             .step(&self.world, &mut self.leaves, &mut self.atlas, dt);
         self.flies.step(&mut self.colony, &self.world, dt);
-        for l in self.leaves.tick(&mut self.atlas, dt) {
-            let x = self.leaves.leaves[l].xf.o[0] / self.world.w;
-            let _ = x;
+        for _ in self.leaves.tick(&mut self.atlas, dt) {
             self.hits.push(Hit::SmallGong { vel: 1.0 });
         }
         for e in self.colony.events.drain(..) {
@@ -364,6 +362,9 @@ impl Toy for Leafcutters {
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        if !(e.x.is_finite() && e.y.is_finite()) {
+            return;
+        }
         let q = [e.x as f32, e.y as f32];
         match e.phase {
             Phase::Down => {

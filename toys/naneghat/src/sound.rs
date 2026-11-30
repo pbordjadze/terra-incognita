@@ -169,7 +169,8 @@ impl Ans {
 
     /// Once a block: read the sim, start what its counts say happened.
     fn listen(&mut self, rate: f64) {
-        if let Ok(m) = self.mix.lock() {
+        // (never waits on the sim: a block that misses the lock keeps the last reading)
+        if let Ok(m) = self.mix.try_lock() {
             self.now = *m;
         }
         let m = self.now;
