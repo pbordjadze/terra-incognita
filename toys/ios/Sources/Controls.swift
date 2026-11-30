@@ -37,6 +37,36 @@ final class GlassButton: UIButton {
 
     /// Whether the chrome last asked for it (not `isHidden`, which lags a fade).
     private var wanted = false
+    /// Whether the chrome last said it glints (a ring breathes out once as that turns true).
+    private var glinting = false
+
+    /// A ring breathing out of the button, once, as the chrome's glint turns on (none under Reduce Motion).
+    func glint(_ on: Bool) {
+        defer { glinting = on }
+        guard on, !glinting, !UIAccessibility.isReduceMotionEnabled, let host = superview else { return }
+        let ring = CAShapeLayer()
+        ring.path = UIBezierPath(ovalIn: bounds).cgPath
+        ring.frame = frame
+        ring.fillColor = nil
+        ring.strokeColor = UIColor.white.cgColor
+        ring.lineWidth = 1.5
+        ring.opacity = 0
+        host.layer.addSublayer(ring)
+        let grow = CABasicAnimation(keyPath: "transform.scale")
+        grow.fromValue = 1.0
+        grow.toValue = 1.9
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0.9
+        fade.toValue = 0.0
+        let both = CAAnimationGroup()
+        both.animations = [grow, fade]
+        both.duration = 1.6
+        both.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
+        ring.add(both, forKey: "glint")
+        CATransaction.commit()
+    }
 
     /// Shown or hidden, faded; asked again mid-fade, it turns back.
     func show(_ on: Bool) {
@@ -65,11 +95,12 @@ extension ToyView {
     /// The controls as the chrome says: the back button while there is a way back, the info button while the
     /// toy has a mark (its dot while a rule is off).
     func showControls(_ c: Chrome) {
-        backButton.show(c.back != nil)
+        backButton.show(c.back != nil && c.backShown)
         if let back = c.back { backButton.accessibilityLabel = back }
         edgePan.isEnabled = c.back != nil || c.caption != nil
         infoButton.show(c.mark.what != "none")
         infoButton.dot.isHidden = !c.mark.off
+        infoButton.glint(c.mark.glint)
         infoButton.accessibilityLabel = c.mark.what == "demo" ? "Show me" : "About this toy"
         infoButton.accessibilityValue = c.mark.off ? "A rule is off" : nil
     }

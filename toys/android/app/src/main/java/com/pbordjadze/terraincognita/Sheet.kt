@@ -1,12 +1,15 @@
-// The toy's sheet in Material 3 (toy-kit's chrome.rs `Sheet`): the rules page (its name and place, the lines, the
-// note, each rule as a list item with its switch, the style's credit, "Show me" and "Where this comes from") or the
-// origins page in its place, with a back arrow. Every change is the kit's: the sheet says what the reader did
+// The toy's sheet in Material 3 (toy-kit's chrome.rs `Sheet`): the rules page (its name and place, each rule as a
+// list item with its switch, "Show me" and the museum's wings as doors, then the lines, the note and the style's credit)
+// or the origins page in its place (the museum: its wings as tabs, the chosen wing's labels), with a back arrow. Every change is the kit's: the sheet says what the reader did
 // (`tell`) and shows what the chrome says next.
 package com.pbordjadze.terraincognita
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,12 +29,15 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +48,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -66,7 +77,7 @@ fun SheetContent(s: Chrome.Sheet, about: Chrome.About?, view: TerraView) {
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (origins) "Where this comes from" else about?.name ?: "",
+                    if (!origins) about?.name ?: "" else if (s.wings.isEmpty()) "Where this comes from" else "In the museum",
                     style = MaterialTheme.typography.titleLarge,
                 )
                 if (!origins && !about?.place.isNullOrEmpty()) {
@@ -86,24 +97,92 @@ fun SheetContent(s: Chrome.Sheet, about: Chrome.About?, view: TerraView) {
             Modifier.verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (line in s.lines) Text(line, style = MaterialTheme.typography.bodyLarge)
-                if (s.note.isNotEmpty()) {
-                    Text(s.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            // what a finger can do first (the switches, "Show me"), then the words, then the credit
             if (s.switches.isNotEmpty()) {
                 Column {
                     for ((i, sw) in s.switches.withIndex()) Rule(sw, i, view)
                 }
             }
-            if (s.style != null || s.demo || s.origins) {
-                Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    s.style?.let {
-                        Text(it.credit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (s.demo || s.origins) Buttons(s, view)
+            if (s.demo || (s.origins && s.wings.isEmpty())) {
+                Column(Modifier.padding(horizontal = 24.dp)) { Buttons(s, view) }
+            }
+            if (!origins && s.wings.isNotEmpty()) Doors(s.wings, view)
+            if (origins && s.wings.size > 1) Tabs(s, view)
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (line in s.lines) Text(line, style = MaterialTheme.typography.bodyLarge)
+                if (s.note.isNotEmpty()) {
+                    Text(s.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                s.style?.let {
+                    Text(it.credit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            for (e in s.exhibits) Exhibit(e, context)
+        }
+    }
+}
+
+/** The museum's wings as doors under "In the museum": a tonal tile each, its sign over its name. */
+@Composable
+private fun Doors(wings: List<Chrome.Wing>, view: TerraView) {
+    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp)) {
+        Text(
+            "In the museum",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.size(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (w in wings) {
+                FilledTonalButton(
+                    onClick = { view.tell(Say.wing(w.kind)) },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "${w.name}, in the museum" },
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(SIGN[w.kind] ?: "", style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif))
+                        Text(w.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Each wing's sign on its door. */
+private val SIGN = mapOf("look" to "\u270E", "sound" to "\u266A", "real" to "\u2736", "place" to "\u2316")
+
+/** The origins page's wings as tabs, the shown one chosen. */
+@OptIn(ExperimentalMaterial3Api::class) // (the scrollable secondary tab row is still experimental in material3 1.3)
+@Composable
+private fun Tabs(s: Chrome.Sheet, view: TerraView) {
+    val at = s.wings.indexOfFirst { it.kind == s.wing }.coerceAtLeast(0)
+    SecondaryScrollableTabRow(selectedTabIndex = at, edgePadding = 16.dp, containerColor = Color.Transparent) {
+        for ((i, w) in s.wings.withIndex()) {
+            Tab(selected = i == at, onClick = { view.tell(Say.wing(w.kind)) }, text = { Text(w.name) })
+        }
+    }
+}
+
+/** A museum label: the work in italic serif, who/where/when, how it was made, and a link out to the original (the
+ *  browser, outside the app). Its wing is the tab above it. */
+@Composable
+private fun Exhibit(e: Chrome.Exhibit, context: android.content.Context) {
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
+        Text(e.title, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic))
+        Text(e.by, style = MaterialTheme.typography.bodyMedium, color = dim)
+        Spacer(Modifier.size(2.dp))
+        Text(e.how, style = MaterialTheme.typography.bodyLarge)
+        e.see?.let { see ->
+            TextButton(
+                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(see.url))) },
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Text(see.label)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, Modifier.padding(start = 4.dp).size(16.dp))
             }
         }
     }
@@ -132,7 +211,7 @@ private fun Buttons(s: Chrome.Sheet, view: TerraView) {
                 Text("Show me")
             }
         }
-        if (s.origins) {
+        if (s.origins && s.wings.isEmpty()) {
             TextButton(onClick = { view.tell(Say.ORIGINS) }) {
                 Text("Where this comes from")
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
