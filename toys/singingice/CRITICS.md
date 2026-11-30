@@ -45,3 +45,26 @@ bright, never smaller than about two points, with a wider halo. The lake left al
 every 14–24 s, a shove every 12–22 s, a far knock every 6–14 s, and a running crack knocks every 90–280 m
 instead of every 25–90; the stone's chatter is a third as frequent. The first plan now throws near, then
 far, then walks you across the ice before you stand still.
+
+## Round 3 · 2026-11-30 ET · build a85c3e8f · fresh critic (headless, evidence only)
+
+- **First:** something happens from the first frame: a crack already across the plate and a row of white
+  stone images arching in. The bubble stacks still read as soft bokeh about as bright as the stone; the
+  dial still an instrument; the bottom 40% is empty black. The walker's fan with the crack bursting from
+  the feet is "real Marey geometric chronophotography and the best image in the toy". Done the long way:
+  yes for the stone and the walker.
+- **Weakest:** the sound is still a shower, falling sweeps every 0.3 s before and during every tap; your own
+  stone's chirp is one voice in a crowd.
+- **Change:** the lake almost silent between events, each touch of the stone a lone clear pew, the crack
+  under your feet the one big whistle and boom, rare far knocks the only background.
+- **Couldn't judge:** the sound through a phone speaker, the feel, frame rate, the plate change (not inside
+  24 s), the ghost-finger demo.
+- **Ship:** no, "though it's close": the picture now earns showing people, the sound buries the touch.
+
+**Maker's answer (after the last round, not re-judged).** The shower was the running cracks' own knocks
+(two tips and forks, some fifty knocks in 24 s) and the sliding stone's chatter. A running crack now knocks
+every 220–520 m and at a third of its break's strength, and the stone chatters a third as loud and only
+within 150 m, so the spectrogram of first sight has quiet seconds (about -40 dB) between events and each
+stone's fall and the crack under you stand alone; the toy sits at about -16 LUFS. Left open: the bubbles'
+softness (the ice's depth and Marey's long exposure both blur them; they are faint now), the dial (kept,
+faint, as Marey's own instrument), and the empty near ice at the bottom of the plate. Three rounds done.

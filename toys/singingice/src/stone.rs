@@ -62,10 +62,10 @@ impl Stone {
             self.p[0] += self.v[0] * dt;
             self.p[2] += self.v[2] * dt;
             self.scrape -= dt;
-            if self.scrape <= 0.0 && nsp > 0.3 {
+            if self.scrape <= 0.0 && nsp > 0.3 && self.p[2] < 150.0 {
                 // the stone chatters over the ice's grain: knocks, faster and harder the faster it goes
                 self.scrape = 0.3 + 1.2 / (nsp + 1.0);
-                hits.push(Hit::at(self.p, 0.008 + 0.0025 * nsp, Kind::Scrape));
+                hits.push(Hit::at(self.p, 0.003 + 0.001 * nsp, Kind::Scrape));
             }
             if nsp < 0.2 || self.p[2] > 900.0 || self.p[0].abs() > 400.0 {
                 self.done = true;
