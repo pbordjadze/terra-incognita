@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 use toy_kit::voice::optical::Track;
-use toy_kit::voice::{pan, sine, soft, Ear, Noise, OnePole};
+use toy_kit::voice::{pan, sine, soft, Ear, Noise};
 use toy_kit::Synth;
 
 /// What the sound hears from the beach.
@@ -32,6 +32,10 @@ const BEAT_S: f32 = 0.6;
 /// The right drum's tonic, tuned as a player tunes it to sa (Hz), and the left drum's open voice.
 const DAYAN: f32 = 277.2;
 const BAYAN: f32 = 98.0;
+/// The heel pressed into the left drum as a footstep's DHA rings pushes its pitch up this much (about a
+/// fourth), and the flam's na comes this long after its ghe (s).
+const HEEL: f32 = 1.35;
+const FLAM_S: f32 = 0.03;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Bol {
@@ -88,8 +92,10 @@ struct Stroke {
     bend: f32,
     bend_k: f32,
     now: f32,
-    pan: f32,
-    lp: OnePole,
+    /// Its place, as (left, right) gains, and the left drum's darkening of the slap (a fixed one-pole).
+    gains: (f32, f32),
+    lp: f32,
+    lp_k: f32,
 }
 
 pub struct Sound {
@@ -102,6 +108,9 @@ pub struct Sound {
     /// How busy the beach is, smoothed (balls a second), and runs of strokes owed.
     busy: f32,
     run: u32,
+    ran: usize,
+    /// Samples until the flam's na.
+    flam: f32,
     tide: f32,
     noise: Noise,
     track: [Track; 2],
@@ -138,6 +147,8 @@ impl Sound {
             into: 0.0,
             busy: 0.0,
             run: 0,
+            ran: 0,
+            flam: 0.0,
             tide: 0.0,
             noise: Noise::new(0x7AB1_A77A),
             track: [Track::new(6500.0, 0.002), Track::new(6500.0, 0.002)],
@@ -145,7 +156,7 @@ impl Sound {
     }
 
     /// A stroke of `bol` at `amp`, placed at `pan`; the left drum's pitch pushed up by `bend` (1 none).
-    fn play(&mut self, bol: Bol, amp: f32, pan: f32, bend: f32, sr: f32) {
+    fn play(&mut self, bol: Bol, amp: f32, pan_at: f32, bend: f32, sr: f32) {
         let (table, base, click, click_s, dark) = match bol {
             Bol::Na => (&NA, DAYAN, 0.5, 0.004, false),
             Bol::Tin => (&TIN, DAYAN, 0.25, 0.003, false),
@@ -175,8 +186,9 @@ impl Sound {
             bend,
             bend_k: 1.0 - (-1.0 / (0.12 * sr)).exp(),
             now: 1.0,
-            pan,
-            lp: OnePole::default(),
+            gains: pan(pan_at * 0.6),
+            lp: 0.0,
+            lp_k: 1.0 - (-std::f32::consts::TAU * 600.0 / sr).exp(),
         };
         self.next = (self.next + 1) % self.strokes.len();
     }
@@ -193,7 +205,7 @@ impl Sound {
             };
             // DHA, with the heel pressed into the left drum as it rings
             self.play(Bol::Na, 0.9, p, 1.0, sr);
-            self.play(Bol::Ghe, 1.0, p * 0.5, 1.35, sr);
+            self.play(Bol::Ghe, 1.0, p * 0.5, HEEL, sr);
         }
         let bolted = e.bolted.take();
         if bolted >= 1.0 {
@@ -203,9 +215,10 @@ impl Sound {
         let wash = e.wash.get();
         let wash = if wash.is_finite() { wash } else { 0.0 };
         if wash > 0.03 && self.tide <= 0.03 {
-            // the tide coming in: a flam on sam, and the cycle starts again
+            // the tide coming in: the ghran flam (ghe, and na just after) on sam, and the cycle starts
+            // again
             self.play(Bol::Ghe, 1.0, 0.0, 1.0, sr);
-            self.play(Bol::Na, 0.8, 0.0, 1.0, sr);
+            self.flam = FLAM_S * sr;
             self.slot = 0;
             self.into = 0.0;
         }
@@ -221,12 +234,15 @@ impl Sound {
         self.busy *= 0.8;
         let full = (busy / 60.0).min(1.0);
         let lean = (self.slot as f32 * 0.37).sin() * 0.3;
-        if self.run > 0 && sub % 2 == 1 || self.run > 0 && sub == 2 {
-            let bol = [Bol::Ti, Bol::Re, Bol::Ke, Bol::Ti][self.slot % 4];
+        if self.run > 0 {
+            // ti re ki ta, from its start, over whatever the theka had here
+            let bol = [Bol::Ti, Bol::Re, Bol::Ke, Bol::Na][self.ran % 4];
             self.play(bol, 0.55, lean, 1.0, sr);
+            self.ran += 1;
             self.run -= 1;
             return;
         }
+        self.ran = 0;
         match sub {
             // a still beach keeps only the cycle's turn: a soft ghe on sam
             0 if beat == 0 && busy <= 2.0 => self.play(Bol::Ghe, 0.25, 0.0, 1.0, sr),
@@ -255,31 +271,47 @@ impl Sound {
             self.slot = (self.slot + 1) % 64;
             self.quarter(sr);
         }
+        if self.flam > 0.0 {
+            self.flam -= 1.0;
+            if self.flam <= 0.0 {
+                self.play(Bol::Na, 0.8, 0.0, 1.0, sr);
+            }
+        }
         let (mut l, mut r) = (0.0, 0.0);
         for s in self.strokes.iter_mut() {
-            if s.modes[0].1 < 1e-5 && s.click < 1e-5 {
+            if s.click == 0.0 && s.modes.iter().all(|m| m.1 == 0.0) {
                 continue;
             }
             s.now += (s.bend - s.now) * s.bend_k;
             let mut y = 0.0;
             for m in s.modes.iter_mut() {
-                if m.1 < 1e-6 {
+                if m.1 == 0.0 {
                     continue;
                 }
                 m.3 = (m.3 + m.0 * s.now / sr).fract();
                 y += sine(m.3) * m.1;
                 m.1 *= m.2;
+                // died away: exactly silent, so no slow subnormal numbers linger (wasm has no
+                // flush-to-zero)
+                if m.1 < 1e-6 {
+                    m.1 = 0.0;
+                }
             }
             // the hand's slap: noise, darker on the left drum
-            let n = self.noise.white() * s.click;
-            s.click *= s.click_k;
-            let n = if s.dark {
-                s.lp.low(n, 600.0, sr) * 3.0
-            } else {
-                n
-            };
-            let y = (y + n) * 1.0;
-            let (gl, gr) = pan(s.pan * 0.6);
+            let mut n = 0.0;
+            if s.click > 0.0 {
+                n = self.noise.white() * s.click;
+                s.click *= s.click_k;
+                if s.click < 1e-5 {
+                    s.click = 0.0;
+                }
+                if s.dark {
+                    s.lp += s.lp_k * (n - s.lp);
+                    n = s.lp * 3.0;
+                }
+            }
+            let y = y + n;
+            let (gl, gr) = s.gains;
             l += y * gl;
             r += y * gr;
         }

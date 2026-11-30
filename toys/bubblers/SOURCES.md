@@ -51,7 +51,8 @@ beads' size and packing, which tone a run takes, the crab drawn larger than its 
   with the beat of the music" (Wikipedia, *Bead Game*, secondary).
 - The tala (Wikipedia, *Teentaal*): "Teentaal has sixteen (16) beats in four equal divisions (Vibhag)"; its
   theka "DHA DHIN DHIN DHA | DHA DHIN DHIN DHA | DHA TIN TIN TA | TA DHIN DHIN DHA |"; "The first beat out of
-  16 beats is called sam"; "the 9th beat is called khali ('empty')".
+  16 beats is called sam"; "the 9th beat is called khali ('empty')", and "for the khali section, Naa – a right hand bol – is used to
+  indicate that the division is open".
 - The strokes (Wikipedia, *Tabla*, "Basic strokes"): on the right drum "Na", "Tin", "Ti", "Te"; on the left
   "Ghe" (resonant) and "Ka, Ke, or Kat" (flat, non-resonant); "Dha: combination of Na and (Ga or Ghe)",
   "Dhin: combination of Tin and (Ga or Ghe)"; "Ti Re Ki Ta" in succession; the flam "Ghran: Ge immediately
@@ -66,5 +67,5 @@ beads' size and packing, which tone a run takes, the crab drawn larger than its 
   are modal (the right drum's modes in whole-number ratios, the left drum's low voice and a closed slap),
   through an optical track's slit and grain.
 - **Drawn, not sourced:** the tuning (the right drum on C♯4, the left near G2), every mode's level and decay,
-  the pace, how busy the beach must be for each layer, the heel's push (a third of an octave up), the
+  the pace, how busy the beach must be for each layer, the heel's push (about a fourth up), the
   optical track. Ghosh's own playing on the film was not heard.
