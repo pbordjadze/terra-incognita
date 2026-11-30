@@ -116,13 +116,21 @@ pub fn fbm(seed: u32, x: f32, y: f32) -> f32 {
 
 /// The outlines round every region of `labels` (a grid `w` by `h`) where `inside` holds, as polylines in
 /// grid coordinates: marching squares, the segments chained into lines.
-pub fn contours(labels: &[u8], w: usize, h: usize, inside: impl Fn(u8) -> bool) -> Vec<Vec<[f32; 2]>> {
+pub fn contours(
+    labels: &[u8],
+    w: usize,
+    h: usize,
+    inside: impl Fn(u8) -> bool,
+) -> Vec<Vec<[f32; 2]>> {
     let at = |x: usize, y: usize| inside(labels[y * w + x]);
     let mut segs: Vec<([f32; 2], [f32; 2])> = Vec::new();
     for y in 0..h.saturating_sub(1) {
         for x in 0..w.saturating_sub(1) {
             let c = [at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)];
-            let code = c.iter().enumerate().fold(0u8, |m, (i, &b)| m | ((b as u8) << i));
+            let code = c
+                .iter()
+                .enumerate()
+                .fold(0u8, |m, (i, &b)| m | ((b as u8) << i));
             if code == 0 || code == 15 {
                 continue;
             }
@@ -178,7 +186,11 @@ fn chain(segs: Vec<([f32; 2], [f32; 2])>) -> Vec<Vec<[f32; 2]>> {
         // grow forward from the last point, then backward from the first
         for dir in 0..2 {
             loop {
-                let tip = if dir == 0 { line[line.len() - 1] } else { line[0] };
+                let tip = if dir == 0 {
+                    line[line.len() - 1]
+                } else {
+                    line[0]
+                };
                 let next = ends
                     .get(&key(tip))
                     .and_then(|v| v.iter().copied().find(|&j| !used[j]));

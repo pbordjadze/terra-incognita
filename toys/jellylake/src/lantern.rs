@@ -224,7 +224,8 @@ impl Lantern {
             u.ring_y1[i] = r.y1;
         }
         u.stretch = [STRETCH, SIZE as f32, SLOTS as f32, 0.0];
-        gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
+        gpu.queue
+            .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
             let mut p = enc.begin_render_pass(&wgpu::RenderPassDescriptor {

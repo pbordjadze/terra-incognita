@@ -48,6 +48,8 @@ pub struct JellyfishLake {
     /// the day the finger has set, which the sun eases to
     sun_to: Option<f32>,
     last_run: f32,
+    /// notes owed to the music box (it plays a few a second)
+    notes_due: std::cell::Cell<f32>,
     t: f64,
     size_pt: [f32; 2],
     ppp: f32,
@@ -102,16 +104,29 @@ impl JellyfishLake {
         }
         ev.strokes.sort_by(|a, b| b[3].total_cmp(&a[3]));
         let bar = self.bar();
-        for s in ev.strokes.iter().take(3) {
+        // a music box plays a few notes a second, more as more bells beat near the glass
+        let near: f32 = ev.strokes.iter().map(|s| s[3]).sum();
+        let mut due = self.notes_due.get() + near * 0.09;
+        for s in ev.strokes.iter() {
+            if due < 1.0 {
+                break;
+            }
+            due -= 1.0;
             let height = 1.0 - ((s[1] - SURFACE) / (CHEMOCLINE - SURFACE)).clamp(0.0, 1.0);
             // big bells low on the comb, small ones high
             let shift = [-5.0, 2.0, 0.0, 7.0][s[2] as usize % 4];
             let want = (4.0 + height * 18.0 + shift).clamp(0.0, TEETH as f32 - 1.0);
-            let amp = 0.06 + 0.2 * s[3] * self.lake.daylight().max(0.35);
-            notes.push(Note::Pluck(chord_tooth(want, bar), amp, self.pan(s[0]), 0.0));
+            let amp = 0.08 + 0.22 * s[3] * self.lake.daylight().max(0.35);
+            notes.push(Note::Pluck(
+                chord_tooth(want, bar),
+                amp,
+                self.pan(s[0]),
+                0.0,
+            ));
         }
+        self.notes_due.set(due.min(2.0));
         for &x in ev.caught.iter().take(2) {
-            notes.push(Note::Hush(chord_tooth(1.0, bar), self.pan(x)));
+            notes.push(Note::Hush(chord_tooth(4.0, bar), self.pan(x)));
         }
         for &x in ev.turned.iter().take(1) {
             notes.push(Note::Pluck(chord_tooth(25.0, bar), 0.07, self.pan(x), 0.02));
@@ -164,6 +179,7 @@ impl Toy for JellyfishLake {
             finger: None,
             sun_to: None,
             last_run: 0.0,
+            notes_due: std::cell::Cell::new(0.0),
             t: 0.0,
             size_pt,
             ppp: ctx.ppp as f32,
@@ -221,7 +237,13 @@ impl Toy for JellyfishLake {
             // a screen of another shape: the slide is painted again for it, at once
             let mut w = slides::WaterPainting::new(aspect);
             while !w.step(4096) {}
-            let t = picture(&ctx.gpu, "jellylake water", w.glass.w, w.glass.h, disc::rgba(&w.glass));
+            let t = picture(
+                &ctx.gpu,
+                "jellylake water",
+                w.glass.w,
+                w.glass.h,
+                disc::rgba(&w.glass),
+            );
             self.lantern.set_water(&ctx.gpu, t);
         }
         self.gate();
@@ -290,7 +312,9 @@ impl Toy for JellyfishLake {
                     self.sun_to = None;
                 }
             }
-            None => self.lake.day = (self.lake.day + dt as f32 / DAY_S).rem_euclid(1.0 + lake::NIGHT),
+            None => {
+                self.lake.day = (self.lake.day + dt as f32 / DAY_S).rem_euclid(1.0 + lake::NIGHT)
+            }
         }
         let mut ev = Events::default();
         self.lake.step(dt as f32, self.flash, beat, &mut ev);
@@ -314,7 +338,7 @@ impl Toy for JellyfishLake {
         let pivot = [sx + side * lean.sin() * reach, surface - lean.cos() * reach];
         let (l, r) = self.lake.banks(self.size_pt[1] * SURFACE);
         let width = self.lake.shade_width();
-        let edge = if side > 0.0 { r - width } else { l + width } * ppp;
+        let edge = (if side > 0.0 { r - width } else { l + width }) * ppp;
         let light = self.lake.daylight();
         // each flash: bright as the slot opens, dimming a little as it closes
         let flicker = if self.reduce_motion {
@@ -325,7 +349,7 @@ impl Toy for JellyfishLake {
         let u = Uniform {
             screen: [w, h, ppp, self.t as f32],
             sun: [pivot[0], pivot[1], side * lean, light],
-            shade: [edge, side, lean.tan(), self.lake.cloud],
+            shade: [edge, side, self.lake.slant(), self.lake.cloud],
             field: [w * 0.5, h * 0.5, w.max(h) * 0.5, flicker],
             misc: [surface, (1.0 - light) * 0.9, self.flash as f32, sx],
             ..Uniform::default()
@@ -370,9 +394,9 @@ impl Toy for JellyfishLake {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In Jellyfish Lake, Palau, millions of golden jellyfish carry algae that need sunlight, so every day they swim after the sun: east in the morning, west in the afternoon.",
-            "They stop where the trees' shade begins: anemones that eat them wait on the banks.",
-            "Drag to move the sun. Shake for a cloud.",
+            "Golden jellyfish in Palau's Jellyfish Lake carry algae that need sunlight, so each day they follow the sun across the lake.",
+            "They turn back at the trees' shade, where anemones on the banks eat them.",
+            "Drag the sun across. Shake for a cloud.",
         ]))
     }
 

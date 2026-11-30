@@ -168,7 +168,7 @@ impl Voice {
     fn start(&mut self, n: Note) {
         match n {
             Note::Pluck(tooth, amp, pan, _) => self.pluck(tooth, amp, pan, false),
-            Note::Hush(tooth, pan) => self.pluck(tooth, 0.5, pan, true),
+            Note::Hush(tooth, pan) => self.pluck(tooth, 0.22, pan, true),
             Note::Tick => {
                 if self.ticks.len() < 8 {
                     self.ticks.push(0.012);
@@ -257,7 +257,11 @@ impl Synth for Voice {
                 }
                 if t.rattle > 0.0 {
                     // the damper's felt and spring against the steel: the tooth chopped about 40 times a second
-                    let chop = if (t.rattle * 40.0).fract() < 0.5 { 1.0 } else { 0.35 };
+                    let chop = if (t.rattle * 40.0).fract() < 0.5 {
+                        1.0
+                    } else {
+                        0.35
+                    };
                     s = s * chop + noise * 0.04 * t.rattle / 0.18;
                     t.rattle -= dt;
                 }

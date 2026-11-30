@@ -49,10 +49,19 @@ fn lamp(p: vec2<f32>) -> vec3<f32> {
   let g = textureSample(grain, lin, p / (512.0 * u.screen.z * 0.7));
   var base = textureSample(water, lin, uv).rgb;
   let surface = u.misc.x;
-  // the window the sun shines through at the surface: the silvered underside cleared there
-  let win = 1.0 - smoothstep(0.0, size.x * 0.2, abs(p.x - u.misc.w));
+  // the sun, seen through the surface from below: a hole scraped clean in the silvered band, its edge
+  // wavering with the ripples, a halo round it; the band darkens away from it
   let above = 1.0 - smoothstep(surface - 2.0, surface + 2.0, p.y);
-  base = mix(base, vec3<f32>(0.99, 0.99, 0.94), win * above * u.sun.w * (1.0 - u.shade.w * 0.6));
+  let sunc = vec2<f32>(u.misc.w, surface * 0.55);
+  let sd = length((p - sunc) * vec2<f32>(1.0, 1.25)) / (size.x * 0.055);
+  let waver = 1.0 + 0.12 * (g.r - 0.5) + 0.06 * sin(atan2(p.y - sunc.y, p.x - sunc.x) * 7.0);
+  let disc = 1.0 - smoothstep(0.85 * waver, 1.0 * waver, sd);
+  let halo = exp(-sd * 0.55);
+  // dimmer behind the trees' leaves (the slide is dark there), glowing through them
+  let open_sky = smoothstep(0.42, 0.6, dot(base, vec3<f32>(0.3, 0.5, 0.2)));
+  let lit = u.sun.w * (1.0 - u.shade.w * 0.7) * mix(0.6, 1.0, open_sky);
+  base = base * mix(vec3<f32>(1.0), vec3<f32>(0.8, 0.86, 0.86), above * (1.0 - halo) * lit);
+  base = mix(base, vec3<f32>(1.0, 0.99, 0.9), above * max(disc, halo * 0.6) * lit);
   // the rackwork slide: shafts scraped in a long glass, turned to the refracted sun's lean and slid
   // across as the sun moves; under water the sun's rays run parallel, away from it
   let dir = vec2<f32>(-u.shade.y * sin(u.sun.z * u.shade.y), cos(u.sun.z));
@@ -67,7 +76,9 @@ fn lamp(p: vec2<f32>) -> vec3<f32> {
   let soft = size.x * 0.035;
   let into = (xs - u.shade.x) * u.shade.y + (g.r - 0.5) * soft * 1.6;
   let s = smoothstep(-soft, soft, into) * u.sun.w * below;
-  let shade = mix(vec3<f32>(1.0), vec3<f32>(0.74, 0.79, 0.82), s);
+  // the shade glass is a cool grey-blue; the sunlit water behind a pale amber one, so the two read apart
+  let sunny = below * u.sun.w * (1.0 - u.shade.w);
+  let shade = mix(mix(vec3<f32>(1.0), vec3<f32>(1.0, 0.96, 0.82), sunny), vec3<f32>(0.5, 0.57, 0.7), s);
   let shafts = mix(vec3<f32>(1.0), ray, below * u.sun.w * (1.0 - u.shade.w) * (1.0 - s));
   // the night's blue glass, and the cloud's grey
   let night = mix(vec3<f32>(1.0), vec3<f32>(0.3, 0.4, 0.74) * (0.85 + 0.15 * g.r), u.misc.y);

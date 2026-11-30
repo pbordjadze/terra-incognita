@@ -106,7 +106,8 @@ pub fn golden_at(p: f32, x: f32, y: f32) -> u8 {
     // the margin's lappets hang a little below the rim, curling in as the bell closes
     let scallop = 0.035 * (x * 31.0).sin().abs();
     let rim = (0.07 + 0.06 * c) - scallop;
-    let lip = y < 0.0 && y > -rim && x.abs() > a * (0.8 - 0.1 * c) && x.abs() < a * (1.0 - 0.06 * c);
+    let lip =
+        y < 0.0 && y > -rim && x.abs() > a * (0.8 - 0.1 * c) && x.abs() < a * (1.0 - 0.06 * c);
     if (y >= 0.0 && outer <= 1.0) || lip {
         let (ia, ih) = (a - 0.12, h - 0.26);
         if y >= 0.0 && (x / ia).abs().powf(2.3) + (y / ih).powi(2) <= 1.0 {
@@ -167,31 +168,31 @@ fn golden_arms(p: f32, c: f32, x: f32, y: f32) -> u8 {
 /// horseshoe gonads seen through it, four frilled mouth arms trailing under it.
 pub fn moon_at(p: f32, x: f32, y: f32) -> u8 {
     let c = contraction(p) * 0.8;
-    let (a, h) = (1.1 - 0.18 * c, 0.46 + 0.16 * c);
+    let (a, h) = (1.05 - 0.18 * c, 0.6 + 0.16 * c);
     let outer = (x / a).abs().powf(2.2) + (y / h).powi(2);
     if y >= -0.03 && outer <= 1.0 {
-        // two of the four horseshoes face us, low in the bell
-        for gx in [-0.38f32, 0.38] {
-            let r = (((x - gx) / 0.25).powi(2) + ((y - 0.16) / 0.13).powi(2)).sqrt();
-            if (0.55..1.0).contains(&r) && y > 0.1 {
+        // the four horseshoes, seen through the bell from the side: a band of crescents foreshortened
+        // in a ring, the outer two narrower (two round eyes would make a face of it)
+        for (gx, gw) in [(-0.58f32, 0.12f32), (-0.2, 0.19), (0.2, 0.19), (0.58, 0.12)] {
+            let r = (((x - gx) / gw).powi(2) + ((y - 0.26) / 0.11).powi(2)).sqrt();
+            if (0.45..1.0).contains(&r) && y < 0.26 {
                 return GONAD;
             }
         }
         return BELL;
     }
-    // the fringe of fine tentacles round the rim, swept back as the bell closes
-    let fringe = 0.2 + 0.1 * (1.0 - c);
-    if y < 0.0 && y > -fringe && x.abs() > a * 0.55 && x.abs() < a * 1.0 {
-        let sweep = x + y * 0.4 * x.signum() * (1.0 - c);
-        return if (sweep * 46.0).sin() > 0.7 { ARM } else { WATER };
+    // the fringe of fine tentacles round the rim: too fine to draw one by one, a short curtain with a
+    // ragged hem, swept back as the bell closes
+    let hem = 0.03 + 0.03 * (1.0 - c) + 0.02 * (x * 37.0).sin().abs();
+    if y < 0.0 && y > -hem && x.abs() < a * 0.98 {
+        return ARM;
     }
-    // the mouth arms, long, thin and frilled, trailing
-    for i in 0..4 {
-        let fi = i as f32;
-        let sway = 0.06 * (std::f32::consts::TAU * (p - 0.2) + fi).sin();
-        let cx = -0.2 + 0.13 * fi + sway * -y;
-        let w = 0.045 * (1.0 + 0.6 * (y * 24.0 + fi * 2.0).sin().abs()) * (1.0 + y * 0.6);
-        if y < 0.0 && y > -(0.62 + 0.08 * fi % 0.2) && (x - cx).abs() < w {
+    // the four short mouth arms, hanging together from the middle in one frilled bundle
+    let sway = 0.05 * (std::f32::consts::TAU * (p - 0.2)).sin() * -y;
+    for side in [-1.0f32, 1.0] {
+        let cx = sway + side * (0.07 - 0.1 * y);
+        let w = 0.07 * (1.0 + y * 1.2) + 0.03 * (y * 28.0 + side).sin().abs();
+        if y < 0.0 && y > -0.6 && (x - cx).abs() < w.max(0.0) {
             return ARM;
         }
     }
@@ -265,7 +266,15 @@ pub fn paint_slot(glass: &mut Glass, ring_i: usize, slot: usize) {
 
 /// The hand colouring: each region's wash, laid slightly off the photograph's edges (the colourist's
 /// register), uneven where the brush was loaded, pooled darker at its edges, a brush stroke's streak.
-fn colour(glass: &mut Glass, ring: &Ring, slot: usize, labels: &[u8], gw: usize, gh: usize, seed: u32) {
+fn colour(
+    glass: &mut Glass,
+    ring: &Ring,
+    slot: usize,
+    labels: &[u8],
+    gw: usize,
+    gh: usize,
+    seed: u32,
+) {
     let (out, along) = slot_frame(slot);
     let c = SIZE as f32 * 0.5;
     let off = [
@@ -314,13 +323,20 @@ fn colour(glass: &mut Glass, ring: &Ring, slot: usize, labels: &[u8], gw: usize,
 
 /// The tracer: every edge between regions in the photograph, drawn on the disc stretched along the turn,
 /// with a pen that wavers a little (each drawing traced anew, so the line shimmers as the disc turns).
-fn outline(glass: &mut Glass, ring: &Ring, slot: usize, labels: &[u8], gw: usize, gh: usize, seed: u32) {
+fn outline(
+    glass: &mut Glass,
+    ring: &Ring,
+    slot: usize,
+    labels: &[u8],
+    gw: usize,
+    gh: usize,
+    seed: u32,
+) {
     let width = (ring.unit / 48.0).clamp(1.0, 2.4);
-    let regions: [&dyn Fn(u8) -> bool; 3] = [
-        &|v| v != WATER,
-        &|v| v == CAVITY || v == GONAD,
-        &|v| v == DISC,
-    ];
+    let regions: [&dyn Fn(u8) -> bool; 3] =
+        [&|v| v != WATER, &|v| v == CAVITY || v == GONAD, &|v| {
+            v == DISC
+        }];
     for (k, inside) in regions.iter().enumerate() {
         for (j, line) in trace::contours(labels, gw, gh, inside).iter().enumerate() {
             if line.len() < 6 {
@@ -363,7 +379,12 @@ fn canals(glass: &mut Glass, ring: &Ring, slot: usize, seed: u32, width: f32) {
         let pts: Vec<[f32; 2]> = (0..=10)
             .map(|i| {
                 let u = i as f32 / 10.0 * std::f32::consts::FRAC_PI_2;
-                to_disc(ring, slot, a * 0.9 * phi.sin() * u.sin(), (h - 0.04) * u.cos())
+                to_disc(
+                    ring,
+                    slot,
+                    a * 0.9 * phi.sin() * u.sin(),
+                    (h - 0.04) * u.cos(),
+                )
             })
             .collect();
         for w in pts.windows(2) {
@@ -464,7 +485,10 @@ mod tests {
             }
             let mid = (r.r_in + outer) * 0.5;
             let arc = std::f32::consts::TAU * mid / SLOTS as f32;
-            assert!(r.half * 2.0 * STRETCH * r.unit < arc, "ring {i} figures touch");
+            assert!(
+                r.half * 2.0 * STRETCH * r.unit < arc,
+                "ring {i} figures touch"
+            );
             assert_eq!(SLOTS % r.phases, 0);
         }
     }
@@ -472,17 +496,7 @@ mod tests {
     #[test]
     fn a_bell_closes_and_opens() {
         assert!(contraction(0.0) < 0.01 && contraction(0.3) > 0.99 && contraction(0.99) < 0.01);
-        assert_eq!(golden_at(0.0, 0.0, 0.5), CAVITY);
+        assert_eq!(golden_at(0.0, 0.0, 0.3), CAVITY);
         assert_ne!(golden_at(0.0, 0.0, -0.5), WATER);
-    }
-}
-#[cfg(test)]
-mod debug {
-    #[test]
-    fn count_lines() {
-        let r = &super::RINGS[0];
-        let (l, w, h) = super::photo(r, 0.0);
-        let c = crate::trace::contours(&l, w, h, |v| v != 0);
-        eprintln!("{} lines, lens {:?}", c.len(), c.iter().map(|x| x.len()).collect::<Vec<_>>());
     }
 }

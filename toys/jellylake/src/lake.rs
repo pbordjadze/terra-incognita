@@ -23,10 +23,25 @@ use crate::trace::hash;
 pub const SURFACE: f32 = 0.13;
 pub const CHEMOCLINE: f32 = 0.78;
 /// The switches: [the sun compass, turning back from shade].
-pub const RULES: [&str; 2] = [
-    "They swim toward the sun",
-    "They turn back from shade",
-];
+pub const RULES: [&str; 2] = ["They swim toward the sun", "They turn back from shade"];
+
+/// The banks at a height `v` (fraction of the screen's): the water's left and right edges as fractions
+/// of its width. Limestone, undercut in a notch at the waterline as the rock islands' shores are, then
+/// sloping out under the water.
+pub fn bank_fracs(v: f32) -> (f32, f32) {
+    let d = ((v - SURFACE) / (CHEMOCLINE - SURFACE)).clamp(0.0, 1.0);
+    let notch = (-((v - SURFACE - 0.012) / 0.018).powi(2)).exp() * 0.022;
+    // limestone, not a glass: an undercut notch at the waterline, ledges and a prominence that
+    // reaches out into the light on each side, then the slope easing down to the chemocline
+    let ledge = |at: f32, reach: f32, wide: f32| (-((d - at) / wide).powi(2)).exp() * reach;
+    let rough = 0.006 * (d * 41.0).sin() + 0.004 * (d * 97.0 + 1.3).sin();
+    let l = 0.03 + 0.07 * d.powf(1.2) + ledge(0.36, 0.05, 0.07) + ledge(0.7, 0.025, 0.05) + rough
+        - notch;
+    let r = 0.035 + 0.06 * d.powf(1.3) + ledge(0.24, 0.065, 0.06) + ledge(0.58, 0.03, 0.08)
+        - rough * 0.8
+        - notch;
+    (l, 1.0 - r)
+}
 
 /// How many medusae are drawn.
 pub const COUNT: usize = 460;
@@ -116,7 +131,7 @@ impl Lake {
     }
 
     /// A medusa: most are golden, some small, a few moon jellies; near ones few and large, far ones many.
-    fn born(&mut self, i: u32, anywhere: bool) -> Medusa {
+    fn born(&mut self, _i: u32, anywhere: bool) -> Medusa {
         let r = self.rnd();
         let ring = if r < 0.07 {
             2
@@ -137,7 +152,7 @@ impl Lake {
         };
         // this morning they are on their way east: most of them in the western half and the middle
         let x = if anywhere {
-            self.w * (0.12 + 0.62 * self.rnd())
+            self.w * (0.08 + 0.5 * self.rnd().powf(1.3))
         } else {
             self.w * (0.25 + 0.5 * self.rnd())
         };
@@ -154,7 +169,6 @@ impl Lake {
             keep,
             wander: 0.0,
             state: State::Free,
-            ..Medusa::idle(i)
         }
     }
 
@@ -186,12 +200,17 @@ impl Lake {
         (zenith.sin() / WATER_N).asin()
     }
 
+    /// How far the shade's edge leans across the picture for each point down. The picture squeezes the
+    /// lake's 460 m into its width and its 15 m of water into most of its height, so the refracted sun's
+    /// true lean would draw a curtain all but upright; it is drawn leaning a third as much as the light.
+    pub fn slant(&self) -> f32 {
+        self.refracted().tan() * 0.35
+    }
+
     /// The banks: the water's edge on the left and right at a depth `y` (points).
     pub fn banks(&self, y: f32) -> (f32, f32) {
-        let d = ((y / self.h - SURFACE) / (CHEMOCLINE - SURFACE)).clamp(0.0, 1.0);
-        let l = 0.03 + 0.12 * d.powf(1.3);
-        let r = 0.035 + 0.1 * d.powf(1.2);
-        (self.w * l, self.w * (1.0 - r))
+        let (l, r) = bank_fracs(y / self.h);
+        (self.w * l, self.w * r)
     }
 
     /// Where the shade of the trees on the sun's bank ends at the surface (points from that bank), 0 at
@@ -201,9 +220,10 @@ impl Lake {
         if e <= 0.0 {
             return 0.0;
         }
-        // the trees on the limestone stand about a fifth of the picture's width above the water
-        let trees = self.w * 0.2;
-        (trees / e.tan()).min(self.w * 0.55) * (1.0 - self.cloud)
+        // the forest on the limestone stands a little above the water: its shade reaches a tenth of the
+        // way across with the sun a third of the way up
+        let trees = self.w * 0.1;
+        (trees / e.tan()).min(self.w * 0.3) * (1.0 - self.cloud)
     }
 
     /// How deep in shade a point is, 0 (sunlit) .. 1: traced up toward the sun to the surface, is it under
@@ -214,14 +234,15 @@ impl Lake {
             return 0.0;
         }
         let depth = (p[1] - self.h * SURFACE).max(0.0);
-        let x = p[0] + side * depth * self.refracted().tan();
+        let x = p[0] + side * depth * self.slant();
         let (l, r) = self.banks(self.h * SURFACE);
         let edge = if side > 0.0 {
             r - self.shade_width()
         } else {
             l + self.shade_width()
         };
-        let into = (x - edge) * side;
+        // (measured from where the drawn shade's soft, leafy edge begins to darken the water)
+        let into = (x - edge) * side + self.w * 0.04;
         (into / (self.w * 0.03)).clamp(0.0, 1.0)
     }
 
@@ -250,7 +271,16 @@ impl Lake {
     }
 
     #[allow(clippy::too_many_arguments)] // one medusa's step reads the lake's whole state
-    fn swim(&mut self, i: usize, dt: f32, flash: u64, beat: bool, bearing: f32, side: f32, ev: &mut Events) {
+    fn swim(
+        &mut self,
+        i: usize,
+        dt: f32,
+        flash: u64,
+        beat: bool,
+        bearing: f32,
+        side: f32,
+        ev: &mut Events,
+    ) {
         let mut m = self.jellies[i];
         if let State::Caught(t0) = m.state {
             if self.t - t0 > 4.0 {
@@ -264,7 +294,7 @@ impl Lake {
         let ring = RINGS[m.ring];
         let idx = (flash as usize + m.offset) % SLOTS;
         let phase = (idx % ring.phases) as f32 / ring.phases as f32;
-        if beat && idx % ring.phases == 0 && m.z < 1.9 {
+        if beat && idx.is_multiple_of(ring.phases) && m.z < 1.9 {
             ev.strokes.push([
                 m.at[0] / self.w,
                 m.at[1] / self.h,
@@ -275,7 +305,8 @@ impl Lake {
         // the push of the stroke, then the glide
         let thrust = 0.3 + 1.7 * (-((phase - 0.16) / 0.12).powi(2)).exp();
         let moon = ring.kind == Kind::Moon;
-        let speed = self.h * if moon { 0.006 } else { 0.016 } * thrust * (0.8 + 0.4 * hash(i as u32, 5));
+        let speed =
+            self.h * if moon { 0.008 } else { 0.026 } * thrust * (0.8 + 0.4 * hash(i as u32, 5));
         let desired = self.desire(&mut m, i, dt, bearing, side, moon, ev);
         // turn toward it, as fast as a medusa turns
         let mut d = desired - m.heading;
@@ -283,16 +314,32 @@ impl Lake {
         m.heading += d * (1.0 - (-dt * 1.6).exp());
         m.at[0] += m.heading.cos() * speed * dt;
         m.at[1] += m.heading.sin() * speed * dt;
-        self.walls(&mut m, i, ev);
-        // a bell leans the way it swims, never past 55 degrees
-        let lean = (m.heading.cos() * 0.95).clamp(-0.96, 0.96);
-        m.lean += (lean - m.lean) * (1.0 - (-dt * 2.0).exp());
+        self.walls(&mut m, i, dt, ev);
+        // a bell leans the way it swims, never past 55 degrees; a short turn out of the shade barely
+        // tips it, a steady course does
+        let tip = if moon { 0.3 } else { 0.96 };
+        let lean = (m.heading.cos() * 0.95).clamp(-tip, tip);
+        let rate = if matches!(m.state, State::Turning(..)) {
+            0.35
+        } else {
+            1.4
+        };
+        m.lean += (lean - m.lean) * (1.0 - (-dt * rate).exp());
         self.jellies[i] = m;
     }
 
     /// Where a medusa wants to head now.
     #[allow(clippy::too_many_arguments)] // the lake's state a medusa weighs
-    fn desire(&mut self, m: &mut Medusa, i: usize, dt: f32, bearing: f32, side: f32, moon: bool, ev: &mut Events) -> f32 {
+    fn desire(
+        &mut self,
+        m: &mut Medusa,
+        i: usize,
+        dt: f32,
+        bearing: f32,
+        side: f32,
+        moon: bool,
+        ev: &mut Events,
+    ) -> f32 {
         m.wander += (hash(i as u32 ^ (self.t * 3.0) as u32, 9) - 0.5) * dt * 2.4;
         m.wander *= 1.0 - dt * 0.15;
         let night = self.daylight() < 0.5;
@@ -313,24 +360,36 @@ impl Lake {
                 return to;
             }
         }
-        let shaded = self.shade(m.at);
-        if !moon && self.on[1] && shaded > 0.6 {
+        // each sees the shadowline from its own distance: some turn well before it, some only in it
+        let look = self.w * 0.14 * hash(i as u32, 61).powf(1.5);
+        let shaded = self.shade([
+            m.at[0] + m.heading.cos() * look,
+            m.at[1] + m.heading.sin() * look,
+        ]);
+        if !moon && self.on[1] && shaded > 0.35 {
             // in the shade: a turn of 30 to 180 degrees back toward the light, held a little while
-            let turn = (0.55 + 0.45 * hash(i as u32, self.t as i32)) * std::f32::consts::PI;
-            let to = if side > 0.0 { std::f32::consts::PI } else { 0.0 } + (turn - 1.6) * 0.3 * -side;
-            m.state = State::Turning(self.t + 2.0 + 2.5 * hash(i as u32, 77), to);
+            let turn = (30.0 + 150.0 * hash(i as u32, self.t as i32)).to_radians();
+            // of the two ways to turn that far, the one that ends heading more away from the sun
+            let (a, b) = (m.heading + turn, m.heading - turn);
+            let to = if a.cos() * side < b.cos() * side {
+                a
+            } else {
+                b
+            };
+            m.state = State::Turning(self.t + 1.5 + 2.5 * hash(i as u32 ^ self.t as u32, 77), to);
             if m.z < 2.0 {
                 ev.turned.push(m.at[0] / self.w);
             }
             return to;
         }
-        let east = if side > 0.0 { 0.0 } else { std::f32::consts::PI };
+        let east = if side > 0.0 {
+            0.0
+        } else {
+            std::f32::consts::PI
+        };
         let pull = if moon { 0.0 } else { bearing };
         // a weighted mean of directions: the sun's side, the depth it keeps, its own wandering
-        let mut v = [
-            east.cos() * pull * 1.4,
-            up * 0.6,
-        ];
+        let mut v = [east.cos() * pull * 1.4, up * 0.6];
         let w = m.heading + m.wander * 1.5;
         let free = 1.0 - pull * 0.7;
         v[0] += w.cos() * free;
@@ -339,7 +398,7 @@ impl Lake {
     }
 
     /// The banks, the surface and the chemocline; the anemones on the banks.
-    fn walls(&mut self, m: &mut Medusa, i: usize, ev: &mut Events) {
+    fn walls(&mut self, m: &mut Medusa, i: usize, dt: f32, ev: &mut Events) {
         let (l, r) = self.banks(m.at[1]);
         let pad = m.size * 0.6 / m.z;
         let top = self.h * SURFACE + pad;
@@ -352,14 +411,17 @@ impl Lake {
             m.at[1] = bottom;
             m.heading = -m.heading.abs();
         }
-        let near_anemones = m.at[1] < self.h * (SURFACE + 0.3 * (CHEMOCLINE - SURFACE)) && m.z < 3.0;
+        let near_anemones =
+            m.at[1] < self.h * (SURFACE + 0.3 * (CHEMOCLINE - SURFACE)) && m.z < 3.0;
         for (wall, out) in [(l + pad, 1.0f32), (r - pad, -1.0)] {
             if (m.at[0] - wall) * out < 0.0 {
                 m.at[0] = wall;
-                m.heading = if out > 0.0 { 0.0 } else { std::f32::consts::PI } + m.heading.sin() * 0.5;
+                m.heading =
+                    if out > 0.0 { 0.0 } else { std::f32::consts::PI } + m.heading.sin() * 0.5;
                 // the anemones there catch what touches them in the light
-                let p = hash(i as u32, (self.t * 10.0) as i32);
-                if near_anemones && self.shade(m.at) < 0.5 && p < 0.35 && RINGS[m.ring].kind == Kind::Golden {
+                // touching the bank, about one in three is caught each second
+                let p = hash(i as u32 ^ 0x5A5A, (self.t * 240.0) as i32);
+                if near_anemones && p < 0.4 * dt && RINGS[m.ring].kind == Kind::Golden {
                     m.state = State::Caught(self.t);
                     ev.caught.push(m.at[0] / self.w);
                 }
@@ -375,22 +437,5 @@ impl Lake {
         }
         self.w = w;
         self.h = h;
-    }
-}
-
-impl Medusa {
-    fn idle(i: u32) -> Medusa {
-        Medusa {
-            at: [0.0; 2],
-            z: 2.0,
-            heading: 0.0,
-            lean: 0.0,
-            size: 10.0,
-            ring: (i % 4) as usize,
-            offset: 0,
-            keep: 0.1,
-            wander: 0.0,
-            state: State::Free,
-        }
     }
 }

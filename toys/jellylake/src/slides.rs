@@ -10,7 +10,7 @@
 //! - `grain`: the glass itself (a brush's streaks, settled pigment, motes and hairs), shared by the slips:
 //!   the shade's slipping glass, the night's blue glass, the varnish.
 
-use crate::lake::{CHEMOCLINE, SURFACE};
+use crate::lake::{bank_fracs, CHEMOCLINE, SURFACE};
 use crate::trace::{fbm, hash, noise2, Glass};
 
 /// The water slide's width in texels (its height follows the screen's shape).
@@ -20,7 +20,11 @@ pub const GRAIN: usize = 512;
 
 fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     let t = t.clamp(0.0, 1.0);
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
 }
 
 fn smooth(a: f32, b: f32, x: f32) -> f32 {
@@ -39,7 +43,11 @@ fn water_colour(v: f32) -> [f32; 3] {
     let d = (v - SURFACE) / (CHEMOCLINE - SURFACE);
     let mut c = mix3(surface, mid, smooth(0.0, 0.45, d));
     c = mix3(c, deep, smooth(0.45, 0.92, d));
-    c = mix3(c, pink, smooth(0.88, 0.98, d) * (1.0 - smooth(1.02, 1.12, d)));
+    c = mix3(
+        c,
+        pink,
+        smooth(0.88, 0.98, d) * (1.0 - smooth(1.02, 1.12, d)),
+    );
     mix3(c, under, smooth(1.02, 1.18, d))
 }
 
@@ -51,15 +59,32 @@ fn water_row(g: &mut Glass, y: usize) {
     for x in 0..w {
         let u = (x as f32 + 0.5) / w as f32;
         // the wash, brushed in long horizontal strokes, its pigment settling in the glass's grain
-        let stroke = noise2(7, u * 3.0, v * 60.0) * 0.5 + noise2(8, u * 9.0, v * 140.0) * 0.5;
+        // (the strokes run a little aslant, as a hand sweeps, and each dries with a darker tide-line)
+        let (su, sv) = (u + v * 0.35 * aspect, v - u * 0.05);
+        let stroke = noise2(7, su * 2.4, sv * 34.0) * 0.6 + noise2(8, su * 7.0, sv * 90.0) * 0.4;
         let settle = hash(x as u32 * 7919 + y as u32, 3);
-        let mut c = water_colour(v + (stroke - 0.5) * 0.012);
-        let k = 0.92 + 0.08 * stroke - 0.05 * (settle - 0.5);
+        // the bacteria's layer is a haze, thicker in some places than others, never a ruled band
+        let haze =
+            (noise2(21, u * 2.2, v * 3.0) - 0.5) * 0.05 * smooth(SURFACE + 0.4, CHEMOCLINE, v);
+        let mut c = water_colour(v + (stroke - 0.5) * 0.012 + haze);
+        let tide = 1.0 - 0.07 * (1.0 - ((stroke - 0.5).abs() / 0.018).min(1.0));
+        let k = (0.88 + 0.16 * stroke - 0.05 * (settle - 0.5)) * tide;
         c = [c[0] * k, c[1] * k, c[2] * k];
         if v < SURFACE {
             // the underside of the surface, silvered by the water it reflects, wrinkled by ripples
-            let ripple = noise2(11, u * 14.0, v * 90.0);
-            c = mix3([0.62, 0.78, 0.74], [0.86, 0.94, 0.88], ripple * smooth(0.0, SURFACE, v));
+            // drawn as the lanternist would: a pale wash crossed by a few wavering pen lines
+            c = mix3(
+                [0.72, 0.84, 0.8],
+                [0.9, 0.96, 0.92],
+                smooth(0.0, SURFACE, v),
+            );
+            // a few ripples, each a brushstroke that swells, thins and lifts off the glass
+            let wave = v / SURFACE * 7.0
+                + 0.5 * (u * 9.0 + v * 30.0).sin()
+                + 0.8 * noise2(13, u * 4.0, v * 6.0);
+            let line = 1.0 - ((wave.fract() - 0.5).abs() / 0.09).min(1.0);
+            let lift = smooth(0.35, 0.65, noise2(14, u * 6.0, wave.floor() * 3.1));
+            c = mix3(c, [0.55, 0.68, 0.64], 0.45 * line * lift);
         }
         g.lay(x, y, c, 1.0);
         banks(g, x, y, u, v, aspect);
@@ -68,11 +93,12 @@ fn water_row(g: &mut Glass, y: usize) {
 
 /// The banks, their roots and leaves, and the anemones on them.
 fn banks(g: &mut Glass, x: usize, y: usize, u: f32, v: f32, aspect: f32) {
-    let d = ((v - SURFACE) / (CHEMOCLINE - SURFACE)).clamp(0.0, 1.0);
     let rough = (fbm(21, u * 6.0, v * 6.0 * aspect) - 0.5) * 0.04;
-    let left = 0.03 + 0.12 * d.powf(1.3) + rough;
-    let right = 1.0 - (0.035 + 0.1 * d.powf(1.2)) + rough;
-    let rock = [0.78, 0.72, 0.6];
+    let (l0, r0) = bank_fracs(v);
+    let (left, right) = (l0 + rough * 0.5, r0 + rough * 0.5);
+    // limestone, laid in its beds: pale grey-ochre with darker strata
+    let beds = 0.94 + 0.06 * (v * 60.0 * aspect + fbm(25, u * 8.0, v * 30.0) * 9.0).sin();
+    let rock = [0.74 * beds, 0.72 * beds, 0.58 * beds];
     let edge = 0.012;
     for (inside, dist) in [(u < left, left - u), (u > right, u - right)] {
         if inside {
@@ -84,6 +110,22 @@ fn banks(g: &mut Glass, x: usize, y: usize, u: f32, v: f32, aspect: f32) {
             }
         }
     }
+    anemones(g, x, y, u, v, aspect, left, right);
+    canopy(g, x, y, u, v, aspect);
+    // the mangroves' roots down the banks into the water
+    let roots = ((u * 90.0 + v * 8.0).sin()).abs();
+    if v > SURFACE * 0.5
+        && v < SURFACE + 0.06
+        && (u < left + 0.035 || u > right - 0.035)
+        && roots < 0.14
+    {
+        g.lay(x, y, [0.24, 0.2, 0.15], 0.75);
+    }
+}
+
+/// The anemones: small pale cups with a crown of tentacles, scattered on the banks under the surface.
+#[allow(clippy::too_many_arguments)] // the texel and the banks there
+fn anemones(g: &mut Glass, x: usize, y: usize, u: f32, v: f32, aspect: f32, left: f32, right: f32) {
     // the anemones: small pale cups with a crown of tentacles, scattered on the banks under the surface,
     // thickest on the east
     for (bank, side) in [(left, 1.0f32), (right, -1.0)] {
@@ -119,16 +161,33 @@ fn banks(g: &mut Glass, x: usize, y: usize, u: f32, v: f32, aspect: f32) {
             }
         }
     }
-    // the mangroves' leaves hanging over the water at the top corners, and their roots going in
-    let corner = (u.min(1.0 - u) * 1.2, v);
-    let leaves = fbm(31, u * 22.0, v * 22.0 * aspect);
-    let reach = 0.16 - corner.1 * 0.9;
-    if corner.0 < reach && leaves > 0.38 {
-        g.lay(x, y, [0.2, 0.3, 0.18], 0.9);
-    }
-    let roots = ((u * 90.0 + v * 8.0).sin()).abs();
-    if v > SURFACE * 0.5 && v < SURFACE + 0.06 && (u < left + 0.035 || u > right - 0.035) && roots < 0.14 {
-        g.lay(x, y, [0.24, 0.2, 0.15], 0.75);
+}
+
+/// The forest leaning out over the water from both banks.
+fn canopy(g: &mut Glass, x: usize, y: usize, u: f32, v: f32, aspect: f32) {
+    // the forest on the limestone, leaning out over the water from both banks: the trees whose shade
+    // the medusae turn back from. Leaf masses dabbed in two greens, darker underneath, a trunk or two.
+    if v < SURFACE + 0.004 {
+        let up = 1.0 - v / SURFACE;
+        let reach = 0.07 + 0.2 * up.powf(0.8) + (fbm(33, u * 4.0, v * 9.0 * aspect) - 0.5) * 0.12;
+        let edge = u.min(1.0 - u);
+        let clump = fbm(31, u * 26.0, v * 26.0 * aspect);
+        if edge < reach && clump > 0.3 + 0.3 * (edge / reach).powi(3) {
+            let under = smooth(0.0, 0.6, 1.0 - up);
+            let leaf = mix3(
+                [0.36, 0.5, 0.28],
+                [0.17, 0.27, 0.16],
+                under * 0.7 + (0.55 - clump).max(0.0),
+            );
+            g.lay(x, y, leaf, 0.93);
+            if clump < 0.34 {
+                g.lay(x, y, [0.12, 0.18, 0.1], 0.5);
+            }
+        }
+        let trunk = ((edge - 0.03 - up * 0.05) * 160.0).abs();
+        if trunk < 1.0 && edge < 0.12 {
+            g.lay(x, y, [0.22, 0.17, 0.12], 0.85);
+        }
     }
 }
 
@@ -210,7 +269,11 @@ pub fn grain() -> Vec<u8> {
             };
             let streak = tile(61, 4.0, 48.0);
             let speck = hash(x as u32 * 4099 + y as u32, 63);
-            let mote = if hash(x as u32 * 131 + y as u32 * 7, 65) > 0.9993 { 1.0 } else { 0.0 };
+            let mote = if hash(x as u32 * 131 + y as u32 * 7, 65) > 0.9993 {
+                1.0
+            } else {
+                0.0
+            };
             let i = (y * n + x) * 4;
             v[i] = (streak * 255.0) as u8;
             v[i + 1] = (speck * 255.0) as u8;

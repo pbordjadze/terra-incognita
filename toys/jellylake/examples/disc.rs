@@ -6,5 +6,12 @@ fn main() {
     while !p.step() {}
     eprintln!("painted in {:?}", t.elapsed());
     let n = jellylake::disc::SIZE as u32;
-    image::save_buffer(&out, &jellylake::disc::rgba(&p.glass), n, n, image::ColorType::Rgba8).unwrap();
+    image::save_buffer(
+        &out,
+        &jellylake::disc::rgba(&p.glass),
+        n,
+        n,
+        image::ColorType::Rgba8,
+    )
+    .unwrap();
 }
