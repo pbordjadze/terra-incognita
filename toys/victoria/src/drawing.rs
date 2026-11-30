@@ -513,28 +513,12 @@ impl Scene<'_> {
         sheet.fill(&head, self.paint(&paints::SHELL, 2), None);
         sheet.ink(&head, true, ink, &|_| hw);
         if !flying {
-            // legs, three a side, scrabbling (they change with each drawing)
             let wig = if (self.n + k as i64) % 2 == 0 {
                 0.25
             } else {
                 -0.25
             };
-            for s in [-1.0f32, 1.0] {
-                for j in 0..3 {
-                    let jf = j as f32 - 1.0;
-                    let a = [
-                        at[0] + dir[0] * len * 0.15 * jf,
-                        at[1] + dir[1] * len * 0.15 * jf,
-                    ];
-                    let reach = len * 0.42;
-                    let ang = jf * 0.6 + wig * s;
-                    let e = [
-                        a[0] + (side[0] * s + dir[0] * ang) * reach,
-                        a[1] + (side[1] * s + dir[1] * ang) * reach,
-                    ];
-                    sheet.ink(&[a, e], false, ink, &|_| hw * 0.6);
-                }
-            }
+            legs(sheet, at, dir, len, wig, ink, hw);
         }
     }
 
@@ -598,4 +582,33 @@ fn span(pts: &[[f32; 2]], y: f32) -> Option<(f32, f32)> {
         }
     }
     (hi > lo).then_some((lo, hi))
+}
+
+/// A crawling beetle's legs, three a side, scrabbling (they change with each drawing: `wig`).
+fn legs(
+    sheet: &mut Sheet,
+    at: [f32; 2],
+    dir: [f32; 2],
+    len: f32,
+    wig: f32,
+    ink: [f32; 3],
+    hw: f32,
+) {
+    let side = [-dir[1], dir[0]];
+    for s in [-1.0f32, 1.0] {
+        for j in 0..3 {
+            let jf = j as f32 - 1.0;
+            let a = [
+                at[0] + dir[0] * len * 0.15 * jf,
+                at[1] + dir[1] * len * 0.15 * jf,
+            ];
+            let reach = len * 0.42;
+            let ang = jf * 0.6 + wig * s;
+            let e = [
+                a[0] + (side[0] * s + dir[0] * ang) * reach,
+                a[1] + (side[1] * s + dir[1] * ang) * reach,
+            ];
+            sheet.ink(&[a, e], false, ink, &|_| hw * 0.6);
+        }
+    }
 }

@@ -358,48 +358,35 @@ impl Life {
         self.fly(dt);
     }
 
-    fn grow(&mut self, i: usize, dt: f32) {
-        if let Some(w) = self.flowers[i].wait.as_mut() {
-            *w -= dt;
-            if *w <= 0.0 {
-                let to = match self.flowers[i].stage {
-                    Stage::Bud => Some(Stage::Opening1),
-                    Stage::Closed => Some(Stage::Opening2),
-                    Stage::Pink => Some(Stage::Sinking),
-                    Stage::White if self.on[2] => Some(Stage::Closing),
-                    Stage::White if self.clock < 20.0 => Some(Stage::Opening2),
-                    Stage::Gone => Some(Stage::Rising),
-                    _ => None,
-                };
-                self.flowers[i].wait = None;
-                if let Some(to) = to {
-                    self.begin(i, to);
-                }
-            }
+    /// A change waiting its turn starts when its wait is over.
+    fn wake(&mut self, i: usize, dt: f32) {
+        let Some(w) = self.flowers[i].wait.as_mut() else {
+            return;
+        };
+        *w -= dt;
+        if *w > 0.0 {
+            return;
         }
+        let to = match self.flowers[i].stage {
+            Stage::Bud => Some(Stage::Opening1),
+            Stage::Closed => Some(Stage::Opening2),
+            Stage::Pink => Some(Stage::Sinking),
+            Stage::White if self.on[2] => Some(Stage::Closing),
+            Stage::White if self.clock < 20.0 => Some(Stage::Opening2),
+            Stage::Gone => Some(Stage::Rising),
+            _ => None,
+        };
+        self.flowers[i].wait = None;
+        if let Some(to) = to {
+            self.begin(i, to);
+        }
+    }
+
+    fn grow(&mut self, i: usize, dt: f32) {
+        self.wake(i, dt);
         let scented = self.on[0];
         let f = &mut self.flowers[i];
-        let span = match f.stage {
-            Stage::Opening1 => OPEN1_S,
-            Stage::Opening2 => OPEN2_S,
-            Stage::Closing => CLOSE_S,
-            Stage::Sinking => SINK_S,
-            Stage::Rising => RISE_S,
-            _ => 0.0,
-        };
-        if f.p < 1.0 && span > 0.0 {
-            f.p = (f.p + dt / span).min(1.0);
-            if f.p >= 1.0 {
-                f.stage = match f.stage {
-                    Stage::Opening1 => Stage::White,
-                    Stage::Opening2 => Stage::Pink,
-                    Stage::Closing => Stage::Closed,
-                    Stage::Sinking => Stage::Gone,
-                    Stage::Rising => Stage::Bud,
-                    s => s,
-                };
-            }
-        }
+        advance(f, dt);
         // the first night's flower warms and smells from early in its opening until it closes
         let want = if scented && f.is_white() { 1.0 } else { 0.0 };
         f.scent += (want - f.scent) * (dt / 1.2).min(1.0);
@@ -531,7 +518,6 @@ impl Life {
             .collect();
         let mut lands = Vec::new();
         for (bi, b) in self.beetles.iter_mut().enumerate() {
-            let wob = bi as f32 * 1.7;
             match b.doing {
                 Doing::Inside(i) => {
                     b.pos = centres[i];
@@ -557,58 +543,7 @@ impl Life {
                     };
                 }
                 Doing::Flying(target) => {
-                    // the nearest white flower that smells, not the one it left
-                    let mut tgt = target.filter(|t| whites.contains(t));
-                    if tgt.is_none() {
-                        tgt = whites.iter().copied().min_by(|&a, &c| {
-                            let da =
-                                dist2(b.pos, centres[a]) + 0.7 * (a as f32 - b.seed * 6.0).abs();
-                            let dc =
-                                dist2(b.pos, centres[c]) + 0.7 * (c as f32 - b.seed * 6.0).abs();
-                            da.total_cmp(&dc)
-                        });
-                    }
-                    let goal = match tgt {
-                        Some(t) => {
-                            let c = centres[t];
-                            // a loop round the flower as it comes in, then down into it
-                            [c[0], c[1] + 0.22, c[2]]
-                        }
-                        None => {
-                            b.roam_t -= dt;
-                            if b.roam_t <= 0.0 {
-                                let s = SLOTS[(b.seed * 97.0) as usize % SLOTS.len()];
-                                let k = (bi as f32 * 3.1 + b.pos[0] * 7.0).sin();
-                                b.roam = [
-                                    s.x + 0.6 * k,
-                                    0.35 + 0.3 * (k * 3.0).cos().abs(),
-                                    s.z + 0.5 * (k * 5.0).sin(),
-                                ];
-                                b.roam_t = 2.2;
-                            }
-                            b.roam
-                        }
-                    };
-                    let d = [goal[0] - b.pos[0], goal[1] - b.pos[1], goal[2] - b.pos[2]];
-                    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-3);
-                    let speed = if tgt.is_some() { 1.1 } else { 0.7 };
-                    // clumsy flight: steering toward the goal with a wobble
-                    let wx = (b.roam_t * 3.0 + wob).sin() * 0.5;
-                    let wy = (b.roam_t * 2.3 + wob * 0.7).cos() * 0.35;
-                    for (k, w) in [wx, wy, -wx].iter().enumerate() {
-                        let want = d[k] / len * speed + w;
-                        b.vel[k] += (want - b.vel[k]) * (dt * 2.2).min(1.0);
-                    }
-                    b.roam_t -= if tgt.is_some() { dt } else { 0.0 };
-                    for k in 0..3 {
-                        b.pos[k] += b.vel[k] * dt;
-                    }
-                    b.pos[1] = b.pos[1].max(0.12);
-                    b.pos[2] = b.pos[2].max(0.6);
-                    b.doing = match tgt {
-                        Some(t) if len < 0.18 => Doing::Diving(t, 0.0),
-                        _ => Doing::Flying(tgt),
-                    };
+                    b.doing = flight(b, bi, target, dt, &whites, &centres);
                 }
                 Doing::Diving(t, u) => {
                     if !open[t] {
@@ -644,6 +579,94 @@ impl Life {
     /// The clock and the rules, to keep while the app is away.
     pub fn save(&self) -> String {
         format!("{{\"clock\":{:.3}}}", self.clock)
+    }
+}
+
+/// A beetle in flight: toward the nearest white flower that smells (not the one it left), looping in over
+/// it and then down; with none calling, about the lake. Clumsy flight: steering with a wobble.
+fn flight(
+    b: &mut Beetle,
+    bi: usize,
+    target: Option<usize>,
+    dt: f32,
+    whites: &[usize],
+    centres: &[[f32; 3]],
+) -> Doing {
+    let wob = bi as f32 * 1.7;
+    let mut tgt = target.filter(|t| whites.contains(t));
+    if tgt.is_none() {
+        let cost = |a: usize| dist2(b.pos, centres[a]) + 0.7 * (a as f32 - b.seed * 6.0).abs();
+        tgt = whites
+            .iter()
+            .copied()
+            .min_by(|&a, &c| cost(a).total_cmp(&cost(c)));
+    }
+    let goal = match tgt {
+        Some(t) => {
+            let c = centres[t];
+            [c[0], c[1] + 0.22, c[2]]
+        }
+        None => {
+            b.roam_t -= dt;
+            if b.roam_t <= 0.0 {
+                let s = SLOTS[(b.seed * 97.0) as usize % SLOTS.len()];
+                let k = (bi as f32 * 3.1 + b.pos[0] * 7.0).sin();
+                b.roam = [
+                    s.x + 0.6 * k,
+                    0.35 + 0.3 * (k * 3.0).cos().abs(),
+                    s.z + 0.5 * (k * 5.0).sin(),
+                ];
+                b.roam_t = 2.2;
+            }
+            b.roam
+        }
+    };
+    let d = [goal[0] - b.pos[0], goal[1] - b.pos[1], goal[2] - b.pos[2]];
+    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-3);
+    let speed = if tgt.is_some() { 1.1 } else { 0.7 };
+    let wx = (b.roam_t * 3.0 + wob).sin() * 0.5;
+    let wy = (b.roam_t * 2.3 + wob * 0.7).cos() * 0.35;
+    for (k, w) in [wx, wy, -wx].iter().enumerate() {
+        let want = d[k] / len * speed + w;
+        b.vel[k] += (want - b.vel[k]) * (dt * 2.2).min(1.0);
+    }
+    if tgt.is_some() {
+        b.roam_t -= dt;
+    }
+    for k in 0..3 {
+        b.pos[k] += b.vel[k] * dt;
+    }
+    b.pos[1] = b.pos[1].max(0.12);
+    b.pos[2] = b.pos[2].max(0.6);
+    match tgt {
+        Some(t) if len < 0.18 => Doing::Diving(t, 0.0),
+        _ => Doing::Flying(tgt),
+    }
+}
+
+/// A change under way goes on, and ends in the stage it leads to.
+fn advance(f: &mut Flower, dt: f32) {
+    let span = match f.stage {
+        Stage::Opening1 => OPEN1_S,
+        Stage::Opening2 => OPEN2_S,
+        Stage::Closing => CLOSE_S,
+        Stage::Sinking => SINK_S,
+        Stage::Rising => RISE_S,
+        _ => 0.0,
+    };
+    if f.p >= 1.0 || span <= 0.0 {
+        return;
+    }
+    f.p = (f.p + dt / span).min(1.0);
+    if f.p >= 1.0 {
+        f.stage = match f.stage {
+            Stage::Opening1 => Stage::White,
+            Stage::Opening2 => Stage::Pink,
+            Stage::Closing => Stage::Closed,
+            Stage::Sinking => Stage::Gone,
+            Stage::Rising => Stage::Bud,
+            s => s,
+        };
     }
 }
 

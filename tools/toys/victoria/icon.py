@@ -30,7 +30,7 @@ def main():
         side = int(w * 0.86)
         cx, cy = int(w * 0.5), int(h * 0.69)
         box = (cx - side // 2, cy - side // 2, cx + side // 2, cy + side // 2)
-        im.crop(box).resize((N, N), Image.LANCZOS).save(ROOT / 'toys/victoria/icon.png')
+        im.crop(box).resize((N, N), Image.Resampling.LANCZOS).save(ROOT / 'toys/victoria/icon.png')
 
 
 if __name__ == '__main__':
