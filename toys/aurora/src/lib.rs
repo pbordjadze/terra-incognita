@@ -289,6 +289,36 @@ impl Toy for Aurora {
         ))
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Lumia",
+                "Thomas Wilfred (1889 to 1968), New York",
+                "A lamp, a turning colour record and bent reflector strips throw slow light onto a frosted screen.",
+            )
+            .see("Read about Yale's restored Lumia", "https://news.yale.edu/2017/03/10/installation-once-enchanted-moma-guests-resurrected-yale-s-lumia-exhibit"),
+            Exhibit::sound(
+                "The machine behind the wall",
+                "Lumia's motors, lamp and mercury switches",
+                "Lumia was projected silently; what you hear is the instrument itself working, driven by the sky.",
+            )
+            .see("Read Yale's Lumia exhibition notes", "https://artgallery.yale.edu/sites/default/files/pr/pdf/lumia_pressrelease_final.pdf"),
+            Exhibit::real(
+                "Auroral arcs and substorms",
+                "Geophysical Institute, University of Alaska Fairbanks",
+                "Quiet arcs brighten, fold and break into rays when the solar wind loads the magnetotail and it lets go.",
+            )
+            .see("Read about auroral arcs", "https://www.gi.alaska.edu/alaska-science-forum/auroral-arcs-and-bands"),
+            Exhibit::place(
+                "Yellowknife, Northwest Territories",
+                "Clear, dark nights from autumn to spring",
+                "Under the auroral oval, where the Canadian Space Agency's AuroraMAX camera watches the sky.",
+            )
+            .see("Read about AuroraMAX", "https://www.canada.ca/en/news/archive/2009/02/auroramax-new-project-puts-northern-lights-online.html"),
+        ]
+    }
+
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
             name: "Lumia",

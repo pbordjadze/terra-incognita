@@ -366,6 +366,36 @@ impl Toy for Mayflies {
         ))
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Fantasmagorie",
+                "Émile Cohl, Gaumont, Paris, 1908",
+                "Each drawing traced on paper over a lightbox from the last, then printed in negative: white lines on black.",
+            )
+            .see("Watch it at the Public Domain Review", "https://publicdomainreview.org/collection/emile-cohl-s-fantasmagorie-1908"),
+            Exhibit::sound(
+                "The cinema pianist",
+                "Picture halls, around 1908",
+                "Silent films were played to by a pianist in the hall, improvising to what was on the screen.",
+            )
+            .see("Read about silent film music", "https://en.wikipedia.org/wiki/Silent_film"),
+            Exhibit::real(
+                "Palingenia longicauda, the Tisza mayfly",
+                "Three years as a larva, a few hours as a winged adult",
+                "The larvae hatch together in June, mate and lay over the river, and die by nightfall.",
+            )
+            .see("Read the study", "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0031872"),
+            Exhibit::place(
+                "The Tisza at Nagykörű, Hungary",
+                "Mid to late June, the late afternoon",
+                "The 'Tisza blooming' rises along the middle Tisza on warm evenings.",
+            )
+            .see("Read about Nagykörű", "https://en.wikipedia.org/wiki/Nagykörű"),
+        ]
+    }
+
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
             name: "Fantasmagorie",

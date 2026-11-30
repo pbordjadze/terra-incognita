@@ -387,6 +387,36 @@ impl Toy for RollCloud {
         ))
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Visual simulation of clouds",
+                "Geoffrey Y. Gardner, Grumman Aerospace, SIGGRAPH 1985",
+                "Clouds as ellipsoids whose shading and edges are thinned by a sum of sine waves, for flight simulators.",
+            )
+            .see("Read Grumman's Computer and Image (Computer History Museum)", "https://tcm.computerhistory.org/CHMfiles/Grumman%20Aerospace,%20Computer%20and%20Image,%201984.pdf"),
+            Exhibit::sound(
+                "The audio variometer",
+                "A glider's climb rate, as a tone",
+                "Beeps rising in pitch and pace as the glider climbs, so the pilot can keep their eyes outside.",
+            )
+            .see("Read about variometers", "https://en.wikipedia.org/wiki/Variometer"),
+            Exhibit::real(
+                "The Morning Glory",
+                "R. K. Smith, Burketown expeditions from 1979",
+                "Sea breezes from both coasts of Cape York meet overnight; the bore they set off rolls up cloud at dawn.",
+            )
+            .see("Read Smith's project page", "https://www.meteo.physik.uni-muenchen.de/~roger/AustralianProjects/TheMorningGlory/TheMorningGlory.html"),
+            Exhibit::place(
+                "Burketown, Queensland",
+                "Late September to mid-October, before dawn",
+                "Glider pilots gather here each spring to soar the roll cloud's lift.",
+            )
+            .see("Read Gliding Australia's account", "https://www.magazine.glidingaustralia.org/features/riding-the-morning-glory"),
+        ]
+    }
+
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
             name: "textured quadric clouds",
