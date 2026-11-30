@@ -50,6 +50,8 @@ pub struct Dolphin {
     pub left: bool,
     /// where on the arc it weaves (rad), and its own phase
     phase: f32,
+    /// seconds before it can take another fish (it swallows one before the next)
+    full: f32,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -125,6 +127,9 @@ pub struct Shark {
     pub left: bool,
     /// rising toward the ball for this long more (s), else cruising
     pub rising: f32,
+    /// seconds before it can take another fish, and how many more it takes on this rise
+    full: f32,
+    meals: u8,
 }
 
 pub struct Hunters {
@@ -145,8 +150,9 @@ pub struct Hunters {
     orbit: f32,
     /// the point the herd holds the ball round (m)
     pub hold: [f32; 2],
-    /// splashes since the last call (for the sound and the finger): how hard each
-    pub splashes: Vec<f32>,
+    /// splashes since the last call (for the sound and the finger): how hard each, and whether it was the
+    /// reader's gannet
+    pub splashes: Vec<(f32, bool)>,
 }
 
 const HERDERS: usize = 7;
@@ -165,6 +171,7 @@ impl Hunters {
                     beat: rand(&mut rng) * 6.0,
                     left: i % 2 == 0,
                     phase: rand(&mut rng) * 6.0,
+                    full: 0.0,
                 }
             })
             .collect();
@@ -204,6 +211,8 @@ impl Hunters {
                 beat: 0.0,
                 left: false,
                 rising: 0.0,
+                full: 0.0,
+                meals: 0,
             },
             bubbles: Vec::new(),
             drops: Vec::new(),
@@ -287,7 +296,7 @@ impl Hunters {
         self.orbit -= dt * 2.2 / (r + 1.0);
         // where they hold it: following the ball, but slower than a fish swims, so a shoal that breaks away
         // is met and turned back; and up near the surface
-        let want = [c[0], if self.diving { HELD } else { c[1] }];
+        let want = [c[0], HELD];
         for k in 0..2 {
             let step = (want[k] - self.hold[k]).clamp(-0.35 * dt, 0.35 * dt);
             self.hold[k] += step;
@@ -297,15 +306,23 @@ impl Hunters {
             d.phase += dt;
             let (target, speed) = self.aim(&mut d, i, dt, shoal, (c, r));
             swim(&mut d, target, speed, dt);
-            // what its beak meets, it eats (a charging or hunting one)
-            if !matches!(d.role, Role::Herd(_)) {
+            // what its beak meets, it eats (a charging or hunting one), a fish at a time
+            d.full -= dt;
+            if !matches!(d.role, Role::Herd(_)) && d.full <= 0.0 {
                 let nose = [d.p[0] + d.d[0] * 1.6, d.p[1] + d.d[1] * 1.6];
                 if let Some(f) = shoal.nearest(nose, 0.35) {
                     shoal.eat(f);
+                    d.full = SWALLOW + SWALLOW * rand(&mut self.rng);
                 }
             }
             self.dolphins[i] = d;
         }
+        // one more that a finger let go swims off out of the picture and is gone
+        let mut k = 0;
+        self.dolphins.retain(|d| {
+            k += 1;
+            k <= HERDERS || !matches!(d.role, Role::Charge(_, left) if left <= 0.0)
+        });
     }
 
     /// One of the ring leaves its place and charges through the ball's middle and on past it.
@@ -347,16 +364,22 @@ impl Hunters {
             }
             Role::Charge(to, left) => {
                 let left = left - dt;
-                d.role = if left <= 0.0 {
+                d.role = if left <= 0.0 && i < n {
                     Role::Herd(slot(i, n))
                 } else {
+                    // (one more than the ring, leaving, is dropped once its time is up)
                     Role::Charge(to, left)
                 };
                 (to, 5.5)
             }
             Role::Chase(f) => {
-                if self.together && i < n {
-                    d.role = Role::Herd(slot(i, n));
+                if self.together {
+                    d.role = if i < n {
+                        Role::Herd(slot(i, n))
+                    } else {
+                        leave(d)
+                    };
+                    return (d.p, 4.5);
                 }
                 let alive = shoal.fish.get(f).is_some_and(|f| f.alive);
                 let f = if alive && d.phase % 3.0 > 0.1 {
@@ -364,10 +387,7 @@ impl Hunters {
                 } else {
                     shoal.nearest(d.p, 12.0).unwrap_or(0)
                 };
-                // back to its place in the ring when they drive together again
-                if !(self.together && i < n) {
-                    d.role = Role::Chase(f);
-                }
+                d.role = Role::Chase(f);
                 (shoal.fish.get(f).map(|f| f.p).unwrap_or(c), 4.5)
             }
             Role::Finger(at) => (at, 4.0),
@@ -405,7 +425,7 @@ impl Hunters {
                     fall(&mut g, dt);
                     if g.h <= 0.0 {
                         let speed = (g.v[0].powi(2) + g.v[1].powi(2)).sqrt();
-                        self.splash(g.x, speed);
+                        self.splash(g.x, speed, g.yours);
                         let keep = (ENTRY / speed.max(0.01)).min(1.0);
                         g.v = [g.v[0] * keep, g.v[1] * keep];
                         g.h = -0.01;
@@ -493,8 +513,8 @@ impl Hunters {
 
     /// Going in: a crown of water standing up round the hole, and drops thrown from its rim, a few large
     /// straight up from the middle.
-    fn splash(&mut self, x: f32, speed: f32) {
-        self.splashes.push(speed);
+    fn splash(&mut self, x: f32, speed: f32, yours: bool) {
+        self.splashes.push((speed, yours));
         let hard = (speed / 25.0).clamp(0.5, 1.3);
         self.crowns.push(Crown { x, age: 0.0, hard });
         for k in 0..9 {
@@ -550,24 +570,26 @@ impl Hunters {
         } else if s.d[0] > 0.2 {
             s.left = false;
         }
-        if s.rising > 0.0 {
+        s.full -= dt;
+        if s.rising > 0.0 && s.full <= 0.0 && s.meals > 0 {
             let nose = [s.p[0] + s.d[0] * 3.0, s.p[1] + s.d[1] * 3.0];
             if let Some(f) = shoal.nearest(nose, 0.6) {
                 shoal.eat(f);
+                s.meals -= 1;
+                s.full = SWALLOW;
             }
         }
     }
 
-    /// Brings the shark up through the ball.
+    /// Brings the shark up through the ball, from where it is cruising below (a shake while it rises does
+    /// nothing more).
     pub fn rise(&mut self) {
-        // from behind the reef, straight under the ball
-        let h = self.hold;
         let s = &mut self.shark;
-        s.p = [h[0] - 2.5, -17.5];
-        s.d = [0.3, 0.95];
-        s.left = false;
-        s.speed = 2.0;
-        s.rising = 4.5;
+        if s.rising > 0.0 {
+            return;
+        }
+        s.rising = 5.5;
+        s.meals = SHARK_MEALS;
     }
 
     fn bits(&mut self, dt: f32) {
@@ -629,6 +651,18 @@ impl Hunters {
         }
     }
 
+    /// The reader's gannet let go without a dive (a touch cancelled): it soars on.
+    pub fn let_go(&mut self) {
+        for g in &mut self.gannets {
+            if g.yours && g.flight == Flight::Soar {
+                g.yours = false;
+                g.held = None;
+                g.orbit[0] = g.x;
+                g.orbit[2] = g.h.max(18.0);
+            }
+        }
+    }
+
     /// The reader's dolphin: at a point in the water, or gone.
     pub fn finger_dolphin(&mut self, at: Option<[f32; 2]>) {
         let i = self
@@ -645,14 +679,12 @@ impl Hunters {
                 beat: 0.0,
                 left: false,
                 phase: 0.0,
+                full: 0.0,
             }),
             (None, Some(i)) => {
-                // it swims on and joins the others' work
-                self.dolphins[i].role = if self.together {
-                    Role::Herd(slot(i % HERDERS, HERDERS))
-                } else {
-                    Role::Chase(0)
-                };
+                // it swims off out of the picture (the ring is full)
+                let d = self.dolphins[i];
+                self.dolphins[i].role = leave(&d);
             }
             (None, None) => {}
         }
@@ -662,6 +694,17 @@ impl Hunters {
         }
     }
 }
+
+/// One more dolphin than the ring needs, leaving: away along its way and down, out of the picture.
+fn leave(d: &Dolphin) -> Role {
+    let side = if d.d[0] < 0.0 { -1.0 } else { 1.0 };
+    Role::Charge([d.p[0] + side * 30.0, (d.p[1] - 4.0).max(FLOOR + 1.0)], 5.5)
+}
+
+/// How long a hunter takes to swallow a fish before it can take another (s; at least, and up to twice).
+const SWALLOW: f32 = 0.6;
+/// The most fish the shark takes on one rise through the ball.
+const SHARK_MEALS: u8 = 3;
 
 /// How long a splash's crown stands (s).
 pub const CROWN: f32 = 0.6;

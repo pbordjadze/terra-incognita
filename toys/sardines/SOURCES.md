@@ -66,8 +66,11 @@ pieces on one sheet, and `data/figures.json`, where each piece sits, its size in
   and timings, are made to give that behaviour, not measured. Without the ring (the dolphins chasing alone)
   the ball loosens and sinks toward the reef.
 - **The gannets under water** chase a fish or two for about two seconds and rise; the timings are guesses.
-- **The shark** on a shake comes up from behind the reef through the ball; on its own it patrols below at
-  about 12 m. Neither depth is sourced.
+- **The shark** on a shake turns up from where it cruises below, about 12 m down (not sourced), and rises
+  through the ball. Each hunter takes a fish at a time, swallowing for 0.6 to 1.2 s before the next, and the
+  shark takes at most three on a rise: guesses, so the shoal is thinned, not emptied.
+- **Your dolphin.** The ring is seven; a dolphin your finger brings is one more, and when you let go it swims
+  off out of the picture.
 - **The reef.** The floor of the picture is a rocky reef cut from black card, with weed standing up from it,
   its highest rocks 14 m down. It is drawn, not sounded: the toy has no depth for the sea off Port St Johns.
   A fish turns along it as along the surface, and a shoal nothing holds up settles above it.

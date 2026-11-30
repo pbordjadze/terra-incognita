@@ -36,7 +36,7 @@ const FAR: usize = 110;
 const RUN_AHEAD: u32 = 30 * FPS as u32;
 /// The shoal's seed: the run-ahead of this one ends with the ball milling (examples/sim.rs tries others).
 pub const SEED: u64 = 8;
-const SLICE: u32 = 12;
+const SLICE: u32 = 4;
 /// The quiet end of the run-ahead (frames): no dive or charge in it.
 const CALM: u32 = 8 * FPS as u32;
 /// How far a finger draws down in the sky (m) before its gannet goes into the dive.
@@ -55,6 +55,13 @@ enum Finger {
     Water,
 }
 
+/// The one finger the toy follows (a touch's id, and what it holds); others are let be.
+#[derive(Clone, Copy)]
+struct Touch {
+    id: u64,
+    holds: Finger,
+}
+
 pub struct Sardines {
     pieces: Pieces,
     table: table::Table,
@@ -66,7 +73,7 @@ pub struct Sardines {
     ball: ([f32; 2], f32),
     /// the camera's x (m), following the ball as the backgrounds were slid under the camera
     pan: f32,
-    finger: Option<Finger>,
+    finger: Option<Touch>,
     on: [bool; 3],
     /// frames made so far, and whether the latest has been photographed
     frames: u64,
@@ -134,7 +141,8 @@ impl Sardines {
                 self.size[0] as f32,
                 self.size[1] as f32,
                 self.ppp as f32,
-                (self.frames as f64 / FPS % 3600.0) as f32,
+                // (six hours round: the paper's motions have no common period, so they jump once in that)
+                (self.frames as f64 / FPS % 21600.0) as f32,
             ],
             view: [
                 v.origin[0],
@@ -175,9 +183,9 @@ impl Sardines {
     }
 
     fn after_frame(&mut self, ctx: &mut Ctx) {
-        for s in std::mem::take(&mut self.hunters.splashes) {
+        for (s, yours) in std::mem::take(&mut self.hunters.splashes) {
             self.sound.thump(s);
-            if self.hunters.gannets.iter().any(|g| g.yours) {
+            if yours {
                 ctx.feel(Haptic::Firm);
             }
         }
@@ -247,45 +255,58 @@ impl Toy for Sardines {
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let w = self.world(&e);
-        match e.phase {
-            Phase::Down => {
-                if w[1] > 0.3 {
-                    self.finger = Some(Finger::Sky { start: w, last: w });
-                    self.hunters.hold_gannet(Some(w), [0.0, -1.0]);
-                } else {
-                    self.finger = Some(Finger::Water);
-                    self.hunters.finger_dolphin(Some(w));
-                }
-                ctx.haptic();
+        if e.phase == Phase::Down {
+            if self.finger.is_some() {
+                return;
             }
-            Phase::Move => match self.finger {
-                Some(Finger::Sky { start, .. }) => {
-                    // the gannet follows the finger about the sky, at the stroke's highest point; drawn down,
-                    // it folds and dives from there, along the stroke, and the finger is free to follow it
-                    let top = if w[1] > start[1] { w } else { start };
-                    if top[1] - w[1] > STROKE || w[1] <= 0.3 {
-                        let d = [w[0] - top[0], w[1] - top[1]];
-                        self.hunters.hold_gannet(None, d);
-                        self.finger = None;
-                    } else {
-                        self.hunters.hold_gannet(Some([w[0], top[1]]), [0.0, -1.0]);
-                        self.finger = Some(Finger::Sky {
-                            start: top,
-                            last: w,
-                        });
-                    }
-                }
-                Some(Finger::Water) => self.hunters.finger_dolphin(Some(w)),
-                None => {}
-            },
-            _ => match self.finger.take() {
-                Some(Finger::Sky { start, last }) => {
-                    let d = [last[0] - start[0], (last[1] - start[1]).min(-0.5)];
+            let holds = if w[1] > 0.3 {
+                self.hunters.hold_gannet(Some(w), [0.0, -1.0]);
+                Finger::Sky { start: w, last: w }
+            } else {
+                self.hunters.finger_dolphin(Some(w));
+                Finger::Water
+            };
+            self.finger = Some(Touch { id: e.id, holds });
+            ctx.haptic();
+            return;
+        }
+        let Some(touch) = self.finger.filter(|t| t.id == e.id) else {
+            return;
+        };
+        match (e.phase, touch.holds) {
+            (Phase::Move, Finger::Sky { start, .. }) => {
+                // the gannet follows the finger about the sky, at the stroke's highest point; drawn down,
+                // it folds and dives from there, along the stroke, and the finger is free to follow it
+                let top = if w[1] > start[1] { w } else { start };
+                if top[1] - w[1] > STROKE || w[1] <= 0.3 {
+                    let d = [w[0] - top[0], w[1] - top[1]];
                     self.hunters.hold_gannet(None, d);
+                    self.finger = None;
+                } else {
+                    self.hunters.hold_gannet(Some([w[0], top[1]]), [0.0, -1.0]);
+                    let holds = Finger::Sky {
+                        start: top,
+                        last: w,
+                    };
+                    self.finger = Some(Touch { id: e.id, holds });
                 }
-                Some(Finger::Water) => self.hunters.finger_dolphin(None),
-                None => {}
-            },
+            }
+            (Phase::Move, Finger::Water) => self.hunters.finger_dolphin(Some(w)),
+            (Phase::Up, Finger::Sky { start, last }) => {
+                let d = [last[0] - start[0], (last[1] - start[1]).min(-0.5)];
+                self.hunters.hold_gannet(None, d);
+                self.finger = None;
+            }
+            // a cancelled touch lets its gannet go without a dive
+            (Phase::Cancel, Finger::Sky { .. }) => {
+                self.hunters.let_go();
+                self.finger = None;
+            }
+            (_, Finger::Water) => {
+                self.hunters.finger_dolphin(None);
+                self.finger = None;
+            }
+            (Phase::Down, _) => {}
         }
     }
 
@@ -365,7 +386,7 @@ impl Toy for Sardines {
             &[
                 "Each winter, sardines run up South Africa's Wild Coast.",
                 "Each fish keeps off its nearest, turns with its neighbours and closes on the rest, so the ball mills. Dolphins drive it up; gannets dive in.",
-                "Draw down from the sky to dive, hold in the water to swim, shake for a shark.",
+                "Draw down from the sky to dive (your gannet dives even with the gannets' switch off), hold in the water to swim, shake for a shark.",
             ],
             "",
         ))

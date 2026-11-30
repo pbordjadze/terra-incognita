@@ -127,6 +127,10 @@ pub struct Shoal {
     csum: Vec<[f32; 3]>,
     next: Vec<Fish>,
     ball: [f32; 2],
+    // kept from step to step, so a step makes nothing new: the fish's cells, the sort's fill, the ball's distances
+    keys: Vec<u32>,
+    fill: Vec<u32>,
+    dists: Vec<f32>,
 }
 
 const COARSE: f32 = 5.0 * BL;
@@ -182,6 +186,9 @@ impl Shoal {
             crows,
             csum: vec![[0.0; 3]; ccols * crows],
             next: Vec::with_capacity(n),
+            keys: Vec::with_capacity(n),
+            fill: Vec::new(),
+            dists: Vec::with_capacity(n),
             ball: at,
         }
     }
@@ -203,7 +210,9 @@ impl Shoal {
         self.start.iter_mut().for_each(|s| *s = 0);
         self.csum.iter_mut().for_each(|s| *s = [0.0; 3]);
         let n = self.fish.len();
-        let mut keys = vec![u32::MAX; n];
+        let mut keys = std::mem::take(&mut self.keys);
+        keys.clear();
+        keys.resize(n, u32::MAX);
         for i in 0..n {
             let f = self.fish[i];
             if !f.alive {
@@ -222,7 +231,9 @@ impl Shoal {
         for k in 1..self.start.len() {
             self.start[k] += self.start[k - 1];
         }
-        let mut fill = self.start.clone();
+        let mut fill = std::mem::take(&mut self.fill);
+        fill.clear();
+        fill.extend_from_slice(&self.start);
         self.order.resize(n, 0);
         for (i, &k) in keys.iter().enumerate() {
             if k != u32::MAX {
@@ -231,6 +242,8 @@ impl Shoal {
                 fill[k] += 1;
             }
         }
+        self.keys = keys;
+        self.fill = fill;
     }
 
     /// Couzin's desired direction for fish `i` (None: keep on as it is).
@@ -480,7 +493,7 @@ impl Shoal {
     /// The shoal's middle and size: the centre of the fish near its densest part (the part nearest where it
     /// was, if it has split: the dolphins stay with the one they hold), and the distance that holds most of them
     /// (m).
-    pub fn ball(&self, was: Option<[f32; 2]>) -> ([f32; 2], f32) {
+    pub fn ball(&mut self, was: Option<[f32; 2]>) -> ([f32; 2], f32) {
         // the coarse cell with the most fish round it, then the mean of the fish within 8 m of it
         let mut best = (0.0f32, [0.0f32, -5.0]);
         for r in 0..self.crows {
@@ -520,15 +533,22 @@ impl Shoal {
             return (c0, 2.0);
         }
         let c = [s[0] / n, s[1] / n];
-        let mut d: Vec<f32> = self
-            .fish
-            .iter()
-            .filter(|f| f.alive)
-            .map(|f| ((f.p[0] - c[0]).powi(2) + (f.p[1] - c[1]).powi(2)).sqrt())
-            .filter(|&d| d < 8.0)
-            .collect();
-        d.sort_by(|a, b| a.total_cmp(b));
-        let r = d.get(d.len() * 4 / 5).copied().unwrap_or(2.0);
+        let mut d = std::mem::take(&mut self.dists);
+        d.clear();
+        d.extend(
+            self.fish
+                .iter()
+                .filter(|f| f.alive)
+                .map(|f| ((f.p[0] - c[0]).powi(2) + (f.p[1] - c[1]).powi(2)).sqrt())
+                .filter(|&d| d < 8.0),
+        );
+        let r = if d.is_empty() {
+            2.0
+        } else {
+            let k = d.len() * 4 / 5;
+            *d.select_nth_unstable_by(k, |a, b| a.total_cmp(b)).1
+        };
+        self.dists = d;
         (c, r.max(0.8))
     }
 }
