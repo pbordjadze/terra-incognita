@@ -32,10 +32,41 @@ made by code (src/bay.rs, src/bay.wgsl, src/sound.rs).
 - Every number the rules above don't give: how bright, how wide a finger's stirring is (2.2 cm), how fast the
   stirring settles and the light dies (1.3 s, 0.45 s), the fish's sizes, speeds and darts, the fry's sparks,
   the rain's shower (a shake), the haze and the single cells' sparks.
-- **The look**, in homage to Paint by Moonlight (painting-company row 359): the water is the app's night
-  paper, a deep plum, and the moon's glints on it are its three moonlight paints (a marshmallow, a candle
-  wax, a pale lilac); the stars' reflections, the vignette, and the mangroves' prop roots along the top are
-  made up after the place.
+- **The look**: no longer Paint by Moonlight's night paper (the toy's first look, until November 30, 2026);
+  now Oskar Fischinger's Lumigraph, below.
 - **The sound**: the water a finger stirs, small splashes for raindrops and darting fish, and the coquí
   frogs (*Eleutherodactylus coqui*, Puerto Rico's own) calling "co-quí" from the mangroves, drawn as two
   short tones rather than recorded.
+
+## The style: Oskar Fischinger's Lumigraph (Los Angeles, 1950)
+
+Followed from Fischinger's patent, US 2,707,103, "Device for producing light effects" (filed 1 September
+1950, granted 26 April 1955; text on Google Patents, drawings via the Center for Visual Music), and the
+Center for Visual Music's Lumigraph page (centerforvisualmusic.org/Fischinger/Lumigraph.htm), which
+quotes William Moritz.
+
+- **The skin** (`skin.rs`): "a taut, flexible element … preferably of rubber", stretched in a frame. The
+  patent's performer pushes it from behind with hands, elbows or tools, making "protuberances" that "form
+  cone-like reflecting surfaces". Here the bay's light is the hand: each cell's flash pushes the skin
+  forward, and the skin, solved as an elastic sheet held at the frame, carries the push out into a cone.
+  How hard light pushes and how stiff the rubber is are drawn, not measured.
+- **The beams**: "a source of light … adapted to project rays through a narrow slit … substantially
+  parallel with the plane of the membrane, or only at a slight angle thereto", one in each of four
+  enclosures along the frame's four sides. "Light touches skin only if pushed forwards into the light"
+  (the patent's Fig. 6). A bump catches each beam on the side facing that slit; a bump nearer the slit
+  shadows the skin behind it (a sweep in from each edge); a lamp's light is brighter near its own edge.
+- **The colour wheels**: one in each enclosure, its filter areas "arranged at different radial distances
+  from the axis of the wheel to produce thin, superposed layers of light of different colors close to the
+  plane surface", so "the heights of the protuberances determine the variety and number of colors cast
+  upon them". Four layers here, four filters a wheel (the CVM's photograph shows "4 basic colors"); the
+  colours themselves (a deep blue, a cyan, a violet, a sea green) are chosen for the bay. CVM: two players
+  were needed, one at the skin and one pulling "color control ropes" that moved the wheels; here a new touch
+  pulls the next wheel one filter round, and left alone one is pulled every seven seconds.
+- **The room**: "In a darkened room (with a black background) you can not see anything except when
+  something moves into the thin 'sheet' of light" (Moritz, quoted by CVM). The moon switch brings the house
+  lights up: the grey rubber shows and the beams wash out, as the moon drowns the bay's glow.
+- **The crystals**: the skin's paint "may include fine reflecting crystals": sparse glints fixed to the
+  rubber, showing only where a beam falls.
+- Invented: everything the sources don't give, above all the four filters' colours, the layers' depths, the
+  beams' slope, and how long a wheel takes to turn. No film of Oskar's own performances exists (CVM); the
+  look was not matched to Elfriede Fischinger's later 16mm films, which were not seen.
