@@ -75,7 +75,13 @@ impl<T: Toy> Frame<T> {
 
     /// The platform's window was remade (Android's comes and goes as the app does): the toy draws on the new
     /// surface, made from `instance()`, from the next frame.
-    pub fn set_surface(&mut self, surface: wgpu::Surface<'static>, width: u32, height: u32, scale: f64) {
+    pub fn set_surface(
+        &mut self,
+        surface: wgpu::Surface<'static>,
+        width: u32,
+        height: u32,
+        scale: f64,
+    ) {
         self.surface = surface;
         self.resize(width, height, scale);
     }
