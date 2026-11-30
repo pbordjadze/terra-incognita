@@ -1,0 +1,4 @@
+{ "_": "A drag down slackens the wind and the fall turns: the big drops fall first, the stream pours down the face into the cloud; a drag up and it is blown back over the top.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 30,
+  "events": [ { "t": 1.0, "drag": [[220, 300], [220, 760]], "for": 1.2 }, { "t": 8.0, "drag": [[220, 700], [220, 540]], "for": 0.8 } ], "strict_taps": true,
+  "film": { "from": 0.0, "to": 16.0, "every": 0.0333, "fingers": true },
+  "shots": [0.9, 4.0, 7.5, 10.0, 15.5], "audio": true }
