@@ -30,6 +30,7 @@ pub trait Room {
     fn demo(&self) -> Option<Demo>;
     fn rules(&self) -> Option<Rules>;
     fn origins(&self) -> Option<Rules>;
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit>;
     fn style(&self) -> Option<toy_kit::info::Style>;
     /// The toy's quiet line at the top (`Toy::title`).
     fn title(&self) -> Option<String>;
@@ -176,6 +177,9 @@ impl<T: Toy> Room for Inside<T> {
     fn origins(&self) -> Option<Rules> {
         self.toy.origins()
     }
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        self.toy.museum()
+    }
     fn style(&self) -> Option<toy_kit::info::Style> {
         self.toy.style()
     }
@@ -275,11 +279,11 @@ impl crate::Terra {
         }
     }
 
-    /// The toy has opened and settled: on its first opening since launch its demo plays by itself
-    /// (`Ctx::show_info`).
+    /// The toy has opened and settled: until its demo has played once, it asks for it (`Ctx::show_info`); the
+    /// toy is kept as seen only once the demo opened (`Ctx::take_first_shown`, in `update`).
     pub(crate) fn settle_inside(&mut self, ctx: &mut Ctx) {
         self.state = crate::State::Inside;
-        if self.seen.insert(self.door) {
+        if !self.seen.contains(&self.door) {
             ctx.show_info();
         }
     }
@@ -298,6 +302,10 @@ impl crate::Terra {
 
     pub(crate) fn held_origins(&self) -> Option<Rules> {
         self.settled().and_then(|r| r.origins())
+    }
+
+    pub(crate) fn held_museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        self.settled().map(|r| r.museum()).unwrap_or_default()
     }
 
     pub(crate) fn held_switches(&self) -> Vec<Switch> {

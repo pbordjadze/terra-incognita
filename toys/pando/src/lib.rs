@@ -615,6 +615,48 @@ impl Toy for Pando {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Hummingbird",
+                "Charles Csuri and James Shaffer, Ohio State University, Columbus, 1967",
+                "A line drawing transformed by program on an IBM 7094, plotted straight to film.",
+            )
+            .see(
+                "Watch it at the Computer History Museum",
+                "https://www.youtube.com/watch?v=CQKnoFCEyZs",
+            ),
+            Exhibit::sound(
+                "CalComp Model 835",
+                "California Computer Products, Anaheim, California, by 1967",
+                "A plotter that draws each line with a cathode-ray tube's beam, recorded onto microfilm.",
+            )
+            .see(
+                "Read about it at the TIB library",
+                "https://goobi.tib.eu/viewer/fulltext/1048639142/207",
+            ),
+            Exhibit::real(
+                "Pando",
+                "Fishlake National Forest, Utah",
+                "One quaking aspen: over 40,000 stems on 106 acres, all from one root system.",
+            )
+            .see(
+                "See it at the Forest Service",
+                "https://www.fs.usda.gov/r04/fishlake/recreation/explore-forest/pando",
+            ),
+            Exhibit::place(
+                "Pando, Fishlake National Forest",
+                "Autumn, when the leaves turn yellow",
+                "It lies on Highway 25 by Fish Lake; walk in from Doctor Creek Campground, where a sign stands.",
+            )
+            .see(
+                "Plan a visit with the Forest Service",
+                "https://www.fs.usda.gov/r04/fishlake/recreation/explore-forest/pando",
+            ),
+        ]
+    }
+
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "Pando, in Utah, looks like a forest but is one aspen: over 40,000 stems from one root.",

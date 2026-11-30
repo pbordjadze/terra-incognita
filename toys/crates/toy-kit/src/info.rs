@@ -26,6 +26,9 @@
 use crate::paint::Painter;
 use crate::{Gpu, Phase, PointerEvent};
 
+pub use crate::first::First;
+pub use crate::museum::{Exhibit, Kind, Link, Style};
+
 /// One finger of the gesture: down at `path[0]` at `start` seconds, along the path (points from the
 /// top left, eased) for `seconds`, then up. A tap is one point and a short time.
 #[derive(Clone, Debug)]
@@ -168,38 +171,6 @@ impl Rules {
     }
 }
 
-/// The style a toy is drawn in, from the history of animation (`Toy::style`): the film or process it
-/// follows, who made it, where and when. Shown as one line at the foot of the sheet's rules.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Style {
-    /// The film or process ("BEFLIX", "Growth", "the pinscreen").
-    pub name: &'static str,
-    /// Who made it ("Ken Knowlton").
-    pub maker: &'static str,
-    /// Where ("Bell Labs, New Jersey").
-    pub place: &'static str,
-    pub year: u16,
-}
-
-impl Style {
-    /// The sheet's line: "Drawn in the style of BEFLIX: Ken Knowlton, Bell Labs, New Jersey, 1963."
-    pub fn credit(&self) -> String {
-        format!(
-            "Drawn in the style of {}: {}, {}, {}.",
-            self.name, self.maker, self.place, self.year
-        )
-    }
-    /// The rules with the credit at their foot (under any note of their own).
-    pub fn under(&self, mut rules: Rules) -> Rules {
-        rules.note = if rules.note.is_empty() {
-            self.credit()
-        } else {
-            format!("{}\n{}", rules.note, self.credit())
-        };
-        rules
-    }
-}
-
 /// How long the demo lingers after its last stroke before it closes by itself.
 const LINGER: f64 = 2.2;
 /// The ghost's ids, far from any the shell gives.
@@ -230,6 +201,8 @@ pub struct Info {
     /// The frame draws the mark itself, natively (`Ctx::native_chrome`): the kit neither draws it nor
     /// routes a finger to it, and only plays the demo's ghost.
     pub native: bool,
+    /// When the mark last glinted (`GLINT`): once, as a toy's first demo ends, to show where its rules are.
+    pub glint: Option<f64>,
 }
 
 /// Which marks a toy has (each shown only if the toy gives its text).
@@ -275,6 +248,12 @@ impl Info {
     }
     /// A fingertip's reach for the mark, points.
     pub const REACH: f64 = 22.0;
+
+    /// Whether the mark is glinting now (`GLINT`).
+    pub fn glinting(&self) -> bool {
+        self.glint
+            .is_some_and(|g| self.now >= g && self.now - g < GLINT)
+    }
 
     /// The demo, the rules or the origins showing.
     pub fn is_open(&self) -> bool {
@@ -362,63 +341,25 @@ impl Info {
     }
 }
 
-/// The demo opening by itself on a first visit (Paul, Nov 13: "The info should pop up when you first
-/// open an experience"): a toy's own a moment after it starts (`Toy::info_at_start`), unless a finger
-/// came down first; and whenever the toy asks (`Ctx::show_info`: Terra, as each toy it holds first
-/// opens). Off (`on: false`) in the headless check unless a plan says `"first_info": true`, so a plan's
-/// fingers stay its own.
-pub struct First {
-    pub on: bool,
-    /// A real finger came down (the reader is already in: the start's demo stays shut).
-    pub touched: bool,
-    /// The real fingers down now (a demo waits for them to lift: its ghost would play among them).
-    down: Vec<u64>,
-    /// The toy's first frame, and whether the start's demo is done with.
-    began: Option<f64>,
-    done: bool,
-    /// A toy's ask, waiting for the fingers to lift and any card to close (until `FIRST_WAIT` passes).
-    asked: Option<f64>,
-}
-
-impl Default for First {
-    fn default() -> First {
-        First {
-            on: true,
-            touched: false,
-            down: Vec::new(),
-            began: None,
-            done: false,
-            asked: None,
-        }
-    }
-}
-
-impl First {
-    /// A real finger, as the host is handed it (never the ghost's).
-    pub fn finger(&mut self, e: &PointerEvent) {
-        match e.phase {
-            Phase::Down => {
-                self.touched = true;
-                self.down.push(e.id);
-            }
-            Phase::Up | Phase::Cancel => self.down.retain(|&i| i != e.id),
-            Phase::Move => {}
-        }
-    }
-}
-
 /// How long after the toy's first frame its demo opens by itself.
 const FIRST_AFTER: f64 = 1.0;
 /// How long a toy's ask waits for the fingers to lift or a card to close before it lapses.
 const FIRST_WAIT: f64 = 3.0;
+/// How long the mark glints as a first visit's demo ends (seconds): a ring, once, so the reader sees where the
+/// rules and their switches are without being told.
+pub const GLINT: f64 = 1.6;
 
 // the info marks' side of the host
 impl<T: crate::Toy> crate::Host<T> {
     /// Opens the demo by itself when a first visit calls for it (`First`).
     pub(crate) fn first_info_step(&mut self, t: f64) {
         let asked = self.ctx.take_show_info();
-        if self.ctx.take_hide_info() && self.info.is_open() {
-            self.info.close();
+        if self.ctx.take_hide_info() {
+            // (a demo put away by the host, as Terra leaves a toy: no glint on the way out)
+            self.first_info.showing = false;
+            if self.info.is_open() {
+                self.info.close();
+            }
         }
         let f = &mut self.first_info;
         if !f.on {
@@ -434,13 +375,24 @@ impl<T: crate::Toy> crate::Host<T> {
         }
         let free = f.down.is_empty() && !self.info.is_open();
         let waiting = f.asked.is_some_and(|a| t - a <= FIRST_WAIT);
-        if waiting && free {
+        let open = if waiting && free {
             f.asked = None;
-            self.open_info(t);
+            true
         } else if !waiting {
             f.asked = None;
-            if start && !f.touched && free && self.toy.info_at_start() {
-                self.open_info(t);
+            start && !f.touched && free && self.toy.info_at_start()
+        } else {
+            false
+        };
+        if open {
+            self.open_info(t);
+            self.first_info.showing = self.info.is_open();
+            self.ctx.first_shown |= self.first_info.showing;
+        } else if self.first_info.showing && !self.info.is_open() {
+            // the first demo is over: the mark glints once where it opens the rules
+            self.first_info.showing = false;
+            if self.marks.sheet() {
+                self.info.glint = Some(t);
             }
         }
     }
@@ -451,7 +403,10 @@ impl<T: crate::Toy> crate::Host<T> {
         let r = if self.info.origins().is_some() {
             None
         } else {
-            self.toy.origins()
+            // (a toy with a museum card and no words of its own: the page is its labels alone)
+            self.toy
+                .origins()
+                .or_else(|| (!self.toy.museum().is_empty()).then(|| Rules::lines(&[])))
         };
         if r.is_some() && !self.info.sheet_open() {
             self.sheet_top = self.toy.card_at_top(&self.ctx);
@@ -513,7 +468,7 @@ impl<T: crate::Toy> crate::Host<T> {
         self.marks = Marks {
             demo: self.toy.demo(&self.ctx).is_some(),
             rules: self.toy.rules().is_some(),
-            origins: self.toy.origins().is_some(),
+            origins: self.toy.origins().is_some() || !self.toy.museum().is_empty(),
             switches: !sw.is_empty(),
             off: sw.iter().any(|s| !s.on),
         };
@@ -635,11 +590,12 @@ impl Info {
         m: Marks,
         reduce_motion: bool,
     ) {
-        if !m.any() {
+        if !m.any() && self.open.is_none() {
             return;
         }
         let lit = if self.is_open() { 0.85 } else { 0.5 };
-        let native = self.native;
+        // (no mark, only the ghost: a host whose mark went as its demo played, Terra's Earth on a first launch)
+        let native = self.native || !m.any();
         let painter = self.painter.get_or_insert_with(|| Painter::new(gpu));
         let points = [size[0] as f64 / ppp, size[1] as f64 / ppp];
         let (kp, k) = (ppp as f32, (ppp * Self::mark_scale(points)) as f32);
@@ -656,6 +612,14 @@ impl Info {
                     0.7,
                     [1.0, 1.0, 1.0, lit],
                 );
+            }
+        }
+        if let Some(g) = self.glint.filter(|_| !native && !reduce_motion) {
+            // the glint: a ring breathing out of the mark, once
+            let u = ((self.now - g) / GLINT).clamp(0.0, 1.0) as f32;
+            if u < 1.0 {
+                let a = (1.0 - u) * (1.0 - u) * 0.9;
+                painter.ring(c, (8.0 + 14.0 * u) * k, 1.4 * k, 0.8, [1.0, 1.0, 1.0, a]);
             }
         }
         if m.off && !native {

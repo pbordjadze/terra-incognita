@@ -214,18 +214,18 @@ impl Life {
         let kf = k as f32;
         let r = Self::size(globe);
         let px = |pt: [f64; 2]| [(pt[0] * k) as f32, (pt[1] * k) as f32];
-        // bare taps: a soft gold ring where the finger was
+        // bare taps: a soft ripple of ink where the finger was (not gold, which means a toy not yet opened)
         for (ll, t0) in &self.rings {
             let (s, f) = globe.project(*ll);
             if f > 0.0 {
                 let u = ((t - t0) / 1.6).clamp(0.0, 1.0);
-                let a = (1.0 - u).powf(1.5) * smooth(0.0, 0.2, f) * 0.8;
+                let a = (1.0 - u).powf(1.5) * smooth(0.0, 0.2, f) * 0.55;
                 p.ring(
                     px(s),
                     ((6.0 + 34.0 * u) * k) as f32,
                     1.4 * kf,
                     1.0,
-                    [0.69, 0.54, 0.24, a as f32],
+                    [0.16, 0.2, 0.26, a as f32],
                 );
             }
         }
