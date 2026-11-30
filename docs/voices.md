@@ -30,9 +30,19 @@ hiss: both our reading, not measured from a print), `Pendulum` (a damped tone th
 swinging: the Whitneys' instrument, whose mechanism the sources do not detail) and `Drawn` (one cycle
 drawn by hand, read without smoothing: cards and ornaments).
 
+### MUSIC's unit generators, Bell Labs from 1957 (`toy_kit::voice::music`)
+
+Attested: Mathews joined Bell Labs in 1955 and composed "music on the IBM 704 mainframe computer"
+there, a "17-second composition" in 1957 (CHM); "MUSIC V was a software system for the digital
+synthesis of sound and music" (CHM blog); a computer-made Bell Labs film score "was rejected for being
+too pure, too perfect" (of MUSIC V in the 1970s). Our reading, from MUSIC's general design rather than
+a fetched page: the unit generators (`Osc` reading a stored function `Table` without interpolation, an
+oscillator run once as an envelope, `Rand`'s random values joined by lines) and the tables' length.
+
 ## The toys
 
 | Toy | Style | The style's sound | Voice |
 | --- | --- | --- | --- |
 | Murmuration | Kawaguchi, Growth (1983) | silent ("Color/Silent", SIGGRAPH archive) | its year's instrument: six-operator FM |
 | Throats | Whitney, Permutations (1968) | optical sound, a musician (Balachandra), instrument unknown | the Whitneys' pendulum sound (1943–44), on `voice::optical` |
+| Magnet Marsh | Sinden, Force, Mass and Motion (1965) | none found | its lab's computer music: MUSIC's unit generators, on `voice::music` |

@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 pub mod fm;
 pub mod media;
+pub mod music;
 pub mod optical;
 
 /// A number the simulation writes and the sound reads, without a lock (an f32 in an atomic).
