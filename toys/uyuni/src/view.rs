@@ -104,6 +104,9 @@ mod tests {
         let s = [0.3, 0.8];
         let g = v.ground(s, 100.0).unwrap();
         let back = v.screen(g).unwrap();
-        assert!((back[0] - s[0]).abs() < 1e-3 && (back[1] - s[1]).abs() < 1e-3, "{back:?}");
+        assert!(
+            (back[0] - s[0]).abs() < 1e-3 && (back[1] - s[1]).abs() < 1e-3,
+            "{back:?}"
+        );
     }
 }

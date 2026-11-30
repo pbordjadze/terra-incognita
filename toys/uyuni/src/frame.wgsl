@@ -77,7 +77,7 @@ fn ripples(p: vec2<f32>, fd: f32, fl: f32, ed: vec2<f32>) -> vec2<f32> {
     let reach = u.comps[base].z * r.z + 0.6;
     if (rho > reach) { continue; }
     let life = select(6.0, 1.6, r.w < 0.0);
-    let fade = exp(-r.z / life) * inverseSqrt(1.0 + rho / 0.06);
+    let fade = exp(-r.z / life) * inverseSqrt(1.0 + rho / 0.12);
     let n = d / rho;
     let across = abs(dot(n, ed)) * fd + abs(dot(n, el)) * fl;
     var s = 0.0;
@@ -88,6 +88,9 @@ fn ripples(p: vec2<f32>, fd: f32, fl: f32, ed: vec2<f32>) -> vec2<f32> {
       let e = exp(-((rho - front) * (rho - front)) / (sig * sig));
       s += c.w * e * sin(c.x * rho - c.y * r.z) * sinc2(0.5 * c.x * across);
     }
+    // the first moment: the splash where the foot or drop went in, a short steep dimple
+    let k0 = 2.0 * PI / select(0.16, 0.05, r.w < 0.0);
+    s += 1.6 * exp(-r.z / 0.3) * exp(-(rho * rho) / (0.0144 + 0.05 * r.z)) * sin(k0 * rho) * sinc2(0.5 * k0 * across);
     g += abs(r.w) * fade * s * n;
   }
   return g;
@@ -96,7 +99,10 @@ fn ripples(p: vec2<f32>, fd: f32, fl: f32, ed: vec2<f32>) -> vec2<f32> {
 // the crust: its height (m) and the sinking sheets beneath, filtered to the footprint
 fn crust_at(p: vec2<f32>, lod: f32) -> vec2<f32> {
   let c = textureSampleLevel(crust, scrust, p / u.film2.z, lod);
-  return vec2(c.r * u.film2.y, c.g);
+  // close to, where one texel spans many picture elements, the ridge is given its crisp crest back: the
+  // texture's straight-line blend across a texel steepened, as the crystals' faces are
+  let crisp = mix(smoothstep(0.08, 0.7, c.r), c.r, clamp(lod, 0.0, 1.0));
+  return vec2(crisp * u.film2.y, c.g);
 }
 
 // a footprint pressed into dry crust: 0 outside, 1 in the print
@@ -153,7 +159,7 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
   // the salt: whiter on the new ridges, a little grey in the old crust between, darker in a print
   let pr = prints(p);
   var salt = mix(vec3(0.84, 0.83, 0.81), vec3(0.98, 0.97, 0.95), smoothstep(0.05, 0.6, fresh));
-  salt *= 1.0 - 0.35 * pr;
+  salt *= 1.0 - 0.2 * pr;
   let lam = max(dot(ground_n, L), 0.0);
   let sky_light = mix(vec3(0.56, 0.59, 0.66), vec3(0.42, 0.43, 0.46), u.water.y);
   // the paper's model: i = s (L.N) + g (L'.N)^n, with L' halfway between the light and the eye, n = 60
@@ -176,8 +182,10 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
     let fres = 0.02 + 0.98 * pow(1.0 - cos_i, 5.0);
     let kr = (0.42 + 0.58 * fres) * u.water.z;
     // the salt under the water, darker along the sinking sheets the convection is laying out
-    let under = salt * (sky_light + lam * 0.7) * (1.0 - 0.28 * c.y * smoothstep(0.0, 0.01, depth)) * 0.82;
-    col = mix(under, env(r) + sun(r, 0.0) * 1.5, kr);
+    let under = salt * (sky_light + lam * 0.7) * (1.0 - 0.16 * c.y * smoothstep(0.0, 0.01, depth)) * 0.82;
+    // the paper's highlight off the water, so a ripple shows even where nothing is mirrored
+    let glint = vec3(0.35) * pow(max(dot(n, normalize(L - d)), 0.0), 60.0) * (1.0 - u.water.z);
+    col = mix(under, env(r) + sun(r, 0.0) * 1.5, kr) + glint + under * 0.9 * length(g) * (1.0 - u.water.z);
   }
   return vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
 }

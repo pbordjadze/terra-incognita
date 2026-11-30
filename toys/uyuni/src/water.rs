@@ -14,7 +14,11 @@ const SIGMA: f32 = 7.2e-5;
 
 /// ω (rad/s) and the group speed (m/s) of a wave of wavenumber `k` (rad/m) on water `h` deep.
 pub fn dispersion(k: f32, h: f32) -> (f32, f32) {
-    let w = |k: f32| ((G * k + SIGMA * k * k * k) * (k * h).tanh()).max(0.0).sqrt();
+    let w = |k: f32| {
+        ((G * k + SIGMA * k * k * k) * (k * h).tanh())
+            .max(0.0)
+            .sqrt()
+    };
     let dk = k * 1e-3;
     (w(k), (w(k + dk) - w(k - dk)) / (2.0 * dk))
 }

@@ -120,17 +120,17 @@ impl Uyuni {
             self.water.add(Ring {
                 at,
                 age: 0.0,
-                slope: 0.16,
+                slope: 0.5,
                 drop: false,
             });
-            let n = self.ring_note(at, false, 0.5);
+            let n = self.ring_note(at, false, 0.85);
             self.sound.play(&[n]);
         } else {
             self.salt.press(at, -self.view.yaw);
             let r = self.view.right();
             let d = [at[0] - self.view.at[0], at[1] - self.view.at[1]];
             let pan = (d[0] * r[0] + d[1] * r[1]).clamp(-1.0, 1.0);
-            self.sound.play(&[Note::Crunch { amp: 0.5, pan }]);
+            self.sound.play(&[Note::Crunch { amp: 0.8, pan }]);
         }
         ctx.haptic();
     }
@@ -138,7 +138,10 @@ impl Uyuni {
     /// Walking: the view moves, and every stride a foot comes down a little ahead.
     fn walk(&mut self, metres: f32, ctx: &mut Ctx) {
         let f = self.view.forward();
-        self.view.at = [self.view.at[0] + f[0] * metres, self.view.at[1] + f[1] * metres];
+        self.view.at = [
+            self.view.at[0] + f[0] * metres,
+            self.view.at[1] + f[1] * metres,
+        ];
         // keep the walker's numbers small: the crust repeats every SIDE metres
         for a in &mut self.view.at {
             if a.abs() > SIDE * 64.0 {
@@ -168,7 +171,10 @@ impl Uyuni {
         let mut notes = Vec::new();
         while self.rain_due >= 1.0 {
             self.rain_due -= 1.0;
-            let s = [self.rand(), horizon + 0.015 + (1.0 - horizon) * self.rand().powf(0.7)];
+            let s = [
+                self.rand(),
+                horizon + 0.015 + (1.0 - horizon) * self.rand().powf(0.7),
+            ];
             let Some(at) = self.view.ground(s, 60.0) else {
                 continue;
             };
@@ -183,7 +189,7 @@ impl Uyuni {
                 drop: true,
             });
             if self.rand() < 0.4 && notes.len() < 4 {
-                let n = self.ring_note(at, true, 0.28);
+                let n = self.ring_note(at, true, 0.5);
                 notes.push(n);
             }
         }
@@ -211,12 +217,25 @@ impl Uyuni {
 
     fn uniform(&self, ctx: &Ctx) -> Uniform {
         let fb = Render::fb_size([ctx.width, ctx.height]);
-        let (az, el) = (sky::SUN_AZ.to_radians() + self.drift, sky::SUN_EL.to_radians());
+        let (az, el) = (
+            sky::SUN_AZ.to_radians() + self.drift,
+            sky::SUN_EL.to_radians(),
+        );
         let mut u = Uniform {
             cam: [self.view.at[0], self.view.at[1], self.view.yaw, EYE_M],
             view: [TAN_HALF, self.view.aspect, PITCH, self.t as f32],
-            fb: [fb[0] as f32, fb[1] as f32, ctx.width as f32, ctx.height as f32],
-            sun: [az.sin() * el.cos(), el.sin(), az.cos() * el.cos(), self.drift],
+            fb: [
+                fb[0] as f32,
+                fb[1] as f32,
+                ctx.width as f32,
+                ctx.height as f32,
+            ],
+            sun: [
+                az.sin() * el.cos(),
+                el.sin(),
+                az.cos() * el.cos(),
+                self.drift,
+            ],
             water: [
                 self.salt.level(),
                 (self.salt.rain() * 1.3).min(1.0),
@@ -419,7 +438,7 @@ impl Toy for Uyuni {
         vec![
             ("near".into(), [s[0] * 0.5, s[1] * 0.86]),
             ("middle".into(), [s[0] * 0.4, s[1] * (h + 0.16)]),
-            ("far".into(), [s[0] * 0.62, s[1] * (h + 0.05)]),
+            ("far".into(), [s[0] * 0.62, s[1] * (h + 0.08)]),
             ("cloud".into(), [s[0] * 0.45, s[1] * (h - 0.12)]),
         ]
     }
@@ -430,7 +449,12 @@ impl Toy for Uyuni {
             "A salt flat's mirror. Tap to step, drag to walk.",
             vec![
                 info::Stroke::tap(0.4, [s[0] * 0.5, s[1] * 0.7]),
-                info::Stroke::drag(1.6, 1.4, [s[0] * 0.5, s[1] * 0.62], [s[0] * 0.5, s[1] * 0.85]),
+                info::Stroke::drag(
+                    1.6,
+                    1.4,
+                    [s[0] * 0.5, s[1] * 0.62],
+                    [s[0] * 0.5, s[1] * 0.85],
+                ),
             ],
         ))
     }

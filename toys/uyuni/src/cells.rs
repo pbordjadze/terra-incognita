@@ -9,7 +9,10 @@
 /// each peak and its neighbours places it between cells).
 pub fn peaks(u: &[f32], n: usize, floor: f32) -> Vec<[f32; 2]> {
     let at = |x: isize, y: isize| -> f32 {
-        let (x, y) = (x.rem_euclid(n as isize) as usize, y.rem_euclid(n as isize) as usize);
+        let (x, y) = (
+            x.rem_euclid(n as isize) as usize,
+            y.rem_euclid(n as isize) as usize,
+        );
         u[y * n + x]
     };
     let mut out = Vec::new();
@@ -51,11 +54,22 @@ pub fn peaks(u: &[f32], n: usize, floor: f32) -> Vec<[f32; 2]> {
 }
 
 /// The sheets on an `m` by `m` grid over the same square as the `n`-cell field the peaks came from: 1 on a
-/// boundary between two patches, falling to 0 at `width` (in output cells) from it.
-pub fn sheets(peaks: &[[f32; 2]], n: usize, m: usize, width: f32, out: &mut Vec<f32>) {
-    out.clear();
-    out.resize(m * m, 0.0);
-    if peaks.len() < 2 {
+/// boundary between two patches, falling to 0 at `width` (in output cells) from it, times `k`; only the rows
+/// `rows` are written, so the work can be spread over frames.
+pub fn sheets(
+    peaks: &[[f32; 2]],
+    n: usize,
+    m: usize,
+    width: f32,
+    k: f32,
+    rows: std::ops::Range<usize>,
+    out: &mut [f32],
+) {
+    let rows = rows.start.min(m)..rows.end.min(m);
+    if peaks.len() < 2 || out.len() < m * m {
+        for v in out.iter_mut().skip(rows.start * m).take(rows.len() * m) {
+            *v = 0.0;
+        }
         return;
     }
     let s = m as f32 / n as f32;
@@ -70,7 +84,7 @@ pub fn sheets(peaks: &[[f32; 2]], n: usize, m: usize, width: f32, out: &mut Vec<
         buckets[by * B + bx].push(i);
     }
     let mf = m as f32;
-    for y in 0..m {
+    for y in rows {
         for x in 0..m {
             let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
             let (bx, by) = ((px / size) as isize, (py / size) as isize);
@@ -99,11 +113,12 @@ pub fn sheets(peaks: &[[f32; 2]], n: usize, m: usize, width: f32, out: &mut Vec<
                 }
             }
             if d2 == f32::MAX {
+                out[y * m + x] = 0.0;
                 continue;
             }
             // half the gap between the two nearest is the distance to the boundary between them
             let g = ((d2 - d1) * 0.5 / width).clamp(0.0, 1.0);
-            out[y * m + x] = (1.0 - g) * (1.0 - g);
+            out[y * m + x] = (1.0 - g) * (1.0 - g) * k;
         }
     }
 }
@@ -120,8 +135,8 @@ mod tests {
         u[4 * n + 40] = 1.0;
         let p = peaks(&u, n, 0.5);
         assert_eq!(p.len(), 2);
-        let mut s = Vec::new();
-        sheets(&p, n, n, 1.0, &mut s);
+        let mut s = vec![0.0; n * n];
+        sheets(&p, n, n, 1.0, 1.0, 0..n, &mut s);
         assert!(s[4 * n + 32] > 0.2, "{}", s[4 * n + 32]);
         assert!(s[4 * n + 25] < 0.01);
     }

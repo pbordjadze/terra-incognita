@@ -22,6 +22,8 @@ pub const SIDE: f32 = 16.0;
 pub const M: usize = 256;
 /// A sheet's half-width, and so a ridge's (metres).
 const SHEET_M: f32 = 0.1;
+/// The sheets are found again over this many frames.
+const SHEET_SLICES: usize = 8;
 /// The tallest ridge (metres) and the deepest the rain lies (metres).
 pub const RIDGE_M: f32 = 0.045;
 pub const FLOOD_M: f32 = 0.03;
@@ -42,6 +44,8 @@ const RAIN_END: f32 = 9.0;
 const DRY_FROM: f32 = 30.0;
 const DRY_AT: f32 = 58.0;
 const SQUALL: f32 = 74.0;
+/// From here the crust's ridges hold the convection still.
+const PINNED: f32 = 36.0;
 const FLOODED: f32 = 81.0;
 /// Where the toy opens: the shower ending on the mirror.
 pub const OPENING_S: f32 = 3.0;
@@ -77,7 +81,10 @@ pub struct Salt {
     eta: Vec<f32>,
     /// the sinking sheets on the crust's grid, 0..1, and how many frames until they are found again
     sheet: Vec<f32>,
-    sheet_in: u32,
+    sheet_next: Vec<f32>,
+    sheet_row: usize,
+    sheet_k: f32,
+    peaks: Vec<[f32; 2]>,
     /// ridge height a cell of the crust's grid, 0..1 of `RIDGE_M`
     pub ridge: Vec<f32>,
     /// the season's clock (seconds into `YEAR_S`)
@@ -96,8 +103,16 @@ impl Salt {
         let lin = (0..N * N)
             .map(|i| {
                 let (x, y) = (i % N, i / N);
-                let fx = if x <= N / 2 { x as f32 } else { x as f32 - N as f32 };
-                let fy = if y <= N / 2 { y as f32 } else { y as f32 - N as f32 };
+                let fx = if x <= N / 2 {
+                    x as f32
+                } else {
+                    x as f32 - N as f32
+                };
+                let fy = if y <= N / 2 {
+                    y as f32
+                } else {
+                    y as f32 - N as f32
+                };
                 let k2 = (fx * fx + fy * fy) * (2.0 * std::f32::consts::PI / N as f32).powi(2);
                 let d = 1.0 - k2 / (k0 * k0);
                 SH_R - d * d
@@ -111,7 +126,10 @@ impl Salt {
             lin,
             eta: Vec::new(),
             sheet: vec![0.0; M * M],
-            sheet_in: 0,
+            sheet_next: vec![0.0; M * M],
+            sheet_row: 0,
+            sheet_k: 0.0,
+            peaks: Vec::new(),
             ridge: vec![0.0; M * M],
             season: OPENING_S,
             prints: Vec::new(),
@@ -138,7 +156,11 @@ impl Salt {
             .map(|_| {
                 let a = self.rand() * std::f32::consts::TAU;
                 let k = (1.0 + self.rand() * 4.0).floor();
-                [a.cos() * k, a.sin() * k, self.rand() * std::f32::consts::TAU]
+                [
+                    a.cos() * k,
+                    a.sin() * k,
+                    self.rand() * std::f32::consts::TAU,
+                ]
             })
             .collect();
         (0..N * N)
@@ -146,7 +168,9 @@ impl Salt {
                 let (x, y) = ((i % N) as f32 / N as f32, (i / N) as f32 / N as f32);
                 let v: f32 = waves
                     .iter()
-                    .map(|w| ((w[0].round() * x + w[1].round() * y) * std::f32::consts::TAU + w[2]).sin())
+                    .map(|w| {
+                        ((w[0].round() * x + w[1].round() * y) * std::f32::consts::TAU + w[2]).sin()
+                    })
                     .sum();
                 v / (waves.len() as f32).sqrt() * UNEVEN
             })
@@ -189,21 +213,51 @@ impl Salt {
         self.fft.grid(&mut self.work, true);
         for i in 0..N * N {
             let v = self.work[i][0];
-            self.u[i] = if v.is_finite() { v.clamp(-3.0, 3.0) } else { 0.0 };
+            self.u[i] = if v.is_finite() {
+                v.clamp(-3.0, 3.0)
+            } else {
+                0.0
+            };
         }
     }
 
-    /// Finds the sheets again from the field's peaks (cells.rs), faint while the convection is still weak.
+    /// Finds the sheets again from the field's peaks (cells.rs), faint while the convection is still weak: the
+    /// peaks at the start of a pass, then `M / SHEET_SLICES` rows a call into the next picture of the sheets,
+    /// which replaces the last once whole.
     fn find_sheets(&mut self) {
-        let span = self.span();
-        let p = cells::peaks(&self.u, N, span[1] * 0.4);
-        let mut s = std::mem::take(&mut self.sheet);
-        cells::sheets(&p, N, M, SHEET_M / (SIDE / M as f32), &mut s);
-        let k = smooth(0.15, 0.9, span[1]);
-        for v in &mut s {
-            *v *= k;
+        if self.sheet_row == 0 {
+            let span = self.span();
+            self.sheet_k = smooth(0.15, 0.9, span[1]);
+            self.peaks = if span[1] < 0.15 {
+                Vec::new()
+            } else {
+                let mut p = cells::peaks(&self.u, N, span[1] * 0.4);
+                // while the field is still noise it has too many small peaks to be cells: keep the strongest
+                if p.len() > 300 {
+                    let at = |q: &[f32; 2]| {
+                        self.u[(q[1].round() as usize % N) * N + q[0].round() as usize % N]
+                    };
+                    p.sort_by(|a, b| at(b).total_cmp(&at(a)));
+                    p.truncate(300);
+                }
+                p
+            };
         }
-        self.sheet = s;
+        let rows = self.sheet_row..self.sheet_row + M / SHEET_SLICES;
+        cells::sheets(
+            &self.peaks,
+            N,
+            M,
+            SHEET_M / (SIDE / M as f32),
+            self.sheet_k,
+            rows.clone(),
+            &mut self.sheet_next,
+        );
+        self.sheet_row = rows.end;
+        if self.sheet_row >= M {
+            self.sheet_row = 0;
+            std::mem::swap(&mut self.sheet, &mut self.sheet_next);
+        }
     }
 
     /// The field's lowest and highest now.
@@ -263,24 +317,18 @@ impl Salt {
             self.restarted = false;
         }
         // the convection runs while the water stands and evaporates, a step or two a frame
-        let steps = if (RAIN_END..SQUALL).contains(&s) {
-            if s < DRY_AT {
-                2
-            } else {
-                1
-            }
+        // once the ridges are growing they hold the sinking sheets where they are (Lasser et al. suggest the
+        // crust pins the convection under it), so the field is left as it stands
+        let steps = if (RAIN_END..PINNED).contains(&s) {
+            2
         } else {
             0
         };
         for _ in 0..steps {
             self.convect();
         }
-        if steps > 0 {
-            if self.sheet_in == 0 {
-                self.find_sheets();
-                self.sheet_in = 6;
-            }
-            self.sheet_in -= 1;
+        if steps > 0 || self.sheet_row != 0 {
+            self.find_sheets();
         }
         let rain = self.rain();
         let level = self.level();
@@ -302,7 +350,11 @@ impl Salt {
                 growing += g;
             }
             r *= dissolve * even;
-            self.ridge[i] = if r.is_finite() { r.clamp(0.0, 1.0) } else { 0.0 };
+            self.ridge[i] = if r.is_finite() {
+                r.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
         }
         self.growing = growing / (M * M) as f32 / dt.max(1e-3);
         for p in &mut self.prints {
@@ -337,23 +389,14 @@ impl Salt {
     /// of the last, as Blinn and Newell's filter averages the pattern under a picture element): red the
     /// ridge's height, green the sinking sheets (the damp lines under the water), 0..255.
     pub fn texels(&self, out: &mut Vec<Vec<u8>>) {
-        let mut level: Vec<[f32; 2]> = (0..M * M)
-            .map(|i| [self.ridge[i], self.sheet[i]])
-            .collect();
+        let mut level: Vec<[f32; 2]> = (0..M * M).map(|i| [self.ridge[i], self.sheet[i]]).collect();
         out.clear();
         let mut n = M;
         loop {
             out.push(
                 level
                     .iter()
-                    .flat_map(|v| {
-                        [
-                            (v[0] * 255.0) as u8,
-                            (v[1] * 255.0) as u8,
-                            0,
-                            255,
-                        ]
-                    })
+                    .flat_map(|v| [(v[0] * 255.0) as u8, (v[1] * 255.0) as u8, 0, 255])
                     .collect(),
             );
             if n == 1 {
@@ -381,36 +424,40 @@ impl Salt {
         for _ in 0..steps {
             self.convect();
         }
-        self.find_sheets();
+        for _ in 0..SHEET_SLICES {
+            self.find_sheets();
+        }
+    }
+
+    /// The convection's field, for studies (examples/convection.rs).
+    pub fn field(&self) -> &[f32] {
+        &self.u
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn hexagons_grow() {
+    fn hexagons_grow_and_stay_bounded() {
         let mut s = Salt::new(3);
-        for i in 0..3000 {
+        for _ in 0..3000 {
             s.convect();
-            if i % 500 == 0 {
-                let amp = s.u.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-                eprintln!("{i} amp {amp}");
-            }
         }
-        let amp = s.u.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-        assert!(amp > 0.1, "{amp}");
+        let span = s.span();
+        assert!(span[1] > 0.5 && span[1] < 3.0, "{span:?}");
     }
-}
-impl Salt {
-    /// The convection field's largest swing (for studies).
-    pub fn amp(&self) -> f32 {
-        self.u.iter().fold(0.0f32, |m, v| m.max(v.abs()))
-    }
-}
-impl Salt {
-    /// The convection field, for studies.
-    pub fn field(&self) -> &[f32] {
-        &self.u
+
+    #[test]
+    fn a_season_leaves_ridges_and_no_nan() {
+        let mut s = Salt::new(5);
+        let mut most = 0.0f32;
+        for _ in 0..(70 * 30) {
+            s.step(1.0 / 30.0);
+            most = most.max(s.ridge.iter().fold(0.0f32, |m, v| m.max(*v)));
+            assert!(s.ridge.iter().all(|v| v.is_finite()));
+        }
+        assert!(most > 0.5, "{most}");
     }
 }

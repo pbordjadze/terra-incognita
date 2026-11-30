@@ -1,0 +1,4 @@
+{ "_": "A shake on the dry white crust brings the squall: the sky greys, the rain comes, the water rises over the ridges and dissolves them.", "size": [1179, 2556], "ppp": 3, "seconds": 70, "fps": 15,
+  "events": [ { "t": 58.0, "tap": "near" }, { "t": 60.0, "shake": true } ],
+  "film": { "from": 57.0, "to": 70.0, "every": 0.0666667 },
+  "shots": [57.5, 59.0, 61.0, 63.0, 66.0, 69.5], "audio": true }

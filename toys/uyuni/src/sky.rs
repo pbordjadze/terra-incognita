@@ -61,8 +61,8 @@ fn lerp3(a: Rgb, b: Rgb, t: f32) -> Rgb {
 
 /// The sky's bands: the paint program has no gradient, so the sky is laid in flat bands, each one level a
 /// separation, narrower toward the horizon where the colour changes fastest (lower edges in degrees).
-const BANDS: [f32; 13] = [
-    62.0, 47.0, 37.0, 29.0, 23.0, 18.0, 14.0, 10.5, 7.5, 5.0, 3.0, 1.4, 0.0,
+const BANDS: [f32; 15] = [
+    72.0, 62.0, 53.0, 45.0, 37.0, 29.0, 23.0, 18.0, 14.0, 10.5, 7.5, 5.0, 3.0, 1.4, 0.0,
 ];
 
 struct Sky {
@@ -133,11 +133,23 @@ fn clear_sky() -> Sky {
         cumulus(&mut dabs, &mut seed, az, dist, tower, lit);
     }
     // three near towers that fill the opening view
-    cumulus(&mut dabs, &mut seed, -11.0, 12.0, 1.0, lit);
-    cumulus(&mut dabs, &mut seed, 14.0, 17.0, 0.8, lit);
-    cumulus(&mut dabs, &mut seed, -42.0, 13.0, 0.9, lit);
+    // and towers nearer, all round, so every way the walker turns has its clouds in the mirror
+    for (az, dist, tower) in [
+        (-11.0, 12.0, 1.0),
+        (14.0, 17.0, 0.8),
+        (-42.0, 13.0, 0.9),
+        (48.0, 14.0, 1.0),
+        (82.0, 19.0, 0.7),
+        (118.0, 13.0, 0.9),
+        (175.0, 15.0, 1.0),
+        (-150.0, 12.0, 0.8),
+        (-100.0, 16.0, 1.0),
+        (-70.0, 21.0, 0.6),
+    ] {
+        cumulus(&mut dabs, &mut seed, az, dist, tower, lit);
+    }
     Sky {
-        zenith: [30.0, 70.0, 158.0],
+        zenith: [22.0, 56.0, 146.0],
         horizon: [200.0, 214.0, 230.0],
         ground: [222.0, 224.0, 230.0],
         dabs,
@@ -175,10 +187,10 @@ fn hills(storm: bool) -> Vec<Hill> {
     let mut v = vec![
         Hill {
             az: 22.0,
-            half_width: 9.0,
-            height: 2.4,
-            fill: c(118.0, 92.0, 112.0),
-            streak: Some((c(176.0, 122.0, 84.0), 0.55)),
+            half_width: 11.0,
+            height: 2.1,
+            fill: c(124.0, 116.0, 142.0),
+            streak: Some((c(152.0, 128.0, 124.0), 0.62)),
         },
         Hill {
             az: -31.0,
@@ -226,7 +238,10 @@ impl Sky {
             return self.ground;
         }
         // the bands
-        let i = BANDS.iter().position(|&b| el >= b).unwrap_or(BANDS.len() - 1);
+        let i = BANDS
+            .iter()
+            .position(|&b| el >= b)
+            .unwrap_or(BANDS.len() - 1);
         let t = i as f32 / (BANDS.len() - 1) as f32;
         let mut c = lerp3(self.zenith, self.horizon, t.powf(1.3));
         // the hills, each a flat fill over the sky
@@ -234,7 +249,8 @@ impl Sky {
             let d = wrap(az - h.az).abs();
             if d < h.half_width {
                 let x = d / h.half_width;
-                let top = h.height * (1.0 - x * x).max(0.0).powf(0.8);
+                // a volcano's profile: concave flanks rising to a broad, worn summit
+                let top = h.height * (1.0 - x.powf(0.6)).max(0.0).powf(1.6).min(0.82) / 0.82;
                 if el < top {
                     c = h.fill;
                     if let Some((s, w)) = h.streak {

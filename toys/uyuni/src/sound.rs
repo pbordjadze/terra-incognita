@@ -17,6 +17,8 @@ use toy_kit::Synth;
 
 /// The orchestra's sampling rate (Hz).
 pub const R: f64 = 20_000.0;
+/// The orchestra's level into the converter.
+const GAIN: f32 = 2.1;
 /// A stored function's length: 512 samples, 511 independent (F(0) = F(511)).
 const NF: usize = 512;
 /// The rows of sky the ring notes read, by the elevation (degrees) the ring's water reflects.
@@ -61,13 +63,9 @@ pub fn gen(row: &[f32]) -> Vec<f32> {
             .map(|k| (k as f32 / (NF - 1) as f32 * std::f32::consts::TAU).sin())
             .collect();
     }
-    let mut f: Vec<f32> = (0..NF - 1)
-        .map(|k| row[k * row.len() / (NF - 1)])
-        .collect();
+    let mut f: Vec<f32> = (0..NF - 1).map(|k| row[k * row.len() / (NF - 1)]).collect();
     let mean = f.iter().sum::<f32>() / f.len() as f32;
-    let peak = f
-        .iter()
-        .fold(1e-4f32, |m, v| m.max((v - mean).abs()));
+    let peak = f.iter().fold(1e-4f32, |m, v| m.max((v - mean).abs()));
     for v in &mut f {
         *v = (*v - mean) / peak;
     }
@@ -265,7 +263,7 @@ impl Orchestra {
         let mut out = [0.0f32; 2];
         // the mirror's hum: the sky ahead as a waveform, a low A and the fifth above, louder over water
         self.fade = (self.fade + dt / 1.5).min(1.0);
-        let hum = 0.05 + 0.11 * wet;
+        let hum = 0.035 + 0.075 * wet;
         let mut h = 0.0;
         for (k, hz) in [55.0, 82.5].iter().enumerate() {
             let a = self.drone_osc[k].tick(&self.drone[0], *hz);
@@ -277,11 +275,11 @@ impl Orchestra {
         // the wind: RAN, its bandwidth rising with the wind, its loudness wandering on a slower RAN
         let gust = 0.6 + 0.4 * self.wind[2].tick(0.06);
         let bw = 20.0 + 170.0 * wind;
-        let wa = (0.02 + 0.14 * wind) * gust;
+        let wa = (0.015 + 0.1 * wind) * gust;
         out[0] += self.wind[0].tick(bw) * wa;
         out[1] += self.wind[1].tick(bw) * wa;
         // the rain's hiss on water: RAN at full bandwidth
-        let ra = 0.09 * rain;
+        let ra = 0.13 * rain;
         out[0] += self.rain[0].tick(400.0) * ra;
         out[1] += self.rain[1].tick(400.0) * ra;
         // the crust growing: crystals ticking, now and then, as fast as it grows
@@ -353,7 +351,7 @@ impl Synth for Orchestra {
                 let s = self.sample();
                 // twelve bits, and the sample held until the next
                 for c in 0..2 {
-                    let v = s[c].clamp(-1.0, 1.0);
+                    let v = (s[c] * GAIN).clamp(-1.0, 1.0);
                     self.held[c] = (v * 2047.0).round() / 2047.0;
                 }
             }

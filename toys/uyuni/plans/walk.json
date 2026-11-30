@@ -1,0 +1,5 @@
+{ "_": "Walking: the mirror pulled toward you, a stride at a time, each footfall sending rings out ahead; then the world turned aside to bring Tunupa and the sun's side round.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 30,
+  "events": [ { "t": 1.0, "drag": [[196, 520], [196, 760]], "for": 1.6 }, { "t": 3.4, "drag": [[196, 520], [196, 760]], "for": 1.6 },
+              { "t": 7.0, "drag": [[330, 650], [60, 650]], "for": 2.5 } ],
+  "film": { "from": 0.5, "to": 14.0, "every": 0.0333333, "fingers": true },
+  "shots": [0.9, 2.8, 5.5, 8.5, 10.0, 13.5], "audio": true }
