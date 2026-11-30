@@ -701,6 +701,13 @@ impl Toy for Terra {
             .flatten()
     }
 
+    fn title(&self) -> Option<String> {
+        // the open toy's quiet line (The Quake's quake, Screw's song)
+        self.inside()
+            .then(|| self.room.as_ref().and_then(|r| r.title()))
+            .flatten()
+    }
+
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
         self.held_switches()
     }

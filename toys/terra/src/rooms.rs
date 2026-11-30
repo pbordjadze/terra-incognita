@@ -31,6 +31,8 @@ pub trait Room {
     fn rules(&self) -> Option<Rules>;
     fn origins(&self) -> Option<Rules>;
     fn style(&self) -> Option<toy_kit::info::Style>;
+    /// The toy's quiet line at the top (`Toy::title`).
+    fn title(&self) -> Option<String>;
     fn card_at_top(&self) -> bool;
     fn switches(&self) -> Vec<Switch>;
     fn set_switch(&mut self, i: usize, on: bool);
@@ -181,6 +183,9 @@ impl<T: Toy> Room for Inside<T> {
     }
     fn style(&self) -> Option<toy_kit::info::Style> {
         self.toy.style()
+    }
+    fn title(&self) -> Option<String> {
+        self.toy.title()
     }
     fn card_at_top(&self) -> bool {
         self.toy.card_at_top(&self.ctx)

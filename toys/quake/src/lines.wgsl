@@ -118,17 +118,18 @@ fn quake(k: vec2<f32>) -> f32 {
   return sum / PGV_TOP;
 }
 
-// the tears themselves, keyed in like the finger's disc: a bright seam along each fault while it runs, fading
-// once it stops
+// the tears themselves, keyed in like the finger's disc: a bright seam along each fault while it runs, a scar
+// fading once it stops
 fn tears(k: vec2<f32>) -> f32 {
   var v = 0.0;
   for (var i = 0; i < 8; i++) {
     let e = u.ev[i];
-    if (e.x < 0.0 || e.x > e.y + 3.0) { continue; }
+    if (e.x < 0.0 || e.x > e.y + 14.0) { continue; }
     let len = VR * min(e.x, e.y);
     let dd = to_tear(k - u.evp[i].xy, u.evp[i].zw, max(len, 0.3));
-    let fade = select(exp(-(e.x - e.y) / 0.8), 1.0, e.x < e.y);
-    v = max(v, fade * (1.0 - smoothstep(0.25, 0.9, dd)));
+    // while it runs, a raised seam; once it stops, a scar that fades over a few seconds
+    let fade = select(0.45 * exp(-(e.x - e.y) / 4.0), 1.0, e.x < e.y);
+    v = max(v, fade * (1.0 - smoothstep(0.35, 1.5, dd)));
   }
   return v;
 }

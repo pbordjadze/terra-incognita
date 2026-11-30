@@ -41,6 +41,16 @@ const HOLD_STRIKE: f64 = 300.0;
 /// The phosphor and the rescan camera's lag together: how long a trace lingers (s).
 const LAG: f64 = 0.05;
 
+/// What the quiet line at the top says of the latest quake.
+#[derive(Clone, Copy)]
+enum Caption {
+    /// One of the great quakes (its place in the history).
+    Great(usize),
+    /// One a finger tore.
+    Torn,
+    Aftershock,
+}
+
 /// A finger down: where (pt), since when, and the quake it is tearing (its start), once it is.
 #[derive(Clone, Copy)]
 struct Hold {
@@ -69,6 +79,10 @@ pub struct Quake {
     /// The last quake that was not an aftershock: a tap begins it again, a shake brings its aftershocks.
     last: Option<Running>,
     hold: Option<Hold>,
+    /// The latest quake (its start) and what the line at the top calls it.
+    caption: Option<(f64, Caption)>,
+    /// What the line calls the last mainshock, for when it begins again.
+    last_kind: Caption,
     /// Where a finger stands (km east, north of the origin), and since when.
     spot: Option<([f64; 2], f64)>,
     on: [bool; 4],
@@ -163,6 +177,8 @@ impl Quake {
         let s = self.data.history[self.next % self.data.history.len()].clone();
         let at = quake::km(&self.data, s.lon, s.lat);
         let q = Running::new(at, s.depth_km, s.mag, s.strike, self.t);
+        self.last_kind = Caption::Great(self.next % self.data.history.len());
+        self.caption = Some((self.t, self.last_kind));
         self.next = (self.next + 1) % self.data.history.len();
         self.next_at = self.t + q.dur + BETWEEN;
         self.begin(q, true);
@@ -172,7 +188,10 @@ impl Quake {
     fn again(&mut self) {
         self.running.clear();
         match self.last {
-            Some(q) if q.dur.is_finite() => self.begin(q, true),
+            Some(q) if q.dur.is_finite() => {
+                self.caption = Some((self.t, self.last_kind));
+                self.begin(q, true);
+            }
             _ => self.great(),
         }
     }
@@ -182,6 +201,8 @@ impl Quake {
         let at = self.place_at(h.at);
         let mut q = Running::new(at, HOLD_DEPTH, quake::M_MIN, HOLD_STRIKE, self.t);
         q.dur = f64::INFINITY;
+        self.last_kind = Caption::Torn;
+        self.caption = Some((self.t, Caption::Torn));
         self.begin(q, true);
         self.hold = Some(Hold {
             quake: Some(self.t),
@@ -385,6 +406,8 @@ impl Toy for Quake {
             next_at: FIRST,
             last: None,
             hold: None,
+            caption: None,
+            last_kind: Caption::Torn,
             spot: None,
             on: [true; 4],
             t: 0.0,
@@ -471,6 +494,7 @@ impl Toy for Quake {
             self.pending.remove(0).1
         };
         let q = Running::new(s.at, s.depth, s.mag, s.strike, self.t);
+        self.caption = Some((self.t, Caption::Aftershock));
         self.begin(q, false);
     }
 
@@ -483,6 +507,7 @@ impl Toy for Quake {
         }
         while self.pending.first().is_some_and(|p| p.0 <= t) {
             let s = self.pending.remove(0).1;
+            self.caption = Some((t, Caption::Aftershock));
             self.begin(Running::new(s.at, s.depth, s.mag, s.strike, t), false);
         }
         self.running.retain(|r| !r.0.gone(t));
@@ -546,6 +571,21 @@ impl Toy for Quake {
             "Earthquakes under Los Angeles. Hold to tear a fault: longer, bigger.",
             vec![info::Stroke::hold(0.5, 2.0, [s[0] * 0.62, s[1] * 0.45])],
         ))
+    }
+
+    fn title(&self) -> Option<String> {
+        // the latest quake, while its waves are still out: its name and magnitude
+        let (t0, c) = self.caption?;
+        let q = self.running.iter().map(|r| &r.0).find(|q| q.t0 == t0)?;
+        let m = q.final_mag(self.t);
+        Some(match c {
+            Caption::Great(i) => {
+                let s = &self.data.history[i];
+                format!("{}, {} · magnitude {:.1}", s.name, s.year, s.mag)
+            }
+            Caption::Torn => format!("Magnitude {m:.1}"),
+            Caption::Aftershock => format!("Aftershock · magnitude {m:.1}"),
+        })
     }
 
     fn style(&self) -> Option<info::Style> {
