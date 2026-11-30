@@ -98,12 +98,12 @@ fn marks(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, t: f32) {
         }
     }
     let (_, lobe, side) = best;
-    let r = 0.13 * tr.leaf.width * (0.45 + 0.55 * k);
+    let r = 0.1 * tr.leaf.width * (0.45 + 0.55 * k);
     for i in 0..n.min(trap::SEAL_AT) {
         let s = -0.6 + 0.3 * i as f32;
         let (p, n_in) = tr.lobe_point(fr, lobe, s, 0.6);
         let c = scene::madd(p, n_in, side * 0.25);
-        m.ellipse(c, fr.x, r, r, 0.9, D_GOLD, mesh::M_FLAT);
+        m.ellipse(c, fr.x, r, r, 0.68, D_GOLD, mesh::M_FLAT);
     }
 }
 

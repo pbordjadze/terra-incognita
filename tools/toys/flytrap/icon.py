@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws Flytraps' icon from the toy itself (toys/flytrap/icon.png, 1024 px): plays a short square plan
-with the release check, a second into the opening, as the spider's first touch lights the near trap's
-count in gold, and crops the near trap. The name and the final icon are the owner's.
+with the release check to the opening's fifth second, when the near trap has shut on the spider and
+holds four touches as four gold dabs, and crops the near trap. The name and the final icon are the owner's.
 
     python3 tools/toys/flytrap/icon.py          # builds flytrap-check if needed
 """
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[3]
 TOYS = ROOT / "toys"
 N = 1024
 # the moment (seconds into the opening) and the crop, as shares of the square frame: left, top, size
-AT = 1.0
+AT = 4.5
 CROP = (0.24, 0.17, 0.42)
 
 

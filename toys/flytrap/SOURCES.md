@@ -125,3 +125,18 @@ as fetched (November 30, 2026), and what is invented.
 - **Invented.** The flies' buzz (a reed through a comb-and-paper's formant): no source lists one. The
   waltz and the cue choices are the toy's; period cue sheets recommended stock moods like these, but
   none is followed note for note.
+
+## The museum card (for `fn museum`, once the kit has it)
+
+Each link fetched November 30, 2026:
+- **Look:** *The Birth of a Flower*, F. Percy Smith for Kineto, London, 1910: "a sepia- and cobalt-toned
+  series of flowers bursting into bloom", "a watershed moment in the use of what we now know as timelapse"
+  ([BFI, 10 great natural history films](https://www.bfi.org.uk/lists/10-great-natural-history-films)).
+  The BFI's Screenonline page for the film is archived and Smith's plant films aren't on BFI Player, so
+  the card reads about it rather than shows it.
+- **Look:** Pathécolor stencil colouring, Pathé Frères, Vincennes, from 1905: "Stencil coloring required
+  the manual cutting, frame by frame, of the area which was to be tinted" (the Timeline of Historical
+  Film Colors, Barbara Flueckiger, with frames from archive prints:
+  [filmcolors.org](https://filmcolors.org/timeline-entry/1218/)).
+- **Real:** the count, Böhm et al. 2016, *Current Biology*, "The Venus Flytrap *Dionaea muscipula* Counts
+  Prey-Induced Action Potentials to Induce Sodium Uptake" ([PMC4751343](https://pmc.ncbi.nlm.nih.gov/articles/PMC4751343/)).
