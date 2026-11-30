@@ -440,13 +440,7 @@ pub fn gpu() -> anyhow::Result<Gpu> {
 
 /// The same device again (a run of its own, the GPU shared).
 fn share(g: &Gpu) -> Gpu {
-    Gpu {
-        device: g.device.clone(),
-        queue: g.queue.clone(),
-        format: g.format,
-        alpha_mode: g.alpha_mode,
-        adapter_info: g.adapter_info.clone(),
-    }
+    g.clone()
 }
 
 /// The toy's data directory: `TOY_ASSETS`, or `toys/build/<toy>/assets` (tools/toys/assets.py).

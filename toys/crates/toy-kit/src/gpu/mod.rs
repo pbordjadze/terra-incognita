@@ -12,6 +12,7 @@ pub use textures::Textures;
 pub use view::{View, ViewUniform, VIEW_WGSL};
 
 /// The device and its queue, shared by every pass.
+#[derive(Clone)]
 pub struct Gpu {
     pub device: Arc<wgpu::Device>,
     pub queue: Arc<wgpu::Queue>,
