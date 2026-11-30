@@ -65,3 +65,4 @@ sample-and-hold of uniform noise).
 | Mosquito Bay | Fischinger, the Lumigraph (1950) | none of its own: played to LP records | Fischinger's Ornament Sound (1932): four parallel tracks of cut templates, redrawn a frame at a time, on `voice::optical` |
 | Bubblers | Patel, Bead Game (1977) | J.P. Ghosh's tabla | a modal tabla playing teentaal's theka, as much of it as the crabs are busy; a footstep a DHA with the heel's bend |
 | Hoh | Bartosch, L'Idée (1932; scored 1934) | Honegger's score with an ondes Martenot | an ondes line on the ring, following the young trees' race, through the Palme's strings and the Métallique's gong |
+| The Quake | Rutt/Etra Scan Processor (1973) | the Vasulkas' sound from the same signals as the image | the lines' deflecting voltage as a VCO's pitch, energy-gated static, the raster's buzz; a held tear a climbing pulse |

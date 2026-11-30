@@ -69,7 +69,7 @@ pub struct Quake {
     data: Data,
     sheet: Sheet,
     scan: scan::Scan,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
     /// The quakes whose waves are still crossing, and for each whether its P and S have reached the finger.
     running: Vec<(Running, [bool; 2])>,
     /// The aftershocks still to come: when (the toy's seconds), and what.
@@ -268,6 +268,7 @@ impl Quake {
         };
         let m = q.mag(self.t - q.t0);
         if m.floor() as i32 > h.felt {
+            self.ears.knocks.add(1.0);
             ctx.feel(if m >= 6.0 { Haptic::Thud } else { Haptic::Firm });
             self.hold = Some(Hold {
                 felt: m.floor() as i32,
@@ -416,7 +417,7 @@ impl Toy for Quake {
             data,
             sheet,
             scan: scan::Scan::new(&ctx.gpu, tex.view, site.view),
-            sound: sound::Sound::default(),
+            ears: Default::default(),
             running: Vec::new(),
             pending: Vec::new(),
             rng: Rng(0x5EE5_1A1C),
@@ -531,8 +532,10 @@ impl Toy for Quake {
         self.running.retain(|r| !r.0.gone(t));
         self.feel(ctx);
         let l = self.listener();
-        let mut s = 0.0f64;
+        let (mut s, mut swing) = (0.0f64, 0.0f64);
         for (q, _) in &self.running {
+            // the swing now, signed, as it deflects the lines
+            swing += felt(&self.sheet, &self.data, q, l, t, &self.on);
             // the rumble follows the shaking's envelope here: the swing's size a little either side of now
             let a = (0..4)
                 .map(|i| felt(&self.sheet, &self.data, q, l, t + i as f64 * 0.11, &self.on).abs())
@@ -540,7 +543,13 @@ impl Toy for Quake {
             s += a;
         }
         let chime = self.alert().map_or(0.0, |a| a.2);
-        self.sound.set((s * 2.0).min(1.0) as f32, chime as f32);
+        let e = &self.ears;
+        e.energy.set((s * 2.0).min(1.0) as f32);
+        e.swing.set((swing * 2.0).clamp(-1.0, 1.0) as f32);
+        e.chime.set(chime as f32);
+        e.held.set(if self.hold.is_some() { 1.0 } else { 0.0 });
+        let torn = self.held().map_or(0.0, |q| q.mag(t - q.t0));
+        e.mag.set(torn as f32);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -561,7 +570,7 @@ impl Toy for Quake {
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
