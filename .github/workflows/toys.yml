@@ -12,6 +12,9 @@ name: Toys
 #           (tools/toys/sim_launch.sh), failing if it closes. On main it is released as `terra-build-<n>` (the five newest kept);
 #           on a branch it is the `terra-ipa` artifact.
 #   publish on main after a release: the SideStore source regenerated with every app (ci/sidestore_publish.sh).
+#   apk     Linux, whenever Terra is checked: Terra for Android (toys/android/build.sh: the Rust library for arm64 and
+#           the emulator's x86_64, the Kotlin frame, Gradle), opened in an emulator (tools/toys/android_launch.sh),
+#           failing if it closes; the APK and what the emulator showed are the `terra-apk` artifact.
 #   web     on main once Terra is checked: Terra for the web (tools/toys/web_build.sh) on the `web` branch, which the
 #           owner's site serves at an unlisted path. CI owns that branch.
 
@@ -50,6 +53,7 @@ jobs:
       check: ${{ steps.plan.outputs.check }}
       ipa: ${{ steps.plan.outputs.ipa }}
       kit: ${{ steps.plan.outputs.kit }}
+      apk: ${{ steps.plan.outputs.apk }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false, fetch-depth: 0, filter: 'blob:none' }
@@ -161,6 +165,46 @@ jobs:
           git init -q && git checkout -q -b web && git add -A
           git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "Terra for the web, from ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "web:refs/heads/web"
+
+  apk:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.apk == 'true' }}
+    name: Terra for Android (APK, opened in an emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Rust (the version rust-toolchain.toml names)
+        run: bash ci/rust.sh aarch64-linux-android x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: toys, key: android }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Build the APK
+        run: |
+          set -o pipefail
+          command -v cargo-ndk > /dev/null || cargo install -q cargo-ndk --version 4.1.2 --locked
+          mkdir -p out
+          BUILD="$BUILD" bash toys/android/build.sh out 2>&1 | tee out/apk-build.log | tail -30
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Open it in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: false
+          script: bash tools/toys/android_launch.sh out/terra.apk out/emulator
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: terra-apk, path: out, if-no-files-found: error }
 
   kit:
     # toy-kit as other repositories use it (docs/kit.md): without the globe, and the web shell for

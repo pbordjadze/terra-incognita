@@ -46,7 +46,7 @@ impl<T: Toy> Frame<T> {
             height: height.max(1),
             present_mode: wgpu::PresentMode::Fifo,
             desired_maximum_frame_latency: 2,
-            alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+            alpha_mode: gpu.alpha_mode,
             view_formats: vec![],
         };
         surface.configure(&gpu.device, &config);
@@ -66,6 +66,24 @@ impl<T: Toy> Frame<T> {
             drawn: 0,
             started: None,
         })
+    }
+
+    /// The instance the surface came from (a platform makes a new surface from it when its window is remade).
+    pub fn instance(&self) -> &wgpu::Instance {
+        &self._instance
+    }
+
+    /// The platform's window was remade (Android's comes and goes as the app does): the toy draws on the new
+    /// surface, made from `instance()`, from the next frame.
+    pub fn set_surface(
+        &mut self,
+        surface: wgpu::Surface<'static>,
+        width: u32,
+        height: u32,
+        scale: f64,
+    ) {
+        self.surface = surface;
+        self.resize(width, height, scale);
     }
 
     pub fn resize(&mut self, width: u32, height: u32, scale: f64) {

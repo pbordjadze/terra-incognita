@@ -196,3 +196,7 @@ Maker's answer: taken: a falling tree's crown spreads in the plane it falls thro
 ## Frost on Foldès' Metadata · Round 3 (owed) · 2026-11-30 ET · build PR 59 · critic fresh
 First: the 15 s frame striking, a dense engraved fern frost before the field and treeline; reads as a real window | Weakest: the drag leaves separate stamped asterisks; plates high and ferns low don't show | Change: the wipe a melted stripe refilling from its edges; plainly plate-like up high | Ship: no
 Maker's answer: declined: a finger on clear glass seeds a crystal every 56 points by design (the melt plan shows a finger on ice melting, which refills from the edges); plates high and ferns low is the growth rule (`lib.rs`, Reiter's phase diagram), the difference shows in the first seconds of each crystal, not in the full pane · Conductor: done, three rounds; what's left is the owner's call
+
+## Throats, density (Nov 30)
+
+The owner, on sparse vs dense: "Whichever is cooler." A blind critic compared the 64 px dots (Y) with 24 px dots (X) over one cycle and picked X: the harmonic motion shows as whole figures (a spiral vortex and rosette rings filling the screen) where Y read as scattered confetti over the wash. Its one weakness: dots smearing into dashes and a woven texture away from the hub. Shutter halved (0.16 s to 0.08 s) for crisper dots; checked by eye at 12 s. Shipped: DOT_PX 24, SHUTTER_S 0.08; blocks stay at least two rocks until the orbits still, so a pinch never drops the dots at once (review).
