@@ -1,0 +1,3 @@
+{"_": "Hunger's switch: off, every larva glows the same, hungry or fed; on again, the hungry ones brighten.", "size": [1179, 2556], "ppp": 3, "seconds": 10, "fps": 20,
+ "events": [{"t": 1.0, "tap": "rules"}, {"t": 1.3, "switch": [0, false]}, {"t": 2.5, "tap": [196, 300], "inert": true}, {"t": 6.0, "tap": "rules"}, {"t": 6.3, "switch": [0, true]}],
+ "shots": [{"t": 0.9, "name": "hungry"}, {"t": 1.2, "name": "sheet"}, {"t": 5.5, "name": "all-alike"}, {"t": 9.8, "name": "hungry-again"}]}
