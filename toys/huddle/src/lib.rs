@@ -388,11 +388,14 @@ impl Toy for Huddle {
                 self.calls_owed += 0.35;
                 if self.calls_owed >= 1.0 {
                     self.calls_owed -= 1.0;
+                    // heard only from a bird on the screen, at its height
                     let q = self.to_screen(p);
-                    self.ears
-                        .call_step
-                        .set(plate::step_of(q[1], self.size_pt[1]));
-                    self.ears.calls.add(1.0);
+                    if (0.0..=self.size_pt[1]).contains(&q[1]) {
+                        self.ears
+                            .call_step
+                            .set(plate::step_of(q[1], self.size_pt[1]));
+                        self.ears.calls.add(1.0);
+                    }
                 }
             }
         }

@@ -139,6 +139,10 @@ impl Synth for Sound {
         let frames = out.len() / channels.max(1);
         for f in 0..frames {
             let w = self.wind.to(wind, follow);
+            // the line come round to the left edge again: no sweep back across the speakers
+            if (line - self.line.v).abs() > 1.0 {
+                self.line.v = line;
+            }
             let pos = self.line.to(line, follow);
             let mut s = 0.0;
             for (k, t) in self.tones.iter_mut().enumerate() {

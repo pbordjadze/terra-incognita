@@ -30,7 +30,8 @@ impl Default for Plate {
 
 /// A height on the screen (pt from the top, of `h`) as the plate's microtone.
 pub fn step_of(y: f64, h: f64) -> f32 {
-    ((1.0 - y / h.max(1.0)).clamp(0.0, 1.0) * RANGE as f64) as f32
+    // on the plate's grid: a scratch is on one of its tracks
+    ((1.0 - y / h.max(1.0)).clamp(0.0, 1.0) * RANGE as f64).floor() as f32
 }
 
 impl Plate {
@@ -61,7 +62,11 @@ impl Plate {
             .filter(|(_, c)| **c > 0)
             .map(|(k, c)| (*c, k))
             .collect();
-        want.sort_unstable_by(|a, b| b.cmp(a));
+        // the most birds first; among equals, those already sounding, then spread over the range (so a
+        // crowded column keeps its bottom as well as its top)
+        let slots = self.slots;
+        let key = |c: u16, k: usize| (c, slots.contains(&(k as i32)), (k * 97) % (RANGE + 1));
+        want.sort_unstable_by_key(|w| std::cmp::Reverse(key(w.0, w.1)));
         want.truncate(SLOTS);
         // a slot already on a wanted microtone keeps it; the rest are freed and take the others
         let held = |k: usize, slots: &[i32; SLOTS]| slots.contains(&(k as i32));
