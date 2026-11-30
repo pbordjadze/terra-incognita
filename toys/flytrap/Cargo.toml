@@ -1,0 +1,25 @@
+[package]
+name = "flytrap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Flytraps (a working title): wild Venus flytraps in the Green Swamp, North Carolina, counting the touches on their trigger hairs, as an F. Percy Smith nature film coloured by Pathécolor stencil."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "flytrap-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

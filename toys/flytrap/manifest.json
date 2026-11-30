@@ -1,0 +1,4 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). Flytraps needs none: the savanna, the traps and their insects are drawn from code, and the traps follow the measured rules in src/trap.rs.",
+  "files": {}
+}
