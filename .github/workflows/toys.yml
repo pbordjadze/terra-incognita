@@ -108,6 +108,8 @@ jobs:
           bash tools/toys/launch_check.sh ${{ matrix.toy }}
       - name: Play every plan
         working-directory: toys
+        # (bash's pipefail: a plan that fails fails the step, though its lines go through tee)
+        shell: bash
         # every touch in a plan must do something visible (warned, not failed, unless a plan is strict)
         env: { KIT_TAP_CHECK: '1' }
         run: |
