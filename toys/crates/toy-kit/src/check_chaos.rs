@@ -418,8 +418,10 @@ fn judge(all: &[Measures], b: &Budget) -> Vec<String> {
             "MB",
         ),
         over(
+            // past the most it held at either earlier reading: a buffer's high-water that comes and goes
+            // (a toy remade by a restore starts its shape list empty) is not growth; a climbing heap is
             "the Rust heap still growing in the second half",
-            most(|m| m.heap_mb[1] - m.heap_half_mb),
+            most(|m| m.heap_mb[1] - m.heap_half_mb.max(m.heap_mb[0])),
             b.heap_growth_mb / 2.0,
             "MB",
         ),
