@@ -47,9 +47,9 @@ pub const RULES: [&str; 3] = ["Shielded lights", "Amber lamps", "Clear sky"];
 /// life, compressed).
 const BRIGHTEN_S: f32 = 0.5;
 const DARKEN_S: f32 = 4.5;
-/// What the whole lit town in view adapts the eye to (cd/m², my reading: the lamps of a town spread below hold
-/// the eye at the low mesopic, a limit near V 5).
-const TOWN_EYE: f32 = 0.012;
+/// What the whole lit town in view adapts the eye to (cd/m², my reading: the lamps of a town spread below, and
+/// the bare ones glaring, hold the eye in the mesopic, a limit near V 4.5: some fifty to a hundred stars in view).
+const TOWN_EYE: f32 = 0.08;
 
 pub struct Skyglow {
     cam: Camera,
@@ -225,9 +225,10 @@ impl Skyglow {
             if alt < 0.0 || camera::wrap(az - self.cam.az0).abs() > self.cam.half_across() {
                 continue;
             }
-            // brighter stars on lower partials of 60 Hz: V 0 on the 16th, V 6 on the 40th
-            let n = (16.0 + 4.0 * v.clamp(0.0, 6.0)).round();
-            let amp = 0.05 + 0.05 * (6.0 - v).clamp(0.0, 6.0) / 6.0;
+            // brighter stars on lower partials of 60 Hz: V 0 on the 8th, V 6 on the 26th (1,560 Hz, gentle on a
+            // phone's speaker)
+            let n = (8.0 + 3.0 * v.clamp(0.0, 6.0)).round();
+            let amp = 0.03 + 0.05 * (6.0 - v).clamp(0.0, 6.0) / 6.0;
             self.sound.send(Event::Star {
                 n,
                 pan: self.pan(az),
@@ -483,9 +484,9 @@ impl Toy for Skyglow {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Drag along the town to put its lights out; drag again to light them. Tap a light to switch it, hold one to shield it, shake for snow.",
-            "An old bare lamp throws a cone of light up into the haze, its line drawing a circle at the top. Shielded, it lights only the ground.",
+            "An old bare lamp throws a cone of light up into the haze; the cone's edge draws a circle at the top. Shielded, it lights only the ground.",
             "The air turns the light into a glow that hides the faint stars. White glows more than amber; cloud and snow make it brighter.",
-            "Put the town out and wait: as the eyes adapt, the Milky Way comes back.",
+            "Wait in the dark: as your eyes adapt, the Milky Way comes back.",
         ]))
     }
 

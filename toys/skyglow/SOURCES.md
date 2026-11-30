@@ -29,8 +29,8 @@ the stars, the town's lamps and main roads), `data/land.png` (the ground as seen
   (Meeus, *Astronomical Algorithms*, ch. 12), midnight of July 14, 2026, MST, near new moon, when the core of
   the Milky Way stands in the south-southwest over the town, and they turn with the sky in real time.
 - **The Milky Way:** NASA's *Deep Star Maps 2020* (NASA/Goddard Space Flight Center Scientific Visualization
-  Studio, SVS 4851; Gaia DR2: ESA/Gaia/DPAC), the 4k celestial map, read from its EXR, softened along right
-  ascension near the pole, stored log-encoded.
+  Studio, SVS 4851; Gaia DR2: ESA/Gaia/DPAC), the 4k celestial map, read from its EXR at 0.12° a texel, softened
+  along right ascension near the pole, stored log-encoded.
 
 ## The physics
 
@@ -40,9 +40,9 @@ the stars, the town's lamps and main roads), `data/land.png` (the ground as seen
   up near the horizon does most harm, so the direct share counts three times the reflected.
 - **Scattering into a glow.** The glow at each direction is the sum over the town's blocks of their upward
   light, falling off with distance as Walker's law, D^−2.5 (Walker 1977, PASP 89, 405), spread over the sky
-  near each block's direction and in a dome over town. Its level is set so the sky over town reads 19.9
-  mag/arcsec² with the town as mapped: a reading, not a measurement (Flagstaff's suburbs are usually quoted
-  near 20–21.5).
+  near each block's direction and in a dome over town. Its level is set so the sky over town reads 19.2
+  mag/arcsec² with the town as mapped and its old bare lamps lit: a suburb's sky, a reading, not a measurement
+  (Flagstaff's own, shielded and amber, is usually quoted near 20–21.5).
 - **The natural sky:** 2 × 10⁻⁴ cd/m² at the zenith (21.83 mag/arcsec²), brighter toward the horizon; air
   mass by Kasten & Young (1989); extinction 0.17 magnitudes per air mass.
 - **What the eye sees.** The faintest star seen against a sky of a given brightness, and the faintest
@@ -95,7 +95,9 @@ How the toy does it the long way:
   pinholes behind it, and the Milky Way shows only as far as the eye can make it out through the glow.
 - **What is drawn rather than real:** the band of sky just over the horizon is drawn twice as tall as the rest,
   and the ground below it opened out; the eye adapts to the lit town in view as well as to the sky (a town spread
-  below holds the eye near 0.012 cd/m², about a V 5 limit: my reading, not a measurement); the Milky Way's
+  below, its bare lamps glaring, holds the eye near 0.08 cd/m², a limit near V 4.5, and an eye so adapted loses
+  faint extended light below 5% of what it is adapted to, so the lit sky shows no Milky Way: my reading, not a
+  measurement); the Milky Way's
   unresolved stars glitter as a grain fixed to the sky, one speck a twelfth of a degree, placed at random, over
   the map's smooth light; once the eye is dark, the land shows by a starlight and airglow drawn to be seen
   (a little above what a dark-adapted eye makes of it), and a square put out keeps one lamp in four as a porch

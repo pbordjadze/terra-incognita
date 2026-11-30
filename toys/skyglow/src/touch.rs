@@ -42,7 +42,7 @@ pub struct Mark {
 }
 
 /// How long a mark shows (s).
-pub const MARK_S: f64 = 0.9;
+pub const MARK_S: f64 = 1.1;
 
 #[derive(Default)]
 pub struct Touch {

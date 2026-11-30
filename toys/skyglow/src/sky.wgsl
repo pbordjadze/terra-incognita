@@ -96,8 +96,10 @@ fn sky(alt: f32, az: f32, px: vec2<f32>) -> vec4<f32> {
   let beff = max(b, u.b.x);
   let m = milky_way(alt, az);
   // the band as the eye makes it out: nothing under its threshold, then brighter as it stands above it
-  let r = m.w / glow_threshold(mu_lum(beff));
-  let x = max(r - 1.0, 0.0) * 0.25;
+  // an eye held light-adapted by the lamps it looks at loses faint extended light below some per cent of what
+  // it is adapted to (Weber), however dark the patch of sky
+  let r = m.w / max(glow_threshold(mu_lum(beff)), 0.05 * u.b.x);
+  let x = max(r - 0.4, 0.0) * 0.3;
   // the band is made of stars too faint to see one by one: a grain of them, fixed to the sky (one in each cell
   // a twelfth of a degree across, somewhere in it, of its own brightness), so it glitters where it shows
   let rd = radec(alt, az);

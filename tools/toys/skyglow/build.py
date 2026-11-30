@@ -66,7 +66,7 @@ R_EARTH = 6371000.0
 REFRACTION = 0.13
 
 DEC_MIN = -75.0
-SKY_W, SKY_H = 2048, 800
+SKY_W, SKY_H = 3072, 1408
 LOG_LO, LOG_HI = -3.4, -0.2
 
 # the night the toy opens on: 2026-07-14 at midnight MST (UTC-7), near new moon, the Milky Way's core low in the
@@ -407,7 +407,7 @@ def soften(img: np.ndarray) -> np.ndarray:
     dec = 90 - (np.arange(h) + 0.5) / h * (90 - DEC_MIN)
     f = np.fft.fftfreq(w)
     spec = np.fft.fft(img, axis=1)
-    sigma = np.clip(1.0 / np.cos(np.radians(dec)), 1.0, w / 4)
+    sigma = np.clip(0.7 / np.cos(np.radians(dec)), 0.7, w / 4)
     spec *= np.exp(-2 * (np.pi * f[None, :] * sigma[:, None]) ** 2)[..., None]
     img = np.real(np.fft.ifft(spec, axis=1))
     k = np.array([0.25, 0.5, 0.25])

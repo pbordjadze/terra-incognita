@@ -193,29 +193,32 @@ pub fn marks(p: &mut Painter, marks: &[crate::touch::Mark], ppp: f32, t: f64) {
         if !(0.0..1.0).contains(&age) {
             continue;
         }
-        let fade = (1.0 - age) * (1.0 - age);
+        let fade = 1.0 - age * age;
         let c = if m.on {
-            [1.0, 0.72, 0.38]
+            [1.0, 0.8, 0.5]
         } else {
-            [0.7, 0.74, 0.8]
+            [0.85, 0.9, 1.0]
         };
         let at = [m.at[0] * ppp, m.at[1] * ppp];
         if m.shade {
-            // the shade: a short bar that drops onto the lamp (or lifts off it)
-            let k = (age / 0.3).min(1.0);
+            // the shade: a bar that drops onto the lamp and stays a moment (or lifts off it)
+            let k = (age / 0.25).min(1.0);
             let y = if m.on {
-                -14.0 + 11.0 * k
+                -22.0 + 18.0 * k
             } else {
-                -3.0 - 11.0 * k
+                -4.0 - 18.0 * k
             };
             let (a, b) = (
-                [at[0] - 9.0 * ppp, at[1] + y * ppp],
-                [at[0] + 9.0 * ppp, at[1] + y * ppp],
+                [at[0] - 14.0 * ppp, at[1] + y * ppp],
+                [at[0] + 14.0 * ppp, at[1] + y * ppp],
             );
-            p.glow(a, b, 1.2 * ppp, 1.0 * ppp, [c[0], c[1], c[2], 0.85 * fade]);
+            p.glow(a, b, 2.0 * ppp, 1.5 * ppp, [c[0], c[1], c[2], fade]);
+            p.glow(a, b, 6.0 * ppp, 6.0 * ppp, [c[0], c[1], c[2], 0.25 * fade]);
         } else {
-            let r = (5.0 + 22.0 * age.sqrt()) * ppp;
-            p.glow_ring(at, r, 1.1 * ppp, 1.0 * ppp, [c[0], c[1], c[2], 0.7 * fade]);
+            // the ring: opening from the square, bright, with a glow
+            let r = (6.0 + 30.0 * age.sqrt()) * ppp;
+            p.glow_ring(at, r, 2.0 * ppp, 1.2 * ppp, [c[0], c[1], c[2], fade]);
+            p.glow_ring(at, r, 6.0 * ppp, 5.0 * ppp, [c[0], c[1], c[2], 0.25 * fade]);
         }
     }
 }

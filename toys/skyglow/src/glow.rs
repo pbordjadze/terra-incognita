@@ -27,9 +27,10 @@ pub const ALT_HI: f32 = 64.0;
 const HAZE_M: f32 = 1800.0;
 const SPREAD_M: f32 = 2200.0;
 /// The share of the glow scattered more than once, laid over the whole sky.
-const DOME: f32 = 0.16;
-/// The sky over the town with Flagstaff as it is.
-const OVER_TOWN_MU: f32 = 19.9;
+const DOME: f32 = 0.3;
+/// The sky over the town as the toy opens, with its old bare lamps lit (my reading: a suburb's sky; Flagstaff's
+/// own, shielded and amber, is darker).
+const OVER_TOWN_MU: f32 = 19.2;
 /// The cloud deck's base above the eye (m) and its reflectance.
 const DECK_M: f32 = 1100.0;
 const DECK_ALBEDO: f32 = 0.6;
