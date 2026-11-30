@@ -1,5 +1,5 @@
 //! A crosser's trail: the last few seconds of where its pen has been, a point every `STEP` metres, each
-//! with the time it was set down and how broad the pen was there. Older ink fades from the tail, so what
+//! with the time it was set down. Ink older than `LASTS` is gone, stroke by stroke from the tail, so what
 //! is on the paper is always the crossing now, never every crossing laid over the last.
 
 use crate::site::V2;
@@ -17,8 +17,6 @@ pub const LASTS_YOURS: f32 = 30.0;
 pub struct Point {
     pub at: V2,
     pub t: f32,
-    /// how broad the pen was here (times its width)
-    pub wide: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -34,7 +32,6 @@ impl Default for Trail {
             pts: [Point {
                 at: [0.0; 2],
                 t: -1e9,
-                wide: 1.0,
             }; CAP],
             head: 0,
             n: 0,

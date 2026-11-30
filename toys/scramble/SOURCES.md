@@ -1,7 +1,7 @@
 # The Scramble: sources
 
-Shibuya Crossing, Tokyo (139.7005 E, 35.6595 N), seen from over the roof of MAGNET by SHIBUYA109 on
-its north-east corner. What is measured or published, what is a model's number, and what is drawn.
+Shibuya Crossing, Tokyo (139.7005 E, 35.6595 N), seen from high over its north-east side, near
+MAGNET by SHIBUYA109 on its corner. What is measured or published, what is a model's number, and what is drawn.
 
 ## The place
 
@@ -10,8 +10,8 @@ its north-east corner. What is measured or published, what is a model's number, 
   `data/shibuya.json`. The five signalled crosswalks tagged `crossing:scramble=yes` with zebra markings
   (the four sides and the one painted diagonal, south-east to north-west), the building footprints within
   230 m and their heights (OSM's `height`, else `building:levels` × 3.5 m, else 10 m), and the streets'
-  centre lines and lanes. MAGNET's own height (34.2 m in OSM) and a standing eye 1.6 m over it put the camera,
-  before it is raised (below).
+  centre lines and lanes. MAGNET's own height (34.2 m in OSM) and a standing eye 1.6 m over it put the roof
+  deck's eye, from which the camera is placed (below).
 - **Five crosswalks, one of them diagonal, about 36 m from Hachikō's corner to QFRONT's; a scramble since
   1973; "1回の歩行青信号で1000人以上" (over a thousand people a walk), up to 3,000 at the busiest; the walk
   comes round every two minutes; MAGNET's roof a known place to photograph it from**: Japanese Wikipedia,
@@ -42,36 +42,48 @@ its north-east corner. What is measured or published, what is a model's number, 
   simulations. This is the "Step aside" rule. Its strength k = 1.5 m²/s², the walkers' radii (0.25 m each),
   the cap on its push (4 m/s²) and the 5 m a walker looks ahead are this toy's choices, not the paper's.
 - **Measured here** (`cargo run --release -p scramble --example measure`, two cycles from the opening):
-  with step aside on, crossers average 1.2 m/s at the busiest and almost none stand in the road; off (each
-  walker only slows or stops for whoever is in its way, as if no one would step aside), they average
-  0.9 m/s and some 240 stand, and crossings take a third longer. Turning off the anisotropy (c = 1)
+  with step aside on, crossers average 1.15 m/s at the busiest and some 20 of over a thousand stand in the
+  road; off (each walker only slows or stops for whoever is in its way, as if no one would step aside),
+  they average 0.9 m/s and some 280 stand, and crossings take a third longer. The flows stay fairly mixed
+  by this measure either way (of a crosser's in-line neighbours, 0.42–0.46 walk the other way): the lanes
+  are short and many, not two clean ones. A preferred side would sort them further, but no fetched
+  source gives one for Shibuya, so the toy has none. Turning off the anisotropy (c = 1)
   changed nothing visible (it made the crowd slightly faster, not "sticky"), so it is in the model but is
   not a switch.
 
 ## Drawn (invented or tuned, not measured)
 
-- The signal's cycle: 38 s of walk and 6 s flashing (within the published 40–50 s), then 30 s for the cars
-  (shortened from the real remainder of two minutes, so the crowd comes round sooner).
+- The signal's cycle: 38 s of walk and 6 s flashing (within the published 40–50 s), then 27 s for the cars
+  and 3 s of red every way while the last cars clear (shortened from the real remainder of two minutes,
+  so the crowd comes round sooner). A tap while the cars go gives that red first. No one heeding the lights
+  starts across when the walk has too little left for them to reach the far kerb before the flashing ends.
 - 14 arrivals a second across the four corners, at most 1,500 people about (inside the published
   1,000–3,000 a crossing); 420 already waiting as the toy opens; which corner people go to (each side
   38%, the diagonal 24%).
 - The sidewalks people come in by and leave along (`ARMS` in the build tool), placed by hand on the map.
-- The kerbs: each street's centre line offset by half its width at 3.1 m a lane (a guess).
+- The road: each street within half its width of its OSM centre line, at 3.1 m a lane and half a metre of
+  gutter (a guess), and the junction between the crosswalks' ends; the kerbs are its outline. Walkers not
+  crossing keep to the pavement within 42 m of the middle (beyond, they cross the side streets as they
+  come), and wait on the pavement behind the kerb.
 - The crosswalks' width (6 m) and how far across it a crosser keeps (±3.4 m); the zebra stripes 45 cm
-  with 45 cm gaps, each drawn as one light stroke; a storey 3.6 m, a line at every other one.
-- The camera: over MAGNET's corner but 2.3 times as high as its roof deck (about 82 m) and 15% farther
-  back, looking at the crossing's middle, its painted crosswalks fitted to 90% of the screen's width. From
-  the deck itself the crossing is cut off at a phone's sides and the nearest walkers dwarf the far ones.
-- The cars: a car on each way every few seconds at 8 m/s, kept to the left as Japan drives, stopping at
-  the line and for anyone in the road; the lanes they drive are drawn straight through the crossing.
+  with 45 cm gaps, each drawn as one thin stroke; a storey 3.6 m and a window bay 3 m, a line at each.
+- MAGNET itself is left out of the buildings (the camera is placed from its roof deck and stands near
+  over it).
+- The camera: 85 m up and 35 m out from the crossing's middle, on the north-east side but turned 30°
+  east of the way MAGNET's roof looks (the roof deck itself is 36 m up, 57 m out), so that the crossing's
+  long way runs up the screen; its painted crosswalks fitted to 95% of the screen's width. From the deck
+  the crossing is cut off at a phone's sides and the nearest walkers dwarf the far ones.
+- The cars: a car on each way every few seconds at 8 m/s, kept to the left as Japan drives, on the
+  stretch of its way that is road; they stop 2.5 m short of the first painted crosswalk and for anyone in
+  the road ahead; the lanes they drive are drawn straight through the crossing.
 - A finger's walker: it walks up to 1.7 m/s toward the finger, others give way to it more (×2.2) and it to
   them less (×0.35).
 - The figures' two contours (legs apart, legs passing) and the 1.4 m stride.
-- The trails: a crosser's ink lasts 5 s, thinning toward the paper from the tail; the pen broadens by
-  45% for each crosser going the same way within 1.6 m (up to four), so a lane draws heavier than a
-  straggler. Your walker's trail lasts 30 s, in a broad black pen, and your figure is drawn solid and a
-  quarter larger.
-- The walk lights are drawn 1.8 times their size (7 pt at least) and swell for a moment when they change.
+- The trails: a crosser's ink is solid and of one width, and each stroke goes whole once it is 5 s old.
+  Your walker's trail lasts 30 s, in a broad black pen, and your figure is drawn solid and a quarter
+  larger.
+- The walk lights are drawn 1.8 times their size (7 pt at least) and swell for a moment when they change;
+  the lit lamp is filled solid, the dark one left empty; the blue blinks as the walk ends.
 
 ## The style: the Computer Technique Group (CTG), Tokyo, 1966–69
 
@@ -96,12 +108,11 @@ its north-east corner. What is measured or published, what is a model's number, 
   CalComp plotter).
 
 How the toy follows that: everything is straight pen strokes (0.45 pt, about 0.3 mm on a print the
-phone's width, and broader multiples of it), ink on paper; nothing is shaded; the lit lamps are filled by
-hatching, as a plotter fills; the buildings are boxes on their real footprints with their hidden lines
-taken out, floors as lines; each walker is a contour figure blended point by point between two contours
+phone's width, and broader multiples of it), ink on paper; nothing is shaded; the buildings are boxes on
+their real footprints with their hidden lines taken out, floors and window bays as lines; each walker is a contour figure blended point by point between two contours
 as it strides, CTG's metamorphosis; and every crosser's path is laid down as it walks, the pen coming down
 at the kerb, a point every 45 cm, in two liquid inks for the two ways across (red and blue) and black for
 yours. Invented: the colours of the inks and paper; the two inks (CTG's prints were black); the hidden
-lines are found with a depth buffer (`hidden.rs`), not a method of the time; ink that fades is no
-plotter's (a 1968 plotter would have drawn each frame on a sheet of its own for a camera); the plotter's
-steps are finer than a pixel here and are not drawn.
+lines are found with a depth buffer (`hidden.rs`), not a method of the time; ink that goes is no
+plotter's (a 1968 plotter would have drawn each frame on a sheet of its own for a camera); the lit lamps
+are filled solid rather than hatched; the plotter's steps are finer than a pixel here and are not drawn.

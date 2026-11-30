@@ -1,5 +1,5 @@
-//! The Scramble (a working title): Shibuya Crossing, Tokyo, seen from the roof of MAGNET on its north-east
-//! corner. Every light stops the cars at once and people cross from every corner, the diagonal too.
+//! The Scramble (a working title): Shibuya Crossing, Tokyo, seen from high over its north-east side, by
+//! MAGNET's corner. Every light stops the cars at once and people cross from every corner, the diagonal too.
 //! Nobody organises them, yet the flows that meet head on sort themselves into lanes within seconds: each
 //! walker keeps its distance and steps aside for whoever is coming at it (Helbing and Molnár's social
 //! force model, `crowd.rs`), and the lanes are what that does to a crowd.
@@ -20,6 +20,7 @@ pub mod grid;
 pub mod hidden;
 pub mod pen;
 pub mod plot;
+pub mod road;
 pub mod signal;
 pub mod site;
 pub mod sound;
@@ -161,7 +162,7 @@ impl Toy for Scramble {
         let mut s = Scramble {
             crowd,
             cars,
-            signal: Signal::new(LIGHTS_AT - signal::CARS_S),
+            signal: Signal::new(LIGHTS_AT - signal::CARS_S - signal::CLEAR_S),
             sound: sound::Sound::default(),
             t: 0.0,
             acc: 0.0,
@@ -372,7 +373,7 @@ impl Toy for Scramble {
         r.step_aside = self.on[0];
         r.wait = self.on[1];
         // stepping aside shows best in a crossing: if the cars have the light, the people get it now
-        if i == 0 && !on && self.signal.phase == Phase::Cars {
+        if i == 0 && !on && matches!(self.signal.phase, Phase::Cars | Phase::Clear) {
             self.signal.change(self.t);
         }
     }

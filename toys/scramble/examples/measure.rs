@@ -28,7 +28,7 @@ fn run(site: &Site, step_aside: bool, wait: bool) {
     for i in 0..420 {
         crowd.arrive(site, i % 4, true);
     }
-    let mut signal = Signal::new(2.0 - scramble::signal::CARS_S);
+    let mut signal = Signal::new(2.0 - scramble::signal::CARS_S - scramble::signal::CLEAR_S);
     let dt = 1.0 / 30.0;
     let mut t = 0.0f32;
     let mut most = 0;

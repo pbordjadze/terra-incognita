@@ -53,17 +53,10 @@ impl Pens {
         self.colour(PAPER, 1.0)
     }
 
-    /// A stroke as `line`, but opaque, its ink thinned toward the paper by `thin` (0 none, 1 all): where
-    /// two such strokes overlap the ink does not lie twice, so a trail's joins do not bead.
-    pub fn thinned(&self, p: &mut Painter, a: V2, b: V2, pen: usize, thin: f32, wide: f32) {
+    /// A stroke as `line`, but opaque: where two such strokes overlap the ink does not lie twice, so a
+    /// trail's joins do not bead.
+    pub fn solid(&self, p: &mut Painter, a: V2, b: V2, pen: usize, wide: f32) {
         let k = self.ppp;
-        let c = INKS[pen];
-        let t = thin.clamp(0.0, 1.0);
-        let mix = [
-            c[0] + (PAPER[0] - c[0]) * t,
-            c[1] + (PAPER[1] - c[1]) * t,
-            c[2] + (PAPER[2] - c[2]) * t,
-        ];
         p.shapes_over.push(Shape {
             a: [a[0] * k, a[1] * k],
             b: [b[0] * k, b[1] * k],
@@ -71,7 +64,7 @@ impl Pens {
             ring: 0.0,
             soft: 0.75,
             _pad: 0.0,
-            color: self.colour(mix, 1.0),
+            color: self.colour(INKS[pen], 1.0),
         });
     }
 
@@ -113,6 +106,20 @@ impl Pens {
         });
     }
 
+    /// Ink laid solid: a capsule from `a` to `b` of radius `r` (points), in pen `pen`.
+    pub fn fill(&self, p: &mut Painter, a: V2, b: V2, r: f32, pen: usize) {
+        let k = self.ppp;
+        p.shapes_over.push(Shape {
+            a: [a[0] * k, a[1] * k],
+            b: [b[0] * k, b[1] * k],
+            r: r * k,
+            ring: 0.0,
+            soft: 0.75,
+            _pad: 0.0,
+            color: self.colour(INKS[pen], 1.0),
+        });
+    }
+
     /// Paper laid over what was drawn before: a capsule from `a` to `b` of radius `r` (points).
     pub fn blank(&self, p: &mut Painter, a: V2, b: V2, r: f32) {
         let k = self.ppp;
@@ -125,26 +132,5 @@ impl Pens {
             _pad: 0.0,
             color: self.paper(),
         });
-    }
-
-    /// A quadrilateral filled as a plotter fills: its outline, then strokes across it `gap` points apart,
-    /// parallel to its first side.
-    pub fn hatch(&self, p: &mut Painter, q: [V2; 4], gap: f32, pen: usize, ink: f32) {
-        self.path(p, &q, true, pen, ink);
-        let side = |a: V2, b: V2| (a[0] - b[0]).hypot(a[1] - b[1]);
-        let across = side(q[0], q[3]).max(side(q[1], q[2]));
-        let n = (across / gap.max(0.1)).floor() as usize;
-        for i in 1..n.min(40) {
-            let k = i as f32 / n as f32;
-            let a = [
-                q[0][0] + (q[3][0] - q[0][0]) * k,
-                q[0][1] + (q[3][1] - q[0][1]) * k,
-            ];
-            let b = [
-                q[1][0] + (q[2][0] - q[1][0]) * k,
-                q[1][1] + (q[2][1] - q[1][1]) * k,
-            ];
-            self.line(p, a, b, pen, ink, 1.0);
-        }
     }
 }

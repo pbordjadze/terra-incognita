@@ -42,10 +42,10 @@ pub const MOST: usize = 1500;
 const WIDE: f32 = 3.4;
 /// Past this far from the crossing a walker leaving is gone (m).
 const GONE: f32 = 62.0;
-/// How near another crosser going the same way must be to count as walking in its lane (m; drawn), and
-/// how quickly that count is taken up (s).
-const LANE_M: f32 = 1.6;
-const LANE_S: f32 = 0.8;
+/// How far a step may put a walker back on the pavement (m): the kerb is felt, not jumped; and how far
+/// from the crossing's middle the kerbs hold (m): beyond, people cross the side streets as they come.
+const KERB_STEP: f32 = 0.25;
+const KERBS_HOLD: f32 = 42.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Stage {
@@ -80,8 +80,6 @@ pub struct Walker {
     /// its pen (0 red, 1 blue: which way it crosses; 2 the reader's black), and where the pen has been
     pub pen: u8,
     pub trail: Trail,
-    /// how many going its way walk close beside or before it, smoothed: the pen broadens in a lane
-    pub lane: f32,
     /// its stride's phase (0..1)
     pub gait: f32,
     /// on a sidewalk: 0 making for its near point, 1 past it
@@ -129,7 +127,6 @@ pub struct Crowd {
     rng: Rng,
     due: f32,
     force: Vec<V2>,
-    kin: Vec<f32>,
 }
 
 /// Helbing and Molnár's push off another walker `r` away (`rl` its length).
@@ -200,15 +197,14 @@ fn advance(w: &mut Walker, site: &Site, go: bool) {
     }
 }
 
-/// The push on `w` off `o` (none beyond `reach`), and whether `o` walks in `w`'s lane: crossing its
-/// way close by. `moving`: `w` is walking and steps aside, so it feels what is coming as well.
-fn pair(w: &Walker, o: &Walker, reach: f32, moving: bool, heading: V2) -> Option<(V2, bool)> {
+/// The push on `w` off `o` (none beyond `reach`). `moving`: `w` is walking and steps aside, so it feels
+/// what is coming as well.
+fn pair(w: &Walker, o: &Walker, reach: f32, moving: bool, heading: V2) -> Option<V2> {
     let r = sub(w.p, o.p);
     let rl = len(r);
     if rl > reach || rl < 1e-4 {
         return None;
     }
-    let kin = rl < LANE_M && w.stage == Stage::Cross && o.stage == Stage::Cross && o.pen == w.pen;
     let mut fab = if rl < REACH { repel(r, rl) } else { [0.0; 2] };
     if moving {
         fab = add(fab, anticipate(r, sub(w.v, o.v)));
@@ -219,7 +215,40 @@ fn pair(w: &Walker, o: &Walker, reach: f32, moving: bool, heading: V2) -> Option
     }
     // whoever is outside the field of sight (behind) counts for less
     let seen = dot(heading, mul(r, -1.0 / rl)) >= SIGHT;
-    Some((mul(fab, if seen { 1.0 } else { BEHIND }), kin))
+    Some(mul(fab, if seen { 1.0 } else { BEHIND }))
+}
+
+/// Whoever is not crossing keeps to the pavement: a walker in the road is put back toward its edge (a
+/// little each step) and stops walking into it. The crossers and the reader's walker go where they like.
+fn keep_off_road(w: &mut Walker, site: &Site, middle: V2) {
+    if matches!(w.stage, Stage::Cross | Stage::Yours) {
+        return;
+    }
+    if w.stage != Stage::Wait && len(sub(w.p, middle)) > KERBS_HOLD {
+        return;
+    }
+    let Some(out) = site.road.out(w.p) else {
+        return;
+    };
+    let l = len(out);
+    w.p = add(w.p, mul(out, l.min(KERB_STEP) / l));
+    let n = mul(out, 1.0 / l);
+    let into = dot(w.v, n);
+    if into < 0.0 {
+        w.v = sub(w.v, mul(n, into));
+    }
+}
+
+/// A point off the road: moved along `away` until it is on the pavement (and a little more).
+fn pavement(site: &Site, p: V2, away: V2) -> V2 {
+    let mut p = p;
+    for _ in 0..60 {
+        if site.road.depth(p) < -0.4 {
+            break;
+        }
+        p = add(p, mul(away, 0.5));
+    }
+    p
 }
 
 /// Which pen a crossing takes: one for each way along an axis turned a little off north-east, so that no
@@ -245,7 +274,6 @@ impl Crowd {
             rng: Rng::new(seed),
             due: 0.0,
             force: Vec::new(),
-            kin: Vec::new(),
         }
     }
 
@@ -279,7 +307,7 @@ impl Crowd {
         let side = self.rng.range(-2.6, 2.6);
         let back = self.rng.range(0.3, 1.2);
         let kerb = add(s, mul(t, side));
-        let spot = add(kerb, mul(n, back));
+        let spot = pavement(site, add(kerb, mul(n, back)), n);
         let pick = |rng: &mut Rng, c: usize| {
             let arms = &site.corners[c].arms;
             arms[(rng.unit() * arms.len() as f32) as usize % arms.len()]
@@ -294,10 +322,12 @@ impl Crowd {
                 add(spot, mul(n, deep)),
                 mul(t, self.rng.range(-1.0, 1.0) * (1.0 + deep * 0.4)),
             );
-            (p, Stage::Wait, spot)
+            (pavement(site, p, n), Stage::Wait, spot)
         } else {
+            let p = add(mul(add(arm_in[0], arm_in[1]), 0.5), jitter);
+            let away = unit(sub(arm_in[0], arm_in[1]));
             (
-                add(mul(add(arm_in[0], arm_in[1]), 0.5), jitter),
+                pavement(site, p, [-away[1], away[0]]),
                 Stage::In,
                 add(arm_in[0], jitter),
             )
@@ -316,7 +346,6 @@ impl Crowd {
             side,
             pen: pen_of(along),
             trail: Trail::default(),
-            lane: 0.0,
             gait: self.rng.unit(),
             leg: 0,
             gone: false,
@@ -342,7 +371,6 @@ impl Crowd {
             side: 0.0,
             pen: 2,
             trail: Trail::default(),
-            lane: 0.0,
             gait: 0.0,
             leg: 1,
             gone: false,
@@ -372,9 +400,8 @@ impl Crowd {
         self.spawn(site, dt);
         self.stages(site, signal);
         self.forces(signal);
-        let take = (dt / LANE_S).min(1.0);
-        for ((w, f), k) in self.walkers.iter_mut().zip(&self.force).zip(&self.kin) {
-            w.lane += (k - w.lane) * take;
+        let middle = site.middle();
+        for (w, f) in self.walkers.iter_mut().zip(&self.force) {
             w.v = add(w.v, mul(*f, dt));
             let cap = 1.3 * w.v0;
             let s = len(w.v);
@@ -393,6 +420,7 @@ impl Crowd {
                     }
                 }
             }
+            keep_off_road(w, site, middle);
             w.gait = (w.gait + len(w.v) * dt / 1.4).fract();
         }
         self.plot();
@@ -410,9 +438,14 @@ impl Crowd {
 
     /// Who moves on to what: kerb, crossing, sidewalk, gone.
     fn stages(&mut self, site: &Site, signal: &Signal) {
-        let go = signal.go() || !self.rules.wait;
+        let walk = signal.go();
+        let left = signal.left(self.now);
+        let heed = self.rules.wait;
         for w in &mut self.walkers {
             let was = w.stage;
+            // no one heeding the lights starts a crossing they could not finish before it ends
+            let (s, e) = site.ends(w.way);
+            let go = !heed || (walk && len(sub(e, s)) / w.v0 < left);
             advance(w, site, go);
             if w.stage == Stage::Cross {
                 // for the far kerb, wherever across the crosswalk it has come to be (so a step aside
@@ -436,8 +469,6 @@ impl Crowd {
         let n = self.walkers.len();
         self.force.clear();
         self.force.resize(n, [0.0, 0.0]);
-        self.kin.clear();
-        self.kin.resize(n, 0.0);
         let ahead = self.rules.step_aside;
         let hurry = if signal.phase == crate::signal::Phase::Flash {
             1.25
@@ -460,14 +491,12 @@ impl Crowd {
             let moving = ahead && len(w.v) > 0.3;
             let reach = if moving { FORESIGHT } else { REACH };
             let mut push = [0.0f32, 0.0];
-            let mut kin = 0.0f32;
             self.grid.near(w.p, reach, |j| {
                 if j == i {
                     return;
                 }
-                if let Some((fab, lane)) = pair(w, &self.walkers[j], reach, moving, heading) {
+                if let Some(fab) = pair(w, &self.walkers[j], reach, moving, heading) {
                     push = add(push, fab);
-                    kin += f32::from(u8::from(lane));
                 }
             });
             if w.stage == Stage::Yours {
@@ -479,7 +508,6 @@ impl Crowd {
             }
             let jitter = [self.rng.normal() * JITTER, self.rng.normal() * JITTER];
             self.force[i] = add(add(f, push), jitter);
-            self.kin[i] = kin;
         }
     }
 
@@ -505,11 +533,7 @@ impl Crowd {
             };
             let far = w.trail.last().is_none_or(|q| len(sub(w.p, q.at)) >= step);
             if far {
-                w.trail.push(Point {
-                    at: w.p,
-                    t: now,
-                    wide: 1.0 + 0.45 * w.lane.min(4.0),
-                });
+                w.trail.push(Point { at: w.p, t: now });
             }
         }
     }

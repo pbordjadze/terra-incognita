@@ -13,6 +13,8 @@ pub struct Depth {
     w: usize,
     h: usize,
     z: Vec<f32>,
+    /// the farthest face round each point (a pixel either way), once every face is in (`seal`)
+    far: Vec<f32>,
 }
 
 impl Depth {
@@ -26,6 +28,7 @@ impl Depth {
             w,
             h,
             z: vec![f32::INFINITY; w * h],
+            far: Vec::new(),
         }
     }
 
@@ -84,23 +87,38 @@ impl Depth {
         }
     }
 
-    /// The farthest face round a screen point (a pixel either way), so that a face's own edges show.
-    fn at(&self, s: V2) -> f32 {
-        let (x, y) = (s[0].floor() as i64, s[1].floor() as i64);
-        if x < 0 || y < 0 || x >= self.w as i64 || y >= self.h as i64 {
-            return f32::INFINITY;
-        }
-        let mut far = 0.0f32;
-        for dy in -1..=1 {
-            for dx in -1..=1 {
-                let (xx, yy) = (
-                    (x + dx).clamp(0, self.w as i64 - 1),
-                    (y + dy).clamp(0, self.h as i64 - 1),
-                );
-                far = far.max(self.z[yy as usize * self.w + xx as usize]);
+    /// Done writing faces: works out the farthest face round every point once, so that a face's own
+    /// edges show and each later look is one read.
+    pub fn seal(&mut self) {
+        let (w, h) = (self.w, self.h);
+        // the farthest of three across, then of three down
+        let mut across = vec![0.0f32; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let row = &self.z[y * w..(y + 1) * w];
+                across[y * w + x] = row[x.saturating_sub(1)]
+                    .max(row[x])
+                    .max(row[(x + 1).min(w - 1)]);
             }
         }
-        far
+        self.far = vec![0.0f32; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let (up, down) = (y.saturating_sub(1), (y + 1).min(h - 1));
+                self.far[y * w + x] = across[up * w + x]
+                    .max(across[y * w + x])
+                    .max(across[down * w + x]);
+            }
+        }
+    }
+
+    /// The farthest face round a screen point (a pixel either way).
+    fn at(&self, s: V2) -> f32 {
+        let (x, y) = (s[0].floor() as i64, s[1].floor() as i64);
+        if x < 0 || y < 0 || x >= self.w as i64 || y >= self.h as i64 || self.far.is_empty() {
+            return f32::INFINITY;
+        }
+        self.far[y as usize * self.w + x as usize]
     }
 
     /// Whether a point (metres) shows.
@@ -114,23 +132,23 @@ impl Depth {
     /// The parts of a line that show, each to `f` as a stroke on the screen.
     pub fn line(&self, v: &View, a: V3, b: V3, mut f: impl FnMut(V2, V2)) {
         let Some((a, b)) = v.clip(a, b) else { return };
-        let (Some((sa, _)), Some((sb, _))) = (v.project(a), v.project(b)) else {
+        let (Some((sa, za)), Some((sb, zb))) = (v.project(a), v.project(b)) else {
             return;
         };
-        let n = ((sa[0] - sb[0]).hypot(sa[1] - sb[1]) * 1.5)
-            .ceil()
-            .clamp(1.0, 4000.0) as usize;
+        // walked on the screen, where a line's 1/depth goes evenly; only the part on the screen
+        let Some((u0, u1)) = on_screen(sa, sb, [self.w as f32, self.h as f32]) else {
+            return;
+        };
+        let along = |u: f32| [sa[0] + (sb[0] - sa[0]) * u, sa[1] + (sb[1] - sa[1]) * u];
+        let depth = |u: f32| 1.0 / ((1.0 - u) / za + u / zb);
+        let long = (sa[0] - sb[0]).hypot(sa[1] - sb[1]) * (u1 - u0);
+        let n = (long * 1.5).ceil().clamp(1.0, 4000.0) as usize;
         let mut run: Option<V2> = None;
-        let mut last = sa;
+        let mut last = along(u0);
         for i in 0..=n {
-            let k = i as f32 / n as f32;
-            let p = [
-                a[0] + (b[0] - a[0]) * k,
-                a[1] + (b[1] - a[1]) * k,
-                a[2] + (b[2] - a[2]) * k,
-            ];
-            let Some((s, z)) = v.project(p) else { continue };
-            let shows = z <= self.at(s) * (1.0 + ON.1) + ON.0;
+            let u = u0 + (u1 - u0) * i as f32 / n as f32;
+            let s = along(u);
+            let shows = depth(u) <= self.at(s) * (1.0 + ON.1) + ON.0;
             match (shows, run) {
                 (true, None) => run = Some(s),
                 (false, Some(r)) => {
@@ -145,6 +163,33 @@ impl Depth {
             f(r, last);
         }
     }
+}
+
+/// The part of a screen line from `a` to `b` inside the screen (with a pixel's margin), as the range of
+/// its parameter (Liang and Barsky).
+fn on_screen(a: V2, b: V2, size: V2) -> Option<(f32, f32)> {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let (mut u0, mut u1) = (0.0f32, 1.0f32);
+    for (p, q) in [
+        (-d[0], a[0] + 1.0),
+        (d[0], size[0] + 1.0 - a[0]),
+        (-d[1], a[1] + 1.0),
+        (d[1], size[1] + 1.0 - a[1]),
+    ] {
+        if p.abs() < 1e-9 {
+            if q < 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let r = q / p;
+        if p < 0.0 {
+            u0 = u0.max(r);
+        } else {
+            u1 = u1.min(r);
+        }
+    }
+    (u0 < u1).then_some((u0, u1))
 }
 
 /// The part of a polygon in front of the near plane (Sutherland and Hodgman).
@@ -192,6 +237,7 @@ mod tests {
                 [c[0] - t[0], c[1] - t[1], 30.0],
             ],
         );
+        d.seal();
         assert!(!d.sees(&v, [m[0], m[1], 0.0]));
         assert!(d.sees(&v, [c[0], c[1], 5.0]));
     }

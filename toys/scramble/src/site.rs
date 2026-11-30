@@ -57,6 +57,11 @@ pub struct Site {
     pub kerbs: Vec<Vec<V2>>,
     pub lanes: Vec<Lane>,
     pub camera: [f32; 3],
+    pub roads: Vec<crate::road::Street>,
+    pub junction: Vec<V2>,
+    /// where the road is, laid out from `roads` and `junction` on loading
+    #[serde(skip)]
+    pub road: crate::road::Road,
 }
 
 /// One way across: the crosswalk, and whether it is walked from `b` to `a`.
@@ -68,8 +73,9 @@ pub struct Way {
 
 impl Site {
     pub fn load(bytes: &[u8]) -> anyhow::Result<Site> {
-        let s: Site = serde_json::from_slice(bytes)?;
+        let mut s: Site = serde_json::from_slice(bytes)?;
         anyhow::ensure!(s.corners.len() == 4, "four corners");
+        s.road = crate::road::Road::new(&s.roads, &s.junction);
         Ok(s)
     }
 

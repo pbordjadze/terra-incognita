@@ -17,10 +17,15 @@ const BODY: f32 = 0.95;
 const ROOF: f32 = 1.45;
 const SPEED: f32 = 8.0;
 const GAP: f32 = 2.5;
-/// How far from the crossing's middle the stop lines are (m), and how far a lane keeps from the middle of
-/// its street (m).
-const STOP: f32 = 21.0;
+/// How far short of the first crosswalk's paint a car stops (m), the paint's half width (m), and how far
+/// a lane keeps from the middle of its street (m).
+const STOP: f32 = 2.5;
+const PAINT: f32 = 3.0;
 const KEEP: f32 = 2.2;
+/// How far past its stop line a way runs through the crossing (m; the junction is about 45 m across).
+const THROUGH: f32 = 45.0;
+/// How far inside the road a car's middle must be for it to be on its street (m).
+const ON_ROAD: f32 = 0.8;
 /// A car comes along each way every so many seconds (drawn).
 const EVERY: f32 = 4.0;
 
@@ -33,10 +38,23 @@ pub struct Car {
 
 pub struct Cars {
     pub cars: Vec<Car>,
-    /// each way: where it starts, its direction, its length, where it stops
+    /// each way: where it starts, its direction, its length, where a car's front stops (along it, m)
     ways: Vec<(V2, V2, f32, f32)>,
     due: Vec<f32>,
     rng: Rng,
+}
+
+/// Whether anyone is still crossing in a way's path beyond its stop line (through the crossing): a car
+/// short of the line waits for them even on green, as drivers must yield to people on a crosswalk.
+fn someone_crossing(crowd: &Crowd, a: V2, d: V2, stop: f32) -> bool {
+    crowd.walkers.iter().any(|p| {
+        if p.stage != Stage::Cross {
+            return false;
+        }
+        let q = sub(p.p, a);
+        let along = dot(q, d) - stop;
+        (0.0..THROUGH).contains(&along) && dot(q, [-d[1], d[0]]).abs() < WIDE + 0.8
+    })
 }
 
 impl Cars {
@@ -47,10 +65,39 @@ impl Cars {
             for (a, b) in [(l.a, l.b), (l.b, l.a)] {
                 let d = unit(sub(b, a));
                 let left = [-d[1], d[0]];
-                let start = add(a, mul(left, KEEP));
+                let a = add(a, mul(left, KEEP));
                 let long = len(sub(b, a));
-                let stop = dot(sub(m, start), d) - STOP;
-                ways.push((start, d, long, stop));
+                // the stretch of the way that is road, through the middle: where cars begin and end
+                let mid = dot(sub(m, a), d);
+                let on = |s: f32| site.road.depth(add(a, mul(d, s))) > ON_ROAD;
+                let mut s0 = mid;
+                while s0 > 0.0 && on(s0 - 0.5) {
+                    s0 -= 0.5;
+                }
+                let mut s1 = mid;
+                while s1 < long && on(s1 + 0.5) {
+                    s1 += 0.5;
+                }
+                // the stop line: short of the first painted crosswalk the way comes to
+                let mut stop = mid;
+                let mut s = s0;
+                while s < mid {
+                    let p = add(a, mul(d, s + LONG * 0.5));
+                    let paint = site.crosswalks.iter().filter(|c| c.marked).any(|c| {
+                        let (ca, cb) = (c.a, c.b);
+                        let cd = sub(cb, ca);
+                        let t = (dot(sub(p, ca), cd) / dot(cd, cd)).clamp(0.0, 1.0);
+                        len(sub(p, add(ca, mul(cd, t)))) < PAINT
+                    });
+                    if paint {
+                        // where the front stops
+                        stop = s + LONG * 0.5 - STOP;
+                        break;
+                    }
+                    s += 0.25;
+                }
+                let start = add(a, mul(d, s0));
+                ways.push((start, d, s1 - s0, stop - s0));
             }
         }
         let due = (0..ways.len()).map(|i| i as f32 * 1.1).collect();
@@ -88,11 +135,11 @@ impl Cars {
             let (w, s) = (self.cars[i].way, self.cars[i].s);
             let stop = self.ways[w].3;
             let mut room = f32::MAX;
-            if !green && s < stop - 0.5 {
+            let (a, d, _, _) = self.ways[w];
+            if s + LONG * 0.5 < stop + 0.5 && (!green || someone_crossing(crowd, a, d, stop)) {
                 room = stop - s - LONG * 0.5;
             }
             // and for anyone in the road ahead of it
-            let (a, d, _, _) = self.ways[w];
             let front = add(a, mul(d, s + LONG * 0.5));
             for p in crowd.walkers.iter().filter(|p| p.stage == Stage::Cross) {
                 let q = sub(p.p, front);

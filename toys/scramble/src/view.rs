@@ -1,5 +1,5 @@
-//! The camera: over MAGNET at the crossing's north-east corner (the roof deck people climb to photograph
-//! the scramble), raised above it, looking down across the crossing to the station side. A plain pinhole: what a
+//! The camera: high over the crossing's north-east side, near MAGNET (whose roof deck people climb to
+//! photograph the scramble), looking steeply down across the crossing to the station side. A plain pinhole: what a
 //! 1968 program would have done with three coordinates, a division by depth.
 
 use crate::site::{Site, V2};
@@ -38,14 +38,17 @@ pub struct View {
     pub c: V2,
 }
 
-/// How much higher than the roof deck the camera stands, and how much farther back (drawn: the roof
-/// itself is too low and too near to hold the whole crossing on a phone, SOURCES.md).
-const RAISE: f32 = 2.3;
-const BACK: f32 = 1.15;
+/// Where the camera stands (drawn, SOURCES.md): turned this far (radians, clockwise from above) from the
+/// way MAGNET's roof looks at the crossing, this far from the crossing's middle and this high (m). From the
+/// roof deck itself the crossing is too low and too near to hold on a phone; turned and raised, the
+/// crossing's long way runs up the screen.
+const TURN: f32 = -0.52;
+const AWAY: f32 = 35.0;
+const HIGH: f32 = 85.0;
 /// How much of the screen's width the crossing's painted crosswalks take, and where (as a part of the
 /// screen's height) their middle sits.
-const FILL: f32 = 0.9;
-const LOW: f32 = 0.56;
+const FILL: f32 = 0.95;
+const LOW: f32 = 0.55;
 
 impl View {
     /// The camera over the corner, looking at the crossing's middle, the painted crosswalks (their whole
@@ -53,11 +56,8 @@ impl View {
     pub fn new(site: &Site, size: [f32; 2]) -> View {
         let m = site.middle();
         let cam = site.camera;
-        let eye = [
-            m[0] + (cam[0] - m[0]) * BACK,
-            m[1] + (cam[1] - m[1]) * BACK,
-            cam[2] * RAISE,
-        ];
+        let az = (cam[1] - m[1]).atan2(cam[0] - m[0]) + TURN;
+        let eye = [m[0] + az.cos() * AWAY, m[1] + az.sin() * AWAY, HIGH];
         let fwd = norm3(sub3([m[0], m[1], 0.0], eye));
         let right = norm3(cross(fwd, [0.0, 0.0, 1.0]));
         let up = cross(right, fwd);

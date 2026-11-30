@@ -13,9 +13,10 @@ use crate::trail;
 use crate::view::View;
 use toy_kit::paint::Painter;
 
-/// A floor's height (m), for the lines across the walls (drawn: a usual Tokyo storey); a line goes at
-/// every other one.
+/// A floor's height (m), for the lines across the walls (drawn: a usual Tokyo storey), and a window bay's
+/// width (m; drawn).
 const FLOOR_M: f32 = 3.6;
+const BAY_M: f32 = 3.0;
 /// A zebra stripe's width and the gap after it, and how long a stripe is (the crosswalk's width) (m).
 const STRIPE: (f32, f32) = (0.45, 0.45);
 const STRIPE_LONG: f32 = 6.0;
@@ -48,6 +49,7 @@ pub fn scene(p: &mut Painter, pens: &Pens, v: &View, site: &Site, size: [f32; 2]
         let roof: Vec<[f32; 3]> = b.pts.iter().map(|q| [q[0], q[1], b.h]).collect();
         depth.face(v, &roof);
     }
+    depth.seal();
     for k in &site.kerbs {
         for w in k.windows(2) {
             depth.line(
@@ -69,8 +71,8 @@ pub fn scene(p: &mut Painter, pens: &Pens, v: &View, site: &Site, size: [f32; 2]
     depth
 }
 
-/// One crosswalk's stripes, each a single light stroke down its middle: the paint is there, but under
-/// the crossers' pens.
+/// One crosswalk's stripes, each a single thin stroke down its middle: the paint is there, under the
+/// crossers' broader pens.
 fn stripes(p: &mut Painter, pens: &Pens, v: &View, depth: &Depth, a: V2, b: V2) {
     let along = unit(sub(b, a));
     let across = [-along[1], along[0]];
@@ -80,14 +82,14 @@ fn stripes(p: &mut Painter, pens: &Pens, v: &View, depth: &Depth, a: V2, b: V2) 
         let s = add(a, mul(along, (i as f32 + 0.5) * (STRIPE.0 + STRIPE.1)));
         let (q0, q1) = (add(s, mul(across, -h)), add(s, mul(across, h)));
         depth.line(v, [q0[0], q0[1], 0.0], [q1[0], q1[1], 0.0], |a, b| {
-            pens.line(p, a, b, BLACK, 0.32, 1.0);
+            pens.line(p, a, b, BLACK, 0.8, 1.0);
         });
     }
 }
 
 /// A building (or a car) as a box on its footprint from `z[0]` up to `z[1]`: its edges, less what `depth`
-/// hides (without one, only the walls that face the camera are drawn), with a line at every other floor
-/// on the walls that face the camera if `floors`.
+/// hides (without one, only the walls that face the camera are drawn), with a line at every floor and
+/// every window bay on the walls that face the camera if `floors`.
 pub fn prism(
     p: &mut Painter,
     pens: &Pens,
@@ -126,9 +128,18 @@ pub fn prism(
         let (a, b) = (pts[i], pts[(i + 1) % n]);
         if shows[i] {
             seg([a[0], a[1], z0], [b[0], b[1], z0], 0.9);
-            for f in (2..floors).step_by(2) {
+            for f in 1..floors {
                 let z = z0 + f as f32 * FLOOR_M;
                 seg([a[0], a[1], z], [b[0], b[1], z], 0.4);
+            }
+            // the window bays: a line up the wall every BAY_M, between the ground floor and the roof
+            if floors > 1 {
+                let d = sub(b, a);
+                let bays = (len(d) / BAY_M).floor() as usize;
+                for k in 1..bays {
+                    let q = add(a, mul(d, k as f32 / bays as f32));
+                    seg([q[0], q[1], z0 + FLOOR_M], [q[0], q[1], h], 0.3);
+                }
             }
         }
         if shows[i] || roof || all {
@@ -140,8 +151,8 @@ pub fn prism(
     }
 }
 
-/// The crossers' trails: the last few seconds of each, the oldest ink palest, the pen broader where a
-/// crosser walks in a lane of its own way.
+/// The crossers' trails: the last few seconds of each, in solid ink of one width, each stroke there whole
+/// until it is old enough to go.
 pub fn trails(p: &mut Painter, pens: &Pens, v: &View, depth: &Depth, crowd: &Crowd) {
     let now = crowd.now;
     for w in &crowd.walkers {
@@ -156,28 +167,17 @@ pub fn trails(p: &mut Painter, pens: &Pens, v: &View, depth: &Depth, crowd: &Cro
         };
         // the pen is still down while it crosses (or is led): the trail runs on to its feet
         let down = matches!(w.stage, Stage::Cross | Stage::Yours);
-        let mut prev = down.then(|| trail::Point {
-            at: w.p,
-            t: now,
-            wide: 1.0 + 0.45 * w.lane.min(4.0),
-        });
+        let mut prev = down.then_some(w.p);
         for q in w.trail.recent(now, lasts) {
             if let Some(a) = prev {
-                let fade = (1.0 - (now - q.t) / lasts).clamp(0.0, 1.0);
-                let a3 = [a.at[0], a.at[1], 0.0];
+                let a3 = [a[0], a[1], 0.0];
                 if depth.sees(v, a3) {
                     if let Some((s, e)) = v.line(a3, [q.at[0], q.at[1], 0.0]) {
-                        let wide = wide * (a.wide + q.wide) * 0.5;
-                        let thin = if yours {
-                            0.0
-                        } else {
-                            0.08 + 0.92 * (1.0 - fade)
-                        };
-                        pens.thinned(p, s, e, w.pen as usize, thin, wide * (0.6 + 0.4 * fade));
+                        pens.solid(p, s, e, w.pen as usize, wide);
                     }
                 }
             }
-            prev = Some(q);
+            prev = Some(q.at);
         }
     }
 }
@@ -249,10 +249,12 @@ pub fn figures(
 }
 
 /// The walk lights: one on a post beside each end of each painted crosswalk, the red lamp over the blue
-/// (Japan's walk light is called blue), the lit one filled by hatching in its own ink. They are drawn
-/// larger than they are, and swell for a moment when they change.
+/// (Japan's walk light is called blue), the lit one filled solid in its own ink, the dark one an empty
+/// outline; the blue blinks as the walk ends. They are drawn larger than they are, and swell for a moment
+/// when they change.
 pub fn signals(p: &mut Painter, pens: &Pens, v: &View, site: &Site, signal: &Signal, t: f32) {
     let walk = signal.walk_lamp(t);
+    let stop = signal.stop_lamp();
     let swell = 1.0 + 0.9 * (-signal.age(t) * 3.0).exp();
     for c in site.crosswalks.iter().filter(|c| c.marked) {
         for (s, e) in [(c.a, c.b), (c.b, c.a)] {
@@ -270,7 +272,7 @@ pub fn signals(p: &mut Painter, pens: &Pens, v: &View, site: &Site, signal: &Sig
             let bh = bw * 1.1;
             let top = [foot[0], foot[1] - (2.9 * k).max(bh * 2.4)];
             pens.line(p, foot, top, BLACK, 0.9, 1.4);
-            for (lamp, lit, pen) in [(-2.0, !walk, 0usize), (-1.0, walk, 1usize)] {
+            for (lamp, lit, pen) in [(-2.0, stop, 0usize), (-1.0, walk, 1usize)] {
                 let y = top[1] + lamp * bh;
                 let q = [
                     [top[0] - bw * 0.5, y],
@@ -278,9 +280,11 @@ pub fn signals(p: &mut Painter, pens: &Pens, v: &View, site: &Site, signal: &Sig
                     [top[0] + bw * 0.5, y + bh],
                     [top[0] - bw * 0.5, y + bh],
                 ];
-                pens.blank(p, [top[0], y + bh * 0.5], [top[0], y + bh * 0.5], bw * 0.55);
+                let (ca, cb) = ([top[0], y + bw * 0.5], [top[0], y + bh - bw * 0.5]);
                 if lit {
-                    pens.hatch(p, q, 0.6, pen, 0.95);
+                    pens.fill(p, ca, cb, bw * 0.5, pen);
+                } else {
+                    pens.blank(p, ca, cb, bw * 0.5);
                 }
                 pens.path(p, &q, true, BLACK, 0.9);
             }
