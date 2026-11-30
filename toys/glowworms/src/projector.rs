@@ -24,7 +24,7 @@ use crate::water::Water;
 /// stands at the middle of its dome.
 pub const CENTRE: V3 = [0.0, 0.7, 4.0];
 /// How many larvae (holes) the colony has.
-pub const HOLES: usize = 3400;
+pub const HOLES: usize = 5200;
 /// The holes' diameters (m): Zeiss' smallest and largest.
 const HOLE_MIN: f32 = 0.023e-3;
 const HOLE_MAX: f32 = 0.452e-3;
@@ -112,9 +112,15 @@ fn density(p: V3, rng: &mut Rng) -> f32 {
     let edge =
         ((p[0].abs() / w - 0.55) / 0.3).clamp(0.0, 1.0) * (1.0 - (p[1] / h).clamp(0.0, 1.0) * 0.4);
     let bare = (((p[0] * 0.7 + 3.0).sin() * (p[2] * 0.37 + 1.0).sin()) * 3.0 - 1.8).clamp(0.0, 1.0);
-    let far = 1.0 - 0.6 * ((p[2] - 12.0) / 16.0).clamp(0.0, 1.0);
+    let far = 1.0 - 0.85 * ((p[2] - 9.0) / 14.0).clamp(0.0, 1.0);
     let near = ((p[2] + 3.0) / 3.0).clamp(0.0, 1.0);
-    ((crack * 1.3 + edge * 0.9 + 0.04 * rng.unit()) * (1.0 - bare)).min(1.0) * far * near
+    // straight overhead of the boat's course the colony is thickest: the sight the grotto is known for
+    let overhead = (-((p[2] - 3.0) / 6.0).powi(2)).exp();
+    let base = 0.04 + 0.5 * overhead;
+    ((crack * 1.3 + edge * 0.9 + base * rng.unit()) * (1.0 - bare * (1.0 - 0.6 * overhead)))
+        .min(1.0)
+        * far
+        * near
 }
 
 pub struct Projector {

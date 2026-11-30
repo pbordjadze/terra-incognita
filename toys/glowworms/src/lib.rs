@@ -470,7 +470,7 @@ impl Toy for Waitomo {
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let scene = Scene {
             t: self.t as f32,
-            exposure: 4.5,
+            exposure: 6.0,
             floor: self.projector.ambient * 0.004,
             rings: &self.water.rings,
         };
