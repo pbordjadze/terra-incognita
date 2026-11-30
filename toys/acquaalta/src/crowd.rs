@@ -333,10 +333,13 @@ impl Crowd {
         let near = self
             .people
             .iter()
-            .filter(|p| p.lane == Lane::Boards(0))
+            .filter(|p| p.z < 8.0 && p.crew.is_none())
             .count();
         let choice = if near < 3 { 0.0 } else { self.hand.f() };
-        let (lane, z) = if deck_dry && choice < 0.75 {
+        let (lane, z) = if !deck_dry && near < 2 {
+            // the boards are afloat: the near ones wade where the boards were
+            (Lane::Ground, 6.2)
+        } else if deck_dry && choice < 0.75 {
             let row = (near >= 3 && self.hand.f() < 0.5) as usize;
             if row == 1 && !self.to_lay.is_empty() {
                 (Lane::Boards(0), ROWS[0])
