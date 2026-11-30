@@ -120,7 +120,7 @@ impl Ridge {
         for (i, sl) in self.slabs.iter().enumerate() {
             if let Some(pr) = self.shard(sl, i as u32, v) {
                 let z = pr[0].1;
-                let lum = (0.03 * (1.0 - z / 140.0)).max(0.008) * (0.7 + 0.6 * h(i as u32 * 13));
+                let lum = (0.012 * (1.0 - z / 140.0)).max(0.004) * (0.7 + 0.6 * h(i as u32 * 13));
                 let wdt = (0.5 * v.ppp * (30.0 / z)).clamp(0.4 * v.ppp, 1.3 * v.ppp);
                 for k in 1..5 {
                     s.line(pr[k].0, pr[(k + 1) % 5].0, wdt, 0.6 * v.ppp, lum);

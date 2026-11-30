@@ -215,7 +215,7 @@ impl SingingIce {
     /// The lake left to itself: cracks as the cold draws it tight, shoves at the ridge, the far ice talking.
     fn weather(&mut self) {
         if self.t >= self.next_crack {
-            self.next_crack = self.t + self.rng.range(8.0, 15.0) as f64;
+            self.next_crack = self.t + self.rng.range(14.0, 24.0) as f64;
             if self.on[1] {
                 let z = 25.0 + 260.0 * self.rng.f().powi(2);
                 let x = self.rng.range(-0.2, 0.2) * z;
@@ -225,13 +225,13 @@ impl SingingIce {
             }
         }
         if self.t >= self.next_shove {
-            self.next_shove = self.t + self.rng.range(9.0, 16.0) as f64;
+            self.next_shove = self.t + self.rng.range(12.0, 22.0) as f64;
             if self.on[2] {
                 self.ridge.shove();
             }
         }
         if self.t >= self.next_far {
-            self.next_far = self.t + self.rng.range(3.0, 8.0) as f64;
+            self.next_far = self.t + self.rng.range(6.0, 14.0) as f64;
             if self.on[1] {
                 let x = self.rng.range(300.0, 3500.0);
                 let amp = self.rng.range(0.15, 0.4);
@@ -245,8 +245,8 @@ impl SingingIce {
         // first sight: a stone already flying, then a crack across the view
         if self.opening == 0 && self.t > 0.15 {
             self.opening = 1;
-            let edge = self.edge(16.0);
-            self.stones.push(Stone::thrown([3.0, 16.0], edge));
+            let edge = self.edge(9.0);
+            self.stones.push(Stone::thrown([1.5, 9.0], edge));
             self.ears.throw();
         }
         if self.opening == 1 && self.t > 0.7 {

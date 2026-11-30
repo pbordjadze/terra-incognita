@@ -1,8 +1,7 @@
 //! The lake as the camera sees it: the view from a hummock off Listvyanka out over the black ice toward
 //! the Khamar-Daban on the far shore, and the things on and in the ice that stay put: the methane bubbles
-//! frozen in stacks, old cracks seen down through the clear ice, the far mountains, and Marey's two
-//! instruments set up in front of the camera (the metre rule lying on the ice and the chronometric dial on
-//! its post). Everything here is drawn as light on the plate (`shot`), once for every exposure.
+//! frozen in stacks, old cracks seen down through the clear ice, the far mountains, and Marey's
+//! chronometric dial on its post in front of the camera. Everything here is drawn as light on the plate (`shot`), once for every exposure.
 
 use crate::shot::Shot;
 
@@ -137,8 +136,7 @@ pub struct Lake {
     pub hills: Vec<[f32; 2]>,
 }
 
-/// Where Marey's instruments stand: the metre rule lies on the ice across the view, and the dial on its post.
-pub const RULE_AT: [f32; 2] = [1.6, 4.4];
+/// Where Marey's dial stands on its post, a little off to the left.
 pub const DIAL_AT: [f32; 3] = [-2.3, 1.05, 6.6];
 pub const DIAL_R: f32 = 0.24;
 /// The dial's needle turns once in a second and a half, and its face is cut into eighteen.
@@ -150,7 +148,7 @@ impl Lake {
         let mut stacks = Vec::new();
         // the bubbles come up in fields over the seeps: a few clusters, each of many stacks
         for _ in 0..10 {
-            let cz = r.range(3.5, 30.0);
+            let cz = r.range(7.0, 30.0);
             let cx = r.range(-0.4, 0.4) * (cz + 5.0);
             let n = (4.0 + 10.0 * r.f()) as usize;
             for _ in 0..n {
@@ -218,7 +216,6 @@ impl Lake {
         for (i, st) in self.stacks.iter().enumerate() {
             stack(s, v, st, i as u32);
         }
-        rule(s, v);
         dial(s, v, t);
     }
 
@@ -288,30 +285,10 @@ fn stack(s: &mut Shot, v: &View, st: &Stack, i: u32) {
         let rx = v.px(r, z);
         // seen from above at a slant: flat in the view's tilt
         let ry = (rx * (EYE / z.max(EYE)).max(0.08)).max(0.4 * v.ppp);
-        let lum = (0.016 + 0.018 * h(i * 31 + k as u32)) * (1.0 - 0.6 * d);
+        let lum = (0.005 + 0.006 * h(i * 31 + k as u32)) * (1.0 - 0.6 * d);
         // the far ones are lost in the ice's sheen
         let lum = lum * (1.0 - (z / 60.0)).clamp(0.0, 1.0);
         s.ellipse(c, rx, ry, lum, v.ppp * (0.6 + 2.5 * d));
-    }
-}
-
-/// The metre rule lying on the ice: two metres in tenths, white and black in turn.
-fn rule(s: &mut Shot, v: &View) {
-    let [x0, z0] = RULE_AT;
-    // lying on the ice, pointing away from the camera: two metres in tenths
-    for k in (0..20).step_by(2) {
-        let a = v.project([x0, 0.02, z0 + 0.1 * k as f32]);
-        let b = v.project([x0, 0.02, z0 + 0.1 * (k + 1) as f32]);
-        if let (Some((a, z)), Some((b, _))) = (a, b) {
-            s.line(a, b, v.px(0.022, z), 0.6 * v.ppp, 0.022);
-        }
-    }
-    for side in [-0.03f32, 0.03] {
-        let a = v.project([x0 + side, 0.02, z0]);
-        let b = v.project([x0 + side, 0.02, z0 + 2.0]);
-        if let (Some((a, _)), Some((b, _))) = (a, b) {
-            s.line(a, b, 0.35 * v.ppp, 0.5 * v.ppp, 0.015);
-        }
     }
 }
 
@@ -334,16 +311,16 @@ fn dial(s: &mut Shot, v: &View, t: f64) {
             s.line([c[0], c[1] + r], f, 0.5 * v.ppp, 0.6 * v.ppp, 0.006);
         }
     }
-    s.ring(c, r, 0.6 * v.ppp, 0.7 * v.ppp, 0.03);
+    s.ring(c, r, 0.6 * v.ppp, 0.7 * v.ppp, 0.015);
     for k in 0..18 {
         let a = k as f32 / 18.0 * std::f32::consts::TAU;
         let (sx, sy) = (a.sin(), -a.cos());
         let o = [c[0] + sx * r * 0.86, c[1] + sy * r * 0.86];
         let e = [c[0] + sx * r * 0.98, c[1] + sy * r * 0.98];
-        s.line(o, e, 0.45 * v.ppp, 0.5 * v.ppp, 0.03);
+        s.line(o, e, 0.45 * v.ppp, 0.5 * v.ppp, 0.015);
     }
     let a = ((t / DIAL_TURN_S).fract() as f32) * std::f32::consts::TAU;
     let tip = [c[0] + a.sin() * r * 0.84, c[1] - a.cos() * r * 0.84];
-    s.line(c, tip, 0.75 * v.ppp, 0.6 * v.ppp, 0.2);
+    s.line(c, tip, 0.75 * v.ppp, 0.6 * v.ppp, 0.1);
     s.disc(c, 1.8 * v.ppp, 0.6 * v.ppp, 0.04);
 }

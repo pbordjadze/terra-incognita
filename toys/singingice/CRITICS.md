@@ -25,3 +25,23 @@ round-2 evidence). The first plate starts with four seconds of the still scene o
 the view at 0.7 s with a stone already in the air, and the rule and dial are a quarter as bright (still on
 the ice, as Marey put them, but as faint marks). Throws come in from the side nearer the tap, so a stone
 crosses the plate as a row of arches.
+
+## Round 2 · 2026-11-30 ET · build 2d58845c (start plan re-shot) · fresh critic (headless, evidence only)
+
+- **First:** a bright blurred pair of bubbles on the dashed rule reads as a lollipop; the dial still a
+  gauge; the bubble stacks and the ridge look like real objects on a plate; the crack runs but thin; the
+  walker's fan with the crack bursting from the feet is "the image to show people".
+- **Weakest:** the stone, the thing you touch, leaves faint grey dots dimmer than the still bubbles. The
+  sound is better (real falling sweeps; dispersion off collapses them to thuds) but comes as a dense shower,
+  even before a tap.
+- **Change:** make the stone and the walker the brightest things on the plate and the scenery ghostly, as
+  Marey kept the field black so only the subject was white; one clear chirp per landing, quiet between.
+- **Couldn't judge:** the sound by ear, the hold's feel, frame rate, the plate change, the demo.
+- **Ship:** no: the scenery outshines the thing you throw.
+
+**Maker's answer.** The bubbles are a third as bright and none lies nearer than 7 m, the ridge's edges
+less than half, the dial half again; the metre rule is gone. The stone's every image is nearly twice as
+bright, never smaller than about two points, with a wider halo. The lake left alone is quieter: a crack
+every 14–24 s, a shove every 12–22 s, a far knock every 6–14 s, and a running crack knocks every 90–280 m
+instead of every 25–90; the stone's chatter is a third as frequent. The first plan now throws near, then
+far, then walks you across the ice before you stand still.

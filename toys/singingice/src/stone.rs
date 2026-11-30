@@ -98,11 +98,11 @@ impl Stone {
         let Some((c, z)) = v.project(self.p) else {
             return;
         };
-        let r = v.px(R, z).max(1.3 * v.ppp);
+        let r = v.px(R, z).max(2.2 * v.ppp);
         // in the far distance the light it sends is smaller than the plate's grain: it fades out
         let lum = (1.0 - z / 500.0).clamp(0.0, 1.0);
-        s.disc(c, r, 0.7 * v.ppp, 1.4 * lum);
-        s.halo(c, r * 3.0, lum);
+        s.disc(c, r, 0.7 * v.ppp, 2.5 * lum);
+        s.halo(c, r * 4.0, 1.5 * lum);
         if self.p[1] > R * 1.5 {
             if let Some((m, _)) = v.project([self.p[0], -self.p[1], self.p[2]]) {
                 s.disc(m, r * 0.9, 1.2 * v.ppp, 0.16 * lum);

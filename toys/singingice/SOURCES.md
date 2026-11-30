@@ -81,7 +81,8 @@ Archive's text (https://archive.org/details/movement00mare):
   front of the screen, and in the same plane as the object"; the chronometric dial: "Let a bright needle
   rotate on a dial (Fig. 11) covered with black velvet, and graduated by white lines", the needle making
   "one complete revolution in a second and a half", "the circumference of the dial is divided into eighteen
-  equal parts". Both are on the ice in the toy (`lake.rs`).
+  equal parts". The dial stands faintly on the ice in the toy (`lake.rs`); the rule was tried and left
+  out, since it outshone the subjects.
 - The black shed at the Physiological Station: "a dark and capacious shed (Fig. 49) at the Physiological
   Station, the interior of which has been painted black, and by hanging a black velvet curtain at the back.
   The opening of the shed is eleven metres long by four in height." Here the black ice is the dark field.
@@ -117,7 +118,7 @@ Archive's text (https://archive.org/details/movement00mare):
 - The camera frame's height (6 m), the lens, and the scene's layout: where the bubble fields, the old
   cracks, the ridge and the far shore's skyline lie.
 - How fast cracks run (110–190 m/s), how often the lake cracks and the ridge shoves when left alone (every
-  8–16 s: Baikal's day and night are folded into one ongoing minute), their lengths, and the forks.
+  12–24 s, a far knock every 6–14 s: Baikal's day and night are folded into one ongoing minute), their lengths, and the forks.
 - The stone's throw (in from the side nearer the tap), skips and sliding friction (μ = 0.04), and its
   chatter's rate; the ice's loss with pitch and distance (spreading as a plate wave does, plus a little
   more); the knocks' spectra; the five overtones given to the bending note (so a phonograph's horn and a
