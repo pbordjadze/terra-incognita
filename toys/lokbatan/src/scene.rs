@@ -299,6 +299,13 @@ impl Shot<'_> {
         let v = &self.mud.vents[i];
         let c = self.j(at.vent(self.mud, i));
         let r = v.r * at.ppm;
+        // the crater's lip, a paler ring of drying mud round the brimming pool
+        st.piece(
+            &ellipse([c[0], c[1] + 0.02 * at.ppm], [r * 1.22, r * 0.42], 22, 0.2),
+            c,
+            0.0,
+            Look::inked(tone::MUD_DRY - 0.05, Ink::Cracks, 0.4, 75.0 + i as f32),
+        );
         st.flat(
             &ellipse(c, [r, r * 0.3], 20, 0.0),
             c,
@@ -306,7 +313,8 @@ impl Shot<'_> {
             Look::inked(tone::MUD_WET, Ink::Wet, 0.6, 70.0 + i as f32),
             1.0,
         );
-        self.dome(st, c, v.dome * at.ppm, i);
+        let dc = [c[0] + v.spot * at.ppm, c[1]];
+        self.dome(st, dc, v.dome * at.ppm, i);
         self.bursts(st, i, c);
     }
 
@@ -329,14 +337,26 @@ impl Shot<'_> {
         }
         let seed = 80.0 + i as f32 * 7.0 + (r / step).floor();
         st.piece(&out, c, 0.0, Look::inked(tone::DOME, Ink::Wet, 0.8, seed));
+        // the wet skin's shine: a crescent of white paper toward the lamps
+        let mut shine = Vec::with_capacity(16);
+        for k in 0..=7 {
+            let a = PI + 0.25 * PI + 0.45 * PI * k as f32 / 7.0;
+            shine.push([c[0] + 0.8 * r * a.cos(), c[1] + 0.74 * r * a.sin()]);
+        }
+        for k in (0..=7).rev() {
+            let a = PI + 0.3 * PI + 0.35 * PI * k as f32 / 7.0;
+            shine.push([c[0] + 0.62 * r * a.cos(), c[1] + 0.6 * r * a.sin()]);
+        }
+        st.flat(&shine, c, 0.0, Look::plain(0.93, seed + 0.5), 0.9);
     }
 
     /// A torn dome: first the skin with holes in it, then its threads falling back, then a splash.
     fn bursts(&self, st: &mut Stand, i: usize, c: [f32; 2]) {
         let at = &self.at;
         for b in self.mud.bursts.iter().filter(|b| b.vent == i) {
-            let r = b.r * at.ppm;
-            let look = Look::plain(tone::DOME - 0.1, b.seed);
+            let r = 1.25 * b.r * at.ppm;
+            let c = [c[0] + b.spot * at.ppm, c[1]];
+            let look = Look::plain(tone::DOME + 0.12, b.seed);
             let phase = (b.age / 0.14) as usize;
             let threads = 7 + (b.r * 30.0) as usize;
             for k in 0..threads.min(18) {
@@ -549,7 +569,9 @@ impl Shot<'_> {
                 );
             }
         }
-        self.dome(st, c, self.mud.vents[2].dome * at.ppm, 2);
+        let v = &self.mud.vents[2];
+        let dc = [c[0] + v.spot * at.ppm, c[1]];
+        self.dome(st, dc, v.dome * at.ppm, 2);
         self.bursts(st, 2, c);
     }
 

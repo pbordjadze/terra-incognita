@@ -179,9 +179,9 @@ impl Track {
                 Event::Plop { size, big, .. } => self.plop(size, big, rate),
                 Event::Erupt => {
                     self.erupt_t = 0.0;
-                    self.drum(0.9, 78.0);
+                    self.drum(0.7, 78.0);
                 }
-                Event::Thump { size, .. } => self.drum((size * 4.0).min(0.6), 88.0),
+                Event::Thump { size, .. } => self.drum((size * 2.5).min(0.35), 88.0),
             }
         }
     }
@@ -189,17 +189,20 @@ impl Track {
     fn plop(&mut self, size: f32, big: bool, rate: f32) {
         let f = cavity(size);
         let periods = 3.0 + 18.0 * size;
-        if self.rings.len() < 16 {
+        // a crowd of plops shares the track: each quieter the more are sounding
+        let crowd = 1.0 / (1.0 + 0.35 * self.rings.len() as f32);
+        let size = size * crowd.sqrt();
+        if self.rings.len() < 10 {
             self.rings.push(Ring {
                 phase: 0.0,
                 freq: f,
-                amp: (0.12 + 1.2 * size).min(0.45),
+                amp: (0.2 + 1.6 * size).min(0.6) * crowd,
                 decay: f / periods,
             });
         }
-        if size > 0.04 {
+        if size > 0.04 && self.plucks.iter().filter(|p| p.age < 0.15).count() < 2 {
             let note = shur(f);
-            self.pluck(note, (0.25 + 1.1 * size).min(0.7), rate);
+            self.pluck(note, (0.4 + 1.5 * size).min(0.85), rate);
         }
         if big {
             self.drum(0.55, 96.0);
@@ -304,8 +307,8 @@ impl Track {
         let saw = 2.0 * self.bow.0 - 1.0;
         let (b1, _) = svf(&mut self.bow.2[0], saw, 0.09, 0.3);
         let (b2, _) = svf(&mut self.bow.2[1], saw, 0.2, 0.4);
-        let level = (self.pressure * 0.9 + 0.5 * self.flame).min(1.0);
-        (b1 * 0.6 + b2 * 0.35) * level * 0.35
+        let level = (self.pressure * 0.9 + 0.25 * self.flame).min(1.0);
+        (b1 * 0.6 + b2 * 0.35) * level * 0.28
     }
 
     /// The eruption: a roll on the naghara that quickens then slows, and the burning gas's roar.
@@ -321,7 +324,7 @@ impl Track {
             self.roll += rate * dt;
             if self.roll >= 1.0 {
                 self.roll -= 1.0;
-                let a = 0.35 + 0.3 * (1.0 - t / 10.0);
+                let a = 0.08 + 0.08 * (1.0 - t / 10.0);
                 self.drum(a, 82.0);
             }
         }
@@ -333,7 +336,7 @@ impl Track {
         } else {
             0.0
         };
-        (self.roar[0] * 2.2 + self.roar[1] * 0.25 + crack) * self.flame * 0.35
+        (self.roar[0] * 2.0 + self.roar[1] * 0.2 + crack) * self.flame * 0.12
     }
 
     /// The optical track: clipped, narrowed, hissing, crackling, buzzing at the sprockets.
@@ -372,7 +375,7 @@ impl Synth for Track {
             let y = self.track(x * 1.25, dt);
             // a fade in at the start, so the first buffer doesn't click
             self.level = (self.level + dt * 2.0).min(1.0);
-            let y = y * self.level;
+            let y = (y * self.level).clamp(-0.98, 0.98);
             // one channel, as the film had
             for s in frame.iter_mut() {
                 *s = y;
@@ -400,5 +403,56 @@ mod tests {
         assert!(cavity(0.4) < cavity(0.1));
         // a 20 cm bubble: about 590 Hz
         assert!((cavity(0.2) - 595.0).abs() < 15.0);
+    }
+}
+
+#[cfg(test)]
+mod levels {
+    use super::*;
+
+    fn rms(ears: Ears, secs: f32) -> f32 {
+        let s = Sound::default();
+        if let Ok(mut e) = s.0.lock() {
+            *e = ears;
+        }
+        let mut syn = s.synth();
+        let mut buf = vec![0.0f32; (48_000.0 * secs) as usize];
+        syn.render(&mut buf, 1, 48_000.0);
+        let tail = &buf[buf.len() / 2..];
+        (tail.iter().map(|x| x * x).sum::<f32>() / tail.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn print_levels() {
+        let db = |x: f32| 20.0 * x.max(1e-9).log10();
+        let quiet = rms(Ears::default(), 2.0);
+        let held = rms(
+            Ears {
+                pressure: 1.0,
+                ..Ears::default()
+            },
+            2.0,
+        );
+        let fire = rms(
+            Ears {
+                flame: 1.0,
+                ..Ears::default()
+            },
+            2.0,
+        );
+        let erupt = rms(
+            Ears {
+                events: vec![Event::Erupt],
+                ..Ears::default()
+            },
+            4.0,
+        );
+        eprintln!(
+            "quiet {:.1} held {:.1} fire {:.1} roll {:.1}",
+            db(quiet),
+            db(held),
+            db(fire),
+            db(erupt)
+        );
     }
 }

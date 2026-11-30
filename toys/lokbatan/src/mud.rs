@@ -56,6 +56,10 @@ pub struct Vent {
     pub gas: f32,
     pub dome: f32,
     tear: f32,
+    /// Where across the vent the dome stands (m from its middle).
+    pub spot: f32,
+    /// A tap's bubble: the size it is being blown up to (m), 0 none.
+    blow: f32,
     /// A finger holds it, and for how long.
     pub held: bool,
     pub hold_t: f32,
@@ -81,6 +85,7 @@ pub struct Slug {
 #[derive(Clone, Copy, Debug)]
 pub struct Burst {
     pub vent: usize,
+    pub spot: f32,
     pub r: f32,
     pub age: f32,
     pub seed: f32,
@@ -199,6 +204,8 @@ impl Mud {
             gas: 0.0,
             dome: 0.0,
             tear: 0.15,
+            spot: 0.0,
+            blow: 0.0,
             held: false,
             hold_t: 0.0,
         };
@@ -319,16 +326,24 @@ impl Mud {
         }
     }
 
-    /// A tap on vent `i`: its dome tears now; with none, a little bubble comes up and goes.
+    /// A tap on vent `i`: a big dome tears now; otherwise a bubble comes up at once, swells for a
+    /// quarter of a second and goes.
     pub fn pop(&mut self, i: usize) {
         if i >= self.vents.len() {
             return;
         }
-        if self.vents[i].dome < 0.04 {
-            self.vents[i].gas += 0.0012;
-            self.vents[i].dome = Vent::dome_of(self.vents[i].gas);
+        if self.vents[i].dome > 0.09 {
+            self.tear_dome(i, false);
+            return;
         }
-        self.tear_dome(i, false);
+        let s = self.rand();
+        let size = match (self.vents[i].kind, i) {
+            (Kind::Salse, _) => 0.13 + 0.08 * s,
+            (_, 0) => 0.17 + 0.1 * s,
+            _ => 0.09 + 0.04 * s,
+        };
+        let size = if self.on[THICK] { size } else { size * 0.4 };
+        self.vents[i].blow = self.vents[i].blow.max(size);
     }
 
     pub fn step(&mut self, dt: f32) {
@@ -411,9 +426,15 @@ impl Mud {
                     v.gas += dt * 0.006 * (1.0 + 3.0 * v.hold_t);
                 }
             }
+            if v.blow > 0.0 {
+                let want = std::f32::consts::TAU / 3.0 * v.blow.powi(3);
+                v.gas += dt * want / 0.25;
+            }
             v.dome = Vent::dome_of(v.gas);
             let cap = if v.kind == Kind::Salse { 0.42 } else { 0.62 };
-            let over = if v.held && thick {
+            let over = if v.blow > 0.0 {
+                v.dome >= v.blow
+            } else if v.held && thick {
                 v.dome > cap
             } else {
                 v.dome > v.tear
@@ -440,13 +461,14 @@ impl Mud {
     /// cone a spill if it was big.
     fn tear_dome(&mut self, i: usize, big: bool) {
         let v = &self.vents[i];
-        let (r, x, y, kind) = (v.dome, v.x, v.y, v.kind);
+        let (r, x, y, kind, spot) = (v.dome, v.x + v.spot, v.y, v.kind, v.spot);
         if r <= 0.0 {
             return;
         }
         let seed = self.rand() * 100.0;
         self.bursts.push(Burst {
             vent: i,
+            spot,
             r,
             age: 0.0,
             seed,
@@ -479,7 +501,7 @@ impl Mud {
         }
         if kind == Kind::Salse {
             self.rings.push(Ring {
-                x: x + (seed / 100.0 - 0.5) * 0.9,
+                x,
                 r: r * 1.1,
                 age: 0.0,
             });
@@ -491,10 +513,13 @@ impl Mud {
             self.spill(i, r * if big { 9.0 } else { 4.0 });
         }
         let t = self.tear(i);
+        let wander = (self.rand() - 0.5) * if kind == Kind::Salse { 1.0 } else { 0.3 };
         let v = &mut self.vents[i];
         v.gas = 0.0;
         v.dome = 0.0;
         v.tear = t;
+        v.blow = 0.0;
+        v.spot = wander * v.r;
         v.hold_t = 0.0;
     }
 
