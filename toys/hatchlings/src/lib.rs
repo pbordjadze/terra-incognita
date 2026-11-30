@@ -273,7 +273,7 @@ impl Hatchlings {
         // turning, the one view slides out as the other slides in, every stroke dragged by the turn
         let u = self.look * self.look * (3.0 - 2.0 * self.look);
         let w = self.sea.cam.w;
-        pen.smear = w * 0.3 * (u * std::f32::consts::PI).sin();
+        pen.smear = w * 0.2 * (u * std::f32::consts::PI).sin();
         if u < 0.999 {
             pen.ox = -u * w;
             drawing::paint(&mut pen, &self.sea, &world, &mut self.order);

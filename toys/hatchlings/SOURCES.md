@@ -61,13 +61,13 @@ Biology* 199: 73–81 (1996), doi:10.1242/jeb.199.1.73, quoted from its text:
   with the opposite rear one (the gait on land is drawn: no fetched source settles the hatchling's).
 - The surf: waves five to nine seconds apart, each running a metre or two up the sand. A hatchling the wash
   reaches is in the sea.
-- The torch's and windows' brightness, the eyes' fields (about a quarter turn to each side), how hard they
+- The torch's and windows' brightness, the eyes' fields (nearly a half turn to each side, dim behind), how hard they
   turn, the rests.
 - The camera: crouched 0.9 m up at the foot of the dune, looking out and down; it sways slowly along the
   beach and back, never cutting. Every minute and a quarter, and whenever the village is lit or the dune
   flattened, it turns round (a whip of dragged strokes, not a cut) to the water's edge looking back up the
   beach: the dune (1.6 m of sand and a thicket of sea grape on its crest, 3 m in all), a few palms, and the
-  village's houses behind, tin roofs and lit windows when the switch is on.
+  village's houses behind on stilts, tin roofs and lit windows when the switch is on.
 - **Paint by Moonlight**: its paints (the dark theme's night, ink, muted and outline; paper; nightshade plum;
   gold; midnight, rose, lavender, moss) are the only colours, and gold only for the crescent, the stars and
   the sparkles; its fill moment (colour flooding out from a touch, two gold sparkles at its edge) is where a

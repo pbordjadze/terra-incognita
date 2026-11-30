@@ -201,8 +201,9 @@ pub fn steer(horizon: &[f32; BINS], heading: f32) -> f32 {
     let (mut l, mut r) = (0.0f32, 0.0f32);
     for (i, b) in horizon.iter().enumerate() {
         let da = wrap(bearing(i) - heading);
-        // each eye sees about a quarter turn to its side, best straight out from it
-        let w = (1.0 - ((da.abs() - 0.7) / 0.9).powi(2)).max(0.0);
+        // each eye sees nearly a half turn on its side, best a little ahead of straight out from it, dimly
+        // behind (so a light behind them, if not dead astern, turns them round)
+        let w = (1.0 - ((da.abs() - 1.2) / 2.0).powi(2)).max(0.0);
         if da > 0.0 {
             r += b * w;
         } else {
@@ -324,9 +325,26 @@ mod tests {
         });
         let mut horizon = [0.0; BINS];
         beach.horizon([0.0, 2.0], &mut horizon);
-        // facing the sea, the torch behind and a little to the right pulls it round
-        assert!(steer(&horizon, 0.4).abs() > 0.05);
+        // facing a little right of the sea, the torch behind it on its right pulls it round that way
+        let s = steer(&horizon, 0.4);
+        assert!(s > 0.05, "{s}");
         let s = steer(&horizon, PI - 0.3);
         assert!(s > 0.0, "{s}");
+    }
+
+    #[test]
+    fn the_village_lit_behind_them_turns_them_round() {
+        let mut beach = Beach::new();
+        for k in -1..=1 {
+            beach.lamps.push(crate::beach::Lamp {
+                at: [crate::beach::house_x(k), crate::beach::WINDOW_Y],
+                bright: crate::beach::WINDOW_BRIGHT,
+            });
+        }
+        let mut horizon = [0.0; BINS];
+        beach.horizon([0.4, 2.5], &mut horizon);
+        // facing the sea, a little off straight out: the windows behind pull it round
+        let s = steer(&horizon, 0.3);
+        assert!(s.abs() > 0.2, "{s}");
     }
 }

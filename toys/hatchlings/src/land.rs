@@ -40,7 +40,55 @@ pub fn paint(pen: &mut Pen, cam: &Camera, land: &Land) {
     ground(pen, cam, land, WINDOW_Y + 0.6, DUNE_Y - DUNE_RUN, 6);
     palms(pen, cam, land);
     thicket(pen, cam, land);
+    bleed(pen, cam, land);
     ground(pen, cam, land, DUNE_Y - DUNE_RUN, DUNE_Y, 10);
+}
+
+/// The lit windows' light through the thicket's leaves: a warm haze over them and a few bright chinks.
+fn bleed(pen: &mut Pen, cam: &Camera, land: &Land) {
+    let k = land.windows * land.dune;
+    if k < 0.02 {
+        return;
+    }
+    let half = reach(cam, WINDOW_Y);
+    let k0 = ((cam.x - half) / WINDOW_EVERY).floor() as i32;
+    let k1 = ((cam.x + half) / WINDOW_EVERY).ceil() as i32;
+    for h in k0..=k1 {
+        let x = house_x(h);
+        let key = 65_000.0 + h as f32 * 29.0;
+        let Some((c, depth)) = cam.project([x, WINDOW_Y, 3.1]) else {
+            continue;
+        };
+        let m = cam.scale(depth);
+        for g in 0..3 {
+            let r = (1.4 - g as f32 * 0.4) * m;
+            pen.dab(
+                c,
+                r * 2.2 / pen.ppp,
+                pen.j(key, g as f32) * 0.15,
+                r * 0.5 / pen.ppp,
+                mix(ROSE, WARM, 0.4 + 0.25 * g as f32),
+                0.09 * k * (1.0 + g as f32),
+                key + g as f32,
+            );
+        }
+        for i in 0..7 {
+            let ck = key + 10.0 + i as f32;
+            let p = [
+                c[0] + pen.j(ck, 1.0) * 0.9 * m,
+                c[1] + pen.j(ck, 2.0) * 0.35 * m,
+            ];
+            pen.dab(
+                p,
+                0.12 * m / pen.ppp,
+                0.0,
+                0.05 * m / pen.ppp,
+                mix(WARM, PAPER, 0.4),
+                0.7 * k * hash(ck, 3.0),
+                ck,
+            );
+        }
+    }
 }
 
 /// The view's reach along the beach at a distance (m either side of the camera).
@@ -134,13 +182,13 @@ fn houses(pen: &mut Pen, cam: &Camera, land: &Land) {
         let wall = shade(mix(NIGHT3, PLUM, 0.3), 0.8 + 0.2 * hash(key, 5.0));
         // short stilts, the walls laid in broad overlapping strokes, the roof's two slopes
         for s in [-0.42f32, 0.42] {
-            if let (Some(a), Some(c)) = (at(s * wide, 0.0), at(s * wide, 1.0)) {
+            if let (Some(a), Some(c)) = (at(s * wide, 0.0), at(s * wide, 2.2)) {
                 pen.line(a, c, 1.4, wall, 0.9, 0.3, key + s);
             }
         }
         let rows = 5;
         for r in 0..rows {
-            let z = 1.0 + (r as f32 + 0.5) * 1.8 / rows as f32;
+            let z = 2.2 + (r as f32 + 0.5) * 1.8 / rows as f32;
             if let (Some(a), Some(c), Some(t)) = (
                 at(-wide * 0.5, z),
                 at(wide * 0.5, z),
@@ -152,9 +200,9 @@ fn houses(pen: &mut Pen, cam: &Camera, land: &Land) {
         }
         // the roof: two slopes of corrugated tin catching the moon
         let roof = mix(shade(LAVENDER, 0.5), MUTED, 0.2);
-        let ridge = at(pen.j(key, 1.0) * 0.04, 3.5);
+        let ridge = at(pen.j(key, 1.0) * 0.04, 4.7);
         for s in [-1.0f32, 1.0] {
-            if let (Some(e), Some(r), Some(t)) = (at(s * wide * 0.62, 2.75), ridge, at(0.0, 2.95)) {
+            if let (Some(e), Some(r), Some(t)) = (at(s * wide * 0.62, 3.95), ridge, at(0.0, 4.15)) {
                 let w = (t[1] - e[1]).abs() * 0.5 / pen.ppp;
                 pen.line(
                     e,
@@ -179,7 +227,7 @@ fn windows(pen: &mut Pen, cam: &Camera, land: &Land, x: f32, wide: f32, key: f32
     let n = if hash(key, 2.0) < 0.5 { 2 } else { 3 };
     for i in 0..n {
         let wx = x + (i as f32 + 0.5 - n as f32 * 0.5) * wide / n as f32;
-        let Some((c, depth)) = cam.project([wx, WINDOW_Y + 0.05, 2.0]) else {
+        let Some((c, depth)) = cam.project([wx, WINDOW_Y + 0.05, 3.1]) else {
             continue;
         };
         let m = cam.scale(depth);
@@ -295,7 +343,7 @@ fn thicket(pen: &mut Pen, cam: &Camera, land: &Land) {
             let lump = 0.55 + 0.45 * (x * 0.9 + layer as f32).sin() * (x * 2.3).cos();
             // thin where the paths come through to the beach, in front of the houses
             let k = ((x - 1.3) / WINDOW_EVERY).round() as i32;
-            let path = ((x - house_x(k)).abs() / 1.1).clamp(0.0, 1.0);
+            let path = ((x - house_x(k)).abs() / 1.5).clamp(0.0, 1.0);
             let lump = lump * (0.02 + 0.98 * path * path);
             let top = base + tall * lump * (0.8 + 0.3 * hash(key, 2.0));
             let col = mix(
@@ -368,7 +416,7 @@ fn glow(pen: &mut Pen, cam: &Camera, land: &Land) {
                     c,
                     w,
                     mix(ROSE, WARM, 0.35 + 0.3 * fade),
-                    0.3 * fade,
+                    0.45 * fade,
                     0.6,
                     key,
                 );
