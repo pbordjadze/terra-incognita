@@ -108,10 +108,17 @@ How it is built here (src/glass.rs, src/stand.rs, src/cuts.rs, src/weather.rs):
   corners.
 - Glass 0: the sky painted on paper and the far hills; glass 1: the nearer ridge and the thumb, with fog
   bands under it slid sideways each drawing, each band its own speed and direction (Lécole Solnychkine);
-  glass 2, the one in focus: the plateau and the face cut from card, moss and grass on cel, the stream and
-  the water's lumps in white gouache, and under them the clouds, tracing paper riding up the face and
-  lifted toward the camera as each comes over the top; glass 3: grass close to the lens, out of focus, the
-  rain's streaks, and under it the spray, laid as torn tracing paper, more sheets where it is thicker.
+  glass 2, the one in focus: the scarp, seen from out over the valley, aslant, a broad wall of basalt cut
+  from card going away to the right in perspective. Its flows are stacked: each flow's top a ledge, moss and
+  ferns on cel hanging under it, joints down its body; threads of water run down it, little falls further
+  along the lip are blown back up in the gusts, and it pales the lower it goes, into the valley's cloud.
+  Under glass 2 lie the clouds, tracing paper riding up the face and lifted toward the camera as each comes
+  over the top. Glass 3: the stream going over the lip in white gouache, drawn along where its water has
+  just gone (so it bends back up in a gust and pours down in a lull); the water's lumps and drops, torn
+  scraps near the lip, flecks higher up; grass close to the lens, out of focus; the rain's streaks; and
+  under them the spray, laid as torn tracing paper, more sheets where it is thicker and thickening only as
+  it rises, and the valley's cloud in long torn sheets over the wall's foot. Glass 3's pieces cast soft
+  shadows on what lies beneath, from the lamp above.
 - The hand: what moves is placed a fraction of a point off each drawing; what is fixed to the glass stays.
   The camera creeps on its tripod and each glass slides by its own share (the parallax a multiplane is for).
 - Dust on each glass, softer the further the glass is from the one in focus.
@@ -129,11 +136,32 @@ How it is built here (src/glass.rs, src/stand.rs, src/cuts.rs, src/weather.rs):
 - Here every voice is a sine on that grid (72 to the octave from 20 Hz), sounded as if scratched: the
   updraft a band of neighbouring lines whose centre rises and width grows with the gust, each flickering as
   an uneven scratch would; the spray aloft a thin high band; a gust turning or a drag a glissando stepping
-  through the grid; rain and drops landing single picked dots; a tap's surge a vertical scratch (every third
+  through the grid a whole tone at a time, five steps a second (the band itself moves a semitone at a
+  time), so it is heard as a stair; rain and drops landing single picked dots; a tap's surge a vertical scratch (every third
   line of two octaves at once); the photocells' hiss and a 50 Hz hum underneath. Not recorded.
 - Not attested: the ANS in Soviet animation of the period. *Hedgehog in the Fog*'s score is Mikhail
   Meyerovich's, for orchestra (Wikipedia). The ANS is the same city and decade (*Solaris*, 1972), chosen
   as the brief suggests.
+
+## Museum card
+
+Links fetched on November 30, 2026 (all resolved), for `fn museum` once the kit has it:
+
+- **Real**: https://en.wikipedia.org/wiki/Naneghat — Wikipedia (Wikimedia), *Naneghat*: the pass in the
+  Western Ghats between the Konkan coast and Junnar, 750 m; it does not mention the reverse waterfall.
+  Another, a photograph: https://commons.wikimedia.org/wiki/File:Naneghat_in_monsoon_(Pratik_Butte_Patil).jpg
+  — Wikimedia Commons, "Naneghat (During Monsoon)", by Pratikbuttepatil52, own work, CC BY-SA 4.0 (the page
+  does not say whether it shows the scarp or the fall). No museum, university or government page on the
+  reverse waterfall was found; the pages that describe it are travel magazines (listed under Pages).
+- **Look**: https://en.wikipedia.org/wiki/Hedgehog_in_the_Fog — Wikipedia (Wikimedia), *Hedgehog in the
+  Fog*: Yuri Norstein, Soyuzmultfilm, 1975; the fog made by "slowly lifting it up toward the camera
+  frame-by-frame until everything behind it became blurry and white". A place to watch it from the rights
+  holder was not confirmed: Kultura.RF's page (https://www.culture.ru/movies/643/ezhik-v-tumane) did not
+  answer from here (HTTP 503), and the YouTube uploads found (e.g. the channel "Мультики студии
+  Союзмультфильм", https://www.youtube.com/watch?v=_Rugwd8ZNHY) do not show that they are the studio's own.
+- **Sound** (if one is asked): https://en.wikipedia.org/wiki/ANS_synthesizer — Wikipedia (Wikimedia), *ANS
+  synthesizer*: Evgeny Murzin, 1937–1957; "This yields a resolution of 1/72 octave (16.67 cents)"; the one
+  surviving instrument is "now located in the Glinka State Central Museum of Musical Culture" in Moscow.
 
 ## Pages
 
