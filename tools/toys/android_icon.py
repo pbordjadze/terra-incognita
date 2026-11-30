@@ -19,7 +19,7 @@ GLOBE = 56 / 108    # the flock's box: its corner birds stay inside a round mask
 
 def layers(src: Path):
     a = np.asarray(Image.open(src).convert('RGB')).astype(np.float32)
-    h, w, _ = a.shape
+    w = a.shape[1]
     # the sky: each row's colour at the picture's edges, where no bird is
     sky = np.median(np.concatenate([a[:, :40], a[:, -40:]], 1), axis=1)
     bg = np.repeat(sky[:, None, :], w, 1)
@@ -27,12 +27,12 @@ def layers(src: Path):
     dark = np.clip((bg.mean(2) - a.mean(2)) / np.maximum(bg.mean(2) * 0.85, 1), 0, 1)
     alpha = np.clip(dark * 1.6, 0, 1)
     fg = np.dstack([a, alpha * 255]).astype(np.uint8)
-    return Image.fromarray(bg.astype(np.uint8)), Image.fromarray(fg, 'RGBA'), alpha
+    return Image.fromarray(bg.astype(np.uint8)), Image.fromarray(fg, 'RGBA')
 
 
 def main():
     src, res = Path(sys.argv[1]), Path(sys.argv[2])
-    bg, fg, alpha = layers(src)
+    bg, fg = layers(src)
     out = res / 'drawable-nodpi'
     out.mkdir(parents=True, exist_ok=True)
     bg.resize((SIZE, SIZE), Image.LANCZOS).save(out / 'ic_launcher_background.png')
