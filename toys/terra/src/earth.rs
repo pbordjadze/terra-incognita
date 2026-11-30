@@ -61,4 +61,55 @@ impl Terra {
         }
         true
     }
+
+    /// Whether this finger ends a pinch that took a globe toy out past its whole Earth (as the kit's
+    /// hand's own over-pinch would fly it Home): pinched to below the whole Earth (zoom 0.8), it goes back
+    /// into its card.
+    pub(crate) fn pinched_out(&mut self, e: &PointerEvent) -> bool {
+        let spread = |f: &std::collections::HashMap<u64, [f64; 2]>| -> Option<f64> {
+            let v: Vec<&[f64; 2]> = f.values().collect();
+            (v.len() == 2).then(|| (v[0][0] - v[1][0]).hypot(v[0][1] - v[1][1]).max(1.0))
+        };
+        match e.phase {
+            Phase::Down => {
+                self.inside_fingers.insert(e.id, [e.x, e.y]);
+                self.pinch = match (
+                    spread(&self.inside_fingers),
+                    self.room.as_ref().and_then(|r| r.camera()),
+                ) {
+                    (Some(d), Some(cam)) => Some((d, cam.zoom)),
+                    _ => None,
+                };
+                false
+            }
+            Phase::Move => {
+                if let Some(f) = self.inside_fingers.get_mut(&e.id) {
+                    *f = [e.x, e.y];
+                }
+                false
+            }
+            Phase::Up | Phase::Cancel => {
+                let out = match (self.pinch, spread(&self.inside_fingers)) {
+                    // pinched in, ending at (or toward) the toy's whole Earth: its own hand stops a pinch at its
+                    // least zoom, so the toy's camera is asked too, not only the fingers' spread
+                    (Some((d0, z0)), Some(d)) => {
+                        let now = self
+                            .room
+                            .as_ref()
+                            .and_then(|r| r.camera())
+                            .map_or(z0, |c| c.zoom);
+                        e.phase == Phase::Up
+                            && d / d0 < 0.85
+                            && (z0 * d / d0 < 0.8
+                                || now < 1.15
+                                || (d / d0 < 0.65 && now > z0 * 0.85))
+                    }
+                    _ => false,
+                };
+                self.inside_fingers.remove(&e.id);
+                self.pinch = None;
+                out
+            }
+        }
+    }
 }

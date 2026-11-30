@@ -243,6 +243,19 @@ by standing on the kit:
   `tools/toys/switches_check.py`, in `ci/lint.sh`, fails a toy a door of Terra's opens that has no
   `fn switches` or no `plans/switches.json` turning one, and CI's play of that plan fails if the toy
   has no rules.
+- **The museum card** (Nov 30, 2026): `Toy::museum()` gives "Where this comes from" its wall labels
+  (`info::Exhibit`): `Exhibit::look`, `sound` and `real`, each the work or the science, who/where/when, one
+  line on how it was made, and `.see(label, https url)`, a legitimate place to see or hear the original,
+  opened in the system's browser. Nothing of an original is bundled. The frames draw the labels in their own
+  type (the work in italic serif). `tools/toys/museum_check.py`, in `ci/lint.sh`, fails a toy on Terra's
+  globe without one. With it: the bare Earth has no mark (its demo plays once, on a first launch), a raised
+  card has no sheet, each toy's demo plays once ever (`terra/src/keep.rs`), the mark glints once as that
+  demo ends (`Chrome::mark.glint`), and the sheet puts the switches and "Show me" before the words.
+  **The museum's wings** (the same day): the labels sort into wings by their kind (`museum::Kind`:
+  Animation, Sound, Science, and `Exhibit::place`, where to go and see it). The rules page shows a door for
+  each wing a toy has labels in (`chrome::Sheet.wings`); a door or a tab sends `In::Wing { kind }`, and the
+  origins page shows that wing's labels (`Sheet.wing`, `exhibits`) with the others as tabs. A check plan
+  presses one with `"show": "place"`. Proof: Terra's `plans/museum.json`.
 - **Launch safety, one step further:** `tools/toys/sim_launch.sh` opens each IPA's toy in the iOS
   Simulator with Metal's validation on (Apple's own Metal compiler and API checks, which Linux can't
   run), in the IPA job; and `toy-log.txt` now has every launch step with the memory left.

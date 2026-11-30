@@ -533,6 +533,36 @@ impl Toy for Catatumbo {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Abstronic",
+                "Mary Ellen Bute, New York, 1952",
+                "An oscilloscope's beam, steered by knobs to music, filmed and printed through colour filters.",
+            )
+            .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Bute.htm"),
+            Exhibit::sound(
+                "Lissajous's tuning forks",
+                "Jules Antoine Lissajous, France, 1855",
+                "Two forks at right angles swing one beam of light; the ratio of their pitches draws the figure.",
+            )
+            .see("Read about it at the Whipple Museum", "https://www.whipplemuseum.cam.ac.uk/explore-whipple-collections/acoustics/lissajous-tuning-forks-standardisation-musical-sound"),
+            Exhibit::real(
+                "Catatumbo lightning",
+                "Lake Maracaibo, Venezuela",
+                "The most lightning-struck place on Earth: about 233 flashes a square kilometre a year.",
+            )
+            .see("See the satellite study", "https://www.nasa.gov/missions/trmm/earths-new-lightning-capital-revealed/"),
+            Exhibit::place(
+                "Catatumbo mouth, Lake Maracaibo",
+                "Many nights a year, after dark",
+                "The UK advises against all but essential travel there; the flashes show for miles around the lake.",
+            )
+            .see("Read the travel advice", "https://www.gov.uk/foreign-travel-advice/venezuela"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Over Lake Maracaibo, in Venezuela, lightning flashes on most nights of the year.",

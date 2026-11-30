@@ -255,7 +255,7 @@ impl Toy for MoonRoad {
         Some(info::Rules::lines(&[
             "The moon is low over Lake Superior. Only water tilted just right sends its light to your eye, so the road always points at you.",
             "The moon paints each bit it lights. A gust tilts more, and the road spreads.",
-            "Drag to walk the shore; the road follows. Switch the ripples and the swell off below, and the lake is a mirror.",
+            "Drag to walk the shore; the road follows. Switch the ripples and the swell off above, and the lake is a mirror.",
         ]))
     }
 
