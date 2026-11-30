@@ -1,0 +1,377 @@
+//! The Shaking Minarets (a working title): Monar Jonban in Isfahan, the tomb of Amu Abdollah with two
+//! minarets on its iwan. Rock one and the other starts to sway: two near-twin towers coupled through the
+//! roof between them (`towers.rs`, after the engineers who measured them). The caretaker is up in the left
+//! one shaking it for the visitors when it opens, and the bell in the right one rings as it answers. A
+//! finger pushes a minaret: tapped in time with its swing it builds up, out of time it calms; held, it
+//! rocks it by hand.
+//!
+//! It is drawn as Esfandiar Ahmadieh made Iran's first animated film, *Molla Nasreddin* (Tehran, 1957): a
+//! pencil drawing on white paper for every picture, each laid on the floor and shot a frame at a time with
+//! a 16 mm Cine-Kodak Special. Here every sheet is drawn anew in pencil strokes (`pencil.rs`, `scene.rs`,
+//! `people.rs`) twelve times a second, each held for two frames, and the camera photographs it
+//! (`camera.wgsl`). The sound is a santur the towers play themselves (`music.rs`, `sound.rs`).
+
+pub mod music;
+pub mod pencil;
+pub mod people;
+pub mod scene;
+pub mod sound;
+pub mod towers;
+
+use pencil::{Pencil, Rng, Sheet};
+use scene::{Figure, Frame, Pose, AXIS, ROOF, SWAY_DRAWN, TALL};
+use towers::Towers;
+use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::layer::Layer;
+use toy_kit::paint::Painter;
+use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
+
+/// Where it is: Monar Jonban, west of Isfahan (lon, lat).
+pub const PLACE: (f64, f64) = (51.5961, 32.6563);
+
+/// Drawings a second (on twos: each photographed for two frames of 24).
+const DRAWINGS: f64 = 12.0;
+const FRAMES: f64 = 24.0;
+
+/// A finger on a tower: which, where it came down (world m), and when.
+struct Hold {
+    id: u64,
+    tower: usize,
+    from: [f64; 2],
+    at: f64,
+    moved: bool,
+}
+
+pub struct Minarets {
+    towers: Towers,
+    music: music::Music,
+    sound: sound::Sound,
+    painter: Painter,
+    sheet: Layer,
+    camera: Backdrop,
+    /// the drawing on the sheet now, and the pose it shows
+    drawn: Option<i64>,
+    drawing: i64,
+    pose: Pose,
+    hold: Option<Hold>,
+    t: f64,
+    size: [u32; 2],
+    ppp: f64,
+    still: bool,
+}
+
+const CAMERA: &str = include_str!("camera.wgsl");
+
+impl Minarets {
+    /// Where the world sits on the sheet for this screen.
+    fn layout(&self) -> Sheet {
+        let (w, h) = (self.size[0] as f64, self.size[1] as f64);
+        let s = (0.86 * w / 13.6).min(0.6 * h / 18.4);
+        Sheet {
+            s,
+            origin: [w * 0.5, h * 0.76],
+            ppp: self.ppp,
+            size: [w, h],
+        }
+    }
+
+    /// The pose of the moving things now, for the next drawing.
+    fn pose_now(&self) -> Pose {
+        let k = &self.towers.keeper;
+        Pose {
+            x: [self.towers.t[0].x, self.towers.t[1].x],
+            keeper: k.away <= 0.0,
+            effort: k.effort,
+            lean: k.lean,
+            bell: self.towers.bell.angle,
+        }
+    }
+
+    /// Draws the sheet: every mark in pencil, for drawing number `d`.
+    fn draw_sheet(&mut self, ctx: &mut Ctx, d: i64) {
+        let sheet = self.layout();
+        let seed = if self.still { 7 } else { d as u64 };
+        let pose = self.pose;
+        let mut p = Pencil::new(&mut self.painter, sheet, seed);
+        let bottom = sheet.world([0.0, sheet.size[1]])[1];
+        people::pine(&mut p, [-7.6, -0.6], 14.2, -0.4);
+        people::pine(&mut p, [7.7, -1.0], 13.0, 0.4);
+        scene::facade(&mut p);
+        for i in 0..2 {
+            let f = Frame::new(i, pose.x[i]);
+            let who = match i {
+                0 if pose.keeper => Figure::Keeper(pose.lean),
+                0 => Figure::Nobody,
+                _ => Figure::Bell(pose.bell),
+            };
+            scene::minaret(&mut p, f, who);
+            match who {
+                Figure::Keeper(l) => people::keeper(&mut p, f, l, pose.effort),
+                Figure::Bell(a) => people::bell(&mut p, f, a),
+                Figure::Nobody => {}
+            }
+        }
+        people::courtyard(&mut p, bottom);
+        // the visitors: nearer ones lower and larger
+        for (x, y, kind) in [
+            (-2.4, -1.4, 0u8),
+            (-1.7, -1.7, 1),
+            (2.6, -2.3, 2),
+            (3.3, -2.0, 0),
+            (-4.6, -4.4, 0),
+            (-3.9, -4.6, 2),
+        ] {
+            let tall = if kind == 2 { 1.15 } else { 1.7 } * (1.0 - 0.05 * y);
+            people::visitor(&mut p, [x, y], kind, tall);
+        }
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.painter.render(
+            &ctx.gpu,
+            &mut enc,
+            &self.sheet.view,
+            self.sheet.size,
+            Some([0.0, 0.0, 0.0, 0.0]),
+        );
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    /// The tower a finger at `w` (world m) means: the one it's on, or the nearer.
+    fn tower_at(&self, w: [f64; 2]) -> usize {
+        usize::from(w[0] > 0.0)
+    }
+
+    fn world_of(&self, e: &PointerEvent) -> [f64; 2] {
+        self.layout().world([e.x * self.ppp, e.y * self.ppp])
+    }
+
+    /// A tower's top on screen, in points (for the plans and the demo).
+    fn top_pt(&self, i: usize) -> [f64; 2] {
+        let sheet = self.layout();
+        let f = Frame::new(i, self.towers.t[i].x);
+        let q = sheet.px(f.at([0.0, scene::OPEN[1]]));
+        [q[0] / self.ppp, q[1] / self.ppp]
+    }
+}
+
+impl Toy for Minarets {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let size = [ctx.width.max(1), ctx.height.max(1)];
+        let sheet = Layer::new(&ctx.gpu, size);
+        let camera = Backdrop::textured(&ctx.gpu, "minarets camera", CAMERA, &sheet.view);
+        let mut towers = Towers::new();
+        // it opens with the caretaker some seconds into his shake: the towers already going
+        towers.run(0.0);
+        for _ in 0..450 {
+            towers.run(0.01);
+        }
+        towers.events.clear();
+        Ok(Minarets {
+            towers,
+            music: music::Music::default(),
+            sound: sound::Sound::default(),
+            painter: Painter::new(&ctx.gpu),
+            sheet,
+            camera,
+            drawn: None,
+            drawing: 0,
+            pose: Pose::default(),
+            hold: None,
+            t: 0.0,
+            size,
+            ppp: ctx.ppp,
+            still: ctx.reduce_motion,
+        })
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = [ctx.width.max(1), ctx.height.max(1)];
+        self.ppp = ctx.ppp;
+        self.sheet = Layer::new(&ctx.gpu, self.size);
+        self.camera = Backdrop::textured(&ctx.gpu, "minarets camera", CAMERA, &self.sheet.view);
+        self.drawn = None;
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.still = ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        let w = self.world_of(&e);
+        match e.phase {
+            Phase::Down => {
+                if self.hold.is_none() {
+                    self.hold = Some(Hold {
+                        id: e.id,
+                        tower: self.tower_at(w),
+                        from: w,
+                        at: e.t,
+                        moved: false,
+                    });
+                }
+            }
+            Phase::Move => {
+                if let Some(h) = self.hold.as_mut().filter(|h| h.id == e.id) {
+                    let dx = w[0] - h.from[0];
+                    if dx.abs() > 0.12 || (w[1] - h.from[1]).abs() > 0.3 {
+                        h.moved = true;
+                    }
+                    if h.moved {
+                        // the drawn tower follows the finger: where it holds, its lean is the finger's
+                        let up = (h.from[1] - ROOF).clamp(1.5, TALL);
+                        let top = (dx / SWAY_DRAWN * TALL / up).clamp(-0.12, 0.12);
+                        self.towers.hand = Some((h.tower, top));
+                    }
+                }
+            }
+            Phase::Up | Phase::Cancel => {
+                if let Some(h) = self.hold.take() {
+                    if h.id != e.id {
+                        self.hold = Some(h);
+                        return;
+                    }
+                    self.towers.hand = None;
+                    if !h.moved && e.phase == Phase::Up && e.t - h.at < 0.6 {
+                        // a tap pushes the tower away from the side it's tapped on
+                        let axis = if h.tower == 0 { -AXIS } else { AXIS };
+                        let off = h.from[0] - axis;
+                        let dir = if off.abs() < 0.2 {
+                            -axis.signum()
+                        } else {
+                            -off.signum()
+                        };
+                        self.towers.shove(h.tower, dir);
+                        ctx.haptic();
+                    }
+                }
+            }
+        }
+    }
+
+    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
+        self.t = t;
+        self.towers.run(dt);
+        let amp = [self.towers.t[0].amp, self.towers.t[1].amp];
+        self.music.play(&self.sound, &self.towers.events, amp);
+        self.towers.events.clear();
+        let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
+        let d = (t * rate).floor() as i64;
+        if d != self.drawing || self.drawn.is_none() {
+            self.drawing = d;
+            self.pose = self.pose_now();
+        }
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        if self.drawn != Some(self.drawing) {
+            let d = self.drawing;
+            self.draw_sheet(ctx, d);
+            self.drawn = Some(d);
+        }
+        let e = (self.t * FRAMES).floor();
+        let mut r = Rng::new(self.drawing as u64 ^ 0xA11CE);
+        let k = if self.still { 0.0 } else { 1.0 };
+        let reg = [
+            r.signed() * 1.3 * self.ppp * k,
+            r.signed() * 1.0 * self.ppp * k,
+        ];
+        let turn = r.signed() * 0.0012 * k;
+        let mut f = Rng::new(e as u64 ^ 0xF11C);
+        let flicker = 1.0 + 0.035 * f.signed() * k;
+        let params = BackdropParams {
+            time: self.t as f32,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                reg[0] as f32,
+                reg[1] as f32,
+                turn as f32,
+                (e % 100_000.0) as f32,
+                (self.drawing.rem_euclid(997)) as f32 * 0.37,
+                flicker as f32,
+                self.ppp as f32,
+                if self.still { 1.0 } else { 0.0 },
+            ],
+        };
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.camera
+            .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], &params);
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn save(&self) -> Option<String> {
+        let t = &self.towers.t;
+        Some(format!("{} {} {} {}", t[0].x, t[0].v, t[1].x, t[1].v))
+    }
+
+    fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
+        let v: Vec<f64> = saved
+            .split_whitespace()
+            .filter_map(|s| s.parse().ok())
+            .filter(|x: &f64| x.is_finite())
+            .collect();
+        if v.len() == 4 {
+            for i in 0..2 {
+                self.towers.t[i].x = v[2 * i].clamp(-0.1, 0.1);
+                self.towers.t[i].v = v[2 * i + 1].clamp(-1.0, 1.0);
+            }
+        }
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        let mut out = Vec::new();
+        for (i, name) in ["left", "right"].iter().enumerate() {
+            let q = self.top_pt(i);
+            out.push((name.to_string(), q));
+            // a point just to the tower's left, where a tap pushes it right
+            let side = [q[0] - 14.0, q[1] + 30.0];
+            out.push((format!("{name}-side"), side));
+        }
+        out
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        let q = self.top_pt(0);
+        let at = [q[0] - 14.0, q[1] + 30.0];
+        let period = 1.0 / towers::F0;
+        let taps = (0..5)
+            .map(|k| info::Stroke::tap(0.4 + k as f64 * period, at))
+            .collect();
+        Some(info::Demo::new(
+            "Tap a minaret in time; the other answers.",
+            taps,
+        ))
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&[
+            "At Monar Jonban in Isfahan, shake one minaret and the other starts to sway.",
+            "The towers are near twins, each swaying about twice a second, and the roof between them carries the sway across.",
+            "Tap one in time with its swing to build it up; out of time, you calm it.",
+        ]))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "Molla Nasreddin",
+            maker: "Esfandiar Ahmadieh",
+            place: "Tehran",
+            year: 1957,
+        })
+    }
+
+    fn switches(&self) -> Vec<toy_kit::switches::Switch> {
+        toy_kit::switches::Switch::all(&towers::RULES, &self.towers.on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        if let Some(o) = self.towers.on.get_mut(i) {
+            *o = on;
+        }
+    }
+}
+
+toy_kit::ios_shell!(Minarets);
