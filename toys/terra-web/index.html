@@ -135,6 +135,7 @@ function wire() {
   const phases = { pointerdown: 0, pointermove: 1, pointerup: 2, pointercancel: 3 };
   for (const [name, phase] of Object.entries(phases)) {
     canvas.addEventListener(name, e => {
+      if (stopped) return; // (the library has stopped: nothing more to tell it)
       const r = canvas.getBoundingClientRect();
       if (phase === 0) { try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } startSound(); }
       if (phase === 2) askMotion();
@@ -147,7 +148,7 @@ function wire() {
   for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, e => e.preventDefault());
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   const keep = () => { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* no storage */ } };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); shell.pause(); if (audio) audio.suspend(); } else if (audio) audio.resume(); });
+  document.addEventListener('visibilitychange', () => { if (stopped) return; if (document.hidden) { keep(); shell.pause(); if (audio) audio.suspend(); } else if (audio) audio.resume(); });
   addEventListener('pagehide', keep);
 }
 
@@ -155,6 +156,7 @@ function wire() {
 let pinch = null;
 const A = 4000000001, B = 4000000002;
 function wheel(e) {
+  if (stopped) return;
   const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = performance.now() / 1000;
   const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
   if (!pinch) {
@@ -210,6 +212,7 @@ function turn() {
   return a;
 }
 function sense() {
+  if (stopped) return;
   if (shell && (down || !Number.isNaN(heading))) {
     const t = turn() * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
     const d = down || [NaN, NaN, NaN];
@@ -221,7 +224,7 @@ function listenMotion() {
   if (moving) return;
   moving = true;
   addEventListener('devicemotion', e => {
-    if (!shell) return;
+    if (!shell || stopped) return;
     const G = 9.81, t = performance.now() / 1000;
     let a = e.acceleration;
     if (!a || a.x == null) {
@@ -237,6 +240,8 @@ function listenMotion() {
   });
 }
 
+// the library stopped (a panic: the page says so), after which nothing more is asked of it
+let stopped = false;
 let audio = null;
 function startSound() {
   if (audio) { if (audio.state !== 'running') audio.resume(); return; }
@@ -251,7 +256,7 @@ function startSound() {
     // (a library that stopped, as on a lost GPU's panic, throws on every call: silence, once, not an error
     // twenty times a second)
     if (stopped) { node.disconnect(); return; }
-    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); return; }
+    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); say('Terra stopped here. ' + (err && err.message ? err.message : err)); return; }
     const l = out.getChannelData(0), r = out.getChannelData(1);
     for (let i = 0; i < n; i++) { l[i] = buf[2 * i]; r[i] = buf[2 * i + 1]; }
   };
@@ -260,7 +265,6 @@ function startSound() {
 }
 
 // ---- each frame: the picture, what Terra asks (haptics), then the chrome when it changed (toy-kit's chrome.rs)
-let stopped = false;
 function tick() {
   if (stopped) return;
   try { frame(); } catch (e) { stopped = true; console.error(e); say('Terra stopped here. ' + (e && e.message ? e.message : e)); return; }
