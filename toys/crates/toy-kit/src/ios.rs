@@ -24,6 +24,8 @@ macro_rules! ios_shell {
                 shell: $crate::shell::Shell<$toy>,
                 chrome: CString,
                 events: CString,
+                /// The last snapshot's pixels (`toy_snapshot`).
+                pixels: Vec<u8>,
             }
 
             /// Where to keep the log (call before `toy_new`).
@@ -35,7 +37,7 @@ macro_rules! ios_shell {
             pub unsafe extern "C" fn toy_new(layer: *mut c_void, width: u32, height: u32, scale: f64, assets: *const c_char) -> *mut S {
                 let dir = CStr::from_ptr(assets).to_string_lossy().into_owned();
                 match $crate::shell::Shell::new(layer, width, height, scale, &dir) {
-                    Some(shell) => Box::into_raw(Box::new(S { shell, chrome: CString::default(), events: CString::default() })),
+                    Some(shell) => Box::into_raw(Box::new(S { shell, chrome: CString::default(), events: CString::default(), pixels: Vec::new() })),
                     None => std::ptr::null_mut(),
                 }
             }
@@ -108,6 +110,15 @@ macro_rules! ios_shell {
             #[no_mangle]
             pub unsafe extern "C" fn toy_send(s: *mut S, json: *const c_char) {
                 if let Some(s) = s.as_mut() { s.shell.frame.send_json(&CStr::from_ptr(json).to_string_lossy()) }
+            }
+            /// The toy as it looks now (for a share): RGBA8 rows top down, `*width` x `*height`; valid until
+            /// the next call. NULL with no shell.
+            #[no_mangle]
+            pub unsafe extern "C" fn toy_snapshot(s: *mut S, width: *mut u32, height: *mut u32) -> *const u8 {
+                let Some(s) = s.as_mut() else { return std::ptr::null() };
+                let (w, h, px) = s.shell.frame.snapshot();
+                (*width, *height, s.pixels) = (w, h, px);
+                s.pixels.as_ptr()
             }
             /// The toy's sound, for the audio thread (null: silent). Freed by `toy_synth_free`.
             #[no_mangle]

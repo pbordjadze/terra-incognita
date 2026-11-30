@@ -135,6 +135,12 @@ final class SheetPage: UIViewController {
                 (self?.navigationController as? ToySheet)?.close()
             })
             navigationItem.rightBarButtonItem = close
+            let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in
+                guard let self, let toy = self.toy else { return }
+                toy.share(from: self, item: self.navigationItem.leftBarButtonItem)
+            })
+            share.accessibilityLabel = "Share"
+            navigationItem.leftBarButtonItem = share
         }
         if let shown { build(shown) }
     }

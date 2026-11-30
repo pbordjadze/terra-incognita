@@ -171,6 +171,16 @@ impl<T: Toy> Frame<T> {
         }
     }
 
+    /// The toy as it looks now, drawn again offscreen: (width, height, RGBA8 rows top down), for a share.
+    /// Native only: the web's WebAssembly can't wait on a readback.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn snapshot(&mut self) -> (u32, u32, Vec<u8>) {
+        let (w, h) = (self.host.ctx.width, self.host.ctx.height);
+        let target = crate::gpu::Offscreen::new(&self.host.ctx.gpu, w, h);
+        self.host.draw(&target.view);
+        (w, h, target.read(&self.host.ctx.gpu))
+    }
+
     /// What the toy keeps when the app goes away, and taking it back (`Toy::save`, `restore`).
     pub fn save(&self) -> Option<String> {
         self.host.toy.save()

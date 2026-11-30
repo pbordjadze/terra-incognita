@@ -87,3 +87,31 @@ extension ToyView {
         if g.translation(in: self).x > 60 || g.velocity(in: self).x > 400 { goBack() }
     }
 }
+
+extension ToyView {
+    /// The toy as it looks now, as an image: drawn again offscreen by the kit (toy_snapshot), so the sheet over
+    /// it is not in the picture.
+    func snapshot() -> UIImage? {
+        guard let shell else { return nil }
+        var w: UInt32 = 0, h: UInt32 = 0
+        guard let p = toy_snapshot(shell, &w, &h), w > 0, h > 0 else { return nil }
+        let data = Data(bytes: p, count: Int(w) * Int(h) * 4)
+        guard let provider = CGDataProvider(data: data as CFData),
+              let image = CGImage(width: Int(w), height: Int(h), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Int(w) * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return nil }
+        return UIImage(cgImage: image, scale: (layer as? CAMetalLayer)?.contentsScale ?? 3, orientation: .up)
+    }
+
+    /// The system's share sheet with the toy as it looks now and its name and place in words.
+    func share(from presenter: UIViewController, item: UIBarButtonItem?) {
+        var items: [Any] = []
+        if let image = snapshot() { items.append(image) }
+        if let about = chrome?.about { items.append(about.place.isEmpty ? about.name : "\(about.name), \(about.place)") }
+        guard !items.isEmpty else { return }
+        let share = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        share.popoverPresentationController?.barButtonItem = item
+        presenter.present(share, animated: true)
+    }
+}
