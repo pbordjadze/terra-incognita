@@ -215,6 +215,13 @@ impl Print {
         self.drawn = None;
     }
 
+    /// Fits the film frame to a screen of `screen` pixels (a new one only if its shape changed).
+    pub fn fit(&mut self, gpu: &Gpu, screen: [u32; 2]) {
+        if film_size(screen) != self.size {
+            self.resize(gpu, screen);
+        }
+    }
+
     pub fn size(&self) -> [u32; 2] {
         self.size
     }
