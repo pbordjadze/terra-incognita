@@ -17,6 +17,9 @@ use crate::mud::Event;
 use std::sync::{Arc, Mutex};
 use toy_kit::Synth;
 
+/// The most events queued for the ear.
+const MAX_EVENTS: usize = 24;
+
 /// What the sim tells the ear (`lib.rs` sets it each frame).
 #[derive(Default)]
 pub struct Ears {
@@ -35,7 +38,7 @@ impl Sound {
     pub fn tell(&self, events: &mut Vec<Event>, pressure: f32, flame: f32, surge: f32) {
         if let Ok(mut e) = self.0.lock() {
             for ev in events.drain(..) {
-                if e.events.len() < 24 {
+                if e.events.len() < MAX_EVENTS {
                     e.events.push(ev);
                 }
             }
@@ -109,6 +112,8 @@ struct Drum {
 
 struct Track {
     ears: Arc<Mutex<Ears>>,
+    /// events taken from `ears`, to be heard this buffer
+    events: Vec<Event>,
     rng: u32,
     plucks: Vec<Pluck>,
     rings: Vec<Ring>,
@@ -132,6 +137,7 @@ impl Track {
     fn new(ears: Arc<Mutex<Ears>>) -> Track {
         Track {
             ears,
+            events: Vec::with_capacity(MAX_EVENTS),
             rng: 0x10cb_a7a1,
             plucks: (0..6)
                 .map(|_| Pluck {
@@ -167,15 +173,16 @@ impl Track {
     }
 
     fn hear(&mut self, rate: f32) {
-        let mut events = Vec::new();
+        // drained into our own Vec, made once: nothing allocated or freed here on the audio thread, and
+        // the shared one keeps its room for the main thread
         if let Ok(mut e) = self.ears.try_lock() {
-            std::mem::swap(&mut events, &mut e.events);
+            self.events.append(&mut e.events);
             self.pressure = e.pressure;
             self.flame = e.flame;
             self.surge = e.surge;
         }
-        for ev in events {
-            match ev {
+        for i in 0..self.events.len() {
+            match self.events[i] {
                 Event::Plop { size, big, .. } => self.plop(size, big, rate),
                 Event::Erupt => {
                     self.erupt_t = 0.0;
@@ -184,6 +191,7 @@ impl Track {
                 Event::Thump { size, .. } => self.drum((size * 2.5).min(0.35), 150.0),
             }
         }
+        self.events.clear();
     }
 
     fn plop(&mut self, size: f32, big: bool, rate: f32) {
