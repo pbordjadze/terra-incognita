@@ -87,11 +87,7 @@ pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>, stage: usize) {
             drains(sq, s);
             rain(sq, s);
         }
-        2 => items(sq, s, false),
-        _ => {
-            items(sq, s, true);
-            crate::post::post(sq, s);
-        }
+        _ => items(sq, s, stage == 3),
     }
 }
 

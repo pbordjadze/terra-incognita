@@ -84,17 +84,19 @@ impl Acqua {
         }
         let next = self.frame.wrapping_add(1);
         let t0 = toy_kit::wall_clock();
+        let scene = Scene {
+            ground: &self.ground,
+            crowd: &self.crowd,
+            decor: &self.decor,
+            wind: self.wind as f32,
+            drains: self.on[1],
+            frame: next,
+        };
         if self.stage < scene::STAGES {
-            let scene = Scene {
-                ground: &self.ground,
-                crowd: &self.crowd,
-                decor: &self.decor,
-                wind: self.wind as f32,
-                drains: self.on[1],
-                frame: next,
-            };
             scene::paint(&mut self.square, &scene, &mut self.depth, self.stage);
         } else {
+            // the stone steps nearest of all, then the square laid out for the drum (the lightest stages)
+            post::post(&mut self.square, &scene);
             self.square.finish(next, &mut self.next);
         }
         if self.timing {
