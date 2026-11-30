@@ -1,5 +1,9 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. Its SideStore entry is in ci/sidestore_apps.json (tag meander-build).",
   "name": "Meander",
-  "bundleIdentifier": "com.pbordjadze.toy.meander"
+  "bundleIdentifier": "com.pbordjadze.toy.meander",
+  "perf": {
+    "open_ms": 450,
+    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: Toy::new takes 225 ms; its setup belongs in Toy::warm. A ceiling against regressions, to be brought down."
+  }
 }
