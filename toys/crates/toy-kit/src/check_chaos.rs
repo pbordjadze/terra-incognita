@@ -22,7 +22,8 @@
 //!   [`Budget`]: the November 22 freeze (a toy's run-ahead in `new`, 3.2 s on the web) fails here.
 //! - **Frames are quick**: the fingers' events and the update (the CPU's part of a frame) of the slowest
 //!   1 in 100 frames, and the single slowest (a lag spike), under the budget.
-//! - **Memory is bounded**: the GPU's live bytes and the process's resident memory, from a few seconds in to
+//! - **Memory is bounded**: the GPU's live bytes and the Rust heap's (heap.rs; resident memory is reported
+//!   and judged only loosely, Mesa's lavapipe keeping the pages it touched), from a few seconds in to
 //!   the end (the toy back at its first size), grow by no more than the budget: a particle system or a
 //!   cache that grows without end fails.
 //!
@@ -58,7 +59,12 @@ pub struct Budget {
     pub spike_ms: f64,
     /// The GPU's live bytes, grown from a few seconds in to the end.
     pub gpu_growth_mb: f64,
-    /// The process's resident memory, grown the same way.
+    /// The Rust heap's live bytes (the toy's and the kit's own memory, no driver's: heap.rs), grown the same
+    /// way.
+    pub heap_growth_mb: f64,
+    /// The process's resident memory, grown the same way. Reported, judged only past this much: Mesa's
+    /// lavapipe keeps the pages it touched, so on Linux it grows with targets made and let go (a resize),
+    /// leak or not.
     pub rss_growth_mb: f64,
     /// Why a toy needs more than the kit's budget (its `toy.json`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -73,7 +79,8 @@ impl Default for Budget {
             frame_ms: 8.0,
             spike_ms: 50.0,
             gpu_growth_mb: 16.0,
-            rss_growth_mb: 96.0,
+            heap_growth_mb: 16.0,
+            rss_growth_mb: 512.0,
             why: None,
         }
     }
@@ -111,6 +118,7 @@ pub struct Measures {
     pub spike_at: f64,
     pub spike_after: Vec<String>,
     pub gpu_mb: [f64; 2],
+    pub heap_mb: [f64; 2],
     pub rss_mb: [f64; 2],
     pub flat_frames: usize,
     pub failures: Vec<String>,
@@ -161,6 +169,10 @@ use monkey::{not_a_number, Rng};
 fn gpu_mb(g: &Gpu) -> f64 {
     let c = g.device.get_internal_counters();
     (c.hal.buffer_memory.read() + c.hal.texture_memory.read()) as f64 / 1048576.0
+}
+
+fn heap_mb() -> f64 {
+    crate::heap::live_bytes().unwrap_or(0) as f64 / 1048576.0
 }
 
 fn rss_mb() -> f64 {
@@ -275,7 +287,7 @@ fn run<T: Toy>(
         if m.gpu_mb[0] == 0.0 && sim >= warm_up {
             // (with nothing open, at the first size, as at the end: monkey.rs's `settle`)
             k.settle();
-            (m.gpu_mb[0], m.rss_mb[0]) = (gpu_mb(gpu), rss_mb());
+            (m.gpu_mb[0], m.heap_mb[0], m.rss_mb[0]) = (gpu_mb(gpu), heap_mb(), rss_mb());
         }
     }
     finish(&mut k, &mut m, gpu, costs, spike)?;
@@ -292,13 +304,14 @@ fn finish<T: Toy>(
     spike: (f64, f64, Vec<String>),
 ) -> anyhow::Result<()> {
     k.settle();
+    // (before the frame is read back: its pixels are 12 MB of the heap)
+    (m.gpu_mb[1], m.heap_mb[1], m.rss_mb[1]) = (gpu_mb(gpu), heap_mb(), rss_mb());
     k.host.draw(&k.target.view);
     let px = k.target.read(&k.host.ctx.gpu);
     if flat(&px) {
         m.flat_frames += 1;
     }
     k.invariants(true);
-    (m.gpu_mb[1], m.rss_mb[1]) = (gpu_mb(gpu), rss_mb());
     costs.sort_by(|a, b| a.partial_cmp(b).unwrap());
     m.frames = costs.len();
     m.actions = k.actions.len();
@@ -349,6 +362,12 @@ fn judge(all: &[Measures], b: &Budget) -> Vec<String> {
             "GPU memory grew",
             most(|m| m.gpu_mb[1] - m.gpu_mb[0]),
             b.gpu_growth_mb,
+            "MB",
+        ),
+        over(
+            "the Rust heap grew",
+            most(|m| m.heap_mb[1] - m.heap_mb[0]),
+            b.heap_growth_mb,
             "MB",
         ),
         over(
@@ -415,9 +434,9 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
 
 fn print(m: &Measures) {
     println!(
-        "seed {}: {} frames, {} actions; open {:.1} ms, {} warming slices (longest {:.1} ms); frames {:.2} ms typical, {:.2} ms 1 in 100, slowest {:.1} ms at t={:.1}; GPU {:.1} -> {:.1} MB, resident {:.0} -> {:.0} MB",
+        "seed {}: {} frames, {} actions; open {:.1} ms, {} warming slices (longest {:.1} ms); frames {:.2} ms typical, {:.2} ms 1 in 100, slowest {:.1} ms at t={:.1}; GPU {:.1} -> {:.1} MB, heap {:.1} -> {:.1} MB, resident {:.0} -> {:.0} MB",
         m.seed, m.frames, m.actions, m.open_ms, m.slices, m.slice_ms, m.frame_p50_ms, m.frame_p99_ms,
-        m.spike_ms, m.spike_at, m.gpu_mb[0], m.gpu_mb[1], m.rss_mb[0], m.rss_mb[1]
+        m.spike_ms, m.spike_at, m.gpu_mb[0], m.gpu_mb[1], m.heap_mb[0], m.heap_mb[1], m.rss_mb[0], m.rss_mb[1]
     );
     if m.spike_ms > 0.0 {
         println!(

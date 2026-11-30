@@ -25,6 +25,7 @@ pub mod frame;
 #[cfg(feature = "globe")]
 pub mod globe;
 pub mod gpu;
+pub mod heap;
 pub mod info;
 #[doc(hidden)]
 pub mod ios;
