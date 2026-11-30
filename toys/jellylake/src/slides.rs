@@ -1,0 +1,236 @@
+//! The lake behind the medusae: lantern slides painted on glass in transparent colours, as a Victorian
+//! lanternist's were (SOURCES.md), and moved the way their mechanical slides moved.
+//!
+//! - `water`: the fixed slide: the lake's green water deepening down to the pink haze of the chemocline
+//!   (the purple sulphur bacteria's layer, 15 m down) and the dark water under it; the limestone banks with
+//!   the mangroves' roots and leaves at the top corners; the anemones on the banks below the surface; the
+//!   silvered underside of the surface. Brushed in horizontal strokes, the pigment settling in its grain.
+//! - `rays`: a rackwork slide: the sun's shafts scraped out of a pale wash on a round glass that a pinion
+//!   turns and slides with the sun (the shader turns it: `lantern.wgsl`).
+//! - `grain`: the glass itself (a brush's streaks, settled pigment, motes and hairs), shared by the slips:
+//!   the shade's slipping glass, the night's blue glass, the varnish.
+
+use crate::lake::{CHEMOCLINE, SURFACE};
+use crate::trace::{fbm, hash, noise2, Glass};
+
+/// The water slide's width in texels (its height follows the screen's shape).
+pub const WATER_W: usize = 560;
+pub const RAYS: [usize; 2] = [1024, 128];
+pub const GRAIN: usize = 512;
+
+fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    let t = t.clamp(0.0, 1.0);
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The colour of the lake's water at depth `v` (fraction of the screen's height): what the wash lets
+/// through.
+fn water_colour(v: f32) -> [f32; 3] {
+    let surface = [0.92, 0.98, 0.9];
+    let mid = [0.76, 0.9, 0.82];
+    let deep = [0.58, 0.75, 0.74];
+    let pink = [0.86, 0.6, 0.7];
+    let under = [0.3, 0.17, 0.27];
+    let d = (v - SURFACE) / (CHEMOCLINE - SURFACE);
+    let mut c = mix3(surface, mid, smooth(0.0, 0.45, d));
+    c = mix3(c, deep, smooth(0.45, 0.92, d));
+    c = mix3(c, pink, smooth(0.88, 0.98, d) * (1.0 - smooth(1.02, 1.12, d)));
+    mix3(c, under, smooth(1.02, 1.18, d))
+}
+
+/// The fixed slide, `w` by `h` texels: a row at a time, so the painting can be split (`WaterPainting`).
+fn water_row(g: &mut Glass, y: usize) {
+    let (w, h) = (g.w, g.h);
+    let v = (y as f32 + 0.5) / h as f32;
+    let aspect = h as f32 / w as f32;
+    for x in 0..w {
+        let u = (x as f32 + 0.5) / w as f32;
+        // the wash, brushed in long horizontal strokes, its pigment settling in the glass's grain
+        let stroke = noise2(7, u * 3.0, v * 60.0) * 0.5 + noise2(8, u * 9.0, v * 140.0) * 0.5;
+        let settle = hash(x as u32 * 7919 + y as u32, 3);
+        let mut c = water_colour(v + (stroke - 0.5) * 0.012);
+        let k = 0.92 + 0.08 * stroke - 0.05 * (settle - 0.5);
+        c = [c[0] * k, c[1] * k, c[2] * k];
+        if v < SURFACE {
+            // the underside of the surface, silvered by the water it reflects, wrinkled by ripples
+            let ripple = noise2(11, u * 14.0, v * 90.0);
+            c = mix3([0.62, 0.78, 0.74], [0.86, 0.94, 0.88], ripple * smooth(0.0, SURFACE, v));
+        }
+        g.lay(x, y, c, 1.0);
+        banks(g, x, y, u, v, aspect);
+    }
+}
+
+/// The banks, their roots and leaves, and the anemones on them.
+fn banks(g: &mut Glass, x: usize, y: usize, u: f32, v: f32, aspect: f32) {
+    let d = ((v - SURFACE) / (CHEMOCLINE - SURFACE)).clamp(0.0, 1.0);
+    let rough = (fbm(21, u * 6.0, v * 6.0 * aspect) - 0.5) * 0.04;
+    let left = 0.03 + 0.12 * d.powf(1.3) + rough;
+    let right = 1.0 - (0.035 + 0.1 * d.powf(1.2)) + rough;
+    let rock = [0.78, 0.72, 0.6];
+    let edge = 0.012;
+    for (inside, dist) in [(u < left, left - u), (u > right, u - right)] {
+        if inside {
+            let tone = 0.75 + 0.35 * fbm(23, u * 20.0, v * 20.0 * aspect);
+            g.lay(x, y, [rock[0] * tone, rock[1] * tone, rock[2] * tone], 0.85);
+            if dist < edge {
+                // the bank's outline, drawn with the brush's tip
+                g.lay(x, y, [0.25, 0.2, 0.15], 0.6 * (1.0 - dist / edge));
+            }
+        }
+    }
+    // the anemones: small pale cups with a crown of tentacles, scattered on the banks under the surface,
+    // thickest on the east
+    for (bank, side) in [(left, 1.0f32), (right, -1.0)] {
+        if !(SURFACE + 0.01..SURFACE + 0.24).contains(&v) {
+            continue;
+        }
+        let du = (u - bank) * side;
+        if !(-0.03..0.02).contains(&du) {
+            continue;
+        }
+        let rows = 46.0 * aspect;
+        let cell = (v * rows).floor();
+        let k = cell as u32 * 31 + (side > 0.0) as u32;
+        let dense = if side < 0.0 { 0.7 } else { 0.4 };
+        if hash(k, 41) > dense {
+            continue;
+        }
+        // its place on the rock: a little in from the bank's edge, jittered
+        let cu = -0.006 - 0.01 * hash(k, 43);
+        let cv = (cell + 0.3 + 0.4 * hash(k, 45)) / rows;
+        let (dx, dy) = ((du - cu) / 0.01, (v - cv) * rows * 1.6);
+        let r2 = dx * dx + dy * dy;
+        if r2 < 1.0 {
+            g.lay(x, y, [0.95, 0.8, 0.7], 0.75);
+            if r2 > 0.55 {
+                g.lay(x, y, [0.4, 0.25, 0.2], 0.6);
+            }
+        } else if r2 < 3.2 {
+            // tentacles: short spokes out from the cup toward the water
+            let ang = dy.atan2(dx * side);
+            if ang.abs() < 1.3 && (ang * 9.0 + k as f32).sin() > 0.75 {
+                g.lay(x, y, [0.85, 0.65, 0.55], 0.55);
+            }
+        }
+    }
+    // the mangroves' leaves hanging over the water at the top corners, and their roots going in
+    let corner = (u.min(1.0 - u) * 1.2, v);
+    let leaves = fbm(31, u * 22.0, v * 22.0 * aspect);
+    let reach = 0.16 - corner.1 * 0.9;
+    if corner.0 < reach && leaves > 0.38 {
+        g.lay(x, y, [0.2, 0.3, 0.18], 0.9);
+    }
+    let roots = ((u * 90.0 + v * 8.0).sin()).abs();
+    if v > SURFACE * 0.5 && v < SURFACE + 0.06 && (u < left + 0.035 || u > right - 0.035) && roots < 0.14 {
+        g.lay(x, y, [0.24, 0.2, 0.15], 0.75);
+    }
+}
+
+/// The water slide, painted a band of rows at a time.
+pub struct WaterPainting {
+    pub glass: Glass,
+    next: usize,
+}
+
+impl WaterPainting {
+    pub fn new(aspect: f32) -> WaterPainting {
+        let h = ((WATER_W as f32 * aspect).round() as usize).clamp(64, 4096);
+        WaterPainting {
+            glass: Glass::clear(WATER_W, h),
+            next: 0,
+        }
+    }
+
+    /// Paints the next rows; true once the slide is done.
+    pub fn step(&mut self, rows: usize) -> bool {
+        let end = (self.next + rows).min(self.glass.h);
+        for y in self.next..end {
+            water_row(&mut self.glass, y);
+        }
+        self.next = end;
+        self.next >= self.glass.h
+    }
+}
+
+/// The rackwork slide's glass, unrolled: across, the angle from the sun (-70..70 degrees); down, the
+/// distance from it. A pale wash with the shafts scraped out of it.
+pub fn rays() -> Glass {
+    let [w, h] = RAYS;
+    let mut g = Glass::clear(w, h);
+    let mut shafts: Vec<(f32, f32, f32)> = Vec::new();
+    for i in 0..46 {
+        let a = hash(i, 1) * 2.0 - 1.0;
+        let width = 0.003 + 0.012 * hash(i, 2) * hash(i, 2);
+        let strength = 0.35 + 0.65 * hash(i, 3);
+        shafts.push((a, width, strength));
+    }
+    for y in 0..h {
+        let r = y as f32 / h as f32;
+        for x in 0..w {
+            // the glass's unrolled width tiles: shafts near one end come round at the other
+            let a = x as f32 / w as f32 * 2.0 - 1.0;
+            let mut clear: f32 = 0.0;
+            for &(sa, sw, ss) in &shafts {
+                let gap = (a - sa).abs();
+                let d = gap.min(2.0 - gap) / sw;
+                if d < 1.0 {
+                    // scraped with a blade: firm at the middle, ragged at its edges, fading as it goes down
+                    let rag = noise2(51, a * 300.0, r * 12.0);
+                    clear = clear.max(ss * (1.0 - d * d) * (0.75 + 0.25 * rag) * (1.0 - r * 0.85));
+                }
+            }
+            let wash = 0.84 + 0.04 * noise2(53, a * 40.0, r * 30.0);
+            let t = wash + (1.0 - wash) * clear;
+            g.lay(x, y, [t, t, t * 0.97], 1.0);
+        }
+    }
+    g
+}
+
+/// The glass's grain, tiling: r a brush's streaky load, g the settled pigment's speckle, b motes and hairs.
+pub fn grain() -> Vec<u8> {
+    let n = GRAIN;
+    let mut v = vec![0u8; n * n * 4];
+    for y in 0..n {
+        for x in 0..n {
+            let (u, w) = (x as f32 / n as f32, y as f32 / n as f32);
+            // tiling: blend the noise with itself shifted a period
+            let tile = |s: u32, fx: f32, fy: f32| {
+                let a = fbm(s, u * fx, w * fy);
+                let b = fbm(s, (u - 1.0) * fx, w * fy);
+                let c = fbm(s, u * fx, (w - 1.0) * fy);
+                let d = fbm(s, (u - 1.0) * fx, (w - 1.0) * fy);
+                (a * (1.0 - u) + b * u) * (1.0 - w) + (c * (1.0 - u) + d * u) * w
+            };
+            let streak = tile(61, 4.0, 48.0);
+            let speck = hash(x as u32 * 4099 + y as u32, 63);
+            let mote = if hash(x as u32 * 131 + y as u32 * 7, 65) > 0.9993 { 1.0 } else { 0.0 };
+            let i = (y * n + x) * 4;
+            v[i] = (streak * 255.0) as u8;
+            v[i + 1] = (speck * 255.0) as u8;
+            v[i + 2] = (mote * 255.0) as u8;
+            v[i + 3] = 255;
+        }
+    }
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_water_deepens_and_the_haze_is_pink() {
+        let top = water_colour(SURFACE + 0.01);
+        let deep = water_colour(CHEMOCLINE - 0.1);
+        assert!(top[1] > deep[1]);
+        let haze = water_colour(CHEMOCLINE + 0.01);
+        assert!(haze[0] > haze[1]);
+    }
+}
