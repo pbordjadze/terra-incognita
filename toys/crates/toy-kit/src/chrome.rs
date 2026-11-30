@@ -319,7 +319,11 @@ impl<T: Toy> Host<T> {
                 }
             }
             In::Text { scale } => {
-                let scale = if scale.is_finite() { scale.clamp(1.0, 1.7) } else { 1.0 };
+                let scale = if scale.is_finite() {
+                    scale.clamp(1.0, 1.7)
+                } else {
+                    1.0
+                };
                 if scale != self.ctx.text_scale {
                     self.ctx.text_scale = scale;
                     self.toy.settings(&mut self.ctx);

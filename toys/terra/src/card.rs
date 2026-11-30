@@ -63,7 +63,15 @@ pub fn focus(id: &str) -> [f64; 2] {
 
 /// The card drawn: `rise` (0 below the screen .. 1 at rest), `g` (0 a card .. 1 the glass), `alpha`; on a screen
 /// of `points` at `ppp` pixels a point; `at` the toy's `focus`.
-pub fn lay(points: [f64; 2], text: f64, ppp: f64, at: [f64; 2], rise: f64, g: f64, alpha: f64) -> Lay {
+pub fn lay(
+    points: [f64; 2],
+    text: f64,
+    ppp: f64,
+    at: [f64; 2],
+    rise: f64,
+    g: f64,
+    alpha: f64,
+) -> Lay {
     let [w, h] = points;
     let s = shape(points, text);
     let dy = (1.0 - ease(rise)) * (h - s.card[1] + 24.0);

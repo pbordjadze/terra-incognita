@@ -18,7 +18,11 @@ impl Terra {
         let pts = ctx.points();
         // the card's own fingers: a tap opens it, a swipe down puts it away; the Earth never feels them
         let up = self.card.is_some_and(|c| c.gone.is_none());
-        if e.phase == Phase::Down && up && self.downs.is_empty() && card::on_card(pts, self.text, [e.x, e.y]) {
+        if e.phase == Phase::Down
+            && up
+            && self.downs.is_empty()
+            && card::on_card(pts, self.text, [e.x, e.y])
+        {
             self.card_finger = Some((e.id, [e.x, e.y], e.t));
             return;
         }
