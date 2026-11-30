@@ -387,11 +387,10 @@ impl Troupe {
         }
         if let Some((x, rising)) = cue {
             let pan = self.pan(x);
-            self.cues.push(if rising {
-                Cue::Rises { pan, finger: true }
-            } else {
-                Cue::Sags { pan }
-            });
+            // too soon, it sags back: its flight says so (Furo::fly), once
+            if rising {
+                self.cues.push(Cue::Rises { pan, finger: true });
+            }
         }
     }
 
@@ -539,7 +538,7 @@ impl Troupe {
                 let need = l.needs();
                 let t_out = sky::air(l.pos[2]).0;
                 let heat = ((l.inside - t_out) / (need - t_out).max(1.0)).clamp(0.0, 1.5);
-                Some((heat, (f.at[0] / self.size_pt[0] * 2.0 - 1.0) * 0.8, l.fill))
+                Some((heat, pan_of(f.at[0], self.size_pt), l.fill))
             } else {
                 None
             }

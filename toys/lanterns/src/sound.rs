@@ -540,6 +540,7 @@ impl Synth for Band {
             }
             let (mut l, mut r) = (0.0f32, 0.0f32);
             let mut put = |x: f32, pan: f32| {
+                let pan = pan.clamp(-1.0, 1.0);
                 l += x * (0.5 - 0.5 * pan).sqrt();
                 r += x * (0.5 + 0.5 * pan).sqrt();
             };
@@ -556,6 +557,10 @@ impl Synth for Band {
             self.strikes.retain(|s| s.age < s.tau * 7.0 + 0.05);
             // the wind aloft as breath across a flute's mouth
             self.wind_now += (self.wind - self.wind_now) * (dt / 0.8);
+            if self.wind_now.abs() < 1e-6 {
+                // no creeping into denormals once the wind is off
+                self.wind_now = self.wind;
+            }
             let nz = self.rng.f() * 2.0 - 1.0;
             let wf = 520.0 + 380.0 * self.wind_now + 90.0 * (self.clock as f32 * 0.31).sin();
             let (_, band, _) = self.wind_svf.run(nz, wf, 0.35, ratef);
@@ -563,6 +568,12 @@ impl Synth for Band {
                 band * 0.2 * self.wind_now * self.wind_now,
                 -0.3 + 0.6 * (self.clock as f32 * 0.07).sin(),
             );
+            if !(l.is_finite() && r.is_finite()) {
+                // a voice gone wrong: drop the sample and the filter's memory, so the band plays on
+                self.hp = [0.0; 2];
+                l = 0.0;
+                r = 0.0;
+            }
             self.hp[0] += (l - self.hp[0]) * 0.0015;
             self.hp[1] += (r - self.hp[1]) * 0.0015;
             let (l, r) = (
