@@ -4,7 +4,6 @@
 //! (the furo's simple lenses were never sharper than that), kept in sRGB so its darks keep their steps.
 
 use bytemuck::{Pod, Zeroable};
-use toy_kit::gpu::textures::Pixels;
 use toy_kit::gpu::Texture;
 use toy_kit::Gpu;
 
@@ -35,16 +34,6 @@ pub struct Plates {
     pub lanterns: Texture,
     pub scenery: Texture,
     pub washi: Texture,
-}
-
-impl Plates {
-    pub fn new(gpu: &Gpu, lanterns: &Pixels, scenery: &Pixels, washi: &Pixels) -> Plates {
-        Plates {
-            lanterns: Texture::from_pixels(gpu, "lanterns-plate", lanterns, true),
-            scenery: Texture::from_pixels(gpu, "lanterns-scenery", scenery, true),
-            washi: Texture::from_pixels(gpu, "lanterns-washi", washi, false),
-        }
-    }
 }
 
 struct Sized {
@@ -182,8 +171,46 @@ pub fn light_size(size: [u32; 2]) -> [u32; 2] {
     [size[0].div_ceil(2).max(1), size[1].div_ceil(2).max(1)]
 }
 
-impl Show {
-    pub fn new(gpu: &Gpu) -> Show {
+/// One of the show's passes.
+struct Pass {
+    label: &'static str,
+    entries: (&'static str, &'static str),
+    /// takes the furo's layout and adds (the lamps); else the screen's, replacing
+    furo: bool,
+    /// draws to the output; else to the light
+    out: bool,
+}
+
+const fn pass(label: &'static str, fs: &'static str, furo: bool, out: bool) -> Pass {
+    let vs = if furo { "vs_furo" } else { "vs_full" };
+    Pass {
+        label,
+        entries: (vs, fs),
+        furo,
+        out,
+    }
+}
+
+const PASSES: [Pass; 5] = [
+    pass("lanterns-furo", "fs_furo", true, false),
+    pass("lanterns-small", "fs_small", false, false),
+    pass("lanterns-across", "fs_across", false, false),
+    pass("lanterns-down", "fs_down", false, false),
+    pass("lanterns-screen", "fs_screen", false, true),
+];
+
+/// The show being set up, a pass's pipeline per warming slice (all five at once took a slice past budget).
+pub struct Building {
+    uniform: wgpu::Buffer,
+    clamp_s: wgpu::Sampler,
+    repeat_s: wgpu::Sampler,
+    furo_bgl: wgpu::BindGroupLayout,
+    screen_bgl: wgpu::BindGroupLayout,
+    pipes: Vec<wgpu::RenderPipeline>,
+}
+
+impl Building {
+    pub fn new(gpu: &Gpu) -> Building {
         let uniform = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("lanterns-uniform"),
             size: std::mem::size_of::<Uniform>() as u64,
@@ -200,83 +227,72 @@ impl Show {
                 ..Default::default()
             })
         };
-        let clamp_s = sampler(wgpu::AddressMode::ClampToEdge);
-        let repeat_s = sampler(wgpu::AddressMode::Repeat);
-        let furo_bgl = layout(gpu, "lanterns-furo", &[tex(), tex(), samp()]);
-        let screen_bgl = layout(
-            gpu,
-            "lanterns-screen",
-            &[tex(), tex(), tex(), samp(), samp()],
-        );
-        let add = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent::REPLACE,
-        };
-        let furo_pipe = pipeline(
-            gpu,
-            "lanterns-furo",
-            include_str!("furo.wgsl"),
-            ("vs_furo", "fs_furo"),
-            &furo_bgl,
-            LIGHT,
-            Some(add),
-        );
-        let screen_src = include_str!("screen.wgsl");
-        let small_pipe = pipeline(
-            gpu,
-            "lanterns-small",
-            screen_src,
-            ("vs_full", "fs_small"),
-            &screen_bgl,
-            LIGHT,
-            None,
-        );
-        let across_pipe = pipeline(
-            gpu,
-            "lanterns-across",
-            screen_src,
-            ("vs_full", "fs_across"),
-            &screen_bgl,
-            LIGHT,
-            None,
-        );
-        let down_pipe = pipeline(
-            gpu,
-            "lanterns-down",
-            screen_src,
-            ("vs_full", "fs_down"),
-            &screen_bgl,
-            LIGHT,
-            None,
-        );
-        let screen_pipe = pipeline(
-            gpu,
-            "lanterns-screen",
-            screen_src,
-            ("vs_full", "fs_screen"),
-            &screen_bgl,
-            gpu.format,
-            None,
-        );
-        Show {
+        Building {
             uniform,
-            clamp_s,
-            repeat_s,
-            furo_bgl,
-            screen_bgl,
-            furo_pipe,
-            small_pipe,
-            across_pipe,
-            down_pipe,
-            screen_pipe,
-            sized: None,
+            clamp_s: sampler(wgpu::AddressMode::ClampToEdge),
+            repeat_s: sampler(wgpu::AddressMode::Repeat),
+            furo_bgl: layout(gpu, "lanterns-furo", &[tex(), tex(), samp()]),
+            screen_bgl: layout(
+                gpu,
+                "lanterns-screen",
+                &[tex(), tex(), tex(), samp(), samp()],
+            ),
+            pipes: Vec::new(),
         }
     }
 
+    /// Builds the next pass's pipeline; the show once all are built.
+    pub fn step(&mut self, gpu: &Gpu) -> Option<Show> {
+        if let Some(&Pass {
+            label,
+            entries,
+            furo,
+            out,
+        }) = PASSES.get(self.pipes.len())
+        {
+            let add = wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::One,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation: wgpu::BlendOperation::Add,
+                },
+                alpha: wgpu::BlendComponent::REPLACE,
+            };
+            let (src, bgl) = match furo {
+                true => (include_str!("furo.wgsl"), &self.furo_bgl),
+                false => (include_str!("screen.wgsl"), &self.screen_bgl),
+            };
+            let format = if out { gpu.format } else { LIGHT };
+            self.pipes.push(pipeline(
+                gpu,
+                label,
+                src,
+                entries,
+                bgl,
+                format,
+                furo.then_some(add),
+            ));
+            return None;
+        }
+        let mut p = std::mem::take(&mut self.pipes).into_iter();
+        let mut next = || p.next().expect("five passes");
+        Some(Show {
+            uniform: self.uniform.clone(),
+            clamp_s: self.clamp_s.clone(),
+            repeat_s: self.repeat_s.clone(),
+            furo_bgl: self.furo_bgl.clone(),
+            screen_bgl: self.screen_bgl.clone(),
+            furo_pipe: next(),
+            small_pipe: next(),
+            across_pipe: next(),
+            down_pipe: next(),
+            screen_pipe: next(),
+            sized: None,
+        })
+    }
+}
+
+impl Show {
     fn sized(&mut self, gpu: &Gpu, plates: &Plates, size: [u32; 2]) {
         if self.sized.as_ref().is_some_and(|s| s.size == size) {
             return;

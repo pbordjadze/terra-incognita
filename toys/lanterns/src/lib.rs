@@ -9,22 +9,26 @@
 //! about behind it, with the valley and the moon thrown by two more furo on stands.
 
 pub mod glass;
+pub mod rise;
 pub mod rng;
 pub mod show;
 pub mod sky;
 pub mod slides;
 pub mod sound;
 pub mod troupe;
+pub mod unpack;
 pub mod valley;
 
-use show::{FuroU, Plates, Show, Uniform};
+use rise::Rise;
+use show::{Building, FuroU, Plates, Show, Uniform};
 use sky::RULES;
 use slides::{CELL, FAR, MOON_PX, PANES, SLIDES, VALLEY, WASHI};
 use sound::Sound;
-use toy_kit::gpu::textures::{decode, Pixels};
+use toy_kit::gpu::Texture;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 use troupe::Troupe;
+use unpack::Unpack;
 
 /// Where it is: the old street at Shifen, Pingxi District, New Taipei (lon, lat).
 pub const PLACE: (f64, f64) = (121.7752, 25.0420);
@@ -36,17 +40,67 @@ const FAR_CYCLE: f32 = 80.0;
 /// Toy seconds the show has been running when it opens (lanterns already up).
 const RUN_AHEAD: f32 = 34.0;
 
-/// The plates as they come out of their box: decoded a slice at a time (`warm`).
+/// The plates as they come out of their box, a slice at a time (`warm`): each decoded a band of rows a
+/// slice, then sent to the GPU in a slice of its own.
 #[derive(Default)]
 struct Box_ {
-    lanterns: Option<Pixels>,
-    scenery: Option<Pixels>,
-    washi: Option<Pixels>,
+    /// the plate being unpacked now
+    open: Option<Unpack>,
+    /// unpacked, going up to the GPU
+    rising: Option<Rise>,
+    /// up on the GPU: the lanterns', the scenery's, the washi's
+    up: Vec<Texture>,
+}
+
+/// The plates in the order they come out: name, channels, sRGB.
+const PLATES: [(&str, u32, bool); 3] = [
+    ("lanterns.png", 4, true),
+    ("scenery.png", 4, true),
+    ("washi.png", 1, false),
+];
+
+impl Box_ {
+    /// One slice of unpacking; true once every plate is up.
+    fn next(&mut self, ctx: &Ctx) -> anyhow::Result<bool> {
+        let Some(&(name, ch, srgb)) = PLATES.get(self.up.len()) else {
+            return Ok(true);
+        };
+        if let Some(r) = &mut self.rising {
+            if let Some(t) = r.step(&ctx.gpu) {
+                self.up.push(t);
+                self.rising = None;
+            }
+            return Ok(false);
+        }
+        if self.open.is_none() {
+            self.open = Some(Unpack::open(ctx.assets.read(name)?, ch)?);
+        }
+        if let Some(p) = self.open.as_mut().map(Unpack::step).transpose()?.flatten() {
+            anyhow::ensure!(
+                name != "washi.png" || p.width as usize == WASHI,
+                "the washi isn't {WASHI} wide"
+            );
+            self.rising = Some(Rise::new(&ctx.gpu, name, p, srgb));
+            self.open = None;
+        }
+        Ok(false)
+    }
+
+    fn plates(self) -> Option<Plates> {
+        let mut up = self.up.into_iter();
+        Some(Plates {
+            lanterns: up.next()?,
+            scenery: up.next()?,
+            washi: up.next()?,
+        })
+    }
 }
 
 pub struct Lanterns {
     troupe: Troupe,
     show: Option<Show>,
+    /// the show being set up, a pass a slice
+    building: Option<Building>,
     plates: Option<Plates>,
     unpacked: Box_,
     /// a plate wouldn't read or decode: said once, and warming stops (the show draws nothing)
@@ -176,6 +230,7 @@ impl Toy for Lanterns {
         Ok(Lanterns {
             troupe,
             show: None,
+            building: None,
             plates: None,
             unpacked: Box_::default(),
             failed: false,
@@ -186,40 +241,29 @@ impl Toy for Lanterns {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        let b = &mut self.unpacked;
         if self.plates.is_some() || self.failed {
             return true;
         }
-        let read = |name: &str, ch: u32| -> Option<Pixels> {
-            let got = ctx
-                .assets
-                .read(name)
-                .map_err(|e| e.to_string())
-                .and_then(|bytes| decode(&bytes, ch).map_err(|e| e.to_string()));
-            got.map_err(|e| eprintln!("lanterns: the plate {name} won't load: {e}"))
-                .ok()
-        };
-        for (slot, name, ch) in [
-            (&mut b.lanterns, "lanterns.png", 4),
-            (&mut b.scenery, "scenery.png", 4),
-            (&mut b.washi, "washi.png", 1),
-        ] {
-            if slot.is_none() {
-                *slot = read(name, ch);
-                self.failed = slot.is_none();
-                return self.failed;
+        match self.unpacked.next(ctx) {
+            Ok(false) => false,
+            Ok(true) if self.show.is_none() => {
+                let b = self.building.get_or_insert_with(|| Building::new(&ctx.gpu));
+                self.show = b.step(&ctx.gpu);
+                if self.show.is_some() {
+                    self.building = None;
+                }
+                false
+            }
+            Ok(true) => {
+                self.plates = std::mem::take(&mut self.unpacked).plates();
+                true
+            }
+            Err(e) => {
+                eprintln!("lanterns: a plate won't load: {e}");
+                self.failed = true;
+                true
             }
         }
-        if self.show.is_none() {
-            self.show = Some(Show::new(&ctx.gpu));
-            return false;
-        }
-        if let (Some(l), Some(s), Some(wa)) = (&b.lanterns, &b.scenery, &b.washi) {
-            debug_assert_eq!(wa.width as usize, WASHI);
-            self.plates = Some(Plates::new(&ctx.gpu, l, s, wa));
-        }
-        self.unpacked = Box_::default();
-        true
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
