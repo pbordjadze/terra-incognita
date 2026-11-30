@@ -40,6 +40,15 @@ pub fn columns(g: &Grove) -> Vec<(u16, u16)> {
     v
 }
 
+/// Every column of every bough, cluster or bare: where one alone may hang, along the whole bough.
+pub fn all_columns(g: &Grove) -> Vec<(u16, u16)> {
+    let mut v = Vec::new();
+    for (i, b) in g.boughs.iter().enumerate() {
+        v.extend((0..b.rows.len()).map(|c| (i as u16, c as u16)));
+    }
+    v
+}
+
 /// Whether a hung monarch is on its cluster's outside (nothing beside or below it), where the sun reaches
 /// it; deeper in, the others shade it.
 pub fn exposed(g: &Grove, s: Slot) -> bool {

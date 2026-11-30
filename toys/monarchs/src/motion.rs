@@ -168,33 +168,54 @@ impl Swarm {
         }
         m.p = [edge, (m.p[1] - step).max(4.0)];
         m.head = -std::f32::consts::FRAC_PI_2;
-        let Some(mut s) = reach_bough(w.grove, t, m.p) else {
-            return;
-        };
         let p = m.p;
-        if !self.on[1] {
-            // with the rule off it walks out along the bough to a place of its own
-            let light = |q: [f32; 2]| w.sky.light(q);
-            let want = perch::Want {
-                from: p,
-                cluster: false,
-                shade: false,
-                reach: 140.0,
-                below: None,
-            };
-            let cols = self.columns();
-            match perch::choose(w.grove, &cols, self.rng(), want, &light, 30) {
-                Some(lone) => s = lone,
-                None => return,
+        let at_bough = w
+            .grove
+            .boughs
+            .iter()
+            .any(|b| b.trunk == t && (b.root[1] - p[1]).abs() <= 3.0);
+        if at_bough {
+            if !self.on[1] {
+                // with the rule off it walks out along the boughs to a place of its own
+                let light = |q: [f32; 2]| w.sky.light(q);
+                let want = perch::Want {
+                    from: p,
+                    cluster: false,
+                    shade: false,
+                    reach: 140.0,
+                    below: None,
+                };
+                let cols = self.columns();
+                if let Some(s) = perch::choose(w.grove, &cols, self.rng(), want, &light, 30) {
+                    let m = &mut self.m[i];
+                    m.slot = Some(s);
+                    m.state = State::Walk;
+                    m.z = perch::scale(w.grove, s);
+                    return;
+                }
             }
-        } else {
-            perch::take(w.grove, s);
+            if let Some(s) = reach_bough(w.grove, t, p) {
+                perch::take(w.grove, s);
+                let m = &mut self.m[i];
+                m.slot = Some(s);
+                m.state = State::Walk;
+                m.z = perch::scale(w.grove, s);
+                return;
+            }
         }
-        let m = &mut self.m[i];
-        m.p = perch::at(w.grove, s);
-        m.slot = Some(s);
-        m.state = State::Hang;
-        m.z = perch::scale(w.grove, s);
+        // nowhere left above it on this trunk: it lets go (or, warm, flies)
+        let above = w
+            .grove
+            .boughs
+            .iter()
+            .any(|b| b.trunk == t && b.root[1] < p[1] - 3.0);
+        if !above || p[1] <= 4.0 {
+            if self.m[i].temp > self.m[i].thresh {
+                self.take_off(i, w, false);
+            } else {
+                self.let_go(i, w);
+            }
+        }
     }
 
     pub(crate) fn walk(&mut self, i: usize, w: &mut World) {
@@ -259,7 +280,7 @@ fn reach_bough(g: &Grove, t: usize, p: [f32; 2]) -> Option<Slot> {
         if b.trunk != t || (b.root[1] - p[1]).abs() > 3.0 {
             continue;
         }
-        for (c, &rows) in b.rows.iter().enumerate().take(12) {
+        for (c, &rows) in b.rows.iter().enumerate() {
             let taken = b.taken[c];
             if let Some(r) = (0..rows as u32).find(|r| taken & (1u64 << r) == 0) {
                 return Some(Slot {

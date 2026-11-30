@@ -235,9 +235,10 @@ impl Toy for Monarchs {
         }
     }
 
-    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
+    fn update(&mut self, _ctx: &mut Ctx, _t: f64, dt: f64) {
         let dt = dt.clamp(0.0, 0.1) as f32;
-        self.t = t;
+        // its own clock, from when it opened: inside Terra the host's clock started long before
+        self.t += dt as f64;
         self.step(dt);
         let flying = self.swarm.as_ref().map(|s| s.flying()).unwrap_or(0.0);
         self.sound.set((flying * 6.0).min(1.0), self.sky.gust);
