@@ -115,6 +115,20 @@ The quotes below are from pages fetched while building it; where a page was refu
   body lengths a second), so the cutting and the riders can be watched.
 - **Plant**: the sapling the ants cut and the forest around it are generic; no species is named.
 
+## Museum card
+
+Both fetched November 30, 2026, and resolving.
+
+- **Look**: https://chinesefilmclassics.org/?p=6245 — "Pigsy Eats a Watermelon 豬八戒吃西瓜 (1958)", the
+  film itself, 21 minutes with sound, "Chinese paper cutting and stop-motion animation", with "English
+  subtitles translated by Christopher Rea". Host: Chinese Film Classics, a University of British Columbia
+  project (Christopher Rea).
+- **Real**: https://commons.wikimedia.org/wiki/File:%22Autoroute%22_Atta_cephalotes.webm — a 37-second
+  video of an *Atta cephalotes* trail, workers carrying leaves, at the Arenal Hanging Bridges, La Fortuna,
+  Costa Rica (not La Selva), November 2014, by Don Henise, CC BY 2.0. Host: Wikimedia Commons. (For the
+  place itself: https://en.wikipedia.org/wiki/La_Selva_Biological_Station, "La Selva Biological Station
+  is a protected area encompassing 1,536 ha".)
+
 ## Refused or not found
 
 antwiki.org (403), Britannica's *Jingxi* (403), the BBC world music jingju chapter (403), the Paper's

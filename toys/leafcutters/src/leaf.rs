@@ -11,7 +11,7 @@ use crate::xf::{Piece, Xf};
 /// Fragments that can be in the air at once (carried, or lying in the garden).
 pub const FRAGMENTS: usize = 84;
 /// A bite's radius, points (a media worker's reach as it pivots on its hind legs).
-pub const BITE: f32 = 15.0;
+pub const BITE: f32 = 19.0;
 /// Fragment tiles' side, pixels.
 const FRAG_PX: u32 = ((BITE * 2.0 + 2.0) * PX) as u32 + 20;
 /// The sapling's leaves.
