@@ -257,7 +257,8 @@ impl Beach {
                 let elev = (DUNE_H / d).atan();
                 0.7 * (-elev / 0.16).exp()
             } else {
-                0.7
+                // flat, the landward sky comes down nearly to the sand: nearly as bright as the sea's
+                0.95
             };
             let k = ((c + 0.2) / 0.4).clamp(0.0, 1.0);
             let moon = 0.35 * (-((a - MOON_AZ) / 0.35).powi(2)).exp();

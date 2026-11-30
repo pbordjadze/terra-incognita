@@ -9,7 +9,7 @@ use crate::scene::{
     mix, shade, Pen, Rgb, Rows, GOLD, LAVENDER, MIDNIGHT, MOSS, MUTED, NIGHT, NIGHT2, NIGHT3,
     OUTLINE, PAPER, PLUM, ROSE,
 };
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// A hatchling reaching the water: the wash floods out round it and two gold sparkles pop at its edge.
 #[derive(Clone, Copy, Debug)]
@@ -615,61 +615,66 @@ pub fn glare(pen: &mut Pen, cam: &Camera, k: f32) {
     }
 }
 
-/// The dune's creepers along the foot of the frame (beach morning glory): plum leaves on dark runners. Gone
-/// when the dune is.
+/// The dune's creepers along the foot of the frame (beach morning glory): runners reaching seaward from the
+/// dune's foot, two-lobed leaves along them. Gone when the dune is.
 pub fn creepers(pen: &mut Pen, cam: &Camera, on: bool) {
     if !on {
         return;
     }
-    let dx = 0.07;
-    let reach = cam.w * 0.5 / cam.f * 1.4 + 0.3;
+    let dx = 0.08;
+    let reach = cam.w * 0.5 / cam.f * 1.2 + 0.4;
     let (i0, i1) = (
         ((cam.x - reach) / dx).floor() as i32,
         ((cam.x + reach) / dx).ceil() as i32,
     );
     for i in i0..i1 {
-        let key = 90_000.0 + i as f32;
-        let x = (i as f32 + hash(key, 1.0)) * dx;
-        let y = 0.46 + 0.16 * hash(key, 2.0);
-        let Some((c, depth)) = cam.ground(x, y) else {
-            continue;
-        };
-        let m = cam.scale(depth);
-        let leaf = 0.035 * (0.7 + 0.6 * hash(key, 3.0)) * m;
-        let ang = -1.57 + pen.j(key, 4.0) * 0.5 + (hash(key, 5.0) - 0.5) * 1.4;
-        let col = mix(shade(PLUM, 0.42), shade(MOSS, 0.3), hash(key, 6.0) * 0.6);
+        let key = 90_000.0 + i as f32 * 3.0;
+        let x0 = (i as f32 + hash(key, 1.0)) * dx;
+        let run = 0.1 + 0.3 * hash(key, 2.0);
+        let lean = (hash(key, 3.0) - 0.5) * 0.5;
+        runner(pen, cam, key, [x0, 0.42], [x0 + lean, 0.42 + run]);
+    }
+}
+
+/// One runner from `from` to `to` (metres on the sand), its leaves alternating along it.
+fn runner(pen: &mut Pen, cam: &Camera, key: f32, from: [f32; 2], to: [f32; 2]) {
+    let bow = (hash(key, 4.0) - 0.5) * 0.25;
+    let at = |t: f32| {
+        let x = from[0] + (to[0] - from[0]) * t + bow * (t * PI).sin();
+        cam.ground(x, from[1] + (to[1] - from[1]) * t)
+    };
+    let (Some((a, _)), Some((m, md)), Some((c, _))) = (at(0.0), at(0.5), at(1.0)) else {
+        return;
+    };
+    let ppp = pen.ppp;
+    let b = [
+        2.0 * m[0] - 0.5 * (a[0] + c[0]),
+        2.0 * m[1] - 0.5 * (a[1] + c[1]),
+    ];
+    let stem = (0.006 * cam.scale(md) / ppp).max(0.7);
+    pen.lay(a, b, c, stem, shade(PLUM, 0.5), 0.9, 0.35, key);
+    let n = 3 + (hash(key, 5.0) * 4.0) as usize;
+    for k in 0..n {
+        let t = (k as f32 + 0.6) / n as f32;
+        let Some((p, depth)) = at(t) else { continue };
+        let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+        let lk = key + 10.0 + k as f32;
+        let leaf = 0.024 * (0.75 + 0.5 * hash(lk, 1.0)) * cam.scale(depth);
+        let ang = -FRAC_PI_2 + side * 0.9 + pen.j(lk, 2.0) * 0.25;
+        let col = mix(
+            shade(PLUM, 0.62),
+            shade(MOSS, 0.42),
+            0.35 + 0.4 * hash(lk, 3.0),
+        );
         // a two-lobed leaf, painted as two touches
         for s in [-1.0f32, 1.0] {
-            let a = ang + s * 0.45;
-            let tip = [c[0] + a.cos() * leaf, c[1] + a.sin() * leaf];
-            pen.lay(
-                c,
-                [
-                    c[0] + (a - s * 0.4).cos() * leaf * 0.8,
-                    c[1] + (a - s * 0.4).sin() * leaf * 0.8,
-                ],
-                tip,
-                leaf * 0.32 / pen.ppp,
-                col,
-                0.97,
-                0.15,
-                key + s,
-            );
-        }
-        if hash(key, 7.0) < 0.5 {
-            let n = cam
-                .ground(x + dx * 1.3, y + 0.05 * hash(key, 8.0))
-                .map(|g| g.0)
-                .unwrap_or(c);
-            pen.line(
-                c,
-                n,
-                (leaf * 0.06 / pen.ppp).max(0.6),
-                shade(PLUM, 0.35),
-                0.9,
-                0.3,
-                key + 3.0,
-            );
+            let a = ang + s * 0.42;
+            let tip = [p[0] + a.cos() * leaf, p[1] + a.sin() * leaf];
+            let mid = [
+                p[0] + (a - s * 0.45).cos() * leaf * 0.8,
+                p[1] + (a - s * 0.45).sin() * leaf * 0.8,
+            ];
+            pen.lay(p, mid, tip, leaf * 0.3 / ppp, col, 0.97, 0.1, lk + s);
         }
     }
 }
