@@ -114,6 +114,9 @@ pub struct Measures {
     pub rss_mb: [f64; 2],
     pub flat_frames: usize,
     pub failures: Vec<String>,
+    /// Every action, when the seed failed (to read beside the failure, or to replay).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub log: Vec<String>,
 }
 
 /// The last actions, for the panic hook (a release build aborts on a panic, so it is printed then).
@@ -149,377 +152,11 @@ fn panic_hook(name: &'static str) {
     }));
 }
 
-/// splitmix64: small, seeded, the same everywhere.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-    /// In [0, 1).
-    fn f(&mut self) -> f64 {
-        (self.next() >> 11) as f64 / (1u64 << 53) as f64
-    }
-    fn range(&mut self, lo: f64, hi: f64) -> f64 {
-        lo + (hi - lo) * self.f()
-    }
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() % n.max(1) as u64) as usize
-    }
-    /// True about `per_second` times a second at `dt` a frame.
-    fn every(&mut self, per_second: f64, dt: f64) -> bool {
-        self.f() < per_second * dt
-    }
-}
-
-/// A finger the monkey has down: from `from` to `to` over its life, wandering a little.
-struct Finger {
-    id: u64,
-    from: [f64; 2],
-    to: [f64; 2],
-    start: f64,
-    end: f64,
-    wobble: f64,
-}
-
-impl Finger {
-    fn at(&self, t: f64) -> [f64; 2] {
-        let u = ((t - self.start) / (self.end - self.start).max(1e-6)).clamp(0.0, 1.0);
-        let w = self.wobble * (t * 13.0).sin();
-        [
-            self.from[0] + (self.to[0] - self.from[0]) * u + w,
-            self.from[1] + (self.to[1] - self.from[1]) * u - w,
-        ]
-    }
-}
-
-/// The phone's shapes the monkey turns to: a phone upright and on its side, a small phone, an iPad.
-const SIZES: [([u32; 2], f64); 4] = [
-    ([1179, 2556], 3.0),
-    ([2556, 1179], 3.0),
-    ([750, 1334], 2.0),
-    ([2048, 2732], 2.0),
-];
-
-/// A toy, its target and the monkey's state for one seed.
-struct Monkey<T: Toy> {
-    host: Host<T>,
-    target: Offscreen,
-    size: ([u32; 2], f64),
-    first: ([u32; 2], f64),
-    rng: Rng,
-    t: f64,
-    fingers: Vec<Finger>,
-    next_id: u64,
-    actions: usize,
-    failures: Vec<String>,
-}
-
-impl<T: Toy> Monkey<T> {
-    fn act(&mut self, what: String) {
-        self.actions += 1;
-        note(format!("t={:.2} {what}", self.t));
-    }
-
-    fn fail(&mut self, what: String) {
-        if self.failures.len() < 20 && !self.failures.contains(&what) {
-            self.failures.push(what);
-        }
-    }
-
-    fn points(&self) -> [f64; 2] {
-        self.host.ctx.points()
-    }
-
-    /// A place: one the toy names (about half the time, when it names any), or anywhere on the screen.
-    fn place(&mut self) -> ([f64; 2], String) {
-        let named = self.host.anchors();
-        if !named.is_empty() && self.rng.f() < 0.5 {
-            let (n, p) = named[self.rng.below(named.len())].clone();
-            return (p, n);
-        }
-        let [w, h] = self.points();
-        let p = [self.rng.range(0.0, w), self.rng.range(0.0, h)];
-        (p, format!("[{:.0}, {:.0}]", p[0], p[1]))
-    }
-
-    fn down(&mut self, from: [f64; 2], to: [f64; 2], seconds: f64, wobble: f64) -> u64 {
-        self.next_id += 1;
-        let f = Finger {
-            id: self.next_id,
-            from,
-            to,
-            start: self.t,
-            end: self.t + seconds,
-            wobble,
-        };
-        self.pointer(f.id, Phase::Down, from);
-        self.fingers.push(f);
-        self.next_id
-    }
-
-    fn pointer(&mut self, id: u64, phase: Phase, [x, y]: [f64; 2]) {
-        let t = self.t;
-        self.host.pointer(PointerEvent { id, phase, x, y, t });
-    }
-
-    /// New fingers: a tap, a burst, a hold, a drag, a pinch.
-    fn touch(&mut self, dt: f64) {
-        let r = &mut self.rng;
-        let (tap, burst, hold, drag, pinch) = (
-            r.every(1.2, dt),
-            r.every(0.08, dt),
-            r.every(0.25, dt),
-            r.every(0.6, dt),
-            r.every(0.15, dt),
-        );
-        if tap {
-            let (p, n) = self.place();
-            self.down(p, p, 0.06, 0.0);
-            self.act(format!("tap {n}"));
-        }
-        if burst {
-            let (p, n) = self.place();
-            for k in 0..5 {
-                self.next_id += 1;
-                let id = self.next_id;
-                self.pointer(id, Phase::Down, p);
-                self.pointer(id, Phase::Up, [p[0] + k as f64, p[1]]);
-            }
-            self.act(format!("five taps at once on {n}"));
-        }
-        if hold {
-            let (p, n) = self.place();
-            let s = self.rng.range(0.3, 3.0);
-            self.down(p, p, s, 2.0);
-            self.act(format!("hold {n} for {s:.1}s"));
-        }
-        if drag {
-            let (a, n) = self.place();
-            let (b, m) = self.place();
-            let s = self.rng.range(0.05, 1.2);
-            self.down(a, b, s, 6.0);
-            self.act(format!("drag {n} to {m} in {s:.2}s"));
-        }
-        if pinch {
-            self.pinch();
-        }
-    }
-
-    fn pinch(&mut self) {
-        let [w, h] = self.points();
-        let c = [self.rng.range(0.2, 0.8) * w, self.rng.range(0.2, 0.8) * h];
-        let (a, b) = (self.rng.range(10.0, 80.0), self.rng.range(10.0, 160.0));
-        let s = self.rng.range(0.2, 1.0);
-        self.down([c[0] - a, c[1]], [c[0] - b, c[1]], s, 0.0);
-        self.down([c[0] + a, c[1]], [c[0] + b, c[1]], s, 0.0);
-        self.act(format!(
-            "pinch at [{:.0}, {:.0}] {a:.0} to {b:.0}",
-            c[0], c[1]
-        ));
-    }
-
-    /// The fingers down move; those whose time is up lift (one in twenty is cancelled by the system).
-    fn move_fingers(&mut self) {
-        let t = self.t;
-        let mut lifted = Vec::new();
-        for (i, f) in self.fingers.iter().enumerate() {
-            let p = f.at(t);
-            let phase = if t >= f.end { Phase::Up } else { Phase::Move };
-            self.host.pointer(PointerEvent {
-                id: f.id,
-                phase: if phase == Phase::Up && f.id % 20 == 7 {
-                    Phase::Cancel
-                } else {
-                    phase
-                },
-                x: p[0],
-                y: p[1],
-                t,
-            });
-            if phase == Phase::Up {
-                lifted.push(i);
-            }
-        }
-        for i in lifted.into_iter().rev() {
-            self.fingers.remove(i);
-        }
-    }
-
-    fn lift_all(&mut self) {
-        let t = self.t;
-        for f in std::mem::take(&mut self.fingers) {
-            let [x, y] = f.at(t);
-            self.host.pointer(PointerEvent {
-                id: f.id,
-                phase: Phase::Up,
-                x,
-                y,
-                t,
-            });
-        }
-    }
-
-    /// What the phone feels: a shake, a tilt, a magnet, a heading, coming and going.
-    fn feel(&mut self, dt: f64) {
-        if self.rng.every(0.08, dt) {
-            self.host.shaken(self.t);
-            self.act("shake".into());
-        }
-        if self.rng.every(0.05, dt) {
-            let a = [self.rng.range(-3.0, 3.0), self.rng.range(-3.0, 3.0), 0.5];
-            for k in 0..8 {
-                let s = if k % 2 == 0 { 1.0 } else { -1.0 };
-                self.host
-                    .motion([a[0] * s, a[1] * s, a[2]], self.t + k as f64 / 60.0);
-            }
-            self.act("shaken hard (the accelerometer)".into());
-        }
-        if self.rng.every(0.2, dt) {
-            let mut s = self.host.ctx.sensors;
-            match self.rng.below(4) {
-                0 => {
-                    let g = [self.rng.range(-1.0, 1.0), self.rng.range(-1.0, 1.0), -0.6];
-                    let n = (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).sqrt();
-                    s.gravity = Some([g[0] / n, g[1] / n, g[2] / n]);
-                }
-                1 => {
-                    let m = if self.rng.f() < 0.3 { 2000.0 } else { 50.0 };
-                    s.field = Some([0.0, 0.0, 0.0].map(|_: f64| self.rng.range(-m, m)));
-                }
-                2 => s.heading = Some(self.rng.range(0.0, 360.0)),
-                _ => s = Sensors::default(),
-            }
-            self.host.sense(s);
-            self.act(format!("senses {s:?}"));
-        }
-    }
-
-    /// The sheet and its switches, the demo, the origins, the toy's buttons and its way back.
-    fn sheet(&mut self, dt: f64) {
-        let n = self.host.toy.switches().len();
-        if n > 0 && self.rng.every(0.15, dt) {
-            if !self.host.info.sheet_open() {
-                self.host.open_rules();
-            }
-            let (i, on) = (self.rng.below(n), self.rng.f() < 0.5);
-            self.host.set_switch(i, on);
-            if self.rng.f() < 0.5 {
-                self.host.info.close();
-            }
-            self.act(format!("switch {i} {}", if on { "on" } else { "off" }));
-        }
-        if self.rng.every(0.1, dt) {
-            self.host.open_mark(self.t);
-            self.act("the mark".into());
-        }
-        if self.rng.every(0.05, dt) {
-            self.host.open_info(self.t);
-            self.act("show me (the demo)".into());
-        }
-        if self.rng.every(0.03, dt) {
-            self.host.open_origins();
-            self.act("where this comes from".into());
-        }
-        let buttons = self.host.toy.buttons(&self.host.ctx).len();
-        if buttons > 0 && self.rng.every(0.05, dt) {
-            let i = self.rng.below(buttons);
-            self.host.press(i, self.t);
-            self.act(format!("press button {i}"));
-        }
-        if self.rng.every(0.05, dt) && self.host.toy.back(&self.host.ctx).is_some() {
-            self.host.toy.go_back(&mut self.host.ctx, self.t);
-            self.act("back".into());
-        }
-    }
-
-    /// The app away and back, the phone turned, night, Reduce Motion, saved and given back.
-    fn life(&mut self, dt: f64) {
-        if self.rng.every(0.03, dt) {
-            self.lift_all();
-            self.host.pause();
-            let away = if self.rng.f() < 0.2 {
-                self.rng.range(600.0, 10800.0)
-            } else {
-                self.rng.range(1.0, 60.0)
-            };
-            self.t += away;
-            self.act(format!("away for {away:.0}s"));
-        }
-        if self.rng.every(0.03, dt) {
-            let s = SIZES[self.rng.below(SIZES.len())];
-            self.resize(s);
-            self.act(format!("size {:?} at {} pixels a point", s.0, s.1));
-        }
-        if self.rng.every(0.03, dt) {
-            let on = !self.host.ctx.night;
-            self.host.set_night(on);
-            self.act(format!("night {on}"));
-        }
-        if self.rng.every(0.03, dt) {
-            let on = !self.host.ctx.reduce_motion;
-            self.host.set_reduce_motion(on);
-            self.act(format!("reduce motion {on}"));
-        }
-        if self.rng.every(0.05, dt) {
-            if let Some(s) = self.host.toy.save() {
-                self.host.toy.restore(&mut self.host.ctx, &s);
-            }
-            self.act("saved and restored".into());
-        }
-    }
-
-    fn resize(&mut self, s: ([u32; 2], f64)) {
-        if s != self.size {
-            self.size = s;
-            self.target = Offscreen::new(&self.host.ctx.gpu, s.0[0], s.0[1]);
-            self.host.resize(s.0[0], s.0[1], s.1);
-        }
-    }
-
-    /// What the toy says must be numbers: its places, its buttons, what it saves.
-    fn invariants(&mut self, deep: bool) {
-        let bad = |p: &[f64; 2]| !p[0].is_finite() || !p[1].is_finite();
-        for (n, p) in self.host.anchors() {
-            if bad(&p) {
-                self.fail(format!("place \"{n}\" is {p:?}"));
-            }
-        }
-        if !deep {
-            return;
-        }
-        for (n, p) in self.host.toy.buttons(&self.host.ctx) {
-            if bad(&p) {
-                self.fail(format!("button \"{n}\" is at {p:?}"));
-            }
-        }
-        if let Some(s) = self.host.toy.save() {
-            if let Some(w) = not_a_number(&s) {
-                let at = s.find(w).unwrap_or(0);
-                let clip: String = s.chars().skip(at.saturating_sub(40)).take(80).collect();
-                self.fail(format!("what it saves has {w}: …{clip}…"));
-            }
-        }
-    }
-}
-
-/// "NaN" or "inf" as a word in what a toy saves (a float printed by Rust's `{}`), or None.
-fn not_a_number(s: &str) -> Option<&'static str> {
-    let b = s.as_bytes();
-    let word = |w: &str| {
-        s.match_indices(w).any(|(i, _)| {
-            let before = i == 0 || !b[i - 1].is_ascii_alphanumeric();
-            let j = i + w.len();
-            let after = j >= b.len() || !b[j].is_ascii_alphanumeric();
-            before && after
-        })
-    };
-    ["NaN", "inf"].into_iter().find(|w| word(w))
-}
+#[path = "check_chaos_monkey.rs"]
+mod monkey; // (what the monkey does, and what it holds the toy to)
+use monkey::Monkey;
+#[cfg(test)]
+use monkey::{not_a_number, Rng};
 
 fn gpu_mb(g: &Gpu) -> f64 {
     let c = g.device.get_internal_counters();
@@ -595,18 +232,7 @@ fn run<T: Toy>(
         ..Measures::default()
     };
     let host = open::<T>(gpu, name, s, &mut m)?;
-    let mut k = Monkey {
-        target: Offscreen::new(gpu, s.0[0], s.0[1]),
-        host,
-        size: s,
-        first: s,
-        rng: Rng(seed.wrapping_mul(0x2545_F491_4F6C_DD1D) ^ 0x5EED),
-        t: 0.0,
-        fingers: Vec::new(),
-        next_id: 100,
-        actions: 0,
-        failures: Vec::new(),
-    };
+    let mut k = Monkey::new(host, Offscreen::new(gpu, s.0[0], s.0[1]), s, seed);
     k.host.update(0.0);
     let mut costs = Vec::new();
     let mut spike = (0.0f64, 0.0f64, Vec::new());
@@ -647,6 +273,11 @@ fn run<T: Toy>(
             let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
         }
         if m.gpu_mb[0] == 0.0 && sim >= warm_up {
+            // (at the first size, as at the end: the target and a toy's screen-sized textures go with it)
+            let first = k.first;
+            k.resize(first);
+            k.host.draw(&k.target.view);
+            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
             (m.gpu_mb[0], m.rss_mb[0]) = (gpu_mb(gpu), rss_mb());
         }
     }
@@ -680,7 +311,10 @@ fn finish<T: Toy>(
     (m.gpu_mb[1], m.rss_mb[1]) = (gpu_mb(gpu), rss_mb());
     costs.sort_by(|a, b| a.partial_cmp(b).unwrap());
     m.frames = costs.len();
-    m.actions = k.actions;
+    m.actions = k.actions.len();
+    if !k.failures.is_empty() {
+        m.log = std::mem::take(&mut k.actions);
+    }
     m.frame_p50_ms = percentile(&costs, 0.5);
     m.frame_p99_ms = percentile(&costs, 0.99);
     (m.spike_ms, m.spike_at, m.spike_after) = spike;
@@ -688,30 +322,55 @@ fn finish<T: Toy>(
     Ok(())
 }
 
-/// The budget's verdicts on one seed's measures.
-fn judge(m: &mut Measures, b: &Budget) {
+/// The budget's verdicts on every seed's measures. Opening and memory are judged on each seed; the frames
+/// on the median seed's (its 1-in-100 and its slowest frame), so one hiccup of a shared machine on one seed
+/// doesn't fail a toy while a toy slow on most seeds does.
+fn judge(all: &[Measures], b: &Budget) -> Vec<String> {
     let over = |what: &str, v: f64, limit: f64, unit: &str| {
         (v > limit).then(|| format!("{what} {v:.1} {unit} (budget {limit:.1})"))
     };
-    let fails = [
-        over("opening (Toy::new)", m.open_ms, b.open_ms, "ms"),
-        over("the longest slice of warming", m.slice_ms, b.slice_ms, "ms"),
-        over("1-in-100 frame", m.frame_p99_ms, b.frame_ms, "ms"),
-        over("the slowest frame", m.spike_ms, b.spike_ms, "ms"),
+    let median = |f: fn(&Measures) -> f64| {
+        let mut v: Vec<f64> = all.iter().map(f).collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v.get(v.len() / 2).copied().unwrap_or(0.0)
+    };
+    let most = |f: fn(&Measures) -> f64| all.iter().map(f).fold(0.0, f64::max);
+    [
+        over("opening (Toy::new)", most(|m| m.open_ms), b.open_ms, "ms"),
+        over(
+            "the longest slice of warming",
+            most(|m| m.slice_ms),
+            b.slice_ms,
+            "ms",
+        ),
+        over(
+            "1-in-100 frame (the median seed)",
+            median(|m| m.frame_p99_ms),
+            b.frame_ms,
+            "ms",
+        ),
+        over(
+            "the slowest frame (the median seed)",
+            median(|m| m.spike_ms),
+            b.spike_ms,
+            "ms",
+        ),
         over(
             "GPU memory grew",
-            m.gpu_mb[1] - m.gpu_mb[0],
+            most(|m| m.gpu_mb[1] - m.gpu_mb[0]),
             b.gpu_growth_mb,
             "MB",
         ),
         over(
             "resident memory grew",
-            m.rss_mb[1] - m.rss_mb[0],
+            most(|m| m.rss_mb[1] - m.rss_mb[0]),
             b.rss_growth_mb,
             "MB",
         ),
-    ];
-    m.failures.extend(fails.into_iter().flatten());
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// `chaos [--seeds 1,2,3] [--seconds 40] [--out dir] [--size WxH] [--ppp n]`: every seed played, judged and
@@ -743,20 +402,25 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
     println!("chaos: {name}, seeds {seeds:?}, {seconds} s each; budget {budget:?}");
     let mut all = Vec::new();
     for seed in seeds {
-        let mut m = run::<T>(&gpu, name, seed, seconds, (size, ppp))?;
-        judge(&mut m, &budget);
+        let m = run::<T>(&gpu, name, seed, seconds, (size, ppp))?;
         print(&m);
         all.push(m);
     }
+    let over = judge(&all, &budget);
+    for f in &over {
+        println!("FAIL: {f}");
+    }
+    let ok = over.is_empty() && all.iter().all(|m| m.failures.is_empty());
+    println!("chaos: {name} {}", if ok { "ok" } else { "FAILED" });
     if let Some(out) = flag("--out") {
         std::fs::create_dir_all(out)?;
-        let doc = serde_json::json!({ "toy": name, "budget": budget, "seeds": all });
+        let doc = serde_json::json!({ "toy": name, "ok": ok, "over_budget": over, "budget": budget, "seeds": all });
         std::fs::write(
             Path::new(out).join("chaos.json"),
             serde_json::to_string_pretty(&doc)?,
         )?;
     }
-    Ok(all.iter().all(|m| m.failures.is_empty()))
+    Ok(ok)
 }
 
 fn print(m: &Measures) {
@@ -776,9 +440,6 @@ fn print(m: &Measures) {
     }
     for f in &m.failures {
         println!("  FAIL: {f}");
-    }
-    if m.failures.is_empty() {
-        println!("  ok");
     }
 }
 
