@@ -140,7 +140,8 @@ walker turns.
   millimetres a month.
 - The network is bent by a smooth field of long waves that moves each upwelling patch's centre, so the
   cells come out of uneven size; the model alone grows a near-regular honeycomb. Each ridge is drawn as a
-  tent, planar flanks to a sharp crest, so it is lit as flat fills; real ridges are rounder and rougher.
+  tent, planar flanks to a sharp crest, and the lighting is held to a few levels, so the crust is lit in flat
+  fills; real ridges are rounder and rougher. The water's Fresnel term is laid in bands down the screen.
 - The dark lines under the water where the sheets sink (wet salt is darker) are invented.
 - The water's reflectance is Fresnel's rise toward grazing laid over a floor of 0.62 so the mirror holds to
   the walker's feet; Blinn and Newell had no Fresnel term.

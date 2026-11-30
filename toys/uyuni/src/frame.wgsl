@@ -97,13 +97,13 @@ fn ripples(p: vec2<f32>, fd: f32, fl: f32, ed: vec2<f32>) -> vec2<f32> {
   return g;
 }
 
-// the crust: its height (m) and the sinking sheets beneath, filtered to the footprint. A ridge is a tent: its
-// flanks planes rising straight from the floor to a sharp crest, so each flank is lit as one flat fill and its
-// foot and crest are hard lines; how far it has grown sets its height
-fn crust_at(p: vec2<f32>, lod: f32) -> vec2<f32> {
+// the crust: its height (m), the sinking sheets beneath, the ridge's tent (1 at its crest, 0 at its foot) and
+// how far it has grown, filtered to the footprint. A ridge is a tent: planar flanks rising straight from the
+// floor to a sharp crest; how far it has grown sets its height
+fn crust_at(p: vec2<f32>, lod: f32) -> vec4<f32> {
   let c = textureSampleLevel(crust, scrust, p / u.film2.z, lod);
   let grown = clamp(c.r * 1.6, 0.0, 1.0);
-  return vec2(grown * c.b * u.film2.y, c.g);
+  return vec4(grown * c.b * u.film2.y, c.g, c.b, grown);
 }
 
 // a footprint pressed into dry crust: 0 outside, 1 in the print
@@ -151,22 +151,28 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
   let texel = u.film2.z / 256.0;
   let lod = log2(max(sqrt(fl * fd), texel) / texel);
   let c = crust_at(p, lod);
-  let e = max(texel * 0.15, fl);
-  let hx = crust_at(p + vec2(e, 0.0), lod).x - crust_at(p - vec2(e, 0.0), lod).x;
-  let hz = crust_at(p + vec2(0.0, e), lod).x - crust_at(p - vec2(0.0, e), lod).x;
-  let ground_n = normalize(vec3(-hx / (2.0 * e), 1.0, -hz / (2.0 * e)));
+  // the facet a picture element lies on: inside a ridge's foot (a hard edge, one sample decides), a flank
+  // faces straight away from the ridge's middle at the ridge's one slope, so a flank is one plane and one fill
+  let e = texel;
+  let gx = crust_at(p + vec2(e, 0.0), lod).z - crust_at(p - vec2(e, 0.0), lod).z;
+  let gz = crust_at(p + vec2(0.0, e), lod).z - crust_at(p - vec2(0.0, e), lod).z;
+  let on_ridge = step(0.12, c.z) * step(0.05, c.w);
+  let slope = c.w * u.film2.y / 0.1;
+  let dir = vec2(gx, gz) / max(length(vec2(gx, gz)), 1e-6);
+  let ground_n = normalize(vec3(-dir.x * slope * on_ridge, 1.0, -dir.y * slope * on_ridge));
   let L = u.sun.xyz;
-  let fresh = c.x / u.film2.y;
+  let fresh = c.w * on_ridge;
   // the salt: whiter on the new ridges, a little grey in the old crust between, darker in a print
   let pr = prints(p);
   var salt = mix(vec3(0.84, 0.83, 0.81), vec3(0.98, 0.97, 0.95), step(0.25, fresh));
   salt *= 1.0 - 0.16 * pr;
-  let lam = max(dot(ground_n, L), 0.0);
+  // the lit and shaded faces each take one level, as the frame buffer's few intensities a face would hold
+  let lam = floor(max(dot(ground_n, L), 0.0) * 6.0 + 0.5) / 6.0;
   let sky_light = mix(vec3(0.56, 0.59, 0.66), vec3(0.42, 0.43, 0.46), u.water.y);
   // the paper's model: i = s (L.N) + g (L'.N)^n, with L' halfway between the light and the eye, n = 60
   let half = normalize(L - d);
   let dry = salt * (lam * vec3(1.05, 1.0, 0.92) * (1.0 - u.water.y * 0.6) + sky_light)
-          + vec3(0.18) * pow(max(dot(ground_n, half), 0.0), 60.0) * (1.0 - u.water.y);
+          + vec3(0.18) * step(0.5, pow(max(dot(ground_n, half), 0.0), 60.0)) * (1.0 - u.water.y);
   // the water stands wherever its level is above the crust: no blending at the shore, a stair-step
   let depth = u.water.x - c.x;
   let wet = step(0.0, depth);
@@ -177,13 +183,15 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
     var r = reflect(d, n);
     r.y = abs(r.y) + 0.001;
     r = normalize(r);
-    let cos_i = clamp(-dot(d, n), 0.0, 1.0);
+    // Fresnel's term by the flat's own normal, laid in bands as the sky is, so the water's level of
+    // reflection steps down the screen instead of shading
+    let cos_i = clamp(-d.y, 0.0, 1.0);
     // how much the water reflects: Fresnel's rise toward grazing, over a floor so the mirror holds near the
     // feet (an invented compromise: see SOURCES.md)
     let fres = 0.02 + 0.98 * pow(1.0 - cos_i, 5.0);
-    let kr = (0.62 + 0.38 * fres) * u.water.z;
+    let kr = floor((0.62 + 0.38 * fres) * 12.0 + 0.5) / 12.0 * u.water.z;
     // the salt under the water, darker along the sinking sheets the convection is laying out
-    let under = salt * (sky_light + lam * 0.7) * (1.0 - 0.16 * c.y * smoothstep(0.0, 0.01, depth)) * 0.82;
+    let under = salt * (sky_light + max(L.y, 0.0) * 0.7) * (1.0 - 0.16 * step(0.3, c.y) * step(0.003, depth)) * 0.82;
     // the paper's highlight off the water, so a ripple shows even where nothing is mirrored
     let glint = vec3(0.35) * pow(max(dot(n, normalize(L - d)), 0.0), 60.0) * (1.0 - u.water.z);
     col = mix(under, env(r) + sun(r, 0.0) * 1.5, kr) + glint + under * 0.9 * length(g) * (1.0 - u.water.z);
