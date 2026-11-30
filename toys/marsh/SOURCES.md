@@ -66,3 +66,16 @@ recorder.
 beam's width, the halation and the grain; the second, fainter ring inside the rim; a cell out of focus
 plotted dimmer; one cell in three plotted, each with its places of the last six eighths of a second left as
 points behind it; the finger's pole as a circle and a cross; 24 frames a second.
+
+## The sound (Bell Labs' MUSIC, `src/sound.rs`)
+
+No soundtrack, narration or music credit was found for Force, Mass and Motion (searched the title with
+"soundtrack", the ETHW Bell Labs first-hand account and CHM's catalogue). Bell Labs made computer music
+beside its films: "Digital computer music was pioneered and championed at Bell Labs by researchers Max V.
+Mathews and John R. Pierce" (https://ethw.org/First-Hand:Early_Digital_Art_At_Bell_Telephone_Laboratories%2C_Inc),
+Mathews composing on "the IBM 704" from 1957 (https://www.computerhistory.org/revolution/computer-graphics-music-and-art/15/222).
+So the drop is heard through MUSIC's kind of unit generators (`toy_kit::voice::music`: a table
+oscillator, the same as an envelope, a random generator; their details our reading). Drawn: the
+swarm's mean heading as a held tone's pitch over an octave of D, its agreement as the tone's purity
+(sine to a harmonic table, with the random generator's jiggle), ticks for cells pressed against the
+drop's edge, a finger magnet's own tone. Mono.
