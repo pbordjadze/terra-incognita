@@ -78,7 +78,7 @@ it, one colourist a pot lays one transparent dye (Beer–Lambert: the paper's li
 transmittance to a depth), each in brush strokes with ragged row ends, a wandering edge, streaks and a dye
 pooled at its rim; each colourist's registration slips a little on every drawing, so colours boil and
 overrun their outlines frame to frame. Drawings are made fourteen a second and projected: gate weave, the
-arc lamp's flicker and hot centre, dust and a scratch. Reduce Motion holds the weave and the boil still.
+arc lamp's flicker and hot centre, and dust. Reduce Motion holds the weave and the boil still.
 Invented: the strokes' shapes, how far a colour strays, which colourist paints what.
 
 **Paint by Moonlight's palette.** The dyes are Paint by Moonlight's pots on its night and paper: the sky

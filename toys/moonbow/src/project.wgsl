@@ -1,6 +1,6 @@
 // The projector: the current film frame thrown on the screen by an arc lamp (print.rs). The frame sits a
 // little differently in the gate each time (the weave), the lamp's light breathes from frame to frame (the
-// flicker) and is hottest in the middle, and the worn print carries dust and the odd scratch.
+// flicker) and is hottest in the middle, and the worn print carries dust.
 
 struct U { a: vec4<f32> }; // screen px wide, high, drawing, Reduce Motion
 @group(0) @binding(0) var<uniform> u: U;
@@ -40,13 +40,6 @@ fn h1(q: vec2<f32>) -> f32 { return fract(sin(dot(q, vec2<f32>(127.1, 311.7))) *
     let r = (1.0 + 2.5 * h1(vec2<f32>(f, fi + 50.0))) * size.x / 1179.0 * 1.6;
     let dd = length(fc.xy - at);
     col = col * (1.0 - 0.75 * (1.0 - smoothstep(r * 0.5, r, dd)) * (1.0 - still));
-  }
-  // a scratch along the film, lasting a few seconds, coming and going
-  let run = floor(f / 40.0);
-  if h1(vec2<f32>(run, 61.0)) < 0.45 {
-    let x = h1(vec2<f32>(run, 62.0)) * size.x + sin(f * 0.9) * 3.0;
-    let w = size.x / 1179.0 * 1.4;
-    col = col * (1.0 - 0.28 * (1.0 - smoothstep(0.0, w, abs(fc.x - x))) * (1.0 - still));
   }
   return vec4<f32>(pow(max(col, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2)), 1.0);
 }

@@ -214,9 +214,12 @@ fn bow_light(r: f32) -> vec2<f32> {
   let o2 = u.bands[11].y;
   // brightest at the red edge, fading inward through the band and into the bright sky within
   let across = clamp((r - i1) / max(o1 - i1, 0.1), 0.0, 1.0);
-  // one even arc, the coloured bow's own width, a little brighter toward its outer edge; clear inside
-  let x = across * 2.0 - 1.0;
-  let first = (0.3 + 0.7 * (1.0 - x * x)) * (0.85 + 0.15 * across) * smoothstep(i1 - 0.8, i1 + 1.0, r) * (1.0 - smoothstep(o1 - 1.0, o1 + 0.4, r));
+  // light, not a thing: brightest just within its outer (red) edge, which is soft, fading inward across the
+  // band into the faint brightening of the sky within (the rays that miss the angle of least deviation)
+  let outer = 1.0 - smoothstep(o1 - 1.6, o1 + 0.7, r);
+  let ramp = smoothstep(i1 - 0.6, o1 - 1.2, r) * (0.75 + 0.25 * across);
+  let glow = 0.05 * smoothstep(i1 * 0.75, i1 - 0.6, r);
+  let first = outer * (glow + (1.0 - glow) * ramp);
   let second = smoothstep(i2 - 0.6, i2 + 1.2, r) * (1.0 - smoothstep(o2 - 2.0, o2 + 1.0, r)) * u.look.x;
   let inside = 1.0 + 0.04 * smoothstep(i1 - 6.0, i1, r) * (1.0 - smoothstep(i1, i1 + 0.5, r));
   let between = 1.0 - 0.1 * smoothstep(o1, o1 + 1.0, r) * (1.0 - smoothstep(i2 - 1.0, i2, r)) * u.look.x;
@@ -281,7 +284,9 @@ fn photograph(p: vec2<f32>, b: vec2<f32>) -> Shot {
   // the drops the bow stands in; over the far rim's trees the plume stands in front of them
   let drops = max(smoothstep(0.08, 0.55, s), 0.6 * smoothstep(-0.01, 0.01, tr)) * shade;
   g = mix(g, mist * mix(1.0, lit.y, drops), smoothstep(0.05, 0.85, s) * 0.85 * open);
-  g = g + 0.7 * lit.x * drops;
+  // the eye's faint white; the exposure gathers more light as it goes
+  let expo = (u.bands[0].z + u.bands[1].z + u.bands[2].z + u.bands[3].z + u.bands[4].z + u.bands[5].z) / 6.0;
+  g = g + (0.55 + 0.2 * expo) * lit.x * drops;
   // the near rim: wet rock and the path, in the moon's light from behind the viewer
   if ledge_sd(p) > 0.0 {
     g = 0.12 + 0.1 * fbm(p * vec2<f32>(30.0, 60.0)) + 0.12 * (1.0 - smoothstep(0.0, 0.02, ledge_sd(p)));
@@ -403,14 +408,6 @@ fn scene_dyes(p: vec2<f32>, s: f32, lit: f32) -> vec3<f32> {
   // the near rock and the red earth of the path
   q = p + reg(6.0);
   tr = tr * dye(OXBLOOD, 0.6 * brush(min(ledge_sd(q) - 0.004, -leaves(q).x - 0.004), q.x, q.y, 0.025, 6.0));
-  // the stars: a dab each, never quite where the star is
-  q = p + reg(5.0) * 1.5;
-  let cell = floor(q * 90.0);
-  if h1(cell) < 0.09 && sky_sd(q) > 0.01 && s < 0.25 {
-    let c = (cell + vec2<f32>(h1(cell + 3.1), h1(cell + 7.7))) / 90.0;
-    let d = length(q - c) * 90.0;
-    tr = tr * dye(GOLD, 1.5 * (1.0 - smoothstep(0.1, 0.38, d)));
-  }
   return tr;
 }
 
@@ -424,6 +421,16 @@ fn scene_dyes(p: vec2<f32>, s: f32, lit: f32) -> vec3<f32> {
   var col = mix(lin(NIGHT), lin(PAPER), pow(g, 1.45));
   let bow = bow_dyes(p, shot.drops);
   col = col * scene_dyes(p, shot.spray, shot.lit) * bow.xyz;
+  // the stars: a dab of gold each, never quite where the star is, laid on as light
+  let q = p + reg(5.0) * 1.5;
+  let cell = floor(q * 90.0);
+  if h1(cell) < 0.06 && sky_sd(q) > 0.01 && shot.spray < 0.25 {
+    let c = (cell + vec2<f32>(h1(cell + 3.1), h1(cell + 7.7))) / 90.0;
+    let d = length(q - c) * 90.0;
+    let bright = h1(cell + 1.3);
+    let star = (0.15 + 0.6 * bright * bright * bright) * (1.0 - smoothstep(0.06, 0.26, d));
+    col = mix(col, lin(GOLD), star);
+  }
   // the sparkles are light: gold laid on, brighter than the paper under it
   col = mix(col, lin(GOLD) * 1.25, clamp(bow.w, 0.0, 1.0));
   return vec4<f32>(pow(col, vec3<f32>(1.0 / 2.2)), 1.0);
