@@ -37,7 +37,7 @@ def main():
     side = int(w * 0.92)
     top = int(h * 0.335)
     box = ((w - side) // 2, top, (w + side) // 2, top + side)
-    shot.crop(box).resize((1024, 1024), Image.LANCZOS).save(toys / "brocken/icon.png")
+    shot.crop(box).resize((1024, 1024), Image.Resampling.LANCZOS).save(toys / "brocken/icon.png")
     print("wrote toys/brocken/icon.png")
 
 

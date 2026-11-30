@@ -3,7 +3,7 @@
 Each round is a fresh critic (a headless Claude given only `process/critic.md`'s brief, the evidence of
 `tools/toys/evidence.sh brocken` and the earlier verdicts), judging from shots and films, not the code.
 
-## Round 1 · 2026-11-30 07:40 ET · build 062e50ab · critic: fresh headless, evidence only
+## Round 1 · 2026-11-30 02:31 ET · build 062e50ab · critic: fresh headless, evidence only
 First: the giant growing out of a small figure as the lantern rolls back ("the best idea in the toy");
 loud rainbow arcs past its shoulders; the walker as flat clip art; a smeared brown bar under the treeline
 like a glitch; the oval mat the only clear Fantasmagorie cue | Weakest: a lit dusk landscape in an oval,
@@ -22,7 +22,7 @@ glazed darker and in shade toward the hem. Declined: blacking the whole landscap
 Harz's tops and the cloud sea are the place; they stay, as a painted strip in the black. The rule now
 reads "The smaller the droplets, the wider the rings." · Conductor: continue
 
-## Round 2 · 2026-11-30 08:35 ET · build faee648c · critic: fresh headless, evidence only
+## Round 2 · 2026-11-30 02:49 ET · build faee648c · critic: fresh headless, evidence only
 First: the giant growing out of a small smudge in amber mist, "beautiful at once"; tap and both fling
 their arms, "funny, and the hook"; the glory now tight, fading outward (round 1's fogbow fixed); the ridge
 and dusk strip read as one painted slide in black; one mark, nothing pinned | Weakest: the walker, a vector
@@ -40,7 +40,7 @@ stays big enough to stand on the ridge. Declined: cutting a switch. "Mist" drain
 lifts the sun; each answers a different "why", and the droplets switch is the glory's only rule. · Conductor:
 continue
 
-## Round 3 · 2026-11-30 09:30 ET · build 04f263a1 · critic: fresh headless, evidence only
+## Round 3 · 2026-11-30 03:09 ET · build 04f263a1 · critic: fresh headless, evidence only
 First: a black hall with a painted dusk strip ("a slide in the dark, which is right"); the giant rising
 out of the man as the lantern pulls back, "still the best idea"; the tap's arm-fling sweeping the cloud,
 "funny, the hook"; the glory "tight… that's right"; then the walker | Weakest: the walker still a mannequin

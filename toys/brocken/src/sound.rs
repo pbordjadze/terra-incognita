@@ -312,7 +312,7 @@ impl Hall {
         let l = self.sm[0] * 0.9 + glass * 0.1 + dry;
         self.sm[1] += (glass - self.sm[1]) * 0.35;
         let r = self.sm[1] * 0.9 + glass * 0.1 + dry;
-        [soft(l * 0.55), soft(r * 0.55)]
+        [soft(l * 0.45), soft(r * 0.45)]
     }
 }
 

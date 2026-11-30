@@ -301,7 +301,7 @@ impl Toy for Brocken {
         Some(info::Rules::lines(&[
             "With the low sun behind you and mist below, your shadow falls deep into the mist and looks like a giant.",
             "Round its head shines a glory, each ring red outside. The smaller the droplets, the wider the rings.",
-            "Drag to walk the ridge and raise your arms.",
+            "Drag to walk the ridge. Hold a finger above him and he reaches for it; tap and he waves.",
         ]))
     }
 
