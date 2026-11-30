@@ -7,7 +7,8 @@
 use std::collections::HashMap;
 
 /// One piece laid on the table, as the GPU takes it: where its hinge is (px), its frame (px a metre along its
-/// own x and y), how much light it stops (1 black card; less under paper), and which piece.
+/// own x and y), how much light it stops (0 to 1: black card at 1; see `under_tissue` and `lit` for the rest),
+/// and which piece.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable, Default)]
 pub struct Laid {
@@ -149,6 +150,19 @@ impl View {
             ay,
         }
     }
+}
+
+/// A piece on a lower glass under a sheet of tissue, as Reiniger laid figures farther off: the tissue spreads
+/// the light round it, so where such pieces overlap they are no darker than one (`k`, 0 to 1, how much light
+/// one stops). table.wgsl reads a stop above 1 this way.
+pub fn under_tissue(k: f32) -> f32 {
+    1.0 + k
+}
+
+/// A hole cut where a lamp shines up through it: brighter, `k` times more light (a bubble). table.wgsl reads a
+/// stop below 0 this way.
+pub fn lit(k: f32) -> f32 {
+    -k
 }
 
 /// The laid pieces of one exposure, with the names looked up once.

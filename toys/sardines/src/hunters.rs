@@ -13,7 +13,7 @@
 //!
 //! A bronze whaler (2.7 m) cruises the deep; brought up, it rises through the ball and goes back down.
 
-use crate::shoal::{rand, turn, Shoal, Threat, HELD};
+use crate::shoal::{rand, turn, Shoal, Threat, FLOOR, HELD};
 
 /// The ball the dolphins hold (m): its radius, so 10 m across (Wikipedia: bait balls 10 to 20 m).
 pub const BALL_R: f32 = 5.0;
@@ -21,6 +21,11 @@ pub const BALL_R: f32 = 5.0;
 /// How much higher the gannets fly than the sky is drawn: the picture's sky is a backdrop, a quarter scale.
 pub const SKY: f32 = 0.2;
 const G: f32 = 9.81;
+/// How large a diving gannet is cut (the soaring ones are cut smaller, farther off, each its own size): the dive
+/// is the picture's moment, so the bird that makes it is the nearest.
+pub const DIVER: f32 = 2.9;
+/// The most a gannet keeps of its speed going in (m/s): enough to carry it about 8 m down (the sources' 10).
+const ENTRY: f32 = 22.0;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Role {
@@ -71,6 +76,11 @@ pub struct Gannet {
     /// the soaring circle: centre, half width, height, its phase
     orbit: [f32; 4],
     pub fish: u8,
+    /// how large it is cut, how fast it beats its wings, and how large it is drawn now (easing to DIVER as it
+    /// dives)
+    pub size: f32,
+    rate: f32,
+    pub drawn: f32,
     /// the reader's own (held by a finger until it dives)
     pub yours: bool,
     pub held: Option<[f32; 2]>,
@@ -97,6 +107,14 @@ pub struct Bubble {
 pub struct Drop {
     pub p: [f32; 2],
     pub v: [f32; 2],
+    pub size: f32,
+}
+
+/// The crown of water a gannet throws up going in: where, how long ago (s), and how hard.
+pub struct Crown {
+    pub x: f32,
+    pub age: f32,
+    pub hard: f32,
 }
 
 pub struct Shark {
@@ -115,6 +133,7 @@ pub struct Hunters {
     pub shark: Shark,
     pub bubbles: Vec<Bubble>,
     pub drops: Vec<Drop>,
+    pub crowns: Vec<Crown>,
     pub together: bool,
     pub diving: bool,
     /// whether one now and then goes through the ball (a tool may turn it off to see the herding alone)
@@ -157,15 +176,19 @@ impl Hunters {
                     18.0 + 18.0 * (i as f32 / 5.0),
                     rand(&mut rng) * std::f32::consts::TAU,
                 ];
+                let size = 1.4 + 0.9 * rand(&mut rng);
                 Gannet {
                     x: o[0],
                     h: o[2],
                     v: [0.0; 2],
                     flight: Flight::Soar,
-                    flap: rand(&mut rng) * 6.0,
+                    flap: rand(&mut rng) * 20.0,
                     wings: 0.0,
                     orbit: o,
                     fish: 0,
+                    size,
+                    rate: 0.75 + 0.5 * rand(&mut rng),
+                    drawn: size,
                     yours: false,
                     held: None,
                 }
@@ -184,6 +207,7 @@ impl Hunters {
             },
             bubbles: Vec::new(),
             drops: Vec::new(),
+            crowns: Vec::new(),
             together: true,
             diving: true,
             charges: true,
@@ -358,7 +382,12 @@ impl Hunters {
         }
         for i in 0..self.gannets.len() {
             let mut g = self.gannets[i];
-            g.flap += dt;
+            g.flap += dt * g.rate;
+            let near = match g.flight {
+                Flight::Soar | Flight::Rest(_) => g.size,
+                _ => DIVER,
+            };
+            g.drawn += (near - g.drawn) * (1.0 - (-dt / 0.25).exp());
             match g.flight {
                 Flight::Soar => soar(&mut g, dt),
                 Flight::Fold(k) => {
@@ -377,6 +406,8 @@ impl Hunters {
                     if g.h <= 0.0 {
                         let speed = (g.v[0].powi(2) + g.v[1].powi(2)).sqrt();
                         self.splash(g.x, speed);
+                        let keep = (ENTRY / speed.max(0.01)).min(1.0);
+                        g.v = [g.v[0] * keep, g.v[1] * keep];
                         g.h = -0.01;
                         g.flight = Flight::Under(0.0);
                     }
@@ -438,10 +469,16 @@ impl Hunters {
                 g.fish += 1;
             }
         }
-        if rand(&mut self.rng) < (speed * 0.5 + 0.3) * dt * 9.0 {
-            let rr = 0.04 + 0.08 * rand(&mut self.rng);
+        // the contrail of bubbles: the air it took down, left all along the way it came this frame
+        let n = ((speed * 0.35 + 0.4) * dt * 24.0 * (0.6 + rand(&mut self.rng))) as usize;
+        for _ in 0..n.min(12) {
+            let back = rand(&mut self.rng);
+            let rr = 0.04 + (0.05 + 0.004 * speed) * rand(&mut self.rng);
             self.bubbles.push(Bubble {
-                p: [at[0] + 0.15 * (rand(&mut self.rng) - 0.5), at[1] + 0.3],
+                p: [
+                    at[0] - g.v[0] * dt * back + 0.25 * (rand(&mut self.rng) - 0.5),
+                    at[1] - g.v[1] * dt * back + 0.2,
+                ],
                 r: rr,
                 age: 0.0,
                 wob: rand(&mut self.rng) * 6.0,
@@ -454,14 +491,28 @@ impl Hunters {
         };
     }
 
+    /// Going in: a crown of water standing up round the hole, and drops thrown from its rim, a few large
+    /// straight up from the middle.
     fn splash(&mut self, x: f32, speed: f32) {
         self.splashes.push(speed);
-        for k in 0..15 {
-            let a = 0.3 + 2.55 * (k as f32 / 14.0);
-            let s = 2.5 + 3.5 * rand(&mut self.rng);
+        let hard = (speed / 25.0).clamp(0.5, 1.3);
+        self.crowns.push(Crown { x, age: 0.0, hard });
+        for k in 0..9 {
+            let side = if k % 2 == 0 { -1.0 } else { 1.0 };
+            let a = std::f32::consts::FRAC_PI_2 + side * (0.25 + 0.55 * rand(&mut self.rng));
+            let s = (3.0 + 2.5 * rand(&mut self.rng)) * hard;
             self.drops.push(Drop {
-                p: [x, 0.05],
-                v: [a.cos() * s * 0.8, a.sin() * s],
+                p: [x + side * 0.4, 0.3],
+                v: [a.cos() * s, a.sin() * s],
+                size: 1.6 + 2.2 * rand(&mut self.rng),
+            });
+        }
+        for _ in 0..3 {
+            let s = (5.0 + 2.0 * rand(&mut self.rng)) * hard;
+            self.drops.push(Drop {
+                p: [x, 0.4],
+                v: [0.4 * (rand(&mut self.rng) - 0.5), s],
+                size: 3.5 + 1.5 * rand(&mut self.rng),
             });
         }
     }
@@ -481,7 +532,7 @@ impl Hunters {
             }
             // back down quickly after going through the ball, then slow
             let speed = if s.p[1] > -10.0 { 3.0 } else { 0.9 };
-            ([tx, -13.0 + 1.5 * (s.beat * 0.05).sin()], speed)
+            ([tx, -12.3 + 0.8 * (s.beat * 0.05).sin()], speed)
         };
         let to = [target[0] - s.p[0], target[1] - s.p[1]];
         let l = (to[0].powi(2) + to[1].powi(2)).sqrt().max(0.01);
@@ -509,10 +560,10 @@ impl Hunters {
 
     /// Brings the shark up through the ball.
     pub fn rise(&mut self) {
-        // from the deep straight under the ball, off the bottom of the picture
+        // from behind the reef, straight under the ball
         let h = self.hold;
         let s = &mut self.shark;
-        s.p = [h[0] - 2.5, -21.0];
+        s.p = [h[0] - 2.5, -17.5];
         s.d = [0.3, 0.95];
         s.left = false;
         s.speed = 2.0;
@@ -534,6 +585,10 @@ impl Hunters {
             d.p[1] += d.v[1] * dt;
         }
         self.drops.retain(|d| d.p[1] > 0.0);
+        for c in &mut self.crowns {
+            c.age += dt;
+        }
+        self.crowns.retain(|c| c.age < CROWN);
     }
 
     /// The reader's gannet: held at a point in the sky (drawn m); None lets it go into its dive.
@@ -562,13 +617,13 @@ impl Hunters {
                 if g.flight == Flight::Soar {
                     g.held = None;
                     g.flight = Flight::Fold(0.0);
-                    // aimed along the stroke, already fast, as from a dive of at least 30 m (Wikipedia, Bait ball)
-                    let fall = (2.0 * G * g.h.max(30.0)).sqrt() * 0.6;
-                    let l = (dive_to[0].powi(2) + dive_to[1].powi(2)).sqrt().max(0.01);
-                    g.v = [
-                        dive_to[0] / l * fall * 0.5,
-                        (dive_to[1] / l * fall).min(-2.0),
-                    ];
+                    // already falling, as from a dive begun higher (Wikipedia, Bait ball: from 30 m), and
+                    // aimed so it goes in where the stroke points at the water
+                    let down = (2.0 * G * g.h.max(30.0)).sqrt() * 0.5;
+                    let t = (-down + (down * down + 2.0 * G * g.h).sqrt()) / G;
+                    let dy = dive_to[1].min(-0.3);
+                    let reach = dive_to[0] / -dy * g.h * SKY;
+                    g.v = [(reach / t.max(0.3)).clamp(-6.0, 6.0), -down];
                 }
             }
         }
@@ -608,6 +663,9 @@ impl Hunters {
     }
 }
 
+/// How long a splash's crown stands (s).
+pub const CROWN: f32 = 0.6;
+
 /// A dolphin turning toward `target` and easing to its speed (it never stops).
 fn swim(d: &mut Dolphin, target: [f32; 2], speed: f32, dt: f32) {
     let to = [target[0] - d.p[0], target[1] - d.p[1]];
@@ -619,7 +677,7 @@ fn swim(d: &mut Dolphin, target: [f32; 2], speed: f32, dt: f32) {
     d.speed += (want - d.speed) * (1.0 - (-dt / 0.5).exp());
     d.p[0] += d.d[0] * d.speed * dt;
     d.p[1] += d.d[1] * d.speed * dt;
-    d.p[1] = d.p[1].min(-0.4);
+    d.p[1] = d.p[1].clamp(FLOOR + 0.5, -0.4);
     d.beat += dt * (1.5 + 1.2 * d.speed);
     if d.d[0] < -0.15 {
         d.left = true;

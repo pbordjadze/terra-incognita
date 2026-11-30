@@ -4,19 +4,24 @@
 //! for the dive; the shark's tail sweeps. Figures far off are cut smaller and lie under a sheet of tissue, so
 //! they stop only part of the light.
 
-use crate::figures::{Frame, Laying, View};
-use crate::hunters::{Flight, Hunters};
+use crate::figures::{lit, under_tissue, Frame, Laying, View};
+use crate::hunters::{Flight, Hunters, CROWN};
 use crate::shoal::{Shoal, BL};
 
 /// The figures are cut larger than life against the sea, as a puppet is: a sardine so one reads on a phone, and
 /// the hunters so each is a figure you follow (SOURCES.md).
 pub const FISH: f32 = 2.4;
 const DOLPHIN: f32 = 1.3;
-const GANNET: f32 = 2.0;
 const SHARK: f32 = 1.8;
-/// The far shoal, under one sheet of tissue: how much light its card stops, and how much smaller it is cut.
-const FAR_STOP: f32 = 0.6;
-const FAR_SIZE: f32 = 0.85;
+/// The far shoal, under a sheet of tissue: how much light its card stops, and how much smaller it is cut.
+const FAR_STOP: f32 = 0.4;
+const FAR_SIZE: f32 = 0.8;
+/// The ball's back fish, on the lower glass under tissue (Reiniger's layers), so the ball has a near side and a
+/// far one: which share of the fish, how much light they stop, how much smaller they are cut.
+const BACK_EVERY: usize = 9;
+const BACK_OF: usize = 4;
+const BACK_STOP: f32 = 0.55;
+const BACK_SIZE: f32 = 0.85;
 
 pub struct Far {
     fish: Vec<[f32; 3]>,
@@ -44,18 +49,15 @@ impl Far {
         for f in &self.fish {
             // a band that swims right, its fish weaving through it
             let x = ((f[0] + t * 0.9 + 30.0).rem_euclid(60.0)) - 30.0;
-            let band = -14.5 + 1.2 * (x * 0.15 + t * 0.1).sin();
-            let y = band + (f[1] - 0.5) * 3.0 + 0.6 * (t * 0.8 + f[2]).sin();
+            let band = -12.6 + 0.6 * (x * 0.15 + t * 0.1).sin();
+            let y = band + (f[1] - 0.5) * 2.0 + 0.4 * (t * 0.8 + f[2]).sin();
             let dy = 0.35 * (x * 0.15 + t * 0.1).cos() * 0.15 * 2.6 + 0.25 * (t * 0.8 + f[2]).cos();
             let l2 = (1.0 + dy * dy).sqrt();
             let d = [1.0 / l2, dy / l2];
             let fr = v.figure([x, y], d, FISH * FAR_SIZE, false);
-            l.lay(fr, fish, FAR_STOP);
-            l.lay(
-                fr.hinge(j, 0.35 * (t * 9.0 + f[2] * 3.0).sin()),
-                tail,
-                FAR_STOP,
-            );
+            let stop = under_tissue(FAR_STOP);
+            l.lay(fr, fish, stop);
+            l.lay(fr.hinge(j, 0.35 * (t * 9.0 + f[2] * 3.0).sin()), tail, stop);
         }
     }
 }
@@ -63,11 +65,17 @@ impl Far {
 pub fn sardines(l: &mut Laying, v: &View, shoal: &Shoal) {
     let (fish, tail) = (l.pieces.id("fish"), l.pieces.id("fish_tail"));
     let j = l.pieces.joint(fish, "tail");
-    for f in shoal.fish.iter().filter(|f| f.alive) {
-        let fr = v.figure(f.p, f.d, FISH, f.d[0] < 0.0);
-        l.lay(fr, fish, 1.0);
+    for (i, f) in shoal.fish.iter().enumerate().filter(|(_, f)| f.alive) {
+        let back = i % BACK_EVERY < BACK_OF;
+        let (size, stop) = if back {
+            (FISH * BACK_SIZE, under_tissue(BACK_STOP))
+        } else {
+            (FISH, 1.0)
+        };
+        let fr = v.figure(f.p, f.d, size, f.d[0] < 0.0);
+        l.lay(fr, fish, stop);
         let swing = (0.4 + 0.3 * f.fear) * f.beat.sin();
-        l.lay(fr.hinge(j, swing), tail, 1.0);
+        l.lay(fr.hinge(j, swing), tail, stop);
     }
     let _ = BL;
 }
@@ -134,7 +142,7 @@ pub fn gannets(l: &mut Laying, v: &View, h: &Hunters) {
         let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
         let d = [d[0] / len, d[1] / len];
         let left = d[0] < 0.0;
-        let fr = v.figure(at, d, GANNET, left);
+        let fr = v.figure(at, d, g.drawn, left);
         // the wing: raised and lowered as it flaps (gliding mostly, a few beats now and then), swept back
         // along the body as it folds, and folded on its back on the water
         let beat = (g.flap * 3.4).sin() * (0.5 + 0.5 * (g.flap * 0.45).sin()).powi(2);
@@ -148,9 +156,9 @@ pub fn gannets(l: &mut Laying, v: &View, h: &Hunters) {
             _ => {
                 let open = 1.85 + 0.6 * beat;
                 let flex = -0.35 * (g.flap * 3.4 - 0.6).sin();
-                // folding: the wings sweep back flat along the body into a spear
+                // folding: the wings sweep back along the body and the hands fold onto the arms, a spear, bill first
                 let k = g.wings;
-                (open * (1.0 - k) + 3.04 * k, flex * (1.0 - k) + 0.04 * k)
+                (open * (1.0 - k) + 3.04 * k, flex * (1.0 - k) - 2.7 * k)
             }
         };
         l.lay(fr, body, 1.0);
@@ -172,12 +180,37 @@ pub fn shark(l: &mut Laying, v: &View, h: &Hunters) {
 }
 
 pub fn bits(l: &mut Laying, v: &View, h: &Hunters) {
-    let (bubble, drop) = (l.pieces.id("bubble"), l.pieces.id("drop"));
+    let p = l.pieces;
+    let (bubble, disc, drop, crown) = (p.id("bubble"), p.id("disc"), p.id("drop"), p.id("crown"));
     for b in &h.bubbles {
+        // a ring of card, and the lamp shining up through the hole: a bright bead
         let fr = v.figure(b.p, [1.0, 0.0], b.r / 0.05 * 1.3, false);
+        l.lay(fr, disc, lit(3.0));
         l.lay(fr, bubble, 1.0);
     }
     for d in &h.drops {
-        l.lay(v.figure(d.p, [1.0, 0.0], 3.4, false), drop, 1.0);
+        // each drop's point along its flight
+        let s = (d.v[0] * d.v[0] + d.v[1] * d.v[1]).sqrt().max(0.01);
+        l.lay(
+            v.figure(d.p, [d.v[1] / s, -d.v[0] / s], d.size, false),
+            drop,
+            1.0,
+        );
+    }
+    for c in &h.crowns {
+        // standing up round the hole and falling back
+        let k = c.age / CROWN;
+        let rise = 1.7 * (k * std::f32::consts::PI).sin().max(0.0).sqrt();
+        let fr = v.figure(
+            [c.x, -0.15],
+            [1.0, 0.0],
+            2.6 * c.hard * (0.6 + 0.5 * k),
+            false,
+        );
+        let fr = Frame {
+            ay: [fr.ay[0] * rise, fr.ay[1] * rise],
+            ..fr
+        };
+        l.lay(fr, crown, 1.0);
     }
 }

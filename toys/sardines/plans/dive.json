@@ -1,5 +1,5 @@
 {
- "_": "A finger draws down from the sky into the ball: a gannet folds and dives along the stroke, hits the water, its bubbles trail up and the shoal opens round it; a second stroke, farther along.",
+ "_": "A finger draws down from the sky toward the ball: a gannet folds where the stroke began and falls along it, a spear in the air for a moment, goes in under a crown of water and trails bright bubbles down into the shoal, which opens round it; a second stroke, farther along.",
  "size": [1179, 2556],
  "ppp": 3,
  "seconds": 9,
@@ -11,8 +11,10 @@
  "shots": [
   { "t": 0.9, "name": "before" },
   { "t": 1.3, "name": "folding" },
-  { "t": 1.8, "name": "strike" },
-  { "t": 2.5, "name": "hole" },
+  { "t": 2.0, "name": "falling" },
+  { "t": 2.35, "name": "dart" },
+  { "t": 2.6, "name": "entry" },
+  { "t": 3.3, "name": "hole" },
   { "t": 7.0, "name": "second" }
  ],
  "audio": true,

@@ -65,6 +65,36 @@ fn rays(w: vec2<f32>, t: f32, layer: f32) -> f32 {
   return cut;
 }
 
+// The reef along the bottom: rocks cut from black card, the picture's floor (drawn, not sounded: SOURCES.md; its
+// highest rock is shoal.rs's FLOOR, 14 m down).
+fn reef(x: f32) -> f32 {
+  return -16.0 + 0.9 * sin(x * 0.31 + 0.7) + 0.55 * sin(x * 0.83 + 2.0) + 0.3 * abs(sin(x * 1.9 + 0.4))
+       + 0.1 * abs(sin(x * 5.3 + 1.0));
+}
+
+// Weed standing up from the rocks, snipped from the same card a stalk at a time, its blades along it, swaying
+// as it was moved a little between exposures.
+fn weed(w: vec2<f32>, t: f32, fine: f32) -> f32 {
+  let cw = 0.9;
+  let c0 = floor(w.x / cw);
+  var m = 0.0;
+  for (var k = -2; k <= 2; k = k + 1) {
+    let c = c0 + f32(k);
+    let h = hash2(vec2<f32>(c, 3.7));
+    if (h < 0.35) { continue; }
+    let x0 = (c + 0.2 + 0.6 * fract(h * 7.13)) * cw;
+    let tall = 0.6 + 1.9 * fract(h * 3.31);
+    let yy = w.y - (reef(x0) - 0.25);
+    if (yy < 0.0 || yy > tall) { continue; }
+    let f = yy / tall;
+    let sway = (0.25 * sin(t * 0.7 + h * 20.0) * f * f + 0.2 * sin(f * 3.0 + h * 9.0) * f) * tall * 0.6;
+    let blade = 0.07 * max(0.0, sin(f * 17.0 + h * 5.0)) * (1.0 - f);
+    let half = 0.035 * (1.0 - 0.6 * f) + blade;
+    m = max(m, smoothstep(fine, -fine, abs(w.x - x0 - sway) - half));
+  }
+  return m;
+}
+
 @fragment fn fs_paper(i: VO) -> @location(0) vec4<f32> {
   let px = i.uv * u.screen.xy;
   let w = vec2<f32>((px.x - u.view.x) / u.view.z, (u.view.y - px.y) / u.view.z);
@@ -112,6 +142,9 @@ fn rays(w: vec2<f32>, t: f32, layer: f32) -> f32 {
   let xk = (floor(w.x / 0.42) + 0.5) * 0.42;
   let sc = smoothstep(fine, -fine, length(vec2<f32>(w.x - xk, (w.y - (surface(xk, t) - 0.07)) * 1.3)) - 0.075);
   card = max(strip, sc);
+  if (w.y < -11.0) {
+    card = max(card, max(smoothstep(-fine, fine, reef(w.x) - w.y), weed(w, t, fine)));
+  }
   var light = lamp * pow(0.78, layers) * (1.0 - card);
   // the paper's own fibres, and in the deep, Ruttmann's sand on the glass, drifting
   let fibre = noise2(px * 0.02 + vec2(3.0, 7.0)) * 0.6 + noise2(px * 0.07) * 0.4;
@@ -150,17 +183,24 @@ struct CO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32>, @loca
   return o;
 }
 
+// The colour channels take each card's light away (what was there, times one less what it stops); the alpha
+// keeps the tissue's: the least light left by any piece under the tissue, so they do not stack (figures.rs).
 @fragment fn fs_card(i: CO) -> @location(0) vec4<f32> {
   let s = textureSample(sheet, samp, i.uv).r;
   let fw = fwidth(s) * 0.7 + 0.002;
-  let cover = smoothstep(0.5 - fw, 0.5 + fw, s) * i.stop;
-  return vec4<f32>(cover, cover, cover, cover);
+  let c = smoothstep(0.5 - fw, 0.5 + fw, s);
+  if (i.stop > 1.0) {
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - c * (i.stop - 1.0));
+  }
+  let cover = c * i.stop;
+  return vec4<f32>(cover, cover, cover, 1.0);
 }
 
 // ---- print -------------------------------------------------------------------------------------------------
 
 @fragment fn fs_print(i: VO) -> @location(0) vec4<f32> {
-  let l = textureSample(sheet, samp, i.uv).r;
+  let e = textureSample(sheet, samp, i.uv);
+  let l = e.r * e.a;
   // the stock's curve: a little toe in the shadows, the highlights kept
   var v = clamp(l * u.look.x, 0.0, 1.0);
   v = v * v * (1.6 - 0.6 * v);

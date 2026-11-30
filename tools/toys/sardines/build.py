@@ -157,9 +157,23 @@ def bits():
     ring = ellipse(0.0, 0.0, 0.05, 0.05, 32)
     hole = ellipse(0.0, 0.0, 0.034, 0.034, 32)
     drop = smooth([(0.0, 0.06, 'k'), (0.02, 0.0), (0.0, -0.025), (-0.02, 0.0)])
+    disc = ellipse(0.0, 0.0, 0.042, 0.042, 32)
+    # the crown of water round a gannet's hole: tongues standing up and leaning out, cut in one piece, its foot
+    # on the surface (the hinge)
+    tips = [(-0.50, 0.30), (-0.36, 0.46), (-0.20, 0.38), (-0.07, 0.56), (0.07, 0.50), (0.21, 0.40), (0.36, 0.48),
+            (0.50, 0.28)]
+    crown = [(0.50, -0.04, 'k'), (0.58, 0.10)]
+    for k, (x, y) in enumerate(reversed(tips)):
+        lean = 0.12 * x
+        crown += [(x + lean + 0.03, y * 0.6), (x + lean, y, 'k'), (x + lean - 0.035, y * 0.55)]
+        if k < len(tips) - 1:
+            crown.append((x - 0.07, y * 0.28))
+    crown += [(-0.60, 0.10), (-0.50, -0.04, 'k')]
     return {
         'bubble': ([ring], [hole], 640, {}),
         'drop': ([drop], [], 640, {}),
+        'disc': ([disc], [], 640, {}),
+        'crown': ([smooth(crown)], [], 150, {}),
     }
 
 

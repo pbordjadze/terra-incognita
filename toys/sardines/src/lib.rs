@@ -39,6 +39,8 @@ pub const SEED: u64 = 8;
 const SLICE: u32 = 12;
 /// The quiet end of the run-ahead (frames): no dive or charge in it.
 const CALM: u32 = 8 * FPS as u32;
+/// How far a finger draws down in the sky (m) before its gannet goes into the dive.
+const STROKE: f32 = 0.7;
 
 const RULES: [&str; 3] = ["Keep close", "Dolphins drive together", "Gannets dive"];
 
@@ -89,6 +91,11 @@ impl Sardines {
         }
     }
 
+    /// Half the picture's width (m).
+    fn half_width(&self) -> f32 {
+        self.size[0] as f32 * 0.5 / self.view().scale
+    }
+
     /// The finger's place in the world (m), from points.
     fn world(&self, e: &PointerEvent) -> [f32; 2] {
         self.view()
@@ -107,9 +114,15 @@ impl Sardines {
             self.ball = self.shoal.ball(Some(self.ball.0));
         }
         self.hunters.step(dt, &mut self.shoal, self.ball);
+        // the camera follows the ball the dolphins hold, or, with nothing holding it, the shoal as a whole
         let edge = shoal::W - WIDTH_M * 0.5;
-        let want = self.ball.0[0].clamp(-edge, edge);
-        self.pan += (want - self.pan) * (1.0 - (-dt / 3.0).exp());
+        let at = match self.shoal.pen {
+            Some(_) => self.ball.0[0],
+            None => self.shoal.middle().map_or(self.ball.0[0], |m| m[0]),
+        };
+        let want = at.clamp(-edge, edge);
+        self.pan += (want - self.pan) * (1.0 - (-dt / 2.0).exp());
+        self.shoal.frame = [self.pan, self.half_width()];
         self.frames += 1;
         self.exposed = false;
     }
@@ -246,17 +259,21 @@ impl Toy for Sardines {
                 ctx.haptic();
             }
             Phase::Move => match self.finger {
-                Some(Finger::Sky { start, last }) => {
-                    if w[1] <= 0.3 {
-                        // drawn down to the water: the dive goes now, along the stroke
-                        let d = [w[0] - start[0], w[1] - start[1]];
+                Some(Finger::Sky { start, .. }) => {
+                    // the gannet follows the finger about the sky, at the stroke's highest point; drawn down,
+                    // it folds and dives from there, along the stroke, and the finger is free to follow it
+                    let top = if w[1] > start[1] { w } else { start };
+                    if top[1] - w[1] > STROKE || w[1] <= 0.3 {
+                        let d = [w[0] - top[0], w[1] - top[1]];
                         self.hunters.hold_gannet(None, d);
                         self.finger = None;
                     } else {
-                        self.hunters.hold_gannet(Some(w), [0.0, -1.0]);
-                        self.finger = Some(Finger::Sky { start, last: w });
+                        self.hunters.hold_gannet(Some([w[0], top[1]]), [0.0, -1.0]);
+                        self.finger = Some(Finger::Sky {
+                            start: top,
+                            last: w,
+                        });
                     }
-                    let _ = last;
                 }
                 Some(Finger::Water) => self.hunters.finger_dolphin(Some(w)),
                 None => {}

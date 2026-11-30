@@ -47,6 +47,13 @@ const PEN: f32 = 8.0;
 /// The world the grid covers (m): x from -W to W, y from BOTTOM to 0 (the surface).
 pub const W: f32 = 24.0;
 pub const BOTTOM: f32 = -34.0;
+/// The reef's highest rocks (m), as table.wgsl's `reef` cuts them: the picture's floor, drawn, not a sounding.
+/// A fish nearing it turns along it, as along the surface, and a sinking shoal settles above it.
+pub const FLOOR: f32 = -14.0;
+/// How far above the reef a fish begins to turn from it (m).
+const FLOOR_FEEL: f32 = 3.0;
+/// How far inside the picture's side a fish begins to turn back (m).
+const FRAME_FEEL: f32 = 2.0;
 
 /// The zones and the turning, as numbers a tool may change (examples/sim.rs); the defaults are the toy's.
 #[derive(Clone, Copy)]
@@ -104,6 +111,9 @@ pub struct Shoal {
     /// the ring of dolphins round the ball (its middle and radius, m): a fish outside it is turned back in,
     /// unless it is frightened; None when nothing holds it
     pub pen: Option<([f32; 2], f32)>,
+    /// the picture's sides: the camera's middle x and half its width (m); a fish nearing one turns back, softly,
+    /// so the shoal never leaves the picture or heaps against its edge (the camera's frame, not the sea's)
+    pub frame: [f32; 2],
     rng: u64,
     pub zones: Zones,
     // the fine grid: cells CELL wide, fish sorted into them
@@ -161,6 +171,7 @@ impl Shoal {
             keep_close: true,
             held_up: true,
             pen: None,
+            frame: [0.0, W],
             zones: Zones::default(),
             rng,
             cols,
@@ -358,8 +369,14 @@ impl Shoal {
             if f.p[0].abs() > W - 3.0 {
                 w[0] -= f.p[0].signum() * (f.p[0].abs() - (W - 3.0));
             }
-            if f.p[1] < BOTTOM + 3.0 {
-                w[1] += BOTTOM + 3.0 - f.p[1];
+            let side = f.p[0] - self.frame[0];
+            let edge = self.frame[1] - FRAME_FEEL;
+            if self.pen.is_none() && side.abs() > edge {
+                w[0] -= side.signum() * (side.abs() - edge) * 1.5;
+            }
+            let low = FLOOR + FLOOR_FEEL;
+            if f.p[1] < low {
+                w[1] += (low - f.p[1]) * 1.5;
             }
             let mut want = norm(w).unwrap_or(f.d);
             let e = (rand(&mut self.rng) + rand(&mut self.rng) + rand(&mut self.rng) - 1.5)
@@ -382,8 +399,14 @@ impl Shoal {
             } else {
                 -SINK
             };
+            // a sinking shoal settles over the reef
+            let up = if f.p[1] < FLOOR + FLOOR_FEEL + 0.5 {
+                up.max(0.0)
+            } else {
+                up
+            };
             f.p[1] += up * dt;
-            f.p[1] = f.p[1].min(-0.05);
+            f.p[1] = f.p[1].clamp(FLOOR + 0.6, -0.05);
             f.beat += dt * (8.0 + 10.0 * f.speed / CRUISE);
             self.next.push(f);
         }
@@ -507,6 +530,19 @@ impl Shoal {
         d.sort_by(|a, b| a.total_cmp(b));
         let r = d.get(d.len() * 4 / 5).copied().unwrap_or(2.0);
         (c, r.max(0.8))
+    }
+}
+
+impl Shoal {
+    /// The middle of all the live fish (m): where the camera looks when nothing holds them in one ball.
+    pub fn middle(&self) -> Option<[f32; 2]> {
+        let (mut n, mut s) = (0.0f32, [0.0f32; 2]);
+        for f in self.fish.iter().filter(|f| f.alive) {
+            n += 1.0;
+            s[0] += f.p[0];
+            s[1] += f.p[1];
+        }
+        (n > 0.0).then(|| [s[0] / n, s[1] / n])
     }
 }
 

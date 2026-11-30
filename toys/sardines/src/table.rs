@@ -148,14 +148,20 @@ impl Pipe<'_> {
     }
 }
 
-/// Card on the glass: what was there, times what the card lets through.
+/// Card on the glass: what was there, times what the card lets through; and in the alpha, the least light the
+/// tissue's pieces leave (a minimum, so they do not stack).
 fn stops_light() -> wgpu::BlendState {
     let c = wgpu::BlendComponent {
         src_factor: wgpu::BlendFactor::Zero,
         dst_factor: wgpu::BlendFactor::OneMinusSrc,
         operation: wgpu::BlendOperation::Add,
     };
-    wgpu::BlendState { color: c, alpha: c }
+    let a = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Min,
+    };
+    wgpu::BlendState { color: c, alpha: a }
 }
 
 impl Table {

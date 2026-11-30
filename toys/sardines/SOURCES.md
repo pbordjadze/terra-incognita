@@ -25,7 +25,7 @@ pieces on one sheet, and `data/figures.json`, where each piece sits, its size in
   own. The fish flee predators on top of those rules (the paper has none).
 - **The sardine.** "Close to 25 cm standard length" (SANBI): the body length the zones are measured in is
   20 cm. Sardines rise toward the surface at dusk and go down by day (SANBI); off on their own (the third
-  switch) the ball sinks away.
+  switch) the ball sinks toward the reef.
 - **The dolphins.** Common dolphins, "up to 18,000 in number", are "largely responsible for rounding up
   the sardines into bait balls" (Wikipedia, *Sardine run*); "behaving like sheepdogs" (Wikipedia, *Bait
   ball*). Adults "range between 1.9 and 2.5 m" (Wikipedia, *Long-beaked common dolphin*), and they "take
@@ -54,7 +54,7 @@ pieces on one sheet, and `data/figures.json`, where each piece sits, its size in
 ## Invented
 
 - **Scale, as a puppet is cut.** Against a sea drawn to scale, the figures are cut larger than life so each
-  reads on a phone: a sardine 2.4 times, a dolphin 1.3, a gannet 2 and the shark 1.8. The sky above the
+  reads on a phone: a sardine 2.4 times, a dolphin 1.3, a gannet 1.4 to 2.9 and the shark 1.8. The sky above the
   water is drawn at a fifth of its height, so a gannet's 30 m fall fits in the picture.
 - **How many fish.** A real ball of 10 m holds far more sardines than the 640 cut here; each drawn fish
   stands for many, and the zones are measured against them: repulsion 0.8 body lengths, orientation 6,
@@ -64,10 +64,24 @@ pieces on one sheet, and `data/figures.json`, where each piece sits, its size in
   follows it slowly. The ring is a wall to the shoal: a fish heading out across it turns along it, unless
   frightened. The sources say the dolphins corral the ball; that they do it as a wall, and the ring's size
   and timings, are made to give that behaviour, not measured. Without the ring (the dolphins chasing alone)
-  the ball loosens and slips away down.
+  the ball loosens and sinks toward the reef.
 - **The gannets under water** chase a fish or two for about two seconds and rise; the timings are guesses.
-- **The shark** on a shake comes up from 21 m through the ball; on its own it patrols below at about 13 m.
-  Neither depth is sourced.
+- **The shark** on a shake comes up from behind the reef through the ball; on its own it patrols below at
+  about 12 m. Neither depth is sourced.
+- **The reef.** The floor of the picture is a rocky reef cut from black card, with weed standing up from it,
+  its highest rocks 14 m down. It is drawn, not sounded: the toy has no depth for the sea off Port St Johns.
+  A fish turns along it as along the surface, and a shoal nothing holds up settles above it.
+- **The picture's sides.** With nothing holding the shoal in one ball, the camera follows the shoal as a
+  whole and a fish nearing the picture's side turns back, so the shoal never leaves the picture; that is the
+  camera's frame, not anything in the sea.
+- **Near and far fish.** About four fish in nine are cut a little smaller and laid on a lower glass under
+  tissue, so they print paler and do not darken where they overlap, as Reiniger layered her planes; which
+  fish are far is fixed, not a depth the shoal moves in.
+- **The dive's look.** A diving gannet is cut larger than the soaring ones (2.9 times life, the soaring ones
+  1.4 to 2.3, each its own size and wingbeat), its hands folded onto its arms, bill first; it goes in under
+  a crown of water cut in one piece, and its bubbles are holes in the card with the lamp shining through.
+  The reader's stroke starts the dive from its highest point, already falling, and it keeps at most 22 m/s
+  going in, so it carries about 8 m down.
 - **The starting moment.** The toy runs 30 seconds ahead before it shows, its last 8 without a dive or a
   charge, from a fixed seed (8) chosen because the ball is milling well by then. Of the first forty seeds
   tried (`examples/sim.rs` with `SARD_QUIET`), four in five were milling at that moment (a mean |milling| of
