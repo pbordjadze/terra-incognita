@@ -1,0 +1,25 @@
+[package]
+name = "lokbatan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Lökbatan (a working title): the mud volcanoes of Absheron, Azerbaijan, gryphons and a salse burping methane, a held cone erupting in flame; drawn as Azfilm's 1933 technical animation, cut paper shot on black-and-white film."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "lokbatan-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
