@@ -1,0 +1,25 @@
+[package]
+name = "sardines"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Sardine Run (a working title): common dolphins drive a sardine shoal into a bait ball off Port St Johns, Cape gannets dive into it and a shark comes up, in cut-out silhouettes on a backlit glass table after Lotte Reiniger."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "sardines-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

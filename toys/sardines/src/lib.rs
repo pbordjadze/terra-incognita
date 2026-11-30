@@ -1,0 +1,372 @@
+//! The Sardine Run (a working title): off Port St Johns on South Africa's Wild Coast, in the southern winter,
+//! common dolphins drive a shoal of sardines up against the surface into a bait ball, Cape gannets fold and
+//! plunge into it from the sky, and a bronze whaler comes up from below. Seen from the side through the water,
+//! as Lotte Reiniger made *The Adventures of Prince Achmed* (1926): black card figures with hinged limbs on a
+//! backlit glass table, paper and tissue laid under them for the sea, photographed a frame at a time, the
+//! print tinted and toned (`table.rs`).
+//!
+//! The ball is the shoal's own: every sardine follows Couzin's three zones (`shoal.rs`) and flees what hunts
+//! it; the dolphins hold it up from below and beside (`hunters.rs`). Draw down from the sky and you are a gannet,
+//! diving where you drew; hold a finger in the water and you are one more dolphin; shake and the shark comes up.
+
+pub mod figures;
+pub mod hunters;
+pub mod pose;
+pub mod shoal;
+pub mod sound;
+pub mod table;
+
+use figures::{Laying, Pieces, View};
+use hunters::Hunters;
+use shoal::{Shoal, Threat};
+use toy_kit::gpu::textures::{decode, Texture};
+use toy_kit::switches::Switch;
+use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Toy};
+
+/// Where it is (lon, lat): off Port St Johns, on the Wild Coast.
+pub const PLACE: (f64, f64) = (29.55, -31.63);
+/// The camera: frames a second (as Reiniger shot), the sea's width across a phone (m), where the surface sits.
+const FPS: f64 = 24.0;
+const WIDTH_M: f32 = 15.0;
+const SURFACE_AT: f32 = 0.22;
+/// How many sardines in the ball, and in the far shoal under the tissue.
+const FISH: usize = 1200;
+const FAR: usize = 520;
+/// How long the sea runs before the first frame (s), and frames a slice of that.
+const RUN_AHEAD: u32 = 30 * FPS as u32;
+/// The shoal's seed: the run-ahead of this one ends with the ball milling (examples/sim.rs tries others).
+const SEED: u64 = 16;
+const SLICE: u32 = 12;
+
+const RULES: [&str; 3] = ["Keep close", "Dolphins drive together", "Gannets dive"];
+
+/// The print: the tint's dye (a pale amber base) and the blue toner's strength in each channel.
+const TINT: [f32; 4] = [1.0, 0.86, 0.62, 1.0];
+const TONE: [f32; 4] = [2.1, 1.25, 0.75, 0.0];
+
+/// A finger on the glass: in the sky (a gannet held), or in the water (a dolphin), and where it went down.
+#[derive(Clone, Copy)]
+enum Finger {
+    Sky { start: [f32; 2], last: [f32; 2] },
+    Water,
+}
+
+pub struct Sardines {
+    pieces: Pieces,
+    table: table::Table,
+    shoal: Shoal,
+    hunters: Hunters,
+    far: pose::Far,
+    sound: sound::Sound,
+    threats: Vec<Threat>,
+    ball: ([f32; 2], f32),
+    /// the camera's x (m), following the ball as the backgrounds were slid under the camera
+    pan: f32,
+    finger: Option<Finger>,
+    on: [bool; 3],
+    /// frames made so far, and whether the latest has been photographed
+    frames: u64,
+    exposed: bool,
+    warmed: u32,
+    /// the world's own time (s): a frame each 24th of a second of the shell's
+    clock: f64,
+    t: f64,
+    size: [u32; 2],
+    ppp: f64,
+    reduce_motion: bool,
+    rng: u64,
+}
+
+impl Sardines {
+    fn view(&self) -> View {
+        let (w, h) = (self.size[0] as f32, self.size[1] as f32);
+        let scale = (w / WIDTH_M).min(h / (WIDTH_M * 2.0));
+        View {
+            origin: [w * 0.5 - self.pan * scale, h * SURFACE_AT],
+            scale,
+        }
+    }
+
+    /// The finger's place in the world (m), from points.
+    fn world(&self, e: &PointerEvent) -> [f32; 2] {
+        self.view()
+            .world([(e.x * self.ppp) as f32, (e.y * self.ppp) as f32])
+    }
+
+    /// One frame of the world: everything moves on by a 24th of a second, as the figures were moved between
+    /// exposures.
+    fn frame(&mut self) {
+        let dt = (1.0 / FPS) as f32;
+        self.hunters.threats(&mut self.threats, self.ball.0);
+        self.shoal.step(dt, &self.threats, self.ball.0);
+        if self.frames.is_multiple_of(3) {
+            self.ball = self.shoal.ball(Some(self.ball.0));
+        }
+        self.hunters.step(dt, &mut self.shoal, self.ball);
+        let edge = shoal::W - WIDTH_M * 0.5;
+        let want = self.ball.0[0].clamp(-edge, edge);
+        self.pan += (want - self.pan) * (1.0 - (-dt / 3.0).exp());
+        self.frames += 1;
+        self.exposed = false;
+    }
+
+    fn uniform(&self) -> table::Uniform {
+        let v = self.view();
+        let mut u = table::Uniform {
+            screen: [
+                self.size[0] as f32,
+                self.size[1] as f32,
+                self.ppp as f32,
+                (self.frames as f64 / FPS % 3600.0) as f32,
+            ],
+            view: [
+                v.origin[0],
+                v.origin[1],
+                v.scale,
+                (self.frames % 4096) as f32,
+            ],
+            tint: TINT,
+            tone: TONE,
+            ..Default::default()
+        };
+        // the lamp's flicker from exposure to exposure, and the sand drifting
+        let f = ((self.frames as f32 * 12.9898).sin() * 43758.545).fract();
+        let flicker = if self.reduce_motion {
+            1.0
+        } else {
+            0.985 + 0.03 * f
+        };
+        u.look = [flicker, self.frames as f32 / FPS as f32 * 0.6, 0.0, 0.0];
+        table::pieces_into(&mut u, &self.pieces);
+        u
+    }
+
+    fn lay(&self) -> Vec<figures::Laid> {
+        let v = self.view();
+        let mut l = Laying {
+            pieces: &self.pieces,
+            out: Vec::with_capacity(FISH * 2 + FAR * 2 + 200),
+        };
+        let t = (self.frames as f64 / FPS) as f32;
+        self.far.lay(&mut l, &v, t);
+        pose::shark(&mut l, &v, &self.hunters);
+        pose::sardines(&mut l, &v, &self.shoal);
+        pose::dolphins(&mut l, &v, &self.hunters);
+        pose::gannets(&mut l, &v, &self.hunters);
+        pose::bits(&mut l, &v, &self.hunters);
+        l.out
+    }
+
+    fn after_frame(&mut self, ctx: &mut Ctx) {
+        for s in std::mem::take(&mut self.hunters.splashes) {
+            self.sound.thump(s);
+            if self.hunters.gannets.iter().any(|g| g.yours) {
+                ctx.feel(Haptic::Firm);
+            }
+        }
+        if shoal::rand(&mut self.rng) < 0.012 {
+            self.sound.whistle();
+        }
+    }
+}
+
+impl Toy for Sardines {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let pieces = Pieces::load(&ctx.assets.read("sardines-figures.json")?)?;
+        let px = decode(&ctx.assets.read("sardines-figures.png")?, 1)?;
+        let sheet = Texture::flat(&ctx.gpu, "sardines figures", &px);
+        let table = table::Table::new(&ctx.gpu, &sheet.view);
+        let at = [0.0, -6.0];
+        Ok(Sardines {
+            pieces,
+            table,
+            shoal: Shoal::new(FISH, at, SEED),
+            hunters: Hunters::new(at, 0xD01F_1105),
+            far: pose::Far::new(FAR, 0xFA4),
+            sound: sound::Sound::default(),
+            threats: Vec::new(),
+            ball: (at, 3.0),
+            pan: 0.0,
+            finger: None,
+            on: [true; 3],
+            frames: 0,
+            exposed: false,
+            warmed: 0,
+            clock: 0.0,
+            t: 0.0,
+            size: [ctx.width, ctx.height],
+            ppp: ctx.ppp,
+            reduce_motion: ctx.reduce_motion,
+            rng: 0x77,
+        })
+    }
+
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        // the sea runs ahead, so the ball is already turning and the dolphins at work on the first frame
+        let n = SLICE.min(RUN_AHEAD - self.warmed);
+        for _ in 0..n {
+            self.frame();
+            self.hunters.splashes.clear();
+        }
+        self.warmed += n;
+        self.warmed >= RUN_AHEAD
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = [ctx.width, ctx.height];
+        self.ppp = ctx.ppp;
+        self.exposed = false;
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.reduce_motion = ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        let w = self.world(&e);
+        match e.phase {
+            Phase::Down => {
+                if w[1] > 0.3 {
+                    self.finger = Some(Finger::Sky { start: w, last: w });
+                    self.hunters.hold_gannet(Some(w), [0.0, -1.0]);
+                } else {
+                    self.finger = Some(Finger::Water);
+                    self.hunters.finger_dolphin(Some(w));
+                }
+                ctx.haptic();
+            }
+            Phase::Move => match self.finger {
+                Some(Finger::Sky { start, last }) => {
+                    if w[1] <= 0.3 {
+                        // drawn down to the water: the dive goes now, along the stroke
+                        let d = [w[0] - start[0], w[1] - start[1]];
+                        self.hunters.hold_gannet(None, d);
+                        self.finger = None;
+                    } else {
+                        self.hunters.hold_gannet(Some(w), [0.0, -1.0]);
+                        self.finger = Some(Finger::Sky { start, last: w });
+                    }
+                    let _ = last;
+                }
+                Some(Finger::Water) => self.hunters.finger_dolphin(Some(w)),
+                None => {}
+            },
+            _ => match self.finger.take() {
+                Some(Finger::Sky { start, last }) => {
+                    let d = [last[0] - start[0], (last[1] - start[1]).min(-0.5)];
+                    self.hunters.hold_gannet(None, d);
+                }
+                Some(Finger::Water) => self.hunters.finger_dolphin(None),
+                None => {}
+            },
+        }
+    }
+
+    fn shaken(&mut self, ctx: &mut Ctx) {
+        self.hunters.rise();
+        ctx.feel(Haptic::Thud);
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, t: f64, _dt: f64) {
+        self.t = t;
+        // the frames due by now, a few at most (after a pause the sea does not race to catch up)
+        let step = 1.0 / FPS;
+        let mut n = 0;
+        while self.clock + step <= t && n < 3 {
+            self.frame();
+            self.after_frame(ctx);
+            self.clock += step;
+            n += 1;
+        }
+        if t - self.clock > 0.25 {
+            self.clock = t;
+        }
+        let busy = self.shoal.fish.iter().filter(|f| f.fear > 0.3).count() as f32 / FISH as f32;
+        self.sound.busy((busy * 4.0).min(1.0));
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        let size = [ctx.width, ctx.height];
+        let u = self.uniform();
+        if !self.exposed || !self.table.has_film(size) {
+            let laid = self.lay();
+            self.table.expose(&ctx.gpu, size, &u, &laid);
+            self.exposed = true;
+        }
+        self.table.print(&ctx.gpu, target, &u);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        let v = self.view();
+        let p = |w: [f32; 2]| {
+            let px = v.px(w);
+            [px[0] as f64 / self.ppp, px[1] as f64 / self.ppp]
+        };
+        let (c, r) = self.ball;
+        let sky = (self.size[1] as f32 * SURFACE_AT) / v.scale;
+        vec![
+            ("ball".into(), p(c)),
+            ("sky".into(), p([c[0] + 0.5, sky * 0.75])),
+            ("under".into(), p([c[0] - r * 0.3, c[1] - r - 2.5])),
+        ]
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        let a = self.anchors();
+        let (sky, ball) = (a[1].1, a[0].1);
+        Some(info::Demo::new(
+            "A sardine bait ball. Draw down from the sky.",
+            vec![info::Stroke::drag(0.4, 0.6, sky, [ball[0], ball[1] - 30.0])],
+        ))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "The Adventures of Prince Achmed",
+            maker: "Lotte Reiniger",
+            place: "Berlin",
+            year: 1926,
+        })
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::new(
+            &[
+                "Each winter, sardines run up South Africa's Wild Coast.",
+                "Each fish keeps off its nearest, turns with its neighbours and closes on the rest, so the ball mills. Dolphins drive it up; gannets dive in.",
+                "Draw down from the sky to dive, hold in the water to swim, shake for a shark.",
+            ],
+            "",
+        ))
+    }
+
+    fn origins(&self) -> Option<info::Rules> {
+        Some(info::Rules::new(
+            &[
+                "The three zones are Iain Couzin's model of a school (2002): keep apart, align, come together. With a narrow zone for aligning and a wide one for coming together, the school mills in a ring.",
+                "The sizes, speeds and season are from SANBI, African Birdlife and the run's observers.",
+            ],
+            "",
+        ))
+    }
+
+    fn switches(&self) -> Vec<Switch> {
+        Switch::all(&RULES, &self.on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        if let Some(o) = self.on.get_mut(i) {
+            *o = on;
+        }
+        self.shoal.keep_close = self.on[0];
+        self.hunters.together = self.on[1];
+        self.shoal.held_up = self.on[1];
+        self.hunters.diving = self.on[2];
+    }
+}
+
+toy_kit::ios_shell!(Sardines);
