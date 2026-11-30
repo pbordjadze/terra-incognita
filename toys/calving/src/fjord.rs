@@ -427,6 +427,12 @@ impl Fjord {
         let Some(&back) = self.glacier.seracs.first() else {
             return;
         };
+        // the water already crowded with ice: the serac hangs on, cracked, until some has melted
+        let fallen = self.bodies.iter().filter(|b| b.kind == Kind::Serac).count();
+        if fallen >= 4 || self.bodies.len() >= MAX_BODIES + 3 {
+            self.glacier.serac_crack = self.glacier.serac_crack.min(1.0);
+            return;
+        }
         let x0 = self.glacier.cliff;
         let top = self.surface(x0);
         let base = (top - FREEBOARD * 0.9).max(2.0);
@@ -658,4 +664,35 @@ fn slab_outline_full(
     p.push([front, bot + 140.0]);
     p.push([front + hollow, bot + 40.0]);
     p
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Fingers hammering the seracs and the front, and shakes, for a minute: the fjord never holds more
+    /// bergs than `sane` allows (so the reset never fires from crowding), and stays finite.
+    #[test]
+    fn hammering_never_crowds_the_fjord_past_sane() {
+        let mut f = Fjord::new(7);
+        let mut most = 0;
+        for k in 0..(240 * 60) {
+            if k % 12 == 0 {
+                let x = f.glacier.seracs.first().copied().unwrap_or(f.glacier.cliff) - 3.0;
+                f.hasten([x, FREEBOARD * 0.6]);
+            }
+            if k % 240 == 0 {
+                f.hasten([f.glacier.front + 30.0, -100.0]);
+                f.calve();
+            }
+            f.step(1.0 / 240.0);
+            most = most.max(f.bodies.len());
+            assert!(
+                f.sane(),
+                "not sane at step {k} with {} bergs",
+                f.bodies.len()
+            );
+        }
+        assert!(most <= MAX_BODIES + 6, "{most} bergs at once");
+    }
 }
