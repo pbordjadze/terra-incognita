@@ -24,6 +24,9 @@ pub mod stars;
 mod touch;
 pub mod town;
 
+#[cfg(test)]
+mod clock_tests;
+
 use beams::{Beam, BeamPass};
 use camera::Camera;
 use cars::Traffic;
@@ -74,6 +77,8 @@ pub struct Skyglow {
     /// the eye's adaptation luminance (cd/m²)
     adapt: f32,
     t: f64,
+    /// the shell's time at the first update: the toy's own clock starts there, at 0, on any shell
+    origin: Option<f64>,
     drift: [f32; 2],
     still: bool,
     size_pt: [f64; 2],
@@ -322,6 +327,7 @@ impl Toy for Skyglow {
             snowing: 0.0,
             adapt: 2.5e-4,
             t: 0.0,
+            origin: None,
             drift: [0.0, 0.0],
             still: ctx.reduce_motion,
             size_pt,
@@ -332,6 +338,8 @@ impl Toy for Skyglow {
             toy.update(ctx, 0.0, 1.0 / 15.0);
         }
         toy.sky.settle();
+        // the shell's first update, not the warm-up's, is the toy's time 0
+        toy.origin = None;
         // the old bare lamps: four throw their cones from the first frame, the rest start one after another, each
         // line drawing its cone
         for (k, p) in toy
@@ -373,7 +381,12 @@ impl Toy for Skyglow {
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         let dt = (dt as f32).clamp(0.0, 0.1);
-        self.t = t;
+        self.t = if t.is_finite() {
+            t - *self.origin.get_or_insert(t)
+        } else {
+            self.t + dt as f64
+        };
+        let t = self.t;
         touch::hold(self, ctx);
         self.town.step(dt, self.on[0], self.white);
         if !self.still {

@@ -18,6 +18,9 @@ pub mod sound;
 pub mod tape;
 pub mod water;
 
+#[cfg(test)]
+mod clock_tests;
+
 use cave::{dot, len, norm, sub, Camera, Hit, V3};
 use colony::{Colony, Rng, RULES};
 use dome::{Dome, Scene};
@@ -73,6 +76,8 @@ pub struct Waitomo {
     cam: Camera,
     rng: Rng,
     t: f64,
+    /// the shell's time at the first update: the toy's own clock starts there, at 0, on any shell
+    origin: Option<f64>,
     next_midge: f64,
     still: bool,
     /// the screen in points
@@ -366,6 +371,7 @@ impl Toy for Waitomo {
             cam: camera(0.0, 0.0, w, h),
             rng: Rng(SEED ^ 0xbeef),
             t: 0.0,
+            origin: None,
             next_midge: 0.8,
             still: ctx.reduce_motion,
             pts: ctx.points(),
@@ -436,7 +442,11 @@ impl Toy for Waitomo {
             0.0
         };
         let t0 = self.t;
-        self.t = if t.is_finite() { t } else { t0 + dt };
+        self.t = if t.is_finite() {
+            t - *self.origin.get_or_insert(t)
+        } else {
+            t0 + dt
+        };
         let (w, h) = Self::size(ctx);
         self.pts = ctx.points();
         let rock = if self.still { 0.0 } else { self.boat.rock };

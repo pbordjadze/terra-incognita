@@ -17,6 +17,9 @@ pub mod machine;
 pub mod optics;
 pub mod sound;
 
+#[cfg(test)]
+mod clock_tests;
+
 use air::{Air, RULES};
 use film::{Pictures, Shot, FPS};
 use fleet::{Fleet, Switched};
@@ -54,6 +57,8 @@ pub struct LightPillars {
     sound: Sound,
     fingers: Vec<Finger>,
     t: f64,
+    /// the shell's time at the first update: the toy's own clock starts there, at 0, on any shell
+    origin: Option<f64>,
     /// the film frame the air last flashed for
     frame: i64,
     seed: u32,
@@ -216,6 +221,7 @@ impl Toy for LightPillars {
             sound: Sound::default(),
             fingers: Vec::new(),
             t: 0.0,
+            origin: None,
             frame: -1,
             seed: 0x0B0A_7123,
             machine: Machine::default(),
@@ -288,6 +294,11 @@ impl Toy for LightPillars {
             dt.clamp(0.0, 0.1) as f32
         } else {
             0.0
+        };
+        let t = if t.is_finite() {
+            t - *self.origin.get_or_insert(t)
+        } else {
+            self.t + dt as f64
         };
         self.t = t;
         self.fleet.step(t, dt);

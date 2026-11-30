@@ -23,6 +23,9 @@ pub mod moss;
 pub mod piano;
 pub mod sound;
 pub mod water;
+
+#[cfg(test)]
+mod clock_tests;
 pub mod world;
 
 use bear::State;
@@ -74,6 +77,8 @@ pub struct WaterBears {
     size: [f32; 2],
     size_pt: [f64; 2],
     t: f64,
+    /// the shell's time at the first update: the toy's own clock starts there, at 0, on any shell
+    origin: Option<f64>,
     still: bool,
     salt: u32,
 }
@@ -256,6 +261,7 @@ impl Toy for WaterBears {
             size,
             size_pt,
             t: 0.0,
+            origin: None,
             still: ctx.reduce_motion,
             salt: 0,
         })
@@ -362,7 +368,7 @@ impl Toy for WaterBears {
             0.0
         };
         if t.is_finite() {
-            self.t = t;
+            self.t = t - *self.origin.get_or_insert(t);
         }
         // a held finger is the sun too
         let now = self.t;
