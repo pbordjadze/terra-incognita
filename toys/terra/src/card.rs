@@ -55,6 +55,7 @@ pub fn focus(id: &str) -> [f64; 2] {
         "frost" => [0.5, 0.78],
         "murmuration" => [0.55, 0.36],
         "fireflies" => [0.5, 0.5],
+        "strokkur" => [0.5, 0.66],
         _ => [0.5, 0.5],
     }
 }
