@@ -362,7 +362,7 @@ impl<T: Toy> Monkey<T> {
     pub(super) fn frame_controls(&mut self, dt: f64) {
         use crate::chrome::In;
         let r = &mut self.frame_rng;
-        if !r.every(0.4, dt) {
+        if !r.every(0.12, dt) {
             return;
         }
         let (t, k, on) = (self.t, r.below(10), r.f() < 0.5);
