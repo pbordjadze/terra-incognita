@@ -1,0 +1,25 @@
+[package]
+name = "singingice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Singing Ice (a working title): the black ice of Lake Baikal in March, singing as it cracks, on a Marey fixed plate."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "singingice-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

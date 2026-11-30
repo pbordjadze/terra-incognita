@@ -1,0 +1,97 @@
+{
+ "_": "First sight: a stone already skipping in close over Baikal's black ice and a crack running across the view; then taps throw stones near and far that skip and slide away singing, a finger held and dragged walks you across the ice (a fan of lines), held still it cracks under you; the plate is changed when full.",
+ "seconds": 24,
+ "fps": 30,
+ "events": [
+  {
+   "t": 5.0,
+   "tap": [
+    110,
+    650
+   ]
+  },
+  {
+   "t": 8.0,
+   "tap": [
+    290,
+    470
+   ]
+  },
+  {
+   "t": 11.0,
+   "down": [
+    70,
+    640
+   ],
+   "id": 1
+  },
+  {
+   "t": 11.6,
+   "move": [
+    150,
+    620
+   ],
+   "id": 1
+  },
+  {
+   "t": 12.4,
+   "move": [
+    240,
+    600
+   ],
+   "id": 1
+  },
+  {
+   "t": 13.2,
+   "move": [
+    300,
+    590
+   ],
+   "id": 1
+  },
+  {
+   "t": 19.5,
+   "up": [
+    300,
+    590
+   ],
+   "id": 1
+  }
+ ],
+ "shots": [
+  {
+   "t": 1.0,
+   "name": "first"
+  },
+  {
+   "t": 3.0,
+   "name": "crack"
+  },
+  {
+   "t": 7.0,
+   "name": "stone"
+  },
+  {
+   "t": 10.5,
+   "name": "stones"
+  },
+  {
+   "t": 14.5,
+   "name": "walked"
+  },
+  {
+   "t": 18.0,
+   "name": "cracked"
+  },
+  {
+   "t": 23.5,
+   "name": "late"
+  }
+ ],
+ "audio": true,
+ "film": {
+  "from": 0,
+  "to": 24,
+  "every": 0.0333
+ }
+}
