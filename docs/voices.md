@@ -23,8 +23,16 @@ the mod wheel as one scale on every modulator, and stereo placement (as on a mix
 instrument's own outputs are not described in the sources). Its converter and exact sample rate are
 not modelled.
 
+### The optical track and what was drawn or swung onto it (`toy_kit::voice::optical`)
+
+A film's sound read as light beside its picture, mono: `Track` (its highs cut off and the grain's
+hiss: both our reading, not measured from a print), `Pendulum` (a damped tone that a push sets
+swinging: the Whitneys' instrument, whose mechanism the sources do not detail) and `Drawn` (one cycle
+drawn by hand, read without smoothing: cards and ornaments).
+
 ## The toys
 
 | Toy | Style | The style's sound | Voice |
 | --- | --- | --- | --- |
 | Murmuration | Kawaguchi, Growth (1983) | silent ("Color/Silent", SIGGRAPH archive) | its year's instrument: six-operator FM |
+| Throats | Whitney, Permutations (1968) | optical sound, a musician (Balachandra), instrument unknown | the Whitneys' pendulum sound (1943–44), on `voice::optical` |
