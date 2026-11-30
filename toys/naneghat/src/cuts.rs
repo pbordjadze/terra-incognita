@@ -171,6 +171,9 @@ pub fn outline(
         .map(|i| {
             let a = i as f32 / n as f32 * std::f32::consts::TAU;
             let (ca, sa) = (a.cos(), a.sin());
+            if rough == 0.0 {
+                return [c[0] + ca * r * sx, c[1] + sa * r * sy];
+            }
             let m = 1.0
                 + rough
                     * ((noise(ca * 1.6 + seed, sa * 1.6) - 0.5) * 1.1

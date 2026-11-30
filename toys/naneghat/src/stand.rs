@@ -198,7 +198,7 @@ fn ridges(c: &mut Cuts, v: &View) {
 }
 
 /// Glass 2: the scarp, the plateau, its stream, its moss.
-fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32) {
+fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
     // the plateau, seen from where one stands on it: wet ground going away to its edge
     let top: Vec<[f32; 2]> = (0..=40)
         .map(|i| {
@@ -296,7 +296,7 @@ fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32) {
         let tall = (0.9 + 0.8 * noise(i as f32, 5.0)) * v.s;
         let foot = v.at(2, [x, air::plateau(x)]);
         for j in 0..5 {
-            let lean = (j as f32 - 2.0) * 0.12 + 0.05 * (t * 4.0 + i as f32).sin();
+            let lean = (j as f32 - 2.0) * 0.12 + 0.3 * gust - 0.15 + 0.06 * gust * (t * 4.0 + i as f32).sin();
             let h = tall * (0.7 + 0.3 * noise(j as f32 * 2.0, i as f32));
             let line = [
                 foot,
@@ -417,7 +417,7 @@ fn spray(c: &mut Cuts, v: &View, water: &Water) {
         };
         let a = a * fade(q.age);
         let look = Look::new([1.0, 1.0, 1.0, a], r, SPRAY, 0.0);
-        let rim = outline(p, r, 1.0, 1.0, 0.0, 0.0, 10);
+        let rim = outline(p, r, 1.0, 1.0, 0.0, 0.0, 7);
         c.blob(p, &rim, &look);
     }
 }
@@ -439,7 +439,7 @@ fn near(c: &mut Cuts, v: &View, water: &Water, gust: f32, frame: u32, t: f32) {
             let len = tall * v.h * (0.55 + 0.45 * noise(fi * 1.7, 6.0));
             let fan = (b as f32 / 10.0 - 0.55) * 0.9;
             // the gust lays it over toward the plateau, and it shivers
-            let lean = fan + 0.3 * gust + 0.08 * gust * (t * 6.0 + fi * 1.9).sin();
+            let lean = fan + 0.55 * gust - 0.2 + 0.1 * gust * (t * 6.0 + fi * 1.9).sin();
             let mut line = Vec::with_capacity(7);
             let mut w = Vec::with_capacity(7);
             for j in 0..7 {
@@ -499,7 +499,7 @@ pub fn lay(
     sky.clouds(c, v, frame);
     paper[2] = a..mark(c);
     let a = mark(c);
-    scarp(c, v, frame, t);
+    scarp(c, v, frame, t, gust);
     flecks(c, v, water, frame);
     pieces[2] = a..mark(c);
     // the spray under glass 3

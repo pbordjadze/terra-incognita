@@ -249,7 +249,7 @@ impl Synth for Ans {
             let (mut l, mut rr) = (0.0f32, 0.0f32);
             // the updraft's band
             let centre = step_of(band_hz(self.gust));
-            let band_amp = 0.05 * self.gust.powf(1.4).min(2.5) * up_level;
+            let band_amp = 0.075 * self.gust.powf(1.4).min(2.5) * up_level;
             for i in 0..BAND {
                 let line = &mut self.band[i];
                 line.amp = line.amp * k_line + line.want * (1.0 - k_line);
@@ -262,7 +262,7 @@ impl Synth for Ans {
                 rr += v * (0.4 + pan * 0.6);
             }
             // the spray aloft, thin and high
-            let hi_amp = 0.022 * self.aloft;
+            let hi_amp = 0.05 * self.aloft;
             let hroot = step_of(1800.0);
             for i in 0..HIGH {
                 let line = &mut self.high[i];
@@ -331,7 +331,7 @@ impl Synth for Ans {
             rr += self.hiss[1] * 0.006 + hum;
             // a gentle fade in at the start, and a soft limit
             self.level = (self.level + 1.0 / (0.6 * r)).min(1.0);
-            let (l, rr) = ((l * self.level).tanh(), (rr * self.level).tanh());
+            let (l, rr) = ((l * self.level * 1.4).tanh(), (rr * self.level * 1.4).tanh());
             let i = f * ch;
             out[i] = l;
             if ch > 1 {

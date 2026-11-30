@@ -170,7 +170,7 @@ impl Gusts {
         };
         // the strength follows in a fraction of a second, not at once
         let want = self.base * g;
-        self.now += (want - self.now) * (dt / 0.35).min(1.0);
+        self.now += (want - self.now) * (dt / 0.2).min(1.0);
     }
 }
 

@@ -69,6 +69,8 @@ pub struct Naneghat {
     t: f64,
     owed: f32,
     drawing: i64,
+    /// The drawing laid out and not yet shot.
+    pending: Option<(stand::Laid, [VeilU; PLANES])>,
     px: [u32; 2],
     ppp: f64,
     reduce_motion: bool,
@@ -87,18 +89,27 @@ impl Naneghat {
         self.t += dt as f64;
     }
 
+    /// The time of the drawing being made (its number over the drawings a second), so what the hand moves by
+    /// time comes out the same whenever within its twelfth of a second the drawing is shot.
+    fn drawn_at(&self) -> f32 {
+        (self.drawing.max(0) as f64 / DRAWINGS) as f32
+    }
+
     fn view(&self) -> View {
         let cam = if self.reduce_motion {
             0.0
         } else {
-            (self.t as f32 * 0.07).sin() * 9.0 * self.ppp as f32
+            (self.drawn_at() * 0.07).sin() * 9.0 * self.ppp as f32
         };
         View::new(self.px[0] as f32, self.px[1] as f32, self.ppp as f32, cam)
     }
 
-    fn shoot(&mut self, ctx: &mut Ctx, frame: u32) {
+    /// Lays out the drawing due now (on the CPU, as the sim stands at its twelfth of a second), to be shot
+    /// at the next draw.
+    fn lay(&mut self) {
+        let frame = self.drawing.max(0) as u32;
         let v = self.view();
-        let t = self.t as f32;
+        let t = self.drawn_at();
         let laid = stand::lay(
             &mut self.cuts,
             &v,
@@ -108,8 +119,6 @@ impl Naneghat {
             frame,
             t,
         );
-        self.pass
-            .upload(&ctx.gpu, &self.cuts.v, self.px, frame as f32);
         let drift = |k: f32| [t * 14.0 * k * v.k, 0.0];
         let veil = std::array::from_fn::<VeilU, PLANES, _>(|p| VeilU {
             size: [v.w, v.h],
@@ -123,15 +132,19 @@ impl Naneghat {
             ppp: v.k,
             _p: 0.0,
         });
+        self.pending = Some((laid, veil));
+    }
+
+    fn shoot(&mut self, ctx: &mut Ctx) {
+        let Some((laid, veil)) = self.pending.take() else {
+            return;
+        };
+        let frame = self.drawing.max(0) as u32;
+        self.pass
+            .upload(&ctx.gpu, &self.cuts.v, self.px, frame as f32);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.glass.shoot(
-            &ctx.gpu,
-            &mut enc,
-            &self.pass,
-            &veil,
-            &laid.paper,
-            &laid.pieces,
-        );
+        self.glass
+            .shoot(&ctx.gpu, &mut enc, &self.pass, &veil, &laid.paper, &laid.pieces);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 }
@@ -153,6 +166,7 @@ impl Toy for Naneghat {
             t: 0.0,
             owed: 0.0,
             drawing: -1,
+            pending: None,
             px,
             ppp: ctx.ppp,
             reduce_motion: ctx.reduce_motion,
@@ -241,6 +255,11 @@ impl Toy for Naneghat {
             n += 1;
         }
         self.owed = self.owed.min(STEP);
+        let d = (self.t * DRAWINGS).floor() as i64;
+        if d != self.drawing {
+            self.drawing = d;
+            self.lay();
+        }
         let aloft = (self.water.aloft() / 6000.0).min(1.5);
         self.sound.set(sound::Mix {
             gust: self.gusts.now,
@@ -255,11 +274,10 @@ impl Toy for Naneghat {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        let d = (self.t * DRAWINGS).floor() as i64;
-        if d != self.drawing || !self.glass.made {
-            self.drawing = d;
-            self.shoot(ctx, d.max(0) as u32);
+        if self.pending.is_none() && !self.glass.made {
+            self.lay();
         }
+        self.shoot(ctx);
         let frame = (self.t * PROJECTOR).floor() as u32;
         let mut r = air::Rng(frame.wrapping_mul(0x2c1b_3c6d) | 1);
         r.next();
