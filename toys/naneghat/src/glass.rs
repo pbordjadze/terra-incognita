@@ -41,11 +41,13 @@ pub struct FilmU {
 }
 
 struct Targets {
-    acc: [wgpu::TextureView; 2],
+    /// The frame being shot: each plane is laid over what the planes under it left (the veil blends onto it).
+    acc: wgpu::TextureView,
+    /// Half the frame's size: the frame blurred one way (0), then the other (1); once the blur is done, 0
+    /// takes the paper's mask (both in the mask's format, a plain 8-bit one like the frame's).
     half: [wgpu::TextureView; 2],
-    mask: wgpu::TextureView,
     veil: Vec<wgpu::BindGroup>,
-    blur_h: [wgpu::BindGroup; 2],
+    blur_h: wgpu::BindGroup,
     blur_v: wgpu::BindGroup,
     film: wgpu::BindGroup,
     size: [u32; 2],
@@ -61,10 +63,22 @@ pub struct Glass {
     blur_u: [wgpu::Buffer; 2],
     film_u: wgpu::Buffer,
     sampler: wgpu::Sampler,
-    t: Targets,
+    /// The frame-sized targets: none only while a resize lets the old ones go before making the new.
+    t: Option<Targets>,
     /// Whether a picture has been made since the targets were (re)made.
     pub made: bool,
 }
+
+/// The veil's blend: the frame under the paper, seen through it (the fragment's alpha says how much of it
+/// shows), with what the paper itself adds.
+const SEEN: wgpu::BlendState = wgpu::BlendState {
+    color: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::SrcAlpha,
+        operation: wgpu::BlendOperation::Add,
+    },
+    alpha: wgpu::BlendComponent::REPLACE,
+};
 
 fn tex(gpu: &Gpu, label: &str, size: [u32; 2], format: wgpu::TextureFormat) -> wgpu::TextureView {
     gpu.texture(&wgpu::TextureDescriptor {
@@ -93,7 +107,8 @@ fn ubuf(gpu: &Gpu, size: u64) -> wgpu::Buffer {
     })
 }
 
-fn layout(gpu: &Gpu, textures: u32) -> wgpu::BindGroupLayout {
+/// A layout of the uniform, the sampler and `textures` textures from binding `first` on (glass.wgsl's numbers).
+fn layout(gpu: &Gpu, first: u32, textures: u32) -> wgpu::BindGroupLayout {
     let mut entries = vec![
         wgpu::BindGroupLayoutEntry {
             binding: 0,
@@ -114,7 +129,7 @@ fn layout(gpu: &Gpu, textures: u32) -> wgpu::BindGroupLayout {
     ];
     for k in 0..textures {
         entries.push(wgpu::BindGroupLayoutEntry {
-            binding: 2 + k,
+            binding: first + k,
             visibility: wgpu::ShaderStages::FRAGMENT,
             ty: wgpu::BindingType::Texture {
                 sample_type: wgpu::TextureSampleType::Float { filterable: true },
@@ -136,6 +151,7 @@ fn group(
     bgl: &wgpu::BindGroupLayout,
     u: &wgpu::Buffer,
     s: &wgpu::Sampler,
+    first: u32,
     views: &[&wgpu::TextureView],
 ) -> wgpu::BindGroup {
     let mut entries = vec![
@@ -150,7 +166,7 @@ fn group(
     ];
     for (k, v) in views.iter().enumerate() {
         entries.push(wgpu::BindGroupEntry {
-            binding: 2 + k as u32,
+            binding: first + k as u32,
             resource: wgpu::BindingResource::TextureView(v),
         });
     }
@@ -167,6 +183,8 @@ fn pipeline(
     src: &str,
     entry: &str,
     bgl: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+    blend: Option<wgpu::BlendState>,
 ) -> wgpu::RenderPipeline {
     let shader = gpu.shader(label, src);
     let layout = gpu
@@ -193,8 +211,8 @@ fn pipeline(
                 module: &shader,
                 entry_point: Some(entry),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: gpu.format,
-                    blend: None,
+                    format,
+                    blend,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
@@ -207,6 +225,7 @@ fn pipeline(
 fn pass<'a>(
     enc: &'a mut wgpu::CommandEncoder,
     view: &'a wgpu::TextureView,
+    clear: bool,
 ) -> wgpu::RenderPass<'a> {
     enc.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("naneghat glass"),
@@ -215,7 +234,11 @@ fn pass<'a>(
             resolve_target: None,
             depth_slice: None,
             ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                load: if clear {
+                    wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                } else {
+                    wgpu::LoadOp::Load
+                },
                 store: wgpu::StoreOp::Store,
             },
         })],
@@ -229,8 +252,10 @@ fn pass<'a>(
 impl Glass {
     pub fn new(gpu: &Gpu, size: [u32; 2]) -> Glass {
         let src = include_str!("glass.wgsl");
-        let veil_bgl = layout(gpu, 3);
-        let blur_bgl = layout(gpu, 1);
+        // the veil reads the blurred frame and the paper (glass.wgsl's bindings 3 and 4), not the frame it
+        // is laid onto: that it reads through the blend, so one frame-sized target serves every plane
+        let veil_bgl = layout(gpu, 3, 2);
+        let blur_bgl = layout(gpu, 2, 1);
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("naneghat glass"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -258,16 +283,40 @@ impl Glass {
             gpu, size, &veil_bgl, &blur_bgl, &veil_u, &blur_u, &film_u, &sampler,
         );
         Glass {
-            veil_pipe: pipeline(gpu, "naneghat veil", src, "fs_veil", &veil_bgl),
-            blur_pipe: pipeline(gpu, "naneghat blur", src, "fs_blur", &blur_bgl),
-            film_pipe: pipeline(gpu, "naneghat film", src, "fs_film", &blur_bgl),
+            veil_pipe: pipeline(
+                gpu,
+                "naneghat veil",
+                src,
+                "fs_veil",
+                &veil_bgl,
+                gpu.format,
+                Some(SEEN),
+            ),
+            blur_pipe: pipeline(
+                gpu,
+                "naneghat blur",
+                src,
+                "fs_blur",
+                &blur_bgl,
+                MASK_FORMAT,
+                None,
+            ),
+            film_pipe: pipeline(
+                gpu,
+                "naneghat film",
+                src,
+                "fs_film",
+                &blur_bgl,
+                gpu.format,
+                None,
+            ),
             veil_bgl,
             blur_bgl,
             veil_u,
             blur_u,
             film_u,
             sampler,
-            t,
+            t: Some(t),
             made: false,
         }
     }
@@ -284,37 +333,20 @@ impl Glass {
         s: &wgpu::Sampler,
     ) -> Targets {
         let half_size = [size[0].div_ceil(2), size[1].div_ceil(2)];
-        let acc = [
-            tex(gpu, "naneghat frame a", size, gpu.format),
-            tex(gpu, "naneghat frame b", size, gpu.format),
-        ];
+        let acc = tex(gpu, "naneghat frame", size, gpu.format);
         let half = [
-            tex(gpu, "naneghat blur a", half_size, gpu.format),
-            tex(gpu, "naneghat blur b", half_size, gpu.format),
+            tex(gpu, "naneghat blur a, then paper", half_size, MASK_FORMAT),
+            tex(gpu, "naneghat blur b", half_size, MASK_FORMAT),
         ];
-        let mask = tex(gpu, "naneghat paper", half_size, MASK_FORMAT);
-        // plane p reads the frame the plane under it left: p = 1 reads a, 2 reads b, 3 reads a (0 reads none)
         let veil = (0..PLANES)
-            .map(|p| {
-                group(
-                    gpu,
-                    veil_bgl,
-                    &veil_u[p],
-                    s,
-                    &[&acc[(p + 1) % 2], &half[1], &mask],
-                )
-            })
+            .map(|p| group(gpu, veil_bgl, &veil_u[p], s, 3, &[&half[1], &half[0]]))
             .collect();
-        let blur_h = [
-            group(gpu, blur_bgl, &blur_u[0], s, &[&acc[0]]),
-            group(gpu, blur_bgl, &blur_u[0], s, &[&acc[1]]),
-        ];
-        let blur_v = group(gpu, blur_bgl, &blur_u[1], s, &[&half[0]]);
-        let film = group(gpu, blur_bgl, film_u, s, &[&acc[(PLANES - 1) % 2]]);
+        let blur_h = group(gpu, blur_bgl, &blur_u[0], s, 2, &[&acc]);
+        let blur_v = group(gpu, blur_bgl, &blur_u[1], s, 2, &[&half[0]]);
+        let film = group(gpu, blur_bgl, film_u, s, 2, &[&acc]);
         Targets {
             acc,
             half,
-            mask,
             veil,
             blur_h,
             blur_v,
@@ -324,10 +356,16 @@ impl Glass {
     }
 
     pub fn resize(&mut self, gpu: &Gpu, size: [u32; 2]) {
-        if size == self.t.size {
+        if self.t.as_ref().is_some_and(|t| t.size == size) {
             return;
         }
-        self.t = Self::targets(
+        // The old targets go first, and their memory is given back before the new are made (wgpu frees a
+        // texture only once the GPU is done with the frames that used it): at a turn of the phone the stand
+        // holds one set of frame-sized textures, not two. wgpu's memory pool keeps every page it has once
+        // touched, so the most the stand ever holds at once is what the process keeps.
+        self.t = None;
+        toy_kit::gpu::textures::settle(gpu);
+        self.t = Some(Self::targets(
             gpu,
             size,
             &self.veil_bgl,
@@ -336,7 +374,7 @@ impl Glass {
             &self.blur_u,
             &self.film_u,
             &self.sampler,
-        );
+        ));
         self.made = false;
     }
 
@@ -351,32 +389,40 @@ impl Glass {
         paper: &[std::ops::Range<u32>; PLANES],
         pieces: &[std::ops::Range<u32>; PLANES],
     ) {
+        let Some(t) = &self.t else {
+            return;
+        };
         for p in 0..PLANES {
             gpu.queue
                 .write_buffer(&self.veil_u[p], 0, bytemuck::bytes_of(&veil[p]));
         }
         for p in 0..PLANES {
-            let out = p % 2;
             if p > 0 {
-                cuts.draw(enc, &self.t.mask, paper[p].clone(), true, true);
                 {
-                    let mut r = pass(enc, &self.t.half[0]);
+                    let mut r = pass(enc, &t.half[0], true);
                     r.set_pipeline(&self.blur_pipe);
-                    r.set_bind_group(0, &self.t.blur_h[(p + 1) % 2], &[]);
+                    r.set_bind_group(0, &t.blur_h, &[]);
                     r.draw(0..3, 0..1);
                 }
-                let mut r = pass(enc, &self.t.half[1]);
-                r.set_pipeline(&self.blur_pipe);
-                r.set_bind_group(0, &self.t.blur_v, &[]);
-                r.draw(0..3, 0..1);
+                {
+                    let mut r = pass(enc, &t.half[1], true);
+                    r.set_pipeline(&self.blur_pipe);
+                    r.set_bind_group(0, &t.blur_v, &[]);
+                    r.draw(0..3, 0..1);
+                }
+                // the blur done, its first half-size target takes the paper under this plane
+                cuts.draw(enc, &t.half[0], paper[p].clone(), true, true, false);
             }
             {
-                let mut r = pass(enc, &self.t.acc[out]);
+                // the sky (plane 0) is painted fresh; every plane above is laid over what is there
+                let mut r = pass(enc, &t.acc, p == 0);
                 r.set_pipeline(&self.veil_pipe);
-                r.set_bind_group(0, &self.t.veil[p], &[]);
+                r.set_bind_group(0, &t.veil[p], &[]);
                 r.draw(0..3, 0..1);
             }
-            cuts.draw(enc, &self.t.acc[out], pieces[p].clone(), false, false);
+            // the front glass's pieces cast their shadows onto the glass beneath (stand.rs `lay`)
+            let shadowed = p == PLANES - 1;
+            cuts.draw(enc, &t.acc, pieces[p].clone(), false, false, shadowed);
         }
         self.made = true;
     }
@@ -389,11 +435,14 @@ impl Glass {
         target: &wgpu::TextureView,
         u: &FilmU,
     ) {
+        let Some(t) = &self.t else {
+            return;
+        };
         gpu.queue
             .write_buffer(&self.film_u, 0, bytemuck::bytes_of(u));
-        let mut r = pass(enc, target);
+        let mut r = pass(enc, target, true);
         r.set_pipeline(&self.film_pipe);
-        r.set_bind_group(0, &self.t.film, &[]);
+        r.set_bind_group(0, &t.film, &[]);
         r.draw(0..3, 0..1);
     }
 }

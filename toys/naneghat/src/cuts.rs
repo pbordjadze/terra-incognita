@@ -27,6 +27,17 @@ pub struct Vert {
 /// A strip's last cross-section, as `strip` carries it on: its left edge, centre, right edge, half-width.
 type Edge = ([f32; 2], [f32; 2], [f32; 2], f32);
 
+/// The shadows a glass's pieces cast onto the glass beneath, from the lamp above: each piece again, moved
+/// `off` (px), black `a` as dark as the piece is opaque, its edge softened to at least `soft` (px), as matte
+/// card. They are drawn first, under the pieces, by the vertex shader from the pieces' own vertices (a second
+/// instance of the same range; cuts.wgsl), so the pieces are laid out and uploaded once, not twice.
+#[derive(Clone, Copy, Default)]
+pub struct Shadow {
+    pub off: [f32; 2],
+    pub a: f32,
+    pub soft: f32,
+}
+
 /// A list of triangles being laid out.
 #[derive(Default)]
 pub struct Cuts {
@@ -130,21 +141,6 @@ impl Cuts {
         }
     }
 
-    /// Shadows of the pieces laid since vertex `from`, cast `off` (px) onto the glass beneath, `a` as dark as
-    /// black at full, their edges softened by `soft` (px): drawn first, under the pieces.
-    pub fn shadows(&mut self, from: usize, off: [f32; 2], a: f32, soft: f32) {
-        let n = self.v.len() - from;
-        for i in from..from + n {
-            let mut s = self.v[i];
-            s.pos = [s.pos[0] + off[0], s.pos[1] + off[1]];
-            s.col = [0.0, 0.0, 0.0, s.col[3] * a];
-            s.ext[1] = s.ext[1].max(soft);
-            s.ext[2] = CARD;
-            self.v.push(s);
-        }
-        self.v[from..].rotate_right(n);
-    }
-
     /// A strip along a centreline, `w` its half-width at each point (a blade of grass, a jet of water).
     pub fn strip(&mut self, line: &[[f32; 2]], w: &[f32], k: &Look) {
         let n = line.len();
@@ -219,7 +215,7 @@ impl CutPass {
         let shader = gpu.shader("naneghat cuts", include_str!("cuts.wgsl"));
         let uniform = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("naneghat cuts"),
-            size: 16,
+            size: 32,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -317,13 +313,16 @@ impl CutPass {
         })
     }
 
-    /// Uploads a film frame's pieces (at most the buffer's bounded size: the rest are dropped) and the
-    /// screen's size and the frame's number.
-    pub fn upload(&mut self, gpu: &Gpu, v: &[Vert], size: [u32; 2], frame: f32) {
-        // grows to fit, within a bound; past it the last pieces are left off this frame
+    /// Uploads a film frame's pieces (at most the buffer's bounded size: the rest are dropped), the screen's
+    /// size and the frame's number, and the shadow that `draw` casts when asked.
+    pub fn upload(&mut self, gpu: &Gpu, v: &[Vert], size: [u32; 2], frame: f32, shadow: Shadow) {
+        // grows to fit, within a bound; past it the last pieces are left off this frame. It grows by a quarter
+        // more than the frame needs, not to the next power of two: a full fall of water is about 130 000
+        // vertices, and doubling to 262 144 kept twice the memory it uses (and the GPU's memory is the
+        // process's own on a shared-memory phone)
         const MOST: usize = 1 << 18;
         if v.len() > self.cap && self.cap < MOST {
-            self.cap = v.len().next_power_of_two().min(MOST);
+            self.cap = (v.len() + v.len() / 4).next_multiple_of(4096).min(MOST);
             self.buf = Self::make(gpu, self.cap);
         }
         let n = v.len().min(self.cap);
@@ -332,11 +331,21 @@ impl CutPass {
         gpu.queue.write_buffer(
             &self.uniform,
             0,
-            bytemuck::cast_slice(&[size[0] as f32, size[1] as f32, frame, 0.0]),
+            bytemuck::cast_slice(&[
+                size[0] as f32,
+                size[1] as f32,
+                frame,
+                0.0,
+                shadow.off[0],
+                shadow.off[1],
+                shadow.a,
+                shadow.soft,
+            ]),
         );
     }
 
-    /// Draws vertices `r` (a range in the uploaded list) into `target`, over it or (for a mask) added.
+    /// Draws vertices `r` (a range in the uploaded list) into `target`, over it or (for a mask) added, and
+    /// first, if `shadowed`, their shadows (the uploaded `Shadow`).
     pub fn draw(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -344,6 +353,7 @@ impl CutPass {
         r: std::ops::Range<u32>,
         mask: bool,
         clear: bool,
+        shadowed: bool,
     ) {
         let r = r.start.min(self.cap as u32)..r.end.min(self.cap as u32);
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -372,6 +382,7 @@ impl CutPass {
         pass.set_pipeline(if mask { &self.add } else { &self.over });
         pass.set_bind_group(0, &self.bind, &[]);
         pass.set_vertex_buffer(0, self.buf.slice(..));
-        pass.draw(r, 0..1);
+        // instance 0 is the shadows, 1 the pieces: all of one instance is drawn before the next
+        pass.draw(r, if shadowed { 0..2 } else { 1..2 });
     }
 }

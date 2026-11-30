@@ -14,7 +14,7 @@
 //! creeps on its tripod, and each glass slides by its own share of that (the parallax a multiplane is for).
 
 use crate::air::{noise, Rng};
-use crate::cuts::{outline, Cuts, Look, CARD, CEL, GOUACHE, SPRAY};
+use crate::cuts::{outline, Cuts, Look, Shadow, CARD, CEL, GOUACHE, SPRAY};
 use crate::water::Water;
 use crate::weather::Sky;
 
@@ -69,10 +69,11 @@ impl View {
     }
 }
 
-/// What a drawing's pieces are, by range in the laid-out list.
+/// What a drawing's pieces are, by range in the laid-out list, and the shadows the front glass's cast.
 pub struct Laid {
     pub paper: [std::ops::Range<u32>; 4],
     pub pieces: [std::ops::Range<u32>; 4],
+    pub shadow: Shadow,
 }
 
 /// The hand's error, the same piece the same way within one drawing: up to `amt` px either way.
@@ -368,10 +369,18 @@ pub fn lay(
     crate::scarp::tongue(c, v, water, gust, frame);
     flecks(c, v, water, frame);
     near(c, v, water, gust, frame, t);
-    // the front glass's pieces cast their shadows down onto the glass beneath, from the lamp above
-    c.shadows(a as usize, [0.9 * v.k, 3.5 * v.k], 0.3, 6.0 * v.k);
     pieces[3] = a..mark(c);
-    Laid { paper, pieces }
+    // the front glass's pieces cast their shadows down onto the glass beneath, from the lamp above
+    let shadow = Shadow {
+        off: [0.9 * v.k, 3.5 * v.k],
+        a: 0.3,
+        soft: 6.0 * v.k,
+    };
+    Laid {
+        paper,
+        pieces,
+        shadow,
+    }
 }
 
 /// 0 below `a`, 1 above `b`, smooth between.

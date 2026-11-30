@@ -1,15 +1,24 @@
 // The stand's cut-outs (cuts.rs): matte card, painted cel, white gouache on cel, and, into a sheet's mask,
 // tracing paper and the water's spray. A piece's texture is its own (uv), so it travels with it.
-struct U { size: vec2<f32>, frame: f32, _p: f32 };
+// shadow: the shadows' offset (px), darkness and least edge softness (px), cast by instance 0 (cuts.rs `Shadow`)
+struct U { size: vec2<f32>, frame: f32, _p: f32, shadow: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
 
 struct VI { @location(0) pos: vec2<f32>, @location(1) uv: vec2<f32>, @location(2) col: vec4<f32>, @location(3) ext: vec4<f32> };
 struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32>, @location(1) col: vec4<f32>, @location(2) ext: vec4<f32> };
 
-@vertex fn vs_main(v: VI) -> VO {
+@vertex fn vs_main(v: VI, @builtin(instance_index) inst: u32) -> VO {
   var o: VO;
-  o.pos = vec4<f32>(v.pos.x / u.size.x * 2.0 - 1.0, 1.0 - v.pos.y / u.size.y * 2.0, 0.0, 1.0);
+  var p = v.pos;
   o.uv = v.uv; o.col = v.col; o.ext = v.ext;
+  if (inst == 0u) {
+    // the piece's shadow on the glass beneath: moved, black, softer, matte
+    p = p + u.shadow.xy;
+    o.col = vec4<f32>(0.0, 0.0, 0.0, v.col.a * u.shadow.z);
+    o.ext.y = max(v.ext.y, u.shadow.w);
+    o.ext.z = 0.0;
+  }
+  o.pos = vec4<f32>(p.x / u.size.x * 2.0 - 1.0, 1.0 - p.y / u.size.y * 2.0, 0.0, 1.0);
   return o;
 }
 

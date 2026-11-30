@@ -142,7 +142,7 @@ impl Naneghat {
         };
         let frame = self.drawing.max(0) as u32;
         self.pass
-            .upload(&ctx.gpu, &self.cuts.v, self.px, frame as f32);
+            .upload(&ctx.gpu, &self.cuts.v, self.px, frame as f32, laid.shadow);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.glass.shoot(
             &ctx.gpu,
