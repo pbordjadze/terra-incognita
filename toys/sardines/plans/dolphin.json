@@ -4,6 +4,7 @@
  "ppp": 3,
  "seconds": 9,
  "fps": 30,
+ "audio": true,
  "events": [
   { "t": 1.0, "down": "under", "id": 1 },
   { "t": 2.0, "move": "ball", "id": 1 },

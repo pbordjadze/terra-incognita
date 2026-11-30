@@ -93,4 +93,37 @@ pieces on one sheet, and `data/figures.json`, where each piece sits, its size in
   headlands on the horizon with their bush, the faint rays cut out of the paper, the flicker and the grain
   are invented in her
   spirit, not copied from a frame of her film.
-- **The sound** (a hush of sea, a thump for each gannet, a rare whistle) is made, not recorded.
+
+## The sound: a pit orchestra playing Zeller's way
+
+Attested (pages fetched November 30, 2026):
+
+- The film was silent ("stumm"), first shown "02.05.1926 Berlin: Volkbühne am Bülowplatz", with music by
+  "Wolfgang Zeller ((1926))" (DFF, https://f-films.deutsches-filminstitut.de/film/f001556.htm). Zeller was
+  "violinist and in-house composer for the Berlin Volksbühne orchestra" from 1921 to 1929
+  (https://en.wikipedia.org/wiki/Wolfgang_Zeller).
+- How it was played (San Francisco Silent Film Festival essay, https://silentfilm.org/the-adventures-of-prince-achmed-2/,
+  quoting Reiniger in *The Silent Picture*): "When for instance a procession was wanted, he composed a march,
+  we measured with stop watches and tried to move the figures according to its beat"; "Or a Glockenspiel was
+  executed to measures"; "In this period the better theatres employed an orchestra and for the more ambitious
+  films special music was composed"; "Zeller also conducted his own orchestra for the film's preview screening
+  in May 1926"; "Zeller's score had illustrated cues pasted onto it, images from the film marking when a
+  certain instrument or effect was called for"; Reiniger timed movement "to the swells of strings and
+  woodwinds". The same pasted pictures, in Reiniger's words: "so that the conductor knew where he had to place
+  his intended effects" (Animation Obsessive,
+  https://animationobsessive.substack.com/p/a-film-that-shines-after-one-hundred).
+- Not found: the orchestra's size and instruments (one French biography, not fetched, gives forty players),
+  and Zeller's keys or themes.
+
+Here (`src/sound.rs`) a small pit orchestra, synthesised, plays the bait ball live as a conductor would cue
+it, in the hall, not off a record (there was none). Drawn from the sources: strings and woodwinds as the body
+of it, a glockenspiel, effects placed at the picture's events. Invented: the instruments beyond those (cloth
+timpani, cymbal, basses, bass drum), the music itself (a slow six-eight figure going round in D Hijaz, the
+1920s stage's shorthand for the East, chosen for an Arabian Nights film, not taken from Zeller), what each
+plays: muted strings for the ball, their tremolo and brightness the shoal's fright; the flute sliding up for
+a dolphin's whistle and the clarinet running up the mode for one charging through; the timpani for each
+gannet's hit, as hard as it went in (divers hear "cannons", above), the cymbal for the reader's own; the
+basses' tremolo and a bass drum roll for the shark's rise. A finger in the sky strikes the glockenspiel at
+once, its note by where it went down; a finger in the water holds a clarinet note as deep as the finger. The
+players are a few cents apart and bow each at their own speed; the hall is four combs and two all-passes
+(Schroeder's form), its size a guess. Made live from the simulation, never recorded.
