@@ -39,6 +39,8 @@ pub struct Look {
     pub feet: Feet,
     pub boots: [f32; 3],
     pub hat: bool,
+    /// a woman's longer coat and hair put up; a man's shorter coat and, often, a hat
+    pub woman: bool,
     pub umbrella: Option<[f32; 3]>,
     pub height: f32,
     pub seed: u32,
@@ -58,7 +60,7 @@ struct Pose {
 fn walk(k: u32, height: f32, wade: f32) -> Pose {
     let s = height / 1.7;
     let a = (k % 8) as f32 / 8.0 * std::f32::consts::TAU;
-    let stride = 0.34 * s * (1.0 - 0.35 * wade);
+    let stride = 0.27 * s * (1.0 - 0.35 * wade);
     let lift = (0.07 + 0.22 * wade) * s;
     let leg = |off: f32| -> ([f32; 2], [f32; 2]) {
         let p = a + off;
@@ -91,6 +93,7 @@ fn walk(k: u32, height: f32, wade: f32) -> Pose {
 }
 
 /// Where a person stands and how they're drawn on the square.
+#[derive(Clone, Copy)]
 pub struct Place {
     /// the feet's midpoint on the square (texels), texels a metre, facing right (+1) or left (-1)
     pub at: [f32; 2],
@@ -99,13 +102,15 @@ pub struct Place {
     /// the water's surface above the feet (m; 0 dry), and the wind across (0..1, blowing to the left)
     pub water: f32,
     pub wind: f32,
+    /// 1, or -1 for the figure's reflection hanging from the water's surface
+    pub flip: f32,
 }
 
 impl Place {
     fn p(&self, q: [f32; 2]) -> [f32; 2] {
         [
             self.at[0] + q[0] * self.scale * self.facing,
-            self.at[1] - q[1] * self.scale,
+            self.at[1] - q[1] * self.scale * self.flip,
         ]
     }
     fn poly(&self, q: &[[f32; 2]]) -> Vec<[f32; 2]> {
@@ -188,57 +193,165 @@ pub fn part(sq: &mut Square, poly: &[[f32; 2]], ink: &Ink, line: f32, hand: &mut
     sq.outline(poly, line, hand);
 }
 
+/// The coat's trim: its front edge, buttoned; a collar turned up; a pocket; the belt of a woman's coat.
+#[allow(clippy::too_many_arguments)] // a figure's part: the square, the figure and its pose, the hem's swing, and the pen
+fn trim(
+    sq: &mut Square,
+    look: &Look,
+    place: &Place,
+    pose: &Pose,
+    swing: f32,
+    s: f32,
+    line: f32,
+    hand: &mut Hand,
+) {
+    let w = |t: f32| t * s;
+    let (sh, hip) = (pose.shoulder, pose.hip);
+    let waist = [hip[0] + w(0.01), hip[1] + w(0.16)];
+    let flare = if look.woman { 0.17 } else { 0.13 };
+    let hem = if look.woman { 0.5 } else { 0.37 };
+    let front = [
+        [sh[0] + w(0.07), sh[1] - w(0.0)],
+        [sh[0] + w(0.09), sh[1] - w(0.2)],
+        [waist[0] + w(0.08), waist[1]],
+        [hip[0] + w(flare * 0.8) + swing, hip[1] - w(hem) + w(0.02)],
+    ];
+    sq.ink(&place.poly(&smooth(&front, 1, false)), line * 0.7, hand);
+    for f in [0.2f32, 0.45, 0.7] {
+        let y = sh[1] - w(0.05) - (sh[1] - hip[1]) * f;
+        let c = place.p([sh[0] + w(0.06) + w(0.02) * f, y]);
+        sq.dab(
+            c,
+            (w(0.012) * place.scale).max(0.4),
+            &Ink::new(aniline::DARK, 1.2, 3).flat(),
+        );
+    }
+    let collar = [
+        [sh[0] - w(0.07), sh[1] + w(0.05)],
+        [sh[0] - w(0.01), sh[1] + w(0.12)],
+        [sh[0] + w(0.06), sh[1] + w(0.06)],
+        [sh[0] + w(0.02), sh[1] - w(0.03)],
+    ];
+    let mut co = Ink::new(look.coat, 1.3, look.seed + 6);
+    co.pool = 0.8;
+    part(
+        sq,
+        &place.poly(&smooth(&collar, 1, true)),
+        &co,
+        line * 0.8,
+        hand,
+    );
+    sq.ink(
+        &[
+            place.p([hip[0] + w(0.02), hip[1] - w(0.04)]),
+            place.p([hip[0] + w(0.09), hip[1] - w(0.06)]),
+        ],
+        line * 0.6,
+        hand,
+    );
+    if look.woman {
+        sq.ink(
+            &[
+                place.p([waist[0] - w(0.09), waist[1] - w(0.01)]),
+                place.p([waist[0] + w(0.09), waist[1] + w(0.01)]),
+            ],
+            line * 0.9,
+            hand,
+        );
+    }
+}
+
+/// The pen's width for a figure `scale` texels a metre: fine, as Reynaud's was, never under half a texel.
+fn pen(scale: f32) -> f32 {
+    (0.0062 * scale).clamp(0.5, 1.2)
+}
+
 /// A person at phase `k`, wading as deep as `place.water`, the umbrella `ub` (tilt into the wind, and
 /// turned inside out 0..1).
 pub fn person(sq: &mut Square, look: &Look, place: &Place, k: u32, ub: (f32, f32)) {
     let wade = (place.water / 0.35).clamp(0.0, 1.0);
-    let pose = walk(k, look.height, wade);
+    let mut pose = walk(k, look.height, wade);
     let s = look.height / 1.7;
+    if look.umbrella.is_some() {
+        // the near hand holds the umbrella up before the chest, its canopy clear of the hat
+        pose.hand[1] = [
+            pose.shoulder[0] + 0.2 * s,
+            1.2 * s + (pose.hip[1] - 0.92 * s),
+        ];
+    }
     let mut hand = Hand::new(look.seed.wrapping_mul(97).wrapping_add(k));
-    let line = (0.011 * place.scale).clamp(0.7, 1.8);
-    let w = |t: f32| t * s;
-    // the far arm, behind everything
+    let line = pen(place.scale);
+    // the far arm, behind everything, then the legs
     arm(sq, look, place, &pose, 0, s, line, &mut hand);
     for n in [1usize, 0] {
         leg(sq, look, place, &pose, n, s, line, &mut hand);
     }
-    // the coat: an A-line raincoat to the knee, its hem flapping in the wind
-    let (sh, hip) = (pose.shoulder, pose.hip);
-    let flap = place.wind * 0.16 * s;
-    let swing = 0.04 * s * ((k as f32) * 0.785).sin();
-    let coat = [
-        [sh[0] - w(0.13), sh[1] - w(0.03)],
-        [sh[0] - w(0.05), sh[1] + w(0.05)],
-        [sh[0] + w(0.06), sh[1] + w(0.04)],
-        [sh[0] + w(0.13), sh[1] - w(0.12)],
-        [hip[0] + w(0.11), hip[1] + w(0.12)],
-        [hip[0] + w(0.12), hip[1] + w(0.02)],
-        [hip[0] + w(0.18) + swing, hip[1] - w(0.36)],
-        [
-            hip[0] - w(0.2) - flap + swing,
-            hip[1] - w(0.38) + flap * 0.4,
-        ],
-        [hip[0] - w(0.14), hip[1] + w(0.04)],
-        [hip[0] - w(0.12), hip[1] + w(0.16)],
-    ];
-    let cp = place.poly(&smooth(&coat, 2, true));
-    let mut ci = Ink::new(look.coat, 1.0, look.seed + 3);
-    ci.angle = 1.4;
-    part(sq, &cp, &ci, line * 1.1, &mut hand);
-    // the coat's front edge and belt, a fold
-    sq.ink(
-        &[
-            place.p([hip[0] + w(0.02), hip[1] + w(0.06)]),
-            place.p([hip[0] + w(0.16), hip[1] + w(0.05)]),
-        ],
-        line * 0.8,
-        &mut hand,
-    );
+    coat(sq, look, place, &pose, k, s, line, &mut hand);
     head(sq, look, place, &pose, s, line, &mut hand);
     arm(sq, look, place, &pose, 1, s, line, &mut hand);
     if let Some(c) = look.umbrella {
         umbrella(sq, place, pose.hand[1], s, c, ub, &mut hand);
     }
+}
+
+/// The coat: cut to the shoulders and waist, flared to the knee (a woman's) or above it, its hem swinging
+/// with the stride and blown back by the wind; the far side in shadow, a collar, buttons, a pocket.
+#[allow(clippy::too_many_arguments)] // a figure's part: the square, the figure and its pose, the phase, and the pen
+fn coat(
+    sq: &mut Square,
+    look: &Look,
+    place: &Place,
+    pose: &Pose,
+    k: u32,
+    s: f32,
+    line: f32,
+    hand: &mut Hand,
+) {
+    let w = |t: f32| t * s;
+    let (sh, hip) = (pose.shoulder, pose.hip);
+    let flap = place.wind * 0.14 * s;
+    let swing = 0.035 * s * ((k as f32) * 0.785).sin();
+    let hem = if look.woman { 0.5 } else { 0.37 };
+    let flare = if look.woman { 0.17 } else { 0.13 };
+    let waist = [hip[0] + w(0.01), hip[1] + w(0.16)];
+    let outline = [
+        [sh[0] - w(0.1), sh[1] - w(0.02)],
+        [sh[0] - w(0.06), sh[1] + w(0.045)],
+        [sh[0] + w(0.04), sh[1] + w(0.05)],
+        [sh[0] + w(0.1), sh[1] - w(0.04)],
+        [sh[0] + w(0.11), sh[1] - w(0.2)],
+        [waist[0] + w(0.09), waist[1]],
+        [hip[0] + w(0.11), hip[1] - w(0.05)],
+        [hip[0] + w(flare) + swing, hip[1] - w(hem)],
+        [
+            hip[0] - w(flare) - flap + swing,
+            hip[1] - w(hem) + flap * 0.4,
+        ],
+        [hip[0] - w(0.12), hip[1] - w(0.05)],
+        [waist[0] - w(0.09), waist[1]],
+        [sh[0] - w(0.12), sh[1] - w(0.2)],
+    ];
+    let cp = place.poly(&smooth(&outline, 2, true));
+    let mut ci = Ink::new(look.coat, 1.0, look.seed + 3);
+    ci.angle = 1.4;
+    part(sq, &cp, &ci, line * 1.1, hand);
+    // the far side in shadow: a second wash of the same colour down the back
+    let back = [
+        [sh[0] - w(0.1), sh[1] - w(0.03)],
+        [sh[0] - w(0.03), sh[1] - w(0.05)],
+        [waist[0] - w(0.03), waist[1]],
+        [hip[0] - w(0.06) + swing, hip[1] - w(hem) + w(0.01)],
+        [
+            hip[0] - w(flare) - flap + swing,
+            hip[1] - w(hem) + flap * 0.4,
+        ],
+        [waist[0] - w(0.09), waist[1]],
+    ];
+    let mut shade = Ink::new(look.coat, 0.55, look.seed + 5);
+    shade.angle = 1.5;
+    shade.pool = 0.2;
+    sq.wash(&place.poly(&smooth(&back, 1, true)), &shade);
+    trim(sq, look, place, pose, swing, s, line, hand);
 }
 
 #[allow(clippy::too_many_arguments)] // a figure's part: the square, the figure and its pose, which, and the pen
@@ -258,7 +371,10 @@ fn leg(
     let dim = if n == 1 { 1.3 } else { 1.0 };
     let mut li = Ink::new(look.legs, 0.9 * dim, look.seed + 11);
     li.angle = 1.5;
-    let lp = place.poly(&tube(&[pose.hip, knee, ankle], &[w(0.16), w(0.12), w(0.1)]));
+    let lp = place.poly(&tube(
+        &[pose.hip, knee, ankle],
+        &[w(0.14), w(0.105), w(0.08)],
+    ));
     part(sq, &lp, &li, line, hand);
     let boot_top: f32 = match look.feet {
         Feet::Shoes => 0.0,
@@ -267,34 +383,34 @@ fn leg(
         Feet::Waders => 1.3,
     } * s;
     let shoe = [
-        [foot[0] - w(0.06), foot[1]],
-        [foot[0] + w(0.21), foot[1]],
-        [foot[0] + w(0.17), foot[1] + w(0.07)],
-        [foot[0] + w(0.02), foot[1] + w(0.1)],
-        [foot[0] - w(0.07), foot[1] + w(0.08)],
+        [foot[0] - w(0.05), foot[1]],
+        [foot[0] + w(0.19), foot[1]],
+        [foot[0] + w(0.15), foot[1] + w(0.06)],
+        [foot[0] + w(0.02), foot[1] + w(0.09)],
+        [foot[0] - w(0.06), foot[1] + w(0.07)],
     ];
     let shoe = place.poly(&smooth(&shoe, 1, true));
     if boot_top > 0.0 {
         // the boot up the leg to its top (past the knee for the overshoes, to the chest for waders)
         let bi = Ink::new(look.boots, 1.0 * dim, look.seed + 13);
         let mut pts = vec![ankle];
-        let mut ws = vec![w(0.13)];
+        let mut ws = vec![w(0.11)];
         if boot_top > knee[1] {
             pts.push(knee);
-            ws.push(w(0.15));
+            ws.push(w(0.13));
             let f = ((boot_top - knee[1]) / (pose.hip[1] - knee[1]).max(0.01)).min(1.3);
             pts.push([
                 knee[0] + (pose.hip[0] - knee[0]) * f,
                 knee[1] + (pose.hip[1] - knee[1]) * f,
             ]);
-            ws.push(w(0.19));
+            ws.push(w(0.165));
         } else {
             let f = ((boot_top - ankle[1]) / (knee[1] - ankle[1]).max(0.01)).clamp(0.1, 1.0);
             pts.push([
                 ankle[0] + (knee[0] - ankle[0]) * f,
                 ankle[1] + (knee[1] - ankle[1]) * f,
             ]);
-            ws.push(w(0.15));
+            ws.push(w(0.13));
         }
         let bp = place.poly(&tube(&pts, &ws));
         part(sq, &bp, &bi, line, hand);
@@ -330,7 +446,7 @@ fn arm(
     ];
     let ap = place.poly(&tube(
         &[[sh[0] - w(0.03), sh[1] - w(0.04)], elbow, h],
-        &[w(0.12), w(0.1), w(0.085)],
+        &[w(0.11), w(0.09), w(0.075)],
     ));
     let ink = Ink::new(
         look.coat,
@@ -338,17 +454,28 @@ fn arm(
         look.seed + 4 + n as u32,
     );
     part(sq, &ap, &ink, line, hand);
-    let fist = place.p(h);
-    let r = w(0.045) * place.scale;
-    let fp: Vec<[f32; 2]> = (0..8)
-        .map(|i| {
-            let a = i as f32 / 8.0 * std::f32::consts::TAU;
-            [fist[0] + a.cos() * r, fist[1] + a.sin() * r]
-        })
-        .collect();
+    // the hand: a small mitten of a shape along the forearm, the thumb forward
+    let d = [h[0] - elbow[0], h[1] - elbow[1]];
+    let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-4);
+    let (u, v) = ([d[0] / l, d[1] / l], [-d[1] / l, d[0] / l]);
+    let at = |a: f32, b: f32| {
+        [
+            h[0] + u[0] * w(a) + v[0] * w(b),
+            h[1] + u[1] * w(a) + v[1] * w(b),
+        ]
+    };
+    let mitt = [
+        at(-0.01, -0.03),
+        at(0.06, -0.032),
+        at(0.095, -0.01),
+        at(0.09, 0.02),
+        at(0.04, 0.03),
+        at(0.035, 0.05),
+        at(0.0, 0.032),
+    ];
     part(
         sq,
-        &fp,
+        &place.poly(&smooth(&mitt, 1, true)),
         &Ink::new(aniline::FLESH, 0.8, 7).flat(),
         line * 0.8,
         hand,
@@ -365,12 +492,12 @@ fn head(
     line: f32,
     hand: &mut Hand,
 ) {
-    let w = |t: f32| t * s;
-    let (hx, hy) = (pose.head[0], pose.head[1]);
+    let w = |t: f32| t * s * 0.88;
+    let (hx, hy) = (pose.head[0], pose.head[1] - 0.02 * s);
     // the neck, then a profile: crown, brow, nose, lips, chin, jaw, nape
     let neck = place.poly(&tube(
-        &[[hx - w(0.03), hy - w(0.2)], [hx - w(0.01), hy - w(0.06)]],
-        &[w(0.08), w(0.08)],
+        &[[hx - w(0.03), hy - w(0.17)], [hx - w(0.01), hy - w(0.06)]],
+        &[w(0.075), w(0.075)],
     ));
     part(
         sq,
@@ -383,12 +510,14 @@ fn head(
         [hx - w(0.1), hy + w(0.04)],
         [hx - w(0.06), hy + w(0.12)],
         [hx + w(0.04), hy + w(0.13)],
-        [hx + w(0.1), hy + w(0.06)],
-        [hx + w(0.11), hy + w(0.02)],
-        [hx + w(0.14), hy - w(0.01)],
-        [hx + w(0.1), hy - w(0.03)],
-        [hx + w(0.11), hy - w(0.06)],
-        [hx + w(0.06), hy - w(0.11)],
+        [hx + w(0.095), hy + w(0.07)],
+        [hx + w(0.1), hy + w(0.03)],
+        [hx + w(0.135), hy - w(0.01)],
+        [hx + w(0.1), hy - w(0.025)],
+        [hx + w(0.105), hy - w(0.045)],
+        [hx + w(0.095), hy - w(0.06)],
+        [hx + w(0.085), hy - w(0.095)],
+        [hx + w(0.04), hy - w(0.115)],
         [hx - w(0.03), hy - w(0.1)],
         [hx - w(0.1), hy - w(0.03)],
     ];
@@ -396,54 +525,148 @@ fn head(
     part(
         sq,
         &hp,
-        &Ink::new(aniline::FLESH, 0.9, look.seed + 9),
+        &Ink::new(aniline::FLESH, 0.75, look.seed + 9),
         line,
         hand,
     );
-    // a cheek's blush, an eye
+    face(sq, place, hx, hy, w, line, hand);
+    crown(sq, look, place, hx, hy, w, line, hand);
+}
+
+/// The face's few marks: a little colour in the cheek, the eye under its lid, the brow, the mouth, the ear.
+fn face(
+    sq: &mut Square,
+    place: &Place,
+    hx: f32,
+    hy: f32,
+    w: impl Fn(f32) -> f32,
+    line: f32,
+    hand: &mut Hand,
+) {
     sq.dab(
-        place.p([hx + w(0.05), hy - w(0.04)]),
-        w(0.025) * place.scale,
-        &Ink::new(aniline::FUCHSINE, 0.35, 3).flat(),
+        place.p([hx + w(0.05), hy - w(0.045)]),
+        w(0.03) * place.scale,
+        &Ink::new(aniline::FUCHSINE, 0.14, 3).flat(),
     );
-    let eye = place.p([hx + w(0.065), hy + w(0.02)]);
-    sq.segment(eye, [eye[0] + 0.4, eye[1] + 0.2], line * 1.2, 0.9);
+    let fine = line * 0.7;
+    sq.ink(
+        &[
+            place.p([hx + w(0.05), hy + w(0.025)]),
+            place.p([hx + w(0.085), hy + w(0.03)]),
+        ],
+        fine,
+        hand,
+    );
+    sq.dab(
+        place.p([hx + w(0.07), hy + w(0.018)]),
+        (w(0.012) * place.scale).max(0.45),
+        &Ink::new(aniline::DARK, 2.0, 4).flat(),
+    );
+    sq.ink(
+        &[
+            place.p([hx + w(0.045), hy + w(0.055)]),
+            place.p([hx + w(0.095), hy + w(0.058)]),
+        ],
+        fine,
+        hand,
+    );
+    sq.ink(
+        &[
+            place.p([hx + w(0.08), hy - w(0.06)]),
+            place.p([hx + w(0.1), hy - w(0.058)]),
+        ],
+        fine,
+        hand,
+    );
+    let ear = [
+        [hx - w(0.02), hy + w(0.02)],
+        [hx - w(0.045), hy],
+        [hx - w(0.035), hy - w(0.035)],
+        [hx - w(0.01), hy - w(0.03)],
+    ];
+    sq.ink(&place.poly(&smooth(&ear, 1, false)), fine, hand);
+}
+
+/// The top of the head: a bowler, or the hair (a woman's put up at the nape).
+#[allow(clippy::too_many_arguments)] // a figure's part: the square, the figure, where its head is, and the pen
+fn crown(
+    sq: &mut Square,
+    look: &Look,
+    place: &Place,
+    hx: f32,
+    hy: f32,
+    w: impl Fn(f32) -> f32,
+    line: f32,
+    hand: &mut Hand,
+) {
+    let fine = line * 0.7;
     if look.hat {
-        let hat = [
-            [hx - w(0.16), hy + w(0.06)],
-            [hx + w(0.17), hy + w(0.07)],
-            [hx + w(0.09), hy + w(0.1)],
-            [hx + w(0.08), hy + w(0.2)],
-            [hx - w(0.02), hy + w(0.23)],
-            [hx - w(0.1), hy + w(0.19)],
-            [hx - w(0.1), hy + w(0.1)],
+        // a bowler: its crown, then the brim curled at the sides
+        let crown = [
+            [hx - w(0.1), hy + w(0.08)],
+            [hx - w(0.095), hy + w(0.17)],
+            [hx - w(0.03), hy + w(0.225)],
+            [hx + w(0.05), hy + w(0.22)],
+            [hx + w(0.1), hy + w(0.16)],
+            [hx + w(0.105), hy + w(0.085)],
         ];
-        let p = place.poly(&smooth(&hat, 1, true));
-        part(
-            sq,
-            &p,
-            &Ink::new(aniline::DARK, 1.0, look.seed + 15),
-            line,
-            hand,
-        );
+        let ink = Ink::new(aniline::DARK, 1.1, look.seed + 15);
+        part(sq, &place.poly(&smooth(&crown, 2, true)), &ink, line, hand);
+        let brim = [
+            [hx - w(0.15), hy + w(0.1)],
+            [hx - w(0.12), hy + w(0.075)],
+            [hx + w(0.14), hy + w(0.08)],
+            [hx + w(0.17), hy + w(0.105)],
+            [hx + w(0.15), hy + w(0.095)],
+            [hx - w(0.13), hy + w(0.09)],
+        ];
+        part(sq, &place.poly(&smooth(&brim, 1, true)), &ink, line, hand);
     } else {
-        let hair = [
-            [hx - w(0.12), hy - w(0.06)],
-            [hx - w(0.11), hy + w(0.08)],
-            [hx - w(0.03), hy + w(0.15)],
-            [hx + w(0.08), hy + w(0.12)],
-            [hx + w(0.03), hy + w(0.07)],
-            [hx - w(0.04), hy + w(0.05)],
-            [hx - w(0.06), hy - w(0.04)],
-        ];
-        let p = place.poly(&smooth(&hair, 1, true));
-        part(
-            sq,
-            &p,
-            &Ink::new(aniline::BROWN, 1.3, look.seed + 17),
-            line,
-            hand,
-        );
+        let hair = if look.woman {
+            vec![
+                [hx - w(0.12), hy - w(0.08)],
+                [hx - w(0.12), hy + w(0.08)],
+                [hx - w(0.04), hy + w(0.145)],
+                [hx + w(0.07), hy + w(0.125)],
+                [hx + w(0.09), hy + w(0.08)],
+                [hx + w(0.02), hy + w(0.085)],
+                [hx - w(0.04), hy + w(0.03)],
+                [hx - w(0.07), hy - w(0.08)],
+            ]
+        } else {
+            vec![
+                [hx - w(0.115), hy - w(0.05)],
+                [hx - w(0.11), hy + w(0.08)],
+                [hx - w(0.03), hy + w(0.14)],
+                [hx + w(0.08), hy + w(0.115)],
+                [hx + w(0.05), hy + w(0.08)],
+                [hx - w(0.03), hy + w(0.06)],
+                [hx - w(0.06), hy - w(0.03)],
+            ]
+        };
+        let colour = [aniline::BROWN, aniline::DARK, aniline::ORANGE][(look.seed % 3) as usize];
+        let ink = Ink::new(colour, 1.3, look.seed + 17);
+        part(sq, &place.poly(&smooth(&hair, 1, true)), &ink, line, hand);
+        // a few strands combed back
+        for f in [0.3f32, 0.6] {
+            sq.ink(
+                &[
+                    place.p([hx + w(0.06) - w(0.1) * f, hy + w(0.11)]),
+                    place.p([hx - w(0.08), hy + w(0.06) - w(0.1) * f]),
+                ],
+                fine * 0.8,
+                hand,
+            );
+        }
+        if look.woman {
+            // the hair put up at the nape
+            let c = place.p([hx - w(0.12), hy + w(0.02)]);
+            sq.dab(
+                c,
+                w(0.05) * place.scale,
+                &Ink::new(colour, 1.4, look.seed + 18),
+            );
+        }
     }
 }
 
@@ -459,12 +682,12 @@ fn umbrella(
     hand: &mut Hand,
 ) {
     let (tilt, inside_out) = ub;
-    let shaft = 0.85 * s;
+    let shaft = 0.82 * s;
     let top = [grip[0] + tilt.sin() * shaft, grip[1] + tilt.cos() * shaft];
     let r = 0.52 * s;
     // the canopy's curve: a dome that flattens and turns up as the wind takes it
-    let sag = 0.3 * s * (1.0 - 2.2 * inside_out);
-    let line = (0.011 * place.scale).clamp(0.7, 1.8);
+    let sag = 0.24 * s * (1.0 - 2.2 * inside_out);
+    let line = pen(place.scale);
     let mut pts = Vec::new();
     for i in 0..=12 {
         let f = i as f32 / 12.0 * 2.0 - 1.0;
@@ -535,47 +758,4 @@ pub fn wade_over(sq: &mut Square, place: &Place, half_width: f32, k: u32) {
         })
         .collect();
     sq.ink(&pts, 0.9, &mut hand);
-}
-
-/// A pigeon at phase `k`: pecking on the ground (`flying` false; two drawings) or on the wing (four).
-pub fn pigeon(
-    sq: &mut Square,
-    at: [f32; 2],
-    scale: f32,
-    facing: f32,
-    k: u32,
-    flying: bool,
-    seed: u32,
-) {
-    let s = scale * 0.32;
-    let p = |q: [f32; 2]| [at[0] + q[0] * s * facing, at[1] - q[1] * s];
-    let mut hand = Hand::new(seed * 7 + k);
-    let peck = if !flying && k % 2 == 1 { 0.12 } else { 0.0 };
-    let body = [
-        [-0.45, 0.25],
-        [-0.1, 0.48],
-        [0.3, 0.45],
-        [0.42, 0.3],
-        [0.2, 0.12],
-        [-0.2, 0.15],
-    ];
-    let bp: Vec<[f32; 2]> = body.iter().map(|&q| p(q)).collect();
-    sq.wash(&bp, &Ink::new(aniline::GREY, 1.1, seed));
-    let head = p([0.42, 0.55 - peck * 3.0]);
-    sq.dab(
-        head,
-        0.11 * s,
-        &Ink::new(aniline::VIOLET, 1.0, seed + 1).flat(),
-    );
-    if flying {
-        let up = [0.9, 0.35, -0.3, 0.35][(k % 4) as usize];
-        let wing = [[-0.1, 0.45], [0.15, 0.45], [-0.25, 0.45 + up]];
-        let wp: Vec<[f32; 2]> = wing.iter().map(|&q| p(q)).collect();
-        sq.wash(&wp, &Ink::new(aniline::GREY, 1.4, seed + 2));
-        sq.outline(&wp, 0.7, &mut hand);
-    } else {
-        sq.ink(&[p([0.0, 0.14]), p([0.0, 0.0])], 0.6, &mut hand);
-        sq.ink(&[p([0.12, 0.14]), p([0.14, 0.0])], 0.6, &mut hand);
-    }
-    sq.outline(&bp, 0.7, &mut hand);
 }

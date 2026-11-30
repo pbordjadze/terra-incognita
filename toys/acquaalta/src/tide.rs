@@ -11,9 +11,12 @@
 const GAIN: f64 = 1.19;
 const OFFSET: f64 = -8.0;
 const LAG: f64 = 60.0;
+/// Were the lagoon open water (its inlets no narrower than the sea), the city would follow the sea this
+/// closely (minutes).
+const FREE_LAG: f64 = 4.0;
 /// The setup a full sirocco piles on the city (cm), and how fast it comes (minutes).
-const SETUP: f64 = 45.0;
-const SETUP_LAG: f64 = 15.0;
+const SETUP: f64 = 55.0;
+const SETUP_LAG: f64 = 8.0;
 /// That night's own storm over the city (100 km/h, gusts 110, the report): the setup it made at full.
 const STORM_SETUP: f64 = 26.0;
 /// The forecast looks this far ahead (the sirens sound some three hours before the peak).
@@ -24,9 +27,11 @@ pub const OPENING: f64 = 19.0 * 60.0 + 10.0;
 pub struct Record {
     start: f64,
     step: f64,
+    /// the sea at the inlet (the file also holds the astronomical tide fitted out of it, for the record;
+    /// the toy doesn't need it)
     sea: Vec<f32>,
-    astro: Vec<f32>,
-    /// the city's level from the record alone, with the sirocco and without (for the forecast)
+    /// the city's level from the record alone, through the lagoon as it is and as if it were open sea (for
+    /// the forecast)
     city: [Vec<f32>; 2],
 }
 
@@ -52,15 +57,14 @@ impl Record {
             start,
             step,
             sea: arr(0),
-            astro: arr(1),
             city: [Vec::new(), Vec::new()],
         };
-        for (k, sirocco) in [true, false].into_iter().enumerate() {
-            let mut l = r.inlet(start, sirocco);
+        for (k, lag) in [LAG, FREE_LAG].into_iter().enumerate() {
+            let mut l = r.inlet(start);
             let mut city = Vec::with_capacity(n);
             for i in 0..n {
                 let m = start + i as f64 * step;
-                l += (r.inlet(m, sirocco) - l) * (step / LAG).min(1.0);
+                l += (r.inlet(m) - l) * (step / lag).min(1.0);
                 city.push(l as f32);
             }
             r.city[k] = city;
@@ -85,19 +89,14 @@ impl Record {
         v[i] as f64 + (v[i + 1] - v[i]) as f64 * f
     }
 
-    /// The sea at the inlet (with the weather, or the astronomical tide alone) as the lagoon passes it on.
-    pub fn inlet(&self, m: f64, sirocco: bool) -> f64 {
-        let s = if sirocco {
-            self.lerp(&self.sea, m)
-        } else {
-            self.lerp(&self.astro, m)
-        };
-        GAIN * s + OFFSET
+    /// The sea at the inlet, as the lagoon passes it on.
+    pub fn inlet(&self, m: f64) -> f64 {
+        GAIN * self.lerp(&self.sea, m) + OFFSET
     }
 
     /// The forecast: the highest the city's level will be over the next three hours, from the record.
-    pub fn forecast(&self, m: f64, sirocco: bool) -> f64 {
-        let v = &self.city[if sirocco { 0 } else { 1 }];
+    pub fn forecast(&self, m: f64, slowed: bool) -> f64 {
+        let v = &self.city[if slowed { 0 } else { 1 }];
         let mut hi = f64::MIN;
         let mut k = 0.0;
         while k <= AHEAD {
@@ -107,8 +106,8 @@ impl Record {
         hi
     }
 
-    pub fn city_at(&self, m: f64, sirocco: bool) -> f64 {
-        self.lerp(&self.city[if sirocco { 0 } else { 1 }], m)
+    pub fn city_at(&self, m: f64, slowed: bool) -> f64 {
+        self.lerp(&self.city[if slowed { 0 } else { 1 }], m)
     }
 }
 
@@ -144,10 +143,11 @@ pub struct Water {
     pub gates_moved: Option<bool>,
 }
 
-/// The rules (switches): the sirocco piles up the sea; the drains are open to the lagoon; the lagoon is
-/// open to the sea (off: the MOSE gates rise at a forecast of 110 cm).
+/// The rules (switches): the lagoon's narrow inlets hold the sea back (off: the city follows the sea at
+/// once); the drains are open to the lagoon; the lagoon is open to the sea (off: the MOSE gates rise at a
+/// forecast of 110 cm).
 pub const RULES: [&str; 3] = [
-    "Sirocco piles up the sea",
+    "The inlets hold the sea back",
     "Drains open to the lagoon",
     "Lagoon open to the sea",
 ];
@@ -171,10 +171,10 @@ impl Water {
 
     /// Runs `dm` story minutes on, with the finger's wind `wind` (0..1) and the rules `on`.
     pub fn run(&mut self, r: &Record, dm: f64, wind: f64, on: [bool; 3], t: f64) {
-        let sirocco = on[0];
+        let slowed = on[0];
         self.m += dm;
-        let sea = r.inlet(self.m, sirocco);
-        self.forecast = r.forecast(self.m, sirocco) + self.setup.max(0.0);
+        let sea = r.inlet(self.m);
+        self.forecast = r.forecast(self.m, slowed) + self.setup.max(0.0);
         // the gates: raised at a forecast of 110 cm, lowered once the sea outside is below the lagoon
         let mose = !on[2];
         if mose && !self.gates && self.forecast >= 110.0 {
@@ -188,14 +188,11 @@ impl Water {
             // shut off from the sea, the lagoon rises only by its rivers and the rain
             self.lagoon += dm * 2.0 / 60.0;
         } else {
-            self.lagoon += (sea - self.lagoon) * (dm / LAG).min(1.0);
+            let lag = if slowed { LAG } else { FREE_LAG };
+            self.lagoon += (sea - self.lagoon) * (dm / lag).min(1.0);
         }
-        let blow = if sirocco {
-            let s = storm(r.fold(self.m));
-            (STORM_SETUP * s * s).max(SETUP * wind * wind)
-        } else {
-            0.0
-        };
+        let s = storm(r.fold(self.m));
+        let blow = (STORM_SETUP * s * s).max(SETUP * wind.powf(1.3));
         let inside = if self.gates { 0.3 } else { 1.0 };
         self.setup += (blow * inside - self.setup) * (dm / SETUP_LAG).min(1.0);
         self.level = self.lagoon + self.setup;

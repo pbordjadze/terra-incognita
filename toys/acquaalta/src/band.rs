@@ -20,6 +20,9 @@ pub struct Square {
     /// how much of each texel is figure (0: painted out at the end)
     pub cov: Vec<f32>,
     streak: Vec<f32>,
+    /// painting a reflection: 0 no; else how strongly washes go in (they only tint what is already
+    /// figure, the water, and nothing is scraped or inked)
+    pub ghost: f32,
 }
 
 /// A small hash to 0..1.
@@ -115,6 +118,7 @@ impl Square {
             t: vec![SHELLAC; N * N],
             cov: vec![0.0; N * N],
             streak,
+            ghost: 0.0,
         }
     }
 
@@ -137,7 +141,15 @@ impl Square {
             return;
         }
         let st = 1.0 - ink.streak + 2.0 * ink.streak * self.streak_at(x, y, ink);
-        let k = (ink.strength * st * (1.0 + ink.pool * edge)).clamp(0.0, 3.0) * a;
+        let mut k = (ink.strength * st * (1.0 + ink.pool * edge)).clamp(0.0, 3.0) * a;
+        if self.ghost > 0.0 {
+            k *= self.ghost * self.cov[i];
+            let t = &mut self.t[i];
+            for c in 0..3 {
+                t[c] *= ink.color[c].max(0.001).powf(k);
+            }
+            return;
+        }
         let t = &mut self.t[i];
         for c in 0..3 {
             t[c] *= ink.color[c].max(0.001).powf(k);
@@ -152,6 +164,9 @@ impl Square {
 
     /// Scrapes a polygon clear of earlier washes (the gelatine as it was), keeping it figure.
     pub fn clear_poly(&mut self, pts: &[[f32; 2]], amount: f32) {
+        if self.ghost > 0.0 {
+            return;
+        }
         self.fill(pts, |sq, i, a, _, _, _| {
             let k = (a * amount).clamp(0.0, 1.0);
             let t = &mut sq.t[i];
@@ -249,6 +264,9 @@ impl Square {
 
     /// One straight stroke of ink (a capsule), `alpha` its opacity.
     pub fn segment(&mut self, a: [f32; 2], b: [f32; 2], w: f32, alpha: f32) {
+        if self.ghost > 0.0 {
+            return;
+        }
         let r = w * 0.5;
         let x0 = (a[0].min(b[0]) - r - 1.0).floor().max(0.0) as usize;
         let x1 = (a[0].max(b[0]) + r + 1.0).ceil().clamp(0.0, N as f32) as usize;

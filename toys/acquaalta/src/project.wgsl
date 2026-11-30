@@ -47,8 +47,18 @@ fn enc(c: vec3<f32>) -> vec3<f32> { return sqrt(max(c, vec3<f32>(0.0))); }
   // every sample before any branch (derivatives stay in uniform control flow on the web)
   let bg = lin(textureSampleLevel(slide, smp, clamp(suv, vec2(0.0), vec2(1.0)), 0.0).rgb);
   let q = (s - u.sq.xy) / u.sq.z;
-  let a = lin(textureSampleLevel(band_a, smp, clamp(q + u.jit_a, vec2(0.0), vec2(1.0)), 0.0).rgb);
-  let b = lin(textureSampleLevel(band_b, smp, clamp(q + u.jit_b, vec2(0.0), vec2(1.0)), 0.0).rgb);
+  let ta = textureSampleLevel(band_a, smp, clamp(q + u.jit_a, vec2(0.0), vec2(1.0)), 0.0);
+  let tb = textureSampleLevel(band_b, smp, clamp(q + u.jit_b, vec2(0.0), vec2(1.0)), 0.0);
+  let a = lin(ta.rgb);
+  let b = lin(tb.rgb);
+  // the gelatine's glow: light scattered in the film and the lens round the bright figures (a ring of taps)
+  var glow = vec3<f32>(0.0);
+  for (var k = 0; k < 8; k++) {
+    let ang = f32(k) * 0.785398;
+    let o = vec2<f32>(cos(ang), sin(ang)) * 0.009;
+    glow += lin(textureSampleLevel(band_b, smp, clamp(q + u.jit_b + o, vec2(0.0), vec2(1.0)), 0.0).rgb);
+  }
+  glow /= 8.0;
   let inside_slide = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
   // the décor's lantern: a disc of light, brightest a little above the middle, falling off to the edges
   let c = (suv - vec2(0.5, 0.46)) * vec2(1.0, dims.y / dims.x * 0.62);
@@ -60,7 +70,14 @@ fn enc(c: vec3<f32>) -> vec3<f32> { return sqrt(max(c, vec3<f32>(0.0))); }
   let edge = smoothstep(0.0, 0.004, q.x) * smoothstep(0.0, 0.004, 1.0 - q.x) *
              smoothstep(0.0, 0.004, q.y) * smoothstep(0.0, 0.004, 1.0 - q.y);
   let fig = mix(a, b, u.mix_ab) * edge;
-  var col = bg * lb * u.lamp_bg.rgb + fig * lf * u.lamp_fig.rgb;
+  // where the band holds a figure (or the water) its light outshines the décor beneath: the eye reads the
+  // figure, the décor sinks back (a convenience of ours, the lanterns' lights would simply add)
+  let cov = mix(ta.a, tb.a, u.mix_ab) * edge;
+  var col = bg * lb * u.lamp_bg.rgb * (1.0 - 0.5 * cov) + fig * lf * u.lamp_fig.rgb;
+  col += glow * edge * lf * u.lamp_fig.rgb * 0.22;
+  // the lantern's disc on the screen: beyond it the light fails toward the corners
+  let sc = (i.uv - vec2(0.5, 0.47)) * vec2(1.0, u.size.y / u.size.x * 0.55);
+  col *= 1.0 - 0.6 * smoothstep(0.32, 0.95, length(sc));
   // the translucent screen's weave, and a faint hot spot where the lens looks through it
   let weave = 0.965 + 0.035 * hash2(floor(px / 1.5));
   col *= weave;

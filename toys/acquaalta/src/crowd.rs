@@ -10,7 +10,7 @@ use crate::water::Ground;
 
 /// The boards' deck, cm on ZMPS, and the rows they run in (m ahead), across the Piazza.
 pub const DECK: f32 = 120.0;
-pub const ROWS: [f32; 2] = [7.0, 18.0];
+pub const ROWS: [f32; 2] = [5.2, 13.0];
 /// A board's length (m).
 pub const BOARD: f32 = 2.0;
 
@@ -130,7 +130,8 @@ impl Crowd {
             c.people.push(Person {
                 look,
                 x: slot + 3.0 + dx,
-                z: ROWS[1] + 1.2,
+                // the second a hand's breadth behind the first, so the plank between them passes in front
+                z: ROWS[1] + 1.2 + 0.05 * i as f32,
                 dir: -1.0,
                 speed: 1.0,
                 phase: i as f32 * 0.5,
@@ -143,21 +144,22 @@ impl Crowd {
         }
         // and people already crossing
         for (x, z, lane, dir, feet) in [
+            (-2.4, ROWS[0], Lane::Boards(0), 1.0, Feet::Shoes),
             (-0.6, ROWS[0], Lane::Boards(0), 1.0, Feet::Shoes),
-            (1.4, ROWS[0], Lane::Boards(0), -1.0, Feet::Shoes),
-            (-3.0, 11.0, Lane::Ground, 1.0, Feet::Covers),
-            (2.0, 4.6, Lane::Ground, -1.0, Feet::Wellies),
+            (2.6, ROWS[0], Lane::Boards(0), -1.0, Feet::Covers),
+            (-3.0, 17.0, Lane::Ground, 1.0, Feet::Covers),
             (5.0, 26.0, Lane::Ground, -1.0, Feet::Wellies),
         ] {
             let look = c.look(feet);
-            c.people.push(Person::new(look, x, z, dir, lane));
+            c.people
+                .push(Person::new(look, x, keep_right(z, dir, lane), dir, lane));
         }
         for k in 0..9 {
             let seed = 300 + k;
             let h = |n: u32| crate::band::hash(seed, n);
             c.pigeons.push(Pigeon {
                 x: -1.5 + 3.0 * h(1),
-                z: 13.0 + 3.0 * h(2),
+                z: 15.5 + 3.0 * h(2),
                 y: 0.0,
                 v: [0.0, 0.0],
                 flying: false,
@@ -189,14 +191,16 @@ impl Crowd {
             _ => pick(h, &[a::DARK, a::GREEN, a::YELLOW]),
         };
         let umbrella = (h.f() < 0.45).then(|| pick(h, &[a::DARK, a::FUCHSINE, a::BLUE, a::MAUVE]));
+        let woman = h.f() < 0.5;
         Look {
+            woman,
             coat,
             legs: pick(h, &[a::DARK, a::BLUE, a::BROWN]),
             feet,
             boots,
-            hat: h.f() < 0.3,
+            hat: h.f() < if woman { 0.1 } else { 0.55 },
             umbrella,
-            height: 1.6 + 0.25 * h.f(),
+            height: if woman { 1.58 } else { 1.7 } + 0.15 * h.f(),
             seed: (h.f() * 1e6) as u32,
         }
     }
@@ -214,12 +218,30 @@ impl Crowd {
     }
 
     fn walk(&mut self, dt: f32, ground: &Ground, wind: f32) {
-        for p in &mut self.people {
+        // each keeps behind whoever walks ahead of them in their lane
+        let ahead: Vec<f32> = self
+            .people
+            .iter()
+            .map(|p| {
+                self.people
+                    .iter()
+                    .filter(|q| (q.z - p.z).abs() < 0.3 && q.dir == p.dir)
+                    .map(|q| (q.x - p.x) * p.dir)
+                    .filter(|&d| d > 0.0)
+                    .fold(f32::MAX, f32::min)
+            })
+            .collect();
+        for (p, gap) in self.people.iter_mut().zip(ahead) {
             let water = p.water(ground);
             let wade = (water / 0.35).clamp(0.0, 1.0);
             let slow = 1.0 - 0.45 * wade - 0.25 * wind * (p.dir > 0.0) as u8 as f32;
-            p.x += p.dir * p.speed * slow * dt;
-            p.phase += p.speed * slow * dt / (1.25 * p.look.height / 1.7);
+            let room = if p.crew.is_some() {
+                1.0
+            } else {
+                ((gap - 0.9) / 0.7).clamp(0.0, 1.0)
+            };
+            p.x += p.dir * p.speed * slow * room * dt;
+            p.phase += p.speed * slow * room * dt / (1.25 * p.look.height / 1.7);
             p.gust += (wind - p.gust) * (dt * 3.0).min(1.0);
             p.tilt += (-0.75 * p.gust * p.dir.signum() - p.tilt) * (dt * 4.0).min(1.0);
             if p.look.umbrella.is_some() {
@@ -292,10 +314,10 @@ impl Crowd {
         if self.next > 0.0 {
             return;
         }
-        self.next = 0.8 + 1.8 * self.hand.f();
+        self.next = 0.6 + 1.4 * self.hand.f();
         let walkers = self.people.iter().filter(|p| p.crew.is_none()).count();
         let want = if level < 115.0 {
-            6
+            8
         } else if level < 140.0 {
             5
         } else if level < 160.0 {
@@ -307,16 +329,22 @@ impl Crowd {
             return;
         }
         let deck_dry = level < DECK + 8.0;
-        let choice = self.hand.f();
-        let (lane, z) = if deck_dry && choice < 0.55 {
-            let row = (self.hand.f() < 0.5) as usize;
+        // the near row is the one the eye is on: it's kept walked
+        let near = self
+            .people
+            .iter()
+            .filter(|p| p.lane == Lane::Boards(0))
+            .count();
+        let choice = if near < 3 { 0.0 } else { self.hand.f() };
+        let (lane, z) = if deck_dry && choice < 0.75 {
+            let row = (near >= 3 && self.hand.f() < 0.5) as usize;
             if row == 1 && !self.to_lay.is_empty() {
-                (Lane::Ground, 4.5 + 3.0 * self.hand.f())
+                (Lane::Boards(0), ROWS[0])
             } else {
                 (Lane::Boards(row), ROWS[row])
             }
         } else {
-            let zs = [4.5, 10.5, 13.0, 24.0, 30.0, 38.0];
+            let zs = [9.0, 17.0, 22.0, 28.0, 36.0];
             (
                 Lane::Ground,
                 zs[(self.hand.f() * zs.len() as f32) as usize % zs.len()],
@@ -330,21 +358,19 @@ impl Crowd {
         } else {
             ((level - DECK) / 100.0).max(0.0)
         };
-        let feet = if depth > 0.45 {
-            Feet::Waders
-        } else if depth > 0.12 {
-            if self.hand.f() < 0.55 {
-                Feet::Covers
-            } else {
-                Feet::Wellies
-            }
-        } else if lane == Lane::Ground {
-            Feet::Wellies
-        } else {
-            Feet::Shoes
-        };
+        let wet = self.hand.f() < 0.55;
+        let feet = feet_for(depth, lane, wet);
         let look = self.look(feet);
-        self.people.push(Person::new(look, x, z, dir, lane));
+        // not into someone's back: wait for the next gap if the lane's mouth is taken
+        if self
+            .people
+            .iter()
+            .any(|p| (p.z - keep_right(z, dir, lane)).abs() < 0.3 && (p.x - x).abs() < 1.6)
+        {
+            return;
+        }
+        self.people
+            .push(Person::new(look, x, keep_right(z, dir, lane), dir, lane));
     }
 
     /// Well above their deck the boards lift off their trestles and drift with the wind; they settle back
@@ -402,10 +428,38 @@ impl Crowd {
     }
 }
 
+/// What someone wears to cross water `depth` m deep (`covers`: the doorway overshoes rather than boots).
+fn feet_for(depth: f32, lane: Lane, covers: bool) -> Feet {
+    if depth > 0.45 {
+        Feet::Waders
+    } else if depth > 0.12 {
+        if covers {
+            Feet::Covers
+        } else {
+            Feet::Wellies
+        }
+    } else if lane == Lane::Ground {
+        Feet::Wellies
+    } else {
+        Feet::Shoes
+    }
+}
+
+/// On the boards, those going right keep to the near side and those going left to the far, so two who meet
+/// pass, one in front of the other.
+fn keep_right(z: f32, dir: f32, lane: Lane) -> f32 {
+    match lane {
+        Lane::Boards(_) => z - 0.22 * dir.signum(),
+        Lane::Ground => z,
+    }
+}
+
 impl Person {
     fn new(look: Look, x: f32, z: f32, dir: f32, lane: Lane) -> Person {
         Person {
-            speed: 1.0 + 0.3 * crate::band::hash(look.seed, 3),
+            // on the boards, in file, slower
+            speed: if lane == Lane::Ground { 1.0 } else { 0.62 }
+                + 0.25 * crate::band::hash(look.seed, 3),
             phase: crate::band::hash(look.seed, 4) * 4.0,
             look,
             x,

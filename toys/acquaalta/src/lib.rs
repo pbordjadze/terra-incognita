@@ -13,6 +13,7 @@ pub mod band;
 pub mod crowd;
 pub mod figure;
 pub mod piano;
+pub mod pigeon;
 pub mod project;
 pub mod scene;
 pub mod sound;
@@ -328,7 +329,7 @@ impl Toy for Acqua {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Piazza San Marco is the lowest ground in Venice: at about 80 cm the lagoon comes up through its drains.",
-            "A sirocco blowing up the Adriatic piles the sea on the tide; sirens give one rising tone for each 10 cm over 110.",
+            "A sirocco blowing up the Adriatic piles the sea on the tide; the sirens call one tone at 110 cm, and one more, higher, for each 10 cm above.",
             "Hold anywhere to blow it.",
         ]))
     }

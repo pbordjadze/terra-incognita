@@ -112,6 +112,14 @@ impl Ground {
                     self.d[c] += q;
                     self.drains[k].flow += q / dm as f32;
                 }
+                // and through every joint of the paving and the old gatoli under it, more slowly
+                let seep = (0.04 * h).min(0.2);
+                for c in 0..self.d.len() {
+                    let eta = self.z[c] + self.d[c];
+                    if lv > self.z[c] && lv > eta {
+                        self.d[c] += (lv - eta) * seep;
+                    }
+                }
             } else if level > QUAY || self.d.iter().any(|&d| d > 0.0) {
                 // the Piazzetta's side, toward the Molo
                 for j in 18..44 {

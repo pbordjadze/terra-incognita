@@ -84,6 +84,7 @@ pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>, stage: usize) {
             ripples(sq, s, depth, top, cyc);
             margin(sq, depth, top, cyc);
             drains(sq, s);
+            rain(sq, s);
         }
         _ => items(sq, s, stage == 3),
     }
@@ -150,6 +151,7 @@ fn wash(sq: &mut Square, s: &Scene, depth: &[f32], rows: std::ops::Range<usize>)
         let wave = |b: u32| hash(cyc * 131 + b, 1) - 0.5;
         let shift = (wave(b0) * (1.0 - f) + wave(b0 + 1) * f) * (6.0 + 22.0 * wind)
             + (hash(row_seed, 2) - 0.5) * (1.0 + 4.0 * wind);
+        let fy = (y % 3) as f32 / 3.0;
         let sy = view::slide_of([0.0, y as f32 + 0.5])[1];
         let fresnel = (1.0 - (sy - foot) / 900.0).clamp(0.25, 1.0);
         for x in 0..N {
@@ -163,7 +165,12 @@ fn wash(sq: &mut Square, s: &Scene, depth: &[f32], rows: std::ops::Range<usize>)
             let refl = s.decor.at(src);
             let cover = ((d - 0.25) / 1.2).clamp(0.0, 1.0);
             let shallow = (d / 6.0).clamp(0.25, 1.0);
-            let st = hash(row_seed * 3 + (x as u32 >> 4), 5);
+            // the stroke's density: soft along the row and from one stroke to the next
+            let fx = x as f32 / 24.0;
+            let (ix, tx) = (fx as u32, fx.fract());
+            let tx = tx * tx * (3.0 - 2.0 * tx);
+            let along = |r: u32| hash(r * 3 + ix, 5) * (1.0 - tx) + hash(r * 3 + ix + 1, 5) * tx;
+            let st = along(row_seed) * (1.0 - fy) + along(row_seed + 1) * fy;
             let mut c = [0.0; 3];
             for k in 0..3 {
                 let wash = [0.07, 0.15, 0.19][k] * (0.8 + 0.4 * st);
@@ -172,6 +179,29 @@ fn wash(sq: &mut Square, s: &Scene, depth: &[f32], rows: std::ops::Range<usize>)
             sq.t[i] = c;
             sq.cov[i] = cover;
         }
+    }
+}
+
+/// The sirocco's rain, driven slantwise: strokes scraped clear of the gelatine, new on every drawing, more
+/// and longer and flatter as the wind rises (none in a calm).
+fn rain(sq: &mut Square, s: &Scene) {
+    let w = s.wind;
+    if w < 0.15 {
+        return;
+    }
+    let n = (((w - 0.15) / 0.85).powf(1.3) * 520.0) as u32;
+    let slant = 0.25 + 0.9 * w;
+    let len = 9.0 + 22.0 * w;
+    for i in 0..n {
+        let x = hash(s.frame, i * 3) * (N as f32 + 160.0) - 160.0 * slant.min(1.0);
+        let y = hash(s.frame, i * 3 + 1) * N as f32;
+        let l = len * (0.6 + 0.8 * hash(s.frame, i * 3 + 2));
+        let (dx, dy) = (slant * l, l);
+        let h = 0.35;
+        sq.clear_poly(
+            &[[x, y], [x + h, y], [x + dx + h, y + dy], [x + dx, y + dy]],
+            0.45,
+        );
     }
 }
 
@@ -383,8 +413,31 @@ fn person(sq: &mut Square, s: &Scene, k: usize) {
         facing: p.dir.signum(),
         water: p.water(s.ground),
         wind: s.wind,
+        flip: 1.0,
     };
     let kf = ((p.phase * 8.0) as u32) % 8;
+    // the figure's reflection first, hanging from the water's surface where it stands
+    if let Some(surf) = s.ground.surface(p.x, p.z) {
+        let hs = (surf - s.ground.paving(p.x, p.z)) / 100.0;
+        if hs > 0.02 {
+            let base = view::at(p.x, p.z, 0.0)[1];
+            let mirror = Place {
+                at: [at[0], base - (2.0 * hs - lift) * scale],
+                flip: -1.0,
+                water: 0.0,
+                ..place
+            };
+            sq.ghost = 0.55 * (hs / 0.08).min(1.0);
+            figure::person(
+                sq,
+                &p.look,
+                &mirror,
+                kf,
+                (p.tilt * place.facing, p.inside_out),
+            );
+            sq.ghost = 0.0;
+        }
+    }
     figure::person(
         sq,
         &p.look,
@@ -393,9 +446,9 @@ fn person(sq: &mut Square, s: &Scene, k: usize) {
         (p.tilt * place.facing, p.inside_out),
     );
     if p.crew.is_some_and(|c| c.1) && p.crew.is_some_and(|c| c.0 == 0) {
-        // the board the crew carries between them, on their shoulders
-        let y = 1.45 * p.look.height / 1.7;
-        let (xa, xb) = (p.x - 0.4, p.x + 2.6);
+        // the board the crew carries between them, by its ends at their hands
+        let y = 0.95 * p.look.height / 1.7;
+        let (xa, xb) = (p.x - 0.25, p.x + 2.45);
         let plank = [
             view::at(xa, p.z, y + 0.05),
             view::at(xb, p.z, y + 0.05),
@@ -426,5 +479,5 @@ fn pigeon(sq: &mut Square, s: &Scene, k: usize) {
     } else {
         -1.0
     };
-    figure::pigeon(sq, at, view::scale(g.z), facing, kf, g.flying, g.seed);
+    crate::pigeon::pigeon(sq, at, view::scale(g.z), facing, kf, g.flying, g.seed);
 }
