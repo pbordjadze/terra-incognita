@@ -55,7 +55,7 @@ pub struct Monarchs {
     run_ahead: usize,
     figures: figures::Figures,
     pencil: pencil::Pencil,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
     on: [bool; 3],
     drawn: (i64, i64),
     t: f64,
@@ -149,7 +149,7 @@ impl Toy for Monarchs {
             run_ahead: RUN_AHEAD,
             figures: figures::Figures::default(),
             pencil: pencil::Pencil::new(&ctx.gpu),
-            sound: sound::Sound::default(),
+            ears: Default::default(),
             on: [true; 3],
             drawn: (-1, -1),
             t: 0.0,
@@ -221,8 +221,13 @@ impl Toy for Monarchs {
             Phase::Down => {
                 ctx.feel(Haptic::Tick);
                 self.sky.push(p);
+                self.ears.finger.set(p[0] / W);
+                self.ears.touches.add(1.0);
             }
-            Phase::Move => self.sky.push(p),
+            Phase::Move => {
+                self.sky.push(p);
+                self.ears.finger.set(p[0] / W);
+            }
             _ => {}
         }
     }
@@ -241,7 +246,10 @@ impl Toy for Monarchs {
         self.t += dt as f64;
         self.step(dt);
         let flying = self.swarm.as_ref().map(|s| s.flying()).unwrap_or(0.0);
-        self.sound.set((flying * 6.0).min(1.0), self.sky.gust);
+        self.ears.flying.set(flying);
+        self.ears.gust.set(self.sky.gust);
+        self.ears.gust_dir.set(self.sky.gust_dir);
+        self.ears.sun.set(self.sky.sun());
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -267,7 +275,7 @@ impl Toy for Monarchs {
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
@@ -305,6 +313,12 @@ impl Toy for Monarchs {
                 "About 20,000 drawings in coloured pencil, each straight onto a frosted cel, fading into one another.",
             )
             .see("See it at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
+            Exhibit::sound(
+                "The film's track",
+                "Normand Roger, with Denis L. Chartrand, Radio-Canada, 1987",
+                "A sparse score melting into the wind, with footsteps, insects and little bells telling the story; heard here on a 1983 FM synthesizer.",
+            )
+            .see("Read about Back's films at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
             Exhibit::real(
                 "Density estimates of monarch butterflies overwintering in central Mexico",
                 "Wayne Thogmartin and others, 2017",
