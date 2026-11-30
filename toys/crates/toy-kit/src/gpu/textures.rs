@@ -105,13 +105,26 @@ fn upload_level(gpu: &Gpu, texture: &wgpu::Texture, m: u32, level: &Pixels) {
 /// The texture is exactly `Texture::from_pixels(&decode(bytes))`'s.
 pub struct Loading {
     label: String,
+    /// (widened in a slice of its own in a browser; on the decoding thread elsewhere)
+    #[cfg(target_arch = "wasm32")]
     channels: u32,
     srgb: bool,
     stage: Stage,
 }
 
+/// What the decoding thread hands back: the pixels widened too where there are threads (that took some
+/// 20 ms of a warming slice for a large photograph), the image alone in a browser, which widens it in a
+/// slice of its own.
+enum Decoded {
+    #[cfg(target_arch = "wasm32")]
+    Image(image::DynamicImage),
+    #[cfg(not(target_arch = "wasm32"))]
+    Pixels(Pixels),
+}
+
 enum Stage {
-    Decoding(crate::later::Later<image::ImageResult<image::DynamicImage>>),
+    Decoding(crate::later::Later<image::ImageResult<Decoded>>),
+    #[cfg(target_arch = "wasm32")]
     Image(image::DynamicImage),
     Pixels(Pixels),
     Mips {
@@ -132,10 +145,15 @@ impl Loading {
     pub fn new(label: &str, bytes: Vec<u8>, channels: u32, srgb: bool) -> Loading {
         Loading {
             label: label.to_string(),
+            #[cfg(target_arch = "wasm32")]
             channels,
             srgb,
             stage: Stage::Decoding(crate::later::Later::new(move || {
-                image::load_from_memory(&bytes)
+                let img = image::load_from_memory(&bytes)?;
+                #[cfg(not(target_arch = "wasm32"))]
+                return Ok(Decoded::Pixels(widen(img, channels)));
+                #[cfg(target_arch = "wasm32")]
+                Ok(Decoded::Image(img))
             })),
         }
     }
@@ -149,9 +167,14 @@ impl Loading {
                     self.stage = Stage::Decoding(d);
                     return Ok(false);
                 }
-                let img = d.take().expect("decoded")?;
-                Stage::Image(img)
+                match d.take().expect("decoded")? {
+                    #[cfg(target_arch = "wasm32")]
+                    Decoded::Image(img) => Stage::Image(img),
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Decoded::Pixels(p) => Stage::Pixels(p),
+                }
             }
+            #[cfg(target_arch = "wasm32")]
             Stage::Image(img) => Stage::Pixels(widen(img, self.channels)),
             Stage::Pixels(p) => {
                 let (texture, mips) = Texture::blank_mipped(gpu, &self.label, &p, self.srgb);
