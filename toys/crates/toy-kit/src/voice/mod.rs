@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 pub mod fm;
 pub mod media;
+pub mod optical;
 
 /// A number the simulation writes and the sound reads, without a lock (an f32 in an atomic).
 #[derive(Default, Debug)]
@@ -32,6 +33,10 @@ pub struct Glide {
 impl Glide {
     pub fn to(&mut self, target: f32, rate: f32) -> f32 {
         self.v += (target - self.v) * rate;
+        // arrived: no lingering in subnormal numbers, which are slow on x86
+        if (target - self.v).abs() < 1e-9 {
+            self.v = target;
+        }
         self.v
     }
     /// The per-sample rate that covers most of a change in `seconds` at `sr`.

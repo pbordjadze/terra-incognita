@@ -39,7 +39,7 @@ pub const ALG32: Algorithm = Algorithm {
 
 /// A four-stage envelope: from silence toward `levels[0]` at `times[0]` (seconds to most of the way),
 /// then `levels[1]`, then `levels[2]`, held there while the key is down; on release, toward
-/// `levels[3]` at `times[3]`.
+/// `levels[3]` at `times[3]` (keep it 0: a voice is freed when every envelope has died).
 #[derive(Clone, Copy, Debug)]
 pub struct Env {
     pub levels: [f32; 4],
@@ -110,7 +110,19 @@ pub const VOICES: usize = 16;
 pub struct Key(u64);
 
 impl Fm {
+    /// Every patch must have a modulator numbered above its carrier (as the DX7's algorithms all do:
+    /// the operators sound from 6 down to 1), and at least one patch.
     pub fn new(patches: Vec<Patch>) -> Fm {
+        assert!(!patches.is_empty(), "an instrument needs a patch");
+        for p in &patches {
+            for (k, mods) in p.algorithm.mods.iter().enumerate() {
+                assert!(
+                    mods.iter().all(|m| *m > k && *m < 6),
+                    "operator {} modulated from below",
+                    k + 1
+                );
+            }
+        }
         super::sine(0.0); // the sine table, built here rather than on the audio thread
         Fm {
             patches,
@@ -122,12 +134,14 @@ impl Fm {
     }
 
     /// Plays `patch` at `hz`, loudness `amp`, placed at `pan` (-1..1) on the desk; held until `release`.
-    /// With all sixteen sounding, the oldest stops.
+    /// With all sixteen sounding, the oldest let go of stops, or if every one is held, the oldest.
     pub fn note(&mut self, patch: usize, hz: f32, amp: f32, pan: f32) -> Key {
         if self.voices.len() >= VOICES {
-            self.voices.remove(0);
-            self.ids.remove(0);
+            let i = self.voices.iter().position(|v| !v.down).unwrap_or(0);
+            self.voices.remove(i);
+            self.ids.remove(i);
         }
+        let patch = patch.min(self.patches.len().saturating_sub(1));
         self.next_id += 1;
         self.voices.push(Voice {
             patch,
@@ -269,6 +283,17 @@ mod tests {
             fm.tick(48_000.0);
         }
         assert_eq!(fm.sounding(), 0);
+    }
+
+    #[test]
+    fn a_held_note_outlives_released_ones() {
+        let mut fm = Fm::new(vec![sine()]);
+        let drone = fm.note(0, 110.0, 0.1, 0.0);
+        for i in 0..40 {
+            let k = fm.note(0, 200.0 + i as f32, 0.1, 0.0);
+            fm.release(k);
+        }
+        assert!(fm.ids.contains(&drone.0));
     }
 
     #[test]

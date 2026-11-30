@@ -6,25 +6,24 @@
 
 use crate::flock::{dot, length, scale, sub, Flock, V3};
 use std::f32::consts::TAU;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use toy_kit::voice::fm::{Env, Fm, Key, OpPatch, Patch, ALG1, ALG5};
-use toy_kit::voice::{put as out, semis, soft, Glide, Noise};
+use toy_kit::voice::{put as out, semis, soft, Ear, Glide, Noise};
 use toy_kit::Synth;
 
-/// What the sound hears, from the simulation (levels as f32 bits).
+/// What the sound hears, from the simulation.
 #[derive(Default)]
 pub(crate) struct Ears {
-    pub rush: AtomicU32,
-    pub murmur: AtomicU32,
-    pub wings: AtomicU32,
-    pub rate: AtomicU32,
-    pub phase: AtomicU32,
+    pub rush: Ear,
+    pub murmur: Ear,
+    pub wings: Ear,
+    /// Your bird's wingbeat's phase (radians), as the picture shows it.
+    pub phase: Ear,
     /// Where the flock is, -1 left .. 1 right of the eye.
-    pub pan: AtomicU32,
+    pub pan: Ear,
     /// Where the birds passing close are, and how much passing there is.
-    pub pass_pan: AtomicU32,
-    pub pass: AtomicU32,
+    pub pass_pan: Ear,
+    pub pass: Ear,
 }
 
 impl Ears {
@@ -58,7 +57,6 @@ impl Ears {
         let far = (0.55 * (90.0 / dc.max(1.0)).powf(0.7)).min(1.0);
         put(&self.murmur, far * (1.0 - 0.3 * near));
         put(&self.wings, near * (0.15 + 0.5 * you.flap));
-        put(&self.rate, you.rate);
         put(&self.phase, you.phase);
         put(&self.pan, (dot(to_c, right) / dc.max(1.0)).clamp(-1.0, 1.0));
         put(&self.pass_pan, (pass_pan / pass.max(1e-4)).clamp(-1.0, 1.0));
@@ -66,11 +64,11 @@ impl Ears {
     }
 }
 
-pub(crate) fn put(a: &AtomicU32, v: f32) {
-    a.store(v.to_bits(), Ordering::Relaxed)
+fn put(a: &Ear, v: f32) {
+    a.set(v)
 }
-pub(crate) fn get(a: &AtomicU32) -> f32 {
-    f32::from_bits(a.load(Ordering::Relaxed))
+fn get(a: &Ear) -> f32 {
+    a.get()
 }
 
 const A2: f32 = 110.0;
@@ -147,7 +145,9 @@ pub(crate) struct Wind {
     chord: Option<[Key; 2]>,
     lv: [Glide; 6],
     noise: Noise,
+    /// The wingbeat's phase as last seen (turns), and whether a stroke is due.
     phase: f32,
+    stroke: bool,
     beats: u32,
     /// Passing notes and wingbeats still held, with the seconds left until each is let go.
     held: Vec<(Key, f32)>,
@@ -162,6 +162,7 @@ impl Wind {
             lv: [Glide::default(); 6],
             noise: Noise::new(0x1234_5678),
             phase: 0.0,
+            stroke: false,
             beats: 0,
             held: Vec::with_capacity(16),
         }
@@ -184,7 +185,6 @@ impl Synth for Wind {
             get(&self.ears.pass_pan),
             get(&self.ears.rush),
         ];
-        let beat = get(&self.ears.rate).max(1.0);
         let g = Glide::rate(0.05, sr);
         if self.chord.is_none() {
             self.chord = Some([
@@ -192,6 +192,11 @@ impl Synth for Wind {
                 self.fm.note(0, semis(A2, 7.0), 0.0, 0.0),
             ]);
         }
+        // The picture's wingbeat came round since the last buffer (its phase fell back past the top):
+        // one pluck, at most, in this buffer.
+        let seen = (get(&self.ears.phase) / TAU).rem_euclid(1.0);
+        self.stroke = seen < self.phase - 0.5;
+        self.phase = seen;
         for frame in frames.chunks_mut(channels) {
             for (k, t) in target.iter().enumerate() {
                 self.lv[k].to(*t, g);
@@ -212,10 +217,9 @@ impl Synth for Wind {
                 let k = self.fm.note(1, hz, amp, side);
                 self.held.push((k, 0.2));
             }
-            // Your bird: a pluck at the top of each stroke.
-            let before = self.phase;
-            self.phase = (self.phase + beat / sr) % 1.0;
-            if self.phase < before && wings > 0.05 && self.fm.sounding() < 16 {
+            // Your bird: a pluck at the top of each stroke, when the picture's wingbeat comes round.
+            if self.stroke && wings > 0.05 && self.fm.sounding() < 16 {
+                self.stroke = false;
                 self.beats = self.beats.wrapping_add(1);
                 let hz = semis(A2 * 4.0, BEAT[self.beats as usize % 4]);
                 let k = self.fm.note(2, hz, 0.35 * wings.min(1.0), 0.0);
@@ -234,11 +238,6 @@ impl Synth for Wind {
             let (l, r) = self.fm.tick(sr);
             out(frame, soft(l * 1.7), soft(r * 1.7));
         }
-        // Keep the phase near what the picture shows.
-        let seen = get(&self.ears.phase) / TAU;
-        if (seen - self.phase).abs() > 0.25 {
-            self.phase = seen.rem_euclid(1.0);
-        }
     }
 }
 
@@ -256,7 +255,6 @@ mod tests {
             (&ears.pass, 1.5),
             (&ears.rush, 1.6),
             (&ears.wings, 0.65),
-            (&ears.rate, 10.0),
         ] {
             put(a, v);
         }

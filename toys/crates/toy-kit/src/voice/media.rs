@@ -15,7 +15,7 @@ impl FloatDac {
         let x = x.clamp(-1.0, 1.0);
         let m = x.abs().max(1e-9);
         let e = (-m.log2()).floor().clamp(0.0, self.steps as f32);
-        let step = 2f32.powf(-e) / (1u32 << (self.bits - 1)) as f32;
+        let step = 2f32.powf(-e) / (1u32 << (self.bits.clamp(1, 24) - 1)) as f32;
         (x / step).round() * step
     }
 }
