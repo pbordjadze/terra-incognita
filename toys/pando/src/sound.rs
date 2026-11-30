@@ -1,152 +1,225 @@
-//! The sound of aspens in wind: a bright hiss, like rain beginning, that swells as a gust comes
-//! through; nearer one stem, the hiss breaks into the patter of single leaves ticking against each
-//! other; at one leaf, only its own soft flutter; under the lens, almost nothing. Drawn from noise,
-//! not recorded.
+//! Pando's sound, in its style's voice: Csuri and Shaffer's Hummingbird (1967) is catalogued as silent
+//! (SOURCES.md), so the long way is near silence, and the only sound the machine that made its frames: a
+//! microfilm plotter drawing each picture line by line with its one pen, then its camera advancing the
+//! film to the next frame. Here a new drawing is made as often as the wind moves the grove (none in a calm,
+//! many in a gust); each begins with the camera's advance, a clunk of the claw and the film, and then the
+//! pen scratches out its lines one after another, as many as the drawing has, short and dry. A finger put
+//! down starts a drawing at once; a dive to the next scale winds the film on with the motor's whirr.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use toy_kit::voice::{soft, Ear, Noise, OnePole, Svf};
 use toy_kit::Synth;
 
-#[derive(Default, Clone, Copy)]
-pub struct Mix {
-    /// The wind where we are, m/s.
-    pub wind: f32,
-    /// How near: 0 the grove, 1 one stem, 2 one leaf, 3 its skin (fractional in a dive).
-    pub near: f32,
-    /// One leaf's twist rate (rad/s), for its own flutter.
-    pub flutter: f32,
+/// What the sound hears, set each step and each drawing.
+#[derive(Default)]
+pub struct Ears {
+    /// The wind where we are (m/s).
+    pub wind: Ear,
+    /// The lines in the drawing on screen.
+    pub lines: Ear,
+    /// Fingers put down and dives begun (counts since the sound last looked).
+    pub downs: Ear,
+    pub dives: Ear,
 }
 
-#[derive(Clone, Default)]
-pub struct Sound(Arc<Mutex<Mix>>);
+/// Drawings a second: a few in a light air, up to a dozen in a gust (the wind's speed for the most, m/s).
+const DRAWINGS: (f32, f32) = (0.0, 12.0);
+const GUST: f32 = 9.0;
+/// The most strokes heard in one drawing.
+const STROKES: u32 = 14;
+
+pub struct Sound {
+    ears: Arc<Ears>,
+    noise: Noise,
+    /// Seconds to the next drawing (with no wind, none comes).
+    next: f32,
+    /// The camera's advance: the clunk's level and the drum's phase.
+    clunk: f32,
+    clunk_phase: f32,
+    /// The pen: strokes left in this drawing, samples left of this stroke and of the gap after it, its
+    /// pitch, its level.
+    strokes: u32,
+    stroke_left: f32,
+    gap_left: f32,
+    stroke_hz: f32,
+    pen: f32,
+    band: Svf,
+    /// The motor winding on: its level, phase.
+    whirr: f32,
+    whirr_phase: f32,
+    whirr_lp: OnePole,
+    lines: f32,
+    /// Drawings made, for the tests.
+    drawn: u32,
+}
+
+fn clean(v: f32) -> f32 {
+    if v.is_finite() {
+        v
+    } else {
+        0.0
+    }
+}
 
 impl Sound {
-    pub fn set(&self, m: Mix) {
-        if let Ok(mut s) = self.0.lock() {
-            *s = m;
+    pub fn new(ears: Arc<Ears>) -> Sound {
+        Sound {
+            ears,
+            noise: Noise::new(0x2545_f491),
+            next: 0.0,
+            clunk: 0.0,
+            clunk_phase: 0.0,
+            strokes: 0,
+            stroke_left: 0.0,
+            gap_left: 0.0,
+            stroke_hz: 2500.0,
+            pen: 0.0,
+            band: Svf::default(),
+            whirr: 0.0,
+            whirr_phase: 0.0,
+            whirr_lp: OnePole::default(),
+            lines: 0.0,
+            drawn: 0,
         }
     }
 
-    pub fn synth(&self) -> Box<dyn Synth> {
-        Box::new(Rustle {
-            mix: self.0.clone(),
-            now: Mix::default(),
-            seed: 0x2545_f491,
-            hiss: [[0.0; 2]; 2],
-            lo: [[0.0; 2]; 2],
-            flap: [0.0; 2],
-            level: 0.0,
-            ticks: Vec::with_capacity(64),
-            owed: 0.0,
-        })
+    /// A new drawing: the camera advances, and the pen has this many strokes to make in `secs`.
+    fn drawing(&mut self, secs: f32, sr: f32) {
+        self.drawn = self.drawn.wrapping_add(1);
+        self.clunk = 1.0;
+        self.clunk_phase = 0.0;
+        self.strokes = ((self.lines / 25.0).ceil() as u32).clamp(2, STROKES);
+        // the strokes share the drawing's time with the gaps between them
+        let each = (secs * 0.8 / self.strokes as f32).clamp(0.008, 0.06);
+        self.stroke_left = 0.0;
+        self.gap_left = 0.02 * sr;
+        self.pen = each;
     }
 }
 
-struct Tick {
-    phase: f32,
-    freq: f32,
-    amp: f32,
-    pan: f32,
-    age: f32,
-}
-
-struct Rustle {
-    mix: Arc<Mutex<Mix>>,
-    now: Mix,
-    seed: u32,
-    hiss: [[f32; 2]; 2],
-    lo: [[f32; 2]; 2],
-    flap: [f32; 2],
-    level: f32,
-    ticks: Vec<Tick>,
-    owed: f32,
-}
-
-impl Rustle {
-    fn rand(&mut self) -> f32 {
-        self.seed ^= self.seed << 13;
-        self.seed ^= self.seed >> 17;
-        self.seed ^= self.seed << 5;
-        (self.seed >> 8) as f32 / (1u32 << 24) as f32
-    }
-}
-
-/// A state-variable filter's band pass.
-fn svf(s: &mut [f32; 2], x: f32, f: f32, q: f32) -> f32 {
-    let low = s[1] + f * s[0];
-    let high = x - low - q * s[0];
-    let band = f * high + s[0];
-    s[0] = band;
-    s[1] = low;
-    band
-}
-
-impl Synth for Rustle {
+impl Synth for Sound {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        if let Ok(m) = self.mix.try_lock() {
-            self.now = *m;
+        let sr = rate as f32;
+        let e = self.ears.clone();
+        let wind = clean(e.wind.get()).max(0.0);
+        self.lines = clean(e.lines.get()).max(0.0);
+        let gust = (wind / GUST).min(1.0);
+        let per_s = DRAWINGS.0 + (DRAWINGS.1 - DRAWINGS.0) * gust;
+        if e.downs.take() >= 1.0 {
+            self.drawing(0.25, sr);
+            self.next = 0.25;
         }
-        let m = self.now;
-        let dt = 1.0 / rate as f32;
-        let fq = |hz: f32| (2.0 * (std::f32::consts::PI * hz / rate as f32).sin()).min(1.0);
-        let (f_hiss, f_air, f_lo) = (fq(3400.0), fq(1300.0), fq(240.0));
-        let w = m.wind.max(0.0);
-        // how loud the leaves are: grows with the wind, fades as we go in past one leaf
-        let close = (1.0 - (m.near - 1.5).max(0.0) / 1.5).clamp(0.05, 1.0);
-        let target = (w / 7.0).min(1.0).powf(1.3) * 0.22 * close + 0.012;
-        // ticks of leaf on leaf near one stem
-        let tick_rate = if m.near > 0.5 && m.near < 2.2 {
-            w * w * 6.0 * (1.0 - (m.near - 1.0).abs()).max(0.0)
-        } else {
-            0.0
-        };
+        if e.dives.take() >= 1.0 {
+            self.whirr = 1.0;
+        }
         let frames = out.len() / channels.max(1);
+        let dt = 1.0 / sr;
+        let clunk_k = (-1.0 / (0.03 * sr)).exp();
+        let whirr_k = (-1.0 / (0.35 * sr)).exp();
         for f in 0..frames {
-            self.level += (target - self.level) * 0.0004;
-            let n1 = self.rand() * 2.0 - 1.0;
-            let n2 = self.rand() * 2.0 - 1.0;
-            let mut s = [0.0f32; 2];
-            for (c, n) in [n1, n2].into_iter().enumerate() {
-                // the grove's hiss: brighter near a stem, broader far off
-                let bright = svf(&mut self.hiss[c], n, f_hiss, 0.9);
-                let air = svf(&mut self.lo[c], n * 0.5, f_air, 1.2);
-                let mixk = (m.near / 1.2).clamp(0.0, 1.0);
-                s[c] = self.level * (bright * (0.5 + 0.5 * mixk) + air * 0.6 * (1.0 - mixk));
-            }
-            // one leaf's own flutter: a soft low flap as it turns through edge-on
-            if m.near > 1.4 {
-                let flap = svf(&mut self.flap, n1, f_lo, 2.0) * (m.flutter.abs() / 30.0).min(1.0);
-                let k = (1.0 - (m.near - 2.0).abs()).max(0.0) * 0.25;
-                s[0] += flap * k;
-                s[1] += flap * k;
-            }
-            self.owed += tick_rate * dt;
-            while self.owed >= 1.0 {
-                self.owed -= 1.0;
-                if self.ticks.len() < 60 {
-                    let freq = 2500.0 + 3500.0 * self.rand();
-                    let amp = 0.03 + 0.06 * self.rand();
-                    let pan = self.rand();
-                    self.ticks.push(Tick {
-                        phase: 0.0,
-                        freq,
-                        amp,
-                        pan,
-                        age: 0.0,
-                    });
+            // a new drawing as often as the wind moves the grove
+            if per_s > 0.3 {
+                self.next -= dt;
+                if self.next <= 0.0 {
+                    let secs = 1.0 / per_s;
+                    self.next += secs;
+                    self.drawing(secs, sr);
                 }
             }
-            for t in &mut self.ticks {
-                let env = (-t.age / 0.004).exp();
-                let v = (t.phase * std::f32::consts::TAU).sin() * t.amp * env;
-                s[0] += v * (1.0 - t.pan);
-                s[1] += v * t.pan;
-                t.phase += t.freq * dt;
-                t.age += dt;
+            let mut s = 0.0;
+            // the camera: a dull knock of the claw, and the click of the film seating
+            if self.clunk > 0.0 {
+                self.clunk_phase = (self.clunk_phase + 70.0 * dt).fract();
+                let knock = (self.clunk_phase * std::f32::consts::TAU).sin() * self.clunk * 0.35;
+                let click = if self.clunk > 0.97 {
+                    self.noise.white() * 0.25
+                } else {
+                    0.0
+                };
+                s += knock + click;
+                self.clunk *= clunk_k;
+                if self.clunk < 1e-4 {
+                    self.clunk = 0.0;
+                }
             }
-            self.ticks.retain(|t| t.age < 0.03);
-            for c in 0..channels {
-                out[f * channels + c] = s[c.min(1)].clamp(-1.0, 1.0);
+            // the pen: one stroke after another, dry scratches through a narrow band
+            if self.stroke_left > 0.0 {
+                self.stroke_left -= 1.0;
+                let n = self.noise.white();
+                let b = self.band.tick(n, self.stroke_hz, 0.25, sr).band;
+                s += b * 0.22;
+                if self.stroke_left <= 0.0 {
+                    self.gap_left = (0.004 + 0.01 * (self.noise.white() * 0.5 + 0.5)) * sr;
+                }
+            } else if self.gap_left > 0.0 {
+                self.gap_left -= 1.0;
+                if self.gap_left <= 0.0 && self.strokes > 0 {
+                    self.strokes -= 1;
+                    self.stroke_left = self.pen * (0.5 + (self.noise.white() * 0.5 + 0.5)) * sr;
+                    // a longer stroke drawn faster sounds higher
+                    self.stroke_hz = 1800.0 + 2600.0 * (self.noise.white() * 0.5 + 0.5);
+                }
+            }
+            // the film wound on: the motor's whirr
+            if self.whirr > 0.0 {
+                self.whirr_phase = (self.whirr_phase + 95.0 * dt).fract();
+                let saw = self.whirr_phase * 2.0 - 1.0;
+                s += self.whirr_lp.low(saw, 900.0, sr) * self.whirr * 0.3;
+                self.whirr *= whirr_k;
+                if self.whirr < 1e-4 {
+                    self.whirr = 0.0;
+                }
+            }
+            let y = soft(s * 0.7);
+            if channels >= 2 {
+                out[f * channels] = y;
+                out[f * channels + 1] = y;
+                for c in 2..channels {
+                    out[f * channels + c] = 0.0;
+                }
+            } else if channels == 1 {
+                out[f] = y;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rms(buf: &[f32]) -> f32 {
+        (buf.iter().map(|v| v * v).sum::<f32>() / buf.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn a_calm_is_silent_and_a_finger_is_heard_at_once() {
+        let ears = Arc::new(Ears::default());
+        ears.lines.set(200.0);
+        let mut s = Sound::new(ears.clone());
+        let mut buf = vec![0.0f32; 2 * 2048];
+        for _ in 0..10 {
+            s.render(&mut buf, 2, 48_000.0);
+        }
+        assert!(rms(&buf) < 1e-6, "{}", rms(&buf));
+        ears.downs.add(1.0);
+        s.render(&mut buf, 2, 48_000.0);
+        assert!(rms(&buf) > 0.01, "{}", rms(&buf));
+        assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_gust_draws_more_often() {
+        let count = |wind: f32| {
+            let ears = Arc::new(Ears::default());
+            ears.wind.set(wind);
+            let mut s = Sound::new(ears.clone());
+            let mut buf = vec![0.0f32; 2 * 480];
+            for _ in 0..200 {
+                s.render(&mut buf, 2, 48_000.0);
+            }
+            s.drawn
+        };
+        assert!(count(9.0) > count(2.0));
     }
 }

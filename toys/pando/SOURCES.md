@@ -57,7 +57,7 @@ and its skin are drawn from code (src/), and they move by the rules below.
   vapour leaving the open pores, and the light.
 - **The look**: late September at evening, the ridges of the Fishlake Plateau, the stems three metres
   apart, and the gold, all made up after the place.
-- **The sound**: the leaves' hiss and patter and one leaf's flutter, drawn from noise.
+- **The sound**: no longer the leaves' hiss and patter (until November 30, 2026); now the plotter's, at the end.
 
 ## The look
 
@@ -83,3 +83,18 @@ drum-plotter stills are ink on paper); paper laid under each crown, stem and lea
 lines behind (hidden lines; a 1967 plotter drew every line); the pen's width; the drawings of the crown,
 the bark's eyes and the leaf marks; the far trees thinned; a finger's shade on the skin as hatching. The
 autumn gold above is no longer drawn: the plotter has one ink.
+
+## The sound: the plotter, and otherwise silence
+
+- *Hummingbird* is catalogued as silent: search summaries of MoMA's catalogue ("16mm (black and white,
+  silent)") and Tate's ("B/W, silent, 10 minutes"); neither page could be fetched, so this is *unverified*.
+  No score, composer or sound by Csuri or Shaffer was found. Its frames came off "a CalComp Model 835
+  microfilm plotter" (above).
+- So the long way is near silence, and the only sound the machine that made the frames (`src/sound.rs`): a
+  new drawing as often as the wind moves the grove (none in a calm, up to a dozen a second in a gust), each
+  beginning with the camera advancing the film (a knock of the claw, the click of the film seating), then
+  the one pen scratching out the drawing's lines one after another, more strokes the more lines the drawing
+  has. A finger put down starts a drawing at once; a dive to the next scale winds the film on with the
+  motor's whirr.
+- **Drawn, not sourced:** every sound of the plotter and its camera (the CalComp 835's own were not found),
+  how often it draws, the strokes' pitch and length.
