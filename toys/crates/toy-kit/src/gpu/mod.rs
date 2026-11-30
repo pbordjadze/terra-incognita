@@ -376,6 +376,11 @@ fn required_limits(
     let request = |granted: &wgpu::Limits| {
         let mut l = base.clone().using_resolution(granted.clone());
         l.max_texture_dimension_2d = l.max_texture_dimension_2d.max(4096);
+        // the iOS Simulator grants 15 inter-stage variables where wgpu's default asks 16, so asking the
+        // default refused the device and nothing started; ask no more than is granted (a phone grants 31)
+        l.max_inter_stage_shader_variables = l
+            .max_inter_stage_shader_variables
+            .min(granted.max_inter_stage_shader_variables);
         l
     };
     Ok(if crate::budget::iphone() {
