@@ -12,6 +12,19 @@ pub(crate) struct Ears {
     pub wings: AtomicU32,
     pub rate: AtomicU32,
     pub phase: AtomicU32,
+    pub pan: AtomicU32,
+    pub pass_pan: AtomicU32,
+    pub pass: AtomicU32,
+    pub dist: AtomicU32,
+}
+
+/// The sound mockups: `MURM_SOUND=near|fm` picks one (not for merging).
+pub(crate) fn pick(ears: Arc<Ears>) -> Option<Box<dyn Synth>> {
+    match std::env::var("MURM_SOUND").as_deref() {
+        Ok("near") => Some(Box::new(crate::mock_near::Near::new(ears))),
+        Ok("fm") => Some(Box::new(crate::mock_fm::Fm::new(ears))),
+        _ => Some(Box::new(Wind::new(ears))),
+    }
 }
 
 pub(crate) fn put(a: &AtomicU32, v: f32) {

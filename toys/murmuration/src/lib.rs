@@ -13,12 +13,14 @@ mod growth;
 mod opening;
 pub mod sky;
 pub mod sun;
+mod mock_fm;
+mod mock_near;
 mod wind;
 
 use flock::{addv, cross, dot, length, local, norm, ring_heading, scale, sub, Flock, V3};
 use std::sync::Arc;
 use toy_kit::{Ctx, Phase, PointerEvent, Synth, Toy};
-use wind::{put, Ears, Wind};
+use wind::{put, Ears};
 
 /// Ham Wall RSPB reserve, Somerset: a winter roost of starlings in the reed beds.
 pub const PLACE: (f64, f64) = (-2.787, 51.153);
@@ -825,7 +827,7 @@ impl Toy for Murmuration {
         // The hush of the birds round the eye, and the whoosh of each one passing close: by how
         // near it comes and how fast it goes past (the eye moves with your bird while you fly).
         let eye_v = scale(self.flock.birds[self.flock.you].vel, self.near);
-        let (mut round, mut pass) = (0.0f32, 0.0f32);
+        let (mut round, mut pass, mut pass_pan) = (0.0f32, 0.0f32, 0.0f32);
         for b in &self.flock.birds {
             let d = sub(b.pos, self.eye.pos);
             let d2 = dot(d, d);
@@ -833,7 +835,9 @@ impl Toy for Murmuration {
                 round += 1.0 / (1.0 + d2 * 0.25);
                 if d2 < 49.0 {
                     let k = 1.0 - d2.sqrt() / 7.0;
-                    pass += k * k * length(sub(b.vel, eye_v)) / 10.0;
+                    let p = k * k * length(sub(b.vel, eye_v)) / 10.0;
+                    pass += p;
+                    pass_pan += p * (dot(d, self.eye.right) / d2.sqrt().max(0.1));
                 }
             }
         }
@@ -847,6 +851,12 @@ impl Toy for Murmuration {
             (0.55 * (90.0 / dc.max(1.0)).powf(0.7)).min(1.0) * (1.0 - 0.3 * self.near),
         );
         put(&self.ears.wings, self.near * (0.15 + 0.5 * you.flap));
+        // Sound mockups (painting-company thread on sound): where the flock and the passing birds are.
+        let to_c = sub(c, self.eye.pos);
+        put(&self.ears.pan, (dot(to_c, self.eye.right) / dc.max(1.0)).clamp(-1.0, 1.0));
+        put(&self.ears.pass_pan, (pass_pan / pass.max(1e-4)).clamp(-1.0, 1.0));
+        put(&self.ears.pass, pass);
+        put(&self.ears.dist, dc);
         put(&self.ears.rate, you.rate);
         put(&self.ears.phase, you.phase);
     }
@@ -979,7 +989,7 @@ impl Toy for Murmuration {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(Box::new(Wind::new(self.ears.clone())))
+        wind::pick(self.ears.clone())
     }
 
     fn save(&self) -> Option<String> {
