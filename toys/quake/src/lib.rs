@@ -38,6 +38,8 @@ const WANDER_PT: f64 = 12.0;
 /// faults running mostly west-northwest; SOURCES.md).
 const HOLD_DEPTH: f64 = 10.0;
 const HOLD_STRIKE: f64 = 300.0;
+/// How long after its tear stops a mainshock keeps the line at the top (s): its roll is crossing the basin.
+const MAIN_LINE_S: f64 = 12.0;
 /// The phosphor and the rescan camera's lag together: how long a trace lingers (s).
 const LAG: f64 = 0.05;
 
@@ -194,6 +196,22 @@ impl Quake {
             }
             _ => self.great(),
         }
+    }
+
+    /// An aftershock takes the line at the top, once its mainshock's roll has passed (until then the line
+    /// keeps the mainshock's name, so the waves crossing aren't taken for the aftershock's).
+    fn name_aftershock(&mut self, t: f64) {
+        if let Some((t0, c)) = self.caption {
+            let main = !matches!(c, Caption::Aftershock);
+            let rolling = self
+                .running
+                .iter()
+                .any(|r| r.0.t0 == t0 && t - t0 < r.0.dur + MAIN_LINE_S);
+            if main && rolling {
+                return;
+            }
+        }
+        self.caption = Some((t, Caption::Aftershock));
     }
 
     /// A finger has held still long enough: the ground under it tears.
@@ -494,7 +512,7 @@ impl Toy for Quake {
             self.pending.remove(0).1
         };
         let q = Running::new(s.at, s.depth, s.mag, s.strike, self.t);
-        self.caption = Some((self.t, Caption::Aftershock));
+        self.name_aftershock(self.t);
         self.begin(q, false);
     }
 
@@ -507,7 +525,7 @@ impl Toy for Quake {
         }
         while self.pending.first().is_some_and(|p| p.0 <= t) {
             let s = self.pending.remove(0).1;
-            self.caption = Some((t, Caption::Aftershock));
+            self.name_aftershock(t);
             self.begin(Running::new(s.at, s.depth, s.mag, s.strike, t), false);
         }
         self.running.retain(|r| !r.0.gone(t));
@@ -602,7 +620,7 @@ impl Toy for Quake {
             &[
                 "A quake is a fault tearing. Hold: a second makes a 5, five seconds a 6, twenty a 7.",
                 "Bigger quakes shake harder, farther, longer and slower. A jolt comes first, then the roll.",
-                "Big ones bring aftershocks; shake for the next. Tap to stand somewhere. Left alone, LA's great quakes come round.",
+                "Big ones bring aftershocks: shake the phone for the next. Tap to stand somewhere and feel it. Left alone, LA's great quakes come round.",
             ],
             "",
         ))
