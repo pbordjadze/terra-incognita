@@ -327,6 +327,12 @@ impl Toy for Elkmont {
                 "Watch it at the NFB",
                 "https://www.nfb.ca/film/blinkity-blank/",
             ),
+            Exhibit::sound(
+                "Dots",
+                "Norman McLaren, National Film Board of Canada, 1940",
+                "Sound drawn with pen and ink straight onto the film's soundtrack, read by light as it runs.",
+            )
+            .see("Hear it at the NFB", "https://www.nfb.ca/film/dots/"),
             Exhibit::real(
                 "Synchronous fireflies",
                 "Photinus carolinus, Elkmont, Great Smoky Mountains",

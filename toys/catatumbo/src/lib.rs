@@ -542,6 +542,12 @@ impl Toy for Catatumbo {
                 "An oscilloscope's beam, steered by knobs to music, filmed and printed through colour filters.",
             )
             .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Bute.htm"),
+            Exhibit::sound(
+                "Lissajous's tuning forks",
+                "Jules Antoine Lissajous, France, 1855",
+                "Two forks at right angles swing one beam of light; the ratio of their pitches draws the figure.",
+            )
+            .see("Read about it at the Whipple Museum", "https://www.whipplemuseum.cam.ac.uk/explore-whipple-collections/acoustics/lissajous-tuning-forks-standardisation-musical-sound"),
             Exhibit::real(
                 "Catatumbo lightning",
                 "Lake Maracaibo, Venezuela",

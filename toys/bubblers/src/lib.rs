@@ -274,6 +274,12 @@ impl Toy for Bubblers {
                 "Thousands of beads moved by hand under a camera that keeps pulling back.",
             )
             .see("Watch it at the NFB", "https://www.nfb.ca/film/bead_game/"),
+            Exhibit::sound(
+                "The tabla",
+                "Jnan Prakash Ghosh, Bead Game, National Film Board of Canada, 1977",
+                "A pair of hand drums struck by the fingers; the heel of the hand presses a head to bend its pitch.",
+            )
+            .see("Hear it at the NFB", "https://blog.nfb.ca/blog/2016/01/28/watch-5-free-ishu-patel-animation-short-films/"),
             Exhibit::real(
                 "Sand-bubbler crabs",
                 "Indo-Pacific beaches, at low tide",

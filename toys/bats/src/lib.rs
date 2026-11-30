@@ -512,6 +512,12 @@ impl Toy for Bats {
                 "Thousands of pins pushed in and out of a lit screen, their shadows filmed.",
             )
             .see("See it at the Centre Pompidou", "https://www.centrepompidou.fr/en/ressources/oeuvre/cezK8g"),
+            Exhibit::sound(
+                "The 78 rpm record",
+                "London Symphony Orchestra under Albert Coates, His Master's Voice",
+                "A needle reads one coarse groove spiralling in a shellac disc at 78 rpm, so the orchestra comes in mono.",
+            )
+            .see("Read about it at the University of Illinois Library", "https://psap.library.illinois.edu/format-id-guide/phonodisc"),
             Exhibit::real(
                 "Hawks hunting a bat column",
                 "Brighton, Taylor and others, New Mexico, 2021",

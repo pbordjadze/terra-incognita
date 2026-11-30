@@ -342,6 +342,12 @@ impl Toy for Hoh {
                 "Paper cutouts on layered glass, lit from behind, with lather for the glow.",
             )
             .see("See it at Light Cone", "https://lightcone.org/en/video-6225-l-idee"),
+            Exhibit::sound(
+                "Ondes Martenot",
+                "Maurice Martenot, Paris, 1928",
+                "One electronic tone, slid in pitch by a ring on a wire, sung through a gong or tuned strings.",
+            )
+            .see("Read about it at 120 Years of Electronic Music", "https://120years.net/the-ondes-martenotmaurice-martenotfrance1928/"),
             Exhibit::real(
                 "Nurse logs and colonnades",
                 "Hoh Rain Forest, Olympic National Park, Washington",

@@ -485,6 +485,12 @@ impl Toy for Bore {
                 "Qi Baishi's graded ink-and-water painting, made to move for the first time.",
             )
             .see("Read about it at the BFI", "https://www.bfi.org.uk/sight-and-sound/features/te-wei-founding-father-chinese-animation"),
+            Exhibit::sound(
+                "Dizi",
+                "Bamboo flute, China; in the Penn Museum, Philadelphia",
+                "A bamboo flute with a thin membrane over an extra hole, which buzzes as it is played.",
+            )
+            .see("Read about it at the Penn Museum", "https://collections.penn.museum/collections/object/290286"),
             Exhibit::real(
                 "The Qiantang tidal bore",
                 "Yanguan, Haining, Zhejiang, China",

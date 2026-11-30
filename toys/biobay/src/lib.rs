@@ -299,6 +299,12 @@ impl Toy for MosquitoBay {
                 "Hands pressed into a stretched rubber screen catch a thin sheet of coloured light.",
             )
             .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Fischinger/Lumigraph.htm"),
+            Exhibit::sound(
+                "Ornament Sound",
+                "Oskar Fischinger, Berlin, 1932",
+                "Ornaments cut out and filmed frame by frame along the soundtrack's edge, played by the projector's light.",
+            )
+            .see("Read about it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Fischinger/SoundOrnaments.htm"),
             Exhibit::real(
                 "Bioluminescent dinoflagellates",
                 "Puerto Mosquito, Vieques, Puerto Rico",

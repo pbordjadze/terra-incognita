@@ -11,6 +11,12 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
             "Drawings fed to an early computer, which made the frames between them.",
         )
         .see("Watch it at the NFB", "https://www.nfb.ca/film/metadata_en/"),
+        Exhibit::sound(
+            "The Moog ladder filter",
+            "Robert Moog, R. A. Moog Co., Trumansburg, New York, 1966",
+            "Four stages of paired transistors and capacitors, a ladder, cut a tone's highs where a voltage sets.",
+        )
+        .see("Read the patent at Google Patents", "https://patents.google.com/patent/US3475623A/en"),
         Exhibit::real(
             "Snow crystal growth",
             "Clifford Reiter, 2005",

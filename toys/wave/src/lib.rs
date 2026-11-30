@@ -532,6 +532,8 @@ impl Toy for Wave {
         vec![
             Exhibit::look("BEFLIX", "Ken Knowlton, Bell Labs, New Jersey, 1963", "Pictures as grids of cells, written by a program and filmed off a microfilm recorder.")
                 .see("Watch his film at the Computer History Museum", "https://www.youtube.com/watch?v=-aUvXn1okbM"),
+            Exhibit::sound("MUSIC IV", "Max Mathews and Joan Miller, Bell Labs, New Jersey, 1963", "Instruments built in a program from unit generators, run on an IBM 7094 to compute the sound.")
+                .see("Read about it at Wikipedia", "https://en.wikipedia.org/wiki/MUSIC-N"),
             Exhibit::real("Mexican waves", "I. Farkas, D. Helbing and T. Vicsek, 2002", "A crowd acts as an excitable medium: a few dozen standing at once can start a wave.")
                 .see("Read the study", "https://arxiv.org/abs/cond-mat/0210073"),
             Exhibit::place("Estadio Azteca, or any full stadium", "A big match, in a lull in play", "Any crowd can make one: it takes a few dozen standing at once to start it.")

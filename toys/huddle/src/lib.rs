@@ -496,6 +496,12 @@ impl Toy for Huddle {
                 "Read about it at Animatsiya",
                 "https://www.animatsiya.net/film.php?filmid=617",
             ),
+            Exhibit::sound(
+                "The ANS synthesizer",
+                "Yevgeny Murzin, Moscow, 1958",
+                "Tones scratched through black mastic on a glass plate, read by light and photocells: 720 pure tones.",
+            )
+            .see("Read about it at 120 Years of Electronic Music", "https://120years.net/the-ans-synthesisereugeniy-murzinsoviet-union1958-2/"),
             Exhibit::real(
                 "The emperor penguin huddle",
                 "Zitterbart, Fabry and others, Atka Bay, Antarctica, 2011",

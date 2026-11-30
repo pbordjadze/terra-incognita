@@ -627,6 +627,15 @@ impl Toy for Pando {
                 "Watch it at the Computer History Museum",
                 "https://www.youtube.com/watch?v=CQKnoFCEyZs",
             ),
+            Exhibit::sound(
+                "CalComp Model 835",
+                "California Computer Products, Anaheim, California, by 1967",
+                "A plotter that draws each line with a cathode-ray tube's beam, recorded onto microfilm.",
+            )
+            .see(
+                "Read about it at the TIB library",
+                "https://goobi.tib.eu/viewer/fulltext/1048639142/207",
+            ),
             Exhibit::real(
                 "Pando",
                 "Fishlake National Forest, Utah",

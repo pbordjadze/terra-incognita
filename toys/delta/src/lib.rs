@@ -262,6 +262,12 @@ impl Toy for Delta {
                 "An analog video computer of Moog-like modules, patched by hand and played live.",
             )
             .see("See it at the Video History Project", "https://www.videohistoryproject.org/sandin-image-processor-excerpts-description-analog-ip-modules-pioneers-electronic-art"),
+            Exhibit::sound(
+                "The Moog modular synthesizer",
+                "Robert Moog, Trumansburg, New York, 1964",
+                "Oscillators, filters and amplifiers in separate modules, patched by cords and steered by voltages.",
+            )
+            .see("Read about it at the Moogseum", "https://artsandculture.google.com/story/agUh-zsKII1HOQ"),
             Exhibit::real(
                 "The Okavango flood",
                 "Okavango Delta, Botswana",
