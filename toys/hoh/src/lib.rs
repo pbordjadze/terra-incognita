@@ -329,6 +329,12 @@ impl Toy for Hoh {
                 "Seedlings live on fallen logs, not the mossy floor; when a log rots, they stand on stilts.",
             )
             .see("See it in the park", "https://www.nps.gov/olym/learn/nature/temperate-rain-forests.htm"),
+            Exhibit::place(
+                "Hoh Rain Forest, Olympic National Park",
+                "Year round; wettest in winter",
+                "Walk the Hall of Mosses or the Spruce Nature Trail, two short loops from the visitor center.",
+            )
+            .see("Plan a visit at the National Park Service", "https://www.nps.gov/olym/planyourvisit/visiting-the-hoh.htm"),
         ]
     }
 

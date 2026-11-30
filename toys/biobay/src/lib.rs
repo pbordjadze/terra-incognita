@@ -296,6 +296,12 @@ impl Toy for MosquitoBay {
                 "Pyrodinium bahamense flashes blue when the water is stirred; it shows best on moonless nights.",
             )
             .see("Read about the bay", "https://en.wikipedia.org/wiki/Puerto_Mosquito"),
+            Exhibit::place(
+                "Mosquito Bay, Vieques, Puerto Rico",
+                "Dark, moonless nights",
+                "A protected reserve whose glow nearly vanished in October 2026; check with its keepers before going.",
+            )
+            .see("Read the Trust's latest news", "https://www.vcht.org/single-post/when-the-bioluminescent-bay-goes-dark"),
         ]
     }
 

@@ -500,6 +500,12 @@ impl Toy for Bats {
                 "Hawks catch lone bats far more often than their share: the column shelters those inside it.",
             )
             .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC8177810/"),
+            Exhibit::place(
+                "Bracken Cave Preserve, Texas",
+                "May to September, before sunset",
+                "A private preserve, by reservation only; Austin's Congress Avenue Bridge bats fly most summer evenings.",
+            )
+            .see("Plan an evening at the Congress Avenue Bridge", "https://www.austintexas.org/things-to-do/outdoors/bat-watching/"),
         ]
     }
 

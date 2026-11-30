@@ -724,6 +724,8 @@ impl Toy for Nazare {
                 .see("See it in the SIGGRAPH archive", "https://history.siggraph.org/?p=21106"),
             Exhibit::real("Swell turned by a canyon", "G. Hope and colleagues, Nazaré, Portugal, 2026", "Long swell turns back at the canyon's edge and crosses the arriving waves, stacking them into peaks.")
                 .see("Read the study", "https://egusphere.copernicus.org/preprints/2026/egusphere-2026-2778/"),
+            Exhibit::place("Nazaré's lighthouse fort, Portugal", "October to March, on a big northwest swell", "Big days are forecast only a week ahead; watch from the fort and keep back from the edge.")
+                .see("Read the town's page on its beaches", "https://www.cm-nazare.pt/visitar/praias-do-concelho"),
         ]
     }
 

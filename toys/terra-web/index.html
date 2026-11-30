@@ -42,7 +42,15 @@
   #card .words { margin-top: 10px; }
   #card .ex { margin-top: 18px; }
   #card .ex p { margin: 0; }
-  #card .ex .k { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.55); margin-bottom: 4px; }
+  #card .hall { font-size: 13px; color: rgba(255,255,255,.64); margin: 16px 0 8px; }
+  #card .doors { display: flex; gap: 8px; }
+  #card .doors button { flex: 1; min-width: 0; border: 0; border-radius: 14px; padding: 10px 4px 9px; cursor: pointer;
+    background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(206,164,88,.35); color: #fff; font: 500 12px var(--font); }
+  #card .doors b { display: block; font: 400 22px/1.1 Georgia, serif; color: #cea458; margin-bottom: 3px; }
+  #card .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 2px; }
+  #card .tabs button { border: 0; border-radius: 12px; padding: 6px 10px; cursor: pointer; background: none;
+    font: 500 12px var(--font); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+  #card .tabs button[aria-selected="true"] { background: #cea458; color: #120818; }
   #card .ex .t { font: italic 20px/1.25 Georgia, 'Times New Roman', serif; }
   #card .ex .by { font-size: 14px; color: rgba(255,255,255,.64); margin: 1px 0 3px; }
   #card .ex a { display: inline-block; min-height: 34px; line-height: 34px; font-size: 16px; color: #7dbfff; text-decoration: none; }
@@ -348,10 +356,12 @@ function showCaption(text) {
   el.classList.add('on');
 }
 
-// the sheet: the switches a row each, the buttons, then the rules (or the origins in their place, with the museum
-// card's labels) and the style's credit; at most 480 wide, centred, its foot 60 above the screen's, or hung from the top. A tap off it (the
+// the sheet: the switches a row each, the buttons and the museum's wings, then the rules (or the origins in their
+// place: the wings as tabs, the chosen wing's labels) and the style's credit; at most 480 wide, centred, its foot 60 above the screen's, or hung from the top. A tap off it (the
 // canvas's) closes it.
 let card = null, cardKey = null;
+// each museum wing's sign on its door
+const SIGN = { look: '\u270E', sound: '\u266A', real: '\u2736', place: '\u2316' };
 function showCard(sheet) {
   const opening = card === null, el = $('card');
   if (sheet === null) {
@@ -359,8 +369,9 @@ function showCard(sheet) {
     el.classList.remove('on'); setTimeout(() => { if (card === null) el.style.display = 'none'; }, 300); return;
   }
   // (rebuilt when its words change; the switches' states are only set)
-  const key = JSON.stringify([sheet.page, sheet.lines, sheet.note, sheet.style, sheet.demo, sheet.origins, sheet.exhibits, sheet.switches.map(s => s.label)]);
+  const key = JSON.stringify([sheet.page, sheet.lines, sheet.note, sheet.style, sheet.demo, sheet.origins, sheet.wings, sheet.wing, sheet.exhibits, sheet.switches.map(s => s.label)]);
   if (key !== cardKey) {
+    const tabFocused = document.activeElement?.getAttribute('role') === 'tab';
     el.replaceChildren();
     // what a finger can do first (the switches, "Show me"), then the words and the credit, then the museum card
     const box = document.createElement('div'); box.className = 'sws'; el.append(box);
@@ -373,7 +384,8 @@ function showCard(sheet) {
     });
     const links = [];
     if (sheet.page === 'rules' && sheet.demo) links.push(['Show me', () => send({ demo: { t: now() } })]);
-    if (sheet.page === 'rules' && sheet.origins) links.push(['Where this comes from', () => send('origins')]);
+    const wings = sheet.wings || [];
+    if (sheet.page === 'rules' && sheet.origins && !wings.length) links.push(['Where this comes from', () => send('origins')]);
     if (sheet.page === 'origins') links.push(['Back to the rules', () => send('rules')]);
     if (links.length) {
       const row = document.createElement('div'); row.className = sheet.switches.length ? 'more' : 'more top';
@@ -382,23 +394,44 @@ function showCard(sheet) {
       }
       el.append(row);
     }
+    // the museum's wings: doors on the rules page, tabs on the origins page
+    const wing = (w) => { const b = document.createElement('button'); b.addEventListener('click', () => send({ wing: { kind: w.kind } })); return b; };
+    if (sheet.page === 'rules' && wings.length) {
+      const hall = document.createElement('p'); hall.className = 'hall'; hall.textContent = 'In the museum'; hall.setAttribute('role', 'heading');
+      const doors = document.createElement('div'); doors.className = 'doors';
+      for (const w of wings) {
+        const b = wing(w), sign = document.createElement('b');
+        sign.textContent = SIGN[w.kind] || ''; sign.setAttribute('aria-hidden', 'true');
+        b.append(sign, w.name); b.setAttribute('aria-label', w.name + ', in the museum'); doors.append(b);
+      }
+      el.append(hall, doors);
+    }
+    if (sheet.page === 'origins' && wings.length > 1) {
+      const tabs = document.createElement('div'); tabs.className = 'tabs'; tabs.setAttribute('role', 'tablist');
+      for (const w of wings) {
+        const b = wing(w); b.textContent = w.name; b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(w.kind === sheet.wing)); tabs.append(b);
+      }
+      el.append(tabs);
+      // (rebuilt on a tab's press: the focus stays on the chosen tab)
+      if (tabFocused) tabs.querySelector('[aria-selected="true"]')?.focus();
+    }
     const words = document.createElement('div'); words.className = 'words'; el.append(words);
     for (const line of sheet.lines) { const p = document.createElement('p'); p.textContent = line; words.append(p); }
     const notes = [...(sheet.note ? sheet.note.split('\n') : []), ...(sheet.style ? [sheet.style.credit] : [])];
     for (const line of notes) { const p = document.createElement('p'); p.className = 'note'; p.textContent = line; words.append(p); }
-    // the museum card's labels: what each credits, the work, who/where/when, how, and a link out to the original
-    const kinds = { look: 'The look', sound: 'The sound', real: 'The real thing' };
+    // the chosen wing's labels: the work, who/where/when, how, and a link out to the original
     for (const x of sheet.exhibits || []) {
       const ex = document.createElement('div'); ex.className = 'ex';
       const part = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; ex.append(p); };
-      part('k', kinds[x.kind] || ''); part('t', x.title); part('by', x.by); part('how', x.how);
+      part('t', x.title); part('by', x.by); part('how', x.how);
       if (x.see) {
         const a = document.createElement('a'); a.href = x.see.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.textContent = x.see.label + ' \u2197'; ex.append(a);
       }
       el.append(ex);
     }
-    el.setAttribute('aria-label', [...sheet.lines, ...notes, ...(sheet.exhibits || []).map(x => [kinds[x.kind], x.title, x.by, x.how].join(', '))].join('. '));
+    el.setAttribute('aria-label', [...sheet.lines, ...notes, ...(sheet.exhibits || []).map(x => [x.title, x.by, x.how].join(', '))].join('. '));
     cardKey = key;
   }
   const box = el.querySelector('.sws');

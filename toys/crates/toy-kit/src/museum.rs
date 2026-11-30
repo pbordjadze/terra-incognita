@@ -22,12 +22,33 @@ pub struct Exhibit {
 }
 
 /// What a museum label credits: the toy's look, its sound, or the real thing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Look,
     Sound,
     Real,
+    Place,
+}
+
+impl Kind {
+    /// The museum's wings, in the order the sheet shows them.
+    pub const ALL: [Kind; 4] = [Kind::Look, Kind::Sound, Kind::Real, Kind::Place];
+    /// The wing's name on its door ("Animation", "Sound", "Science", "Place").
+    pub fn wing(self) -> &'static str {
+        match self {
+            Kind::Look => "Animation",
+            Kind::Sound => "Sound",
+            Kind::Real => "Science",
+            Kind::Place => "Place",
+        }
+    }
+    /// The wing by its name, in any case ("place").
+    pub fn by_wing(name: &str) -> Option<Kind> {
+        Kind::ALL
+            .into_iter()
+            .find(|k| k.wing().eq_ignore_ascii_case(name))
+    }
 }
 
 /// A link out of the app, opened by the system's browser.
@@ -58,6 +79,10 @@ impl Exhibit {
     /// The real phenomenon and the science or data behind the toy.
     pub fn real(title: &'static str, by: &'static str, how: &'static str) -> Exhibit {
         Exhibit::new(Kind::Real, title, by, how)
+    }
+    /// Where the real thing is, and when to go and see it for oneself.
+    pub fn place(title: &'static str, by: &'static str, how: &'static str) -> Exhibit {
+        Exhibit::new(Kind::Place, title, by, how)
     }
     /// Where to go and see or hear it (an https URL).
     pub fn see(mut self, label: &'static str, url: &'static str) -> Exhibit {

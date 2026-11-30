@@ -11,7 +11,7 @@
 //! frame's own controls (the sheet's switches and buttons, a back gesture). The pixels and the fingers on
 //! them stay on their direct path (`toy_frame`, `toy_pointer`).
 
-use crate::info::{Rules, Style};
+use crate::info::{Kind, Rules, Style};
 use crate::switches::Switch;
 use crate::{Host, Label, Toy};
 use serde::{Deserialize, Serialize};
@@ -90,10 +90,21 @@ pub struct Sheet {
     /// Whether the rules page offers "Show me" (the demo) and "Where this comes from" (the origins).
     pub demo: bool,
     pub origins: bool,
-    /// The museum card's labels (origins page only: `Toy::museum`).
+    /// The museum's wings this toy has labels in (`Toy::museum`), in `Kind::ALL`'s order: the rules page's
+    /// doors (`In::Wing`), and the origins page's tabs.
+    pub wings: Vec<Wing>,
+    /// The wing the origins page shows, and its labels (origins page only).
+    pub wing: Option<Kind>,
     pub exhibits: Vec<crate::info::Exhibit>,
     /// The toy asks for it hung from the top, clear of its scene (`Toy::card_at_top`, asked as it opened).
     pub top: bool,
+}
+
+/// One of the museum's wings, as its door or tab names it ("Animation"), and its kind for `In::Wing`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Wing {
+    pub kind: Kind,
+    pub name: &'static str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -187,6 +198,14 @@ pub enum Out {
     File,
 }
 
+/// The wings a museum has labels in, in `Kind::ALL`'s order.
+fn wings(museum: &[crate::info::Exhibit]) -> Vec<Kind> {
+    Kind::ALL
+        .into_iter()
+        .filter(|k| museum.iter().any(|e| e.kind == *k))
+        .collect()
+}
+
 /// What the reader did in the frame's own controls, or what the frame says of itself.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -198,8 +217,10 @@ pub enum In {
     Mark { t: f64 },
     /// The sheet on its rules page (from closed, or back from the origins).
     Rules,
-    /// The origins page in the sheet's place ("Where this comes from").
+    /// The origins page in the sheet's place ("Where this comes from"), on the museum's first wing.
     Origins,
+    /// The origins page on one wing of the museum (a door on the rules page, or a tab on the origins).
+    Wing { kind: Kind },
     /// The demo ("Show me").
     Demo { t: f64 },
     /// The sheet was dismissed in the frame (swiped down, or the system's back).
@@ -228,6 +249,17 @@ impl<T: Toy> Host<T> {
         } else {
             MarkKind::Demo
         };
+        // (the toy's labels only while its sheet shows them)
+        let museum = if self.info.sheet_open() {
+            self.toy.museum()
+        } else {
+            Vec::new()
+        };
+        let wings = wings(&museum);
+        let wing = wings
+            .contains(&self.wing)
+            .then_some(self.wing)
+            .or(wings.first().copied());
         let page = |page: Page, r: &Rules| Sheet {
             page,
             lines: r.lines.clone(),
@@ -236,6 +268,14 @@ impl<T: Toy> Host<T> {
             style: None,
             demo: false,
             origins: false,
+            wings: wings
+                .iter()
+                .map(|&kind| Wing {
+                    kind,
+                    name: kind.wing(),
+                })
+                .collect(),
+            wing: None,
             exhibits: Vec::new(),
             top: self.sheet_top,
         };
@@ -249,7 +289,12 @@ impl<T: Toy> Host<T> {
             })
         } else {
             self.info.origins().map(|r| Sheet {
-                exhibits: self.toy.museum(),
+                wing,
+                exhibits: museum
+                    .iter()
+                    .filter(|e| Some(e.kind) == wing)
+                    .cloned()
+                    .collect(),
                 ..page(Page::Origins, r)
             })
         };
@@ -300,6 +345,16 @@ impl<T: Toy> Host<T> {
                 }
             }
             In::Origins => {
+                if self.info.origins().is_none() && self.marks.origins {
+                    self.wing = wings(&self.toy.museum())
+                        .first()
+                        .copied()
+                        .unwrap_or(Kind::Look);
+                    self.open_origins();
+                }
+            }
+            In::Wing { kind } => {
+                self.wing = kind;
                 if self.info.origins().is_none() && self.marks.origins {
                     self.open_origins();
                 }
@@ -358,6 +413,10 @@ mod tests {
             In::Switch { i: 1, on: false }
         );
         assert_eq!(e(r#"{"back": {"t": 2.5}}"#), In::Back { t: 2.5 });
+        assert_eq!(
+            e(r#"{"wing": {"kind": "place"}}"#),
+            In::Wing { kind: Kind::Place }
+        );
     }
 
     #[test]

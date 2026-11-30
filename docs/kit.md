@@ -249,6 +249,11 @@ by standing on the kit:
   globe without one. With it: the bare Earth has no mark (its demo plays once, on a first launch), a raised
   card has no sheet, each toy's demo plays once ever (`terra/src/keep.rs`), the mark glints once as that
   demo ends (`Chrome::mark.glint`), and the sheet puts the switches and "Show me" before the words.
+  **The museum's wings** (the same day): the labels sort into wings by their kind (`museum::Kind`:
+  Animation, Sound, Science, and `Exhibit::place`, where to go and see it). The rules page shows a door for
+  each wing a toy has labels in (`chrome::Sheet.wings`); a door or a tab sends `In::Wing { kind }`, and the
+  origins page shows that wing's labels (`Sheet.wing`, `exhibits`) with the others as tabs. A check plan
+  presses one with `"show": "place"`. Proof: Terra's `plans/museum.json`.
 - **Launch safety, one step further:** `tools/toys/sim_launch.sh` opens each IPA's toy in the iOS
   Simulator with Metal's validation on (Apple's own Metal compiler and API checks, which Linux can't
   run), in the IPA job; and `toy-log.txt` now has every launch step with the memory left.

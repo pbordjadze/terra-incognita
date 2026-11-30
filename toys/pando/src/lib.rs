@@ -650,6 +650,15 @@ impl Toy for Pando {
                 "See it at the Forest Service",
                 "https://www.fs.usda.gov/r04/fishlake/recreation/explore-forest/pando",
             ),
+            Exhibit::place(
+                "Pando, Fishlake National Forest",
+                "Autumn, when the leaves turn yellow",
+                "It lies on Highway 25 by Fish Lake; walk in from Doctor Creek Campground, where a sign stands.",
+            )
+            .see(
+                "Plan a visit with the Forest Service",
+                "https://www.fs.usda.gov/r04/fishlake/recreation/explore-forest/pando",
+            ),
         ]
     }
 

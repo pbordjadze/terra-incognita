@@ -317,6 +317,12 @@ impl Toy for Elkmont {
                 "See it in the park",
                 "https://www.nps.gov/grsm/learn/nature/fireflies.htm",
             ),
+            Exhibit::place(
+                "Elkmont, Great Smoky Mountains",
+                "Late May or early June, after dark",
+                "In those weeks Elkmont is open at night only to lottery winners; red light only, stay on the trail.",
+            )
+            .see("Plan a visit at the National Park Service", "https://www.nps.gov/grsm/learn/nature/fireflies.htm"),
         ]
     }
 

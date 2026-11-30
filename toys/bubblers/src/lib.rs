@@ -308,6 +308,12 @@ impl Toy for Bubblers {
                 "Read about them",
                 "https://en.wikipedia.org/wiki/Sand_bubbler_crab",
             ),
+            Exhibit::place(
+                "Andaman beaches near Phuket",
+                "At low tide, as the water drops",
+                "Common on sandy Andaman shores; Khao Lak-Lam Ru National Park, north of Phuket, is known for them.",
+            )
+            .see("Read about the crabs there", "https://nationthailand.com/thailand/general/40034573"),
         ]
     }
 

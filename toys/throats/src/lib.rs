@@ -471,6 +471,8 @@ impl Toy for Throats {
                 .see("Watch it at the Computer History Museum", "https://www.youtube.com/watch?v=igmr67t8x4A"),
             Exhibit::real("Rock, paper, scissors", "Barry Sinervo and Curt Lively, California, 1996", "Orange-throated males beat blue, blue beat yellow, yellow beat orange: no colour wins for long.")
                 .see("Read about it at UC Santa Cruz", "https://news.ucsc.edu/2010/02/evolutionary-game-of-rock-paper-scissors-may-lead-to-new-species/"),
+            Exhibit::place("Rocky California hillsides", "April and May, on a sunny morning", "Watch sunny rocks for males doing push-ups; in the park they live on Anacapa and Santa Cruz.")
+                .see("Meet them at Channel Islands National Park", "https://www.nps.gov/chis/learn/nature/side-blotched-lizard.htm"),
         ]
     }
 

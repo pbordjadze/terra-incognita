@@ -589,6 +589,8 @@ pub struct Host<T: Toy> {
     sheet_top: bool,
     /// A screen reader runs (`chrome::In::Reader`): the chrome carries the toy's buttons.
     reader: bool,
+    /// The museum's wing the origins page shows (`chrome::In::Wing`).
+    wing: museum::Kind,
     /// Shakes told from the device's motion, and the rest after one (`shake`).
     shake: shake::Shake,
 }
@@ -609,6 +611,7 @@ impl<T: Toy> Host<T> {
             marks: Default::default(),
             sheet_top: false,
             reader: false,
+            wing: museum::Kind::Look,
             shake: Default::default(),
         };
         host.marks_step();

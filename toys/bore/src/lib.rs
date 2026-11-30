@@ -468,6 +468,12 @@ impl Toy for Bore {
                 "Hangzhou Bay funnels the tide into the river, where its front steepens into one breaking wave.",
             )
             .see("See the research", "https://staff.civil.uq.edu.au/h.chanson/tid_bore.html"),
+            Exhibit::place(
+                "Yanguan, Haining, Zhejiang",
+                "Around the 18th of the eighth lunar month",
+                "Crowds watch from the seawall; stay behind the rail and heed local safety warnings.",
+            )
+            .see("Read about watching it", "https://www.ehangzhou.gov.cn/2024-09/20/c_290958.htm"),
         ]
     }
 

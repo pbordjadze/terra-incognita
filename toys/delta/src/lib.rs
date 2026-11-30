@@ -255,6 +255,12 @@ impl Toy for Delta {
                 "Angola's rain spreads over land falling 1 m in 3,400; plants and sun take nearly all.",
             )
             .see("See it from space", "https://science.nasa.gov/earth/earth-observatory/okavango-delta-84078"),
+            Exhibit::place(
+                "Okavango Delta, Botswana",
+                "June to August, in the dry season",
+                "Seen from its safari camps; a mokoro, a dug-out canoe, glides the flooded channels.",
+            )
+            .see("Plan a visit with Botswana Tourism", "https://botswanatourism.co.bw/explore/okavango-delta"),
         ]
     }
 

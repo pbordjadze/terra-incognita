@@ -31,6 +31,8 @@ data class Chrome(
 
     data class Link(val label: String, val url: String)
 
+    data class Wing(val kind: String, val name: String)
+
     data class Switch(val label: String, val on: Boolean)
 
     data class Credit(val name: String, val maker: String, val place: String, val year: Int, val credit: String)
@@ -44,6 +46,10 @@ data class Chrome(
         val style: Credit?,
         val demo: Boolean,
         val origins: Boolean,
+        /** The museum's wings this toy has labels in: the rules page's doors, the origins page's tabs. */
+        val wings: List<Wing>,
+        /** The wing the origins page shows; its labels are `exhibits`. */
+        val wing: String?,
         val exhibits: List<Exhibit>,
         val top: Boolean,
     )
@@ -93,6 +99,8 @@ data class Chrome(
             },
             demo = o.getBoolean("demo"),
             origins = o.getBoolean("origins"),
+            wings = o.getJSONArray("wings").objects().map { Wing(it.getString("kind"), it.getString("name")) },
+            wing = o.text("wing"),
             exhibits = o.getJSONArray("exhibits").objects().map {
                 Exhibit(
                     it.getString("kind"), it.getString("title"), it.getString("by"), it.getString("how"),
@@ -119,6 +127,7 @@ object Say {
     fun back() = """{"back":{"t":${now()}}}"""
     fun press(i: Int) = """{"press":{"i":$i,"t":${now()}}}"""
     fun switch(i: Int, on: Boolean) = """{"switch":{"i":$i,"on":$on}}"""
+    fun wing(kind: String) = """{"wing":{"kind":"$kind"}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""

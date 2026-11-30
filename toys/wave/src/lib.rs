@@ -468,6 +468,8 @@ impl Toy for Wave {
                 .see("Watch his film at the Computer History Museum", "https://www.youtube.com/watch?v=-aUvXn1okbM"),
             Exhibit::real("Mexican waves", "I. Farkas, D. Helbing and T. Vicsek, 2002", "A crowd acts as an excitable medium: a few dozen standing at once can start a wave.")
                 .see("Read the study", "https://arxiv.org/abs/cond-mat/0210073"),
+            Exhibit::place("Estadio Azteca, or any full stadium", "A big match, in a lull in play", "Any crowd can make one: it takes a few dozen standing at once to start it.")
+                .see("Club América, who play here", "https://www.clubamerica.com.mx/"),
         ]
     }
 

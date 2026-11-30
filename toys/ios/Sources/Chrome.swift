@@ -34,9 +34,14 @@ struct Chrome: Decodable, Equatable {
         let style: Credit?
         let demo: Bool
         let origins: Bool
+        /// The museum's wings this toy has labels in: the rules page's doors, the origins page's tabs.
+        let wings: [Wing]
+        /// The wing the origins page shows; its labels are `exhibits`.
+        let wing: String?
         let exhibits: [Exhibit]
         let top: Bool
     }
+    struct Wing: Decodable, Equatable { let kind: String; let name: String }
     struct Label: Decodable, Equatable {
         /// Its box in points: left, top, width, height.
         let at: [Double]

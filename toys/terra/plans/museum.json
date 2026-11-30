@@ -1,11 +1,11 @@
 {
- "_": "The museum card (Toy::museum): inside Murmuration the sheet's \"Where this comes from\" shows its wall labels, the film its look follows and the real flocks' study, each with a link out to the original.",
+ "_": "The museum's wings (Toy::museum): inside Murmuration the sheet shows a door for each wing (Animation, Sound, Science, Place); a door opens that wing's wall labels, the others as tabs: the film its look follows, then where to go and see the real flocks, each with a link out to the original.",
  "size": [
   1170,
   2532
  ],
  "ppp": 3,
- "seconds": 12,
+ "seconds": 13,
  "fps": 20,
  "events": [
   {
@@ -22,7 +22,11 @@
   },
   {
    "t": 10.0,
-   "show": "origins"
+   "show": "animation"
+  },
+  {
+   "t": 11.2,
+   "show": "place"
   }
  ],
  "shots": [
@@ -31,8 +35,12 @@
    "name": "rules"
   },
   {
-   "t": 11.0,
-   "name": "museum"
+   "t": 10.8,
+   "name": "animation"
+  },
+  {
+   "t": 12.2,
+   "name": "place"
   }
  ]
 }

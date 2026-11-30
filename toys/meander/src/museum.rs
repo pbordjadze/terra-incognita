@@ -9,5 +9,7 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
             .see("Her films at the Harvard Film Archive", "https://harvardfilmarchive.org/collections/caroline-leaf-collection"),
         Exhibit::real("River meandering", "Río Beni, Bolivia", "Each bend's outer bank wears away and the bend grows, until its neck breaks, leaving a lake.")
             .see("See it from the space station", "https://science.nasa.gov/earth/earth-observatory/the-bolivian-lowlands-151450"),
+        Exhibit::place("The Beni lowlands, Bolivia", "The dry season, May to October", "The Beni's own belt is remote; tours from Rurrenabaque take canoes along the winding Yacuma.")
+            .see("Read about the pampas at Rough Guides", "https://www.roughguides.com/destinations/south-america/bolivia/the-amazon/rurrenabaque-and-around/pampas-del-yacuma/"),
     ]
 }

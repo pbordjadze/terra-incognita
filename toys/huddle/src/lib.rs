@@ -463,6 +463,12 @@ impl Toy for Huddle {
                 "Read the study",
                 "https://pmc.ncbi.nlm.nih.gov/articles/PMC3106014/",
             ),
+            Exhibit::place(
+                "Atka Bay, Antarctica",
+                "The polar winter, May to August",
+                "A research site beside Germany's Neumayer III station; only its crew and cameras see the winter huddles.",
+            )
+            .see("See the station and its webcam", "https://www.awi.de/en/fleet-stations/stations/neumayer-station-iii.html"),
         ]
     }
 

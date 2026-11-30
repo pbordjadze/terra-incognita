@@ -46,7 +46,7 @@
 //! `open` hands the toy a WAV file (a path from where the check runs) as if the reader had chosen it
 //! from Files (`Toy::opened`; on the device the shell decodes any format iOS plays). `switch` turns rule
 //! `i` of the sheet's switches on or off as the reader would (switches.rs; the sheet must be open). `show`
-//! presses one of the sheet's buttons: `"demo"` (Show me) or `"origins"` (Where this comes from; the sheet
+//! presses one of the sheet's buttons: `"demo"`, `"origins"` or a museum wing by name (`"place"`; the sheet
 //! must be open). `gravity`, `field` and `heading` are what the phone feels from then on (`Ctx::sensors`:
 //! gravity in g and the magnetic field in µT in the device's frame, the heading in degrees from magnetic
 //! north), with `for` eased there over that long from what it felt; until a plan gives one, the toy has
@@ -591,16 +591,16 @@ impl<T: Toy> Run<T> {
                 }
                 What::Show => {
                     let e = &events[it.ev];
-                    match e.show.as_deref() {
-                        Some("demo") => self.host.open_info(it.t),
-                        Some("origins") => {
-                            if self.strict && self.host.info.rules().is_none() {
-                                anyhow::bail!("event at t={}: show origins: the sheet must be open (tap \"info\" first)", e.t);
-                            }
-                            self.host.open_origins();
-                        }
-                        other => anyhow::bail!(
-                            "event at t={}: show {other:?}: \"demo\" or \"origins\"",
+                    let (show, open) = (e.show.as_deref(), self.host.info.sheet_open());
+                    if self.strict && show != Some("demo") && !open {
+                        anyhow::bail!("event at t={}: show {show:?}: the sheet must be open (tap \"info\" first)", e.t);
+                    }
+                    match (show, show.and_then(crate::info::Kind::by_wing)) {
+                        (Some("demo"), _) => self.host.open_info(it.t),
+                        (Some("origins"), _) => self.host.send(crate::chrome::In::Origins),
+                        (_, Some(kind)) => self.host.send(crate::chrome::In::Wing { kind }),
+                        (other, None) => anyhow::bail!(
+                            "event at t={}: show {other:?}: \"demo\", \"origins\" or a museum wing (\"place\")",
                             e.t
                         ),
                     }

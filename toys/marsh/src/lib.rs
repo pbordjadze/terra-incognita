@@ -218,6 +218,8 @@ impl Toy for MagnetMarsh {
                 .see("Watch it at the AT&T Archives", "https://www.youtube.com/watch?v=f2hbBUWpEVo"),
             Exhibit::real("Magnetotactic bacteria", "Richard Blakemore, Woods Hole, Massachusetts, 1975", "Each cell carries a chain of magnetite crystals, a compass that turns it along the field.")
                 .see("Read the study", "https://doi.org/10.1126/science.170679"),
+            Exhibit::place("The mud of a marsh or pond near you", "Any season, then a week or two of waiting", "Leave the mud in the dark a while, then hold a magnet by a drop under a microscope.")
+                .see("Try it with a school's guide, at LMU Munich", "https://cms-cdn.lmu.de/media/20-geowissenschaften/deepdyn/downloads/magnetotectic-bacteria-overview.pdf"),
         ]
     }
 

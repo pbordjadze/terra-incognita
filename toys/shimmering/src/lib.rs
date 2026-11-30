@@ -176,6 +176,8 @@ impl Toy for Shimmering {
                 .see("See it in the SIGGRAPH archive", "https://history.siggraph.org/?p=19906"),
             Exhibit::real("Shimmering", "G. Kastberger, E. Schmelzer and I. Kranner, 2008", "Giant honeybees flip in waves across their open comb, and the waves drive hornets back.")
                 .see("Read the study", "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0003141"),
+            Exhibit::place("Chitwan, Nepal", "Winter to spring, in the lowlands", "Combs hang from tall silk-cotton trees and water towers; keep well back, and expect fewer than before.")
+                .see("Read where they nest, at Onlinekhabar", "https://english.onlinekhabar.com/nepals-giant-honeybee-in-decline-across-the-terai.html"),
         ]
     }
 

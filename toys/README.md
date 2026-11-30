@@ -88,8 +88,10 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     to four short lines (about fifty words), the rules the real thing follows (the starlings' seven
     nearest, a wave faster in deeper water) and how a finger joins in; above them each rule of
     `switches()` as a line with its switch, then "Show me" (the demo again) and, for a toy with
-    `origins()` or `museum()`, "Where this comes from": its museum card, a wall label each for the film or
-    process its look follows, its sound's voice and the real thing, each with a link out to the original
+    `museum()`, "In the museum": a door for each wing it has labels in (Animation, Sound, Science, Place),
+    a wall label each for the film or process its look follows, its sound's voice, the real thing and the
+    place to go and see it, each with a link out to the original (a toy with `origins()` words alone keeps
+    "Where this comes from")
     (`tools/toys/museum_check.py` fails a globe toy without one). Switches stay as the reader left them when the sheet closes, for
     as long as the toy is held (in Terra, until its card is put away). Every toy on Terra's globe has
     switches (painting-company row 358): rules whose switch, off, changes what you see or hear within

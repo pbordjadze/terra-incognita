@@ -17,5 +17,11 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
             "Ice grows from vapour onto ice already there; damp air grows long ferns, drier air stubbier stars.",
         )
         .see("Read the study", "https://webbox.lafayette.edu/~reiterc/abstracts/mv_2005a.html"),
+        Exhibit::place(
+            "Oymyakon, Yakutia, Russia",
+            "Winter nights, near −50 °C",
+            "Remote and hard to reach; any single-pane window on a freezing night grows frost ferns too.",
+        )
+        .see("See window frost at SnowCrystals.com", "https://www.its.caltech.edu/~atomic/snowcrystals/frost/frost.htm"),
     ]
 }

@@ -545,6 +545,12 @@ impl Toy for Catatumbo {
                 "The most lightning-struck place on Earth: about 233 flashes a square kilometre a year.",
             )
             .see("See the satellite study", "https://www.nasa.gov/missions/trmm/earths-new-lightning-capital-revealed/"),
+            Exhibit::place(
+                "Catatumbo mouth, Lake Maracaibo",
+                "Many nights a year, after dark",
+                "The UK advises against all but essential travel there; the flashes show for miles around the lake.",
+            )
+            .see("Read the travel advice", "https://www.gov.uk/foreign-travel-advice/venezuela"),
         ]
     }
 
