@@ -1,6 +1,6 @@
-//! The toy's own clock starts at its first update, whatever the shell's clock reads then: on the iPhone it is
-//! seconds since the device booted, in the headless check 0. Needs a GPU (Mesa's lavapipe will do) and the
-//! toy's data (`python3 tools/toys/assets.py skyglow`).
+//! Opening the toy on a headless GPU. Its own clock starts at its first update, whatever the shell's clock
+//! reads then: on the iPhone it is seconds since the device booted, in the headless check 0. Needs a GPU
+//! (Mesa's lavapipe will do) and the toy's data (`python3 tools/toys/assets.py skyglow`).
 use super::*;
 
 /// The toy opened, warmed and run for four seconds of 30 Hz frames from the shell's time `base`.

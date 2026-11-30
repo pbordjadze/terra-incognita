@@ -280,6 +280,9 @@ impl Toy for WaterBears {
             self.life.eat = eat;
             self.fingers.clear();
         }
+        // a small change keeps the world (its grids have a margin) but not the old size: the scale and the field
+        // must agree, or touches and the edges land off
+        self.size = size;
         self.size_pt = size_pt;
         self.k = k;
         self.camera = None;
