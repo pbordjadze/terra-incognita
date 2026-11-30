@@ -84,6 +84,11 @@ above 5 °C.
 - Beard shapes: each bough's columns are deepest a little out from the trunk and hang in lobes; the
   clustering rule fills them.
 - The light: one beam through a gap in the canopy, 0.06 of full sun beside it.
+- The cloud's shadow on the grove: a soft band drifting across at 60 points a second, its edge reaching the
+  middle of the frame as the sun goes, so it is seen coming a few seconds before.
+- The grove: one great fir near, a slim one at the left, four in the middle distance; their bends, the
+  boughs' lengths, kinks and spacing, and the stream's line are all drawn, not surveyed.
+- The boughs' sway in a gust (11 points at a tip, easing as the gust does).
 
 ## The style: Frédéric Back, *The Man Who Planted Trees* (1987)
 
@@ -128,5 +133,9 @@ How the renderer follows it (`pencil.rs`, `pencil.wgsl`, `lay.rs`, `figures.rs`)
 
 Invented or taken from watching the film rather than from a fetched page: the picture thinning out to bare
 paper at its edges (each mark kept or dropped by its own chance near the edge); the frost's strength
-between cels; the beam's haze as pale strokes; the colours of every pencil; the mark sizes. Pastel
+between cels, and its unevenness as mist; the beam's haze as pale strokes; the shaft of sun hatched in warm
+pencil over everything and a cloud's shadow hatched cold; the shade's cold blue-grey and the sun's warmth;
+each drawing a fresh cel, so its tooth catches the wax in new places; a cluster drawn bottom up, so each
+hung monarch overlaps the one below; one in 150 of the flying drawn four times larger, as if near the eye,
+with veins, border and white dots; the colours of every pencil; the mark sizes. Pastel
 backgrounds and the film's dissolves are not used.

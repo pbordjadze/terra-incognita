@@ -14,7 +14,8 @@ pub struct Mark {
     pub shade: u32,
     /// rgb in full sun, and the boil: how far the mark wanders between drawings (a, 40ths of a point).
     pub lit: u32,
-    /// The bough (its index + 1, 0 none) in bits 0..8, the share of the way out along it in 8..16, and the
+    /// The bough (its index + 1, 0 none) in bits 0..8, the share of the way out along it in 8..15, whether
+    /// the mark is a monarch hung there (bit 15: its place sags already, only the sway moves it), and the
     /// mark's own seed in 16..32.
     pub tag: u32,
 }
@@ -54,7 +55,8 @@ impl Pencil {
             boil,
         }
     }
-    /// A mark at `p`, at angle `a`, `len` long (half) and `w` wide (half), seeded by `seed`, on a bough.
+    /// A mark at `p`, at angle `a`, `len` long (half) and `w` wide (half), seeded by `seed`, on a bough
+    /// (its index and the share of the way out; the share negative for a monarch hung there).
     pub fn mark(
         &self,
         p: [f32; 2],
@@ -65,7 +67,10 @@ impl Pencil {
         bough: Option<(usize, f32)>,
     ) -> Mark {
         let tag = match bough {
-            Some((b, s)) => ((b as u32 + 1) & 0xff) | (((s.clamp(0.0, 1.0) * 255.0) as u32) << 8),
+            Some((b, s)) => {
+                let hung = if s < 0.0 { 1 << 15 } else { 0 };
+                ((b as u32 + 1) & 0xff) | (((s.abs().min(1.0) * 127.0) as u32) << 8) | hung
+            }
             None => 0,
         } | (seed & 0xffff) << 16;
         Mark {

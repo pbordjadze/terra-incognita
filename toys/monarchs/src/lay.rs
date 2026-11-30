@@ -92,16 +92,16 @@ impl Layer {
     }
 
     fn sky(&mut self) {
-        let n = (W * 640.0 * 0.06) as usize;
+        let n = (W * 690.0 * 0.06) as usize;
         for _ in 0..n {
             let p = [
                 self.rng.range(-20.0, W + 20.0),
-                self.rng.range(-20.0, 640.0),
+                self.rng.range(-20.0, 690.0),
             ];
             let a = -0.95 + self.rng.gauss() * 0.12;
             let mut pen = SKY;
             // bluer above, greyer toward the slope
-            let u = p[1] / 640.0;
+            let u = p[1] / 690.0;
             pen.shade = [0.78 + 0.06 * u, 0.85 + 0.02 * u, 0.92 - 0.04 * u];
             let r0 = self.rng.range(5.0, 9.0);
             self.put(FAR, &pen, p, a, [r0, 0.85], None);
@@ -132,7 +132,7 @@ impl Layer {
         for _ in 0..2600 {
             let p = [
                 self.rng.range(-20.0, W + 20.0),
-                self.rng.range(540.0, 660.0),
+                self.rng.range(590.0, 712.0),
             ];
             let a = self.rng.gauss() * 0.15;
             let r0 = self.rng.range(6.0, 11.0);
@@ -198,16 +198,9 @@ impl Layer {
             let n = ((t.base - t.top.max(-20.0)) * 1.6) as usize;
             for _ in 0..n {
                 let y = self.rng.range(t.top.max(-20.0), t.base);
-                let x = t.x + self.rng.range(-1.0, 1.0) * t.half(y);
-                let r0 = self.rng.gauss();
-                self.put(
-                    MID,
-                    &MID_BARK,
-                    [x, y],
-                    std::f32::consts::FRAC_PI_2 + r0 * 0.05,
-                    [4.0, 0.55],
-                    None,
-                );
+                let x = t.cx(y) + self.rng.range(-1.0, 1.0) * t.half(y);
+                let a = t.along(y) + self.rng.gauss() * 0.05;
+                self.put(MID, &MID_BARK, [x, y], a, [4.0, 0.55], None);
             }
         }
         for (i, b) in g.boughs.iter().enumerate().filter(|(_, b)| b.trunk == ti) {
@@ -215,22 +208,38 @@ impl Layer {
         }
     }
 
+    /// The near trunks: long strokes down the bark's ridges, close at the edges where the round of the
+    /// trunk turns away, open in the middle where the paper shows; the side toward the light paler.
     fn trunks(&mut self, g: &Grove) {
         for t in g.trunks.iter().filter(|t| t.cel == NEAR) {
-            let n = ((t.base - t.top) * t.hw[0] * 2.0 * 0.3) as usize;
+            let n = ((t.base - t.top) * (t.hw[0] + t.hw[1]) * 0.32) as usize;
             for _ in 0..n {
                 let y = self.rng.range(-30.0, H + 20.0);
-                let u = self.rng.range(-1.0, 1.0);
-                let x = t.x + u * t.half(y);
-                // the side toward the light (right) paler, with the bark's ridges
-                let pen = if u > 0.35 && self.rng.f() < 0.6 {
+                let r = self.rng.f();
+                let side = if self.rng.f() < 0.55 { -1.0 } else { 1.0 };
+                let u = side * r.powf(0.45);
+                let x = t.cx(y) + u * t.half(y);
+                let pen = if u > 0.2 && self.rng.f() < 0.7 {
                     BARK_LIGHT
                 } else {
                     BARK
                 };
-                let a = std::f32::consts::FRAC_PI_2 + self.rng.gauss() * 0.06;
-                let r0 = self.rng.range(4.0, 8.0);
-                self.put(NEAR, &pen, [x, y], a, [r0, 0.75], None);
+                let mut pen = pen;
+                // lighter pressure across the middle, the paper between the ridges
+                pen.press *= 0.55 + 0.45 * u.abs();
+                let a = t.along(y) + self.rng.gauss() * 0.04;
+                let r0 = self.rng.range(6.0, 16.0);
+                let w = 0.55 + 0.35 * u.abs();
+                self.put(NEAR, &pen, [x, y], a, [r0, w], None);
+            }
+            // the bark's plates: short strokes across the trunk's round, here and there
+            for _ in 0..n / 14 {
+                let y = self.rng.range(-30.0, H + 20.0);
+                let u = self.rng.range(-0.8, 0.6);
+                let x = t.cx(y) + u * t.half(y);
+                let a = t.along(y) - std::f32::consts::FRAC_PI_2 + u * 0.5;
+                let r0 = self.rng.range(1.5, 3.5);
+                self.put(NEAR, &BARK, [x, y], a, [r0, 0.5], None);
             }
         }
     }

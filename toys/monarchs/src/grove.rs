@@ -29,6 +29,8 @@ pub struct Trunk {
     pub top: f32,
     /// Half its width at the foot and at the top.
     pub hw: [f32; 2],
+    /// How far its middle bows out of true (points, + right).
+    pub bend: f32,
     pub cel: u8,
 }
 
@@ -36,7 +38,17 @@ impl Trunk {
     /// Half the trunk's width at height `y`.
     pub fn half(&self, y: f32) -> f32 {
         let u = ((y - self.top) / (self.base - self.top)).clamp(0.0, 1.0);
-        self.hw[1] + (self.hw[0] - self.hw[1]) * u
+        self.hw[1] + (self.hw[0] - self.hw[1]) * u * u.sqrt()
+    }
+    /// The trunk's middle at height `y`: no fir grows quite true.
+    pub fn cx(&self, y: f32) -> f32 {
+        let u = ((y - self.top) / (self.base - self.top)).clamp(-0.2, 1.2);
+        self.x + self.bend * (4.0 * u * (1.0 - u) + 0.09 * (u * 9.0).sin())
+    }
+    /// The angle of the trunk's line at height `y` (down it).
+    pub fn along(&self, y: f32) -> f32 {
+        let dx = self.cx(y + 1.0) - self.cx(y - 1.0);
+        2.0f32.atan2(dx)
     }
 }
 
@@ -49,6 +61,8 @@ pub struct Bough {
     pub len: f32,
     pub rise: f32,
     pub sag: f32,
+    /// A kink along it (points): no two boughs alike.
+    pub kink: f32,
     /// The needles' depth at the root (points), and the scale of everything on it (1 near).
     pub thick: f32,
     pub scale: f32,
@@ -66,7 +80,9 @@ impl Bough {
     pub fn at(&self, s: f32) -> [f32; 2] {
         [
             self.root[0] + self.side * s * self.len,
-            self.root[1] - self.rise * s * (1.0 - s) * 4.0 + (self.sag + self.droop) * s * s,
+            self.root[1] - self.rise * s * (1.0 - s) * 4.0
+                + (self.sag + self.droop) * s * s
+                + self.kink * (s * 6.0).sin() * s,
         ]
     }
     /// The share of the way out of column `c`.
@@ -128,61 +144,64 @@ impl Grove {
             trunks: Vec::new(),
             boughs: Vec::new(),
             firs: Vec::new(),
-            floor: 618.0,
-            stream: 748.0,
+            floor: 668.0,
+            stream: 778.0,
         };
         for i in 0..20 {
             let x = -40.0 + i as f32 * 25.0 + rng.range(-12.0, 12.0);
             g.firs.push(Fir {
                 x,
-                base: 640.0 + rng.range(-10.0, 10.0),
-                top: rng.range(150.0, 330.0),
+                base: 690.0 + rng.range(-10.0, 10.0),
+                top: rng.range(170.0, 380.0),
                 hw: rng.range(48.0, 72.0),
             });
         }
         for &(x, top, hw) in &[
-            (-18.0, -40.0, 88.0),
-            (118.0, 20.0, 74.0),
-            (275.0, -10.0, 84.0),
-            (410.0, 40.0, 80.0),
+            (-6.0, 30.0, 70.0),
+            (96.0, -30.0, 92.0),
+            (178.0, 90.0, 58.0),
+            (392.0, 60.0, 66.0),
         ] {
             g.mid_fir(&mut rng, x, top, hw);
         }
-        for &(x, hw0, hw1, first, side) in &[
-            (48.0, 21.0, 13.0, 60.0, 1.0),
-            (214.0, 15.0, 9.0, 20.0, -1.0),
-            (352.0, 25.0, 16.0, 90.0, -1.0),
+        // one great fir near, off the middle; a slim one at the left, further off
+        for &(x, hw0, hw1, bend, first, side) in &[
+            (24.0, 11.0, 6.0, 7.0, 150.0, 1.0),
+            (282.0, 46.0, 22.0, -30.0, -6.0, -1.0),
         ] {
-            g.near_tree(&mut rng, x, [hw0, hw1], first, side);
+            g.near_tree(&mut rng, x, [hw0, hw1], bend, [first, side]);
         }
         g
     }
 
     /// A middle fir: a slim trunk and its boughs in tiers both ways, longer lower down.
     fn mid_fir(&mut self, rng: &mut Rng, x: f32, top: f32, hw: f32) {
-        let base = 676.0 + rng.range(-8.0, 8.0);
+        let base = 722.0 + rng.range(-8.0, 8.0);
         let t = self.trunks.len();
         self.trunks.push(Trunk {
             x,
             base,
             top,
-            hw: [5.0, 1.5],
+            hw: [6.0, 1.2],
+            bend: rng.range(-6.0, 6.0),
             cel: MID,
         });
         let tiers = 9;
         for k in 0..tiers {
             let u = (k as f32 + 0.6) / tiers as f32;
-            let y = top + (base - 40.0 - top) * u;
-            let reach = hw * (0.25 + 0.75 * u) * rng.range(0.85, 1.1);
+            let y = top + (base - 40.0 - top) * u + rng.range(-8.0, 8.0);
             for side in [-1.0, 1.0] {
+                let reach = hw * (0.25 + 0.75 * u) * rng.range(0.6, 1.2);
+                let cx = self.trunks[t].cx(y);
                 let b = Bough {
                     trunk: t,
                     cel: MID,
-                    root: [x, y],
+                    root: [cx, y + rng.range(-5.0, 5.0)],
                     side,
                     len: reach,
-                    rise: reach * 0.04,
-                    sag: reach * rng.range(0.28, 0.42),
+                    rise: reach * rng.range(-0.02, 0.12),
+                    sag: reach * rng.range(0.18, 0.5),
+                    kink: rng.range(-2.0, 2.0),
                     thick: 15.0 + 9.0 * u,
                     scale: 0.55,
                     rows: Vec::new(),
@@ -196,29 +215,34 @@ impl Grove {
     }
 
     /// A near fir: its trunk through the frame and its boughs alternating sides, `first` the highest.
-    fn near_tree(&mut self, rng: &mut Rng, x: f32, hw: [f32; 2], first: f32, side0: f32) {
+    fn near_tree(&mut self, rng: &mut Rng, x: f32, hw: [f32; 2], bend: f32, from: [f32; 2]) {
         let t = self.trunks.len();
         self.trunks.push(Trunk {
             x,
             base: 880.0,
             top: -80.0,
             hw,
+            bend,
             cel: NEAR,
         });
-        let mut y = first;
-        let mut side = side0;
-        while y < 600.0 {
+        let big = hw[0] > 30.0;
+        let [mut y, mut side] = from;
+        while y < 700.0 {
             let half = self.trunks[t].half(y);
-            let len = rng.range(105.0, 165.0) * (0.8 + 0.3 * (y / 600.0));
+            let cx = self.trunks[t].cx(y);
+            // the great fir's boughs reach across the frame, the far side's shorter
+            let reach = if big && side < 0.0 { 300.0 } else { 150.0 };
+            let len = rng.range(0.45, 1.0) * reach * (0.75 + 0.35 * (y / 700.0));
             let b = Bough {
                 trunk: t,
                 cel: NEAR,
-                root: [x + side * half * 0.6, y],
+                root: [cx + side * half * 0.6, y],
                 side,
                 len,
-                rise: len * rng.range(0.03, 0.08),
-                sag: len * rng.range(0.22, 0.34),
-                thick: rng.range(22.0, 30.0),
+                rise: len * rng.range(-0.04, 0.14),
+                sag: len * rng.range(0.12, 0.4),
+                kink: rng.range(-5.0, 5.0),
+                thick: rng.range(18.0, 32.0),
                 scale: 1.0,
                 rows: Vec::new(),
                 taken: Vec::new(),
@@ -226,8 +250,11 @@ impl Grove {
                 droop: 0.0,
             };
             self.add_bough(b, rng, 22.0);
-            y += rng.range(48.0, 72.0);
-            side = -side;
+            y += rng.range(34.0, 84.0);
+            // mostly alternating, sometimes two the same way
+            if rng.chance(0.75) {
+                side = -side;
+            }
         }
     }
 
@@ -265,7 +292,7 @@ impl Grove {
             if t.cel != cel {
                 continue;
             }
-            let d = (t.x - p[0]).abs();
+            let d = (t.cx(p[1]) - p[0]).abs();
             if d < best.0 {
                 best = (d, i);
             }

@@ -18,6 +18,8 @@ pub struct Uniform {
     pub sun: [f32; 4],
     pub veil: [f32; 4],
     pub paper: [f32; 4],
+    pub cloud: [f32; 4],
+    pub air: [f32; 4],
     pub droop: [[f32; 4]; 32],
 }
 
@@ -333,6 +335,9 @@ impl Pencil {
                 pass.draw(0..6, r);
             }
         }
+        // the light over it all: the shaft of sun and the clouds' shadows
+        pass.set_pipeline(&self.veil);
+        pass.draw(0..3, 2..3);
     }
 }
 

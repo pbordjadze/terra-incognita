@@ -109,6 +109,8 @@ impl Monarchs {
             ],
             veil: [0.34, 0.2, 0.94, 0.95],
             paper: [p[0], p[1], p[2], 1.0],
+            cloud: self.sky.shadows(),
+            air: [self.sky.gust, self.t as f32, 0.0, 0.0],
             droop,
         }
     }
@@ -246,7 +248,8 @@ impl Toy for Monarchs {
         let redraw = scene != self.drawn.0;
         if let Some(swarm) = &self.swarm {
             if redraw {
-                self.figures.scene(swarm, &self.sky, scene as u32);
+                self.figures
+                    .scene(swarm, &self.sky, &self.grove, scene as u32);
                 self.pencil
                     .scene(&ctx.gpu, &self.figures.cels, &self.figures.haze);
             }
@@ -268,8 +271,8 @@ impl Toy for Monarchs {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         vec![
             ("left-boughs".into(), self.screen([95.0, 330.0])),
-            ("right-boughs".into(), self.screen([300.0, 230.0])),
-            ("stream".into(), self.screen([200.0, 748.0])),
+            ("right-boughs".into(), self.screen([355.0, 250.0])),
+            ("stream".into(), self.screen([200.0, 778.0])),
         ]
     }
 

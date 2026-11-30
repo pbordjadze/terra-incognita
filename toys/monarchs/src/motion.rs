@@ -58,7 +58,7 @@ impl Swarm {
         }
         // the frame's edges turn it back
         d[0] += ((-10.0 - m.p[0]).max(0.0) - (m.p[0] - 400.0).max(0.0)) * 0.05;
-        d[1] += ((10.0 - m.p[1]).max(0.0) - (m.p[1] - 600.0).max(0.0)) * 0.05;
+        d[1] += ((10.0 - m.p[1]).max(0.0) - (m.p[1] - 650.0).max(0.0)) * 0.05;
         m.head = d[1].atan2(d[0]);
         let speed = SPEED * (0.8 + 0.4 * ((m.seed >> 5) % 100) as f32 / 100.0) * m.z;
         m.v = [
@@ -139,8 +139,9 @@ impl Swarm {
         let cel = if m.z > 0.8 { NEAR } else { MID };
         let t = w.grove.nearest_trunk(m.p, cel);
         let trunk = &w.grove.trunks[t];
-        let side = if m.p[0] < trunk.x { -1.0 } else { 1.0 };
-        let edge = trunk.x + side * trunk.half(m.p[1]) * 0.9;
+        let cx = trunk.cx(m.p[1]);
+        let side = if m.p[0] < cx { -1.0 } else { 1.0 };
+        let edge = cx + side * trunk.half(m.p[1]) * 0.9;
         let step = CREEP * m.z * w.dt;
         let m = &mut self.m[i];
         if m.state == State::Ground {

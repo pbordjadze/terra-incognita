@@ -26,6 +26,8 @@ pub struct Sky {
     /// The next (or this) cloud's coming and going (s), and where the cloud is drawn (its centre's x, points).
     start: f64,
     until: f64,
+    /// The cloud before (its coming and going), whose shadow may still be crossing.
+    last: (f64, f64),
     pub cloud_x: f32,
     /// A gust's strength, 1 as it comes, falling away.
     pub gust: f32,
@@ -43,6 +45,7 @@ impl Sky {
             cover: 0.0,
             start: 12.0,
             until: 19.0,
+            last: (-100.0, -99.0),
             cloud_x: -200.0,
             gust: 0.0,
             touched: -100.0,
@@ -85,6 +88,7 @@ impl Sky {
         if t >= self.until {
             // a cloud for 6 to 11 s after 18 to 30 s of sun (drawn: the paper's lasted ten minutes)
             let h = crate::rng::hash((t * 1000.0) as u32);
+            self.last = (self.start, self.until);
             self.start = t + 18.0 + ((h >> 9) % 1200) as f64 / 100.0;
             self.until = self.start + 6.0 + (h % 500) as f64 / 100.0;
         }
@@ -101,6 +105,20 @@ impl Sky {
         let k = if t - self.touched < 0.2 { 10.0 } else { 1.5 };
         self.gap += ((self.want - self.gap as f64) as f32) * (dt * k).min(1.0);
         self.gust *= (-dt / 3.0).exp();
+    }
+
+    /// The two clouds' shadows on the grove, this one and the last: each its middle (x, points) and half
+    /// its width, drifting across at 60 points a second so the shadow's edge comes over the beam as the
+    /// cloud does (and is seen coming: it is on the frame a few seconds before).
+    pub fn shadows(&self) -> [f32; 4] {
+        let band = |(a, b): (f64, f64)| {
+            let len = (b - a) as f32;
+            let c = 195.0 + 60.0 * (self.t - (a + b) * 0.5) as f32;
+            [c, 30.0 * len + 40.0]
+        };
+        let [c0, w0] = band((self.start, self.until));
+        let [c1, w1] = band(self.last);
+        [c0, w0, c1, w1]
     }
 
     /// The sun's strength now (the cloud's cut).
