@@ -23,7 +23,10 @@ MAGNET by SHIBUYA109 on its corner. What is measured or published, what is a mod
   Shibuya Crossing.
 - **The guidance tones**: Japan's accessible signals call and answer from the two ends of a crosswalk about
   every 1.5 s, "piyo" and "piyo-piyo" one way, "kakkō" and "ka-kakkō" the other (Kagawa Prefectural
-  Police, 音の出る歩行者用信号, fetched Nov 30, 2026). OSM tags Shibuya's crosswalks
+  Police, 音の出る歩行者用信号,
+  <https://www.pref.kagawa.lg.jp/police/kokikaku/koutsuuanzen/koutsuu/otonoderusingou.html>, and its page on
+  the accessible crossings, <https://www.pref.kagawa.lg.jp/police/kskisei/koutsuuanzen/koutsuu/bariafree.html>:
+  the far speaker answers "about 1.5 seconds" later; fetched Nov 30, 2026). OSM tags Shibuya's crosswalks
   `traffic_signals:sound=yes`; which tones Shibuya plays, and their pitches, are not from a source: the
   tones here are synthesised in that pattern.
 
@@ -134,25 +137,25 @@ are filled solid rather than hatched; the plotter's steps are finer than a pixel
 
 The sound is made live from the crowd (`sound.rs`), as music was computed on CTG's own machine, the IBM
 7090. No account of CTG's own sound was found: their Computer Movie No. 2 is "1969, 8 min, b&w, sound, 16 mm
-film on video" (Electronic Arts Intermix, eai.org/titles/computer-movie-no-2, fetched), with nothing said
+film on video" (Electronic Arts Intermix, <https://www.eai.org/titles/computer-movie-no-2>, fetched), with nothing said
 of what the sound is; nor any Japanese computer music on a 7090. So the voice is the 7090's music
 elsewhere in those years.
 
 - **Attested**: Xenakis's stochastic program ST "which he developed 1956–62 on an IBM 7090 computer", ST/10
-  one of seven pieces of 1962 (eContact! 10.4, Tsabary, econtact.ca/10_4/tsabary_treasures02.html, fetched
+  one of seven pieces of 1962 (eContact! 10.4, Tsabary, <https://econtact.ca/10_4/tsabary_treasures02.html>, fetched
   Nov 30, 2026). "The Free Stochastic Music program was run at IBM France on an IBM 7090 mainframe"; each
   note's "time at which it begins", "instrument", "pitch", "glissando", "duration" and "dynamics" are
   chosen in turn; "textural density is quantified … in terms of the average number of sounds per unit of
   time", the least for Atrées "0.05 sounds per second", on "a logarithmic scale of densities, using e"
   (R. Squibbs, in Meta-Xenakis, Open Book Publishers 2024,
-  books.openbookpublishers.com/10.11647/obp.0390.08.pdf, fetched). Xenakis on crowds: "Everyone has observed
+  <https://books.openbookpublishers.com/10.11647/obp.0390.08.pdf>, fetched). Xenakis on crowds: "Everyone has observed
   the sonic phenomena of a political crowd of dozens or hundreds of thousands of people … The statistical
   laws of these events … are the same as those of the cicadas or the rain … They are stochastic laws"
   (quoted from Formalized Music in P. D. Miller's essay, Ars Electronica 2003 catalogue,
-  webarchive.ars.electronica.art, fetched). At Princeton "composers entered their punched cards to
+  <https://webarchive.ars.electronica.art/en/archiv_files/20031/FE_2003_pauldMiller_en.pdf>, fetched). At Princeton "composers entered their punched cards to
   activate the MUSIC III program on the IBM 7090", got back "a role of magnetic tape" and took it to Bell
   Labs to be converted, the 7090 run "between 1962 and 1969" there (Princeton Engineering, "Composers in the
-  computer center", engineering.princeton.edu/news/2022/05/06/episode-2-composers-computer-center, fetched).
+  computer center", <https://engineering.princeton.edu/news/2022/05/06/episode-2-composers-computer-center>, fetched).
   The guidance tones: the place's own (above, The place).
 - **Our reading, not from those pages**: the sound computed with MUSIC's unit generators
   (`toy_kit::voice::music`, `docs/voices.md`), whereas Xenakis's program wrote scores for players; each
