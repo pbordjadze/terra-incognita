@@ -1,133 +1,321 @@
-//! What a bat detector by the cave mouth would let you hear: the bats' calls, too high for the ear,
-//! brought down to clicks (as a heterodyne detector does), thickening into a crackle as the column
-//! builds and spattering when a swerve runs through; under them the crickets of a Texas summer dusk,
-//! and the air past the hawk when it dives.
+//! What you hear, as Alexeieff and Parker's film was heard: Night on Bald Mountain (1933) was cut to a
+//! gramophone record, His Master's Voice, the London Symphony Orchestra under Albert Coates playing
+//! Rimsky-Korsakov's arrangement of Mussorgsky (SOURCES.md). So the dusk is an orchestra coming off a
+//! 78 rpm disc. The column is the strings, a whirling figure in D minor, more desks joining and the octave
+//! above doubling as the column thickens; the hawk's dive is the brass, struck the moment a finger goes
+//! down and swelling as it stoops; each swerve that runs down the stream is a woodwind run tumbling down
+//! the scale; a bat taken, the timpani and a cymbal. All of it through the disc: the band a 1930s
+//! recording held, the needle's crackle and hiss, the turntable's wow once a turn, and the tick of a
+//! scratch on the shellac at every revolution.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use toy_kit::voice::analog::{Ladder, Vco, Wave};
+use toy_kit::voice::{pan, sine, soft, Ear, Glide, Noise, OnePole};
 use toy_kit::Synth;
 
-#[derive(Default, Clone, Copy)]
-pub struct Mix {
-    /// clicks a second
-    pub clicks: f32,
-    /// the hawk's speed, metres a second
-    pub hawk: f32,
-    /// 0 at the start of dusk, 1 at its deepest (the crickets come up)
-    pub dusk: f32,
+/// What the sound hears from the dusk, set each step.
+#[derive(Default)]
+pub struct Ears {
+    /// The column by the cave mouth, 0 empty .. 1 at its thickest.
+    pub column: Ear,
+    /// Dives begun, swerves, bats taken (counts since the sound last looked).
+    pub dives: Ear,
+    pub swerves: Ear,
+    pub taken: Ear,
+    /// The fastest hawk, 0 still .. 1 stooping flat out; where it is, -1 left .. 1 right.
+    pub stoop: Ear,
+    pub hawk_pan: Ear,
 }
 
-#[derive(Clone, Default)]
-pub struct Sound(Arc<Mutex<Mix>>);
+/// D harmonic minor, in semitones over D.
+const SCALE: [i32; 7] = [0, 2, 3, 5, 7, 8, 11];
+/// The strings' figure, in steps of the scale: a turn about the tonic, round and round.
+const FIGURE: [i32; 8] = [0, 1, 2, 1, 0, -1, 0, 1];
+const D4: f32 = 293.66;
+/// Sixteenths of a fast Allegro (a note in this long, s).
+const NOTE_S: f32 = 0.125;
+/// The turntable: 78 turns a minute.
+const TURN_HZ: f32 = 78.0 / 60.0;
+/// The brass's chord: D2, A2, D3, F3 (Hz).
+const BRASS_HZ: [f32; 4] = [73.42, 110.0, 146.83, 174.61];
+
+fn degree(step: i32) -> f32 {
+    let o = step.div_euclid(7);
+    let s = SCALE[step.rem_euclid(7) as usize] + 12 * o;
+    D4 * 2f32.powf(s as f32 / 12.0)
+}
+
+/// A brass or woodwind note: an oscillator, its envelope (level, per-sample fall), pitch and place.
+#[derive(Clone, Copy, Default)]
+struct Note {
+    vco: Vco,
+    hz: f32,
+    amp: f32,
+    fall: f32,
+    pan: f32,
+}
+
+pub struct Sound {
+    ears: Arc<Ears>,
+    column: Glide,
+    stoop: Glide,
+    hawk_pan: Glide,
+    /// The strings: three desks on each of two octaves, slightly apart in tune.
+    desks: [Vco; 6],
+    bow: f32,
+    step: usize,
+    into: f32,
+    hz: f32,
+    strings_lp: Ladder,
+    /// The brass's chord (D, A, D, F), and the woodwinds' runs.
+    brass: [Vco; 4],
+    brass_amp: f32,
+    brass_lp: Ladder,
+    winds: [Note; 6],
+    wind_next: usize,
+    /// A run still to play: notes left, the step it is on, samples to the next.
+    run: (u32, i32, f32),
+    /// The timpani and the cymbal: level and the drum's phase.
+    timp: (f32, f32),
+    cymbal: f32,
+    cymbal_hp: OnePole,
+    /// The disc: its band, the wow's phase, the turn's scratch, the crackle.
+    band_lo: OnePole,
+    band_hi: [OnePole; 2],
+    wow: f32,
+    noise: Noise,
+    tick: f32,
+}
 
 impl Sound {
-    pub fn set(&self, m: Mix) {
-        if let Ok(mut s) = self.0.lock() {
-            *s = m;
+    pub fn new(ears: Arc<Ears>) -> Sound {
+        sine(0.0); // the sine table, built here rather than on the audio thread
+        Sound {
+            ears,
+            column: Glide::default(),
+            stoop: Glide::default(),
+            hawk_pan: Glide::default(),
+            desks: [Vco::default(); 6],
+            bow: 0.0,
+            step: 0,
+            into: 0.0,
+            hz: D4,
+            strings_lp: Ladder::default(),
+            brass: [Vco::default(); 4],
+            brass_amp: 0.0,
+            brass_lp: Ladder::default(),
+            winds: [Note::default(); 6],
+            wind_next: 0,
+            run: (0, 0, 0.0),
+            timp: (0.0, 0.0),
+            cymbal: 0.0,
+            cymbal_hp: OnePole::default(),
+            band_lo: OnePole::default(),
+            band_hi: [OnePole::default(); 2],
+            wow: 0.0,
+            noise: Noise::new(0x9E37_79B9),
+            tick: 0.0,
         }
     }
 
-    pub fn synth(&self) -> Box<dyn Synth> {
-        Box::new(Detector {
-            mix: self.0.clone(),
-            now: Mix::default(),
-            clicks: Vec::with_capacity(96),
-            seed: 0x9E37_79B9,
-            owed: 0.0,
-            t: 0.0,
-            lp: [0.0; 2],
-            cricket: 0.0,
-        })
+    fn listen(&mut self) {
+        let e = self.ears.clone();
+        if e.dives.take() >= 1.0 {
+            // the brass struck at once: a dive begun
+            self.brass_amp = self.brass_amp.max(0.7);
+        }
+        let swerves = e.swerves.take();
+        if swerves >= 1.0 && self.run.0 == 0 {
+            // a run down from high in the scale, longer the more bats swerved
+            self.run = (6 + (swerves as u32).min(10), 14, 0.0);
+        }
+        if e.taken.take() >= 1.0 {
+            self.timp.0 = 1.0;
+            self.cymbal = 0.6;
+        }
+    }
+
+    /// The strings, the brass, the winds, the drums: one sample, before the disc.
+    fn orchestra(&mut self, sr: f32, wow: f32) -> (f32, f32) {
+        let col = self.column.v;
+        // the figure goes round at the Allegro's pace
+        self.into += 1.0;
+        if self.into >= NOTE_S * sr {
+            self.into = 0.0;
+            self.step = (self.step + 1) % FIGURE.len();
+            self.hz = degree(FIGURE[self.step]);
+        }
+        // bowed tremolo: the bow's strokes, a dozen a second
+        self.bow = (self.bow + 12.0 / sr).fract();
+        let trem = 0.55 + 0.45 * (sine(self.bow)).abs();
+        let mut strings = 0.0;
+        for (k, d) in self.desks.iter_mut().enumerate() {
+            let octave = if k < 3 { 1.0 } else { 2.0 };
+            let detune = 1.0 + 0.004 * (k as f32 % 3.0 - 1.0);
+            // the octave above comes in only as the column thickens
+            let lvl = if k < 3 {
+                1.0
+            } else {
+                (col * 2.0 - 0.8).clamp(0.0, 1.0)
+            };
+            strings += d.tick(Wave::Saw, self.hz * octave * detune * wow, sr) * lvl;
+        }
+        let strings =
+            self.strings_lp
+                .tick(strings * trem * col * 0.1, 1800.0 + 1500.0 * col, 0.2, sr);
+        // the brass: a low D minor chord, swelling with the stoop, bright as it is loud
+        let stoop = self.stoop.v;
+        self.brass_amp = (self.brass_amp * (1.0 - 1.5 / sr)).max(stoop * 0.6);
+        let mut brass = 0.0;
+        for (b, hz) in self.brass.iter_mut().zip(BRASS_HZ) {
+            brass += b.tick(Wave::Saw, hz * wow, sr);
+        }
+        let ba = self.brass_amp;
+        let brass = self
+            .brass_lp
+            .tick(brass * ba * 0.5, 250.0 + 2600.0 * ba * ba, 0.3, sr);
+        // the winds' run: a note each sixteenth's half, down the scale
+        if self.run.0 > 0 {
+            self.run.2 -= 1.0;
+            if self.run.2 <= 0.0 {
+                self.run.2 = NOTE_S * 0.5 * sr;
+                let n = &mut self.winds[self.wind_next];
+                n.hz = degree(self.run.1);
+                n.amp = 0.25;
+                n.fall = (-1.0 / (0.09 * sr)).exp();
+                n.pan = (self.run.1 as f32 - 7.0) / 10.0;
+                self.wind_next = (self.wind_next + 1) % self.winds.len();
+                self.run.1 -= 1;
+                self.run.0 -= 1;
+            }
+        }
+        let (mut wl, mut wr) = (0.0, 0.0);
+        for n in self.winds.iter_mut().filter(|n| n.amp > 0.0) {
+            let s = n.vco.tick(Wave::Triangle, n.hz * wow, sr) * n.amp;
+            n.amp *= n.fall;
+            if n.amp < 1e-5 {
+                n.amp = 0.0;
+            }
+            let (gl, gr) = pan(n.pan);
+            wl += s * gl;
+            wr += s * gr;
+        }
+        // the timpani, a low D falling a little as it rings; the cymbal, bright noise
+        let mut drums = 0.0;
+        if self.timp.0 > 0.0 {
+            self.timp.1 = (self.timp.1 + 73.42 * (1.0 + 0.1 * self.timp.0) / sr).fract();
+            drums += sine(self.timp.1) * self.timp.0 * 0.6;
+            self.timp.0 *= (-1.0 / (0.6 * sr)).exp();
+            if self.timp.0 < 1e-5 {
+                self.timp.0 = 0.0;
+            }
+        }
+        if self.cymbal > 0.0 {
+            let n = self.noise.white();
+            drums += (n - self.cymbal_hp.low(n, 3000.0, sr)) * self.cymbal;
+            self.cymbal *= (-1.0 / (0.8 * sr)).exp();
+            if self.cymbal < 1e-5 {
+                self.cymbal = 0.0;
+            }
+        }
+        let (bl, br) = pan(self.hawk_pan.v * 0.6);
+        (
+            strings + brass * bl + wl + drums,
+            strings + brass * br + wr + drums,
+        )
+    }
+
+    /// The disc: the band it holds, its crackle, hiss and the scratch once a turn.
+    fn disc(&mut self, x: f32, sr: f32) -> f32 {
+        // a 1930s electrical recording's band, roughly a hundred hertz to five thousand
+        let lo = self.band_lo.low(x, 100.0, sr);
+        let y = self.band_hi[0].low(x - lo, 5000.0, sr);
+        let y = self.band_hi[1].low(y, 5000.0, sr);
+        // the needle in the groove: a little hiss, now and then a crackle
+        let n = self.noise.white();
+        let crackle = if n > 0.9993 {
+            0.4 * self.noise.white()
+        } else {
+            0.0
+        };
+        // a scratch across the shellac, ticking once a turn
+        self.tick = (self.tick + TURN_HZ / sr).fract();
+        let scratch = if self.tick < 0.002 { 0.06 } else { 0.0 };
+        y + n * 0.006 + crackle + scratch
     }
 }
 
-struct Click {
-    phase: f32,
-    freq: f32,
-    amp: f32,
-    left: f32,
-    right: f32,
-    age: f32,
-    decay: f32,
-}
-
-struct Detector {
-    mix: Arc<Mutex<Mix>>,
-    now: Mix,
-    clicks: Vec<Click>,
-    seed: u32,
-    owed: f32,
-    t: f64,
-    lp: [f32; 2],
-    cricket: f32,
-}
-
-impl Detector {
-    fn rand(&mut self) -> f32 {
-        self.seed ^= self.seed << 13;
-        self.seed ^= self.seed >> 17;
-        self.seed ^= self.seed << 5;
-        (self.seed >> 8) as f32 / (1u32 << 24) as f32
+fn clean(v: f32) -> f32 {
+    if v.is_finite() {
+        v
+    } else {
+        0.0
     }
 }
 
-impl Synth for Detector {
+impl Synth for Sound {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        if let Ok(m) = self.mix.try_lock() {
-            self.now = *m;
-        }
-        let dt = 1.0 / rate as f32;
+        let sr = rate as f32;
+        self.listen();
+        let e = self.ears.clone();
+        let (col, stoop) = (
+            clean(e.column.get()).clamp(0.0, 1.0),
+            clean(e.stoop.get()).clamp(0.0, 1.0),
+        );
+        let hp = clean(e.hawk_pan.get()).clamp(-1.0, 1.0);
+        let follow = Glide::rate(0.15, sr);
         let frames = out.len() / channels.max(1);
         for f in 0..frames {
-            self.t += dt as f64;
-            // new clicks, at random (a Poisson stream at the mix's rate)
-            self.owed += self.now.clicks.min(900.0) * dt;
-            while self.owed > 0.0 && self.rand() < self.owed {
-                self.owed -= 1.0;
-                if self.clicks.len() < 96 {
-                    let pan = self.rand();
-                    let amp = 0.03 + 0.12 * self.rand() * self.rand();
-                    let freq = 1700.0 + 2300.0 * self.rand();
-                    let decay = 1.0 / (0.0012 + 0.0022 * self.rand());
-                    self.clicks.push(Click {
-                        phase: 0.0,
-                        freq,
-                        amp,
-                        left: (1.0 - pan).sqrt(),
-                        right: pan.sqrt(),
-                        age: 0.0,
-                        decay,
-                    });
+            self.column.to(col, follow);
+            self.stoop.to(stoop, follow);
+            self.hawk_pan.to(hp, follow);
+            // the turntable's wow: a few parts in a thousand, once a turn
+            self.wow = (self.wow + TURN_HZ / sr).fract();
+            let wow = 1.0 + 0.003 * sine(self.wow);
+            let (l, r) = self.orchestra(sr, wow);
+            // one groove, so the disc is heard much as mono; the orchestra's places kept a little
+            let mid = self.disc((l + r) * 0.5, sr);
+            let side = (l - r) * 0.25;
+            let (l, r) = (soft((mid + side) * 1.3), soft((mid - side) * 1.3));
+            if channels >= 2 {
+                out[f * channels] = l;
+                out[f * channels + 1] = r;
+                for c in 2..channels {
+                    out[f * channels + c] = 0.0;
                 }
-            }
-            let (mut l, mut r) = (0.0f32, 0.0f32);
-            for c in &mut self.clicks {
-                // a soft start, then an exponential ring
-                let env = (c.age * 4000.0).min(1.0) * (-c.age * c.decay).exp();
-                let s = (c.phase * std::f32::consts::TAU).sin() * env * c.amp;
-                l += s * c.left;
-                r += s * c.right;
-                c.phase = (c.phase + c.freq * dt).fract();
-                c.age += dt;
-            }
-            self.clicks.retain(|c| c.age * c.decay < 9.0);
-            // crickets: a chirp of three pulses, about twice a second, soft, coming up with the dark
-            let tc = (self.t * 2.1).fract() as f32;
-            let pulse = ((tc * 3.0 / 0.33).fract() < 0.5 && tc < 0.33) as u8 as f32;
-            self.cricket += (pulse - self.cricket) * (dt * 400.0).min(1.0);
-            let cr = ((self.t * 4400.0).fract() as f32 * std::f32::consts::TAU).sin()
-                * self.cricket
-                * (0.004 + 0.012 * self.now.dusk);
-            // the air past the hawk: noise, low-passed more as it slows
-            let n = self.rand() * 2.0 - 1.0;
-            let speed = (self.now.hawk / 30.0).clamp(0.0, 1.0);
-            let k = 0.02 + 0.25 * speed;
-            self.lp[0] += (n - self.lp[0]) * k;
-            self.lp[1] += (self.lp[0] - self.lp[1]) * k;
-            let air = self.lp[1] * speed * speed * 0.9;
-            let (ol, or) = ((l + cr * 0.8 + air).tanh(), (r + cr + air).tanh());
-            for ch in 0..channels {
-                out[f * channels + ch] = if ch % 2 == 0 { ol } else { or };
+            } else if channels == 1 {
+                out[f] = (l + r) * 0.5;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rms(buf: &[f32]) -> f32 {
+        (buf.iter().map(|v| v * v).sum::<f32>() / buf.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn a_dive_is_heard_in_the_first_buffer() {
+        let ears = Arc::new(Ears::default());
+        let mut s = Sound::new(ears.clone());
+        let mut buf = vec![0.0f32; 2 * 2048];
+        s.render(&mut buf, 2, 48_000.0);
+        let quiet = rms(&buf);
+        ears.dives.add(1.0);
+        s.render(&mut buf, 2, 48_000.0);
+        assert!(rms(&buf) > 3.0 * quiet, "{} {quiet}", rms(&buf));
+        assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
+
+    #[test]
+    fn the_scale_is_d_harmonic_minor() {
+        assert!((degree(0) - D4).abs() < 1e-3);
+        assert!((degree(7) - 2.0 * D4).abs() < 1e-2);
+        // the raised seventh, C sharp, a semitone under D
+        assert!((degree(-1) * 2f32.powf(1.0 / 12.0) - D4).abs() < 1e-2);
     }
 }
