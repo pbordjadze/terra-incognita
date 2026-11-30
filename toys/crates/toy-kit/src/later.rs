@@ -41,7 +41,11 @@ impl<T: Send + 'static> Later<T> {
     pub fn ready(&mut self) -> bool {
         match std::mem::replace(&mut self.0, State::Taken) {
             #[cfg(not(target_arch = "wasm32"))]
-            State::Running(h) if !h.is_finished() => self.0 = State::Running(h),
+            State::Running(h) if !h.is_finished() => {
+                // (a warm loop polling it gives the thread making it the core meanwhile)
+                std::thread::yield_now();
+                self.0 = State::Running(h)
+            }
             #[cfg(not(target_arch = "wasm32"))]
             State::Running(h) => match h.join() {
                 Ok(v) => self.0 = State::Made(v),
@@ -67,6 +71,21 @@ impl<T: Send + 'static> Later<T> {
             State::Made(v) => Some(v),
             _ => None,
         }
+    }
+
+    /// The value, waiting here for it to be made if it is not yet (in a browser, making it now).
+    pub fn wait(&mut self) -> &T {
+        match std::mem::replace(&mut self.0, State::Taken) {
+            #[cfg(not(target_arch = "wasm32"))]
+            State::Running(h) => match h.join() {
+                Ok(v) => self.0 = State::Made(v),
+                Err(e) => std::panic::resume_unwind(e),
+            },
+            #[cfg(target_arch = "wasm32")]
+            State::Waiting(make) => self.0 = State::Made(make()),
+            s => self.0 = s,
+        }
+        self.get().expect("a value already taken")
     }
 
     /// The value, taken out, once `ready` has said it is made (and never again).

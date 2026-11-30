@@ -51,6 +51,11 @@ impl Shimmering {
 }
 
 impl Toy for Shimmering {
+    // (its field's pipeline is made on a thread of its own: toy_kit::field)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.field.ready()
+    }
+
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size_pt = ctx.points();
         let k = scale(size_pt);

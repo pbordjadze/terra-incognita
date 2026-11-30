@@ -4,6 +4,10 @@
 //! `u.center + (px - u.size / 2) / u.scale`), with the grid beside it: `field` (Rgba16Float, filterable)
 //! and its sampler `field_s` (repeating, linear), and `fld(cell)` sampling it at a cell position (cell
 //! centres at `i + 0.5`). Written for Catatumbo, Bubblers and Barchans (painting-company row 327).
+//!
+//! Its pipeline (the toy's fragment compiled by the driver, some 45 ms on a slow one) is made on a thread
+//! of its own from `new` (`Later`): a toy's `warm` says not done until `ready`, and a draw before then
+//! waits for it.
 
 use crate::backdrop::BackdropParams;
 use crate::Gpu;
@@ -55,7 +59,7 @@ pub fn half(x: f32) -> u16 {
 pub struct Field {
     pub grid: [u32; 2],
     texture: wgpu::Texture,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::later::Later<wgpu::RenderPipeline>,
     bind: wgpu::BindGroup,
     uniform: wgpu::Buffer,
     halves: Vec<u16>,
@@ -72,7 +76,6 @@ impl Field {
         blend: Option<wgpu::BlendState>,
     ) -> Field {
         let src = format!("{body}\n{PRELUDE}");
-        let shader = gpu.shader(label, &src);
         let texture = gpu.texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
@@ -154,7 +157,13 @@ impl Field {
                 },
             ],
         });
-        let pipeline = gpu.fullscreen_pipeline(label, &shader, &[&bgl], blend);
+        let pipeline = {
+            let (gpu, label, bgl) = (gpu.clone(), label.to_string(), bgl.clone());
+            crate::later::Later::new(move || {
+                let shader = gpu.shader(&label, &src);
+                gpu.fullscreen_pipeline(&label, &shader, &[&bgl], blend)
+            })
+        };
         Field {
             grid,
             texture,
@@ -193,9 +202,15 @@ impl Field {
         );
     }
 
-    /// Draws the field into `view` of `size` pixels (`clear` clears it first).
+    /// Whether its pipeline is made (for the toy's `warm`).
+    pub fn ready(&mut self) -> bool {
+        self.pipeline.ready()
+    }
+
+    /// Draws the field into `view` of `size` pixels (`clear` clears it first), once its pipeline is made
+    /// (waiting for it here if it is not yet).
     pub fn render(
-        &self,
+        &mut self,
         gpu: &Gpu,
         enc: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -248,7 +263,7 @@ impl Field {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(self.pipeline.wait());
         pass.set_bind_group(0, &self.bind, &[]);
         pass.draw(0..3, 0..1);
     }

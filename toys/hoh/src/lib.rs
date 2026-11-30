@@ -132,14 +132,15 @@ impl Toy for Hoh {
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        // (its field's pipeline is made on a thread of its own meanwhile: toy_kit::field)
         let Some(next) = self.history.as_mut() else {
-            return true;
+            return self.field.ready();
         };
         // a few years a slice
         if history::years(&mut self.forest, next, 4) {
             self.history = None;
         }
-        self.history.is_none()
+        self.history.is_none() && self.field.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
