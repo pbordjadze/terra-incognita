@@ -200,3 +200,8 @@ Maker's answer: declined: a finger on clear glass seeds a crystal every 56 point
 ## Throats, density (Nov 30)
 
 The owner, on sparse vs dense: "Whichever is cooler." A blind critic compared the 64 px dots (Y) with 24 px dots (X) over one cycle and picked X: the harmonic motion shows as whole figures (a spiral vortex and rosette rings filling the screen) where Y read as scattered confetti over the wash. Its one weakness: dots smearing into dashes and a woven texture away from the hub. Shutter halved (0.16 s to 0.08 s) for crisper dots; checked by eye at 12 s. Shipped: DOT_PX 24, SHUTTER_S 0.08; blocks stay at least two rocks until the orbits still, so a pinch never drops the dots at once (review).
+
+## Batch five (Nov 30): Singing Ice, The Brocken Spectre, Calving, Uyuni
+
+Three critic rounds each, every round a fresh critic from stills, sheets and spectrograms only; the full verdicts and the makers' answers are in each toy's `CRITICS.md` (`toys/singingice/`, `toys/brocken/`, `toys/calving/`, `toys/uyuni/`). Called after round 3 (the cap). After the cap, Singing Ice's and Calving's openings were filled and recomposed (both judged too empty on the start sheet), and Uyuni's dry crust drawn in flat fills as round 3 asked; no critic has seen those. Left open: no critic could hear the sound; Brocken's walker read as a mannequin at phone scale; Singing Ice's bubbles soft; Uyuni's forward walk hard to read.
+
