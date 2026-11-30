@@ -58,7 +58,7 @@ impl World {
         let mouth = [w * 0.20, floor];
         let low = [[w * 0.90, floor], [w * 0.09, h * 0.565]];
         let high = [[w * 0.09, h * 0.565], [w * 0.80, h * 0.345]];
-        let stem = [[w * 0.80, h * 0.345], [w * 0.80, h * 0.13]];
+        let stem = [[w * 0.80, h * 0.345], [w * 0.86, h * 0.13]];
         let mut legs: Vec<(Ground, Vec<[f32; 2]>)> = Vec::new();
         // the tunnel: out of the chamber's left, a curve up to the mouth
         let g = garden.0;

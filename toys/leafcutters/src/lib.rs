@@ -41,7 +41,7 @@ use xf::Inst;
 pub const PLACE: (f64, f64) = (-84.0067, 10.4306);
 pub const SEED: u32 = 0x1eaf;
 /// A day on the stage, seconds.
-pub const DAY_S: f32 = 300.0;
+pub const DAY_S: f32 = 480.0;
 /// The simulation's step, seconds.
 const DT: f32 = 1.0 / 60.0;
 /// Seconds run ahead before the first frame, so the trail is busy from the start.
@@ -95,7 +95,6 @@ pub struct Leafcutters {
     ppp: f32,
     px: [u32; 2],
     flicker: f32,
-    rng: cut::Rng,
 }
 
 impl Leafcutters {
@@ -139,9 +138,10 @@ impl Leafcutters {
         let n = self.leaves.leaves.len().max(1);
         for (i, l) in self.leaves.leaves.iter_mut().enumerate() {
             let u = i as f32 / (n.max(2) - 1) as f32;
+            let f = 0.02 + u * 0.42;
             l.xf.o = [
-                stem[1][0],
-                stem[1][1] + (stem[0][1] - stem[1][1]) * (0.02 + u * 0.42),
+                stem[1][0] + (stem[0][0] - stem[1][0]) * f,
+                stem[1][1] + (stem[0][1] - stem[1][1]) * f,
             ];
         }
     }
@@ -239,8 +239,8 @@ impl Leafcutters {
 /// The lamp over the stand through the day: white by day, warm at dusk and dawn, blue by night.
 fn lamp(hour: f32) -> [f32; 3] {
     let day = [1.0, 1.0, 0.97];
-    let dusk = [1.0, 0.78, 0.60];
-    let night = [0.46, 0.55, 0.84];
+    let dusk = [1.0, 0.84, 0.68];
+    let night = [0.74, 0.79, 0.98];
     let mix = |a: [f32; 3], b: [f32; 3], u: f32| {
         [
             a[0] + (b[0] - a[0]) * u,
@@ -299,7 +299,6 @@ impl Toy for Leafcutters {
             ppp,
             px: [ctx.width.max(1), ctx.height.max(1)],
             flicker: 0.0,
-            rng: cut::Rng(0x0f11_c4e2),
         })
     }
 
@@ -453,7 +452,7 @@ impl Toy for Leafcutters {
         if self.warm == Warm::Done && due != self.frame {
             self.frame = due;
             // the lamp flickers a little, frame to frame
-            self.flicker = self.rng.f() * 0.03;
+            self.flicker = cut::hash(due as i32, 7, SEED) * 0.03;
             let scene = Scene {
                 world: &self.world,
                 colony: &self.colony,
@@ -517,7 +516,7 @@ impl Toy for Leafcutters {
             (low[0][1] + (low[1][1] - low[0][1]) * 0.55 - 80.0) as f64,
         ];
         Some(Demo::new(
-            "Leafcutter ants at La Selva. Tap to drop a leaf.",
+            "Leafcutters at La Selva. Tap to drop a leaf.",
             vec![Stroke::tap(0.5, at)],
         ))
     }

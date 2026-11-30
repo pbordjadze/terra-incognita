@@ -79,11 +79,14 @@ impl Sound {
             hiss: [0.0; 2],
             crackle: 0.0,
             t: 0.0,
+            wood_slot: -1,
         })
     }
 }
 
 const VOICES: usize = 40;
+/// An eighth note of the cutters' beat, seconds (about 132 beats a minute, an opera's quick time).
+const BEAT: f64 = 0.227;
 
 /// A struck thing: its modes (frequency, decay seconds, amplitude), a glide of pitch (gongs), and a
 /// noise part (bandpass centre, its width, decay, amplitude).
@@ -221,7 +224,10 @@ struct Ensemble {
     lp: [f32; 2],
     hiss: [f32; 2],
     crackle: f32,
-    t: f32,
+    /// Seconds since the track began, in f64 so it keeps counting all night.
+    t: f64,
+    /// The beat's slot the last woodblock stroke went in.
+    wood_slot: i64,
 }
 
 impl Ensemble {
@@ -247,20 +253,58 @@ impl Ensemble {
         self.voices.push(v);
     }
 
+    /// The muyu on the cutters' beat.
+    fn wood(&mut self, high: bool, vel: f32, r: f32) {
+        // the muyu: a hollow block, two modes, gone in a breath
+        // on the beat: the next free eighth note, one stroke a slot, the rest let go
+        let now = (self.t / BEAT).ceil() as i64;
+        let slot = now.max(self.wood_slot + 1);
+        if slot > now + 1 {
+            return;
+        }
+        self.wood_slot = slot;
+        let accent = slot % 4 == 0;
+        let f = if high && !accent { 1720.0 } else { 1180.0 } * (1.0 + r * 0.04);
+        let v = Voice::new(
+            &[[f, 0.035, 1.0], [f * 2.43, 0.016, 0.35]],
+            0.0,
+            1.0,
+            [f * 1.5, 1.2, 0.004, 0.6],
+            0.16 * vel * if accent { 1.4 } else { 0.85 },
+        );
+        self.add(v.after((slot as f64 * BEAT - self.t).max(0.0) as f32));
+    }
+
+    /// The naobo's crash and the daluo's falling boom.
+    fn crash(&mut self) {
+        // the naobo's crash and the daluo's falling boom together
+        let c = Voice::new(
+            &[
+                [3150.0, 0.6, 0.25],
+                [4370.0, 0.45, 0.2],
+                [5610.0, 0.35, 0.15],
+            ],
+            0.0,
+            1.0,
+            [5200.0, 1.6, 0.7, 1.4],
+            0.22,
+        );
+        let f = 172.0;
+        let g = [
+            [f, 2.2, 1.0],
+            [f * 1.52, 1.5, 0.6],
+            [f * 2.26, 1.0, 0.4],
+            [f * 3.08, 0.7, 0.25],
+            [f * 4.15, 0.45, 0.15],
+        ];
+        self.add(c);
+        self.add(Voice::new(&g, -0.13, 0.45, [900.0, 1.2, 0.08, 0.5], 0.34));
+    }
+
     fn strike(&mut self, h: Hit) {
         let r = self.white();
         match h {
-            Hit::Wood { high, vel } => {
-                // the muyu: a hollow block, two modes, gone in a breath
-                let f = if high { 1720.0 } else { 1180.0 } * (1.0 + r * 0.04);
-                self.add(Voice::new(
-                    &[[f, 0.035, 1.0], [f * 2.43, 0.016, 0.35]],
-                    0.0,
-                    1.0,
-                    [f * 1.5, 1.2, 0.004, 0.6],
-                    0.16 * vel,
-                ));
-            }
+            Hit::Wood { high, vel } => self.wood(high, vel, r),
             Hit::Clap => {
                 // the paiban: hardwood slabs clapped, twice quickly
                 let v = Voice::new(
@@ -291,30 +335,7 @@ impl Ensemble {
                     0.28 * vel,
                 ));
             }
-            Hit::Crash => {
-                // the naobo's crash and the daluo's falling boom together
-                let c = Voice::new(
-                    &[
-                        [3150.0, 0.6, 0.25],
-                        [4370.0, 0.45, 0.2],
-                        [5610.0, 0.35, 0.15],
-                    ],
-                    0.0,
-                    1.0,
-                    [5200.0, 1.6, 0.7, 1.4],
-                    0.22,
-                );
-                let f = 172.0;
-                let g = [
-                    [f, 2.2, 1.0],
-                    [f * 1.52, 1.5, 0.6],
-                    [f * 2.26, 1.0, 0.4],
-                    [f * 3.08, 0.7, 0.25],
-                    [f * 4.15, 0.45, 0.15],
-                ];
-                self.add(c);
-                self.add(Voice::new(&g, -0.13, 0.45, [900.0, 1.2, 0.08, 0.5], 0.34));
-            }
+            Hit::Crash => self.crash(),
             Hit::Found => {
                 let f = 700.0;
                 let m = [
@@ -388,7 +409,9 @@ impl Ensemble {
         let w = self.whine;
         let mut out = 0.0;
         if w > 0.01 {
-            let f = 610.0 * (1.0 + 0.35 * w) * (1.0 + 0.02 * (self.t * 31.0).sin());
+            let f = 610.0
+                * (1.0 + 0.35 * w)
+                * (1.0 + 0.02 * ((self.t * 31.0) % std::f64::consts::TAU).sin() as f32);
             self.whine_ph[0] = (self.whine_ph[0] + f * dt).fract();
             self.whine_ph[1] = (self.whine_ph[1] + 190.0 * dt).fract();
             let buzz = 0.6 + 0.4 * (self.whine_ph[1] * std::f32::consts::TAU).sin();
@@ -426,7 +449,7 @@ impl Synth for Ensemble {
         let a_hp = 1.0 / (1.0 + std::f32::consts::TAU * 90.0 * dt);
         let a_lp = 1.0 - (-std::f32::consts::TAU * 6000.0 * dt).exp();
         for frame in out.chunks_mut(ch) {
-            self.t += dt;
+            self.t += dt as f64;
             let mut s = self.beds(dt);
             let mut k = 0;
             while k < self.voices.len() {
@@ -449,7 +472,7 @@ impl Synth for Ensemble {
             self.lp[0] += (self.hp - self.lp[0]) * a_lp;
             self.lp[1] += (self.lp[0] - self.lp[1]) * a_lp;
             // the track's gentle saturation
-            let y = (self.lp[1] * 1.4).tanh() * 0.8;
+            let y = (self.lp[1] * 3.0).tanh() * 0.8;
             for c in frame.iter_mut() {
                 *c = y;
             }
@@ -492,6 +515,6 @@ mod tests {
             .iter()
             .fold(0.0f32, |m, v| m.max(v.abs()));
         // only the hiss and a crackle of the print are left
-        assert!(tail < 0.12, "{tail}");
+        assert!(tail < 0.18, "{tail}");
     }
 }

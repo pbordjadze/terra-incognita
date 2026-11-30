@@ -116,11 +116,214 @@ pub mod paper {
     ];
     pub const GARDEN: [f32; 4] = [0.88, 0.84, 0.72, 1.0];
     pub const GLASS: [f32; 4] = [0.14, 0.29, 0.20, 1.0];
+    pub const LIANA: [f32; 4] = [0.44, 0.52, 0.40, 1.0];
+    pub const FAR_LEAF: [f32; 4] = [0.36, 0.55, 0.42, 1.0];
 }
 
 /// The canonical stage the set is cut for (a phone, points).
 const CW: f32 = 393.0;
 const CH: f32 = 852.0;
+
+/// A prop cut from a pattern with no choices of its own: its cut scale, place, layer, paper and side.
+struct Step {
+    cut: fn() -> Pattern,
+    scale: f32,
+    place: Place,
+    layer: Layer,
+    color: [f32; 4],
+    flip: bool,
+}
+
+/// Steps 0–8, then 30–35 (`Cutter::one`).
+const STEPS: [Step; 15] = [
+    // step 0
+    Step {
+        cut: trunk,
+        scale: 0.32,
+        place: Place::Floor {
+            x: 0.07,
+            dy: 0.0,
+            turn: 0.0,
+        },
+        layer: Layer::Far,
+        color: paper::FAR_TRUNK,
+        flip: false,
+    },
+    // step 1
+    Step {
+        cut: stilt_palm,
+        scale: 0.32,
+        place: Place::Floor {
+            x: 0.70,
+            dy: 0.0,
+            turn: 0.0,
+        },
+        layer: Layer::Far,
+        color: paper::FAR_PALM,
+        flip: false,
+    },
+    // step 2
+    Step {
+        cut: || fern(46.0),
+        scale: 0.6,
+        place: Place::Floor {
+            x: 0.95,
+            dy: 2.0,
+            turn: -0.3,
+        },
+        layer: Layer::Far,
+        color: paper::FAR_FERN,
+        flip: true,
+    },
+    // step 3
+    Step {
+        cut: || fern(38.0),
+        scale: 0.6,
+        place: Place::Floor {
+            x: 0.42,
+            dy: 2.0,
+            turn: 0.2,
+        },
+        layer: Layer::Far,
+        color: paper::FAR_FERN,
+        flip: false,
+    },
+    // step 4
+    Step {
+        cut: heli_leaf,
+        scale: 0.6,
+        place: Place::Floor {
+            x: 0.36,
+            dy: 0.0,
+            turn: -0.15,
+        },
+        layer: Layer::Far,
+        color: paper::HELI_LEAF,
+        flip: false,
+    },
+    // step 5
+    Step {
+        cut: heliconia,
+        scale: 0.7,
+        place: Place::Floor {
+            x: 0.36,
+            dy: -26.0,
+            turn: 0.0,
+        },
+        layer: Layer::Far,
+        color: paper::BRACT,
+        flip: false,
+    },
+    // step 6
+    Step {
+        cut: heli_tips,
+        scale: 0.7,
+        place: Place::Floor {
+            x: 0.36,
+            dy: -26.0,
+            turn: 0.0,
+        },
+        layer: Layer::Far,
+        color: paper::BRACT_TIP,
+        flip: false,
+    },
+    // step 7
+    Step {
+        cut: garden,
+        scale: 0.8,
+        place: Place::Garden,
+        layer: Layer::Set,
+        color: paper::GARDEN,
+        flip: false,
+    },
+    // step 8
+    Step {
+        cut: mound,
+        scale: 0.7,
+        place: Place::Mound,
+        layer: Layer::Set,
+        color: paper::MOUND,
+        flip: false,
+    },
+    // step 30
+    Step {
+        cut: glass_leaf,
+        scale: 0.4,
+        place: Place::Frac {
+            x: -0.04,
+            y: 0.985,
+            turn: -0.55,
+        },
+        layer: Layer::Glass,
+        color: paper::GLASS,
+        flip: false,
+    },
+    // step 31
+    Step {
+        cut: || fern(70.0),
+        scale: 0.45,
+        place: Place::Frac {
+            x: 1.02,
+            y: 0.02,
+            turn: 2.3,
+        },
+        layer: Layer::Glass,
+        color: paper::GLASS,
+        flip: true,
+    },
+    // step 32
+    Step {
+        cut: || liana(520.0, 3),
+        scale: 0.4,
+        place: Place::Frac {
+            x: 0.33,
+            y: -0.01,
+            turn: 0.0,
+        },
+        layer: Layer::Far,
+        color: paper::LIANA,
+        flip: false,
+    },
+    // step 33
+    Step {
+        cut: || liana(380.0, 7),
+        scale: 0.4,
+        place: Place::Frac {
+            x: 0.60,
+            y: -0.01,
+            turn: 0.0,
+        },
+        layer: Layer::Far,
+        color: paper::LIANA,
+        flip: true,
+    },
+    // step 34
+    Step {
+        cut: bromeliad,
+        scale: 0.6,
+        place: Place::Frac {
+            x: 0.075,
+            y: 0.40,
+            turn: 0.0,
+        },
+        layer: Layer::Far,
+        color: paper::FAR_FERN,
+        flip: false,
+    },
+    // step 35
+    Step {
+        cut: bract,
+        scale: 0.6,
+        place: Place::Frac {
+            x: 0.075,
+            y: 0.40,
+            turn: 0.0,
+        },
+        layer: Layer::Far,
+        color: paper::BRACT,
+        flip: false,
+    },
+];
 
 /// Cuts the whole set (a few dozen pieces; slow-ish: run in `warm`'s slices, a few at a time).
 pub struct Cutter {
@@ -177,115 +380,18 @@ impl Cutter {
         let k = self.next;
         self.next += 1;
         match k {
-            0 => self.push(
-                atlas,
-                &trunk(),
-                0.32,
-                Place::Floor {
-                    x: 0.07,
-                    dy: 0.0,
-                    turn: 0.0,
-                },
-                Layer::Far,
-                paper::FAR_TRUNK,
-                false,
-            ),
-            1 => self.push(
-                atlas,
-                &stilt_palm(),
-                0.32,
-                Place::Floor {
-                    x: 0.70,
-                    dy: 0.0,
-                    turn: 0.0,
-                },
-                Layer::Far,
-                paper::FAR_PALM,
-                false,
-            ),
-            2 => self.push(
-                atlas,
-                &fern(46.0),
-                0.6,
-                Place::Floor {
-                    x: 0.95,
-                    dy: 2.0,
-                    turn: -0.3,
-                },
-                Layer::Far,
-                paper::FAR_FERN,
-                true,
-            ),
-            3 => self.push(
-                atlas,
-                &fern(38.0),
-                0.6,
-                Place::Floor {
-                    x: 0.42,
-                    dy: 2.0,
-                    turn: 0.2,
-                },
-                Layer::Far,
-                paper::FAR_FERN,
-                false,
-            ),
-            4 => self.push(
-                atlas,
-                &heli_leaf(),
-                0.6,
-                Place::Floor {
-                    x: 0.36,
-                    dy: 0.0,
-                    turn: -0.15,
-                },
-                Layer::Far,
-                paper::HELI_LEAF,
-                false,
-            ),
-            5 => self.push(
-                atlas,
-                &heliconia(),
-                0.7,
-                Place::Floor {
-                    x: 0.36,
-                    dy: -26.0,
-                    turn: 0.0,
-                },
-                Layer::Far,
-                paper::BRACT,
-                false,
-            ),
-            6 => self.push(
-                atlas,
-                &heli_tips(),
-                0.7,
-                Place::Floor {
-                    x: 0.36,
-                    dy: -26.0,
-                    turn: 0.0,
-                },
-                Layer::Far,
-                paper::BRACT_TIP,
-                false,
-            ),
-            7 => self.push(
-                atlas,
-                &garden(),
-                0.8,
-                Place::Garden,
-                Layer::Set,
-                paper::GARDEN,
-                false,
-            ),
-            8 => self.push(
-                atlas,
-                &mound(),
-                0.7,
-                Place::Mound,
-                Layer::Set,
-                paper::MOUND,
-                false,
-            ),
+            0..=8 | 30..=35 => {
+                let st = &STEPS[if k <= 8 { k } else { k - 21 }];
+                self.push(
+                    atlas,
+                    &(st.cut)(),
+                    st.scale,
+                    st.place,
+                    st.layer,
+                    st.color,
+                    st.flip,
+                );
+            }
             9 | 10 => {
                 let i = k - 9;
                 let (len, wid) = branch_len(i);
@@ -326,7 +432,11 @@ impl Cutter {
                 let i = k - 12;
                 let x = litter_x(i, &mut self.rng);
                 let turn = self.rng.range(-0.5, 0.5);
-                let layer = if i.is_multiple_of(3) { Layer::Front } else { Layer::Set };
+                let layer = if i.is_multiple_of(3) {
+                    Layer::Front
+                } else {
+                    Layer::Set
+                };
                 let color = paper::LITTER[i % 3];
                 let len = self.rng.range(12.0, 22.0);
                 let dy = self.rng.range(-1.0, 3.0);
@@ -340,32 +450,25 @@ impl Cutter {
                     i.is_multiple_of(2),
                 );
             }
-            30 => self.push(
-                atlas,
-                &glass_leaf(),
-                0.4,
-                Place::Frac {
-                    x: -0.04,
-                    y: 0.985,
-                    turn: -0.55,
-                },
-                Layer::Glass,
-                paper::GLASS,
-                false,
-            ),
-            31 => self.push(
-                atlas,
-                &fern(70.0),
-                0.45,
-                Place::Frac {
-                    x: 1.02,
-                    y: 0.02,
-                    turn: 2.3,
-                },
-                Layer::Glass,
-                paper::GLASS,
-                true,
-            ),
+            36..=39 => {
+                // a philodendron climbing the far trunk, its heart-shaped leaves
+                let i = (k - 36) as f32;
+                let side = if k.is_multiple_of(2) { 1.0 } else { -1.0 };
+                let place = Place::Frac {
+                    x: 0.075 + side * 0.03,
+                    y: 0.50 + i * 0.07,
+                    turn: if side > 0.0 { 0.5 } else { 2.6 },
+                };
+                self.push(
+                    atlas,
+                    &heart_leaf(26.0 - i * 2.0),
+                    0.6,
+                    place,
+                    Layer::Far,
+                    paper::FAR_LEAF,
+                    false,
+                );
+            }
             _ => return false,
         }
         true
@@ -426,7 +529,7 @@ fn stilt_palm() -> Pattern {
             2.6,
         ));
     }
-    for k in 0..5 {
+    for k in 0..5u32 {
         let a = -2.6 + k as f32 * 0.55;
         let (s, c) = a.sin_cos();
         let tip = [4.0 + c * 120.0, -540.0 + s * 90.0];
@@ -491,9 +594,9 @@ fn heli_leaf() -> Pattern {
 fn heliconia() -> Pattern {
     // the hanging inflorescence: bracts like boat-shaped beaks zigzagging up a stalk
     let mut p = Pattern::new(1.0, 0.08).paper(strip([0.0, 26.0], [0.0, -64.0], 1.8, 1.4));
-    for k in 0..5 {
+    for k in 0..5u32 {
         let y = -8.0 - k as f32 * 12.0;
-        let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+        let side = if k.is_multiple_of(2) { 1.0 } else { -1.0 };
         let sz = 1.0 - k as f32 * 0.12;
         let pts = vec![
             [0.0, y + 3.0],
@@ -508,9 +611,9 @@ fn heliconia() -> Pattern {
 
 fn heli_tips() -> Pattern {
     let mut p = Pattern::new(0.0, 0.0);
-    for k in 0..5 {
+    for k in 0..5u32 {
         let y = -8.0 - k as f32 * 12.0;
-        let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+        let side = if k.is_multiple_of(2) { 1.0 } else { -1.0 };
         let sz = 1.0 - k as f32 * 0.12;
         p = p.paper(disc([side * 15.5 * sz, y - 7.5 * sz], 1.6, 8));
     }
@@ -615,10 +718,70 @@ fn glass_leaf() -> Pattern {
         5,
     );
     let mut p = Pattern::new(3.0, 0.4).paper(blade);
-    for k in 0..5 {
+    for k in 0..5u32 {
         let x = 40.0 + k as f32 * 28.0;
         p = p.hole(ellipse([x, -22.0], [7.0, 3.0], -0.5, 10));
         p = p.hole(ellipse([x, 22.0], [7.0, 3.0], 0.5, 10));
     }
     p.hole(strip([10.0, 0.0], [175.0, 0.0], 1.6, 0.8))
+}
+
+fn liana(len: f32, seed: u32) -> Pattern {
+    // a woody vine hanging from the canopy, swinging gently out of true, with a loop near its foot
+    let mut rng = Rng(0x11a ^ seed as u64);
+    let mut p = Pattern::new(2.0, 0.2);
+    let mut a = [0.0, 0.0];
+    let n = 14;
+    for i in 1..=n {
+        let u = i as f32 / n as f32;
+        let b = [
+            12.0 * (u * 5.0 + seed as f32).sin() + rng.range(-2.0, 2.0),
+            len * u,
+        ];
+        p = p.paper(strip(a, b, 3.4 - u, 3.2 - u));
+        a = b;
+    }
+    let c = [a[0] + 10.0, a[1] - 14.0];
+    p.paper(ellipse(c, [12.0, 16.0], 0.3, 18))
+        .hole(ellipse(c, [9.4, 13.4], 0.3, 18))
+}
+
+fn bromeliad() -> Pattern {
+    // an epiphyte's rosette of strap leaves, sitting in a fork of the trunk
+    let mut p = Pattern::new(1.0, 0.1);
+    for k in 0..9 {
+        let a = -std::f32::consts::PI * (0.08 + 0.84 * k as f32 / 8.0);
+        let l = 26.0 - (k as f32 - 4.0).abs() * 2.5;
+        let (s, c) = a.sin_cos();
+        p = p.paper(strip([c * 2.0, 0.0], [c * l, s * l * 0.8], 4.0, 1.0));
+    }
+    p
+}
+
+fn bract() -> Pattern {
+    // its red heart (a Guzmania's bracts)
+    let mut p = Pattern::new(0.6, 0.05);
+    for k in 0..5u32 {
+        let a = -std::f32::consts::PI * (0.3 + 0.4 * k as f32 / 4.0);
+        let (s, c) = a.sin_cos();
+        p = p.paper(strip([0.0, -1.0], [c * 9.0, s * 11.0], 3.0, 0.8));
+    }
+    p
+}
+
+fn heart_leaf(l: f32) -> Pattern {
+    let blade = smooth(
+        &[
+            [0.0, 0.0],
+            [l * 0.3, -l * 0.45],
+            [l * 0.8, -l * 0.3],
+            [l, 0.0],
+            [l * 0.8, l * 0.3],
+            [l * 0.3, l * 0.45],
+        ],
+        4,
+    );
+    Pattern::new(1.2, 0.1)
+        .paper(blade)
+        .moon(crescent([l * 0.45, 0.0], l * 0.12, l * 0.07, 0.0))
 }

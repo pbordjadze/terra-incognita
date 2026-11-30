@@ -1,6 +1,7 @@
 //! Times the simulation without the GPU: the colony, the flies and the leaves stepped for a while
 //! (with leaves dropped and the trail wiped now and then), printing the slowest steps and what the
-//! colony looks like. `cd toys && cargo run --release -p leafcutters --example steps -- [seconds]`
+//! colony looks like; with `PIECES=1`, the cost of cutting the sapling's leaves and of a spot and a
+//! bite. `cd toys && cargo run --release -p leafcutters --example steps -- [seconds]`
 use leafcutters::colony::{Colony, Job};
 use leafcutters::cut::Atlas;
 use leafcutters::flies::Flies;
@@ -9,6 +10,10 @@ use leafcutters::world::World;
 use std::time::Instant;
 
 fn main() {
+    if std::env::var("PIECES").is_ok() {
+        pieces();
+        return;
+    }
     let secs: f32 = std::env::args()
         .nth(1)
         .and_then(|s| s.parse().ok())
@@ -85,5 +90,33 @@ fn main() {
     worst.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (ms, t) in worst.iter().take(5) {
         println!("slow step {ms:.2} ms at {t:.2} s");
+    }
+}
+
+/// The cost of cutting the sapling's leaves, and of a spot and a bite.
+fn pieces() {
+    let world = World::new(393.0, 852.0);
+    let mut atlas = Atlas::new();
+    let mut leaves = Leaves::new(&mut atlas, 1);
+    let t0 = Instant::now();
+    leaves.plant(&mut atlas, world.stem);
+    println!(
+        "plant 7 leaves {:.2} ms",
+        t0.elapsed().as_secs_f64() * 1000.0
+    );
+    let top = world.at(world.len()).p;
+    for i in 0..6 {
+        let t0 = Instant::now();
+        let sp = leaves.spot(&atlas, i, top);
+        let t1 = Instant::now();
+        if let Some(sp) = sp {
+            let g = [sp.at[0] + sp.along[0] * 14.0, sp.at[1] + sp.along[1] * 14.0];
+            leaves.bite(&mut atlas, i, sp.at, g);
+        }
+        println!(
+            "spot {:.2} ms, bite {:.2} ms",
+            (t1 - t0).as_secs_f64() * 1000.0,
+            t1.elapsed().as_secs_f64() * 1000.0
+        );
     }
 }

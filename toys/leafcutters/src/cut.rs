@@ -192,6 +192,8 @@ pub struct Sheet {
     pub w: usize,
     pub h: usize,
     pub cov: Vec<f32>,
+    /// One shape's coverage, reused.
+    scratch: Vec<f32>,
 }
 
 /// Sub-rows a pixel, for coverage.
@@ -203,21 +205,26 @@ impl Sheet {
             w,
             h,
             cov: vec![0.0; w * h],
+            scratch: Vec::new(),
         }
     }
 
     /// The coverage of the polygon `poly` (pixels, even-odd), into `out` (same size as the sheet).
-    fn coverage(&self, poly: &[[f32; 2]], out: &mut [f32]) {
-        out.fill(0.0);
+    /// Only the rows the polygon spans are written; they are returned (the rest are left as they were).
+    fn coverage(&self, poly: &[[f32; 2]], out: &mut [f32]) -> (usize, usize) {
         let n = poly.len();
         if n < 3 {
-            return;
+            return (0, 0);
         }
         let (ymin, ymax) = poly
             .iter()
             .fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[1]), b.max(p[1])));
         let y0 = (ymin.floor().max(0.0)) as usize;
-        let y1 = (ymax.ceil().min(self.h as f32)) as usize;
+        let y1 = (ymax.ceil().clamp(0.0, self.h as f32)) as usize;
+        if y1 <= y0 {
+            return (0, 0);
+        }
+        out[y0 * self.w..y1 * self.w].fill(0.0);
         let mut xs: Vec<f32> = Vec::with_capacity(16);
         for py in y0..y1 {
             for sub in 0..SUB {
@@ -236,6 +243,7 @@ impl Sheet {
                 }
             }
         }
+        (y0, y1)
     }
 
     /// Adds one sub-row's span `[a, b)` to a row, with the fractional ends.
@@ -264,29 +272,35 @@ impl Sheet {
 
     /// Lays paper over the polygon (a union).
     pub fn add(&mut self, poly: &[[f32; 2]]) {
-        let mut c = vec![0.0; self.w * self.h];
-        self.coverage(poly, &mut c);
-        for (m, c) in self.cov.iter_mut().zip(&c) {
+        let mut c = std::mem::take(&mut self.scratch);
+        c.resize(self.w * self.h, 0.0);
+        let (a, b) = self.coverage(poly, &mut c);
+        let r = a * self.w..b * self.w;
+        for (m, c) in self.cov[r.clone()].iter_mut().zip(&c[r]) {
             *m = m.max(c.min(1.0));
         }
+        self.scratch = c;
     }
 
     /// Cuts the polygon out (a hole).
     pub fn cut(&mut self, poly: &[[f32; 2]]) {
-        let mut c = vec![0.0; self.w * self.h];
-        self.coverage(poly, &mut c);
-        for (m, c) in self.cov.iter_mut().zip(&c) {
+        let mut c = std::mem::take(&mut self.scratch);
+        c.resize(self.w * self.h, 0.0);
+        let (a, b) = self.coverage(poly, &mut c);
+        let r = a * self.w..b * self.w;
+        for (m, c) in self.cov[r.clone()].iter_mut().zip(&c[r]) {
             *m *= 1.0 - c.min(1.0);
         }
+        self.scratch = c;
     }
 
     /// Cuts a crescent out (the first ring less the second).
     pub fn cut_crescent(&mut self, moon: &[Vec<[f32; 2]>; 2]) {
         let mut a = vec![0.0; self.w * self.h];
         let mut b = vec![0.0; self.w * self.h];
-        self.coverage(&moon[0], &mut a);
+        let (y0, y1) = self.coverage(&moon[0], &mut a);
         self.coverage(&moon[1], &mut b);
-        for i in 0..self.cov.len() {
+        for i in y0 * self.w..y1 * self.w {
             let c = (a[i].min(1.0) * (1.0 - b[i].min(1.0))).clamp(0.0, 1.0);
             self.cov[i] *= 1.0 - c;
         }
@@ -364,6 +378,56 @@ impl Atlas {
             }
         }
         self.dirty.push(tile);
+    }
+
+    /// Lays only the part `[x0, y0, x1)`-`y1` (pixels in the tile) of a sheet cut again into its tile:
+    /// what a bite changed, so the rest is neither blurred again nor sent to the GPU.
+    pub fn put_part(&mut self, tile: Tile, sheet: &Sheet, grain: u32, part: [i32; 4]) {
+        let m = (3 * SHADOW_R + 2) as i32;
+        let (w, h) = (
+            sheet.w.min(tile.w as usize) as i32,
+            sheet.h.min(tile.h as usize) as i32,
+        );
+        let [x0, y0, x1, y1] = [
+            part[0].max(0),
+            part[1].max(0),
+            part[2].min(w),
+            part[3].min(h),
+        ];
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        // the blur's source: the part and a margin round it
+        let [bx0, by0, bx1, by1] = [
+            (x0 - m).max(0),
+            (y0 - m).max(0),
+            (x1 + m).min(w),
+            (y1 + m).min(h),
+        ];
+        let (bw, bh) = ((bx1 - bx0) as usize, (by1 - by0) as usize);
+        let mut src = vec![0.0; bw * bh];
+        for y in 0..bh {
+            let row = (by0 as usize + y) * sheet.w + bx0 as usize;
+            src[y * bw..(y + 1) * bw].copy_from_slice(&sheet.cov[row..row + bw]);
+        }
+        let blur = blurred(&src, bw, bh, SHADOW_R);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let i = y as usize * sheet.w + x as usize;
+                let b = (y - by0) as usize * bw + (x - bx0) as usize;
+                let o = ((tile.y as usize + y as usize) * SIDE + tile.x as usize + x as usize) * 4;
+                self.rgba[o] = (sheet.cov[i].clamp(0.0, 1.0) * 255.0) as u8;
+                self.rgba[o + 1] = (blur[b].clamp(0.0, 1.0) * 255.0) as u8;
+                self.rgba[o + 2] = (fibre(x, y, grain) * 255.0) as u8;
+                self.rgba[o + 3] = 255;
+            }
+        }
+        self.dirty.push(Tile {
+            x: tile.x + x0 as u32,
+            y: tile.y + y0 as u32,
+            w: (x1 - x0) as u32,
+            h: (y1 - y0) as u32,
+        });
     }
 
     /// The paper of `tile` as a sheet (to cut it again).

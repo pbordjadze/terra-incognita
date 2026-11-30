@@ -41,6 +41,8 @@ const ROT_S: f32 = 40.0;
 pub struct Phorid {
     body: Piece,
     wings: [Piece; 2],
+    /// Bits of litter a finger drags onto the trail.
+    crumbs: [Piece; 4],
 }
 
 impl Phorid {
@@ -57,7 +59,22 @@ impl Phorid {
                 .paper(ellipse([-3.4 * a.cos(), -3.4 * a.sin()], [3.6, 1.3], a, 14))
                 .hole(disc([-4.0 * a.cos(), -4.0 * a.sin()], 0.35, 6))
         };
+        let mut crumb = |l: f32, k: u32| {
+            let pts = crate::cut::smooth(
+                &[
+                    [0.0, 0.0],
+                    [l * 0.5, -l * 0.3],
+                    [l, -0.3 * k as f32],
+                    [l * 0.45, l * 0.25],
+                ],
+                3,
+            );
+            Pattern::new(0.8, 0.12)
+                .paper(pts)
+                .cut(atlas, 1.0, seed + 10 + k)
+        };
         Phorid {
+            crumbs: [crumb(9.0, 0), crumb(13.0, 1), crumb(7.0, 2), crumb(11.0, 3)],
             body: body.cut(atlas, 1.0, seed),
             wings: [
                 wing(0.9).cut(atlas, 1.0, seed + 1),
@@ -137,9 +154,25 @@ impl Scene<'_> {
             bins.put(bin, Inst::paper(&p.piece, &p.xf(self.world), ppp, p.color));
         }
         self.garden(bins);
+        for &(s, off, turn, k) in &self.colony.debris {
+            let st = self.world.at(s);
+            let up = crate::colony::surface_up(st.t);
+            let p = [st.p[0] + up[0] * off, st.p[1] + up[1] * off];
+            let (sn, c) = turn.sin_cos();
+            let xf = Xf::new(p, [c, sn], [-sn, c]);
+            let color = crate::scenery::paper::LITTER[k % 3];
+            bins.put(
+                FRONT,
+                Inst::paper(&self.phorid.crumbs[k % 4], &xf, self.ppp, color),
+            );
+        }
         self.leaves_(bins);
         let mut rng = Rng(0x5a1f ^ self.frame as u64);
-        for a in &self.colony.ants {
+        // the stream going out lies behind the stream coming home
+        for a in self.colony.ants.iter().filter(|a| a.dir > 0.0) {
+            self.ant(a, bins, &mut rng);
+        }
+        for a in self.colony.ants.iter().filter(|a| a.dir <= 0.0) {
             self.ant(a, bins, &mut rng);
         }
         self.flies_(bins);

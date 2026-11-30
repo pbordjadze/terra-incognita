@@ -1,6 +1,6 @@
 //! The colony's rules. Foragers leave the fungus garden and walk the trail out, following its scent
-//! (the trail pheromone of *Atta cephalotes* is methyl 4-methylpyrrole-2-carboxylate: Riley et al.
-//! 1974), laying more as they go. At the leaves each cuts a piece pivoting at the edge, and carries it
+//! (an *Atta* trail pheromone is methyl 4-methylpyrrole-2-carboxylate, first found in *A. texana*:
+//! Tumlinson et al. 1971), laying more as they go. At the leaves each cuts a piece pivoting at the edge, and carries it
 //! home, slower, often with a minim riding on it; at home the piece goes into the garden. Where the
 //! scent is gone (a finger wiped it) an ant stops and casts about, until a few venture across, lay it
 //! again and the rest follow. A cutting ant stridulates, and the squeak through the leaf calls others
@@ -10,6 +10,8 @@ use crate::cut::Rng;
 use crate::leaf::{Leaves, Spot, BITE};
 use crate::puppet::Caste;
 use crate::world::World;
+
+mod cutting;
 
 /// The rules, as switches.
 pub const RULES: [&str; 3] = [
@@ -26,9 +28,9 @@ pub const RIDE: usize = 2;
 pub const OUT_SPEED: f32 = 46.0;
 pub const HOME_SPEED: f32 = 31.0;
 /// The room an ant keeps behind the one ahead, points.
-const GAP: f32 = 40.0;
+const GAP: f32 = 34.0;
 /// Foragers leaving the nest a second (by day).
-const RATE: f32 = 0.42;
+const RATE: f32 = 0.36;
 /// The most ants on the stage.
 pub const MAX_ANTS: usize = 140;
 /// Scent below this, and an ant has lost the trail.
@@ -105,7 +107,7 @@ pub enum Event {
     Click { x: f32, big: bool },
     /// A piece came free.
     Bite { x: f32 },
-    /// A wiped stretch of trail: the first ant to find the scent gone.
+    /// A stretch of trail wiped.
     Lost { x: f32 },
     /// The trail is whole again where it was broken.
     Found { x: f32 },
@@ -125,6 +127,9 @@ pub struct Colony {
     pub hour: f32,
     /// Stretches broken now: their middle (distance along); healed ones are reported and dropped.
     pub breaks: Vec<f32>,
+    /// Bits of litter the finger dragged onto the trail (distance along, a little across, turn, which):
+    /// the ants clear them off when the trail is whole again.
+    pub debris: Vec<(f32, f32, f32, usize)>,
     rng: Rng,
     next_id: u32,
     owed: f32,
@@ -140,6 +145,7 @@ impl Colony {
             events: Vec::with_capacity(64),
             hour: 13.0,
             breaks: Vec::new(),
+            debris: Vec::new(),
             rng: Rng(0xa77a_cefa_1075 ^ seed as u64),
             next_id: 1,
             owed: 0.0,
@@ -180,8 +186,20 @@ impl Colony {
         for i in a..=b.min(self.scent.len().saturating_sub(1)) {
             self.scent[i] = 0.0;
         }
-        if !self.breaks.iter().any(|&x| (x - s).abs() < half) {
+        if !self.breaks.iter().any(|&x| (x - s).abs() < half * 2.0) {
             self.breaks.push(s);
+            self.events.push(Event::Lost { x: 0.5 });
+            if self.debris.len() < 24 {
+                for k in 0..4 {
+                    let d = (
+                        s + self.rng.range(-half, half),
+                        self.rng.range(-1.0, 2.0),
+                        self.rng.range(-0.6, 0.6),
+                        k,
+                    );
+                    self.debris.push(d);
+                }
+            }
         }
     }
 
@@ -245,7 +263,7 @@ impl Colony {
         } else {
             0.0
         };
-        self.owed += dt * RATE * (1.0 + 0.6 * night + call);
+        self.owed += dt * RATE * (1.0 + 0.35 * night + call);
         while self.owed >= 1.0 {
             self.owed -= 1.0;
             self.spawn(world);
@@ -367,7 +385,7 @@ impl Colony {
             }
             let a = &mut self.ants[i];
             a.room = limit;
-            if meet && a.pause <= 0.0 && self.rng.f() < 0.04 {
+            if meet && a.pause <= 0.0 && self.rng.f() < 0.006 {
                 // nose to nose: a touch of antennae
                 a.pause = 0.35;
             }
@@ -387,6 +405,7 @@ impl Colony {
                     x: world.at(s).p[0] / world.w,
                 });
                 self.breaks.remove(k);
+                self.debris.retain(|d| (d.0 - s).abs() > 30.0);
             } else {
                 k += 1;
             }
@@ -427,35 +446,12 @@ impl Colony {
         match a.job {
             Job::Walk => gone = self.walk(&mut a, world, leaves, atlas, base, stopped, dt),
             Job::Mill { home } => self.mill(&mut a, home, base, dt),
-            Job::Cross { left } => {
-                a.v = a.dir * base * 0.55;
-                let step = a.v * dt;
-                a.s += step;
-                self.lay(a.s, 0.10);
-                let left = left - step.abs();
-                a.job = if left <= 0.0 {
-                    Job::Walk
-                } else {
-                    Job::Cross { left }
-                };
+            Job::Cross { left } => self.cross(&mut a, left, base, dt),
+            Job::ToSpot { from_s, u } => {
+                self.go_to_spot(&mut a, world, leaves, from_s, u, base, dt)
             }
-            Job::ToSpot { from_s, u } => self.go_to_spot(&mut a, world, leaves, from_s, u, base, dt),
             Job::Cut { t, len, tries } => self.cut(&mut a, world, leaves, atlas, t, len, tries, dt),
-            Job::Back { to_s, u } => {
-                let from = a.spot.map_or(world.at(to_s).p, |sp| sp.at);
-                let dist = dist(from, world.at(to_s).p).max(1.0);
-                let u = u + dt * base * 0.8 / dist;
-                a.v = base * 0.8;
-                if u >= 1.0 {
-                    a.s = to_s;
-                    a.dir = -1.0;
-                    a.face = -1.0;
-                    a.spot = None;
-                    a.job = Job::Walk;
-                } else {
-                    a.job = Job::Back { to_s, u };
-                }
-            }
+            Job::Back { to_s, u } => self.back(&mut a, world, to_s, u, base, dt),
         }
         // a step cycle carries the body two strides (puppet.rs: 5.2 points, at the caste's size)
         let cut = match a.caste {
@@ -480,13 +476,7 @@ impl Colony {
         dt: f32,
     ) -> bool {
         if !self.on[SCENT] {
-            // no scent to follow: each goes its own way, turning at random
-            a.wander += dt;
-            if self.rng.f() < dt * 0.7 {
-                a.face = -a.face;
-            }
-            a.v = if stopped { 0.0 } else { a.face * base * 0.7 };
-            a.s = (a.s + a.v * dt).clamp(world.mouth_s() * 0.5, world.len() - 1.0);
+            self.wander(a, world, base, stopped, dt);
             return false;
         }
         if a.wander > 0.0 {
@@ -506,38 +496,14 @@ impl Colony {
         a.v = a.dir * speed;
         let ahead = a.s + a.dir * 6.0;
         if self.scent_at(ahead) < LOST && ahead > world.mouth_s() {
-            if !self
-                .ants
-                .iter()
-                .any(|o| matches!(o.job, Job::Mill { home } if (home - ahead).abs() < 30.0))
-            {
-                self.events.push(Event::Lost {
-                    x: world.at(ahead).p[0] / world.w,
-                });
-            }
             a.job = Job::Mill { home: a.s };
             return false;
         }
         a.s += a.v * dt;
         self.lay(a.s, dt * if a.load.is_some() { 0.9 } else { 0.5 });
         if a.dir > 0.0 && a.load.is_none() {
-            if let Some(l) = self.dropped_here(a, leaves) {
-                a.passed = Some(l);
-                let p = match (self.on[CALL], leaves.leaves[l].cutters > 0) {
-                    (true, true) => 0.9,
-                    (true, false) => 0.5,
-                    (false, _) => 0.2,
-                };
-                if self.rng.f() < p {
-                    return self.go_cut(a, world, leaves, atlas, l, a.s);
-                }
-            }
-            if a.s >= world.len() - 0.5 {
-                let l = self.plant_leaf(leaves, a.id);
-                if let Some(l) = l {
-                    return self.go_cut(a, world, leaves, atlas, l, world.len());
-                }
-                a.dir = -1.0;
+            if let Some(gone) = self.forage(a, world, leaves, atlas) {
+                return gone;
             }
         }
         if a.dir < 0.0 {
@@ -552,193 +518,85 @@ impl Colony {
         false
     }
 
-    /// A dropped leaf lying where the ant is, that it hasn't passed yet.
-    fn dropped_here(&self, a: &Ant, leaves: &Leaves) -> Option<usize> {
-        leaves.leaves.iter().enumerate().find_map(|(k, l)| {
-            let s = l.on_trail?;
-            let near = (s - a.s).abs() < 36.0;
-            (near && l.fall.is_none() && l.gone.is_none() && a.passed != Some(k)).then_some(k)
-        })
-    }
-
-    /// A sapling leaf to cut: one with paper left, the ant's own choice among them.
-    fn plant_leaf(&mut self, leaves: &Leaves, id: u32) -> Option<usize> {
-        let ok: Vec<usize> = (0..leaves.leaves.len())
-            .filter(|&k| {
-                let l = &leaves.leaves[k];
-                l.on_trail.is_none() && l.gone.is_none() && l.left > 0.15 && l.cutters < 6
-            })
-            .collect();
-        if ok.is_empty() {
-            return None;
-        }
-        let r = (self.rng.bits() ^ id) as usize;
-        Some(ok[r % ok.len()])
-    }
-
-    fn go_cut(
-        &mut self,
-        a: &mut Ant,
-        world: &World,
-        leaves: &mut Leaves,
-        atlas: &crate::cut::Atlas,
-        l: usize,
-        from_s: f32,
-    ) -> bool {
-        let from = world.at(from_s).p;
-        if let Some(sp) = leaves.spot(atlas, l, from) {
-            a.spot = Some(sp);
-            a.job = Job::ToSpot { from_s, u: 0.0 };
-            leaves.leaves[l].cutters += 1;
-        } else if from_s >= world.len() - 1.0 {
-            a.dir = -1.0;
-        }
-        false
-    }
-
-    #[allow(clippy::too_many_arguments)] // as walk
-    fn go_to_spot(
-        &mut self,
-        a: &mut Ant,
-        world: &World,
-        leaves: &mut Leaves,
-        from_s: f32,
-        u: f32,
-        base: f32,
-        dt: f32,
-    ) {
-        let Some(sp) = a.spot else {
-            a.job = Job::Walk;
-            return;
-        };
-        let leaf_ok = leaves.leaves.get(sp.leaf).is_some_and(|l| l.gone.is_none());
-        if !leaf_ok {
-            self.unclaim(a, leaves);
-            a.job = Job::Back {
-                to_s: from_s,
-                u: 0.0,
-            };
-            return;
-        }
-        let from = world.at(from_s).p;
-        let d = dist(from, sp.at).max(1.0);
-        let u = u + dt * base * 0.8 / d;
-        a.v = base * 0.8;
-        a.job = if u >= 1.0 {
-            let len = self.rng.range(CUT_S[0], CUT_S[1]);
-            a.chop = self.rng.f();
-            Job::Cut {
-                t: 0.0,
-                len,
-                tries: 0,
-            }
+    /// Venturing across a gap in the scent, laying it again.
+    fn cross(&mut self, a: &mut Ant, left: f32, base: f32, dt: f32) {
+        a.v = a.dir * base * 0.55;
+        let step = a.v * dt;
+        a.s += step;
+        self.lay(a.s, 0.10);
+        let left = left - step.abs();
+        a.job = if left <= 0.0 {
+            Job::Walk
         } else {
-            Job::ToSpot { from_s, u }
+            Job::Cross { left }
         };
     }
 
-    fn unclaim(&mut self, a: &Ant, leaves: &mut Leaves) {
-        if let Some(sp) = a.spot {
-            if let Some(l) = leaves.leaves.get_mut(sp.leaf) {
-                l.cutters = l.cutters.saturating_sub(1);
-            }
+    /// Back from the leaf to the trail, joining the stream home where there is room.
+    fn back(&mut self, a: &mut Ant, world: &World, to_s: f32, u: f32, base: f32, dt: f32) {
+        let from = a.spot.map_or(world.at(to_s).p, |sp| sp.at);
+        let dist = dist(from, world.at(to_s).p).max(1.0);
+        let u = (u + dt * base * 0.8 / dist).min(1.0);
+        a.v = base * 0.8;
+        // it joins the stream home only where there's room
+        let room = !self.ants.iter().any(|o| {
+            o.id != a.id
+                && o.dir < 0.0
+                && matches!(o.job, Job::Walk)
+                && (o.s - to_s).abs() < GAP * 0.8
+        });
+        if u >= 1.0 && !room {
+            a.v = 0.0;
+            a.job = Job::Back { to_s, u };
+        } else if u >= 1.0 {
+            a.s = to_s;
+            a.dir = -1.0;
+            a.face = -1.0;
+            a.spot = None;
+            a.job = Job::Walk;
+        } else {
+            a.job = Job::Back { to_s, u };
         }
     }
 
-    #[allow(clippy::too_many_arguments)] // as walk
-    fn cut(
+    /// No scent to follow: each goes its own way, turning at random.
+    fn wander(&mut self, a: &mut Ant, world: &World, base: f32, stopped: bool, dt: f32) {
+        a.wander += dt;
+        if self.rng.f() < dt * 0.7 {
+            a.face = -a.face;
+        }
+        a.v = if stopped { 0.0 } else { a.face * base * 0.7 };
+        a.s = (a.s + a.v * dt).clamp(world.mouth_s() * 0.5, world.len() - 1.0);
+    }
+
+    /// Outbound and empty: a dropped leaf to stop at, or the plant at the trail's end. Some when the
+    /// ant has turned to cut (what `walk` returns).
+    fn forage(
         &mut self,
         a: &mut Ant,
         world: &World,
         leaves: &mut Leaves,
         atlas: &mut crate::cut::Atlas,
-        t: f32,
-        len: f32,
-        tries: u8,
-        dt: f32,
-    ) {
-        a.v = 0.0;
-        let Some(sp) = a.spot else {
-            a.job = Job::Walk;
-            return;
-        };
-        let back_s = leaves
-            .leaves
-            .get(sp.leaf)
-            .and_then(|l| l.on_trail)
-            .unwrap_or(world.len());
-        let before = a.chop;
-        a.chop = (a.chop + dt * CHOP_HZ).fract();
-        if a.chop < before && a.flail <= 0.0 {
-            self.events.push(Event::Click {
-                x: sp.at[0] / world.w,
-                big: a.caste == Caste::Major,
-            });
-        }
-        let t = t + dt;
-        if t < len {
-            a.job = Job::Cut { t, len, tries };
-            return;
-        }
-        // the piece comes free: a disc ahead of the ant, into the leaf
-        // pivoting on its hind legs at the edge, the ant has cut round a half disc: the piece's
-        // middle is on the edge where it stood, and it holds the piece where the cut ended
-        let c = sp.at;
-        let grip = [
-            sp.at[0] + sp.along[0] * BITE * 0.95,
-            sp.at[1] + sp.along[1] * BITE * 0.95,
-        ];
-        match leaves.bite(atlas, sp.leaf, c, grip) {
-            Some(f) => {
-                self.events.push(Event::Bite {
-                    x: sp.at[0] / world.w,
-                });
-                a.load = Some(f);
-                if self.on[RIDE] && a.caste != Caste::Minim && self.rng.f() < 0.45 {
-                    a.rider = Some(Rider { up: 0.5, snap: 0.0 });
-                }
-                self.unclaim(a, leaves);
-                self.leaf_done(sp.leaf, world, leaves);
-                a.job = Job::Back {
-                    to_s: back_s,
-                    u: 0.0,
-                };
-            }
-            None if tries < 2 => {
-                if let Some(next) = leaves.spot(atlas, sp.leaf, sp.at) {
-                    a.spot = Some(Spot { ..next });
-                    a.job = Job::Cut {
-                        t: len * 0.5,
-                        len,
-                        tries: tries + 1,
-                    };
-                } else {
-                    self.unclaim(a, leaves);
-                    a.job = Job::Back {
-                        to_s: back_s,
-                        u: 0.0,
-                    };
-                }
-            }
-            None => {
-                self.unclaim(a, leaves);
-                a.job = Job::Back {
-                    to_s: back_s,
-                    u: 0.0,
-                };
+    ) -> Option<bool> {
+        if let Some(l) = self.dropped_here(a, leaves) {
+            a.passed = Some(l);
+            let p = match (self.on[CALL], leaves.leaves[l].cutters > 0) {
+                (true, true) => 0.9,
+                (true, false) => 0.5,
+                (false, _) => 0.2,
+            };
+            if self.rng.f() < p {
+                return Some(self.go_cut(a, world, leaves, atlas, l, a.s));
             }
         }
-    }
-
-    fn leaf_done(&mut self, l: usize, world: &World, leaves: &Leaves) {
-        let leaf = &leaves.leaves[l];
-        if let Some(s) = leaf.on_trail {
-            if leaf.left < 0.12 && leaf.cutters == 0 {
-                self.events.push(Event::Gone {
-                    x: world.at(s).p[0] / world.w,
-                });
+        if a.s >= world.len() - 0.5 {
+            let l = self.plant_leaf(leaves, a.id);
+            if let Some(l) = l {
+                return Some(self.go_cut(a, world, leaves, atlas, l, world.len()));
             }
+            a.dir = -1.0;
         }
+        None
     }
 
     /// Lost: casting about, turning, now and then one ventures across and lays the scent again.
@@ -765,7 +623,13 @@ impl Colony {
         let on_trail = |s: f32| {
             let st = world.at(s);
             let up = surface_up(st.t);
-            let lift = a.lane * 2.0;
+            // out on the far side of the trail, home on the near: the two streams pass, one behind the other
+            let wide = if matches!(a.job, Job::Mill { .. }) {
+                5.0
+            } else {
+                0.8
+            };
+            let lift = if a.dir > 0.0 { 2.5 } else { -1.5 } + a.lane * wide;
             ([st.p[0] + up[0] * lift, st.p[1] + up[1] * lift], st.t, up)
         };
         match (a.job, a.spot) {

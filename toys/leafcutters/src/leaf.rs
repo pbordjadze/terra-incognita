@@ -156,7 +156,11 @@ impl Leaves {
         for i in 0..PLANT {
             let u = i as f32 / (PLANT - 1) as f32;
             let side = if i % 2 == 0 { -1.0 } else { 1.0 };
-            let at = [top[0], top[1] + (foot[1] - top[1]) * (0.02 + u * 0.42)];
+            let f = 0.02 + u * 0.42;
+            let at = [
+                top[0] + (foot[0] - top[0]) * f,
+                top[1] + (foot[1] - top[1]) * f,
+            ];
             // leaves reach out and droop, the top ones more upright
             let a = -0.5 + u * 1.0;
             let a = if side < 0.0 {
@@ -391,7 +395,14 @@ impl Leaves {
             return None;
         }
         self.free.pop();
-        atlas.put(tile, &leaf_sheet, leaf.seed);
+        let reach = (r + 2.0) as i32;
+        let (cx, cy) = (cpx[0] as i32, cpx[1] as i32);
+        atlas.put_part(
+            tile,
+            &leaf_sheet,
+            leaf.seed,
+            [cx - reach, cy - reach, cx + reach, cy + reach],
+        );
         atlas.put(ftile, &frag, leaf.seed);
         let pivot = [gpx[0] - cpx[0] + half, gpx[1] - cpx[1] + half];
         let (mx, my) = (mx / area, my / area);

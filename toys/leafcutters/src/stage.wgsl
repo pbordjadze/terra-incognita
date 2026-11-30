@@ -121,6 +121,21 @@ fn far_forest(p: vec2<f32>, floor_y: f32) -> f32 {
   }
   c = c + vec3<f32>(spray(p));
   c = c * u.lamp.rgb;
+  // by night the rear sheet is another one: sprayed indigo, the far forest darker on it, a moon in the gap
+  let nt = u.lamp.a;
+  if (nt > 0.001) {
+    var n = mix(vec3<f32>(0.20, 0.25, 0.44), vec3<f32>(0.12, 0.16, 0.28), smoothstep(0.0, 0.75, y));
+    n = mix(n, vec3<f32>(0.09, 0.12, 0.21), ff * 0.6 * smoothstep(0.05, 0.4, y));
+    let mc = vec2<f32>(0.26 * u.size.x, 0.085 * u.size.y);
+    let md = length(p - mc) / (u.size.x * 0.075);
+    n = mix(n, vec3<f32>(0.95, 0.92, 0.78), 1.0 - smoothstep(0.92, 1.0, md));
+    n = n + vec3<f32>(0.10, 0.10, 0.08) * exp(-md * md * 0.35) * (1.0 - smoothstep(0.92, 1.0, md) * 0.0);
+    if (p.y > floor_y) {
+      n = c * vec3<f32>(0.62, 0.62, 0.80);
+    }
+    n = n + vec3<f32>(spray(p) * 0.6);
+    c = mix(c, n, nt);
+  }
   return vec4<f32>(c, 1.0);
 }
 
