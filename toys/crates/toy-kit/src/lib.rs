@@ -387,8 +387,7 @@ pub trait Toy: 'static {
     fn plays_music(&self) -> bool {
         false
     }
-    /// A short line the frame shows for a moment where the info's caption goes, while the info has none
-    /// (Terra: a toy this phone could not open). None (the default): none. Asked every frame.
+    /// A line shown for a moment in the caption's place when the info has none (Terra: a toy refused).
     fn notice(&self) -> Option<String> {
         None
     }
