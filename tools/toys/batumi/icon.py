@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 def main() -> None:
     src = Image.open(sys.argv[1]).convert('RGB')
     left, top, side = (int(v) for v in sys.argv[2:5]) if len(sys.argv) >= 5 else (230, 1000, 900)
-    icon = src.crop((left, top, left + side, top + side)).resize((1024, 1024), Image.LANCZOS)
+    icon = src.crop((left, top, left + side, top + side)).resize((1024, 1024), Image.Resampling.LANCZOS)
     icon.save(ROOT / 'toys' / 'batumi' / 'icon.png')
 
 

@@ -22,6 +22,8 @@ pub struct Board {
     view: View,
     /// tones, then pen work over them
     pub sheet: Sheet,
+    /// where the land is (cloud shadows fall only there), found as each row is sprayed
+    land: Vec<u8>,
     /// rows sprayed so far
     row: usize,
     pub done: bool,
@@ -94,6 +96,7 @@ impl Board {
             h,
             view,
             sheet: Sheet::new(w, h),
+            land: vec![0; w * h],
             row: 0,
             done: false,
         }
@@ -104,19 +107,27 @@ impl Board {
         if self.done {
             return true;
         }
+        if self.row >= self.h {
+            // the pen work, in a slice of its own once every row is sprayed
+            self.pen();
+            self.done = true;
+            return true;
+        }
         let end = (self.row + rows).min(self.h);
         for y in self.row..end {
             for x in 0..self.w {
                 let tone = self.spray(x, y);
                 self.sheet.px[y * self.w + x] = [tone, 1.0];
+                let (a, b) = self.view.ab([x as f64 + 0.5, y as f64 + 0.5]);
+                self.land[y * self.w + x] = match view::land_at(a, b) {
+                    Some(view::Land::Ridge(z)) if z > 5000.0 => 0,
+                    Some(_) => 255,
+                    None => 0,
+                };
             }
         }
         self.row = end;
-        if self.row >= self.h {
-            self.pen();
-            self.done = true;
-        }
-        self.done
+        false
     }
 
     /// One pixel's tone after every pass of the airbrush.
@@ -431,18 +442,9 @@ impl Board {
     /// The board as the camera's texture: tone, and where the land is (cloud shadows fall only there).
     pub fn texels(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(self.w * self.h * 2);
-        for y in 0..self.h {
-            for x in 0..self.w {
-                let p = self.sheet.px[y * self.w + x];
-                let (a, b) = self.view.ab([x as f64 + 0.5, y as f64 + 0.5]);
-                let land = match view::land_at(a, b) {
-                    Some(view::Land::Ridge(z)) if z > 5000.0 => 0,
-                    Some(_) => 255,
-                    None => 0,
-                };
-                out.push((p[0].clamp(0.0, 1.0) * 255.0).round() as u8);
-                out.push(land);
-            }
+        for (p, &land) in self.sheet.px.iter().zip(&self.land) {
+            out.push((p[0].clamp(0.0, 1.0) * 255.0).round() as u8);
+            out.push(land);
         }
         out
     }

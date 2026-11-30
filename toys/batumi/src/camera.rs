@@ -32,56 +32,69 @@ struct U {
 /// The most cels one exposure lays.
 pub const MAX_CELS: usize = 1200;
 
-/// A texture from a sheet (tone premultiplied by cover, and cover), with its mip levels, so a drawing
-/// photographed small stays a drawing.
-fn sheet_texture(gpu: &Gpu, label: &str, s: &Sheet, mips: u32) -> wgpu::TextureView {
-    let tex = gpu.texture(&wgpu::TextureDescriptor {
-        label: Some(label),
-        size: wgpu::Extent3d {
-            width: s.w as u32,
-            height: s.h as u32,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: mips,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rg8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    let mut level: Vec<[f32; 2]> = s.px.iter().map(|p| [p[0] * p[1], p[1]]).collect();
-    let (mut w, mut h) = (s.w, s.h);
-    for m in 0..mips {
-        let bytes: Vec<u8> = level
-            .iter()
-            .flat_map(|p| {
-                [
-                    (p[0].clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (p[1].clamp(0.0, 1.0) * 255.0).round() as u8,
-                ]
-            })
-            .collect();
-        write(gpu, &tex, m, [w, h], 2, &bytes);
-        if m + 1 < mips {
+/// A sheet ready for the GPU: tone premultiplied by cover, and cover, as bytes, with its mip levels built
+/// on the CPU, so a drawing photographed small stays a drawing. Made in a warming slice of its own.
+pub struct Mipped {
+    levels: Vec<([usize; 2], Vec<u8>)>,
+}
+
+impl Mipped {
+    /// Nothing yet (a placeholder while a stage hands its sheet on).
+    pub fn empty() -> Mipped {
+        Mipped { levels: Vec::new() }
+    }
+    pub fn of(s: &Sheet, mips: u32) -> Mipped {
+        let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+        let mut first = Vec::with_capacity(s.px.len() * 2);
+        for p in &s.px {
+            first.push(byte(p[0] * p[1]));
+            first.push(byte(p[1]));
+        }
+        let mut levels = vec![([s.w, s.h], first)];
+        for _ in 1..mips {
+            let ([w, h], last) = &levels[levels.len() - 1];
+            let (w, h) = (*w, *h);
             let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-            let mut next = vec![[0.0f32; 2]; nw * nh];
+            let mut next = Vec::with_capacity(nw * nh * 2);
             for y in 0..nh {
+                let (r0, r1) = ((2 * y).min(h - 1) * w, (2 * y + 1).min(h - 1) * w);
                 for x in 0..nw {
-                    let mut acc = [0.0; 2];
-                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        let p = level[((2 * y + dy).min(h - 1)) * w + (2 * x + dx).min(w - 1)];
-                        acc[0] += p[0] * 0.25;
-                        acc[1] += p[1] * 0.25;
+                    let (c0, c1) = ((2 * x).min(w - 1), (2 * x + 1).min(w - 1));
+                    for ch in 0..2 {
+                        let sum: u32 = [r0 + c0, r0 + c1, r1 + c0, r1 + c1]
+                            .iter()
+                            .map(|&i| last[i * 2 + ch] as u32)
+                            .sum();
+                        next.push(((sum + 2) / 4) as u8);
                     }
-                    next[y * nw + x] = acc;
                 }
             }
-            level = next;
-            w = nw;
-            h = nh;
+            levels.push(([nw, nh], next));
         }
+        Mipped { levels }
     }
-    tex.create_view(&Default::default())
+
+    fn texture(&self, gpu: &Gpu, label: &str) -> wgpu::TextureView {
+        let [w, h] = self.levels[0].0;
+        let tex = gpu.texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: w as u32,
+                height: h as u32,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: self.levels.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rg8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        for (m, (size, bytes)) in self.levels.iter().enumerate() {
+            write(gpu, &tex, m as u32, *size, 2, bytes);
+        }
+        tex.create_view(&Default::default())
+    }
 }
 
 fn write(gpu: &Gpu, tex: &wgpu::Texture, mip: u32, size: [usize; 2], bpp: usize, bytes: &[u8]) {
@@ -142,6 +155,68 @@ fn bind_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
         })
 }
 
+/// The camera's three pipelines, made one a warming slice: each takes milliseconds to compile.
+pub struct Pipes {
+    shader: wgpu::ShaderModule,
+    layout: wgpu::BindGroupLayout,
+    pl: wgpu::PipelineLayout,
+    made: Vec<wgpu::RenderPipeline>,
+}
+
+impl Pipes {
+    pub fn new(gpu: &Gpu) -> Pipes {
+        let shader = gpu.shader("batumi camera", include_str!("camera.wgsl"));
+        let layout = bind_layout(gpu);
+        let pl = gpu
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("batumi"),
+                bind_group_layouts: &[Some(&layout)],
+                immediate_size: 0,
+            });
+        Pipes {
+            shader,
+            layout,
+            pl,
+            made: Vec::new(),
+        }
+    }
+
+    /// Makes the next pipeline (the board's, the print's, the cels'); true once all three are made.
+    pub fn step(&mut self, gpu: &Gpu) -> bool {
+        let exp = wgpu::TextureFormat::Rgba8Unorm;
+        let (pl, shader) = (&self.pl, &self.shader);
+        let full = |label: &str, fs: &str, format: wgpu::TextureFormat| {
+            pipeline(gpu, pl, shader, label, ("vs_full", fs), format, None, &[])
+        };
+        let next = match self.made.len() {
+            0 => full("batumi board", "fs_board", exp),
+            1 => full("batumi print", "fs_print", gpu.format),
+            2 => {
+                let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32x2, 4 => Float32x4];
+                let cel_layout = wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Cel>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &attrs,
+                };
+                pipeline(
+                    gpu,
+                    pl,
+                    shader,
+                    "batumi cels",
+                    ("vs_cel", "fs_cel"),
+                    exp,
+                    Some(Gpu::over()),
+                    &[Some(cel_layout)],
+                )
+            }
+            _ => return true,
+        };
+        self.made.push(next);
+        self.made.len() == 3
+    }
+}
+
 pub struct Camera {
     size: [u32; 2],
     ubuf: wgpu::Buffer,
@@ -160,9 +235,19 @@ pub struct Camera {
 }
 
 impl Camera {
-    pub fn new(gpu: &Gpu, size: [u32; 2], drawings: &Sheet, airbrushed: &Sheet) -> Camera {
-        let shader = gpu.shader("batumi camera", include_str!("camera.wgsl"));
-        let layout = bind_layout(gpu);
+    pub fn new(
+        gpu: &Gpu,
+        size: [u32; 2],
+        pipes: Pipes,
+        drawings: &Mipped,
+        airbrushed: &Mipped,
+    ) -> Camera {
+        let Pipes {
+            layout, mut made, ..
+        } = pipes;
+        let cel_pipe = made.pop().expect("the camera's pipelines are made");
+        let print_pipe = made.pop().expect("the camera's pipelines are made");
+        let board_pipe = made.pop().expect("the camera's pipelines are made");
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
@@ -183,38 +268,8 @@ impl Camera {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let exp = wgpu::TextureFormat::Rgba8Unorm;
-        let pl = gpu
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("batumi"),
-                bind_group_layouts: &[Some(&layout)],
-                immediate_size: 0,
-            });
-        let full = |label: &str, fs: &str, format: wgpu::TextureFormat| {
-            pipeline(gpu, &pl, &shader, label, ("vs_full", fs), format, None, &[])
-        };
-        let board_pipe = full("batumi board", "fs_board", exp);
-        let print_pipe = full("batumi print", "fs_print", gpu.format);
-        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32x2, 4 => Float32x4];
-        let cel_layout = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<Cel>() as u64,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &attrs,
-        };
-        let cel_pipe = pipeline(
-            gpu,
-            &pl,
-            &shader,
-            "batumi cels",
-            ("vs_cel", "fs_cel"),
-            exp,
-            Some(Gpu::over()),
-            &[Some(cel_layout)],
-        );
-        let mips = 4;
-        let drawings = sheet_texture(gpu, "batumi drawings", drawings, mips);
-        let airbrushed = sheet_texture(gpu, "batumi airbrushed cels", airbrushed, 3);
+        let drawings = drawings.texture(gpu, "batumi drawings");
+        let airbrushed = airbrushed.texture(gpu, "batumi airbrushed cels");
         let bind = |view: &wgpu::TextureView| bind(gpu, &layout, &ubuf, view, &sampler);
         let drawings = bind(&drawings);
         let airbrushed = bind(&airbrushed);

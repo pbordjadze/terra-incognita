@@ -19,7 +19,7 @@ pub mod view;
 
 use airbrush::Board;
 use birds::{Flock, State};
-use camera::{Camera, Cel};
+use camera::{Camera, Cel, Mipped, Pipes};
 use raster::Sheet;
 use sky::Sky;
 use sound::Sound;
@@ -45,6 +45,10 @@ enum Grab {
 /// Opening's work left (`Toy::warm`): the drawings, the board, the sky run ahead.
 enum Stage {
     Drawings(usize),
+    /// the model sheet's mip levels, the cloud cels', then the camera with them
+    Atlas,
+    Cels(Box<Mipped>),
+    Camera(Box<(Pipes, [Mipped; 2])>),
     Board,
     Ahead(usize),
     Done,
@@ -295,20 +299,33 @@ impl Toy for Batumi {
                     drawings::draw(&mut self.drawings, k, p, j);
                 }
                 self.stage = if end >= total {
-                    self.camera = Some(Camera::new(
-                        &ctx.gpu,
-                        self.px,
-                        &self.drawings,
-                        &airbrush::cels(),
-                    ));
-                    self.drawings = Sheet::new(1, 1);
-                    Stage::Board
+                    Stage::Atlas
                 } else {
                     Stage::Drawings(end)
                 };
             }
+            Stage::Atlas => {
+                let atlas = Mipped::of(&self.drawings, 4);
+                self.drawings = Sheet::new(1, 1);
+                self.stage = Stage::Cels(Box::new(atlas));
+            }
+            Stage::Cels(ref mut atlas) => {
+                let atlas = std::mem::replace(atlas.as_mut(), Mipped::empty());
+                let cels = Mipped::of(&airbrush::cels(), 3);
+                self.stage = Stage::Camera(Box::new((Pipes::new(&ctx.gpu), [atlas, cels])));
+            }
+            Stage::Camera(ref mut making) => {
+                if making.0.step(&ctx.gpu) {
+                    let Stage::Camera(making) = std::mem::replace(&mut self.stage, Stage::Board)
+                    else {
+                        unreachable!("the stage is the camera's")
+                    };
+                    let (pipes, [atlas, cels]) = *making;
+                    self.camera = Some(Camera::new(&ctx.gpu, self.px, pipes, &atlas, &cels));
+                }
+            }
             Stage::Board => {
-                let done = self.board.as_mut().is_none_or(|b| b.slice(90));
+                let done = self.board.as_mut().is_none_or(|b| b.slice(32));
                 if done {
                     self.finish_board(ctx);
                     self.stage = Stage::Ahead(0);
@@ -361,7 +378,7 @@ impl Toy for Batumi {
         let dt = dt.clamp(0.0, 0.1);
         // a board being painted again for a new screen: a band of rows a frame
         if let Some(b) = &mut self.board {
-            if !matches!(self.stage, Stage::Drawings(_)) && b.slice(48) {
+            if !matches!(self.stage, Stage::Drawings(_)) && b.slice(16) {
                 self.finish_board(ctx);
             }
         }
