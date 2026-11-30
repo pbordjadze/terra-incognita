@@ -29,7 +29,7 @@ pub const SNAP_S: [f32; 4] = [0.28, 0.38, 0.53, 0.77];
 /// A trap dies after this many closings.
 pub const LIFE: u32 = 4;
 /// The open gape, each lobe's angle from the trap's midplane (radians).
-pub const OPEN: f32 = 0.72;
+pub const OPEN: f32 = 0.55;
 /// Shut loosely (teeth crossed, a gap a small insect can pass).
 pub const LOOSE: f32 = 0.10;
 
@@ -105,6 +105,8 @@ pub struct Trap {
     pub closings: u32,
     /// Each hair's bend (0 rest, 1 bent over), springing back.
     pub bend: [[f32; 3]; 2],
+    /// The hairs touched in the count now held (the colourist's gold).
+    pub lit: [[bool; 3]; 2],
     /// The insect inside, if any (an index into the bugs), and whether the trap has fed this closing.
     pub prey: Option<usize>,
     pub fed: bool,
@@ -128,6 +130,7 @@ impl Trap {
             count: 0,
             closings: 0,
             bend: [[0.0; 3]; 2],
+            lit: [[false; 3]; 2],
             prey: None,
             fed: false,
             gape: OPEN,
@@ -166,6 +169,10 @@ impl Trap {
         match self.state {
             State::Open => {
                 *bend = 1.0;
+                if self.count == 0 {
+                    self.lit = [[false; 3]; 2];
+                }
+                self.lit[lobe.min(1)][hair.min(2)] = true;
                 self.ca += 1.0;
                 self.count += 1;
                 self.hit = (lobe, hair);
@@ -330,14 +337,13 @@ impl Trap {
     /// The count as the colourist marks it: how many gold dabs stand on the trap, and how large (0..1).
     /// Open, one for each touch counted, shrinking as the calcium falls toward forgetting it (half the
     /// first touch's is gone at 30 s); shut, one more for each struggle, up to five; sealing, they fade.
-    pub fn marks(&self, t: f32) -> (u32, f32) {
+    pub fn marks(&self) -> (u32, f32) {
         match self.state {
             State::Open => {
                 let k = ((self.ca - 0.5) / 0.5).clamp(0.0, 1.0).sqrt();
                 (self.count, k)
             }
             State::Snap { .. } | State::Shut { .. } => (self.count.min(SEAL_AT), 1.0),
-            State::Seal { t0 } => (SEAL_AT, (1.0 - (t - t0) / SEAL_S).clamp(0.0, 1.0)),
             _ => (0, 0.0),
         }
     }

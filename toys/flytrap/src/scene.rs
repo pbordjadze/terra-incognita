@@ -178,6 +178,9 @@ impl Leaf {
 
 /// The patch's rosettes: the hero's, whose first trap lies broadside in focus mid-frame; one behind and
 /// to the left; a young one close to the lens at the bottom, out of focus; a small one at the back right.
+/// How much of their listed lean the traps other than the hero keep.
+const LEAN_REST: f32 = 0.0;
+
 pub fn leaves() -> Vec<Leaf> {
     // (heading deg, petiole, length, width, lean deg, turn deg)
     type L = (f32, f32, f32, f32, f32, f32);
@@ -241,13 +244,19 @@ pub fn leaves() -> Vec<Leaf> {
     let mut v = Vec::new();
     for (heart, ls) in rosettes {
         for &(h, p, l, w, lean, turn) in ls {
+            // the hero leans its mouth to the lens; the rest stand nearer upright, so their jaws show
+            let lean = if v.is_empty() {
+                0.55 * lean
+            } else {
+                LEAN_REST * lean
+            };
             v.push(Leaf {
                 heart,
                 heading: h.to_radians(),
                 petiole: p,
                 length: l,
                 width: w,
-                lean: (0.55 * lean).to_radians(),
+                lean: lean.to_radians(),
                 turn: turn.to_radians(),
             });
         }

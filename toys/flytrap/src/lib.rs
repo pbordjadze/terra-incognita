@@ -34,7 +34,7 @@ pub const FLOWERS: V3 = [-3.0, 12.5, 16.0];
 pub const RULES: [&str; 3] = [
     "Counts two touches",
     "Seals at five",
-    "Teeth let small ones go",
+    "Small prey slips out",
 ];
 
 /// How near (points) a finger must come to a hair to bend it.
@@ -508,7 +508,7 @@ impl Toy for Flytrap {
             draw::flowers(&mut m, t, wind);
             for tr in &self.traps {
                 draw::petiole(&mut m, tr);
-                draw::trap(&mut m, tr, t);
+                draw::trap(&mut m, tr);
             }
             for b in &self.bugs {
                 draw::bug(&mut m, b, &self.traps, t);
@@ -559,7 +559,7 @@ impl Toy for Flytrap {
             [s[0] as f64 / k, s[1] as f64 / k]
         };
         Some(toy_kit::info::Demo::new(
-            "Touch a trap's hairs twice. It counts.",
+            "Touch a trap's hairs: it counts to two.",
             vec![
                 toy_kit::info::Stroke::tap(0.6, at(1, 2)),
                 toy_kit::info::Stroke::tap(1.8, at(0, 1)),
@@ -570,8 +570,8 @@ impl Toy for Flytrap {
     fn style(&self) -> Option<toy_kit::info::Style> {
         Some(toy_kit::info::Style {
             name: "a time-lapse nature film, stencil-coloured",
-            maker: "F. Percy Smith for Charles Urban, coloured as Pathé coloured",
-            place: "London and Vincennes",
+            maker: "F. Percy Smith, with Pathé's stencil colouring",
+            place: "London and Paris",
             year: 1910,
         })
     }
@@ -581,7 +581,7 @@ impl Toy for Flytrap {
             "Wild Venus flytraps grow only near Wilmington, North Carolina.",
             "A trap counts touches on its trigger hairs: two within 30 seconds snap it shut.",
             "Small prey slips out between the teeth; a struggling one keeps touching, and at five touches the trap seals.",
-            "Touch the hairs. Gold shows the count; days pass in seconds.",
+            "Touch the hairs: the gold along its teeth is the count.",
         ]))
     }
 
@@ -701,7 +701,7 @@ mod cost {
             draw::flowers(&mut m, 0.0, 0.8);
             for tr in &traps {
                 draw::petiole(&mut m, tr);
-                draw::trap(&mut m, tr, 0.0);
+                draw::trap(&mut m, tr);
             }
             n = m.v.len();
         }

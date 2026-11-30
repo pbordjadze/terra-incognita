@@ -114,7 +114,11 @@ fn fbm(p: vec2<f32>) -> f32 {
   let tufts = vnoise(q * 9.0);
   lum = mix(lum, 0.33 + 0.12 * tufts, m);
   // the sand's grains catching the sun
-  lum = lum + 0.05 * (h21(floor(q * 40.0)) - 0.5);
+  // (white quartz sand: fine grains, and coarser ones a few millimetres across that catch the light)
+  lum = lum + 0.07 * (h21(floor(q * 40.0)) - 0.5) * (1.0 - m);
+  let coarse = h21(floor(q * 7.0) + 0.5);
+  let cf = fract(q * 7.0) - 0.5;
+  lum = lum + (1.0 - m) * step(0.93, coarse) * (1.0 - smoothstep(0.12, 0.25, length(cf))) * (0.28 * h21(floor(q * 7.0) + 9.0) - 0.08);
   // fallen needles, criss-crossing
   // each 3 cm cell may hold one needle, lying at its own angle, so they never line up
   for (var j = 0; j < 3; j = j + 1) {

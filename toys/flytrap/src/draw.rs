@@ -18,10 +18,16 @@ const TEETH: usize = 17;
 const LUM_IN: f32 = 0.44;
 const LUM_OUT: f32 = 0.56;
 
-pub fn trap(m: &mut Mesh, tr: &Trap, t: f32) {
+pub fn trap(m: &mut Mesh, tr: &Trap) {
     let fr = tr.frame();
     let eye = m.cam.eye;
     let dead = tr.dead;
+    // the count, as the colourist cut it: the touched hairs gold while open, and along the jaw's teeth
+    // a fifth more turned gold for each touch (the calcium isn't in the picture; this is the toy's own)
+    let (n, k) = tr.marks();
+    let gold = ((n as f32 * k).min(trap::SEAL_AT as f32) / trap::SEAL_AT as f32 * TEETH as f32)
+        .round() as usize;
+    let open_count = n > 0 && k > 0.05 && tr.is_open();
     for lobe in 0..2 {
         let mut grid = vec![[Vert::default(); RHO.len()]; NS + 1];
         for (i, row) in grid.iter_mut().enumerate() {
@@ -64,51 +70,13 @@ pub fn trap(m: &mut Mesh, tr: &Trap, t: f32) {
                 );
             }
         }
-        teeth(m, tr, &fr, lobe);
-        hairs(m, tr, &fr, lobe);
-    }
-    marks(m, tr, &fr, t);
-}
-
-/// The count, as the colourist dabbed it: one gold mark for each touch the trap holds, in a row along the
-/// face the lens sees, so one, two … five can be told apart (the calcium isn't in the picture; this is
-/// the toy's own).
-fn marks(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, t: f32) {
-    let (n, k) = tr.marks(t);
-    if n == 0 || k <= 0.02 {
-        return;
-    }
-    let eye = m.cam.eye;
-    // the face that looks most at the lens: either lobe, inside or out
-    let mut best = (f32::MIN, 0, 1.0);
-    for lobe in 0..2 {
-        let (p, n_in) = tr.lobe_point(fr, lobe, 0.0, 0.5);
-        let to_eye = scene::norm(scene::sub(eye, p));
-        // shut, the insides face each other: only an outer face can be seen
-        let sides: &[f32] = if tr.gape < 0.35 {
-            &[-1.0]
-        } else {
-            &[1.0, -1.0]
-        };
-        for &side in sides {
-            let f = side * scene::dot(n_in, to_eye);
-            if f > best.0 {
-                best = (f, lobe, side);
-            }
-        }
-    }
-    let (_, lobe, side) = best;
-    let r = 0.1 * tr.leaf.width * (0.45 + 0.55 * k);
-    for i in 0..n.min(trap::SEAL_AT) {
-        let s = -0.6 + 0.3 * i as f32;
-        let (p, n_in) = tr.lobe_point(fr, lobe, s, 0.6);
-        let c = scene::madd(p, n_in, side * 0.25);
-        m.ellipse(c, fr.x, r, r, 0.68, D_GOLD, mesh::M_FLAT);
+        teeth(m, tr, &fr, lobe, gold);
+        hairs(m, tr, &fr, lobe, open_count);
     }
 }
 
-fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize) {
-    let len = 0.17 * tr.leaf.length * (0.4 + 0.6 * tr.grown);
+fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize, gold: usize) {
+    let len = 0.22 * tr.leaf.length * (0.4 + 0.6 * tr.grown);
     let lum = 0.62 * (1.0 - 0.7 * tr.dead);
     for k in 0..TEETH {
         let s = -0.9 + 1.8 * (k as f32 + 0.5 * lobe as f32) / (TEETH as f32 - 0.5);
@@ -124,12 +92,17 @@ fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize) {
         ));
         let mid = scene::madd(rim, dir, 0.55 * len);
         let tip = scene::madd(scene::madd(rim, dir, len), n_in, 0.08 * len);
-        m.line(rim, mid, 0.032, 0.022, lum, D_NONE, 1.2);
-        m.line(mid, tip, 0.022, 0.008, lum * 1.05, D_NONE, 0.9);
+        if k < gold {
+            m.line(rim, mid, 0.05, 0.04, 0.8, D_GOLD, 2.0);
+            m.line(mid, tip, 0.04, 0.02, 0.82, D_GOLD, 1.6);
+        } else {
+            m.line(rim, mid, 0.032, 0.022, lum, D_NONE, 1.2);
+            m.line(mid, tip, 0.022, 0.008, lum * 1.05, D_NONE, 0.9);
+        }
     }
 }
 
-fn hairs(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize) {
+fn hairs(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize, counting: bool) {
     if tr.grown < 0.7 || tr.dead > 0.3 {
         return;
     }
@@ -139,7 +112,24 @@ fn hairs(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize) {
         // a touched hair bows over, then springs back up
         let over = scene::norm(scene::madd(n_in, fr.x, 1.6 * bend));
         let tip = scene::madd(p, over, 0.2 * tr.leaf.length / 3.0);
-        m.line(p, tip, 0.035, 0.012, 0.86, D_NONE, 1.4);
+        if counting && tr.lit[lobe][i] {
+            // a counted hair: stencilled gold, and a dab of gold where it stands on the lobe
+            m.line(p, tip, 0.07, 0.035, 0.9, D_GOLD, 2.4);
+            let at = |ds: f32, dr: f32| {
+                let (q, n) = tr.lobe_point(fr, lobe, h[0] + ds, (h[1] + dr).clamp(0.0, 1.0));
+                m.at(scene::madd(q, n, 0.03), 0.62, D_GOLD, mesh::M_FLAT)
+            };
+            if let (Some(a), Some(b), Some(c), Some(d)) = (
+                at(-0.09, -0.12),
+                at(0.09, -0.12),
+                at(0.09, 0.12),
+                at(-0.09, 0.12),
+            ) {
+                m.quad(a, b, c, d);
+            }
+        } else {
+            m.line(p, tip, 0.03, 0.01, 0.6, D_NONE, 1.2);
+        }
     }
 }
 
@@ -379,8 +369,8 @@ impl Plants {
             for i in 0..n {
                 let k = c * 31 + i;
                 let a = (hash(k * 5 + 4) - 0.5) * 2.2;
-                let h = 7.0 + hash(k * 5 + 5) * 12.0 + z * 0.1;
-                let lean = [a.sin() * 0.45, (hash(k * 5 + 6) - 0.5) * 0.25];
+                let h = 5.0 + hash(k * 5 + 5) * 8.0 + z * 0.06;
+                let lean = [a.sin() * 0.8, (hash(k * 5 + 6) - 0.5) * 0.4];
                 blades.push((
                     [x + 0.3 * a, z],
                     h,
@@ -424,11 +414,13 @@ impl Plants {
             for i in 1..=N {
                 let u = i as f32 / N as f32;
                 let y = h * u;
+                // wiregrass arches: up from the crown, then out and over at the tip
                 let bendk = u * u;
+                let out = h * (0.15 * u + 0.75 * bendk);
                 let p = [
-                    b[0] + (lean[0] + 0.04 * sway) * y * (0.5 + bendk),
-                    y * (1.0 - 0.12 * bendk),
-                    b[1] + lean[1] * y * (0.5 + bendk),
+                    b[0] + (lean[0] + 0.04 * sway) * out,
+                    y * (1.0 - 0.45 * bendk),
+                    b[1] + lean[1] * out,
                 ];
                 m.line(
                     prev,
