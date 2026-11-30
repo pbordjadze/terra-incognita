@@ -49,7 +49,8 @@ the stars, the town's lamps and main roads), `data/land.png` (the ground as seen
   extended light, follow Crumey, A. (2014), Human contrast threshold and astronomical visibility, *MNRAS* 442,
   2600–2619: μ = −2.5 log B + 12.58 (B in cd/m²); a naked-eye limit by its piecewise fit with a field factor
   F = 1 (his experienced observer; 2 is his typical one). The Milky Way shows only as far as it stands above the
-  large-target threshold of the sky behind it.
+  large-target threshold of the sky behind it, coming in softly above it (my reading of how it fades: no edge),
+  so toward the horizon it fades only as the air dims it and the sky there brightens.
 - **Amber against white.** Low-pressure sodium (or narrow-band amber LED) makes the least skyglow for its
   lumens, high-pressure sodium about 2.4 times as much, a 4100 K white LED about 6.4 times, mostly because the
   dark-adapted eye is more sensitive to blue (Luginbuhl, C. B. et al. 2014, *Journal of Quantitative
@@ -102,7 +103,7 @@ How the toy does it the long way:
   the map's smooth light; once the eye is dark, the land shows by a starlight and airglow drawn to be seen
   (a little above what a dark-adapted eye makes of it), and a square put out keeps one lamp in four as a porch
   light; eleven of the town's squares in view start with old unshielded fixtures, so the cones show from the
-  start; each cone's line traces its circle where the beam meets the top of the haze, as McCall's meets the
+  start (four from the first frame, the rest drawing in one after another); each cone's line traces its circle where the beam meets the top of the haze, as McCall's meets the
   far wall (the haze has no such sharp ceiling); lumens are estimates by kind; the glow is a calibrated
   model, not a radiative transfer.
 

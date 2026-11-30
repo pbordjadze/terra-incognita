@@ -332,7 +332,8 @@ impl Toy for Skyglow {
             toy.update(ctx, 0.0, 1.0 / 15.0);
         }
         toy.sky.settle();
-        // the old bare lamps' projectors start one after another as the toy opens, each line drawing its cone
+        // the old bare lamps: four throw their cones from the first frame, the rest start one after another, each
+        // line drawing its cone
         for (k, p) in toy
             .town
             .projectors
@@ -340,7 +341,7 @@ impl Toy for Skyglow {
             .filter(|p| !p.shield)
             .enumerate()
         {
-            p.arc = -0.3 * k as f32;
+            p.arc = if k < 4 { 1.0 } else { -0.3 * (k - 4) as f32 };
         }
         if std::env::var("SKYGLOW_DEBUG").is_ok() {
             toy.debug();

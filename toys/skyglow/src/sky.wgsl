@@ -99,7 +99,8 @@ fn sky(alt: f32, az: f32, px: vec2<f32>) -> vec4<f32> {
   // an eye held light-adapted by the lamps it looks at loses faint extended light below some per cent of what
   // it is adapted to (Weber), however dark the patch of sky
   let r = m.w / max(glow_threshold(mu_lum(beff)), 0.05 * u.b.x);
-  let x = max(r - 0.4, 0.0) * 0.3;
+  // a soft knee, no cutoff: the band fades toward the horizon only as the air dims it and the sky there brightens
+  let x = 0.3 * r * r / (r + 0.25);
   // the band is made of stars too faint to see one by one: a grain of them, fixed to the sky (one in each cell
   // a twelfth of a degree across, somewhere in it, of its own brightness), so it glitters where it shows
   let rd = radec(alt, az);
@@ -115,7 +116,8 @@ fn sky(alt: f32, az: f32, px: vec2<f32>) -> vec4<f32> {
   // the natural sky itself, once the eye is dark enough to make it out: airglow, faintly green, thickest along
   // the horizon, so the land stands against it
   let k = 1.0 - sin(radians(max(alt, 0.0)));
-  col += vec3<f32>(0.010, 0.016, 0.014) * (0.6 + 2.2 * k * k * k * k) * dark_eye();
+  let k4 = k * k * k * k;
+  col += vec3<f32>(0.010, 0.016, 0.014) * (0.6 + 2.2 * k4 + 5.0 * k4 * k4 * k4 * k4) * dark_eye();
   // the cloud deck: where a ray meets it (km east, north), drifting; lit from below by the town
   var cover = 0.0;
   if (u.b.z > 0.001) {
