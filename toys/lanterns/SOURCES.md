@@ -105,6 +105,19 @@ the lens); "約4センチ角の絵入りの薄いガラス"; "1枚の種板に�
   the plectrum's slap on the skin) in the miyako-bushi scale, hyoshigi clappers, the big drum and its
   *dorodoro* roll, a flute and the noh flute's shriek, a slide's clack, a cloth's swish; all played by the sim.
 
+## The museum card (`fn museum`, once the kit has it)
+
+Fetched November 30, 2026; nothing of either original is bundled.
+
+- `Exhibit::look`: *Utsushi-e* (写し絵), Edo, from the early 1800s: "Painted glass slides thrown from hand-held
+  wooden furo onto a washi screen." See the National Theatre's furo and taneita: 美術展ナビ × 国立劇場,
+  【芸能資料定期便】 (https://artexhibition.jp/topics/features/20250226-AEJ2587923/), whose captions say
+  "風呂〔投影装置〕（国立劇場蔵）" and "三番叟の種板〔表〕（国立劇場蔵）".
+- `Exhibit::real`: the Pingxi Sky Lantern Festival, Shifen, New Taipei, on the Lantern Festival night: "A lantern
+  rises once its flame makes the air inside light enough to outweigh paper, bamboo and fuel." See the
+  festival on New Taipei City's tourism site (https://newtaipei.travel/en/news/detail/3199): "The "2025 New
+  Taipei City Pingxi Sky Lantern Festival" concluded successfully on February 12 at Shifen Square."
+
 ## Invented (no source for it)
 
 - The sizes on the screen: a lantern's figure shrinks as distance^-0.7 (a performer's judgement, kinder than a
