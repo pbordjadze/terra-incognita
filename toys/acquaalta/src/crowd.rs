@@ -390,6 +390,14 @@ impl Crowd {
                 b.drift[1] = 0.0;
             }
         }
+        if lift > 0.0 {
+            // the boards afloat, those on them step down into the water and wade on
+            for p in self.people.iter_mut() {
+                if let Lane::Boards(_) = p.lane {
+                    p.lane = Lane::Ground;
+                }
+            }
+        }
     }
 
     fn pigeons(&mut self, dt: f32, ground: &Ground, wind: f32) {

@@ -281,8 +281,12 @@ impl Toy for Acqua {
         let (scale, off) = fit(size);
         let hz = if self.reduce { BAND_HZ * 0.5 } else { BAND_HZ };
         let k = ((self.t - self.turned) * hz).clamp(0.0, 1.0) as f32;
-        // the drum passes from one mirror to the next: the old drawing gives way over the first third
-        let mix_ab = if self.reduce { 1.0 } else { (k / 0.3).min(1.0) };
+        // the drum passes from one mirror to the next: the old drawing gives way in the first moment
+        let mix_ab = if self.reduce {
+            1.0
+        } else {
+            (k / 0.12).min(1.0)
+        };
         let between = if self.reduce {
             1.0
         } else {

@@ -60,8 +60,3 @@ pub fn slide_of(t: [f32; 2]) -> [f32; 2] {
     let s = SQ / crate::band::N as f32;
     [SQ0[0] + t[0] * s, SQ0[1] + t[1] * s]
 }
-
-/// The Basilica's foot on the slide: the water's mirror line.
-pub fn foot() -> f32 {
-    VY + F * EYE / FRONT
-}

@@ -23,6 +23,8 @@ pub struct Square {
     /// painting a reflection: 0 no; else how strongly washes go in (they only tint what is already
     /// figure, the water, and nothing is scraped or inked)
     pub ghost: f32,
+    /// the texels that are open water (a reflection goes only there)
+    pub wet: Vec<bool>,
 }
 
 /// A small hash to 0..1.
@@ -119,12 +121,14 @@ impl Square {
             cov: vec![0.0; N * N],
             streak,
             ghost: 0.0,
+            wet: vec![false; N * N],
         }
     }
 
     pub fn clear(&mut self) {
         self.t.fill(SHELLAC);
         self.cov.fill(0.0);
+        self.wet.fill(false);
     }
 
     fn streak_at(&self, x: f32, y: f32, ink: &Ink) -> f32 {
@@ -143,6 +147,9 @@ impl Square {
         let st = 1.0 - ink.streak + 2.0 * ink.streak * self.streak_at(x, y, ink);
         let mut k = (ink.strength * st * (1.0 + ink.pool * edge)).clamp(0.0, 3.0) * a;
         if self.ghost > 0.0 {
+            if !self.wet[i] {
+                return;
+            }
             k *= self.ghost * self.cov[i];
             let t = &mut self.t[i];
             for c in 0..3 {
@@ -173,6 +180,7 @@ impl Square {
             for c in 0..3 {
                 t[c] += (SHELLAC[c] - t[c]) * k;
             }
+            sq.wet[i] = false;
             sq.cov[i] = sq.cov[i].max(a);
         });
     }

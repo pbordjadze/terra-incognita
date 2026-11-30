@@ -121,6 +121,13 @@ impl Ground {
                     }
                 }
             } else if level > QUAY || self.d.iter().any(|&d| d > 0.0) {
+                // the drains shut (valves on the gatoli): what stood in the Piazza is pumped out
+                if level <= QUAY {
+                    let out = (0.08 * h).min(0.3);
+                    for d in self.d.iter_mut() {
+                        *d = (*d - out * (*d + 2.0)).max(0.0);
+                    }
+                }
                 // the Piazzetta's side, toward the Molo
                 for j in 18..44 {
                     for i in NX - 3..NX {

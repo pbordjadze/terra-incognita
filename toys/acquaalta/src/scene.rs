@@ -70,7 +70,8 @@ const NEAR: f32 = 9.5;
 
 /// Paints slice `stage` of the square.
 pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>, stage: usize) {
-    let top = view::texel([0.0, view::foot()])[1].max(0.0) as usize;
+    // the water can stand up to 1.4 m on the Basilica's front
+    let top = view::texel([0.0, view::slide(0.0, view::FRONT, 1.4)[1]])[1].max(0.0) as usize;
     let mid = (top + N) / 2;
     match stage {
         0 => {
@@ -120,18 +121,38 @@ enum Item {
 }
 
 /// The depth of the water under every texel of the ground.
+///
+/// The water is drawn where its surface is, standing as high above the stones as it is deep: each texel's
+/// line of sight is followed down to the surface (a few steps, the depth changing under it), and past the
+/// Piazza's end onto the Basilica's front, where the water climbs the doorways.
 fn depths(s: &Scene, depth: &mut Vec<f32>, top: usize) {
     depth.clear();
     depth.resize(N * N, 0.0);
     let cyc = s.frame % RIPPLES;
+    let (f, eye, front) = (view::F, view::EYE, view::FRONT);
     for y in top..N {
+        let dy = view::slide_of([0.0, y as f32 + 0.5])[1] - view::VY;
+        if dy <= 0.5 {
+            continue;
+        }
         for x in 0..N {
-            let t = [x as f32 + 0.5, y as f32 + 0.5];
-            if let Some(g) = view::ground(t) {
-                // the hand's wobble on the margin: its own for each drawing of the cycle
-                let wob = (hash(cyc * 7919 + (x as u32 >> 3), y as u32 >> 2) - 0.5) * 0.5;
-                depth[y * N + x] = s.ground.depth(g[0], g[1].min(61.5)) + wob;
-            }
+            let px = view::slide_of([x as f32 + 0.5, 0.0])[0] - view::VX;
+            let z0 = f * eye / dy;
+            let d = if z0 > front {
+                // on the wall: how far the water stands above this point of it
+                let up = eye - dy * front / f;
+                s.ground.depth(px * front / f, front - 0.5) - up * 100.0
+            } else {
+                let mut hs = s.ground.depth(px * z0 / f, z0) / 100.0;
+                for _ in 0..3 {
+                    let z = f * (eye - hs) / dy;
+                    hs = s.ground.depth(px * z / f, z.min(61.5)) / 100.0;
+                }
+                hs * 100.0
+            };
+            // the hand's wobble on the margin: its own for each drawing of the cycle
+            let wob = (hash(cyc * 7919 + (x as u32 >> 3), y as u32 >> 2) - 0.5) * 0.5;
+            depth[y * N + x] = d.max(0.0) + wob;
         }
     }
 }
@@ -141,7 +162,12 @@ fn depths(s: &Scene, depth: &mut Vec<f32>, top: usize) {
 /// the rows, so a reflection wavers rather than stepping.
 fn wash(sq: &mut Square, s: &Scene, depth: &[f32], rows: std::ops::Range<usize>) {
     let cyc = s.frame % RIPPLES;
-    let foot = view::foot();
+    // the mirror line: where the water meets the Basilica's front
+    let foot = view::slide(
+        0.0,
+        view::FRONT,
+        s.ground.depth(0.0, view::FRONT - 0.5) / 100.0,
+    )[1];
     let wind = s.wind;
     for y in rows {
         let row_seed = cyc * 131 + (y as u32) / 3;
@@ -178,6 +204,7 @@ fn wash(sq: &mut Square, s: &Scene, depth: &[f32], rows: std::ops::Range<usize>)
             }
             sq.t[i] = c;
             sq.cov[i] = cover;
+            sq.wet[i] = true;
         }
     }
 }
@@ -217,8 +244,9 @@ fn ripples(sq: &mut Square, s: &Scene, depth: &[f32], top: usize, cyc: u32) {
         let mut x = l + hand.f() * 2.0;
         while x < r {
             let len = (0.4 + 1.2 * hand.f()) * (1.0 - 0.5 * s.wind);
-            let a0 = view::at(x, z, 0.0);
-            let a1 = view::at(x + len, z + len * 0.25 * s.wind, 0.0);
+            let hs = s.ground.depth(x, z.min(61.5)) / 100.0;
+            let a0 = view::at(x, z, hs);
+            let a1 = view::at(x + len, z + len * 0.25 * s.wind, hs);
             let mid = [(a0[0] + a1[0]) * 0.5, (a0[1] + a1[1]) * 0.5];
             let (mx, my) = (mid[0] as isize, mid[1] as isize);
             if my >= top as isize
@@ -366,6 +394,26 @@ fn board(sq: &mut Square, s: &Scene, k: usize) {
                 (0.035 * view::scale(zn)).max(0.8),
                 &mut hand,
             );
+        }
+    }
+    // the water standing round the trestles' legs, its line across them
+    let hs = s.ground.depth(x0 + 1.0, z) / 100.0;
+    if hs > 0.01 && b.drift[1] <= 0.0 {
+        let h = hs.min(deck - thick);
+        let front = [
+            view::at(x0 - 0.1, zn, h),
+            view::at(x1 + 0.1, zn, h),
+            view::at(x1 + 0.1, zn, 0.0),
+            view::at(x0 - 0.1, zn, 0.0),
+        ];
+        let mut wi = Ink::new(a::WATER, 0.8, 70 + k as u32);
+        wi.angle = 0.0;
+        wi.pool = 0.0;
+        sq.wash(&front, &wi);
+        for x in [x0 + 0.15, x1 - 0.15] {
+            let c = view::at(x, zn, h);
+            let r = 0.12 * view::scale(zn);
+            sq.ink(&[[c[0] - r, c[1]], [c[0] + r, c[1] + 0.4]], 0.7, &mut hand);
         }
     }
     let mut wood = Ink::new(a::BROWN, 0.9, 200 + k as u32);

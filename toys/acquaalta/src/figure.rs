@@ -543,11 +543,6 @@ fn face(
     line: f32,
     hand: &mut Hand,
 ) {
-    sq.dab(
-        place.p([hx + w(0.05), hy - w(0.045)]),
-        w(0.03) * place.scale,
-        &Ink::new(aniline::FUCHSINE, 0.14, 3).flat(),
-    );
     let fine = line * 0.7;
     sq.ink(
         &[

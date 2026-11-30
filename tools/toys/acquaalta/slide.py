@@ -187,18 +187,19 @@ def sky(g: Glass) -> None:
         PRUSSIAN,
         1.0,
         11,
-        angle=0.03,
+        # laid in broad diagonal strokes: level ones would read on the screen as a video's scan lines
+        angle=0.6,
         pool=0.0,
-        streak=0.12,
+        streak=0.08,
     )
     g.glaze(
         whole * np.clip(1.0 - yy / 0.35, 0, 1),
         ULTRA,
         0.45,
         12,
-        angle=0.02,
+        angle=-0.5,
         pool=0.0,
-        streak=0.1,
+        streak=0.07,
     )
     mx, my, mr = X(0.27), Y(0.125), X(0.05)
     r = np.hypot(xx - mx, yy * H - my)

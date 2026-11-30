@@ -73,13 +73,15 @@ fn enc(c: vec3<f32>) -> vec3<f32> { return sqrt(max(c, vec3<f32>(0.0))); }
   // where the band holds a figure (or the water) its light outshines the décor beneath: the eye reads the
   // figure, the décor sinks back (a convenience of ours, the lanterns' lights would simply add)
   let cov = mix(ta.a, tb.a, u.mix_ab) * edge;
-  var col = bg * lb * u.lamp_bg.rgb * (1.0 - 0.5 * cov) + fig * lf * u.lamp_fig.rgb;
+  var col = bg * lb * u.lamp_bg.rgb * (1.0 - 0.94 * cov) + fig * lf * u.lamp_fig.rgb;
   col += glow * edge * lf * u.lamp_fig.rgb * 0.22;
   // the lantern's disc on the screen: beyond it the light fails toward the corners
+  // (the lantern threw a round-cornered field: its rim soft, past it the hall's dark)
   let sc = (i.uv - vec2(0.5, 0.47)) * vec2(1.0, u.size.y / u.size.x * 0.55);
-  col *= 1.0 - 0.6 * smoothstep(0.32, 0.95, length(sc));
+  col *= 1.0 - 0.4 * smoothstep(0.3, 0.7, length(sc)) - 0.58 * smoothstep(0.62, 0.84, length(sc));
   // the translucent screen's weave, and a faint hot spot where the lens looks through it
-  let weave = 0.965 + 0.035 * hash2(floor(px / 1.5));
+  let wv = sin(px.x * 1.9) * sin(px.y * 1.9);
+  let weave = 0.975 + 0.012 * wv + 0.013 * hash2(floor(px / 2.0));
   col *= weave;
   col *= 1.0 + 0.06 * exp(-dot(qc, qc) * 6.0);
   // the light adds; the eye compresses it
