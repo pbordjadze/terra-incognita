@@ -466,14 +466,19 @@ impl Flow {
         r.vel = [vel[0].clamp(-40.0, 40.0), vel[1].clamp(-40.0, 40.0)];
     }
 
-    /// Runs the race from nothing for `seconds`, `steps` steps at most now; true once done.
+    /// Runs the race from nothing for `until` seconds, `steps` steps at most now and no more than about
+    /// 12 ms of the wall clock (a slice of the host's warming); true once done.
     pub fn warm(&mut self, until: f64, steps: usize, done: &mut f64) -> bool {
+        let start = toy_kit::wall_clock();
         for _ in 0..steps {
             if *done >= until {
                 return true;
             }
             self.step(STEP);
             *done += STEP;
+            if toy_kit::wall_clock() - start > 0.012 {
+                break;
+            }
         }
         *done >= until
     }
