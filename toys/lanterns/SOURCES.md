@@ -103,7 +103,7 @@ the lens); "約4センチ角の絵入りの薄いガラス"; "1枚の種板に�
 - **The screen** (`show.rs`, `furo.wgsl`, `screen.wgsl`): every lamp's light through its slide adds on the
   back of the screen (an oil flame's warm colour; a single lens's falloff and colour fringes), at half the
   screen's resolution; the washi spreads it (a wide soft glow) and its kozo fibres and clouds hold some back.
-- **The music** (`sound.rs`): a shamisen (a plucked string whose loop buzzes on the sawari, each stroke with
+- **The sound** (`sound.rs`): a shamisen (a plucked string whose loop buzzes on the sawari, each stroke with
   the plectrum's slap on the skin) in the miyako-bushi scale, hyoshigi clappers, the big drum and its
   *dorodoro* roll, a flute and the noh flute's shriek, a slide's clack, a cloth's swish; all played by the sim.
 

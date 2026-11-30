@@ -113,7 +113,7 @@ impl Sound {
 
     fn cue(s: &mut Shared, c: Cue) {
         match c {
-            Cue::Lit { pan, finger: false } => Self::push(s, 0.0, Ev::Clap { amp: 0.22, pan }),
+            Cue::Lit { pan, finger: false } => Self::push(s, 0.0, Ev::Clap { amp: 0.7, pan }),
             Cue::Lit { pan, finger: true } => {
                 // the clappers at once, twice, and the open string under them
                 Self::push(s, 0.0, Ev::Clap { amp: 0.9, pan });
@@ -124,7 +124,7 @@ impl Sound {
             Cue::Rises { pan, finger: false } => {
                 // the crowd lets one go: a short phrase, quiet, from where it is
                 for (k, d) in [(4, 0.0), (5, 0.16), (7, 0.32)] {
-                    Self::push(s, d, note(degree(k), 0.22, pan, 0.5));
+                    Self::push(s, d, note(degree(k), 0.8, pan, 0.6));
                 }
             }
             Cue::Rises { pan, finger: true } => {
@@ -497,17 +497,17 @@ impl Band {
             self.next_beat = now + 2.4 + self.rng.f() as f64 * 0.6;
             self.start(
                 Ev::Drum {
-                    amp: 0.11,
+                    amp: 0.3,
                     pan: -0.1,
                 },
                 rate,
             );
         }
         if now >= self.next_note {
-            self.next_note = now + 4.0 + self.rng.f() as f64 * 5.0;
+            self.next_note = now + 2.5 + self.rng.f() as f64 * 3.5;
             let k = (self.rng.f() * 6.0) as i32 + 3;
             let f = degree(k);
-            self.start(note(f, 0.16, 0.2, 0.4), rate);
+            self.start(note(f, 0.6, 0.2, 0.5), rate);
         }
     }
 }
@@ -560,14 +560,14 @@ impl Synth for Band {
             let wf = 520.0 + 380.0 * self.wind_now + 90.0 * (self.clock as f32 * 0.31).sin();
             let (_, band, _) = self.wind_svf.run(nz, wf, 0.35, ratef);
             put(
-                band * 0.09 * self.wind_now * self.wind_now,
+                band * 0.2 * self.wind_now * self.wind_now,
                 -0.3 + 0.6 * (self.clock as f32 * 0.07).sin(),
             );
             self.hp[0] += (l - self.hp[0]) * 0.0015;
             self.hp[1] += (r - self.hp[1]) * 0.0015;
             let (l, r) = (
-                ((l - self.hp[0]) * 0.5).tanh(),
-                ((r - self.hp[1]) * 0.5).tanh(),
+                ((l - self.hp[0]) * 0.8).tanh(),
+                ((r - self.hp[1]) * 0.8).tanh(),
             );
             for c in 0..channels {
                 out[n * channels + c] = if c % 2 == 0 { l } else { r };
