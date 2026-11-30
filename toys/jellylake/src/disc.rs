@@ -252,9 +252,14 @@ pub fn paint_slot(glass: &mut Glass, ring_i: usize, slot: usize) {
     let ring = &RINGS[ring_i];
     let p = (slot % ring.phases) as f32 / ring.phases as f32;
     let (labels, gw, gh) = photo(ring, p);
-    let seed = (ring_i as u32 * 97 + slot as u32 + 1).wrapping_mul(2_654_435_761);
+    let seed = slot_seed(ring_i, slot);
     colour(glass, ring, slot, &labels, gw, gh, seed);
     outline(glass, ring, slot, &labels, gw, gh, seed);
+}
+
+/// A slot's seed for its hand's unevenness.
+fn slot_seed(ring_i: usize, slot: usize) -> u32 {
+    (ring_i as u32 * 97 + slot as u32 + 1).wrapping_mul(2_654_435_761)
 }
 
 /// The hand colouring: each region's wash, laid slightly off the photograph's edges (the colourist's
@@ -438,6 +443,8 @@ pub struct Painting {
     /// The finished glass as RGBA8, filled band by band once the painting is done.
     pub rgba: Vec<u8>,
     next: usize,
+    /// The slot being painted's photograph (its labels, width, height), kept between its two slices.
+    photo: Option<(Vec<u8>, usize, usize)>,
 }
 
 impl Default for Painting {
@@ -446,22 +453,35 @@ impl Default for Painting {
             glass: Glass::clear(SIZE, SIZE),
             rgba: Vec::new(),
             next: 0,
+            photo: None,
         }
     }
 }
 
 /// Bands the furniture and the read-out are each done in.
-const BANDS: usize = 16;
+const BANDS: usize = 32;
 
 impl Painting {
-    /// Total slices: every slot of every ring, then the furniture's bands, then the read-out's.
-    pub const SLICES: usize = RINGS.len() * SLOTS + 2 * BANDS;
+    /// Total slices: every slot of every ring in two (photographed and coloured, then outlined), then the
+    /// furniture's bands, then the read-out's.
+    pub const SLICES: usize = 2 * RINGS.len() * SLOTS + 2 * BANDS;
 
     pub fn step(&mut self) -> bool {
-        let slots = RINGS.len() * SLOTS;
+        let slots = 2 * RINGS.len() * SLOTS;
         let band = |i: usize| i * SIZE / BANDS..(i + 1) * SIZE / BANDS;
         if self.next < slots {
-            paint_slot(&mut self.glass, self.next / SLOTS, self.next % SLOTS);
+            let k = self.next / 2;
+            let (ring_i, slot) = (k / SLOTS, k % SLOTS);
+            let ring = &RINGS[ring_i];
+            let seed = slot_seed(ring_i, slot);
+            if self.next.is_multiple_of(2) {
+                let p = (slot % ring.phases) as f32 / ring.phases as f32;
+                let (labels, gw, gh) = photo(ring, p);
+                colour(&mut self.glass, ring, slot, &labels, gw, gh, seed);
+                self.photo = Some((labels, gw, gh));
+            } else if let Some((labels, gw, gh)) = self.photo.take() {
+                outline(&mut self.glass, ring, slot, &labels, gw, gh, seed);
+            }
         } else if self.next < slots + BANDS {
             furnish(&mut self.glass, band(self.next - slots));
         } else if self.next < Self::SLICES {

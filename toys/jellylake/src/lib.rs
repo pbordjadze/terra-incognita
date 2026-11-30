@@ -203,7 +203,10 @@ impl Toy for JellyfishLake {
             return false;
         }
         if let Some(w) = self.water.as_mut() {
-            if w.step(16) {
+            // (painted sixteen rows a slice; sent to the GPU in a slice of its own once whole)
+            if !w.step(0) {
+                w.step(16);
+            } else {
                 let g = &self.water.take().expect("the water slide").glass;
                 let t = picture(&ctx.gpu, "jellylake water", g.w, g.h, disc::rgba(g));
                 self.lantern.set_water(&ctx.gpu, t);
