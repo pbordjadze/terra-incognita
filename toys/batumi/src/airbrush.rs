@@ -142,7 +142,10 @@ impl Board {
                 let depth = sm(HORIZON, s, b);
                 let glare = (-(a - 0.27).powi(2) / 0.006).exp() * (1.0 - depth).powi(2);
                 let swell = 0.5 + 0.5 * (b * 900.0 + (a * 40.0).sin() * 2.0).sin();
-                pass(4, (2.0 + 7.0 * depth + 2.0 * swell * depth) * (1.0 - 0.85 * glare));
+                pass(
+                    4,
+                    (2.0 + 7.0 * depth + 2.0 * swell * depth) * (1.0 - 0.85 * glare),
+                );
             }
             None => {}
             Some(view::Land::Ridge(z)) if z > 10000.0 => {
@@ -155,7 +158,10 @@ impl Board {
             }
             Some(view::Land::Ridge(_)) => {
                 let n = near_ridge(a);
-                pass(6, 10.0 + 18.0 * (-(b - n) / 0.022).exp() + 3.0 * wander(a, b));
+                pass(
+                    6,
+                    10.0 + 18.0 * (-(b - n) / 0.022).exp() + 3.0 * wander(a, b),
+                );
             }
             Some(view::Land::Plain) => {
                 // a pale pebble beach left bare, then fields, and the citrus and tea of the lowland in
@@ -163,7 +169,10 @@ impl Board {
                 let beach = b - shore(a);
                 if beach > 0.003 {
                     let fields = wander(a * 1.7, b * 2.3);
-                    pass(7, 5.0 + 3.0 * fields + 8.0 * (-(beach - 0.003) / 0.010).exp());
+                    pass(
+                        7,
+                        5.0 + 3.0 * fields + 8.0 * (-(beach - 0.003) / 0.010).exp(),
+                    );
                     if let Some(from_top) = grove(a, b) {
                         pass(9, 5.0 + 22.0 * (-from_top / 0.28).exp());
                     }
@@ -241,9 +250,18 @@ impl Board {
             let near = ((b - s) / (fh - s)) as f32;
             let hw = 0.002 + 0.004 * near as f64;
             let hh = hw * 1.1;
-            let body = [line(a - hw, b), line(a + hw, b), line(a + hw, b - hh), line(a - hw, b - hh)];
+            let body = [
+                line(a - hw, b),
+                line(a + hw, b),
+                line(a + hw, b - hh),
+                line(a - hw, b - hh),
+            ];
             self.sheet.fill(&body, 0.88);
-            let roof = [line(a - hw * 1.2, b - hh), line(a + hw * 1.2, b - hh), line(a, b - hh * 1.9)];
+            let roof = [
+                line(a - hw * 1.2, b - hh),
+                line(a + hw * 1.2, b - hh),
+                line(a, b - hh * 1.9),
+            ];
             self.sheet.fill(&roof, 0.22);
             self.sheet.stroke(&body, 0.8 * wpx, 0.0, true, 0.3);
         }
@@ -276,12 +294,17 @@ impl Board {
         let foot = fore(a0) + 0.05;
         let top = -0.06;
         let at = |t: f64| -> (f64, f64) {
-            (a0 + 0.045 * (t * 3.4).sin() * t + 0.02 * t * t, foot + (top - foot) * t)
+            (
+                a0 + 0.045 * (t * 3.4).sin() * t + 0.02 * t * t,
+                foot + (top - foot) * t,
+            )
         };
-        let trunk: Vec<[f32; 2]> = (0..=30).map(|k| {
-            let (a, b) = at(k as f64 / 30.0);
-            line(a, b)
-        }).collect();
+        let trunk: Vec<[f32; 2]> = (0..=30)
+            .map(|k| {
+                let (a, b) = at(k as f64 / 30.0);
+                line(a, b)
+            })
+            .collect();
         // the trunk: painted as a tapering shape, winding, inked round its edge
         let mut left = Vec::new();
         let mut right = Vec::new();
@@ -310,7 +333,11 @@ impl Board {
             // a branch reaching out and curling back on itself at its end: a pen turning ever tighter
             let mut pa = a;
             let mut pb = b;
-            let mut dir: f64 = if right { -0.35 } else { std::f64::consts::PI + 0.35 };
+            let mut dir: f64 = if right {
+                -0.35
+            } else {
+                std::f64::consts::PI + 0.35
+            };
             let turn = if right { -1.0 } else { 1.0 };
             let step = len / 24.0;
             let pts: Vec<[f32; 2]> = (0..=24)
@@ -334,32 +361,48 @@ impl Board {
             }
             blossom.push(pts[pts.len() - 1]);
         }
-        for (p, lean) in leaves {
+        self.leaves(&leaves, wpx);
+        self.blossoms(&blossom, wpx);
+    }
+
+    /// The tree's almond leaves, painted and inked.
+    fn leaves(&mut self, leaves: &[([f32; 2], f32)], wpx: f32) {
+        for &(p, lean) in leaves {
             let len = 16.0 * wpx;
             let wid = 6.0 * wpx;
-            let (s, c) = (lean as f32 - 1.2f32).sin_cos();
-            let almond: Vec<[f32; 2]> = (0..16).map(|q| {
-                let t = q as f32 / 16.0 * std::f32::consts::TAU;
-                let u = len * 0.5 * (1.0 + t.cos());
-                let v = wid * 0.5 * t.sin() * (1.0 - (t.cos()).powi(2)).sqrt().max(0.2);
-                [p[0] + u * c - v * s, p[1] + u * s + v * c]
-            }).collect();
+            let (s, c) = (lean - 1.2f32).sin_cos();
+            let almond: Vec<[f32; 2]> = (0..16)
+                .map(|q| {
+                    let t = q as f32 / 16.0 * std::f32::consts::TAU;
+                    let u = len * 0.5 * (1.0 + t.cos());
+                    let v = wid * 0.5 * t.sin() * (1.0 - (t.cos()).powi(2)).sqrt().max(0.2);
+                    [p[0] + u * c - v * s, p[1] + u * s + v * c]
+                })
+                .collect();
             self.sheet.fill(&almond, 0.42);
             self.sheet.stroke(&almond, 0.9 * wpx, 0.0, true, 0.12);
         }
-        for p in blossom {
+    }
+
+    /// The tree's five-petalled blossoms, white with a dark heart.
+    fn blossoms(&mut self, blossom: &[[f32; 2]], wpx: f32) {
+        for &p in blossom {
             let rad = 7.0 * wpx;
-            let petals: Vec<[f32; 2]> = (0..30).map(|q| {
-                let t = q as f32 / 30.0 * std::f32::consts::TAU;
-                let lobe = 1.0 + 0.28 * (t * 5.0).cos();
-                [p[0] + rad * lobe * t.cos(), p[1] + rad * lobe * t.sin()]
-            }).collect();
+            let petals: Vec<[f32; 2]> = (0..30)
+                .map(|q| {
+                    let t = q as f32 / 30.0 * std::f32::consts::TAU;
+                    let lobe = 1.0 + 0.28 * (t * 5.0).cos();
+                    [p[0] + rad * lobe * t.cos(), p[1] + rad * lobe * t.sin()]
+                })
+                .collect();
             self.sheet.fill(&petals, 0.95);
             self.sheet.stroke(&petals, 1.0 * wpx, 0.0, true, 0.12);
-            let heart: Vec<[f32; 2]> = (0..12).map(|q| {
-                let t = q as f32 / 12.0 * std::f32::consts::TAU;
-                [p[0] + rad * 0.34 * t.cos(), p[1] + rad * 0.34 * t.sin()]
-            }).collect();
+            let heart: Vec<[f32; 2]> = (0..12)
+                .map(|q| {
+                    let t = q as f32 / 12.0 * std::f32::consts::TAU;
+                    [p[0] + rad * 0.34 * t.cos(), p[1] + rad * 0.34 * t.sin()]
+                })
+                .collect();
             self.sheet.fill(&heart, 0.10);
         }
     }
@@ -374,7 +417,12 @@ impl Board {
             let tall = 0.002 + 0.006 * (hash(i, 2, 14) as f64).powi(2);
             let w = 0.0012;
             let b = HORIZON;
-            let pts = [line(a - w, b), line(a + w, b), line(a + w, b - tall), line(a - w, b - tall)];
+            let pts = [
+                line(a - w, b),
+                line(a + w, b),
+                line(a + w, b - tall),
+                line(a - w, b - tall),
+            ];
             self.sheet.fill(&pts, 0.84);
             self.sheet.stroke(&pts, 0.5 * wpx, 0.0, true, 0.5);
         }
@@ -412,7 +460,10 @@ fn grove(a: f64, b: f64) -> Option<f64> {
     for dj in -1..=2 {
         for di in -1..=1 {
             let (i, j) = (ci + di, cj + dj);
-            let (bi, bj) = ((i as f64 * sp / 160.0).floor() as i64, (j as f64 * sp / 160.0).floor() as i64);
+            let (bi, bj) = (
+                (i as f64 * sp / 160.0).floor() as i64,
+                (j as f64 * sp / 160.0).floor() as i64,
+            );
             let block = hash(bi as u32, bj as u32, 77);
             if block > 0.4 || hash(i as u32, j as u32, 81) < 0.12 {
                 continue;
@@ -451,7 +502,8 @@ pub fn cels() -> Sheet {
         let mut puffs = Vec::new();
         for i in 0..n {
             let u = (i as f32 + 0.5) / n as f32;
-            let r = 26.0 + 30.0 * (std::f32::consts::PI * u).sin() * (0.7 + 0.3 * hash(i as u32, k, 2));
+            let r =
+                26.0 + 30.0 * (std::f32::consts::PI * u).sin() * (0.7 + 0.3 * hash(i as u32, k, 2));
             let cx = ox + 22.0 + u * (CLOUD[0] as f32 - 44.0);
             let cy = base - r * 0.8;
             puffs.push([cx, cy, r]);
@@ -474,7 +526,12 @@ pub fn cels() -> Sheet {
                     continue;
                 }
                 let up = base - py;
-                let n = droplets(18.0 * (-up / 26.0).exp() + 4.0 * (1.0 - lit), x as u32, y as u32, 40 + k);
+                let n = droplets(
+                    18.0 * (-up / 26.0).exp() + 4.0 * (1.0 - lit),
+                    x as u32,
+                    y as u32,
+                    40 + k,
+                );
                 let tone = 0.97 * (1.0 - (1.0 - (1.0 - DROP).powf(n)) * (1.0 - PAINT));
                 let i = (oy as usize + y) * s.w + ox as usize + x;
                 s.px[i] = [tone, cover * 0.97];
@@ -490,7 +547,10 @@ pub fn cels() -> Sheet {
                 .map(|q| {
                     let t = q as f32 / 23.0;
                     let ph = t * 9.0 + k as f32 * 2.1 + l as f32 * 1.3;
-                    [x0 + 4.0 * ph.sin() * (0.4 + t), oy + SHIMMER[1] as f32 * (0.95 - 0.88 * t)]
+                    [
+                        x0 + 4.0 * ph.sin() * (0.4 + t),
+                        oy + SHIMMER[1] as f32 * (0.95 - 0.88 * t),
+                    ]
                 })
                 .collect();
             s.stroke(&pts, 2.2, 0.9, false, 0.25);

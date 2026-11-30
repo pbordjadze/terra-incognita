@@ -1,0 +1,3 @@
+{ "_": "The rules' switches: with warm air no longer rising, every thermal dies; the kettles break, and the birds glide on south and sink, flapping low.", "size": [1170, 2532], "ppp": 3, "seconds": 16, "fps": 20,
+  "events": [ { "t": 2.0, "tap": "switches" }, { "t": 2.3, "switch": [0, false] }, { "t": 3.2, "tap": [195, 400], "inert": true } ],
+  "shots": [ { "t": 2.2, "name": "open" }, { "t": 5.0, "name": "breaking" }, { "t": 10.0, "name": "broken" }, { "t": 15.5, "name": "low" } ] }

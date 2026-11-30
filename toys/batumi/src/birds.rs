@@ -7,7 +7,7 @@
 //! do here in the mornings.
 
 use crate::drawings::{self, FLAP, GLIDE, MODELS, SOAR};
-use crate::sky::{rnd, Sky, WIND};
+use crate::sky::{rnd, Sky, Thermal, WIND};
 use crate::view::{View, EXAG, EYE};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,6 +35,8 @@ pub struct Bird {
     beat: f64,
     /// the way it circles (+1 counter-clockwise seen from above)
     pub turn: f64,
+    /// the thermal it last left (it goes on to the next)
+    pub done: Option<u32>,
 }
 
 /// Which way is south from here: left and a little away, down the coast toward Batumi.
@@ -113,6 +115,7 @@ impl Flock {
             flap,
             beat,
             turn: 1.0,
+            done: None,
         });
         self.birds.len() - 1
     }
@@ -125,7 +128,7 @@ impl Flock {
             b.th = Some(t);
             b.theta = theta;
             b.p[1] = y;
-            b.leave = th.top - 30.0 - 140.0 * leave_u;
+            b.leave = leave_u;
             let c = th.core(y);
             b.p[0] = c[0] + b.r * theta.cos();
             b.p[2] = c[1] + b.r * theta.sin();
@@ -195,7 +198,11 @@ impl Flock {
                     at[2] + 120.0 * (self.rnd() - 0.5),
                 ];
                 let low = kind == 3 && self.rnd() < 0.7;
-                let p = if low { [p[0], 120.0 + 80.0 * self.rnd(), p[2]] } else { p };
+                let p = if low {
+                    [p[0], 120.0 + 80.0 * self.rnd(), p[2]]
+                } else {
+                    p
+                };
                 self.add(p, kind, if low { State::Flap } else { State::Glide });
                 self.burst = if n > 1 { Some((n - 1, at)) } else { None };
             }
@@ -292,34 +299,55 @@ fn circle(b: &mut Bird, sky: &Sky, dt: f64) -> bool {
     b.heading = (-b.theta.sin() * t.turn).atan2(b.theta.cos() * t.turn);
     b.p[1] += (lift - CIRCLE_SINK) * dt;
     // at the top, or with the lift gone, it leaves on a glide south
-    let spent = lift < CIRCLE_SINK + 0.15;
-    let top = b.p[1] >= b.leave.min(t.top - 20.0);
-    if top || (spent && b.p[1] > t.ground + 60.0) || b.p[1] < t.ground + 25.0 {
+    // above a young thermal's top a bird circles down into it; a dying one it leaves
+    let spent = t.w < 0.7;
+    let top = b.p[1] >= t.top - 50.0 - 220.0 * b.leave && b.p[1] <= t.top + 5.0;
+    if top || spent || b.p[1] < t.ground + 25.0 {
         b.state = State::Glide;
+        b.done = b.th;
         b.th = None;
         return top;
     }
     false
 }
 
+/// How a gliding bird weighs a thermal it might make for (lower is better), or None when it can't see or
+/// reach it: a kettle is seen from kilometres off, warm air alone only close by or where a finger warms it.
+fn appeal(b: &Bird, t: &Thermal, crowd: &[(u32, usize)], follow: bool) -> Option<f64> {
+    if t.w < 0.9 || b.done == Some(t.id) {
+        return None;
+    }
+    let c = t.core(b.p[1]);
+    let d = ((c[0] - b.p[0]).powi(2) + (c[1] - b.p[2]).powi(2)).sqrt();
+    let birds = crowd.iter().find(|c| c.0 == t.id).map_or(0, |c| c.1);
+    let warmed = t.finger.is_some() || t.held > 0.0;
+    let seen = if (follow && birds >= 2) || warmed {
+        6000.0
+    } else {
+        800.0
+    };
+    let ahead = c[0] < b.p[0] + 400.0;
+    let reach = (b.p[1] - t.ground - 40.0) / GLIDE_SINK * GLIDE_V;
+    let ok = d < seen && ahead && d < reach && b.p[1] < t.top + 600.0;
+    // the nearer and the busier, the likelier: a bird goes where it sees the most lift for the way
+    let pull = if warmed { 0.08 } else { 1.0 } / (1.0 + 0.04 * birds as f64);
+    ok.then_some(d * pull)
+}
+
 /// One step of a gliding or flapping bird: on south, toward a kettle if it sees one.
 fn travel(b: &mut Bird, sky: &Sky, crowd: &[(u32, usize)], follow: bool, dt: f64, seed: &mut u64) {
     // a thermal to make for: one where birds circle (seen from kilometres off), or one it is already in
-    if b.th.and_then(|id| sky.thermal(id)).is_none_or(|t| t.w < 0.9) {
+    if b.th
+        .and_then(|id| sky.thermal(id))
+        .is_none_or(|t| t.w < 0.9)
+    {
         b.th = None;
         let mut best: Option<(f64, u32)> = None;
         for t in &sky.thermals {
-            if t.w < 0.9 {
-                continue;
-            }
-            let c = t.core(b.p[1]);
-            let d = ((c[0] - b.p[0]).powi(2) + (c[1] - b.p[2]).powi(2)).sqrt();
-            let birds = crowd.iter().find(|c| c.0 == t.id).map_or(0, |c| c.1);
-            let seen = if follow && birds >= 2 { 6000.0 } else { 220.0 };
-            let ahead = c[0] < b.p[0] + 400.0;
-            let reach = (b.p[1] - t.ground - 40.0) / GLIDE_SINK * GLIDE_V;
-            if d < seen && ahead && d < reach && b.p[1] < t.top - 60.0 && best.is_none_or(|bb| d < bb.0) {
-                best = Some((d, t.id));
+            if let Some(score) = appeal(b, t, crowd, follow) {
+                if best.is_none_or(|bb| score < bb.0) {
+                    best = Some((score, t.id));
+                }
             }
         }
         b.th = best.map(|bb| bb.1);
@@ -333,7 +361,7 @@ fn travel(b: &mut Bird, sky: &Sky, crowd: &[(u32, usize)], follow: bool, dt: f64
             b.state = State::Circle;
             b.theta = (b.p[2] - c[1]).atan2(b.p[0] - c[0]);
             b.r = d.max(20.0);
-            b.leave = t.top - 30.0 - 160.0 * rnd(seed);
+            b.leave = rnd(seed);
             return;
         }
         want = (c[0] - b.p[0]).atan2(c[1] - b.p[2]);

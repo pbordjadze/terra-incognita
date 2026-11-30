@@ -34,7 +34,9 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
     }
     sky.add_cloud(-0.6 * ha * 3800.0, 3800.0, 600.0, 0.95);
     for (t, n) in [(t1, 150), (t2, 36)] {
-        let Some(th) = sky.thermal(t).cloned() else { continue };
+        let Some(th) = sky.thermal(t).cloned() else {
+            continue;
+        };
         for k in 0..n {
             let kind = pick(k);
             let i = flock.add([th.x, 300.0, th.z], kind, State::Glide);
@@ -59,7 +61,11 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
     }
     for k in 0..4 {
         let z = 1100.0 + 400.0 * k as f64;
-        flock.add([0.2 * ha * z * k as f64, 150.0 + 20.0 * k as f64, z], 3, State::Flap);
+        flock.add(
+            [0.2 * ha * z * k as f64, 150.0 + 20.0 * k as f64, z],
+            3,
+            State::Flap,
+        );
     }
     let _ = EYE;
 }
@@ -96,7 +102,9 @@ pub fn airbrushed(
     });
     for i in order {
         let c = &sky.clouds[i];
-        let Some(base) = view.project([c.x, c.y, c.z]) else { continue };
+        let Some(base) = view.project([c.x, c.y, c.z]) else {
+            continue;
+        };
         let width = c.size * (0.35 + 0.65 * c.grown) * view.f / c.z * ppp;
         let scale = width / CLOUD[0] as f64;
         let hgt = CLOUD[1] as f64 * scale * (0.5 + 0.5 * c.grown);
@@ -110,7 +118,12 @@ pub fn airbrushed(
             half: [(0.5 * width) as f32, (0.5 * hgt) as f32],
             uv0: [u0, v0],
             uv1: [u0 + CLOUD[0] as f32 / sw, v0 + CLOUD[1] as f32 / sh],
-            look: [0.86, ((c.z - 1500.0) / 9000.0).clamp(0.0, 0.3) as f32, (c.grown * 1.6).min(1.0) as f32, 0.0],
+            look: [
+                0.86,
+                ((c.z - 1500.0) / 9000.0).clamp(0.0, 0.3) as f32,
+                (c.grown * 1.6).min(1.0) as f32,
+                0.0,
+            ],
         });
         let r = c.shade_r();
         let o = c.shadow();

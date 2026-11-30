@@ -29,7 +29,11 @@ use view::{View, SPEED};
 /// The count's hilltop at Sakhalvasho (lon, lat).
 pub const PLACE: (f64, f64) = (41.70, 41.71);
 
-const RULES: [&str; 3] = ["Warm air rises", "Birds join kettles", "Shade stops thermals"];
+const RULES: [&str; 3] = [
+    "Warm air rises",
+    "Birds join kettles",
+    "Shade stops thermals",
+];
 
 #[derive(Clone, Copy, Debug)]
 enum Grab {
@@ -88,15 +92,22 @@ impl Batumi {
             let dt = left.min(0.4);
             left -= dt;
             self.sky.run(dt, &self.view);
-            self.flock
-                .run(&self.sky, &self.view, dt, real * dt / (real * SPEED).max(1e-9));
+            self.flock.run(
+                &self.sky,
+                &self.view,
+                dt,
+                real * dt / (real * SPEED).max(1e-9),
+            );
         }
     }
 
     /// A kettle whose thermal has given out under the birds: the song falls.
     fn breaks(&mut self) {
         for t in &self.sky.thermals {
-            if t.w < 1.0 && !self.broken.contains(&t.id) && self.flock.kettle(&self.sky, t.id).0 >= 6 {
+            if t.w < 1.0
+                && !self.broken.contains(&t.id)
+                && self.flock.kettle(&self.sky, t.id).0 >= 6
+            {
                 self.broken.push(t.id);
                 self.sound.broke();
             }
@@ -138,7 +149,9 @@ impl Batumi {
     fn cloud_at(&self, s: [f64; 2]) -> Option<u32> {
         let mut best: Option<(f64, u32)> = None;
         for c in &self.sky.clouds {
-            let Some(p) = self.view.project([c.x, c.y + 0.12 * c.size, c.z]) else { continue };
+            let Some(p) = self.view.project([c.x, c.y + 0.12 * c.size, c.z]) else {
+                continue;
+            };
             let half = 0.6 * c.size * (0.35 + 0.65 * c.grown) * self.view.f / c.z;
             let d = ((s[0] - p[0]) / half.max(30.0)).hypot((s[1] - p[1]) / (0.6 * half).max(30.0));
             if d < 1.2 && best.is_none_or(|b| d < b.0) {
@@ -160,18 +173,16 @@ impl Batumi {
         match self.view.ground(s) {
             Some(g) => {
                 // warm ground already rising nearby: the finger warms it more
-                let near = self
-                    .sky
-                    .thermals
-                    .iter()
-                    .position(|t| ((t.x - g[0]).powi(2) + (t.z - g[2]).powi(2)).sqrt() < 0.12 * g[2]);
+                let near = self.sky.thermals.iter().position(|t| {
+                    ((t.x - g[0]).powi(2) + (t.z - g[2]).powi(2)).sqrt() < 0.12 * g[2]
+                });
                 let id = match near {
                     Some(i) => self.sky.thermals[i].id,
                     None => self.sky.add_thermal(g[0], g[2], g[1], 1.2),
                 };
                 if let Some(t) = self.sky.thermals.iter_mut().find(|t| t.id == id) {
                     t.finger = Some(e.id);
-                    t.held = t.held.max(0.0);
+                    t.w = t.w.max(1.0);
                     t.life = t.life.max(t.age + 150.0);
                 }
                 ctx.haptic();
@@ -189,14 +200,20 @@ impl Batumi {
     }
 
     fn moved(&mut self, e: &PointerEvent) {
-        let Some(k) = self.fingers.iter().position(|f| f.0 == e.id) else { return };
+        let Some(k) = self.fingers.iter().position(|f| f.0 == e.id) else {
+            return;
+        };
         let (_, grab, last) = self.fingers[k];
         self.fingers[k].2 = [e.x, e.y];
         if let Grab::Cloud(id) = grab {
             let (a, b) = self.view.ab([e.x, e.y]);
             if let Some(c) = self.sky.clouds.iter_mut().find(|c| c.id == id) {
                 // the cloud keeps its height: the finger moves it about on that level
-                let z = if b < -0.03 { (c.y + 0.12 * c.size - view::EYE) / -b } else { c.z };
+                let z = if b < -0.03 {
+                    (c.y + 0.12 * c.size - view::EYE) / -b
+                } else {
+                    c.z
+                };
                 c.z = z.clamp(900.0, 6000.0);
                 c.x = a * c.z;
             }
@@ -206,7 +223,9 @@ impl Batumi {
     }
 
     fn lifted(&mut self, e: &PointerEvent) {
-        let Some(k) = self.fingers.iter().position(|f| f.0 == e.id) else { return };
+        let Some(k) = self.fingers.iter().position(|f| f.0 == e.id) else {
+            return;
+        };
         let (_, grab, _) = self.fingers.remove(k);
         match grab {
             Grab::Cloud(id) => {
@@ -226,7 +245,7 @@ impl Batumi {
 
     /// A point on the plain ahead (for the demo and the plans).
     fn plain(&self) -> [f64; 2] {
-        let a = 0.25 * self.view.half_a();
+        let a = -0.22 * self.view.half_a();
         let b = 0.5 * (view::shore(a) + view::fore(a)) + 0.02;
         self.view.at(a, b)
     }
@@ -299,7 +318,11 @@ impl Toy for Batumi {
                 // the kettle has been turning a while when we arrive
                 self.run(0.25);
                 self.flock.peeled.clear();
-                self.stage = if i >= 16 { Stage::Done } else { Stage::Ahead(i + 1) };
+                self.stage = if i >= 16 {
+                    Stage::Done
+                } else {
+                    Stage::Ahead(i + 1)
+                };
             }
             Stage::Done => {}
         }
@@ -390,7 +413,10 @@ impl Toy for Batumi {
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let mut a = vec![("plain".to_string(), self.plain())];
-        let sea = self.view.at(0.6 * self.view.half_a(), 0.5 * (view::HORIZON + view::shore(0.1)));
+        let sea = self.view.at(
+            0.6 * self.view.half_a(),
+            0.5 * (view::HORIZON + view::shore(0.1)),
+        );
         a.push(("sea".into(), sea));
         let mut clouds: Vec<&sky::Cloud> = self.sky.clouds.iter().collect();
         clouds.sort_by(|p, q| p.z.partial_cmp(&q.z).unwrap_or(std::cmp::Ordering::Equal));
@@ -399,7 +425,12 @@ impl Toy for Batumi {
                 a.push(("cloud".into(), [p[0], p[1]]));
             }
         }
-        if let Some(t) = self.sky.thermals.iter().max_by(|p, q| p.w.partial_cmp(&q.w).unwrap_or(std::cmp::Ordering::Equal)) {
+        if let Some(t) = self
+            .sky
+            .thermals
+            .iter()
+            .max_by(|p, q| p.w.partial_cmp(&q.w).unwrap_or(std::cmp::Ordering::Equal))
+        {
             if let Some(p) = self.view.project([t.x, t.ground, t.z]) {
                 a.push(("kettle".into(), [p[0], p[1]]));
             }
@@ -475,7 +506,11 @@ fn clear(ctx: &mut Ctx, target: &wgpu::TextureView) {
 
 /// How many birds are circling (for checks).
 pub fn circling(t: &Batumi) -> usize {
-    t.flock.birds.iter().filter(|b| b.state == State::Circle).count()
+    t.flock
+        .birds
+        .iter()
+        .filter(|b| b.state == State::Circle)
+        .count()
 }
 
 toy_kit::ios_shell!(Batumi);

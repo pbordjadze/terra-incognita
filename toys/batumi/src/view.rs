@@ -119,7 +119,8 @@ pub fn sm(e0: f64, e1: f64, x: f64) -> f64 {
 
 /// The far range behind Batumi (the Lesser Caucasus' crest), on the left above the horizon.
 pub fn far_ridge(a: f64) -> f64 {
-    -0.080 + 0.115 * sm(-0.44, 0.04, a)
+    -0.080
+        + 0.115 * sm(-0.44, 0.04, a)
         + 0.007 * (a * 31.0 + 1.0).sin()
         + 0.004 * (a * 67.0).sin()
         + 0.002 * (a * 141.0 + 0.3).sin()
@@ -127,7 +128,8 @@ pub fn far_ridge(a: f64) -> f64 {
 
 /// Mtirala's ridges, coming down to the sea behind Batumi.
 pub fn mid_ridge(a: f64) -> f64 {
-    -0.050 + 0.110 * sm(-0.34, 0.0, a)
+    -0.050
+        + 0.110 * sm(-0.34, 0.0, a)
         + 0.009 * (a * 23.0 + 2.0).sin()
         + 0.004 * (a * 71.0 + 0.4).sin()
         + 0.002 * (a * 157.0).sin()
@@ -149,7 +151,10 @@ pub fn shore(a: f64) -> f64 {
 
 /// Our own hilltop's edge across the foot of the picture.
 pub fn fore(a: f64) -> f64 {
-    0.305 + 0.55 * (a + 0.05) * (a + 0.05) + 0.006 * (a * 40.0 + 0.5).sin() + 0.003 * (a * 97.0).sin()
+    0.305
+        + 0.55 * (a + 0.05) * (a + 0.05)
+        + 0.006 * (a * 40.0 + 0.5).sin()
+        + 0.003 * (a * 97.0).sin()
 }
 
 /// Batumi on its cape, low on the far shore under Mtirala (its extent in `a`, and how high it stands).

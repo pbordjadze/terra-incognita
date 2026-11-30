@@ -179,7 +179,13 @@ fn wing(m: &Model, side: f32, sweep: f32, lift: f32) -> Part {
     let c = m.chord;
     let wrist = [0.30, 0.26 * c];
     // the leading edge, from the body out to the hand, curving as a pen draws it
-    let lead = smooth(&[[0.04, 0.24 * c], [0.13, 0.33 * c], [0.23, 0.32 * c], wrist, [0.39, 0.16 * c]]);
+    let lead = smooth(&[
+        [0.04, 0.24 * c],
+        [0.13, 0.33 * c],
+        [0.23, 0.32 * c],
+        wrist,
+        [0.39, 0.16 * c],
+    ]);
     // the fingers: the primaries' tips spread, fanned from forward to back, longest in the middle
     let n = m.fingers.max(1);
     let fb0 = [0.41, 0.12 * c];
@@ -187,7 +193,10 @@ fn wing(m: &Model, side: f32, sweep: f32, lift: f32) -> Part {
     let mut fingers: Vec<[f32; 2]> = Vec::new();
     for i in 0..n {
         let u = (i as f32 + 0.5) / n as f32;
-        let base = [fb0[0] + (fb1[0] - fb0[0]) * u, fb0[1] + (fb1[1] - fb0[1]) * u];
+        let base = [
+            fb0[0] + (fb1[0] - fb0[0]) * u,
+            fb0[1] + (fb1[1] - fb0[1]) * u,
+        ];
         let ang: f32 = 0.30 - 0.85 * u;
         let len = m.finger * (0.75 + 0.5 * (std::f32::consts::PI * u).sin());
         let dir = [ang.cos(), ang.sin()];
@@ -201,7 +210,13 @@ fn wing(m: &Model, side: f32, sweep: f32, lift: f32) -> Part {
         fingers.push([base[0] - nrm[0] * half * 0.7, base[1] - nrm[1] * half * 0.7]);
     }
     // the trailing edge: the inner primaries, then the secondaries' bulge, back to the body
-    let trail = smooth(&[fb1, [0.32, -0.62 * c], [0.23, -0.70 * c], [0.14, -0.68 * c], [0.05, -0.55 * c]]);
+    let trail = smooth(&[
+        fb1,
+        [0.32, -0.62 * c],
+        [0.23, -0.70 * c],
+        [0.14, -0.68 * c],
+        [0.05, -0.55 * c],
+    ]);
     let mut out = lead.clone();
     out.extend(&fingers);
     out.extend(&trail);
@@ -218,7 +233,10 @@ fn wing(m: &Model, side: f32, sweep: f32, lift: f32) -> Part {
         .copied()
         .chain(trail.iter().rev().map(|p| [p[0], p[1] + 0.12 * c]))
         .collect();
-    marks.push((band.iter().map(|&p| to3(p)).collect(), (m.under * 0.6 + m.dark * 0.4).min(m.under)));
+    marks.push((
+        band.iter().map(|&p| to3(p)).collect(),
+        (m.under * 0.6 + m.dark * 0.4).min(m.under),
+    ));
     if m.carpal {
         let k: Vec<[f32; 3]> = (0..12)
             .map(|i| {
@@ -251,7 +269,10 @@ fn smooth(p: &[[f32; 2]]) -> Vec<[f32; 2]> {
             let t2 = t * t;
             let t3 = t2 * t;
             let f = |a: f32, b: f32, c: f32, d: f32| {
-                0.5 * (2.0 * b + (-a + c) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (-a + 3.0 * b - 3.0 * c + d) * t3)
+                0.5 * (2.0 * b
+                    + (-a + c) * t
+                    + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2
+                    + (-a + 3.0 * b - 3.0 * c + d) * t3)
             };
             out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
         }
@@ -267,7 +288,10 @@ fn place(m: &Model, p: [f32; 2], wrist: [f32; 2], side: f32, sweep: f32, lift: f
     if q[0] > wrist[0] {
         let d = [q[0] - wrist[0], q[1] - wrist[1]];
         let (s, c) = sweep.sin_cos();
-        q = [wrist[0] + d[0] * c + d[1] * s, wrist[1] - d[0] * s + d[1] * c];
+        q = [
+            wrist[0] + d[0] * c + d[1] * s,
+            wrist[1] - d[0] * s + d[1] * c,
+        ];
     }
     let up = m.dihedral + lift;
     let mut y = q[0] * up.sin();

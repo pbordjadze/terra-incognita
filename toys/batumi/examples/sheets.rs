@@ -7,7 +7,11 @@ fn save(s: &Sheet, path: &std::path::Path) {
     let mut img = image::GrayImage::new(s.w as u32, s.h as u32);
     for (i, p) in s.px.iter().enumerate() {
         let v = p[0] * p[1] + 1.0 * (1.0 - p[1]);
-        img.put_pixel((i % s.w) as u32, (i / s.w) as u32, image::Luma([(v * 255.0) as u8]));
+        img.put_pixel(
+            (i % s.w) as u32,
+            (i / s.w) as u32,
+            image::Luma([(v * 255.0) as u8]),
+        );
     }
     img.save(path).expect("write png");
 }

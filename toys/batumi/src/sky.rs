@@ -46,7 +46,7 @@ impl Thermal {
         if y > self.top {
             return 0.0;
         }
-        let edge = ((self.top - y) / 120.0).clamp(0.0, 1.0);
+        let edge = ((self.top - y) / 70.0).clamp(0.0, 1.0);
         self.w * (0.35 + 0.65 * edge)
     }
     pub fn alive(&self) -> bool {
@@ -106,7 +106,7 @@ impl Sky {
             clouds: Vec::new(),
             next: 1,
             seed: 0x5A11_7A50,
-            spawn: 6.0,
+            spawn: 90.0,
             cloud_spawn: 4.0,
             rises: true,
             shade: true,
@@ -201,9 +201,17 @@ impl Sky {
             let rate = if want < t.w { 0.06 } else { 0.03 };
             t.w += (want - t.w) * (dt * rate).min(1.0);
             let reach = (248.0 + 305.0 * t.w).min(CLOUD_BASE + 60.0) + t.ground * 0.3;
-            let grow = if reach > t.top { 4.0 } else { 9.0 };
+            let grow = if reach > t.top {
+                if t.finger.is_some() {
+                    30.0
+                } else {
+                    14.0
+                }
+            } else {
+                9.0
+            };
             t.top += (reach - t.top).clamp(-grow * dt, grow * dt);
-            t.x -= WIND * dt * 0.5;
+            t.x -= WIND * dt * 0.3;
         }
         self.thermals.retain(|t| t.alive());
         self.cap(dt);
@@ -216,7 +224,10 @@ impl Sky {
         for k in 0..self.thermals.len() {
             let t = self.thermals[k].clone();
             let tall = t.top > CLOUD_BASE - 150.0 && t.w > 1.4;
-            match t.cloud.and_then(|id| self.clouds.iter().position(|c| c.id == id)) {
+            match t
+                .cloud
+                .and_then(|id| self.clouds.iter().position(|c| c.id == id))
+            {
                 Some(i) => {
                     let c = &mut self.clouds[i];
                     if c.finger.is_none() {

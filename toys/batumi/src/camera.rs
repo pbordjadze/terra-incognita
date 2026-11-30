@@ -106,6 +106,42 @@ fn write(gpu: &Gpu, tex: &wgpu::Texture, mip: u32, size: [usize; 2], bpp: usize,
     );
 }
 
+/// The one bind group layout every pass uses: the uniforms, a texture and its sampler.
+fn bind_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+    gpu.device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("batumi"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        })
+}
+
 pub struct Camera {
     size: [u32; 2],
     ubuf: wgpu::Buffer,
@@ -126,39 +162,7 @@ pub struct Camera {
 impl Camera {
     pub fn new(gpu: &Gpu, size: [u32; 2], drawings: &Sheet, airbrushed: &Sheet) -> Camera {
         let shader = gpu.shader("batumi camera", include_str!("camera.wgsl"));
-        let layout = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("batumi"),
-                entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        count: None,
-                    },
-                ],
-            });
+        let layout = bind_layout(gpu);
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
@@ -277,7 +281,8 @@ impl Camera {
             u.shadow[k] = [s[0], s[1], s[2], s[3]];
             u.shade[k / 4][k % 4] = s[4];
         }
-        gpu.queue.write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
+        gpu.queue
+            .write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
         let nc = clouds.len().min(MAX_CELS);
         let nb = birds.len().min(MAX_CELS - nc);
         gpu.queue
@@ -345,7 +350,8 @@ impl Camera {
                 if still { 1.0 } else { 0.0 },
             ],
         );
-        gpu.queue.write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
+        gpu.queue
+            .write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {

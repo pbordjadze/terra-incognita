@@ -251,8 +251,20 @@ impl Track {
         self.degree = deg;
         let bass = SCALE[deg] - 1200.0 * 0.0;
         let cadence = h > 0.82;
-        let mid = bass + if cadence || deg % 2 == 0 { 700.0 } else { 500.0 };
-        let top = bass + if cadence { 1200.0 } else if deg == 1 { 1050.0 } else { 1200.0 };
+        let mid = bass
+            + if cadence || deg.is_multiple_of(2) {
+                700.0
+            } else {
+                500.0
+            };
+        let top = bass
+            + if cadence {
+                1200.0
+            } else if deg == 1 {
+                1050.0
+            } else {
+                1200.0
+            };
         let level = (self.now.choir * 0.8).min(0.8) * (1.0 - self.fall);
         let targets = [bass, mid, top];
         for (i, v) in self.voices.iter_mut().enumerate() {
@@ -315,7 +327,8 @@ impl Synth for Track {
                 self.fall = (self.fall - k * 0.35).max(0.0);
             }
             // the sound drum's flutter, on every voice at once
-            let wob = 1.0 + 0.0025 * (self.t as f32 * 6.3).sin() + 0.001 * (self.t as f32 * 0.7).sin();
+            let wob =
+                1.0 + 0.0025 * (self.t as f32 * 6.3).sin() + 0.001 * (self.t as f32 * 0.7).sin();
             let mut v = 0.0;
             for s in self.voices.iter_mut() {
                 v += s.sing(rate_f, wob);
@@ -346,7 +359,7 @@ impl Synth for Track {
                 click = self.noise() * 0.08;
             }
             let holes = 0.0012 * (std::f32::consts::TAU * 96.0 * self.t as f32).sin();
-            let y = (x + hiss + click + holes) * 0.9;
+            let y = (x + hiss + click + holes) * 0.4;
             for c in 0..channels {
                 out[f * channels + c] = y;
             }
