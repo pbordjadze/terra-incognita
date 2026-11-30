@@ -19,3 +19,21 @@ quarter. Flattened, the dune and trees sink into the sand. The toy opens with ha
 the water, each a flood of the wash's colour with two gold sparkles; the piano is louder. The eyes see wider
 so the lit windows behind them really turn them. Evidence now goes to a folder of this toy's own.
 Conductor: continue.
+
+## Round 2 · 2026-11-30 06:10 ET · build 94b9c1f1 · critic: fresh subagent run by the batch's coordinator
+First: the painted night lovely at once; the hatchlings read as turtles with tracks behind; at about 4 s a
+white flood at the waterline with gold sparkles (round 1's missing fill moment, landed); a hard vertical seam
+in the sky; an empty bottom quarter | Weakest: the land side is there but not a place: the dune a flat plum
+band (a wall, or a second sea), palms a bar with frond slashes floating free that stay hanging when the dune
+is flattened, windows pale rectangles that neither glow nor light the sand | Change: paint the landward
+view as a real lit place matching the sea view: a dune with shape and crest, palms whose fronds are attached
+and sink with it, windows that glow warm and pool their light on the sand as the torch does | Couldn't
+judge: the torch under a finger, frame rate, the panel, the sound by ear (arrivals may blur into a wash),
+the turn in motion (hatchlings smeared into black dashes in a still) | Ship: no
+Maker's answer: taken. The dune's face is laid in strokes down the slope, lit where it is steepest, its
+crest wandering with a pale rim, creepers' runners down it; palms have curved tapering trunks and drooping
+fronds and sink whole (the floating slashes were the houses' roofs); the houses have planked fronts, doors
+and gabled tin roofs; lit windows glow amber (gold stays the crescent's) and throw a fan of warm light down
+the path through the thicket and across the sand. The sky's seam is gone (each row's strokes start at their
+own place); figures stay crisp through a turn; nests sit lower; the piano sings in phrases of four with a
+breath, at most three arrivals waiting. Conductor: continue (last round).
