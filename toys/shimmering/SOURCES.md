@@ -58,3 +58,15 @@ graphics language.
 
 **Drawn, not sourced:** which grey is the ground (middle grey: the light one), the overhang's stepped lip; the raster square and as tall as the screen (the UV-1's frame is 201
 rows on a 4:3 picture); the hornet as three white segments with black bands, twice its size.
+
+## The sound (its style's two scores, `src/sound.rs`)
+
+Calculated Movements credits "Sound Composition: Larry Simon, Rand Wetherwax, Craig Harris"
+(https://people.well.com/user/cuba/Calculated%20Movements.html), and "Separate electronic sound scores
+underline the different nature of the odd and even episodes" (William Moritz, on Cuba's site,
+https://people.well.com/user/cuba/mediagramm.html). The instruments are not named in any page found (the
+film streams on Cuba's site; a listen would settle them). So the two voices are our choice of its year's
+two common electronic means: each wave of flips is an episode, odd ones rung as FM bells
+(`toy_kit::voice::fm`), even ones plucked through a modular's ladder filter (`toy_kit::voice::analog`), a
+note for every few dozen bees, placed where the wave runs. The hornet is a wavering saw buzz, higher as it
+flees.
