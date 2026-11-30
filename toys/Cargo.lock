@@ -884,6 +884,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pahoehoe"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "pando"
 version = "0.1.0"
 dependencies = [
