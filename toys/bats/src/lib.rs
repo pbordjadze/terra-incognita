@@ -3,8 +3,8 @@
 //! to feed. You are the hawk that waits for them: a finger dives into the stream, the bats it nears
 //! swerve, and their swerve runs on down the stream from bat to bat.
 //!
-//! `colony.rs` is the bats (their rules), `land.wgsl` the sky and the land, `sound.rs` the detector's
-//! clicks, `pinscreen.rs` draws it all on Alexeieff and Parker's pinscreen. The watcher stands on a rise `EYE` metres up, the cave's mouth `colony::CAVE_Z` ahead.
+//! `colony.rs` is the bats (their rules), `land.wgsl` the sky and the land, `sound.rs` the orchestra off
+//! its 78, `pinscreen.rs` draws it all on Alexeieff and Parker's pinscreen. The watcher stands on a rise `EYE` metres up, the cave's mouth `colony::CAVE_Z` ahead.
 
 pub mod colony;
 pub mod pinscreen;
@@ -15,6 +15,11 @@ use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::paint::Painter;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
+/// The column by the cave mouth heard from thin to full between these many bats low in it (it runs about
+/// 1,700 to 3,100 over a dusk), and the stoop at its fullest at this speed (m/s).
+const COLUMN_THIN: f32 = 1500.0;
+const COLUMN_FULL: f32 = 3100.0;
+const STOOP_FULL: f32 = 110.0;
 /// Bats at most (the colony is millions; these are the ones drawn).
 const N: usize = 56_000;
 /// The watcher's eye above the cave mouth's ground, metres; the view's height, degrees.
@@ -51,11 +56,10 @@ pub struct Bats {
     colony: Colony,
     sky: Backdrop,
     painter: Painter,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
     hawks: Vec<Hawk>,
     t: f64,
     size_pt: [f64; 2],
-    swerves: f32,
     film: toy_kit::film::Film,
     reduce_motion: bool,
     /// Steps still to run ahead before it is shown (`Toy::warm`).
@@ -296,11 +300,10 @@ impl Toy for Bats {
             colony,
             sky: Backdrop::new(gpu, "bats-land", include_str!("land.wgsl")),
             painter: Painter::new(gpu),
-            sound: sound::Sound::default(),
+            ears: Default::default(),
             hawks: Vec::new(),
             t: 0.0,
             size_pt: ctx.points(),
-            swerves: 0.0,
             film: pinscreen::new(gpu, [ctx.width, ctx.height]),
             reduce_motion: ctx.reduce_motion,
             run_ahead: (PREWARM_S / RUN_AHEAD_DT) as usize,
@@ -341,6 +344,10 @@ impl Toy for Bats {
                     gone: None,
                     wing: 0.0,
                 });
+                self.ears.dives.add(1.0);
+                self.ears
+                    .hawk_pan
+                    .set((q[0] / self.size_pt[0] * 2.0 - 1.0).clamp(-1.0, 1.0) as f32);
             }
             Phase::Move => {
                 if let Some(h) = self
@@ -369,6 +376,7 @@ impl Toy for Bats {
         self.colony.step(dt);
         let mut swerved = self.colony.swerved;
         let mut fastest = 0.0f32;
+        let mut fastest_at = None::<f64>;
         let mut caught = false;
         let targets: Vec<[f32; 3]> = self
             .hawks
@@ -396,7 +404,11 @@ impl Toy for Bats {
                 h.p[k] += h.v[k] * dt;
             }
             h.wing += dt * std::f32::consts::TAU * 2.2;
-            fastest = fastest.max(len(h.v));
+            // the brass follows a stoop, not a hawk flying off
+            if h.gone.is_none() && len(h.v) > fastest {
+                fastest = len(h.v);
+                fastest_at = Some(h.at[0]);
+            }
             if h.gone.is_none_or(|g| g < 1.0) {
                 let (n, c) = self.colony.hawk(h.p, h.v, SEEN);
                 swerved += n;
@@ -413,19 +425,25 @@ impl Toy for Bats {
         if caught {
             ctx.haptic();
         }
-        // the clicks: the bats near the cave mouth (the detector's there), and every swerve a flurry
-        self.swerves = self.swerves * (-dt * 4.0).exp() + swerved as f32;
+        // the orchestra: the strings follow the column by the cave mouth, the brass the stoop
         let near = self
             .colony
             .bats
             .iter()
             .filter(|b| b.stage == Stage::Column && b.p[1] < 60.0)
             .count() as f32;
-        self.sound.set(sound::Mix {
-            clicks: near * 0.22 + self.swerves * 6.0,
-            hawk: fastest,
-            dusk: self.dusk(),
-        });
+        let e = &self.ears;
+        e.column
+            .set(((near - COLUMN_THIN) / (COLUMN_FULL - COLUMN_THIN)).clamp(0.0, 1.0));
+        e.swerves.add(swerved as f32);
+        e.stoop.set((fastest / STOOP_FULL).min(1.0));
+        if let Some(x) = fastest_at {
+            e.hawk_pan
+                .set((x / self.size_pt[0] * 2.0 - 1.0).clamp(-1.0, 1.0) as f32);
+        }
+        if caught {
+            e.taken.add(1.0);
+        }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -443,7 +461,7 @@ impl Toy for Bats {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {

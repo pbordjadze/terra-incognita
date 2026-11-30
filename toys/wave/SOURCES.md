@@ -48,8 +48,7 @@ crowd and the city are worked out from the constants and rules in `src/`.
 - Night, the floodlights down, every person holding up a phone's light (most, not all); standing, the
   light rises and brightens. The pitch, the stadium's shell and the city's streets round it (a grid of
   orange street lights, avenues every few blocks) are drawn in `bowl.wgsl` and `city.wgsl`.
-- The crowd's murmur and the roar that follows the standing people round the bowl are synthesised in
-  `sound.rs`; no recordings.
+- The crowd's sound is synthesised in `sound.rs` (below); no recordings.
 
 ## The look: a BEFLIX film (drawn the way it was made)
 
@@ -72,3 +71,33 @@ What is drawn, not taken from a source: which characters stand for which grey (.
 full cell; the real character set is in the 1964 paper), 184 cells across the phone's short side (the
 fine surface's short side), twelve drawings a second each shot twice, the two optical colours, and the
 few points of light in the sky.
+
+## The sound: Bell Labs' MUSIC, 1963 (the lab's own means)
+
+- Knowlton's 1963 film: its catalogue entry mentions no sound ("A Computer Technique for the Production
+  of Animated Movies", "00:15:00", https://www.computerhistory.org/collections/catalog/102639199); a search
+  summary calls it a "silent film" (*unverified*: the page would not load). The later Knowlton films got
+  sound added after: VanDerBeek "obtained and added music to the final movies", and Poem Field No. 5 had
+  a "computer-generated soundtrack" of "computer-generated ascending and descending tones"
+  (https://ethw.org/First-Hand%3AThe_VanDerBeek-Knowlton_Movies).
+- The lab's computer music beside it: "Digital computer music was pioneered and championed at Bell Labs
+  by researchers Max V. Mathews and John R. Pierce"; Knowlton conceived a "beat that seemed to endlessly
+  speed up (or slow down)", which Laurie Spiegel implemented
+  (https://ethw.org/First-Hand:Early_Digital_Art_At_Bell_Telephone_Laboratories%2C_Inc).
+- "MUSIC IV was developed by Mathews and J. Miller on an IBM 7094 at Bell Labs in 1963", the year of
+  BEFLIX; MUSIC-N programs are "built around simple signal processing and synthesis routines (written as
+  "opcodes" or unit generators)" (https://en.wikipedia.org/wiki/MUSIC-N).
+- Shepard's tone: "a superposition of sine waves separated by octaves" (Shepard, "Circularity in
+  Judgements of Relative Pitch", JASA, December 1964; https://en.wikipedia.org/wiki/Shepard_tone, which
+  also lists Shepard and Zajac's film "A Pair of Paradoxes", AT&T Bell Laboratories, 1967). Risset, who
+  arrived "at Bell Labs, New Jersey in 1964" and "used Max Mathews' MUSIC IV software", "also created a
+  similar effect with rhythm in which tempo seems to increase or decrease endlessly"
+  (https://en.wikipedia.org/wiki/Jean-Claude_Risset).
+- So (`src/sound.rs`, on `toy_kit::voice::music`): the bowl is cut into sixty sections, and as the crest
+  reaches each a Shepard tone a semitone above the last sounds there, so a wave going round climbs
+  without end; a finger heard at once in the section under it. The crowd claps Knowlton's endless beat,
+  hurrying on while the wave grows and slowing while it dies. The roar is MUSIC's random generator, as
+  loud as the number standing.
+- **Drawn, not sourced:** that Shepard's tones were made with MUSIC (the fetched pages don't say), the
+  pairing of the scale with the sections and the beat with the wave's growth, the bell of loudness, the
+  clapping, roar and murmur, and every level and length.

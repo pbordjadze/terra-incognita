@@ -1,5 +1,10 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. Its SideStore entry is in ci/sidestore_apps.json (tag murmuration-build).",
   "name": "Murmuration",
-  "bundleIdentifier": "com.pbordjadze.toy.murmuration"
+  "bundleIdentifier": "com.pbordjadze.toy.murmuration",
+  "perf": {
+    "frame_ms": 56,
+    "spike_ms": 130,
+    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: 10.7 ms typical, 28 ms 1 in 100, 63 ms slowest, all CPU (the flock). A ceiling against regressions, to be brought down: the web runs it two to three times slower."
+  }
 }
