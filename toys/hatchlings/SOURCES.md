@@ -2,7 +2,7 @@
 
 What the toy follows and what it draws. It loads no data: the beach, the sea, the hatchlings and every
 stroke are made by code (`src/beach.rs`, `src/hatch.rs`, `src/scene.rs`, `src/figures.rs`, `src/brush.rs`,
-`src/brush.wgsl`, `src/sound.rs`). All pages below were fetched on November 30, 2026.
+`src/brush.wgsl`, `src/land.rs`, `src/drawing.rs`, `src/sound.rs`). All pages below were fetched on November 30, 2026.
 
 ## The place
 
@@ -64,7 +64,10 @@ Biology* 199: 73–81 (1996), doi:10.1242/jeb.199.1.73, quoted from its text:
 - The torch's and windows' brightness, the eyes' fields (about a quarter turn to each side), how hard they
   turn, the rests.
 - The camera: crouched 0.9 m up at the foot of the dune, looking out and down; it sways slowly along the
-  beach and back, never cutting.
+  beach and back, never cutting. Every minute and a quarter, and whenever the village is lit or the dune
+  flattened, it turns round (a whip of dragged strokes, not a cut) to the water's edge looking back up the
+  beach: the dune (1.6 m of sand and a thicket of sea grape on its crest, 3 m in all), a few palms, and the
+  village's houses behind, tin roofs and lit windows when the switch is on.
 - **Paint by Moonlight**: its paints (the dark theme's night, ink, muted and outline; paper; nightshade plum;
   gold; midnight, rose, lavender, moss) are the only colours, and gold only for the crescent, the stars and
   the sparkles; its fill moment (colour flooding out from a touch, two gold sparkles at its edge) is where a
@@ -92,10 +95,13 @@ Olivier Cotte's essay and his 2006 interview, and the filmography's credits), qu
   repainted in every drawing like the hatchlings.
 - **No cuts; the camera moves through one painting.** "Having to make a cut almost amounts to failure. I
   myself like to have a sequence shot." *La Course à l'abîme*'s camera moves "at a constant speed". The toy
-  never cuts; its camera sways slowly along the beach.
+  never cuts: its camera sways slowly along the beach and turns round to the land and back, each view
+  sliding into the other with every stroke dragged by the turn; flattened, the dune and its trees sink into
+  the sand as the painting changes shape.
 - **Drawn here, not from the sources:** twelve drawings a second (each shown for two frames, as on twos; the
   portrait gives "three drawings every two seconds" for one film's decor, so his rates vary); the bristle
-  model; the order of laying (sky, crescent, sea, surf, sand, nests, tracks, hatchlings, last the creepers);
+  model; the order of laying (sky, crescent, sea, surf, sand, then turned round the village, dune and thicket,
+  then nests, tracks, hatchlings, last the creepers);
   a dark card under the cel, covered by a flat ground stroke per row before the textured ones.
 - Correction to the brief: *L'Année du daim* is 1995 (the portrait's filmography), not 1985.
 

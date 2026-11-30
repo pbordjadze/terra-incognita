@@ -251,7 +251,7 @@ impl Voice {
             }
             let attack = (k.t / 0.003).min(1.0);
             v = v * attack + thump * (-k.t / 0.004).exp() * 0.25;
-            let a = k.amp * 0.11 * v;
+            let a = k.amp * 0.16 * v;
             l += a * (1.0 - k.pan) * 0.5;
             r += a * (1.0 + k.pan) * 0.5;
             k.t += dt;

@@ -512,7 +512,7 @@ pub fn hatchlings(
     order.clear();
     for (i, h) in hy.all.iter().enumerate() {
         if h.state != State::Gone {
-            order.push((h.p[1], i));
+            order.push(((h.p[1] - cam.y) * cam.face, i));
         }
     }
     order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
@@ -534,9 +534,27 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
             continue;
         };
         let m = cam.scale(depth);
-        let r = (0.05 + 0.3 * (1.0 - (1.0 - k).powi(3))) * m;
+        let r = (0.06 + 0.36 * (1.0 - (1.0 - k).powi(3))) * m;
         let key = 70_000.0 + n as f32 * 23.0 + f.t0 as f32;
-        let col = mix(LAVENDER, PAPER, 0.3 + 0.5 * (1.0 - k));
+        let fade = 1.0 - k * k;
+        // the flood: the wash's colour filling the round out from where it reached the water
+        for row in 0..5 {
+            let v = (row as f32 + 0.5) / 5.0 * 2.0 - 1.0;
+            let chord = r * (1.0 - v * v).sqrt();
+            let y = c[1] + v * r * 0.4;
+            let rk = key + 10.0 + row as f32;
+            pen.line(
+                [c[0] - chord + pen.j(rk, 1.0) * r * 0.05, y],
+                [c[0] + chord, y + pen.j(rk, 2.0) * r * 0.03],
+                (r * 0.4 * 0.24 / pen.ppp).max(1.0),
+                mix(LAVENDER, PAPER, 0.3 + 0.3 * (1.0 - k)),
+                0.6 * fade,
+                0.35,
+                rk,
+            );
+        }
+        // its edge, brighter, running out ahead of it
+        let col = mix(LAVENDER, PAPER, 0.55 + 0.45 * (1.0 - k));
         for a in 0..7 {
             let t0 = a as f32 / 7.0 * TAU;
             let t1 = t0 + 1.1;
@@ -545,9 +563,9 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
                 p(t0),
                 p((t0 + t1) * 0.5),
                 p(t1),
-                (0.05 * m / pen.ppp).max(0.8),
+                (0.02 * m / pen.ppp).max(0.8),
                 col,
-                0.95 * (1.0 - k * k),
+                0.9 * fade,
                 0.5,
                 key + a as f32,
             );
@@ -563,7 +581,7 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
                 sparkle(
                     pen,
                     p,
-                    (4.0 + 4.0 * pop) * (m / 300.0).clamp(0.7, 1.6),
+                    (5.0 + 5.0 * pop) * (m / 300.0).clamp(0.9, 2.0),
                     pop,
                     key + 10.0 + s,
                 );
@@ -590,7 +608,7 @@ pub fn sparkle(pen: &mut Pen, p: [f32; 2], size: f32, alpha: f32, key: f32) {
 /// The village's windows lit behind the dune: their warm light on the sand from behind us, and its glare
 /// along the foot of the frame.
 pub fn glare(pen: &mut Pen, cam: &Camera, k: f32) {
-    if k <= 0.01 {
+    if k <= 0.01 || cam.face < 0.0 {
         return;
     }
     let p = pen.ppp;

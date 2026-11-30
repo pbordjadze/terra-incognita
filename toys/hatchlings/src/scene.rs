@@ -4,7 +4,7 @@
 //! boils (`Pen`). The colours are Paint by Moonlight's paints: its night, midnight blue, lavender and paper,
 //! the plum of its signature on the dune, and its gold only for the crescent and the sparkles.
 
-use crate::beach::{hash, Camera, Surf, BREAK, MOON_AZ, MOON_EL, PITCH, SHORE};
+use crate::beach::{hash, Camera, Surf, BREAK, DUNE_RUN, DUNE_Y, MOON_AZ, MOON_EL, SHORE};
 use crate::brush::{Stroke, MOST};
 use std::f32::consts::TAU;
 
@@ -37,12 +37,15 @@ pub fn shade(a: Rgb, k: f32) -> Rgb {
     [a[0] * k, a[1] * k, a[2] * k]
 }
 
-/// What a drawing is painted with: the cel, the drawing's number (each a new placing of every stroke) and
-/// the screen's pixels a point.
+/// What a drawing is painted with: the cel, the drawing's number (each a new placing of every stroke), the
+/// screen's pixels a point, and while the camera turns, how far the view has slid (`ox`, pixels) and how
+/// far each stroke is dragged out sideways by the turn (`smear`, pixels).
 pub struct Pen<'a> {
     pub strokes: &'a mut Vec<Stroke>,
     pub d: f32,
     pub ppp: f32,
+    pub ox: f32,
+    pub smear: f32,
 }
 
 impl Pen<'_> {
@@ -63,10 +66,16 @@ impl Pen<'_> {
         if self.strokes.len() >= MOST {
             return;
         }
+        // the turn drags every stroke out along it, the brush swept sideways
+        let s = if a[0] <= c[0] {
+            self.smear
+        } else {
+            -self.smear
+        } * 0.5;
         self.strokes.push(Stroke {
-            a,
-            b,
-            c,
+            a: [a[0] + self.ox - s, a[1]],
+            b: [b[0] + self.ox, b[1]],
+            c: [c[0] + self.ox + s, c[1]],
             w: w * self.ppp,
             seed: hash(key, self.d) * 97.0,
             dry,
@@ -136,6 +145,10 @@ impl Rows {
             let Some(g) = cam.unproject([cam.w * 0.5, y]) else {
                 break;
             };
+            // looking landward, the dune hides what lies past its crest
+            if g[1] < DUNE_Y - DUNE_RUN {
+                break;
+            }
             // rows closer together toward the horizon, never thinner than a few points
             let step = ((y - hz) * 0.075).clamp(1.4 * ppp, 13.0 * ppp).max(1.0);
             if g[1] < SHORE + 0.9 {
@@ -151,8 +164,10 @@ impl Rows {
 
 /// The night sky: wide sweeping strokes, darkest overhead, paling to lavender and paper low over the sea
 /// (the brightest, lowest horizon the hatchlings crawl to), round the crescent in rings.
-pub fn sky(pen: &mut Pen, cam: &Camera, moon: [f32; 2], moon_r: f32) {
+pub fn sky(pen: &mut Pen, cam: &Camera, moon: Option<([f32; 2], f32)>) {
     let hz = cam.horizon();
+    // over the sea the low sky is bright; over the land, darker (the hatchlings' cue)
+    let low = if cam.face > 0.0 { 0.95 } else { 0.62 };
     let p = pen.ppp;
     let rowh = 16.0 * p;
     let rows = (hz / rowh).ceil() as i32 + 1;
@@ -163,7 +178,7 @@ pub fn sky(pen: &mut Pen, cam: &Camera, moon: [f32; 2], moon_r: f32) {
         let base = mix(
             mix(NIGHT2, shade(PLUM, 0.42), k * 1.3),
             mix(LAVENDER, PAPER, 0.25),
-            k3 * k3 * 0.95,
+            k3 * k3 * low,
         );
         // the ground laid first, flat, so no gap shows the card
         let under = [-20.0 * p, y + 4.0 * p];
@@ -187,8 +202,10 @@ pub fn sky(pen: &mut Pen, cam: &Camera, moon: [f32; 2], moon_r: f32) {
             let tint = 0.9 + 0.2 * hash(key, 5.0);
             // brighter toward the crescent
             let c = [x + len * 0.5, yy];
-            let dm = ((c[0] - moon[0]).powi(2) + (c[1] - moon[1]).powi(2)).sqrt() / (moon_r * 14.0);
-            let glow = (1.0 - dm).max(0.0).powi(2) * 0.55;
+            let glow = moon.map_or(0.0, |(m, r)| {
+                let dm = ((c[0] - m[0]).powi(2) + (c[1] - m[1]).powi(2)).sqrt() / (r * 14.0);
+                (1.0 - dm).max(0.0).powi(2) * 0.55
+            });
             let col = mix(shade(base, tint), mix(LAVENDER, PAPER, 0.2), glow);
             pen.lay(
                 [x, yy],
@@ -203,6 +220,9 @@ pub fn sky(pen: &mut Pen, cam: &Camera, moon: [f32; 2], moon_r: f32) {
         }
     }
     // the glow round the crescent, laid round it in a few swirling strokes
+    let Some((moon, moon_r)) = moon else {
+        return;
+    };
     for ring in 0..4 {
         let rr = moon_r * (2.0 + ring as f32 * 1.9);
         let fade = 1.0 - ring as f32 / 4.0;
@@ -232,8 +252,10 @@ pub fn sky(pen: &mut Pen, cam: &Camera, moon: [f32; 2], moon_r: f32) {
 /// drawing as the paint boils.
 pub fn stars(pen: &mut Pen, cam: &Camera) {
     let hz = cam.horizon();
+    // the other half of the sky has its own stars
+    let half = if cam.face > 0.0 { 0.0 } else { 500.0 };
     for i in 0..46 {
-        let k = i as f32;
+        let k = i as f32 + half;
         let x = hash(k, 11.0) * cam.w;
         let y = hash(k, 12.0).powf(1.6) * hz * 0.82;
         let big = hash(k, 13.0);
@@ -265,11 +287,15 @@ pub fn stars(pen: &mut Pen, cam: &Camera) {
     }
 }
 
-/// Where the crescent stands on screen, and its radius (pixels).
-pub fn moon_at(cam: &Camera) -> ([f32; 2], f32) {
+/// Where the crescent stands on screen, and its radius (pixels): over the sea, so behind a camera that
+/// looks landward.
+pub fn moon_at(cam: &Camera) -> Option<([f32; 2], f32)> {
+    if cam.face < 0.0 {
+        return None;
+    }
     let x = cam.w * 0.5 + cam.f * MOON_AZ.tan();
-    let y = cam.h * 0.5 - cam.f * (MOON_EL + PITCH).tan();
-    ([x, y], cam.f * 0.03)
+    let y = cam.h * 0.5 - cam.f * (MOON_EL + cam.pitch).tan();
+    Some(([x, y], cam.f * 0.03))
 }
 
 /// The waning crescent, rising in the east before dawn, lit along its lower limb (the sun is below the
@@ -300,7 +326,7 @@ pub fn crescent(pen: &mut Pen, moon: [f32; 2], r: f32) {
 
 /// The sea: long strokes along the swell, lightest low under the bright sky, the crescent's glitter in
 /// short gold touches on its way to us, the bores' foam rolling in.
-pub fn sea(pen: &mut Pen, cam: &Camera, rows: &Rows, moon: [f32; 2]) {
+pub fn sea(pen: &mut Pen, cam: &Camera, rows: &Rows, moon: Option<[f32; 2]>) {
     let hz = cam.horizon();
     for (j, &(y, step)) in rows.sea.iter().enumerate().rev() {
         let Some((p0, depth)) = cam.ground(cam.x, y) else {
@@ -338,7 +364,9 @@ pub fn sea(pen: &mut Pen, cam: &Camera, rows: &Rows, moon: [f32; 2]) {
                 key,
             );
         }
-        glitter(pen, cam, moon, p0[1], step, j, k);
+        if let Some(moon) = moon {
+            glitter(pen, cam, moon, p0[1], step, j, k);
+        }
     }
 }
 

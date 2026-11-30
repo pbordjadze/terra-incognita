@@ -3,7 +3,7 @@
 //! The world is in metres: `x` along the beach (to the screen's right), `y` seaward from the foot of the
 //! camera, `z` up. The camera crouches at the foot of the dune, a metre up, and looks out to sea a little
 //! down, sliding slowly along the beach (Schwizgebel's camera never cuts; it moves through one painted
-//! space). The dune stands behind it, dark and high; ahead the sand runs down to the swash, the surf and the
+//! space), and now and then turns round at the water's edge to look back up the beach (`Camera::landward`). The dune stands behind it, dark and high; ahead the sand runs down to the swash, the surf and the
 //! open sea under a waning crescent rising in the east.
 //!
 //! What the hatchlings follow (Lohmann & Lohmann 1996, SOURCES.md): the horizon all round them, brighter
@@ -16,12 +16,16 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 /// The camera's height (m) and how far it looks down (radians).
 pub const EYE: f32 = 0.9;
 pub const PITCH: f32 = 0.40;
+/// Turned round, the camera stands at the water's edge (y, m) and looks down less, to see the dune's top.
+pub const LAND_Y: f32 = 5.0;
+pub const LAND_PITCH: f32 = 0.14;
 /// The screen's height spans this angle (radians).
 pub const VFOV: f32 = 1.2;
-/// Where the dune's foot is (y, m), how high it stands and how far back its crest is.
+/// Where the dune's foot is (y, m), how high its silhouette stands (the dune and the thicket of sea grape
+/// along its crest) and how far back its crest is.
 pub const DUNE_Y: f32 = -0.6;
-pub const DUNE_H: f32 = 4.0;
-pub const DUNE_RUN: f32 = 3.0;
+pub const DUNE_H: f32 = 3.0;
+pub const DUNE_RUN: f32 = 2.0;
 /// The swash's mean edge (y, m) and the line the waves break on.
 pub const SHORE: f32 = 5.2;
 pub const BREAK: f32 = 11.5;
@@ -56,10 +60,14 @@ pub fn hash(a: f32, b: f32) -> f32 {
     v - v.floor()
 }
 
-/// The pinhole the scene is projected through.
+/// The pinhole the scene is projected through: at `x`, `y` on the sand, `EYE` up, facing out to sea
+/// (`face` 1) or back up the beach to the dune (`face` -1), looking down by `pitch`.
 #[derive(Clone, Copy, Debug)]
 pub struct Camera {
     pub x: f32,
+    pub y: f32,
+    pub face: f32,
+    pub pitch: f32,
     /// pixels
     pub w: f32,
     pub h: f32,
@@ -68,15 +76,37 @@ pub struct Camera {
 }
 
 impl Camera {
+    /// At the foot of the dune, looking out to sea.
     pub fn new(x: f32, w: f32, h: f32) -> Camera {
         // the screen's height spans VFOV; a wide screen keeps the same height of view
         let f = (h * 0.5) / (VFOV * 0.5).tan();
-        Camera { x, w, h, f }
+        Camera {
+            x,
+            y: 0.0,
+            face: 1.0,
+            pitch: PITCH,
+            w,
+            h,
+            f,
+        }
+    }
+    /// At the water's edge, turned round to look back up the beach at the dune and the village.
+    pub fn landward(x: f32, w: f32, h: f32) -> Camera {
+        Camera {
+            y: LAND_Y,
+            face: -1.0,
+            pitch: LAND_PITCH,
+            ..Camera::new(x, w, h)
+        }
     }
     /// A point of the world on screen (pixels) and its distance ahead (m); None behind the eye.
     pub fn project(&self, p: [f32; 3]) -> Option<([f32; 2], f32)> {
-        let r = [p[0] - self.x, p[1], p[2] - EYE];
-        let (s, c) = PITCH.sin_cos();
+        let r = [
+            (p[0] - self.x) * self.face,
+            (p[1] - self.y) * self.face,
+            p[2] - EYE,
+        ];
+        let (s, c) = self.pitch.sin_cos();
         let depth = r[1] * c - r[2] * s;
         if depth < 0.05 {
             return None;
@@ -100,11 +130,11 @@ impl Camera {
     }
     /// The horizon's height on screen (pixels from the top).
     pub fn horizon(&self) -> f32 {
-        self.h * 0.5 - self.f * PITCH.tan()
+        self.h * 0.5 - self.f * self.pitch.tan()
     }
     /// The sand under a point of the screen (pixels), if it looks down at it.
     pub fn unproject(&self, p: [f32; 2]) -> Option<[f32; 2]> {
-        let (s, c) = PITCH.sin_cos();
+        let (s, c) = self.pitch.sin_cos();
         let dx = (p[0] - self.w * 0.5) / self.f;
         let dy = -(p[1] - self.h * 0.5) / self.f;
         // the ray: forward (0, c, -s) + dx right + dy up (0, s, c)
@@ -114,7 +144,7 @@ impl Camera {
             return None;
         }
         let k = EYE / -rz;
-        Some([self.x + dx * k, ry * k])
+        Some([self.x + dx * k * self.face, self.y + ry * k * self.face])
     }
 }
 
@@ -291,9 +321,13 @@ impl Default for Beach {
     }
 }
 
-/// The village's windows behind the dune, along the beach (x, m; they stand at y = WINDOW_Y).
+/// The village's houses behind the dune, along the beach (x, m; they stand at y = WINDOW_Y).
 pub const WINDOW_Y: f32 = -7.0;
-pub const WINDOW_EVERY: f32 = 6.5;
+pub const WINDOW_EVERY: f32 = 4.5;
+/// Where the village's `k`th house stands along the beach (x, m).
+pub fn house_x(k: i32) -> f32 {
+    k as f32 * WINDOW_EVERY + 1.3 + 1.2 * (hash(k as f32, 0.5) - 0.5)
+}
 /// A lit window's brightness as the hatchlings see it, and the torch's.
 pub const WINDOW_BRIGHT: f32 = 3000.0;
 pub const TORCH_BRIGHT: f32 = 60.0;
@@ -313,12 +347,16 @@ mod tests {
 
     #[test]
     fn a_point_on_the_sand_comes_back() {
-        let c = Camera::new(0.3, 1179.0, 2556.0);
-        let (p, _) = c.ground(0.8, 3.0).unwrap();
-        let g = c.unproject(p).unwrap();
-        assert!(
-            (g[0] - 0.8).abs() < 1e-3 && (g[1] - 3.0).abs() < 1e-3,
-            "{g:?}"
-        );
+        for c in [
+            Camera::new(0.3, 1179.0, 2556.0),
+            Camera::landward(0.3, 1179.0, 2556.0),
+        ] {
+            let (p, _) = c.ground(0.8, 3.0).unwrap();
+            let g = c.unproject(p).unwrap();
+            assert!(
+                (g[0] - 0.8).abs() < 1e-3 && (g[1] - 3.0).abs() < 1e-3,
+                "{g:?}"
+            );
+        }
     }
 }

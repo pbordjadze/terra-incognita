@@ -8,14 +8,17 @@
 //! Painted as Georges Schwizgebel paints his films (Geneva; *La Course à l'abîme*, 1992; *L'Année du daim*,
 //! 1995; *Jeu*, 2006): every drawing a whole painting in acrylic gouache on a cel, large touches of colour
 //! with a hard brush, never an outline (`brush.rs`, `scene.rs`, `figures.rs`), painted anew twelve times a
-//! second so the strokes boil, while the camera never cuts and slides slowly along one painted beach. In
+//! second so the strokes boil, while the camera never cuts: it sways along one painted beach and now and
+//! then turns round to the dune and the village (`land.rs`, `drawing.rs`), always when the village is lit. In
 //! Paint by Moonlight's paints, with its fill moment where each hatchling reaches the water (a flood and two
 //! gold sparkles) and its note per fill on the piano (`sound.rs`).
 
 pub mod beach;
 pub mod brush;
+pub mod drawing;
 pub mod figures;
 pub mod hatch;
+pub mod land;
 pub mod scene;
 pub mod sound;
 
@@ -24,9 +27,11 @@ use beach::{
     WINDOW_Y,
 };
 use brush::Cel;
+use drawing::{View, World};
 use figures::{Fill, Light, FILL_S};
 use hatch::{Event, Hatchery, State, STROKES};
-use scene::{Pen, Rows};
+use land::Land;
+use scene::Pen;
 use sound::Sound;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
@@ -35,8 +40,16 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (-83.52, 10.55);
 /// Drawings a second: a film shot on twos.
 const DRAWINGS: f64 = 12.0;
-/// Seconds the toy has already been running when it opens: a nest in full boil.
-const AHEAD: f64 = 12.0;
+/// Seconds the toy has already been running when it opens: one nest's first hatchlings at the water, a
+/// second nest boiling up.
+const AHEAD: f64 = 24.0;
+const SECOND_NEST: f64 = -7.0;
+/// Seconds the camera takes to turn round, and its unhurried round: out to sea for most of it, then a
+/// while turned to the land (seconds into each round it turns, and turns back).
+const TURN_S: f32 = 1.8;
+const ROUND_S: f64 = 75.0;
+const LAND_FROM: f64 = 40.0;
+const LAND_TO: f64 = 58.0;
 
 struct Finger {
     id: u64,
@@ -47,8 +60,13 @@ pub struct Hatchlings {
     beach: Beach,
     surf: Surf,
     hy: Hatchery,
-    cam: Camera,
-    rows: Rows,
+    /// the camera's two places, out to sea and turned to the land, and how far it has turned (0 to 1)
+    sea: View,
+    land: View,
+    look: f32,
+    dune: f32,
+    /// seconds since it opened (the host's clock may start anywhere)
+    age: f64,
     cel: Cel,
     fills: Vec<Fill>,
     order: Vec<(f32, usize)>,
@@ -74,14 +92,15 @@ impl Hatchlings {
         let last = self.hy.nests.last().map(|n| n.at[0]);
         for _ in 0..8 {
             let y = 0.85 + 0.35 * self.rng.f();
-            let half = self.cam.w * 0.5 / self.cam.f * y * 0.8;
-            let x = self.cam.x + half * (self.rng.s() * 0.75 + 0.15);
+            let cam = &self.sea.cam;
+            let half = cam.w * 0.5 / cam.f * y * 0.8;
+            let x = cam.x + half * (self.rng.s() * 0.75 + 0.15);
             if last.is_none_or(|l| (l - x).abs() > 0.5) {
                 self.hy.nest([x, y]);
                 return;
             }
         }
-        self.hy.nest([self.cam.x, 1.0]);
+        self.hy.nest([self.sea.cam.x, 1.0]);
     }
 
     fn lamps(&mut self) {
@@ -93,18 +112,37 @@ impl Hatchlings {
             });
         }
         if self.windows > 0.02 {
-            let k0 = (self.cam.x / WINDOW_EVERY).round() as i32;
+            let k0 = (self.sea.cam.x / WINDOW_EVERY).round() as i32;
             for k in k0 - 1..=k0 + 1 {
                 self.beach.lamps.push(Lamp {
-                    at: [k as f32 * WINDOW_EVERY + 1.3, WINDOW_Y],
+                    at: [beach::house_x(k), WINDOW_Y],
                     bright: WINDOW_BRIGHT * self.windows,
                 });
             }
         }
     }
 
+    /// The camera looking now: out to sea until it is half way round.
+    fn cam(&self) -> &Camera {
+        if self.look < 0.5 {
+            &self.sea.cam
+        } else {
+            &self.land.cam
+        }
+    }
+
     fn pan(&self, x: f32) -> f32 {
-        ((x - self.cam.x) / 1.5).clamp(-1.0, 1.0)
+        let c = self.cam();
+        ((x - c.x) * c.face / 1.5).clamp(-1.0, 1.0)
+    }
+
+    /// Whether the camera wants to be turned to the land: while the village is lit or the dune is
+    /// flattened (what changed is there), and for a while each round.
+    fn landward(&self) -> bool {
+        let round = self.age.rem_euclid(ROUND_S);
+        !self.beach.on[0]
+            || !self.beach.on[2]
+            || (!self.still && (LAND_FROM..LAND_TO).contains(&round))
     }
 
     /// The step's news: fills and notes where they reached the water, the surf's waves, the flippers.
@@ -143,7 +181,10 @@ impl Hatchlings {
             .filter(|h| {
                 h.state == State::Crawling && h.rest <= 0.0 || matches!(h.state, State::Emerging(_))
             })
-            .map(|h| (self.pan(h.p[0]), (0.6 / h.p[1].max(0.8)).min(0.5)))
+            .map(|h| {
+                let near = ((h.p[1] - self.cam().y).abs()).max(0.8);
+                (self.pan(h.p[0]), (0.6 / near).min(0.5))
+            })
             .collect();
         self.tap_owed += rowing.len() as f32 * STROKES * dt * 0.5;
         self.taps.clear();
@@ -157,24 +198,36 @@ impl Hatchlings {
         self.tap_owed = self.tap_owed.min(3.0);
         self.sound.taps(&self.taps);
         let height =
-            1.0 - (self.finger.as_ref().map_or(0.5, |f| f.at[1]) / self.cam.h).clamp(0.0, 1.0);
+            1.0 - (self.finger.as_ref().map_or(0.5, |f| f.at[1]) / self.cam().h).clamp(0.0, 1.0);
         self.sound.lights(self.torch, height, self.windows);
     }
 
     fn step(&mut self, dt: f32) {
         if !self.still {
-            self.cam.x = SWAY * (std::f64::consts::TAU * self.t / SWAY_S).sin() as f32;
+            let x = SWAY * (std::f64::consts::TAU * self.t / SWAY_S).sin() as f32;
+            self.sea.cam.x = x;
+            self.land.cam.x = x;
         }
+        let to = if self.landward() { 1.0 } else { 0.0 };
+        self.look = if self.still {
+            to
+        } else {
+            let most = dt / TURN_S;
+            self.look + (to - self.look).clamp(-most, most)
+        };
+        let flat = if self.beach.on[2] { 1.0 } else { 0.0 };
+        self.dune += (flat - self.dune) * (1.0 - (-dt / 0.8).exp());
         self.surf.step(self.t);
         let want = if self.finger.is_some() { 1.0 } else { 0.0 };
         self.torch +=
             (want - self.torch) * (1.0 - (-dt / if want > 0.5 { 0.06 } else { 0.25 }).exp());
         if let Some(f) = &self.finger {
             // a finger above the horizon holds its light far out on the sand
-            let at = [f.at[0], f.at[1].max(self.cam.horizon() + 4.0 * self.ppp)];
-            if let Some(g) = self.cam.unproject(at) {
+            let cam = *self.cam();
+            let at = [f.at[0], f.at[1].max(cam.horizon() + 4.0 * self.ppp)];
+            if let Some(g) = cam.unproject(at) {
                 // a finger off the screen or a garbage point keeps the torch on the beach in view
-                let x = g[0].clamp(self.cam.x - 6.0, self.cam.x + 6.0);
+                let x = g[0].clamp(cam.x - 6.0, cam.x + 6.0);
                 if x.is_finite() && g[1].is_finite() {
                     self.torch_at = [x, g[1].clamp(0.6, 12.0)];
                 }
@@ -195,35 +248,40 @@ impl Hatchlings {
     }
 
     fn paint(&mut self, ctx: &mut Ctx, d: i64) {
-        let (moon, moon_r) = scene::moon_at(&self.cam);
-        let light = Light {
-            torch: (self.torch > 0.02).then_some((self.torch_at, self.torch)),
-            windows: self.windows,
+        let world = World {
+            beach: &self.beach,
+            surf: &self.surf,
+            hy: &self.hy,
+            fills: &self.fills,
+            light: Light {
+                torch: (self.torch > 0.02).then_some((self.torch_at, self.torch)),
+                windows: self.windows,
+            },
+            land: Land {
+                dune: self.dune,
+                windows: self.windows,
+            },
+            t: self.t,
         };
         let mut pen = Pen {
             strokes: &mut self.cel.strokes,
             d: if self.still { 0.0 } else { d as f32 },
             ppp: self.ppp,
+            ox: 0.0,
+            smear: 0.0,
         };
-        scene::sky(&mut pen, &self.cam, moon, moon_r);
-        scene::stars(&mut pen, &self.cam);
-        scene::crescent(&mut pen, moon, moon_r);
-        scene::sea(&mut pen, &self.cam, &self.rows, moon);
-        scene::bores(&mut pen, &self.cam, &self.surf, self.t);
-        figures::sand(&mut pen, &self.cam, &self.rows, &self.surf, self.t, &light);
-        figures::lights(&mut pen, &self.cam, &light);
-        figures::nests(&mut pen, &self.cam, &self.hy);
-        figures::tracks(&mut pen, &self.cam, &self.hy);
-        figures::fills(&mut pen, &self.cam, &self.fills, self.t);
-        figures::hatchlings(
-            &mut pen,
-            &self.cam,
-            &self.hy,
-            &self.beach.lamps,
-            &mut self.order,
-        );
-        figures::glare(&mut pen, &self.cam, self.windows);
-        figures::creepers(&mut pen, &self.cam, self.beach.on[2]);
+        // turning, the one view slides out as the other slides in, every stroke dragged by the turn
+        let u = self.look * self.look * (3.0 - 2.0 * self.look);
+        let w = self.sea.cam.w;
+        pen.smear = w * 0.3 * (u * std::f32::consts::PI).sin();
+        if u < 0.999 {
+            pen.ox = -u * w;
+            drawing::paint(&mut pen, &self.sea, &world, &mut self.order);
+        }
+        if u > 0.001 {
+            pen.ox = (1.0 - u) * w;
+            drawing::paint(&mut pen, &self.land, &world, &mut self.order);
+        }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.cel.paint(&ctx.gpu, &mut enc, self.ppp, scene::NIGHT);
         ctx.gpu.queue.submit([enc.finish()]);
@@ -233,21 +291,25 @@ impl Hatchlings {
         // a garbage size or scale must not stall the painting: at least a pixel, a sane scale
         self.ppp = (ctx.ppp as f32).clamp(0.5, 8.0);
         let (w, h) = (ctx.width.max(1) as f32, ctx.height.max(1) as f32);
-        self.cam = Camera::new(self.cam.x, w, h);
-        self.rows = Rows::new(&self.cam, self.ppp);
+        let x = self.sea.cam.x;
+        self.sea = View::new(Camera::new(x, w, h), self.ppp);
+        self.land = View::new(Camera::landward(x, w, h), self.ppp);
     }
 }
 
 impl Toy for Hatchlings {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let ppp = (ctx.ppp as f32).clamp(0.5, 8.0);
-        let cam = Camera::new(0.0, ctx.width.max(1) as f32, ctx.height.max(1) as f32);
+        let (w, h) = (ctx.width.max(1) as f32, ctx.height.max(1) as f32);
         let mut toy = Hatchlings {
             beach: Beach::new(),
             surf: Surf::new(0x5EA_7017),
             hy: Hatchery::new(0x7047_7E1E),
-            rows: Rows::new(&cam, ppp),
-            cam,
+            sea: View::new(Camera::new(0.0, w, h), ppp),
+            land: View::new(Camera::landward(0.0, w, h), ppp),
+            look: 0.0,
+            dune: 1.0,
+            age: 0.0,
             cel: Cel::new(&ctx.gpu, [ctx.width.max(1), ctx.height.max(1)]),
             fills: Vec::with_capacity(32),
             order: Vec::with_capacity(hatch::MOST),
@@ -266,17 +328,23 @@ impl Toy for Hatchlings {
             tap_owed: 0.0,
             taps: Vec::with_capacity(8),
         };
-        // a nest already boiling, the first of them halfway to the water
-        toy.hy.nest([0.1, 0.95]);
+        // one nest's first hatchlings already at the water when it opens, and a second boiling up
+        toy.hy.nest([0.25, 1.15]);
         let dt = 1.0 / 30.0;
         let mut t = -AHEAD;
+        let mut second = false;
         while t < 0.0 {
+            if !second && t >= SECOND_NEST {
+                second = true;
+                toy.hy.nest([-0.2, 0.9]);
+            }
             toy.t = t;
             toy.step(dt as f32);
             t += dt;
         }
         toy.hy.events.clear();
         toy.fills.clear();
+        toy.look = 0.0;
         toy.t = 0.0;
         Ok(toy)
     }
@@ -324,6 +392,7 @@ impl Toy for Hatchlings {
         if t.is_finite() {
             self.t = t;
         }
+        self.age += dt as f64;
         // the crawl keeps to short steps however long the frame
         let n = (dt / (1.0 / 30.0)).ceil().max(1.0) as usize;
         for _ in 0..n {
@@ -352,12 +421,13 @@ impl Toy for Hatchlings {
         let pt = |p: [f32; 2]| [p[0] as f64 * k, p[1] as f64 * k];
         let mut out = Vec::new();
         if let Some(n) = self.hy.nests.last() {
-            if let Some((p, _)) = self.cam.ground(n.at[0], n.at[1]) {
+            let cam = *self.cam();
+            if let Some((p, _)) = cam.ground(n.at[0], n.at[1]) {
                 out.push(("nest".into(), pt(p)));
-                if let Some((q, _)) = self.cam.ground(n.at[0] + 0.9, n.at[1] + 1.4) {
+                if let Some((q, _)) = cam.ground(n.at[0] + 0.9, n.at[1] + 1.4) {
                     out.push(("ahead".into(), pt(q)));
                 }
-                if let Some((q, _)) = self.cam.ground(n.at[0] - 0.7, n.at[1] + 1.6) {
+                if let Some((q, _)) = cam.ground(n.at[0] - 0.7, n.at[1] + 1.6) {
                     out.push(("left".into(), pt(q)));
                 }
             }
@@ -367,8 +437,8 @@ impl Toy for Hatchlings {
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let (w, h) = (
-            self.cam.w as f64 / self.ppp as f64,
-            self.cam.h as f64 / self.ppp as f64,
+            self.sea.cam.w as f64 / self.ppp as f64,
+            self.sea.cam.h as f64 / self.ppp as f64,
         );
         Some(info::Demo::new(
             "Hatchlings head for the brightest sky. Hold a torch.",
