@@ -18,7 +18,7 @@ impl Colony {
         let ok: Vec<usize> = (0..leaves.leaves.len())
             .filter(|&k| {
                 let l = &leaves.leaves[k];
-                l.on_trail.is_none() && l.gone.is_none() && l.left > 0.15 && l.cutters < 6
+                l.on_trail.is_none() && l.gone.is_none() && l.left > crate::leaf::SPENT && l.cutters < 6
             })
             .collect();
         if ok.is_empty() {
@@ -185,7 +185,7 @@ impl Colony {
     pub(super) fn leaf_done(&mut self, l: usize, world: &World, leaves: &Leaves) {
         let leaf = &leaves.leaves[l];
         if let Some(s) = leaf.on_trail {
-            if leaf.left < 0.12 && leaf.cutters == 0 {
+            if leaf.left < crate::leaf::SPENT && leaf.cutters == 0 {
                 self.events.push(Event::Gone {
                     x: world.at(s).p[0] / world.w,
                 });

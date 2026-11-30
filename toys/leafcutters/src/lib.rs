@@ -46,8 +46,6 @@ pub const DAY_S: f32 = 480.0;
 const DT: f32 = 1.0 / 60.0;
 /// Seconds run ahead before the first frame, so the trail is busy from the start.
 const AHEAD_S: f32 = 24.0;
-/// When, in the run ahead, the opening's leaf falls (seconds before the first frame).
-const OPENING_LEAF_S: f32 = 12.0;
 /// The run ahead's step (coarser than the toy's own: it is only settling).
 const AHEAD_DT: f32 = 1.0 / 30.0;
 /// A tap: quicker than this, moving less than this (points).
@@ -200,7 +198,7 @@ impl Leafcutters {
             }
         }
         for s in hit {
-            self.colony.wipe(s, 22.0);
+            self.colony.wipe(s, 40.0);
         }
     }
 
@@ -329,17 +327,7 @@ impl Toy for Leafcutters {
                     if t >= AHEAD_S {
                         break;
                     }
-                    let before = t;
                     t += AHEAD_DT;
-                    if before < AHEAD_S - OPENING_LEAF_S && t >= AHEAD_S - OPENING_LEAF_S {
-                        // the opening's leaf, fallen on the lower branch a little while ago
-                        let low = self.world.branches[0];
-                        let q = [
-                            low[0][0] + (low[1][0] - low[0][0]) * 0.42,
-                            low[0][1] + (low[1][1] - low[0][1]) * 0.42 - 60.0,
-                        ];
-                        self.drop_leaf(q);
-                    }
                     self.step(AHEAD_DT);
                 }
                 self.hits.clear();

@@ -22,3 +22,20 @@ closes as ants lay it again; riding minims cut from a paler gold paper; the dark
 liana's loop (the reader's "glitch") removed; the hiss lowered. Declined: the low floor-level camera. The
 phone is portrait, and at La Selva fallen branches carry most trunk trails (Farji-Brener 2007, in
 SOURCES.md), so the trail climbs two branches to the sapling. · Conductor: continue.
+
+## Round 2 · 2026-11-30 03:40 ET · build 9fa7334d · critic: fresh subagent spawned by the batch's coordinator
+First: the paper (grain, misty trunks, scored veins, pinned ants), much nearer Wan Guchan; the brown Z of
+branches with its dotted scent thread, clear; then a knot of red and green halfway down the lower branch; the
+garden; a lone sail or two. | Weakest: round 1's jam came back as one knot: a standing cut leaf on the lower
+branch holds a heap of ants in every daytime frame, and the drop's leaf falls straight into it, so the touch
+vanishes; away from it the stream is mostly unladen; the wipe's gap is only a few dots wide. | Change: the
+dropped leaf its own event in open space, with no standing cut leaf on the lower branch, a cutting party
+that becomes a line of sails going home. | Couldn't judge: feel, frame rate, stepped vs tweened, the sound
+in the ear (by spectrogram: woodblock tick, crash on the wipe, bending gong, small gongs, a low hum); the
+rules sheet; minims at phone size (gold flecks visible at 1:1). Night lovely, but its stream is unladen. |
+Ship: no.
+Maker's answer: taken. The opening no longer drops a leaf on the lower branch: the only cutting site is the
+sapling until a finger drops one, so the dropped leaf lands on an empty stretch and its party is the only
+knot. The sapling's eaten leaves are shed sooner (at a quarter left, not an eighth: a band between the two
+was never cut nor regrown) and grow back in 3.5 s, not 8, so fewer foragers turn home empty and the night's
+stream carries more sails. A wipe clears 80 points of scent, not 44. · Conductor: continue (the last round).

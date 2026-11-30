@@ -12,6 +12,8 @@ use crate::xf::{Piece, Xf};
 pub const FRAGMENTS: usize = 84;
 /// A bite's radius, points (a media worker's reach as it pivots on its hind legs).
 pub const BITE: f32 = 19.0;
+/// Paper left (of the whole) below which a leaf is spent: the plant sheds it and grows another.
+pub const SPENT: f32 = 0.25;
 /// Fragment tiles' side, pixels.
 const FRAG_PX: u32 = ((BITE * 2.0 + 2.0) * PX) as u32 + 20;
 /// The sapling's leaves.
@@ -263,7 +265,7 @@ impl Leaves {
     /// A place on leaf `i`'s edge to cut, near the way `toward` (points) if it can.
     pub fn spot(&mut self, atlas: &Atlas, i: usize, toward: [f32; 2]) -> Option<Spot> {
         let leaf = self.leaves.get(i)?;
-        if leaf.gone.is_some() || leaf.fall.is_some() || leaf.left < 0.12 {
+        if leaf.gone.is_some() || leaf.fall.is_some() || leaf.left < SPENT {
             return None;
         }
         let tile = leaf.piece.tile;
@@ -444,8 +446,8 @@ impl Leaves {
                     landed.push(i);
                 }
             }
-            if l.gone.is_none() && l.left < 0.12 && l.cutters == 0 && l.fall.is_none() {
-                l.gone = Some(if l.on_trail.is_some() { -1.0 } else { 8.0 });
+            if l.gone.is_none() && l.left < SPENT && l.cutters == 0 && l.fall.is_none() {
+                l.gone = Some(if l.on_trail.is_some() { -1.0 } else { 3.5 });
             }
             if let Some(g) = l.gone.as_mut() {
                 if *g > 0.0 {

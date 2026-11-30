@@ -1,4 +1,4 @@
-{ "_": "Left alone: the trail busy from the first frame, green sails going home along the floor and up the branches, a leaf on the lower branch being cut; then a tap drops a leaf over the upper branch and the ants swarm it.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 30,
+{ "_": "Left alone: the trail busy from the first frame, green sails going home along the floor and up the branches, the cutters at the sapling; then a tap drops a leaf on the trail and a cutting party swarms it and carries it home.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 30,
   "events": [ { "t": 6.0, "tap": "above branch" } ],
   "film": { "from": 0, "to": 14, "every": 0.0333333, "fingers": true },
   "shots": [0.1, 3.0, 6.5, 9.0, 13.5], "audio": true }
