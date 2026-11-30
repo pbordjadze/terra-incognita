@@ -1,0 +1,8 @@
+# made by build.sh from the Rust crate, Terra's data and its icon: never committed
+app/src/main/jniLibs/
+app/src/main/assets/
+app/src/main/res/drawable-nodpi/
+.gradle/
+app/build/
+build/
+local.properties
