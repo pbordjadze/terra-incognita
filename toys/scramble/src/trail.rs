@@ -62,6 +62,11 @@ impl Trail {
             .take_while(move |p| now - p.t < lasts)
     }
 
+    /// Sets every point's time back by `by` seconds (the clocks are set back together).
+    pub fn shift(&mut self, by: f32) {
+        self.pts.iter_mut().for_each(|p| p.t -= by);
+    }
+
     pub fn is_empty(&self) -> bool {
         self.n == 0
     }

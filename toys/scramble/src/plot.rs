@@ -101,14 +101,12 @@ pub fn prism(
 ) {
     let (z0, h) = (z[0], z[1]);
     let n = pts.len();
-    let shows: Vec<bool> = (0..n)
-        .map(|i| {
-            let (a, b) = (pts[i], pts[(i + 1) % n]);
-            let d = sub(b, a);
-            // anticlockwise: outward is to the right of each side
-            v.faces([a[0], a[1], 0.0], [d[1], -d[0]])
-        })
-        .collect();
+    let shows = |i: usize| {
+        let (a, b) = (pts[i], pts[(i + 1) % n]);
+        let d = sub(b, a);
+        // anticlockwise: outward is to the right of each side
+        v.faces([a[0], a[1], 0.0], [d[1], -d[0]])
+    };
     let roof = v.eye[2] > h;
     let floors = if floors {
         ((h - z0) / FLOOR_M).floor() as usize
@@ -126,7 +124,8 @@ pub fn prism(
     let all = depth.is_some();
     for i in 0..n {
         let (a, b) = (pts[i], pts[(i + 1) % n]);
-        if shows[i] {
+        let (here, before) = (shows(i), shows((i + n - 1) % n));
+        if here {
             seg([a[0], a[1], z0], [b[0], b[1], z0], 0.9);
             for f in 1..floors {
                 let z = z0 + f as f32 * FLOOR_M;
@@ -142,10 +141,10 @@ pub fn prism(
                 }
             }
         }
-        if shows[i] || roof || all {
+        if here || roof || all {
             seg([a[0], a[1], h], [b[0], b[1], h], 0.95);
         }
-        if shows[i] || shows[(i + n - 1) % n] || all {
+        if here || before || all {
             seg([a[0], a[1], z0], [a[0], a[1], h], 0.95);
         }
     }
@@ -182,7 +181,8 @@ pub fn trails(p: &mut Painter, pens: &Pens, v: &View, depth: &Depth, crowd: &Cro
     }
 }
 
-/// Every walker on screen as a figure, the farthest first so that the nearer hide them.
+/// Every walker on screen as a figure, the farthest first so that the nearer hide them. `seen` is the
+/// caller's to keep, so that a frame makes nothing new.
 pub fn figures(
     p: &mut Painter,
     pens: &Pens,
@@ -190,8 +190,9 @@ pub fn figures(
     depth: &Depth,
     crowd: &Crowd,
     size: [f32; 2],
+    seen: &mut Vec<(f32, usize, V2)>,
 ) {
-    let mut seen: Vec<(f32, usize, V2)> = Vec::with_capacity(crowd.walkers.len());
+    seen.clear();
     for (i, w) in crowd.walkers.iter().enumerate() {
         if let Some((s, z)) = v.project([w.p[0], w.p[1], 0.0]) {
             if s[0] > -20.0
@@ -205,7 +206,7 @@ pub fn figures(
         }
     }
     seen.sort_by(|a, b| b.0.total_cmp(&a.0));
-    for (z, i, foot) in seen {
+    for &(z, i, foot) in seen.iter() {
         let w = &crowd.walkers[i];
         let yours = w.stage == Stage::Yours;
         let h = TALL * v.scale(z) * if yours { 1.25 } else { 1.0 };

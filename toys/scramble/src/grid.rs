@@ -12,6 +12,8 @@ pub struct Grid {
     start: Vec<u32>,
     order: Vec<u32>,
     of: Vec<u32>,
+    /// where each cell's next point goes while sorting (kept, not made anew each step)
+    next: Vec<u32>,
 }
 
 impl Grid {
@@ -26,6 +28,7 @@ impl Grid {
             start: vec![0; n * n + 1],
             order: Vec::new(),
             of: Vec::new(),
+            next: vec![0; n * n + 1],
         }
     }
 
@@ -52,9 +55,9 @@ impl Grid {
         }
         self.order.clear();
         self.order.resize(self.of.len(), 0);
-        let mut fill = self.start.clone();
+        self.next.copy_from_slice(&self.start);
         for (i, &c) in self.of.iter().enumerate() {
-            let k = &mut fill[c as usize];
+            let k = &mut self.next[c as usize];
             self.order[*k as usize] = i as u32;
             *k += 1;
         }

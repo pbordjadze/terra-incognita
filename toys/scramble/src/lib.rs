@@ -49,7 +49,10 @@ const OPEN_AT: f32 = 9.0;
 /// How many are already waiting at the kerbs when the run-ahead begins.
 const WAITING: usize = 420;
 /// Steps a slice of the run-ahead.
-const SLICE: usize = 12;
+const SLICE: usize = 6;
+/// The clocks are f32: past `REBASE` seconds they are all set back by half of it together (a power of
+/// two, so exactly), and they keep their precision however long the toy runs.
+const REBASE: f32 = 4096.0;
 /// A finger that moves this far (points) is a drag, not a tap.
 const DRAG_PT: f64 = 12.0;
 
@@ -64,6 +67,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
 "#;
 
 struct Finger {
+    /// the touch's own id: any other finger is let be
+    id: u64,
     down: [f64; 2],
     moved: bool,
 }
@@ -91,6 +96,8 @@ pub struct Scramble {
     scene: Option<Layer>,
     /// the depths of the buildings' faces, for what is drawn over the scene
     depth: Option<hidden::Depth>,
+    /// the walkers on screen this frame (kept from frame to frame)
+    seen: Vec<(f32, usize, site::V2)>,
 }
 
 impl Scramble {
@@ -100,6 +107,13 @@ impl Scramble {
 
     /// One step of everything.
     fn step(&mut self) {
+        if self.t > REBASE {
+            let by = REBASE * 0.5;
+            self.t -= by;
+            self.signal.shift(by);
+            self.crowd.shift(by);
+            self.cars.shift(by);
+        }
         self.t += DT;
         self.signal.step(self.t);
         self.crowd.step(&self.site, &self.signal, DT);
@@ -178,6 +192,7 @@ impl Toy for Scramble {
             paper: Backdrop::new(&ctx.gpu, "scramble paper", PAPER_WGSL),
             scene: None,
             depth: None,
+            seen: Vec::new(),
             site,
         };
         s.resized(ctx);
@@ -209,13 +224,18 @@ impl Toy for Scramble {
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         match e.phase {
             Touch::Down => {
-                self.finger = Some(Finger {
-                    down: [e.x, e.y],
-                    moved: false,
-                });
+                if self.finger.is_none() {
+                    self.finger = Some(Finger {
+                        id: e.id,
+                        down: [e.x, e.y],
+                        moved: false,
+                    });
+                }
             }
             Touch::Move => {
-                let Some(f) = &mut self.finger else { return };
+                let Some(f) = self.finger.as_mut().filter(|f| f.id == e.id) else {
+                    return;
+                };
                 if !f.moved && (e.x - f.down[0]).hypot(e.y - f.down[1]) > DRAG_PT {
                     f.moved = true;
                     let at = self.view.ground([f.down[0] as f32, f.down[1] as f32]);
@@ -228,7 +248,16 @@ impl Toy for Scramble {
                     self.crowd.lead(p);
                 }
             }
-            Touch::Up | Touch::Cancel => {
+            Touch::Cancel => {
+                if self.finger.as_ref().is_some_and(|f| f.id == e.id) {
+                    self.finger = None;
+                    self.crowd.release();
+                }
+            }
+            Touch::Up => {
+                if self.finger.as_ref().is_none_or(|f| f.id != e.id) {
+                    return;
+                }
                 let Some(f) = self.finger.take() else { return };
                 if f.moved {
                     self.crowd.release();
@@ -302,6 +331,7 @@ impl Toy for Scramble {
                 depth,
                 &self.crowd,
                 self.size_pt,
+                &mut self.seen,
             );
         }
         self.painter
