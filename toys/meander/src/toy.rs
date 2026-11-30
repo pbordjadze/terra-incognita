@@ -37,9 +37,6 @@ const COURSE_LIFE: f64 = 28.0; // an abandoned course silts and greens over in u
 
 /// The floodplain: the photograph, the deposits the river leaves, the old lakes.
 const WGSL: &str = include_str!("plain.wgsl");
-/// Years the river has run when the toy opens, and how many a slice of `warm` runs.
-const RUN_AHEAD: u32 = 60;
-const RUN_AHEAD_SLICE: u32 = 10;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -76,6 +73,7 @@ struct Ripple {
 }
 
 mod mask;
+mod warm;
 
 pub struct Meander {
     /// the film the floodplain is shown in, sand on a lightbox (`sand`)
@@ -296,7 +294,7 @@ impl Toy for Meander {
             epoch: 0.0,
             dep_tex,
             plain,
-            run_ahead: RUN_AHEAD,
+            run_ahead: warm::RUN_AHEAD,
             pipeline,
             mask: None,
             mask_painter: Painter::with_format(gpu, wgpu::TextureFormat::Rgba8Unorm),
@@ -330,25 +328,7 @@ impl Toy for Meander {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        if self.plain.texture().is_none() {
-            if let Err(e) = self.plain.step(&ctx.gpu) {
-                // (the picture is the toy's own, checked by its plans: a broken one is a broken build)
-                panic!("meander: plain.jpg: {e}");
-            }
-            return false;
-        }
-        // the river has been running a while when the toy opens: its bends are already growing
-        // (a few years a slice)
-        for _ in 0..RUN_AHEAD_SLICE.min(self.run_ahead) {
-            self.river.advance(1.0);
-            self.stamp();
-            self.run_ahead -= 1;
-        }
-        if self.run_ahead > 0 {
-            return false;
-        }
-        self.cuts_seen = self.river.cuts.len();
-        true
+        self.warm_some(ctx)
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {

@@ -111,6 +111,16 @@ pub struct Bird {
     pub size: f32,
 }
 
+/// A bird's nearest (their squared distances and indices, the first `found` of them), and what its rules
+/// asked of it: an acceleration, and its wander after.
+#[derive(Clone, Copy, Default)]
+struct Near {
+    nb: [(f32, u32); NEIGHBOURS],
+    found: usize,
+    acc: V3,
+    wander: V3,
+}
+
 #[derive(Clone)]
 pub struct Flock {
     pub birds: Vec<Bird>,
@@ -138,7 +148,8 @@ pub struct Flock {
     fill: Vec<u32>,
     keys: Vec<u32>,
     sorted: Vec<[f32; 4]>,
-    nbs: Vec<([(f32, u32); NEIGHBOURS], usize)>,
+    nbs: Vec<Near>,
+    noise: Vec<V3>,
     lo: V3,
     dims: [usize; 3],
     pub time: f64,
@@ -195,6 +206,7 @@ impl Flock {
             keys: Vec::new(),
             sorted: Vec::new(),
             nbs: Vec::new(),
+            noise: Vec::new(),
             lo: [0.0; 3],
             dims: [1; 3],
             time: 0.0,
@@ -343,17 +355,21 @@ impl Flock {
         (scale(c, k), scale(v, k))
     }
 
-    /// One step of `dt` seconds (keep it at a sixtieth or less).
-    /// Each bird's nearest, found on every core (the search only reads); on one core (a browser's
-    /// WebAssembly has no threads) in turn, with no thread spawned.
-    fn find_neighbours(&self, nbs: &mut [([(f32, u32); NEIGHBOURS], usize)]) {
+    /// Each bird's nearest and what its rules ask of it (its acceleration, and its wander after: `rules`),
+    /// for bird `i` with its share of the noise `noise[i]`; found on every core (both only read the
+    /// flock); on one core (a browser's WebAssembly has no threads) in turn, with no thread spawned.
+    fn neighbours_and_rules(&self, nbs: &mut [Near], noise: &[V3]) {
+        let one = |i: usize, e: &mut Near| {
+            e.found = self.nearest(i, &mut e.nb);
+            (e.acc, e.wander) = self.rules(i, &e.nb[..e.found], noise[i]);
+        };
         let threads = std::thread::available_parallelism()
             .map(|t| t.get())
             .unwrap_or(1)
             .clamp(1, 6);
         if threads == 1 {
             for (i, e) in nbs.iter_mut().enumerate() {
-                e.1 = self.nearest(i, &mut e.0);
+                one(i, e);
             }
             return;
         }
@@ -362,13 +378,14 @@ impl Flock {
             for (c, part) in nbs.chunks_mut(chunk).enumerate() {
                 sc.spawn(move || {
                     for (k, e) in part.iter_mut().enumerate() {
-                        e.1 = self.nearest(c * chunk + k, &mut e.0);
+                        one(c * chunk + k, e);
                     }
                 });
             }
         });
     }
 
+    /// One step of `dt` seconds (keep it at a sixtieth or less).
     pub fn step(&mut self, dt: f32) {
         self.time += dt as f64;
         // The flock's pull wanders over the reed bed: a slow figure (StarDisplay's roost is fixed; a
@@ -383,17 +400,22 @@ impl Flock {
         self.centre_now = self.centre().0;
         let n = self.birds.len();
         let you = self.you;
-        // The neighbours, found on every core (the search only reads), then the rules in turn.
+        // The neighbours and the rules, on every core (both only read the flock; the noise drawn first,
+        // bird by bird, as the rules once drew it in turn).
         let mut nbs = std::mem::take(&mut self.nbs);
-        nbs.resize(n, ([(0.0, 0); NEIGHBOURS], 0));
-        self.find_neighbours(&mut nbs);
+        nbs.resize(n, Near::default());
+        let mut noise = std::mem::take(&mut self.noise);
+        noise.clear();
+        noise.extend((0..n).map(|_| self.rng.gauss3()));
+        self.neighbours_and_rules(&mut nbs, &noise);
+        self.noise = noise;
         let mut lost: Vec<usize> = Vec::new();
-        for i in 0..n {
-            let (nb, found) = nbs[i];
-            if found < NEIGHBOURS {
+        for (i, e) in nbs.iter().enumerate() {
+            if e.found < NEIGHBOURS {
                 lost.push(i);
             }
-            self.acc[i] = self.rules(i, &nb[..found]);
+            self.acc[i] = e.acc;
+            self.birds[i].wander = e.wander;
         }
         self.nbs = nbs;
         // A bird with too few near it (one that slipped away, you) still heeds the seven nearest,
@@ -416,7 +438,8 @@ impl Flock {
                     nb[at] = (d2, j as u32);
                 }
             }
-            self.acc[i] = self.rules(i, &nb);
+            let g = self.rng.gauss3();
+            (self.acc[i], self.birds[i].wander) = self.rules(i, &nb, g);
         }
         // Agitation: now and then a patch of birds startles into a sharp banked turn (as at a
         // falcon's pass, or for no reason a watcher can see); alignment carries it through the
@@ -509,7 +532,9 @@ impl Flock {
         }
     }
 
-    fn rules(&mut self, i: usize, nb: &[(f32, u32)]) -> V3 {
+    /// What the rules ask of bird `i` (an acceleration) given its nearest `nb` and its share of the
+    /// noise `g`, and its wander after.
+    fn rules(&self, i: usize, nb: &[(f32, u32)], g: V3) -> (V3, V3) {
         let b = &self.birds[i];
         let p = b.pos;
         let v = b.vel;
@@ -577,10 +602,8 @@ impl Flock {
         }
         a[1] += W_ALT * (self.roost[1] - p[1]) * 3.0 - 0.5 * v[1];
         // A little randomness: a slowly wandering urge in every bird.
-        let g = self.rng.gauss3();
-        let b = &mut self.birds[i];
-        b.wander = addv(scale(b.wander, 0.97), scale(g, 0.03 * 4.0));
-        addv(a, scale(b.wander, NOISE))
+        let wander = addv(scale(b.wander, 0.97), scale(g, 0.03 * 4.0));
+        (addv(a, scale(wander, NOISE)), wander)
     }
 }
 
@@ -652,5 +675,28 @@ mod bench {
             found,
             ext
         );
+    }
+}
+
+/// A fingerprint of the flock after 500 steps, for proving a change keeps it bit for bit:
+/// `cargo test --release -p murmuration flock_fingerprint -- --ignored --nocapture`, before and after.
+#[cfg(test)]
+mod fingerprint {
+    #[test]
+    #[ignore] // a measuring tool, run by hand
+    fn flock_fingerprint() {
+        let mut f = super::Flock::new(6000, 0x5eed_2026);
+        let t = std::time::Instant::now();
+        for _ in 0..500 {
+            f.step(1.0 / 60.0);
+        }
+        eprintln!("step {:?}", t.elapsed() / 500);
+        let mut h: u64 = 0;
+        for b in &f.birds {
+            for k in 0..3 {
+                h = h.wrapping_mul(1_000_003).wrapping_add(b.pos[k].to_bits() as u64);
+            }
+        }
+        eprintln!("fingerprint {h:x}");
     }
 }
