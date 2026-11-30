@@ -177,39 +177,42 @@ impl Hill {
             self.show(f);
         }
         let (w, h) = (self.w, self.h);
-        // box counts of each colour within RANGE (separable sums on the torus)
+        // box counts of each colour within RANGE (separable sums on the torus: along each row, then
+        // down the columns, all of a row's columns at once; whole numbers, so the same in any order)
         let r = RANGE as usize;
         let mut row = vec![0u16; w * h];
         for c in 0..3u8 {
             let col = c + 1;
+            // a row of this colour's marks, wrapped `r` past each end, summed `2r + 1` at a time
+            let mut marks = vec![0u16; w + 2 * r];
             for y in 0..h {
-                let base = y * w;
-                let mut s: u16 = 0;
-                for dx in 0..=2 * r {
-                    let x = (dx + w - r) % w;
-                    s += (self.kind[base + x] == col) as u16;
+                let kind = &self.kind[y * w..][..w];
+                for (m, &k) in marks[r..r + w].iter_mut().zip(kind) {
+                    *m = (k == col) as u16;
                 }
-                for x in 0..w {
-                    row[base + x] = s;
-                    let out = (x + w - r) % w;
-                    let inn = (x + r + 1) % w;
-                    s -= (self.kind[base + out] == col) as u16;
-                    s += (self.kind[base + inn] == col) as u16;
+                for d in 0..r {
+                    marks[d] = marks[w + d];
+                    marks[r + w + d] = marks[r + d];
+                }
+                let out = &mut row[y * w..][..w];
+                for (x, o) in out.iter_mut().enumerate() {
+                    *o = marks[x..x + 2 * r + 1].iter().sum();
                 }
             }
             let cnt = &mut self.counts[c as usize];
-            for x in 0..w {
-                let mut s: u16 = 0;
-                for dy in 0..=2 * r {
-                    let y = (dy + h - r) % h;
-                    s += row[y * w + x];
+            let mut s = vec![0u16; w];
+            for dy in 0..=2 * r {
+                let y = (dy + h - r) % h;
+                for (s, v) in s.iter_mut().zip(&row[y * w..][..w]) {
+                    *s += v;
                 }
-                for y in 0..h {
-                    cnt[y * w + x] = s;
-                    let out = (y + h - r) % h;
-                    let inn = (y + r + 1) % h;
-                    s -= row[out * w + x];
-                    s += row[inn * w + x];
+            }
+            for y in 0..h {
+                cnt[y * w..][..w].copy_from_slice(&s);
+                let gone = &row[((y + h - r) % h) * w..][..w];
+                let come = &row[((y + r + 1) % h) * w..][..w];
+                for ((s, g), c) in s.iter_mut().zip(gone).zip(come) {
+                    *s = *s - g + c;
                 }
             }
         }
