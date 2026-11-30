@@ -24,12 +24,12 @@ pub const CONE_H: f32 = 2.3;
 pub const CONE_B: f32 = 2.25;
 pub const CRATER: f32 = 0.48;
 /// The little gryphon beside it: where, how high, how wide.
-pub const KID_X: f32 = 2.7;
-pub const KID_H: f32 = 0.8;
-pub const KID_B: f32 = 0.9;
+pub const KID_X: f32 = 1.4;
+pub const KID_H: f32 = 0.72;
+pub const KID_B: f32 = 0.6;
 /// The salse in front, on the plain: its middle and radius (m).
-pub const POOL_X: f32 = -1.75;
-pub const POOL_R: f32 = 0.85;
+pub const POOL_X: f32 = -1.08;
+pub const POOL_R: f32 = 0.62;
 
 /// Seconds a finger holds the cone before it erupts, and how long one runs.
 pub const ERUPT_HOLD: f32 = 3.2;
@@ -182,7 +182,7 @@ pub struct Mud {
 
 const MAX_SLUGS: usize = 90;
 const MAX_DROPS: usize = 260;
-const MAX_FLOWS: usize = 9;
+const MAX_FLOWS: usize = 14;
 /// The gas that comes up from below at rest (m³ a second), over the three vents.
 const FLUX: f32 = 0.011;
 
@@ -338,9 +338,9 @@ impl Mud {
         }
         let s = self.rand();
         let size = match (self.vents[i].kind, i) {
-            (Kind::Salse, _) => 0.13 + 0.08 * s,
-            (_, 0) => 0.17 + 0.1 * s,
-            _ => 0.09 + 0.04 * s,
+            (Kind::Salse, _) => 0.19 + 0.08 * s,
+            (_, 0) => 0.22 + 0.1 * s,
+            _ => 0.12 + 0.04 * s,
         };
         let size = if self.on[THICK] { size } else { size * 0.4 };
         self.vents[i].blow = self.vents[i].blow.max(size);

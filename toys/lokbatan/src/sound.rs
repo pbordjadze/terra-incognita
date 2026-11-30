@@ -122,7 +122,7 @@ struct Track {
     roll: f32,
     erupt_t: f32,
     /// The track: its band filters, the crackle's countdown, the sprocket's phase.
-    band: [f32; 4],
+    band: [f32; 5],
     crackle: f32,
     sprocket: f32,
     level: f32,
@@ -152,7 +152,7 @@ impl Track {
             surge: 1.0,
             roll: 0.0,
             erupt_t: 99.0,
-            band: [0.0; 4],
+            band: [0.0; 5],
             crackle: 0.3,
             sprocket: 0.0,
             level: 0.0,
@@ -339,28 +339,29 @@ impl Track {
         (self.roar[0] * 2.0 + self.roar[1] * 0.2 + crack) * self.flame * 0.12
     }
 
-    /// The optical track: clipped, narrowed, hissing, crackling, buzzing at the sprockets.
+    /// The optical track: clipped, hissing, crackling, buzzing at the sprockets, and all of it heard
+    /// through the reproducer's narrow band, which leaves nothing much above 4.5 kHz.
     fn track(&mut self, x: f32, dt: f32) -> f32 {
         // variable area clips flat when the light slit is overfilled
-        let x = x.clamp(-0.9, 0.9);
-        // a narrow band: the low end thin, nothing much above 5 kHz
-        let lp = 1.0 - (-dt * std::f32::consts::TAU * 4800.0).exp();
-        self.band[0] += lp * (x - self.band[0]);
-        self.band[1] += lp * (self.band[0] - self.band[1]);
-        let hp = 1.0 - (-dt * std::f32::consts::TAU * 110.0).exp();
-        self.band[2] += hp * (self.band[1] - self.band[2]);
-        let mut y = self.band[1] - self.band[2];
-        let hiss = self.rand() * 2.0 - 1.0;
-        self.band[3] += 0.3 * (hiss - self.band[3]);
-        y += 0.012 * self.band[3];
+        let mut y = x.clamp(-0.9, 0.9);
+        y += 0.03 * (self.rand() * 2.0 - 1.0);
         self.crackle -= dt;
         if self.crackle <= 0.0 {
             self.crackle = 0.15 + 0.8 * self.rand();
-            y += 0.12 * (self.rand() - 0.5);
+            y += 0.5 * (self.rand() - 0.5);
         }
         // four perforations a frame at 24 frames: 96 Hz
         self.sprocket = (self.sprocket + 96.0 * dt).fract();
-        y + 0.006 * (self.sprocket * std::f32::consts::TAU).sin().signum()
+        y += 0.008 * (self.sprocket * std::f32::consts::TAU).sin().signum();
+        // four poles down from 4.5 kHz (24 dB an octave), one up from 110 Hz
+        let lp = 1.0 - (-dt * std::f32::consts::TAU * 4500.0).exp();
+        for k in 0..4 {
+            let prev = if k == 0 { y } else { self.band[k - 1] };
+            self.band[k] += lp * (prev - self.band[k]);
+        }
+        let hp = 1.0 - (-dt * std::f32::consts::TAU * 110.0).exp();
+        self.band[4] += hp * (self.band[3] - self.band[4]);
+        self.band[3] - self.band[4]
     }
 }
 

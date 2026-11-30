@@ -75,7 +75,7 @@ impl Lokbatan {
         let on_kid = (q[0] - kid[0]).abs() < mud::KID_B * at.ppm * 0.7
             && q[1] > kid[1] - 0.5 * at.ppm
             && q[1] < kid_foot[1] + 0.2 * at.ppm;
-        if on_kid && q[0] > at.cx + mud::CONE_B * at.ppm * 0.62 {
+        if on_kid {
             return 1;
         }
         // the cone, the sky over it, the section under it: the big crater
@@ -226,7 +226,8 @@ impl Toy for Lokbatan {
             self.camera.load(&ctx.gpu, &self.stand);
             self.laid = Some(d);
         }
-        self.camera.expose(&ctx.gpu, target, d, self.steady);
+        let fire = self.mud.eruption.as_ref().map_or(0.0, |e| e.flame());
+        self.camera.expose(&ctx.gpu, target, d, self.steady, fire);
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {

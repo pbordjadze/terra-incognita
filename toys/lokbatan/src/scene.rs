@@ -31,8 +31,8 @@ const FORE: f32 = 0.33;
 impl Layout {
     pub fn of(w: f32, h: f32, ppp: f32) -> Layout {
         let s = w.min(h * 0.56);
-        let ppm = s / 5.5;
-        let base = h * 0.6;
+        let ppm = s / 3.9;
+        let base = h * 0.64;
         Layout {
             w,
             h,
@@ -104,12 +104,13 @@ impl Shot<'_> {
             self.plain(st);
             crate::section::ground(self, st);
         });
-        self.kid(st);
-        self.flows_on(st, true);
-        self.vent_mud(st, 1);
         self.cone(st);
         self.flows_on(st, false);
         self.crater(st);
+        // the little gryphon stands out in front of the big one's right flank
+        self.kid(st);
+        self.flows_on(st, true);
+        self.vent_mud(st, 1);
         self.spots(st);
         self.pool(st);
         self.section(st);
@@ -131,8 +132,8 @@ impl Shot<'_> {
             let kf = k as f32;
             let x = (0.15 + 0.38 * kf + 0.004 * step * (1.0 + 0.4 * kf)).fract() * (at.w * 1.4)
                 - 0.2 * at.w;
-            let y = at.horizon - at.ppm * (2.6 + 1.3 * kf);
-            let r = at.ppm * (0.9 + 0.25 * kf);
+            let y = at.horizon * (0.6 - 0.21 * kf);
+            let r = at.ppm * (0.7 + 0.2 * kf);
             let mut out = Vec::with_capacity(40);
             for i in 0..36 {
                 let a = PI + PI * i as f32 / 35.0;
@@ -179,7 +180,7 @@ impl Shot<'_> {
             let x = u * at.w;
             let rise = (1.0 - ((u - 0.33) / 0.42).powi(2)).max(0.0);
             let foot = at.horizon - at.ppm * (0.2 + 0.85 * rise) + 2.0 * at.ppp;
-            self.derrick(st, [x, foot], tall * at.ppm * 1.05, k as f32);
+            self.derrick(st, [x, foot], tall * at.ppm * 0.85, k as f32);
         }
     }
 
@@ -293,7 +294,7 @@ impl Shot<'_> {
             &o,
             at.px(mud::KID_X, 0.0, 0.0),
             0.0,
-            Look::inked(tone::CONE + 0.05, Ink::Cracks, 0.38, 61.0),
+            Look::inked(tone::CONE - 0.08, Ink::Cracks, 0.5, 61.0),
         );
     }
 
@@ -367,7 +368,7 @@ impl Shot<'_> {
                 let a = PI
                     + PI * (k as f32 + 0.5) / threads as f32
                     + 0.2 * (hash(b.seed, k as f32) - 0.5);
-                let w = (1.1 + 1.6 * hash(b.seed + 1.0, k as f32)) * at.ppp;
+                let w = (2.0 + 2.4 * hash(b.seed + 1.0, k as f32)) * at.ppp;
                 let (p, q) = match phase {
                     0 => {
                         // the skin still round, torn into strips between its holes

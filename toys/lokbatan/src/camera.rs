@@ -149,8 +149,8 @@ impl Camera {
     }
 
     /// Exposure `d`: the stand shot and printed, then shown on `out`. `steady` stills the weave and the
-    /// flicker (Reduce Motion).
-    pub fn expose(&mut self, gpu: &Gpu, out: &wgpu::TextureView, d: i64, steady: bool) {
+    /// flicker (Reduce Motion); `fire` (0..1) is how far the cameraman stopped down for a flame.
+    pub fn expose(&mut self, gpu: &Gpu, out: &wgpu::TextureView, d: i64, steady: bool, fire: f32) {
         let size = [self.size[0] as f32, self.size[1] as f32];
         gpu.queue.write_buffer(
             &self.ubuf,
@@ -184,29 +184,37 @@ impl Camera {
             }
         }
         self.film
-            .read(gpu, &mut enc, d, gate(d, self.ppp, size, steady));
+            .read(gpu, &mut enc, d, gate(d, self.ppp, size, steady, fire));
         self.film.film(&mut enc, out);
         gpu.queue.submit([enc.finish()]);
     }
 }
 
-/// What the gate and the lamps did to exposure `d`: the weave (px), the flicker, a scratch's place.
-fn gate(d: i64, ppp: f32, size: [f32; 2], steady: bool) -> [f32; 4] {
-    if steady {
-        return [0.0, 0.0, 0.0, -1.0];
-    }
+/// What the gate and the lamps did to exposure `d`: the weave (px), the flicker and the stop (packed in
+/// one: the stop in fortieths as the whole part, the flicker plus a half as the fraction), a scratch's
+/// place.
+fn gate(d: i64, ppp: f32, size: [f32; 2], steady: bool, fire: f32) -> [f32; 4] {
     let f = d as f32;
+    let flare = if steady {
+        1.0
+    } else {
+        0.8 + 0.4 * hash(f, 6.0)
+    };
+    let stop = (fire.clamp(0.0, 1.0) * flare * 40.0).round().min(40.0);
+    if steady {
+        return [0.0, 0.0, stop + 0.5, -1.0];
+    }
     let weave = [
         (hash(f, 1.0) - 0.5) * 0.9 * ppp + 0.5 * ppp * (f * 0.21).sin(),
         (hash(f, 2.0) - 0.5) * 1.2 * ppp,
     ];
-    let flicker = (hash(f, 3.0) - 0.5) * 0.06;
+    let flicker = (hash(f, 3.0) - 0.5) * 0.1;
     // a scratch runs for a stretch of a few seconds now and then, drifting
     let run = (d / 96) as f32;
-    let scratch = if hash(run, 4.0) < 0.15 {
+    let scratch = if hash(run, 4.0) < 0.4 {
         size[0] * (0.1 + 0.8 * hash(run, 5.0)) + (f * 0.3).sin() * 2.0 * ppp
     } else {
         -1.0
     };
-    [weave[0], weave[1], flicker, scratch]
+    [weave[0], weave[1], stop + flicker + 0.5, scratch]
 }

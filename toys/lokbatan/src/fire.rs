@@ -3,7 +3,7 @@
 //! smoke as torn grey paper billows pushed up and away a step at a time. The column runs off the top
 //! of the frame: at Lökbatan it has stood 300 to 500 m (2001; 350 m in 1977).
 
-use crate::cut::{hash, Ink, Look, Stand};
+use crate::cut::{ellipse, hash, Ink, Look, Stand};
 use crate::mud;
 use crate::scene::Shot;
 use std::f32::consts::PI;
@@ -42,8 +42,9 @@ pub fn flame(s: &Shot, st: &mut Stand) {
             Look::inked(0.24 + 0.1 * u, Ink::Lines, 0.3, 530.0 + kf),
         );
     }
+    halo(st, foot, tall, half, f);
     // three cut layers: the flame's dusky edge, its body, its white heart; each a few tongues
-    let layers = [(1.0, 0.62, 3usize), (0.72, 0.86, 3), (0.38, 0.99, 2)];
+    let layers = [(1.0, 0.62, 3usize), (0.72, 0.9, 3), (0.38, 1.0, 2)];
     for (layer, &(wide, tone, tongues)) in layers.iter().enumerate() {
         for t in 0..tongues {
             let tf = t as f32;
@@ -64,6 +65,23 @@ pub fn flame(s: &Shot, st: &mut Stand) {
             };
             st.piece(&out, foot, 0.0, look);
         }
+    }
+}
+
+/// The flame's light on everything round it: sheets of white tracing paper, each a little smaller,
+/// laid one over the next, the way a stand did a glow before there were filters for it.
+fn halo(st: &mut Stand, foot: [f32; 2], tall: f32, half: f32, f: f32) {
+    let c = [foot[0], foot[1] - tall * 0.42];
+    for k in 0..9 {
+        let u = 1.0 - k as f32 / 9.0;
+        let r = [half * (1.6 + 2.4 * u), tall * (0.42 + 0.3 * u)];
+        st.flat(
+            &ellipse(c, r, 28, 0.08),
+            c,
+            0.0,
+            Look::plain(1.0, 560.0 + k as f32),
+            0.09 * f,
+        );
     }
 }
 
@@ -98,8 +116,12 @@ fn smoke(s: &Shot, st: &mut Stand, f: f32, age: f32) {
     let fade = (1.0 - (age - mud::ERUPT_LEN + 3.0).max(0.0) / 4.0).clamp(0.0, 1.0);
     for k in 0..n {
         let kf = k as f32;
-        // each billow leaves the crater in turn and rises for a few seconds
-        let life = ((age * 0.55 + kf / n as f32) % 1.0) * 1.0;
+        // each billow leaves the crater in turn, the first as the fire starts, and rises for a few seconds
+        let born = (age - 0.5) * 0.55 - kf / n as f32;
+        if born < 0.0 {
+            continue;
+        }
+        let life = born % 1.0;
         let rise = life * (foot[1] + 0.1 * at.h);
         let drift = life * life * at.w * 0.45 * (0.6 + 0.5 * hash(kf, 1.0));
         let c = [
