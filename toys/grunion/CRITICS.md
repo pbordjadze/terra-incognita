@@ -63,3 +63,19 @@ core and fine fading rays. The hollows are soft scuffs. Left open: the breaker, 
 plum (the sheet keeps to Kentridge's two pastels).
 
 **Conductor:** the coordinator granted one extra round for the knot only: round 4.
+
+## Round 4 (knot only) · 2026-11-30 ET · 64b579af · fresh critic (coordinator-run)
+
+| First | Weakest | Change | Couldn't judge | Ship |
+| --- | --- | --- | --- | --- |
+| Striped fish now clearly fish; at phone size nothing reads crude; soft scuffs; soft glints in the rows shot | The female still a narrow, round-topped, parallel-sided upright in a shadow; in the new-moon rows a lone upright with one pale shaft off its base still carries round 1's reading in close-up; the full-moon glints hard stamped stars | Her head a short pointed wedge tipped well off vertical, a big low eye, in a pale-rimmed crater wider than she is | Motion; sound; tap feel | No |
+
+**Maker:** taken, with the coordinator's rule (no vertical, parallel-sided, round-tipped shape at any zoom).
+Her head is a wedge wider at the sand than it is tall, tapering to a sharp snout leaning 35 to 50 degrees
+to one side, with a big dark eye ringed in silver set low, a dark back edge, a silver gill arc and a
+mouth line, sitting in a crater of churned sand with a broken paler rim. She is drawn over her males, who
+lie along the crater's rim, pressed round her, never a single shaft off her base; when she is done they
+turn for the sea and wriggle back down the sand instead of lying in a heap. Every glint is a faint halo,
+a soft core and four rays of their own lengths fading out, turned a little each time.
+
+**Conductor:** the coordinator's last check, round 5 (knot only).

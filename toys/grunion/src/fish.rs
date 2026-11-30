@@ -101,6 +101,11 @@ fn flipping(f: &mut Fish, covered: bool, flow: f32, dt: f32, males_on: bool) {
         f.x += f.heading.sin() * 0.25 * dt;
         f.up += -f.heading.cos() * 0.12 * dt;
     }
+    // a spent fish wriggles down the sand toward the water, not waiting for it
+    if f.spent && !covered {
+        f.up -= f.heading.cos() * 0.16 * dt;
+        f.x += f.heading.sin() * 0.1 * dt;
+    }
     // the wave that landed it drains away below it; the next one to reach it takes it back
     if covered && f.t > 2.0 {
         f.state = State::Riding;
@@ -244,9 +249,11 @@ impl School {
             }
             State::Curled => {
                 if f.t > DRILL_S + LAY_S + 0.5 {
+                    // done: he turns for the sea and wriggles back down toward the water
                     f.state = State::Flipping;
                     f.spent = true;
                     f.t = 0.0;
+                    f.heading = (f.x * 37.0).sin() * 0.6;
                 }
             }
             State::Gone => {}

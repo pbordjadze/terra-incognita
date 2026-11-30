@@ -153,98 +153,91 @@ impl Hand<'_> {
             .disc(e, (w * 0.22).max(0.5), 0.5, [0.97, 0.0, 0.0, 0.9]);
     }
 
-    /// A female drilled in tail first and buried to her pectoral fins: only her head shows above a collar
-    /// of churned wet sand, short and pointed, grey with her back darker, a silver gill, her eye and mouth.
+    /// A female drilled in tail first and buried to her pectoral fins: only her head shows, a short wedge
+    /// wide at the sand and tapering to a sharp snout tipped well over to one side, a big dark eye set low,
+    /// in a pale-rimmed crater of churned wet sand wider than she is.
     fn upright(&mut self, f: &Fish) {
-        let sink = match f.state {
-            State::Drilling => 0.3 + (f.t / 2.6).min(1.0) * 0.45,
-            _ => 0.75,
+        let rise = match f.state {
+            State::Drilling => 1.0 - (f.t / 2.6).min(1.0) * 0.55,
+            _ => 0.45,
         };
-        let shown = LEN * (1.0 - sink);
         let drilling = f.state == State::Drilling;
         let sway =
-            (f.phase * if drilling { 2.0 } else { 0.4 }).sin() * if drilling { 0.15 } else { 0.04 };
-        let (Some(base), Some(top)) = (self.at(f.x, f.up, 0.0), self.at(f.x, f.up, shown)) else {
+            (f.phase * if drilling { 2.0 } else { 0.4 }).sin() * if drilling { 0.12 } else { 0.03 };
+        let Some(base) = self.at(f.x, f.up, 0.0) else {
             return;
         };
         let seed = f.x * 17.0 + f.round[1] * 3.0 + 0.5;
-        // she leans, each her own way
-        let lean = f.heading.sin() * 0.25 + sway;
-        let (ls, lc) = lean.sin_cos();
-        let v = [top[0] - base[0], top[1] - base[1]];
-        let dir = [v[0] * lc - v[1] * ls, v[0] * ls + v[1] * lc];
-        let l = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-3);
-        let side = [-dir[1] / l, dir[0] / l];
-        let jit = self.wobble(seed, 7) * 0.4;
-        let at = |t: f32, o: f32| {
-            [
-                base[0] + dir[0] * t + side[0] * o + jit,
-                base[1] + dir[1] * t + side[1] * o,
-            ]
-        };
         let m = self.px_m(f.up);
-        let w = m * LEN * 0.1;
-        let soft = (w * 0.35).max(0.9);
-        // the collar of churned wet sand round her: a dark smudge, its near lip lighter
-        let cs = m * 0.045;
-        self.p.line(
-            [base[0] - cs, base[1]],
-            [base[0] + cs, base[1]],
-            cs * 0.35,
-            cs * 0.5,
-            [0.8, 0.0, 0.0, 0.7],
-        );
-        // her head: broad at the sand, pointed at the snout, a soft contour then her grey
-        const HEAD: [(f32, f32); 4] = [(0.0, 1.0), (0.45, 0.85), (0.78, 0.5), (1.0, 0.12)];
-        for (tone, grow) in [(0.85, 0.22), (0.45, 0.0)] {
-            for k in 0..3 {
-                let (t0, r0) = HEAD[k];
-                let (t1, r1) = HEAD[k + 1];
-                let r = w * (r0 + r1) * 0.5 + (w * grow).max(if grow > 0.0 { 0.5 } else { 0.0 });
-                self.p.line(
-                    at(t0, 0.0),
-                    at(t1, 0.0),
-                    r.max(0.6),
-                    soft,
-                    [tone, 0.0, 0.0, 0.9],
-                );
+        // the crater: churned sand, darker inside, its rim kicked up pale
+        let cr = m * 0.06;
+        use std::f32::consts::FRAC_PI_6;
+        let ring = |a: f32| [base[0] + a.cos() * cr, base[1] + a.sin() * cr * 0.38];
+        self.p.disc(base, cr * 0.6, cr * 0.5, [0.8, 0.0, 0.0, 0.55]);
+        // the rim: a broken arc of paler sand thrown up round the crater, heaviest on the near side
+        for k in 0..12 {
+            if (self.wobble(seed, k + 20) > 0.55) || k % 6 == 5 {
+                continue;
+            }
+            let (a0, a1) = (k as f32 * FRAC_PI_6, (k + 1) as f32 * FRAC_PI_6);
+            let near = 0.5 + 0.5 * a0.sin().max(0.0);
+            let rim = 0.5 - 0.18 * near + 0.08 * self.wobble(seed, k).abs();
+            self.p.line(
+                ring(a0),
+                ring(a1),
+                (cr * 0.06 * near).max(0.5),
+                (cr * 0.1).max(0.8),
+                [rim, 0.0, 0.0, 0.6],
+            );
+        }
+        // her head: a wedge leaning well over (35 to 50 degrees), its base on the sand wider than it is tall
+        let side = if (seed * 7.3).sin() > 0.0 { 1.0 } else { -1.0 };
+        let lean = side * (0.62 + 0.2 * self.wobble(seed, 5).abs()) + sway;
+        let h = m * LEN * 0.6 * rise;
+        let tip = [base[0] + lean.sin() * h, base[1] - lean.cos() * h];
+        let half = m * LEN * 0.15;
+        let bl = [base[0] - half, base[1] + half * 0.12];
+        let br = [base[0] + half, base[1] - half * 0.12];
+        let soft = (half * 0.15).max(0.8);
+        // a soft charcoal contour, then her grey filled in from the sand to the snout
+        for (tone, grow) in [(0.85, 0.12), (0.45, 0.0)] {
+            for k in 0..=8 {
+                let u = k as f32 / 8.0;
+                let at_base = [bl[0] + (br[0] - bl[0]) * u, bl[1] + (br[1] - bl[1]) * u];
+                let r = (half * (0.16 + grow)).max(0.6);
+                self.p.line(at_base, tip, r, soft, [tone, 0.0, 0.0, 0.92]);
             }
         }
-        // her back, pressed darker along one side
-        let back = if (seed * 7.3).sin() > 0.0 { 1.0 } else { -1.0 };
+        let lerp =
+            |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        // her back, pressed darker along the upper edge of the wedge
+        let (hi, lo) = if side > 0.0 { (bl, br) } else { (br, bl) };
         self.p.line(
-            at(0.05, w * 0.55 * back),
-            at(0.8, w * 0.3 * back),
-            (w * 0.28).max(0.5),
-            soft * 0.6,
-            [0.85, 0.0, 0.0, 0.85],
+            lerp(hi, tip, 0.05),
+            lerp(hi, tip, 0.85),
+            (half * 0.16).max(0.6),
+            soft,
+            [0.9, 0.0, 0.0, 0.9],
         );
-        // the silver of her gill cover, rubbed out in an arc across her head
+        // the silver gill cover, rubbed out in an arc behind the eye
         self.p.line(
-            at(0.25, -w * 0.7 * back),
-            at(0.42, w * 0.25 * back),
-            (w * 0.18).max(0.5),
-            soft * 0.6,
+            lerp(lo, hi, 0.15),
+            lerp(lerp(lo, hi, 0.55), tip, 0.35),
+            (half * 0.1).max(0.5),
+            soft,
             [0.1, 0.0, 0.0, 0.9],
         );
-        self.p.line(
-            at(0.05, -w * 0.55 * back),
-            at(0.25, -w * 0.6 * back),
-            (w * 0.22).max(0.5),
-            soft,
-            [0.15, 0.0, 0.0, 0.8],
-        );
-        // her eye: a rubbed-out ring round a dark pupil
-        let e = at(0.6, -w * 0.12 * back);
+        // the eye: big, dark, ringed in silver, set low near the sand
+        let e = lerp(lerp(bl, br, 0.5), tip, 0.4);
         self.p
-            .disc(e, (w * 0.26).max(0.8), 0.6, [0.12, 0.0, 0.0, 1.0]);
+            .disc(e, (half * 0.36).max(1.0), 0.7, [0.1, 0.0, 0.0, 1.0]);
         self.p
-            .disc(e, (w * 0.13).max(0.5), 0.5, [0.97, 0.0, 0.0, 1.0]);
-        // her mouth: a notch at the snout
+            .disc(e, (half * 0.22).max(0.7), 0.6, [0.97, 0.0, 0.0, 1.0]);
+        // the mouth: a short line back from the snout
         self.p.line(
-            at(0.9, 0.0),
-            at(0.84, -w * 0.4 * back),
-            (w * 0.08).max(0.4),
+            lerp(tip, lerp(bl, br, 0.5), 0.03),
+            lerp(tip, lo, 0.25),
+            (half * 0.05).max(0.4),
             0.6,
             [0.95, 0.0, 0.0, 0.9],
         );
@@ -258,12 +251,13 @@ impl Hand<'_> {
         let wr = (f.phase * 0.8).sin() * 0.05;
         // which way his body sweeps, his own
         let turn = if f.heading.cos() > 0.0 { 1.0 } else { -1.0 };
-        let snout = [cx + a0.cos() * 0.022, cu + a0.sin() * 0.022 * 0.8];
+        // his snout at the crater's rim, his body lying off along it, pressed round her
+        let snout = [cx + a0.cos() * 0.04, cu + a0.sin() * 0.04 * 0.8];
         let mut spine = [[0.0f32; 2]; 7];
         for (k, q) in spine.iter_mut().enumerate() {
             // tail (k = 0) out on the sand to snout (6) at her side
             let t = 1.0 - k as f32 / 6.0;
-            let a = a0 + turn * (0.35 * t + wr);
+            let a = a0 + turn * (0.95 + 0.25 * t + wr);
             let Some(p) = self.at(
                 snout[0] + a.cos() * LEN * 0.95 * t,
                 snout[1] + a.sin() * LEN * 0.95 * t * 0.8,
@@ -298,10 +292,16 @@ impl Hand<'_> {
         }
         for f in &s.fish {
             match f.state {
-                State::Drilling | State::Laying => self.upright(f),
+                // she is drawn after, over the males against her
+                State::Drilling | State::Laying => {}
                 State::Curled => self.curled(f),
                 State::Gone => {}
                 _ => self.lying(f, beach.covered(f.x, f.up)),
+            }
+        }
+        for f in &s.fish {
+            if matches!(f.state, State::Drilling | State::Laying) {
+                self.upright(f);
             }
         }
         for sp in &s.specks {
@@ -335,20 +335,28 @@ impl Hand<'_> {
             let fade = (1.0 - (age - 0.3).max(0.0) / 0.6).max(0.0);
             let m = self.px_m(sp[1]) * 0.024 * grow;
             let c = [0.02, 0.0, 0.95, fade];
-            // Paint by Moonlight's sparkle, as a glint of moonlight on wet scales: a soft bright core and
-            // four fine rays fading out from it
-            self.p.disc(b, m * 0.22, m * 0.25, c);
-            for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.3), (0.0, -1.3)] {
-                let tip = [b[0] + dx * m, b[1] + dy * m];
-                let half = [b[0] + dx * m * 0.4, b[1] + dy * m * 0.4];
-                self.p.line(b, half, (m * 0.06).max(0.5), m * 0.05, c);
-                self.p.line(
-                    half,
-                    tip,
-                    (m * 0.025).max(0.4),
-                    m * 0.04,
-                    [c[0], c[1], c[2], c[3] * 0.6],
-                );
+            // Paint by Moonlight's sparkle, as a glint of moonlight on wet scales: a faint halo, a soft bright
+            // core, and four fine rays of their own lengths, fading out from it; never the same twice
+            let tw = 0.75 + 0.25 * self.wobble(sp[0] * 13.0, 1);
+            self.p
+                .disc(b, m * 0.5, m * 0.5, [c[0], c[1], c[2], c[3] * 0.25]);
+            self.p.disc(b, m * 0.18, (m * 0.2).max(1.0), c);
+            let rot = 0.2 * self.wobble(sp[1] * 11.0, 2);
+            for (j, (dx, dy)) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.25), (0.0, -1.25)]
+                .into_iter()
+                .enumerate()
+            {
+                let len = m * tw * (0.75 + 0.35 * self.wobble(sp[0] * 7.0, j + 3).abs());
+                let (dx, dy) = (dx - dy * rot, dy + dx * rot);
+                for seg in 0..3 {
+                    let (t0, t1) = (seg as f32 / 3.0, (seg + 1) as f32 / 3.0);
+                    let p0 = [b[0] + dx * len * t0, b[1] + dy * len * t0];
+                    let p1 = [b[0] + dx * len * t1, b[1] + dy * len * t1];
+                    let r = (m * 0.05 * (1.0 - t0 * 0.7)).max(0.4);
+                    let a = c[3] * (1.0 - t0) * (1.0 - t0);
+                    self.p
+                        .line(p0, p1, r, (m * 0.04).max(0.8), [c[0], c[1], c[2], a]);
+                }
             }
         }
     }
