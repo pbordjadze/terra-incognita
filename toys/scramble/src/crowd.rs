@@ -494,7 +494,9 @@ impl Crowd {
             let was = w.stage;
             // later, no one heeding the lights starts a crossing they could not finish before it ends
             let (s, e) = site.ends(w.way);
-            let go = !heed || fresh || (walk && SLACK * (len(sub(e, w.p)).max(len(sub(e, s)))) / w.v0 < left);
+            let go = !heed
+                || fresh
+                || (walk && SLACK * (len(sub(e, w.p)).max(len(sub(e, s)))) / w.v0 < left);
             advance(w, site, go);
             if over && heed && w.stage == Stage::Cross && (w.leg == 0 || near_side(w, s, e)) {
                 w.stage = Stage::Wait;

@@ -179,7 +179,9 @@ impl Cars {
     fn box_busy(&self, way: usize) -> bool {
         self.cars.iter().any(|c| {
             let stop = self.ways[c.way].3;
-            c.way / 2 != way / 2 && c.s + LONG * 0.5 >= stop + 0.5 && c.s - LONG * 0.5 < self.past[c.way]
+            c.way / 2 != way / 2
+                && c.s + LONG * 0.5 >= stop + 0.5
+                && c.s - LONG * 0.5 < self.past[c.way]
         })
     }
 
