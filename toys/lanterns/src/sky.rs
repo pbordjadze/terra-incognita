@@ -242,8 +242,9 @@ impl Lantern {
                 self.vel = [0.0; 3];
                 if pull > 0.02 * self.mass() * G {
                     self.pulling += dt;
-                    // the crowd lets go once it pulls (a finger lets go when it lifts)
-                    if !by_finger && self.pulling > self.patience {
+                    // the crowd lets go once it pulls (a finger lets go when it lifts); a weightless lantern
+                    // slips out of any hands at once
+                    if (!by_finger && self.pulling > self.patience) || !on[WEIGHT] {
                         self.stage = Stage::Free;
                     }
                 } else {

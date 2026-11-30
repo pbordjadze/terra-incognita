@@ -89,7 +89,7 @@ impl Lanterns {
             ],
             s: [0.0, 0.0, 0.85 * breath(1.0), 0.9],
             x: [1.0, 1.0, 0.004, 0.0],
-            lamp: [LAMP[0], LAMP[1], LAMP[2], 0.016],
+            lamp: [LAMP[0], LAMP[1], LAMP[2], 0.0],
         };
         u.furo[2] = self.far(w, h, sw, sh);
         let aspect = CELL[0] as f32 / CELL[1] as f32;
@@ -114,7 +114,7 @@ impl Lanterns {
                     f.defocus,
                 ],
                 x: [0.0, PANES as f32, 0.014, 0.0],
-                lamp: [LAMP[0], LAMP[1], LAMP[2], 0.030],
+                lamp: [LAMP[0], LAMP[1], LAMP[2], 0.0],
             };
             n += 1;
         }
@@ -150,7 +150,7 @@ impl Lanterns {
             ],
             s: [cycle * (panes - 1.0), lid, 0.6, 0.7],
             x: [1.0, panes, 0.004, 1.0],
-            lamp: [LAMP[0], LAMP[1], LAMP[2], 0.010],
+            lamp: [LAMP[0], LAMP[1], LAMP[2], 0.0],
         }
     }
 }
@@ -187,11 +187,11 @@ impl Toy for Lanterns {
             decode(&bytes, ch).ok()
         };
         if b.lanterns.is_none() {
-            b.lanterns = read("lanterns.jpg", 4);
+            b.lanterns = read("lanterns.png", 4);
             return false;
         }
         if b.scenery.is_none() {
-            b.scenery = read("scenery.jpg", 4);
+            b.scenery = read("scenery.png", 4);
             return false;
         }
         if b.washi.is_none() {

@@ -153,7 +153,7 @@ impl Furo {
         let Some(l) = &self.lantern else { return };
         let (dt, size, t) = (now.dt, now.size, now.t);
         let (c, pane_h) = aim(self.phase, l, size, t);
-        if self.finger.is_some() && !self.pulled && l.pull(true) > 0.0 {
+        if self.finger.is_some() && !self.pulled && l.pull(now.on[sky::WEIGHT]) > 0.0 {
             self.pulled = true;
             cues.push(Cue::Pulls {
                 pan: pan_of(c[0], size),
@@ -376,7 +376,8 @@ impl Troupe {
         if let Some(f) = self.furo.iter_mut().find(|f| f.finger == Some(id)) {
             f.finger = None;
             if let Some(l) = &mut f.lantern {
-                let rising = l.pull(true) > 0.0;
+                let held = matches!(l.stage, Stage::Held { .. });
+                let rising = !held || l.pull(self.on[sky::WEIGHT]) > 0.0;
                 l.let_go();
                 cue = Some((f.at[0], rising));
             }
@@ -429,7 +430,7 @@ impl Troupe {
                 } else {
                     gap.signum()
                 };
-                let edge = (HALF_BEARING * 0.92).tan() * l.pos[1];
+                let edge = (HALF_BEARING * 0.74).tan() * l.pos[1];
                 l.pos[0] = (l.pos[0] + side * 2.2 * dt).clamp(-edge, edge);
             }
         }

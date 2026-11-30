@@ -22,8 +22,9 @@ fn spread(uv: vec2<f32>, dir: vec2<f32>) -> vec4<f32> {
   let px = dir / vec2<f32>(textureDimensions(small));
   var c = vec3<f32>(0.0);
   var wsum = 0.0;
-  for (var k = -6; k <= 6; k++) {
-    let x = f32(k) * 1.5;
+  // out to three deviations: a gaussian cut short is a box, and its edge shows round every bright figure
+  for (var k = -7; k <= 7; k++) {
+    let x = f32(k) * 2.2;
     let w = exp(-x * x / (2.0 * 5.0 * 5.0));
     c += textureSampleLevel(small, clamp_s, uv + px * x, 0.0).rgb * w;
     wsum += w;
@@ -49,7 +50,7 @@ fn spread(uv: vec2<f32>, dir: vec2<f32>) -> vec4<f32> {
   let wob = 0.004 * sin(fc.yx / sheet * 9.0 + vec2<f32>(1.3, 4.1));
   let dd = abs(fract(sp + wob) - 0.5);
   let lap = smoothstep(0.489, 0.497, max(dd.x, dd.y * 1.0));
-  let paper = (0.80 + 0.42 * (fib - 0.5) + 0.25 * (fib2 - 0.5)) * (1.0 - 0.42 * lap);
+  let paper = (0.80 + 0.42 * (fib - 0.5) + 0.25 * (fib2 - 0.5)) * (1.0 - 0.10 * lap);
   // the dark hall's stray light on the screen, so the paper is just there even where nothing is thrown
   let room = vec3<f32>(0.010, 0.0075, 0.0055) * (0.6 + 0.9 * fib);
   var c = lit * paper + glow * 0.42 * (0.85 + 0.3 * fib) + room;

@@ -122,8 +122,7 @@ Fetched November 30, 2026; nothing of either original is bundled.
 
 - The sizes on the screen: a lantern's figure shrinks as distance^-0.7 (a performer's judgement, kinder than a
   lens's 1/distance, so a lantern stays a lantern, not a dot, until it is put out).
-- The screen as pasted sheets of Mino paper whose overlaps hold back a little more light, and each gate's faint
-  glow round its figure (the black ground passing a trace of the lamp).
+- The screen as pasted sheets of Mino paper whose overlaps hold back a little more light (faintly).
 - The far lanterns' long pulled slide (the mechanism is Willis's "pushing/pulling"; a strip of far lanterns is
   ours), the half-resolution light, the glow's width, the oil lamp's colour.
 - The heat transfer: paper loses 6 W/m² K in still air plus 3 a m/s of air past it; 70% of the flame's heat

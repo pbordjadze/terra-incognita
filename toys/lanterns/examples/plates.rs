@@ -1,19 +1,16 @@
 //! Paints the show's glass plates (slides.rs, valley.rs) and keeps them as the toy's data, as a troupe kept its
 //! slides in a box: `cargo run --release -p lanterns --example plates [-- <out-dir>]` (default
-//! toys/lanterns/data). Each plate is its transmission, sRGB-encoded: `lanterns.jpg` (five slides of five
-//! panes, a row a slide), `scenery.jpg` (the valley, the moon beside it at its top right), `washi.png`
+//! toys/lanterns/data). Each plate is its transmission, sRGB-encoded: `lanterns.png` (six slides of five
+//! panes, a row a slide), `scenery.png` (the valley, the moon beside it at its top right), `washi.png`
 //! (the screen's paper, a tile). Never hand-edit them; paint again.
 use lanterns::glass::Glass;
 use lanterns::{slides, valley};
 use std::path::Path;
 
-fn jpeg(rgba: &[u8], w: usize, h: usize, path: &Path) {
+/// Saves a plate losslessly: JPEG's blocks show as boxes in the black ground once the screen lifts its darks.
+fn png(rgba: &[u8], w: usize, h: usize, path: &Path) {
     let rgb: Vec<u8> = rgba.chunks(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
-    let f = std::fs::File::create(path).unwrap();
-    let mut enc =
-        image::codecs::jpeg::JpegEncoder::new_with_quality(std::io::BufWriter::new(f), 93);
-    enc.encode(&rgb, w as u32, h as u32, image::ExtendedColorType::Rgb8)
-        .unwrap();
+    image::save_buffer(path, &rgb, w as u32, h as u32, image::ColorType::Rgb8).unwrap();
 }
 
 /// Lays `g` into a plate `pw` wide at (x, y).
@@ -71,7 +68,7 @@ fn main() {
     for row in 0..slides::SLIDES {
         lay(&mut plate, cw, &slides::lantern_row(row), 0, row * ch);
     }
-    jpeg(&plate, cw, ch * slides::SLIDES, &out.join("lanterns.jpg"));
+    png(&plate, cw, ch * slides::SLIDES, &out.join("lanterns.png"));
     let (vw, vh) = (slides::VALLEY[0] + slides::MOON_PX, slides::VALLEY[1]);
     let mut scenery = vec![0u8; vw * vh * 4];
     // the rest of the plate blacked, as the ground is
@@ -87,7 +84,7 @@ fn main() {
         slides::VALLEY[0],
         slides::MOON_PX,
     );
-    jpeg(&scenery, vw, vh, &out.join("scenery.jpg"));
+    png(&scenery, vw, vh, &out.join("scenery.png"));
     let n = slides::WASHI;
     image::save_buffer(
         out.join("washi.png"),
