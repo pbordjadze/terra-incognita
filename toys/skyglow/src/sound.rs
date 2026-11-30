@@ -358,8 +358,8 @@ impl Synth for Voice {
             let (sl, sr) = self.stars(dt);
             let (hl, hr) = self.hits(dt);
             let (al, ar) = self.air(dt);
-            let l = soft(pl + dl + sl + hl + al);
-            let r = soft(pr + dr + sr + hr + ar);
+            let l = soft(pl + dl + sl + hl + al) * LEVEL;
+            let r = soft(pr + dr + sr + hr + ar) * LEVEL;
             if channels >= 2 {
                 out[f * channels] = l;
                 out[f * channels + 1] = r;
@@ -372,6 +372,10 @@ impl Synth for Voice {
         }
     }
 }
+
+/// The whole room's level, after the soft clip: as quiet as the kit's other night toys (Biobay's, near -38 LUFS),
+/// a projector heard across a dark room rather than beside it.
+const LEVEL: f32 = 0.2;
 
 fn soft(x: f32) -> f32 {
     x / (1.0 + x.abs())

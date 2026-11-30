@@ -65,7 +65,7 @@ pub fn beams(town: &Town, traffic: &Traffic, rule: bool, white: f32, t: f32, out
             tan_half: (0.30 + 0.16 * p.seed).tan(),
             col,
             // white light scatters more in the haze (Rayleigh, and the eye's rods)
-            power: up / 5.0e6 * (1.0 + 0.6 * white) * if rule { 1.0 } else { 0.8 },
+            power: up / 5.0e6 * (1.0 + 0.15 * white) * if rule { 1.0 } else { 0.8 },
             arc0: p.arc0 + weave * 0.0015,
             arc: p.arc,
             seed: p.seed,
@@ -115,7 +115,9 @@ pub fn lamps(
             continue;
         }
         let pr = &town.projectors[l.group];
-        if pr.level < 0.01 {
+        // a square put out keeps a porch light here and there, dim and warm, so the streets still read
+        let porch = PORCH * (1.0 - pr.level) * f32::from(i % 4 == 0 && l.kind != Kind::Window);
+        if pr.level < 0.01 && porch <= 0.0 {
             continue;
         }
         let (pt, d) = places[i];
@@ -136,7 +138,13 @@ pub fn lamps(
             ),
         };
         let px = [pt[0] * ppp, pt[1] * ppp];
-        let a = (bright * near * pr.level).min(1.0);
+        let a = (bright * near * pr.level).max(porch * near).min(1.0);
+        // a porch light is a warm bulb, whatever its street's lamps were
+        let col = if porch * near > bright * near * pr.level {
+            WINDOW
+        } else {
+            col
+        };
         p.glow(px, px, size * ppp, 0.7 * ppp, [col[0], col[1], col[2], a]);
         if bare && l.kind != Kind::Window {
             // a bare lamp's glare in the haze
@@ -171,5 +179,43 @@ pub fn flakes(p: &mut Painter, flakes: &[[f32; 4]], ppp: f32, fall: f32) {
         let px = [f[0] * ppp, f[1] * ppp];
         let a = fall * (0.25 + 0.35 * f[3]);
         p.glow(px, px, f[2] * ppp, 0.8 * ppp, [0.85, 0.86, 0.9, a]);
+    }
+}
+
+/// How bright a porch light left on in a square put out is, against its street lamps.
+const PORCH: f32 = 0.3;
+
+/// The touches' answers: a ring opening from a tapped square (warm if it lit, grey if it went out), and a
+/// shade sliding down over a held lamp (or up off it).
+pub fn marks(p: &mut Painter, marks: &[crate::touch::Mark], ppp: f32, t: f64) {
+    for m in marks {
+        let age = ((t - m.t0) / crate::touch::MARK_S) as f32;
+        if !(0.0..1.0).contains(&age) {
+            continue;
+        }
+        let fade = (1.0 - age) * (1.0 - age);
+        let c = if m.on {
+            [1.0, 0.72, 0.38]
+        } else {
+            [0.7, 0.74, 0.8]
+        };
+        let at = [m.at[0] * ppp, m.at[1] * ppp];
+        if m.shade {
+            // the shade: a short bar that drops onto the lamp (or lifts off it)
+            let k = (age / 0.3).min(1.0);
+            let y = if m.on {
+                -14.0 + 11.0 * k
+            } else {
+                -3.0 - 11.0 * k
+            };
+            let (a, b) = (
+                [at[0] - 9.0 * ppp, at[1] + y * ppp],
+                [at[0] + 9.0 * ppp, at[1] + y * ppp],
+            );
+            p.glow(a, b, 1.2 * ppp, 1.0 * ppp, [c[0], c[1], c[2], 0.85 * fade]);
+        } else {
+            let r = (5.0 + 22.0 * age.sqrt()) * ppp;
+            p.glow_ring(at, r, 1.1 * ppp, 1.0 * ppp, [c[0], c[1], c[2], 0.7 * fade]);
+        }
     }
 }

@@ -30,9 +30,34 @@ struct Finger {
     sets: bool,
 }
 
+/// A touch's answer on the glass, where a square was switched by hand: a ring (a tap) or a shade coming down
+/// over a lamp, or lifting off it (a hold).
+#[derive(Clone, Copy, Debug)]
+pub struct Mark {
+    pub at: [f32; 2],
+    pub t0: f64,
+    pub shade: bool,
+    /// the square lit (or the shade closed) by it
+    pub on: bool,
+}
+
+/// How long a mark shows (s).
+pub const MARK_S: f64 = 0.9;
+
 #[derive(Default)]
 pub struct Touch {
     fingers: Vec<Finger>,
+    pub marks: Vec<Mark>,
+}
+
+impl Touch {
+    fn mark(&mut self, m: Mark) {
+        self.marks.retain(|k| m.t0 - k.t0 < MARK_S);
+        if self.marks.len() >= 16 {
+            self.marks.remove(0);
+        }
+        self.marks.push(m);
+    }
 }
 
 /// Each projector's place on the glass (its lamps' middle), for those the eye can see.
@@ -122,6 +147,15 @@ pub fn pointer(toy: &mut Skyglow, ctx: &mut Ctx, e: PointerEvent) {
                 if let Some(i) = nearest(toy, f.from, REACH) {
                     let on = !toy.town.projectors[i].on;
                     switch(toy, i, on);
+                    if let Some(at) = place(toy, i) {
+                        let t0 = toy.t;
+                        toy.touch.mark(Mark {
+                            at,
+                            t0,
+                            shade: false,
+                            on,
+                        });
+                    }
                     ctx.haptic();
                 }
             }
@@ -139,7 +173,12 @@ fn drag(toy: &mut Skyglow, ctx: &mut Ctx, at: [f32; 2], sets: bool) {
             continue;
         }
         let pt = toy.cam.to_pt(p.alt, p.az);
-        if (pt[0] - at[0]).abs() < REACH * 0.8 && pt[1] > toy.cam.horizon - DEEP {
+        // a finger at the glass's edge reaches the squares beyond it too, so a swipe across puts out the town
+        let w = toy.cam.size[0];
+        let across = (pt[0] - at[0]).abs() < REACH * 0.8
+            || (at[0] < REACH && pt[0] < at[0])
+            || (at[0] > w - REACH && pt[0] > at[0]);
+        if across && pt[1] > toy.cam.horizon - DEEP {
             switch(toy, i, sets);
             any = true;
         }
@@ -165,6 +204,15 @@ pub fn hold(toy: &mut Skyglow, ctx: &mut Ctx) {
             p.shield = !p.shield;
             p.on = true;
             let shield = p.shield;
+            if let Some(at) = place(toy, i) {
+                let t0 = toy.t;
+                toy.touch.mark(Mark {
+                    at,
+                    t0,
+                    shade: true,
+                    on: shield,
+                });
+            }
             let pan = toy.pan(toy.town.projectors[i].az);
             toy.sound.send(Event::Mask { pan, on: shield });
             ctx.feel(toy_kit::Haptic::Thud);

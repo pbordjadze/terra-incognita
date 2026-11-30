@@ -46,6 +46,11 @@ fn grid(alt: f32, az: f32) -> vec2<f32> {
 }
 
 // How a luminance (cd/m²) above the natural sky shows on the glass: the room's black, then a soft rise.
+// How dark the eye is: 1 for an eye adapted to a natural night sky, falling to 0 as it adapts to light.
+fn dark_eye() -> f32 {
+  return clamp((2.5e-3 - u.b.x) / (2.5e-3 - 5.0e-4), 0.0, 1.0);
+}
+
 fn shown(b: f32) -> f32 {
   let x = max(b - 1.9e-4, 0.0) / 4.0e-3;
   return 0.34 * (1.0 - exp(-x)) + 0.04 * x / (1.0 + 0.3 * x);
@@ -105,6 +110,10 @@ fn sky(alt: f32, az: f32, px: vec2<f32>) -> vec4<f32> {
   let grain = (0.55 + 2.5 * speck) / 0.63;
   let seen = 0.32 * x / (1.0 + x) * mix(1.0, grain, smoothstep(0.0, 0.5, x));
   var col = tint() * shown(b) + vec3<f32>(0.86, 0.88, 0.95) * mix(vec3<f32>(1.0), m.rgb, 0.2) * seen;
+  // the natural sky itself, once the eye is dark enough to make it out: airglow, faintly green, thickest along
+  // the horizon, so the land stands against it
+  let k = 1.0 - sin(radians(max(alt, 0.0)));
+  col += vec3<f32>(0.010, 0.016, 0.014) * (0.6 + 2.2 * k * k * k * k) * dark_eye();
   // the cloud deck: where a ray meets it (km east, north), drifting; lit from below by the town
   var cover = 0.0;
   if (u.b.z > 0.001) {
@@ -146,7 +155,11 @@ fn ground(alt: f32, az: f32, uv: vec2<f32>) -> vec3<f32> {
   // the Peaks keep their snow above the forest into May
   if (km > 14.0) { albedo = max(albedo, 0.5 * smoothstep(1.0, 2.6, alt)); }
   let lit = albedo * (town * near * 2.4 + natural_sky(10.0) * 0.6 + grid(20.0, az).x * 0.5) * (0.35 + 0.65 * up);
-  let base = vec3<f32>(0.003, 0.003, 0.005);
+  // the ground by starlight and airglow, for an eye dark enough: the slopes that face up a little lighter, the
+  // far ridges fading into the air
+  let starlit = vec3<f32>(0.055, 0.060, 0.075) * (0.35 + 0.65 * up) * mix(1.0, 2.5, u.b.y)
+    * (0.55 + 0.45 * exp(-km / 25.0)) * dark_eye();
+  let base = vec3<f32>(0.003, 0.003, 0.005) + starlit;
   let haze = (1.0 - exp(-km / 16.0)) * shown(natural_sky(0.5) + town) * 0.4;
   return base + tint() * (shown(lit * 3.0 + 1.9e-4) * 0.9 + haze);
 }

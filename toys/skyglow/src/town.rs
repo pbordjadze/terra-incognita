@@ -153,17 +153,18 @@ impl Town {
 
     /// A few old fixtures, unshielded, in squares the eye sees (the brightest of those 4 to 11 km off, within
     /// 13 degrees of `az0`).
+    /// The old unshielded fixtures in view at the opening: a few of the town's squares, not yet refitted.
     fn bare_the_old_ones(&mut self, az0: f32) {
         let mut cand: Vec<(f32, usize)> = self
             .projectors
             .iter()
             .enumerate()
             .filter(|(_, p)| p.dist > 4000.0 && p.dist < 11000.0 && p.lumens > 0.0)
-            .filter(|(_, p)| crate::camera::wrap(p.az - az0).abs() < 13.0)
+            .filter(|(_, p)| crate::camera::wrap(p.az - az0).abs() < 16.0)
             .map(|(i, p)| (p.lumens * p.up_share * (0.6 + 0.8 * p.seed), i))
             .collect();
         cand.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for &(_, i) in cand.iter().take(6) {
+        for &(_, i) in cand.iter().take(OLD_BARE) {
             self.projectors[i].shield = false;
             self.projectors[i].arc = 1.0;
         }
@@ -222,6 +223,9 @@ impl Town {
 
 /// Light leaving a bare fixture just above the horizontal travels through the most air near the ground and
 /// lights the sky far off (Garstang's models); here it counts three times the light the ground sends back.
+/// How many of the town's squares in view still have old bare lamps when the toy opens.
+const OLD_BARE: usize = 11;
+
 pub const LOW_ANGLE: f32 = 3.0;
 
 #[cfg(test)]

@@ -18,7 +18,6 @@ pub struct SkyParams {
     pub white: f32,
     pub drift: [f32; 2],
     pub breathe: f32,
-    pub dark_rule: bool,
 }
 
 pub struct SkyPass {
@@ -314,7 +313,7 @@ impl SkyPass {
             p.drift[0],
             p.drift[1],
             p.breathe,
-            if p.dark_rule { 1.0 } else { 0.0 },
+            0.0,
         ];
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::cast_slice(&data));

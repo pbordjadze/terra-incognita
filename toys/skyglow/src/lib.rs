@@ -41,19 +41,12 @@ use toy_kit::{info, Ctx, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (-111.651, 35.198);
 
 /// The rules, as switches (all on at first).
-pub const RULES: [&str; 4] = [
-    "Shielded lights",
-    "Amber lamps",
-    "Clear sky",
-    "Dark-adapted eyes",
-];
+pub const RULES: [&str; 3] = ["Shielded lights", "Amber lamps", "Clear sky"];
 
 /// The eye adapts to brighter light in about this long (s), and back to the dark in this long (minutes in
-/// life, compressed); with the dark-adaptation rule off it stays at least as adapted as `LIT_EYE` (cd/m²),
-/// as eyes just out of a lit house.
+/// life, compressed).
 const BRIGHTEN_S: f32 = 0.5;
 const DARKEN_S: f32 = 4.5;
-const LIT_EYE: f32 = 0.03;
 /// What the whole lit town in view adapts the eye to (cd/m², my reading: the lamps of a town spread below hold
 /// the eye at the low mesopic, a limit near V 5).
 const TOWN_EYE: f32 = 0.012;
@@ -72,7 +65,7 @@ pub struct Skyglow {
     flakes: Vec<[f32; 4]>,
     sound: Sound,
     touch: touch::Touch,
-    on: [bool; 4],
+    on: [bool; 3],
     /// eased: the white light's share, cloud, snow on the ground, snow falling
     white: f32,
     cloud: f32,
@@ -192,9 +185,6 @@ impl Skyglow {
             }
         }
         target += TOWN_EYE * (lit / all.max(1e-9)).powi(2) * (1.0 + self.white);
-        if !self.on[3] {
-            target = target.max(LIT_EYE);
-        }
         let tau = if target > self.adapt {
             BRIGHTEN_S
         } else {
@@ -324,7 +314,7 @@ impl Toy for Skyglow {
             flakes: Vec::new(),
             sound: Sound::default(),
             touch: touch::Touch::default(),
-            on: [true; 4],
+            on: [true; 3],
             white: 0.0,
             cloud: 0.0,
             snow: 0.0,
@@ -423,7 +413,6 @@ impl Toy for Skyglow {
                 white: self.white,
                 drift: self.drift,
                 breathe: self.breathe(),
-                dark_rule: self.on[3],
             },
         );
         scene::beams(
@@ -457,6 +446,7 @@ impl Toy for Skyglow {
             &self.places,
             &look,
         );
+        scene::marks(&mut self.painter, &self.touch.marks, ppp, self.t);
         // with Reduce Motion the snow lies on the ground (and throws the town back up) without falling
         if !self.still {
             scene::flakes(&mut self.painter, &self.flakes, ppp, 1.0);
@@ -476,7 +466,7 @@ impl Toy for Skyglow {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let a = touch::town_line(self);
         Some(info::Demo::new(
-            "Lamps throw light into the sky. Drag to darken them.",
+            "Lamps light the sky. Drag to put the town out.",
             vec![info::Stroke::drag(0.4, 1.6, a[0], a[1])],
         ))
     }
@@ -492,10 +482,10 @@ impl Toy for Skyglow {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Drag along the town to put its lights out, or back on. Tap one light; hold one to shield it; shake for snow.",
-            "Each bare lamp throws a cone of light up into the air. Shielded, it lights only the ground.",
-            "The air turns that light into a glow that hides the faint stars. White glows more than amber; cloud and snow throw it back.",
-            "In the dark, the eyes adapt and the stars and the Milky Way return.",
+            "Drag along the town to put its lights out; drag again to light them. Tap a light to switch it, hold one to shield it, shake for snow.",
+            "An old bare lamp throws a cone of light up into the haze, its line drawing a circle at the top. Shielded, it lights only the ground.",
+            "The air turns the light into a glow that hides the faint stars. White glows more than amber; cloud and snow make it brighter.",
+            "Put the town out and wait: as the eyes adapt, the Milky Way comes back.",
         ]))
     }
 
