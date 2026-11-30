@@ -236,7 +236,7 @@ fn coursing(p: &mut Pencil) {
     while y < ROOF - 0.4 {
         let mut x = -HALF + 0.1;
         while x < HALF - 0.1 {
-            let len = 0.5 + 0.6 * p.rng.next();
+            let len = 0.5 + 0.6 * p.rng.unit();
             let wall = |x: f64| {
                 !pointed(x, y, 4.0, 9.6, 9.61)
                     && !pointed(x.abs() - 5.4, y, 0.9, 3.4, 4.4)
@@ -245,17 +245,17 @@ fn coursing(p: &mut Pencil) {
             // patches: more near the façade's edges and foot, fewer high in the light
             let near = ((x.abs() - 4.0) / 2.8).clamp(0.0, 1.0);
             let keep = 0.18 + 0.5 * near + 0.25 * (1.0 - y / ROOF);
-            if p.rng.next() < keep && wall(x) && wall(x + len) {
+            if p.rng.unit() < keep && wall(x) && wall(x + len) {
                 p.line([x, y], [x + len, y], 0.55, 0.32);
                 // a header joint now and then
-                if row % 2 == 0 && p.rng.next() < 0.5 {
-                    let jx = x + len * p.rng.next();
+                if row % 2 == 0 && p.rng.unit() < 0.5 {
+                    let jx = x + len * p.rng.unit();
                     p.line([jx, y], [jx, y + 0.14], 0.5, 0.28);
                 }
             }
-            x += len + 0.08 + 0.5 * p.rng.next();
+            x += len + 0.08 + 0.5 * p.rng.unit();
         }
-        y += 0.14 * (1.0 + 0.6 * p.rng.next());
+        y += 0.14 * (1.0 + 0.6 * p.rng.unit());
         row += 1;
     }
 }

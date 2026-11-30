@@ -137,7 +137,7 @@ pub fn pine(p: &mut Pencil, foot: [f64; 2], height: f64, lean: f64) {
         for k in 0..n {
             let a = std::f64::consts::PI * (0.05 + 0.9 * k as f64 / n as f64);
             let q = [c[0] - rx * a.cos(), c[1] + ry * a.sin()];
-            let r = 0.16 + 0.1 * p.rng.next();
+            let r = 0.16 + 0.1 * p.rng.unit();
             let pts: Vec<[f64; 2]> = (0..=7)
                 .map(|j| {
                     let b = std::f64::consts::PI * j as f64 / 7.0;
@@ -158,18 +158,18 @@ pub fn courtyard(p: &mut Pencil, bottom: f64) {
     // the ground's tone: light, level strokes, closer together toward us
     let mut y = -0.6;
     while y > bottom {
-        let x0 = -9.0 + 3.0 * p.rng.next();
+        let x0 = -9.0 + 3.0 * p.rng.unit();
         let mut x = x0;
         while x < 9.0 {
-            let len = 0.3 + 1.0 * p.rng.next();
+            let len = 0.3 + 1.0 * p.rng.unit();
             let near = ((y - 0.0) / bottom).clamp(0.0, 1.0);
-            if p.rng.next() < 0.3 + 0.45 * near {
+            if p.rng.unit() < 0.3 + 0.45 * near {
                 let tilt = 0.04 * p.rng.signed();
                 p.line([x, y], [x + len, y + tilt], 0.6, 0.18 + 0.12 * near);
             }
-            x += len + 0.3 + 0.6 * p.rng.next();
+            x += len + 0.3 + 0.6 * p.rng.unit();
         }
-        y -= 0.3 + 0.25 * p.rng.next();
+        y -= 0.3 + 0.25 * p.rng.unit();
     }
     // the pines' shade pooled on the ground
     for (cx, cy, rx, ry) in [(-6.6, -2.2, 2.6, 0.8), (6.8, -3.0, 2.3, 0.7)] {
@@ -219,7 +219,7 @@ pub fn courtyard(p: &mut Pencil, bottom: f64) {
     let mut x = -8.8;
     while x < 9.0 {
         p.line([x, wy - 0.45], [x, wy], 0.6, 0.45);
-        x += 0.9 + 0.3 * p.rng.next();
+        x += 0.9 + 0.3 * p.rng.unit();
     }
     let _ = HALF;
 }

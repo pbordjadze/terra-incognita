@@ -195,7 +195,7 @@ impl Voice {
                 // struck an eighth of the way along by a bare wooden mezrab: bright, more so when hard
                 let place = (std::f32::consts::PI * kf * 0.125).sin().abs();
                 let bright = (-(kf - 1.0) * (0.55 - 0.25 * vel.min(1.0))).exp();
-                let amp = vel * place * bright / kf.powf(0.6) * 0.09;
+                let amp = vel * place * bright / kf.powf(0.6) * 0.13;
                 let tau = (3.2 - 0.35 * s as f32) / (1.0 + 0.4 * (kf - 1.0));
                 let phase = self.noise() * 3.1;
                 parts.push(Partial::new(fk, amp, tau, rate, phase));

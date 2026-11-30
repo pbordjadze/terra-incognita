@@ -17,7 +17,7 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
-    pub fn next(&mut self) -> f64 {
+    pub fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -25,7 +25,7 @@ impl Rng {
     }
     /// −1..1
     pub fn signed(&mut self) -> f64 {
-        self.next() * 2.0 - 1.0
+        self.unit() * 2.0 - 1.0
     }
 }
 
@@ -94,7 +94,7 @@ impl<'a> Pencil<'a> {
         let bow = self.rng.signed() * w * (len / (60.0 * self.sheet.ppp)).min(2.5);
         let r = self.width(weight) * 0.5;
         let mut last = a;
-        let mut press = 0.75 + 0.25 * self.rng.next();
+        let mut press = 0.75 + 0.25 * self.rng.unit();
         for k in 1..=pieces {
             let u = k as f64 / pieces as f64;
             let off = if k == pieces {
@@ -121,11 +121,11 @@ impl<'a> Pencil<'a> {
         let (pa, pb) = (self.sheet.px(a), self.sheet.px(b));
         let d = [pb[0] - pa[0], pb[1] - pa[1]];
         let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
-        let over = self.sheet.ppp * (0.6 + 1.6 * self.rng.next()) * weight.min(1.2);
+        let over = self.sheet.ppp * (0.6 + 1.6 * self.rng.unit()) * weight.min(1.2);
         let e = [d[0] / len * over, d[1] / len * over];
         let a2 = [
-            pa[0] - e[0] * self.rng.next(),
-            pa[1] - e[1] * self.rng.next(),
+            pa[0] - e[0] * self.rng.unit(),
+            pa[1] - e[1] * self.rng.unit(),
         ];
         let b2 = [pb[0] + e[0], pb[1] + e[1]];
         self.stroke_px(a2, b2, weight, dark);
@@ -166,7 +166,7 @@ impl<'a> Pencil<'a> {
         let half = ((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt() * 0.5;
         let step = (2.5 * self.sheet.ppp).max(2.0);
         let lines = ((2.0 * half) / gap).ceil() as i64;
-        let start = self.rng.next() * gap;
+        let start = self.rng.unit() * gap;
         for i in 0..lines {
             let o = -half + start + i as f64 * gap + self.rng.signed() * gap * 0.12;
             let base = [c[0] + nrm[0] * o, c[1] + nrm[1] * o];
@@ -198,7 +198,7 @@ impl<'a> Pencil<'a> {
     /// A ring of short strokes (a circle drawn freehand), centre and radius in the world.
     pub fn circle(&mut self, c: [f64; 2], r: f64, weight: f64, dark: f64) {
         let n = ((r * self.sheet.s) / (2.0 * self.sheet.ppp)).clamp(14.0, 48.0) as usize;
-        let start = self.rng.next() * std::f64::consts::TAU;
+        let start = self.rng.unit() * std::f64::consts::TAU;
         let pts: Vec<[f64; 2]> = (0..=n)
             .map(|k| {
                 let a = start + k as f64 / n as f64 * std::f64::consts::TAU * 1.05;
@@ -211,10 +211,10 @@ impl<'a> Pencil<'a> {
     /// A scribble of short curling strokes filling a blob (pine needles, a crowd of leaves).
     pub fn scribble(&mut self, c: [f64; 2], rx: f64, ry: f64, n: usize, dark: f64) {
         for _ in 0..n {
-            let a = self.rng.next() * std::f64::consts::TAU;
-            let r = self.rng.next().sqrt();
+            let a = self.rng.unit() * std::f64::consts::TAU;
+            let r = self.rng.unit().sqrt();
             let p = [c[0] + rx * r * a.cos(), c[1] + ry * r * a.sin()];
-            let len = (0.18 + 0.2 * self.rng.next()) * rx.min(ry).max(0.3);
+            let len = (0.18 + 0.2 * self.rng.unit()) * rx.min(ry).max(0.3);
             let t = -0.5 + self.rng.signed() * 0.7;
             let q = [p[0] + len * t.cos(), p[1] + len * t.sin()];
             // darker at the clump's underside, as the lamp leaves it
