@@ -3,7 +3,7 @@
 phone frame of the fountain (the check's shot), the pool at its foot. Run from the repository's root:
 
     cd toys && cargo run --release -p strokkur --bin strokkur-check -- play strokkur/plans/start.json build/strokkur/out
-    python3 tools/toys/strokkur/icon.py toys/build/strokkur/out/002.20.png
+    python3 tools/toys/strokkur/icon.py toys/build/strokkur/out/002.40.png
 """
 import sys
 from pathlib import Path
@@ -18,7 +18,7 @@ def main() -> None:
     w, h = shot.size
     # the square whose foot is just under the pool (the pool's middle is 0.75 of the way down)
     side = w
-    top = int(h * 0.79) - side
+    top = int(h * 0.772) - side
     icon = shot.crop((0, top, side, top + side)).resize((1024, 1024), Image.Resampling.LANCZOS)
     icon.save(ROOT / 'toys' / 'strokkur' / 'icon.png')
 

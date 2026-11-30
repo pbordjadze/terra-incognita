@@ -324,3 +324,54 @@ impl Toy for Strokkur {
 }
 
 toy_kit::ios_shell!(Strokkur);
+
+/// The CPU's cost of a minute of the toy at 60 Hz, a fountain in it: the simulation's step and the laying
+/// of the cuts (the GPU's is the table's: see SOURCES.md). Run with
+/// `cargo test --release -p strokkur --lib cost -- --ignored --nocapture`.
+#[cfg(test)]
+mod cost {
+    use super::*;
+    #[test]
+    #[ignore]
+    fn update_and_lay_cost() {
+        let mut g = Geyser::new(23);
+        let mut w = Water::new();
+        let mut s = Steam::new();
+        let mut p = People::new();
+        let cam = Camera::new(1179.0, 2556.0);
+        let back = backdrop(&cam, 3.0);
+        let mut cuts = Cuts::default();
+        let (mut worst_u, mut worst_l, mut sum_l, mut most_v) = (0.0f64, 0.0f64, 0.0, 0usize);
+        let n = 60 * 60;
+        for f in 0..n {
+            let t0 = std::time::Instant::now();
+            for _ in 0..2 {
+                g.step(1.0 / 120.0);
+            }
+            g.events.clear();
+            w.update(&g, s.wind, 1.0 / 60.0, &mut s);
+            if w.jet > 0.0 && w.top > 3.0 {
+                s.plume(w.top, 1.0 / 60.0);
+            }
+            s.update(1.0 / 60.0, 1.6);
+            p.update(g.stage, 1.0 / 60.0);
+            let u = t0.elapsed().as_secs_f64() * 1e3;
+            let t1 = std::time::Instant::now();
+            cuts.clear();
+            cuts.extend(&back);
+            w.draw_pool(&mut cuts, &cam, &g, f);
+            w.draw_jet(&mut cuts, &cam, s.wind, f, true);
+            s.draw(&mut cuts, &cam, true);
+            p.draw(&mut cuts, &cam, f);
+            let l = t1.elapsed().as_secs_f64() * 1e3;
+            worst_u = worst_u.max(u);
+            worst_l = worst_l.max(l);
+            sum_l += l;
+            most_v = most_v.max(cuts.v.len());
+        }
+        println!(
+            "update worst {worst_u:.3} ms; lay worst {worst_l:.3} ms, mean {:.3} ms; most vertices {most_v}",
+            sum_l / n as f64
+        );
+    }
+}
