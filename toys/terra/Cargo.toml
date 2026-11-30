@@ -41,6 +41,10 @@ waterbears = { path = "../waterbears" }
 glowworms = { path = "../glowworms" }
 pillars = { path = "../pillars" }
 skyglow = { path = "../skyglow" }
+moonbow = { path = "../moonbow" }
+victoria = { path = "../victoria" }
+grunion = { path = "../grunion" }
+hatchlings = { path = "../hatchlings" }
 
 [[bin]]
 name = "terra-check"

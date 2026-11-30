@@ -1,0 +1,26 @@
+[package]
+name = "hatchlings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Hatchlings (a working title): green turtle hatchlings at Tortuguero crawling to the bright sea by moonlight, painted frame by frame as Georges Schwizgebel paints on cels; a finger is a torch they turn to."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "hatchlings-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
