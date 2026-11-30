@@ -207,11 +207,10 @@ impl School {
             State::Riding => {
                 if covered {
                     f.up += if f.leaving {
-                        flow.min(0.0)
+                        flow.min(0.0) * 1.15 - 0.35
                     } else {
-                        flow.max(0.0)
-                    } * dt
-                        * 0.9;
+                        flow.max(0.0) * 0.9
+                    } * dt;
                     f.heading += (f.phase * 0.7).sin() * dt;
                 } else if !f.leaving {
                     f.state = State::Flipping;

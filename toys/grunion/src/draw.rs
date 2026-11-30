@@ -62,11 +62,13 @@ impl Hand<'_> {
             *q = p;
         }
         let w = self.px_m(f.up) * LEN * 0.06;
-        let body = if wet {
-            [0.86, 0.22, 0.0, 1.0]
-        } else {
-            [0.95, 0.0, 0.0, 1.0]
-        };
+        let body = [if wet { 0.88 } else { 0.95 }, 0.0, 0.0, 1.0];
+        self.body(&spine, w, body);
+    }
+
+    /// A fish's body along its spine, tail (0) to snout (6): tapered to the head, forked at the tail, its
+    /// silver flank rubbed out along it.
+    fn body(&mut self, spine: &[[f32; 2]; 7], w: f32, body: [f32; 4]) {
         // the body's half-width from tail (0) to snout (6)
         const PROFILE: [f32; 7] = [0.3, 0.55, 0.85, 1.0, 1.0, 0.85, 0.5];
         for k in 0..6 {
@@ -76,80 +78,127 @@ impl Hand<'_> {
         // the tail's fork
         let (t0, t1) = (spine[0], spine[1]);
         let d = [t0[0] - t1[0], t0[1] - t1[1]];
-        let n = [-d[1] * 0.6, d[0] * 0.6];
+        let n = [-d[1] * 0.4, d[0] * 0.4];
         let fork = |sg: f32| {
             [
-                t0[0] + d[0] * 0.7 + n[0] * sg,
-                t0[1] + d[1] * 0.7 + n[1] * sg,
+                t0[0] + d[0] * 0.4 + n[0] * sg,
+                t0[1] + d[1] * 0.4 + n[1] * sg,
             ]
         };
-        self.line(t0, fork(1.0), w * 0.3, body);
-        self.line(t0, fork(-1.0), w * 0.3, body);
+        self.line(t0, fork(1.0), w * 0.4, body);
+        self.line(t0, fork(-1.0), w * 0.4, body);
         // the silver flank, rubbed out along the body
         for k in 2..5 {
-            self.line(spine[k], spine[k + 1], w * 0.3, SILVER);
+            self.line(spine[k], spine[k + 1], w * 0.22, SILVER);
         }
     }
 
-    /// A female drilling in tail first, upright, sinking to her pectoral fins as she lays.
+    /// A female drilled in tail first, her head and shoulders out of the sand, leaning a little, sinking to
+    /// her pectoral fins as she lays: a fish's head, pointed, with its eye and mouth.
     fn upright(&mut self, f: &Fish) {
         let sink = match f.state {
-            State::Drilling => (f.t / 2.6).min(1.0) * 0.55,
+            State::Drilling => (f.t / 2.6).min(1.0) * 0.56,
             _ => 0.58,
         };
         let shown = LEN * (1.0 - sink);
-        let sway = (f.phase * if f.state == State::Drilling { 2.0 } else { 0.4 }).sin()
-            * if f.state == State::Drilling {
-                0.025
-            } else {
-                0.008
-            };
-        let (Some(base), Some(mid), Some(top)) = (
-            self.at(f.x, f.up, 0.0),
-            self.at(f.x + sway * 0.5, f.up, shown * 0.5),
-            self.at(f.x + sway, f.up, shown),
-        ) else {
+        let drilling = f.state == State::Drilling;
+        let sway =
+            (f.phase * if drilling { 2.0 } else { 0.4 }).sin() * if drilling { 0.12 } else { 0.03 };
+        let (Some(base), Some(top)) = (self.at(f.x, f.up, 0.0), self.at(f.x, f.up, shown)) else {
             return;
         };
-        let w = self.px_m(f.up) * LEN * 0.06;
-        // the sand she has churned round her
-        let cs = self.px_m(f.up) * 0.045;
+        // she leans, each her own way
+        let lean = f.heading.sin() * 0.35 + sway;
+        let (ls, lc) = lean.sin_cos();
+        let v = [top[0] - base[0], top[1] - base[1]];
+        let dir = [v[0] * lc - v[1] * ls, v[0] * ls + v[1] * lc];
+        let at = |t: f32| [base[0] + dir[0] * t, base[1] + dir[1] * t];
+        let len = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-3);
+        let side = [-dir[1] / len, dir[0] / len];
+        let w = self.px_m(f.up) * LEN * 0.095;
+        let ink = [0.95, 0.0, 0.0, 1.0];
+        // the sand she has churned round her, low and flat
+        let cs = self.px_m(f.up) * 0.05;
         self.line(
             [base[0] - cs, base[1]],
             [base[0] + cs, base[1]],
-            w * 0.5,
-            [0.8, 0.0, 0.0, 1.0],
+            w * 0.3,
+            [0.6, 0.0, 0.0, 0.7],
         );
-        let fl =
-            |p: [f32; 2], q: [f32; 2], t: f32| [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-        // her body from the sand up to the snout, widest at the fins, the head tapered
-        self.line(base, mid, w, [0.95, 0.0, 0.0, 1.0]);
-        self.line(mid, fl(mid, top, 0.7), w * 0.85, [0.95, 0.0, 0.0, 1.0]);
-        self.line(fl(mid, top, 0.6), top, w * 0.5, [0.95, 0.0, 0.0, 1.0]);
-        self.line(fl(base, mid, 0.3), fl(mid, top, 0.4), w * 0.28, SILVER);
+        // her pectoral fins, spread on the sand
+        for sg in [-1.0f32, 1.0] {
+            let root = [
+                base[0] + side[0] * w * 0.6 * sg,
+                base[1] + side[1] * w * 0.6 * sg,
+            ];
+            let tip = [
+                root[0] + side[0] * w * 0.8 * sg - dir[0] * 0.05,
+                root[1] + side[1] * w * 0.8 * sg - dir[1] * 0.05,
+            ];
+            self.line(root, tip, w * 0.35, ink);
+        }
+        // her body: broad at the fins, narrowing over the gill to a pointed snout
+        const PROFILE: [(f32, f32); 5] = [
+            (0.0, 1.1),
+            (0.35, 1.0),
+            (0.62, 0.8),
+            (0.85, 0.5),
+            (1.0, 0.18),
+        ];
+        for k in 0..4 {
+            let (t0, r0) = PROFILE[k];
+            let (t1, r1) = PROFILE[k + 1];
+            self.line(at(t0), at(t1), w * (r0 + r1) * 0.5, ink);
+        }
+        // the gill's curve and the silver flank down from it
+        let g0 = at(0.6);
+        self.line(
+            [g0[0] + side[0] * w * 0.7, g0[1] + side[1] * w * 0.7],
+            [
+                g0[0] - side[0] * w * 0.2 + dir[0] * 0.08,
+                g0[1] - side[1] * w * 0.2 + dir[1] * 0.08,
+            ],
+            w * 0.14,
+            SILVER,
+        );
+        self.line(at(0.12), at(0.45), w * 0.18, SILVER);
+        // the eye: a rubbed-out ring with its dark pupil, high on the head
+        let e = at(0.78);
+        let eye = [e[0] + side[0] * w * 0.15, e[1] + side[1] * w * 0.15];
+        self.p.disc(eye, (w * 0.32).max(0.9), 0.6, SILVER);
+        self.p
+            .disc(eye, (w * 0.14).max(0.5), 0.5, [1.0, 0.0, 0.0, 1.0]);
+        // the mouth: a small notch at the snout
+        let m = at(0.93);
+        self.line(
+            m,
+            [m[0] - side[0] * w * 0.45, m[1] - side[1] * w * 0.45],
+            w * 0.1,
+            SILVER,
+        );
     }
 
-    /// A male curved round her on the sand.
+    /// A male lying on the sand against her, his snout at her side, his body curving away round her to
+    /// the tail: a whole fish, bent.
     fn curled(&mut self, f: &Fish) {
-        let r = 0.038;
-        let a0 = (f.up - f.round[1]).atan2(f.x - f.round[0]);
-        let mut pts = [[0.0f32; 2]; 5];
-        for (k, q) in pts.iter_mut().enumerate() {
-            let a = a0 - 0.8 + 0.4 * k as f32 + (f.phase * 0.8).sin() * 0.08;
-            let Some(p) = self.at(
-                f.round[0] + a.cos() * r,
-                f.round[1] + a.sin() * r * 0.8,
-                0.0,
-            ) else {
+        let (cx, cu) = (f.round[0], f.round[1]);
+        let a0 = ((f.up - cu) / 0.8).atan2(f.x - cx);
+        let wr = (f.phase * 0.8).sin() * 0.06;
+        // which way he curls, his own
+        let turn = if f.heading.cos() > 0.0 { 1.0 } else { -1.0 };
+        let mut spine = [[0.0f32; 2]; 7];
+        for (k, q) in spine.iter_mut().enumerate() {
+            // tail (k = 0) out on the sand to snout (6) against her
+            let t = 1.0 - k as f32 / 6.0;
+            let rr = 0.022 + LEN * 0.85 * t;
+            let a = a0 + turn * (0.25 + 1.1 * t + wr) * t;
+            let Some(p) = self.at(cx + a.cos() * rr, cu + a.sin() * rr * 0.8, 0.0) else {
                 return;
             };
             *q = p;
         }
         let w = self.px_m(f.up) * LEN * 0.055;
-        for k in 0..4 {
-            self.line(pts[k], pts[k + 1], w, [0.9, 0.0, 0.0, 1.0]);
-        }
-        self.line(pts[1], pts[3], w * 0.3, SILVER);
+        self.body(&spine, w, [0.9, 0.0, 0.0, 1.0]);
     }
 
     pub fn school(&mut self, s: &School, beach: &Beach) {

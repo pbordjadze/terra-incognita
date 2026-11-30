@@ -1,0 +1,26 @@
+# Grunion Run: the critics' log
+
+Each round a fresh critic (run by the batch's coordinator) is given only the brief, the evidence
+(`tools/toys/evidence.sh grunion <dir>`: every plan played and filmed at phone size) and the earlier
+verdicts, and told it is a Paint by Moonlight homage. Done after three rounds, or two of only polish.
+
+## Round 1 · 2026-11-30 ET · branch build after the second commit · fresh critic (coordinator-run)
+
+| First | Weakest | Change | Couldn't judge | Ship |
+| --- | --- | --- | --- | --- |
+| The moon and its gold road; a breaker rolling in at once; silver fish in the swash; the gold sparkles on a spawning; the erasure ghosts of the new moon and the dug-out eggs ("the best thing in the toy") | The upright spawning female with round males reads as a crude genital doodle at phone size | Redraw her and her males so they read as fish: her head out of the sand, tapering, with eye and mouth; the males long curved bodies round her | The sound's notes; the two-frame stutter on a phone; how a tap feels; minutes of ghosts piling up | No |
+
+Also: the moon road ran onto the sand as a stain; the sea's foam bands were hard, stair-stepped digital edges
+with a dead-straight seam where the sea meets the swash; the dash scribbles at the foot look like an artefact;
+the sheet never said they run at the new moon too; "Tap to send a wave" repeated the demo.
+
+**Maker:** all taken. She is now a fish standing in the sand: broad at her fins, leaning her own way,
+tapering over the gill to a pointed snout, with a rubbed-out eye and a mouth's notch, her fins spread on the
+sand; each male a whole bent fish (tail fork and flank) lying against her, snout at her side. The road on the
+sand is only where the sand is still glassy, within a metre of the water. Every foam and wave edge is
+smoothed over a point, the near-shore froth follows strokes along the shore, and the swash runs out ragged
+over the still water's line. The wrack's scribbles became a few soft clumps of kelp. The first rule names
+the full and new moon; the repeated tap line is gone. Fish leaving with the backwash now drift seaward
+instead of lining up at its edge, and the night's low water sits higher so the wet band is narrower.
+
+**Conductor:** round 2.

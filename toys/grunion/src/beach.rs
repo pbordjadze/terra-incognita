@@ -15,7 +15,7 @@ const RISE_S: f32 = 22.0;
 /// How far up the beach the night's waves reach, metres up from the still-water line: at the high tide
 /// and when the tide has fallen.
 pub const REACH_HIGH: f32 = 5.3;
-pub const REACH_LOW: f32 = 3.9;
+pub const REACH_LOW: f32 = 4.3;
 /// The next spring tide reaches this much higher than the last night's high water.
 const SPRING_OVER: f32 = 0.4;
 /// The bore runs in from the break this far out, metres beyond the still-water line, at this speed (m/s).
@@ -325,7 +325,7 @@ mod tests {
         let low = b.tide_reach();
         b.tide_t = NIGHT_S - 0.01;
         let spring = b.tide_reach();
-        assert!(high > low + 1.0 && spring > high, "{high} {low} {spring}");
+        assert!(high > low + 0.8 && spring > high, "{high} {low} {spring}");
     }
 
     #[test]

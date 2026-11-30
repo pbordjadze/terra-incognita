@@ -328,9 +328,9 @@ impl Toy for Grunion {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "On spring-tide nights from March to August, grunion ride waves up California beaches just after high tide.",
+            "A few nights after each full or new moon, March to August, grunion ride waves up California beaches just after high tide.",
             "A female drills into the wet sand and lays; males curl round her; the next wave takes them back.",
-            "The tide falls, so the eggs stay dry until the next big tides wash them out to hatch. Tap to send a wave.",
+            "The tide falls, so the eggs stay dry until the next big tides wash them out to hatch.",
         ]))
     }
 

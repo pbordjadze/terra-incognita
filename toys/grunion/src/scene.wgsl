@@ -149,13 +149,17 @@ fn sea(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
     let dy = p.y - yb;
     let lace = fbm(vec2<f32>(g.x * 0.9 + f32(k) * 9.0, dy / th * 0.9));
     let top = -th * (0.6 + 0.6 * noise2(vec2<f32>(g.x * 1.7, f32(k))));
-    if (dy > top && dy < th * 0.4 && lace > 0.12) { tone = 0.05 + 0.15 * lace; blue *= 0.3; gold *= 0.3; }
-    if (dy >= th * 0.4 && dy < th * 1.6) { tone = min(tone + 0.14, 1.0); }
+    let aa = 1.0 / max(th, 1.0);
+    let wb = smoothstep(top - 1.0, top + 1.0, dy) * smoothstep(th * 0.4 + 1.0, th * 0.4 - 1.0, dy) * smoothstep(0.08, 0.2, lace);
+    tone = mix(tone, 0.05 + 0.15 * lace, wb); blue *= 1.0 - 0.7 * wb; gold *= 1.0 - 0.7 * wb;
+    let trough = smoothstep(th * 0.4 - 1.0, th * 0.4 + 1.0, dy) * smoothstep(th * 1.6 + aa, th * 0.9, dy);
+    tone = min(tone + 0.14 * trough, 1.0);
   }
   // the last of the broken water before the sand
   let near = clamp((SEA_D + 2.2 - g.d) / 2.2, 0.0, 1.0);
-  let froth = fbm(vec2<f32>(g.x * 1.5, g.d * 3.0) + vec2<f32>(0.0, floor(u.head.w * 1.5) * 0.7));
-  if (froth < near * 0.55) { tone = mix(tone, 0.08, 0.9); blue *= 0.4; }
+  let froth = fbm(vec2<f32>(g.x * 1.1, g.d * 4.0) + vec2<f32>(0.0, floor(u.head.w * 1.5) * 0.7)) + (strokes(p, 0.04, 18.0, 1.4) - 0.5) * 0.18;
+  let fr = smoothstep(near * 0.55 + 0.05, near * 0.55 - 0.05, froth);
+  tone = mix(tone, 0.1, 0.85 * fr); blue *= 1.0 - 0.6 * fr;
   return vec3<f32>(clamp(tone, 0.0, 1.0), blue, gold);
 }
 
@@ -175,8 +179,8 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
   // the wrack line: kelp and eelgrass left at the night's high water, scribbled in charcoal
   let wrack = 5.38 + (noise2(vec2<f32>(g.x * 0.9, 3.0)) - 0.5) * 0.25;
   let lump = noise2(vec2<f32>(g.x * 3.0, 7.0));
-  let strand = strokes(p, 0.12 * sin(g.x * 5.0), 26.0, 1.6);
-  if (abs(up - wrack) < 0.015 + 0.03 * lump && strand > 0.8 - 0.12 * lump) { tone = 0.78 + 0.15 * strand; }
+  let kelp = smoothstep(0.035 + 0.04 * lump, 0.0, abs(up - wrack)) * smoothstep(0.55, 0.75, lump);
+  tone = mix(tone, 0.5 + 0.12 * fbm(m * vec2<f32>(9.0, 30.0)), kelp * 0.8);
   // the moon's road on wet sand and water: a streak under the moon, broken by ripples
   let hw = 5.0 + (p.y - hz) * 0.14;
   let road = smoothstep(hw, hw * 0.2, abs(p.x - u.moon.x)) * moon;
@@ -184,7 +188,8 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
   if (up < wet) {
     // wet sand: darker, smoothed with the chamois, glossy
     tone = 0.62 + (fbm(m * vec2<f32>(0.8, 1.6)) - 0.5) * 0.08;
-    let gloss = 0.5 * road * rip;
+    let glassy = smoothstep(0.9, 0.0, up - edge);
+    let gloss = 0.5 * road * rip * glassy;
     tone = mix(tone, 0.22, gloss);
     gold = gloss * 0.85;
     // the wet mark's line, where the last waves stopped
@@ -203,7 +208,8 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
     let fw = 0.1 + 0.28 * s.y;
     let lace = fbm(vec2<f32>(g.x * 5.0, behind * 9.0));
     let front = smoothstep(fw, fw * 0.2, behind);
-    if (lace < front * (0.55 + 0.4 * s.y)) { tone = 0.04 + 0.08 * lace; blue *= 0.15; gold *= 0.3; }
+    let fo = smoothstep(front * (0.55 + 0.4 * s.y) + 0.04, front * (0.55 + 0.4 * s.y) - 0.04, lace) * step(0.001, front);
+    tone = mix(tone, 0.04 + 0.08 * lace, fo); blue *= 1.0 - 0.85 * fo; gold *= 1.0 - 0.7 * fo;
     // trails of foam left behind it
     let trail = noise2(vec2<f32>(g.x * 2.2, behind * 22.0));
     if (trail > 0.8 && behind < 1.4 * s.w && behind > fw) { tone = min(tone, 0.16); blue *= 0.5; }
@@ -224,6 +230,13 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
     o = sky(p, hz, moon);
   } else if (g.kind == 1) {
     o = sea(p, g, hz, moon);
+    // no ruled line where the sea meets the swash: the swash's sheet runs out over it, ragged
+    let out = g.d - SEA_D;
+    let rag = 0.25 + 0.55 * fbm(vec2<f32>(g.x * 0.8, 4.0));
+    let mixw = smoothstep(rag + 0.2, rag - 0.2, out);
+    if (mixw > 0.0) {
+      o = mix(o, beach(p, g, hz, moon), mixw);
+    }
   } else {
     o = beach(p, g, hz, moon);
   }
