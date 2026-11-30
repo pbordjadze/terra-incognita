@@ -73,6 +73,18 @@ impl Sound {
             }
         }
     }
+    /// Forgets every event not yet played (the warm-up's: its stars "regained" as the eye adapts).
+    pub fn clear(&self) {
+        if let Ok(mut s) = self.0.lock() {
+            s.events.clear();
+        }
+    }
+
+    #[cfg(test)]
+    pub fn queued(&self) -> usize {
+        self.0.lock().map(|s| s.events.len()).unwrap_or(0)
+    }
+
     pub fn mix(&self, m: &Mix) {
         if let Ok(mut s) = self.0.lock() {
             s.clatter = m.clatter;

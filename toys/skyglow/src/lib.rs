@@ -338,6 +338,8 @@ impl Toy for Skyglow {
             toy.update(ctx, 0.0, 1.0 / 15.0);
         }
         toy.sky.settle();
+        // the stars the warm-up saw come back are not news: none is heard when the sound starts
+        toy.sound.clear();
         // the shell's first update, not the warm-up's, is the toy's time 0
         toy.origin = None;
         // the old bare lamps: four throw their cones from the first frame, the rest start one after another, each

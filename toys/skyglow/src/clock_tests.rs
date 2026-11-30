@@ -23,3 +23,12 @@ fn a_shell_whose_clock_has_run_for_days_sees_the_same_toy() {
     // the sky turned to the same hour: the galactic core over the town as chosen
     assert!((a.sky.lst(a.t) - b.sky.lst(b.t)).abs() < 1e-6);
 }
+
+#[test]
+fn the_warm_up_leaves_no_stars_to_ring_when_the_sound_starts() {
+    let gpu = toy_kit::check::gpu().expect("a GPU");
+    let assets = toy_kit::DirAssets(toy_kit::check::assets_dir("skyglow"));
+    let mut ctx = Ctx::new(gpu, Box::new(assets), 390 * 3, 844 * 3, 3.0);
+    let toy = Skyglow::new(&mut ctx).expect("the toy");
+    assert_eq!(toy.sound.queued(), 0);
+}
