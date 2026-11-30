@@ -54,3 +54,4 @@ sample-and-hold of uniform noise).
 | Throats | Whitney, Permutations (1968) | optical sound, a musician (Balachandra), instrument unknown | the Whitneys' pendulum sound (1943–44), on `voice::optical` |
 | Magnet Marsh | Sinden, Force, Mass and Motion (1965) | none found | its lab's computer music: MUSIC's unit generators, on `voice::music` |
 | The Delta | Sandin, the Image Processor (1973) | performed live beside a synthesizer (Snyder; EMU in 1976) | a Moog-style modular patch, on `voice::analog` |
+| Shimmering | Cuba, Calculated Movements (1985) | two electronic scores for odd and even episodes (Simon, Wetherwax, Harris), instruments unknown | its year's two means in turn, FM and modular, on `voice::fm` and `voice::analog` |
