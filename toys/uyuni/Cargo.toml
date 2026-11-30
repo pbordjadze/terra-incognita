@@ -1,0 +1,23 @@
+[package]
+name = "uyuni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Uyuni (a working title): the Salar de Uyuni in Bolivia, the world's largest mirror after rain, drying into a crust of salt polygons drawn by convection beneath it; rendered as Blinn and Newell reflection-mapped their teapot at Utah in 1976."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "uyuni-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
