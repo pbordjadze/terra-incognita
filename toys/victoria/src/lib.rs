@@ -14,10 +14,11 @@
 pub mod cel;
 pub mod drawing;
 pub mod flower;
+pub mod later;
 pub mod life;
 pub mod scene;
 pub mod sound;
-pub mod wash;
+mod wash;
 
 use cel::{Cels, Sheet};
 use drawing::{Ripple, Scene, Sparkle, RIPPLE_S, SPARKLE_S};
@@ -237,17 +238,25 @@ impl Toy for Victoria {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        // the evening run ahead a second at a time, then the three backgrounds painted, one a slice
+        // the evening run ahead a third of a second at a time, then the three backgrounds painted, a strip
+        // a slice, once their pipelines (compiled on a thread of their own from the start) are ready
         if self.ahead < AHEAD_S {
             let mut n = 0;
-            while self.ahead < AHEAD_S && n < 30 {
+            while self.ahead < AHEAD_S && n < 10 {
                 self.step(1.0 / 30.0);
                 self.ahead += 1.0 / 30.0;
                 n += 1;
             }
             return false;
         }
-        self.paintings.paint_one(&ctx.gpu, &self.cam, &self.pads)
+        if !self.paintings.ready() {
+            // the pipelines are still compiling: give their thread the core
+            #[cfg(not(target_arch = "wasm32"))]
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            return false;
+        }
+        self.paintings
+            .step(&ctx.gpu, &self.cam, &self.pads, wash::WARM_MS)
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -303,7 +312,11 @@ impl Toy for Victoria {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        while !self.paintings.paint_one(&ctx.gpu, &self.cam, &self.pads) {}
+        if !self.paintings.done() {
+            // a resized screen's paintings, made again a strip a frame while the old ones stretch to fit
+            self.paintings
+                .step(&ctx.gpu, &self.cam, &self.pads, wash::FRAME_MS);
+        }
         let w = light(self.life.clock);
         let n = (self.t * DRAWINGS).floor() as i64;
         if self.drawn != Some(n) {

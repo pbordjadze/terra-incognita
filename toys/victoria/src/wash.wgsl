@@ -12,6 +12,8 @@ struct U {
   npads: f32,
   // f, cx, horizon (pixels of this painting), the eye's height (metres)
   cam: vec4<f32>,
+  // the strip being painted: its first row in the painting
+  strip: vec4<f32>,
   pads: array<vec4<f32>, 48>,
 };
 @group(0) @binding(0) var<uniform> u: U;
@@ -302,7 +304,7 @@ fn water(m: Model, mi: i32, px: vec2<f32>, hz: f32) -> vec3<f32> {
   var col = vec3<f32>(0.0);
   for (var k = 0; k < 4; k = k + 1) {
     let o = vec2<f32>(f32(k & 1) - 0.5, f32(k >> 1u) - 0.5) * 0.5 + vec2<f32>(f32(k >> 1u) - 0.5, 0.5 - f32(k & 1)) * 0.125;
-    col = col + shade(fc.xy + o);
+    col = col + shade(fc.xy + vec2<f32>(0.0, u.strip.x) + o);
   }
   return vec4<f32>(col * 0.25, 1.0);
 }
