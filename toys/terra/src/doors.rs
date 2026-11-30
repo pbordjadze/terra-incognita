@@ -49,7 +49,13 @@ pub enum Hit {
     Door(usize),
     /// Several gathered: the place to come down toward (their middle).
     Many(LonLat),
+    /// Several gathered that no nearness parts (`NEIGHBOURS`): each touch raises the next one's card.
+    Neighbours(Vec<usize>),
 }
+
+/// Lights closer than this many degrees of arc stay gathered even at the nearest the Earth comes (a toy's
+/// light 15 km from another's), so their gathering hands out their cards in turn instead of coming nearer.
+const NEIGHBOURS: f64 = 1.0;
 
 /// The lights' life: their glints, a touch's stir, a bare tap's ring.
 pub struct Life {
@@ -184,6 +190,25 @@ impl Life {
             .0;
         if s.doors.len() == 1 {
             return Some(Hit::Door(s.doors[0]));
+        }
+        let arc = |a: usize, b: usize| {
+            let (p, q) = (&self.doors[a].at, &self.doors[b].at);
+            let (p, q) = (
+                LonLat::new(p[0], p[1]).to_xyz(),
+                LonLat::new(q[0], q[1]).to_xyz(),
+            );
+            (p[0] * q[0] + p[1] * q[1] + p[2] * q[2])
+                .clamp(-1.0, 1.0)
+                .acos()
+                .to_degrees()
+        };
+        if s.doors
+            .iter()
+            .all(|&a| s.doors.iter().all(|&b| arc(a, b) < NEIGHBOURS))
+        {
+            let mut all = s.doors.clone();
+            all.sort_unstable();
+            return Some(Hit::Neighbours(all));
         }
         globe.unproject(s.at[0], s.at[1]).map(Hit::Many)
     }

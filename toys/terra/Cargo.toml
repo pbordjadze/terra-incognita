@@ -37,6 +37,10 @@ redcrabs = { path = "../redcrabs" }
 marsh = { path = "../marsh" }
 delta = { path = "../delta" }
 quake = { path = "../quake" }
+moonbow = { path = "../moonbow" }
+victoria = { path = "../victoria" }
+grunion = { path = "../grunion" }
+hatchlings = { path = "../hatchlings" }
 aurora = { path = "../aurora" }
 maelstrom = { path = "../maelstrom" }
 mayflies = { path = "../mayflies" }
