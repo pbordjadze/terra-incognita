@@ -115,7 +115,7 @@ impl Grunion {
         }
         let seed = (self.sheet.n % 9973) as f32;
         self.sheet
-            .expose(&ctx.gpu, &scene, [seed, 0.3, 0.92, 0.988]);
+            .expose(&ctx.gpu, &scene, [seed, 0.42, 0.92, 0.993]);
     }
 
     fn step(&mut self, dt: f32) {
@@ -123,7 +123,7 @@ impl Grunion {
         let half = self.view.half_width(SEA_D - 4.5).min(beach::SPAN);
         let mut land = Vec::new();
         for w in &mut self.beach.waves {
-            if w.topped() && !w.landed {
+            if w.ashore && w.t > 0.35 && !w.landed {
                 w.landed = true;
                 land.push(w.fish);
             }
@@ -168,7 +168,7 @@ impl Grunion {
 
     /// The night as it opens: mid-run, just after the high tide, fish on the sand and some already laying.
     fn run_ahead(&mut self) {
-        for _ in 0..(14.0 * 30.0) as usize {
+        for _ in 0..(22.0 * 30.0) as usize {
             self.step(1.0 / 30.0);
         }
         // a wave on its way in as the toy opens

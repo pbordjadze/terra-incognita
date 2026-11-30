@@ -38,5 +38,9 @@ fn at(t: texture_2d<f32>, p: vec2<i32>) -> vec3<f32> {
       o[k] = faded[k];
     }
   }
+  // charcoal laid over pastel buries it
+  let buried = clamp((o.x - c.x) * 1.6, 0.0, 1.0);
+  o.y = o.y * (1.0 - buried);
+  o.z = o.z * (1.0 - buried);
   return vec4<f32>(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }

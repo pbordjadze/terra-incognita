@@ -178,7 +178,7 @@ impl Voice {
             Note::Pluck(pan) => {
                 let hz = midi(TUNE[self.tune % TUNE.len()]);
                 self.tune += 1;
-                let p = Pluck::new(hz, rate, 0.34, 0.996, pan, &mut self.seed);
+                let p = Pluck::new(hz, rate, 0.6, 0.997, pan, &mut self.seed);
                 self.strings.push(p);
             }
             Note::Hatch(pan) => {
@@ -187,7 +187,7 @@ impl Voice {
                     if self.strings.len() >= 12 {
                         break;
                     }
-                    let mut p = Pluck::new(root * m, rate, 0.13, 0.993, pan, &mut self.seed);
+                    let mut p = Pluck::new(root * m, rate, 0.22, 0.994, pan, &mut self.seed);
                     p.delay = k as f32 * 0.11;
                     self.strings.push(p);
                 }
@@ -218,7 +218,7 @@ impl Voice {
         // the sea's bed: a low roar always there
         f[0] += (n - f[0]) * 0.02;
         f[1] += (f[0] - f[1]) * 0.05;
-        let mut mono = f[1] * 0.5;
+        let mut mono = f[1] * 0.3;
         // the brushes: band of noise for each break
         f[2] += (n - f[2]) * 0.35;
         let band = f[2] - f[3];
@@ -234,15 +234,18 @@ impl Voice {
             brush += e * b.amp;
         }
         self.brushes.retain(|b| b.t < b.rise + b.fall * 2.0);
-        mono += band * brush * 1.6;
+        mono += band * brush * 1.2;
         // the swash rushing up the sand: higher hiss
-        let hi = n - f[4];
-        f[4] += (n - f[4]) * 0.25;
-        mono += hi * self.lv[0] * 0.07;
+        // (a band of noise, 800 Hz to 5 kHz: sand and water, not air)
+        f[4] += (n - f[4]) * 0.45;
+        f[10] += (f[4] - f[10]) * 0.1;
+        let hi = f[4] - f[10];
+        mono += hi * self.lv[0] * 0.09;
         // the charcoal's scratch: crackling grains of high noise
         let grain = if rnd(&mut self.seed) > 0.93 { n } else { 0.0 };
-        f[5] += (grain - f[5]) * 0.7;
-        mono += (grain - f[5]) * self.lv[2] * 0.12;
+        f[5] += (grain - f[5]) * 0.55;
+        f[11] += (f[5] - f[11]) * 0.15;
+        mono += (f[5] - f[11]) * self.lv[2] * 0.1;
         // the eraser's rub: a rubbery low-mid noise, back and forth
         f[6] += (n - f[6]) * 0.08;
         f[7] += (f[6] - f[7]) * 0.08;

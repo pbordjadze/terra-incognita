@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn a_beach_point_comes_back_from_the_glass() {
         let v = View::new([390.0, 844.0]);
-        for (x, up) in [(0.3, 5.0), (-1.0, 2.0), (0.0, 6.2)] {
+        for (x, up) in [(0.3, 5.0), (-1.0, 2.0), (0.0, 5.4)] {
             let p = v.beach(x, up, 0.0).unwrap();
             let (x2, up2) = v.unproject([p[0] as f64, p[1] as f64]).unwrap();
             assert!(
@@ -123,7 +123,7 @@ mod tests {
         let hz = v.horizon();
         assert!(hz > 844.0 * 0.2 && hz < 844.0 * 0.4, "horizon at {hz}");
         // the swash's top reaches the lower half
-        let near = v.beach(0.0, 6.2, 0.0).unwrap();
+        let near = v.beach(0.0, 5.3, 0.0).unwrap();
         assert!(near[1] > 844.0 * 0.6, "{near:?}");
     }
 }

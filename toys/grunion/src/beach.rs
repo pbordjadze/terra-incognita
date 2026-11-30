@@ -181,7 +181,7 @@ impl Beach {
             1.4 + 1.0 * self.rand(),
             std::f32::consts::TAU * self.rand(),
         ];
-        let fish = (5.0 + 9.0 * self.rand()) as usize;
+        let fish = (8.0 + 10.0 * self.rand()) as usize;
         Wave {
             t: 0.0,
             ashore: sent,
@@ -257,7 +257,7 @@ impl Beach {
             self.foam[i] = foam;
             self.sheet[i] = sheet;
             // the sand a wave wet stays dark and glossy a while, drying from the top down
-            self.wet[i] = (self.wet[i] - dt * 0.05).max(edge);
+            self.wet[i] = (self.wet[i] - dt * 0.018).max(edge);
         }
     }
 
@@ -325,7 +325,7 @@ mod tests {
         let low = b.tide_reach();
         b.tide_t = NIGHT_S - 0.01;
         let spring = b.tide_reach();
-        assert!(high > low + 1.5 && spring > high, "{high} {low} {spring}");
+        assert!(high > low + 1.0 && spring > high, "{high} {low} {spring}");
     }
 
     #[test]

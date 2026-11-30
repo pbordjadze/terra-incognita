@@ -15,7 +15,7 @@ pub const LEN: f32 = 0.145;
 const DRILL_S: f32 = 2.6;
 const LAY_S: f32 = 8.0;
 /// The most fish on the sand at once, and nests kept.
-const MAX_FISH: usize = 90;
+const MAX_FISH: usize = 64;
 const MAX_NESTS: usize = 48;
 const MAX_SPECKS: usize = 240;
 
@@ -104,14 +104,15 @@ impl School {
         }
     }
 
-    /// The fish a wave carries ashore, landed along its edge as it tops out: a female or two, each with
-    /// her males, and some males alone. `half` is half the shore in view near the top of the swash.
+    /// The fish a wave carries ashore, in its swash as it starts up the sand: females, each with her
+    /// males, and some males alone; they ride up with the water and are left on the sand as it drains.
+    /// `half` is half the shore in view near the top of the swash.
     pub fn land(&mut self, beach: &mut Beach, n: usize, half: f32) {
         let mut placed = 0;
         while placed < n && self.fish.len() < MAX_FISH {
             let x = (beach.rand() * 2.0 - 1.0) * half;
             let top = beach.edge_at(x);
-            if top < 0.8 {
+            if top < 0.6 {
                 placed += 1;
                 continue;
             }
@@ -129,13 +130,13 @@ impl School {
                 };
                 let a = beach.rand() * std::f32::consts::TAU;
                 let fx = x + near * a.cos();
-                let fu = top * (0.86 + 0.1 * beach.rand()) + near * a.sin() * 0.5;
+                let fu = top * (0.45 + 0.5 * beach.rand()) + near * a.sin() * 0.5;
                 self.fish.push(Fish {
                     x: fx,
-                    up: fu.max(0.5),
+                    up: fu.max(0.4),
                     heading: beach.rand() * std::f32::consts::TAU,
                     female: female && k == 0,
-                    state: State::Flipping,
+                    state: State::Riding,
                     t: 0.0,
                     phase: beach.rand() * std::f32::consts::TAU,
                     round: [0.0, 0.0],
@@ -205,7 +206,12 @@ impl School {
             }
             State::Riding => {
                 if covered {
-                    f.up += flow.min(if f.leaving { 0.0 } else { 9.0 }) * dt * 0.9;
+                    f.up += if f.leaving {
+                        flow.min(0.0)
+                    } else {
+                        flow.max(0.0)
+                    } * dt
+                        * 0.9;
                     f.heading += (f.phase * 0.7).sin() * dt;
                 } else if !f.leaving {
                     f.state = State::Flipping;
@@ -359,7 +365,7 @@ mod tests {
             b.step(dt);
             let mut land = Vec::new();
             for w in &mut b.waves {
-                if w.topped() && !w.landed {
+                if w.ashore && w.t > 0.35 && !w.landed {
                     w.landed = true;
                     land.push(w.fish);
                 }
