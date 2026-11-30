@@ -67,7 +67,7 @@ toys/murmuration/src/flock.rs::nearest 57 21
 toys/murmuration/src/flock.rs::step 125 26
 toys/murmuration/src/lib.rs::draw 125 15
 toys/murmuration/src/lib.rs::new 272 2
-toys/murmuration/src/lib.rs::update 130 18
+toys/murmuration/src/lib.rs::update 107 18
 toys/screw/src/lib.rs::draw 163 19
 toys/screw/src/lib.rs::pointer 89 24
 toys/screw/src/practice.rs::record 123 22

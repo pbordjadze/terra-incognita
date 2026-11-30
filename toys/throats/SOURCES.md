@@ -81,3 +81,16 @@ Whitney's method and later films, not of this film's every figure); the 48 s cyc
 two exposures and the open shutter; the dots swelling a little as a slow pulse runs out across the field; a newcomer's dot swelling in and the loser's opening into a fading ring;
 close in, each dot a rosette of six turned to its lizard's heading; the dots' bloom and the print's grain;
 the three colours (the toy's own throats).
+
+## The sound (the Whitneys' pendulums, `src/sound.rs`)
+
+Permutations has "optical sound" and "Music by Balachandra" (https://em-arts.org/en/independent-films/permutations);
+no source found names his instrument, so the voice is not that score but the Whitney brothers' own means:
+for Five Film Exercises (1943–44) they made "pioneer electronic music sound scores ... using the
+pendulum", "to write sounds directly on the film's soundtrack area" as "a variable area sound track"
+(William Moritz, quoted by the distributor), heard as "mathematically even chromatic glissandos and
+reverberating pulsations" (https://peoplesgdarchive.org/item/2749/five-film-exercises-film-1-4).
+Drawn: a pair of damped pendulum tones for each throat colour (4 : 5 : 6 over A, and each one's octave),
+pushed by the rocks that colour takes each step and by your strokes, kept swinging by the share of the
+hill it holds; read through a mono optical track (`toy_kit::voice::optical::Track`, its highs and grain
+our reading). The pendulums' number and tuning in the original are not known.

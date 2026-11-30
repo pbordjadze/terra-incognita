@@ -84,6 +84,8 @@ pub struct Comb {
     t: f32,
     acc: f32,
     rng: Rng,
+    /// Flips begun since the sound last asked, and the sum of their columns (`take_flips`).
+    flips: (u32, f32),
 }
 
 impl Comb {
@@ -125,6 +127,7 @@ impl Comb {
             t: 0.0,
             acc: 0.0,
             rng: Rng(seed),
+            flips: (0, 0.0),
         }
     }
 
@@ -167,6 +170,25 @@ impl Comb {
     fn fire(&mut self, i: usize) {
         self.fired[i] = self.t;
         self.flash[i] = 1.0;
+        self.flips.0 += 1;
+        self.flips.1 += (i % self.gw) as f32;
+    }
+
+    /// The flips begun since the last call, and where across the comb they were on the whole (-1 left
+    /// .. 1 right).
+    pub fn take_flips(&mut self) -> (u32, f32) {
+        let (n, sum) = std::mem::take(&mut self.flips);
+        let x = if n > 0 {
+            (sum / n as f32) / (self.gw.max(2) - 1) as f32 * 2.0 - 1.0
+        } else {
+            0.0
+        };
+        (n, x)
+    }
+
+    /// The bees on the comb.
+    pub fn bees(&self) -> usize {
+        self.bee.iter().filter(|b| **b).count()
     }
 
     /// Each resting bee beside flipping ones flips too, sooner the more of them there are.
