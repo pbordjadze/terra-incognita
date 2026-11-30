@@ -45,9 +45,12 @@ enum Grab {
 /// Opening's work left (`Toy::warm`): the drawings, the board, the sky run ahead.
 enum Stage {
     Drawings(usize),
-    /// the model sheet's mip levels, the cloud cels', then the camera with them
-    Atlas,
-    Cels(Box<Mipped>),
+    /// the model sheet as bytes, a band of rows a slice, then its mip levels, a band a slice
+    Atlas(Box<Mipped>),
+    Mips(Box<Mipped>),
+    /// the cloud cels painted, the camera's shader read, then its pipelines with them
+    Cels(Box<(Mipped, Sheet, usize)>),
+    Shader(Box<[Mipped; 2]>),
     Camera(Box<(Pipes, [Mipped; 2])>),
     Board,
     Ahead(usize),
@@ -80,13 +83,101 @@ pub struct Batumi {
     still: bool,
 }
 
+/// A board painted again after a resize: at most this many rows a frame, in bands of `REPAINT_BAND`,
+/// stopping once a frame has spent `REPAINT_S` seconds on it.
+const REPAINT_ROWS: usize = 16;
+const REPAINT_BAND: usize = 4;
+const REPAINT_S: f64 = 0.002;
+
+/// The atlas's rows made a warming slice (half as many of a mip's: each reads four).
+const ATLAS_ROWS: usize = 384;
+
 impl Batumi {
+    /// The camera's warming stages, from the drawings' atlas to the camera made.
+    fn make_camera(&mut self, ctx: &mut Ctx) {
+        match self.stage {
+            // each band a few milliseconds: the warming is shared with a browser's one thread
+            Stage::Atlas(ref mut atlas) => {
+                if atlas.first_rows(&self.drawings, ATLAS_ROWS) {
+                    self.drawings = Sheet::new(1, 1);
+                    self.stage = Stage::Mips(self.take_atlas());
+                }
+            }
+            Stage::Mips(ref mut atlas) => {
+                if atlas.mip_rows(ATLAS_ROWS / 2) && atlas.levels() >= 4 {
+                    let atlas = *self.take_atlas();
+                    self.stage = Stage::Cels(Box::new((atlas, airbrush::cels_sheet(), 0)));
+                }
+            }
+            Stage::Cels(ref mut making) if making.2 < airbrush::CEL_STEPS => {
+                airbrush::cels_step(&mut making.1, making.2);
+                making.2 += 1;
+            }
+            Stage::Cels(_) => {
+                let Stage::Cels(making) = std::mem::replace(&mut self.stage, Stage::Done) else {
+                    unreachable!("the stage is the cels'")
+                };
+                let (atlas, sheet, _) = *making;
+                self.stage = Stage::Shader(Box::new([atlas, Mipped::of(&sheet, 3)]));
+            }
+            Stage::Shader(_) => {
+                let Stage::Shader(sheets) = std::mem::replace(&mut self.stage, Stage::Done) else {
+                    unreachable!("the stage is the shader's")
+                };
+                self.stage = Stage::Camera(Box::new((Pipes::new(&ctx.gpu), *sheets)));
+            }
+            Stage::Camera(ref mut making) => {
+                if making.0.step(&ctx.gpu) {
+                    let Stage::Camera(making) = std::mem::replace(&mut self.stage, Stage::Board)
+                    else {
+                        unreachable!("the stage is the camera's")
+                    };
+                    let (pipes, [atlas, cels]) = *making;
+                    self.camera = Some(Camera::new(&ctx.gpu, self.px, pipes, &atlas, &cels));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The drawings' atlas, taken from the stage that holds it.
+    fn take_atlas(&mut self) -> Box<Mipped> {
+        match std::mem::replace(&mut self.stage, Stage::Done) {
+            Stage::Atlas(m) | Stage::Mips(m) => m,
+            _ => unreachable!("the stage holds the atlas"),
+        }
+    }
+
     fn finish_board(&mut self, ctx: &mut Ctx) {
         if let (Some(b), Some(cam)) = (&self.board, &mut self.camera) {
             if b.done {
                 cam.set_board(&ctx.gpu, b.w, b.h, &b.texels());
                 self.board = None;
                 self.exposed = -1;
+            }
+        }
+    }
+
+    /// A board being painted again for a new screen: a few bands of rows a frame, as many as fit in
+    /// `REPAINT_S` (all `REPAINT_ROWS` in the headless check, which has no work clock); the pen work in a
+    /// frame of its own.
+    fn repaint(&mut self, ctx: &mut Ctx) {
+        let Some(b) = &mut self.board else { return };
+        let start = toy_kit::work_clock();
+        let mut rows = 0;
+        while rows < REPAINT_ROWS {
+            if b.slice(REPAINT_BAND) {
+                self.finish_board(ctx);
+                return;
+            }
+            rows += REPAINT_BAND;
+            if b.sprayed() {
+                return;
+            }
+            if let (Some(a), Some(now)) = (start, toy_kit::work_clock()) {
+                if now - a >= REPAINT_S {
+                    return;
+                }
             }
         }
     }
@@ -308,33 +399,16 @@ impl Toy for Batumi {
                     drawings::draw(&mut self.drawings, e, k, p, j);
                 }
                 self.stage = if end >= total {
-                    Stage::Atlas
+                    Stage::Atlas(Box::new(Mipped::begin(&self.drawings)))
                 } else {
                     Stage::Drawings(end)
                 };
             }
-            Stage::Atlas => {
-                let atlas = Mipped::first(&self.drawings);
-                self.drawings = Sheet::new(1, 1);
-                self.stage = Stage::Cels(Box::new(atlas));
-            }
-            // the atlas's mips, one a slice
-            Stage::Cels(ref mut atlas) if atlas.levels() < 4 => atlas.mip(),
-            Stage::Cels(ref mut atlas) => {
-                let atlas = std::mem::replace(atlas.as_mut(), Mipped::empty());
-                let cels = Mipped::of(&airbrush::cels(), 3);
-                self.stage = Stage::Camera(Box::new((Pipes::new(&ctx.gpu), [atlas, cels])));
-            }
-            Stage::Camera(ref mut making) => {
-                if making.0.step(&ctx.gpu) {
-                    let Stage::Camera(making) = std::mem::replace(&mut self.stage, Stage::Board)
-                    else {
-                        unreachable!("the stage is the camera's")
-                    };
-                    let (pipes, [atlas, cels]) = *making;
-                    self.camera = Some(Camera::new(&ctx.gpu, self.px, pipes, &atlas, &cels));
-                }
-            }
+            Stage::Atlas(_)
+            | Stage::Mips(_)
+            | Stage::Cels(_)
+            | Stage::Shader(_)
+            | Stage::Camera(_) => self.make_camera(ctx),
             Stage::Board => {
                 let done = self.board.as_mut().is_none_or(|b| b.slice(20));
                 if done {
@@ -389,11 +463,8 @@ impl Toy for Batumi {
         self.t = t;
         self.still = ctx.reduce_motion;
         let dt = dt.clamp(0.0, 0.1);
-        // a board being painted again for a new screen: a band of rows a frame
-        if let Some(b) = &mut self.board {
-            if !matches!(self.stage, Stage::Drawings(_)) && b.slice(16) {
-                self.finish_board(ctx);
-            }
+        if !matches!(self.stage, Stage::Drawings(_)) {
+            self.repaint(ctx);
         }
         if !matches!(self.stage, Stage::Done) {
             return;

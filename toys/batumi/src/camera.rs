@@ -39,10 +39,6 @@ pub struct Mipped {
 }
 
 impl Mipped {
-    /// Nothing yet (a placeholder while a stage hands its sheet on).
-    pub fn empty() -> Mipped {
-        Mipped { levels: Vec::new() }
-    }
     pub fn of(s: &Sheet, mips: u32) -> Mipped {
         let mut m = Mipped::first(s);
         while m.levels() < mips as usize {
@@ -50,28 +46,63 @@ impl Mipped {
         }
         m
     }
-    /// The sheet's full-size level alone (a big sheet's mips are made a slice at a time with `mip`).
+    /// The sheet's full-size level alone, made at once.
     pub fn first(s: &Sheet) -> Mipped {
+        let mut m = Mipped::begin(s);
+        m.first_rows(s, s.h);
+        m
+    }
+    /// A sheet's full-size level, none of its rows made yet (a big sheet's are made a band at a time
+    /// with `first_rows`, its mips with `mip_rows`).
+    pub fn begin(s: &Sheet) -> Mipped {
+        Mipped {
+            levels: vec![([s.w, s.h], Vec::with_capacity(s.px.len() * 2))],
+        }
+    }
+    /// Up to `rows` more of the sheet's rows into the full-size level; true once it is whole.
+    pub fn first_rows(&mut self, s: &Sheet, rows: usize) -> bool {
         let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-        let mut first = Vec::with_capacity(s.px.len() * 2);
-        for p in &s.px {
+        let first = &mut self.levels[0].1;
+        let from = first.len() / 2 / s.w.max(1);
+        let to = from.saturating_add(rows).min(s.h);
+        for p in &s.px[from * s.w..to * s.w] {
             first.push(byte(p[0] * p[1]));
             first.push(byte(p[1]));
         }
-        Mipped {
-            levels: vec![([s.w, s.h], first)],
-        }
+        to >= s.h
     }
+    /// Levels begun, the last perhaps not yet whole (`whole`).
     pub fn levels(&self) -> usize {
         self.levels.len()
     }
+    /// Whether the last level begun has all its rows.
+    pub fn whole(&self) -> bool {
+        self.levels
+            .last()
+            .is_none_or(|([w, h], px)| px.len() == w * h * 2)
+    }
     /// One more mip level, half the last one's size.
     pub fn mip(&mut self) {
-        let ([w, h], last) = &self.levels[self.levels.len() - 1];
+        self.mip_rows(usize::MAX);
+    }
+    /// Up to `rows` rows of the next mip level, half the last whole one's size, begun if the last level
+    /// is whole; true once the level being made is whole.
+    pub fn mip_rows(&mut self, rows: usize) -> bool {
+        if self.whole() {
+            let [w, h] = self.levels[self.levels.len() - 1].0;
+            let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+            self.levels
+                .push(([nw, nh], Vec::with_capacity(nw * nh * 2)));
+        }
+        let n = self.levels.len();
+        let (made, making) = self.levels.split_at_mut(n - 1);
+        let ([w, h], last) = &made[n - 2];
         let (w, h) = (*w, *h);
-        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-        let mut next = Vec::with_capacity(nw * nh * 2);
-        for y in 0..nh {
+        let ([nw, nh], next) = &mut making[0];
+        let (nw, nh) = (*nw, *nh);
+        let from = next.len() / 2 / nw;
+        let to = from.saturating_add(rows).min(nh);
+        for y in from..to {
             let (r0, r1) = ((2 * y).min(h - 1) * w, (2 * y + 1).min(h - 1) * w);
             for x in 0..nw {
                 let (c0, c1) = ((2 * x).min(w - 1), (2 * x + 1).min(w - 1));
@@ -84,7 +115,7 @@ impl Mipped {
                 }
             }
         }
-        self.levels.push(([nw, nh], next));
+        to >= nh
     }
 
     fn texture(&self, gpu: &Gpu, label: &str) -> wgpu::TextureView {
@@ -542,4 +573,23 @@ fn pipeline(
             multiview_mask: None,
             cache: None,
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn made_in_bands_the_mips_are_the_same() {
+        let mut s = Sheet::new(37, 23);
+        for (i, p) in s.px.iter_mut().enumerate() {
+            *p = [(i % 7) as f32 / 6.0, (i % 5) as f32 / 4.0];
+        }
+        let whole = Mipped::of(&s, 4);
+        let mut bands = Mipped::begin(&s);
+        while !bands.first_rows(&s, 3) {}
+        while !(bands.mip_rows(2) && bands.levels() >= 4) {}
+        assert!(bands.whole());
+        assert_eq!(whole.levels, bands.levels);
+    }
 }

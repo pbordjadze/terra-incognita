@@ -109,6 +109,11 @@ impl Board {
         }
     }
 
+    /// Whether every row is sprayed (the pen work may be left).
+    pub fn sprayed(&self) -> bool {
+        self.row >= self.h
+    }
+
     /// Sprays one band of rows (every pass over them); true when the board is painted, pen work and all.
     pub fn slice(&mut self, rows: usize) -> bool {
         if self.done {
@@ -379,77 +384,100 @@ fn grove(a: f64, b: f64) -> Option<f64> {
 pub const CLOUD: [usize; 2] = [256, 128];
 pub const SHIMMER: [usize; 2] = [64, 128];
 pub fn cels() -> Sheet {
-    let mut s = Sheet::new(2 * CLOUD[0], 2 * CLOUD[1] + SHIMMER[1]);
-    for k in 0..4u32 {
-        let ox = (k % 2) as f32 * CLOUD[0] as f32;
-        let oy = (k / 2) as f32 * CLOUD[1] as f32;
-        let base = oy + CLOUD[1] as f32 * 0.80;
-        // the puffs, each its own cut-paper round: a back row of small ones heaped on top, then a front
-        // row along the flat base, the middle ones taller
-        let n = 5 + k as usize % 3;
-        let mut puffs = Vec::new();
-        for i in 0..n + 1 {
-            let u = (i as f32 + 0.2 + 0.6 * hash(i as u32, k, 5)) / (n + 1) as f32;
-            let r =
-                14.0 + 16.0 * (std::f32::consts::PI * u).sin() * (0.6 + 0.4 * hash(i as u32, k, 6));
-            let cx = ox + 40.0 + u * (CLOUD[0] as f32 - 80.0);
-            let lift = 30.0 + 26.0 * (std::f32::consts::PI * u).sin();
-            puffs.push([cx, base - lift - r * 0.5, r]);
-        }
-        for i in 0..n {
-            let u = (i as f32 + 0.5) / n as f32;
-            let r =
-                22.0 + 30.0 * (std::f32::consts::PI * u).sin() * (0.6 + 0.4 * hash(i as u32, k, 2));
-            let cx = ox + 22.0 + u * (CLOUD[0] as f32 - 44.0) + 8.0 * (hash(i as u32, k, 3) - 0.5);
-            let cy = base - r * (0.65 + 0.25 * hash(i as u32, k, 4));
-            puffs.push([cx, cy, r]);
-        }
-        for y in 0..CLOUD[1] {
-            for x in 0..CLOUD[0] {
-                let px = ox + x as f32 + 0.5;
-                let py = oy + y as f32 + 0.5;
-                if py > base {
-                    continue;
-                }
-                let mut cover: f32 = 0.0;
-                let mut lit: f32 = 0.0;
-                // the frontmost puff over this point, how near its rim, and whether one lies behind it
-                let mut rim = 0.0f32;
-                let mut under = false;
-                for (j, p) in puffs.iter().enumerate() {
-                    let d = ((px - p[0]).powi(2) + (py - p[1]).powi(2)).sqrt();
-                    if d > p[2] * 1.06 + 1.0 {
-                        continue;
-                    }
-                    // cut by hand: each round a little out of true
-                    let th = (py - p[1]).atan2(px - p[0]);
-                    let r = p[2] * (1.0 + 0.05 * (3.0 * th + j as f32 * 1.7).sin());
-                    let c = (r - d + 0.5).clamp(0.0, 1.0);
-                    if c > 0.0 {
-                        under = cover > 0.5;
-                        rim = (-(r - d).max(0.0) / 6.0).exp();
-                        lit = 1.0 - (py - (p[1] - p[2])) / (2.0 * p[2]);
-                    }
-                    cover = cover.max(c);
-                }
-                if cover <= 0.0 {
-                    continue;
-                }
-                let up = base - py;
-                // a frisket's edge on each front puff where it lies over another: a soft grey rim
-                let edge = if under { 4.0 * rim } else { 0.0 };
-                let n = droplets(
-                    18.0 * (-up / 26.0).exp() + 5.0 * (1.0 - lit.clamp(0.0, 1.0)) + edge,
-                    x as u32,
-                    y as u32,
-                    40 + k,
-                );
-                let tone = 0.97 * (1.0 - (1.0 - (1.0 - DROP).powf(n)) * (1.0 - PAINT));
-                let i = (oy as usize + y) * s.w + ox as usize + x;
-                s.px[i] = [tone, cover * 0.97];
+    let mut s = cels_sheet();
+    for i in 0..CEL_STEPS {
+        cels_step(&mut s, i);
+    }
+    s
+}
+
+/// The airbrushed cels' steps: each cloud, then the shimmer (one a warming slice).
+pub const CEL_STEPS: usize = 5;
+
+/// The cels' sheet, nothing painted on it yet.
+pub fn cels_sheet() -> Sheet {
+    Sheet::new(2 * CLOUD[0], 2 * CLOUD[1] + SHIMMER[1])
+}
+
+/// Paints step `i` of `CEL_STEPS` on the cels' sheet: cloud `i`, or the shimmer.
+pub fn cels_step(s: &mut Sheet, i: usize) {
+    if i < 4 {
+        cloud(s, i as u32);
+    } else {
+        shimmer(s);
+    }
+}
+
+fn cloud(s: &mut Sheet, k: u32) {
+    let ox = (k % 2) as f32 * CLOUD[0] as f32;
+    let oy = (k / 2) as f32 * CLOUD[1] as f32;
+    let base = oy + CLOUD[1] as f32 * 0.80;
+    // the puffs, each its own cut-paper round: a back row of small ones heaped on top, then a front
+    // row along the flat base, the middle ones taller
+    let n = 5 + k as usize % 3;
+    let mut puffs = Vec::new();
+    for i in 0..n + 1 {
+        let u = (i as f32 + 0.2 + 0.6 * hash(i as u32, k, 5)) / (n + 1) as f32;
+        let r = 14.0 + 16.0 * (std::f32::consts::PI * u).sin() * (0.6 + 0.4 * hash(i as u32, k, 6));
+        let cx = ox + 40.0 + u * (CLOUD[0] as f32 - 80.0);
+        let lift = 30.0 + 26.0 * (std::f32::consts::PI * u).sin();
+        puffs.push([cx, base - lift - r * 0.5, r]);
+    }
+    for i in 0..n {
+        let u = (i as f32 + 0.5) / n as f32;
+        let r = 22.0 + 30.0 * (std::f32::consts::PI * u).sin() * (0.6 + 0.4 * hash(i as u32, k, 2));
+        let cx = ox + 22.0 + u * (CLOUD[0] as f32 - 44.0) + 8.0 * (hash(i as u32, k, 3) - 0.5);
+        let cy = base - r * (0.65 + 0.25 * hash(i as u32, k, 4));
+        puffs.push([cx, cy, r]);
+    }
+    for y in 0..CLOUD[1] {
+        for x in 0..CLOUD[0] {
+            let px = ox + x as f32 + 0.5;
+            let py = oy + y as f32 + 0.5;
+            if py > base {
+                continue;
             }
+            let mut cover: f32 = 0.0;
+            let mut lit: f32 = 0.0;
+            // the frontmost puff over this point, how near its rim, and whether one lies behind it
+            let mut rim = 0.0f32;
+            let mut under = false;
+            for (j, p) in puffs.iter().enumerate() {
+                let d = ((px - p[0]).powi(2) + (py - p[1]).powi(2)).sqrt();
+                if d > p[2] * 1.06 + 1.0 {
+                    continue;
+                }
+                // cut by hand: each round a little out of true
+                let th = (py - p[1]).atan2(px - p[0]);
+                let r = p[2] * (1.0 + 0.05 * (3.0 * th + j as f32 * 1.7).sin());
+                let c = (r - d + 0.5).clamp(0.0, 1.0);
+                if c > 0.0 {
+                    under = cover > 0.5;
+                    rim = (-(r - d).max(0.0) / 6.0).exp();
+                    lit = 1.0 - (py - (p[1] - p[2])) / (2.0 * p[2]);
+                }
+                cover = cover.max(c);
+            }
+            if cover <= 0.0 {
+                continue;
+            }
+            let up = base - py;
+            // a frisket's edge on each front puff where it lies over another: a soft grey rim
+            let edge = if under { 4.0 * rim } else { 0.0 };
+            let n = droplets(
+                18.0 * (-up / 26.0).exp() + 5.0 * (1.0 - lit.clamp(0.0, 1.0)) + edge,
+                x as u32,
+                y as u32,
+                40 + k,
+            );
+            let tone = 0.97 * (1.0 - (1.0 - (1.0 - DROP).powf(n)) * (1.0 - PAINT));
+            let i = (oy as usize + y) * s.w + ox as usize + x;
+            s.px[i] = [tone, cover * 0.97];
         }
     }
+}
+
+fn shimmer(s: &mut Sheet) {
     for k in 0..3usize {
         let ox = k as f32 * SHIMMER[0] as f32;
         let oy = 2.0 * CLOUD[1] as f32;
@@ -468,5 +496,4 @@ pub fn cels() -> Sheet {
             s.stroke(&pts, 2.2, 0.9, false, 0.25);
         }
     }
-    s
 }
