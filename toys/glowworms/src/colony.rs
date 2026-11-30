@@ -15,7 +15,7 @@ use crate::cave::{add, inside, len, mul, norm, sub, V3};
 /// The rules, as the sheet's switches.
 pub const RULES: [&str; 3] = [
     "Hunger makes light",
-    "Noise dims them",
+    "Noise puts them out",
     "Threads catch midges",
 ];
 pub const HUNGER: usize = 0;
@@ -30,10 +30,10 @@ const GLOW_TAU: f32 = 1.4;
 const DARKEN_TAU: f32 = 0.4;
 /// ...and relights with this one, after a wait of its own (s): each comes back on by itself, point by point.
 const RELIGHT_TAU: f32 = 1.0;
-/// A disturbance spreads over the ceiling at this pace (m/s; slowed, so the darkness can be seen to travel).
-const WAVE_SPEED: f32 = 2.4;
+/// A disturbance spreads over the ceiling at this pace (m/s; slow enough that the darkness can be seen to travel).
+const WAVE_SPEED: f32 = 4.5;
 /// How far one is felt (m).
-const WAVE_REACH: f32 = 14.0;
+const WAVE_REACH: f32 = 22.0;
 /// A caught midge is hauled up this fast (m/s).
 const HAUL_SPEED: f32 = 0.028;
 /// A shortened snare grows back this fast (m/s).
@@ -173,7 +173,7 @@ impl Colony {
                     shake: 0.0,
                 });
             }
-            let hunger = rng.unit().powf(0.7);
+            let hunger = rng.unit();
             larvae.push(Larva {
                 p,
                 hunger,
@@ -205,9 +205,9 @@ impl Colony {
     /// The light a larva would show, fed or hungry, if nothing disturbed it.
     fn lure(&self, l: &Larva) -> f32 {
         if self.on[HUNGER] {
-            0.04 + 0.96 * l.hunger.powf(1.6)
+            0.04 + 0.96 * l.hunger.powf(2.5)
         } else {
-            0.12
+            0.3
         }
     }
 
@@ -343,11 +343,11 @@ impl Colony {
                 if d < r0 || d >= r1 {
                     continue;
                 }
-                let s = w.strength * (-d / 10.0).exp();
+                let s = w.strength * (-d / 16.0).exp();
                 let target = (1.0 - s * 1.2).max(0.01);
                 if target < l.dim_target - 0.05 {
                     l.dim_target = target;
-                    let wait = 2.0 + self.rng.unit() * 6.0 + d * 0.35;
+                    let wait = 2.0 + self.rng.unit() * 5.0 + d * 0.2;
                     l.relight_at = t + wait;
                     if s > 0.3 && self.heard.dimmed.len() < 96 {
                         self.heard.dimmed.push(l.p);

@@ -89,7 +89,7 @@ fn boat_at(t: f64) -> V3 {
 fn camera(t: f64, rock: f32, w: f32, h: f32) -> Camera {
     let tt = t as f32;
     let yaw = 0.07 * (tt * 0.045 + 0.4).sin();
-    let pitch = 0.12 + 0.03 * (tt * 0.06).sin() + 0.045 * rock * (tt * 3.9).sin();
+    let pitch = 0.2 + 0.03 * (tt * 0.06).sin() + 0.045 * rock * (tt * 3.9).sin();
     let roll = 0.07 * rock * (tt * 3.0 + 1.0).sin();
     let bob = 0.02 * rock * (tt * 3.9).cos();
     let at = boat_at(t);
@@ -470,7 +470,7 @@ impl Toy for Waitomo {
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let scene = Scene {
             t: self.t as f32,
-            exposure: 3.0,
+            exposure: 4.5,
             floor: self.projector.ambient * 0.004,
             rings: &self.water.rings,
         };
@@ -521,8 +521,8 @@ impl Toy for Waitomo {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "In the caves at Waitomo, glowworm larvae hang sticky threads from the ceiling and glow to lure midges up from the stream.",
-            "A hungry larva glows brighter. A noise puts them out, and they relight one by one.",
-            "Tap to make a noise: an oar on the water, a voice in the air. Drag up from the water to raise midges. Shake to rock the boat.",
+            "A hungry larva glows brighter. A noise puts the lights near it out, and they relight one by one.",
+            "Tap the water for an oar, the air above it for a voice: either is a noise. Drag up from the water to raise midges, the pale specks. Shake to rock the boat.",
         ]))
     }
 
