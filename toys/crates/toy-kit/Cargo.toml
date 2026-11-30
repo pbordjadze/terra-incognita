@@ -31,8 +31,12 @@ anyhow = { workspace = true }
 [target.'cfg(target_os = "ios")'.dependencies]
 wgpu = { workspace = true, features = ["metal"] }
 
-[target.'cfg(all(not(target_os = "ios"), not(target_arch = "wasm32")))'.dependencies]
+[target.'cfg(all(not(target_os = "ios"), not(target_os = "android"), not(target_arch = "wasm32")))'.dependencies]
 wgpu = { workspace = true, features = ["vulkan", "metal", "counters"] }
+
+# Android: Vulkan, and OpenGL ES where a phone's Vulkan driver is missing or refuses (older Mali, the emulator)
+[target.'cfg(target_os = "android")'.dependencies]
+wgpu = { workspace = true, features = ["vulkan", "gles"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { workspace = true, features = ["webgpu"] }
