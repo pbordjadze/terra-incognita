@@ -48,3 +48,7 @@ path = "src/bin/open_times.rs"
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "terra-frame-times"
+path = "src/bin/frame_times.rs"
