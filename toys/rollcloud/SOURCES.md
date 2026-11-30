@@ -144,7 +144,7 @@ flat disc; the ground's triangles (a period image generator's terrain, not Gardn
 ground plane); the glider's six ellipsoids (the 1984 brochure speaks of aircraft among his objects, not
 how they were built).
 
-## Sound (`sound.rs`)
+## The sound: an electric audio variometer (`sound.rs`)
 
 All synthesized live from the flight, no recordings: the variometer as attested above (silent from
 −1.3 to +0.25 m/s, chopped above it, its pitch 640 Hz + 240 Hz per m/s and its chops 1.6 + 2.1 per second
