@@ -33,6 +33,9 @@ pub enum Hit {
     },
 }
 
+/// The most hits queued for the audio thread.
+const MAX_HITS: usize = 64;
+
 #[derive(Default)]
 struct Shared {
     hits: Vec<Hit>,
@@ -45,7 +48,7 @@ impl Sound {
     pub fn hit(&self, h: Hit) {
         if let Ok(mut s) = self.0.lock() {
             // a storm of fingers can't queue forever: the audio thread takes them every few ms
-            if s.hits.len() < 64 {
+            if s.hits.len() < MAX_HITS {
                 s.hits.push(h);
             }
         }
@@ -85,9 +88,14 @@ impl Partial {
     }
 }
 
-/// A note: its partials, where it sits left and right, and the mezrab's click.
+/// The most partials a note has: a course's four strings, seven each.
+const MAX_PARTS: usize = 28;
+
+/// A note: its partials (the first `len` of `parts`, a fixed array so that striking one allocates nothing
+/// on the audio thread), where it sits left and right, and the mezrab's click.
 struct Note {
-    parts: Vec<Partial>,
+    parts: [Partial; MAX_PARTS],
+    len: usize,
     pan: f32,
     click: f32,
     age: f32,
@@ -167,6 +175,9 @@ const MAX_NOTES: usize = 14;
 
 struct Voice {
     shared: Arc<Mutex<Shared>>,
+    /// hits taken from `shared`, waiting to sound
+    pending: Vec<Hit>,
+    /// never more than `MAX_NOTES`, its room made once
     notes: Vec<Note>,
     creaks: Vec<Creak>,
     track: Option<Track>,
@@ -178,6 +189,7 @@ impl Voice {
     fn new(shared: Arc<Mutex<Shared>>) -> Voice {
         Voice {
             shared,
+            pending: Vec::with_capacity(MAX_HITS),
             notes: Vec::with_capacity(MAX_NOTES),
             creaks: Vec::with_capacity(8),
             track: None,
@@ -196,7 +208,8 @@ impl Voice {
     fn santur(&mut self, freq: f32, vel: f32, pan: f32) {
         let rate = self.rate;
         let vel = vel.clamp(0.0, 1.4);
-        let mut parts = Vec::with_capacity(28);
+        let mut parts = [Partial::default(); MAX_PARTS];
+        let mut len = 0;
         // the four strings of a course, a few cents apart, and each a little different in how long it rings
         for (s, cents) in [-1.7f32, -0.4, 0.8, 2.1].iter().enumerate() {
             let f = freq * 2f32.powf(cents / 1200.0);
@@ -213,11 +226,13 @@ impl Voice {
                 let amp = vel * place * bright / kf.powf(0.6) * 0.13;
                 let tau = (3.2 - 0.35 * s as f32) / (1.0 + 0.4 * (kf - 1.0));
                 let phase = self.noise() * 3.1;
-                parts.push(Partial::new(fk, amp, tau, rate, phase));
+                parts[len] = Partial::new(fk, amp, tau, rate, phase);
+                len += 1;
             }
         }
         self.push_note(Note {
             parts,
+            len,
             pan,
             click: 0.05 * vel,
             age: 0.0,
@@ -229,18 +244,20 @@ impl Voice {
         let vel = vel.clamp(0.0, 1.0);
         // a small cast bell's inharmonic partials
         let f = 1560.0;
-        let parts = [
+        let ring = [
             (1.0, 1.0, 1.8),
             (2.31, 0.55, 1.1),
             (3.98, 0.3, 0.7),
             (5.9, 0.18, 0.45),
             (8.3, 0.1, 0.3),
-        ]
-        .iter()
-        .map(|&(r, a, tau)| Partial::new(f * r, a * vel * 0.05, tau, rate, 0.0))
-        .collect();
+        ];
+        let mut parts = [Partial::default(); MAX_PARTS];
+        for (p, &(r, a, tau)) in parts.iter_mut().zip(&ring) {
+            *p = Partial::new(f * r, a * vel * 0.05, tau, rate, 0.0);
+        }
         self.push_note(Note {
             parts,
+            len: ring.len(),
             pan: 0.55,
             click: 0.03 * vel,
             age: 0.0,
@@ -259,12 +276,14 @@ impl Voice {
     }
 
     fn take_hits(&mut self) {
-        let hits = match self.shared.lock() {
-            Ok(mut s) => std::mem::take(&mut s.hits),
+        // drained into a Vec of our own, made once: the shared one keeps its room for the main thread,
+        // and nothing is freed or allocated here on the audio thread
+        match self.shared.lock() {
+            Ok(mut s) => self.pending.append(&mut s.hits),
             Err(_) => return,
-        };
-        for h in hits {
-            match h {
+        }
+        for i in 0..self.pending.len() {
+            match self.pending[i] {
                 Hit::Santur { freq, vel, pan } => self.santur(freq, vel, pan),
                 Hit::Bell { vel } => self.bell(vel),
                 Hit::Flutter { birds } => {
@@ -308,6 +327,7 @@ impl Voice {
                 }
             }
         }
+        self.pending.clear();
     }
 
     fn creak(&mut self, dt: f32) -> [f32; 2] {
@@ -401,7 +421,7 @@ impl Synth for Voice {
                 let click = self.notes[k].click;
                 let n = if click > 1e-4 { self.noise() } else { 0.0 };
                 let note = &mut self.notes[k];
-                let mut s: f32 = note.parts.iter_mut().map(|p| p.tick()).sum();
+                let mut s: f32 = note.parts[..note.len].iter_mut().map(|p| p.tick()).sum();
                 s += n * note.click;
                 note.click *= 0.995;
                 note.age += dt;
