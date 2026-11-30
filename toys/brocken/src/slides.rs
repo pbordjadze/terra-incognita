@@ -68,8 +68,8 @@ pub const ROCK_M: f32 = 9.5;
 pub const ROCK_TOP: f32 = 0.6;
 
 /// The walker's lever slide, in walker heights (feet at 0, hat's top at 1, x right as seen from behind).
-pub const SHOULDER: [f32; 2] = [0.118, 0.785];
-pub const HIP: [f32; 2] = [0.055, 0.47];
+pub const SHOULDER: [f32; 2] = [0.094, 0.775];
+pub const HIP: [f32; 2] = [0.04, 0.47];
 /// The pieces' glasses: body x in ±0.25, y 0..1; an arm x in ±0.125, y from 0.05 down to -0.95 (the
 /// shoulder at 0); a leg x in ±0.125, y 0 down to -0.5 (the hip at 0).
 pub const ARM_Y: [f32; 2] = [0.05, -0.95];
@@ -144,7 +144,7 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
         -0.35 + (noise(az * 0.35, 4.0, 15) - 0.5) * 0.6 + (noise(az * 1.3, 5.0, 16) - 0.5) * 0.2;
     p.black(smooth(edge, edge - 0.5, el));
     // and its near edge, where it falls away into the valley, is ragged too
-    let lo = -3.9 + (noise(az * 0.4, 7.0, 18) - 0.5) * 2.0 + (noise(az * 1.7, 8.0, 22) - 0.5) * 0.6;
+    let lo = -4.8 + (noise(az * 0.4, 7.0, 18) - 0.5) * 2.0 + (noise(az * 1.7, 8.0, 22) - 0.5) * 0.6;
     let far = smooth(edge, edge - 0.35, el) * smooth(lo - 0.9, lo + 0.4, el);
     let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6 + bristles(x, y, 0.0, 3.0, 17) * 0.15;
     let crown = smooth(edge - 0.9, edge - 0.1, el);
@@ -293,7 +293,7 @@ fn rock(u: f32, v: f32) -> [f32; 4] {
     if (noise(x * 0.03, y * 0.08, 21) - 0.5).abs() < 0.012 {
         p.black(0.75);
     }
-    p.black(smooth(0.82, 1.02, r) * 0.85);
+    p.black(smooth(0.7, 1.02, r) * 0.6);
     p.black(row * 0.3);
     // the opaque ground: the near rocks sink into the hall's black
     p.black(smooth(0.8, 0.95, fy) * 0.9);
@@ -334,7 +334,7 @@ fn body(u: f32, v: f32) -> [f32; 4] {
     let wob = (noise(x * 0.09, y * 0.05, 44) - 0.5) * 0.008;
     let drop = ((0.8 - q[1]) / 0.55).clamp(0.0, 1.0);
     let half = 0.072 + 0.06 * drop * drop.sqrt();
-    let hem = 0.24 + 0.022 * (q[0] / half.max(1e-3)).powi(2);
+    let hem = 0.215 + 0.022 * (q[0] / half.max(1e-3)).powi(2);
     let skirts = inside(q[0].abs() - half + wob, 0.006)
         * inside(hem - q[1] + wob, 0.006)
         * inside(q[1] - 0.8, 0.01);
@@ -371,12 +371,12 @@ fn body(u: f32, v: f32) -> [f32; 4] {
     g.glaze(INDIGO, (0.45 + edge * 0.7 + shade * 0.4) * coat);
     // a lighter collar turned up, the hair and its queue tied with a dark ribbon, the hat
     g.glaze(VERDIGRIS, collar * 1.2)
-        .glaze(BISTRE, collar * 1.4)
-        .glaze(INDIGO, collar * 0.4);
+        .glaze(BISTRE, collar * 1.8)
+        .glaze(INDIGO, collar * 0.8);
     let hair = head.max(queue) * (1.0 - hat_brim);
-    g.glaze(BISTRE, hair * (2.4 + streak))
-        .glaze(SIENNA, hair * 0.4)
-        .glaze(INDIGO, hair * 0.4);
+    g.glaze(BISTRE, hair * (2.6 + streak))
+        .glaze(INDIGO, hair * 0.9);
+    g.black(hair * 0.5);
     let hat = hat_brim.max(hat_crown);
     let band = inside((q[1] - 0.935).abs() - 0.006, 0.003) * hat_crown;
     g.glaze(INDIGO, hat * (2.8 + streak))
@@ -384,7 +384,7 @@ fn body(u: f32, v: f32) -> [f32; 4] {
     g.black(band * 0.6);
     let lit_rim = smooth(0.9, 0.96, q[1]) * hat_crown;
     for c in 0..3 {
-        g.t[c] += (GAMBOGE[c] * 0.3 - g.t[c]) * lit_rim * 0.25;
+        g.t[c] += (GAMBOGE[c] * 0.08 - g.t[c]) * lit_rim * 0.2;
     }
     g.mass(a);
     for c in 0..3 {
@@ -409,7 +409,7 @@ fn arm(u: f32, v: f32) -> [f32; 4] {
             q,
             [0.0, -0.01],
             [0.006, -0.33],
-            0.036 - 0.008 * smooth(0.0, -0.33, q[1]),
+            0.03 - 0.008 * smooth(0.0, -0.33, q[1]),
         ) + wob,
         0.004,
     );
@@ -433,11 +433,12 @@ fn arm(u: f32, v: f32) -> [f32; 4] {
     let cuff = inside((q[1] + 0.325).abs() - 0.012, 0.004) * sleeve;
     g.glaze(BISTRE, cuff * 0.8);
     // gloved: dark leather
-    g.glaze(BISTRE, hand * (1.0 - sleeve) * 1.8)
-        .glaze(SIENNA, hand * (1.0 - sleeve) * 0.5);
+    g.glaze(BISTRE, hand * (1.0 - sleeve) * 3.0)
+        .glaze(INDIGO, hand * (1.0 - sleeve) * 0.6);
     let wood = staff * (1.0 - hand) * (1.0 - sleeve);
-    g.glaze(BISTRE, wood * (1.6 + streak))
-        .glaze(SIENNA, wood * 0.8);
+    g.glaze(BISTRE, wood * (2.4 + streak))
+        .glaze(SIENNA, wood * 0.6)
+        .glaze(INDIGO, wood * 0.4);
     g.mass(a);
     for c in 0..3 {
         g.t[c] *= a;
@@ -457,11 +458,11 @@ fn leg(u: f32, v: f32) -> [f32; 4] {
             q,
             [0.0, -0.02],
             [0.004, -0.24],
-            0.044 - 0.01 * smooth(0.0, -0.24, q[1]),
+            0.034 - 0.01 * smooth(0.0, -0.24, q[1]),
         ),
         0.004,
     );
-    let boot = inside(capsule(q, [0.004, -0.22], [0.0, -0.44], 0.034), 0.004);
+    let boot = inside(capsule(q, [0.004, -0.22], [0.0, -0.44], 0.026), 0.004);
     let foot = inside(blob(q, [0.0, -0.455], [0.04, 0.02]), 0.004);
     let b = boot.max(foot);
     let a = thigh.max(b);

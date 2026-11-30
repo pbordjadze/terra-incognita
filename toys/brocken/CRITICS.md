@@ -39,3 +39,23 @@ read as halftone): now a ragged smoke grain. The cloud's near edge varies less (
 stays big enough to stand on the ridge. Declined: cutting a switch. "Mist" drains the cloud and "low sun"
 lifts the sun; each answers a different "why", and the droplets switch is the glory's only rule. · Conductor:
 continue
+
+## Round 3 · 2026-11-30 09:30 ET · build 04f263a1 · critic: fresh headless, evidence only
+First: a black hall with a painted dusk strip ("a slide in the dark, which is right"); the giant rising
+out of the man as the lantern pulls back, "still the best idea"; the tap's arm-fling sweeping the cloud,
+"funny, the hook"; the glory "tight… that's right"; then the walker | Weakest: the walker still a mannequin
+at phone scale (sleeves standing off the shoulders, rectangular legs, an orange head seen from behind),
+the crispest thing on screen; the rocks bevelled with black outlines; the giant still floating above him
+when the cloud lies far; a dark blurred treeline band between the cloud layers before the bank climbs |
+Change: the walker and his ridge as a Robertson slide figure, glaze on black, lit from behind, the lens's
+soft edge | Couldn't judge: sound, feel, frame rate, whether the lens lag reads as a carriage or as latency,
+the droplets switch in motion | Budget: one mark, three gestures, three switches; the droplets switch
+barely visible: cut it or make it louder | Ship: no, but close: the giant, glory and fling are worth showing
+Maker's answer: taken. The walker's arms hang from inside his shoulders and are slimmer, his legs closer
+and thinner under a longer coat; the warm light that made his hat khaki, his hair orange and his hands
+bright is gone (dark leather gloves, dark hair, a dark staff); he and his ridge are drawn through the
+lens's softness (a mip lower), and the rocks' outlines are now a soft turned edge. The cloud's near edge
+is steadier (3–5.9 m) so the giant stays on the ridge; the far cloud reaches further down, so less valley
+shows before the bank climbs. The droplets switch is louder: mixed sizes now smear the rings over 1.3°.
+· Conductor: done after 3 rounds. Two rounds running named the walker; its fixes are the last change and
+were not re-judged. Left for Paul's look: the walker at phone scale, the sound, and the lens lag's feel.

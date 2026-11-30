@@ -95,7 +95,7 @@ impl Brocken {
         // the carriage outrunning its operator's blades dims the beam a little
         let blades = 1.0 - 0.3 * (s.spectre.v.abs() / 0.9).min(1.0);
         let gppd = ppd * s.glory.z;
-        let glory_blur = s.glory.blur() * gppd * 4.0 + s.droplets_mixed * 0.55 * gppd;
+        let glory_blur = s.glory.blur() * gppd * 4.0 + s.droplets_mixed * 1.3 * gppd;
         [
             [w, h, ppp, t],
             [ppd, horizon, s.x * 0.15, s.x],
@@ -111,7 +111,7 @@ impl Brocken {
                 w * 0.5,
                 stage::ground(s.x) * h,
                 walker_h,
-                (512.0 / walker_h).log2().max(0.0),
+                (512.0 / walker_h).log2().max(0.0) + 0.7,
             ],
             [s.pose.arm[0], s.pose.arm[1], s.pose.leg[0], s.pose.leg[1]],
             [w * 0.5, horizon + s.sun * ppd, unit, ratio],

@@ -31,7 +31,7 @@ building the toy (November 30, 2026); translations from French and German are ou
   horizon and fades when the sun is gone. A shadow `h` m tall on cloud whose near edge is `d` m off spans
   atan(h/d); the cloud is laid in depths behind that edge, each depth's shadow smaller (d/(d+z)) and
   dimmer with the cloud's visibility, so the shadow is a tunnel converging on the head and its edges are
-  the nearest cloud's. The distances (cloud 2.6–6.6 m below the crag, 7 m deep, 6 m visibility) are
+  the nearest cloud's. The distances (cloud 3–5.9 m below the crag, 7 m deep, 6 m visibility) are
   **chosen**, not measured, to make the giant read on a phone.
 - **The glory** (`tools/toys/brocken/glory.py`, `src/glory_table.rs`): computed, not drawn. Mie theory for
   water droplets (the BHMIE recursions of Bohren & Huffman, 1983), 31 wavelengths 400–700 nm, the index
