@@ -295,6 +295,36 @@ impl Toy for Strokkur {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Kujira and Yūreisen",
+                "Noburō Ōfuji, Tokyo, 1952 and 1956",
+                "Coloured cellophane cut and layered on a glass table lit from below, shot a frame at a time.",
+            )
+            .see("See his cellophane films at the National Film Archive of Japan", "https://animation.filmarchives.jp/oofuji2_02.html"),
+            Exhibit::sound(
+                "The optical soundtrack",
+                "Japanese films of the early 1950s",
+                "Sound printed as a band of light beside the pictures, read through a slit: narrow, hissing, mono.",
+            )
+            .see("Read about optical sound", "https://en.wikipedia.org/wiki/Optical_sound"),
+            Exhibit::real(
+                "A water bulge bursting at Strokkur",
+                "Eibl, Karmacharya, Shevchenko, Walter and Hersir, Volcanica, 2024",
+                "A bubble that reaches the surface uncollapsed lifts the pool into a blue dome, and the water above it flashes to steam.",
+            )
+            .see("Read the study", "https://www.jvolcanica.org/ojs/index.php/volcanica/article/view/234"),
+            Exhibit::place(
+                "Strokkur, Haukadalur, Iceland",
+                "Any day of the year, beside the road from Reykjavík",
+                "It erupts every 6 to 10 minutes, usually 15 to 20 metres high.",
+            )
+            .see("Read about Strokkur", "https://en.wikipedia.org/wiki/Strokkur"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Strokkur's pipe is 20-odd metres of near-boiling water.",

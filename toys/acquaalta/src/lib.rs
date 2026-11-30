@@ -346,6 +346,36 @@ impl Toy for Acqua {
         ))
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Pantomimes lumineuses",
+                "Émile Reynaud, Théâtre Optique, Musée Grévin, Paris, 1892",
+                "Figures painted on gelatine squares along a flexible band, thrown by a mirror drum onto a painted background.",
+            )
+            .see("See Chéret's poster for the show", "https://collection.sciencemuseumgroup.org.uk/objects/co18589/poster-for-pantomimes-lumineuses"),
+            Exhibit::sound(
+                "Gaston Paulin at the piano",
+                "Musée Grévin, Paris, 1892 to 1900",
+                "Paulin wrote the music for each show and played it live; tabs on the band set off its effects.",
+            )
+            .see("Read about the Théâtre Optique", "https://en.wikipedia.org/wiki/Th%C3%A9%C3%A2tre_Optique"),
+            Exhibit::real(
+                "The record high water",
+                "Venice, 12 November 2019",
+                "Tide, sirocco surge and the Adriatic's seiche together brought the sea to 1.87 metres.",
+            )
+            .see("See the night in pictures", "https://www.aljazeera.com/gallery/2019/11/13/in-pictures-venice-flooded-by-record-high-tide"),
+            Exhibit::place(
+                "Piazza San Marco, Venice",
+                "Mostly in autumn and winter",
+                "The lowest ground in the city: the sea comes up first through its drains.",
+            )
+            .see("Read about the Piazza", "https://en.wikipedia.org/wiki/Piazza_San_Marco"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Piazza San Marco is the lowest ground in Venice: at about 80 cm the lagoon comes up through its drains.",

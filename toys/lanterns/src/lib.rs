@@ -339,6 +339,36 @@ impl Toy for Lanterns {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Utsushi-e",
+                "Edo, from the early 1800s",
+                "Painted glass slides thrown from hand-held wooden furo onto a washi screen.",
+            )
+            .see("See the National Theatre's furo and slides", "https://artexhibition.jp/topics/features/20250226-AEJ2587923/"),
+            Exhibit::sound(
+                "The shamisen",
+                "Edo theatre and storytelling",
+                "Three silk strings struck with a plectrum over a skin, the voice of kabuki and its shows.",
+            )
+            .see("Read about the shamisen", "https://en.wikipedia.org/wiki/Shamisen"),
+            Exhibit::real(
+                "How a sky lantern rises",
+                "A small hot-air balloon of paper",
+                "It rises once its flame makes the air inside light enough to outweigh paper, bamboo and fuel.",
+            )
+            .see("Read about sky lanterns", "https://en.wikipedia.org/wiki/Sky_lantern"),
+            Exhibit::place(
+                "Pingxi Sky Lantern Festival, Shifen, New Taipei",
+                "The Lantern Festival night, the first full moon of the lunar year",
+                "Lanterns go up all year along Shifen's old railway street; on the festival night, thousands at once.",
+            )
+            .see("See the festival", "https://newtaipei.travel/en/news/detail/3199"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "A sky lantern rises once its flame has heated the air inside enough to outweigh the paper, bamboo and fuel.",
