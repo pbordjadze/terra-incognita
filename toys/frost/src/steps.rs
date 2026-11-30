@@ -48,12 +48,20 @@ impl Steps {
             })
         };
         let storage = wgpu::BufferUsages::STORAGE;
-        let args = buffer("frost args", 48 + 16 * SLOTS as u64, storage | wgpu::BufferUsages::INDIRECT);
+        let args = buffer(
+            "frost args",
+            48 + 16 * SLOTS as u64,
+            storage | wgpu::BufferUsages::INDIRECT,
+        );
         let froze = buffer("frost froze", FROZE_CAP * 4, storage);
         toy_kit::budget::count(FROZE_CAP * 4);
         let layout = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("frost args"),
-            entries: &[crate::layout::storage(0, false, wgpu::ShaderStages::COMPUTE)],
+            entries: &[crate::layout::storage(
+                0,
+                false,
+                wgpu::ShaderStages::COMPUTE,
+            )],
         });
         let bind = dev.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frost args"),

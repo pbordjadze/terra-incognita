@@ -282,34 +282,35 @@ impl Flock {
         }
         let mut found = 0usize;
         // (how many it put in `out`, counted as each is)
-        let sweep = |x0: isize, x1: isize, y: usize, z: usize, out: &mut [(f32, u32); NEIGHBOURS]| {
-            let mut put = 0usize;
-            // (the run's cells clamped to the grid; none left, nothing to read)
-            let (x0, x1) = (x0.max(0), x1.min(self.dims[0] as isize - 1));
-            if x0 > x1 {
-                return 0;
-            }
-            let k0 = self.cell_index([x0 as usize, y, z]);
-            let k1 = self.cell_index([x1 as usize, y, z]);
-            let (s0, s1) = (self.starts[k0] as usize, self.starts[k1 + 1] as usize);
-            for (q, &j) in self.sorted[s0..s1].iter().zip(&self.cells[s0..s1]) {
-                let d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-                let d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-                if d2 < out[NEIGHBOURS - 1].0 {
-                    if j as usize == i {
-                        continue;
-                    }
-                    let mut at = NEIGHBOURS - 1;
-                    while at > 0 && out[at - 1].0 > d2 {
-                        out[at] = out[at - 1];
-                        at -= 1;
-                    }
-                    out[at] = (d2, j);
-                    put += 1;
+        let sweep =
+            |x0: isize, x1: isize, y: usize, z: usize, out: &mut [(f32, u32); NEIGHBOURS]| {
+                let mut put = 0usize;
+                // (the run's cells clamped to the grid; none left, nothing to read)
+                let (x0, x1) = (x0.max(0), x1.min(self.dims[0] as isize - 1));
+                if x0 > x1 {
+                    return 0;
                 }
-            }
-            put
-        };
+                let k0 = self.cell_index([x0 as usize, y, z]);
+                let k1 = self.cell_index([x1 as usize, y, z]);
+                let (s0, s1) = (self.starts[k0] as usize, self.starts[k1 + 1] as usize);
+                for (q, &j) in self.sorted[s0..s1].iter().zip(&self.cells[s0..s1]) {
+                    let d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+                    let d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                    if d2 < out[NEIGHBOURS - 1].0 {
+                        if j as usize == i {
+                            continue;
+                        }
+                        let mut at = NEIGHBOURS - 1;
+                        while at > 0 && out[at - 1].0 > d2 {
+                            out[at] = out[at - 1];
+                            at -= 1;
+                        }
+                        out[at] = (d2, j);
+                        put += 1;
+                    }
+                }
+                put
+            };
         let cx = c[0] as isize;
         for ring in 1..=2isize {
             for dz in -ring..=ring {
@@ -694,7 +695,9 @@ mod fingerprint {
         let mut h: u64 = 0;
         for b in &f.birds {
             for k in 0..3 {
-                h = h.wrapping_mul(1_000_003).wrapping_add(b.pos[k].to_bits() as u64);
+                h = h
+                    .wrapping_mul(1_000_003)
+                    .wrapping_add(b.pos[k].to_bits() as u64);
             }
         }
         eprintln!("fingerprint {h:x}");

@@ -646,7 +646,11 @@ mod tests {
                     channels,
                     data,
                 };
-                assert_eq!(half(&p).data, half_by_texel(&p), "{width}x{height}x{channels}");
+                assert_eq!(
+                    half(&p).data,
+                    half_by_texel(&p),
+                    "{width}x{height}x{channels}"
+                );
             }
         }
     }

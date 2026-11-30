@@ -30,7 +30,13 @@ impl super::Meander {
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&self.plain.texture().expect("the plain is made in warm, before any drawing").view),
+                        resource: wgpu::BindingResource::TextureView(
+                            &self
+                                .plain
+                                .texture()
+                                .expect("the plain is made in warm, before any drawing")
+                                .view,
+                        ),
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,

@@ -113,7 +113,10 @@ fn for_bits(mut m: u128, mut f: impl FnMut(usize)) {
 impl Land {
     /// The land `w` cells across (at most 128: a row is one mask) and `h` down.
     pub fn new(w: usize, h: usize, seed: u64) -> Land {
-        assert!(w <= 128, "a row of the land is one mask, so at most 128 cells");
+        assert!(
+            w <= 128,
+            "a row of the land is one mask, so at most 128 cells"
+        );
         let mut rng = Rng(seed | 1);
         let mut ground = vec![0.0; w * h];
         for y in 0..h {
@@ -322,7 +325,11 @@ impl Land {
                 self.south[y * w + x] = 0.0;
             });
         }
-        let all = if w == 128 { u128::MAX } else { (1u128 << w) - 1 };
+        let all = if w == 128 {
+            u128::MAX
+        } else {
+            (1u128 << w) - 1
+        };
         let (mut above, mut here) = (0u128, self.wet_row(0));
         for y in 0..h {
             let below = if y + 1 < h { self.wet_row(y + 1) } else { 0 };

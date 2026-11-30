@@ -584,7 +584,11 @@ impl Toy for Frost {
             let (globals, op) = (&globals, &op);
             let grids = [&grids[p], &grids[1 - p]];
             let rest = [&mask, &stats, &field, op, &glaze, &steps.froze];
-            layout::sim_bind(dev, &layout, [globals, grids[0], grids[1]].into_iter().chain(rest))
+            layout::sim_bind(
+                dev,
+                &layout,
+                [globals, grids[0], grids[1]].into_iter().chain(rest),
+            )
         });
         let pl = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("frost sim"),

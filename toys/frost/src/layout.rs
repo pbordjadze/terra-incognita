@@ -49,7 +49,11 @@ pub fn draw(dev: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
-pub fn storage(binding: u32, read_only: bool, vis: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
+pub fn storage(
+    binding: u32,
+    read_only: bool,
+    vis: wgpu::ShaderStages,
+) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: vis,

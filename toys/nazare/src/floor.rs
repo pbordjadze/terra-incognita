@@ -46,8 +46,12 @@ pub fn build(w: usize, h: usize, cell_m: f64, mut ground: Vec<f32>, light: [f64;
     // only cells within SHELF_SIDE_M of the edge are changed: those outside the edge's box widened by it
     // (and a cell for rounding) are passed over without measuring
     let reach = SHELF_SIDE_M.max(CANYON_SIDE_M) / cell_m + 1.0;
-    let lo = pts.iter().fold([f64::INFINITY; 2], |m, p| [m[0].min(p[0]), m[1].min(p[1])]);
-    let hi = pts.iter().fold([f64::NEG_INFINITY; 2], |m, p| [m[0].max(p[0]), m[1].max(p[1])]);
+    let lo = pts
+        .iter()
+        .fold([f64::INFINITY; 2], |m, p| [m[0].min(p[0]), m[1].min(p[1])]);
+    let hi = pts.iter().fold([f64::NEG_INFINITY; 2], |m, p| {
+        [m[0].max(p[0]), m[1].max(p[1])]
+    });
     for y in 0..h {
         for x in 0..w {
             let q = [x as f64 + 0.5, y as f64 + 0.5];
