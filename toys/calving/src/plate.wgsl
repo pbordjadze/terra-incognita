@@ -1,0 +1,240 @@
+// The plate: everything the sets didn't carry, as Zeman's studio made it. The sky and the far shore are a
+// painted glass, ruled as an engraver ruled a sky (parallel lines, heavier where it is darker, broken white
+// where the clouds are); the water is "stock footage" printed through a lined filter, so the sea's light and
+// dark (its depth, the churn a roll leaves, the plume) come out only as horizontal lines, thicker or thinner;
+// the rock is cross-hatched. No grey here is a grey: every tone is the share of a line's pitch that is ink.
+//
+// u.p0: waterline (px), the film frame, the horizon (px), px a point.  u.p1: the plate's weave (px), the
+// wave's drawn height (×), the time.  The field: r churn, g plume, b the surface's height (m), a the bed (km).
+
+const PAPER = vec3<f32>(0.93, 0.915, 0.885);
+const INK = vec3<f32>(0.07, 0.065, 0.06);
+const MX0 = -60.0;
+const MCELL = 11.0;
+const MZ = 13.0;
+
+fn hash1(x: f32) -> f32 { return fract(sin(x * 127.1) * 43758.5453); }
+
+fn fbm(p: vec2<f32>) -> f32 {
+  var s = 0.0; var a = 0.5; var q = p;
+  for (var i = 0; i < 4; i = i + 1) { s = s + a * noise2(q); q = q * 2.03 + vec2<f32>(1.7, 9.2); a = a * 0.5; }
+  return s;
+}
+
+// A family of ruled lines along `coord` (px), `gap` px apart, each `tone` of the pitch wide: the ink there.
+fn ruled(coord: f32, gap: f32, tone: f32) -> f32 {
+  let hw = 0.5 * clamp(tone, 0.0, 1.0) * gap;
+  let f = fract(coord / gap);
+  let d = min(f, 1.0 - f) * gap;
+  if (hw < 0.5) {
+    // a line thinner than a pixel prints as a fainter pixel, as a fine line does
+    return hw * 2.0 * (1.0 - smoothstep(0.0, 1.0, d));
+  }
+  return 1.0 - smoothstep(hw - 0.5, hw + 0.5, d);
+}
+
+fn col(x: f32) -> f32 { return (x - MX0) / MCELL; }
+fn surface_m(x: f32) -> f32 { return fld(vec2<f32>(col(x), 0.5)).b; }
+fn bed_m(x: f32) -> f32 { return fld(vec2<f32>(col(x), 0.5)).a * 1000.0; }
+
+fn sky(px: vec2<f32>, horizon: f32, pt: f32) -> f32 {
+  let gap = 1.55 * pt;
+  let v = clamp(px.y / horizon, 0.0, 1.0);
+  var tone = mix(0.6, 0.16, smoothstep(0.0, 1.0, v));
+  // clouds: white masses with their undersides shaded, long and low as over the ice sheet
+  let q = vec2<f32>(px.x / (300.0 * pt), px.y / (85.0 * pt));
+  let n = fbm(q + vec2<f32>(u.p1.w * 0.004, 0.0));
+  let n_below = fbm(q + vec2<f32>(u.p1.w * 0.004, 0.18));
+  let c = smoothstep(0.47, 0.53, n) * smoothstep(0.98, 0.3, v);
+  // a cloud's underside: where the cloud thins going down, the lines thicken (its shadowed belly)
+  let c_below = smoothstep(0.47, 0.53, n_below);
+  let under = clamp(c - c_below, 0.0, 1.0);
+  tone = mix(tone, 0.05, c) + under * 0.3;
+  // the low sun's glare, off to the left behind cloud
+  let sun = vec2<f32>(u.size.x * 0.24, horizon * 0.78);
+  let g = length((px - sun) / vec2<f32>(1.0, 0.7)) / (90.0 * pt);
+  tone = tone * smoothstep(0.15, 1.3, g);
+  // each ruled line wavers a hair (the ruling machine's lines are straight; the glass painter's are not quite)
+  let wav = 0.25 * pt * sin(px.x / (37.0 * pt) + floor(px.y / gap) * 1.7);
+  return ruled(px.y + wav, gap, tone);
+}
+
+// The far side of the fjord: the rim of the ice sheet's land, low and rounded, hatched along its fall lines
+// (the engraver's lines run down a slope), heavier on the slopes turned from the sun, with snowfields left white.
+fn ridge(x: f32, pt: f32) -> f32 {
+  let q = x / pt;
+  return (16.0 + 34.0 * fbm(vec2<f32>(q * 0.0045, 3.1)) + 10.0 * noise2(vec2<f32>(q * 0.018, 7.7))) * pt;
+}
+
+fn shore(px: vec2<f32>, horizon: f32, pt: f32) -> vec2<f32> {
+  let r = ridge(px.x, pt);
+  let top = horizon - r;
+  if (px.y < top - 1.5 * pt) { return vec2<f32>(0.0, 0.0); }
+  let slope = (ridge(px.x + 6.0 * pt, pt) - ridge(px.x - 6.0 * pt, pt)) / (12.0 * pt);
+  // lit where the slope faces left, toward the low sun
+  let lit = clamp(0.5 + slope * 2.5, 0.0, 1.0);
+  let down = clamp((px.y - top) / max(r, 1.0), 0.0, 1.0);
+  let snow = smoothstep(0.56, 0.62, fbm(vec2<f32>(px.x / (22.0 * pt), px.y / (9.0 * pt)))) * (1.0 - down * 0.6);
+  var tone = mix(0.62, 0.16, lit) * (0.75 + 0.35 * down) * (1.0 - snow * 0.9);
+  // the lines lean with the slope (a shear, so neighbouring lines stay parallel)
+  let coord = px.x + (px.y - top) * clamp(slope, -1.2, 1.2) * 0.9;
+  var ink = ruled(coord, 1.45 * pt, tone);
+  if (tone > 0.45) { ink = max(ink, ruled(px.y, 1.45 * pt, tone - 0.35)); }
+  // the ridge's contour, cut firm
+  let edge = 1.0 - smoothstep(0.0, 1.1 * pt, abs(px.y - top));
+  return vec2<f32>(1.0, max(ink, edge * 0.9));
+}
+
+// Bergs far down the fjord standing on the horizon: flat tops, a lit face and a ruled shadow side.
+fn far_bergs(px: vec2<f32>, horizon: f32, pt: f32) -> vec2<f32> {
+  var out = vec2<f32>(0.0, 0.0);
+  for (var i = 0; i < 4; i = i + 1) {
+    let fi = f32(i);
+    let cx = u.size.x * (0.08 + 0.21 * fi + 0.05 * hash1(fi + 3.0));
+    let w = (16.0 + 22.0 * hash1(fi + 9.0)) * pt;
+    let h = (5.0 + 8.0 * hash1(fi + 17.0)) * pt;
+    let d = (px.x - cx) / w;
+    let top = horizon - h * (1.0 - 0.25 * d * d);
+    if (abs(d) < 1.0 && px.y > top && px.y < horizon + 0.5 * pt) {
+      let lit = smoothstep(0.1, -0.1, d - 0.25);
+      let tone = mix(0.55, 0.08, lit);
+      var ink = ruled(px.x, 1.3 * pt, tone);
+      let e = 1.0 - smoothstep(0.0, 1.0 * pt, px.y - top);
+      out = vec2<f32>(1.0, max(ink, e));
+    }
+  }
+  return out;
+}
+
+// The fjord's surface beyond the cut, going away to the horizon: ruled waves closing up with distance, the
+// mélange's floes thick toward the glacier.
+fn fjord_surface(px: vec2<f32>, horizon: f32, near: f32, pt: f32) -> f32 {
+  let v = clamp((px.y - horizon) / max(near - horizon, 1.0), 0.0, 1.0);
+  let z = 1.0 / (v + 0.05);
+  let lane = z * 9.0;
+  let x = (px.x - u.size.x * 0.5) / (pt * 40.0) * z;
+  // floes, as cells on the water: a cell is a floe where its hash says, more toward the glacier
+  let g = vec2<f32>(x * 1.6, lane * 0.55);
+  let gi = floor(g);
+  var best = 9.0; var second = 9.0; var id = vec2<f32>(0.0);
+  for (var j = -1; j <= 1; j = j + 1) {
+    for (var i = -1; i <= 1; i = i + 1) {
+      let c = gi + vec2<f32>(f32(i), f32(j));
+      let o = vec2<f32>(hash2(c), hash2(c + 7.3));
+      let d = length(g - c - o);
+      if (d < best) { second = best; best = d; id = c; } else if (d < second) { second = d; }
+    }
+  }
+  let toward = px.x / u.size.x;
+  let floe = hash2(id + 1.1) < 0.25 + 0.5 * toward;
+  let edge = second - best;
+  var tone = 0.38 + 0.12 * v;
+  let wav = sin(x * 3.0 + lane * 0.7 + u.p1.w * 1.3) * 0.12;
+  var ink = ruled(lane + wav, 1.0, tone);
+  if (floe) {
+    // a floe: paper, with a dark line along its near (lower) edge
+    let lower = edge < 0.08 && (g.y - id.y - hash2(id + 7.3)) > 0.0;
+    ink = select(0.0, 0.9, lower);
+  }
+  return ink;
+}
+
+fn water(px: vec2<f32>, world: vec2<f32>, pt: f32) -> f32 {
+  let depth = world.y;
+  let cell = vec2<f32>(col(world.x), max(depth, 0.0) / MZ);
+  let f = fld(cell);
+  let churn = f.r * (0.55 + 0.45 * fbm(world / 40.0 + vec2<f32>(0.0, u.p1.w * 0.3)));
+  var tone = 0.24 + 0.26 * smoothstep(0.0, 750.0, depth) + churn * 0.3;
+  // light through the surface, in shafts
+  let shaft = pow(max(0.0, sin((world.x + depth * 0.45) * 0.035 + 2.0 * fbm(vec2<f32>(world.x * 0.004, u.p1.w * 0.05)))), 6.0);
+  tone = tone - 0.16 * shaft * (1.0 - smoothstep(0.0, 380.0, depth));
+  // the plume: fresh water rising up the face, paler, with its bubbles
+  tone = tone - f.g * 0.22;
+  let gap = 1.8 * pt;
+  // the filter's lines are straight; the footage behind them breaks them where the water moves
+  let brk = fbm(vec2<f32>(px.x / (9.0 * pt), floor(px.y / gap) * 0.37 + u.p0.y * 0.11));
+  var ink = ruled(px.y, gap, tone * (0.8 + 0.4 * brk));
+  if (f.g > 0.2) {
+    let b = vec2<f32>(world.x / 6.0, (depth + u.p1.w * 40.0) / 6.0);
+    let bi = floor(b);
+    let o = vec2<f32>(hash2(bi), hash2(bi + 3.7)) * 0.6 + 0.2;
+    let r = length(b - bi - o) * 6.0 * u.scale;
+    let ring = (1.0 - smoothstep(0.0, 0.7 * pt, abs(r - 1.4 * pt))) * step(0.6, hash2(bi + 9.1)) * f.g;
+    let hole = 1.0 - smoothstep(1.0 * pt, 1.4 * pt, r);
+    ink = mix(ink, 0.0, hole * step(0.6, hash2(bi + 9.1)) * f.g);
+    ink = max(ink, ring * 0.8);
+  }
+  return ink;
+}
+
+// The rock under the fjord: bedded strata cut as wavering horizontal lines over a light diagonal tint, the
+// moraine's boulders outlined along the bed.
+fn rock(px: vec2<f32>, world: vec2<f32>, bed: f32, pt: f32) -> f32 {
+  let below = world.y + bed;
+  let gap = 1.5 * pt;
+  // the bedrock: gneiss, cut in close crossed hatching, darker than any water, in beds that dip and break
+  let dip = world.y + 40.0 * fbm(vec2<f32>(world.x / 220.0, 2.0)) - world.x * 0.12;
+  let bedno = floor(dip / 46.0);
+  let shade = 0.42 + 0.22 * hash1(bedno * 3.1);
+  var ink = ruled((px.x + px.y) * 0.7071 + bedno * 2.0, gap, shade);
+  ink = max(ink, ruled((px.x - px.y) * 0.7071, gap, shade - 0.18));
+  // the joints between beds: white seams with a dark lip
+  let seam = abs(fract(dip / 46.0) - 0.02) * 46.0 * u.scale;
+  ink = mix(ink, 0.0, 1.0 - smoothstep(0.6 * pt, 1.2 * pt, seam));
+  // the moraine on top: a pale band of rubble, stones outlined
+  if (below < 38.0) {
+    ink = ruled(px.y, 1.6 * pt, 0.12);
+    let g = world / 18.0;
+    let gi = floor(g);
+    let o = vec2<f32>(hash2(gi), hash2(gi + 5.5)) * 0.5 + 0.25;
+    let d = (g - gi - o) * vec2<f32>(1.0, 1.5);
+    let r = length(d);
+    let size = 0.22 + 0.2 * hash2(gi + 2.2);
+    if (r < size) {
+      ink = select(ruled((px.x - px.y) * 0.7071, 1.2 * pt, 0.35 * step(0.0, d.y)), 0.9, r > size - 0.07);
+    }
+  }
+  return ink;
+}
+
+fn backdrop(px0: vec2<f32>, world0: vec2<f32>) -> vec4<f32> {
+  let pt = u.p0.w;
+  let px = px0 - u.p1.xy;
+  let world = world0 - u.p1.xy / u.scale;
+  let wl = u.p0.x;
+  let horizon = u.p0.z;
+  let eta = surface_m(world.x) * u.p1.z;
+  let surf = wl - eta * u.scale;
+  var ink = 0.0;
+  if (px.y < surf) {
+    if (px.y < horizon) {
+      ink = sky(px, horizon, pt);
+      let s = shore(px, horizon, pt);
+      if (s.x > 0.0) { ink = s.y; }
+      let b = far_bergs(px, horizon, pt);
+      if (b.x > 0.0) { ink = b.y; }
+    } else {
+      ink = fjord_surface(px, horizon, wl, pt);
+      let b = far_bergs(px, horizon, pt);
+      if (b.x > 0.0) { ink = b.y; }
+    }
+    // the horizon, ruled firm
+    ink = max(ink, 0.85 * (1.0 - smoothstep(0.0, 0.9 * pt, abs(px.y - horizon))));
+  } else {
+    let bed = bed_m(world.x);
+    if (world.y > -bed) {
+      ink = rock(px, world, bed, pt);
+      let edge = 1.0 - smoothstep(0.0, 1.4 * pt, abs((world.y + bed) * u.scale));
+      ink = max(ink, edge);
+    } else {
+      ink = water(px, world, pt);
+    }
+  }
+  // the cut's waterline: a firm line, and short ruled crests riding on it
+  let dl = px.y - surf;
+  ink = max(ink, 1.0 - smoothstep(0.7 * pt, 1.4 * pt, abs(dl)));
+  let crest = abs(dl + 2.2 * pt + 1.2 * pt * sin(px.x / (5.0 * pt) + u.p1.w * 3.0));
+  ink = max(ink, (1.0 - smoothstep(0.2 * pt, 0.7 * pt, crest)) * step(0.0, sin(px.x / (11.0 * pt) + u.p1.w)) * 0.8);
+  let c = mix(PAPER, INK, clamp(ink, 0.0, 1.0));
+  return vec4<f32>(c, 1.0);
+}

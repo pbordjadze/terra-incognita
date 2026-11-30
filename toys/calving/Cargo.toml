@@ -1,0 +1,25 @@
+[package]
+name = "calving"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Calving (a working title): the front of Sermeq Kujalleq in Ilulissat Icefjord, Greenland, in section, drawn in Karel Zeman's engraved Verne style; slabs break off and roll."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "calving-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
