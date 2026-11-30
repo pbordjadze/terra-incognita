@@ -1,0 +1,4 @@
+{ "_": "Left alone from the opening: a bank of cloud climbing over the ridge's edge, the walker's shadow growing out of a point of light into a giant as the fantascope rolls back, its glory round its head; the tam-tam at its greatest; the walker waves at the start.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 30,
+  "events": [ { "t": 0.4, "tap": "walker" } ],
+  "film": { "from": 0, "to": 14, "every": 0.0333 },
+  "shots": [0.1, 1.0, 3.0, 6.0, 10.0, 13.9], "audio": true }

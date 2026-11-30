@@ -1,0 +1,395 @@
+//! The slides, painted on glass (`glass.rs`) into one atlas: the evening sky and the far Harz (a long
+//! panoramic glass, slid slowly as the walker goes), the summit's granite (a second glass slid faster
+//! in the same lantern), the walker as a lever slide (body, an arm, a leg, each on its own glass,
+//! turned on pivots), the fantascope's field (clear glass lightly glazed, the sunlit cloud), and the
+//! glory, painted ring by ring from its true colours (`glory_table.rs`).
+
+use crate::glass::*;
+use crate::glory_table::{ANGLE_MAX, GLORY, N};
+
+pub const ATLAS: [usize; 2] = [2048, 1664];
+pub const SKY: Region = Region { x: 0, y: 0, w: 2048, h: 640 };
+pub const ROCK: Region = Region { x: 0, y: 640, w: 2048, h: 512 };
+pub const BODY: Region = Region { x: 0, y: 1152, w: 256, h: 512 };
+/// Two arms side by side: the left (no staff), the right (holding the staff).
+pub const ARM: Region = Region { x: 256, y: 1152, w: 256, h: 512 };
+pub const LEG: Region = Region { x: 512, y: 1152, w: 128, h: 256 };
+pub const FIELD: Region = Region { x: 640, y: 1152, w: 512, h: 512 };
+pub const GLORYR: Region = Region { x: 1152, y: 1152, w: 512, h: 512 };
+/// The scene lantern's mat: a glass over the whole screen, black but for a brushed oval window.
+pub const MAT: Region = Region { x: 1664, y: 1152, w: 256, h: 512 };
+
+/// The sky glass spans this many degrees of azimuth either side, and of elevation above and below.
+pub const SKY_AZ: f32 = 40.0;
+pub const SKY_EL: f32 = 20.0;
+/// The rock glass spans this many metres of ridge either side, and the screen from this fraction of
+/// its height to the bottom.
+pub const ROCK_M: f32 = 9.5;
+pub const ROCK_TOP: f32 = 0.6;
+
+/// The walker's lever slide, in walker heights (feet at 0, hat's top at 1, x right as seen from behind).
+pub const SHOULDER: [f32; 2] = [0.118, 0.785];
+pub const HIP: [f32; 2] = [0.055, 0.47];
+/// The pieces' glasses: body x in ±0.25, y 0..1; an arm x in ±0.125, y from 0.05 down to -0.95 (the
+/// shoulder at 0); a leg x in ±0.125, y 0 down to -0.5 (the hip at 0).
+pub const ARM_Y: [f32; 2] = [0.05, -0.95];
+pub const LEG_Y: [f32; 2] = [0.0, -0.5];
+
+/// Every slide, in rows of this many at a time.
+pub const SLICE_ROWS: usize = 48;
+
+pub fn jobs() -> Vec<(Region, u8)> {
+    vec![
+        (SKY, 0),
+        (ROCK, 1),
+        (BODY, 2),
+        (ARM, 3),
+        (LEG, 4),
+        (FIELD, 5),
+        (GLORYR, 6),
+        (MAT, 7),
+    ]
+}
+
+/// Paints `rows` of slide `which` into the atlas.
+pub fn paint(atlas: &mut Atlas, r: Region, which: u8, rows: std::ops::Range<usize>) {
+    let f: &dyn Fn(f32, f32) -> [f32; 4] = match which {
+        0 => &sky,
+        1 => &rock,
+        2 => &body,
+        3 => &arm,
+        4 => &leg,
+        5 => &field,
+        6 => &glory,
+        _ => &mat,
+    };
+    atlas.paint_rows(r, rows, f);
+}
+
+/// The far side of the summit at sunset: looking east, away from the sun. Overhead the evening's blue;
+/// low down the rose band of the antitwilight arch (the Belt of Venus), and under it the Earth's own
+/// shadow, grey-blue, on the horizon; below, the sea of cloud's far reach, the Harz's last hilltops
+/// standing out of it, dark with spruce.
+fn sky(u: f32, v: f32) -> [f32; 4] {
+    let az = (u * 2.0 - 1.0) * SKY_AZ;
+    let el = (1.0 - v * 2.0) * SKY_EL;
+    let (x, y) = (u * 2048.0, v * 640.0);
+    let mut p = Plate::clear();
+    let streak = bristles(x, y, 0.03, 6.0, 11) * 0.1;
+    // the sky's glazes, laid in long horizontal strokes
+    let blue = 0.5 + smooth(5.0, 14.0, el) * 0.6 + smooth(10.0, 20.0, el) * 0.7;
+    p.glaze(PRUSSIAN, blue * (1.0 + streak));
+    p.glaze(BISTRE, 0.35 + smooth(8.0, 20.0, el) * 0.4);
+    p.glaze(INDIGO, smooth(12.0, 20.0, el) * 1.4);
+    // the antitwilight arch, rose, laid over the blue a little above the horizon
+    let belt = smooth(1.6, 4.0, el) * (1.0 - smooth(6.5, 11.0, el));
+    p.glaze(MADDER, belt * (0.5 + streak * 0.6));
+    p.glaze(GAMBOGE, belt * 0.15);
+    // under it the Earth's shadow, a dull grey-blue
+    let shadow = smooth(-0.3, 0.6, el) * (1.0 - smooth(1.4, 3.0, el));
+    p.glaze(INDIGO, shadow * 0.7);
+    p.glaze(BISTRE, shadow * 0.5);
+    // the sky is dim beside the sunlit cloud: a thin black over all of it
+    p.black(0.5);
+    // the cloud sea's far reach, catching the last light: pale, painted thin, fading to the black where
+    // the smoke takes over nearer
+    let far = smooth(0.1, -0.4, el) * (1.0 - smooth(-1.8, -3.6, el));
+    let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6;
+    let mut c = Plate::clear();
+    c.glaze(GAMBOGE, 0.35 + ripple * 0.3).glaze(MADDER, 0.25 + ripple * 0.2).glaze(INDIGO, 0.4 - ripple * 0.3);
+    c.black(0.35 + 0.6 * smooth(-1.2, -3.6, el));
+    for k in 0..3 {
+        p.t[k] = p.t[k] * (1.0 - far) + c.t[k] * far;
+    }
+    p.black(smooth(-2.5, -3.8, el));
+    // the hilltops: low humps above the cloud, spruce along their crests
+    let mut hill = -9.0f32;
+    for (c, w, h) in [(-29.0, 7.0, 0.9), (-13.5, 9.0, 1.5), (3.0, 5.0, 0.55), (17.0, 8.0, 1.2), (31.0, 6.5, 0.8)] {
+        let d = (az - c) / w;
+        if d.abs() < 1.0 {
+            let lumpy = 1.0 + (noise(az * 0.9, c, 3) - 0.5) * 0.5;
+            hill = hill.max(-4.0 + (h + 1.8) * lumpy * (1.0 - d * d).powf(1.1));
+        }
+    }
+    let teeth = (noise(az * 4.0, 0.0, 5) - 0.4).max(0.0) * 0.35 + (noise(az * 11.0, 1.0, 6) - 0.5) * 0.08;
+    let crest = hill + teeth * smooth(-2.0, -1.5, hill);
+    let in_hill = inside(el - crest, 0.12);
+    let lit = smooth(0.35, 0.0, crest - el) * 0.6;
+    let mut h = Plate::clear();
+    h.glaze(INDIGO, 2.2 - lit + bristles(x, y, 1.4, 2.0, 7) * 0.3);
+    h.glaze(BISTRE, 1.4);
+    h.glaze(VERDIGRIS, 0.6);
+    h.glaze(GAMBOGE, lit * 0.6);
+    h.black(smooth(-2.2, -3.4, el));
+    for c in 0..3 {
+        p.t[c] = p.t[c] * (1.0 - in_hill) + h.t[c] * in_hill;
+    }
+    p.rgba()
+}
+
+/// The ridge-top at `x` m along it (screen fraction of the height): woolsack granite, rounded blocks.
+pub fn rock_top(x: f32) -> f32 {
+    crate::stage::ground(x) - 0.006
+}
+
+/// The summit's granite in the near ground: rounded blocks (the Brocken granite's woolsack weathering)
+/// in rows, nearer ones bigger, each glazed thin where the low sun behind the onlooker falls full on it and
+/// thick toward its turned edges; bilberry and dwarf spruce between.
+fn rock(u: f32, v: f32) -> [f32; 4] {
+    let xm = (u * 2.0 - 1.0) * ROCK_M;
+    let fy = ROCK_TOP + v * (1.0 - ROCK_TOP);
+    let (x, y) = (u * 2048.0, v * 512.0);
+    // metres down the screen (a screen fraction is about 8.7 m of ground at the walker)
+    let ym = fy * 8.7;
+    let mut best: Option<([f32; 2], f32, f32)> = None;
+    for row in 0..3 {
+        let (rx0, ry0, drop) = [(0.42, 0.17, 0.0), (0.8, 0.3, 0.42), (1.4, 0.5, 1.2)][row];
+        let mut k = 0i32;
+        let mut bx = -ROCK_M - 1.5 + hash(row as i32, 9, 5) * 0.6;
+        while bx < ROCK_M + 1.5 {
+            let h = |n: i32| hash(k * 7 + row as i32, n, 3);
+            let rx = rx0 * (0.75 + 0.5 * h(1));
+            let ry = ry0 * (0.75 + 0.45 * h(2));
+            let cy = rock_top(bx) * 8.7 + drop + ry * 0.92 + 0.06 * h(3);
+            let q = [(xm - bx) / rx, (ym - cy) / ry];
+            let ang = q[1].atan2(q[0]);
+            let lump = 1.0 + (noise(ang * 1.3 + k as f32, row as f32, 23) - 0.5) * 0.35;
+            let r = (q[0] * q[0] + q[1] * q[1]).sqrt() / lump;
+            // a woolsack: rounder on top, flattened where it sits
+            let r = if q[1] > 0.0 { r.max(q[1] * 1.15) } else { r };
+            if r < 1.0 + 0.02 / ry {
+                best = Some((q, r, row as f32));
+            }
+            bx += rx * (1.45 + 0.5 * h(4));
+            k += 1;
+        }
+    }
+    let ground = smooth(rock_top(xm) + 0.004, rock_top(xm) + 0.012, fy);
+    let mut p = Plate::clear();
+    let Some((q, r, row)) = best else {
+        let tree = spruce(xm, fy);
+        let ground_t = ground * (1.0 - tree);
+        // between the blocks: peat and bilberry, dark
+        p.glaze(BISTRE, 2.6 * ground_t + 1.5 * tree).glaze(VERDIGRIS, 1.2 * ground_t).glaze(INDIGO, 1.2 + tree);
+        p.black(0.35 + 0.4 * smooth(0.0, 0.15, fy - rock_top(xm)));
+        let a = ground.max(tree);
+        for c in 0..3 {
+            p.t[c] *= a;
+        }
+        p.mass(a);
+        return p.rgba();
+    };
+    let edge = inside(r - 1.0, 0.04);
+    // the light falls on the block from the onlooker's side, a little from above: full on its face,
+    // most on its upper shoulder
+    let face = (1.0 - r * r).max(0.0).sqrt();
+    let shoulder = smooth(0.2, -0.6, q[1]) * face;
+    let light = (0.45 * face + 0.55 * shoulder).clamp(0.0, 1.0);
+    let grain = bristles(x, y, 0.3 + q[0] * 0.6, 1.8, 13 + row as u32) * 0.3
+        + (noise(x * 0.09, y * 0.09, 17) - 0.5) * 0.5;
+    let thick = 0.6 + (1.0 - light) * 2.2 + grain + row * 0.4;
+    p.glaze(INDIGO, thick * 0.55);
+    p.glaze(SIENNA, thick * 0.12 + 0.1);
+    p.glaze(BISTRE, thick * 0.45);
+    p.glaze(MADDER, 0.1);
+    // lichen in pale patches, the sunlit top scraped thin with a breath of gamboge
+    let lichen = (noise(x * 0.04, y * 0.06, 29) - 0.66).max(0.0) * 3.0 * light;
+    p.glaze(VERDIGRIS, lichen * 0.5);
+    for c in 0..3 {
+        p.t[c] += (GAMBOGE[c] * 0.92 - p.t[c]) * shoulder * shoulder * 0.55;
+    }
+    // the cracks of the joints, and the dark where blocks meet
+    if (noise(x * 0.03, y * 0.08, 21) - 0.5).abs() < 0.012 {
+        p.black(0.75);
+    }
+    p.black(smooth(0.82, 1.02, r) * 0.85);
+    p.black(row * 0.18);
+    let a = edge.max(ground);
+    for c in 0..3 {
+        p.t[c] *= edge + (1.0 - edge) * 0.08 * ground;
+    }
+    p.mass(a);
+    p.rgba()
+}
+
+/// Dwarf spruce on the ridge-top (coverage 0..1): narrow dark cones, ragged, at a few places.
+fn spruce(xm: f32, fy: f32) -> f32 {
+    let mut m = 0.0f32;
+    for (k, x0) in [-7.6f32, -5.9, -3.3, 2.6, 4.4, 6.9, 8.6].iter().enumerate() {
+        let h = 0.05 + 0.06 * hash(k as i32, 5, 9);
+        let base = rock_top(*x0) + 0.01;
+        let rel = (base - fy) / h;
+        if !(0.0..=1.0).contains(&rel) {
+            continue;
+        }
+        let half = (1.0 - rel) * h * 2.2 * (0.8 + 0.5 * noise(fy * 900.0, *x0, 17));
+        let ragged = half * (0.7 + 0.6 * noise(fy * 260.0, *x0 * 3.0, 19));
+        m = m.max(inside((xm - x0).abs() - ragged, 0.03));
+    }
+    m
+}
+
+/// The walker's body glass: hat, head with its queue, the greatcoat; the arms and legs are glasses of
+/// their own. Seen from behind, lit flat by the low sun behind the onlooker.
+fn body(u: f32, v: f32) -> [f32; 4] {
+    let q = [(u * 2.0 - 1.0) * 0.25, 1.0 - v];
+    let (x, y) = (u * 256.0, v * 512.0);
+    let mut p = Plate::clear();
+    p.black(1.0);
+    // the coat: shoulders to the hem, flaring, a vent up the back
+    let half = if q[1] > 0.55 {
+        0.06 + 0.07 * smooth(0.86, 0.74, q[1]) - 0.012 * smooth(0.7, 0.58, q[1])
+    } else {
+        0.105 + 0.05 * smooth(0.55, 0.24, q[1])
+    };
+    let coat = inside(q[0].abs() - half, 0.006) * inside(0.245 - q[1], 0.006) * inside(q[1] - 0.86, 0.01);
+    let hat_brim = inside(blob(q, [0.0, 0.925], [0.088, 0.016]), 0.005);
+    let hat_crown = inside(rbox(q, [0.0, 0.962], [0.052, 0.038], 0.02), 0.005);
+    let head = inside(blob(q, [0.0, 0.885], [0.047, 0.052]), 0.005);
+    let queue = inside(capsule(q, [0.0, 0.86], [0.0, 0.8], 0.011), 0.004);
+    let collar = inside(blob(q, [0.0, 0.835], [0.07, 0.03]), 0.005);
+    let a = coat.max(hat_brim).max(hat_crown).max(head).max(queue).max(collar);
+    if a <= 0.0 {
+        return p.rgba();
+    }
+    let mut g = Plate::clear();
+    let streak = bristles(x, y, 1.57, 1.6, 41) * 0.3;
+    // the greatcoat: copper green over bistre, thin where the light falls full, thick at its turned edges
+    let edge = smooth(0.4, 1.0, q[0].abs() / half.max(1e-3));
+    let fold = (((q[0] * 70.0 + q[1] * 6.0).sin() * 0.5 + 0.5).powi(6)) * smooth(0.55, 0.3, q[1]);
+    let vent = smooth(0.006, 0.0, q[0].abs()) * smooth(0.45, 0.4, q[1]);
+    let coat_t = 0.5 + edge * 1.6 + fold * 0.9 + vent * 2.0 + streak;
+    g.glaze(VERDIGRIS, coat_t * coat * 1.2);
+    g.glaze(BISTRE, (1.0 + edge) * coat);
+    g.glaze(INDIGO, (0.35 + edge * 0.6) * coat);
+    // a lighter collar turned up, the hair and its queue tied with a dark ribbon, the hat
+    g.glaze(VERDIGRIS, collar * 0.4).glaze(BISTRE, collar * 0.4);
+    let hair = head.max(queue) * (1.0 - hat_brim);
+    g.glaze(BISTRE, hair * (1.6 + streak)).glaze(SIENNA, hair * 0.6);
+    let hat = hat_brim.max(hat_crown);
+    let band = inside((q[1] - 0.935).abs() - 0.006, 0.003) * hat_crown;
+    g.glaze(INDIGO, hat * (2.2 + streak)).glaze(BISTRE, hat * 1.4);
+    g.black(band * 0.6);
+    let lit_rim = smooth(0.9, 0.96, q[1]) * hat_crown;
+    for c in 0..3 {
+        g.t[c] += (GAMBOGE[c] * 0.5 - g.t[c]) * lit_rim * 0.4;
+    }
+    g.mass(a);
+    for c in 0..3 {
+        g.t[c] *= a;
+    }
+    g.rgba()
+}
+
+/// The arms, each on its own glass, hanging from the shoulder at (0, 0): the sleeve and the hand; the
+/// right arm (the glass's right half) holds the walking staff.
+fn arm(u: f32, v: f32) -> [f32; 4] {
+    let right = u >= 0.5;
+    let uu = if right { u * 2.0 - 1.0 } else { u * 2.0 };
+    let q = [(uu * 2.0 - 1.0) * 0.125, ARM_Y[0] + (ARM_Y[1] - ARM_Y[0]) * v];
+    let (x, y) = (u * 256.0, v * 512.0);
+    let sleeve = inside(capsule(q, [0.0, -0.01], [0.006, -0.33], 0.036 - 0.008 * smooth(0.0, -0.33, q[1])), 0.004);
+    let hand = inside(blob(q, [0.008, -0.365], [0.022, 0.03]), 0.004);
+    let staff = if right {
+        inside(capsule(q, [0.018, -0.25], [0.03, -0.86], 0.0085), 0.003)
+    } else {
+        0.0
+    };
+    let a = sleeve.max(hand).max(staff);
+    let mut g = Plate::clear();
+    if a <= 0.0 {
+        g.black(1.0);
+        return g.rgba();
+    }
+    let streak = bristles(x, y, 1.57, 1.4, 43) * 0.3;
+    let edge = smooth(0.012, 0.036, q[0].abs());
+    g.glaze(VERDIGRIS, sleeve * (0.9 + edge * 1.4 + streak) * 1.2);
+    g.glaze(BISTRE, sleeve * (1.1 + edge));
+    g.glaze(INDIGO, sleeve * (0.35 + edge * 0.6));
+    let cuff = inside((q[1] + 0.325).abs() - 0.012, 0.004) * sleeve;
+    g.glaze(BISTRE, cuff * 0.8);
+    g.glaze(SIENNA, hand * (1.0 - sleeve) * 0.9).glaze(MADDER, hand * (1.0 - sleeve) * 0.25);
+    let wood = staff * (1.0 - hand) * (1.0 - sleeve);
+    g.glaze(BISTRE, wood * (1.6 + streak)).glaze(SIENNA, wood * 0.8);
+    g.mass(a);
+    for c in 0..3 {
+        g.t[c] *= a;
+    }
+    g.rgba()
+}
+
+/// A leg on its own glass, from the hip at (0, 0): buff breeches, then the boot.
+fn leg(u: f32, v: f32) -> [f32; 4] {
+    let q = [(u * 2.0 - 1.0) * 0.125, LEG_Y[0] + (LEG_Y[1] - LEG_Y[0]) * v];
+    let (x, y) = (u * 128.0, v * 256.0);
+    let thigh = inside(capsule(q, [0.0, -0.02], [0.004, -0.24], 0.044 - 0.01 * smooth(0.0, -0.24, q[1])), 0.004);
+    let boot = inside(capsule(q, [0.004, -0.22], [0.0, -0.44], 0.034), 0.004);
+    let foot = inside(blob(q, [0.0, -0.455], [0.04, 0.02]), 0.004);
+    let b = boot.max(foot);
+    let a = thigh.max(b);
+    let mut g = Plate::clear();
+    if a <= 0.0 {
+        g.black(1.0);
+        return g.rgba();
+    }
+    let streak = bristles(x, y, 1.57, 1.4, 47) * 0.3;
+    g.glaze(GAMBOGE, thigh * 0.6).glaze(SIENNA, thigh * (0.6 + streak));
+    g.glaze(BISTRE, b * (2.4 + streak)).glaze(INDIGO, b * 0.8);
+    g.mass(a);
+    for c in 0..3 {
+        g.t[c] *= a;
+    }
+    g.rgba()
+}
+
+/// The fantascope's field: clear glass, warmed with a breath of gamboge laid in round strokes, to an
+/// opaque edge (the lantern's beam), black beyond.
+fn field(u: f32, v: f32) -> [f32; 4] {
+    let q = [u * 2.0 - 1.0, v * 2.0 - 1.0];
+    let r = (q[0] * q[0] + q[1] * q[1]).sqrt();
+    let (x, y) = (u * 512.0, v * 512.0);
+    let ang = q[1].atan2(q[0]) + 1.57;
+    let mut p = Plate::clear();
+    p.glaze(GAMBOGE, 0.14 + bristles(x, y, ang, 3.0, 51) * 0.06);
+    p.glaze(MADDER, 0.06);
+    p.black(smooth(0.86, 0.99, r));
+    p.mass(1.0 - smooth(0.86, 0.99, r));
+    p.rgba()
+}
+
+/// The glory slide: rings painted from Mie theory's colours for droplets of R0 µm (`glory_table.rs`),
+/// the excess over plain cloud only, laid round in circular strokes; black beyond ANGLE_MAX degrees.
+fn glory(u: f32, v: f32) -> [f32; 4] {
+    let q = [u * 2.0 - 1.0, v * 2.0 - 1.0];
+    let r = (q[0] * q[0] + q[1] * q[1]).sqrt();
+    let (x, y) = (u * 512.0, v * 512.0);
+    let ang = q[1].atan2(q[0]) + 1.57;
+    // a hand's wobble in each ring's radius
+    let wob = 1.0 + (noise(ang * 3.0, r * 6.0, 61) - 0.5) * 0.02;
+    let deg = r * wob * ANGLE_MAX;
+    let fi = (deg / ANGLE_MAX * (N - 1) as f32).clamp(0.0, (N - 1) as f32);
+    let (i0, f) = (fi.floor() as usize, fi.fract());
+    let i1 = (i0 + 1).min(N - 1);
+    let streak = 1.0 + bristles(x, y, ang, 2.0, 63) * 0.12;
+    let mut p = Plate::clear();
+    for c in 0..3 {
+        let g = GLORY[0][i0][c] + (GLORY[0][i1][c] - GLORY[0][i0][c]) * f;
+        p.t[c] = ((g - 1.0) * 0.16 * streak).clamp(0.0, 1.0);
+    }
+    p.black(smooth(0.9, 1.0, r));
+    p.mass(1.0);
+    p.rgba()
+}
+
+/// The mat over the scene: lamp black laid round an oval window with a broad soft brush, so the
+/// summit floats in the dark as Robertson's figures did ("the grounds entirely opaque").
+fn mat(u: f32, v: f32) -> [f32; 4] {
+    let (x, y) = (u * 256.0, v * 512.0);
+    let q = [(u - 0.5) / 0.56, (v - 0.47) / 0.53];
+    let a = q[1].atan2(q[0]);
+    let r = (q[0] * q[0] + q[1] * q[1]).sqrt() * (1.0 + (noise(a * 2.0, 0.0, 71) - 0.5) * 0.12);
+    let mut p = Plate::clear();
+    p.black(smooth(0.7, 1.0, r + bristles(x, y, a + 1.57, 3.0, 73) * 0.012));
+    p.mass(1.0);
+    p.rgba()
+}
