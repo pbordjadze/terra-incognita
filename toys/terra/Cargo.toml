@@ -27,6 +27,10 @@ bubblers = { path = "../bubblers" }
 bore = { path = "../bore" }
 pando = { path = "../pando" }
 hoh = { path = "../hoh" }
+pahoehoe = { path = "../pahoehoe" }
+jellylake = { path = "../jellylake" }
+naneghat = { path = "../naneghat" }
+leafcutters = { path = "../leafcutters" }
 biobay = { path = "../biobay" }
 throats = { path = "../throats" }
 bats = { path = "../bats" }

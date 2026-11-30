@@ -13,6 +13,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(homages());
     all.extend(far_places());
     all.extend(senses());
+    all.extend(tropics());
     all
 }
 
@@ -247,6 +248,52 @@ fn senses() -> Vec<Door> {
             tint: [0.25, 0.88, 0.60],
             degree: 2,
             open: rooms::open::<quake::Quake>,
+        },
+    ]
+}
+
+/// The tropics and islands (Nov 30): lava, a jellyfish lake, a monsoon cliff, a rainforest trail.
+fn tropics() -> Vec<Door> {
+    vec![
+        Door {
+            id: "pahoehoe",
+            name: "Pāhoehoe",
+            place: "Kalapana, Hawaiʻi",
+            line: "Lava creeping to the sea in glowing toes.",
+            at: [pahoehoe::PLACE.0, pahoehoe::PLACE.1],
+            tint: [1.0, 0.42, 0.12],
+            degree: 3,
+            open: rooms::open::<pahoehoe::Pahoehoe>,
+        },
+        Door {
+            id: "jellylake",
+            name: "Jellyfish Lake",
+            place: "Eil Malk, Palau",
+            line: "Golden jellyfish that follow the sun across a lake.",
+            at: [jellylake::PLACE.0, jellylake::PLACE.1],
+            tint: [0.98, 0.78, 0.30],
+            degree: 8,
+            open: rooms::open::<jellylake::JellyfishLake>,
+        },
+        Door {
+            id: "naneghat",
+            name: "Naneghat",
+            place: "Western Ghats, India",
+            line: "A monsoon wind that blows the waterfall back up.",
+            at: [naneghat::PLACE.0, naneghat::PLACE.1],
+            tint: [0.80, 0.88, 0.92],
+            degree: 6,
+            open: rooms::open::<naneghat::Naneghat>,
+        },
+        Door {
+            id: "leafcutters",
+            name: "Leafcutters",
+            place: "La Selva, Costa Rica",
+            line: "Ants carrying leaves home to the fungus they farm.",
+            at: [leafcutters::PLACE.0, leafcutters::PLACE.1],
+            tint: [0.45, 0.80, 0.30],
+            degree: 4,
+            open: rooms::open::<leafcutters::Leafcutters>,
         },
     ]
 }
