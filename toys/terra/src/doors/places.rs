@@ -256,6 +256,16 @@ fn senses() -> Vec<Door> {
 fn caucasus_and_iran() -> Vec<Door> {
     vec![
         Door {
+            id: "batumi",
+            name: "Batumi",
+            place: "Adjara, Georgia",
+            line: "A million raptors circling up warm air each autumn.",
+            at: [batumi::PLACE.0, batumi::PLACE.1],
+            tint: [0.86, 0.86, 0.84],
+            degree: 5,
+            open: rooms::open::<batumi::Batumi>,
+        },
+        Door {
             id: "ararat",
             name: "Ararat",
             place: "Yerevan, Armenia",
