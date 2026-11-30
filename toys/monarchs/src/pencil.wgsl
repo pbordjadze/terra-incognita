@@ -15,7 +15,7 @@ struct U {
   paper: vec4f,
   // two clouds' shadows on the grove: each its middle's x and half its width (points)
   cloud: vec4f,
-  // the gust (x), the time (y, s)
+  // the gust (x), the time (y, s), which way the gust blows (z, +1 right)
   air: vec4f,
   droop: array<vec4f, 32>,
 };
@@ -94,11 +94,16 @@ fn shadow(p: vec2f) -> f32 {
     let c = select(u.cloud.z, u.cloud.x, k == 0);
     let hw = select(u.cloud.w, u.cloud.y, k == 0);
     if (hw > 0.0) {
-      let a = smoothstep(c - hw - 70.0, c - hw + 70.0, x) * (1.0 - smoothstep(c + hw - 70.0, c + hw + 70.0, x));
+      let a = smoothstep(c - hw - 90.0, c - hw + 90.0, x) * (1.0 - smoothstep(c + hw - 90.0, c + hw + 90.0, x));
       s = max(s, a);
     }
   }
   return s;
+}
+
+// the sun left at `p` by the clouds' shadows (a thick cloud leaves a fifth: sky.rs)
+fn sun_at(p: vec2f) -> f32 {
+  return 1.0 - shadow(p) * 0.81;
 }
 
 struct Mark {
@@ -123,7 +128,8 @@ fn mark(vi: u32, m: Mark, drawing: u32) -> VOut {
   var d = vec2f(m.d.x * cs.x - m.d.y * cs.y, m.d.x * cs.y + m.d.y * cs.x);
   d = d * (0.8 + 0.4 * h01(seed ^ 3u) * min(u.sun.w, 1.0));
   var press = shade.a * (0.82 + 0.3 * h01(seed ^ 4u));
-  // the bough's sag under the monarchs on it (a monarch's place has it already), and its sway in a gust
+  // the bough's sag under the monarchs on it (a monarch's place has it already), and its bending in a gust,
+  // all one way
   let b = m.tag & 255u;
   if (b > 0u) {
     let i = b - 1u;
@@ -131,13 +137,14 @@ fn mark(vi: u32, m: Mark, drawing: u32) -> VOut {
     if (((m.tag >> 15u) & 1u) == 0u) {
       p.y = p.y + u.droop[i / 4u][i % 4u] * s * s;
     }
-    let sway = u.air.x * 11.0 * sin(u.air.y * 6.5 + f32(i) * 1.7) * s * s;
-    p = p + vec2f(0.35, 1.0) * sway;
+    let sway = u.air.x * u.air.z * 15.0 * (0.7 + 0.3 * sin(u.air.y * 6.5 + f32(i) * 1.7)) * s * s;
+    p = p + vec2f(sway, -0.25 * abs(sway));
   }
   // the light: warmer and paler where the beam falls
-  let light = max(beam(p), u.sun.z) * u.sun.y;
+  let here = sun_at(p);
+  let light = max(beam(p), u.sun.z) * here;
   let k = smoothstep(0.08, 0.8, light);
-  var col = mix(shade.rgb, lit.rgb, k) * mix(0.9, 1.0, u.sun.y);
+  var col = mix(shade.rgb, lit.rgb, k) * mix(0.9, 1.0, here);
   // cold blue-grey in the shade, warm in the sun
   col = col * mix(vec3f(0.84, 0.9, 1.02), vec3f(1.05, 1.0, 0.88), k);
   col = col * mix(vec3f(1.0), vec3f(0.8, 0.86, 0.98), 0.6 * shadow(p));
@@ -219,7 +226,7 @@ fn sunlight(px: vec2f, p: vec2f) -> vec4f {
   let along = dot(p, DIR);
   let across = dot(p, vec2f(DIR.y, -DIR.x));
   let jit = vec2f(h01(d * 3u + 5u), h01(d * 5u + 9u)) * 7.0 * min(u.sun.w, 1.0);
-  let b = beam(p) * u.sun.y * (1.15 - 0.55 * clamp(p.y / H, 0.0, 1.0));
+  let b = beam(p) * sun_at(p) * (1.15 - 0.55 * clamp(p.y / H, 0.0, 1.0));
   let streak = vnoise(vec2f(across / 2.2, along / 55.0) + jit);
   let sa = (smoothstep(g - 0.18, g + 0.18, streak * b * 1.15) * 0.5 + 0.16 * b) * fade(px, p, 0.0);
   let warm = vec3f(1.0, 0.84, 0.46);
@@ -227,8 +234,16 @@ fn sunlight(px: vec2f, p: vec2f) -> vec4f {
   let hatch = vnoise(vec2f((p.x + p.y) / 2.4, (p.y - p.x) / 30.0) + jit);
   let ha = (smoothstep(g - 0.2, g + 0.2, hatch * sh * 0.9) * 0.3 + 0.16 * sh) * (1.0 - b) * fade(px, p, 0.0);
   let cold = vec3f(0.40, 0.47, 0.58);
-  let a = sa + ha * (1.0 - sa);
-  let c = warm * sa + cold * ha * (1.0 - sa);
+  // where the sun comes in through the canopy's gap: a glow
+  let gy = 70.0;
+  let gp = vec2f(u.sun.x + gy * DIR.x / DIR.y, gy);
+  let q = (p - gp) / vec2f(62.0, 48.0);
+  let glow = exp(-dot(q, q)) * sun_at(gp) * sqrt(fade(px, p, 0.0));
+  let ga = smoothstep(g - 0.3, g + 0.1, glow) * 0.75;
+  let sg = sa + ga * (1.0 - sa);
+  let wg = warm * sa + vec3f(1.0, 0.93, 0.68) * ga * (1.0 - sa);
+  let a = sg + ha * (1.0 - sg);
+  let c = wg + cold * ha * (1.0 - sg);
   return vec4f(c, a);
 }
 

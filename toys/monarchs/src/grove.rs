@@ -70,6 +70,8 @@ pub struct Bough {
     /// the needles themselves, for one alone).
     pub rows: Vec<u8>,
     pub taken: Vec<u64>,
+    /// How far each column is from the middle of its cluster (columns): a cluster draws in as it hangs.
+    pub toward: Vec<f32>,
     /// How many hang on it now, and how far its tip has sagged under them (points, eased).
     pub load: u32,
     pub droop: f32,
@@ -104,8 +106,8 @@ impl Bough {
         let h = crate::rng::hash((c as u32) << 8 ^ r as u32 ^ (self.root[1] as u32) << 16);
         let jx = ((h & 255) as f32 / 255.0 - 0.5) * 1.6;
         let jy = (((h >> 8) & 255) as f32 / 255.0 - 0.5) * 1.0;
-        // a beard narrows as it hangs, toward its point
-        let pull = (r as f32 * 0.07).min(0.8) * ((c as f32 * 0.37).sin()) * COL;
+        // a cluster draws in as it hangs, toward its point
+        let pull = (r as f32 * 0.03).min(0.6) * self.toward[c] * COL;
         [
             p[0] + (jx + pull) * self.scale,
             p[1] + self.depth(s) * 0.3 + (r as f32 + 0.5 + jy) * ROW * self.scale,
@@ -206,10 +208,11 @@ impl Grove {
                     scale: 0.55,
                     rows: Vec::new(),
                     taken: Vec::new(),
+                    toward: Vec::new(),
                     load: 0,
                     droop: 0.0,
                 };
-                self.add_bough(b, rng, 9.0);
+                self.add_bough(b, rng, 16.0);
             }
         }
     }
@@ -246,10 +249,11 @@ impl Grove {
                 scale: 1.0,
                 rows: Vec::new(),
                 taken: Vec::new(),
+                toward: Vec::new(),
                 load: 0,
                 droop: 0.0,
             };
-            self.add_bough(b, rng, 22.0);
+            self.add_bough(b, rng, 31.0);
             y += rng.range(34.0, 84.0);
             // mostly alternating, sometimes two the same way
             if rng.chance(0.75) {
@@ -258,19 +262,29 @@ impl Grove {
         }
     }
 
-    /// Lays out a bough's columns: deepest a little out from the trunk, shallow at the tip.
+    /// Lays out a bough's places: a few clusters along it, each a heavy pendant mass, deepest in its
+    /// middle and rounding to a point; between them, only the places among the needles.
     fn add_bough(&mut self, mut b: Bough, rng: &mut Rng, deep: f32) {
         let cols = ((b.len * 0.9) / (COL * b.scale)).max(2.0) as usize;
-        let phase = rng.range(0.0, std::f32::consts::TAU);
-        let lobe = rng.range(0.55, 0.9);
-        for c in 0..cols {
-            let s = 0.06 + 0.9 * (c as f32 + 0.5) / cols as f32;
-            let shape = (1.0 - (s - 0.35).abs() * 1.3).clamp(0.15, 1.0);
-            // the beards hang in lobes that come to points
-            let l = 0.5 + 0.5 * (c as f32 * lobe + phase).sin();
-            let r = (deep * shape * (0.2 + 0.85 * l * l) * rng.range(0.8, 1.15)).clamp(1.0, 31.0);
-            b.rows.push(r as u8);
-            b.taken.push(0);
+        b.rows = vec![0; cols];
+        b.taken = vec![0; cols];
+        b.toward = vec![0.0; cols];
+        let lobes = 1 + (b.len * b.scale / 75.0) as usize;
+        for _ in 0..lobes.min(4) {
+            let mid = rng.range(0.1, 0.85) * cols as f32;
+            let hw = rng.range(3.0, 6.5) / b.scale.max(0.7);
+            let depth = deep * rng.range(0.6, 1.0);
+            for c in 0..cols {
+                let d = (c as f32 + 0.5 - mid) / hw;
+                if d.abs() >= 1.0 {
+                    continue;
+                }
+                let r = (depth * (1.0 - d * d).powf(0.7)).clamp(0.0, 31.0) as u8;
+                if r > b.rows[c] {
+                    b.rows[c] = r;
+                    b.toward[c] = mid - (c as f32 + 0.5);
+                }
+            }
         }
         self.boughs.push(b);
     }

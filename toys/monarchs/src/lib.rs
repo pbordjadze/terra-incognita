@@ -21,6 +21,7 @@ pub mod rng;
 pub mod sky;
 pub mod sound;
 pub mod swarm;
+pub mod wings;
 
 use grove::{Grove, H, W};
 use sky::Sky;
@@ -31,7 +32,7 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Toy};
 /// Where it is (lon, lat): El Rosario, in the Monarch Butterfly Biosphere Reserve.
 pub const PLACE: (f64, f64) = (-100.27, 19.59);
 /// How many monarchs (drawn: a near bough holds some hundreds; the real colony is millions).
-const MONARCHS: usize = 12000;
+const MONARCHS: usize = 10000;
 /// Drawings a second: the scene on twos, the flying ones on ones (Back at 24 frames a second).
 const SCENE_RATE: f64 = 12.0;
 const FLY_RATE: f64 = 24.0;
@@ -110,7 +111,7 @@ impl Monarchs {
             veil: [0.34, 0.2, 0.94, 0.95],
             paper: [p[0], p[1], p[2], 1.0],
             cloud: self.sky.shadows(),
-            air: [self.sky.gust, self.t as f32, 0.0, 0.0],
+            air: [self.sky.gust, self.t as f32, self.sky.gust_dir, 0.0],
             droop,
         }
     }

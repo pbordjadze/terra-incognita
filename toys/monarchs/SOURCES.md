@@ -84,11 +84,18 @@ above 5 °C.
 - Beard shapes: each bough's columns are deepest a little out from the trunk and hang in lobes; the
   clustering rule fills them.
 - The light: one beam through a gap in the canopy, 0.06 of full sun beside it.
-- The cloud's shadow on the grove: a soft band drifting across at 60 points a second, its edge reaching the
-  middle of the frame as the sun goes, so it is seen coming a few seconds before.
+- The cloud's shadow on the grove: a soft band drifting left to right at 30 points a second with edges 180
+  points soft, so the shaft dims from one side over several seconds, and the monarchs it passes over take
+  off as it reaches them; the cloud itself drawn at the frame's top above its shadow.
+- Clusters: one to four on a bough, each a pendant mass deepest in its middle and rounding to a point (the
+  reserve's clusters hang from boughs; their shapes here are drawn). Only a monarch on a cluster's outside
+  takes the full sun; one inside gets 0.3 of it, shaded by the others (the direction follows from their
+  sheltering one another; the amount is guessed), so a warmed cluster opens from its sunlit skin.
+- Flying in the beam they rise up it toward the gap, curving; a gust blows from one side, alternately left
+  and right, carrying the flying and the falling downwind.
 - The grove: one great fir near, a slim one at the left, four in the middle distance; their bends, the
   boughs' lengths, kinks and spacing, and the stream's line are all drawn, not surveyed.
-- The boughs' sway in a gust (11 points at a tip, easing as the gust does).
+- The boughs bending downwind in a gust (15 points at a tip, easing as the gust does).
 
 ## The style: Frédéric Back, *The Man Who Planted Trees* (1987)
 
@@ -137,5 +144,6 @@ between cels, and its unevenness as mist; the beam's haze as pale strokes; the s
 pencil over everything and a cloud's shadow hatched cold; the shade's cold blue-grey and the sun's warmth;
 each drawing a fresh cel, so its tooth catches the wax in new places; a cluster drawn bottom up, so each
 hung monarch overlaps the one below; one in 150 of the flying drawn four times larger, as if near the eye,
-with veins, border and white dots; the colours of every pencil; the mark sizes. Pastel
+its forewings and hindwings outlined from a monarch's shape and filled with orange hatching, with veins,
+the black border and its white dots; a glow where the shaft comes in at the top; the colours of every pencil; the mark sizes. Pastel
 backgrounds and the film's dissolves are not used.

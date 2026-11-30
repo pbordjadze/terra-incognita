@@ -132,7 +132,7 @@ impl Swarm {
             restless: false,
         };
         let lit = sky.light(from);
-        if lit > 0.5 && r.chance(0.07) {
+        if lit > 0.5 && r.chance(0.04) {
             m.state = State::Fly;
             m.temp = r.range(22.0, 28.0);
             m.z = r.range(0.5, 1.7);
@@ -163,7 +163,13 @@ impl Swarm {
     pub fn step(&mut self, w: &mut World) {
         let (air, wind) = w.sky.air();
         for i in 0..self.m.len() {
-            let light = w.sky.light(self.m[i].p);
+            let m = &self.m[i];
+            let mut light = w.sky.light(m.p);
+            if let (State::Hang | State::Bask, Some(s)) = (m.state, m.slot) {
+                if !perch::exposed(w.grove, s) {
+                    light *= 0.3;
+                }
+            }
             self.heat(i, w, light, air, wind);
             self.act(i, w, light);
         }
@@ -231,7 +237,7 @@ impl Swarm {
         } else {
             m.state
         };
-        if m.state == State::Bask && m.temp > m.thresh + 5.0 && r < 0.08 * dt {
+        if m.state == State::Bask && m.temp > m.thresh + 5.0 && r < 0.035 * dt {
             self.take_off(i, w, false);
             return;
         }
@@ -281,7 +287,7 @@ impl Swarm {
         m.timer = if restless {
             3.0 + 5.0 * r
         } else {
-            4.0 + 12.0 * r
+            3.0 + 6.0 * r
         };
         m.head = -std::f32::consts::FRAC_PI_2 + (r - 0.5) * 2.4;
         m.v = [0.0, -20.0 * m.z];
@@ -298,7 +304,9 @@ impl Swarm {
     }
 
     fn glide_goal(&mut self, i: usize, w: &mut World) {
+        // in a gust it falls downwind
         let p = self.m[i].p;
+        let p = [p[0] + 90.0 * w.sky.gust * w.sky.gust_dir, p[1]];
         let light = |q: [f32; 2]| w.sky.light(q);
         let want = Want {
             from: p,

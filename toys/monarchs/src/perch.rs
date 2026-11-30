@@ -27,15 +27,29 @@ pub struct Want {
     pub below: Option<f32>,
 }
 
-/// Every column of every bough, so a uniform pick weights a bough by its length.
+/// Every column of every cluster, so a uniform pick weights a cluster by its size.
 pub fn columns(g: &Grove) -> Vec<(u16, u16)> {
     let mut v = Vec::new();
     for (i, b) in g.boughs.iter().enumerate() {
         for c in 0..b.rows.len() {
-            v.push((i as u16, c as u16));
+            if b.rows[c] > 0 {
+                v.push((i as u16, c as u16));
+            }
         }
     }
     v
+}
+
+/// Whether a hung monarch is on its cluster's outside (nothing beside or below it), where the sun reaches
+/// it; deeper in, the others shade it.
+pub fn exposed(g: &Grove, s: Slot) -> bool {
+    let b = &g.boughs[s.bough as usize];
+    let (c, r) = (s.col as usize, s.row as u32);
+    if r as usize >= NEEDLES {
+        return true;
+    }
+    let held = |c: usize, r: u32| b.taken.get(c).is_some_and(|t| t & (1u64 << r) != 0);
+    !(held(c, r + 1) && c > 0 && held(c - 1, r) && held(c + 1, r))
 }
 
 /// The first free row of a column (the highest hole), if any; or, alone, a row with no one round it.

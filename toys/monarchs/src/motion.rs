@@ -10,6 +10,8 @@ use crate::swarm::{State, Swarm, World, CRAWL};
 const SPEED: f32 = 62.0;
 /// Crawling speed (points a second; drawn).
 const CREEP: f32 = 5.0;
+/// How hard a gust carries the flying and the falling (points a second at its height; drawn).
+const BLOW: f32 = 110.0;
 
 /// Which side of the beam's centre line `p` is (points; positive to the right of it).
 fn across(sky: &Sky, p: [f32; 2]) -> f32 {
@@ -47,11 +49,20 @@ impl Swarm {
         m.head += g * 2.6 * w.dt;
         let mut d = [m.head.cos(), m.head.sin()];
         let a = across(w.sky, m.p);
-        if !m.restless && w.sky.sun() > 0.6 && a.abs() > crate::sky::BEAM * 0.8 {
-            // back toward the light
+        if !m.restless && w.sky.sun() > 0.6 {
             let n = [DIR[1], -DIR[0]];
-            let s = -a.signum() * 0.6;
-            d = [d[0] + n[0] * s, d[1] + n[1] * s];
+            if a.abs() > crate::sky::BEAM * 0.8 {
+                // back toward the light
+                let s = -a.signum() * 0.6;
+                d = [d[0] + n[0] * s, d[1] + n[1] * s];
+            } else if m.p[1] > 90.0 {
+                // in it, up it toward the sun, curving as they go
+                let curl = (m.phase * 0.04 + (m.seed % 97) as f32).sin() * 0.7;
+                d = [
+                    d[0] - DIR[0] * 0.55 + n[0] * curl,
+                    d[1] - DIR[1] * 0.55 + n[1] * curl,
+                ];
+            }
         }
         if m.restless {
             d[1] -= 0.35;
@@ -65,6 +76,7 @@ impl Swarm {
             m.head.cos() * speed,
             m.head.sin() * speed + m.phase.sin() * 10.0 * m.z,
         ];
+        m.v[0] += BLOW * w.sky.gust * w.sky.gust_dir;
         m.p = [m.p[0] + m.v[0] * w.dt, m.p[1] + m.v[1] * w.dt];
         let zw = ((m.seed as f32) * 0.37 + m.phase * 0.013).sin();
         m.z = (m.z + zw * 0.12 * w.dt).clamp(0.45, 1.8);
@@ -111,7 +123,9 @@ impl Swarm {
         };
         let vy = 55.0 * m.z.max(0.5) + m.phase.sin() * 12.0;
         let t = ((goal[1] - m.p[1]) / vy.max(5.0)).max(0.15);
-        let vx = ((goal[0] - m.p[0]) / t).clamp(-45.0, 45.0) + m.phase.cos() * 6.0;
+        // a gust carries it downwind (its goal was taken downwind: `Swarm::glide_goal`)
+        let most = 45.0 + BLOW * 0.6 * w.sky.gust;
+        let vx = ((goal[0] - m.p[0]) / t).clamp(-most, most) + m.phase.cos() * 6.0;
         m.v = [vx, vy];
         m.p = [m.p[0] + vx * w.dt, m.p[1] + vy * w.dt];
         m.head = std::f32::consts::FRAC_PI_2 + vx * 0.01;
@@ -206,7 +220,7 @@ impl Swarm {
         let m = &mut self.m[i];
         if m.state == State::Drink {
             m.timer -= w.dt;
-            if !on || m.timer < 0.0 || w.sky.cover > 0.5 {
+            if !on || m.timer < 0.0 || w.sky.shadow_at(m.p) > 0.5 {
                 if m.temp > m.thresh {
                     self.take_off(i, w, false);
                 } else {
@@ -219,7 +233,7 @@ impl Swarm {
             self.let_go(i, w);
             return;
         }
-        if !on || w.sky.cover > 0.5 || light < 0.08 {
+        if !on || w.sky.shadow_at(m.p) > 0.5 || light < 0.08 {
             // shaded on the way down by a cloud: back to the colony (Calvert et al. 1992)
             m.restless = true;
             self.go_settle(i, w);
