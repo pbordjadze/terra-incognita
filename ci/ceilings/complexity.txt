@@ -75,7 +75,7 @@ toys/swell/src/lib.rs::new 198 10
 toys/taste/src/bin/taster.rs::play 64 22
 toys/taste/src/lib.rs::draw 201 28
 toys/taste/src/lib.rs::update 76 26
-toys/throats/src/lib.rs::new 154 1
+toys/throats/src/lib.rs::new 113 1
 toys/throats/src/sim.rs::seed_pinwheels 145 23
 toys/walk/src/lib.rs::draw 226 22
 toys/walk/src/sound.rs::render 118 19
