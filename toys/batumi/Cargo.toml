@@ -1,0 +1,26 @@
+[package]
+name = "batumi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Batumi (a working title): a million birds of prey funnel past Batumi each autumn, circling up in thermals and gliding south; drawn as Georgia's first animated film was."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "batumi-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+image = { workspace = true }

@@ -72,6 +72,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "batumi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bell"
 version = "0.1.0"
 dependencies = [

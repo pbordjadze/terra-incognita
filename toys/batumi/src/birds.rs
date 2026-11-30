@@ -1,0 +1,368 @@
+//! The birds: soaring migrants that cannot cross the sea or fly far on their own muscles. Gliding south,
+//! a bird watches the sky: where others circle there is lift, and it goes to join them (the "kettle");
+//! alone, it finds a thermal only by flying into one. In the thermal it circles, the way the first birds
+//! turned, and climbs as fast as the air rises less its own sink; near the top it peels off and glides
+//! south at about 13.6 m/s through the air (Vansteelant et al. 2017), losing a metre for every dozen or so
+//! it goes, toward the next. Too low with no lift in reach, it flaps. Harriers flap and glide low, as they
+//! do here in the mornings.
+
+use crate::drawings::{self, FLAP, GLIDE, MODELS, SOAR};
+use crate::sky::{rnd, Sky, WIND};
+use crate::view::{View, EXAG, EYE};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum State {
+    Glide,
+    Circle,
+    Flap,
+}
+
+#[derive(Clone, Debug)]
+pub struct Bird {
+    pub p: [f64; 3],
+    /// where it flies: (sin, cos) of this is its way across (x) and away (z)
+    pub heading: f64,
+    pub kind: usize,
+    pub state: State,
+    /// the thermal it's in or making for
+    pub th: Option<u32>,
+    theta: f64,
+    r: f64,
+    r_pref: f64,
+    leave: f64,
+    pub flap: f64,
+    /// how long it has flapped or glided in turn (harriers)
+    beat: f64,
+    /// the way it circles (+1 counter-clockwise seen from above)
+    pub turn: f64,
+}
+
+/// Which way is south from here: left and a little away, down the coast toward Batumi.
+pub fn south() -> f64 {
+    (-1.0f64).atan2(0.36)
+}
+
+/// Gliding: air speed (m/s) and sink (m/s).
+const GLIDE_V: f64 = 13.6;
+const GLIDE_SINK: f64 = 1.15;
+/// Circling: speed and sink.
+const CIRCLE_V: f64 = 9.5;
+const CIRCLE_SINK: f64 = 0.85;
+const FLAP_V: f64 = 10.5;
+
+pub struct Flock {
+    pub birds: Vec<Bird>,
+    seed: u64,
+    arrive: f64,
+    /// a stream on its way in: how many more, from where
+    burst: Option<(usize, [f64; 3])>,
+    /// the rule (a switch): birds see other birds circling and join them
+    pub follow: bool,
+    /// birds that peeled off the top since the sound last asked (their x on screen, -1..1)
+    pub peeled: Vec<f32>,
+}
+
+/// The species' shares of a September day's passage (Batumi Raptor Count's totals: honey buzzards
+/// nearly half, steppe buzzards a third, black kites, harriers and eagles), for picking a newcomer.
+const SHARES: [f64; 5] = [0.46, 0.30, 0.15, 0.05, 0.04];
+
+impl Flock {
+    pub fn new() -> Flock {
+        Flock {
+            birds: Vec::new(),
+            seed: 0xB17D_5EED,
+            arrive: 0.0,
+            burst: None,
+            follow: true,
+            peeled: Vec::new(),
+        }
+    }
+
+    fn rnd(&mut self) -> f64 {
+        rnd(&mut self.seed)
+    }
+
+    fn pick_kind(&mut self) -> usize {
+        let u = self.rnd();
+        let mut acc = 0.0;
+        for (k, s) in SHARES.iter().enumerate() {
+            acc += s;
+            if u < acc {
+                return k;
+            }
+        }
+        0
+    }
+
+    /// A bird gliding at `p`.
+    pub fn add(&mut self, p: [f64; 3], kind: usize, state: State) -> usize {
+        let r_pref = 25.0 + 90.0 * self.rnd().powf(0.7);
+        let flap = self.rnd() * std::f64::consts::TAU;
+        let heading = south() + (self.rnd() - 0.5) * 0.4;
+        let beat = self.rnd() * 6.0;
+        self.birds.push(Bird {
+            p,
+            heading,
+            kind,
+            state,
+            th: None,
+            theta: 0.0,
+            r: r_pref,
+            r_pref,
+            leave: 0.0,
+            flap,
+            beat,
+            turn: 1.0,
+        });
+        self.birds.len() - 1
+    }
+
+    /// Puts bird `i` in thermal `t`, already circling at `theta`, at height `y`.
+    pub fn seat(&mut self, i: usize, sky: &Sky, t: u32, theta: f64, y: f64) {
+        let leave_u = self.rnd();
+        if let (Some(b), Some(th)) = (self.birds.get_mut(i), sky.thermal(t)) {
+            b.state = State::Circle;
+            b.th = Some(t);
+            b.theta = theta;
+            b.p[1] = y;
+            b.leave = th.top - 30.0 - 140.0 * leave_u;
+            let c = th.core(y);
+            b.p[0] = c[0] + b.r * theta.cos();
+            b.p[2] = c[1] + b.r * theta.sin();
+        }
+    }
+
+    /// `dt` of the sky's time, `real` of ours (wingbeats keep our time).
+    pub fn run(&mut self, sky: &Sky, view: &View, dt: f64, real: f64) {
+        self.arrivals(view, dt);
+        let follow = self.follow;
+        // how many circle in each thermal (what a gliding bird can see from afar)
+        let mut crowd: Vec<(u32, usize)> = sky.thermals.iter().map(|t| (t.id, 0)).collect();
+        for b in &self.birds {
+            if let (State::Circle, Some(t)) = (b.state, b.th) {
+                if let Some(c) = crowd.iter_mut().find(|c| c.0 == t) {
+                    c.1 += 1;
+                }
+            }
+        }
+        let mut peeled = Vec::new();
+        let mut seed = self.seed;
+        for b in &mut self.birds {
+            match b.state {
+                State::Circle => {
+                    if circle(b, sky, dt) {
+                        peeled.push(b.p[0] / b.p[2]);
+                    }
+                }
+                State::Glide | State::Flap => {
+                    travel(b, sky, &crowd, follow, dt, &mut seed);
+                }
+            }
+            let flapping = b.state == State::Flap;
+            b.flap += real * if flapping { 2.9 } else { 0.0 } * std::f64::consts::TAU;
+        }
+        self.seed = seed;
+        for a in peeled {
+            self.peeled.push((a / view.half_a()) as f32);
+        }
+        if self.peeled.len() > 16 {
+            self.peeled.drain(..self.peeled.len() - 16);
+        }
+        let ha = view.half_a();
+        self.birds.retain(|b| {
+            let a = b.p[0] / b.p[2];
+            a > -ha - 0.12 && b.p[2] < 9000.0 && b.p[2] > 200.0 && b.p[1] > 15.0
+        });
+    }
+
+    /// Streams of birds coming in from the north, off the right of the screen.
+    fn arrivals(&mut self, view: &View, dt: f64) {
+        self.arrive -= dt;
+        if self.burst.is_none() && self.arrive <= 0.0 && self.birds.len() < 300 {
+            let z = 1000.0 + 2600.0 * self.rnd();
+            let y = 420.0 + 600.0 * self.rnd();
+            let x = (view.half_a() + 0.08) * z;
+            let n = 3 + (self.rnd() * 12.0) as usize;
+            self.burst = Some((n, [x, y, z]));
+            self.arrive = 8.0 + 30.0 * self.rnd();
+        }
+        if let Some((n, at)) = self.burst {
+            if self.rnd() < dt * 0.6 {
+                let kind = self.pick_kind();
+                let p = [
+                    at[0] + 40.0 * self.rnd(),
+                    at[1] + 50.0 * (self.rnd() - 0.5),
+                    at[2] + 120.0 * (self.rnd() - 0.5),
+                ];
+                let low = kind == 3 && self.rnd() < 0.7;
+                let p = if low { [p[0], 120.0 + 80.0 * self.rnd(), p[2]] } else { p };
+                self.add(p, kind, if low { State::Flap } else { State::Glide });
+                self.burst = if n > 1 { Some((n - 1, at)) } else { None };
+            }
+        }
+    }
+
+    /// The cels to photograph: every bird's drawing at its place, the far ones first.
+    pub fn cels(&self, view: &View, ppp: f64, out: &mut Vec<crate::camera::Cel>) {
+        let mut order: Vec<(f64, usize)> = self
+            .birds
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (b.p[2], i))
+            .collect();
+        order.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        let [aw, ah] = drawings::atlas_size();
+        for (_, i) in order {
+            let b = &self.birds[i];
+            let Some(s) = view.project(b.p) else { continue };
+            let m = &MODELS[b.kind];
+            let span = m.span * EXAG * view.f / b.p[2] * ppp;
+            let half = 0.5 * span / 0.9;
+            let x = s[0] * ppp;
+            let y = s[1] * ppp;
+            if x < -half || y < -half || x > view.w * ppp + half || y > view.h * ppp + half {
+                continue;
+            }
+            let pose = match b.state {
+                State::Circle => SOAR,
+                State::Glide => GLIDE,
+                // on twos, the wingbeat in two drawings, up and down
+                State::Flap => FLAP + usize::from(b.flap.rem_euclid(std::f64::consts::TAU) > 3.1),
+            };
+            let look_dir = b.p[0].atan2(b.p[2]);
+            let rel = b.heading - look_dir;
+            let turn = match (b.state, b.th) {
+                (State::Circle, Some(_)) => b.turn,
+                _ => -1.0,
+            };
+            let (cell, mirror) = drawings::index(b.kind, pose, rel, turn > 0.0);
+            let cx = (cell % drawings::COLS * drawings::CELL) as f32 / aw as f32;
+            let cy = (cell / drawings::COLS * drawings::CELL) as f32 / ah as f32;
+            let cw = drawings::CELL as f32 / aw as f32;
+            let ch = drawings::CELL as f32 / ah as f32;
+            let (u0, u1) = if mirror { (cx + cw, cx) } else { (cx, cx + cw) };
+            let haze = ((b.p[2] - 900.0) / 7000.0).clamp(0.0, 0.55) as f32;
+            out.push(crate::camera::Cel {
+                at: [x as f32, y as f32],
+                half: [half as f32, half as f32],
+                uv0: [u0, cy],
+                uv1: [u1, cy + ch],
+                look: [0.84, haze, 1.0, 0.0],
+            });
+        }
+    }
+
+    /// How many birds circle in thermal `id`, and their mean height above its foot over its height.
+    pub fn kettle(&self, sky: &Sky, id: u32) -> (usize, f64) {
+        let Some(t) = sky.thermal(id) else {
+            return (0, 0.0);
+        };
+        let mut n = 0;
+        let mut h = 0.0;
+        for b in &self.birds {
+            if b.state == State::Circle && b.th == Some(id) {
+                n += 1;
+                h += ((b.p[1] - t.ground) / (t.top - t.ground).max(50.0)).clamp(0.0, 1.0);
+            }
+        }
+        (n, if n > 0 { h / n as f64 } else { 0.0 })
+    }
+}
+
+impl Default for Flock {
+    fn default() -> Self {
+        Flock::new()
+    }
+}
+
+/// One step of a circling bird; true when it peels off the top.
+fn circle(b: &mut Bird, sky: &Sky, dt: f64) -> bool {
+    let Some(t) = b.th.and_then(|id| sky.thermal(id)) else {
+        b.state = State::Glide;
+        b.th = None;
+        return false;
+    };
+    let lift = t.lift(b.p[1]);
+    b.r += (b.r_pref - b.r) * (dt * 0.05).min(1.0);
+    b.theta += t.turn * CIRCLE_V / b.r * dt;
+    b.turn = t.turn;
+    let c = t.core(b.p[1]);
+    b.p[0] = c[0] + b.r * b.theta.cos();
+    b.p[2] = c[1] + b.r * b.theta.sin();
+    b.heading = (-b.theta.sin() * t.turn).atan2(b.theta.cos() * t.turn);
+    b.p[1] += (lift - CIRCLE_SINK) * dt;
+    // at the top, or with the lift gone, it leaves on a glide south
+    let spent = lift < CIRCLE_SINK + 0.15;
+    let top = b.p[1] >= b.leave.min(t.top - 20.0);
+    if top || (spent && b.p[1] > t.ground + 60.0) || b.p[1] < t.ground + 25.0 {
+        b.state = State::Glide;
+        b.th = None;
+        return top;
+    }
+    false
+}
+
+/// One step of a gliding or flapping bird: on south, toward a kettle if it sees one.
+fn travel(b: &mut Bird, sky: &Sky, crowd: &[(u32, usize)], follow: bool, dt: f64, seed: &mut u64) {
+    // a thermal to make for: one where birds circle (seen from kilometres off), or one it is already in
+    if b.th.and_then(|id| sky.thermal(id)).is_none_or(|t| t.w < 0.9) {
+        b.th = None;
+        let mut best: Option<(f64, u32)> = None;
+        for t in &sky.thermals {
+            if t.w < 0.9 {
+                continue;
+            }
+            let c = t.core(b.p[1]);
+            let d = ((c[0] - b.p[0]).powi(2) + (c[1] - b.p[2]).powi(2)).sqrt();
+            let birds = crowd.iter().find(|c| c.0 == t.id).map_or(0, |c| c.1);
+            let seen = if follow && birds >= 2 { 6000.0 } else { 220.0 };
+            let ahead = c[0] < b.p[0] + 400.0;
+            let reach = (b.p[1] - t.ground - 40.0) / GLIDE_SINK * GLIDE_V;
+            if d < seen && ahead && d < reach && b.p[1] < t.top - 60.0 && best.is_none_or(|bb| d < bb.0) {
+                best = Some((d, t.id));
+            }
+        }
+        b.th = best.map(|bb| bb.1);
+    }
+    let mut want = south();
+    if let Some(t) = b.th.and_then(|id| sky.thermal(id)) {
+        let c = t.core(b.p[1]);
+        let d = ((c[0] - b.p[0]).powi(2) + (c[1] - b.p[2]).powi(2)).sqrt();
+        if d < b.r_pref.max(40.0) {
+            // in: it starts to circle, the way the others go
+            b.state = State::Circle;
+            b.theta = (b.p[2] - c[1]).atan2(b.p[0] - c[0]);
+            b.r = d.max(20.0);
+            b.leave = t.top - 30.0 - 160.0 * rnd(seed);
+            return;
+        }
+        want = (c[0] - b.p[0]).atan2(c[1] - b.p[2]);
+    }
+    let mut turn = want - b.heading;
+    while turn > std::f64::consts::PI {
+        turn -= std::f64::consts::TAU;
+    }
+    while turn < -std::f64::consts::PI {
+        turn += std::f64::consts::TAU;
+    }
+    b.heading += turn.clamp(-0.5 * dt, 0.5 * dt);
+    // a harrier flaps and glides in turn, low; anyone too low with nothing in reach flaps
+    b.beat += dt;
+    let low = b.p[1] < 170.0 && b.th.is_none();
+    let harrier = b.kind == 3;
+    let flapping = if harrier {
+        (b.beat % 14.0) < 6.0 || low
+    } else {
+        low
+    };
+    b.state = if flapping { State::Flap } else { State::Glide };
+    let (v, sink) = if flapping {
+        (FLAP_V, if b.p[1] < 140.0 { -0.4 } else { 0.1 })
+    } else {
+        (GLIDE_V, GLIDE_SINK)
+    };
+    b.p[0] += (b.heading.sin() * v - WIND) * dt;
+    b.p[2] += b.heading.cos() * v * dt;
+    b.p[1] -= sink * dt;
+    let _ = EYE;
+}
