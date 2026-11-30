@@ -1,9 +1,5 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. Its SideStore entry is in ci/sidestore_apps.json (tag huddle-build).",
   "name": "Huddle",
-  "bundleIdentifier": "com.pbordjadze.toy.huddle",
-  "perf": {
-    "open_ms": 1000,
-    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: Toy::new takes 511 ms, a freeze when its light is touched in Terra; its setup belongs in Toy::warm. A ceiling against regressions, to be brought down."
-  }
+  "bundleIdentifier": "com.pbordjadze.toy.huddle"
 }

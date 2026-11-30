@@ -3,7 +3,7 @@
   "name": "Throats",
   "bundleIdentifier": "com.pbordjadze.toy.throats",
   "perf": {
-    "frame_ms": 29,
-    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: 14 ms 1 in 100. A ceiling against regressions, to be brought down."
+    "frame_ms": 14,
+    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 and 30 s) on a 4-core cloud machine: 4 to 8 ms 1 in 100, near the kit's 8. A ceiling against regressions."
   }
 }
