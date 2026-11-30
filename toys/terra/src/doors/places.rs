@@ -171,6 +171,16 @@ fn ground_scenes() -> Vec<Door> {
             degree: 6,
             open: rooms::open::<hoh::Hoh>,
         },
+        Door {
+            id: "scramble",
+            name: "The Scramble",
+            place: "Shibuya Crossing, Tokyo",
+            line: "Crowds from every corner sort themselves into lanes.",
+            at: [scramble::PLACE.0, scramble::PLACE.1],
+            tint: [0.88, 0.32, 0.24],
+            degree: 3,
+            open: rooms::open::<scramble::Scramble>,
+        },
     ]
 }
 

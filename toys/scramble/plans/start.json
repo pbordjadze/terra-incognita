@@ -1,0 +1,24 @@
+{
+ "_": "Left alone: nine seconds into a crossing, the flows meeting in the middle and their ink drawing lanes; the walk light flashes, the last stragglers hurry over, the cars go and the corners fill again.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 50,
+ "fps": 30,
+ "events": [],
+ "shots": [
+  { "t": 0.05, "name": "open" },
+  { "t": 8.0, "name": "lanes" },
+  { "t": 20.0, "name": "drawn" },
+  { "t": 33.0, "name": "cars" },
+  { "t": 46.0, "name": "next" }
+ ],
+ "audio": true,
+ "film": {
+  "from": 0.0,
+  "to": 24.0,
+  "every": 0.0667
+ }
+}
