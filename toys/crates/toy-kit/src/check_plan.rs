@@ -47,7 +47,7 @@ pub struct Event {
     pub open: Option<String>,
     /// A rule on the switches panel turned on or off, as the reader would (`[i, on]`; switches.rs).
     pub switch: Option<(usize, bool)>,
-    /// One of the sheet's buttons pressed: "demo" or "origins" (info.rs).
+    /// One of the sheet's buttons pressed: "demo", "origins" or a museum wing ("place"; info.rs).
     pub show: Option<String>,
     /// The event is meant to change nothing on screen (the touch check leaves it alone).
     pub inert: bool,

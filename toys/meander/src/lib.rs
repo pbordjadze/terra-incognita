@@ -1,4 +1,5 @@
 //! Meander (a working title): a river on the Rio Beni's floodplain that wanders and leaves oxbow lakes.
+mod museum;
 pub mod sand;
 pub mod sim;
 pub mod sound;
