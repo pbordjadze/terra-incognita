@@ -61,11 +61,12 @@ this toy's own interpretation, chosen where the sources are silent.
   attested). Harvard's Light Prop is "still operational today" (<https://harvardartmuseums.org/art/299819>).
 - **How the toy follows it.**
   - Coloured lamps switched to a plan: the boats are the bulbs, and the fleet is switched by a drum of 31 phases
-    a two-minute turn from the opening, one berth's contact a phase; a finger stops it and it takes over again
+    a two-minute turn from the opening, two berths' contacts a phase; a finger stops it and it takes over again
     after 12 s untouched (`fleet.rs`; the numbers attested, their use here a reading).
-  - Small moving mirrors catching the light: the crystals are the polished perforated discs and the sea is the
-    mirror plate under the glass; each is a reflecting surface with its true geometry, nothing is drawn as a
-    shape of light (`air.rs`, `scene.wgsl`).
+  - Small moving mirrors catching the light: the crystals are the Prop's polished mirrors and the sea is the
+    mirror plate under the glass; each is a reflecting surface with its true geometry (`air.rs`, `scene.wgsl`).
+    The few brightest flashes each frame are drawn with a hard cross, as a polished point flares in a lens
+    (reading), so single mirrors can be seen.
   - The light thrown on the dark: the pillars are the light the mirrors throw onto the night, as the Prop's
     were thrown on its wall (reading).
   - Filmed in black, white and grey (`film.wgsl`): the scene is lit in colour, as the Prop's bulbs were, and seen
@@ -81,8 +82,9 @@ this toy's own interpretation, chosen where the sources are silent.
     perforated disc (rings of round holes: dots sweeping on arcs), wire netting (a grid of hard shadow lines),
     or a glass spiral (its caustics, thin bright lines winding outward), so each pillar is made of that part's
     light, and the sea gives it back mirrored (the parts attested; their place in front of the lamps a
-    reading). At each of the drum's phases every lamp moves on to its next part, cross-fading, and the turning
-    reverses (reading). A shake prints a few frames as the negative (the brief negative sequence, attested;
+    reading). At each of the drum's phases every lamp moves on to its next part at once, the turning lurches
+    and reverses, and every pillar flares: the drum's beat, with its relay's click; each phase throws two
+    contacts, so boats light and go out on their own (reading). A shake prints a few frames as the negative (the brief negative sequence, attested;
     its timing a reading). Not done: the prism shots and the superimposition of whole shots.
   - The boats themselves: hull, wheelhouse, masts and the wire the lamps hang from stand black against the
     light behind them, riding the swell (reading of squid boats' common layout); a pillar is as wide as its

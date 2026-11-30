@@ -101,7 +101,7 @@ impl LightPillars {
                     let x = self.cam.point([b.a, 0.0])[0];
                     self.sound.click(0.5, self.pan(x));
                 }
-                Switched::Phase => self.sound.click(0.22, -0.6),
+                Switched::Phase => self.sound.click(0.4, -0.6),
             }
         }
     }

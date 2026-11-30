@@ -5,15 +5,17 @@
 //! shadow lines and caustics on the dark. Here the boats' lamps are the bulbs and the crystals the screen the
 //! light is thrown on: each lamp shines through one of the three parts as it turns, so its pillar is made of
 //! that part's light, mirrored again in the sea. At each of the drum's phases every lamp moves on to its next
-//! part, cross-fading, and the turning reverses. A gust (a shake) prints a few frames as the negative, as the
-//! film has a brief negative passage.
+//! part at once, the turning lurches and reverses, and every pillar flares: the drum's beat. A gust (a
+//! shake) prints a few frames as the negative, as the film has a brief negative passage.
 
 /// How much of a pillar's light comes through the parts while the drum turns, and while a finger plays.
 const WEIGHT_DRUM: f32 = 0.9;
 const WEIGHT_PLAY: f32 = 0.7;
 /// How long a gust's negative lasts (s), and a change of parts (s).
 const NEGATIVE: f32 = 0.25;
-const CHANGE: f32 = 1.2;
+const CHANGE: f32 = 0.12;
+/// How long the drum's beat rings (s).
+const BEAT: f32 = 0.45;
 /// How fast the parts turn (radians a second), and under Reduce Motion.
 const TURN: f32 = 0.16;
 const TURN_SLOW: f32 = 0.03;
@@ -26,6 +28,8 @@ pub struct Machine {
     phase: usize,
     fade: f32,
     negative: f32,
+    /// the drum's beat: 1 as a phase falls, dying away
+    beat: f32,
 }
 
 impl Default for Machine {
@@ -37,6 +41,7 @@ impl Default for Machine {
             phase: 0,
             fade: 1.0,
             negative: 0.0,
+            beat: 0.0,
         }
     }
 }
@@ -64,9 +69,16 @@ impl Machine {
             self.phase = n;
             self.fade = 0.0;
             self.turn = -self.turn;
+            self.beat = 1.0;
         }
+        self.beat *= (-dt / BEAT).exp();
         self.fade = (self.fade + dt / CHANGE).min(1.0);
-        let rate = if slow { TURN_SLOW } else { TURN };
+        // at the beat the parts lurch round, then settle to their steady turn
+        let rate = if slow {
+            TURN_SLOW
+        } else {
+            TURN * (1.0 + 8.0 * self.beat)
+        };
         self.spin = (self.spin + self.turn * rate * dt) % std::f32::consts::TAU;
         self.negative = (self.negative - dt).max(0.0);
     }
@@ -83,6 +95,11 @@ impl Machine {
         // each lamp's parts turn at their own angle, some the other way
         let dir = if k.is_multiple_of(2) { 1.0 } else { -0.8 };
         [self.spin * dir + k as f32 * 1.3, w[0], w[1], w[2]]
+    }
+
+    /// The drum's beat now (0..1): every pillar flares with it.
+    pub fn beat(&self) -> f32 {
+        self.beat
     }
 
     pub fn negative(&self, slow: bool) -> bool {

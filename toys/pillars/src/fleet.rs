@@ -157,7 +157,7 @@ impl Fleet {
         let heading = ((id as f32) * 2.399).sin() * 1.3;
         self.boats.push(Boat {
             a: a.clamp(-1.0, 1.0),
-            d: d.clamp(900.0, 12_000.0),
+            d: d.clamp(600.0, 12_000.0),
             lamp,
             on: true,
             level: 0.0,
@@ -225,14 +225,20 @@ impl Fleet {
             self.phase_at = t;
             self.phase = (self.phase + 1) % DRUM_PHASES;
             self.events.push(Switched::Phase);
-            self.drum_contact();
+            self.drum_contacts();
         }
     }
 
-    /// One phase of the drum's plan: berth `(phase * 5 + 1) mod 8` is thrown, on if dark and off if lit, keeping
-    /// three to seven lit.
-    fn drum_contact(&mut self) {
-        let (a, d, lamp) = BERTHS[(self.phase * 5 + 1) % BERTHS.len()];
+    /// One phase of the drum's plan: two contacts, berths `(phase * 5 + 1) mod 8` and `(phase * 3 + 4) mod 8`,
+    /// each thrown on if dark and off if lit, keeping three to seven lit.
+    fn drum_contacts(&mut self) {
+        let n = BERTHS.len();
+        self.throw((self.phase * 5 + 1) % n);
+        self.throw((self.phase * 3 + 4) % n);
+    }
+
+    fn throw(&mut self, berth: usize) {
+        let (a, d, lamp) = BERTHS[berth];
         let lit = self.boats.iter().filter(|b| b.on).count();
         let here = self
             .boats

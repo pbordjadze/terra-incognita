@@ -31,8 +31,12 @@ const ROW_M: f32 = 24.0;
 const HULL_M: f32 = 32.0;
 /// A lamp's direct light on the film, for a lamp of strength 1 at 1 km.
 const LAMP_K: f32 = 600.0;
+/// How many of the brightest flashes are drawn as stars.
+const STARS: usize = 7;
+/// How much the drum's beat flares every pillar.
+const BEAT: f32 = 0.9;
 /// A flash's light on the film.
-const GLINT_K: f32 = 160.0;
+const GLINT_K: f32 = 260.0;
 /// The lights of the far shore (Ōma and Sai on Shimokita, 25 to 35 km off): azimuths and strengths.
 const SHORE: [(f32, f32); 12] = [
     (-0.158, 0.5),
@@ -161,7 +165,7 @@ impl Pictures {
                         [
                             b.a,
                             b.d * 0.001,
-                            b.strength(),
+                            b.strength() * (1.0 + BEAT * machine.beat()),
                             0.5 * ROW_M * b.heading.cos().abs().max(0.25) / b.d,
                         ],
                         [c[0], c[1], c[2], 0.0],
@@ -263,13 +267,26 @@ impl Pictures {
         for g in shot.glints {
             let q = px(g.at);
             let v = (g.bright * GLINT_K / ESCALE).min(3.0);
-            self.painter.glow(
-                q,
-                q,
-                (g.r * ppp - 0.8).max(0.0),
-                0.8,
-                [g.rgb[0], g.rgb[1], g.rgb[2], v],
-            );
+            let c = [g.rgb[0], g.rgb[1], g.rgb[2], v];
+            self.painter.glow(q, q, (g.r * ppp - 0.8).max(0.0), 0.8, c);
+        }
+        // the few brightest, single mirrors catching a lamp full on, flash as hard stars (the lens's cross on a
+        // polished point)
+        let mut best: Vec<&Glint> = shot
+            .glints
+            .iter()
+            .filter(|g| g.bright.is_finite())
+            .collect();
+        best.sort_by(|a, b| b.bright.total_cmp(&a.bright));
+        for g in best.into_iter().take(STARS) {
+            let q = px(g.at);
+            let v = (g.bright * GLINT_K / ESCALE).min(3.0);
+            let l = (1.5 + 4.0 * v.sqrt()) * ppp;
+            let s = [g.rgb[0], g.rgb[1], g.rgb[2], (v * 0.4).min(1.0)];
+            self.painter
+                .glow([q[0] - l, q[1]], [q[0] + l, q[1]], 0.2 * ppp, 0.4 * ppp, s);
+            self.painter
+                .glow([q[0], q[1] - l], [q[0], q[1] + l], 0.2 * ppp, 0.4 * ppp, s);
         }
         for &(a, s) in &SHORE {
             let q = px(cam.point([a, -0.0029]));
