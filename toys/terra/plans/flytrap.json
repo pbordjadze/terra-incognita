@@ -1,6 +1,6 @@
 {
  "_": "Flytraps, its light on the Earth: touched, it comes nearer if lights gather; touched again, its card comes up; the card touched, it opens; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":-80.0,\"lat\":33.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"strokkur\",\"lanterns\",\"acquaalta\"]}",
+ "restore": "{\"camera\":{\"lon\":-80.0,\"lat\":33.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"strokkur\",\"lanterns\",\"acquaalta\",\"flytrap\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\"]}",
  "seconds": 22,
  "fps": 20,
  "events": [
