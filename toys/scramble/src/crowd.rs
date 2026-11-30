@@ -36,12 +36,12 @@ pub const REACH: f32 = 3.2;
 /// The small random swerves the model allows for (m/s²; drawn).
 const JITTER: f32 = 0.25;
 /// How many arrive each second, across the four corners (drawn: about a thousand a crossing, SOURCES.md).
-pub const ARRIVALS: f32 = 14.0;
+pub const ARRIVALS: f32 = 10.0;
 pub const MOST: usize = 1500;
 /// A side crossing's share of the trips from a corner (each side; the diagonal takes the rest), and how
 /// deep behind the kerb the waiting crowd reaches (m): both drawn.
 const SIDE_SHARE: f32 = 0.3;
-const WAIT_DEEP: f32 = 7.0;
+const WAIT_DEEP: f32 = 4.5;
 /// How far either side of a crosswalk's middle a crosser keeps to (m; drawn).
 const WIDE: f32 = 3.4;
 /// Past this far from the crossing a walker leaving is gone (m).
@@ -50,6 +50,15 @@ const GONE: f32 = 62.0;
 /// from the crossing's middle the kerbs hold (m): beyond, people cross the side streets as they come.
 const KERB_STEP: f32 = 0.25;
 const KERBS_HOLD: f32 = 42.0;
+/// How near the far kerb a crosser has arrived (m): the crowd waiting there may not let it closer; and
+/// how much longer than its own pace a crossing is reckoned to take in a crowd, to start it at all.
+const ARRIVED: f32 = 3.0;
+const ASHORE: f32 = 8.0;
+const SLACK: f32 = 1.25;
+/// For how long after the walk begins everyone at the kerb starts across, however slow (s).
+const FRESH: f32 = 4.0;
+/// How far into its crossing (a share of it) a crosser still turns back when the light ends.
+const TURN_BACK: f32 = 0.3;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Stage {
@@ -186,13 +195,10 @@ fn advance(w: &mut Walker, site: &Site, go: bool) {
             w.stage = if go { Stage::Cross } else { Stage::Wait };
         }
         Stage::Wait if go => w.stage = Stage::Cross,
-        Stage::Cross => {
-            let (_, e) = site.ends(w.way);
-            if dot(sub(w.p, e), w.kerb_n) < 0.3 {
-                w.stage = Stage::Out;
-                w.leg = 0;
-                w.goal = w.out[0];
-            }
+        Stage::Cross if over(w, site) => {
+            w.stage = Stage::Out;
+            w.leg = 0;
+            w.goal = w.out[0];
         }
         Stage::Out if w.leg == 0 && d < 3.0 => {
             w.leg = 1;
@@ -201,6 +207,14 @@ fn advance(w: &mut Walker, site: &Site, go: bool) {
         Stage::Out if (w.leg == 1 && d < 2.5) || len(w.p) > GONE => w.gone = true,
         _ => {}
     }
+}
+
+/// Whether a crosser is over: near its far kerb, or on the pavement near its far end with its way out
+/// clear (not an island it passed on the way).
+fn over(w: &Walker, site: &Site) -> bool {
+    let (_, e) = site.ends(w.way);
+    let ashore = len(sub(w.p, e)) < ASHORE && on_foot(site, w.p, w.out[0]);
+    ashore || dot(sub(w.p, e), w.kerb_n) < ARRIVED
 }
 
 /// The push on `w` off `o` (none beyond `reach`). `moving`: `w` is walking and steps aside, so it feels
@@ -219,6 +233,11 @@ fn pair(w: &Walker, o: &Walker, reach: f32, moving: bool, heading: V2) -> Option
     if o.stage == Stage::Yours {
         fab = mul(fab, 2.2);
     }
+    // a waiting crowd lets those passing along the pavement, or arriving from the crossing, through it
+    // (drawn)
+    if o.stage == Stage::Wait && matches!(w.stage, Stage::In | Stage::Out | Stage::Cross) {
+        fab = mul(fab, PARTS);
+    }
     // whoever is outside the field of sight (behind) counts for less
     let seen = dot(heading, mul(r, -1.0 / rl)) >= SIGHT;
     Some(mul(fab, if seen { 1.0 } else { BEHIND }))
@@ -233,6 +252,10 @@ fn keep_off_road(w: &mut Walker, site: &Site, middle: V2) {
     if w.stage != Stage::Wait && len(sub(w.p, middle)) > KERBS_HOLD {
         return;
     }
+    // one landed on an island steps off it across the side street's mouth to its sidewalk
+    if w.stage == Stage::Out && w.leg == 0 && !on_foot(site, w.p, w.goal) {
+        return;
+    }
     let Some(out) = site.road.out(w.p) else {
         return;
     };
@@ -243,6 +266,20 @@ fn keep_off_road(w: &mut Walker, site: &Site, middle: V2) {
     if into < 0.0 {
         w.v = sub(w.v, mul(n, into));
     }
+}
+
+/// How much of a waiting walker's push one passing through the crowd feels (drawn).
+const PARTS: f32 = 0.4;
+
+/// Whether the straight way from `a` to `b` is all pavement.
+fn on_foot(site: &Site, a: V2, b: V2) -> bool {
+    (0..=8).all(|k| site.road.depth(add(a, mul(sub(b, a), k as f32 / 8.0))) < 0.0)
+}
+
+/// Whether a crosser is still in the first part of its crossing (from `s` to `e`), near enough to turn
+/// back when the light ends.
+fn near_side(w: &Walker, s: V2, e: V2) -> bool {
+    -dot(sub(w.p, s), w.kerb_n) < TURN_BACK * len(sub(e, s))
 }
 
 /// A point off the road: moved along `away` until it is on the pavement (and a little more).
@@ -415,11 +452,12 @@ impl Crowd {
                 w.v = mul(w.v, cap / s);
             }
             w.p = add(w.p, mul(w.v, dt));
-            // at the kerb, the light against them: no one steps into the road
+            // at the kerb, the light against them: no one steps into the road (and one turned back
+            // is eased off it)
             if w.stage == Stage::Wait {
                 let into = dot(sub(w.p, w.kerb), w.kerb_n);
                 if into < 0.0 {
-                    w.p = sub(w.p, mul(w.kerb_n, into));
+                    w.p = sub(w.p, mul(w.kerb_n, into.max(-KERB_STEP)));
                     let vn = dot(w.v, w.kerb_n);
                     if vn < 0.0 {
                         w.v = sub(w.v, mul(w.kerb_n, vn));
@@ -445,14 +483,23 @@ impl Crowd {
     /// Who moves on to what: kerb, crossing, sidewalk, gone.
     fn stages(&mut self, site: &Site, signal: &Signal) {
         let walk = signal.go();
+        // the walk and its flashing are over: whoever has not yet stepped off the kerb stays on it, and
+        // whoever is still in the first part of the crossing turns back to it
+        let over = signal.stop_lamp();
         let left = signal.left(self.now);
+        // as the walk begins everyone at the kerb goes, the slow too
+        let fresh = walk && signal.age(self.now) < FRESH;
         let heed = self.rules.wait;
         for w in &mut self.walkers {
             let was = w.stage;
-            // no one heeding the lights starts a crossing they could not finish before it ends
+            // later, no one heeding the lights starts a crossing they could not finish before it ends
             let (s, e) = site.ends(w.way);
-            let go = !heed || (walk && len(sub(e, s)) / w.v0 < left);
+            let go = !heed || fresh || (walk && SLACK * (len(sub(e, w.p)).max(len(sub(e, s)))) / w.v0 < left);
             advance(w, site, go);
+            if over && heed && w.stage == Stage::Cross && (w.leg == 0 || near_side(w, s, e)) {
+                w.stage = Stage::Wait;
+                w.goal = w.spot;
+            }
             if w.stage == Stage::Cross {
                 // for the far kerb, wherever across the crosswalk it has come to be (so a step aside
                 // holds), within the crosswalk's width
@@ -476,10 +523,11 @@ impl Crowd {
         self.force.clear();
         self.force.resize(n, [0.0, 0.0]);
         let ahead = self.rules.step_aside;
-        let hurry = if signal.phase == crate::signal::Phase::Flash {
-            1.25
-        } else {
-            1.0
+        // the walk flashing, people hurry; the cars' light on, whoever is still out there hurries more
+        let hurry = match signal.phase {
+            crate::signal::Phase::Walk => 1.0,
+            crate::signal::Phase::Flash => 1.25,
+            _ => 1.4,
         };
         for i in 0..n {
             let w = &self.walkers[i];
@@ -551,6 +599,12 @@ impl Crowd {
                 w.goal = to;
             }
         }
+    }
+
+    /// Sets the crowd's clock back by `by` seconds, its trails' times with it.
+    pub fn shift(&mut self, by: f32) {
+        self.now -= by;
+        self.walkers.iter_mut().for_each(|w| w.trail.shift(by));
     }
 
     /// How many are waiting at the kerbs, and crossing.

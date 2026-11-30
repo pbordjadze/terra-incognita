@@ -6,7 +6,7 @@
 
 /// How long people walk, how long the walk light flashes, how long the cars go, and how long it is red
 /// every way before people walk again (s).
-pub const WALK_S: f32 = 38.0;
+pub const WALK_S: f32 = 42.0;
 pub const FLASH_S: f32 = 6.0;
 pub const CARS_S: f32 = 27.0;
 pub const CLEAR_S: f32 = 3.0;
@@ -105,6 +105,11 @@ impl Signal {
             Phase::Flash => ((t - self.since) * 2.0).fract() >= 0.5,
             Phase::Cars | Phase::Clear => false,
         }
+    }
+
+    /// Sets the lights' clock back by `by` seconds.
+    pub fn shift(&mut self, by: f32) {
+        self.since -= by;
     }
 
     /// Seconds into the current phase.
