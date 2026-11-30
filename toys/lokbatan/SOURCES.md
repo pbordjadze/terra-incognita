@@ -127,5 +127,5 @@ the print's warm silver.
 **Invented:** the sound is synthesized (a plucked delay line for the tar, a bowed saw through two body
 filters for the kamancha, two damped modes for the naghara, noise for the roar); the pairings (a dome's ring
 answered by a tar on the nearest note of Shur, the kamancha climbing with pressure, a naghara roll for an
-eruption); the band (110 Hz to 4.8 kHz), the hiss, crackle and the 96 Hz sprocket buzz are an optical track's
+eruption); the band (two poles up from 120 Hz, four down from 4.5 kHz), the hiss, crackle and the 96 Hz sprocket buzz are an optical track's
 typical faults, not measured from a 1933 print.
