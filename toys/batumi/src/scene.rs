@@ -12,7 +12,7 @@ use crate::view::{View, EYE};
 pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
     let ha = view.half_a();
     let z1 = 1050.0;
-    let a1 = -0.12 * ha;
+    let a1 = 0.0 * ha;
     let t1 = sky.add_thermal(a1 * z1 + 60.0, z1, 10.0, 2.3);
     let z2 = 2300.0;
     let t2 = sky.add_thermal(0.7 * ha * z2, z2, 10.0, 1.9);

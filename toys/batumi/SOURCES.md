@@ -66,7 +66,7 @@ honey buzzards:
   birds to find lift, but the toy's distances are not measured ones;
 - a bird that leaves a thermal goes on to the next one and never back to the same one;
 - the cumulus that grows on a strong thermal at 950 m (the kettle's top held just under it) (the cloud base is lowered from a likelier 1,300 m or
-  so, to keep it in the picture over a kettle a kilometre off), moving with its thermal, and the cloud shadow that kills the thermal under
+  so, to keep it in the picture over a kettle a kilometre off), moving with its thermal, and the cloud shadow (about two thirds of the cloud's width) that kills the thermal under
   it. Both are textbook meteorology, but neither is measured here. The shadow falls nearly under its cloud, as
   if the sun were higher than a September afternoon has it, so that a cloud laid over a kettle shades it;
 - the scene runs 8 times faster than the sky does (`view.rs` SPEED), and the birds are drawn 18 times their

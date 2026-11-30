@@ -39,7 +39,7 @@ impl Thermal {
     /// Where its core is at height `y`: it leans downwind as it rises.
     pub fn core(&self, y: f64) -> [f64; 2] {
         let rise = ((y - self.ground) / self.w.max(0.6)).max(0.0);
-        [self.x - WIND * rise * 0.12, self.z]
+        [self.x - WIND * rise * 0.07, self.z]
     }
     /// How much lift a bird circling at height `y` finds.
     pub fn lift(&self, y: f64) -> f64 {
@@ -77,7 +77,7 @@ impl Cloud {
     }
     /// How far its shadow reaches (m).
     pub fn shade_r(&self) -> f64 {
-        0.45 * self.size * self.grown
+        0.32 * self.size * self.grown
     }
 }
 
@@ -229,7 +229,7 @@ impl Sky {
                 9.0
             };
             t.top += (reach - t.top).clamp(-grow * dt, grow * dt);
-            t.x -= WIND * dt * 0.12;
+            t.x -= WIND * dt * 0.04;
         }
         self.thermals.retain(|t| t.alive());
         self.cap(dt);

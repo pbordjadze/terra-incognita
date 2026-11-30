@@ -215,13 +215,14 @@ impl Flock {
             self.flyby(view, 1.1);
         }
         self.arrive -= dt;
-        if self.burst.is_none() && self.arrive <= 0.0 && self.birds.len() < 300 {
-            let z = 1000.0 + 2600.0 * self.rnd();
-            let y = 420.0 + 600.0 * self.rnd();
+        if self.burst.is_none() && self.arrive <= 0.0 && self.birds.len() < 320 {
+            // most come in low from the north and find the kettles from below, feeding their bottoms
+            let z = 900.0 + 2200.0 * self.rnd();
+            let y = 180.0 + 550.0 * self.rnd().powf(1.6);
             let x = (view.half_a() + 0.08) * z;
             let n = 3 + (self.rnd() * 12.0) as usize;
             self.burst = Some((n, [x, y, z]));
-            self.arrive = 8.0 + 30.0 * self.rnd();
+            self.arrive = 6.0 + 18.0 * self.rnd();
         }
         if let Some((n, at)) = self.burst {
             if self.rnd() < dt * 0.6 {

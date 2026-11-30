@@ -251,8 +251,8 @@ impl Batumi {
 
     /// A point on the plain ahead (for the demo and the plans).
     fn plain(&self) -> [f64; 2] {
-        let a = 0.6 * self.view.half_a();
-        let b = view::shore(a) + 0.6 * (view::fore(a) - view::shore(a));
+        let a = 0.65 * self.view.half_a();
+        let b = view::shore(a) + 0.5 * (view::fore(a) - view::shore(a));
         self.view.at(a, b)
     }
 }

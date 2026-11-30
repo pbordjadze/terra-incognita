@@ -59,4 +59,6 @@ birds are bigger and its near side larger than its far; it opens seated in rings
 and turn together. A glide that turns banks (the circling drawings), and a close bird swings onto its line,
 banking. Birds up in a cloud's base are photographed behind the cloud. The scratch comes in one run in eight,
 not one in two. Each voice has breath, its own vibrato once a note is held, and a slow wander; krimanchuli
-figures answer birds peeling off, after a rest of half a second to three. · Conductor: round 4.
+figures answer birds peeling off, after a rest of half a second to three. Birds now come in mostly low from
+the north and feed the kettles from below, and thermals barely drift or lean, so the kettle stays whole in
+the middle for a minute and more; the warmed spot moved clear of the big cumulus's shadow. · Conductor: round 4.
