@@ -421,8 +421,7 @@ impl Land {
         }
     }
 }
-/// A fingerprint of the water after 300 runs, for proving a change to the flow keeps it bit for bit:
-/// `cargo test --release -p delta flow_fingerprint -- --ignored --nocapture`, before and after.
+
 /// `d` to the 5/3 (Manning's depth law). In a browser libm's `powf` is a slow software routine, most of
 /// Delta's frame there; `d` times its cube root squared is the same number to a few units in the last
 /// place, and the web already rounds `powf` its own way, as each phone's libm does.
@@ -437,6 +436,8 @@ fn five_thirds(d: f32) -> f32 {
 }
 
 #[cfg(test)]
+/// A fingerprint of the water after 300 runs, for proving a change to the flow keeps it bit for bit:
+/// `cargo test --release -p delta flow_fingerprint -- --ignored --nocapture`, before and after.
 mod fingerprint {
     use super::*;
     #[test]
