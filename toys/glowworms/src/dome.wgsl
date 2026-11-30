@@ -201,7 +201,7 @@ fn tone(x: vec3<f32>) -> vec3<f32> {
   let t = march(eye, ray);
   if (t >= 0.0) {
     // the dome is black but for the projector's light: the spots, and the little each returns round it
-    c = lit + halo * rock(eye + ray * t) * 0.3;
+    c = lit + halo * rock(eye + ray * t) * 0.05;
   } else {
     // the stream: the reflected spots (projector.rs moved them by the ripples' tilt) seen through the
     // interference plates, and the plates' own thin rings of light, moiré where two sets cross

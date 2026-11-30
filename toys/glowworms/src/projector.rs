@@ -40,13 +40,13 @@ const HALO: f32 = 0.2;
 const BRIGHT: f32 = 900.0;
 /// A larva's own spot at a metre: lower than BRIGHT, so that a hole half closed reads as half the light and the
 /// darkness of a disturbance shows, rather than every spot burnt to white.
-const SPOT: f32 = 240.0;
+const SPOT: f32 = 720.0;
 /// Larvae nearer the eye than this have their snares drawn (m).
 const SNARES_NEAR: f32 = 11.0;
 /// The least of a spot's light the stream gives back, whatever the Fresnel term: the mirror is thrown as a
 /// second projection of the same plate, so the colony shows again upside down (a reading; still water in the
 /// dark reads this bright to an eye adapted to it).
-const MIRROR: f32 = 0.45;
+const MIRROR: f32 = 0.5;
 
 /// One splat for the GPU (`dome.wgsl`): a gaussian ellipse on the screen, centre `c` (pixels), its covariance
 /// `cov` (xx, xy, yy, pixels squared), its peak colour `rgb`.
