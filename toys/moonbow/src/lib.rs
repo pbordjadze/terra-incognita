@@ -273,6 +273,36 @@ impl Toy for Moonbow {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Le Voyage dans la Lune, hand-coloured",
+                "Élisabeth Thuillier's workshop, Paris, 1902",
+                "Every frame of the print painted by hand in aniline dyes, each colourist laying one colour.",
+            )
+            .see("Read about the workshop at ACMI", "https://www.acmi.net.au/stories-and-ideas/mother-and-daughter-duo-who-coloured-first-films/"),
+            Exhibit::sound(
+                "A theatre's rain box",
+                "About 1900, Victoria and Albert Museum, London",
+                "Dried peas in a canvas-covered box, rocked to sound like rain; a piano played under the screen.",
+            )
+            .see("See it at the V&A", "https://collections.vam.ac.uk/item/O74191/sound-machine"),
+            Exhibit::real(
+                "The moonbow",
+                "A rainbow made by moonlight",
+                "Too faint for the eye's colour, so it looks white; a long exposure shows its colours.",
+            )
+            .see("Read about moonbows", "https://en.wikipedia.org/wiki/Moonbow"),
+            Exhibit::place(
+                "Victoria Falls, Zambia",
+                "The nights round the full moon, about June to August",
+                "From the Zambian side, soon after moonrise, with the moon behind you and the spray ahead.",
+            )
+            .see("Plan a visit with Zambia Tourism", "https://www.zambiatourism.com/destinations/waterfalls/victoria-falls/"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "On nights round the full moon, Victoria Falls' spray makes a rainbow by moonlight, 42° round the point opposite the moon.",
