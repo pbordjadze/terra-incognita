@@ -3,7 +3,7 @@
 //! slow turn while no one touches it.
 
 use std::sync::atomic::Ordering;
-use toy_kit::{Camera, Ctx, LonLat, Phase, PointerEvent};
+use toy_kit::{Camera, Ctx, Disc, LonLat, Phase, PointerEvent};
 
 use crate::doors::Hit;
 use crate::{card, ease, fly, Flight, State, Terra, Up};
@@ -161,20 +161,7 @@ impl Terra {
             return;
         }
         let at = self.life.doors[i].at;
-        let from = self.globe.camera;
-        let r = d.r.max(1.0);
-        // the camera's centre that many points below the light, and (beside the card) to its right
-        let dy = (d.cy - want[1]) / r;
-        let lat = (at[1] - dy.clamp(-0.9, 0.9).asin().to_degrees()).clamp(-80.0, 80.0);
-        let dx = (d.cx - want[0]) / r;
-        let lon =
-            at[0] + dx.clamp(-0.9, 0.9).asin().to_degrees() / at[1].to_radians().cos().max(0.3);
-        let to = Camera {
-            lon,
-            lat,
-            zoom: from.zoom,
-            roll: 0.0,
-        };
+        let to = aim(d, self.globe.camera.zoom, at, within(d, o, want));
         self.fly_to(to, t);
     }
 
@@ -310,5 +297,102 @@ impl Terra {
         let want = 1.6 * (2.6 / (1.0 + 1.3 * seen)).clamp(0.3, 2.6);
         self.drift += (want - self.drift) * (dt / 3.0).min(1.0);
         self.globe.camera.lon -= self.drift * k * dt;
+    }
+}
+
+/// `want` moved toward the Earth's centre until it is well inside its disc (a light near the rim is seen
+/// edge on), and kept inside the open part `o`.
+pub(crate) fn within(d: Disc, o: [f64; 4], want: [f64; 2]) -> [f64; 2] {
+    let reach = 0.72 * d.r;
+    let (dx, dy) = (want[0] - d.cx, want[1] - d.cy);
+    let k = (reach / dx.hypot(dy).max(1e-9)).min(1.0);
+    [
+        (d.cx + dx * k).clamp(o[0] + 20.0, o[2] - 20.0),
+        (d.cy + dy * k).clamp(o[1] + 20.0, o[3] - 20.0),
+    ]
+}
+
+/// The camera (at `zoom`, unrolled) that shows the place `at` ([lon, lat]) at `want` (points) on `disc`: from
+/// the place at the centre, stepped toward it through the globe's own projection, so a light far off the
+/// centre (beside a card on a phone on its side) and far north or south lands where it is asked, as near as
+/// the Earth's disc allows.
+pub(crate) fn aim(disc: Disc, zoom: f64, at: [f64; 2], want: [f64; 2]) -> Camera {
+    let place = LonLat::new(at[0], at[1]);
+    let mut to = Camera::new(at[0], at[1], zoom);
+    let seen = |c: &Camera| disc.project(c, place).0;
+    for _ in 0..30 {
+        let p = seen(&to);
+        let (ex, ey) = (want[0] - p[0], want[1] - p[1]);
+        if ex.hypot(ey) < 0.5 {
+            break;
+        }
+        // Newton's step on how the light moves with the camera's longitude and latitude (a degree each)
+        let step = |dlon: f64, dlat: f64| {
+            let q = seen(&Camera::new(
+                to.lon + dlon,
+                (to.lat + dlat).clamp(-89.0, 89.0),
+                zoom,
+            ));
+            [q[0] - p[0], q[1] - p[1]]
+        };
+        let (a, b) = (step(1.0, 0.0), step(0.0, 1.0));
+        let det = a[0] * b[1] - b[0] * a[1];
+        if det.abs() < 1e-9 {
+            break;
+        }
+        let dlon = (ex * b[1] - b[0] * ey) / det;
+        let dlat = (a[0] * ey - ex * a[1]) / det;
+        to.lon += dlon.clamp(-15.0, 15.0);
+        to.lat = (to.lat + dlat.clamp(-15.0, 15.0)).clamp(-89.0, 89.0);
+    }
+    to
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doors::doors;
+    use toy_kit::gpu::View;
+
+    #[test]
+    fn every_light_is_brought_into_the_open_beside_or_above_its_card() {
+        for pts in [
+            [667.0, 375.0],
+            [932.0, 430.0],
+            [896.0, 414.0],
+            [390.0, 844.0],
+        ] {
+            for text in [1.0, 1.7] {
+                for zoom in [1.0, crate::opening_zoom(pts)] {
+                    let disc = View::layout(
+                        pts[0] as u32,
+                        pts[1] as u32,
+                        1.0,
+                        Camera::new(0.0, 0.0, zoom),
+                    );
+                    let (o, want) = card::open(pts, text);
+                    let want = within(disc, o, want);
+                    for d in doors() {
+                        let cam = aim(disc, zoom, d.at, want);
+                        let (p, facing) = disc.project(&cam, LonLat::new(d.at[0], d.at[1]));
+                        let what =
+                            format!("{} on {pts:?} at text {text}, zoom {zoom}: {p:?}", d.id);
+                        assert!(facing > 0.3, "{what}: facing {facing}");
+                        // (inside the polar circles a light comes only so far from the pole, as the camera
+                        // can't look past it: there it is kept off the card and under the marks)
+                        let r = if d.at[1].abs() > 66.0 {
+                            [16.0, 60.0, pts[0] - 16.0, pts[1] - 16.0]
+                        } else {
+                            o
+                        };
+                        assert!(
+                            p[0] > r[0] && p[0] < r[2] && p[1] > r[1] && p[1] < r[3],
+                            "{what}, open {o:?}"
+                        );
+                        assert!(!card::on_card(pts, text, p), "{what}");
+                    }
+                }
+            }
+        }
     }
 }

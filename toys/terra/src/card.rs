@@ -24,6 +24,8 @@ pub struct Shape {
 /// Earth mark and the home indicator.
 const TOP: f64 = 64.0;
 const FOOT: f64 = 64.0;
+/// The least open Earth (points) kept above a card over it, for the chosen light.
+const OPEN: f64 = 110.0;
 /// The narrowest card that still reads as a postcard over the Earth; below it, on a short wide screen (a
 /// phone on its side), the card stands beside the Earth instead.
 const NARROWEST: f64 = 280.0;
@@ -31,21 +33,22 @@ const NARROWEST: f64 = 280.0;
 /// The card on a screen of `points`: at most 400 points wide, its picture three fifths as tall as it is wide;
 /// its words' box as tall as the reader's text size needs (`text`, against the default: `Ctx::text_scale`),
 /// the card rising to hold it. Centred, its foot `FOOT` above the screen's, and never taller than the room
-/// under the marks; where that room is too short for a card `NARROWEST` wide and the screen is wide (a phone on
-/// its side), it stands at the right, from under the ⓘ mark to near the foot, and the Earth is open beside it.
+/// under the marks less `OPEN` for the Earth above it; where that room is too short for a card `NARROWEST`
+/// wide and the screen is wide (a phone on its side), it stands at the right, from under the ⓘ mark to near
+/// the foot, and the Earth is open beside it.
 pub fn shape(points: [f64; 2], text: f64) -> Shape {
     let [w, h] = points;
     let pad = 10.0;
     let words_h = 20.0 + 88.0 * text.max(1.0);
     // the widest card whose height fits between `top` and `foot`
     let fits = |top: f64, foot: f64| ((h - top - foot - pad - words_h) / 0.6).floor();
-    let beside = w > h && fits(TOP, FOOT) < NARROWEST;
+    let beside = w > h && fits(TOP + OPEN, FOOT) < NARROWEST;
     let (cw, x0, y1) = if beside {
         let cw = fits(TOP, 16.0).min(w * 0.45 - 16.0).clamp(160.0, 400.0);
         // (60: clear of a notch or island on that side)
         (cw, w - 60.0 - cw, h - 16.0)
     } else {
-        let cw = (w - 32.0).min(400.0).min(fits(TOP, FOOT)).max(160.0);
+        let cw = (w - 32.0).min(400.0).min(fits(TOP + OPEN, FOOT)).max(160.0);
         (cw, (w - cw) / 2.0, h - FOOT)
     };
     let pic_h = (cw * 0.6).round();
@@ -62,7 +65,8 @@ pub fn shape(points: [f64; 2], text: f64) -> Shape {
 pub fn open(points: [f64; 2], text: f64) -> ([f64; 4], [f64; 2]) {
     let [w, h] = points;
     let c = shape(points, text).card;
-    if c[1] > TOP + 40.0 {
+    // (over the card on any screen it is centred on; beside it where it stands at the right)
+    if (c[0] + c[2] - w).abs() < 1.0 {
         (
             [40.0, 60.0, w - 40.0, c[1] - 40.0],
             [w / 2.0, (c[1] * 0.55).max(80.0)],
