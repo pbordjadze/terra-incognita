@@ -1,6 +1,6 @@
 {
- "_": "Pando (painting-company row 334), its light over the aspen clone by Fish Lake, Utah, gathered with Throats' at the whole Earth: the gathering touched, the Earth comes nearer until they part, then Pando's light. Touched, its card comes up with the toy playing in it; the card touched, it grows to the glass; the Earth mark, and the toy shrinks back into its card (row 355).",
- "seconds": 14.6,
+ "_": "Pando (painting-company row 334), its light over the aspen clone by Fish Lake, Utah, gathered with Throats' and Dark Sky's at the whole Earth: the gathering touched, the Earth comes nearer until they part, then Pando's light. Touched, its card comes up with the toy playing in it; the card touched, it grows to the glass; the Earth mark, and the toy shrinks back into its card (row 355).",
+ "seconds": 16.5,
  "fps": 20,
  "events": [
   {
@@ -13,10 +13,14 @@
   },
   {
    "t": 4.2,
+   "tap": "pando"
+  },
+  {
+   "t": 5.8,
    "tap": "card"
   },
   {
-   "t": 9.6,
+   "t": 11.2,
    "tap": "earth"
   }
  ],
@@ -26,31 +30,31 @@
    "name": "the-light"
   },
   {
-   "t": 2.4,
+   "t": 4.0,
    "name": "gathering-parted"
   },
   {
-   "t": 3.8,
+   "t": 5.4,
    "name": "light-touched"
   },
   {
-   "t": 3.8,
+   "t": 5.4,
    "name": "card"
   },
   {
-   "t": 4.6,
+   "t": 6.2,
    "name": "opening"
   },
   {
-   "t": 8.1,
+   "t": 9.7,
    "name": "inside"
   },
   {
-   "t": 10.6,
+   "t": 12.2,
    "name": "back-to-card"
   },
   {
-   "t": 14.4,
+   "t": 16.0,
    "name": "back"
   }
  ],
