@@ -51,12 +51,12 @@ def play(out, plans, sizes, jobs):
         (out / f'{s}.log').write_text(r.stdout + r.stderr)
         print(f'{s}: {"ok" if r.returncode == 0 else "FAILED (see " + s + ".log)"}')
         subprocess.run([sys.executable, str(ROOT / 'tools' / 'kit' / 'shell_text.py'), str(out / s)], check=True,
-                       capture_output=True)
+                       stdout=subprocess.DEVNULL)
 
 
 def sheets(out, plans, sizes):
     font = ImageFont.truetype(FONT, 22)
-    (out / 'sheets').mkdir(exist_ok=True)
+    (out / 'sheets').mkdir(parents=True, exist_ok=True)
     for p in plans:
         names = [json.loads((ROOT / 'toys' / 'terra' / 'plans' / f'{p}.json').read_text())['shots']]
         names = [s['name'] for s in names[0]]
@@ -69,6 +69,10 @@ def sheets(out, plans, sizes):
                 if f.exists():
                     im = Image.open(f).convert('RGB')
                     row.append(im.resize((round(im.width * ROW_H / im.height), ROW_H)))
+                else:
+                    # (a shot this size didn't make: a red tile keeps the columns under their names)
+                    w, h, _ = SIZES.get(s, (ROW_H, ROW_H, 1))
+                    row.append(Image.new('RGB', (round(w * ROW_H / h), ROW_H), (90, 20, 20)))
             rows.append((s, row))
         width = max((sum(i.width + 8 for i in r) for _, r in rows), default=0) + 160
         sheet = Image.new('RGB', (width, len(rows) * (ROW_H + 12) + 40), (24, 24, 26))
