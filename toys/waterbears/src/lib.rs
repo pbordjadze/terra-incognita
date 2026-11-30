@@ -503,7 +503,7 @@ impl Toy for WaterBears {
             .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5034306/"),
             Exhibit::place(
                 "Moss on a wall or pavement, anywhere",
-                "Any time of year, dry or wet",
+                "Whenever you find moss, dry or wet",
                 "Soak a clump of moss in rainwater for a few hours, squeeze it over a dish and look under a microscope.",
             )
             .see("Read how to find them", "https://serc.carleton.edu/microbelife/topics/tardigrade/index.html"),

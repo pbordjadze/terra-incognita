@@ -539,7 +539,7 @@ impl Toy for Waitomo {
             .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Belson"),
             Exhibit::sound(
                 "Vortex's tape music",
-                "Henry Jacobs, San Francisco, 1957 to 1959",
+                "Henry Jacobs and the composers whose tapes he played, San Francisco, 1957 to 1959",
                 "Tape pieces played through speakers round the dome, the sound moved from one to the next by hand.",
             )
             .see("Read about the concerts", "https://www.centerforvisualmusic.org/Belson"),

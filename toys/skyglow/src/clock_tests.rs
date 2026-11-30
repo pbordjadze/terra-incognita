@@ -29,6 +29,11 @@ fn the_warm_up_leaves_no_stars_to_ring_when_the_sound_starts() {
     let gpu = toy_kit::check::gpu().expect("a GPU");
     let assets = toy_kit::DirAssets(toy_kit::check::assets_dir("skyglow"));
     let mut ctx = Ctx::new(gpu, Box::new(assets), 390 * 3, 844 * 3, 3.0);
-    let toy = Skyglow::new(&mut ctx).expect("the toy");
+    let mut toy = Skyglow::new(&mut ctx).expect("the toy");
+    // Terra plays the synth while the card rises and the warm-up runs in slices: no star may be queued between
+    // them, not only once it is done
+    while !toy.warm(&mut ctx) {
+        assert_eq!(toy.sound.queued(), 0, "a star queued during the warm-up");
+    }
     assert_eq!(toy.sound.queued(), 0);
 }

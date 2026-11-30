@@ -227,7 +227,10 @@ impl Skyglow {
     }
 
     fn step_sound(&mut self, regained: &[usize]) {
-        for &i in regained.iter().take(4) {
+        // the warm-up's stars are not news: in Terra the synth is already playing while the card rises and
+        // the warm-up runs, so none is sent until it ends
+        let quiet = self.warming > 0;
+        for &i in regained.iter().take(if quiet { 0 } else { 4 }) {
             let (v, [alt, az]) = self.sky.star(i);
             if alt < 0.0 || camera::wrap(az - self.cam.az0).abs() > self.cam.half_across() {
                 continue;
