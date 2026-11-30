@@ -81,6 +81,9 @@ pub struct Paintings {
     at: (usize, u32),
     /// Rows to a strip, set by how long the last strip took.
     rows: u32,
+    /// A strip is on the GPU still, and when it was sent: the next waits for it, without blocking.
+    busy: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    sent: f64,
 }
 
 /// How long one strip of painting may take, in milliseconds: in the warming, and in a frame while a
@@ -285,6 +288,8 @@ impl Paintings {
             size,
             at: (0, 0),
             rows: 4,
+            busy: Default::default(),
+            sent: 0.0,
         }
     }
 
@@ -341,9 +346,14 @@ impl Paintings {
         self.at = (0, 0);
     }
 
-    /// Whether all three paintings are made for this size.
+    /// Whether all three paintings are made for this size (and the last strip is off the GPU).
     pub fn done(&self) -> bool {
-        self.at.0 >= 3
+        self.at.0 >= 3 && !self.busy.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Whether a strip is still on the GPU.
+    pub fn busy(&self) -> bool {
+        self.busy.load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// Whether the pipelines are compiled (without waiting).
@@ -351,19 +361,26 @@ impl Paintings {
         self.pipes.ready()
     }
 
-    /// One strip of a painting made, taking about `ms`; true once all three are.
+    /// The next strip of a painting sent to the GPU, if the last is done; never waits for the GPU (a
+    /// driver's wait can stall far past the strip's own cost). Strips are sized so each takes the GPU
+    /// about `ms`. True once all three paintings are made.
     pub fn step(&mut self, gpu: &Gpu, cam: &Cam, pads: &[Pad], ms: f64) -> bool {
+        let _ = gpu.device.poll(wgpu::PollType::Poll);
+        if self.busy.load(std::sync::atomic::Ordering::Acquire) {
+            return false;
+        }
+        if self.sent > 0.0 {
+            // the last strip's time on the GPU (as seen from here) sets the next one's rows
+            let took = (toy_kit::wall_clock() - self.sent) * 1000.0;
+            let scale = (ms / took.max(0.05)).clamp(0.5, 1.5);
+            self.rows = ((self.rows as f64 * scale) as u32).clamp(1, STRIP);
+            self.sent = 0.0;
+        }
         if self.at.0 >= 3 {
             return true;
         }
-        let t0 = toy_kit::wall_clock();
         self.paint_strip(gpu, cam, pads);
-        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
-        let took = (toy_kit::wall_clock() - t0) * 1000.0;
-        // the next strip sized to fit the time: more rows if this one was quick, fewer if slow
-        let scale = (ms / took.max(0.05)).clamp(0.25, 1.1);
-        self.rows = ((self.rows as f64 * scale) as u32).clamp(1, STRIP);
-        self.at.0 >= 3
+        false
     }
 
     /// Paints the next strip of rows and copies it into its painting.
@@ -427,6 +444,12 @@ impl Paintings {
             },
         );
         gpu.queue.submit([enc.finish()]);
+        self.busy.store(true, std::sync::atomic::Ordering::Release);
+        let busy = self.busy.clone();
+        gpu.queue.on_submitted_work_done(move || {
+            busy.store(false, std::sync::atomic::Ordering::Release);
+        });
+        self.sent = toy_kit::wall_clock();
         if row + rows < self.size[1] {
             self.at = (m, row + rows);
             return;

@@ -255,8 +255,15 @@ impl Toy for Victoria {
             std::thread::sleep(std::time::Duration::from_millis(1));
             return false;
         }
-        self.paintings
-            .step(&ctx.gpu, &self.cam, &self.pads, wash::WARM_MS)
+        let done = self
+            .paintings
+            .step(&ctx.gpu, &self.cam, &self.pads, wash::WARM_MS);
+        if !done && self.paintings.busy() {
+            // a strip still painting: give the driver's threads the core rather than spin
+            #[cfg(not(target_arch = "wasm32"))]
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        done
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -313,7 +320,7 @@ impl Toy for Victoria {
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         if !self.paintings.done() {
-            // a resized screen's paintings, made again a strip a frame while the old ones stretch to fit
+            // a resized screen's paintings, made again a strip at a time while the old ones stretch to fit
             self.paintings
                 .step(&ctx.gpu, &self.cam, &self.pads, wash::FRAME_MS);
         }
