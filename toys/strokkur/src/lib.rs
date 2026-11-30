@@ -1,0 +1,330 @@
+//! Strokkur (a working title): the geyser in the Geysir field, Haukadalur, Iceland, at a winter dusk, in Noburō
+//! Ōfuji's coloured-cellophane shadow film (Kujira, 1952; Yūreisen, 1956): every shape cut from cellophane,
+//! paraffin paper or black card, laid on a glass table lit from below and shot a frame at a time.
+//!
+//! The pipe's physics are `geyser.rs` (deep water boils hotter; collapsing bubbles heat the pipe until it can
+//! hold no more, then the bulge, the burst, the fountain, the refill), the cut pieces `cut.rs`, the table and its
+//! camera `table.rs`, what never moves `scene.rs`, the water `water.rs`, the steam `steam.rs`, the people at the
+//! rope `people.rs`, and the soundtrack `sound.rs` with its players in `instruments.rs`.
+//!
+//! A finger throws soap into the pool (people once did, to set geysers off): it lets the water boil a little
+//! short of its boiling point, so a pipe near ready goes at once, and one less ready goes sooner. Held, time
+//! slows, and the camera takes more frames to each second of it.
+
+pub mod cut;
+pub mod geyser;
+pub mod instruments;
+pub mod people;
+pub mod scene;
+pub mod sound;
+pub mod steam;
+pub mod table;
+pub mod water;
+
+use cut::{Cuts, Rng};
+use geyser::{Event, Geyser, Stage, RULES};
+use people::People;
+use scene::{backdrop, far_pool, far_springs, Camera};
+use sound::{Cue, Sound};
+use steam::Steam;
+use table::{Shot, Table};
+use toy_kit::chrome::Haptic;
+use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
+use water::Water;
+
+/// Where it is: Strokkur, Haukadalur (lon, lat).
+pub const PLACE: (f64, f64) = (-20.3005, 64.3127);
+
+/// Frames a second, as Ōfuji shot (24, each frame its own placing of the pieces).
+const FPS: f64 = 24.0;
+/// A finger held this long slows time.
+const HOLD: f64 = 0.35;
+
+struct Finger {
+    id: u64,
+    down: f64,
+}
+
+pub struct Strokkur {
+    geyser: Geyser,
+    water: Water,
+    steam: Steam,
+    people: People,
+    table: Table,
+    cam: Camera,
+    back: Cuts,
+    cuts: Cuts,
+    size: [u32; 2],
+    ppp: f64,
+    frame: u32,
+    next_frame: f64,
+    dirty: bool,
+    finger: Option<Finger>,
+    slow: f64,
+    t: f64,
+    sound: Sound,
+    rain: f32,
+    rng: Rng,
+}
+
+impl Strokkur {
+    fn lay(&mut self) {
+        self.cuts.clear();
+        self.cuts.extend(&self.back);
+        let f = self.frame;
+        let mut r = Rng::new(9);
+        for at in far_springs() {
+            far_pool(&mut self.cuts, &self.cam, at, &mut r);
+        }
+        self.water
+            .draw_pool(&mut self.cuts, &self.cam, &self.geyser, f);
+        self.water.draw_jet(
+            &mut self.cuts,
+            &self.cam,
+            self.steam.wind,
+            f,
+            self.geyser.rules.condense,
+        );
+        self.steam
+            .draw(&mut self.cuts, &self.cam, self.geyser.rules.condense);
+        self.people.draw(&mut self.cuts, &self.cam, f);
+    }
+
+    fn events(&mut self, ctx: &mut Ctx) {
+        let events: Vec<Event> = std::mem::take(&mut self.geyser.events);
+        for e in events {
+            self.water.event(e, &mut self.steam);
+            match e {
+                Event::Collapse { depth, strength } => {
+                    self.sound.cue(Cue::Collapse {
+                        depth: depth as f32,
+                        strength: strength as f32,
+                    });
+                    if strength > 0.85 {
+                        ctx.feel(Haptic::Soft);
+                    }
+                }
+                Event::Knock => self.sound.cue(Cue::Knock),
+                Event::Bulge => {
+                    let dur = match self.geyser.stage {
+                        Stage::Bulge { dur, .. } => dur as f32,
+                        _ => 0.7,
+                    };
+                    self.sound.cue(Cue::Bulge {
+                        dur: dur / self.slow.max(0.1) as f32,
+                    });
+                }
+                Event::Burst { height } => {
+                    self.sound.cue(Cue::Burst {
+                        height: height as f32,
+                    });
+                    ctx.feel(Haptic::Thud);
+                }
+                Event::Drain => self.sound.cue(Cue::Drain),
+                Event::Boil { strength } => self.sound.cue(Cue::Boil {
+                    strength: strength as f32,
+                }),
+                Event::Soap => {}
+            }
+        }
+    }
+
+    fn rules_changed(&mut self) {
+        self.dirty = true;
+    }
+}
+
+impl Toy for Strokkur {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let cam = Camera::new(ctx.width as f32, ctx.height as f32);
+        let back = backdrop(&cam, ctx.ppp as f32);
+        let mut toy = Strokkur {
+            geyser: Geyser::new(23),
+            water: Water::new(),
+            steam: Steam::new(),
+            people: People::new(),
+            table: Table::new(&ctx.gpu),
+            cam,
+            back,
+            cuts: Cuts::default(),
+            size: [ctx.width, ctx.height],
+            ppp: ctx.ppp,
+            frame: 0,
+            next_frame: 0.0,
+            dirty: true,
+            finger: None,
+            slow: 1.0,
+            t: 0.0,
+            sound: Sound::default(),
+            rain: 0.0,
+            rng: Rng::new(11),
+        };
+        // the pool has been steaming a while before we come
+        for _ in 0..150 {
+            toy.steam.update(1.0 / 30.0, 1.6);
+        }
+        Ok(toy)
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = [ctx.width, ctx.height];
+        self.ppp = ctx.ppp;
+        self.cam = Camera::new(ctx.width as f32, ctx.height as f32);
+        self.back = backdrop(&self.cam, ctx.ppp as f32);
+        self.dirty = true;
+    }
+
+    fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
+        match e.phase {
+            Phase::Down => {
+                if self.finger.is_none() {
+                    self.finger = Some(Finger {
+                        id: e.id,
+                        down: e.t,
+                    });
+                }
+                // soap, thrown at once from where the finger is
+                let px = [(e.x * self.ppp) as f32, (e.y * self.ppp) as f32];
+                self.water.throw(px);
+                let across = px[0] / self.size[0].max(1) as f32;
+                self.sound.cue(Cue::Pluck { across });
+                self.dirty = true;
+            }
+            Phase::Move => {}
+            Phase::Up | Phase::Cancel => {
+                if self.finger.as_ref().is_some_and(|f| f.id == e.id) {
+                    self.finger = None;
+                }
+            }
+        }
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.t = t;
+        let dt = dt.min(0.1);
+        // a held finger slows time
+        let want = match &self.finger {
+            Some(f) if t - f.down > HOLD => 0.2,
+            _ => 1.0,
+        };
+        self.slow += (want - self.slow) * (dt * 6.0).min(1.0);
+        let sdt = dt * self.slow;
+        let steps = (sdt / (1.0 / 120.0)).ceil().max(1.0) as usize;
+        for _ in 0..steps {
+            self.geyser.step(sdt / steps as f64);
+        }
+        for p in self.water.landed.clone() {
+            let _ = p;
+            self.geyser.soap();
+            self.sound.cue(Cue::Soap);
+        }
+        self.events(ctx);
+        let s = sdt as f32;
+        self.water
+            .update(&self.geyser, self.steam.wind, s, &mut self.steam);
+        if self.water.jet > 0.0 && self.water.top > 3.0 {
+            self.steam.plume(self.water.top, s);
+        }
+        let pool_rate = match self.geyser.stage {
+            Stage::Simmer => 10.0,
+            Stage::Refill => 4.0,
+            _ => 1.6,
+        };
+        self.steam.update(s, pool_rate);
+        self.people.update(self.geyser.stage, s);
+        // what's heard: the fountain's roar, the steam's wind, the water falling back
+        let falling = self.water.drops.len() as f32 / 300.0;
+        self.rain += (falling.min(1.0) - self.rain) * (dt as f32 * 4.0).min(1.0);
+        let roar = if self.water.jet > 0.0 {
+            (self.water.top / 30.0).min(1.0)
+        } else {
+            0.0
+        };
+        let wind = (self.steam.amount() * 0.6).min(1.0)
+            * if self.geyser.rules.condense { 1.0 } else { 0.5 };
+        self.sound
+            .set(roar, wind, self.rain, (0.55 + 0.45 * self.slow) as f32);
+        // a new frame is shot 24 times a second (of the reader's time, so slowed time gets more frames)
+        if t >= self.next_frame {
+            self.frame = self.frame.wrapping_add(1);
+            self.next_frame = if t - self.next_frame > 0.5 {
+                t + 1.0 / FPS
+            } else {
+                self.next_frame + 1.0 / FPS
+            };
+            self.dirty = true;
+        }
+        let _ = self.rng.f();
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        let size = [ctx.width, ctx.height];
+        if self.dirty || !self.table.ready(size) {
+            self.lay();
+            let mut r = Rng::new(self.frame.wrapping_mul(2654) + 1);
+            let shot = Shot {
+                weave: [r.s() * 0.5 * ctx.ppp as f32, r.s() * 0.7 * ctx.ppp as f32],
+                flicker: r.s() * 0.025,
+                frame: (self.frame % 997) as f32,
+            };
+            self.table.shoot(&ctx.gpu, size, ctx.ppp, &self.cuts, shot);
+            self.dirty = false;
+        }
+        self.table.show(&ctx.gpu, target);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn demo(&self, ctx: &Ctx) -> Option<info::Demo> {
+        let p = ctx.points();
+        let at = [p[0] * 0.5, p[1] * 0.72];
+        Some(info::Demo::new(
+            "Strokkur boils over every few minutes. Tap: soap.",
+            vec![info::Stroke::tap(0.6, at), info::Stroke::hold(1.8, 1.6, at)],
+        ))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "Kujira",
+            maker: "Noburō Ōfuji",
+            place: "Ōfuji Atelier, Tokyo",
+            year: 1952,
+        })
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&[
+            "Strokkur's pipe is 20-odd metres of near-boiling water.",
+            "Deep water is pressed harder, so it must be hotter to boil. Bubbles heat the pipe until one won't collapse: it lifts the pool into a blue dome, the water above flashes to steam, and up it goes.",
+            "Tap to throw in soap, as people once did. Hold to slow time.",
+        ]))
+    }
+
+    fn switches(&self) -> Vec<toy_kit::switches::Switch> {
+        let r = self.geyser.rules;
+        toy_kit::switches::Switch::all(&RULES, &[r.pressure, r.condense, r.blue])
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        match i {
+            0 => self.geyser.set_pressure(on),
+            1 => self.geyser.rules.condense = on,
+            2 => self.geyser.rules.blue = on,
+            _ => {}
+        }
+        self.rules_changed();
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        let p = self.cam.at([0.0, 0.0, 0.0]);
+        vec![(
+            "pool".into(),
+            [p[0] as f64 / self.ppp, p[1] as f64 / self.ppp],
+        )]
+    }
+}
+
+toy_kit::ios_shell!(Strokkur);
