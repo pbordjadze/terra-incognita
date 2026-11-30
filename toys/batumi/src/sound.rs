@@ -172,7 +172,9 @@ impl Singer {
 
 /// A krimanchuli figure in progress: its notes (cents above the bass, falsetto?, vowel) and where it is.
 struct Figure {
-    notes: Vec<(f32, bool, usize)>,
+    notes: [(f32, bool, usize); 4],
+    /// how many of `notes` it sings: two, or all four
+    len: usize,
     at: f32,
     step: f32,
 }
@@ -332,14 +334,18 @@ impl Track {
             // sometimes on down a minor third and back up (Lomsadze's figures 1 and 2)
             let hi = top + 700.0;
             let long = self.noise() > 0.2;
-            let mut notes = vec![(hi, true, 1), (hi - 700.0, false, 0)];
-            if long {
-                notes.push((hi - 1000.0, false, 2));
-                notes.push((hi - 700.0, false, 0));
-            }
+            // a fixed array, not a Vec: this runs on the audio thread
+            let notes = [
+                (hi, true, 1),
+                (hi - 700.0, false, 0),
+                (hi - 1000.0, false, 2),
+                (hi - 700.0, false, 0),
+            ];
+            let len = if long { 4 } else { 2 };
             let step = 0.2 + 0.1 * (self.noise() * 0.5 + 0.5);
             self.figure = Some(Figure {
                 notes,
+                len,
                 at: 0.0,
                 step,
             });
@@ -403,7 +409,7 @@ impl Track {
         let Some(fig) = &mut self.figure else { return };
         fig.at += k;
         let i = (fig.at / fig.step) as usize;
-        if i >= fig.notes.len() {
+        if i >= fig.len {
             self.figure = None;
             self.quiet = 1.5 + 3.0 * (self.noise() * 0.5 + 0.5);
             return;
