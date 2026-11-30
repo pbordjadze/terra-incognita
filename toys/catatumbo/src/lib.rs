@@ -530,6 +530,24 @@ impl Toy for Catatumbo {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Abstronic",
+                "Mary Ellen Bute, New York, 1952",
+                "An oscilloscope's beam, steered by knobs to music, filmed and printed through colour filters.",
+            )
+            .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Bute.htm"),
+            Exhibit::real(
+                "Catatumbo lightning",
+                "Lake Maracaibo, Venezuela",
+                "The most lightning-struck place on Earth: about 233 flashes a square kilometre a year.",
+            )
+            .see("See the satellite study", "https://www.nasa.gov/missions/trmm/earths-new-lightning-capital-revealed/"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Over Lake Maracaibo, in Venezuela, lightning flashes on most nights of the year.",

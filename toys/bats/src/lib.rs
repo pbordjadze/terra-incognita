@@ -485,6 +485,24 @@ impl Toy for Bats {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Night on Bald Mountain",
+                "Alexandre Alexeieff and Claire Parker, Paris, 1933",
+                "Thousands of pins pushed in and out of a lit screen, their shadows filmed.",
+            )
+            .see("See it at the Centre Pompidou", "https://www.centrepompidou.fr/en/ressources/oeuvre/cezK8g"),
+            Exhibit::real(
+                "Hawks hunting a bat column",
+                "Brighton, Taylor and others, New Mexico, 2021",
+                "Hawks catch lone bats far more often than their share: the column shelters those inside it.",
+            )
+            .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC8177810/"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At dusk, millions of free-tailed bats climb out of Bracken Cave, in the Texas Hill Country, circling up in a column and streaming away to feed.",

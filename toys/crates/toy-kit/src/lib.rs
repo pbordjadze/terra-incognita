@@ -21,6 +21,7 @@ pub mod chrome;
 mod clock;
 pub mod field;
 pub mod film;
+mod first;
 pub mod frame;
 #[cfg(feature = "globe")]
 pub mod globe;
@@ -30,6 +31,7 @@ pub mod info;
 pub mod ios;
 pub mod layer;
 pub mod model;
+pub mod museum;
 pub mod paint;
 pub mod shake;
 #[cfg(target_os = "ios")]
@@ -325,6 +327,12 @@ pub trait Toy: 'static {
     fn origins(&self) -> Option<info::Rules> {
         None
     }
+    /// The toy's museum card, on the sheet's "Where this comes from" (`info::Exhibit`): a label for its look,
+    /// its sound and the real thing, each with a way to see or hear the original. Every toy on Terra's globe
+    /// has one (`tools/toys/museum_check.py`). Empty (the default): none.
+    fn museum(&self) -> Vec<info::Exhibit> {
+        Vec::new()
+    }
     /// The rules the toy's crowd follows, as switches (`switches`): a short label each and whether it is
     /// on now, laid out under the rules on the sheet. Empty (the default): none. Asked every frame.
     fn switches(&self) -> Vec<switches::Switch> {
@@ -390,6 +398,11 @@ pub trait Toy: 'static {
     /// default): there is nowhere to go back to, and the system's back leaves the app.
     fn back(&self, _ctx: &Ctx) -> Option<String> {
         None
+    }
+    /// Whether the way back is a button on screen as well as the system's back gesture. False: the gesture
+    /// alone (Terra's card over the Earth, which is not a screen of its own). True by default.
+    fn back_shown(&self, _ctx: &Ctx) -> bool {
+        true
     }
     /// The reader went back (`back`), at `t` (the frame's seconds).
     fn go_back(&mut self, _ctx: &mut Ctx, _t: f64) {}

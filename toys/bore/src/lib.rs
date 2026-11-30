@@ -453,6 +453,24 @@ impl Toy for Bore {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Little Tadpoles Looking for Mama",
+                "Te Wei, Shanghai Animation Film Studio, 1960",
+                "Qi Baishi's graded ink-and-water painting, made to move for the first time.",
+            )
+            .see("Read about it at the BFI", "https://www.bfi.org.uk/sight-and-sound/features/te-wei-founding-father-chinese-animation"),
+            Exhibit::real(
+                "The Qiantang tidal bore",
+                "Yanguan, Haining, Zhejiang, China",
+                "Hangzhou Bay funnels the tide into the river, where its front steepens into one breaking wave.",
+            )
+            .see("See the research", "https://staff.civil.uq.edu.au/h.chanson/tid_bore.html"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Yanguan on China's Qiantang River the tide comes up the river as one wave: the bore.",

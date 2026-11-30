@@ -240,6 +240,24 @@ impl Toy for Delta {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "The Sandin Image Processor",
+                "Dan Sandin, University of Illinois at Chicago, 1973",
+                "An analog video computer of Moog-like modules, patched by hand and played live.",
+            )
+            .see("See it at the Video History Project", "https://www.videohistoryproject.org/sandin-image-processor-excerpts-description-analog-ip-modules-pioneers-electronic-art"),
+            Exhibit::real(
+                "The Okavango flood",
+                "Okavango Delta, Botswana",
+                "Angola's rain spreads over land falling 1 m in 3,400; plants and sun take nearly all.",
+            )
+            .see("See it from space", "https://science.nasa.gov/earth/earth-observatory/okavango-delta-84078"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[

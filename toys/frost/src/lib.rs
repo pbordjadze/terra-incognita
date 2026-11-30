@@ -11,6 +11,7 @@
 
 mod keys;
 mod layout;
+mod museum;
 mod readback;
 mod sound;
 
@@ -1210,6 +1211,10 @@ impl Toy for Frost {
             place: "National Research Council of Canada",
             year: 1971,
         })
+    }
+
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        crate::museum::labels()
     }
 
     fn rules(&self) -> Option<info::Rules> {

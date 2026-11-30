@@ -10,6 +10,7 @@
 mod count;
 pub mod flock;
 mod growth;
+mod museum;
 mod opening;
 pub mod sky;
 pub mod sun;
@@ -640,6 +641,10 @@ impl Toy for Murmuration {
 
     fn style(&self) -> Option<toy_kit::info::Style> {
         growth::ON.then_some(growth::STYLE)
+    }
+
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        crate::museum::labels()
     }
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {

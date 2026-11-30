@@ -717,6 +717,16 @@ impl Toy for Nazare {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look("Carla's Island", "Nelson Max, Lawrence Livermore Laboratory, California, 1981", "Sunset on ocean waves, ray traced on a Cray-1 supercomputer.")
+                .see("See it in the SIGGRAPH archive", "https://history.siggraph.org/?p=21106"),
+            Exhibit::real("Swell turned by a canyon", "G. Hope and colleagues, Nazaré, Portugal, 2026", "Long swell turns back at the canyon's edge and crosses the arriving waves, stacking them into peaks.")
+                .see("Read the study", "https://egusphere.copernicus.org/preprints/2026/egusphere-2026-2778/"),
+        ]
+    }
+
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
             "Shallow water slows a long swell and bends it toward the shallows.",

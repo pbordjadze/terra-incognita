@@ -30,6 +30,7 @@ pub trait Room {
     fn demo(&self) -> Option<Demo>;
     fn rules(&self) -> Option<Rules>;
     fn origins(&self) -> Option<Rules>;
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit>;
     fn style(&self) -> Option<toy_kit::info::Style>;
     /// The toy's quiet line at the top (`Toy::title`).
     fn title(&self) -> Option<String>;
@@ -176,6 +177,9 @@ impl<T: Toy> Room for Inside<T> {
     fn origins(&self) -> Option<Rules> {
         self.toy.origins()
     }
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        self.toy.museum()
+    }
     fn style(&self) -> Option<toy_kit::info::Style> {
         self.toy.style()
     }
@@ -298,6 +302,10 @@ impl crate::Terra {
 
     pub(crate) fn held_origins(&self) -> Option<Rules> {
         self.settled().and_then(|r| r.origins())
+    }
+
+    pub(crate) fn held_museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        self.settled().map(|r| r.museum()).unwrap_or_default()
     }
 
     pub(crate) fn held_switches(&self) -> Vec<Switch> {

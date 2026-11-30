@@ -615,6 +615,16 @@ impl Toy for Quake {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look("The Rutt/Etra Scan Processor", "Steve Rutt and Bill Etra, New York, 1973", "Video brightness lifts a monitor's scan lines into a landscape of light, filmed again by camera.")
+                .see("Read its makers' account", "https://vasulka.org/Kitchen/PDF_Eigenwelt/pdf/136-139.pdf"),
+            Exhibit::real("A fault tearing", "Los Angeles basin, California", "A quake's size is how far its fault tears; how hard it shook, thousands tell the USGS.")
+                .see("See the reports at the USGS", "https://earthquake.usgs.gov/earthquakes/eventpage/ci41581136/dyfi/intensity"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[

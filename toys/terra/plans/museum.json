@@ -1,0 +1,38 @@
+{
+ "_": "The museum card (Toy::museum): inside Murmuration the sheet's \"Where this comes from\" shows its wall labels, the film its look follows and the real flocks' study, each with a link out to the original.",
+ "size": [
+  1170,
+  2532
+ ],
+ "ppp": 3,
+ "seconds": 12,
+ "fps": 20,
+ "events": [
+  {
+   "t": 0.5,
+   "tap": "murmuration"
+  },
+  {
+   "t": 2.1,
+   "tap": "card"
+  },
+  {
+   "t": 9.0,
+   "tap": "rules"
+  },
+  {
+   "t": 10.0,
+   "show": "origins"
+  }
+ ],
+ "shots": [
+  {
+   "t": 9.6,
+   "name": "rules"
+  },
+  {
+   "t": 11.0,
+   "name": "museum"
+  }
+ ]
+}

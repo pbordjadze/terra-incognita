@@ -1,7 +1,7 @@
 // The toy's sheet as the iPhone's own (toy-kit's chrome.rs `Sheet`): a system sheet with a grabber, sized
 // to what it holds and undimmed there, so the toy stays live above it while a rule is switched; pulled up to
-// full height when the words need it. The rules page (the lines, the note, the switches, the style's credit,
-// "Show me" and "Where this comes from") is its root; the origins page is pushed onto it, and the navigation's
+// full height when the words need it. The rules page (the switches, "Show me" and "Where this comes from", then the
+// lines, the note and the style's credit) is its root; the origins page (the museum card) is pushed onto it, and the navigation's
 // own back returns. Every change is the kit's: the sheet sends what the reader did (`tell`) and shows what
 // the chrome says next; a swipe down or Close is "close".
 import UIKit
@@ -161,6 +161,7 @@ final class SheetPage: UIViewController {
         navigationItem.title = origins ? "Where this comes from" : (about?.name ?? "")
         let same = shown.map { a in
             a.lines == s.lines && a.note == s.note && a.style == s.style && a.demo == s.demo && a.origins == s.origins
+                && a.exhibits == s.exhibits
                 && a.switches.map(\.label) == s.switches.map(\.label)
         } ?? false
         shown = s
@@ -175,18 +176,51 @@ final class SheetPage: UIViewController {
     func build(_ s: Chrome.Sheet) {
         for v in stack.arrangedSubviews { v.removeFromSuperview() }
         switches = []
-        for line in s.lines { stack.addArrangedSubview(text(line, .body, .label)) }
-        if !s.note.isEmpty { stack.addArrangedSubview(text(s.note, .footnote, .secondaryLabel)) }
+        // the rules page: what a finger can do first (the switches, "Show me"), then the words, then the credit
         if !s.switches.isEmpty {
-            if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(16, after: last) }
             for (i, sw) in s.switches.enumerated() { stack.addArrangedSubview(row(sw, i)) }
         }
-        if let style = s.style {
-            let credit = text(style.credit, .footnote, .secondaryLabel)
-            stack.addArrangedSubview(credit)
-            if let before = stack.arrangedSubviews.dropLast().last { stack.setCustomSpacing(16, after: before) }
-        }
         if s.demo || s.origins { stack.addArrangedSubview(buttons(s)) }
+        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(18, after: last) }
+        for line in s.lines { stack.addArrangedSubview(text(line, .body, .label)) }
+        if !s.note.isEmpty { stack.addArrangedSubview(text(s.note, .footnote, .secondaryLabel)) }
+        if let style = s.style {
+            if let before = stack.arrangedSubviews.last { stack.setCustomSpacing(16, after: before) }
+            stack.addArrangedSubview(text(style.credit, .footnote, .secondaryLabel))
+        }
+        for e in s.exhibits {
+            if let before = stack.arrangedSubviews.last { stack.setCustomSpacing(24, after: before) }
+            stack.addArrangedSubview(label(e))
+        }
+    }
+
+    /// A museum label: what it credits in small capitals, the work in italic serif, who/where/when, how it was
+    /// made, and a link out to the original (Safari, outside the app).
+    func label(_ e: Chrome.Exhibit) -> UIView {
+        let kind = text(["look": "THE LOOK", "sound": "THE SOUND"][e.kind] ?? "THE REAL THING", .caption1, .secondaryLabel)
+        let title = text(e.title, .title3, .label)
+        let base = UIFont.preferredFont(forTextStyle: .title3).fontDescriptor
+        if let serif = base.withDesign(.serif)?.withSymbolicTraits(.traitItalic) {
+            title.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: UIFont(descriptor: serif, size: 0))
+        }
+        var views: [UIView] = [kind, title, text(e.by, .subheadline, .secondaryLabel), text(e.how, .body, .label)]
+        if let see = e.see, let url = URL(string: see.url) {
+            var c = UIButton.Configuration.plain()
+            c.title = see.label
+            c.image = UIImage(systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(scale: .small))
+            c.imagePlacement = .trailing
+            c.imagePadding = 4
+            c.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0)
+            let b = UIButton(configuration: c, primaryAction: UIAction { _ in UIApplication.shared.open(url) })
+            b.accessibilityHint = "Opens in Safari"
+            b.contentHorizontalAlignment = .leading
+            views.append(b)
+        }
+        let v = UIStackView(arrangedSubviews: views)
+        v.axis = .vertical
+        v.spacing = 3
+        v.setCustomSpacing(6, after: views[0])
+        return v
     }
 
     func text(_ s: String, _ style: UIFont.TextStyle, _ color: UIColor) -> UILabel {
@@ -251,7 +285,7 @@ final class SheetPage: UIViewController {
         row.alignment = .center
         let wrap = UIStackView(arrangedSubviews: [row, UIView()])
         wrap.axis = .horizontal
-        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(18, after: last) }
+        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(14, after: last) }
         return wrap
     }
 }

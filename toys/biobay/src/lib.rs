@@ -281,6 +281,24 @@ impl Toy for MosquitoBay {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "The Lumigraph",
+                "Oskar Fischinger, Los Angeles, 1950",
+                "Hands pressed into a stretched rubber screen catch a thin sheet of coloured light.",
+            )
+            .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Fischinger/Lumigraph.htm"),
+            Exhibit::real(
+                "Bioluminescent dinoflagellates",
+                "Puerto Mosquito, Vieques, Puerto Rico",
+                "Pyrodinium bahamense flashes blue when the water is stirred; it shows best on moonless nights.",
+            )
+            .see("Read about the bay", "https://en.wikipedia.org/wiki/Puerto_Mosquito"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Mosquito Bay in Puerto Rico is full of tiny plankton that flash blue whenever the water around them is stirred.",

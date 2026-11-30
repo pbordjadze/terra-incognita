@@ -878,6 +878,10 @@ impl Toy for Meander {
         Some(crate::sand::STYLE)
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        crate::museum::labels()
+    }
+
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
                 "A river wears away the outside of each bend and leaves sand on the inside, so its bends keep growing. About twenty years pass each second.",

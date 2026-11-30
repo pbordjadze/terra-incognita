@@ -38,6 +38,8 @@ pub struct Chrome {
     /// The way back, if there is one now (Terra in a toy: "Back to the Earth"), its words for the screen
     /// reader: the frame's back button, the system's back gesture (`In::Back`).
     pub back: Option<String>,
+    /// Whether the frame shows a back button for it (`Toy::back_shown`); else the system's gesture alone.
+    pub back_shown: bool,
     /// The toy's sound is music the reader asked for (`Toy::plays_music`): the playback category.
     pub music: bool,
     /// The senses the toy reads now (`Toy::senses`): the frame keeps the rest off, for the battery.
@@ -58,6 +60,9 @@ pub struct About {
 pub struct Mark {
     pub what: MarkKind,
     pub off: bool,
+    /// The mark glints, once, as a toy's first demo ends (`info::GLINT` seconds): the frame draws a ring
+    /// breathing out of it, or, under Reduce Motion, nothing.
+    pub glint: bool,
     pub at: Option<[f64; 2]>,
 }
 
@@ -85,6 +90,8 @@ pub struct Sheet {
     /// Whether the rules page offers "Show me" (the demo) and "Where this comes from" (the origins).
     pub demo: bool,
     pub origins: bool,
+    /// The museum card's labels (origins page only: `Toy::museum`).
+    pub exhibits: Vec<crate::info::Exhibit>,
     /// The toy asks for it hung from the top, clear of its scene (`Toy::card_at_top`, asked as it opened).
     pub top: bool,
 }
@@ -229,6 +236,7 @@ impl<T: Toy> Host<T> {
             style: None,
             demo: false,
             origins: false,
+            exhibits: Vec::new(),
             top: self.sheet_top,
         };
         let sheet = if let Some(r) = self.info.rules() {
@@ -240,13 +248,17 @@ impl<T: Toy> Host<T> {
                 ..page(Page::Rules, r)
             })
         } else {
-            self.info.origins().map(|r| page(Page::Origins, r))
+            self.info.origins().map(|r| Sheet {
+                exhibits: self.toy.museum(),
+                ..page(Page::Origins, r)
+            })
         };
         Chrome {
             about: self.toy.about(&self.ctx),
             mark: Mark {
                 what,
                 off: m.off,
+                glint: self.info.glinting(),
                 at: (!self.ctx.native_chrome)
                     .then(|| self.info_spot())
                     .flatten(),
@@ -265,6 +277,7 @@ impl<T: Toy> Host<T> {
                 Vec::new()
             },
             back: self.toy.back(&self.ctx),
+            back_shown: self.toy.back_shown(&self.ctx),
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
         }

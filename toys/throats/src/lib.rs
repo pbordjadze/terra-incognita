@@ -464,6 +464,16 @@ impl Toy for Throats {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look("Permutations", "John Whitney, UCLA, Los Angeles, 1968", "Dots of light computed on an IBM 360's screen, coloured afterwards on an optical printer.")
+                .see("Watch it at the Computer History Museum", "https://www.youtube.com/watch?v=igmr67t8x4A"),
+            Exhibit::real("Rock, paper, scissors", "Barry Sinervo and Curt Lively, California, 1996", "Orange-throated males beat blue, blue beat yellow, yellow beat orange: no colour wins for long.")
+                .see("Read about it at UC Santa Cruz", "https://news.ucsc.edu/2010/02/evolutionary-game-of-rock-paper-scissors-may-lead-to-new-species/"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "On California hillsides, male side-blotched lizards have orange, blue or yellow throats. Each dot is one lizard guarding its patch.",

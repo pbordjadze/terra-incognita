@@ -296,6 +296,30 @@ impl Toy for Elkmont {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Blinkity Blank",
+                "Norman McLaren, National Film Board of Canada, Montreal, 1955",
+                "Cut by hand into black film, frame by frame, with many frames left blank.",
+            )
+            .see(
+                "Watch it at the NFB",
+                "https://www.nfb.ca/film/blinkity-blank/",
+            ),
+            Exhibit::real(
+                "Synchronous fireflies",
+                "Photinus carolinus, Elkmont, Great Smoky Mountains",
+                "Each June the males flash in bursts of five to eight, then go dark together.",
+            )
+            .see(
+                "See it in the park",
+                "https://www.nps.gov/grsm/learn/nature/fireflies.htm",
+            ),
+        ]
+    }
+
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
             "On June nights at Elkmont, in the Great Smoky Mountains, the fireflies flash together in waves.",

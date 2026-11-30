@@ -442,6 +442,30 @@ impl Toy for Huddle {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Kitty",
+                "Nikolai Konstantinov and his team, Moscow State University, 1968",
+                "A cat's walk solved on a BESM-4 and printed in characters, frame by frame.",
+            )
+            .see(
+                "Read about it at Animatsiya",
+                "https://www.animatsiya.net/film.php?filmid=617",
+            ),
+            Exhibit::real(
+                "The emperor penguin huddle",
+                "Zitterbart, Fabry and others, Atka Bay, Antarctica, 2011",
+                "Every 30 to 60 seconds a wave of small steps runs through the packed huddle.",
+            )
+            .see(
+                "Read the study",
+                "https://pmc.ncbi.nlm.nih.gov/articles/PMC3106014/",
+            ),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "In the Antarctic winter, emperor penguins on Atka Bay's sea ice huddle against the wind. No one leads, yet the huddle turns over and creeps downwind.",

@@ -461,6 +461,16 @@ impl Toy for Wave {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look("BEFLIX", "Ken Knowlton, Bell Labs, New Jersey, 1963", "Pictures as grids of cells, written by a program and filmed off a microfilm recorder.")
+                .see("Watch his film at the Computer History Museum", "https://www.youtube.com/watch?v=-aUvXn1okbM"),
+            Exhibit::real("Mexican waves", "I. Farkas, D. Helbing and T. Vicsek, 2002", "A crowd acts as an excitable medium: a few dozen standing at once can start a wave.")
+                .see("Read the study", "https://arxiv.org/abs/cond-mat/0210073"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "A Mexican wave in Estadio Azteca. It takes a few dozen at once to start one, and after a lap or two people tire of it and it dies.",

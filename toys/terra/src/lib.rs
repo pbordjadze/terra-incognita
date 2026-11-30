@@ -14,12 +14,12 @@ pub mod card;
 mod clock;
 pub mod doors;
 mod earth;
+mod keep;
 mod mixer;
 pub mod rooms;
 mod veil;
 mod words;
 
-use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use toy_kit::info::{Demo, Rules};
@@ -84,12 +84,6 @@ struct Flight {
     dur: f64,
 }
 
-#[derive(Serialize, Deserialize)]
-struct Saved {
-    camera: Camera,
-    known: Option<Vec<String>>, // the toys no longer new (`doors/fresh.rs`); None: a save from before
-}
-
 pub struct Terra {
     globe: Globe,
     painter: Painter,
@@ -104,7 +98,9 @@ pub struct Terra {
     warming: rooms::Warming,
     /// The light whose toy is held (its card up, or open).
     door: usize,
-    seen: std::collections::HashSet<usize>, // toys opened since launch: a first opening shows its demo
+    seen: std::collections::HashSet<usize>, // toys whose demo has played (kept: `keep.rs`), so it plays once ever
+    /// The Earth's own demo has been seen, or a finger has touched it (kept): it plays once, on a first launch.
+    introduced: bool,
     state: State,
     card: Option<Up>,
     flight: Option<Flight>,
@@ -266,57 +262,6 @@ impl Terra {
         self.veil.lay(ctx, target, &l);
     }
 
-    /// Whether this finger ends a pinch that took a globe toy out past its whole Earth (as the kit's
-    /// hand's own over-pinch would fly it Home): pinched to below the whole Earth (zoom 0.8), it goes back
-    /// into its card.
-    fn pinched_out(&mut self, e: &PointerEvent) -> bool {
-        let spread = |f: &std::collections::HashMap<u64, [f64; 2]>| -> Option<f64> {
-            let v: Vec<&[f64; 2]> = f.values().collect();
-            (v.len() == 2).then(|| (v[0][0] - v[1][0]).hypot(v[0][1] - v[1][1]).max(1.0))
-        };
-        match e.phase {
-            Phase::Down => {
-                self.inside_fingers.insert(e.id, [e.x, e.y]);
-                self.pinch = match (
-                    spread(&self.inside_fingers),
-                    self.room.as_ref().and_then(|r| r.camera()),
-                ) {
-                    (Some(d), Some(cam)) => Some((d, cam.zoom)),
-                    _ => None,
-                };
-                false
-            }
-            Phase::Move => {
-                if let Some(f) = self.inside_fingers.get_mut(&e.id) {
-                    *f = [e.x, e.y];
-                }
-                false
-            }
-            Phase::Up | Phase::Cancel => {
-                let out = match (self.pinch, spread(&self.inside_fingers)) {
-                    // pinched in, ending at (or toward) the toy's whole Earth: its own hand stops a pinch at its
-                    // least zoom, so the toy's camera is asked too, not only the fingers' spread
-                    (Some((d0, z0)), Some(d)) => {
-                        let now = self
-                            .room
-                            .as_ref()
-                            .and_then(|r| r.camera())
-                            .map_or(z0, |c| c.zoom);
-                        e.phase == Phase::Up
-                            && d / d0 < 0.85
-                            && (z0 * d / d0 < 0.8
-                                || now < 1.15
-                                || (d / d0 < 0.65 && now > z0 * 0.85))
-                    }
-                    _ => false,
-                };
-                self.inside_fingers.remove(&e.id);
-                self.pinch = None;
-                out
-            }
-        }
-    }
-
     /// The lights facing the reader now, each toy's alone, with where they are (points).
     fn visible_doors(&self) -> Vec<(usize, [f64; 2])> {
         self.life
@@ -382,6 +327,7 @@ impl Toy for Terra {
             warming: Default::default(),
             door: 0,
             seen: Default::default(),
+            introduced: false,
             state: State::Atlas,
             card: None,
             flight: None,
@@ -410,6 +356,9 @@ impl Toy for Terra {
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        if matches!(e.phase, Phase::Down) {
+            self.introduced = true;
+        }
         match self.state {
             State::Atlas => self.atlas_pointer(ctx, e),
             State::Inside => {
@@ -525,27 +474,11 @@ impl Toy for Terra {
     }
 
     fn save(&self) -> Option<String> {
-        // the Earth as it was left (a toy open is put away on the way out: Terra reopens on the Earth)
-        let camera = self.globe.camera;
-        serde_json::to_string(&Saved {
-            camera: Camera {
-                zoom: camera.zoom.min(2.5),
-                ..camera
-            },
-            known: Some(self.life.known()),
-        })
-        .ok()
+        self.saved()
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        if let Ok(s) = serde_json::from_str::<Saved>(saved) {
-            let new = self.life.know(s.known.as_deref());
-            if matches!(self.state, State::Atlas) {
-                // turned toward a toy an update brought, so its mark is in view
-                self.globe.camera =
-                    new.map_or(s.camera, |at| Camera::new(at[0], at[1], s.camera.zoom));
-            }
-        }
+        self.take_back(saved);
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
@@ -588,7 +521,11 @@ impl Toy for Terra {
         if self.inside() {
             return self.room.as_ref().and_then(|r| r.demo());
         }
-        // a fingertip touches the light nearest the middle
+        // on a first launch only, until the first touch: a fingertip touches the light nearest the middle (the
+        // bare Earth has no mark after that, and a raised card is a preview, not a place with a sheet of its own)
+        if self.introduced || self.card.is_some() {
+            return None;
+        }
         let [w, h] = ctx.points();
         let at = self
             .life
@@ -653,6 +590,10 @@ impl Toy for Terra {
         self.held_origins()
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        self.held_museum()
+    }
+
     fn about(&self, _ctx: &Ctx) -> Option<toy_kit::About> {
         // the toy whose card is up or open; on the bare Earth, nothing
         self.room.as_ref()?;
@@ -673,6 +614,12 @@ impl Toy for Terra {
             }
             _ => None,
         }
+    }
+
+    fn back_shown(&self, _ctx: &Ctx) -> bool {
+        // a card over the Earth is put away by a swipe, a touch on the Earth or the system's back gesture; a
+        // back button there would say there is a screen behind the Earth
+        self.inside()
     }
 
     fn go_back(&mut self, ctx: &mut Ctx, t: f64) {
@@ -717,7 +664,8 @@ impl Toy for Terra {
     }
 
     fn info_at_start(&self) -> bool {
-        false
+        // the Earth's demo, by itself, on a first launch (no save, or one from before the first touch)
+        !self.introduced
     }
 
     fn card_at_top(&self, _ctx: &Ctx) -> bool {
@@ -729,10 +677,10 @@ impl Toy for Terra {
     }
 
     fn rules(&self) -> Option<Rules> {
-        if self.inside() {
-            return self.room.as_ref().and_then(|r| r.rules());
-        }
-        Some(words::earth_rules())
+        // the open toy's; on the Earth, with or without a card up, none
+        self.inside()
+            .then(|| self.room.as_ref().and_then(|r| r.rules()))
+            .flatten()
     }
 }
 

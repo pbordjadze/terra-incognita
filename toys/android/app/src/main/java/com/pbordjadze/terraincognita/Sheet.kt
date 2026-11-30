@@ -1,12 +1,15 @@
-// The toy's sheet in Material 3 (toy-kit's chrome.rs `Sheet`): the rules page (its name and place, the lines, the
-// note, each rule as a list item with its switch, the style's credit, "Show me" and "Where this comes from") or the
-// origins page in its place, with a back arrow. Every change is the kit's: the sheet says what the reader did
+// The toy's sheet in Material 3 (toy-kit's chrome.rs `Sheet`): the rules page (its name and place, each rule as a
+// list item with its switch, "Show me" and "Where this comes from", then the lines, the note and the style's credit)
+// or the origins page in its place (the museum card's labels), with a back arrow. Every change is the kit's: the sheet says what the reader did
 // (`tell`) and shows what the chrome says next.
 package com.pbordjadze.terraincognita
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -86,24 +91,51 @@ fun SheetContent(s: Chrome.Sheet, about: Chrome.About?, view: TerraView) {
             Modifier.verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (line in s.lines) Text(line, style = MaterialTheme.typography.bodyLarge)
-                if (s.note.isNotEmpty()) {
-                    Text(s.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            // what a finger can do first (the switches, "Show me"), then the words, then the credit
             if (s.switches.isNotEmpty()) {
                 Column {
                     for ((i, sw) in s.switches.withIndex()) Rule(sw, i, view)
                 }
             }
-            if (s.style != null || s.demo || s.origins) {
-                Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    s.style?.let {
-                        Text(it.credit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (s.demo || s.origins) Buttons(s, view)
+            if (s.demo || s.origins) {
+                Column(Modifier.padding(horizontal = 24.dp)) { Buttons(s, view) }
+            }
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (line in s.lines) Text(line, style = MaterialTheme.typography.bodyLarge)
+                if (s.note.isNotEmpty()) {
+                    Text(s.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                s.style?.let {
+                    Text(it.credit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            for (e in s.exhibits) Exhibit(e, context)
+        }
+    }
+}
+
+/** A museum label: what it credits, the work in italic serif, who/where/when, how it was made, and a link out to the
+ *  original (the browser, outside the app). */
+@Composable
+private fun Exhibit(e: Chrome.Exhibit, context: android.content.Context) {
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
+        Text(
+            when (e.kind) { "look" -> "THE LOOK"; "sound" -> "THE SOUND"; else -> "THE REAL THING" },
+            style = MaterialTheme.typography.labelSmall, color = dim,
+        )
+        Spacer(Modifier.size(4.dp))
+        Text(e.title, style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic))
+        Text(e.by, style = MaterialTheme.typography.bodyMedium, color = dim)
+        Spacer(Modifier.size(2.dp))
+        Text(e.how, style = MaterialTheme.typography.bodyLarge)
+        e.see?.let { see ->
+            TextButton(
+                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(see.url))) },
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Text(see.label)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, Modifier.padding(start = 4.dp).size(16.dp))
             }
         }
     }

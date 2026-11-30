@@ -8,6 +8,7 @@
 #   SwiftLint                         the Swift (.swiftlint.yml), when `swiftlint` is on PATH
 #   ci/silenced.py                    every lint silenced in the code says why, beside it
 #   tools/toys/switches_check.py      every toy on Terra's globe has its rules as switches, and a plan turning one
+#   tools/toys/museum_check.py        every toy on Terra's globe has its museum card, with links to the originals
 #   ci/ratchet.py                     file length (800), function size and complexity (100, 20; lizard) and the
 #                                     Python's types (pyright): what is past a limit may only get better
 #
@@ -50,6 +51,7 @@ if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = silenced ]; then
 fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = switches ]; then
   run "every toy on Terra's globe has switches" python3 tools/toys/switches_check.py
+  run "every toy on Terra's globe has its museum card" python3 tools/toys/museum_check.py
 fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = ratchet ]; then
   run "ratchet: file length, complexity, types" python3 ci/ratchet.py
