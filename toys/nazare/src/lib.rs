@@ -125,9 +125,16 @@ pub struct Nazare {
     stay_until: f64,
     cam: Option<Cam>,
     ppp: f64,
-    /// The opening's swell, solved a part at a time (`Toy::warm`).
-    opening: Option<Staged>,
+    /// The opening's swell, solved while the toy warms (`Opening`).
+    opening: Option<Opening>,
 }
+
+/// The opening's swell and its texels: solved on a thread of its own where there are threads (its
+/// whole-grid steps took up to 30 ms, past a warming slice's budget), a part a slice in a browser.
+#[cfg(not(target_arch = "wasm32"))]
+type Opening = toy_kit::later::Later<(Field, Vec<u8>)>;
+#[cfg(target_arch = "wasm32")]
+type Opening = Staged;
 
 /// A swell being solved on its own thread: its field and its texels.
 #[cfg(not(target_arch = "wasm32"))]
@@ -163,12 +170,14 @@ impl Solved {
 #[cfg(target_arch = "wasm32")]
 const ADVANCE_S: f64 = 0.006;
 
+#[cfg(target_arch = "wasm32")]
 /// Rows of texels a part turns out (48 took 11 to 15 ms a slice on a cloud machine, near the monkey's
 /// 25 ms budget when the machine was busy).
 const TEXEL_ROWS: usize = 16;
 
 /// A swell solved and turned into texels a part at a time (`sea::Solve`; the opening's warming, and a new
 /// swell on the web).
+#[cfg(target_arch = "wasm32")]
 struct Staged {
     solve: Option<sea::Solve>,
     field: Option<Field>,
@@ -178,6 +187,7 @@ struct Staged {
     h: usize,
 }
 
+#[cfg(target_arch = "wasm32")]
 impl Staged {
     fn new(floor: &Floor, period: f64, from_deg: f64, rules: [bool; 2]) -> Staged {
         Staged {
@@ -524,8 +534,19 @@ impl Toy for Nazare {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let bounds: Bounds = serde_json::from_slice(&ctx.assets.read("floor.json")?)?;
         let floor = load_floor(&ctx.assets.read("floor.bin")?, &bounds)?;
+        let floor = std::sync::Arc::new(floor);
+        // (the opening's swell is solved while the toy warms; until then the field holds none)
+        #[cfg(not(target_arch = "wasm32"))]
+        let opening = {
+            let floor = std::sync::Arc::clone(&floor);
+            toy_kit::later::Later::new(move || {
+                let field = Field::with_rules(&floor, PERIOD, FROM_DEG, [true; 2]);
+                let data = texels(&floor, &field);
+                (field, data)
+            })
+        };
+        #[cfg(target_arch = "wasm32")]
         let opening = Staged::new(&floor, PERIOD, FROM_DEG, [true; 2]);
-        // (the opening's swell is solved by `warm`; until then the field holds none)
         let field = Field {
             period: PERIOD,
             from_deg: FROM_DEG,
@@ -551,7 +572,7 @@ impl Toy for Nazare {
             max,
             tex,
             painter: Painter::new(&ctx.gpu),
-            floor: std::sync::Arc::new(floor),
+            floor,
             bounds,
             field,
             want: (PERIOD, FROM_DEG),
@@ -577,10 +598,16 @@ impl Toy for Nazare {
         let Some(o) = self.opening.as_mut() else {
             return self.max.ready();
         };
-        if !o.part(&self.floor) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let got = if o.ready() { o.take() } else { return false };
+        #[cfg(target_arch = "wasm32")]
+        let got = if o.part(&self.floor) {
+            self.opening.take().map(Staged::take)
+        } else {
             return false;
-        }
-        let Some((field, data)) = self.opening.take().map(Staged::take) else {
+        };
+        self.opening = None;
+        let Some((field, data)) = got else {
             return self.max.ready();
         };
         self.field = field;
