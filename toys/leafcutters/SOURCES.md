@@ -119,17 +119,35 @@ The quotes below are from pages fetched while building it; where a page was refu
 
 ## Museum card
 
-Both fetched November 30, 2026, and resolving.
+`fn museum` in `src/lib.rs`. Every link fetched November 30, 2026, and resolving (200).
 
-- **Look**: https://chinesefilmclassics.org/?p=6245 — "Pigsy Eats a Watermelon 豬八戒吃西瓜 (1958)", the
-  film itself, 21 minutes with sound, "Chinese paper cutting and stop-motion animation", with "English
-  subtitles translated by Christopher Rea". Host: Chinese Film Classics, a University of British Columbia
-  project (Christopher Rea).
-- **Real**: https://commons.wikimedia.org/wiki/File:%22Autoroute%22_Atta_cephalotes.webm — a 37-second
-  video of an *Atta cephalotes* trail, workers carrying leaves, at the Arenal Hanging Bridges, La Fortuna,
-  Costa Rica (not La Selva), November 2014, by Don Henise, CC BY 2.0. Host: Wikimedia Commons. (For the
-  place itself: https://en.wikipedia.org/wiki/La_Selva_Biological_Station, "La Selva Biological Station
-  is a protected area encompassing 1,536 ha".)
+- **Look**: https://chinesefilmclassics.org/pigsy-eats-a-watermelon-1958/ (the page ?p=6245 redirects
+  there) — "Pigsy Eats a Watermelon 豬八戒吃西瓜 (1958)", the film itself, 21 minutes with sound, "Chinese
+  paper cutting and stop-motion animation", with "English subtitles translated by Christopher Rea". Host:
+  Chinese Film Classics, a University of British Columbia project (Christopher Rea). The label's "first"
+  and the team's own stand are Wikipedia's and Baidu's (› The style).
+- **Sound**: https://compmusic.upf.edu/examples-percussion-bo — "Percussion in Beijing Opera: Examples",
+  CompMusic, the Music Technology Group of Universitat Pompeu Fabra, Barcelona: "audio examples for the
+  different percussion instruments used in Beijing Opera"; "The four main percussion instrument classes
+  used in Beijing Opera are: Bangu (Ban+danpigu): clapper-drum, Naobo (Qibo+Danao): Cymbals, Daluo: Big
+  gong, Xiaoluo: Small gong"; "Bangu or the clapper-drum is the main percussion instrument in Beijing
+  Opera"; with a percussion pattern of all four. Host: a university. That the film's sound effects are
+  "produced using traditional Chinese opera percussion instruments" is Baidu's (› The sound). Grinnell's
+  jingju ensemble page (omeka-s.grinnell.edu) refused the fetch (403).
+- **Real**: https://www.mcgill.ca/oss/article/did-you-know/did-you-know-leafcutter-ants-are-farmers-who-grow-fungi
+  — McGill University's Office for Science and Society, "Leafcutter Ants are Farmers Who Grow Fungi":
+  "leafcutter ants don’t eat the leaves that they harvest"; "They cultivate their fungal gardens by
+  providing them with freshly cut leaves"; "Smaller adults often hitchhike on leaves being carried back to
+  the nest to opportunistically feed on the sap, as well as protect the carrier from flies". Host: a
+  university. (Before: the Commons video,
+  https://commons.wikimedia.org/wiki/File:%22Autoroute%22_Atta_cephalotes.webm, filmed at Arenal, not La
+  Selva. Smithsonian pages, stri.si.edu and biogenomics.si.edu, answered 403.)
+- **Place**: https://www.visitcostarica.com/blog/la-selva-biological-station — Visit Costa Rica, the
+  country's official tourism site: "Located 3 km to the south of the main town of Sarapiquí, Puerto Viejo";
+  "borders Braulio Carrillo National Park"; "its bird tour, which begins around 5:45 a.m. and the night
+  tour"; "The station also has accommodations and a restaurant"; the property "transferred to the
+  Organization for Tropical Studies (OET)" in 1968. Host: the Costa Rica Tourism Board. OTS's own site
+  (tropicalstudies.org) is, as it says, "a temporary version" with no La Selva page.
 
 ## Refused or not found
 

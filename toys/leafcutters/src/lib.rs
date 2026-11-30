@@ -530,6 +530,36 @@ impl Toy for Leafcutters {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Pigsy Eats Watermelon",
+                "Wan Guchan, Shanghai Animation Film Studio, 1958",
+                "The first paper-cut film: paper figures moved a frame at a time on a stand the team built themselves.",
+            )
+            .see("Watch it at Chinese Film Classics", "https://chinesefilmclassics.org/pigsy-eats-a-watermelon-1958/"),
+            Exhibit::sound(
+                "Jingju percussion",
+                "Beijing opera's band: clapper-drum, cymbals, big and small gongs",
+                "The clapper-drum leads; the 1958 film made its sound effects on these same instruments.",
+            )
+            .see("Hear them at Universitat Pompeu Fabra", "https://compmusic.upf.edu/examples-percussion-bo"),
+            Exhibit::real(
+                "Leafcutter ants",
+                "Atta cephalotes, in the lowland forest of Costa Rica",
+                "They don't eat the leaves but feed them to a fungus; small ants ride the leaves to guard the carriers from flies.",
+            )
+            .see("Read about them at McGill University", "https://www.mcgill.ca/oss/article/did-you-know/did-you-know-leafcutter-ants-are-farmers-who-grow-fungi"),
+            Exhibit::place(
+                "La Selva Biological Station, Costa Rica",
+                "Bird tours from about 5:45 a.m., and night tours",
+                "3 km south of Puerto Viejo de Sarapiquí, beside Braulio Carrillo National Park, with rooms and a restaurant.",
+            )
+            .see("Plan a visit with Visit Costa Rica", "https://www.visitcostarica.com/blog/la-selva-biological-station"),
+        ]
+    }
+
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "Leafcutter ants cut leaves and carry the pieces home to grow the fungus they eat. They follow the trail by its scent and lay more as they go.",

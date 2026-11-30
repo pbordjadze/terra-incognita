@@ -64,16 +64,35 @@ made by code (`src/flow.rs`, `src/coast.rs`, `src/stencil.rs`, `src/batik.rs`, `
 
 ## Museum card
 
-- **The real thing:** "Kīlauea's Pu‘u ‘Ō‘ō lava flow advances toward the ocean", USGS Volcano Hazards
-  Program, July 7, 2016, public domain:
-  https://www.usgs.gov/media/images/kilaueas-puu-oo-lava-flow-advances-toward-ocean-0. A pāhoehoe flow on
-  the coastal plain of Kīlauea's south coast: "the new lava appeared more shiny or silvery compared with the
-  older lava beneath it. Molten "toes" of lava breaking out from the leading edges of the flow can be seen
-  in the lower right quadrant of the photo." Host: usgs.gov. Fetched November 30, 2026.
-- **The look:** Harry Everett Smith, *Early Abstractions*, Walker Art Center collection, "1937-1947",
-  "16mm film (color, sound)", accession RB1997.252: https://walkerart.org/collections/artworks/early-abstractions
-  (the reel that holds Nos. 2 and 3; the page gives no description and no stills). Host: walkerart.org, a
-  museum. Fetched November 30, 2026.
+`fn museum` in `src/lib.rs`. Every link fetched November 30, 2026, and resolving (200).
+
+- **Look**: https://www.walkerart.org/collections/artwork/early-abstractions/ — Harry Everett Smith,
+  *Early Abstractions*, Walker Art Center collection, "1937-1947", "16mm film (color, sound)", accession
+  RB1997.252 (the reel that holds Nos. 2 and 3; the page gives no description and no stills). Host:
+  walkerart.org, a museum. The label's line on the batik process is Sitney's retelling of Smith (› The
+  style).
+- **Sound**: https://timeline.carnegiehall.org/stories/caribbean-and-latin-connections-in-jazz — Carnegie
+  Hall's *Timeline of African American Music*, "Caribbean and Latin Connections in Jazz" by Paul Austerlitz:
+  Bauzá introduced Gillespie "to the Afro-Cuban percussionist, singer, and dancer Chano Pozo"; "Pozo also
+  brought Afro-Cuban polyrhythms and Afro-Cuban percussion instruments such as the conga drum to North
+  American music"; "Pozo and Gillespie collaborated in the composition of “Manteca”". Host: Carnegie Hall.
+  The dates are from Wikipedia, "Manteca (song)" (https://en.wikipedia.org/wiki/Manteca_(song)): "first
+  performed by the big band at Carnegie Hall on September 29, 1947"; "The big band recorded the tune on
+  December 22, 1947"; selected for the National Recording Registry in 2004. Not reached: the Discography
+  of American Historical Recordings (adp.library.ucsb.edu, 403 from here) and the Library of Congress's
+  registry pages (403).
+- **Real**: https://www.usgs.gov/media/images/kilaueas-puu-oo-lava-flow-advances-toward-ocean-0 —
+  "Kīlauea's Pu‘u ‘Ō‘ō lava flow advances toward the ocean", USGS, July 7, 2016, public domain: "the new
+  lava appeared more shiny or silvery compared with the older lava beneath it. Molten "toes" of lava
+  breaking out from the leading edges of the flow can be seen in the lower right quadrant of the photo."
+  Host: usgs.gov.
+- **Place**: https://www.nps.gov/havo/learn/nature/lava.htm — Hawaiʻi Volcanoes National Park, "Lava":
+  "Two types of lava flows can be seen in the park, pāhoehoe and ʻa‘ā"; pāhoehoe "may have many flow units
+  known as "toes"". Host: nps.gov. The label's access line is from the park's other pages:
+  https://www.nps.gov/havo/planyourvisit/hours.htm ("open 24 hours a day, 7 days a week, as well as all
+  holidays"), https://www.nps.gov/havo/planyourvisit/fees.htm ("Private Vehicle $30.00") and
+  https://www.nps.gov/havo/planyourvisit/eruption-viewing.htm ("Kīlauea volcano continues to erupt
+  intermittently from Halemaʻumaʻu crater"; "there are many safe, open viewpoints along the caldera rim").
 
 ## The switches
 

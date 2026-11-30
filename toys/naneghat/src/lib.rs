@@ -370,6 +370,36 @@ impl Toy for Naneghat {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Hedgehog in the Fog",
+                "Yuri Norstein, Soyuzmultfilm, Moscow, 1975",
+                "Cutouts on sheets of glass under the camera; the fog is tracing paper, lifted toward the lens until the hedgehog fades.",
+            )
+            .see("Watch it on Soyuzmultfilm's own channel", "https://www.youtube.com/watch?v=HPTkvoQZYlg"),
+            Exhibit::sound(
+                "The ANS synthesizer",
+                "Evgeny Murzin, Moscow, 1937 to 1957",
+                "Sine waves printed on glass discs, played through a score scratched in black mastic: 720 pitches, 72 to the octave.",
+            )
+            .see("Read about it on Wikipedia", "https://en.wikipedia.org/wiki/ANS_synthesizer"),
+            Exhibit::real(
+                "The reverse waterfall",
+                "Naneghat and the Western Ghats, in the monsoon",
+                "A wind of about 75 km/h blowing up a cliff throws the falling water back up as spray.",
+            )
+            .see("Read about it on Wikipedia", "https://en.wikipedia.org/wiki/Reverse_waterfall"),
+            Exhibit::place(
+                "Naneghat, Maharashtra",
+                "In the monsoon, best mid-July to late August",
+                "An ancient stone-laid trail climbs the pass to the plateau, 120 km north of Pune and 165 km east of Mumbai.",
+            )
+            .see("Read about the pass on Wikipedia", "https://en.wikipedia.org/wiki/Naneghat"),
+        ]
+    }
+
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "At Naneghat in the monsoon, the wind off the Arabian Sea runs up the Western Ghats' cliff faster than rain can fall.",

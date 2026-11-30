@@ -144,13 +144,31 @@ squeeze would make it upright). Muybridge's discs showed horses, athletes and da
 
 ## Museum card
 
-Both fetched November 30, 2026, and resolving (200).
+`fn museum` in `src/lib.rs`. Every link fetched November 30, 2026, and resolving (200).
 
-- **Real:** <https://marinelakes.ucmerced.edu/Lakes/OTMigrate.html>: "Migrations by Mastigias", the
-  daily migration of the golden jellyfish across Ongeim'l Tketau toward the sun and their stop at the
-  trees' shadows, with the lake's photographs and maps. Host: the University of California, Merced
-  (Dawson's marine lakes pages).
-- **Look:** <https://muybridgeinkingston.co.uk/highlights/>: the Muybridge Collection's highlights,
-  with the zoopraxiscope itself and its painted glass discs (disc 19's rings of horses, discs 33 and 37)
-  and how Muybridge elongated the figures to undo the projector's squeeze. Host: Kingston Museum (the
-  Royal Borough of Kingston upon Thames), which holds Muybridge's own zoopraxiscope and discs.
+- **Look**: <https://muybridgeinkingston.co.uk/highlights/> — Kingston Museum's Muybridge Collection:
+  "Kingston Museum houses the only known original Zoopraxiscope ... along with 69 surviving discs";
+  first shown "on 4 May 1880 at the San Francisco Art Association"; "To compensate for this distortion,
+  Muybridge elongated his images and traced them onto the disc"; "The early discs, produced around 1880,
+  had a diameter of 16 inches, with the silhouettes of the images painted in black." Host: Kingston Museum
+  (the Royal Borough of Kingston upon Thames).
+- **Sound**: <https://collection.sciencemuseumgroup.org.uk/objects/co5909> — Science Museum Group,
+  "Symphonion twin-disc musical box with key and winding handle", 1889, Leipzig, object 1970-295: "The
+  Symphonion Company started business in 1885 and produced the first disc-playing musical box. Its founders
+  were Oscar Paul Lochmann and two partners". Host: the Science Museum Group. (Also fetched: the V&A's
+  upright Symphonion, style 192, https://collections.vam.ac.uk/item/O297194/symphonion-disc-music-box-style-music-box-symphonion,
+  "founded in 1885 and became the world’s largest commercial producer of disc-playing music boxes"; no
+  image online.) The comb and pins in the label's line are from Wikipedia (› The sound).
+- **Real**: <https://marinelakes.ucmerced.edu/Lakes/OTMigrate.html> — "Migrations by Mastigias": "with the
+  sky brightening in the east, the jellyfish turn and swim diligently toward the rising sun", then "they
+  are stopped, not by the edge of the lake, but by the shadows cast by overhanging" trees. Host: the
+  University of California, Merced (Dawson's marine lakes pages).
+- **Place**: <https://kororstategov.com/tourist.html> — Koror State Government, "Information for
+  Tourists": "Jellyfish Lake is the only marine lake open to visitors. It is a 45 minute boat ride from
+  downtown Koror, and is found on the island of Mecherchar"; below the pink layer "there is no light and no
+  oxygen"; "For this reason, there is no SCUBA diving allowed in Jellyfish Lake". Host: the state's
+  government. The permit and its price are from the Palau Visitors Authority's official site,
+  https://pristineparadisepalau.com/knowledge-base/visiting-jellyfish-lake-in-palau/ ("Join a licensed Rock
+  Islands tour"; "Jellyfish Lake Permit Access to Jellyfish Lake and other designated Rock Islands tourist
+  areas $100 USD"). UNESCO's Rock Islands Southern Lagoon page (whc.unesco.org/en/list/1386) refused the
+  fetch (403).

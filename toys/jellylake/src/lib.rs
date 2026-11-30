@@ -417,6 +417,36 @@ impl Toy for JellyfishLake {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "The zoopraxiscope's discs",
+                "Eadweard Muybridge, San Francisco, 1880",
+                "Figures stretched long and painted as black silhouettes round a 16-inch glass disc, spun in a projector to move on a screen.",
+            )
+            .see("See the zoopraxiscope at Kingston Museum", "https://muybridgeinkingston.co.uk/highlights/"),
+            Exhibit::sound(
+                "The Symphonion",
+                "The Symphonion company, Leipzig, 1885",
+                "The first disc-playing musical box: a turning steel disc plucks the tuned teeth of a steel comb.",
+            )
+            .see("See one at the Science Museum Group", "https://collection.sciencemuseumgroup.org.uk/objects/co5909"),
+            Exhibit::real(
+                "The golden jellyfish's migration",
+                "Mastigias in Ongeim'l Tketau, Palau, studied by Dawson and Hamner",
+                "At dawn the medusae swim east toward the rising sun, and stop at the shadows of the trees on the shore.",
+            )
+            .see("Read about it at UC Merced", "https://marinelakes.ucmerced.edu/Lakes/OTMigrate.html"),
+            Exhibit::place(
+                "Jellyfish Lake, Mecherchar, Palau",
+                "A 45-minute boat ride from Koror, on a tour",
+                "A Koror State permit ($100) is needed; snorkel only, no scuba, for the deep water has no oxygen.",
+            )
+            .see("Plan a visit with Koror State", "https://kororstategov.com/tourist.html"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Golden jellyfish in Palau's Jellyfish Lake carry algae that need sunlight, so each day they follow the sun across.",

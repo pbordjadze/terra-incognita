@@ -434,6 +434,36 @@ impl Toy for Pahoehoe {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Early Abstractions",
+                "Harry Smith, 16mm film, 1937 to 1947",
+                "Nos. 2 and 3 were batiked on the film itself: dots masked the strip, colour was sprayed over, Vaseline sealed it, and the dots came off.",
+            )
+            .see("See it at the Walker Art Center", "https://www.walkerart.org/collections/artwork/early-abstractions/"),
+            Exhibit::sound(
+                "Manteca",
+                "Dizzy Gillespie's big band with Chano Pozo, New York, 1947",
+                "Pozo brought the Cuban conga drum into bebop; the tune was premiered at Carnegie Hall and recorded that December.",
+            )
+            .see("Read about it at Carnegie Hall", "https://timeline.carnegiehall.org/stories/caribbean-and-latin-connections-in-jazz"),
+            Exhibit::real(
+                "Pāhoehoe toes",
+                "U.S. Geological Survey, Kīlauea's coastal plain, July 2016",
+                "Molten toes break out of the flow's leading edge, the new lava shiny and silvery over the old.",
+            )
+            .see("See the photograph at the USGS", "https://www.usgs.gov/media/images/kilaueas-puu-oo-lava-flow-advances-toward-ocean-0"),
+            Exhibit::place(
+                "Hawaiʻi Volcanoes National Park",
+                "Open day and night, all year; $30 a car",
+                "Pāhoehoe and ʻaʻā flows can both be seen in the park; Kīlauea now erupts within Halemaʻumaʻu crater, seen from the rim.",
+            )
+            .see("Plan a visit at the National Park Service", "https://www.nps.gov/havo/learn/nature/lava.htm"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Pāhoehoe lava moves in toes: a glowing bud pushes out, and its skin chills from yellow to black (in about 90 s on a real toe; here eight times faster).",

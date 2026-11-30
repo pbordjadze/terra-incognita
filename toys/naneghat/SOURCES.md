@@ -148,26 +148,31 @@ How it is built here (src/glass.rs, src/stand.rs, src/cuts.rs, src/weather.rs):
 
 ## Museum card
 
-Links fetched on November 30, 2026 (all resolved), for `fn museum` once the kit has it:
+`fn museum` in `src/lib.rs`. Every link fetched November 30, 2026, and resolving.
 
-- **Real**: https://en.wikipedia.org/wiki/Naneghat — Wikipedia (Wikimedia), *Naneghat*: the pass in the
-  Western Ghats between the Konkan coast and Junnar, 750 m; it does not mention the reverse waterfall.
-  Another, a photograph: https://commons.wikimedia.org/wiki/File:Naneghat_in_monsoon_(Pratik_Butte_Patil).jpg
-  — Wikimedia Commons, "Naneghat (During Monsoon)", by Pratikbuttepatil52, own work, CC BY-SA 4.0 (the page
-  does not say whether it shows the scarp or the fall). No museum, university or government page on the
-  reverse waterfall was found; the pages that describe it are travel magazines (listed under Pages).
-- **Look**: https://en.wikipedia.org/wiki/Hedgehog_in_the_Fog — Wikipedia (Wikimedia), *Hedgehog in the
-  Fog*: Yuri Norstein, Soyuzmultfilm, 1975; the fog made by "slowly lifting it up toward the camera
-  frame-by-frame until everything behind it became blurry and white". A place to watch it from the rights
-  holder was not confirmed: Kultura.RF's page (https://www.culture.ru/movies/643/ezhik-v-tumane) did not
-  answer from here (HTTP 503), and the YouTube uploads found (e.g. the channel "Мультики студии
-  Союзмультфильм", https://www.youtube.com/watch?v=_Rugwd8ZNHY) do not show that they are the studio's own.
-  An academic page on the fog's making, if a non-encyclopedia host is preferred: Lécole Solnychkine,
-  « Voir le brouillard de l'intérieur », *Slovo* 48/49 (https://slovo.episciences.org/5232/pdf, fetched;
-  an Episciences journal).
-- **Sound** (if one is asked): https://en.wikipedia.org/wiki/ANS_synthesizer — Wikipedia (Wikimedia), *ANS
-  synthesizer*: Evgeny Murzin, 1937–1957; "This yields a resolution of 1/72 octave (16.67 cents)"; the one
-  surviving instrument is "now located in the Glinka State Central Museum of Musical Culture" in Moscow.
+- **Look**: https://www.youtube.com/watch?v=HPTkvoQZYlg — "Ёжик в Тумане 💎 Золотая коллекция
+  Союзмультфильм HD", on the channel "Союзмультфильм" (https://www.youtube.com/@Soyuzmultfilm). That it is
+  the studio's own: the studio's site, https://souzmult.ru/ ("Союзмультфильм | Мультфильмы, новые серии,
+  игры и новости"), links to that channel (checked through YouTube's oEmbed, which gives the video's title
+  and its author's URL). Not the "Мультики студии Союзмультфильм" channel (@ClassicCartoonsMedia) listed
+  before, which the studio's site does not link. The label's line on the fog is Animation Obsessive's
+  (› The style).
+- **Sound**: https://en.wikipedia.org/wiki/ANS_synthesizer — Wikipedia, *ANS synthesizer*: Evgeny Murzin,
+  1937–1957; "This yields a resolution of 1/72 octave (16.67 cents)"; the one instrument is "now located in
+  the Glinka State Central Museum of Musical Culture". Wikipedia, because nothing better answered: the
+  Glinka museum's site (glinka.museum) and muzelectron.ru did not connect from here (the proxy's tunnel
+  failed, 502), and no university page on the ANS was found.
+- **Real**: https://en.wikipedia.org/wiki/Reverse_waterfall — Wikipedia, *Reverse waterfall*: "water is
+  blown upward due to strong wind in waterfalls"; "Strong blowing of wind above about 75 km/h can cause
+  such phenomena"; India: "A waterfall at Naneghat in Malshej Ghat Road near Mumbai". No museum,
+  university or government page on the phenomenon was found; the others are news and travel pages.
+- **Place**: https://en.wikipedia.org/wiki/Naneghat — Wikipedia, *Naneghat*: "about 120 kilometres
+  (75 mi) north of Pune and about 165 kilometres (103 mi) east from Mumbai"; "an ancient stone laid hiking
+  trail to the Nanaghat plateau"; its cave "management is listed under the Archaeological Survey of India".
+  The season is StayVista's "Mid-July to late August" (› The phenomenon). Not reached: UNESCO's Western
+  Ghats page (whc.unesco.org/en/list/1342, 403); Maharashtra Tourism (maharashtratourism.gov.in) has a
+  Malshej Ghat page ("seasonal waterfalls, which come alive during the monsoon season (June to
+  September)") but nothing on Naneghat.
 
 ## Pages
 
