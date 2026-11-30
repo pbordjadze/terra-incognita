@@ -405,7 +405,7 @@ impl Land {
         }
         let ease = &mut self.ease[y * w..][..w];
         for_bits(m, |x| {
-            ease[x] = FLOW * (row[x] / RUNS).min(1.0).powf(5.0 / 3.0);
+            ease[x] = FLOW * five_thirds((row[x] / RUNS).min(1.0));
         });
         m
     }
@@ -423,6 +423,19 @@ impl Land {
 }
 /// A fingerprint of the water after 300 runs, for proving a change to the flow keeps it bit for bit:
 /// `cargo test --release -p delta flow_fingerprint -- --ignored --nocapture`, before and after.
+/// `d` to the 5/3 (Manning's depth law). In a browser libm's `powf` is a slow software routine, most of
+/// Delta's frame there; `d` times its cube root squared is the same number to a few units in the last
+/// place, and the web already rounds `powf` its own way, as each phone's libm does.
+#[cfg(not(target_arch = "wasm32"))]
+fn five_thirds(d: f32) -> f32 {
+    d.powf(5.0 / 3.0)
+}
+#[cfg(target_arch = "wasm32")]
+fn five_thirds(d: f32) -> f32 {
+    let c = d.cbrt();
+    d * c * c
+}
+
 #[cfg(test)]
 mod fingerprint {
     use super::*;
