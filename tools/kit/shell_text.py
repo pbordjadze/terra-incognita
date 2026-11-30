@@ -161,8 +161,11 @@ def sheet(img, text, k, top=False, switch_text=None, more=None, doors=None, tabs
         y += more_h
     y = sheet_museum(d, x0, w, y, doors, tabs, k)
     y += 6 if rows and sws and not links else 0
+    # (past the sheet's height the words scroll, as the frames' do: the rows that don't fit are not drawn)
     for t, f, a, before, lh in rows:
         y += before
+        if y + lh > y0 + h - PAD[0] + 0.5:
+            break
         d.text(((x0 + PAD[1]) * k, (y + lh * 0.12) * k), t, font=f, fill=(255, 255, 255, round(255 * a)))
         y += lh
 
