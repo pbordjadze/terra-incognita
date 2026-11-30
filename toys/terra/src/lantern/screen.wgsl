@@ -71,10 +71,10 @@ const LIME = vec3f(1.0, 0.86, 0.66);
     s /= f32(taps);
     // the condenser's field: brightest at the middle, falling off toward its rim, and the rim itself
     // soft (the circle of light the lantern throws), a faint coloured fringe at it
-    let fall = 1.0 - 0.30 * r * r;
-    let rim = 1.0 - smoothstep(0.965, 1.0, r);
+    let fall = 1.0 - 0.55 * r * r;
+    let rim = 1.0 - smoothstep(0.88, 1.0, r);
     let fringe = vec3f(smoothstep(1.02, 0.975, r), smoothstep(1.0, 0.97, r), smoothstep(0.985, 0.955, r));
-    var field = LIME * fall * mix(vec3f(rim), fringe, 0.6);
+    var field = LIME * fall * mix(vec3f(rim), fringe * rim, 0.25);
     // the flame: a limelight burns steadily, its hiss constant, the lime's spot creeping as it pits
     let tt = L.a.x;
     let fl = L.a.y * (0.012 * (vn(vec2f(tt * 9.0, 0.3)) - 0.5) + 0.02 * (vn(vec2f(tt * 0.7, 4.1)) - 0.5));

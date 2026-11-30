@@ -601,7 +601,8 @@ impl Toy for Terra {
                 s.words[3] - s.words[1],
             ],
             alpha: (1.0 - ease(g / 0.25)) * ease((rise - 0.5) / 0.5),
-            dark: true,
+            // (on the lantern slide's black mask, light words)
+            dark: !self.life.pricked,
             lines: vec![d.name.into(), d.place.into(), d.line.into()],
         })
     }

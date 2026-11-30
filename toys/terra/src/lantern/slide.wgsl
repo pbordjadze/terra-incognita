@@ -157,7 +157,7 @@ fn streaks(p: vec2f, dir: vec2f, len: f32, wid: f32) -> f32 {
     let black_streak = streaks(ps, normalize(vec2f(1.0, 0.35)), 120.0, 7.0) * 0.6 + vnoise(ps / 90.0) * 0.4;
     // (the lamp black is laid thin enough that the limelight glows through it a deep umber: the
     // projected disc of light shows round the Earth, as a lantern's does in a dark hall)
-    var ground = vec3f(0.024, 0.017, 0.012) * (0.7 + 0.6 * black_streak);
+    var ground = vec3f(0.0125, 0.0105, 0.0090) * (0.7 + 0.6 * black_streak);
     // the stars, pricked through the black with needles of different sizes (Fell): a few large, many
     // fine, fixed to the glass; a needle's hole lets the lamp straight through
     for (var lvl = 0; lvl < 2; lvl++) {

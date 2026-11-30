@@ -75,8 +75,8 @@ fn rbox(p: vec2<f32>, b: vec4<f32>, r: f32) -> f32 {
   wood *= 0.85 + 0.3 * (1.0 - smoothstep(0.0, 0.5, (p.y - u.card.y) / max(u.card.w - u.card.y, 1.0)));
   let chamfer = exp(-max(dp, 0.0) / (1.6 * k)) * (1.0 - in_pic);
   wood += vec3<f32>(0.30, 0.18, 0.10) * chamfer * 0.6;
-  // the label: laid paper, a little foxed at its edge
-  let paperc = vec3<f32>(0.955, 0.925, 0.855) * (0.97 + 0.03 * fleck) - vec3<f32>(0.0, 0.03, 0.08) * exp(dl / (5.0 * k));
+  // the label: the black paper mask a slide's glass is bound in, its words the frame's own (light on it)
+  let paperc = vec3<f32>(0.035, 0.030, 0.027) * (0.9 + 0.2 * fleck) + vec3<f32>(0.05, 0.04, 0.03) * exp(-abs(dl) / (1.2 * k));
   let ink = mix(wood, paperc, in_label);
   let col = mix(ink, toy, in_pic);
   let a = in_card * mix(paper, 1.0, in_pic);
