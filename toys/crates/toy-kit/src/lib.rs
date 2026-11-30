@@ -181,6 +181,9 @@ pub struct Ctx {
     /// The frame draws the chrome in its platform's own controls (`chrome::In::Frame`): the kit draws no
     /// mark, and a host draws none of its own (Terra's Earth mark: the frame's back button is it).
     pub native_chrome: bool,
+    /// The reader's text size against the platform's default (`chrome::In::Text`), 1 to 1.7: words a toy
+    /// places for the frame to set (`Toy::label`) need this much more room.
+    pub text_scale: f64,
     haptics: Vec<Haptic>,
     show_info: bool,
     hide_info: bool,
@@ -198,6 +201,7 @@ impl Ctx {
             reduce_motion: false,
             sensors: Sensors::default(),
             native_chrome: false,
+            text_scale: 1.0,
             haptics: Vec::new(),
             show_info: false,
             hide_info: false,
@@ -367,6 +371,11 @@ pub trait Toy: 'static {
     /// playback category: heard with the silent switch on, other apps' audio paused. False (the default):
     /// the ambient category, which the silent switch silences and other apps' audio plays over.
     fn plays_music(&self) -> bool {
+        false
+    }
+    /// Whether the picture under the top of the screen is light (paper, snow, frost), so a frame that shows the
+    /// system's bar there (Android's status bar) gives it dark icons. False (the default): light icons, for a dark toy.
+    fn light_top(&self, _ctx: &Ctx) -> bool {
         false
     }
     /// One quiet line the shell sets at the top in the system's text (VoiceOver reads it): Screw's

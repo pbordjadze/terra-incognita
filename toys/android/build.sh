@@ -28,9 +28,8 @@ for abi in $ABIS; do TARGETS+=(-t "$abi"); done
 echo "== data and icon"
 rm -rf "$APP/assets/data"
 python3 "$ROOT/tools/toys/assets.py" terra "$APP/assets/data"
-# the 1024 px icon as it is, once (density-free): Android scales it for the launcher
-mkdir -p "$APP/res/drawable-nodpi"
-cp "$ROOT/toys/terra/icon.png" "$APP/res/drawable-nodpi/ic_launcher.png"
+# the icon as an adaptive one (sky behind, the flock in the safe zone) with its themed layer
+python3 "$ROOT/tools/toys/android_icon.py" "$ROOT/toys/terra/icon.png" "$APP/res"
 echo "== gradle"
 cd "$ROOT/toys/android"
 ./gradlew -q --no-daemon -PterraBuild="$BUILD" assembleRelease

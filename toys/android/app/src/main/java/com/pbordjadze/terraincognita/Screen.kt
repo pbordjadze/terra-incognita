@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -59,8 +61,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+
+/** The largest font scale the toy's own words take: the kit gives them room up to this (toy-kit's `chrome::In::Text`). */
+const val LARGEST_WORDS = 1.7f
 
 /** The mark's amber, the same as the iPhone's dot: a rule is switched off. */
 val Amber = Color(0xFFFFB833)
@@ -108,7 +114,11 @@ fun Screen(view: TerraView, chrome: Chrome?, reader: Boolean) {
 
 @Composable
 private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
-    c.label?.let { Words(it) }
+    c.label?.let {
+        // (capped as the kit was told, so the words fit the room it gave them)
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(LARGEST_WORDS))) { Words(it) }
+    }
     if (reader) for ((i, b) in c.buttons.withIndex()) {
         Box(
             Modifier

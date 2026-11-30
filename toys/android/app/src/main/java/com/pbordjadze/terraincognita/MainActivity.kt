@@ -18,10 +18,12 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
 
 class MainActivity : ComponentActivity() {
     private var chrome by mutableStateOf<Chrome?>(null)
@@ -38,6 +40,11 @@ class MainActivity : ComponentActivity() {
         getSystemService(AccessibilityManager::class.java)?.addTouchExplorationStateChangeListener(readerListener)
         setContent {
             TerraTheme {
+                // the bars' icons as dark as the picture under them is light (the Earth's paper), else light
+                val lightTop = chrome?.lightTop == true
+                LaunchedEffect(lightTop) {
+                    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = lightTop
+                }
                 Screen(view, chrome, reader)
             }
         }

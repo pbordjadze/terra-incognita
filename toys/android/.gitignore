@@ -2,6 +2,7 @@
 app/src/main/jniLibs/
 app/src/main/assets/
 app/src/main/res/drawable-nodpi/
+app/src/main/res/mipmap-anydpi-v26/
 .gradle/
 app/build/
 build/

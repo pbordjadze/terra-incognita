@@ -16,6 +16,8 @@ data class Chrome(
     val back: String?,
     val music: Boolean,
     val senses: Senses,
+    /** The picture under the status bar is light: dark icons there. */
+    val lightTop: Boolean,
 ) {
     data class About(val name: String, val place: String, val line: String)
 
@@ -69,6 +71,7 @@ data class Chrome(
                 back = o.text("back"),
                 music = o.getBoolean("music"),
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
+                lightTop = o.optBoolean("light_top", false),
             )
         }
 
@@ -103,6 +106,7 @@ object Say {
     fun press(i: Int) = """{"press":{"i":$i,"t":${now()}}}"""
     fun switch(i: Int, on: Boolean) = """{"switch":{"i":$i,"on":$on}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
+    fun text(scale: Float) = """{"text":{"scale":$scale}}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""
     const val CLOSE = "\"close\""

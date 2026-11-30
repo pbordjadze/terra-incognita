@@ -42,6 +42,9 @@ pub struct Chrome {
     pub music: bool,
     /// The senses the toy reads now (`Toy::senses`): the frame keeps the rest off, for the battery.
     pub senses: Senses,
+    /// The picture under the top of the screen is light (`Toy::light_top`): the system's bar, where a frame shows
+    /// it, takes dark icons.
+    pub light_top: bool,
 }
 
 /// What is on screen, in words (`Toy::about`).
@@ -204,6 +207,9 @@ pub enum In {
     /// The way back (`Chrome::back`): the frame's back button or the system's back gesture. With the sheet or
     /// the demo showing, it closes that instead.
     Back { t: f64 },
+    /// The reader's text size against the platform's default (the frame's own measure, capped where its words
+    /// are capped): the room a toy gives words the frame sets (`Ctx::text_scale`).
+    Text { scale: f64 },
     /// A screen reader is running (or stopped): only then does the chrome carry `buttons`, which move every
     /// frame as Terra's lights do.
     Reader { on: bool },
@@ -242,6 +248,14 @@ impl<T: Toy> Host<T> {
         } else {
             self.info.origins().map(|r| page(Page::Origins, r))
         };
+        let label = self.toy.label(&self.ctx);
+        // the demo's line gives way to words the toy has put up (Terra's demo raises a card: its name and place
+        // stand where the line would, and the line has done its work)
+        let caption = self
+            .info
+            .line()
+            .filter(|_| label.as_ref().is_none_or(|l| l.alpha < 0.05))
+            .map(str::to_string);
         Chrome {
             about: self.toy.about(&self.ctx),
             mark: Mark {
@@ -252,8 +266,8 @@ impl<T: Toy> Host<T> {
                     .flatten(),
             },
             sheet,
-            caption: self.info.line().map(str::to_string),
-            label: self.toy.label(&self.ctx),
+            caption,
+            label,
             title: self.toy.title(),
             buttons: if self.reader {
                 self.toy
@@ -267,6 +281,7 @@ impl<T: Toy> Host<T> {
             back: self.toy.back(&self.ctx),
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
+            light_top: self.toy.light_top(&self.ctx),
         }
     }
 
@@ -307,6 +322,13 @@ impl<T: Toy> Host<T> {
                     self.toy.go_back(&mut self.ctx, t);
                 }
             }
+            In::Text { scale } => {
+                let scale = if scale.is_finite() { scale.clamp(1.0, 1.7) } else { 1.0 };
+                if scale != self.ctx.text_scale {
+                    self.ctx.text_scale = scale;
+                    self.toy.settings(&mut self.ctx);
+                }
+            }
             In::Reader { on } => self.reader = on,
         }
     }
@@ -345,6 +367,7 @@ mod tests {
             In::Switch { i: 1, on: false }
         );
         assert_eq!(e(r#"{"back": {"t": 2.5}}"#), In::Back { t: 2.5 });
+        assert_eq!(e(r#"{"text": {"scale": 1.4}}"#), In::Text { scale: 1.4 });
     }
 
     #[test]

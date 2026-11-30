@@ -64,6 +64,10 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _: UITraitCollection) in
             if let shell = self.shell { toy_set_night(shell, self.traitCollection.userInterfaceStyle == .dark) }
         }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in
+            self.tellTextSize()
+        }
+        label.maximumContentSizeCategory = ToyView.largestWords
         caption.font = UIFont.preferredFont(forTextStyle: .callout)
         caption.adjustsFontForContentSizeCategory = true
         caption.numberOfLines = 2
@@ -121,6 +125,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         guard let shell else { NSLog("toy: the library did not start"); return }
         // the mark and the way back are this frame's own controls: the kit draws neither
         tell(["frame": ["native_chrome": true]])
+        tellTextSize()
         toy_set_reduce_motion(shell, UIAccessibility.isReduceMotionEnabled)
         toy_set_night(shell, traitCollection.userInterfaceStyle == .dark)
         let store = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("toy.json").path
@@ -302,6 +307,19 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         if senses != c.senses { startMotion() }
     }
 
+    /// The largest text the toy's own words take (Accessibility Medium: the kit gives them room up to 1.7 times).
+    static let largestWords = UIContentSizeCategory.accessibilityMedium
+
+    /// The reader's text size against the default, as the toy's words will be set (capped as they are), so the
+    /// kit gives them room (Terra's card grows).
+    func tellTextSize() {
+        let category = min(traitCollection.preferredContentSizeCategory, ToyView.largestWords)
+        let traits = UITraitCollection(preferredContentSizeCategory: category)
+        let scale = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 15, compatibleWith: traits) / 15
+        tell(["text": ["scale": Double(scale)]])
+        labelNow = nil
+    }
+
     /// The toy's own words (its box in points, alpha and ink; a heading, a quieter line, plain lines), or none.
     func showLabel(_ l: Chrome.Label?) {
         guard l != labelNow else { return }
@@ -314,8 +332,11 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         if !sameWords {
             let ink = l.dark ? UIColor(white: 0.11, alpha: 1) : UIColor.white
-            let fonts = [UIFont.preferredFont(forTextStyle: .title3).withWeight(.semibold),
-                         UIFont.preferredFont(forTextStyle: .subheadline), UIFont.preferredFont(forTextStyle: .subheadline)]
+            // (capped as tellTextSize told the kit, so the words fit the room it gave them)
+            let traits = UITraitCollection(preferredContentSizeCategory: min(traitCollection.preferredContentSizeCategory, ToyView.largestWords))
+            let fonts = [UIFont.preferredFont(forTextStyle: .title3, compatibleWith: traits).withWeight(.semibold),
+                         UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits),
+                         UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)]
             let alphas: [CGFloat] = [1, 0.6, 0.85]
             let s = NSMutableAttributedString()
             for (i, line) in l.lines.enumerated() {

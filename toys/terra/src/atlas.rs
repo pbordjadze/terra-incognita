@@ -18,7 +18,7 @@ impl Terra {
         let pts = ctx.points();
         // the card's own fingers: a tap opens it, a swipe down puts it away; the Earth never feels them
         let up = self.card.is_some_and(|c| c.gone.is_none());
-        if e.phase == Phase::Down && up && self.downs.is_empty() && card::on_card(pts, [e.x, e.y]) {
+        if e.phase == Phase::Down && up && self.downs.is_empty() && card::on_card(pts, self.text, [e.x, e.y]) {
             self.card_finger = Some((e.id, [e.x, e.y], e.t));
             return;
         }
@@ -148,7 +148,7 @@ impl Terra {
     /// Turns the Earth so light `i` sits in the open part of the screen above the card, at the zoom it is at.
     fn bring_above_card(&mut self, ctx: &Ctx, i: usize, t: f64) {
         let pts = ctx.points();
-        let top = card::shape(pts).card[1];
+        let top = card::shape(pts, self.text).card[1];
         let (p, _) = self.life.spot(&self.globe, i);
         let want_y = (top * 0.55).max(80.0);
         // already well placed (in the open, and facing the reader rather than at the Earth's rim): leave it be

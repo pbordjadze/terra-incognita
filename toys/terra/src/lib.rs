@@ -122,6 +122,8 @@ pub struct Terra {
     /// A finger on the Earth mark.
     earth_finger: Option<u64>,
     reduce_motion: bool,
+    /// The reader's text size against the default (`Ctx::text_scale`): the card's words take more room.
+    text: f64,
     /// A passage played by itself (`TERRA_PASSAGE=<toy id>`, set by the Simulator's check: sim.env):
     /// that toy's card a few seconds after launch, in, and out again; with the first frame's time.
     auto: Option<(usize, f64, u8)>,
@@ -257,6 +259,7 @@ impl Terra {
         }
         let l = card::lay(
             ctx.points(),
+            self.text,
             ctx.ppp,
             card::focus(self.life.doors[self.door].id),
             rise,
@@ -331,7 +334,7 @@ impl Terra {
     fn button_list(&self, ctx: &Ctx) -> Vec<(String, [f64; 2], Option<usize>)> {
         let mut out = Vec::new();
         if self.card.is_some_and(|c| c.gone.is_none()) {
-            let s = card::shape(ctx.points()).pic;
+            let s = card::shape(ctx.points(), self.text).pic;
             let mid = [(s[0] + s[2]) / 2.0, (s[1] + s[3]) / 2.0];
             let d = &self.life.doors[self.door];
             out.push((format!("Open {}", d.name), mid, None));
@@ -394,6 +397,7 @@ impl Toy for Terra {
             inside_fingers: Default::default(),
             pinch: None,
             reduce_motion: ctx.reduce_motion,
+            text: ctx.text_scale,
             auto: std::env::var("TERRA_PASSAGE")
                 .ok()
                 .and_then(|id| rooms::life_index(&id))
@@ -518,6 +522,7 @@ impl Toy for Terra {
 
     fn settings(&mut self, ctx: &mut Ctx) {
         self.reduce_motion = ctx.reduce_motion;
+        self.text = ctx.text_scale;
         self.globe.hand.reduce_motion = ctx.reduce_motion;
         if let Some(r) = self.room.as_mut() {
             r.settings(ctx.night, ctx.reduce_motion);
@@ -562,7 +567,7 @@ impl Toy for Terra {
             .life
             .shown(&self.globe)
             .into_iter()
-            .filter(|s| s.facing > 0.35 && !(up && card::on_card(pts, s.at)))
+            .filter(|s| s.facing > 0.35 && !(up && card::on_card(pts, self.text, s.at)))
             .flat_map(|s| {
                 s.doors
                     .iter()
@@ -571,7 +576,7 @@ impl Toy for Terra {
             })
             .collect();
         if up {
-            let p = card::shape(pts).pic;
+            let p = card::shape(pts, self.text).pic;
             a.push(("card".into(), [(p[0] + p[2]) / 2.0, (p[1] + p[3]) / 2.0]));
         }
         a
@@ -604,7 +609,7 @@ impl Toy for Terra {
         }
         self.card?;
         let (g, rise) = self.growth();
-        let s = card::shape(ctx.points());
+        let s = card::shape(ctx.points(), self.text);
         let dy = (1.0 - ease(rise)) * (ctx.points()[1] - s.card[1] + 24.0);
         let d = &self.life.doors[self.door];
         Some(Label {
@@ -699,6 +704,11 @@ impl Toy for Terra {
         self.inside()
             .then(|| self.room.as_ref().and_then(|r| r.style()))
             .flatten()
+    }
+
+    fn light_top(&self, _ctx: &Ctx) -> bool {
+        // the Earth's paper (and a card over it); a toy is dark under the top more often than not
+        !matches!(self.state, State::Inside)
     }
 
     fn title(&self) -> Option<String> {
