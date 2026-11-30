@@ -23,6 +23,8 @@ fn main() {
     let dt = 1.0 / 30.0;
     let t0 = std::time::Instant::now();
     let mut worst = (0.0f64, 0.0f32);
+    // the frames while the convection runs (season 9 to 36 s), timed apart from the rest
+    let mut running = Vec::new();
     for f in 0..(80 * 30) {
         let t1 = std::time::Instant::now();
         s.step(dt);
@@ -32,6 +34,9 @@ fn main() {
         let ms = t1.elapsed().as_secs_f64() * 1000.0;
         if ms > worst.0 {
             worst = (ms, s.season);
+        }
+        if (9.0..36.0).contains(&s.season) {
+            running.push(ms);
         }
         if f % 150 == 0 {
             s.texels(&mut tex);
@@ -60,6 +65,17 @@ fn main() {
         }
     }
     println!("worst {:.1} ms at season {:.1}", worst.0, worst.1);
+    running.sort_by(f64::total_cmp);
+    if !running.is_empty() {
+        let at = |q: f64| running[((running.len() - 1) as f64 * q) as usize];
+        println!(
+            "while convecting ({} frames): median {:.2} ms, 90% {:.2} ms, 99% {:.2} ms",
+            running.len(),
+            at(0.5),
+            at(0.9),
+            at(0.99)
+        );
+    }
     println!(
         "{:.1} ms a frame",
         t0.elapsed().as_secs_f64() * 1000.0 / 2400.0

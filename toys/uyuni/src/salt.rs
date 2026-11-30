@@ -23,7 +23,7 @@ pub const M: usize = 256;
 /// A sheet's half-width, and so a ridge's (metres).
 const SHEET_M: f32 = 0.1;
 /// The sheets are found again over this many frames.
-const SHEET_SLICES: usize = 8;
+const SHEET_SLICES: usize = 16;
 /// The tallest ridge (metres) and the deepest the rain lies (metres).
 pub const RIDGE_M: f32 = 0.045;
 pub const FLOOD_M: f32 = 0.03;
@@ -348,7 +348,7 @@ impl Salt {
         // once the ridges are growing they hold the sinking sheets where they are (Lasser et al. suggest the
         // crust pins the convection under it), so the field is left as it stands
         let steps = if (RAIN_END..PINNED).contains(&s) {
-            2
+            1
         } else {
             0
         };

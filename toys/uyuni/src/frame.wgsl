@@ -48,8 +48,8 @@ fn ripples(p: vec2<f32>, fd: f32, fl: f32, ed: vec2<f32>) -> vec2<f32> {
   let el = vec2(-ed.y, ed.x);
   var g = vec2(0.0);
   // the wind's waves: a Fourier synthesis, as the paper made its "wavy or bumpy" patterns, gusting in patches
-  let drift = p - u.wind.xy * u.wind.z * t;
-  let gust = u.water.w * smoothstep(0.25, 0.85, noise2(drift / 7.0) * 0.7 + noise2(drift / 2.3) * 0.3);
+  let drift = p - u.wind.xy;
+  let gust = u.water.w * smoothstep(0.25, 0.85, noise2(drift / 6.9) * 0.7 + noise2(drift / 2.3) * 0.3);
   if (gust > 0.002) {
     for (var i = 0; i < 16; i++) {
       let w = u.waves[i];
