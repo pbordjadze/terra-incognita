@@ -164,6 +164,8 @@ pub struct Stage {
     /// a gust (a shake of the phone): 1 at once, dying away
     pub gust: f32,
     evenings: u32,
+    /// mist steps left of the moment before the curtain opens (`warm`)
+    opening: u32,
 }
 
 /// The evening: the sun sinks from 7° to just under the horizon in this long (s), then the stage is
@@ -172,7 +174,8 @@ pub const EVENING_S: f32 = 170.0;
 pub const DARK_S: f32 = 6.0;
 
 impl Stage {
-    pub fn new() -> Stage {
+    /// A stage before its first bank has begun to climb (warm it, `warm`, before showing it).
+    pub fn cold() -> Stage {
         let bank = Bank::nth(0, true);
         let mut s = Stage {
             t: 0.0,
@@ -203,14 +206,31 @@ impl Stage {
             level: 0.0,
             gust: 0.0,
             evenings: 0,
+            opening: 100,
         };
         s.glory = Chariot::new(crate::glory_table::R0_UM / bank.radius, 0.5, 0.6);
-        // the bank has been climbing a moment as the curtain opens
-        for _ in 0..100 {
-            s.mist.step(1.0 / 20.0, s.bank.level(), s.bank.top, 0.25);
-            s.bank.age += 1.0 / 20.0;
-        }
         s
+    }
+
+    /// A stage as the curtain opens, its first bank already climbing a moment (`warm` run through).
+    pub fn new() -> Stage {
+        let mut s = Stage::cold();
+        while !s.warm() {}
+        s
+    }
+
+    /// A slice of the moment the bank has been climbing before the curtain opens; true once it is done.
+    pub fn warm(&mut self) -> bool {
+        for _ in 0..10 {
+            if self.opening == 0 {
+                return true;
+            }
+            self.mist
+                .step(1.0 / 20.0, self.bank.level(), self.bank.top, 0.25);
+            self.bank.age += 1.0 / 20.0;
+            self.opening -= 1;
+        }
+        self.opening == 0
     }
 
     fn sun_height(&self) -> f32 {

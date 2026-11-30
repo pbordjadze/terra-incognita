@@ -155,7 +155,7 @@ impl Toy for Brocken {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let painting = slides::jobs().into_iter().map(|(r, k)| (r, k, 0)).collect();
         Ok(Brocken {
-            stage: Stage::new(),
+            stage: Stage::cold(),
             lanterns: Lanterns::new(&ctx.gpu),
             atlas: Some(Atlas::new(ATLAS[0], ATLAS[1])),
             mips: None,
@@ -170,6 +170,9 @@ impl Toy for Brocken {
 
     /// The slides are painted a few rows at a time, then sent to the lanterns a mip level at a time.
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        if !self.stage.warm() {
+            return false;
+        }
         if let Some(atlas) = self.atlas.as_mut() {
             if let Some(job) = self.painting.iter_mut().find(|j| j.2 < j.0.h) {
                 let n = (SLICE_PX / job.0.w).max(1);
@@ -182,7 +185,7 @@ impl Toy for Brocken {
         let Some((mips, level)) = self.mips.as_mut() else {
             return true;
         };
-        self.lanterns.upload_level(&ctx.gpu, *level, mips.next());
+        self.lanterns.upload_level(&ctx.gpu, *level, mips.next_level());
         *level += 1;
         if *level < lantern::MIPS {
             return false;

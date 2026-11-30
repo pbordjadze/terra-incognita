@@ -101,7 +101,7 @@ impl Mips {
 
     /// The next level: its size and RGBA8 bytes (rgb sRGB-encoded, for an `Rgba8UnormSrgb` texture, so
     /// the glazes' darks keep their steps), each level half the last, by 2×2 averages in linear light.
-    pub fn next(&mut self) -> (usize, usize, Vec<u8>) {
+    pub fn next_level(&mut self) -> (usize, usize, Vec<u8>) {
         if let Some(bytes) = self.first.take() {
             return (self.w, self.h, bytes);
         }
