@@ -57,6 +57,33 @@ pub const RULES: [&str; 3] = [
     "Salt water sinks in sheets",
 ];
 
+/// The ground's unevenness bends the network: each upwelling patch's centre is moved by a smooth field of
+/// long waves (whole numbers of them across the periodic square), so neighbouring cells are squeezed and
+/// stretched by different amounts and the polygons come out of uneven size, five, six and seven sided.
+/// Peaks are in convection grid cells (`N` across).
+fn warp(peaks: &mut [[f32; 2]]) {
+    const WAVES: [(f32, f32, f32, f32); 6] = [
+        (1.0, 2.0, 0.3, 1.0),
+        (2.0, -1.0, 2.1, 0.8),
+        (3.0, 1.0, 4.0, 0.6),
+        (-1.0, 3.0, 5.2, 0.6),
+        (2.0, 3.0, 1.3, 0.4),
+        (3.0, -2.0, 3.3, 0.4),
+    ];
+    let amp = 0.3 * (N as f32 / SIDE) * 1.7;
+    let tau = std::f32::consts::TAU;
+    for p in peaks.iter_mut() {
+        let (x, y) = (p[0] / N as f32, p[1] / N as f32);
+        let mut d = [0.0f32; 2];
+        for (i, &(a, b, ph, w)) in WAVES.iter().enumerate() {
+            let v = (tau * (a * x + b * y) + ph).sin() * w;
+            d[i % 2] += v;
+        }
+        p[0] = (p[0] + d[0] * amp).rem_euclid(N as f32);
+        p[1] = (p[1] + d[1] * amp).rem_euclid(N as f32);
+    }
+}
+
 fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -240,6 +267,7 @@ impl Salt {
                     p.sort_by(|a, b| at(b).total_cmp(&at(a)));
                     p.truncate(300);
                 }
+                warp(&mut p);
                 p
             };
         }
@@ -389,27 +417,44 @@ impl Salt {
     /// of the last, as Blinn and Newell's filter averages the pattern under a picture element): red the
     /// ridge's height, green the sinking sheets (the damp lines under the water), 0..255.
     pub fn texels(&self, out: &mut Vec<Vec<u8>>) {
-        let mut level: Vec<[f32; 2]> = (0..M * M).map(|i| [self.ridge[i], self.sheet[i]]).collect();
+        // blue: the ridge's tent, one at the sheet's middle falling straight to none at its edge, so a ridge's
+        // flanks are planes and each is lit as one flat fill
+        let k = self.sheet_k.max(0.01);
+        let mut level: Vec<[f32; 3]> = (0..M * M)
+            .map(|i| {
+                let s = self.sheet[i];
+                [self.ridge[i], s, (s / k).sqrt().min(1.0)]
+            })
+            .collect();
         out.clear();
         let mut n = M;
         loop {
             out.push(
                 level
                     .iter()
-                    .flat_map(|v| [(v[0] * 255.0) as u8, (v[1] * 255.0) as u8, 0, 255])
+                    .flat_map(|v| {
+                        [
+                            (v[0] * 255.0) as u8,
+                            (v[1] * 255.0) as u8,
+                            (v[2] * 255.0) as u8,
+                            255,
+                        ]
+                    })
                     .collect(),
             );
             if n == 1 {
                 break;
             }
             let m = n / 2;
-            let mut next = vec![[0.0; 2]; m * m];
+            let mut next = vec![[0.0; 3]; m * m];
             for y in 0..m {
                 for x in 0..m {
-                    let mut s = [0.0; 2];
+                    let mut s = [0.0; 3];
                     for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                         let v = level[(y * 2 + dy) * n + x * 2 + dx];
-                        s = [s[0] + v[0] * 0.25, s[1] + v[1] * 0.25];
+                        for c in 0..3 {
+                            s[c] += v[c] * 0.25;
+                        }
                     }
                     next[y * m + x] = s;
                 }

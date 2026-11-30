@@ -97,13 +97,13 @@ fn ripples(p: vec2<f32>, fd: f32, fl: f32, ed: vec2<f32>) -> vec2<f32> {
   return g;
 }
 
-// the crust: its height (m) and the sinking sheets beneath, filtered to the footprint
+// the crust: its height (m) and the sinking sheets beneath, filtered to the footprint. A ridge is a tent: its
+// flanks planes rising straight from the floor to a sharp crest, so each flank is lit as one flat fill and its
+// foot and crest are hard lines; how far it has grown sets its height
 fn crust_at(p: vec2<f32>, lod: f32) -> vec2<f32> {
   let c = textureSampleLevel(crust, scrust, p / u.film2.z, lod);
-  // close to, where one texel spans many picture elements, the ridge is given its crisp crest back: the
-  // texture's straight-line blend across a texel steepened, as the crystals' faces are
-  let crisp = mix(smoothstep(0.08, 0.7, c.r), c.r, clamp(lod, 0.0, 1.0));
-  return vec2(crisp * u.film2.y, c.g);
+  let grown = clamp(c.r * 1.6, 0.0, 1.0);
+  return vec2(grown * c.b * u.film2.y, c.g);
 }
 
 // a footprint pressed into dry crust: 0 outside, 1 in the print
@@ -117,7 +117,7 @@ fn prints(p: vec2<f32>) -> f32 {
     let l = vec2(c * d.x - s * d.y, s * d.x + c * d.y);
     // a boot: a long oval with a waist
     let w = 0.055 - 0.012 * smoothstep(0.02, 0.0, abs(l.y + 0.02));
-    let inside = 1.0 - smoothstep(0.8, 1.0, length(vec2(l.x / w, l.y / 0.14)));
+    let inside = step(length(vec2(l.x / w, l.y / 0.14)), 1.0);
     m = max(m, inside * (1.0 - smoothstep(30.0, 60.0, q.w)));
   }
   return m;
@@ -151,7 +151,7 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
   let texel = u.film2.z / 256.0;
   let lod = log2(max(sqrt(fl * fd), texel) / texel);
   let c = crust_at(p, lod);
-  let e = max(texel, fl);
+  let e = max(texel * 0.15, fl);
   let hx = crust_at(p + vec2(e, 0.0), lod).x - crust_at(p - vec2(e, 0.0), lod).x;
   let hz = crust_at(p + vec2(0.0, e), lod).x - crust_at(p - vec2(0.0, e), lod).x;
   let ground_n = normalize(vec3(-hx / (2.0 * e), 1.0, -hz / (2.0 * e)));
@@ -159,8 +159,8 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
   let fresh = c.x / u.film2.y;
   // the salt: whiter on the new ridges, a little grey in the old crust between, darker in a print
   let pr = prints(p);
-  var salt = mix(vec3(0.84, 0.83, 0.81), vec3(0.98, 0.97, 0.95), smoothstep(0.05, 0.6, fresh));
-  salt *= 1.0 - 0.2 * pr;
+  var salt = mix(vec3(0.84, 0.83, 0.81), vec3(0.98, 0.97, 0.95), step(0.25, fresh));
+  salt *= 1.0 - 0.16 * pr;
   let lam = max(dot(ground_n, L), 0.0);
   let sky_light = mix(vec3(0.56, 0.59, 0.66), vec3(0.42, 0.43, 0.46), u.water.y);
   // the paper's model: i = s (L.N) + g (L'.N)^n, with L' halfway between the light and the eye, n = 60
