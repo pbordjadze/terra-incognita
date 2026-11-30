@@ -14,6 +14,7 @@
 use crate::grid::Grid;
 use crate::signal::Signal;
 use crate::site::{add, dot, len, mul, sub, unit, Site, Way, V2};
+use crate::trail::{self, Point, Trail};
 
 /// The model's numbers (Helbing & Molnár 1995).
 const TAU: f32 = 0.5;
@@ -41,8 +42,10 @@ pub const MOST: usize = 1500;
 const WIDE: f32 = 3.4;
 /// Past this far from the crossing a walker leaving is gone (m).
 const GONE: f32 = 62.0;
-/// How far a walker goes before the pen lifts and comes down again (m): a plotter's line is straight.
-const INK_STEP: f32 = 0.45;
+/// How near another crosser going the same way must be to count as walking in its lane (m; drawn), and
+/// how quickly that count is taken up (s).
+const LANE_M: f32 = 1.6;
+const LANE_S: f32 = 0.8;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Stage {
@@ -74,9 +77,11 @@ pub struct Walker {
     pub kerb_n: V2,
     /// how far to one side of the crosswalk's middle it keeps (m)
     pub side: f32,
-    /// its pen (0 red, 1 blue: which way it crosses; 2 the reader's black), and where the pen last was
+    /// its pen (0 red, 1 blue: which way it crosses; 2 the reader's black), and where the pen has been
     pub pen: u8,
-    pub ink: V2,
+    pub trail: Trail,
+    /// how many going its way walk close beside or before it, smoothed: the pen broadens in a lane
+    pub lane: f32,
     /// its stride's phase (0..1)
     pub gait: f32,
     /// on a sidewalk: 0 making for its near point, 1 past it
@@ -91,14 +96,6 @@ pub struct Rules {
     pub step_aside: bool,
     /// wait for the light (off: people cross as they come, whatever the light)
     pub wait: bool,
-}
-
-/// One stroke for the plotter: from a to b (a dot when they are one), in pen 0, 1 or 2.
-#[derive(Clone, Copy, Debug)]
-pub struct Ink {
-    pub a: V2,
-    pub b: V2,
-    pub pen: u8,
 }
 
 pub struct Rng(u64);
@@ -126,12 +123,13 @@ impl Rng {
 pub struct Crowd {
     pub walkers: Vec<Walker>,
     pub rules: Rules,
-    /// strokes waiting to be plotted
-    pub ink: Vec<Ink>,
+    /// the crowd's own clock (s)
+    pub now: f32,
     grid: Grid,
     rng: Rng,
     due: f32,
     force: Vec<V2>,
+    kin: Vec<f32>,
 }
 
 /// Helbing and Molnár's push off another walker `r` away (`rl` its length).
@@ -172,6 +170,58 @@ fn anticipate(x: V2, v: V2) -> V2 {
     }
 }
 
+/// One walker on to its next stage, or its next leg, if it has come far enough.
+fn advance(w: &mut Walker, site: &Site, go: bool) {
+    let d = len(sub(w.goal, w.p));
+    match w.stage {
+        // along the sidewalk to its near end, then to the kerb
+        Stage::In if w.leg == 0 && d < 3.0 => {
+            w.leg = 1;
+            w.goal = add(w.kerb, mul(w.kerb_n, 0.6));
+        }
+        Stage::In if w.leg == 1 && d < 2.5 => {
+            w.stage = if go { Stage::Cross } else { Stage::Wait };
+        }
+        Stage::Wait if go => w.stage = Stage::Cross,
+        Stage::Cross => {
+            let (_, e) = site.ends(w.way);
+            if dot(sub(w.p, e), w.kerb_n) < 0.3 {
+                w.stage = Stage::Out;
+                w.leg = 0;
+                w.goal = w.out[0];
+            }
+        }
+        Stage::Out if w.leg == 0 && d < 3.0 => {
+            w.leg = 1;
+            w.goal = w.out[1];
+        }
+        Stage::Out if (w.leg == 1 && d < 2.5) || len(w.p) > GONE => w.gone = true,
+        _ => {}
+    }
+}
+
+/// The push on `w` off `o` (none beyond `reach`), and whether `o` walks in `w`'s lane: crossing its
+/// way close by. `moving`: `w` is walking and steps aside, so it feels what is coming as well.
+fn pair(w: &Walker, o: &Walker, reach: f32, moving: bool, heading: V2) -> Option<(V2, bool)> {
+    let r = sub(w.p, o.p);
+    let rl = len(r);
+    if rl > reach || rl < 1e-4 {
+        return None;
+    }
+    let kin = rl < LANE_M && w.stage == Stage::Cross && o.stage == Stage::Cross && o.pen == w.pen;
+    let mut fab = if rl < REACH { repel(r, rl) } else { [0.0; 2] };
+    if moving {
+        fab = add(fab, anticipate(r, sub(w.v, o.v)));
+    }
+    // the reader's walker shoulders through: others give way to it more than it to them
+    if o.stage == Stage::Yours {
+        fab = mul(fab, 2.2);
+    }
+    // whoever is outside the field of sight (behind) counts for less
+    let seen = dot(heading, mul(r, -1.0 / rl)) >= SIGHT;
+    Some((mul(fab, if seen { 1.0 } else { BEHIND }), kin))
+}
+
 /// Which pen a crossing takes: one for each way along an axis turned a little off north-east, so that no
 /// crosswalk (the diagonals included) has both its directions in one colour.
 fn pen_of(dir: V2) -> u8 {
@@ -190,11 +240,12 @@ impl Crowd {
                 step_aside: true,
                 wait: true,
             },
-            ink: Vec::new(),
+            now: 0.0,
             grid: Grid::new(-110.0, -110.0, 220.0, REACH),
             rng: Rng::new(seed),
             due: 0.0,
             force: Vec::new(),
+            kin: Vec::new(),
         }
     }
 
@@ -264,7 +315,8 @@ impl Crowd {
             kerb_n: n,
             side,
             pen: pen_of(along),
-            ink: p,
+            trail: Trail::default(),
+            lane: 0.0,
             gait: self.rng.unit(),
             leg: 0,
             gone: false,
@@ -289,12 +341,12 @@ impl Crowd {
             kerb_n: [0.0, 1.0],
             side: 0.0,
             pen: 2,
-            ink: p,
+            trail: Trail::default(),
+            lane: 0.0,
             gait: 0.0,
             leg: 1,
             gone: false,
         });
-        self.ink.push(Ink { a: p, b: p, pen: 2 });
     }
 
     /// Lets the reader's walker go on alone: on in the way it was walking, off along that line.
@@ -310,21 +362,19 @@ impl Crowd {
                 w.leg = 1;
                 w.out = [w.p, add(w.p, mul(d, 150.0))];
                 w.goal = w.out[1];
-                self.ink.push(Ink {
-                    a: w.p,
-                    b: w.p,
-                    pen: 2,
-                });
             }
         }
     }
 
     /// Moves everyone on by `dt` seconds under the lights.
     pub fn step(&mut self, site: &Site, signal: &Signal, dt: f32) {
+        self.now += dt;
         self.spawn(site, dt);
         self.stages(site, signal);
         self.forces(signal);
-        for (w, f) in self.walkers.iter_mut().zip(&self.force) {
+        let take = (dt / LANE_S).min(1.0);
+        for ((w, f), k) in self.walkers.iter_mut().zip(&self.force).zip(&self.kin) {
+            w.lane += (k - w.lane) * take;
             w.v = add(w.v, mul(*f, dt));
             let cap = 1.3 * w.v0;
             let s = len(w.v);
@@ -362,33 +412,8 @@ impl Crowd {
     fn stages(&mut self, site: &Site, signal: &Signal) {
         let go = signal.go() || !self.rules.wait;
         for w in &mut self.walkers {
-            let d = len(sub(w.goal, w.p));
             let was = w.stage;
-            match w.stage {
-                // along the sidewalk to its near end, then to the kerb
-                Stage::In if w.leg == 0 && d < 3.0 => {
-                    w.leg = 1;
-                    w.goal = add(w.kerb, mul(w.kerb_n, 0.6));
-                }
-                Stage::In if w.leg == 1 && d < 2.5 => {
-                    w.stage = if go { Stage::Cross } else { Stage::Wait };
-                }
-                Stage::Wait if go => w.stage = Stage::Cross,
-                Stage::Cross => {
-                    let (_, e) = site.ends(w.way);
-                    if dot(sub(w.p, e), w.kerb_n) < 0.3 {
-                        w.stage = Stage::Out;
-                        w.leg = 0;
-                        w.goal = w.out[0];
-                    }
-                }
-                Stage::Out if w.leg == 0 && d < 3.0 => {
-                    w.leg = 1;
-                    w.goal = w.out[1];
-                }
-                Stage::Out if (w.leg == 1 && d < 2.5) || len(w.p) > GONE => w.gone = true,
-                _ => {}
-            }
+            advance(w, site, go);
             if w.stage == Stage::Cross {
                 // for the far kerb, wherever across the crosswalk it has come to be (so a step aside
                 // holds), within the crosswalk's width
@@ -397,16 +422,10 @@ impl Crowd {
                 let across = dot(sub(w.p, e), t).clamp(-WIDE, WIDE);
                 w.goal = add(add(e, mul(t, across)), mul(w.kerb_n, -2.0));
             }
-            // the pen lifts at the far kerb, with a dot; it comes down at the near one (`plot`)
-            if was == Stage::Cross && w.stage != Stage::Cross {
-                self.ink.push(Ink {
-                    a: w.p,
-                    b: w.p,
-                    pen: w.pen,
-                });
-            }
+            // the pen comes down at the near kerb (`plot`) on a fresh trail; it lifts at the far one
             if was != Stage::Cross && w.stage == Stage::Cross {
                 w.leg = 0;
+                w.trail.clear();
             }
         }
     }
@@ -417,8 +436,9 @@ impl Crowd {
         let n = self.walkers.len();
         self.force.clear();
         self.force.resize(n, [0.0, 0.0]);
+        self.kin.clear();
+        self.kin.resize(n, 0.0);
         let ahead = self.rules.step_aside;
-        let behind = BEHIND;
         let hurry = if signal.phase == crate::signal::Phase::Flash {
             1.25
         } else {
@@ -440,27 +460,15 @@ impl Crowd {
             let moving = ahead && len(w.v) > 0.3;
             let reach = if moving { FORESIGHT } else { REACH };
             let mut push = [0.0f32, 0.0];
+            let mut kin = 0.0f32;
             self.grid.near(w.p, reach, |j| {
                 if j == i {
                     return;
                 }
-                let o = &self.walkers[j];
-                let r = sub(w.p, o.p);
-                let rl = len(r);
-                if rl > reach || rl < 1e-4 {
-                    return;
+                if let Some((fab, lane)) = pair(w, &self.walkers[j], reach, moving, heading) {
+                    push = add(push, fab);
+                    kin += f32::from(u8::from(lane));
                 }
-                let mut fab = if rl < REACH { repel(r, rl) } else { [0.0; 2] };
-                if moving {
-                    fab = add(fab, anticipate(r, sub(w.v, o.v)));
-                }
-                // the reader's walker shoulders through: others give way to it more than it to them
-                if o.stage == Stage::Yours {
-                    fab = mul(fab, 2.2);
-                }
-                // whoever is outside the field of sight (behind) counts for less
-                let seen = dot(heading, mul(r, -1.0 / rl)) >= SIGHT;
-                push = add(push, mul(fab, if seen { 1.0 } else { behind }));
             });
             if w.stage == Stage::Yours {
                 push = mul(push, 0.35);
@@ -471,36 +479,37 @@ impl Crowd {
             }
             let jitter = [self.rng.normal() * JITTER, self.rng.normal() * JITTER];
             self.force[i] = add(add(f, push), jitter);
+            self.kin[i] = kin;
         }
     }
 
-    /// The pens: a stroke wherever a crossing walker has gone far enough since the pen last moved.
+    /// The pens: a point on a crosser's trail wherever it has gone far enough since the last.
     fn plot(&mut self) {
+        let now = self.now;
         for w in &mut self.walkers {
-            if !matches!(w.stage, Stage::Cross | Stage::Yours) {
-                w.ink = w.p;
+            let yours = w.stage == Stage::Yours;
+            if !(yours || w.stage == Stage::Cross) {
                 continue;
             }
             // a crosser's pen comes down only as it steps off the kerb
-            if w.stage == Stage::Cross && w.leg == 0 {
-                w.ink = w.p;
-                if dot(sub(w.p, w.kerb), w.kerb_n) < 0.0 {
-                    w.leg = 1;
-                    self.ink.push(Ink {
-                        a: w.p,
-                        b: w.p,
-                        pen: w.pen,
-                    });
+            if !yours && w.leg == 0 {
+                if dot(sub(w.p, w.kerb), w.kerb_n) >= 0.0 {
+                    continue;
                 }
-                continue;
+                w.leg = 1;
             }
-            if len(sub(w.p, w.ink)) >= INK_STEP {
-                self.ink.push(Ink {
-                    a: w.ink,
-                    b: w.p,
-                    pen: w.pen,
+            let step = if yours {
+                trail::STEP_YOURS
+            } else {
+                trail::STEP
+            };
+            let far = w.trail.last().is_none_or(|q| len(sub(w.p, q.at)) >= step);
+            if far {
+                w.trail.push(Point {
+                    at: w.p,
+                    t: now,
+                    wide: 1.0 + 0.45 * w.lane.min(4.0),
                 });
-                w.ink = w.p;
             }
         }
     }

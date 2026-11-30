@@ -108,6 +108,29 @@ def chains(ways: list[list[list[float]]]) -> list[list[list[float]]]:
     return out
 
 
+def name_sides(sides: list, mid: np.ndarray) -> dict:
+    """The four side crosswalks by the side of the middle they lie on: n, e, s, w."""
+    named = {}
+    for a, b in sides:
+        m = (a + b) / 2 - mid
+        side = ('e' if m[0] > 0 else 'w') if abs(m[0]) > abs(m[1]) else ('n' if m[1] > 0 else 's')
+        named[side] = (a, b)
+    return named
+
+
+def ends_of(cid: str, a: np.ndarray, b: np.ndarray) -> tuple[str, str]:
+    """Each end's corner, by which side of its crosswalk it is: a side's ends are its two corners."""
+    if cid in ('n', 's'):
+        lo, hi = (cid + 'w', cid + 'e')
+        return (lo, hi) if a[0] < b[0] else (hi, lo)
+    if cid in ('w', 'e'):
+        lo, hi = ('s' + cid, 'n' + cid)
+        return (lo, hi) if a[1] < b[1] else (hi, lo)
+    top, bottom = (a, b) if a[1] > b[1] else (b, a)
+    pair = ('nw', 'se') if top[0] < bottom[0] else ('ne', 'sw')
+    return pair if top is a else (pair[1], pair[0])
+
+
 def crosswalks(els: list) -> tuple[list, list]:
     ways = [[xy(g['lon'], g['lat']) for g in e['geometry']] for e in els
             if e.get('tags', {}).get('crossing:markings') == 'zebra']
@@ -118,22 +141,7 @@ def crosswalks(els: list) -> tuple[list, list]:
     # the diagonal passes nearest the middle; the sides by where their middles lie
     segs.sort(key=lambda s: np.linalg.norm((s[0] + s[1]) / 2 - mid))
     diag, sides = segs[0], segs[1:]
-    named = {}
-    for a, b in sides:
-        m = (a + b) / 2 - mid
-        side = ('e' if m[0] > 0 else 'w') if abs(m[0]) > abs(m[1]) else ('n' if m[1] > 0 else 's')
-        named[side] = (a, b)
-    # each end's corner, by which side of its crosswalk it is: a side's ends are its two corners
-    def ends_of(cid: str, a: np.ndarray, b: np.ndarray) -> tuple[str, str]:
-        if cid in ('n', 's'):
-            lo, hi = (cid + 'w', cid + 'e')
-            return (lo, hi) if a[0] < b[0] else (hi, lo)
-        if cid in ('w', 'e'):
-            lo, hi = ('s' + cid, 'n' + cid)
-            return (lo, hi) if a[1] < b[1] else (hi, lo)
-        top, bottom = (a, b) if a[1] > b[1] else (b, a)
-        pair = ('nw', 'se') if top[0] < bottom[0] else ('ne', 'sw')
-        return pair if top is a else (pair[1], pair[0])
+    named = name_sides(sides, mid)
     walks = []
     for cid, (a, b) in list(named.items()) + [('d', diag)]:
         walks.append({'id': cid, 'a': a, 'b': b, 'marked': True})

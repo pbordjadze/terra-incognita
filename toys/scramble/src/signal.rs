@@ -19,7 +19,7 @@ pub struct Signal {
     pub phase: Phase,
     /// when the phase began (the toy's seconds)
     pub since: f32,
-    /// how many walks have begun: each begins a fresh sheet
+    /// how many walks have begun
     pub walks: u32,
 }
 

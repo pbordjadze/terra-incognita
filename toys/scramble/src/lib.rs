@@ -7,7 +7,8 @@
 //! Drawn as the Computer Technique Group drew in Tokyo in 1967–68, on a CalComp plotter driven by FORTRAN
 //! (`pen.rs`, `plot.rs`): the street as plotted boxes of the buildings' real footprints and heights, each
 //! walker a contour figure, and every crosser's path laid down in ink as it walks, red one way and blue
-//! the other, so the lanes draw themselves; each crossing on a fresh sheet (`sheet.rs`).
+//! the other, so the lanes draw themselves; the ink fades from each trail's tail after a few seconds
+//! (`trail.rs`), and the buildings' hidden lines are taken out (`hidden.rs`).
 //!
 //! A tap changes the lights: the cars stop and the corners empty into the crossing, or the walk ends. A
 //! drag walks one person of your own, in black, wherever the finger leads, against the flow if you like.
@@ -16,12 +17,13 @@ pub mod cars;
 pub mod crowd;
 pub mod figure;
 pub mod grid;
+pub mod hidden;
 pub mod pen;
 pub mod plot;
-pub mod sheet;
 pub mod signal;
 pub mod site;
 pub mod sound;
+pub mod trail;
 pub mod view;
 
 use crowd::{Crowd, Stage};
@@ -86,7 +88,8 @@ pub struct Scramble {
     painter: Painter,
     paper: Backdrop,
     scene: Option<Layer>,
-    sheets: Option<sheet::Sheets>,
+    /// the depths of the buildings' faces, for what is drawn over the scene
+    depth: Option<hidden::Depth>,
 }
 
 impl Scramble {
@@ -97,20 +100,9 @@ impl Scramble {
     /// One step of everything.
     fn step(&mut self) {
         self.t += DT;
-        if self.signal.step(self.t) {
-            self.renew();
-        }
+        self.signal.step(self.t);
         self.crowd.step(&self.site, &self.signal, DT);
         self.cars.step(&self.signal, &self.crowd, DT);
-    }
-
-    /// A walk has begun: a fresh sheet under the pens.
-    fn renew(&mut self) {
-        if let Some(s) = &mut self.sheets {
-            s.renew(self.t);
-        }
-        // strokes not yet drawn belong to the last sheet: they go with it
-        self.crowd.ink.clear();
     }
 
     fn resized(&mut self, ctx: &Ctx) {
@@ -122,9 +114,10 @@ impl Scramble {
         self.view = View::new(&self.site, self.size_pt);
         if self.px != [ctx.width, ctx.height] {
             self.px = [ctx.width, ctx.height];
-            self.scene = None;
-            self.sheets = None;
         }
+        // a new view needs a new picture of the street
+        self.scene = None;
+        self.depth = None;
     }
 
     /// The fixed picture, plotted once into its layer.
@@ -132,7 +125,14 @@ impl Scramble {
         let layer = Layer::new(&ctx.gpu, self.px);
         layer.clear(enc);
         let pens = self.pens();
-        plot::scene(&mut self.painter, &pens, &self.view, &self.site);
+        let depth = plot::scene(
+            &mut self.painter,
+            &pens,
+            &self.view,
+            &self.site,
+            self.size_pt,
+        );
+        self.depth = Some(depth);
         self.painter
             .render(&ctx.gpu, enc, &layer.view, self.px, None);
         self.scene = Some(layer);
@@ -176,14 +176,21 @@ impl Toy for Scramble {
             painter: Painter::new(&ctx.gpu),
             paper: Backdrop::new(&ctx.gpu, "scramble paper", PAPER_WGSL),
             scene: None,
-            sheets: None,
+            depth: None,
             site,
         };
         s.resized(ctx);
         Ok(s)
     }
 
-    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        // the street with its hidden lines taken out is a slice of its own
+        if self.scene.is_none() {
+            let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+            self.plot_scene(ctx, &mut enc);
+            ctx.gpu.queue.submit([enc.finish()]);
+            return false;
+        }
         for _ in 0..SLICE {
             if self.ahead <= 0.0 {
                 return true;
@@ -225,7 +232,6 @@ impl Toy for Scramble {
                 if f.moved {
                     self.crowd.release();
                 } else if self.signal.change(self.t) {
-                    self.renew();
                     ctx.feel(Haptic::Firm);
                 } else {
                     ctx.feel(Haptic::Tick);
@@ -250,9 +256,6 @@ impl Toy for Scramble {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         if self.scene.is_none() {
             self.plot_scene(ctx, &mut enc);
-        }
-        if self.sheets.is_none() {
-            self.sheets = Some(sheet::Sheets::new(&ctx.gpu, self.px));
         }
         let pens = self.pens();
         let params = BackdropParams {
@@ -280,16 +283,6 @@ impl Toy for Scramble {
         if let Some(scene) = &self.scene {
             scene.composite(&mut enc, target);
         }
-        // the strokes since the last frame, onto the sheet the pens are on
-        let strokes = std::mem::take(&mut self.crowd.ink);
-        if let Some(sheets) = &mut self.sheets {
-            sheets.prepare(&mut enc);
-            plot::strokes(&mut self.painter, &pens, &self.view, &strokes);
-            let layer = &sheets.layers[sheets.now];
-            self.painter
-                .render(&ctx.gpu, &mut enc, &layer.view, self.px, None);
-            sheets.composite(&ctx.gpu, &mut enc, target, self.t);
-        }
         self.cars.draw(&mut self.painter, &pens, &self.view);
         plot::signals(
             &mut self.painter,
@@ -299,13 +292,17 @@ impl Toy for Scramble {
             &self.signal,
             self.t,
         );
-        plot::figures(
-            &mut self.painter,
-            &pens,
-            &self.view,
-            &self.crowd,
-            self.size_pt,
-        );
+        if let Some(depth) = &self.depth {
+            plot::trails(&mut self.painter, &pens, &self.view, depth, &self.crowd);
+            plot::figures(
+                &mut self.painter,
+                &pens,
+                &self.view,
+                depth,
+                &self.crowd,
+                self.size_pt,
+            );
+        }
         self.painter
             .render(&ctx.gpu, &mut enc, target, self.px, None);
         ctx.gpu.queue.submit([enc.finish()]);
@@ -375,8 +372,8 @@ impl Toy for Scramble {
         r.step_aside = self.on[0];
         r.wait = self.on[1];
         // stepping aside shows best in a crossing: if the cars have the light, the people get it now
-        if i == 0 && !on && self.signal.phase == Phase::Cars && self.signal.change(self.t) {
-            self.renew();
+        if i == 0 && !on && self.signal.phase == Phase::Cars {
+            self.signal.change(self.t);
         }
     }
 }

@@ -149,11 +149,20 @@ impl Cars {
                     add(sub(m, f), s),
                 ]
             };
-            prism(p, pens, v, &rect(LONG, WIDE, 0.0), [0.15, BODY], false);
             prism(
                 p,
                 pens,
                 v,
+                None,
+                &rect(LONG, WIDE, 0.0),
+                [0.15, BODY],
+                false,
+            );
+            prism(
+                p,
+                pens,
+                v,
+                None,
                 &rect(LONG * 0.5, WIDE * 0.86, -0.3),
                 [BODY, ROOF],
                 false,

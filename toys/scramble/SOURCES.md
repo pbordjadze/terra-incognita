@@ -1,7 +1,7 @@
 # The Scramble: sources
 
-Shibuya Crossing, Tokyo (139.7005 E, 35.6595 N), seen from the roof of MAGNET by SHIBUYA109 on its
-north-east corner. What is measured or published, what is a model's number, and what is drawn.
+Shibuya Crossing, Tokyo (139.7005 E, 35.6595 N), seen from over the roof of MAGNET by SHIBUYA109 on
+its north-east corner. What is measured or published, what is a model's number, and what is drawn.
 
 ## The place
 
@@ -10,7 +10,8 @@ north-east corner. What is measured or published, what is a model's number, and 
   `data/shibuya.json`. The five signalled crosswalks tagged `crossing:scramble=yes` with zebra markings
   (the four sides and the one painted diagonal, south-east to north-west), the building footprints within
   230 m and their heights (OSM's `height`, else `building:levels` × 3.5 m, else 10 m), and the streets'
-  centre lines and lanes. MAGNET's own height (34.2 m in OSM) puts the camera; a standing eye 1.6 m over it.
+  centre lines and lanes. MAGNET's own height (34.2 m in OSM) and a standing eye 1.6 m over it put the camera,
+  before it is raised (below).
 - **Five crosswalks, one of them diagonal, about 36 m from Hachikō's corner to QFRONT's; a scramble since
   1973; "1回の歩行青信号で1000人以上" (over a thousand people a walk), up to 3,000 at the busiest; the walk
   comes round every two minutes; MAGNET's roof a known place to photograph it from**: Japanese Wikipedia,
@@ -57,13 +58,20 @@ north-east corner. What is measured or published, what is a model's number, and 
 - The sidewalks people come in by and leave along (`ARMS` in the build tool), placed by hand on the map.
 - The kerbs: each street's centre line offset by half its width at 3.1 m a lane (a guess).
 - The crosswalks' width (6 m) and how far across it a crosser keeps (±3.4 m); the zebra stripes 45 cm
-  with 45 cm gaps; a storey 3.6 m.
+  with 45 cm gaps, each drawn as one light stroke; a storey 3.6 m, a line at every other one.
+- The camera: over MAGNET's corner but 2.3 times as high as its roof deck (about 82 m) and 15% farther
+  back, looking at the crossing's middle, its painted crosswalks fitted to 90% of the screen's width. From
+  the deck itself the crossing is cut off at a phone's sides and the nearest walkers dwarf the far ones.
 - The cars: a car on each way every few seconds at 8 m/s, kept to the left as Japan drives, stopping at
   the line and for anyone in the road; the lanes they drive are drawn straight through the crossing.
 - A finger's walker: it walks up to 1.7 m/s toward the finger, others give way to it more (×2.2) and it to
   them less (×0.35).
 - The figures' two contours (legs apart, legs passing) and the 1.4 m stride.
-- Each crossing on a fresh sheet, the last fading in 3 s (a plotter would have its sheet changed).
+- The trails: a crosser's ink lasts 5 s, thinning toward the paper from the tail; the pen broadens by
+  45% for each crosser going the same way within 1.6 m (up to four), so a lane draws heavier than a
+  straggler. Your walker's trail lasts 30 s, in a broad black pen, and your figure is drawn solid and a
+  quarter larger.
+- The walk lights are drawn 1.8 times their size (7 pt at least) and swell for a moment when they change.
 
 ## The style: the Computer Technique Group (CTG), Tokyo, 1966–69
 
@@ -87,13 +95,13 @@ north-east corner. What is measured or published, what is a model's number, and 
   pen to the paper and a solenoid lifts it; ball-point as standard, liquid ink for publication (Wikipedia,
   CalComp plotter).
 
-How the toy follows that: everything is straight pen strokes of one width (0.45 pt, about 0.3 mm on a
-print the phone's width), ink on paper; nothing is shaded; the zebra stripes are filled by hatching, as a
-plotter fills; the buildings are boxes on their real footprints, only the walls that face the camera
-drawn (a simple hidden-line test a FORTRAN program could make), floors as lines; each walker is a contour
-figure blended point by point between two contours as it strides, CTG's metamorphosis; and every
-crosser's path is laid down as it walks, pen-down at the kerb (a dot), straight strokes every 45 cm,
-pen-up at the far kerb (a dot), in two liquid inks for the two ways across (red and blue) and black for
-yours. Invented: the colours of the inks and paper; the two inks (CTG's prints were black); a 1968 plotter
-would have drawn each frame on a sheet of its own for a camera, not kept a live sheet; the plotter's steps
-are finer than a pixel here and are not drawn.
+How the toy follows that: everything is straight pen strokes (0.45 pt, about 0.3 mm on a print the
+phone's width, and broader multiples of it), ink on paper; nothing is shaded; the lit lamps are filled by
+hatching, as a plotter fills; the buildings are boxes on their real footprints with their hidden lines
+taken out, floors as lines; each walker is a contour figure blended point by point between two contours
+as it strides, CTG's metamorphosis; and every crosser's path is laid down as it walks, the pen coming down
+at the kerb, a point every 45 cm, in two liquid inks for the two ways across (red and blue) and black for
+yours. Invented: the colours of the inks and paper; the two inks (CTG's prints were black); the hidden
+lines are found with a depth buffer (`hidden.rs`), not a method of the time; ink that fades is no
+plotter's (a 1968 plotter would have drawn each frame on a sheet of its own for a camera); the plotter's
+steps are finer than a pixel here and are not drawn.

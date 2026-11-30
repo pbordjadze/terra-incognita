@@ -53,6 +53,28 @@ impl Pens {
         self.colour(PAPER, 1.0)
     }
 
+    /// A stroke as `line`, but opaque, its ink thinned toward the paper by `thin` (0 none, 1 all): where
+    /// two such strokes overlap the ink does not lie twice, so a trail's joins do not bead.
+    pub fn thinned(&self, p: &mut Painter, a: V2, b: V2, pen: usize, thin: f32, wide: f32) {
+        let k = self.ppp;
+        let c = INKS[pen];
+        let t = thin.clamp(0.0, 1.0);
+        let mix = [
+            c[0] + (PAPER[0] - c[0]) * t,
+            c[1] + (PAPER[1] - c[1]) * t,
+            c[2] + (PAPER[2] - c[2]) * t,
+        ];
+        p.shapes_over.push(Shape {
+            a: [a[0] * k, a[1] * k],
+            b: [b[0] * k, b[1] * k],
+            r: self.w * wide * 0.5,
+            ring: 0.0,
+            soft: 0.75,
+            _pad: 0.0,
+            color: self.colour(mix, 1.0),
+        });
+    }
+
     /// A stroke from `a` to `b` (points) in ink `pen`, `a` its ink (0..1), `wide` times the pen's width.
     pub fn line(&self, p: &mut Painter, a: V2, b: V2, pen: usize, ink: f32, wide: f32) {
         let k = self.ppp;

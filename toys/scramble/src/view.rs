@@ -1,18 +1,18 @@
-//! The camera: a person on MAGNET's roof at the crossing's north-east corner (the roof deck people climb
-//! to photograph the scramble), looking down across it to the station side. A plain pinhole: what a
+//! The camera: over MAGNET at the crossing's north-east corner (the roof deck people climb to photograph
+//! the scramble), raised above it, looking down across the crossing to the station side. A plain pinhole: what a
 //! 1968 program would have done with three coordinates, a division by depth.
 
 use crate::site::{Site, V2};
 
 pub type V3 = [f32; 3];
 
-fn sub3(a: V3, b: V3) -> V3 {
+pub fn sub3(a: V3, b: V3) -> V3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
-fn dot3(a: V3, b: V3) -> f32 {
+pub fn dot3(a: V3, b: V3) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
-fn cross(a: V3, b: V3) -> V3 {
+pub fn cross(a: V3, b: V3) -> V3 {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -25,7 +25,7 @@ fn norm3(a: V3) -> V3 {
 }
 
 /// How near the camera a line may come before it is cut (m).
-const NEAR: f32 = 1.0;
+pub const NEAR: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -38,22 +38,27 @@ pub struct View {
     pub c: V2,
 }
 
+/// How much higher than the roof deck the camera stands, and how much farther back (drawn: the roof
+/// itself is too low and too near to hold the whole crossing on a phone, SOURCES.md).
+const RAISE: f32 = 2.3;
+const BACK: f32 = 1.15;
+/// How much of the screen's width the crossing's painted crosswalks take, and where (as a part of the
+/// screen's height) their middle sits.
+const FILL: f32 = 0.9;
+const LOW: f32 = 0.56;
+
 impl View {
-    /// The camera on the roof, looking at a point a little beyond the crossing's middle, its width filled
-    /// by the crossing's corners on a screen of `size` points, the crossing low on the screen.
+    /// The camera over the corner, looking at the crossing's middle, the painted crosswalks (their whole
+    /// width) fitted across a screen of `size` points with a margin, whatever the screen.
     pub fn new(site: &Site, size: [f32; 2]) -> View {
-        let eye = site.camera;
         let m = site.middle();
-        let toward = [m[0] - eye[0], m[1] - eye[1]];
-        let l = toward[0].hypot(toward[1]).max(1.0);
-        // look a little past the middle and below the horizon, so the crossing sits low and the
-        // buildings over it fill the top
-        let look = [
-            m[0] + toward[0] / l * 14.0,
-            m[1] + toward[1] / l * 14.0,
-            0.0,
+        let cam = site.camera;
+        let eye = [
+            m[0] + (cam[0] - m[0]) * BACK,
+            m[1] + (cam[1] - m[1]) * BACK,
+            cam[2] * RAISE,
         ];
-        let fwd = norm3(sub3(look, eye));
+        let fwd = norm3(sub3([m[0], m[1], 0.0], eye));
         let right = norm3(cross(fwd, [0.0, 0.0, 1.0]));
         let up = cross(right, fwd);
         let mut v = View {
@@ -62,19 +67,66 @@ impl View {
             right,
             up,
             f: 1.0,
-            c: [size[0] * 0.5, size[1] * 0.5],
+            c: [0.0, 0.0],
         };
-        // fill the width with the corners (and a margin), whatever the screen
-        let mut widest = 0.0f32;
-        for c in &site.corners {
-            let q = sub3([c.at[0], c.at[1], 0.0], eye);
-            let z = dot3(q, fwd);
-            widest = widest.max((dot3(q, right) / z).abs());
+        let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+        for c in site.crosswalks.iter().filter(|c| c.marked) {
+            let d = crate::site::unit(crate::site::sub(c.b, c.a));
+            let t = [-d[1], d[0]];
+            for e in [c.a, c.b] {
+                for k in [-3.0, 3.0] {
+                    let q = sub3([e[0] + t[0] * k, e[1] + t[1] * k, 0.0], eye);
+                    let z = dot3(q, fwd);
+                    let (x, y) = (dot3(q, right) / z, dot3(q, up) / z);
+                    (x0, x1, y0, y1) = (x0.min(x), x1.max(x), y0.min(y), y1.max(y));
+                }
+            }
         }
-        v.f = size[0] * 0.5 * 1.0 / widest.max(1e-3);
-        // the look point drawn a little below the screen's middle
-        v.c[1] = size[1] * 0.53;
+        v.f = size[0] * FILL / (x1 - x0).max(1e-3);
+        v.c = [
+            size[0] * 0.5 - v.f * (x0 + x1) * 0.5,
+            size[1] * LOW + v.f * (y0 + y1) * 0.5,
+        ];
         v
+    }
+
+    /// Depth along the view (m).
+    pub fn depth(&self, p: V3) -> f32 {
+        dot3(sub3(p, self.eye), self.fwd)
+    }
+
+    /// The ray through a screen point, scaled so that its depth along the view grows by one a metre.
+    pub fn ray(&self, s: V2) -> V3 {
+        let x = (s[0] - self.c[0]) / self.f;
+        let y = (self.c[1] - s[1]) / self.f;
+        [
+            self.fwd[0] + self.right[0] * x + self.up[0] * y,
+            self.fwd[1] + self.right[1] * x + self.up[1] * y,
+            self.fwd[2] + self.right[2] * x + self.up[2] * y,
+        ]
+    }
+
+    /// The part of a line in front of the near plane.
+    pub fn clip(&self, a: V3, b: V3) -> Option<(V3, V3)> {
+        let (za, zb) = (self.depth(a), self.depth(b));
+        if za < NEAR && zb < NEAR {
+            return None;
+        }
+        let cut = |p: V3, q: V3, zp: f32, zq: f32| -> V3 {
+            let k = (NEAR - zp) / (zq - zp);
+            [
+                p[0] + (q[0] - p[0]) * k,
+                p[1] + (q[1] - p[1]) * k,
+                p[2] + (q[2] - p[2]) * k,
+            ]
+        };
+        Some(if za < NEAR {
+            (cut(a, b, za, zb), b)
+        } else if zb < NEAR {
+            (a, cut(b, a, zb, za))
+        } else {
+            (a, b)
+        })
     }
 
     /// A point (metres) to the screen (points) and its depth, if in front of the camera.
@@ -95,38 +147,13 @@ impl View {
 
     /// A line (metres) to the screen, cut where it passes too near the camera.
     pub fn line(&self, a: V3, b: V3) -> Option<(V2, V2)> {
-        let za = dot3(sub3(a, self.eye), self.fwd);
-        let zb = dot3(sub3(b, self.eye), self.fwd);
-        if za < NEAR && zb < NEAR {
-            return None;
-        }
-        let cut = |p: V3, q: V3, zp: f32, zq: f32| -> V3 {
-            let k = (NEAR - zp) / (zq - zp);
-            [
-                p[0] + (q[0] - p[0]) * k,
-                p[1] + (q[1] - p[1]) * k,
-                p[2] + (q[2] - p[2]) * k,
-            ]
-        };
-        let (a, b) = if za < NEAR {
-            (cut(a, b, za, zb), b)
-        } else if zb < NEAR {
-            (a, cut(b, a, zb, za))
-        } else {
-            (a, b)
-        };
+        let (a, b) = self.clip(a, b)?;
         Some((self.project(a)?.0, self.project(b)?.0))
     }
 
     /// Where on the ground (z = 0) a point of the screen looks, if at the ground at all.
     pub fn ground(&self, s: V2) -> Option<V2> {
-        let x = (s[0] - self.c[0]) / self.f;
-        let y = (self.c[1] - s[1]) / self.f;
-        let d = [
-            self.fwd[0] + self.right[0] * x + self.up[0] * y,
-            self.fwd[1] + self.right[1] * x + self.up[1] * y,
-            self.fwd[2] + self.right[2] * x + self.up[2] * y,
-        ];
+        let d = self.ray(s);
         if d[2] > -1e-3 {
             return None;
         }
