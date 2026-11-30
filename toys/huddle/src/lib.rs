@@ -3,10 +3,11 @@
 //! side, so the huddle turns over and creeps downwind; now and then a wave of small steps runs through
 //! it. A finger drawn across the ice turns the wind; a touch on a penguin starts a wave.
 //!
-//! `flock.rs` is the penguins (their rules), `ice.wgsl` the ice and the light, `sound.rs` the wind
-//! and the calls. Everything runs at `PACE` times the real speed.
+//! `flock.rs` is the penguins (their rules), `ice.wgsl` the ice and the light, `sound.rs` and
+//! `plate.rs` the huddle read as an ANS plate. Everything runs at `PACE` times the real speed.
 
 pub mod flock;
+pub mod plate;
 pub mod printer;
 pub mod sound;
 
@@ -46,7 +47,10 @@ pub struct Huddle {
     /// the printout the huddle is shown as (`printer`)
     film: toy_kit::film::Film,
     reduce_motion: bool,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
+    plate: plate::Plate,
+    /// A finger's scratch on the plate: where (pt), and since when.
+    scratch: Option<([f64; 2], f64)>,
     /// the world point (metres) at the screen's middle
     eye: [f32; 2],
     flakes: Vec<[f32; 3]>,
@@ -73,7 +77,29 @@ impl Huddle {
         ]
     }
 
+    /// What the sound hears, after a step: the plate read under its line, and the finger's scratch.
+    fn hear(&mut self, dt: f32) {
+        let wind = (self.flock.gust / (2.0 * WIND)).clamp(0.0, 1.0);
+        let screen: Vec<[f64; 2]> = self
+            .flock
+            .birds
+            .iter()
+            .map(|b| self.to_screen(b.p))
+            .collect();
+        self.plate
+            .read(screen.into_iter(), self.size_pt, dt, wind, &self.ears);
+        // a held finger is read again each time the line passes it
+        if let Some((q, since)) = self.scratch {
+            let x = self.plate.at as f64 * self.size_pt[0];
+            let on = self.t - since < 0.4 || (q[0] - x).abs() < plate::LINE_PT * 2.0;
+            self.ears.scratch.set(if on { 1.0 } else { 0.0 });
+        } else {
+            self.ears.scratch.set(0.0);
+        }
+    }
+
     fn touch_up(&mut self, ctx: &mut Ctx, q: [f64; 2]) {
+        self.scratch = None;
         let Some(t) = self.touch.take() else {
             return;
         };
@@ -83,8 +109,10 @@ impl Huddle {
         let w = self.to_world(q);
         if let Some(i) = self.flock.at(w, flock::SPACING * 1.2) {
             self.flock.nudge(i);
-            let pan = ((q[0] / self.size_pt[0]) * 2.0 - 1.0) as f32;
-            self.sound.call(pan, 1.0);
+            self.ears
+                .call_step
+                .set(plate::step_of(q[1], self.size_pt[1]));
+            self.ears.calls.add(1.0);
             ctx.haptic();
         }
     }
@@ -247,7 +275,9 @@ impl Toy for Huddle {
             painter: Painter::new(gpu),
             film: printer::new(gpu, [ctx.width, ctx.height]),
             reduce_motion: ctx.reduce_motion,
-            sound: sound::Sound::default(),
+            ears: Default::default(),
+            plate: Default::default(),
+            scratch: None,
             eye: c,
             flakes: Vec::new(),
             touch: None,
@@ -300,6 +330,12 @@ impl Toy for Huddle {
         let q = [e.x, e.y];
         match e.phase {
             Phase::Down => {
+                // a scratch through the plate's mastic, heard at once
+                self.scratch = Some((q, self.t));
+                self.ears
+                    .scratch_step
+                    .set(plate::step_of(q[1], self.size_pt[1]));
+                self.ears.scratch.set(1.0);
                 self.touch = Some(Touch {
                     id: e.id,
                     from: q,
@@ -352,8 +388,11 @@ impl Toy for Huddle {
                 self.calls_owed += 0.35;
                 if self.calls_owed >= 1.0 {
                     self.calls_owed -= 1.0;
-                    let x = (p[0] - self.eye[0]) as f64 * PT_PER_M / self.size_pt[0] * 2.0;
-                    self.sound.call(x as f32, 0.5);
+                    let q = self.to_screen(p);
+                    self.ears
+                        .call_step
+                        .set(plate::step_of(q[1], self.size_pt[1]));
+                    self.ears.calls.add(1.0);
                 }
             }
         }
@@ -363,7 +402,7 @@ impl Toy for Huddle {
         self.eye[0] += (c[0] - self.eye[0]) * k;
         self.eye[1] += (c[1] - self.eye[1]) * k;
         self.blow_flakes(dt);
-        self.sound.wind(self.flock.gust);
+        self.hear(dt);
         // a gust the finger raised dies back to the day's wind; its direction stays
         if self.touch.is_none() {
             self.flock.gust += (WIND - self.flock.gust) * (dt * 0.08).min(1.0);
@@ -405,7 +444,7 @@ impl Toy for Huddle {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {

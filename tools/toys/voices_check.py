@@ -15,8 +15,8 @@ from switches_check import ROOT, TOYS, held_crates
 
 # Toys whose sound came before the period voices and is still to be revoiced: they need a sound and a plan
 # that records it, not yet its account. This list may only shrink.
-REVOICING = {'meander', 'huddle', 'wave', 'frost', 'bore',
-             'pando', 'nazare', 'fireflies', 'swell'}
+REVOICING = {'meander', 'wave', 'frost', 'bore',
+             'pando', 'nazare'}
 
 
 def problems() -> list[str]:
