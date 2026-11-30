@@ -56,8 +56,8 @@ Mexico*, Journal of the Lepidopterists' Society 46(2): 97–105
   The third switch; a cloud turns them back.
 - **Crawling up**: Calvert and Cohen (1983), cited there, *The adaptive significance of crawling up onto
   foliage for the survival of grounded overwintering monarch butterflies*.
-- **The sound**: "an increase in the tempo of sound caused by the butterflies colliding with each other and
-  with the vegetation" as more fly. The toy's patter quickens with the share flying.
+- **The colony's sound**: "an increase in the tempo of sound caused by the butterflies colliding with each other and
+  with the vegetation" as more fly. The toy's patter quickens with the share flying (below, The sound).
 
 Bill Calvert, *Why Do Monarch Butterflies Shiver?* (Journey North,
 <https://archive.journeynorth.org/jnorth/tm/monarch/ShiveringBehavior.html>): "Monarchs can crawl at
@@ -147,3 +147,41 @@ hung monarch overlaps the one below; one in 150 of the flying drawn four times l
 its forewings and hindwings outlined from a monarch's shape and filled with orange hatching, with veins,
 the black border and its white dots; a glow where the shaft comes in at the top; the colours of every pencil; the mark sizes. Pastel
 backgrounds and the film's dissolves are not used.
+
+## The sound (`sound.rs`)
+
+What was fetched about how the film's sound was made:
+
+- Normand Roger wrote it: "Normand Roger – qui collabore aux projets du cinéaste depuis *Illusion?* – compose
+  la trame sonore du film" (Radio-Canada,
+  <https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives>).
+  The credits: "Musique : Normand Roger", "Mixage : Michel Descombes et André Gagnon", "Ingénieur du son ou
+  Preneur de son : Hervé J. Bibeau" (Le cinéma québécois en France,
+  <https://www.cinemaquebecois.fr/court-metrage/lhomme-qui-plantait-des-arbres/>); a film club's sheet adds
+  "en collaboration avec Denis L. Chartrand" (<https://francoispapin.github.io/NPEi.lab/pdf2/L_homme_qui_plantait.cahier.pdf>).
+- What it is like: "du fait de l'omniprésence de la voix du narrateur (Philippe Noiret), la musique,
+  parcimonieuse, se fond avec le bruit du vent, les voix des humains, les cris des oiseaux, tandis que les
+  bruits concrets accompagnent et illustrent le récit : bruits des pas, crissements des insectes, clochettes"
+  (Atmosphères 53, the teachers' dossier above). A later dossier repeats the list and adds "bêlements des
+  moutons, aboiements du chien" (Orchestre Régional de Normandie, 2022,
+  <https://www.orchestrenormandie.com/wp-content/uploads/2022/10/dossier-pedagogique-lhomme-qui-plantait-des-arbres.pdf>;
+  the instruments that dossier names are its own ciné-concert's, not the film's).
+- Not found: which instruments the score was played on, or how Roger and Chartrand made it in 1987. An
+  interview with Roger (Animation World Network) could not be fetched.
+
+How the toy follows it: the track is mostly concrete sound, the music sparse and inside the wind.
+
+- The concrete sounds: the monarchs' wings, a papery patter whose tempo rises with the share flying (the
+  colony's sound, above), and the wind in the firs, always faintly there, a gust's roar on top from the side it
+  blows. Both are noise shaped by filters: drawn, not recorded at El Rosario.
+- The music: a reed line on six-operator FM (`voice::fm`, the DX7's manner; `docs/voices.md` says what is
+  attested of the instrument). This is our choice of its year's instrument, not the score's: the score's
+  instruments were not found. A note now and then, held long while the grove is still and coming quicker as
+  more fly (from one in a hundred in the air to seven); on a pentatonic scale over D, wandering a step or two,
+  drawn up the scale by a strong sun and down it under a cloud; sinking under the wind (three quarters
+  quieter) at a gust, as the film's music "se fond avec le bruit du vent".
+- A touch plays it at once: the finger that lays the sun sounds a note where it is (left low, right high) and
+  one more for each step of the scale it crosses as it drags, with a small FM bell rung softly with the first
+  (the film's "clochettes"; a sheep bell's sound in a fir forest is our liberty).
+- Kept from the machine: no filter on the FM, operators read from a sine table, sixteen voices at most.
+  Invented: the patch (algorithm 1, two pairs), the scale, the timings, the mix.
