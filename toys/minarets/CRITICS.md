@@ -1,0 +1,31 @@
+# The Shaking Minarets: critics' log
+
+Each round a fresh critic judged the toy from full-size frames and films only (not the code), with the
+verdicts before it. Under each verdict, what the maker changed.
+
+## Round 1
+
+- **First:** a pencil elevation on cream paper (hatched iwan, lattice minarets, stick visitors) that reads as
+  a hand-drawn film still, nothing like a miniature or Kanoon; then the left minaret rocking; then the bell.
+  The caretaker is an unreadable white blob. The sway is small (about ±35 px at the finial on 1179 px).
+- **Weakest:** the finger is weaker than the caretaker. Taps in time only reach his level; taps half a swing
+  late built it up instead of calming it; a held finger moving ±72 px moved the tower ±12–19 px; after
+  letting go the left tower never takes up the sway; the caretaker vanishes at the first touch.
+- **Change:** make the finger the strongest force: a held tower follows the hand, taps in time drive it
+  well past the caretaker until the far tower and bell answer, taps out of time plainly calm it; sway big
+  enough to read across the room.
+- **Couldn't judge:** the santur and the track's character; the feel of a touch; the 12 a second boil on a
+  device; whether "Roof joins them" off stills the right tower.
+- **Also:** the paper is warm sepia, not black-and-white on white.
+- **Ship:** no.
+
+**Maker:** the hand now holds the top (it follows the finger within about 40 ms; a finger held still eases it
+upright); a tap shoves nearly twice as hard, so taps in time reach about 1.3 times the caretaker's sway and
+three taps against the swing take it from that to a quarter within a second (measured from the films). The
+sway is drawn half again larger. The caretaker stays in his lantern, a face with hair and a moustache, his
+arms folded on the sill at rest and gripping the jambs when he shakes; he stands back while a finger holds
+the tower. The projector's tint is near neutral. The far tower answers a third of a held tower's sway when
+it is rocked at its own rate, which is what the real towers do (Hosseinzadeh and Hosseinzadeh, WCEE 2012); after letting go both settle
+within a few seconds at the measured damping, so the left can't take up more than that without lying about
+the physics. Added, unasked: pigeons on the parapet that go up when a tower sways harder than the caretaker
+makes it, and come back.

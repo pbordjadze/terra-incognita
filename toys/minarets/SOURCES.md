@@ -39,11 +39,19 @@ joined by the roof's coupling, set so a tower driven at resonance carries about 
 measured ±5 cm. Sways past 5 cm soften the tower a little (the free/forced difference), which detunes it from
 its twin. Invented: the caretaker's routine (9 s of shaking, 5 s of rest; he pushes with the tower's motion, as
 a person feeling for its resonance does), the rubbing that stops a wild sway past 8 cm, and the bell's
-pendulum (12 cm cord, its clapper at 0.16 rad).
+pendulum (12 cm cord, its clapper at 0.16 rad). Also invented, for the toy: a finger is stronger than any
+person (a held top follows the hand, about 40 ms behind; a tap is a shove worth 0.35 m/s at the top, so taps in
+time take a tower past the caretaker's 5 cm and taps against its swing stop it), and the caretaker stands back
+while a finger holds his tower.
 
 **Drawn larger than life.** A 5 cm sway on a 7.5 m tower is a third of a degree: on a phone, a pixel or two. The
-sway is drawn ten times larger (`scene::SWAY_DRAWN`), rocking about the roof as the paper's 80% says. The
-lanterns are drawn a little larger than they are, so the caretaker in one can be seen.
+sway is drawn eighteen times larger (`scene::SWAY_DRAWN`), rocking about the roof as the paper's 80% says, so
+it reads across a room. The lanterns are drawn about half again larger than they are, so the caretaker in one
+can be seen as a man.
+
+**The pigeons.** Invented, as a small surprise: seven pigeons sit on the parapet and go up when a tower sways
+harder than the caretaker makes it, wheel round the sky and come back. Isfahan is a city of pigeons (its
+old pigeon towers are well known); no source here says any roost on this monument.
 
 **The monument.** Wikipedia, "Monar Jonban" (https://en.wikipedia.org/wiki/Monar_Jonban): "both shake and sway
 when one of them is shaken"; the minarets are "accessible via a staircase, which is no longer permitted and only

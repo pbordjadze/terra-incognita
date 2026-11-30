@@ -1,6 +1,6 @@
 //! The pigeons on the parapet: they sit through the caretaker's usual shaking, but a sway bigger than his
 //! (a finger's, pumped up in time) puts the ones near that tower up into the sky, where they wheel round and
-//! come back to their places. Invented, as a small surprise; pigeons live on most of Isfahan's monuments.
+//! come back to their places. Invented, as a small surprise (SOURCES.md).
 
 use crate::pencil::{Pencil, Rng};
 use crate::scene::ROOF;
