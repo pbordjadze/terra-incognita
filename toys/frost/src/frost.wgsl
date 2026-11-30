@@ -14,6 +14,14 @@ const N: i32 = 512;
 const HALF: i32 = 256;
 const MARGIN: i32 = 28;
 const EMPTY: u32 = 0xffffffffu;
+// the stats buffer's word after the slots' and the probe's: the window's half-width (span.rs)
+const SPAN_AT: u32 = 52u;
+// then the cells a step froze, counted as grow lists them (froze), and the count claim reads
+const FROZE_AT: u32 = 53u;
+const FROZE_N: u32 = 54u;
+const FROZE_CAP: u32 = 65536u;
+// then each slot's window's half-width (steps.rs)
+const SPANS_AT: u32 = 56u;
 
 struct Slot {
   center: vec2<f32>,
@@ -70,6 +78,8 @@ struct Op {
 // the glaze: where a melt froze again smooth, how far inside its edge (points, as f32 bits; 0 is glass
 // frost can catch on). Frost grows into it only a fringe deep (fringe_at): a wipe stays clear.
 @group(0) @binding(7) var<storage, read_write> glaze: array<atomic<u32>>;
+// the cells the step froze: slot << 18 | (r + HALF) << 9 | (q + HALF)
+@group(0) @binding(8) var<storage, read_write> froze: array<u32>;
 
 fn hexdist(q: i32, r: i32) -> i32 {
   return (abs(q) + abs(r) + abs(q + r)) / 2;
@@ -176,12 +186,13 @@ fn u_of(k: u32, q: i32, r: i32) -> f32 {
 
 @compute @workgroup_size(8, 8, 1)
 fn grow(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let k = gid.z;
-  if gid.x >= u32(N) || gid.y >= u32(N) || G.slots[k].live == 0u {
+  let k = GROWING.slot;
+  let w = i32(atomicLoad(&stats[SPANS_AT + k]));
+  if i32(gid.x) > 2 * w || i32(gid.y) > 2 * w || G.slots[k].live == 0u {
     return;
   }
-  let q = i32(gid.x) - HALF;
-  let r = i32(gid.y) - HALF;
+  let q = i32(gid.x) - w;
+  let r = i32(gid.y) - w;
   let d = hexdist(q, r);
   let reach = i32(atomicLoad(&stats[k * 4u]));
   let i = at(k, q, r);
@@ -213,24 +224,96 @@ fn grow(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   let mean = (u_of(k, q + 1, r) + u_of(k, q - 1, r) + u_of(k, q, r + 1) + u_of(k, q, r - 1) + u_of(k, q + 1, r - 1)
     + u_of(k, q - 1, r + 1)) / 6.0;
-  dst[i] = u + 0.5 * G.alpha * (mean - u) + v;
+  let next = u + 0.5 * G.alpha * (mean - u) + v;
+  dst[i] = next;
+  if ice(next) && !ice(s) {
+    let j = atomicAdd(&stats[FROZE_AT], 1u);
+    if j < FROZE_CAP {
+      froze[j] = (k << 18u) | (u32(r + HALF) << 9u) | u32(q + HALF);
+    }
+  }
+}
+
+// The windows the steps run over this frame (steps.rs): for each slot, the square of half-width w round
+// its grid's middle. A crystal's reach grows at most a cell a step (a cell freezes only beside ice) and
+// grow leaves alone every cell further than MARGIN beyond it, so a window of the crystal's reach, MARGIN
+// and a frame's most steps (lib.rs: 40) and one holds every cell a step can change.
+struct Args {
+  span: vec4<u32>,  // the widest window: workgroups across, down, a slot each; its half-width
+  list: vec4<u32>,  // claim_list's workgroups: one a 64 cells a step froze
+  grid: vec4<u32>,  // claim's over the widest window, only when more froze than the list holds
+  slots: array<vec4<u32>, 12>,  // each slot's own window for grow: workgroups across, down, 1
+};
+@group(1) @binding(0) var<storage, read_write> args: Args;
+// the slot grow is growing (a dynamic offset into a buffer of the twelve)
+struct Growing {
+  slot: u32,
+};
+@group(2) @binding(0) var<uniform> GROWING: Growing;
+
+@compute @workgroup_size(1, 1, 1)
+fn size() {
+  var widest = 0;
+  for (var k = 0u; k < 12u; k++) {
+    var groups = 0u;
+    var w = 0;
+    if G.slots[k].live != 0u {
+      w = min(i32(atomicLoad(&stats[k * 4u])) + MARGIN + 41, HALF - 1);
+      groups = u32(2 * w + 8) / 8u;
+    }
+    args.slots[k] = vec4<u32>(groups, groups, 1u, 0u);
+    atomicStore(&stats[SPANS_AT + k], u32(w));
+    widest = max(widest, w);
+  }
+  let groups = u32(2 * widest + 8) / 8u;
+  args.span = vec4<u32>(groups, groups, 12u, u32(widest));
+  atomicStore(&stats[SPAN_AT], u32(widest));
+}
+
+// after a step's grow: how many cells froze, for claim_list (or, past the list's room, claim)
+@compute @workgroup_size(1, 1, 1)
+fn tally() {
+  let n = atomicExchange(&stats[FROZE_AT], 0u);
+  atomicStore(&stats[FROZE_N], n);
+  if n <= FROZE_CAP {
+    args.list = vec4<u32>((n + 63u) / 64u, 1u, 1u, 0u);
+    args.grid = vec4<u32>(0u, 1u, 1u, 0u);
+  } else {
+    args.list = vec4<u32>(0u, 1u, 1u, 0u);
+    args.grid = args.span;
+  }
 }
 
 // after a step: newly frozen cells claim their place on the pane (the lowest id wins a tie, so the
-// result is the same whatever order the GPU runs them in), widen the region and are counted
+// result is the same whatever order the GPU runs them in), widen the region and are counted. The cells
+// come from grow's list (claim_list); claim looks over the whole window for them only when the list
+// overflowed.
 @compute @workgroup_size(8, 8, 1)
 fn claim(@builtin(global_invocation_id) gid: vec3<u32>) {
   let k = gid.z;
-  if gid.x >= u32(N) || gid.y >= u32(N) || G.slots[k].live == 0u {
+  let w = i32(atomicLoad(&stats[SPAN_AT]));
+  if i32(gid.x) > 2 * w || i32(gid.y) > 2 * w || G.slots[k].live == 0u {
     return;
   }
-  let q = i32(gid.x) - HALF;
-  let r = i32(gid.y) - HALF;
+  let q = i32(gid.x) - w;
+  let r = i32(gid.y) - w;
   let i = at(k, q, r);
   // (dst is the step's result; src what it was)
-  if !(ice(dst[i]) && !ice(src[i])) {
+  if ice(dst[i]) && !ice(src[i]) {
+    claim_cell(k, q, r);
+  }
+}
+
+@compute @workgroup_size(64, 1, 1)
+fn claim_list(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if gid.x >= min(atomicLoad(&stats[FROZE_N]), FROZE_CAP) {
     return;
   }
+  let e = froze[gid.x];
+  claim_cell(e >> 18u, i32(e & 511u) - HALF, i32((e >> 9u) & 511u) - HALF);
+}
+
+fn claim_cell(k: u32, q: i32, r: i32) {
   let p = pane_of(k, q, r);
   let id = G.slots[k].id;
   // (the glass three cells round its ice: another crystal's arms keep that far off, a clear seam)

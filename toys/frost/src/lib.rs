@@ -13,6 +13,7 @@ mod keys;
 mod layout;
 mod readback;
 mod sound;
+mod steps;
 
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Toy};
@@ -206,8 +207,7 @@ pub struct Frost {
     binds: [wgpu::BindGroup; 2],
     draw_bind: wgpu::BindGroup,
     keys: keys::Keys,
-    grow: wgpu::ComputePipeline,
-    claim: wgpu::ComputePipeline,
+    steps: steps::Steps,
     seed: wgpu::ComputePipeline,
     melt_cells: wgpu::ComputePipeline,
     melt_pane: wgpu::ComputePipeline,
@@ -559,7 +559,7 @@ impl Toy for Frost {
         toy_kit::budget::count(mask_len as u64 * 4);
         let stats = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("frost stats"),
-            size: SLOTS as u64 * 16 + 16,
+            size: SLOTS as u64 * 16 + 80,
             usage: st | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
@@ -578,47 +578,14 @@ impl Toy for Frost {
 
         toy_kit::step("frost: the automaton's pipelines");
         let layout = layout::sim(dev);
-        let binds = [0usize, 1].map(|p| {
-            dev.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("frost sim"),
-                layout: &layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: globals.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: grids[p].as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: grids[1 - p].as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: mask.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: stats.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: field.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: op.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: glaze.as_entire_binding(),
-                    },
-                ],
-            })
-        });
         let shader = gpu.shader("frost sim", include_str!("frost.wgsl"));
+        let steps = steps::Steps::new(gpu, &layout, &shader);
+        let binds = [0usize, 1].map(|p| {
+            let (globals, op) = (&globals, &op);
+            let grids = [&grids[p], &grids[1 - p]];
+            let rest = [&mask, &stats, &field, op, &glaze, &steps.froze];
+            layout::sim_bind(dev, &layout, [globals, grids[0], grids[1]].into_iter().chain(rest))
+        });
         let pl = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("frost sim"),
             bind_group_layouts: &[Some(&layout)],
@@ -634,9 +601,7 @@ impl Toy for Frost {
                 cache: None,
             })
         };
-        let (grow, claim, seed, melt_cells, melt_pane, paint) = (
-            compute("grow"),
-            compute("claim"),
+        let (seed, melt_cells, melt_pane, paint) = (
             compute("seed"),
             compute("melt_cells"),
             compute("melt_pane"),
@@ -662,8 +627,7 @@ impl Toy for Frost {
             binds,
             draw_bind,
             keys,
-            grow,
-            claim,
+            steps,
             seed,
             melt_cells,
             melt_pane,
@@ -988,15 +952,8 @@ impl Toy for Frost {
         let n = self.owed.floor() as u32;
         self.owed -= n as f64;
         if self.live() > 0 {
+            self.parity = self.steps.run(&mut enc, &self.binds, self.parity, n);
             let mut cp = enc.begin_compute_pass(&Default::default());
-            for _ in 0..n {
-                cp.set_bind_group(0, &self.binds[self.parity], &[]);
-                cp.set_pipeline(&self.grow);
-                cp.dispatch_workgroups(wg, wg, SLOTS as u32);
-                cp.set_pipeline(&self.claim);
-                cp.dispatch_workgroups(wg, wg, SLOTS as u32);
-                self.parity = 1 - self.parity;
-            }
             // the pane's ice from the latest grids (now binding 1 of this parity)
             cp.set_bind_group(0, &self.binds[self.parity], &[]);
             cp.set_pipeline(&self.paint);
