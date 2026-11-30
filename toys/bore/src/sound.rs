@@ -4,10 +4,10 @@
 //! plays a storm: the drum's roll that runs faster and faster as danger comes, the great gong when it
 //! strikes. Here the roar of the bore as it comes up the river is the big drum's roll, its strokes closer
 //! together and louder the nearer and higher the wall; where it breaks, the zither's strings are swept
-//! down in a tremolo of white water; where it strikes the seawall, the great gong (its pitch sinking as
-//! it rings) and the cymbals; and as it nears, over the crowd's waiting, the bamboo flute's buzzing line
-//! climbs. A finger dragging the moon plucks a zither string for each day it passes, low and full at the
-//! springs, high and thin at the neaps.
+//! down in a tremolo of white water; when it reaches the seawall beside us, the great gong (its pitch
+//! sinking as it rings) and the cymbals; and the crowd's waiting is the bamboo flute's buzzing line, soft
+//! while they wait and climbing as it nears. A finger dragging the moon plucks a zither string for each
+//! day it passes, low and full at the springs, high and thin at the neaps.
 
 use std::sync::Arc;
 use toy_kit::voice::{sine, soft, Ear, Noise, OnePole, Svf};
@@ -26,13 +26,14 @@ fn step_hz(step: i32) -> f32 {
 /// What the sound hears.
 #[derive(Default)]
 struct Ears {
-    /// the roar (0..1), the breaking (0..1), the crowd's waiting (0..1), the wall struck (0..1), where
-    /// the bore is (-1..1)
+    /// the roar (0..1), the breaking (0..1), the crowd's waiting (0..1), where the bore is (-1..1)
     roar: Ear,
     hiss: Ear,
     crowd: Ear,
-    slap: Ear,
     pan: Ear,
+    /// the wall beside us struck since the sound last looked, and how hard (0..1)
+    strikes: Ear,
+    strike: Ear,
     /// days the moon was dragged past since the sound last looked, and the last one's spring (0 neap ..
     /// 1 spring)
     days: Ear,
@@ -43,20 +44,24 @@ struct Ears {
 pub struct Sound(Arc<Ears>);
 
 impl Sound {
-    /// The roar (0..1), the breaking hiss (0..1), the crowd (0..1), the wall struck (0..1), and where
-    /// along left and right the bore is (-1..1).
-    pub fn set(&self, roar: f32, hiss: f32, crowd: f32, slap: f32, pan: f32) {
+    /// The roar (0..1), the breaking hiss (0..1), the crowd (0..1), and where along left and right the
+    /// bore is (-1..1).
+    pub fn set(&self, roar: f32, hiss: f32, crowd: f32, pan: f32) {
         let e = &self.0;
         e.roar.set(roar);
         e.hiss.set(hiss);
         e.crowd.set(crowd);
-        e.slap.set(slap);
         e.pan.set(pan);
     }
-    /// The moon dragged past a day: how near a spring tide that day is (0 neap .. 1 spring).
-    pub fn day(&self, spring: f32) {
+    /// The bore reaching the wall beside us, this hard (0..1).
+    pub fn strike(&self, hard: f32) {
+        self.0.strike.set(hard);
+        self.0.strikes.add(1.0);
+    }
+    /// The moon dragged past `n` days: how near a spring tide the last is (0 neap .. 1 spring).
+    pub fn days(&self, n: u32, spring: f32) {
         self.0.spring.set(spring);
-        self.0.days.add(1.0);
+        self.0.days.add(n as f32);
     }
     pub fn synth(&self) -> Box<dyn Synth> {
         sine(0.0); // the sine table, built here rather than on the audio thread
@@ -73,6 +78,8 @@ struct Pluck {
     t: f32,
     pan: f32,
     bend: f32,
+    /// seconds to fall to a third
+    ring: f32,
 }
 
 impl Pluck {
@@ -88,7 +95,7 @@ impl Pluck {
         }
         let attack = (self.t / 0.002).min(1.0);
         self.t += dt;
-        let env = (-self.t / 0.9).exp() * self.amp;
+        let env = (-self.t / self.ring).exp() * self.amp;
         if env < 1e-5 {
             self.amp = 0.0;
         }
@@ -129,11 +136,54 @@ impl Gong {
         let cym = self.wash.tick(noise, 6500.0, 0.6, sr).high * (-self.t / 0.45).exp() * 0.5;
         let attack = (self.t / 0.003).min(1.0);
         self.t += dt;
-        if self.t > 6.0 {
+        // rung out: the first mode under a hundred-thousandth
+        if (-self.t / GONG_MODES[0].2).exp() * self.amp < 1e-5 {
             self.amp = 0.0;
             self.wash = Svf::default();
         }
         (s * 0.5 + cym) * self.amp * attack
+    }
+}
+
+/// The big drum: one membrane, ringing, each stroke a kick to it (so strokes ring on under each other
+/// as on a real drum), its pitch sprung up by the stroke and falling to its rest, and the stick's slap.
+#[derive(Default, Clone, Copy)]
+struct Drum {
+    /// the membrane's motion (a turning phasor), seconds since the last stroke and how hard it was
+    re: f32,
+    im: f32,
+    t: f32,
+    amp: f32,
+    skin: OnePole,
+}
+
+impl Drum {
+    fn strike(&mut self, amp: f32) {
+        self.im += amp;
+        self.t = 0.0;
+        self.amp = amp;
+    }
+    fn tick(&mut self, noise: f32, sr: f32) -> f32 {
+        let dt = 1.0 / sr;
+        let hz = 62.0 * (1.0 + 0.6 * (-self.t / 0.03).exp());
+        let w = std::f32::consts::TAU * hz / sr;
+        let r = (-1.0 / (0.22 * sr)).exp();
+        let (c, s) = (w.cos() * r, w.sin() * r);
+        let (re, im) = (self.re, self.im);
+        self.re = re * c - im * s;
+        self.im = re * s + im * c;
+        if self.re.abs() + self.im.abs() < 1e-7 {
+            self.re = 0.0;
+            self.im = 0.0;
+        }
+        let mut slap = 0.0;
+        if self.t < 0.08 {
+            slap = self.skin.low(noise, 900.0, sr) * (-self.t / 0.012).exp() * self.amp;
+        } else if self.t < 0.08 + dt {
+            self.skin = OnePole::default();
+        }
+        self.t += dt;
+        self.im + slap * 2.0
     }
 }
 
@@ -144,16 +194,18 @@ pub struct Ensemble {
     hiss: f32,
     crowd: f32,
     pan: f32,
-    slap_was: f32,
-    /// the drum: time to its next stroke, its stroke's age and loudness, its membrane's phase
+    /// the drum: time to its next stroke, and the drum
     drum_next: f32,
-    drum_t: f32,
-    drum_amp: f32,
-    drum_ph: f32,
-    drum_skin: OnePole,
-    drum_skin_live: bool,
-    /// the zither: its strings, the next to pluck, and the tremolo's next pluck and place in its sweep
-    strings: [Pluck; 10],
+    big_drum: Drum,
+    /// strokes struck, for the tests
+    struck: u32,
+    /// the zither: its strings, the next to pluck, and the tremolo's next pluck and place in its sweep;
+    /// the moon's days still to pluck and the wait to the next
+    strings: [Pluck; 16],
+    days_left: u32,
+    day_wait: f32,
+    day_step: i32,
+    day_amp: f32,
     next_string: usize,
     trem_next: f32,
     trem_step: i32,
@@ -186,14 +238,17 @@ impl Ensemble {
             hiss: 0.0,
             crowd: 0.0,
             pan: 0.0,
-            slap_was: 0.0,
             drum_next: 0.0,
-            drum_t: 9.0,
-            drum_amp: 0.0,
-            drum_ph: 0.0,
-            drum_skin: OnePole::default(),
-            drum_skin_live: false,
-            strings: [Pluck::default(); 10],
+            big_drum: Drum {
+                t: 9.0,
+                ..Drum::default()
+            },
+            struck: 0,
+            strings: [Pluck::default(); 16],
+            days_left: 0,
+            day_wait: 0.0,
+            day_step: 0,
+            day_amp: 0.0,
             next_string: 0,
             trem_next: 0.0,
             trem_step: 14,
@@ -209,7 +264,7 @@ impl Ensemble {
         }
     }
 
-    fn pluck(&mut self, step: i32, amp: f32, pan: f32, bend: f32) {
+    fn pluck(&mut self, step: i32, amp: f32, pan: f32, bend: f32, ring: f32) {
         self.strings[self.next_string] = Pluck {
             ph: [0.0; 3],
             hz: step_hz(step),
@@ -217,6 +272,7 @@ impl Ensemble {
             t: 0.0,
             pan,
             bend,
+            ring,
         };
         self.next_string = (self.next_string + 1) % self.strings.len();
     }
@@ -228,34 +284,22 @@ impl Ensemble {
             if self.drum_next <= 0.0 {
                 let r = self.roar.min(1.0);
                 self.drum_next += 1.0 / (1.0 + 15.0 * r * r);
-                self.drum_t = 0.0;
-                self.drum_amp = 0.25 + 0.75 * r;
-                self.drum_skin_live = true;
+                // (each kick a little less as the roll packs, so it swells rather than piles up)
+                self.big_drum
+                    .strike((0.25 + 0.75 * r) * (0.35 + 0.65 / (1.0 + 2.0 * r)));
+                self.struck += 1;
             }
         } else {
             self.drum_next = 0.0;
         }
-        if self.drum_t > 0.6 {
-            if self.drum_skin_live {
-                self.drum_skin = OnePole::default();
-                self.drum_skin_live = false;
-            }
-            return 0.0;
-        }
-        // the membrane: struck sharp, its pitch falling to its rest
-        let hz = 62.0 * (1.0 + 0.6 * (-self.drum_t / 0.03).exp());
-        self.drum_ph = (self.drum_ph + hz * dt).fract();
-        let body = sine(self.drum_ph) * (-self.drum_t / 0.22).exp();
-        let slap =
-            self.drum_skin.low(self.noise.white(), 900.0, 1.0 / dt) * (-self.drum_t / 0.012).exp();
-        let attack = (self.drum_t / 0.0015).min(1.0);
-        self.drum_t += dt;
-        (body + slap * 2.0) * attack * self.drum_amp * self.roar.min(1.0).sqrt()
+        let n = self.noise.white();
+        self.big_drum.tick(n, 1.0 / dt) * self.roar.min(1.0).sqrt()
     }
 
     fn flute(&mut self, dt: f32, sr: f32) -> f32 {
-        // the flute takes up the crowd's waiting once the bore is coming, its phrase climbing as it nears
-        let want_level = ((self.crowd - 0.35) / 0.4).clamp(0.0, 1.0);
+        // the flute is the crowd's waiting, soft while they wait and fuller as the bore comes, its phrase
+        // climbing as it nears
+        let want_level = ((self.crowd - 0.1) / 0.65).clamp(0.0, 1.0);
         self.flute_level += (want_level - self.flute_level) * (dt / 0.4).min(1.0);
         if self.flute_level < 1e-4 && want_level == 0.0 {
             self.flute_level = 0.0;
@@ -301,24 +345,22 @@ impl Synth for Ensemble {
         let roar = clean(e.roar.get()).clamp(0.0, 1.0);
         let hiss = clean(e.hiss.get()).clamp(0.0, 1.0);
         let crowd = clean(e.crowd.get()).clamp(0.0, 1.0);
-        let slap = clean(e.slap.get()).clamp(0.0, 1.0);
         let pan = clean(e.pan.get()).clamp(-1.0, 1.0);
-        // the wall struck: the gong, once each time it rises
-        if slap > 0.2 && self.slap_was <= 0.2 {
+        // the wall beside us struck: the gong, as hard as it was struck
+        if e.strikes.take() >= 1.0 {
+            let hard = clean(e.strike.get()).clamp(0.0, 1.0);
             self.gong = Gong {
-                amp: 0.4 + 0.6 * slap,
+                amp: 0.3 + 0.7 * hard,
                 ..Gong::default()
             };
         }
-        if slap < 0.1 || slap > 0.2 {
-            self.slap_was = slap;
-        }
-        // the moon dragged: a string for each day passed
-        let days = e.days.take().min(4.0) as i32;
-        let spring = clean(e.spring.get()).clamp(0.0, 1.0);
-        for _ in 0..days {
-            let step = 4 + ((1.0 - spring) * 8.0).round() as i32;
-            self.pluck(step, 0.2 + 0.25 * spring, 0.0, 0.03);
+        // the moon dragged: a string for each day passed, one after another
+        let days = e.days.take().clamp(0.0, 30.0) as u32;
+        if days > 0 {
+            let spring = clean(e.spring.get()).clamp(0.0, 1.0);
+            self.days_left = (self.days_left + days).min(30);
+            self.day_step = 4 + ((1.0 - spring) * 8.0).round() as i32;
+            self.day_amp = 0.2 + 0.25 * spring;
         }
         let k = Glide(dt / 0.25);
         let frames = out.len() / channels.max(1);
@@ -327,6 +369,18 @@ impl Synth for Ensemble {
             self.hiss = k.to(self.hiss, hiss);
             self.crowd = k.to(self.crowd, crowd);
             self.pan = k.to(self.pan, pan);
+            // the days the moon passed, plucked one after another, each a step from the last
+            if self.days_left > 0 {
+                self.day_wait -= dt;
+                if self.day_wait <= 0.0 {
+                    self.day_wait = 0.045;
+                    self.days_left -= 1;
+                    let step = self.day_step + (self.days_left % 2) as i32;
+                    self.pluck(step, self.day_amp, 0.0, 0.03, 0.9);
+                }
+            } else {
+                self.day_wait = 0.0;
+            }
             // the breaking: the zither's strings swept down in tremolo, as fast as it breaks
             if self.hiss > 0.05 {
                 self.trem_next -= dt;
@@ -337,7 +391,7 @@ impl Synth for Ensemble {
                         self.trem_step = 14;
                     }
                     let p = self.pan + 0.3 * self.noise.white();
-                    self.pluck(self.trem_step, 0.06 + 0.12 * self.hiss, p, 0.0);
+                    self.pluck(self.trem_step, 0.06 + 0.12 * self.hiss, p, 0.0, 0.25);
                 }
             }
             let mut zither = [0.0f32; 2];
@@ -396,7 +450,7 @@ mod tests {
         let mut buf = vec![0.0f32; 2 * 2048];
         v.render(&mut buf, 2, 48_000.0);
         assert!(rms(&buf) < 1e-6);
-        s.day(1.0);
+        s.days(1, 1.0);
         v.render(&mut buf, 2, 48_000.0);
         assert!(rms(&buf) > 0.01, "{}", rms(&buf));
     }
@@ -405,18 +459,13 @@ mod tests {
     fn the_roll_quickens_as_the_bore_comes() {
         let strokes = |roar: f32| {
             let s = Sound::default();
-            s.set(roar, 0.0, 0.0, 0.0, 0.0);
+            s.set(roar, 0.0, 0.0, 0.0);
             let mut v = Ensemble::new(s.0.clone());
             v.roar = roar;
-            let mut n = 0;
             for _ in 0..48_000 * 4 {
-                let was = v.drum_t;
                 v.drum(1.0 / 48_000.0);
-                if v.drum_t < was {
-                    n += 1;
-                }
             }
-            n
+            v.struck
         };
         assert!(
             strokes(1.0) > strokes(0.2) * 4,
@@ -427,13 +476,30 @@ mod tests {
     }
 
     #[test]
+    fn the_wall_struck_sounds_the_gong_and_it_rings_out_to_nothing() {
+        let s = Sound::default();
+        let mut v = Ensemble::new(s.0.clone());
+        let mut buf = vec![0.0f32; 2 * 4800];
+        s.strike(0.5);
+        v.render(&mut buf, 2, 48_000.0);
+        assert!(rms(&buf) > 0.02, "{}", rms(&buf));
+        let mut last = 1.0;
+        for _ in 0..400 {
+            v.render(&mut buf, 2, 48_000.0);
+            last = rms(&buf);
+        }
+        assert!(v.gong.amp == 0.0 && last == 0.0, "{last}");
+    }
+
+    #[test]
     fn the_whole_stays_in_bounds_when_everything_sounds() {
         let s = Sound::default();
         let mut v = s.synth();
         let mut buf = vec![0.0f32; 2 * 4800];
-        s.set(1.0, 1.0, 1.0, 1.0, 0.5);
+        s.set(1.0, 1.0, 1.0, 0.5);
+        s.strike(1.0);
         for _ in 0..40 {
-            s.day(0.5);
+            s.days(3, 0.5);
             v.render(&mut buf, 2, 48_000.0);
             assert!(buf.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
         }

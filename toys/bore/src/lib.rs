@@ -13,11 +13,11 @@ pub mod view;
 
 use crowd::{Crowd, Stroke};
 use sound::Sound;
+use spray::Spray;
+use tide::{age_moon, read_library, slot, Front, Snap, Tide, AGES, YANGUAN};
 
 /// Days in the moon's month (the drag plucks one string a day).
 const LUNATION: f64 = 29.53;
-use spray::Spray;
-use tide::{age_moon, read_library, slot, Front, Snap, Tide, AGES, YANGUAN};
 use toy_kit::backdrop::BackdropParams;
 use toy_kit::field::Field;
 use toy_kit::paint::Painter;
@@ -79,6 +79,8 @@ pub struct Bore {
     t: f64,
     size_pt: [f64; 2],
     buzzed: bool,
+    /// whether this bore has struck the wall beside us yet (the gong)
+    struck: bool,
 }
 
 impl Bore {
@@ -148,16 +150,15 @@ impl Bore {
         }
     }
 
-    /// The spray where the front meets the stones (and where the crowd steps back from it), how hard it
-    /// slaps, and the promenade left wet.
+    /// The spray where the front meets the stones (and where the crowd steps back from it), the gong
+    /// when it reaches the wall beside us, and the promenade left wet.
     fn splash(
         &mut self,
         ctx: &mut Ctx,
         bore: Option<(Front, f64, f64)>,
         dt: f64,
-    ) -> (Option<(f64, f64)>, f64) {
+    ) -> Option<(f64, f64)> {
         let mut burst = None;
-        let mut slap = 0.0;
         if let Some((f, z, k)) = bore {
             let level = f.behind;
             let x = (view::WALL_TOP - level).max(0.0);
@@ -168,7 +169,13 @@ impl Bore {
                     .burst([x, level, zi], f.height() * k, broken, dt, self.rate);
                 let near = (1.0 - zi.max(0.0) / 400.0).max(0.0);
                 burst = Some((zi, (f.height() * (0.5 + broken) * k).min(1.0)));
-                slap = (f.height() * (0.5 + broken) * k * near).min(1.0);
+                let slap = (f.height() * (0.5 + broken) * k * near).min(1.0);
+                // the front reaching the wall beside us: the gong, as loud as the bore is big
+                if zi < 0.0 && !self.struck {
+                    self.struck = true;
+                    self.sound
+                        .strike((f.height() * (0.5 + broken) * k).min(1.0) as f32);
+                }
                 if zi < 40.0 && slap > 0.3 && !self.buzzed {
                     self.buzzed = true;
                     ctx.haptic();
@@ -179,9 +186,10 @@ impl Bore {
             }
         } else {
             self.buzzed = false;
+            self.struck = false;
         }
         self.wet = (self.wet - dt as f32 * 0.03).max(0.0);
-        (burst, slap)
+        burst
     }
 
     /// The eye goes down to the rail as the bore comes close, and back up the stand once it's past.
@@ -203,7 +211,7 @@ impl Bore {
     }
 
     /// What's heard: the roar as it nears, its hiss as it breaks.
-    fn voice(&mut self, bore: Option<(Front, f64, f64)>, slap: f64) {
+    fn voice(&mut self, bore: Option<(Front, f64, f64)>) {
         let (roar, hiss, pan) = match bore {
             Some((f, z, k)) => {
                 let near = 1.0 / (1.0 + z.abs() / 900.0);
@@ -222,7 +230,6 @@ impl Bore {
             roar.min(1.0) * quiet,
             hiss.min(1.0) * quiet,
             crowd * quiet,
-            slap as f32 * quiet,
             pan,
         );
     }
@@ -310,6 +317,7 @@ impl Toy for Bore {
             t: 0.0,
             size_pt: ctx.points(),
             buzzed: false,
+            struck: false,
         };
         toy.rate = toy.pace();
         Ok(toy)
@@ -336,10 +344,15 @@ impl Toy for Bore {
                     let was = self.moon;
                     self.moon = (d.moon0 + (e.x - d.x0) / w).rem_euclid(1.0);
                     // a string plucked for each day the moon is dragged past, heard at once
-                    let day = |m: f64| (m * LUNATION).floor() as i64;
-                    if day(was) != day(self.moon) {
-                        let spring = (std::f64::consts::TAU * self.moon).cos().abs();
-                        self.sound.day(spring as f32);
+                    // (across new moon, unwrapped)
+                    let step = (self.moon - was + 0.5).rem_euclid(1.0) - 0.5;
+                    let days = ((was + step) * LUNATION).floor() - (was * LUNATION).floor();
+                    if days != 0.0 {
+                        // how near a spring the day is, as the tide's own range has it (tide::half_range)
+                        let lag = 2.0 / LUNATION;
+                        let spring =
+                            0.5 + 0.5 * (std::f64::consts::TAU * 2.0 * (self.moon - lag)).cos();
+                        self.sound.days(days.abs() as u32, spring as f32);
                     }
                 }
             }
@@ -384,7 +397,7 @@ impl Toy for Bore {
         if next && self.cut.is_none() {
             self.cut_to(slot(self.on, self.age));
         }
-        let (burst, slap) = self.splash(ctx, bore, dt);
+        let burst = self.splash(ctx, bore, dt);
         let tide = &self.tide;
         self.spray.update(dt, self.rate, |x, z| {
             ground(x).max(tide.eta_at(YANGUAN - z))
@@ -395,7 +408,7 @@ impl Toy for Bore {
             let broken = smooth(1.2, 1.45, f.froude);
             self.spray.roll(z, f.behind, f.height() * k, broken, dt);
         }
-        self.voice(bore, slap);
+        self.voice(bore);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

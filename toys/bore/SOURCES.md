@@ -57,8 +57,9 @@ place in the sky are drawn. The sound is below (*The sound*).
 - So (`src/sound.rs`) the bore is played by a small Chinese folk ensemble, synthesised, in the pentatonic
   gong mode: the big drum's roll for its roar as it comes up the river, its strokes closer together and
   louder the nearer and higher the wall; the zither's strings swept down in tremolo where it breaks; the
-  great gong, sinking in pitch as it rings, and the cymbals where it strikes the seawall; the bamboo
-  flute, its membrane buzzing, climbing over the crowd's waiting as it nears. A finger dragging the moon
+  great gong, sinking in pitch as it rings, and the cymbals when it reaches the seawall beside us, as
+  loud as it is big; the bamboo flute, its membrane buzzing, the crowd's waiting, soft while they wait and
+  climbing as the bore nears. A finger dragging the moon
   plucks a zither string for each day it passes, low and full at the springs, high and thin at the neaps.
 - **Drawn, not sourced:** every instrument (a guess at a 1960 Shanghai studio's ensemble, not its
   documented score), the drum's accelerating roll and the falling gong after the opera's percussion as
