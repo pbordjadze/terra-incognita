@@ -155,7 +155,18 @@ impl Leaf {
         let d = self.dir();
         let (c, s) = (self.turn.cos(), self.turn.sin());
         // the midrib carries on from the petiole, rising a little, turned by `turn`
-        let x0 = norm([d[0] * c - d[2] * s, 0.28, d[0] * s + d[2] * c]);
+        let (hx, hz) = (d[0] * c - d[2] * s, d[0] * s + d[2] * c);
+        // and never broadside to the lens: at least three-quarter on, so the gape and both fringes of
+        // teeth show as a mouth rather than one lobe's flat face
+        let l = (hx * hx + hz * hz).sqrt().max(1e-6);
+        let (hx, hz) = (hx / l, hz / l);
+        let z = if hz < 0.0 {
+            -hz.abs().max(QUARTER)
+        } else {
+            hz.max(QUARTER)
+        };
+        let x = hx.signum() * (1.0 - z * z).max(0.0).sqrt();
+        let x0 = norm([x, 0.28, z]);
         // the mouth up, leaned back toward the lens about the midrib's side
         let side0 = norm(cross(x0, [0.0, 1.0, 0.0]));
         let up0 = norm(cross(side0, x0));
@@ -180,6 +191,9 @@ impl Leaf {
 /// to the left; a young one close to the lens at the bottom, out of focus; a small one at the back right.
 /// How much of their listed lean the traps other than the hero keep.
 const LEAN_REST: f32 = 0.0;
+
+/// The least a midrib turns from broadside (its share along the lens's line of sight).
+const QUARTER: f32 = 0.7;
 
 pub fn leaves() -> Vec<Leaf> {
     // (heading deg, petiole, length, width, lean deg, turn deg)

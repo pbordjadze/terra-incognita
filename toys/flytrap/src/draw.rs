@@ -12,7 +12,7 @@ use crate::trap::{self, Trap, HAIRS};
 const NS: usize = 16;
 const RHO: [f32; 8] = [0.0, 0.16, 0.32, 0.48, 0.64, 0.78, 0.87, 1.0];
 /// Teeth along each lobe's rim.
-const TEETH: usize = 17;
+const TEETH: usize = 19;
 
 /// A lobe's inner grey under the orthochromatic stock (its red photographs dark) and its outer (green).
 const LUM_IN: f32 = 0.44;
@@ -25,8 +25,11 @@ pub fn trap(m: &mut Mesh, tr: &Trap) {
     // the count, as the colourist cut it: the touched hairs gold while open, and along the jaw's teeth
     // a fifth more turned gold for each touch (the calcium isn't in the picture; this is the toy's own)
     let (n, k) = tr.marks();
-    let gold = ((n as f32 * k).min(trap::SEAL_AT as f32) / trap::SEAL_AT as f32 * TEETH as f32)
-        .round() as usize;
+    let gold = if k > 0.05 {
+        (n.min(trap::SEAL_AT) as usize, (3.0 * k).ceil() as usize)
+    } else {
+        (0, 0)
+    };
     let open_count = n > 0 && k > 0.05 && tr.is_open();
     for lobe in 0..2 {
         let mut grid = vec![[Vert::default(); RHO.len()]; NS + 1];
@@ -75,16 +78,17 @@ pub fn trap(m: &mut Mesh, tr: &Trap) {
     }
 }
 
-fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize, gold: usize) {
+fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize, gold: (usize, usize)) {
     let len = 0.22 * tr.leaf.length * (0.4 + 0.6 * tr.grown);
-    let lum = 0.62 * (1.0 - 0.7 * tr.dead);
+    // the cilia photograph dark against the pale sand: a mouth's fringe of spikes
+    let lum = 0.3 * (1.0 - 0.4 * tr.dead);
     for k in 0..TEETH {
         let s = -0.9 + 1.8 * (k as f32 + 0.5 * lobe as f32) / (TEETH as f32 - 0.5);
         let (rim, n_in) = tr.lobe_point(fr, lobe, s, 1.0);
         let (inner, _) = tr.lobe_point(fr, lobe, s, 0.9);
         let out = scene::norm(scene::sub(rim, inner));
         // shut, the teeth curl toward the other lobe and cross; sealed, they stand straight up
-        let curl = 0.75 * (1.0 - tr.cup).clamp(0.0, 2.0) * 0.5;
+        let curl = 0.75 * (1.0 - tr.cup).clamp(0.0, 2.0) * 0.5 + 0.3;
         let dir = scene::norm(scene::madd(out, n_in, curl));
         let dir = scene::norm(scene::add(
             scene::mul(dir, 1.0 - tr.upright),
@@ -92,7 +96,10 @@ fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize, gold: usize) {
         ));
         let mid = scene::madd(rim, dir, 0.55 * len);
         let tip = scene::madd(scene::madd(rim, dir, len), n_in, 0.08 * len);
-        if k < gold {
+        // the teeth in five groups of three, a plain tooth between: a group gold for each touch held,
+        // its teeth turning back one by one as the calcium falls
+        let (group, within) = (k / 4, k % 4);
+        if group < gold.0 && within < gold.1.min(3) {
             m.line(rim, mid, 0.05, 0.04, 0.8, D_GOLD, 2.0);
             m.line(mid, tip, 0.04, 0.02, 0.82, D_GOLD, 1.6);
         } else {
@@ -531,8 +538,9 @@ pub fn probe(m: &mut Mesh, at: [f32; 2], depth: f32, w: f32, h: f32) {
         at[1] + (root[1] - at[1]) * 0.45,
         depth * 0.8,
     ];
-    m.line_px(root, holder, 0.4, 0.3, 0.2, D_AMBER, 6.0);
-    m.line_px(holder, tip, 0.05, 0.015, 0.12, D_NONE, 1.6);
+    // a dry grass straw, as a naturalist touches a trap's hairs
+    m.line_px(root, holder, 0.14, 0.1, 0.62, D_YELLOW, 3.0);
+    m.line_px(holder, tip, 0.1, 0.03, 0.58, D_YELLOW, 1.6);
 }
 
 /// A dent the probe left in the sand, `age` seconds ago: a dark pit with a pale rim, filling in.

@@ -39,3 +39,26 @@ lobes read as a jaw (green outside, red within); longer teeth, quieter trigger h
 watermelon's seeds). Wiregrass arches from its crown; the sand has coarse quartz grains. The hint says
 "it counts to two"; the rules drop "days pass in seconds"; the credit is shorter. The style credit stays
 (the brief asks for it). · Conductor: continue, one round left.
+
+## Round 3 · 2026-11-30 05:10 ET · build e4f4d818 · critic: a fresh subagent of the batch's coordinator
+First: a hand-tinted old film right away; a field of red half-discs that still read as watermelon slices;
+the top trap's gold-tipped hairs and the spider, the snap at about 1.8 s, a dark green shell with its
+teeth crossed, the best moment; gold hairs going up trap after trap; the bottom trap shut with a bright
+yellow comb of teeth. Round 2's fixes hold (no dots, gold gone at the seal, ants scatter from the dent). |
+Weakest: the open traps are still watermelon slices, flat red faces with a green rind, no gape, no teeth
+as a mouth; the probe at 11 s, a brown plank that stops far from the trap that snaps; small stray white
+dots. | Change: open traps read as open jaws, three-quarter on, the gape, the fringe of teeth, the red
+inside. | Couldn't judge: the music and whether the snaps land on it; a fingertip on the hairs; frame
+rate; whether a first-time viewer sees that one touch is remembered; the single-touch gold faint at phone
+size. "Small prey slips out" and "Seals at five" switches nobody would touch; the style credit is
+sourcing. | Ship: no.
+The reader the same round: watermelon slices still; the gold along the teeth came in rows too long to
+count; sealed looks like snapped; the plank, the scratch and white dots look like leftovers.
+Maker's answer: taken, after the cap at the coordinator's word. No trap now lies broadside to the lens:
+each midrib turns at least three-quarter on, so the gape and both lobes show as a mouth; the teeth
+photograph dark against the sand as a fringe of spikes and curl in a little; the pale rind on the inside
+is a thin lip. The count is in groups: the jaw's teeth in five groups of three, one group gold for each
+touch, the teeth turning back one by one as the calcium falls. The probe is a thin dry straw whose tip is
+on the hair it touches. White dust specks are rare. · Conductor: done (three rounds, the coordinator's
+cap). Left for Paul's look: whether the open traps now read as jaws at first sight; the hall's music
+under a snap; whether a fingertip finds the hairs on a phone.

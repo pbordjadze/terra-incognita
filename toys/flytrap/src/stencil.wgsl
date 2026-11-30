@@ -138,7 +138,7 @@ fn stencil(k: i32, p: vec2<f32>, frame: f32) -> f32 {
     let ctr = (cell + vec2<f32>(h21(cell + 3.1 + frame), h21(cell + 7.7 + frame))) * 48.0 * ppp;
     let r = (1.0 + 3.0 * h21(cell + frame * 0.3)) * ppp;
     let dd = length(fc.xy - ctr);
-    lum = mix(lum, select(0.04, 0.98, h21(cell + 11.0) > 0.6), 1.0 - smoothstep(r * 0.6, r, dd));
+    lum = mix(lum, select(0.04, 0.98, h21(cell + 11.0) > 0.92), 1.0 - smoothstep(r * 0.6, r, dd));
   }
   // a scratch down the emulsion, lasting a few seconds, wandering
   let sx = u.size.x * (0.2 + 0.6 * vnoise(vec2<f32>(floor(frame / 90.0), 2.0))) + 4.0 * ppp * sin(frame * 0.3);

@@ -32,8 +32,8 @@ as fetched (November 30, 2026), and what is invented.
   30 seconds". The toy keeps one number for the calcium: each touch adds one, it decays exponentially,
   and the threshold is 1.5, with the time constant set so one touch falls to 0.5 in 30 s. The real
   curve's shape is not this simple. Suda's team saw the calcium as green fluorescence spreading from
-  the touched hair; the toy shows the count instead in gold on the trap: the touched hairs, and a fifth of
-  the jaw's teeth for each touch, the gold drawing back along the teeth as the calcium falls (below).
+  the touched hair; the toy shows the count instead in gold on the trap: the touched hairs, and a group of
+  three of the jaw's teeth for each touch, the gold drawing back tooth by tooth as the calcium falls (below).
 - **Five to seal.** Böhm et al. 2016: "five APs necessary for significant gene expression" (of the
   prey-digesting enzymes), counted from the first touch, including the two that close the trap; and
   "Ongoing mechanical stimulation of the trigger hairs by the insect as it tries to escape initiates the
@@ -100,7 +100,7 @@ as fetched (November 30, 2026), and what is invented.
   specks of dust, a scratch.
 - **Invented.** Smith worked for Urban, whose colour was Kinemacolor, not Pathé's stencils; this pairing
   is the brief's, and no Smith film is known to have been stencil-coloured or to show a flytrap. The gold
-  stencil, on the touched hairs and a fifth of the teeth for each touch the trap holds, is the toy's own: a colourist cut what was in the picture,
+  stencil, on the touched hairs and a group of teeth for each touch the trap holds, is the toy's own: a colourist cut what was in the picture,
   and the count isn't. The dye colours are chosen by eye toward the pastels the sources describe.
 
 ## The sound (sound.rs, piano.rs, traps.rs)

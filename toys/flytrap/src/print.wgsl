@@ -205,7 +205,7 @@ fn dye_masks(d: i32, o: ptr<function, Out>) {
       lum = lum * (1.0 - 0.28 * dotm * step(0.35, gl));
       // deepest at the midrib, paler toward the margin; the midrib itself a dark seam
       lum = lum * (0.62 + 0.5 * rho) * (1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.05, rho)));
-      if (rho > 0.87) {
+      if (rho > 0.94) {
         // the margin: a pale band, its outer edge a fine dark lip
         lum = v.lum * 1.55 * (1.0 - 0.4 * smoothstep(0.96, 1.0, rho));
         if (d == 10) { d = 2; }
