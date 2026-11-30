@@ -27,8 +27,11 @@ shot() { adb exec-out screencap -p > "$OUT/$1"; }
 # surface (its last 127 frames): reported, never failing
 pace() {
   local layer size w h
-  layer="$(adb shell dumpsys SurfaceFlinger --list | tr -d '\r' | grep -m1 "^SurfaceView\[$PKG" || true)"
+  adb shell dumpsys SurfaceFlinger --list | tr -d '\r' > "$OUT/layers-$1.txt" || true
+  # (the layer that holds the frames: BLAST's, where there is one, not the SurfaceView's container)
+  layer="$(grep -m1 "^SurfaceView\[$PKG.*(BLAST)" "$OUT/layers-$1.txt" || grep -m1 "^SurfaceView\[$PKG" "$OUT/layers-$1.txt" || true)"
   if [ -z "$layer" ]; then echo "pacing ($1): no SurfaceView layer of Terra's found"; return 0; fi
+  echo "pacing ($1): layer $layer"
   size="$(adb shell wm size | awk '/Physical/ {print $3}' | tr -d '\r')"; w="${size%x*}"; h="${size#*x}"
   adb shell "dumpsys SurfaceFlinger --latency-clear '$layer'" > /dev/null 2>&1 || true
   adb shell input swipe $((w / 4)) $((h / 2)) $((w * 3 / 4)) $((h * 2 / 3)) 4000 || true
