@@ -1,0 +1,305 @@
+//! Sky Lanterns (a working title): Shifen, Pingxi, in Taiwan, on the night of the Lantern Festival, the first
+//! full moon of the lunar year. The crowd along the old street's railway lights paper lanterns and holds them
+//! by their bamboo rings until they pull; let go, they rise on their own hot air, the wind above the valley's
+//! ridges takes them away, and their fuel burns down. A held finger lights one and holds it while it fills
+//! (`sky.rs`: the real hot-air arithmetic decides): let go too soon and it sags back into the hands.
+//!
+//! Shown as an Edo *utsushi-e* magic-lantern show (`troupe.rs`, `show.rs`): every lantern is a figure on a
+//! painted glass slide, thrown onto the back of a washi screen by a projectionist walking a wooden furo
+//! about behind it, with the valley and the moon thrown by two more furo on stands.
+
+pub mod glass;
+pub mod rng;
+pub mod show;
+pub mod sky;
+pub mod slides;
+pub mod sound;
+pub mod troupe;
+pub mod valley;
+
+use show::{FuroU, Plates, Show, Uniform};
+use sky::RULES;
+use slides::{CELL, FAR, MOON_PX, PANES, SLIDES, VALLEY, WASHI};
+use sound::Sound;
+use toy_kit::gpu::textures::{decode, Pixels};
+use toy_kit::switches::Switch;
+use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
+use troupe::Troupe;
+
+/// Where it is: the old street at Shifen, Pingxi District, New Taipei (lon, lat).
+pub const PLACE: (f64, f64) = (121.7752, 25.0420);
+
+/// The oil lamp's light (rapeseed oil on a bundled wick): a warm, low flame.
+const LAMP: [f32; 3] = [1.0, 0.64, 0.33];
+/// The far lanterns' slide takes this long to pull through (toy s).
+const FAR_CYCLE: f32 = 80.0;
+/// Toy seconds the show has been running when it opens (lanterns already up).
+const RUN_AHEAD: f32 = 34.0;
+
+/// The plates as they come out of their box: decoded a slice at a time (`warm`).
+#[derive(Default)]
+struct Box_ {
+    lanterns: Option<Pixels>,
+    scenery: Option<Pixels>,
+    washi: Option<Pixels>,
+}
+
+pub struct Lanterns {
+    troupe: Troupe,
+    show: Option<Show>,
+    plates: Option<Plates>,
+    unpacked: Box_,
+    sound: Sound,
+    t: f64,
+    size_pt: [f32; 2],
+}
+
+impl Lanterns {
+    /// The furo as the shader takes them: the valley's, the moon's, then the five in hands.
+    fn uniform(&self, ctx: &Ctx) -> (Uniform, u32) {
+        let out = [ctx.width as f32, ctx.height as f32];
+        let ls = show::light_size([ctx.width, ctx.height]);
+        let lpx = ls[0] as f32 / self.size_pt[0];
+        let (w, h) = (ls[0] as f32, ls[1] as f32);
+        let t = self.t as f32;
+        let mut u = Uniform {
+            screen: [w, h, t, lpx],
+            out: [out[0], out[1], 210.0 * ctx.ppp as f32, 1.7],
+            ..Default::default()
+        };
+        let breath = |k: f32| 1.0 + 0.035 * ((t * 2.7 + k).sin() * (t * 1.3 + 2.0 * k).sin());
+        let (sw, sh) = ((VALLEY[0] + MOON_PX) as f32, VALLEY[1] as f32);
+        // the valley: as wide as the screen, standing on its foot
+        let vh = w * VALLEY[1] as f32 / VALLEY[0] as f32;
+        u.furo[0] = FuroU {
+            rect: [w * 0.5, h - vh * 0.5, w * 0.5, vh * 0.5],
+            uv: [0.0, 0.0, VALLEY[0] as f32 / sw, 1.0],
+            s: [0.0, 0.0, 0.42 * breath(0.0), 0.6],
+            x: [1.0, 1.0, 0.002, 0.0],
+            lamp: [LAMP[0], LAMP[1], LAMP[2], 0.0],
+        };
+        let mr = w * 0.13;
+        u.furo[1] = FuroU {
+            rect: [w * 0.27, h * 0.12, mr, mr],
+            uv: [
+                VALLEY[0] as f32 / sw,
+                0.0,
+                MOON_PX as f32 / sw,
+                MOON_PX as f32 / sh,
+            ],
+            s: [0.0, 0.0, 0.85 * breath(1.0), 0.9],
+            x: [1.0, 1.0, 0.004, 0.0],
+            lamp: [LAMP[0], LAMP[1], LAMP[2], 0.0],
+        };
+        u.furo[2] = self.far(w, h, sw, sh);
+        let aspect = CELL[0] as f32 / CELL[1] as f32;
+        let mut n = 3;
+        for (i, f) in self.troupe.furo.iter().enumerate() {
+            if f.lantern.is_none() || f.lid >= 0.999 {
+                continue;
+            }
+            let half = f.size * 0.5 * lpx;
+            u.furo[n] = FuroU {
+                rect: [f.at[0] * lpx, f.at[1] * lpx, half * aspect, half],
+                uv: [
+                    0.0,
+                    (i % SLIDES) as f32 / SLIDES as f32,
+                    1.0 / PANES as f32,
+                    1.0 / SLIDES as f32,
+                ],
+                s: [
+                    f.slide,
+                    f.lid,
+                    f.flicker * breath(i as f32 + 2.0),
+                    f.defocus,
+                ],
+                x: [0.0, PANES as f32, 0.008, 0.0],
+                lamp: [LAMP[0], LAMP[1], LAMP[2], 0.0],
+            };
+            n += 1;
+        }
+        (u, n as u32)
+    }
+}
+
+impl Lanterns {
+    /// The far lanterns' long slide, pulled slowly up through a furo on a stand that its projectionist edges
+    /// along with the wind; at the strip's end the cloth comes down while it is pushed back, and up again.
+    fn far(&self, w: f32, h: f32, sw: f32, sh: f32) -> FuroU {
+        let t = self.t as f32 + RUN_AHEAD;
+        let cycle = (t / FAR_CYCLE).fract();
+        let (gw, gh) = (w * 0.62, h * 0.30);
+        let window = FAR[0] as f32 * gh / gw;
+        let panes = FAR[1] as f32 / window;
+        let lid = 1.0
+            - (cycle * FAR_CYCLE / 4.0)
+                .min((1.0 - cycle) * FAR_CYCLE / 4.0)
+                .clamp(0.0, 1.0);
+        let walk = if self.troupe.on[sky::WIND] {
+            cycle * 0.16
+        } else {
+            0.0
+        };
+        FuroU {
+            rect: [w * (0.48 + walk), h * 0.34, gw, gh],
+            uv: [
+                VALLEY[0] as f32 / sw,
+                MOON_PX as f32 / sh,
+                FAR[0] as f32 / sw,
+                window / sh,
+            ],
+            s: [cycle * (panes - 1.0), lid, 0.6, 0.7],
+            x: [1.0, panes, 0.004, 1.0],
+            lamp: [LAMP[0], LAMP[1], LAMP[2], 0.0],
+        }
+    }
+}
+
+impl Toy for Lanterns {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let p = ctx.points();
+        let size_pt = [p[0] as f32, p[1] as f32];
+        let mut troupe = Troupe::new(size_pt, 0x5EED_2026);
+        // the show has been going a while: lanterns are up, others filling in the crowd's hands
+        let dt = 1.0 / 30.0;
+        for _ in 0..(RUN_AHEAD / dt) as usize {
+            troupe.step(dt);
+        }
+        troupe.cues.clear();
+        Ok(Lanterns {
+            troupe,
+            show: None,
+            plates: None,
+            unpacked: Box_::default(),
+            sound: Sound::default(),
+            t: 0.0,
+            size_pt,
+        })
+    }
+
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        let b = &mut self.unpacked;
+        if self.plates.is_some() {
+            return true;
+        }
+        let read = |name: &str, ch: u32| -> Option<Pixels> {
+            let bytes = ctx.assets.read(name).ok()?;
+            decode(&bytes, ch).ok()
+        };
+        if b.lanterns.is_none() {
+            b.lanterns = read("lanterns.jpg", 4);
+            return false;
+        }
+        if b.scenery.is_none() {
+            b.scenery = read("scenery.jpg", 4);
+            return false;
+        }
+        if b.washi.is_none() {
+            b.washi = read("washi.png", 1);
+            return false;
+        }
+        if self.show.is_none() {
+            self.show = Some(Show::new(&ctx.gpu));
+            return false;
+        }
+        if let (Some(l), Some(s), Some(wa)) = (&b.lanterns, &b.scenery, &b.washi) {
+            debug_assert_eq!(wa.width as usize, WASHI);
+            self.plates = Some(Plates::new(&ctx.gpu, l, s, wa));
+        }
+        self.unpacked = Box_::default();
+        true
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        let p = ctx.points();
+        self.size_pt = [p[0] as f32, p[1] as f32];
+        self.troupe.size_pt = self.size_pt;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        let p = [e.x as f32, e.y as f32];
+        match e.phase {
+            Phase::Down => {
+                self.troupe.down(e.id, p);
+                ctx.haptic();
+            }
+            Phase::Move => self.troupe.moved(e.id, p),
+            _ => self.troupe.up(e.id),
+        }
+    }
+
+    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
+        self.t = t;
+        self.troupe.step((dt as f32).clamp(0.0, 0.1));
+        let cues = std::mem::take(&mut self.troupe.cues);
+        self.sound.cues(&cues);
+        self.sound.state(
+            self.troupe.held(),
+            self.troupe.highest(),
+            self.troupe.gust(),
+            self.troupe.on[sky::WIND],
+        );
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        let (u, n) = self.uniform(ctx);
+        if let (Some(show), Some(plates)) = (&mut self.show, &self.plates) {
+            show.draw(&ctx.gpu, plates, target, [ctx.width, ctx.height], &u, n);
+        }
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        let s = self.size_pt;
+        let y = self.troupe.crowd_y() as f64 - 40.0;
+        vec![
+            ("crowd".into(), [s[0] as f64 * 0.5, y]),
+            ("left".into(), [s[0] as f64 * 0.25, y]),
+            ("right".into(), [s[0] as f64 * 0.72, y]),
+        ]
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        let s = self.size_pt;
+        Some(info::Demo::new(
+            "Sky lanterns at Pingxi. Hold one till it pulls.",
+            vec![info::Stroke::hold(
+                0.4,
+                5.5,
+                [s[0] as f64 * 0.5, self.troupe.crowd_y() as f64 - 40.0],
+            )],
+        ))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "utsushi-e",
+            maker: "Toraku (Kameya Kumakichi)",
+            place: "Edo",
+            year: 1803,
+        })
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&[
+            "A sky lantern rises once its flame has heated the air inside enough to outweigh the paper, bamboo and fuel.",
+            "Above the valley's ridges the wind takes it; when the fuel runs out it cools and comes down.",
+            "Hold a finger down to light one, and let go when it pulls. Too soon, and it sags back.",
+        ]))
+    }
+
+    fn switches(&self) -> Vec<Switch> {
+        Switch::all(&RULES, &self.troupe.on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        if let Some(r) = self.troupe.on.get_mut(i) {
+            *r = on;
+        }
+    }
+}
+
+toy_kit::ios_shell!(Lanterns);
