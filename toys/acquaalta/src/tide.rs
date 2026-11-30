@@ -18,7 +18,7 @@ const SETUP_LAG: f64 = 15.0;
 const STORM_SETUP: f64 = 26.0;
 /// The forecast looks this far ahead (the sirens sound some three hours before the peak).
 const AHEAD: f64 = 180.0;
-/// Where the toy opens: 18:50 on November 12, the water at the drains and climbing.
+/// Where the toy opens: 19:10 on November 12, the water over the Piazza and climbing.
 pub const OPENING: f64 = 19.0 * 60.0 + 10.0;
 
 pub struct Record {

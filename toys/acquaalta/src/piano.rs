@@ -103,7 +103,7 @@ impl Piano {
             notes: [Note::default(); VOICES],
             next: 0,
             rate,
-            seed: 0x51A_7E,
+            seed: 0x0005_1A7E,
             lp: 0.0,
             clock: 0.0,
             eighth: 0,
@@ -199,7 +199,7 @@ impl Piano {
                 let shift = ((self.tremolo / 48) % 3) as i32 * 3;
                 self.strike(chord[k] + shift, 0.32 + 0.25 * push, 0.08);
                 self.strike(chord[k + 2] + shift, 0.28 + 0.2 * push, 0.08);
-                if self.tremolo % 24 == 0 {
+                if self.tremolo.is_multiple_of(24) {
                     // a stab above, rising
                     self.strike(
                         chord[3] + 12 + shift + (self.tremolo / 24 % 4) as i32,
@@ -272,9 +272,9 @@ impl Piano {
             at += len;
         }
         self.eighth += 1;
-        if self.eighth % 6 == 0 {
+        if self.eighth.is_multiple_of(6) {
             self.bar += 1;
-            if self.bar % 2 == 0 {
+            if self.bar.is_multiple_of(2) {
                 self.phrase += 1 + (self.noise() > 0.4) as u32;
             }
         }

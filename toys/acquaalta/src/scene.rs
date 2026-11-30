@@ -327,9 +327,10 @@ fn board(sq: &mut Square, s: &Scene, k: usize) {
     let mut hand = Hand::new(k as u32 * 11 + 1);
     if b.drift[1] <= 0.0 {
         for x in [x0 + 0.15, x1 - 0.15] {
-            let pav = s.ground.paving(x, zn);
+            // the leg stands on the stones under it, measured from those under the plank's middle
+            let under = s.ground.paving(x, zn);
             let leg_top = view::at(x, zn, deck - thick);
-            let foot = view::at(x, zn, ((pav - pav) / 100.0).max(0.0));
+            let foot = view::at(x, zn, (under - pav) / 100.0);
             sq.ink(
                 &[leg_top, foot],
                 (0.035 * view::scale(zn)).max(0.8),
