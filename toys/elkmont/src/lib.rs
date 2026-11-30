@@ -311,7 +311,7 @@ impl Toy for Elkmont {
             Exhibit::real(
                 "Synchronous fireflies",
                 "Photinus carolinus, Elkmont, Great Smoky Mountains",
-                "Each June the males flash in bursts of five to eight, then go dark together.",
+                "Each June the males flash in bursts together, then all go dark at once.",
             )
             .see(
                 "See it in the park",
@@ -323,7 +323,7 @@ impl Toy for Elkmont {
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
             "On June nights at Elkmont, in the Great Smoky Mountains, the fireflies flash together in waves.",
-            "Each male flashes a few times, rests until the woods go dark, then starts on the first flash he sees. The switch below is his rest: turn it off to see what it does.",
+            "Each male flashes a few times, rests until the woods go dark, then starts on the first flash he sees. The switch above is his rest: turn it off to see what it does.",
             "Hold your light low: a female may answer.",
         ]))
     }

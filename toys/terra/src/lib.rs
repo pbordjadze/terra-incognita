@@ -381,6 +381,9 @@ impl Toy for Terra {
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
+        if ctx.take_first_shown() && self.inside() {
+            self.seen.insert(self.door);
+        }
         self.auto_step(ctx, t);
         let held = self.globe.camera;
         self.globe.update(&ctx.gpu, self.assets.as_ref(), t, dt);

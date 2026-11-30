@@ -279,11 +279,11 @@ impl crate::Terra {
         }
     }
 
-    /// The toy has opened and settled: on its first opening since launch its demo plays by itself
-    /// (`Ctx::show_info`).
+    /// The toy has opened and settled: until its demo has played once, it asks for it (`Ctx::show_info`); the
+    /// toy is kept as seen only once the demo opened (`Ctx::take_first_shown`, in `update`).
     pub(crate) fn settle_inside(&mut self, ctx: &mut Ctx) {
         self.state = crate::State::Inside;
-        if self.seen.insert(self.door) {
+        if !self.seen.contains(&self.door) {
             ctx.show_info();
         }
     }

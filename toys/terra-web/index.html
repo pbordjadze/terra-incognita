@@ -308,8 +308,9 @@ function history_(inside) {
 addEventListener('popstate', () => {
   if (!inToy) return;
   popping = true;
+  // (the sheet open: Back closes it alone, as Escape does, and the toy keeps its entry: `history_`)
   if (card !== null) send('close');
-  send({ back: { t: now() } });
+  else send({ back: { t: now() } });
 });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !shell) return;
@@ -397,7 +398,7 @@ function showCard(sheet) {
       }
       el.append(ex);
     }
-    el.setAttribute('aria-label', [...sheet.lines, ...notes].join('. '));
+    el.setAttribute('aria-label', [...sheet.lines, ...notes, ...(sheet.exhibits || []).map(x => [kinds[x.kind], x.title, x.by, x.how].join(', '))].join('. '));
     cardKey = key;
   }
   const box = el.querySelector('.sws');

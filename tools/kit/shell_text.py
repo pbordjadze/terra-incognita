@@ -39,7 +39,8 @@ def wrap(draw, text, font, width):
     return out
 
 
-# The sheet (main.swift's layoutRules): the rules, then the switches a row each, then the buttons.
+# The sheet (Sheet.swift, index.html): the switches a row each, then the buttons, then the rules; on the origins
+# page the museum card's labels.
 PAD = (14, 16)
 SWITCH_ROW, SW, SH = 38, 51, 31
 MORE_ROW = 34
@@ -103,16 +104,18 @@ def sheet(img, text, k, top=False, switch_text=None, more=None):
     glass(img, tuple(round(v * k) for v in (x0, y0, x0 + w, y0 + h)), k, 16)
     d = ImageDraw.Draw(img, 'RGBA')
     y = y0 + PAD[0]
+    # what a finger can do first (the switches, then the buttons), then the words
+    for lab, on in sws:
+        sheet_switch(d, x0, w, y, lab, on == '1', k)
+        y += SWITCH_ROW
+    if links:
+        sheet_links(d, x0, w, y + 6, links, k)
+        y += more_h
+    y += 6 if rows and sws and not links else 0
     for t, f, a, before, lh in rows:
         y += before
         d.text(((x0 + PAD[1]) * k, (y + lh * 0.12) * k), t, font=f, fill=(255, 255, 255, round(255 * a)))
         y += lh
-    y += 6 if rows and sws else 0
-    for label, on in sws:
-        sheet_switch(d, x0, w, y, label, on == '1', k)
-        y += SWITCH_ROW
-    if links:
-        sheet_links(d, x0, w, y + 6, links, k)
 
 
 def label(img, lab, k):
@@ -187,7 +190,12 @@ def sheet_text(sh):
     """The sheet's text as the frame sets it: the lines, then a blank line and the dimmer notes (the toy's own,
     then its style's credit)."""
     notes = ([sh['note']] if sh['note'] else []) + ([sh['style']['credit']] if sh.get('style') else [])
-    body = '\n'.join(sh['lines'])
+    kinds = {'look': 'THE LOOK', 'sound': 'THE SOUND', 'real': 'THE REAL THING'}
+    labels = [
+        f"{kinds.get(e['kind'], '')}\n{e['title']}\n{e['by']}\n{e['how']}" + (f"\n{e['see']['label']} \u2197" if e.get('see') else '')
+        for e in sh.get('exhibits', [])
+    ]
+    body = '\n'.join(sh['lines'] + labels)
     return body + ('\n\n' + '\n'.join(notes) if notes else '')
 
 

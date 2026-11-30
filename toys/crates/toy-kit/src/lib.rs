@@ -186,6 +186,7 @@ pub struct Ctx {
     haptics: Vec<Haptic>,
     show_info: bool,
     hide_info: bool,
+    first_shown: bool,
 }
 
 impl Ctx {
@@ -203,6 +204,7 @@ impl Ctx {
             haptics: Vec::new(),
             show_info: false,
             hide_info: false,
+            first_shown: false,
         }
     }
 
@@ -242,6 +244,12 @@ impl Ctx {
     /// holds: `toys/terra`).
     pub fn take_haptics(&mut self) -> Vec<Haptic> {
         std::mem::take(&mut self.haptics)
+    }
+
+    /// Whether a first visit's demo opened since the last call, forgetting it (Terra keeps which toys' demos
+    /// have played: one asked for and lapsed, under a finger held down, asks again next time).
+    pub fn take_first_shown(&mut self) -> bool {
+        std::mem::take(&mut self.first_shown)
     }
 
     /// Whether the demo was asked for since the last call, forgetting it.

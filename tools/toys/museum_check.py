@@ -51,7 +51,8 @@ def problems() -> list[str]:
         if crate is None:
             out.append(f'{name}: a door opens it, but toys/terra/Cargo.toml does not link it by path')
             continue
-        source = ''.join(p.read_text() for p in sorted((crate / 'src').rglob('*.rs')))
+        # (comment lines left out, so a label only mentioned in one does not count)
+        source = re.sub(r'(?m)^\s*//.*$', '', ''.join(p.read_text() for p in sorted((crate / 'src').rglob('*.rs'))))
         where = crate.relative_to(ROOT)
         if not re.search(r'\bfn museum\s*\(', source):
             out.append(f'{name}: no `fn museum` (Toy::museum) in {where}/src')

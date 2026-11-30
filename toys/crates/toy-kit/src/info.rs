@@ -353,8 +353,12 @@ impl<T: crate::Toy> crate::Host<T> {
     /// Opens the demo by itself when a first visit calls for it (`First`).
     pub(crate) fn first_info_step(&mut self, t: f64) {
         let asked = self.ctx.take_show_info();
-        if self.ctx.take_hide_info() && self.info.is_open() {
-            self.info.close();
+        if self.ctx.take_hide_info() {
+            // (a demo put away by the host, as Terra leaves a toy: no glint on the way out)
+            self.first_info.showing = false;
+            if self.info.is_open() {
+                self.info.close();
+            }
         }
         let f = &mut self.first_info;
         if !f.on {
@@ -382,6 +386,7 @@ impl<T: crate::Toy> crate::Host<T> {
         if open {
             self.open_info(t);
             self.first_info.showing = self.info.is_open();
+            self.ctx.first_shown |= self.first_info.showing;
         } else if self.first_info.showing && !self.info.is_open() {
             // the first demo is over: the mark glints once where it opens the rules
             self.first_info.showing = false;
@@ -567,11 +572,12 @@ impl Info {
         m: Marks,
         reduce_motion: bool,
     ) {
-        if !m.any() {
+        if !m.any() && self.open.is_none() {
             return;
         }
         let lit = if self.is_open() { 0.85 } else { 0.5 };
-        let native = self.native;
+        // (no mark, only the ghost: a host whose mark went as its demo played, Terra's Earth on a first launch)
+        let native = self.native || !m.any();
         let painter = self.painter.get_or_insert_with(|| Painter::new(gpu));
         let points = [size[0] as f64 / ppp, size[1] as f64 / ppp];
         let (kp, k) = (ppp as f32, (ppp * Self::mark_scale(points)) as f32);
