@@ -13,12 +13,6 @@ import sys
 
 from switches_check import ROOT, TOYS, held_crates
 
-# Toys whose sound came before the period voices and is still to be revoiced: they need a sound and a plan
-# that records it, not yet its account. This list may only shrink.
-REVOICING = {'meander', 'frost', 'bore',
-             'nazare'}
-
-
 def problems() -> list[str]:
     places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)
@@ -38,8 +32,6 @@ def problems() -> list[str]:
         if not any(json.loads(p.read_text()).get('audio') for p in plans):
             out.append(f'{name}: no plan in {(crate / "plans").relative_to(ROOT)} records its sound ("audio": true)')
         sources = crate / 'SOURCES.md'
-        if name in REVOICING:
-            continue
         if not sources.exists() or not re.search(r'^(#+ |- \*\*)The sound', sources.read_text(), re.MULTILINE):
             out.append(f'{name}: {sources.relative_to(ROOT)} has no "The sound" heading or line')
     return out
