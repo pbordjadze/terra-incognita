@@ -35,6 +35,7 @@ fn blep(t: f32, dt: f32) -> f32 {
 
 impl Vco {
     pub fn tick(&mut self, wave: Wave, hz: f32, sr: f32) -> f32 {
+        let hz = if hz.is_finite() { hz } else { 0.0 };
         let dt = (hz / sr).clamp(1e-6, 0.45);
         let t = self.phase;
         let y = match wave {
@@ -93,7 +94,9 @@ impl SampleHold {
     }
     /// The held value (0..1) and whether it was just taken.
     pub fn tick(&mut self, hz: f32, sr: f32) -> (f32, bool) {
-        self.t += hz / sr;
+        if hz.is_finite() {
+            self.t += hz.max(0.0) / sr;
+        }
         if self.t >= 1.0 {
             self.t -= self.t.floor();
             self.held = self.noise.uniform();

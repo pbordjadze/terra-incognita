@@ -38,7 +38,7 @@ impl Shimmering {
         let e = &self.ears;
         let (n, x) = self.comb.take_flips();
         if n > 0 {
-            e.flips.set(e.flips.get() + n as f32);
+            e.flips.add(n as f32);
             e.flip_x.set(x);
         }
         let share = n as f32 / self.comb.bees().max(1) as f32;
@@ -82,6 +82,7 @@ impl Toy for Shimmering {
         for _ in 0..60 {
             comb.step(1.0 / 60.0);
         }
+        comb.take_flips(); // the run-up's flips are not heard
         let field = field(ctx, &comb);
         Ok(Shimmering {
             comb,

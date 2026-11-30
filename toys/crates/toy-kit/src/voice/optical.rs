@@ -45,6 +45,7 @@ pub struct Pendulum {
 
 impl Pendulum {
     pub fn new(hz: f32, ring: f32) -> Pendulum {
+        super::sine(0.0); // the sine table, built here rather than on the audio thread
         Pendulum {
             hz,
             ring,

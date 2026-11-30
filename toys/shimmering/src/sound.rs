@@ -15,7 +15,7 @@ use toy_kit::Synth;
 /// What the sound hears.
 #[derive(Default)]
 pub struct Ears {
-    /// Flips begun (counted up, never reset) and where the last ones were across the comb.
+    /// Flips begun and not yet heard (`Ear::take`), and where the last ones were across the comb.
     pub flips: Ear,
     pub flip_x: Ear,
     /// The share of the comb's bees that flipped in the last tenth of a second.
@@ -76,7 +76,6 @@ pub struct Sound {
     buzz_lp: Ladder,
     wobble: f32,
     noise: Noise,
-    flips: f32,
     quiet: f32,
     episode: u32,
     owed: f32,
@@ -102,7 +101,6 @@ impl Sound {
             buzz_lp: Ladder::default(),
             wobble: 0.0,
             noise: Noise::new(0xbee5),
-            flips: 0.0,
             quiet: QUIET,
             episode: 0,
             owed: 0.0,
@@ -134,9 +132,7 @@ impl Synth for Sound {
         let sr = rate as f32;
         let e = &self.ears;
         // the flips since the last buffer, each owed a note (a few notes stand for many bees)
-        let flips = e.flips.get();
-        let new = (flips - self.flips).max(0.0);
-        self.flips = flips;
+        let new = e.flips.take().max(0.0);
         let x = e.flip_x.get();
         let surge = e.surge.get();
         let dur = out.len() as f32 / channels.max(1) as f32 / sr;
@@ -183,7 +179,7 @@ impl Synth for Sound {
                 }
             }
             // the hornet: a saw buzz, wavering, higher as it flees
-            self.wobble += 6.0 / sr;
+            self.wobble = (self.wobble + 6.0 / sr).fract();
             let wob = toy_kit::voice::sine(self.wobble) * 0.02;
             let hz = 150.0 * (1.0 + wob) * (1.0 + 0.5 * flee);
             let buzz = self.buzz_lp.tick(
@@ -220,7 +216,7 @@ mod tests {
         let ears = Arc::new(Ears::default());
         let mut s = Sound::new(ears.clone());
         let mut out = vec![0.0f32; 2 * 4800];
-        ears.flips.set(200.0);
+        ears.flips.add(200.0);
         ears.surge.set(0.05);
         s.render(&mut out, 2, 48_000.0);
         assert_eq!(s.episode, 1);
@@ -228,7 +224,7 @@ mod tests {
         for _ in 0..10 {
             s.render(&mut out, 2, 48_000.0);
         }
-        ears.flips.set(400.0);
+        ears.flips.add(200.0);
         s.render(&mut out, 2, 48_000.0);
         assert_eq!(s.episode, 2, "a new wave after a quiet spell");
         assert!(out.iter().all(|v| v.is_finite() && v.abs() <= 1.0));

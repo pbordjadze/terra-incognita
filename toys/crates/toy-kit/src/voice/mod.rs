@@ -24,6 +24,19 @@ impl Ear {
     pub fn get(&self) -> f32 {
         f32::from_bits(self.0.load(Ordering::Relaxed))
     }
+    /// Adds to a count of events the sound has not yet taken (the simulation's side).
+    pub fn add(&self, v: f32) {
+        let _ = self
+            .0
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |b| {
+                Some((f32::from_bits(b) + v).to_bits())
+            });
+    }
+    /// Takes the count so far and leaves zero (the sound's side): events never pile up past what an
+    /// f32 counts exactly, however long the toy is open.
+    pub fn take(&self) -> f32 {
+        f32::from_bits(self.0.swap(0f32.to_bits(), Ordering::Relaxed))
+    }
 }
 
 /// A level that glides toward its target, so a sound never steps (`rate` per sample, 0..1).
@@ -107,9 +120,12 @@ pub struct SvfOut {
 }
 
 impl Svf {
-    /// `q` is the damping: 2 broad, 0.1 ringing.
+    /// `q` is the damping: 2 broad, 0.1 ringing. The corner is held low enough for the filter to stay
+    /// stable at this damping and sample rate (Chamberlin's form needs f < 2 - q, kept well under).
     pub fn tick(&mut self, x: f32, hz: f32, q: f32, sr: f32) -> SvfOut {
-        let f = 2.0 * (PI * hz.min(sr * 0.2) / sr).sin();
+        let q = q.clamp(0.01, 1.9);
+        let hz = if hz.is_finite() { hz.max(0.0) } else { 0.0 };
+        let f = (2.0 * (PI * hz.min(sr * 0.2) / sr).sin()).min(0.8 * (2.0 - q));
         let low = self.low + f * self.band;
         let high = x - low - q * self.band;
         let band = f * high + self.band;
@@ -269,6 +285,26 @@ mod tests {
             s.tick(48_000.0);
         }
         assert!(!s.sounding());
+    }
+
+    #[test]
+    fn an_svf_stays_stable_at_low_rates() {
+        for sr in [16_000.0, 22_050.0, 24_000.0, 48_000.0] {
+            let (mut f, mut n) = (Svf::default(), Noise::new(3));
+            let peak = (0..48_000)
+                .map(|_| f.tick(n.white(), 5000.0, 1.2, sr).band.abs())
+                .fold(0.0f32, f32::max);
+            assert!(peak.is_finite() && peak < 10.0, "{sr}: {peak}");
+        }
+    }
+
+    #[test]
+    fn an_ear_counts_events_until_taken() {
+        let e = Ear::default();
+        e.add(3.0);
+        e.add(2.0);
+        assert_eq!(e.take(), 5.0);
+        assert_eq!(e.take(), 0.0);
     }
 
     #[test]

@@ -122,7 +122,9 @@ impl Rand {
         }
     }
     pub fn tick(&mut self, hz: f32, sr: f32) -> f32 {
-        self.t += hz / sr;
+        if hz.is_finite() {
+            self.t += hz.max(0.0) / sr;
+        }
         if self.t >= 1.0 {
             self.t -= self.t.floor();
             self.from = self.to;

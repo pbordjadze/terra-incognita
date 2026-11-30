@@ -181,8 +181,12 @@ impl Toy for Delta {
         ];
         self.land.pulse = Self::pulse(t);
         self.run(dt.min(0.1) * SPEED);
-        self.ears
-            .hear(&self.land, Self::rains(t), self.lean[0], dt as f32);
+        self.ears.hear(
+            &self.land,
+            Self::rains(t),
+            self.lean[0] / TILT_MAX,
+            dt as f32,
+        );
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

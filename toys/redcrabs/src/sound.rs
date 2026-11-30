@@ -68,6 +68,7 @@ pub struct Sound {
 
 impl Sound {
     pub fn new(ears: Arc<Ears>) -> Sound {
+        toy_kit::voice::sine(0.0); // the sine table, built here rather than on the audio thread
         Sound {
             ears,
             noise: Noise::new(0xc4ab),
@@ -124,7 +125,7 @@ impl Synth for Sound {
             // rain on the leaves, each ear its own
             for (ch, out) in [&mut l, &mut r].into_iter().enumerate() {
                 let p = self.pink[ch].tick(self.noise.white());
-                *out += self.rain[ch].tick(p, 5000.0, 1.2, sr).band * rain * 0.35;
+                *out += self.rain[ch].tick(p, 5000.0f32.min(sr * 0.1), 1.2, sr).band * rain * 0.35;
                 // the surf: low noise that swells and draws back
                 let s = self.surf[ch].low(p, 400.0, sr);
                 *out += s * sea * (0.4 + 0.6 * self.swell) * 0.9;

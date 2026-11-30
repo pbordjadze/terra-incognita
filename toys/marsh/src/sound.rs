@@ -3,7 +3,8 @@
 //! the first computer music from 1957, so the drop is heard through MUSIC's unit generators
 //! (`toy_kit::voice::music`, `docs/voices.md`): physics made audible as the film made it visible.
 //!
-//! The swarm's mean heading is a held tone's pitch (turn the phone and it glides), how well they agree
+//! The swarm's mean heading is a held tone's pitch, lowest swimming up the screen and an octave up
+//! swimming down it (turn the phone and it glides), how well they agree
 //! is how pure it is (agreeing, a sine; scattered, a harmonic-rich table, under the random generator's
 //! jiggle); cells piling against the drop's edge tick, each a short note; a finger magnet is a second
 //! tone whose pitch is its field. One channel, as the lab's converter had.
@@ -113,8 +114,9 @@ impl Synth for Sound {
                 self.lv[k].to(*t, g);
             }
             let [heading, order, crowd, magnet] = self.lv.map(|l| l.v);
-            // the swarm's tone: pitch from its heading, purity from its agreement
-            let turn = heading.rem_euclid(2.0 * PI) / (2.0 * PI);
+            // the swarm's tone: pitch from its heading (lowest heading up the screen, an octave higher
+            // heading down it, gliding either way round), purity from its agreement
+            let turn = 0.5 + 0.5 * (heading + PI / 2.0).sin();
             let hz = semis(D3, 12.0 * turn);
             let jiggle = self.rand.tick(30.0, sr) * (1.0 - order) * 0.01;
             let hz = hz * (1.0 + jiggle);
@@ -161,7 +163,7 @@ mod tests {
         s.render(&mut out, 2, 48_000.0);
         assert!(out.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
         assert!(out.iter().any(|v| v.abs() > 0.1));
-        // the heading crossing from π to -π doesn't jump the pitch
+        // the heading followed across π to -π, without a jump
         ears.heading.set(3.1);
         s.render(&mut out, 2, 48_000.0);
         ears.heading.set(-3.1);

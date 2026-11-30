@@ -40,7 +40,7 @@ impl Ears {
     }
     pub fn pour(&self, colour: u8, cells: usize) {
         if let Some(e) = self.poured.get((colour as usize).wrapping_sub(1)) {
-            e.set(e.get() + cells as f32);
+            e.add(cells as f32);
         }
     }
 }
@@ -53,7 +53,6 @@ pub struct Sound {
     swing: [[Pendulum; 2]; 3],
     track: Track,
     step: f32,
-    poured: [f32; 3],
     held: [Glide; 3],
 }
 
@@ -65,7 +64,6 @@ impl Sound {
             swing: [pair(TUNE[0]), pair(TUNE[1]), pair(TUNE[2])],
             track: Track::new(6000.0, 0.003),
             step: 0.0,
-            poured: [0.0; 3],
             held: [Glide::default(); 3],
         }
     }
@@ -86,13 +84,12 @@ impl Synth for Sound {
             }
         }
         for c in 0..3 {
-            let poured = self.ears.poured[c].get();
-            if poured > self.poured[c] {
-                let by = ((poured - self.poured[c]) / 40.0).min(1.0);
+            let poured = self.ears.poured[c].take();
+            if poured > 0.0 {
+                let by = (poured / 40.0).min(1.0);
                 self.swing[c][0].push(by);
                 self.swing[c][1].push(by);
             }
-            self.poured[c] = poured;
         }
         let g = Glide::rate(0.5, sr);
         for frame in out.chunks_mut(channels) {

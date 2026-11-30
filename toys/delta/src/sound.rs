@@ -23,18 +23,21 @@ pub struct Ears {
     pub spread: Ear,
     pub green: Ear,
     pub rains: Ear,
-    /// The land's lean, sideways (-1 left .. 1 right).
+    /// The land's lean, sideways, as a share of the most it leans (-1 left .. 1 right).
     pub lean: Ear,
 }
 
 impl Ears {
     pub fn hear(&self, land: &Land, rains: f32, lean: f32, dt: f32) {
         let n = land.water.len().max(1) as f32;
-        let wet = land.water.iter().filter(|w| **w > 0.02).count() as f32 / n;
+        let wet = land.water.iter().filter(|w| **w > crate::land::WET).count() as f32 / n;
         let green = land.green.iter().sum::<f32>() / n;
         if dt > 0.0 {
             let spread = ((wet - self.wet.get()) / dt).abs();
-            self.spread.set(self.spread.get() * 0.9 + spread * 0.1);
+            // eased over a sixth of a second, whatever the frame rate
+            let k = 1.0 - (-dt / 0.16).exp();
+            self.spread
+                .set(self.spread.get() + (spread - self.spread.get()) * k);
         }
         self.wet.set(wet);
         self.green.set(green);
