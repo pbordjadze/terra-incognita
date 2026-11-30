@@ -20,23 +20,55 @@ pub struct Shape {
     pub words: [f64; 4],
 }
 
-/// The card on a screen of `points`: at most 400 points wide, centred, its foot 64 points above the screen's
-/// (clear of the marks and the home indicator); the picture three fifths as tall as it is wide; its words' box
-/// as tall as the reader's text size needs (`text`, against the default: `Ctx::text_scale`), the card rising
-/// to hold it.
+/// Points kept clear at the top of the screen for the frame's marks (back, ⓘ), and at the foot for the
+/// Earth mark and the home indicator.
+const TOP: f64 = 64.0;
+const FOOT: f64 = 64.0;
+/// The narrowest card that still reads as a postcard over the Earth; below it, on a short wide screen (a
+/// phone on its side), the card stands beside the Earth instead.
+const NARROWEST: f64 = 280.0;
+
+/// The card on a screen of `points`: at most 400 points wide, its picture three fifths as tall as it is wide;
+/// its words' box as tall as the reader's text size needs (`text`, against the default: `Ctx::text_scale`),
+/// the card rising to hold it. Centred, its foot `FOOT` above the screen's, and never taller than the room
+/// under the marks; where that room is too short for a card `NARROWEST` wide and the screen is wide (a phone on
+/// its side), it stands at the right, from under the ⓘ mark to near the foot, and the Earth is open beside it.
 pub fn shape(points: [f64; 2], text: f64) -> Shape {
     let [w, h] = points;
-    let cw = (w - 32.0).min(400.0);
     let pad = 10.0;
-    let pic_h = (cw * 0.6).round();
     let words_h = 20.0 + 88.0 * text.max(1.0);
-    let ch = pad + pic_h + words_h;
-    let (x0, y1) = ((w - cw) / 2.0, h - 64.0);
-    let y0 = y1 - ch;
+    // the widest card whose height fits between `top` and `foot`
+    let fits = |top: f64, foot: f64| ((h - top - foot - pad - words_h) / 0.6).floor();
+    let beside = w > h && fits(TOP, FOOT) < NARROWEST;
+    let (cw, x0, y1) = if beside {
+        let cw = fits(TOP, 16.0).min(w * 0.45 - 16.0).clamp(160.0, 400.0);
+        // (60: clear of a notch or island on that side)
+        (cw, w - 60.0 - cw, h - 16.0)
+    } else {
+        let cw = (w - 32.0).min(400.0).min(fits(TOP, FOOT)).max(160.0);
+        (cw, (w - cw) / 2.0, h - FOOT)
+    };
+    let pic_h = (cw * 0.6).round();
+    let y0 = y1 - (pad + pic_h + words_h);
     Shape {
         card: [x0, y0, x0 + cw, y1],
         pic: [x0 + pad, y0 + pad, x0 + cw - pad, y0 + pad + pic_h],
         words: [x0 + 18.0, y0 + pad + pic_h + 12.0, x0 + cw - 18.0, y1 - 8.0],
+    }
+}
+
+/// The open part of the Earth while a card is up (left, top, right, bottom, in points): above the card, or
+/// beside it on a phone on its side; and the spot in it where the chosen light is brought.
+pub fn open(points: [f64; 2], text: f64) -> ([f64; 4], [f64; 2]) {
+    let [w, h] = points;
+    let c = shape(points, text).card;
+    if c[1] > TOP + 40.0 {
+        (
+            [40.0, 60.0, w - 40.0, c[1] - 40.0],
+            [w / 2.0, (c[1] * 0.55).max(80.0)],
+        )
+    } else {
+        ([40.0, 60.0, c[0] - 30.0, h - 60.0], [c[0] / 2.0, h * 0.45])
     }
 }
 
@@ -143,5 +175,45 @@ mod tests {
         assert!((b.words[3] - b.words[1]) - (a.words[3] - a.words[1]) > 60.0);
         // and still leaves the top of the Earth open
         assert!(b.card[1] > 852.0 * 0.4);
+    }
+
+    #[test]
+    fn the_card_fits_every_screen_and_leaves_the_earth_open() {
+        // phones upright and on their side, a small phone, an iPad both ways
+        let screens = [
+            [390.0, 844.0],
+            [375.0, 667.0],
+            [667.0, 375.0],
+            [932.0, 430.0],
+            [844.0, 390.0],
+            [1024.0, 1366.0],
+            [1366.0, 1024.0],
+        ];
+        for pts in screens {
+            for text in [1.0, 1.7] {
+                let s = shape(pts, text);
+                let c = s.card;
+                let what = format!("{pts:?} at text {text}: {c:?}");
+                // on the screen, under the marks, above the foot
+                assert!(c[0] >= 16.0 && c[2] <= pts[0] - 16.0, "{what}");
+                assert!(c[1] >= TOP && c[3] <= pts[1] - 16.0, "{what}");
+                assert!(s.pic[3] < s.words[1] && s.words[3] <= c[3], "{what}");
+                // the spot for the chosen light is in the open, off the card
+                let (r, at) = open(pts, text);
+                assert!(
+                    r[2] - r[0] > 100.0 && r[3] - r[1] > 100.0,
+                    "{what}: open {r:?}"
+                );
+                assert!(
+                    at[0] > r[0] && at[0] < r[2] && at[1] > r[1] && at[1] < r[3],
+                    "{what}: {at:?}"
+                );
+                assert!(!on_card(pts, text, at), "{what}: {at:?}");
+            }
+        }
+        // a phone on its side: the card beside the Earth; upright and the iPad: over it, centred
+        assert!(shape([667.0, 375.0], 1.0).card[0] > 667.0 / 2.0 - 40.0);
+        let up = shape([1366.0, 1024.0], 1.0).card;
+        assert_eq!(up[0] + up[2], 1366.0);
     }
 }

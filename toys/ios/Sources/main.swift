@@ -286,6 +286,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         layoutTitle()
         layoutControls()
+        layoutCaption()
     }
 
     @objc func tick(_ link: CADisplayLink) {
@@ -456,25 +457,31 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         guard text != captionText else { return }
         captionText = text
         if let text {
-            // as wide as the line needs (two lines at most), centred where the line always was; a line too
-            // long for one breaks after its first sentence, not wherever the width runs out
-            let pad = UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14), most = min(bounds.width - 48, 560)
-            caption.text = text
-            if caption.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: 100)).width > most - pad.left - pad.right,
-               let r = text.range(of: ". ") {
-                caption.text = text.replacingCharacters(in: r, with: ".\n")
-            }
-            let fit = caption.sizeThatFits(CGSize(width: most - pad.left - pad.right, height: .greatestFiniteMagnitude))
-            let w = min(ceil(fit.width), most - pad.left - pad.right), h = ceil(fit.height)
-            let mid = bounds.height - safeAreaInsets.bottom - 74
-            captionGlass.frame = CGRect(x: (bounds.width - w) / 2 - pad.left, y: mid - h / 2 - pad.top,
-                                        width: w + pad.left + pad.right, height: h + pad.top + pad.bottom)
-            caption.frame = CGRect(x: pad.left, y: pad.top, width: w, height: h)
+            layoutCaption()
             fadeCaption(true, 0.25)
             UIAccessibility.post(notification: .announcement, argument: text)
         } else {
             fadeCaption(false, 0.35)
         }
+    }
+
+    /// The caption laid out for the screen as it is now (again when it turns): as wide as the line needs (two
+    /// lines at most), centred where the line always was; a line too long for one breaks after its first
+    /// sentence, not wherever the width runs out.
+    func layoutCaption() {
+        guard let text = captionText else { return }
+        let pad = UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14), most = min(bounds.width - 48, 560)
+        caption.text = text
+        if caption.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: 100)).width > most - pad.left - pad.right,
+           let r = text.range(of: ". ") {
+            caption.text = text.replacingCharacters(in: r, with: ".\n")
+        }
+        let fit = caption.sizeThatFits(CGSize(width: most - pad.left - pad.right, height: .greatestFiniteMagnitude))
+        let w = min(ceil(fit.width), most - pad.left - pad.right), h = ceil(fit.height)
+        let mid = bounds.height - safeAreaInsets.bottom - 74
+        captionGlass.frame = CGRect(x: (bounds.width - w) / 2 - pad.left, y: mid - h / 2 - pad.top,
+                                    width: w + pad.left + pad.right, height: h + pad.top + pad.bottom)
+        caption.frame = CGRect(x: pad.left, y: pad.top, width: w, height: h)
     }
 
     /// The caption's glass in or out: Liquid Glass (iOS 26) materialises by animating its effect, never its

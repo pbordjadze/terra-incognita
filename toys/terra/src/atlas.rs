@@ -152,23 +152,25 @@ impl Terra {
     /// Turns the Earth so light `i` sits in the open part of the screen above the card, at the zoom it is at.
     fn bring_above_card(&mut self, ctx: &Ctx, i: usize, t: f64) {
         let pts = ctx.points();
-        let top = card::shape(pts, self.text).card[1];
+        let (o, want) = card::open(pts, self.text);
         let (p, _) = self.life.spot(&self.globe, i);
-        let want_y = (top * 0.55).max(80.0);
         // already well placed (in the open, and facing the reader rather than at the Earth's rim): leave it be
         let d = self.globe.disc();
         let rim = (p[0] - d.cx).hypot(p[1] - d.cy) / d.r.max(1.0);
-        if p[1] > 60.0 && p[1] < top - 40.0 && p[0] > 40.0 && p[0] < pts[0] - 40.0 && rim < 0.7 {
+        if p[0] > o[0] && p[0] < o[2] && p[1] > o[1] && p[1] < o[3] && rim < 0.7 {
             return;
         }
         let at = self.life.doors[i].at;
         let from = self.globe.camera;
-        let r = self.globe.disc().r.max(1.0);
-        // on the light's meridian, the camera's centre that many points below it
-        let dy = (self.globe.disc().cy - want_y) / r;
+        let r = d.r.max(1.0);
+        // the camera's centre that many points below the light, and (beside the card) to its right
+        let dy = (d.cy - want[1]) / r;
         let lat = (at[1] - dy.clamp(-0.9, 0.9).asin().to_degrees()).clamp(-80.0, 80.0);
+        let dx = (d.cx - want[0]) / r;
+        let lon =
+            at[0] + dx.clamp(-0.9, 0.9).asin().to_degrees() / at[1].to_radians().cos().max(0.3);
         let to = Camera {
-            lon: at[0],
+            lon,
             lat,
             zoom: from.zoom,
             roll: 0.0,
