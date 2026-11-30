@@ -231,7 +231,7 @@ struct Player {
 }
 
 /// The whole piano's level into the shell.
-const GAIN: f32 = 5.4;
+const GAIN: f32 = 0.5;
 
 impl Synth for Player {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
