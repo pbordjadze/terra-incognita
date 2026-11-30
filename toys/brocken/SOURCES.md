@@ -44,6 +44,8 @@ building the toy (November 30, 2026); translations from French and German are ou
   as 1/radius; each bank's droplets are 7.5–13 µm (**chosen**, about a stratus cloud's typical size) and grow slowly as it ages, so its glory slowly shrinks.
   Mixed sizes smear the rings: the toy shows that by throwing the glory out of focus (a lens's blur is
   even across the rings, where a spread of sizes smears the outer rings more: a stand-in).
+  The glory slide itself is painted from droplets spread 8% in size (no cloud is all one size), so its
+  outer rings are fainter than its first.
 
 ## The style: Robertson's Fantasmagorie
 
@@ -64,7 +66,8 @@ physicien-aéronaute E. G. Robertson*, vol. I (Paris, 1831), the Internet Archiv
   (`glass.rs`): clear glass, transparent oil glazes multiplied by their thickness, lamp black for the
   ground, brushwork as streaks in the glaze. The pigments (Prussian blue, indigo, gamboge, madder,
   copper-resinate green, sienna, bistre) are ones a painter of the 1790s had; their glaze colours are
-  **our estimates**. The scene sits in an oval of black (the mat), as his figures floated in the dark.
+  **our estimates**. The scene sits in an oval of black (the mat), as his figures floated in the dark, and
+  the sky above the dusk band is the glass's opaque ground.
 - **The fantascope** (pp. 325–330): a box "de deux pieds dans tous les sens", a "fort quinquet" (Argand lamp)
   with "un bon réflecteur parabolique en argent", a half-ball condenser, an objective "sur un diaphragme
   qu'on rend mobile au moyen d'une crémaillère"; two copper blades opening "comme les branches de ciseaux"
