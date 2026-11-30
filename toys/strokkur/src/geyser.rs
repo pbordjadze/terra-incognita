@@ -187,6 +187,7 @@ impl Geyser {
             // the deep water can hold heat again: the pipe refills and the cycle starts over
             self.stage = Stage::Refill;
             self.since = 0.0;
+            self.more = 0;
             self.cool();
         } else {
             self.stage = Stage::Simmer;

@@ -109,9 +109,8 @@ impl Strokkur {
                         Stage::Bulge { dur, .. } => dur as f32,
                         _ => 0.7,
                     };
-                    self.sound.cue(Cue::Bulge {
-                        dur: dur / self.slow.max(0.1) as f32,
-                    });
+                    // (in the scene's seconds: the sound keeps the scene's pace, held or not)
+                    self.sound.cue(Cue::Bulge { dur });
                 }
                 Event::Burst { height } => {
                     self.sound.cue(Cue::Burst {
@@ -239,8 +238,13 @@ impl Toy for Strokkur {
         };
         let wind = (self.steam.amount() * 0.6).min(1.0)
             * if self.geyser.rules.condense { 1.0 } else { 0.5 };
-        self.sound
-            .set(roar, wind, self.rain, (0.55 + 0.45 * self.slow) as f32);
+        self.sound.set(
+            roar,
+            wind,
+            self.rain,
+            (0.55 + 0.45 * self.slow) as f32,
+            self.slow as f32,
+        );
         // a new frame is shot 24 times a second (of the reader's time, so slowed time gets more frames)
         if t >= self.next_frame {
             self.frame = self.frame.wrapping_add(1);

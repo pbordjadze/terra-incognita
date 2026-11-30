@@ -5,9 +5,14 @@
 
 use std::f32::consts::TAU;
 
-/// A struck body: its modes ringing down, and the strike's own noise.
+/// The most modes a body rings with (the gong's nine).
+const MODES: usize = 9;
+
+/// A struck body: its modes ringing down, and the strike's own noise. Fixed size, so the audio thread
+/// never allocates or frees one.
 pub struct Hit {
-    modes: Vec<[f32; 4]>, // freq Hz, amplitude, decay a sample, phase
+    modes: [[f32; 4]; MODES], // freq Hz, amplitude, decay a sample, phase
+    n: usize,
     glide: f32,
     glide_k: f32,
     noise: f32,
@@ -21,11 +26,14 @@ pub struct Hit {
 impl Hit {
     /// `spec`: (ratio, amplitude, seconds to fall by 60 dB) for each mode over `f0`.
     fn new(f0: f32, gain: f32, spec: &[(f32, f32, f32)], rate: f32) -> Hit {
+        let mut modes = [[0.0; 4]; MODES];
+        let n = spec.len().min(MODES);
+        for (m, &(r, a, t60)) in modes.iter_mut().zip(spec) {
+            *m = [f0 * r, a * gain, (-6.9 / (t60 * rate)).exp(), 0.0];
+        }
         Hit {
-            modes: spec
-                .iter()
-                .map(|&(r, a, t60)| [f0 * r, a * gain, (-6.9 / (t60 * rate)).exp(), 0.0])
-                .collect(),
+            modes,
+            n,
             glide: 0.0,
             glide_k: 1.0,
             noise: 0.0,
@@ -54,7 +62,9 @@ impl Hit {
     }
 
     pub fn done(&self) -> bool {
-        self.delay == 0 && self.noise < 1e-4 && self.modes.iter().all(|m| m[1].abs() < 1e-4)
+        self.delay == 0
+            && self.noise < 1e-4
+            && self.modes[..self.n].iter().all(|m| m[1].abs() < 1e-4)
     }
 
     pub fn next(&mut self, speed: f32, white: f32, rate: f32) -> f32 {
@@ -66,7 +76,7 @@ impl Hit {
         let bend = 1.0 + self.glide;
         self.glide *= self.glide_k;
         let mut y = 0.0;
-        for m in &mut self.modes {
+        for m in &mut self.modes[..self.n] {
             m[3] += TAU * m[0] * bend * speed / rate;
             if m[3] > TAU {
                 m[3] -= TAU;
@@ -155,8 +165,12 @@ pub fn plop(strength: f32, f: f32, rate: f32) -> Hit {
 }
 
 /// The shamisen, plucked with its big plectrum: a string whose bridge buzzes against the neck (sawari).
+/// The longest string's line (D3 at 96 kHz is 654 samples).
+const LINE: usize = 1024;
+
 pub struct Pluck {
-    line: Vec<f32>,
+    line: [f32; LINE],
+    n: usize,
     at: usize,
     life: u32,
     gain: f32,
@@ -164,19 +178,20 @@ pub struct Pluck {
 
 impl Pluck {
     pub fn new(f: f32, gain: f32, seed: &mut u32, rate: f32) -> Pluck {
-        let n = ((rate / f) as usize).max(4);
-        let mut line = Vec::with_capacity(n);
-        for k in 0..n {
+        let n = ((rate / f) as usize).clamp(4, LINE);
+        let mut line = [0.0; LINE];
+        for (k, l) in line.iter_mut().enumerate().take(n) {
             *seed ^= *seed << 13;
             *seed ^= *seed >> 17;
             *seed ^= *seed << 5;
             let w = (*seed as f32 / u32::MAX as f32) * 2.0 - 1.0;
             // the plectrum strikes near the end: the burst is bright, and a little lopsided
             let shape = 1.0 - (k as f32 / n as f32 - 0.15).abs();
-            line.push(w * 0.6 + shape * 0.5);
+            *l = w * 0.6 + shape * 0.5;
         }
         Pluck {
             line,
+            n,
             at: 0,
             life: (rate * 2.5) as u32,
             gain,
@@ -190,7 +205,7 @@ impl Pluck {
             return 0.0;
         }
         self.life -= 1;
-        let n = self.line.len();
+        let n = self.n;
         let a = self.line[self.at];
         let b = self.line[(self.at + 1) % n];
         let mut y = 0.5 * (a + b) * 0.996;
@@ -234,11 +249,12 @@ impl Flute {
     pub fn finished(&self) -> bool {
         (self.gone && self.t > self.cut_at + 0.15) || self.t > self.dur + 1.5
     }
-    pub fn next(&mut self, white: f32, speed: f32, rate: f32) -> f32 {
+    /// `pace`: the scene's seconds to each of the reader's (its rise keeps to the bulge's); `speed`: the pitch.
+    pub fn next(&mut self, white: f32, speed: f32, pace: f32, rate: f32) -> f32 {
         if self.finished() {
             return 0.0;
         }
-        self.t += speed / rate;
+        self.t += pace / rate;
         let k = (self.t / self.dur).min(1.0);
         let f = 1150.0 + 1500.0 * k * k + 18.0 * (self.t * 31.0).sin();
         self.phase = (self.phase + TAU * f * speed / rate) % TAU;

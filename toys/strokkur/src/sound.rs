@@ -42,6 +42,7 @@ struct Shared {
     wind: f32,
     rain: f32,
     speed: f32,
+    pace: f32,
 }
 
 #[derive(Clone, Default)]
@@ -50,25 +51,36 @@ pub struct Sound(Arc<Mutex<Shared>>);
 impl Sound {
     pub fn cue(&self, c: Cue) {
         if let Ok(mut s) = self.0.lock() {
-            if s.cues.len() < 64 {
+            if s.cues.len() < CUES {
                 s.cues.push(c);
             }
         }
     }
-    /// The fountain's roar (0..1), the steam's wind (0..1), water falling back (0..1), the projector's speed.
-    pub fn set(&self, roar: f32, wind: f32, rain: f32, speed: f32) {
+    /// The fountain's roar (0..1), the steam's wind (0..1), water falling back (0..1), the projector's speed
+    /// (its pitch), and the pace (the scene's seconds to each of the reader's).
+    pub fn set(&self, roar: f32, wind: f32, rain: f32, speed: f32, pace: f32) {
         if let Ok(mut s) = self.0.lock() {
             s.roar = roar;
             s.wind = wind;
             s.rain = rain;
             s.speed = speed;
+            s.pace = pace;
         }
     }
     pub fn synth(&self) -> Box<dyn Synth> {
+        // everything the audio thread holds is made here, at full size: it never allocates or frees
+        if let Ok(mut s) = self.0.lock() {
+            s.cues.reserve(CUES);
+            if s.pace == 0.0 {
+                s.pace = 1.0;
+            }
+        }
         Box::new(Track {
             shared: self.0.clone(),
-            hits: Vec::new(),
-            plucks: Vec::new(),
+            cues: Vec::with_capacity(CUES),
+            target: [0.0, 0.0, 0.0, 1.0, 1.0],
+            hits: Vec::with_capacity(HITS),
+            plucks: Vec::with_capacity(PLUCKS),
             flute: None,
             roll: None,
             wind: WindMachine::default(),
@@ -92,8 +104,17 @@ struct Roll {
     next: f32,
 }
 
+/// The most cues waiting, hits ringing and strings sounding at once.
+const CUES: usize = 64;
+const HITS: usize = 96;
+const PLUCKS: usize = 8;
+
 struct Track {
     shared: Arc<Mutex<Shared>>,
+    /// the cues taken from the scene, swapped with the shared list's (both keep their room)
+    cues: Vec<Cue>,
+    /// roar, wind, rain, speed, pace as last read (kept when the scene holds the lock)
+    target: [f32; 5],
     hits: Vec<Hit>,
     plucks: Vec<Pluck>,
     flute: Option<Flute>,
@@ -124,14 +145,21 @@ impl Track {
         (self.seed as f32 / u32::MAX as f32) * 2.0 - 1.0
     }
 
+    /// Rings a hit, if there is room for it.
+    fn hit(&mut self, h: Hit) {
+        if self.hits.len() < HITS {
+            self.hits.push(h);
+        }
+    }
+
     fn take(&mut self, c: Cue, rate: f32) {
         match c {
             Cue::Collapse { depth, strength } => {
                 // deeper collapses, lower drum
                 let pitch = 1.25 - 0.04 * depth;
-                self.hits.push(odaiko(0.6 + 0.6 * strength, pitch, rate));
+                self.hit(odaiko(0.6 + 0.6 * strength, pitch, rate));
             }
-            Cue::Knock => self.hits.push(ka(0.7, rate)),
+            Cue::Knock => self.hit(ka(0.7, rate)),
             Cue::Bulge { dur } => {
                 self.roll = Some(Roll {
                     t: 0.0,
@@ -142,48 +170,54 @@ impl Track {
             }
             Cue::Burst { height } => {
                 let k = (height / 25.0).clamp(0.4, 1.6);
-                self.hits.extend(hyoshigi(1.0, 0.0, rate));
-                self.hits.push(dora(0.7 + 0.4 * k, 1.0 / k.sqrt(), rate));
-                self.hits.push(odaiko(1.4, 0.85, rate));
+                for h in hyoshigi(1.0, 0.0, rate) {
+                    self.hit(h);
+                }
+                self.hit(dora(0.7 + 0.4 * k, 1.0 / k.sqrt(), rate));
+                self.hit(odaiko(1.4, 0.85, rate));
                 self.roll = None;
                 if let Some(f) = &mut self.flute {
                     f.cut();
                 }
             }
-            Cue::Drain => self.hits.push(odaiko(0.5, 0.7, rate)),
+            Cue::Drain => self.hit(odaiko(0.5, 0.7, rate)),
             Cue::Boil { strength } => {
                 let f = 380.0 + 520.0 * (self.white() * 0.5 + 0.5);
-                self.hits.push(plop(0.5 + strength, f, rate));
+                self.hit(plop(0.5 + strength, f, rate));
             }
             Cue::Pluck { across } => {
                 let i = ((across.clamp(0.0, 0.999)) * MIYAKO.len() as f32) as usize;
                 let mut seed = self.seed;
-                self.plucks
-                    .push(Pluck::new(MIYAKO[i], 0.55, &mut seed, rate));
+                if self.plucks.len() < PLUCKS {
+                    self.plucks
+                        .push(Pluck::new(MIYAKO[i], 0.55, &mut seed, rate));
+                }
                 self.seed = seed | 1;
                 // the plectrum's slap on the skin
-                self.hits.push(ka(1.6, rate));
+                self.hit(ka(1.6, rate));
             }
             Cue::Soap => {
                 for k in 0..5 {
                     let f = 600.0 + 700.0 * (self.white() * 0.5 + 0.5);
                     let mut h = plop(0.6, f, rate);
                     h = h.after(0.03 + 0.06 * k as f32, rate);
-                    self.hits.push(h);
+                    self.hit(h);
                 }
             }
         }
     }
 
-    fn roll(&mut self, rate: f32) {
+    /// The roll keeps the scene's time (`pace` of its seconds to each of the reader's), so it ends with the bulge
+    /// however a held finger slows it.
+    fn roll(&mut self, pace: f32, rate: f32) {
         let Some(r) = &mut self.roll else { return };
-        r.t += 1.0 / rate;
-        r.next -= 1.0 / rate;
+        r.t += pace / rate;
+        r.next -= pace / rate;
         if r.next <= 0.0 {
             let k = (r.t / r.dur).min(1.0);
             r.next = 0.15 - 0.105 * k;
             let s = 0.25 + 0.75 * k * k;
-            self.hits.push(odaiko(s, 1.1 + 0.15 * k, rate));
+            self.hit(odaiko(s, 1.1 + 0.15 * k, rate));
         }
         if self.roll.as_ref().is_some_and(|r| r.t > r.dur + 0.4) {
             self.roll = None;
@@ -225,16 +259,18 @@ impl Track {
 impl Synth for Track {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         let rate = rate as f32;
-        let (cues, target) = match self.shared.lock() {
-            Ok(mut s) => (
-                std::mem::take(&mut s.cues),
-                [s.roar, s.wind, s.rain, s.speed],
-            ),
-            Err(_) => (Vec::new(), [0.0, 0.0, 0.0, 1.0]),
-        };
-        for c in cues {
+        // never wait on the scene: if it holds the lock, the cues wait a buffer and the levels stay
+        if let Ok(mut s) = self.shared.try_lock() {
+            std::mem::swap(&mut s.cues, &mut self.cues);
+            self.target = [s.roar, s.wind, s.rain, s.speed, s.pace];
+        }
+        let mut cues = std::mem::take(&mut self.cues);
+        for c in cues.drain(..) {
             self.take(c, rate);
         }
+        self.cues = cues;
+        let target = self.target;
+        let pace = target[4];
         let frames = out.len() / channels.max(1);
         for f in 0..frames {
             for k in 0..4 {
@@ -242,7 +278,7 @@ impl Synth for Track {
                     (target[k].max(if k == 3 { 0.3 } else { 0.0 }) - self.levels[k]) * 0.0006;
             }
             let [roar, wind, rain, speed] = self.levels;
-            self.roll(rate);
+            self.roll(pace, rate);
             let w = self.white();
             let mut x = 0.0;
             for h in &mut self.hits {
@@ -252,7 +288,7 @@ impl Synth for Track {
                 x += p.sample();
             }
             if let Some(fl) = &mut self.flute {
-                x += fl.next(w, speed, rate);
+                x += fl.next(w, speed, pace, rate);
             }
             // the fountain's roar: deep noise, and its hiss
             self.roar[0] += 0.02 * speed * (w - self.roar[0]);
@@ -263,7 +299,7 @@ impl Synth for Track {
             if w > 1.0 - 0.004 * rain {
                 let f = 900.0 + 1400.0 * (self.white() * 0.5 + 0.5);
                 if self.hits.len() < 60 {
-                    self.hits.push(plop(0.25 * rain, f, rate));
+                    self.hit(plop(0.25 * rain, f, rate));
                 }
             }
             x += self.wind.next(w, wind, speed, rate);
