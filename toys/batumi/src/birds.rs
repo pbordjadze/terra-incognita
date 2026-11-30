@@ -56,6 +56,8 @@ pub struct Flock {
     pub birds: Vec<Bird>,
     seed: u64,
     arrive: f64,
+    /// till the next bird gliding past close by
+    near: f64,
     /// a stream on its way in: how many more, from where
     burst: Option<(usize, [f64; 3])>,
     /// the rule (a switch): birds see other birds circling and join them
@@ -74,6 +76,7 @@ impl Flock {
             birds: Vec::new(),
             seed: 0xB17D_5EED,
             arrive: 0.0,
+            near: 40.0,
             burst: None,
             follow: true,
             peeled: Vec::new(),
@@ -98,7 +101,7 @@ impl Flock {
 
     /// A bird gliding at `p`.
     pub fn add(&mut self, p: [f64; 3], kind: usize, state: State) -> usize {
-        let r_pref = 25.0 + 90.0 * self.rnd().powf(0.7);
+        let r_pref = 35.0 + 120.0 * self.rnd().powf(0.8);
         let flap = self.rnd() * std::f64::consts::TAU;
         let heading = south() + (self.rnd() - 0.5) * 0.4;
         let beat = self.rnd() * 6.0;
@@ -179,7 +182,26 @@ impl Flock {
     }
 
     /// Streams of birds coming in from the north, off the right of the screen.
+    /// A bird or two gliding past close to the hill, big enough to name, `at` across the screen (0 the
+    /// left edge, 1 the right).
+    pub fn flyby(&mut self, view: &View, at: f64) {
+        let z = 150.0 + 170.0 * self.rnd();
+        let a = (-1.0 + 2.0 * at) * view.half_a();
+        let p = [a * z, EYE + z * (0.15 + 0.45 * self.rnd()), z];
+        let kind = if self.rnd() < 0.55 { 0 } else { 2 };
+        self.add(p, kind, State::Glide);
+        if self.rnd() < 0.5 {
+            let q = [p[0] + 25.0, p[1] + 8.0, p[2] + 30.0];
+            self.add(q, kind, State::Glide);
+        }
+    }
+
     fn arrivals(&mut self, view: &View, dt: f64) {
+        self.near -= dt;
+        if self.near <= 0.0 {
+            self.near = 60.0 + 70.0 * self.rnd();
+            self.flyby(view, 1.1);
+        }
         self.arrive -= dt;
         if self.burst.is_none() && self.arrive <= 0.0 && self.birds.len() < 300 {
             let z = 1000.0 + 2600.0 * self.rnd();
@@ -291,11 +313,14 @@ fn circle(b: &mut Bird, sky: &Sky, dt: f64) -> bool {
     };
     let lift = t.lift(b.p[1]);
     b.r += (b.r_pref - b.r) * (dt * 0.05).min(1.0);
-    b.theta += t.turn * CIRCLE_V / b.r * dt;
+    // the kettle a funnel: the higher in it, the wider the circles
+    let h = ((b.p[1] - t.ground) / (t.top - t.ground).max(1.0)).clamp(0.0, 1.0);
+    let r = b.r * (0.55 + 0.9 * h);
+    b.theta += t.turn * CIRCLE_V / r * dt;
     b.turn = t.turn;
     let c = t.core(b.p[1]);
-    b.p[0] = c[0] + b.r * b.theta.cos();
-    b.p[2] = c[1] + b.r * b.theta.sin();
+    b.p[0] = c[0] + r * b.theta.cos();
+    b.p[2] = c[1] + r * b.theta.sin();
     b.heading = (-b.theta.sin() * t.turn).atan2(b.theta.cos() * t.turn);
     b.p[1] += (lift - CIRCLE_SINK) * dt;
     // at the top, or with the lift gone, it leaves on a glide south

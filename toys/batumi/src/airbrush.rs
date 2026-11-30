@@ -185,7 +185,7 @@ impl Board {
                         5.0 + 3.0 * fields + 8.0 * (-(beach - 0.003) / 0.010).exp(),
                     );
                     if let Some(from_top) = grove(a, b) {
-                        pass(9, 5.0 + 22.0 * (-from_top / 0.28).exp());
+                        pass(9, 4.0 + 10.0 * (-from_top / 0.28).exp());
                     }
                 }
             }
@@ -198,7 +198,7 @@ impl Board {
     }
 
     /// Pen work over the spray: the edges a pen firms up, the sea's ripples, the lowland's tea rows and
-    /// houses, the hilltop's grass, the trees' trunks and their blossom.
+    /// houses, and the hilltop's grass.
     fn pen(&mut self) {
         let v = self.view;
         let pen = 0.30f32;
@@ -294,128 +294,6 @@ impl Board {
                 .collect();
             self.sheet.stroke(&pts, 1.6 * wpx, 0.9, false, 0.14);
         }
-        self.tree(line, ha, wpx);
-    }
-
-    /// The tree at the left that frames the view, drawn as *Argonauts*' trees are: a trunk that swells
-    /// and winds, branches that curl into spirals, almond leaves, and white five-petalled blossom with dark
-    /// hearts along the twigs.
-    fn tree(&mut self, line: &impl Fn(f64, f64) -> [f32; 2], ha: f64, wpx: f32) {
-        let a0 = -ha + 0.035;
-        let foot = fore(a0) + 0.05;
-        let top = -0.06;
-        let at = |t: f64| -> (f64, f64) {
-            (
-                a0 + 0.045 * (t * 3.4).sin() * t + 0.02 * t * t,
-                foot + (top - foot) * t,
-            )
-        };
-        let trunk: Vec<[f32; 2]> = (0..=30)
-            .map(|k| {
-                let (a, b) = at(k as f64 / 30.0);
-                line(a, b)
-            })
-            .collect();
-        // the trunk: painted as a tapering shape, winding, inked round its edge
-        let mut left = Vec::new();
-        let mut right = Vec::new();
-        for k in 0..trunk.len() {
-            let p = trunk[k];
-            let q = trunk[(k + 1).min(trunk.len() - 1)];
-            let o = trunk[k.saturating_sub(1)];
-            let d = [q[0] - o[0], q[1] - o[1]];
-            let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
-            let u = k as f32 / (trunk.len() - 1) as f32;
-            let w = (13.0 - 10.0 * u.powf(0.7) + 3.0 * (u * 19.0).sin() * (1.0 - u)) * wpx;
-            left.push([p[0] - d[1] / l * w, p[1] + d[0] / l * w]);
-            right.push([p[0] + d[1] / l * w, p[1] - d[0] / l * w]);
-        }
-        right.reverse();
-        left.extend(right);
-        self.sheet.fill(&left, 0.16);
-        self.sheet.stroke(&left, 2.2 * wpx, 0.3, true, 0.07);
-        let mut blossom: Vec<[f32; 2]> = Vec::new();
-        let mut leaves: Vec<([f32; 2], f32)> = Vec::new();
-        for k in 0..6 {
-            let t0 = 0.38 + 0.11 * k as f64;
-            let (a, b) = at(t0);
-            let right = k % 2 == 0;
-            let len = 0.07 + 0.035 * ((k * 5 % 3) as f64);
-            // a branch reaching out and curling back on itself at its end: a pen turning ever tighter
-            let mut pa = a;
-            let mut pb = b;
-            let mut dir: f64 = if right {
-                -0.35
-            } else {
-                std::f64::consts::PI + 0.35
-            };
-            let turn = if right { -1.0 } else { 1.0 };
-            let step = len / 24.0;
-            let pts: Vec<[f32; 2]> = (0..=24)
-                .map(|q| {
-                    let u = q as f64 / 24.0;
-                    let p = line(pa, pb);
-                    dir += turn * (0.02 + 0.5 * u * u * u) * (if q > 0 { 1.0 } else { 0.0 });
-                    let st = step * (1.0 - 0.55 * u);
-                    pa += st * dir.cos();
-                    pb += st * dir.sin() * 0.9;
-                    p
-                })
-                .collect();
-            self.sheet.stroke(&pts, 5.0 * wpx, 0.8, false, 0.12);
-            for (q, p) in pts.iter().enumerate().skip(4).step_by(3) {
-                if q % 8 == 1 {
-                    blossom.push(*p);
-                } else {
-                    leaves.push((*p, if right { -0.6 } else { 0.6 }));
-                }
-            }
-            blossom.push(pts[pts.len() - 1]);
-        }
-        self.leaves(&leaves, wpx);
-        self.blossoms(&blossom, wpx);
-    }
-
-    /// The tree's almond leaves, painted and inked.
-    fn leaves(&mut self, leaves: &[([f32; 2], f32)], wpx: f32) {
-        for &(p, lean) in leaves {
-            let len = 16.0 * wpx;
-            let wid = 6.0 * wpx;
-            let (s, c) = (lean - 1.2f32).sin_cos();
-            let almond: Vec<[f32; 2]> = (0..16)
-                .map(|q| {
-                    let t = q as f32 / 16.0 * std::f32::consts::TAU;
-                    let u = len * 0.5 * (1.0 + t.cos());
-                    let v = wid * 0.5 * t.sin() * (1.0 - (t.cos()).powi(2)).sqrt().max(0.2);
-                    [p[0] + u * c - v * s, p[1] + u * s + v * c]
-                })
-                .collect();
-            self.sheet.fill(&almond, 0.42);
-            self.sheet.stroke(&almond, 0.9 * wpx, 0.0, true, 0.12);
-        }
-    }
-
-    /// The tree's five-petalled blossoms, white with a dark heart.
-    fn blossoms(&mut self, blossom: &[[f32; 2]], wpx: f32) {
-        for &p in blossom {
-            let rad = 7.0 * wpx;
-            let petals: Vec<[f32; 2]> = (0..30)
-                .map(|q| {
-                    let t = q as f32 / 30.0 * std::f32::consts::TAU;
-                    let lobe = 1.0 + 0.28 * (t * 5.0).cos();
-                    [p[0] + rad * lobe * t.cos(), p[1] + rad * lobe * t.sin()]
-                })
-                .collect();
-            self.sheet.fill(&petals, 0.95);
-            self.sheet.stroke(&petals, 1.0 * wpx, 0.0, true, 0.12);
-            let heart: Vec<[f32; 2]> = (0..12)
-                .map(|q| {
-                    let t = q as f32 / 12.0 * std::f32::consts::TAU;
-                    [p[0] + rad * 0.34 * t.cos(), p[1] + rad * 0.34 * t.sin()]
-                })
-                .collect();
-            self.sheet.fill(&heart, 0.10);
-        }
     }
 
     /// Batumi: a few pale towers and a lighthouse on the cape, in the faintest pen.
@@ -467,7 +345,7 @@ fn grove(a: f64, b: f64) -> Option<f64> {
                 (j as f64 * sp / 160.0).floor() as i64,
             );
             let block = hash(bi as u32, bj as u32, 77);
-            if block > 0.4 || hash(i as u32, j as u32, 81) < 0.12 {
+            if block > 0.28 || hash(i as u32, j as u32, 81) < 0.12 {
                 continue;
             }
             let jit = if block < 0.15 { 0.8 } else { 0.3 };
@@ -499,15 +377,24 @@ pub fn cels() -> Sheet {
         let ox = (k % 2) as f32 * CLOUD[0] as f32;
         let oy = (k / 2) as f32 * CLOUD[1] as f32;
         let base = oy + CLOUD[1] as f32 * 0.80;
-        // the puffs: rounds along a flat base, the middle ones taller
+        // the puffs, each its own cut-paper round: a back row of small ones heaped on top, then a front
+        // row along the flat base, the middle ones taller
         let n = 5 + k as usize % 3;
         let mut puffs = Vec::new();
+        for i in 0..n + 1 {
+            let u = (i as f32 + 0.2 + 0.6 * hash(i as u32, k, 5)) / (n + 1) as f32;
+            let r =
+                14.0 + 16.0 * (std::f32::consts::PI * u).sin() * (0.6 + 0.4 * hash(i as u32, k, 6));
+            let cx = ox + 40.0 + u * (CLOUD[0] as f32 - 80.0);
+            let lift = 30.0 + 26.0 * (std::f32::consts::PI * u).sin();
+            puffs.push([cx, base - lift - r * 0.5, r]);
+        }
         for i in 0..n {
             let u = (i as f32 + 0.5) / n as f32;
             let r =
-                26.0 + 30.0 * (std::f32::consts::PI * u).sin() * (0.7 + 0.3 * hash(i as u32, k, 2));
-            let cx = ox + 22.0 + u * (CLOUD[0] as f32 - 44.0);
-            let cy = base - r * 0.8;
+                22.0 + 30.0 * (std::f32::consts::PI * u).sin() * (0.6 + 0.4 * hash(i as u32, k, 2));
+            let cx = ox + 22.0 + u * (CLOUD[0] as f32 - 44.0) + 8.0 * (hash(i as u32, k, 3) - 0.5);
+            let cy = base - r * (0.65 + 0.25 * hash(i as u32, k, 4));
             puffs.push([cx, cy, r]);
         }
         for y in 0..CLOUD[1] {
@@ -519,17 +406,30 @@ pub fn cels() -> Sheet {
                 }
                 let mut cover: f32 = 0.0;
                 let mut lit: f32 = 0.0;
-                for p in &puffs {
+                // the frontmost puff over this point, how near its rim, and whether one lies behind it
+                let mut rim = 0.0f32;
+                let mut under = false;
+                for (j, p) in puffs.iter().enumerate() {
+                    // cut by hand: each round a little out of true
+                    let th = (py - p[1]).atan2(px - p[0]);
+                    let r = p[2] * (1.0 + 0.05 * (3.0 * th + j as f32 * 1.7).sin());
                     let d = ((px - p[0]).powi(2) + (py - p[1]).powi(2)).sqrt();
-                    cover = cover.max((p[2] - d + 0.5).clamp(0.0, 1.0));
-                    lit = lit.max(1.0 - (py - (p[1] - p[2])) / (2.0 * p[2]));
+                    let c = (r - d + 0.5).clamp(0.0, 1.0);
+                    if c > 0.0 {
+                        under = cover > 0.5;
+                        rim = (-(r - d).max(0.0) / 6.0).exp();
+                        lit = 1.0 - (py - (p[1] - p[2])) / (2.0 * p[2]);
+                    }
+                    cover = cover.max(c);
                 }
                 if cover <= 0.0 {
                     continue;
                 }
                 let up = base - py;
+                // a frisket's edge on each front puff where it lies over another: a soft grey rim
+                let edge = if under { 4.0 * rim } else { 0.0 };
                 let n = droplets(
-                    18.0 * (-up / 26.0).exp() + 4.0 * (1.0 - lit),
+                    18.0 * (-up / 26.0).exp() + 5.0 * (1.0 - lit.clamp(0.0, 1.0)) + edge,
                     x as u32,
                     y as u32,
                     40 + k,

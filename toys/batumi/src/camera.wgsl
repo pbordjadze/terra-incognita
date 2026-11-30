@@ -101,12 +101,21 @@ fn hash3(p: vec3<f32>) -> f32 {
   return fract((q.x + q.y) * q.z);
 }
 
+fn vnoise(p: vec2<f32>, f: f32) -> f32 {
+  let c = floor(p);
+  let t = p - c;
+  let s = t * t * (3.0 - 2.0 * t);
+  let a = hash3(vec3<f32>(c, f));
+  let b = hash3(vec3<f32>(c + vec2<f32>(1.0, 0.0), f));
+  let d = hash3(vec3<f32>(c + vec2<f32>(0.0, 1.0), f));
+  let e = hash3(vec3<f32>(c + vec2<f32>(1.0, 1.0), f));
+  return mix(mix(a, b, s.x), mix(d, e, s.x), s.y) - 0.5;
+}
+
 fn grain(px: vec2<f32>, f: f32) -> f32 {
-  // silver grains clumped about two pixels across: two octaves of cell noise
-  let c = floor(px / 1.7);
-  let g1 = hash3(vec3<f32>(c, f)) - 0.5;
-  let g2 = hash3(vec3<f32>(floor(px / 3.4), f + 17.0)) - 0.5;
-  return g1 * 0.7 + g2 * 0.45;
+  // silver grains in soft clumps a few pixels across (the print's scale), not one pixel's static
+  let k = u.size.x / 1179.0;
+  return vnoise(px / (2.6 * k), f) * 0.75 + vnoise(px / (7.0 * k), f + 17.0) * 0.6;
 }
 
 fn to_target(v: f32) -> f32 {
@@ -130,9 +139,9 @@ fn to_target(v: f32) -> f32 {
   let c = (i.uv - 0.5) * vec2<f32>(u.size.x / u.size.y, 1.0);
   let lamp = 1.0 + u.print.y * (hash3(vec3<f32>(f, 7.0, 9.0)) - 0.5) - 0.32 * dot(c, c);
   v = v * lamp;
-  // the grain, strongest in the middle greys
+  // the grain, in the middle greys: the blacks' dense silver and the bare whites show little
   let mid = 4.0 * v * (1.0 - v);
-  v = v + grain(px, f * (1.0 - u.print.w)) * 0.055 * (0.35 + mid);
+  v = v + grain(px, f * (1.0 - u.print.w)) * 0.032 * (0.08 + mid * mid);
   // dust: a few specks a frame, dark (on the print) or bright (on the negative)
   for (var k = 0.0; k < 3.0; k = k + 1.0) {
     let h = hash3(vec3<f32>(f, k, 31.0));

@@ -314,7 +314,7 @@ fn body(m: &Model) -> Vec<Part> {
     // the tail: from under the body to its end, rounded or forked
     let t0 = -0.10;
     let t1 = t0 - m.tail;
-    let w0 = 0.04;
+    let w0 = 0.05;
     let w1 = 0.5 * m.tail_w;
     let mut tail = vec![[w0, -0.005, t0], [w1, -0.005, t1 + m.fork.max(0.0)]];
     for i in 1..8 {
@@ -347,10 +347,10 @@ fn body(m: &Model) -> Vec<Part> {
         }
     }
     let neck = vec![
-        [0.025, -0.012, 0.10],
-        [0.022, -0.012, 0.12 + m.neck],
-        [-0.022, -0.012, 0.12 + m.neck],
-        [-0.025, -0.012, 0.10],
+        [0.04, -0.012, 0.10],
+        [0.03, -0.012, 0.12 + m.neck],
+        [-0.03, -0.012, 0.12 + m.neck],
+        [-0.04, -0.012, 0.10],
     ];
     vec![
         Part {
@@ -361,7 +361,7 @@ fn body(m: &Model) -> Vec<Part> {
             marks,
         },
         Part {
-            pts: ring(0.02, 0.15, 0.055, 18),
+            pts: ring(0.02, 0.16, 0.075, 18),
             normal: [0.0, 1.0, 0.0],
             under: m.under - 0.08,
             upper: m.upper,
@@ -401,7 +401,7 @@ pub fn draw(sheet: &mut Sheet, k: usize, p: usize, j: usize) {
     let turn = Turn {
         heading: j as f32 / HEADINGS as f32 * std::f32::consts::TAU,
         bank,
-        elev: 0.55,
+        elev: 0.95,
     };
     let mut parts = body(m);
     parts.push(wing(m, 1.0, sweep, lift));

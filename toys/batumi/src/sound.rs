@@ -170,6 +170,14 @@ struct Track {
     t: f64,
     fall: f32,
     rest: f32,
+    /// the middle voice's tune: its degree above the bass, time left on this note, notes left in the
+    /// phrase
+    tune: i32,
+    note_left: f32,
+    phrase_left: u32,
+    breath: bool,
+    /// till the top voice may break into krimanchuli again
+    quiet: f32,
 }
 
 fn cents(c: f32) -> f32 {
@@ -212,6 +220,11 @@ impl Track {
             t: 0.0,
             fall: 0.0,
             rest: 0.0,
+            tune: 4,
+            note_left: 0.0,
+            phrase_left: 0,
+            breath: false,
+            quiet: 0.0,
         }
     }
 
@@ -232,11 +245,15 @@ impl Track {
                 self.now.warm = s.warm;
                 self.now.drag = s.drag;
                 self.now.wind = s.wind;
-                let p = if self.figure.is_none() && !s.peels.is_empty() {
+                // birds peel off in ones and twos and dozens: the singer answers some, not every one
+                let p = if self.figure.is_none() && self.quiet <= 0.0 && !s.peels.is_empty() {
                     Some(s.peels.remove(0))
                 } else {
                     None
                 };
+                if self.quiet > 0.0 {
+                    s.peels.clear();
+                }
                 (p, std::mem::take(&mut s.broke))
             }
             Err(_) => (None, 0),
@@ -265,12 +282,25 @@ impl Track {
             } else {
                 1200.0
             };
-        let level = (self.now.choir * 0.8).min(0.8) * (1.0 - self.fall);
+        let level = (0.15 + self.now.choir * 0.75).min(0.85) * (1.0 - self.fall);
+        // the middle voice leads: it sings its tune over the bass, coming home to the fifth (or fourth)
+        let mid = if self.phrase_left > 0 {
+            bass + Self::degree_cents(self.tune)
+        } else {
+            mid
+        };
         let targets = [bass, mid, top];
         for (i, v) in self.voices.iter_mut().enumerate() {
             v.to = cents(targets[i]) * if self.fall > 0.0 { 0.84 } else { 1.0 };
-            v.slide = if self.fall > 0.0 { 0.6 } else { 2.5 };
-            v.amp_to = level * [1.0, 0.75, 0.55][i];
+            v.slide = if self.fall > 0.0 {
+                0.6
+            } else {
+                [2.5, 14.0, 2.5][i]
+            };
+            v.amp_to = level * [0.6, 0.85, 0.5][i];
+        }
+        if self.breath {
+            self.voices[1].amp_to *= 0.15;
         }
         if self.figure.is_none() {
             self.voices[2].chest_to = 1.0;
@@ -286,14 +316,66 @@ impl Track {
                 notes.push((hi - 1000.0, false, 2));
                 notes.push((hi - 700.0, false, 0));
             }
+            let step = 0.2 + 0.1 * (self.noise() * 0.5 + 0.5);
             self.figure = Some(Figure {
                 notes,
                 at: 0.0,
-                step: 0.16,
+                step,
             });
         }
         self.hum.to = ROOT * (0.75 + 0.5 * self.now.warm);
         self.hum.amp_to = self.now.warm.min(1.0) * 0.6;
+    }
+
+    /// Cents of a degree of the scale, any octave.
+    fn degree_cents(d: i32) -> f32 {
+        let o = d.div_euclid(7);
+        SCALE[d.rem_euclid(7) as usize] + 1200.0 * o as f32
+    }
+
+    /// The middle voice's tune, a note at a time: steps up and down the scale, long notes and short in
+    /// no fixed beat, a phrase of five to nine ending on the fifth, a breath, then the next. The fuller
+    /// the kettles, the livelier it goes.
+    fn tune(&mut self, k: f32) {
+        self.note_left -= k;
+        if self.note_left > 0.0 {
+            return;
+        }
+        let u = self.noise() * 0.5 + 0.5;
+        let lively = 0.6 + 0.6 * self.now.choir.min(1.0);
+        if self.phrase_left == 0 {
+            // a breath between phrases, then a new phrase from the third or the fourth
+            self.phrase_left = 5 + (u * 5.0) as u32;
+            self.tune = if u < 0.5 { 2 } else { 3 };
+            self.note_left = 0.5 + 0.6 * u;
+            self.breath = true;
+            return;
+        }
+        self.breath = false;
+        self.phrase_left -= 1;
+        let step = if u < 0.4 {
+            1
+        } else if u < 0.8 {
+            -1
+        } else if u < 0.9 {
+            2
+        } else {
+            0
+        };
+        self.tune = (self.tune + step).clamp(1, 7);
+        if self.phrase_left == 0 {
+            self.tune = 4;
+        }
+        let v = self.noise() * 0.5 + 0.5;
+        let long = if self.phrase_left == 0 {
+            1.6
+        } else if v < 0.3 {
+            0.75
+        } else {
+            0.32
+        };
+        self.note_left = long / lively * (0.85 + 0.3 * u);
+        self.voices[1].vowel([0, 3, 0, 2][(v * 4.0) as usize % 4]);
     }
 
     fn figure(&mut self, k: f32) {
@@ -302,15 +384,16 @@ impl Track {
         let i = (fig.at / fig.step) as usize;
         if i >= fig.notes.len() {
             self.figure = None;
+            self.quiet = 1.5 + 3.0 * (self.noise() * 0.5 + 0.5);
             return;
         }
         let (c, falsetto, v) = fig.notes[i];
         let s = &mut self.voices[2];
         s.to = cents(c);
-        s.slide = 90.0;
+        s.slide = 35.0;
         s.chest_to = if falsetto { 0.0 } else { 1.0 };
         s.vowel(v);
-        s.amp_to = s.amp_to.max(0.45);
+        s.amp_to = s.amp_to.max(0.6);
     }
 }
 
@@ -322,6 +405,8 @@ impl Synth for Track {
         let frames = out.len() / channels.max(1);
         for f in 0..frames {
             self.t += 1.0 / rate;
+            self.tune(k);
+            self.quiet -= k;
             self.figure(k);
             if self.fall > 0.0 {
                 self.fall = (self.fall - k * 0.35).max(0.0);
@@ -355,8 +440,14 @@ impl Synth for Track {
             self.rest -= k;
             let mut click = 0.0;
             if self.rest <= 0.0 {
-                self.rest = 0.15 + 0.6 * (self.noise() * 0.5 + 0.5);
-                click = self.noise() * 0.08;
+                // dust: at random, now and then a few close together
+                let u = self.noise() * 0.5 + 0.5;
+                self.rest = if u < 0.25 {
+                    0.02 + 0.05 * u
+                } else {
+                    -1.2 * (1.0 - u).max(1e-3).ln()
+                };
+                click = self.noise() * 0.035;
             }
             let holes = 0.0012 * (std::f32::consts::TAU * 96.0 * self.t as f32).sin();
             let y = (x + hiss + click + holes) * 0.4;

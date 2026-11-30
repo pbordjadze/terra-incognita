@@ -58,16 +58,19 @@ honey buzzards:
   best-gliding air speed … was 10.02 m s–1". The toy glides at 13.6 m/s and circles at 9.5 m/s.
 
 **Invented, or a modeller's choice:**
-- the sink rates (1.15 m/s gliding and 0.85 m/s circling), the circle radii (25–115 m), how fast a thermal
+- the sink rates (1.15 m/s gliding and 0.85 m/s circling), the circle radii (35–155 m, widening toward the top of the kettle like a funnel), how fast a thermal
   strengthens and weakens, and the 2.5 m/s north wind;
 - how far a bird sees: a kettle from 6 km, bare warm air from 800 m. The toy's own rule is that a bird sees
   ground a finger is warming from 6 km off, because that is how a finger joins in. Real raptors use other
   birds to find lift, but the toy's distances are not measured ones;
 - a bird that leaves a thermal goes on to the next one and never back to the same one;
-- the cumulus that grows on a strong thermal at 1,350 m, and the cloud shadow that kills the thermal under
-  it. Both are textbook meteorology, but neither is measured here;
-- the scene runs 8 times faster than the sky does (`view.rs` SPEED), and the birds are drawn 26 times their
-  true size (EXAG), because at true size a honey buzzard over the plain would be a pixel or two;
+- the cumulus that grows on a strong thermal at 1,050 m (the cloud base is lowered from a likelier 1,300 m or
+  so, to keep it in the picture), moving with its thermal, and the cloud shadow that kills the thermal under
+  it. Both are textbook meteorology, but neither is measured here. The shadow falls nearly under its cloud, as
+  if the sun were higher than a September afternoon has it, so that a cloud laid over a kettle shades it;
+- the scene runs 8 times faster than the sky does (`view.rs` SPEED), and the birds are drawn 18 times their
+  true size (EXAG), because at true size a honey buzzard over the plain would be a pixel or two. Now and
+  then a bird or two glides past close to the hill, as they do over the count's stations;
 - the land is laid out by eye in the picture's own angles (`view.rs`) after the Station 1 view described
   above: sea on the right, the ridges and Batumi on the left. It is not built from a terrain model.
 
@@ -95,28 +98,30 @@ Movie Database's still (https://image.tmdb.org/t/p/original/gGy9oW9aefoOrJ70XKlc
    paper mask (a frisket) cut along its contour, with the nearer layers masked off, and is sprayed along that
    edge. Each pixel's droplets are counted as a Poisson draw of the sweep's density, and each droplet darkens
    the board by a fixed amount, so the spray's grain is made of droplets, not a filter. Pen work goes on top:
-   the sea's ripples, houses, grass, and a tree with almond leaves and blossom.
+   the sea's ripples, houses and grass.
 2. **The figures are inked and painted cels.** Their outline is black, swelling and thinning, in
    Gudiashvili's long sinuous line. Their clothes and skin are painted flat in a few separate greys, with small
    patterns painted on (dots on a dress). The toy's birds (`drawings.rs`, `raster.rs`) are inked with a
    pressed pen and filled with a few cel greys, the darker marks (fingers, carpal patches, tail bars) painted
    on. Each species is a model turned to 12 headings and 4 poses and seen from below, the way an animator
    draws from a model sheet. A bird circling the other way uses the same drawing with the cel turned over.
-3. **The trees carry white five-petalled blossoms with dark hearts**, and their branches curl. The toy's
-   framing tree follows this.
+3. **The trees carry white five-petalled blossoms with dark hearts**, and their branches curl. A framing
+   tree drawn after them was tried and taken out: in pen over the spray it read as clip-art, not as the film.
 4. **Black and white on 35 mm**, with the grain and gate weave of an old print. The toy's camera
    (`camera.rs`, `camera.wgsl`) photographs the board and its cels together into an exposure only when a new
    drawing is due, 12 a second (on twos). The projector then shows that exposure 24 times a second through a
-   print curve, with grain, gate weave, lamp flicker and vignette, dust specks, a scratch now and then, and the
+   print curve, with grain (soft clumps a few pixels across, strongest in the middle greys, little in the
+   blacks' dense silver), gate weave, lamp flicker and vignette, dust specks, a scratch now and then, and the
    gate's rounded corners.
 
 **Invented, or not documented in fetchable sources:**
 - How the film was actually made in Tbilisi: paper or celluloid, the airbrush, the cameras and stock. No
   fetched source says. Everything here is read from the surviving frames.
 - Shooting on twos. Many studios worked this way in the 1930s, but it is not documented for this film.
-- The cloud cels: airbrushed white paint with a flat base sprayed grey along a straight frisket.
+- The cloud cels: rounds cut by hand, heaped, and airbrushed white, with a soft grey at the rim of each front
+  round and a flat base sprayed grey along a straight frisket.
 - The cloud shadows: a grey cel sprayed soft at its rim.
-- The heat shimmer: three wavy pen lines, a cartoon convention.
+- The heat shimmer: three wavy pen lines, a cartoon convention, stacked up a warmed thermal's leaning core.
 - The birds themselves. *Argonauts* has mosquitoes, frogs and people; its birds are not modelled here.
 - The rounded corners and the very slight warmth of the print.
 
@@ -150,9 +155,12 @@ the systems "show a strong presence of pure fourths (500 cents) and fifths (700 
 cents". The toy's scale (`sound.rs` SCALE) is 0, 165, 350, 500, 700, 865, 1050 and 1200 cents.
 
 **How the toy sings.** Three formant voices are each built from a glottal pulse and three vowel formants. The
-bass is on "o" and the upper voices on "a". While birds circle they hold a chord whose loudness follows how
-many birds are circling. The bass steps up the scale as the leading kettle climbs, and the chord closes on a
-fifth and an octave near the top. Each bird that peels off the top is a krimanchuli figure on the top voice:
+bass is on "o" and the upper voices on "a". While birds circle, the bass and the top voice hold the chord,
+and the middle voice leads: a tune that steps up and down the scale in long and short notes, no fixed beat,
+phrases of five to nine notes coming home to the fifth, with a breath between, livelier the fuller the
+kettles. The loudness follows how many birds are circling. The bass steps up the scale as the leading kettle climbs, and the chord closes on a
+fifth and an octave near the top. Birds peeling off the top set off krimanchuli figures on the top voice (one at a time, with a rest of a
+couple of seconds between, not one for every bird):
 falsetto "i" on a note a fifth above the chord's top, then a break to the chest on "a" a fifth down, and
 sometimes on down a minor third ("u") and back. A thermal dying under a cloud lets the voices slide down and
 fall silent. A finger warming the ground is a hum that rises with the warmth, with breath over it. Wind and

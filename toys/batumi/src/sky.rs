@@ -10,7 +10,7 @@ use crate::view::{land_at, View, EYE};
 /// The north wind (m/s): toward -x.
 pub const WIND: f64 = 2.5;
 /// Where cumulus forms: the condensation level (m).
-pub const CLOUD_BASE: f64 = 1350.0;
+pub const CLOUD_BASE: f64 = 1050.0;
 
 #[derive(Clone, Debug)]
 pub struct Thermal {
@@ -69,10 +69,11 @@ pub struct Cloud {
 }
 
 impl Cloud {
-    /// Its shadow's centre on the ground (x, z): the afternoon sun is high in the south-west, ahead of us,
-    /// so a shadow falls a little nearer us than its cloud.
+    /// Its shadow's centre on the ground (x, z): the sun is high, ahead of us in the south-west, so a
+    /// shadow falls nearly under its cloud, a little nearer us (the sun's height is drawn higher than an
+    /// afternoon in September has it, so that a cloud laid over a kettle shades the kettle's own ground).
     pub fn shadow(&self) -> [f64; 2] {
-        [self.x + 0.15 * self.y, self.z - 0.35 * self.y]
+        [self.x + 0.08 * self.y, self.z - 0.12 * self.y]
     }
     /// How far its shadow reaches (m).
     pub fn shade_r(&self) -> f64 {
@@ -107,7 +108,7 @@ impl Sky {
             next: 1,
             seed: 0x5A11_7A50,
             spawn: 90.0,
-            cloud_spawn: 4.0,
+            cloud_spawn: 200.0,
             rises: true,
             shade: true,
         }
@@ -166,8 +167,17 @@ impl Sky {
 
     /// How shaded the ground at (x, z) is (0..1).
     pub fn shaded(&self, x: f64, z: f64) -> f64 {
+        self.shaded_but(x, z, None)
+    }
+
+    /// How shaded the ground at (x, z) is, but for the cumulus `own` that a thermal there grew (its own
+    /// cap doesn't stop it; the same cloud dragged by a finger does).
+    pub fn shaded_but(&self, x: f64, z: f64, own: Option<u32>) -> f64 {
         let mut s: f64 = 0.0;
         for c in &self.clouds {
+            if Some(c.id) == own && c.finger.is_none() {
+                continue;
+            }
             let r = c.shade_r();
             if r < 1.0 {
                 continue;
@@ -183,8 +193,16 @@ impl Sky {
     pub fn run(&mut self, dt: f64, view: &View) {
         // thermals: warmed by a finger or the sun, killed by shade, carried by the wind
         for k in 0..self.thermals.len() {
-            let (x, z) = (self.thermals[k].x, self.thermals[k].z);
-            let shade = if self.shade { self.shaded(x, z) } else { 0.0 };
+            let (x, z, own) = (
+                self.thermals[k].x,
+                self.thermals[k].z,
+                self.thermals[k].cloud,
+            );
+            let shade = if self.shade {
+                self.shaded_but(x, z, own)
+            } else {
+                0.0
+            };
             let t = &mut self.thermals[k];
             t.age += dt;
             if t.finger.is_some() {
@@ -253,8 +271,10 @@ impl Sky {
     /// Clouds drift south with the wind, grow toward what they're becoming, and go when out of sight.
     fn drift(&mut self, dt: f64, view: &View) {
         let ha = view.half_a();
+        // a cumulus on a living thermal goes with it (cap() keeps it over the core); the rest drift
+        let caps: Vec<u32> = self.thermals.iter().filter_map(|t| t.cloud).collect();
         for c in &mut self.clouds {
-            if c.finger.is_none() {
+            if c.finger.is_none() && !caps.contains(&c.id) {
                 c.x -= WIND * dt;
             }
             c.grown += (c.want - c.grown) * (dt * 0.02).min(1.0);
@@ -306,7 +326,12 @@ impl Sky {
             let a = (self.rnd() * 1.4 - 0.2) * view.half_a();
             let z = 1100.0 + 1500.0 * self.rnd();
             let b = (EYE - 10.0) / z;
-            if land_at(a, b).is_some() && self.shaded(a * z, z) < 0.3 {
+            // clear of the thermals already rising, whose clouds would shade it (or it theirs)
+            let clear = self
+                .thermals
+                .iter()
+                .all(|t| (t.x - a * z).hypot(t.z - z) > 450.0);
+            if land_at(a, b).is_some() && clear && self.shaded(a * z, z) < 0.3 {
                 return Some((a * z, z, 10.0));
             }
         }

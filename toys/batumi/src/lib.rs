@@ -249,7 +249,7 @@ impl Batumi {
 
     /// A point on the plain ahead (for the demo and the plans).
     fn plain(&self) -> [f64; 2] {
-        let a = -0.22 * self.view.half_a();
+        let a = 0.6 * self.view.half_a();
         let b = 0.5 * (view::shore(a) + view::fore(a)) + 0.02;
         self.view.at(a, b)
     }
@@ -437,10 +437,18 @@ impl Toy for Batumi {
         a.push(("sea".into(), sea));
         let mut clouds: Vec<&sky::Cloud> = self.sky.clouds.iter().collect();
         clouds.sort_by(|p, q| p.z.partial_cmp(&q.z).unwrap_or(std::cmp::Ordering::Equal));
-        if let Some(c) = clouds.first() {
-            if let Some(p) = self.view.project([c.x, c.y + 0.12 * c.size, c.z]) {
-                a.push(("cloud".into(), [p[0], p[1]]));
-            }
+        // the nearest cloud in view
+        let caps: Vec<u32> = self.sky.thermals.iter().filter_map(|t| t.cloud).collect();
+        let seen = clouds
+            .iter()
+            .filter(|c| !caps.contains(&c.id))
+            .find_map(|c| {
+                self.view
+                    .project([c.x, c.y + 0.12 * c.size, c.z])
+                    .filter(|p| p[1] > 20.0 && p[0] > 10.0 && p[0] < self.view.w - 10.0)
+            });
+        if let Some(p) = seen {
+            a.push(("cloud".into(), [p[0], p[1]]));
         }
         if let Some(t) = self
             .sky
@@ -451,7 +459,12 @@ impl Toy for Batumi {
             if let Some(p) = self.view.project([t.x, t.ground, t.z]) {
                 a.push(("kettle".into(), [p[0], p[1]]));
             }
-            if let Some(p) = self.view.project([t.x, 1250.0, t.z]) {
+            // where a cloud's shadow falls on the kettle's ground
+            let y = sky::CLOUD_BASE + 60.0;
+            if let Some(p) = self
+                .view
+                .project([t.x - 0.08 * y, y + 60.0, t.z + 0.12 * y])
+            {
                 a.push(("above kettle".into(), [p[0], p[1]]));
             }
         }

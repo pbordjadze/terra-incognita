@@ -11,7 +11,7 @@ pub const EYE: f64 = 330.0;
 pub const HORIZON: f64 = 0.010;
 /// How much bigger than true a bird is drawn: true to scale, a honey buzzard over the plain would be a
 /// pixel or two; the film's birds are drawn to be seen.
-pub const EXAG: f64 = 26.0;
+pub const EXAG: f64 = 18.0;
 /// How many times faster than the sky the scene runs.
 pub const SPEED: f64 = 8.0;
 

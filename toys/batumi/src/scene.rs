@@ -11,19 +11,21 @@ use crate::view::{View, EYE};
 /// peeling off the big one's top toward Batumi, harriers low over the fields, a cumulus on the big one.
 pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
     let ha = view.half_a();
-    let z1 = 1650.0;
-    let a1 = 0.10 * ha / 0.23;
+    let z1 = 1800.0;
+    let a1 = -0.18 * ha;
     let t1 = sky.add_thermal(a1 * z1 + 60.0, z1, 10.0, 2.7);
     let z2 = 2500.0;
     let t2 = sky.add_thermal(0.7 * ha * z2, z2, 10.0, 1.9);
     for t in sky.thermals.iter_mut() {
         t.w = t.want;
-        t.top = (248.0 + 305.0 * t.w).min(1400.0);
+        t.top = (248.0 + 305.0 * t.w).min(crate::sky::CLOUD_BASE + 60.0);
         t.age = 30.0;
         t.turn = if t.id == t1 { 1.0 } else { -1.0 };
+        // the big kettle has hours of sun in it yet
+        t.life = if t.id == t1 { 900.0 } else { t.life };
     }
     if let Some(t) = sky.thermals.iter().find(|t| t.id == t1).cloned() {
-        let c = t.core(1350.0);
+        let c = t.core(crate::sky::CLOUD_BASE);
         let cid = sky.add_cloud(c[0], t.z + 150.0, 520.0, 0.75);
         if let Some(cl) = sky.clouds.last_mut() {
             cl.want = 1.0;
@@ -33,7 +35,7 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
         }
     }
     sky.add_cloud(-0.6 * ha * 3800.0, 3800.0, 600.0, 0.95);
-    for (t, n) in [(t1, 150), (t2, 36)] {
+    for (t, n) in [(t1, 115), (t2, 30)] {
         let Some(th) = sky.thermal(t).cloned() else {
             continue;
         };
@@ -67,6 +69,8 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
             State::Flap,
         );
     }
+    // and one gliding close by, big enough to name
+    flock.flyby(view, 0.55);
     let _ = EYE;
 }
 
@@ -78,6 +82,30 @@ fn pick(k: usize) -> usize {
         15..=17 => 2,
         18 => 4,
         _ => 0,
+    }
+}
+
+/// Warm air rising from where a finger warms, up the thermal's leaning core to its top: shimmer drawings
+/// stacked up it, each climbing and fading as it goes, so the kettle it feeds is seen to come from there.
+fn column(
+    th: &crate::sky::Thermal,
+    view: &View,
+    t: f64,
+    fade: f64,
+    put: &mut impl FnMut([f64; 2], f64),
+) {
+    let step = 110.0;
+    let n = ((th.top - th.ground) / step).floor().max(0.0) as usize;
+    for k in 0..n {
+        let y = th.ground + step * (k as f64 + (t * 0.8).fract() + 0.5);
+        if y > th.top {
+            continue;
+        }
+        let c = th.core(y);
+        if let Some(g) = view.project([c[0], y, c[1]]) {
+            let up = (y - th.ground) / (th.top - th.ground).max(1.0);
+            put([g[0], g[1]], fade * (0.9 - 0.6 * up));
+        }
     }
 }
 
@@ -165,6 +193,17 @@ pub fn airbrushed(
             if let Some(g) = view.project([th.x, th.ground, th.z]) {
                 clouds.push(cel([g[0], g[1]], th.z, fade));
             }
+        }
+        if th.held > 0.0 {
+            // while the finger warms it, and fainter after, while the thermal it raised still lifts
+            let fade = if th.finger.is_some() {
+                (th.held / 2.0).min(1.0)
+            } else {
+                0.45 * ((th.w - 0.8) / 1.2).clamp(0.0, 1.0)
+            };
+            column(th, view, t, fade, &mut |at, a| {
+                clouds.push(cel(at, th.z, a))
+            });
         }
     }
     for (at, t0) in fizzles {
