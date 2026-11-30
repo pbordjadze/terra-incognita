@@ -37,3 +37,21 @@ and gabled tin roofs; lit windows glow amber (gold stays the crescent's) and thr
 the path through the thicket and across the sand. The sky's seam is gone (each row's strokes start at their
 own place); figures stay crisp through a turn; nests sit lower; the piano sings in phrases of four with a
 breath, at most three arrivals waiting. Conductor: continue (last round).
+
+## Round 3 · 2026-11-30 07:20 ET · build 4a002834 · critic: fresh subagent run by the batch's coordinator
+First: the painted night lands at once, real Schwizgebel in PBM's colours, no seam; hatchlings stream down in
+two columns, turtles up close; at about 4 s a flood at the waterline with gold sparkles and the piano's D,
+A, D; but the floods all land on one spot and stack into a standing white oval; the bottom quarter murky, the
+nest a burnt stump | Weakest: light painted as an opaque pale disc: the torch's pool flat pinkish grey with no
+warmth or falloff, the floods the same, while the windows now read beautifully as light | Change: torch and
+floods lit like the windows (warm, brightest at the source, falling off, lighting the hatchlings in them),
+each flood where its hatchling meets the surf, spread along the shore | Couldn't judge: the torch under a
+finger, frame rate, the panel, the turn in motion (whip-pan stills), the sound by ear (sparse pentatonic
+phrases over a drone, from the waveform) | Ship: no (close)
+Maker's answer: taken. The torch's pool is warm amber, brightest where it falls and fading ring by ring into
+the sand, and lights the pale edges and backs of the hatchlings in it; each flood is a glint along the surf,
+white at its heart, fading to its edge, its two sparkles at its ends; each hatchling leans its own way off
+the brightest bearing, so arrivals spread along the shore. Left open: the bottom quarter and the nest's look,
+the turn seen only in stills, the Sight switch's still barely differing (it reads in motion), the dune and
+village switches both turning the camera to the land.
+Conductor: done, after three rounds (the process's cap); what's left goes to the owner's look.

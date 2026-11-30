@@ -52,6 +52,9 @@ pub struct Hatchling {
     track_in: f32,
     /// which nest it came from
     pub nest: usize,
+    /// its own lean off the brightest way (radians): no two keep quite the same course, so they meet the
+    /// surf along a stretch of the beach, not at one spot
+    lean: f32,
 }
 
 /// A nest under the sand: where, how many are still in it, when it began to boil.
@@ -159,6 +162,7 @@ impl Hatchery {
             sense_in: self.rng.f() * 0.05,
             track_in: 0.0,
             nest: id,
+            lean: self.rng.s() * 0.35,
         };
         if let Some(slot) = self.all.iter_mut().find(|h| h.state == State::Gone) {
             *slot = h;
@@ -239,7 +243,7 @@ impl Hatchery {
                         h.sense_in = 0.05;
                         if beach.on[1] {
                             beach.horizon(h.p, &mut horizon);
-                            h.turn = steer(&horizon, h.heading) * TURN;
+                            h.turn = steer(&horizon, h.heading - h.lean) * TURN;
                         } else {
                             // blind to the horizon: they wander, as hatchlings with their eyes covered do
                             h.turn = h.turn * 0.6 + noise * 3.0;

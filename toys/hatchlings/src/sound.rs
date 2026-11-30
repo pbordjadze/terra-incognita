@@ -234,7 +234,11 @@ impl Voice {
         self.strike(pentatonic(ROOT, deg), amp, pan * 0.6);
         // each four notes a breath: a beat's rest, two at the phrase's end
         if self.step.is_multiple_of(4) {
-            self.next_beat += if self.step.is_multiple_of(8) { 2.0 } else { 1.0 } * BEAT;
+            self.next_beat += if self.step.is_multiple_of(8) {
+                2.0
+            } else {
+                1.0
+            } * BEAT;
         }
     }
 

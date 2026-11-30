@@ -9,6 +9,7 @@ use crate::scene::{
     mix, shade, Pen, Rgb, Rows, GOLD, LAVENDER, MIDNIGHT, MOSS, MUTED, NIGHT, NIGHT2, NIGHT3,
     OUTLINE, PAPER, PLUM, ROSE,
 };
+use crate::village::WARM;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// A hatchling reaching the water: the wash floods out round it and two gold sparkles pop at its edge.
@@ -245,9 +246,13 @@ pub fn tracks(pen: &mut Pen, cam: &Camera, hy: &Hatchery) {
 /// The torch's pool on the sand and the windows' wash behind: warm light, painted in rings out from it.
 pub fn lights(pen: &mut Pen, cam: &Camera, light: &Light) {
     let Some((at, k)) = light.torch else { return };
-    for ring in (0..6).rev() {
-        let r = 0.05 + ring as f32 * 0.055;
-        let fade = (1.0 - ring as f32 / 6.0).powf(1.5) * k;
+    let depth = cam.ground(at[0], at[1]).map_or(2.0, |g| g.1);
+    // outermost first: a faint warm wash at the edge, brighter ring on ring, white-hot where it falls
+    let rings = 9;
+    for ring in (0..rings).rev() {
+        let r = 0.03 + ring as f32 * 0.062;
+        let near = 1.0 - ring as f32 / rings as f32;
+        let fade = near * near * k;
         let arcs = 6 + ring * 2;
         for a in 0..arcs {
             let key = 50_000.0 + ring as f32 * 19.0 + a as f32;
@@ -258,10 +263,9 @@ pub fn lights(pen: &mut Pen, cam: &Camera, light: &Light) {
                     .map(|g| g.0)
             };
             if let (Some(a0), Some(am), Some(a1)) = (p(t0), p((t0 + t1) * 0.5), p(t1)) {
-                let depth = cam.ground(at[0], at[1]).map(|g| g.1).unwrap_or(2.0);
-                let w = 0.04 * cam.scale(depth) / pen.ppp;
-                let col = mix(ROSE, PAPER, 0.35 + 0.5 * fade);
-                pen.lay(a0, am, a1, w, col, 0.25 + 0.6 * fade, 0.4, key);
+                let w = 0.045 * cam.scale(depth) / pen.ppp;
+                let col = mix(mix(ROSE, WARM, 0.6), mix(WARM, PAPER, 0.6), fade);
+                pen.lay(a0, am, a1, w, col, 0.05 + 0.6 * fade, 0.45, key);
             }
         }
     }
@@ -278,6 +282,8 @@ struct Body<'a> {
     m: f32,
     ppp: f32,
     key: f32,
+    /// how much a lamp lights it (0..1): its pale edges and back take the lamp's warmth
+    lit: f32,
 }
 
 impl Body<'_> {
@@ -314,6 +320,14 @@ pub fn hatchling(pen: &mut Pen, cam: &Camera, h: &Hatchling, i: usize, lamps: &[
         m: cam.scale(depth),
         ppp: pen.ppp,
         key: 60_000.0 + i as f32 * 53.0,
+        lit: lamps
+            .iter()
+            .map(|l| {
+                let d2 = (h.p[0] - l.at[0]).powi(2) + (h.p[1] - l.at[1]).powi(2);
+                l.bright / 60.0 / (d2 * 4.0 + 0.3)
+            })
+            .sum::<f32>()
+            .min(1.0),
     };
     if let State::Sea(k) = h.state {
         // only the head and the wake show above the wash
@@ -385,7 +399,7 @@ fn flippers(pen: &mut Pen, b: &Body, ph: f32, sunk: f32) {
             e1,
             e2,
             b.w(0.025),
-            MUTED,
+            mix(MUTED, WARM, b.lit * 0.8),
             0.55 * (1.0 - sunk),
             0.5,
             b.key + 4.0 + s,
@@ -425,7 +439,7 @@ fn shell(pen: &mut Pen, b: &Body, heading: f32, sunk: f32) {
         b.at(-0.05, 0.36),
         b.at(0.42, 0.08),
         b.w(0.03),
-        MUTED,
+        mix(MUTED, WARM, b.lit * 0.8),
         0.6,
         0.4,
         k + 10.0,
@@ -435,12 +449,12 @@ fn shell(pen: &mut Pen, b: &Body, heading: f32, sunk: f32) {
         b.at(-0.05, -0.36),
         b.at(0.42, -0.08),
         b.w(0.03),
-        MUTED,
+        mix(MUTED, WARM, b.lit * 0.8),
         0.6,
         0.4,
         k + 10.5,
     );
-    let sheen = mix(LAVENDER, MIDNIGHT, 0.45);
+    let sheen = mix(mix(LAVENDER, MIDNIGHT, 0.45), WARM, b.lit * 0.6);
     pen.lay(
         b.at(-0.3, -0.06),
         b.at(0.0, -0.1),
@@ -534,38 +548,50 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
             continue;
         };
         let m = cam.scale(depth);
-        let r = (0.06 + 0.36 * (1.0 - (1.0 - k).powi(3))) * m;
+        let r = (0.05 + 0.3 * (1.0 - (1.0 - k).powi(3))) * m;
         let key = 70_000.0 + n as f32 * 23.0 + f.t0 as f32;
         let fade = 1.0 - k * k;
-        // the flood: the wash's colour filling the round out from where it reached the water
+        // the flood: the wash's light filling out along the surf from where it reached the water,
+        // brightest there and fading to its edge
         for row in 0..5 {
             let v = (row as f32 + 0.5) / 5.0 * 2.0 - 1.0;
             let chord = r * (1.0 - v * v).sqrt();
-            let y = c[1] + v * r * 0.4;
+            let y = c[1] + v * r * 0.22;
             let rk = key + 10.0 + row as f32;
+            let core = 1.0 - v.abs();
             pen.line(
                 [c[0] - chord + pen.j(rk, 1.0) * r * 0.05, y],
                 [c[0] + chord, y + pen.j(rk, 2.0) * r * 0.03],
-                (r * 0.4 * 0.24 / pen.ppp).max(1.0),
-                mix(LAVENDER, PAPER, 0.3 + 0.3 * (1.0 - k)),
-                0.6 * fade,
-                0.35,
+                (r * 0.22 * 0.24 / pen.ppp).max(0.8),
+                mix(LAVENDER, PAPER, 0.25 + 0.6 * core * (1.0 - k)),
+                (0.15 + 0.45 * core) * fade,
+                0.5,
                 rk,
             );
         }
-        // its edge, brighter, running out ahead of it
-        let col = mix(LAVENDER, PAPER, 0.55 + 0.45 * (1.0 - k));
+        // its heart, white where it touched
+        pen.dab(
+            c,
+            r * 0.5 / pen.ppp,
+            0.0,
+            (r * 0.08 / pen.ppp).max(0.8),
+            PAPER,
+            0.8 * fade * (1.0 - k),
+            key + 20.0,
+        );
+        // its edge running out ahead of it, faint
+        let col = mix(LAVENDER, PAPER, 0.4 + 0.4 * (1.0 - k));
         for a in 0..7 {
             let t0 = a as f32 / 7.0 * TAU;
             let t1 = t0 + 1.1;
-            let p = |t: f32| [c[0] + t.cos() * r, c[1] + t.sin() * r * 0.4];
+            let p = |t: f32| [c[0] + t.cos() * r, c[1] + t.sin() * r * 0.22];
             pen.lay(
                 p(t0),
                 p((t0 + t1) * 0.5),
                 p(t1),
-                (0.02 * m / pen.ppp).max(0.8),
+                (0.012 * m / pen.ppp).max(0.6),
                 col,
-                0.9 * fade,
+                0.45 * fade,
                 0.5,
                 key + a as f32,
             );
@@ -576,7 +602,7 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
             for (s, side) in [(1.0f32, 0.3f32), (-1.0, 2.6)] {
                 let p = [
                     c[0] + side.cos() * r * 1.1,
-                    c[1] - (side.sin() * r * 0.45).abs() - r * 0.15 * s.max(0.0),
+                    c[1] - (side.sin() * r * 0.2).abs() - r * 0.15 * s.max(0.0),
                 ];
                 sparkle(
                     pen,
