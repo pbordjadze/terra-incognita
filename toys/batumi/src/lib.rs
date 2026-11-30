@@ -35,7 +35,7 @@ const RULES: [&str; 3] = [
     "Shade stops thermals",
 ];
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Grab {
     Cloud(u32),
     Warm(u32),
@@ -233,16 +233,20 @@ impl Batumi {
             return;
         };
         let (_, grab, _) = self.fingers.remove(k);
+        // another finger still on the same cloud or warm ground keeps holding it
+        let still = self.fingers.iter().find(|f| f.1 == grab).map(|f| f.0);
         match grab {
             Grab::Cloud(id) => {
                 if let Some(c) = self.sky.clouds.iter_mut().find(|c| c.id == id) {
-                    c.finger = None;
+                    c.finger = still;
                 }
             }
             Grab::Warm(id) => {
                 if let Some(t) = self.sky.thermals.iter_mut().find(|t| t.id == id) {
-                    t.finger = None;
-                    t.life = t.age + 120.0 + 25.0 * t.held;
+                    t.finger = still;
+                    if still.is_none() {
+                        t.life = t.age + 120.0 + 25.0 * t.held;
+                    }
                 }
             }
             Grab::Sea => {}
@@ -370,6 +374,8 @@ impl Toy for Batumi {
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         match e.phase {
             Phase::Down => {
+                // a second Down for a finger already held: let the first go before taking it again
+                self.lifted(&e);
                 if self.fingers.len() < 5 {
                     self.down(ctx, &e);
                 }
