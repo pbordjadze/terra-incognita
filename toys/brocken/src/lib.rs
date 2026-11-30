@@ -327,7 +327,7 @@ impl Toy for Brocken {
         use toy_kit::info::Exhibit;
         vec![
             Exhibit::look("A phantasmagoria slide: a skull", "Étienne-Gaspard Robertson, Paris, early 1800s", "Painted on glass with the ground blacked out, thrown from a lantern rolling on rails onto a screen or smoke, so ghosts grew and shrank.")
-                .see("See it at the Musée des arts et métiers", "https://artsandculture.google.com/asset/translucent-mask-for-phantasmagoria-skull-Étienne-gaspard-robert-known-as-robertson/XgF3PzZkVxz_Bw"),
+                .see("See it at the Musée des arts et métiers", "https://artsandculture.google.com/asset/translucent-mask-for-phantasmagoria-skull-%C3%89tienne-gaspard-robert-known-as-robertson/XgF3PzZkVxz_Bw"),
             Exhibit::sound("The glass armonica", "Benjamin Franklin, London, 1761", "Nested glass bowls turned on a spindle and played with wet fingers; Robertson's shows used its eerie tone.")
                 .see("See Franklin's own at the Franklin Institute", "https://fi.edu/en/science-and-education/collection/benjamin-franklins-glass-armonica"),
             Exhibit::real("The Brocken spectre and glory", "Low sun behind you, mist below", "Your shadow falls deep into the mist and looks giant; droplets bend the light back into rings round its head.")
