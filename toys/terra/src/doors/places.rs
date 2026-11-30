@@ -171,6 +171,16 @@ fn ground_scenes() -> Vec<Door> {
             degree: 6,
             open: rooms::open::<hoh::Hoh>,
         },
+        Door {
+            id: "monarchs",
+            name: "The Monarchs",
+            place: "El Rosario, Michoacán, Mexico",
+            line: "Millions of monarchs in the firs, waiting for the sun.",
+            at: [monarchs::PLACE.0, monarchs::PLACE.1],
+            tint: [0.98, 0.55, 0.12],
+            degree: 3,
+            open: rooms::open::<monarchs::Monarchs>,
+        },
     ]
 }
 

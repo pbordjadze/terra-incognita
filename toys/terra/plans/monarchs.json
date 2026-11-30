@@ -1,0 +1,67 @@
+{
+ "_": "The Monarchs, its light at El Rosario beside The Wave in Mexico City: touched, they come nearer and part; touched again, its card comes up with the grove in it; the card touched, it opens and the monarchs pour off into the sun; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":-100.0,\"lat\":20.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\"]}",
+ "seconds": 25,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "monarchs"
+  },
+  {
+   "t": 5.0,
+   "tap": "monarchs"
+  },
+  {
+   "t": 7.0,
+   "tap": "monarchs"
+  },
+  {
+   "t": 9.0,
+   "tap": "monarchs"
+  },
+  {
+   "t": 12.0,
+   "tap": "card"
+  },
+  {
+   "t": 20.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 6.9,
+   "name": "nearer"
+  },
+  {
+   "t": 11.8,
+   "name": "card"
+  },
+  {
+   "t": 12.6,
+   "name": "opening"
+  },
+  {
+   "t": 18.5,
+   "name": "inside"
+  },
+  {
+   "t": 21.0,
+   "name": "back-to-card"
+  },
+  {
+   "t": 24.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 25,
+  "every": 0.1
+ }
+}
