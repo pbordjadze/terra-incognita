@@ -1,257 +1,250 @@
-//! The Hoh's sound: the hush of a wet forest (a low soft noise, brighter as the years run faster) and
-//! water dripping off moss; now and then a varied thrush, one long buzzy whistle on one pitch, the next
-//! on another; and a giant coming down, the crack of it going, then the thud through the floor. Drawn
-//! from noise and sines, not recorded.
+//! The Hoh's sound, in its style's voice: Bartosch's L'Idée had Honegger's score (1934), "one of the first
+//! instances of electronic music being used in film", for the ondes Martenot (SOURCES.md). So the forest
+//! is played on an ondes, one line. Its pitch is the ring slid along the wire, and the ring follows the
+//! young trees' race: the tallest of them still growing, higher as it climbs, gliding as the years run.
+//! The left hand's drawer sets the loudness: a finger on the screen presses it (the line swells at once),
+//! and the faster the drag runs the years, the louder and the wider the keyboard's side-to-side vibrato.
+//! It sounds through two of Martenot's diffuseurs: the Palme, a chamber strung with twelve strings, one
+//! for each semitone, so a note played in tune sets its string chiming, and as the line glides the strings
+//! it passes through ring after it; and the Métallique, a gong for a speaker cone. A giant felled is the
+//! ring run down the wire as the tree goes over, slowly then all at once, through the gong, and its
+//! landing the gong struck.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use toy_kit::voice::{sine, soft, Ear, Glide};
 use toy_kit::Synth;
 
-#[derive(Default, Clone, Copy)]
-pub struct Mix {
-    /// Years a second, over the resting pace (0 at rest).
-    pub hurry: f32,
-    /// Giants that have started down, and that have landed (running counts), and the last one's height (m).
-    pub cracks: u32,
-    pub thuds: u32,
-    pub size: f32,
+/// What the sound hears from the forest.
+#[derive(Default)]
+pub struct Ears {
+    /// The tallest young tree still racing (m), 0 when there is none.
+    pub young: Ear,
+    /// How hard the years are being run, 0 at the resting pace .. 1 at the fastest.
+    pub hurry: Ear,
+    /// 1 while a finger is down.
+    pub pressed: Ear,
+    /// Giants that have started down, and that have landed (counts since the sound looked), and the
+    /// last one's height (m).
+    pub cracks: Ear,
+    pub thuds: Ear,
+    pub size: Ear,
 }
 
-#[derive(Clone, Default)]
-pub struct Sound(Arc<Mutex<Mix>>);
+/// The ring's lowest note, a young tree's first metre, and the height that is an octave higher (m).
+const LOW_HZ: f32 = 196.0;
+const OCTAVE_M: f32 = 14.0;
+/// A tree goes over in about this long, slowly then all at once (s).
+const FALL_S: f32 = 2.4;
+
+/// A string or a gong's mode: a two-pole resonator at a fixed pitch, worked out once.
+#[derive(Clone, Copy, Default)]
+struct Res {
+    a1: f32,
+    a2: f32,
+    gain: f32,
+    y: [f32; 2],
+}
+
+impl Res {
+    /// At `hz`, ringing down to a thousandth in `ring` seconds.
+    fn new(hz: f32, ring: f32, sr: f32) -> Res {
+        let r = (-6.9 / (ring.max(1e-3) * sr)).exp();
+        let w = std::f32::consts::TAU * hz.min(sr * 0.45) / sr;
+        Res {
+            a1: 2.0 * r * w.cos(),
+            a2: r * r,
+            // unity at its own pitch
+            gain: (1.0 - r) * 2.0 * w.sin().max(1e-4),
+            y: [0.0; 2],
+        }
+    }
+    fn tick(&mut self, x: f32) -> f32 {
+        let y = self.gain * x + self.a1 * self.y[0] - self.a2 * self.y[1];
+        self.y = [y, self.y[0]];
+        y
+    }
+}
+
+pub struct Sound {
+    ears: Arc<Ears>,
+    rate: f32,
+    phase: f32,
+    vib: f32,
+    ring: Glide,
+    level: Glide,
+    width: Glide,
+    /// The Palme's twelve strings, and the Métallique's gong.
+    palme: [Res; 12],
+    gong: [Res; 5],
+    /// Seconds into a giant's fall (None when nothing is falling), and the note it fell from.
+    falling: Option<f32>,
+    from: f32,
+    strike: f32,
+}
+
+/// The Métallique's modes over its fundamental: a gong's, not in whole numbers.
+const GONG: [(f32, f32); 5] = [
+    (1.0, 3.5),
+    (1.47, 2.6),
+    (2.09, 2.0),
+    (2.56, 1.4),
+    (3.38, 0.9),
+];
+const GONG_HZ: f32 = 92.0;
 
 impl Sound {
-    pub fn set(&self, m: Mix) {
-        if let Ok(mut s) = self.0.lock() {
-            *s = m;
+    pub fn new(ears: Arc<Ears>) -> Sound {
+        sine(0.0); // the sine table, built here rather than on the audio thread
+        Sound {
+            ears,
+            rate: 0.0,
+            phase: 0.0,
+            vib: 0.0,
+            ring: Glide { v: LOW_HZ },
+            level: Glide::default(),
+            width: Glide::default(),
+            palme: [Res::default(); 12],
+            gong: [Res::default(); 5],
+            falling: None,
+            from: LOW_HZ,
+            strike: 0.0,
         }
     }
 
-    pub fn synth(&self) -> Box<dyn Synth> {
-        Box::new(Forest {
-            mix: self.0.clone(),
-            now: Mix::default(),
-            seed: 0x4f1b_c0de,
-            hush: [[0.0; 2]; 2],
-            low: [[0.0; 2]; 2],
-            drips: Vec::with_capacity(16),
-            drip_owed: 0.0,
-            thrush: None,
-            thrush_in: 3.0,
-            crack: 0.0,
-            crack_f: [[0.0; 2]; 2],
-            thud: 0.0,
-            thud_phase: 0.0,
-            thud_f: [0.0; 2],
-            heard: (0, 0),
-            started: false,
-            level: 0.0,
-        })
+    /// The resonators are tuned for the rate the audio runs at, once it is known.
+    fn tune(&mut self, sr: f32) {
+        self.rate = sr;
+        for (k, s) in self.palme.iter_mut().enumerate() {
+            // the strings an octave over the line's foot, A3's equal semitones
+            *s = Res::new(220.0 * 2f32.powf(k as f32 / 12.0), 1.8, sr);
+        }
+        for (g, (ratio, ring)) in self.gong.iter_mut().zip(GONG) {
+            *g = Res::new(GONG_HZ * ratio, ring, sr);
+        }
+    }
+
+    fn get(e: &Ear) -> f32 {
+        let v = e.get();
+        if v.is_finite() {
+            v
+        } else {
+            0.0
+        }
+    }
+
+    /// The ring's note for the tallest young tree.
+    fn note(young: f32) -> f32 {
+        LOW_HZ * 2f32.powf((young.clamp(0.0, 3.0 * OCTAVE_M)) / OCTAVE_M)
     }
 }
 
-struct Drip {
-    phase: f32,
-    freq: f32,
-    amp: f32,
-    pan: f32,
-    age: f32,
-}
-
-struct Thrush {
-    phase: f32,
-    freq: f32,
-    age: f32,
-    len: f32,
-    pan: f32,
-}
-
-struct Forest {
-    mix: Arc<Mutex<Mix>>,
-    now: Mix,
-    seed: u32,
-    hush: [[f32; 2]; 2],
-    low: [[f32; 2]; 2],
-    drips: Vec<Drip>,
-    drip_owed: f32,
-    thrush: Option<Thrush>,
-    thrush_in: f32,
-    /// Seconds left of a crack, and its filter.
-    crack: f32,
-    crack_f: [[f32; 2]; 2],
-    /// Seconds into a thud (0 none), its sine's phase, its noise's filter.
-    thud: f32,
-    thud_phase: f32,
-    thud_f: [f32; 2],
-    heard: (u32, u32),
-    started: bool,
-    level: f32,
-}
-
-impl Forest {
-    fn rand(&mut self) -> f32 {
-        self.seed ^= self.seed << 13;
-        self.seed ^= self.seed >> 17;
-        self.seed ^= self.seed << 5;
-        (self.seed >> 8) as f32 / (1u32 << 24) as f32
-    }
-}
-
-/// A state-variable filter: (band, low).
-fn svf(s: &mut [f32; 2], x: f32, f: f32, q: f32) -> (f32, f32) {
-    let low = s[1] + f * s[0];
-    let high = x - low - q * s[0];
-    let band = f * high + s[0];
-    s[0] = band;
-    s[1] = low;
-    (band, low)
-}
-
-/// The varied thrush's pitches (Hz): each song one of them, held.
-const THRUSH: [f32; 5] = [2900.0, 3400.0, 3900.0, 4500.0, 5100.0];
-
-impl Synth for Forest {
+impl Synth for Sound {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        if let Ok(m) = self.mix.try_lock() {
-            self.now = *m;
+        let sr = rate as f32;
+        if sr != self.rate {
+            self.tune(sr);
         }
-        let m = self.now;
-        if !self.started {
-            // what happened before the sound began isn't heard again
-            self.heard = (m.cracks, m.thuds);
-            self.started = true;
+        let e = self.ears.clone();
+        let (young, hurry) = (Self::get(&e.young), Self::get(&e.hurry).clamp(0.0, 1.0));
+        let pressed = Self::get(&e.pressed) > 0.5;
+        if e.cracks.take() >= 1.0 {
+            self.falling = Some(0.0);
+            self.from = self.ring.v.max(LOW_HZ);
         }
-        if m.cracks > self.heard.0 {
-            self.heard.0 = m.cracks;
-            self.crack = 0.5;
+        if e.thuds.take() >= 1.0 {
+            let size = Self::get(&e.size);
+            self.strike = (0.4 + size / 80.0).min(1.2);
+            self.falling = None;
         }
-        if m.thuds > self.heard.1 {
-            self.heard.1 = m.thuds;
-            self.thud = 1e-4;
-        }
-        let rate = rate as f32;
-        let dt = 1.0 / rate;
-        let fq = |hz: f32| (2.0 * (std::f32::consts::PI * hz / rate).sin()).min(1.0);
-        let hurry = (m.hurry / 60.0).clamp(0.0, 1.0);
-        let (f_hush, f_low) = (fq(700.0 + 1500.0 * hurry), fq(160.0));
-        let (f_crack, f_thud) = (fq(2600.0), fq(90.0));
-        let size = (m.size / 60.0).clamp(0.4, 1.2);
-        let target = 0.05 + 0.10 * hurry;
+        // the drawer: a soft line always; pressed, at once louder; hurried, louder and wider
+        let level = 0.1 + if pressed { 0.3 } else { 0.0 } + 0.3 * hurry;
+        let width = 0.15 + 0.6 * hurry;
         let frames = out.len() / channels.max(1);
+        let dt = 1.0 / sr;
+        let (glide, swell) = (Glide::rate(0.25, sr), Glide::rate(0.03, sr));
         for f in 0..frames {
-            self.level += (target - self.level) * 0.0003;
-            let n = [self.rand() * 2.0 - 1.0, self.rand() * 2.0 - 1.0];
-            let mut s = [0.0f32; 2];
-            for c in 0..2 {
-                let (band, _) = svf(&mut self.hush[c], n[c], f_hush, 1.3);
-                let (_, low) = svf(&mut self.low[c], n[c], f_low, 1.0);
-                s[c] = self.level * (band * 0.7 + low * 0.9);
+            let target = match self.falling.as_mut() {
+                Some(t) => {
+                    *t += dt;
+                    // over slowly, then all at once: the ring run down two octaves and more
+                    let u = (*t / FALL_S).min(1.0);
+                    self.from * 2f32.powf(-2.5 * u * u * u)
+                }
+                None => Self::note(young),
+            };
+            let hz = self
+                .ring
+                .to(target, if self.falling.is_some() { 1.0 } else { glide });
+            let amp = self.level.to(level, swell);
+            let w = self.width.to(width, glide);
+            self.vib = (self.vib + 5.6 * dt).fract();
+            let hz = hz * 2f32.powf(w * sine(self.vib) / 12.0);
+            self.phase = (self.phase + hz * dt).fract();
+            // a valve's sine, a little rounded off at its peaks
+            let s = sine(self.phase);
+            let y = (s * 1.6).tanh() / 1.6f32.tanh() * amp;
+            // the Palme: every string hears the line, and the one it is in tune with answers
+            let mut chime = 0.0;
+            for st in self.palme.iter_mut() {
+                chime += st.tick(y);
             }
-            let d = self.drips(dt, hurry);
-            let t = self.thrush(dt);
-            let g = self.fall(n, dt, f_crack, f_thud, size);
-            for c in 0..2 {
-                s[c] += d[c] + t[c] + g[c];
+            // the Métallique: the gong carries the line while a giant falls, and is struck as it lands
+            let into = if self.falling.is_some() { y * 0.8 } else { 0.0 } + self.strike;
+            self.strike = 0.0;
+            let mut gong = 0.0;
+            for g in self.gong.iter_mut() {
+                gong += g.tick(into);
             }
-            for c in 0..channels {
-                out[f * channels + c] = s[c.min(1)].clamp(-1.0, 1.0);
+            let l = soft((y * 0.55 + chime * 4.0 + gong * 10.0) * 1.2);
+            let r = soft((y * 0.45 + chime * 5.0 + gong * 10.0) * 1.2);
+            if channels >= 2 {
+                out[f * channels] = l;
+                out[f * channels + 1] = r;
+                for c in 2..channels {
+                    out[f * channels + c] = 0.0;
+                }
+            } else if channels == 1 {
+                out[f] = (l + r) * 0.5;
             }
         }
     }
 }
 
-impl Forest {
-    /// Water dripping off the moss, more as the years run faster.
-    fn drips(&mut self, dt: f32, hurry: f32) -> [f32; 2] {
-        let mut s = [0.0f32; 2];
-        self.drip_owed += (1.6 + 4.0 * hurry) * dt;
-        if self.drip_owed >= 1.0 {
-            self.drip_owed -= 1.0;
-            if self.drips.len() < 14 {
-                let freq = 1400.0 + 2400.0 * self.rand();
-                let amp = 0.015 + 0.03 * self.rand();
-                let pan = self.rand();
-                self.drips.push(Drip {
-                    phase: 0.0,
-                    freq,
-                    amp,
-                    pan,
-                    age: 0.0,
-                });
-            }
-        }
-        for d in &mut self.drips {
-            // a drop's note falls a little as it rings
-            let env = (-d.age / 0.035).exp();
-            let v = (d.phase * std::f32::consts::TAU).sin() * d.amp * env;
-            s[0] += v * (1.0 - d.pan);
-            s[1] += v * d.pan;
-            d.phase += d.freq * (1.0 - d.age * 2.0) * dt;
-            d.age += dt;
-        }
-        self.drips.retain(|d| d.age < 0.2);
-        s
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rms(buf: &[f32]) -> f32 {
+        (buf.iter().map(|v| v * v).sum::<f32>() / buf.len() as f32).sqrt()
     }
 
-    /// Now and then a varied thrush: one long buzzy whistle on one pitch.
-    fn thrush(&mut self, dt: f32) -> [f32; 2] {
-        let mut s = [0.0f32; 2];
-        self.thrush_in -= dt;
-        if self.thrush.is_none() && self.thrush_in <= 0.0 {
-            let i = (self.rand() * THRUSH.len() as f32) as usize % THRUSH.len();
-            let len = 1.4 + 0.8 * self.rand();
-            let pan = 0.2 + 0.6 * self.rand();
-            self.thrush = Some(Thrush {
-                phase: 0.0,
-                freq: THRUSH[i],
-                age: 0.0,
-                len,
-                pan,
-            });
-            self.thrush_in = 7.0 + 9.0 * self.rand();
-        }
-        if let Some(t) = self.thrush.as_mut() {
-            let env = (t.age / 0.18).min(1.0) * ((t.len - t.age) / 0.6).clamp(0.0, 1.0);
-            // buzzy: the whistle beaten at some 70 Hz, a faint octave over it
-            let buzz = 0.6 + 0.4 * (t.age * 70.0 * std::f32::consts::TAU).sin();
-            let ph = t.phase * std::f32::consts::TAU;
-            let v = (ph.sin() + 0.12 * (2.0 * ph).sin()) * env * buzz * 0.035;
-            s[0] += v * (1.0 - t.pan);
-            s[1] += v * t.pan;
-            t.phase += t.freq * dt;
-            t.age += dt;
-            if t.age >= t.len {
-                self.thrush = None;
-            }
-        }
-        s
+    #[test]
+    fn a_finger_down_swells_the_line_in_the_first_buffers() {
+        let ears = Arc::new(Ears::default());
+        ears.young.set(10.0);
+        let mut s = Sound::new(ears.clone());
+        let mut buf = vec![0.0f32; 2 * 4800];
+        s.render(&mut buf, 2, 48_000.0);
+        let rest = rms(&buf);
+        ears.pressed.set(1.0);
+        s.render(&mut buf, 2, 48_000.0);
+        assert!(rms(&buf) > 1.8 * rest, "{} {rest}", rms(&buf));
+        assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
     }
 
-    /// A giant going: the crack, splintering, then the thud of it landing.
-    fn fall(&mut self, n: [f32; 2], dt: f32, f_crack: f32, f_thud: f32, size: f32) -> [f32; 2] {
-        let mut s = [0.0f32; 2];
-        if self.crack > 0.0 {
-            let k = self.crack / 0.5;
-            let splinter = if self.rand() < 0.004 { 1.0 } else { 0.0 };
-            for c in 0..2 {
-                let (band, _) = svf(&mut self.crack_f[c], n[c] + splinter * 4.0, f_crack, 0.5);
-                s[c] += band * k * k * 0.25 * size;
+    #[test]
+    fn an_in_tune_note_sets_its_palme_string_ringing() {
+        // A3 is one of the strings; a quarter-tone off, between two, rings far less
+        let ring = |hz: f32| {
+            let mut st = Res::new(220.0, 1.8, 48_000.0);
+            let mut p = 0.0f32;
+            let mut peak = 0.0f32;
+            for _ in 0..48_000 {
+                p = (p + hz / 48_000.0).fract();
+                peak = peak.max(st.tick(sine(p)).abs());
             }
-            self.crack -= dt;
-        }
-        // and the thud of it landing, felt more than heard
-        if self.thud > 0.0 {
-            let env = (-self.thud / 0.55).exp() * (self.thud / 0.01).min(1.0);
-            let (_, low) = svf(&mut self.thud_f, n[0], f_thud, 0.7);
-            let sine = (self.thud_phase * std::f32::consts::TAU).sin();
-            let v = (sine * 0.5 + low * 1.4) * env * 0.5 * size;
-            s[0] += v;
-            s[1] += v;
-            self.thud_phase += (48.0 - 10.0 * self.thud) * dt;
-            self.thud += dt;
-            if self.thud > 3.0 {
-                self.thud = 0.0;
-            }
-        }
-        s
+            peak
+        };
+        assert!(ring(220.0) > 4.0 * ring(220.0 * 2f32.powf(0.5 / 12.0)));
     }
 }

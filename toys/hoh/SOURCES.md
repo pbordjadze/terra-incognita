@@ -46,11 +46,29 @@ old row on stilts, a log of a century with its young trees, and a fresh one with
 seedlings (src/history.rs; `cargo run -p hoh --release --example census` and
 `tools/toys/hoh/map.py` show it from above).
 
-## The sound (drawn)
+## The sound: an ondes Martenot, for L'Idée's score
 
-The forest's hush (filtered noise) and drips; a bird's long whistle on one pitch now and then, the next on
-another, after the varied thrush of these forests; a giant's crack as it goes and the thud of its landing.
-None of it recorded.
+- Bartosch's *L'Idée* got its score in 1934: "The score by Swiss composer Arthur Honegger (1892–1955)
+  features one of the earliest usages of electronic music in film history"; "Honegger used an ondes Martenot
+  in one of the first instances of electronic music being used in film"; "The sound version of the film
+  appeared in 1934" (Wikipedia, *The Idea (1932 film)*).
+- The instrument (Wikipedia, *Ondes Martenot*): "invented in 1928 by the French cellist Maurice Martenot";
+  "played with a metal ring worn on the right index finger. Sliding the ring along a wire produces
+  "theremin-like" tones"; "the keys produce vibrato when moved from side to side"; "A drawer allows
+  manipulation of volume and timbre by the left hand"; "Early models can produce only a few waveforms";
+  "Martenot produced four speakers, called diffuseurs": the Métallique "features a gong instead of a
+  speaker cone, producing a metallic timbre", and the Palme "has a resonance chamber laced with strings
+  tuned to all 12 semitones of an octave; when a note is played in tune, it resonates a particular string,
+  producing chiming tones".
+- Here (`src/sound.rs`): one line, the ring slid along the wire, following the tallest young tree still
+  racing up (an octave every 14 m over G3), gliding as the years run. A finger down is the left hand on the
+  drawer: the line swells at once; dragging the years faster makes it louder and widens the side-to-side
+  vibrato. It sounds through the Palme, twelve strings an octave over A3 that answer whichever note the line
+  passes through in tune, and, while a giant falls, through the Métallique: the ring run down the wire as
+  the tree goes over, slowly then all at once, and the gong struck as it lands.
+- **Drawn, not sourced:** the waveform (a sine rounded at its peaks), the pitches and how height maps to
+  them, the vibrato's rate and width, the strings' tuning and ring, the gong's modes, every loudness.
+  Honegger's own ondes part was not heard.
 
 ## Pages
 
