@@ -28,7 +28,7 @@ impl Ear {
     pub fn add(&self, v: f32) {
         let _ = self
             .0
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |b| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |b| {
                 Some((f32::from_bits(b) + v).to_bits())
             });
     }
