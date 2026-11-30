@@ -35,12 +35,16 @@ final class GlassButton: UIButton {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Shown or hidden, faded.
+    /// Whether the chrome last asked for it (not `isHidden`, which lags a fade).
+    private var wanted = false
+
+    /// Shown or hidden, faded; asked again mid-fade, it turns back.
     func show(_ on: Bool) {
-        guard on == isHidden else { return }
+        guard on != wanted else { return }
+        wanted = on
         if on { isHidden = false }
-        UIView.animate(withDuration: 0.25, animations: { self.alpha = on ? 1 : 0 }, completion: { _ in
-            if self.alpha == 0 { self.isHidden = true }
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState], animations: { self.alpha = on ? 1 : 0 }, completion: { _ in
+            if !self.wanted { self.isHidden = true }
         })
     }
 }

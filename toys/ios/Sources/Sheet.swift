@@ -34,7 +34,10 @@ final class ToySheet: UINavigationController, UIAdaptivePresentationControllerDe
     /// The height the top page needs: the bar and the page's words and controls.
     var fittedHeight: CGFloat {
         guard let page = topViewController as? SheetPage else { return 320 }
-        return navigationBar.frame.height + page.fittedHeight(width: max(view.bounds.width, 320))
+        // (before it is first shown the sheet has no size of its own: the toy's width, a bar's height)
+        let width = view.bounds.width > 0 ? view.bounds.width : (toy?.bounds.width ?? 390)
+        let bar = navigationBar.frame.height > 0 ? navigationBar.frame.height : 56
+        return bar + page.fittedHeight(width: max(width, 320))
     }
 
     /// The sheet as the chrome says: its page updated in place, the origins pushed, the rules popped back to.
@@ -207,6 +210,12 @@ final class SheetPage: UIViewController {
         toggle.addAction(UIAction { [weak self, weak toggle] _ in
             guard let toggle else { return }
             self?.toy?.tell(["switch": ["i": toggle.tag, "on": toggle.isOn] as [String: Any]])
+            // a toy that keeps the rule as it was sends no new chrome: the switch goes back to what the kit says
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self, weak toggle] in
+                guard let toggle, let shown = self?.shown, toggle.tag < shown.switches.count else { return }
+                let on = shown.switches[toggle.tag].on
+                if toggle.isOn != on { toggle.setOn(on, animated: true) }
+            }
         }, for: .valueChanged)
         switches.append(toggle)
         let row = UIStackView(arrangedSubviews: [label, toggle])
@@ -256,15 +265,28 @@ extension ToyView {
                 sheet.show(s, about: about)
                 return
             }
-            // (the file picker is up: the sheet waits for another time, and the kit hears it closed)
-            guard let root = window?.rootViewController, root.presentedViewController == nil else { tell("close"); return }
+            guard let root = window?.rootViewController else { tell("close"); return }
+            if let up = root.presentedViewController {
+                // the last sheet still sliding away: opened once it has gone
+                if up is ToySheet, up.isBeingDismissed {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                        guard let self, self.sheet == nil else { return }
+                        self.showSheet(self.chrome?.sheet, about: self.chrome?.about)
+                    }
+                    return
+                }
+                // (the file picker is up: the sheet waits for another time, and the kit hears it closed)
+                tell("close")
+                return
+            }
             let sheet = ToySheet(toy: self)
             sheet.show(s, about: about)
             self.sheet = sheet
             root.present(sheet, animated: true)
         } else if let sheet {
             self.sheet = nil
-            if sheet.presentingViewController != nil, !sheet.isBeingDismissed { sheet.dismiss(animated: true) }
+            // from what presented it, so a share sheet over it goes too, not only that
+            if let below = sheet.presentingViewController, !sheet.isBeingDismissed { below.dismiss(animated: true) }
         }
     }
 }
