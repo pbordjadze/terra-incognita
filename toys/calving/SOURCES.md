@@ -15,7 +15,8 @@ the plate are made in code.
   Cryosphere* 17, 371–390, https://doi.org/10.5194/tc-17-371-2023, fetched from
   https://par.nsf.gov/servlets/purl/10485679). The toy's bed (`fjord.rs`, `bed`) is that section:
   a basin near 800 m behind a sill whose crest is about 250 m down. The sill's switch drops it to
-  the basin's depth.
+  the basin's depth. The glacier stands on a shoal about 500 m down, so its slabs are shorter than
+  the basin is wide; that shoal is the toy's own, to fit the squeezed fjord.
 - **The glacier's pace.** Wikipedia's Jakobshavn Glacier page
   (https://en.wikipedia.org/wiki/Jakobshavn_Glacier) gives about 20 m a day, then annual averages
   above 45 m a day, and says it has slowed since. "Tens of metres a day" in the rules is that range.
@@ -25,7 +26,9 @@ the plate are made in code.
   detach from the glacier and subsequently capsize. The detachment and capsize of each iceberg lasts
   about 5 min; rapid motion of ice mélange generally continues for 30–60 min", and calving makes
   "icebergs in the fjord to quickly accelerate to speeds of about 1 m/s". The toy's slabs are full
-  height, hundreds of metres, and shove the bergs and brash in front of them.
+  height, hundreds of metres, and shove the bergs and brash in front of them. The paper's title is
+  the other rule the toy keeps: when the basin is choked wall to wall with bergs, the jammed mélange
+  holds the front and no slab comes off until it clears.
 - **Why it rolls.** Burton et al. 2012, *Laboratory investigations of iceberg capsize dynamics,
   energy dissipation and tsunamigenesis*, *J. Geophys. Res.* 117, F01007
   (https://website.whoi.edu/gfd/wp-content/uploads/sites/14/2018/10/Burton2012_146467.pdf): "For
@@ -50,7 +53,7 @@ the plate are made in code.
   both show (the real sill is some 50 km out). The bed's line is a sketch of the section above, not a
   survey; its rubble is invented.
 - Time runs fast and gravity is 70 times Earth's, so a capsize that takes minutes takes seconds and
-  the glacier's metres a day are metres a second. The wave is drawn 1.6 times its height, and the
+  the glacier's metres a day are metres a second. The wave is drawn 3 times its height, and the
   water's answer to a body is scaled for the screen.
 - The crevasses, their spacing (130–400 m, with one gap in six wider and so a stable slab), the
   seracs, the notch at the waterline and the hollow at the foot are the toy's own rules for when and

@@ -12,7 +12,7 @@ pub const N: usize = 300;
 const C: f32 = 330.0;
 const DAMP: f32 = 0.22;
 /// How much of the water a berg shoves aside goes into the wave (the rest is churn: Burton et al. 2012).
-const GAIN: f32 = 0.12;
+const GAIN: f32 = 0.24;
 /// The murk's grid: columns as the wave's, rows `MZ` metres deep from the surface.
 pub const MW: usize = 120;
 pub const MH: usize = 64;

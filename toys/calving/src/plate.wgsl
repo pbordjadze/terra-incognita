@@ -108,7 +108,10 @@ fn far_bergs(px: vec2<f32>, horizon: f32, pt: f32) -> vec2<f32> {
 
 // The fjord's surface beyond the cut, going away to the horizon: ruled waves closing up with distance, the
 // mélange's floes thick toward the glacier.
-fn fjord_surface(px: vec2<f32>, horizon: f32, near: f32, pt: f32) -> f32 {
+fn fjord_surface(px0: vec2<f32>, horizon: f32, near: f32, pt: f32, eta: f32) -> f32 {
+  // the swell running down the fjord lifts the brash across its whole breadth, the near rows the most
+  let v0 = clamp((px0.y - horizon) / max(near - horizon, 1.0), 0.0, 1.0);
+  let px = vec2<f32>(px0.x, px0.y + eta * u.scale * v0 * 0.9);
   let v = clamp((px.y - horizon) / max(near - horizon, 1.0), 0.0, 1.0);
   let z = 1.0 / (v + 0.05);
   let lane = z * 9.0;
@@ -128,7 +131,8 @@ fn fjord_surface(px: vec2<f32>, horizon: f32, near: f32, pt: f32) -> f32 {
   let toward = px.x / u.size.x;
   let floe = hash2(id + 1.1) < 0.25 + 0.5 * toward;
   let edge = second - best;
-  var tone = 0.38 + 0.12 * v;
+  // the swell's face toward the eye is in shadow, its back catches the light
+  var tone = 0.38 + 0.12 * v + clamp(-eta * 0.02, -0.15, 0.2);
   let wav = sin(x * 3.0 + lane * 0.7 + u.p1.w * 1.3) * 0.12;
   var ink = ruled(lane + wav, 1.0, tone);
   if (floe) {
@@ -143,8 +147,8 @@ fn water(px: vec2<f32>, world: vec2<f32>, pt: f32) -> f32 {
   let depth = world.y;
   let cell = vec2<f32>(col(world.x), max(depth, 0.0) / MZ);
   let f = fld(cell);
-  let churn = f.r * (0.55 + 0.45 * fbm(world / 40.0 + vec2<f32>(0.0, u.p1.w * 0.3)));
-  var tone = 0.24 + 0.26 * smoothstep(0.0, 750.0, depth) + churn * 0.3;
+  let churn = f.r;
+  var tone = 0.24 + 0.26 * smoothstep(0.0, 750.0, depth);
   // light through the surface, in shafts
   let shaft = pow(max(0.0, sin((world.x + depth * 0.45) * 0.035 + 2.0 * fbm(vec2<f32>(world.x * 0.004, u.p1.w * 0.05)))), 6.0);
   tone = tone - 0.16 * shaft * (1.0 - smoothstep(0.0, 380.0, depth));
@@ -154,6 +158,27 @@ fn water(px: vec2<f32>, world: vec2<f32>, pt: f32) -> f32 {
   // the filter's lines are straight; the footage behind them breaks them where the water moves
   let brk = fbm(vec2<f32>(px.x / (9.0 * pt), floor(px.y / gap) * 0.37 + u.p0.y * 0.11));
   var ink = ruled(px.y, gap, tone * (0.8 + 0.4 * brk));
+  // the churn: the engraver's whorls, lines curling along the contours of the stirred water, heavier the
+  // harder it is stirred (never a wash: still only lines)
+  if (churn > 0.04) {
+    let t = u.p1.w;
+    // stretched along the water, so the whorls lean into the filter's lines rather than ring like a map
+    let q = world / vec2<f32>(120.0, 50.0) + vec2<f32>(0.11 * t, -0.17 * t);
+    let k = 11.0;
+    let c = fbm(q) * k;
+    let e = 0.02;
+    let gx = (fbm(q + vec2<f32>(e, 0.0)) * k - c) / (e * 120.0);
+    let gy = (fbm(q + vec2<f32>(0.0, e)) * k - c) / (e * 50.0);
+    // how far apart the contours fall on the screen, px
+    let per_px = max(length(vec2<f32>(gx, gy)) / u.scale, 1e-4);
+    let fr = fract(c);
+    let d = min(fr, 1.0 - fr) / per_px;
+    let hw = (0.22 + 0.45 * min(churn, 1.0)) * pt;
+    let whorl = 1.0 - smoothstep(hw - 0.5, hw + 0.5, d);
+    let on = smoothstep(0.04, 0.25, churn);
+    // the straight filter lines thin where the whorls run, so the two read apart
+    ink = max(ink * (1.0 - 0.35 * on), whorl * on);
+  }
   if (f.g > 0.2) {
     let b = vec2<f32>(world.x / 6.0, (depth + u.p1.w * 40.0) / 6.0);
     let bi = floor(b);
@@ -214,7 +239,7 @@ fn backdrop(px0: vec2<f32>, world0: vec2<f32>) -> vec4<f32> {
       let b = far_bergs(px, horizon, pt);
       if (b.x > 0.0) { ink = b.y; }
     } else {
-      ink = fjord_surface(px, horizon, wl, pt);
+      ink = fjord_surface(px, horizon, wl, pt, eta);
       let b = far_bergs(px, horizon, pt);
       if (b.x > 0.0) { ink = b.y; }
     }

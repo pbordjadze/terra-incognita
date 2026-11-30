@@ -31,7 +31,7 @@ const HOLLOW_RATE: f32 = 2.4;
 const DRIFT: f32 = -8.0;
 const MELT: f32 = 0.35;
 /// At most this many bergs: past it, the oldest melts away faster.
-const MAX_BODIES: usize = 9;
+const MAX_BODIES: usize = 7;
 /// The plate's left edge is x = 0; it runs about this far (m).
 pub const VIEW_W: f32 = 880.0;
 
@@ -44,7 +44,7 @@ pub const RULES: [&str; 4] = [
 ];
 
 /// The fjord's bed (m, negative below the sea), from the sill to the glacier: the sill's crest about 250 m
-/// down, the basin behind it about 800 m, shoaling to the front.
+/// down, the basin behind it about 800 m, and the shoal the glacier stands on (its moraine), about 500 m.
 pub fn bed(x: f32, sill: bool) -> f32 {
     const P: [(f32, f32); 10] = [
         (-500.0, -380.0),
@@ -53,10 +53,10 @@ pub fn bed(x: f32, sill: bool) -> f32 {
         (90.0, -285.0),
         (230.0, -560.0),
         (400.0, -790.0),
-        (560.0, -740.0),
-        (720.0, -630.0),
-        (900.0, -620.0),
-        (1600.0, -600.0),
+        (540.0, -730.0),
+        (650.0, -490.0),
+        (900.0, -480.0),
+        (1600.0, -470.0),
     ];
     let mut y = P[P.len() - 1].1;
     if x <= P[0].0 {
@@ -135,6 +135,8 @@ pub struct Fjord {
     pub knock: f32,
     /// the strongest roll going now (its power, for the thunder)
     pub roll: f32,
+    /// When the last slab came off (s): the front needs a moment before the next.
+    calved_at: f32,
 }
 
 impl Fjord {
@@ -162,6 +164,7 @@ impl Fjord {
             grind: 0.0,
             knock: 0.0,
             roll: 0.0,
+            calved_at: -10.0,
         };
         f.opening();
         f
@@ -219,7 +222,7 @@ impl Fjord {
         self.glacier.notch = 6.0;
         self.glacier.hollow = 30.0;
         // an older slab, rolled onto its side, still rocking
-        let old = rect(-10.0, -82.0, 150.0, 10.0);
+        let old = rect(115.0, -82.0, 265.0, 10.0);
         let mut b = Body::new(&old, Kind::Slab, self.id());
         b.rolled = true;
         b.ang = -0.08;
@@ -325,10 +328,15 @@ impl Fjord {
             let (l, r) = bodies.split_at_mut(i + 1);
             let a = &mut l[i];
             for b in r.iter_mut() {
-                // a berg aground on the sill stands beside the cut, not in it: the others drift past it
-                if a.aground <= 0.0 && b.aground <= 0.0 {
-                    body::touch_pair(a, b);
-                }
+                // a berg aground on the sill holds: what hits it rebounds and grinds along it
+                let held = [a.aground > 0.0, b.aground > 0.0];
+                // two aground give alike: neither holds against the other
+                let held = if held[0] && held[1] {
+                    [false, false]
+                } else {
+                    held
+                };
+                body::touch_pair(a, b, held);
             }
         }
         self.bodies = bodies;
@@ -349,7 +357,11 @@ impl Fjord {
         let g = &mut self.glacier;
         // the front holds about where the plate shows it: the toy's flow quickens when calving has cut it
         // back and slackens when it has run far out (the real front's place swings with the seasons)
-        let dx = (FLOW + (g.front - 640.0) * 0.06).clamp(2.0, 14.0) * dt;
+        let mut dx = (FLOW + (g.front - 640.0) * 0.15).clamp(2.0, 40.0) * dt;
+        if g.front < 590.0 {
+            // run out to the shoal's edge it waits there (held by the bergs before it) until it breaks
+            dx = 0.0;
+        }
         g.front -= dx;
         g.travel += dx;
         g.cliff -= dx;
@@ -385,6 +397,8 @@ impl Fjord {
             .crevs
             .first()
             .is_some_and(|c| c.depth >= h_front - 2.0)
+            // run out off its shoal over the deep basin, the front floats and breaks whatever its cracks
+            || self.glacier.front < 592.0
         {
             self.calve();
         }
@@ -422,9 +436,15 @@ impl Fjord {
 
     /// The slab ahead of the first crevasse breaks off, full height.
     pub fn calve(&mut self) {
-        if self.glacier.crevs.is_empty() {
+        // cut far back past the plate's edge: the front waits to come on
+        if self.glacier.crevs.is_empty()
+            || self.glacier.front > 800.0
+            || self.t - self.calved_at < 3.0
+            || self.choked()
+        {
             return;
         }
+        self.calved_at = self.t;
         let c = self.glacier.crevs.remove(0);
         let g = &self.glacier;
         let x0 = g.front;
@@ -454,10 +474,25 @@ impl Fjord {
         self.sea.stir((x0 + x1) * 0.5, 300.0, 0.8, 200.0);
     }
 
+    /// The basin choked with bergs wall to wall: the mélange holds the front, and nothing more comes off
+    /// until it clears (Peters et al. on jamming).
+    fn choked(&self) -> bool {
+        let span: f32 = self
+            .bodies
+            .iter()
+            .map(|b| {
+                let (lo, hi) = b.extent();
+                hi[0] - lo[0]
+            })
+            .sum();
+        span > 700.0
+    }
+
     /// Underwater melt and the bergs that leave: past the plate's left edge (over the sill into Disko Bay),
     /// or melted small.
     fn melt(&mut self, dt: f32) {
-        let crowd = self.bodies.len() > MAX_BODIES;
+        // too many, or the basin choked wall to wall: the oldest goes fast
+        let crowd = self.bodies.len() > MAX_BODIES || self.choked();
         let oldest = self
             .bodies
             .iter()
@@ -471,7 +506,7 @@ impl Fjord {
         for (i, b) in self.bodies.iter_mut().enumerate() {
             let rate = MELT
                 * if crowd && Some(i) == oldest {
-                    30.0
+                    80.0
                 } else {
                     1.0
                 };

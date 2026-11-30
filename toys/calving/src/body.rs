@@ -442,7 +442,9 @@ fn overlap(a: &[[f32; 2]], b: &[[f32; 2]]) -> Option<(f32, [f32; 2])> {
 
 /// Two bergs that overlap pushed apart (their hulls): an impulse at the middle of the overlap, with friction,
 /// and each moved out part of the way.
-pub fn touch_pair(a: &mut Body, b: &mut Body) {
+/// Two bergs in contact: an impulse at their overlap's middle and a push apart. A berg `held` (aground)
+/// gives as if thirty times as heavy.
+pub fn touch_pair(a: &mut Body, b: &mut Body, held: [bool; 2]) {
     let (alo, ahi) = a.extent();
     let (blo, bhi) = b.extent();
     if ahi[0] < blo[0] || bhi[0] < alo[0] || ahi[1] < blo[1] || bhi[1] < alo[1] {
@@ -450,9 +452,18 @@ pub fn touch_pair(a: &mut Body, b: &mut Body) {
     }
     let ha = hull(&a.world());
     let hb = hull(&b.world());
-    let Some((depth, n)) = overlap(&ha, &hb) else {
+    let Some((depth, n0)) = overlap(&ha, &hb) else {
         return;
     };
+    // bergs side by side in the fjord shove each other along it, never up onto one another: the contact
+    // is taken along the water, from a toward b
+    let side = if n0[0].abs() > 1e-3 {
+        n0[0].signum()
+    } else {
+        (b.pos[0] - a.pos[0]).signum()
+    };
+    let n = [side, 0.0];
+    let depth = depth / n0[0].abs().max(0.3);
     let mut inter = Vec::new();
     // the overlap's middle: the hull of b clipped by each edge of a
     let mut cur = hb.clone();
@@ -475,8 +486,13 @@ pub fn touch_pair(a: &mut Body, b: &mut Body) {
     };
     let ma = a.mass();
     let mb = b.mass();
-    let ia = ma * a.k2;
-    let ib = mb * b.k2;
+    // inverse masses and inertias: one that's held gives as if it were thirty times as heavy
+    let (wa, wb) = (
+        if held[0] { 0.033 } else { 1.0 },
+        if held[1] { 0.033 } else { 1.0 },
+    );
+    let (ima, imb) = (wa / ma, wb / mb);
+    let (iia, iib) = (wa / (ma * a.k2), wb / (mb * b.k2));
     let ra = [p[0] - a.pos[0], p[1] - a.pos[1]];
     let rb = [p[0] - b.pos[0], p[1] - b.pos[1]];
     let va = a.vel_at(p);
@@ -486,22 +502,22 @@ pub fn touch_pair(a: &mut Body, b: &mut Body) {
     if vn < 0.0 {
         let rna = cross(ra, n);
         let rnb = cross(rb, n);
-        let j = -(1.0 + BOUNCE) * vn / (1.0 / ma + 1.0 / mb + rna * rna / ia + rnb * rnb / ib);
-        b.kick(p, [n[0] * j, n[1] * j]);
-        a.kick(p, [-n[0] * j, -n[1] * j]);
+        let j = -(1.0 + BOUNCE) * vn / (ima + imb + rna * rna * iia + rnb * rnb * iib).max(1e-12);
+        b.kick(p, [n[0] * j * wb, n[1] * j * wb]);
+        a.kick(p, [-n[0] * j * wa, -n[1] * j * wa]);
         let t = [-n[1], n[0]];
         let vt = rel[0] * t[0] + rel[1] * t[1];
         let rta = cross(ra, t);
         let rtb = cross(rb, t);
-        let jt = (-vt / (1.0 / ma + 1.0 / mb + rta * rta / ia + rtb * rtb / ib))
+        let jt = (-vt / (ima + imb + rta * rta * iia + rtb * rtb * iib).max(1e-12))
             .clamp(-MU_ICE * j, MU_ICE * j);
-        b.kick(p, [t[0] * jt, t[1] * jt]);
-        a.kick(p, [-t[0] * jt, -t[1] * jt]);
+        b.kick(p, [t[0] * jt * wb, t[1] * jt * wb]);
+        a.kick(p, [-t[0] * jt * wa, -t[1] * jt * wa]);
         a.knock = a.knock.max(-vn);
         b.knock = b.knock.max(-vn);
     }
     let push = depth.min(40.0) * 0.25;
-    let share = ma / (ma + mb);
+    let share = ma / wa / (ma / wa + mb / wb);
     b.pos[0] += n[0] * push * share;
     b.pos[1] += n[1] * push * share;
     a.pos[0] -= n[0] * push * (1.0 - share);
