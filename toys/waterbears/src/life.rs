@@ -1,7 +1,7 @@
 //! Everyone in the field of view, and what passes between them: the carnivore finds and swallows rotifers,
 //! bears jostle, moults leave cuticles and eggs, eggs hatch in the wet, and when the field runs short of an
 //! animal one wanders in from the moss beyond the view (the cushion is far bigger than the microscope's
-//! field). The opening is set here: wet, bears trundling, one mid-meal, a sleeper in the dry corner.
+//! field). The opening is set here: wet, bears trundling, one mid-meal, a worm coiled dry in the dry corner.
 
 use crate::bear::{Bear, Env, Kind, State, HUSK_S, MIL_LEN, RAM_LEN, WAKE};
 use crate::crowd::{touches, Cuticle, Egg, RState, Rotifer, Worm};
