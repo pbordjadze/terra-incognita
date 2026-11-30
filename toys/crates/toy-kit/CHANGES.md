@@ -12,6 +12,8 @@ shell must move to the one frame core.
   draws the chrome in Compose and Material 3 (a standard bottom sheet for `Sheet`, tonal buttons for the mark and
   `Chrome::back`, the system's back as `In::Back`). `Frame::instance` and `Frame::set_surface` take a window
   remade under the toy (Android's comes and goes with the app); the kit builds wgpu with Vulkan and OpenGL ES there.
+  `Gpu::alpha_mode` is the surface's opaque mode where it has one, else its first (an Android surface often offers
+  only `Inherit`, and configuring `Opaque` there left the surface unconfigured): a `Gpu` built by hand copies it.
 - **A snapshot for a share** (Nov 30, 2026). `Frame::snapshot` draws the toy again offscreen and reads it back
   (native only), exported as `toy_snapshot` for the iPhone and `TerraNative.snapshot` for Android.
 - **The iPhone's own controls** (Nov 22, 2026). `toys/ios` sends `In::Frame { native_chrome: true }` and draws the

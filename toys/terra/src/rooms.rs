@@ -68,6 +68,7 @@ pub fn context(from: &Ctx, assets: &Arc<dyn Assets>) -> Ctx {
         device: g.device.clone(),
         queue: g.queue.clone(),
         format: g.format,
+        alpha_mode: g.alpha_mode,
         adapter_info: g.adapter_info.clone(),
     };
     let mut ctx = Ctx::new(

@@ -444,6 +444,7 @@ fn share(g: &Gpu) -> Gpu {
         device: g.device.clone(),
         queue: g.queue.clone(),
         format: g.format,
+        alpha_mode: g.alpha_mode,
         adapter_info: g.adapter_info.clone(),
     }
 }
