@@ -35,3 +35,56 @@ inside Terra they are the same toys, unchanged.
   toys' simulations.
 - The flights, the night falling, the crossfades, the Earth mark, the bells; a scene's window onto the toy in its
   light, growing with the zoom, and the Earth falling into that scene's dusk or night as it grows.
+
+## The lantern (the home as a lantern slide; branch `claude/project-thread-1kvenq`, Nov 30, 2026)
+
+The Earth home drawn as the astronomical rackwork slides of Carpenter & Westley, London (c. 1850), were
+painted and shown (`src/lantern/`). Quoted only from pages fetched on Nov 30, 2026.
+
+**The slides.** The Science Museum Group holds Carpenter & Westley's set of ten "Moveable Astronomical
+Sliders", among them No. 7 "The Diurnal Motion of the Earth", c. 1850, 100 x 221 x 11 mm, of mahogany,
+lignum vitae, brass, steel, glass and paper (objects 1955-66/5 and co18273:
+collection.sciencemuseumgroup.org.uk/objects/co8593815, …/co18273). A rackwork slide is "a revolving circular
+glass slide held in a toothed brass ring all held inside a wooden frame", turned by a handle that "revolves one
+slide in front of another stationary one to produce the effect of motion" (object 1990-5036/13256, …/co8599482).
+Sets were "accompanied by lecture outlines" (Royal Museums Greenwich, Newton & Co.'s set, rmgc-object-11260).
+Carpenter printed the outlines from copper plates and they were coloured by hand (Wikipedia, Magic lantern and
+Dissolving views: the copper-plate process "introduced in 1823").
+
+**The paint.** Chadwick, *The Magic Lantern Manual* (2nd ed., 1886), p. 115: "Prussian blue, burnt sienna,
+crimson lake, and yellow", with "a little ox-gall"; "mastic-varnish, pale drying-oil, and gold size"; p. 116
+"a very thin coat of transparent enamel varnish"; p. 112 grounds "stopped out with Indian-ink … upon a black
+ground"; p. 117 "Daylight effects should be kept warm in tone; moonlights, cold"; p. 118 "the change from day to
+night". Fell, *The Magic Lantern: its Construction and Use* (c. 1890), p. 56 "For yellow use gamboge", only
+colours "by their nature transparent"; p. 60 the stars pricked "with needles of different sizes", planets with
+punches, orbits "by needle pricks", a prick shining "with far more intensity" than a scratch on blackened
+glass, and coloured gelatine "far more serviceable than coloured glass" (archive.org: magiclanternmanu00chad,
+magiclanternitsc00fell).
+
+**The light.** Limelight: lime heated by an oxy-hydrogen flame, Drummond's of 1826 (Wikipedia, Limelight;
+Hepworth, *The Book of the Lantern*, 1888, p. 5); a centred jet gives "a brilliant disc of light equally
+illuminated all over" (Fell, p. 45). Screens: "linen or cotton sheet" (Fell, p. 63). Biunial lanterns from 1840
+(the "Biscenascope", Royal Adelaide Gallery) and a dissolver closing one lantern's diaphragm as it opens the
+other's (Wikipedia, Dissolving views). Sound: "A little music will add much to the charm of an exhibition"
+(Chadwick, p. 128); lectures "more effective when spoken than read" (p. 127).
+
+**How it is done here.** Each glaze absorbs by its own colour and coats multiply (Beer–Lambert): Prussian blue
+for the sea (a second coat over deep water), gamboge for the land with Prussian blue over green ground and burnt
+sienna over dry, crimson lake and umber round the rim; the ice and snow left bare glass. Which pot a region gets
+is read from the month's Blue Marble at a coarse scale, as a painter reads a map. The wash wanders off the
+printed coast by eye and pools darker at its own edge. The copper-plate prints the coast and the hour lines (a
+meridian every fifteen degrees), the equator and the dotted tropics. The fixed glass washes the night side in
+umber and Prussian blue ("moonlights, cold"), set to the real sun of the reader's clock. Round the Earth, the
+toothed brass ring (a tooth every three degrees of the turn) and a lamp-black ground pricked with needles of
+different sizes. The lantern: a limelight's warm white, the condenser's disc of light, a lens soft and coloured
+toward its rim, a steady flame, a cotton screen's weave. The toys' lights are needle holes backed with gelatine
+of their colour; rings are pricked round as the orbits were.
+
+**What is invented.** The slides' own colours are not recorded in what was read: the pots and their strengths
+are chosen. The star pricks are random, not a constellation. Painting the whole globe (an orthographic Earth
+the reader turns any way) is the software's liberty: a rackwork slide turns its disc in its own plane. The
+circle of light grows to fill the screen as the reader comes down. The card's mahogany frame and paper label
+follow the slides' materials (mahogany, paper) but not a measured slide. The musical box (a cylinder box's steel
+comb: a cantilevered tine's modes at 1, 6.27 and 17.55 times its lowest) stands for Chadwick's "little music";
+no source ties it to Carpenter's lectures. The jet's hiss and the rack's teeth are drawn from how they work,
+not recorded.

@@ -200,3 +200,9 @@ Maker's answer: declined: a finger on clear glass seeds a crystal every 56 point
 ## Throats, density (Nov 30)
 
 The owner, on sparse vs dense: "Whichever is cooler." A blind critic compared the 64 px dots (Y) with 24 px dots (X) over one cycle and picked X: the harmonic motion shows as whole figures (a spiral vortex and rosette rings filling the screen) where Y read as scattered confetti over the wash. Its one weakness: dots smearing into dashes and a woven texture away from the hub. Shutter halved (0.16 s to 0.08 s) for crisper dots; checked by eye at 12 s. Shipped: DOT_PX 24, SHUTTER_S 0.08; blocks stay at least two rocks until the orbits still, so a pinch never drops the dots at once (review).
+
+# Terra's Earth as a lantern slide: critic log
+
+## Round 1 · 2026-11-30 03:58 ET · build (working tree) · critic a024a01c52a08ba13
+First: empty black top third; soft glows over North America read as UI bokeh; the night a dirty stripe; the painted Earth lovely, esp. pinched in | Weakest: it doesn't look projected: a globe composited on black, the brass ring a faint halo, stars only pinched in, lights generic glow sprites | Change: the whole screen the projection: a circle of limelight, the black ground pricked with stars, the disc in a visibly toothed brass rack | Couldn't judge: motion, sound, frame rate, the label's words, the night's timing | Ship: no
+Maker's answer: taken. The circle of light fills the screen (rim crossing top and foot), the lamp black glows a deep umber with needle stars throughout, a toothed brass ring in silhouette turning with the Earth, lights small and hard, night a stronger cold glaze, card corners squared, the chosen light flares instead of a dotted ring · Conductor: continue
