@@ -93,6 +93,10 @@ impl Ground {
     /// Runs `dm` story minutes: the drains (if open) toward the lagoon's `level`, the quay (if they're
     /// shut), and the water spreading from cell to cell.
     pub fn run(&mut self, dm: f64, level: f64, drains_open: bool) {
+        if dm <= 0.0 {
+            // no story time passed (the first update): nothing flows, and no flow is divided by zero
+            return;
+        }
         let subs = (dm * 30.0 / 0.5).ceil().clamp(1.0, 40.0) as usize;
         let h = (dm / subs as f64) as f32;
         let lv = level as f32;

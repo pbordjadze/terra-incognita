@@ -53,6 +53,9 @@ pub enum Mood {
     Storm,
 }
 
+/// The most notes waiting to be struck late.
+const LATE: usize = 32;
+
 pub struct Piano {
     notes: [Note; VOICES],
     next: usize,
@@ -115,7 +118,7 @@ impl Piano {
             mood: Mood::Rising,
             rest: 0.0,
             tremolo: 0,
-            late: Vec::new(),
+            late: Vec::with_capacity(LATE),
         }
     }
 
@@ -167,19 +170,24 @@ impl Piano {
         self.next = (self.next + 1) % VOICES;
     }
 
+    /// A note to strike a moment late, if there is room for it (the queue never grows past its capacity).
+    fn later(&mut self, n: (f64, i32, f32, f32)) {
+        if self.late.len() < LATE {
+            self.late.push(n);
+        }
+    }
+
     /// The score moves on by `dt` seconds, striking what falls due.
     fn play(&mut self, dt: f64, push: f32) {
-        if !self.late.is_empty() {
-            let mut due = Vec::new();
-            self.late.retain_mut(|n| {
-                n.0 -= dt;
-                if n.0 <= 0.0 {
-                    due.push(*n);
-                }
-                n.0 > 0.0
-            });
-            for (_, m, v, hold) in due {
+        // struck in place as they fall due (no allocation on the audio thread)
+        let mut i = 0;
+        while i < self.late.len() {
+            self.late[i].0 -= dt;
+            if self.late[i].0 <= 0.0 {
+                let (_, m, v, hold) = self.late.swap_remove(i);
                 self.strike(m, v, hold);
+            } else {
+                i += 1;
             }
         }
         if self.rest > 0.0 {
@@ -277,7 +285,7 @@ impl Piano {
         // the bass a breath behind the melody, held by the pedal to the bar's end
         let pedal = eighth * (6 - e) as f32 + 0.15;
         let late = 0.018 + 0.006 * self.noise() as f64;
-        self.late.push((late, bass, v, pedal));
+        self.later((late, bass, v, pedal));
         // the melody: where are we in the two-bar phrase?
         let phrase = phrases[(self.phrase % 4) as usize];
         let pos = (self.bar % 2) * 6 + e;
@@ -296,7 +304,7 @@ impl Piano {
                     // a third under the long notes, rolled up to them
                     let under = m - 3 - (self.mood == Mood::Calm) as i32;
                     let hold = eighth * len as f32 * 0.95;
-                    self.late.push((0.035, under, 0.3 + 0.1 * arc, hold));
+                    self.later((0.035, under, 0.3 + 0.1 * arc, hold));
                 }
             }
             at += len;

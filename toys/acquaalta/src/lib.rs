@@ -95,8 +95,6 @@ impl Acqua {
         if self.stage < scene::STAGES {
             scene::paint(&mut self.square, &scene, &mut self.depth, self.stage);
         } else {
-            // the stone steps nearest of all, then the square laid out for the drum (the lightest stages)
-            post::post(&mut self.square, &scene);
             self.square.finish(next, &mut self.next);
         }
         if self.timing {
@@ -113,6 +111,11 @@ impl Acqua {
     /// The drum turns to the next square: whatever of it is still unpainted is painted now.
     fn turn(&mut self) {
         while self.step() {}
+        self.swap();
+    }
+
+    /// The painted square goes up on the drum, the one before it stays in the other slot.
+    fn swap(&mut self) {
         self.frame = self.frame.wrapping_add(1);
         std::mem::swap(&mut self.prev, &mut self.rgba);
         std::mem::swap(&mut self.rgba, &mut self.next);
@@ -259,13 +262,23 @@ impl Toy for Acqua {
                 self.ground.depth(0.0, 7.0)
             );
         }
-        // the band turns on at its own pace (Reduce Motion: slower, and no cross-fade flicker)
+        // the band turns on at its own pace (Reduce Motion: slower, and no cross-fade flicker), once the
+        // next square is painted: on a slow phone the drum waits for it, and the band runs slower
         let hz = if self.reduce { BAND_HZ * 0.5 } else { BAND_HZ };
-        if t - self.turned >= 1.0 / hz {
+        if t - self.turned >= 1.0 / hz && self.stage > scene::STAGES {
             self.turned = t - (t - self.turned) % (1.0 / hz);
-            self.turn();
-        } else {
-            self.step();
+            self.swap();
+        }
+        // then as many slices of the next as fit in a quarter of the frame (never past 4 ms)
+        let budget = (dt * 0.25).clamp(0.002, 0.004);
+        let t0 = toy_kit::wall_clock();
+        let mut n = 0.0;
+        while self.step() {
+            n += 1.0;
+            let spent = toy_kit::wall_clock() - t0;
+            if spent + spent / n > budget {
+                break;
+            }
         }
     }
 

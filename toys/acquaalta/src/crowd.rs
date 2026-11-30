@@ -252,6 +252,23 @@ impl Crowd {
                 }
             }
         }
+        // where the boards are not (not laid yet, or floated off and not yet set back) they step down and wade
+        let off: Vec<bool> = self
+            .people
+            .iter()
+            .map(|p| match p.lane {
+                Lane::Boards(row) => {
+                    let (l, r) = edges(p.z);
+                    p.x > l + 0.8 && p.x < r - 0.8 && !self.board_at(row, p.x)
+                }
+                Lane::Ground => false,
+            })
+            .collect();
+        for (p, off) in self.people.iter_mut().zip(off) {
+            if off && p.crew.is_none() {
+                p.lane = Lane::Ground;
+            }
+        }
         self.people.retain(|p| {
             let (l, r) = edges(p.z);
             p.crew.is_some() || (p.x > l - 1.5 && p.x < r + 1.5)
@@ -388,7 +405,11 @@ impl Crowd {
                 b.drift[1] = lift;
                 b.drift[2] += (sway * 0.3 - b.drift[2]) * dt * 0.5;
             } else {
+                // settled on the stones again, the crews set each board back on its trestles
                 b.drift[1] = 0.0;
+                let k = (dt * 0.25).min(1.0);
+                b.drift[0] -= b.drift[0] * k;
+                b.drift[2] -= b.drift[2] * k;
             }
         }
         if lift > 0.0 {
@@ -434,9 +455,12 @@ impl Crowd {
 
     /// The board under `x` in row `row`, if it's laid.
     pub fn board_at(&self, row: usize, x: f32) -> bool {
-        self.boards
-            .iter()
-            .any(|b| b.row == row && (x - b.x - BOARD * 0.5).abs() <= BOARD * 0.5 + 0.3)
+        self.boards.iter().any(|b| {
+            b.row == row
+                && b.drift[1] <= 0.0
+                && b.drift[0].abs() < 0.3
+                && (x - b.x - b.drift[0] - BOARD * 0.5).abs() <= BOARD * 0.5 + 0.3
+        })
     }
 }
 

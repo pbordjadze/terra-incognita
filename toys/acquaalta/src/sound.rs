@@ -144,7 +144,7 @@ impl Voice {
             shared,
             seen: (0, 0, 0, 0),
             cue: Cue::default(),
-            piano: None,
+            piano: Some(Piano::new(48000.0)),
             rate: 48000.0,
             seed: 0xAC0A_1892,
             crank: 0.0,
@@ -182,7 +182,10 @@ impl Voice {
 
     /// Takes what happened since the last block.
     fn events(&mut self) {
-        let Ok(s) = self.shared.lock() else { return };
+        // never wait on the game's thread: a block that finds the lock taken takes the cues next time
+        let Ok(s) = self.shared.try_lock() else {
+            return;
+        };
         self.cue = s.cue;
         if s.sirens.0 != self.seen.0 {
             self.seen.0 = s.sirens.0;
@@ -355,6 +358,7 @@ impl Voice {
 
 impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        // built for 48 kHz in `synth()`; rebuilt here only if the device runs at another rate
         if self.piano.is_none() || (self.rate - rate as f32).abs() > 1.0 {
             self.rate = rate as f32;
             self.piano = Some(Piano::new(rate as f32));

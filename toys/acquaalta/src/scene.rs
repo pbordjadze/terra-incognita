@@ -62,37 +62,42 @@ pub struct Scene<'a> {
     pub frame: u32,
 }
 
-/// The square is painted in `STAGES` slices, one an update between two turns of the band, so no one frame
-/// carries the whole drawing: the water's upper half, its lower half with the ripples, margin and drains, the
-/// far figures, the near ones (`NEAR` m and closer, few but large).
-pub const STAGES: usize = 4;
+/// The square is painted in `STAGES` slices, as many an update as fit in its share of the frame, so no one
+/// frame carries the whole drawing: the water's depths (two halves), its wash (four quarters), the ripples,
+/// margin, drains and rain, the far figures, the near ones (two halves, farther first), and the stone steps
+/// nearest of all. If they have not all been painted when the drum is due to turn, it waits for them.
+pub const STAGES: usize = 11;
 const NEAR: f32 = 9.5;
 
-/// Paints slice `stage` of the square.
 pub fn paint(sq: &mut Square, s: &Scene, depth: &mut Vec<f32>, stage: usize) {
     // the water can stand up to 1.4 m on the Basilica's front
     let top = view::texel([0.0, view::slide(0.0, view::FRONT, 1.4)[1]])[1].max(0.0) as usize;
-    let mid = (top + N) / 2;
+    let q = |k: usize| top + (N - top) * k / 4;
     match stage {
         0 => {
             sq.clear();
-            depths(s, depth, top);
-            wash(sq, s, depth, top..mid);
+            depth.clear();
+            depth.resize(N * N, 0.0);
+            depths(s, depth, top..q(2));
         }
-        1 => {
-            wash(sq, s, depth, mid..N);
+        1 => depths(s, depth, q(2)..N),
+        2..=5 => wash(sq, s, depth, q(stage - 2)..q(stage - 1)),
+        6 => {
             let cyc = s.frame % RIPPLES;
             ripples(sq, s, depth, top, cyc);
             margin(sq, depth, top, cyc);
             drains(sq, s);
             rain(sq, s);
         }
-        _ => items(sq, s, stage == 3),
+        7 => items(sq, s, false, Half::Whole),
+        8 => items(sq, s, true, Half::Farther),
+        9 => items(sq, s, true, Half::Nearer),
+        _ => crate::post::post(sq, s),
     }
 }
 
 /// The boards, people and pigeons, far to near: those beyond `NEAR`, or those within it.
-fn items(sq: &mut Square, s: &Scene, near: bool) {
+fn items(sq: &mut Square, s: &Scene, near: bool, half: Half) {
     let mut order: Vec<(f32, Item)> = Vec::new();
     for (k, p) in s.crowd.people.iter().enumerate() {
         order.push((p.z, Item::Person(k)));
@@ -105,7 +110,13 @@ fn items(sq: &mut Square, s: &Scene, near: bool) {
     }
     order.retain(|o| (o.0 <= NEAR) == near);
     order.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-    for (_, item) in order {
+    let mid = order.len().div_ceil(2);
+    let span = match half {
+        Half::Whole => 0..order.len(),
+        Half::Farther => 0..mid,
+        Half::Nearer => mid..order.len(),
+    };
+    for &(_, item) in &order[span] {
         match item {
             Item::Person(k) => person(sq, s, k),
             Item::Board(k) => board(sq, s, k),
@@ -114,6 +125,14 @@ fn items(sq: &mut Square, s: &Scene, near: bool) {
     }
 }
 
+/// Which of a list of figures (far to near) a slice paints.
+enum Half {
+    Whole,
+    Farther,
+    Nearer,
+}
+
+#[derive(Clone, Copy)]
 enum Item {
     Person(usize),
     Board(usize),
@@ -125,17 +144,16 @@ enum Item {
 /// The water is drawn where its surface is, standing as high above the stones as it is deep: each texel's
 /// line of sight is followed down to the surface (a few steps, the depth changing under it), and past the
 /// Piazza's end onto the Basilica's front, where the water climbs the doorways.
-fn depths(s: &Scene, depth: &mut Vec<f32>, top: usize) {
-    depth.clear();
-    depth.resize(N * N, 0.0);
+fn depths(s: &Scene, depth: &mut [f32], rows: std::ops::Range<usize>) {
     let cyc = s.frame % RIPPLES;
     let (f, eye, front) = (view::F, view::EYE, view::FRONT);
-    for y in top..N {
-        let dy = view::slide_of([0.0, y as f32 + 0.5])[1] - view::VY;
+    // found every other row too, each pair of rows taking the lower's depth (the surface changes slowly)
+    for y in rows.step_by(2) {
+        let dy = view::slide_of([0.0, y as f32 + 1.0])[1] - view::VY;
         if dy <= 0.5 {
             continue;
         }
-        // the surface is found every other texel along the row (it changes slowly), the margin's wobble at each
+        // and every other texel along the row; the margin's wobble at each
         for x in (0..N).step_by(2) {
             let px = view::slide_of([x as f32 + 1.0, 0.0])[0] - view::VX;
             let z0 = f * eye / dy;
@@ -153,8 +171,10 @@ fn depths(s: &Scene, depth: &mut Vec<f32>, top: usize) {
             };
             // the hand's wobble on the margin: its own for each drawing of the cycle
             let wob = (hash(cyc * 7919 + (x as u32 >> 3), y as u32 >> 2) - 0.5) * 0.5;
-            depth[y * N + x] = d.max(0.0) + wob;
-            depth[y * N + x + 1] = d.max(0.0) + wob;
+            for yy in y..(y + 2).min(N) {
+                depth[yy * N + x] = d.max(0.0) + wob;
+                depth[yy * N + x + 1] = d.max(0.0) + wob;
+            }
         }
     }
 }
