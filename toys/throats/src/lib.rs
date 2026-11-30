@@ -284,7 +284,7 @@ impl Toy for Throats {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        if self.run_ahead == 0 {
+        if self.run_ahead == 0 && self.relief_sent {
             return true;
         }
         // (the same every time: the last opening's, if the toy has opened before)
@@ -292,10 +292,11 @@ impl Toy for Throats {
             .then(|| OPENING.lock().ok().and_then(|o| o.clone()))
             .flatten();
         if let Some(h) = last {
+            // (the relief in a slice of its own: the two together came near a slice's budget)
             self.hill = h;
             self.seeding = None;
-            self.send_relief(&ctx.gpu);
             self.run_ahead = 0;
+            return false;
         } else if let Some(s) = self.seeding.as_mut() {
             if self.hill.seed_some(s) {
                 self.seeding = None;
@@ -303,7 +304,9 @@ impl Toy for Throats {
             return false;
         } else if !self.relief_sent {
             self.send_relief(&ctx.gpu);
-            return false;
+            if self.run_ahead > 0 {
+                return false;
+            }
         } else {
             self.hill.step();
             self.run_ahead -= 1;

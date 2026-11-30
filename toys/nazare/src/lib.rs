@@ -163,8 +163,9 @@ impl Solved {
 #[cfg(target_arch = "wasm32")]
 const ADVANCE_S: f64 = 0.006;
 
-/// Rows of texels a part turns out.
-const TEXEL_ROWS: usize = 48;
+/// Rows of texels a part turns out (48 took 11 to 15 ms a slice on a cloud machine, near the monkey's
+/// 25 ms budget when the machine was busy).
+const TEXEL_ROWS: usize = 16;
 
 /// A swell solved and turned into texels a part at a time (`sea::Solve`; the opening's warming, and a new
 /// swell on the web).
