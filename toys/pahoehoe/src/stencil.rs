@@ -460,15 +460,8 @@ impl Stencil {
                 self.strip(c.pts[s], c.pts[s + 1], w, d, id, amp * 0.6);
             }
         }
-        for (j, d) in flow.drips.iter().enumerate() {
-            let age = t - d.born;
-            let r = d.r * (1.0 - (age / 2.5)).max(0.0).sqrt();
-            // on lava the water flashes to steam and leaves no mark of its own: the toe's skin darkens
-            let on_lava = flow.toes.iter().any(|t| t.dist(d.at) < 2.0);
-            if r > 0.4 && !on_lava {
-                self.strip(d.at, d.at, r, WET, 0x3000 + j as u32, amp * 0.5);
-            }
-        }
+        // water leaves no mark of its own: on lava it flashes to steam and the toe's skin goes dark, on
+        // bare rock it runs off
         for (j, g) in flow.coast.grains.iter().enumerate() {
             let d = if g.age < 0.25 { RED } else { SAND };
             self.strip(g.p, g.p, g.r, d, 0x4000 + j as u32, 0.0);

@@ -1,6 +1,6 @@
 //! The lava: pāhoehoe advancing by toes (Hon, Kauahikaua and others, 1994; the measurements made at
 //! Kalapana in 1990, `SOURCES.md`). A toe is a bud of fluid lava pushed out through the crust; it grows,
-//! its skin chills from yellow through red to black in a minute or so, and once the skin is strong enough
+//! its skin chills from yellow through red to black in a minute and a half or so, and once the skin is strong enough
 //! it stops. The lava still coming in builds pressure under the crust until it breaks out again, nearest
 //! the front where the crust is youngest and thinnest (crust thickens as the square root of its age), and a
 //! new toe buds. Water on a toe chills it at once; where toes reach the sea they quench (`coast.rs`).
@@ -217,6 +217,20 @@ impl Flow {
     }
 
     /// Covered by lava (any age)?
+    /// The middle of the gone-cold toe nearest `p` on land: crust a finger can break (for the plans).
+    pub fn cold_near(&self, p: [f32; 2]) -> Option<[f32; 2]> {
+        self.cores
+            .iter()
+            .filter(|c| !self.coast.in_sea(c.tip) && c.r > 8.0)
+            .map(|c| [(c.root[0] + c.tip[0]) * 0.5, (c.root[1] + c.tip[1]) * 0.5])
+            .filter(|m| !self.toes.iter().any(|t| t.dist(*m) < 30.0))
+            .min_by(|a, b| {
+                let da = (a[0] - p[0]).powi(2) + (a[1] - p[1]).powi(2);
+                let db = (b[0] - p[0]).powi(2) + (b[1] - p[1]).powi(2);
+                da.total_cmp(&db)
+            })
+    }
+
     pub fn covered(&self, p: [f32; 2]) -> bool {
         self.cell(p).is_some_and(|i| self.grid[i].owner != 0)
     }
@@ -374,7 +388,9 @@ impl Flow {
                 continue;
             }
             let age = (self.t - toe.born).max(0.0) + toe.chill;
-            if age > 160.0 {
+            // a gone-cold lobe still has a molten core for a while, but one that has stood a minute
+            // seldom breaks: a lone bud out of old black crust looks like nothing but a dot
+            if age > if i < n { 160.0 } else { 50.0 } {
                 continue;
             }
             let reach = toe.r + 8.0;
@@ -409,17 +425,18 @@ impl Flow {
                     self.cores[i - n].clone()
                 };
                 let d = self.heading(p.tip, p.dir, 2.0, p.id, p.r + 14.0);
+                // it comes out of the parent's front, not as a dot of its own ahead of it
                 let at = [p.tip[0] + d[0] * p.r * 0.7, p.tip[1] + d[1] * p.r * 0.7];
                 let size = (p.r_max / 16.0).clamp(0.3, 1.0) * (0.6 + 0.4 * self.rand());
                 self.bud(at, d, size, false);
+                if let Some(t) = self.toes.last_mut() {
+                    t.r = (p.r * 0.6).min(t.r_max);
+                }
                 true
             }
             _ => {
-                // nowhere near the front gives: the lava finds a new way out of the sheet upslope
-                let at = [
-                    self.w * (0.05 + 0.9 * self.rand()),
-                    self.h * (0.12 + 0.12 * self.rand()),
-                ];
+                // nowhere near the front gives: new lava comes down from upslope, off the top of the screen
+                let at = [self.w * (0.05 + 0.9 * self.rand()), -6.0];
                 let d = self.heading(at, [0.0, 1.0], 1.2, 0, 24.0);
                 self.bud(at, d, 0.8, false);
                 true
@@ -593,11 +610,13 @@ impl Flow {
         if covered {
             if self.on[BREAKOUT] {
                 let dir = self.heading(p, [0.0, 1.0], 1.6, 0, 22.0);
-                let size = 0.8 + 0.2 * self.rand();
-                self.bud(p, dir, size, true);
-                // it comes out already swelling
+                self.bud(p, dir, 1.0, true);
+                // it bursts out fat, the lava under the crust let out at once
                 if let Some(t) = self.toes.last_mut() {
-                    t.r = t.r_max * 0.6;
+                    t.r_max *= 1.3;
+                    t.r = t.r_max * 0.9;
+                    t.len_max = t.r_max * 2.5;
+                    t.speed *= 1.4;
                 }
                 self.pressure = (self.pressure - 0.4).max(0.0);
             }
@@ -613,8 +632,12 @@ impl Flow {
             .min_by(|a, b| a.0.total_cmp(&b.0));
         if let (Some((_, tip, r)), true) = (near, self.on[BREAKOUT]) {
             let dir = norm([p[0] - tip[0], p[1] - tip[1]]);
-            let at = [tip[0] + dir[0] * r * 0.7, tip[1] + dir[1] * r * 0.7];
-            self.bud(at, dir, 0.75, true);
+            let at = [tip[0] + dir[0] * r * 0.3, tip[1] + dir[1] * r * 0.3];
+            self.bud(at, dir, 0.9, true);
+            if let Some(t) = self.toes.last_mut() {
+                t.r = r * 0.8;
+                t.speed *= 1.5;
+            }
         }
     }
 
@@ -634,11 +657,12 @@ impl Flow {
         let mut hottest: f32 = 0.0;
         let t = self.t;
         for toe in self.toes.iter_mut() {
-            if toe.dist(p) < 10.0 {
-                let heat = (temperature(toe.ages(t, crust)[0] * CLOCK) - 600.0) / 550.0;
+            if toe.dist(p) < 12.0 {
+                let heat = (temperature(toe.ages(t, crust)[2] * CLOCK) - 600.0) / 550.0;
                 hottest = hottest.max(heat);
-                toe.chill += 30.0;
-                if toe.growing() && seg_dist(p, toe.tip, toe.tip) < toe.r + 6.0 {
+                // water on a toe skins it black at once, bud and all, and stops it
+                toe.chill += 60.0;
+                if toe.growing() {
                     toe.stalled = Some(t);
                 }
             }

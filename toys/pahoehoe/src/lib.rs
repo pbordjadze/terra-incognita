@@ -1,5 +1,6 @@
 //! Pāhoehoe (a working title): lava at Kalapana, on Kīlauea's south coast, advancing by toes toward the sea
-//! (`flow.rs`): a glowing bud pushes out through the crust, its skin chills from yellow to black in a minute,
+//! (`flow.rs`): a glowing bud pushes out through the crust, its skin chills from yellow to black in a minute
+//! and a half (eight times faster here),
 //! pressure builds and a new toe breaks out, and where the lava reaches the sea it boils into steam and
 //! shatters to black sand (`coast.rs`). A finger cracks the crust and a toe breaks out of the crack; a drag
 //! drips water that skins the lava over.
@@ -377,7 +378,27 @@ impl Toy for Pahoehoe {
             .max_by(|a, b| a.born.total_cmp(&b.born))
         {
             v.push(("front".into(), [toe.tip[0] as f64, toe.tip[1] as f64]));
-            v.push(("crust".into(), [toe.root[0] as f64, toe.root[1] as f64]));
+            // cold crust near the front, for a tap to break
+            let c = self.flow.cold_near(toe.tip).unwrap_or(toe.root);
+            v.push(("crust".into(), [c[0] as f64, c[1] as f64]));
+        }
+        // the biggest glowing toe on land, end to end, for water to be dragged along
+        if let Some(toe) = self
+            .flow
+            .toes
+            .iter()
+            .filter(|t| !t.in_sea && t.growing())
+            .max_by(|a, b| a.r.total_cmp(&b.r))
+        {
+            let (a, b, d, r) = (toe.root, toe.tip, toe.dir, toe.r);
+            v.push((
+                "glow_from".into(),
+                [(a[0] - d[0] * r) as f64, (a[1] - d[1] * r) as f64],
+            ));
+            v.push((
+                "glow_to".into(),
+                [(b[0] + d[0] * r) as f64, (b[1] + d[1] * r) as f64],
+            ));
         }
         v
     }
@@ -417,7 +438,7 @@ impl Toy for Pahoehoe {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Pāhoehoe lava moves in toes: a glowing bud pushes out, and its skin chills from yellow to black in about a minute.",
+            "Pāhoehoe lava moves in toes: a glowing bud pushes out, and its skin chills from yellow to black (in about 90 s on a real toe; here eight times faster).",
             "Lava still coming in builds pressure until the crust breaks and a new toe buds. At the sea it bursts into steam and black sand.",
             "Tap to crack the crust. Drag to drip water on it.",
         ]))

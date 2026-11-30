@@ -42,3 +42,27 @@ front. Ropes only on skinned toes. Water quenches within 10 pt and leaves no bla
 plume puffs harder when a toe first reaches the sea and fades sooner, and its grease rides the wind frame
 by frame. Seams and flaking a little stronger. The brush plays sweeps of different lengths, taps and rests,
 and leaves a bar out now and then, instead of a sweep on every beat. · Conductor: continue (round 3 last).
+
+## Round 3 · 2026-11-30 ET · build 4aeab68 (claude/batch6-pahoehoe) · critic: a fresh subagent via the batch coordinator
+First: hot clusters already moving, white buds blooming at the downslope edge; within seconds the right-hand
+front swells and slides down; over 20 s the front walks to the sea and the left mass goes dark. "It opens on
+action and reads as lava creeping downhill": the big gain. Lava from arm's length; up close overlapping paper
+disks or confetti, the white-hot ones popcorn. | Weakest: touch. A tap leaves a thin white crack and the
+picture hardly changes; water leaves a grey smear and black beads on bare ground, and the toes under it stay
+red and white. The rules line "in about a minute" is false on screen (about 10 s). | Change: a tap bursts a
+fat glowing toe from the crack under the finger; water turns the toes it touches dark at once, with steam;
+fix the chill line. | Couldn't judge: feel and latency, the sound's timbre and whether congas land on
+breakouts, wobble at full speed on a phone, the switches and info pages' look. | Ship: no. Also: lone
+white disks pop up in the black field away from live lava; young buds as stacks of circles; the brush still
+on a 0.26 s grid, though with rests and phrases now.
+Maker's answer: taken as the last pass. A tap on crust bursts a toe a third bigger than any breakout, already
+nine tenths swollen and running fast, out of the glowing star of cracks; the plans' crust anchor now points
+at cold crust near the front, so the evidence shows it on black. Water skins every toe within 12 pt black at
+once (bud and all) and stops it growing, puffs steam by the bud's heat, and leaves no beads anywhere; the
+water plan now drags along the biggest glowing toe. The rules line now says "in about 90 s on a real toe;
+here eight times faster". Breakouts come out of the parent's front already half its size, new lava enters
+from off the top of the screen, and lobes cold for more than 50 s no longer break out, so fewer lone dots.
+The brush keeps its eighth-note grid on purpose: the record is meant to be a 1940s Latin-bebop side.
+· Conductor: done, at the cap of three rounds. Left open: the toes still read as overlapping cut disks up
+close; some lone buds still appear; the steam is still soft grease rather than a stencil; feel, latency and
+sound on a phone are unjudged.
