@@ -119,6 +119,8 @@ pub struct Measures {
     pub spike_after: Vec<String>,
     pub gpu_mb: [f64; 2],
     pub heap_mb: [f64; 2],
+    /// The heap halfway (settled as at the ends).
+    pub heap_half_mb: f64,
     pub rss_mb: [f64; 2],
     pub flat_frames: usize,
     pub failures: Vec<String>,
@@ -250,6 +252,7 @@ fn run<T: Toy>(
     let mut spike = (0.0f64, 0.0f64, Vec::new());
     let (mut sim, mut next_draw, mut next_deep) = (0.0f64, 0.0f64, 1.0f64);
     let warm_up = seconds.min(4.0);
+    let mut readings = 0;
     while sim < seconds {
         // a phone's frames: mostly a 60th of a second, some slow ones, now and then a hitch
         let dt = match k.rng.below(100) {
@@ -284,10 +287,16 @@ fn run<T: Toy>(
             k.host.draw(&k.target.view);
             let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
         }
-        if m.gpu_mb[0] == 0.0 && sim >= warm_up {
-            // (with nothing open, at the first size, as at the end: monkey.rs's `settle`)
+        // memory read with nothing open, at the first size, as at the end (monkey.rs's `settle`): a few
+        // seconds in, and halfway, so a heap still growing then is told from one that grew once and stopped
+        if readings == 0 && sim >= warm_up {
             k.settle();
             (m.gpu_mb[0], m.heap_mb[0], m.rss_mb[0]) = (gpu_mb(gpu), heap_mb(), rss_mb());
+            readings = 1;
+        } else if readings == 1 && sim >= seconds / 2.0 {
+            k.settle();
+            m.heap_half_mb = heap_mb();
+            readings = 2;
         }
     }
     finish(&mut k, &mut m, gpu, costs, spike)?;
@@ -368,6 +377,12 @@ fn judge(all: &[Measures], b: &Budget) -> Vec<String> {
             "the Rust heap grew",
             most(|m| m.heap_mb[1] - m.heap_mb[0]),
             b.heap_growth_mb,
+            "MB",
+        ),
+        over(
+            "the Rust heap still growing in the second half",
+            most(|m| m.heap_mb[1] - m.heap_half_mb),
+            b.heap_growth_mb / 2.0,
             "MB",
         ),
         over(

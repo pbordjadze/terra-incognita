@@ -431,7 +431,7 @@ impl<T: Toy> Monkey<T> {
                 walk(&v, String::new(), &mut self.numbers, &mut nulls);
                 if let Some(at) = nulls.first() {
                     self.fail(format!(
-                        "what it saves has null where it had a number (a NaN or infinity): {at}"
+                        "what it saves has null where it had a number (a NaN or infinity, or a number saved as an Option that became None): {at}"
                     ));
                 }
             }
