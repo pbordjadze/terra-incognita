@@ -306,6 +306,17 @@ impl Hill {
         self.pending.clear();
     }
 
+    /// The rocks each colour (orange, blue, yellow) took in the last step, still to be shown.
+    pub fn taken(&self) -> [u32; 3] {
+        let mut n = [0u32; 3];
+        for f in &self.pending {
+            if (1..=3).contains(&f.to) {
+                n[(f.to - 1) as usize] += 1;
+            }
+        }
+        n
+    }
+
     /// One step of the rule, read from `kind` as it is; the flips wait in `pending` to be shown.
     pub fn step(&mut self) {
         // apply what is still waiting from the last step at once
