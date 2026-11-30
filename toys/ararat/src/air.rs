@@ -166,7 +166,10 @@ impl Air {
 
     /// Whether streamline `r` runs between two plates (the air there a little drier than above and below).
     pub fn gap(&self, r: usize) -> bool {
-        r > 0 && r + 1 < self.q.len() && self.q[r] < self.q[r - 1] - 1e-4 && self.q[r] <= self.q[r + 1]
+        r > 0
+            && r + 1 < self.q.len()
+            && self.q[r] < self.q[r - 1] - 1e-4
+            && self.q[r] <= self.q[r + 1]
     }
 
     /// The wavelength now (km).

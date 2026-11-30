@@ -420,16 +420,29 @@ impl Cel {
                 continue;
             }
             let c = self.view.px(p.s, p.z);
-            for (j, o) in [[-0.9f32, 0.25f32], [0.0, -0.35], [0.85, 0.2]].iter().enumerate() {
+            for (j, o) in [[-0.9f32, 0.25f32], [0.0, -0.35], [0.85, 0.2]]
+                .iter()
+                .enumerate()
+            {
                 let q = boil([c[0] + o[0] * r, c[1] + o[1] * r], d, k);
                 discs.push((q, r * (0.8 + 0.15 * j as f32)));
             }
         }
         for (q, r) in &discs {
-            out.push(Stroke { a: *q, b: *q, r: r + 1.3 * k, c: INK });
+            out.push(Stroke {
+                a: *q,
+                b: *q,
+                r: r + 1.3 * k,
+                c: INK,
+            });
         }
         for (q, r) in &discs {
-            out.push(Stroke { a: *q, b: *q, r: *r, c: [1.0, 0.97, 0.9, 1.0] });
+            out.push(Stroke {
+                a: *q,
+                b: *q,
+                r: *r,
+                c: [1.0, 0.97, 0.9, 1.0],
+            });
         }
     }
 }
