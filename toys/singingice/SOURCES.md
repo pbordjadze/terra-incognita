@@ -118,10 +118,13 @@ Archive's text (https://archive.org/details/movement00mare):
   cracks, the ridge and the far shore's skyline lie.
 - How fast cracks run (110–190 m/s), how often the lake cracks and the ridge shoves when left alone (every
   8–16 s: Baikal's day and night are folded into one ongoing minute), their lengths, and the forks.
-- The stone's throw, skips and sliding friction (μ = 0.04), and its chatter's rate; the ice's loss with
-  pitch; the knocks' spectra; the overtones given to the bending note (so a phonograph's horn can carry it).
+- The stone's throw (in from the side nearer the tap), skips and sliding friction (μ = 0.04), and its
+  chatter's rate; the ice's loss with pitch and distance (spreading as a plate wave does, plus a little
+  more); the knocks' spectra; the five overtones given to the bending note (so a phonograph's horn and a
+  phone's speaker can carry it).
 - The phonograph's resonances (950 Hz, 1250 Hz, 2300 Hz), its band, the crank's wobble and once-a-second
   turn: no measured tinfoil machine was found.
+- The first plate's four seconds of the still scene before the reader arrives.
 - The plate's characteristic curve, grain, halation, uneven development, dust, the print's tone, and the
   dark slide's sweep; the 200-exposure plate.
 - The drifting snow (pozemok)'s wisps and wind.
