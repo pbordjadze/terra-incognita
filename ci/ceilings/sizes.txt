@@ -18,7 +18,7 @@ toys/crates/toy-kit/src/globe/mod.rs 1116
 toys/frost/src/lib.rs 1246  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/jam/src/lib.rs 1129
 toys/jam/src/town.rs 872
-toys/meander/src/toy.rs 903  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
-toys/murmuration/src/lib.rs 1019  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
+toys/meander/src/toy.rs 890
+toys/murmuration/src/lib.rs 993  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/taste/src/lib.rs 810
 toys/whales/src/lib.rs 1088

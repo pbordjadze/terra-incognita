@@ -101,6 +101,14 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     text and says what it is. `plans/rules.json` photographs it, `plans/info.json` plays the demo
     (`"show": "demo"`); `python3 tools/kit/shell_text.py <out>` draws the shell's text on the check's
     shots (the Simulator's `rules.png` is the real one).
+  - **Every toy on Terra's globe has its own sound, in its style's period voice** (`docs/voices.md`): made
+    live from its simulation (no recordings, nothing borrowed), playing the way its style's own sound was
+    made, as specifically and strangely as its picture: the film's own technique where it had one (drawn
+    optical sound, an oscilloscope's signals, pendulums), its year's instrument where it was silent, the
+    machine's real limits and artefacts kept. A touch plays it: what a finger does is heard at once, as on
+    an instrument. Built on `toy_kit::voice` (`docs/kit.md`); the toy's SOURCES.md says under "The sound"
+    what is attested and what is drawn; a plan records it (`"audio": true`), near -16 LUFS;
+    `tools/toys/voices_check.py` (in `ci/lint.sh`) fails a globe toy without them.
   - `field` (field.rs): a grid of four numbers a cell the toy writes on the CPU, uploaded as half floats and
     drawn by a full-screen fragment of its own (the backdrop's, with `fld(cell)` to sample it):
     Bubblers' sand, Barchans' heights.

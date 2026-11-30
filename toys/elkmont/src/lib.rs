@@ -43,6 +43,7 @@ pub struct Elkmont {
     lamp_last: f64,
     lamp_at: [f32; 3],
     soft: bool,
+    ears: std::sync::Arc<sound::Ears>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -94,6 +95,20 @@ impl View {
 }
 
 impl Elkmont {
+    /// What the sound hears after the swarm ran on from `before`: the males that flashed since, and how
+    /// many are out.
+    fn hear(&self, before: f64) {
+        let flashed = self
+            .swarm
+            .males
+            .iter()
+            .filter(|m| m.last_flash > before)
+            .count();
+        let e = &self.ears;
+        e.flashes.add(flashed as f32);
+        e.out.set(self.swarm.out as f32);
+    }
+
     /// How much of the day's last light is left (1 at the start, 0 by night).
     fn dusk(&self) -> f32 {
         (1.0 - self.t / (swarm::EMERGE_S * 1.1)).clamp(0.0, 1.0) as f32
@@ -158,6 +173,7 @@ impl Toy for Elkmont {
             .and_then(|s| s.parse().ok())
             .unwrap_or(0x5eed_e1c5);
         Ok(Elkmont {
+            ears: Default::default(),
             painter: Painter::new(&ctx.gpu),
             swarm: Swarm::new(seed),
             forest: Forest::new(seed ^ 0x7_4ee),
@@ -219,6 +235,7 @@ impl Toy for Elkmont {
             if self.swarm.t >= next {
                 self.lamp_last = self.swarm.t;
                 self.swarm.lamp(self.lamp_at);
+                self.ears.lamp.add(1.0);
                 let given = given + 1;
                 if given == LAMP_BURST {
                     self.swarm.lamp_burst_done(self.lamp_at);
@@ -238,9 +255,11 @@ impl Toy for Elkmont {
         }
         // fine steps, so a flash seen is answered on time
         let n = (dt / (1.0 / 60.0)).ceil().max(1.0) as usize;
+        let before = self.swarm.t;
         for _ in 0..n {
             self.swarm.step(dt / n as f64);
         }
+        self.hear(before);
         if std::env::var_os("ELKMONT_CENSUS").is_some() {
             let (b, r, w) = self.swarm.census();
             println!(
@@ -276,7 +295,7 @@ impl Toy for Elkmont {
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
-        Some(Box::new(sound::Night::new()))
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn demo(&self, ctx: &Ctx) -> Option<toy_kit::info::Demo> {

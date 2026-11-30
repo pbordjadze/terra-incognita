@@ -12,7 +12,8 @@ pub mod beads;
 pub mod sound;
 
 use beach::{Beach, CELL};
-use sound::{Sound, Tick};
+use sound::{Ears, Sound};
+use std::sync::Arc;
 use toy_kit::backdrop::BackdropParams;
 use toy_kit::field::Field;
 use toy_kit::paint::Painter;
@@ -41,7 +42,7 @@ pub struct Bubblers {
     field: Field,
     cells: Vec<[f32; 4]>,
     painter: Painter,
-    sound: Sound,
+    ears: Arc<Ears>,
     k: f32,
     t: f64,
     last_tide: f32,
@@ -91,16 +92,6 @@ impl Bubblers {
             c[1] + (p[1] as f32 - self.size_pt[1] as f32 * 0.5) / k,
         ]
     }
-
-    fn rustle(&self, at: [f32; 2], amp: f32) -> Tick {
-        Tick {
-            delay: 0.0,
-            amp,
-            tau: 0.07,
-            bright: 0.55,
-            pan: self.pan(at) * 0.7,
-        }
-    }
 }
 
 impl Toy for Bubblers {
@@ -137,7 +128,7 @@ impl Toy for Bubblers {
             field,
             cells: vec![[0.0; 4]; n],
             painter: Painter::new(&ctx.gpu),
-            sound: Sound::default(),
+            ears: Default::default(),
             k,
             t: 0.0,
             fingers: Vec::new(),
@@ -161,7 +152,8 @@ impl Toy for Bubblers {
                 self.fingers.push((e.id, p, self.t));
                 self.beach.footstep(p, 1.0);
                 ctx.haptic();
-                self.sound.send(&[self.rustle(p, 0.25)]);
+                self.ears.step_pan.set(self.pan(p));
+                self.ears.steps.add(1.0);
             }
             Phase::Move => {
                 let t = self.t;
@@ -199,31 +191,14 @@ impl Toy for Bubblers {
             self.beach.bring_tide();
             self.last_tide = self.beach.t;
         }
-        let mut ticks = Vec::new();
-        for (i, p) in self.beach.laid.iter().enumerate().take(6) {
-            let h = ((p[0] * 131.0 + p[1] * 71.0).sin() * 0.5 + 0.5).fract();
-            ticks.push(Tick {
-                delay: i as f32 * 0.011 + h * dt,
-                amp: 0.10 + 0.08 * h,
-                tau: 0.0035,
-                bright: 0.75 + 0.25 * h,
-                pan: self.pan(*p) * 0.8,
-            });
-        }
-        let bolted = self.beach.bolted.len();
-        if bolted > 0 {
-            let at = self.beach.bolted[0];
-            ticks.push(self.rustle(at, (0.06 * bolted as f32).min(0.3)));
-        }
-        if !ticks.is_empty() {
-            self.sound.send(&ticks);
-        }
+        self.ears.laid.add(self.beach.laid.len() as f32);
+        self.ears.bolted.add(self.beach.bolted.len() as f32);
         let wash = self
             .beach
             .front()
             .map(|f| (1.0 - f / self.beach.h).clamp(0.0, 1.0))
             .unwrap_or(0.0);
-        self.sound.wash(wash);
+        self.ears.wash.set(wash);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -270,7 +245,7 @@ impl Toy for Bubblers {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(Sound::new(self.ears.clone())))
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {

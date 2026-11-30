@@ -439,6 +439,8 @@ impl Toy for Catatumbo {
     fn update(&mut self, ctx: &mut Ctx, t: f64, _dt: f64) {
         self.t = t;
         self.storm(ctx);
+        let st = self.storm_now(1.0, 1.0);
+        self.thunder.deck(st.flicker[0] + 0.6 * st.flash[0]);
         let reduce = self.reduce_motion;
         let mut pulses = Vec::new();
         let mut buzz = false;
@@ -462,6 +464,7 @@ impl Toy for Catatumbo {
             let due = s.strokes.iter().filter(|&&st| st <= t).count();
             if due > s.thundered {
                 pulses.extend(self.thunder_of(s, s.thundered == 0));
+                self.thunder.beam(&beam_of(&s.bolt));
                 buzz |= s.power > 0.9;
                 self.strikes[i].thundered = due;
             }
@@ -730,3 +733,22 @@ fn px(p: [f64; 2], ppp: f64) -> [f32; 2] {
 }
 
 toy_kit::ios_shell!(Catatumbo);
+
+/// A bolt's main channel for the beam: from the cloud down to where it ends, -1..1 across and up.
+fn beam_of(b: &bolt::Bolt) -> Vec<[f32; 2]> {
+    let end = b.ground.unwrap_or(b.cells.len().saturating_sub(1));
+    let mut path = Vec::new();
+    let mut k = end;
+    while k < b.cells.len() && path.len() < 4 * sound::BEAM_POINTS {
+        let c = &b.cells[k];
+        let (nx, nz) = (b.nx.max(2) as f32, b.nz.max(2) as f32);
+        path.push([c.x / nx * 2.0 - 1.0, 1.0 - c.z / nz * 2.0]);
+        if k == 0 || c.parent == k {
+            break;
+        }
+        k = c.parent;
+    }
+    path.reverse();
+    let step = path.len().div_ceil(sound::BEAM_POINTS).max(1);
+    path.into_iter().step_by(step).collect()
+}

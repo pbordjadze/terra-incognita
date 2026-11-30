@@ -30,6 +30,8 @@ const PACE_MAX: f32 = 60.0;
 /// A tap: quicker than this, and moving less than this many points.
 const TAP_S: f64 = 0.4;
 const TAP_PT: f64 = 14.0;
+/// Trees under this height (m) are still in the young ones' race, the line the sound follows.
+const YOUNG_M: f32 = 40.0;
 /// How far from a trunk (points) a tap still takes it.
 const REACH_PT: f32 = 22.0;
 
@@ -47,7 +49,9 @@ pub struct Hoh {
     field: Field,
     cells: Vec<[f32; 4]>,
     painter: Painter,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
+    /// Giants started down that the sound has been told of.
+    cracks_told: u32,
     ferns: Vec<Fern>,
     finger: Option<Finger>,
     /// Years a second over the resting pace, from the drag.
@@ -55,7 +59,6 @@ pub struct Hoh {
     t: f64,
     px: [f32; 2],
     ppp: f64,
-    thuds: u32,
     size: f32,
     /// The opening's history still running (`Toy::warm`): the chosen giants felled so far.
     history: Option<usize>,
@@ -64,6 +67,27 @@ pub struct Hoh {
 impl Hoh {
     fn view(&self) -> View {
         View::of(self.px[0], self.px[1])
+    }
+
+    /// What the sound hears, after a step: the young trees' race, the hand, the giants coming down.
+    fn hear(&mut self) {
+        let e = &self.ears;
+        let young = self
+            .forest
+            .trees
+            .iter()
+            .filter(|t| !t.dying() && t.fade > 0.99 && t.h < YOUNG_M)
+            .fold(0.0f32, |m, t| m.max(t.h));
+        e.young.set(young);
+        e.hurry
+            .set((self.hurry / (PACE_MAX - PACE)).clamp(0.0, 1.0));
+        e.pressed.set(if self.finger.is_some() { 1.0 } else { 0.0 });
+        e.size.set(self.size);
+        let started = self.forest.started;
+        if started != self.cracks_told {
+            e.cracks.add(started.wrapping_sub(self.cracks_told) as f32);
+            self.cracks_told = started;
+        }
     }
 
     /// The giant a tap at `q` (px) takes: the nearest to the eye whose trunk is under the finger.
@@ -118,14 +142,14 @@ impl Toy for Hoh {
             cells: vec![[0.0; 4]; gw * gh],
             forest,
             painter: Painter::new(&ctx.gpu),
-            sound: sound::Sound::default(),
+            ears: Default::default(),
+            cracks_told: 0,
             ferns: draw::ferns(0x0fe7),
             finger: None,
             hurry: 0.0,
             t: 0.0,
             px: [ctx.width as f32, ctx.height as f32],
             ppp: ctx.ppp,
-            thuds: 0,
             size: 60.0,
             history: Some(0),
         })
@@ -205,16 +229,11 @@ impl Toy for Hoh {
         self.forest.run((PACE + self.hurry) * dt);
         self.forest.tick(dt);
         for h in std::mem::take(&mut self.forest.landed) {
-            self.thuds += 1;
+            self.ears.thuds.add(1.0);
             self.size = h;
             ctx.haptic();
         }
-        self.sound.set(sound::Mix {
-            hurry: self.hurry,
-            cracks: self.forest.started,
-            thuds: self.thuds,
-            size: self.size,
-        });
+        self.hear();
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -255,7 +274,7 @@ impl Toy for Hoh {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
