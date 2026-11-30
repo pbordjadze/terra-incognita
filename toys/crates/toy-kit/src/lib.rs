@@ -40,7 +40,7 @@ pub mod switches;
 pub mod web;
 
 pub use assets::{Assets, DirAssets, MemoryAssets};
-pub use chrome::{About, Haptic, Senses};
+pub use chrome::{About, Feel, Haptic, Reaction, Senses};
 #[cfg(target_arch = "wasm32")]
 pub use clock::{set_wall_clock, set_work_clock};
 pub use clock::{wall_clock, work_clock};
@@ -405,6 +405,19 @@ pub trait Toy: 'static {
     fn seen_from_above(&self, _ctx: &Ctx) -> Option<Above> {
         None
     }
+    /// The reader's reaction to what is open, while it takes one (`chrome::Reaction`): the frame shows its
+    /// small control only then. None (the default): no reactions.
+    fn reaction(&self) -> Option<Reaction> {
+        None
+    }
+    /// The reader changed it in the frame's control.
+    fn react(&mut self, _r: Reaction) {}
+    /// The times in a toy that ended since the last call (`chrome::Visit`), forgetting them.
+    fn take_visits(&mut self) -> Vec<chrome::Visit> {
+        Vec::new()
+    }
+    /// The app went away (its clock is forgotten: `Host::pause`).
+    fn paused(&mut self) {}
 }
 
 /// Where a toy seen from straight above lies on the Earth (`Toy::seen_from_above`).
@@ -703,6 +716,7 @@ impl<T: Toy> Host<T> {
     /// Forgets the clock (after the app was away: the next frame's dt is 0, not the time away).
     pub fn pause(&mut self) {
         self.last_t = None;
+        self.toy.paused();
     }
 
     pub fn set_night(&mut self, on: bool) {

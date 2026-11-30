@@ -15,7 +15,9 @@ mod clock;
 pub mod doors;
 mod earth;
 mod mixer;
+mod passage;
 pub mod rooms;
+pub mod tally;
 mod veil;
 mod words;
 
@@ -88,6 +90,8 @@ struct Flight {
 struct Saved {
     camera: Camera,
     known: Option<Vec<String>>, // the toys no longer new (`doors/fresh.rs`); None: a save from before
+    #[serde(default)]
+    tally: tally::Tallies, // the reader's reactions and times in each toy (`tally.rs`)
 }
 
 pub struct Terra {
@@ -127,6 +131,8 @@ pub struct Terra {
     auto: Option<(usize, f64, u8)>,
     /// The idle turn's pace now, degrees a second (eased toward what the lights in view ask).
     drift: f64,
+    /// The reader's reactions and times in each toy.
+    tally: tally::Tallies,
 }
 
 fn ease(u: f64) -> f64 {
@@ -399,6 +405,7 @@ impl Toy for Terra {
                 .and_then(|id| rooms::life_index(&id))
                 .map(|i| (i, f64::NAN, 0)),
             drift: 1.6,
+            tally: Default::default(),
         })
     }
 
@@ -451,7 +458,13 @@ impl Toy for Terra {
                     self.settle_inside(ctx);
                 }
             }
-            State::Inside => {}
+            State::Inside => {
+                let id = self.life.doors[self.door].id;
+                if self.tally.open_now().is_none() {
+                    self.tally.resume(id);
+                }
+                self.tally.step(dt);
+            }
             State::Closing { t0 } => {
                 if t - t0 >= self.grow_time() {
                     self.state = State::Atlas;
@@ -533,6 +546,7 @@ impl Toy for Terra {
                 ..camera
             },
             known: Some(self.life.known()),
+            tally: self.tally.clone(),
         })
         .ok()
     }
@@ -540,6 +554,7 @@ impl Toy for Terra {
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
         if let Ok(s) = serde_json::from_str::<Saved>(saved) {
             let new = self.life.know(s.known.as_deref());
+            self.tally = s.tally;
             if matches!(self.state, State::Atlas) {
                 // turned toward a toy an update brought, so its mark is in view
                 self.globe.camera =
@@ -683,6 +698,25 @@ impl Toy for Terra {
         }
     }
 
+    fn reaction(&self) -> Option<toy_kit::Reaction> {
+        matches!(self.state, State::Inside)
+            .then(|| self.tally.reaction(self.life.doors[self.door].id))
+    }
+
+    fn react(&mut self, r: toy_kit::Reaction) {
+        if matches!(self.state, State::Inside) {
+            self.tally.react(self.life.doors[self.door].id, r);
+        }
+    }
+
+    fn take_visits(&mut self) -> Vec<toy_kit::chrome::Visit> {
+        self.tally.take()
+    }
+
+    fn paused(&mut self) {
+        self.tally.end();
+    }
+
     fn senses(&self) -> toy_kit::Senses {
         // the held toy's, while its card is up (live) or it is open; on the bare Earth none (a shake there is
         // nobody's)
@@ -740,48 +774,6 @@ impl Terra {
     fn globe_points(&self) -> [f64; 2] {
         let d = self.globe.view();
         [d.width as f64 / d.ppp, d.height as f64 / d.ppp]
-    }
-
-    /// The Simulator's passage (`auto`): the toy's card four seconds in, in two seconds later, out at 45.
-    fn auto_step(&mut self, ctx: &mut Ctx, t: f64) {
-        let Some((i, t0, step)) = self.auto else {
-            return;
-        };
-        let t0 = if t0.is_nan() { t } else { t0 };
-        self.auto = Some((i, t0, step));
-        let atlas = matches!(self.state, State::Atlas);
-        // (`TERRA_PASSAGE`: steps 0 to 2, the card at 4 s, in at 6 s, out at 45 s; a web link's: 10 and 11,
-        // the card at 1 s and in at 1.6 s, staying; a reader who went elsewhere first is not taken anywhere)
-        let next = match step {
-            0 if t - t0 > 4.0 && atlas => {
-                self.raise_card(ctx, i, t);
-                1
-            }
-            1 if t - t0 > 6.0 && atlas => {
-                self.open_card(t);
-                2
-            }
-            2 if t - t0 > 45.0 && matches!(self.state, State::Inside) => {
-                self.leave(ctx, t);
-                3
-            }
-            10 if t - t0 > 1.0 => {
-                if atlas && self.card.is_none() {
-                    self.raise_card(ctx, i, t);
-                    11
-                } else {
-                    3
-                }
-            }
-            11 if t - t0 > 1.6 => {
-                if atlas && self.door == i {
-                    self.open_card(t);
-                }
-                3
-            }
-            _ => step,
-        };
-        self.auto = Some((i, t0, next));
     }
 }
 

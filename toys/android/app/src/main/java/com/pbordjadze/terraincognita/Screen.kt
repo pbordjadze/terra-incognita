@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -138,15 +139,21 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        AnimatedVisibility(c.mark.what != "none", Modifier.align(Alignment.TopEnd).padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
-            BadgedBox(badge = { if (c.mark.off) Badge(containerColor = Amber) }) {
-                FilledTonalIconButton(
-                    onClick = { view.tell(Say.mark()) },
-                    colors = glass(),
-                    modifier = Modifier.semantics { if (c.mark.off) stateDescription = "A rule is off" },
-                ) {
-                    if (c.mark.what == "demo") Icon(Icons.Filled.PlayArrow, contentDescription = "Show me")
-                    else Icon(Icons.Outlined.Info, contentDescription = "About this toy")
+        // the reaction (Reactions.kt) beside the info button, the pair as a top app bar's actions
+        Row(Modifier.align(Alignment.TopEnd), verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(c.reaction != null, enter = fadeIn(), exit = fadeOut()) {
+                c.reaction?.let { ReactionButton(it, view) }
+            }
+            AnimatedVisibility(c.mark.what != "none", Modifier.padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
+                BadgedBox(badge = { if (c.mark.off) Badge(containerColor = Amber) }) {
+                    FilledTonalIconButton(
+                        onClick = { view.tell(Say.mark()) },
+                        colors = glass(),
+                        modifier = Modifier.semantics { if (c.mark.off) stateDescription = "A rule is off" },
+                    ) {
+                        if (c.mark.what == "demo") Icon(Icons.Filled.PlayArrow, contentDescription = "Show me")
+                        else Icon(Icons.Outlined.Info, contentDescription = "About this toy")
+                    }
                 }
             }
         }
@@ -171,7 +178,7 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
 
 /** Tonal, but translucent over the toy. */
 @Composable
-private fun glass() = IconButtonDefaults.filledTonalIconButtonColors(
+internal fun glass() = IconButtonDefaults.filledTonalIconButtonColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
 )
 

@@ -41,6 +41,9 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// The frame's own controls (Controls.swift) and the system sheet while it shows (Sheet.swift).
     let backButton = GlassButton(symbol: "chevron.backward", label: "Back")
     let infoButton = GlassButton(symbol: "info", label: "About this toy")
+    /// The reader's reaction to the open toy (Reactions.swift), and the one its menu was made for.
+    let reactButton = GlassButton(symbol: "heart", label: "Your reaction")
+    var reactionNow: Chrome.Reaction?
     let edgePan = UIScreenEdgePanGestureRecognizer()
     var sheet: ToySheet?
 
@@ -131,6 +134,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             if let shell = self?.shell { toy_pause(shell) }
+            self?.takeEvents()
             self?.engine?.pause()
             self?.motion.stopDeviceMotionUpdates()
         }
@@ -297,6 +301,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         showTitle(c.title)
         showCaption(c.caption)
         showControls(c)
+        showReaction(c.reaction)
         showSheet(c.sheet, about: c.about)
         showLabel(c.label)
         if senses != c.senses { startMotion() }
@@ -463,6 +468,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
                 e.accessibilityFrameInContainerSpace = CGRect(x: b.at[0] - 22, y: b.at[1] - 22, width: 44, height: 44)
                 out.append(e)
             }
+            if !reactButton.isHidden { out.append(reactButton) }
             if !infoButton.isHidden { out.append(infoButton) }
             return out
         }

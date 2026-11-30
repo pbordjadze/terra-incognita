@@ -16,7 +16,12 @@ data class Chrome(
     val back: String?,
     val music: Boolean,
     val senses: Senses,
+    /** The reader's reaction to the open toy, while it takes one. */
+    val reaction: Reaction?,
 ) {
+    /** `feel`: "love", "meh" or null; `laggy` apart from it. */
+    data class Reaction(val feel: String?, val laggy: Boolean)
+
     data class About(val name: String, val place: String, val line: String)
 
     /** `what`: "none", "demo" or "sheet"; `off`: a rule is switched off (the amber dot). */
@@ -69,6 +74,7 @@ data class Chrome(
                 back = o.text("back"),
                 music = o.getBoolean("music"),
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
+                reaction = o.obj("reaction")?.let { Reaction(it.text("feel"), it.getBoolean("laggy")) },
             )
         }
 
@@ -103,6 +109,7 @@ object Say {
     fun press(i: Int) = """{"press":{"i":$i,"t":${now()}}}"""
     fun switch(i: Int, on: Boolean) = """{"switch":{"i":$i,"on":$on}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
+    fun react(feel: String?, laggy: Boolean) = """{"react":{"feel":${feel?.let { "\"$it\"" } ?: "null"},"laggy":$laggy}}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""
     const val CLOSE = "\"close\""

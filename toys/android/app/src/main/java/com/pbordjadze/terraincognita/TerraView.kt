@@ -200,6 +200,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
                 "haptic" -> Haptics.play(this, e.optString("haptic", "tick"))
                 // (Terra holds no toy that asks for a file: Screw's song is the iPhone's alone for now)
                 "file" -> android.util.Log.i("terra", "a file was asked for; not on Android yet")
+                "visit" -> e.optJSONObject("visit")?.let { Visits.send(context, it) }
             }
         }
     }

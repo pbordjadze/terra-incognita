@@ -99,7 +99,10 @@ The same rules as the owner's other apps (painting-company's CLAUDE.md › Revie
 - Public repository. Plans, briefs and the backlog live in the owner's private company repository;
   a commit message says what changed and why and quotes no one.
 - No network at run time, no analytics, no accounts; nothing is a web view. The one exception to
-  bundling everything is Screw's song, the reader's own file (`toys/README.md`).
+  bundling everything is Screw's song, the reader's own file (`toys/README.md`). The one exception to
+  the network (the owner's choice, Nov 30 2026): each time in a toy, with its reaction and no id of
+  anyone, goes to Terra's visits endpoint (`tools/visits/README.md`); the privacy manifest and the store's
+  label say so, and anything more sent is the owner's to decide.
 - The macOS runners are shared with paint-by-number and pigeon: look at their Actions runs before
   a push, one branch at a time while paint-by-number's `main` runs.
 - A tool you write to check or measure your own work (a harness, a preview, a shim) is committed

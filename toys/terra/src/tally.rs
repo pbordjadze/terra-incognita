@@ -1,0 +1,200 @@
+//! What the reader thought of each toy, and how they came back to it (Nov 30 2026: little reaction buttons in
+//! the app, the signal for deciding which toys stay). Each toy keeps its reaction (loved or meh, and laggy,
+//! set in the frame's control while it is open), how often it was opened, how long the app was in front
+//! while it was, and the days it was opened on. All of it is kept in Terra's save on the device.
+//!
+//! Each time in a toy that ends (left, or the app put away) is also a `Visit`, which the frame may send on
+//! (`toy_kit::chrome::Out::Visit`): no id of anyone or any device, only the toy, the seconds, whether it was
+//! opened on an earlier day too, and the reaction. Visits are not saved (a save is written before the frame
+//! takes them, and would send them twice after a relaunch): a frame takes them in the frame they end, and
+//! right after it pauses the app.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use toy_kit::chrome::Visit;
+use toy_kit::Reaction;
+
+/// The most visits kept waiting for the frame (a frame that never takes them doesn't grow).
+const WAITING: usize = 64;
+/// The most days remembered for a toy.
+const DAYS: usize = 60;
+/// A time in a toy longer than this counts as this much (a phone left on a table).
+const LONGEST: f64 = 30.0 * 60.0;
+
+/// One toy's tally.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Tally {
+    #[serde(default)]
+    pub reaction: Reaction,
+    #[serde(default)]
+    pub opens: u32,
+    #[serde(default)]
+    pub seconds: f64,
+    /// Days it was opened on (days since 1970, by the clock's UTC day), the latest last.
+    #[serde(default)]
+    pub days: Vec<u32>,
+}
+
+/// Every toy's tally, and the time in a toy now.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Tallies {
+    #[serde(default)]
+    pub toys: BTreeMap<String, Tally>,
+    #[serde(skip)]
+    pub waiting: Vec<Visit>,
+    /// The toy open now and its seconds so far (not saved: a time in a toy ends when the app goes away).
+    #[serde(skip)]
+    now: Option<(String, f64, bool)>,
+}
+
+/// Today, as days since 1970 (UTC).
+pub fn today() -> u32 {
+    (toy_kit::wall_clock() / 86_400.0).max(0.0) as u32
+}
+
+impl Tallies {
+    /// A toy was opened (settled inside) on `day`.
+    pub fn open(&mut self, toy: &str, day: u32) {
+        self.end();
+        let t = self.toys.entry(toy.to_string()).or_default();
+        let returning = t.days.iter().any(|&d| d < day);
+        t.opens += 1;
+        if t.days.last() != Some(&day) {
+            t.days.push(day);
+            if t.days.len() > DAYS {
+                t.days.remove(0);
+            }
+        }
+        self.now = Some((toy.to_string(), 0.0, returning));
+    }
+
+    /// `dt` seconds more in the toy open now.
+    pub fn step(&mut self, dt: f64) {
+        if let Some((_, s, _)) = self.now.as_mut() {
+            *s += dt.max(0.0);
+        }
+    }
+
+    /// The time in the toy open now ended (left, or the app put away): a visit for the frame.
+    pub fn end(&mut self) {
+        let Some((toy, s, returning)) = self.now.take() else {
+            return;
+        };
+        let s = s.min(LONGEST);
+        let t = self.toys.entry(toy.clone()).or_default();
+        t.seconds += s;
+        let visit = Visit {
+            toy,
+            seconds: s.round() as u32,
+            returning,
+            reaction: t.reaction,
+        };
+        self.waiting.push(visit);
+        if self.waiting.len() > WAITING {
+            self.waiting.remove(0);
+        }
+    }
+
+    /// The toy open now, if a time in one is going (it ends when the app goes away, and goes on at the next
+    /// frame inside: `resume`).
+    pub fn open_now(&self) -> Option<&str> {
+        self.now.as_ref().map(|(t, _, _)| t.as_str())
+    }
+
+    /// The reaction to `toy`.
+    pub fn reaction(&self, toy: &str) -> Reaction {
+        self.toys.get(toy).map(|t| t.reaction).unwrap_or_default()
+    }
+
+    pub fn react(&mut self, toy: &str, r: Reaction) {
+        self.toys.entry(toy.to_string()).or_default().reaction = r;
+    }
+
+    /// The visits waiting, taken.
+    pub fn take(&mut self) -> Vec<Visit> {
+        std::mem::take(&mut self.waiting)
+    }
+
+    /// A time in `toy` goes on after the app came back (not a new opening: no open counted, no day).
+    pub fn resume(&mut self, toy: &str) {
+        if self.now.is_none() {
+            let returning = self
+                .toys
+                .get(toy)
+                .is_some_and(|t| t.days.first().is_some_and(|&d| d < today()));
+            self.now = Some((toy.to_string(), 0.0, returning));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use toy_kit::Feel;
+
+    #[test]
+    fn a_visit_is_its_toy_its_time_and_its_reaction() {
+        let mut t = Tallies::default();
+        t.open("bats", 100);
+        t.step(10.0);
+        t.react(
+            "bats",
+            Reaction {
+                feel: Some(Feel::Love),
+                laggy: false,
+            },
+        );
+        t.step(5.4);
+        t.end();
+        let v = t.take();
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].toy, "bats");
+        assert_eq!(v[0].seconds, 15);
+        assert!(!v[0].returning);
+        assert_eq!(v[0].reaction.feel, Some(Feel::Love));
+        assert!(t.take().is_empty());
+        assert_eq!(t.toys["bats"].opens, 1);
+    }
+
+    #[test]
+    fn a_return_is_an_opening_on_a_later_day() {
+        let mut t = Tallies::default();
+        t.open("bats", 100);
+        t.end();
+        t.open("bats", 100);
+        t.end();
+        t.open("bats", 101);
+        t.end();
+        let v = t.take();
+        assert_eq!(
+            v.iter().map(|v| v.returning).collect::<Vec<_>>(),
+            [false, false, true]
+        );
+        assert_eq!(t.toys["bats"].days, [100, 101]);
+        assert_eq!(t.toys["bats"].opens, 3);
+    }
+
+    #[test]
+    fn a_phone_left_on_a_table_counts_half_an_hour() {
+        let mut t = Tallies::default();
+        t.open("quake", 1);
+        t.step(5.0 * 3600.0);
+        t.end();
+        assert_eq!(t.take()[0].seconds, 1800);
+    }
+
+    #[test]
+    fn the_save_keeps_the_tally_but_not_what_waits() {
+        let mut t = Tallies::default();
+        t.open("frost", 3);
+        t.step(2.0);
+        t.end();
+        let s = serde_json::to_string(&t).unwrap();
+        let back: Tallies = serde_json::from_str(&s).unwrap();
+        assert_eq!(back.toys, t.toys);
+        assert!(back.waiting.is_empty());
+        // a save from before the tally
+        let old: Tallies = serde_json::from_str("{}").unwrap();
+        assert!(old.toys.is_empty());
+    }
+}

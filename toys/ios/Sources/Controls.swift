@@ -56,6 +56,8 @@ extension ToyView {
         infoButton.addAction(UIAction { [weak self] _ in self?.tell(["mark": ["t": CACurrentMediaTime()]]) }, for: .touchUpInside)
         addSubview(backButton)
         addSubview(infoButton)
+        reactButton.showsMenuAsPrimaryAction = true
+        addSubview(reactButton)
         edgePan.edges = .left
         edgePan.addTarget(self, action: #selector(edgeSwiped(_:)))
         edgePan.isEnabled = false
@@ -79,6 +81,8 @@ extension ToyView {
         let top = max(safeAreaInsets.top, 12) + 4
         backButton.frame = CGRect(x: safeAreaInsets.left + 16, y: top, width: 44, height: 44)
         infoButton.frame = CGRect(x: bounds.width - safeAreaInsets.right - 60, y: top, width: 44, height: 44)
+        // (the reaction's beside it, the pair as a navigation bar's trailing buttons)
+        reactButton.frame = infoButton.frame.offsetBy(dx: -52, dy: 0)
     }
 
     /// The chrome's way back (with the sheet or the demo showing, the kit closes that first).

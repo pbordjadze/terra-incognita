@@ -1,0 +1,91 @@
+// The reader's reaction to the open toy (toy-kit's chrome.rs `Reaction`; painting-company, Nov 30 2026: little
+// reaction buttons in the app, the signal for deciding which toys stay): a small glass button beside the info
+// button whose menu is iOS's own (a pull-down, as a tapback is a pick from a few), "Love it" or "Meh", and
+// apart from them "Feels laggy". Each time in a toy that ends is a visit (`Visit`), sent to Terra's visits
+// endpoint (tools/visits/worker.js): the toy, the seconds, whether it was opened on an earlier day too, the
+// reaction, the platform and the build. No id of anyone or of the device; the privacy manifest says so.
+import UIKit
+
+struct Visit: Codable {
+    let toy: String
+    let seconds: Int
+    let returning: Bool
+    let feel: String?
+    let laggy: Bool
+}
+
+/// Sends visits, a few at once; a send that fails is kept (in memory, at most 16) and tried with the next.
+@MainActor enum Visits {
+    static let endpoint = URL(string: "https://terra-visits.paul-bordjadze.workers.dev/v1/visit")!
+    private static var waiting: [[String: Any]] = []
+    private static var sending = false
+
+    static func send(_ v: Visit) {
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        waiting.append([
+            "toy": v.toy, "seconds": v.seconds, "returning": v.returning, "feel": v.feel ?? NSNull(),
+            "laggy": v.laggy, "platform": "ios", "build": build,
+        ])
+        if waiting.count > 16 { waiting.removeFirst(waiting.count - 16) }
+        flush()
+    }
+
+    private static func flush() {
+        guard !sending, !waiting.isEmpty, let body = try? JSONSerialization.data(withJSONObject: waiting) else { return }
+        let batch = waiting.count
+        var req = URLRequest(url: endpoint, timeoutInterval: 15)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = body
+        sending = true
+        // (an ephemeral session: no cookies, no cache)
+        URLSession(configuration: .ephemeral).dataTask(with: req) { _, resp, _ in
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            Task { @MainActor in
+                sending = false
+                // sent, or refused as it is (a 4xx: sending it again won't help)
+                if (200..<500).contains(code) && code != 429 { waiting.removeFirst(min(batch, waiting.count)) }
+            }
+        }.resume()
+    }
+}
+
+extension ToyView {
+    /// The reaction button's picture: what was chosen, or an empty heart.
+    static func reactionSymbol(_ r: Chrome.Reaction) -> String {
+        switch r.feel {
+        case "love": return "heart.fill"
+        case "meh": return "hand.thumbsdown.fill"
+        default: return r.laggy ? "tortoise.fill" : "heart"
+        }
+    }
+
+    /// The button and its menu as the chrome says: shown while the toy takes a reaction.
+    func showReaction(_ r: Chrome.Reaction?) {
+        reactButton.show(r != nil)
+        guard let r, r != reactionNow else { return }
+        reactionNow = r
+        var c = reactButton.configuration
+        c?.image = UIImage(systemName: Self.reactionSymbol(r), withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+        reactButton.configuration = c
+        reactButton.accessibilityValue = [r.feel == "love" ? "Loved" : r.feel == "meh" ? "Meh" : nil, r.laggy ? "Laggy" : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+        let pick = { [weak self] (feel: String?, laggy: Bool) in
+            self?.tell(["react": ["feel": feel ?? NSNull(), "laggy": laggy]])
+            self?.haptic.impactOccurred()
+        }
+        let love = UIAction(title: "Love it", image: UIImage(systemName: "heart"), state: r.feel == "love" ? .on : .off) { _ in
+            pick(r.feel == "love" ? nil : "love", r.laggy)
+        }
+        let meh = UIAction(title: "Meh", image: UIImage(systemName: "hand.thumbsdown"), state: r.feel == "meh" ? .on : .off) { _ in
+            pick(r.feel == "meh" ? nil : "meh", r.laggy)
+        }
+        let laggy = UIAction(title: "Feels laggy", image: UIImage(systemName: "tortoise"), state: r.laggy ? .on : .off) { _ in
+            pick(r.feel, !r.laggy)
+        }
+        reactButton.menu = UIMenu(title: "What do you think of it?", children: [
+            UIMenu(options: .displayInline, children: [love, meh]),
+            UIMenu(options: .displayInline, children: [laggy]),
+        ])
+    }
+}
