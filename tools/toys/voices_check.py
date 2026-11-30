@@ -13,6 +13,7 @@ import sys
 
 from switches_check import ROOT, TOYS, held_crates
 
+
 def problems() -> list[str]:
     places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)

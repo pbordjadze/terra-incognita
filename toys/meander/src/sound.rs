@@ -38,6 +38,15 @@ pub struct Ears {
     pub cut_chord: Ear,
 }
 
+/// What the toy keeps for the sound: its ears, and the points the fingers pushed sand since the last
+/// step and where the last was (-1..1).
+#[derive(Default)]
+pub struct Heard {
+    pub ears: Arc<Ears>,
+    pub moved: f64,
+    pub pan: f32,
+}
+
 /// The reed: a square-ish wave (odd harmonics) through a gentle low-pass, breathing in and dying away.
 #[derive(Default, Clone, Copy)]
 struct Reed {
