@@ -480,6 +480,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "grunion"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "half"
 version = "2.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -509,6 +519,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
  "foldhash",
+]
+
+[[package]]
+name = "hatchlings"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -739,6 +760,17 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "moonbow"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -1374,10 +1406,13 @@ dependencies = [
  "delta",
  "elkmont",
  "frost",
+ "grunion",
+ "hatchlings",
  "hoh",
  "huddle",
  "marsh",
  "meander",
+ "moonbow",
  "murmuration",
  "nazare",
  "pando",
@@ -1390,6 +1425,7 @@ dependencies = [
  "throats",
  "toy-kit",
  "uyuni",
+ "victoria",
  "wave",
  "wgpu",
 ]
@@ -1554,6 +1590,18 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "victoria"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "walk"

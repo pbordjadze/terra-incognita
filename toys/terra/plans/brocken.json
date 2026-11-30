@@ -1,6 +1,6 @@
 {
  "_": "The Brocken Spectre, its light on the Brocken in the Harz, a shadow giant in the mist. Touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":10.6,\"lat\":51.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"singingice\",\"uyuni\",\"calving\"]}",
+ "restore": "{\"camera\":{\"lon\":10.6,\"lat\":51.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"singingice\",\"uyuni\",\"calving\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\"]}",
  "seconds": 15,
  "fps": 20,
  "events": [
