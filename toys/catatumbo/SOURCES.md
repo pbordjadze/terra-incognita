@@ -49,3 +49,20 @@ damping of the thunder's highs is a filter by distance, not a measured curve.
 - **Drawn, not sourced:** which signals, their frequencies and ratios, the sweep's speed and the phosphor's
   persistence, the filters' colours, the halation round the trace. Bute's own signals for *Abstronic* were
   not found; the film itself was not seen.
+
+## The sound: the beam's inputs, heard
+
+- ***Abstronic*'s music** was two existing pieces: "music by Aaron Copland's Hoe Down and Don Gillis's Ranch
+  House Party" (https://www.em-arts.org/en/node/53; Canyon Cinema lists "Music: Don Gillis and Aaron
+  Copland", https://canyoncinema.com/catalog/film/?i=5183). Neither is used here.
+- **Her figures were driven by sound.** The Center for Visual Music
+  (https://www.centerforvisualmusic.org/ButePhotography.htm): the patterns were "produced by audio stimuli";
+  in her words, "By careful conscious repetition and experiment, I have accumulated a 'repertoire' of
+  forms."
+- Here (`src/sound.rs`) the direction is turned round: what is heard is what drives the beam. The cloud
+  deck's eight Lissajous figures are eight oscillator pairs at the figures' own ratios over an A
+  (55 Hz), X in the left ear and Y in the right, swelling as the deck flickers and flashes; each stroke's
+  channel, as the beam traces it, is played as an X–Y signal going down and back up; the thunder and rain
+  under them are the storm's (and the lake's vertical input, `scope.rs`).
+- **Drawn, not sourced:** treating a figure's X and Y as stereo, the base pitch, the trace's rate and decay,
+  the loudness of each part. Bute's own signals were not found and the film was not heard.

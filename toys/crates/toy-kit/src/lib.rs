@@ -36,6 +36,7 @@ pub mod shake;
 pub mod shell;
 pub mod sound;
 pub mod switches;
+pub mod voice;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 
