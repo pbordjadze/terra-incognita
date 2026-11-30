@@ -212,16 +212,15 @@ fn bow_light(r: f32) -> vec2<f32> {
   let i1 = u.bands[5].x;
   let i2 = u.bands[6].x;
   let o2 = u.bands[11].y;
-  // brightest at the red edge, fading inward through the band and into the bright sky within
   let across = clamp((r - i1) / max(o1 - i1, 0.1), 0.0, 1.0);
   // light, not a thing: brightest just within its outer (red) edge, which is soft, fading inward across the
   // band into the faint brightening of the sky within (the rays that miss the angle of least deviation)
   let outer = 1.0 - smoothstep(o1 - 1.6, o1 + 0.7, r);
-  let ramp = smoothstep(i1 - 0.6, o1 - 1.2, r) * (0.75 + 0.25 * across);
-  let glow = 0.05 * smoothstep(i1 * 0.75, i1 - 0.6, r);
+  let ramp = smoothstep(i1 - 0.6, i1 + 1.4, r) * (0.6 + 0.4 * across);
+  let glow = 0.03 * smoothstep(i1 - (o1 - i1), i1 - 0.6, r);
   let first = outer * (glow + (1.0 - glow) * ramp);
   let second = smoothstep(i2 - 0.6, i2 + 1.2, r) * (1.0 - smoothstep(o2 - 2.0, o2 + 1.0, r)) * u.look.x;
-  let inside = 1.0 + 0.04 * smoothstep(i1 - 6.0, i1, r) * (1.0 - smoothstep(i1, i1 + 0.5, r));
+  let inside = 1.0 + 0.04 * smoothstep(i1 - (o1 - i1), i1, r) * (1.0 - smoothstep(i1, i1 + 0.5, r));
   let between = 1.0 - 0.1 * smoothstep(o1, o1 + 1.0, r) * (1.0 - smoothstep(i2 - 1.0, i2, r)) * u.look.x;
   return vec2<f32>(first + 0.12 * second, inside * between);
 }

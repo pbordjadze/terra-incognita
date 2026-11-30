@@ -132,7 +132,7 @@ fn chaos(ctx: &mut Ctx, seed: u32, seconds: f64) -> anyhow::Result<()> {
         if audio.iter().any(|s| !s.is_finite()) {
             anyhow::bail!("seed {seed}: a non-finite sample at {t:.2} s");
         }
-        if (t / dt) as u64 % 120 == 0 {
+        if ((t / dt) as u64).is_multiple_of(120) {
             wait(ctx);
         }
     }
