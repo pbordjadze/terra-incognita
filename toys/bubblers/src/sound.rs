@@ -1,160 +1,349 @@
-//! The beach's sound: each ball set down a tiny dry tick, a bolting crowd a rustle of legs on sand,
-//! the surf a long way off breaking and drawing back, and the tide's wash when it comes in.
+//! The beach's sound, in its style's voice: Ishu Patel's Bead Game (NFB, 1977) was cut to the beat of a
+//! tabla, played by Jnan Prakash Ghosh (SOURCES.md). Here the crabs play it. Teentaal's sixteen beats go
+//! round at a steady pace, its theka (DHA DHIN DHIN DHA | DHA DHIN DHIN DHA | DHA TIN TIN TA | TA DHIN DHIN
+//! DHA), and how much of it is heard is how busy the beach is: a few balls set down and only the beats
+//! sound, more and the off-beats fill in with light strokes, a whole beach at work and the gaps run in
+//! "ti re ki ta". The khali (beats 9 to 12) is open, without the left drum. A footstep is a DHA at once,
+//! the left drum's pitch pushed up under the heel of the hand; the crabs bolting after it, a run of "ti re
+//! ki ta"; the tide coming in, a flam (ghe then na) that starts the cycle again on sam. The drums are
+//! modal: the right drum's ringing modes in whole-number ratios (the syahi's harmonic overtones), the left
+//! one's low voice. It all comes off a 16 mm optical track.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use toy_kit::voice::optical::Track;
+use toy_kit::voice::{pan, sine, soft, Ear, Noise, OnePole};
 use toy_kit::Synth;
 
-/// One sound: a burst of noise after `delay`, `amp`, dying in `tau`, its highs kept by `bright`
-/// (0 dull .. 1 crisp), at `pan` (-1 left .. 1 right).
-#[derive(Clone, Copy, Debug)]
-pub struct Tick {
-    pub delay: f32,
-    pub amp: f32,
-    pub tau: f32,
-    pub bright: f32,
-    pub pan: f32,
-}
-
+/// What the sound hears from the beach.
 #[derive(Default)]
-struct Shared {
-    queue: Vec<Tick>,
-    wash: f32,
+pub struct Ears {
+    /// Balls set down, footsteps, crabs bolting (counts since the sound last looked).
+    pub laid: Ear,
+    pub steps: Ear,
+    pub bolted: Ear,
+    /// Where the last footstep fell, -1 left .. 1 right.
+    pub step_pan: Ear,
+    /// The tide's water over the sand, 0..1.
+    pub wash: Ear,
 }
 
-#[derive(Clone, Default)]
-pub struct Sound(Arc<Mutex<Shared>>);
+/// The pace: madhya laya, a beat in this long (s); four strokes to the beat at the most.
+const BEAT_S: f32 = 0.6;
+/// The right drum's tonic, tuned as a player tunes it to sa (Hz), and the left drum's open voice.
+const DAYAN: f32 = 277.2;
+const BAYAN: f32 = 98.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Bol {
+    /// Right drum: the syahi's edge, ringing high.
+    Na,
+    /// Right drum: open, the tonic ringing.
+    Tin,
+    /// Right drum: short, damped strokes.
+    Ti,
+    Re,
+    /// Left drum: open and resonant; closed and flat.
+    Ghe,
+    Ke,
+}
+
+/// The right drum's modes: ratio to the tonic, level, seconds to die.
+const NA: [(f32, f32, f32); 5] = [
+    (1.0, 0.25, 0.25),
+    (2.0, 0.8, 0.35),
+    (3.0, 0.55, 0.22),
+    (4.0, 0.35, 0.15),
+    (5.0, 0.2, 0.1),
+];
+const TIN: [(f32, f32, f32); 5] = [
+    (1.0, 1.0, 0.9),
+    (2.0, 0.35, 0.5),
+    (3.0, 0.15, 0.25),
+    (4.0, 0.05, 0.12),
+    (5.0, 0.0, 0.1),
+];
+const TI: [(f32, f32, f32); 5] = [
+    (1.0, 0.1, 0.05),
+    (2.0, 0.5, 0.06),
+    (3.0, 0.5, 0.05),
+    (4.0, 0.3, 0.04),
+    (5.0, 0.2, 0.03),
+];
+const GHE: [(f32, f32, f32); 5] = [
+    (1.0, 1.0, 0.7),
+    (2.0, 0.25, 0.3),
+    (3.0, 0.08, 0.15),
+    (0.0, 0.0, 0.1),
+    (0.0, 0.0, 0.1),
+];
+
+/// One stroke sounding: its modes (hz, level, per-sample decay, phase), the click of the hand, the heel's
+/// push on the pitch (a ratio reached in `bend_s`), where it sits.
+#[derive(Clone, Copy, Default)]
+struct Stroke {
+    modes: [(f32, f32, f32, f32); 5],
+    click: f32,
+    click_k: f32,
+    dark: bool,
+    bend: f32,
+    bend_k: f32,
+    now: f32,
+    pan: f32,
+    lp: OnePole,
+}
+
+pub struct Sound {
+    ears: Arc<Ears>,
+    strokes: [Stroke; 16],
+    next: usize,
+    /// Where in the cycle (in quarter-beats, 0..64), and samples into this quarter.
+    slot: usize,
+    into: f32,
+    /// How busy the beach is, smoothed (balls a second), and runs of strokes owed.
+    busy: f32,
+    run: u32,
+    tide: f32,
+    noise: Noise,
+    track: [Track; 2],
+}
+
+/// Teentaal's theka: for each beat, the right drum's bol and whether the left drum joins it.
+const THEKA: [(Bol, bool); 16] = [
+    (Bol::Na, true),   // DHA (sam)
+    (Bol::Tin, true),  // DHIN
+    (Bol::Tin, true),  // DHIN
+    (Bol::Na, true),   // DHA
+    (Bol::Na, true),   // DHA
+    (Bol::Tin, true),  // DHIN
+    (Bol::Tin, true),  // DHIN
+    (Bol::Na, true),   // DHA
+    (Bol::Na, false),  // DHA on the khali, played open: na
+    (Bol::Tin, false), // TIN
+    (Bol::Tin, false), // TIN
+    (Bol::Na, false),  // TA
+    (Bol::Na, false),  // TA
+    (Bol::Tin, true),  // DHIN
+    (Bol::Tin, true),  // DHIN
+    (Bol::Na, true),   // DHA
+];
 
 impl Sound {
-    pub fn send(&self, ticks: &[Tick]) {
-        if let Ok(mut s) = self.0.lock() {
-            let room = 400usize.saturating_sub(s.queue.len());
-            s.queue.extend(ticks.iter().take(room));
+    pub fn new(ears: Arc<Ears>) -> Sound {
+        sine(0.0); // the sine table, built here rather than on the audio thread
+        Sound {
+            ears,
+            strokes: [Stroke::default(); 16],
+            next: 0,
+            slot: 0,
+            into: 0.0,
+            busy: 0.0,
+            run: 0,
+            tide: 0.0,
+            noise: Noise::new(0x7AB1_A77A),
+            track: [Track::new(6500.0, 0.002), Track::new(6500.0, 0.002)],
         }
     }
-    /// The tide's water over the sand, 0..1.
-    pub fn wash(&self, level: f32) {
-        if let Ok(mut s) = self.0.lock() {
-            s.wash = level;
+
+    /// A stroke of `bol` at `amp`, placed at `pan`; the left drum's pitch pushed up by `bend` (1 none).
+    fn play(&mut self, bol: Bol, amp: f32, pan: f32, bend: f32, sr: f32) {
+        let (table, base, click, click_s, dark) = match bol {
+            Bol::Na => (&NA, DAYAN, 0.5, 0.004, false),
+            Bol::Tin => (&TIN, DAYAN, 0.25, 0.003, false),
+            Bol::Ti => (&TI, DAYAN, 0.6, 0.006, false),
+            Bol::Re => (&TI, DAYAN * 1.03, 0.4, 0.004, false),
+            Bol::Ghe => (&GHE, BAYAN, 0.2, 0.004, true),
+            Bol::Ke => (&GHE, BAYAN * 1.6, 1.0, 0.02, true),
+        };
+        let closed = bol == Bol::Ke;
+        let mut modes = [(0.0, 0.0, 0.0, 0.0); 5];
+        for (m, (ratio, level, die)) in modes.iter_mut().zip(table.iter()) {
+            // a closed stroke stops the head: everything dies at once
+            let die = if closed { die.min(0.04) } else { *die };
+            *m = (
+                base * ratio,
+                level * amp,
+                (-6.9 / (die.max(1e-3) * sr)).exp(),
+                0.0,
+            );
         }
+        let s = &mut self.strokes[self.next];
+        *s = Stroke {
+            modes,
+            click: click * amp,
+            click_k: (-6.9 / (click_s * sr)).exp(),
+            dark,
+            bend,
+            bend_k: 1.0 - (-1.0 / (0.12 * sr)).exp(),
+            now: 1.0,
+            pan,
+            lp: OnePole::default(),
+        };
+        self.next = (self.next + 1) % self.strokes.len();
     }
-    pub fn synth(&self) -> Box<dyn Synth> {
-        Box::new(Voice {
-            shared: self.0.clone(),
-            clock: 0.0,
-            waiting: Vec::new(),
-            live: Vec::new(),
-            seed: 0x2545_F491,
-            wash: 0.0,
-            surf: [0.0; 3],
-        })
+
+    /// What has happened since the last buffer: the hand's strokes are played at once.
+    fn listen(&mut self, sr: f32) {
+        let e = self.ears.clone();
+        if e.steps.take() >= 1.0 {
+            let p = e.step_pan.get();
+            let p = if p.is_finite() {
+                p.clamp(-1.0, 1.0)
+            } else {
+                0.0
+            };
+            // DHA, with the heel pressed into the left drum as it rings
+            self.play(Bol::Na, 0.9, p, 1.0, sr);
+            self.play(Bol::Ghe, 1.0, p * 0.5, 1.35, sr);
+        }
+        let bolted = e.bolted.take();
+        if bolted >= 1.0 {
+            self.run = (self.run + 4 + (bolted as u32).min(8)).min(16);
+        }
+        self.busy += e.laid.take().max(0.0);
+        let wash = e.wash.get();
+        let wash = if wash.is_finite() { wash } else { 0.0 };
+        if wash > 0.03 && self.tide <= 0.03 {
+            // the tide coming in: a flam on sam, and the cycle starts again
+            self.play(Bol::Ghe, 1.0, 0.0, 1.0, sr);
+            self.play(Bol::Na, 0.8, 0.0, 1.0, sr);
+            self.slot = 0;
+            self.into = 0.0;
+        }
+        self.tide = wash;
     }
-}
 
-struct Live {
-    k: Tick,
-    t: f32,
-    lp: f32,
-    hp: f32,
-}
-
-struct Voice {
-    shared: Arc<Mutex<Shared>>,
-    clock: f64,
-    waiting: Vec<(f64, Tick)>,
-    live: Vec<Live>,
-    seed: u32,
-    wash: f32,
-    surf: [f32; 3],
-}
-
-impl Voice {
-    fn noise(&mut self) -> f32 {
-        self.seed ^= self.seed << 13;
-        self.seed ^= self.seed >> 17;
-        self.seed ^= self.seed << 5;
-        (self.seed as f32 / u32::MAX as f32) * 2.0 - 1.0
-    }
-}
-
-impl Synth for Voice {
-    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        let mut wash = self.wash;
-        if let Ok(mut s) = self.shared.lock() {
-            for k in s.queue.drain(..) {
-                self.waiting.push((self.clock + k.delay as f64, k));
+    /// A quarter-beat has come round: what the theka and the beach play on it.
+    fn quarter(&mut self, sr: f32) {
+        let (beat, sub) = (self.slot / 4 % 16, self.slot % 4);
+        // the beach's work over the last beat or so: balls set down, a running sum that keeps 0.8 of
+        // itself a quarter-beat, so about 0.75 of the balls a second
+        let busy = self.busy;
+        self.busy *= 0.8;
+        let full = (busy / 60.0).min(1.0);
+        let lean = (self.slot as f32 * 0.37).sin() * 0.3;
+        if self.run > 0 && sub % 2 == 1 || self.run > 0 && sub == 2 {
+            let bol = [Bol::Ti, Bol::Re, Bol::Ke, Bol::Ti][self.slot % 4];
+            self.play(bol, 0.55, lean, 1.0, sr);
+            self.run -= 1;
+            return;
+        }
+        match sub {
+            // a still beach keeps only the cycle's turn: a soft ghe on sam
+            0 if beat == 0 && busy <= 2.0 => self.play(Bol::Ghe, 0.25, 0.0, 1.0, sr),
+            0 if busy > 2.0 => {
+                let (right, left) = THEKA[beat];
+                let accent = if beat == 0 { 1.0 } else { 0.7 };
+                self.play(right, accent * (0.45 + 0.35 * full), lean, 1.0, sr);
+                if left {
+                    self.play(Bol::Ghe, accent * 0.8, lean * 0.5, 1.0, sr);
+                }
             }
-            wash = s.wash;
+            2 if busy > 18.0 => self.play(Bol::Ti, 0.35, -lean, 1.0, sr),
+            1 | 3 if busy > 45.0 => {
+                let bol = if sub == 1 { Bol::Re } else { Bol::Ke };
+                self.play(bol, 0.25, lean, 1.0, sr);
+            }
+            _ => {}
         }
-        let dt = 1.0 / rate;
+    }
+
+    fn tick(&mut self, sr: f32) -> (f32, f32) {
+        let quarter = BEAT_S / 4.0 * sr;
+        self.into += 1.0;
+        if self.into >= quarter {
+            self.into -= quarter;
+            self.slot = (self.slot + 1) % 64;
+            self.quarter(sr);
+        }
+        let (mut l, mut r) = (0.0, 0.0);
+        for s in self.strokes.iter_mut() {
+            if s.modes[0].1 < 1e-5 && s.click < 1e-5 {
+                continue;
+            }
+            s.now += (s.bend - s.now) * s.bend_k;
+            let mut y = 0.0;
+            for m in s.modes.iter_mut() {
+                if m.1 < 1e-6 {
+                    continue;
+                }
+                m.3 = (m.3 + m.0 * s.now / sr).fract();
+                y += sine(m.3) * m.1;
+                m.1 *= m.2;
+            }
+            // the hand's slap: noise, darker on the left drum
+            let n = self.noise.white() * s.click;
+            s.click *= s.click_k;
+            let n = if s.dark {
+                s.lp.low(n, 600.0, sr) * 3.0
+            } else {
+                n
+            };
+            let y = (y + n) * 1.0;
+            let (gl, gr) = pan(s.pan * 0.6);
+            l += y * gl;
+            r += y * gr;
+        }
+        (self.track[0].tick(l, sr), self.track[1].tick(r, sr))
+    }
+}
+
+impl Synth for Sound {
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        let sr = rate as f32;
+        self.listen(sr);
         let frames = out.len() / channels.max(1);
         for f in 0..frames {
-            let now = self.clock;
-            let mut i = 0;
-            while i < self.waiting.len() {
-                if self.waiting[i].0 <= now {
-                    let (_, k) = self.waiting.swap_remove(i);
-                    if self.live.len() < 120 {
-                        self.live.push(Live {
-                            k,
-                            t: 0.0,
-                            lp: 0.0,
-                            hp: 0.0,
-                        });
-                    }
-                } else {
-                    i += 1;
-                }
-            }
-            let (mut l, mut r) = (0.0f32, 0.0f32);
-            let mut i = 0;
-            while i < self.live.len() {
-                let n = self.noise();
-                let v = &mut self.live[i];
-                let env = (v.t / 0.0008).min(1.0) * (-v.t / v.k.tau).exp();
-                let fc = 300.0 * (25.0f32).powf(v.k.bright);
-                let a = 1.0 - (-std::f32::consts::TAU * fc / rate as f32).exp();
-                v.lp += a * (n - v.lp);
-                // a little high-pass: a tick has no boom
-                v.hp += 0.02 * (v.lp - v.hp);
-                let s = (v.lp - v.hp) * env * v.k.amp;
-                l += s * (1.0 - v.k.pan) * 0.5;
-                r += s * (1.0 + v.k.pan) * 0.5;
-                v.t += dt as f32;
-                if v.t > v.k.tau * 7.0 {
-                    self.live.swap_remove(i);
-                } else {
-                    i += 1;
-                }
-            }
-            // the surf, far off: low noise swelling every eight seconds or so
-            let n = self.noise();
-            self.surf[0] += 0.004 * (n - self.surf[0]);
-            self.surf[1] += 0.004 * (self.surf[0] - self.surf[1]);
-            let ph = (self.clock / 8.3).fract() as f32;
-            let swell = 0.35 + 0.65 * (ph * std::f32::consts::TAU).sin().max(0.0).powi(2);
-            let surf = self.surf[1] * 2.2 * swell;
-            // the wash over the sand: brighter, nearer
-            self.wash += (wash - self.wash) * 0.0003;
-            let n2 = self.noise();
-            self.surf[2] += 0.12 * (n2 - self.surf[2]);
-            let water = self.surf[2] * self.wash * 0.18;
-            l += surf + water;
-            r += surf * 0.9 + water * 1.05;
-            let (ol, or) = (soft(l), soft(r));
+            let (l, r) = self.tick(sr);
+            let (l, r) = (soft(l), soft(r));
             if channels >= 2 {
-                out[f * channels] = ol;
-                out[f * channels + 1] = or;
+                out[f * channels] = l;
+                out[f * channels + 1] = r;
                 for c in 2..channels {
                     out[f * channels + c] = 0.0;
                 }
             } else if channels == 1 {
-                out[f] = (ol + or) * 0.5;
+                out[f] = (l + r) * 0.5;
             }
-            self.clock += dt;
         }
     }
 }
 
-fn soft(x: f32) -> f32 {
-    x / (1.0 + x.abs())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn peak(buf: &[f32]) -> f32 {
+        buf.iter().fold(0.0f32, |m, v| m.max(v.abs()))
+    }
+
+    #[test]
+    fn a_footstep_is_heard_in_the_first_buffer() {
+        let ears = Arc::new(Ears::default());
+        let mut s = Sound::new(ears.clone());
+        let mut buf = vec![0.0f32; 1024];
+        s.render(&mut buf, 2, 48_000.0);
+        assert!(peak(&buf) < 0.01, "a still beach is quiet");
+        ears.steps.add(1.0);
+        s.render(&mut buf, 2, 48_000.0);
+        assert!(peak(&buf) > 0.1, "{}", peak(&buf));
+        assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_busy_beach_plays_more_strokes_than_a_quiet_one() {
+        let count = |balls: f32| {
+            let ears = Arc::new(Ears::default());
+            let mut s = Sound::new(ears.clone());
+            let mut buf = vec![0.0f32; 2 * 480];
+            let mut struck = 0;
+            for _ in 0..1000 {
+                ears.laid.add(balls);
+                let before = s.next;
+                s.render(&mut buf, 2, 48_000.0);
+                struck += (s.next + 16 - before) % 16;
+            }
+            struck
+        };
+        assert!(count(1.0) > 2 * count(0.1), "{} {}", count(1.0), count(0.1));
+    }
 }

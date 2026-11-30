@@ -63,3 +63,4 @@ sample-and-hold of uniform noise).
 | Elkmont | McLaren, Blinkity Blank (1955) | Blackburn's jazz and (Wikipedia) McLaren's scratched track | McLaren's drawn and scratched marks, on `voice::optical` |
 | Catatumbo | Bute, Abstronic (1952) | Copland's Hoe-Down and Gillis's Ranch House Party; her figures "produced by audio stimuli" | the beam's own inputs heard: the deck's Lissajous pairs and each bolt's channel as X–Y, over the storm |
 | Mosquito Bay | Fischinger, the Lumigraph (1950) | none of its own: played to LP records | Fischinger's Ornament Sound (1932): four parallel tracks of cut templates, redrawn a frame at a time, on `voice::optical` |
+| Bubblers | Patel, Bead Game (1977) | J.P. Ghosh's tabla | a modal tabla playing teentaal's theka, as much of it as the crabs are busy; a footstep a DHA with the heel's bend |
