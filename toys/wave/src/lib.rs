@@ -27,6 +27,8 @@ const TAP_REACH: f32 = 1.7;
 /// Seconds between a group somewhere trying to start one on its own, while none is running (nearly
 /// all fail).
 const TRY_S: [f32; 2] = [10.0, 30.0];
+/// The standing in a section of the bowl that mean the crest has reached it (a finger's few are fewer).
+const CREST: u32 = 150;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -61,7 +63,13 @@ pub struct Wave {
     ppp: f64,
     /// a finger's last seat, so a drag stands up everyone along its path
     last: Vec<(u64, [f32; 2])>,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
+    /// for the sound: each section of the bowl that has sounded its note since the crest last left it,
+    /// the notes handed over, how many stood a moment ago, and how fast that grows
+    sounded: [bool; sound::SECTIONS],
+    notes: u32,
+    was: f32,
+    growth: f32,
     reduce_motion: bool,
     film: toy_kit::film::Film,
     /// Ticks of the opening's wave still to run ahead before it is shown (`Toy::warm`).
@@ -237,13 +245,67 @@ impl Wave {
         }
         if stood > 0 {
             ctx.haptic();
+            // heard at once: the section under the finger sounds its note, as loud as the few who stood
+            // (once as it comes into each section; the crest arriving there later sounds it again)
+            let section = |u: f32| (u as usize * sound::SECTIONS / U) % sound::SECTIONS;
+            let k = section(s[0]);
+            if last.is_none() || section(from[0]) != k {
+                self.sounded[k] = true;
+                self.note(k, (0.25 + stood as f32 / 60.0).min(0.8));
+            }
         }
         self.last.retain(|l| l.0 != id);
         self.last.push((id, s));
     }
 
-    /// Where the standing people are, for the sound: left to right, and how near.
-    fn heard(&self) -> sound::Mix {
+    /// Hands the sound a note from section `k` of the bowl.
+    fn note(&mut self, k: usize, amp: f32) {
+        let cam = self.camera();
+        let u = (k as f32 + 0.5) * U as f32 / sound::SECTIONS as f32;
+        let (pan, amp) = match cam.project(bowl::seat(u, V as f32 * 0.5)) {
+            Some((p, _)) => ((p[0] / cam.size[0] * 2.0 - 1.0).clamp(-1.0, 1.0), amp),
+            // round the far side, out of sight: heard from the middle, softer
+            None => (0.0, amp * 0.6),
+        };
+        let n = &self.ears.notes[self.notes as usize % sound::NOTES];
+        n.section.set(k as f32);
+        n.pan.set(pan);
+        n.amp.set(amp);
+        self.notes = self.notes.wrapping_add(1);
+        self.ears.written.set(self.notes as f32);
+    }
+
+    /// What the sound hears: where the standing people are, left to right and how near; how fast they
+    /// grow; and a note from each section of the bowl the crest has just reached.
+    fn hear(&mut self, dt: f32) {
+        let mut count = [0u32; sound::SECTIONS];
+        for v in 0..V {
+            for u in 0..U {
+                if Crowd::is_active(self.crowd.stage[v * U + u]) {
+                    count[u * sound::SECTIONS / U] += 1;
+                }
+            }
+        }
+        // the crest reaches a section when a good many in it stand; it has left when few do
+        let full = (U / sound::SECTIONS * V) as f32 * 0.7;
+        let young = (self.crowd.active as f32 / 900.0).min(1.0);
+        for (k, &c) in count.iter().enumerate() {
+            if !self.sounded[k] && c >= CREST {
+                self.sounded[k] = true;
+                self.note(
+                    k,
+                    (0.35 + 0.65 * (c as f32 / full).min(1.0)) * (0.5 + 0.5 * young),
+                );
+            } else if self.sounded[k] && c < CREST / 3 {
+                self.sounded[k] = false;
+            }
+        }
+        let now = (self.crowd.active as f32 + 30.0).ln();
+        if dt > 0.0 && self.was > 0.0 {
+            let g = (now - self.was) / dt;
+            self.growth += (g - self.growth) * (dt / 0.6).min(1.0);
+        }
+        self.was = now;
         let cam = self.camera();
         let (mut x, mut y, mut n) = (0.0f32, 0.0f32, 0.0f32);
         for v in (0..V).step_by(6) {
@@ -257,18 +319,15 @@ impl Wave {
                 }
             }
         }
-        let standing = self.crowd.active as f32 / (U * V) as f32;
+        let e = &self.ears;
+        e.standing.set(self.crowd.active as f32 / (U * V) as f32);
+        e.growth.set(self.growth);
         if n == 0.0 {
-            return sound::Mix {
-                standing,
-                pan: 0.0,
-                near: 0.5,
-            };
-        }
-        sound::Mix {
-            standing,
-            pan: x / n,
-            near: (y / n).clamp(0.0, 1.0),
+            e.pan.set(0.0);
+            e.near.set(0.5);
+        } else {
+            e.pan.set(x / n);
+            e.near.set((y / n).clamp(0.0, 1.0));
         }
     }
 }
@@ -348,7 +407,11 @@ impl Toy for Wave {
             size_pt: ctx.points(),
             ppp: ctx.ppp,
             last: Vec::new(),
-            sound: sound::Sound::default(),
+            ears: Default::default(),
+            sounded: [false; sound::SECTIONS],
+            notes: 0,
+            was: 0.0,
+            growth: 0.0,
             reduce_motion: ctx.reduce_motion,
             film: beflix::new(gpu, [ctx.width, ctx.height]),
             run_ahead: (TICK_HZ * 9.5) as usize,
@@ -397,7 +460,7 @@ impl Toy for Wave {
                 self.crowd.somebody_tries();
             }
         }
-        self.sound.set(self.heard());
+        self.hear(dt as f32);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -414,7 +477,7 @@ impl Toy for Wave {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
