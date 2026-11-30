@@ -9,11 +9,11 @@ use crate::flow::{norm, temperature, Event, Toe, CLOCK};
 
 /// Shore bins across the screen.
 const BINS: usize = 48;
-const MAX_STEAM: usize = 150;
+const MAX_STEAM: usize = 220;
 const MAX_GRAINS: usize = 140;
 /// The trade wind (from the east-northeast) carries the plume this way, points a second (the screen's
 /// left is west, its foot the sea to the south).
-pub const WIND: [f32; 2] = [-15.0, 5.0];
+pub const WIND: [f32; 2] = [-24.0, 4.0];
 /// The swell's period, seconds.
 const SWELL_S: f32 = 7.5;
 
@@ -127,10 +127,10 @@ impl Coast {
             self.steam.push(Puff {
                 p: [p[0] + (a - 0.5) * 8.0, p[1] + (b - 0.5) * 6.0],
                 v: [(c - 0.5) * 10.0, -4.0 - 6.0 * a],
-                r: (8.0 + 8.0 * b) * size,
+                r: (6.0 + 6.0 * b) * size,
                 a: 0.22 + 0.2 * c,
                 age: 0.0,
-                life: 5.0 + 4.0 * a,
+                life: 7.0 + 6.0 * a,
             });
         }
     }
@@ -219,11 +219,11 @@ impl Coast {
     fn drift(&mut self, dt: f32) {
         for p in self.steam.iter_mut() {
             p.age += dt;
-            let k = (p.age / 1.5).min(1.0);
+            let k = (p.age / 1.0).min(1.0);
             p.p[0] += (p.v[0] * (1.0 - k) + WIND[0] * k) * dt;
             p.p[1] += (p.v[1] * (1.0 - k) + WIND[1] * k) * dt;
             p.v[1] *= 1.0 - dt * 0.5;
-            p.r += dt * (3.0 + p.r * 0.08);
+            p.r += dt * (2.5 + p.r * 0.1);
         }
         self.steam.retain(|p| p.age < p.life && p.p[0] > -80.0);
         let mut landed = Vec::new();

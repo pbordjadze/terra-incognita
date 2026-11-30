@@ -11,6 +11,7 @@
 
 use crate::coast::Coast;
 use crate::flow::{temperature, Flow, Toe, CLOCK, CRUST};
+use crate::lobe;
 use toy_kit::paint::Painter;
 use toy_kit::Gpu;
 
@@ -193,13 +194,27 @@ impl Stencil {
             let temp = temperature(toe.ages(t, on_crust)[0] * CLOCK);
             let d = dye(temp, toe.id).min(SILVER);
             let d = if d == SILVER { crust(toe.id) } else { d };
-            self.painter.line(
-                [toe.root[0] * k, toe.root[1] * k],
-                [toe.tip[0] * k, toe.tip[1] * k],
-                toe.r * k,
-                0.6,
-                code(d, toe.id),
-            );
+            let (dots, n) = lobe::dots(&toe);
+            for (c, r) in dots.iter().take(n) {
+                self.painter
+                    .disc([c[0] * k, c[1] * k], r * k, 0.6, code(d, toe.id));
+            }
+            // the ropes stay in the cold crust, a glassy sheen in the wrinkles
+            let (arcs, m) = lobe::ropes(&toe);
+            for (j, arc) in arcs.iter().take(m).enumerate() {
+                for s in 0..4 {
+                    self.painter.line(
+                        [arc[s][0] * k, arc[s][1] * k],
+                        [arc[s + 1][0] * k, arc[s + 1][1] * k],
+                        0.45 * k,
+                        0.6,
+                        code(
+                            SILVER,
+                            0x7100_0000 | toe.id.wrapping_mul(4).wrapping_add(j as u32),
+                        ),
+                    );
+                }
+            }
         }
         self.painter
             .render(gpu, enc, &self.base_view, self.size, None);
@@ -330,6 +345,21 @@ impl Stencil {
         }
     }
 
+    /// A dot of the stencil laid by hand: placed by its own `wob` (each gummed dot sits a little
+    /// differently each frame), coded as `id` (dots of one toe share a code, so no seam runs between them).
+    fn dot(&mut self, c: [f32; 2], r: f32, dye: u8, id: u32, wob: u32, amp: f32) {
+        let o = self.wobble(wob, amp);
+        let rr = r * (1.0 + (hash(wob, self.frame + 77) - 0.5) * 0.1);
+        let k = self.k;
+        self.painter.line(
+            [(c[0] + o[0]) * k, (c[1] + o[1]) * k],
+            [(c[0] + o[0]) * k, (c[1] + o[1]) * k],
+            rr.max(0.3) * k,
+            0.6,
+            code(dye, id),
+        );
+    }
+
     fn toes(&mut self, flow: &Flow, amp: f32) {
         let crust = flow.on[CRUST];
         let t = flow.t;
@@ -340,22 +370,41 @@ impl Stencil {
             let mid = dye(temps[1], toe.id);
             let bud = dye(temps[2], toe.id);
             let id = toe.id.wrapping_mul(4);
-            let r = toe.r;
+            let (dots, n) = lobe::dots(toe);
+            let wob = toe.id.wrapping_mul(32);
             // a ring of the next cooler dye round a glowing toe: its rim has skinned first
             if body >= MAROON {
-                self.strip(toe.root, toe.tip, r + 1.4, body - 1, id, amp);
+                for (i, (c, r)) in dots.iter().take(n).enumerate() {
+                    self.dot(*c, r + 1.5, body - 1, id, wob + i as u32, amp);
+                }
             }
-            let inner = if body >= MAROON { r - 0.4 } else { r };
-            self.strip(toe.root, toe.tip, inner, body, id + 1, amp);
+            let inset = if body >= MAROON { 0.3 } else { 0.0 };
+            for (i, (c, r)) in dots.iter().take(n).enumerate() {
+                self.dot(*c, r - inset, body, id + 1, wob + i as u32, amp);
+            }
+            // the half nearer the bud, and the bud, hotter
             if mid != body {
-                let m = [
-                    (toe.root[0] + toe.tip[0]) * 0.5,
-                    (toe.root[1] + toe.tip[1]) * 0.5,
-                ];
-                self.strip(m, toe.tip, r * 0.74, mid, id + 2, amp);
+                for (i, (c, r)) in dots.iter().take(n).enumerate().skip(n / 2) {
+                    self.dot(*c, r * 0.68, mid, id + 2, wob + 8 + i as u32, amp);
+                }
             }
             if bud != mid {
-                self.strip(toe.tip, toe.tip, r * 0.56, bud, id + 3, amp);
+                let (c, r) = dots[n - 1];
+                self.dot(c, r * 0.55, bud, id + 3, wob + 16, amp);
+            }
+            // the skin's ropes, once it has chilled enough to wrinkle
+            if (SILVER..=RED).contains(&body) {
+                self.ropes(toe, body - 1, amp);
+            }
+        }
+    }
+
+    fn ropes(&mut self, toe: &Toe, d: u8, amp: f32) {
+        let (arcs, n) = lobe::ropes(toe);
+        for (j, arc) in arcs.iter().take(n).enumerate() {
+            let id = 0x7000_0000 | toe.id.wrapping_mul(4).wrapping_add(j as u32);
+            for s in 0..4 {
+                self.strip(arc[s], arc[s + 1], 0.7, d, id, amp * 0.8);
             }
         }
     }

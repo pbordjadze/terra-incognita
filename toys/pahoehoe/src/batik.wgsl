@@ -60,7 +60,7 @@ fn density(d: i32) -> f32 {
   // the stencils' edges: cut by hand with scissors and laid with a damp gummed edge, never true, and
   // laid anew each frame (a warp of a pixel or two, new every frame)
   let wseed = vec2<f32>(fr * 3.17, fr * 5.31);
-  let warp = vec2<f32>(noise2(px / (7.0 * k) + wseed) - 0.5, noise2(px / (7.0 * k) - wseed + 19.0) - 0.5) * 2.6 * k
+  let warp = vec2<f32>(noise2(px / (7.0 * k) + wseed) - 0.5, noise2(px / (7.0 * k) - wseed + 19.0) - 0.5) * 3.4 * k
     + vec2<f32>(noise2(px / (26.0 * k) + wseed * 0.5) - 0.5, noise2(px / (26.0 * k) - wseed * 0.5 + 7.0) - 0.5) * 3.0 * k;
   let q = vec2<i32>(floor(px + u.off + warp));
   let c = load(q);
@@ -70,7 +70,7 @@ fn density(d: i32) -> f32 {
 
   // seams: where this stencil meets another, the base shows bare (a hairline; darker between two crusts);
   // further in, the dye pooled against the stencil's edge (a tide line)
-  let r = i32(round(1.4 * k + 0.4));
+  let r = i32(round(1.0 * k + 0.4));
   let r2 = i32(round(4.5 * k + 0.5));
   var seam = 0.0;
   var edge = 0.0;
@@ -88,12 +88,12 @@ fn density(d: i32) -> f32 {
     }
   }
   // the bare hairline is where the spray didn't reach: it comes and goes along the edge
-  seam = seam * smoothstep(0.25, 0.6, noise2(px / (5.0 * k) + wseed * 1.7));
+  seam = seam * smoothstep(0.2, 0.75, noise2(px / (22.0 * k) + wseed * 1.7)) * 0.75;
   let hot = d >= 5 && d <= 10;
 
   // the spray: droplets, laid fresh each frame and each dye apart
   let seed = vec2<f32>(fr * 17.31 + f32(d) * 3.7, fr * 9.13 - f32(d) * 5.1);
-  let drops = noise2((px + seed * 37.0) / (1.7 * k)) * 0.55 + hash2(floor(px / k) + seed) * 0.45;
+  let drops = noise2((px + seed * 37.0) / (3.2 * k)) * 0.5 + noise2((px - seed * 23.0) / (1.3 * k)) * 0.3 + hash2(floor(px / k) + seed) * 0.2;
   // the atomizer's unevenness across a stencil, and from one stencil to the next
   let even = noise2((px + seed * 91.0) / (60.0 * k)) * 0.5 + id * 0.5;
   let dens = clamp(density(d) + (even - 0.5) * 0.12, 0.0, 1.0);
@@ -112,7 +112,7 @@ fn density(d: i32) -> f32 {
   // the seam's bare base: bright between glowing stencils, a dark grey line between two crusts
   let s = clamp(seam, 0.0, 1.0);
   if (hot || other_hot) {
-    col = mix(col, lamp * 0.9, s * 0.7);
+    col = mix(col, lamp * 0.85, s * 0.55);
   } else if (d != 11 && d != 12) {
     col = mix(col, lamp * 0.13, s * 0.55);
   } else {

@@ -11,6 +11,7 @@
 pub mod batik;
 pub mod coast;
 pub mod flow;
+pub mod lobe;
 pub mod sound;
 pub mod stencil;
 
@@ -29,7 +30,7 @@ const FPS: f64 = 24.0;
 /// With Reduce Motion, a frame is held this many times as long.
 const CALM_HOLD: f64 = 4.0;
 /// The opening is run ahead this long (the toy's seconds), so it opens mid-advance.
-const AHEAD: f32 = 40.0;
+const AHEAD: f32 = 44.0;
 /// A slice of the run-ahead (`warm`).
 const SLICE: f32 = 2.0;
 const STEP: f32 = 1.0 / 30.0;
@@ -70,10 +71,10 @@ pub struct Pahoehoe {
 fn opening(w: f32, h: f32, seed: u32) -> Flow {
     let mut f = Flow::new(w, h, seed);
     // the inflated sheet upslope, cold, its lobes every way but mostly downhill
-    let n = (w * h * 0.22 / 500.0) as u32;
+    let n = (w * h * 0.14 / 500.0) as u32;
     for i in 0..n {
         let x = hash(seed, i * 4) * w;
-        let y = hash(seed, i * 4 + 1) * h * 0.24 - 10.0;
+        let y = hash(seed, i * 4 + 1) * h * 0.15 - 10.0;
         let a = 1.57 + (hash(seed, i * 4 + 2) - 0.5) * 2.6;
         let r = 9.0 + 10.0 * hash(seed, i * 4 + 3);
         let l = r * 1.4;
@@ -83,9 +84,12 @@ fn opening(w: f32, h: f32, seed: u32) -> Flow {
     let lobes = 7;
     for i in 0..lobes {
         let x = w * (0.06 + 0.88 * (i as f32 + 0.5) / lobes as f32);
-        f.bud([x, h * 0.2], [0.0, 1.0], 0.9, false);
+        f.bud([x, h * 0.12], [0.0, 1.0], 0.9, false);
     }
-    f.bud([w * 0.62, h * 0.42], [0.1, 1.0], 1.0, false);
+    f.bud([w * 0.62, h * 0.6], [0.1, 1.0], 1.0, false);
+    // and one arm already at the water
+    let shore = f.coast.shore_at(w * 0.7);
+    f.bud([w * 0.7, shore - 40.0], [-0.1, 1.0], 1.0, false);
     f.events.clear();
     f
 }
@@ -119,11 +123,16 @@ impl Pahoehoe {
     fn listen(&mut self, ctx: &mut Ctx) {
         for e in std::mem::take(&mut self.flow.events) {
             match e {
-                Event::Breakout { size, touch, .. } => self.sound.hit(Hit::Drum {
-                    size,
-                    amp: if touch { 1.0 } else { 0.55 + 0.3 * size },
-                    now: touch,
-                }),
+                // the bigger breakouts are struck; the small ones bud quietly
+                Event::Breakout { size, touch, .. } => {
+                    if touch || size > 0.55 {
+                        self.sound.hit(Hit::Drum {
+                            size,
+                            amp: if touch { 1.0 } else { 0.5 + 0.3 * size },
+                            now: touch,
+                        })
+                    }
+                }
                 Event::Crack { dry, .. } => {
                     if dry {
                         self.sound.hit(Hit::Rim { amp: 0.8 });
@@ -302,7 +311,7 @@ impl Toy for Pahoehoe {
             let crust = self.flow.on[CRUST];
             self.stencil
                 .bake(&ctx.gpu, &mut enc, &mut self.flow.bake, self.flow.t, crust);
-            let amp = if self.calm { 0.25 } else { 0.7 };
+            let amp = if self.calm { 0.4 } else { 1.4 };
             self.stencil.lay(&ctx.gpu, &mut enc, &self.flow, f, amp);
             // the gate weaves a little, the lamp flickers a little
             let k = self.ppp / 3.0;
@@ -384,7 +393,7 @@ impl Toy for Pahoehoe {
             .map(|t| [t.root[0] as f64, t.root[1] as f64])
             .unwrap_or([s[0] * 0.5, s[1] * 0.45]);
         Some(info::Demo::new(
-            "Lava budding toes toward the sea. Tap the crust.",
+            "Lava creeping seaward. Tap the crust, drag for water.",
             vec![
                 info::Stroke::tap(0.4, front),
                 info::Stroke::drag(

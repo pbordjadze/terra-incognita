@@ -27,7 +27,7 @@ pub const CELL: f32 = 5.0;
 /// Toes alive at once at most (the coldest are baked into the ground before this).
 pub const MAX_TOES: usize = 260;
 /// Lava coming in, in breakouts a second's worth of pressure (tuned to about one toe a second).
-const SUPPLY: f32 = 2.6;
+const SUPPLY: f32 = 3.2;
 
 /// Surface temperature (°C) of a pāhoehoe toe by the age of its skin in seconds: the measured run of
 /// 3 May 1990 (USGS OFR 93-342A, appendix F, radiometer) from 47 s on; before that, from the lava's
@@ -307,7 +307,7 @@ impl Flow {
             dir: n,
             r: 3.0,
             r_max,
-            len_max: r_max * (0.9 + 1.4 * self.rand()),
+            len_max: r_max * (0.5 + 1.3 * self.rand()),
             born: self.t,
             stalled: None,
             grow_left: 2.5 + 4.0 * self.rand(),
@@ -635,7 +635,7 @@ impl Flow {
             if toe.dist(p) < 4.0 {
                 let heat = (temperature(toe.ages(t, crust)[0] * CLOCK) - 600.0) / 550.0;
                 hottest = hottest.max(heat);
-                toe.chill += 9.0;
+                toe.chill += 30.0;
                 if toe.growing() && seg_dist(p, toe.tip, toe.tip) < toe.r + 6.0 {
                     toe.stalled = Some(t);
                 }

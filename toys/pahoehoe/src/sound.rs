@@ -169,7 +169,16 @@ impl Record {
         let now = self.clock;
         for h in s.hits.drain(..) {
             let at = match h {
-                Hit::Drum { now: false, .. } => (now / EIGHTH).floor() * EIGHTH + EIGHTH,
+                // the lava's own drums fall on the next beat that has none yet
+                Hit::Drum { now: false, .. } => {
+                    let mut at = (now / EIGHTH).floor() * EIGHTH + EIGHTH;
+                    while self.held.iter().any(|(a, _)| (*a - at).abs() < 1e-6)
+                        && at < now + 4.0 * EIGHTH
+                    {
+                        at += EIGHTH;
+                    }
+                    at
+                }
                 _ => now,
             };
             let same = self
@@ -177,7 +186,9 @@ impl Record {
                 .iter()
                 .filter(|(a, _)| (*a - at).abs() < 1e-6)
                 .count();
-            if self.held.len() < 64 && same < 2 {
+            if self.held.len() < 64
+                && same < 1 + usize::from(matches!(h, Hit::Drum { now: true, .. }))
+            {
                 self.held.push((at, h));
             }
         }
@@ -291,7 +302,7 @@ impl Record {
 
     fn pings(&mut self, dt: f32, wow: f32) -> f32 {
         // glass flakes popping off the cooling crust: more as more crust is chilling
-        let rate = (self.brush * 3.0).min(28.0);
+        let rate = (self.brush * 1.0).min(9.0);
         if self.uni() < rate * dt && self.pings.len() < 30 {
             let f = 2200.0 + 2800.0 * self.uni();
             let amp = 0.04 + 0.08 * self.uni();
