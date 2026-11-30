@@ -101,7 +101,7 @@ pub fn contraction(p: f32) -> f32 {
 /// the bell's margin at y = 0): a deep dome of a bell, and under it the mass of its eight frilled oral arms.
 pub fn golden_at(p: f32, x: f32, y: f32) -> u8 {
     let c = contraction(p);
-    let (a, h) = (1.0 - 0.2 * c, 0.74 + 0.16 * c);
+    let (a, h) = (1.0 - 0.28 * c, 0.72 + 0.24 * c);
     let outer = (x / a).abs().powf(2.3) + (y / h).abs().powf(2.0);
     // the margin's lappets hang a little below the rim, curling in as the bell closes
     let scallop = 0.035 * (x * 31.0).sin().abs();
@@ -171,14 +171,7 @@ pub fn moon_at(p: f32, x: f32, y: f32) -> u8 {
     let (a, h) = (1.05 - 0.18 * c, 0.6 + 0.16 * c);
     let outer = (x / a).abs().powf(2.2) + (y / h).powi(2);
     if y >= -0.03 && outer <= 1.0 {
-        // the four horseshoes, seen through the bell from the side: a band of crescents foreshortened
-        // in a ring, the outer two narrower (two round eyes would make a face of it)
-        for (gx, gw) in [(-0.58f32, 0.12f32), (-0.2, 0.19), (0.2, 0.19), (0.58, 0.12)] {
-            let r = (((x - gx) / gw).powi(2) + ((y - 0.26) / 0.11).powi(2)).sqrt();
-            if (0.45..1.0).contains(&r) && y < 0.26 {
-                return GONAD;
-            }
-        }
+        // (the four horseshoe gonads are left off: side-on, any marks there read as a face)
         return BELL;
     }
     // the fringe of fine tentacles round the rim: too fine to draw one by one, a short curtain with a
@@ -241,12 +234,12 @@ fn to_disc(ring: &Ring, slot: usize, x: f32, y: f32) -> [f32; 2] {
 /// The colourist's palette: the transparent colour a region takes, and how strongly.
 fn wash(kind: Kind, label: u8) -> Option<([f32; 3], f32)> {
     match (kind, label) {
-        (Kind::Golden, BELL) => Some(([1.0, 0.8, 0.34], 0.5)),
+        (Kind::Golden, BELL) => Some(([1.0, 0.78, 0.3], 0.66)),
         (Kind::Golden, CAVITY) => Some(([1.0, 0.84, 0.42], 0.35)),
         (Kind::Golden, DISC) => Some(([0.9, 0.58, 0.2], 0.7)),
         (Kind::Golden, ARM) => Some(([0.94, 0.66, 0.26], 0.72)),
         (Kind::Moon, BELL) => Some(([0.82, 0.88, 0.97], 0.4)),
-        (Kind::Moon, GONAD) => Some(([0.78, 0.55, 0.82], 0.75)),
+        (Kind::Moon, GONAD) => Some(([0.84, 0.7, 0.88], 0.4)),
         (Kind::Moon, ARM) => Some(([0.84, 0.86, 0.95], 0.5)),
         _ => None,
     }
@@ -333,10 +326,7 @@ fn outline(
     seed: u32,
 ) {
     let width = (ring.unit / 48.0).clamp(1.0, 2.4);
-    let regions: [&dyn Fn(u8) -> bool; 3] =
-        [&|v| v != WATER, &|v| v == CAVITY || v == GONAD, &|v| {
-            v == DISC
-        }];
+    let regions: [&dyn Fn(u8) -> bool; 3] = [&|v| v != WATER, &|v| v == CAVITY, &|v| v == DISC];
     for (k, inside) in regions.iter().enumerate() {
         for (j, line) in trace::contours(labels, gw, gh, inside).iter().enumerate() {
             if line.len() < 6 {

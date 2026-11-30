@@ -156,6 +156,9 @@ impl JellyfishLake {
                 ring_slot_haze: [m.ring as f32, slot as f32, haze],
             });
         }
+        // nearest first: the depth test keeps each texel the nearest figure's paint
+        self.figures
+            .sort_by(|a, b| a.ring_slot_haze[2].total_cmp(&b.ring_slot_haze[2]));
     }
 }
 
@@ -260,17 +263,17 @@ impl Toy for JellyfishLake {
                 self.sun_to = Some(to);
                 self.last_run = to;
                 ctx.haptic();
-                self.run(up, 6, x / self.size_pt[0]);
+                self.run(up, 4, x / self.size_pt[0]);
             }
             Phase::Move => {
                 if self.finger.map(|f| f.0) == Some(e.id) {
                     self.finger = Some((e.id, x));
                     let to = self.day_at(x);
                     self.sun_to = Some(to);
-                    if (to - self.last_run).abs() > 0.08 {
+                    if (to - self.last_run).abs() > 0.14 {
                         let up = to < self.last_run;
                         self.last_run = to;
-                        self.run(up, 3, x / self.size_pt[0]);
+                        self.run(up, 2, x / self.size_pt[0]);
                     }
                 }
             }
@@ -307,7 +310,7 @@ impl Toy for JellyfishLake {
         match self.sun_to {
             Some(to) => {
                 let now = self.lake.day.rem_euclid(1.0 + lake::NIGHT).min(1.0);
-                self.lake.day = now + (to - now) * (1.0 - (-dt as f32 * 6.0).exp());
+                self.lake.day = now + (to - now) * (1.0 - (-dt as f32 * 16.0).exp());
                 if self.finger.is_none() && (to - now).abs() < 0.002 {
                     self.sun_to = None;
                 }
@@ -344,7 +347,7 @@ impl Toy for JellyfishLake {
         let flicker = if self.reduce_motion {
             1.0
         } else {
-            1.0 - 0.06 * (self.flash_part as f32).powi(2)
+            1.0 - 0.08 * (self.flash_part as f32).powi(2)
         };
         let u = Uniform {
             screen: [w, h, ppp, self.t as f32],
@@ -394,8 +397,9 @@ impl Toy for JellyfishLake {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Golden jellyfish in Palau's Jellyfish Lake carry algae that need sunlight, so each day they follow the sun across the lake.",
+            "Golden jellyfish in Palau's Jellyfish Lake carry algae that need sunlight, so each day they follow the sun across.",
             "They turn back at the trees' shade, where anemones on the banks eat them.",
+            "Pale moon jellies just drift. Below, a pink layer of bacteria caps water with no oxygen.",
             "Drag the sun across. Shake for a cloud.",
         ]))
     }

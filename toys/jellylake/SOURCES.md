@@ -100,7 +100,7 @@ recorded, photographed or fetched. Quotes are from the pages as fetched on Novem
    along the disc's turn, heads to the rim, twelve drawings round each of four rings. Each drawing is
    traced anew, so the line wavers from drawing to drawing as it would by hand.
 3. **Colouring** (`disc.rs`, `colour`): a transparent wash in each region (gold for the bell, amber
-   for the arms; pale blue-white and mauve for the moon jelly), laid a little off the line, uneven where
+   for the arms; pale blue-white for the moon jelly), laid a little off the line, uneven where
    the brush was loaded, pooled darker at its edges.
 4. **The lantern** (`lantern.wgsl`): every glass in the gate multiplies the limelight: the fixed slide of
    the lake (`slides.rs`, its water brushed in horizontal strokes, the banks, anemones, mangroves, the
@@ -109,9 +109,10 @@ recorded, photographed or fetched. Quotes are from the pages as fetched on Novem
    hot in the middle, its edge soft and coloured, the room dark around it.
 5. **The shutter**: the picture changes only when a slot passes the gate, 12.5 times a second from a hand
    crank that never turns quite steadily; each medusa shows its ring's drawing for that flash, and the
-   light dims a little as each slot closes (6%, and not at all with Reduce Motion: a full-field flicker
+   light dims a little as each slot closes (8%, and not at all with Reduce Motion: a full-field flicker
    at that rate is a photosensitivity risk). The slit's squash is the reason the figures are drawn
-   stretched: the projector samples the disc's glass where the tracer drew them and undoes it.
+   stretched: the projector samples the disc's glass where the tracer drew them and undoes it. On a disc
+   figures never overlap, so where two meet in the picture only the nearer one's paint is in the beam.
 
 **Invented, said plainly:** the stretch (1.4: the true ratio isn't given in the sources), the lake's
 slides (Muybridge's discs had no backgrounds; a lanternist's slides behind them are this toy's

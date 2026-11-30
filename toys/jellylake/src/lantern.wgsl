@@ -34,7 +34,7 @@ struct Full { @builtin(position) pos: vec4<f32> };
 fn lamp(p: vec2<f32>) -> vec3<f32> {
   // the limelight's round field: warm, hottest in the middle, its edge soft and a little coloured
   let r = length(p - u.field.xy) / u.field.z;
-  let hot = 1.0 - 0.12 * r * r;
+  let hot = 1.06 - 0.34 * r * r;
   let edge = 1.0 - smoothstep(0.955, 1.0, r);
   let fringe = vec3<f32>(1.0, 0.92 + 0.08 * smoothstep(0.9, 0.99, r), 0.8 + 0.2 * (1.0 - smoothstep(0.93, 1.0, r)));
   let warm = vec3<f32>(1.0, 0.955, 0.86) * fringe;
@@ -115,7 +115,8 @@ struct Jelly {
   let q = vec2<f32>(fig.x, -fig.y) * scale_lean.x;
   let px = at + vec2<f32>(c * q.x - s * q.y, s * q.x + c * q.y);
   var o: Jelly;
-  o.pos = vec4<f32>(px.x / u.screen.x * 2.0 - 1.0, 1.0 - px.y / u.screen.y * 2.0, 0.0, 1.0);
+  // nearer figures first and in front (lib.rs sorts them): depth from the haze of distance
+  o.pos = vec4<f32>(px.x / u.screen.x * 2.0 - 1.0, 1.0 - px.y / u.screen.y * 2.0, 0.05 + ring_slot_haze.z, 1.0);
   o.fig = fig;
   o.ring = ring;
   o.slot = ring_slot_haze.y;
@@ -134,5 +135,9 @@ struct Jelly {
   let half = u.stretch.y * 0.5;
   let texel = vec2<f32>(half) + out * (rg.x + (j.fig.y - rg.w) * rg.y) + along * (j.fig.x * u.stretch.x * rg.y);
   let t = textureSample(disc, lin, texel / u.stretch.y).rgb;
+  // clear glass round the figure lets the figures behind show
+  if (min(t.r, min(t.g, t.b)) > 0.985) {
+    discard;
+  }
   return vec4<f32>(mix(t, vec3<f32>(1.0), j.haze), 1.0);
 }

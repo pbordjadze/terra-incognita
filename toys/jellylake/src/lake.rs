@@ -21,7 +21,7 @@ use crate::trace::hash;
 
 /// The water's surface and the chemocline, as fractions of the screen's height.
 pub const SURFACE: f32 = 0.13;
-pub const CHEMOCLINE: f32 = 0.78;
+pub const CHEMOCLINE: f32 = 0.9;
 /// The switches: [the sun compass, turning back from shade].
 pub const RULES: [&str; 2] = ["They swim toward the sun", "They turn back from shade"];
 
@@ -44,7 +44,7 @@ pub fn bank_fracs(v: f32) -> (f32, f32) {
 }
 
 /// How many medusae are drawn.
-pub const COUNT: usize = 460;
+pub const COUNT: usize = 260;
 /// The water's index of refraction.
 const WATER_N: f32 = 1.333;
 
@@ -133,22 +133,22 @@ impl Lake {
     /// A medusa: most are golden, some small, a few moon jellies; near ones few and large, far ones many.
     fn born(&mut self, _i: u32, anywhere: bool) -> Medusa {
         let r = self.rnd();
-        let ring = if r < 0.07 {
+        let ring = if r < 0.05 {
             2
-        } else if r < 0.35 {
+        } else if r < 0.42 {
             0
-        } else if r < 0.72 {
+        } else if r < 0.86 {
             1
         } else {
             3
         };
         // depth into the picture: a square law puts most of them far
-        let z = 1.0 + 3.0 * self.rnd().sqrt();
+        let z = 1.0 + 2.4 * self.rnd().powf(0.8);
         let size = match ring {
-            0 => 26.0 + 10.0 * self.rnd(),
-            1 => 15.0 + 6.0 * self.rnd(),
-            2 => 22.0 + 8.0 * self.rnd(),
-            _ => 8.0 + 4.0 * self.rnd(),
+            0 => 30.0 + 12.0 * self.rnd(),
+            1 => 19.0 + 7.0 * self.rnd(),
+            2 => 24.0 + 8.0 * self.rnd(),
+            _ => 12.0 + 4.0 * self.rnd(),
         };
         // this morning they are on their way east: most of them in the western half and the middle
         let x = if anywhere {
@@ -156,7 +156,7 @@ impl Lake {
         } else {
             self.w * (0.25 + 0.5 * self.rnd())
         };
-        let keep = 0.03 + 0.62 * self.rnd().powf(1.4);
+        let keep = 0.03 + 0.85 * self.rnd().powf(1.2);
         let y = self.h * (SURFACE + (CHEMOCLINE - SURFACE) * (keep + 0.05 * self.rnd()));
         Medusa {
             at: [x, y],
@@ -306,7 +306,7 @@ impl Lake {
         let thrust = 0.3 + 1.7 * (-((phase - 0.16) / 0.12).powi(2)).exp();
         let moon = ring.kind == Kind::Moon;
         let speed =
-            self.h * if moon { 0.008 } else { 0.026 } * thrust * (0.8 + 0.4 * hash(i as u32, 5));
+            self.h * if moon { 0.008 } else { 0.036 } * thrust * (0.8 + 0.4 * hash(i as u32, 5));
         let desired = self.desire(&mut m, i, dt, bearing, side, moon, ev);
         // turn toward it, as fast as a medusa turns
         let mut d = desired - m.heading;

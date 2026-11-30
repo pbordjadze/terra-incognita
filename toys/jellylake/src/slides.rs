@@ -42,13 +42,13 @@ fn water_colour(v: f32) -> [f32; 3] {
     let under = [0.3, 0.17, 0.27];
     let d = (v - SURFACE) / (CHEMOCLINE - SURFACE);
     let mut c = mix3(surface, mid, smooth(0.0, 0.45, d));
-    c = mix3(c, deep, smooth(0.45, 0.92, d));
+    c = mix3(c, deep, smooth(0.45, 0.96, d));
     c = mix3(
         c,
         pink,
-        smooth(0.88, 0.98, d) * (1.0 - smooth(1.02, 1.12, d)),
+        smooth(0.94, 0.99, d) * (1.0 - smooth(1.01, 1.06, d)),
     );
-    mix3(c, under, smooth(1.02, 1.18, d))
+    mix3(c, under, smooth(1.01, 1.1, d))
 }
 
 /// The fixed slide, `w` by `h` texels: a row at a time, so the painting can be split (`WaterPainting`).

@@ -1,6 +1,8 @@
 //! The projector on the GPU (`lantern.wgsl`): the painted slides, the glass disc and the lamp, in two
 //! passes: the fixed slide with its slips under the lamp, then the disc's figures laid over it,
-//! multiplied in, as one more glass in the beam.
+//! multiplied in, as one more glass in the beam. The figures are drawn nearest first over a depth buffer,
+//! so where two overlap only the nearer one's paint is in the beam: on a disc, figures never overlap,
+//! and stacked washes would muddy into clots.
 
 use bytemuck::{Pod, Zeroable};
 use toy_kit::gpu::textures::{Pixels, Texture};
@@ -32,6 +34,7 @@ pub struct Figure {
 }
 
 pub const MAX_FIGURES: usize = 1024;
+const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth16Unorm;
 
 pub struct Lantern {
     uniform: wgpu::Buffer,
@@ -45,6 +48,7 @@ pub struct Lantern {
     rays: Option<Texture>,
     grain: Texture,
     disc: Option<Texture>,
+    depth: Option<(u32, u32, wgpu::TextureView)>,
     pub count: u32,
 }
 
@@ -160,6 +164,7 @@ impl Lantern {
             rays: None,
             grain,
             disc: None,
+            depth: None,
             count: 0,
         }
     }
@@ -218,7 +223,30 @@ impl Lantern {
         self.count = n as u32;
     }
 
-    pub fn draw(&self, gpu: &Gpu, target: &wgpu::TextureView, mut u: Uniform) {
+    /// The depth buffer for a target `w` by `h`, made again when the size changes.
+    fn depth_for(&mut self, gpu: &Gpu, w: u32, h: u32) {
+        if matches!(&self.depth, Some((dw, dh, _)) if *dw == w && *dh == h) {
+            return;
+        }
+        let t = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("jellylake depth"),
+            size: wgpu::Extent3d {
+                width: w.max(1),
+                height: h.max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        self.depth = Some((w, h, t.create_view(&Default::default())));
+    }
+
+    pub fn draw(&mut self, gpu: &Gpu, target: &wgpu::TextureView, mut u: Uniform) {
+        self.depth_for(gpu, u.screen[0] as u32, u.screen[1] as u32);
         for (i, r) in RINGS.iter().enumerate() {
             u.rings[i] = [r.r_in, r.unit, r.half, r.y0];
             u.ring_y1[i] = r.y1;
@@ -226,39 +254,62 @@ impl Lantern {
         u.stretch = [STRETCH, SIZE as f32, SLOTS as f32, 0.0];
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
+        let Some(bind) = &self.bind else {
+            return;
+        };
         let mut enc = gpu.device.create_command_encoder(&Default::default());
+        let colour = |load| {
+            [Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })]
+        };
         {
+            // the fixed slide and its slips, under the lamp
+            let room = wgpu::Color {
+                r: 0.03,
+                g: 0.026,
+                b: 0.024,
+                a: 1.0,
+            };
             let mut p = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("jellylake"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.03,
-                            g: 0.026,
-                            b: 0.024,
-                            a: 1.0,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
+                label: Some("jellylake slides"),
+                color_attachments: &colour(wgpu::LoadOp::Clear(room)),
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            if let Some(bind) = &self.bind {
-                p.set_bind_group(0, bind, &[]);
-                p.set_pipeline(&self.slide_pipe);
-                p.draw(0..3, 0..1);
-                if self.count > 0 {
-                    p.set_pipeline(&self.jelly_pipe);
-                    p.set_vertex_buffer(0, self.figures.slice(..));
-                    p.draw(0..6, 0..self.count);
-                }
-            }
+            p.set_bind_group(0, bind, &[]);
+            p.set_pipeline(&self.slide_pipe);
+            p.draw(0..3, 0..1);
+        }
+        if let (true, Some((_, _, view))) = (self.count > 0, &self.depth) {
+            // the disc's figures, nearest first
+            let mut p = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("jellylake figures"),
+                color_attachments: &colour(wgpu::LoadOp::Load),
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            p.set_bind_group(0, bind, &[]);
+            p.set_pipeline(&self.jelly_pipe);
+            p.set_vertex_buffer(0, self.figures.slice(..));
+            p.draw(0..6, 0..self.count);
         }
         gpu.queue.submit([enc.finish()]);
     }
@@ -292,7 +343,13 @@ fn jelly_pipeline(
                 compilation_options: Default::default(),
             },
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: shader,

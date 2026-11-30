@@ -199,7 +199,7 @@ impl Voice {
                 self.tines.swap_remove(i);
             }
         }
-        let tau = (2.8 * (220.0 / hz).sqrt()).clamp(0.35, 3.2) * if hush { 0.06 } else { 1.0 };
+        let tau = (1.5 * (220.0 / hz).sqrt()).clamp(0.25, 1.6) * if hush { 0.06 } else { 1.0 };
         let mut t = Tine {
             tooth,
             hz,
@@ -277,7 +277,7 @@ impl Synth for Voice {
                 *k -= dt;
             }
             self.ticks.retain(|k| *k > 0.0);
-            let tick = svf(&mut self.tick_f, tick, f_tick, 0.25) * 0.5;
+            let tick = svf(&mut self.tick_f, tick, f_tick, 0.25) * 0.3;
             let whirr = svf(&mut self.whirr, noise, f_whirr, 0.7) * 0.05 * (self.crank / 12.0);
             let n2 = self.noise();
             let hiss = svf(&mut self.hiss, n2, f_hiss, 1.4) * 0.008;

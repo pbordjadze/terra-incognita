@@ -28,3 +28,37 @@ haze. The moon jellies have four crescent gonads in a band and a bundle of mouth
 water's wash is laid in slanting strokes that dry with tide-lines, the surface's ruled dashes are now a
 few brushed ripples. The opening swarm starts further west; the music box plays far fewer notes.
 The rules text is three short lines.
+
+## Round 2 · 2026-11-30 02:40 ET · build 8b902a49 · critic (via main)
+
+- **First:** an oval peephole with a sun at top right; the top half crowded with amber jellies, the big
+  ones plainly jellyfish, the many small faint ones brown leaves or little hands, overlaps smearing into
+  clots; a hard blue band of shade; pink and purple-black strata filling the bottom 40% with nothing in
+  them; moon jellies whose crescents read as closed eyes. Left alone, ten seconds barely change.
+- **Weakest:** the swarm is a heap of see-through stamped figures, not golden bells, and nothing seems to
+  happen until you touch it; the empty strata take the bottom of the screen.
+- **Change:** fewer, clearer, glowing golden bells that plainly pulse, filling the frame top to bottom,
+  the strata cut to a thin floor.
+- **Round 1:** the sun, the shade's swing, the banks fixed; the swarm's turn mostly; the pink band and
+  the moon jellies' faces not.
+- **Couldn't judge:** the sound by ear (some notes ring 2–4 s, longer than a pluck; the drag still dense);
+  whether the phases cycle cleanly; the drag's feel (the sun eases over seconds behind the finger).
+- **Style:** still not a zoopraxiscope: a digital illustration through a View-Master porthole; wants a
+  lantern's hot centre falling off to the rim, a disc's repeating cycle, hand colour over ink, stronger
+  flicker.
+- **Ship:** no.
+
+The no-context reader (picture only; the text shots were missing from the evidence) took it for a swarm
+in a pond, read the moon jellies as grey faces and the red-black bottom as unexplained.
+
+**Maker:** 260 medusae, not 460, larger and nearer, the smallest ring sized up so none reads as a leaf,
+spread through the whole water column and swimming faster (they cross a third of the lake in ten
+seconds untouched). The figures are drawn nearest first over a depth buffer, so where two overlap only
+the nearer one's paint is in the beam, as on a disc where figures never overlap: no more clots. The bell
+washes are deeper gold and the bell's contraction is larger. The chemocline is a thin pink floor at the
+bottom tenth. The moon jellies lose their gonads: side-on, any mark there read as a face. The lamp's
+centre is hotter, falling off to the rim; the shutter's dimming is 8% (still none with Reduce Motion).
+The sun keeps up with the finger. Comb notes ring about half as long, and a drag plays a shorter run.
+A rules line now names the moon jellies and the pink layer. Not done: the elongation is on the disc
+glass and undone in projection, as on Muybridge's discs, so it is not seen; the field stays the lamp's
+round field cut by the phone's sides.
