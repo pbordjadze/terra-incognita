@@ -115,7 +115,10 @@ How it is built here (src/glass.rs, src/stand.rs, src/cuts.rs, src/weather.rs):
   Under glass 2 lie the clouds, tracing paper riding up the face and lifted toward the camera as each comes
   over the top. Glass 3: the stream going over the lip in white gouache, drawn along where its water has
   just gone (so it bends back up in a gust and pours down in a lull); the water's lumps and drops, torn
-  scraps near the lip, flecks higher up; grass close to the lens, out of focus; the rain's streaks; and
+  scraps near the lip, flecks higher up; and, while the gust can turn it, the fall at the lip as one white
+  cut-out over the edge and a few metres down the face, curled out and back up and torn there into scraps
+  (drawn by hand for the sheet of water the parcels leave, not computed: the pages describe the stream
+  going over and being pushed back up, but none gives its shape); grass close to the lens, out of focus; the rain's streaks; and
   under them the spray, laid as torn tracing paper, more sheets where it is thicker and thickening only as
   it rises, and the valley's cloud in long torn sheets over the wall's foot. Glass 3's pieces cast soft
   shadows on what lies beneath, from the lamp above.
@@ -159,6 +162,9 @@ Links fetched on November 30, 2026 (all resolved), for `fn museum` once the kit 
   holder was not confirmed: Kultura.RF's page (https://www.culture.ru/movies/643/ezhik-v-tumane) did not
   answer from here (HTTP 503), and the YouTube uploads found (e.g. the channel "Мультики студии
   Союзмультфильм", https://www.youtube.com/watch?v=_Rugwd8ZNHY) do not show that they are the studio's own.
+  An academic page on the fog's making, if a non-encyclopedia host is preferred: Lécole Solnychkine,
+  « Voir le brouillard de l'intérieur », *Slovo* 48/49 (https://slovo.episciences.org/5232/pdf, fetched;
+  an Episciences journal).
 - **Sound** (if one is asked): https://en.wikipedia.org/wiki/ANS_synthesizer — Wikipedia (Wikimedia), *ANS
   synthesizer*: Evgeny Murzin, 1937–1957; "This yields a resolution of 1/72 octave (16.67 cents)"; the one
   surviving instrument is "now located in the Glinka State Central Museum of Musical Culture" in Moscow.

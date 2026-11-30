@@ -13,7 +13,7 @@ use crate::water::Water;
 /// A flow's thickness (m): air::face steps at the same height.
 const FLOW: f32 = 4.5;
 /// How far the wall goes down (m) and how far along to the right (m).
-const DOWN: f32 = 60.0;
+const DOWN: f32 = 15.0;
 const ALONG: f32 = 70.0;
 
 /// The eye's height (m, against the lip) and how far off the wall is seen aslant: lines along the wall meet
@@ -33,7 +33,7 @@ pub fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
     // the wall going away, in cards a little paler the further they are, in the wet air
     let cuts = [0.0, 3.0, 8.0, 16.0, 30.0, 70.0];
     // and, lower down, deeper in the valley's cloud: each card cut again across, paler the lower
-    let rows = [0.0, -12.0, -18.0, -24.0, -30.0, -38.0, -DOWN];
+    let rows = [0.0, -6.0, -9.0, -12.0, -DOWN];
     for i in 0..cuts.len() - 1 {
         let far = i as f32 / 4.0;
         let tone = [0.13 + 0.12 * far, 0.12 + 0.13 * far, 0.11 + 0.14 * far, 1.0];
@@ -85,7 +85,6 @@ pub fn scarp(c: &mut Cuts, v: &View, frame: u32, t: f32, gust: f32) {
     flows(c, v);
     threads(c, v, frame, t, gust);
     skyline(c, v, &top, t, gust);
-    stream(c, v, frame, t);
 }
 
 /// Each flow: the ledge on its top, the moss hanging under it, joints down its body.
@@ -257,30 +256,11 @@ fn skyline(c: &mut Cuts, v: &View, top: &[[f32; 2]], t: f32, gust: f32) {
     }
 }
 
-/// The stream reaching the lip: a white tongue in its notch, its glints moved along each drawing.
-fn stream(c: &mut Cuts, v: &View, frame: u32, t: f32) {
-    let water = Look::new([0.58, 0.63, 0.62, 0.95], 1.0 * v.k, CEL, 12.0);
-    let line: Vec<[f32; 2]> = (0..=10)
-        .map(|i| {
-            let x = 0.2 + 3.0 * i as f32 / 10.0;
-            v.at(2, [x, 0.12 - x * 0.05])
-        })
-        .collect();
-    let w: Vec<f32> = (0..=10).map(|i| (0.12 - 0.005 * i as f32) * v.s).collect();
-    c.strip(&line, &w, &water);
-    let glint = Look::new([0.97, 0.98, 0.96, 1.0], 0.8 * v.k, GOUACHE, 13.0);
-    for i in 0..4 {
-        let u = ((t * 0.8 + i as f32 * 0.25) % 1.0) * 3.0;
-        let x = 3.2 - u;
-        let p = add(v.at(2, [x, 0.18 - x * 0.05]), wobble(i, frame, 0.3 * v.k));
-        c.strip(&[p, [p[0] - 0.35 * v.s, p[1]]], &[0.04 * v.s], &glint);
-    }
-}
-
 /// The stream as it goes over: a tongue of white gouache from the channel out over the lip, along where the
 /// water just poured is now (its parcels' mean place by age), so it bends back up in a gust and falls in a lull,
 /// thick when a tap pours more, its edges torn anew each drawing.
-pub fn tongue(c: &mut Cuts, v: &View, water: &Water, frame: u32) {
+pub fn tongue(c: &mut Cuts, v: &View, water: &Water, gust: f32, frame: u32) {
+    hook(c, v, gust, frame);
     const BINS: usize = 9;
     const SPAN: f32 = 1.35;
     let mut sum = [[0.0f32; 3]; BINS];
@@ -293,8 +273,8 @@ pub fn tongue(c: &mut Cuts, v: &View, water: &Water, frame: u32) {
             s[2] += 1.0;
         }
     }
-    let mut line = vec![v.at(2, [0.9, 0.14]), v.at(2, [0.35, 0.12])];
-    let mut w = vec![0.12 * v.s, 0.16 * v.s];
+    let mut line = vec![v.at(2, [0.5, 0.08]), v.at(2, [0.1, 0.06])];
+    let mut w = vec![0.1 * v.s, 0.16 * v.s];
     for (i, s) in sum.iter().enumerate() {
         if s[2] < 4.0 {
             break;
@@ -323,12 +303,70 @@ pub fn tongue(c: &mut Cuts, v: &View, water: &Water, frame: u32) {
 /// A colour on the wall `y` m below the lip, seen through the valley's cloud: the lower, the nearer the cloud's
 /// grey, until near the bottom the rock is only a shade in it.
 fn haze(c: [f32; 4], y: f32) -> [f32; 4] {
-    const FOG: [f32; 3] = [0.5, 0.55, 0.55];
-    let m = 0.85 * crate::stand::smooth(9.0, 25.0, -y);
+    const FOG: [f32; 3] = [0.38, 0.42, 0.42];
+    let m = 0.97 * crate::stand::smooth(6.0, 15.0, -y);
     [
         c[0] + (FOG[0] - c[0]) * m,
         c[1] + (FOG[1] - c[1]) * m,
         c[2] + (FOG[2] - c[2]) * m,
         c[3],
     ]
+}
+
+/// The fall as one cut-out at the lip: the stream over the edge and a way down the face, pressed to the rock,
+/// then curled out and back up by the wind, where the pieces tear from it. The parcels (`tongue`, `flecks`)
+/// are where the water goes; this is the hand's single piece of white for the sheet of water they leave,
+/// longer in a lull, gone when the gust is too weak to turn it.
+fn hook(c: &mut Cuts, v: &View, gust: f32, frame: u32) {
+    let show = crate::stand::smooth(0.4, 0.7, gust);
+    if show <= 0.15 {
+        return;
+    }
+    let drop = 3.0 + 3.0 * (1.3 - gust).clamp(0.0, 1.0);
+    let r = 0.8;
+    let mut line = vec![v.at(2, [0.45, 0.07]), v.at(2, [0.05, 0.05])];
+    // down the face, a hand's width off it
+    for i in 1..=6 {
+        let y = -drop * i as f32 / 6.0;
+        line.push(v.at(2, [air::face(y) + 0.12 - 0.06 * i as f32, y]));
+    }
+    // round the bottom of the curl, outward from the face, and a little way back up
+    let b = v.world(*line.last().unwrap_or(&[0.0, 0.0]));
+    let ctr = [b[0] - r, b[1]];
+    for i in 1..=7 {
+        let phi = -std::f32::consts::PI * 0.8 * i as f32 / 7.0;
+        line.push(v.at(2, [ctr[0] + r * phi.cos(), ctr[1] + r * phi.sin()]));
+    }
+    // and from there it is torn: scraps of it thrown up toward the lip, where the parcels' pieces take over
+    let end = v.world(*line.last().unwrap_or(&[0.0, 0.0]));
+    let scrap = Look::new([0.9, 0.92, 0.91, 0.95 * show], 0.8 * v.k, GOUACHE, 25.0);
+    for j in 0..7 {
+        let u = (j as f32 + 0.5 * noise(j as f32, frame as f32 * 0.5)) / 7.0;
+        let p = [
+            end[0] - 0.3 * u + 0.5 * (noise(j as f32 * 3.1, frame as f32 * 0.5) - 0.5),
+            end[1] + (drop + 1.5) * u,
+        ];
+        let q = add(v.at(2, p), wobble(j as u32 + 60, frame, 0.5 * v.k));
+        let rr = (0.32 - 0.2 * u) * v.s * show;
+        let seed = (j * 13) as f32 + (frame / 2) as f32 * 0.37;
+        c.blob(q, &outline(q, rr, 1.3, 0.8, 0.75, seed, 11), &scrap);
+    }
+    let n = line.len();
+    let line: Vec<[f32; 2]> = line
+        .iter()
+        .enumerate()
+        .map(|(i, p)| add(*p, wobble(i as u32 * 3 + 40, frame, 0.5 * v.k)))
+        .collect();
+    let w: Vec<f32> = (0..n)
+        .map(|i| {
+            let u = i as f32 / (n - 1) as f32;
+            let torn = 0.8 + 0.4 * noise(i as f32 * 2.3, frame as f32 * 0.5);
+            (0.36 + 0.14 * u) * torn * show * v.s
+        })
+        .collect();
+    let white = Look::new([0.9, 0.92, 0.91, 0.97], 0.8 * v.k, GOUACHE, 23.0);
+    c.strip(&line, &w, &white);
+    let thin: Vec<f32> = w.iter().map(|x| x * 0.55).collect();
+    let core = Look::new([0.97, 0.98, 0.97, 1.0], 0.6 * v.k, CEL, 24.0);
+    c.strip(&line, &thin, &core);
 }

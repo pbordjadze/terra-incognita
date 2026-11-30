@@ -73,9 +73,11 @@ impl Sound {
             gliss_at: 0.0,
             gliss_to: 0.0,
             gliss_amp: 0.0,
+            gliss_env: 0.0,
             grains: Vec::with_capacity(MAX_GRAINS),
             cluster: [0.0; CLUSTER],
             cluster_amp: 0.0,
+            cluster_env: 0.0,
             cluster_root: 0.0,
             seed: 0x51c3_a7e1,
             gust: 0.0,
@@ -118,9 +120,12 @@ struct Ans {
     gliss_at: f32,
     gliss_to: f32,
     gliss_amp: f32,
+    /// what is sounding, following gliss_amp over a few milliseconds so that no onset clicks
+    gliss_env: f32,
     grains: Vec<Grain>,
     cluster: [f32; CLUSTER],
     cluster_amp: f32,
+    cluster_env: f32,
     cluster_root: f32,
     seed: u32,
     gust: f32,
@@ -190,8 +195,8 @@ impl Ans {
             // the vertical scratch: a cluster two octaves up from where the band sits
             self.cluster_amp = 1.0;
             self.cluster_root = step_of(120.0 + 60.0 * m.gust);
-            for c in self.cluster.iter_mut() {
-                *c = 0.0;
+            for i in 0..self.cluster.len() {
+                self.cluster[i] = self.rand();
             }
         }
         // a gust turning, or the reader's drag: a glissando from where the band is to where it is going
@@ -237,21 +242,25 @@ impl Ans {
     fn marks(&mut self, r: f32) -> (f32, f32) {
         let (mut l, mut rr) = (0.0f32, 0.0f32);
         // the glissando, stepping through the grid toward where it is going
-        if self.gliss_amp > 1e-4 {
+        // onsets ramp in over ~12 ms: a step in a sine's level is a click across the whole spectrum
+        let ramp = 1.0 - (-1.0 / (0.012 * r)).exp();
+        self.gliss_env += (self.gliss_amp - self.gliss_env) * ramp;
+        self.cluster_env += (self.cluster_amp - self.cluster_env) * ramp;
+        if self.gliss_env > 1e-4 {
             // it moves 60 grid steps a second but sounds only every twelfth (a whole tone): the line
             // drawn across the plate lands on the grid's rows, so it is heard as a stair, five treads a second
             let rate_steps = 60.0 / r;
             self.gliss_at += (self.gliss_to - self.gliss_at).clamp(-rate_steps, rate_steps);
             let n = (self.gliss_at / 12.0).round() * 12.0 + 12.0;
             self.gliss.phase = (self.gliss.phase + grid(n) / r).fract();
-            let v = self.sine(self.gliss.phase) * 0.09 * self.gliss_amp;
+            let v = self.sine(self.gliss.phase) * 0.09 * self.gliss_env;
             l += v;
             rr += v;
             self.gliss_amp *= 1.0 - 1.4 / r;
         }
         // the vertical scratch
-        if self.cluster_amp > 1e-4 {
-            let a = self.cluster_amp * 0.022;
+        if self.cluster_env > 1e-4 {
+            let a = self.cluster_env * 0.022;
             for i in 0..CLUSTER {
                 let n = self.cluster_root + (i * 3) as f32;
                 self.cluster[i] = (self.cluster[i] + grid(n) / r).fract();

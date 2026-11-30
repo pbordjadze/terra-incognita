@@ -153,7 +153,7 @@ fn ridges(c: &mut Cuts, v: &View) {
     let spur: Vec<[f32; 2]> = (0..=20)
         .map(|i| {
             let u = i as f32 / 20.0;
-            let x = (-0.1 + 0.42 * u) * v.w;
+            let x = (-0.1 + 0.62 * u) * v.w;
             let drop = (u * 1.4).min(1.0);
             let y = hz - 0.02 * v.h
                 + drop * drop * 0.14 * v.h
@@ -161,7 +161,7 @@ fn ridges(c: &mut Cuts, v: &View) {
             add([x, y], o)
         })
         .collect();
-    c.ribbon(&spur, [0.0, 0.6 * v.h], &grey, o);
+    c.ribbon(&spur, [0.0, 1.0 * v.h], &grey, o);
     // the plateau beyond the edge, and on it the thumb (Nanacha Angtha)
     let back: Vec<[f32; 2]> = (0..=12)
         .map(|i| {
@@ -172,7 +172,7 @@ fn ridges(c: &mut Cuts, v: &View) {
             )
         })
         .collect();
-    c.ribbon(&back, [0.0, 0.5 * v.h], &grey, o);
+    c.ribbon(&back, [0.0, 1.0 * v.h], &grey, o);
     let thumb = Look::new([0.45, 0.49, 0.49, 1.0], 1.5 * v.k, CARD, 4.0);
     let base = add([0.88 * v.w, hz - 0.016 * v.h], o);
     let tall = 0.055 * v.h;
@@ -365,7 +365,7 @@ pub fn lay(
     sky.mist(c, v, frame);
     paper[3] = a..mark(c);
     let a = mark(c);
-    crate::scarp::tongue(c, v, water, frame);
+    crate::scarp::tongue(c, v, water, gust, frame);
     flecks(c, v, water, frame);
     near(c, v, water, gust, frame, t);
     // the front glass's pieces cast their shadows down onto the glass beneath, from the lamp above
