@@ -31,7 +31,7 @@ fn icon(row: &Glass, path: &Path) {
     let mut pane = image::RgbImage::new(cw as u32, ch as u32);
     for y in 0..ch {
         for x in 0..cw {
-            let t = row.t[y * row.w + 2 * cw + x];
+            let t = row.t[y * row.w + 3 * cw + x];
             let px = [0, 1, 2]
                 .map(|k| (lanterns::glass::srgb((t[k] * lamp[k] * 1.2).min(1.0)) * 255.0) as u8);
             pane.put_pixel(x as u32, y as u32, image::Rgb(px));

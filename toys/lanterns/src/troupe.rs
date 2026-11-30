@@ -11,7 +11,7 @@
 
 use crate::rng::Rng;
 use crate::sky::{self, Lantern, Stage, HELD_Z, PACE};
-use crate::slides::{BODY_V, CELL, PANES, RING_V, YOURS};
+use crate::slides::{BODY_V, CELL, LIFT, PANES, RING_V, YOURS};
 use crate::valley::CROWD_V;
 
 /// Hand-held furo.
@@ -83,6 +83,8 @@ pub struct Troupe {
     rng: Rng,
     t: f32,
     gust: f32,
+    /// the cloth over the moon's lens (0 up .. 1 down)
+    pub moon_lid: f32,
 }
 
 /// Where a point of the sky stands on the screen (points) and how tall a lantern there is drawn (points).
@@ -189,7 +191,13 @@ impl Furo {
                 pan: pan_of(self.at[0], size),
             });
         } else if self.lid_to < 1.0 {
-            self.lid_to = cool * 0.85;
+            // and a guttering one's half under it: the flame low, the paper dim
+            let gutter = if l.stage == Stage::Free {
+                ((0.45 - l.flame()) / 0.45).clamp(0.0, 1.0) * 0.45
+            } else {
+                0.0
+            };
+            self.lid_to = (cool * 0.85).max(gutter);
         }
         // a hand waved across the lens: the flame's flicker, wild when the crown burns
         let n1 = (t * 11.0 + self.phase[0]).sin() * (t * 7.3 + self.phase[1]).sin();
@@ -228,22 +236,11 @@ impl Furo {
 /// The pane a lantern's state shows.
 fn pane_for(l: &Lantern) -> f32 {
     match l.stage {
-        Stage::Held { .. } => {
-            if l.fill < 0.8 {
-                0.0
-            } else {
-                1.0
-            }
-        }
-        Stage::Free => {
-            if l.flame() > 0.45 {
-                2.0
-            } else {
-                3.0
-            }
-        }
+        Stage::Held { .. } if l.pulling > 0.0 => 2.0,
+        Stage::Held { .. } if l.fill >= 0.8 => 1.0,
+        Stage::Held { .. } => 0.0,
+        Stage::Free | Stage::Gone => 3.0,
         Stage::Burning => 4.0,
-        Stage::Gone => 3.0,
     }
 }
 
@@ -285,6 +282,11 @@ fn aim(phase: [f32; 3], l: &Lantern, size: [f32; 2], t: f32) -> ([f32; 2], f32) 
                 c[1] -= pane_h * tug * 0.07 * (0.75 + 0.25 * (t * 9.0 + phase[0]).sin().signum());
             }
         }
+        // just let go, it keeps the lift it had pulling (that pane draws it higher), fading as it climbs clear
+        if l.stage == Stage::Free {
+            let clear = ((l.pos[2] - HELD_Z) / 0.8).clamp(0.0, 1.0);
+            c[1] -= pane_h * LIFT * (1.0 - clear);
+        }
         // the hand that holds the furo is never quite still
         let sway = pane_h * 0.006;
         c[0] += sway * ((t * 0.9 + phase[1]).sin() + 0.5 * (t * 2.3 + phase[2]).sin());
@@ -303,6 +305,7 @@ impl Troupe {
             rng: Rng::new(seed),
             t: 0.0,
             gust: 1.0,
+            moon_lid: 0.0,
         };
         for (i, f) in t.furo.iter_mut().enumerate() {
             f.idle = i as f32 * 2.6;
@@ -405,6 +408,29 @@ impl Troupe {
             self.step_one(i, dt);
         }
         self.make_room(dt);
+        self.moon_cloth(dt);
+    }
+
+    /// The moon's projectionist lowers the cloth part way while a near lantern crosses the moon, so the moon
+    /// doesn't show through the lantern's paper (the two lamps' light would add on the screen).
+    fn moon_cloth(&mut self, dt: f32) {
+        let (w, h) = (self.size_pt[0], self.size_pt[1]);
+        let (mx, my, mr) = (w * 0.27, h * 0.12, w * 0.13 * 0.8);
+        let aspect = CELL[0] as f32 / CELL[1] as f32;
+        let mut cover: f32 = 0.0;
+        for f in &self.furo {
+            if f.lantern.is_none() || f.lid > 0.9 {
+                continue;
+            }
+            // the lantern's body on the screen, as a box
+            let (hw, hh) = (f.size * 0.5 * aspect * 0.75, f.size * BODY_V * 0.5);
+            let cy = f.at[1] + f.size * (RING_V - 0.5) - hh;
+            let ox = ((mx + mr).min(f.at[0] + hw) - (mx - mr).max(f.at[0] - hw)).max(0.0);
+            let oy = ((my + mr).min(cy + hh) - (my - mr).max(cy - hh)).max(0.0);
+            cover = cover.max(ox * oy / (4.0 * mr * mr) * (1.0 - f.lid));
+        }
+        let want = (cover * 2.5).min(0.8);
+        self.moon_lid += (want - self.moon_lid) * (1.0 - (-dt / 0.3).exp());
     }
 
     /// While a finger holds a lantern, the crowd's held lanterns near it are carried aside, so the finger's is
@@ -465,24 +491,41 @@ impl Troupe {
     /// The crowd lights the next lantern for projectionist `i`: two held at most at once, and where there is room.
     fn crowd_lights(&mut self, i: usize) {
         let y = self.rng.range(FIELD[0], FIELD[1]);
-        let held: Vec<f32> = self
+        let near = |l: &&Lantern| match l.stage {
+            Stage::Held { .. } => true,
+            // one just let go is still low and near: a new one would rise through it
+            Stage::Free | Stage::Burning => l.pos[2] < 60.0,
+            Stage::Gone => false,
+        };
+        let held = self
             .furo
             .iter()
             .filter_map(|f| f.lantern.as_ref())
             .filter(|l| matches!(l.stage, Stage::Held { .. }))
+            .count();
+        let taken: Vec<f32> = self
+            .furo
+            .iter()
+            .filter_map(|f| f.lantern.as_ref())
+            .filter(near)
             .map(|l| l.pos[0].atan2(l.pos[1]))
             .collect();
-        if held.len() >= 2 {
+        if held >= 2 {
             self.furo[i].idle = 0.5;
             return;
         }
         let mut best = (0.0, f32::MIN);
         for _ in 0..8 {
             let b = self.rng.range(-0.5, 0.5);
-            let room = held.iter().map(|h| (h - b).abs()).fold(1.0, f32::min);
+            let room = taken.iter().map(|h| (h - b).abs()).fold(1.0, f32::min);
             if room > best.1 {
                 best = (b, room);
             }
+        }
+        if best.1 < 0.2 {
+            // no room yet: wait for the low ones to climb clear
+            self.furo[i].idle = 0.6;
+            return;
         }
         let x = best.0.tan() * y;
         self.light(i, x, y, None);

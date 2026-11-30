@@ -85,12 +85,14 @@ the lens); "約4センチ角の絵入りの薄いガラス"; "1枚の種板に�
 ## As built
 
 - **Five hand-held furo**, each with one lantern slide of five panes side by side (in the hands slack; in the
-  hands full; let go; guttering; the crown alight), pushed a pane at a time through the gate as the lantern's
+  hands full; pulling, lifted with the arms stretched after it; let go; the crown alight; a guttering one
+  dims under the cloth), pushed a pane at a time through the gate as the lantern's
   state changes (`troupe.rs`). A sixth slide, white paper with one big 福, is the lantern a finger holds,
   and the crowd's held lanterns step aside for it. The projectionist follows the lantern: walks the furo across, carries it nearer
   the screen as the lantern recedes, racks focus after (the figure goes soft while it changes size), never
   holds it quite still, waves a hand across the lens for the flame's flicker, and lowers the cloth over the
-  lens to put it out. Three furo **on stands**: the valley at Shifen, the moon, and a long slide of far
+  lens to put it out, and the moon's projectionist lowers the cloth part way while a near lantern crosses
+  the moon. Three furo **on stands**: the valley at Shifen, the moon, and a long slide of far
   lanterns pulled slowly up through its gate (its projectionist edges it along with the wind; at the strip's
   end the cloth comes down while it is pushed back).
 - **The slides are painted, not drawn** (`glass.rs`): each pane is kept as its transmission. Figures are dye

@@ -44,3 +44,25 @@ still air so it climbs straight up. A crowd lantern carried aside stays on scree
 lantern's crumple (it is the bag before it fills); "Show me" and the info card are the kit's; the pulling
 cue is motion and sound (a jerk off the hands, the clappers struck hard), which stills can't show.
 Conductor: continue (one round left).
+
+## Round 3 · 2026-11-30 03:20 ET · build 24b90256 · critic: fresh subagent (via the batch coordinator)
+First: the same warm night; the boxes are gone, every glow round, near lanterns lit paper on a dark ground,
+far ones small paper shapes; the 福 lantern takes over the street, slack to taut, let go, climbs; the sag
+reads; the rounds 1–2 fixes hold, and the switches show on film | Weakest: overlapping lanterns show through
+each other (3–6 s into the opening a crowd lantern rises through another; the moon ghosts through a lantern) |
+Change: a near lantern hides what is behind it, or, failing that, the crowd never sends two up through each
+other in the opening | Couldn't judge: the sound by ear (the hold is broad and loud in the spectrogram), the
+pull's jerk under a finger, feel and frame rate, "The paper lets the heat out" (no film) | Ship: yes
+No-context reader: reads it fully right; the lasting gap across three readers: nothing in a still says
+"now, it pulls"; and the switches shot showed a grid of small copies of the scene behind the sheet.
+Maker's answer: taken in part. The pull now shows in a still: a fifth pane on each slide, the lantern lifted
+in its pane with the arms stretched up after it and the flame tall, slid into the gate the moment it can lift
+itself (and kept as it leaves the hands, so it doesn't dip). It takes the guttering pane's place, so a slide
+still holds five pictures, as the sources say; a guttering lantern now dims under the cloth. The crowd
+waits to light a lantern until any low one near its bearing has climbed clear, and the moon's projectionist
+lowers the cloth part way while a near lantern crosses the moon. Declined: an opaque near lantern. On the
+screen two furo's light adds (the critic allows it is authentic); the show's answer is the performers'
+spacing and the cloth, not paint that blocks light that isn't there. The grid was a name clash (a shot called
+"sheet" beside the contact sheet, sheet.png, got the frame's text drawn over the contact sheet); the shot is
+renamed. Conductor: done after three rounds; the last verdict is ship. Open for the owner's look: the sound by
+ear, the pull under a finger, the frame rate on the phone.

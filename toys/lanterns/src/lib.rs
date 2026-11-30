@@ -87,7 +87,12 @@ impl Lanterns {
                 MOON_PX as f32 / sw,
                 MOON_PX as f32 / sh,
             ],
-            s: [0.0, 0.0, 0.85 * breath(1.0), 0.9],
+            s: [
+                0.0,
+                0.0,
+                0.85 * breath(1.0) * (1.0 - self.troupe.moon_lid),
+                0.9,
+            ],
             x: [1.0, 1.0, 0.004, 0.0],
             lamp: [LAMP[0], LAMP[1], LAMP[2], 0.0],
         };

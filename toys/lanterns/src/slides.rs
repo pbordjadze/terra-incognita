@@ -4,8 +4,8 @@
 //!
 //! 0. the lantern in the hands, still slack, its flame just caught;
 //! 1. the lantern in the hands, filled out and bright;
-//! 2. the lantern let go, full and bright;
-//! 3. the flame guttering, the paper darker and redder;
+//! 2. the lantern pulling at the hands: lifted, the arms stretched up after it, the flame tall;
+//! 3. the lantern let go, full and bright (guttering, it dims under the cloth);
 //! 4. the crown on fire.
 //!
 //! And for the furo on stands: the valley at Shifen (the hills, the old street on the railway, the crowd) and
@@ -32,6 +32,8 @@ pub const WASHI: usize = 512;
 
 /// Where the lantern's ring sits in its pane (0..1 down), so the troupe can hold it at the hands.
 pub const RING_V: f32 = 0.80;
+/// How far a pulling lantern rises in its pane against the hands, as a share of the pane's height.
+pub const LIFT: f32 = 0.06;
 /// The lantern's body from crown to ring, as a share of the pane's height.
 pub const BODY_V: f32 = RING_V - 0.085;
 
@@ -180,16 +182,17 @@ impl Shape {
 enum Pane {
     HeldSlack,
     HeldFull,
+    /// pulling at the hands: lifted in its pane, the arms stretched up after it
+    Pulling,
     Full,
-    Low,
     Burning,
 }
 
 const ORDER: [Pane; PANES] = [
     Pane::HeldSlack,
     Pane::HeldFull,
+    Pane::Pulling,
     Pane::Full,
-    Pane::Low,
     Pane::Burning,
 ];
 
@@ -197,7 +200,11 @@ const ORDER: [Pane; PANES] = [
 fn lantern(g: &mut Glass, s: usize, col: usize, pane: Pane) {
     let seed = (s * 31 + col) as u32 * 7717 + 3;
     let full = if pane == Pane::HeldSlack { 0.0 } else { 1.0 };
-    let shape = Shape::new(full, seed);
+    let mut shape = Shape::new(full, seed);
+    if pane == Pane::Pulling {
+        shape.top -= LIFT * CELL[1] as f32;
+        shape.ring -= LIFT * CELL[1] as f32;
+    }
     let ox = (col * CELL[0]) as f32;
     let outline: Vec<[f32; 2]> = shape
         .outline(seed)
@@ -209,14 +216,14 @@ fn lantern(g: &mut Glass, s: usize, col: usize, pane: Pane) {
     let (near, far) = PAPERS[s];
     let flame: f32 = match pane {
         Pane::HeldSlack => 0.45,
-        Pane::Low => 0.35,
         Pane::Burning => 1.3,
+        Pane::Pulling => 1.2,
         _ => 1.0,
     };
     let deep: f32 = match pane {
-        Pane::Low => 1.7,
         Pane::HeldSlack => 1.25,
         Pane::Burning => 0.7,
+        Pane::Pulling => 0.85,
         _ => 1.0,
     };
     let (top, ring) = (shape.top, shape.ring);
@@ -280,7 +287,7 @@ fn lantern(g: &mut Glass, s: usize, col: usize, pane: Pane) {
     if pane == Pane::Burning {
         crown_fire(g, &shape, ox, seed);
     }
-    if matches!(pane, Pane::HeldSlack | Pane::HeldFull) {
+    if matches!(pane, Pane::HeldSlack | Pane::HeldFull | Pane::Pulling) {
         hands(g, &shape, ox, seed);
     }
 }
@@ -383,8 +390,8 @@ fn ring_and_flame(g: &mut Glass, shape: &Shape, ox: f32, pane: Pane, flame: f32)
             })
             .collect();
         let t2 = tongue.clone();
-        let dye = if pane == Pane::Low { TAIDAI } else { KIHADA };
-        let dens = if pane == Pane::Low { 0.55 } else { 0.22 };
+        let dye = KIHADA;
+        let dens = 0.22;
         g.fill(
             &tongue,
             &move |p| poly_sdf(p, &t2),
