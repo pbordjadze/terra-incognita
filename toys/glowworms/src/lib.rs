@@ -522,7 +522,7 @@ impl Toy for Waitomo {
         Some(info::Rules::lines(&[
             "In the caves at Waitomo, glowworm larvae hang sticky threads from the ceiling and glow to lure midges up from the stream.",
             "A hungry larva glows brighter. A noise puts the lights near it out, and they relight one by one.",
-            "Tap the water for an oar, the air above it for a voice: either is a noise. Drag up from the water to raise midges, the pale specks. Shake to rock the boat.",
+            "Tap the water for an oar, the ceiling for a voice: either is a noise. Drag up from the water to raise midges, the pale specks. Shake to rock the boat.",
         ]))
     }
 

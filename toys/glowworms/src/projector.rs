@@ -35,7 +35,7 @@ const LENS_FOCUS: f32 = 6.0;
 /// The glowworms' light: blue-green, about 487 nm (linear RGB).
 pub const GLOW: [f32; 3] = [0.05, 0.62, 0.78];
 /// The rock's share of a spot's light caught round it, and how far round (m).
-const HALO: f32 = 0.9;
+const HALO: f32 = 0.2;
 /// How bright a spot is seen at a metre (its light, in the composite's units).
 const BRIGHT: f32 = 900.0;
 /// A larva's own spot at a metre: lower than BRIGHT, so that a hole half closed reads as half the light and the
@@ -98,16 +98,23 @@ pub fn cells() -> Vec<V3> {
     v
 }
 
-/// How thickly the larvae hang at `p`: in clumps, densest over the water, thinning toward the far end.
+/// How thickly the larvae hang at `p`.
+/// The colony follows the rock: thick along the cracks (two wandering families of them) and where the vault
+/// meets its walls, thin on the bulges between, none on the bare patches. So the lights draw the ceiling's
+/// shape, as a planetarium's outlines draw a constellation.
 fn density(p: V3, rng: &mut Rng) -> f32 {
-    let clump = ((p[0] * 1.3 + p[2] * 0.4).sin() * (p[2] * 0.9 - p[0] * 0.6).cos()
-        + (p[2] * 2.7 + p[1] * 1.7).sin() * 0.5)
-        * 0.5
-        + 0.5;
-    let over = 1.0 - (p[0].abs() / 6.0).min(1.0) * 0.5;
-    let far = 1.0 - 0.65 * ((p[2] - 12.0) / 16.0).clamp(0.0, 1.0);
+    let c1 = (p[0] * 1.05 + p[2] * 0.33 + (p[2] * 0.47).sin() * 1.6).sin();
+    let c2 = (p[2] * 0.82 - p[0] * 0.55 + (p[0] * 0.9 + 1.0).sin() * 1.2).sin();
+    let crack = (-(c1 / 0.22).powi(2))
+        .exp()
+        .max(0.8 * (-(c2 / 0.17).powi(2)).exp());
+    let (w, h) = cave::vault(p[2]);
+    let edge =
+        ((p[0].abs() / w - 0.55) / 0.3).clamp(0.0, 1.0) * (1.0 - (p[1] / h).clamp(0.0, 1.0) * 0.4);
+    let bare = (((p[0] * 0.7 + 3.0).sin() * (p[2] * 0.37 + 1.0).sin()) * 3.0 - 1.8).clamp(0.0, 1.0);
+    let far = 1.0 - 0.6 * ((p[2] - 12.0) / 16.0).clamp(0.0, 1.0);
     let near = ((p[2] + 3.0) / 3.0).clamp(0.0, 1.0);
-    (clump * clump * 1.4 + 0.1 * rng.unit()) * over * far * near
+    ((crack * 1.3 + edge * 0.9 + 0.04 * rng.unit()) * (1.0 - bare)).min(1.0) * far * near
 }
 
 pub struct Projector {
@@ -330,7 +337,8 @@ fn snares(colony: &Colony, cam: &Camera, water: &Water, t: f32, out: &mut Vec<Sp
         }
         let fade = 1.0 - (d / SNARES_NEAR).powi(2);
         let lit = l.glow * fade * BRIGHT * 0.03 / (d * d).max(0.5);
-        for k in l.first..l.first + l.count as u32 {
+        // four of its threads show: a curtain of a dozen under every light reads as rain
+        for k in l.first..l.first + (l.count as u32).min(4) {
             let th = &colony.threads[k as usize];
             let (a, b) = ends(l.p, th, t);
             strand(cam, (a, b), lit, th, d, out);
@@ -348,7 +356,7 @@ fn snares(colony: &Colony, cam: &Camera, water: &Water, t: f32, out: &mut Vec<Sp
 /// Where a thread hangs from and to now, swaying.
 fn ends(top: V3, th: &crate::colony::Thread, t: f32) -> (V3, V3) {
     let sway =
-        (t * 0.6 + th.phase).sin() * 0.05 * th.len + th.shake * (t * 29.0 + th.phase).sin() * 0.012;
+        (t * 0.6 + th.phase).sin() * 0.01 * th.len + th.shake * (t * 29.0 + th.phase).sin() * 0.012;
     let a = add(top, [th.off[0], -0.003, th.off[1]]);
     (a, add(a, [sway, -th.len, sway * 0.5]))
 }
@@ -388,15 +396,14 @@ fn strand(
     if let Some(s) = flat(mid, mul2(half, 0.6), across, e, 0.0) {
         out.push(s);
     }
-    // its droplets, brighter near the light
-    let beads = ((th.len / 0.03) as u32).clamp(2, 7);
+    // its droplets, gathered toward the bottom where the silk is fresh, each as faint as the next (a gradient
+    // down from the light would read as a comet's tail)
+    let beads = ((th.len / 0.04) as u32).clamp(2, 5);
     let id = (th.phase * 1000.0) as u32;
     for i in 0..beads {
-        let u = (i as f32 + 0.3 + 0.5 * hash(id, i)) / beads as f32;
-        let below = u * th.len;
-        let near = 1.0 / (1.0 + (below / 0.05).powi(2));
+        let u = 0.45 + 0.55 * (i as f32 + 0.3 + 0.5 * hash(id, i)) / beads as f32;
         let size = 0.6 + 0.9 * hash(i, id);
-        let e = mul(GLOW, lit * (0.04 + 0.96 * near) * size * 0.12);
+        let e = mul(GLOW, lit * size * 0.07);
         let c = [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u];
         let r = (0.0012 * size * cam.focal / d).max(0.0);
         if let Some(s) = flat(c, [r, 0.0], [0.0, r], [e[0], e[1] + 0.02 * lit, e[2]], 0.65) {
