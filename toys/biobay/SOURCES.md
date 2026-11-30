@@ -34,9 +34,8 @@ made by code (src/bay.rs, src/bay.wgsl, src/sound.rs).
   the rain's shower (a shake), the haze and the single cells' sparks.
 - **The look**: no longer Paint by Moonlight's night paper (the toy's first look, until November 30, 2026);
   now Oskar Fischinger's Lumigraph, below.
-- **The sound**: the water a finger stirs, small splashes for raindrops and darting fish, and the coquí
-  frogs (*Eleutherodactylus coqui*, Puerto Rico's own) calling "co-quí" from the mangroves, drawn as two
-  short tones rather than recorded.
+- **The sound**: no longer the place's water, splashes and coquí frogs (until November 30, 2026); now
+  Fischinger's Ornament Sound, at the end.
 
 ## The style: Oskar Fischinger's Lumigraph (Los Angeles, 1950)
 
@@ -70,3 +69,30 @@ quotes William Moritz.
 - Invented: everything the sources don't give, above all the four filters' colours, the layers' depths, the
   beams' slope, and how long a wheel takes to turn. No film of Oskar's own performances exists (CVM); the
   look was not matched to Elfriede Fischinger's later 16mm films, which were not seen.
+
+## The sound: Fischinger's Ornament Sound (Berlin, c. 1932)
+
+The Lumigraph made light only, to records ("Music from LP records was used, there is no keyboard", CVM,
+centerforvisualmusic.org/Fischinger/Lumigraph.htm), so the sound comes from Fischinger's own drawn sound,
+the closest thing in his work to the instrument's way of making a picture by hand.
+
+- His essay "Klingende Ornamente" (*Deutsche Allgemeine Zeitung*, 28 July 1932, as given by CVM,
+  centerforvisualmusic.org/Fischinger/SoundOrnaments.htm): "These ornaments are drawn music -- they are
+  sound"; "flat and shallow figures produce soft or distant-sounding tones, while moderate triangulation
+  give an ordinary volume"; "sharply-pointed shapes with deep troughs create the loudest volume"; "Shades of
+  grey can also play a significant role"; the artist would "utilize several 3mm soundtracks running
+  parallel to each other", "Each track would produce a different, well-defined sound".
+- How they were made: "Fischinger cut out templates for each design, then photographed them one frame at a
+  time", played back "at 24fps" (Light Cone, lightcone.org/en/film-499-ornament-sound); "The identical
+  patterns are generating both the picture and the soundtrack" (em-arts, em-arts.org/en/node/587).
+- Here (`src/sound.rs`): four parallel tracks, one for each quarter of the bay. Each track's ornament is a
+  cut template (a round lid, a triangle, a block, a tooth), the one its quarter's colour wheel has turned
+  to, crossed with the next while the wheel turns; it is drawn deep where that quarter's light is strong,
+  shallow where faint, and pointed by its brightest cell, after his rules; its repeat, so its pitch, is
+  where the light stands, higher up the screen higher. Every ornament is redrawn only once a frame, at
+  24 frames a second, and read through an optical slit with the grain's hiss (`toy_kit::voice::optical`).
+  A finger going in stamps a lid at once; a shower drop is a single frame's tooth; a fish's dart two frames
+  of block.
+- **Drawn, not sourced:** the four templates, the scale (a minor pentatonic over D3), how light becomes
+  depth, sharpness and pitch, the loudness of each. Fischinger's own templates were not seen, and the film
+  was not heard.

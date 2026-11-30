@@ -1,5 +1,10 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id.",
   "name": "The Delta",
-  "bundleIdentifier": "com.pbordjadze.toy.delta"
+  "bundleIdentifier": "com.pbordjadze.toy.delta",
+  "perf": {
+    "frame_ms": 90,
+    "spike_ms": 190,
+    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: 10.5 ms typical, 43 ms 1 in 100, 94 ms slowest, all CPU (its water). A ceiling against regressions, to be brought down: the web runs it two to three times slower."
+  }
 }
