@@ -47,7 +47,6 @@ impl People {
             (-1.05, 1.62, false),
             (0.15, 1.84, true),
             (0.78, 1.15, false),
-            (1.5, 1.7, false),
             (2.2, 1.66, true),
         ];
         let folk = spots
@@ -71,6 +70,8 @@ impl People {
     pub fn update(&mut self, stage: Stage, dt: f32) {
         let want = |p: &Person| match stage {
             Stage::Bulge { .. } if p.phone => Pose::Phone,
+            // (a boiling spring's spit of a few metres is not cheered)
+            Stage::Jet { v0, .. } if v0 < 12.0 => Pose::Rest,
             Stage::Jet { .. } if p.phone => Pose::Phone,
             Stage::Jet { .. } => Pose::Cheer,
             _ => Pose::Rest,

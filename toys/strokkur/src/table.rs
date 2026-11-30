@@ -120,6 +120,69 @@ fn pipeline(
         })
 }
 
+/// The pieces' two pipelines: the coloured and paraffin pieces, and the black card.
+fn piece_pipes(
+    gpu: &Gpu,
+    shader: &wgpu::ShaderModule,
+    piece_layout: &wgpu::BindGroupLayout,
+) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32x3, 4 => Float32x2, 5 => Float32];
+    let vlayout = wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<V>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &attrs,
+    };
+    // stacked pieces multiply what gets through; paraffin's milk adds up
+    let multiply = wgpu::BlendState {
+        color: wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::Src,
+            operation: wgpu::BlendOperation::Add,
+        },
+        alpha: wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        },
+    };
+    let piece_pipe = pipeline(
+        gpu,
+        "strokkur pieces",
+        shader,
+        piece_layout,
+        ("vs_piece", "fs_piece"),
+        &[Some(vlayout.clone())],
+        wgpu::ColorTargetState {
+            format: TAB,
+            blend: Some(multiply),
+            write_mask: wgpu::ColorWrites::ALL,
+        },
+    );
+    // card: its colour multiplies as any piece's; and what it covers loses its milk
+    let card = wgpu::BlendState {
+        color: multiply.color,
+        alpha: wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+            operation: wgpu::BlendOperation::Add,
+        },
+    };
+    let card_pipe = pipeline(
+        gpu,
+        "strokkur card",
+        shader,
+        piece_layout,
+        ("vs_piece", "fs_piece"),
+        &[Some(vlayout.clone())],
+        wgpu::ColorTargetState {
+            format: TAB,
+            blend: Some(card),
+            write_mask: wgpu::ColorWrites::ALL,
+        },
+    );
+    (piece_pipe, card_pipe)
+}
+
 impl Table {
     pub fn new(gpu: &Gpu) -> Table {
         let shader = gpu.shader("strokkur table", include_str!("table.wgsl"));
@@ -160,60 +223,7 @@ impl Table {
                 resource: ubuf.as_entire_binding(),
             }],
         });
-        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32x3, 4 => Float32x2, 5 => Float32];
-        let vlayout = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<V>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &attrs,
-        };
-        // stacked pieces multiply what gets through; paraffin's milk adds up
-        let multiply = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::Zero,
-                dst_factor: wgpu::BlendFactor::Src,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-        };
-        let piece_pipe = pipeline(
-            gpu,
-            "strokkur pieces",
-            &shader,
-            &piece_layout,
-            ("vs_piece", "fs_piece"),
-            &[Some(vlayout.clone())],
-            wgpu::ColorTargetState {
-                format: TAB,
-                blend: Some(multiply),
-                write_mask: wgpu::ColorWrites::ALL,
-            },
-        );
-        // card: its colour multiplies as any piece's; and what it covers loses its milk
-        let card = wgpu::BlendState {
-            color: multiply.color,
-            alpha: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::Zero,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            },
-        };
-        let card_pipe = pipeline(
-            gpu,
-            "strokkur card",
-            &shader,
-            &piece_layout,
-            ("vs_piece", "fs_piece"),
-            &[Some(vlayout.clone())],
-            wgpu::ColorTargetState {
-                format: TAB,
-                blend: Some(card),
-                write_mask: wgpu::ColorWrites::ALL,
-            },
-        );
+        let (piece_pipe, card_pipe) = piece_pipes(gpu, &shader, &piece_layout);
         let plain = |format| wgpu::ColorTargetState {
             format,
             blend: None,

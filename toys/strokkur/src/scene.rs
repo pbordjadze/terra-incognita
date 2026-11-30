@@ -178,58 +178,45 @@ fn hill(
 /// The pieces that never move. Cut once; laid on every frame.
 pub fn backdrop(cam: &Camera, ppp: f32) -> Cuts {
     let mut c = Cuts::default();
-    let (w, h) = (cam.size[0], cam.size[1]);
     let mut rng = Rng::new(1952);
-    let cy = cam.cy;
-    // the sky: amber at the horizon, then rose, violet and blue over it, each band reaching higher
-    band(&mut c, w, cy + 4.0, 0.0, &Mat::cello(AMBER), &mut rng, 1.0);
-    band(
-        &mut c,
-        w,
-        cy - 0.07 * h,
-        0.012 * h,
-        &Mat::cello(ROSE),
-        &mut rng,
-        2.0,
-    );
-    band(
-        &mut c,
-        w,
-        cy - 0.17 * h,
-        0.018 * h,
-        &Mat::cello(VIOLET),
-        &mut rng,
-        3.0,
-    );
-    band(
-        &mut c,
-        w,
-        cy - 0.3 * h,
-        0.02 * h,
-        &Mat::cello(BLUE),
-        &mut rng,
-        4.0,
-    );
-    band(
-        &mut c,
-        w,
-        cy - 0.44 * h,
-        0.025 * h,
-        &Mat::cello(BLUE),
-        &mut rng,
-        5.0,
-    );
-    band(
-        &mut c,
-        w,
-        cy - 0.53 * h,
-        0.02 * h,
-        &Mat::cello(VIOLET),
-        &mut rng,
-        6.0,
-    );
-    // a thin long cloud low over the hills, lit from beneath: paraffin with rose
-    let y = cy - 0.05 * h;
+    sky(&mut c, cam, &mut rng);
+    cloud(&mut c, cam, ppp);
+    hills(&mut c, cam, &mut rng);
+    field(&mut c, cam, &mut rng);
+    apron(&mut c, cam, &mut rng);
+    rope(&mut c, cam, ppp);
+    c
+}
+
+/// The sky: amber at the horizon, then rose, violet and blue over it, each band reaching higher.
+fn sky(c: &mut Cuts, cam: &Camera, rng: &mut Rng) {
+    let (w, h, cy) = (cam.size[0], cam.size[1], cam.cy);
+    band(c, w, cy + 4.0, 0.0, &Mat::cello(AMBER), rng, 1.0);
+    // (how far above the horizon, as a share of the glass; how ragged its edge; its colour)
+    let bands = [
+        (0.07, 0.012, ROSE),
+        (0.17, 0.018, VIOLET),
+        (0.3, 0.02, BLUE),
+        (0.44, 0.025, BLUE),
+        (0.53, 0.02, VIOLET),
+    ];
+    for (k, (up, rag, col)) in bands.into_iter().enumerate() {
+        band(
+            c,
+            w,
+            cy - up * h,
+            rag * h,
+            &Mat::cello(col),
+            rng,
+            2.0 + k as f32,
+        );
+    }
+}
+
+/// A thin long cloud low over the hills, lit from beneath: paraffin with rose.
+fn cloud(c: &mut Cuts, cam: &Camera, ppp: f32) {
+    let (w, h) = (cam.size[0], cam.size[1]);
+    let y = cam.cy - 0.05 * h;
     let line: Vec<[f32; 2]> = (0..9)
         .map(|k| {
             [
@@ -245,105 +232,68 @@ pub fn backdrop(cam: &Camera, ppp: f32) -> Cuts {
         })
         .collect();
     c.ribbon(&line, &half, &Mat::wax([0.98, 0.92, 0.92]), 7.0);
-    // Laugarfjall to the west, a lower ridge to the east, and far fells between
-    hill(
-        &mut c,
-        cam,
-        -0.1 * w,
-        0.62 * w,
-        0.075 * h,
-        0.35,
-        &Mat::cello(VIOLET),
-        &mut rng,
-        8.0,
-    );
-    hill(
-        &mut c,
-        cam,
-        -0.12 * w,
-        0.5 * w,
-        0.06 * h,
-        0.4,
-        &Mat::cello(OLIVE),
-        &mut rng,
-        9.0,
-    );
-    hill(
-        &mut c,
-        cam,
-        -0.12 * w,
-        0.42 * w,
-        0.05 * h,
-        0.42,
-        &Mat::cello(UMBER),
-        &mut rng,
-        10.0,
-    );
-    hill(
-        &mut c,
-        cam,
-        0.48 * w,
-        1.15 * w,
-        0.03 * h,
-        0.6,
-        &Mat::cello(OLIVE),
-        &mut rng,
-        11.0,
-    );
-    hill(
-        &mut c,
-        cam,
-        0.55 * w,
-        1.15 * w,
-        0.02 * h,
-        0.55,
-        &Mat::cello(UMBER),
-        &mut rng,
-        12.0,
-    );
-    // the field: ochre, browner toward us, rust where the springs' water runs
-    // (the sheets that would lie under the pool have it cut out of them, so its water is blue on bare light)
+}
+
+/// Laugarfjall to the west, a lower ridge to the east, and far fells between.
+fn hills(c: &mut Cuts, cam: &Camera, rng: &mut Rng) {
+    let (w, h) = (cam.size[0], cam.size[1]);
+    // (from, to, as shares of the glass's width; height as a share of its height; where the top is; colour)
+    let hills = [
+        (-0.1, 0.62, 0.075, 0.35, VIOLET),
+        (-0.12, 0.5, 0.06, 0.4, OLIVE),
+        (-0.12, 0.42, 0.05, 0.42, UMBER),
+        (0.48, 1.15, 0.03, 0.6, OLIVE),
+        (0.55, 1.15, 0.02, 0.55, UMBER),
+    ];
+    for (k, (a, b, tall, top, col)) in hills.into_iter().enumerate() {
+        hill(
+            c,
+            cam,
+            a * w,
+            b * w,
+            tall * h,
+            top,
+            &Mat::cello(col),
+            rng,
+            8.0 + k as f32,
+        );
+    }
+}
+
+/// The field: ochre, browner toward us, rust where the springs' water runs (the sheets that would lie under
+/// the pool have it cut out of them, so its water is blue on bare light).
+fn field(c: &mut Cuts, cam: &Camera, rng: &mut Rng) {
+    let (w, h, cy) = (cam.size[0], cam.size[1], cam.cy);
+    holed_strip(c, cam, cy + 2.0, 0.0, &Mat::cello(OCHRE), rng, 13.0);
     holed_strip(
-        &mut c,
-        cam,
-        cy + 2.0,
-        0.0,
-        &Mat::cello(OCHRE),
-        &mut rng,
-        13.0,
-    );
-    holed_strip(
-        &mut c,
+        c,
         cam,
         cy + 0.035 * h,
         0.006 * h,
         &Mat::cello(UMBER).paler(0.25),
-        &mut rng,
+        rng,
         14.0,
     );
     strip(
-        &mut c,
+        c,
         w,
         h,
         cy + 0.2 * h,
         0.01 * h,
         &Mat::cello(UMBER),
-        &mut rng,
+        rng,
         15.0,
     );
     strip(
-        &mut c,
+        c,
         w,
         h,
         cy + 0.33 * h,
         0.012 * h,
         &Mat::cello(VIOLET),
-        &mut rng,
+        rng,
         16.0,
     );
-    apron(&mut c, cam, &mut rng);
-    rope(&mut c, cam, ppp);
-    c
 }
 
 /// The sinter round the pool: grey-white paraffin, with rust runnels where the overflow goes.

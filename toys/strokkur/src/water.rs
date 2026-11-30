@@ -138,13 +138,12 @@ impl Water {
         }
     }
 
-    pub fn update(&mut self, g: &Geyser, wind: f32, dt: f32, steam: &mut Steam) {
-        self.landed.clear();
-        // the fountain: water thrown up from the pipe, the fastest at its core
-        self.jet = match g.stage {
+    /// The fountain: water thrown up from the pipe, the fastest at its core. How strong it is now (0..1).
+    fn spray(&mut self, g: &Geyser, wind: f32, dt: f32) -> f32 {
+        match g.stage {
             Stage::Jet { t, dur, v0 } => {
                 let k = (t / dur) as f32;
-                let rate = 240.0 * (1.0 - k * 0.6);
+                let rate = 100.0 * (1.0 - k * 0.6);
                 let n = (rate * dt + self.rng.f()) as usize;
                 for _ in 0..n {
                     let core = self.rng.f();
@@ -157,13 +156,18 @@ impl Water {
                         0.2,
                         a.sin() * 0.5 * self.rng.f(),
                     ];
-                    let s = self.rng.range(0.45, 1.1);
+                    let s = self.rng.range(0.3, 0.8);
                     self.drop(p, vel, s);
                 }
                 1.0
             }
             _ => (self.jet - dt * 1.5).max(0.0),
-        };
+        }
+    }
+
+    pub fn update(&mut self, g: &Geyser, wind: f32, dt: f32, steam: &mut Steam) {
+        self.landed.clear();
+        self.jet = self.spray(g, wind, dt);
         let mut top: f32 = 0.0;
         let mut i = 0;
         while i < self.drops.len() {
@@ -178,7 +182,10 @@ impl Water {
             for k in 0..3 {
                 d.p[k] += d.v[k] * dt;
             }
-            d.s += dt * 0.35;
+            // spray spreads as it flies (in warm air it would stay drops)
+            if g.rules.condense {
+                d.s += dt * 0.1;
+            }
             if d.v[1] > 0.0 {
                 top = top.max(d.p[1]);
             }
@@ -193,7 +200,7 @@ impl Water {
                 continue;
             }
             // at the top of its flight some of the water goes to steam and drifts
-            if apex && p[1] > 4.0 && self.rng.f() < 0.22 {
+            if apex && p[1] > 4.0 && self.rng.f() < 0.1 {
                 steam.puff_at(p, 1.6 + s * 1.5, 2.0);
             }
             i += 1;
@@ -295,6 +302,13 @@ impl Water {
             c.fan(
                 p,
                 &rim,
+                &Mat::cello([1.0, 0.9, 0.62]).paler(fade),
+                89.0,
+                0.0,
+            );
+            c.fan(
+                p,
+                &rim,
                 &Mat::wax([1.0, 0.99, 0.95]).paler(fade * 0.8),
                 90.0 + s.seed as f32 % 7.0,
                 0.0,
@@ -305,15 +319,15 @@ impl Water {
 
     fn heave(&self, c: &mut Cuts, cam: &Camera, g: &Geyser, frame: u32) {
         let (bh, white) = g.bulge_now();
-        // (drawn three times as high as measured, so a phone's glass shows it as plainly as the eye at the rope)
-        let h = (g.heave as f32).max(0.0) + bh as f32 * 3.0;
+        // (drawn 3.6 times as high as measured, so a phone's glass shows it as plainly as the eye at the rope)
+        let h = (g.heave as f32).max(0.0) + bh as f32 * 3.6;
         if h < 0.03 {
             return;
         }
         let s = cam.scale(0.2);
         let base = cam.at([0.0, 0.0, 0.2]);
         let mut rng = Rng::new(frame.wrapping_mul(31) + 9);
-        let wide = if bh > 0.0 { 1.5 } else { 1.1 };
+        let wide = if bh > 0.0 { 1.9 } else { 1.1 };
         // the dome: sheets of blue laid one over another from its foot, each lower than the last, so it is
         // deepest at its foot and palest at its crown; re-cut each frame as it grows. Paraffin over it as it
         // whitens, thicker as steam reaches its skin
@@ -337,7 +351,7 @@ impl Water {
                 wide * s * (1.0 - 0.06 * k * k),
                 h * s * (1.0 - 0.12 * k * k),
             );
-            c.fan(base, &rim, &Mat::cello([0.55, 0.74, 1.0]), 100.0 + k, 0.0);
+            c.fan(base, &rim, &Mat::cello([0.68, 0.87, 1.0]), 100.0 + k, 0.0);
         }
         if white > 0.0 {
             let rim = outline_at(&mut rng, wide * s * 1.02, h * s * 1.02);
@@ -386,23 +400,33 @@ impl Water {
             let half: Vec<[f32; 2]> = (0..=n)
                 .map(|k| {
                     let u = k as f32 / n as f32;
-                    let taper = if k == n { 0.15 } else { 1.0 };
+                    // the crown: the water breaks and falls away round the top
+                    let taper = match n - k {
+                        0 => 0.2,
+                        1 => 0.65,
+                        _ => 1.0,
+                    };
                     [width(u, &mut rng) * taper, width(u, &mut rng) * taper]
                 })
                 .collect();
-            // water lit through: paraffin; its body a sheet of the palest cyan; the side away from the low sun
-            // a sheet of violet
-            let veil = if condense { 1.0 } else { 0.55 };
-            c.ribbon(
-                &line,
-                &half,
-                &Mat::wax([0.99, 0.99, 1.0]).paler(1.0 - veil),
-                110.0 + frame as f32 % 13.0,
-            );
+            // the water first: a body of pale blue cellophane, a deeper core, the lamp through both; the side
+            // away from the low sun a sheet of violet, a streak of paraffin where the light catches the near
+            // side, and paraffin only over the top third, where the water breaks into spray and steam
+            c.ribbon(&line, &half, &Mat::cello([0.8, 0.93, 1.0]), 110.0);
             let core: Vec<[f32; 2]> = half.iter().map(|h| [h[0] * 0.45, h[1] * 0.45]).collect();
-            c.ribbon(&line, &core, &Mat::cello([0.92, 0.98, 1.0]), 111.0);
+            c.ribbon(&line, &core, &Mat::cello([0.76, 0.91, 1.0]), 111.0);
             let shade: Vec<[f32; 2]> = half.iter().map(|h| [-h[0] * 0.2, h[1] * 0.9]).collect();
-            c.ribbon(&line, &shade, &Mat::cello([0.9, 0.88, 1.0]), 112.0);
+            c.ribbon(&line, &shade, &Mat::cello([0.9, 0.86, 1.0]), 112.0);
+            let glint: Vec<[f32; 2]> = half.iter().map(|h| [h[0] * 0.75, -h[1] * 0.5]).collect();
+            c.ribbon(&line, &glint, &Mat::wax([1.0, 1.0, 1.0]).paler(0.35), 113.0);
+            let from = n * 2 / 3;
+            let veil = if condense { 0.0 } else { 0.6 };
+            c.ribbon(
+                &line[from..],
+                &half[from..],
+                &Mat::wax([0.99, 0.99, 1.0]).paler(veil),
+                114.0 + frame as f32 % 13.0,
+            );
         }
         for d in &self.drops {
             let p = cam.at(d.p);
@@ -415,10 +439,14 @@ impl Water {
             let ang = d.v[1].atan2(d.v[0]);
             let stretch = 1.0 + (d.v[1].abs() * 0.05).min(1.2);
             let rim = outline(p, 7, -ang, &mut r2, 1.0, |a| ell(r * stretch, r, a));
+            // a drop, thickening as it spreads into spray in cold air
+            // (a chip of paraffin tinted the palest cyan: cellophane drops by the hundred, stacked, would
+            // darken the column to slate; paraffin passes the lamp's light and glows)
+            let spray = ((d.s - 0.9) / 1.2).clamp(0.0, 1.0);
             c.fan(
                 p,
                 &rim,
-                &Mat::wax([0.99, 1.0, 1.0]),
+                &Mat::wax([1.0, 1.0, 1.0]).paler(0.5 - 0.3 * spray),
                 120.0 + (d.seed % 11) as f32,
                 0.0,
             );
@@ -429,11 +457,22 @@ impl Water {
             let x = f.from[0] + (land[0] - f.from[0]) * u;
             let arc = -cam.size[1] * 0.12 * 4.0 * u * (1.0 - u);
             let y = f.from[1] + (land[1] - f.from[1]) * u + arc;
-            let r = cam.size[0] * (0.014 - 0.007 * u);
+            let r = cam.size[0] * (0.05 - 0.02 * u);
             let mut r2 = Rng::new(17);
             let rim = outline([x, y], 6, u * 9.0, &mut r2, 1.0, |a| ell(r, r * 0.7, a));
-            c.fan([x, y], &rim, &Mat::cello([1.0, 0.93, 0.62]), 130.0, u * 9.0);
-            c.fan([x, y], &rim, &Mat::wax([1.0, 1.0, 0.95]), 131.0, u * 9.0);
+            // a chip of amber cellophane, doubled in its middle (paraffin over it would wash its colour out)
+            c.fan([x, y], &rim, &Mat::cello([1.0, 0.74, 0.3]), 130.0, u * 9.0);
+            let inner: Vec<[f32; 2]> = rim
+                .iter()
+                .map(|p| [x + (p[0] - x) * 0.55, y + (p[1] - y) * 0.55])
+                .collect();
+            c.fan(
+                [x, y],
+                &inner,
+                &Mat::cello([1.0, 0.8, 0.45]),
+                131.0,
+                u * 9.0,
+            );
         }
     }
 }

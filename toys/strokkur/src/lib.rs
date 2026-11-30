@@ -64,7 +64,6 @@ pub struct Strokkur {
     t: f64,
     sound: Sound,
     rain: f32,
-    rng: Rng,
 }
 
 impl Strokkur {
@@ -157,7 +156,6 @@ impl Toy for Strokkur {
             t: 0.0,
             sound: Sound::default(),
             rain: 0.0,
-            rng: Rng::new(11),
         };
         // the pool has been steaming a while before we come
         for _ in 0..150 {
@@ -213,8 +211,7 @@ impl Toy for Strokkur {
         for _ in 0..steps {
             self.geyser.step(sdt / steps as f64);
         }
-        for p in self.water.landed.clone() {
-            let _ = p;
+        for _ in 0..self.water.landed.len() {
             self.geyser.soap();
             self.sound.cue(Cue::Soap);
         }
@@ -254,7 +251,6 @@ impl Toy for Strokkur {
             };
             self.dirty = true;
         }
-        let _ = self.rng.f();
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

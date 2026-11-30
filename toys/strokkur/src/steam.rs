@@ -17,6 +17,8 @@ pub struct Puff {
     age: f32,
     life: f32,
     seed: u32,
+    /// how thin it is born (a fountain's steam is thin at once: the water shows through)
+    thin: f32,
 }
 
 pub struct Steam {
@@ -50,6 +52,11 @@ impl Steam {
 
     /// A puff of `r` m at `p`, rising at `up` m/s.
     pub fn puff_at(&mut self, p: [f32; 3], r: f32, up: f32) {
+        self.puff_thin(p, r, up, 0.0);
+    }
+
+    /// A puff born `thin` (0 dense .. 1 clear).
+    pub fn puff_thin(&mut self, p: [f32; 3], r: f32, up: f32, thin: f32) {
         if self.puffs.len() >= 110 {
             // the oldest goes: it had thinned to nothing anyway
             if let Some((i, _)) = self
@@ -71,18 +78,19 @@ impl Steam {
             age: 0.0,
             life,
             seed,
+            thin,
         });
     }
 
     /// The fountain's top giving off its steam, a big cloud that keeps rising on its own heat.
     pub fn plume(&mut self, top: f32, dt: f32) {
-        let n = (dt * 9.0 + self.rng.f()) as usize;
+        let n = (dt * 3.0 + self.rng.f()) as usize;
         for _ in 0..n {
             let y = top * self.rng.range(0.55, 1.0);
             let lean = self.wind * 0.012 * y * y / top.max(1.0);
             let p = [lean + self.rng.s() * 1.5, y, self.rng.s() * 1.0];
-            let (r, up) = (self.rng.range(1.8, 3.6), self.rng.range(1.2, 3.0));
-            self.puff_at(p, r, up);
+            let (r, up) = (self.rng.range(1.4, 2.8), self.rng.range(1.2, 3.0));
+            self.puff_thin(p, r, up, 0.35);
         }
     }
 
@@ -137,7 +145,7 @@ impl Steam {
                 continue;
             }
             let k = p.age / p.life;
-            let thin = (k * k * 0.9).min(0.92);
+            let thin = (p.thin + (1.0 - p.thin) * k * k * 0.9).min(0.94);
             let lobes = 3.0 + (p.seed % 4) as f32;
             let ph = rng.f() * 6.0;
             let n = 14 + (r / (5.0 * cam.size[0] / 1179.0)).min(22.0) as usize;

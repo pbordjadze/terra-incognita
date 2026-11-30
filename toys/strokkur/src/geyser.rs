@@ -99,17 +99,22 @@ pub struct Geyser {
 }
 
 impl Geyser {
-    /// Opens seconds before a fountain, so something is happening at once: the pipe one collapse short.
+    /// Opens on a fountain: the pool already lifting into its dome, the burst a little over half a second in,
+    /// and a second fountain after it (Strokkur often goes twice).
     pub fn new(seed: u32) -> Geyser {
         let mut g = Geyser {
             temp: [0.0; N],
             level: 0.0,
             heave: 0.0,
             heave_v: 0.0,
-            stage: Stage::Collapses,
+            stage: Stage::Bulge {
+                t: 0.5,
+                dur: 1.3,
+                top: 0.75,
+            },
             since: 0.0,
             next: 0.12,
-            more: 0,
+            more: 1,
             soap: 0.0,
             rules: Rules {
                 pressure: true,
@@ -125,12 +130,17 @@ impl Geyser {
             g.temp[i] =
                 g.boil(i) - 1.3 - 0.6 * (1.0 - (-d * d).exp()) - 1.2 * (-(i as f64) / 2.0).exp();
         }
+        g.events.push(Event::Bulge);
         g
     }
 
     /// The depth of cell `i`'s middle under the pool's surface (m).
     fn depth(&self, i: usize) -> f64 {
-        i as f64 + 0.5 + POOL + self.level.min(0.0) * 0.6
+        // soap froths the top of the pipe, and froth weighs far less than water: the column below is pressed
+        // as if up to 3 m of water were gone from over it
+        (i as f64 + 0.5 + POOL + self.level.min(0.0) * 0.6
+            - 3.0 * self.soap * (i as f64 / 3.0).min(1.0))
+        .max(0.3)
     }
 
     /// Where cell `i` boils (°C), by the rules as they are.
@@ -154,6 +164,16 @@ impl Geyser {
     /// superheat (the column can go a degree or more short of its boiling point), for a while.
     pub fn soap(&mut self) {
         self.soap = 1.0;
+        // the froth sets bubbles going: the trap's next one comes now
+        match self.stage {
+            Stage::Trap => {
+                self.stage = Stage::Collapses;
+                self.since = 0.0;
+                self.next = 0.4;
+            }
+            Stage::Collapses => self.next = self.next.min(0.4),
+            _ => {}
+        }
         self.events.push(Event::Soap);
         self.events.push(Event::Boil { strength: 0.5 });
     }
@@ -190,7 +210,7 @@ impl Geyser {
 
     pub fn step(&mut self, dt: f64) {
         self.since += dt;
-        self.soap = (self.soap - dt * 0.07).max(0.0);
+        self.soap = (self.soap - dt * 0.05).max(0.0);
         // the pool's level and the water over the pipe: a damped heave
         let a = -40.0 * self.heave - 4.5 * self.heave_v;
         self.heave_v += a * dt;
@@ -227,7 +247,7 @@ impl Geyser {
             self.kick(v);
             self.events.push(Event::Boil { strength: 0.2 });
         }
-        if self.since > 6.0 && self.more == 0 {
+        if self.since > 3.5 && self.more == 0 {
             self.stage = Stage::Trap;
             self.since = 0.0;
             self.next = 0.4;
@@ -250,7 +270,7 @@ impl Geyser {
             self.events.push(Event::Knock);
             self.kick(0.04);
         }
-        if self.since > 4.0 {
+        if self.since > 2.5 {
             self.stage = Stage::Collapses;
             self.since = 0.0;
             self.next = 0.6;
@@ -266,29 +286,29 @@ impl Geyser {
             self.next = if self.eruptions == 0 && self.since < 1.0 {
                 0.95
             } else {
-                1.9 + self.rng.f() as f64 * 1.2
+                1.1 + self.rng.f() as f64 * 0.8
             };
             let depth = 6.0 + self.rng.s() as f64 * 1.8;
             let strength = 0.6 + 0.4 * self.rng.f() as f64;
             for i in 0..N {
                 let d = (i as f64 + 0.5 - depth) / 3.2;
-                self.temp[i] += 1.15 * strength * (-d * d).exp();
+                self.temp[i] += 1.5 * strength * (-d * d).exp();
             }
             self.kick(1.7 * strength);
             self.events.push(Event::Collapse { depth, strength });
         }
         // soap lets the water boil short of its boiling point
-        let short = 0.1 + 1.6 * self.soap;
+        let short = 0.1 + 0.8 * self.soap;
         if self.margin() <= short {
             self.begin_bulge(1.0);
         }
     }
 
     fn begin_bulge(&mut self, scale: f64) {
-        let mut dur = (0.74 + self.rng.s() as f64 * 0.27).max(0.4);
+        let mut dur = (1.05 + self.rng.s() as f64 * 0.25).max(0.6);
         if self.eruptions == 0 {
             // the one it opens on is one of the slower ones, so it is seen
-            dur = 1.0;
+            dur = 1.3;
         }
         let top = (0.25 + 0.5 * self.rng.f() as f64) * scale.max(0.6);
         self.stage = Stage::Bulge { t: 0.0, dur, top };
@@ -307,7 +327,11 @@ impl Geyser {
             .map(|i| (self.temp[i] - surface).max(0.0))
             .sum::<f64>()
             / 16.0;
-        let height = (excess * 1.25 * (0.8 + top) + self.rng.s() as f64 * 6.0).clamp(5.0, 46.0);
+        let mut height = (excess * 1.25 * (0.8 + top) + self.rng.s() as f64 * 6.0).clamp(5.0, 46.0);
+        if self.eruptions == 0 {
+            // the one it opens on is a big one
+            height = height.max(32.0);
+        }
         let v0 = (2.0 * 9.81 * height).sqrt() * 1.08;
         self.stage = Stage::Jet {
             t: 0.0,
@@ -332,6 +356,10 @@ impl Geyser {
     fn jet(&mut self, t: f64, dur: f64, v0: f64) {
         if t < dur {
             self.stage = Stage::Jet { t, dur, v0 };
+            return;
+        }
+        if !self.rules.pressure {
+            self.stage = Stage::Simmer;
             return;
         }
         self.events.push(Event::Drain);
@@ -362,6 +390,16 @@ impl Geyser {
             let s = 0.3 + 0.7 * self.rng.f() as f64;
             self.kick(0.35 * s);
             self.events.push(Event::Boil { strength: s });
+            if s > 0.82 && self.rng.f() < 0.45 {
+                // a big bubble bursting at the top throws the water a few metres: a boiling spring's spit,
+                // never a fountain
+                let h = 1.5 + 2.5 * self.rng.f() as f64;
+                self.stage = Stage::Jet {
+                    t: 0.0,
+                    dur: 0.35 + 0.25 * self.rng.f() as f64,
+                    v0: (2.0 * 9.81 * h).sqrt(),
+                };
+            }
         }
     }
 
@@ -372,7 +410,7 @@ impl Geyser {
                 let k = (t / dur).clamp(0.0, 1.0);
                 // it rises faster and faster until it bursts (measured: faster than exponentially, mostly in its
                 // last quarter second; drawn gentler, so the dome is seen for more of its life)
-                (top * k.powf(1.5), ((k - 0.72) / 0.28).clamp(0.0, 1.0))
+                (top * k.powf(1.5), ((k - 0.8) / 0.2).clamp(0.0, 1.0))
             }
             _ => (0.0, 0.0),
         }
@@ -407,11 +445,42 @@ mod tests {
         assert!(bursts[0].0 < 2.5, "first fountain at {}", bursts[0].0);
         let n = bursts.len();
         assert!(
-            (5..16).contains(&n),
+            (8..28).contains(&n),
             "{n} fountains in 4 minutes: {bursts:?}"
         );
         let mean = bursts.iter().map(|b| b.1).sum::<f64>() / n as f64;
         assert!(mean > 12.0 && mean < 32.0, "mean height {mean}: {bursts:?}");
+    }
+
+    fn third_burst(soap_at: Option<f64>) -> f64 {
+        let mut g = Geyser::new(23);
+        let (mut t, mut n) = (0.0, 0);
+        let mut soaped = false;
+        while t < 120.0 {
+            if soap_at.is_some_and(|s| t >= s) && !soaped {
+                soaped = true;
+                g.soap();
+            }
+            g.step(1.0 / 60.0);
+            for e in g.events.drain(..) {
+                if matches!(e, Event::Burst { .. }) {
+                    n += 1;
+                    // the third: it opens on a double
+                    if n == 3 {
+                        return t;
+                    }
+                }
+            }
+            t += 1.0 / 60.0;
+        }
+        t
+    }
+
+    #[test]
+    fn soap_brings_it_on_sooner() {
+        let plain = third_burst(None);
+        let soaped = third_burst(Some(12.0));
+        assert!(soaped < plain - 4.0, "soaped {soaped} plain {plain}");
     }
 
     #[test]
