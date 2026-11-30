@@ -26,8 +26,9 @@ from the pages as fetched (November 2026); where only a search engine's summary 
 - **That night's storm** (scripted): the local storm's setup, 26 cm at its height, centred on 22:40 and
   about half an hour wide, laid over the fitted lagoon so the night's peak lands near the measured one
   (the toy's comes to about 182 cm). Invented in its shape; its height and time are the report's.
-- **The finger's sirocco** (modelled): a held finger adds up to 45 cm of setup, coming on over a quarter of
-  an hour of story time. The size is in keeping with the report's sirocco contributions; the curve is ours.
+- **The finger's sirocco** (modelled): a held finger adds up to 55 cm of setup (as the wind's strength to
+  the power 1.3), following the wind about eight minutes of story time behind, so a hold raises the Piazza
+  visibly within seconds. The size is in keeping with the report's sirocco contributions; the curve is ours.
 - **Levels** are centimetres on the Zero Mareografico di Punta della Salute (1897), as Venice reads its tide
   (Comune di Venezia, *Venezia: altimetria*, 2009).
 
@@ -67,13 +68,25 @@ from the pages as fetched (November 2026); where only a search engine's summary 
   search summary); the toy's, like its piano, is anachronistic to 1892 on purpose: it is the theatre's
   effects-man's siren.
 
+## The gauge in the foreground (invented)
+
+- A lamp-post's base of three steps of Istrian stone, 20 cm a step, stands near the viewer on the right, so
+  the water's height reads in one still: the steps go under one by one. The Piazza's lamps do stand on stone
+  bases; these steps, their heights and the post's place are ours.
+
+## The drains
+
+- Open (the default), the lagoon comes up through them as it rises and the Piazza drains back through them
+  as it falls. Shut (the switch), no water comes up through them, and once the lagoon is below the quay
+  (100 cm) the water on the stones is pumped out through them. The rates are invented.
+
 ## The gates (MOSE)
 
 - The barriers close the lagoon's three inlets when a tide of 110 cm or more is forecast (taken from the
-  batch's brief; no source fetched for this toy states the threshold). In November 2019 they did not yet run: the switch "Lagoon open to the sea" is on by
-  default, as it was that night. Off, the gates rise once the forecast reaches 110: the city's level then
-  follows only the closed lagoon (rising 2 cm an hour with rain and the rivers, invented), and the sirocco
-  piles up only a third of its setup inside.
+  batch's brief; no source fetched for this toy states the threshold). The switch is "The inlets hold the sea back", on by default: the
+  lagoon's narrow inlets slow the tide, so the city follows the sea an hour late and its peak is cut. Off,
+  the city follows the open sea within minutes (the lag falls to four), and the water climbs over the boards
+  within seconds. The lag of four minutes is invented.
 
 ## The Théâtre Optique (the style)
 
@@ -93,14 +106,18 @@ from the pages as fetched (November 2026); where only a search engine's summary 
   `tools/toys/acquaalta/slide.py` as a lantern glass: transparent glazes of Prussian blue, ultramarine,
   burnt sienna, gamboge and lake over clear glass, scraped clear for the moon and the lamps, outlined in
   ink; the shader throws it with its own lamp and the band's squares with another, the two lights adding
-  on the screen (so the décor shows faintly through the figures, as it would).
+  on the screen. Where the band holds a figure, the décor's light is dimmed under it (a convenience of
+  ours: in the hall the lights would simply add, and the décor would show through the figures).
 - **The motion**: the band was cranked by hand, Reynaud running it forward and back to repeat cycles; a
   show such as *Pauvre Pierrot* (some 500 pictures) lasted 12 to 15 minutes. No source fetched gives a
   rate of pictures a second; 12 a second is an assumption (half that with Reduce Motion). The drum's pass
   from one mirror to the next is a short cross-fade and a dip of the light; each square sits a hair off
   register (its perforations), and the lamps flicker.
 - **The water** is drawn in a cycle of six drawings, as a band repeated its drawings; its reflections are
-  the décor mirrored in horizontal strokes, its ripples ruled in ink or scraped clear.
+  the décor mirrored in horizontal strokes, its ripples ruled in ink or scraped clear. It is drawn at its
+  true surface, raised above the stones by its depth, so it climbs the boards' legs and the steps. A wader
+  is drawn only down to the waterline (below it the water is already painted), with a ring ruled in ink
+  where the legs cut it, and each figure's reflection hangs from the surface, never from below it.
 - **The hall**: the Musée Grévin, Paris, from 28 October 1892 to March 1900, more than 12,800 shows to more
   than 500,000 visitors (en.wikipedia).
 
@@ -117,17 +134,22 @@ from the pages as fetched (November 2026); where only a search engine's summary 
   small drums or other acoustic devices." Here: a drum stroke when a board is set down, a roll when the
   gates go up or the pigeons rise, and a water warbler (a bird whistle half full of water) while the drains
   boil; which effects, and when, are invented.
-- **The wind machine**: the theatre's aeoliphone, a slatted drum turned against canvas, cranked by the
-  finger: invented for the toy as a period stage effect (not attested for the Théâtre Optique).
+- **The wind machine**: the theatre's aeoliphone, a slatted wooden drum turned against a sheet of canvas,
+  cranked by the finger: eight slats a turn, each dragging the canvas in a stroke (a resonant band, the
+  canvas's note, rising with the speed), the axle knocking once a turn; it spins up at once and runs down
+  slowly. Invented for the toy as a period stage effect (not attested for the Théâtre Optique).
+- **The pianist under the storm**: the sirens stop him, unless a finger holds the sirocco, which brings him
+  back in at once on the melodrama's tremolo. Ours.
 - **The clicking**: the band's perforations over the drum's teeth, at the band's rate. Invented.
 - **The room**: a small hall's reverberation. Invented.
 
 ## Invented, in one list
 
-The lagoon's fit (gain, offset, lag) and the scripted storm's shape; the finger's setup; the Piazza's slope,
-camber and drains; when the boards are laid and that they float off; the people, their clothes and how many
-come at each level; the pigeons; the siren's pitches and its disc-siren voice; the score; the effects'
-cues; 12 pictures a second; every colour.
+The lagoon's fit (gain, offset, lag) and the scripted storm's shape; the open sea's four-minute lag; the
+finger's setup; the Piazza's slope, camber and drains, and the drains' pumping; the stone steps in the
+foreground; when the boards are laid and that they float off; the people, their clothes, their lanes and how
+many come at each level; the pigeons; the siren's pitches and its disc-siren voice; the score; the wind
+machine; the effects' cues; 12 pictures a second; the décor dimmed under the figures; every colour.
 
 ## The museum card (for `fn museum`, once the kit has it)
 
