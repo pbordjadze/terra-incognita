@@ -150,6 +150,12 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
   measured, what is drawn, the licence and the credit).
 - `ios/`: the one Swift shell for every toy (a CAMetalLayer, touches, haptics, the sound through
   AVAudioEngine in the ambient category, the state kept in the background) and `build.sh <toy>`.
+- `android/` and `terra-android/`: Terra on Android. `terra-android` is Terra's library on the one frame core
+  behind JNI calls (Vulkan, or OpenGL ES where a phone's Vulkan refuses; AAudio for the sound); `android/` is the
+  Kotlin frame around it in Compose and Material 3 (the wallpaper's colours where the phone gives them, a
+  standard bottom sheet that leaves the toy live, the system's predictive back as the way back, haptics in the
+  vibrator's composed primitives where it has them) and `build.sh` (the APK). `tools/toys/android_launch.sh`
+  opens it in an emulator.
 - `tools/toys/`: `assets.py` (a toy's data directory), `icon.py`, `film.sh` (a played film to MP4 and a
   contact sheet), `ci_plan.py` (what CI does for a push), `starter.rs.in` (the first toy file).
 - `.github/workflows/toys.yml`: CI (its header). `ci/sidestore_apps.json` lists every app the

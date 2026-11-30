@@ -12,11 +12,15 @@ pub use textures::Textures;
 pub use view::{View, ViewUniform, VIEW_WGSL};
 
 /// The device and its queue, shared by every pass.
+#[derive(Clone)]
 pub struct Gpu {
     pub device: Arc<wgpu::Device>,
     pub queue: Arc<wgpu::Queue>,
     /// The colour format drawn to (the surface's, or the offscreen target's).
     pub format: wgpu::TextureFormat,
+    /// How the surface's alpha composites: opaque where the surface offers it, else its first mode (an
+    /// Android surface often offers only `Inherit`).
+    pub alpha_mode: wgpu::CompositeAlphaMode,
     pub adapter_info: wgpu::AdapterInfo,
 }
 
@@ -81,26 +85,34 @@ impl Gpu {
         #[allow(clippy::arc_with_non_send_sync)] // (the same Arc on every target)
         let (device, queue) = (Arc::new(device), Arc::new(queue));
         crate::budget::start_report(device.clone());
-        let format = match surface {
-            Some(s) => {
-                let caps = s.get_capabilities(&adapter);
-                caps.formats
-                    .iter()
-                    .copied()
-                    .find(|f| {
-                        matches!(
-                            f,
-                            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm
-                        )
-                    })
-                    .unwrap_or(caps.formats[0])
-            }
+        let caps = surface.map(|s| s.get_capabilities(&adapter));
+        let alpha_mode = match &caps {
+            Some(c) if !c.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) => c
+                .alpha_modes
+                .first()
+                .copied()
+                .unwrap_or(wgpu::CompositeAlphaMode::Auto),
+            _ => wgpu::CompositeAlphaMode::Opaque,
+        };
+        let format = match caps {
+            Some(caps) => caps
+                .formats
+                .iter()
+                .copied()
+                .find(|f| {
+                    matches!(
+                        f,
+                        wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm
+                    )
+                })
+                .unwrap_or(caps.formats[0]),
             None => wgpu::TextureFormat::Rgba8Unorm,
         };
         Ok(Gpu {
             device,
             queue,
             format,
+            alpha_mode,
             adapter_info,
         })
     }

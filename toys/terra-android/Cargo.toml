@@ -1,0 +1,21 @@
+[package]
+name = "terra-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Terra on Android: the same library as the iPhone's, on the one frame core, behind JNI calls for the Kotlin frame (toys/android)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Android's alone: on any other target this crate is empty
+[target.'cfg(target_os = "android")'.dependencies]
+terra = { path = "../terra" }
+toy-kit = { workspace = true, features = ["hosted"] }
+wgpu = { workspace = true, features = ["vulkan", "gles"] }
+jni = "0.21"
+ndk = { version = "0.9", features = ["audio", "api-level-26"] }
+
+[lints]
+workspace = true

@@ -70,10 +70,10 @@ an IBM System/360 and its 2250 display.
 - So each lizard is a dot of light on black (`hill.wgsl`), and each throat's colour is its own pass:
   orange, blue and yellow dots are printed separately, each pass a little off the others, differently
   every frame; 24 frames a second. While the hillside is small on the screen, each frame has two
-  exposures: the still lattice of every rock, faint, and over it the monitor's sparse bright dots, one
+  exposures: the still lattice of every rock, faint, and over it the monitor's bright dots, packed close, one
   for each block of rocks, on orbits in harmonic progression: ring n out from the screen's middle turns
   n times as fast as ring 1, and each colour at its own harmonic (orange 1, blue 2, yellow 3), so polar
-  figures form and come apart, and every 48 s every dot is home again. The shutter stays open a sixth of
+  figures form and come apart, and every 48 s every dot is home again. The shutter stays open a twelfth of
   a second, so a moving dot is filmed as its trace.
 
 **Drawn, not sourced:** that Permutations itself moved its dots this way (the sources above say it of
