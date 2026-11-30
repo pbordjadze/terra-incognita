@@ -5,6 +5,10 @@ style's sound was made: with the film's own sound technique where it had one, an
 instrument where the film was silent. The shared pieces are `toy_kit::voice` (`docs/kit.md`); each
 toy's SOURCES.md says what is attested and what is drawn.
 
+As specific and strange as the pictures: the machine's real limits and artefacts are kept, not smoothed
+away, and a touch is heard at once, so tapping a toy is playing its era's instrument. Every toy on the
+globe has one (`toys/README.md`; `tools/toys/voices_check.py` holds to it).
+
 ## The instruments
 
 ### Six-operator FM, 1983 (`toy_kit::voice::fm`)
@@ -56,3 +60,4 @@ sample-and-hold of uniform noise).
 | The Delta | Sandin, the Image Processor (1973) | performed live beside a synthesizer (Snyder; EMU in 1976) | a Moog-style modular patch, on `voice::analog` |
 | Shimmering | Cuba, Calculated Movements (1985) | two electronic scores for odd and even episodes (Simon, Wetherwax, Harris), instruments unknown | its year's two means in turn, FM and modular, on `voice::fm` and `voice::analog` |
 | Red Crabs | none | | the place's own sounds, drawn from the walk |
+| Elkmont | McLaren, Blinkity Blank (1955) | Blackburn's jazz and (Wikipedia) McLaren's scratched track | McLaren's drawn and scratched marks, on `voice::optical` |
