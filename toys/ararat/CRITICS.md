@@ -31,3 +31,29 @@ Maker's answer: taken, all of it.
   arcaded tuff walls, and the city of tuff arcades and plane trees beyond.
 - The rules sheet is drawn by each platform's own frame, not by the check: its absence from rules.png is
   expected (`tools/kit/shell_text.py` draws it).
+
+## Round 2 · 2026-11-30 ET · build after round 1's fixes
+First: the two peaks (correct sides from Yerevan), the Cascade, which finally says Yerevan, and the cap swelling.
+Motion is up from 3% to 5–10% of pixels.
+| Weakest: the lee clouds are still separate outlined stickers. After a drag they make a 4×3 lattice, like
+wallpaper, and nothing flows into anything.
+| Change: the plates should be one stacked, wave-locked body growing out of the cap, smooth lenses right in the
+lee that merge and split.
+| Also: the hard sky band cuts through the cap at peak height. The sun's double ring and the dark top band look
+like placeholders. The breath's swirl glyph is scaffolding, and the plates thicken too little.
+| Couldn't judge: the sound by ear (rest −17 dBFS, drag +4 dB, breath +2 dB), feel, frame rate, the sheet.
+| Ship: no.
+A no-context reader got it ("still lens clouds stacked where the ripples crest"). They were confused by
+"breathe moisture in", by "blows straight through" what, by "plates", and by which way a drag goes.
+
+Maker's answer: taken.
+- The day's air is now one moist band from 5 to 8.4 km with six thin moister layers in it. At a strong crest
+  the gaps condense too and the stack fuses into one body, and toward its edges it splits into plates. The
+  lines between plates are inked solid and the streamlines through them dashed.
+- The lee trains decay over 22 km, not 70, so the stack stands right behind Masis and the trains fade instead
+  of tiling the sky. The weakest wind is 9 m/s.
+- The sun and the top band are gone. The sky is one cobalt with turquoise only below 3.3 km, under the clouds.
+- A breath is now a small inked cloud of three puffs that swells and rides the wind into the stack. Breathing
+  adds twice as fast, and the duduk is louder.
+- Text: "Drag left for more wind, right for less. Hold in the sky to add moisture." "The cloud stays put
+  while the wind blows through it." Plainer switch labels.

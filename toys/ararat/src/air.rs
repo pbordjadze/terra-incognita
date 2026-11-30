@@ -36,7 +36,7 @@ const GAIN: f32 = 0.115;
 /// The trapped waves' top (km): their vertical shape is half a sine from the plain to here.
 const ZTOP: f32 = 13.5;
 /// How far downwind a lee train lasts (km, e-folding).
-const DECAY: f32 = 70.0;
+const DECAY: f32 = 22.0;
 /// Lift needed to condense (km): in the moistest air and the driest.
 const D_WET: f32 = 0.14;
 const D_DRY: f32 = 1.7;
@@ -44,7 +44,7 @@ const D_DRY: f32 = 1.7;
 const FORM_KM: f32 = 0.25;
 const EVAP_KM: f32 = 0.9;
 /// The wind's range (m/s).
-pub const U_MIN: f32 = 7.0;
+pub const U_MIN: f32 = 9.0;
 pub const U_MAX: f32 = 32.0;
 /// How long the waves take to settle to a new wind (s, a time constant).
 const SETTLE_S: f32 = 1.6;
@@ -53,26 +53,33 @@ const DRY_S: f32 = 30.0;
 
 /// The rules, as the sheet's switches.
 pub const RULES: [&str; 3] = [
-    "Stable air springs back into waves",
-    "Rising air cools into cloud",
-    "The air comes in moist and dry layers",
+    "Lifted air bounces back in waves",
+    "Rising air turns to cloud",
+    "Moist and dry layers of air",
 ];
 
 /// The day's moist layers: their height upwind (km), half-thickness (km) and how moist (0..1).
-const LAYERS: [(f32, f32, f32); 5] = [
+const LAYERS: [(f32, f32, f32); 7] = [
     (4.25, 0.34, 0.97),
-    (6.3, 0.42, 0.95),
-    (7.85, 0.4, 0.93),
-    (9.5, 0.34, 0.9),
-    (10.95, 0.3, 0.88),
+    (5.2, 0.17, 0.96),
+    (5.8, 0.17, 0.95),
+    (6.4, 0.17, 0.95),
+    (7.0, 0.17, 0.94),
+    (7.6, 0.17, 0.92),
+    (8.2, 0.16, 0.9),
 ];
+/// The moist band the plates stack in: between the plates' layers the air is nearly as moist, so at a
+/// strong crest the gaps condense too and the stack fuses into one body, and at its edges it splits.
+const STACK: (f32, f32, f32) = (5.0, 8.4, 0.74);
 /// The air between the layers (0..1 moist), and all of it when the layers are switched off.
 const Q_DRY: f32 = 0.08;
-const Q_EVEN: f32 = 0.66;
+const Q_EVEN: f32 = 0.58;
 
 /// The day's moist layers at height `z0` upwind (0..1).
 fn layers(z0: f32) -> f32 {
-    let mut q = Q_DRY;
+    let (lo, hi, m) = STACK;
+    let inside = ((z0 - lo) / 0.25).clamp(0.0, 1.0) * ((hi - z0) / 0.25).clamp(0.0, 1.0);
+    let mut q = Q_DRY.max(m * inside);
     for (zc, w, m) in LAYERS {
         let d = (z0 - zc) / w;
         q = q.max(m * (-d * d).exp());
@@ -157,6 +164,11 @@ impl Air {
         }
     }
 
+    /// Whether streamline `r` runs between two plates (the air there a little drier than above and below).
+    pub fn gap(&self, r: usize) -> bool {
+        r > 0 && r + 1 < self.q.len() && self.q[r] < self.q[r - 1] - 1e-4 && self.q[r] <= self.q[r + 1]
+    }
+
     /// The wavelength now (km).
     pub fn wavelength(&self) -> f32 {
         std::f32::consts::TAU / self.k.max(1e-3)
@@ -190,8 +202,8 @@ impl Air {
     /// Breathes moisture into the air at height `z0` upwind (km) for `dt` seconds.
     pub fn breathe(&mut self, z0: f32, dt: f32) {
         for r in 0..self.q.len() {
-            let d = (row_z0(r) - z0) / 0.26;
-            let add = 1.0 * dt * (-d * d).exp();
+            let d = (row_z0(r) - z0) / 0.3;
+            let add = 2.0 * dt * (-d * d).exp();
             // the air takes up less the nearer it is to saturated
             self.extra[r] += add * (1.0 - self.extra[r]);
         }

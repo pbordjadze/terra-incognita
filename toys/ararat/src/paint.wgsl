@@ -26,23 +26,10 @@ fn wash(px: vec2<f32>, k: f32) -> f32 {
 fn sky(px: vec2<f32>, z: f32, k: f32) -> vec3<f32> {
   let wob = (noise2(vec2<f32>(px.x / (90.0 * k), 0.5)) - 0.5) * 0.12;
   let zz = z + wob;
-  var c = vec3<f32>(0.11, 0.19, 0.53);
-  if (zz < 12.2) { c = vec3<f32>(0.15, 0.36, 0.72); }
-  if (zz < 4.4) { c = vec3<f32>(0.36, 0.67, 0.78); }
+  var c = vec3<f32>(0.15, 0.36, 0.72);
+  if (zz < 3.3) { c = vec3<f32>(0.36, 0.67, 0.78); }
   if (zz < 2.2) { c = vec3<f32>(0.97, 0.80, 0.62); }
   return c;
-}
-
-// The sun, low in the west: a flat disc and a ring drawn round it.
-fn sun(px: vec2<f32>, c: vec3<f32>, k: f32) -> vec3<f32> {
-  let o = vec2<f32>(u.size.x * 0.86, u.size.y * 0.115);
-  let r = u.size.x * 0.075;
-  let d = length(px - o);
-  var out = c;
-  if (abs(d - r * 1.45) < 1.4 * k) { out = vec3<f32>(0.99, 0.86, 0.45); }
-  if (d < r) { out = vec3<f32>(1.0, 0.88, 0.38); }
-  if (d < r * 0.62) { out = vec3<f32>(1.0, 0.95, 0.62); }
-  return out;
 }
 
 // Ararat: violet rock, the snow above about 3.9 km cut into gullies, the flanks away from the sun in shade.
@@ -176,7 +163,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let s = (u.p0.x - px.x) / u.p0.y;
   let z = ZB + (u.p0.w - px.y) / (u.p0.y * u.p0.z);
   let g = ground(s);
-  var c = sun(px, sky(px, z, k), k);
+  var c = sky(px, z, k);
   if (z < g && px.y < u.p0.w) { c = mountain(s, z, g, px, k); }
   if (px.y >= u.p0.w) { c = plain(px, k); }
   let town = city(px, k);

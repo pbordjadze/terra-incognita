@@ -3,7 +3,7 @@
 //! it in standing waves; where it rises past its dew point a lenticular cloud forms and stands still while
 //! the wind blows straight through it, made at its upwind edge and evaporated at its downwind one, and the
 //! moist layers of the air stack the crests into plates and Ararat's cap (`air.rs`). A finger drags the wind
-//! (the wavelength stretches, the plates slide downstream and restack) or holds to breathe moisture in
+//! (the wavelength stretches, the plates slide downstream and restack) or holds to add moisture
 //! (plates thicken, a stack forms).
 //!
 //! Drawn as Robert Sahakyants drew at Armenfilm (Yerevan, 1970s–80s): cel animation, every drawing made new
@@ -365,7 +365,7 @@ impl Toy for Ararat {
         };
         let lee = at("lee");
         Some(info::Demo::new(
-            "Clouds standing still in the wind. Drag, or hold.",
+            "Clouds that stand still in the wind. Drag, or hold.",
             vec![
                 info::Stroke::drag(0.4, 1.4, [lee[0] + 120.0, lee[1]], [lee[0] - 60.0, lee[1]]),
                 info::Stroke::hold(2.4, 1.6, at("high")),
@@ -384,10 +384,10 @@ impl Toy for Ararat {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Wind crossing Ararat is lifted, then bounces up and down behind it in waves that stand still.",
-            "Where the air rises enough it cools into cloud, and dries again as it sinks: the wind blows straight through.",
-            "Moist layers stack the clouds into plates.",
-            "Drag sideways to change the wind. Hold to breathe moisture in.",
+            "Wind crossing Ararat ripples up and down behind it in waves that stay in place.",
+            "Where a ripple lifts air enough, it cools into cloud and clears as it sinks: the cloud stays put while the wind blows through it.",
+            "Moist layers stack the clouds like plates.",
+            "Drag left for more wind, right for less. Hold in the sky to add moisture.",
         ]))
     }
 

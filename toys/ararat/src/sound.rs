@@ -168,7 +168,7 @@ impl Voice {
         let body = self.band(2, reed, self.pitch * 3.0, 0.9, rate);
         self.lp[5] += 0.12 * (reed - self.lp[5]);
         let breath = n * 0.05;
-        let duduk = (self.lp[5] * 0.55 + body * 0.35 + breath) * 0.32 * self.duduk;
+        let duduk = (self.lp[5] * 0.55 + body * 0.35 + breath) * 0.55 * self.duduk;
         let mid = dam + gust + air + swell + hiss;
         (mid + duduk * 0.9, mid * 0.92 + duduk)
     }

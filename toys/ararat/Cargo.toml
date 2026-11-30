@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Ararat (a working title): lenticular cap clouds standing over Ararat as seen from Yerevan; the wind blows through them; drag for wind, hold to breathe moisture in."
+description = "Ararat (a working title): lenticular cap clouds standing over Ararat as seen from Yerevan; the wind blows through them; drag for wind, hold to add moisture."
 
 [lib]
 crate-type = ["lib", "staticlib"]

@@ -33,7 +33,7 @@ pub struct View {
 
 impl View {
     pub fn new(w: f32, h: f32, ppp: f32) -> View {
-        let vex = 4.3;
+        let vex = 4.7;
         // as much of the plain as the width shows, but never so much that the sky's plates leave the top
         let spx = (w / 34.0).min(h * 0.74 / ((ZG_HI - 1.4 - air::ZB) * vex));
         View {
@@ -305,27 +305,31 @@ impl Cel {
         out.clear();
         let k = self.view.ppp;
         self.outlines(d, out);
-        // the streamlines inside the plates, dashed, the dashes riding the wind: the air seen passing
-        // through a cloud that stays where it is
-        for r in (2..air::rows()).step_by(5) {
+        // inside the plates: the lines between stacked plates, solid, and the streamlines through each plate,
+        // dashed, the dashes riding the wind: the air seen passing through a cloud that stays where it is
+        for r in 2..air::rows() - 1 {
+            let gap = air.gap(r);
+            if !gap && r % 6 != 0 {
+                continue;
+            }
             for c in 0..NX - 1 {
                 let i = r * NX + c;
                 let dash = ((self.ss[c] - self.travel) / 0.7 + r as f32 * 0.37).rem_euclid(1.0);
-                if dash < 0.55 && self.ls[i] > EDGE * 3.0 && self.ls[i + 1] > EDGE * 3.0 {
+                if (gap || dash < 0.55) && self.ls[i] > EDGE * 3.0 && self.ls[i + 1] > EDGE * 3.0 {
                     let a = self.view.px(self.ss[c], self.zs[i]);
                     let b = self.view.px(self.ss[c + 1], self.zs[i + 1]);
-                    let c4 = [INK[0], INK[1], INK[2], 0.45];
+                    let (w, al) = if gap { (0.85, 0.85) } else { (0.55, 0.4) };
                     out.push(Stroke {
                         a: boil(a, d, k),
                         b: boil(b, d, k),
-                        r: 0.55 * k,
-                        c: c4,
+                        r: w * k,
+                        c: [INK[0], INK[1], INK[2], al],
                     });
                 }
             }
         }
         self.streaks(air, d, out);
-        self.breaths(air, d, out);
+        self.breaths(d, out);
     }
 
     /// The plates' outlines: marching squares on the grid at the paint's edge.
@@ -403,33 +407,29 @@ impl Cel {
     }
 
     /// Each breath a curl that unwinds into a streak as the wind takes it: one shape flowing into another.
-    fn breaths(&self, air: &Air, d: i64, out: &mut Vec<Stroke>) {
+    fn breaths(&self, d: i64, out: &mut Vec<Stroke>) {
         let k = self.view.ppp;
+        // each breath a little cloud of three puffs, swelling, then thinning as the wind takes it: inked
+        // all round first, then painted, so puffs that touch share one outline
+        let mut discs = Vec::with_capacity(self.puffs.len() * 3);
         for p in &self.puffs {
-            let open = (p.age / 2.5).min(1.0);
-            let size = (6.0 + 10.0 * p.strength) * k;
-            let fade = 1.0 - (p.age / 4.0).min(1.0);
-            let mut last: Option<[f32; 2]> = None;
-            let z0 = p.z - air.lift(p.s, p.z) * air::DRAW_LIFT;
-            for n in 0..=22 {
-                let u = n as f32 / 22.0;
-                // a spiral, its turns pulled out along the streamline as it opens
-                let a = u * 9.0 * (1.0 - open * 0.8);
-                let rr = size * u * (1.0 - open * 0.5);
-                let s = p.s - open * u * 3.0;
-                let z = air.height(s, z0) * open + p.z * (1.0 - open);
-                let c = self.view.px(s, z);
-                let q = boil([c[0] + a.cos() * rr, c[1] + a.sin() * rr * 0.7], d, k);
-                if let Some(l) = last {
-                    out.push(Stroke {
-                        a: l,
-                        b: q,
-                        r: 0.9 * k,
-                        c: [STREAK[0], STREAK[1], STREAK[2], 0.95 * fade],
-                    });
-                }
-                last = Some(q);
+            let grow = (p.age / 0.35).min(1.0);
+            let thin = 1.0 - ((p.age - 1.2) / 2.8).clamp(0.0, 1.0);
+            let r = (5.0 + 7.0 * p.strength) * k * grow * thin;
+            if r < 0.8 * k {
+                continue;
             }
+            let c = self.view.px(p.s, p.z);
+            for (j, o) in [[-0.9f32, 0.25f32], [0.0, -0.35], [0.85, 0.2]].iter().enumerate() {
+                let q = boil([c[0] + o[0] * r, c[1] + o[1] * r], d, k);
+                discs.push((q, r * (0.8 + 0.15 * j as f32)));
+            }
+        }
+        for (q, r) in &discs {
+            out.push(Stroke { a: *q, b: *q, r: r + 1.3 * k, c: INK });
+        }
+        for (q, r) in &discs {
+            out.push(Stroke { a: *q, b: *q, r: *r, c: [1.0, 0.97, 0.9, 1.0] });
         }
     }
 }
