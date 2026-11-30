@@ -66,6 +66,9 @@ enum Warm {
     /// The figures cut, one a slice (the three castes, then the fly), in this order: the atlas packs them so.
     Figures(u8),
     Set,
+    /// The sapling's leaves cut, then the colony laid out: a slice each.
+    Plant,
+    Seed,
     Ahead(f32),
     Done,
 }
@@ -316,11 +319,17 @@ impl Toy for Leafcutters {
             Warm::Set => {
                 if self.cutter.slice(&mut self.atlas, 1) {
                     self.props = std::mem::take(&mut self.cutter.props);
-                    self.leaves.plant(&mut self.atlas, self.world.stem);
-                    self.colony
-                        .seed(&self.world, &mut self.leaves, &mut self.atlas);
-                    self.warm = Warm::Ahead(0.0);
+                    self.warm = Warm::Plant;
                 }
+            }
+            Warm::Plant => {
+                self.leaves.plant(&mut self.atlas, self.world.stem);
+                self.warm = Warm::Seed;
+            }
+            Warm::Seed => {
+                self.colony
+                    .seed(&self.world, &mut self.leaves, &mut self.atlas);
+                self.warm = Warm::Ahead(0.0);
             }
             Warm::Ahead(done) => {
                 let mut t = done;

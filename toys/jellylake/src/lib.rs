@@ -12,6 +12,7 @@
 pub mod disc;
 pub mod lake;
 pub mod lantern;
+pub mod mips;
 pub mod slides;
 pub mod sound;
 pub mod trace;
@@ -37,6 +38,8 @@ pub struct JellyfishLake {
     lantern: Lantern,
     sound: Sound,
     disc: Option<disc::Painting>,
+    /// The painted disc on its way to the GPU, a mip band a slice.
+    disc_up: Option<mips::Mipping>,
     water: Option<slides::WaterPainting>,
     rays_done: bool,
     ahead_done: bool,
@@ -173,6 +176,7 @@ impl Toy for JellyfishLake {
             lantern: Lantern::new(&ctx.gpu),
             sound: Sound::default(),
             disc: Some(disc::Painting::default()),
+            disc_up: None,
             water: Some(slides::WaterPainting::new(size_pt[1] / size_pt[0])),
             rays_done: false,
             ahead_done: false,
@@ -209,8 +213,20 @@ impl Toy for JellyfishLake {
         if let Some(d) = self.disc.as_mut() {
             if d.step() {
                 let d = self.disc.take().expect("the disc");
-                let t = picture(&ctx.gpu, "jellylake disc", d.glass.w, d.glass.h, d.rgba);
+                self.disc_up = Some(mips::Mipping::new(
+                    &ctx.gpu,
+                    "jellylake disc",
+                    d.glass.w,
+                    d.glass.h,
+                    d.rgba,
+                ));
+            }
+            return false;
+        }
+        if let Some(up) = self.disc_up.as_mut() {
+            if let Some(t) = up.step(&ctx.gpu) {
                 self.lantern.set_disc(&ctx.gpu, t);
+                self.disc_up = None;
             }
             return false;
         }
