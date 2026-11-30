@@ -128,15 +128,19 @@ mod tests {
             let b = bands(k);
             for c in 0..5 {
                 let (x, y) = (b[c], b[c + 1]);
-                let touch = (x.inner - y.outer)
-                    .abs()
-                    .min((x.outer - y.inner).abs());
+                let touch = (x.inner - y.outer).abs().min((x.outer - y.inner).abs());
                 assert!(touch < 1e-3, "bow {k} band {c} gap {touch}");
             }
         }
         let first = bands(1);
-        assert!(first[0].outer > first[5].outer, "red outside on the first bow");
+        assert!(
+            first[0].outer > first[5].outer,
+            "red outside on the first bow"
+        );
         let second = bands(2);
-        assert!(second[0].outer < second[5].outer, "red inside on the second bow");
+        assert!(
+            second[0].outer < second[5].outer,
+            "red inside on the second bow"
+        );
     }
 }

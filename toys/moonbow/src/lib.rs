@@ -61,7 +61,7 @@ pub struct Moonbow {
 impl Moonbow {
     /// The frame's height over its width.
     fn aspect(&self) -> f32 {
-        (self.size_pt[1] / self.size_pt[0].max(1.0)) as f32
+        ((self.size_pt[1] / self.size_pt[0].max(1.0)) as f32).clamp(0.25, 4.0)
     }
     fn horizon(&self) -> f32 {
         0.55 * self.aspect()
@@ -106,7 +106,11 @@ impl Moonbow {
             a: [
                 size[0] as f32,
                 size[1] as f32,
-                if still { 0.0 } else { (drawing % 100_000) as f32 },
+                if still {
+                    0.0
+                } else {
+                    (drawing % 100_000) as f32
+                },
                 (drawing as f64 / HZ % 10_000.0) as f32,
             ],
             stage: [self.aspect(), self.horizon(), VANISH, self.exposure.origin],

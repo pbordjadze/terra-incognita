@@ -139,7 +139,12 @@ impl Key {
         self.age += 1.0 / rate;
         let damper = if pedal { 0 } else { 1 };
         let mut s = 0.0;
-        for ((p, l), k) in self.phasor.iter_mut().zip(self.level.iter_mut()).zip(&self.keep) {
+        for ((p, l), k) in self
+            .phasor
+            .iter_mut()
+            .zip(self.level.iter_mut())
+            .zip(&self.keep)
+        {
             let (c, sn) = (p[0] * p[2] - p[1] * p[3], p[0] * p[3] + p[1] * p[2]);
             p[0] = c;
             p[1] = sn;
@@ -206,7 +211,7 @@ impl Hall {
             self.thump = s.thump;
             s.thump = 0.0;
         }
-        let notes: Vec<_> = s.notes.drain(..).collect();
+        let notes = std::mem::take(&mut s.notes);
         drop(s);
         for (degree, pan, amp) in notes {
             let freq = toy_kit::sound::pentatonic(ROOT, degree);
@@ -297,8 +302,8 @@ impl Synth for Hall {
             let mono = thump + claw;
             l += falls * 0.8 + mono + claw * 0.4;
             rr += falls * 0.6 + mono;
-            let l = (l * 0.9).tanh();
-            let rr = (rr * 0.9).tanh();
+            let l = (l * 0.72).tanh();
+            let rr = (rr * 0.72).tanh();
             if channels == 1 {
                 frame[0] = (l + rr) * 0.5;
             } else {
