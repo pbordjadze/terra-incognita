@@ -456,6 +456,42 @@ impl Toy for Hatchlings {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Jeu",
+                "Georges Schwizgebel, Geneva, 2006",
+                "Each frame a whole painting in acrylic on cel, the camera never cutting.",
+            )
+            .see("Watch it at the National Film Board of Canada", "https://www.nfb.ca/film/jeu/"),
+            Exhibit::sound(
+                "His films' piano and string quartet",
+                "Louis Schwizgebel, piano; Quatuor Ortys",
+                "His films are cut to music chosen first: a piano, a string quartet, a few weighty sounds.",
+            )
+            .see(
+                "Read the director's portrait at Swiss Films",
+                "https://www.swissfilms.ch/upload/media/legacy/2723/5566_Schwizgebel_en.pdf",
+            ),
+            Exhibit::real(
+                "Hatchlings finding the sea",
+                "Kenneth and Catherine Lohmann, Journal of Experimental Biology, 1996",
+                "Hatchlings crawl to the lower, brighter seaward horizon, away from dark dunes and trees.",
+            )
+            .see("Read the review", "https://doi.org/10.1242/jeb.199.1.73"),
+            Exhibit::place(
+                "Tortuguero National Park, Costa Rica",
+                "June to November, at night",
+                "Its black-sand beach is the green turtle's biggest nesting beach in the Atlantic.",
+            )
+            .see(
+                "Join the Sea Turtle Conservancy's night patrols",
+                "https://www.conserveturtles.org/tortuguero-national-park/",
+            ),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Tortuguero, Costa Rica, green turtle hatchlings dig out of their nest together at night and crawl straight to the sea.",
