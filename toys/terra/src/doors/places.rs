@@ -212,6 +212,16 @@ fn far_places() -> Vec<Door> {
             degree: 2,
             open: rooms::open::<redcrabs::RedCrabs>,
         },
+        Door {
+            id: "sardines",
+            name: "The Sardine Run",
+            place: "Port St Johns, Wild Coast, South Africa",
+            line: "A ball of sardines, and dolphins and gannets closing in.",
+            at: [sardines::PLACE.0, sardines::PLACE.1],
+            tint: [0.98, 0.76, 0.42],
+            degree: 3,
+            open: rooms::open::<sardines::Sardines>,
+        },
     ]
 }
 

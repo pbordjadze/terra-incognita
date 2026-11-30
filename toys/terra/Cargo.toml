@@ -37,6 +37,7 @@ redcrabs = { path = "../redcrabs" }
 marsh = { path = "../marsh" }
 delta = { path = "../delta" }
 quake = { path = "../quake" }
+sardines = { path = "../sardines" }
 
 [[bin]]
 name = "terra-check"
