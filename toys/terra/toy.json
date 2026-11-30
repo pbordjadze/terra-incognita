@@ -2,5 +2,11 @@
   "_": "The app (toys/ios/build.sh): Terra Incognita, the toy that holds the others (painting-company row 217). Its bundle id is Terra's own, so the installed app updates in place; versionBase keeps its version above the Xcode-built Terra's (1.0.<run>, run numbers in the 200s). Its SideStore entry is in ci/sidestore_apps.json.",
   "name": "Terra Incognita",
   "bundleIdentifier": "com.pbordjadze.terraincognita",
-  "versionBase": 1000
+  "versionBase": 1000,
+  "perf": {
+    "open_ms": 5000,
+    "frame_ms": 26,
+    "spike_ms": 1100,
+    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: Terra's own opening is the app's launch (2.4 s here: the globe, its data, every door); its slowest frames are a held toy opening on a touch (Toy::new, Huddle's 511 ms the worst), which each toy's own check holds to the kit's budget; 13 ms 1 in 100."
+  }
 }

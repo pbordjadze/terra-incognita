@@ -43,10 +43,17 @@ flock are worked out from the constants and rules below (src/sun.rs, src/sky.rs,
   four times in its neighbours' reckoning, and that the birds within 45 m of you feel your lean
   (fading with distance), so a lean bends the flock round you.
 
-## The sound (drawn)
+## The sound (its year's instrument, `src/wind.rs`)
 
-Filtered noise: the far hush of the whole flock, the rush of wings passing near the eye, and your own
-bird's wingbeats while you fly it. No recording is used.
+Growth (1983) was silent: the SIGGRAPH archive lists it "Color/Silent"
+(https://history.siggraph.org/?p=18349), and no source found names a composer for the later Growth
+films. So the voice is not the film's but its year's: six-operator FM in the manner of Yamaha's DX7
+(1983), on `toy_kit::voice::fm` (its facts and our readings in `docs/voices.md`). Nothing ties
+Kawaguchi to the DX7. Played by the simulation, no recording used: the whole flock a held open fifth on
+A whose loudness is the flock's nearness and whose brightness (every modulator's index, the mod wheel)
+is how many birds are round the eye, placed where the flock is; each bird passing close one breathy
+note of A pentatonic, placed where it passes; your bird's wingbeat a wooden pluck at the top of each
+stroke. Drawn: the patches, the notes and how the simulation plays them.
 
 ## The Growth look (drawn, `src/growth.rs`)
 

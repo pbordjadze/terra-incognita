@@ -8,8 +8,10 @@
 pub mod drop;
 pub mod plot;
 pub mod sc4020;
+mod sound;
 
 use drop::{Drop, RULES};
+use std::sync::Arc;
 use toy_kit::paint::Painter;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Toy};
@@ -40,6 +42,7 @@ pub struct MagnetMarsh {
     b: [f32; 2],
     t: f64,
     size_pt: [f64; 2],
+    ears: Arc<sound::Ears>,
 }
 
 /// The drop's centre, half-width and half-height for a screen of `s` points: an oval filling most of it.
@@ -86,6 +89,7 @@ impl Toy for MagnetMarsh {
             b,
             t: 0.0,
             size_pt,
+            ears: Arc::default(),
         })
     }
 
@@ -129,6 +133,10 @@ impl Toy for MagnetMarsh {
         }
     }
 
+    fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
+    }
+
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         let dt = (dt as f32).min(0.1);
@@ -143,6 +151,7 @@ impl Toy for MagnetMarsh {
         for _ in 0..2 {
             self.drop.step(dt * 0.5, self.b, &poles);
         }
+        self.ears.hear(&self.drop, self.b, &poles);
         // each plotted cell's path gains a point every third film frame, whether or not a frame is drawn
         let frame = (t * sc4020::FRAMES_HZ).floor() as i64 / plot::EVERY;
         if self.laid != Some(frame) {

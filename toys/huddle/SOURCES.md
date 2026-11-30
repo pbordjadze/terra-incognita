@@ -33,14 +33,12 @@ penguins are worked out from the constants and rules in `src/`.
   the paper says is not the rule in light winds; drawn.
 - Everything runs four times the real pace.
 
-## The look and the sound (drawn)
+## The look (drawn)
 
 - The ice (wind-carved sastrugi, drift streaming with the wind, the trodden snow under the huddle),
   the low sun's rose light and blue shade with a little of the aurora's green, the long shadows, the
   frost on the backs of those in the wind, the snow blowing: drawn in `ice.wgsl` and `lib.rs`.
-- The wind and the calls are synthesised in `sound.rs`: an emperor's call as runs of buzzing
-  syllables in two voices a little apart (emperors call with both sides of the syrinx at once, the two
-  voices beating); no recordings.
+- The sound: below, *The sound*.
 
 ## The look: a line-printer film (after the real method; the details drawn)
 
@@ -57,3 +55,26 @@ penguins are worked out from the constants and rules in `src/`.
 - **Drawn, not sourced:** the type's face and the 10-by-6-to-the-inch places (a usual line printer's,
   not the ACPU-128's measured), the darkest places struck twice, the drum's characters standing a little
   high or low, the worn ribbon, the paper's colour, each sheet a little askew under the camera.
+
+## The sound: the huddle read as an ANS plate
+
+- *Kitty* had no score of its own: "Wordless except for the credits and the cat exclaiming "Meow!""
+  (Animatsiya.net, animatsiya.net/film.php?filmid=617); no soundtrack credit was found in English or
+  Russian. So the voice is chosen by place and time, not by the film: Moscow's photoelectric synthesizer of
+  those years, which no source ties to Kitty's team.
+- The ANS (Wikipedia, *ANS synthesizer*): sound "printed onto five glass discs"; "Each disc has 144
+  individual tracks … for a total of 720 microtones"; "1/72 octave (16.67 cents)"; plates "covered in
+  non-drying opaque black mastic", the composer "makes marks by scratching through the mastic"; "a vertical
+  bank of twenty photocells … twenty amplifiers and bandpass filters"; time runs horizontally and pitch
+  vertically "on a logarithmic scale"; housed "above the Scriabin Museum". 120years.net: it "was moved to
+  the Scriabin Museum in 1960" and "formed the basis of the USSR's first electronic music studio".
+- Here (`src/sound.rs`, `src/plate.rs`): the huddle seen from above is the plate. A reading line sweeps
+  across the screen (faster as the wind blows harder) and every penguin under it sounds the pure tone of
+  its height on the screen, in seventy-seconds of an octave over three octaves from A2: the packed huddle a
+  dense microtonal cloud, its edges thin threads, shifting as the birds peel off and press in. A finger put
+  down is a scratch through the mastic, heard at once at its height and again each time the line passes it;
+  a call, a short scratch. The wind tilts the filter bank, brighter as it blows. Tones never glide: one
+  that moves fades out and in again, as one scratch ends and another begins.
+- **Drawn, not sourced:** the pairing itself (an invention by period and place); the range, the line's
+  speed and width, the tilt of the filters, every level; at most 32 tones at once (the ANS could sound all
+  720).
