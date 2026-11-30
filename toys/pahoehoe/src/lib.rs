@@ -399,9 +399,9 @@ impl Toy for Pahoehoe {
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
-            name: "batiked film (Early Abstractions)",
+            name: "the batiked films, Nos. 2 and 3",
             maker: "Harry Smith",
-            place: "San Francisco",
+            place: "San Francisco Bay Area",
             year: 1947,
         })
     }

@@ -552,7 +552,7 @@ impl Flow {
             };
             *p = [a[0] + d[0] * u + nrm[0] * j, a[1] + d[1] * u + nrm[1] * j];
         }
-        if self.cracks.len() >= 40 {
+        if self.cracks.len() >= 60 {
             self.cracks.remove(0);
         }
         self.cracks.push(Crack {
@@ -572,20 +572,31 @@ impl Flow {
             self.events.push(Event::Sizzle { x, heat: 0.0 });
             return;
         }
-        let a = 1.1 + 1.0 * self.rand();
-        let len = 14.0 + 10.0 * self.rand();
-        let d = [a.cos() * len, a.sin() * len];
-        let (ca, cb) = (
-            [p[0] - d[0] * 0.5, p[1] - d[1] * 0.5],
-            [p[0] + d[0] * 0.5, p[1] + d[1] * 0.5],
-        );
-        if self.covered(p) {
-            self.crack_between(ca, cb, false, 2.0);
-            self.events.push(Event::Crack { x, dry: false });
+        let covered = self.covered(p);
+        // the crust breaks as a plate does: three or four cracks out from where it was struck
+        let arms = 3 + (self.rand() * 2.0) as usize;
+        let turn = self.rand() * std::f32::consts::TAU;
+        for k in 0..arms {
+            let a =
+                turn + k as f32 * std::f32::consts::TAU / arms as f32 + (self.rand() - 0.5) * 0.8;
+            let len = if covered {
+                16.0 + 14.0 * self.rand()
+            } else {
+                9.0 + 9.0 * self.rand()
+            };
+            let b = [p[0] + a.cos() * len, p[1] + a.sin() * len];
+            self.crack_between(p, b, !covered, if covered { 2.4 } else { 1.0 });
+        }
+        self.events.push(Event::Crack { x, dry: !covered });
+        if covered {
             if self.on[BREAKOUT] {
                 let dir = self.heading(p, [0.0, 1.0], 1.6, 0, 22.0);
                 let size = 0.8 + 0.2 * self.rand();
                 self.bud(p, dir, size, true);
+                // it comes out already swelling
+                if let Some(t) = self.toes.last_mut() {
+                    t.r = t.r_max * 0.6;
+                }
                 self.pressure = (self.pressure - 0.4).max(0.0);
             }
             return;
@@ -598,8 +609,6 @@ impl Flow {
             .map(|t| (t.dist(p), t.tip, t.r))
             .filter(|(d, _, _)| *d < 70.0)
             .min_by(|a, b| a.0.total_cmp(&b.0));
-        self.crack_between(ca, cb, true, 1.2);
-        self.events.push(Event::Crack { x, dry: true });
         if let (Some((_, tip, r)), true) = (near, self.on[BREAKOUT]) {
             let dir = norm([p[0] - tip[0], p[1] - tip[1]]);
             let at = [tip[0] + dir[0] * r * 0.7, tip[1] + dir[1] * r * 0.7];

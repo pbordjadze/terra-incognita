@@ -151,7 +151,7 @@ impl Stencil {
         let n = ((w * h) / 900.0) as u32;
         for i in 0..n.min(900) {
             let (x, y) = (hash(seed, i * 5) * w, hash(seed, i * 5 + 1) * h);
-            let a = hash(seed, i * 5 + 2) * 6.283;
+            let a = hash(seed, i * 5 + 2) * std::f32::consts::TAU;
             let r = 7.0 + 16.0 * hash(seed, i * 5 + 3);
             let l = r * (0.5 + 2.0 * hash(seed, i * 5 + 4));
             let d = if i % 3 == 0 { GROUND2 } else { GROUND };
@@ -319,7 +319,7 @@ impl Stencil {
         for (j, (p, age)) in c.rings.iter().enumerate() {
             let o = self.wobble(0x1500 + j as u32, amp);
             let k = self.k;
-            let r = (4.0 + age * 22.0) * k;
+            let r = (6.0 + age * 30.0) * k;
             self.painter.ring(
                 [(p[0] + o[0]) * k, (p[1] + o[1]) * k],
                 r,
@@ -366,7 +366,12 @@ impl Stencil {
             let age = t - c.born;
             let id = 0x2000 + j as u32 * 8;
             let d = if c.dry {
-                CRUST_A
+                // a fresh break in old rock shows pale, then weathers into the ground
+                if age < 2.0 {
+                    SURF
+                } else {
+                    SILVER
+                }
             } else {
                 // the glow in a crack is the lava under the crust, hotter than the skin
                 dye(temperature((age - 1.0).max(0.0) * CLOCK * 0.6), id)

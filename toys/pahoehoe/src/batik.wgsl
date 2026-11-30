@@ -56,25 +56,39 @@ fn density(d: i32) -> f32 {
   let px = i.uv * u.size;
   // a pixel's scale: the film's details are sized in points, as the phone shows them
   let k = max(u.ppp, 1.0) / 3.0;
-  let q = vec2<i32>(floor(px + u.off));
+  let fr = u.frame;
+  // the stencils' edges: cut by hand with scissors and laid with a damp gummed edge, never true, and
+  // laid anew each frame (a warp of a pixel or two, new every frame)
+  let wseed = vec2<f32>(fr * 3.17, fr * 5.31);
+  let warp = vec2<f32>(noise2(px / (7.0 * k) + wseed) - 0.5, noise2(px / (7.0 * k) - wseed + 19.0) - 0.5) * 2.6 * k
+    + vec2<f32>(noise2(px / (26.0 * k) + wseed * 0.5) - 0.5, noise2(px / (26.0 * k) - wseed * 0.5 + 7.0) - 0.5) * 3.0 * k;
+  let q = vec2<i32>(floor(px + u.off + warp));
   let c = load(q);
   let d = dye_of(c);
   let id = c.g;
-  let fr = u.frame;
   let lamp = vec3<f32>(1.0, 0.955, 0.86);
 
-  // seams: where this stencil meets another, the base shows bare (a hairline; darker between two crusts)
-  let r = i32(round(1.6 * k + 0.4));
+  // seams: where this stencil meets another, the base shows bare (a hairline; darker between two crusts);
+  // further in, the dye pooled against the stencil's edge (a tide line)
+  let r = i32(round(1.4 * k + 0.4));
+  let r2 = i32(round(4.5 * k + 0.5));
   var seam = 0.0;
+  var edge = 0.0;
   var other_hot = false;
+  var offs = array<vec2<i32>, 4>(vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1));
   for (var j = 0; j < 4; j = j + 1) {
-    let o = array<vec2<i32>, 4>(vec2(r, 0), vec2(-r, 0), vec2(0, r), vec2(0, -r))[j];
-    let n = load(q + o);
+    let n = load(q + offs[j] * r);
     if (abs(n.r - c.r) > 0.03 || abs(n.g - c.g) > 0.004) {
       seam = seam + 0.25;
       if (dye_of(n) >= 5 && dye_of(n) <= 10) { other_hot = true; }
     }
+    let m = load(q + offs[j] * r2);
+    if (abs(m.r - c.r) > 0.03 || abs(m.g - c.g) > 0.004) {
+      edge = edge + 0.25;
+    }
   }
+  // the bare hairline is where the spray didn't reach: it comes and goes along the edge
+  seam = seam * smoothstep(0.25, 0.6, noise2(px / (5.0 * k) + wseed * 1.7));
   let hot = d >= 5 && d <= 10;
 
   // the spray: droplets, laid fresh each frame and each dye apart
@@ -89,11 +103,16 @@ fn density(d: i32) -> f32 {
   // pooled spray: darker where droplets ran together
   let pool = smoothstep(0.62, 0.95, noise2((px + seed * 13.0) / (7.0 * k)));
   col = col * mix(1.0, mix(0.72, 0.88, f32(hot)), pool * cov);
+  // the dye's tide line against the resist
+  col = col * mix(1.0, 0.8, clamp(edge, 0.0, 1.0) * cov * f32(hot));
+  // the atomizer's clouds: a mottle of heavier and lighter spray
+  let cloud = noise2((px + seed * 53.0) / (18.0 * k));
+  col = mix(col, col * mix(0.82, 1.12, cloud), cov);
 
   // the seam's bare base: bright between glowing stencils, a dark grey line between two crusts
   let s = clamp(seam, 0.0, 1.0);
   if (hot || other_hot) {
-    col = mix(col, lamp * 0.92, s * 0.85);
+    col = mix(col, lamp * 0.9, s * 0.7);
   } else if (d != 11 && d != 12) {
     col = mix(col, lamp * 0.13, s * 0.55);
   } else {

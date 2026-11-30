@@ -97,6 +97,33 @@ struct Burst {
     lp: f32,
 }
 
+/// A low-pass biquad (Butterworth, RBJ's cookbook), its coefficients made when the rate is first known.
+#[derive(Default, Clone, Copy)]
+struct Biquad {
+    c: [f32; 5],
+    z: [f32; 2],
+    dt: f32,
+}
+
+impl Biquad {
+    fn low_pass(&mut self, x: f32, fc: f32, dt: f32) -> f32 {
+        if self.dt != dt {
+            self.dt = dt;
+            let w = std::f32::consts::TAU * (fc * dt).min(0.45);
+            let (sn, cs) = w.sin_cos();
+            let al = sn / std::f32::consts::SQRT_2;
+            let a0 = 1.0 + al;
+            let b1 = (1.0 - cs) / a0;
+            self.c = [b1 * 0.5, b1, b1 * 0.5, -2.0 * cs / a0, (1.0 - al) / a0];
+        }
+        let [b0, b1, b2, a1, a2] = self.c;
+        let y = b0 * x + self.z[0];
+        self.z[0] = b1 * x - a1 * y + self.z[1];
+        self.z[1] = b2 * x - a2 * y;
+        y
+    }
+}
+
 #[derive(Default)]
 struct Filters {
     brush_lp: f32,
@@ -106,8 +133,7 @@ struct Filters {
     surface: f32,
     rec_hp: f32,
     rec_hp_in: f32,
-    rec_lp1: f32,
-    rec_lp2: f32,
+    rec_lp: [Biquad; 2],
     slap_lp: f32,
 }
 
@@ -146,7 +172,12 @@ impl Record {
                 Hit::Drum { now: false, .. } => (now / EIGHTH).floor() * EIGHTH + EIGHTH,
                 _ => now,
             };
-            if self.held.len() < 64 {
+            let same = self
+                .held
+                .iter()
+                .filter(|(a, _)| (*a - at).abs() < 1e-6)
+                .count();
+            if self.held.len() < 64 && same < 2 {
                 self.held.push((at, h));
             }
         }
@@ -311,7 +342,7 @@ impl Record {
         self.f.hiss_hp += (1.0 - (-std::f32::consts::TAU * 1800.0 * dt).exp())
             * (self.f.hiss_lp - self.f.hiss_hp);
         let bright = self.f.hiss_lp - self.f.hiss_hp;
-        let mut y = bright * (self.hiss * 0.05).min(0.3);
+        let mut y = bright * (self.hiss * 0.012).min(0.12);
         let mut i = 0;
         while i < self.bursts.len() {
             let m = self.noise();
@@ -353,10 +384,12 @@ impl Record {
         let hp = y - self.f.rec_hp_in + self.f.rec_hp * (1.0 - std::f32::consts::TAU * 90.0 * dt);
         self.f.rec_hp_in = y;
         self.f.rec_hp = hp;
-        let a = 1.0 - (-std::f32::consts::TAU * 5000.0 * dt).exp();
-        self.f.rec_lp1 += a * (hp - self.f.rec_lp1);
-        self.f.rec_lp2 += a * (self.f.rec_lp1 - self.f.rec_lp2);
-        let v = self.f.rec_lp2 * 1.4;
+        // the groove holds little above 5 kHz: two Butterworth sections, 24 dB an octave
+        let mut v = hp;
+        for b in self.f.rec_lp.iter_mut() {
+            v = b.low_pass(v, 4800.0, dt);
+        }
+        let v = v * 1.4;
         v / (1.0 + v.abs())
     }
 }
@@ -375,7 +408,7 @@ impl Synth for Record {
             x += self.hiss(dt);
             let n = self.noise();
             self.f.slap_lp += 0.1 * (n - self.f.slap_lp);
-            let y = self.press(x, dt) * 0.9;
+            let y = self.press(x, dt) * 0.66;
             // a 78 is one channel
             for s in frame.iter_mut() {
                 *s = y;
