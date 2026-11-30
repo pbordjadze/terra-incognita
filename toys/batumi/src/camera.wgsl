@@ -141,7 +141,7 @@ fn to_target(v: f32) -> f32 {
   v = v * lamp;
   // the grain, in the middle greys: the blacks' dense silver and the bare whites show little
   let mid = 4.0 * v * (1.0 - v);
-  v = v + grain(px, f * (1.0 - u.print.w)) * 0.032 * (0.08 + mid * mid);
+  v = v + grain(px, f * (1.0 - u.print.w)) * 0.018 * (0.08 + mid * mid);
   // dust: a few specks a frame, dark (on the print) or bright (on the negative)
   for (var k = 0.0; k < 3.0; k = k + 1.0) {
     let h = hash3(vec3<f32>(f, k, 31.0));

@@ -250,7 +250,7 @@ impl Batumi {
     /// A point on the plain ahead (for the demo and the plans).
     fn plain(&self) -> [f64; 2] {
         let a = 0.6 * self.view.half_a();
-        let b = 0.5 * (view::shore(a) + view::fore(a)) + 0.02;
+        let b = view::shore(a) + 0.6 * (view::fore(a) - view::shore(a));
         self.view.at(a, b)
     }
 }
@@ -481,7 +481,7 @@ impl Toy for Batumi {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Each autumn a million birds of prey pass Batumi, squeezed between the Black Sea and the mountains.",
-            "They soar, not flap: they circle up in a thermal, rising warm air, then glide south to the next.",
+            "They soar, not flap: they circle up in a thermal, rising warm air, then glide south, to the left, to the next.",
             "Hold the land to warm a thermal. Drag a cloud over one to shade it out.",
         ]))
     }

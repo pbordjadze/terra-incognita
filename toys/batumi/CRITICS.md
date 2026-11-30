@@ -21,3 +21,23 @@ hand-cut. A warmed thermal now shows its warm air rising up its leaning core to 
 arriving birds stop there, and grows its own cumulus; a cumulus now moves with its thermal; a cloud dropped
 over a kettle shades its ground. The middle voice sings a tune in phrases; krimanchuli figures come one at a
 time with rests; the crackle is random and quieter. · Conductor: continue.
+
+## Round 2 · 2026-11-30 · build 83bce36c · critic: fresh agent run by the coordinator
+First: a plume of dark specks under a cumulus, a swarm before birds; the sky fizzing with grain; a good calm
+stage (coast to Batumi's towers, sea, plain, the hill underfoot); two big birds sliding in at 4–6 s, the first
+"raptors". | Weakest: the birds' drawing: small ones fat ovals crossed by a bar, body longer than the span;
+near ones paddle-winged. | Change: true soaring silhouettes from below, span about 2.5 times the length,
+fingered tips, banked poses. | Also: the grain is still uniform salt (halve it, let the airbrush carry the sky);
+the warm air reads as strings of smoke or hair, but both gestures now work and cause and effect read; the
+kettle a scattered column with no rings. | Couldn't judge: touch, frame rate, the sheets, the song by ear
+(measured: it follows the kettles; the cloud cuts it). | Ship: no.
+No-context reader, now with the text: Batumi's raptor migration, kettles on rising air; holding raises heat lines
+and draws birds into a column; a dragged cloud scatters the kettle. Confusing: the heat rose from the shoreline
+over the sea; birds in and on top of clouds; nothing shows which way is south; shadows with no cloud above; a
+thin full-height line (the print's scratch).
+Maker's answer: taken. The model sheet had the body and tail nearly as long as the span: now about 0.4 of it,
+the chord narrower, so every heading reads as broad long wings with fingered tips. The airbrush is sprayed in
+droplets a third as dark, three times as many (the board's speckle was most of the "salt"), and the print's
+grain is halved. Birds are seated in a helix and circle in a narrower band, so turning rings show; the kettle's
+top is held under the cloud base. The warmed spot is nearer, well inside the plain; its warm air fainter. The
+rules say south is to the left. Shadows stay: they fall from the caps above. · Conductor: continue.

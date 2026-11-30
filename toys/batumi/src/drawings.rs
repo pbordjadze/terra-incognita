@@ -176,7 +176,8 @@ struct Part {
 /// The right wing's outline and its marks (mirrored for the left), in a pose: `sweep` the hand swept back,
 /// `lift` the wing raised (a wingbeat), as the arm's and hand's angles.
 fn wing(m: &Model, side: f32, sweep: f32, lift: f32) -> Part {
-    let c = m.chord;
+    // a raptor is nearly all wing: the hand's chord a little under a quarter of the span
+    let c = m.chord * 0.8;
     let wrist = [0.30, 0.26 * c];
     // the leading edge, from the body out to the hand, curving as a pen draws it
     let lead = smooth(&[
@@ -312,8 +313,8 @@ fn body(m: &Model) -> Vec<Part> {
             .collect()
     };
     // the tail: from under the body to its end, rounded or forked
-    let t0 = -0.10;
-    let t1 = t0 - m.tail;
+    let t0 = -0.06;
+    let t1 = t0 - 0.75 * m.tail;
     let w0 = 0.05;
     let w1 = 0.5 * m.tail_w;
     let mut tail = vec![[w0, -0.005, t0], [w1, -0.005, t1 + m.fork.max(0.0)]];
@@ -347,10 +348,10 @@ fn body(m: &Model) -> Vec<Part> {
         }
     }
     let neck = vec![
-        [0.04, -0.012, 0.10],
-        [0.03, -0.012, 0.12 + m.neck],
-        [-0.03, -0.012, 0.12 + m.neck],
-        [-0.04, -0.012, 0.10],
+        [0.035, -0.012, 0.06],
+        [0.025, -0.012, 0.065 + 0.6 * m.neck],
+        [-0.025, -0.012, 0.065 + 0.6 * m.neck],
+        [-0.035, -0.012, 0.06],
     ];
     vec![
         Part {
@@ -361,7 +362,7 @@ fn body(m: &Model) -> Vec<Part> {
             marks,
         },
         Part {
-            pts: ring(0.02, 0.16, 0.075, 18),
+            pts: ring(0.0, 0.085, 0.05, 18),
             normal: [0.0, 1.0, 0.0],
             under: m.under - 0.08,
             upper: m.upper,
@@ -375,7 +376,7 @@ fn body(m: &Model) -> Vec<Part> {
             marks: Vec::new(),
         },
         Part {
-            pts: ring(0.12 + m.neck, m.head * 1.15, m.head, 14),
+            pts: ring(0.065 + 0.6 * m.neck, m.head * 1.1, m.head * 0.85, 14),
             normal: [0.0, 1.0, 0.0],
             under: m.under - 0.12,
             upper: m.upper - 0.05,

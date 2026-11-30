@@ -101,7 +101,7 @@ impl Flock {
 
     /// A bird gliding at `p`.
     pub fn add(&mut self, p: [f64; 3], kind: usize, state: State) -> usize {
-        let r_pref = 35.0 + 120.0 * self.rnd().powf(0.8);
+        let r_pref = 50.0 + 60.0 * self.rnd();
         let flap = self.rnd() * std::f64::consts::TAU;
         let heading = south() + (self.rnd() - 0.5) * 0.4;
         let beat = self.rnd() * 6.0;
@@ -315,7 +315,7 @@ fn circle(b: &mut Bird, sky: &Sky, dt: f64) -> bool {
     b.r += (b.r_pref - b.r) * (dt * 0.05).min(1.0);
     // the kettle a funnel: the higher in it, the wider the circles
     let h = ((b.p[1] - t.ground) / (t.top - t.ground).max(1.0)).clamp(0.0, 1.0);
-    let r = b.r * (0.55 + 0.9 * h);
+    let r = b.r * (0.75 + 0.5 * h);
     b.theta += t.turn * CIRCLE_V / r * dt;
     b.turn = t.turn;
     let c = t.core(b.p[1]);

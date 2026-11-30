@@ -43,8 +43,15 @@ fn hash(x: u32, y: u32, k: u32) -> f32 {
     (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// How many droplets of a sweep with density `lam` land on one pixel (a Poisson draw).
+/// How many droplets of a sweep with density `lam` land on one pixel (a Poisson draw), counted in droplets
+/// of `DROP`'s darkness. A board pixel is about a millimetre of the board, which takes several of the
+/// airbrush's finer droplets, each a third as dark: the count is drawn for those and given back in `DROP`s.
 fn droplets(lam: f32, x: u32, y: u32, k: u32) -> f32 {
+    const FINE: f32 = 3.0;
+    fine(lam * FINE, x, y, k) / FINE
+}
+
+fn fine(lam: f32, x: u32, y: u32, k: u32) -> f32 {
     if lam <= 0.0 {
         return 0.0;
     }

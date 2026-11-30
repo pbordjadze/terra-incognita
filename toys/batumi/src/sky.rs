@@ -218,7 +218,7 @@ impl Sky {
             }
             let rate = if want < t.w { 0.06 } else { 0.03 };
             t.w += (want - t.w) * (dt * rate).min(1.0);
-            let reach = (248.0 + 305.0 * t.w).min(CLOUD_BASE + 60.0) + t.ground * 0.3;
+            let reach = (248.0 + 305.0 * t.w).min(CLOUD_BASE - 40.0) + t.ground * 0.3;
             let grow = if reach > t.top {
                 if t.finger.is_some() {
                     30.0
@@ -229,7 +229,7 @@ impl Sky {
                 9.0
             };
             t.top += (reach - t.top).clamp(-grow * dt, grow * dt);
-            t.x -= WIND * dt * 0.3;
+            t.x -= WIND * dt * 0.12;
         }
         self.thermals.retain(|t| t.alive());
         self.cap(dt);

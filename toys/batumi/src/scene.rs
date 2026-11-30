@@ -18,7 +18,7 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
     let t2 = sky.add_thermal(0.7 * ha * z2, z2, 10.0, 1.9);
     for t in sky.thermals.iter_mut() {
         t.w = t.want;
-        t.top = (248.0 + 305.0 * t.w).min(crate::sky::CLOUD_BASE + 60.0);
+        t.top = (248.0 + 305.0 * t.w).min(crate::sky::CLOUD_BASE - 40.0);
         t.age = 30.0;
         t.turn = if t.id == t1 { 1.0 } else { -1.0 };
         // the big kettle has hours of sun in it yet
@@ -44,7 +44,8 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
             let i = flock.add([th.x, 300.0, th.z], kind, State::Glide);
             let u = (k as f64 + 0.5) / n as f64;
             let y = th.ground + 140.0 + (th.top - th.ground - 180.0) * u;
-            let theta = k as f64 * 2.399;
+            // seated in a helix: those at one height round the same side, so the turning rings show
+            let theta = y * 0.011 + 0.9 * ((k * 7 % 11) as f64 / 11.0);
             flock.seat(i, sky, t, theta, y);
         }
     }
@@ -104,7 +105,7 @@ fn column(
         let c = th.core(y);
         if let Some(g) = view.project([c[0], y, c[1]]) {
             let up = (y - th.ground) / (th.top - th.ground).max(1.0);
-            put([g[0], g[1]], fade * (0.9 - 0.6 * up));
+            put([g[0], g[1]], fade * (0.6 - 0.4 * up));
         }
     }
 }

@@ -58,13 +58,14 @@ honey buzzards:
   best-gliding air speed … was 10.02 m s–1". The toy glides at 13.6 m/s and circles at 9.5 m/s.
 
 **Invented, or a modeller's choice:**
-- the sink rates (1.15 m/s gliding and 0.85 m/s circling), the circle radii (35–155 m, widening toward the top of the kettle like a funnel), how fast a thermal
+- the sink rates (1.15 m/s gliding and 0.85 m/s circling), the circle radii (50–110 m, a little wider toward the kettle's top), the birds seated in a helix as the
+  scene opens, how fast a thermal
   strengthens and weakens, and the 2.5 m/s north wind;
 - how far a bird sees: a kettle from 6 km, bare warm air from 800 m. The toy's own rule is that a bird sees
   ground a finger is warming from 6 km off, because that is how a finger joins in. Real raptors use other
   birds to find lift, but the toy's distances are not measured ones;
 - a bird that leaves a thermal goes on to the next one and never back to the same one;
-- the cumulus that grows on a strong thermal at 1,050 m (the cloud base is lowered from a likelier 1,300 m or
+- the cumulus that grows on a strong thermal at 1,050 m (the kettle's top held just under it) (the cloud base is lowered from a likelier 1,300 m or
   so, to keep it in the picture), moving with its thermal, and the cloud shadow that kills the thermal under
   it. Both are textbook meteorology, but neither is measured here. The shadow falls nearly under its cloud, as
   if the sun were higher than a September afternoon has it, so that a cloud laid over a kettle shades it;
@@ -123,6 +124,8 @@ Movie Database's still (https://image.tmdb.org/t/p/original/gGy9oW9aefoOrJ70XKlc
 - The cloud shadows: a grey cel sprayed soft at its rim.
 - The heat shimmer: three wavy pen lines, a cartoon convention, stacked up a warmed thermal's leaning core.
 - The birds themselves. *Argonauts* has mosquitoes, frogs and people; its birds are not modelled here.
+  The model sheet's proportions (the body and tail about 0.4 of the span, the hand's chord under a quarter
+  of it) and markings are drawn from general field knowledge, not a fetched source.
 - The rounded corners and the very slight warmth of the print.
 
 Fallback not needed. *Argonauts* survives and could be seen, so Kote Mikaberidze's *My Grandmother* (1929)
