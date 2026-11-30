@@ -629,10 +629,16 @@ mod cost {
         let mut m = Mud::new(5);
         let at = Layout::of(1179.0, 2556.0, 3.0);
         let mut st = Stand::new(3.0);
-        let mut time = |m: &Mud, st: &mut Stand| {
+        let time = |m: &Mud, st: &mut Stand| {
             let t0 = std::time::Instant::now();
             for d in 0..20 {
-                Shot { mud: m, at, drawing: d, jolt: [0.0; 2] }.lay(st);
+                Shot {
+                    mud: m,
+                    at,
+                    drawing: d,
+                    jolt: [0.0; 2],
+                }
+                .lay(st);
             }
             t0.elapsed().as_secs_f64() * 1000.0 / 20.0
         };
@@ -642,7 +648,10 @@ mod cost {
             m.step(1.0 / 60.0);
         }
         let fire = time(&m, &mut st);
-        eprintln!("lay: rest {rest:.2} ms, eruption {fire:.2} ms, {} corners", st.verts.len());
+        eprintln!(
+            "lay: rest {rest:.2} ms, eruption {fire:.2} ms, {} corners",
+            st.verts.len()
+        );
         assert!(fire < 8.0);
     }
 }

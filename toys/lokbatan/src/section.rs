@@ -171,7 +171,6 @@ fn pipes(s: &Shot, st: &mut Stand) {
             Look::inked(0.38, Ink::Breccia, 0.5, 240.0 + vent as f32),
         );
     }
-
 }
 
 fn pocket(s: &Shot, st: &mut Stand) {

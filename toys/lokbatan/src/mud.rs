@@ -190,7 +190,7 @@ const FLUX: f32 = 0.011;
 pub fn ground(x: f32) -> f32 {
     let big = CONE_H * (1.0 - x.abs() / CONE_B);
     let kid = KID_H * (1.0 - (x - KID_X).abs() / KID_B);
-    big.max(kid).max(0.0).min(CONE_H - 0.06)
+    big.max(kid).clamp(0.0, CONE_H - 0.06)
 }
 
 impl Mud {
