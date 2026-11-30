@@ -528,7 +528,7 @@ impl Toy for Maelstrom {
             Exhibit::place(
                 "Saltstraumen, near Bodø",
                 "At high or low tide, from the bridge or the shore",
-                "About 33 km from Bodø; the whirlpools are strongest near new and full moon.",
+                "About 10 km southeast of Bodø; the race turns and runs again every six hours.",
             )
             .see("Plan a visit", "https://www.visitnorway.com/listings/saltstraumen/502043/"),
         ]

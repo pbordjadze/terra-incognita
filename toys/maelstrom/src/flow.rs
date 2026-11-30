@@ -467,17 +467,19 @@ impl Flow {
     }
 
     /// Runs the race from nothing for `until` seconds, `steps` steps at most now and no more than about
-    /// 12 ms of the wall clock (a slice of the host's warming); true once done.
+    /// 12 ms of work (`toy_kit::work_clock`; the headless check, which has none, runs them all; a slice of the host's warming); true once done.
     pub fn warm(&mut self, until: f64, steps: usize, done: &mut f64) -> bool {
-        let start = toy_kit::wall_clock();
+        let start = toy_kit::work_clock();
         for _ in 0..steps {
             if *done >= until {
                 return true;
             }
             self.step(STEP);
             *done += STEP;
-            if toy_kit::wall_clock() - start > 0.012 {
-                break;
+            if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
+                if b - a > 0.012 {
+                    break;
+                }
             }
         }
         *done >= until

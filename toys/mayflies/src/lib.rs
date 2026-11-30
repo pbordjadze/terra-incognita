@@ -384,12 +384,12 @@ impl Toy for Mayflies {
             Exhibit::real(
                 "Palingenia longicauda, the Tisza mayfly",
                 "Three years as a larva, a few hours as a winged adult",
-                "The larvae hatch together in June, mate and lay over the river, and die by nightfall.",
+                "After three years in the riverbed they emerge together in June, mate and lay over the river, and die by nightfall.",
             )
             .see("Read the study", "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0031872"),
             Exhibit::place(
                 "The Tisza at Nagykörű, Hungary",
-                "Mid to late June, the late afternoon",
+                "Mid to late June, around sunset",
                 "The 'Tisza blooming' rises along the middle Tisza on warm evenings.",
             )
             .see("Read about Nagykörű", "https://en.wikipedia.org/wiki/Nagykörű"),
