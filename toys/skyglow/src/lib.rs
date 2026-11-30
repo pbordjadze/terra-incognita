@@ -176,7 +176,7 @@ impl Skyglow {
             .filter(|p| !p.shielded(self.on[0]))
             .map(|p| p.level * p.lumens * p.up_share / (p.dist * p.dist).max(1e5))
             .sum();
-        target += glare * 0.004 * (1.0 + self.white);
+        target += glare * 0.01 * (1.0 + self.white);
         if !self.on[3] {
             target = target.max(LIT_EYE);
         }

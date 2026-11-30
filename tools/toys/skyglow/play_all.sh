@@ -7,11 +7,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$ROOT/toys"
 plans=("$@")
-[ ${#plans[@]} -gt 0 ] || plans=(start dark hands switches info rules)
+[ ${#plans[@]} -gt 0 ] || plans=(start dark hands switches info rules chaos)
 for p in "${plans[@]}"; do
   out="build/out/skyglow/$p"
   rm -rf "$out"
   cargo run --release -q -p skyglow --bin skyglow-check -- play "skyglow/plans/$p.json" "$out" 2>&1 \
-    | grep -E "loudness|worst frame|error|panicked" | sed "s/^/$p: /"
-  [ -d "$out/film" ] && bash "$ROOT/tools/toys/film.sh" "$out" "skyglow/plans/$p.json" > /dev/null
+    | grep -E "loudness|worst frame|error|panicked|WARN|EXPECT|taps" | sed "s/^/$p: /"
+  if [ -d "$out/film" ]; then bash "$ROOT/tools/toys/film.sh" "$out" "skyglow/plans/$p.json" > /dev/null; fi
 done

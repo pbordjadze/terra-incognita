@@ -92,7 +92,7 @@ fn sky(alt: f32, az: f32, px: vec2<f32>) -> vec4<f32> {
   let m = milky_way(alt, az);
   // the band as the eye makes it out: nothing under its threshold, then brighter as it stands above it
   let r = m.w / glow_threshold(mu_lum(beff));
-  let seen = smoothstep(0.7, 2.0, r) * 0.085 * log2(1.0 + r);
+  let seen = smoothstep(1.0, 3.0, r) * 0.2 * log2(1.0 + r);
   var col = tint() * shown(b) + vec3<f32>(0.86, 0.88, 0.95) * mix(vec3<f32>(1.0), m.rgb, 0.35) * seen;
   // the cloud deck: where a ray meets it (km east, north), drifting; lit from below by the town
   var cover = 0.0;
