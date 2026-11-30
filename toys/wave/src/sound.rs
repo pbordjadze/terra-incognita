@@ -9,6 +9,7 @@
 //! the crowd clapping: while the wave grows its clapping hurries on and on, while it dies it slows and
 //! slows. Under them the crowd's roar is the random generator, as loud as the number standing.
 
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use toy_kit::voice::music::{Once, Osc, Rand, Table};
 use toy_kit::voice::{soft, Ear};
@@ -47,18 +48,23 @@ pub struct Ears {
     pub growth: Ear,
     /// notes, a ring: `written` counts every one handed over, the one `n` in slot `n % NOTES`
     pub notes: [Note; NOTES],
-    pub written: Ear,
+    pub written: std::sync::atomic::AtomicU32,
 }
 
 /// Shepard's tone at step `k` (0..12) of the octave: every octave of it under one fixed bell.
 fn shepard(k: usize) -> Table {
+    Table::harmonics(&octaves(k))
+}
+
+/// Shepard's tone's harmonics' strengths at step `k`: only the octaves, under the bell.
+fn octaves(k: usize) -> Vec<f32> {
     let mut amps = vec![0.0f32; 1 << (OCTAVES - 1)];
     for o in 0..OCTAVES {
         let at = o as f32 + k as f32 / 12.0;
         let x = (at - BELL_MID) / BELL_WIDE;
         amps[(1 << o) - 1] = (-x * x).exp();
     }
-    Table::harmonics(&amps)
+    amps
 }
 
 #[derive(Default)]
@@ -102,6 +108,7 @@ fn clean(v: f32) -> f32 {
 
 impl Sound {
     pub fn new(ears: Arc<Ears>) -> Sound {
+        let read = ears.written.load(Ordering::Acquire);
         Sound {
             ears,
             tables: (0..12).map(shepard).collect(),
@@ -109,7 +116,7 @@ impl Sound {
             clap_env: Table::segments(&[(0.0, 1.0), (0.15, 0.5), (1.0, 0.0)]),
             voices: Default::default(),
             next_voice: 0,
-            read: 0,
+            read,
             climb: 0.5,
             beat: 0.0,
             struck: [0; LAYERS],
@@ -125,9 +132,10 @@ impl Sound {
 
     /// The notes handed over since the last buffer (if more came than the ring holds, the latest).
     fn take_notes(&mut self) {
-        let written = clean(self.ears.written.get()).max(0.0) as u32;
+        // (acquired: a note's numbers are seen with its count)
+        let written = self.ears.written.load(Ordering::Acquire);
         if written.wrapping_sub(self.read) > NOTES as u32 {
-            self.read = written - NOTES as u32;
+            self.read = written.wrapping_sub(NOTES as u32);
         }
         while self.read != written {
             let n = &self.ears.notes[self.read as usize % NOTES];
@@ -144,17 +152,30 @@ impl Sound {
 
     /// The clapping's layers struck at this sample: the loudness of the claps.
     fn clap(&mut self, growth: f32, dt: f32) -> f32 {
-        // the climb follows the wave's growth; past a doubling it starts over a layer down, so it never
-        // gets anywhere
+        // the climb follows the wave's growth; past a doubling it starts over a layer down (each layer
+        // carrying on as the one above it, in step), so it never gets anywhere
         self.climb += growth * 0.35 * dt;
+        let mut moved = false;
         if self.climb >= 1.0 {
             self.climb -= 1.0;
-            self.beat *= 2.0;
+            self.beat *= 0.5;
+            moved = true;
         } else if self.climb < 0.0 {
             self.climb += 1.0;
-            self.beat *= 0.5;
+            self.beat = (self.beat * 2.0) % 256.0;
+            moved = true;
         }
-        self.beat = (self.beat + (BEAT_HZ * 2f32.powf(self.climb) * dt) as f64) % 256.0;
+        self.beat += (BEAT_HZ * 2f32.powf(self.climb) * dt) as f64;
+        if self.beat >= 256.0 {
+            self.beat -= 256.0;
+            moved = true;
+        }
+        if moved {
+            // the layers' counts start from where they now are: a rescaled count is no clap
+            for (j, s) in self.struck.iter_mut().enumerate() {
+                *s = (self.beat * (1u32 << j) as f64).floor() as i64;
+            }
+        }
         let mut hit = 0.0f32;
         for j in 0..LAYERS {
             let at = (self.beat * (1u32 << j) as f64).floor() as i64;
@@ -189,6 +210,9 @@ impl Synth for Sound {
                 self.level = 0.0;
             }
             self.pan += (pan - self.pan) * (dt * 2.0).min(1.0);
+            if (self.pan - pan).abs() < 1e-6 {
+                self.pan = pan;
+            }
             // the crest's tones
             let (mut l, mut r) = (0.0f32, 0.0f32);
             for v in self.voices.iter_mut() {
@@ -257,7 +281,7 @@ mod tests {
         let quiet = rms(&buf);
         ears.notes[0].section.set(7.0);
         ears.notes[0].amp.set(1.0);
-        ears.written.add(1.0);
+        ears.written.store(1, Ordering::Release);
         s.render(&mut buf, 2, 48_000.0);
         assert!(rms(&buf) > quiet * 4.0, "{} vs {}", rms(&buf), quiet);
         assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
@@ -265,14 +289,46 @@ mod tests {
 
     #[test]
     fn the_scale_comes_round_on_itself() {
-        // step 12 would be step 0 an octave up: the same octaves under the same bell
-        let x = |k: usize, o: usize| {
-            let at = o as f32 + k as f32 / 12.0;
-            (-((at - BELL_MID) / BELL_WIDE).powi(2)).exp()
-        };
-        for o in 0..OCTAVES - 1 {
-            assert!((x(12, o) - x(0, o + 1)).abs() < 1e-6);
+        // every step only octaves, the loudest always within half an octave of the bell's middle, and
+        // the top step's octaves the bottom step's a semitone down: the scale closes on itself
+        for k in 0..12 {
+            let a = octaves(k);
+            for (i, v) in a.iter().enumerate() {
+                assert!(*v == 0.0 || (i + 1).is_power_of_two(), "{k} {i}");
+            }
+            let loud = (0..OCTAVES)
+                .max_by(|x, y| a[(1 << x) - 1].total_cmp(&a[(1 << y) - 1]))
+                .unwrap();
+            let at = loud as f32 + k as f32 / 12.0;
+            assert!((at - BELL_MID).abs() <= 0.5 + 1e-6, "{k}: {at}");
         }
+        let (top, bottom) = (octaves(11), octaves(0));
+        for o in 0..OCTAVES - 1 {
+            let x = |at: f32| (-((at - BELL_MID) / BELL_WIDE).powi(2)).exp();
+            assert!((top[(1 << o) - 1] - x(o as f32 + 11.0 / 12.0)).abs() < 1e-6);
+            assert!((bottom[(1 << (o + 1)) - 1] - x(o as f32 + 1.0)).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn a_wrap_keeps_the_claps_in_step() {
+        // climbing through a doubling: no two claps closer than the fastest layer's beat allows
+        let ears = Arc::new(Ears::default());
+        let mut s = Sound::new(ears);
+        let sr = 48_000.0;
+        let mut last = -1.0f32;
+        let mut closest = f32::MAX;
+        for i in 0..(sr as usize * 12) {
+            if s.clap(1.0, 1.0 / sr) > 0.05 {
+                let t = i as f32 / sr;
+                if last >= 0.0 {
+                    closest = closest.min(t - last);
+                }
+                last = t;
+            }
+        }
+        let fastest = BEAT_HZ * 2f32.powi(LAYERS as i32);
+        assert!(closest > 0.9 / fastest, "{closest}");
     }
 
     #[test]

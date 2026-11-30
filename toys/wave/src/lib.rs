@@ -272,7 +272,10 @@ impl Wave {
         n.pan.set(pan);
         n.amp.set(amp);
         self.notes = self.notes.wrapping_add(1);
-        self.ears.written.set(self.notes as f32);
+        // released: the note's numbers are seen before its count
+        self.ears
+            .written
+            .store(self.notes, std::sync::atomic::Ordering::Release);
     }
 
     /// What the sound hears: where the standing people are, left to right and how near; how fast they
