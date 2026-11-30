@@ -78,6 +78,10 @@ pub struct Phono {
 const TURN_S: f64 = 0.95;
 
 impl Phono {
+    pub fn rate(&self) -> f32 {
+        self.rate
+    }
+
     pub fn new(rate: f32) -> Phono {
         Phono {
             rate,
