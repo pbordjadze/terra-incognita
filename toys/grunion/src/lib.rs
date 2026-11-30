@@ -18,7 +18,7 @@ pub mod view;
 
 use beach::{Beach, RULES};
 use fish::{Event, School, State};
-use sheet::{Sheet, RES, SCENE_FLOATS};
+use sheet::{Pipes, Sheet, SCENE_FLOATS};
 use sound::{Note, Sound};
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
@@ -39,7 +39,12 @@ const FLASH_S: f64 = 15.0;
 pub struct Grunion {
     beach: Beach,
     school: School,
-    sheet: Sheet,
+    /// the sheet, once its pipelines are made (on their own thread, from `new`; `warm` takes them up)
+    sheet: Option<Sheet>,
+    #[cfg(not(target_arch = "wasm32"))]
+    making: Option<std::thread::JoinHandle<Pipes>>,
+    /// the screen's pixels
+    px: [u32; 2],
     view: View,
     sound: Sound,
     t: f64,
@@ -71,12 +76,8 @@ impl Grunion {
     fn scene(&self) -> [f32; SCENE_FLOATS] {
         let mut s = [0.0f32; SCENE_FLOATS];
         let k = self.sheet_k();
-        s[0..4].copy_from_slice(&[
-            self.sheet.size[0] as f32,
-            self.sheet.size[1] as f32,
-            k,
-            self.t as f32,
-        ]);
+        let size = Sheet::size_for(self.px);
+        s[0..4].copy_from_slice(&[size[0] as f32, size[1] as f32, k, self.t as f32]);
         s[4..8].copy_from_slice(&self.view.uniform());
         let since = self.t.rem_euclid(FLASH_S) as f32;
         let flash = if since < 0.5 { 1.0 - since / 0.5 } else { 0.0 };
@@ -99,24 +100,44 @@ impl Grunion {
 
     /// Sheet pixels a point.
     fn sheet_k(&self) -> f32 {
-        self.sheet.size[0] as f32 / self.view.w
+        Sheet::size_for(self.px)[0] as f32 / self.view.w
+    }
+
+    /// The sheet, made now if its pipelines are still being made (waiting for them).
+    fn ready(&mut self, ctx: &mut Ctx) {
+        if self.sheet.is_some() {
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let pipes = match self.making.take().map(|job| job.join()) {
+            Some(Ok(pipes)) => pipes,
+            _ => Pipes::new(&ctx.gpu),
+        };
+        #[cfg(target_arch = "wasm32")]
+        let pipes = Pipes::new(&ctx.gpu);
+        self.sheet = Some(Sheet::new(&ctx.gpu, pipes, self.px));
     }
 
     fn expose(&mut self, ctx: &mut Ctx) {
+        self.ready(ctx);
         let scene = self.scene();
         let k = self.sheet_k();
+        let Some(sheet) = self.sheet.as_mut() else {
+            return;
+        };
         {
             let mut hand = draw::Hand {
-                p: &mut self.sheet.painter,
+                p: &mut sheet.pipes.painter,
                 v: &self.view,
                 k,
-                n: self.sheet.n,
+                n: sheet.n,
             };
             hand.school(&self.school, &self.beach);
         }
-        let seed = (self.sheet.n % 9973) as f32;
-        self.sheet
-            .expose(&ctx.gpu, &scene, [seed, 0.42, 0.92, 0.993]);
+        let seed = (sheet.n % 9973) as f32;
+        // the first exposure of a sheet draws the whole scene at once; then the hand works toward it
+        let accept = if sheet.n == 0 { 1.0 } else { 0.92 };
+        sheet.expose(&ctx.gpu, &scene, [seed, 0.42, accept, 0.993]);
     }
 
     fn step(&mut self, dt: f32) {
@@ -182,14 +203,20 @@ impl Toy for Grunion {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size_pt = ctx.points();
         let view = View::new(size_pt);
-        let sheet = Sheet::new(
-            &ctx.gpu,
-            [(size_pt[0] * ctx.ppp) as u32, (size_pt[1] * ctx.ppp) as u32],
-        );
+        let px = [(size_pt[0] * ctx.ppp) as u32, (size_pt[1] * ctx.ppp) as u32];
+        // the shaders compile on their own thread while the toy opens (on the web, at the first frame)
+        #[cfg(not(target_arch = "wasm32"))]
+        let making = {
+            let gpu = ctx.gpu.clone();
+            Some(std::thread::spawn(move || Pipes::new(&gpu)))
+        };
         let mut g = Grunion {
             beach: Beach::new(0x6E0E_1A55),
             school: School::new(),
-            sheet,
+            sheet: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            making,
+            px,
             view,
             sound: Sound::default(),
             t: 0.0,
@@ -205,12 +232,13 @@ impl Toy for Grunion {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        // the sheet as it stands when the toy opens: drawn up over a second of exposures
-        if self.sheet.n < 14 {
-            self.expose(ctx);
-            return true;
+        // ready once the pipelines are made: then a sheet of paper, cheap, and the first draw draws it up
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.making.as_ref().is_some_and(|job| !job.is_finished()) {
+            return false;
         }
-        false
+        self.ready(ctx);
+        true
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -220,16 +248,14 @@ impl Toy for Grunion {
             (self.size_pt[0] * ctx.ppp) as u32,
             (self.size_pt[1] * ctx.ppp) as u32,
         ];
-        let want = [
-            ((px[0] as f64 * RES).round() as u32).max(8),
-            ((px[1] as f64 * RES).round() as u32).max(8),
-        ];
-        if want != self.sheet.size {
-            // a new sheet of paper, drawn up at once
-            self.sheet = Sheet::new(&ctx.gpu, px);
-            for _ in 0..10 {
-                self.expose(ctx);
-            }
+        self.px = px;
+        if let Some(sheet) = self.sheet.take() {
+            // a new sheet of paper of the new size, drawn with the same pipelines; the next frame draws it up
+            self.sheet = Some(if sheet.size == Sheet::size_for(px) {
+                sheet
+            } else {
+                sheet.resized(&ctx.gpu, px)
+            });
         }
     }
 
@@ -261,7 +287,9 @@ impl Toy for Grunion {
         } else {
             EXPOSURE_S
         };
-        if self.t >= self.next_exposure || self.sheet.n == 0 {
+        self.ready(ctx);
+        let fresh = self.sheet.as_ref().is_none_or(|s| s.n == 0);
+        if self.t >= self.next_exposure || fresh {
             self.expose(ctx);
             self.next_exposure = self.t.max(self.next_exposure) + every;
             if self.next_exposure < self.t {
@@ -269,11 +297,13 @@ impl Toy for Grunion {
             }
         }
         // the camera's lamps breathe a little from one exposure to the next
-        let n = self.sheet.n;
+        let Some(sheet) = self.sheet.as_ref() else {
+            return;
+        };
+        let n = sheet.n;
         let flicker = (((n.wrapping_mul(2_654_435_761)) % 1000) as f32 / 1000.0 - 0.5) * 0.02;
-        let scale = ctx.width as f32 / self.sheet.size[0] as f32;
-        self.sheet
-            .show(&ctx.gpu, target, [flicker, scale, n as f32, 0.0]);
+        let scale = ctx.width as f32 / sheet.size[0] as f32;
+        sheet.show(&ctx.gpu, target, [flicker, scale, n as f32, 0.0]);
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {

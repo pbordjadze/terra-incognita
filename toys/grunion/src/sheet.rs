@@ -22,21 +22,30 @@ pub const RES: f64 = 0.5;
 /// Floats in the scene's uniform (scene.wgsl's `S`).
 pub const SCENE_FLOATS: usize = 4 * (4 + 3 + 48);
 
-pub struct Sheet {
-    pub size: [u32; 2],
+/// What a sheet is drawn with, made once (the shaders compiled, the pipelines and their uniforms): a new
+/// sheet of another size takes them over.
+pub struct Pipes {
     pub painter: Painter,
-    sheets: [wgpu::Texture; 2],
-    wants: [wgpu::Texture; 2],
-    want_views: [wgpu::TextureView; 2],
     scene_pipe: wgpu::RenderPipeline,
     scene_bind: wgpu::BindGroup,
     scene_u: wgpu::Buffer,
     update_pipe: wgpu::RenderPipeline,
-    update_binds: [wgpu::BindGroup; 2],
+    update_bgl: wgpu::BindGroupLayout,
     update_u: wgpu::Buffer,
     show_pipe: wgpu::RenderPipeline,
-    show_binds: [wgpu::BindGroup; 2],
+    show_bgl: wgpu::BindGroupLayout,
     show_u: wgpu::Buffer,
+    sampler: wgpu::Sampler,
+}
+
+pub struct Sheet {
+    pub size: [u32; 2],
+    pub pipes: Pipes,
+    sheets: [wgpu::Texture; 2],
+    wants: [wgpu::Texture; 2],
+    want_views: [wgpu::TextureView; 2],
+    update_binds: [wgpu::BindGroup; 2],
+    show_binds: [wgpu::BindGroup; 2],
     /// exposures made
     pub n: u64,
 }
@@ -161,25 +170,12 @@ fn pass<'a>(
 
 const COMMON: &str = include_str!("common.wgsl");
 
-impl Sheet {
-    pub fn new(gpu: &Gpu, screen: [u32; 2]) -> Sheet {
-        let size = [
-            ((screen[0] as f64 * RES).round() as u32).max(8),
-            ((screen[1] as f64 * RES).round() as u32).max(8),
-        ];
-        let sheets = [tex(gpu, size, "sheet a"), tex(gpu, size, "sheet b")];
-        let wants = [tex(gpu, size, "want a"), tex(gpu, size, "want b")];
-        let sv: Vec<wgpu::TextureView> = sheets
-            .iter()
-            .map(|t| t.create_view(&Default::default()))
-            .collect();
-        let want_views = [
-            wants[0].create_view(&Default::default()),
-            wants[1].create_view(&Default::default()),
-        ];
+impl Pipes {
+    /// The shaders compiled and their pipelines made: the slow part, done once (on its own thread where
+    /// there are threads, lib.rs).
+    pub fn new(gpu: &Gpu) -> Pipes {
         let dev = &gpu.device;
         let frag = wgpu::ShaderStages::FRAGMENT;
-
         let scene_u = uniform(gpu, "scene u", (SCENE_FLOATS * 4) as u64);
         let scene_bgl = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("scene"),
@@ -188,29 +184,13 @@ impl Sheet {
         let scene_bind = bind(gpu, "scene", &scene_bgl, &[scene_u.as_entire_binding()]);
         let scene_src = format!("{COMMON}\n{}", include_str!("scene.wgsl"));
         let scene_pipe = pipe(gpu, "grunion scene", &scene_src, &scene_bgl, FMT);
-
         let update_u = uniform(gpu, "update u", 16);
         let update_bgl = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("update"),
             entries: &[entry_u(0, frag), entry_t(1), entry_t(2), entry_t(3)],
         });
-        let ub = |k: usize| {
-            bind(
-                gpu,
-                "update",
-                &update_bgl,
-                &[
-                    update_u.as_entire_binding(),
-                    wgpu::BindingResource::TextureView(&sv[k]),
-                    wgpu::BindingResource::TextureView(&want_views[k]),
-                    wgpu::BindingResource::TextureView(&want_views[1 - k]),
-                ],
-            )
-        };
-        let update_binds = [ub(0), ub(1)];
         let update_src = format!("{COMMON}\n{}", include_str!("update.wgsl"));
         let update_pipe = pipe(gpu, "grunion update", &update_src, &update_bgl, FMT);
-
         let show_u = uniform(gpu, "show u", 16);
         let sampler = dev.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
@@ -230,41 +210,90 @@ impl Sheet {
                 },
             ],
         });
-        let sb = |k: usize| {
-            bind(
-                gpu,
-                "show",
-                &show_bgl,
-                &[
-                    show_u.as_entire_binding(),
-                    wgpu::BindingResource::TextureView(&sv[k]),
-                    wgpu::BindingResource::Sampler(&sampler),
-                ],
-            )
-        };
-        let show_binds = [sb(0), sb(1)];
         let show_src = format!("{COMMON}\n{}", include_str!("show.wgsl"));
         let show_pipe = pipe(gpu, "grunion show", &show_src, &show_bgl, gpu.format);
-
-        let sheet = Sheet {
-            size,
+        Pipes {
             painter: Painter::with_format(gpu, FMT),
-            sheets,
-            wants,
-            want_views,
             scene_pipe,
             scene_bind,
             scene_u,
             update_pipe,
-            update_binds,
+            update_bgl,
             update_u,
             show_pipe,
-            show_binds,
+            show_bgl,
             show_u,
+            sampler,
+        }
+    }
+}
+
+impl Sheet {
+    /// A fresh sheet of paper for a screen of `screen` pixels, drawn with `pipes`.
+    pub fn new(gpu: &Gpu, pipes: Pipes, screen: [u32; 2]) -> Sheet {
+        let size = Sheet::size_for(screen);
+        let sheets = [tex(gpu, size, "sheet a"), tex(gpu, size, "sheet b")];
+        let wants = [tex(gpu, size, "want a"), tex(gpu, size, "want b")];
+        let sv: Vec<wgpu::TextureView> = sheets
+            .iter()
+            .map(|t| t.create_view(&Default::default()))
+            .collect();
+        let want_views = [
+            wants[0].create_view(&Default::default()),
+            wants[1].create_view(&Default::default()),
+        ];
+        let ub = |k: usize| {
+            bind(
+                gpu,
+                "update",
+                &pipes.update_bgl,
+                &[
+                    pipes.update_u.as_entire_binding(),
+                    wgpu::BindingResource::TextureView(&sv[k]),
+                    wgpu::BindingResource::TextureView(&want_views[k]),
+                    wgpu::BindingResource::TextureView(&want_views[1 - k]),
+                ],
+            )
+        };
+        let update_binds = [ub(0), ub(1)];
+        let sb = |k: usize| {
+            bind(
+                gpu,
+                "show",
+                &pipes.show_bgl,
+                &[
+                    pipes.show_u.as_entire_binding(),
+                    wgpu::BindingResource::TextureView(&sv[k]),
+                    wgpu::BindingResource::Sampler(&pipes.sampler),
+                ],
+            )
+        };
+        let show_binds = [sb(0), sb(1)];
+        let sheet = Sheet {
+            size,
+            pipes,
+            sheets,
+            wants,
+            want_views,
+            update_binds,
+            show_binds,
             n: 0,
         };
         sheet.blank(gpu);
         sheet
+    }
+
+    /// The sheet's pixels for a screen of `screen` pixels.
+    pub fn size_for(screen: [u32; 2]) -> [u32; 2] {
+        [
+            ((screen[0] as f64 * RES).round() as u32).max(8),
+            ((screen[1] as f64 * RES).round() as u32).max(8),
+        ]
+    }
+
+    /// A new sheet of another size, drawn with this one's pipelines (nothing compiled again).
+    pub fn resized(self, gpu: &Gpu, screen: [u32; 2]) -> Sheet {
+        Sheet::new(gpu, self.pipes, screen)
     }
 
     /// Bare paper, and nothing wanted yet.
@@ -282,22 +311,23 @@ impl Sheet {
     pub fn expose(&mut self, gpu: &Gpu, scene: &[f32; SCENE_FLOATS], hand: [f32; 4]) {
         let k = (self.n % 2) as usize;
         gpu.queue
-            .write_buffer(&self.scene_u, 0, bytemuck::cast_slice(scene));
+            .write_buffer(&self.pipes.scene_u, 0, bytemuck::cast_slice(scene));
         gpu.queue
-            .write_buffer(&self.update_u, 0, bytemuck::cast_slice(&hand));
+            .write_buffer(&self.pipes.update_u, 0, bytemuck::cast_slice(&hand));
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
             let mut p = pass(&mut enc, &self.want_views[k], "grunion want");
-            p.set_pipeline(&self.scene_pipe);
-            p.set_bind_group(0, &self.scene_bind, &[]);
+            p.set_pipeline(&self.pipes.scene_pipe);
+            p.set_bind_group(0, &self.pipes.scene_bind, &[]);
             p.draw(0..3, 0..1);
         }
-        self.painter
+        self.pipes
+            .painter
             .render(gpu, &mut enc, &self.want_views[k], self.size, None);
         let next = self.sheets[1 - k].create_view(&Default::default());
         {
             let mut p = pass(&mut enc, &next, "grunion hand");
-            p.set_pipeline(&self.update_pipe);
+            p.set_pipeline(&self.pipes.update_pipe);
             p.set_bind_group(0, &self.update_binds[k], &[]);
             p.draw(0..3, 0..1);
         }
@@ -310,12 +340,12 @@ impl Sheet {
     /// lights (`look`: exposure's flicker, screen pixels a sheet pixel, the exposure's number, spare).
     pub fn show(&self, gpu: &Gpu, target: &wgpu::TextureView, look: [f32; 4]) {
         gpu.queue
-            .write_buffer(&self.show_u, 0, bytemuck::cast_slice(&look));
+            .write_buffer(&self.pipes.show_u, 0, bytemuck::cast_slice(&look));
         let k = (self.n % 2) as usize;
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
             let mut p = pass(&mut enc, target, "grunion show");
-            p.set_pipeline(&self.show_pipe);
+            p.set_pipeline(&self.pipes.show_pipe);
             p.set_bind_group(0, &self.show_binds[k], &[]);
             p.draw(0..3, 0..1);
         }
