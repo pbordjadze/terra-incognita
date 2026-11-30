@@ -1,5 +1,10 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. Its SideStore entry is in ci/sidestore_apps.json (tag throats-build).",
   "name": "Throats",
-  "bundleIdentifier": "com.pbordjadze.toy.throats"
+  "bundleIdentifier": "com.pbordjadze.toy.throats",
+  "perf": {
+    "frame_ms": 29,
+    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: 14 ms 1 in 100. A ceiling against regressions, to be brought down. Since #70, Toy::new takes 150 to 180 ms (Hill::seeded: the nearest of 25 candidates for each of 262,144 cells, measured by the steam-press sweep). That belongs in Toy::warm; this is a ceiling until then.",
+    "open_ms": 330
+  }
 }
