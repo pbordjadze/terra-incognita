@@ -12,11 +12,13 @@
 //! dyes are Paint by Moonlight's pots, and each band's flood is its fill.
 
 pub mod exposure;
+mod later;
 pub mod optics;
 pub mod print;
 pub mod sound;
 
 use exposure::Exposure;
+use later::Later;
 use print::{Print, PrintU, HZ};
 use sound::Sound;
 use toy_kit::switches::Switch;
@@ -43,7 +45,7 @@ const RULES: [&str; 4] = [
 ];
 
 pub struct Moonbow {
-    print: Print,
+    print: Later<Print>,
     exposure: Exposure,
     sound: Sound,
     bands: [optics::Band; 12],
@@ -90,8 +92,7 @@ impl Moonbow {
         self.points([c[0], c[1] - self.middles[0] * self.per_degree()])
     }
 
-    fn uniform(&self, drawing: i64, still: bool) -> PrintU {
-        let size = self.print.size();
+    fn uniform(&self, size: [u32; 2], drawing: i64, still: bool) -> PrintU {
         let mut bands = [[0.0; 4]; 12];
         for (i, b) in self.bands.iter().enumerate() {
             bands[i] = [
@@ -140,7 +141,10 @@ impl Toy for Moonbow {
         let sound = Sound::default();
         sound.flow(1.0);
         Ok(Moonbow {
-            print: Print::new(&ctx.gpu, [ctx.width, ctx.height]),
+            print: {
+                let (gpu, screen) = (ctx.gpu.clone(), [ctx.width, ctx.height]);
+                Later::new(move || Print::new(&gpu, screen))
+            },
             exposure: Exposure::default(),
             sound,
             bands,
@@ -157,7 +161,9 @@ impl Toy for Moonbow {
 
     fn resize(&mut self, ctx: &mut Ctx) {
         self.size_pt = ctx.points();
-        self.print.resize(&ctx.gpu, [ctx.width, ctx.height]);
+        if self.print.ready() {
+            self.print.get().resize(&ctx.gpu, [ctx.width, ctx.height]);
+        }
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
@@ -207,11 +213,14 @@ impl Toy for Moonbow {
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let drawing = (self.t * HZ).floor() as i64;
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        if self.print.drawn != Some(drawing) {
-            let u = self.uniform(drawing, ctx.reduce_motion);
-            self.print.make(&ctx.gpu, &mut enc, &u);
+        let screen = [ctx.width, ctx.height];
+        self.print.get().fit(&ctx.gpu, screen);
+        if self.print.get().drawn != Some(drawing) {
+            let size = self.print.get().size();
+            let u = self.uniform(size, drawing, ctx.reduce_motion);
+            self.print.get().make(&ctx.gpu, &mut enc, &u);
         }
-        self.print.project(
+        self.print.get().project(
             &ctx.gpu,
             &mut enc,
             target,
@@ -219,6 +228,10 @@ impl Toy for Moonbow {
             ctx.reduce_motion,
         );
         ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.print.ready()
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
