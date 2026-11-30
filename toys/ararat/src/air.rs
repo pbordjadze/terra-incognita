@@ -23,8 +23,9 @@ pub const DZ0: f32 = 0.05;
 /// The grid of the sky the cels are painted from: its lowest and highest height (km).
 pub const ZG_LO: f32 = 1.0;
 pub const ZG_HI: f32 = 13.0;
-/// How far the mountain's lift reaches above the plain (km, an e-folding height).
-const HM: f32 = 2.4;
+/// How far each peak's lift reaches above the plain (km, an e-folding height): Masis' high into the
+/// stack, the smaller Sis' only to its own shoulders.
+const HM: [f32; 2] = [3.4, 1.9];
 /// The picture stretches heights (`cel::View::vex`) so that Ararat stands as it does to the eye from
 /// Yerevan; the waves' lift is drawn at this fraction of it, or the plates would bend into chevrons that
 /// no one has seen. Only the drawing: whether a parcel condenses uses the whole lift.
@@ -36,7 +37,7 @@ const GAIN: f32 = 0.115;
 /// The trapped waves' top (km): their vertical shape is half a sine from the plain to here.
 const ZTOP: f32 = 13.5;
 /// How far downwind a lee train lasts (km, e-folding).
-const DECAY: f32 = 22.0;
+const DECAY: f32 = 10.0;
 /// Lift needed to condense (km): in the moistest air and the driest.
 const D_WET: f32 = 0.14;
 const D_DRY: f32 = 1.7;
@@ -59,18 +60,16 @@ pub const RULES: [&str; 3] = [
 ];
 
 /// The day's moist layers: their height upwind (km), half-thickness (km) and how moist (0..1).
-const LAYERS: [(f32, f32, f32); 7] = [
-    (4.25, 0.34, 0.97),
-    (5.2, 0.17, 0.96),
-    (5.8, 0.17, 0.95),
-    (6.4, 0.17, 0.95),
-    (7.0, 0.17, 0.94),
-    (7.6, 0.17, 0.92),
-    (8.2, 0.16, 0.9),
+const LAYERS: [(f32, f32, f32); 5] = [
+    (4.25, 0.3, 0.9),
+    (5.3, 0.12, 0.96),
+    (6.1, 0.12, 0.95),
+    (6.9, 0.11, 0.93),
+    (7.7, 0.11, 0.91),
 ];
-/// The moist band the plates stack in: between the plates' layers the air is nearly as moist, so at a
-/// strong crest the gaps condense too and the stack fuses into one body, and at its edges it splits.
-const STACK: (f32, f32, f32) = (5.0, 8.4, 0.74);
+/// The band the plates stack in, a little moister than the air around it but well short of condensing:
+/// it softens the gaps between the plates without filling them.
+const STACK: (f32, f32, f32) = (5.0, 8.1, 0.36);
 /// The air between the layers (0..1 moist), and all of it when the layers are switched off.
 const Q_DRY: f32 = 0.08;
 const Q_EVEN: f32 = 0.58;
@@ -223,9 +222,8 @@ impl Air {
         for (i, (sp, h)) in PEAKS.iter().enumerate() {
             let a = HALF[i] + 0.45 * above;
             let x = s - sp;
-            over += (h - ZB) * (HALF[i] / a) * (a * a / (x * x + a * a));
+            over += (h - ZB) * (HALF[i] / a) * (a * a / (x * x + a * a)) * (-above / HM[i]).exp();
         }
-        let over = over * (-above / HM).exp();
         let shape = (std::f32::consts::PI * ((z0 - ZB) / (ZTOP - ZB)).clamp(0.0, 1.0)).sin();
         let lee = self.lee(s);
         over + self.spring * self.gain * shape * lee
@@ -284,12 +282,11 @@ impl Air {
         let d = self.deficit(r);
         let wet = self.wet * self.wet * self.wet;
         let above = (z0 - ZB).max(0.0);
-        let fall = (-above / HM).exp();
         let shape = (std::f32::consts::PI * (above / (ZTOP - ZB)).min(1.0)).sin();
         let mut k = [[0.0f32; 2]; 2];
         for (i, (_, h)) in PEAKS.iter().enumerate() {
             let a = HALF[i] + 0.45 * above;
-            k[i] = [(h - ZB) * HALF[i] / a * fall, a * a];
+            k[i] = [(h - ZB) * HALF[i] / a * (-above / HM[i]).exp(), a * a];
         }
         let mut w = 0.0f32;
         for i in 0..c.g.len() {

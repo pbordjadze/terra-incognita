@@ -77,8 +77,9 @@ struct Streak {
 /// A breath: a curl of vapour where the finger held, unwinding into the wind.
 #[derive(Clone, Copy)]
 pub struct Puff {
+    /// where it is downwind (km) and the upwind height of the streamline it rides (km)
     pub s: f32,
-    pub z: f32,
+    pub z0: f32,
     pub age: f32,
     pub strength: f32,
 }
@@ -182,9 +183,14 @@ impl Cel {
                 };
             }
         }
-        for p in &mut self.puffs {
-            p.age += dt;
-            p.s += ds * (p.age / 1.5).min(1.0);
+        for i in 0..self.puffs.len() {
+            let p = self.puffs[i];
+            // a breath that reaches a plate on its streamline is taken into it, and goes quickly
+            let r = ((p.z0 - air::Z0_LO) / air::DZ0).round().max(0.0) as usize;
+            let joined = self.water(r, p.s) > EDGE * 2.0 && p.age > 0.5;
+            let q = &mut self.puffs[i];
+            q.age += if joined { dt * 4.0 } else { dt };
+            q.s += ds * (q.age / 1.5).min(1.0);
         }
         self.puffs.retain(|p| p.age < 4.0);
         if self.puffs.len() > 24 {
@@ -287,6 +293,62 @@ impl Cel {
                 }
             }
         }
+        self.soften();
+    }
+
+    /// The water softened across neighbouring cells, twice over, so the inker follows a smooth edge and not
+    /// the grid's steps (a pencil rough cleaned up before inking).
+    fn soften(&mut self) {
+        for _ in 0..2 {
+            for j in 0..NZ {
+                let row = &mut self.texels[j * NX..(j + 1) * NX];
+                let mut prev = row[0][0];
+                for i in 0..NX {
+                    let here = row[i][0];
+                    let next = if i + 1 < NX { row[i + 1][0] } else { here };
+                    row[i][0] = 0.25 * prev + 0.5 * here + 0.25 * next;
+                    prev = here;
+                }
+            }
+            for i in 0..NX {
+                let mut prev = self.texels[i][0];
+                for j in 0..NZ {
+                    let here = self.texels[j * NX + i][0];
+                    let next = if j + 1 < NZ {
+                        self.texels[(j + 1) * NX + i][0]
+                    } else {
+                        here
+                    };
+                    self.texels[j * NX + i][0] = 0.25 * prev + 0.5 * here + 0.25 * next;
+                    prev = here;
+                }
+            }
+            // the cells the softening reached take their plate (the upwind height) from a neighbour
+            for j in 0..NZ {
+                for i in 0..NX {
+                    let n = j * NX + i;
+                    if self.texels[n][0] <= 0.0 || self.texels[n][1] > 0.0 {
+                        continue;
+                    }
+                    let near = [(0, -1), (0, 1), (-1, 0), (1, 0)]
+                        .iter()
+                        .find_map(|(di, dj)| {
+                            let (a, b) = (i as i64 + di, j as i64 + dj);
+                            let ok = a >= 0 && b >= 0 && (a as usize) < NX && (b as usize) < NZ;
+                            let g = if ok {
+                                self.texels[b as usize * NX + a as usize][1]
+                            } else {
+                                0.0
+                            };
+                            (g > 0.0).then_some(g)
+                        });
+                    if let Some(g) = near {
+                        self.texels[n][1] = g;
+                        self.texels[n][3] = 1.0;
+                    }
+                }
+            }
+        }
     }
 
     /// The cloud water along streamline `r` at `s` km downwind (the nearest column).
@@ -329,7 +391,7 @@ impl Cel {
             }
         }
         self.streaks(air, d, out);
-        self.breaths(d, out);
+        self.breaths(air, d, out);
     }
 
     /// The plates' outlines: marching squares on the grid at the paint's edge.
@@ -406,8 +468,8 @@ impl Cel {
         }
     }
 
-    /// Each breath a curl that unwinds into a streak as the wind takes it: one shape flowing into another.
-    fn breaths(&self, d: i64, out: &mut Vec<Stroke>) {
+    /// Each breath a small cloud riding its streamline over the waves until a plate takes it in.
+    fn breaths(&self, air: &Air, d: i64, out: &mut Vec<Stroke>) {
         let k = self.view.ppp;
         // each breath a little cloud of three puffs, swelling, then thinning as the wind takes it: inked
         // all round first, then painted, so puffs that touch share one outline
@@ -419,7 +481,7 @@ impl Cel {
             if r < 0.8 * k {
                 continue;
             }
-            let c = self.view.px(p.s, p.z);
+            let c = self.view.px(p.s, air.height(p.s, p.z0));
             for (j, o) in [[-0.9f32, 0.25f32], [0.0, -0.35], [0.85, 0.2]]
                 .iter()
                 .enumerate()
@@ -432,7 +494,7 @@ impl Cel {
             out.push(Stroke {
                 a: *q,
                 b: *q,
-                r: r + 1.3 * k,
+                r: r + 1.7 * k,
                 c: INK,
             });
         }
@@ -454,6 +516,8 @@ fn boil(p: [f32; 2], d: i64, k: f32) -> [f32; 2] {
     let (gx, gy) = ((p[0] / cell).floor(), (p[1] / cell).floor());
     let h = |a: f32, b: f32| ((a * 127.1 + b * 311.7 + d as f32 * 74.7).sin() * 43758.5).fract();
     let (fx, fy) = (p[0] / cell - gx, p[1] / cell - gy);
+    // eased between the lattice's points, so the line bends smoothly and never kinks
+    let (fx, fy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
     let lerp = |o: f32| {
         let a = h(gx + o, gy) * (1.0 - fx) + h(gx + 1.0 + o, gy) * fx;
         let b = h(gx + o, gy + 1.0) * (1.0 - fx) + h(gx + 1.0 + o, gy + 1.0) * fx;

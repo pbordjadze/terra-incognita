@@ -224,7 +224,7 @@ impl Toy for Ararat {
                 let (s, z) = self.finger_air(p, ctx.ppp);
                 self.cel.puffs.push(Puff {
                     s,
-                    z,
+                    z0: z - self.air.lift(s, z) * air::DRAW_LIFT,
                     age: 0.0,
                     strength: 0.4,
                 });
@@ -276,7 +276,7 @@ impl Toy for Ararat {
                 f.puff = 0.0;
                 puffs.push(Puff {
                     s,
-                    z,
+                    z0,
                     age: 0.0,
                     strength: (f.held / 2.0).min(1.0),
                 });
@@ -350,7 +350,7 @@ impl Toy for Ararat {
             ("masis".into(), pt(0.0, 5.137)),
             ("cap".into(), pt(0.0, 5.7)),
             ("lee".into(), pt(9.0, 6.6)),
-            ("high".into(), pt(6.0, 9.2)),
+            ("high".into(), pt(6.0, 8.7)),
             ("sky".into(), pt(4.0, 7.8)),
         ]
     }

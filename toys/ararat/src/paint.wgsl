@@ -151,11 +151,12 @@ fn city(px: vec2<f32>, k: f32) -> vec4<f32> {
 // The plates: one cream paint for the lit cloud, and a second paint on each plate's underside, its colour
 // by the height its air came from, as the low sun colours a stack from below.
 fn under(z0: f32) -> vec3<f32> {
-  let i = i32(floor((z0 - 3.7) / 1.5 + 50.0)) % 4;
-  if (i == 0) { return vec3<f32>(0.98, 0.62, 0.62); }
-  if (i == 1) { return vec3<f32>(0.99, 0.74, 0.50); }
-  if (i == 2) { return vec3<f32>(0.80, 0.66, 0.95); }
-  return vec3<f32>(1.0, 0.84, 0.48);
+  // the cap's shadow side lavender, the plates' one evening light from apricot low to dusty rose high
+  let cap = vec3<f32>(0.78, 0.71, 0.93);
+  let low = vec3<f32>(0.98, 0.80, 0.60);
+  let high = vec3<f32>(0.94, 0.70, 0.70);
+  let lit = mix(low, high, smoothstep(5.0, 8.0, z0));
+  return mix(cap, lit, smoothstep(4.6, 5.0, z0));
 }
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
@@ -177,7 +178,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let inside = cell.y > 0.5 && cell.y < u.grid.y - 0.5;
   if (inside && f.r > EDGE + slop && town.a < 0.5) {
     var pc = vec3<f32>(1.0, 0.97, 0.90);
-    let below = fld(cell + vec2<f32>(0.0, 2.4));
+    let below = fld(cell + vec2<f32>(0.0, 1.5));
     if (below.r < EDGE * 1.5) { pc = under(f.g / max(f.a, 1e-3)); }
     c = pc * (1.0 + (noise2(px / (22.0 * k) + vec2<f32>(d, 0.0)) - 0.5) * 0.04);
   }

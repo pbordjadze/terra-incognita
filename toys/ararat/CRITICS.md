@@ -57,3 +57,31 @@ Maker's answer: taken.
   adds twice as fast, and the duduk is louder.
 - Text: "Drag left for more wind, right for less. Hold in the sky to add moisture." "The cloud stays put
   while the wind blows through it." Plainer switch labels.
+
+## Round 3 · 2026-11-30 ET · build after round 2's fixes
+First: Masis and Sis, the Cascade, and the cap hugging the summit like a hood, swelling within 2 s. By 8 s
+two columns of plates stand six high, cream to yellow to pink, with the streaks crossing them.
+| Weakest: round 2's lattice came back. At rest there are two columns of separate outlined pills, and after a
+drag a 3×6 grid. Where two plates join through a neck they look like spools or hamburger buns, and the pink
+and yellow plates high up look like candy.
+| Change: fewer, longer plates: thin, smooth lenses that nest into one stack tapering out of the cap.
+| Also: at 1:1 the outlines are stair-stepped and jittery, a digital edge rather than ink. The breath cloud
+is an unoutlined cumulus that never joins the stack. Even air's two torn scraps still look like a glitch.
+| Couldn't judge: the sound by ear (rest −15 to −17 dBFS, a drag +3 to 4 dB, a breath +3 to 4 dB), feel,
+frame rate, the sheet's wording (rules.png shows no sheet).
+| Ship: no.
+
+Maker's answer: taken, and the critic is called after three rounds.
+- One stack: four thin plates (where there were six) over the cap. Only Masis' lift now reaches up into
+  them, so they nest over its summit, each shorter than the one below. The lee trains decay over 10 km, so
+  downwind of the stack only small fraying scraps remain. The moist band between the plates no longer
+  condenses, so there are no necks or spools.
+- The plates' undersides are one evening light, apricot low to dusty rose high, over a narrower band. The
+  cap's underside is lavender.
+- The outlines follow the cloud water softened over neighbouring cells, and the hand's boil eases between
+  its points, so the line bends smoothly at 1:1.
+- A breath is inked all round, rides its streamline over the waves, and is taken into the plate it reaches.
+- Even air now gives one smooth lens over the summit.
+- The sheet is drawn by the frame; `tools/kit/shell_text.py` on the rules shot shows it whole.
+- Left open, unjudged by a critic: whether the single stack reads as Sahakyants' flow rather than as
+  stickers; the sound's response to a finger (+3 to 4 dB) may be modest.
