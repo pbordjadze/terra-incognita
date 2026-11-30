@@ -26,6 +26,8 @@ pub struct Atlas {
     pub w: usize,
     pub h: usize,
     pub px: Vec<[f32; 4]>,
+    /// the same, encoded for the GPU as it is painted (the first mip level)
+    bytes: Vec<u8>,
 }
 
 /// A region of the atlas, in texels.
@@ -55,6 +57,7 @@ impl Atlas {
             w,
             h,
             px: vec![[0.0, 0.0, 0.0, 0.0]; w * h],
+            bytes: vec![0; w * h * 4],
         }
     }
 
@@ -69,66 +72,90 @@ impl Atlas {
             let v = (j as f32 + 0.5) / r.h as f32;
             for i in 0..r.w {
                 let u = (i as f32 + 0.5) / r.w as f32;
-                let c = f(u, v);
-                self.px[(r.y + j) * self.w + r.x + i] = [
-                    c[0].clamp(0.0, 1.0),
-                    c[1].clamp(0.0, 1.0),
-                    c[2].clamp(0.0, 1.0),
-                    c[3].clamp(0.0, 1.0),
-                ];
+                let c = f(u, v).map(|x| x.clamp(0.0, 1.0));
+                let k = (r.y + j) * self.w + r.x + i;
+                self.px[k] = c;
+                self.bytes[k * 4..k * 4 + 4].copy_from_slice(&encode(c));
             }
         }
-    }
-
-    /// The atlas and its mip levels as RGBA8 bytes (rgb sRGB-encoded, for an `Rgba8UnormSrgb` texture,
-    /// so the glazes' darks keep their steps), each level half the last, by 2×2 averages in linear light.
-    pub fn levels(&self, count: u32) -> Vec<(usize, usize, Vec<u8>)> {
-        let mut out = Vec::new();
-        let (mut w, mut h) = (self.w, self.h);
-        let mut cur = self.px.clone();
-        for level in 0..count {
-            if level > 0 {
-                let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-                let mut next = vec![[0.0f32; 4]; nw * nh];
-                for y in 0..nh {
-                    for x in 0..nw {
-                        let mut s = [0.0f32; 4];
-                        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                            let p = cur[(y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)];
-                            for k in 0..4 {
-                                s[k] += p[k] * 0.25;
-                            }
-                        }
-                        next[y * nw + x] = s;
-                    }
-                }
-                cur = next;
-                w = nw;
-                h = nh;
-            }
-            let mut bytes = Vec::with_capacity(w * h * 4);
-            for p in &cur {
-                bytes.extend_from_slice(&[
-                    to_srgb8(p[0]),
-                    to_srgb8(p[1]),
-                    to_srgb8(p[2]),
-                    (p[3] * 255.0 + 0.5) as u8,
-                ]);
-            }
-            out.push((w, h, bytes));
-        }
-        out
     }
 }
 
+/// The atlas's mip chain, made one level at a time (so the work can be sliced, `Toy::warm`).
+pub struct Mips {
+    w: usize,
+    h: usize,
+    cur: Vec<[f32; 4]>,
+    first: Option<Vec<u8>>,
+}
+
+impl Mips {
+    pub fn new(a: Atlas) -> Mips {
+        Mips {
+            w: a.w,
+            h: a.h,
+            cur: a.px,
+            first: Some(a.bytes),
+        }
+    }
+
+    /// The next level: its size and RGBA8 bytes (rgb sRGB-encoded, for an `Rgba8UnormSrgb` texture, so
+    /// the glazes' darks keep their steps), each level half the last, by 2×2 averages in linear light.
+    pub fn next(&mut self) -> (usize, usize, Vec<u8>) {
+        if let Some(bytes) = self.first.take() {
+            return (self.w, self.h, bytes);
+        }
+        let (w, h) = (self.w, self.h);
+        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut next = vec![[0.0f32; 4]; nw * nh];
+        for y in 0..nh {
+            for x in 0..nw {
+                let mut s = [0.0f32; 4];
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let p = self.cur[(y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)];
+                    for k in 0..4 {
+                        s[k] += p[k] * 0.25;
+                    }
+                }
+                next[y * nw + x] = s;
+            }
+        }
+        self.cur = next;
+        self.w = nw;
+        self.h = nh;
+        let bytes = self.cur.iter().flat_map(|&p| encode(p)).collect();
+        (self.w, self.h, bytes)
+    }
+}
+
+/// A texel as the GPU takes it: rgb sRGB-encoded, a linear.
+fn encode(p: [f32; 4]) -> [u8; 4] {
+    [
+        to_srgb8(p[0]),
+        to_srgb8(p[1]),
+        to_srgb8(p[2]),
+        (p[3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8,
+    ]
+}
+
+/// Linear light to an sRGB byte, by a table (the atlas has millions of texels to encode).
 fn to_srgb8(x: f32) -> u8 {
-    let x = x.clamp(0.0, 1.0);
-    let s = if x <= 0.003_130_8 {
-        x * 12.92
-    } else {
-        1.055 * x.powf(1.0 / 2.4) - 0.055
-    };
-    (s * 255.0 + 0.5) as u8
+    const N: usize = 16384;
+    static TABLE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let t = TABLE.get_or_init(|| {
+        (0..=N)
+            .map(|i| {
+                let x = i as f32 / N as f32;
+                let s = if x <= 0.003_130_8 {
+                    x * 12.92
+                } else {
+                    1.055 * x.powf(1.0 / 2.4) - 0.055
+                };
+                (s * 255.0 + 0.5) as u8
+            })
+            .collect()
+    });
+    t[(x.clamp(0.0, 1.0) * N as f32 + 0.5) as usize]
 }
 
 /// A glazed plate being built up at one point: start clear, lay glazes, lay black.

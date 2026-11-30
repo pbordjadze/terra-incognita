@@ -1,7 +1,7 @@
 //! The lanterns on the GPU: the painted atlas (with its mip levels, the lenses' focus), the smoke's
 //! grid, and one full-screen pass (`project.wgsl`) that sums every lantern's light on the screen.
 
-use crate::glass::{Atlas, Region};
+use crate::glass::Region;
 use crate::mist::{GH, GW};
 use crate::slides::*;
 use toy_kit::Gpu;
@@ -123,28 +123,27 @@ impl Lanterns {
     }
 
     /// The painted slides, every mip level (once, when the painting is done).
-    pub fn upload_atlas(&self, gpu: &Gpu, a: &Atlas) {
-        for (level, (w, h, bytes)) in a.levels(MIPS).into_iter().enumerate() {
-            gpu.queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &self.atlas,
-                    mip_level: level as u32,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                &bytes,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(w as u32 * 4),
-                    rows_per_image: Some(h as u32),
-                },
-                wgpu::Extent3d {
-                    width: w as u32,
-                    height: h as u32,
-                    depth_or_array_layers: 1,
-                },
-            );
-        }
+    /// One mip level of the painted atlas onto the GPU.
+    pub fn upload_level(&self, gpu: &Gpu, level: u32, (w, h, bytes): (usize, usize, Vec<u8>)) {
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.atlas,
+                mip_level: level,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &bytes,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(w as u32 * 4),
+                rows_per_image: Some(h as u32),
+            },
+            wgpu::Extent3d {
+                width: w as u32,
+                height: h as u32,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 
     pub fn draw(
