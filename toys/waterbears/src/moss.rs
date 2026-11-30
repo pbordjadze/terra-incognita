@@ -192,6 +192,31 @@ impl Leaf {
     }
 }
 
+/// Lays leaf `k` over a raster `rw` squares wide.
+fn paint(leaf: &Leaf, k: usize, raster: &mut [u8], rw: usize, rh: usize) {
+    let step = RASTER_UM * 0.7;
+    let nu = (leaf.len / step) as usize;
+    for i in 0..=nu {
+        let u = i as f32 / nu as f32;
+        let (_, n) = leaf.frame(u);
+        let c = leaf.centre(u);
+        let hw = leaf.half_at(u);
+        let ns = (2.0 * hw / step).ceil() as usize + 1;
+        for j in 0..=ns {
+            let s = -1.0 + 2.0 * j as f32 / ns as f32;
+            if let Some(r) = index(add(c, scale(n, s * hw)), rw, rh) {
+                raster[r] = k as u8 + 1;
+            }
+        }
+    }
+}
+
+fn index(p: [f32; 2], rw: usize, rh: usize) -> Option<usize> {
+    let (x, y) = (p[0] / RASTER_UM, p[1] / RASTER_UM);
+    (x >= 0.0 && y >= 0.0 && (x as usize) < rw && (y as usize) < rh)
+        .then(|| y as usize * rw + x as usize)
+}
+
 /// The blade's outline: a clasping base, widest a third of the way up, tapering to an acute tip.
 pub fn profile(u: f32) -> f32 {
     let u = u.clamp(0.0, 1.0);
@@ -217,6 +242,9 @@ pub struct Moss {
     /// the leaves' shapes when the raster was made, and how long ago
     shaped: f32,
     since: f32,
+    /// the next raster, made a leaf a step so that no one frame pays for all of it
+    next: Vec<u8>,
+    building: Option<usize>,
 }
 
 impl Moss {
@@ -249,6 +277,8 @@ impl Moss {
             rh,
             shaped: -1.0,
             since: 0.0,
+            next: vec![0; rw * rh],
+            building: None,
         };
         m.rasterise();
         m
@@ -258,48 +288,47 @@ impl Moss {
         for l in &mut self.leaves {
             l.step(water, dt);
         }
-        // the raster follows the leaves' folding a few times a second (it costs a millisecond or so)
+        // the raster follows the leaves' folding a few times a second, a leaf a step into the next raster
         self.since += dt;
-        let shape: f32 = self.leaves.iter().map(|l| l.open.iter().sum::<f32>()).sum();
-        if (shape - self.shaped).abs() > 0.05 && self.since > 0.2 {
-            self.rasterise();
+        match self.building {
+            Some(k) if k < self.leaves.len() => {
+                paint(&self.leaves[k], k, &mut self.next, self.rw, self.rh);
+                self.building = Some(k + 1);
+            }
+            Some(_) => {
+                std::mem::swap(&mut self.raster, &mut self.next);
+                self.building = None;
+            }
+            None => {
+                let shape = self.shape();
+                if (shape - self.shaped).abs() > 0.05 && self.since > 0.2 {
+                    self.next.iter_mut().for_each(|r| *r = 0);
+                    self.shaped = shape;
+                    self.since = 0.0;
+                    self.building = Some(0);
+                }
+            }
         }
+    }
+
+    fn shape(&self) -> f32 {
+        self.leaves.iter().map(|l| l.open.iter().sum::<f32>()).sum()
     }
 
     /// Fills the raster with the topmost leaf over each square (later leaves lie on earlier ones).
     pub fn rasterise(&mut self) {
         self.raster.iter_mut().for_each(|r| *r = 0);
-        let step = RASTER_UM * 0.7;
         for (k, leaf) in self.leaves.iter().enumerate() {
-            let nu = (leaf.len / step) as usize;
-            for i in 0..=nu {
-                let u = i as f32 / nu as f32;
-                let (_, n) = leaf.frame(u);
-                let c = leaf.centre(u);
-                let hw = leaf.half_at(u);
-                let ns = (2.0 * hw / step).ceil() as usize + 1;
-                for j in 0..=ns {
-                    let s = -1.0 + 2.0 * j as f32 / ns as f32;
-                    let p = add(c, scale(n, s * hw));
-                    if let Some(r) = self.index(p) {
-                        self.raster[r] = k as u8 + 1;
-                    }
-                }
-            }
+            paint(leaf, k, &mut self.raster, self.rw, self.rh);
         }
-        self.shaped = self.leaves.iter().map(|l| l.open.iter().sum::<f32>()).sum();
+        self.shaped = self.shape();
         self.since = 0.0;
-    }
-
-    fn index(&self, p: [f32; 2]) -> Option<usize> {
-        let (x, y) = (p[0] / RASTER_UM, p[1] / RASTER_UM);
-        (x >= 0.0 && y >= 0.0 && (x as usize) < self.rw && (y as usize) < self.rh)
-            .then(|| y as usize * self.rw + x as usize)
+        self.building = None;
     }
 
     /// The topmost leaf at `p`, if any.
     pub fn top(&self, p: [f32; 2]) -> Option<usize> {
-        self.index(p)
+        index(p, self.rw, self.rh)
             .and_then(|i| self.raster[i].checked_sub(1))
             .map(|k| k as usize)
     }
