@@ -4,7 +4,7 @@
 //! and ticking on the glass as a finger pushes them, as many as it moves, and, as the fable gives each
 //! of its characters an instrument, one voice for each thing here (never Prokofiev's tunes): the river
 //! a reed, its every stretch under the finger a note rising, a touch a low one; a bend cut off into a
-//! lake the horns, low and held, as the sand of the neck runs back into a pile.
+//! lake the horns, low, swelling and falling away, as the sand of the neck runs back into a pile.
 
 use std::sync::Arc;
 use toy_kit::voice::{sine, soft, Ear, Noise, OnePole, Svf};
@@ -140,7 +140,9 @@ pub struct Sound {
     hiss_live: bool,
     reeds: [Reed; 6],
     next_reed: usize,
-    horns: Horns,
+    /// two sets of horns in turn, so a new cut never cuts off the last
+    horns: [Horns; 2],
+    next_horns: usize,
     /// the cut's sand running back: how long it still runs
     pile: f32,
 }
@@ -168,12 +170,24 @@ impl Sound {
             hiss_live: false,
             reeds: [Reed::default(); 6],
             next_reed: 0,
-            horns: Horns::default(),
+            horns: [Horns::default(); 2],
+            next_horns: 0,
             pile: 0.0,
         }
     }
 
     fn reed(&mut self, hz: f32, amp: f32, len: f32, pan: f32) {
+        // the quietest reed gives way (a silent one first), so a ringing note is never cut off
+        let level = |r: &Reed| {
+            if r.live {
+                (-r.t / r.len).exp() * r.amp
+            } else {
+                -1.0
+            }
+        };
+        self.next_reed = (0..self.reeds.len())
+            .min_by(|&a, &b| level(&self.reeds[a]).total_cmp(&level(&self.reeds[b])))
+            .unwrap_or(0);
         self.reeds[self.next_reed] = Reed {
             hz,
             amp,
@@ -182,7 +196,6 @@ impl Sound {
             live: true,
             ..Reed::default()
         };
-        self.next_reed = (self.next_reed + 1) % self.reeds.len();
     }
 }
 
@@ -194,7 +207,8 @@ impl Synth for Sound {
         let sand = clean(e.sand.get()).clamp(0.0, 1.0);
         let sand_pan = clean(e.sand_pan.get()).clamp(-1.0, 1.0);
         if e.stretches.take() >= 1.0 {
-            let step = clean(e.stretch_step.get()).clamp(0.0, 30.0) as i32;
+            // (two octaves and a step at most: higher, the reed's upper partials would fold back down)
+            let step = clean(e.stretch_step.get()).clamp(0.0, 14.0) as i32;
             let pan = clean(e.stretch_pan.get()).clamp(-1.0, 1.0);
             self.reed(step_hz(step + 5), 0.14, 0.18, pan);
         }
@@ -203,7 +217,8 @@ impl Synth for Sound {
         }
         if e.cuts.take() >= 1.0 {
             let k = clean(e.cut_chord.get()).max(0.0) as usize % CHORDS.len();
-            self.horns = Horns {
+            self.next_horns = (self.next_horns + 1) % self.horns.len();
+            self.horns[self.next_horns] = Horns {
                 hz: CHORDS[k],
                 amp: 0.3,
                 pan: clean(e.cut_pan.get()).clamp(-1.0, 1.0),
@@ -225,16 +240,21 @@ impl Synth for Sound {
             let moving = self.sand + self.pile * 0.6;
             let mut imp = 0.0;
             if moving > 0.0 {
-                self.grain_wait -= dt;
+                // a wait drawn while the sand was barely moving gives way as soon as it moves faster
+                let mean = 1.0 / (20.0 + 500.0 * moving);
+                self.grain_wait = self.grain_wait.min(3.0 * mean) - dt;
                 if self.grain_wait <= 0.0 {
                     let r = self.noise.white() * 0.5 + 0.5;
                     // grains a second: a few hundred under a hard push
-                    self.grain_wait = -(r.max(1e-4)).ln() / (20.0 + 500.0 * moving);
+                    self.grain_wait = -(r.max(1e-4)).ln() * mean;
                     imp = (0.4 + 0.6 * (self.noise.white() * 0.5 + 0.5)) * moving.sqrt();
                 }
+            } else {
+                self.grain_wait = 0.0;
             }
             if imp > 0.0 {
-                self.grain = 0.02 * sr;
+                // a grain rings a few milliseconds (then let go, before it can fall into subnormals)
+                self.grain = 0.004 * sr;
             }
             let mut grains = 0.0;
             if self.grain > 0.0 {
@@ -261,9 +281,11 @@ impl Synth for Sound {
                 l += y * (0.5 - 0.4 * v.pan);
                 r += y * (0.5 + 0.4 * v.pan);
             }
-            let h = self.horns.tick(sr);
-            l += h * (0.5 - 0.3 * self.horns.pan);
-            r += h * (0.5 + 0.3 * self.horns.pan);
+            for hs in self.horns.iter_mut() {
+                let h = hs.tick(sr);
+                l += h * (0.5 - 0.3 * hs.pan);
+                r += h * (0.5 + 0.3 * hs.pan);
+            }
             let (l, r) = (soft(l * 2.5), soft(r * 2.5));
             if channels >= 2 {
                 out[f * channels] = l;

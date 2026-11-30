@@ -71,6 +71,6 @@ What is measured, what is modelled, what is drawn (painting-company row 218).
   hissing on the glass as a finger pushes them, as many as it moves; and, as the fable gives each
   character an instrument, one voice for each thing here (never Prokofiev's music): the river a reed, each
   stretch under the finger a note rising, a touch by the river a low one; a bend cut off into a lake the
-  horns, low and held, while the neck's sand runs back into a pile.
+  horns, low, swelling and falling away, while the neck's sand runs back into a pile.
 - **Drawn, not sourced:** all of it: the grains' sound, the instruments given to the river and the cut,
   the scale and chords, and every level and length.

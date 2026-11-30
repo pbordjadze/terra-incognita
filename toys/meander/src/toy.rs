@@ -464,8 +464,8 @@ impl Toy for Meander {
             let rate = self.heard.moved / dt / 800.0;
             self.heard.ears.sand.set(rate.min(1.0) as f32);
             self.heard.ears.sand_pan.set(self.heard.pan);
+            self.heard.moved = 0.0;
         }
-        self.heard.moved = 0.0;
         // the river doesn't move while a new course is being drawn over it
         // the clock runs fast while bends grow and slows as a neck on screen closes, so each cut is
         // seen: from about twenty years a second down to six
