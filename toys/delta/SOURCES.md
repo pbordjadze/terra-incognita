@@ -61,3 +61,17 @@ the trees dark green); the inverter before the classifier; the
 threshold's slow drift, the lines' time-base wobble, the chroma's lag, the raster's dark lines and the
 tape's snow (none with Reduce Motion, except the raster); 260 picture elements across and 30 frames a
 second.
+
+## The sound (a voltage-controlled modular, `src/sound.rs`)
+
+Sandin built the Image Processor from the Moog: "we asked the question of what it would mean to do the
+visual equivalent of a Moog synthesizer"; "I just went through all the Moog modules" (Sandin, in the
+Vasulkas' Eigenwelt catalogue, https://www.vasulka.org/archive/eigenwelt/pdf/132-135.pdf). In
+performance its sound was played beside it: "Dan Sandin on the Image Processor, and Bob Snyder on the
+sound keyboard" (Video Data Bank, Aura of IEVE, 1975); RYRAL (1976) had Snyder "performing experimental
+electronic music on an analog EMU synthesizer" (Rhizome, secondary). So the Delta is patched on
+`toy_kit::voice::analog`'s modules (oscillator, four-pole ladder, sample-and-hold; their circuits our
+reading). That one signal drove both picture and sound is our patch, not a source's claim. Drawn: the
+water as noise through the ladder, opening as the flood spreads and placed to the leaning side; the
+flood as two saws a fifth apart swelling with the wet land; the rains as the sample-and-hold stepping a
+triangle through A minor pentatonic, faster with the rain, higher with the green.

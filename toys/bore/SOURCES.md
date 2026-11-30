@@ -34,8 +34,7 @@ level along the estuary through one tide.
 The funnel's gain is a factor on the mouth's range rather than the whole bay; the bed and breadth are
 smooth curves, not surveyed. The pace (hours of tide in seconds, slowing as the bore comes near), the
 camera's walk down to the steps, the crowd, the spray thrown up the wall, the far shore and the moon's
-place in the sky are drawn. The sound is filtered noise: a roar that rises as the bore nears, the hiss of
-the flood, the crowd.
+place in the sky are drawn. The sound is below (*The sound*).
 
 ## The look: ink-wash (after the real films; the details drawn)
 
@@ -48,3 +47,20 @@ the flood, the crowd.
   paper, churned flood behind it, the fish-scale stones of the revetment in a few faint arcs, a firm
   stroke at the wall's edge, warm mottled paper, a vermilion seal of cut strokes (no characters). The
   crowd and spray are brush marks over it. A painter's reading of the finished films, not their method.
+
+## The sound: a folk ensemble playing the storm
+
+- The style's film: Wikipedia, *Where is Mama*, credits "Composer | 作曲 | 吴应炬 | Wu Yingju"
+  (https://en.wikipedia.org/wiki/Where_is_Mama, as fetched for the sound's research, November 30, 2026).
+  No fetched page names the score's instruments (searches for 笛子, 古筝, 琵琶 and 古琴 with the film found
+  none).
+- So (`src/sound.rs`) the bore is played by a small Chinese folk ensemble, synthesised, in the pentatonic
+  gong mode: the big drum's roll for its roar as it comes up the river, its strokes closer together and
+  louder the nearer and higher the wall; the zither's strings swept down in tremolo where it breaks; the
+  great gong, sinking in pitch as it rings, and the cymbals when it reaches the seawall beside us, as
+  loud as it is big; the bamboo flute, its membrane buzzing, the crowd's waiting, soft while they wait and
+  climbing as the bore nears. A finger dragging the moon
+  plucks a zither string for each day it passes, low and full at the springs, high and thin at the neaps.
+- **Drawn, not sourced:** every instrument (a guess at a 1960 Shanghai studio's ensemble, not its
+  documented score), the drum's accelerating roll and the falling gong after the opera's percussion as
+  commonly described, the mode, and every level and length.
