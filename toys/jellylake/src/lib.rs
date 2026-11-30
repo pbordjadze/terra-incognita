@@ -380,8 +380,9 @@ impl Toy for JellyfishLake {
             vec![info::Stroke::drag(
                 0.4,
                 1.6,
-                [(s[0] * 0.85) as f64, (s[1] * 0.45) as f64],
-                [(s[0] * 0.15) as f64, (s[1] * 0.45) as f64],
+                // from the sun, along the surface where it rides
+                [self.sun_x() as f64, (s[1] * SURFACE * 0.55) as f64],
+                [(s[0] * 0.15) as f64, (s[1] * SURFACE * 0.55) as f64],
             )],
         ))
     }
