@@ -1,0 +1,30 @@
+# Period voices: each toy's sound in its style's own means
+
+Each styled toy's sound is still made live from its simulation (no recordings), but voiced the way its
+style's sound was made: with the film's own sound technique where it had one, and with its year's
+instrument where the film was silent. The shared pieces are `toy_kit::voice` (`docs/kit.md`); each
+toy's SOURCES.md says what is attested and what is drawn.
+
+## The instruments
+
+### Six-operator FM, 1983 (`toy_kit::voice::fm`)
+
+Attested (K. Shirriff, "Reverse-engineering the Yamaha DX7 synthesizer's sound chip",
+https://www.righto.com/2021/12/yamaha-dx7-chip-reverse-engineering.html): "The Yamaha DX7 digital
+synthesizer (1983)"; "16 simultaneous notes, with 6 operators (oscillators) for each note"; it
+"implements 32 different ways of combining these oscillators"; on feedback, "the previous two feedback
+values are averaged to provide stability", and "An algorithm can only have one self-feedback loop";
+its sine and exponential come from lookup tables in ROM, as `voice::sine`'s table does here.
+The instrument has no filter (https://en.wikipedia.org/wiki/DX7, secondary).
+
+Our reading, not from those pages: the three algorithms' wiring (1, 5 and 32, from the instrument's
+algorithm chart as commonly drawn), the four-stage envelope given as times rather than the DX7's rates,
+the mod wheel as one scale on every modulator, and stereo placement (as on a mixing desk; the
+instrument's own outputs are not described in the sources). Its converter and exact sample rate are
+not modelled.
+
+## The toys
+
+| Toy | Style | The style's sound | Voice |
+| --- | --- | --- | --- |
+| Murmuration | Kawaguchi, Growth (1983) | silent ("Color/Silent", SIGGRAPH archive) | its year's instrument: six-operator FM |
