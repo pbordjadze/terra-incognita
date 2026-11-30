@@ -76,6 +76,15 @@ impl Terra {
     fn tap(&mut self, ctx: &mut Ctx, at: [f64; 2], t: f64) {
         match self.life.hit(&self.globe, at) {
             Some(Hit::Door(i)) => self.raise_card(ctx, i, t),
+            Some(Hit::Neighbours(all)) => {
+                // lights no nearness parts: the first's card, and each touch after it the next one's
+                let up = self.card.is_some_and(|c| c.gone.is_none());
+                let next = match all.iter().position(|&i| up && i == self.door) {
+                    Some(k) => all[(k + 1) % all.len()],
+                    None => all[0],
+                };
+                self.raise_card(ctx, next, t);
+            }
             Some(Hit::Many(ll)) => {
                 // a gathering: the Earth comes down toward it until its lights part
                 self.put_card_away(t);
