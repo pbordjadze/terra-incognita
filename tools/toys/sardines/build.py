@@ -213,7 +213,7 @@ def main():
     sheet.save(OUT / 'figures.png', optimize=True)
     (OUT / 'figures.json').write_text(json.dumps({'size': SHEET, 'pieces': meta}, indent=1) + '\n')
     if args.preview:
-        sheet.point(lambda v: 255 if v > 127 else 0).save(args.preview)
+        sheet.point([0] * 128 + [255] * 128).save(args.preview)
     print(f'{len(meta)} pieces, the sheet filled to row {y + row} of {SHEET}')
 
 

@@ -77,15 +77,18 @@ fn rays(w: vec2<f32>, t: f32, layer: f32) -> f32 {
   let s = surface(w.x, t);
   var card = 0.0;
   if (w.y > s) {
-    // the sky: bare glass down by the sea, one sheet of tissue high up, its lower edge cut in long scallops
+    // the sky: bare glass, the lamp's glow through it
     let sky = w.y - s;
-    layers = layers + 0.8 * smoothstep(-fine, fine, sky - edge(w.x * 0.7, 5.6, 3.0, t, 0.01));
-    // far off, the Wild Coast: steep headlands with the sea between, card under tissue, slid only a little as
-    // the camera follows
+    // far off, the Wild Coast: steep headlands with the sea between, cut from grey paper with a fringe of bush
+    // along the ridge snipped tuft by tuft, and a nearer, darker one; slid only a little as the camera follows
     let fx = w.x * 0.15 + (px.x - u.screen.x * 0.5) / u.view.z * 0.2;
     let head = sin(fx * 0.75 + 0.9);
-    let hill = (0.95 + 0.2 * sin(fx * 2.1) + 0.08 * sin(fx * 7.1)) * smoothstep(0.15, 0.45, head) - 0.05;
-    layers = layers + 1.2 * smoothstep(-fine, fine, hill - sky);
+    let tuft = 0.07 * abs(sin(w.x * 6.3)) + 0.04 * abs(sin(w.x * 15.1 + 1.0));
+    let hill = (1.15 + 0.25 * sin(fx * 2.1) + 0.08 * sin(fx * 7.1)) * smoothstep(0.1, 0.4, head) - 0.05;
+    layers = layers + 1.6 * smoothstep(-fine, fine, hill + tuft * step(0.05, hill) - sky);
+    let near = sin(fx * 1.3 - 2.2);
+    let hill2 = 0.55 * smoothstep(0.3, 0.6, near) + 0.05 * sin(w.x * 2.3) - 0.05;
+    layers = layers + 2.4 * smoothstep(-fine, fine, hill2 + tuft * 0.7 * step(0.05, hill2) - sky);
   } else {
     // the water: Bartosch's tissue waves at the top, each piece its own crest
     for (var j = 0; j < 3; j = j + 1) {
@@ -95,13 +98,13 @@ fn rays(w: vec2<f32>, t: f32, layer: f32) -> f32 {
     }
     // and Turck's layers of paper below, one more sheet at each depth, each cut along its own edge, the
     // upper ones with strips cut out where the light comes down
-    let depths = array<f32, 5>(2.0, 6.0, 12.0, 19.0, 27.0);
-    for (var k = 0; k < 5; k = k + 1) {
+    let depths = array<f32, 4>(2.5, 8.0, 13.5, 19.0);
+    for (var k = 0; k < 4; k = k + 1) {
       let fk = f32(k);
       let under = smoothstep(-fine, fine, -w.y - edge(w.x, depths[k], fk + 1.0, t, 0.05));
       var keep = 1.0;
-      if (k < 3) { keep = 1.0 - rays(w, t, fk) * (0.8 - 0.2 * fk); }
-      layers = layers + under * keep;
+      if (k < 2) { keep = 1.0 - rays(w, t, fk) * 0.25; }
+      layers = layers + under * keep * 0.9;
     }
   }
   // the waterline: a strip of black card along the surface, scallops cut hanging from it

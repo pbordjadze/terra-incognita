@@ -27,16 +27,18 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Toy};
 pub const PLACE: (f64, f64) = (29.55, -31.63);
 /// The camera: frames a second (as Reiniger shot), the sea's width across a phone (m), where the surface sits.
 const FPS: f64 = 24.0;
-const WIDTH_M: f32 = 15.0;
-const SURFACE_AT: f32 = 0.22;
+const WIDTH_M: f32 = 13.5;
+const SURFACE_AT: f32 = 0.32;
 /// How many sardines in the ball, and in the far shoal under the tissue.
-const FISH: usize = 1200;
-const FAR: usize = 520;
+pub const FISH: usize = 640;
+const FAR: usize = 110;
 /// How long the sea runs before the first frame (s), and frames a slice of that.
 const RUN_AHEAD: u32 = 30 * FPS as u32;
 /// The shoal's seed: the run-ahead of this one ends with the ball milling (examples/sim.rs tries others).
-const SEED: u64 = 16;
+pub const SEED: u64 = 8;
 const SLICE: u32 = 12;
+/// The quiet end of the run-ahead (frames): no dive or charge in it.
+const CALM: u32 = 8 * FPS as u32;
 
 const RULES: [&str; 3] = ["Keep close", "Dolphins drive together", "Gannets dive"];
 
@@ -98,6 +100,8 @@ impl Sardines {
     fn frame(&mut self) {
         let dt = (1.0 / FPS) as f32;
         self.hunters.threats(&mut self.threats, self.ball.0);
+        // the dolphins' ring holds a shoal, not fish that no longer keep together
+        self.shoal.pen = self.hunters.pen().filter(|_| self.shoal.keep_close);
         self.shoal.step(dt, &self.threats, self.ball.0);
         if self.frames.is_multiple_of(3) {
             self.ball = self.shoal.ball(Some(self.ball.0));
@@ -176,7 +180,7 @@ impl Toy for Sardines {
         let px = decode(&ctx.assets.read("sardines-figures.png")?, 1)?;
         let sheet = Texture::flat(&ctx.gpu, "sardines figures", &px);
         let table = table::Table::new(&ctx.gpu, &sheet.view);
-        let at = [0.0, -6.0];
+        let at = [0.0, shoal::HELD];
         Ok(Sardines {
             pieces,
             table,
@@ -204,7 +208,13 @@ impl Toy for Sardines {
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         // the sea runs ahead, so the ball is already turning and the dolphins at work on the first frame
         let n = SLICE.min(RUN_AHEAD - self.warmed);
-        for _ in 0..n {
+        for k in 0..n {
+            // the last seconds before the reader comes are quiet, so the ball has closed and is turning when
+            // they arrive; the first gannet comes soon after
+            if self.warmed + k + CALM > RUN_AHEAD {
+                self.hunters.next_dive = self.hunters.next_dive.max(2.5);
+                self.hunters.next_charge = self.hunters.next_charge.max(8.0);
+            }
             self.frame();
             self.hunters.splashes.clear();
         }

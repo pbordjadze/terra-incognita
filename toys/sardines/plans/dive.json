@@ -11,8 +11,8 @@
  "shots": [
   { "t": 0.9, "name": "before" },
   { "t": 1.3, "name": "folding" },
-  { "t": 2.2, "name": "strike" },
-  { "t": 3.2, "name": "hole" },
+  { "t": 1.8, "name": "strike" },
+  { "t": 2.5, "name": "hole" },
   { "t": 7.0, "name": "second" }
  ],
  "audio": true,

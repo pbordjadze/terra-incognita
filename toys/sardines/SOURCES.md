@@ -13,22 +13,23 @@ pieces on one sheet, and `data/figures.json`, where each piece sits, its size in
   offshore of Port St Johns, 29.55° E 31.63° S.
 - **The bait ball.** Bait balls "can be 10–20 metres in diameter and extend to a depth of 10 metres" and
   "seldom last longer than 10 minutes" (Wikipedia, *Sardine run*). Alarmed, "each fish scrambles to get
-  away from the surface of the ball and hide in the interior" (Wikipedia, *Bait ball*): a fish near a
-  herding dolphin turns toward the middle of the ball, not just away.
+  away from the surface of the ball and hide in the interior" (Wikipedia, *Bait ball*). The ball the
+  dolphins hold here is 10 m across, the low end of that, pressed up until its top is just under the surface.
 - **How the shoal moves.** Couzin, I. D., Krause, J., James, R., Ruxton, G. D. & Franks, N. R. (2002),
   Collective memory and spatial sorting in animal groups, *Journal of Theoretical Biology* 218, 1–11. Each
   fish turns away from any within its zone of repulsion and, if none, turns with those in its zone of
   orientation and toward those in its zone of attraction, seeing all round but a blind angle behind, with a
-  limited turning rate and a little error. With a narrow zone of orientation and a wide one of attraction
-  the group forms a torus, milling round an empty core, which is what the ball does here: nothing in the
-  toy steers the fish round. The fish flee predators on top of those rules (the paper has none).
+  limited turning rate and a little error; the field of perception is the paper's 270°. With a narrow zone
+  of orientation and a wide one of attraction the group forms a torus, milling round an empty core, which is
+  what the ball does here: nothing in the toy steers the fish round, and which way it turns is the shoal's
+  own. The fish flee predators on top of those rules (the paper has none).
 - **The sardine.** "Close to 25 cm standard length" (SANBI): the body length the zones are measured in is
   20 cm. Sardines rise toward the surface at dusk and go down by day (SANBI); off on their own (the third
   switch) the ball sinks away.
 - **The dolphins.** Common dolphins, "up to 18,000 in number", are "largely responsible for rounding up
   the sardines into bait balls" (Wikipedia, *Sardine run*); "behaving like sheepdogs" (Wikipedia, *Bait
-  ball*). Adults "range between 1.9 and 2.5 m" (Wikipedia, *Long-beaked common dolphin*); they are drawn
-  about 2.3 m.
+  ball*). Adults "range between 1.9 and 2.5 m" (Wikipedia, *Long-beaked common dolphin*), and they "take
+  turns moving through the balls" (Wikipedia, *Bait ball*): one now and then charges through.
 - **The gannets.** Cape gannets weigh 2.6 kg with a 1.8 m span; a "beaked bullet", it meets the water "at
   90–100 kilometres an hour", carries to "a depth of 10 metres, its trajectory traced by a contrail of
   bubbles", and can "fly" down to 22 m; "divers' ears ring with the noise of a battlefield – 'cannons'
@@ -39,7 +40,7 @@ pieces on one sheet, and `data/figures.json`, where each piece sits, its size in
   below the surface.
 - **The shark.** Sharks at the run are "primarily the bronze whaler" (Wikipedia, *Sardine run*), which
   grows to "around 295 cm" and in winter "follow[s] the sardine shoals" along southern Natal (Florida
-  Museum, *Carcharhinus brachyurus*). It is drawn about 2.7 m.
+  Museum, *Carcharhinus brachyurus*).
 - **The style.** Lotte Reiniger, *The Adventures of Prince Achmed* (Berlin, 1926). Her figures were "cut
   out of black cardboard and thin lead, every limb being cut separately", "joined with wire hinges", laid
   with backgrounds "cut from layers of transparent paper" on "a glass table" with "a strong light from
@@ -52,21 +53,27 @@ pieces on one sheet, and `data/figures.json`, where each piece sits, its size in
 
 ## Invented
 
-- **Scale.** The fish are drawn 1.6 times their size, so a single one reads on a phone; the sky above the
-  water is drawn at about a quarter of its height, so a gannet's 30 m fall fits in the picture.
-- **The zones' sizes.** Repulsion half a body length, orientation two, attraction thirty (6 m), wider than
-  the paper's range so a ball 10–20 m across holds together in the side plane; turning 0.6 rad/s and a
-  field of view of 240° are close to the paper's but chosen by trial. Cruising (4 body lengths a second)
-  and bursting speeds (9) are estimates.
-- **How the dolphins herd.** Seven ride a ring round a slow point 7 m down, and one now and then charges
-  through; the ring, the point, the timings and that a fish near a herder turns toward the middle are
-  rules made to give the sheepdog behaviour the sources describe, not measured.
+- **Scale, as a puppet is cut.** Against a sea drawn to scale, the figures are cut larger than life so each
+  reads on a phone: a sardine 2.4 times, a dolphin 1.3, a gannet 2 and the shark 1.8. The sky above the
+  water is drawn at a fifth of its height, so a gannet's 30 m fall fits in the picture.
+- **How many fish.** A real ball of 10 m holds far more sardines than the 640 cut here; each drawn fish
+  stands for many, and the zones are measured against them: repulsion 0.8 body lengths, orientation 6,
+  attraction 30 (6 m). Turning 0.6 rad/s is close to the paper's but chosen by trial; cruising (4 body
+  lengths a second) and bursting speeds (9) are estimates.
+- **How the dolphins herd.** Seven ride a ring round the ball, all one way, round a point 5.5 m down that
+  follows it slowly. The ring is a wall to the shoal: a fish heading out across it turns along it, unless
+  frightened. The sources say the dolphins corral the ball; that they do it as a wall, and the ring's size
+  and timings, are made to give that behaviour, not measured. Without the ring (the dolphins chasing alone)
+  the ball loosens and slips away down.
 - **The gannets under water** chase a fish or two for about two seconds and rise; the timings are guesses.
-- **The shark** on a shake comes up from 26 m through the ball; on its own it patrols below at about 15 m.
+- **The shark** on a shake comes up from 21 m through the ball; on its own it patrols below at about 13 m.
   Neither depth is sourced.
-- **The starting moment.** The toy runs 30 seconds ahead before it shows, from a fixed seed chosen because
-  the ball is milling by then; on another seed it may still be forming.
+- **The starting moment.** The toy runs 30 seconds ahead before it shows, its last 8 without a dive or a
+  charge, from a fixed seed (8) chosen because the ball is milling well by then. Of the first forty seeds
+  tried (`examples/sim.rs` with `SARD_QUIET`), four in five were milling at that moment (a mean |milling| of
+  0.3 or more); the rest still forming.
 - **The look.** The figures' outlines are cut by eye; the tint (amber light) and tone (teal shadows), the
-  headlands on the horizon, the rays cut out of the paper, the flicker and the grain are invented in her
+  headlands on the horizon with their bush, the faint rays cut out of the paper, the flicker and the grain
+  are invented in her
   spirit, not copied from a frame of her film.
 - **The sound** (a hush of sea, a thump for each gannet, a rare whistle) is made, not recorded.

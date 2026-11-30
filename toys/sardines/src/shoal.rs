@@ -7,7 +7,9 @@
 //! empty core. Nothing here makes the ball turn; it turns because of that.
 //!
 //! On top of Couzin's rules, the predators: a fish inside a predator's reach turns away from it and swims
-//! faster, harder the nearer it is (the hole that opens round a strike). The surface is a wall; with nothing
+//! faster, harder the nearer it is (the hole that opens round a strike). The dolphins' ring is a wall round the
+//! ball: a fish heading out across it is turned along it, as fish turn along a tank's wall, unless it is
+//! frightened; in that pen the torus forms whatever the start. The surface is a wall; with nothing
 //! below them, sardines go down by day (SANBI: they rise at dusk and go down at dawn). Neighbours are found
 //! through a grid of cells as wide as the orientation zone; the attraction zone's far neighbours are summed a
 //! coarser cell at a time (their count and centre), so a couple of thousand fish step in about a millisecond.
@@ -15,19 +17,21 @@
 /// A sardine's length (m): the unit the zones are measured in (SANBI: close to 25 cm standard length).
 pub const BL: f32 = 0.2;
 /// The zones (m): repulsion, orientation, attraction (rr = 1 body length; Δro small, Δra wide: the torus).
-const RR: f32 = 0.5 * BL;
-const RO: f32 = 2.0 * BL;
+/// Each sardine drawn stands for many (the ball holds hundreds of cut fish, not tens of thousands), so the zones
+/// are measured against the drawn fish: one keeps about its own drawn length from the next.
+const RR: f32 = 0.8 * BL;
+const RO: f32 = 6.0 * BL;
 const RA: f32 = 30.0 * BL;
 /// The fine grid's cells (m): at least the widest orientation zone tried.
-const CELL: f32 = 2.6 * BL;
+const CELL: f32 = 6.0 * BL;
 /// The field of perception: the cosine of half the blind cone's complement (270 degrees seen).
-const SEEN_COS: f32 = -0.5;
+const SEEN_COS: f32 = -0.707;
 /// Speed (m/s): cruising, and the most a fright adds.
 pub const CRUISE: f32 = 4.0 * BL;
 const BURST: f32 = 9.0 * BL;
 /// Turning rates (rad/s): calm, and frightened.
 const TURN: f32 = 0.6;
-const TURN_FLEE: f32 = 5.0;
+const TURN_FLEE: f32 = 1.5;
 /// How hard a fish turns from a predator against its wish to stay with the others.
 const FLEE: f32 = 1.6;
 /// The error on each choice (rad, a step): Couzin's 0.05 at his 0.1 s step, here at a 24th of a second.
@@ -36,8 +40,10 @@ const ERR: f32 = 0.032;
 const SINK: f32 = 0.15;
 /// How fast the dolphins working below drive it up (m/s).
 const RISE: f32 = 0.1;
-/// Where the dolphins hold the ball: its middle this deep (m), its top a couple of metres under the surface.
-const HELD: f32 = -7.0;
+/// Where the dolphins hold the ball: its middle this deep (m), its top just under the surface.
+pub const HELD: f32 = -5.5;
+/// How hard the dolphins' ring turns a fish back in, against its wish to stay with the others.
+const PEN: f32 = 8.0;
 /// The world the grid covers (m): x from -W to W, y from BOTTOM to 0 (the surface).
 pub const W: f32 = 24.0;
 pub const BOTTOM: f32 = -34.0;
@@ -95,6 +101,9 @@ pub struct Shoal {
     pub keep_close: bool,
     /// dolphins below are driving the shoal up (their switch)
     pub held_up: bool,
+    /// the ring of dolphins round the ball (its middle and radius, m): a fish outside it is turned back in,
+    /// unless it is frightened; None when nothing holds it
+    pub pen: Option<([f32; 2], f32)>,
     rng: u64,
     pub zones: Zones,
     // the fine grid: cells CELL wide, fish sorted into them
@@ -110,7 +119,7 @@ pub struct Shoal {
     ball: [f32; 2],
 }
 
-const COARSE: f32 = 4.0 * BL;
+const COARSE: f32 = 5.0 * BL;
 
 pub fn rand(s: &mut u64) -> f32 {
     *s ^= *s << 13;
@@ -151,6 +160,7 @@ impl Shoal {
             fish,
             keep_close: true,
             held_up: true,
+            pen: None,
             zones: Zones::default(),
             rng,
             cols,
@@ -337,6 +347,10 @@ impl Shoal {
                 w[0] += flee[0] * FLEE;
                 w[1] += flee[1] * FLEE;
             }
+            if let Some(back) = self.pen_back(f) {
+                w[0] += back[0];
+                w[1] += back[1];
+            }
             // the surface: a wall (and the run's edges, softly)
             if f.p[1] > -0.35 {
                 w[1] -= (f.p[1] + 0.35) * 6.0 + 0.3;
@@ -376,16 +390,40 @@ impl Shoal {
         std::mem::swap(&mut self.fish, &mut self.next);
     }
 
-    /// An eaten fish's place taken by one arriving from the run, at an edge, heading in.
+    /// The dolphins' ring turning fish `f` back in: nothing inside most of the ring; past that, a fish heading
+    /// out is turned along the ring (as fish turn along a tank's wall), and one outside it drawn back in, harder
+    /// the further out it is. A frightened fish breaks through it.
+    fn pen_back(&self, f: Fish) -> Option<[f32; 2]> {
+        let (c, r) = self.pen?;
+        let n = [f.p[0] - c[0], f.p[1] - c[1]];
+        let d = (n[0] * n[0] + n[1] * n[1]).sqrt();
+        let out = (d - r * 0.8) / (r * 0.4);
+        (out > 0.0 && d > 1e-4).then(|| {
+            let n = [n[0] / d, n[1] / d];
+            let k = out.min(1.5) * PEN * (1.0 - 0.6 * f.fear);
+            let heading_out = (f.d[0] * n[0] + f.d[1] * n[1]).max(0.0);
+            let back = heading_out * k + (out - 1.0).max(0.0) * k * 0.5;
+            [-n[0] * back, -n[1] * back]
+        })
+    }
+
+    /// An eaten fish's place taken by one arriving from the run: from below the ball, or from the side when
+    /// nothing holds it, heading in.
     fn arrive(&mut self, mut f: Fish) -> Fish {
-        // from the side, beyond the picture's edge, toward the ball
         let side = if rand(&mut self.rng) < 0.5 { -1.0 } else { 1.0 };
         let b = self.ball;
-        f.p = [
-            (b[0] + side * (10.5 + 1.5 * rand(&mut self.rng))).clamp(-W + 1.0, W - 1.0),
-            (b[1] + 3.0 * (rand(&mut self.rng) - 0.5)).min(-0.5),
-        ];
-        f.d = [-side, 0.0];
+        if let Some((c, r)) = self.pen {
+            let a = (rand(&mut self.rng) - 0.5) * 2.4;
+            let (s, k) = a.sin_cos();
+            f.p = [c[0] + (r + 0.6) * s, (c[1] - (r + 0.6) * k).min(-0.5)];
+            f.d = [-s, k];
+        } else {
+            f.p = [
+                (b[0] + side * (7.0 + 1.5 * rand(&mut self.rng))).clamp(-W + 1.0, W - 1.0),
+                (b[1] + 3.0 * (rand(&mut self.rng) - 0.5)).min(-0.5),
+            ];
+            f.d = [-side, 0.0];
+        }
         f.speed = CRUISE;
         f.fear = 0.0;
         f.alive = true;

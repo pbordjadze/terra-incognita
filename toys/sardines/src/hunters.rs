@@ -1,21 +1,25 @@
 //! The predators, each on a few plain rules.
 //!
-//! Common dolphins (2.2 m): driving together, each holds a place on an arc below and beside the ball, a little
-//! outside it, weaving along it (they cannot stop); every few seconds one leaves its place and charges up
-//! through the ball and back, and eats what it meets (several encircle the ball to keep it confined while
-//! others go through it: National Geographic). Not driving together, each chases the fish nearest it, alone.
+//! Common dolphins (2.2 m): driving together, they ring the ball a little outside it, all one way round,
+//! weaving (they cannot stop), and the ring is the shoal's pen (`Shoal::pen`); now and then one leaves its place
+//! and charges through the ball and back, and eats what it meets (dolphins "take turns moving through the
+//! balls": Wikipedia, Bait ball). Not driving together, each chases the fish nearest it, alone, and nothing
+//! pens the shoal.
 //!
 //! Cape gannets (0.9 m, 1.8 m span): soaring, one at a time picks the ball and folds into a dive from 30 to 40
 //! m, falls under gravity (so it meets the water at about 90 km/h: African Birdlife gives 90 to 100), and its
 //! momentum carries it about 10 m down, traced by bubbles; then it flies under water a moment after a fish,
 //! floats up and takes off.
 //!
-//! A bronze whaler (2.6 m) cruises the deep; brought up, it rises through the ball and goes down again.
+//! A bronze whaler (2.7 m) cruises the deep; brought up, it rises through the ball and goes back down.
 
-use crate::shoal::{rand, turn, Shoal, Threat};
+use crate::shoal::{rand, turn, Shoal, Threat, HELD};
+
+/// The ball the dolphins hold (m): its radius, so 10 m across (Wikipedia: bait balls 10 to 20 m).
+pub const BALL_R: f32 = 5.0;
 
 /// How much higher the gannets fly than the sky is drawn: the picture's sky is a backdrop, a quarter scale.
-pub const SKY: f32 = 0.24;
+pub const SKY: f32 = 0.2;
 const G: f32 = 9.81;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -116,8 +120,8 @@ pub struct Hunters {
     /// whether one now and then goes through the ball (a tool may turn it off to see the herding alone)
     pub charges: bool,
     rng: u64,
-    next_charge: f32,
-    next_dive: f32,
+    pub next_charge: f32,
+    pub next_dive: f32,
     /// how far round the ball the herd has gone (rad)
     orbit: f32,
     /// the point the herd holds the ball round (m)
@@ -192,10 +196,19 @@ impl Hunters {
         }
     }
 
+    /// The ring the dolphins hold the ball in, when they drive together.
+    pub fn pen(&self) -> Option<([f32; 2], f32)> {
+        self.together.then_some((self.hold, BALL_R))
+    }
+
     /// What the fish flee, now.
     pub fn threats(&self, out: &mut Vec<Threat>, _ball: [f32; 2]) {
         out.clear();
         for d in &self.dolphins {
+            // a dolphin holding the ball is its ring (the shoal's pen); only one going through frightens
+            if matches!(d.role, Role::Herd(_)) && self.together {
+                continue;
+            }
             let nose = [d.p[0] + d.d[0] * 0.9, d.p[1] + d.d[1] * 0.9];
             // a dolphin holding the ball drives the fish it nears back into it; one going through scatters them
             let (reach, fright, hide) = match d.role {
@@ -219,7 +232,7 @@ impl Hunters {
             if g.h < 0.0 {
                 out.push(Threat {
                     p: g.at(),
-                    reach: 2.0,
+                    reach: 3.2,
                     fright: 1.0,
                     hide: None,
                 });
@@ -227,8 +240,8 @@ impl Hunters {
         }
         let s = &self.shark;
         out.push(Threat {
-            p: [s.p[0] + s.d[0] * 1.2, s.p[1] + s.d[1] * 1.2],
-            reach: if s.rising > 0.0 { 4.5 } else { 3.0 },
+            p: [s.p[0] + s.d[0] * 1.8, s.p[1] + s.d[1] * 1.8],
+            reach: if s.rising > 0.0 { 6.5 } else { 3.0 },
             fright: 1.0,
             hide: None,
         });
@@ -244,22 +257,13 @@ impl Hunters {
     fn dolphins(&mut self, dt: f32, shoal: &mut Shoal, (c, r): ([f32; 2], f32)) {
         self.next_charge -= dt;
         if self.together && self.charges && self.next_charge <= 0.0 {
-            self.next_charge = 6.0 + 6.0 * rand(&mut self.rng);
-            let i = (rand(&mut self.rng) * HERDERS as f32) as usize % HERDERS;
-            if let Role::Herd(_) = self.dolphins[i].role {
-                let d = &self.dolphins[i];
-                // through the ball's middle and on past it
-                let to = [c[0] - d.p[0], c[1] - d.p[1]];
-                let far = [c[0] + to[0] * 0.3, (c[1] + to[1] * 0.3).min(-0.8)];
-                self.dolphins[i].role = Role::Charge(far, 1.8);
-            }
+            self.charge(c);
         }
-        let n = HERDERS;
         // the herd's way round the ball: about their swimming speed along its edge
         self.orbit -= dt * 2.2 / (r + 1.0);
         // where they hold it: following the ball, but slower than a fish swims, so a shoal that breaks away
         // is met and turned back; and up near the surface
-        let want = [c[0], -7.0];
+        let want = [c[0], if self.diving { HELD } else { c[1] }];
         for k in 0..2 {
             let step = (want[k] - self.hold[k]).clamp(-0.35 * dt, 0.35 * dt);
             self.hold[k] += step;
@@ -267,61 +271,8 @@ impl Hunters {
         for i in 0..self.dolphins.len() {
             let mut d = self.dolphins[i];
             d.phase += dt;
-            let (target, speed) = match d.role {
-                Role::Herd(a) => {
-                    if !self.together {
-                        d.role = Role::Chase(0);
-                    }
-                    // round the ball, all one way (they cannot stop), pressing it up toward the surface
-                    // until its top is just under it; over the top they skim the surface and breathe
-                    let held = self.hold;
-                    let a = a + self.orbit;
-                    let rad = r.max(3.0) + 2.4 + 0.4 * (d.phase * 0.9).sin();
-                    (
-                        [held[0] + rad * a.sin(), (held[1] - rad * a.cos()).min(-0.5)],
-                        3.2,
-                    )
-                }
-                Role::Charge(to, left) => {
-                    let left = left - dt;
-                    d.role = if left <= 0.0 {
-                        Role::Herd(slot(i, n))
-                    } else {
-                        Role::Charge(to, left)
-                    };
-                    (to, 5.5)
-                }
-                Role::Chase(f) => {
-                    if self.together && i < n {
-                        d.role = Role::Herd(slot(i, n));
-                    }
-                    let alive = shoal.fish.get(f).is_some_and(|f| f.alive);
-                    let f = if alive && d.phase % 3.0 > 0.1 {
-                        f
-                    } else {
-                        shoal.nearest(d.p, 12.0).unwrap_or(0)
-                    };
-                    d.role = Role::Chase(f);
-                    (shoal.fish.get(f).map(|f| f.p).unwrap_or(c), 4.5)
-                }
-                Role::Finger(at) => (at, 4.0),
-            };
-            let to = [target[0] - d.p[0], target[1] - d.p[1]];
-            let dist = (to[0] * to[0] + to[1] * to[1]).sqrt();
-            if dist > 0.05 {
-                d.d = turn(d.d, [to[0] / dist, to[1] / dist], 2.6 * dt);
-            }
-            let want = (dist * 1.2).clamp(1.3, speed);
-            d.speed += (want - d.speed) * (1.0 - (-dt / 0.5).exp());
-            d.p[0] += d.d[0] * d.speed * dt;
-            d.p[1] += d.d[1] * d.speed * dt;
-            d.p[1] = d.p[1].min(-0.4);
-            d.beat += dt * (1.5 + 1.2 * d.speed);
-            if d.d[0] < -0.15 {
-                d.left = true;
-            } else if d.d[0] > 0.15 {
-                d.left = false;
-            }
+            let (target, speed) = self.aim(&mut d, i, dt, shoal, (c, r));
+            swim(&mut d, target, speed, dt);
             // what its beak meets, it eats (a charging or hunting one)
             if !matches!(d.role, Role::Herd(_)) {
                 let nose = [d.p[0] + d.d[0] * 1.6, d.p[1] + d.d[1] * 1.6];
@@ -333,48 +284,87 @@ impl Hunters {
         }
     }
 
+    /// One of the ring leaves its place and charges through the ball's middle and on past it.
+    fn charge(&mut self, c: [f32; 2]) {
+        self.next_charge = 12.0 + 8.0 * rand(&mut self.rng);
+        let i = (rand(&mut self.rng) * HERDERS as f32) as usize % HERDERS;
+        if let Role::Herd(_) = self.dolphins[i].role {
+            let d = &self.dolphins[i];
+            let to = [c[0] - d.p[0], c[1] - d.p[1]];
+            let far = [c[0] + to[0] * 0.3, (c[1] + to[1] * 0.3).min(-0.8)];
+            self.dolphins[i].role = Role::Charge(far, 1.8);
+        }
+    }
+
+    /// Where dolphin `i` is going and how fast, by its role (which it may change).
+    fn aim(
+        &self,
+        d: &mut Dolphin,
+        i: usize,
+        dt: f32,
+        shoal: &Shoal,
+        (c, r): ([f32; 2], f32),
+    ) -> ([f32; 2], f32) {
+        let n = HERDERS;
+        match d.role {
+            Role::Herd(a) => {
+                if !self.together {
+                    d.role = Role::Chase(0);
+                }
+                // round the ball, all one way (they cannot stop), pressing it up toward the surface
+                // until its top is just under it; over the top they skim the surface and breathe
+                let held = self.hold;
+                let a = a + self.orbit;
+                let rad = r.max(BALL_R) + 1.4 + 0.4 * (d.phase * 0.9).sin();
+                (
+                    [held[0] + rad * a.sin(), (held[1] - rad * a.cos()).min(-0.5)],
+                    3.2,
+                )
+            }
+            Role::Charge(to, left) => {
+                let left = left - dt;
+                d.role = if left <= 0.0 {
+                    Role::Herd(slot(i, n))
+                } else {
+                    Role::Charge(to, left)
+                };
+                (to, 5.5)
+            }
+            Role::Chase(f) => {
+                if self.together && i < n {
+                    d.role = Role::Herd(slot(i, n));
+                }
+                let alive = shoal.fish.get(f).is_some_and(|f| f.alive);
+                let f = if alive && d.phase % 3.0 > 0.1 {
+                    f
+                } else {
+                    shoal.nearest(d.p, 12.0).unwrap_or(0)
+                };
+                // back to its place in the ring when they drive together again
+                if !(self.together && i < n) {
+                    d.role = Role::Chase(f);
+                }
+                (shoal.fish.get(f).map(|f| f.p).unwrap_or(c), 4.5)
+            }
+            Role::Finger(at) => (at, 4.0),
+        }
+    }
+
     fn gannets(&mut self, dt: f32, shoal: &mut Shoal, (c, r): ([f32; 2], f32)) {
         self.next_dive -= dt;
         let ball_up = c[1] + r > -6.0;
         if self.diving && ball_up && self.next_dive <= 0.0 {
-            self.next_dive = 1.2 + 2.2 * rand(&mut self.rng);
-            let k = (rand(&mut self.rng) * self.gannets.len() as f32) as usize % self.gannets.len();
-            let g = &mut self.gannets[k];
-            if g.flight == Flight::Soar && !g.yours {
-                g.flight = Flight::Fold(0.0);
-                g.v = [
-                    (c[0] + r * 0.8 * (rand(&mut self.rng) - 0.5) - g.x) * 0.15,
-                    0.0,
-                ];
-            }
+            self.send_diving(c, r);
         }
         for i in 0..self.gannets.len() {
             let mut g = self.gannets[i];
             g.flap += dt;
             match g.flight {
-                Flight::Soar => {
-                    if let Some(at) = g.held {
-                        g.v = [(at[0] - g.x) / 0.2, (at[1] / SKY - g.h) / 0.2];
-                        g.x = at[0];
-                        g.h = (at[1] / SKY).max(2.0);
-                        g.wings = 0.0;
-                    } else {
-                        g.orbit[3] += dt * 0.25;
-                        let o = g.orbit;
-                        let tx = o[0] + o[1] * o[3].sin() * 2.0;
-                        let th = o[2] + 3.0 * (o[3] * 2.0).sin();
-                        g.v = [(tx - g.x) * 1.5, (th - g.h) * 1.5];
-                        g.x += g.v[0] * dt;
-                        g.h += g.v[1] * dt;
-                        g.wings = 0.0;
-                    }
-                }
+                Flight::Soar => soar(&mut g, dt),
                 Flight::Fold(k) => {
                     let k = k + dt / 0.35;
                     g.wings = k.min(1.0);
-                    g.v[1] -= G * dt;
-                    g.x += g.v[0] * dt;
-                    g.h += g.v[1] * dt;
+                    fall(&mut g, dt);
                     g.flight = if k >= 1.0 {
                         Flight::Fall
                     } else {
@@ -383,9 +373,7 @@ impl Hunters {
                 }
                 Flight::Fall => {
                     g.wings = 1.0;
-                    g.v[1] -= G * dt;
-                    g.x += g.v[0] * dt;
-                    g.h += g.v[1] * dt;
+                    fall(&mut g, dt);
                     if g.h <= 0.0 {
                         let speed = (g.v[0].powi(2) + g.v[1].powi(2)).sqrt();
                         self.splash(g.x, speed);
@@ -393,50 +381,7 @@ impl Hunters {
                         g.flight = Flight::Under(0.0);
                     }
                 }
-                Flight::Under(t) => {
-                    let t = t + dt;
-                    // the momentum carries it down about 10 m: a drag that stops 25 m/s in that
-                    let speed = (g.v[0].powi(2) + g.v[1].powi(2)).sqrt();
-                    let slow = (speed - 31.0 * dt).max(0.0);
-                    if speed > 0.0 {
-                        g.v = [g.v[0] * slow / speed, g.v[1] * slow / speed];
-                    }
-                    if slow < 1.0 {
-                        // flying under water: wings out a little, after the nearest fish
-                        g.wings = 0.55;
-                        if let Some(f) = shoal.nearest(g.at(), 2.0) {
-                            let fp = shoal.fish[f].p;
-                            let to = [fp[0] - g.x, fp[1] - g.h];
-                            let l = (to[0].powi(2) + to[1].powi(2)).sqrt().max(0.01);
-                            g.v = [to[0] / l * 1.6, to[1] / l * 1.6];
-                        }
-                    }
-                    g.x += g.v[0] * dt;
-                    g.h += g.v[1] * dt;
-                    let at = g.at();
-                    if g.fish < 2 {
-                        if let Some(f) =
-                            shoal.nearest([at[0] + g.v[0].signum() * 0.0, at[1] - 0.3], 0.3)
-                        {
-                            shoal.eat(f);
-                            g.fish += 1;
-                        }
-                    }
-                    if rand(&mut self.rng) < (speed * 0.5 + 0.3) * dt * 6.0 {
-                        let rr = 0.025 + 0.05 * rand(&mut self.rng);
-                        self.bubbles.push(Bubble {
-                            p: [at[0] + 0.15 * (rand(&mut self.rng) - 0.5), at[1] + 0.3],
-                            r: rr,
-                            age: 0.0,
-                            wob: rand(&mut self.rng) * 6.0,
-                        });
-                    }
-                    g.flight = if t > 2.4 {
-                        Flight::Rise
-                    } else {
-                        Flight::Under(t)
-                    };
-                }
+                Flight::Under(t) => self.under(&mut g, t + dt, dt, shoal),
                 Flight::Rise => {
                     g.wings = 0.4;
                     g.v = [g.v[0] * 0.9, 1.5];
@@ -447,29 +392,73 @@ impl Hunters {
                         g.flight = Flight::Rest(1.0 + rand(&mut self.rng));
                     }
                 }
-                Flight::Rest(t) => {
-                    g.wings = 0.0;
-                    g.h = 0.0;
-                    let t = t - dt;
-                    if t <= 0.0 {
-                        g.flight = Flight::Soar;
-                        g.fish = 0;
-                        g.yours = false;
-                        g.orbit[0] = g.x;
-                    } else {
-                        g.flight = Flight::Rest(t);
-                    }
-                }
+                Flight::Rest(t) => rest(&mut g, t - dt),
             }
             self.gannets[i] = g;
         }
     }
 
+    /// One soaring gannet, picked at random, folds and dives at the ball's near edge.
+    fn send_diving(&mut self, c: [f32; 2], r: f32) {
+        self.next_dive = 3.0 + 4.0 * rand(&mut self.rng);
+        let k = (rand(&mut self.rng) * self.gannets.len() as f32) as usize % self.gannets.len();
+        let g = &mut self.gannets[k];
+        if g.flight == Flight::Soar && !g.yours {
+            g.flight = Flight::Fold(0.0);
+            let side = if g.x < c[0] { -1.0 } else { 1.0 };
+            let at = c[0] + r * (0.4 + 0.4 * rand(&mut self.rng)) * side;
+            g.v = [(at - g.x) * 0.15, 0.0];
+        }
+    }
+
+    /// A gannet under water, `t` seconds after it went in.
+    fn under(&mut self, g: &mut Gannet, t: f32, dt: f32, shoal: &mut Shoal) {
+        // the momentum carries it down about 10 m: a drag that stops 25 m/s in that
+        let speed = (g.v[0].powi(2) + g.v[1].powi(2)).sqrt();
+        let slow = (speed - 31.0 * dt).max(0.0);
+        if speed > 0.0 {
+            g.v = [g.v[0] * slow / speed, g.v[1] * slow / speed];
+        }
+        if slow < 1.0 {
+            // flying under water: wings out a little, after the nearest fish
+            g.wings = 0.55;
+            if let Some(f) = shoal.nearest(g.at(), 2.0) {
+                let fp = shoal.fish[f].p;
+                let to = [fp[0] - g.x, fp[1] - g.h];
+                let l = (to[0].powi(2) + to[1].powi(2)).sqrt().max(0.01);
+                g.v = [to[0] / l * 1.6, to[1] / l * 1.6];
+            }
+        }
+        g.x += g.v[0] * dt;
+        g.h += g.v[1] * dt;
+        let at = g.at();
+        if g.fish < 2 {
+            if let Some(f) = shoal.nearest([at[0], at[1] - 0.3], 0.3) {
+                shoal.eat(f);
+                g.fish += 1;
+            }
+        }
+        if rand(&mut self.rng) < (speed * 0.5 + 0.3) * dt * 9.0 {
+            let rr = 0.04 + 0.08 * rand(&mut self.rng);
+            self.bubbles.push(Bubble {
+                p: [at[0] + 0.15 * (rand(&mut self.rng) - 0.5), at[1] + 0.3],
+                r: rr,
+                age: 0.0,
+                wob: rand(&mut self.rng) * 6.0,
+            });
+        }
+        g.flight = if t > 1.8 {
+            Flight::Rise
+        } else {
+            Flight::Under(t)
+        };
+    }
+
     fn splash(&mut self, x: f32, speed: f32) {
         self.splashes.push(speed);
-        for k in 0..9 {
-            let a = 0.35 + 2.4 * (k as f32 / 8.0);
-            let s = 2.0 + 2.5 * rand(&mut self.rng);
+        for k in 0..15 {
+            let a = 0.3 + 2.55 * (k as f32 / 14.0);
+            let s = 2.5 + 3.5 * rand(&mut self.rng);
             self.drops.push(Drop {
                 p: [x, 0.05],
                 v: [a.cos() * s * 0.8, a.sin() * s],
@@ -490,11 +479,17 @@ impl Hunters {
             if (s.p[0] - tx).abs() < 2.0 {
                 tx = self.hold[0] - side;
             }
-            ([tx, -15.5 + 2.0 * (s.beat * 0.05).sin()], 0.9)
+            // back down quickly after going through the ball, then slow
+            let speed = if s.p[1] > -10.0 { 3.0 } else { 0.9 };
+            ([tx, -13.0 + 1.5 * (s.beat * 0.05).sin()], speed)
         };
         let to = [target[0] - s.p[0], target[1] - s.p[1]];
         let l = (to[0].powi(2) + to[1].powi(2)).sqrt().max(0.01);
-        s.d = turn(s.d, [to[0] / l, to[1] / l], 1.0 * dt);
+        s.d = turn(
+            s.d,
+            [to[0] / l, to[1] / l],
+            if s.rising > 0.0 { 1.0 } else { 1.8 } * dt,
+        );
         s.speed += (speed - s.speed) * (1.0 - (-dt / 0.8).exp());
         s.p[0] += s.d[0] * s.speed * dt;
         s.p[1] = (s.p[1] + s.d[1] * s.speed * dt).min(-0.6);
@@ -505,8 +500,8 @@ impl Hunters {
             s.left = false;
         }
         if s.rising > 0.0 {
-            let nose = [s.p[0] + s.d[0] * 2.0, s.p[1] + s.d[1] * 2.0];
-            if let Some(f) = shoal.nearest(nose, 0.5) {
+            let nose = [s.p[0] + s.d[0] * 3.0, s.p[1] + s.d[1] * 3.0];
+            if let Some(f) = shoal.nearest(nose, 0.6) {
                 shoal.eat(f);
             }
         }
@@ -517,11 +512,11 @@ impl Hunters {
         // from the deep straight under the ball, off the bottom of the picture
         let h = self.hold;
         let s = &mut self.shark;
-        s.p = [h[0] - 2.5, -26.0];
+        s.p = [h[0] - 2.5, -21.0];
         s.d = [0.3, 0.95];
         s.left = false;
         s.speed = 2.0;
-        s.rising = 6.5;
+        s.rising = 4.5;
     }
 
     fn bits(&mut self, dt: f32) {
@@ -567,8 +562,8 @@ impl Hunters {
                 if g.flight == Flight::Soar {
                     g.held = None;
                     g.flight = Flight::Fold(0.0);
-                    // aimed along the stroke, as fast as falling from here would make it
-                    let fall = (2.0 * G * g.h.max(4.0)).sqrt() * 0.35;
+                    // aimed along the stroke, already fast, as from a dive of at least 30 m (Wikipedia, Bait ball)
+                    let fall = (2.0 * G * g.h.max(30.0)).sqrt() * 0.6;
                     let l = (dive_to[0].powi(2) + dive_to[1].powi(2)).sqrt().max(0.01);
                     g.v = [
                         dive_to[0] / l * fall * 0.5,
@@ -610,6 +605,65 @@ impl Hunters {
         if self.dolphins.len() > HERDERS + 3 {
             self.dolphins.remove(HERDERS);
         }
+    }
+}
+
+/// A dolphin turning toward `target` and easing to its speed (it never stops).
+fn swim(d: &mut Dolphin, target: [f32; 2], speed: f32, dt: f32) {
+    let to = [target[0] - d.p[0], target[1] - d.p[1]];
+    let dist = (to[0] * to[0] + to[1] * to[1]).sqrt();
+    if dist > 0.05 {
+        d.d = turn(d.d, [to[0] / dist, to[1] / dist], 2.6 * dt);
+    }
+    let want = (dist * 1.2).clamp(1.3, speed);
+    d.speed += (want - d.speed) * (1.0 - (-dt / 0.5).exp());
+    d.p[0] += d.d[0] * d.speed * dt;
+    d.p[1] += d.d[1] * d.speed * dt;
+    d.p[1] = d.p[1].min(-0.4);
+    d.beat += dt * (1.5 + 1.2 * d.speed);
+    if d.d[0] < -0.15 {
+        d.left = true;
+    } else if d.d[0] > 0.15 {
+        d.left = false;
+    }
+}
+
+/// A soaring gannet: held at the reader's finger, or circling.
+fn soar(g: &mut Gannet, dt: f32) {
+    g.wings = 0.0;
+    if let Some(at) = g.held {
+        g.v = [(at[0] - g.x) / 0.2, (at[1] / SKY - g.h) / 0.2];
+        g.x = at[0];
+        g.h = (at[1] / SKY).max(2.0);
+    } else {
+        g.orbit[3] += dt * 0.25;
+        let o = g.orbit;
+        let tx = o[0] + o[1] * o[3].sin() * 2.0;
+        let th = o[2] + 3.0 * (o[3] * 2.0).sin();
+        g.v = [(tx - g.x) * 1.5, (th - g.h) * 1.5];
+        g.x += g.v[0] * dt;
+        g.h += g.v[1] * dt;
+    }
+}
+
+/// Falling under gravity.
+fn fall(g: &mut Gannet, dt: f32) {
+    g.v[1] -= G * dt;
+    g.x += g.v[0] * dt;
+    g.h += g.v[1] * dt;
+}
+
+/// Sitting on the water with its catch, `t` seconds more, then off to soar again.
+fn rest(g: &mut Gannet, t: f32) {
+    g.wings = 0.0;
+    g.h = 0.0;
+    if t <= 0.0 {
+        g.flight = Flight::Soar;
+        g.fish = 0;
+        g.yours = false;
+        g.orbit[0] = g.x;
+    } else {
+        g.flight = Flight::Rest(t);
     }
 }
 
