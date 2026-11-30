@@ -387,6 +387,13 @@ impl Synth for Studio {
             let y = y - self.hp;
             self.lp += (y - self.lp) * (2.0 * std::f32::consts::PI * 7000.0 * dt).min(1.0);
             let y = self.lp + self.rng.f() * 0.0035;
+            // the band's filters can overshoot the tape's ceiling: a soft knee holds the peaks under full scale
+            let a = y.abs();
+            let y = if a > 0.85 {
+                y.signum() * (0.85 + 0.13 * ((a - 0.85) / 0.13).tanh())
+            } else {
+                y
+            };
             let y = if y.is_finite() {
                 y.clamp(-1.0, 1.0)
             } else {

@@ -96,3 +96,12 @@ the plate are made in code.
   splashes and knocks where bodies hit, valve chuffs while a berg grinds on the sill, and an organ
   fifth that swells with the waves, all through a tape stage (saturation, wow and flutter, hiss). None
   of it is Liška's music.
+
+## The museum card
+
+- **The look:** the Karel Zeman Museum's page for the film, https://muzeumkarlazemana.cz/vynalez-zkazy/
+  ("Černobílé vyprávění vychází z rytin Édouarda Rioua a Léona Benetta – prvních ilustrátorů
+  Verneových románů"; it lists where the restored film can be watched).
+- **The real:** the official site of the Ilulissat Icefjord World Heritage area, its page on the glacier,
+  https://kangia.gl/en/fakta-om-isfjorden/sermeq-kujalleq-verdens-hurtigste-gletsjer ("Sermeq Kujalleq –
+  the World's Fastest Glacier").
