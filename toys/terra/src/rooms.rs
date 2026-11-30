@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use toy_kit::info::{Demo, Rules};
 use toy_kit::switches::Switch;
-use toy_kit::{Assets, Camera, Ctx, Gpu, PointerEvent, Synth, Toy};
+use toy_kit::{Assets, Camera, Ctx, PointerEvent, Synth, Toy};
 
 /// Terra's data, shared by every toy it opens (the toys' manifests merged: `manifest.json`).
 pub struct Shared(pub Arc<dyn Assets>);
@@ -66,12 +66,7 @@ pub struct Inside<T: Toy> {
 /// A new context on the same device and data, the screen's size and settings.
 pub fn context(from: &Ctx, assets: &Arc<dyn Assets>) -> Ctx {
     let g = &from.gpu;
-    let gpu = Gpu {
-        device: g.device.clone(),
-        queue: g.queue.clone(),
-        format: g.format,
-        adapter_info: g.adapter_info.clone(),
-    };
+    let gpu = g.clone();
     let mut ctx = Ctx::new(
         gpu,
         Box::new(Shared(assets.clone())),

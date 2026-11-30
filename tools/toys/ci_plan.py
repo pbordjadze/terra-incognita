@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decides what toys.yml does for a push (or a run started by hand): which toys are checked on Linux
-and which are built as IPAs on the shared macOS runners. Prints `check=<json list>` and
-`ipa=<json list>` for $GITHUB_OUTPUT.
+and which are built as IPAs on the shared macOS runners. Prints `check=<json list>`,
+`ipa=<json list>`, `kit` and `apk` for $GITHUB_OUTPUT.
 
     python3 tools/toys/ci_plan.py <event> <ref-name> <before-sha> <sha> "<head commit message>" [<toy> <ipa>]
 
@@ -14,6 +14,8 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
   and a toy it doesn't hold is never built for the phone (checked on Linux only), so the shared macOS
   runners make one IPA, not one a toy.
 - web: a change to toys/terra-web checks Terra (on main its check is followed by the web build).
+- apk: Terra for Android (toys/android, toys/terra-android) is built and opened in an emulator whenever Terra is
+  checked; a change to either checks Terra.
 - kit: whether toy-kit changed (or a run started by hand): its library forms are built (no globe; web).
 """
 import json
@@ -55,7 +57,7 @@ else:
     if own and 'terra' in TOYS and 'terra' not in check:
         check = check + ['terra']
     # Terra on the web (toys/terra-web, not a toy of its own): checked as Terra, whose check on main builds it
-    if any(f.startswith('toys/terra-web/') for f in files) and 'terra' not in check:
+    if any(f.startswith(('toys/terra-web/', 'toys/android/', 'toys/terra-android/')) for f in files) and 'terra' not in check:
         check = check + ['terra']
     build = sorted(set((own if ref == 'main' else []) + named))
     check = sorted(set(check + build))
@@ -66,3 +68,4 @@ check = sorted(set(check + build))
 print(f'check={json.dumps(check)}')
 print(f'ipa={json.dumps(build)}')
 print(f'kit={json.dumps(kit)}')
+print(f'apk={json.dumps("terra" in check)}')
