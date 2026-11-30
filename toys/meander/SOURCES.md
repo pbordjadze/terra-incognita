@@ -46,8 +46,8 @@ What is measured, what is modelled, what is drawn (painting-company row 218).
   photograph shows it), the wet-sand bank, the bare sand of a new point bar greening to cane and back to
   forest over a few hundred years, its scroll-bar ridges (one every seven years or so), a cut lake
   clearing to black water in a few decades, its ends silting shut, then narrowing to marsh and fading.
-- The flecks of light riding the current, the ring where a neck breaks, the struck notes and the haptic
-  tap at a cutoff: a way to see and feel the event, not measured things.
+- The flecks of light riding the current, the ring where a neck breaks, the sound (below, *The sound*)
+  and the haptic tap at a cutoff: a way to see and feel the event, not measured things.
 
 ## The look: sand on a lightbox (after the real method; the details drawn)
 
@@ -59,3 +59,18 @@ What is measured, what is modelled, what is drawn (painting-company row 218).
   grain, a rim of heaped sand along each cleared edge; twelve frames a second, each photographed twice.
 - **Drawn, not sourced:** the depths, the grain's size, the rim, the lamp's falloff, the print's tone
   (black and white, as her film was).
+
+## The sound: the sand, and a voice for each thing
+
+- What the style's film sounded like is not found: Leaf's own account (Harvard Film Archive,
+  https://harvardfilmarchive.org/conversations/330) says how it was made ("I discovered that I could put
+  sand on a light box, and roughly draw figures in the sand and move them"; "when I wanted to get rid of
+  something, I just made it go back into a pile of sand") but nothing of its soundtrack; no fetched page
+  names music, narration or Prokofiev.
+- So (`src/sound.rs`) the sound is the material's and the fable's convention: the grains ticking and
+  hissing on the glass as a finger pushes them, as many as it moves; and, as the fable gives each
+  character an instrument, one voice for each thing here (never Prokofiev's music): the river a reed, each
+  stretch under the finger a note rising, a touch by the river a low one; a bend cut off into a lake the
+  horns, low and held, while the neck's sand runs back into a pile.
+- **Drawn, not sourced:** all of it: the grains' sound, the instruments given to the river and the cut,
+  the scale and chords, and every level and length.

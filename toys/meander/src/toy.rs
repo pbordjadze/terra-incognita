@@ -6,7 +6,6 @@ use crate::sim::{dist, River, W};
 use crate::{extend, opening_course, seed_wobble, YEARS_A_SECOND};
 use toy_kit::gpu::textures::{decode, Texture};
 use toy_kit::paint::Painter;
-use toy_kit::sound::{Bells, Note};
 use toy_kit::{Ctx, PointerEvent, Toy};
 
 /// The sheet: metres a side (plain.json), and the deposit grid's cells a side.
@@ -116,7 +115,10 @@ pub struct Meander {
     t: f64,
     /// Flecks on the water, as fractions of its length.
     flecks: Vec<(f64, f64)>,
-    bells: Bells,
+    ears: std::sync::Arc<crate::sound::Ears>,
+    /// points the fingers pushed sand since the last step, and where the last was (-1..1)
+    moved: f64,
+    moved_pan: f32,
     reduce_motion: bool,
     frame: u64,
 }
@@ -312,7 +314,9 @@ impl Toy for Meander {
             flashes: Vec::new(),
             t: 0.0,
             flecks: Vec::new(),
-            bells: Bells::new(),
+            ears: Default::default(),
+            moved: 0.0,
+            moved_pan: 0.0,
             reduce_motion: ctx.reduce_motion,
             film: crate::sand::new(&ctx.gpu, [ctx.width, ctx.height]),
             frame: 0,
@@ -333,7 +337,7 @@ impl Toy for Meander {
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
-        Some(self.bells.synth())
+        Some(Box::new(crate::sound::Sound::new(self.ears.clone())))
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -365,6 +369,8 @@ impl Toy for Meander {
                 let h = &mut self.hands[k];
                 let d = [w[0] - h.at[0], w[1] - h.at[1]];
                 h.travel += dist(w, h.at) * s;
+                self.moved += dist(w, h.at) * s;
+                self.moved_pan = ((e.x / ctx.points()[0].max(1.0)) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32;
                 h.at = w;
                 // the finger is a brush about a fingertip wide: whatever river it passes through is
                 // carried along, as a string is through wet sand
@@ -421,17 +427,12 @@ impl Toy for Meander {
                 if let Some(n) = strike {
                     if self.t - self.ticked > 0.07 {
                         self.ticked = self.t;
-                        let f = toy_kit::sound::pentatonic(392.0, n - 1);
                         let pan = ((e.x / ctx.points()[0].max(1.0)) * 2.0 - 1.0).clamp(-1.0, 1.0)
                             as f32
                             * 0.5;
-                        self.bells.strike(Note {
-                            freq: f,
-                            amp: 0.07,
-                            decay: 0.35,
-                            pan,
-                            bright: 0.8,
-                        });
+                        self.ears.stretch_step.set((n - 1) as f32);
+                        self.ears.stretch_pan.set(pan);
+                        self.ears.stretches.add(1.0);
                         ctx.haptic();
                     }
                 }
@@ -451,13 +452,7 @@ impl Toy for Meander {
                         strong: false,
                     });
                     if self.river.distance(w) < W * 6.0 {
-                        self.bells.strike(Note {
-                            freq: 196.0,
-                            amp: 0.08,
-                            decay: 0.8,
-                            pan: 0.0,
-                            bright: 0.4,
-                        });
+                        self.ears.touches.add(1.0);
                     }
                 }
             }
@@ -467,6 +462,13 @@ impl Toy for Meander {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         self.frame += 1;
+        // the sand the fingers moved since the last step, for the grains (a hard push, ~800 pt a second)
+        if dt > 0.0 {
+            let rate = self.moved / dt / 800.0;
+            self.ears.sand.set(rate.min(1.0) as f32);
+            self.ears.sand_pan.set(self.moved_pan);
+        }
+        self.moved = 0.0;
         // the river doesn't move while a new course is being drawn over it
         // the clock runs fast while bends grow and slows as a neck on screen closes, so each cut is
         // seen: from about twenty years a second down to six
@@ -516,22 +518,10 @@ impl Toy for Meander {
                 ctx.haptic();
                 let pan = (((at[0] - b[0]) / (b[2] - b[0])) * 2.0 - 1.0) as f32;
                 let mut s = self.frame ^ 0x77;
-                let f = [196.0, 220.0, 261.6, 293.7, 329.6]
-                    [(crate::sim::rand(&mut s) * 5.0) as usize % 5];
-                self.bells.strike(Note {
-                    freq: f,
-                    amp: 0.22,
-                    decay: 3.5,
-                    pan: pan * 0.6,
-                    bright: 0.6,
-                });
-                self.bells.strike(Note {
-                    freq: f * 0.5,
-                    amp: 0.12,
-                    decay: 4.0,
-                    pan: pan * 0.6,
-                    bright: 0.1,
-                });
+                let chord = (crate::sim::rand(&mut s) * 5.0) as usize % 5;
+                self.ears.cut_chord.set(chord as f32);
+                self.ears.cut_pan.set(pan * 0.6);
+                self.ears.cuts.add(1.0);
             }
         }
         self.ripples.retain(|r| t - r.t < 2.0);
