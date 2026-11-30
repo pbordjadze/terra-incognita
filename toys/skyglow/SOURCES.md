@@ -63,8 +63,7 @@ the stars, the town's lamps and main roads), `data/land.png` (the ground as seen
   lit from below; snow raises the ground's albedo to 0.8.
 - **The eyes' adaptation:** the eye brightens in half a second and darkens far more slowly. Real dark
   adaptation takes 20 to 40 minutes; the toy compresses it to seconds (a time constant of 4.5 s), so the
-  stars come back while you watch. With the dark-adapted eyes switched off, the eye is held at a lit street's
-  brightness.
+  stars come back while you watch.
 - **The lamps:** low-pressure sodium strikes pink (the neon starter gas) and warms to amber over minutes; the
   toy over about 2.6 seconds.
 
@@ -98,9 +97,12 @@ How the toy does it the long way:
   and the ground below it opened out; the eye adapts to the lit town in view as well as to the sky (a town spread
   below holds the eye near 0.012 cd/m², about a V 5 limit: my reading, not a measurement); the Milky Way's
   unresolved stars glitter as a grain fixed to the sky, one speck a twelfth of a degree, placed at random, over
-  the map's smooth light;
-  six old fixtures in view start unshielded, so the cones show from the start; lumens are estimates by kind;
-  the glow is a calibrated model, not a radiative transfer.
+  the map's smooth light; once the eye is dark, the land shows by a starlight and airglow drawn to be seen
+  (a little above what a dark-adapted eye makes of it), and a square put out keeps one lamp in four as a porch
+  light; eleven of the town's squares in view start with old unshielded fixtures, so the cones show from the
+  start; each cone's line traces its circle where the beam meets the top of the haze, as McCall's meets the
+  far wall (the haze has no such sharp ceiling); lumens are estimates by kind; the glow is a calibrated
+  model, not a radiative transfer.
 
 ## The sound: the projector in the room, and the city's 60-cycle drone
 
@@ -120,7 +122,8 @@ How the toy does it the long way:
   partial, panned where it is.
 - **Cars and snow:** tyres hiss for a car near enough to hear, and falling snow is a soft noise.
 
-The sound is synthesised in the toy (no recordings), fixed-capacity, with no allocation on the audio thread.
+The sound is synthesised in the toy (no recordings), fixed-capacity, with no allocation on the audio thread,
+and kept quiet (about −30 to −34 LUFS), a projector heard across a dark room.
 
 ## Museum card
 
