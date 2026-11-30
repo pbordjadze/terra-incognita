@@ -9,6 +9,7 @@
 //! hex grid; the pane keeps who holds each patch of glass (the mask) and what the finished crystals
 //! left (the field), and how deep the glaze is (where a melt froze smooth), which `draw` (pane.wgsl) draws in line between two key drawings (keys.rs). painting-company row 218.
 
+mod glass;
 mod keys;
 mod layout;
 mod pipes;
@@ -16,6 +17,7 @@ mod readback;
 mod sound;
 mod steps;
 
+use glass::{creep_at, on_glass};
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Toy};
 use wgpu::util::DeviceExt;
@@ -447,46 +449,16 @@ impl Frost {
     }
 
     fn on_glass(&self, p: [f64; 2]) -> bool {
-        let f = FRAME;
-        let [w, h] = self.pane;
-        // (the help marks' corner stays clear: frost.wgsl's on_glass)
-        let tx = ((p[0] - (w - 70.0)) / 44.0).clamp(0.0, 1.0);
-        let corner = (p[0] - (w - 70.0 + 44.0 * tx)).hypot(p[1] - (h - 34.0)) <= 32.0;
-        p[0] >= f
-            && p[1] >= f
-            && p[0] < w - f
-            && p[1] < h - f
-            && (p[1] - h * BAR_AT).abs() > 0.5 * f
-            && !corner
+        on_glass(self.pane, p)
     }
 
-    /// A seed where the glass meets the frame (or the crossbar), low more often than high.
+    /// A seed where the glass meets the frame (or the crossbar), low more often than high; none when
+    /// the window is too small to have glass by its frame (a pane a few points across, as a window has for
+    /// a moment while it is made or shrunk).
     fn creep(&mut self) {
-        let [w, h] = self.pane;
-        let f = FRAME + 1.5;
-        let at = loop {
-            let u = self.rand();
-            let v = self.rand();
-            // which edge: the bottom and the crossbar's underside are the wettest
-            let e = self.rand();
-            let p = if e < 0.20 {
-                [f + u * (w - 2.0 * f), h - f]
-            } else if e < 0.30 {
-                [f + u * (w - 2.0 * f), h * BAR_AT + 0.5 * FRAME + 1.5]
-            } else if e < 0.46 {
-                [f + u * (w - 2.0 * f), h * BAR_AT - 0.5 * FRAME - 1.5]
-            } else if e < 0.62 {
-                [f + u * (w - 2.0 * f), f]
-            } else {
-                // a side, lower a little more often
-                [
-                    if u < 0.5 { f } else { w - f },
-                    f + (1.0 - 0.6 * v * v) * (h - 2.0 * f),
-                ]
-            };
-            if self.on_glass(p) {
-                break p;
-            }
+        let pane = self.pane;
+        let Some(at) = creep_at(pane, || self.rand()) else {
+            return;
         };
         let now = self.time;
         // (the frost coming in from the frame chimes softly, low)

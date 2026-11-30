@@ -15,7 +15,7 @@ adrift/crates/adrift-core/src/touch/gestures.rs 2273
 toys/carol/src/lib.rs 1345
 toys/crates/toy-kit/src/check.rs 1359  # the check marks itself headless, so a toy's warming runs whole there (Toy::warm)
 toys/crates/toy-kit/src/globe/mod.rs 1116
-toys/frost/src/lib.rs 1175
+toys/frost/src/lib.rs 1147
 toys/jam/src/lib.rs 1129
 toys/jam/src/town.rs 872
 toys/meander/src/toy.rs 885
