@@ -42,6 +42,7 @@ the owner's to decide):
 | Water Bears: tardigrades in moss from a Sapporo pavement under the microscope, drawn as Len Lye drew *Tusalava* (1929); drag to dry the moss and they curl into tuns, a tap of water wakes them | `waterbears/` | `com.pbordjadze.toy.waterbears` | inside Terra |
 | Waitomo: the Glowworm Grotto from a boat, a roof of glowworms and their beaded threads mirrored in the stream, projected as Belson and Jacobs' Vortex (1957–59); a tap is a noise that puts them out in a spreading wave, a drag lifts midges to their snares | `glowworms/` | `com.pbordjadze.toy.glowworms` | inside Terra |
 | Light Pillars: squid boats off Hakodate on a still freezing night, flat ice crystals mirroring their lamps into pillars, filmed as Moholy-Nagy's Light Prop (1930); tap the sea to light a boat, drag for wind, shake for a gust | `pillars/` | `com.pbordjadze.toy.pillars` | inside Terra |
+| Dark Sky: Flagstaff, Arizona, the first Dark Sky City, from the Mount Elden lookout at midnight; old bare lamps throw cones into the haze as Anthony McCall's *Line Describing a Cone* (1973) throws its beam; put the town's lights out and, as the eye adapts, the Milky Way comes back over it | `skyglow/` | `com.pbordjadze.toy.skyglow` | inside Terra |
 
 Rust on wgpu, as Adrift is. Nothing is a web view; nothing is fetched at run time; no accounts, no analytics.
 One exception, by design: Screw plays a song that is the reader's own file, opened from Files (the kit's

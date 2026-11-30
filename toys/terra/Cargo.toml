@@ -40,6 +40,7 @@ quake = { path = "../quake" }
 waterbears = { path = "../waterbears" }
 glowworms = { path = "../glowworms" }
 pillars = { path = "../pillars" }
+skyglow = { path = "../skyglow" }
 
 [[bin]]
 name = "terra-check"

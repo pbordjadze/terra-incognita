@@ -285,5 +285,15 @@ fn small_and_night() -> Vec<Door> {
             degree: 1,
             open: rooms::open::<pillars::LightPillars>,
         },
+        Door {
+            id: "skyglow",
+            name: "Dark Sky",
+            place: "Flagstaff, Arizona",
+            line: "Put the town's lights out and the Milky Way comes back.",
+            at: [skyglow::PLACE.0, skyglow::PLACE.1],
+            tint: [0.95, 0.66, 0.30],
+            degree: 3,
+            open: rooms::open::<skyglow::Skyglow>,
+        },
     ]
 }

@@ -37,6 +37,9 @@
     "quake-la.png": "toys/quake/data/la.png",
     "quake-site.png": "toys/quake/data/site.png",
     "quake.json": "toys/quake/data/quake.json",
+    "skyglow-land.png": "toys/skyglow/data/land.png",
+    "skyglow-sky.png": "toys/skyglow/data/sky.png",
+    "skyglow.json": "toys/skyglow/data/skyglow.json",
     "terrain.png": "Globe/terrain.png",
     "tides.bin": "toys/bore/data/tides.bin"
   }
