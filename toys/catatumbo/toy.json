@@ -1,5 +1,10 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. Its SideStore entry is in ci/sidestore_apps.json (tag catatumbo-build).",
   "name": "Catatumbo",
-  "bundleIdentifier": "com.pbordjadze.toy.catatumbo"
+  "bundleIdentifier": "com.pbordjadze.toy.catatumbo",
+  "perf": {
+    "frame_ms": 16,
+    "spike_ms": 100,
+    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: 7.7 ms 1 in 100, a 50 ms frame. A ceiling against regressions."
+  }
 }
