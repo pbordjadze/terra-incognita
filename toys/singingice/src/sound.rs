@@ -274,7 +274,7 @@ impl Ice {
         // the shutter disc's tick at each exposure, small
         if self.tick > 0.001 {
             let n = self.noise();
-            s += n * self.tick * 0.015;
+            s += n * self.tick * 0.006;
             self.tick *= 0.985;
         }
         // the dark slide: drawn out and pushed home, wood on brass

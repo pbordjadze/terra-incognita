@@ -177,7 +177,7 @@ impl Arrival {
     /// The next sample.
     pub fn next(&mut self, t: &Table, dt: f32) -> f32 {
         self.tau += dt;
-        let near = 1.0 / (1.0 + self.x / 120.0);
+        let near = 1.0 / (1.0 + self.x / 400.0);
         if !self.disperse {
             // every pitch at one speed: one short knock, a thud with a click on it
             let t0 = self.x / 1800.0;
@@ -199,8 +199,8 @@ impl Arrival {
         // the first arrival: the pitches above the peak all together, a short bright ping
         let ping = {
             let u = self.tau - self.x / (t.v_hi * 1.25);
-            if u >= 0.0 && u < 0.03 {
-                self.noise() * (-u / 0.002).exp() * 0.12 * (-self.x / 250.0).exp()
+            if (0.0..0.03).contains(&u) {
+                self.noise() * (-u / 0.002).exp() * 0.06 * (-self.x / 250.0).exp()
             } else {
                 0.0
             }
@@ -224,9 +224,12 @@ impl Arrival {
         self.phase += f * dt;
         let ph = self.phase;
         // the ice buzzes as it bends: the bend's overtones with it
-        let tone =
-            t.sin(ph) + 0.45 * t.sin(2.0 * ph) + 0.22 * t.sin(3.0 * ph) + 0.1 * t.sin(4.0 * ph);
+        let tone = t.sin(ph)
+            + 0.6 * t.sin(2.0 * ph)
+            + 0.45 * t.sin(3.0 * ph)
+            + 0.3 * t.sin(4.0 * ph)
+            + 0.2 * t.sin(5.0 * ph);
         let spread = (60.0 / self.x).sqrt().min(1.0);
-        self.amp * near * (ping + tone * g * spectrum * loss * ease * spread * 2.4)
+        self.amp * near * (ping + tone * g * spectrum * loss * ease * spread * 3.6)
     }
 }

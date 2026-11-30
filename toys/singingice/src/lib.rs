@@ -34,6 +34,13 @@ use sound::{Ears, Hit, Kind};
 use stone::Stone;
 use toy_kit::{Ctx, Phase, PointerEvent, Toy};
 
+/// A finger on the glass: its id, where it went down, when, where it is now, and whether it has become a
+/// hold or a drag (no longer a tap).
+type Finger = (u64, [f64; 2], f64, [f64; 2], bool);
+
+/// How many exposures of the still scene the first plate has had before the reader arrives.
+const PRIMED: u32 = 40;
+
 /// The disc's exposures: one every tenth of a second.
 const EVERY_S: f64 = 0.1;
 /// A plate holds this many exposures before it is changed (the dark field's fog builds up after a few
@@ -78,7 +85,7 @@ pub struct SingingIce {
     ears: Ears,
     on: [bool; 3],
     /// the finger: its id, where it went down (pt), when, where it is now (pt), whether it became a hold
-    finger: Option<(u64, [f64; 2], f64, [f64; 2], bool)>,
+    finger: Option<Finger>,
     /// when you let go (the figure leaves a moment after)
     left_at: Option<f64>,
     next_crack: f64,
@@ -102,6 +109,22 @@ impl SingingIce {
         })
     }
 
+    /// How far out to the side (m) the picture reaches at distance `z` on the ice.
+    fn edge(&self, z: f32) -> f32 {
+        let v = &self.view;
+        let mut lo = 0.0f32;
+        let mut hi = 4.0 * z + 20.0;
+        // the screen's edge at that depth: find x where the ice point (x, z) projects to the edge
+        for _ in 0..24 {
+            let mid = 0.5 * (lo + hi);
+            match v.project([mid, 0.0, z]) {
+                Some((p, _)) if p[0] < v.w => lo = mid,
+                _ => hi = mid,
+            }
+        }
+        lo
+    }
+
     /// One opening of the disc: everything lit is laid on the plate once more.
     fn expose(&mut self) {
         let w = if self.exposures % 5 == 4 { 1.6 } else { 1.0 };
@@ -123,6 +146,23 @@ impl SingingIce {
         self.exposures += 1;
         self.last_exposure = self.t;
         self.ears.tick();
+    }
+
+    /// The plate as the reader finds it: the shutter already open for a few seconds on the still scene, so
+    /// the first frame is the ice and the far shore, not black glass.
+    fn prime(&mut self) {
+        let v = self.view;
+        for k in 0..PRIMED {
+            let w = if k % 5 == 4 { 1.6 } else { 1.0 };
+            let mut s = Shot {
+                marks: &mut self.marks,
+                w,
+            };
+            let t = -EVERY_S * (PRIMED - k) as f64;
+            self.lake.expose(&mut s, &v, t);
+            self.ridge.expose(&mut s, &v);
+        }
+        self.exposures = PRIMED;
     }
 
     /// Starts changing the plate (the dark slide comes down; then a fresh plate).
@@ -191,10 +231,10 @@ impl SingingIce {
             }
         }
         if self.t >= self.next_far {
-            self.next_far = self.t + self.rng.range(1.2, 4.5) as f64;
+            self.next_far = self.t + self.rng.range(3.0, 8.0) as f64;
             if self.on[1] {
                 let x = self.rng.range(300.0, 3500.0);
-                let amp = self.rng.range(0.25, 0.7);
+                let amp = self.rng.range(0.15, 0.4);
                 self.hits.push(Hit {
                     x,
                     amp,
@@ -205,10 +245,11 @@ impl SingingIce {
         // first sight: a stone already flying, then a crack across the view
         if self.opening == 0 && self.t > 0.15 {
             self.opening = 1;
-            self.stones.push(Stone::thrown([-1.2, 24.0]));
+            let edge = self.edge(16.0);
+            self.stones.push(Stone::thrown([3.0, 16.0], edge));
             self.ears.throw();
         }
-        if self.opening == 1 && self.t > 1.4 {
+        if self.opening == 1 && self.t > 0.7 {
             self.opening = 2;
             if self.on[1] {
                 self.crack_at([2.0, 48.0], 0.85, 1100.0);
@@ -261,7 +302,8 @@ impl SingingIce {
         if self.stones.len() >= 5 {
             self.stones.remove(0);
         }
-        self.stones.push(Stone::thrown(to));
+        let edge = self.edge(to[1]);
+        self.stones.push(Stone::thrown(to, edge));
         self.ears.throw();
         ctx.haptic();
     }
@@ -274,7 +316,7 @@ impl Toy for SingingIce {
             .and_then(|s| s.parse().ok())
             .unwrap_or(0xba1_ca1u32);
         let view = SingingIce::make_view(ctx);
-        Ok(SingingIce {
+        let mut toy = SingingIce {
             view,
             lake: Lake::new(seed),
             ridge: Ridge::new(seed ^ 0x7070),
@@ -301,14 +343,17 @@ impl Toy for SingingIce {
             next_far: 2.5,
             creak: 0.0,
             opening: 0,
-        })
+        };
+        toy.prime();
+        Ok(toy)
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
         self.view = SingingIce::make_view(ctx);
         self.plate.resize(&ctx.gpu, [ctx.width, ctx.height]);
         self.marks.clear();
-        self.exposures = 0;
+        self.plate.fresh = true;
+        self.prime();
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {

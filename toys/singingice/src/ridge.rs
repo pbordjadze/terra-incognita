@@ -127,7 +127,13 @@ impl Ridge {
                 }
                 // the face: the clear ice catches only a glint, along the longest broken edge
                 let mid = lerp(pr[2].0, pr[4].0, 0.5);
-                s.line(lerp(pr[0].0, pr[1].0, 0.5), mid, wdt * 3.0, 2.0 * v.ppp, lum * 0.15);
+                s.line(
+                    lerp(pr[0].0, pr[1].0, 0.5),
+                    mid,
+                    wdt * 3.0,
+                    2.0 * v.ppp,
+                    lum * 0.15,
+                );
             }
         }
     }
@@ -137,7 +143,10 @@ impl Ridge {
         // each slab turned a little off the ridge's run
         let yaw = (h(i * 7 + 1) - 0.5) * 0.9;
         let (cy, sy) = (yaw.cos(), yaw.sin());
-        let u = [self.u[0] * cy - self.u[1] * sy, self.u[0] * sy + self.u[1] * cy];
+        let u = [
+            self.u[0] * cy - self.u[1] * sy,
+            self.u[0] * sy + self.u[1] * cy,
+        ];
         let (c, sn) = (sl.lean.cos(), sl.lean.sin());
         let nrm = [-u[1], u[0]];
         let up = [-nrm[0] * sn, c, -nrm[1] * sn];

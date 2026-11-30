@@ -12,20 +12,21 @@ from PIL import Image, ImageDraw
 
 
 def load(path: str) -> tuple[np.ndarray, int]:
-    w = wave.open(path)
-    raw = w.readframes(w.getnframes())
-    if w.getsampwidth() == 2:
+    with wave.open(path) as w:
+        raw = w.readframes(w.getnframes())
+        width, chans, rate = w.getsampwidth(), w.getnchannels(), w.getframerate()
+    if width == 2:
         d = np.frombuffer(raw, dtype=np.int16).astype(float) / 32768
     else:
         d = np.frombuffer(raw, dtype=np.float32).astype(float)
-    return d.reshape(-1, w.getnchannels())[:, 0], w.getframerate()
+    return d.reshape(-1, chans)[:, 0], rate
 
 
 def main() -> None:
     d, r = load(sys.argv[1])
     if len(sys.argv) > 4:
         d = d[int(float(sys.argv[3]) * r):int(float(sys.argv[4]) * r)]
-    hop, n = 256, 4096
+    hop, n = 256, 8192
     win = np.hanning(n)
     frames = max(1, (len(d) - n) // hop)
     fq = np.fft.rfftfreq(n, 1 / r)
@@ -36,7 +37,8 @@ def main() -> None:
         s = np.abs(np.fft.rfft(d[i * hop:i * hop + n] * win))
         for j in range(rows):
             m = (fq >= edges[j]) & (fq < edges[j + 1])
-            img[rows - 1 - j, i] = s[m].max() if m.any() else 0
+            # a row narrower than a bin (the low notes) reads its bin by interpolation, not as a gap
+            img[rows - 1 - j, i] = s[m].max() if m.any() else np.interp(np.sqrt(edges[j] * edges[j + 1]), fq, s)
     db = 20 * np.log10(img + 1e-9)
     db = np.clip((db - db.max() + 70) / 70, 0, 1)
     pic = Image.fromarray((db * 255).astype(np.uint8)).resize((min(frames, 2400), rows * 2))

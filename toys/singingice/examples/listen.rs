@@ -20,6 +20,50 @@ fn main() {
     let mut synth = ears.synth();
     let rate = 48_000.0;
     let mut wav: Vec<f32> = Vec::new();
+    let mut plan = knocks();
+    if quiet {
+        plan.clear();
+    }
+    plan.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut k = 0;
+    let block = 480;
+    let total = 26.0;
+    let mut t = 0.0;
+    while t < total {
+        let mut hits = Vec::new();
+        while k < plan.len() && plan[k].0 <= t {
+            hits.push(plan[k].1);
+            k += 1;
+        }
+        ears.hear(&mut hits);
+        let mut buf = vec![0.0f32; block * 2];
+        synth.render(&mut buf, 2, rate);
+        wav.extend(buf.iter().step_by(2));
+        t += block as f64 / rate;
+    }
+    let spans = [
+        (0.5, 2.0),
+        (2.0, 3.5),
+        (3.5, 5.0),
+        (5.0, 12.0),
+        (12.0, 15.0),
+        (15.0, 26.0),
+    ];
+    for (a, b) in spans {
+        let s = &wav[(a * rate) as usize..((b * rate) as usize).min(wav.len())];
+        let rms = (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+        let peak = s.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        println!(
+            "{a:5.1}-{b:5.1}s  rms {:6.1} dB  peak {peak:.2}",
+            20.0 * rms.max(1e-9).log10()
+        );
+    }
+    write_wav(&out, wav);
+}
+
+/// The row of knocks: a stone's touch at 8, 40 and 150 m, a crack's break at 600 m, the ridge's shove, and a
+/// crack's run receding.
+fn knocks() -> Vec<(f64, Hit)> {
     let mut plan: Vec<(f64, Hit)> = vec![
         (
             0.5,
@@ -72,44 +116,12 @@ fn main() {
             },
         ));
     }
-    if quiet {
-        plan.clear();
-    }
-    plan.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut k = 0;
-    let block = 480;
-    let total = 26.0;
-    let mut t = 0.0;
-    while t < total {
-        let mut hits = Vec::new();
-        while k < plan.len() && plan[k].0 <= t {
-            hits.push(plan[k].1);
-            k += 1;
-        }
-        ears.hear(&mut hits);
-        let mut buf = vec![0.0f32; block * 2];
-        synth.render(&mut buf, 2, rate);
-        wav.extend(buf.iter().step_by(2));
-        t += block as f64 / rate;
-    }
-    let spans = [
-        (0.5, 2.0),
-        (2.0, 3.5),
-        (3.5, 5.0),
-        (5.0, 12.0),
-        (12.0, 15.0),
-        (15.0, 26.0),
-    ];
-    for (a, b) in spans {
-        let s = &wav[(a * rate) as usize..((b * rate) as usize).min(wav.len())];
-        let rms = (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
-        let peak = s.iter().fold(0.0f32, |m, x| m.max(x.abs()));
-        println!(
-            "{a:5.1}-{b:5.1}s  rms {:6.1} dB  peak {peak:.2}",
-            20.0 * rms.max(1e-9).log10()
-        );
-    }
-    let mut f = std::fs::File::create(&out).expect("write");
+    plan
+}
+
+/// A 16-bit mono WAV at 48 kHz.
+fn write_wav(out: &str, wav: Vec<f32>) {
+    let mut f = std::fs::File::create(out).expect("write");
     use std::io::Write;
     let n = wav.len() as u32;
     let mut h = Vec::new();

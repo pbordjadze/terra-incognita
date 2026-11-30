@@ -76,7 +76,13 @@ impl Shot<'_> {
     pub fn ellipse(&mut self, c: [f32; 2], rx: f32, ry: f32, lum: f32, blur: f32) {
         let ry = ry.min(rx);
         let half = (rx - ry).max(0.0);
-        self.line([c[0] - half, c[1]], [c[0] + half, c[1]], ry * 0.8, ry * 0.12 + blur, lum);
+        self.line(
+            [c[0] - half, c[1]],
+            [c[0] + half, c[1]],
+            ry * 0.8,
+            ry * 0.12 + blur,
+            lum,
+        );
         if rx > 4.0 {
             self.ring(c, rx * 0.92, (0.12 * ry).max(0.6), blur.max(0.8), lum * 0.9);
         }

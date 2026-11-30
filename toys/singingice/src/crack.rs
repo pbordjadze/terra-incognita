@@ -148,7 +148,8 @@ impl Crack {
                 let lum = if fresh { 0.85 } else { 0.07 } * wob;
                 s.line(a, b, 0.55 * v.ppp * near, 0.6 * v.ppp, lum);
                 // the break's face, down through the clear ice: lines half way and at the foot
-                for (dd, k) in [(0.9, 0.12)] {
+                {
+                    let (dd, k) = (0.9, 0.12);
                     if let (Some((a2, _)), Some((b2, _))) =
                         (v.project_in(p[0], p[1], dd), v.project_in(q[0], q[1], dd))
                     {

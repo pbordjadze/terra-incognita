@@ -26,16 +26,17 @@ pub struct Stone {
 }
 
 impl Stone {
-    /// Thrown from the hand, just in front of and below the camera, toward the ice at (x, z): far taps
-    /// throw harder. The first touch lands about there, as far as an arm can throw.
-    pub fn thrown(to: [f32; 2]) -> Stone {
-        let from = [0.5, 1.4, 2.6];
+    /// Thrown across the field, as Marey's subjects crossed in front of his camera: by someone standing
+    /// just out of the picture at the side nearer (x, z), low and hard, so its first touch is there and it
+    /// skips on across the view. `edge` is how far out the picture's side is at that distance (m).
+    pub fn thrown(to: [f32; 2], edge: f32) -> Stone {
+        let side = if to[0] >= 0.0 { 1.0 } else { -1.0 };
+        let from = [side * (edge + 1.5), 1.3, to[1] + 0.12 * edge];
         let (dx, dz) = (to[0] - from[0], to[1] - from[2]);
         let d = (dx * dx + dz * dz).sqrt().max(1.0);
-        let reach = d.clamp(4.0, 38.0);
-        // a low throw: the time to fall 1.3 m with a little lift
-        let vh = (reach * 1.6).clamp(9.0, 30.0);
-        let tf = reach / vh;
+        // a low skimming throw: some 15 m/s across, a little more for far ones
+        let vh = 14.0 + 0.04 * to[1].min(150.0);
+        let tf = d / vh;
         let vy = (0.5 * G * tf * tf - from[1]) / tf;
         Stone {
             p: from,
@@ -64,9 +65,9 @@ impl Stone {
             if self.scrape <= 0.0 && nsp > 0.3 {
                 // the stone chatters over the ice's grain: knocks, faster and harder the faster it goes
                 self.scrape = 0.12 + 0.8 / (nsp + 1.0);
-                hits.push(Hit::at(self.p, 0.02 + 0.004 * nsp, Kind::Scrape));
+                hits.push(Hit::at(self.p, 0.01 + 0.003 * nsp, Kind::Scrape));
             }
-            if nsp < 0.2 || self.p[2] > 900.0 || self.p[0].abs() > 600.0 {
+            if nsp < 0.2 || self.p[2] > 900.0 || self.p[0].abs() > 400.0 {
                 self.done = true;
             }
             return;

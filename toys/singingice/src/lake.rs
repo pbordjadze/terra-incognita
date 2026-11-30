@@ -235,7 +235,13 @@ impl Lake {
             if sn > 0.8 && w[0][1] > 0.012 {
                 let d = (w[0][1] * v.f * 0.45).max(1.0);
                 let lean = if sn > 0.9 { 0.8 } else { -0.8 };
-                s.line(a, [a[0] + lean * d, a[1] + d], 0.5 * v.ppp, 1.2 * v.ppp, 0.008);
+                s.line(
+                    a,
+                    [a[0] + lean * d, a[1] + d],
+                    0.5 * v.ppp,
+                    1.2 * v.ppp,
+                    0.008,
+                );
             }
         }
         // the shore's ice edge, a long low glint at the foot of the hills
@@ -258,7 +264,8 @@ fn old_crack(s: &mut Shot, v: &View, c: &OldCrack) {
         let near = (12.0 / za).clamp(0.25, 1.6);
         s.line(a, b, 0.5 * v.ppp * near, 0.7 * v.ppp, c.white * 1.4);
         // the face going down through the clear ice: two faint lines, half way and at the foot
-        for (dd, k) in [(0.9, 0.3)] {
+        {
+            let (dd, k) = (0.9, 0.3);
             if let (Some((a2, _)), Some((b2, _))) = (
                 v.project_in(w[0][0], w[0][1], dd),
                 v.project_in(w[1][0], w[1][1], dd),
@@ -296,14 +303,14 @@ fn rule(s: &mut Shot, v: &View) {
         let a = v.project([x0, 0.02, z0 + 0.1 * k as f32]);
         let b = v.project([x0, 0.02, z0 + 0.1 * (k + 1) as f32]);
         if let (Some((a, z)), Some((b, _))) = (a, b) {
-            s.line(a, b, v.px(0.022, z), 0.6 * v.ppp, 0.45);
+            s.line(a, b, v.px(0.022, z), 0.6 * v.ppp, 0.022);
         }
     }
     for side in [-0.03f32, 0.03] {
         let a = v.project([x0 + side, 0.02, z0]);
         let b = v.project([x0 + side, 0.02, z0 + 2.0]);
         if let (Some((a, _)), Some((b, _))) = (a, b) {
-            s.line(a, b, 0.35 * v.ppp, 0.5 * v.ppp, 0.05);
+            s.line(a, b, 0.35 * v.ppp, 0.5 * v.ppp, 0.015);
         }
     }
 }
@@ -318,21 +325,25 @@ fn dial(s: &mut Shot, v: &View, t: f64) {
     // its stand: three legs to the ice, painted black but catching a little sun
     for k in 0..3 {
         let a = k as f32 * 2.1 + 0.4;
-        let foot = [DIAL_AT[0] + 0.35 * a.cos(), 0.0, DIAL_AT[2] + 0.35 * a.sin()];
+        let foot = [
+            DIAL_AT[0] + 0.35 * a.cos(),
+            0.0,
+            DIAL_AT[2] + 0.35 * a.sin(),
+        ];
         if let Some((f, _)) = v.project(foot) {
             s.line([c[0], c[1] + r], f, 0.5 * v.ppp, 0.6 * v.ppp, 0.006);
         }
     }
-    s.ring(c, r, 0.6 * v.ppp, 0.7 * v.ppp, 0.35);
+    s.ring(c, r, 0.6 * v.ppp, 0.7 * v.ppp, 0.03);
     for k in 0..18 {
         let a = k as f32 / 18.0 * std::f32::consts::TAU;
         let (sx, sy) = (a.sin(), -a.cos());
         let o = [c[0] + sx * r * 0.86, c[1] + sy * r * 0.86];
         let e = [c[0] + sx * r * 0.98, c[1] + sy * r * 0.98];
-        s.line(o, e, 0.45 * v.ppp, 0.5 * v.ppp, 0.4);
+        s.line(o, e, 0.45 * v.ppp, 0.5 * v.ppp, 0.03);
     }
     let a = ((t / DIAL_TURN_S).fract() as f32) * std::f32::consts::TAU;
     let tip = [c[0] + a.sin() * r * 0.84, c[1] - a.cos() * r * 0.84];
-    s.line(c, tip, 0.75 * v.ppp, 0.6 * v.ppp, 0.75);
-    s.disc(c, 1.8 * v.ppp, 0.6 * v.ppp, 0.6);
+    s.line(c, tip, 0.75 * v.ppp, 0.6 * v.ppp, 0.2);
+    s.disc(c, 1.8 * v.ppp, 0.6 * v.ppp, 0.04);
 }
