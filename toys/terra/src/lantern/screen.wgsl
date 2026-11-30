@@ -72,7 +72,7 @@ const LIME = vec3f(1.0, 0.86, 0.66);
     // the condenser's field: brightest at the middle, falling off toward its rim, and the rim itself
     // soft (the circle of light the lantern throws), a faint coloured fringe at it
     let fall = 1.0 - 0.55 * r * r;
-    let rim = 1.0 - smoothstep(0.88, 1.0, r);
+    let rim = 1.0 - smoothstep(0.975, 1.0, r);
     let fringe = vec3f(smoothstep(1.02, 0.975, r), smoothstep(1.0, 0.97, r), smoothstep(0.985, 0.955, r));
     var field = LIME * fall * mix(vec3f(rim), fringe * rim, 0.25);
     // the flame: a limelight burns steadily, its hiss constant, the lime's spot creeping as it pits
@@ -90,7 +90,20 @@ const LIME = vec3f(1.0, 0.86, 0.66);
     // spills into a halo on the wet screen (the halo is painted with the hole: doors.rs)
     let h = textureSampleLevel(holesTex, linS, in.uv, 0.0);
     let hl = from_srgb(h.rgb);
-    col = col * (1.0 - 0.85 * h.a) + hl * LIME * 1.8 * L.b.z;
+    // a hole's bloom is its own light, scattered in the lens and on the screen: the holes read again
+    // on three rings round each pixel, nearer counting more (no halo is painted round a hole)
+    var bloom = vec3f(0.0);
+    let rings = array<vec3f, 3>(vec3f(2.0, 8.0, 0.30), vec3f(4.5, 12.0, 0.16), vec3f(8.0, 16.0, 0.07));
+    for (var j = 0; j < 3; j++) {
+        let rg = rings[j];
+        let n = i32(rg.y);
+        for (var q = 0; q < n; q++) {
+            let a = (f32(q) + 0.5 * f32(j)) / rg.y * 6.2832;
+            let o = vec2f(cos(a), sin(a)) * rg.x * k / dims;
+            bloom += from_srgb(textureSampleLevel(holesTex, linS, in.uv + o, 0.0).rgb) * rg.z / rg.y;
+        }
+    }
+    col = col * (1.0 - 0.9 * h.a) + (hl * 2.2 + bloom * 3.0) * LIME * L.b.z;
     // the hall: no light outside the beam (the phone's black is the hall's)
     // and a filmic shoulder, so the lime's white through bare glass doesn't clip flat
     col = col * 1.25;

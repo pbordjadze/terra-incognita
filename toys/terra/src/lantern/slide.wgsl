@@ -108,7 +108,11 @@ fn streaks(p: vec2f, dir: vec2f, len: f32, wid: f32) -> f32 {
     a_land += SIENNA * 0.25 * smoothstep(800.0, 3000.0, max(height, 0.0) * 87.0);
     a_land *= 1.0 - snow;                                                  // the ice caps left bare glass
     let a_sea = PRUSSIAN * c_sea * (1.0 - smoothstep(0.35, 0.6, ice));   // the pack ice left bare too
-    var A = mix(a_sea, a_land, landw);
+    // (the night is painted as night: on its glass the land's day colours are left off, so the dark side
+    // is the glaze's own deep blue-black, not yellow under blue)
+    let sunp = L.sun.xyz;
+    let nightp = (1.0 - smoothstep(-L.b.y, L.b.y, dot(G.g, sunp))) * L.sun.w;
+    var A = mix(a_sea, a_land * (1.0 - 0.75 * nightp), landw);
 
     // the sphere: the rim shaded in a ring of crimson lake and umber, as the slides round a planet
     let z = G.v.z;
@@ -130,7 +134,7 @@ fn streaks(p: vec2f, dir: vec2f, len: f32, wid: f32) -> f32 {
     // (its line swells and thins as a graver's does)
     let graver = 0.75 + 0.5 * vnoise3(G.g * 90.0);
     let kk = clamp(zoom, 1.0, 6.0);
-    let coastw = 0.8 * k * graver * min(pow(kk, 0.4), 2.0);
+    let coastw = 0.62 * k * (0.55 + 0.9 * (graver - 0.75) / 0.5) * min(pow(kk, 0.25), 1.4);
     let coast = stroke(d, coastw, fwD);
     // the meridians every fifteen degrees, an hour of the Earth's turning apart, and the equator and
     // tropics, printed finer
@@ -157,7 +161,7 @@ fn streaks(p: vec2f, dir: vec2f, len: f32, wid: f32) -> f32 {
     let black_streak = streaks(ps, normalize(vec2f(1.0, 0.35)), 120.0, 7.0) * 0.6 + vnoise(ps / 90.0) * 0.4;
     // (the lamp black is laid thin enough that the limelight glows through it a deep umber: the
     // projected disc of light shows round the Earth, as a lantern's does in a dark hall)
-    var ground = vec3f(0.0125, 0.0105, 0.0090) * (0.7 + 0.6 * black_streak);
+    var ground = vec3f(0.0085, 0.0074, 0.0066) * (0.75 + 0.5 * black_streak);
     // the stars, pricked through the black with needles of different sizes (Fell): a few large, many
     // fine, fixed to the glass; a needle's hole lets the lamp straight through
     for (var lvl = 0; lvl < 2; lvl++) {

@@ -269,13 +269,9 @@ impl Life {
             }
             if chosen == Some(i) && self.pricked {
                 // the chosen light: the lanternist opens it wider, its colour flooding the screen round it
-                p.disc(
-                    c,
-                    (r * 1.0 * k) as f32,
-                    (r * 0.45 * k) as f32,
-                    [tint[0], tint[1], tint[2], 0.6 * a],
-                );
-                p.disc(c, (r * 0.42 * k) as f32, 0.8, [1.0, 0.98, 0.92, a]);
+                // the chosen hole opened wider with a broach: more light through, the bloom swelling with it
+                p.disc(c, (r * 0.4 * k) as f32, 0.6, [tint[0], tint[1], tint[2], a]);
+                p.disc(c, (r * 0.22 * k) as f32, 0.5, [1.0, 0.98, 0.94, a]);
             } else if chosen == Some(i) {
                 self.ring_on(
                     p,
@@ -376,12 +372,6 @@ impl Life {
                     c[1] + (ang.sin() * r * 1.1 * k) as f32,
                 ];
                 let t = self.doors[i].tint;
-                p.disc(
-                    q,
-                    (r * 0.3 * k) as f32,
-                    (r * 0.12 * k) as f32,
-                    [t[0], t[1], t[2], 0.4 * a],
-                );
                 p.disc(q, (r * 0.17 * k) as f32, 1.0, [t[0], t[1], t[2], a]);
                 p.disc(q, (r * 0.08 * k) as f32, 1.0, [1.0, 1.0, 0.95, 0.8 * a]);
             }
@@ -442,11 +432,12 @@ impl Life {
         // ring's strength and fading as the ring would have gone out (no scaffolding on the glass)
         let _ = (w, soft);
         let k = (r / 40.0).clamp(0.25, 1.0);
+        // (a hole's light, a little wider, never a halo drawn round it: the bloom is the lantern's)
         p.disc(
             c,
-            r.min(38.0) * 0.55 * k + 3.0,
-            r.min(38.0) * 0.4,
-            [col[0], col[1], col[2], col[3] * 0.45],
+            3.0 + 6.0 * k,
+            1.0,
+            [col[0], col[1], col[2], col[3] * 0.7],
         );
     }
 
@@ -462,18 +453,11 @@ impl Life {
             ]
         };
         let [s0, s1, s2] = tint;
-        // (small and hard: a jewel of colour, the gelatine glowing only just past the hole, the map left
-        // to read; on the night glass as on the day)
-        p.disc(
-            c,
-            (r * 0.48 * k) as f32,
-            (r * 0.18 * k) as f32,
-            [s0, s1, s2, 0.55 * a],
-        );
-        let [h0, h1, h2] = pale(0.1);
-        p.disc(c, (r * 0.30 * k) as f32, 0.7, [h0, h1, h2, a]);
-        let [w0, w1, w2] = pale(0.85);
-        p.disc(c, (r * 0.12 * k) as f32, 0.6, [w0, w1, w2, a]);
+        // (a pin-hole: tiny, hard and saturated, its middle white-hot; its bloom is the lantern's, from
+        // its own brightness: lantern/screen.wgsl)
+        let _ = pale(0.0);
+        p.disc(c, (r * 0.24 * k) as f32, 0.6, [s0, s1, s2, a]);
+        p.disc(c, (r * 0.10 * k) as f32, 0.5, [1.0, 0.98, 0.94, a]);
     }
 
     /// From afar, now and then, a glint: a soft swell of light round it, so the eye is drawn before it knows
