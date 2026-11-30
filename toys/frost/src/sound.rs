@@ -1,27 +1,34 @@
-//! The window's sound (row 254: "a little more musicality"). The pane at −50 °C is a hard glass plate
-//! that rings, and the finger plays it (toys/frost/SOUND.md):
+//! The window's sound, in its style's place and time: Foldès made *Metadata* (1971) on the National
+//! Research Council of Canada's key-frame system, the artist drawing the keys and the computer the
+//! drawings between, and the NFB credits its music to Maurice Blackburn and Alain Clavier (SOURCES.md);
+//! what they played it on is not written down. So the window is voiced on an electronic studio of those
+//! years, oscillators and a ladder filter, and played the way the picture is drawn: everything the frost
+//! asks of it is taken only at each key drawing (`keys::KEY_S`) and the sound between two keys is made by
+//! the machine, a straight line from one to the next, so every pitch glides and every level ramps. The
+//! finger plays it as before (SOUND.md: "a little more musicality"):
 //!
-//! - **A touch strikes the glass**: a glassy tone, its pitch by the height of the touch on one
-//!   pentatonic scale (higher up the pane, higher), ringing long on bare glass and damped to a short,
-//!   muffled tick on thick frost.
-//! - **The warm finger on ice**: a soft wet sizzle as it melts (by how much ice is under it and how
-//!   fast it goes) with small dry snaps as it breaks through ferns; and as it moves the wet glass sings
-//!   faintly (a glass harp), its note following the finger's height.
-//! - **The regrowth answers**: each crystal that starts on a melt's edge rings a small high ping on the
-//!   same scale, in the order the stroke was drawn, a beat after the finger lifts; the frost creeping
-//!   in from the frame and the healing holes chime the same way, softer.
-//! - Under all, the fine crackle of the freezing (as many clicks as cells freezing, drawn: frost on a
-//!   pane is all but silent) and the faint cold air. A shake is a soft wet rush across the glass.
-//!
-//! Every voice starts with a short ramp (no clicks) and the whole is kept soft: a phone held close.
+//! - **A touch strikes the glass**: a note on the pane's pentatonic scale by the touch's height, sounding
+//!   at once and gliding in from the last note struck, ringing long on bare glass and cut short on thick
+//!   frost; the filter closes behind it.
+//! - **The warm finger on ice**: the melt's hiss and its snaps, and the wet glass singing, a resonant tone
+//!   at the finger's height, its pitch carried from key to key.
+//! - **The regrowth answers**: each crystal starting rings a small high note on the scale, gliding from the
+//!   one before it, so a stroke's answer is a run of slides; a shake is a sweep of the filter and a cascade
+//!   down the scale.
+//! - Under them the freezing's ticks, as many as cells freezing.
 
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{fence, Ordering};
+use std::sync::Arc;
+use toy_kit::voice::analog::{Ladder, SampleHold, Vco, Wave};
+use toy_kit::voice::{soft, Ear, Noise, Svf};
 use toy_kit::Synth;
 
 /// The scale: D major pentatonic, as semitones above D.
 const SCALE: [f32; 5] = [0.0, 2.0, 4.0, 7.0, 9.0];
 /// D4.
 const ROOT: f32 = 293.66;
+/// Notes the window can hand the sound between two of its buffers.
+const NOTES: usize = 32;
 
 /// The frequency of a step of the scale (0 = D4, 5 = D5, …).
 pub fn note(step: i32) -> f32 {
@@ -45,280 +52,306 @@ pub enum Note {
         amp: f32,
         damp: f32,
     },
-    /// A crystal starting: a small high ping.
+    /// A crystal starting: a small high note.
     Ping { f: f32, pan: f32, amp: f32 },
     /// The stove's warmth sweeping the glass.
     Rush,
 }
 
+/// One note handed over: its kind (1 strike, 2 ping, 3 rush) and its numbers.
 #[derive(Default)]
-struct Want {
-    /// Crackle clicks a second, and where.
-    rate: f32,
-    pan: f32,
-    /// The melt under the finger: the sizzle's loudness (0..1), the snaps a second, where.
-    sizzle: f32,
-    snaps: f32,
-    touch_pan: f32,
-    /// The wet glass singing: its frequency and loudness (0..1).
-    sing_f: f32,
-    sing: f32,
-    notes: Vec<Note>,
+struct Slot {
+    kind: Ear,
+    f: Ear,
+    pan: Ear,
+    amp: Ear,
+    damp: Ear,
+}
+
+/// What the sound hears.
+#[derive(Default)]
+struct Ears {
+    /// the freezing's ticks a second, and where
+    rate: Ear,
+    pan: Ear,
+    /// the finger: the melt's loudness (0..1), its snaps a second, the glass's song (Hz, 0..1), where
+    sizzle: Ear,
+    snaps: Ear,
+    sing_f: Ear,
+    sing: Ear,
+    touch_pan: Ear,
+    /// the notes, a ring: `written` counts every one handed over (wrapping), the one `n` in `n % NOTES`
+    notes: [Slot; NOTES],
+    written: std::sync::atomic::AtomicU32,
 }
 
 #[derive(Clone, Default)]
-pub struct Crackle(Arc<Mutex<Want>>);
+pub struct Crackle(Arc<Ears>);
 
 impl Crackle {
     pub fn set(&self, rate: f32, pan: f32) {
-        if let Ok(mut w) = self.0.lock() {
-            w.rate = rate;
-            w.pan = pan;
-        }
+        self.0.rate.set(rate);
+        self.0.pan.set(pan);
     }
     /// The finger: how loud the melt is, how many snaps a second, the glass's song, where.
     pub fn touch(&self, sizzle: f32, snaps: f32, sing_f: f32, sing: f32, pan: f32) {
-        if let Ok(mut w) = self.0.lock() {
-            w.sizzle = sizzle;
-            w.snaps = snaps;
-            w.sing_f = sing_f;
-            w.sing = sing;
-            w.touch_pan = pan;
-        }
+        let e = &self.0;
+        e.sizzle.set(sizzle);
+        e.snaps.set(snaps);
+        e.sing_f.set(sing_f);
+        e.sing.set(sing);
+        e.touch_pan.set(pan);
     }
     pub fn play(&self, n: Note) {
-        if let Ok(mut w) = self.0.lock() {
-            if w.notes.len() < 64 {
-                w.notes.push(n);
-            }
-        }
-    }
-    pub fn synth(&self) -> Box<dyn Synth> {
-        Box::new(CrackleSynth::new(self.0.clone()))
-    }
-}
-
-struct Click {
-    t: f32,
-    len: f32,
-    amp: f32,
-    pan: f32,
-    /// the ring's frequency, Hz, and phase
-    f: f32,
-    ph: f32,
-}
-
-/// A ringing glass voice: a few modes, each a decaying phasor (re, im) turned by (c, s)·r a sample.
-struct Glass {
-    modes: Vec<[f32; 5]>,
-    t: f32,
-    attack: f32,
-    pan: f32,
-    /// a fingertip's or a grain's tick at the start: noise, this loud, this long
-    tick: f32,
-    tick_len: f32,
-    /// its loudness now, gliding to duck_to
-    gain: f32,
-    duck_to: f32,
-}
-
-impl Glass {
-    /// `partials`: (ratio, loudness, decay seconds); `beat`: the first mode's twin, a little detuned.
-    fn new(
-        f: f32,
-        amp: f32,
-        pan: f32,
-        partials: &[(f32, f32, f32)],
-        beat: f32,
-        rate: f32,
-        tick: f32,
-    ) -> Glass {
-        let mut modes = Vec::new();
-        let mut add = |hz: f32, a: f32, decay: f32| {
-            if hz < rate * 0.45 && a > 0.0 {
-                let w = std::f32::consts::TAU * hz / rate;
-                let r = (-1.0 / (decay * rate)).exp();
-                modes.push([a * amp, 0.0, w.cos() * r, w.sin() * r, 0.0]);
-            }
-        };
-        for (i, &(k, a, d)) in partials.iter().enumerate() {
-            if i == 0 && beat > 0.0 {
-                add(f * k, a * 0.6, d);
-                add(f * k + beat, a * 0.4, d * 0.9);
-            } else {
-                add(f * k, a, d);
-            }
-        }
-        Glass {
-            modes,
-            t: 0.0,
-            attack: 0.002,
-            pan,
-            tick: tick * amp,
-            tick_len: 0.004,
-            gain: 1.0,
-            duck_to: 1.0,
-        }
-    }
-    fn sample(&mut self, dt: f32, noise: f32) -> f32 {
-        let mut s = 0.0;
-        for m in &mut self.modes {
-            // (re, im) ← (re, im)·(c + i s)
-            let (re, im) = (m[0], m[1]);
-            m[0] = re * m[2] - im * m[3];
-            m[1] = re * m[3] + im * m[2];
-            s += m[1];
-        }
-        let ramp = (self.t / self.attack).min(1.0);
-        let tick = if self.t < self.tick_len * 6.0 {
-            noise * self.tick * (-self.t / self.tick_len).exp()
-        } else {
-            0.0
-        };
-        self.t += dt;
-        self.gain += (self.duck_to - self.gain) * (dt / 0.03).min(1.0);
-        (s * ramp * ramp * (3.0 - 2.0 * ramp) + tick * ramp) * self.gain
-    }
-    /// Let it down to `k` of its loudness over the next 30 ms (a duck, never a step).
-    fn duck(&mut self, k: f32) {
-        self.duck_to *= k;
-    }
-    fn done(&self) -> bool {
-        self.t > 0.05
-            && self
-                .modes
-                .iter()
-                .all(|m| (m[0].abs() + m[1].abs()) * self.gain < 2e-5)
-    }
-}
-
-struct CrackleSynth {
-    want: Arc<Mutex<Want>>,
-    rate: f32,
-    pan: f32,
-    rng: u32,
-    clicks: Vec<Click>,
-    glass: Vec<Glass>,
-    air: [f32; 2],
-    hp: [f32; 2],
-    // the finger: the sizzle's level, its filter's state and bubbles; the song's phase and level
-    sizzle: f32,
-    want_sizzle: f32,
-    snaps: f32,
-    touch_pan: f32,
-    sz: [f32; 2],
-    bubble: f32,
-    sing_f: f32,
-    want_sing_f: f32,
-    sing: f32,
-    want_sing: f32,
-    sing_ph: f32,
-    // the rush: its age (negative: none) and filter
-    rush: f32,
-    rush_lp: [f32; 2],
-    /// the shake's notes still to come: (seconds into the rush, note)
-    cascade: Vec<(f32, Note)>,
-}
-
-impl CrackleSynth {
-    fn new(want: Arc<Mutex<Want>>) -> Self {
-        CrackleSynth {
-            want,
-            rate: 0.0,
-            pan: 0.0,
-            rng: 0x2545_f491,
-            clicks: Vec::new(),
-            glass: Vec::new(),
-            air: [0.0; 2],
-            hp: [0.0; 2],
-            sizzle: 0.0,
-            want_sizzle: 0.0,
-            snaps: 0.0,
-            touch_pan: 0.0,
-            sz: [0.0; 2],
-            bubble: 0.0,
-            sing_f: 0.0,
-            want_sing_f: 0.0,
-            sing: 0.0,
-            want_sing: 0.0,
-            sing_ph: 0.0,
-            rush: -1.0,
-            rush_lp: [0.0; 2],
-            cascade: Vec::new(),
-        }
-    }
-    fn rand(&mut self) -> f32 {
-        // xorshift
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 17;
-        self.rng ^= self.rng << 5;
-        (self.rng >> 8) as f32 / (1u32 << 24) as f32
-    }
-    fn start(&mut self, n: Note, rate: f32) {
-        if self.glass.len() >= 28 {
-            // the quietest goes
-            if let Some(i) = (0..self.glass.len()).min_by(|&a, &b| {
-                let e = |g: &Glass| g.modes.iter().map(|m| m[0].abs() + m[1].abs()).sum::<f32>();
-                e(&self.glass[a]).total_cmp(&e(&self.glass[b]))
-            }) {
-                self.glass.swap_remove(i);
-            }
-        }
+        let e = &self.0;
+        let at = e.written.load(Ordering::Relaxed);
+        let s = &e.notes[at as usize % NOTES];
         match n {
             Note::Strike { f, pan, amp, damp } => {
-                // a new touch stands clear: what still rings is let down (a quick run of taps is a
-                // run of notes, not a pad)
-                for g in &mut self.glass {
-                    g.duck(0.35);
-                }
-                // a pane: its fundamental and its inharmonic upper modes, the frost taking the ring
-                let k = 1.0 - 0.85 * damp;
-                let partials = [
-                    (1.0, 1.0, 0.6 * k),
-                    (2.01, 0.42, 0.34 * k * k),
-                    (2.93, 0.2, 0.2 * k * k),
-                    (4.16, 0.12 * k, 0.1 * k),
-                    (5.43, 0.06 * k, 0.06 * k),
-                ];
-                self.glass.push(Glass::new(
-                    f,
-                    amp,
-                    pan,
-                    &partials,
-                    0.9,
-                    rate,
-                    0.6 + 1.6 * damp,
-                ));
+                s.kind.set(1.0);
+                s.f.set(f);
+                s.pan.set(pan);
+                s.amp.set(amp);
+                s.damp.set(damp);
             }
             Note::Ping { f, pan, amp } => {
-                for g in &mut self.glass {
-                    g.duck(0.8);
-                }
-                let partials = [(1.0, 1.0, 0.32), (2.0, 0.22, 0.12), (4.0, 0.06, 0.05)];
-                self.glass
-                    .push(Glass::new(f, amp, pan, &partials, 1.7, rate, 0.25));
+                s.kind.set(2.0);
+                s.f.set(f);
+                s.pan.set(pan);
+                s.amp.set(amp);
             }
-            Note::Rush => {
-                self.rush = 0.0;
-                // the frost letting go: a cascade down the scale from the top of the pane to its
-                // foot as the warmth sweeps it, each a little softer, the last ringing on
-                self.cascade.clear();
-                for i in 0..14 {
-                    let at = 0.11 * i as f32 + 0.02 * self.rand();
-                    let step = 15 - i - if self.rand() < 0.3 { 1 } else { 0 };
-                    let pan = -0.6 + 1.2 * i as f32 / 13.0;
-                    let amp = 0.10 * (1.0 - 0.5 * i as f32 / 13.0);
-                    self.cascade.push((
-                        at,
-                        Note::Ping {
-                            f: note(step),
-                            pan,
-                            amp,
-                        },
-                    ));
-                }
-            }
+            Note::Rush => s.kind.set(3.0),
         }
+        // the note's numbers are seen before its count
+        e.written.store(at.wrapping_add(1), Ordering::Release);
+    }
+    pub fn synth(&self) -> Box<dyn Synth> {
+        Box::new(Studio::new(self.0.clone()))
+    }
+}
+
+/// A value taken at each key and drawn in a straight line from the last key's to it.
+#[derive(Clone, Copy, Default)]
+struct Line {
+    from: f32,
+    to: f32,
+}
+
+impl Line {
+    fn key(&mut self, v: f32) {
+        self.from = self.to;
+        self.to = v;
+    }
+    fn at(&self, x: f32) -> f32 {
+        self.from + (self.to - self.from) * x
+    }
+}
+
+/// A struck or pinged note: an oscillator through the ladder, its pitch gliding from where the last one
+/// was over one key's time, its level and the filter falling away.
+#[derive(Default)]
+struct Tone {
+    vco: Vco,
+    lad: Ladder,
+    from_hz: f32,
+    hz: f32,
+    /// seconds since it began; how long it rings (seconds to fall to a third); how loud; where
+    t: f32,
+    ring: f32,
+    amp: f32,
+    pan: f32,
+    wave_saw: bool,
+    live: bool,
+}
+
+impl Tone {
+    fn start(&mut self, from: f32, hz: f32, amp: f32, ring: f32, pan: f32, saw: bool) {
+        self.from_hz = if from > 0.0 { from } else { hz };
+        self.hz = hz;
+        self.t = 0.0;
+        self.ring = ring.max(0.02);
+        self.amp = amp;
+        self.pan = pan;
+        self.wave_saw = saw;
+        self.live = true;
+    }
+    fn tick(&mut self, key_s: f32, sr: f32) -> f32 {
+        if !self.live {
+            return 0.0;
+        }
+        let g = (self.t / key_s).min(1.0);
+        let hz = self.from_hz * (self.hz / self.from_hz).powf(g);
+        let attack = (self.t / 0.004).min(1.0);
+        let env = attack * attack * (-self.t / self.ring).exp() * self.amp;
+        self.t += 1.0 / sr;
+        if env < 1e-5 && self.t > 0.01 {
+            self.live = false;
+            self.lad = Ladder::default();
+            return 0.0;
+        }
+        let wave = if self.wave_saw {
+            Wave::Saw
+        } else {
+            Wave::Triangle
+        };
+        let x = self.vco.tick(wave, hz, sr);
+        // the filter opens with the note and closes behind it
+        let cut = hz * (1.5 + 6.0 * (-self.t / (self.ring * 0.5)).exp());
+        self.lad.tick(x, cut.min(sr * 0.4), 0.25, sr) * env
+    }
+}
+
+pub struct Studio {
+    ears: Arc<Ears>,
+    read: u32,
+    noise: Noise,
+    /// samples into the key, and its length
+    in_key: f32,
+    key_len: f32,
+    rate: Line,
+    pan: Line,
+    sizzle: Line,
+    snaps: Line,
+    sing_f: Line,
+    sing: Line,
+    touch_pan: Line,
+    strikes: [Tone; 4],
+    pings: [Tone; 8],
+    next_strike: usize,
+    next_ping: usize,
+    last_strike: f32,
+    last_ping: f32,
+    // the freezing's ticks and the melt's snaps: their clocks and their rings
+    ticks: SampleHold,
+    tick_ring: Svf,
+    /// samples each ring has left to sound since it was last struck (then it is let go, never left to
+    /// decay into subnormals)
+    tick_left: f32,
+    snap_left: f32,
+    snap_clock: SampleHold,
+    snap_ring: Svf,
+    hiss: Svf,
+    // the song: its oscillator and filter
+    song: Vco,
+    song_lad: Ladder,
+    // the shake: the sweep's age (negative: none), its filter, and the cascade's notes still to come
+    rush: f32,
+    rush_lad: Ladder,
+    cascade: [(f32, i32, f32, f32); 14],
+    cascade_left: usize,
+}
+
+impl Studio {
+    fn new(ears: Arc<Ears>) -> Studio {
+        let read = ears.written.load(Ordering::Acquire);
+        Studio {
+            ears,
+            read,
+            noise: Noise::new(0x1971_0F01),
+            in_key: 0.0,
+            key_len: 1.0,
+            rate: Line::default(),
+            pan: Line::default(),
+            sizzle: Line::default(),
+            snaps: Line::default(),
+            sing_f: Line::default(),
+            sing: Line::default(),
+            touch_pan: Line::default(),
+            strikes: Default::default(),
+            pings: Default::default(),
+            next_strike: 0,
+            next_ping: 0,
+            last_strike: 0.0,
+            last_ping: 0.0,
+            ticks: SampleHold::new(0x0F01_D3E5),
+            tick_ring: Svf::default(),
+            tick_left: 0.0,
+            snap_left: 0.0,
+            snap_clock: SampleHold::new(0x5AA9_0001),
+            snap_ring: Svf::default(),
+            hiss: Svf::default(),
+            song: Vco::default(),
+            song_lad: Ladder::default(),
+            rush: -1.0,
+            rush_lad: Ladder::default(),
+            cascade: [(0.0, 0, 0.0, 0.0); 14],
+            cascade_left: 0,
+        }
+    }
+
+    /// A key drawing: everything the window asks for is taken now, and drawn toward over the next key.
+    fn key(&mut self) {
+        let e = &self.ears;
+        let c = |v: f32| if v.is_finite() { v } else { 0.0 };
+        self.rate.key(c(e.rate.get()).clamp(0.0, 400.0));
+        self.pan.key(c(e.pan.get()).clamp(-1.0, 1.0));
+        self.sizzle.key(c(e.sizzle.get()).clamp(0.0, 1.0));
+        self.snaps.key(c(e.snaps.get()).clamp(0.0, 200.0));
+        let f = c(e.sing_f.get()).clamp(0.0, 4000.0);
+        // the song's pitch: a new song starts on its note rather than sliding up from nothing
+        if self.sing.to <= 0.0 || self.sing_f.to <= 0.0 {
+            self.sing_f.to = f;
+        }
+        self.sing_f.key(f);
+        self.sing.key(c(e.sing.get()).clamp(0.0, 1.0));
+        self.touch_pan.key(c(e.touch_pan.get()).clamp(-1.0, 1.0));
+    }
+
+    fn strike(&mut self, hz: f32, amp: f32, damp: f32, pan: f32) {
+        let ring = 0.9 * (1.0 - 0.88 * damp);
+        let from = self.last_strike;
+        self.strikes[self.next_strike].start(from, hz, amp, ring, pan, true);
+        self.next_strike = (self.next_strike + 1) % self.strikes.len();
+        self.last_strike = hz;
+    }
+
+    fn ping(&mut self, hz: f32, amp: f32, pan: f32) {
+        let from = self.last_ping;
+        self.pings[self.next_ping].start(from, hz, amp * 3.5, 0.3, pan, false);
+        self.next_ping = (self.next_ping + 1) % self.pings.len();
+        self.last_ping = hz;
+    }
+
+    fn take_notes(&mut self) {
+        let written = self.ears.written.load(Ordering::Acquire);
+        fence(Ordering::Acquire);
+        if written.wrapping_sub(self.read) > NOTES as u32 {
+            self.read = written.wrapping_sub(NOTES as u32);
+        }
+        while self.read != written {
+            let s = &self.ears.notes[self.read as usize % NOTES];
+            let c = |v: f32| if v.is_finite() { v } else { 0.0 };
+            let (f, pan, amp) = (
+                c(s.f.get()).clamp(20.0, 8000.0),
+                c(s.pan.get()).clamp(-1.0, 1.0),
+                c(s.amp.get()).clamp(0.0, 1.0),
+            );
+            match s.kind.get() as i32 {
+                1 => {
+                    let damp = c(s.damp.get()).clamp(0.0, 1.0);
+                    self.strike(f, amp, damp, pan);
+                }
+                2 => self.ping(f, amp, pan),
+                3 => self.shake(),
+                _ => {}
+            }
+            self.read = self.read.wrapping_add(1);
+        }
+    }
+
+    /// The shake: the filter swept open over noise, and a cascade down the scale from the top of the pane
+    /// to its foot, each note sliding into the next.
+    fn shake(&mut self) {
+        self.rush = 0.0;
+        for i in 0..14 {
+            let r = self.noise.white() * 0.5 + 0.5;
+            let at = 0.11 * i as f32 + 0.02 * r;
+            let step = 15 - i as i32 - if self.noise.white() < -0.4 { 1 } else { 0 };
+            let pan = -0.6 + 1.2 * i as f32 / 13.0;
+            let amp = 0.10 * (1.0 - 0.5 * i as f32 / 13.0);
+            self.cascade[i] = (at, step, pan, amp);
+        }
+        self.cascade_left = 14;
     }
 }
 
@@ -327,194 +360,124 @@ fn place(s: f32, pan: f32) -> (f32, f32) {
     (s * p.cos(), s * p.sin())
 }
 
-impl Synth for CrackleSynth {
+impl Synth for Studio {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        let (mut want_rate, mut want_pan) = (self.rate, self.pan);
-        let mut notes = Vec::new();
-        if let Ok(mut w) = self.want.try_lock() {
-            want_rate = w.rate;
-            want_pan = w.pan;
-            self.want_sizzle = w.sizzle;
-            self.snaps = w.snaps;
-            self.touch_pan = w.touch_pan;
-            self.want_sing = w.sing;
-            if w.sing_f > 0.0 {
-                self.want_sing_f = w.sing_f;
+        let sr = rate as f32;
+        let dt = 1.0 / sr;
+        self.take_notes();
+        let key_s = crate::keys::KEY_S as f32;
+        let frames = out.len() / channels.max(1);
+        for f in 0..frames {
+            if self.in_key <= 0.0 {
+                self.key();
+                self.key_len = key_s * sr;
+                self.in_key = self.key_len;
             }
-            notes = std::mem::take(&mut w.notes);
-        }
-        let r = rate as f32;
-        for n in notes {
-            self.start(n, r);
-        }
-        let dt = 1.0 / r;
-        for frame in out.chunks_mut(channels) {
-            self.rate += (want_rate - self.rate) * 0.0015;
-            self.pan += (want_pan - self.pan) * 0.0005;
-            // a click now? (Poisson at the freezing's rate)
-            if self.rand() < self.rate * dt && self.clicks.len() < 48 {
-                let a = self.rand();
-                let amp = 0.012 + 0.07 * a * a * a;
-                let len = 0.0015 + 0.004 * self.rand();
-                let pan = (self.pan + (self.rand() - 0.5) * 0.9).clamp(-1.0, 1.0);
-                let f = 2600.0 + 5200.0 * self.rand();
-                self.clicks.push(Click {
-                    t: 0.0,
-                    len,
-                    amp,
-                    pan,
-                    f,
-                    ph: 0.0,
-                });
-            }
-            // a snap where the finger breaks through ice: lower, drier, sharper than the crackle
-            if self.rand() < self.snaps * dt && self.clicks.len() < 48 {
-                let a = self.rand();
-                let pan = (self.touch_pan + (self.rand() - 0.5) * 0.3).clamp(-1.0, 1.0);
-                let f = 1100.0 + 1800.0 * self.rand();
-                self.clicks.push(Click {
-                    t: 0.0,
-                    len: 0.0025 + 0.003 * a,
-                    amp: 0.07 + 0.08 * a,
-                    pan,
-                    f,
-                    ph: 0.0,
-                });
-            }
-            let (mut l, mut rr) = (0.0f32, 0.0f32);
-            let mut i = 0;
-            while i < self.clicks.len() {
-                let n = self.rand() * 2.0 - 1.0;
-                let c = &mut self.clicks[i];
-                // (a quarter-millisecond rise: a crackle, not a click in the speaker)
-                let rise = (c.t / 0.00025).min(1.0);
-                let env = (-c.t / c.len).exp() * rise;
-                c.ph = (c.ph + c.f * dt).fract();
-                let ring = (c.ph * std::f32::consts::TAU).sin()
-                    * (-c.t / (c.len * 3.0)).exp()
-                    * 0.5
-                    * rise;
-                let (a, b) = place((n * env + ring) * c.amp, c.pan);
+            let x = 1.0 - self.in_key / self.key_len;
+            self.in_key -= 1.0;
+            let (mut l, mut r) = (0.0f32, 0.0f32);
+            // the struck notes and the crystals' answers
+            for t in self.strikes.iter_mut() {
+                let y = t.tick(key_s, sr);
+                let (a, b) = place(y, t.pan);
                 l += a;
-                rr += b;
-                c.t += dt;
-                if c.t > c.len * 12.0 {
-                    self.clicks.swap_remove(i);
-                } else {
-                    i += 1;
+                r += b;
+            }
+            for t in self.pings.iter_mut() {
+                let y = t.tick(key_s, sr);
+                let (a, b) = place(y, t.pan);
+                l += a;
+                r += b;
+            }
+            // the freezing's ticks: a random clock, each tick a short ring high up
+            let rate_now = self.rate.at(x);
+            let mut imp = 0.0;
+            if rate_now > 0.05 {
+                let (v, new) = self.ticks.tick(rate_now * 2.0, sr);
+                if new && v < 0.5 {
+                    imp = 0.5 + v;
                 }
             }
-            // the air outside: brown noise, very low
-            for side in 0..2 {
-                let n = self.rand() * 2.0 - 1.0;
-                self.air[side] = (self.air[side] + n * 0.02) * 0.995;
+            let mut tick = 0.0;
+            if imp > 0.0 {
+                self.tick_left = 0.03 * sr;
             }
-            l += self.air[0] * 0.008;
-            rr += self.air[1] * 0.008;
-            // a gentle high-pass on the clicks and the air (keeps the crackle fine, not thumpy)
-            let (hl, hr) = (l - self.hp[0], rr - self.hp[1]);
-            self.hp[0] += (l - self.hp[0]) * 0.02;
-            self.hp[1] += (rr - self.hp[1]) * 0.02;
-            let (mut ol, mut or) = (hl * 0.9 + l * 0.1, hr * 0.9 + rr * 0.1);
-
-            // the melt: noise, band-passed high, in small wet bubbles
-            // (rising in 25 ms, dying away over a quarter second: the water stops, not a cut)
-            let k = if self.want_sizzle > self.sizzle {
-                0.0008
-            } else {
-                0.0001
-            };
-            self.sizzle += (self.want_sizzle - self.sizzle) * k;
-            if self.sizzle > 1e-4 {
-                if self.rand() < 90.0 * dt {
-                    self.bubble = self.bubble.max(0.4 + 0.6 * self.rand());
-                }
-                self.bubble *= 0.9985;
-                let n = self.rand() * 2.0 - 1.0;
-                // (two one-pole stages: a band round 3–5 kHz)
-                self.sz[0] += (n - self.sz[0]) * 0.45;
-                let hi = self.sz[0] - self.sz[1];
-                self.sz[1] += (self.sz[0] - self.sz[1]) * 0.25;
-                let s = hi * self.sizzle * (0.25 + 0.75 * self.bubble) * 0.10;
-                let (a, b) = place(s, self.touch_pan);
-                ol += a;
-                or += b;
-            }
-            // the wet glass singing under the moving finger (a glass harp's tone, gliding to its note)
-            // (rising in 50 ms, let go over half a second: the glass stops singing, not a switch)
-            let k = if self.want_sing > self.sing {
-                0.0004
-            } else {
-                0.00004
-            };
-            self.sing += (self.want_sing - self.sing) * k;
-            if self.want_sing_f > 0.0 {
-                if self.sing_f == 0.0 {
-                    self.sing_f = self.want_sing_f;
-                }
-                self.sing_f += (self.want_sing_f - self.sing_f) * 0.0012;
-            }
-            if self.sing > 1e-4 {
-                self.sing_ph = (self.sing_ph + self.sing_f * dt).fract();
-                let p = self.sing_ph * std::f32::consts::TAU;
-                let s =
-                    (p.sin() + 0.18 * (2.0 * p).sin() + 0.05 * (3.0 * p).sin()) * self.sing * 0.06;
-                let (a, b) = place(s, self.touch_pan);
-                ol += a;
-                or += b;
-            }
-            // the glass's voices
-            let mut i = 0;
-            while i < self.glass.len() {
-                let n = self.rand() * 2.0 - 1.0;
-                let g = &mut self.glass[i];
-                let s = g.sample(dt, n);
-                let (a, b) = place(s, g.pan);
-                ol += a;
-                or += b;
-                if g.done() {
-                    self.glass.swap_remove(i);
-                } else {
-                    i += 1;
+            if self.tick_left > 0.0 {
+                self.tick_left -= 1.0;
+                tick = self.tick_ring.tick(imp, 5200.0, 0.15, sr).band * 0.25;
+                if self.tick_left <= 0.0 {
+                    self.tick_ring = Svf::default();
                 }
             }
-            // the rush: a wet sweep across the glass, low to bright and away, 1.6 s
+            let (a, b) = place(tick, self.pan.at(x));
+            l += a;
+            r += b;
+            // the finger: the melt's hiss and snaps, and the glass's song
+            let tp = self.touch_pan.at(x);
+            let sz = self.sizzle.at(x);
+            let mut finger = 0.0;
+            if sz > 1e-3 {
+                finger += self.hiss.tick(self.noise.white(), 3400.0, 0.8, sr).band * sz * 0.06;
+            }
+            let sn = self.snaps.at(x);
+            let mut snap = 0.0;
+            if sn > 0.05 {
+                let (v, new) = self.snap_clock.tick(sn * 2.0, sr);
+                if new && v < 0.5 {
+                    snap = 0.6 + v;
+                }
+            }
+            if snap > 0.0 {
+                self.snap_left = 0.04 * sr;
+            }
+            if self.snap_left > 0.0 {
+                self.snap_left -= 1.0;
+                finger += self.snap_ring.tick(snap, 2100.0, 0.2, sr).band * 0.1;
+                if self.snap_left <= 0.0 {
+                    self.snap_ring = Svf::default();
+                }
+            }
+            let sing = self.sing.at(x);
+            if sing > 1e-3 {
+                let hz = self.sing_f.at(x).max(40.0);
+                let o = self.song.tick(Wave::Saw, hz, sr);
+                finger += self.song_lad.tick(o, hz * 2.2, 0.6, sr) * sing * 0.07;
+            }
+            let (a, b) = place(finger, tp);
+            l += a;
+            r += b;
+            // the shake: the filter swept open over noise, and its cascade
             if self.rush >= 0.0 {
-                let t = self.rush;
-                while let Some(k) = self.cascade.iter().position(|c| c.0 <= t) {
-                    let (_, n) = self.cascade.swap_remove(k);
-                    self.start(n, r);
-                }
-                // (a soft swell and a long taper, darker than before: water, under the notes)
-                let a = (t / 0.35).min(1.0);
-                let env = a * a * (3.0 - 2.0 * a) * (-(t - 0.35).max(0.0) / 0.7).exp();
-                let cut = 0.015 + 0.08 * (t / 0.8).min(1.0);
-                for side in 0..2 {
-                    let n = self.rand() * 2.0 - 1.0;
-                    self.rush_lp[side] += (n - self.rush_lp[side]) * cut;
-                }
-                let k = env * 0.22;
-                let sweep = (t / 0.9).min(1.0) * 2.0 - 1.0;
-                let (a, _) = place(self.rush_lp[0] * k, sweep);
-                let (_, b) = place(self.rush_lp[1] * k, sweep);
-                ol += a;
-                or += b;
+                let age = self.rush;
+                let cut = 150.0 * (5000.0f32 / 150.0).powf((age / 0.9).min(1.0));
+                let lvl = (age / 0.05).min(1.0) * (-(age - 0.9).max(0.0) / 0.3).exp();
+                let y = self.rush_lad.tick(self.noise.white(), cut, 0.35, sr) * lvl * 0.12;
+                l += y;
+                r += y;
                 self.rush += dt;
-                if t > 4.5 {
+                while self.cascade_left > 0 {
+                    let i = 14 - self.cascade_left;
+                    let (at, step, pan, amp) = self.cascade[i];
+                    if age < at {
+                        break;
+                    }
+                    self.ping(note(step), amp, pan);
+                    self.cascade_left -= 1;
+                }
+                if age > 2.5 && self.cascade_left == 0 {
                     self.rush = -1.0;
+                    self.rush_lad = Ladder::default();
                 }
             }
-            // a soft limit (never a hard clip)
-            let soft = |x: f32| {
-                if x.abs() < 0.6 {
-                    x
-                } else {
-                    x.signum() * (0.6 + 0.4 * ((x.abs() - 0.6) / 0.4).tanh())
+            let (l, r) = (soft(l * 2.6), soft(r * 2.6));
+            if channels >= 2 {
+                out[f * channels] = l;
+                out[f * channels + 1] = r;
+                for c in 2..channels {
+                    out[f * channels + c] = 0.0;
                 }
-            };
-            frame[0] = soft(ol);
-            if channels > 1 {
-                frame[1] = soft(or);
+            } else if channels == 1 {
+                out[f] = (l + r) * 0.5;
             }
         }
     }

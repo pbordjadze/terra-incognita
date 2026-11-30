@@ -39,9 +39,9 @@ What is real, what is drawn, and from where (painting-company row 218).
 - The window (a wooden frame and crossbar), the night outside (sky, stars, snow, larches), the lamp
   behind the reader, the meltwater's film, the ice's colour and
   light: drawn in code, no photographs.
-- The sound: a crackle as many clicks a second as cells freezing (frost growing is all but silent;
-  this is its growth made audible), and a faint cold air. Synthesised, no recordings. The haptic
-  ticks follow the same count.
+- The sound: ticks as many a second as cells freezing (frost growing is all but silent; this is its
+  growth made audible), and the window played by the finger (below, *The sound*). Synthesised, no
+  recordings. The haptic ticks follow the same count.
 
 ## The look
 
@@ -69,3 +69,19 @@ as they were.
 keys' fields, so a line slides between its places, rather than point to point along each line as the
 NRC's program did; the pen's width and white ink on a dark ground (the sources don't give the films'
 colours); the frosted glass a little paler inside the ice.
+
+## The sound: the in-betweens, heard
+
+- Credits: NFB, *Metadata*: "Music: Maurice Blackburn, Alain Clavier"; "Created entirely on a computer
+  belonging to the National Research Council of Canada" (https://nfb.ca/film/metadata_en). ACMI: "A film
+  without words." "Music by A. Clavier." (https://www.acmi.net.au/works/70325--metadata/). No fetched page
+  says what the score was played on, and nothing found says the NRC's computer made any of the sound.
+- So (`src/sound.rs`) the window is voiced on an electronic studio of the early 1970s (oscillators and a
+  four-pole ladder filter, `toy_kit::voice::analog`), and played the way the pictures were made: what the
+  frost asks of the sound is taken only at each key drawing (every 0.2 s, as the picture's keys), and the
+  machine draws the line between, so every pitch slides and every level ramps from key to key. A struck
+  note sounds at once and slides in from the last one struck; each crystal's note slides from the one
+  before; the finger's song is carried key to key.
+- **Drawn, not sourced:** the instrument (an invention for the period: the score's own timbre is unheard
+  here; *Metadata* streams on nfb.ca and one listen would settle it), the key-to-key sliding, the scale,
+  and every level and length.
