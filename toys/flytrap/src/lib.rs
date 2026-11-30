@@ -20,7 +20,6 @@ use bugs::{Bug, Kind, On, Rng};
 use mesh::Mesh;
 use render::Film;
 use scene::{Cam, V3};
-use serde::{Deserialize, Serialize};
 use toy_kit::{Ctx, Phase, PointerEvent, Toy};
 use trap::{Event, Trap};
 
@@ -44,7 +43,9 @@ const REACH_PT: f64 = 34.0;
 type Finger = (u64, [f64; 2], Option<(usize, usize, usize)>, f32);
 
 pub struct Flytrap {
-    film: Film,
+    film: Option<Film>,
+    /// The last drawing's vertices, kept so the next is built without allocating.
+    verts: Vec<mesh::Vert>,
     traps: Vec<Trap>,
     bugs: Vec<Bug>,
     plants: draw::Plants,
@@ -62,11 +63,6 @@ pub struct Flytrap {
     last_size: Option<[f32; 3]>,
 }
 
-#[derive(Serialize, Deserialize)]
-struct Saved {
-    t: f32,
-}
-
 impl Flytrap {
     fn cam(ctx: &Ctx) -> Cam {
         Cam::new(ctx.width as f32, ctx.height as f32)
@@ -81,6 +77,69 @@ impl Flytrap {
     /// moment ago, and is about to touch another; an ant on the trap beside it touched one a while back;
     /// a fly comes in; ants cross the sand; a trap at the back is digesting, another reopening; the
     /// pollinator works the flowers.
+    /// The patch at its opening, with or without its film (the tests have no GPU).
+    fn build(seed: u32, film: Option<Film>, size: [f32; 3], soft: bool) -> Flytrap {
+        let traps: Vec<Trap> = scene::leaves().into_iter().map(Trap::new).collect();
+        let mut toy = Flytrap {
+            film,
+            verts: Vec::new(),
+            traps,
+            bugs: Vec::with_capacity(48),
+            plants: draw::Plants::new(),
+            rng: Rng(seed | 1),
+            t: 0.0,
+            on: [true; 3],
+            finger: None,
+            next_spawn: 3.0,
+            pit: sound::Pit::new(),
+            soft,
+            last_size: Some(size),
+            pokes: Vec::new(),
+        };
+        toy.opening();
+        toy
+    }
+
+    /// The patch's time moves on by `dt`, in fine steps so a quick snap is seen whole.
+    fn sim(&mut self, dt: f32) {
+        let n = (dt / (1.0 / 60.0)).ceil().max(1.0) as usize;
+        let h = dt / n as f32;
+        for _ in 0..n {
+            self.t += h;
+            let t = self.t;
+            for i in 0..self.traps.len() {
+                let ev = self.traps[i].step(t, h, self.on[1]);
+                self.events(i, &ev);
+            }
+            let touches = bugs::step(&mut self.bugs, &self.traps, &mut self.rng, t, h);
+            for (tr, lobe, hair) in touches {
+                self.touched(tr, lobe, hair);
+            }
+            // a loosely shut trap's prey may slip out between the teeth
+            for i in 0..self.traps.len() {
+                if !self.traps[i].is_loose() {
+                    continue;
+                }
+                if let Some(b) = self.traps[i].prey {
+                    if bugs::try_slip(&mut self.bugs[b], &mut self.rng, self.on[2], h) {
+                        self.traps[i].prey = None;
+                        let pan = self.traps[i].leaf.heart[0].clamp(-8.0, 8.0) / 8.0 * 0.6;
+                        self.pit.slip(pan);
+                    }
+                }
+            }
+            for b in &mut self.bugs {
+                if b.husk && b.fade > 0.0 {
+                    b.fade -= h / 14.0;
+                    if b.fade <= 0.0 {
+                        b.gone = true;
+                    }
+                }
+            }
+        }
+        self.spawn();
+    }
+
     fn opening(&mut self) {
         let t = 0.0;
         // the hero trap: touched once, half a second ago
@@ -100,7 +159,7 @@ impl Flytrap {
         spider.speed = 0.55;
         spider.until = 3.0;
         spider.on_hair = None;
-        self.bugs.push(spider);
+        self.add_bug(spider);
         // the trap to its left: touched once, twelve seconds ago, an ant still on it
         self.traps[1].touch(0, 1, -12.0, true, true);
         self.traps[1].ca *= (-12.0 / trap::tau()).exp();
@@ -115,7 +174,7 @@ impl Flytrap {
             1,
         );
         ant.heading = 2.6;
-        self.bugs.push(ant);
+        self.add_bug(ant);
         // a trap shut and sealed, digesting; one at the back reopening
         self.traps[4].state = trap::State::Digest { until: 20.0 };
         self.traps[4].gape = 0.0;
@@ -138,7 +197,7 @@ impl Flytrap {
             goal,
         );
         fly.until = t;
-        self.bugs.push(fly);
+        self.add_bug(fly);
         // ants on the sand, making for the rosettes
         for (i, &(x, z, goal)) in [(-9.0, 1.5, 15usize), (8.5, 4.0, 11), (-6.0, -2.5, 19)]
             .iter()
@@ -147,12 +206,12 @@ impl Flytrap {
             let mut a = Bug::new(Kind::Ant, On::Ground { x, z }, goal);
             a.heading = if x < 0.0 { 1.4 } else { -1.4 };
             a.gait = i as f32;
-            self.bugs.push(a);
+            self.add_bug(a);
         }
         // a beetle at the back plant's heart
         let mut beetle = Bug::new(Kind::Beetle, On::Petiole { trap: 6, u: 0.3 }, 6);
         beetle.walking = true;
-        self.bugs.push(beetle);
+        self.add_bug(beetle);
         self.bugs
             .push(Bug::new(Kind::Bee, On::Flower { a: 0.0 }, 0));
     }
@@ -188,7 +247,7 @@ impl Flytrap {
             let z = self.rng.range(-1.0, 8.0);
             let mut b = Bug::new(kind, On::Ground { x, z }, goal);
             b.heading = if left { 1.5 } else { -1.5 };
-            self.bugs.push(b);
+            self.add_bug(b);
         } else if flies < 2 {
             let left = self.rng.f() < 0.5;
             let p = [
@@ -205,11 +264,17 @@ impl Flytrap {
                 goal,
             );
             b.until = self.t;
-            self.bugs.push(b);
+            self.add_bug(b);
         }
-        // forget the ones long gone
-        if self.bugs.len() > 40 {
-            self.bugs.retain(|b| !b.gone);
+    }
+
+    /// A new insect, in the slot of one long gone if there is one (indices stay put: a trap's prey is
+    /// an index into the bugs).
+    fn add_bug(&mut self, b: Bug) {
+        let held = |i: usize| self.traps.iter().any(|t| t.prey == Some(i));
+        match (0..self.bugs.len()).find(|&i| self.bugs[i].gone && !held(i)) {
+            Some(i) => self.bugs[i] = b,
+            None => self.bugs.push(b),
         }
     }
 
@@ -342,29 +407,16 @@ impl Toy for Flytrap {
             .ok()
             .and_then(|s| s.parse().ok())
             .unwrap_or(0x0f17_7a95u32);
-        let traps: Vec<Trap> = scene::leaves().into_iter().map(Trap::new).collect();
-        let mut toy = Flytrap {
-            film: Film::new(&ctx.gpu, [ctx.width, ctx.height]),
-            traps,
-            bugs: Vec::new(),
-            plants: draw::Plants::new(),
-            rng: Rng(seed | 1),
-            t: 0.0,
-            on: [true; 3],
-            finger: None,
-            next_spawn: 3.0,
-            pit: sound::Pit::new(),
-            soft: ctx.reduce_motion,
-            last_size: Some([ctx.width as f32, ctx.height as f32, ctx.ppp as f32]),
-            pokes: Vec::new(),
-        };
-        toy.opening();
-        Ok(toy)
+        let film = Film::new(&ctx.gpu, [ctx.width, ctx.height]);
+        let size = [ctx.width as f32, ctx.height as f32, ctx.ppp as f32];
+        Ok(Flytrap::build(seed, Some(film), size, ctx.reduce_motion))
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
         self.last_size = Some([ctx.width as f32, ctx.height as f32, ctx.ppp as f32]);
-        self.film.resize(&ctx.gpu, [ctx.width, ctx.height]);
+        if let Some(f) = &mut self.film {
+            f.resize(&ctx.gpu, [ctx.width, ctx.height]);
+        }
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
@@ -428,44 +480,7 @@ impl Toy for Flytrap {
     }
 
     fn update(&mut self, ctx: &mut Ctx, _t: f64, dt: f64) {
-        let dt = (dt as f32).min(0.1);
-        // fine steps, so a quick snap is seen whole
-        let n = (dt / (1.0 / 60.0)).ceil().max(1.0) as usize;
-        let h = dt / n as f32;
-        for _ in 0..n {
-            self.t += h;
-            let t = self.t;
-            for i in 0..self.traps.len() {
-                let ev = self.traps[i].step(t, h, self.on[1]);
-                self.events(i, &ev);
-            }
-            let touches = bugs::step(&mut self.bugs, &self.traps, &mut self.rng, t, h);
-            for (tr, lobe, hair) in touches {
-                self.touched(tr, lobe, hair);
-            }
-            // a loosely shut trap's prey may slip out between the teeth
-            for i in 0..self.traps.len() {
-                if !self.traps[i].is_loose() {
-                    continue;
-                }
-                if let Some(b) = self.traps[i].prey {
-                    if bugs::try_slip(&mut self.bugs[b], &mut self.rng, self.on[2], h) {
-                        self.traps[i].prey = None;
-                        let pan = self.traps[i].leaf.heart[0].clamp(-8.0, 8.0) / 8.0 * 0.6;
-                        self.pit.slip(pan);
-                    }
-                }
-            }
-            for b in &mut self.bugs {
-                if b.husk && b.fade > 0.0 {
-                    b.fade -= h / 14.0;
-                    if b.fade <= 0.0 {
-                        b.gone = true;
-                    }
-                }
-            }
-        }
-        self.spawn();
+        self.sim((dt as f32).min(0.1));
         // the sound hears the patch: the flies in the air and how near any trap is to snapping
         let cam = Self::cam(ctx);
         let flies: Vec<(f32, f32)> = self
@@ -491,13 +506,17 @@ impl Toy for Flytrap {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
-        if self.film.size != [ctx.width, ctx.height] {
-            self.film.resize(&ctx.gpu, [ctx.width, ctx.height]);
+        let mut film = self
+            .film
+            .take()
+            .unwrap_or_else(|| Film::new(&ctx.gpu, [ctx.width, ctx.height]));
+        if film.size != [ctx.width, ctx.height] {
+            film.resize(&ctx.gpu, [ctx.width, ctx.height]);
         }
         let d = (self.t as f64 * render::FPS).floor() as i64;
-        if self.film.drawn != Some(d) {
+        if film.drawn != Some(d) {
             let cam = Self::cam(ctx);
-            let mut m = Mesh::new(cam);
+            let mut m = Mesh::reuse(cam, std::mem::take(&mut self.verts));
             let t = self.t;
             let wind = if self.soft {
                 0.0
@@ -526,14 +545,16 @@ impl Toy for Flytrap {
                     ctx.height as f32,
                 );
             }
-            let u = film_uniform(&self.film, &cam, d, t, ctx, self.soft);
+            let u = film_uniform(&film, &cam, d, t, ctx, self.soft);
             if std::env::var_os("FLYTRAP_LOG").is_some() && d % 32 == 0 {
                 println!("drawing {d}: {} vertices", m.v.len());
             }
-            self.film.make(&ctx.gpu, &u, &m.v);
-            self.film.drawn = Some(d);
+            film.make(&ctx.gpu, &u, &m.v);
+            film.drawn = Some(d);
+            self.verts = m.v;
         }
-        self.film.show(&ctx.gpu, out);
+        film.show(&ctx.gpu, out);
+        self.film = Some(film);
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -623,16 +644,6 @@ impl Toy for Flytrap {
         }
         v
     }
-
-    fn save(&self) -> Option<String> {
-        serde_json::to_string(&Saved { t: self.t }).ok()
-    }
-
-    fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        if let Ok(s) = serde_json::from_str::<Saved>(saved) {
-            let _ = s.t;
-        }
-    }
 }
 
 /// The film's uniform for drawing `d`: the camera, then the frame's flicker and weave and each stencil's
@@ -710,5 +721,40 @@ mod cost {
             n,
             t0.elapsed().as_secs_f64() * 1000.0 / 50.0
         );
+    }
+}
+
+#[cfg(test)]
+mod long_run {
+    use super::*;
+
+    /// Half an hour of the patch at a coarse step, insects coming and going: every trap's prey is always
+    /// a live, caught insect (the bugs' slots are reused, never removed, so the indices hold), and the
+    /// slots stay few.
+    #[test]
+    fn prey_stays_valid_for_half_an_hour() {
+        for seed in [1u32, 2, 3] {
+            let mut toy = Flytrap::build(seed, None, [1170.0, 2532.0, 3.0], false);
+            for step in 0..(30 * 60 * 10) {
+                toy.sim(0.1);
+                for (i, tr) in toy.traps.iter().enumerate() {
+                    if let Some(b) = tr.prey {
+                        let bug = toy.bugs.get(b).unwrap_or_else(|| {
+                            panic!("seed {seed} step {step}: trap {i}'s prey {b} out of range")
+                        });
+                        assert!(
+                            bug.caught && !bug.gone,
+                            "seed {seed} step {step}: trap {i}'s prey {b} isn't a caught insect: caught {} gone {} husk {} dead {} trap {:?}",
+                            bug.caught, bug.gone, bug.husk, bug.dead, tr.state
+                        );
+                    }
+                }
+            }
+            assert!(
+                toy.bugs.len() < 64,
+                "seed {seed}: {} bug slots",
+                toy.bugs.len()
+            );
+        }
     }
 }

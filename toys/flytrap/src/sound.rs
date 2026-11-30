@@ -22,6 +22,10 @@ enum Cue {
     Miss { pan: f32 },
 }
 
+/// At most this many cues wait between callbacks, and this many notes are held for later.
+const CUES: usize = 32;
+const PENDING: usize = 64;
+
 #[derive(Default)]
 struct Shared {
     cues: Vec<Cue>,
@@ -40,7 +44,8 @@ impl Pit {
 
     fn cue(&self, c: Cue) {
         if let Ok(mut s) = self.0.lock() {
-            if s.cues.len() < 32 {
+            if s.cues.len() < CUES {
+                s.cues.reserve(CUES);
                 s.cues.push(c);
             }
         }
@@ -97,6 +102,8 @@ struct Hall {
     pianist: Pianist,
     rack: Rack,
     pending: Vec<Pending>,
+    /// The cues taken from the toy this callback (kept, so the audio thread never allocates).
+    cues: Vec<Cue>,
     verb: Verb,
     tension: f32,
     flies: [(f32, f32); 3],
@@ -112,7 +119,8 @@ impl Hall {
             piano: Piano::new(rate),
             pianist: Pianist::new(rate),
             rack: Rack::new(rate),
-            pending: Vec::new(),
+            pending: Vec::with_capacity(PENDING),
+            cues: Vec::with_capacity(CUES),
             verb: Verb::new(rate),
             tension: 0.0,
             flies: [(0.0, 0.0); 3],
@@ -131,6 +139,9 @@ impl Hall {
     }
 
     fn later(&mut self, secs: f32, midi: i32, vel: f32, dur: f32, pan: f32) {
+        if self.pending.len() >= PENDING {
+            return;
+        }
         self.pending.push(Pending {
             delay: (secs * self.rate) as u32,
             midi,
@@ -206,15 +217,17 @@ impl Hall {
 impl Synth for Hall {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         self.at_rate(rate as f32);
-        let mut cues = Vec::new();
+        let mut cues = std::mem::take(&mut self.cues);
+        cues.clear();
         if let Ok(mut s) = self.shared.try_lock() {
             cues.append(&mut s.cues);
             self.tension = s.tension;
             self.flies = s.flies;
         }
-        for c in cues {
+        for &c in &cues {
             self.play(c);
         }
+        self.cues = cues;
         self.rack.flies = self.flies;
         let roll_to = ((self.tension - 0.45) * 0.35).clamp(0.0, 0.2);
         for frame in out.chunks_mut(channels.max(1)) {
