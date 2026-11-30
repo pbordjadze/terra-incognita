@@ -73,6 +73,11 @@ pub struct Throats {
     size_pt: [f64; 2],
     /// Steps of the hill still to run ahead before it is shown (`Toy::warm`).
     run_ahead: usize,
+    /// The hill's seeding, a piece a slice of `warm` before the run-ahead (None once done, or when the
+    /// last opening's hill is taken instead); then the ground's relief, sent to `relief` once.
+    seeding: Option<sim::Seeding>,
+    relief: wgpu::Texture,
+    relief_sent: bool,
 }
 
 const SEED: u64 = 0x7A11_5EED;
@@ -141,6 +146,30 @@ impl Throats {
         best.1
     }
 
+    /// The ground's relief (outcrops, shrubs, grass, blurred) into its texture, once the hill is seeded.
+    fn send_relief(&mut self, gpu: &toy_kit::Gpu) {
+        self.relief_sent = true;
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.relief,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            bytemuck::cast_slice(&self.hill.relief()),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(W as u32 * 4),
+                rows_per_image: Some(H as u32),
+            },
+            wgpu::Extent3d {
+                width: W as u32,
+                height: H as u32,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+
     /// The opening's size of a rock: never smaller than the hill filling a screen of `pts` points (as a
     /// pinch is held to), so it never shows twice.
     fn open_pt(pts: [f64; 2]) -> f64 {
@@ -155,7 +184,8 @@ impl Throats {
 
 impl Toy for Throats {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let hill = Hill::seeded(W, H, SEED);
+        // (seeded in `warm`, a piece a slice: some 60 ms in one go)
+        let hill = Hill::unseeded(W, H, SEED);
         let gpu = &ctx.gpu;
         let tex = gpu.texture(&wgpu::TextureDescriptor {
             label: Some("rocks"),
@@ -192,25 +222,6 @@ impl Toy for Throats {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        gpu.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &relief,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            bytemuck::cast_slice(&hill.relief()),
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(W as u32 * 4),
-                rows_per_image: Some(H as u32),
-            },
-            wgpu::Extent3d {
-                width: W as u32,
-                height: H as u32,
-                depth_or_array_layers: 1,
-            },
-        );
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("relief"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -266,20 +277,33 @@ impl Toy for Throats {
             last_haptic: -1.0,
             size_pt: pts,
             run_ahead: sim::WARM,
+            seeding: Some(sim::Seeding::new(SEED)),
+            relief,
+            relief_sent: false,
         })
     }
 
-    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
         if self.run_ahead == 0 {
             return true;
         }
         // (the same every time: the last opening's, if the toy has opened before)
-        let last = (self.run_ahead == sim::WARM)
+        let last = (self.run_ahead == sim::WARM && self.seeding.is_some())
             .then(|| OPENING.lock().ok().and_then(|o| o.clone()))
             .flatten();
         if let Some(h) = last {
             self.hill = h;
+            self.seeding = None;
+            self.send_relief(&ctx.gpu);
             self.run_ahead = 0;
+        } else if let Some(s) = self.seeding.as_mut() {
+            if self.hill.seed_some(s) {
+                self.seeding = None;
+            }
+            return false;
+        } else if !self.relief_sent {
+            self.send_relief(&ctx.gpu);
+            return false;
         } else {
             self.hill.step();
             self.run_ahead -= 1;

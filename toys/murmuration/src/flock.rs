@@ -258,6 +258,10 @@ impl Flock {
     }
 
     /// The seven nearest to bird `i` (their squared distances and indices), nearest first.
+    ///
+    /// The cells round the bird are searched ring by ring, each ring's cells in a fixed order (z, then
+    /// y, then x), which also settles ties: the one met first comes first. A run of cells along x is
+    /// one run of `sorted` (the grid is laid out x fastest), so each run is read in one sweep.
     fn nearest(&self, i: usize, out: &mut [(f32, u32); NEIGHBOURS]) -> usize {
         let p = self.birds[i].pos;
         let c = self.cell(p);
@@ -265,53 +269,63 @@ impl Flock {
             *e = (f32::MAX, u32::MAX);
         }
         let mut found = 0usize;
-        for ring in 1..=2usize {
-            let r = ring as isize;
-            for dz in -r..=r {
+        // (how many it put in `out`, counted as each is)
+        let sweep = |x0: isize, x1: isize, y: usize, z: usize, out: &mut [(f32, u32); NEIGHBOURS]| {
+            let mut put = 0usize;
+            // (the run's cells clamped to the grid; none left, nothing to read)
+            let (x0, x1) = (x0.max(0), x1.min(self.dims[0] as isize - 1));
+            if x0 > x1 {
+                return 0;
+            }
+            let k0 = self.cell_index([x0 as usize, y, z]);
+            let k1 = self.cell_index([x1 as usize, y, z]);
+            let (s0, s1) = (self.starts[k0] as usize, self.starts[k1 + 1] as usize);
+            for (q, &j) in self.sorted[s0..s1].iter().zip(&self.cells[s0..s1]) {
+                let d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+                let d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                if d2 < out[NEIGHBOURS - 1].0 {
+                    if j as usize == i {
+                        continue;
+                    }
+                    let mut at = NEIGHBOURS - 1;
+                    while at > 0 && out[at - 1].0 > d2 {
+                        out[at] = out[at - 1];
+                        at -= 1;
+                    }
+                    out[at] = (d2, j);
+                    put += 1;
+                }
+            }
+            put
+        };
+        let cx = c[0] as isize;
+        for ring in 1..=2isize {
+            for dz in -ring..=ring {
                 let z = c[2] as isize + dz;
                 if z < 0 || z >= self.dims[2] as isize {
                     continue;
                 }
-                for dy in -r..=r {
+                for dy in -ring..=ring {
                     let y = c[1] as isize + dy;
                     if y < 0 || y >= self.dims[1] as isize {
                         continue;
                     }
-                    for dx in -r..=r {
-                        if ring == 2 && dx.abs().max(dy.abs()).max(dz.abs()) < 2 {
-                            continue;
-                        }
-                        let x = c[0] as isize + dx;
-                        if x < 0 || x >= self.dims[0] as isize {
-                            continue;
-                        }
-                        let k = self.cell_index([x as usize, y as usize, z as usize]);
-                        let (s0, s1) = (self.starts[k] as usize, self.starts[k + 1] as usize);
-                        for s in s0..s1 {
-                            let q = self.sorted[s];
-                            let d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-                            let d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-                            if d2 < out[NEIGHBOURS - 1].0 {
-                                let j = self.cells[s];
-                                if j as usize == i {
-                                    continue;
-                                }
-                                let mut at = NEIGHBOURS - 1;
-                                while at > 0 && out[at - 1].0 > d2 {
-                                    out[at] = out[at - 1];
-                                    at -= 1;
-                                }
-                                out[at] = (d2, j);
-                                found = (found + 1).min(NEIGHBOURS);
-                            }
-                        }
+                    let (y, z) = (y as usize, z as usize);
+                    if ring == 2 && dy.abs() < 2 && dz.abs() < 2 {
+                        // the outer ring's cells on this row: only its two ends (the inner ring
+                        // was searched already)
+                        found += sweep(cx - 2, cx - 2, y, z, out);
+                        found += sweep(cx + 2, cx + 2, y, z, out);
+                    } else {
+                        found += sweep(cx - ring, cx + ring, y, z, out);
                     }
+                    found = found.min(NEIGHBOURS);
                 }
             }
             // Done when seven are found nearer than any unsearched cell could be.
             let reach = ring as f32 * CELL;
             if found >= NEIGHBOURS && out[NEIGHBOURS - 1].0 <= reach * reach {
-                return found;
+                break;
             }
         }
         found
