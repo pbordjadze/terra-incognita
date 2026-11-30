@@ -5,7 +5,8 @@
 //! the plum of its signature on the dune, and its gold only for the crescent and the sparkles.
 
 use crate::beach::{hash, Camera, Surf, BREAK, MOON_AZ, MOON_EL, PITCH, SHORE};
-use crate::brush::{Cel, Stroke};
+use crate::brush::{Stroke, MOST};
+use std::f32::consts::TAU;
 
 pub type Rgb = [f32; 3];
 
@@ -39,7 +40,7 @@ pub fn shade(a: Rgb, k: f32) -> Rgb {
 /// What a drawing is painted with: the cel, the drawing's number (each a new placing of every stroke) and
 /// the screen's pixels a point.
 pub struct Pen<'a> {
-    pub cel: &'a mut Cel,
+    pub strokes: &'a mut Vec<Stroke>,
     pub d: f32,
     pub ppp: f32,
 }
@@ -47,6 +48,7 @@ pub struct Pen<'a> {
 impl Pen<'_> {
     /// A stroke from `a` through `b` to `c` (pixels), `w` half width in points; `key` names it so it keeps
     /// its own bristles while it boils.
+    #[allow(clippy::too_many_arguments)] // a stroke is its curve, its size, its paint and its name: grouped, the calls would hide which is which
     pub fn lay(
         &mut self,
         a: [f32; 2],
@@ -58,7 +60,10 @@ impl Pen<'_> {
         dry: f32,
         key: f32,
     ) {
-        self.cel.lay(Stroke {
+        if self.strokes.len() >= MOST {
+            return;
+        }
+        self.strokes.push(Stroke {
             a,
             b,
             c,
@@ -70,6 +75,7 @@ impl Pen<'_> {
         });
     }
     /// A straight stroke.
+    #[allow(clippy::too_many_arguments)] // a stroke is its curve, its size, its paint and its name: grouped, the calls would hide which is which
     pub fn line(
         &mut self,
         a: [f32; 2],
@@ -88,6 +94,7 @@ impl Pen<'_> {
         hash(key * 1.37 + k, self.d * 0.71 + k * 3.1) * 2.0 - 1.0
     }
     /// A small dab.
+    #[allow(clippy::too_many_arguments)] // a stroke is its curve, its size, its paint and its name: grouped, the calls would hide which is which
     pub fn dab(
         &mut self,
         p: [f32; 2],
@@ -202,8 +209,8 @@ pub fn sky(pen: &mut Pen, cam: &Camera, moon: [f32; 2], moon_r: f32) {
         let arcs = 3 + ring;
         for a in 0..arcs {
             let key = 900.0 + ring as f32 * 17.0 + a as f32;
-            let t0 = a as f32 / arcs as f32 * 6.283 + pen.j(key, 1.0) * 0.2;
-            let t1 = t0 + 6.283 / arcs as f32 * 1.25;
+            let t0 = a as f32 / arcs as f32 * TAU + pen.j(key, 1.0) * 0.2;
+            let t1 = t0 + TAU / arcs as f32 * 1.25;
             let tm = (t0 + t1) * 0.5;
             let at = |t: f32, r: f32| [moon[0] + t.cos() * r, moon[1] + t.sin() * r];
             let col = mix(shade(PLUM, 0.6), mix(LAVENDER, PAPER, 0.3), fade * 0.8);
@@ -391,7 +398,7 @@ pub fn bores(pen: &mut Pen, cam: &Camera, surf: &Surf, t: f64) {
                     c,
                     thick.clamp(0.7, 9.0),
                     col,
-                    0.55 + 0.4 * broken * life.min(1.0),
+                    (0.25 + 0.7 * broken) * (life / 0.35).clamp(0.0, 1.0),
                     0.55,
                     key,
                 );

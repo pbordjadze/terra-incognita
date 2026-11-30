@@ -36,7 +36,7 @@ pub const PLACE: (f64, f64) = (-83.52, 10.55);
 /// Drawings a second: a film shot on twos.
 const DRAWINGS: f64 = 12.0;
 /// Seconds the toy has already been running when it opens: a nest in full boil.
-const AHEAD: f64 = 6.5;
+const AHEAD: f64 = 12.0;
 
 struct Finger {
     id: u64,
@@ -197,7 +197,7 @@ impl Hatchlings {
             windows: self.windows,
         };
         let mut pen = Pen {
-            cel: &mut self.cel,
+            strokes: &mut self.cel.strokes,
             d: if self.still { 0.0 } else { d as f32 },
             ppp: self.ppp,
         };

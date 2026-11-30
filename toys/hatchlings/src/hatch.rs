@@ -9,7 +9,7 @@
 //! here at fifteen), so a nest's run to the sea takes the half minute a toy can hold.
 
 use crate::beach::{bearing, Beach, Rng, Surf, BINS, SHORE};
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 /// Crawling speed (m/s, three times the real) and flipper strokes a second.
 pub const CRAWL: f32 = 0.3;
@@ -150,7 +150,7 @@ impl Hatchery {
             // they climb out whichever way they face, and turn once they can see
             heading: self.rng.s() * PI,
             state: State::Emerging(0.0),
-            gait: self.rng.f() * 6.28,
+            gait: self.rng.f() * TAU,
             rest: 0.0,
             size: 0.9 + 0.2 * self.rng.f(),
             track: [p; TRACK],
@@ -174,8 +174,8 @@ impl Hatchery {
             // a rush as the roof of the nest gives way, then the stragglers
             nest.rate = if nest.age < 0.4 {
                 0.0
-            } else if nest.age < 9.0 {
-                6.0
+            } else if nest.age < 18.0 {
+                4.0
             } else {
                 1.2
             };
@@ -302,7 +302,8 @@ mod tests {
         let mut hy = Hatchery::new(3);
         hy.nest([0.0, 2.0]);
         let mut t = 0.0;
-        for _ in 0..(60 * 40) {
+        // the stragglers come up for a minute after the rush
+        for _ in 0..(60 * 80) {
             hy.step(&beach, &surf, t, 1.0 / 60.0);
             t += 1.0 / 60.0;
         }

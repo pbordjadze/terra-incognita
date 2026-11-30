@@ -269,8 +269,8 @@ impl Voice {
         let bows = 0.65 + 0.35 * (self.clock as f32 * 0.21).sin() + 0.4 * q.bow;
         let vib = (self.clock as f32 * 5.3 * TAU).sin() * 0.004;
         let parts = [
-            (pentatonic(ROOT, -10), 0.05 * bows, -0.4), // cello, D2... a fifth's root
-            (pentatonic(ROOT, -7), 0.035 * bows, 0.4),  // viola, A2... its fifth
+            (pentatonic(ROOT, -10), 0.03 * bows, -0.4), // cello, D2... a fifth's root
+            (pentatonic(ROOT, -7), 0.02 * bows, 0.4),   // viola, A2... its fifth
             (
                 ROOT * 2.0 * 2f32.powf((7.0 + 5.0 * self.torch_pitch.round()) / 12.0),
                 0.03 * self.torch,
@@ -370,8 +370,8 @@ impl Synth for Voice {
             let (ql, qr) = self.quartet(rate_f);
             let (sl, sr) = self.surf(rate_f);
             let (fl, fr) = self.flippers(rate_f);
-            let l = (pl + ql + sl * 0.35 + fl) * 1.4;
-            let r = (pr + qr + sr * 0.35 + fr) * 1.4;
+            let l = (pl + ql + sl * 0.35 + fl) * 3.0;
+            let r = (pr + qr + sr * 0.35 + fr) * 3.0;
             // a soft ceiling
             let (l, r) = (l.tanh(), r.tanh());
             if channels == 1 {

@@ -9,6 +9,7 @@ use crate::scene::{
     mix, shade, Pen, Rgb, Rows, GOLD, LAVENDER, MIDNIGHT, MOSS, MUTED, NIGHT, NIGHT2, NIGHT3,
     OUTLINE, PAPER, PLUM, ROSE,
 };
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// A hatchling reaching the water: the wash floods out round it and two gold sparkles pop at its edge.
 #[derive(Clone, Copy, Debug)]
@@ -75,45 +76,10 @@ pub fn sand(pen: &mut Pen, cam: &Camera, rows: &Rows, surf: &Surf, t: f64, light
             let key = 20_000.0 + j as f32 * 97.0 + i as f32;
             let x = (i as f32 + hash(j as f32, 77.0) + 0.6 * hash(key, 1.0)) * dx
                 + pen.j(key, 1.0) * dx * 0.1;
-            let long = 0.55 + 0.85 * hash(key, 6.0);
+            let long = (0.55 + 0.85 * hash(key, 6.0)) * (1.0 + 0.9 * wet * wet);
             let edge = surf.edge(x, t);
             let yy = y + pen.j(key, 2.0) * step / px_m * 0.3;
-            let (col, alpha) = if yy > edge {
-                // the wash: water a few centimetres deep, holding the sky's light
-                let k = ((yy - edge) / 0.5).clamp(0.0, 1.0);
-                (
-                    mix(mix(LAVENDER, PAPER, 0.35), shade(LAVENDER, 0.8), k),
-                    0.85,
-                )
-            } else {
-                // black volcanic sand, painted in the night's darks: plum, midnight and grey touches
-                let hue = hash(key, 3.0);
-                let tint = if hue < 0.45 {
-                    mix(NIGHT3, PLUM, 0.2)
-                } else if hue < 0.8 {
-                    mix(NIGHT3, MIDNIGHT, 0.28)
-                } else {
-                    mix(NIGHT3, OUTLINE, 0.22)
-                };
-                let dry = mix(
-                    shade(tint, (0.75 + 0.6 * lift) * (0.95 + 0.3 * hash(key, 9.0))),
-                    LAVENDER,
-                    0.12 * lift,
-                );
-                let gloss = mix(
-                    MIDNIGHT,
-                    mix(LAVENDER, PAPER, 0.2),
-                    0.45 + 0.4 * hash(key, 4.0),
-                );
-                (
-                    mix(
-                        mix(dry, gloss, wet * wet * 0.8),
-                        mix(ROSE, PAPER, 0.3),
-                        warm * 0.55,
-                    ),
-                    0.93,
-                )
-            };
+            let (col, alpha) = sand_colour(yy - edge, key, lift, wet, warm);
             // the strokes swing a little, as a hand sweeping across the sand
             let tilt = ((hash(key, 8.0) - 0.5) * 0.6 + pen.j(key, 3.0) * 0.05) * dx * long;
             let a = cam.ground(x - dx * 0.65 * long, yy - tilt);
@@ -139,6 +105,46 @@ pub fn sand(pen: &mut Pen, cam: &Camera, rows: &Rows, surf: &Surf, t: f64, light
             }
         }
     }
+}
+
+/// One stroke's paint on the sand: the wash where the water is (`over` metres past its edge), else black
+/// volcanic sand in the night's darks (plum, midnight and grey touches), glossier where the last wash wet it,
+/// lighter toward the sea's bright sky, warm where the windows light it.
+fn sand_colour(over: f32, key: f32, lift: f32, wet: f32, warm: f32) -> (Rgb, f32) {
+    if over > 0.0 {
+        // the wash: water a few centimetres deep, holding the sky's light
+        let k = (over / 0.5).clamp(0.0, 1.0);
+        return (
+            mix(mix(LAVENDER, PAPER, 0.35), shade(LAVENDER, 0.8), k),
+            0.85,
+        );
+    }
+    let hue = hash(key, 3.0);
+    let tint = if hue < 0.45 {
+        mix(NIGHT3, PLUM, 0.2)
+    } else if hue < 0.8 {
+        mix(NIGHT3, MIDNIGHT, 0.28)
+    } else {
+        mix(NIGHT3, OUTLINE, 0.22)
+    };
+    let dry = mix(
+        shade(tint, (0.75 + 0.6 * lift) * (0.95 + 0.3 * hash(key, 9.0))),
+        LAVENDER,
+        0.12 * lift,
+    );
+    let gloss = mix(
+        MIDNIGHT,
+        mix(LAVENDER, PAPER, 0.2),
+        0.45 + 0.4 * hash(key, 4.0),
+    );
+    (
+        mix(
+            mix(dry, gloss, wet * wet * 0.8),
+            mix(ROSE, PAPER, 0.3),
+            warm * 0.55,
+        ),
+        0.93,
+    )
 }
 
 /// The wash's leading edge: a thin, broken line of foam.
@@ -171,7 +177,7 @@ pub fn nests(pen: &mut Pen, cam: &Camera, hy: &Hatchery) {
         let open = (n.age / 1.5).clamp(0.0, 1.0);
         let key = 30_000.0 + n.id as f32 * 13.0;
         for k in 0..9 {
-            let a = k as f32 / 9.0 * 6.283 + pen.j(key + k as f32, 1.0) * 0.2;
+            let a = k as f32 / 9.0 * TAU + pen.j(key + k as f32, 1.0) * 0.2;
             let p = [c[0] + a.cos() * r * 1.05, c[1] + a.sin() * r * 0.42];
             let col = mix(NIGHT3, OUTLINE, 0.25 + 0.2 * hash(key, k as f32));
             pen.dab(
@@ -190,10 +196,10 @@ pub fn nests(pen: &mut Pen, cam: &Camera, hy: &Hatchery) {
             let p = [c[0] + a.cos() * r * 0.35, c[1] + a.sin() * r * 0.15];
             pen.dab(
                 p,
-                r * 0.7 / pen.ppp,
+                r * 0.6 / pen.ppp,
                 a * 0.3,
-                r * 0.22 * open / pen.ppp + 0.5,
-                NIGHT,
+                r * 0.13 * open / pen.ppp + 0.5,
+                mix(NIGHT, PLUM, 0.15),
                 0.9,
                 key + 20.0 + k as f32,
             );
@@ -245,8 +251,8 @@ pub fn lights(pen: &mut Pen, cam: &Camera, light: &Light) {
         let arcs = 6 + ring * 2;
         for a in 0..arcs {
             let key = 50_000.0 + ring as f32 * 19.0 + a as f32;
-            let t0 = a as f32 / arcs as f32 * 6.283 + pen.j(key, 1.0) * 0.15;
-            let t1 = t0 + 6.283 / arcs as f32 * 1.3;
+            let t0 = a as f32 / arcs as f32 * TAU + pen.j(key, 1.0) * 0.15;
+            let t1 = t0 + TAU / arcs as f32 * 1.3;
             let p = |t: f32| {
                 cam.ground(at[0] + t.cos() * r, at[1] + t.sin() * r)
                     .map(|g| g.0)
@@ -261,58 +267,90 @@ pub fn lights(pen: &mut Pen, cam: &Camera, light: &Light) {
     }
 }
 
+/// A hatchling's body on screen: points given in body lengths forward and to its right.
+struct Body<'a> {
+    cam: &'a Camera,
+    p: [f32; 2],
+    fwd: [f32; 2],
+    side: [f32; 2],
+    len: f32,
+    c: [f32; 2],
+    m: f32,
+    ppp: f32,
+    key: f32,
+}
+
+impl Body<'_> {
+    fn at(&self, f: f32, s: f32) -> [f32; 2] {
+        let g = [
+            self.p[0] + (self.fwd[0] * f + self.side[0] * s) * self.len,
+            self.p[1] + (self.fwd[1] * f + self.side[1] * s) * self.len,
+        ];
+        self.cam
+            .project([g[0], g[1], 0.008])
+            .map(|q| q.0)
+            .unwrap_or(self.c)
+    }
+    /// A half width of `k` body lengths, in points.
+    fn w(&self, k: f32) -> f32 {
+        (k * self.len * self.m / self.ppp).max(0.45)
+    }
+}
+
 /// One hatchling: its dark carapace and head, four flippers rowing in diagonal pairs, the white trailing
 /// edges of the flippers and the shell's margin catching the light.
 pub fn hatchling(pen: &mut Pen, cam: &Camera, h: &Hatchling, i: usize, lamps: &[Lamp]) {
     let Some((c, depth)) = cam.ground(h.p[0], h.p[1]) else {
         return;
     };
-    let m = cam.scale(depth);
-    let len = 0.05 * h.size;
     let (sx, cy) = h.heading.sin_cos();
-    let fwd = [sx, cy];
-    let side = [cy, -sx];
-    let at = |f: f32, s: f32| {
-        let g = [
-            h.p[0] + fwd[0] * f * len + side[0] * s * len,
-            h.p[1] + fwd[1] * f * len + side[1] * s * len,
-        ];
-        cam.project([g[0], g[1], 0.008]).map(|q| q.0).unwrap_or(c)
-    };
-    let key = 60_000.0 + i as f32 * 53.0;
-    let ppp = pen.ppp;
-    let w = |k: f32| (k * len * m / ppp).max(0.45);
-    let sunk = match h.state {
-        State::Emerging(k) => (1.0 - k / 1.4).clamp(0.0, 1.0),
-        _ => 0.0,
+    let b = Body {
+        cam,
+        p: h.p,
+        fwd: [sx, cy],
+        side: [cy, -sx],
+        len: 0.05 * h.size,
+        c,
+        m: cam.scale(depth),
+        ppp: pen.ppp,
+        key: 60_000.0 + i as f32 * 53.0,
     };
     if let State::Sea(k) = h.state {
         // only the head and the wake show above the wash
         let fade = (1.0 - k / 2.2).clamp(0.0, 1.0);
         pen.line(
-            at(-1.0, 0.0),
-            at(0.4, 0.0),
-            w(0.08),
+            b.at(-1.0, 0.0),
+            b.at(0.4, 0.0),
+            b.w(0.08),
             PAPER,
             0.6 * fade,
             0.6,
-            key,
+            b.key,
         );
+        let r = 0.25 * b.len * b.m / pen.ppp;
         pen.dab(
-            at(0.5, 0.0),
-            0.25 * len * m / pen.ppp,
+            b.at(0.5, 0.0),
+            r,
             h.heading,
-            w(0.14),
+            b.w(0.14),
             NIGHT,
             0.9 * fade,
-            key + 1.0,
+            b.key + 1.0,
         );
         return;
     }
-    shadow(pen, cam, h, c, m, lamps, key);
-    // the stroke of each flipper: the front pair reaching forward and sweeping back, in step with the
-    // opposite rear one
-    let ph = h.gait.sin();
+    let sunk = match h.state {
+        State::Emerging(k) => (1.0 - k / 1.4).clamp(0.0, 1.0),
+        _ => 0.0,
+    };
+    shadow(pen, cam, h, c, b.m, lamps, b.key);
+    flippers(pen, &b, h.gait.sin(), sunk);
+    shell(pen, &b, h.heading, sunk);
+}
+
+/// The stroke of each flipper: the front pair reaching forward and sweeping back, each in step with the
+/// opposite rear one.
+fn flippers(pen: &mut Pen, b: &Body, ph: f32, sunk: f32) {
     for (s, phase) in [(1.0f32, ph), (-1.0, -ph)] {
         // the flipper's angle from straight ahead: reaching forward, then swept back along the shell
         let th = 1.7 + 0.7 * phase;
@@ -321,110 +359,112 @@ pub fn hatchling(pen: &mut Pen, cam: &Camera, h: &Hatchling, i: usize, lamps: &[
         let tip = (shoulder.0 + 0.68 * tc, shoulder.1 + s * 0.68 * ts);
         // bowed, its trailing edge behind
         let mid = (shoulder.0 + 0.35 * tc - 0.1, shoulder.1 + s * 0.35 * ts);
-        let (a, b, t) = (
-            at(shoulder.0, shoulder.1),
-            at(mid.0, mid.1),
-            at(tip.0, tip.1),
+        let (p0, p1, p2) = (
+            b.at(shoulder.0, shoulder.1),
+            b.at(mid.0, mid.1),
+            b.at(tip.0, tip.1),
         );
         pen.lay(
-            a,
-            b,
-            t,
-            w(0.1),
+            p0,
+            p1,
+            p2,
+            b.w(0.1),
             NIGHT2,
             0.95 * (1.0 - sunk * 0.5),
             0.15,
-            key + 2.0 + s,
+            b.key + 2.0 + s,
         );
         // the flipper's pale trailing edge
-        let bt = at(tip.0 - 0.08, tip.1 - s * 0.02);
+        let (e0, e1) = (
+            b.at(shoulder.0 - 0.06, shoulder.1),
+            b.at(mid.0 - 0.09, mid.1),
+        );
+        let e2 = b.at(tip.0 - 0.08, tip.1 - s * 0.02);
         pen.lay(
-            at(shoulder.0 - 0.06, shoulder.1),
-            at(mid.0 - 0.09, mid.1),
-            bt,
-            w(0.025),
+            e0,
+            e1,
+            e2,
+            b.w(0.025),
             MUTED,
             0.55 * (1.0 - sunk),
             0.5,
-            key + 4.0 + s,
+            b.key + 4.0 + s,
         );
         let rth = 2.55 - 0.3 * phase;
         let hip = (-0.32, 0.17 * s);
         let rear = (hip.0 + 0.32 * rth.cos(), hip.1 + s * 0.32 * rth.sin());
+        let (r0, r1) = (b.at(hip.0, hip.1), b.at(rear.0, rear.1));
         pen.line(
-            at(hip.0, hip.1),
-            at(rear.0, rear.1),
-            w(0.06),
+            r0,
+            r1,
+            b.w(0.06),
             NIGHT2,
             0.9 * (1.0 - sunk),
             0.2,
-            key + 6.0 + s,
+            b.key + 6.0 + s,
         );
     }
-    // the carapace, the head, the margin
+}
+
+/// The carapace, its pale margin all round and the sky's light on its wet back, the head; and while it is
+/// still coming up, a spill of sand over its back.
+fn shell(pen: &mut Pen, b: &Body, heading: f32, sunk: f32) {
+    let k = b.key;
     pen.lay(
-        at(-0.48, 0.0),
-        at(-0.05, 0.02),
-        at(0.4, 0.0),
-        w(0.27),
+        b.at(-0.48, 0.0),
+        b.at(-0.05, 0.02),
+        b.at(0.4, 0.0),
+        b.w(0.27),
         NIGHT,
         0.97,
         0.1,
-        key + 8.0,
+        k + 8.0,
     );
-    // the shell's pale margin, all round, and the sky's light on its wet back
     pen.lay(
-        at(-0.5, 0.05),
-        at(-0.05, 0.36),
-        at(0.42, 0.08),
-        w(0.03),
+        b.at(-0.5, 0.05),
+        b.at(-0.05, 0.36),
+        b.at(0.42, 0.08),
+        b.w(0.03),
         MUTED,
         0.6,
         0.4,
-        key + 10.0,
+        k + 10.0,
     );
     pen.lay(
-        at(-0.5, -0.05),
-        at(-0.05, -0.36),
-        at(0.42, -0.08),
-        w(0.03),
+        b.at(-0.5, -0.05),
+        b.at(-0.05, -0.36),
+        b.at(0.42, -0.08),
+        b.w(0.03),
         MUTED,
         0.6,
         0.4,
-        key + 10.5,
+        k + 10.5,
     );
+    let sheen = mix(LAVENDER, MIDNIGHT, 0.45);
     pen.lay(
-        at(-0.3, -0.06),
-        at(0.0, -0.1),
-        at(0.25, -0.04),
-        w(0.09),
-        mix(LAVENDER, MIDNIGHT, 0.45),
+        b.at(-0.3, -0.06),
+        b.at(0.0, -0.1),
+        b.at(0.25, -0.04),
+        b.w(0.09),
+        sheen,
         0.6,
         0.5,
-        key + 9.0,
+        k + 9.0,
     );
+    let head = 0.2 * b.len * b.m / b.ppp;
     pen.dab(
-        at(0.55, 0.0),
-        0.2 * len * m / pen.ppp,
-        h.heading,
-        w(0.11),
+        b.at(0.55, 0.0),
+        head,
+        heading,
+        b.w(0.11),
         NIGHT2,
         0.95,
-        key + 11.0,
+        k + 11.0,
     );
     if sunk > 0.0 {
-        // still half in the sand: a spill of it over the back
         let col = mix(NIGHT3, PLUM, 0.15);
-        pen.lay(
-            at(-0.8, -0.5),
-            at(-0.2, 0.0),
-            at(-0.8, 0.5),
-            w(0.5 * sunk),
-            col,
-            0.95 * sunk,
-            0.4,
-            key + 12.0,
-        );
+        let (s0, s1, s2) = (b.at(-0.8, -0.5), b.at(-0.2, 0.0), b.at(-0.8, 0.5));
+        pen.lay(s0, s1, s2, b.w(0.5 * sunk), col, 0.95 * sunk, 0.4, k + 12.0);
     }
 }
 
@@ -494,11 +534,11 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
             continue;
         };
         let m = cam.scale(depth);
-        let r = (0.04 + 0.2 * (1.0 - (1.0 - k).powi(3))) * m;
+        let r = (0.05 + 0.3 * (1.0 - (1.0 - k).powi(3))) * m;
         let key = 70_000.0 + n as f32 * 23.0 + f.t0 as f32;
         let col = mix(LAVENDER, PAPER, 0.3 + 0.5 * (1.0 - k));
         for a in 0..7 {
-            let t0 = a as f32 / 7.0 * 6.283;
+            let t0 = a as f32 / 7.0 * TAU;
             let t1 = t0 + 1.1;
             let p = |t: f32| [c[0] + t.cos() * r, c[1] + t.sin() * r * 0.4];
             pen.lay(
@@ -507,7 +547,7 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
                 p(t1),
                 (0.05 * m / pen.ppp).max(0.8),
                 col,
-                0.75 * (1.0 - k),
+                0.95 * (1.0 - k * k),
                 0.5,
                 key + a as f32,
             );
@@ -523,7 +563,7 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
                 sparkle(
                     pen,
                     p,
-                    (3.0 + 2.5 * pop) * (m / 300.0).clamp(0.6, 1.6),
+                    (4.0 + 4.0 * pop) * (m / 300.0).clamp(0.7, 1.6),
                     pop,
                     key + 10.0 + s,
                 );
@@ -535,7 +575,7 @@ pub fn fills(pen: &mut Pen, cam: &Camera, fills: &[Fill], t: f64) {
 /// A gold sparkle: two short crossing strokes and a dot.
 pub fn sparkle(pen: &mut Pen, p: [f32; 2], size: f32, alpha: f32, key: f32) {
     pen.dab(p, size * 2.0, 0.0, 0.8, GOLD, alpha, key);
-    pen.dab(p, size * 2.0, 1.5708, 0.8, GOLD, alpha, key + 0.5);
+    pen.dab(p, size * 2.0, FRAC_PI_2, 0.8, GOLD, alpha, key + 0.5);
     pen.dab(
         p,
         size * 0.4,

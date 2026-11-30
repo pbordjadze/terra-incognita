@@ -11,7 +11,7 @@
 //! stands (`Beach::horizon`). Any light nearer and brighter outshines it: a finger's torch, the village's
 //! windows when they are lit.
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// The camera's height (m) and how far it looks down (radians).
 pub const EYE: f32 = 0.9;
@@ -154,7 +154,7 @@ impl Surf {
     }
     fn add(&mut self) {
         let reach = 0.7 + 1.1 * self.rng.f();
-        let phase = self.rng.f() * 6.28;
+        let phase = self.rng.f() * TAU;
         self.waves.push(Wave {
             at: self.next,
             reach,
@@ -294,7 +294,7 @@ impl Default for Beach {
 pub const WINDOW_Y: f32 = -7.0;
 pub const WINDOW_EVERY: f32 = 6.5;
 /// A lit window's brightness as the hatchlings see it, and the torch's.
-pub const WINDOW_BRIGHT: f32 = 900.0;
+pub const WINDOW_BRIGHT: f32 = 3000.0;
 pub const TORCH_BRIGHT: f32 = 60.0;
 
 #[cfg(test)]

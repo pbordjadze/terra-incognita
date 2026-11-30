@@ -170,13 +170,6 @@ impl Cel {
         drop(pass);
         self.strokes.clear();
     }
-
-    /// Lays a stroke (dropped once the drawing is full).
-    pub fn lay(&mut self, s: Stroke) {
-        if self.strokes.len() < MOST {
-            self.strokes.push(s);
-        }
-    }
 }
 
 #[cfg(test)]
