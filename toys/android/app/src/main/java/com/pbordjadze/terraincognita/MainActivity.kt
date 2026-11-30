@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         view = TerraView(this) { chrome = it }
         view.openAtStart = intent?.getStringExtra("toy")
-        view.onFailed = { failed = true }
+        view.onStarted = { started -> failed = !started }
         getSystemService(AccessibilityManager::class.java)?.addTouchExplorationStateChangeListener(readerListener)
         setContent {
             TerraTheme {

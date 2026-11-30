@@ -56,7 +56,10 @@ APP="$OUT/Payload/$EXEC.app"
 rm -rf "$OUT/Payload"
 mkdir -p "$APP/data"
 echo "== swift"
-swiftc -O -g -target $STARGET -sdk "$SDK" \
+# (-g on a device build: the driver then runs dsymutil itself, while Swift's objects still exist, into
+# $APP/$EXEC.dSYM, which is moved out of the bundle below)
+GFLAG=(); [ "$SIM" = 1 ] || GFLAG=(-g)
+swiftc -O ${GFLAG[@]+"${GFLAG[@]}"} -target $STARGET -sdk "$SDK" \
   -I "$ROOT/toys/ios/Sources" -import-objc-header "$ROOT/toys/ios/Sources/toy.h" \
   -parse-as-library -module-name "$EXEC" \
   "$ROOT"/toys/ios/Sources/*.swift "$LIB" \
@@ -66,7 +69,13 @@ swiftc -O -g -target $STARGET -sdk "$SDK" \
 if [ "$SIM" != 1 ]; then
   echo "== symbols"
   rm -rf "$OUT/$EXEC.app.dSYM" "$OUT/$EXEC.app.dSYM.zip"
-  xcrun dsymutil "$APP/$EXEC" -o "$OUT/$EXEC.app.dSYM"
+  if [ -d "$APP/$EXEC.dSYM" ]; then
+    mv "$APP/$EXEC.dSYM" "$OUT/$EXEC.app.dSYM"
+  else
+    xcrun dsymutil "$APP/$EXEC" -o "$OUT/$EXEC.app.dSYM"
+  fi
+  # nothing of the symbols may ship inside the app (an unsigned Mach-O there fails signing)
+  if find "$APP" -name '*.dSYM' | grep -q .; then echo "a dSYM was left in $APP" >&2; exit 1; fi
   xcrun dwarfdump --uuid "$OUT/$EXEC.app.dSYM"
   (cd "$OUT" && zip -qry "$EXEC.app.dSYM.zip" "$EXEC.app.dSYM")
   # debug info and local symbols out of the shipped binary (what Xcode's release builds strip)

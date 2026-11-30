@@ -16,11 +16,7 @@ extension ToyView {
         guard let shell, let s = toy_synth(shell) else { return }
         synth = s
         let session = AVAudioSession.sharedInstance()
-        if chrome?.music == true {
-            try? session.setCategory(.playback, mode: .default, options: [])
-        } else {
-            try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-        }
+        setCategory()
         try? session.setActive(true)
         buildEngine()
         let center = NotificationCenter.default
@@ -34,7 +30,19 @@ extension ToyView {
             self.restartSound("the audio route changed")
         }
         center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: .main) { [weak self] _ in
+            // (a reset puts the session back in its default category: ours is set again)
+            self?.setCategory()
             self?.restartSound("the media services restarted")
+        }
+    }
+
+    /// Ambient (the silent switch silences it, other apps' audio plays on), or playback for a toy's music.
+    func setCategory() {
+        let session = AVAudioSession.sharedInstance()
+        if chrome?.music == true {
+            try? session.setCategory(.playback, mode: .default, options: [])
+        } else {
+            try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         }
     }
 

@@ -121,6 +121,7 @@ impl Terra {
         // rather than opened black)
         let gpu = ctx.gpu.clone();
         let (opened, refused) = gpu.checked(|| (self.life.doors[i].open)(ctx, &self.assets));
+        let gpu_refused = refused.is_some();
         let opened = match refused {
             Some(e) => Err(anyhow::anyhow!("this GPU can't make it: {e}")),
             None => opened,
@@ -132,7 +133,9 @@ impl Terra {
                     "terra: {} did not open: {e:#}",
                     self.life.doors[i].id
                 ));
-                self.refused = Some((self.life.doors[i].name, t));
+                if gpu_refused {
+                    self.refused = Some((self.life.doors[i].name, t));
+                }
                 return;
             }
         };

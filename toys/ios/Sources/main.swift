@@ -145,6 +145,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             self?.becomeFirstResponder()
+            // the engine built on the way to the front may have failed to start then: once more, now in front
+            if let self, self.engine == nil, self.synth != nil { self.restartSound("no sound after coming back") }
         }
         center.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             if let shell = self?.shell { toy_pause(shell) }
