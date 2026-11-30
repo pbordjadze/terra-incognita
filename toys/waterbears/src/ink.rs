@@ -175,14 +175,18 @@ impl Pen<'_> {
 
     /// A loop drawn freehand round `c` (µm), `rx` by `ry`, turned `ang`, its end overshooting its start.
     pub fn loop_(&mut self, c: [f32; 2], rx: f32, ry: f32, ang: f32, w: f32, mark: u32) {
-        let n = ((rx.max(ry) * self.k / (3.0 * self.ppp)) as usize).clamp(14, 28);
+        let n = ((rx.max(ry) * self.k / (3.0 * self.ppp)) as usize).clamp(14, 62);
         let (s, co) = ang.sin_cos();
         let start = self.r(mark, 31) * std::f32::consts::TAU;
         let over = 0.08 + 0.12 * self.r(mark, 32);
-        let mut pts = [[0.0f32; 2]; 30];
+        let mut pts = [[0.0f32; 2]; 64];
         for (i, q) in pts.iter_mut().enumerate().take(n + 1) {
             let a = start + (i as f32 / n as f32) * (std::f32::consts::TAU * (1.0 + over));
-            let k = 1.0 + (self.r(mark, 40 + i as u32) - 0.5) * 0.08;
+            // the hand's loop bulges and flattens slowly round it, never in kinks
+            let tau = std::f32::consts::TAU;
+            let k = 1.0
+                + 0.035 * (2.0 * a + self.r(mark, 41) * tau).sin()
+                + 0.02 * (3.0 * a + self.r(mark, 42) * tau).sin();
             let (x, y) = (a.cos() * rx * k, a.sin() * ry * k);
             *q = [c[0] + x * co - y * s, c[1] + x * s + y * co];
         }

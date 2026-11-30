@@ -75,11 +75,6 @@ impl Life {
             }
             life.bears.push(b);
         }
-        // the sleeper in the dry corner
-        let v = life.voice();
-        let mut t = Bear::new(Kind::Ram, [w * 0.8, h * 0.075], 2.4, 0.95, v, &mut rng);
-        t.as_tun();
-        life.bears.push(t);
         let p = life.spot(size, water, moss, false, &mut rng);
         let v = life.voice();
         life.bears.push(Bear::new(
@@ -461,7 +456,6 @@ mod tests {
         let mut water = Water::new(size[0], size[1]);
         let mut life = Life::new(size, &mut moss, &water, 4);
         assert!(life.bears.iter().any(|b| b.state == State::Feed));
-        assert!(life.bears.iter().any(|b| b.state == State::Tun));
         assert!(life.bears.iter().any(|b| b.kind == Kind::Mil));
         let mut ev = Vec::new();
         for i in 0..1800 {

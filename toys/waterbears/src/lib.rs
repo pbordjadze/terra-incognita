@@ -65,7 +65,6 @@ pub struct WaterBears {
     sound: Sound,
     ev: Vec<Event>,
     strikes: Vec<Strike>,
-    segs: Vec<([f32; 2], u32, [f32; 2], u32)>,
     cover: Vec<([f32; 2], f32)>,
     fingers: Vec<Finger>,
     rain: Vec<(f64, [f32; 2], f32)>,
@@ -195,13 +194,7 @@ impl WaterBears {
             hand: 1.0,
         };
         // the water first: the leaves and the animals lie over its marks
-        draw_moss::water(
-            &mut pen,
-            &self.water,
-            &self.moss,
-            &self.cover,
-            &mut self.segs,
-        );
+        draw_moss::water(&mut pen, &self.water, &self.moss, &self.cover);
         draw_moss::moss(&mut pen, &self.moss, &self.cover);
         for c in &self.life.cuticles {
             draw_life::cuticle(&mut pen, c);
@@ -255,7 +248,6 @@ impl Toy for WaterBears {
             sound: Sound::default(),
             ev: Vec::with_capacity(256),
             strikes: Vec::with_capacity(512),
-            segs: Vec::with_capacity(1024),
             cover: Vec::with_capacity(64),
             fingers: Vec::new(),
             rain: Vec::new(),
@@ -350,14 +342,14 @@ impl Toy for WaterBears {
 
     fn shaken(&mut self, ctx: &mut Ctx) {
         // rain: drops all over the field for a couple of seconds
-        for _ in 0..28 {
+        for _ in 0..18 {
             let p = [
                 self.rng.range(0.05, 0.95) * self.size[0],
                 self.rng.range(0.03, 0.97) * self.size[1],
             ];
             let at = self.t + self.rng.range(0.0, 2.4) as f64;
             if self.rain.len() < 80 {
-                self.rain.push((at, p, self.rng.range(0.2, 1.0)));
+                self.rain.push((at, p, self.rng.range(0.05, 0.4)));
             }
         }
         ctx.haptic();

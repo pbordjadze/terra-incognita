@@ -142,35 +142,10 @@ fn green(pen: &mut Pen, (p, r, along): ([f32; 2], f32, f32), open: f32, full: f3
     }
 }
 
-/// The water's edge: three lines, the film's edge itself bolder, one just inside, one just outside; and
-/// the film itself between the leaves stippled, a dot at a time as Lye filled his forms, thick at its edge.
-pub fn water(
-    pen: &mut Pen,
-    water: &Water,
-    moss: &Moss,
-    cover: Cover,
-    segs: &mut Vec<([f32; 2], u32, [f32; 2], u32)>,
-) {
+/// The water: the film between the leaves stippled, a dot at a time as Lye filled his forms, thick at its
+/// edge; and each drop's rings as it lands.
+pub fn water(pen: &mut Pen, water: &Water, moss: &Moss, cover: Cover) {
     stipple(pen, water, moss, cover);
-    for (level, w, ring) in [(0.5f32, 1.15f32, 0u32), (0.24, 0.6, 2)] {
-        segs.clear();
-        water.contour(level, segs);
-        for &(a, ia, b, ib) in segs.iter() {
-            if !pen.seen(a, 40.0) {
-                continue;
-            }
-            // each end wobbles by its own grid edge, so neighbours still meet
-            let j = |p: [f32; 2], id: u32| {
-                let m = mix(id, ring);
-                [
-                    p[0] + (pen.r(m, 1) - 0.5) * 9.0,
-                    p[1] + (pen.r(m, 2) - 0.5) * 9.0,
-                ]
-            };
-            let (pa, pb) = (j(a, ia), j(b, ib));
-            pen.plain(pa, pb, w);
-        }
-    }
     lenses(pen, water);
 }
 
@@ -206,7 +181,7 @@ fn lenses(pen: &mut Pen, water: &Water) {
     for (n, l) in water.lenses.iter().enumerate() {
         let r = l.radius();
         let fade = 1.0 - l.age / LENS_S;
-        let rings = (1.0 + 2.0 * fade).round() as u32;
+        let rings = (1.0 + fade).round() as u32;
         let seed = mix(0xD80B, (l.at[0] * 7.0 + l.at[1] * 13.0) as u32 ^ n as u32);
         for i in 0..rings {
             let k = 1.0 - 0.17 * i as f32;
