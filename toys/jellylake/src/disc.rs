@@ -402,9 +402,9 @@ fn bounds(p: &[[f32; 2]]) -> (usize, usize, usize, usize) {
 
 /// The disc's own furniture, for whoever holds it: the ochre centre with its number, the paper binding at
 /// the rim, a few motes of dust in the varnish. None of it is in the gate when it projects.
-pub fn furnish(glass: &mut Glass) {
+pub fn furnish(glass: &mut Glass, rows: std::ops::Range<usize>) {
     let c = SIZE as f32 * 0.5;
-    for y in 0..SIZE {
+    for y in rows {
         for x in 0..SIZE {
             let r = ((x as f32 + 0.5 - c).powi(2) + (y as f32 + 0.5 - c).powi(2)).sqrt();
             if r < 175.0 {
@@ -431,9 +431,12 @@ pub fn rgba(glass: &Glass) -> Vec<u8> {
     v
 }
 
-/// The painting, a slot at a time (the toy's warm slices): true when every figure is on the glass.
+/// The painting, a slot at a time (the toy's warm slices): true when every figure is on the glass, the
+/// furniture laid and the glass read out as RGBA8 (`rgba`), each of the last two in bands so no slice is long.
 pub struct Painting {
     pub glass: Glass,
+    /// The finished glass as RGBA8, filled band by band once the painting is done.
+    pub rgba: Vec<u8>,
     next: usize,
 }
 
@@ -441,20 +444,40 @@ impl Default for Painting {
     fn default() -> Self {
         Painting {
             glass: Glass::clear(SIZE, SIZE),
+            rgba: Vec::new(),
             next: 0,
         }
     }
 }
 
+/// Bands the furniture and the read-out are each done in.
+const BANDS: usize = 16;
+
 impl Painting {
-    /// Total slices: every slot of every ring, then the furniture.
-    pub const SLICES: usize = RINGS.len() * SLOTS + 1;
+    /// Total slices: every slot of every ring, then the furniture's bands, then the read-out's.
+    pub const SLICES: usize = RINGS.len() * SLOTS + 2 * BANDS;
 
     pub fn step(&mut self) -> bool {
-        if self.next < RINGS.len() * SLOTS {
+        let slots = RINGS.len() * SLOTS;
+        let band = |i: usize| i * SIZE / BANDS..(i + 1) * SIZE / BANDS;
+        if self.next < slots {
             paint_slot(&mut self.glass, self.next / SLOTS, self.next % SLOTS);
-        } else if self.next == RINGS.len() * SLOTS {
-            furnish(&mut self.glass);
+        } else if self.next < slots + BANDS {
+            furnish(&mut self.glass, band(self.next - slots));
+        } else if self.next < Self::SLICES {
+            if self.rgba.capacity() == 0 {
+                self.rgba.reserve_exact(SIZE * SIZE * 4);
+            }
+            let rows = band(self.next - slots - BANDS);
+            let texels = &self.glass.t[rows.start * SIZE..rows.end * SIZE];
+            for t in texels {
+                self.rgba.extend_from_slice(&[
+                    (t[0].clamp(0.0, 1.0) * 255.0) as u8,
+                    (t[1].clamp(0.0, 1.0) * 255.0) as u8,
+                    (t[2].clamp(0.0, 1.0) * 255.0) as u8,
+                    255,
+                ]);
+            }
         }
         self.next += 1;
         self.next >= Self::SLICES

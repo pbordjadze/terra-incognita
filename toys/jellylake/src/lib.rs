@@ -208,8 +208,8 @@ impl Toy for JellyfishLake {
         }
         if let Some(d) = self.disc.as_mut() {
             if d.step() {
-                let g = &self.disc.take().expect("the disc").glass;
-                let t = picture(&ctx.gpu, "jellylake disc", g.w, g.h, disc::rgba(g));
+                let d = self.disc.take().expect("the disc");
+                let t = picture(&ctx.gpu, "jellylake disc", d.glass.w, d.glass.h, d.rgba);
                 self.lantern.set_disc(&ctx.gpu, t);
             }
             return false;

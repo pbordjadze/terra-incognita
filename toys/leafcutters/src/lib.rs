@@ -63,7 +63,8 @@ struct Finger {
 /// The warm-up's stages.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Warm {
-    Figures,
+    /// The figures cut, one a slice (the three castes, then the fly), in this order: the atlas packs them so.
+    Figures(u8),
     Set,
     Ahead(f32),
     Done,
@@ -284,7 +285,7 @@ impl Toy for Leafcutters {
             props: Vec::new(),
             casts: Default::default(),
             phorid: Phorid::default(),
-            warm: Warm::Figures,
+            warm: Warm::Figures(0),
             uploaded: false,
             t: 0.0,
             owed: 0.0,
@@ -302,17 +303,18 @@ impl Toy for Leafcutters {
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         match self.warm {
-            Warm::Figures => {
-                self.casts = [
-                    Cast::cut(&mut self.atlas, Caste::Minim, SEED),
-                    Cast::cut(&mut self.atlas, Caste::Media, SEED),
-                    Cast::cut(&mut self.atlas, Caste::Major, SEED),
-                ];
-                self.phorid = Phorid::cut(&mut self.atlas, SEED + 77);
-                self.warm = Warm::Set;
+            Warm::Figures(i) => {
+                let caste = [Caste::Minim, Caste::Media, Caste::Major];
+                if let Some(&c) = caste.get(usize::from(i)) {
+                    self.casts[usize::from(i)] = Cast::cut(&mut self.atlas, c, SEED);
+                    self.warm = Warm::Figures(i + 1);
+                } else {
+                    self.phorid = Phorid::cut(&mut self.atlas, SEED + 77);
+                    self.warm = Warm::Set;
+                }
             }
             Warm::Set => {
-                if self.cutter.slice(&mut self.atlas, 3) {
+                if self.cutter.slice(&mut self.atlas, 1) {
                     self.props = std::mem::take(&mut self.cutter.props);
                     self.leaves.plant(&mut self.atlas, self.world.stem);
                     self.colony
@@ -322,8 +324,8 @@ impl Toy for Leafcutters {
             }
             Warm::Ahead(done) => {
                 let mut t = done;
-                // two seconds of the colony a slice
-                for _ in 0..60 {
+                // half a second of the colony a slice (a step can take 2 ms when leaves are being cut)
+                for _ in 0..15 {
                     if t >= AHEAD_S {
                         break;
                     }
