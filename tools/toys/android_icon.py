@@ -2,9 +2,10 @@
 """Terra's Android launcher icon as an adaptive icon (with Android 13's themed one), from toys/terra/icon.png:
 the dusk sky as the background layer, the globe of starlings as the foreground, scaled into the adaptive icon's
 safe zone so every launcher's mask (Pixel's circle, Samsung's squircle) keeps the whole globe, and the
-starlings alone as the monochrome layer the launcher tints. Run by toys/android/build.sh.
+starlings alone as the monochrome layer the launcher tints. Its output is committed (the APK build needs no
+Python packages): run it again when the icon changes, from the repository's root.
 
-    python3 tools/toys/android_icon.py <icon.png> <res-dir>
+    python3 tools/toys/android_icon.py toys/terra/icon.png toys/android/app/src/main/res
 """
 import sys
 from pathlib import Path
