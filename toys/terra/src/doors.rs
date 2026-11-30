@@ -64,6 +64,8 @@ pub struct Life {
     new: Vec<bool>,
     /// Toys known before, which this build's map no longer holds (kept in the saved list).
     away: Vec<String>,
+    /// Drawn as holes pricked through a lantern slide (Terra's lantern), not as lamps on paper.
+    pub pricked: bool,
 }
 
 impl Default for Life {
@@ -89,6 +91,7 @@ impl Life {
             beckon: None,
             new: vec![false; n],
             away: Vec::new(),
+            pricked: false,
         }
     }
 
@@ -220,7 +223,8 @@ impl Life {
             if f > 0.0 {
                 let u = ((t - t0) / 1.6).clamp(0.0, 1.0);
                 let a = (1.0 - u).powf(1.5) * smooth(0.0, 0.2, f) * 0.8;
-                p.ring(
+                self.ring_on(
+                    p,
                     px(s),
                     ((6.0 + 34.0 * u) * k) as f32,
                     1.4 * kf,
@@ -249,7 +253,8 @@ impl Life {
             if Some(i) == self.beckon && !reduce_motion {
                 let ph = (t / 2.6).rem_euclid(1.0);
                 let al = ((1.0 - ph).powf(1.5) * 0.7) as f32 * a;
-                p.ring(
+                self.ring_on(
+                    p,
                     c,
                     ((r * (1.1 + 1.6 * ph)) * k) as f32,
                     1.6 * kf,
@@ -257,9 +262,23 @@ impl Life {
                     [tint[0], tint[1], tint[2], al],
                 );
             }
-            Self::paint_light(p, c, r, k, tint, a, globe.night);
-            if chosen == Some(i) {
-                p.ring(
+            if self.pricked {
+                Self::prick_light(p, c, r, k, tint, a);
+            } else {
+                Self::paint_light(p, c, r, k, tint, a, globe.night);
+            }
+            if chosen == Some(i) && self.pricked {
+                // the chosen light: the lanternist opens it wider, its colour flooding the screen round it
+                p.disc(
+                    c,
+                    (r * 2.2 * k) as f32,
+                    (r * 2.0 * k) as f32,
+                    [tint[0], tint[1], tint[2], 0.35 * a],
+                );
+                p.disc(c, (r * 0.42 * k) as f32, 0.8, [1.0, 0.98, 0.92, a]);
+            } else if chosen == Some(i) {
+                self.ring_on(
+                    p,
                     c,
                     (r * 1.75 * k) as f32,
                     1.6 * kf,
@@ -272,7 +291,8 @@ impl Life {
             let u = t - self.stir_at[i];
             if (0.0..1.0).contains(&u) {
                 let al = ((1.0 - u).powf(1.4) * 0.9) as f32 * a;
-                p.ring(
+                self.ring_on(
+                    p,
                     c,
                     ((r * 0.6 + r * 2.6 * u) * k) as f32,
                     2.0 * kf,
@@ -283,6 +303,7 @@ impl Life {
             let gt = t - self.glint_at[i];
             if (0.0..1.3).contains(&gt) && globe.camera.zoom < 2.2 && !reduce_motion {
                 Self::paint_glint(
+                    self.pricked,
                     p,
                     c,
                     r,
@@ -342,6 +363,30 @@ impl Life {
                 *c += t / n;
             }
         }
+        if self.pricked {
+            // in the lantern: the gathering's hole, a little smaller, and round it a crown of finer
+            // pricks, each backed with its own toy's colour (a cluster, as the slides pricked the Pleiades)
+            Self::prick_light(p, c, r * 0.85, k, m, a);
+            let n = doors.len();
+            for (j, &i) in doors.iter().enumerate() {
+                let step = (std::f64::consts::TAU / n as f64).min(0.9);
+                let ang = -std::f64::consts::FRAC_PI_2 + step * (j as f64 - (n - 1) as f64 / 2.0);
+                let q = [
+                    c[0] + (ang.cos() * r * 1.1 * k) as f32,
+                    c[1] + (ang.sin() * r * 1.1 * k) as f32,
+                ];
+                let t = self.doors[i].tint;
+                p.disc(
+                    q,
+                    (r * 0.55 * k) as f32,
+                    (r * 0.5 * k) as f32,
+                    [t[0], t[1], t[2], 0.25 * a],
+                );
+                p.disc(q, (r * 0.17 * k) as f32, 1.0, [t[0], t[1], t[2], a]);
+                p.disc(q, (r * 0.08 * k) as f32, 1.0, [1.0, 1.0, 0.95, 0.8 * a]);
+            }
+            return;
+        }
         p.disc(
             c,
             (r * 1.5 * k) as f32,
@@ -349,7 +394,8 @@ impl Life {
             [m[0], m[1], m[2], 0.4 * a],
         );
         p.disc(c, (r * 0.7 * k) as f32, 1.0, [m[0], m[1], m[2], a]);
-        p.ring(
+        self.ring_on(
+            p,
             c,
             (r * 0.7 * k) as f32,
             1.2 * kf,
@@ -367,7 +413,8 @@ impl Life {
             ];
             let t = self.doors[i].tint;
             p.disc(q, (r * 0.32 * k) as f32, 1.0, [t[0], t[1], t[2], a]);
-            p.ring(
+            self.ring_on(
+                p,
                 q,
                 (r * 0.32 * k) as f32,
                 0.9 * kf,
@@ -377,10 +424,81 @@ impl Life {
         }
     }
 
+    /// A ring: drawn, or in the lantern pricked round with a fine needle, a hole every few of its widths
+    /// (the orbits on the astronomical slides were pricked so: SOURCES.md › The lantern).
+    pub(crate) fn ring_on(
+        &self,
+        p: &mut Painter,
+        c: [f32; 2],
+        r: f32,
+        w: f32,
+        soft: f32,
+        col: [f32; 4],
+    ) {
+        if !self.pricked {
+            p.ring(c, r, w, soft, col);
+            return;
+        }
+        let dot = (w * 0.62).max(1.1);
+        let n = ((std::f32::consts::TAU * r) / (dot * 5.0)).round().max(8.0) as usize;
+        for j in 0..n {
+            let a = std::f32::consts::TAU * j as f32 / n as f32;
+            let q = [c[0] + a.cos() * r, c[1] + a.sin() * r];
+            p.disc(
+                q,
+                dot,
+                1.0,
+                [col[0], col[1], col[2], (col[3] * 1.3).min(1.0)],
+            );
+        }
+    }
+
+    /// One toy's light in the lantern: a hole pricked through the slide with a needle and backed with a
+    /// chip of its colour (coloured gelatine, as the manuals preferred to glass), white-hot where the
+    /// colour is thinnest at its middle; round it the spill the hole throws on the screen.
+    fn prick_light(p: &mut Painter, c: [f32; 2], r: f64, k: f64, tint: [f32; 3], a: f32) {
+        let pale = |m: f32| {
+            [
+                tint[0] + (1.0 - tint[0]) * m,
+                tint[1] + (1.0 - tint[1]) * m,
+                tint[2] + (1.0 - tint[2]) * m,
+            ]
+        };
+        let [s0, s1, s2] = tint;
+        // (small and hard: a jewel of colour, its halo tight round it, the map left to read)
+        p.disc(
+            c,
+            (r * 0.95 * k) as f32,
+            (r * 0.6 * k) as f32,
+            [s0, s1, s2, 0.2 * a],
+        );
+        p.disc(
+            c,
+            (r * 0.5 * k) as f32,
+            (r * 0.3 * k) as f32,
+            [s0, s1, s2, 0.45 * a],
+        );
+        let [h0, h1, h2] = pale(0.1);
+        p.disc(c, (r * 0.30 * k) as f32, 0.8, [h0, h1, h2, a]);
+        let [w0, w1, w2] = pale(0.8);
+        p.disc(c, (r * 0.13 * k) as f32, 0.7, [w0, w1, w2, a]);
+    }
+
     /// From afar, now and then, a glint: a soft swell of light round it, so the eye is drawn before it knows
     /// to what (no cross: still, a cross read as a sight).
-    fn paint_glint(p: &mut Painter, c: [f32; 2], r: f64, k: f64, g: f32) {
+    fn paint_glint(pricked: bool, p: &mut Painter, c: [f32; 2], r: f64, k: f64, g: f32) {
         let kf = k as f32;
+        if pricked {
+            // the lanternist's breath on the jet: the hole flares and its spill widens a moment
+            p.disc(
+                c,
+                (r * 1.9 * k) as f32,
+                (r * 1.7 * k) as f32,
+                [1.0, 0.95, 0.85, 0.22 * g],
+            );
+            p.disc(c, (r * 0.34 * k) as f32, 1.0, [1.0, 0.98, 0.92, 0.8 * g]);
+            return;
+        }
         p.disc(
             c,
             (r * 2.2 * k) as f32,

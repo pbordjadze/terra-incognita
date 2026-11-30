@@ -91,13 +91,13 @@ impl Life {
             0.8 + 0.2 * (std::f64::consts::TAU * ph).cos()
         } as f32;
         let at = (r * 1.4 * k) as f32;
-        p.ring(c, at, 1.5 * kf, 1.0, [g0, g1, g2, breath * a]);
+        self.ring_on(p, c, at, 1.5 * kf, 1.0, [g0, g1, g2, breath * a]);
         if !still {
             // a pulse: out and gone in the first two thirds of the beat, then a rest
             let u = (ph / 0.65).min(1.0);
             let out = (r * (1.4 + 1.2 * u) * k) as f32;
             let fade = ((1.0 - u).powf(1.6) * 0.6) as f32 * a;
-            p.ring(c, out, 0.8 * kf, 1.2, [g0, g1, g2, fade]);
+            self.ring_on(p, c, out, 0.8 * kf, 1.2, [g0, g1, g2, fade]);
         }
     }
 }

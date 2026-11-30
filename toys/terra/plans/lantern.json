@@ -1,0 +1,109 @@
+{
+ "_": "The Earth as a lantern slide (lantern/): first light, the beckoning light's pricked ring; Elkmont's hole (fireflies) touched at 2.5 s (the musical box), its card, in, and back by the Earth mark, the card swiped away; then the disc turned by hand (the rack's teeth), pinched in until the lantern's circle opens past the screen, and out again.",
+ "seconds": 22,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "fireflies"
+  },
+  {
+   "t": 4.3,
+   "tap": "card"
+  },
+  {
+   "t": 9.5,
+   "tap": "earth"
+  },
+  {
+   "t": 11.3,
+   "drag": [
+    [
+     196,
+     620
+    ],
+    [
+     196,
+     780
+    ]
+   ],
+   "for": 0.3
+  },
+  {
+   "t": 13.0,
+   "drag": [
+    [
+     290,
+     400
+    ],
+    [
+     110,
+     460
+    ]
+   ],
+   "for": 1.4
+  },
+  {
+   "t": 15.6,
+   "pinch": [
+    [
+     150,
+     430
+    ],
+    [
+     240,
+     430
+    ]
+   ],
+   "to": 2.4,
+   "for": 1.2
+  },
+  {
+   "t": 18.8,
+   "pinch": [
+    [
+     110,
+     430
+    ],
+    [
+     280,
+     430
+    ]
+   ],
+   "to": 0.4,
+   "for": 1.0
+  }
+ ],
+ "shots": [
+  {
+   "t": 1.5,
+   "name": "first-light"
+  },
+  {
+   "t": 3.6,
+   "name": "card"
+  },
+  {
+   "t": 12.6,
+   "name": "back"
+  },
+  {
+   "t": 14.2,
+   "name": "turned"
+  },
+  {
+   "t": 17.4,
+   "name": "close"
+  },
+  {
+   "t": 21.5,
+   "name": "whole"
+  }
+ ],
+ "film": {
+  "from": 0,
+  "to": 22,
+  "every": 0.05
+ },
+ "audio": true
+}

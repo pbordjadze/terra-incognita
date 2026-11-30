@@ -60,7 +60,24 @@ fn rbox(p: vec2<f32>, b: vec4<f32>, r: f32) -> f32 {
   let mid = (u.pic.xy + u.pic.zw) * 0.5;
   let q = u.map.xy + (p - mid) / u.map.z;
   let toy = textureSampleLevel(tex, samp, q / size, 0.0).rgb;
-  let ink = vec3<f32>(0.976, 0.969, 0.949);
+  // the card is a lantern slide (lantern/): the toy in its glass, held in a mahogany frame, its name on a
+  // paper label pasted below as the slide makers labelled theirs; the frame's grain runs along its length
+  let k = u.map.w;
+  let lab = vec4<f32>(u.card.x + 14.0 * k, u.pic.w + 8.0 * k, u.card.z - 14.0 * k, u.card.w - 8.0 * k);
+  let dl = rbox(p, lab, 3.0 * k);
+  let in_label = 1.0 - smoothstep(-0.75, 0.75, dl);
+  let gx = (p.x - u.card.x) / k;
+  let gy = (p.y - u.card.y) / k;
+  let grain = sin(gy * 1.7 + sin(gx * 0.045) * 3.0 + sin(gx * 0.011 + gy * 0.2) * 5.0) * 0.5 + 0.5;
+  let fleck = fract(sin(dot(floor(vec2<f32>(gx * 0.5, gy * 3.0)), vec2<f32>(12.9898, 78.233))) * 43758.5453);
+  var wood = mix(vec3<f32>(0.20, 0.075, 0.045), vec3<f32>(0.33, 0.13, 0.07), grain * 0.7 + fleck * 0.15);
+  // french polish: a sheen falling across the top, and the window's chamfer catching the light
+  wood *= 0.85 + 0.3 * (1.0 - smoothstep(0.0, 0.5, (p.y - u.card.y) / max(u.card.w - u.card.y, 1.0)));
+  let chamfer = exp(-max(dp, 0.0) / (1.6 * k)) * (1.0 - in_pic);
+  wood += vec3<f32>(0.30, 0.18, 0.10) * chamfer * 0.6;
+  // the label: laid paper, a little foxed at its edge
+  let paperc = vec3<f32>(0.955, 0.925, 0.855) * (0.97 + 0.03 * fleck) - vec3<f32>(0.0, 0.03, 0.08) * exp(dl / (5.0 * k));
+  let ink = mix(wood, paperc, in_label);
   let col = mix(ink, toy, in_pic);
   let a = in_card * mix(paper, 1.0, in_pic);
   // a soft shadow under the card, gone as it becomes the glass

@@ -81,8 +81,8 @@ pub fn lay(points: [f64; 2], ppp: f64, at: [f64; 2], rise: f64, g: f64, alpha: f
     Lay {
         card: px(card),
         pic: px(pic),
-        radius: (22.0 * (1.0 - e) * ppp) as f32,
-        pic_radius: (14.0 * (1.0 - e) * ppp) as f32,
+        radius: (7.0 * (1.0 - e) * ppp) as f32,
+        pic_radius: (4.0 * (1.0 - e) * ppp) as f32,
         focus: [(fx * ppp) as f32, (fy * ppp) as f32],
         scale: scale as f32,
         paper: (1.0 - e) as f32,

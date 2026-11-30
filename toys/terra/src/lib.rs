@@ -14,6 +14,7 @@ pub mod card;
 mod clock;
 pub mod doors;
 mod earth;
+mod lantern;
 mod mixer;
 pub mod rooms;
 mod veil;
@@ -51,10 +52,9 @@ pub fn opening_zoom(points: [f64; 2]) -> f64 {
         // height, lights and all (a phone on its side keeps the phone's)
         return (w * 0.45) / (w / 2.0 - 14.0);
     }
-    if h / w > 1.8 {
-        return 1.4;
-    }
-    ((w * 0.53) / (w / 2.0 - 14.0).max(40.0)).min(1.4)
+    // the lantern's: the whole circle of light inside the screen's width, the Earth in it (`lantern`)
+    let _ = h;
+    (w * 0.427) / (w / 2.0 - 14.0).max(40.0)
 }
 
 enum State {
@@ -109,6 +109,11 @@ pub struct Terra {
     card: Option<Up>,
     flight: Option<Flight>,
     veil: Veil,
+    lantern: lantern::Lantern,
+    /// The lantern's hall: the jet's hiss, the rack's teeth, the musical box (`lantern::sound`).
+    hall: lantern::sound::Hall,
+    /// When the sun is taken from (seconds since 1970, UTC; `TERRA_SUN_UNIX` fixes it for a check).
+    sun_from: Option<f64>,
     t: f64,
     last_touch: f64,
     /// Fingers in a globe toy, and a two-finger pinch's start (their spread, the toy's zoom): pinched out
@@ -164,6 +169,10 @@ fn fly(a: Camera, b: Camera, u: f64) -> Camera {
 
 impl Terra {
     fn strike(&self, degree: i32, amp: f32, pan: f32) {
+        if self.life.pricked {
+            self.hall.pluck(pentatonic(392.0, degree), amp, pan);
+            return;
+        }
         self.bells.strike(Note {
             freq: pentatonic(392.0, degree),
             amp,
@@ -196,44 +205,6 @@ impl Terra {
         } else {
             card::GROW
         }
-    }
-
-    /// The Earth with its lights (dimmed by `fade`).
-    fn draw_atlas(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView, fade: f64) {
-        self.globe.upload(&ctx.gpu);
-        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        {
-            let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("terra"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            self.globe.draw(&mut rp);
-        }
-        let chosen = self.card.map(|_| self.door);
-        self.life.paint(
-            &mut self.painter,
-            &self.globe,
-            self.t,
-            ctx.ppp,
-            fade,
-            self.reduce_motion,
-            chosen,
-        );
-        self.painter
-            .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], None);
-        ctx.gpu.queue.submit([enc.finish()]);
     }
 
     /// The held toy in its card, grown `g` of the way to the glass.
@@ -367,7 +338,9 @@ impl Toy for Terra {
         // (an opening under the whole-screen Earth stays there: the hand's coast would ease it up to 1)
         globe.hand.rest_zoom = globe.camera.zoom.min(1.0);
         globe.set_home();
+        let lantern = lantern::Lantern::new(&ctx.gpu, &globe);
         let mut life = Life::new();
+        life.pricked = true;
         let [w, h] = ctx.points();
         life.beckon = life.nearest(&globe, [w / 2.0, h / 2.0]);
         Ok(Terra {
@@ -386,6 +359,11 @@ impl Toy for Terra {
             card: None,
             flight: None,
             veil: Veil::new(ctx),
+            lantern,
+            hall: lantern::sound::Hall::new(),
+            sun_from: std::env::var("TERRA_SUN_UNIX")
+                .ok()
+                .and_then(|s| s.parse().ok()),
             t: 0.0,
             last_touch: -100.0,
             downs: Default::default(),
@@ -459,6 +437,7 @@ impl Toy for Terra {
                 }
             }
         }
+        self.rack(ctx, held, dt);
         let (g, rise) = self.growth();
         let level = if self.room.is_some() {
             0.35 * rise + 0.65 * g
@@ -467,6 +446,9 @@ impl Toy for Terra {
         };
         self.room_level
             .store((level as f32).to_bits(), Ordering::Relaxed);
+        self.hall
+            .jet
+            .store(((1.0 - 0.85 * level) as f32).to_bits(), Ordering::Relaxed);
         if let Some(r) = self.room.as_mut() {
             for h in r.take_haptics() {
                 ctx.feel(h);
@@ -508,7 +490,11 @@ impl Toy for Terra {
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
         Some(Box::new(Mixer {
-            bells: self.bells.synth(),
+            bells: if self.life.pricked {
+                self.hall.synth()
+            } else {
+                self.bells.synth()
+            },
             room: self.room_sound.clone(),
             want: self.room_level.clone(),
             level: 0.0,
