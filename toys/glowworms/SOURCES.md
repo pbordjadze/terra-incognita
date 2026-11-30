@@ -143,3 +143,8 @@ fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
     ]
 }
 ```
+
+Wired in on November 30, 2026, with two more labels. The sound: the Center for Visual Music's Belson page, on "Jordan
+Belson and Henry Jacobs' experimental concert series at Morrison Planetarium" (Folkways' album page still refused).
+The place: Discover Waitomo's page for the Glowworm Caves ("take a boat ride through the glowworm grotto"; "Open daily";
+"Pre-Booking is Essential"), fetched that day.

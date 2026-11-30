@@ -168,3 +168,8 @@ fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
     ]
 }
 ```
+
+Wired in on November 30, 2026, with two more labels. The sound: Ellitt's score, on ACMI's page for the film (which says
+no original score was found). The place: Carleton College's Microbial Life page on tardigrades, "How to Find Terrestrial
+Tardigrades" (soak moss or lichen 3 to 24 hours, squeeze it over a dish, look under a stereo microscope), fetched that day;
+the page notes it has not been significantly updated since 2009.

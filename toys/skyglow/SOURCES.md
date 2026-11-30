@@ -163,3 +163,7 @@ link below was fetched on November 30, 2026:
         ]
     }
 ```
+
+Wired in on November 30, 2026, with a place label: the Flagstaff Dark Skies Coalition ("Flagstaff's 2001 designation as
+the world's first International Dark Sky City") and Lowell Observatory's stargazing through its telescopes, both
+fetched that day.

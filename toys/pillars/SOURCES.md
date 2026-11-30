@@ -146,3 +146,7 @@ For `Toy::museum` once the kit has it (`info::Exhibit`, PR 78); every URL fetche
   Trautonium", kept there: fetched.
 - Sassen, "Polarization and Brewster angle properties of light pillars", JOSA A 4(3), 570–580 (1987): the
   abstract, fetched.
+
+Wired in on November 30, 2026, with a place label: Hakodate's tourism site (hakobura.jp, features/8, from 2012) on the
+squid boats' lights (漁火) lining the Tsugaru Strait; its features page on the squid season gives June to January.
+Fetched that day.

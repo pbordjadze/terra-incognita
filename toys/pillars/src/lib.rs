@@ -382,6 +382,36 @@ impl Toy for LightPillars {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Light Prop for an Electric Stage",
+                "László Moholy-Nagy, Berlin, 1930",
+                "Bulbs switched by a drum lit moving mirrors, glass and perforated metal; he filmed the light it threw.",
+            )
+            .see("See it at the Harvard Art Museums", "https://harvardartmuseums.org/art/299819"),
+            Exhibit::sound(
+                "The Trautonium",
+                "Friedrich Trautwein and Oskar Sala, Berlin, 1930",
+                "A neon tube's sawtooth through two resonant circuits, played by pressing a wire to a rail.",
+            )
+            .see("See it at the Deutsches Museum", "https://artsandculture.google.com/story/the-legacy-of-oskar-sala/2AXRwg7z734RKQ"),
+            Exhibit::real(
+                "Light pillars",
+                "Kenneth Sassen, Journal of the Optical Society of America A, 1987",
+                "Plate crystals' tilts spread normally about level: each a mirror, together a column over every light.",
+            )
+            .see("Read the study", "https://opg.optica.org/abstract.cfm?URI=josaa-4-3-570"),
+            Exhibit::place(
+                "The Tsugaru Strait off Hakodate, Japan",
+                "June to January, the squid boats' season",
+                "The boats' lamps line the strait at night; on a still, freezing night their light can stand in pillars.",
+            )
+            .see("Read Hakodate's page on the boats' lights", "https://www.hakobura.jp/features/8"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "On the coldest still nights off Hakodate, flat ice crystals drift down with their faces almost level.",

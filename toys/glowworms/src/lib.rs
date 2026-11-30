@@ -528,6 +528,36 @@ impl Toy for Waitomo {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Vortex",
+                "Jordan Belson and Henry Jacobs, Morrison Planetarium, San Francisco, 1957",
+                "Star, interference and zoomer projectors thrown on a black dome, the sound whirled round it by hand.",
+            )
+            .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Belson"),
+            Exhibit::sound(
+                "Vortex's tape music",
+                "Henry Jacobs, San Francisco, 1957 to 1959",
+                "Tape pieces played through speakers round the dome, the sound moved from one to the next by hand.",
+            )
+            .see("Read about the concerts", "https://www.centerforvisualmusic.org/Belson"),
+            Exhibit::real(
+                "Cave glowworms glowing together",
+                "Andrew Maynard and David Merritt, University of Queensland, 2013",
+                "A cave colony's light rises and falls as one, so it glows brightest when the prey are flying.",
+            )
+            .see("Read the study", "https://academic.oup.com/icb/article/53/1/154/627390"),
+            Exhibit::place(
+                "Waitomo Glowworm Caves, New Zealand",
+                "Daily, on a guided boat tour",
+                "A boat ride through the grotto under thousands of glowworms; pre-booking is essential.",
+            )
+            .see("Plan a visit", "https://www.waitomo.com/glowworms-and-caves/waitomo-glowworm-caves"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "In the caves at Waitomo, glowworm larvae hang sticky threads from the ceiling and glow to lure midges up from the stream.",

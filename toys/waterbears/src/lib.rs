@@ -480,6 +480,36 @@ impl Toy for WaterBears {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Tusalava",
+                "Len Lye, London, 1929",
+                "Some 4,400 ink drawings on cartoon paper, each shot once, sixteen to a second of film.",
+            )
+            .see("See it at ACMI", "https://www.acmi.net.au/works/116609--tusalava/"),
+            Exhibit::sound(
+                "Jack Ellitt's score for Tusalava",
+                "Jack Ellitt, London, 1929",
+                "Written for the film's first showing and since lost; with no score found, the film is shown silent.",
+            )
+            .see("Read about the film at ACMI", "https://www.acmi.net.au/works/116609--tusalava/"),
+            Exhibit::real(
+                "A water bear that dries and comes back",
+                "Hashimoto, Horikawa and others, Japan, 2016",
+                "Ramazzottius varieornatus, the moss's plant eater here, dries to a tun and revives; its genome shows some of how.",
+            )
+            .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5034306/"),
+            Exhibit::place(
+                "Moss on a wall or pavement, anywhere",
+                "Any time of year, dry or wet",
+                "Soak a clump of moss in rainwater for a few hours, squeeze it over a dish and look under a microscope.",
+            )
+            .see("Read how to find them", "https://serc.carleton.edu/microbelife/topics/tardigrade/index.html"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "In moss on a Sapporo pavement, water bears walk the thin film of water on the leaves and suck out moss cells.",
