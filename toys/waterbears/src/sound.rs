@@ -307,4 +307,24 @@ mod tests {
             .iter()
             .all(|s| (21.0..=108.0).contains(&s.key) || s.how == How::Thump));
     }
+
+    #[test]
+    fn a_note_through_the_player_rings_on_after_its_knock() {
+        let sound = Sound::default();
+        let mut player = sound.synth();
+        let rate = 48_000.0;
+        let mut buf = vec![0.0f32; 512 * 2];
+        // one buffer first, so the note arrives in a buffer whose `begin` has already run
+        player.render(&mut buf, 2, rate);
+        sound.send(&[note(60.0, 0.8, 1.0, 0.5, 0.0)], 1.0);
+        let mut late = 0.0f64;
+        for b in 0..(48_000 / 512) {
+            player.render(&mut buf, 2, rate);
+            // from 0.1 s on, past the hammer's knock: only the strings are left
+            if b * 512 > 4_800 {
+                late += buf.iter().map(|x| (*x as f64).powi(2)).sum::<f64>();
+            }
+        }
+        assert!(late > 10.0, "the strings are silent: {late}");
+    }
 }

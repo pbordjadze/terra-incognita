@@ -293,6 +293,8 @@ impl Piano {
         };
         let detune = 2.5 + 3.5 * (self.noise() * 0.5 + 0.5);
         self.voices[i].start(k, rate, detune);
+        // its decays now: a voice started inside a buffer, after `begin`, would otherwise ring with r = 0
+        self.voices[i].decays(self.pedal.clamp(0.0, 1.0), rate);
     }
 
     /// Readies a buffer: the hall's lengths for the rate, each voice's decay for the pedal.
