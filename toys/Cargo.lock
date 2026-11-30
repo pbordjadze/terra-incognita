@@ -1373,6 +1373,7 @@ dependencies = [
  "frost",
  "hoh",
  "huddle",
+ "lanterns",
  "marsh",
  "meander",
  "murmuration",

@@ -39,6 +39,7 @@ delta = { path = "../delta" }
 quake = { path = "../quake" }
 strokkur = { path = "../strokkur" }
 flytrap = { path = "../flytrap" }
+lanterns = { path = "../lanterns" }
 
 [[bin]]
 name = "terra-check"

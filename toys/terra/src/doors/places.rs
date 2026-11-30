@@ -275,5 +275,15 @@ fn earth_and_people() -> Vec<Door> {
             degree: 7,
             open: rooms::open::<flytrap::Flytrap>,
         },
+        Door {
+            id: "lanterns",
+            name: "Sky Lanterns",
+            place: "Pingxi, Taiwan",
+            line: "Hold a lantern until the hot air lifts it.",
+            at: [lanterns::PLACE.0, lanterns::PLACE.1],
+            tint: [0.98, 0.70, 0.30],
+            degree: 9,
+            open: rooms::open::<lanterns::Lanterns>,
+        },
     ]
 }

@@ -32,12 +32,15 @@
     "land-10.jpg": "Globe/ground/10.jpg",
     "land-11.jpg": "Globe/ground/11.jpg",
     "land-12.jpg": "Globe/ground/12.jpg",
+    "lanterns.png": "toys/lanterns/data/lanterns.png",
     "night.jpg": "Globe/ground/night.jpg",
     "plain.jpg": "toys/meander/data/plain.jpg",
     "quake-la.png": "toys/quake/data/la.png",
     "quake-site.png": "toys/quake/data/site.png",
     "quake.json": "toys/quake/data/quake.json",
+    "scenery.png": "toys/lanterns/data/scenery.png",
     "terrain.png": "Globe/terrain.png",
-    "tides.bin": "toys/bore/data/tides.bin"
+    "tides.bin": "toys/bore/data/tides.bin",
+    "washi.png": "toys/lanterns/data/washi.png"
   }
 }
