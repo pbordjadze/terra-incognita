@@ -424,6 +424,36 @@ impl Toy for Victoria {
         ))
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Flowers and Trees",
+                "Walt Disney Productions, Hollywood, 1932",
+                "Ink traced on clear cels, flat paint on their backs, laid over a painted background: the first cartoon in full Technicolor.",
+            )
+            .see("Read about it at the Walt Disney Family Museum", "https://www.waltdisney.org/flowers-and-trees-first-color-movie"),
+            Exhibit::sound(
+                "The Silly Symphonies' sound",
+                "Bert Lewis and Frank Churchill, Walt Disney Productions, 1932",
+                "A small studio orchestra catching every move, on a variable-density optical track printed beside the picture.",
+            )
+            .see("Read about the composers at the Walt Disney Family Museum", "https://www.waltdisney.org/blog/composing-walt-disneys-silly-symphonies-historian-ross-care-musical-interlude-features"),
+            Exhibit::real(
+                "The giant water lily's two nights",
+                "Seymour and Matthews, Guyana, 2006",
+                "The flower opens white and some ten degrees warmer than the air, shuts its beetles in, and opens pink the next night.",
+            )
+            .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2803590/"),
+            Exhibit::place(
+                "Museu Paraense Emílio Goeldi, Belém",
+                "At sunset, when a flower opens",
+                "The giant water lily grows in the lake of the museum's Parque Zoobotânico, among other Amazon water plants.",
+            )
+            .see("Read about it at the Museu Goeldi", "https://www.gov.br/museugoeldi/pt-br/arquivos/noticias/ha-mais-de-um-seculo-no-goeldi-a-vitoria-regia-e-uma-bela-joia-vegetal"),
+        ]
+    }
+
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "Near Manaus, a giant water lily opens at dusk, white, warm and smelling of pineapple. Beetles fly in; at dawn it closes on them.",

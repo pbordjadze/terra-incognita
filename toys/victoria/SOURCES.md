@@ -138,6 +138,7 @@ filling: the flower opening white, the flower turning pink.
 | look | https://www.waltdisney.org/flowers-and-trees-first-color-movie | *Flowers and Trees* at 90: how the black-and-white cels were washed and repainted in colour on the back | The Walt Disney Family Museum | 2026-11-30 |
 | look (2) | https://www.waltdisney.org/blog/look-closer-women-disney-ink-and-paint-department | the Ink and Paint department: India ink on cels, numbered paints from the studio's laboratory | The Walt Disney Family Museum | 2026-11-30 |
 | sound | https://www.waltdisney.org/blog/composing-walt-disneys-silly-symphonies-historian-ross-care-musical-interlude-features | the Silly Symphonies' composers, Bert Lewis and Frank Churchill | The Walt Disney Family Museum | 2026-11-30 |
+| place | https://www.gov.br/museugoeldi/pt-br/arquivos/noticias/ha-mais-de-um-seculo-no-goeldi-a-vitoria-regia-e-uma-bela-joia-vegetal | the giant water lily in the lake of the Museu Goeldi's Parque Zoobotânico, Belém: it opens white at sunset, closes at dawn turning pink, then sinks | Museu Paraense Emílio Goeldi (Brazil's federal government) | 2026-11-30 |
 
 No legitimate stream of *Flowers and Trees* was found to link (it is Disney's; re-uploads are not linked).
 
