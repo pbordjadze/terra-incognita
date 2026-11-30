@@ -29,6 +29,12 @@ pub struct Steps {
     growing: wgpu::BindGroup,
     /// The list of frozen cells (the sim's binding 8).
     pub froze: wgpu::Buffer,
+    /// The layouts of the args' group and the slot's, for the pipelines (`Pipes`).
+    pub layouts: [wgpu::BindGroupLayout; 2],
+}
+
+/// The steps' pipelines, compiled apart from the buffers (off the frame, with the rest of Frost's).
+pub struct Pipes {
     size: wgpu::ComputePipeline,
     tally: wgpu::ComputePipeline,
     grow: wgpu::ComputePipeline,
@@ -36,8 +42,41 @@ pub struct Steps {
     claim_list: wgpu::ComputePipeline,
 }
 
+impl Pipes {
+    pub fn new(
+        dev: &wgpu::Device,
+        sim: &wgpu::BindGroupLayout,
+        [layout, one_slot]: &[wgpu::BindGroupLayout; 2],
+        shader: &wgpu::ShaderModule,
+    ) -> Pipes {
+        let compute = |entry: &str, layouts: &[Option<&wgpu::BindGroupLayout>]| {
+            let pl = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(entry),
+                bind_group_layouts: layouts,
+                immediate_size: 0,
+            });
+            dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some(entry),
+                layout: Some(&pl),
+                module: shader,
+                entry_point: Some(entry),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        };
+        let (both, one) = ([Some(sim), Some(layout)], [Some(sim)]);
+        Pipes {
+            size: compute("size", &both),
+            tally: compute("tally", &both),
+            grow: compute("grow", &[Some(sim), None, Some(one_slot)]),
+            claim: compute("claim", &one),
+            claim_list: compute("claim_list", &one),
+        }
+    }
+}
+
 impl Steps {
-    pub fn new(gpu: &Gpu, sim: &wgpu::BindGroupLayout, shader: &wgpu::ShaderModule) -> Steps {
+    pub fn new(gpu: &Gpu) -> Steps {
         let dev = &gpu.device;
         let buffer = |label, size, usage| {
             gpu.buffer(&wgpu::BufferDescriptor {
@@ -107,28 +146,8 @@ impl Steps {
                 }),
             }],
         });
-        let compute = |entry: &str, layouts: &[Option<&wgpu::BindGroupLayout>]| {
-            let pl = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(entry),
-                bind_group_layouts: layouts,
-                immediate_size: 0,
-            });
-            dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&pl),
-                module: shader,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
-        };
-        let (both, one) = ([Some(sim), Some(&layout)], [Some(sim)]);
         Steps {
-            size: compute("size", &both),
-            tally: compute("tally", &both),
-            grow: compute("grow", &[Some(sim), None, Some(&one_slot)]),
-            claim: compute("claim", &one),
-            claim_list: compute("claim_list", &one),
+            layouts: [layout, one_slot],
             args,
             bind,
             growing,
@@ -139,6 +158,7 @@ impl Steps {
     /// `n` steps from the grids bound as `binds[parity]`, in a pass of their own; gives the parity after.
     pub fn run(
         &self,
+        pipes: &Pipes,
         enc: &mut wgpu::CommandEncoder,
         binds: &[wgpu::BindGroup; 2],
         mut parity: usize,
@@ -147,20 +167,20 @@ impl Steps {
         let mut cp = enc.begin_compute_pass(&Default::default());
         cp.set_bind_group(1, &self.bind, &[]);
         cp.set_bind_group(0, &binds[parity], &[]);
-        cp.set_pipeline(&self.size);
+        cp.set_pipeline(&pipes.size);
         cp.dispatch_workgroups(1, 1, 1);
         for _ in 0..n {
             cp.set_bind_group(0, &binds[parity], &[]);
-            cp.set_pipeline(&self.grow);
+            cp.set_pipeline(&pipes.grow);
             for k in 0..SLOTS as u32 {
                 cp.set_bind_group(2, &self.growing, &[k * 256]);
                 cp.dispatch_workgroups_indirect(&self.args, 48 + 16 * k as u64);
             }
-            cp.set_pipeline(&self.tally);
+            cp.set_pipeline(&pipes.tally);
             cp.dispatch_workgroups(1, 1, 1);
-            cp.set_pipeline(&self.claim_list);
+            cp.set_pipeline(&pipes.claim_list);
             cp.dispatch_workgroups_indirect(&self.args, 16);
-            cp.set_pipeline(&self.claim);
+            cp.set_pipeline(&pipes.claim);
             cp.dispatch_workgroups_indirect(&self.args, 32);
             parity = 1 - parity;
         }
