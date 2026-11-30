@@ -656,7 +656,12 @@ impl Toy for Terra {
     }
 
     fn take_visits(&mut self) -> Vec<toy_kit::chrome::Visit> {
-        self.tally.take()
+        let v = self.tally.take();
+        // (a passage the Simulator's check plays is no reader's: nothing of it is sent)
+        if std::env::var_os("TERRA_PASSAGE").is_some() {
+            return Vec::new();
+        }
+        v
     }
 
     fn paused(&mut self) {

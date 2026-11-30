@@ -60,10 +60,11 @@ struct Visit: Codable {
             Task { @MainActor in
                 sending = false
                 // sent, or refused as it is (a 4xx: sending it again won't help)
-                if (200..<500).contains(code) && code != 429 {
-                    waiting.removeFirst(min(max(batch - trimmed, 0), waiting.count))
-                }
+                let done = (200..<500).contains(code) && code != 429
+                if done { waiting.removeFirst(min(max(batch - trimmed, 0), waiting.count)) }
                 endBackground()
+                // (visits that ended while this one was out go now; after a failure, with the next visit)
+                if done && !waiting.isEmpty { flush() }
             }
         }.resume()
     }

@@ -87,7 +87,7 @@
 <div id="caption" class="glass" role="status" aria-live="polite"></div>
 <div id="card" class="glass" role="dialog"></div>
 <div id="label"></div>
-<button id="react" class="glass" aria-label="Your reaction" aria-haspopup="menu" aria-expanded="false">♡</button>
+<button id="react" hidden class="glass" aria-label="Your reaction" aria-haspopup="menu" aria-expanded="false">♡</button>
 <div id="reacts" class="glass" role="menu" aria-label="Your reaction"></div>
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
@@ -382,7 +382,8 @@ function showReaction(r) {
   const key = JSON.stringify([r, at]);
   if (key === reactKey) return;
   reactKey = key; reaction = r;
-  if (!r || !at) { b.classList.remove('on'); closeReacts(); return; }
+  if (!r || !at) { b.classList.remove('on'); b.hidden = true; closeReacts(); return; }
+  b.hidden = false;
   b.style.left = (at[0] - 52) + 'px'; b.style.top = at[1] + 'px';
   b.textContent = GLYPH(r);
   b.setAttribute('aria-description', [r.feel === 'love' ? 'Loved' : r.feel === 'meh' ? 'Meh' : '', r.laggy ? 'Laggy' : ''].filter(Boolean).join(', '));

@@ -20,6 +20,9 @@ const WAITING: usize = 64;
 const DAYS: usize = 60;
 /// A time in a toy longer than this counts as this much (a phone left on a table).
 const LONGEST: f64 = 30.0 * 60.0;
+/// A time in a toy shorter than this is no visit (a toy opened by mistake, or a glance back from a
+/// notification): counted in the tally, not sent.
+const SHORTEST: f64 = 2.0;
 /// The most a gap between two frames counts (the clock's, not the frame's dt, which the kit holds to a tenth of a
 /// second: a toy at 5 frames a second would count half its time, and the laggy toys would weigh least).
 const GAP: f64 = 5.0;
@@ -88,6 +91,9 @@ impl Tallies {
         let s = s.min(LONGEST);
         let t = self.toys.entry(toy.clone()).or_default();
         t.seconds += s;
+        if s < SHORTEST {
+            return;
+        }
         let visit = Visit {
             toy,
             seconds: s.round() as u32,
@@ -167,12 +173,11 @@ mod tests {
     #[test]
     fn a_return_is_an_opening_on_a_later_day() {
         let mut t = Tallies::default();
-        t.open("bats", 100, 0.0);
-        t.end();
-        t.open("bats", 100, 0.0);
-        t.end();
-        t.open("bats", 101, 0.0);
-        t.end();
+        for day in [100, 100, 101] {
+            t.open("bats", day, 0.0);
+            t.step(3.0);
+            t.end();
+        }
         let v = t.take();
         assert_eq!(
             v.iter().map(|v| v.returning).collect::<Vec<_>>(),
@@ -180,6 +185,16 @@ mod tests {
         );
         assert_eq!(t.toys["bats"].days, [100, 101]);
         assert_eq!(t.toys["bats"].opens, 3);
+    }
+
+    #[test]
+    fn a_glance_is_no_visit() {
+        let mut t = Tallies::default();
+        t.open("bats", 1, 0.0);
+        t.step(1.0);
+        t.end();
+        assert!(t.take().is_empty());
+        assert_eq!(t.toys["bats"].opens, 1);
     }
 
     #[test]

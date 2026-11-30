@@ -37,6 +37,9 @@ export default {
     const head = cors(request);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: head });
     if (request.method !== 'POST' || url.pathname !== '/v1/visit') return new Response('', { status: 404, headers: head });
+    // a browser elsewhere (a local build, a check) is refused before anything is kept; the apps send no Origin
+    const origin = request.headers.get('origin');
+    if (origin && !ORIGINS.has(origin)) return new Response('', { status: 403 });
     const ip = request.headers.get('cf-connecting-ip') || 'none';
     const { success } = await env.LIMIT.limit({ key: ip });
     if (!success) return new Response('', { status: 429, headers: head });

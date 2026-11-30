@@ -8,7 +8,7 @@
      for Analytics. The App Store's privacy label says the same (tools/visits/README.md). The required-reason APIs it may call: the shell's clock
      (CACurrentMediaTime, which is mach_absolute_time) to time frames and the info card, and the file
      timestamps Rust's std::fs and Foundation read on files inside the app's own container (its save, its
-     log, the song a reader opened in Screw). Nothing leaves the device. -->
+     log, the song a reader opened in Screw). -->
 <plist version="1.0">
 <dict>
   <key>NSPrivacyTracking</key><false/>
