@@ -226,15 +226,15 @@ impl Print {
         self.size
     }
 
-    /// Makes drawing `u.a[2]` into the film frame: the photograph and its dyes.
-    pub fn make(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, u: &PrintU) {
+    /// Makes drawing number `drawing` (its uniform `u`) into the film frame: the photograph and its dyes.
+    pub fn make(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, u: &PrintU, drawing: i64) {
         gpu.queue
             .write_buffer(&self.print_u, 0, bytemuck::bytes_of(u));
         let mut pass = pass(enc, &self.frame, "moonbow print");
         pass.set_pipeline(&self.print_pipe);
         pass.set_bind_group(0, &self.print_bind, &[]);
         pass.draw(0..3, 0..1);
-        self.drawn = Some(u.a[2] as i64);
+        self.drawn = Some(drawing);
     }
 
     /// Projects the film frame onto the screen.

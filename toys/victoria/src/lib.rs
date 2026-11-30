@@ -242,7 +242,7 @@ impl Toy for Victoria {
         // a slice, once their pipelines (compiled on a thread of their own from the start) are ready
         if self.ahead < AHEAD_S {
             let mut n = 0;
-            while self.ahead < AHEAD_S && n < 10 {
+            while self.ahead < AHEAD_S && n < 5 {
                 self.step(1.0 / 30.0);
                 self.ahead += 1.0 / 30.0;
                 n += 1;
@@ -355,7 +355,7 @@ impl Toy for Victoria {
             .and_then(|v| v.get("clock").and_then(|c| c.as_f64()))
             .filter(|c| c.is_finite());
         if let Some(c) = clock {
-            self.life.clock = (c as f32).rem_euclid(DAY);
+            self.life.clock = c.rem_euclid(DAY as f64) as f32;
         }
     }
 

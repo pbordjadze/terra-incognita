@@ -218,7 +218,7 @@ impl Toy for Moonbow {
         if self.print.get().drawn != Some(drawing) {
             let size = self.print.get().size();
             let u = self.uniform(size, drawing, ctx.reduce_motion);
-            self.print.get().make(&ctx.gpu, &mut enc, &u);
+            self.print.get().make(&ctx.gpu, &mut enc, &u, drawing);
         }
         self.print.get().project(
             &ctx.gpu,
