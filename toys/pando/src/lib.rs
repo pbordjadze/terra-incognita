@@ -535,8 +535,9 @@ impl Toy for Pando {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.backdrop
             .render(&ctx.gpu, &mut enc, target, sz, &params);
-        self.ears.lines.set(self.painter.shapes_over.len() as f32);
         plotter::ink(&mut self.painter, size, ppp);
+        // the lines the plotter draws: the faint dropped, the paper and outlines added
+        self.ears.lines.set(self.painter.shapes_over.len() as f32);
         self.painter.render(&ctx.gpu, &mut enc, target, sz, None);
         ctx.gpu.queue.submit([enc.finish()]);
     }

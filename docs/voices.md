@@ -68,4 +68,4 @@ sample-and-hold of uniform noise).
 | The Quake | Rutt/Etra Scan Processor (1973) | the Vasulkas' sound from the same signals as the image | the lines' deflecting voltage as a VCO's pitch, energy-gated static, the raster's buzz; a held tear a climbing pulse, on `voice::analog` |
 | Bats | Alexeieff and Parker, Night on Bald Mountain (1933) | an HMV record: the LSO under Coates, Rimsky-Korsakov's Mussorgsky | a synthesised orchestra (strings the column, brass the dive, winds the swerves) through a 78 rpm disc's band, wow and crackle |
 | Huddle | Konstantinov's team, Kitty (1968) | none (wordless; one "Meow") | Moscow's ANS by period and place (an invention): the huddle read as a plate under a sweeping line, 72 steps an octave |
-| Pando | Csuri and Shaffer, Hummingbird (1967) | silent (catalogues, unverified) | near silence: only the plotter, its camera advancing a frame and its pen scratching each line, as often as the wind moves the grove |
+| Pando | Csuri and Shaffer, Hummingbird (1967) | silent (catalogues, unverified) | near silence: only the plotter, its camera advancing a frame and its pen scratching each line, as often as the wind gusts |

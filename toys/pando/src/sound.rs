@@ -1,8 +1,8 @@
 //! Pando's sound, in its style's voice: Csuri and Shaffer's Hummingbird (1967) is catalogued as silent
 //! (SOURCES.md), so the long way is near silence, and the only sound the machine that made its frames: a
 //! microfilm plotter drawing each picture line by line with its one pen, then its camera advancing the
-//! film to the next frame. Here a new drawing is made as often as the wind moves the grove (none in a calm,
-//! many in a gust); each begins with the camera's advance, a clunk of the claw and the film, and then the
+//! film to the next frame. Here a new drawing is made as often as the wind gusts over its mean (none in
+//! the steady breeze, many in a gust); each begins with the camera's advance, a clunk of the claw and the film, and then the
 //! pen scratches out its lines one after another, as many as the drawing has, short and dry. A finger put
 //! down starts a drawing at once; a dive to the next scale winds the film on with the motor's whirr.
 
@@ -22,9 +22,14 @@ pub struct Ears {
     pub dives: Ear,
 }
 
-/// Drawings a second: a few in a light air, up to a dozen in a gust (the wind's speed for the most, m/s).
-const DRAWINGS: (f32, f32) = (0.0, 12.0);
+/// Drawings a second: none at the grove's mean wind, up to a dozen in a gust of `GUST` m/s; fewer than
+/// `FEWEST` a second is none.
+const DRAWINGS: f32 = 12.0;
 const GUST: f32 = 9.0;
+const FEWEST: f32 = 0.3;
+/// The pen's gaps: before a drawing's first stroke, and between strokes (on average), seconds.
+const LEAD_S: f32 = 0.02;
+const GAP_S: f32 = 0.009;
 /// The most strokes heard in one drawing.
 const STROKES: u32 = 14;
 
@@ -37,7 +42,7 @@ pub struct Sound {
     clunk: f32,
     clunk_phase: f32,
     /// The pen: strokes left in this drawing, samples left of this stroke and of the gap after it, its
-    /// pitch, its level.
+    /// pitch, and how long a stroke lasts (seconds).
     strokes: u32,
     stroke_left: f32,
     gap_left: f32,
@@ -88,11 +93,17 @@ impl Sound {
         self.drawn = self.drawn.wrapping_add(1);
         self.clunk = 1.0;
         self.clunk_phase = 0.0;
-        self.strokes = ((self.lines / 25.0).ceil() as u32).clamp(2, STROKES);
-        // the strokes share the drawing's time with the gaps between them
-        let each = (secs * 0.8 / self.strokes as f32).clamp(0.008, 0.06);
-        self.stroke_left = 0.0;
-        self.gap_left = 0.02 * sr;
+        // the strokes and the gaps between them fit in the drawing's time, so the next drawing never cuts
+        // this one short: as many strokes as the drawing has lines, as far as the time allows
+        let room = (secs * 0.8 - LEAD_S).max(0.0);
+        let fit = (room / (0.008 + GAP_S)).floor() as u32;
+        let want = ((self.lines / 25.0).ceil() as u32).clamp(2, STROKES);
+        self.strokes = want.min(fit.max(1));
+        let each = (room / self.strokes as f32 - GAP_S).clamp(0.008, 0.06);
+        // a stroke still being drawn is finished, then the new drawing's first waits its lead
+        if self.stroke_left <= 0.0 {
+            self.gap_left = LEAD_S * sr;
+        }
         self.pen = each;
     }
 }
@@ -103,8 +114,9 @@ impl Synth for Sound {
         let e = self.ears.clone();
         let wind = clean(e.wind.get()).max(0.0);
         self.lines = clean(e.lines.get()).max(0.0);
-        let gust = (wind / GUST).min(1.0);
-        let per_s = DRAWINGS.0 + (DRAWINGS.1 - DRAWINGS.0) * gust;
+        // the grove's steady breeze draws nothing; only what gusts over it
+        let gust = ((wind - crate::wind::MEAN) / (GUST - crate::wind::MEAN)).clamp(0.0, 1.0);
+        let per_s = DRAWINGS * gust;
         if e.downs.take() >= 1.0 {
             self.drawing(0.25, sr);
             self.next = 0.25;
@@ -118,7 +130,9 @@ impl Synth for Sound {
         let whirr_k = (-1.0 / (0.35 * sr)).exp();
         for f in 0..frames {
             // a new drawing as often as the wind moves the grove
-            if per_s > 0.3 {
+            if per_s > FEWEST {
+                // a rising wind does not wait out the calmer wind's longer interval
+                self.next = self.next.min(1.0 / per_s);
                 self.next -= dt;
                 if self.next <= 0.0 {
                     let secs = 1.0 / per_s;
@@ -156,7 +170,7 @@ impl Synth for Sound {
                 if self.gap_left <= 0.0 && self.strokes > 0 {
                     self.strokes -= 1;
                     self.stroke_left = self.pen * (0.5 + (self.noise.white() * 0.5 + 0.5)) * sr;
-                    // a longer stroke drawn faster sounds higher
+                    // each stroke at its own speed: a faster pen scratches higher
                     self.stroke_hz = 1800.0 + 2600.0 * (self.noise.white() * 0.5 + 0.5);
                 }
             }
@@ -212,7 +226,7 @@ mod tests {
     fn a_gust_draws_more_often() {
         let count = |wind: f32| {
             let ears = Arc::new(Ears::default());
-            ears.wind.set(wind);
+            ears.wind.set(crate::wind::MEAN + wind);
             let mut s = Sound::new(ears.clone());
             let mut buf = vec![0.0f32; 2 * 480];
             for _ in 0..200 {
