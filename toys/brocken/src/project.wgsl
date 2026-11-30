@@ -149,7 +149,7 @@ fn beam(px: vec2<f32>, c: vec2<f32>, r: f32) -> f32 {
   let blod = clamp(log2(max(u.spectre2.x, 1.0) * 512.0 / max(unit, 1.0)), 0.0, 2.5);
   // depths through the cloud, each a little softer than the last (the shadow's tunnel); each pixel
   // takes its own depths, a little shuffled, so the layers run together as the smoke's grain
-  let jit = fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715))));
+  let jit = fract(hash2(floor(px)) * 0.6 + noise2(px / (4.0 * pt) + vec2<f32>(t * 0.4, 0.0)) * 0.7);
   let q_near = vec2<f32>((pw.x - u.spectre.x) / unit, EYE_Y - (pw.y - u.spectre.y) / unit);
   let layers = select(0, 7, catch_light > 0.004 && abs(q_near.x) < 1.15 && q_near.y > -0.15 && q_near.y < 2.0);
   for (var k = 0; k < layers; k++) {
@@ -178,7 +178,7 @@ fn beam(px: vec2<f32>, c: vec2<f32>, r: f32) -> f32 {
 
   col += mist * smoke_col * catch_light * (1.0 - rock.a);
   // the walker stands in front of everything; the lever slide's black hides what is behind its figure
-  col = col * (1.0 - w.a * 0.92) + w.rgb * u.tint.rgb * u.tint.w * u.lamps.y;
+  col = col * (1.0 - w.a * 0.92) + w.rgb * u.tint.rgb * u.tint.w * u.lamps.y * 0.85;
 
   // the percale's weave, and its glow where light is strong
   let weave = 1.0 + 0.035 * sin(px.x * 2.1 / pt) * sin(px.y * 2.1 / pt);

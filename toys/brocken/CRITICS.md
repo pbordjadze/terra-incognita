@@ -21,3 +21,21 @@ are tighter and the outer ones fainter; its lantern a quarter dimmer. The walker
 glazed darker and in shade toward the hem. Declined: blacking the whole landscape. The dusk band, the
 Harz's tops and the cloud sea are the place; they stay, as a painted strip in the black. The rule now
 reads "The smaller the droplets, the wider the rings." · Conductor: continue
+
+## Round 2 · 2026-11-30 08:35 ET · build faee648c · critic: fresh headless, evidence only
+First: the giant growing out of a small smudge in amber mist, "beautiful at once"; tap and both fling
+their arms, "funny, and the hook"; the glory now tight, fading outward (round 1's fogbow fixed); the ridge
+and dusk strip read as one painted slide in black; one mark, nothing pinned | Weakest: the walker, a vector
+mannequin (tube arms, flat fills), the crispest, most saturated thing and the one under the finger (round
+1's point came back); while walking the giant can float with its legs ending in mid-cloud, like a ghost
+following him | Change: paint the walker in the same hand and light as the rocks | Couldn't judge: sound,
+feel, frame rate, the lens lag at speed, the sheet as drawn, and whether the shadow's edge is a halftone
+screen | Budget: one mark, three gestures, three switches; "mist" and "low sun" both end with the giant gone;
+"droplets all one size" is the one to cut | Ship: no, but close: the giant and glory are worth showing
+Maker's answer: taken. The walker is redrawn freehand (rounded shoulders, flared skirts with a dipping hem,
+wobbling brush edges), glazed darker and modelled from the upper left, gloved, his collar, hair and
+breeches in shade, and lit a little less than the scene. The shadow's edge was a regular dither (it did
+read as halftone): now a ragged smoke grain. The cloud's near edge varies less (2.6–6.6 m), so the giant
+stays big enough to stand on the ridge. Declined: cutting a switch. "Mist" drains the cloud and "low sun"
+lifts the sun; each answers a different "why", and the droplets switch is the glory's only rule. · Conductor:
+continue

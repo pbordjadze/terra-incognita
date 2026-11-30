@@ -329,14 +329,20 @@ fn body(u: f32, v: f32) -> [f32; 4] {
     let (x, y) = (u * 256.0, v * 512.0);
     let mut p = Plate::clear();
     p.black(1.0);
-    // the coat: shoulders to the hem, flaring, a vent up the back
-    let half = if q[1] > 0.55 {
-        0.06 + 0.07 * smooth(0.86, 0.74, q[1]) - 0.012 * smooth(0.7, 0.58, q[1])
-    } else {
-        0.105 + 0.05 * smooth(0.55, 0.24, q[1])
-    };
-    let coat =
-        inside(q[0].abs() - half, 0.006) * inside(0.245 - q[1], 0.006) * inside(q[1] - 0.86, 0.01);
+    // the coat, drawn freehand: rounded shoulders, skirts flaring to a hem that dips behind, the
+    // brush's edge never quite straight
+    let wob = (noise(x * 0.09, y * 0.05, 44) - 0.5) * 0.008;
+    let drop = ((0.8 - q[1]) / 0.55).clamp(0.0, 1.0);
+    let half = 0.072 + 0.06 * drop * drop.sqrt();
+    let hem = 0.24 + 0.022 * (q[0] / half.max(1e-3)).powi(2);
+    let skirts = inside(q[0].abs() - half + wob, 0.006)
+        * inside(hem - q[1] + wob, 0.006)
+        * inside(q[1] - 0.8, 0.01);
+    let shoulders = inside(
+        capsule(q, [-0.052, 0.778], [0.052, 0.778], 0.036) + wob,
+        0.006,
+    );
+    let coat = skirts.max(shoulders);
     let hat_brim = inside(blob(q, [0.0, 0.925], [0.088, 0.016]), 0.005);
     let hat_crown = inside(rbox(q, [0.0, 0.962], [0.052, 0.038], 0.02), 0.005);
     let head = inside(blob(q, [0.0, 0.885], [0.047, 0.052]), 0.005);
@@ -358,16 +364,19 @@ fn body(u: f32, v: f32) -> [f32; 4] {
     let fold = (((q[0] * 70.0 + q[1] * 6.0).sin() * 0.5 + 0.5).powi(6)) * smooth(0.55, 0.3, q[1]);
     let vent = smooth(0.006, 0.0, q[0].abs()) * smooth(0.45, 0.4, q[1]);
     // the low sun behind the onlooker lights his back best at the shoulders; the skirts fall into shade
-    let shade = smooth(0.78, 0.25, q[1]);
+    let shade = smooth(0.78, 0.25, q[1]) + smooth(-0.6, 0.9, q[0] / half.max(1e-3)) * 0.6;
     let coat_t = 0.8 + edge * 2.0 + fold * 1.2 + vent * 2.0 + streak + shade * 0.9;
     g.glaze(VERDIGRIS, coat_t * coat * 0.8);
     g.glaze(BISTRE, (1.3 + edge + shade * 0.5) * coat);
     g.glaze(INDIGO, (0.45 + edge * 0.7 + shade * 0.4) * coat);
     // a lighter collar turned up, the hair and its queue tied with a dark ribbon, the hat
-    g.glaze(VERDIGRIS, collar * 0.4).glaze(BISTRE, collar * 0.4);
+    g.glaze(VERDIGRIS, collar * 1.2)
+        .glaze(BISTRE, collar * 1.4)
+        .glaze(INDIGO, collar * 0.4);
     let hair = head.max(queue) * (1.0 - hat_brim);
-    g.glaze(BISTRE, hair * (1.6 + streak))
-        .glaze(SIENNA, hair * 0.6);
+    g.glaze(BISTRE, hair * (2.4 + streak))
+        .glaze(SIENNA, hair * 0.4)
+        .glaze(INDIGO, hair * 0.4);
     let hat = hat_brim.max(hat_crown);
     let band = inside((q[1] - 0.935).abs() - 0.006, 0.003) * hat_crown;
     g.glaze(INDIGO, hat * (2.8 + streak))
@@ -394,16 +403,17 @@ fn arm(u: f32, v: f32) -> [f32; 4] {
         ARM_Y[0] + (ARM_Y[1] - ARM_Y[0]) * v,
     ];
     let (x, y) = (u * 256.0, v * 512.0);
+    let wob = (noise(x * 0.1, y * 0.06, 45) - 0.5) * 0.007;
     let sleeve = inside(
         capsule(
             q,
             [0.0, -0.01],
             [0.006, -0.33],
             0.036 - 0.008 * smooth(0.0, -0.33, q[1]),
-        ),
+        ) + wob,
         0.004,
     );
-    let hand = inside(blob(q, [0.008, -0.365], [0.022, 0.03]), 0.004);
+    let hand = inside(blob(q, [0.008, -0.36], [0.018, 0.026]), 0.004);
     let staff = if right {
         inside(capsule(q, [0.018, -0.25], [0.03, -0.86], 0.0085), 0.003)
     } else {
@@ -422,8 +432,9 @@ fn arm(u: f32, v: f32) -> [f32; 4] {
     g.glaze(INDIGO, sleeve * (0.35 + edge * 0.6));
     let cuff = inside((q[1] + 0.325).abs() - 0.012, 0.004) * sleeve;
     g.glaze(BISTRE, cuff * 0.8);
-    g.glaze(SIENNA, hand * (1.0 - sleeve) * 0.9)
-        .glaze(MADDER, hand * (1.0 - sleeve) * 0.25);
+    // gloved: dark leather
+    g.glaze(BISTRE, hand * (1.0 - sleeve) * 1.8)
+        .glaze(SIENNA, hand * (1.0 - sleeve) * 0.5);
     let wood = staff * (1.0 - hand) * (1.0 - sleeve);
     g.glaze(BISTRE, wood * (1.6 + streak))
         .glaze(SIENNA, wood * 0.8);
@@ -462,7 +473,8 @@ fn leg(u: f32, v: f32) -> [f32; 4] {
     let streak = bristles(x, y, 1.57, 1.4, 47) * 0.3;
     g.glaze(GAMBOGE, thigh * 0.6)
         .glaze(SIENNA, thigh * (0.6 + streak))
-        .glaze(BISTRE, thigh * (0.9 + streak));
+        .glaze(BISTRE, thigh * (1.2 + streak))
+        .glaze(INDIGO, thigh * 0.4);
     g.glaze(BISTRE, b * (2.4 + streak)).glaze(INDIGO, b * 0.8);
     g.mass(a);
     for c in 0..3 {

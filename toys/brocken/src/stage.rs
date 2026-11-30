@@ -112,7 +112,7 @@ impl Bank {
 /// How near the cloud's edge comes below the ridge at `x` metres along it: a crag where it laps close,
 /// gentler slopes where it lies far off.
 pub fn cloud_near_m(x: f32) -> f32 {
-    (4.6 + 2.2 * (x * 0.42 - 1.2).sin() + 1.0 * (x * 1.13 + 2.0).sin()).max(2.4)
+    (4.4 + 1.5 * (x * 0.42 - 1.2).sin() + 0.7 * (x * 1.13 + 2.0).sin()).max(2.6)
 }
 
 /// The top of the rocks under the walker's feet at `x` m (screen fraction of the height).
