@@ -58,7 +58,7 @@ fn crystals(world: vec2<f32>, t: f32) -> f32 {
   let d = length(fract(g) - sp) * s;
   let r = 0.03 + 0.03 * hash2(c + 9.9);
   let tw = 0.5 + 0.5 * sin(t * (6.0 + 9.0 * hash2(c + 5.5)) + hash2(c) * 30.0);
-  return step(0.86, hash2(c + 2.2)) * exp(-d * d / (r * r)) * tw;
+  return step(0.96, hash2(c + 2.2)) * exp(-d * d / (r * r)) * tw;
 }
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {

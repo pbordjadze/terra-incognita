@@ -117,10 +117,11 @@ impl Skin {
                 let (px, py) = (gx as f32 * CELL - head[0], gy as f32 * CELL - head[1]);
                 let u = ((px * dx + py * dy) / len2).clamp(0.0, 1.0);
                 let (ex, ey) = (px - u * dx, py - u * dy);
-                let w = r * (1.0 - 0.8 * u) * (0.6 + 0.4 * (u * 8.0).min(1.0));
+                // a blunt head, the body tapering to a thin tail, which barely presses
+                let w = r * (1.15 - 0.95 * u.sqrt());
                 let k = (-(ex * ex + ey * ey) / (w * w)).exp();
                 let i = gy * self.gw + gx;
-                self.push[i] = self.push[i].max(depth * k * (1.0 - 0.5 * u));
+                self.push[i] = self.push[i].max(depth * k * (1.0 - 0.85 * u * u.sqrt()));
             }
         }
     }

@@ -104,7 +104,7 @@ impl Bay {
             rng: Rng(seed | 1),
             scratch: vec![0.0; n],
         };
-        for _ in 0..6 {
+        for _ in 0..4 {
             let f = b.new_fish(true);
             b.fish.push(f);
         }

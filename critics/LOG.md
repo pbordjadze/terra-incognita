@@ -128,3 +128,15 @@ Maker's answer: taken: the ground's share of the swing drawn whole, the delay up
 ## The Quake · Round 3 · 2026-11-28 ET · build review fixes · critic fresh
 First: beautiful at once, the coast reads; then still a pond ripple, but one patch in the north rings on alone after the rest is still | Weakest: the outer wavefront stays a circle; soft ground shows as longer ringing and extra strands, not a dented front | Change: deform the front where the ground is soft | Couldn't judge: the sheet, sound by ear, the marker on a phone | Ship: no
 Maker's answer: partly: the alert's glow halved and shortened (it read as a panel). Not taken: bending the leading front, which would be untrue: the first arrivals come up through the crust, round; what soft ground does is slow, swell and prolong the shaking behind the front, which the toy draws. · Conductor: done (3 rounds); the rest goes to the owner's look
+
+## Mosquito Bay on the Lumigraph · Round 1 · 2026-11-29 ET · build first · critic fresh
+First: a banded hook-spiral on black, beautiful at once; neon gel ribbons | Weakest: ridges lit evenly all round with a halo, no shadows (the rain the exception); jagged seams; moon-up a flat grey bug | Change: make the light rake, drop the halo | Ship: no | Lumigraph or filter: halfway
+Maker's answer: taken: each slit lights only faces turned to it, strongest near its edge; the low glow under every bump gone; the house lights show the rubber's relief · Conductor: continue
+
+## Mosquito Bay on the Lumigraph · Round 2 · 2026-11-29 ET · build round 1 fixes · critic fresh
+First: an object now, contour bands on a ridge; moon-up believable | Weakest: fish wakes long vertical strokes that read as letters; a stair-step seam in the spiral | Change: fish as fish | Ship: no | Lumigraph or filter: mostly Lumigraph
+Maker's answer: taken: the fish are bodies pressed under the skin (as the players pushed a drumstick or a block), their wakes in the bay fainter; shadows softened across rows · Conductor: continue
+
+## Mosquito Bay on the Lumigraph · Round 3 · 2026-11-29 ET · build round 2 fixes · critic fresh
+First: the swirl the best yet, light on the faces toward each slit, bumps shadowing; the moon a success | Weakest: fish symmetric almonds that read as eyes, too many; the crystals' glitter filter-like | Change: blunt-headed tapering fish, fewer | Ship: no | Lumigraph or filter: Lumigraph in strokes and moon
+Maker's answer: taken: a blunt head tapering to a tail that barely presses; four fish, not six; the crystals sparser · Conductor: done, three rounds (the cap); checked by eye after the fixes; whether the fish read as swimming, and the bay without its shore, go to the owner's look
