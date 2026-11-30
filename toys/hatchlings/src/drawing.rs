@@ -49,6 +49,8 @@ pub fn paint(pen: &mut Pen, view: &View, w: &World, order: &mut Vec<(f32, usize)
     scene::bores(pen, cam, w.surf, w.t);
     figures::sand(pen, cam, &view.rows, w.surf, w.t, &w.light);
     land::paint(pen, cam, &w.land);
+    // the figures keep their shapes through a turn; only the ground and sky are dragged by it
+    let smear = std::mem::replace(&mut pen.smear, 0.0);
     figures::lights(pen, cam, &w.light);
     figures::nests(pen, cam, w.hy);
     figures::tracks(pen, cam, w.hy);
@@ -56,4 +58,5 @@ pub fn paint(pen: &mut Pen, view: &View, w: &World, order: &mut Vec<(f32, usize)
     figures::hatchlings(pen, cam, w.hy, &w.beach.lamps, order);
     figures::glare(pen, cam, w.light.windows);
     figures::creepers(pen, cam, w.land.dune > 0.5);
+    pen.smear = smear;
 }

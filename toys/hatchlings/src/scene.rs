@@ -192,11 +192,13 @@ pub fn sky(pen: &mut Pen, cam: &Camera, moon: Option<([f32; 2], f32)>) {
             400.0 + r as f32,
         );
         let len = cam.w * (0.32 + 0.1 * hash(r as f32, 3.0));
-        let n = (cam.w / (len * 0.62)).ceil() as i32 + 1;
+        let n = (cam.w / (len * 0.62)).ceil() as i32 + 2;
+        // each row's strokes start at their own place, so no join lines up with the row's above
+        let shift = hash(r as f32, 9.0);
         for i in 0..n {
             let key = r as f32 * 31.0 + i as f32;
-            let x =
-                (i as f32 - 0.3 + 0.25 * hash(key, 1.0)) * len * 0.62 + pen.j(key, 1.0) * 6.0 * p;
+            let x = (i as f32 - 0.3 - shift + 0.25 * hash(key, 1.0)) * len * 0.62
+                + pen.j(key, 1.0) * 6.0 * p;
             let yy = y + pen.j(key, 2.0) * 3.0 * p;
             let bend = pen.j(key, 3.0) * 5.0 * p;
             let tint = 0.9 + 0.2 * hash(key, 5.0);

@@ -21,6 +21,7 @@ pub mod hatch;
 pub mod land;
 pub mod scene;
 pub mod sound;
+pub mod village;
 
 use beach::{
     Beach, Camera, Lamp, Rng, Surf, RULES, SWAY, SWAY_S, TORCH_BRIGHT, WINDOW_BRIGHT, WINDOW_EVERY,
@@ -91,7 +92,7 @@ impl Hatchlings {
     fn place_nest(&mut self) {
         let last = self.hy.nests.last().map(|n| n.at[0]);
         for _ in 0..8 {
-            let y = 0.85 + 0.35 * self.rng.f();
+            let y = 0.72 + 0.3 * self.rng.f();
             let cam = &self.sea.cam;
             let half = cam.w * 0.5 / cam.f * y * 0.8;
             let x = cam.x + half * (self.rng.s() * 0.75 + 0.15);
@@ -329,14 +330,14 @@ impl Toy for Hatchlings {
             taps: Vec::with_capacity(8),
         };
         // one nest's first hatchlings already at the water when it opens, and a second boiling up
-        toy.hy.nest([0.25, 1.15]);
+        toy.hy.nest([0.25, 1.0]);
         let dt = 1.0 / 30.0;
         let mut t = -AHEAD;
         let mut second = false;
         while t < 0.0 {
             if !second && t >= SECOND_NEST {
                 second = true;
-                toy.hy.nest([-0.2, 0.9]);
+                toy.hy.nest([-0.2, 0.78]);
             }
             toy.t = t;
             toy.step(dt as f32);

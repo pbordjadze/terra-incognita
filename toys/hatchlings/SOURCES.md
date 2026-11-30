@@ -117,7 +117,8 @@ la Suisse Romande, conducted by Philippe Béran, with soloist Louis Schwizgebel-
 
 - **The piano** (`sound.rs`, struck strings of a few stretched partials with the felt's thump): each hatchling
   that reaches the water plays the next note of a sixteen-note pentatonic cycle in D, held to an eighth-note
-  beat (112 a minute), so a rush is a phrase. Paint by Moonlight's note per fill, on Schwizgebel's
+  beat (112 a minute), in phrases of four with a breath between, at most three waiting (the rest of a rush
+  arrive unsung), so a rush is a tune you can follow. Paint by Moonlight's note per fill, on Schwizgebel's
   instrument. A finger's touch answers at once with a low D.
 - **The quartet**: viola and cello hold an open fifth (D2, A2) under the night, bows swelling; a held torch
   adds the violin's high harmonic, trembling near the bridge, for as long as the light is on; the village's

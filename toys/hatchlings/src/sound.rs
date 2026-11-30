@@ -161,8 +161,9 @@ impl Voice {
         let Ok(mut s) = self.shared.try_lock() else {
             return;
         };
+        // a rush is a phrase, not a wash: a few waiting at most, the rest arrive unsung
         for p in s.notes.drain(..) {
-            if self.waiting.len() < 8 {
+            if self.waiting.len() < 3 {
                 self.waiting.push(p);
             }
         }
@@ -231,6 +232,10 @@ impl Voice {
         self.step += 1;
         let amp = 0.55 + 0.1 * self.noise();
         self.strike(pentatonic(ROOT, deg), amp, pan * 0.6);
+        // each four notes a breath: a beat's rest, two at the phrase's end
+        if self.step.is_multiple_of(4) {
+            self.next_beat += if self.step.is_multiple_of(8) { 2.0 } else { 1.0 } * BEAT;
+        }
     }
 
     fn piano(&mut self, rate: f32) -> (f32, f32) {
