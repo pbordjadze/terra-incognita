@@ -49,6 +49,8 @@ pub struct Lanterns {
     show: Option<Show>,
     plates: Option<Plates>,
     unpacked: Box_,
+    /// a plate wouldn't read or decode: said once, and warming stops (the show draws nothing)
+    failed: bool,
     sound: Sound,
     t: f64,
     size_pt: [f32; 2],
@@ -176,6 +178,7 @@ impl Toy for Lanterns {
             show: None,
             plates: None,
             unpacked: Box_::default(),
+            failed: false,
             sound: Sound::default(),
             t: 0.0,
             size_pt,
@@ -184,24 +187,28 @@ impl Toy for Lanterns {
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
         let b = &mut self.unpacked;
-        if self.plates.is_some() {
+        if self.plates.is_some() || self.failed {
             return true;
         }
         let read = |name: &str, ch: u32| -> Option<Pixels> {
-            let bytes = ctx.assets.read(name).ok()?;
-            decode(&bytes, ch).ok()
+            let got = ctx
+                .assets
+                .read(name)
+                .map_err(|e| e.to_string())
+                .and_then(|bytes| decode(&bytes, ch).map_err(|e| e.to_string()));
+            got.map_err(|e| eprintln!("lanterns: the plate {name} won't load: {e}"))
+                .ok()
         };
-        if b.lanterns.is_none() {
-            b.lanterns = read("lanterns.png", 4);
-            return false;
-        }
-        if b.scenery.is_none() {
-            b.scenery = read("scenery.png", 4);
-            return false;
-        }
-        if b.washi.is_none() {
-            b.washi = read("washi.png", 1);
-            return false;
+        for (slot, name, ch) in [
+            (&mut b.lanterns, "lanterns.png", 4),
+            (&mut b.scenery, "scenery.png", 4),
+            (&mut b.washi, "washi.png", 1),
+        ] {
+            if slot.is_none() {
+                *slot = read(name, ch);
+                self.failed = slot.is_none();
+                return self.failed;
+            }
         }
         if self.show.is_none() {
             self.show = Some(Show::new(&ctx.gpu));
