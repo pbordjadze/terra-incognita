@@ -77,7 +77,7 @@ impl Shot<'_> {
             self.disc(c, rx.max(0.5 * ppp), 0.7 * ppp, lum);
             return;
         }
-        let n = ((rx / (2.0 * ppp)) as usize).clamp(8, 28);
+        let n = ((rx / (1.5 * ppp)) as usize).clamp(14, 40);
         let at = |k: usize| {
             let a = k as f32 / n as f32 * std::f32::consts::TAU;
             [c[0] + a.cos() * rx, c[1] + a.sin() * ry]

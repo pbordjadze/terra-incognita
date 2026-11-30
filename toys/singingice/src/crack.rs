@@ -8,8 +8,9 @@ use crate::lake::{h, Rng, View};
 use crate::shot::Shot;
 use crate::sound::{Hit, Kind};
 
-/// How far apart the crack's knocks are along it (m).
-const KNOCK_M: f32 = 14.0;
+/// A crack runs in jumps, stick and slip: each jump is one knock, this far apart along it (m, least and
+/// most; drawn).
+const JUMP_M: [f32; 2] = [25.0, 90.0];
 
 struct Tip {
     pts: Vec<[f32; 2]>,
@@ -56,6 +57,28 @@ impl Crack {
         }
     }
 
+    /// The star a point load breaks first: `n` short radial cracks out from under it, each `len` m.
+    pub fn star(at: [f32; 2], n: usize, len: f32, loud: f32, seed: u32, t: f64) -> Crack {
+        let mut rng = Rng(seed | 1);
+        let turn = rng.range(0.0, std::f32::consts::TAU);
+        let tips = (0..n)
+            .map(|i| Tip {
+                pts: vec![at],
+                when: vec![t],
+                dir: turn + i as f32 / n as f32 * std::f32::consts::TAU + rng.range(-0.3, 0.3),
+                left: len * rng.range(0.5, 1.2),
+                to_knock: JUMP_M[0],
+                forks: 2,
+            })
+            .collect();
+        Crack {
+            tips,
+            speed: 45.0,
+            rng,
+            loud,
+        }
+    }
+
     pub fn running(&self) -> bool {
         self.tips.iter().any(|t| t.left > 0.0)
     }
@@ -79,8 +102,9 @@ impl Crack {
                 tip.when.push(t);
                 tip.to_knock -= step;
                 if tip.to_knock <= 0.0 {
-                    tip.to_knock += KNOCK_M;
-                    hits.push(Hit::at([q[0], 0.0, q[1]], self.loud, Kind::Crack));
+                    tip.to_knock += self.rng.range(JUMP_M[0], JUMP_M[1]);
+                    let amp = self.loud * self.rng.range(0.6, 1.2);
+                    hits.push(Hit::at([q[0], 0.0, q[1]], amp, Kind::Crack));
                 }
                 if tip.forks < 2 && tip.pts.len() > 8 && self.rng.f() < 0.006 {
                     tip.forks += 1;
@@ -90,7 +114,7 @@ impl Crack {
                         when: vec![t],
                         dir: tip.dir + side * self.rng.range(0.4, 0.9),
                         left: tip.left * self.rng.range(0.1, 0.35),
-                        to_knock: KNOCK_M,
+                        to_knock: JUMP_M[0],
                         forks: 2,
                     });
                 }

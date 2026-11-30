@@ -200,7 +200,7 @@ impl Arrival {
         let ping = {
             let u = self.tau - self.x / (t.v_hi * 1.25);
             if u >= 0.0 && u < 0.03 {
-                self.noise() * (-u / 0.002).exp() * 0.12
+                self.noise() * (-u / 0.002).exp() * 0.12 * (-self.x / 250.0).exp()
             } else {
                 0.0
             }

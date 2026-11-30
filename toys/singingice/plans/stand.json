@@ -1,0 +1,4 @@
+{"_": "A finger held: you stand on the ice, dressed as Marey's walkers, and walk where it is dragged (a fan of lines); held still, the strained ice creaks and lets go under you, the crack running off both ways, its whistle falling as it goes.", "seconds": 16, "fps": 30, "audio": true,
+ "events": [{"t": 2.0, "down": [120, 600], "id": 1}, {"t": 2.6, "move": [160, 590], "id": 1}, {"t": 3.2, "move": [220, 560], "id": 1}, {"t": 4.0, "move": [280, 540], "id": 1}, {"t": 10.5, "up": [280, 540], "id": 1}],
+ "shots": [{"t": 4.5, "name": "walked"}, {"t": 7.5, "name": "standing"}, {"t": 9.0, "name": "cracked"}, {"t": 12.0, "name": "after"}],
+ "film": {"from": 2, "to": 16, "every": 0.0333}}

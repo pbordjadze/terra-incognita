@@ -70,6 +70,10 @@ impl Ears {
     }
 
     pub fn hear(&self, hits: &mut Vec<Hit>) {
+        // SINGINGICE_MUTE=Far,Scrape (kinds by name): leave those knocks out, to find what makes a sound
+        if let Ok(mute) = std::env::var("SINGINGICE_MUTE") {
+            hits.retain(|h| !mute.split(',').any(|m| m == format!("{:?}", h.kind)));
+        }
         if let Ok(mut s) = self.0.lock() {
             if s.hits.len() < 512 {
                 s.hits.append(hits);
@@ -270,7 +274,7 @@ impl Ice {
         // the shutter disc's tick at each exposure, small
         if self.tick > 0.001 {
             let n = self.noise();
-            s += n * self.tick * 0.05;
+            s += n * self.tick * 0.015;
             self.tick *= 0.985;
         }
         // the dark slide: drawn out and pushed home, wood on brass
@@ -317,7 +321,7 @@ impl Synth for Ice {
                 Some(p) => p.run(s),
                 None => s,
             };
-            let y = (y * 1.05 * self.gain).tanh() * 0.97;
+            let y = (y * 2.4 * self.gain).tanh() * 0.97;
             for c in frame.iter_mut() {
                 *c = y;
             }

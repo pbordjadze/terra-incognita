@@ -167,7 +167,7 @@ impl SingingIce {
             .push(Hit::at([at[0], 0.0, at[1]], loud, Kind::Break));
         self.cracks
             .push(Crack::new(at, dir, len, speed, loud * 0.7, seed, self.t));
-        if self.cracks.len() > 6 {
+        if self.cracks.len() > 8 {
             self.cracks.remove(0);
         }
     }
@@ -242,6 +242,10 @@ impl SingingIce {
         }
         if st >= LOAD_S && self.on[1] {
             let at = self.figure.at;
+            // under a point the ice breaks first in a star, then one crack runs off across the lake
+            let seed = (self.rng.f() * 1e6) as u32;
+            let n = 4 + (self.rng.f() * 3.0) as usize;
+            self.cracks.push(Crack::star(at, n, 7.0, 0.6, seed, self.t));
             self.crack_at(at, 1.0, 900.0);
             self.figure.still = -2.5;
             ctx.feel(toy_kit::Haptic::Thud);

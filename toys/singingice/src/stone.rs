@@ -8,12 +8,12 @@ use crate::sound::{Hit, Kind};
 
 const G: f32 = 9.81;
 /// Its radius (m).
-pub const R: f32 = 0.055;
+pub const R: f32 = 0.07;
 /// What a skip keeps of the fall's speed, and of the run's.
 const BOUNCE: f32 = 0.42;
 const KEEP: f32 = 0.9;
 /// Sliding friction of stone on clear lake ice (a guess; low: stones go hundreds of metres).
-const MU: f32 = 0.025;
+const MU: f32 = 0.04;
 
 pub struct Stone {
     pub p: [f32; 3],
@@ -63,8 +63,8 @@ impl Stone {
             self.scrape -= dt;
             if self.scrape <= 0.0 && nsp > 0.3 {
                 // the stone chatters over the ice's grain: knocks, faster and harder the faster it goes
-                self.scrape = 0.05 + 0.6 / (nsp + 1.0);
-                hits.push(Hit::at(self.p, 0.05 + 0.012 * nsp, Kind::Scrape));
+                self.scrape = 0.12 + 0.8 / (nsp + 1.0);
+                hits.push(Hit::at(self.p, 0.02 + 0.004 * nsp, Kind::Scrape));
             }
             if nsp < 0.2 || self.p[2] > 900.0 || self.p[0].abs() > 600.0 {
                 self.done = true;
@@ -100,7 +100,7 @@ impl Stone {
         let r = v.px(R, z).max(1.3 * v.ppp);
         // in the far distance the light it sends is smaller than the plate's grain: it fades out
         let lum = (1.0 - z / 500.0).clamp(0.0, 1.0);
-        s.disc(c, r, 0.7 * v.ppp, 0.95 * lum);
+        s.disc(c, r, 0.7 * v.ppp, 1.4 * lum);
         s.halo(c, r * 3.0, lum);
         if self.p[1] > R * 1.5 {
             if let Some((m, _)) = v.project([self.p[0], -self.p[1], self.p[2]]) {

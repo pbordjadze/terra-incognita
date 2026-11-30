@@ -5,7 +5,7 @@
 //!
 //!     cd toys && cargo run --release -p singingice --example listen -- out.wav [--bare] [--flat]
 //!
-//! (`--flat`: the dispersion switch off.) Draw it with `tools/toys/singingice/spectro.py`.
+//! (`--flat`: the dispersion switch off; `--quiet`: no knocks, the phonograph's own noise.) Draw it with `tools/toys/singingice/spectro.py`.
 use singingice::sound::{Ears, Hit, Kind};
 
 fn main() {
@@ -13,6 +13,7 @@ fn main() {
     let out = args.get(1).cloned().unwrap_or("listen.wav".into());
     let bare = args.iter().any(|a| a == "--bare");
     let flat = args.iter().any(|a| a == "--flat");
+    let quiet = args.iter().any(|a| a == "--quiet");
     let ears = Ears::new();
     ears.disperse(!flat);
     ears.bare(bare);
@@ -70,6 +71,9 @@ fn main() {
                 kind: Kind::Crack,
             },
         ));
+    }
+    if quiet {
+        plan.clear();
     }
     plan.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut k = 0;
