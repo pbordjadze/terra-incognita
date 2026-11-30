@@ -1,0 +1,4 @@
+{ "_": "The demo (toy-kit info.rs): tapped, its ghost finger taps over the upper branch and a leaf falls to it; a tap closes it.",
+  "size": [1170, 2532], "ppp": 3, "seconds": 8, "fps": 20,
+  "events": [ { "t": 1.0, "show": "demo" }, { "t": 7.0, "tap": [195, 300], "inert": true } ],
+  "shots": [{ "t": 0.9, "name": "mark" }, { "t": 1.6, "name": "ghost" }, { "t": 3.5, "name": "answer" }, { "t": 7.5, "name": "closed" }] }
