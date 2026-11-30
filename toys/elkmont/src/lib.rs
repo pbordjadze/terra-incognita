@@ -14,15 +14,13 @@ pub mod swarm;
 use forest::{Forest, EYE};
 use serde::{Deserialize, Serialize};
 use swarm::Swarm;
-use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
 use toy_kit::{Ctx, Phase, PointerEvent, Toy};
 
 /// Where the toy is: the Elkmont trailhead by the Little River (lon, lat).
 pub const PLACE: (f64, f64) = (-83.582, 35.656);
 
-/// The fireflies' light (P. carolinus flashes yellow-green, near 560 nm).
-const LIGHT: [f32; 3] = [0.72, 1.0, 0.30];
 /// How far along the finger's ray the light is held (m).
 const LAMP_M: f32 = 5.5;
 /// The light's own flash: about as long and as often as a male's in a burst.
@@ -31,13 +29,11 @@ const LAMP_EVERY_S: f64 = swarm::INTERFLASH_S;
 const LAMP_BURST: u32 = 6;
 /// The finger id a quick tap's light keeps until its one flash.
 const TAPPED: u64 = u64::MAX;
-/// Depth slabs, far to near: each its trunks and leaves, then its flies, so a nearer trunk hides a fly.
-const SLABS: [f32; 6] = [1000.0, 30.0, 16.0, 9.0, 5.0, 0.0];
 
 pub struct Elkmont {
-    /// the film the woods are engraved on (`engraved`)
-    film: toy_kit::film::Film,
-    backdrop: Backdrop,
+    /// the film the woods are engraved on, a frame at a time (`engraved`), and the frame on it
+    film: Layer,
+    drawn: Option<i64>,
     painter: Painter,
     swarm: Swarm,
     forest: Forest,
@@ -55,10 +51,10 @@ struct Saved {
 }
 
 /// The view: the focal length (px) and the horizon's height (px from the top).
-struct View {
-    f: f32,
-    cx: f32,
-    horizon: f32,
+pub struct View {
+    pub f: f32,
+    pub cx: f32,
+    pub horizon: f32,
 }
 
 impl View {
@@ -73,7 +69,7 @@ impl View {
         }
     }
     /// A place in the woods on the screen (px), and its depth.
-    fn project(&self, p: [f32; 3]) -> Option<([f32; 2], f32)> {
+    pub fn project(&self, p: [f32; 3]) -> Option<([f32; 2], f32)> {
         if p[2] < 0.3 {
             return None;
         }
@@ -97,21 +93,54 @@ impl View {
     }
 }
 
-/// The haze of the far woods (as the backdrop's), for the trunks going back into it.
-fn haze(dusk: f32) -> [f32; 3] {
-    let a = [0.034, 0.044, 0.068];
-    let b = [0.13, 0.17, 0.26];
-    [
-        a[0] + (b[0] - a[0]) * dusk,
-        a[1] + (b[1] - a[1]) * dusk,
-        a[2] + (b[2] - a[2]) * dusk,
-    ]
-}
-
 impl Elkmont {
     /// How much of the day's last light is left (1 at the start, 0 by night).
     fn dusk(&self) -> f32 {
         (1.0 - self.t / (swarm::EMERGE_S * 1.1)).clamp(0.0, 1.0) as f32
+    }
+
+    /// Cuts frame `d` into the film: on Reduce Motion the same cut every frame, so nothing boils.
+    fn engrave(&mut self, ctx: &mut Ctx, d: i64) {
+        let v = View::of(ctx, self.sway(ctx));
+        let ppp = ctx.ppp as f32;
+        let dusk = self.dusk();
+        let burst = (self.swarm.light / 120.0).min(1.0);
+        let d = if self.soft {
+            0
+        } else {
+            d.rem_euclid(1 << 30) as u32
+        };
+        let mut fr = engraved::Frame {
+            p: &mut self.painter,
+            d,
+            ppp,
+            dye: 0.55 + 0.3 * engraved_h(d),
+            off: 3.0 * ppp,
+            depth: 1.0,
+        };
+        if engraved::Frame::woods(d, dusk, burst, self.soft) {
+            engraved::trunks(&mut fr, &v, &self.forest);
+            engraved::leaves(&mut fr, &v, &self.forest);
+            engraved::ferns(&mut fr, &v, &self.forest);
+        }
+        engraved::flies(&mut fr, &v, &self.swarm);
+        let lit = self.lamp.is_some() || self.swarm.t - self.lamp_last < 0.5;
+        if lit {
+            let g = Swarm::pulse(self.swarm.t - self.lamp_last);
+            let g = if self.lamp.is_some() { g.max(0.3) } else { g };
+            engraved::lamp(&mut fr, &v, self.lamp_at, g);
+        }
+        let size = [ctx.width, ctx.height];
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        // black leader
+        self.painter.render(
+            &ctx.gpu,
+            &mut enc,
+            &self.film.view,
+            size,
+            Some([0.006, 0.006, 0.008, 1.0]),
+        );
+        ctx.gpu.queue.submit([enc.finish()]);
     }
 
     fn sway(&self, ctx: &Ctx) -> f32 {
@@ -119,49 +148,6 @@ impl Elkmont {
             return 0.0;
         }
         (self.t * 0.07).sin() as f32 * 0.012 * ctx.width as f32
-    }
-
-    fn draw_slab(&mut self, v: &View, ppp: f32, near: f32, far: f32, dusk: f32, glow: f32) {
-        let sl = Slab {
-            v,
-            ppp,
-            near,
-            far,
-            hz: haze(dusk),
-            glow,
-        };
-        let p = &mut self.painter;
-        draw_trunks(p, &sl, &self.forest);
-        draw_ferns(p, &sl, &self.forest);
-        draw_leaves(p, &sl, &self.forest);
-        draw_flies(p, &sl, &self.swarm, if self.soft { 0.75 } else { 1.0 });
-        // the finger's light: a small cold-green LED, and its flash
-        // drawn while held, and while a let-go flash fades
-        let lit = self.lamp.is_some() || self.swarm.t - self.lamp_last < 0.5;
-        if lit && self.lamp_at[2] >= near && self.lamp_at[2] < far {
-            if let Some((c, _)) = v.project(self.lamp_at) {
-                let g = Swarm::pulse(self.swarm.t - self.lamp_last);
-                // its flash lights the leaf litter under it
-                if let Some((under, z)) = v.project([self.lamp_at[0], 0.0, self.lamp_at[2]]) {
-                    let r = v.f * 0.9 / z;
-                    p.glow(under, under, r, r, [0.6, 1.0, 0.4, 0.10 * g]);
-                }
-                p.glow(
-                    c,
-                    c,
-                    2.6 * ppp,
-                    1.6 * ppp,
-                    [
-                        0.6,
-                        1.0,
-                        0.6,
-                        if self.lamp.is_some() { 0.35 } else { 0.35 * g },
-                    ],
-                );
-                p.glow(c, c, 18.0 * ppp, 22.0 * ppp, [0.6, 1.0, 0.4, 0.22 * g]);
-                p.glow(c, c, 5.0 * ppp, 2.0 * ppp, [0.85, 1.0, 0.6, g]);
-            }
-        }
     }
 }
 
@@ -172,7 +158,6 @@ impl Toy for Elkmont {
             .and_then(|s| s.parse().ok())
             .unwrap_or(0x5eed_e1c5);
         Ok(Elkmont {
-            backdrop: Backdrop::new(&ctx.gpu, "elkmont", forest::BACKDROP_WGSL),
             painter: Painter::new(&ctx.gpu),
             swarm: Swarm::new(seed),
             forest: Forest::new(seed ^ 0x7_4ee),
@@ -181,7 +166,8 @@ impl Toy for Elkmont {
             lamp_last: -100.0,
             lamp_at: [0.0, EYE, LAMP_M],
             soft: ctx.reduce_motion,
-            film: engraved::new(&ctx.gpu, [ctx.width, ctx.height]),
+            film: Layer::new(&ctx.gpu, [ctx.width, ctx.height]),
+            drawn: None,
         })
     }
 
@@ -270,42 +256,18 @@ impl Toy for Elkmont {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
-        self.film.resize(&ctx.gpu, [ctx.width, ctx.height]);
-        // a new frame twenty-four times a second, engraved on black leader
-        let Some(d) = self.film.next(&ctx.gpu, out, self.t) else {
-            return;
-        };
-        let target = &self.film.scene.clone();
-        let v = View::of(ctx, self.sway(ctx));
-        let ppp = ctx.ppp as f32;
-        let dusk = self.dusk();
-        let glow = (self.swarm.light / 120.0).min(1.0) * if self.soft { 0.6 } else { 1.0 };
-        let size = [ctx.width, ctx.height];
-        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        let params = BackdropParams {
-            time: self.t as f32,
-            scale: 1.0,
-            center: [0.0, 0.0],
-            p: [
-                v.horizon,
-                v.f,
-                dusk,
-                glow,
-                v.cx - 0.5 * ctx.width as f32,
-                ppp,
-                0.0,
-                0.0,
-            ],
-        };
-        self.backdrop
-            .render(&ctx.gpu, &mut enc, target, size, &params);
-        for w in SLABS.windows(2) {
-            self.draw_slab(&v, ppp, w[1], w[0], dusk, glow);
-            self.painter.render(&ctx.gpu, &mut enc, target, size, None);
+        if self.film.size != [ctx.width, ctx.height] {
+            self.film = Layer::new(&ctx.gpu, [ctx.width, ctx.height]);
+            self.drawn = None;
         }
-        let values = engraved::values(dusk, self.soft);
-        self.film.read(&ctx.gpu, &mut enc, d, values);
-        self.film.film(&mut enc, out);
+        // a new frame twenty-four times a second, cut into black leader; between, the last one shows
+        let d = (self.t * engraved::FRAMES_HZ).floor() as i64;
+        if self.drawn != Some(d) {
+            self.engrave(ctx, d);
+            self.drawn = Some(d);
+        }
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.film.composite(&mut enc, out);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -368,186 +330,7 @@ impl Toy for Elkmont {
 
 toy_kit::ios_shell!(Elkmont);
 
-/// One depth slab's view and light, as its painters need them.
-struct Slab<'a> {
-    v: &'a View,
-    ppp: f32,
-    near: f32,
-    far: f32,
-    hz: [f32; 3],
-    glow: f32,
-}
-
-impl Slab<'_> {
-    fn fog(&self, z: f32) -> f32 {
-        1.0 - (-z / 22.0).exp()
-    }
-
-    /// The dark of a thing at `z`, fading into the haze, lit a little by the swarm.
-    fn ink(&self, z: f32, shade: f32) -> [f32; 4] {
-        let (k, hz) = (self.fog(z), self.hz);
-        let g = self.glow * (1.0 - k);
-        [
-            (0.010 + shade * 0.006) * (1.0 - k) + hz[0] * k + 0.30 * g * 0.2,
-            (0.013 + shade * 0.010) * (1.0 - k) + hz[1] * k + 0.50 * g * 0.2,
-            (0.014 + shade * 0.005) * (1.0 - k) + hz[2] * k + 0.10 * g * 0.2,
-            1.0,
-        ]
-    }
-}
-
-/// The trunks in the slab.
-fn draw_trunks(p: &mut Painter, sl: &Slab, forest: &Forest) {
-    for tr in &forest.trunks {
-        if tr.z < sl.near || tr.z >= sl.far {
-            continue;
-        }
-        // the trunk in three lengths, narrowing as it goes up; its foot fades into the haze with
-        // distance, its height stays a silhouette against the canopy's gaps
-        let w0 = (sl.v.f * tr.r / tr.z).max(0.6 * sl.ppp);
-        let foot = sl.ink(tr.z, 0.0);
-        let k = (sl.fog(tr.z) * 0.35).min(1.0);
-        let high = [
-            0.010 * (1.0 - k) + 0.012 * k,
-            0.013 * (1.0 - k) + 0.016 * k,
-            0.016 * (1.0 - k) + 0.020 * k,
-            1.0,
-        ];
-        let at = |y: f32| sl.v.project([tr.x + tr.lean * y, y, tr.z]).map(|(q, _)| q);
-        // in short lengths, its colour going from the haze at its foot to dark up in the canopy
-        const YS: [f32; 7] = [0.0, EYE + 1.0, 4.5, 7.0, 10.0, 14.0, 120.0];
-        for (j, w) in YS.windows(2).enumerate() {
-            let (Some(a), Some(b)) = (at(w[0]), at(w[1])) else {
-                continue;
-            };
-            let u = (j as f32 / 4.0).min(1.0);
-            let col = [
-                foot[0] + (high[0] - foot[0]) * u,
-                foot[1] + (high[1] - foot[1]) * u,
-                foot[2] + (high[2] - foot[2]) * u,
-                1.0,
-            ];
-            let wj = w0 * (1.0 - 0.05 * j as f32);
-            p.line(a, b, wj, 0.6 * sl.ppp + wj * 0.06, col);
-        }
-    }
-}
-
-/// The ferns in the slab.
-fn draw_ferns(p: &mut Painter, sl: &Slab, forest: &Forest) {
-    // the ferns: fronds arching out of a crown, their leaflets in pairs, dark on the litter
-    for fern in &forest.ferns {
-        if fern.z < sl.near || fern.z >= sl.far {
-            continue;
-        }
-        let col = sl.ink(fern.z, 0.4);
-        for k in 0..6 {
-            let a = fern.turn + k as f32 * 1.05;
-            let (dx, dz) = (a.cos(), a.sin() * 0.5);
-            let pt = |u: f32| {
-                let r = fern.size * u;
-                [
-                    fern.x + dx * r,
-                    0.03 + fern.size * (0.9 * u - 0.75 * u * u),
-                    fern.z + dz * r,
-                ]
-            };
-            let mut last: Option<[f32; 2]> = None;
-            for i in 0..=12 {
-                let u = i as f32 / 12.0;
-                let Some((q, z)) = sl.v.project(pt(u)) else {
-                    continue;
-                };
-                let wid = (sl.v.f * 0.006 / z).max(0.5 * sl.ppp);
-                if let Some(l) = last {
-                    p.line(l, q, wid, 0.6 * sl.ppp, col);
-                }
-                if i > 0 && i < 12 {
-                    let leaf = sl.v.f * fern.size * 0.2 * (1.0 - u * 0.7) / z;
-                    let (nx, ny) = (-dz, dx);
-                    for sgn in [-1.0f32, 1.0] {
-                        p.line(
-                            q,
-                            [
-                                q[0] + sgn * nx * leaf,
-                                q[1] + sgn * ny.abs() * leaf * 0.3 - leaf * 0.15,
-                            ],
-                            wid * 2.2,
-                            0.6 * sl.ppp,
-                            col,
-                        );
-                    }
-                }
-                last = Some(q);
-            }
-        }
-    }
-}
-
-/// The rhododendron's clumps in the slab.
-fn draw_leaves(p: &mut Painter, sl: &Slab, forest: &Forest) {
-    for l in &forest.leaves {
-        if l.at[2] < sl.near || l.at[2] >= sl.far {
-            continue;
-        }
-        let Some((c, z)) = sl.v.project(l.at) else {
-            continue;
-        };
-        let r = sl.v.f * l.size / z;
-        let col = sl.ink(z, 1.0 + l.shade);
-        // a clump of leaves: a dozen small discs round its centre, a flat top
-        let mut k = (l.shade * 1000.0) as u64 | 1;
-        for _ in 0..12 {
-            let a = swarm::rand(&mut k) as f32 * std::f32::consts::TAU;
-            let d = (swarm::rand(&mut k) as f32).sqrt();
-            let q = [
-                c[0] + a.cos() * d * r * 1.2,
-                c[1] + a.sin().abs() * d * r * 0.55 - r * 0.15,
-            ];
-            p.disc(q, r * 0.32, r * 0.06 + sl.ppp, col);
-        }
-    }
-}
-
-/// The fireflies in the slab: a halo and a core each, blurred close by.
-fn draw_flies(p: &mut Painter, sl: &Slab, sw: &Swarm, bright: f32) {
-    let mut fly = |pos: [f32; 3], from: [f32; 3], g: f32, small: f32| {
-        if g <= 0.002 || pos[2] < sl.near || pos[2] >= sl.far {
-            return;
-        }
-        let (Some((a, z)), Some((b, _))) = (sl.v.project(pos), sl.v.project(from)) else {
-            return;
-        };
-        let g = g * bright;
-        let core = (sl.v.f * 0.016 / z).max(1.6 * sl.ppp) * small;
-        // out of focus close by: a wider, softer disc
-        let blur = ((4.5 - z) / 3.0).clamp(0.0, 1.0) * 14.0 * sl.ppp;
-        let halo = (sl.v.f * 0.22 / z + 9.0 * sl.ppp) * small;
-        let c = LIGHT;
-        if small > 1.2 {
-            // a female: her light lies on the leaf litter round her, a low pool
-            let r = sl.v.f * 0.22 / z;
-            p.glow(a, a, r, r * 0.8, [c[0], c[1], c[2], 0.16 * g]);
-        }
-        p.glow(
-            b,
-            a,
-            halo,
-            halo,
-            [c[0], c[1], c[2], 0.035 * g * (z / 4.0).clamp(0.5, 1.0)],
-        );
-        p.glow(
-            b,
-            a,
-            core + blur,
-            0.7 * sl.ppp + blur,
-            [0.6 + 0.4 * c[0], c[1], 0.32 + 0.48 * c[2], 0.85 * g],
-        );
-    };
-    for (i, m) in sw.males[..sw.out].iter().enumerate() {
-        fly(m.pos, m.pos, sw.male_glow(i), 1.0);
-    }
-    for (i, f) in sw.females.iter().enumerate() {
-        fly(f.pos, f.pos, sw.female_glow(i), 1.3);
-    }
+/// How much of the dye's brushful lands, frame by frame (0..1).
+fn engraved_h(d: u32) -> f32 {
+    ((d.wrapping_mul(2_654_435_761) >> 8) & 0xFFFF) as f32 / 65_536.0
 }
