@@ -38,6 +38,7 @@ marsh = { path = "../marsh" }
 delta = { path = "../delta" }
 quake = { path = "../quake" }
 scramble = { path = "../scramble" }
+monarchs = { path = "../monarchs" }
 
 [[bin]]
 name = "terra-check"
