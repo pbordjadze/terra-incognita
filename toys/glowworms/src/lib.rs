@@ -6,8 +6,8 @@
 //! come back one by one; a drag lifts midges off the water; a shake rocks the boat and the reflection breaks.
 //!
 //! Drawn as Jordan Belson and Henry Jacobs' Vortex (Morrison Planetarium, San Francisco, 1957–59) was shown: on
-//! a dark dome, by a star projector whose pierced plates are the colony (`projector.rs`), the zoomer's rings
-//! and the interference projector's moiré on the water (`water.rs`, `dome.wgsl`), with tape music turned round
+//! a dark dome, by a star projector whose pierced plates are the colony (`projector.rs`), its holes closing
+//! in a spreading darkness, and the interference projector's moiré on the water (`water.rs`, `dome.wgsl`), with tape music turned round
 //! a ring of speakers (`sound.rs`, `tape.rs`).
 
 pub mod cave;
@@ -145,16 +145,17 @@ impl Waitomo {
         cave::cast(self.cam.at, self.cam.ray(px))
     }
 
-    /// The point on the water under where a finger is (straight down from the rock it points at).
-    fn water_under(&self, ctx: &Ctx, at: [f64; 2]) -> Option<V3> {
-        match self.ray(ctx, at) {
-            Hit::Water(w) => Some(w),
-            Hit::Rock(p) => {
-                let (hw, _) = cave::vault(p[2]);
-                Some([p[0].clamp(-hw * 0.8, hw * 0.8), 0.0, p[2]])
-            }
-            Hit::Nothing => None,
-        }
+    /// Where a dragging finger lifts midges: in the air along its ray, no farther than an arm's length of
+    /// water off (so they rise under the finger), or on the water where the ray meets it first.
+    fn under_finger(&self, ctx: &Ctx, at: [f64; 2]) -> Option<V3> {
+        let px = [(at[0] * ctx.ppp) as f32, (at[1] * ctx.ppp) as f32];
+        let d = self.cam.ray(px);
+        let reach = match cave::cast(self.cam.at, d) {
+            Hit::Water(w) | Hit::Rock(w) => len(sub(w, self.cam.at)),
+            Hit::Nothing => return None,
+        };
+        let p = cave::add(self.cam.at, cave::mul(d, reach.min(3.2)));
+        Some([p[0], p[1].max(0.03), p[2]])
     }
 
     fn tap(&mut self, ctx: &mut Ctx, at: [f64; 2]) {
@@ -197,11 +198,11 @@ impl Waitomo {
         while self.fingers[i].debt >= HATCH_PT && n < 4 {
             self.fingers[i].debt -= HATCH_PT;
             n += 1;
-            let Some(w) = self.water_under(ctx, to) else {
+            let Some(w) = self.under_finger(ctx, to) else {
                 continue;
             };
             let j = [self.rng.range(-0.08, 0.08), self.rng.range(-0.08, 0.08)];
-            let at = [w[0] + j[0], 0.03, w[2] + j[1]];
+            let at = [w[0] + j[0], w[1], w[2] + j[1]];
             let side = dir[0] / (dir[0].abs() + dir[1].abs() + 1e-3);
             let v = [
                 self.cam.r[0] * side * 0.3,
@@ -209,7 +210,9 @@ impl Waitomo {
                 self.cam.r[2] * side * 0.3 + 0.1,
             ];
             self.colony.hatch(at, v);
-            self.water.strike([at[0], at[2]], 0.25, self.t as f32);
+            if at[1] < 0.1 {
+                self.water.strike([at[0], at[2]], 0.25, self.t as f32);
+            }
         }
         if self.fingers[i].debt > HATCH_PT * 4.0 {
             self.fingers[i].debt = 0.0;
@@ -223,21 +226,30 @@ impl Waitomo {
             self.colony.step(0.05, -3.0 + i as f32 * 0.05);
         }
         let cam = camera(0.0, 0.0, w, h);
-        let mut best = None;
+        // the snare nearest the upper middle of the view, within a few metres, with a long thread
+        let want = [w * 0.5, h * 0.3];
+        let mut best: Option<(usize, f32)> = None;
         for (i, l) in self.colony.larvae.iter().enumerate() {
             let d = len(sub(l.p, cam.at));
             let Some((px, _)) = cam.project(l.p) else {
                 continue;
             };
-            let inview = px[0] > w * 0.3 && px[0] < w * 0.7 && px[1] > h * 0.2 && px[1] < h * 0.45;
-            if inview && (2.5..5.0).contains(&d) && l.longest > 0.16 {
-                best = Some(i);
-                break;
+            if !(1.8..4.5).contains(&d) || l.longest < 0.2 {
+                continue;
+            }
+            let off = ((px[0] - want[0]).powi(2) + (px[1] - want[1]).powi(2)).sqrt();
+            if best.is_none_or(|(_, o)| off < o) {
+                best = Some((i, off));
             }
         }
+        let best = best.map(|(i, _)| i);
         if let Some(i) = best {
             self.colony.larvae[i].hunger = 0.9;
             self.colony.caught_on(i);
+        }
+        // the drips have been ringing the water
+        for (k, d) in self.drips.iter().enumerate() {
+            self.water.strike(d.at, 0.45, -0.4 - k as f32 * 0.7);
         }
         for k in 0..5 {
             let at = [
@@ -456,13 +468,11 @@ impl Toy for Waitomo {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        let fronts = self.colony.fronts(self.t as f32);
         let scene = Scene {
             t: self.t as f32,
-            exposure: 2.4,
+            exposure: 3.0,
             floor: self.projector.ambient * 0.004,
             rings: &self.water.rings,
-            fronts: &fronts,
         };
         self.dome.draw(
             &ctx.gpu,
@@ -511,8 +521,8 @@ impl Toy for Waitomo {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "In the caves at Waitomo, glowworm larvae hang sticky threads from the ceiling and glow to lure midges up from the stream.",
-            "A hungry larva glows brighter. Noise makes them dim; they relight slowly.",
-            "Drag up from the water to raise midges. Tap for a sound. Shake to rock the boat.",
+            "A hungry larva glows brighter. Noise makes them go dark; they relight one by one.",
+            "Drag up from the water to raise midges. Tap the water for an oar's splash, the ceiling for a voice. Shake to rock the boat.",
         ]))
     }
 

@@ -13,7 +13,11 @@
 use crate::cave::{add, inside, len, mul, norm, sub, V3};
 
 /// The rules, as the sheet's switches.
-pub const RULES: [&str; 3] = ["Hunger makes light", "Disturbance dims", "Snares"];
+pub const RULES: [&str; 3] = [
+    "Hunger makes light",
+    "Noise dims them",
+    "Threads catch midges",
+];
 pub const HUNGER: usize = 0;
 pub const DISTURB: usize = 1;
 pub const SNARES: usize = 2;
@@ -24,12 +28,12 @@ const HUNGRY_S: f32 = 80.0;
 const GLOW_TAU: f32 = 1.4;
 /// A disturbed larva darkens with this time constant (s; minutes in life)...
 const DARKEN_TAU: f32 = 0.4;
-/// ...and relights with this one, after a wait of its own (s).
-const RELIGHT_TAU: f32 = 7.0;
-/// A disturbance spreads over the ceiling at this pace (m/s; drawn, so it can be seen to spread).
-const WAVE_SPEED: f32 = 3.2;
+/// ...and relights with this one, after a wait of its own (s): each comes back on by itself, point by point.
+const RELIGHT_TAU: f32 = 1.0;
+/// A disturbance spreads over the ceiling at this pace (m/s; slowed, so the darkness can be seen to travel).
+const WAVE_SPEED: f32 = 2.4;
 /// How far one is felt (m).
-const WAVE_REACH: f32 = 11.0;
+const WAVE_REACH: f32 = 14.0;
 /// A caught midge is hauled up this fast (m/s).
 const HAUL_SPEED: f32 = 0.028;
 /// A shortened snare grows back this fast (m/s).
@@ -201,9 +205,9 @@ impl Colony {
     /// The light a larva would show, fed or hungry, if nothing disturbed it.
     fn lure(&self, l: &Larva) -> f32 {
         if self.on[HUNGER] {
-            0.12 + 0.88 * l.hunger.powf(1.3)
+            0.04 + 0.96 * l.hunger.powf(1.6)
         } else {
-            0.55
+            0.12
         }
     }
 
@@ -257,7 +261,7 @@ impl Colony {
             v: [0.0; 3],
             target: i as u32,
             retarget: 1.0,
-            age: 0.0,
+            age: 1.0,
             state: State::Caught {
                 thread: k as u32,
                 at,
@@ -339,11 +343,11 @@ impl Colony {
                 if d < r0 || d >= r1 {
                     continue;
                 }
-                let s = w.strength * (-d / 8.0).exp();
-                let target = 1.0 - s * 0.98;
+                let s = w.strength * (-d / 10.0).exp();
+                let target = (1.0 - s * 1.2).max(0.01);
                 if target < l.dim_target - 0.05 {
                     l.dim_target = target;
-                    let wait = 1.2 + self.rng.unit() * 5.0 + d * 0.25;
+                    let wait = 2.0 + self.rng.unit() * 6.0 + d * 0.35;
                     l.relight_at = t + wait;
                     if s > 0.3 && self.heard.dimmed.len() < 96 {
                         self.heard.dimmed.push(l.p);
@@ -354,17 +358,6 @@ impl Colony {
         }
         waves.retain(|w| w.reached < WAVE_REACH);
         self.waves = waves;
-    }
-
-    /// The disturbances' fronts now: (centre, radius, strength), for the zoomer's rings.
-    pub fn fronts(&self, t: f32) -> Vec<(V3, f32, f32)> {
-        self.waves
-            .iter()
-            .map(|w| {
-                let r = (t - w.t0) * WAVE_SPEED;
-                (w.at, r, w.strength * (1.0 - r / WAVE_REACH).max(0.0))
-            })
-            .collect()
     }
 
     fn fly(&mut self, dt: f32) {

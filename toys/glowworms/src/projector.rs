@@ -38,6 +38,9 @@ pub const GLOW: [f32; 3] = [0.05, 0.62, 0.78];
 const HALO: f32 = 0.9;
 /// How bright a spot is seen at a metre (its light, in the composite's units).
 const BRIGHT: f32 = 900.0;
+/// A larva's own spot at a metre: lower than BRIGHT, so that a hole half closed reads as half the light and the
+/// darkness of a disturbance shows, rather than every spot burnt to white.
+const SPOT: f32 = 140.0;
 /// Larvae nearer the eye than this have their snares drawn (m).
 const SNARES_NEAR: f32 = 6.5;
 
@@ -247,7 +250,7 @@ impl Projector {
             let to_eye = sub(cam.at, h.p);
             let d2 = dot(to_eye, to_eye).max(0.25);
             let facing = dot(h.n, norm(to_eye)).abs().max(0.25);
-            let e = flux * facing * BRIGHT / d2;
+            let e = flux * facing * SPOT / d2;
             let col = mul(GLOW, e);
             let (a, b) = (mul(h.t1, s / h.slant), mul(h.t2, s));
             if let Some(sp) = splat(cam, h.p, a, b, col, 0.6) {
@@ -401,21 +404,16 @@ fn midges(colony: &Colony, cam: &Camera, water: &Water, t: f32, out: &mut Vec<Sp
         let fade = (m.age / 0.5).min(1.0) * if caught { 0.8 } else { 1.0 };
         let col = [0.5 * fade, 0.8 * fade, 0.85 * fade];
         let d2 = dot(sub(m.p, cam.at), sub(m.p, cam.at)).max(0.3);
-        let e = mul(col, BRIGHT * 0.02 / d2);
+        let e = mul(col, BRIGHT * 0.08 / d2);
         let mid = add(m.p, mul(tail, 0.5));
         let half = mul(tail, 0.5);
         let side = mul(norm(cross(tail, cam.f)), 0.0015);
         if let Some(s) = splat(cam, mid, half, side, e, 0.7) {
             out.push(s);
         }
-        if let Some(s) = splat(
-            cam,
-            m.p,
-            [0.002, 0.0, 0.0],
-            [0.0, 0.002, 0.0],
-            mul(e, 0.8),
-            0.7,
-        ) {
+        // a caught midge is a bigger, brighter knot on its thread, wrapped in the silk's droplets
+        let (r, k) = if caught { (0.0035, 1.8) } else { (0.002, 0.8) };
+        if let Some(s) = splat(cam, m.p, [r, 0.0, 0.0], [0.0, r, 0.0], mul(e, k), 0.7) {
             out.push(s);
         }
         if let Some((mp, a, b, k)) = reflect(cam, water, m.p, (half, side), t) {

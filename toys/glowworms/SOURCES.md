@@ -73,10 +73,11 @@ How the toy does it, the long way:
 - Each hole's spot is worked out by the optics: the hole imaged at the rock's distance (magnified r/F), the
   blur where the rock is nearer or farther than the cell's lens is focused, the stretch where the beam meets the
   rock at a slant, the lens' cos⁴ fall-off toward the edge of its cell's field (the faint seams between cells),
-  the light the rock round a spot returns, and the floor of light the whole dome returns (why a planetarium's
-  black is never quite black): standard optics, a reading as to its use.
-- A disturbance's front is a thin ring of light spreading over the rock, as the zoomer projector threw rings:
-  a reading.
+  and the light the rock round a spot returns; the floor of light the whole dome returns lights only the
+  water's rings and the boat's rim, the rock left black: standard optics, a reading as to its use.
+- A disturbance is drawn only by the holes themselves: darkness spreading through the colony as they close,
+  then each hole opening again on its own. The rock between the spots stays black: Belson's "jet black".
+- The boat's bow is a black shape against the reflection, its rim lit only by the colony's light: a reading.
 - The midges are the planetarium's comets: a head and a short trail. A reading.
 - The water's rings (a drip, the oar, a midge leaving, the hull as the boat rocks) are each a plate of
   concentric clear and dark rings, and the reflection is seen through all of them at once, so two sets crossing
@@ -110,3 +111,32 @@ from its tape, slowing as it plays (varispeed); a catch, a plucked thread played
 half speed; the midges' whine from oscillators where they fly; wow and flutter, tape hiss and a spring reverb
 over all. The tapes are synthesised when the toy starts (`Tapes::record`). Which instruments Vortex used for
 reverberation is not in the sources: the spring is a reading of the period's means.
+
+## Museum card
+
+For `Toy::museum` (the kit's museum card), to go into `lib.rs` once that API is on `main`. Both links were fetched
+on Nov 30, 2026: the Center for Visual Music (Los Angeles), the archive that holds Belson's films and runs the
+Vortex research, its Belson pages naming the concerts at Morrison Planetarium; and the paper's page at Oxford
+Academic, whose abstract says synchrony lets the colony "glow most brightly when the prey are most likely to be
+active". The Smithsonian Folkways page of the *Highlights of Vortex* album refused the fetch (403), so there is no
+sound exhibit.
+
+```rust
+fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Vortex",
+            "Jordan Belson and Henry Jacobs, Morrison Planetarium, San Francisco, 1957",
+            "Star, interference and zoomer projectors thrown on a black dome, the sound whirled round it by hand.",
+        )
+        .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Belson"),
+        Exhibit::real(
+            "Cave glowworms glowing together",
+            "Andrew Maynard and David Merritt, University of Queensland, 2013",
+            "A cave colony's light rises and falls as one, so it glows brightest when the prey are flying.",
+        )
+        .see("Read the study", "https://academic.oup.com/icb/article/53/1/154/627390"),
+    ]
+}
+```

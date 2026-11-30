@@ -28,8 +28,6 @@ pub struct Uniform {
     u: [f32; 4],
     f: [f32; 4],
     rings: [[f32; 4]; RINGS],
-    fronts: [[f32; 4]; 4],
-    front_s: [f32; 4],
 }
 
 /// What the composite needs to know beyond the camera.
@@ -38,7 +36,6 @@ pub struct Scene<'a> {
     pub exposure: f32,
     pub floor: f32,
     pub rings: &'a [Ring],
-    pub fronts: &'a [(crate::cave::V3, f32, f32)],
 }
 
 struct Sized {
@@ -309,12 +306,6 @@ impl Dome {
         for (o, r) in rings.iter_mut().zip(sc.rings) {
             *o = [r.at[0], r.at[1], r.t0, r.amp];
         }
-        let mut fronts = [[0.0f32; 4]; 4];
-        let mut front_s = [0.0f32; 4];
-        for (k, (c, r, s)) in sc.fronts.iter().rev().take(4).enumerate() {
-            fronts[k] = [c[0], c[1], c[2], *r];
-            front_s[k] = *s;
-        }
         Uniform {
             screen: [size[0] as f32, size[1] as f32, cam.focal, sc.exposure],
             at: [cam.at[0], cam.at[1], cam.at[2], sc.t],
@@ -322,8 +313,6 @@ impl Dome {
             u: [cam.u[0], cam.u[1], cam.u[2], cam.cy],
             f: [cam.f[0], cam.f[1], cam.f[2], sc.floor],
             rings,
-            fronts,
-            front_s,
         }
     }
 

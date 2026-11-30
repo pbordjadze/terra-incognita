@@ -3,9 +3,9 @@
 // `vs_spot`/`fs_spot`: every splat the projector worked out (projector.rs: a hole's spot, a droplet, a comet),
 // a gaussian ellipse added into a float target; the same for the halos on a quarter-size one.
 // `vs_main`/`fs_main`: the composite. Each pixel's ray from the eye meets the rock or the stream (the vault and
-// its lumps exactly as cave.rs has them). On the rock: the spots, the halo light the rock returns, the floor
-// of light the whole dome returns, and the zoomer's rings. On the stream: its ray reflected from the rippled
-// mirror to the rock, and the reflected spots seen through the interference plates (water.rs).
+// its lumps exactly as cave.rs has them). On the rock: the spots and the little light the rock round each
+// returns; nothing else, the dome black. On the stream: the reflected spots seen through the interference
+// plates and the plates' own rings (water.rs). Nearest, the boat's bow.
 
 struct S { size: vec4<f32> };   // target w, h, scale (target px a screen px), _
 @group(0) @binding(0) var<uniform> s: S;
@@ -46,8 +46,6 @@ struct U {
   u: vec4<f32>,
   f: vec4<f32>,
   rings: array<vec4<f32>, 12>,   // x, z, t0, amp (water.rs)
-  fronts: array<vec4<f32>, 4>,   // x, y, z, radius (the zoomer's rings)
-  front_s: vec4<f32>,            // their strengths
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var spots: texture_2d<f32>;
@@ -138,12 +136,13 @@ fn envelope(r: vec4<f32>, d: f32) -> vec2<f32> {
   return vec2<f32>(front, r.w * (k * (1.0 - k) * 4.0) * exp(-age / (LIFE * 0.4)) / (1.0 + d * 3.0));
 }
 
-// the water's slope (xz), the interference plates' transmission at a point on it, and how much of the
-// water there the plates cover (where none does, no light comes through them)
+// the water's slope (xz), the interference plates' transmission at a point on it, and the plates' own light:
+// each set a thin bright ring per wavelength, and where two sets cross their product (the moiré)
 fn ripples(w: vec3<f32>) -> vec4<f32> {
   var sl = vec2<f32>(0.0, 0.0);
   var tr = 1.0;
-  var cover = 0.0;
+  var sum = 0.0;
+  var sq = 0.0;
   let k = TAU / WAVELENGTH;
   for (var i = 0; i < 12; i = i + 1) {
     let r = u.rings[i];
@@ -153,24 +152,37 @@ fn ripples(w: vec3<f32>) -> vec4<f32> {
     if (fe.y <= 0.0) { continue; }
     let ph = k * (d - fe.x);
     sl = sl + dv / d * (fe.y * cos(ph) * 0.05);
+    let s = min(fe.y * 6.0, 1.0);
     let clear = clamp(sin(ph) * 3.0, -1.0, 1.0) * 0.5 + 0.5;
-    tr = tr * (1.0 - min(fe.y * 6.0, 0.9) * (1.0 - clear));
-    cover = cover + fe.y * 6.0;
+    tr = tr * (1.0 - 0.6 * s * (1.0 - clear));
+    let line = s * pow(0.5 + 0.5 * sin(ph), 24.0);
+    sum = sum + line;
+    sq = sq + line * line;
   }
-  return vec4<f32>(sl, tr, min(cover, 1.0));
+  return vec4<f32>(sl, tr, sum * 0.35 + (sum * sum - sq) * 2.0);
 }
 
-// the zoomer: thin rings of white light spreading over the rock from where a disturbance began
-fn zoomer(p: vec3<f32>) -> f32 {
-  var z = 0.0;
-  for (var i = 0; i < 4; i = i + 1) {
-    let f = u.fronts[i];
-    let st = u.front_s[i];
-    if (st <= 0.0) { continue; }
-    let e = (length(p - f.xyz) - f.w) / 0.025;
-    z = z + st * exp(-e * e);
-  }
-  return z;
+// the boat, seen from its stern seat: its bow ahead and below, in the boat's own frame (it rolls and bobs with
+// the eye). Where the ray meets the gunwales' plane inside the hull's outline: the distance there, and how
+// near that point is to the rim (0 at the rim); -1 where the ray misses the boat.
+fn boat(ray: vec3<f32>) -> vec2<f32> {
+  let right = u.r.xyz;
+  let fwd = normalize(vec3<f32>(u.f.x, 0.0, u.f.z));
+  var up = normalize(cross(fwd, right));
+  if (up.y < 0.0) { up = -up; }
+  let dn = dot(ray, up);
+  if (dn >= -1e-3) { return vec2<f32>(-1.0, 0.0); }
+  let t = -0.5 / dn;
+  let x = t * dot(ray, right);
+  let z = t * dot(ray, fwd);
+  if (z < -1.0 || z > 2.3) { return vec2<f32>(-1.0, 0.0); }
+  // the hull's plan: wide amidships, drawn in to a point at the stem
+  let k = clamp(z / 2.3, 0.0, 1.0);
+  let half = 0.55 * (1.0 - k * k) * (1.0 - 0.35 * k);
+  let edge = half - abs(x);
+  if (edge < 0.0) { return vec2<f32>(-1.0, 0.0); }
+  // a thwart (the seat ahead) catches the light too
+  return vec2<f32>(t, min(edge, abs(z - 1.1) * 1.5 + 0.004));
 }
 
 fn tone(x: vec3<f32>) -> vec3<f32> {
@@ -185,32 +197,24 @@ fn tone(x: vec3<f32>) -> vec3<f32> {
   let eye = u.at.xyz;
   let lit = textureSampleLevel(spots, lin, i.uv, 0.0).rgb;
   let halo = textureSampleLevel(halos, lin, i.uv, 0.0).rgb;
-  let floor_light = vec3<f32>(0.05, 0.55, 0.7) * u.f.w;
-  let white = vec3<f32>(0.35, 0.7, 0.85);
+  let glow = vec3<f32>(0.05, 0.62, 0.78);
   var c = vec3<f32>(0.0);
   let t = march(eye, ray);
   if (t >= 0.0) {
-    let p = eye + ray * t;
-    let a = rock(p);
-    c = lit + (halo + floor_light) * a + white * zoomer(p) * 0.018;
+    // the dome is black but for the projector's light: the spots, and the little each returns round it
+    c = lit + halo * rock(eye + ray * t) * 0.3;
   } else {
+    // the stream: the reflected spots (projector.rs moved them by the ripples' tilt) seen through the
+    // interference plates, and the plates' own thin rings of light, moiré where two sets cross
     let w = eye + ray * (-t);
     let rp = ripples(w);
-    let n = normalize(vec3<f32>(-rp.x, 1.0, -rp.y));
-    let rd = reflect(ray, n);
     let fres = 0.02 + 0.98 * pow(1.0 - abs(ray.y), 5.0);
-    var back = vec3<f32>(0.0);
-    if (rd.y > 0.0) {
-      let t2 = march(w + rd * 0.01, rd);
-      if (t2 >= 0.0) {
-        let p = w + rd * t2;
-        back = (halo + floor_light) * rock(p) * fres * 0.85 + white * zoomer(p) * 0.012 * fres;
-      }
-    }
-    // the plates' own light: the ripples' rings, and their moiré where two sets cross, glinting with the
-    // colony's light (the interference projector thrown on the water)
-    let sheen = vec3<f32>(0.05, 0.62, 0.78) * (0.004 + u.f.w * 4.0) * rp.w * rp.z * fres * 3.0;
-    c = (lit + back) * rp.z + sheen;
+    c = lit * rp.z + glow * (0.02 + u.f.w * 60.0) * rp.w * (0.4 + fres);
+  }
+  let b = boat(ray);
+  if (b.x > 0.0 && (t < 0.0 || b.x < t)) {
+    // the boat's dark inside, its wet rim catching the colony's light
+    c = glow * (0.004 + u.f.w * 10.0) * exp(-b.y * b.y / 0.0002);
   }
   let dither = (fract(sin(dot(px, vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   return vec4<f32>(tone(c) + vec3<f32>(dither), 1.0);
