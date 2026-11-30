@@ -70,8 +70,14 @@ pub struct Land {
     pub on: [bool; 2],
     /// How much of the year's flood is coming down the Panhandle now (a share of `INFLOW`).
     pub pulse: f32,
-    flux: Vec<f32>,
+    /// A substep's surface (`base` and water); how freely each wet cell's water runs; the cells that can
+    /// change (wet, or beside a wet one: a row's as the bits of a mask) and what goes from each to its
+    /// neighbours right and below (`flow`).
     level: Vec<f32>,
+    ease: Vec<f32>,
+    active: Vec<u128>,
+    east: Vec<f32>,
+    south: Vec<f32>,
     /// The surface without its water, worked out once a `run` (ground, islands, tilt, finger).
     base: Vec<f32>,
 }
@@ -96,8 +102,18 @@ fn noise(seed: u64, p: [f32; 2], cell: f32) -> f32 {
     a + (b - a) * sy
 }
 
+/// Calls `f` with each set bit's place in `m`, lowest first.
+fn for_bits(mut m: u128, mut f: impl FnMut(usize)) {
+    while m != 0 {
+        f(m.trailing_zeros() as usize);
+        m &= m - 1;
+    }
+}
+
 impl Land {
+    /// The land `w` cells across (at most 128: a row is one mask) and `h` down.
     pub fn new(w: usize, h: usize, seed: u64) -> Land {
+        assert!(w <= 128, "a row of the land is one mask, so at most 128 cells");
         let mut rng = Rng(seed | 1);
         let mut ground = vec![0.0; w * h];
         for y in 0..h {
@@ -122,8 +138,11 @@ impl Land {
             tilt: [0.0, 0.0],
             on: [true, true],
             pulse: 1.0,
-            flux: vec![0.0; w * h],
             level: vec![0.0; w * h],
+            ease: vec![0.0; w * h],
+            active: vec![0; h],
+            east: vec![0.0; w * h],
+            south: vec![0.0; w * h],
             base: vec![0.0; w * h],
         };
         land.carve(&mut rng);
@@ -251,24 +270,7 @@ impl Land {
                 let x = (c as usize + k).saturating_sub(MOUTH.1).min(w - 1);
                 self.water[x] += INFLOW * self.pulse * dt / n as f32 / (2 * MOUTH.1 + 1) as f32;
             }
-            for i in 0..w * h {
-                self.level[i] = self.base[i] + self.water[i];
-            }
-            self.flux.iter_mut().for_each(|f| *f = 0.0);
-            for y in 0..h {
-                for x in 0..w {
-                    let i = y * w + x;
-                    if x + 1 < w {
-                        self.exchange(i, i + 1);
-                    }
-                    if y + 1 < h {
-                        self.exchange(i, i + w);
-                    }
-                }
-            }
-            for i in 0..w * h {
-                self.water[i] = (self.water[i] + self.flux[i]).max(0.0);
-            }
+            self.flow();
             // off the screen's bottom and sides where the surface falls that way, the flood runs on
             for y in 0..h {
                 for x in [0, w - 1] {
@@ -297,27 +299,108 @@ impl Land {
         }
     }
 
-    /// Water moving between neighbours `a` and `b` this substep, from the higher surface to the lower.
-    fn exchange(&mut self, a: usize, b: usize) {
-        let d = self.level[a] - self.level[b];
-        // a thin sheet barely moves and a deep channel runs freely (Manning: flow goes as depth^5/3)
-        let up = if d > 0.0 {
-            self.water[a]
-        } else {
-            self.water[b]
-        };
-        if up < 0.004 {
-            // a film this thin only soaks in where it lies
-            return;
+    /// One substep's flow: water moving between each pair of neighbours, from the higher surface to the
+    /// lower, every pair from the substep's start, then each cell's water given what it gained and lost.
+    ///
+    /// Water runs only from a cell holding 4 mm or more, so only those cells and the cells beside them
+    /// can gain or lose any: most of the fan is dry, and the rest is passed over (its water stays as it
+    /// is, as adding nothing to it would leave it). A row's wet and changing cells are the bits of a mask.
+    /// Each pair is worked out once (`east`, `south`: what goes from a changing cell to its neighbour
+    /// right and below; nothing where neither is wet), and each cell's sum is taken in the order the pairs
+    /// were once visited row by row (from above, from the left, to the right, downward), so the water is
+    /// the same to the bit; how freely a cell's water runs (a power, the costly part) is worked out once a
+    /// cell rather than once a pair.
+    fn flow(&mut self) {
+        let (w, h) = (self.w, self.h);
+        for ((l, b), wa) in self.level.iter_mut().zip(&self.base).zip(&self.water) {
+            *l = b + wa;
         }
-        let k = FLOW * (up / RUNS).min(1.0).powf(5.0 / 3.0);
-        let f = if d > 0.0 {
-            (k * d).min(self.water[a] * 0.24)
-        } else {
-            (k * d).max(-self.water[b] * 0.24)
-        };
-        self.flux[a] -= f;
-        self.flux[b] += f;
+        // last substep's pairs, back to nothing
+        for (y, &m) in self.active.iter().enumerate() {
+            for_bits(m, |x| {
+                self.east[y * w + x] = 0.0;
+                self.south[y * w + x] = 0.0;
+            });
+        }
+        let all = if w == 128 { u128::MAX } else { (1u128 << w) - 1 };
+        let (mut above, mut here) = (0u128, self.wet_row(0));
+        for y in 0..h {
+            let below = if y + 1 < h { self.wet_row(y + 1) } else { 0 };
+            let m = (here | here << 1 | here >> 1 | above | below) & all;
+            self.active[y] = m;
+            let (level, water, ease) = (&self.level, &self.water, &self.ease);
+            // what goes from `a` to `b`, from the higher surface to the lower (a film this thin only
+            // soaks in where it lies)
+            let pair = |a: usize, b: usize| -> f32 {
+                let d = level[a] - level[b];
+                let from = if d > 0.0 { a } else { b };
+                if water[from] < 0.004 {
+                    return 0.0;
+                }
+                let k = ease[from];
+                if d > 0.0 {
+                    (k * d).min(water[a] * 0.24)
+                } else {
+                    (k * d).max(-water[b] * 0.24)
+                }
+            };
+            let (east, south) = (&mut self.east, &mut self.south);
+            for_bits(m, |x| {
+                let i = y * w + x;
+                if x + 1 < w {
+                    east[i] = pair(i, i + 1);
+                }
+                if y + 1 < h {
+                    south[i] = pair(i, i + w);
+                }
+            });
+            (above, here) = (here, below);
+        }
+        let (east, south) = (&self.east, &self.south);
+        for (y, &m) in self.active.iter().enumerate() {
+            for_bits(m, |x| {
+                let i = y * w + x;
+                let mut f = 0.0f32;
+                if y > 0 {
+                    f += south[i - w];
+                }
+                if x > 0 {
+                    f += east[i - 1];
+                }
+                if x + 1 < w {
+                    f -= east[i];
+                }
+                if y + 1 < h {
+                    f -= south[i];
+                }
+                self.water[i] = (self.water[i] + f).max(0.0);
+            });
+        }
+    }
+
+    /// Row `y`'s cells deep enough to run, as the bits of a mask, and how freely each runs (Manning: flow
+    /// goes as depth^5/3).
+    fn wet_row(&mut self, y: usize) -> u128 {
+        let w = self.w;
+        let row = &self.water[y * w..][..w];
+        // (eight cells a byte, which the compiler can do side by side)
+        let mut m = 0u128;
+        let (chunks, rest) = row.as_chunks::<8>();
+        for (j, c) in chunks.iter().enumerate() {
+            let mut b = 0u8;
+            for (k, &v) in c.iter().enumerate() {
+                b |= ((v >= 0.004) as u8) << k;
+            }
+            m |= (b as u128) << (8 * j);
+        }
+        for (k, &v) in rest.iter().enumerate() {
+            m |= ((v >= 0.004) as u128) << (8 * chunks.len() + k);
+        }
+        let ease = &mut self.ease[y * w..][..w];
+        for_bits(m, |x| {
+            ease[x] = FLOW * (row[x] / RUNS).min(1.0).powf(5.0 / 3.0);
+        });
+        m
     }
 
     /// An edge cell `i` losing water off the screen when its surface falls outward (the cell inward is
@@ -329,5 +412,31 @@ impl Land {
             // falling outward from j to i: it goes on falling from i outward
             self.water[i] = (self.water[i] - (FLOW * fall).min(self.water[i] * 0.24)).max(0.0);
         }
+    }
+}
+/// A fingerprint of the water after 300 runs, for proving a change to the flow keeps it bit for bit:
+/// `cargo test --release -p delta flow_fingerprint -- --ignored --nocapture`, before and after.
+#[cfg(test)]
+mod fingerprint {
+    use super::*;
+    #[test]
+    #[ignore] // a measuring tool, run by hand
+    fn flow_fingerprint() {
+        let mut l = Land::new(72, 156, 0x0CA7_A460);
+        let t = std::time::Instant::now();
+        for k in 0..300 {
+            l.tilt = [
+                ((k as f32) * 0.05).sin() * 0.3,
+                ((k as f32) * 0.03).cos() * 0.3,
+            ];
+            l.on = [k % 97 > 10, k % 131 > 20];
+            l.run(0.05, 72);
+        }
+        eprintln!("run {:?}", t.elapsed() / 300);
+        let mut h: u64 = 0;
+        for v in l.water.iter().chain(&l.green) {
+            h = h.wrapping_mul(1_000_003).wrapping_add(v.to_bits() as u64);
+        }
+        eprintln!("fingerprint {h:x}");
     }
 }
