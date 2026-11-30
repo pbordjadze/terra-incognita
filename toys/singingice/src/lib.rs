@@ -71,6 +71,9 @@ pub const RULES: [&str; 3] = [
     "Warmth heaves the ridge",
 ];
 
+/// Where it is on Terra's globe (longitude, latitude): the ice off Listvyanka, at the Angara's source.
+pub const PLACE: (f64, f64) = (104.90, 51.85);
+
 pub struct SingingIce {
     view: View,
     lake: Lake,
