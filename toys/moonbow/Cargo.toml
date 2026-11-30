@@ -22,5 +22,9 @@ image = { workspace = true }
 name = "moonbow-check"
 path = "src/bin/check.rs"
 
+[[bin]]
+name = "moonbow-bench"
+path = "src/bin/bench.rs"
+
 [lints]
 workspace = true

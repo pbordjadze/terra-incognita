@@ -199,6 +199,12 @@ fn polar(p: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(length(d) / u.bow.z, atan2(d.y, d.x));
 }
 
+// the angle along the arc from its top, for the brush's marks: it wraps only straight down, below the rim
+fn along_arc(p: vec2<f32>) -> f32 {
+  let d = p - u.bow.xy;
+  return atan2(d.x, -d.y);
+}
+
 // The white the eye sees: each bow a band of light (sharp outside, softer within), the sky inside the first
 // brighter, Alexander's band between the two darker. Returns (light added, brightness factor on the spray).
 fn bow_light(r: f32) -> vec2<f32> {
@@ -208,16 +214,18 @@ fn bow_light(r: f32) -> vec2<f32> {
   let o2 = u.bands[11].y;
   // brightest at the red edge, fading inward through the band and into the bright sky within
   let across = clamp((r - i1) / max(o1 - i1, 0.1), 0.0, 1.0);
-  let first = (0.12 + 0.88 * smoothstep(0.25, 0.85, across)) * smoothstep(i1 - 1.0, i1 + 1.0, r) * (1.0 - smoothstep(o1 - 0.6, o1 + 0.15, r));
+  // one even arc, the coloured bow's own width, a little brighter toward its outer edge; clear inside
+  let x = across * 2.0 - 1.0;
+  let first = (0.3 + 0.7 * (1.0 - x * x)) * (0.85 + 0.15 * across) * smoothstep(i1 - 0.8, i1 + 1.0, r) * (1.0 - smoothstep(o1 - 1.0, o1 + 0.4, r));
   let second = smoothstep(i2 - 0.6, i2 + 1.2, r) * (1.0 - smoothstep(o2 - 2.0, o2 + 1.0, r)) * u.look.x;
-  let inside = 1.0 + 0.12 * smoothstep(i1 - 10.0, i1, r) * (1.0 - smoothstep(i1, i1 + 0.5, r));
+  let inside = 1.0 + 0.04 * smoothstep(i1 - 6.0, i1, r) * (1.0 - smoothstep(i1, i1 + 0.5, r));
   let between = 1.0 - 0.1 * smoothstep(o1, o1 + 1.0, r) * (1.0 - smoothstep(i2 - 1.0, i2, r)) * u.look.x;
   return vec2<f32>(first + 0.12 * second, inside * between);
 }
 
 // ---- the photograph ----
 
-struct Shot { g: f32, drops: f32, spray: f32 };
+struct Shot { g: f32, drops: f32, spray: f32, lit: f32 };
 
 fn photograph(p: vec2<f32>, b: vec2<f32>) -> Shot {
   let y = p.y;
@@ -270,7 +278,8 @@ fn photograph(p: vec2<f32>, b: vec2<f32>) -> Shot {
   let lit = bow_light(b.x);
   let mist = (0.2 + 0.4 * s) * (0.35 + 0.65 * shade);
   let open = smoothstep(-0.05, 0.2, gorge_sd(p)) * 0.5 + 0.5;
-  let drops = smoothstep(0.08, 0.55, s) * shade;
+  // the drops the bow stands in; over the far rim's trees the plume stands in front of them
+  let drops = max(smoothstep(0.08, 0.55, s), 0.6 * smoothstep(-0.01, 0.01, tr)) * shade;
   g = mix(g, mist * mix(1.0, lit.y, drops), smoothstep(0.05, 0.85, s) * 0.85 * open);
   g = g + 0.7 * lit.x * drops;
   // the near rim: wet rock and the path, in the moon's light from behind the viewer
@@ -280,7 +289,7 @@ fn photograph(p: vec2<f32>, b: vec2<f32>) -> Shot {
   // the foreground leaves, front-lit and wet, over everything
   let lf = leaves(p);
   if lf.x > 0.0 { g = 0.20 + 0.16 * (1.0 - smoothstep(0.0, 0.12, lf.y)) + 0.08 * noise(p * 60.0); }
-  return Shot(g, drops, s);
+  return Shot(g, drops, s, lit.x * drops);
 }
 
 // ---- the colourists ----
@@ -320,8 +329,9 @@ fn sparkle(p: vec2<f32>, c: vec2<f32>, s: f32) -> f32 {
 
 // The bow's colourists: one band each, one stroke along the arc as wide as the band, flooded outward from
 // the origin as far as the band's fill, the two fronts tipped with gold sparkles.
-fn bow_dyes(p: vec2<f32>, drops: f32) -> vec3<f32> {
+fn bow_dyes(p: vec2<f32>, drops: f32) -> vec4<f32> {
   var tr = vec3<f32>(1.0);
+  var glint = 0.0;
   let f = u.a.z;
   for (var i = 0; i < 12; i = i + 1) {
     let b = u.bands[i];
@@ -336,7 +346,8 @@ fn bow_dyes(p: vec2<f32>, drops: f32) -> vec3<f32> {
     da = da - 2.0 * PI * floor((da + PI) / (2.0 * PI));
     let bw = b.y - b.x;
     // one stroke along the arc, the band's width, laid a little in or out on each frame and wavering
-    let wob = (noise(vec2<f32>(pr.y * 4.0 + f * 11.3, k)) - 0.5) * bw * 0.5 + (h3(vec3<f32>(f, k, 3.0)) - 0.5) * bw * 0.25;
+    let aa = along_arc(q);
+    let wob = (noise(vec2<f32>(aa * 4.0 + f * 11.3, k)) - 0.5) * bw * 0.5 + (h3(vec3<f32>(f, k, 3.0)) - 0.5) * bw * 0.25;
     let soft = bw * 0.2;
     let lo = b.x + wob;
     let hi = b.y + wob + (h3(vec3<f32>(f, k, 4.0)) - 0.5) * bw * 0.2;
@@ -345,7 +356,7 @@ fn bow_dyes(p: vec2<f32>, drops: f32) -> vec3<f32> {
     // the flood's front, ragged where the brush stopped
     let ragged = (noise(vec2<f32>(pr.x * 2.0, f * 7.0 + k)) - 0.5) * 0.03;
     let reach = smoothstep(-0.008, 0.008, (fill * PI * 1.02 - abs(da)) * rs + ragged);
-    let streak = 0.8 + 0.4 * noise(vec2<f32>(pr.y * rs * 90.0 + f * 2.0, (pr.x - lo) / bw * 5.0 + k));
+    let streak = 0.8 + 0.4 * noise(vec2<f32>(aa * rs * 90.0 + f * 2.0, (pr.x - lo) / bw * 5.0 + k));
     let edge = 1.0 + 0.15 * (1.0 - smoothstep(0.0, 0.3, min(pr.x - lo, hi - pr.x) / bw));
     var d = band * reach * streak * edge;
     // the second bow is fainter; where the white bow thins the colourist painted it thinner
@@ -358,21 +369,25 @@ fn bow_dyes(p: vec2<f32>, drops: f32) -> vec3<f32> {
       for (var side = -1.0; side < 2.0; side = side + 2.0) {
         let a = u.stage.w + side * front;
         let c = u.bow.xy + vec2<f32>(cos(a), sin(a)) * mid;
-        tr = tr * dye(GOLD, 1.6 * b.w * sparkle(q, c, s));
+        glint = max(glint, b.w * sparkle(q, c, s));
       }
     }
   }
-  return tr;
+  return vec4<f32>(tr, glint);
 }
 
 // The scene's colourists: the sky's plum, the walls' midnight, the trees' and leaves' moss, the spray's
 // lavender, a dab of gold on each star.
-fn scene_dyes(p: vec2<f32>, s: f32) -> vec3<f32> {
+fn scene_dyes(p: vec2<f32>, s: f32, lit: f32) -> vec3<f32> {
   var tr = vec3<f32>(1.0);
+  // where the bow's light stands in front, the scene's paint is thinned under it
+  let thin = 1.0 - 0.75 * clamp(lit, 0.0, 1.0);
   // the sky, in long strokes side to side
   var q = p + reg(1.0);
   let open_sky = min(sky_sd(q) - 0.006, (0.22 - s) * 0.6);
-  tr = tr * dye(NIGHTSHADE, 0.85 * brush(open_sky, q.x, q.y, 0.035, 1.0));
+  let sa = q.x * 0.94 + q.y * 0.34;
+  let sc = q.y * 0.94 - q.x * 0.34 + 0.012 * sin(q.x * 11.0);
+  tr = tr * dye(NIGHTSHADE, 0.85 * thin * brush(open_sky, sa, sc, 0.06, 1.0));
   // the walls, in strokes down them
   q = p + reg(2.0);
   let rock = max(wall_sd(q, false), wall_sd(q, true) - 0.6 * u.bow.w);
@@ -380,7 +395,7 @@ fn scene_dyes(p: vec2<f32>, s: f32) -> vec3<f32> {
   // the trees and the leaves
   q = p + reg(3.0);
   let green = max(trees_sd(q) + 0.003, leaves(q).x);
-  tr = tr * dye(MOSS, 0.9 * brush(green, q.x + q.y, q.x - q.y, 0.012, 3.0));
+  tr = tr * dye(MOSS, 0.9 * thin * brush(green, q.x + q.y, q.x - q.y, 0.012, 3.0));
   // the spray and the falling water, a thin wash
   q = p + reg(4.0);
   let wet = max((s - 0.3) * 0.2, wall_sd(q, true) + 0.01);
@@ -407,6 +422,9 @@ fn scene_dyes(p: vec2<f32>, s: f32) -> vec3<f32> {
   let grain = (h1(fc.xy + vec2<f32>(u.a.z * 7.31, u.a.z * 3.17)) - 0.5) * 0.09;
   let g = clamp(shot.g * (1.0 + grain) + grain * 0.25, 0.0, 1.0);
   var col = mix(lin(NIGHT), lin(PAPER), pow(g, 1.45));
-  col = col * scene_dyes(p, shot.spray) * bow_dyes(p, shot.drops);
+  let bow = bow_dyes(p, shot.drops);
+  col = col * scene_dyes(p, shot.spray, shot.lit) * bow.xyz;
+  // the sparkles are light: gold laid on, brighter than the paper under it
+  col = mix(col, lin(GOLD) * 1.25, clamp(bow.w, 0.0, 1.0));
   return vec4<f32>(pow(col, vec3<f32>(1.0 / 2.2)), 1.0);
 }
