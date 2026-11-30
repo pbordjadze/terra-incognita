@@ -39,7 +39,8 @@ def plan(seed: int, seconds: float) -> dict:
         elif k < 0.78:
             events.append({"t": round(t, 2), "shake": True})
         elif k < 0.9:
-            for anchor in ["front", "serac", "berg", "water"]:
+            # "berg" is left out: there may be none afloat to name
+            for anchor in ["front", "serac", "water"]:
                 if r.random() < 0.5:
                     events.append({"t": round(t, 2), "tap": anchor, "inert": True})
                     t += 0.05

@@ -82,9 +82,13 @@ impl Rng {
     }
 }
 
-/// A plucked string: a delay line fed back through a gentle low-pass.
+/// A plucked string: a delay line fed back through a gentle low-pass. The voices are a fixed pool made
+/// with the studio, each line long enough for the lowest note, so playing never allocates on the audio
+/// thread.
 struct Pluck {
     line: Vec<f32>,
+    n: usize,
+    on: bool,
     i: usize,
     amp: f32,
     last: f32,
@@ -153,14 +157,29 @@ pub struct Studio {
     blow: f32,
 }
 
+/// The pluck voices, the longest a delay line gets (samples), and how many cues can wait.
+const PLUCKS: usize = 16;
+const LINE_MAX: usize = 4000;
+const PENDING: usize = 256;
+
 impl Studio {
     fn new(shared: Arc<Mutex<Shared>>) -> Studio {
         Studio {
             shared,
-            pending: Vec::new(),
-            plucks: Vec::new(),
-            glides: Vec::new(),
-            bursts: Vec::new(),
+            pending: Vec::with_capacity(PENDING),
+            plucks: (0..PLUCKS)
+                .map(|_| Pluck {
+                    line: vec![0.0; LINE_MAX],
+                    n: 8,
+                    on: false,
+                    i: 0,
+                    amp: 0.0,
+                    last: 0.0,
+                    age: 0.0,
+                })
+                .collect(),
+            glides: Vec::with_capacity(8),
+            bursts: Vec::with_capacity(12),
             rng: Rng(0x9e37_79b9),
             roll: 0.0,
             grind: 0.0,
@@ -188,21 +207,30 @@ impl Studio {
     fn start(&mut self, c: Cue, rate: f32) {
         match c {
             Cue::Pluck(f, a) => {
-                if self.plucks.len() >= 16 {
-                    self.plucks.remove(0);
+                // a free voice, or else the oldest
+                let mut v = 0;
+                for (j, p) in self.plucks.iter().enumerate() {
+                    if !p.on {
+                        v = j;
+                        break;
+                    }
+                    if p.age > self.plucks[v].age {
+                        v = j;
+                    }
                 }
-                let n = ((rate / f.max(30.0)) as usize).clamp(8, 4000);
+                let n = ((rate / f.max(30.0)) as usize).clamp(8, LINE_MAX);
+                let rng = &mut self.rng;
+                let p = &mut self.plucks[v];
                 // the quill: a bright, short burst
-                let line = (0..n)
-                    .map(|k| self.rng.f() * (1.0 - k as f32 / n as f32 * 0.5))
-                    .collect();
-                self.plucks.push(Pluck {
-                    line,
-                    i: 0,
-                    amp: a,
-                    last: 0.0,
-                    age: 0.0,
-                });
+                for (k, x) in p.line[..n].iter_mut().enumerate() {
+                    *x = rng.f() * (1.0 - k as f32 / n as f32 * 0.5);
+                }
+                p.n = n;
+                p.on = true;
+                p.i = 0;
+                p.amp = a;
+                p.last = 0.0;
+                p.age = 0.0;
             }
             Cue::Glide(f0, f1, dur, amp) => {
                 if self.glides.len() >= 8 {
@@ -233,12 +261,11 @@ impl Studio {
         }
     }
 
-    /// One sample of everything before the tape.
-    fn voice(&mut self, dt: f32, rate: f32) -> f32 {
-        let tau = std::f32::consts::TAU;
+    /// The spinet's strings sounding now: one sample.
+    fn strings(&mut self, dt: f32) -> f32 {
         let mut s = 0.0;
-        for p in &mut self.plucks {
-            let n = p.line.len();
+        for p in self.plucks.iter_mut().filter(|p| p.on) {
+            let n = p.n;
             let cur = p.line[p.i];
             let next = p.line[(p.i + 1) % n];
             // the string's loss: a little each pass, more on the high partials
@@ -249,7 +276,19 @@ impl Studio {
             s += cur * p.amp * 0.5;
             p.age += dt;
         }
-        self.plucks.retain(|p| p.age < 2.5);
+        for p in &mut self.plucks {
+            if p.age >= 2.5 {
+                p.on = false;
+            }
+        }
+        s
+    }
+
+    /// One sample of everything before the tape.
+    fn voice(&mut self, dt: f32, rate: f32) -> f32 {
+        let tau = std::f32::consts::TAU;
+        let mut s = 0.0;
+        s += self.strings(dt);
         for g in &mut self.glides {
             let u = (g.t / g.dur).min(1.0);
             let f = g.f0 * (g.f1 / g.f0).powf(u);
@@ -341,25 +380,28 @@ impl Studio {
 
 impl Synth for Studio {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        // nothing here allocates or frees: the cues wait in a list made with room for them (any past it
+        // are dropped), and they start in place
         if let Ok(mut sh) = self.shared.try_lock() {
-            self.pending.append(&mut sh.cues);
+            for c in sh.cues.drain(..) {
+                if self.pending.len() < PENDING {
+                    self.pending.push(c);
+                }
+            }
             self.target = [sh.roll, sh.grind, sh.swell];
         }
         let rate_f = rate as f32;
         let dt = 1.0 / rate_f;
         let block = (out.len() / channels.max(1)) as f32 * dt;
-        let mut due = Vec::new();
-        self.pending.retain_mut(|(after, c)| {
-            *after -= block;
-            if *after <= 0.0 {
-                due.push(*c);
-                false
+        let mut k = 0;
+        while k < self.pending.len() {
+            self.pending[k].0 -= block;
+            if self.pending[k].0 <= 0.0 {
+                let c = self.pending.remove(k).1;
+                self.start(c, rate_f);
             } else {
-                true
+                k += 1;
             }
-        });
-        for c in due {
-            self.start(c, rate_f);
         }
         let tau = std::f32::consts::TAU;
         for frame in out.chunks_mut(channels.max(1)) {

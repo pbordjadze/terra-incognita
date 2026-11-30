@@ -544,7 +544,10 @@ impl Toy for Calving {
         }
         self.hear();
         if !self.fjord.sane() {
+            // a fresh fjord, the reader's switches kept as they were
+            let on = self.fjord.on;
             self.fjord = Fjord::new(SEED);
+            self.fjord.on = on;
         }
     }
 
