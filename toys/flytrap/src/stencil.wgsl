@@ -142,8 +142,10 @@ fn stencil(k: i32, p: vec2<f32>, frame: f32) -> f32 {
   }
   // a scratch down the emulsion, lasting a few seconds, wandering
   let sx = u.size.x * (0.2 + 0.6 * vnoise(vec2<f32>(floor(frame / 90.0), 2.0))) + 4.0 * ppp * sin(frame * 0.3);
-  let scr = (1.0 - smoothstep(0.3 * ppp, 1.0 * ppp, abs(fc.x - sx))) * step(0.55, vnoise(vec2<f32>(floor(frame / 90.0), 9.0)));
-  lum = mix(lum, 0.95, scr * 0.6);
+  // (now and then, and broken where the emulsion held; it cuts the dye too, so it is laid on last)
+  let broken = smoothstep(0.35, 0.5, vnoise(vec2<f32>(fc.y / (70.0 * ppp), frame * 0.7)));
+  let scr = (1.0 - smoothstep(0.3 * ppp, 0.9 * ppp, abs(fc.x - sx)))
+    * step(0.7, vnoise(vec2<f32>(floor(frame / 90.0), 9.0))) * broken;
   // the print: silver in a slightly warm base
   var col = mix(vec3<f32>(0.05, 0.045, 0.04), vec3<f32>(0.97, 0.95, 0.9), clamp(lum, 0.0, 1.0));
   // the dyes, each through its own stencil, the velvet's streaks running down the film
@@ -155,6 +157,7 @@ fn stencil(k: i32, p: vec2<f32>, frame: f32) -> f32 {
       col = col * mix(vec3<f32>(1.0), dye_color(k), a);
     }
   }
+  col = mix(col, vec3<f32>(0.93, 0.92, 0.88), scr * 0.45);
   col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
   if (u.dens2.z > 0.5) {
     col = pow(col, vec3<f32>(2.2));

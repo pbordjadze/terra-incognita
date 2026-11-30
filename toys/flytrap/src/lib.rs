@@ -40,6 +40,9 @@ pub const RULES: [&str; 3] = [
 /// How near (points) a finger must come to a hair to bend it.
 const REACH_PT: f64 = 34.0;
 
+/// A finger down: its id, where it is, the hair under it (trap, lobe, hair), and how far it has gone.
+type Finger = (u64, [f64; 2], Option<(usize, usize, usize)>, f32);
+
 pub struct Flytrap {
     film: Film,
     traps: Vec<Trap>,
@@ -49,7 +52,7 @@ pub struct Flytrap {
     t: f32,
     pub on: [bool; 3],
     /// The finger: its id, where (points), the hair it last bent, the depth to draw the probe at.
-    finger: Option<(u64, [f64; 2], Option<(usize, usize, usize)>, f32)>,
+    finger: Option<Finger>,
     next_spawn: f32,
     pit: sound::Pit,
     soft: bool,
@@ -405,8 +408,7 @@ impl Toy for Flytrap {
                 }
                 let at = [e.x, e.y];
                 let now = self.hair_at(ctx, at, REACH_PT * 0.5).map(|h| h.0);
-                if now.is_some() && now != last {
-                    let h = now.unwrap();
+                if let Some(h) = now.filter(|_| now != last) {
                     self.touched(h.0, h.1, h.2);
                     ctx.feel(toy_kit::Haptic::Tick);
                 }
@@ -557,7 +559,7 @@ impl Toy for Flytrap {
             [s[0] as f64 / k, s[1] as f64 / k]
         };
         Some(toy_kit::info::Demo::new(
-            "Flytraps count. Touch a trap's hairs twice.",
+            "Touch a trap's hairs twice. It counts.",
             vec![
                 toy_kit::info::Stroke::tap(0.6, at(1, 2)),
                 toy_kit::info::Stroke::tap(1.8, at(0, 1)),
@@ -576,10 +578,10 @@ impl Toy for Flytrap {
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
-            "Venus flytraps grow wild only near Wilmington, North Carolina, in savannas like the Green Swamp.",
-            "A trap counts: two touches on its trigger hairs within about 30 seconds and it snaps shut in a fraction of a second.",
-            "Small insects slip out between its teeth; one that struggles touches the hairs again, and at five it seals to digest.",
-            "Touch a trap's hairs. Days pass in seconds.",
+            "Wild Venus flytraps grow only near Wilmington, North Carolina.",
+            "A trap counts touches on its trigger hairs: two within 30 seconds snap it shut.",
+            "Small prey slips out between the teeth; a struggling one keeps touching, and at five touches the trap seals.",
+            "Touch the hairs. Gold shows the count; days pass in seconds.",
         ]))
     }
 
@@ -597,7 +599,7 @@ impl Toy for Flytrap {
         // the hairs of the front traps, by trap and lobe and hair, and a bare patch of sand
         let mut v = Vec::new();
         if let Some(ctx_size) = self.last_size {
-            let cam = Cam::new(ctx_size[0] as f32, ctx_size[1] as f32);
+            let cam = Cam::new(ctx_size[0], ctx_size[1]);
             let k = ctx_size[2] as f64;
             for &i in &[0usize, 12, 15, 19] {
                 let tr = &self.traps[i];

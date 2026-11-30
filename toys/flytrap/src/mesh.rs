@@ -17,8 +17,6 @@ pub struct Vert {
     pub uv: [f32; 2],
     pub mat: f32,
     pub dye: f32,
-    /// The count's wave: above 0 inside its reach.
-    pub wave: f32,
     /// Lobes: which face the lens sees (>0 the inner).
     pub face: f32,
 }
@@ -36,6 +34,7 @@ pub const D_CARMINE: f32 = 1.0;
 pub const D_GREEN: f32 = 2.0;
 pub const D_YELLOW: f32 = 4.0;
 pub const D_AMBER: f32 = 5.0;
+pub const D_GOLD: f32 = 6.0;
 pub const D_LOBE: f32 = 10.0;
 
 /// The light: the morning sun from the upper left behind the lens's shoulder.

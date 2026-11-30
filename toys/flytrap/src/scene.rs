@@ -247,7 +247,7 @@ pub fn leaves() -> Vec<Leaf> {
                 petiole: p,
                 length: l,
                 width: w,
-                lean: lean.to_radians(),
+                lean: (0.55 * lean).to_radians(),
                 turn: turn.to_radians(),
             });
         }

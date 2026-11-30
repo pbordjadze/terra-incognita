@@ -2,7 +2,9 @@
 //! petioles), the insects, the savanna's plants, the probe.
 
 use crate::bugs::{Bug, Kind};
-use crate::mesh::{self, Mesh, Vert, D_AMBER, D_CARMINE, D_GREEN, D_LOBE, D_NONE, D_YELLOW};
+use crate::mesh::{
+    self, Mesh, Vert, D_AMBER, D_CARMINE, D_GOLD, D_GREEN, D_LOBE, D_NONE, D_YELLOW,
+};
 use crate::scene::{self, hash, V3};
 use crate::trap::{self, Trap, HAIRS};
 
@@ -19,10 +21,7 @@ const LUM_OUT: f32 = 0.56;
 pub fn trap(m: &mut Mesh, tr: &Trap, t: f32) {
     let fr = tr.frame();
     let eye = m.cam.eye;
-    let wave = tr.wave(t);
     let dead = tr.dead;
-    let (hl, hh) = tr.hit;
-    let hs = HAIRS[hh];
     for lobe in 0..2 {
         let mut grid = vec![[Vert::default(); RHO.len()]; NS + 1];
         for (i, row) in grid.iter_mut().enumerate() {
@@ -41,12 +40,6 @@ pub fn trap(m: &mut Mesh, tr: &Trap, t: f32) {
                 let glow = 1.0 - dead * 0.75;
                 let lin = LUM_IN * mesh::light(n) * glow;
                 let lout = LUM_OUT * mesh::light(scene::mul(n, -1.0)) * glow;
-                // the count's wave: its distance from the touched hair, across the midrib to the other lobe
-                let side = |l: usize, r: f32| if l == hl { r } else { -r };
-                let ds = (s - hs[0]) * 0.5 * tr.leaf.length;
-                let dr = (side(lobe, rho * trap::lobe_rim(s)) - hs[1] * trap::lobe_rim(hs[0]))
-                    * tr.leaf.width;
-                let dist = (ds * ds + dr * dr).sqrt() / tr.leaf.width;
                 let Some(sp) = m.cam.project(p) else {
                     return;
                 };
@@ -57,7 +50,6 @@ pub fn trap(m: &mut Mesh, tr: &Trap, t: f32) {
                     uv: [s, rho],
                     mat: mesh::M_LOBE,
                     dye: if dead > 0.5 { 0.0 } else { D_LOBE },
-                    wave: if wave > 0.0 { wave - dist } else { -1.0 },
                     face,
                 };
             }
@@ -74,6 +66,44 @@ pub fn trap(m: &mut Mesh, tr: &Trap, t: f32) {
         }
         teeth(m, tr, &fr, lobe);
         hairs(m, tr, &fr, lobe);
+    }
+    marks(m, tr, &fr, t);
+}
+
+/// The count, as the colourist dabbed it: one gold mark for each touch the trap holds, in a row along the
+/// face the lens sees, so one, two … five can be told apart (the calcium isn't in the picture; this is
+/// the toy's own).
+fn marks(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, t: f32) {
+    let (n, k) = tr.marks(t);
+    if n == 0 || k <= 0.02 {
+        return;
+    }
+    let eye = m.cam.eye;
+    // the face that looks most at the lens: either lobe, inside or out
+    let mut best = (f32::MIN, 0, 1.0);
+    for lobe in 0..2 {
+        let (p, n_in) = tr.lobe_point(fr, lobe, 0.0, 0.5);
+        let to_eye = scene::norm(scene::sub(eye, p));
+        // shut, the insides face each other: only an outer face can be seen
+        let sides: &[f32] = if tr.gape < 0.35 {
+            &[-1.0]
+        } else {
+            &[1.0, -1.0]
+        };
+        for &side in sides {
+            let f = side * scene::dot(n_in, to_eye);
+            if f > best.0 {
+                best = (f, lobe, side);
+            }
+        }
+    }
+    let (_, lobe, side) = best;
+    let r = 0.13 * tr.leaf.width * (0.45 + 0.55 * k);
+    for i in 0..n.min(trap::SEAL_AT) {
+        let s = -0.6 + 0.3 * i as f32;
+        let (p, n_in) = tr.lobe_point(fr, lobe, s, 0.6);
+        let c = scene::madd(p, n_in, side * 0.25);
+        m.ellipse(c, fr.x, r, r, 0.9, D_GOLD, mesh::M_FLAT);
     }
 }
 
@@ -94,8 +124,8 @@ fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize) {
         ));
         let mid = scene::madd(rim, dir, 0.55 * len);
         let tip = scene::madd(scene::madd(rim, dir, len), n_in, 0.08 * len);
-        m.line(rim, mid, 0.05, 0.035, lum, D_NONE, 1.6);
-        m.line(mid, tip, 0.035, 0.012, lum * 1.05, D_NONE, 1.1);
+        m.line(rim, mid, 0.032, 0.022, lum, D_NONE, 1.2);
+        m.line(mid, tip, 0.022, 0.008, lum * 1.05, D_NONE, 0.9);
     }
 }
 
@@ -325,10 +355,13 @@ fn body(m: &mut Mesh, b: &Bug, at: &Pose, husk: bool, dye: f32) {
     }
 }
 
+/// A wiregrass blade: base (x, z), height, lean (x, z per cm up), sway phase, grey.
+type Blade = ([f32; 2], f32, [f32; 2], f32, f32);
+
 /// The savanna's plants, placed once.
 pub struct Plants {
     /// Wiregrass blades: base (x, z), height, lean (x, z per cm up), sway phase, grey.
-    blades: Vec<([f32; 2], f32, [f32; 2], f32, f32)>,
+    blades: Vec<Blade>,
     /// Pitcher plants: base (x, z), height, mouth radius.
     pitchers: Vec<([f32; 2], f32, f32)>,
     /// Pine needles on the sand: two ends.
@@ -352,7 +385,7 @@ impl Plants {
                     [x + 0.3 * a, z],
                     h,
                     lean,
-                    hash(k * 5 + 7) * 6.28,
+                    hash(k * 5 + 7) * std::f32::consts::TAU,
                     0.45 + 0.3 * hash(k * 5 + 8),
                 ));
             }
@@ -368,7 +401,7 @@ impl Plants {
         for i in 0..40u32 {
             let x = (hash(2000 + i) - 0.5) * 26.0;
             let z = -2.0 + hash(2100 + i) * 24.0;
-            let a = hash(2200 + i) * 6.28;
+            let a = hash(2200 + i) * std::f32::consts::TAU;
             let l = 3.0 + hash(2300 + i) * 6.0;
             let p = [x, 0.03, z];
             needles.push((p, [x + a.cos() * l, 0.03, z + a.sin() * l * 0.6]));
@@ -516,23 +549,25 @@ pub fn dimple(m: &mut Mesh, g: V3, age: f32) {
     if k <= 0.0 {
         return;
     }
-    let r = 0.22 + 0.1 * (1.0 - k);
-    m.ellipse(
-        [g[0], 0.02, g[2]],
-        [1.0, 0.0, 0.0],
-        r * 1.5,
-        r * 1.5,
-        0.78,
-        D_NONE,
-        mesh::M_FLAT,
-    );
-    m.ellipse(
-        [g[0], 0.03, g[2] - 0.02],
-        [1.0, 0.0, 0.0],
-        r,
-        r,
-        0.62 - 0.3 * k,
-        D_NONE,
-        mesh::M_FLAT,
-    );
+    // a fingertip's dent: a pale rim of thrown sand, the hollow in shadow, and grains flung out at first
+    let r = 0.45;
+    let flat = |c: V3, a: f32, lum: f32, m: &mut Mesh| {
+        m.ellipse(c, [1.0, 0.0, 0.0], a, a * 0.9, lum, D_NONE, mesh::M_FLAT)
+    };
+    flat([g[0], 0.02, g[2]], r * 1.3, 0.7, m);
+    flat([g[0] + 0.05, 0.03, g[2] - 0.02], r, 0.62 - 0.32 * k, m);
+    flat([g[0] - 0.12, 0.04, g[2] + 0.05], r * 0.55, 0.5 - 0.3 * k, m);
+    let fly = (age / 0.35).min(1.0);
+    for i in 0..10u32 {
+        let a = hash(4100 + i) * std::f32::consts::TAU;
+        let d = r * (1.2 + 1.3 * hash(4200 + i)) * (0.4 + 0.6 * fly);
+        let up = 0.6 * (fly * std::f32::consts::PI).sin();
+        let c = [g[0] + a.cos() * d, 0.04 + up, g[2] + a.sin() * d * 0.7];
+        flat(
+            c,
+            0.07 + 0.05 * hash(4300 + i),
+            0.25 + 0.5 * hash(4400 + i),
+            m,
+        );
+    }
 }

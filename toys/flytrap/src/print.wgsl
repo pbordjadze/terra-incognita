@@ -116,13 +116,20 @@ fn fbm(p: vec2<f32>) -> f32 {
   // the sand's grains catching the sun
   lum = lum + 0.05 * (h21(floor(q * 40.0)) - 0.5);
   // fallen needles, criss-crossing
-  for (var j = 0; j < 2; j = j + 1) {
-    let a = f32(j) * 1.3 + 0.4;
-    let r = mat2x2<f32>(cos(a), -sin(a), sin(a), cos(a)) * q;
-    let cell = floor(r * vec2<f32>(0.25, 3.0));
-    let f = fract(r * vec2<f32>(0.25, 3.0));
-    let on = step(0.7, h21(cell + f32(j) * 13.0)) * (1.0 - smoothstep(0.03, 0.09, abs(f.y - 0.5)));
-    lum = mix(lum, 0.28, on * 0.7);
+  // each 3 cm cell may hold one needle, lying at its own angle, so they never line up
+  for (var j = 0; j < 3; j = j + 1) {
+    let qq = q / 3.0 + vec2<f32>(f32(j) * 0.37, f32(j) * 0.71);
+    let cell = floor(qq);
+    let f = fract(qq) - 0.5;
+    let a = h21(cell + 7.1 * f32(j)) * 6.2832;
+    let dir = vec2<f32>(cos(a), sin(a));
+    let along = dot(f, dir);
+    let across = dot(f, vec2<f32>(-dir.y, dir.x));
+    let len = 0.25 + 0.2 * h21(cell + 3.3);
+    let on = step(0.55, h21(cell + 13.0 * f32(j) + 1.0))
+      * (1.0 - smoothstep(0.006, 0.016, abs(across)))
+      * (1.0 - smoothstep(len - 0.04, len, abs(along)));
+    lum = mix(lum, 0.3, on * 0.6);
   }
   // the far ground fades into the haze toward the grass
   let haze = smoothstep(60.0, 400.0, depth_cm);
@@ -138,8 +145,7 @@ struct VIn {
   @location(3) uv: vec2<f32>,
   @location(4) mat: f32,
   @location(5) dye: f32,
-  @location(6) wave: f32,
-  @location(7) face: f32,
+  @location(6) face: f32,
 };
 
 struct VOut {
@@ -149,9 +155,8 @@ struct VOut {
   @location(2) uv: vec2<f32>,
   @location(3) @interpolate(flat) mat: f32,
   @location(4) @interpolate(flat) dye: f32,
-  @location(5) wave: f32,
-  @location(6) face: f32,
-  @location(7) depth: f32,
+  @location(5) face: f32,
+  @location(6) depth: f32,
 };
 
 @vertex fn vs_mesh(v: VIn) -> VOut {
@@ -164,7 +169,6 @@ struct VOut {
   o.uv = v.uv;
   o.mat = v.mat;
   o.dye = v.dye;
-  o.wave = v.wave;
   o.face = v.face;
   o.depth = v.pos.z;
   return o;
@@ -208,8 +212,6 @@ fn dye_masks(d: i32, o: ptr<function, Out>) {
       lum = v.alt * (0.92 + 0.08 * sin(rho * 40.0 + s * 3.0));
       if (d == 10) { d = 2; }
     }
-    // the count: where the wave has reached, the colourist cut the stencil for gold, not carmine
-    if (v.wave > 0.0 && (d == 1 || d == 2)) { d = 6; }
   } else if (m == 2) {
     // a body: a dull shine
     let r2 = dot(v.uv, v.uv);

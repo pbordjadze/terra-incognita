@@ -80,7 +80,7 @@ impl Piano {
         self.voices.push(Voice {
             osc,
             hammer: vel * 0.25,
-            noise: 0x1234_567 ^ (midi as u32).wrapping_mul(7919),
+            noise: 0x0123_4567 ^ (midi as u32).wrapping_mul(7919),
             lp: 0.0,
             pan: pan.clamp(-1.0, 1.0),
             hold: (dur * self.rate) as i64,
@@ -130,7 +130,7 @@ impl Piano {
             *l += s * p.cos();
             *r += s * p.sin();
         }
-        if self.voices.len() > 0 && self.voices[0].age & 255 == 0 {
+        if !self.voices.is_empty() && self.voices[0].age & 255 == 0 {
             self.voices
                 .retain(|v| v.osc.iter().any(|o| o[4].abs() > 2e-5) || v.hammer > 1e-4);
         }
@@ -302,9 +302,7 @@ impl Pianist {
             } else {
                 let up = if self.tune > 81 {
                     -1
-                } else if self.tune < 70 {
-                    1
-                } else if self.rnd() < 0.5 {
+                } else if self.tune < 70 || self.rnd() < 0.5 {
                     1
                 } else {
                     -1

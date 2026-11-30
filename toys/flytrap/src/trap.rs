@@ -29,7 +29,7 @@ pub const SNAP_S: [f32; 4] = [0.28, 0.38, 0.53, 0.77];
 /// A trap dies after this many closings.
 pub const LIFE: u32 = 4;
 /// The open gape, each lobe's angle from the trap's midplane (radians).
-pub const OPEN: f32 = 0.88;
+pub const OPEN: f32 = 0.72;
 /// Shut loosely (teeth crossed, a gap a small insect can pass).
 pub const LOOSE: f32 = 0.10;
 
@@ -327,29 +327,19 @@ impl Trap {
         }
     }
 
-    /// The count's wave over the lobes (in lobe widths from the touched hair; 0 none). Each touch sends it
-    /// running out from the hair at about a lobe a second. Open, it covers as much as the calcium left
-    /// (one touch, then fading over the half minute); at the snap it floods the trap; shut, it stands a step
-    /// wider for every touch counted, and at the seal floods again, fading as the trap digests.
-    pub fn wave(&self, t: f32) -> f32 {
-        let run = ((t - self.hit_t) * 1.8).clamp(0.0, 3.0);
-        let since = t - self.hit_t;
-        let reach = match self.state {
-            State::Open => 0.75 * self.ca,
-            State::Snap { .. } => 3.0,
-            State::Shut { t0 } if t - t0 < 0.8 => 3.0,
-            State::Shut { .. } => 0.36 * self.count as f32,
-            State::Seal { .. } => 3.0,
-            State::Digest { until } => {
-                let left = (until - t) / DIGEST_S;
-                3.0 * ((left - 0.6) / 0.4).clamp(0.0, 1.0)
+    /// The count as the colourist marks it: how many gold dabs stand on the trap, and how large (0..1).
+    /// Open, one for each touch counted, shrinking as the calcium falls toward forgetting it (half the
+    /// first touch's is gone at 30 s); shut, one more for each struggle, up to five; sealing, they fade.
+    pub fn marks(&self, t: f32) -> (u32, f32) {
+        match self.state {
+            State::Open => {
+                let k = ((self.ca - 0.5) / 0.5).clamp(0.0, 1.0).sqrt();
+                (self.count, k)
             }
-            _ => 0.0,
-        };
-        if reach < 0.03 || since < 0.0 {
-            return 0.0;
+            State::Snap { .. } | State::Shut { .. } => (self.count.min(SEAL_AT), 1.0),
+            State::Seal { t0 } => (SEAL_AT, (1.0 - (t - t0) / SEAL_S).clamp(0.0, 1.0)),
+            _ => (0, 0.0),
         }
-        run.min(reach)
     }
 
     /// A point on lobe `lobe` (0: side −S, 1: +S) at (s, ρ), and its inner normal.

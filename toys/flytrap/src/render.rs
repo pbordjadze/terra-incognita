@@ -229,7 +229,7 @@ impl Film {
         let print_layout = pl(&[&u_layout]);
         let attrs = wgpu::vertex_attr_array![
             0 => Float32x3, 1 => Float32, 2 => Float32, 3 => Float32x2,
-            4 => Float32, 5 => Float32, 6 => Float32, 7 => Float32
+            4 => Float32, 5 => Float32, 6 => Float32
         ];
         let verts = [Some(wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<Vert>() as u64,
