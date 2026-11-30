@@ -86,7 +86,7 @@ impl Bowl {
         }
     }
     /// One sample, `dt` seconds; `n` white noise.
-    fn next(&mut self, dt: f32, n: f32, t: f32) -> f32 {
+    fn next(&mut self, dt: f32, n: f32, t: f64) -> f32 {
         // the speech of a rubbed glass is slow to come, slower to go
         let k = if self.want > self.amp {
             dt / 0.22
@@ -110,7 +110,7 @@ impl Bowl {
         // the wet finger's stick and slip: a breath of noise near the note, fluttering
         self.rub[0] += (n - self.rub[0]) * (self.f * dt * 6.0).min(1.0);
         self.rub[1] += (self.rub[0] - self.rub[1]) * (self.f * dt * 6.0).min(1.0);
-        let flutter = 1.0 + 0.08 * (t * 5.3 + self.f).sin();
+        let flutter = 1.0 + 0.08 * (lfo(t, 5.3) + self.f).sin();
         (s * 0.6 + self.rub[1] * 0.5) * self.amp * flutter
     }
 }
@@ -126,10 +126,17 @@ struct Partial {
     fall: f32,
 }
 
+/// The phase of a slow wave of `f` radians a second at `t` seconds, as an f32 that keeps its precision
+/// however long the sound has run.
+fn lfo(t: f64, f: f64) -> f32 {
+    (t * f).rem_euclid(std::f64::consts::TAU) as f32
+}
+
 struct Hall {
     shared: Arc<Mutex<Shared>>,
     cue: Cue,
-    t: f32,
+    /// seconds of sound (f64: an f32 sample clock stalls after minutes)
+    t: f64,
     seed: u32,
     bowls: [Bowl; 3],
     tick: f32,
@@ -204,7 +211,7 @@ impl Hall {
         self.bowls[1].tune(LOW[i + 2]);
         let show = c.seen * (0.35 + 0.65 * c.light);
         self.bowls[0].want = 0.5 * show;
-        self.bowls[1].want = 0.3 * show * (0.5 + 0.5 * (self.t * 0.13).sin().abs());
+        self.bowls[1].want = 0.3 * show * (0.5 + 0.5 * lfo(self.t, 0.13).sin().abs());
         // the arms' bowl: rubbed while a finger is on the glass, higher as the arms go up
         let j = ((c.arms.clamp(0.0, 1.0)) * (HIGH.len() - 1) as f32).round() as usize;
         self.bowls[2].tune(HIGH[j]);
@@ -251,7 +258,7 @@ impl Hall {
     }
 
     fn sample(&mut self, dt: f32) -> [f32; 2] {
-        self.t += dt;
+        self.t += dt as f64;
         let n = self.noise();
         let t = self.t;
         let c = self.cue;
@@ -259,7 +266,7 @@ impl Hall {
         let mut glass = 0.0;
         for b in 0..3 {
             let nb = self.noise();
-            glass += self.bowls[b].next(dt, nb, t + b as f32);
+            glass += self.bowls[b].next(dt, nb, t);
         }
         // a fingertip set on the glass: a small tink at once
         if self.tick > 1e-4 {
