@@ -22,7 +22,13 @@ pub fn dots(toe: &Toe) -> ([([f32; 2], f32); MAX_DOTS], usize) {
     };
     let nrm = [-dir[1], dir[0]];
     for (i, o) in out.iter_mut().enumerate().take(n) {
-        let u = i as f32 / (n - 1) as f32;
+        // dots keep their places as the toe grows: one every so far from the root, the last at the bud
+        let step = r * 0.7;
+        let u = if i == n - 1 {
+            1.0
+        } else {
+            (i as f32 * step / len.max(1e-3)).min(1.0)
+        };
         let id = toe.id.wrapping_mul(16).wrapping_add(i as u32);
         // the neck narrower, the bud the fattest; each dot its own size and a little off the line
         let swell = 0.62 + 0.38 * u;
