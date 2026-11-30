@@ -36,6 +36,15 @@ impl Bells {
         Bells::default()
     }
     pub fn strike(&self, n: Note) {
+        // (a ring of no time divides by zero in its first sample)
+        let n = Note {
+            decay: if n.decay.is_finite() {
+                n.decay.max(1e-3)
+            } else {
+                1e-3
+            },
+            ..n
+        };
         if let Ok(mut s) = self.0.lock() {
             if s.queue.len() < 32 {
                 s.queue.push(n);

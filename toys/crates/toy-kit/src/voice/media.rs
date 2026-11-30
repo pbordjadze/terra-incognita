@@ -31,10 +31,10 @@ pub struct Hold {
 
 impl Hold {
     pub fn tick(&mut self, x: f32, hz: f32, sr: f32) -> f32 {
-        self.t += hz / sr;
+        self.t = super::settled(self.t + hz / sr);
         if self.t >= 1.0 {
             self.t -= self.t.floor();
-            self.held = x;
+            self.held = super::settled(x);
         }
         self.held
     }

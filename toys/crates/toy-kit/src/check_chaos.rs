@@ -13,11 +13,15 @@
 //! accelerometer feels them; tilts, magnets and headings coming and going; the sheet, its switches flipped,
 //! the demo and the origins; the toy's own buttons and its way back; the app sent away and back (the clock
 //! jumps by seconds to hours); the phone turned and the iPad's size; night and Reduce Motion; the toy saved
-//! and given back what it saved; slow frames and hitches.
+//! and given back what it saved; slow frames and hitches. Between frames, the frame's own controls as a frame
+//! sends them (`chrome::In`), and the toy's sound pulled as the audio thread pulls it.
 //!
 //! What must hold, or the check fails:
 //! - **No panic** (the release build aborts on one; the last actions before it are printed first).
-//! - **No NaN or infinity** in what the toy says: its named places and buttons, what it saves.
+//! - **No NaN or infinity** in what the toy says: its named places and buttons, its label, the chrome as JSON
+//!   (no `null` where a number goes: the iPhone's frame drops the whole chrome), what it saves, its sound.
+//! - **Given back what it saved, it saves the same** (a field `restore` drops is lost when the app goes away).
+//! - **Its sound stays within full scale** (past 1, the speaker clips).
 //! - **Opening is quick**: `Toy::new`'s own work, and each slice of its warming (`Toy::warm`), under
 //!   [`Budget`]: the November 22 freeze (a toy's run-ahead in `new`, 3.2 s on the web) fails here.
 //! - **Frames are quick**: the fingers' events and the update (the CPU's part of a frame) of the slowest
@@ -308,6 +312,9 @@ fn run<T: Toy>(
         beat();
         let cost = start.elapsed().as_secs_f64() * 1000.0;
         let _ = k.host.take_events();
+        // (untimed: the sound is the audio thread's work, the frame's controls arrive between frames)
+        k.listen(dt);
+        k.frame_controls(dt);
         // (the first seconds are the toy settling: its pipelines made, its caches filled)
         if sim > warm_up.min(1.0) {
             costs.push(cost);
@@ -359,6 +366,12 @@ fn finish<T: Toy>(
         m.flat_frames += 1;
     }
     k.invariants(true);
+    if k.loudest > 1.0 {
+        k.fail(format!(
+            "its sound went past full scale: {:.2} (the speaker clips it)",
+            k.loudest
+        ));
+    }
     costs.sort_by(|a, b| a.partial_cmp(b).unwrap());
     m.frames = costs.len();
     m.actions = k.actions.len();
