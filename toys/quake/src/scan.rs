@@ -24,10 +24,13 @@ pub struct Uniform {
     pub sheet: [f32; 4],
     pub spot: [f32; 4],
     pub on: [f32; 4],
-    pub ev: [[f32; 4]; 4],
-    pub evp: [[f32; 4]; 4],
-    pub poly: [[f32; 4]; 4],
+    pub ev: [[f32; 4]; EVENTS],
+    pub evp: [[f32; 4]; EVENTS],
+    pub alert: [f32; 4],
 }
+
+/// How many quakes the shader sums at once.
+pub const EVENTS: usize = 8;
 
 const COMMON: &str = include_str!("scan.wgsl");
 const PHOSPHOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;

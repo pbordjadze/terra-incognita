@@ -8,13 +8,13 @@
 struct U {
   screen: vec4<f32>,   // width px, height px, px a point, seconds
   raster: vec4<f32>,   // line spacing px, lines, samples a line, depth (px for a full signal)
-  view: vec4<f32>,     // centre km east, km north (of the epicentre), km a px, black level
+  view: vec4<f32>,     // centre km east, km north (of the origin), km a px, black level
   sheet: vec4<f32>,    // the sheet's west km, north km, width km, height km
   spot: vec4<f32>,     // a finger's place km east, km north, how strongly it is keyed in, the alert's glow
-  on: vec4<f32>,       // soft ground, the P wave, (spare), the phosphor's persistence this frame
-  ev: array<vec4<f32>, 4>,   // each quake: seconds since it began (< 0: none), its scale, its depth km, -
-  evp: array<vec4<f32>, 4>,  // each quake's epicentre km east, km north
-  poly: array<vec4<f32>, 4>, // the alert's polygon: 8 corners, km, two a vec4
+  on: vec4<f32>,       // soft ground, the P wave, reduced motion, the phosphor's persistence this frame
+  ev: array<vec4<f32>, 8>,   // each quake: seconds since it began (< 0: none), how long its tear runs, depth km, -
+  evp: array<vec4<f32>, 8>,  // each quake's epicentre km east, km north, and its fault's way (a unit vector)
+  alert: vec4<f32>,          // the alert: its quake's slot (< 0: none), the magnitude estimated, its glow, -
 };
 @group(0) @binding(0) var<uniform> u: U;
 
@@ -26,8 +26,9 @@ struct VO { @builtin(position) pos: vec4<f32> };
 fn hash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }
 
 // how far a deflection may go down (-) and up (+), in line spacings beyond the depth: the packing's range
-const BELOW: f32 = 3.0;
-const ABOVE: f32 = 3.0;
+// (a great quake's swing reaches 6.5 line spacings: lines.wgsl)
+const BELOW: f32 = 7.0;
+const ABOVE: f32 = 7.0;
 fn d_range() -> vec2<f32> {
   return vec2<f32>(-BELOW * u.raster.x, u.raster.w + ABOVE * u.raster.x);
 }

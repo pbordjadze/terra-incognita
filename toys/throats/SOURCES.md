@@ -64,12 +64,21 @@ an IBM System/360 and its 2250 display.
   punched cards" (Animation Studies blog, *Experiments in motion graphics, or when John Whitney met Jack
   Citron and the IBM 2250*). "Recorded in black and white from the monitor of an IBM 360 mainframe…
   Color was added afterwards" (Motionographer, *John Whitney: Permutations*).
-- So each territory is a dot of light on black (`hill.wgsl`), and each throat's colour is its own pass:
+- Whitney's later films demonstrate "the principle of "harmonic progression"", and his composition
+  program was "the Whitney-Reed RDTD (Radius-Differential Theta Differential)"
+  (https://en.wikipedia.org/wiki/John_Whitney_(animator)).
+- So each lizard is a dot of light on black (`hill.wgsl`), and each throat's colour is its own pass:
   orange, blue and yellow dots are printed separately, each pass a little off the others, differently
-  every frame; 24 frames a second.
+  every frame; 24 frames a second. While the hillside is small on the screen, each frame has two
+  exposures: the still lattice of every rock, faint, and over it the monitor's sparse bright dots, one
+  for each block of rocks, on orbits in harmonic progression: ring n out from the screen's middle turns
+  n times as fast as ring 1, and each colour at its own harmonic (orange 1, blue 2, yellow 3), so polar
+  figures form and come apart, and every 48 s every dot is home again. The shutter stays open a sixth of
+  a second, so a moving dot is filmed as its trace.
 
-**Drawn, not sourced:** the dots on a lattice that sways on two slow waves and swells a little as a slow
-pulse runs out across the field; a newcomer's dot swelling in and the loser's opening into a fading ring;
+**Drawn, not sourced:** that Permutations itself moved its dots this way (the sources above say it of
+Whitney's method and later films, not of this film's every figure); the 48 s cycle, the harmonics, the
+two exposures and the open shutter; the dots swelling a little as a slow pulse runs out across the field; a newcomer's dot swelling in and the loser's opening into a fading ring;
 close in, each dot a rosette of six turned to its lizard's heading; the dots' bloom and the print's grain;
 the three colours (the toy's own throats).
 

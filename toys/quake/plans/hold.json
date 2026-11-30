@@ -1,0 +1,21 @@
+{
+ "_": "A finger holds still on Long Beach: a quarter second on, the ground under it tears and the tear runs along the fault; let go after one second (about a magnitude 5), its waves go out. Then a hold of six seconds downtown: a magnitude 6, its roll slower and wider, the alert, and its aftershocks.",
+ "size": [1179, 2556],
+ "ppp": 3,
+ "seconds": 34,
+ "fps": 30,
+ "events": [
+  {"t": 1.0, "hold": "long-beach", "for": 1.3},
+  {"t": 12.0, "hold": "downtown", "for": 6.3}
+ ],
+ "shots": [
+  {"t": 0.9, "name": "before"},
+  {"t": 2.2, "name": "m5-torn"},
+  {"t": 6.0, "name": "m5-waves"},
+  {"t": 16.0, "name": "m6-tearing"},
+  {"t": 21.0, "name": "m6-roll"},
+  {"t": 30.0, "name": "aftershocks"}
+ ],
+ "audio": true,
+ "film": {"from": 0.0, "to": 34.0, "every": 0.0667}
+}

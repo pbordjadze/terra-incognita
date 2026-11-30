@@ -32,10 +32,13 @@ Drawn in the style of Ishu Patel's *Bead Game* (National Film Board of Canada, 1
 - Patel "created the procedures for moving thousands of tiny beads under an ever-zooming-outward camera"
   (Wikipedia, *Ishu Patel*); "with the camera continuously zooming out to accommodate the escalation"
   (Wikipedia, *Bead Game*). The toy already opened close on one crab and pulled back over the beach.
-- So everything is made of beads (`beads.rs`, `sand.wgsl`): each ball a crab rolls is a bright bead, the
-  balls of one run one colour, so a starburst is spokes of colour; a crab is a figure of beads, its eyes two
-  jet ones; a burrow is a ring of sand beads; the sand itself is beads laid along the ripples' crests, none
-  where the crabs have sifted or a finger has drawn; the tide a sheet of turquoise and white beads.
+- So everything is made of beads (`beads.rs`, `sand.wgsl`): each ball a crab rolls is a bead of darker,
+  wet sand, the balls of one run one tone, so a starburst is spokes of dark beads on the pale beach; a crab
+  is a pink figure of beads, a little larger than life against its balls, its eyes two jet ones; a burrow
+  is a ring of sand beads; the sand itself is beads packed close, paler on the ripples' crests, thin and
+  darker where the crabs have sifted, none where a finger has drawn; the tide a sheet of turquoise and
+  white beads. The film's own beads are bright; here colour is kept for the crab and the sea, so the
+  beach reads as sand.
 
 **Drawn, not sourced:** the dark ground, the bead colours and their glass (their shade, hole and light), the
-beads' size and packing, which colours a run takes.
+beads' size and packing, which tone a run takes, the crab drawn larger than its balls.

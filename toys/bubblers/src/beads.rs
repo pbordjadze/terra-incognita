@@ -7,15 +7,14 @@
 use crate::beach::{Beach, Crab, State};
 use toy_kit::paint::Painter;
 
-/// Bright beads for the balls, as the film's "brightly colored beads" (straight colours).
-const BRIGHT: [[f32; 3]; 7] = [
-    [0.86, 0.16, 0.12],
-    [0.96, 0.52, 0.10],
-    [0.98, 0.82, 0.18],
-    [0.12, 0.70, 0.68],
-    [0.16, 0.34, 0.80],
-    [0.94, 0.92, 0.86],
-    [0.30, 0.66, 0.24],
+/// The balls' beads: the sand the crab sieved, wet from below, so darker than the beach, in its own
+/// few tones (the film's beads are glass; these are sand-coloured glass).
+const BALLS: [[f32; 3]; 5] = [
+    [0.38, 0.28, 0.17],
+    [0.46, 0.33, 0.19],
+    [0.32, 0.25, 0.19],
+    [0.50, 0.38, 0.24],
+    [0.34, 0.29, 0.23],
 ];
 /// The crabs' beads, a pink no ball takes: shell, a darker one for the legs, and the eyes'.
 const SHELL: [f32; 3] = [0.97, 0.66, 0.70];
@@ -53,8 +52,8 @@ pub fn bead(p: &mut Painter, c: [f32; 2], r: f32, col: [f32; 3], a: f32) {
     );
 }
 
-/// The balls: each a bead, its colour shared by the balls a crab rolled on one run, so a starburst is
-/// spokes of colour.
+/// The balls: each a bead, its tone shared by the balls a crab rolled on one run, so a starburst's
+/// spokes differ a little.
 pub fn balls(p: &mut Painter, b: &Beach, px: &dyn Fn([f32; 2]) -> [f32; 2], s: f32) {
     for q in &b.pellets {
         let grow = ((b.t - q.born) / 0.18).clamp(0.0, 1.0);
@@ -69,7 +68,7 @@ pub fn balls(p: &mut Painter, b: &Beach, px: &dyn Fn([f32; 2]) -> [f32; 2], s: f
         }
         // by its spoke, which a ball keeps when a finger pushes it
         let k = hash(q.spoke * 57.3, 2.5);
-        let col = BRIGHT[(k * BRIGHT.len() as f32) as usize % BRIGHT.len()];
+        let col = BALLS[(k * BALLS.len() as f32) as usize % BALLS.len()];
         bead(p, px(q.p), r * s, col, melt);
     }
 }
@@ -100,8 +99,8 @@ pub fn crab(p: &mut Painter, c: &Crab, s: f32, t: f32, px: &dyn Fn([f32; 2]) -> 
             c.p[1] + fy * along + fx * across,
         ]
     };
-    // the same beads as the balls', about: a crab is a few dozen of them
-    let br = 0.11 * c.size;
+    // a crab is a few dozen beads, a little bigger than the balls', so it stands out of its work
+    let br = 0.17 * c.size;
     match c.state {
         State::Hidden(_) => {}
         State::Peek(_) => {
