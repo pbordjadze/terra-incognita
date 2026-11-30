@@ -1,0 +1,2 @@
+{ "_": "A minute and more left alone: out to sea, then the camera's slow turn round to the dune and the dark village, and back.", "size": [1179, 2556], "ppp": 3, "seconds": 62, "fps": 20,
+  "shots": [ { "t": 30.0, "name": "out-to-sea" }, { "t": 40.8, "name": "turning-round" }, { "t": 50.0, "name": "the-dune" }, { "t": 61.5, "name": "out-to-sea-again" } ] }

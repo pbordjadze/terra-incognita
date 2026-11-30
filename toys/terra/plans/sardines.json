@@ -1,6 +1,6 @@
 {
  "_": "The Sardine Run, its light off the Wild Coast: touched, it comes nearer; touched again, its card comes up; the card touched, it opens on the bait ball; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":25.0,\"lat\":-28.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"scramble\",\"monarchs\"]}",
+ "restore": "{\"camera\":{\"lon\":25.0,\"lat\":-28.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"hatchlings\",\"grunion\",\"victoria\",\"moonbow\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"scramble\",\"monarchs\"]}",
  "seconds": 22,
  "fps": 20,
  "events": [
