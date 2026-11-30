@@ -6,8 +6,8 @@
 
 use crate::ink::{runs, Pen};
 use crate::moss::{kind, Kind, Moss, BASE_U, CELL_UM, COSTA_S};
-use crate::water::{Water, LENS_S};
-use crate::world::{dist, mix};
+use crate::water::{Water, CELL, LENS_S};
+use crate::world::{dist, mix, smooth};
 
 /// What a creature's body covers, so the moss's marks under it are left out (an animator doesn't draw
 /// through a body): centres and radii (µm).
@@ -39,7 +39,7 @@ fn leaf(pen: &mut Pen, moss: &Moss, k: usize, cover: Cover) {
         runs(
             pen,
             &edge,
-            if ring == 0 { 1.25 } else { 0.7 },
+            if ring == 0 { 1.8 } else { 0.8 },
             mix(seed, ring),
             shows,
         );
@@ -96,16 +96,27 @@ fn cells(pen: &mut Pen, moss: &Moss, k: usize, cover: Cover) {
                     let ang = t[1].atan2(t[0]);
                     pen.loop_(p, cl * 0.42, cw.min(cl) * 0.4, ang, 0.4, mark);
                 }
-                Kind::Green => green(pen, p, cw.min(cl) * 0.5, leaf.cells[i], mark),
+                Kind::Green => {
+                    let (t, _) = leaf.frame(row.u);
+                    let cell = (p, cw.min(cl) * 0.5, t[1].atan2(t[0]));
+                    green(pen, cell, leaf.open_at(row.u), leaf.cells[i], mark)
+                }
             }
         }
     }
     let _ = (BASE_U, CELL_UM);
 }
 
-/// A green cell: its wall a small ring, and inside it a dot for each chloroplast it still holds.
-fn green(pen: &mut Pen, p: [f32; 2], r: f32, full: f32, mark: u32) {
-    pen.ring(p, r * 0.82, 0.45, mark);
+/// A green cell: its wall a small ring, and inside it a dot for each chloroplast it still holds. As the
+/// leaf dries (`open` falls) the ring pinches to a slit across the leaf, the cell shrivelled.
+fn green(pen: &mut Pen, (p, r, along): ([f32; 2], f32, f32), open: f32, full: f32, mark: u32) {
+    if open > 0.92 {
+        pen.ring(p, r * 0.82, 0.45, mark);
+    } else {
+        let thin = 0.25 + 0.75 * open;
+        pen.loop_(p, r * 0.82 * thin, r * 0.82, along, 0.45, mark);
+    }
+    let r = r * (0.4 + 0.6 * open);
     let dots = (full * 3.0).ceil() as u32;
     for d in 0..dots.min(3) {
         let a = pen.r(mark, 60 + d) * std::f32::consts::TAU;
@@ -119,8 +130,16 @@ fn green(pen: &mut Pen, p: [f32; 2], r: f32, full: f32, mark: u32) {
     }
 }
 
-/// The water's edge: three lines, the film's edge itself bolder, one just inside, one just outside.
-pub fn water(pen: &mut Pen, water: &Water, segs: &mut Vec<([f32; 2], u32, [f32; 2], u32)>) {
+/// The water's edge: three lines, the film's edge itself bolder, one just inside, one just outside; and
+/// the film itself between the leaves stippled, a dot at a time as Lye filled his forms, thick at its edge.
+pub fn water(
+    pen: &mut Pen,
+    water: &Water,
+    moss: &Moss,
+    cover: Cover,
+    segs: &mut Vec<([f32; 2], u32, [f32; 2], u32)>,
+) {
+    stipple(pen, water, moss, cover);
     for (level, w, ring) in [(0.5f32, 1.15f32, 0u32), (0.78, 0.6, 1), (0.24, 0.6, 2)] {
         segs.clear();
         water.contour(level, segs);
@@ -141,6 +160,33 @@ pub fn water(pen: &mut Pen, water: &Water, segs: &mut Vec<([f32; 2], u32, [f32; 
         }
     }
     lenses(pen, water);
+}
+
+/// The film between the leaves: a dot in some of the squares of a grid, each wandering inside its square
+/// from drawing to drawing, more of them where the film is deep.
+fn stipple(pen: &mut Pen, water: &Water, moss: &Moss, cover: Cover) {
+    const STEP: f32 = 38.0;
+    let (nx, ny) = (
+        (water.gw as f32 * CELL / STEP).ceil() as u32,
+        (water.gh as f32 * CELL / STEP).ceil() as u32,
+    );
+    for j in 0..ny {
+        for i in 0..nx {
+            let mark = mix(0x5717, j * 4099 + i);
+            let p = [
+                (i as f32 + pen.r(mark, 1)) * STEP,
+                (j as f32 + pen.r(mark, 2)) * STEP,
+            ];
+            // thick along the film's edge (its meniscus), thin over the open film
+            let w = water.at(p);
+            let deep = 0.85 * smooth(0.3, 0.5, w) * (1.0 - smooth(0.55, 0.8, w))
+                + 0.1 * smooth(0.5, 0.9, w);
+            if pen.r(mark, 3) > deep || moss.top(p).is_some() || covered(cover, p) {
+                continue;
+            }
+            pen.dot(p, 0.55 + 0.35 * pen.r(mark, 4), mix(mark, 5));
+        }
+    }
 }
 
 /// Each drop: its rings spreading, fewer as it settles into the film; on landing, a spray of dots.

@@ -12,7 +12,7 @@ use crate::world::{add, dist, ease, scale, smooth, Rng};
 
 /// A green cell's width (µm). Drawn about twice the size of a wall moss's upper cells (10–14 µm), so a
 /// bear's meal shows (SOURCES.md).
-pub const CELL_UM: f32 = 26.0;
+pub const CELL_UM: f32 = 34.0;
 /// The long hyaline cells at the base of the leaf.
 const BASE_CELL_UM: f32 = 64.0;
 /// Where the base's hyaline cells give way to green ones (a share of the leaf's length).
@@ -252,7 +252,7 @@ impl Moss {
     /// of it (the shoots they grow from are below the focus).
     pub fn new(w: f32, h: f32, seed: u32) -> Moss {
         let mut rng = Rng::new(seed);
-        let n = ((w * h) / 520_000.0).round().clamp(4.0, 14.0) as usize;
+        let n = ((w * h) / 800_000.0).round().clamp(3.0, 10.0) as usize;
         let mut leaves = Vec::with_capacity(n);
         for i in 0..n {
             // tips stratified down the field, a little jittered across

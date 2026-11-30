@@ -63,6 +63,14 @@ pub fn bear(pen: &mut Pen, b: &Bear) {
     if b.legs > 0.05 && b.tun <= 0.6 {
         legs(pen, b, &s, d);
     }
+    // the body hides what lies under it
+    let whole = Shape {
+        lb: s.lb * (1.0 + 0.08 * b.tun),
+        wb: s.wb * (1.0 + 0.1 * b.tun),
+        ..s
+    };
+    outline(b.p, d, &whole, 0.0, seed, &mut pts);
+    fill(pen, b.p, &pts, 0.06 * s.lb);
     // the ringed outline: the cuticle, and a line inside it
     outline(b.p, d, &s, 0.0, seed, &mut pts);
     pen.closed(
@@ -103,6 +111,41 @@ pub fn bear(pen: &mut Pen, b: &Bear) {
         pen.closed(&pts, 0.55, mix(seed, 4));
     }
     insides(pen, b, &s, d, husk);
+}
+
+/// A meal: the pierced cell ringed hard where the stylets went in, and its contents running down the buccal
+/// tube into the gut, a string of dots placed afresh each drawing.
+fn sucking(pen: &mut Pen, b: &Bear, front: f32, d: [f32; 2]) {
+    let l = b.len();
+    let seed = mix(b.seed, 0xFEED);
+    let tip = at(b.p, d, front + b.stylet * 0.07 * l, 0.0);
+    let cell = at(tip, d, 9.0, 0.0);
+    pen.loop_(cell, 15.0, 12.0, b.head, 1.3, mix(seed, 1));
+    pen.loop_(cell, 11.0, 9.0, b.head + 0.4, 0.5, mix(seed, 2));
+    let gut = at(b.p, d, -0.05 * l, 0.0);
+    for i in 0..9u32 {
+        let u = pen.r(seed, 10 + i);
+        let side = (pen.r(seed, 30 + i) - 0.5) * 0.05 * l * u;
+        let p = [
+            cell[0] + (gut[0] - cell[0]) * u,
+            cell[1] + (gut[1] - cell[1]) * u,
+        ];
+        pen.dot(at(p, d, 0.0, side), 1.2 - 0.5 * u, mix(seed, 50 + i));
+    }
+}
+
+/// Paper over the inside of an outline round `c`: spokes from the middle, each stopping its own width short
+/// of the edge so the paper doesn't spill past the line.
+fn fill(pen: &mut Pen, c: [f32; 2], pts: &[[f32; 2]], r: f32) {
+    for p in pts {
+        let v = sub(*p, c);
+        let l = (v[0] * v[0] + v[1] * v[1]).sqrt();
+        if l > r {
+            let k = 1.0 - r / l;
+            pen.blank(c, [c[0] + v[0] * k, c[1] + v[1] * k], r);
+        }
+    }
+    pen.blank(c, c, r * 1.5);
 }
 
 /// Storage cells, gut, mouthparts, eyes.
@@ -157,6 +200,9 @@ fn insides(pen: &mut Pen, b: &Bear, s: &Shape, d: [f32; 2], husk: bool) {
             1.5,
             mix(seed, 620 + (side > 0.0) as u32),
         );
+    }
+    if b.state == State::Feed && b.stylet > 0.3 {
+        sucking(pen, b, front, d);
     }
     if bulb > 0.0 {
         let c = at(b.p, d, front * 0.52, 0.0);
@@ -284,6 +330,7 @@ pub fn rotifer(pen: &mut Pen, r: &Rotifer) {
     if ball > 0.55 {
         // drawn into a ball: a creased knot, ringed
         let rx = ROT_LEN * 0.13;
+        pen.blank(c, c, rx * 0.95);
         pen.loop_(c, rx, rx * 0.8, r.head, 1.2, mix(seed, 1));
         pen.loop_(c, rx * 0.78, rx * 0.6, r.head + 0.3, 0.55, mix(seed, 2));
         for i in 0..5u32 {
@@ -308,6 +355,15 @@ pub fn rotifer(pen: &mut Pen, r: &Rotifer) {
                 neck.min(0.1)
             }
     };
+    for i in 0..13 {
+        let (u0, u1) = (i as f32 / 13.0, (i + 1) as f32 / 13.0);
+        let w = wp(0.5 * (u0 + u1)) * 0.92;
+        pen.blank(
+            at(r.foot, d, u0 * len, 0.0),
+            at(r.foot, d, u1 * len, 0.0),
+            w,
+        );
+    }
     let mut pts = [[0.0f32; 2]; 28];
     for i in 0..14 {
         let u = i as f32 / 13.0;

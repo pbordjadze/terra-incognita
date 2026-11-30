@@ -139,3 +139,32 @@ How the toy follows it (my reading where marked):
   sinking as the cell empties; curling into a tun runs down into a low cluster, waking climbs back; a drop is
   a high note; the carnivore swallowing a rotifer is a forearm on the bass; a rotifer's wheels a high tremolo.
   Plucking strings inside the case is my addition, not attested for this score.
+
+## Museum card
+
+For `Toy::museum()` once the kit has it (`info::Exhibit`); not wired in yet. Both pages fetched on
+November 30, 2026: ACMI's page streams the digitised *Tusalava* ("This work has been digitised and can be
+viewed in the display above"; silent, as no original score was found); PMC holds the open text of the
+*Ramazzottius varieornatus* genome paper, which calls its anhydrobiosis "a reversible ametabolic state".
+(Horikawa et al. 2008, the Sapporo collection, refused a fetch from PubMed and the publisher that day.) No
+exhibit for the sound: Ellitt's score was destroyed and no recording of it exists.
+
+```rust
+fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Tusalava",
+            "Len Lye, London, 1929",
+            "Some 4,400 ink drawings on cartoon paper, each shot once, sixteen to a second of film.",
+        )
+        .see("See it at ACMI", "https://www.acmi.net.au/works/116609--tusalava/"),
+        Exhibit::real(
+            "A water bear that dries and comes back",
+            "Hashimoto, Horikawa and others, Japan, 2016",
+            "Ramazzottius varieornatus, the moss's plant eater here, dries to a tun and revives; its genome shows some of how.",
+        )
+        .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5034306/"),
+    ]
+}
+```

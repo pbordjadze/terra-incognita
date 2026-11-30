@@ -195,7 +195,13 @@ impl WaterBears {
             hand: 1.0,
         };
         draw_moss::moss(&mut pen, &self.moss, &self.cover);
-        draw_moss::water(&mut pen, &self.water, &mut self.segs);
+        draw_moss::water(
+            &mut pen,
+            &self.water,
+            &self.moss,
+            &self.cover,
+            &mut self.segs,
+        );
         for c in &self.life.cuticles {
             draw_life::cuticle(&mut pen, c);
         }
@@ -443,7 +449,7 @@ impl Toy for WaterBears {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let s = self.size_pt;
         Some(info::Demo::new(
-            "Water bears in moss. Drag dries it; tap waters.",
+            "Drag dries the moss; a tap waters it.",
             vec![
                 info::Stroke::drag(
                     0.4,

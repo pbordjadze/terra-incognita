@@ -13,6 +13,8 @@ use toy_kit::paint::Painter;
 
 /// Indian ink on the paper (the camera's negative turns it to light: camera.wgsl).
 const INK: [f32; 3] = [0.035, 0.03, 0.028];
+/// The paper itself (camera.rs lays the same sheet).
+const PAPER: [f32; 4] = [0.9, 0.885, 0.84, 1.0];
 
 pub struct Pen<'a> {
     pub p: &'a mut Painter,
@@ -30,6 +32,13 @@ pub struct Pen<'a> {
 }
 
 impl Pen<'_> {
+    /// Paper laid back over what a body hides, `r` µm either side of `a`..`b`: an animator doesn't draw the
+    /// moss through a bear, and leaving it out is the same as painting it out.
+    pub fn blank(&mut self, a: [f32; 2], b: [f32; 2], r: f32) {
+        let (pa, pb) = (self.px(a), self.px(b));
+        self.p.line(pa, pb, r * self.k, 0.8 * self.ppp, PAPER);
+    }
+
     /// A random number for `mark`'s `i`th choice in this drawing.
     pub fn r(&self, mark: u32, i: u32) -> f32 {
         h(mix(mix(mark, i.wrapping_mul(0x51ED)), self.d))

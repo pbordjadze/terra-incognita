@@ -11,9 +11,9 @@ use crate::water::Water;
 use crate::world::{at, dir, dist, wrap, Rng};
 
 /// How many herbivores the field holds at most (eggs wait beyond that), and the fewest before one wanders in.
-const RAM_MAX: usize = 8;
-const RAM_MIN: usize = 4;
-const ROT_MIN: usize = 3;
+const RAM_MAX: usize = 6;
+const RAM_MIN: usize = 3;
+const ROT_MIN: usize = 2;
 /// Eggs hatch after this long in the wet (s; days in life, Horikawa et al. 2008: 4–9 d).
 const HATCH_S: [f32; 2] = [35.0, 60.0];
 
@@ -52,7 +52,7 @@ impl Life {
             next_voice: 0,
         };
         let [w, h] = size;
-        let n = ((w * h / 650_000.0).round() as usize).clamp(3, 6);
+        let n = ((w * h / 900_000.0).round() as usize).clamp(2, 5);
         for i in 0..n {
             let p = life.spot(size, water, moss, true, &mut rng);
             let v = life.voice();
