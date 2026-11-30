@@ -132,12 +132,12 @@ impl Rows {
         let mut sea = Vec::new();
         let hz = cam.horizon();
         let mut y = cam.h + 6.0 * ppp;
-        while y > hz + 1.0 {
+        while y > hz + 1.0 && sand.len() + sea.len() < 4000 {
             let Some(g) = cam.unproject([cam.w * 0.5, y]) else {
                 break;
             };
             // rows closer together toward the horizon, never thinner than a few points
-            let step = ((y - hz) * 0.075).clamp(1.4 * ppp, 13.0 * ppp);
+            let step = ((y - hz) * 0.075).clamp(1.4 * ppp, 13.0 * ppp).max(1.0);
             if g[1] < SHORE + 0.9 {
                 sand.push((g[1], step));
             } else {

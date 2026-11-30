@@ -173,7 +173,11 @@ impl Hatchlings {
             // a finger above the horizon holds its light far out on the sand
             let at = [f.at[0], f.at[1].max(self.cam.horizon() + 4.0 * self.ppp)];
             if let Some(g) = self.cam.unproject(at) {
-                self.torch_at = [g[0], g[1].clamp(0.6, 12.0)];
+                // a finger off the screen or a garbage point keeps the torch on the beach in view
+                let x = g[0].clamp(self.cam.x - 6.0, self.cam.x + 6.0);
+                if x.is_finite() && g[1].is_finite() {
+                    self.torch_at = [x, g[1].clamp(0.6, 12.0)];
+                }
             }
         }
         let lit = if self.beach.on[0] { 0.0 } else { 1.0 };
@@ -226,16 +230,18 @@ impl Hatchlings {
     }
 
     fn reframe(&mut self, ctx: &Ctx) {
-        self.ppp = ctx.ppp as f32;
-        self.cam = Camera::new(self.cam.x, ctx.width as f32, ctx.height as f32);
+        // a garbage size or scale must not stall the painting: at least a pixel, a sane scale
+        self.ppp = (ctx.ppp as f32).clamp(0.5, 8.0);
+        let (w, h) = (ctx.width.max(1) as f32, ctx.height.max(1) as f32);
+        self.cam = Camera::new(self.cam.x, w, h);
         self.rows = Rows::new(&self.cam, self.ppp);
     }
 }
 
 impl Toy for Hatchlings {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let ppp = ctx.ppp as f32;
-        let cam = Camera::new(0.0, ctx.width as f32, ctx.height as f32);
+        let ppp = (ctx.ppp as f32).clamp(0.5, 8.0);
+        let cam = Camera::new(0.0, ctx.width.max(1) as f32, ctx.height.max(1) as f32);
         let mut toy = Hatchlings {
             beach: Beach::new(),
             surf: Surf::new(0x5EA_7017),
@@ -310,8 +316,14 @@ impl Toy for Hatchlings {
     }
 
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
-        let dt = (dt as f32).clamp(0.0, 0.1);
-        self.t = t;
+        let dt = if dt.is_finite() {
+            (dt as f32).clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
+        if t.is_finite() {
+            self.t = t;
+        }
         // the crawl keeps to short steps however long the frame
         let n = (dt / (1.0 / 30.0)).ceil().max(1.0) as usize;
         for _ in 0..n {
