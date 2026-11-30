@@ -13,6 +13,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(homages());
     all.extend(far_places());
     all.extend(senses());
+    all.extend(sky_and_water());
     all
 }
 
@@ -288,6 +289,12 @@ fn senses() -> Vec<Door> {
             degree: 1,
             open: rooms::open::<hatchlings::Hatchlings>,
         },
+    ]
+}
+
+/// Sky, water and animals (Nov 30): an aurora, a maelstrom, a mayfly swarm, a roll cloud.
+fn sky_and_water() -> Vec<Door> {
+    vec![
         Door {
             id: "aurora",
             name: "The Lights",
