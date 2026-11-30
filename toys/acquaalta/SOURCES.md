@@ -128,3 +128,17 @@ The lagoon's fit (gain, offset, lag) and the scripted storm's shape; the finger'
 camber and drains; when the boards are laid and that they float off; the people, their clothes and how many
 come at each level; the pigeons; the siren's pitches and its disc-siren voice; the score; the effects'
 cues; 12 pictures a second; every colour.
+
+## The museum card (for `fn museum`, once the kit has it)
+
+Both fetched and checked November 30, 2026.
+
+- **Real**: Al Jazeera, "In Pictures: Venice flooded by record-high tide" (13 November 2019),
+  https://www.aljazeera.com/gallery/2019/11/13/in-pictures-venice-flooded-by-record-high-tide : photographs
+  of the flooded Piazza San Marco that night; "The exceptionally intense "acqua alta", or high water, peaked
+  at 1.87 metres (six feet) late on Tuesday".
+- **Look**: the Science Museum Group's copy of Jules Chéret's 1892 poster for the show,
+  https://collection.sciencemuseumgroup.org.uk/objects/co18589/poster-for-pantomimes-lumineuses : "A
+  lithographic poster for the Pantomimes Lumineuses Théâtre Optique of Emile Reynaud, by Jules Cheret in
+  1892. The Pantomimes Lumineuses were long transparent bands containing pictures painted by Reynaud, which
+  were projected using his device called the Théâtre Optique."

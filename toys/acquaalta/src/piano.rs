@@ -68,6 +68,9 @@ pub struct Piano {
     /// silent (for the sirens) until this many seconds have passed
     pub rest: f64,
     tremolo: u32,
+    /// notes struck a moment late (the bass a breath behind the melody, a chord rolled): seconds to wait,
+    /// the note, its velocity and hold
+    late: Vec<(f64, i32, f32, f32)>,
 }
 
 // a phrase: (scale degree from the tonic, 0-based, 7 an octave up; eighths), two bars of six eighths each
@@ -112,6 +115,7 @@ impl Piano {
             mood: Mood::Rising,
             rest: 0.0,
             tremolo: 0,
+            late: Vec::new(),
         }
     }
 
@@ -165,6 +169,19 @@ impl Piano {
 
     /// The score moves on by `dt` seconds, striking what falls due.
     fn play(&mut self, dt: f64, push: f32) {
+        if !self.late.is_empty() {
+            let mut due = Vec::new();
+            self.late.retain_mut(|n| {
+                n.0 -= dt;
+                if n.0 <= 0.0 {
+                    due.push(*n);
+                }
+                n.0 > 0.0
+            });
+            for (_, m, v, hold) in due {
+                self.strike(m, v, hold);
+            }
+        }
         if self.rest > 0.0 {
             self.rest -= dt;
             if self.rest <= 0.0 {
@@ -210,9 +227,19 @@ impl Piano {
             }
             return;
         }
-        while self.clock >= tempo {
-            self.clock -= tempo;
-            self.step(tempo as f32);
+        // a barcarolle's lilt: the first eighth of each half-bar leans, the rest give way; the last bar of
+        // every four drawn out to its close
+        let e = self.eighth % 6;
+        let lilt = [1.1, 0.95, 0.95, 1.05, 0.95, 1.0][e as usize];
+        let rit = if self.bar % 4 == 3 && e >= 3 {
+            1.0 + 0.12 * (e - 2) as f64
+        } else {
+            1.0
+        };
+        let this = tempo * lilt * rit;
+        while self.clock >= this {
+            self.clock -= this;
+            self.step(this as f32);
         }
     }
 
@@ -245,9 +272,12 @@ impl Piano {
         } else if e == 3 {
             0.38
         } else {
-            0.27
-        };
-        self.strike(bass, v, eighth * if e == 0 { 3.0 } else { 1.2 });
+            0.25
+        } + 0.04 * self.noise();
+        // the bass a breath behind the melody, held by the pedal to the bar's end
+        let pedal = eighth * (6 - e) as f32 + 0.15;
+        let late = 0.018 + 0.006 * self.noise() as f64;
+        self.late.push((late, bass, v, pedal));
         // the melody: where are we in the two-bar phrase?
         let phrase = phrases[(self.phrase % 4) as usize];
         let pos = (self.bar % 2) * 6 + e;
@@ -258,15 +288,15 @@ impl Piano {
                 if self.mood != Mood::Calm && d.rem_euclid(7) == 6 {
                     m += 1;
                 }
-                let v = 0.62 + 0.1 * self.noise();
-                self.strike(m, v, eighth * len as f32 * 0.95);
+                // the phrase swells to its middle and falls away
+                let arc = (std::f32::consts::PI * pos as f32 / 12.0).sin();
+                let v = 0.5 + 0.18 * arc + 0.06 * self.noise();
+                self.strike(m, v, eighth * len as f32 * 1.05);
                 if len >= 3 {
-                    // a third under the long notes
-                    self.strike(
-                        m - 3 - (self.mood == Mood::Calm) as i32,
-                        0.35,
-                        eighth * len as f32 * 0.9,
-                    );
+                    // a third under the long notes, rolled up to them
+                    let under = m - 3 - (self.mood == Mood::Calm) as i32;
+                    let hold = eighth * len as f32 * 0.95;
+                    self.late.push((0.035, under, 0.3 + 0.1 * arc, hold));
                 }
             }
             at += len;
