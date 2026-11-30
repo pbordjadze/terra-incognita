@@ -1,0 +1,26 @@
+[package]
+name = "monarchs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Monarchs (a working title): monarch butterflies wintering on the oyamel firs at El Rosario, Mexico, warming and flying in the sun, drawn in coloured pencil on frosted cels after Frédéric Back."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+bytemuck = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "monarchs-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

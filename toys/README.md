@@ -39,6 +39,7 @@ the owner's to decide):
 | Fairy Circles: the bare circles in NamibRand's grass, spaced like a honeycomb by the grass's own competition for water; a finger rains (off Terra's map since Nov 21, 2026: it never visibly moved) | `fairy/` | `com.pbordjadze.toy.fairy` | none: not on the phone |
 | The Silver Dragon: the Qiantang River's tidal bore at Yanguan, China, in ink wash; the tide comes up the river as one breaking wave and bursts along the seawall by the crowd; drag the moon through its month and the bore grows at springs, fades at neaps | `bore/` | `com.pbordjadze.toy.bore` | inside Terra |
 | The Quake: the M5.0 under Santa Monica Bay on November 28, 2026, its two waves crossing the Los Angeles basin at their real speeds as hard as 26,916 people reported feeling them, on a Rutt/Etra scan processor; a tap stands you somewhere and it begins again, jolt then roll; a shake brings the next aftershock | `quake/` | `com.pbordjadze.toy.quake` | inside Terra |
+| The Monarchs: monarch butterflies wintering in clusters on the oyamel firs at El Rosario, Michoacán, drawn in coloured pencil on frosted cels after Frédéric Back; each warms in the sun and flies when warm enough, takes off when a cloud comes and clusters again in the shade; drag to move the sun, shake for a cold gust | `monarchs/` | `com.pbordjadze.toy.monarchs` | inside Terra |
 
 Rust on wgpu, as Adrift is. Nothing is a web view; nothing is fetched at run time; no accounts, no analytics.
 One exception, by design: Screw plays a song that is the reader's own file, opened from Files (the kit's

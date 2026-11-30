@@ -681,6 +681,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "monarchs"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "moonroad"
 version = "0.1.0"
 dependencies = [
@@ -1248,6 +1259,7 @@ dependencies = [
  "huddle",
  "marsh",
  "meander",
+ "monarchs",
  "murmuration",
  "nazare",
  "pando",
