@@ -13,6 +13,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(homages());
     all.extend(far_places());
     all.extend(senses());
+    all.extend(caucasus_and_iran());
     all
 }
 
@@ -247,6 +248,42 @@ fn senses() -> Vec<Door> {
             tint: [0.25, 0.88, 0.60],
             degree: 2,
             open: rooms::open::<quake::Quake>,
+        },
+    ]
+}
+
+/// Batch eight (Nov 30): the Caucasus and Iran.
+fn caucasus_and_iran() -> Vec<Door> {
+    vec![
+        Door {
+            id: "ararat",
+            name: "Ararat",
+            place: "Yerevan, Armenia",
+            line: "Clouds that stand still while the wind blows through.",
+            at: [ararat::PLACE.0, ararat::PLACE.1],
+            tint: [0.98, 0.86, 0.72],
+            degree: 3,
+            open: rooms::open::<ararat::Ararat>,
+        },
+        Door {
+            id: "lokbatan",
+            name: "Lökbatan",
+            place: "Absheron, Azerbaijan",
+            line: "Mud volcanoes that burp gas, and sometimes burn.",
+            at: [lokbatan::PLACE.0, lokbatan::PLACE.1],
+            tint: [0.78, 0.74, 0.66],
+            degree: 0,
+            open: rooms::open::<lokbatan::Lokbatan>,
+        },
+        Door {
+            id: "minarets",
+            name: "The Shaking Minarets",
+            place: "Isfahan, Iran",
+            line: "Rock one minaret and the other starts to sway.",
+            at: [minarets::PLACE.0, minarets::PLACE.1],
+            tint: [0.40, 0.78, 0.86],
+            degree: 8,
+            open: rooms::open::<minarets::Minarets>,
         },
     ]
 }

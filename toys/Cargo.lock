@@ -1361,6 +1361,7 @@ name = "terra"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "ararat",
  "bats",
  "biobay",
  "bore",
@@ -1372,8 +1373,10 @@ dependencies = [
  "frost",
  "hoh",
  "huddle",
+ "lokbatan",
  "marsh",
  "meander",
+ "minarets",
  "murmuration",
  "nazare",
  "pando",
