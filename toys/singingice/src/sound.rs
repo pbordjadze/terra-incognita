@@ -64,18 +64,15 @@ pub struct Ears(Arc<Mutex<Shared>>);
 impl Ears {
     pub fn new() -> Ears {
         Ears(Arc::new(Mutex::new(Shared {
+            hits: Vec::with_capacity(INBOX),
             disperse: true,
             ..Default::default()
         })))
     }
 
     pub fn hear(&self, hits: &mut Vec<Hit>) {
-        // SINGINGICE_MUTE=Far,Scrape (kinds by name): leave those knocks out, to find what makes a sound
-        if let Ok(mute) = std::env::var("SINGINGICE_MUTE") {
-            hits.retain(|h| !mute.split(',').any(|m| m == format!("{:?}", h.kind)));
-        }
         if let Ok(mut s) = self.0.lock() {
-            if s.hits.len() < 512 {
+            if s.hits.len() + hits.len() <= INBOX {
                 s.hits.append(hits);
             }
         }
@@ -116,9 +113,12 @@ impl Ears {
         Box::new(Ice {
             shared: self.0.clone(),
             table: Table::new(),
-            arrivals: Vec::new(),
-            air: Vec::new(),
-            phono: None,
+            arrivals: Vec::with_capacity(MOST),
+            air: Vec::with_capacity(MOST_AIR),
+            inbox: Vec::with_capacity(INBOX),
+            // built here, not on the audio thread (its delay line is the one allocation)
+            phono: Some(Phono::new(48_000.0)),
+            bare: false,
             seed: 0x1ce_5eed,
             tick: 0.0,
             slide: 0.0,
@@ -147,13 +147,20 @@ struct Air {
 
 /// The most arrivals heard at once: the faintest give way.
 const MOST: usize = 120;
+/// The most sounds through the air at once.
+const MOST_AIR: usize = 24;
+/// The most knocks waiting for the audio thread; the two buffers are swapped, never freed or grown there.
+const INBOX: usize = 512;
 
 struct Ice {
     shared: Arc<Mutex<Shared>>,
     table: Table,
     arrivals: Vec<Arrival>,
     air: Vec<Air>,
+    /// the knocks taken from the toy, swapped with its buffer so the audio thread never allocates
+    inbox: Vec<Hit>,
     phono: Option<Phono>,
+    bare: bool,
     seed: u32,
     tick: f32,
     slide: f32,
@@ -171,15 +178,10 @@ impl Ice {
     }
 
     fn take(&mut self) {
-        let (hits, disperse, ticks, slides, throws) = match self.shared.lock() {
+        let (disperse, ticks, slides, throws) = match self.shared.lock() {
             Ok(mut s) => {
-                let r = (
-                    std::mem::take(&mut s.hits),
-                    s.disperse,
-                    s.ticks,
-                    s.slides,
-                    s.throws,
-                );
+                std::mem::swap(&mut s.hits, &mut self.inbox);
+                let r = (s.disperse, s.ticks, s.slides, s.throws);
                 s.ticks = 0;
                 s.slides = 0;
                 s.throws = 0;
@@ -196,9 +198,11 @@ impl Ice {
         if throws > 0 {
             self.whoosh = 1.0;
         }
-        for h in hits {
+        for i in 0..self.inbox.len() {
+            let h = self.inbox[i];
             self.start(h, disperse);
         }
+        self.inbox.clear();
     }
 
     fn start(&mut self, h: Hit, disperse: bool) {
@@ -216,7 +220,7 @@ impl Ice {
             _ => None,
         };
         if let Some((a, deep)) = air {
-            if self.air.len() < 24 {
+            if self.air.len() < MOST_AIR {
                 self.air.push(Air {
                     wait: h.x / 343.0,
                     amp: a,
@@ -303,9 +307,9 @@ impl Synth for Ice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         self.take();
         let bare = self.shared.lock().map(|s| s.bare).unwrap_or(false);
-        if bare {
-            self.phono = None;
-        } else if self.phono.is_none() {
+        self.bare = bare;
+        if self.phono.as_ref().is_none_or(|p| p.rate() != rate as f32) {
+            // only if the device's rate is not the one it was built for
             self.phono = Some(Phono::new(rate as f32));
         }
         let dt = 1.0 / rate as f32;
@@ -317,7 +321,7 @@ impl Synth for Ice {
                 s += a.next(&self.table, dt);
             }
             s += self.room(dt);
-            let y = match self.phono.as_mut() {
+            let y = match self.phono.as_mut().filter(|_| !self.bare) {
                 Some(p) => p.run(s),
                 None => s,
             };

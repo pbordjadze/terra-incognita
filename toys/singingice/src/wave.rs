@@ -3,7 +3,9 @@
 //! for a floating elastic plate on deep water (Bennetts 2025, eq. 13b, with the water deep enough that
 //! tanh(κH) = 1):
 //!
-//!     (D κ⁴ + ρw g − m ω²) κ = ρw ω²,   D = E h³ / 12(1 − ν²),  m = ρi h
+//! ```text
+//! (D κ⁴ + ρw g − m ω²) κ = ρw ω²,   D = E h³ / 12(1 − ν²),  m = ρi h
+//! ```
 //!
 //! gives, for metre-thick ice, group speeds from about 400 m/s at 10 Hz up to some 2,300 m/s near 500 Hz,
 //! where the thin-plate law gives way (the phase speed can't pass the ice's shear wave; capped here as a

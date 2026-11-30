@@ -65,6 +65,8 @@ const TAP_PT: f64 = 14.0;
 /// Most marks kept waiting for the plate (a headless run draws seldom; on a phone the plate takes them
 /// every frame). The still scene is laid down once for many exposures, so this is seldom reached.
 const MOST_MARKS: usize = 200_000;
+/// The most cracks kept running and drawn at once: the oldest go first.
+const MOST_CRACKS: usize = 8;
 /// Exposures of the still scene kept waiting before they are laid down together.
 const MOST_WAITING: usize = 64;
 
@@ -290,7 +292,8 @@ impl SingingIce {
             .push(Hit::at([at[0], 0.0, at[1]], loud, Kind::Break));
         self.cracks
             .push(Crack::new(at, dir, len, speed, loud * 0.7, seed, self.t));
-        if self.cracks.len() > 8 {
+        // a stand's star and its long crack come in a pair: keep the newest few, however many come
+        while self.cracks.len() > MOST_CRACKS {
             self.cracks.remove(0);
         }
     }
@@ -396,10 +399,7 @@ impl SingingIce {
 
 impl Toy for SingingIce {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let seed = std::env::var("SINGINGICE_SEED")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(0xba1_ca1u32);
+        let seed = 0xba1_ca1u32;
         let view = SingingIce::make_view(ctx);
         let mut toy = SingingIce {
             view,
