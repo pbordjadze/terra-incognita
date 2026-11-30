@@ -11,6 +11,7 @@ pub mod airbrush;
 pub mod birds;
 pub mod camera;
 pub mod drawings;
+pub mod museum;
 pub mod raster;
 pub mod scene;
 pub mod sky;
@@ -353,6 +354,10 @@ impl Batumi {
 }
 
 impl Toy for Batumi {
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        museum::labels()
+    }
+
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let pts = ctx.points();
         let view = View::of(pts[0], pts[1]);

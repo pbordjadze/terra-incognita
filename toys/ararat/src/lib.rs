@@ -149,6 +149,48 @@ impl Ararat {
 }
 
 impl Toy for Ararat {
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Wow, a Talking Fish!",
+                "Robert Sahakyants, Armenfilm, Yerevan, 1983",
+                "Drawn on cels, every drawing new, so one shape keeps turning into the next.",
+            )
+            .see(
+                "Read about Sahakyants",
+                "https://animationobsessive.substack.com/p/in-flux-with-robert-sahakyants",
+            ),
+            Exhibit::sound(
+                "The duduk and its dam",
+                "Armenia; UNESCO Intangible Heritage, 2008",
+                "An apricot-wood double reed over a drone held with circular breathing.",
+            )
+            .see(
+                "Read about the duduk at UNESCO",
+                "https://ich.unesco.org/en/RL/duduk-and-its-music-00092",
+            ),
+            Exhibit::real(
+                "Lee waves and lenticular clouds",
+                "Ararat, seen from Yerevan, Armenia",
+                "Stable air bounces at 2πU/N behind a peak; clouds stand at the crests as the wind blows through.",
+            )
+            .see(
+                "Read Stull's chapter on mountain waves",
+                "https://geo.libretexts.org/Bookshelves/Meteorology_and_Climate_Science/Practical_Meteorology_(Stull)/17%3A_Regional_Winds/17.7%3A_Mountain_Waves",
+            ),
+            Exhibit::place(
+                "The Cascade, Yerevan, Armenia",
+                "A clear day, when Ararat shows",
+                "From the top of its 572 steps Ararat stands 65 km south, across the border in Türkiye.",
+            )
+            .see(
+                "Read about the Cascade",
+                "https://inyourpocket.com/armenia/yerevan/venues/cascade",
+            ),
+        ]
+    }
+
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let view = view_of(ctx);
         let mut cel = Cel::new(view);
