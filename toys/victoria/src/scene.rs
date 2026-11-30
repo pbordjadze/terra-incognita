@@ -81,12 +81,12 @@ pub struct Slot {
 
 /// The flowers' places, near to far: chosen in the open water between pads, so no nearer pad hides one.
 pub const SLOTS: [Slot; 6] = [
-    Slot { x: -0.04, z: 1.18 },
-    Slot { x: -0.46, z: 2.35 },
-    Slot { x: 0.52, z: 3.15 },
-    Slot { x: -0.3, z: 4.7 },
-    Slot { x: 0.95, z: 6.9 },
-    Slot { x: -1.25, z: 9.6 },
+    Slot { x: -0.2, z: 1.22 },
+    Slot { x: 0.36, z: 1.8 },
+    Slot { x: -0.72, z: 2.9 },
+    Slot { x: 0.62, z: 3.9 },
+    Slot { x: -0.22, z: 6.0 },
+    Slot { x: 1.1, z: 8.6 },
 ];
 
 /// A small deterministic random stream (xorshift).
@@ -110,26 +110,33 @@ impl Rng {
 pub fn pads(seed: u64) -> Vec<Pad> {
     let mut rng = Rng(seed | 1);
     // the near pads, placed by hand: the frame's corners, as a background painter would compose them
-    let mut out: Vec<Pad> = vec![
+    let mut out: Vec<Pad> = [
         Pad {
-            x: 0.98,
-            z: 1.02,
+            x: 1.05,
+            z: 0.95,
             r: 0.62,
             seed: 0.31,
         },
         Pad {
-            x: -1.02,
-            z: 1.55,
+            x: -1.15,
+            z: 1.75,
             r: 0.72,
             seed: 0.77,
         },
         Pad {
-            x: 0.2,
-            z: 0.0,
-            r: 0.55,
+            x: 0.62,
+            z: 0.86,
+            r: 0.45,
             seed: 0.13,
         },
-    ];
+    ]
+    .into_iter()
+    .map(|mut p| {
+        p.r = clear_of_flowers([p.x, p.z], p.r);
+        p
+    })
+    .filter(|p| p.r > 0.3)
+    .collect();
     let mut z = 1.9;
     while z < 26.0 && out.len() < MAX_PADS {
         let half = 0.45 * z + 1.0;
@@ -143,11 +150,7 @@ pub fn pads(seed: u64) -> Vec<Pad> {
                 let d = (c[0] - p.x).hypot(c[1] - p.z);
                 r = r.min(d - p.r - 0.04);
             }
-            for s in &SLOTS {
-                let d = (c[0] - s.x).hypot(c[1] - s.z);
-                // a flower's place stays open water (petals spread 0.25 m on the water)
-                r = r.min(d - 0.36 - 0.05 * s.z);
-            }
+            r = clear_of_flowers(c, r);
             if r > 0.35 {
                 out.push(Pad {
                     x: c[0],
@@ -163,6 +166,14 @@ pub fn pads(seed: u64) -> Vec<Pad> {
         z += rng.range(0.55, 0.85) * (0.8 + 0.12 * z);
     }
     out
+}
+
+/// As big as `r` may be at `c` while leaving every flower's place open water (petals spread 0.25 m on it).
+fn clear_of_flowers(c: [f32; 2], r: f32) -> f32 {
+    SLOTS.iter().fold(r, |r, s| {
+        let d = (c[0] - s.x).hypot(c[1] - s.z);
+        r.min(d - 0.36 - 0.05 * s.z)
+    })
 }
 
 /// A colour from its hex, 0..1 (the target is plain 8-bit, so these are the values written).
@@ -266,6 +277,9 @@ pub mod paints {
     pub const POLLEN: Paint = paint(64, 0xF1E3C0, 0xE0D2B2, 0xEFE2C4);
     /// The scent drawn as wisps, a cartoon's convention: pale lavender.
     pub const SCENT: Paint = paint(71, 0xD9C9E0, 0x9B8AB4, 0xD6CBE0);
+    /// A petal not yet painted: Paint by Moonlight's dark paper, and its pale outline (the template's).
+    pub const BARE: Paint = paint(2, 0x2A2430, 0x1F1B23, 0x2A2430);
+    pub const OUTLINE: Paint = paint(3, 0xA79FAE, 0x8E8696, 0xA79FAE);
     /// Rings on the water and the reflections' tints.
     pub const RIPPLE: Paint = paint(72, 0xD7BFD0, 0x8C7AA6, 0xD0C2D8);
 }

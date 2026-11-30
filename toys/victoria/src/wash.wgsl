@@ -70,7 +70,7 @@ fn model(m: i32) -> Model {
   var o: Model;
   o.moon = hexc(0xC9A24Au);
   if (m == 0) {        // dusk
-    o.sky_top = hexc(0x2F3566u); o.sky_mid = hexc(0x7B5A86u); o.glow = hexc(0xDDB0A8u);
+    o.sky_top = hexc(0x382E60u); o.sky_mid = hexc(0x7B4F84u); o.glow = hexc(0xDDB0A8u);
     o.trees = hexc(0x2B2735u); o.water = hexc(0x4A3B62u);
     o.leaf = hexc(0x5E7248u); o.vein = hexc(0x3E5034u); o.rim = hexc(0x7E3346u); o.rim_in = hexc(0x8C9A6Au);
   } else if (m == 1) { // night
@@ -126,14 +126,26 @@ fn palm(px: vec2<f32>, hz: f32, bx: f32, tall: f32) -> f32 {
   return a;
 }
 
+// a graded wash is laid in overlapping horizontal strokes, each pushing a bead of wet pigment down to its
+// lower edge, where it dries darker: faint bands with wavering edges
+fn strokes(px: vec2<f32>) -> f32 {
+  let s = u.size.x / 600.0;
+  let v = (px.y + 7.0 * s * (noise(vec2<f32>(px.x / (90.0 * s), px.y / (40.0 * s))) - 0.5)) / (26.0 * s);
+  let f = fract(v);
+  let bead = exp(-(1.0 - f) / 0.07) * 0.22;
+  let skip = (noise(vec2<f32>(px.x / (55.0 * s), floor(v) * 3.7)) - 0.5) * 0.16;
+  return 1.0 + bead + skip;
+}
+
 fn sky(m: Model, px: vec2<f32>, hz: f32) -> vec3<f32> {
   let up = clamp((hz - px.y) / hz, 0.0, 1.0);
+  let st = strokes(px);
   var col = PAPER;
   // the first wash, the glow, laid all over and graded off upward
   col = wash(col, m.glow, density(px, 1.0 - 0.6 * up, 99.0, 1.0));
   // then the evening's colour from the top, wet into wet, graded down to nothing at the horizon
-  col = wash(col, m.sky_mid, density(px, smoothstep(0.0, 0.55, up) * 1.0, 99.0, 2.0));
-  col = wash(col, m.sky_top, density(px, smoothstep(0.25, 1.0, up) * 1.15, 99.0, 3.0));
+  col = wash(col, m.sky_mid, density(px, smoothstep(0.0, 0.55, up) * st, 99.0, 2.0));
+  col = wash(col, m.sky_top, density(px, smoothstep(0.25, 1.0, up) * 1.15 * st, 99.0, 3.0));
   return col;
 }
 
@@ -219,6 +231,9 @@ fn pad_colour(m: Model, px: vec2<f32>, h: Hit, col0: vec3<f32>) -> vec3<f32> {
     // the rim's outside: the leaf's underside colour, red-purple, darker toward the water
     let up = clamp((p.z - r) / 0.07 * 1.4, 0.0, 1.0);
     col = wash(col, m.rim, density(px, 1.0 + 0.35 * (1.0 - up), 3.0 + up * 6.0, p.w + 4.0));
+    // the rim's top edge catches the sky: the painter left a thin line lighter
+    let lip = smoothstep(0.78, 0.95, up);
+    col = mix(col, wash(PAPER, m.rim_in, 0.8), lip * 0.6);
     return col;
   }
   if (h.kind == 3) {

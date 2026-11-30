@@ -131,12 +131,30 @@ impl Victoria {
     /// What the day's events ask of the sound and the picture.
     fn events(&mut self) {
         let events = std::mem::take(&mut self.life.events);
+        let mut sparkled: Vec<(usize, usize)> = Vec::new();
         for e in events {
             match e {
                 Event::Filled(i, k, coat) => {
                     if k < life::RINGS[0] {
                         continue;
                     }
+                    let pan = {
+                        let c = self.life.centre(i);
+                        ((c[0] / c[2]) * 2.0).clamp(-1.0, 1.0)
+                    };
+                    self.sound.cue(match coat {
+                        Coat::Pink => sound::Cue::Pink(k as i32, pan),
+                        _ => sound::Cue::White(k as i32, pan),
+                    });
+                    // the sparkles come once a whole whorl is painted: two, at its last petal's tip
+                    let ring = life::ring_of(k).0;
+                    let whorl_done = (0..life::PETALS)
+                        .filter(|&q| life::ring_of(q).0 == ring)
+                        .all(|q| self.life.flowers[i].petals[q].flood >= 1.0);
+                    if !whorl_done || sparkled.contains(&(i, ring)) {
+                        continue;
+                    }
+                    sparkled.push((i, ring));
                     let f = &self.life.flowers[i];
                     let c = self.life.centre(i);
                     let pose = flower::pose(f);
@@ -153,11 +171,6 @@ impl Victoria {
                             });
                         }
                     }
-                    let pan = ((c[0] / c[2]) * 2.0).clamp(-1.0, 1.0);
-                    self.sound.cue(match coat {
-                        Coat::Pink => sound::Cue::Pink(k as i32, pan),
-                        _ => sound::Cue::White(k as i32, pan),
-                    });
                 }
                 Event::TakeOff(_) => self.sound.cue(sound::Cue::TakeOff),
                 Event::Lands(_) => self.sound.cue(sound::Cue::Land),
@@ -339,6 +352,23 @@ impl Toy for Victoria {
         if k <= 0.0 {
             return out;
         }
+        // the flower a tap would move on, nearest the eye (the demo's)
+        if let Some(i) = (0..self.life.flowers.len())
+            .filter(|&i| {
+                let f = &self.life.flowers[i];
+                f.p >= 1.0
+                    && matches!(
+                        f.stage,
+                        Stage::Bud | Stage::White | Stage::Closed | Stage::Pink
+                    )
+            })
+            .min_by(|&a, &b| self.life.centre(a)[2].total_cmp(&self.life.centre(b)[2]))
+        {
+            let c = self.life.centre(i);
+            if let Some(p) = self.cam.project([c[0], c[1] + 0.06, c[2]]) {
+                out.push(("next".to_string(), [p[0] as f64 / k, p[1] as f64 / k]));
+            }
+        }
         let names = [
             (Stage::Bud, "bud"),
             (Stage::White, "white"),
@@ -365,7 +395,7 @@ impl Toy for Victoria {
         let at = self
             .anchors()
             .into_iter()
-            .find(|(n, _)| n == "bud" || n == "closed" || n == "white")
+            .find(|(n, _)| n == "next")
             .map(|a| a.1)
             .unwrap_or([0.5 * w, 0.62 * h]);
         Some(Demo::new(
@@ -376,9 +406,9 @@ impl Toy for Victoria {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Near Manaus, each giant water lily opens at dusk: white, warm and smelling of pineapple. Beetles fly in, and at dawn it closes on them.",
-            "The next dusk it opens pink and lets them go, dusted with its pollen, to that night's white flowers.",
-            "Tap a flower to move it on to its next night.",
+            "Near Manaus, a giant water lily opens at dusk, white, warm and smelling of pineapple. Beetles fly in; at dawn it closes on them.",
+            "The next dusk it opens pink and lets them go, dusted with pollen, to the new white flowers.",
+            "Tap a flower to move it on.",
         ]))
     }
 

@@ -126,7 +126,7 @@ impl Scene<'_> {
             ));
         }
         match coat {
-            Coat::Bare => None,
+            Coat::Bare => Some(self.paint(&paints::BARE, level)),
             Coat::White => Some(self.paint(
                 if outward {
                     &paints::WHITE_SHADE
@@ -213,7 +213,15 @@ impl Scene<'_> {
                 }
             }
             let len_px = reach;
-            let hw = self.pen(len_px);
+            // a petal still waiting for its paint wears the template's pale outline, thinner
+            let bare =
+                p.ring > 0 && (w.over == Coat::Bare || (w.under == Coat::Bare && w.flood < 0.4));
+            let ink = if bare {
+                self.paint(&paints::OUTLINE, 1)
+            } else {
+                ink
+            };
+            let hw = self.pen(len_px) * if bare { 0.6 } else { 1.0 };
             let n = pts.len();
             let seed = p.k as f32 * 1.3 + f.seed * 20.0;
             sheet.ink(&pts, true, ink, &|i| {
@@ -295,13 +303,20 @@ impl Scene<'_> {
         sheet.fill(&m, self.paint(&paints::INK, 1), None);
     }
 
-    /// The flower's reflection: the effects animators drew one on dark water as broken horizontal strokes of
-    /// paint, no ink; each row a span of the petal's mirrored shape, swayed by the ripples, some rows left out.
+    /// The flower's reflection, painted by the effects department on the lowest cel without ink: the
+    /// flower's mirrored shape cut into a few wavering bands of a darker paint, wider near the flower and
+    /// broken further down, stopping where a pad lies on the water.
     fn reflection(&self, sheet: &mut Sheet, f: &Flower, petals: &[Petal]) {
         let water = self.paint(&paints::RIPPLE, 0);
-        let phase = self.n as f32 * 0.55;
-        let row = 2.6 * self.ppp / 1.5;
-        for p in petals.iter().rev() {
+        let mut shapes: Vec<Vec<[f32; 2]>> = Vec::new();
+        let mut tint = [0.0f32; 3];
+        let mut count = 0.0;
+        for p in petals {
+            let w = f.petals[p.k];
+            let coat = if w.flood > 0.5 { w.over } else { w.under };
+            if coat == Coat::Bare && p.ring > 0 {
+                continue;
+            }
             let clipped = above_water(&p.outline);
             if clipped.len() < 3 {
                 continue;
@@ -311,43 +326,82 @@ impl Scene<'_> {
             if pts.len() < 3 {
                 continue;
             }
-            let Some(foot) = self.cam.project([p.base[0], 0.0, p.base[2]]) else {
-                continue;
-            };
-            let w = f.petals[p.k];
-            let coat = if w.flood > 0.5 { w.over } else { w.under };
-            let Some(c) = self.coat_colour(p, coat, Self::outward(p), 0) else {
-                continue;
-            };
-            // the flower's colour on dark water: much darker, and dimmer the deeper the row
-            let dark = mix([c[0] * 0.55, c[1] * 0.52, c[2] * 0.58], water, 0.15);
-            let (lo, hi) = pts
-                .iter()
-                .fold((f32::MAX, f32::MIN), |(a, b), q| (a.min(q[1]), b.max(q[1])));
-            let s = self.cam.scale(p.base[2]);
-            let mut y = (lo / row).ceil() * row;
-            while y <= hi {
-                let depth = (y - foot[1]).max(0.0);
-                let k = (y / row) as i64;
-                let skip = ((k as f32 * 7.31 + p.base[0] * 40.0).sin() * 437.5)
-                    .fract()
-                    .abs();
-                if skip > 0.25 + 0.5 * (depth / (0.25 * s)).min(1.0) * 0.6 {
-                    if let Some((x0, x1)) = span(&pts, y) {
-                        let sway =
-                            (y * 0.13 / self.ppp + phase).sin() * (0.5 + depth * 0.08) * s * 0.004;
-                        let fade = 1.0 - 0.5 * (depth / (0.3 * s)).min(1.0);
-                        let col = mix(water, dark, fade.max(0.3));
-                        let hw = row * 0.32;
-                        sheet.ink(
-                            &[[x0 + sway, y], [x1 + sway, y]],
-                            false,
-                            mix(col, col, 0.0),
-                            &|_| hw,
-                        );
-                    }
+            if let Some(c) = self.coat_colour(p, coat, Self::outward(p), 0) {
+                for k in 0..3 {
+                    tint[k] += c[k];
                 }
-                y += row;
+                count += 1.0;
+            }
+            shapes.push(pts);
+        }
+        if shapes.is_empty() || count == 0.0 {
+            return;
+        }
+        let tint = [tint[0] / count, tint[1] / count, tint[2] / count];
+        let dark = mix([tint[0] * 0.55, tint[1] * 0.52, tint[2] * 0.6], water, 0.2);
+        let (lo, hi) = shapes
+            .iter()
+            .flatten()
+            .fold((f32::MAX, f32::MIN), |(a, b), q| (a.min(q[1]), b.max(q[1])));
+        let height = (hi - lo).max(1.0);
+        let base = (height / 10.0).max(3.0 * self.ppp / 1.5);
+        let phase = self.n as f32 * 0.5 + f.seed * 10.0;
+        let mut y = lo + base * 0.4;
+        let mut k = 0;
+        while y < hi && k < 40 {
+            let r = hash(k as f32 + f.seed * 50.0);
+            let band = base * (0.7 + 0.7 * r);
+            let depth = (y - lo) / height;
+            // lower down, more of the band is left out: the water breaks the image up
+            if r > depth * 0.3 {
+                let mid = y + band * 0.5;
+                let (x0, x1) = shapes
+                    .iter()
+                    .filter_map(|s| span(s, mid))
+                    .fold((f32::MAX, f32::MIN), |(a, b), (c, d)| (a.min(c), b.max(d)));
+                if x1 > x0 {
+                    let sway = (mid * 0.05 / self.ppp + phase + k as f32).sin()
+                        * base
+                        * (0.4 + 1.6 * depth);
+                    let shrink = (x1 - x0) * 0.12 * depth;
+                    let col = mix(dark, water, (depth * 0.6).min(0.6));
+                    self.band(
+                        sheet,
+                        [x0 + shrink + sway, x1 - shrink + sway],
+                        mid,
+                        band * 0.44,
+                        col,
+                    );
+                }
+            }
+            y += band;
+            k += 1;
+        }
+    }
+
+    /// One band of paint on the water from x0 to x1 at y, broken where a pad lies.
+    fn band(&self, sheet: &mut Sheet, x: [f32; 2], y: f32, hw: f32, col: [f32; 3]) {
+        let steps = (((x[1] - x[0]) / (6.0 * self.ppp)).ceil() as usize).clamp(1, 64);
+        let on_pad = |q: [f32; 2]| {
+            self.cam.water(q).is_some_and(|w| {
+                self.pads
+                    .iter()
+                    .any(|p| (w[0] - p.x).hypot(w[1] - p.z) < p.r + 0.02)
+            })
+        };
+        let mut start: Option<f32> = None;
+        for i in 0..=steps {
+            let xi = x[0] + (x[1] - x[0]) * i as f32 / steps as f32;
+            let free = i < steps && !on_pad([xi, y]);
+            match (start, free) {
+                (None, true) => start = Some(xi),
+                (Some(s), false) => {
+                    if xi - s > hw * 2.0 {
+                        sheet.fill(&lens(s, xi, y, hw), col, None);
+                    }
+                    start = None;
+                }
+                _ => {}
             }
         }
     }
@@ -611,4 +665,26 @@ fn legs(
             sheet.ink(&[a, e], false, ink, &|_| hw * 0.6);
         }
     }
+}
+
+fn hash(x: f32) -> f32 {
+    ((x * 12.9898).sin() * 43758.547).fract().abs()
+}
+
+/// A long thin lens of paint from x0 to x1 at y, `hw` its half-height: a brush's stroke across the water,
+/// tapering at both ends.
+fn lens(x0: f32, x1: f32, y: f32, hw: f32) -> Vec<[f32; 2]> {
+    let n = 10;
+    let mut out = Vec::with_capacity(2 * n + 2);
+    for i in 0..=n {
+        let t = i as f32 / n as f32;
+        let h = hw * (std::f32::consts::PI * t).sin().max(0.0).powf(0.6);
+        out.push([x0 + (x1 - x0) * t, y - h]);
+    }
+    for i in (0..=n).rev() {
+        let t = i as f32 / n as f32;
+        let h = hw * (std::f32::consts::PI * t).sin().max(0.0).powf(0.6) * 0.8;
+        out.push([x0 + (x1 - x0) * t, y + h]);
+    }
+    out
 }

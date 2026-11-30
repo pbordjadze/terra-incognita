@@ -609,7 +609,8 @@ fn flight(
         None => {
             b.roam_t -= dt;
             if b.roam_t <= 0.0 {
-                let s = SLOTS[(b.seed * 97.0) as usize % SLOTS.len()];
+                // about the nearer flowers, where it can be seen
+                let s = SLOTS[(b.seed * 97.0 + bi as f32) as usize % 4];
                 let k = (bi as f32 * 3.1 + b.pos[0] * 7.0).sin();
                 b.roam = [
                     s.x + 0.6 * k,
@@ -699,6 +700,33 @@ mod tests {
         assert!(landed >= 5, "beetles landed {landed}");
         // the beetles are all still somewhere
         assert_eq!(l.beetles.len(), 9);
+    }
+
+    #[test]
+    fn a_storm_of_taps_and_switches_breaks_nothing() {
+        let mut l = Life::new(3);
+        let mut r = Rng(99);
+        for step in 0..20_000 {
+            if step % 3 == 0 {
+                l.nudge((r.unit() * 8.0) as usize);
+            }
+            if step % 97 == 0 {
+                l.set((r.unit() * 4.0) as usize, r.unit() > 0.5);
+            }
+            l.step(r.range(0.0, 0.1));
+            l.events.clear();
+            let inside: u32 = l.flowers.iter().map(|f| f.inside).sum();
+            let held = l
+                .beetles
+                .iter()
+                .filter(|b| matches!(b.doing, Doing::Inside(_)))
+                .count() as u32;
+            assert_eq!(inside, held, "step {step}");
+            assert!(l
+                .beetles
+                .iter()
+                .all(|b| b.pos.iter().all(|v| v.is_finite())));
+        }
     }
 
     #[test]
