@@ -173,31 +173,42 @@ pub fn bug(m: &mut Mesh, b: &Bug, traps: &[Trap], t: f32) {
             mesh::M_FLAT,
         );
     }
-    let stride = (b.gait * 6.0).sin();
-    let parts: &[(f32, f32, f32, f32)] = match b.kind {
-        // (along the body, half-length, half-width, grey) as a share of its length
-        Kind::Ant => &[
-            (0.36, 0.11, 0.09, 0.06),
-            (0.12, 0.15, 0.07, 0.07),
-            (-0.22, 0.2, 0.13, 0.05),
-        ],
-        Kind::Spider => &[(0.18, 0.18, 0.15, 0.1), (-0.2, 0.26, 0.22, 0.07)],
-        Kind::Beetle => &[
-            (0.38, 0.1, 0.12, 0.12),
-            (0.24, 0.1, 0.2, 0.14),
-            (-0.1, 0.36, 0.26, 0.1),
-        ],
-        Kind::Fly => &[
-            (0.36, 0.12, 0.14, 0.3),
-            (0.12, 0.17, 0.15, 0.2),
-            (-0.22, 0.24, 0.15, 0.22),
-        ],
-        Kind::Bee => &[
-            (0.36, 0.11, 0.13, 0.32),
-            (0.12, 0.17, 0.16, 0.42),
-            (-0.22, 0.24, 0.16, 0.48),
-        ],
+    let at = Pose {
+        p,
+        f,
+        up,
+        side,
+        k,
+        dark,
     };
+    legs(m, b, &at);
+    if matches!(b.kind, Kind::Fly | Kind::Bee) {
+        wings(m, b, &at);
+    }
+    body(m, b, &at, husk, dye);
+}
+
+/// Where an insect is drawn: its place, forward, up and side, its size and how dark.
+struct Pose {
+    p: V3,
+    f: V3,
+    up: V3,
+    side: V3,
+    k: f32,
+    dark: f32,
+}
+
+/// The legs, stepping (and an ant's feelers).
+fn legs(m: &mut Mesh, b: &Bug, at: &Pose) {
+    let Pose {
+        p,
+        f,
+        up,
+        side,
+        k,
+        dark,
+    } = *at;
+    let stride = (b.gait * 6.0).sin();
     let legs = match b.kind {
         Kind::Spider => 4,
         Kind::Bee | Kind::Fly if b.flying() => 0,
@@ -235,27 +246,71 @@ pub fn bug(m: &mut Mesh, b: &Bug, traps: &[Trap], t: f32) {
             m.line(knee, foot, 0.025 * k, 0.015 * k, 0.12 * dark, D_NONE, 1.0);
         }
     }
-    if matches!(b.kind, Kind::Fly | Kind::Bee) {
-        // wings: blurred into a pale disc in flight, folded back at rest
-        let beat = if b.flying() { 1.0 } else { 0.0 };
+    if b.kind == Kind::Ant {
+        let head = scene::madd(p, f, 0.44 * k);
         for s in [-1.0f32, 1.0] {
-            let c = scene::madd(
-                scene::madd(
-                    scene::madd(p, side, s * (0.18 + 0.12 * beat) * k),
-                    f,
-                    -0.12 * k,
-                ),
+            let tip = scene::madd(
+                scene::madd(scene::madd(head, f, 0.22 * k), side, s * 0.14 * k),
                 up,
-                0.1 * k,
+                0.08 * k,
             );
-            let wf = scene::norm(scene::madd(
-                scene::mul(f, -1.0),
-                side,
-                s * (0.4 + 0.8 * beat),
-            ));
-            m.ellipse(c, wf, 0.34 * k, 0.15 * k, 0.78, D_NONE, mesh::M_FLAT);
+            m.line(head, tip, 0.02 * k, 0.012 * k, 0.12, D_NONE, 1.0);
         }
     }
+}
+
+/// Wings: blurred into a pale disc in flight, folded back at rest.
+fn wings(m: &mut Mesh, b: &Bug, at: &Pose) {
+    let Pose {
+        p, f, up, side, k, ..
+    } = *at;
+    let beat = if b.flying() { 1.0 } else { 0.0 };
+    for s in [-1.0f32, 1.0] {
+        let c = scene::madd(
+            scene::madd(
+                scene::madd(p, side, s * (0.18 + 0.12 * beat) * k),
+                f,
+                -0.12 * k,
+            ),
+            up,
+            0.1 * k,
+        );
+        let wf = scene::norm(scene::madd(
+            scene::mul(f, -1.0),
+            side,
+            s * (0.4 + 0.8 * beat),
+        ));
+        m.ellipse(c, wf, 0.34 * k, 0.15 * k, 0.78, D_NONE, mesh::M_FLAT);
+    }
+}
+
+/// The body's parts, as ellipses.
+fn body(m: &mut Mesh, b: &Bug, at: &Pose, husk: bool, dye: f32) {
+    let Pose { p, f, up, k, .. } = *at;
+    let parts: &[(f32, f32, f32, f32)] = match b.kind {
+        // (along the body, half-length, half-width, grey) as a share of its length
+        Kind::Ant => &[
+            (0.36, 0.11, 0.09, 0.06),
+            (0.12, 0.15, 0.07, 0.07),
+            (-0.22, 0.2, 0.13, 0.05),
+        ],
+        Kind::Spider => &[(0.18, 0.18, 0.15, 0.1), (-0.2, 0.26, 0.22, 0.07)],
+        Kind::Beetle => &[
+            (0.38, 0.1, 0.12, 0.12),
+            (0.24, 0.1, 0.2, 0.14),
+            (-0.1, 0.36, 0.26, 0.1),
+        ],
+        Kind::Fly => &[
+            (0.36, 0.12, 0.14, 0.3),
+            (0.12, 0.17, 0.15, 0.2),
+            (-0.22, 0.24, 0.15, 0.22),
+        ],
+        Kind::Bee => &[
+            (0.36, 0.11, 0.13, 0.32),
+            (0.12, 0.17, 0.16, 0.42),
+            (-0.22, 0.24, 0.16, 0.48),
+        ],
+    };
     for (i, &(along, a, w, lum)) in parts.iter().enumerate() {
         let c = scene::madd(scene::madd(p, f, along * k), up, 0.08 * k);
         let body_dye = if b.kind == Kind::Bee && i > 0 {
@@ -267,17 +322,6 @@ pub fn bug(m: &mut Mesh, b: &Bug, traps: &[Trap], t: f32) {
         };
         let l = if husk { (lum * 2.6).min(0.52) } else { lum };
         m.ellipse(c, f, a * k, w * k, l, body_dye, mesh::M_BODY);
-    }
-    if b.kind == Kind::Ant {
-        let head = scene::madd(p, f, 0.44 * k);
-        for s in [-1.0f32, 1.0] {
-            let tip = scene::madd(
-                scene::madd(scene::madd(head, f, 0.22 * k), side, s * 0.14 * k),
-                up,
-                0.08 * k,
-            );
-            m.line(head, tip, 0.02 * k, 0.012 * k, 0.12, D_NONE, 1.0);
-        }
     }
 }
 
@@ -464,4 +508,31 @@ pub fn probe(m: &mut Mesh, at: [f32; 2], depth: f32, w: f32, h: f32) {
     ];
     m.line_px(root, holder, 0.4, 0.3, 0.2, D_AMBER, 6.0);
     m.line_px(holder, tip, 0.05, 0.015, 0.12, D_NONE, 1.6);
+}
+
+/// A dent the probe left in the sand, `age` seconds ago: a dark pit with a pale rim, filling in.
+pub fn dimple(m: &mut Mesh, g: V3, age: f32) {
+    let k = 1.0 - (age / 6.0).clamp(0.0, 1.0);
+    if k <= 0.0 {
+        return;
+    }
+    let r = 0.22 + 0.1 * (1.0 - k);
+    m.ellipse(
+        [g[0], 0.02, g[2]],
+        [1.0, 0.0, 0.0],
+        r * 1.5,
+        r * 1.5,
+        0.78,
+        D_NONE,
+        mesh::M_FLAT,
+    );
+    m.ellipse(
+        [g[0], 0.03, g[2] - 0.02],
+        [1.0, 0.0, 0.0],
+        r,
+        r,
+        0.62 - 0.3 * k,
+        D_NONE,
+        mesh::M_FLAT,
+    );
 }

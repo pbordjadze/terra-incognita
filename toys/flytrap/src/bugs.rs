@@ -21,10 +21,10 @@ impl Kind {
     /// Body length (cm), walking speed (cm/s), how likely it is to slip out of a loosely shut trap.
     pub fn size(self) -> f32 {
         match self {
-            Kind::Ant => 0.62,
-            Kind::Spider => 0.85,
-            Kind::Beetle => 1.0,
-            Kind::Fly => 0.85,
+            Kind::Ant => 0.72,
+            Kind::Spider => 1.0,
+            Kind::Beetle => 1.1,
+            Kind::Fly => 0.9,
             Kind::Bee => 0.9,
         }
     }
@@ -41,7 +41,7 @@ impl Kind {
         match self {
             Kind::Ant => 0.85,
             Kind::Fly => 0.35,
-            Kind::Spider => 0.12,
+            Kind::Spider => 0.05,
             Kind::Beetle => 0.3,
             Kind::Bee => 0.5,
         }
@@ -101,6 +101,8 @@ pub struct Bug {
     pub fade: f32,
     /// The trap it is making for.
     pub goal: usize,
+    /// A place on its lobe (s, ρ) it walks straight for, if any (the opening's spider, to its hair).
+    pub aim: Option<[f32; 2]>,
 }
 
 /// A touch a bug gave: trap, lobe, hair.
@@ -139,6 +141,7 @@ impl Bug {
             gone: false,
             fade: 1.0,
             goal,
+            aim: None,
         }
     }
 
@@ -346,6 +349,40 @@ fn petiole(b: &mut Bug, traps: &[Trap], trap: usize, u: f32, dt: f32) {
     }
 }
 
+/// Shut in: struggle against the walls, now and then bending a hair.
+fn struggle(b: &mut Bug, rng: &mut Rng, t: f32, dt: f32, trap: usize) -> Option<Touch> {
+    if t >= b.next_struggle && !b.dead {
+        b.next_struggle = t + rng.range(0.9, 2.1);
+        let hair = (rng.f() * 3.0) as usize % 3;
+        let lobe = (rng.f() * 2.0) as usize % 2;
+        b.heading = rng.range(0.0, std::f32::consts::TAU);
+        b.gait += 2.0;
+        return Some((trap, lobe, hair));
+    }
+    b.gait += dt * 3.0;
+    None
+}
+
+/// Where a walker on a lobe turns: out toward the rim's nectar, at a hair it aims for, or home.
+fn steer(b: &mut Bug, rng: &mut Rng, dt: f32, (s, rho): (f32, f32), (half_l, w): (f32, f32)) {
+    // nectar along the rim draws them outward; the hairs sit in the middle
+    let rim_pull = if rho < 0.78 { 1.3 } else { -0.1 };
+    let out_dir = std::f32::consts::FRAC_PI_2;
+    let d = (out_dir - b.heading)
+        .sin()
+        .atan2((out_dir - b.heading).cos());
+    b.heading += d * rim_pull * dt + rng.range(-1.0, 1.0) * dt * 3.0;
+    if let Some(a) = b.aim {
+        b.heading = ((a[1] - rho) * w).atan2((a[0] - s) * half_l);
+        b.walking = true;
+    }
+    if b.leaving {
+        // back toward the hinge's end and the petiole
+        let want = (-0.1f32).atan2(-1.0);
+        b.heading += (want - b.heading).sin() * dt * 3.0;
+    }
+}
+
 fn lobe_walk(
     b: &mut Bug,
     traps: &[Trap],
@@ -359,17 +396,7 @@ fn lobe_walk(
     let half_l = 0.5 * tr.leaf.length;
     let w = tr.leaf.width;
     if b.caught {
-        // shut in: struggle against the walls, now and then bending a hair
-        if t >= b.next_struggle && !b.dead {
-            b.next_struggle = t + rng.range(0.9, 2.1);
-            let hair = (rng.f() * 3.0) as usize % 3;
-            let lobe = (rng.f() * 2.0) as usize % 2;
-            b.heading = rng.range(0.0, std::f32::consts::TAU);
-            b.gait += 2.0;
-            return Some((trap, lobe, hair));
-        }
-        b.gait += dt * 3.0;
-        return None;
+        return struggle(b, rng, t, dt, trap);
     }
     if !tr.is_open() {
         return None;
@@ -384,22 +411,7 @@ fn lobe_walk(
         return None;
     }
     let v = if b.walking { b.speed } else { 0.0 };
-    // nectar along the rim draws them outward; the hairs sit in the middle
-    let rim_pull = if rho < 0.75 { 0.6 } else { -0.2 };
-    let out_dir = std::f32::consts::FRAC_PI_2;
-    let mut d = out_dir - b.heading;
-    while d > std::f32::consts::PI {
-        d -= std::f32::consts::TAU;
-    }
-    while d < -std::f32::consts::PI {
-        d += std::f32::consts::TAU;
-    }
-    b.heading += d * rim_pull * dt + rng.range(-1.0, 1.0) * dt * 3.0;
-    if b.leaving {
-        // back toward the hinge's end and the petiole
-        let want = (-0.1f32).atan2(-1.0);
-        b.heading += (want - b.heading).sin() * dt * 3.0;
-    }
+    steer(b, rng, dt, (s, rho), (half_l, w));
     let rmax = trap::lobe_rim(s).max(0.2);
     s += b.heading.cos() * v * dt / half_l;
     rho += b.heading.sin() * v * dt / (w * rmax);
@@ -420,7 +432,8 @@ fn lobe_walk(
         s = s.clamp(-0.93, 0.93);
         b.heading = std::f32::consts::PI - b.heading;
     }
-    if t > b.until + 6.0 && rng.f() < dt * 0.05 {
+    // most visits end with nectar and no capture (Davis et al. 2019: low capture rates in the Green Swamp)
+    if rng.f() < dt * 0.09 {
         b.leaving = true;
     }
     b.on = On::Lobe { trap, lobe, s, rho };

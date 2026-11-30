@@ -101,46 +101,97 @@ fn color_targets(gpu: &Gpu) -> [Option<wgpu::ColorTargetState>; 3] {
     })
 }
 
+/// The uniform's layout, and the print's and stencils' textures' with their sampler.
+fn layouts(gpu: &Gpu) -> (wgpu::BindGroupLayout, wgpu::BindGroupLayout) {
+    let d = &gpu.device;
+    let u_layout = d.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("flytrap-u"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    });
+    let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let tex_layout = d.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("flytrap-tex"),
+        entries: &[
+            tex_entry(0),
+            tex_entry(1),
+            tex_entry(2),
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    });
+    (u_layout, tex_layout)
+}
+
+/// A pipeline drawing into the print and its stencils: the background (no depth write) or the mesh.
+fn print_pipe(
+    gpu: &Gpu,
+    sh: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    (vs, fs): (&str, &str),
+    buffers: &[Option<wgpu::VertexBufferLayout>],
+    depth: bool,
+) -> wgpu::RenderPipeline {
+    let targets = color_targets(gpu);
+    gpu.device
+        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(fs),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module: sh,
+                entry_point: Some(vs),
+                buffers,
+                compilation_options: Default::default(),
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH,
+                depth_write_enabled: Some(depth),
+                depth_compare: Some(if depth {
+                    wgpu::CompareFunction::Less
+                } else {
+                    wgpu::CompareFunction::Always
+                }),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: sh,
+                entry_point: Some(fs),
+                targets: &targets,
+                compilation_options: Default::default(),
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+}
+
 impl Film {
     pub fn new(gpu: &Gpu, size: [u32; 2]) -> Film {
         let d = &gpu.device;
-        let u_layout = d.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("flytrap-u"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
-        let tex_layout = d.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("flytrap-tex"),
-            entries: &[
-                tex_entry(0),
-                tex_entry(1),
-                tex_entry(2),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
+        let (u_layout, tex_layout) = layouts(gpu);
         let ubuf = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("flytrap-u"),
             size: std::mem::size_of::<U>() as u64,
@@ -176,66 +227,31 @@ impl Film {
             })
         };
         let print_layout = pl(&[&u_layout]);
-        let depth_state = |write: bool, compare| {
-            Some(wgpu::DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: Some(write),
-                depth_compare: Some(compare),
-                stencil: Default::default(),
-                bias: Default::default(),
-            })
-        };
-        let targets = color_targets(gpu);
-        let bg_pipe = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("flytrap-bg"),
-            layout: Some(&print_layout),
-            vertex: wgpu::VertexState {
-                module: &print_sh,
-                entry_point: Some("vs_full"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: depth_state(false, wgpu::CompareFunction::Always),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &print_sh,
-                entry_point: Some("fs_bg"),
-                targets: &targets,
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
         let attrs = wgpu::vertex_attr_array![
             0 => Float32x3, 1 => Float32, 2 => Float32, 3 => Float32x2,
             4 => Float32, 5 => Float32, 6 => Float32, 7 => Float32
         ];
-        let mesh_pipe = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("flytrap-mesh"),
-            layout: Some(&print_layout),
-            vertex: wgpu::VertexState {
-                module: &print_sh,
-                entry_point: Some("vs_mesh"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Vert>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &attrs,
-                })],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: depth_state(true, wgpu::CompareFunction::Less),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &print_sh,
-                entry_point: Some("fs_mesh"),
-                targets: &targets,
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let verts = [Some(wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Vert>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &attrs,
+        })];
+        let bg_pipe = print_pipe(
+            gpu,
+            &print_sh,
+            &print_layout,
+            ("vs_full", "fs_bg"),
+            &[],
+            false,
+        );
+        let mesh_pipe = print_pipe(
+            gpu,
+            &print_sh,
+            &print_layout,
+            ("vs_mesh", "fs_mesh"),
+            &verts,
+            true,
+        );
         let comp_pipe = full(gpu, &comp_sh, &pl(&[&u_layout, &tex_layout]), "fs_comp");
         let blit_pipe = full(gpu, &comp_sh, &pl(&[&u_layout, &tex_layout]), "fs_blit");
         let half = [size[0].div_ceil(2), size[1].div_ceil(2)];

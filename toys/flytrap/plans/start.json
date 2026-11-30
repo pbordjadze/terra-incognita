@@ -1,14 +1,19 @@
 {
- "_": "First sight: the Green Swamp's sand at flytrap height, insects already on the traps; the spider on the near trap touches a second hair and the trap snaps within two seconds; it struggles, and the gold of the count steps out over the shut trap until it seals; ants cross, a fly lands, a trap at the back reopens.",
+ "_": "First sight: the Green Swamp's sand at flytrap height, insects already on the traps. The spider on the near trap walks in from the rim's nectar and touches the middle hair, its second touch: the trap snaps at 1.6 s. Shut in, it struggles, and with each touch the gold of the count steps out over the trap until, at five, it seals. An ant touched the trap below at 3 s; at 11 s the probe touches it again and, remembering, it snaps; at 15 s the probe dents the sand and the ants run.",
  "seconds": 24,
  "fps": 16,
- "events": [],
+ "events": [
+  {"t": 11.0, "hold": "hair-12-0-1", "for": 0.6},
+  {"t": 15.0, "tap": "sand"}
+ ],
  "shots": [
   {"t": 0.5, "name": "open"},
-  {"t": 1.3, "name": "touch"},
-  {"t": 2.2, "name": "snapped"},
-  {"t": 6.0, "name": "struggle"},
-  {"t": 12.0, "name": "sealed"},
+  {"t": 1.65, "name": "snap"},
+  {"t": 3.2, "name": "struggle"},
+  {"t": 7.5, "name": "sealed"},
+  {"t": 11.2, "name": "probe"},
+  {"t": 12.5, "name": "remembered"},
+  {"t": 15.3, "name": "sand"},
   {"t": 22.0, "name": "later"}
  ],
  "audio": true,

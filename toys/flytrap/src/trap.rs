@@ -224,29 +224,7 @@ impl Trap {
                     self.state = State::Shut { t0: t };
                 }
             }
-            State::Shut { t0 } => {
-                self.gape = LOOSE;
-                self.cup = -1.0;
-                // the touches already enough (a probe tapping fast, or the rule's switch off)
-                if seal && self.count >= SEAL_AT && self.prey.is_some() {
-                    self.state = State::Seal { t0: t };
-                    self.fed = true;
-                    ev.push(Event::Seal);
-                } else if t - t0 > LOOSE_S + EMPTY_WAIT_S && self.prey.is_none() {
-                    self.state = State::Reopen {
-                        t0: t,
-                        from: self.gape,
-                    };
-                    ev.push(Event::Reopen { fed: false });
-                } else if !seal && t - t0 > LOOSE_S + EMPTY_WAIT_S {
-                    // never sealing, the trap gives up its catch and opens again
-                    self.state = State::Reopen {
-                        t0: t,
-                        from: self.gape,
-                    };
-                    ev.push(Event::Reopen { fed: false });
-                }
-            }
+            State::Shut { t0 } => self.step_shut(t, t0, seal, &mut ev),
             State::Seal { t0 } => {
                 let u = ((t - t0) / SEAL_S).clamp(0.0, 1.0);
                 self.gape = LOOSE * (1.0 - u);
@@ -272,50 +250,81 @@ impl Trap {
                     }
                 }
             }
-            State::Reopen { t0, from } => {
-                let u = ((t - t0) / REOPEN_S).clamp(0.0, 1.0);
-                let e = u * u * (3.0 - 2.0 * u);
-                // reopening is growth, slow and even, the lobes flattening back before they part
-                self.gape = from + (OPEN - from) * e;
-                self.cup = -1.0 + 2.0 * e;
-                self.upright *= 1.0 - (dt * 0.5).min(1.0);
-                if u >= 1.0 {
-                    if self.closings >= LIFE {
-                        self.state = State::Spent { t0: t };
-                        ev.push(Event::Spent);
-                    } else {
-                        self.state = State::Open;
-                        self.count = 0;
-                        self.ca = 0.0;
-                        self.fed = false;
-                    }
-                }
-            }
-            State::Spent { t0 } => {
-                let a = t - t0;
-                if a < WITHER_S {
-                    self.dead = (a / WITHER_S).min(1.0);
-                    self.gape *= 1.0 - (dt * 0.3).min(1.0);
-                } else {
-                    // the new leaf: green from the bud, unfolding
-                    let g = ((a - WITHER_S) / GROW_S).clamp(0.0, 1.0);
-                    self.dead = 0.0;
-                    self.grown = g;
-                    self.gape = OPEN * g * g;
-                    self.cup = 1.0;
-                    self.upright = 0.0;
-                    if g >= 1.0 {
-                        self.state = State::Open;
-                        self.closings = 0;
-                        self.count = 0;
-                        self.ca = 0.0;
-                        self.fed = false;
-                        self.prey = None;
-                    }
-                }
-            }
+            State::Reopen { t0, from } => self.step_reopen(t, dt, t0, from, &mut ev),
+            State::Spent { t0 } => self.step_spent(t, dt, t0),
         }
         ev
+    }
+
+    /// Shut loose: seal on enough touches with prey inside, or give up and reopen.
+    fn step_shut(&mut self, t: f32, t0: f32, seal: bool, ev: &mut Vec<Event>) {
+        self.gape = LOOSE;
+        self.cup = -1.0;
+        // the touches already enough (a probe tapping fast, or the rule's switch off)
+        if seal && self.count >= SEAL_AT && self.prey.is_some() {
+            self.state = State::Seal { t0: t };
+            self.fed = true;
+            ev.push(Event::Seal);
+        } else if t - t0 > LOOSE_S + EMPTY_WAIT_S && self.prey.is_none() {
+            self.state = State::Reopen {
+                t0: t,
+                from: self.gape,
+            };
+            ev.push(Event::Reopen { fed: false });
+        } else if !seal && t - t0 > LOOSE_S + EMPTY_WAIT_S {
+            // never sealing, the trap gives up its catch and opens again
+            self.state = State::Reopen {
+                t0: t,
+                from: self.gape,
+            };
+            ev.push(Event::Reopen { fed: false });
+        }
+    }
+
+    /// Reopening, which is growth.
+    fn step_reopen(&mut self, t: f32, dt: f32, t0: f32, from: f32, ev: &mut Vec<Event>) {
+        let u = ((t - t0) / REOPEN_S).clamp(0.0, 1.0);
+        let e = u * u * (3.0 - 2.0 * u);
+        // reopening is growth, slow and even, the lobes flattening back before they part
+        self.gape = from + (OPEN - from) * e;
+        self.cup = -1.0 + 2.0 * e;
+        self.upright *= 1.0 - (dt * 0.5).min(1.0);
+        if u >= 1.0 {
+            if self.closings >= LIFE {
+                self.state = State::Spent { t0: t };
+                ev.push(Event::Spent);
+            } else {
+                self.state = State::Open;
+                self.count = 0;
+                self.ca = 0.0;
+                self.fed = false;
+            }
+        }
+    }
+
+    /// Spent: withering, then a new leaf from the heart.
+    fn step_spent(&mut self, t: f32, dt: f32, t0: f32) {
+        let a = t - t0;
+        if a < WITHER_S {
+            self.dead = (a / WITHER_S).min(1.0);
+            self.gape *= 1.0 - (dt * 0.3).min(1.0);
+        } else {
+            // the new leaf: green from the bud, unfolding
+            let g = ((a - WITHER_S) / GROW_S).clamp(0.0, 1.0);
+            self.dead = 0.0;
+            self.grown = g;
+            self.gape = OPEN * g * g;
+            self.cup = 1.0;
+            self.upright = 0.0;
+            if g >= 1.0 {
+                self.state = State::Open;
+                self.closings = 0;
+                self.count = 0;
+                self.ca = 0.0;
+                self.fed = false;
+                self.prey = None;
+            }
+        }
     }
 
     /// The count's wave over the lobes (in lobe widths from the touched hair; 0 none). Each touch sends it

@@ -9,10 +9,12 @@
 pub mod bugs;
 pub mod draw;
 pub mod mesh;
+pub mod piano;
 pub mod render;
 pub mod scene;
 pub mod sound;
 pub mod trap;
+pub mod traps;
 
 use bugs::{Bug, Kind, On, Rng};
 use mesh::Mesh;
@@ -51,6 +53,10 @@ pub struct Flytrap {
     next_spawn: f32,
     pit: sound::Pit,
     soft: bool,
+    /// Where the probe last poked the sand (cm on the ground) and when: a dimple, filling in.
+    pokes: Vec<(V3, f32)>,
+    /// The target's size and pixels a point, as last drawn (for the anchors).
+    last_size: Option<[f32; 3]>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -81,12 +87,14 @@ impl Flytrap {
             On::Lobe {
                 trap: 0,
                 lobe: 1,
-                s: 0.02,
-                rho: 0.62,
+                s: -0.15,
+                rho: 0.93,
             },
             0,
         );
-        spider.heading = -1.75;
+        // it walks in from the rim's nectar, straight for the middle hair
+        spider.aim = Some([trap::HAIRS[2][0], trap::HAIRS[2][1]]);
+        spider.speed = 0.55;
         spider.until = 3.0;
         spider.on_hair = None;
         self.bugs.push(spider);
@@ -151,7 +159,7 @@ impl Flytrap {
         if self.t < self.next_spawn {
             return;
         }
-        self.next_spawn = self.t + self.rng.range(2.5, 5.0);
+        self.next_spawn = self.t + self.rng.range(3.5, 7.0);
         let walking = self
             .bugs
             .iter()
@@ -163,7 +171,7 @@ impl Flytrap {
             .filter(|b| !b.gone && b.kind == Kind::Fly)
             .count();
         let goal = (self.rng.f() * self.traps.len() as f32) as usize % self.traps.len();
-        if walking < 6 {
+        if walking < 5 {
             let r = self.rng.f();
             let kind = if r < 0.62 {
                 Kind::Ant
@@ -213,6 +221,13 @@ impl Flytrap {
         let pan = self.traps[i].leaf.heart[0].clamp(-8.0, 8.0) / 8.0 * 0.6
             + (self.traps[i].leaf.heading.sin() * 0.25);
         for e in ev {
+            if std::env::var_os("FLYTRAP_LOG").is_some() {
+                println!(
+                    "t {:6.2} trap {i:2} {e:?} prey {:?}",
+                    self.t,
+                    self.traps[i].prey.map(|b| self.bugs[b].kind)
+                );
+            }
             match *e {
                 Event::Touch { count } => self.pit.touch(count, pan, self.traps[i].is_open()),
                 Event::Snap => {
@@ -337,12 +352,15 @@ impl Toy for Flytrap {
             next_spawn: 3.0,
             pit: sound::Pit::new(),
             soft: ctx.reduce_motion,
+            last_size: Some([ctx.width as f32, ctx.height as f32, ctx.ppp as f32]),
+            pokes: Vec::new(),
         };
         toy.opening();
         Ok(toy)
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
+        self.last_size = Some([ctx.width as f32, ctx.height as f32, ctx.ppp as f32]);
         self.film.resize(&ctx.gpu, [ctx.width, ctx.height]);
     }
 
@@ -360,10 +378,21 @@ impl Toy for Flytrap {
                     depth = d - 0.3;
                     last = Some(h);
                     ctx.feel(toy_kit::Haptic::Tick);
-                } else if !self.scatter(ctx, at) {
-                    self.pit.miss(((e.x / ctx.points()[0]) as f32 - 0.5) * 1.2);
                 } else {
+                    self.scatter(ctx, at);
                     self.pit.miss(((e.x / ctx.points()[0]) as f32 - 0.5) * 1.2);
+                    // the probe dents the sand
+                    let cam = Self::cam(ctx);
+                    let k = ctx.ppp as f32;
+                    let ray = cam.ray([at[0] as f32 * k, at[1] as f32 * k]);
+                    if ray[1] < -0.01 {
+                        let g = scene::madd(cam.eye, ray, -cam.eye[1] / ray[1]);
+                        depth = scene::dot(scene::sub(g, cam.eye), cam.fwd);
+                        self.pokes.push((g, self.t));
+                        if self.pokes.len() > 12 {
+                            self.pokes.remove(0);
+                        }
+                    }
                 }
                 self.finger = Some((e.id, at, last, depth));
             }
@@ -482,6 +511,9 @@ impl Toy for Flytrap {
             for b in &self.bugs {
                 draw::bug(&mut m, b, &self.traps, t);
             }
+            for &(g, at) in &self.pokes {
+                draw::dimple(&mut m, g, t - at);
+            }
             if let Some((_, at, _, depth)) = self.finger {
                 let k = ctx.ppp as f32;
                 draw::probe(
@@ -493,6 +525,9 @@ impl Toy for Flytrap {
                 );
             }
             let u = film_uniform(&self.film, &cam, d, t, ctx, self.soft);
+            if std::env::var_os("FLYTRAP_LOG").is_some() && d % 32 == 0 {
+                println!("drawing {d}: {} vertices", m.v.len());
+            }
             self.film.make(&ctx.gpu, &u, &m.v);
             self.film.drawn = Some(d);
         }
@@ -559,7 +594,32 @@ impl Toy for Flytrap {
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
-        Vec::new()
+        // the hairs of the front traps, by trap and lobe and hair, and a bare patch of sand
+        let mut v = Vec::new();
+        if let Some(ctx_size) = self.last_size {
+            let cam = Cam::new(ctx_size[0] as f32, ctx_size[1] as f32);
+            let k = ctx_size[2] as f64;
+            for &i in &[0usize, 12, 15, 19] {
+                let tr = &self.traps[i];
+                let fr = tr.frame();
+                for lobe in 0..2 {
+                    for (h, hp) in trap::HAIRS.iter().enumerate() {
+                        let (w, _) = tr.lobe_point(&fr, lobe, hp[0], hp[1]);
+                        if let Some(s) = cam.project(w) {
+                            v.push((
+                                format!("hair-{i}-{lobe}-{h}"),
+                                [s[0] as f64 / k, s[1] as f64 / k],
+                            ));
+                        }
+                    }
+                }
+            }
+            v.push((
+                "sand".into(),
+                [0.75 * ctx_size[0] as f64 / k, 0.9 * ctx_size[1] as f64 / k],
+            ));
+        }
+        v
     }
 
     fn save(&self) -> Option<String> {
@@ -618,3 +678,35 @@ fn film_uniform(film: &Film, cam: &Cam, d: i64, t: f32, ctx: &Ctx, soft: bool) -
 }
 
 toy_kit::ios_shell!(Flytrap);
+
+#[cfg(test)]
+mod cost {
+    use super::*;
+
+    /// The CPU's share of a drawing: the patch's mesh built for a phone-sized frame. `cargo test --release -p
+    /// flytrap --lib mesh_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn mesh_cost() {
+        let traps: Vec<Trap> = scene::leaves().into_iter().map(Trap::new).collect();
+        let plants = draw::Plants::new();
+        let cam = Cam::new(1179.0, 2556.0);
+        let t0 = std::time::Instant::now();
+        let mut n = 0;
+        for i in 0..50 {
+            let mut m = Mesh::new(cam);
+            plants.draw(&mut m, i as f32 * 0.06, 0.8);
+            draw::flowers(&mut m, 0.0, 0.8);
+            for tr in &traps {
+                draw::petiole(&mut m, tr);
+                draw::trap(&mut m, tr, 0.0);
+            }
+            n = m.v.len();
+        }
+        println!(
+            "{} vertices, {:.2} ms a drawing",
+            n,
+            t0.elapsed().as_secs_f64() * 1000.0 / 50.0
+        );
+    }
+}
