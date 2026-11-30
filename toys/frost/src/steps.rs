@@ -68,7 +68,7 @@ impl Pipes {
         Pipes {
             size: compute("size", &both),
             tally: compute("tally", &both),
-            grow: compute("grow", &[Some(sim), None, Some(one_slot)]),
+            grow: compute("grow", &[Some(sim), Some(one_slot)]),
             claim: compute("claim", &one),
             claim_list: compute("claim_list", &one),
         }
@@ -124,7 +124,7 @@ impl Steps {
         let one_slot = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("frost growing"),
             entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
+                binding: 1,
                 visibility: wgpu::ShaderStages::COMPUTE,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
@@ -138,7 +138,7 @@ impl Steps {
             label: Some("frost growing"),
             layout: &one_slot,
             entries: &[wgpu::BindGroupEntry {
-                binding: 0,
+                binding: 1,
                 resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                     buffer: &slots,
                     offset: 0,
@@ -173,9 +173,11 @@ impl Steps {
             cp.set_bind_group(0, &binds[parity], &[]);
             cp.set_pipeline(&pipes.grow);
             for k in 0..SLOTS as u32 {
-                cp.set_bind_group(2, &self.growing, &[k * 256]);
+                cp.set_bind_group(1, &self.growing, &[k * 256]);
                 cp.dispatch_workgroups_indirect(&self.args, 48 + 16 * k as u64);
             }
+            // (group 1 is the args again, for tally; grow had its slot there)
+            cp.set_bind_group(1, &self.bind, &[]);
             cp.set_pipeline(&pipes.tally);
             cp.dispatch_workgroups(1, 1, 1);
             cp.set_pipeline(&pipes.claim_list);

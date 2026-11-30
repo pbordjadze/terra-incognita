@@ -245,11 +245,12 @@ struct Args {
   slots: array<vec4<u32>, 12>,  // each slot's own window for grow: workgroups across, down, 1
 };
 @group(1) @binding(0) var<storage, read_write> args: Args;
-// the slot grow is growing (a dynamic offset into a buffer of the twelve)
+// the slot grow is growing (a dynamic offset into a buffer of the twelve); group 1 for grow alone, as
+// args is for size and tally, so no pipeline's layout has a gap (a browser may refuse one)
 struct Growing {
   slot: u32,
 };
-@group(2) @binding(0) var<uniform> GROWING: Growing;
+@group(1) @binding(1) var<uniform> GROWING: Growing;
 
 @compute @workgroup_size(1, 1, 1)
 fn size() {
