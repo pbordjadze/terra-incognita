@@ -82,7 +82,7 @@ impl Strokkur {
             &self.cam,
             self.steam.wind,
             f,
-            self.geyser.rules.condense,
+            self.geyser.rules,
         );
         self.steam
             .draw(&mut self.cuts, &self.cam, self.geyser.rules.condense);
@@ -360,7 +360,7 @@ mod cost {
             cuts.clear();
             cuts.extend(&back);
             w.draw_pool(&mut cuts, &cam, &g, f);
-            w.draw_jet(&mut cuts, &cam, s.wind, f, true);
+            w.draw_jet(&mut cuts, &cam, s.wind, f, g.rules);
             s.draw(&mut cuts, &cam, true);
             p.draw(&mut cuts, &cam, f);
             let l = t1.elapsed().as_secs_f64() * 1e3;

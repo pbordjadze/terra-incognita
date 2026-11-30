@@ -81,6 +81,10 @@ does the same sum, so the pool's sheets deepen toward the pipe.
   The spits are drawn, not measured.
 - **Warm air (the switch).** With "Cold air clouds the steam" off, no cloud is laid and the spray stays
   clear drops. In truth warm dry air shrinks the plume rather than removing it.
+- **The runoff.** The orange-brown channels from the pool toward the rope are its warm runoff, coloured
+  by heat-loving bacterial mats, as the Geysir field's runoff is; where they run is drawn, not surveyed.
+- **The spray.** Nearly half of it flashes to steam at the top of its flight; how much is chosen so the
+  falling water reads as water.
 - **The place.** Looking north from the slope south of the pool toward Laugarfjall's dome; the low ridge
   east, the far springs' wisps and the people at the rope are drawn, not surveyed.
 

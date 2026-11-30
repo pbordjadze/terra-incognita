@@ -6,7 +6,7 @@
 //! falls back as clumps of paraffin. Soap is a flake of pale yellow; on the water it spreads as suds.
 
 use crate::cut::{ell, outline, puff, Cuts, Mat, Rng};
-use crate::geyser::{Event, Geyser, Stage};
+use crate::geyser::{Event, Geyser, Rules, Stage};
 use crate::scene::Camera;
 use crate::steam::Steam;
 
@@ -143,7 +143,7 @@ impl Water {
         match g.stage {
             Stage::Jet { t, dur, v0 } => {
                 let k = (t / dur) as f32;
-                let rate = 100.0 * (1.0 - k * 0.6);
+                let rate = 60.0 * (1.0 - k * 0.6);
                 let n = (rate * dt + self.rng.f()) as usize;
                 for _ in 0..n {
                     let core = self.rng.f();
@@ -182,10 +182,6 @@ impl Water {
             for k in 0..3 {
                 d.p[k] += d.v[k] * dt;
             }
-            // spray spreads as it flies (in warm air it would stay drops)
-            if g.rules.condense {
-                d.s += dt * 0.1;
-            }
             if d.v[1] > 0.0 {
                 top = top.max(d.p[1]);
             }
@@ -194,14 +190,19 @@ impl Water {
             if d.p[1] < 0.0 {
                 let r = (d.p[0] * d.p[0] + d.p[2] * d.p[2]).sqrt();
                 self.drops.swap_remove(i);
-                if r < POOL_R && self.rng.f() < 0.12 {
+                if r < 9.0 && self.rng.f() < 0.12 {
                     self.ring([p[0], p[2]], 1.2, 0.9);
                 }
                 continue;
             }
             // at the top of its flight some of the water goes to steam and drifts
-            if apex && p[1] > 4.0 && self.rng.f() < 0.04 {
-                steam.puff_thin([p[0] + 1.5, p[1], p[2]], 1.4 + s * 1.2, 1.6, 0.55);
+            if apex && p[1] > 6.0 && self.rng.f() < 0.45 {
+                // the finest of the spray flashes to steam at the top of its flight and is gone
+                self.drops.swap_remove(i);
+                if self.rng.f() < 0.08 {
+                    steam.puff_thin([p[0] + 1.5, p[1], p[2]], 1.4 + s * 1.2, 1.6, 0.55);
+                }
+                continue;
             }
             i += 1;
         }
@@ -352,8 +353,18 @@ impl Water {
                 wide * s * (1.0 - 0.06 * k * k),
                 h * s * (1.0 - 0.12 * k * k),
             );
-            c.fan(base, &rim, &Mat::cello([0.68, 0.87, 1.0]), 100.0 + k, 0.0);
+            // (the pool's own blue lifted, its edges soft where it rises out of the surface)
+            c.fan(base, &rim, &Mat::cello(BLUE).soft(5.0), 100.0 + k, 0.0);
         }
+        // lit from beneath through the water, it glows: a sheet of turquoise-tinted paraffin inside its skin
+        let glow = outline_at(&mut rng, wide * s * 0.82, h * s * 0.86);
+        c.fan(
+            base,
+            &glow,
+            &Mat::wax([0.72, 0.95, 0.97]).paler(0.35).soft(6.0),
+            103.0,
+            0.0,
+        );
         if white > 0.0 {
             let rim = outline_at(&mut rng, wide * s * 1.02, h * s * 1.02);
             c.fan(
@@ -384,7 +395,15 @@ impl Water {
     }
 
     /// The fountain's column, its falling water and the flakes of soap in the air.
-    pub fn draw_jet(&self, c: &mut Cuts, cam: &Camera, wind: f32, frame: u32, condense: bool) {
+    pub fn draw_jet(&self, c: &mut Cuts, cam: &Camera, wind: f32, frame: u32, rules: Rules) {
+        let condense = rules.condense;
+        // (water that swallowed no red light would be clear: the column's body and core uncoloured)
+        let blue = if rules.blue { BLUE } else { CLEAR };
+        let (body, deep) = if rules.blue {
+            ([0.76, 0.93, 0.98], [0.7, 0.88, 1.0])
+        } else {
+            ([0.96, 0.96, 0.95], [0.93, 0.93, 0.92])
+        };
         let mut rng = Rng::new(frame.wrapping_mul(7919) + 3);
         if self.jet > 0.0 && self.top > 0.5 {
             let n = 14;
@@ -416,9 +435,9 @@ impl Water {
             // the water first: a body of pale blue cellophane, a deeper core, the lamp through both; the side
             // away from the low sun a sheet of violet, a streak of paraffin where the light catches the near
             // side, and a thin paraffin only at the crown, where the water breaks into spray
-            c.ribbon(&line, &half, &Mat::cello([0.8, 0.93, 1.0]), 110.0);
+            c.ribbon(&line, &half, &Mat::cello(body), 110.0);
             let core: Vec<[f32; 2]> = half.iter().map(|h| [h[0] * 0.45, h[1] * 0.45]).collect();
-            c.ribbon(&line, &core, &Mat::cello([0.7, 0.88, 1.0]), 111.0);
+            c.ribbon(&line, &core, &Mat::cello(deep), 111.0);
             let shade: Vec<[f32; 2]> = half.iter().map(|h| [-h[0] * 0.2, h[1] * 0.9]).collect();
             c.ribbon(&line, &shade, &Mat::cello([0.9, 0.86, 1.0]), 112.0);
             let glint: Vec<[f32; 2]> = half.iter().map(|h| [h[0] * 0.75, -h[1] * 0.5]).collect();
@@ -441,19 +460,25 @@ impl Water {
             }
             let mut r2 = Rng::new(d.seed ^ frame);
             let ang = d.v[1].atan2(d.v[0]);
-            let stretch = 1.0 + (d.v[1].abs() * 0.05).min(1.2);
-            let rim = outline(p, 7, -ang, &mut r2, 1.0, |a| ell(r * stretch, r, a));
+            let stretch = 1.0 + (d.v.iter().map(|v| v * v).sum::<f32>().sqrt() * 0.07).min(2.2);
+            // each drop its own cut: a sliver, a tear or a chip, by its seed
+            let sides = 4 + (d.seed % 5) as usize;
+            let (rx, ry) = (
+                r * stretch * (0.7 + 0.1 * (d.seed % 7) as f32),
+                r * (0.5 + 0.08 * (d.seed % 6) as f32),
+            );
+            let rim = outline(p, sides, -ang, &mut r2, 1.0, |a| ell(rx, ry, a));
             // a drop, thickening as it spreads into spray in cold air
             // (a chip of paraffin tinted the palest cyan: cellophane drops by the hundred, stacked, would
             // darken the column to slate; paraffin passes the lamp's light and glows)
             let spray = ((d.s - 0.9) / 1.2).clamp(0.0, 1.0);
-            c.fan(
-                p,
-                &rim,
-                &Mat::wax([1.0, 1.0, 1.0]).paler(0.5 - 0.3 * spray),
-                120.0 + (d.seed % 11) as f32,
-                0.0,
-            );
+            // falling back it gathers into water again: a chip of the pool's blue
+            let m = if d.v[1] < 0.0 && d.p[1] < 12.0 {
+                Mat::cello(blue).paler(0.25)
+            } else {
+                Mat::wax([1.0, 1.0, 1.0]).paler(0.5 - 0.3 * spray)
+            };
+            c.fan(p, &rim, &m, 120.0 + (d.seed % 11) as f32, 0.0);
         }
         for f in &self.flakes {
             let u = (f.t / f.dur).min(1.0);

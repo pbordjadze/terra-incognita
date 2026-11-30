@@ -58,7 +58,8 @@ const ROSE: [f32; 3] = [1.0, 0.8, 0.82];
 const VIOLET: [f32; 3] = [0.82, 0.76, 1.0];
 const BLUE: [f32; 3] = [0.7, 0.8, 1.0];
 const OCHRE: [f32; 3] = [0.86, 0.66, 0.42];
-const RUST: [f32; 3] = [1.0, 0.62, 0.4];
+/// the runoff's mats of heat-loving bacteria, orange-brown where the warm water runs
+const RUST: [f32; 3] = [0.98, 0.76, 0.56];
 const OLIVE: [f32; 3] = [0.55, 0.62, 0.42];
 const UMBER: [f32; 3] = [0.62, 0.5, 0.42];
 
@@ -326,11 +327,19 @@ fn apron(c: &mut Cuts, cam: &Camera, rng: &mut Rng) {
             .iter()
             .enumerate()
             .map(|(j, p)| {
-                let wv = (0.35 - j as f32 * 0.03) * cam.scale(p.1) * 0.5;
+                let wv = (0.35 - j as f32 * 0.03) * cam.scale(p.1) * 0.3;
                 [wv, wv]
             })
             .collect();
         c.ribbon(&line, &half, &Mat::cello(RUST), 30.0 + k as f32);
+        // the water in it, a wet glint of paraffin down its middle
+        let wet: Vec<[f32; 2]> = half.iter().map(|h| [h[0] * 0.3, h[1] * 0.3]).collect();
+        c.ribbon(
+            &line,
+            &wet,
+            &Mat::wax([1.0, 0.98, 0.95]).paler(0.4),
+            34.0 + k as f32,
+        );
     }
 }
 
