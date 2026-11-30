@@ -386,18 +386,21 @@ impl<T: Toy> Host<T> {
                     self.toy.go_back(&mut self.ctx, t);
                 }
             }
-            In::Text { scale } => {
-                let scale = if scale.is_finite() {
-                    scale.clamp(1.0, 1.7)
-                } else {
-                    1.0
-                };
-                if scale != self.ctx.text_scale {
-                    self.ctx.text_scale = scale;
-                    self.toy.settings(&mut self.ctx);
-                }
-            }
+            In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
+        }
+    }
+
+    /// The reader's text size, within what the card is laid out for (1 to 1.7, as the frames cap it).
+    fn set_text_scale(&mut self, scale: f64) {
+        let scale = if scale.is_finite() {
+            scale.clamp(1.0, 1.7)
+        } else {
+            1.0
+        };
+        if scale != self.ctx.text_scale {
+            self.ctx.text_scale = scale;
+            self.toy.settings(&mut self.ctx);
         }
     }
 
