@@ -1,8 +1,9 @@
 //! The spray booth and the projector: each frame's stencils (`stencil.rs`) sprayed with their dyes by
-//! `batik.wgsl` into a frame of film (`Layer`), made once a frame of film (24 a second, as Smith's frames
-//! were painted one by one), and shown on every refresh in between.
+//! `batik.wgsl` straight onto the screen. The stencils are laid once a frame of film (24 a second, as
+//! Smith's frames were painted one by one) and the spray is set with them (`set`); every refresh in between
+//! sprays the same stencils with the same settings (`project`), so the frame holds, with no film of its own
+//! kept the screen's size.
 
-use toy_kit::layer::Layer;
 use toy_kit::Gpu;
 
 /// The dyes as they look with the projector's light through them (sRGB), by `stencil.rs`'s indices: the
@@ -45,11 +46,10 @@ pub struct Batik {
     sampler: wgpu::Sampler,
     ubuf: wgpu::Buffer,
     bind: Option<wgpu::BindGroup>,
-    pub film: Layer,
 }
 
 impl Batik {
-    pub fn new(gpu: &Gpu, size: [u32; 2]) -> Batik {
+    pub fn new(gpu: &Gpu) -> Batik {
         let shader = gpu.shader("pahoehoe-batik", include_str!("batik.wgsl"));
         let f = wgpu::ShaderStages::FRAGMENT;
         let tex = |binding| wgpu::BindGroupLayoutEntry {
@@ -106,7 +106,6 @@ impl Batik {
             sampler,
             ubuf,
             bind: None,
-            film: Layer::new(gpu, size),
         }
     }
 
@@ -115,21 +114,18 @@ impl Batik {
         self.bind = None;
     }
 
-    /// Sprays frame `frame` from the stencil into the film.
+    /// Sets the spray for frame `frame` of `size` pixels, until the next frame is laid.
     #[allow(clippy::too_many_arguments)] // the frame's few facts, each a plain number
-    pub fn spray(
+    pub fn set(
         &mut self,
         gpu: &Gpu,
-        enc: &mut wgpu::CommandEncoder,
-        stencil: &wgpu::TextureView,
-        steam: &wgpu::TextureView,
+        size: [u32; 2],
         frame: u32,
         ppp: f32,
         off: [f32; 2],
         flicker: f32,
         calm: bool,
     ) {
-        let size = self.film.size;
         let mut pal = [[0.0f32; 4]; 16];
         for (p, c) in pal.iter_mut().zip(PALETTE.iter()) {
             *p = [c[0], c[1], c[2], 1.0];
@@ -145,6 +141,17 @@ impl Batik {
         };
         gpu.queue
             .write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
+    }
+
+    /// Sprays the frame from the stencil onto `target`, as `set`.
+    pub fn project(
+        &mut self,
+        gpu: &Gpu,
+        enc: &mut wgpu::CommandEncoder,
+        stencil: &wgpu::TextureView,
+        steam: &wgpu::TextureView,
+        target: &wgpu::TextureView,
+    ) {
         if self.bind.is_none() {
             self.bind = Some(gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("pahoehoe-batik"),
@@ -172,7 +179,7 @@ impl Batik {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("pahoehoe-batik"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &self.film.view,
+                view: target,
                 resolve_target: None,
                 depth_slice: None,
                 ops: wgpu::Operations {

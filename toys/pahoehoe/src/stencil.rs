@@ -33,7 +33,9 @@ pub const SURF: u8 = 13;
 pub const SAND: u8 = 14;
 pub const WET: u8 = 15;
 
-const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// A stencil texel is two numbers, its dye and its stencil (`code`), so two bytes; steam's grease is one.
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
+const STEAM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 /// Steam is laid at a quarter of the frame's pixels: grease has no edges to keep.
 pub const STEAM_DIV: u32 = 4;
 
@@ -74,7 +76,13 @@ fn code(dye: u8, id: u32) -> [f32; 4] {
     [dye as f32 / 15.0, hash(id, 1) * 0.96 + 0.02, 0.0, 1.0]
 }
 
-fn target(gpu: &Gpu, label: &str, size: [u32; 2], usage: wgpu::TextureUsages) -> wgpu::Texture {
+fn target(
+    gpu: &Gpu,
+    label: &str,
+    size: [u32; 2],
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
     gpu.texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
@@ -85,19 +93,67 @@ fn target(gpu: &Gpu, label: &str, size: [u32; 2], usage: wgpu::TextureUsages) ->
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: FORMAT,
+        format,
         usage,
         view_formats: &[],
     })
 }
 
-pub struct Stencil {
-    pub size: [u32; 2],
+/// The stencil's textures, a screen's size: cut anew when the screen changes size, nothing else with them.
+struct Sheets {
     base: wgpu::Texture,
     base_view: wgpu::TextureView,
     tex: wgpu::Texture,
-    pub view: wgpu::TextureView,
-    pub steam_view: wgpu::TextureView,
+    view: wgpu::TextureView,
+    steam: wgpu::Texture,
+    steam_view: wgpu::TextureView,
+}
+
+impl Sheets {
+    fn new(gpu: &Gpu, size: [u32; 2]) -> Sheets {
+        use wgpu::TextureUsages as U;
+        let base = target(
+            gpu,
+            "pahoehoe-base",
+            size,
+            FORMAT,
+            U::RENDER_ATTACHMENT | U::COPY_SRC,
+        );
+        let tex = target(
+            gpu,
+            "pahoehoe-stencil",
+            size,
+            FORMAT,
+            U::RENDER_ATTACHMENT | U::COPY_DST | U::TEXTURE_BINDING,
+        );
+        let ss = [size[0].div_ceil(STEAM_DIV), size[1].div_ceil(STEAM_DIV)];
+        let steam = target(
+            gpu,
+            "pahoehoe-steam",
+            ss,
+            STEAM_FORMAT,
+            U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+        );
+        Sheets {
+            base_view: base.create_view(&Default::default()),
+            base,
+            view: tex.create_view(&Default::default()),
+            tex,
+            steam_view: steam.create_view(&Default::default()),
+            steam,
+        }
+    }
+
+    fn destroy(&self) {
+        self.base.destroy();
+        self.tex.destroy();
+        self.steam.destroy();
+    }
+}
+
+pub struct Stencil {
+    pub size: [u32; 2],
+    sheets: Sheets,
     painter: Painter,
     /// steam's own painter: a painter's size is written once a submit, and steam's is smaller
     vapour: Painter,
@@ -109,40 +165,38 @@ pub struct Stencil {
 
 impl Stencil {
     pub fn new(gpu: &Gpu, size: [u32; 2], ppp: f32, seed: u32) -> Stencil {
-        use wgpu::TextureUsages as U;
-        let base = target(
-            gpu,
-            "pahoehoe-base",
-            size,
-            U::RENDER_ATTACHMENT | U::COPY_SRC,
-        );
-        let tex = target(
-            gpu,
-            "pahoehoe-stencil",
-            size,
-            U::RENDER_ATTACHMENT | U::COPY_DST | U::TEXTURE_BINDING,
-        );
-        let ss = [size[0].div_ceil(STEAM_DIV), size[1].div_ceil(STEAM_DIV)];
-        let steam = target(
-            gpu,
-            "pahoehoe-steam",
-            ss,
-            U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
-        );
         let mut s = Stencil {
             size,
-            base_view: base.create_view(&Default::default()),
-            base,
-            view: tex.create_view(&Default::default()),
-            tex,
-            steam_view: steam.create_view(&Default::default()),
+            sheets: Sheets::new(gpu, size),
             painter: Painter::with_format(gpu, FORMAT),
-            vapour: Painter::with_format(gpu, FORMAT),
+            vapour: Painter::with_format(gpu, STEAM_FORMAT),
             k: ppp.max(0.1),
             frame: 0,
         };
         s.ground(gpu, seed);
         s
+    }
+
+    /// The stencil cut anew for a screen of `size` pixels, on fresh ground; the painters are kept. The old
+    /// textures are given back (and the GPU waited on, so they are gone) before the new ones are made, so
+    /// the two sizes are never held at once and the new ones can take the old ones' memory.
+    pub fn resize(&mut self, gpu: &Gpu, size: [u32; 2], ppp: f32, seed: u32) {
+        self.sheets.destroy();
+        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        self.size = size;
+        self.k = ppp.max(0.1);
+        self.sheets = Sheets::new(gpu, size);
+        self.ground(gpu, seed);
+    }
+
+    /// The frame's stencil, as laid (red the dye, green the stencil).
+    pub fn view(&self) -> &wgpu::TextureView {
+        &self.sheets.view
+    }
+
+    /// The frame's steam, as greased.
+    pub fn steam_view(&self) -> &wgpu::TextureView {
+        &self.sheets.steam_view
     }
 
     /// The older flows the new lava comes down over: the ground, lobes of old pāhoehoe in two shades.
@@ -170,7 +224,7 @@ impl Stencil {
         self.painter.render(
             gpu,
             &mut enc,
-            &self.base_view,
+            &self.sheets.base_view,
             self.size,
             Some([clear[0] as f64, clear[1] as f64, 0.0, 1.0]),
         );
@@ -217,7 +271,7 @@ impl Stencil {
             }
         }
         self.painter
-            .render(gpu, enc, &self.base_view, self.size, None);
+            .render(gpu, enc, &self.sheets.base_view, self.size, None);
     }
 
     /// A stencil's place on this frame: the hand never lays it twice the same (`amp` points).
@@ -252,8 +306,8 @@ impl Stencil {
     ) {
         self.frame = frame;
         enc.copy_texture_to_texture(
-            self.base.as_image_copy(),
-            self.tex.as_image_copy(),
+            self.sheets.base.as_image_copy(),
+            self.sheets.tex.as_image_copy(),
             wgpu::Extent3d {
                 width: self.size[0].max(1),
                 height: self.size[1].max(1),
@@ -263,7 +317,8 @@ impl Stencil {
         self.coast(&flow.coast, amp);
         self.toes(flow, amp);
         self.marks(flow, amp);
-        self.painter.render(gpu, enc, &self.view, self.size, None);
+        self.painter
+            .render(gpu, enc, &self.sheets.view, self.size, None);
         self.steam(gpu, enc, &flow.coast);
     }
 
@@ -491,6 +546,6 @@ impl Stencil {
             self.size[1].div_ceil(STEAM_DIV),
         ];
         self.vapour
-            .render(gpu, enc, &self.steam_view, ss, Some([0.0; 4]));
+            .render(gpu, enc, &self.sheets.steam_view, ss, Some([0.0; 4]));
     }
 }

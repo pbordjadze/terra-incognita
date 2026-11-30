@@ -105,8 +105,9 @@ impl Pahoehoe {
         let on = self.flow.on;
         self.flow = opening(w, h, self.seed);
         self.flow.on = on;
-        self.stencil = Stencil::new(&ctx.gpu, self.size_px, self.ppp, self.seed);
-        self.batik = Batik::new(&ctx.gpu, self.size_px);
+        self.stencil
+            .resize(&ctx.gpu, self.size_px, self.ppp, self.seed);
+        self.batik.rebind();
         self.drawn = None;
         self.ahead = 0.0;
     }
@@ -182,7 +183,7 @@ impl Toy for Pahoehoe {
         Ok(Pahoehoe {
             flow,
             stencil: Stencil::new(&ctx.gpu, size_px, ppp, seed),
-            batik: Batik::new(&ctx.gpu, size_px),
+            batik: Batik::new(&ctx.gpu),
             sound: Sound::default(),
             fingers: Vec::new(),
             size_pt,
@@ -322,19 +323,16 @@ impl Toy for Pahoehoe {
                 (hash(f, 12) - 0.5) * 2.0 * k * weave,
             ];
             let flicker = 1.0 + (hash(f, 13) - 0.5) * 0.035 * weave;
-            self.batik.spray(
-                &ctx.gpu,
-                &mut enc,
-                &self.stencil.view,
-                &self.stencil.steam_view,
-                f,
-                self.ppp,
-                off,
-                flicker,
-                self.calm,
-            );
+            self.batik
+                .set(&ctx.gpu, self.size_px, f, self.ppp, off, flicker, self.calm);
         }
-        self.batik.film.composite(&mut enc, target);
+        self.batik.project(
+            &ctx.gpu,
+            &mut enc,
+            self.stencil.view(),
+            self.stencil.steam_view(),
+            target,
+        );
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
