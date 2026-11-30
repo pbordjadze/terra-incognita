@@ -117,7 +117,10 @@ impl Ararat {
         self.cel.ink(&self.air, d, &mut self.strokes);
         self.field.upload(&ctx.gpu, &self.cel.texels);
         let p = plates(&self.cel.texels);
-        if p > self.plates && self.drawn.is_some() {
+        if self.drawn.is_none() {
+            // the opening: the duduk's first note over the dam, as the cap is already forming
+            self.sound.strike(4);
+        } else if p > self.plates {
             self.sound.strike(p.min(7) as u32);
         }
         self.plates = p;
@@ -372,7 +375,7 @@ impl Toy for Ararat {
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
-            name: "Robert Sahakyants' cels",
+            name: "Wow, a Talking Fish!",
             maker: "Robert Sahakyants",
             place: "Armenfilm, Yerevan",
             year: 1983,

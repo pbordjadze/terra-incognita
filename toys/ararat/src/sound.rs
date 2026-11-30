@@ -4,7 +4,7 @@
 //! cloud edge swells a duophonic synth chord (Formanta's Polivoks, 1982, two saws through a filter that
 //! opens as the plates condense); each evaporating edge is a hiss; a held finger breathes, and the duduk
 //! plays while it does, higher the higher it breathes. All of it through a 35 mm optical track's narrow
-//! band, its hiss and its slight flutter.
+//! band and its hiss.
 
 use std::sync::{Arc, Mutex};
 use toy_kit::Synth;
@@ -187,7 +187,7 @@ impl Synth for Voice {
             let floor = self.noise() * 0.004;
             self.lp[6] += band * (l + floor - self.lp[6]);
             self.lp[7] += band * (rr + floor - self.lp[7]);
-            let (left, right) = (soft(self.lp[6] * 1.6), soft(self.lp[7] * 1.6));
+            let (left, right) = (soft(self.lp[6] * 2.1), soft(self.lp[7] * 2.1));
             if channels >= 2 {
                 out[fr * channels] = left;
                 out[fr * channels + 1] = right;

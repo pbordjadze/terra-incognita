@@ -1,3 +1,3 @@
 { "_": "A finger drags the wind: leftward (downwind) it blows harder, the waves stretch and the plates slide downstream and restack; then back, rightward, and the waves shorten again.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 24,
   "events": [ { "t": 1.0, "drag": [[360, 420], [60, 440]], "for": 1.2 }, { "t": 6.5, "drag": [[40, 420], [380, 400]], "for": 1.2 }, { "t": 8.0, "drag": [[40, 420], [380, 400]], "for": 1.2 } ],
-  "film": {"from": 0.0, "to": 14.0, "every": 0.0417, "fingers": true}, "shots": [0.9, 3.0, 6.0, 12.0], "audio": true }
+  "film": {"from": 0.0, "to": 14.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 3.0, 6.0, 12.0], "audio": true }

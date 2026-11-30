@@ -45,7 +45,7 @@ const FORM_KM: f32 = 0.25;
 const EVAP_KM: f32 = 0.9;
 /// The wind's range (m/s).
 pub const U_MIN: f32 = 7.0;
-pub const U_MAX: f32 = 38.0;
+pub const U_MAX: f32 = 32.0;
 /// How long the waves take to settle to a new wind (s, a time constant).
 const SETTLE_S: f32 = 1.6;
 /// Moisture breathed in returns to the day's layers over about this long (s).
@@ -68,7 +68,17 @@ const LAYERS: [(f32, f32, f32); 5] = [
 ];
 /// The air between the layers (0..1 moist), and all of it when the layers are switched off.
 const Q_DRY: f32 = 0.08;
-const Q_EVEN: f32 = 0.74;
+const Q_EVEN: f32 = 0.66;
+
+/// The day's moist layers at height `z0` upwind (0..1).
+fn layers(z0: f32) -> f32 {
+    let mut q = Q_DRY;
+    for (zc, w, m) in LAYERS {
+        let d = (z0 - zc) / w;
+        q = q.max(m * (-d * d).exp());
+    }
+    q
+}
 
 /// The ground under the air at `s` km downwind of Masis (km above sea level): the two cones and the
 /// Serdarbulak saddle between them (2.6 km).
@@ -95,8 +105,15 @@ pub struct Air {
     /// the waves as they are now, settling toward the wind: wavenumber (rad/km) and amplitude factor
     pub k: f32,
     pub gain: f32,
-    /// how moist each streamline is (0..1), by `row_z0`
+    /// how moist each streamline is (0..1), by `row_z0`: the day's layers (`base`), eased toward even air
+    /// as the layers' rule is switched (`layered`), with what a finger breathed in on top (`extra`)
     pub q: Vec<f32>,
+    base: Vec<f32>,
+    extra: Vec<f32>,
+    layered: f32,
+    /// the morning's moisture still gathering as the toy opens (0.7 → 1 in its first seconds), so the
+    /// cap and the plates are seen swelling into being
+    ripe: f32,
     /// the rules (`RULES`)
     pub on: [bool; 3],
     /// the springing-back of the waves, the condensing, as they ease in and out when a rule is switched
@@ -120,28 +137,24 @@ impl Air {
             k: N_BV / u * 1000.0,
             gain: gain(u),
             q: vec![0.0; rows()],
+            base: (0..rows()).map(|r| layers(row_z0(r))).collect(),
+            extra: vec![0.0; rows()],
+            layered: 1.0,
+            ripe: 0.7,
             on: [true; 3],
             spring: 1.0,
             wet: 1.0,
             t: 0.0,
         };
-        for r in 0..a.q.len() {
-            a.q[r] = a.day(row_z0(r));
-        }
+        a.moisten();
         a
     }
 
-    /// The day's moisture at height `z0` upwind (the layers, or even air with the rule off).
-    fn day(&self, z0: f32) -> f32 {
-        if !self.on[2] {
-            return Q_EVEN;
+    fn moisten(&mut self) {
+        for r in 0..self.q.len() {
+            let day = (Q_EVEN + (self.base[r] - Q_EVEN) * self.layered) * self.ripe;
+            self.q[r] = day + self.extra[r] * (1.0 - day);
         }
-        let mut q = Q_DRY;
-        for (zc, w, m) in LAYERS {
-            let d = (z0 - zc) / w;
-            q = q.max(m * (-d * d).exp());
-        }
-        q
     }
 
     /// The wavelength now (km).
@@ -160,31 +173,29 @@ impl Air {
         let k = N_BV / self.u * 1000.0;
         self.k += (k - self.k) * ease;
         self.gain += (gain(self.u) - self.gain) * ease;
-        let fade = 1.0 - (-dt / 0.9).exp();
+        // a switched rule eases in or out within a second or so
+        let fade = 1.0 - (-dt / 0.7).exp();
         self.spring += (f32::from(u8::from(self.on[0])) - self.spring) * fade;
         self.wet += (f32::from(u8::from(self.on[1])) - self.wet) * fade;
-        let back = 1.0 - (-dt / DRY_S).exp();
-        let even = 1.0 - (-dt / 1.2).exp();
-        for r in 0..self.q.len() {
-            let d = self.day(row_z0(r));
-            // breathed-in moisture fades slowly; a switched layering changes within a second
-            let rate = if (self.q[r] - d).abs() > 0.3 && !self.on[2] {
-                even
-            } else {
-                back
-            };
-            self.q[r] += (d - self.q[r]) * rate;
+        self.layered += (f32::from(u8::from(self.on[2])) - self.layered) * fade;
+        self.ripe += (1.0 - self.ripe) * (1.0 - (-dt / 1.8).exp());
+        // breathed-in moisture mixes away slowly
+        let back = (-dt / DRY_S).exp();
+        for e in &mut self.extra {
+            *e *= back;
         }
+        self.moisten();
     }
 
     /// Breathes moisture into the air at height `z0` upwind (km) for `dt` seconds.
     pub fn breathe(&mut self, z0: f32, dt: f32) {
         for r in 0..self.q.len() {
-            let d = (row_z0(r) - z0) / 0.4;
-            let add = 1.4 * dt * (-d * d).exp();
+            let d = (row_z0(r) - z0) / 0.26;
+            let add = 1.0 * dt * (-d * d).exp();
             // the air takes up less the nearer it is to saturated
-            self.q[r] += add * (1.0 - self.q[r]);
+            self.extra[r] += add * (1.0 - self.extra[r]);
         }
+        self.moisten();
     }
 
     /// How far a streamline from height `z0` upwind is lifted at `s` (km): over the mountain, and in the
@@ -201,16 +212,7 @@ impl Air {
         }
         let over = over * (-above / HM).exp();
         let shape = (std::f32::consts::PI * ((z0 - ZB) / (ZTOP - ZB)).clamp(0.0, 1.0)).sin();
-        let mut lee = 0.0;
-        for (sp, h) in PEAKS {
-            let x = s - sp;
-            if x <= 0.0 {
-                continue;
-            }
-            let lam = self.wavelength();
-            let env = (1.0 - (-x / (0.3 * lam)).exp()) * (-x / DECAY).exp();
-            lee += GAIN * (h - ZB) * env * (self.k * x).sin();
-        }
+        let lee = self.lee(s);
         over + self.spring * self.gain * shape * lee
     }
 
@@ -226,31 +228,87 @@ impl Air {
         D_DRY - (D_DRY - D_WET) * self.q[r] + low
     }
 
-    /// The cloud along streamline `r`, followed downwind through `ss` (increasing): at each, the
-    /// streamline's height and its cloud water (km of lift past condensing), into `z` and `l`.
-    pub fn follow(&self, r: usize, ss: &[f32], z: &mut [f32], l: &mut [f32]) {
-        let z0 = row_z0(r);
-        let d = self.deficit(r);
-        let mut w = 0.0f32;
+    /// What every streamline shares at the columns `ss` (km downwind, increasing): computed once a
+    /// drawing, so following each streamline is only arithmetic.
+    pub fn columns(&self, ss: &[f32], c: &mut Columns) {
+        c.g.clear();
+        c.x.clear();
+        c.lee.clear();
+        c.form.clear();
+        c.evap.clear();
         let mut last = ss.first().copied().unwrap_or(0.0);
-        for (i, &s) in ss.iter().enumerate() {
-            let lift = self.lift(s, z0);
-            let aim = (lift - d).max(0.0) * self.wet;
+        for &s in ss {
+            c.g.push(ground(s) + 0.05);
+            c.x.push([s - PEAKS[0].0, s - PEAKS[1].0]);
+            c.lee.push(self.spring * self.gain * self.lee(s));
             let km = (s - last).max(0.0);
             last = s;
-            let len = if aim > w { FORM_KM } else { EVAP_KM };
-            w = aim + (w - aim) * (-km / len).exp();
-            z[i] = above_ground(s, z0 + lift * DRAW_LIFT);
+            c.form.push((-km / FORM_KM).exp());
+            c.evap.push((-km / EVAP_KM).exp());
+        }
+    }
+
+    /// The lee trains of both peaks at `s`, before their vertical shape.
+    fn lee(&self, s: f32) -> f32 {
+        let mut lee = 0.0;
+        let lam = self.wavelength();
+        for (sp, h) in PEAKS {
+            let x = s - sp;
+            if x > 0.0 {
+                let env = (1.0 - (-x / (0.3 * lam)).exp()) * (-x / DECAY).exp();
+                lee += GAIN * (h - ZB) * env * (self.k * x).sin();
+            }
+        }
+        lee
+    }
+
+    /// The cloud along streamline `r`, followed downwind through the columns `c`: at each, the
+    /// streamline's height and its cloud water (km of lift past condensing), into `z` and `l`.
+    pub fn follow(&self, r: usize, c: &Columns, z: &mut [f32], l: &mut [f32]) {
+        let z0 = row_z0(r);
+        let d = self.deficit(r);
+        let wet = self.wet * self.wet * self.wet;
+        let above = (z0 - ZB).max(0.0);
+        let fall = (-above / HM).exp();
+        let shape = (std::f32::consts::PI * (above / (ZTOP - ZB)).min(1.0)).sin();
+        let mut k = [[0.0f32; 2]; 2];
+        for (i, (_, h)) in PEAKS.iter().enumerate() {
+            let a = HALF[i] + 0.45 * above;
+            k[i] = [(h - ZB) * HALF[i] / a * fall, a * a];
+        }
+        let mut w = 0.0f32;
+        for i in 0..c.g.len() {
+            let x = c.x[i];
+            let over = k[0][0] * k[0][1] / (x[0] * x[0] + k[0][1])
+                + k[1][0] * k[1][1] / (x[1] * x[1] + k[1][1]);
+            let lift = over + shape * c.lee[i];
+            let aim = (lift - d).max(0.0) * wet;
+            let decay = if aim > w { c.form[i] } else { c.evap[i] };
+            w = aim + (w - aim) * decay;
+            z[i] = blanket(c.g[i], z0 + lift * DRAW_LIFT);
             l[i] = w;
         }
     }
 }
 
+/// The columns' shared values (`Air::columns`).
+#[derive(Default)]
+pub struct Columns {
+    g: Vec<f32>,
+    x: Vec<[f32; 2]>,
+    lee: Vec<f32>,
+    form: Vec<f32>,
+    evap: Vec<f32>,
+}
+
+fn above_ground(s: f32, z: f32) -> f32 {
+    blanket(ground(s) + 0.05, z)
+}
+
 /// A streamline drawn at `z` over the ground at `s`: the air that would run into the slope is laid over it
 /// instead, the lower the closer, in a blanket a few hundred metres deep (a smooth maximum keeps the
 /// streamlines in order), which is how a cap cloud wraps the summit.
-fn above_ground(s: f32, z: f32) -> f32 {
-    let g = ground(s) + 0.05;
+fn blanket(g: f32, z: f32) -> f32 {
     let w = 0.26;
     let x = (z - g) / w;
     if x > 12.0 {
@@ -292,7 +350,9 @@ mod tests {
         let ss: Vec<f32> = (0..200).map(|i| -15.0 + i as f32 * 0.2).collect();
         let (mut z, mut l) = (vec![0.0; 200], vec![0.0; 200]);
         let r = ((4.25 - Z0_LO) / DZ0).round() as usize;
-        a.follow(r, &ss, &mut z, &mut l);
+        let mut c = Columns::default();
+        a.columns(&ss, &mut c);
+        a.follow(r, &c, &mut z, &mut l);
         let at_summit = l[75];
         assert!(at_summit > 0.05, "no cap: {at_summit}");
         // upwind it is clear

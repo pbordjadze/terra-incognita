@@ -6,7 +6,7 @@
 //! same cel: a streak that reaches a cloud turns into the cloud's own inner line, and comes out of its far
 //! side a streak again, as one of his shapes flows into another.
 
-use crate::air::{self, Air, ZG_HI, ZG_LO};
+use crate::air::{self, Air, Columns, ZG_HI, ZG_LO};
 
 /// The grid the cel is painted from: columns across the screen, rows down the sky.
 pub const NX: usize = 120;
@@ -96,6 +96,7 @@ pub struct Stroke {
 pub struct Cel {
     pub view: View,
     ss: Vec<f32>,
+    cols: Columns,
     zs: Vec<f32>,
     ls: Vec<f32>,
     pub texels: Vec<[f32; 4]>,
@@ -106,6 +107,9 @@ pub struct Cel {
     /// edges' cloud water, summed
     pub forming: f32,
     pub drying: f32,
+    /// how far the wind has carried the air since the toy opened (km): the phase the cloud's texture and
+    /// the inner lines move with
+    pub travel: f32,
 }
 
 const INK: [f32; 4] = [0.16, 0.07, 0.27, 1.0];
@@ -116,6 +120,7 @@ impl Cel {
         let mut c = Cel {
             view,
             ss: Vec::new(),
+            cols: Columns::default(),
             zs: Vec::new(),
             ls: Vec::new(),
             texels: vec![[0.0; 4]; NX * NZ],
@@ -124,6 +129,7 @@ impl Cel {
             seed: 0xA4A7,
             forming: 0.0,
             drying: 0.0,
+            travel: 0.0,
         };
         c.lay_streaks();
         c
@@ -161,6 +167,7 @@ impl Cel {
     /// The wind moves the streaks and the breaths on (`u` m/s), over `dt` seconds.
     pub fn blow(&mut self, u: f32, dt: f32) {
         let ds = u * LAPSE / 1000.0 * dt;
+        self.travel = (self.travel + ds) % 4096.0;
         let (s0, s1) = self.span();
         for i in 0..self.streaks.len() {
             self.streaks[i].s += ds;
@@ -190,6 +197,7 @@ impl Cel {
         let rows = air::rows();
         self.ss.clear();
         self.ss.extend((0..NX).rev().map(|i| self.view.col_s(i)));
+        air.columns(&self.ss, &mut self.cols);
         self.zs.resize(rows * NX, 0.0);
         self.ls.resize(rows * NX, 0.0);
         for r in 0..rows {
@@ -197,9 +205,10 @@ impl Cel {
                 &mut self.zs[r * NX..(r + 1) * NX],
                 &mut self.ls[r * NX..(r + 1) * NX],
             );
-            air.follow(r, &self.ss, z, l);
+            air.follow(r, &self.cols, z, l);
         }
         self.measure();
+        self.fray();
         self.raster();
     }
 
@@ -220,6 +229,31 @@ impl Cel {
         }
         self.forming = f;
         self.drying = d;
+    }
+
+    /// The downwind edge of each plate frays as its water evaporates: past a plate's thickest point the
+    /// cloud breaks into shreds that ride the wind away and thin out, so the dying edge is always moving
+    /// while the plate itself stands. (The forming edge stays clean: condensing is quick.)
+    fn fray(&mut self) {
+        for r in 0..air::rows() {
+            let z0 = air::row_z0(r);
+            let mut peak = 0.0f32;
+            for c in 0..NX {
+                let i = r * NX + c;
+                let l = self.ls[i];
+                if l <= 1e-4 {
+                    peak = 0.0;
+                    continue;
+                }
+                peak = peak.max(l);
+                let tail = 1.0 - l / peak;
+                if tail > 0.02 {
+                    let n = noise((self.ss[c] - self.travel) / 0.55, z0 / 0.22);
+                    let keep = smooth(0.32, 0.62, n);
+                    self.ls[i] = l * (1.0 - tail.min(1.0).sqrt() * (1.0 - keep));
+                }
+            }
+        }
     }
 
     /// The streamlines laid onto the grid: each pair of neighbouring streamlines fills the cells between
@@ -271,11 +305,13 @@ impl Cel {
         out.clear();
         let k = self.view.ppp;
         self.outlines(d, out);
-        // the streamlines inside the plates: the wind seen passing through (every fourth)
+        // the streamlines inside the plates, dashed, the dashes riding the wind: the air seen passing
+        // through a cloud that stays where it is
         for r in (2..air::rows()).step_by(5) {
             for c in 0..NX - 1 {
                 let i = r * NX + c;
-                if self.ls[i] > EDGE * 3.0 && self.ls[i + 1] > EDGE * 3.0 {
+                let dash = ((self.ss[c] - self.travel) / 0.7 + r as f32 * 0.37).rem_euclid(1.0);
+                if dash < 0.55 && self.ls[i] > EDGE * 3.0 && self.ls[i + 1] > EDGE * 3.0 {
                     let a = self.view.px(self.ss[c], self.zs[i]);
                     let b = self.view.px(self.ss[c + 1], self.zs[i + 1]);
                     let c4 = [INK[0], INK[1], INK[2], 0.45];
@@ -401,7 +437,7 @@ impl Cel {
 /// The inker's hand: a point moved a little, the same way along a line within one drawing (so the line
 /// stays whole) and differently in the next (so it boils).
 fn boil(p: [f32; 2], d: i64, k: f32) -> [f32; 2] {
-    let cell = 9.0 * k;
+    let cell = 20.0 * k;
     let (gx, gy) = ((p[0] / cell).floor(), (p[1] / cell).floor());
     let h = |a: f32, b: f32| ((a * 127.1 + b * 311.7 + d as f32 * 74.7).sin() * 43758.5).fract();
     let (fx, fy) = (p[0] / cell - gx, p[1] / cell - gy);
@@ -410,7 +446,7 @@ fn boil(p: [f32; 2], d: i64, k: f32) -> [f32; 2] {
         let b = h(gx + o, gy + 1.0) * (1.0 - fx) + h(gx + 1.0 + o, gy + 1.0) * fx;
         a * (1.0 - fy) + b * fy - 0.5
     };
-    [p[0] + lerp(0.0) * 1.3 * k, p[1] + lerp(17.0) * 1.3 * k]
+    [p[0] + lerp(0.0) * 1.6 * k, p[1] + lerp(17.0) * 1.6 * k]
 }
 
 /// Marching squares: the edges (0 top, 1 right, 2 bottom, 3 left) each case's line joins.
@@ -426,4 +462,20 @@ fn pairs(case: usize) -> &'static [(usize, usize)] {
         10 => &[(0, 1), (2, 3)],
         _ => &[],
     }
+}
+
+/// Value noise in two dimensions (0..1).
+fn noise(x: f32, y: f32) -> f32 {
+    let (ix, iy) = (x.floor(), y.floor());
+    let (fx, fy) = (x - ix, y - iy);
+    let h = |a: f32, b: f32| ((a * 127.1 + b * 311.7).sin() * 43758.5).fract().abs();
+    let (ux, uy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+    let a = h(ix, iy) + (h(ix + 1.0, iy) - h(ix, iy)) * ux;
+    let b = h(ix, iy + 1.0) + (h(ix + 1.0, iy + 1.0) - h(ix, iy + 1.0)) * ux;
+    a + (b - a) * uy
+}
+
+fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }

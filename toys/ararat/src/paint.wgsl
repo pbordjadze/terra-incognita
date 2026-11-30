@@ -21,15 +21,15 @@ fn wash(px: vec2<f32>, k: f32) -> f32 {
   return 1.0 + (a - 0.5) * 0.05 + (b - 0.5) * 0.025;
 }
 
-// The sky, three flat bands and a warm one at the horizon, their edges laid by a brush.
+// The sky, flat bands laid level with a broad brush: deep blue high up, cobalt where the plates stand,
+// turquoise toward the mountain, warm at the horizon.
 fn sky(px: vec2<f32>, z: f32, k: f32) -> vec3<f32> {
-  let wob = (noise2(vec2<f32>(px.x / (30.0 * k), 0.5)) - 0.5) * 0.35;
+  let wob = (noise2(vec2<f32>(px.x / (90.0 * k), 0.5)) - 0.5) * 0.12;
   let zz = z + wob;
-  var c = vec3<f32>(0.10, 0.17, 0.52);
-  if (zz < 14.5) { c = vec3<f32>(0.13, 0.33, 0.70); }
-  if (zz < 9.6) { c = vec3<f32>(0.20, 0.55, 0.78); }
-  if (zz < 5.2) { c = vec3<f32>(0.50, 0.78, 0.80); }
-  if (zz < 2.6) { c = vec3<f32>(0.98, 0.76, 0.55); }
+  var c = vec3<f32>(0.11, 0.19, 0.53);
+  if (zz < 12.2) { c = vec3<f32>(0.15, 0.36, 0.72); }
+  if (zz < 4.4) { c = vec3<f32>(0.36, 0.67, 0.78); }
+  if (zz < 2.2) { c = vec3<f32>(0.97, 0.80, 0.62); }
   return c;
 }
 
@@ -75,61 +75,100 @@ fn plain(px: vec2<f32>, k: f32) -> vec3<f32> {
   return vec3<f32>(0.42, 0.55, 0.33);
 }
 
-// Yerevan below the Cascade: blocks of pink and apricot tuff with dark windows, poplars between, and the
-// Cascade's balustrade along the bottom.
-fn city(px: vec2<f32>, k: f32) -> vec4<f32> {
-  let top = u.size.y * 0.865;
-  let bw = 34.0 * k;
+// Yerevan's tuff: pink, apricot and rose stone.
+fn tuff(i: f32) -> vec3<f32> {
+  let pick = floor(hash2(vec2<f32>(i, 5.0)) * 4.0);
+  if (pick == 1.0) { return vec3<f32>(0.95, 0.66, 0.55); }
+  if (pick == 2.0) { return vec3<f32>(0.82, 0.48, 0.50); }
+  if (pick == 3.0) { return vec3<f32>(0.97, 0.78, 0.62); }
+  return vec3<f32>(0.90, 0.56, 0.54);
+}
+
+// An arched opening: inside when `q` (0..1 across, 0 at the top) falls in a round-topped window.
+fn arch(q: vec2<f32>, w: f32) -> bool {
+  let x = (q.x - 0.5) / (w * 0.5);
+  if (abs(x) > 1.0 || q.y > 0.72) { return false; }
+  let top = 0.18 + w * 0.5 * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
+  return q.y > top;
+}
+
+// The city below: tuff blocks with arcades of round-topped windows and round plane trees.
+fn town(px: vec2<f32>, k: f32, top: f32) -> vec4<f32> {
+  let bw = 46.0 * k;
   let cell = floor(px.x / bw);
-  let hh = hash2(vec2<f32>(cell, 3.0));
-  let roof = top + (hh * 0.05 - 0.012) * u.size.y + floor(hash2(vec2<f32>(cell, 9.0)) * 3.0) * 6.0 * k;
+  let roof = top + (hash2(vec2<f32>(cell, 3.0)) * 0.026 - 0.004) * u.size.y;
   var c = vec4<f32>(0.0);
   if (px.y > roof) {
-    let pick = floor(hash2(vec2<f32>(cell, 5.0)) * 4.0);
-    var wall = vec3<f32>(0.90, 0.56, 0.55);
-    if (pick == 1.0) { wall = vec3<f32>(0.95, 0.69, 0.57); }
-    if (pick == 2.0) { wall = vec3<f32>(0.80, 0.47, 0.52); }
-    if (pick == 3.0) { wall = vec3<f32>(0.97, 0.80, 0.62); }
-    let w = fract(px / vec2<f32>(9.0 * k, 12.0 * k));
+    var wall = tuff(cell);
     let lx = px.x - cell * bw;
-    if (w.x > 0.35 && w.x < 0.72 && w.y > 0.3 && w.y < 0.75 && px.y > roof + 6.0 * k && lx > 4.0 * k && lx < bw - 4.0 * k) {
-      wall = vec3<f32>(0.30, 0.16, 0.30);
-    }
-    if (px.y < roof + 3.0 * k) { wall = vec3<f32>(0.85, 0.36, 0.25); }
+    let ww = 11.0 * k;
+    let q = vec2<f32>(fract(lx / ww), fract((px.y - roof - 5.0 * k) / (17.0 * k)));
+    if (lx > 4.0 * k && lx < bw - 4.0 * k && px.y > roof + 5.0 * k && arch(q, 0.52)) { wall = vec3<f32>(0.33, 0.17, 0.30); }
+    if (px.y < roof + 3.0 * k) { wall = wall * 0.82; }
     c = vec4<f32>(wall, 1.0);
   }
-  // poplars: tall flat flames of dark green
-  let pw = 53.0 * k;
-  let pc = floor((px.x + 20.0 * k) / pw);
-  if (hash2(vec2<f32>(pc, 1.0)) > 0.45) {
-    let cx = (pc + 0.5) * pw - 20.0 * k + (hash2(vec2<f32>(pc, 2.0)) - 0.5) * 20.0 * k;
-    let base = top + 0.06 * u.size.y;
-    let ht = (0.07 + hash2(vec2<f32>(pc, 4.0)) * 0.04) * u.size.y;
-    let v = (base - px.y) / ht;
-    let half = 6.5 * k * sqrt(max(v * (1.0 - v), 0.0)) * 2.0;
-    if (v > 0.0 && v < 1.0 && abs(px.x - cx) < half) { c = vec4<f32>(0.16, 0.36, 0.24, 1.0); }
-  }
-  // the balustrade
-  let bal = u.size.y * 0.952;
-  if (px.y > bal) {
-    var stone = vec3<f32>(0.96, 0.88, 0.74);
-    let bx = fract(px.x / (16.0 * k));
-    let by = (px.y - bal) / (u.size.y - bal);
-    if (by > 0.22 && by < 0.85 && abs(bx - 0.5) > 0.22 + 0.12 * sin(by * 3.14159)) { stone = vec3<f32>(0.42, 0.24, 0.30); }
-    if (by < 0.16) { stone = vec3<f32>(0.99, 0.93, 0.80); }
-    c = vec4<f32>(stone, 1.0);
+  // plane trees: round dark crowns
+  let tw = 38.0 * k;
+  let tc = floor(px.x / tw);
+  if (hash2(vec2<f32>(tc, 1.0)) > 0.5) {
+    let o = vec2<f32>((tc + 0.3 + hash2(vec2<f32>(tc, 2.0)) * 0.4) * tw, top + 0.022 * u.size.y);
+    let r = (8.0 + 6.0 * hash2(vec2<f32>(tc, 4.0))) * k;
+    if (length((px - o) * vec2<f32>(1.0, 1.2)) < r) { c = vec4<f32>(0.20, 0.42, 0.27, 1.0); }
   }
   return c;
 }
 
-// The plates in Sahakyants' colours, one flat gouache a plate, by the height its air came from.
-fn plate(z0: f32) -> vec3<f32> {
-  let i = i32(floor((z0 - 4.45) / 1.15 + 50.0)) % 5;
-  if (i == 0) { return vec3<f32>(1.0, 0.96, 0.87); }
-  if (i == 1) { return vec3<f32>(0.99, 0.71, 0.67); }
-  if (i == 2) { return vec3<f32>(1.0, 0.90, 0.55); }
-  if (i == 3) { return vec3<f32>(0.84, 0.75, 0.96); }
-  return vec3<f32>(1.0, 0.81, 0.62);
+// The Cascade, from its top: its stair falling away toward the city, terraces and pools between the
+// flights, and its arcaded tuff walls on either side.
+fn cascade(px: vec2<f32>, k: f32, top: f32) -> vec4<f32> {
+  if (px.y < top) { return vec4<f32>(0.0); }
+  let v = (px.y - top) / (u.size.y - top);
+  let depth = 1.0 / (v + 0.12);
+  let half = mix(0.06, 0.30, v) * u.size.x;
+  let wall = half * 1.55;
+  let dx = abs(px.x - u.size.x * 0.5);
+  if (dx < half) {
+    let flight = floor(depth * 1.1);
+    let step = fract(depth * 7.0);
+    var c = vec3<f32>(0.98, 0.92, 0.80);
+    if (step < 0.28) { c = vec3<f32>(0.80, 0.64, 0.58); }
+    if (fract(depth * 1.1) < 0.2) {
+      // a terrace and its pool
+      c = vec3<f32>(0.93, 0.84, 0.72);
+      if (dx < half * 0.55) { c = vec3<f32>(0.38, 0.72, 0.78); }
+      if (abs(dx - half * 0.55) < 1.2 * k) { c = vec3<f32>(0.24, 0.13, 0.33); }
+    }
+    return vec4<f32>(c, 1.0);
+  }
+  if (dx < wall) {
+    var c = vec3<f32>(0.93, 0.62, 0.55);
+    let q = vec2<f32>(fract((dx - half) / (wall - half) * 2.0), fract(depth * 1.6));
+    if (arch(vec2<f32>(q.x, 1.0 - q.y), 0.6)) { c = vec3<f32>(0.36, 0.18, 0.30); }
+    if (dx - half < 2.0 * k) { c = vec3<f32>(0.74, 0.42, 0.44); }
+    return vec4<f32>(c, 1.0);
+  }
+  // beyond its walls, the gardens' trees
+  var c = vec3<f32>(0.20, 0.42, 0.27);
+  let tc = floor(px / (34.0 * k));
+  let o = (tc + 0.5 + (vec2<f32>(hash2(tc), hash2(tc + 7.0)) - 0.5) * 0.4) * 34.0 * k;
+  if (length(px - o) < 13.0 * k) { c = vec3<f32>(0.28, 0.53, 0.31); }
+  return vec4<f32>(c, 1.0);
+}
+
+fn city(px: vec2<f32>, k: f32) -> vec4<f32> {
+  let c = cascade(px, k, u.size.y * 0.885);
+  if (c.a > 0.5) { return c; }
+  return town(px, k, u.size.y * 0.842);
+}
+
+// The plates: one cream paint for the lit cloud, and a second paint on each plate's underside, its colour
+// by the height its air came from, as the low sun colours a stack from below.
+fn under(z0: f32) -> vec3<f32> {
+  let i = i32(floor((z0 - 3.7) / 1.5 + 50.0)) % 4;
+  if (i == 0) { return vec3<f32>(0.98, 0.62, 0.62); }
+  if (i == 1) { return vec3<f32>(0.99, 0.74, 0.50); }
+  if (i == 2) { return vec3<f32>(0.80, 0.66, 0.95); }
+  return vec3<f32>(1.0, 0.84, 0.48);
 }
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
@@ -150,10 +189,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let slop = (noise2(px / (7.0 * k) + vec2<f32>(d * 3.1, d * 1.7)) - 0.5) * 0.012;
   let inside = cell.y > 0.5 && cell.y < u.grid.y - 0.5;
   if (inside && f.r > EDGE + slop && town.a < 0.5) {
-    var pc = plate(f.g / max(f.a, 1e-3));
-    // a second paint on each plate's underside, as a cel's shadow colour
-    let below = fld(cell + vec2<f32>(0.0, 1.8));
-    if (below.r < EDGE * 1.5) { pc = mix(pc, vec3<f32>(0.62, 0.50, 0.86), 0.42); }
+    var pc = vec3<f32>(1.0, 0.97, 0.90);
+    let below = fld(cell + vec2<f32>(0.0, 2.4));
+    if (below.r < EDGE * 1.5) { pc = under(f.g / max(f.a, 1e-3)); }
     c = pc * (1.0 + (noise2(px / (22.0 * k) + vec2<f32>(d, 0.0)) - 0.5) * 0.04);
   }
   // the acetate's own faint cast over everything under it
