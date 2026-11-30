@@ -238,6 +238,9 @@ impl Toy for LightPillars {
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        if !(e.x.is_finite() && e.y.is_finite()) {
+            return;
+        }
         let p = [e.x as f32, e.y as f32];
         match e.phase {
             Phase::Down => {
