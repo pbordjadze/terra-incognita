@@ -75,17 +75,15 @@ this toy's own interpretation, chosen where the sources are silent.
     it (reading of standard practice); 24 frames a second, each held, with the film's weave in the gate, the
     shutter's flicker, halation round bright points, and now and then dirt on the negative printing white
     (reading). The lens is a long one focused on the boats, so near crystals are soft discs (reading).
-  - The machine, superimposed (`machine.rs`, `film.wgsl`): the film is exposed twice, the second time on the
-    Prop's moving parts in a searchlight, as Lichtspiel lays shots of the Prop over each other: a perforated,
-    polished plate (drawn hexagonal, as the close-up of one plate crystal, with six ribs for its sector ridges
-    and the Prop's rods, throwing hard shadow lines) turning and tilting, and a smaller disc of light crossed by
-    wire netting's shadow turning the other way (the materials attested: the perforated nickel-plated disc, wire
-    netting, rods; the drawing and the crystal's part in it a reading). It follows the pillar whose crystals
-    flash most and flares as they flash, and at each of the drum's phases glides to a new place and size and
-    reverses (reading). The sea under it gives it back, broken by the swell, as the Prop's lower plate
-    "reflects the movements above" (attested phrase; its use a reading). A shake prints a few frames as the
-    negative (the brief negative sequence, attested; its timing a reading). Not done: the prism shots and the
-    glass spiral.
+  - The turning parts (`machine.rs`, `scene.wgsl`): what Lichtspiel films is mostly the light the Prop throws,
+    hard-edged dots, moving shadow lines and caustics on the dark, not the machine itself. So the boats' lamps
+    are the bulbs and the crystals the screen: each lamp shines through one of the Prop's parts as it turns, a
+    perforated disc (rings of round holes: dots sweeping on arcs), wire netting (a grid of hard shadow lines),
+    or a glass spiral (its caustics, thin bright lines winding outward), so each pillar is made of that part's
+    light, and the sea gives it back mirrored (the parts attested; their place in front of the lamps a
+    reading). At each of the drum's phases every lamp moves on to its next part, cross-fading, and the turning
+    reverses (reading). A shake prints a few frames as the negative (the brief negative sequence, attested;
+    its timing a reading). Not done: the prism shots and the superimposition of whole shots.
   - The boats themselves: hull, wheelhouse, masts and the wire the lamps hang from stand black against the
     light behind them, riding the swell (reading of squid boats' common layout); a pillar is as wide as its
     boat's row of lamps, a column rather than a wedge from a point (the geometry's, `scene.wgsl`).

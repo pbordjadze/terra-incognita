@@ -26,7 +26,7 @@ pub const Z_TOP: f32 = 900.0;
 /// Half the camera's horizontal field on a phone (radians): a long lens, as pillars are photographed.
 const FOV_HALF: f32 = 0.165;
 /// The horizon sits this far down the screen.
-const HORIZON: f32 = 0.80;
+const HORIZON: f32 = 0.72;
 /// Ice's refractive index (visible light).
 pub const N_ICE: f32 = 1.31;
 /// The lens's aperture (m): a 135 mm lens at f/2.8, focused on the boats, so a near crystal is a soft disc.

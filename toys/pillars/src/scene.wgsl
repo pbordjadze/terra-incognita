@@ -22,12 +22,13 @@ const HALO_K: f32 = 0.4;
 // the sea's horizon from 30 m (radians below level), and the far shore of Shimokita across the strait
 const DIP: f32 = 0.0031;
 
-struct Lamp { a: f32, d: f32, i: f32, rgb: vec3<f32>, half: f32 };
+struct Lamp { a: f32, d: f32, i: f32, rgb: vec3<f32>, half: f32, parts: vec4<f32> };
 
 fn lamp_at(j: i32) -> Lamp {
   let t0 = textureLoad(field, vec2<i32>(0, j), 0);
   let t1 = textureLoad(field, vec2<i32>(1, j), 0);
-  return Lamp(t0.x, max(t0.y * 1000.0, 300.0), t0.z, t1.rgb, t0.w);
+  let t2 = textureLoad(field, vec2<i32>(2, j), 0);
+  return Lamp(t0.x, max(t0.y * 1000.0, 300.0), t0.z, t1.rgb, t0.w, t2);
 }
 
 fn phi(x: f32) -> f32 {
@@ -86,7 +87,48 @@ fn clumps(x: f32, z: f32) -> f32 {
   let p = vec2<f32>((x - drift) / 14.0, (z + t * 1.4) / 20.0);
   let q = vec2<f32>((x - drift * 1.6) / 5.0, (z + t * 1.1) / 7.0);
   let n = noise2(p) * 0.65 + noise2(q + vec2<f32>(7.1, 2.3)) * 0.35;
-  return 0.25 + 1.6 * smoothstep(0.25, 0.8, n);
+  return 0.55 + 0.9 * smoothstep(0.3, 0.75, n);
+}
+
+// The Light Prop's turning parts in front of a lamp (machine.rs): what share of its light gets through toward
+// the ray (a, e), seen from an eye h metres up. d is the place on the screen about the lamp, in points (u.scale
+// is the focal length in points), so the parts' patterns are as sharp on the film whatever the boat's distance:
+// - a perforated disc: rings of round holes, each ring as many as fit, turning: hard dots sweeping on arcs;
+// - wire netting turning: a grid of hard shadow lines;
+// - a glass spiral turning: its caustics, thin bright lines winding outward.
+// p = (turn, disc, netting, spiral); what isn't in front of a parts goes straight through.
+fn parts(a: f32, e: f32, h: f32, l: Lamp) -> f32 {
+  let p = l.parts;
+  let w = p.y + p.z + p.w;
+  if (w < 0.01) { return 1.0; }
+  let el = (Y_LAMP - h) / l.d;
+  let d = vec2<f32>(a - l.a, e - el) * u.scale;
+  let r = length(d);
+  let th = atan2(d.y, d.x);
+  var v = 1.0 - w;
+  if (p.y > 0.01) {
+    let sp = 15.0;
+    let k = max(round(r / sp), 1.0);
+    let n = round(6.2831853 * k);
+    let stp = 6.2831853 / n;
+    let o = p.x * (1.0 + 4.0 / k) + k * 0.7;
+    let ang = round((th - o) / stp) * stp + o;
+    let hole = length(d - k * sp * vec2<f32>(cos(ang), sin(ang)));
+    v += p.y * (0.1 + 2.3 * (1.0 - smoothstep(4.6, 5.6, hole)));
+  }
+  if (p.z > 0.01) {
+    let c = cos(p.x * 0.7 + 0.5);
+    let sn = sin(p.x * 0.7 + 0.5);
+    let g = vec2<f32>(c * d.x + sn * d.y, -sn * d.x + c * d.y) / 17.0 + vec2<f32>(p.x * 2.0, 0.0);
+    let f = abs(fract(g) - 0.5) * 17.0;
+    v += p.z * (0.08 + 1.3 * smoothstep(5.6, 6.6, min(f.x, f.y)));
+  }
+  if (p.w > 0.01) {
+    let f = fract(th * 0.477465 + r / 46.0 - p.x * 2.5);
+    let line = 1.0 - smoothstep(0.035, 0.07, min(f, 1.0 - f));
+    v += p.w * (0.25 + 3.2 * line);
+  }
+  return v;
 }
 
 // All the crystals' light along a ray, every lamp.
@@ -101,7 +143,7 @@ fn crystals(a: f32, e: f32, h: f32) -> vec3<f32> {
     var v = 0.0;
     if (plates > 0.01) { v += plates * column(a, e, h, l, u.p0.x, lean); }
     if (plates < 0.99) { v += (1.0 - plates) * column(a, e, h, l, SIGMA_COL, vec2<f32>(0.0)); }
-    c += l.rgb * l.i * v;
+    if (v > 1e-7) { c += l.rgb * l.i * v * parts(a, e, h, l); }
   }
   return c * GLOW_K * u.p1.x;
 }

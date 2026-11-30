@@ -13,7 +13,7 @@
 use crate::air::Glint;
 use crate::fleet::{Boat, MAX_BOATS};
 use crate::lab::Lab;
-use crate::machine::Play;
+use crate::machine::Machine;
 use crate::optics::{Camera, H_EYE, Y_LAMP};
 use toy_kit::backdrop::BackdropParams;
 use toy_kit::field::Field;
@@ -58,6 +58,7 @@ pub struct Shot<'a> {
     pub sea_sigma: f32,
     pub wind: f32,
     pub t: f32,
+    pub machine: &'a Machine,
 }
 
 pub struct Pictures {
@@ -83,7 +84,7 @@ impl Pictures {
         let glow = Field::new(
             &ctx.gpu,
             "pillars-light",
-            [2, MAX_BOATS as u32],
+            [3, MAX_BOATS as u32],
             include_str!("scene.wgsl"),
             None,
         );
@@ -92,7 +93,7 @@ impl Pictures {
         let lab = Lab::new(&ctx.gpu, &light.view, &near.view);
         Pictures {
             glow,
-            lamps: vec![[0.0; 4]; 2 * MAX_BOATS],
+            lamps: vec![[0.0; 4]; 3 * MAX_BOATS],
             light,
             near,
             painter: Painter::new(&ctx.gpu),
@@ -109,7 +110,7 @@ impl Pictures {
 
     /// Lays down a new frame's exposure.
     pub fn expose(&mut self, ctx: &Ctx, shot: &Shot) {
-        self.table(shot.boats);
+        self.table(shot.boats, shot.machine);
         self.glow.upload(&ctx.gpu, &self.lamps);
         let cam = shot.cam;
         let k = self.light.size[0] as f32 / cam.w.max(1.0);
@@ -149,8 +150,9 @@ impl Pictures {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
-    /// The lamp table, a row a boat (`scene.wgsl`).
-    fn table(&mut self, boats: &[Boat]) {
+    /// The lamp table, a row a boat (`scene.wgsl`): where, how strong, its colour, and the parts turning in
+    /// front of it (`machine.rs`).
+    fn table(&mut self, boats: &[Boat], machine: &Machine) {
         for j in 0..MAX_BOATS {
             let (t0, t1) = match boats.get(j) {
                 Some(b) => {
@@ -167,8 +169,10 @@ impl Pictures {
                 }
                 None => ([0.0, 1.0, 0.0, 0.0], [0.0; 4]),
             };
-            self.lamps[j * 2] = t0;
-            self.lamps[j * 2 + 1] = t1;
+            let t2 = boats.get(j).map_or([0.0; 4], |b| machine.parts(b.id));
+            self.lamps[j * 3] = t0;
+            self.lamps[j * 3 + 1] = t1;
+            self.lamps[j * 3 + 2] = t2;
         }
     }
 
@@ -274,33 +278,26 @@ impl Pictures {
         }
     }
 
-    /// Projects the frame held onto `target`, with the machine laid over it.
-    pub fn project(&mut self, ctx: &Ctx, cam: &Camera, target: &wgpu::TextureView, play: &Play) {
+    /// Projects the frame held onto `target` (a few frames as the negative after a gust).
+    pub fn project(&mut self, ctx: &Ctx, target: &wgpu::TextureView, negative: bool) {
         let k = self.frame.unwrap_or(0).rem_euclid(4096) as f32;
-        let (w, h) = (ctx.width as f32, ctx.height as f32);
         let p = [
             k,
             if ctx.reduce_motion { 1.0 } else { 0.0 },
-            play.weight,
+            0.0,
             ctx.ppp as f32,
-            play.centre[0] * w,
-            play.centre[1] * h,
-            play.radius * w,
-            play.spin,
-            play.squash,
-            play.flare,
-            if play.negative { 1.0 } else { 0.0 },
-            play.net,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            if negative { 1.0 } else { 0.0 },
+            0.0,
         ];
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.lab.render(
-            &ctx.gpu,
-            &mut enc,
-            target,
-            [ctx.width, ctx.height],
-            cam.yh * ctx.ppp as f32,
-            p,
-        );
+        self.lab
+            .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], p);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 }

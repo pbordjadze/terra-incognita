@@ -106,21 +106,18 @@ impl Lab {
         }
     }
 
-    /// Develops and prints the held frame onto `view` of `size` pixels, the horizon `horizon` pixels down (`p` as
-    /// `film.wgsl` reads it).
+    /// Develops and prints the held frame onto `view` of `size` pixels (`p` as `film.wgsl` reads it).
     pub fn render(
         &self,
         gpu: &Gpu,
         enc: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         size: [u32; 2],
-        horizon: f32,
         p: [f32; 12],
     ) {
         let mut data = [0.0f32; 16];
         data[0] = size[0] as f32;
         data[1] = size[1] as f32;
-        data[2] = horizon;
         data[4..16].copy_from_slice(&p);
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::cast_slice(&data));

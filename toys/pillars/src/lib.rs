@@ -29,8 +29,6 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 /// Where it is: the sea off Tachimachi Cape, Hakodate, Hokkaido (lon, lat).
 pub const PLACE: (f64, f64) = (140.728, 41.742);
 
-/// How much the flashes flare the machine's plate.
-const FLARE: f32 = 0.5;
 /// A tap is shorter than this (s) and moves less than this (points).
 const TAP_S: f64 = 0.35;
 const TAP_PT: f32 = 12.0;
@@ -59,7 +57,7 @@ pub struct LightPillars {
     /// the film frame the air last flashed for
     frame: i64,
     seed: u32,
-    /// the Light Prop's machine, laid over the strait
+    /// the Light Prop's turning parts in front of the lamps
     machine: Machine,
     slow: bool,
 }
@@ -128,22 +126,25 @@ impl LightPillars {
         }
     }
 
-    /// The machine follows the pillar whose crystals flash most, and flares with them.
-    fn drive_machine(&mut self, t: f64, dt: f32) {
-        let best = self
-            .air
-            .by_boat
+    /// A place on the open sea in the widest gap between the lit boats (points), for the demo's tap to light
+    /// a new one rather than put one out.
+    fn open_sea(&self) -> [f64; 2] {
+        let c = &self.cam;
+        let lit: Vec<f32> = self
+            .fleet
+            .boats
             .iter()
-            .enumerate()
-            .filter(|(i, _)| self.fleet.boats.get(*i).is_some_and(|b| b.on))
-            .max_by(|a, b| a.1.total_cmp(b.1));
-        let toward = best.and_then(|(i, _)| {
-            let b = self.fleet.boats.get(i)?;
-            Some(self.cam.point([b.a, 0.0])[0] / self.cam.w.max(1.0))
-        });
-        let flash = best.map_or(0.0, |(_, f)| (f * 4.0).sqrt() * FLARE);
-        let drum = self.fleet.drumming(t);
-        self.machine.step(dt, drum, toward, flash, self.slow);
+            .filter(|b| b.on)
+            .map(|b| c.point([b.a, 0.0])[0])
+            .collect();
+        let x = (0..=24)
+            .map(|i| c.w * (0.2 + 0.6 * i as f32 / 24.0))
+            .max_by(|a, b| {
+                let gap = |x: f32| lit.iter().map(|l| (l - x).abs()).fold(f32::MAX, f32::min);
+                gap(*a).total_cmp(&gap(*b))
+            })
+            .unwrap_or(c.w * 0.5);
+        [x as f64, c.yh as f64 + 45.0]
     }
 
     /// The three brightest pillars as three Trautoniums, and every lit boat's generator.
@@ -293,7 +294,7 @@ impl Toy for LightPillars {
         self.switched();
         self.air.step(&self.fleet.boats, &self.cam, dt);
         self.slow = ctx.reduce_motion;
-        self.drive_machine(t, dt);
+        self.machine.step(dt, self.fleet.drumming(t), self.slow);
         let frame = (t * FPS).floor() as i64;
         if frame != self.frame {
             self.frame = frame;
@@ -316,12 +317,13 @@ impl Toy for LightPillars {
                 sea_sigma: 0.05 + self.air.wind.abs() * 0.004 + self.air.stir * 0.01,
                 wind: self.air.wind,
                 t: (self.frame as f64 / FPS) as f32,
+                machine: &self.machine,
             };
             self.pics.expose(ctx, &shot);
             self.pics.frame = Some(self.frame);
         }
-        let play = self.machine.play(self.slow);
-        self.pics.project(ctx, &self.cam, target, &play);
+        let negative = self.machine.negative(self.slow);
+        self.pics.project(ctx, target, negative);
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
@@ -331,7 +333,7 @@ impl Toy for LightPillars {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let c = &self.cam;
         let mut out = vec![
-            ("sea".into(), [c.w as f64 * 0.62, c.yh as f64 + 70.0]),
+            ("sea".into(), self.open_sea()),
             ("near-sea".into(), [c.w as f64 * 0.3, c.yh as f64 + 160.0]),
             ("sky".into(), [c.w as f64 * 0.5, c.yh as f64 * 0.4]),
             ("left".into(), [c.w as f64 * 0.15, c.yh as f64 + 30.0]),
@@ -346,13 +348,14 @@ impl Toy for LightPillars {
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let c = &self.cam;
         Some(info::Demo::new(
-            "Ice mirrors boats' lamps into pillars. Tap the sea.",
-            vec![info::Stroke::tap(
-                0.5,
-                [c.w as f64 * 0.62, c.yh as f64 + 70.0],
-            )],
+            "Every ice crystal is a mirror. Tap the sea.",
+            // held a little longer than a bare tap (still a tap to the toy), so the ghost is seen pressing
+            vec![info::Stroke {
+                start: 0.5,
+                seconds: 0.3,
+                path: vec![self.open_sea()],
+            }],
         ))
     }
 
@@ -368,8 +371,8 @@ impl Toy for LightPillars {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "On the coldest still nights off Hakodate, flat ice crystals drift down with their faces almost level.",
-            "Each is a tiny mirror: the ones tilted just right send a squid boat's lamp to your eye, stacking a pillar over it.",
-            "Tap the sea to light or put out a boat. Drag for wind; shake for a gust.",
+            "Each is a tiny mirror: the ones tilted just right send a squid boat's lamps to your eye, and together they stand a pillar of light over the boat.",
+            "Tap the sea to light a boat or put one out. Drag sideways for wind; shake for a gust.",
         ]))
     }
 

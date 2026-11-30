@@ -84,14 +84,14 @@ impl Boat {
 
 /// The berths the drum switches: azimuth, distance (m), lamp.
 const BERTHS: [(f32, f32, Lamp); 8] = [
-    (-0.10, 2600.0, Lamp::White),
-    (-0.045, 4200.0, Lamp::White),
-    (0.03, 1800.0, Lamp::Green),
-    (0.085, 3300.0, Lamp::White),
-    (0.13, 6400.0, Lamp::White),
-    (-0.135, 1200.0, Lamp::Sodium),
-    (0.06, 7600.0, Lamp::Green),
-    (-0.075, 5600.0, Lamp::White),
+    (-0.10, 1500.0, Lamp::White),
+    (-0.045, 2600.0, Lamp::White),
+    (0.03, 1100.0, Lamp::Green),
+    (0.085, 1900.0, Lamp::White),
+    (0.13, 3400.0, Lamp::White),
+    (-0.13, 800.0, Lamp::Sodium),
+    (0.06, 4200.0, Lamp::Green),
+    (-0.075, 3000.0, Lamp::White),
 ];
 
 /// What the fleet did this step, for the sound and the air.

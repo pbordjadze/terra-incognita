@@ -5,7 +5,7 @@ apart from it: a square around the pillars and their reflections in a render of 
     cd toys && cargo run --release -p pillars --bin pillars-check -- play pillars/plans/start.json build/pillars/start
     python3 tools/toys/pillars/icon.py toys/build/pillars/start/004.00.png
 
-The square is centred on the horizon (80% down the screen, `optics.rs`) and 70% of the screen wide.
+The square is centred on the horizon (72% down the screen, `optics.rs`) and 70% of the screen wide.
 """
 import sys
 from pathlib import Path
@@ -21,7 +21,7 @@ def main() -> None:
     im = Image.open(sys.argv[1]).convert('RGB')
     w, h = im.size
     side = int(w * 0.7)
-    cx, cy = w // 2, int(h * 0.80) - side // 5
+    cx, cy = w // 2, int(h * 0.72) - side // 5
     box = (cx - side // 2, cy - side // 2, cx + side // 2, cy + side // 2)
     im.crop(box).resize((1024, 1024), Image.Resampling.LANCZOS).save(ROOT / 'toys' / 'pillars' / 'icon.png')
 
