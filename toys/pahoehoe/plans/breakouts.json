@@ -1,0 +1,3 @@
+{ "_": "The breakout switch: with no pressure breaking the crust the toes already out finish and the whole flow chills to black within seconds; switched back, new toes bud again.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "events": [ { "t": 1.0, "tap": "rules" }, { "t": 1.3, "switch": [1, false] }, { "t": 2.0, "tap": [195, 253], "inert": true }, { "t": 10.0, "tap": "rules" }, { "t": 10.3, "switch": [1, true] }, { "t": 11.0, "tap": [195, 253], "inert": true } ],
+  "shots": [ { "t": 0.9, "name": "budding" }, { "t": 5.0, "name": "stalling" }, { "t": 9.8, "name": "black" }, { "t": 15.5, "name": "budding-again" } ], "audio": true }
