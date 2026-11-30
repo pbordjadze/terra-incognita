@@ -27,3 +27,16 @@ Round one's disc, tree darkening, seam and sheet: fixed. All switches read; low 
 Maker's answer: taken: the white bow is light added to the spray, soft outside, brightest within its outer
 edge, fading into a faint brightening inside, gathering light as the exposure runs; the stars are gold
 light, fewer; the hairline was the projector's scratch, now removed. Conductor: continue.
+
+## Round 3 · 2026-11-30 · build daae3f82 · critic: a fresh agent run by the batch coordinator
+First: a pale glass dome over the falls (the brighter inside round 2 asked for washed the whole arch), then
+the handsome print; the fill unchanged and lovely; a short tap gives just the red thread | Weakest: the
+resting white bow reads as a dome again | Change: light on the arc only, a translucent band no wider than
+the coloured bow, brightest outside, any inside brightening dying within a band's width | Couldn't judge:
+the sound, the feel, the chrome (words judged from the shell text: clear); the all-on still's bow looks
+off-centre | Ship: no, but close. Round two's hairline and rust stars: fixed.
+Maker's answer: taken: the white bow is a translucent band the coloured bow's width, soft within, brighter
+outside, and the inside brightening dies within one band's width. The all-on still is taken 1.9 s after
+low water ends: the spray on the left is still refilling, so the left leg is faint, not moved.
+Conductor: done (the critic cap of three rounds; the resting white bow is the one open point, for the
+owner's look).
