@@ -117,10 +117,12 @@ mod tests {
 
     #[test]
     fn the_milky_way_fades_as_the_sky_brightens() {
-        // a glow of fixed brightness is above the threshold on a dark sky and below it on a bright one
+        // a glow of fixed brightness is above the threshold on a dark sky and below it on a city's (the large-target
+        // threshold is a contrast of a few per cent, so the band goes only under a bright sky)
         let band = lum(21.2);
         assert!(band > glow_threshold(21.8));
-        assert!(band < glow_threshold(18.5));
+        assert!(band < glow_threshold(17.0));
+        assert!(glow_threshold(18.5) / lum(18.5) < glow_threshold(21.8) / lum(21.8));
     }
 
     #[test]

@@ -129,14 +129,24 @@ pub fn lamps(
                 (WINDOW, 0.38, 0.28)
             }
             Kind::Flood => (lamp_colour(pr.warm, white.max(0.7)), 0.85, 1.0),
-            _ => (lamp_colour(pr.warm, white), 0.5, if bare { 0.95 } else { 0.42 }),
+            _ => (
+                lamp_colour(pr.warm, white),
+                0.5,
+                if bare { 0.95 } else { 0.42 },
+            ),
         };
         let px = [pt[0] * ppp, pt[1] * ppp];
         let a = (bright * near * pr.level).min(1.0);
         p.glow(px, px, size * ppp, 0.7 * ppp, [col[0], col[1], col[2], a]);
         if bare && l.kind != Kind::Window {
             // a bare lamp's glare in the haze
-            p.glow(px, px, 2.2 * ppp, 2.6 * ppp, [col[0], col[1], col[2], 0.05 * a]);
+            p.glow(
+                px,
+                px,
+                2.2 * ppp,
+                2.6 * ppp,
+                [col[0], col[1], col[2], 0.05 * a],
+            );
         }
     }
     for c in traffic.cars.iter().filter(|c| c.seen) {
@@ -144,8 +154,8 @@ pub fn lamps(
         let pt = cam.to_pt(alt, az);
         let px = [pt[0] * ppp, pt[1] * ppp];
         // which way it is going decides whether the eye meets its headlamps or its tail lamps
-        let toward = -(c.at[0] * c.heading[0] + c.at[1] * c.heading[1])
-            / (c.at[0].hypot(c.at[1])).max(1.0);
+        let toward =
+            -(c.at[0] * c.heading[0] + c.at[1] * c.heading[1]) / (c.at[0].hypot(c.at[1])).max(1.0);
         let (col, a) = if toward > 0.0 {
             (HEADLAMP, 0.6 + 0.4 * toward)
         } else {

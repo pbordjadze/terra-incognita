@@ -102,7 +102,8 @@ fn sky(alt: f32, az: f32, px: vec2<f32>) -> vec4<f32> {
     let n = fbm(p * 0.55);
     cover = u.b.z * smoothstep(0.62 - 0.3 * u.b.z, 0.72 - 0.2 * u.b.z, n + 0.12 * smoothstep(8.0, 1.0, alt));
     cover = max(cover, u.b.z * smoothstep(5.0, 0.5, alt));
-    let bc = g.y * (0.75 + 0.5 * n) + 3.0e-5;
+    // the far deck, low over the horizon, no darker than the clear glow there (no dark bar over the Peaks)
+    let bc = max(g.y * (0.75 + 0.5 * n), g.x * 0.9) + 3.0e-5;
     col = mix(col, tint() * shown(bc + 1.9e-4) * 1.15, cover);
   }
   return vec4<f32>(col, cover);

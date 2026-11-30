@@ -189,7 +189,8 @@ fn pipeline(
             immediate_size: 0,
         });
     let mesh_attrs = wgpu::vertex_attr_array![0 => Float32x2];
-    let inst_attrs = wgpu::vertex_attr_array![1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
+    let inst_attrs =
+        wgpu::vertex_attr_array![1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
     let add = wgpu::BlendState {
         color: wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,

@@ -144,7 +144,10 @@ mod tests {
         for &(alt, az) in &[(10.0, 12.0), (-3.0, 5.0), (40.0, 25.0), (0.0, 0.0)] {
             let p = c.to_pt(alt, az);
             let (a, z) = c.from_pt(p);
-            assert!((a - alt).abs() < 1e-3 && (z - az).abs() < 1e-3, "{alt} {az}");
+            assert!(
+                (a - alt).abs() < 1e-3 && (z - az).abs() < 1e-3,
+                "{alt} {az}"
+            );
         }
         assert!(c.top() > 40.0 && c.bottom() < -6.0);
     }

@@ -130,6 +130,36 @@ fn tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     )
 }
 
+/// The pass's bindings: the uniform, the Milky Way, the land, the glow grid, two samplers, the skyline.
+fn layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+    gpu.device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("skyglow-sky"),
+            entries: &[
+                entry(
+                    0,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                tex_entry(1),
+                tex_entry(2),
+                tex_entry(3),
+                entry(
+                    4,
+                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                ),
+                entry(
+                    5,
+                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                ),
+                tex_entry(6),
+            ],
+        })
+}
+
 impl SkyPass {
     pub fn new(gpu: &Gpu, data: &Data) -> SkyPass {
         let src = format!(
@@ -150,33 +180,7 @@ impl SkyPass {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bgl = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("skyglow-sky"),
-                entries: &[
-                    entry(
-                        0,
-                        wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                    ),
-                    tex_entry(1),
-                    tex_entry(2),
-                    tex_entry(3),
-                    entry(
-                        4,
-                        wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    ),
-                    entry(
-                        5,
-                        wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    ),
-                    tex_entry(6),
-                ],
-            });
+        let bgl = layout(gpu);
         let wrap_s = sampler(gpu, wgpu::AddressMode::Repeat);
         let clamp_s = sampler(gpu, wgpu::AddressMode::ClampToEdge);
         let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {

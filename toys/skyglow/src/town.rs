@@ -191,7 +191,8 @@ impl Town {
         }
         // windows: about one in seven hundred a second changes, as people get up, read, go to bed
         let n = self.window_on.len().max(1) as f32;
-        let changes = (n * 0.0014 * dt).floor() as usize + usize::from(self.chance() < (n * 0.0014 * dt).fract());
+        let changes = (n * 0.0014 * dt).floor() as usize
+            + usize::from(self.chance() < (n * 0.0014 * dt).fract());
         for _ in 0..changes {
             let i = (self.chance() * n) as usize;
             if let Some(w) = self.window_on.get_mut(i) {

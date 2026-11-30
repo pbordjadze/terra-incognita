@@ -267,7 +267,8 @@ impl Voice {
             // each partial a hair sharp of its harmonic, so neighbours beat slowly
             let hz = MAINS * PARTIALS[i] * (1.0 + 0.0006 * i as f32);
             self.phase[i] = (self.phase[i] + hz * dt).fract();
-            let s = (self.phase[i] * std::f32::consts::TAU).sin() * self.drone[i] / PARTIALS[i].sqrt();
+            let s =
+                (self.phase[i] * std::f32::consts::TAU).sin() * self.drone[i] / PARTIALS[i].sqrt();
             let (a, b) = pan2(s, self.dpan[i] * 0.7);
             l += a;
             r += b;

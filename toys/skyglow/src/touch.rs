@@ -82,6 +82,10 @@ pub fn pointer(toy: &mut Skyglow, ctx: &mut Ctx, e: PointerEvent) {
     match e.phase {
         Phase::Down => {
             toy.touch.fingers.retain(|f| f.id != e.id);
+            // a finger whose lift never came is forgotten once there are more than a hand holds
+            if toy.touch.fingers.len() >= 10 {
+                toy.touch.fingers.remove(0);
+            }
             let sets = nearest(toy, at, REACH * 1.6).is_some_and(|i| !toy.town.projectors[i].on);
             toy.touch.fingers.push(Finger {
                 id: e.id,
@@ -179,7 +183,10 @@ pub fn anchors(toy: &Skyglow) -> Vec<(String, [f64; 2])> {
         }
     }
     let line = town_line(toy);
-    let mid = [(line[0][0] + line[1][0]) * 0.5, (line[0][1] + line[1][1]) * 0.5];
+    let mid = [
+        (line[0][0] + line[1][0]) * 0.5,
+        (line[0][1] + line[1][1]) * 0.5,
+    ];
     out.push(("town-left".into(), line[0]));
     out.push(("town-right".into(), line[1]));
     out.push(("town".into(), mid));
@@ -206,6 +213,9 @@ pub fn town_line(toy: &Skyglow) -> [[f64; 2]; 2] {
         }
     }
     ys.sort_by(f32::total_cmp);
-    let y = ys.get(ys.len() / 2).copied().unwrap_or(toy.cam.horizon + 40.0) as f64;
+    let y = ys
+        .get(ys.len() / 2)
+        .copied()
+        .unwrap_or(toy.cam.horizon + 40.0) as f64;
     [[w as f64 * 0.03, y], [w as f64 * 0.97, y]]
 }

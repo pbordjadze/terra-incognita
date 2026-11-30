@@ -89,7 +89,7 @@ impl Glow {
     pub fn compute(&mut self, town: &Town, rule: bool, albedo: f32, weight: f32, deck: f32) {
         self.clear_sky(town, rule, albedo, weight);
         self.frame = self.frame.wrapping_add(1);
-        if deck > 0.0 && self.frame % 4 == 0 {
+        if deck > 0.0 && self.frame.is_multiple_of(4) {
             self.deck(town, rule, albedo, weight);
         }
     }

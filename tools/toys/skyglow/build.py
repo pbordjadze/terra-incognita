@@ -283,7 +283,7 @@ def town(cache: Path, frame: Frame) -> tuple[list, list]:
     return lamps, mains
 
 
-def lift(dem: Dem, frame: Frame, eye_z: float, xy: np.ndarray, above: np.ndarray) -> np.ndarray:
+def lift(dem: Dem, frame: Frame, eye_z: float, xy: np.ndarray, above: np.ndarray | float) -> np.ndarray:
     d = np.hypot(xy[:, 0], xy[:, 1])
     return dem.at(*frame.lonlat(xy[:, 0], xy[:, 1])) - eye_z - drop(d) + above
 
@@ -419,7 +419,7 @@ def sky(cache: Path) -> np.ndarray:
     # the map is centred on RA 0h with RA increasing to the left: turn it to RA 0 at the left, increasing right
     img = img[:, ::-1, :]
     img = np.roll(img, -w // 2, axis=1)
-    rows = int(round((90 - DEC_MIN) / 180 * h))
+    rows = round((90 - DEC_MIN) / 180 * h)
     img = img[:rows]
     # box-averaged down to SKY_W x SKY_H, channel by channel
     img = np.stack([np.asarray(Image.fromarray(img[..., c], 'F').resize((SKY_W, SKY_H), Image.Resampling.BOX))

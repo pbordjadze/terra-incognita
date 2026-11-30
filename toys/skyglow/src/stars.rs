@@ -17,7 +17,12 @@ pub struct Sky {
     margin: Vec<f32>,
     lst0: f64,
     lat: f32,
+    /// which share of the catalogue this frame works out (a star moves 15 arcseconds a second, and the eye's
+    /// ease is a third of a second, so a quarter each frame is plenty)
+    turn: usize,
 }
+
+const SHARES: usize = 4;
 
 /// A star's colour from its B-V index (blue-white to orange), soft.
 fn colour(bv: f32) -> [f32; 3] {
@@ -42,6 +47,7 @@ impl Sky {
             margin: vec![-9.0; n],
             lst0,
             lat,
+            turn: 0,
         }
     }
 
@@ -55,8 +61,9 @@ impl Sky {
     pub fn step(&mut self, t: f64, dt: f32, glow: &Glow, adapt: f32, gain: f32) -> Regained {
         let lst = self.lst(t);
         let mut back = Vec::new();
-        let k = 1.0 - (-dt / 0.35).exp();
-        for (i, s) in self.cat.iter().enumerate() {
+        let k = 1.0 - (-dt * SHARES as f32 / 0.35).exp();
+        self.turn = (self.turn + 1) % SHARES;
+        for (i, s) in self.cat.iter().enumerate().skip(self.turn).step_by(SHARES) {
             let (alt, az) = alt_az(s[0], s[1], lst, self.lat);
             self.pos[i] = [alt, az];
             if alt < -1.0 {

@@ -21,8 +21,8 @@ pub mod scene;
 pub mod sky;
 pub mod sound;
 pub mod stars;
-pub mod town;
 mod touch;
+pub mod town;
 
 use beams::{Beam, BeamPass};
 use camera::Camera;
@@ -32,10 +32,10 @@ use glow::Glow;
 use sky::{SkyParams, SkyPass};
 use sound::{Event, Mix, Sound, PARTIALS};
 use stars::Sky;
+use town::Town;
 use toy_kit::paint::Painter;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, PointerEvent, Synth, Toy};
-use town::Town;
 
 /// Where it is: Flagstaff, Arizona (lon, lat).
 pub const PLACE: (f64, f64) = (-111.651, 35.198);
@@ -138,14 +138,16 @@ impl Skyglow {
     fn step_flakes(&mut self, dt: f32) {
         let want = if self.snowing > 0.0 { 160 } else { 0 };
         while self.flakes.len() < want {
-            let (x, s, ph) = (self.chance(), self.chance(), self.chance());
+            let (x, s, ph, y) = (self.chance(), self.chance(), self.chance(), self.chance());
             let w = self.size_pt[0] as f32;
-            self.flakes.push([x * w, -10.0 - s * 200.0, 0.6 + 1.6 * s, ph]);
+            // the first fall fills the air at once, near and far, top to bottom
+            let h = self.size_pt[1] as f32;
+            self.flakes.push([x * w, y * h - 10.0, 0.6 + 1.6 * s, ph]);
         }
         let h = self.size_pt[1] as f32;
         let t = self.t as f32;
         for f in &mut self.flakes {
-            f[1] += (14.0 + 30.0 * f[2]) * dt;
+            f[1] += (50.0 + 70.0 * f[2]) * dt;
             f[0] += (t * 0.7 + f[3] * 6.0).sin() * 6.0 * dt + 4.0 * dt;
         }
         if want == 0 {
@@ -257,7 +259,12 @@ impl Skyglow {
             .traffic
             .cars
             .iter()
-            .map(|c| (c.at[0].hypot(c.at[1]), self.pan(c.at[0].atan2(c.at[1]).to_degrees())))
+            .map(|c| {
+                (
+                    c.at[0].hypot(c.at[1]),
+                    self.pan(c.at[0].atan2(c.at[1]).to_degrees()),
+                )
+            })
             .fold((1e9f32, 0.0f32), |a, b| if b.0 < a.0 { b } else { a });
         self.sound.mix(&Mix {
             clatter,
@@ -360,9 +367,7 @@ impl Toy for Skyglow {
         self.glow
             .compute(&self.town, self.on[0], self.albedo(), w, self.cloud);
         self.step_eye(dt);
-        let back = self
-            .sky
-            .step(t, dt, &self.glow, self.adapt, self.breathe());
+        let back = self.sky.step(t, dt, &self.glow, self.adapt, self.breathe());
         self.step_sound(&back);
     }
 
@@ -427,9 +432,11 @@ impl Toy for Skyglow {
             &self.places,
             &look,
         );
-        scene::flakes(&mut self.painter, &self.flakes, ppp, 1.0);
-        self.painter
-            .render(&ctx.gpu, &mut enc, target, size, None);
+        // with Reduce Motion the snow lies on the ground (and throws the town back up) without falling
+        if !self.still {
+            scene::flakes(&mut self.painter, &self.flakes, ppp, 1.0);
+        }
+        self.painter.render(&ctx.gpu, &mut enc, target, size, None);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -460,9 +467,10 @@ impl Toy for Skyglow {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Light thrown up from Flagstaff's lamps scatters in the air, and the glow hides the faint stars and the Milky Way.",
-            "Shielded lamps light only the ground; amber light glows less than white; cloud and snow throw it back.",
-            "Tap a light, drag along a street, hold to bare a lamp. Shake for snow.",
+            "The lamps' upward light scatters in the air over Flagstaff, and the glow hides the faint stars and the Milky Way.",
+            "Shielded lamps light only the ground; amber glows less than white; cloud and snow throw it back.",
+            "Put the town out and, as the eyes adapt, the stars return.",
+            "Tap a light, drag along a street, hold to shield a lamp, shake for snow.",
         ]))
     }
 

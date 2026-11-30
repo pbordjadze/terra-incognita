@@ -23,7 +23,10 @@ impl Road {
     /// the eye sees it there.
     fn place(&self, s: f32) -> ([f32; 3], [f32; 2], bool) {
         let s = s.clamp(0.0, self.len());
-        let i = self.at.partition_point(|&a| a <= s).clamp(1, self.pts.len() - 1);
+        let i = self
+            .at
+            .partition_point(|&a| a <= s)
+            .clamp(1, self.pts.len() - 1);
         let (a, b) = (self.pts[i - 1], self.pts[i]);
         let seg = (self.at[i] - self.at[i - 1]).max(1e-3);
         let f = ((s - self.at[i - 1]) / seg).clamp(0.0, 1.0);
@@ -64,7 +67,9 @@ impl Traffic {
             .map(|r| Road::new(r.clone()))
             .filter(|r| r.len() > 600.0)
             .filter(|r| {
-                r.pts.iter().all(|p| (p[0] * p[0] + p[1] * p[1]).sqrt() > 800.0)
+                r.pts
+                    .iter()
+                    .all(|p| (p[0] * p[0] + p[1] * p[1]).sqrt() > 800.0)
             })
             .collect();
         let mut t = Traffic {
