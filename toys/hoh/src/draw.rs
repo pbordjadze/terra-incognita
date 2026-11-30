@@ -208,18 +208,18 @@ impl Scene<'_> {
     fn axis(&self, t: &Tree, lean: Option<([f32; 2], f32)>, up: f32, out: f32) -> Option<[f32; 2]> {
         let (dir, a) = lean.unwrap_or(([1.0, 0.0], 0.0));
         let (s, c) = a.sin_cos();
-        // across the axis (for a crown's width): standing, across the view; falling, square to the trunk in
-        // the plane it falls through, so the crown keeps its breadth as it goes over (a cut-out tipping on
-        // its glass), not edge-on to the eye
-        let (side, lift) = if lean.is_some() {
-            ([dir[0] * c, dir[1] * c], -s)
-        } else {
-            ([1.0, 0.0], 0.0)
-        };
+        // across the axis (for a crown's width): across the view, turned with the trunk as it falls (the
+        // whole tree rotating about the level line square to its fall), so the crown neither jumps when
+        // the fall starts nor goes edge-on; never below the floor in the last moments before it lands
+        let side = [
+            c + dir[1] * dir[1] * (1.0 - c),
+            -dir[0] * s,
+            -dir[0] * dir[1] * (1.0 - c),
+        ];
         self.view.project([
             t.x + dir[0] * s * up + side[0] * out,
-            t.base + c * up + lift * out,
-            t.z + dir[1] * s * up + side[1] * out,
+            (t.base + c * up + side[1] * out).max(0.05),
+            t.z + dir[1] * s * up + side[2] * out,
         ])
     }
 
@@ -305,7 +305,9 @@ impl Scene<'_> {
         if t.h > 20.0 && lean.is_none() {
             self.beards(p, t, k, fz, alpha);
         }
-        self.crown(p, t, lean, k, fz, light, alpha, brown);
+        // a falling crown's tiers are sized for where it is now: coming toward the eye, it fills in
+        let kc = if lean.is_some() { self.k(zf) } else { k };
+        self.crown(p, t, lean, kc, fz, light, alpha, brown);
     }
 
     /// Roots that grew down round a log to the floor: legs, splayed, as tall as the log was.
@@ -427,7 +429,7 @@ impl Scene<'_> {
         let green = mix3(green, MIST, fz * 0.92);
         // tiers about 3.5 px apart, but on a near tree no branch thicker than a few px: more of them
         let cap = 3.5 * self.ppp;
-        let tiers = ((len * k / (3.5 * self.ppp)).max(len * k * 0.45 / cap) as usize).clamp(2, 90);
+        let tiers = ((len * k / (3.5 * self.ppp)).max(len * k * 0.45 / cap) as usize).clamp(2, 240);
         let thick = (len / tiers as f32 * k * 0.45).clamp(0.5 * self.ppp, cap);
         for i in 0..tiers {
             let u = i as f32 / tiers as f32;
