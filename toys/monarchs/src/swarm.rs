@@ -79,6 +79,8 @@ pub struct Swarm {
     pub m: Vec<Monarch>,
     pub on: [bool; 3],
     cols: std::rc::Rc<[(u16, u16)]>,
+    /// Every column, bare ones too: with the clustering rule off they spread along the whole boughs.
+    bare: std::rc::Rc<[(u16, u16)]>,
     rng: Rng,
 }
 
@@ -96,6 +98,7 @@ impl Swarm {
             m: Vec::new(),
             on: [true; 3],
             cols: perch::columns(grove).into(),
+            bare: perch::all_columns(grove).into(),
             rng: Rng::new(seed),
         };
         s.m.reserve(n);
@@ -263,7 +266,8 @@ impl Swarm {
             reach: 70.0,
             below: None,
         };
-        match perch::choose(w.grove, &self.cols, &mut self.rng, want, &light, 60) {
+        let cols = self.bare.clone();
+        match perch::choose(w.grove, &cols, &mut self.rng, want, &light, 60) {
             Some(s) => {
                 let m = &mut self.m[i];
                 if let Some(old) = m.slot.replace(s) {
@@ -316,14 +320,17 @@ impl Swarm {
             below: Some(p[1]),
         };
         let tries = if self.on[1] { 40 } else { 90 };
-        let s = perch::choose(w.grove, &self.cols, &mut self.rng, want, &light, tries);
+        let cols = self.columns();
+        let s = perch::choose(w.grove, &cols, &mut self.rng, want, &light, tries);
         let m = &mut self.m[i];
         m.slot = s;
         m.goal = match s {
             Some(s) => perch::at(w.grove, s),
             None => {
                 let depth = ((m.z - 0.45) / 1.1).clamp(0.0, 1.0);
-                [p[0] + (m.seed % 60) as f32 - 30.0, w.grove.floor_at(depth)]
+                // never above it: one already low lands where it is
+                let floor = w.grove.floor_at(depth).max(m.p[1]);
+                [p[0] + (m.seed % 60) as f32 - 30.0, floor]
             }
         };
     }
@@ -339,7 +346,8 @@ impl Swarm {
             reach: 320.0,
             below: None,
         };
-        match perch::choose(w.grove, &self.cols, &mut self.rng, want, &light, 28) {
+        let cols = self.columns();
+        match perch::choose(w.grove, &cols, &mut self.rng, want, &light, 28) {
             Some(s) => {
                 let m = &mut self.m[i];
                 m.slot = Some(s);
@@ -386,9 +394,14 @@ impl Swarm {
         }
     }
 
-    /// Every bough's columns (a copy: cheap, and rare).
+    /// The columns a monarch chooses among under the clustering rule as it is now: the clusters' with it
+    /// on, every column with it off (a shared handle: cheap).
     pub fn columns(&self) -> std::rc::Rc<[(u16, u16)]> {
-        self.cols.clone()
+        if self.on[1] {
+            self.cols.clone()
+        } else {
+            self.bare.clone()
+        }
     }
 
     pub fn rng(&mut self) -> &mut Rng {

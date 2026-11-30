@@ -89,6 +89,8 @@ pub struct Pencil {
     scene_cels: [Range<u32>; 4],
     flying: Marks,
     flying_n: u32,
+    /// The scene's marks gathered for upload, kept between drawings.
+    gather: Vec<Mark>,
 }
 
 fn mark_pipeline(
@@ -205,6 +207,7 @@ impl Pencil {
             scene_cels: [0..0, 0..0, 0..0, 0..0],
             flying: Marks::new("monarchs flying"),
             flying_n: 0,
+            gather: Vec::new(),
         }
     }
 
@@ -221,7 +224,8 @@ impl Pencil {
 
     /// This drawing's monarchs on the cels, and the haze.
     pub fn scene(&mut self, gpu: &Gpu, cels: &[Vec<Mark>; 3], haze: &[Mark]) {
-        let mut all = Vec::with_capacity(cels.iter().map(|c| c.len()).sum::<usize>() + haze.len());
+        let mut all = std::mem::take(&mut self.gather);
+        all.clear();
         for (i, c) in cels.iter().enumerate() {
             let a = all.len() as u32;
             all.extend_from_slice(c);
@@ -231,6 +235,7 @@ impl Pencil {
         all.extend_from_slice(haze);
         self.scene_cels[3] = a..all.len() as u32;
         self.scene.upload(gpu, &all);
+        self.gather = all;
     }
 
     pub fn flying(&mut self, gpu: &Gpu, marks: &[Mark]) {

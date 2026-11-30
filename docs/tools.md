@@ -39,6 +39,7 @@ Rebuild, never hand-edit.
 | Printer type | Huddle's line-printer characters (digits and marks cut from DejaVu Sans Mono Bold, sorted by ink) as WGSL constants | `python3 tools/toys/printer_glyphs.py > toys/huddle/src/printer_type.wgsl` | Huddle's printout, Nov 22 |
 | Switch A/B | a toy played twice from one start, all rules on and each rule switched off, its frames 1 to 8 seconds on side by side with their difference: does each switch show? | `python3 tools/toys/switch_ab.py <toy> <rules> [--at T] [--after 1,2,4,8] [--restore json] [--then '[events]'] [--keep dir]` | by hand (Linux, Mesa's Vulkan) |
 | Elkmont's moments | a check's film of Elkmont searched for each burst's brightest frame and the darkest between, so shots and critics see the flashes | `python3 tools/toys/elkmont/moments.py <check out dir>` | by hand, after a plan with a film |
+| The Monarchs' long run | the Monarchs' simulation for many minutes on the CPU, no drawing, with switches cycled and shakes: each minute its states, any monarch stuck climbing or off the frame, and slots that disagree with the boughs | `cargo run --release -p monarchs --example long_sim -- <seconds> [c0\|c1\|c2\|g\|t]` (in `toys/`) | by hand, after a change to how they move or settle |
 | Nazaré's floor | the sea floor and land off Nazaré on a 50 m grid (EMODnet Bathymetry) | `python3 tools/toys/nazare/build.py <cache-dir>` | by hand, when the floor changes |
 
 ## Delivery
