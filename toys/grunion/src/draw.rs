@@ -173,7 +173,8 @@ impl Hand<'_> {
         let cr = m * 0.06;
         use std::f32::consts::FRAC_PI_6;
         let ring = |a: f32| [base[0] + a.cos() * cr, base[1] + a.sin() * cr * 0.38];
-        self.p.disc(base, cr * 0.65, cr * 0.45, [0.86, 0.0, 0.0, 0.7]);
+        self.p
+            .disc(base, cr * 0.65, cr * 0.45, [0.86, 0.0, 0.0, 0.7]);
         // the rim: a broken arc of paler sand thrown up round the crater, heaviest on the near side
         for k in 0..12 {
             if (self.wobble(seed, k + 20) > 0.55) || k % 6 == 5 {
