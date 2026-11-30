@@ -185,14 +185,7 @@ impl Sheet {
             label: Some("scene"),
             entries: &[entry_u(0, frag)],
         });
-        let scene_bind = dev.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("scene"),
-            layout: &scene_bgl,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: scene_u.as_entire_binding(),
-            }],
-        });
+        let scene_bind = bind(gpu, "scene", &scene_bgl, &[scene_u.as_entire_binding()]);
         let scene_src = format!("{COMMON}\n{}", include_str!("scene.wgsl"));
         let scene_pipe = pipe(gpu, "grunion scene", &scene_src, &scene_bgl, FMT);
 
@@ -202,28 +195,17 @@ impl Sheet {
             entries: &[entry_u(0, frag), entry_t(1), entry_t(2), entry_t(3)],
         });
         let ub = |k: usize| {
-            dev.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("update"),
-                layout: &update_bgl,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: update_u.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&sv[k]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&want_views[k]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(&want_views[1 - k]),
-                    },
+            bind(
+                gpu,
+                "update",
+                &update_bgl,
+                &[
+                    update_u.as_entire_binding(),
+                    wgpu::BindingResource::TextureView(&sv[k]),
+                    wgpu::BindingResource::TextureView(&want_views[k]),
+                    wgpu::BindingResource::TextureView(&want_views[1 - k]),
                 ],
-            })
+            )
         };
         let update_binds = [ub(0), ub(1)];
         let update_src = format!("{COMMON}\n{}", include_str!("update.wgsl"));
@@ -249,24 +231,16 @@ impl Sheet {
             ],
         });
         let sb = |k: usize| {
-            dev.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("show"),
-                layout: &show_bgl,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: show_u.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&sv[k]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
+            bind(
+                gpu,
+                "show",
+                &show_bgl,
+                &[
+                    show_u.as_entire_binding(),
+                    wgpu::BindingResource::TextureView(&sv[k]),
+                    wgpu::BindingResource::Sampler(&sampler),
                 ],
-            })
+            )
         };
         let show_binds = [sb(0), sb(1)];
         let show_src = format!("{COMMON}\n{}", include_str!("show.wgsl"));
@@ -347,4 +321,26 @@ impl Sheet {
         }
         gpu.queue.submit([enc.finish()]);
     }
+}
+
+/// A bind group of these resources, bound in order from 0.
+fn bind(
+    gpu: &Gpu,
+    label: &str,
+    layout: &wgpu::BindGroupLayout,
+    res: &[wgpu::BindingResource],
+) -> wgpu::BindGroup {
+    let entries: Vec<wgpu::BindGroupEntry> = res
+        .iter()
+        .enumerate()
+        .map(|(i, r)| wgpu::BindGroupEntry {
+            binding: i as u32,
+            resource: r.clone(),
+        })
+        .collect();
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &entries,
+    })
 }

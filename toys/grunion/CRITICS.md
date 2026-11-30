@@ -24,3 +24,23 @@ the full and new moon; the repeated tap line is gone. Fish leaving with the back
 instead of lining up at its edge, and the night's low water sits higher so the wet band is narrower.
 
 **Conductor:** round 2.
+
+## Round 2 · 2026-11-30 ET · 4854808f · fresh critic (coordinator-run)
+
+| First | Weakest | Change | Couldn't judge | Ship |
+| --- | --- | --- | --- | --- |
+| The moon and its broken gold road, a breaker at second one; fish on the wet sand and the swash over them; gold sparkles and a note on a spawning; the screen in horizontal bands with an empty dry band at the foot; the road a smooth ochre column below the waterline | The fish are clean graphic stickers (hard black outline, one white stripe, all alike) on a charcoal sheet; a spawning knot reads as a pawn in an inner tube. Round 1's doodle is fixed | Draw the fish as charcoal: smudged, silver, varied, redrawn and rubbed out like the sheet | The sound; the stutter on a phone; tap feel; ghosts over minutes; the native text panels | No |
+
+Also: the sea/swash seam still a straight line; sea, breaker and swash smooth digital bands; the road on
+the swash and sand a flat stain; no plum; the empty dry band.
+
+**Maker:** taken. Each fish is now drawn in charcoal and drawn again each exposure, never quite the same: a
+soft charcoal contour, a grey body of its own shade, its back pressed darker along one side and its silver
+flank rubbed out along the other, a dark eye, soft tail flicks; the eraser leaves their ghosts as it does
+everything else. The female standing in the sand is drawn the same way, the males lie at her sides bent
+round her. The sea and swash are hatched diagonally like the sky; the swash runs out over the still water's
+line in a wide ragged band, redrawn every few seconds; the moon on the swash and glassy sand is glints in
+the ripples, not a column. The dry band carries the watchers' footprints, two walks along the beach. Plum
+not added: the sheet keeps to charcoal and two pastels, as Kentridge's do (left open).
+
+**Conductor:** round 3.

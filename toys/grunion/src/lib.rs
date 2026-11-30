@@ -110,6 +110,7 @@ impl Grunion {
                 p: &mut self.sheet.painter,
                 v: &self.view,
                 k,
+                n: self.sheet.n,
             };
             hand.school(&self.school, &self.beach);
         }

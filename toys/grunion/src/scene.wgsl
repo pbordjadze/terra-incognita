@@ -129,7 +129,8 @@ fn land(p: vec2<f32>, hz: f32, base: vec3<f32>) -> vec3<f32> {
 
 fn sea(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
   let depth = clamp((p.y - hz) / (u.scr.y * 0.3), 0.0, 1.0);
-  var tone = 0.78 - 0.08 * depth + (strokes(p, 0.0, 24.0, 1.0 + 2.5 * depth) - 0.5) * 0.26;
+  var tone = 0.78 - 0.08 * depth + (strokes(p, 0.0, 24.0, 1.0 + 2.5 * depth) - 0.5) * 0.26
+    + (strokes(p, -0.45, 34.0, 2.6) - 0.5) * 0.14 * depth;
   var blue = 0.5;
   var gold = 0.0;
   // the moon's road on the water: dashes rubbed out under it, a little different every few exposures
@@ -176,6 +177,24 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
   tone += smoothstep(0.75, 1.0, p.y / u.scr.y) * 0.1;
   var blue = 0.0;
   var gold = 0.0;
+  // footprints in the dry sand: the night's watchers walked along the beach (two walks, one older)
+  let foot = SEA_D - ground(vec2<f32>(u.scr.x * 0.5, u.scr.y)).d;
+  for (var k = 0; k < 2; k = k + 1) {
+    let kf = f32(k);
+    let path = foot - 0.14 - 0.3 * kf + 0.07 * sin(g.x * (0.55 + 0.2 * kf) + kf * 2.0);
+    // a step every 0.3 m, left and right: a heel and the ball of the foot
+    let i = floor(g.x / 0.3 + kf * 0.5);
+    let side = select(-1.0, 1.0, fract(i * 0.5) > 0.25);
+    let along = (g.x / 0.3 + kf * 0.5 - i - 0.5) * 0.3;
+    let across = up - path - side * 0.05;
+    // one sole, heel to toe along the walk, wider at the ball, its edge kicked up a little
+    let a = clamp(along, -0.05, 0.05);
+    let wdt = 0.017 + 0.007 * smoothstep(-0.02, 0.03, along);
+    let sole = length(vec2<f32>((along - a) / 0.03, across / wdt));
+    let print = smoothstep(1.0, 0.7, sole) * (0.6 + 0.4 * noise2(m * 40.0));
+    let rim = smoothstep(1.0, 1.15, sole) * smoothstep(1.5, 1.15, sole);
+    tone += print * (0.14 - 0.06 * kf) - rim * 0.05;
+  }
   // the wrack line: kelp and eelgrass left at the night's high water, scribbled in charcoal
   let wrack = 5.38 + (noise2(vec2<f32>(g.x * 0.9, 3.0)) - 0.5) * 0.25;
   let lump = noise2(vec2<f32>(g.x * 3.0, 7.0));
@@ -185,11 +204,14 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
   let hw = 5.0 + (p.y - hz) * 0.14;
   let road = smoothstep(hw, hw * 0.2, abs(p.x - u.moon.x)) * moon;
   let rip = smoothstep(0.35, 0.65, fbm(vec2<f32>(p.x / 22.0, m.y * 4.0)));
+  // the moon on thin water and glassy sand: glints in the ripples, a little different every few exposures
+  let flick = floor(u.head.w * 2.5);
+  let glint = smoothstep(0.56, 0.72, noise2(vec2<f32>(p.x / 7.0 + flick * 2.3, m.y * 11.0 + flick * 1.7)));
   if (up < wet) {
     // wet sand: darker, smoothed with the chamois, glossy
     tone = 0.62 + (fbm(m * vec2<f32>(0.8, 1.6)) - 0.5) * 0.08;
     let glassy = smoothstep(0.9, 0.0, up - edge);
-    let gloss = 0.5 * road * rip * glassy;
+    let gloss = 0.7 * road * glint * rip * glassy;
     tone = mix(tone, 0.22, gloss);
     gold = gloss * 0.85;
     // the wet mark's line, where the last waves stopped
@@ -198,9 +220,10 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
   if (up < edge) {
     // the thin sheet of the swash: blue, smoothed, a few long drawn lines of moving water, the moon in it
     let behind = edge - up;
-    tone = 0.5 + (fbm(m * vec2<f32>(0.7, 1.2)) - 0.5) * 0.08 + (strokes(p, 0.0, 60.0, 2.2) - 0.5) * 0.1;
+    tone = 0.5 + (fbm(m * vec2<f32>(0.7, 1.2)) - 0.5) * 0.08 + (strokes(p, 0.0, 60.0, 2.2) - 0.5) * 0.1
+      + (strokes(p, -0.45, 30.0, 2.4) - 0.5) * 0.14;
     blue = 0.6;
-    let gl = road * (0.45 + 0.55 * rip);
+    let gl = road * glint;
     tone = mix(tone, 0.1, gl * 0.8);
     gold = gl * 0.7;
     blue *= 1.0 - gl * 0.6;
@@ -232,8 +255,8 @@ fn beach(p: vec2<f32>, g: Ground, hz: f32, moon: f32) -> vec3<f32> {
     o = sea(p, g, hz, moon);
     // no ruled line where the sea meets the swash: the swash's sheet runs out over it, ragged
     let out = g.d - SEA_D;
-    let rag = 0.25 + 0.55 * fbm(vec2<f32>(g.x * 0.8, 4.0));
-    let mixw = smoothstep(rag + 0.2, rag - 0.2, out);
+    let rag = 0.3 + 2.4 * fbm(vec2<f32>(g.x * 0.45, 4.0 + floor(u.head.w / 4.0) * 0.37));
+    let mixw = smoothstep(rag + 0.5, rag - 0.5, out);
     if (mixw > 0.0) {
       o = mix(o, beach(p, g, hz, moon), mixw);
     }

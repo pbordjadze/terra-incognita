@@ -93,6 +93,45 @@ pub struct School {
     pub events: Vec<Event>,
 }
 
+/// A fish on the sand between waves: it flips, and the next wave to reach it takes it back.
+fn flipping(f: &mut Fish, covered: bool, flow: f32, dt: f32, males_on: bool) {
+    // a flip now and then hops it a little
+    if (f.phase * 0.5).sin() > 0.97 {
+        f.heading += (f.phase * 1.7).sin() * 2.0 * dt;
+        f.x += f.heading.sin() * 0.25 * dt;
+        f.up += -f.heading.cos() * 0.12 * dt;
+    }
+    // the wave that landed it drains away below it; the next one to reach it takes it back
+    if covered && f.t > 2.0 {
+        f.state = State::Riding;
+        f.leaving = true;
+        f.t = 0.0;
+    }
+    if f.female && !f.spent && !males_on && covered && flow < 0.0 {
+        f.state = State::Riding;
+        f.leaving = true;
+    }
+}
+
+/// A fish in the swash: carried up by it, or back down with the backwash and out.
+fn riding(f: &mut Fish, covered: bool, flow: f32, dt: f32) {
+    if covered {
+        f.up += if f.leaving {
+            flow.min(0.0) * 1.15 - 0.35
+        } else {
+            flow.max(0.0) * 0.9
+        } * dt;
+        f.heading += (f.phase * 0.7).sin() * dt;
+    } else {
+        // left on the sand by the water (or stranded on the way back): it flips until the next wave
+        f.state = State::Flipping;
+        f.t = 0.0;
+    }
+    if f.leaving && f.up < 0.6 {
+        f.state = State::Gone;
+    }
+}
+
 impl School {
     pub fn new() -> School {
         School {
@@ -186,44 +225,8 @@ impl School {
                 6.0
             };
         match f.state {
-            State::Flipping => {
-                // a flip now and then hops it a little
-                if (f.phase * 0.5).sin() > 0.97 {
-                    f.heading += (f.phase * 1.7).sin() * 2.0 * dt;
-                    f.x += f.heading.sin() * 0.25 * dt;
-                    f.up += -f.heading.cos() * 0.12 * dt;
-                }
-                // the wave that landed it drains away below it; the next one to reach it takes it back
-                if covered && f.t > 2.0 {
-                    f.state = State::Riding;
-                    f.leaving = true;
-                    f.t = 0.0;
-                }
-                if f.female && !f.spent && !males_on && covered && flow < 0.0 {
-                    f.state = State::Riding;
-                    f.leaving = true;
-                }
-            }
-            State::Riding => {
-                if covered {
-                    f.up += if f.leaving {
-                        flow.min(0.0) * 1.15 - 0.35
-                    } else {
-                        flow.max(0.0) * 0.9
-                    } * dt;
-                    f.heading += (f.phase * 0.7).sin() * dt;
-                } else if !f.leaving {
-                    f.state = State::Flipping;
-                    f.t = 0.0;
-                } else {
-                    // stranded on the way back: flip until the next wave
-                    f.state = State::Flipping;
-                    f.t = 0.0;
-                }
-                if f.leaving && f.up < 0.6 {
-                    f.state = State::Gone;
-                }
-            }
+            State::Flipping => flipping(f, covered, flow, dt, males_on),
+            State::Riding => riding(f, covered, flow, dt),
             State::Drilling => {
                 if f.t > DRILL_S {
                     f.state = State::Laying;
@@ -294,7 +297,13 @@ impl School {
                     m.t = 0.0;
                     m.round = [fx, fu];
                     // round her on the sand, each from his own side
-                    let a = curled as f32 * 2.2 + 0.6;
+                    // left and right of her, the later ones further round behind
+                    let fan = 0.2 + 0.45 * (curled / 2) as f32;
+                    let a = if curled % 2 == 0 {
+                        -fan
+                    } else {
+                        std::f32::consts::PI + fan
+                    };
                     m.x = fx + a.cos() * 0.045;
                     m.up = fu + a.sin() * 0.03;
                     m.heading = a + 1.57;
@@ -392,5 +401,48 @@ mod tests {
         );
         let (_, alone) = run([true, false, true], 60.0);
         assert_eq!(alone, 0);
+    }
+
+    /// A storm of taps, switches flicked and garbage restores for three minutes: everything stays bounded.
+    #[test]
+    fn a_storm_of_taps_and_garbage_restores_stays_bounded() {
+        let mut b = Beach::new(3);
+        let mut s = School::new();
+        let dt = 1.0 / 60.0;
+        let junk = [
+            "",
+            "x",
+            "NaN NaN NaN",
+            "1e39 -1e39 7",
+            "-5 999999 3 2 1",
+            "\u{0}\u{1}\u{2}",
+        ];
+        for k in 0..(180.0 / dt) as usize {
+            let up = b.rand() * 8.0 - 1.0;
+            b.send(up);
+            if k % 97 == 0 {
+                b.restore(junk[(k / 97) % junk.len()]);
+            }
+            if k % 211 == 0 {
+                let i = (k / 211) % 3;
+                b.on[i] = !b.on[i];
+            }
+            let mut land = Vec::new();
+            for w in &mut b.waves {
+                if w.ashore && w.t > 0.35 && !w.landed {
+                    w.landed = true;
+                    land.push(w.fish);
+                }
+            }
+            for n in land {
+                s.land(&mut b, n, 1.5);
+            }
+            s.step(&mut b, dt);
+            s.events.clear();
+            assert!(b.waves.len() <= 8 && s.fish.len() <= MAX_FISH && s.nests.len() <= MAX_NESTS);
+            assert!(s.specks.len() <= MAX_SPECKS && s.sparkles.len() <= 64);
+            assert!(s.fish.iter().all(|f| f.x.is_finite() && f.up.is_finite()));
+            assert!(b.tide_reach().is_finite());
+        }
     }
 }
