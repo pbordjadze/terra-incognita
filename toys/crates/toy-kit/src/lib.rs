@@ -369,6 +369,11 @@ pub trait Toy: 'static {
     fn plays_music(&self) -> bool {
         false
     }
+    /// A short line the frame shows for a moment where the info's caption goes, while the info has none
+    /// (Terra: a toy this phone could not open). None (the default): none. Asked every frame.
+    fn notice(&self) -> Option<String> {
+        None
+    }
     /// One quiet line the shell sets at the top in the system's text (VoiceOver reads it): Screw's
     /// song's name. None (the default): nothing.
     fn title(&self) -> Option<String> {

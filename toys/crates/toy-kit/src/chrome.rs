@@ -252,7 +252,11 @@ impl<T: Toy> Host<T> {
                     .flatten(),
             },
             sheet,
-            caption: self.info.line().map(str::to_string),
+            caption: self
+                .info
+                .line()
+                .map(str::to_string)
+                .or_else(|| self.toy.notice()),
             label: self.toy.label(&self.ctx),
             title: self.toy.title(),
             buttons: if self.reader {

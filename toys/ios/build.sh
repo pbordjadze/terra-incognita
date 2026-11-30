@@ -14,6 +14,9 @@
 #         # the SDK and Xcode it was built with in Info.plist (DT*), the version and build as given; still
 #         # unsigned (the workflow's export signs it), and no .ipa: <out>/Payload/<Exec>.app
 # Every app carries toys/ios/PrivacyInfo.xcprivacy, the privacy manifest.
+# A device build also leaves its symbols beside it, <out>/<Exec>.app.dSYM (and zipped, for the release), and
+# its binary stripped of them: a crash report from TestFlight or the phone is read against that dSYM
+# (testflight.yml puts it in the archive and uploads it with the app; `xcrun atos` or Xcode's Organizer locally).
 set -euo pipefail
 TOY="${1:?usage: build.sh <toy> [out-dir]}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -41,6 +44,11 @@ export SDKROOT="$SDK"
 mkdir -p "$OUT"
 cd "$ROOT/toys"
 echo "== rust: $TOY ($RTARGET, release)"
+if [ "$SIM" != 1 ]; then
+  # line tables kept in the archive for the dSYM (the release profile strips debug info; the app's binary is
+  # stripped below, after the dSYM is made, so this costs the phone nothing)
+  export CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none
+fi
 cargo build --release --target $RTARGET -p "$TOY" --lib
 LIB="target/$RTARGET/release/lib$(echo "$TOY" | tr - _).a"
 ls -l "$LIB"
@@ -48,13 +56,22 @@ APP="$OUT/Payload/$EXEC.app"
 rm -rf "$OUT/Payload"
 mkdir -p "$APP/data"
 echo "== swift"
-swiftc -O -target $STARGET -sdk "$SDK" \
+swiftc -O -g -target $STARGET -sdk "$SDK" \
   -I "$ROOT/toys/ios/Sources" -import-objc-header "$ROOT/toys/ios/Sources/toy.h" \
   -parse-as-library -module-name "$EXEC" \
   "$ROOT"/toys/ios/Sources/*.swift "$LIB" \
   -framework UIKit -framework QuartzCore -framework Metal -framework CoreGraphics -framework Foundation \
   -framework AVFoundation -framework CoreMotion \
   -lc++ -o "$APP/$EXEC"
+if [ "$SIM" != 1 ]; then
+  echo "== symbols"
+  rm -rf "$OUT/$EXEC.app.dSYM" "$OUT/$EXEC.app.dSYM.zip"
+  xcrun dsymutil "$APP/$EXEC" -o "$OUT/$EXEC.app.dSYM"
+  xcrun dwarfdump --uuid "$OUT/$EXEC.app.dSYM"
+  (cd "$OUT" && zip -qry "$EXEC.app.dSYM.zip" "$EXEC.app.dSYM")
+  # debug info and local symbols out of the shipped binary (what Xcode's release builds strip)
+  xcrun strip -S -x "$APP/$EXEC"
+fi
 echo "== bundle"
 sed -e "s/TOY_VERSION/$VERSION/" -e "s/TOY_BUILD/$BUILD_NUMBER/" -e "s/TOY_BUNDLE/$BUNDLE/" \
     -e "s/TOY_EXEC/$EXEC/" \
