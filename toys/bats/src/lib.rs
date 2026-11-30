@@ -15,10 +15,12 @@ use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::paint::Painter;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
-/// Bats at most (the colony is millions; these are the ones drawn).
-/// The column by the cave mouth heard at its fullest at this many bats, and the stoop at this speed (m/s).
-const COLUMN_FULL: f32 = 2000.0;
+/// The column by the cave mouth heard from thin to full between these many bats low in it (it runs about
+/// 1,700 to 3,100 over a dusk), and the stoop at its fullest at this speed (m/s).
+const COLUMN_THIN: f32 = 1500.0;
+const COLUMN_FULL: f32 = 3100.0;
 const STOOP_FULL: f32 = 110.0;
+/// Bats at most (the colony is millions; these are the ones drawn).
 const N: usize = 56_000;
 /// The watcher's eye above the cave mouth's ground, metres; the view's height, degrees.
 const EYE: f32 = 14.0;
@@ -374,6 +376,7 @@ impl Toy for Bats {
         self.colony.step(dt);
         let mut swerved = self.colony.swerved;
         let mut fastest = 0.0f32;
+        let mut fastest_at = None::<f64>;
         let mut caught = false;
         let targets: Vec<[f32; 3]> = self
             .hawks
@@ -401,7 +404,11 @@ impl Toy for Bats {
                 h.p[k] += h.v[k] * dt;
             }
             h.wing += dt * std::f32::consts::TAU * 2.2;
-            fastest = fastest.max(len(h.v));
+            // the brass follows a stoop, not a hawk flying off
+            if h.gone.is_none() && len(h.v) > fastest {
+                fastest = len(h.v);
+                fastest_at = Some(h.at[0]);
+            }
             if h.gone.is_none_or(|g| g < 1.0) {
                 let (n, c) = self.colony.hawk(h.p, h.v, SEEN);
                 swerved += n;
@@ -426,9 +433,14 @@ impl Toy for Bats {
             .filter(|b| b.stage == Stage::Column && b.p[1] < 60.0)
             .count() as f32;
         let e = &self.ears;
-        e.column.set((near / COLUMN_FULL).min(1.0));
+        e.column
+            .set(((near - COLUMN_THIN) / (COLUMN_FULL - COLUMN_THIN)).clamp(0.0, 1.0));
         e.swerves.add(swerved as f32);
         e.stoop.set((fastest / STOOP_FULL).min(1.0));
+        if let Some(x) = fastest_at {
+            e.hawk_pan
+                .set((x / self.size_pt[0] * 2.0 - 1.0).clamp(-1.0, 1.0) as f32);
+        }
         if caught {
             e.taken.add(1.0);
         }

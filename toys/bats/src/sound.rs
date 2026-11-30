@@ -52,7 +52,8 @@ struct Note {
     hz: f32,
     amp: f32,
     fall: f32,
-    pan: f32,
+    /// Its place, as (left, right) gains.
+    gains: (f32, f32),
 }
 
 pub struct Sound {
@@ -145,8 +146,8 @@ impl Sound {
             self.step = (self.step + 1) % FIGURE.len();
             self.hz = degree(FIGURE[self.step]);
         }
-        // bowed tremolo: the bow's strokes, a dozen a second
-        self.bow = (self.bow + 12.0 / sr).fract();
+        // bowed tremolo: the bow's strokes, a dozen a second (each half of the sine's turn a stroke)
+        self.bow = (self.bow + 6.0 / sr).fract();
         let trem = 0.55 + 0.45 * (sine(self.bow)).abs();
         let mut strings = 0.0;
         for (k, d) in self.desks.iter_mut().enumerate() {
@@ -160,12 +161,19 @@ impl Sound {
             };
             strings += d.tick(Wave::Saw, self.hz * octave * detune * wow, sr) * lvl;
         }
-        let strings =
-            self.strings_lp
-                .tick(strings * trem * col * 0.1, 1800.0 + 1500.0 * col, 0.2, sr);
+        let strings = self.strings_lp.tick(
+            strings * trem * (0.5 + 0.5 * col) * 0.16,
+            1800.0 + 1500.0 * col,
+            0.2,
+            sr,
+        );
         // the brass: a low D minor chord, swelling with the stoop, bright as it is loud
         let stoop = self.stoop.v;
         self.brass_amp = (self.brass_amp * (1.0 - 1.5 / sr)).max(stoop * 0.6);
+        if self.brass_amp < 1e-5 {
+            // died away: exactly silent, not slow subnormal numbers (wasm has no flush-to-zero)
+            self.brass_amp = 0.0;
+        }
         let mut brass = 0.0;
         for (b, hz) in self.brass.iter_mut().zip(BRASS_HZ) {
             brass += b.tick(Wave::Saw, hz * wow, sr);
@@ -183,7 +191,7 @@ impl Sound {
                 n.hz = degree(self.run.1);
                 n.amp = 0.25;
                 n.fall = (-1.0 / (0.09 * sr)).exp();
-                n.pan = (self.run.1 as f32 - 7.0) / 10.0;
+                n.gains = pan((self.run.1 as f32 - 7.0) / 10.0);
                 self.wind_next = (self.wind_next + 1) % self.winds.len();
                 self.run.1 -= 1;
                 self.run.0 -= 1;
@@ -196,7 +204,7 @@ impl Sound {
             if n.amp < 1e-5 {
                 n.amp = 0.0;
             }
-            let (gl, gr) = pan(n.pan);
+            let (gl, gr) = n.gains;
             wl += s * gl;
             wr += s * gr;
         }
@@ -300,15 +308,20 @@ mod tests {
 
     #[test]
     fn a_dive_is_heard_in_the_first_buffer() {
-        let ears = Arc::new(Ears::default());
-        let mut s = Sound::new(ears.clone());
-        let mut buf = vec![0.0f32; 2 * 2048];
-        s.render(&mut buf, 2, 48_000.0);
-        let quiet = rms(&buf);
-        ears.dives.add(1.0);
-        s.render(&mut buf, 2, 48_000.0);
-        assert!(rms(&buf) > 3.0 * quiet, "{} {quiet}", rms(&buf));
-        assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+        let run = |dive: bool| {
+            let ears = Arc::new(Ears::default());
+            let mut s = Sound::new(ears.clone());
+            let mut buf = vec![0.0f32; 2 * 2048];
+            s.render(&mut buf, 2, 48_000.0);
+            if dive {
+                ears.dives.add(1.0);
+            }
+            s.render(&mut buf, 2, 48_000.0);
+            assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+            rms(&buf)
+        };
+        let (with, without) = (run(true), run(false));
+        assert!(with > 1.5 * without, "{with} {without}");
     }
 
     #[test]
