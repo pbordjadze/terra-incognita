@@ -64,6 +64,8 @@ pub struct Minarets {
     size: [u32; 2],
     ppp: f64,
     still: bool,
+    /// when the bell last struck (s)
+    rang: f64,
 }
 
 const CAMERA: &str = include_str!("camera.wgsl");
@@ -72,12 +74,15 @@ impl Minarets {
     /// Where the world sits on the sheet for this screen.
     fn layout(&self) -> Sheet {
         let (w, h) = (self.size[0] as f64, self.size[1] as f64);
-        let s = (0.86 * w / 13.6).min(0.6 * h / 18.4);
+        // the towers are the picture: the lanterns, a sway's room either side, and the building their
+        // footing, the roof at the middle of the screen and the courtyard's edge at the bottom
+        let s = (w / 11.0).min(h / 23.4);
         Sheet {
             s,
-            origin: [w * 0.5, h * 0.76],
+            origin: [w * 0.5, h * 0.5 + ROOF * s],
             ppp: self.ppp,
             size: [w, h],
+            k: scene::VIEW,
         }
     }
 
@@ -90,6 +95,7 @@ impl Minarets {
             effort: k.effort,
             lean: k.lean,
             bell: self.towers.bell.angle,
+            ring: (1.0 - (self.t - self.rang) / 0.4).clamp(0.0, 1.0),
         }
     }
 
@@ -100,9 +106,12 @@ impl Minarets {
         let pose = self.pose;
         let mut p = Pencil::new(&mut self.painter, sheet, seed);
         let bottom = sheet.world([0.0, sheet.size[1]])[1];
-        people::pine(&mut p, [-7.6, -0.6], 14.2, -0.4);
-        people::pine(&mut p, [7.7, -1.0], 13.0, 0.4);
+        // the setting drawn lighter, so the towers are the picture
+        p.touch = 0.62;
+        people::pine(&mut p, [-8.4, -0.6], 14.2, -0.3);
+        people::pine(&mut p, [8.5, -1.0], 13.0, 0.3);
         scene::facade(&mut p);
+        p.touch = 1.0;
         for i in 0..2 {
             let f = Frame::new(i, pose.x[i]);
             let who = match i {
@@ -113,7 +122,7 @@ impl Minarets {
             scene::minaret(&mut p, f, who);
             match who {
                 Figure::Keeper(l) => people::keeper(&mut p, f, l, pose.effort),
-                Figure::Bell(a) => people::bell(&mut p, f, a),
+                Figure::Bell(a) => people::bell(&mut p, f, a, pose.ring),
                 Figure::Nobody => {}
             }
         }
@@ -123,12 +132,10 @@ impl Minarets {
         people::courtyard(&mut p, bottom);
         // the visitors: nearer ones lower and larger
         for (x, y, kind) in [
-            (-2.4, -1.4, 0u8),
-            (-1.7, -1.7, 1),
-            (2.6, -2.3, 2),
-            (3.3, -2.0, 0),
-            (-4.6, -4.4, 0),
-            (-3.9, -4.6, 2),
+            (-2.5, -0.35, 0u8),
+            (-1.8, -0.6, 1),
+            (2.4, -0.85, 2),
+            (3.1, -0.6, 0),
         ] {
             let tall = if kind == 2 { 1.15 } else { 1.7 } * (1.0 - 0.05 * y);
             people::visitor(&mut p, [x, y], kind, tall);
@@ -191,6 +198,7 @@ impl Toy for Minarets {
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
+            rang: -10.0,
         })
     }
 
@@ -231,8 +239,11 @@ impl Toy for Minarets {
                     if h.moved {
                         // the drawn tower follows the finger: taken where it was, it leans with the hand
                         let base = *h.base.get_or_insert(self.towers.t[h.tower].x);
-                        let up = (h.from[1] - ROOF).clamp(2.5, TALL);
-                        let top = (base + dx / SWAY_DRAWN * TALL / up).clamp(-0.14, 0.14);
+                        // where the finger took it, the tower moves the cantilever's share of its top
+                        let u = ((h.from[1] - ROOF) / TALL).clamp(0.3, 1.0);
+                        let share = (u * u * (3.0 - u) / 2.0).max(0.3);
+                        let top =
+                            (base + dx * scene::VIEW / (SWAY_DRAWN * share)).clamp(-0.14, 0.14);
                         self.towers.hand = Some((h.tower, top));
                     }
                 }
@@ -273,6 +284,14 @@ impl Toy for Minarets {
         self.towers.run(dt);
         let amp = [self.towers.t[0].amp, self.towers.t[1].amp];
         self.music.play(&self.sound, &self.towers.events, amp);
+        if self
+            .towers
+            .events
+            .iter()
+            .any(|e| matches!(e, towers::Event::Bell { .. }))
+        {
+            self.rang = t;
+        }
         let up = self.birds.run(dt, amp);
         if up > 0 {
             self.sound.hit(sound::Hit::Flutter { birds: up as f32 });

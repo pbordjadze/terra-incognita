@@ -90,28 +90,57 @@ fn hatch_in(
     crate::scene::tower_hatch(p, f, lo, hi, 1.2, gap, inside, &|_| dark);
 }
 
-/// The small bell hung in the right lantern's arch, swinging from its hook.
-pub fn bell(p: &mut Pencil, f: Frame, angle: f64) {
+/// The small bell hung in the right lantern's arch, swinging from its hook: dark bronze against the sky that
+/// shows through the open lantern, and, for a moment after it strikes, the strokes an animator draws for a
+/// ring (`ring`: 1 just struck, fading to 0).
+pub fn bell(p: &mut Pencil, f: Frame, angle: f64, ring: f64) {
     let hook = HOOK;
     // drawn on a longer cord than it has, so its swing shows at this size
     let a = bell_tilt(angle);
     let (s, c) = a.sin_cos();
     let along = |d: f64, x: f64| [hook[0] + d * s + x * c, hook[1] - d * c + x * s];
-    p.line(f.at(hook), f.at(along(0.12, 0.0)), 0.8, 0.8);
-    let rim = 0.4;
-    let shape = [
-        along(0.12, -0.05),
-        along(0.18, -0.1),
-        along(0.3, -0.13),
-        along(rim, -0.18),
-        along(rim, 0.18),
-        along(0.3, 0.13),
-        along(0.18, 0.1),
-        along(0.12, 0.05),
-    ];
-    let pts: Vec<[f64; 2]> = shape.iter().map(|&q| f.at(q)).collect();
-    p.path(&pts, 1.1, 0.85);
-    p.circle(f.at(along(rim + 0.03, 0.0)), 0.025, 0.8, 0.8);
+    p.line(f.at(hook), f.at(along(0.1, 0.0)), 0.9, 0.85);
+    let rim = 0.46;
+    // its profile: half its width at each depth below the hook
+    let half = |d: f64| 0.06 + 0.15 * ((d - 0.1) / (rim - 0.1)).clamp(0.0, 1.0).powf(0.8);
+    let mut pts: Vec<[f64; 2]> = (0..=6)
+        .map(|k| {
+            let d = 0.1 + (rim - 0.1) * k as f64 / 6.0;
+            f.at(along(d, -half(d)))
+        })
+        .collect();
+    pts.extend((0..=6).rev().map(|k| {
+        let d = 0.1 + (rim - 0.1) * k as f64 / 6.0;
+        f.at(along(d, half(d)))
+    }));
+    pts.push(pts[0]);
+    p.path(&pts, 1.2, 0.9);
+    let inside = |q: [f64; 2]| {
+        let r = [q[0] - hook[0], q[1] - hook[1]];
+        let d = r[0] * s - r[1] * c;
+        let x = r[0] * c + r[1] * s;
+        d > 0.1 && d < rim && x.abs() < half(d)
+    };
+    let (lo, hi) = ([-0.35, hook[1] - 0.55], [0.35, hook[1]]);
+    hatch_in(p, f, lo, hi, 1.1, &inside, 0.85);
+    crate::scene::tower_hatch(p, f, lo, hi, 2.2, 1.4, &inside, &|_| 0.7);
+    p.circle(f.at(along(rim + 0.035, 0.0)), 0.035, 0.9, 0.85);
+    // the ring: short strokes either side of the lantern, longer and darker the fresher the stroke
+    if ring > 0.05 {
+        let y = hook[1] - 0.3;
+        for side in [-1.0, 1.0] {
+            for (k, dy) in [-0.22, 0.0, 0.22].iter().enumerate() {
+                let r0 = 0.95 + 0.06 * k as f64;
+                let len = 0.18 + 0.22 * ring;
+                p.line(
+                    f.at([side * r0, y + dy]),
+                    f.at([side * (r0 + len), y + dy * 1.6]),
+                    0.9,
+                    0.5 + 0.35 * ring,
+                );
+            }
+        }
+    }
 }
 
 /// An umbrella pine of the courtyard: a leaning trunk forking into limbs, and its crown in flat layers of

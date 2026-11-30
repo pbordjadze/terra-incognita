@@ -17,7 +17,10 @@ pub const AXIS: f64 = 4.6;
 pub const TALL: f64 = 7.5;
 /// How much larger than life the sway is drawn: a 5 cm sway is a third of a degree, which no one would see
 /// on a phone; drawn larger, as an animator would, it reads.
-pub const SWAY_DRAWN: f64 = 18.0;
+pub const SWAY_DRAWN: f64 = 14.0;
+/// How much the building is foreshortened across: seen a little from the side, so the towers stand closer
+/// on the screen and can be drawn larger.
+pub const VIEW: f64 = 0.66;
 
 /// What one sheet shows of the moving things.
 #[derive(Clone, Copy, Debug, Default)]
@@ -28,13 +31,16 @@ pub struct Pose {
     pub keeper: bool,
     pub effort: f64,
     pub lean: f64,
-    /// the bell's swing (rad)
+    /// the bell's swing (rad), and how fresh its last stroke is (1 just struck, 0 long ago)
     pub bell: f64,
+    pub ring: f64,
 }
 
 /// A tower's frame: its points (in the tower's own upright metres, x from its axis, y from the roof) to the
-/// world, leaning as its top is displaced. Most of the sway is the roof bending under the tower (80%, the
-/// paper), so the tower rocks nearly whole about its foot, bending a little on top of that.
+/// world, as its top is displaced. Drawn as a bending column standing on the roof: its foot stays put, it
+/// bends more the higher up (a cantilever's curve), and its belts and lantern turn with the shaft where they
+/// are. The towers themselves are drawn square on, though the building is seen a little from the side
+/// (`VIEW`), as round towers look the same from anywhere.
 #[derive(Clone, Copy)]
 pub struct Frame {
     axis: f64,
@@ -49,11 +55,31 @@ impl Frame {
         }
     }
     pub fn at(&self, p: [f64; 2]) -> [f64; 2] {
-        let h = p[1];
-        let rock = 0.8 * self.lean;
-        let bend = 0.2 * self.lean * h * h / TALL;
-        let (s, c) = rock.sin_cos();
-        [self.axis + p[0] * c + h * s + bend, ROOF + h * c - p[0] * s]
+        let h = p[1].max(0.0);
+        let (d, slope, drop) = self.bend(h);
+        let (s, c) = slope.atan().sin_cos();
+        [
+            self.axis + (d + p[0] * c) / VIEW,
+            ROOF + h - drop - p[0] * s,
+        ]
+    }
+    /// At a height up the tower: how far its centre line has moved across (m), its slope there, and how much
+    /// lower it sits for the bend (the column keeps its length).
+    fn bend(&self, h: f64) -> (f64, f64, f64) {
+        let top = self.lean * TALL;
+        let u = h / TALL;
+        // the cantilever's curve, u²(3 - u)/2, carried on straight past the top
+        let (shape, rate, sq) = if u <= 1.0 {
+            (
+                u * u * (3.0 - u) / 2.0,
+                1.5 * u * (2.0 - u),
+                3.0 * u.powi(3) - 2.25 * u.powi(4) + 0.45 * u.powi(5),
+            )
+        } else {
+            (1.0 + 1.5 * (u - 1.0), 1.5, 1.2 + 2.25 * (u - 1.0))
+        };
+        let slope = top / TALL * rate;
+        (top * shape, slope, 0.5 * top * top / TALL * sq)
     }
 }
 
@@ -312,7 +338,7 @@ const SHAFT_TOP: f64 = 6.35;
 /// the shaft's lattice of tiles, the lantern and its cap.
 pub fn minaret(p: &mut Pencil, f: Frame, who: Figure) {
     let line =
-        |p: &mut Pencil, a: [f64; 2], b: [f64; 2], w: f64, d: f64| p.line(f.at(a), f.at(b), w, d);
+        |p: &mut Pencil, a: [f64; 2], b: [f64; 2], w: f64, d: f64| tower_line(p, f, a, b, w, d);
     // the drum, square, with its pointed door to the roof (the stair comes up through it)
     line(p, [-0.85, 0.0], [-0.85, DRUM], 1.3, 0.9);
     line(p, [0.85, 0.0], [0.85, DRUM], 1.3, 0.9);
@@ -452,12 +478,7 @@ pub fn bell_tilt(angle: f64) -> f64 {
 fn in_figure(q: [f64; 2], who: Figure) -> bool {
     match who {
         Figure::Keeper(l) => in_keeper(q, l),
-        Figure::Bell(a) => {
-            let (s, c) = bell_tilt(a).sin_cos();
-            let d = 0.3;
-            let b = [HOOK[0] + d * s, HOOK[1] - d * c];
-            (q[0] - b[0]).powi(2) + (q[1] - b[1]).powi(2) < 0.2 * 0.2
-        }
+        Figure::Bell(_) => false,
         Figure::Nobody => false,
     }
 }
@@ -471,7 +492,7 @@ fn in_keeper(q: [f64; 2], lean: f64) -> bool {
 
 fn lantern(p: &mut Pencil, f: Frame, top: f64, who: Figure) {
     let line =
-        |p: &mut Pencil, a: [f64; 2], b: [f64; 2], w: f64, d: f64| p.line(f.at(a), f.at(b), w, d);
+        |p: &mut Pencil, a: [f64; 2], b: [f64; 2], w: f64, d: f64| tower_line(p, f, a, b, w, d);
     let lt = top + 1.3;
     line(p, [-0.72, top], [-0.72, lt], 1.3, 0.9);
     line(p, [0.72, top], [0.72, lt], 1.3, 0.9);
@@ -488,8 +509,15 @@ fn lantern(p: &mut Pencil, f: Frame, top: f64, who: Figure) {
     p.path(&pts, 1.1, 0.9);
     let box_lo = [-OPEN_HALF, OPEN[0]];
     let box_hi = [OPEN_HALF, OPEN[2]];
-    tower_hatch(p, f, box_lo, box_hi, 1.15, 1.2, &open, &|_| 0.85);
-    tower_hatch(p, f, box_lo, box_hi, 2.1, 1.5, &open, &|_| 0.7);
+    if let Figure::Bell(_) = who {
+        // the lantern is open both ways: behind the bell, the sky, shaded only under the cap
+        tower_hatch(p, f, box_lo, box_hi, 1.15, 1.6, &open, &|q| {
+            0.45 * ((q[1] - OPEN[1]) / (OPEN[2] - OPEN[1])).clamp(0.0, 1.0)
+        });
+    } else {
+        tower_hatch(p, f, box_lo, box_hi, 1.15, 1.2, &open, &|_| 0.85);
+        tower_hatch(p, f, box_lo, box_hi, 2.1, 1.5, &open, &|_| 0.7);
+    }
     // the brick round it in shade on the left
     tower_hatch(
         p,
@@ -531,19 +559,38 @@ fn lantern(p: &mut Pencil, f: Frame, top: f64, who: Figure) {
     }
 }
 
+/// A straight line on a tower, drawn in pieces so it follows the tower's bend.
+fn tower_line(p: &mut Pencil, f: Frame, a: [f64; 2], b: [f64; 2], w: f64, d: f64) {
+    let n = (((b[1] - a[1]).abs() / 0.6).ceil() as usize).max(1);
+    if n == 1 {
+        p.line(f.at(a), f.at(b), w, d);
+        return;
+    }
+    let pts: Vec<[f64; 2]> = (0..=n)
+        .map(|k| {
+            let t = k as f64 / n as f64;
+            f.at([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+        })
+        .collect();
+    p.path(&pts, w, d);
+}
+
 /// The inverse of a tower's frame (for hatching in its own leaning coordinates).
 #[derive(Clone, Copy)]
 struct Inverse(Frame);
 
 impl Inverse {
     fn at(&self, w: [f64; 2]) -> [f64; 2] {
-        // near enough: the bend is small, so undo the rock only and subtract the bend at that height
+        // a few steps of Newton's method, the frame near enough a turn at each height
         let f = self.0;
-        let rock = 0.8 * f.lean;
-        let (s, c) = rock.sin_cos();
-        let (dx, dy) = (w[0] - f.axis, w[1] - ROOF);
-        let h = dx * s + dy * c;
-        let x = dx * c - dy * s - 0.2 * f.lean * h * h / TALL * c;
-        [x, h]
+        let mut q = [(w[0] - f.axis) * VIEW, w[1] - ROOF];
+        for _ in 0..3 {
+            let g = f.at(q);
+            let (ex, ey) = ((w[0] - g[0]) * VIEW, w[1] - g[1]);
+            let (s, c) = f.bend(q[1].max(0.0)).1.atan().sin_cos();
+            q[0] += ex * c - ey * s;
+            q[1] += ex * s + ey * c;
+        }
+        q
     }
 }

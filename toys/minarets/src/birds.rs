@@ -78,7 +78,7 @@ impl Birds {
                 let b = &mut self.b[i];
                 b.aloft = 6.0 + 5.0 * r.0;
                 b.v = [r.1 * 3.0, 4.0 + 2.0 * r.2];
-                b.centre = [r.1 * 3.0, ROOF + 8.5 + 2.0 * r.2];
+                b.centre = [r.1 * 2.5, ROOF + 6.0 + 1.5 * r.2];
                 b.turn = if r.1 > 0.0 { 1.0 } else { -1.0 };
                 up += 1;
             }
@@ -100,9 +100,9 @@ fn fly(b: &mut Bird, dt: f64) {
         b.aloft -= dt;
         let d = [b.at[0] - b.centre[0], b.at[1] - b.centre[1]];
         let r = (d[0] * d[0] + d[1] * d[1]).sqrt().max(0.1);
-        // steer onto a circle of about 4 m round its centre, going round
+        // steer onto a circle of about 3.5 m round its centre, going round
         let tangent = [-d[1] / r * b.turn, d[0] / r * b.turn];
-        let pull = (r - 4.0) * 0.8;
+        let pull = (r - 3.5) * 0.8;
         let want = [
             tangent[0] * 6.0 - d[0] / r * pull,
             tangent[1] * 4.0 - d[1] / r * pull,

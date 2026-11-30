@@ -38,18 +38,20 @@ pub struct Sheet {
     /// pixels a point (a line's weight follows the screen's density)
     pub ppp: f64,
     pub size: [f64; 2],
+    /// how much the view foreshortens across (1: square on; less: seen a little from the side)
+    pub k: f64,
 }
 
 impl Sheet {
     pub fn px(&self, p: [f64; 2]) -> [f64; 2] {
         [
-            self.origin[0] + p[0] * self.s,
+            self.origin[0] + p[0] * self.s * self.k,
             self.origin[1] - p[1] * self.s,
         ]
     }
     pub fn world(&self, px: [f64; 2]) -> [f64; 2] {
         [
-            (px[0] - self.origin[0]) / self.s,
+            (px[0] - self.origin[0]) / (self.s * self.k),
             (self.origin[1] - px[1]) / self.s,
         ]
     }
@@ -62,6 +64,8 @@ pub struct Pencil<'a> {
     pub sheet: Sheet,
     /// how unsteady the hand is (pixels of wander)
     pub wobble: f64,
+    /// how hard it presses (1 full; lighter for what is only the setting)
+    pub touch: f64,
 }
 
 impl<'a> Pencil<'a> {
@@ -71,6 +75,7 @@ impl<'a> Pencil<'a> {
             rng: Rng::new(seed),
             sheet,
             wobble: 0.55,
+            touch: 1.0,
         }
     }
 
@@ -82,6 +87,7 @@ impl<'a> Pencil<'a> {
     /// One stroke in pixels, from `a` to `b`, of `weight` and darkness `dark` (0..1): broken into short
     /// pieces that drift off the true line and press unevenly.
     pub fn stroke_px(&mut self, a: [f64; 2], b: [f64; 2], weight: f64, dark: f64) {
+        let dark = dark * self.touch;
         let d = [b[0] - a[0], b[1] - a[1]];
         let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
         if len < 0.3 || !len.is_finite() {

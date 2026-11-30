@@ -29,3 +29,28 @@ it is rocked at its own rate, which is what the real towers do (Hosseinzadeh and
 within a few seconds at the measured damping, so the left can't take up more than that without lying about
 the physics. Added, unasked: pigeons on the parapet that go up when a tower sways harder than the caretaker
 makes it, and come back.
+
+## Round 2
+
+- **First:** a fine pencil elevation on pale grey paper that reads as a film still; then the left minaret
+  swaying hard (about ±65 px), the caretaker's small face, the pigeons; the right tower's answer last (a
+  third, ±25 px), easy to miss, its bell a small pale triangle in a dark lantern. Round 1's points all fixed
+  and confirmed against the films; none came back.
+- **Weakest:** scale. The answer the toy exists to show happens small in the top third, while the iwan and
+  courtyard fill the rest and never move. Smaller: the towers move like cardboard: the balconies stay level
+  while the shaft leans, and a held tower tilts as one piece, base and all, prying up off the roof.
+- **Change:** make the two minarets the picture, big enough that the far tower's answer, its bell and the
+  caretaker read at a glance, with the building their footing.
+- **Couldn't judge:** the sound; the feel of a touch; the boil and frame rate on a device; whether "Roof
+  joins them" off stills the right tower; the sheet's own look.
+- **Ship:** no.
+
+**Maker:** recomposed on the towers. The building is seen a little from the side, so the towers stand closer
+on the screen and are drawn half again larger, lantern to roof filling the top half; the roof is at the
+middle of the screen, the façade below drawn in a lighter hand, the courtyard a strip with its visitors at the
+door for scale. Each tower now bends as a column standing on the roof: its foot stays put, it bends more the
+higher up, and its belts and lantern turn with the shaft where they are; a held tower bends from the hand
+down, not prying off the roof. The bell is larger and dark bronze against the sky that shows through the open
+lantern, and when it strikes, short ring strokes flash either side for a moment, as an animator draws a ring.
+Measured from the films: a held tower ±33 px for the finger's ±36, the other answering about 0.4; taps in time
+build the left to ±47 px, three taps against its swing bring it to ±13 within a second.
