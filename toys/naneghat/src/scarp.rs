@@ -296,10 +296,15 @@ pub fn tongue(c: &mut Cuts, v: &View, water: &Water, frame: u32) {
     let mut line = vec![v.at(2, [0.9, 0.14]), v.at(2, [0.35, 0.12])];
     let mut w = vec![0.12 * v.s, 0.16 * v.s];
     for (i, s) in sum.iter().enumerate() {
-        if s[2] < 2.0 {
+        if s[2] < 4.0 {
             break;
         }
         let p = [s[0] / s[2], s[1] / s[2]];
+        // where the stream has already torn apart, its parcels' mean place jumps about: stop the tongue there
+        let last = v.world(*line.last().unwrap_or(&[0.0, 0.0]));
+        if i > 0 && ((p[0] - last[0]).powi(2) + (p[1] - last[1]).powi(2)).sqrt() > 2.2 {
+            break;
+        }
         let u = i as f32 / BINS as f32;
         line.push(add(v.at(2, p), wobble(i as u32 * 5 + 2, frame, 0.6 * v.k)));
         let torn = 0.75 + 0.5 * noise(i as f32 * 1.7, frame as f32 * 0.5);
