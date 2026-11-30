@@ -153,6 +153,8 @@ pub struct Hunters {
     /// splashes since the last call (for the sound and the finger): how hard each, and whether it was the
     /// reader's gannet
     pub splashes: Vec<(f32, bool)>,
+    /// charges through the ball begun since the last call (for the sound)
+    pub charged: u32,
 }
 
 const HERDERS: usize = 7;
@@ -226,6 +228,7 @@ impl Hunters {
             orbit: 0.0,
             hold: ball,
             splashes: Vec::new(),
+            charged: 0,
         }
     }
 
@@ -334,6 +337,7 @@ impl Hunters {
             let to = [c[0] - d.p[0], c[1] - d.p[1]];
             let far = [c[0] + to[0] * 0.3, (c[1] + to[1] * 0.3).min(-0.8)];
             self.dolphins[i].role = Role::Charge(far, 1.8);
+            self.charged += 1;
         }
     }
 

@@ -42,6 +42,11 @@ const CALM: u32 = 8 * FPS as u32;
 /// How far a finger draws down in the sky (m) before its gannet goes into the dive.
 const STROKE: f32 = 0.7;
 
+/// How deep a finger in the water is, for the sound: 0 at the surface .. 1 at the reef (14 m down).
+fn depth(w: [f32; 2]) -> f32 {
+    (-w[1] / 14.0).clamp(0.0, 1.0)
+}
+
 const RULES: [&str; 3] = ["Keep close", "Dolphins drive together", "Gannets dive"];
 
 /// The print: the tint's dye (a pale amber base) and the blue toner's strength in each channel.
@@ -68,7 +73,7 @@ pub struct Sardines {
     shoal: Shoal,
     hunters: Hunters,
     far: pose::Far,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
     threats: Vec<Threat>,
     ball: ([f32; 2], f32),
     /// the camera's x (m), following the ball as the backgrounds were slid under the camera
@@ -184,13 +189,19 @@ impl Sardines {
 
     fn after_frame(&mut self, ctx: &mut Ctx) {
         for (s, yours) in std::mem::take(&mut self.hunters.splashes) {
-            self.sound.thump(s);
+            // how hard it went in (m/s): a fall from 30 m is about 24
+            self.ears.hits.add(1.0);
+            self.ears.hard.set((s / 25.0).clamp(0.0, 1.0));
             if yours {
+                self.ears.mine.add(1.0);
                 ctx.feel(Haptic::Firm);
             }
         }
-        if shoal::rand(&mut self.rng) < 0.012 {
-            self.sound.whistle();
+        if std::mem::take(&mut self.hunters.charged) > 0 {
+            self.ears.charges.add(1.0);
+        }
+        if shoal::rand(&mut self.rng) < 0.005 {
+            self.ears.whistles.add(1.0);
         }
     }
 }
@@ -208,7 +219,7 @@ impl Toy for Sardines {
             shoal: Shoal::new(FISH, at, SEED),
             hunters: Hunters::new(at, 0xD01F_1105),
             far: pose::Far::new(FAR, 0xFA4),
-            sound: sound::Sound::default(),
+            ears: std::sync::Arc::new(sound::Ears::new()),
             threats: Vec::new(),
             ball: (at, 3.0),
             pan: 0.0,
@@ -238,6 +249,7 @@ impl Toy for Sardines {
             }
             self.frame();
             self.hunters.splashes.clear();
+            self.hunters.charged = 0;
         }
         self.warmed += n;
         self.warmed >= RUN_AHEAD
@@ -261,9 +273,12 @@ impl Toy for Sardines {
             }
             let holds = if w[1] > 0.3 {
                 self.hunters.hold_gannet(Some(w), [0.0, -1.0]);
+                self.ears.sky_x.set((w[0] - self.pan) / self.half_width());
+                self.ears.sky.add(1.0);
                 Finger::Sky { start: w, last: w }
             } else {
                 self.hunters.finger_dolphin(Some(w));
+                self.ears.water.set(depth(w));
                 Finger::Water
             };
             self.finger = Some(Touch { id: e.id, holds });
@@ -291,7 +306,10 @@ impl Toy for Sardines {
                     self.finger = Some(Touch { id: e.id, holds });
                 }
             }
-            (Phase::Move, Finger::Water) => self.hunters.finger_dolphin(Some(w)),
+            (Phase::Move, Finger::Water) => {
+                self.hunters.finger_dolphin(Some(w));
+                self.ears.water.set(depth(w));
+            }
             (Phase::Up, Finger::Sky { start, last }) => {
                 let d = [last[0] - start[0], (last[1] - start[1]).min(-0.5)];
                 self.hunters.hold_gannet(None, d);
@@ -304,6 +322,7 @@ impl Toy for Sardines {
             }
             (_, Finger::Water) => {
                 self.hunters.finger_dolphin(None);
+                self.ears.water.set(-1.0);
                 self.finger = None;
             }
             (Phase::Down, _) => {}
@@ -312,6 +331,7 @@ impl Toy for Sardines {
 
     fn shaken(&mut self, ctx: &mut Ctx) {
         self.hunters.rise();
+        self.ears.shakes.add(1.0);
         ctx.feel(Haptic::Thud);
     }
 
@@ -330,7 +350,13 @@ impl Toy for Sardines {
             self.clock = t;
         }
         let busy = self.shoal.fish.iter().filter(|f| f.fear > 0.3).count() as f32 / FISH as f32;
-        self.sound.busy((busy * 4.0).min(1.0));
+        self.ears.busy.set((busy * 4.0).min(1.0));
+        let deep = if self.hunters.shark.rising > 0.0 {
+            1.0
+        } else {
+            0.0
+        };
+        self.ears.deep.set(deep);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -345,7 +371,7 @@ impl Toy for Sardines {
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
@@ -390,6 +416,12 @@ impl Toy for Sardines {
                 "Figures cut from black card with hinged limbs, moved a frame at a time on a glass table lit from below.",
             )
             .see("See it at ACMI", "https://www.acmi.net.au/works/100855--die-abenteuer-des-prinzen-achmed-the-adventures-of-prince-achmed/"),
+            Exhibit::sound(
+                "Zeller's score, played in the hall",
+                "Wolfgang Zeller and his orchestra, Volksbühne, Berlin, 1926",
+                "The film was silent: an orchestra played its score live as it ran, the conductor placing each effect by pictures of the film pasted into his score.",
+            )
+            .see("Read about it at the DFF", "https://f-films.deutsches-filminstitut.de/film/f001556.htm"),
             Exhibit::real(
                 "Collective memory and spatial sorting in animal groups",
                 "Iain Couzin and others, 2002",
