@@ -162,6 +162,41 @@ fn panic_hook(name: &'static str) {
     }));
 }
 
+/// The watchdog's clock: when the monkey last got a frame (or a slice of warming) back from the toy,
+/// in milliseconds since the run began.
+static BEAT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+/// Seconds without a frame back before the monkey calls it a hang (an update that never returns: Frost's
+/// creep searching a 1×1 window for glass forever, found by the steam-press sweep).
+const HANG_S: u64 = 90;
+
+pub(super) fn beat() {
+    let ms = START.get_or_init(Instant::now).elapsed().as_millis() as u64;
+    BEAT.store(ms, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A thread that fails the check, with the seed and the last actions, when the toy stops giving frames back.
+fn watchdog(name: &'static str) {
+    beat();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let now = START.get_or_init(Instant::now).elapsed().as_millis() as u64;
+        let last = BEAT.load(std::sync::atomic::Ordering::Relaxed);
+        if now.saturating_sub(last) > HANG_S * 1000 {
+            let seed = SEED.load(std::sync::atomic::Ordering::Relaxed);
+            eprintln!(
+                "chaos: {name} HUNG: no frame back for {HANG_S} s, seed {seed}; the last actions:"
+            );
+            for l in recent(24) {
+                eprintln!("  {l}");
+            }
+            eprintln!("chaos: again with `{name}-check chaos --seeds {seed}`");
+            std::process::exit(1);
+        }
+    });
+}
+
 #[path = "check_chaos_monkey.rs"]
 mod monkey; // (what the monkey does, and what it holds the toy to)
 use monkey::Monkey;
@@ -222,6 +257,7 @@ fn open<T: Toy>(
     loop {
         let t = Instant::now();
         let done = toy.warm(&mut ctx);
+        beat();
         m.slices += 1;
         m.slice_ms = m.slice_ms.max(t.elapsed().as_secs_f64() * 1000.0);
         if done {
@@ -240,6 +276,7 @@ fn run<T: Toy>(
     s: ([u32; 2], f64),
 ) -> anyhow::Result<Measures> {
     SEED.store(seed, std::sync::atomic::Ordering::Relaxed);
+    beat();
     RECENT.lock().map(|mut r| r.clear()).ok();
     let mut m = Measures {
         seed,
@@ -268,6 +305,7 @@ fn run<T: Toy>(
         k.feel(dt);
         k.sheet(dt);
         k.host.update(k.t);
+        beat();
         let cost = start.elapsed().as_secs_f64() * 1000.0;
         let _ = k.host.take_events();
         // (the first seconds are the toy settling: its pipelines made, its caches filled)
@@ -423,6 +461,7 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
     // the device's clock: a host warms its toys in slices that fit a frame, as on the phone
     crate::clock::device();
     panic_hook(name);
+    watchdog(name);
     println!("chaos: {name}, seeds {seeds:?}, {seconds} s each; budget {budget:?}");
     let mut all = Vec::new();
     for seed in seeds {

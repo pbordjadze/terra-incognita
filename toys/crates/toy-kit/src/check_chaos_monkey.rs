@@ -376,6 +376,7 @@ impl<T: Toy> Monkey<T> {
             for _ in 0..180 {
                 self.t += 1.0 / 60.0;
                 self.host.update(self.t);
+                super::beat();
             }
             if self.host.toy.back(&self.host.ctx).is_none() {
                 break;
@@ -385,6 +386,7 @@ impl<T: Toy> Monkey<T> {
         for _ in 0..180 {
             self.t += 1.0 / 60.0;
             self.host.update(self.t);
+            super::beat();
         }
         self.host.draw(&self.target.view);
         let _ = self
