@@ -140,3 +140,15 @@ Maker's answer: taken: the fish are bodies pressed under the skin (as the player
 ## Mosquito Bay on the Lumigraph · Round 3 · 2026-11-29 ET · build round 2 fixes · critic fresh
 First: the swirl the best yet, light on the faces toward each slit, bumps shadowing; the moon a success | Weakest: fish symmetric almonds that read as eyes, too many; the crystals' glitter filter-like | Change: blunt-headed tapering fish, fewer | Ship: no | Lumigraph or filter: Lumigraph in strokes and moon
 Maker's answer: taken: a blunt head tapering to a tail that barely presses; four fish, not six; the crystals sparser · Conductor: done, three rounds (the cap); checked by eye after the fixes; whether the fish read as swimming, and the bay without its shore, go to the owner's look
+
+## Catatumbo on Bute's oscilloscope, made her way · Round 1 · 2026-11-29 ET · build first · critic fresh
+First: Lissajous loops, very scope-like; the squiggles read as a scope, not yet a lake | Weakest: the bolts break the medium (raster glow, bloom, blurred reflection); no horizon; clouds in stamped rows | Change: bolts as a hard beam trace, sweeps kinking where they hit | Ship: no
+Maker's answer: taken: bolts the beam led down the channel (light by dwell), no bloom or blurred reflection, the flash on the sweeps' input. Not taken: the rows (the deck's perspective) · Conductor: continue
+
+## Catatumbo on Bute's oscilloscope · Round 2 · 2026-11-29 ET · build round 1 fixes · critic fresh
+First: more oscilloscope; ghost bolts as phosphor, lovely | Weakest: the lake: calm sweeps stubs like progress bars, thunder a seismograph; the horizon a UI rule | Change: full-width sweeps fading behind the head; far rows hairlines, near a swell, thunder one rolling wave | Ship: no | Scope or filter: scope film
+Maker's answer: taken in full; the flat horizon rule removed, the bolt's halo capped · Conductor: continue
+
+## Catatumbo on Bute's oscilloscope · Round 3 · 2026-11-29 ET · build round 2 fixes · critic fresh
+First: strikes beautiful at once, phosphor ghosts the best surprise; left alone, a scope test pattern | Weakest: the deck ends a third of the way down, an empty band above the horizon; thunder zigzags partly back; retrace diagonals | Change: bring the deck down to a flat cloud base over the far water | Ship: no | Scope or filter: scope film
+Maker's answer: taken: a row of wide flat figures as the cloud base just over the far sweeps; the retrace blanked; the near rows smoothed more · Conductor: done, three rounds (the cap); checked by eye after the fixes; the deck's rows and how the thunder reads in motion go to the owner's look

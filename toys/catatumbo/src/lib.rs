@@ -6,6 +6,9 @@
 //! Touch the sky and a crawler spreads under the cloud. Left alone, it opens on a near stroke that lights
 //! the lake, then a storm cell wanders along the shore, striking and flickering inside its deck.
 //! painting-company row 327.
+//!
+//! Drawn on an oscilloscope as Mary Ellen Bute drew *Abstronic* (New York, 1952; `scope.rs`): the lake a
+//! beam swept by the storm's own sound, the deck Lissajous figures, the bolts the beam led down the channel.
 
 pub mod bolt;
 pub mod scope;
@@ -13,7 +16,7 @@ pub mod sound;
 
 use bolt::{Bolt, Brewer, Rng, CELL_M, NZ};
 use sound::{Pulse, Thunder, SOUND_MS};
-use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
@@ -67,10 +70,10 @@ struct Strike {
 }
 
 pub struct Catatumbo {
-    /// the film the storm is traced into (`scope`)
-    film: toy_kit::film::Film,
+    /// the oscilloscope the storm is drawn on (`scope`), and the film its frames are on
+    scope: scope::Scope,
+    film: Layer,
     painter: Painter,
-    sky: Backdrop,
     thunder: Thunder,
     strikes: Vec<Strike>,
     rng: Rng,
@@ -261,7 +264,7 @@ impl Catatumbo {
         let w = self.size_pt[0];
         let hy = self.horizon();
         // where the cell is: it wanders along the lake, so the storm has a place and moves
-        let cell = w * (0.5 + 0.34 * (self.t * 0.045).sin() + 0.08 * (self.t * 0.13).cos());
+        let cell = w * self.cell_at(self.t);
         let near = |rng: &mut Rng, spread: f64| {
             (cell + rng.range(-spread, spread)).clamp(w * 0.05, w * 0.95)
         };
@@ -292,6 +295,46 @@ impl Catatumbo {
             ];
             self.flicker = (self.t, p, self.rng.range(0.9, 1.8));
         }
+    }
+
+    /// Where the storm is this frame, for the scope: the cell, the brightest flash, the deck's flicker.
+    fn storm_now(&self, ppp: f64, cap: f32) -> scope::Storm {
+        let t = self.t;
+        let hy = self.horizon();
+        let w = self.size_pt[0];
+        let mut flash = [0.0f32, (w * 0.5 * ppp) as f32, (hy * 0.5 * ppp) as f32];
+        for s in &self.strikes {
+            let l = self.light(s, t);
+            if l > flash[0] {
+                let up = match s.kind {
+                    Kind::Ground => self.screen(s.at[0], 0.0, 900.0, s.dist)[1].max(hy * 0.12),
+                    Kind::Sheet => s.at[1],
+                };
+                flash = [l, (s.at[0] * ppp) as f32, (up * ppp) as f32];
+            }
+        }
+        flash[0] = flash[0].min(1.6) * cap;
+        let (ft, fp, fa) = self.flicker;
+        let fage = t - ft;
+        let flick = if fage < 0.6 {
+            // a flicker comes as two or three quick pulses
+            fa * ((fage * 31.0).sin().max(0.0) * (-fage * 5.0).exp())
+        } else {
+            0.0
+        } as f32;
+        scope::Storm {
+            horizon: (hy * ppp) as f32,
+            size: [(w * ppp) as f32, (self.size_pt[1] * ppp) as f32],
+            cell_x: (w * ppp * self.cell_at(t)) as f32,
+            flash,
+            flicker: [flick * cap, (fp[0] * ppp) as f32, (fp[1] * ppp) as f32],
+            ppp: ppp as f32,
+        }
+    }
+
+    /// Where the storm cell is along the lake at `t`, a share of the screen's width.
+    fn cell_at(&self, t: f64) -> f64 {
+        0.5 + 0.34 * (t * 0.045).sin() + 0.08 * (t * 0.13).cos()
     }
 
     /// How bright a strike is at time t (0 dark), and whether its leader is still coming.
@@ -337,13 +380,12 @@ fn jag(a: [f64; 2], b: [f64; 2], seed: u64, min: f64, out: &mut Vec<[f64; 2]>) {
 
 impl Toy for Catatumbo {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let sky = Backdrop::new(&ctx.gpu, "catatumbo-sky", include_str!("sky.wgsl"));
         let thunder = Thunder::new();
         thunder.rain(1.0);
         Ok(Catatumbo {
             painter: Painter::new(&ctx.gpu),
-            film: scope::new(&ctx.gpu, [ctx.width, ctx.height]),
-            sky,
+            scope: scope::Scope::default(),
+            film: Layer::new(&ctx.gpu, [ctx.width, ctx.height]),
             thunder,
             strikes: Vec::new(),
             rng: Rng(0xCA7A_7B00),
@@ -359,7 +401,8 @@ impl Toy for Catatumbo {
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
-        self.film.resize(&ctx.gpu, [ctx.width, ctx.height]);
+        self.film = Layer::new(&ctx.gpu, [ctx.width, ctx.height]);
+        self.scope.drawn = None;
         self.size_pt = ctx.points();
     }
 
@@ -428,6 +471,7 @@ impl Toy for Catatumbo {
         }
         if !pulses.is_empty() {
             self.thunder.send(&pulses);
+            self.scope.hear(t, &pulses);
         }
         self.strikes.retain(|s| {
             s.finger.is_some() || t - s.strokes.last().copied().unwrap_or(s.born) < 1.6
@@ -435,62 +479,33 @@ impl Toy for Catatumbo {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
-        // a new frame twenty-four times a second, traced on the tube and filmed
-        let Some(d) = self.film.next(&ctx.gpu, out, self.t) else {
-            return;
-        };
-        let target = &self.film.scene.clone();
-        let ppp = ctx.ppp;
+        // a new frame twenty-four times a second, drawn by the beam and filmed; between, the last shows
         let t = self.t;
-        let hy = self.horizon();
-        let cap = if self.reduce_motion { 0.3 } else { 1.0 };
-        // the brightest flash lights the deck
-        let mut flash = (0.0f32, [self.size_pt[0] * 0.5, hy * 0.5]);
-        for s in &self.strikes {
-            let l = self.light(s, t);
-            if l > flash.0 {
-                let up = match s.kind {
-                    Kind::Ground => self.screen(s.at[0], 0.0, 900.0, s.dist)[1].max(hy * 0.12),
-                    Kind::Sheet => s.at[1],
-                };
-                flash = (l, [s.at[0], up]);
+        if let Some(d) = self.scope.due(t) {
+            let ppp = ctx.ppp;
+            let cap = if self.reduce_motion { 0.3 } else { 1.0 };
+            let storm = self.storm_now(ppp, cap);
+            self.scope.lake(&mut self.painter, &storm, t);
+            self.scope.deck(&mut self.painter, &storm, t);
+            let strikes = std::mem::take(&mut self.strikes);
+            for s in &strikes {
+                self.paint_strike(s, ppp, cap);
             }
+            self.strikes = strikes;
+            let size = [ctx.width, ctx.height];
+            let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+            self.painter.render(
+                &ctx.gpu,
+                &mut enc,
+                &self.film.view,
+                size,
+                Some([0.004, 0.005, 0.010, 1.0]),
+            );
+            ctx.gpu.queue.submit([enc.finish()]);
+            self.scope.drawn = Some(d);
         }
-        let (ft, fp, fa) = self.flicker;
-        let fage = t - ft;
-        let flick = if fage < 0.6 {
-            // a flicker comes as two or three quick pulses
-            fa * ((fage * 31.0).sin().max(0.0) * (-fage * 5.0).exp())
-        } else {
-            0.0
-        } as f32;
-        let params = BackdropParams {
-            time: t as f32,
-            scale: ppp as f32,
-            center: [0.0, 0.0],
-            p: [
-                (flash.0.min(1.6) * cap),
-                (flash.1[0] * ppp) as f32,
-                (flash.1[1] * ppp) as f32,
-                (hy * ppp) as f32,
-                flick * cap,
-                (fp[0] * ppp) as f32,
-                (fp[1] * ppp) as f32,
-                1.0,
-            ],
-        };
-        let strikes = std::mem::take(&mut self.strikes);
-        for s in &strikes {
-            self.paint_strike(s, ppp, cap);
-        }
-        self.strikes = strikes;
-        let size = [ctx.width, ctx.height];
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        // the sky and lake traced on the tube; the bolts drawn over the trace as the beam's own strokes
-        self.sky.render(&ctx.gpu, &mut enc, target, size, &params);
-        self.film.read(&ctx.gpu, &mut enc, d, scope::values());
-        self.painter.render(&ctx.gpu, &mut enc, target, size, None);
-        self.film.film(&mut enc, out);
+        self.film.composite(&mut enc, out);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -581,97 +596,54 @@ impl Catatumbo {
             line.push(a);
             jag(a, b, s.seed ^ (k as u64) << 7, 12.0, &mut line);
             let r = (width * (0.35 + 0.9 * cur as f64)) as f32;
+            let p = ppp as f32;
+            // the beam led down the channel: a hard trace, its light the beam's dwell, thicker where the
+            // current ran (the intensity knob turned up), never a soft glow
+            let z = if core {
+                (alpha * 1.8).min(2.4)
+            } else {
+                alpha * 1.2
+            };
+            let tint = [0.80, 0.74, 1.0];
             for (j, w) in line.windows(2).enumerate() {
                 let (pa, pb) = (w[0], w[1]);
                 let (qa, qb) = (px(pa, ppp), px(pb, ppp));
-                let violet = [0.62, 0.52, 1.0, alpha * 0.22];
-                let p = ppp as f32;
-                self.painter.glow(qa, qb, 0.0, r * 3.5 * p, violet);
-                // the core: opaque and drawn over while bright, so the joints don't bead where the
-                // segments' caps overlap; dim, a soft glow with no hard core (which would bead too)
-                let v = if core { alpha.min(1.0) } else { alpha * 0.8 };
-                if v > 0.45 {
-                    let taper = (0.55 + 0.45 * (pb[1] / foot_y).clamp(0.0, 1.0)) as f32;
-                    self.painter
-                        .line(qa, qb, r * 0.32 * taper * p, 0.6 * p, [v, 0.97 * v, v, 1.0]);
-                } else {
-                    self.painter
-                        .glow(qa, qb, 0.0, r * 1.1 * p + p, [0.9, 0.86, 1.0, v * 0.9]);
-                }
+                let even = ((qb[0] - qa[0]).powi(2) + (qb[1] - qa[1]).powi(2)).sqrt();
+                scope::beam(
+                    &mut self.painter,
+                    qa,
+                    qb,
+                    z,
+                    tint,
+                    p * (1.0 + 0.6 * r),
+                    even,
+                );
                 if core && c.main && near > 0.7 && self.on[0] {
                     let seed = s.seed ^ (k as u64) << 3 ^ (j as u64) << 24;
-                    self.paint_fork([pa, pb], seed, [near, foot_y], r, v, ppp);
+                    self.paint_fork([pa, pb], seed, [near, foot_y], r, z.min(1.0), ppp);
                 }
-                // its reflection in the lake, broken by the ripples
-                if ground && pa[1] < foot_y && pb[1] < foot_y {
-                    let m = |p: [f64; 2]| {
-                        let y = 2.0 * foot_y - p[1];
-                        let d = y - foot_y;
-                        let wob =
-                            (hash((y * 0.5) as u64 ^ (t * 12.0) as u64) - 0.5) * (2.0 + d * 0.06);
-                        [p[0] + wob, y]
-                    };
-                    let (ra, rb) = (m(pa), m(pb));
-                    if ra[1] < self.size_pt[1] + 40.0 {
-                        self.painter.glow(
-                            px(ra, ppp),
-                            px(rb, ppp),
-                            0.0,
-                            r * 3.0 * ppp as f32,
-                            [0.70, 0.62, 1.0, alpha * 0.30],
-                        );
-                    }
-                }
+            }
+            // while the leader comes, the beam's head where it has got to
+            if leading && c.order + 0.02 > reveal {
+                let q = px(pts[k], ppp);
+                self.painter.glow(q, q, 0.0, 2.5 * p, [0.9, 0.85, 1.0, 0.8]);
             }
         }
         if ground {
-            self.paint_foot(s, ppp, [reveal, light, after], leading, near, width);
+            self.paint_foot(s, ppp, [reveal, light, after], leading);
         }
     }
 
     /// Where a stroke meets the water: while it comes, a streamer rising to meet it; then a splash of
     /// light. `lit` is (how far the leader has come, the stroke's light, its afterglow).
-    fn paint_foot(
-        &mut self,
-        s: &Strike,
-        ppp: f64,
-        lit: [f32; 3],
-        leading: bool,
-        near: f64,
-        width: f64,
-    ) {
-        let [reveal, light, after] = lit;
-        let f = px(s.at, ppp);
-        if leading && reveal > 0.75 {
-            let up = ((reveal - 0.75) / 0.25) as f64 * 30.0 * near.min(2.0);
-            let top = px([s.at[0], s.at[1] - up], ppp);
-            self.painter.glow(
-                f,
-                top,
-                (width * 0.3 * ppp) as f32,
-                (2.0 * ppp) as f32,
-                [0.8, 0.75, 1.0, 0.6],
-            );
-        }
+    fn paint_foot(&mut self, s: &Strike, ppp: f64, lit: [f32; 3], leading: bool) {
+        let [_, light, after] = lit;
         if !leading {
-            // the point where it meets the lake: white-hot, with a glint spread along the water
+            // where it meets the lake the beam dwells a moment: the trace's end burns brighter
+            let f = px(s.at, ppp);
             let hot = (light * 1.2 + after * 0.2).min(1.0);
-            let k = (2.0 + 3.0 * near.min(3.0)) * ppp;
-            self.painter.glow(
-                f,
-                [f[0] + 0.01, f[1]],
-                0.0,
-                (k * 1.8) as f32,
-                [1.0, 0.98, 1.0, hot],
-            );
-            let rr = (14.0 + 50.0 * near.min(3.0)) * ppp;
-            self.painter.glow(
-                f,
-                [f[0] + 0.01, f[1]],
-                0.0,
-                rr as f32,
-                [0.85, 0.75, 1.0, (light * 0.55 + after * 0.1).min(0.9)],
-            );
+            self.painter
+                .glow(f, f, 0.0, (2.2 * ppp) as f32, [1.0, 0.97, 1.0, hot]);
         }
     }
 }
@@ -716,16 +688,17 @@ impl Catatumbo {
         for (i, w) in line.windows(2).enumerate() {
             let thin = 1.0 - i as f32 / n;
             let (qa, qb) = (px(w[0], ppp), px(w[1], ppp));
-            let p = ppp as f32;
-            self.painter.glow(
+            let even = ((qb[0] - qa[0]).powi(2) + (qb[1] - qa[1]).powi(2)).sqrt();
+            let _ = r;
+            scope::beam(
+                &mut self.painter,
                 qa,
                 qb,
-                (r * 0.22 * thin + 0.25) * p,
-                0.8 * p,
-                [0.92, 0.88, 1.0, v * 0.8 * thin],
+                v * thin,
+                [0.8, 0.74, 1.0],
+                ppp as f32 * 0.6,
+                even,
             );
-            self.painter
-                .glow(qa, qb, 0.0, r * 5.0 * p, [0.62, 0.52, 1.0, v * 0.12 * thin]);
         }
     }
 }
