@@ -1,0 +1,67 @@
+{
+ "_": "Grunion Run, its light at Cabrillo Beach, San Pedro, 15 km from the Quake's: no nearness parts them, so once the Earth has come near, one touch raises the Quake's card and the next Grunion Run's; the card touched, it opens on the beach; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":-112.0,\"lat\":30.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\"]}",
+ "seconds": 24,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "grunion"
+  },
+  {
+   "t": 5.0,
+   "tap": "grunion"
+  },
+  {
+   "t": 7.0,
+   "tap": "grunion"
+  },
+  {
+   "t": 9.0,
+   "tap": "grunion"
+  },
+  {
+   "t": 11.0,
+   "tap": "card"
+  },
+  {
+   "t": 19.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 6.9,
+   "name": "nearer"
+  },
+  {
+   "t": 10.8,
+   "name": "card"
+  },
+  {
+   "t": 11.6,
+   "name": "opening"
+  },
+  {
+   "t": 17.5,
+   "name": "inside"
+  },
+  {
+   "t": 20.0,
+   "name": "back-to-card"
+  },
+  {
+   "t": 23.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 24,
+  "every": 0.1
+ }
+}
