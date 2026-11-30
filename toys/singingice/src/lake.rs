@@ -212,8 +212,9 @@ impl Lake {
         }
     }
 
-    /// What stands still on every exposure: the bubbles, the old cracks, the far shore, the instruments.
-    pub fn expose(&self, s: &mut Shot, v: &View, t: f64) {
+    /// What stands still on every exposure: the bubbles, the old cracks, the far shore, the dial's face.
+    /// Being the same every time, it is laid down once for many exposures, with their summed weight.
+    pub fn expose_still(&self, s: &mut Shot, v: &View) {
         self.hills(s, v);
         for c in &self.cracks {
             old_crack(s, v, c);
@@ -221,7 +222,18 @@ impl Lake {
         for (i, st) in self.stacks.iter().enumerate() {
             stack(s, v, st, i as u32);
         }
-        dial(s, v, t);
+        dial(s, v);
+    }
+
+    /// The dial's needle at time `t`: the one thing on the lake that moves.
+    pub fn needle(&self, s: &mut Shot, v: &View, t: f64) {
+        let Some((c, z)) = v.project(DIAL_AT) else {
+            return;
+        };
+        let r = v.px(DIAL_R, z);
+        let a = ((t / DIAL_TURN_S).fract() as f32) * std::f32::consts::TAU;
+        let tip = [c[0] + a.sin() * r * 0.84, c[1] - a.cos() * r * 0.84];
+        s.line(c, tip, 0.75 * v.ppp, 0.6 * v.ppp, 0.1);
     }
 
     /// The Khamar-Daban across the lake, its snow the faintest light on the plate: it comes up only as a
@@ -301,7 +313,7 @@ fn stack(s: &mut Shot, v: &View, st: &Stack, i: u32) {
 
 /// Marey's chronometric dial: black velvet cut into eighteen by white lines, its bright needle turning
 /// once in a second and a half, so every exposure catches it at a new angle.
-fn dial(s: &mut Shot, v: &View, t: f64) {
+fn dial(s: &mut Shot, v: &View) {
     let Some((c, z)) = v.project(DIAL_AT) else {
         return;
     };
@@ -326,8 +338,5 @@ fn dial(s: &mut Shot, v: &View, t: f64) {
         let e = [c[0] + sx * r * 0.98, c[1] + sy * r * 0.98];
         s.line(o, e, 0.45 * v.ppp, 0.5 * v.ppp, 0.015);
     }
-    let a = ((t / DIAL_TURN_S).fract() as f32) * std::f32::consts::TAU;
-    let tip = [c[0] + a.sin() * r * 0.84, c[1] - a.cos() * r * 0.84];
-    s.line(c, tip, 0.75 * v.ppp, 0.6 * v.ppp, 0.1);
     s.disc(c, 1.8 * v.ppp, 0.6 * v.ppp, 0.04);
 }

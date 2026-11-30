@@ -62,8 +62,11 @@ const LOAD_S: f32 = 1.8;
 /// A touch shorter than this, that moved less than `TAP_PT`, is a throw.
 const TAP_S: f64 = 0.3;
 const TAP_PT: f64 = 14.0;
-/// Most marks kept waiting for the plate (a headless run draws seldom).
-const MOST_MARKS: usize = 2_500_000;
+/// Most marks kept waiting for the plate (a headless run draws seldom; on a phone the plate takes them
+/// every frame). The still scene is laid down once for many exposures, so this is seldom reached.
+const MOST_MARKS: usize = 200_000;
+/// Exposures of the still scene kept waiting before they are laid down together.
+const MOST_WAITING: usize = 64;
 
 pub const RULES: [&str; 3] = [
     "High notes outrun low",
@@ -84,6 +87,10 @@ pub struct SingingIce {
     snow: Snow,
     plate: Plate,
     marks: Vec<Mark>,
+    /// the exposures (time, weight) the still scene has not yet been laid down for, and the time of the
+    /// last one it was
+    waiting: Vec<(f64, f32)>,
+    waited: f64,
     exposures: u32,
     next_exposure: f64,
     last_exposure: f64,
@@ -140,13 +147,15 @@ impl SingingIce {
     /// One opening of the disc: everything lit is laid on the plate once more.
     fn expose(&mut self) {
         let w = if self.exposures % 5 == 4 { 1.6 } else { 1.0 };
-        let keep = self.marks.len() < MOST_MARKS;
         let mut scratch = Vec::new();
-        let marks = if keep { &mut self.marks } else { &mut scratch };
+        let marks = if self.marks.len() < MOST_MARKS {
+            &mut self.marks
+        } else {
+            &mut scratch
+        };
         let mut s = Shot { marks, w };
         let v = self.view;
-        self.lake.expose(&mut s, &v, self.t);
-        self.ridge.expose(&mut s, &v);
+        self.lake.needle(&mut s, &v, self.t);
         self.snow.expose(&mut s, &v);
         for c in &self.cracks {
             c.expose(&mut s, &v, self.last_exposure);
@@ -155,9 +164,38 @@ impl SingingIce {
             st.expose(&mut s, &v);
         }
         self.figure.expose(&mut s, &v);
+        self.waiting.push((self.t, w));
+        if self.waiting.len() >= MOST_WAITING {
+            self.lay_still();
+        }
         self.exposures += 1;
         self.last_exposure = self.t;
         self.ears.tick();
+    }
+
+    /// The still scene and the cracks' open stretches for the exposures waiting, laid down at once with
+    /// their summed weight (the plate adds light, so one mark of weight 3 is three exposures of it).
+    fn lay_still(&mut self) {
+        if self.waiting.is_empty() {
+            return;
+        }
+        let v = self.view;
+        let sum: f32 = self.waiting.iter().map(|e| e.1).sum();
+        let mut scratch = Vec::new();
+        let marks = if self.marks.len() < MOST_MARKS {
+            &mut self.marks
+        } else {
+            &mut scratch
+        };
+        let mut s = Shot { marks, w: sum };
+        self.lake.expose_still(&mut s, &v);
+        self.ridge.expose(&mut s, &v);
+        s.w = 1.0;
+        for c in &self.cracks {
+            c.expose_open(&mut s, &v, &self.waiting, self.waited);
+        }
+        self.waited = self.waiting.last().map(|e| e.0).unwrap_or(self.waited);
+        self.waiting.clear();
     }
 
     /// The plate as the reader finds it: the shutter already open for a few seconds on the still scene, so
@@ -171,8 +209,8 @@ impl SingingIce {
                 w,
             };
             let t = -EVERY_S * (PRIMED - k) as f64;
-            self.lake.expose(&mut s, &v, t);
-            self.ridge.expose(&mut s, &v);
+            self.lake.needle(&mut s, &v, t);
+            self.waiting.push((t, w));
             if self.opening == 0 {
                 // first sight only: Marey's walker already crossing the near ice, a stone already
                 // skipping in close, each laid down at every opening of the disc
@@ -224,6 +262,8 @@ impl SingingIce {
             if self.t - t0 >= SLIDE_S {
                 self.slide = None;
                 self.marks.clear();
+                self.waiting.clear();
+                self.waited = self.t;
                 self.plate.fresh = true;
                 self.exposures = 0;
                 self.plate_no += 1;
@@ -374,6 +414,8 @@ impl Toy for SingingIce {
             snow: Snow::new(seed ^ 0x5e0),
             plate: Plate::new(&ctx.gpu, [ctx.width, ctx.height]),
             marks: Vec::new(),
+            waiting: Vec::with_capacity(MOST_WAITING + 1),
+            waited: f64::NEG_INFINITY,
             exposures: 0,
             next_exposure: 0.0,
             last_exposure: 0.0,
@@ -402,6 +444,7 @@ impl Toy for SingingIce {
         self.view = SingingIce::make_view(ctx);
         self.plate.resize(&ctx.gpu, [ctx.width, ctx.height]);
         self.marks.clear();
+        self.waiting.clear();
         self.plate.fresh = true;
         self.prime();
     }
@@ -480,6 +523,7 @@ impl Toy for SingingIce {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
+        self.lay_still();
         self.plate.resize(&ctx.gpu, [ctx.width, ctx.height]);
         let slide = self
             .slide

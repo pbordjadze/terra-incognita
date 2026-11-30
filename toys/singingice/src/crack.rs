@@ -128,11 +128,40 @@ impl Crack {
         self.tips.extend(born);
     }
 
-    /// This exposure: every stretch opened so far, faint, and what opened since the last exposure (at
-    /// `last`) bright.
+    /// This exposure: what opened since the last exposure (at `last`), bright.
     pub fn expose(&self, s: &mut Shot, v: &View, last: f64) {
+        self.draw(s, v, |when| if when > last { 0.85 } else { 0.0 }, true);
+    }
+
+    /// The stretches already open, faint, for the exposures waiting (`since`: each exposure's time and
+    /// weight, oldest first, `prev` the one before the first): a stretch is in every exposure after the
+    /// one that saw it open, so it is laid down once with those exposures' summed weight.
+    pub fn expose_open(&self, s: &mut Shot, v: &View, since: &[(f64, f32)], prev: f64) {
+        self.draw(
+            s,
+            v,
+            |when| {
+                let mut w = 0.0;
+                let mut before = prev;
+                for &(t, wt) in since {
+                    if when <= before {
+                        w += wt;
+                    }
+                    before = t;
+                }
+                0.07 * w
+            },
+            false,
+        );
+    }
+
+    fn draw(&self, s: &mut Shot, v: &View, lum_of: impl Fn(f64) -> f32, fresh_only: bool) {
         for (k, tip) in self.tips.iter().enumerate() {
             for i in 1..tip.pts.len() {
+                let base = lum_of(tip.when[i]);
+                if base <= 0.0 {
+                    continue;
+                }
                 let (p, q) = (tip.pts[i - 1], tip.pts[i]);
                 let (Some((a, za)), Some((b, _))) =
                     (v.project_in(p[0], p[1], 0.0), v.project_in(q[0], q[1], 0.0))
@@ -142,10 +171,9 @@ impl Crack {
                 if !s.on_screen(a, v, 20.0) && !s.on_screen(b, v, 20.0) {
                     continue;
                 }
-                let fresh = tip.when[i] > last;
                 let near = (14.0 / za).clamp(0.3, 2.2);
                 let wob = 0.85 + 0.3 * h(k as u32 * 977 + i as u32);
-                let lum = if fresh { 0.85 } else { 0.07 } * wob;
+                let lum = base * wob;
                 s.line(a, b, 0.55 * v.ppp * near, 0.6 * v.ppp, lum);
                 // the break's face, down through the clear ice: lines half way and at the foot
                 {
@@ -156,7 +184,7 @@ impl Crack {
                         s.line(a2, b2, 0.4 * v.ppp * near, 0.9 * v.ppp, lum * k);
                     }
                 }
-                if fresh && i + 1 == tip.pts.len() && tip.left > 0.0 {
+                if fresh_only && i + 1 == tip.pts.len() && tip.left > 0.0 {
                     s.halo(b, 10.0 * v.ppp * near, 0.9);
                 }
             }
