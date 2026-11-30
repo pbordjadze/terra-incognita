@@ -53,6 +53,16 @@ struct Strings {
 }
 
 impl Strings {
+    /// How loud it is now (a silent one -1, so it goes first).
+    fn level(&self) -> f32 {
+        if !self.live {
+            -1.0
+        } else if self.t < self.len {
+            self.amp
+        } else {
+            self.amp * (-(self.t - self.len) / 0.5).exp()
+        }
+    }
     fn start(&mut self, hz: f32, amp: f32, len: f32) {
         self.hz = hz;
         self.amp = amp;
@@ -105,8 +115,7 @@ pub struct Surf {
     period: f32,
     phase: f32,
     chord: [f32; 4],
-    tune: [Strings; 6],
-    next_voice: usize,
+    tune: [Strings; 12],
     at: usize,
     crashes: [Crash; 4],
     next_crash: usize,
@@ -145,8 +154,7 @@ impl Surf {
             period: 0.0,
             phase: 0.0,
             chord: [0.0; 4],
-            tune: [Strings::default(); 6],
-            next_voice: 0,
+            tune: [Strings::default(); 12],
             at: 0,
             crashes: [Crash::default(); 4],
             next_crash: 0,
@@ -157,8 +165,11 @@ impl Surf {
     }
 
     fn note(&mut self, hz: f32, amp: f32, len: f32) {
-        self.tune[self.next_voice].start(hz, amp, len);
-        self.next_voice = (self.next_voice + 1) % self.tune.len();
+        // the quietest gives way, so a sounding note is never cut off
+        let k = (0..self.tune.len())
+            .min_by(|&a, &b| self.tune[a].level().total_cmp(&self.tune[b].level()))
+            .unwrap_or(0);
+        self.tune[k].start(hz, amp, len);
     }
 }
 
@@ -193,11 +204,17 @@ impl Synth for Surf {
             self.run_next = 0.0;
             self.run_step = 0;
         }
+        // the first look: the sea as it is, not slid into from nothing
+        if self.period == 0.0 && period > 0.0 {
+            self.period = period;
+            self.near = near;
+            self.phase = phase;
+        }
         let frames = out.len() / channels.max(1);
         for f in 0..frames {
             self.near += (near - self.near) * (dt / 0.5).min(1.0);
             self.period += (period - self.period) * (dt / 0.3).min(1.0);
-            // the phase runs on its own between looks, wrapped toward the sea's
+            // the phase follows the sea's the shortest way round the cycle
             let mut d = phase - self.phase;
             d -= d.round();
             self.phase = (self.phase + d * (dt / 0.2).min(1.0)).rem_euclid(1.0);
@@ -206,7 +223,8 @@ impl Synth for Surf {
             if self.period > 1.0 {
                 let f0 = 2f32.powf(OCTAVES_UP) / self.period;
                 let crest = (0.5 + 0.5 * (std::f32::consts::TAU * self.phase).cos()).powi(3);
-                let lvl = (0.25 + 0.75 * crest) * self.near * 0.05;
+                // (loud enough that its eight bits still hold a chord, not a buzz)
+                let lvl = (0.25 + 0.75 * crest) * self.near * 0.1;
                 for (ph, (r, w)) in self.chord.iter_mut().zip(CHORD) {
                     *ph = (*ph + f0 * r * dt).fract();
                     s += sine(*ph) * w * lvl;
