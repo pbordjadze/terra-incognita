@@ -211,7 +211,9 @@ impl Body {
         // the surface across the body: its mean height and tilt over the body's width (a berg rides the
         // swell, not the ripple under its middle)
         let x = self.pos[0];
-        let (lo, hi) = world.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+        let (lo, hi) = world
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
         let half = ((hi - lo) * 0.5).max(sea::DX);
         let (hl, hm, hr) = (sea.height(x - half), sea.height(x), sea.height(x + half));
         let eta = (hl + 2.0 * hm + hr) * 0.25;
@@ -380,7 +382,9 @@ pub fn hull(pts: &[[f32; 2]]) -> Vec<[f32; 2]> {
     if p.len() < 3 {
         return p;
     }
-    let turn = |o: [f32; 2], a: [f32; 2], b: [f32; 2]| cross([a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]]);
+    let turn = |o: [f32; 2], a: [f32; 2], b: [f32; 2]| {
+        cross([a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]])
+    };
     let mut h: Vec<[f32; 2]> = Vec::with_capacity(p.len() * 2);
     for &q in &p {
         while h.len() >= 2 && turn(h[h.len() - 2], h[h.len() - 1], q) <= 0.0 {
@@ -489,7 +493,8 @@ pub fn touch_pair(a: &mut Body, b: &mut Body) {
         let vt = rel[0] * t[0] + rel[1] * t[1];
         let rta = cross(ra, t);
         let rtb = cross(rb, t);
-        let jt = (-vt / (1.0 / ma + 1.0 / mb + rta * rta / ia + rtb * rtb / ib)).clamp(-MU_ICE * j, MU_ICE * j);
+        let jt = (-vt / (1.0 / ma + 1.0 / mb + rta * rta / ia + rtb * rtb / ib))
+            .clamp(-MU_ICE * j, MU_ICE * j);
         b.kick(p, [t[0] * jt, t[1] * jt]);
         a.kick(p, [-t[0] * jt, -t[1] * jt]);
         a.knock = a.knock.max(-vn);
@@ -544,27 +549,5 @@ mod tests {
         // wider than 0.75: rocks back upright
         let b = settle(540.0, 600.0, 0.05).abs();
         assert!(b < 0.2, "wide slab ended at {b}");
-    }
-}
-
-#[cfg(test)]
-mod probe {
-    use super::*;
-
-    #[test]
-    fn probe_roll() {
-        let mut sea = Sea::new();
-        let pts = vec![[0.0, 0.0], [230.0, 0.0], [230.0, 640.0], [0.0, 640.0]];
-        let mut b = Body::new(&pts, Kind::Slab, 1);
-        b.pos = [450.0, -289.0];
-        b.ang = 0.25;
-        let mut s = Vec::new();
-        for i in 0..(240 * 20) {
-            b.float(&mut sea, 1.0 / 240.0, &mut s, false);
-            sea.step(1.0 / 240.0);
-            if i % 240 == 0 {
-                println!("t{} ang{:.2} y{:.0} sub{:.3} w{:.3}", i / 240, b.ang, b.pos[1], b.sub / b.area, b.w);
-            }
-        }
     }
 }

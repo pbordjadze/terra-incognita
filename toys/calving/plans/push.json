@@ -1,0 +1,4 @@
+{ "_": "A finger on a berg pushes it: dragged sideways it tips and rocks back, or rolls if it was ready to; a tap on the water rings a pluck and a ripple.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 30, "strict_taps": true,
+  "events": [ { "t": 1.0, "drag": ["berg", [60, 600]], "for": 1.5 }, { "t": 5.0, "tap": "water" }, { "t": 6.5, "drag": ["berg", [330, 450]], "for": 1.2 } ],
+  "shots": [ { "t": 0.9, "name": "before" }, { "t": 2.6, "name": "pushed" }, { "t": 5.4, "name": "ripple" }, { "t": 8.0, "name": "pushed-again" } ],
+  "film": { "from": 0, "to": 12, "every": 0.1, "fingers": true }, "audio": true }

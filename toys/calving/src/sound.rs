@@ -168,7 +168,11 @@ impl Studio {
             target: [0.0; 3],
             rumble: [Svf::default(); 2],
             brown: 0.0,
-            combs: [(vec![0.0; 1021], 0), (vec![0.0; 787], 0), (vec![0.0; 1327], 0)],
+            combs: [
+                (vec![0.0; 1021], 0),
+                (vec![0.0; 787], 0),
+                (vec![0.0; 1327], 0),
+            ],
             valve_ph: 0.0,
             valve_env: 0.0,
             organ_ph: [0.0; 6],
@@ -189,7 +193,9 @@ impl Studio {
                 }
                 let n = ((rate / f.max(30.0)) as usize).clamp(8, 4000);
                 // the quill: a bright, short burst
-                let line = (0..n).map(|k| self.rng.f() * (1.0 - k as f32 / n as f32 * 0.5)).collect();
+                let line = (0..n)
+                    .map(|k| self.rng.f() * (1.0 - k as f32 / n as f32 * 0.5))
+                    .collect();
                 self.plucks.push(Pluck {
                     line,
                     i: 0,
@@ -257,7 +263,11 @@ impl Studio {
         self.glides.retain(|g| g.t < g.dur);
         for b in &mut self.bursts {
             let n = self.rng.f();
-            let (len, f0) = if b.kind == 0 { (0.9, 0.35) } else { (0.25, 0.08) };
+            let (len, f0) = if b.kind == 0 {
+                (0.9, 0.35)
+            } else {
+                (0.25, 0.08)
+            };
             let u = b.t / len;
             let env = (b.t / 0.004).min(1.0) * (-u * 5.0).exp();
             // a splash: noise swept down from bright to dull; a knock: a thud
@@ -317,7 +327,11 @@ impl Studio {
         for (k, ph) in self.organ_ph.iter_mut().enumerate() {
             let f = notes[k / 3] * bars[k % 3] * vib;
             *ph = (*ph + f * dt).fract();
-            let open = if k % 3 == 0 { 1.0 } else { sw * 0.6 / bars[k % 3] };
+            let open = if k % 3 == 0 {
+                1.0
+            } else {
+                sw * 0.6 / bars[k % 3]
+            };
             o += (*ph * tau).sin() * open;
         }
         s += o * 0.035 * (0.4 + sw);
@@ -360,7 +374,8 @@ impl Synth for Studio {
             let n = self.tape.len();
             self.tape[self.tape_i] = x;
             let t = self.t as f32;
-            let delay = rate_f * (0.008 + 0.0007 * (t * 0.55 * tau).sin() + 0.00012 * (t * 7.3 * tau).sin());
+            let delay = rate_f
+                * (0.008 + 0.0007 * (t * 0.55 * tau).sin() + 0.00012 * (t * 7.3 * tau).sin());
             let pos = self.tape_i as f32 - delay;
             let pos = pos.rem_euclid(n as f32);
             let i0 = pos as usize % n;
@@ -372,7 +387,11 @@ impl Synth for Studio {
             let y = y - self.hp;
             self.lp += (y - self.lp) * (2.0 * std::f32::consts::PI * 7000.0 * dt).min(1.0);
             let y = self.lp + self.rng.f() * 0.0035;
-            let y = if y.is_finite() { y.clamp(-1.0, 1.0) } else { 0.0 };
+            let y = if y.is_finite() {
+                y.clamp(-1.0, 1.0)
+            } else {
+                0.0
+            };
             for c in frame.iter_mut() {
                 *c = y;
             }

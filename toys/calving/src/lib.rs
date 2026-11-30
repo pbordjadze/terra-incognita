@@ -31,6 +31,8 @@ use toy_kit::{Ctx, Phase, PointerEvent, Toy};
 pub const PLACE: (f64, f64) = (-49.9, 69.17);
 /// The film's frames a second; the cut-outs move on every other one.
 const FPS: f64 = 24.0;
+/// The fjord's seed: the same opening every time.
+const SEED: u64 = 0x0ca1_f0e5;
 /// The sim's step (s).
 const STEP: f32 = 1.0 / 240.0;
 /// How much higher the wave is drawn than it is (it is about 1% of a rolling berg's height).
@@ -51,6 +53,10 @@ pub struct Calving {
     film: Layer,
     print: Print,
     drawn: Option<i64>,
+    /// The film frame the cut-outs were last placed at (on twos).
+    cut_at: Option<i64>,
+    /// The film frame the field was last sampled at.
+    sampled: Option<i64>,
     ears: Ears,
     spray: Vec<Spray>,
     floes: Vec<[f32; 3]>,
@@ -60,6 +66,8 @@ pub struct Calving {
     soft: bool,
     rng: u32,
     cells: Vec<[f32; 4]>,
+    /// the plate's projection as last drawn (for the anchors, which have no screen of their own)
+    view: View,
 }
 
 use print::Print;
@@ -70,10 +78,7 @@ impl Calving {
     }
 
     fn rand(&mut self) -> f32 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 17;
-        self.rng ^= self.rng << 5;
-        (self.rng >> 8) as f32 / 16_777_216.0
+        rnd(&mut self.rng)
     }
 
     fn world_of(&self, ctx: &Ctx, e: &PointerEvent) -> [f32; 2] {
@@ -87,14 +92,24 @@ impl Calving {
         for e in events {
             match e {
                 Event::Crack(_, k) => {
-                    self.ears.cue(0.0, Cue::Glide(2600.0, 2600.0 * (1.0 - 0.75 * k.min(1.0)), 0.18 + 0.4 * k, 0.6));
-                    self.ears.cue(0.0, Cue::Pluck(spinet_note(9 + (k * 4.0) as i32), 0.5));
+                    self.ears.cue(
+                        0.0,
+                        Cue::Glide(
+                            2600.0,
+                            2600.0 * (1.0 - 0.75 * k.min(1.0)),
+                            0.18 + 0.4 * k,
+                            0.6,
+                        ),
+                    );
+                    self.ears
+                        .cue(0.0, Cue::Pluck(spinet_note(9 + (k * 4.0) as i32), 0.5));
                 }
                 Event::Serac(x, size) => {
                     // a run down the spinet as it goes
                     for i in 0..6 {
                         let d = 12 - i * 2 - (size as i32 / 20);
-                        self.ears.cue(i as f32 * 0.07, Cue::Pluck(spinet_note(d), 0.45));
+                        self.ears
+                            .cue(i as f32 * 0.07, Cue::Pluck(spinet_note(d), 0.45));
                     }
                     for _ in 0..6 {
                         let r = self.rand();
@@ -110,7 +125,8 @@ impl Calving {
                     self.ears.cue(0.0, Cue::Glide(1400.0, 70.0, 2.4, 0.8));
                     self.ears.cue(0.0, Cue::Blow(if rolls { 0.9 } else { 0.5 }));
                     for i in 0..4 {
-                        self.ears.cue(0.1 * i as f32, Cue::Pluck(spinet_note(-i * 3), 0.6));
+                        self.ears
+                            .cue(0.1 * i as f32, Cue::Pluck(spinet_note(-i * 3), 0.6));
                     }
                     for _ in 0..14 {
                         let r = self.rand();
@@ -142,7 +158,8 @@ impl Calving {
                 }
                 Event::Drop(q) => {
                     let d = ((q[1] + 600.0) / 60.0) as i32;
-                    self.ears.cue(0.0, Cue::Pluck(spinet_note(d.clamp(-3, 16)), 0.7));
+                    self.ears
+                        .cue(0.0, Cue::Pluck(spinet_note(d.clamp(-3, 16)), 0.7));
                     self.ears.cue(0.0, Cue::Splash(0.25));
                 }
             }
@@ -162,6 +179,35 @@ impl Calving {
     }
 
     fn step_spray(&mut self, dt: f32) {
+        // white water where a rolling berg's sides cut the surface
+        let mut born: Vec<Spray> = Vec::new();
+        for b in &self.fjord.bodies {
+            let Some((xa, xb)) = b.sub_at else { continue };
+            let p = b.power.min(1.5);
+            if p < 0.01 {
+                continue;
+            }
+            for x in [xa, xb] {
+                let y = self.fjord.sea.height(x);
+                let vel = b.vel_at([x, y]);
+                let n = (p * 60.0 * dt).min(4.0);
+                let whole = n.floor() as usize + usize::from(rnd(&mut self.rng) < n.fract());
+                for _ in 0..whole {
+                    let r = rnd(&mut self.rng);
+                    let q = rnd(&mut self.rng) * 2.0 - 1.0;
+                    born.push(Spray {
+                        p: [x + q * 8.0, y],
+                        v: [
+                            vel[0] * 0.6 + q * 25.0,
+                            (vel[1].abs() * 0.5 + 30.0 + 60.0 * r) * (0.5 + p),
+                        ],
+                        r: 3.0 + 5.0 * r * (0.5 + p),
+                        life: 1.0 + r,
+                    });
+                }
+            }
+        }
+        self.spray.extend(born);
         let g = body::G * 0.25;
         for d in self.spray.iter_mut() {
             d.v[1] -= g * dt;
@@ -170,7 +216,8 @@ impl Calving {
             d.life -= dt;
         }
         let sea = &self.fjord.sea;
-        self.spray.retain(|d| d.life > 0.0 && (d.p[1] > sea.height(d.p[0]) - 2.0 || d.v[1] > 0.0));
+        self.spray
+            .retain(|d| d.life > 0.0 && (d.p[1] > sea.height(d.p[0]) - 2.0 || d.v[1] > 0.0));
         if self.spray.len() > 200 {
             let n = self.spray.len() - 200;
             self.spray.drain(0..n);
@@ -186,11 +233,40 @@ impl Calving {
         }
     }
 
-    fn engrave(&mut self, ctx: &mut Ctx, d: i64) {
-        let v = Calving::view(ctx);
-        let size = [ctx.width, ctx.height];
-        let pt = v.pt;
-        // the field: churn, plume, the surface's height and the bed, column by column
+    /// Places the cut-outs (the glacier, the bergs, the brash, the spray) for this film frame. Called from
+    /// `update` on every other film frame (on twos), so what is drawn depends on the sim alone, never on
+    /// how often the host draws.
+    fn cut(&mut self) {
+        let v = self.view;
+        self.ink.clear();
+        let sea = &self.fjord.sea;
+        let h = |x: f32| sea.height(x) * WAVE_DRAWN;
+        draw::glacier(&mut self.ink, &v, &self.fjord);
+        let mut order: Vec<usize> = (0..self.fjord.bodies.len()).collect();
+        // the bigger the berg, the further back it stands
+        order.sort_by(|a, b| {
+            self.fjord.bodies[*b]
+                .area
+                .partial_cmp(&self.fjord.bodies[*a].area)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        for i in order {
+            draw::body(&mut self.ink, &v, &self.fjord.bodies[i], h);
+        }
+        // the brash where no berg is
+        let spans: Vec<(f32, f32)> = self.fjord.bodies.iter().filter_map(|b| b.sub_at).collect();
+        let free: Vec<[f32; 3]> = self
+            .floes
+            .iter()
+            .filter(|f| !spans.iter().any(|(a, b)| f[0] > a - 6.0 && f[0] < b + 6.0))
+            .copied()
+            .collect();
+        draw::brash(&mut self.ink, &v, &free, h);
+        draw::spray(&mut self.ink, &v, &self.spray);
+    }
+
+    /// The field for this film frame: churn, plume, the surface's height and the bed, column by column.
+    fn sample(&mut self) {
         let sill = self.fjord.on[3];
         for c in 0..sea::MW {
             let x = sea::MX0 + (c as f32 + 0.5) * sea::MCELL;
@@ -201,56 +277,61 @@ impl Calving {
                 self.cells[i] = [self.fjord.sea.murk[i], self.fjord.sea.plume[i], h, b];
             }
         }
+    }
+
+    fn engrave(&mut self, ctx: &mut Ctx, d: i64) {
+        let v = Calving::view(ctx);
+        let size = [ctx.width, ctx.height];
+        let pt = v.pt;
         self.plate.upload(&ctx.gpu, &self.cells);
+        let soft = self.soft;
         let weave = |k: u32| -> [f32; 2] {
-            if self.soft {
+            if soft {
                 return [0.0, 0.0];
             }
             let a = hash((d as u32).wrapping_mul(2_654_435_761) ^ k);
             let b = hash((d as u32).wrapping_mul(40_503) ^ (k * 7 + 1));
-            [(a - 0.5) * 0.9 * pt / 3.0 * 2.0, (b - 0.5) * 1.2 * pt / 3.0 * 2.0]
+            [
+                (a - 0.5) * 0.9 * pt / 3.0 * 2.0,
+                (b - 0.5) * 1.2 * pt / 3.0 * 2.0,
+            ]
         };
         let pw = weave(1);
         let p = toy_kit::backdrop::BackdropParams {
-            time: self.t as f32,
+            time: d as f32 / FPS as f32,
             scale: v.s,
             center: [v.x0 + v.w * 0.5 / v.s, (v.h * 0.5 - v.wl) / v.s],
-            p: [v.wl, d as f32, v.horizon(), pt, pw[0], pw[1], WAVE_DRAWN, self.t as f32],
+            p: [
+                v.wl,
+                d as f32,
+                v.horizon(),
+                pt,
+                pw[0],
+                pw[1],
+                WAVE_DRAWN,
+                d as f32 / FPS as f32,
+            ],
         };
-        // the cut-outs are moved on every other frame (on twos), the water and the sky run on every frame
-        if d % 2 == 0 || self.soft || self.ink.verts.is_empty() {
-            self.ink.clear();
-            let sea = &self.fjord.sea;
-            let h = |x: f32| sea.height(x) * WAVE_DRAWN;
-            draw::glacier(&mut self.ink, &v, &self.fjord);
-            let mut order: Vec<usize> = (0..self.fjord.bodies.len()).collect();
-            // the bigger the berg, the further back it stands
-            order.sort_by(|a, b| {
-                self.fjord.bodies[*b]
-                    .area
-                    .partial_cmp(&self.fjord.bodies[*a].area)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
-            for i in order {
-                draw::body(&mut self.ink, &v, &self.fjord.bodies[i], h);
-            }
-            // the brash where no berg is
-            let spans: Vec<(f32, f32)> = self.fjord.bodies.iter().filter_map(|b| b.sub_at).collect();
-            let free: Vec<[f32; 3]> = self
-                .floes
-                .iter()
-                .filter(|f| !spans.iter().any(|(a, b)| f[0] > a - 6.0 && f[0] < b + 6.0))
-                .copied()
-                .collect();
-            draw::brash(&mut self.ink, &v, &free, h);
-            draw::spray(&mut self.ink, &v, &self.spray);
+        // the cut-outs were placed by `update` (on twos); a fresh film after a resize places them now
+        if self.ink.verts.is_empty() {
+            self.cut();
         }
         let iw = weave(2);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.plate.render(&ctx.gpu, &mut enc, &self.film.view, size, &p, true);
-        self.ink.render(&ctx.gpu, &mut enc, &self.film.view, size, iw);
+        self.plate
+            .render(&ctx.gpu, &mut enc, &self.film.view, size, &p, true);
+        self.ink
+            .render(&ctx.gpu, &mut enc, &self.film.view, size, iw);
         ctx.gpu.queue.submit([enc.finish()]);
     }
+}
+
+/// 0..1 from a xorshift state.
+fn rnd(r: &mut u32) -> f32 {
+    *r ^= *r << 13;
+    *r ^= *r >> 17;
+    *r ^= *r << 5;
+    (*r >> 8) as f32 / 16_777_216.0
 }
 
 fn hash(x: u32) -> f32 {
@@ -263,10 +344,7 @@ fn hash(x: u32) -> f32 {
 
 impl Toy for Calving {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let seed = std::env::var("CALVING_SEED")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(0xca1f_0e5u64);
+        let seed = SEED;
         let plate = Field::new(
             &ctx.gpu,
             "calving plate",
@@ -298,6 +376,8 @@ impl Toy for Calving {
             film,
             print,
             drawn: None,
+            cut_at: None,
+            sampled: None,
             ears: Ears::default(),
             spray: Vec::new(),
             floes,
@@ -307,10 +387,13 @@ impl Toy for Calving {
             soft: ctx.reduce_motion,
             rng: 0x1234_5679,
             cells: vec![[0.0; 4]; sea::MW * sea::MH],
+            view: Calving::view(ctx),
         };
         // the plume already rising
         for _ in 0..240 {
-            toy.fjord.sea.murk_step(STEP * 4.0, true, fjord::bed(toy.fjord.glacier.front, true));
+            toy.fjord
+                .sea
+                .murk_step(STEP * 4.0, true, fjord::bed(toy.fjord.glacier.front, true));
         }
         Ok(toy)
     }
@@ -347,11 +430,25 @@ impl Toy for Calving {
                         local,
                         at: q,
                     });
-                    self.ears.cue(0.0, Cue::Pluck(spinet_note((12.0 - size / 40.0) as i32), 0.7));
+                    self.ears.cue(
+                        0.0,
+                        Cue::Pluck(spinet_note((12.0 - size / 40.0) as i32), 0.7),
+                    );
                     self.ears.cue(0.0, Cue::Knock(0.5));
                     ctx.haptic();
                 } else if self.fjord.in_glacier(q) {
                     self.fjord.hasten(q);
+                    // the blow knocks chips off the ice where the finger struck, at once
+                    for _ in 0..7 {
+                        let r = self.rand();
+                        let s = self.rand() * 2.0 - 1.0;
+                        self.spray.push(Spray {
+                            p: [q[0] + s * 8.0, q[1]],
+                            v: [s * 22.0 - 10.0, 18.0 + 22.0 * r],
+                            r: 2.5 + 2.5 * r,
+                            life: 1.0,
+                        });
+                    }
                     ctx.haptic();
                 } else if q[1] < self.fjord.sea.height(q[0]) + 30.0 {
                     self.fjord.sea.drop(q[0], 3.0);
@@ -388,7 +485,8 @@ impl Toy for Calving {
         }
     }
 
-    fn update(&mut self, _ctx: &mut Ctx, _t: f64, dt: f64) {
+    fn update(&mut self, ctx: &mut Ctx, _t: f64, dt: f64) {
+        self.view = Calving::view(ctx);
         let dt = dt.clamp(0.0, 0.1) as f32;
         self.t += dt as f64;
         self.acc += dt;
@@ -416,17 +514,20 @@ impl Toy for Calving {
             self.fjord.step(STEP);
         }
         self.step_spray(dt);
-        if std::env::var_os("CALVING_DEBUG").is_some() && (self.t * 4.0).fract() < dt as f64 * 4.0 {
-            let hmax = self.fjord.sea.h.iter().fold(0.0f32, |m, h| m.max(h.abs()));
-            let mut line = format!("t {:.2} front {:.0} hmax {:.1}", self.t, self.fjord.glacier.front, hmax);
-            for b in &self.fjord.bodies {
-                line += &format!(" | {:?} x{:.0} y{:.0} v{:.0},{:.0} turned{:.2} A{:.0} sub{:.2}", b.kind, b.pos[0], b.pos[1], b.vel[0], b.vel[1], b.ang - b.start_ang, b.area, b.sub / b.area);
-            }
-            println!("{line}");
+        // the cut-outs move on twos: placed at each even film frame (each frame, under reduce motion)
+        let d = (self.t * FPS).floor() as i64;
+        if self.sampled != Some(d) {
+            self.sampled = Some(d);
+            self.sample();
+        }
+        let k = if self.soft { d } else { d - d.rem_euclid(2) };
+        if self.cut_at != Some(k) {
+            self.cut_at = Some(k);
+            self.cut();
         }
         self.hear();
         if !self.fjord.sane() {
-            self.fjord = Fjord::new(0xca1f_0e5);
+            self.fjord = Fjord::new(SEED);
         }
     }
 
@@ -446,9 +547,22 @@ impl Toy for Calving {
             let a = hash(d as u32 ^ 0xabc);
             let b = hash(d as u32 ^ 0x123);
             let c = hash(d as u32 ^ 0x777);
-            ((a - 0.5) * 0.8 * pt / 3.0, (b - 0.5) * 1.4 * pt / 3.0, 0.975 + 0.04 * c)
+            (
+                (a - 0.5) * 0.8 * pt / 3.0,
+                (b - 0.5) * 1.4 * pt / 3.0,
+                0.975 + 0.04 * c,
+            )
         };
-        let u = [ctx.width as f32, ctx.height as f32, wx, wy, d as f32, flick, pt, 1.0];
+        let u = [
+            ctx.width as f32,
+            ctx.height as f32,
+            wx,
+            wy,
+            d as f32,
+            flick,
+            pt,
+            1.0,
+        ];
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.print.render(&ctx.gpu, &mut enc, out, u);
         ctx.gpu.queue.submit([enc.finish()]);
@@ -467,15 +581,44 @@ impl Toy for Calving {
         self.fjord.calve();
     }
 
+    /// Places a plan can name: the glacier's face under water, its outermost serac, the biggest berg, open
+    /// water.
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
-        Vec::new()
+        let v = &self.view;
+        let pt = |w: [f32; 2]| {
+            let p = v.px(w);
+            [(p[0] / v.pt) as f64, (p[1] / v.pt) as f64]
+        };
+        let g = &self.fjord.glacier;
+        let mut out = vec![("front".to_string(), pt([g.front + 60.0, -260.0]))];
+        if let Some(&s) = g.seracs.first() {
+            out.push((
+                "serac".to_string(),
+                pt([(g.cliff + s) * 0.5, fjord::FREEBOARD * 0.6]),
+            ));
+        }
+        if let Some(b) = self
+            .fjord
+            .bodies
+            .iter()
+            .filter(|b| b.pos[0] > v.x0 + 40.0 && b.pos[0] < g.front - 20.0)
+            .max_by(|a, b| {
+                a.area
+                    .partial_cmp(&b.area)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+        {
+            out.push(("berg".to_string(), pt([b.pos[0], b.pos[1].min(-40.0)])));
+        }
+        out.push(("water".to_string(), pt([v.x0 + 60.0, -60.0])));
+        out
     }
 
     fn demo(&self, ctx: &Ctx) -> Option<toy_kit::info::Demo> {
         let v = Calving::view(ctx);
         let k = ctx.ppp as f32;
         let g = &self.fjord.glacier;
-        let p = v.px([g.cliff + 60.0, fjord::FREEBOARD * 0.3 - 120.0]);
+        let p = v.px([g.front + 60.0, -260.0]);
         let at = [(p[0] / k) as f64, (p[1] / k) as f64];
         Some(toy_kit::info::Demo::new(
             "A glacier calving in Greenland. Tap the front.",

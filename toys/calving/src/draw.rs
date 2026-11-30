@@ -109,36 +109,8 @@ fn outline(ink: &mut Ink, v: &View, world: &[[f32; 2]], heavy: f32) {
 pub fn glacier(ink: &mut Ink, v: &View, f: &Fjord) {
     let g = &f.glacier;
     let right = v.right() + 40.0;
-    let mut world: Vec<[f32; 2]> = Vec::new();
-    // the top, from the cliff inland, notched at the seracs
+    let world = glacier_shape(f, right);
     let top = f.surface(g.cliff);
-    world.push([g.cliff, top]);
-    for (i, &s) in g.seracs.iter().enumerate() {
-        let dent = if i == 0 { 4.0 + 14.0 * g.serac_crack } else { 5.0 };
-        world.push([s - 3.0, f.surface(s)]);
-        world.push([s, f.surface(s) - dent]);
-        world.push([s + 3.0, f.surface(s)]);
-    }
-    world.push([right, f.surface(right)]);
-    let bed_r = fjord::bed(right, true);
-    world.push([right, bed_r]);
-    // along the bed back to the face
-    let mut x = right;
-    while x > g.front + 20.0 {
-        x -= 25.0;
-        world.push([x.max(g.front + 20.0), fjord::bed(x.max(g.front + 20.0), true)]);
-    }
-    // up the face: the hollow at the bed, the face, the foot, the notch, the cliff
-    let b = fjord::bed(g.front, true);
-    let steps = 10;
-    for k in 0..=steps {
-        let y = b + 2.0 + (k as f32 / steps as f32) * 150.0;
-        world.push([f.face(y), y]);
-    }
-    for y in [-60.0f32, -14.0, -6.0, 0.0, 2.0, 8.0, 14.0] {
-        world.push([f.face(y), y]);
-    }
-    world.push([g.cliff, top - 1.0]);
     let px: Vec<[f32; 2]> = world.iter().map(|p| v.px(*p)).collect();
     ink.fill(&px, PAPER);
     let gap = 1.5 * v.pt;
@@ -147,7 +119,11 @@ pub fn glacier(ink: &mut Ink, v: &View, f: &Fjord) {
     rolled(ink, v, &px, std::f32::consts::FRAC_PI_2, gap, -slide, |m| {
         let bed = fjord::bed(m[0], true);
         let above = m[1] > 0.0;
-        let mut t = if above { 0.1 } else { 0.3 + 0.2 * (-m[1] / 700.0) };
+        let mut t = if above {
+            0.1
+        } else {
+            0.3 + 0.2 * (-m[1] / 700.0)
+        };
         // the blue bands: old layers in the ice, bent by the flow, riding with it
         let xg = m[0] + g.travel;
         let band = ((m[1] * 0.045 + (xg * 0.004).sin() * 2.0).sin()).max(0.0);
@@ -162,7 +138,84 @@ pub fn glacier(ink: &mut Ink, v: &View, f: &Fjord) {
         }
         t
     });
+    glacier_layers(ink, v, f, right);
     outline(ink, v, &world, 2.0);
+    glacier_marks(ink, v, f, right, top);
+}
+
+/// The glacier's section in the world: the top notched at the seracs, the bed, the face with its hollow and notch.
+fn glacier_shape(f: &Fjord, right: f32) -> Vec<[f32; 2]> {
+    let g = &f.glacier;
+    let mut world: Vec<[f32; 2]> = Vec::new();
+    let top = f.surface(g.cliff);
+    // the top, from the cliff inland, notched at the seracs
+    world.push([g.cliff, top]);
+    for (i, &s) in g.seracs.iter().enumerate() {
+        // the seracs stand apart: a V between each, the outermost's opening as its crack runs
+        let dent = if i == 0 {
+            12.0 + 26.0 * g.serac_crack.min(1.0)
+        } else {
+            14.0 + 8.0 * ((s * 0.37).sin() * 0.5 + 0.5)
+        };
+        let jag = 3.0 * (s * 1.7).sin();
+        world.push([s - 5.0, f.surface(s) + jag]);
+        world.push([s, f.surface(s) - dent]);
+        world.push([s + 5.0, f.surface(s) - jag]);
+    }
+    world.push([right, f.surface(right)]);
+    let bed_r = fjord::bed(right, true);
+    world.push([right, bed_r]);
+    // along the bed back to the face
+    let mut x = right;
+    while x > g.front + 20.0 {
+        x -= 25.0;
+        world.push([
+            x.max(g.front + 20.0),
+            fjord::bed(x.max(g.front + 20.0), true),
+        ]);
+    }
+    // up the face: the hollow at the bed, the face, the foot, the notch, the cliff
+    let b = fjord::bed(g.front, true);
+    let steps = 10;
+    for k in 0..=steps {
+        let y = b + 2.0 + (k as f32 / steps as f32) * 150.0;
+        world.push([f.face(y), y]);
+    }
+    for y in [-60.0f32, -14.0, -6.0, 0.0, 2.0, 8.0, 14.0] {
+        world.push([f.face(y), y]);
+    }
+    world.push([g.cliff, top - 1.0]);
+    world
+}
+
+/// The ice's old layers, bent by the flow and riding with it: fine broken lines from the face inland.
+fn glacier_layers(ink: &mut Ink, v: &View, f: &Fjord, right: f32) {
+    let g = &f.glacier;
+    for k in 1..9 {
+        let fr = k as f32 / 9.0;
+        let mut prev: Option<[f32; 2]> = None;
+        let mut x = g.front + 2.0;
+        while x < right {
+            let xg = x + g.travel;
+            let y = f.surface(x) * (1.0 - fr)
+                + fjord::bed(x, true) * fr
+                + 9.0 * ((xg / 130.0) + fr * 7.0).sin()
+                - 30.0 * fr * (-(x - g.front) / 120.0).exp();
+            let inside = x > f.face(y) + 2.0;
+            let p = v.px([x, y]);
+            let gap = ((xg * 0.05 + k as f32 * 3.7).sin() * 43758.5).fract().abs() < 0.18;
+            if let (Some(a), true, false) = (prev, inside, gap) {
+                ink.line(a, p, 0.7 * v.pt, INK);
+            }
+            prev = Some(p);
+            x += 8.0;
+        }
+    }
+}
+
+/// The crevasses, the outermost serac's crack and the cliff's fluting.
+fn glacier_marks(ink: &mut Ink, v: &View, f: &Fjord, right: f32, top: f32) {
+    let g = &f.glacier;
     // crevasses: uncut black wedges
     for c in &g.crevs {
         if c.x > right || c.depth < 4.0 {
@@ -218,13 +271,20 @@ pub fn body(ink: &mut Ink, v: &View, b: &Body, sea_h: impl Fn(f32) -> f32) {
     let size = (hi[0] - lo[0]).max(hi[1] - lo[1]).max(1.0);
     // the wet edges (lately under water and now above it): the dark of clear, wet ice
     let m = world.len();
-    let wet: Vec<(usize, f32)> = (0..m).filter(|&k| b.wet[k] > 0.05).map(|k| (k, b.wet[k])).collect();
+    let wet: Vec<(usize, f32)> = (0..m)
+        .filter(|&k| b.wet[k] > 0.05)
+        .map(|k| (k, b.wet[k]))
+        .collect();
     let small = b.kind != Kind::Slab;
     rolled(ink, v, &px, ang, gap, phase, |q| {
         let under = q[1] < sea_h(q[0]);
         let r = [q[0] - b.pos[0], q[1] - b.pos[1]];
         let away = -(r[0] * SUN[0] + r[1] * SUN[1]) / (size * 0.5);
-        let mut t = if under { 0.26 + 0.3 * away.clamp(0.0, 1.0) } else { 0.03 + 0.4 * away.clamp(0.0, 1.0).powi(2) };
+        let mut t = if under {
+            0.26 + 0.3 * away.clamp(0.0, 1.0)
+        } else {
+            0.03 + 0.4 * away.clamp(0.0, 1.0).powi(2)
+        };
         if !under {
             for &(k, w) in &wet {
                 let a = world[k];
@@ -240,6 +300,21 @@ pub fn body(ink: &mut Ink, v: &View, b: &Body, sea_h: impl Fn(f32) -> f32) {
         }
         t
     });
+    // its layers, as they lay in the glacier: they turn with it, so a rolled slab shows them standing up
+    if !small {
+        let lang = -b.ang;
+        let ln = [-(lang.sin()), lang.cos()];
+        let lphase = c[0] * ln[0] + c[1] * ln[1] + b.id as f32 * 7.0;
+        let lgap = 48.0 * v.s;
+        let mut k = 0u32;
+        hatch(&px, lang, lgap, lphase, 8.0 * v.pt, |a, e| {
+            k = k.wrapping_add(1);
+            let skip = ((k as f32 * 12.9898).sin() * 43758.5).fract().abs() < 0.2;
+            if !skip {
+                ink.line(a, e, 0.7 * v.pt, INK);
+            }
+        });
+    }
     outline(ink, v, &world, if small { 1.4 } else { 2.0 });
     // the sea's line across what is under it
     let (x0, x1) = (lo[0], hi[0]);
@@ -260,8 +335,9 @@ pub fn body(ink: &mut Ink, v: &View, b: &Body, sea_h: impl Fn(f32) -> f32) {
 
 fn seg_dist(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     let ab = [b[0] - a[0], b[1] - a[1]];
-    let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / (ab[0] * ab[0] + ab[1] * ab[1]).max(1e-6))
-        .clamp(0.0, 1.0);
+    let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1])
+        / (ab[0] * ab[0] + ab[1] * ab[1]).max(1e-6))
+    .clamp(0.0, 1.0);
     let d = [p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t];
     (d[0] * d[0] + d[1] * d[1]).sqrt()
 }

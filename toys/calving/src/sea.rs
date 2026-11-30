@@ -156,8 +156,9 @@ impl Sea {
             for c in 1..MW - 1 {
                 let i = r * MW + c;
                 let m = self.murk[i];
-                let avg = (self.murk[i - 1] + self.murk[i + 1] + self.murk[i - MW] + self.murk[i + MW])
-                    * 0.25;
+                let avg =
+                    (self.murk[i - 1] + self.murk[i + 1] + self.murk[i - MW] + self.murk[i + MW])
+                        * 0.25;
                 next[i] = (m + (avg - m) * (2.4 * dt).min(1.0)) * decay;
             }
         }
@@ -198,8 +199,14 @@ impl Sea {
         let r0 = depth / MZ;
         let rc = radius / MCELL;
         let rr = radius / MZ;
-        let (cl, ch) = ((c0 - rc).floor().max(0.0) as usize, ((c0 + rc).ceil().max(0.0) as usize).min(MW - 1));
-        let (rl, rh) = ((r0 - rr).floor().max(0.0) as usize, ((r0 + rr).ceil().max(0.0) as usize).min(MH - 1));
+        let (cl, ch) = (
+            (c0 - rc).floor().max(0.0) as usize,
+            ((c0 + rc).ceil().max(0.0) as usize).min(MW - 1),
+        );
+        let (rl, rh) = (
+            (r0 - rr).floor().max(0.0) as usize,
+            ((r0 + rr).ceil().max(0.0) as usize).min(MH - 1),
+        );
         for r in rl..=rh {
             for c in cl..=ch {
                 let dx = (c as f32 + 0.5 - c0) / rc.max(0.5);

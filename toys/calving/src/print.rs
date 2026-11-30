@@ -119,7 +119,13 @@ impl Print {
     }
 
     /// Projects the frame onto `out`: `u` is size (2), weave (2), frame, flicker, px a point, grain (0..1).
-    pub fn render(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, out: &wgpu::TextureView, u: [f32; 8]) {
+    pub fn render(
+        &self,
+        gpu: &Gpu,
+        enc: &mut wgpu::CommandEncoder,
+        out: &wgpu::TextureView,
+        u: [f32; 8],
+    ) {
         let Some(bind) = self.bind.as_ref() else {
             return;
         };

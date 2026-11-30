@@ -222,7 +222,14 @@ impl Fjord {
         let x1 = self.glacier.front - 150.0;
         let x0 = x1 - 230.0;
         let y0 = FREEBOARD - h;
-        let slab = slab_outline(x0, x1, y0, FREEBOARD, &[x0 + 60.0, x0 + 130.0, x0 + 185.0], 0.0);
+        let slab = slab_outline(
+            x0,
+            x1,
+            y0,
+            FREEBOARD,
+            &[x0 + 60.0, x0 + 130.0, x0 + 185.0],
+            0.0,
+        );
         let mut b = Body::new(&slab, Kind::Slab, self.id());
         b.ang = 0.22;
         b.w = 0.1;
@@ -230,9 +237,6 @@ impl Fjord {
         b.start_ang = 0.0;
         b.pos[1] -= 4.0;
         self.bodies.push(b);
-        if std::env::var_os("CALVING_ALONE").is_some() {
-            return;
-        }
         // one aground on the sill: deeper than the sill is
         let aground = rect(-160.0, -296.0, 100.0, 34.0);
         let mut a = Body::new(&aground, Kind::Slab, self.id());
@@ -265,7 +269,12 @@ impl Fjord {
     }
 
     fn new_seracs(&mut self) {
-        let g_end = self.glacier.crevs.first().map(|c| c.x).unwrap_or(self.glacier.cliff + 300.0);
+        let g_end = self
+            .glacier
+            .crevs
+            .first()
+            .map(|c| c.x)
+            .unwrap_or(self.glacier.cliff + 300.0);
         let mut s = Vec::new();
         let mut x = self.glacier.cliff;
         loop {
@@ -296,7 +305,8 @@ impl Fjord {
             b.float(&mut self.sea, dt, &mut self.scratch, upright);
             if was_dry && b.sub > 1.0 && vy < -5.0 {
                 let x = b.pos[0];
-                self.events.push(Event::Splash(x, (-vy * b.area.sqrt()) / 400.0));
+                self.events
+                    .push(Event::Splash(x, (-vy * b.area.sqrt()) / 400.0));
                 self.sea.stir(x, 20.0, 0.6, b.area.sqrt());
             }
             // the current down the fjord, felt by what is in the water
@@ -305,13 +315,22 @@ impl Fjord {
             b.vel[0] += (drift - b.vel[0]) * k * dt;
             let g = b.touch_ground(|x| bed(x, sill), |y| self.face(y));
             grind = grind.max(g);
-            b.aground = if b.touched { 0.6 } else { (b.aground - dt).max(0.0) };
+            b.aground = if b.touched {
+                0.6
+            } else {
+                (b.aground - dt).max(0.0)
+            };
             roll = roll.max(b.power);
             // a roll churns the water round it
             if b.power > 0.02 {
                 let (lo, hi) = b.extent();
                 let d = (-lo[1]).max(0.0) * 0.6;
-                self.sea.stir(b.pos[0], d, b.power.min(2.0) * dt * 0.7, (hi[0] - lo[0]) * 0.5);
+                self.sea.stir(
+                    b.pos[0],
+                    d,
+                    b.power.min(2.0) * dt * 0.7,
+                    (hi[0] - lo[0]) * 0.5,
+                );
             }
         }
         for i in 0..bodies.len() {
@@ -373,7 +392,12 @@ impl Fjord {
             self.drop_serac();
         }
         let h_front = FREEBOARD - bed(self.glacier.front, true);
-        if self.glacier.crevs.first().is_some_and(|c| c.depth >= h_front - 2.0) {
+        if self
+            .glacier
+            .crevs
+            .first()
+            .is_some_and(|c| c.depth >= h_front - 2.0)
+        {
             self.calve();
         }
         while self.glacier.next_crev < self.glacier.front + 1600.0 {
@@ -444,10 +468,19 @@ impl Fjord {
             .bodies
             .iter()
             .enumerate()
-            .max_by(|a, b| a.1.age.partial_cmp(&b.1.age).unwrap_or(std::cmp::Ordering::Equal))
+            .max_by(|a, b| {
+                a.1.age
+                    .partial_cmp(&b.1.age)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
             .map(|(i, _)| i);
         for (i, b) in self.bodies.iter_mut().enumerate() {
-            let rate = MELT * if crowd && Some(i) == oldest { 30.0 } else { 1.0 };
+            let rate = MELT
+                * if crowd && Some(i) == oldest {
+                    30.0
+                } else {
+                    1.0
+                };
             let (s, c) = b.ang.sin_cos();
             let mut changed = false;
             for p in b.pts.iter_mut() {
@@ -487,13 +520,17 @@ impl Fjord {
         let g = &self.glacier;
         let first = g.crevs.first().map(|c| c.x).unwrap_or(1e9);
         let near_top = q[1] > FREEBOARD * 0.15 && q[0] < first;
-        if near_top && !g.seracs.is_empty() && q[0] < g.seracs.last().copied().unwrap_or(g.cliff) + 30.0 {
+        if near_top
+            && !g.seracs.is_empty()
+            && q[0] < g.seracs.last().copied().unwrap_or(g.cliff) + 30.0
+        {
             if self.glacier.serac_crack > 0.45 {
                 self.drop_serac();
             } else {
                 self.glacier.serac_crack += 0.5;
                 let x = self.glacier.cliff;
-                self.events.push(Event::Crack([x, FREEBOARD * 0.5], self.glacier.serac_crack));
+                self.events
+                    .push(Event::Crack([x, FREEBOARD * 0.5], self.glacier.serac_crack));
             }
             return true;
         }
@@ -521,7 +558,9 @@ impl Fjord {
 
     /// Whether (x, y) is in the glacier.
     pub fn in_glacier(&self, q: [f32; 2]) -> bool {
-        q[1] < self.surface(q[0]) && q[1] > bed(q[0], true) && q[0] > self.face(q[1].min(self.surface(q[0]) - 1.0)) - 6.0
+        q[1] < self.surface(q[0])
+            && q[1] > bed(q[0], true)
+            && q[0] > self.face(q[1].min(self.surface(q[0]) - 1.0)) - 6.0
     }
 
     /// The chaos check's invariant: everything finite and in bounds.
