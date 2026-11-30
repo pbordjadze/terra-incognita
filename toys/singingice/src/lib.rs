@@ -567,6 +567,20 @@ impl Toy for SingingIce {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look("[Bird in Flight]", "Étienne-Jules Marey, Paris, 1886", "A slotted disc turning before the lens laid many exposures on one glass plate, so a moving bird became a fan of birds on black.")
+                .see("See the plate at the Met", "https://www.metmuseum.org/art/collection/search/286544"),
+            Exhibit::sound("The tinfoil phonograph", "Thomas Edison, Menlo Park, 1877", "A stylus dented tinfoil on a hand-cranked cylinder; played back, the dents gave the voice again, thin and hissing.")
+                .see("See it at the Smithsonian", "https://amhistory.si.edu/documentsgallery/exhibitions/hear-my-voice/4.html"),
+            Exhibit::real("Ice that sings", "Frozen lakes, recorded by UiT The Arctic University of Norway", "In floating ice high notes travel faster than low ones, so a far knock arrives as a falling whistle.")
+                .see("Hear the recordings at DataverseNO", "https://doi.org/10.18710/C2ONEX"),
+            Exhibit::place("Lake Baikal", "Siberia; the ice holds from February to April", "The clearest lake ice on Earth, black and a metre thick, cracking and booming on cold nights.")
+                .see("Visit Baikal's protected areas", "https://zapovednoe-podlemorye.ru/"),
+        ]
+    }
+
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
             "Lake Baikal's ice is a metre thick, clear, with methane bubbles frozen in it, and it floats like a plate. High notes travel through it faster than low ones, so a far knock arrives as a falling \u{201c}pew\u{201d}.",

@@ -477,6 +477,20 @@ impl Toy for Uyuni {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look("Texture and Reflection in Computer Generated Images", "James Blinn and Martin Newell, University of Utah, 1976", "A picture of the world wrapped round the scene is looked up along each reflected ray, so a shiny surface mirrors it.")
+                .see("Read the paper at Utah", "https://graphics.cs.utah.edu/teapot/Texture%20and%20Reflection%20in%20Computer%20Generated%20Images.pdf"),
+            Exhibit::sound("MUSIC", "Max Mathews, Bell Labs, 1957–69", "Music written as numbers for a computer to compute sample by sample, from tables of stored waves.")
+                .see("See it at the Computer History Museum", "https://www.computerhistory.org/revolution/computer-graphics-music-and-art/15/222"),
+            Exhibit::real("Salt polygons", "Salt flats, Lasser and others, 2023", "Salty water sinks in sheets through the ground below; the crust piles up where the sheets meet.")
+                .see("Read the study at arXiv", "https://arxiv.org/abs/1902.03600"),
+            Exhibit::place("Salar de Uyuni", "Bolivia, 3,656 m; a mirror after rain, December to April", "The largest salt flat on Earth; a few centimetres of water make it a mirror of the sky.")
+                .see("See it from space at NASA", "https://science.nasa.gov/earth/earth-observatory/a-salt-bath-in-bolivia-149502/"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "After rain, a few centimetres of water lie on Bolivia's Salar de Uyuni, the largest salt flat on Earth, and it mirrors the sky.",
