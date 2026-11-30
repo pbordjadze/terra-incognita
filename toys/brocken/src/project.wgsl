@@ -52,6 +52,7 @@ fn walker(q: vec2<f32>, lod: f32) -> vec4<f32> {
   if (q.x < -1.1 || q.x > 1.1 || q.y < -0.1 || q.y > 2.0) { return vec4<f32>(0.0); }
   var c = vec4<f32>(0.0);
   for (var i = 0; i < 2; i++) {
+    if (q.y > HIP_Y + 0.06 || abs(q.x) > 0.6) { break; }
     let side = select(-1.0, 1.0, i == 1);
     let hip = vec2<f32>(HIP_X * side, HIP_Y);
     let l = rot(q - hip, u.pose[2 + i]);
@@ -59,11 +60,14 @@ fn walker(q: vec2<f32>, lod: f32) -> vec4<f32> {
     let g = glass(R_LEG, uv, lod);
     c = c * (1.0 - g.a) + g;
   }
-  let b = glass(R_BODY, vec2<f32>((q.x / 0.25 + 1.0) * 0.5, 1.0 - q.y), lod);
-  c = c * (1.0 - b.a) + b;
+  if (abs(q.x) < 0.25 && q.y < 1.0) {
+    let b = glass(R_BODY, vec2<f32>((q.x / 0.25 + 1.0) * 0.5, 1.0 - q.y), lod);
+    c = c * (1.0 - b.a) + b;
+  }
   for (var i = 0; i < 2; i++) {
     let side = select(-1.0, 1.0, i == 1);
     let sh = vec2<f32>(SHOULDER_X * side, SHOULDER_Y);
+    if (dot(q - sh, q - sh) > 1.0) { continue; }
     let l = rot(q - sh, u.pose[i]);
     if (abs(l.x) > 0.125) { continue; }
     let half = vec2<f32>(((l.x * side) / 0.125 + 1.0) * 0.25 + 0.5 * f32(i), (ARM_Y0 - l.y) / (ARM_Y0 - ARM_Y1));
@@ -146,15 +150,17 @@ fn beam(px: vec2<f32>, c: vec2<f32>, r: f32) -> f32 {
   // depths through the cloud, each a little softer than the last (the shadow's tunnel); each pixel
   // takes its own depths, a little shuffled, so the layers run together as the smoke's grain
   let jit = fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715))));
-  for (var k = 0; k < 8; k++) {
-    let f = (f32(k) + jit) / 8.0;
+  let q_near = vec2<f32>((pw.x - u.spectre.x) / unit, EYE_Y - (pw.y - u.spectre.y) / unit);
+  let layers = select(0, 7, catch_light > 0.004 && abs(q_near.x) < 1.15 && q_near.y > -0.15 && q_near.y < 2.0);
+  for (var k = 0; k < layers; k++) {
+    let f = (f32(k) + jit) / 7.0;
     let s = mix(1.0, u.spectre.w, f);
     let wk = exp(-f * DEPTH_OVER_VIS * 2.5);
     let q = vec2<f32>((pw.x - u.spectre.x) / (unit * s), EYE_Y - (pw.y - u.spectre.y) / (unit * s));
     dark += walker(q, blod + f * 1.5).a * wk;
     wsum += wk;
   }
-  dark = dark / wsum;
+  dark = dark / max(wsum, 1e-3);
   let fq = vec2<f32>(pw.x - u.spectre.x, pw.y - u.spectre.y) / (unit * u.spectre2.z);
   let flod = max(log2(max(u.spectre2.x, 1.0) * 256.0 / max(unit * u.spectre2.z, 1.0)), 0.0);
   let field = glass(R_FIELD, fq * 0.5 + 0.5, flod);
@@ -165,7 +171,10 @@ fn beam(px: vec2<f32>, c: vec2<f32>, r: f32) -> f32 {
   let gq = (pw - u.spectre.xy) / (u.glory.x * GLORY_DEG);
   let glod = max(log2(max(u.glory.y, 1.0) * 256.0 / max(u.glory.x * GLORY_DEG, 1.0)), 0.0);
   let gl = glass(R_GLORY, gq * 0.5 + 0.5, glod);
-  mist += gl.rgb * u.tint.rgb * u.lamps.w * u.glory.z * (1.0 - 0.9 * min(dark * 1.4, 1.0));
+  // thrown into the same smoke as the field and no wider than its beam: the glory is the cloud's own
+  // light, sent back brighter round the antisolar point
+  let beam_in = clamp(dot(field.rgb, vec3<f32>(0.4)), 0.0, 1.0);
+  mist += gl.rgb * beam_in * u.tint.rgb * u.lamps.w * u.glory.z * (1.0 - 0.9 * min(dark * 1.4, 1.0));
 
   col += mist * smoke_col * catch_light * (1.0 - rock.a);
   // the walker stands in front of everything; the lever slide's black hides what is behind its figure

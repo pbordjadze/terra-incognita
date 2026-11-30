@@ -21,7 +21,7 @@ pub const MAT: Region = Region { x: 1664, y: 1152, w: 256, h: 512 };
 
 /// The sky glass spans this many degrees of azimuth either side, and of elevation above and below.
 pub const SKY_AZ: f32 = 40.0;
-pub const SKY_EL: f32 = 20.0;
+pub const SKY_EL: f32 = 26.0;
 /// The rock glass spans this many metres of ridge either side, and the screen from this fraction of
 /// its height to the bottom.
 pub const ROCK_M: f32 = 9.5;
@@ -93,27 +93,51 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     p.black(0.5);
     // the cloud sea's far reach, catching the last light: pale, painted thin, fading to the black where
     // the smoke takes over nearer
-    let far = smooth(0.1, -0.4, el) * (1.0 - smooth(-1.8, -3.6, el));
+    p.black(smooth(0.1, -0.4, el));
+    let far = smooth(0.1, -0.3, el) * (1.0 - smooth(-2.0, -3.2, el));
     let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6;
     let mut c = Plate::clear();
-    c.glaze(GAMBOGE, 0.35 + ripple * 0.3).glaze(MADDER, 0.25 + ripple * 0.2).glaze(INDIGO, 0.4 - ripple * 0.3);
-    c.black(0.35 + 0.6 * smooth(-1.2, -3.6, el));
+    c.glaze(GAMBOGE, 0.45 + ripple * 0.3).glaze(MADDER, 0.45 + ripple * 0.2).glaze(INDIGO, 0.12 - ripple * 0.1);
+    c.black(0.45 + 0.5 * smooth(-0.8, -3.0, el));
     for k in 0..3 {
         p.t[k] = p.t[k] * (1.0 - far) + c.t[k] * far;
     }
-    p.black(smooth(-2.5, -3.8, el));
+    // the valley below the cloud, seen only when the cloud is gone: spruce-dark slopes falling away,
+    // a few windows lit down in the dusk
+    let valley = smooth(-2.6, -4.2, el);
+    if valley > 0.0 {
+        let mut d = Plate::clear();
+        let trees = (noise(az * 9.0, el * 6.0, 81) - 0.5) * 0.8 + (noise(az * 2.0, el * 1.5, 83) - 0.5) * 0.8;
+        d.glaze(INDIGO, 2.2 + trees).glaze(VERDIGRIS, 0.9).glaze(BISTRE, 1.2 + trees * 0.5);
+        d.black(0.75 + 0.2 * smooth(-5.0, -16.0, el));
+        let (cx, cy) = ((az * 2.0).floor(), (el * 2.0).floor());
+        let h = hash(cx as i32, cy as i32, 85);
+        if h > 0.985 && el < -7.0 && el > -15.0 {
+            let fx = az * 2.0 - cx - 0.5;
+            let fy = el * 2.0 - cy - 0.5;
+            let lamp = smooth(0.12, 0.03, (fx * fx + fy * fy).sqrt());
+            for k in 0..3 {
+                d.t[k] += GAMBOGE[k] * lamp * 0.6;
+            }
+        }
+        for k in 0..3 {
+            p.t[k] = p.t[k] * (1.0 - valley) + d.t[k] * valley;
+        }
+    }
     // the hilltops: low humps above the cloud, spruce along their crests
     let mut hill = -9.0f32;
-    for (c, w, h) in [(-29.0, 7.0, 0.9), (-13.5, 9.0, 1.5), (3.0, 5.0, 0.55), (17.0, 8.0, 1.2), (31.0, 6.5, 0.8)] {
+    // the Harz's tops are long and rounded, not peaks: low swells, the highest barely a degree up
+    for (c, w, h) in [(-30.0, 9.0, 0.5), (-14.0, 11.0, 1.0), (2.0, 6.0, 0.3), (16.0, 10.0, 0.8), (32.0, 8.0, 0.45)] {
         let d = (az - c) / w;
         if d.abs() < 1.0 {
-            let lumpy = 1.0 + (noise(az * 0.9, c, 3) - 0.5) * 0.5;
-            hill = hill.max(-4.0 + (h + 1.8) * lumpy * (1.0 - d * d).powf(1.1));
+            let lumpy = 1.0 + (noise(az * 0.7, c, 3) - 0.5) * 0.3;
+            hill = hill.max(-1.6 + (h + 0.9) * lumpy * (1.0 - d * d).sqrt());
         }
     }
     let teeth = (noise(az * 4.0, 0.0, 5) - 0.4).max(0.0) * 0.35 + (noise(az * 11.0, 1.0, 6) - 0.5) * 0.08;
     let crest = hill + teeth * smooth(-2.0, -1.5, hill);
-    let in_hill = inside(el - crest, 0.12);
+    // the hills sink into the valley's dark below the cloud's far surface
+    let in_hill = inside(el - crest, 0.12) * (1.0 - smooth(-1.0, -1.9, el));
     let lit = smooth(0.35, 0.0, crest - el) * 0.6;
     let mut h = Plate::clear();
     h.glaze(INDIGO, 2.2 - lit + bristles(x, y, 1.4, 2.0, 7) * 0.3);
@@ -352,8 +376,9 @@ fn field(u: f32, v: f32) -> [f32; 4] {
     let mut p = Plate::clear();
     p.glaze(GAMBOGE, 0.14 + bristles(x, y, ang, 3.0, 51) * 0.06);
     p.glaze(MADDER, 0.06);
-    p.black(smooth(0.86, 0.99, r));
-    p.mass(1.0 - smooth(0.86, 0.99, r));
+    // the beam's edge: the condenser's light falling away, then the lantern's black
+    p.black(smooth(0.35, 0.99, r) * 0.85 + smooth(0.9, 0.99, r) * 0.15);
+    p.mass(1.0 - smooth(0.9, 0.99, r));
     p.rgba()
 }
 

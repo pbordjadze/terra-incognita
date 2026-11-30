@@ -90,7 +90,7 @@ impl Bank {
     pub fn nth(n: u32, first: bool) -> Bank {
         let h = |k: u32| crate::glass::hash(n as i32, k as i32, 0xB0C7);
         Bank {
-            age: if first { 3.2 } else { 0.0 },
+            age: if first { 5.4 } else { 0.0 },
             stay: 26.0 + 18.0 * h(1),
             clear: 5.0 + 5.0 * h(2),
             radius: 5.0 + 4.5 * h(3),
@@ -203,7 +203,7 @@ impl Stage {
         };
         s.glory = Chariot::new(crate::glory_table::R0_UM / bank.radius, 0.5, 0.6);
         // the bank has been climbing a moment as the curtain opens
-        for _ in 0..64 {
+        for _ in 0..100 {
             s.mist.step(1.0 / 20.0, s.bank.level(), s.bank.top, 0.25);
             s.bank.age += 1.0 / 20.0;
         }
