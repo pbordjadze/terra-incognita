@@ -140,15 +140,13 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     // the cloud sea's far reach, catching the last light: pale, painted thin, fading to the black where
     // the smoke takes over nearer
     // its top is not a ruled line: low billows along the horizon, lit on their tops
-    let edge = -0.35
-        + (noise(az * 0.35, 4.0, 15) - 0.5) * 0.6
-        + (noise(az * 1.3, 5.0, 16) - 0.5) * 0.2;
+    let edge =
+        -0.35 + (noise(az * 0.35, 4.0, 15) - 0.5) * 0.6 + (noise(az * 1.3, 5.0, 16) - 0.5) * 0.2;
     p.black(smooth(edge, edge - 0.5, el));
     // and its near edge, where it falls away into the valley, is ragged too
     let lo = -3.9 + (noise(az * 0.4, 7.0, 18) - 0.5) * 2.0 + (noise(az * 1.7, 8.0, 22) - 0.5) * 0.6;
     let far = smooth(edge, edge - 0.35, el) * smooth(lo - 0.9, lo + 0.4, el);
-    let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6
-        + bristles(x, y, 0.0, 3.0, 17) * 0.15;
+    let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6 + bristles(x, y, 0.0, 3.0, 17) * 0.15;
     let crown = smooth(edge - 0.9, edge - 0.1, el);
     let mut c = Plate::clear();
     c.glaze(GAMBOGE, 0.3 + ripple * 0.3 - crown * 0.1)
