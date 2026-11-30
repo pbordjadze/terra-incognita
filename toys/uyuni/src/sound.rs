@@ -317,7 +317,7 @@ impl Orchestra {
                     let f = self.rows.get(row).unwrap_or(&self.sine);
                     let env = (v.t / 0.004).min(1.0) * (-v.t / decay).exp();
                     (
-                        v.osc.tick(f, (hz * glide) as f64) * amp * env,
+                        v.osc.tick(f, (hz * glide) as f64) * amp * env * 0.6,
                         pan,
                         v.t > decay * 6.0,
                     )
