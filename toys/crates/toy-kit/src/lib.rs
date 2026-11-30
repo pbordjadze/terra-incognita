@@ -12,6 +12,7 @@
 //! copy of the kit (Nov 3, 2026; same author, MIT). Other repositories take the kit as a git
 //! dependency pinned to a `toy-kit-v*` tag (CHANGES.md).
 
+pub mod above;
 pub mod assets;
 pub mod backdrop;
 pub mod budget;
@@ -21,6 +22,7 @@ pub mod chrome;
 mod clock;
 pub mod field;
 pub mod film;
+mod first;
 pub mod frame;
 #[cfg(feature = "globe")]
 pub mod globe;
@@ -31,6 +33,7 @@ pub mod info;
 pub mod ios;
 pub mod layer;
 pub mod model;
+pub mod museum;
 pub mod paint;
 pub mod shake;
 #[cfg(target_os = "ios")]
@@ -41,6 +44,7 @@ pub mod voice;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 
+pub use above::{Above, Sheet};
 pub use assets::{Assets, DirAssets, MemoryAssets};
 pub use chrome::{About, Feel, Haptic, Reaction, Senses};
 #[cfg(target_arch = "wasm32")]
@@ -186,6 +190,7 @@ pub struct Ctx {
     haptics: Vec<Haptic>,
     show_info: bool,
     hide_info: bool,
+    first_shown: bool,
 }
 
 impl Ctx {
@@ -203,6 +208,7 @@ impl Ctx {
             haptics: Vec::new(),
             show_info: false,
             hide_info: false,
+            first_shown: false,
         }
     }
 
@@ -242,6 +248,12 @@ impl Ctx {
     /// holds: `toys/terra`).
     pub fn take_haptics(&mut self) -> Vec<Haptic> {
         std::mem::take(&mut self.haptics)
+    }
+
+    /// Whether a first visit's demo opened since the last call, forgetting it (Terra keeps which toys' demos
+    /// have played: one asked for and lapsed, under a finger held down, asks again next time).
+    pub fn take_first_shown(&mut self) -> bool {
+        std::mem::take(&mut self.first_shown)
     }
 
     /// Whether the demo was asked for since the last call, forgetting it.
@@ -327,6 +339,12 @@ pub trait Toy: 'static {
     fn origins(&self) -> Option<info::Rules> {
         None
     }
+    /// The toy's museum card, on the sheet's "Where this comes from" (`info::Exhibit`): a label for its look,
+    /// its sound and the real thing, each with a way to see or hear the original. Every toy on Terra's globe
+    /// has one (`tools/toys/museum_check.py`). Empty (the default): none.
+    fn museum(&self) -> Vec<info::Exhibit> {
+        Vec::new()
+    }
     /// The rules the toy's crowd follows, as switches (`switches`): a short label each and whether it is
     /// on now, laid out under the rules on the sheet. Empty (the default): none. Asked every frame.
     fn switches(&self) -> Vec<switches::Switch> {
@@ -393,6 +411,11 @@ pub trait Toy: 'static {
     fn back(&self, _ctx: &Ctx) -> Option<String> {
         None
     }
+    /// Whether the way back is a button on screen as well as the system's back gesture. False: the gesture
+    /// alone (Terra's card over the Earth, which is not a screen of its own). True by default.
+    fn back_shown(&self, _ctx: &Ctx) -> bool {
+        true
+    }
     /// The reader went back (`back`), at `t` (the frame's seconds).
     fn go_back(&mut self, _ctx: &mut Ctx, _t: f64) {}
     /// The senses the toy reads now (`chrome::Senses`); the frame keeps the others off. The default: a
@@ -420,33 +443,6 @@ pub trait Toy: 'static {
     }
     /// The app went away (its clock is forgotten: `Host::pause`).
     fn paused(&mut self) {}
-}
-
-/// Where a toy seen from straight above lies on the Earth (`Toy::seen_from_above`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Above {
-    /// The place at the middle of the toy's screen (longitude, latitude, degrees).
-    pub centre: [f64; 2],
-    /// Metres of ground a point of the screen covers.
-    pub metres_per_point: f64,
-    /// How the toy's picture is turned: its up is this many degrees east of north.
-    pub turn: f64,
-    /// The picture of the ground the toy lies on, if it has one, for the globe to lay at its place as the
-    /// camera comes down (`Globe::set_sheet`).
-    pub sheet: Option<Sheet>,
-}
-
-/// A picture of the ground laid on the globe at its true place and turn (`globe::sheet`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Sheet {
-    /// The image, by its name in the toy's data (a square picture, north-up before `turn`).
-    pub image: String,
-    /// Its middle (longitude, latitude, degrees), metres a side, and turn (its up, degrees east of north).
-    pub centre: [f64; 2],
-    pub side_m: f64,
-    pub turn: f64,
-    /// The colour as the toy shows it: `(c - lift[0]) * lift[1]`, then saturation by `lift[2]` (1 none).
-    pub lift: [f32; 3],
 }
 
 /// A decoded sound file (`Toy::opened`): its name (the file's, without its extension), its sample rate
@@ -583,6 +579,8 @@ pub struct Host<T: Toy> {
     sheet_top: bool,
     /// A screen reader runs (`chrome::In::Reader`): the chrome carries the toy's buttons.
     reader: bool,
+    /// The museum's wing the origins page shows (`chrome::In::Wing`).
+    wing: museum::Kind,
     /// Shakes told from the device's motion, and the rest after one (`shake`).
     shake: shake::Shake,
 }
@@ -608,6 +606,7 @@ impl<T: Toy> Host<T> {
             marks: Default::default(),
             sheet_top: false,
             reader: false,
+            wing: museum::Kind::Look,
             shake: Default::default(),
         };
         host.marks_step();

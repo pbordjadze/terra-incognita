@@ -633,6 +633,20 @@ impl Toy for Quake {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look("The Rutt/Etra Scan Processor", "Steve Rutt and Bill Etra, New York, 1973", "Video brightness lifts a monitor's scan lines into a landscape of light, filmed again by camera.")
+                .see("Read its makers' account", "https://vasulka.org/Kitchen/PDF_Eigenwelt/pdf/136-139.pdf"),
+            Exhibit::sound("Soundsize", "Steina and Woody Vasulka, New York, 1974", "A synthesizer's control voltages set both the sound's pitch and the picture's size on the scan processor.")
+                .see("Read about it at Electronic Arts Intermix", "https://www.eai.org/titles/soundsize"),
+            Exhibit::real("A fault tearing", "Los Angeles basin, California", "A quake's size is how far its fault tears; how hard it shook, thousands tell the USGS.")
+                .see("See the reports at the USGS", "https://earthquake.usgs.gov/earthquakes/eventpage/ci41581136/dyfi/intensity"),
+            Exhibit::place("Wallace Creek, Carrizo Plain", "A dry day; the road is impassable when wet", "You can't visit a quake, but here the San Andreas has moved a creek 430 feet.")
+                .see("Plan a visit with the BLM", "https://www.blm.gov/visit/wallace-creek"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[

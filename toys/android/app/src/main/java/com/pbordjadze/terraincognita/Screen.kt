@@ -5,7 +5,11 @@
 // the toy live above it.
 package com.pbordjadze.terraincognita
 
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,11 +49,15 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -124,7 +132,7 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
         )
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        AnimatedVisibility(c.back != null, Modifier.align(Alignment.TopStart).padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(c.back != null && c.backShown, Modifier.align(Alignment.TopStart).padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
             FilledTonalIconButton(onClick = { view.tell(Say.back()) }, colors = glass()) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = c.back ?: "Back")
             }
@@ -149,7 +157,9 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
                     FilledTonalIconButton(
                         onClick = { view.tell(Say.mark()) },
                         colors = glass(),
-                        modifier = Modifier.semantics { if (c.mark.off) stateDescription = "A rule is off" },
+                        modifier = Modifier
+                            .glint(c.mark.glint)
+                            .semantics { if (c.mark.off) stateDescription = "A rule is off" },
                     ) {
                         if (c.mark.what == "demo") Icon(Icons.Filled.PlayArrow, contentDescription = "Show me")
                         else Icon(Icons.Outlined.Info, contentDescription = "About this toy")
@@ -200,6 +210,31 @@ private fun Words(l: Chrome.Label) {
                 1 -> Text(line, Modifier.padding(top = 2.dp), color = ink.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
                 else -> Text(line, color = ink.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
             }
+        }
+    }
+}
+
+/** A ring breathing out of the button, once, as `on` turns true (a toy's first demo ending; none when animations
+ *  are off, as Remove animations sets them). */
+@Composable
+private fun Modifier.glint(on: Boolean): Modifier {
+    val context = LocalContext.current
+    val u = remember { Animatable(1f) }
+    LaunchedEffect(on) {
+        val still = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        if (on && !still) {
+            u.snapTo(0f)
+            u.animateTo(1f, tween(1600, easing = LinearOutSlowInEasing))
+        }
+    }
+    return drawBehind {
+        val k = u.value
+        if (k < 1f) {
+            drawCircle(
+                Color.White.copy(alpha = (1f - k) * (1f - k) * 0.9f),
+                radius = size.minDimension / 2f * (1f + 0.9f * k),
+                style = Stroke(1.5.dp.toPx()),
+            )
         }
     }
 }
