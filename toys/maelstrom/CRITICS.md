@@ -83,3 +83,25 @@ Answer:
   an eye never wider than the measured 10 m.
 - The eiders painted with the same brush: loaded, picking up the water's paint.
 - The demo line: "Saltstraumen's tide races under the bridge. Touch it."
+
+## Fresh critic, round 3
+
+Verdict: Ship: no. A moonlit fjord in brushy teal, whirlpools turning and merging from the first frame,
+painted and calm; but it reads as dark rings scattered over a teal field, not the strongest current: the
+whole channel the same mid-teal with the same dabs, no fast band, no shear line, no foam, so the
+whirlpools come from nowhere. The near-black cores still look stamped. One embossed texture over sky,
+trees and water reads as a filter.
+
+(The maker's note: round 3's throat change had not in fact applied; the cores were still the old dark
+smear. It is in this round.)
+
+Answer (round 4, the last):
+- The jet painted: a hard edge where the race meets the still water (its colour turns over a narrow
+  band of speed); in it, long pale streaks laid fresh along the stream, pulled longer the faster it
+  runs, with white foam flecks drawn along it, and the whirlpools rolling up on its edge.
+- The still water darker and glassy: fewer, longer, level strokes worked wet into what is there, and
+  the moon's path broken on it under the moon.
+- The throats feathered: the dark dragged round and down into the water round it, a thin brush twist
+  in it, the near wall lighter. No ring is laid.
+- The relief varies: heavy where the race is laid on thick, faint in the sky and on the still water.
+- After the tide turns, the new race is run ahead 30 s so its jet already reaches down the strait.

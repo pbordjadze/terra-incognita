@@ -100,6 +100,12 @@ fn board_size(ctx: &Ctx) -> ([u32; 2], f32) {
     )
 }
 
+/// An angle brought into -π..π: how far the tide must go to reach `want` the short way round (theta
+/// itself wraps at 2π).
+fn wrap(a: f64) -> f64 {
+    (a + PI).rem_euclid(TAU) - PI
+}
+
 fn grid_size(p: [f64; 2]) -> (usize, usize) {
     let cols = 30usize;
     let rows = ((cols as f64 * p[1] / p[0].max(1.0)).round() as usize).clamp(16, 96);
@@ -156,6 +162,7 @@ impl Maelstrom {
             quota.max(0.3),
             ph,
         );
+        scene::moon_path(&mut self.hand, &self.grid, &self.cam, moon, land::MOON, ph);
         self.water
             .paint(&mut self.hand, &self.grid, &self.cam, facing, ph);
         pools::paint(&mut self.hand, &self.cam, &self.flow, sky, ph);
@@ -281,6 +288,7 @@ impl Maelstrom {
     fn lift(&mut self, ctx: &mut Ctx, e: &PointerEvent, tap: bool) {
         if self.moon.as_ref().is_some_and(|m| m.id == e.id) {
             self.moon = None;
+            self.tide_push = 0.0;
             return;
         }
         if let Some(i) = self.fingers.iter().position(|f| f.id == e.id) {
@@ -364,6 +372,7 @@ impl Toy for Maelstrom {
             Phase::Down => {
                 if self.in_sky(e.y) {
                     if self.moon.is_none() {
+                        self.tide_push = 0.0;
                         self.moon = Some(MoonDrag {
                             id: e.id,
                             x0: e.x,
@@ -385,7 +394,7 @@ impl Toy for Maelstrom {
             Phase::Move => {
                 if let Some(m) = self.moon.as_ref().filter(|m| m.id == e.id) {
                     let want = m.theta0 + TAU * (e.x - m.x0) / self.size_pt[0].max(1.0);
-                    self.tide_push = want - self.flow.theta;
+                    self.tide_push = wrap(want - self.flow.theta);
                     return;
                 }
                 let cam = self.cam;
@@ -530,3 +539,16 @@ impl Toy for Maelstrom {
 }
 
 toy_kit::ios_shell!(Maelstrom);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_moon_dragged_past_the_wrap_moves_the_tide_a_little() {
+        // theta just past 2π wraps to near 0; the moon wants just under 2π: a small step back
+        let d = wrap(TAU - 0.05 - 0.02);
+        assert!((d + 0.07).abs() < 1e-9, "{d}");
+        assert!((wrap(0.3) - 0.3).abs() < 1e-12);
+    }
+}

@@ -204,13 +204,15 @@ struct BO {
   let hr = textureSampleLevel(paint, samp, uv + vec2(px.x, 0.0), 0.0).a;
   let hu = textureSampleLevel(paint, samp, uv - vec2(0.0, px.y), 0.0).a;
   let hd = textureSampleLevel(paint, samp, uv + vec2(0.0, px.y), 0.0).a;
-  // the paint's relief, lit by the rostrum's lamps from the upper left: impasto catching the light
-  let k = 1.6 / u.ppp;
+  // the paint's relief, lit by the rostrum's lamps from the upper left: impasto catching the light,
+  // heavy where the race is laid on thick, faint in the sky and on the still water
+  let race = smoothstep(0.6, 5.0, length(flow_at(uv).xy) / u.ppp);
+  let k = (0.35 + 1.5 * race) / u.ppp;
   let n = normalize(vec3<f32>((hl - hr) * k, (hu - hd) * k, 1.0));
   let l = normalize(vec3<f32>(-0.55, -0.65, 0.75));
   let diff = dot(n, l) / l.z;
   let hv = normalize(l + vec3<f32>(0.0, 0.0, 1.0));
-  let spec = pow(max(dot(n, hv), 0.0), 40.0) * smoothstep(0.2, 1.2, c.a);
+  let spec = pow(max(dot(n, hv), 0.0), 40.0) * smoothstep(0.2, 1.2, c.a) * (0.3 + 0.7 * race);
   // where the paint is thin the board's grain shows through
   let grain = vnoise2(i.uv * u.size / (2.2 * u.ppp)) - 0.5;
   var col = c.rgb * (0.88 + 0.12 * diff) + vec3<f32>(spec * 0.22);

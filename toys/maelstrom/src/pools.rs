@@ -180,14 +180,24 @@ impl<'a> Pool<'a> {
                 self.at(rim * (0.95 - 0.25 * (u - 0.5).abs()), a)
             })
             .collect();
-        hand.smear(&near, self.width(0.6 * rim), FUNNEL, 0.5, 0.5 + 0.35 * deep);
-        let throat = self.arc(rim * 0.75, 0.15, self.h(30) as f64 * TAU, 0.5);
+        hand.smear(&near, self.width(0.6 * rim), FUNNEL, 0.5, 0.2 + 0.2 * deep);
+        // the throat: the dark dragged round and down, feathered into the water round it, and a thin
+        // twist of a dark brush in it, worked wet into what is there
+        let throat = self.arc(rim * 0.9, 0.12, self.h(30) as f64 * TAU, 0.7);
         hand.smear(
             &throat,
-            self.width(0.6 * rim),
+            self.width(0.7 * rim),
             FUNNEL,
+            0.7,
+            0.3 + 0.2 * deep,
+        );
+        let twist = self.arc(rim * 0.7, 0.05, self.h(32) as f64 * TAU, 0.8);
+        hand.stroke(
+            &twist,
+            self.width(0.22 * rim),
+            vary(mix(SWIRL, FUNNEL, 0.4 + 0.3 * deep), self.h(31), 0.05),
             0.6,
-            0.5 + 0.3 * deep,
+            0.6,
         );
         // the far wall, seen across the funnel, the sky on it
         let far: Vec<[f32; 2]> = (0..7)

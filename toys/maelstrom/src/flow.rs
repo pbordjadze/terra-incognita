@@ -231,7 +231,7 @@ impl Flow {
         self.dir = -self.dir;
         self.vortices.clear();
         self.shed = [0.0; 2];
-        self.hurry = self.hurry.max(10.0);
+        self.hurry = self.hurry.max(30.0);
     }
 
     /// One step of the race.

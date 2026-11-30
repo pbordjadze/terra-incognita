@@ -151,10 +151,10 @@ pub struct Water {
 }
 
 /// The palette of the water (Giersz's dark grounds, thick light on them): deep, jet, foam.
-pub const DEEP: [f32; 3] = [0.07, 0.15, 0.17];
-const STILL: [f32; 3] = [0.12, 0.22, 0.25];
-const JET: [f32; 3] = [0.30, 0.47, 0.44];
-const JET_LIGHT: [f32; 3] = [0.58, 0.70, 0.64];
+pub const DEEP: [f32; 3] = [0.05, 0.11, 0.13];
+const STILL: [f32; 3] = [0.07, 0.14, 0.17];
+const JET: [f32; 3] = [0.29, 0.48, 0.46];
+const JET_LIGHT: [f32; 3] = [0.70, 0.80, 0.74];
 pub const FOAM: [f32; 3] = [0.92, 0.92, 0.86];
 
 impl Water {
@@ -219,34 +219,43 @@ impl Water {
             };
             let (s, speed) = grid.at(t.p);
             let h = hash(t.id, phase);
-            let fast = (speed / U_MAX).min(1.0) as f32;
+            // the race against the still water: a hard edge between them
+            let fast = smooth((speed / U_MAX) as f32, 0.3, 0.65);
+            // the still water is glassy: fewer marks on it
+            if fast < 0.2 && hash(t.id, 23) > 0.55 {
+                continue;
+            }
             // near the horizon the sea mirrors the sky; looking down it is dark (Fresnel)
             let up = ((t.p[1] - hz) / depth) as f32;
             let sheen = fresnel(up);
-            // broad flat marks, a few of them much broader
+            // broad flat marks, a few of them much broader; glassy ones long and thin
             let broad = 1.0 + 0.8 * hash(t.id, 21) as f64;
-            let width = (k * (2.4 + 2.4 * fast as f64) * broad).clamp(6.0, 44.0) as f32;
-            let mut col = mix(STILL, JET, fast * 1.3);
-            if h < 0.3 + 0.3 * fast {
-                col = mix(col, JET_LIGHT, 0.4 + 0.5 * fast);
+            let width = (k * (2.0 + 2.8 * fast as f64) * broad).clamp(5.0, 44.0) as f32;
+            let mut col = mix(STILL, JET, fast);
+            if h < 0.1 + 0.35 * fast {
+                col = mix(col, JET_LIGHT, 0.3 + 0.7 * fast);
             }
             col = mix(
                 col,
                 reflected(cam, facing, t.p[0], t.p[1]),
-                sheen * (1.0 - 0.7 * fast),
+                sheen * (1.0 - 0.8 * fast),
             );
-            if h > 0.92 - 0.1 * fast {
+            if fast < 0.5 && h > 0.9 {
                 col = mix(col, DEEP, 0.7);
             }
             let shear = grid.shear(t.p) / U_MAX;
-            if hash(t.id ^ 77, phase) < (shear * 2.6 - 0.15) as f32 || (fast > 0.6 && h > 0.97) {
+            let foam =
+                hash(t.id ^ 77, phase) < (shear * 3.0 - 0.15) as f32 || (fast > 0.6 && h > 0.82);
+            if foam {
                 col = FOAM;
             }
-            // foam is flecked on, not laid in bars
-            let width = if col == FOAM { width * 0.45 } else { width };
-            let col = vary(col, hash(t.id, 9), 0.07);
-            let pts = streak(grid, t.p, s, width as f64, hash(t.id, 22));
-            hand.stroke(&pts, width, col, 0.6 + 0.4 * h, 0.55);
+            // foam is flecked on, pulled along the race, not laid in bars
+            let width = if foam { width * 0.4 } else { width };
+            let col = vary(col, hash(t.id, 9), 0.06);
+            let pts = streak(grid, t.p, s, width as f64, hash(t.id, 22), fast);
+            // the race's paint laid fresh and loaded; the still water's worked wet into what is there
+            let width = if fast < 0.2 { width * 0.6 } else { width };
+            hand.stroke(&pts, width, col, 0.7 + 0.3 * h, 0.55 - 0.35 * fast);
         }
     }
 }
@@ -293,10 +302,10 @@ pub fn ground(hand: &mut Hand, grid: &Grid, cam: &Camera, facing: Facing, quota:
                 continue;
             }
             let (s, speed) = grid.at(p);
-            let fast = (speed / U_MAX).min(1.0) as f32;
+            let fast = smooth((speed / U_MAX) as f32, 0.3, 0.65);
             let up = ((p[1] - hz) / depth) as f32;
             let sheen = fresnel(up);
-            let mut col = mix(mix(DEEP, STILL, 0.6), mix(JET, STILL, 0.35), fast * 1.2);
+            let mut col = mix(mix(DEEP, STILL, 0.6), JET, fast);
             col = mix(
                 col,
                 reflected(cam, facing, p[0], p[1]),
@@ -343,6 +352,46 @@ impl Default for Water {
     }
 }
 
+/// 0 below `a`, 1 above `b`, smoothly between.
+fn smooth(x: f32, a: f32, b: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The moon's path on the still water: broken level strokes of its light under it, down from the
+/// horizon, broken up where the race runs.
+pub fn moon_path(hand: &mut Hand, grid: &Grid, cam: &Camera, mx: f64, moon: [f32; 3], phase: u32) {
+    let hz = cam.horizon();
+    let depth = (cam.size[1] - hz).max(1.0);
+    for i in 0..40u32 {
+        let u = hash(i, phase) as f64;
+        let y = hz + 2.0 + u * u * depth * 0.6;
+        let x = mx + (hash(i ^ 3, phase) as f64 - 0.5) * (8.0 + u * 70.0);
+        if cam
+            .unproject([x, y], FAR)
+            .is_none_or(|[wx, wy]| wx.abs() > shore(wy))
+        {
+            continue;
+        }
+        let (_, speed) = grid.at([x, y]);
+        if speed > 0.4 * U_MAX && hash(i, 5) > 0.2 {
+            continue;
+        }
+        let l = 5.0 + 14.0 * (1.0 - u) + 10.0 * hash(i, 6) as f64;
+        let w = (2.0 + 5.0 * u) as f32;
+        hand.stroke(
+            &[
+                [(x - l * 0.5) as f32, y as f32],
+                [(x + l * 0.5) as f32, y as f32],
+            ],
+            w,
+            mix(moon, STILL, (0.15 + 0.6 * u) as f32),
+            0.8,
+            0.2,
+        );
+    }
+}
+
 /// How much of the sky the water mirrors at a height of the sea on the screen (0 the horizon, 1 the
 /// foot): nearly all of it at a grazing look, little looking down (Fresnel, for water).
 fn fresnel(up: f32) -> f32 {
@@ -352,26 +401,27 @@ fn fresnel(up: f32) -> f32 {
 
 /// A stroke's path from `p`: along the water's way, a few phases' worth, bending as it bends; across the
 /// board in a short ripple where the water hardly moves.
-fn streak(grid: &Grid, p: [f64; 2], s: [f64; 2], width: f64, h: f32) -> Vec<[f32; 2]> {
+fn streak(grid: &Grid, p: [f64; 2], s: [f64; 2], width: f64, h: f32, fast: f32) -> Vec<[f32; 2]> {
     let len = (s[0] * s[0] + s[1] * s[1]).sqrt();
     let mut pts = Vec::with_capacity(5);
-    if len < width * 0.25 {
-        let l = width * (1.2 + h as f64 * h as f64 * 5.0);
+    if len < width * 0.25 && fast < 0.3 {
+        // still water: long level glassy strokes
+        let l = width * (3.0 + h as f64 * 6.0);
         let tilt = (h as f64 - 0.5) * 0.3;
         pts.push([(p[0] - l * 0.5) as f32, (p[1] - l * tilt * 0.5) as f32]);
         pts.push([(p[0] + l * 0.5) as f32, (p[1] + l * tilt * 0.5) as f32]);
         return pts;
     }
     // from a short dab to a long pull: one to ten widths, at most many phases of travel
-    let want = width * (1.0 + 9.0 * (h as f64).powi(2));
-    let reach = (want / len).clamp(1.5, 18.0);
+    let want = width * (1.0 + 2.5 * fast as f64 + 9.0 * (h as f64).powi(2));
+    let reach = (want / len.max(0.5)).clamp(1.5, 18.0);
     let n = 4;
     let mut q = p;
     pts.push([q[0] as f32, q[1] as f32]);
     for _ in 0..n {
         let (d, _) = grid.at(q);
         let dl = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
-        let stepl = len * reach / n as f64;
+        let stepl = (len * reach).max(width * (1.0 + 3.0 * fast as f64)) / n as f64;
         q = [q[0] + d[0] / dl * stepl, q[1] + d[1] / dl * stepl];
         pts.push([q[0] as f32, q[1] as f32]);
     }

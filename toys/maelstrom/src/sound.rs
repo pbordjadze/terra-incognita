@@ -142,7 +142,8 @@ struct Studio {
     dive_ph: f32,
     turn: Hit,
     wow: Line,
-    t: f32,
+    /// seconds played (f64: an f32 stops advancing by one sample after about 8 minutes)
+    t: f64,
     echo: Line,
     echo_lp: OnePole,
     combs: [Line; 3],
@@ -309,7 +310,7 @@ impl Studio {
         let cr = self.croon.tick(sr);
         let u = (self.croon.age / 0.9).clamp(0.0, 1.0);
         let chz = 260.0 + 190.0 * (u * 3.0).min(1.0) - 110.0 * ((u - 0.4) / 0.6).max(0.0);
-        self.croon_ph = (self.croon_ph + chz * (1.0 + 0.01 * sine(self.t * 6.0)) / sr).fract();
+        self.croon_ph = (self.croon_ph + chz * (1.0 + 0.01 * lfo(self.t, 6.0)) / sr).fract();
         let croon = if self.croon.age > 0.0 && self.croon.age < 0.9 {
             sine(self.croon_ph) * cr * 0.22 * (1.0 - u)
         } else {
@@ -338,7 +339,7 @@ impl Synth for Studio {
         let finger_to = self.s.finger.get().clamp(0.0, 1.0);
         let slow = Glide::rate(0.6, sr);
         for frame in out.chunks_mut(channels.max(1)) {
-            self.t += 1.0 / sr;
+            self.t += 1.0 / sr as f64;
             let race = self.race.to(race_to, slow);
             // the tide's turn: the capstan dragged to a stop and let go again
             let turn = self.turn.tick(sr);
@@ -350,7 +351,7 @@ impl Synth for Studio {
             // onto tape: its wow and flutter, its saturation
             let mono = tl + tr + h;
             self.wow.write(mono);
-            let wobble = 120.0 + 40.0 * sine(self.t * 0.53) + 8.0 * sine(self.t * 7.1);
+            let wobble = 120.0 + 40.0 * lfo(self.t, 0.53) + 8.0 * lfo(self.t, 7.1);
             let taped = soft(self.wow.read(wobble) * 1.4) / 1.4;
             // the second machine's echo, darker each time round
             let e = self.echo.read(0.36 * sr);
@@ -371,5 +372,24 @@ impl Synth for Studio {
             );
             put(frame, l, r);
         }
+    }
+}
+
+/// A slow sine at `hz` after `t` seconds, its phase taken in f64 so it never stalls.
+fn lfo(t: f64, hz: f64) -> f32 {
+    sine((t * hz).fract() as f32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tape_still_wobbles_after_an_hour() {
+        let sr = 48_000.0f64;
+        let t = 3600.0;
+        let a = lfo(t, 7.1);
+        let b = lfo(t + 40.0 / sr, 7.1);
+        assert!((a - b).abs() > 1e-4, "{a} {b}");
     }
 }
