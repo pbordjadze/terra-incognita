@@ -80,11 +80,10 @@ pub struct Growth {
     buf: wgpu::Buffer,
     inst: wgpu::Buffer,
     cap: usize,
-    dens_pipe: wgpu::RenderPipeline,
-    solid_pipe: wgpu::RenderPipeline,
+    /// The three pipelines (`pipelines`), made on a thread of their own while the toy opens.
+    pipes: toy_kit::later::Later<[wgpu::RenderPipeline; 3]>,
     dens_layout: wgpu::BindGroupLayout,
     dens_bind: wgpu::BindGroup,
-    shade_pipe: wgpu::RenderPipeline,
     shade_layout: wgpu::BindGroupLayout,
     shade_bind: wgpu::BindGroup,
     dens: wgpu::TextureView,
@@ -201,12 +200,17 @@ fn field_res(ctx: &Ctx) -> f32 {
 /// The three pipelines: the field summed (far birds, reeds), the near birds' field (each bird
 /// apart), and the shading of the skin.
 fn pipelines(
-    ctx: &Ctx,
+    gpu: &toy_kit::Gpu,
     [dens_layout, sky_layout, shade_layout]: [&wgpu::BindGroupLayout; 3],
-    dens_shader: &wgpu::ShaderModule,
-    shade_shader: &wgpu::ShaderModule,
 ) -> [wgpu::RenderPipeline; 3] {
-    let dev = &ctx.gpu.device;
+    let dens_shader = &gpu.shader("growth field", include_str!("growth_density.wgsl"));
+    let shade_src = format!(
+        "{}\n{}",
+        include_str!("sky.wgsl"),
+        include_str!("growth.wgsl")
+    );
+    let shade_shader = &gpu.shader("growth shade", &shade_src);
+    let dev = &gpu.device;
     let add = wgpu::BlendComponent {
         src_factor: wgpu::BlendFactor::One,
         dst_factor: wgpu::BlendFactor::One,
@@ -295,7 +299,7 @@ fn pipelines(
         "vs_main",
         "fs_growth",
         false,
-        ctx.gpu.format,
+        gpu.format,
         None,
     );
     [dens_pipe, solid_pipe, shade_pipe]
@@ -306,13 +310,6 @@ impl Growth {
         let gpu = &ctx.gpu;
         let dev = &gpu.device;
         let res = field_res(ctx);
-        let dens_shader = gpu.shader("growth field", include_str!("growth_density.wgsl"));
-        let shade_src = format!(
-            "{}\n{}",
-            include_str!("sky.wgsl"),
-            include_str!("growth.wgsl")
-        );
-        let shade_shader = gpu.shader("growth shade", &shade_src);
         let buf = dev.create_buffer(&wgpu::BufferDescriptor {
             label: Some("growth u"),
             size: std::mem::size_of::<DensU>() as u64,
@@ -351,12 +348,15 @@ impl Growth {
             label: Some("growth shade"),
             entries: &[tex(0), tex(1)],
         });
-        let [dens_pipe, solid_pipe, shade_pipe] = pipelines(
-            ctx,
-            [&dens_layout, sky_layout, &shade_layout],
-            &dens_shader,
-            &shade_shader,
-        );
+        let pipes = {
+            let (gpu, layouts) = (
+                gpu.clone(),
+                [&dens_layout, sky_layout, &shade_layout].map(Clone::clone),
+            );
+            toy_kit::later::Later::new(move || {
+                pipelines(&gpu, [&layouts[0], &layouts[1], &layouts[2]])
+            })
+        };
         let dens = field(ctx, res);
         let solid_dens = field(ctx, res);
         let shade_bind = shade_bind(ctx, &shade_layout, &dens, &solid_dens);
@@ -371,11 +371,9 @@ impl Growth {
             buf,
             inst,
             cap,
-            dens_pipe,
-            solid_pipe,
+            pipes,
             dens_layout,
             dens_bind,
-            shade_pipe,
             shade_layout,
             shade_bind,
             dens,
@@ -393,6 +391,11 @@ impl Growth {
                 | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         })
+    }
+
+    /// Whether its pipelines are made (for the toy's `warm`).
+    pub fn ready(&mut self) -> bool {
+        self.pipes.ready()
     }
 
     pub fn resize(&mut self, ctx: &Ctx) {
@@ -618,22 +621,23 @@ impl Growth {
             .queue
             .write_buffer(&self.inst, 0, bytemuck::cast_slice(&self.balls));
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        let [dens_pipe, solid_pipe, shade_pipe] = self.pipes.wait();
         {
             let mut rp = pass(&mut enc, &self.dens, "growth field");
-            rp.set_pipeline(&self.dens_pipe);
+            rp.set_pipeline(dens_pipe);
             rp.set_bind_group(0, &self.dens_bind, &[]);
             rp.set_vertex_buffer(0, self.inst.slice(..));
             rp.draw(0..6, n_near..self.balls.len() as u32);
         }
         {
             let mut rp = pass(&mut enc, &self.solid_dens, "growth near birds");
-            rp.set_pipeline(&self.solid_pipe);
+            rp.set_pipeline(solid_pipe);
             rp.set_bind_group(0, &self.dens_bind, &[]);
             rp.draw(0..6, 0..birds);
         }
         {
             let mut rp = pass(&mut enc, target, "growth shade");
-            rp.set_pipeline(&self.shade_pipe);
+            rp.set_pipeline(shade_pipe);
             rp.set_bind_group(0, sky, &[]);
             rp.set_bind_group(1, &self.shade_bind, &[]);
             rp.draw(0..3, 0..1);

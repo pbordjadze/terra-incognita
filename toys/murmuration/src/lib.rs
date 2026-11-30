@@ -11,6 +11,7 @@ mod count;
 pub mod flock;
 mod growth;
 mod opening;
+mod pipes;
 pub mod sky;
 pub mod sun;
 mod wind;
@@ -118,12 +119,12 @@ pub struct Murmuration {
     reduce_motion: bool,
     ears: Arc<Ears>,
     // GPU
-    sky_pipe: wgpu::RenderPipeline,
-    reed_pipe: wgpu::RenderPipeline,
+    /// The sky's, the reeds' and the birds' pipelines, made on a thread of their own while the toy
+    /// opens (pipes.rs).
+    pipes: toy_kit::later::Later<pipes::Pipes>,
     sky_bind: wgpu::BindGroup,
     sky_buf: wgpu::Buffer,
     sky_tex: wgpu::Texture,
-    bird_pipe: wgpu::RenderPipeline,
     bird_bind: wgpu::BindGroup,
     bird_buf: wgpu::Buffer,
     inst: wgpu::Buffer,
@@ -342,8 +343,6 @@ impl Toy for Murmuration {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let gpu = &ctx.gpu;
         let dev = &gpu.device;
-        let sky_shader = gpu.shader("sky", include_str!("sky.wgsl"));
-        let bird_shader = gpu.shader("birds", include_str!("birds.wgsl"));
         let uni = |size: u64, label: &str| {
             dev.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -426,66 +425,6 @@ impl Toy for Murmuration {
                 },
             ],
         });
-        let ms = wgpu::MultisampleState {
-            count: MSAA,
-            mask: !0,
-            alpha_to_coverage_enabled: false,
-        };
-        let sky_pl = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("sky"),
-            bind_group_layouts: &[Some(&sky_layout)],
-            immediate_size: 0,
-        });
-        let sky_pipe = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("sky"),
-            layout: Some(&sky_pl),
-            vertex: wgpu::VertexState {
-                module: &sky_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: ms,
-            fragment: Some(wgpu::FragmentState {
-                module: &sky_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: gpu.format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-        let reed_pipe = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("reeds"),
-            layout: Some(&sky_pl),
-            vertex: wgpu::VertexState {
-                module: &sky_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: ms,
-            fragment: Some(wgpu::FragmentState {
-                module: &sky_shader,
-                entry_point: Some("fs_reeds"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: gpu.format,
-                    blend: Some(toy_kit::Gpu::over()),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
         let bird_layout = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("birds"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -507,44 +446,10 @@ impl Toy for Murmuration {
                 resource: bird_buf.as_entire_binding(),
             }],
         });
-        let bird_pl = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("birds"),
-            bind_group_layouts: &[Some(&bird_layout)],
-            immediate_size: 0,
-        });
-        let attrs = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
-        let bird_pipe = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("birds"),
-            layout: Some(&bird_pl),
-            vertex: wgpu::VertexState {
-                module: &bird_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Inst>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &attrs,
-                })],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: ms,
-            fragment: Some(wgpu::FragmentState {
-                module: &bird_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: gpu.format,
-                    blend: Some(toy_kit::Gpu::over()),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipes = {
+            let (gpu, sky, birds) = (gpu.clone(), sky_layout.clone(), bird_layout.clone());
+            toy_kit::later::Later::new(move || pipes::make(&gpu, &sky, &birds))
+        };
         let inst = dev.create_buffer(&wgpu::BufferDescriptor {
             label: Some("birds"),
             size: (BIRDS * std::mem::size_of::<Inst>()) as u64,
@@ -591,12 +496,10 @@ impl Toy for Murmuration {
             t: 0.0,
             reduce_motion: ctx.reduce_motion,
             ears: Arc::new(Ears::default()),
-            sky_pipe,
-            reed_pipe,
+            pipes,
             sky_bind,
             sky_buf,
             sky_tex,
-            bird_pipe,
             bird_bind,
             bird_buf,
             inst,
@@ -964,14 +867,15 @@ impl Toy for Murmuration {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            rp.set_pipeline(&self.sky_pipe);
+            let pipes = self.pipes.wait();
+            rp.set_pipeline(&pipes.sky);
             rp.set_bind_group(0, &self.sky_bind, &[]);
             rp.draw(0..3, 0..1);
-            rp.set_pipeline(&self.bird_pipe);
+            rp.set_pipeline(&pipes.birds);
             rp.set_bind_group(0, &self.bird_bind, &[]);
             rp.set_vertex_buffer(0, self.inst.slice(..));
             rp.draw(0..90, 0..inst.len() as u32);
-            rp.set_pipeline(&self.reed_pipe);
+            rp.set_pipeline(&pipes.reeds);
             rp.set_bind_group(0, &self.sky_bind, &[]);
             rp.draw(0..3, 0..1);
         }
