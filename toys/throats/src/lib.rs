@@ -36,7 +36,12 @@ struct U {
     ppp: f32,
     night: f32,
     grid: [f32; 2],
-    _p: [f32; 2],
+    /// 1 under Reduce Motion: the dots keep still on their rocks
+    still: f32,
+    _p: f32,
+    /// where the dots' figure turns round (rocks)
+    hub: [f32; 2],
+    _q: [f32; 2],
 }
 
 struct Finger {
@@ -53,6 +58,9 @@ pub struct Throats {
     texels: Vec<[f32; 4]>,
     /// world point at the screen's centre (rocks) and points a rock
     center: [f64; 2],
+    /// where the dots' figure turns round: the view's middle when the toy opened, then fixed to the
+    /// hill, so a pinch or a pan never moves a dot to another orbit
+    hub: [f64; 2],
     pt: f64,
     acc: f64,
     t: f64,
@@ -289,6 +297,7 @@ impl Toy for Throats {
             texels: vec![[0.0; 4]; W * H],
             // (where the view opens is chosen once the hill has run ahead: `warm`)
             center: [W as f64 * 0.5, H as f64 * 0.5],
+            hub: [W as f64 * 0.5, H as f64 * 0.5],
             pt: Self::open_pt(pts),
             acc: 0.0,
             t: 0.0,
@@ -326,6 +335,7 @@ impl Toy for Throats {
         }
         let pts = self.size_pt;
         self.center = Self::opening(&self.hill, pts.map(|v| v / Self::open_pt(pts)));
+        self.hub = self.center;
         true
     }
 
@@ -442,7 +452,10 @@ impl Toy for Throats {
             ppp,
             night: 0.0,
             grid: [W as f32, H as f32],
-            _p: [0.0; 2],
+            still: if ctx.reduce_motion { 1.0 } else { 0.0 },
+            _p: 0.0,
+            hub: [self.hub[0] as f32, self.hub[1] as f32],
+            _q: [0.0; 2],
         };
         gpu.queue
             .write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));

@@ -3,7 +3,7 @@
 // an IBM 2250, the colour "added by editing with an optical printer" (SOURCES.md). Each rock is a dot on
 // black at its place in the lattice; its holder's throat is the colour
 // the printer gives that dot's pass. While the hill is small, the dots turn on orbits in Whitney's
-// harmonic progression (see `fs_main`), over a faint still lattice. A newcomer's dot swells in; the loser's shrinks away as a ring. Close
+// harmonic progression (see `fs_main`), over the hillside out of focus. A newcomer's dot swells in; the loser's shrinks away as a ring. Close
 // in, each dot opens into a rosette that turns as its lizard turns. Outcrops and shrubs are left black.
 //
 // cells: one texel a rock (x: shown + 4*was + 16*look + 1024*ground (1 outcrop, 2 shrub), y: heading, z: seconds since it changed
@@ -17,7 +17,10 @@ struct U {
   ppp: f32,             // pixels a point
   night: f32,
   grid: vec2<f32>,      // the hill's size, cells
-  _p: vec2<f32>,
+  still: f32,           // 1 under Reduce Motion
+  _p: f32,
+  hub: vec2<f32>,       // where the dots' figure turns round, cells (fixed to the hill)
+  _q: vec2<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var cells: texture_2d<f32>;
@@ -109,19 +112,26 @@ fn dots(w: vec2<f32>, k: i32, si: i32, orbit: f32, still: f32, t: f32, pxc: f32)
         if (held != k && was != k) { continue; }
         let bf = vec2<f32>(wrapc(cc));
         // its ring, counted out from the middle of the screen, and where on its orbit that ring has got to
-        let ring = floor(length(home - u.center) / (RING * sf));
+        // counted from the hub, the view's middle when the toy opened, then fixed to the hill (the
+        // nearest way round the torus), so a pinch or a pan moves the figure with the hill and never
+        // jumps a dot to another orbit
+        let rel0 = home - u.hub;
+        let rel = rel0 - u.grid * round(rel0 / u.grid);
+        let ring = floor(length(rel) / (RING * sf));
         let rate = (6.28318 / ORBIT_S) * f32(k) * ring;
-        // and where round the middle it stands: each dot's orbit starts out pointing away from the middle,
-        // so a ring's dots turn as one figure round it, not as parallel rows
-        let rel = home - u.center;
-        let an = t * rate + atan2(rel.y, rel.x);
-        let at = home + vec2(cos(an), sin(an)) * orbit;
+        // and where round the middle it stands: each dot's orbit passes through its home, starting there
+        // heading round the middle, so a ring's dots turn as one figure round it, not as parallel rows,
+        // and when every orbit comes round the dot is home again
+        let th = atan2(rel.y, rel.x);
+        let hub = home - vec2(cos(th), sin(th)) * orbit;
+        let an = t * rate + th;
+        let at = hub + vec2(cos(an), sin(an)) * orbit;
         // the shutter stays open a while, so a moving dot is filmed as its trace
         let an0 = an - min(rate * SHUTTER_S, 1.2);
-        let at0 = home + vec2(cos(an0), sin(an0)) * orbit;
+        let at0 = hub + vec2(cos(an0), sin(an0)) * orbit;
         // the trace follows the orbit's curve: two chords, through the middle of the arc
         let anm = 0.5 * (an + an0);
-        let atm = home + vec2(cos(anm), sin(anm)) * orbit;
+        let atm = hub + vec2(cos(anm), sin(anm)) * orbit;
         let q = w - at;
         let d = min(seg(w, at0, atm), seg(w, atm, at));
         // the dot's light is spread along its trace: a long trace is a faint one
@@ -167,14 +177,14 @@ fn dots(w: vec2<f32>, k: i32, si: i32, orbit: f32, still: f32, t: f32, pxc: f32)
   let pxc = u.scale;
   var col = vec3<f32>(0.0);
   // Whitney's differential motion: every dot turns on an orbit of its own, the dots of ring n out from
-  // the middle of the screen n times as fast as the first ring, and each colour's pass at its own
+  // the hub (where the view opened) n times as fast as the first ring, and each colour's pass at its own
   // harmonic (orange once, blue twice, yellow three times). So figures form, twist into spirals and
   // rosettes and come apart, and every ORBIT_S seconds every dot is back where it began and the field
   // snaps into its plain lattice. Two exposures on each frame: the hillside held still and out of focus,
   // faint, which keeps the throats' own spirals; and over it the monitor's sparse dots, one for each block of
   // rocks about DOT_PX apart, bright, on orbits wide enough to cross their neighbours'. Close in, the
   // orbits still and each rock holds its lizard.
-  let still = smoothstep(12.0, 26.0, pxc);
+  let still = max(smoothstep(12.0, 26.0, pxc), u.still);
   let si = i32(clamp(exp2(round(log2(DOT_PX / pxc))), 1.0, 8.0));
   let orbit = 0.9 * f32(si) * (1.0 - still);
   // each colour is its own pass through the printer, and each pass sits a little differently

@@ -620,7 +620,7 @@ impl Catatumbo {
                 );
                 if core && c.main && near > 0.7 && self.on[0] {
                     let seed = s.seed ^ (k as u64) << 3 ^ (j as u64) << 24;
-                    self.paint_fork([pa, pb], seed, [near, foot_y], r, z.min(1.0), ppp);
+                    self.paint_fork([pa, pb], seed, [near, foot_y], z.min(1.0), ppp);
                 }
             }
             // while the leader comes, the beam's head where it has got to
@@ -634,8 +634,8 @@ impl Catatumbo {
         }
     }
 
-    /// Where a stroke meets the water: while it comes, a streamer rising to meet it; then a splash of
-    /// light. `lit` is (how far the leader has come, the stroke's light, its afterglow).
+    /// Where a stroke meets the water, once the leader has landed: the trace's end burns brighter where
+    /// the beam dwells. `lit` is (how far the leader has come, the stroke's light, its afterglow).
     fn paint_foot(&mut self, s: &Strike, ppp: f64, lit: [f32; 3], leading: bool) {
         let [_, light, after] = lit;
         if !leading {
@@ -656,7 +656,6 @@ impl Catatumbo {
         seg: [[f64; 2]; 2],
         seed: u64,
         near_floor: [f64; 2],
-        r: f32,
         v: f32,
         ppp: f64,
     ) {
@@ -689,7 +688,6 @@ impl Catatumbo {
             let thin = 1.0 - i as f32 / n;
             let (qa, qb) = (px(w[0], ppp), px(w[1], ppp));
             let even = ((qb[0] - qa[0]).powi(2) + (qb[1] - qa[1]).powi(2)).sqrt();
-            let _ = r;
             scope::beam(
                 &mut self.painter,
                 qa,
