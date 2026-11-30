@@ -1,6 +1,6 @@
 //! The cars: on the two streets through the crossing, both ways, kept to the left as Japan drives. They
-//! go while their light is green and queue at the stop line while people cross. Drawn, not measured: a
-//! car every few seconds, at a city crawl, as plotted boxes.
+//! go while their street has the green (one street, then the other) and queue at the stop line while
+//! people cross. Drawn, not measured: a car every few seconds, at a city crawl, as plotted boxes.
 
 use crate::crowd::{Crowd, Rng, Stage};
 use crate::pen::Pens;
@@ -28,6 +28,9 @@ const THROUGH: f32 = 45.0;
 const ON_ROAD: f32 = 0.8;
 /// A car comes along each way every so many seconds (drawn).
 const EVERY: f32 = 4.0;
+/// The cars' turn is shared: one street's cars go, then the other's (drawn); no car starts over its
+/// line in the last seconds of its street's share, so the crossing is clear before the other street goes.
+const AMBER: f32 = 4.0;
 
 pub struct Car {
     /// its way (a lane and a direction), how far along (m), its speed (m/s)
@@ -109,8 +112,24 @@ impl Cars {
         }
     }
 
-    pub fn step(&mut self, signal: &Signal, crowd: &Crowd, dt: f32) {
-        let green = signal.phase == crate::signal::Phase::Cars;
+    /// Whether a way's street has the green now: the first half of the cars' turn is the first
+    /// street's, the second half the other's, each but its amber.
+    fn green(signal: &Signal, way: usize, t: f32) -> bool {
+        let half = crate::signal::CARS_S * 0.5;
+        let from = (way / 2) as f32 * half;
+        let age = signal.age(t);
+        signal.phase == crate::signal::Phase::Cars && age >= from && age < from + half - AMBER
+    }
+
+    /// Whether a car of another street is still over its line, in the crossing.
+    fn box_busy(&self, way: usize) -> bool {
+        self.cars.iter().any(|c| {
+            let stop = self.ways[c.way].3;
+            c.way / 2 != way / 2 && c.s + LONG * 0.5 > stop && c.s - LONG < stop + THROUGH
+        })
+    }
+
+    pub fn step(&mut self, signal: &Signal, crowd: &Crowd, t: f32, dt: f32) {
         for (w, due) in self.due.iter_mut().enumerate() {
             *due -= dt;
             if *due <= 0.0 {
@@ -136,7 +155,12 @@ impl Cars {
             let stop = self.ways[w].3;
             let mut room = f32::MAX;
             let (a, d, _, _) = self.ways[w];
-            if s + LONG * 0.5 < stop + 0.5 && (!green || someone_crossing(crowd, a, d, stop)) {
+            let short = s + LONG * 0.5 < stop + 0.5;
+            if short
+                && (!Self::green(signal, w, t)
+                    || self.box_busy(w)
+                    || someone_crossing(crowd, a, d, stop))
+            {
                 room = stop - s - LONG * 0.5;
             }
             // and for anyone in the road ahead of it

@@ -42,10 +42,11 @@ MAGNET by SHIBUYA109 on its corner. What is measured or published, what is a mod
   simulations. This is the "Step aside" rule. Its strength k = 1.5 m²/s², the walkers' radii (0.25 m each),
   the cap on its push (4 m/s²) and the 5 m a walker looks ahead are this toy's choices, not the paper's.
 - **Measured here** (`cargo run --release -p scramble --example measure`, two cycles from the opening):
-  with step aside on, crossers average 1.15 m/s at the busiest and some 20 of over a thousand stand in the
-  road; off (each walker only slows or stops for whoever is in its way, as if no one would step aside),
-  they average 0.9 m/s and some 280 stand, and crossings take a third longer. The flows stay fairly mixed
-  by this measure either way (of a crosser's in-line neighbours, 0.42–0.46 walk the other way): the lanes
+  with step aside on, crossers average 1.2 m/s at the busiest and some 20 of over a thousand stand in the
+  road, and 1,295 crossings are made; off (each walker only slows or stops for whoever is in its way, as
+  if no one would step aside), 966 are made, the slowest takes twice as long (122 s against 67 s), and
+  with waiting for the light off as well some 360 stand at once, at 0.8 m/s. The flows stay fairly mixed
+  by this measure either way (of a crosser's in-line neighbours, 0.29–0.36 walk the other way): the lanes
   are short and many, not two clean ones. A preferred side would sort them further, but no fetched
   source gives one for Shibuya, so the toy has none. Turning off the anisotropy (c = 1)
   changed nothing visible (it made the crowd slightly faster, not "sticky"), so it is in the model but is
@@ -59,7 +60,9 @@ MAGNET by SHIBUYA109 on its corner. What is measured or published, what is a mod
   starts across when the walk has too little left for them to reach the far kerb before the flashing ends.
 - 14 arrivals a second across the four corners, at most 1,500 people about (inside the published
   1,000–3,000 a crossing); 420 already waiting as the toy opens; which corner people go to (each side
-  38%, the diagonal 24%).
+  30%, the diagonal 40%: no source gives the share; it is set so the diagonal, the scramble's own way,
+  fills the middle). The waiting crowd stands up to about 7 m back from the kerb and fans out along it,
+  deepest at the corner, not a line along the kerb.
 - The sidewalks people come in by and leave along (`ARMS` in the build tool), placed by hand on the map.
 - The road: each street within half its width of its OSM centre line, at 3.1 m a lane and half a metre of
   gutter (a guess), and the junction between the crosswalks' ends; the kerbs are its outline. Walkers not
@@ -71,11 +74,13 @@ MAGNET by SHIBUYA109 on its corner. What is measured or published, what is a mod
   over it).
 - The camera: 85 m up and 35 m out from the crossing's middle, on the north-east side but turned 30°
   east of the way MAGNET's roof looks (the roof deck itself is 36 m up, 57 m out), so that the crossing's
-  long way runs up the screen; its painted crosswalks fitted to 95% of the screen's width. From the deck
-  the crossing is cut off at a phone's sides and the nearest walkers dwarf the far ones.
+  long way runs up the screen; its painted crosswalks fitted to 88% of the screen's width, set a little
+  low. From the deck the crossing is cut off at a phone's sides and the nearest walkers dwarf the far ones.
 - The cars: a car on each way every few seconds at 8 m/s, kept to the left as Japan drives, on the
   stretch of its way that is road; they stop 2.5 m short of the first painted crosswalk and for anyone in
-  the road ahead; the lanes they drive are drawn straight through the crossing.
+  the road ahead; the lanes they drive are drawn straight through the crossing. The cars' turn is
+  shared: one street's cars go for its first half, the other's for its second, and none starts over its
+  line in the last 4 s of its street's share or while the other street's cars are still in the crossing.
 - A finger's walker: it walks up to 1.7 m/s toward the finger, others give way to it more (×2.2) and it to
   them less (×0.35).
 - The figures' two contours (legs apart, legs passing) and the 1.4 m stride.

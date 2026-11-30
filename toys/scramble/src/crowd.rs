@@ -38,6 +38,10 @@ const JITTER: f32 = 0.25;
 /// How many arrive each second, across the four corners (drawn: about a thousand a crossing, SOURCES.md).
 pub const ARRIVALS: f32 = 14.0;
 pub const MOST: usize = 1500;
+/// A side crossing's share of the trips from a corner (each side; the diagonal takes the rest), and how
+/// deep behind the kerb the waiting crowd reaches (m): both drawn.
+const SIDE_SHARE: f32 = 0.3;
+const WAIT_DEEP: f32 = 7.0;
 /// How far either side of a crosswalk's middle a crosser keeps to (m; drawn).
 const WIDE: f32 = 3.4;
 /// Past this far from the crossing a walker leaving is gone (m).
@@ -75,6 +79,8 @@ pub struct Walker {
     /// the kerb it waits at (a point on it, and its normal away from the road)
     pub kerb: V2,
     pub kerb_n: V2,
+    /// where it stands while it waits: behind the kerb, in the crowd
+    pub spot: V2,
     /// how far to one side of the crosswalk's middle it keeps (m)
     pub side: f32,
     /// its pen (0 red, 1 blue: which way it crosses; 2 the reader's black), and where the pen has been
@@ -174,7 +180,7 @@ fn advance(w: &mut Walker, site: &Site, go: bool) {
         // along the sidewalk to its near end, then to the kerb
         Stage::In if w.leg == 0 && d < 3.0 => {
             w.leg = 1;
-            w.goal = add(w.kerb, mul(w.kerb_n, 0.6));
+            w.goal = w.spot;
         }
         Stage::In if w.leg == 1 && d < 2.5 => {
             w.stage = if go { Stage::Cross } else { Stage::Wait };
@@ -280,10 +286,11 @@ impl Crowd {
     /// A trip: from a corner, to another, by its crosswalk.
     fn trip(&mut self, site: &Site, from: usize) -> Way {
         let pick = self.rng.unit();
-        // the sides are walked more than the diagonals (drawn)
-        let to = if pick < 0.38 {
+        // the two diagonals take a large share, the scramble being the shortcut it is (drawn: no
+        // source counts the shares)
+        let to = if pick < SIDE_SHARE {
             (from + 1) % 4
-        } else if pick < 0.76 {
+        } else if pick < 2.0 * SIDE_SHARE {
             (from + 3) % 4
         } else {
             (from + 2) % 4
@@ -305,9 +312,11 @@ impl Crowd {
         let n = mul(along, -1.0);
         let t = [-along[1], along[0]];
         let side = self.rng.range(-2.6, 2.6);
-        let back = self.rng.range(0.3, 1.2);
         let kerb = add(s, mul(t, side));
-        let spot = pavement(site, add(kerb, mul(n, back)), n);
+        // where it would stand waiting: a crowd behind the kerb, deeper the more of it, fanning out
+        let deep = self.rng.range(0.3, 1.2) + self.rng.unit().powf(0.8) * WAIT_DEEP;
+        let fan = self.rng.range(-1.0, 1.0) * deep * 0.45;
+        let spot = pavement(site, add(add(kerb, mul(n, deep)), mul(t, fan)), n);
         let pick = |rng: &mut Rng, c: usize| {
             let arms = &site.corners[c].arms;
             arms[(rng.unit() * arms.len() as f32) as usize % arms.len()]
@@ -317,12 +326,7 @@ impl Crowd {
         let arm_out = pick(&mut self.rng, to);
         let jitter = [self.rng.range(-1.5, 1.5), self.rng.range(-1.5, 1.5)];
         let (p, stage, goal) = if waiting {
-            let deep = self.rng.range(0.0, 1.0).powf(0.7) * 8.0;
-            let p = add(
-                add(spot, mul(n, deep)),
-                mul(t, self.rng.range(-1.0, 1.0) * (1.0 + deep * 0.4)),
-            );
-            (pavement(site, p, n), Stage::Wait, spot)
+            (spot, Stage::Wait, spot)
         } else {
             let p = add(mul(add(arm_in[0], arm_in[1]), 0.5), jitter);
             let away = unit(sub(arm_in[0], arm_in[1]));
@@ -343,6 +347,7 @@ impl Crowd {
             out: [add(arm_out[0], jitter), add(arm_out[1], jitter)],
             kerb,
             kerb_n: n,
+            spot,
             side,
             pen: pen_of(along),
             trail: Trail::default(),
@@ -368,6 +373,7 @@ impl Crowd {
             out: [p, p],
             kerb: p,
             kerb_n: [0.0, 1.0],
+            spot: p,
             side: 0.0,
             pen: 2,
             trail: Trail::default(),

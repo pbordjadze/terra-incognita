@@ -103,7 +103,7 @@ impl Scramble {
         self.t += DT;
         self.signal.step(self.t);
         self.crowd.step(&self.site, &self.signal, DT);
-        self.cars.step(&self.signal, &self.crowd, DT);
+        self.cars.step(&self.signal, &self.crowd, self.t, DT);
     }
 
     fn resized(&mut self, ctx: &Ctx) {
