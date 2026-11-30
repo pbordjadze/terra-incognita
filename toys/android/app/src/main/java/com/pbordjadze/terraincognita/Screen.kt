@@ -75,11 +75,11 @@ fun Screen(view: TerraView, chrome: Chrome?, reader: Boolean) {
 
     // the sheet as the chrome says: up when it opens, put away when the kit closes it
     LaunchedEffect(open) { if (open) sheetState.expand() else if (sheetState.currentValue != SheetValue.Hidden) sheetState.hide() }
-    // swiped down by the reader: the kit closes its sheet
+    // swiped down by the reader (to hidden, or to the peek, which at 0 dp is as hidden): the kit closes its sheet
     LaunchedEffect(sheetState) {
         var was = sheetState.currentValue
         snapshotFlow { sheetState.currentValue }.collect { v ->
-            if (v == SheetValue.Hidden && was != SheetValue.Hidden && now?.sheet != null) view.tell(Say.CLOSE)
+            if (was == SheetValue.Expanded && v != SheetValue.Expanded && now?.sheet != null) view.tell(Say.CLOSE)
             was = v
         }
     }

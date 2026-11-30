@@ -28,16 +28,9 @@ for abi in $ABIS; do TARGETS+=(-t "$abi"); done
 echo "== data and icon"
 rm -rf "$APP/assets/data"
 python3 "$ROOT/tools/toys/assets.py" terra "$APP/assets/data"
-python3 - "$ROOT/toys/terra/icon.png" "$APP/res" <<'PY'
-import sys
-from pathlib import Path
-from PIL import Image
-icon, res = Image.open(sys.argv[1]).convert('RGB'), Path(sys.argv[2])
-for name, px in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
-    d = res / f'mipmap-{name}'
-    d.mkdir(parents=True, exist_ok=True)
-    icon.resize((px, px), Image.LANCZOS).save(d / 'ic_launcher.png')
-PY
+# the 1024 px icon as it is, once (density-free): Android scales it for the launcher
+mkdir -p "$APP/res/drawable-nodpi"
+cp "$ROOT/toys/terra/icon.png" "$APP/res/drawable-nodpi/ic_launcher.png"
 echo "== gradle"
 cd "$ROOT/toys/android"
 ./gradlew -q --no-daemon -PterraBuild="$BUILD" assembleRelease

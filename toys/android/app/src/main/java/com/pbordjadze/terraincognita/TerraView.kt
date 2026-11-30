@@ -40,6 +40,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
     private val field = DoubleArray(3) { Double.NaN }
     private var heading = Double.NaN
     private val rotation = FloatArray(9)
+    private val remapped = FloatArray(9)
     private val orientation = FloatArray(3)
     /** A toy to open once Terra has started (an intent's `toy` extra). */
     var openAtStart: String? = null
@@ -63,8 +64,12 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        size = width to height
         when {
-            handle == 0L -> start(holder.surface, width, height)
+            handle == 0L -> {
+                start(holder, width, height)
+                return
+            }
             newSurface -> TerraNative.surface(handle, holder.surface, width, height, density)
             else -> TerraNative.resize(handle, width, height, density)
         }
@@ -80,8 +85,29 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         Choreographer.getInstance().removeFrameCallback(this)
     }
 
-    private fun start(surface: Surface, width: Int, height: Int) {
-        val data = Data.unpack(context)
+    /** The surface's size in pixels, as last told. */
+    private var size = 0 to 0
+    private var unpacking = false
+
+    /** Terra's data unpacked off the main thread (the first launch of a version copies it out of the APK), then
+     * Terra started on the surface as it is by then. */
+    private fun start(holder: SurfaceHolder, width: Int, height: Int) {
+        if (unpacking) return
+        Data.ready(context)?.let {
+            begin(it, holder.surface, width, height)
+            return
+        }
+        unpacking = true
+        Thread {
+            val data = Data.unpack(context)
+            post {
+                unpacking = false
+                if (handle == 0L && holder.surface.isValid) begin(data, holder.surface, size.first, size.second)
+            }
+        }.start()
+    }
+
+    private fun begin(data: File, surface: Surface, width: Int, height: Int) {
         val store = File(context.filesDir, "toy.json").path
         val log = File(context.filesDir, "toy-log.txt").path
         handle = TerraNative.start(surface, width, height, density, data.path, store, log)
@@ -91,6 +117,9 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         settingsChanged()
         if (reader) tell(Say.reader(true))
         openAtStart?.let { TerraNative.openToy(handle, it) }
+        newSurface = false
+        drawing = true
+        Choreographer.getInstance().postFrameCallback(this)
     }
 
     /** Dark mode and the system's "Remove animations", told to the toy. */
@@ -104,6 +133,8 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
     override fun onConfigurationChanged(newConfig: Configuration?) {
         super.onConfigurationChanged(newConfig)
         settingsChanged()
+        // (a density change alone brings no surfaceChanged)
+        if (handle != 0L && size.first > 0) TerraNative.resize(handle, size.first, size.second, density)
     }
 
     override fun doFrame(frameTimeNanos: Long) {
@@ -208,7 +239,13 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
             }
             Sensor.TYPE_ROTATION_VECTOR -> {
                 SensorManager.getRotationMatrixFromVector(rotation, v)
-                SensorManager.getOrientation(rotation, orientation)
+                // held upright the top's azimuth breaks down (pitch near 90°): there, the way the back faces
+                if (Math.abs(rotation[8]) < 0.5f) {
+                    SensorManager.remapCoordinateSystem(rotation, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped)
+                    SensorManager.getOrientation(remapped, orientation)
+                } else {
+                    SensorManager.getOrientation(rotation, orientation)
+                }
                 heading = Math.toDegrees(orientation[0].toDouble())
             }
         }

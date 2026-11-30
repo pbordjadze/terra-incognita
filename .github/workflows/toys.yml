@@ -170,8 +170,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - name: Build the APK
         run: |
+          set -o pipefail
           command -v cargo-ndk > /dev/null || cargo install -q cargo-ndk --version 4.1.2 --locked
-          pip install -q pillow
           mkdir -p out
           BUILD="$BUILD" bash toys/android/build.sh out 2>&1 | tee out/apk-build.log | tail -30
       - name: KVM for the emulator
