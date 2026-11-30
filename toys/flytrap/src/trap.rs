@@ -29,7 +29,7 @@ pub const SNAP_S: [f32; 4] = [0.28, 0.38, 0.53, 0.77];
 /// A trap dies after this many closings.
 pub const LIFE: u32 = 4;
 /// The open gape, each lobe's angle from the trap's midplane (radians).
-pub const OPEN: f32 = 0.55;
+pub const OPEN: f32 = 0.45;
 /// Shut loosely (teeth crossed, a gap a small insect can pass).
 pub const LOOSE: f32 = 0.10;
 

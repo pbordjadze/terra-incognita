@@ -62,3 +62,11 @@ touch, the teeth turning back one by one as the calcium falls. The probe is a th
 on the hair it touches. White dust specks are rare. · Conductor: done (three rounds, the coordinator's
 cap). Left for Paul's look: whether the open traps now read as jaws at first sight; the hall's music
 under a snap; whether a fingertip finds the hairs on a phone.
+
+## After round 3 · 2026-11-30 ET · the coordinator's look at the pitch still
+The near traps still read as single red half-discs with a green rind. Checked against a Commons photograph
+("Jaws venus fly trap.jpg"): the cilia, long pale green spikes broad at the rim, are what say flytrap.
+Maker's answer: the teeth are now long (a quarter of the leaf's length), broad-based, pale and in the
+green stencil, fringing both rims; the gape is narrower (about 50°) and the midribs sit at least about
+30° off broadside, so one lobe shows its red inside and the other its green outside; the inner green margin
+is wider, as in the photograph. No further critic round; a fresh reader checks the still.

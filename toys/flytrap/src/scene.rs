@@ -193,7 +193,7 @@ impl Leaf {
 const LEAN_REST: f32 = 0.0;
 
 /// The least a midrib turns from broadside (its share along the lens's line of sight).
-const QUARTER: f32 = 0.7;
+const QUARTER: f32 = 0.45;
 
 pub fn leaves() -> Vec<Leaf> {
     // (heading deg, petiole, length, width, lean deg, turn deg)

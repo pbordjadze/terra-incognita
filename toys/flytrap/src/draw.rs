@@ -79,9 +79,11 @@ pub fn trap(m: &mut Mesh, tr: &Trap) {
 }
 
 fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize, gold: (usize, usize)) {
-    let len = 0.22 * tr.leaf.length * (0.4 + 0.6 * tr.grown);
-    // the cilia photograph dark against the pale sand: a mouth's fringe of spikes
-    let lum = 0.3 * (1.0 - 0.4 * tr.dead);
+    let len = 0.27 * tr.leaf.length * (0.4 + 0.6 * tr.grown);
+    // the cilia: long pale green spikes, broad at the rim, fringing the mouth (the colourist's green
+    // runs out along them)
+    let lum = 0.74 * (1.0 - 0.6 * tr.dead);
+    let dye = if tr.dead > 0.5 { D_NONE } else { D_GREEN };
     for k in 0..TEETH {
         let s = -0.9 + 1.8 * (k as f32 + 0.5 * lobe as f32) / (TEETH as f32 - 0.5);
         let (rim, n_in) = tr.lobe_point(fr, lobe, s, 1.0);
@@ -100,11 +102,11 @@ fn teeth(m: &mut Mesh, tr: &Trap, fr: &scene::Frame, lobe: usize, gold: (usize, 
         // its teeth turning back one by one as the calcium falls
         let (group, within) = (k / 4, k % 4);
         if group < gold.0 && within < gold.1.min(3) {
-            m.line(rim, mid, 0.05, 0.04, 0.8, D_GOLD, 2.0);
-            m.line(mid, tip, 0.04, 0.02, 0.82, D_GOLD, 1.6);
+            m.line(rim, mid, 0.1, 0.06, 0.82, D_GOLD, 2.4);
+            m.line(mid, tip, 0.06, 0.015, 0.84, D_GOLD, 1.6);
         } else {
-            m.line(rim, mid, 0.032, 0.022, lum, D_NONE, 1.2);
-            m.line(mid, tip, 0.022, 0.008, lum * 1.05, D_NONE, 0.9);
+            m.line(rim, mid, 0.08, 0.04, lum, dye, 2.0);
+            m.line(mid, tip, 0.05, 0.01, lum * 1.05, dye, 1.2);
         }
     }
 }
