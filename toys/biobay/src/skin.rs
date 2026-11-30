@@ -73,7 +73,7 @@ impl Skin {
             self.press_body(head, tail, depth);
         }
         // the shape the pushes ask for: a pushed point holds its height, the rubber between is stretched
-        // flat, held to the frame (screened Poisson: h = (sum of four neighbours + k p) / (4 + k))
+        // flat, held to the frame (screened Poisson: h = (sum of four neighbours + 4 k p) / (4 + k))
         let k = STIFF * CELL * CELL;
         for _ in 0..SWEEPS {
             self.scratch.copy_from_slice(&self.rest);

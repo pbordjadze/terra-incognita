@@ -349,15 +349,6 @@ impl Bay {
             self.charge[i] += (1.0 - self.charge[i]) * back;
         }
     }
-
-    /// The grid as the field's texels: (light, charge, stir, -).
-    pub fn texels(&self, out: &mut Vec<[f32; 4]>) {
-        out.clear();
-        out.extend(
-            (0..self.stir.len())
-                .map(|i| [self.light[i].min(60.0), self.charge[i], self.stir[i], 0.0]),
-        );
-    }
 }
 
 pub fn dist(a: [f32; 2], b: [f32; 2]) -> f32 {

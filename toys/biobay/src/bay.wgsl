@@ -91,7 +91,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
 
   // the room: black, until the moon brings the house lights up and the beams wash out on the grey rubber
   // the house lights hang above the skin: the rubber shows its bumps lit from the top, shadowed below
-  let house = RUBBER * clamp(0.9 - gy * 2.5 + 0.25 * smoothstep(0.0, 1.5, z), 0.3, 1.8);
+  let house = RUBBER * clamp(0.9 + gy * 2.5 + 0.25 * smoothstep(0.0, 1.5, z), 0.3, 1.8);
   let room = mix(VELVET, house, moon);
   col = room + col * mix(1.0, 0.14, moon);
   // the frame that hides the lamps, at the edges of the screen, a hair lighter than the velvet
