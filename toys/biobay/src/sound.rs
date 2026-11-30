@@ -78,19 +78,31 @@ fn template(k: usize, x: f32) -> f32 {
 /// An ornament for a frame: the wheel's template (crossing to the next as it turns), sharpened by
 /// `sharp` (0 flat .. 1 pointed, deep troughs) and drawn `deep` (0..1).
 fn draw(out: &mut [f32; N], wheel: f32, sharp: f32, deep: f32) {
+    // the wheels' filters go round and round: only the place on the wheel matters
     let wheel = if wheel.is_finite() {
-        wheel.max(0.0)
+        wheel.rem_euclid(4.0)
     } else {
         0.0
     };
-    let (k, mix) = (wheel.floor() as usize, wheel.fract());
-    let p = 0.5 + 2.5 * sharp.clamp(0.0, 1.0);
+    let (k, mix) = (wheel.floor() as usize % 4, wheel.fract());
+    let sharp = if sharp.is_finite() {
+        sharp.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let p = 0.5 + 2.5 * sharp;
+    let (mut plain, mut shaped) = (0.0f32, 0.0f32);
     for (i, v) in out.iter_mut().enumerate() {
         let x = i as f32 / N as f32;
         let t = template(k, x) * (1.0 - mix) + template(k + 1, x) * mix;
         // a flat figure squashes its points; a sharp one leaves only the points
-        *v = t.signum() * t.abs().powf(p) * deep;
+        *v = t.signum() * t.abs().powf(p);
+        plain += t * t;
+        shaped += *v * *v;
     }
+    // and, by his rule, the sharper the louder
+    let gain = deep * (plain / shaped.max(1e-9)).sqrt() * (0.6 + 0.6 * sharp);
+    out.iter_mut().for_each(|v| *v *= gain);
 }
 
 /// A short ornament stamped over the tracks for a few frames: a template, its pitch and pan, how
@@ -105,6 +117,9 @@ struct Grain {
     frames: u32,
     keep: f32,
     phase: f32,
+    /// Samples left of its present frame (-1 not begun): a grain keeps its own frames, from the
+    /// moment it begins, not the tracks'.
+    left: f32,
 }
 
 pub struct Sound {
@@ -117,6 +132,8 @@ pub struct Sound {
     into: f32,
     track: [Track; 2],
     noise: Noise,
+    /// Each track's place, left to right ((left, right) gains).
+    pans: [(f32, f32); TRACKS],
 }
 
 fn note(height: f32) -> f32 {
@@ -135,6 +152,7 @@ impl Sound {
             into: f32::MAX,
             track: [Track::new(6500.0, 0.003), Track::new(6500.0, 0.003)],
             noise: Noise::new(0x0b1b_a7a0),
+            pans: std::array::from_fn(|k| pan(-0.75 + 0.5 * k as f32)),
         }
     }
 
@@ -165,6 +183,7 @@ impl Sound {
                 frames: 5,
                 keep: 0.62,
                 phase: 0.0,
+                left: -1.0,
             });
         }
     }
@@ -183,13 +202,6 @@ impl Sound {
             draw(&mut self.tables[k], e.wheel[k].get(), sharp, level.sqrt());
             self.hz[k] = note(e.height[k].get());
         }
-        for g in self.grains.iter_mut() {
-            if g.frames > 0 {
-                g.frames -= 1;
-                g.amp *= g.keep;
-                g.hz *= g.rise;
-            }
-        }
         // the shower: a frame of spike each, high up, three a frame at most
         let drops = e.drops.take().min(3.0) as u32;
         for _ in 0..drops {
@@ -205,6 +217,7 @@ impl Sound {
                 frames: 1,
                 keep: 0.0,
                 phase: 0.0,
+                left: -1.0,
             });
         }
         if e.darts.take() >= 1.0 {
@@ -217,6 +230,7 @@ impl Sound {
                 frames: 2,
                 keep: 0.8,
                 phase: 0.0,
+                left: -1.0,
             });
         }
     }
@@ -232,11 +246,24 @@ impl Sound {
         for k in 0..TRACKS {
             self.phase[k] = (self.phase[k] + self.hz[k] / sr).fract();
             let s = self.tables[k][(self.phase[k] * N as f32) as usize % N] * 0.4;
-            let (gl, gr) = pan(-0.75 + 0.5 * k as f32);
+            let (gl, gr) = self.pans[k];
             l += s * gl;
             r += s * gr;
         }
         for g in self.grains.iter_mut().filter(|g| g.frames > 0) {
+            if g.left < 0.0 {
+                g.left = frame;
+            }
+            g.left -= 1.0;
+            if g.left <= 0.0 {
+                g.left += frame;
+                g.frames -= 1;
+                g.amp *= g.keep;
+                g.hz *= g.rise;
+                if g.frames == 0 {
+                    continue;
+                }
+            }
             g.phase = (g.phase + g.hz / sr).fract();
             let s = template(g.template, g.phase) * g.amp;
             let (gl, gr) = pan(g.pan);
@@ -275,14 +302,17 @@ mod tests {
     #[test]
     fn a_sharp_ornament_is_louder_than_a_flat_one_of_the_same_depth() {
         // Fischinger: "flat and shallow figures produce soft or distant-sounding tones … sharply-pointed
-        // shapes with deep troughs create the loudest volume"; here the depth carries the loudness, and a
-        // flat figure, squashed toward its peaks, carries more of it than a pointed one at one depth: so
-        // the sound takes both from the light, depth from its level and sharpness from its peak.
+        // shapes with deep troughs create the loudest volume".
         let rms = |t: &[f32; N]| (t.iter().map(|v| v * v).sum::<f32>() / N as f32).sqrt();
-        let (mut shallow, mut deep) = ([0.0; N], [0.0; N]);
+        let (mut flat, mut sharp, mut shallow) = ([0.0; N], [0.0; N], [0.0; N]);
+        draw(&mut flat, 1.0, 0.0, 0.8);
+        draw(&mut sharp, 1.0, 1.0, 0.8);
         draw(&mut shallow, 1.0, 0.0, 0.2);
-        draw(&mut deep, 1.0, 1.0, 1.0);
-        assert!(rms(&deep) > 2.0 * rms(&shallow));
+        assert!(rms(&sharp) > 1.5 * rms(&flat));
+        assert!(rms(&flat) > 3.0 * rms(&shallow));
+        let mut odd = [0.0; N];
+        draw(&mut odd, 1e30, f32::NAN, 0.5);
+        assert!(odd.iter().all(|v| v.is_finite()));
     }
 
     #[test]
