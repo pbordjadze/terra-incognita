@@ -39,7 +39,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let lamp = 1.0 - 0.3 * pool * pool;
   // the fibres of the sheet itself, faint
   let fibre = (noise2(tp * vec2<f32>(0.08, 0.9) + vec2<f32>(sd * 9.0, 0.0)) - 0.5) * 0.025;
-  var lum = (0.93 + fibre - 0.8 * dep) * lamp;
+  var lum = (0.95 + fibre - 0.82 * dep) * lamp;
 
   // the exposure, the stock's curve
   lum = clamp(lum * u.p1.y, 0.0, 1.0);
@@ -67,6 +67,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the projector
   let vig = length((uv - 0.5) * vec2<f32>(1.0, 0.75)) * 1.3;
   lum = lum * (1.0 - 0.32 * vig * vig * vig);
-  let col = vec3<f32>(lum * 1.0, lum * 0.962, lum * 0.89) + vec3<f32>(0.018, 0.016, 0.014);
+  let col = vec3<f32>(lum, lum * 0.985, lum * 0.955) + vec3<f32>(0.012, 0.012, 0.012);
   return vec4<f32>(col, 1.0);
 }

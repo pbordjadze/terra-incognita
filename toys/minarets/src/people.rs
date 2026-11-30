@@ -2,42 +2,92 @@
 //! right one, the pines, the graves and the visitors looking up.
 
 use crate::pencil::Pencil;
-use crate::scene::{bell_tilt, keeper_head, Frame, HALF, HOOK, OPEN};
+use crate::scene::{bell_tilt, keeper_head, Frame, HALF, HEAD, HOOK, OPEN};
 
-/// The caretaker, head and shoulders in the lantern's arch, his hands on its jambs, pushing.
+/// The caretaker, head and shoulders in the lantern's arch: dark hair and moustache, a waistcoat over his
+/// shirt. Shaking, his hands grip the jambs and his arms straighten and bend with each push; resting, he
+/// leans on the sill with his arms folded and watches the courtyard.
 pub fn keeper(p: &mut Pencil, f: Frame, lean: f64, effort: f64) {
     let h = keeper_head(lean);
     let at = |q: [f64; 2]| f.at(q);
-    // his head: a round outline, the cap of his hair, the shade of his face on the left
-    p.circle(at(h), 0.17, 1.1, 0.9);
-    let hair: Vec<[f64; 2]> = (0..=8)
-        .map(|k| {
-            let a = std::f64::consts::PI * (0.1 + 0.8 * k as f64 / 8.0);
-            at([h[0] + 0.17 * a.cos(), h[1] + 0.17 * a.sin()])
-        })
-        .collect();
-    p.path(&hair, 2.2, 0.8);
-    for k in 0..4 {
-        let y = h[1] - 0.1 + k as f64 * 0.05;
-        p.line(at([h[0] - 0.14, y]), at([h[0] - 0.06, y + 0.04]), 0.6, 0.5);
+    p.circle(at(h), HEAD, 1.2, 0.9);
+    // hair: a dark cap
+    let hair = |q: [f64; 2]| {
+        let d = [(q[0] - h[0]) / HEAD, (q[1] - h[1]) / HEAD];
+        d[0] * d[0] + d[1] * d[1] < 1.0 && d[1] > 0.25 - 0.2 * d[0]
+    };
+    hatch_in(
+        p,
+        f,
+        [h[0] - HEAD, h[1]],
+        [h[0] + HEAD, h[1] + HEAD],
+        1.2,
+        &hair,
+        0.85,
+    );
+    // eyes, moustache, the shade of his cheek
+    for s in [-1.0, 1.0] {
+        p.circle(at([h[0] + s * 0.07, h[1] + 0.02]), 0.018, 1.4, 0.9);
     }
-    // shoulders, and the arms out to the jambs: bent as he pulls, straight as he pushes
-    let neck = [h[0] * 0.8, h[1] - 0.2];
-    let sl = [neck[0] - 0.26, neck[1] - 0.07];
-    let sr = [neck[0] + 0.26, neck[1] - 0.07];
-    p.path(&[at(sl), at(neck), at(sr)], 1.1, 0.8);
-    p.line(at(sl), at([sl[0] + 0.02, OPEN[0]]), 1.0, 0.75);
-    p.line(at(sr), at([sr[0] - 0.02, OPEN[0]]), 1.0, 0.75);
-    let bend = 0.06 * (1.0 - effort.abs()) + 0.04 * lean;
-    for (s, sh) in [(-1.0, sl), (1.0, sr)] {
-        let hand = [s * 0.4, h[1] + 0.02];
-        let elbow = [
-            (sh[0] + hand[0]) * 0.5,
-            (sh[1] + hand[1]) * 0.5 - bend - 0.04,
-        ];
-        p.path(&[at(sh), at(elbow), at(hand)], 1.0, 0.8);
-        p.circle(at(hand), 0.035, 0.8, 0.8);
+    p.path(
+        &[
+            at([h[0] - 0.08, h[1] - 0.08]),
+            at([h[0], h[1] - 0.06]),
+            at([h[0] + 0.08, h[1] - 0.08]),
+        ],
+        2.0,
+        0.9,
+    );
+    // shoulders and waistcoat
+    let neck = [h[0] * 0.8, h[1] - HEAD - 0.03];
+    let sl = [neck[0] - 0.32, neck[1] - 0.08];
+    let sr = [neck[0] + 0.32, neck[1] - 0.08];
+    p.path(&[at(sl), at(neck), at(sr)], 1.2, 0.85);
+    p.line(at(sl), at([sl[0] + 0.02, OPEN[0]]), 1.1, 0.8);
+    p.line(at(sr), at([sr[0] - 0.02, OPEN[0]]), 1.1, 0.8);
+    let vest = |q: [f64; 2]| {
+        q[1] < neck[1] - 0.04 && (q[0] - neck[0]).abs() > 0.06 && (q[0] - neck[0]).abs() < 0.3
+    };
+    hatch_in(p, f, [sl[0], OPEN[0]], [sr[0], neck[1]], 1.5, &vest, 0.5);
+    if effort > 0.15 {
+        // shaking: hands on the jambs, the elbows working
+        let bend = 0.08 * (1.0 - effort.abs()) + 0.06 * lean;
+        for (s, sh) in [(-1.0, sl), (1.0, sr)] {
+            let hand = [s * 0.47, h[1] + 0.02];
+            let elbow = [
+                (sh[0] + hand[0]) * 0.5,
+                (sh[1] + hand[1]) * 0.5 - bend - 0.05,
+            ];
+            p.path(&[at(sh), at(elbow), at(hand)], 1.2, 0.85);
+            p.circle(at(hand), 0.045, 1.0, 0.85);
+        }
+    } else {
+        // resting: arms folded on the sill
+        let y = OPEN[0] + 0.08;
+        p.path(
+            &[at(sl), at([sl[0] + 0.04, y + 0.06]), at([sr[0] - 0.1, y])],
+            1.2,
+            0.85,
+        );
+        p.path(
+            &[at(sr), at([sr[0] - 0.04, y + 0.06]), at([sl[0] + 0.1, y])],
+            1.2,
+            0.85,
+        );
     }
+}
+
+/// Hatching in a tower's own metres, upright: a figure's shading in a leaning lantern.
+fn hatch_in(
+    p: &mut Pencil,
+    f: Frame,
+    lo: [f64; 2],
+    hi: [f64; 2],
+    gap: f64,
+    inside: &dyn Fn([f64; 2]) -> bool,
+    dark: f64,
+) {
+    crate::scene::tower_hatch(p, f, lo, hi, 1.2, gap, inside, &|_| dark);
 }
 
 /// The small bell hung in the right lantern's arch, swinging from its hook.

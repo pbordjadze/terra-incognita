@@ -17,7 +17,7 @@ pub const AXIS: f64 = 4.6;
 pub const TALL: f64 = 7.5;
 /// How much larger than life the sway is drawn: a 5 cm sway is a third of a degree, which no one would see
 /// on a phone; drawn larger, as an animator would, it reads.
-pub const SWAY_DRAWN: f64 = 10.0;
+pub const SWAY_DRAWN: f64 = 18.0;
 
 /// What one sheet shows of the moving things.
 #[derive(Clone, Copy, Debug, Default)]
@@ -45,7 +45,7 @@ impl Frame {
     pub fn new(i: usize, x: f64) -> Frame {
         Frame {
             axis: if i == 0 { -AXIS } else { AXIS },
-            lean: (x * SWAY_DRAWN / TALL).clamp(-0.2, 0.2),
+            lean: (x * SWAY_DRAWN / TALL).clamp(-0.32, 0.32),
         }
     }
     pub fn at(&self, p: [f64; 2]) -> [f64; 2] {
@@ -263,7 +263,7 @@ fn coursing(p: &mut Pencil) {
 /// Hatching in a tower's own upright metres (so its shading leans with it): `lo`..`hi` the region's box
 /// there, `inside` and `dark` asked in the tower's metres too.
 #[allow(clippy::too_many_arguments)] // a hatch's settings, as `Pencil::hatch` has them, and the tower
-fn tower_hatch(
+pub fn tower_hatch(
     p: &mut Pencil,
     f: Frame,
     lo: [f64; 2],
@@ -425,13 +425,15 @@ fn lattice(p: &mut Pencil, f: Frame, from: f64, to: f64) {
 
 /// Where the lantern opens (the tower's own metres above the roof): its foot, springing and apex. The
 /// lantern is drawn a little larger than it is, so the caretaker in it can be seen.
-pub const OPEN: [f64; 3] = [6.42, 6.95, 7.45];
-const OPEN_HALF: f64 = 0.42;
+pub const OPEN: [f64; 3] = [6.42, 7.0, 7.55];
+const OPEN_HALF: f64 = 0.5;
 
-/// The caretaker's head in the lantern (tower metres), leaning as he pushes.
+/// The caretaker's head in the lantern (tower metres), leaning as he pushes, and its radius (drawn a little
+/// large, as the lantern is).
 pub fn keeper_head(lean: f64) -> [f64; 2] {
-    [0.12 * lean, OPEN[0] + 0.62]
+    [0.14 * lean, OPEN[0] + 0.66]
 }
+pub const HEAD: f64 = 0.21;
 
 /// Who is in a lantern, kept light against its dark: the caretaker (his lean), the bell (its swing).
 #[derive(Clone, Copy, Debug)]
@@ -462,8 +464,8 @@ fn in_figure(q: [f64; 2], who: Figure) -> bool {
 
 fn in_keeper(q: [f64; 2], lean: f64) -> bool {
     let h = keeper_head(lean);
-    let head = (q[0] - h[0]).powi(2) + (q[1] - h[1]).powi(2) < 0.17 * 0.17;
-    let body = q[1] < h[1] - 0.1 && (q[0] - h[0] * 0.6).abs() < 0.3;
+    let head = (q[0] - h[0]).powi(2) + (q[1] - h[1]).powi(2) < HEAD * HEAD;
+    let body = q[1] < h[1] - 0.12 && (q[0] - h[0] * 0.6).abs() < 0.36;
     head || body
 }
 
@@ -471,10 +473,10 @@ fn lantern(p: &mut Pencil, f: Frame, top: f64, who: Figure) {
     let line =
         |p: &mut Pencil, a: [f64; 2], b: [f64; 2], w: f64, d: f64| p.line(f.at(a), f.at(b), w, d);
     let lt = top + 1.3;
-    line(p, [-0.62, top], [-0.62, lt], 1.3, 0.9);
-    line(p, [0.62, top], [0.62, lt], 1.3, 0.9);
-    line(p, [-0.74, lt], [0.74, lt], 1.3, 0.9);
-    line(p, [-0.74, lt - 0.1], [0.74, lt - 0.1], 0.8, 0.6);
+    line(p, [-0.72, top], [-0.72, lt], 1.3, 0.9);
+    line(p, [0.72, top], [0.72, lt], 1.3, 0.9);
+    line(p, [-0.84, lt], [0.84, lt], 1.3, 0.9);
+    line(p, [-0.84, lt - 0.1], [0.84, lt - 0.1], 0.8, 0.6);
     // the open arch the caretaker looks out of: dark inside, but for him
     let open = |w: [f64; 2]| {
         pointed(w[0], w[1], OPEN_HALF, OPEN[1], OPEN[2]) && w[1] > OPEN[0] && !in_figure(w, who)
@@ -502,25 +504,25 @@ fn lantern(p: &mut Pencil, f: Frame, top: f64, who: Figure) {
     // the cap: a small dome and its finial, shaded on its left
     let dome = |q: [f64; 2]| {
         let y = (q[1] - lt) / 0.62;
-        let x = q[0] / 0.68;
+        let x = q[0] / 0.78;
         y > 0.0 && x * x + y * y < 1.0
     };
     let pts: Vec<[f64; 2]> = (0..=14)
         .map(|k| {
             let a = std::f64::consts::PI * k as f64 / 14.0;
-            f.at([-0.68 * a.cos(), lt + 0.62 * a.sin()])
+            f.at([-0.78 * a.cos(), lt + 0.62 * a.sin()])
         })
         .collect();
     p.path(&pts, 1.3, 0.9);
     tower_hatch(
         p,
         f,
-        [-0.68, lt],
-        [0.68, lt + 0.62],
+        [-0.78, lt],
+        [0.78, lt + 0.62],
         1.3,
         1.8,
         &dome,
-        &|q| 0.6 * (1.0 - (q[0] + 0.68) / 0.9).clamp(0.0, 1.0) + 0.12,
+        &|q| 0.6 * (1.0 - (q[0] + 0.78) / 0.9).clamp(0.0, 1.0) + 0.12,
     );
     line(p, [0.0, lt + 0.62], [0.0, lt + 1.05], 1.1, 0.85);
     p.circle(f.at([0.0, lt + 0.85]), 0.07, 0.9, 0.85);

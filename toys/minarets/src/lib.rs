@@ -11,6 +11,7 @@
 //! `people.rs`) twelve times a second, each held for two frames, and the camera photographs it
 //! (`camera.wgsl`). The sound is a santur the towers play themselves (`music.rs`, `sound.rs`).
 
+pub mod birds;
 pub mod music;
 pub mod pencil;
 pub mod people;
@@ -40,10 +41,15 @@ struct Hold {
     from: [f64; 2],
     at: f64,
     moved: bool,
+    /// the tower's top when the finger took hold of it (m), once it has
+    base: Option<f64>,
 }
 
 pub struct Minarets {
     towers: Towers,
+    birds: birds::Birds,
+    /// the birds as the sheet now shows them
+    flock: Vec<birds::Bird>,
     music: music::Music,
     sound: sound::Sound,
     painter: Painter,
@@ -80,7 +86,7 @@ impl Minarets {
         let k = &self.towers.keeper;
         Pose {
             x: [self.towers.t[0].x, self.towers.t[1].x],
-            keeper: k.away <= 0.0,
+            keeper: true,
             effort: k.effort,
             lean: k.lean,
             bell: self.towers.bell.angle,
@@ -110,6 +116,9 @@ impl Minarets {
                 Figure::Bell(a) => people::bell(&mut p, f, a),
                 Figure::Nobody => {}
             }
+        }
+        for b in &self.flock {
+            birds::draw(&mut p, b);
         }
         people::courtyard(&mut p, bottom);
         // the visitors: nearer ones lower and larger
@@ -167,6 +176,8 @@ impl Toy for Minarets {
         towers.events.clear();
         Ok(Minarets {
             towers,
+            birds: birds::Birds::new(),
+            flock: Vec::new(),
             music: music::Music::default(),
             sound: sound::Sound::default(),
             painter: Painter::new(&ctx.gpu),
@@ -206,19 +217,22 @@ impl Toy for Minarets {
                         from: w,
                         at: e.t,
                         moved: false,
+                        base: None,
                     });
                 }
             }
             Phase::Move => {
                 if let Some(h) = self.hold.as_mut().filter(|h| h.id == e.id) {
                     let dx = w[0] - h.from[0];
-                    if dx.abs() > 0.12 || (w[1] - h.from[1]).abs() > 0.3 {
+                    if !h.moved && (dx.abs() > 0.12 || (w[1] - h.from[1]).abs() > 0.3) {
                         h.moved = true;
+                        h.base = None;
                     }
                     if h.moved {
-                        // the drawn tower follows the finger: where it holds, its lean is the finger's
-                        let up = (h.from[1] - ROOF).clamp(1.5, TALL);
-                        let top = (dx / SWAY_DRAWN * TALL / up).clamp(-0.12, 0.12);
+                        // the drawn tower follows the finger: taken where it was, it leans with the hand
+                        let base = *h.base.get_or_insert(self.towers.t[h.tower].x);
+                        let up = (h.from[1] - ROOF).clamp(2.5, TALL);
+                        let top = (base + dx / SWAY_DRAWN * TALL / up).clamp(-0.14, 0.14);
                         self.towers.hand = Some((h.tower, top));
                     }
                 }
@@ -249,15 +263,27 @@ impl Toy for Minarets {
 
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
+        // a finger held still on a tower steadies it: the hand eases it upright
+        if let Some(h) = self.hold.as_mut().filter(|h| !h.moved && t - h.at > 0.3) {
+            let x = self.towers.t[h.tower].x;
+            let base = *h.base.get_or_insert(x);
+            let k = (-(t - h.at - 0.3) / 0.35).exp();
+            self.towers.hand = Some((h.tower, base * k));
+        }
         self.towers.run(dt);
         let amp = [self.towers.t[0].amp, self.towers.t[1].amp];
         self.music.play(&self.sound, &self.towers.events, amp);
+        let up = self.birds.run(dt, amp);
+        if up > 0 {
+            self.sound.hit(sound::Hit::Flutter { birds: up as f32 });
+        }
         self.towers.events.clear();
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         let d = (t * rate).floor() as i64;
         if d != self.drawing || self.drawn.is_none() {
             self.drawing = d;
             self.pose = self.pose_now();
+            self.flock.clone_from(&self.birds.b);
         }
     }
 

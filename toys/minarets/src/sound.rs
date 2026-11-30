@@ -15,9 +15,22 @@ use toy_kit::Synth;
 /// A struck thing: a santur note (freq, how hard, where), the bell, a creak of the timbers.
 #[derive(Clone, Copy, Debug)]
 pub enum Hit {
-    Santur { freq: f32, vel: f32, pan: f32 },
-    Bell { vel: f32 },
-    Creak { vel: f32, pan: f32 },
+    Santur {
+        freq: f32,
+        vel: f32,
+        pan: f32,
+    },
+    Bell {
+        vel: f32,
+    },
+    Creak {
+        vel: f32,
+        pan: f32,
+    },
+    /// pigeons taking off: a clatter of wings
+    Flutter {
+        birds: f32,
+    },
 }
 
 #[derive(Default)]
@@ -87,6 +100,8 @@ struct Creak {
     pan: f32,
     next: f32,
     bp: [Biquad; 2],
+    /// wings, not timber: a clap is a burst of noise every wingbeat, not a single pulse
+    clap: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -252,6 +267,28 @@ impl Voice {
             match h {
                 Hit::Santur { freq, vel, pan } => self.santur(freq, vel, pan),
                 Hit::Bell { vel } => self.bell(vel),
+                Hit::Flutter { birds } => {
+                    // each bird's wings: a quick train of soft claps, through the creak's resonators tuned high
+                    let n = (birds as usize).min(4);
+                    for k in 0..n {
+                        if self.creaks.len() < 8 {
+                            let rate = self.rate;
+                            let f = 1700.0 + 500.0 * self.noise();
+                            let pan = self.noise() * 0.6;
+                            self.creaks.push(Creak {
+                                left: 0.45 + 0.1 * k as f32,
+                                vel: 0.5,
+                                pan,
+                                next: 0.02 * k as f32,
+                                bp: [
+                                    Biquad::bandpass(f, 1.5, rate),
+                                    Biquad::bandpass(f * 0.45, 1.2, rate),
+                                ],
+                                clap: true,
+                            });
+                        }
+                    }
+                }
                 Hit::Creak { vel, pan } => {
                     if self.creaks.len() < 8 {
                         let rate = self.rate;
@@ -265,6 +302,7 @@ impl Voice {
                                 Biquad::bandpass(f, 9.0, rate),
                                 Biquad::bandpass(f * 2.3, 7.0, rate),
                             ],
+                            clap: false,
                         });
                     }
                 }
@@ -285,7 +323,13 @@ impl Voice {
             let n = self.noise();
             let c = &mut self.creaks[i];
             let mut x = 0.0;
-            if pulse {
+            if c.clap {
+                // a wingbeat every ~110 ms, each a short burst of air
+                let ph = (c.next.rem_euclid(0.11)) / 0.11;
+                if c.left > 0.0 && c.next < 0.0 && ph > 0.8 {
+                    x = n * c.vel * (c.left / 0.5).min(1.0);
+                }
+            } else if pulse {
                 x = c.vel;
                 // the timber sticks and slips: pulses closer together as it lets go
                 c.next = 0.003 + 0.006 * (0.5 + 0.5 * n) * (c.left / 0.24).clamp(0.2, 1.0);

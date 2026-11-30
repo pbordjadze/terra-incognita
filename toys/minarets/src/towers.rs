@@ -124,8 +124,8 @@ impl Towers {
     /// A tap's push on tower `i`: a short shove of momentum `dir` (−1 left, +1 right).
     pub fn shove(&mut self, i: usize, dir: f64) {
         let i = i.min(1);
-        // about 1.5 cm of sway a shove: tapping in time with the swing builds it, out of time calms it
-        self.t[i].v += dir.clamp(-1.0, 1.0) * 0.2;
+        // about 2.5 cm of sway a shove: tapping in time with the swing builds it, out of time calms it
+        self.t[i].v += dir.clamp(-1.0, 1.0) * 0.35;
         self.keeper.away = 6.0;
     }
 
@@ -157,9 +157,10 @@ impl Towers {
             }
             if let Some((j, at)) = self.hand {
                 if j == i {
-                    // a finger holding the top: a stiff hand, as strong as a strong person
-                    let pull = (4.0e4 * (at - x)).clamp(-900.0, 900.0) - 120.0 * v;
-                    a += pull / MASS;
+                    // a finger holding the top is stronger than any person: the top follows it closely
+                    // (critically damped, about 40 ms behind), whatever the roof and the other tower do
+                    let wh = 25.0;
+                    a = wh * wh * (at - x) - 2.0 * wh * v;
                 }
             }
             acc[i] = a;
