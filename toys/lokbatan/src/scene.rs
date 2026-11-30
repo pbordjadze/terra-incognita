@@ -452,11 +452,10 @@ impl Shot<'_> {
                 )
             } else {
                 let o = s - flank;
-                (
-                    foot_x + f.side * 0.35 * o,
-                    0.0,
-                    0.25 * (b - (foot_x - x0).abs()) + 0.9 * o,
-                )
+                // out toward the reader, then turned aside along the block's front edge
+                let z = 0.25 * (b - (foot_x - x0).abs()) + 0.9 * o;
+                let over = (z - 1.05).max(0.0);
+                (foot_x + f.side * (0.35 * o + over), 0.0, z - over)
             };
             let x = x + 0.14 * (s * 2.3 + f.seed).sin() * s.min(1.0);
             let wob = 0.1 * (s * 3.1 + f.seed).sin();
