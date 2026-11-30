@@ -77,13 +77,16 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         captionGlass.layer.cornerCurve = .continuous
         captionGlass.clipsToBounds = true
         captionGlass.overrideUserInterfaceStyle = .dark
-        if #available(iOS 26.0, *) {
-            captionGlass.effect = UIGlassEffect(style: .regular)
-        } else {
+        if #unavailable(iOS 26.0) {
             captionGlass.contentView.backgroundColor = UIColor(white: 0.06, alpha: 0.62)
         }
         captionGlass.contentView.addSubview(caption)
         captionGlass.alpha = 0
+        if #available(iOS 26.0, *) {
+            captionGlass.effect = nil
+            captionGlass.alpha = 1
+            caption.alpha = 0
+        }
         captionGlass.isUserInteractionEnabled = false
         addSubview(captionGlass)
         title.font = UIFont.preferredFont(forTextStyle: .footnote)
@@ -323,6 +326,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         let scale = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 15, compatibleWith: traits) / 15
         tell(["text": ["scale": Double(scale)]])
         labelNow = nil
+        // (a size that leaves the kit's scale as it was sends no new chrome: the words are set again here)
+        showLabel(chrome?.label)
     }
 
     /// The toy's own words (its box in points, alpha and ink; a heading, a quieter line, plain lines), or none.
@@ -465,10 +470,24 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
             captionGlass.frame = CGRect(x: (bounds.width - w) / 2 - pad.left, y: mid - h / 2 - pad.top,
                                         width: w + pad.left + pad.right, height: h + pad.top + pad.bottom)
             caption.frame = CGRect(x: pad.left, y: pad.top, width: w, height: h)
-            UIView.animate(withDuration: 0.25) { self.captionGlass.alpha = 1 }
+            fadeCaption(true, 0.25)
             UIAccessibility.post(notification: .announcement, argument: text)
         } else {
-            UIView.animate(withDuration: 0.35) { self.captionGlass.alpha = 0 }
+            fadeCaption(false, 0.35)
+        }
+    }
+
+    /// The caption's glass in or out: Liquid Glass (iOS 26) materialises by animating its effect, never its
+    /// alpha, which would draw the glass wrongly; the blur before it fades.
+    func fadeCaption(_ on: Bool, _ seconds: Double) {
+        if #available(iOS 26.0, *) {
+            captionGlass.alpha = 1
+            UIView.animate(withDuration: seconds) {
+                self.captionGlass.effect = on ? UIGlassEffect(style: .regular) : nil
+                self.caption.alpha = on ? 1 : 0
+            }
+        } else {
+            UIView.animate(withDuration: seconds) { self.captionGlass.alpha = on ? 1 : 0 }
         }
     }
 
