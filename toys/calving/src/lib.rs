@@ -245,18 +245,28 @@ impl Calving {
         let h = |x: f32| sea.height(x) * WAVE_DRAWN;
         draw::glacier(&mut self.ink, &v, &self.fjord);
         let mut order: Vec<usize> = (0..self.fjord.bodies.len()).collect();
-        // the bigger the berg, the further back it stands
+        // the bigger the berg, the further back it stands; one stranded on the sill nearest the eye, in
+        // front of those drifting past behind it
+        let bodies = &self.fjord.bodies;
         order.sort_by(|a, b| {
-            self.fjord.bodies[*b]
-                .area
-                .partial_cmp(&self.fjord.bodies[*a].area)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            let (sa, sb) = (fjord::on_sill(&bodies[*a]), fjord::on_sill(&bodies[*b]));
+            sa.cmp(&sb).then(
+                bodies[*b]
+                    .area
+                    .partial_cmp(&bodies[*a].area)
+                    .unwrap_or(std::cmp::Ordering::Equal),
+            )
         });
-        for &i in &order {
-            draw::body(&mut self.ink, &v, &self.fjord.bodies[i], h);
+        let (adrift, stranded): (Vec<usize>, Vec<usize>) =
+            order.iter().partition(|i| !fjord::on_sill(&bodies[**i]));
+        for &i in &adrift {
+            draw::body(&mut self.ink, &v, &bodies[i], h);
         }
-        for &i in &order {
-            draw::edge(&mut self.ink, &v, &self.fjord.bodies[i]);
+        for &i in &adrift {
+            draw::edge(&mut self.ink, &v, &bodies[i]);
+        }
+        for &i in &stranded {
+            draw::body(&mut self.ink, &v, &bodies[i], h);
         }
         // the brash where no berg is
         let spans: Vec<(f32, f32)> = self.fjord.bodies.iter().filter_map(|b| b.sub_at).collect();

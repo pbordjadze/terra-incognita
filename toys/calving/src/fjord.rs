@@ -28,7 +28,7 @@ const SERAC_RATE: f32 = 0.16;
 const NOTCH_RATE: f32 = 1.3;
 const HOLLOW_RATE: f32 = 2.4;
 /// The current down the fjord the bergs drift on (m/s), and how fast they melt below the water (m/s).
-const DRIFT: f32 = -8.0;
+const DRIFT: f32 = -12.0;
 const MELT: f32 = 0.35;
 /// At most this many bergs: past it, the oldest melts away faster.
 const MAX_BODIES: usize = 7;
@@ -44,6 +44,11 @@ pub const RULES: [&str; 4] = [
     "A roll throws a wave",
     "The sill holds the deep bergs",
 ];
+
+/// A berg aground on the sill (not on the glacier's shoal).
+pub fn on_sill(b: &Body) -> bool {
+    b.aground > 0.0 && b.pos[0] < 340.0
+}
 
 /// The fjord's bed (m, negative below the sea), from the sill to the glacier: the sill's crest about 250 m
 /// down, the basin behind it about 700 m, and the shoal the glacier stands on (its moraine), about 330 m.
@@ -226,10 +231,10 @@ impl Fjord {
         // the slab that has just gone, full height, its top already falling toward the sea
         let top = FREEBOARD;
         let bot = top - h_front + 6.0;
-        let slab = slab_outline_full(500.0, 500.0, 640.0, bot, top, &[555.0, 605.0], 0.0, 0.0);
+        let slab = slab_outline_full(440.0, 440.0, 580.0, bot, top, &[495.0, 545.0], 0.0, 0.0);
         let mut b = Body::new(&slab, Kind::Slab, self.id());
-        b.ang = 0.2;
-        b.w = 0.14;
+        b.ang = 0.5;
+        b.w = 0.25;
         b.vel = [-6.0, 0.0];
         self.bodies.push(b);
         // a berg stranded on the sill, leaning where it grounded: deeper than the sill is
@@ -241,7 +246,7 @@ impl Fjord {
         // the wave the slab threw, running down the fjord
         for i in 0..sea::N {
             let x = sea::X0 + i as f32 * sea::DX;
-            let d = (x - 420.0) / 45.0;
+            let d = (x - 380.0) / 45.0;
             self.sea.h[i] = 9.0 * (-d * d).exp();
         }
     }
@@ -306,7 +311,7 @@ impl Fjord {
                 self.sea.stir(x, 20.0, 0.6, b.area.sqrt());
             }
             // the current down the fjord, felt by what is in the water
-            let k = (b.sub / b.area).clamp(0.0, 1.0) * 0.15;
+            let k = (b.sub / b.area).clamp(0.0, 1.0) * 0.4;
             let drift = if b.age > 12.0 { DRIFT * 2.2 } else { DRIFT };
             b.vel[0] += (drift - b.vel[0]) * k * dt;
             let g = b.touch_ground(|x| bed(x, sill), |y| self.face(y));
@@ -333,7 +338,12 @@ impl Fjord {
             let (l, r) = bodies.split_at_mut(i + 1);
             let a = &mut l[i];
             for b in r.iter_mut() {
-                // a berg aground on the sill holds: what hits it rebounds and grinds along it
+                // a berg stranded on the sill stands to one side of the fjord, nearer the eye: the others
+                // drift past behind it, as they do past the real ones (the fjord is kilometres wide)
+                if on_sill(a) != on_sill(b) {
+                    continue;
+                }
+                // a berg aground elsewhere holds: what hits it rebounds and grinds along it
                 let held = [a.aground > 0.0, b.aground > 0.0];
                 // two aground give alike: neither holds against the other
                 let held = if held[0] && held[1] {
