@@ -177,7 +177,7 @@ struct Part {
 /// `lift` the wing raised (a wingbeat), as the arm's and hand's angles.
 fn wing(m: &Model, side: f32, sweep: f32, lift: f32) -> Part {
     // a raptor is nearly all wing: the hand's chord a little under a quarter of the span
-    let c = m.chord * 0.8;
+    let c = m.chord * 0.68;
     let wrist = [0.30, 0.26 * c];
     // the leading edge, from the body out to the hand, curving as a pen draws it
     let lead = smooth(&[
@@ -228,7 +228,7 @@ fn wing(m: &Model, side: f32, sweep: f32, lift: f32) -> Part {
     let mut tips = vec![to3([0.38, 0.12 * c])];
     tips.extend(fingers.iter().map(|&p| to3(p)));
     tips.push(to3([0.36, -0.45 * c]));
-    marks.push((tips, m.dark));
+    marks.push((tips, 0.5 * (m.dark + m.under)));
     let band: Vec<[f32; 2]> = trail
         .iter()
         .copied()

@@ -9,6 +9,8 @@ use crate::view::{land_at, View, EYE};
 
 /// The north wind (m/s): toward -x.
 pub const WIND: f64 = 2.5;
+/// The kettle's corkscrew: how far round it turns per metre climbed (four turns in 850 m).
+pub const TWIST: f64 = 4.0 * std::f64::consts::TAU / 850.0;
 /// Where cumulus forms: the condensation level (m).
 pub const CLOUD_BASE: f64 = 950.0;
 
@@ -33,6 +35,8 @@ pub struct Thermal {
     pub held: f64,
     /// the cloud that grew on it
     pub cloud: Option<u32>,
+    /// where the kettle in it has turned to (rad): its birds keep their places round a corkscrew that turns
+    pub phase: f64,
 }
 
 impl Thermal {
@@ -48,6 +52,16 @@ impl Thermal {
         }
         let edge = ((self.top - y) / 70.0).clamp(0.0, 1.0);
         self.w * (0.35 + 0.65 * edge)
+    }
+    /// The kettle's radius at height `y`: wide and low over the ground, tightening as it climbs.
+    pub fn radius(&self, y: f64) -> f64 {
+        let h = ((y - self.ground) / (self.top - self.ground).max(50.0)).clamp(0.0, 1.0);
+        (45.0 + 35.0 * self.w.min(3.0)) * (1.0 - 0.6 * h)
+    }
+    /// Where round the kettle a bird at height `y` circles: the kettle is drawn as one corkscrew, four turns
+    /// from bottom to top, turning as a whole.
+    pub fn slot(&self, y: f64) -> f64 {
+        self.phase + self.turn * TWIST * (y - self.ground)
     }
     pub fn alive(&self) -> bool {
         self.w > 0.45 || self.age < 3.0 || self.finger.is_some()
@@ -138,6 +152,7 @@ impl Sky {
             finger: None,
             held: 0.0,
             cloud: None,
+            phase: 0.0,
         });
         id
     }
@@ -230,6 +245,8 @@ impl Sky {
             };
             t.top += (reach - t.top).clamp(-grow * dt, grow * dt);
             t.x -= WIND * dt * 0.04;
+            // the kettle turns at a circling bird's speed round a circle of 100 m
+            t.phase += t.turn * crate::birds::CIRCLE_V / 100.0 * dt;
         }
         self.thermals.retain(|t| t.alive());
         self.cap(dt);

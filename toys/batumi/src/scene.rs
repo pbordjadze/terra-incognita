@@ -39,25 +39,14 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
         let Some(th) = sky.thermal(t).cloned() else {
             continue;
         };
-        // a kettle in rings: a dozen or so birds to a ring, all round it at one height, turning together,
-        // the rings stacked up the thermal and a little wider toward the top
-        let rings = (n / 13).max(2);
+        // the kettle as it is drawn: one corkscrew of birds, thick and wide low over the plain, thinning
+        // and tightening as it climbs
         for k in 0..n {
             let kind = pick(k);
             let i = flock.add([th.x, 300.0, th.z], kind, State::Glide);
-            let l = k % rings;
-            let j = k / rings;
-            let per = n.div_ceil(rings);
-            let u = (l as f64 + 0.5) / rings as f64;
-            let y = th.ground
-                + 50.0
-                + (th.top - th.ground - 90.0) * u
-                + 12.0 * ((k * 5 % 7) as f64 - 3.0);
-            let r = (if t == t1 { 95.0 } else { 70.0 }) * (0.8 + 0.5 * u);
-            let theta = std::f64::consts::TAU * j as f64 / per as f64
-                + 0.9 * l as f64
-                + 0.12 * ((k * 3 % 5) as f64 - 2.0);
-            flock.seat(i, sky, t, theta, y, Some(r));
+            let u = ((k as f64 + 0.5) / n as f64).powf(1.4);
+            let y = th.ground + 40.0 + (th.top - th.ground - 80.0) * u;
+            flock.seat(i, sky, t, th.slot(y), y, Some(th.radius(y)));
         }
     }
     // the stream from the big kettle's top, gliding off south toward Batumi

@@ -192,7 +192,7 @@ impl Board {
                         5.0 + 3.0 * fields + 8.0 * (-(beach - 0.003) / 0.010).exp(),
                     );
                     if let Some(from_top) = grove(a, b) {
-                        pass(9, 4.0 + 10.0 * (-from_top / 0.28).exp());
+                        pass(9, 3.0 + 6.0 * (-from_top / 0.28).exp());
                     }
                 }
             }

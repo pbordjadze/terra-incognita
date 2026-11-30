@@ -50,7 +50,7 @@ pub fn south() -> f64 {
 const GLIDE_V: f64 = 13.6;
 const GLIDE_SINK: f64 = 1.15;
 /// Circling: speed and sink.
-const CIRCLE_V: f64 = 9.5;
+pub const CIRCLE_V: f64 = 9.5;
 const CIRCLE_SINK: f64 = 0.85;
 const FLAP_V: f64 = 10.5;
 
@@ -340,13 +340,18 @@ fn circle(b: &mut Bird, sky: &Sky, dt: f64) -> bool {
         return false;
     };
     let lift = t.lift(b.p[1]);
-    b.r += (b.r_pref - b.r) * (dt * 0.05).min(1.0);
-    let r = b.r;
-    b.theta += t.turn * CIRCLE_V / r * dt;
+    // its place on the kettle's corkscrew, which it settles into from wherever it came in
+    let slot = t.slot(b.p[1]) + 0.6 * (b.leave - 0.5);
+    let jit = (b.theta - slot + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+        - std::f64::consts::PI;
+    let settle = (dt * 0.08).min(1.0);
+    let r = t.radius(b.p[1]);
+    b.r += (r * (0.8 + 0.4 * b.flap.sin().abs()) - b.r) * settle;
+    b.theta = slot + jit * (1.0 - settle);
     b.turn = t.turn;
     let c = t.core(b.p[1]);
-    b.p[0] = c[0] + r * b.theta.cos();
-    b.p[2] = c[1] + r * b.theta.sin();
+    b.p[0] = c[0] + b.r * b.theta.cos();
+    b.p[2] = c[1] + b.r * b.theta.sin();
     b.heading = (-b.theta.sin() * t.turn).atan2(b.theta.cos() * t.turn);
     b.p[1] += (lift - CIRCLE_SINK) * dt;
     // at the top, or with the lift gone, it leaves on a glide south
@@ -407,7 +412,7 @@ fn travel(b: &mut Bird, sky: &Sky, crowd: &[(u32, usize)], follow: bool, dt: f64
     if let Some(t) = b.th.and_then(|id| sky.thermal(id)) {
         let c = t.core(b.p[1]);
         let d = ((c[0] - b.p[0]).powi(2) + (c[1] - b.p[2]).powi(2)).sqrt();
-        if d < b.r_pref.max(40.0) {
+        if d < t.radius(b.p[1]) + 30.0 {
             // in: it starts to circle, the way the others go
             b.state = State::Circle;
             b.theta = (b.p[2] - c[1]).atan2(b.p[0] - c[0]);

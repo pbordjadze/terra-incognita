@@ -62,3 +62,21 @@ not one in two. Each voice has breath, its own vibrato once a note is held, and 
 figures answer birds peeling off, after a rest of half a second to three. Birds now come in mostly low from
 the north and feed the kettles from below, and thermals barely drift or lean, so the kettle stays whole in
 the middle for a minute and more; the warmed spot moved clear of the big cumulus's shadow. · Conductor: round 4.
+
+## Round 4 · 2026-11-30 · build 97d37789 · critic: fresh agent run by the coordinator
+First: a screen-tall column of marks from the cumulus to the plain, crossing the coast and sea; a calmer stage
+with good airbrushed clouds; up close, pills with black knobs; a big bird at 12 s. | Weakest: the kettle still
+isn't one: evenly spaced stamps of one size, no rings, no gyre, no depth; its lower half drawn over the sea. |
+Change: a funnel you can see turning in a single still: a dense, wide spiral low over the plain, tightening and
+thinning upward, near birds banking through the front of the turn. | Also: wings fat capsules with round black
+ends; the warm air still wavy hairs and its cumulus stacks against the big one, though the gesture reads; the
+cloud drag reads clearly; airbrush and grain fine now; the plain's blotches like camouflage, houses like icons.
+| Couldn't judge: touch, frame rate, the song by ear (measured: a drone under a moving tune, swelling with the
+kettle). | Ship: no.
+No-context reader: Batumi, raptors in kettles gliding south; holding raises heat and gathers birds; the cloud
+shrinks the column. Confusing: birds seen from below over land seen from the side; a smear, not a spiral; the
+dragged cloud far from the column; heat from the shoreline.
+Maker's answer: taken. The kettle is drawn as one loose corkscrew of birds turning as a whole (the thermal
+carries its phase; a bird settles onto its place on it), four turns from bottom to top, wide and thick low over
+the plain and tightening upward; a still now shows the spiral. Wings slimmer, their tips grey rather than black;
+the groves fainter. · Conductor: round 5, the last the coordinator allowed.

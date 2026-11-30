@@ -58,8 +58,10 @@ honey buzzards:
   best-gliding air speed … was 10.02 m s–1". The toy glides at 13.6 m/s and circles at 9.5 m/s.
 
 **Invented, or a modeller's choice:**
-- the sink rates (1.15 m/s gliding and 0.85 m/s circling), the circle radii (60–140 m), the opening kettle seated in rings of a dozen or so birds that climb and turn
-  together (a drawing's order, as a kettle seen whole would look), how fast a thermal
+- the sink rates (1.15 m/s gliding and 0.85 m/s circling), the kettle's shape: drawn as one loose corkscrew of birds turning as a whole, four turns from
+  bottom to top, wide (about 125 m) and thick low over the ground and tightening upward. Real kettles are
+  looser, a boil of birds each on its own circle; the corkscrew is an animator's order put on it so a still
+  shows the gyre. A bird coming in settles onto it; how fast a thermal
   strengthens and weakens, and the 2.5 m/s north wind;
 - how far a bird sees: a kettle from 6 km, bare warm air from 800 m. The toy's own rule is that a bird sees
   ground a finger is warming from 6 km off, because that is how a finger joins in. Real raptors use other
