@@ -310,10 +310,12 @@ impl Toy for Batumi {
                 };
             }
             Stage::Atlas => {
-                let atlas = Mipped::of(&self.drawings, 4);
+                let atlas = Mipped::first(&self.drawings);
                 self.drawings = Sheet::new(1, 1);
                 self.stage = Stage::Cels(Box::new(atlas));
             }
+            // the atlas's mips, one a slice
+            Stage::Cels(ref mut atlas) if atlas.levels() < 4 => atlas.mip(),
             Stage::Cels(ref mut atlas) => {
                 let atlas = std::mem::replace(atlas.as_mut(), Mipped::empty());
                 let cels = Mipped::of(&airbrush::cels(), 3);

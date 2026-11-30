@@ -44,34 +44,47 @@ impl Mipped {
         Mipped { levels: Vec::new() }
     }
     pub fn of(s: &Sheet, mips: u32) -> Mipped {
+        let mut m = Mipped::first(s);
+        while m.levels() < mips as usize {
+            m.mip();
+        }
+        m
+    }
+    /// The sheet's full-size level alone (a big sheet's mips are made a slice at a time with `mip`).
+    pub fn first(s: &Sheet) -> Mipped {
         let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
         let mut first = Vec::with_capacity(s.px.len() * 2);
         for p in &s.px {
             first.push(byte(p[0] * p[1]));
             first.push(byte(p[1]));
         }
-        let mut levels = vec![([s.w, s.h], first)];
-        for _ in 1..mips {
-            let ([w, h], last) = &levels[levels.len() - 1];
-            let (w, h) = (*w, *h);
-            let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-            let mut next = Vec::with_capacity(nw * nh * 2);
-            for y in 0..nh {
-                let (r0, r1) = ((2 * y).min(h - 1) * w, (2 * y + 1).min(h - 1) * w);
-                for x in 0..nw {
-                    let (c0, c1) = ((2 * x).min(w - 1), (2 * x + 1).min(w - 1));
-                    for ch in 0..2 {
-                        let sum: u32 = [r0 + c0, r0 + c1, r1 + c0, r1 + c1]
-                            .iter()
-                            .map(|&i| last[i * 2 + ch] as u32)
-                            .sum();
-                        next.push(((sum + 2) / 4) as u8);
-                    }
+        Mipped {
+            levels: vec![([s.w, s.h], first)],
+        }
+    }
+    pub fn levels(&self) -> usize {
+        self.levels.len()
+    }
+    /// One more mip level, half the last one's size.
+    pub fn mip(&mut self) {
+        let ([w, h], last) = &self.levels[self.levels.len() - 1];
+        let (w, h) = (*w, *h);
+        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut next = Vec::with_capacity(nw * nh * 2);
+        for y in 0..nh {
+            let (r0, r1) = ((2 * y).min(h - 1) * w, (2 * y + 1).min(h - 1) * w);
+            for x in 0..nw {
+                let (c0, c1) = ((2 * x).min(w - 1), (2 * x + 1).min(w - 1));
+                for ch in 0..2 {
+                    let sum: u32 = [r0 + c0, r0 + c1, r1 + c0, r1 + c1]
+                        .iter()
+                        .map(|&i| last[i * 2 + ch] as u32)
+                        .sum();
+                    next.push(((sum + 2) / 4) as u8);
                 }
             }
-            levels.push(([nw, nh], next));
         }
-        Mipped { levels }
+        self.levels.push(([nw, nh], next));
     }
 
     fn texture(&self, gpu: &Gpu, label: &str) -> wgpu::TextureView {
