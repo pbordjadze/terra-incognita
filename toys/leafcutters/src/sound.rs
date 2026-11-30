@@ -287,7 +287,7 @@ impl Ensemble {
             0.0,
             1.0,
             [5200.0, 1.6, 0.7, 1.4],
-            0.22,
+            0.15,
         );
         let f = 172.0;
         let g = [
@@ -298,7 +298,7 @@ impl Ensemble {
             [f * 4.15, 0.45, 0.15],
         ];
         self.add(c);
-        self.add(Voice::new(&g, -0.13, 0.45, [900.0, 1.2, 0.08, 0.5], 0.34));
+        self.add(Voice::new(&g, -0.13, 0.45, [900.0, 1.2, 0.08, 0.5], 0.26));
     }
 
     fn strike(&mut self, h: Hit) {
@@ -421,7 +421,7 @@ impl Ensemble {
         // the optical track's hiss and an occasional crackle of the print
         let n = self.white();
         self.hiss[0] += (n - self.hiss[0]) * 0.35;
-        out += self.hiss[0] * 0.006;
+        out += self.hiss[0] * 0.0035;
         self.crackle *= 0.9;
         if self.white() > 0.99985 {
             self.crackle = self.white() * 0.08;

@@ -28,11 +28,11 @@ pub const RIDE: usize = 2;
 pub const OUT_SPEED: f32 = 46.0;
 pub const HOME_SPEED: f32 = 31.0;
 /// The room an ant keeps behind the one ahead, points.
-const GAP: f32 = 34.0;
+const GAP: f32 = 30.0;
 /// Foragers leaving the nest a second (by day).
-const RATE: f32 = 0.36;
+const RATE: f32 = 0.24;
 /// The most ants on the stage.
-pub const MAX_ANTS: usize = 140;
+pub const MAX_ANTS: usize = 90;
 /// Scent below this, and an ant has lost the trail.
 const LOST: f32 = 0.25;
 /// Seconds the scent takes to fade by e (an old trunk trail lasts).
@@ -454,12 +454,7 @@ impl Colony {
             Job::Back { to_s, u } => self.back(&mut a, world, to_s, u, base, dt),
         }
         // a step cycle carries the body two strides (puppet.rs: 5.2 points, at the caste's size)
-        let cut = match a.caste {
-            Caste::Minim => 0.6,
-            Caste::Media => 1.35,
-            Caste::Major => 1.6,
-        };
-        a.gait += a.v.abs() * dt / (10.4 * cut);
+        a.gait += a.v.abs() * dt / (10.4 * a.caste.scale());
         self.ants[i] = a;
         gone
     }

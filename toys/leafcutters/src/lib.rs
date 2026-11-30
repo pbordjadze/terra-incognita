@@ -200,7 +200,7 @@ impl Leafcutters {
             }
         }
         for s in hit {
-            self.colony.wipe(s, 16.0);
+            self.colony.wipe(s, 22.0);
         }
     }
 

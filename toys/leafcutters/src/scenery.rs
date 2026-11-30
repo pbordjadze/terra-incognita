@@ -134,8 +134,8 @@ struct Step {
     flip: bool,
 }
 
-/// Steps 0–8, then 30–35 (`Cutter::one`).
-const STEPS: [Step; 15] = [
+/// Steps 0–8, then 31–35 (30 was a glass leaf, retired: it read as a leaf lying underground) (`Cutter::one`).
+const STEPS: [Step; 14] = [
     // step 0
     Step {
         cut: trunk,
@@ -243,19 +243,6 @@ const STEPS: [Step; 15] = [
         place: Place::Mound,
         layer: Layer::Set,
         color: paper::MOUND,
-        flip: false,
-    },
-    // step 30
-    Step {
-        cut: glass_leaf,
-        scale: 0.4,
-        place: Place::Frac {
-            x: -0.04,
-            y: 0.985,
-            turn: -0.55,
-        },
-        layer: Layer::Glass,
-        color: paper::GLASS,
         flip: false,
     },
     // step 31
@@ -380,8 +367,9 @@ impl Cutter {
         let k = self.next;
         self.next += 1;
         match k {
-            0..=8 | 30..=35 => {
-                let st = &STEPS[if k <= 8 { k } else { k - 21 }];
+            30 => {}
+            0..=8 | 31..=35 => {
+                let st = &STEPS[if k <= 8 { k } else { k - 22 }];
                 self.push(
                     atlas,
                     &(st.cut)(),
@@ -704,30 +692,8 @@ fn dead_leaf(len: f32) -> Pattern {
         .hole(strip([len * 0.12, 0.0], [len * 0.85, 0.0], 0.5, 0.3))
 }
 
-fn glass_leaf() -> Pattern {
-    // a big philodendron leaf in front of everything, cut with its fenestrations
-    let blade = smooth(
-        &[
-            [0.0, 0.0],
-            [60.0, -50.0],
-            [140.0, -40.0],
-            [190.0, 0.0],
-            [140.0, 42.0],
-            [60.0, 50.0],
-        ],
-        5,
-    );
-    let mut p = Pattern::new(3.0, 0.4).paper(blade);
-    for k in 0..5u32 {
-        let x = 40.0 + k as f32 * 28.0;
-        p = p.hole(ellipse([x, -22.0], [7.0, 3.0], -0.5, 10));
-        p = p.hole(ellipse([x, 22.0], [7.0, 3.0], 0.5, 10));
-    }
-    p.hole(strip([10.0, 0.0], [175.0, 0.0], 1.6, 0.8))
-}
-
 fn liana(len: f32, seed: u32) -> Pattern {
-    // a woody vine hanging from the canopy, swinging gently out of true, with a loop near its foot
+    // a woody vine hanging from the canopy, swinging gently out of true
     let mut rng = Rng(0x11a ^ seed as u64);
     let mut p = Pattern::new(2.0, 0.2);
     let mut a = [0.0, 0.0];
@@ -741,9 +707,7 @@ fn liana(len: f32, seed: u32) -> Pattern {
         p = p.paper(strip(a, b, 3.4 - u, 3.2 - u));
         a = b;
     }
-    let c = [a[0] + 10.0, a[1] - 14.0];
-    p.paper(ellipse(c, [12.0, 16.0], 0.3, 18))
-        .hole(ellipse(c, [9.4, 13.4], 0.3, 18))
+    p
 }
 
 fn bromeliad() -> Pattern {

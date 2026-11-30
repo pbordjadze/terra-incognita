@@ -31,6 +31,13 @@ pub const MINIM: Papers = Papers {
     head: [0.68, 0.32, 0.16, 1.0],
     pin: [0.40, 0.18, 0.09, 1.0],
 };
+/// A minim riding a leaf: the same ant, cut from a paler, brighter paper so the rider shows on the green.
+pub const RIDER: Papers = Papers {
+    near: [0.96, 0.70, 0.30, 1.0],
+    far: [0.70, 0.42, 0.16, 1.0],
+    head: [0.90, 0.56, 0.22, 1.0],
+    pin: [0.45, 0.22, 0.08, 1.0],
+};
 const FLY_BODY: [f32; 4] = [0.22, 0.15, 0.10, 1.0];
 const FLY_WING: [f32; 4] = [0.90, 0.89, 0.82, 0.9];
 /// The garden's fungus slowly greys a fragment (seconds to go from leaf to garden).
@@ -166,6 +173,7 @@ impl Scene<'_> {
                 Inst::paper(&self.phorid.crumbs[k % 4], &xf, self.ppp, color),
             );
         }
+        self.scent(bins);
         self.leaves_(bins);
         let mut rng = Rng(0x5a1f ^ self.frame as u64);
         // the stream going out lies behind the stream coming home
@@ -316,8 +324,30 @@ impl Scene<'_> {
                 kick: r.snap,
             };
             let mut v = std::mem::take(&mut bins.layers[ANTS]);
-            self.casts[0].draw(&rat, &pose, &MINIM, self.ppp, &mut v);
+            self.casts[0].draw(&rat, &pose, &RIDER, self.ppp, &mut v);
             bins.layers[ANTS] = v;
+        }
+    }
+
+    /// The scent as a dotted thread of pale paper along the trail, each dot as strong as the scent there:
+    /// where a finger wiped it, a gap.
+    fn scent(&self, bins: &mut Bins) {
+        let every = 4;
+        for (i, &sc) in self.colony.scent.iter().enumerate().step_by(every) {
+            let a = ((sc - 0.15) / 0.6).clamp(0.0, 1.0);
+            if a <= 0.02 || !self.colony.on[crate::colony::SCENT] {
+                continue;
+            }
+            let st = self.world.at(i as f32 * crate::world::STEP);
+            let up = crate::colony::surface_up(st.t);
+            let p = [st.p[0] + up[0] * 0.6, st.p[1] + up[1] * 0.6];
+            let k = 0.46;
+            let xf = Xf::new(p, [st.t[0] * k, st.t[1] * k], [-st.t[1] * k, st.t[0] * k]);
+            let color = [0.97, 0.93, 0.78, 0.85 * a];
+            bins.put(
+                SET,
+                Inst::paper(&self.phorid.crumbs[i / every % 4], &xf, self.ppp, color),
+            );
         }
     }
 

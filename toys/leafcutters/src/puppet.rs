@@ -20,6 +20,17 @@ pub enum Caste {
     Major = 2,
 }
 
+impl Caste {
+    /// The scale a caste is cut at (the puppet's points are a media's at 1).
+    pub fn scale(self) -> f32 {
+        match self {
+            Caste::Minim => 0.5,
+            Caste::Media => 0.95,
+            Caste::Major => 1.15,
+        }
+    }
+}
+
 /// Where the legs meet the mesosoma, and their femur and tibia lengths (media size): front, mid, hind.
 const HIPS: [[f32; 2]; 3] = [[5.2, 1.9], [2.0, 2.3], [-1.0, 2.0]];
 const FEMUR: [f32; 3] = [6.6, 7.0, 8.4];
@@ -87,11 +98,8 @@ pub struct Pose {
 impl Cast {
     /// Cuts a caste's pieces.
     pub fn cut(atlas: &mut Atlas, caste: Caste, seed: u32) -> Cast {
-        let (scale, head_k) = match caste {
-            Caste::Minim => (0.6, 1.0),
-            Caste::Media => (1.35, 1.0),
-            Caste::Major => (1.6, 1.15),
-        };
+        let scale = caste.scale();
+        let head_k = if caste == Caste::Major { 1.15 } else { 1.0 };
         let s = seed.wrapping_mul(31).wrapping_add(caste as u32 * 1009);
         let mut g = |p: &Pattern, k: f32, n: u32| p.cut(atlas, k, s.wrapping_add(n));
         let gaster = g(&gaster(), scale, 1);
