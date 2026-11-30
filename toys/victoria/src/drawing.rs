@@ -1,0 +1,599 @@
+//! One drawing: the animators' positions of the flowers and beetles at this instant, inked and painted onto
+//! three cels and laid in order (cel.rs). The lowest cel holds the water's effects (the flowers' reflections,
+//! painted without ink as the effects department did, and the rings on the water); the middle one the
+//! flowers; the top one the beetles and the scent. Each cel is a little grey, so what lies under two of them
+//! is painted a step lighter to come out the same (the paint lab made each colour in shades for its level);
+//! here the lower cels' paints are darkened by the cels over them instead.
+
+use crate::cel::Sheet;
+use crate::flower::{self, Petal};
+use crate::life::{Beetle, Coat, Doing, Flower, Life, Stage, RINGS};
+use crate::scene::{mix, paints, Cam, Paint, SLOTS};
+
+/// What a cel's grey takes from what lies under it.
+const CEL: f32 = 0.978;
+
+/// A ring spreading on the water: where, and how old (seconds).
+#[derive(Clone, Copy, Debug)]
+pub struct Ripple {
+    pub x: f32,
+    pub z: f32,
+    pub age: f32,
+    pub size: f32,
+}
+
+/// A gold sparkle at the edge of a fill: where (pixels), how old (seconds), how big.
+#[derive(Clone, Copy, Debug)]
+pub struct Sparkle {
+    pub at: [f32; 2],
+    pub age: f32,
+    pub size: f32,
+}
+
+pub const SPARKLE_S: f32 = 0.6;
+pub const RIPPLE_S: f32 = 2.4;
+
+/// What the drawing needs besides the lilies.
+pub struct Scene<'a> {
+    pub cam: Cam,
+    pub life: &'a Life,
+    /// The dissolve's weights for dusk, night and dawn.
+    pub light: [f32; 3],
+    /// Which drawing this is (twelve a second).
+    pub n: i64,
+    pub ppp: f32,
+    pub ripples: &'a [Ripple],
+    pub sparkles: &'a [Sparkle],
+}
+
+impl Scene<'_> {
+    fn paint(&self, p: &Paint, level: u32) -> [f32; 3] {
+        let [a, b, c] = self.light;
+        let mut col = [0.0; 3];
+        for k in 0..3 {
+            col[k] = p.dusk[k] * a + p.night[k] * b + p.dawn[k] * c;
+        }
+        let shade = CEL.powi(2 - level as i32);
+        [col[0] * shade, col[1] * shade, col[2] * shade]
+    }
+
+    /// The ink's half-width, pixels, for a line of `len_px` (the inkers' pen, finer on small drawings).
+    fn pen(&self, len_px: f32) -> f32 {
+        (0.45 + len_px * 0.0085).clamp(0.45, 1.35) * self.ppp / 3.0 * 1.6
+    }
+
+    pub fn draw(&self, sheet: &mut Sheet) {
+        sheet.clear();
+        let life = self.life;
+        // far to near
+        let mut order: Vec<usize> = (0..life.flowers.len())
+            .filter(|&i| life.flowers[i].shown())
+            .collect();
+        order.sort_by(|&a, &b| {
+            SLOTS[life.flowers[b].slot]
+                .z
+                .total_cmp(&SLOTS[life.flowers[a].slot].z)
+        });
+        let built: Vec<(usize, Vec<Petal>)> = order
+            .iter()
+            .map(|&i| {
+                let f = &life.flowers[i];
+                let c = life.centre(i);
+                let detail = (0.16 * self.cam.scale(c[2]) / 10.0).clamp(3.0, 9.0) as usize;
+                (i, flower::petals(f, c, detail))
+            })
+            .collect();
+        // the lowest cel: reflections and rings
+        for (i, petals) in &built {
+            self.reflection(sheet, &life.flowers[*i], petals);
+        }
+        for r in self.ripples {
+            self.ripple(sheet, r);
+        }
+        // the middle cel: the flowers
+        for (i, petals) in &built {
+            self.flower(sheet, &life.flowers[*i], life.centre(*i), petals);
+        }
+        // the top cel: scent and beetles
+        for &i in &order {
+            self.scent(sheet, i);
+        }
+        let mut bugs: Vec<&Beetle> = life
+            .beetles
+            .iter()
+            .filter(|b| !matches!(b.doing, Doing::Inside(_)))
+            .collect();
+        bugs.sort_by(|a, b| b.pos[2].total_cmp(&a.pos[2]));
+        for (k, b) in bugs.iter().enumerate() {
+            self.beetle(sheet, b, k);
+        }
+        for s in self.sparkles {
+            self.sparkle(sheet, s);
+        }
+    }
+
+    fn coat_colour(&self, p: &Petal, coat: Coat, outward: bool, level: u32) -> Option<[f32; 3]> {
+        if p.ring == 0 {
+            return Some(self.paint(
+                if outward {
+                    &paints::SEPAL
+                } else {
+                    &paints::SEPAL_IN
+                },
+                level,
+            ));
+        }
+        match coat {
+            Coat::Bare => None,
+            Coat::White => Some(self.paint(
+                if outward {
+                    &paints::WHITE_SHADE
+                } else {
+                    &paints::WHITE
+                },
+                level,
+            )),
+            Coat::Pink => {
+                let base = match p.ring {
+                    1 => self.paint(&paints::BLUSH, level),
+                    2 => self.paint(&paints::ROSE, level),
+                    3 => mix(
+                        self.paint(&paints::ROSE, level),
+                        self.paint(&paints::NIGHTSHADE, level),
+                        0.4,
+                    ),
+                    _ => self.paint(&paints::NIGHTSHADE, level),
+                };
+                Some(if outward {
+                    mix(base, self.paint(&paints::NIGHTSHADE, level), 0.3)
+                } else {
+                    base
+                })
+            }
+        }
+    }
+
+    fn outward(p: &Petal) -> bool {
+        let m = [
+            0.5 * (p.base[0] + p.tip[0]),
+            0.5 * (p.base[1] + p.tip[1]),
+            0.5 * (p.base[2] + p.tip[2]),
+        ];
+        let v = [-m[0], crate::scene::EYE - m[1], -m[2]];
+        p.normal[0] * v[0] + p.normal[1] * v[1] + p.normal[2] * v[2] > 0.0
+    }
+
+    fn project_all(&self, pts: &[[f32; 3]]) -> Vec<[f32; 2]> {
+        pts.iter().filter_map(|&p| self.cam.project(p)).collect()
+    }
+
+    fn flower(&self, sheet: &mut Sheet, f: &Flower, centre: [f32; 3], petals: &[Petal]) {
+        let ink = self.paint(&paints::INK, 1);
+        let pose = flower::pose(f);
+        let heart_depth = dist_eye(centre);
+        let mut heart_done = false;
+        for p in petals {
+            let mid = [
+                0.5 * (p.base[0] + p.tip[0]),
+                0.5 * (p.base[1] + p.tip[1]),
+                0.5 * (p.base[2] + p.tip[2]),
+            ];
+            if !heart_done && dist_eye(mid) < heart_depth {
+                self.heart(sheet, f, centre, pose.lean[4], pose.size);
+                heart_done = true;
+            }
+            let clipped = above_water(&p.outline);
+            if clipped.len() < 3 {
+                continue;
+            }
+            let pts = self.project_all(&clipped);
+            if pts.len() < 3 {
+                continue;
+            }
+            let out = Self::outward(p);
+            let w = f.petals[p.k];
+            let base = self.cam.project(p.base).unwrap_or(pts[0]);
+            let reach = pts
+                .iter()
+                .map(|q| (q[0] - base[0]).hypot(q[1] - base[1]))
+                .fold(0.0, f32::max)
+                + 3.0;
+            if w.flood >= 1.0 {
+                if let Some(c) = self.coat_colour(p, w.over, out, 1) {
+                    sheet.fill(&pts, c, None);
+                }
+            } else {
+                if let Some(c) = self.coat_colour(p, w.under, out, 1) {
+                    sheet.fill(&pts, c, None);
+                }
+                if let Some(c) = self.coat_colour(p, w.over, out, 1) {
+                    sheet.fill(&pts, c, Some((base, w.flood.max(0.0) * reach)));
+                }
+            }
+            let len_px = reach;
+            let hw = self.pen(len_px);
+            let n = pts.len();
+            let seed = p.k as f32 * 1.3 + f.seed * 20.0;
+            sheet.ink(&pts, true, ink, &|i| {
+                // the pen swells on the long sides and thins toward the petal's point
+                let u = i as f32 / n as f32;
+                let tip = 1.0 - 0.45 * (-((u - 0.5) * 7.0).powi(2)).exp();
+                hw * tip * (0.85 + 0.25 * (i as f32 * 0.9 + seed).sin())
+            });
+            if p.ring == 0 && out {
+                self.prickles(sheet, &pts, hw, ink);
+            }
+        }
+        if !heart_done {
+            self.heart(sheet, f, centre, pose.lean[4], pose.size);
+        }
+    }
+
+    /// The sepals' outsides are armed with prickles: short ink ticks off the outline.
+    fn prickles(&self, sheet: &mut Sheet, pts: &[[f32; 2]], hw: f32, ink: [f32; 3]) {
+        let n = pts.len();
+        let mut m = [0.0, 0.0];
+        for p in pts {
+            m[0] += p[0] / n as f32;
+            m[1] += p[1] / n as f32;
+        }
+        for i in (1..n).step_by(2) {
+            let p = pts[i];
+            let d = [p[0] - m[0], p[1] - m[1]];
+            let l = d[0].hypot(d[1]).max(1e-3);
+            let t = [p[0] + d[0] / l * hw * 3.2, p[1] + d[1] / l * hw * 3.2];
+            sheet.ink(&[p, t], false, ink, &|k| {
+                if k == 0 {
+                    hw * 0.8
+                } else {
+                    hw * 0.25
+                }
+            });
+        }
+    }
+
+    /// The flower's heart: the ring of stamens, cream, and on the second night the plum staminodes round it.
+    fn heart(&self, sheet: &mut Sheet, f: &Flower, c: [f32; 3], inner_lean: f32, size: f32) {
+        if inner_lean < 0.26 || c[1] < -0.01 {
+            return;
+        }
+        let r = 0.048 * size * (inner_lean / 0.4).min(1.0);
+        let ring: Vec<[f32; 3]> = (0..14)
+            .map(|i| {
+                let a = i as f32 / 14.0 * std::f32::consts::TAU;
+                [c[0] + r * a.cos(), c[1] + 0.035, c[2] + r * a.sin()]
+            })
+            .collect();
+        let pts = self.project_all(&ring);
+        if pts.len() < 3 {
+            return;
+        }
+        let pink = matches!(f.stage, Stage::Opening2 | Stage::Pink | Stage::Sinking)
+            && f.petals[RINGS[0] + 1].over == Coat::Pink;
+        let col = if pink {
+            self.paint(&paints::NIGHTSHADE, 1)
+        } else {
+            self.paint(&paints::STAMEN, 1)
+        };
+        sheet.fill(&pts, col, None);
+        let hw = self.pen(r * self.cam.scale(c[2]) * 2.0) * 0.8;
+        sheet.ink(&pts, true, self.paint(&paints::INK, 1), &|_| hw);
+        // the chamber's mouth, a dark ink spot where the beetles go in
+        let mouth: Vec<[f32; 3]> = (0..8)
+            .map(|i| {
+                let a = i as f32 / 8.0 * std::f32::consts::TAU;
+                [
+                    c[0] + 0.3 * r * a.cos(),
+                    c[1] + 0.036,
+                    c[2] + 0.3 * r * a.sin(),
+                ]
+            })
+            .collect();
+        let m = self.project_all(&mouth);
+        sheet.fill(&m, self.paint(&paints::INK, 1), None);
+    }
+
+    /// The flower's reflection: the effects animators drew one on dark water as broken horizontal strokes of
+    /// paint, no ink; each row a span of the petal's mirrored shape, swayed by the ripples, some rows left out.
+    fn reflection(&self, sheet: &mut Sheet, f: &Flower, petals: &[Petal]) {
+        let water = self.paint(&paints::RIPPLE, 0);
+        let phase = self.n as f32 * 0.55;
+        let row = 2.6 * self.ppp / 1.5;
+        for p in petals.iter().rev() {
+            let clipped = above_water(&p.outline);
+            if clipped.len() < 3 {
+                continue;
+            }
+            let mirrored: Vec<[f32; 3]> = clipped.iter().map(|q| [q[0], -q[1], q[2]]).collect();
+            let pts = self.project_all(&mirrored);
+            if pts.len() < 3 {
+                continue;
+            }
+            let Some(foot) = self.cam.project([p.base[0], 0.0, p.base[2]]) else {
+                continue;
+            };
+            let w = f.petals[p.k];
+            let coat = if w.flood > 0.5 { w.over } else { w.under };
+            let Some(c) = self.coat_colour(p, coat, Self::outward(p), 0) else {
+                continue;
+            };
+            // the flower's colour on dark water: much darker, and dimmer the deeper the row
+            let dark = mix([c[0] * 0.55, c[1] * 0.52, c[2] * 0.58], water, 0.15);
+            let (lo, hi) = pts
+                .iter()
+                .fold((f32::MAX, f32::MIN), |(a, b), q| (a.min(q[1]), b.max(q[1])));
+            let s = self.cam.scale(p.base[2]);
+            let mut y = (lo / row).ceil() * row;
+            while y <= hi {
+                let depth = (y - foot[1]).max(0.0);
+                let k = (y / row) as i64;
+                let skip = ((k as f32 * 7.31 + p.base[0] * 40.0).sin() * 437.5)
+                    .fract()
+                    .abs();
+                if skip > 0.25 + 0.5 * (depth / (0.25 * s)).min(1.0) * 0.6 {
+                    if let Some((x0, x1)) = span(&pts, y) {
+                        let sway =
+                            (y * 0.13 / self.ppp + phase).sin() * (0.5 + depth * 0.08) * s * 0.004;
+                        let fade = 1.0 - 0.5 * (depth / (0.3 * s)).min(1.0);
+                        let col = mix(water, dark, fade.max(0.3));
+                        let hw = row * 0.32;
+                        sheet.ink(
+                            &[[x0 + sway, y], [x1 + sway, y]],
+                            false,
+                            mix(col, col, 0.0),
+                            &|_| hw,
+                        );
+                    }
+                }
+                y += row;
+            }
+        }
+    }
+
+    fn ripple(&self, sheet: &mut Sheet, r: &Ripple) {
+        let u = r.age / RIPPLE_S;
+        if u >= 1.0 {
+            return;
+        }
+        let rad = r.size * (0.15 + 1.1 * u.sqrt());
+        let n = 40;
+        let pts: Vec<[f32; 2]> = (0..n)
+            .filter_map(|i| {
+                let a = i as f32 / n as f32 * std::f32::consts::TAU;
+                self.cam
+                    .project([r.x + rad * a.cos(), 0.0, r.z + rad * a.sin()])
+            })
+            .collect();
+        if pts.len() < 8 {
+            return;
+        }
+        // an effects line: painted, not inked, and drawn thinner and more broken as it spreads
+        let col = self.paint(&paints::RIPPLE, 0);
+        let hw =
+            (1.0 - u) * 1.3 * self.ppp / 3.0 * (self.cam.scale(r.z) / 400.0).clamp(0.4, 2.0) + 0.3;
+        let gaps = u * 0.8;
+        let m = pts.len();
+        for i in 0..m {
+            let h = ((i as f32 * 12.9898 + r.x * 78.233).sin() * 43758.547)
+                .fract()
+                .abs();
+            if h < gaps {
+                continue;
+            }
+            let a = pts[i];
+            let b = pts[(i + 1) % m];
+            sheet.ink(&[a, b], false, col, &|_| hw);
+        }
+    }
+
+    fn scent(&self, sheet: &mut Sheet, i: usize) {
+        let f = &self.life.flowers[i];
+        if f.scent < 0.05 {
+            return;
+        }
+        let c = self.life.centre(i);
+        let col = self.paint(&paints::SCENT, 2);
+        let phase = self.n as f32 * 0.21 + f.seed * 9.0;
+        let wisps = 3;
+        for j in 0..wisps {
+            let jf = j as f32;
+            let tall = (0.2 + 0.07 * jf) * f.scent;
+            let pts: Vec<[f32; 2]> = (0..32)
+                .filter_map(|k| {
+                    let s = k as f32 / 31.0;
+                    let sway = (s * 5.5 - phase + jf * 2.1).sin() * 0.04 * (0.4 + s);
+                    self.cam.project([
+                        c[0] + sway + (jf - 1.0) * 0.03,
+                        c[1] + 0.08 + tall * s,
+                        c[2] + 0.04 * (s * 5.0 + phase + jf).cos(),
+                    ])
+                })
+                .collect();
+            let hw = self.pen(0.2 * self.cam.scale(c[2])) * 1.7;
+            let n = pts.len().max(1) as f32;
+            sheet.ink(&pts, false, col, &|k| {
+                let s = k as f32 / n;
+                hw * (1.0 - s).max(0.15) * (s * 6.0).min(1.0)
+            });
+        }
+    }
+
+    fn beetle(&self, sheet: &mut Sheet, b: &Beetle, k: usize) {
+        let Some(at) = self.cam.project(b.pos) else {
+            return;
+        };
+        let ahead = [
+            b.pos[0] + b.vel[0] * 0.2,
+            b.pos[1] + b.vel[1] * 0.2,
+            b.pos[2] + b.vel[2] * 0.2,
+        ];
+        let to = self.cam.project(ahead).unwrap_or([at[0], at[1] - 1.0]);
+        let mut dir = [to[0] - at[0], to[1] - at[1]];
+        let l = dir[0].hypot(dir[1]);
+        dir = if l > 0.5 {
+            [dir[0] / l, dir[1] / l]
+        } else {
+            [0.0, -1.0]
+        };
+        // drawn larger than life (a beetle is 2 cm): the cartoon's licence, so it reads on a phone
+        let mut len = (0.085 * self.cam.scale(b.pos[2])).max(7.0 * self.ppp / 3.0);
+        if let Doing::Diving(_, u) = b.doing {
+            len *= 1.0 - 0.6 * u;
+        }
+        let side = [-dir[1], dir[0]];
+        let ink = self.paint(&paints::INK, 2);
+        let hw = self.pen(len * 2.0) * 0.8;
+        let flying = matches!(b.doing, Doing::Flying(_) | Doing::Diving(..));
+        let oval = |c: [f32; 2], a: f32, bw: f32, ang: f32| -> Vec<[f32; 2]> {
+            let (s, co) = ang.sin_cos();
+            let d = [dir[0] * co - dir[1] * s, dir[0] * s + dir[1] * co];
+            let sd = [-d[1], d[0]];
+            (0..12)
+                .map(|i| {
+                    let t = i as f32 / 12.0 * std::f32::consts::TAU;
+                    [
+                        c[0] + d[0] * a * t.cos() + sd[0] * bw * t.sin(),
+                        c[1] + d[1] * a * t.cos() + sd[1] * bw * t.sin(),
+                    ]
+                })
+                .collect()
+        };
+        if flying {
+            // the wings, in the two drawings a buzz alternates between: up, then down
+            let up = (self.n + k as i64) % 2 == 0;
+            let spread = if up { 1.15 } else { 0.55 };
+            for s in [-1.0f32, 1.0] {
+                let c = [
+                    at[0] + side[0] * s * len * 0.55 - dir[0] * len * 0.15,
+                    at[1] + side[1] * s * len * 0.55 - dir[1] * len * 0.15,
+                ];
+                let w = oval(c, len * 0.62, len * 0.24, s * spread);
+                sheet.fill(&w, self.paint(&paints::WING, 2), None);
+                sheet.ink(&w, true, ink, &|_| hw * 0.7);
+            }
+        }
+        // the shell: two wing-cases, parted in flight
+        let part = if flying { 0.28 } else { 0.0 };
+        for s in [-1.0f32, 1.0] {
+            let c = [
+                at[0] + side[0] * s * len * (0.17 + part * 0.4) - dir[0] * len * 0.05,
+                at[1] + side[1] * s * len * (0.17 + part * 0.4) - dir[1] * len * 0.05,
+            ];
+            let e = oval(c, len * 0.42, len * 0.19, s * part);
+            sheet.fill(&e, self.paint(&paints::SHELL, 2), None);
+            // the shell's shine, a lighter paint
+            let hi = oval(
+                [
+                    c[0] - side[0] * s * len * 0.04,
+                    c[1] - side[1] * s * len * 0.04,
+                ],
+                len * 0.2,
+                len * 0.06,
+                s * part,
+            );
+            sheet.fill(&hi, self.paint(&paints::SHELL_HI, 2), None);
+            sheet.ink(&e, true, ink, &|_| hw);
+            if b.pollen {
+                for q in 0..3 {
+                    let qf = q as f32;
+                    let p = [
+                        c[0] + dir[0] * len * (0.2 - 0.17 * qf) + side[0] * s * len * 0.05 * qf,
+                        c[1] + dir[1] * len * (0.2 - 0.17 * qf) + side[1] * s * len * 0.05 * qf,
+                    ];
+                    let d = oval(p, len * 0.06, len * 0.06, 0.0);
+                    sheet.fill(&d, self.paint(&paints::POLLEN, 2), None);
+                }
+            }
+        }
+        // the head and its little horns of a pronotum
+        let hc = [at[0] + dir[0] * len * 0.48, at[1] + dir[1] * len * 0.48];
+        let head = oval(hc, len * 0.17, len * 0.2, 0.0);
+        sheet.fill(&head, self.paint(&paints::SHELL, 2), None);
+        sheet.ink(&head, true, ink, &|_| hw);
+        if !flying {
+            // legs, three a side, scrabbling (they change with each drawing)
+            let wig = if (self.n + k as i64) % 2 == 0 {
+                0.25
+            } else {
+                -0.25
+            };
+            for s in [-1.0f32, 1.0] {
+                for j in 0..3 {
+                    let jf = j as f32 - 1.0;
+                    let a = [
+                        at[0] + dir[0] * len * 0.15 * jf,
+                        at[1] + dir[1] * len * 0.15 * jf,
+                    ];
+                    let reach = len * 0.42;
+                    let ang = jf * 0.6 + wig * s;
+                    let e = [
+                        a[0] + (side[0] * s + dir[0] * ang) * reach,
+                        a[1] + (side[1] * s + dir[1] * ang) * reach,
+                    ];
+                    sheet.ink(&[a, e], false, ink, &|_| hw * 0.6);
+                }
+            }
+        }
+    }
+
+    fn sparkle(&self, sheet: &mut Sheet, s: &Sparkle) {
+        let u = s.age / SPARKLE_S;
+        if u >= 1.0 {
+            return;
+        }
+        // it pops, then shrinks away
+        let r = s.size * (u * 5.0).min(1.0) * (1.0 - u * u);
+        let rot = u * 0.6;
+        let pts: Vec<[f32; 2]> = (0..8)
+            .map(|i| {
+                let a = i as f32 / 8.0 * std::f32::consts::TAU + rot;
+                let rr = if i % 2 == 0 { r } else { r * 0.26 };
+                [s.at[0] + rr * a.cos(), s.at[1] + rr * a.sin()]
+            })
+            .collect();
+        sheet.fill(&pts, crate::scene::pot::GOLD, None);
+    }
+}
+
+fn dist_eye(p: [f32; 3]) -> f32 {
+    (p[0] * p[0] + (p[1] - crate::scene::EYE).powi(2) + p[2] * p[2]).sqrt()
+}
+
+/// The part of a petal's outline above the water (Sutherland-Hodgman against the water's plane).
+pub fn above_water(pts: &[[f32; 3]]) -> Vec<[f32; 3]> {
+    const Y: f32 = 0.002;
+    let n = pts.len();
+    let mut out = Vec::with_capacity(n + 2);
+    for i in 0..n {
+        let a = pts[i];
+        let b = pts[(i + 1) % n];
+        let ia = a[1] >= Y;
+        let ib = b[1] >= Y;
+        if ia {
+            out.push(a);
+        }
+        if ia != ib {
+            let t = (Y - a[1]) / (b[1] - a[1]);
+            out.push([a[0] + (b[0] - a[0]) * t, Y, a[2] + (b[2] - a[2]) * t]);
+        }
+    }
+    out
+}
+
+/// Where a horizontal line at `y` crosses a polygon: its leftmost and rightmost crossings.
+fn span(pts: &[[f32; 2]], y: f32) -> Option<(f32, f32)> {
+    let n = pts.len();
+    let mut lo = f32::MAX;
+    let mut hi = f32::MIN;
+    for i in 0..n {
+        let a = pts[i];
+        let b = pts[(i + 1) % n];
+        if (a[1] <= y) != (b[1] <= y) {
+            let t = (y - a[1]) / (b[1] - a[1]);
+            let x = a[0] + (b[0] - a[0]) * t;
+            lo = lo.min(x);
+            hi = hi.max(x);
+        }
+    }
+    (hi > lo).then_some((lo, hi))
+}
