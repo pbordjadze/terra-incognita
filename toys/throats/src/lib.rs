@@ -9,8 +9,10 @@
 //! *Permutations* drew its dots.
 
 pub mod sim;
+mod sound;
 
 use sim::Hill;
+use std::sync::Arc;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Toy};
 
 /// The hillside, rocks (a torus).
@@ -51,6 +53,7 @@ struct Finger {
 
 pub struct Throats {
     hill: Hill,
+    ears: Arc<sound::Ears>,
     tex: wgpu::Texture,
     ubuf: wgpu::Buffer,
     bind: wgpu::BindGroup,
@@ -117,10 +120,29 @@ impl Throats {
                 dir,
             );
         }
+        self.ears.pour(k, laid);
         if laid > 0 && self.t - self.last_haptic > 0.09 {
             self.last_haptic = self.t;
             ctx.haptic();
         }
+    }
+
+    /// The rocks' texture: four numbers a rock (`draw` fills it).
+    fn rock_texture(gpu: &toy_kit::Gpu) -> wgpu::Texture {
+        gpu.texture(&wgpu::TextureDescriptor {
+            label: Some("rocks"),
+            size: wgpu::Extent3d {
+                width: W as u32,
+                height: H as u32,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
     }
 
     /// Where the hill opens: the window of the screen's size with the most rocks held (least grass),
@@ -187,20 +209,7 @@ impl Toy for Throats {
         // (seeded in `warm`, a piece a slice: some 60 ms in one go)
         let hill = Hill::unseeded(W, H, SEED);
         let gpu = &ctx.gpu;
-        let tex = gpu.texture(&wgpu::TextureDescriptor {
-            label: Some("rocks"),
-            size: wgpu::Extent3d {
-                width: W as u32,
-                height: H as u32,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba32Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
+        let tex = Self::rock_texture(gpu);
         let ubuf = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("hill-u"),
             size: std::mem::size_of::<U>() as u64,
@@ -259,6 +268,7 @@ impl Toy for Throats {
         let pts = ctx.points();
         Ok(Throats {
             hill,
+            ears: Arc::default(),
             tex,
             ubuf,
             bind,
@@ -382,12 +392,17 @@ impl Toy for Throats {
         }
     }
 
+    fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
+    }
+
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         self.acc += dt * STEP_HZ;
         while self.acc >= 1.0 {
             self.acc -= 1.0;
             self.hill.step();
+            self.ears.heard(&self.hill.kind, self.hill.taken());
         }
         self.hill.reveal(self.acc as f32, dt as f32);
     }

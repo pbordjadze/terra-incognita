@@ -119,7 +119,7 @@ pub const RULES: [&str; 2] = [
 pub struct Pando {
     backdrop: Backdrop,
     painter: Painter,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
     wind: Wind,
     grove: Grove,
     stem: Option<Stem>,
@@ -174,6 +174,7 @@ impl Pando {
     }
 
     fn begin(&mut self, from: Scale, to: Scale, at: [f32; 2], back: [f32; 2], colour: [f32; 3]) {
+        self.ears.dives.add(1.0);
         self.dive = Some(Dive {
             from,
             to,
@@ -353,7 +354,7 @@ impl Toy for Pando {
         Ok(Pando {
             backdrop: Backdrop::new(&ctx.gpu, "pando", include_str!("scene.wgsl")),
             painter: Painter::new(&ctx.gpu),
-            sound: sound::Sound::default(),
+            ears: Default::default(),
             wind: Wind::new(seed),
             grove: Grove::new(seed ^ 0x51ce),
             stem: None,
@@ -378,6 +379,7 @@ impl Toy for Pando {
                 if self.finger.is_some() {
                     return;
                 }
+                self.ears.downs.add(1.0);
                 self.finger = Some(Finger {
                     id: e.id,
                     down: [e.x, e.y],
@@ -464,21 +466,7 @@ impl Toy for Pando {
                 }
             }
         }
-        let level = |s: Scale| match s {
-            Scale::Grove => 0.0,
-            Scale::Stem => 1.0,
-            Scale::Leaf => 2.0,
-            Scale::Skin => 3.0,
-        };
-        // through a dive, the sound moves between the two scales as the picture does
-        let near = match &self.dive {
-            Some(d) => {
-                let u = smooth((self.t - d.start) / d.length());
-                level(d.from) + (level(d.to) - level(d.from)) * u
-            }
-            None => level(self.scale),
-        };
-        let flutter = self.one.as_ref().map_or(0.0, |o| o.leaf.twist_v);
+        // the wind where the eye is: at the grove, the gust over the ground in view
         let wind = if self.shown(ctx).0 != Scale::Grove {
             w
         } else {
@@ -487,11 +475,7 @@ impl Toy for Pando {
             v.ground([s[0] * 0.5, s[1] * 0.75])
                 .map_or(w, |g| self.wind.at(g))
         };
-        self.sound.set(sound::Mix {
-            wind,
-            near,
-            flutter,
-        });
+        self.ears.wind.set(wind);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -557,6 +541,8 @@ impl Toy for Pando {
         self.backdrop
             .render(&ctx.gpu, &mut enc, target, sz, &params);
         plotter::ink(&mut self.painter, size, ppp);
+        // the lines the plotter draws: the faint dropped, the paper and outlines added
+        self.ears.lines.set(self.painter.shapes_over.len() as f32);
         self.painter.render(&ctx.gpu, &mut enc, target, sz, None);
         ctx.gpu.queue.submit([enc.finish()]);
     }
@@ -566,7 +552,7 @@ impl Toy for Pando {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {

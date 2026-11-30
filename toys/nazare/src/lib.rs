@@ -111,7 +111,7 @@ pub struct Nazare {
     /// where the waves stack (a cell), if they do, and the crest's place in its cycle there a frame ago
     peak: Option<usize>,
     last_w: f64,
-    sound: sound::Queue,
+    ears: std::sync::Arc<sound::Ears>,
     /// a finger's start (points): the swell is sent when it lifts
     drag: Option<(u64, [f64; 2])>,
     /// the sets' timing, in sets, and whether a set is waiting for its field
@@ -480,13 +480,16 @@ impl Nazare {
         true
     }
 
-    /// The surf's sound: a crash each time a crest reaches the peak, as loud as the wave is tall. Whether a
-    /// set's big wave broke there this frame (felt as well as heard).
+    /// The surf's sound: a crash each time a crest reaches the peak, as loud as the wave is tall; the
+    /// swell's period and where the peak is in its wave, how near, and the sun. Whether a set's big wave
+    /// broke there this frame (felt as well as heard).
     fn listen(&mut self) -> bool {
+        let e = &self.ears;
+        e.sun.set(self.sun().0);
+        e.period.set(self.field.period as f32);
         let Some(i) = self.peak else {
-            if let Ok(mut q) = self.sound.lock() {
-                q.roar = 0.08;
-            }
+            e.near.set(0.3);
+            e.phase.set(0.5);
             return false;
         };
         let f = &self.field;
@@ -495,15 +498,15 @@ impl Nazare {
         self.last_w = w;
         let sets =
             0.3 + 0.7 * (0.5 + 0.5 * (std::f64::consts::TAU * self.set_phase(i)).cos()).powi(6);
-        let Ok(mut q) = self.sound.lock() else {
-            return false;
-        };
         // nearer, louder
-        q.roar = 0.10 + 0.08 * self.down;
+        e.near.set((0.5 + 0.5 * self.down) as f32);
+        // (the crest at 0 of the cycle, as it passes the peak)
+        e.phase.set((1.0 - w) as f32);
         if crest {
             let rel = f.crossed(i) / (2.0 * sea::H0);
             let amp = (rel * sets * (0.6 + 0.4 * self.down)).clamp(0.05, 1.0);
-            q.crashes.push(amp);
+            e.crash_amp.set(amp as f32);
+            e.crashes.add(1.0);
             return amp > 0.55;
         }
         false
@@ -556,7 +559,7 @@ impl Toy for Nazare {
             pending: None,
             peak: None,
             last_w: 0.0,
-            sound: sound::Queue::default(),
+            ears: Default::default(),
             drag: None,
             sets_off: 0.0,
             send: false,
@@ -602,7 +605,13 @@ impl Toy for Nazare {
                 if let Some((id, a)) = self.drag {
                     if id == e.id {
                         self.drag = None;
-                        self.send = self.swipe(a, [e.x, e.y], wide) || self.send;
+                        if self.swipe(a, [e.x, e.y], wide) {
+                            self.send = true;
+                            // heard at once: a run up the strings, as long as the swell
+                            let k = (self.want.0 - PERIODS.0) / (PERIODS.1 - PERIODS.0);
+                            self.ears.swipe_len.set(k as f32);
+                            self.ears.swipes.add(1.0);
+                        }
                     }
                 }
             }
@@ -700,7 +709,7 @@ impl Toy for Nazare {
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
-        Some(Box::new(sound::Surf::new(self.sound.clone())))
+        Some(Box::new(sound::Surf::new(self.ears.clone())))
     }
 
     fn demo(&self, ctx: &Ctx) -> Option<toy_kit::info::Demo> {

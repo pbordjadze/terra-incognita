@@ -14,7 +14,8 @@ pub mod sound;
 
 use bay::{Bay, CELL, RULES};
 use skin::{Skin, Wheels};
-use sound::{Sound, Splash};
+use sound::{Ears, Sound, TRACKS};
+use std::sync::Arc;
 use toy_kit::backdrop::BackdropParams;
 use toy_kit::field::Field;
 use toy_kit::switches::Switch;
@@ -40,7 +41,7 @@ pub struct MosquitoBay {
     wheels: Wheels,
     field: Field,
     texels: Vec<[f32; 4]>,
-    sound: Sound,
+    ears: Arc<Ears>,
     fingers: Vec<Finger>,
     /// points a centimetre
     k: f32,
@@ -53,17 +54,38 @@ impl MosquitoBay {
     fn cm(&self, p: [f64; 2]) -> [f32; 2] {
         [p[0] as f32 / self.k, p[1] as f32 / self.k]
     }
-    fn pan(&self, at: [f32; 2]) -> f32 {
-        (at[0] / self.bay.w * 2.0 - 1.0).clamp(-1.0, 1.0) * 0.8
-    }
-    fn splash(&self, at: [f32; 2], amp: f32, tau: f32, bright: f32, delay: f32) -> Splash {
-        Splash {
-            delay,
-            amp,
-            tau,
-            bright,
-            pan: self.pan(at),
+    /// What the sound hears, after a step: each quarter's light, where it stands and how bright its
+    /// brightest cell, and the wheels.
+    fn hear(&self) {
+        let (gw, gh) = (self.bay.gw, self.bay.gh);
+        let e = &self.ears;
+        for k in 0..TRACKS {
+            let (x0, x1) = (k * gw / TRACKS, (k + 1) * gw / TRACKS);
+            let (mut sum, mut ys, mut w2, mut peak) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            for y in 0..gh {
+                for x in x0..x1 {
+                    // a cell's light, past the faint glow of wakes and sparks and saturating, as the
+                    // skin's push does (`skin.rs`)
+                    let l = (self.bay.light[y * gw + x] - 0.12).max(0.0);
+                    let l = l / (l + 4.0);
+                    sum += l;
+                    // where it stands, weighted to the brightest
+                    ys += l * l * (1.0 - y as f32 / gh.max(1) as f32);
+                    w2 += l * l;
+                    peak = peak.max(l);
+                }
+            }
+            let cells = ((x1 - x0) * gh).max(1) as f32;
+            e.level[k].set((sum / cells * 8.0).min(1.0));
+            if w2 > 1e-5 {
+                e.height[k].set(ys / w2);
+            }
+            e.peak[k].set(peak);
+            e.wheel[k].set(self.wheels.at[k]);
         }
+    }
+    fn across(&self, p: [f32; 2]) -> f32 {
+        (p[0] / self.bay.w).clamp(0.0, 1.0)
     }
 }
 
@@ -130,7 +152,7 @@ impl Toy for MosquitoBay {
             wheels: Wheels::default(),
             field,
             texels: Vec::new(),
-            sound: Sound::default(),
+            ears: Default::default(),
             fingers: Vec::new(),
             k,
             t: 0.0,
@@ -169,7 +191,11 @@ impl Toy for MosquitoBay {
                 self.bay.touch(p);
                 self.wheels.pull();
                 ctx.haptic();
-                self.sound.send(&[self.splash(p, 0.22, 0.06, 0.45, 0.0)]);
+                self.ears.stamp_x.set(self.across(p));
+                self.ears
+                    .stamp_y
+                    .set((1.0 - p[1] / self.bay.h).clamp(0.0, 1.0));
+                self.ears.stamps.add(1.0);
             }
             Phase::Move => {
                 let t = self.t;
@@ -197,29 +223,12 @@ impl Toy for MosquitoBay {
         self.wheels.step(dt);
         let up = if self.bay.on[0] { 0.0 } else { 1.0 };
         self.moon += (up - self.moon) * (1.0 - (-dt / MOON_S).exp());
-        let mut splashes = Vec::new();
-        for (i, p) in self.bay.drops.iter().enumerate().take(6) {
-            let h = ((p[0] * 13.1 + p[1] * 7.7).sin() * 0.5 + 0.5).fract();
-            splashes.push(self.splash(*p, 0.05 + 0.06 * h, 0.012, 0.8, i as f32 * 0.009));
-        }
+        self.ears.drops.add(self.bay.drops.len().min(6) as f32);
         for p in std::mem::take(&mut self.bay.darted) {
-            splashes.push(self.splash(p, 0.16, 0.05, 0.6, 0.0));
+            self.ears.dart_x.set(self.across(p));
+            self.ears.darts.add(1.0);
         }
-        if !splashes.is_empty() {
-            self.sound.send(&splashes);
-        }
-        // the swish: as loud as the fingers are stirring
-        let stirring: f32 = self
-            .fingers
-            .iter()
-            .map(|f| if t - f.t < 0.08 { 1.0 } else { 0.0 })
-            .sum();
-        let at = self
-            .fingers
-            .first()
-            .map(|f| f.at)
-            .unwrap_or([self.bay.w * 0.5, 0.0]);
-        self.sound.swish(stirring.min(1.0) * 0.5, self.pan(at));
+        self.hear();
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -252,7 +261,7 @@ impl Toy for MosquitoBay {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {

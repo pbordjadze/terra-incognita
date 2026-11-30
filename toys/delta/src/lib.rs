@@ -9,6 +9,7 @@
 
 pub mod ip;
 pub mod land;
+mod sound;
 
 use land::{Land, RULES, TILT, TILT_MAX};
 use toy_kit::backdrop::BackdropParams;
@@ -55,6 +56,7 @@ pub struct Delta {
     t: f64,
     size_pt: [f64; 2],
     cell_pt: f64,
+    ears: std::sync::Arc<sound::Ears>,
 }
 
 impl Delta {
@@ -143,6 +145,7 @@ impl Toy for Delta {
             t: 0.0,
             size_pt,
             cell_pt,
+            ears: Default::default(),
         };
         Ok(d)
     }
@@ -168,6 +171,10 @@ impl Toy for Delta {
         }
     }
 
+    fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
+    }
+
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         let (p, f) = (Self::phone_lean(ctx), self.finger_lean());
@@ -179,6 +186,12 @@ impl Toy for Delta {
         ];
         self.land.pulse = Self::pulse(t);
         self.run(dt.min(0.1) * SPEED);
+        self.ears.hear(
+            &self.land,
+            Self::rains(t),
+            self.lean[0] / TILT_MAX,
+            dt as f32,
+        );
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

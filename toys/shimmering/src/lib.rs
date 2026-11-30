@@ -5,6 +5,7 @@
 //! SOURCES.md). The finger is the hornet; left alone, a hornet comes on its own.
 
 pub mod comb;
+mod sound;
 
 use comb::{Comb, CELL, RULES};
 use toy_kit::backdrop::BackdropParams;
@@ -28,6 +29,28 @@ pub struct Shimmering {
     t: f64,
     heading: f32,
     size_pt: [f64; 2],
+    ears: std::sync::Arc<sound::Ears>,
+}
+
+impl Shimmering {
+    /// What the sound hears, after a step of `dt` seconds.
+    fn hear(&mut self, dt: f32) {
+        let e = &self.ears;
+        let (n, x) = self.comb.take_flips();
+        if n > 0 {
+            e.flips.add(n as f32);
+            e.flip_x.set(x);
+        }
+        let share = n as f32 / self.comb.bees().max(1) as f32;
+        let k = 1.0 - (-dt / 0.1).exp();
+        e.surge
+            .set(e.surge.get() + (share / dt.max(1e-3) * 0.1 - e.surge.get()) * k);
+        let h = &self.comb.hornet;
+        e.hornet_x
+            .set((h.p[0] / self.comb.w * 2.0 - 1.0).clamp(-1.0, 1.0));
+        e.hornet_v.set((h.v[0] * h.v[0] + h.v[1] * h.v[1]).sqrt());
+        e.fleeing.set(h.fleeing);
+    }
 }
 
 fn scale(size: [f64; 2]) -> f32 {
@@ -64,6 +87,7 @@ impl Toy for Shimmering {
         for _ in 0..60 {
             comb.step(1.0 / 60.0);
         }
+        comb.take_flips(); // the run-up's flips are not heard
         let field = field(ctx, &comb);
         Ok(Shimmering {
             comb,
@@ -74,6 +98,7 @@ impl Toy for Shimmering {
             t: 0.0,
             heading: 0.0,
             size_pt,
+            ears: Default::default(),
         })
     }
 
@@ -111,10 +136,15 @@ impl Toy for Shimmering {
         }
     }
 
+    fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
+    }
+
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         let dt = (dt as f32).clamp(0.0, 0.1);
         self.t = t;
         self.comb.step(dt);
+        self.hear(dt);
         // the hornet faces the comb, leaning into its flight
         let v = self.comb.hornet.v;
         let lean = (v[0] * 0.02).clamp(-0.7, 0.7);

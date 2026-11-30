@@ -23,6 +23,8 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Toy};
 /// Where it is (lon, lat): the middle of the basin's quakes, under Santa Monica Bay.
 pub const PLACE: (f64, f64) = (-118.46, 33.857);
 /// What the screen shows: its centre (lon, lat), and at least this much (km wide, km high).
+/// A finger down this long (s) is holding the fault, and is heard; a tap is quicker.
+const HELD_S: f64 = 0.15;
 const CENTRE: (f64, f64) = (-118.36, 33.97);
 const SPAN: [f64; 2] = [46.0, 95.0];
 /// The raster: points between lines, and how far a full signal lifts a line (in line spacings).
@@ -72,7 +74,7 @@ pub struct Quake {
     sheet: Sheet,
     scan: Option<scan::Scan>,
     made: Option<toy_kit::later::Later<anyhow::Result<(Sheet, scan::Scan)>>>,
-    sound: sound::Sound,
+    ears: std::sync::Arc<sound::Ears>,
     /// The quakes whose waves are still crossing, and for each whether its P and S have reached the finger.
     running: Vec<(Running, [bool; 2])>,
     /// The aftershocks still to come: when (the toy's seconds), and what.
@@ -271,6 +273,7 @@ impl Quake {
         };
         let m = q.mag(self.t - q.t0);
         if m.floor() as i32 > h.felt {
+            self.ears.knocks.add(1.0);
             ctx.feel(if m >= 6.0 { Haptic::Thud } else { Haptic::Firm });
             self.hold = Some(Hold {
                 felt: m.floor() as i32,
@@ -441,7 +444,7 @@ impl Toy for Quake {
             },
             scan: None,
             made: Some(made),
-            sound: sound::Sound::default(),
+            ears: Default::default(),
             running: Vec::new(),
             pending: Vec::new(),
             rng: Rng(0x5EE5_1A1C),
@@ -565,8 +568,10 @@ impl Toy for Quake {
         self.running.retain(|r| !r.0.gone(t));
         self.feel(ctx);
         let l = self.listener();
-        let mut s = 0.0f64;
+        let (mut s, mut swing) = (0.0f64, 0.0f64);
         for (q, _) in &self.running {
+            // the swing now, signed, as it deflects the lines
+            swing += felt(&self.sheet, &self.data, q, l, t, &self.on);
             // the rumble follows the shaking's envelope here: the swing's size a little either side of now
             let a = (0..4)
                 .map(|i| felt(&self.sheet, &self.data, q, l, t + i as f64 * 0.11, &self.on).abs())
@@ -574,7 +579,20 @@ impl Toy for Quake {
             s += a;
         }
         let chime = self.alert().map_or(0.0, |a| a.2);
-        self.sound.set((s * 2.0).min(1.0) as f32, chime as f32);
+        let e = &self.ears;
+        e.energy.set((s * 2.0).min(1.0) as f32);
+        // eased as the lines' deflection is (`lines.wgsl`), to its full swing at 1
+        let a = swing.abs();
+        let eased = (a.min(1.0).powf(0.6) + a.max(1.0).ln()).min(2.5) / 2.5;
+        e.swing.set((swing.signum() * eased) as f32);
+        e.chime.set(chime as f32);
+        // a finger held on the fault, not a tap to stand somewhere: heard once it has stayed a moment
+        let holding = self
+            .hold
+            .is_some_and(|h| h.quake.is_some() || t - h.since > HELD_S);
+        e.held.set(if holding { 1.0 } else { 0.0 });
+        let torn = self.held().map_or(0.0, |q| q.mag(t - q.t0));
+        e.mag.set(torn as f32);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -599,7 +617,7 @@ impl Toy for Quake {
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
-        Some(self.sound.synth())
+        Some(Box::new(sound::Sound::new(self.ears.clone())))
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {

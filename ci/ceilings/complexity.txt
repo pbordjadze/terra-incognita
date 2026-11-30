@@ -54,7 +54,7 @@ toys/crates/toy-kit/src/web.rs::run 188 30
 toys/fireflies/src/look.rs::new 127 1
 toys/frost/src/lib.rs::new 123 2
 toys/frost/src/lib.rs::update 343 61
-toys/frost/src/sound.rs::render 175 27
+toys/frost/src/sound.rs::render 116 27
 toys/jam/src/lib.rs::draw 381 60
 toys/jam/src/lib.rs::pointer 128 29
 toys/jam/src/sound.rs::render 109 19
@@ -62,10 +62,10 @@ toys/meander/src/bin/probe.rs::main 105 13
 toys/meander/src/sim.rs::step 102 11
 toys/meander/src/toy.rs::draw 255 29
 toys/meander/src/toy.rs::new 111 4
-toys/meander/src/toy.rs::pointer 110 20
+toys/meander/src/toy.rs::pointer 102 20
 toys/murmuration/src/lib.rs::draw 125 15
 toys/murmuration/src/lib.rs::new 174 2
-toys/murmuration/src/lib.rs::update 130 18
+toys/murmuration/src/lib.rs::update 107 18
 toys/screw/src/lib.rs::draw 163 19
 toys/screw/src/lib.rs::pointer 89 24
 toys/screw/src/practice.rs::record 123 22
