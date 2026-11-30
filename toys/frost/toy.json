@@ -2,9 +2,5 @@
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. Its SideStore entry is in ci/sidestore_apps.json (tag frost-build).",
   "name": "Frost",
   "bundleIdentifier": "com.pbordjadze.toy.frost",
-  "perf": {
-    "frame_ms": 800,
-    "spike_ms": 1500,
-    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: 84 ms typical, 393 ms 1 in 100, 721 ms slowest. Its frost is read back from the GPU every frame (readback.rs), and on Mesa's lavapipe that GPU work runs on the CPU inside the update, so this overstates the phone; still the slowest toy by far. A ceiling against regressions, to be brought down."
-  }
+  "perf": {"frame_ms": 400, "spike_ms": 600, "why": "measured Nov 30, 2026 by the monkey (20 s, seeds 1 to 3) on a 4-core cloud machine, once its frost was read back a frame late on a device instead of waited for (the steam press's perf sweep): 62 to 73 ms typical, 165 to 214 ms 1 in 100, 193 to 269 ms slowest (it was 393 and 721). On Mesa's lavapipe the GPU's steps run on the CPU inside each submission, so this overstates the phone; still the slowest toy. A ceiling against regressions, to be brought down."}
 }
