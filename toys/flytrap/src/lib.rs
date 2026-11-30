@@ -627,7 +627,7 @@ impl Toy for Flytrap {
             Exhibit::place(
                 "Green Swamp Preserve, North Carolina",
                 "The Nature Conservancy, Brunswick County",
-                "Venus flytraps grow wild only here, within about 120 km of Wilmington.",
+                "One of the few places they still grow wild: nowhere but within about 120 km of Wilmington.",
             )
             .see("Visit the Green Swamp Preserve", "https://www.nature.org/en-us/get-involved/how-to-help/places-we-protect/green-swamp-preserve/"),
         ]

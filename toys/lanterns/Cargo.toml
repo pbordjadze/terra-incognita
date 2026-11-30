@@ -13,7 +13,7 @@ crate-type = ["lib", "staticlib"]
 toy-kit = { workspace = true }
 wgpu = { workspace = true }
 bytemuck = { workspace = true }
-png = "0.18"
+png = { workspace = true }
 anyhow = { workspace = true }
 
 [dev-dependencies]

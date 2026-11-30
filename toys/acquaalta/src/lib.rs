@@ -362,9 +362,9 @@ impl Toy for Acqua {
             )
             .see("Read about the Théâtre Optique", "https://en.wikipedia.org/wiki/Th%C3%A9%C3%A2tre_Optique"),
             Exhibit::real(
-                "The record high water",
+                "The high water of 12 November 2019",
                 "Venice, 12 November 2019",
-                "Tide, sirocco surge and the Adriatic's seiche together brought the sea to 1.87 metres.",
+                "A spring tide, the sirocco and a storm's winds over the lagoon brought the sea to 1.87 metres.",
             )
             .see("See the night in pictures", "https://www.aljazeera.com/gallery/2019/11/13/in-pictures-venice-flooded-by-record-high-tide"),
             Exhibit::place(

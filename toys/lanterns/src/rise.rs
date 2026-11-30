@@ -1,7 +1,7 @@
 //! A plate sent up to the GPU a slice at a time: the kit's `Texture::from_pixels` writes every mip and waits
 //! for the GPU in one go, which for the lanterns' 1280 × 2112 plate was one warming slice past the budget.
-//! Here each slice writes a band of one level's rows, and the next level is halved (the kit's box filter)
-//! in a slice of its own.
+//! Here each slice writes a band of one level's rows, and the next level is halved (the kit's box filter),
+//! a big level's in a slice of its own.
 
 use toy_kit::gpu::textures::{settle, Pixels};
 use toy_kit::gpu::{Gpu, Texture};
@@ -80,7 +80,11 @@ impl Rise {
                     height,
                 });
             }
+            // halving a big level (all of it at once) starts a slice of its own
             self.halve = true;
+            if self.level.width * self.level.height > PER_SLICE {
+                break;
+            }
         }
         gpu.queue.submit([]);
         None

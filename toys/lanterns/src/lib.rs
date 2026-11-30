@@ -261,6 +261,7 @@ impl Toy for Lanterns {
             Err(e) => {
                 eprintln!("lanterns: a plate won't load: {e}");
                 self.failed = true;
+                self.unpacked = Box_::default();
                 true
             }
         }

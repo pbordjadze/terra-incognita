@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn same_as_whole() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
-        for (name, ch) in [("scenery.png", 4), ("washi.png", 1)] {
+        for (name, ch) in [("lanterns.png", 4), ("scenery.png", 4), ("washi.png", 1)] {
             let bytes = std::fs::read(dir.join(name)).unwrap();
             let whole = toy_kit::gpu::textures::decode(&bytes, ch).unwrap();
             let mut u = Unpack::open(bytes, ch).unwrap();
