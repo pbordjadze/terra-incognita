@@ -10,6 +10,7 @@
 mod count;
 pub mod flock;
 mod growth;
+mod museum;
 mod opening;
 pub mod sky;
 pub mod sun;
@@ -642,10 +643,14 @@ impl Toy for Murmuration {
         growth::ON.then_some(growth::STYLE)
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        crate::museum::labels()
+    }
+
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
                 "At dusk, thousands of starlings swirl together before they roost: today's dusk at Ham Wall, in Somerset.",
-                "Each bird heeds only its seven nearest neighbours, and no one leads. Its rules are below: switch one off to see what it does.",
+                "Each bird heeds only its seven nearest neighbours, and no one leads. Its rules are above: switch one off to see what it does.",
                 "Hold to join them; drag to steer.",
         ]))
     }

@@ -1,0 +1,30 @@
+{
+ "_": "A first launch, untouched (toy-kit info.rs \u203a First, Terra's `info_at_start`): a second in, the Earth's own demo plays by itself, its ghost touching the light nearest the middle so its card comes up; it plays once, until the first touch (kept with the camera: keep.rs).",
+ "size": [
+  1170,
+  2532
+ ],
+ "ppp": 3,
+ "seconds": 9,
+ "fps": 20,
+ "first_info": true,
+ "events": [],
+ "shots": [
+  {
+   "t": 0.8,
+   "name": "before"
+  },
+  {
+   "t": 1.6,
+   "name": "ghost"
+  },
+  {
+   "t": 3.0,
+   "name": "answer"
+  },
+  {
+   "t": 6.0,
+   "name": "card-up"
+  }
+ ]
+}
