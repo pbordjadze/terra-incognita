@@ -278,5 +278,15 @@ fn senses() -> Vec<Door> {
             degree: 7,
             open: rooms::open::<uyuni::Uyuni>,
         },
+        Door {
+            id: "calving",
+            name: "Calving",
+            place: "Ilulissat Icefjord, Greenland",
+            line: "The fastest glacier on Earth, breaking into the sea.",
+            at: [calving::PLACE.0, calving::PLACE.1],
+            tint: [0.85, 0.93, 1.0],
+            degree: 0,
+            open: rooms::open::<calving::Calving>,
+        },
     ]
 }

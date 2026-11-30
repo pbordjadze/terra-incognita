@@ -40,6 +40,7 @@ quake = { path = "../quake" }
 singingice = { path = "../singingice" }
 brocken = { path = "../brocken" }
 uyuni = { path = "../uyuni" }
+calving = { path = "../calving" }
 
 [[bin]]
 name = "terra-check"

@@ -1,0 +1,55 @@
+{
+ "_": "Calving, its light on Ilulissat Icefjord, Greenland, where Sermeq Kujalleq breaks into the sea. Touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":-49.9,\"lat\":69.2,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"singingice\",\"uyuni\",\"brocken\"]}",
+ "seconds": 15,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "calving"
+  },
+  {
+   "t": 4.1,
+   "tap": "card"
+  },
+  {
+   "t": 9.5,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 3.7,
+   "name": "light-touched"
+  },
+  {
+   "t": 3.7,
+   "name": "card"
+  },
+  {
+   "t": 4.5,
+   "name": "opening"
+  },
+  {
+   "t": 8.0,
+   "name": "inside"
+  },
+  {
+   "t": 10.5,
+   "name": "back-to-card"
+  },
+  {
+   "t": 14.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 15,
+  "every": 0.1
+ }
+}
