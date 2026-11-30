@@ -37,6 +37,8 @@
     "quake-la.png": "toys/quake/data/la.png",
     "quake-site.png": "toys/quake/data/site.png",
     "quake.json": "toys/quake/data/quake.json",
+    "sardines-figures.json": "toys/sardines/data/figures.json",
+    "sardines-figures.png": "toys/sardines/data/figures.png",
     "shibuya.json": "toys/scramble/data/shibuya.json",
     "terrain.png": "Globe/terrain.png",
     "tides.bin": "toys/bore/data/tides.bin"

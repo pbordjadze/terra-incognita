@@ -1,0 +1,21 @@
+{
+ "_": "A finger held in the water is one more dolphin: it follows the finger up through the ball, and the sardines part round it; let go, it joins the others round the ball.",
+ "size": [1179, 2556],
+ "ppp": 3,
+ "seconds": 9,
+ "fps": 30,
+ "events": [
+  { "t": 1.0, "down": "under", "id": 1 },
+  { "t": 2.0, "move": "ball", "id": 1 },
+  { "t": 3.5, "move": [300, 330], "id": 1 },
+  { "t": 5.0, "move": [100, 420], "id": 1 },
+  { "t": 6.0, "up": [100, 420], "id": 1 }
+ ],
+ "shots": [
+  { "t": 0.9, "name": "before" },
+  { "t": 2.6, "name": "through" },
+  { "t": 4.0, "name": "parted" },
+  { "t": 8.5, "name": "after" }
+ ],
+ "film": { "from": 0.0, "to": 9.0, "every": 0.0417, "fingers": true }
+}
