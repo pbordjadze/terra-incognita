@@ -1,0 +1,447 @@
+//! Singing Ice (a working title): the black ice of Lake Baikal off Listvyanka in March, a metre thick and
+//! clear to the depths, with the methane bubbles frozen in it in white stacks. Thick floating ice is a
+//! plate for bending waves, and in it high notes outrun low ones (`wave`): a knock far off arrives as a
+//! falling "pew", a crack running across the lake as a long whistle falling to a boom. The cold draws the
+//! sheet tight until it cracks; the warmth swells it against the pressure ridge, which heaves.
+//!
+//! Photographed as Étienne-Jules Marey photographed movement at the Station Physiologique in Paris in the
+//! 1880s: one fixed plate in the camera, a slotted disc turning before it, an exposure every tenth of a
+//! second, white subjects on a dark field, so what moves leaves a row of images and what stands still
+//! burns in (`plate`, `shot`). The black ice is the dark field. A tap throws a white stone that skips and
+//! slides away, singing at each touch; a finger held is you, standing (dressed as Marey's walkers were,
+//! `figure`), and the strained ice lets go under you.
+
+pub mod crack;
+pub mod figure;
+pub mod lake;
+pub mod phono;
+pub mod plate;
+pub mod ridge;
+pub mod shot;
+pub mod snow;
+pub mod sound;
+pub mod stone;
+pub mod wave;
+
+use crack::Crack;
+use figure::Figure;
+use lake::{Lake, Rng, View};
+use plate::Plate;
+use ridge::Ridge;
+use shot::{Mark, Shot};
+use snow::Snow;
+use sound::{Ears, Hit, Kind};
+use stone::Stone;
+use toy_kit::{Ctx, Phase, PointerEvent, Toy};
+
+/// The disc's exposures: one every tenth of a second.
+const EVERY_S: f64 = 0.1;
+/// A plate holds this many exposures before it is changed (the dark field's fog builds up after a few
+/// hundred, as Marey found).
+const PLATE_FULL: u32 = 200;
+/// A tap changes a plate already this full first, so the throw has a clean plate.
+const PLATE_TAP: u32 = 120;
+/// How long the dark slide takes to come down (s).
+const SLIDE_S: f64 = 0.22;
+/// How long you must stand still before the strained ice lets go under you (s).
+const LOAD_S: f32 = 1.8;
+/// A touch shorter than this, that moved less than `TAP_PT`, is a throw.
+const TAP_S: f64 = 0.3;
+const TAP_PT: f64 = 14.0;
+/// Most marks kept waiting for the plate (a headless run draws seldom).
+const MOST_MARKS: usize = 2_500_000;
+
+pub const RULES: [&str; 3] = [
+    "High notes outrun low",
+    "Cold cracks the ice",
+    "Warmth heaves the ridge",
+];
+
+pub struct SingingIce {
+    view: View,
+    lake: Lake,
+    ridge: Ridge,
+    cracks: Vec<Crack>,
+    stones: Vec<Stone>,
+    figure: Figure,
+    snow: Snow,
+    plate: Plate,
+    marks: Vec<Mark>,
+    exposures: u32,
+    next_exposure: f64,
+    last_exposure: f64,
+    plate_no: u32,
+    slide: Option<f64>,
+    t: f64,
+    rng: Rng,
+    hits: Vec<Hit>,
+    ears: Ears,
+    on: [bool; 3],
+    /// the finger: its id, where it went down (pt), when, where it is now (pt), whether it became a hold
+    finger: Option<(u64, [f64; 2], f64, [f64; 2], bool)>,
+    /// when you let go (the figure leaves a moment after)
+    left_at: Option<f64>,
+    next_crack: f64,
+    next_shove: f64,
+    next_far: f64,
+    creak: f32,
+    opening: u32,
+}
+
+impl SingingIce {
+    fn make_view(ctx: &Ctx) -> View {
+        View::new(ctx.width, ctx.height, ctx.ppp)
+    }
+
+    /// The ice under a point (pt) on the screen; above the horizon, far out that way.
+    fn ice_at(&self, pt: [f64; 2]) -> [f32; 2] {
+        let px = [pt[0] as f32 * self.view.ppp, pt[1] as f32 * self.view.ppp];
+        self.view.ground(px).unwrap_or_else(|| {
+            let dx = (px[0] - self.view.cx) / self.view.f;
+            [dx * 400.0, 400.0]
+        })
+    }
+
+    /// One opening of the disc: everything lit is laid on the plate once more.
+    fn expose(&mut self) {
+        let w = if self.exposures % 5 == 4 { 1.6 } else { 1.0 };
+        let keep = self.marks.len() < MOST_MARKS;
+        let mut scratch = Vec::new();
+        let marks = if keep { &mut self.marks } else { &mut scratch };
+        let mut s = Shot { marks, w };
+        let v = self.view;
+        self.lake.expose(&mut s, &v, self.t);
+        self.ridge.expose(&mut s, &v);
+        self.snow.expose(&mut s, &v);
+        for c in &self.cracks {
+            c.expose(&mut s, &v, self.last_exposure);
+        }
+        for st in &self.stones {
+            st.expose(&mut s, &v);
+        }
+        self.figure.expose(&mut s, &v);
+        self.exposures += 1;
+        self.last_exposure = self.t;
+        self.ears.tick();
+    }
+
+    /// Starts changing the plate (the dark slide comes down; then a fresh plate).
+    fn change_plate(&mut self) {
+        if self.slide.is_none() {
+            self.slide = Some(self.t);
+            self.ears.slide();
+        }
+    }
+
+    fn camera(&mut self) {
+        if let Some(t0) = self.slide {
+            if self.t - t0 >= SLIDE_S {
+                self.slide = None;
+                self.marks.clear();
+                self.plate.fresh = true;
+                self.exposures = 0;
+                self.plate_no += 1;
+                self.next_exposure = self.t;
+            }
+            return;
+        }
+        let mut n = 0;
+        while self.t >= self.next_exposure && n < 4 {
+            self.expose();
+            self.next_exposure += EVERY_S;
+            n += 1;
+        }
+        if self.t > self.next_exposure + 1.0 {
+            self.next_exposure = self.t;
+        }
+        if self.exposures >= PLATE_FULL {
+            self.change_plate();
+        }
+    }
+
+    fn crack_at(&mut self, at: [f32; 2], loud: f32, len: f32) {
+        let dir = self.rng.range(0.0, std::f32::consts::TAU);
+        let speed = self.rng.range(110.0, 190.0);
+        let seed = (self.rng.f() * 1e6) as u32;
+        self.hits
+            .push(Hit::at([at[0], 0.0, at[1]], loud, Kind::Break));
+        self.cracks
+            .push(Crack::new(at, dir, len, speed, loud * 0.7, seed, self.t));
+        if self.cracks.len() > 6 {
+            self.cracks.remove(0);
+        }
+    }
+
+    /// The lake left to itself: cracks as the cold draws it tight, shoves at the ridge, the far ice talking.
+    fn weather(&mut self) {
+        if self.t >= self.next_crack {
+            self.next_crack = self.t + self.rng.range(8.0, 15.0) as f64;
+            if self.on[1] {
+                let z = 25.0 + 260.0 * self.rng.f().powi(2);
+                let x = self.rng.range(-0.2, 0.2) * z;
+                let len = self.rng.range(500.0, 1400.0);
+                let loud = self.rng.range(0.55, 0.9);
+                self.crack_at([x, z], loud, len);
+            }
+        }
+        if self.t >= self.next_shove {
+            self.next_shove = self.t + self.rng.range(9.0, 16.0) as f64;
+            if self.on[2] {
+                self.ridge.shove();
+            }
+        }
+        if self.t >= self.next_far {
+            self.next_far = self.t + self.rng.range(1.2, 4.5) as f64;
+            if self.on[1] {
+                let x = self.rng.range(300.0, 3500.0);
+                let amp = self.rng.range(0.25, 0.7);
+                self.hits.push(Hit {
+                    x,
+                    amp,
+                    kind: Kind::Far,
+                });
+            }
+        }
+        // first sight: a stone already flying, then a crack across the view
+        if self.opening == 0 && self.t > 0.15 {
+            self.opening = 1;
+            self.stones.push(Stone::thrown([-1.2, 24.0]));
+            self.ears.throw();
+        }
+        if self.opening == 1 && self.t > 1.4 {
+            self.opening = 2;
+            if self.on[1] {
+                self.crack_at([2.0, 48.0], 0.85, 1100.0);
+            }
+        }
+    }
+
+    /// The finger held still: you stand and load the ice; it creaks, and if the cold has it tight, it goes.
+    fn stand(&mut self, ctx: &mut Ctx, dt: f32) {
+        if let Some(t0) = self.left_at {
+            if self.t - t0 > 1.2 {
+                self.figure.here = false;
+                self.left_at = None;
+            }
+        }
+        if !self.figure.here || self.left_at.is_some() {
+            return;
+        }
+        let st = self.figure.still;
+        if st > 0.3 {
+            self.creak -= dt;
+            if self.creak <= 0.0 {
+                self.creak = (0.45 - 0.2 * st).max(0.08);
+                let at = self.figure.at;
+                let d = self.rng.range(0.5, 4.0);
+                let a = self.rng.range(0.0, std::f32::consts::TAU);
+                let p = [at[0] + d * a.cos(), 0.0, at[1] + d * a.sin()];
+                self.hits
+                    .push(Hit::at(p, 0.2 + 0.1 * st.min(2.0), Kind::Creak));
+            }
+        }
+        if st >= LOAD_S && self.on[1] {
+            let at = self.figure.at;
+            self.crack_at(at, 1.0, 900.0);
+            self.figure.still = -2.5;
+            ctx.feel(toy_kit::Haptic::Thud);
+        }
+    }
+
+    fn throw(&mut self, ctx: &mut Ctx, pt: [f64; 2]) {
+        if self.exposures > PLATE_TAP {
+            self.change_plate();
+        }
+        let to = self.ice_at(pt);
+        self.stones.retain(|s| !s.done);
+        if self.stones.len() >= 5 {
+            self.stones.remove(0);
+        }
+        self.stones.push(Stone::thrown(to));
+        self.ears.throw();
+        ctx.haptic();
+    }
+}
+
+impl Toy for SingingIce {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let seed = std::env::var("SINGINGICE_SEED")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0xba1_ca1u32);
+        let view = SingingIce::make_view(ctx);
+        Ok(SingingIce {
+            view,
+            lake: Lake::new(seed),
+            ridge: Ridge::new(seed ^ 0x7070),
+            cracks: Vec::new(),
+            stones: Vec::new(),
+            figure: Figure::new(),
+            snow: Snow::new(seed ^ 0x5e0),
+            plate: Plate::new(&ctx.gpu, [ctx.width, ctx.height]),
+            marks: Vec::new(),
+            exposures: 0,
+            next_exposure: 0.0,
+            last_exposure: 0.0,
+            plate_no: 0,
+            slide: None,
+            t: 0.0,
+            rng: Rng(seed ^ 0x5151_5151),
+            hits: Vec::new(),
+            ears: Ears::new(),
+            on: [true; 3],
+            finger: None,
+            left_at: None,
+            next_crack: 11.0,
+            next_shove: 5.0,
+            next_far: 2.5,
+            creak: 0.0,
+            opening: 0,
+        })
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.view = SingingIce::make_view(ctx);
+        self.plate.resize(&ctx.gpu, [ctx.width, ctx.height]);
+        self.marks.clear();
+        self.exposures = 0;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        let at = [e.x, e.y];
+        match e.phase {
+            Phase::Down => {
+                if self.finger.is_none() {
+                    self.finger = Some((e.id, at, self.t, at, false));
+                }
+            }
+            Phase::Move => {
+                if let Some(f) = self.finger.as_mut().filter(|f| f.0 == e.id) {
+                    f.3 = at;
+                    let moved = ((at[0] - f.1[0]).powi(2) + (at[1] - f.1[1]).powi(2)).sqrt();
+                    if moved > TAP_PT {
+                        f.4 = true;
+                    }
+                }
+            }
+            Phase::Up | Phase::Cancel => {
+                if let Some(f) = self.finger.filter(|f| f.0 == e.id) {
+                    self.finger = None;
+                    if !f.4 && self.t - f.2 < TAP_S && e.phase == Phase::Up {
+                        self.throw(ctx, f.1);
+                    } else if self.figure.here {
+                        self.left_at = Some(self.t);
+                    }
+                }
+            }
+        }
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, _t: f64, dt: f64) {
+        let dt = dt.clamp(0.0, 0.1);
+        self.t += dt;
+        let dtf = dt as f32;
+        // a finger held past a tap's length is you, standing; moved, you walk after it
+        if let Some(f) = self.finger.as_mut() {
+            if self.t - f.2 >= TAP_S {
+                f.4 = true;
+            }
+            if f.4 {
+                let (pt, first) = (f.3, !self.figure.here || self.left_at.is_some());
+                let to = self.ice_at(pt);
+                let to = [to[0].clamp(-60.0, 60.0), to[1].clamp(3.5, 120.0)];
+                if first {
+                    self.left_at = None;
+                    self.figure.here = false;
+                    self.figure.stand(to);
+                    ctx.haptic();
+                } else {
+                    self.figure.to = to;
+                }
+            }
+        }
+        let n = 4;
+        for _ in 0..n {
+            for s in self.stones.iter_mut() {
+                s.step(dtf / n as f32, &mut self.hits);
+            }
+        }
+        for c in self.cracks.iter_mut() {
+            c.step(dtf, self.t, &mut self.hits);
+        }
+        self.ridge.step(dtf, &mut self.hits);
+        self.figure.step(dtf);
+        self.snow.step(dtf);
+        self.stand(ctx, dtf);
+        self.weather();
+        self.camera();
+        self.ears.hear(&mut self.hits);
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
+        self.plate.resize(&ctx.gpu, [ctx.width, ctx.height]);
+        let slide = self
+            .slide
+            .map(|t0| (((self.t - t0) / SLIDE_S) as f32).clamp(0.001, 1.0))
+            .unwrap_or(0.0);
+        let hz = self.view.horizon();
+        self.plate.draw(
+            &ctx.gpu,
+            out,
+            &mut self.marks,
+            self.exposures,
+            self.plate_no.wrapping_mul(7919).wrapping_add(13),
+            slide,
+            hz,
+            self.view.ppp,
+        );
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
+        Some(self.ears.synth())
+    }
+
+    fn demo(&self, ctx: &Ctx) -> Option<toy_kit::info::Demo> {
+        let [w, h] = ctx.points();
+        Some(toy_kit::info::Demo::new(
+            "Baikal's black ice sings. Tap to skim a stone.",
+            vec![
+                toy_kit::info::Stroke::tap(0.4, [0.55 * w, 0.42 * h]),
+                toy_kit::info::Stroke::tap(2.4, [0.4 * w, 0.3 * h]),
+                toy_kit::info::Stroke::hold(4.4, 2.6, [0.62 * w, 0.62 * h]),
+            ],
+        ))
+    }
+
+    fn style(&self) -> Option<toy_kit::info::Style> {
+        Some(toy_kit::info::Style {
+            name: "chronophotography on a fixed plate",
+            maker: "Étienne-Jules Marey",
+            place: "Station Physiologique, Paris",
+            year: 1882,
+        })
+    }
+
+    fn rules(&self) -> Option<toy_kit::info::Rules> {
+        Some(toy_kit::info::Rules::lines(&[
+            "Lake Baikal's ice is a metre thick and floats like a plate. High notes travel through it faster than low ones, so a far knock arrives as a falling \u{201c}pew\u{201d}.",
+            "Cold draws the ice tight until it cracks; warmth swells it and heaves the ridges.",
+            "Tap to skim a stone. Hold still and the ice cracks under you.",
+        ]))
+    }
+
+    fn switches(&self) -> Vec<toy_kit::switches::Switch> {
+        toy_kit::switches::Switch::all(&RULES, &self.on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        if let Some(o) = self.on.get_mut(i) {
+            *o = on;
+        }
+        if i == 0 {
+            self.ears.disperse(on);
+        }
+    }
+}
+
+toy_kit::ios_shell!(SingingIce);
