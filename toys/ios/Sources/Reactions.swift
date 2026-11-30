@@ -30,7 +30,7 @@ struct Visit: Codable {
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         waiting.append([
             "toy": v.toy, "seconds": v.seconds, "returning": v.returning, "feel": v.feel ?? NSNull(),
-            "laggy": v.laggy, "platform": "ios", "build": build,
+            "laggy": v.laggy, "platform": "ios", "build": build
         ])
         if waiting.count > 16 {
             if sending { trimmed += waiting.count - 16 }
@@ -104,7 +104,7 @@ extension ToyView {
         }
         reactButton.menu = UIMenu(title: "What do you think of it?", children: [
             UIMenu(options: .displayInline, children: [love, meh]),
-            UIMenu(options: .displayInline, children: [laggy]),
+            UIMenu(options: .displayInline, children: [laggy])
         ])
     }
 }
