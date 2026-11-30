@@ -46,7 +46,7 @@ What is measured, what is drawn, and from where. No data file is bundled: the wo
   synthetic sound was "a small orchestra of clicking, thudding, buzzing and drumlike timbres" (BFI,
   secondary). So each synchronous flash is a burst of drawn marks on one mono optical track
   (`toy_kit::voice::optical`), thicker the more fireflies flash together, each flash of a train the next
-  card up a blues scale over C (square cards for hard stripes, soft saws for swelling ones); your lamp's
+  card up a blues scale over C (a square card, a hard stripe, when many flash at once, a soft swelling saw when few; a flash's stragglers thicken its mark); your lamp's
   flash a thud. Drawn: the cards' shapes, the scale, the loudness. No jazz layer, no river: the track is
   blank between marks.
 

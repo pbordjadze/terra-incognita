@@ -58,15 +58,35 @@ pub const BEAM_POINTS: usize = 96;
 #[derive(Default)]
 struct Shared {
     queue: Vec<Pulse>,
-    rain: f32,
     /// The last stroke's channel, -1..1 across and up, and a count that moves on with each stroke.
     trace: Vec<[f32; 2]>,
     traced: u32,
-    deck: f32,
 }
 
-#[derive(Clone, Default)]
-pub struct Thunder(Arc<Mutex<Shared>>);
+/// The levels the storm sets every frame, read without a lock.
+#[derive(Default)]
+struct Levels {
+    rain: toy_kit::voice::Ear,
+    deck: toy_kit::voice::Ear,
+}
+
+/// The storm's side of the sound: the strokes' pulses and channels go through a lock the audio thread
+/// only ever tries (a busy one leaves them for its next buffer); the levels through atomics.
+#[derive(Clone)]
+pub struct Thunder(Arc<Mutex<Shared>>, Arc<Levels>);
+
+impl Default for Thunder {
+    fn default() -> Thunder {
+        Thunder(
+            Arc::new(Mutex::new(Shared {
+                queue: Vec::with_capacity(1200),
+                trace: Vec::with_capacity(BEAM_POINTS),
+                traced: 0,
+            })),
+            Arc::default(),
+        )
+    }
+}
 
 impl Thunder {
     pub fn new() -> Thunder {
@@ -88,22 +108,19 @@ impl Thunder {
     }
     /// How lit the cloud deck is from inside (0 dark .. 1.6 a near flash).
     pub fn deck(&self, level: f32) {
-        if let Ok(mut s) = self.0.lock() {
-            s.deck = level;
-        }
+        self.1.deck.set(level);
     }
     pub fn rain(&self, level: f32) {
-        if let Ok(mut s) = self.0.lock() {
-            s.rain = level;
-        }
+        self.1.rain.set(level);
     }
     pub fn synth(&self) -> Box<dyn Synth> {
         toy_kit::voice::sine(0.0); // the sine table, built here rather than on the audio thread
         Box::new(Voice {
             shared: self.0.clone(),
+            levels: self.1.clone(),
             clock: 0.0,
-            waiting: Vec::new(),
-            live: Vec::new(),
+            waiting: Vec::with_capacity(1200),
+            live: Vec::with_capacity(400),
             seed: 0x1234_5678,
             rain: 0.0,
             rain_lp: 0.0,
@@ -148,6 +165,7 @@ impl Live {
 
 struct Voice {
     shared: Arc<Mutex<Shared>>,
+    levels: Arc<Levels>,
     clock: f64,
     waiting: Vec<(f64, Pulse)>,
     live: Vec<Live>,
@@ -274,19 +292,22 @@ impl Voice {
 
 impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        let mut rain_target = self.rain;
-        if let Ok(mut s) = self.shared.lock() {
-            if !s.queue.is_empty() {
-                for p in s.queue.drain(..) {
-                    self.waiting.push((self.clock + p.delay, p));
-                }
-                // latest first, so the next to arrive is always at the end
-                self.waiting.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut fresh = false;
+        if let Ok(mut s) = self.shared.try_lock() {
+            let room = self.waiting.capacity() - self.waiting.len();
+            let n = s.queue.len().min(room);
+            fresh = n > 0;
+            for p in s.queue.drain(..).take(n) {
+                self.waiting.push((self.clock + p.delay, p));
             }
-            rain_target = s.rain;
             self.beam.take(&s.trace, s.traced);
-            self.deck.target = s.deck;
         }
+        if fresh {
+            // latest first, so the next to arrive is always at the end (in place: no allocation)
+            self.waiting.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+        }
+        let rain_target = self.levels.rain.get();
+        self.deck.target = self.levels.deck.get();
         let dt = 1.0 / rate;
         let frames = out.len() / channels.max(1);
         for f in 0..frames {

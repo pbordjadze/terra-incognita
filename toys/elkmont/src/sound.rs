@@ -22,7 +22,10 @@ pub struct Ears {
 }
 
 struct Mark {
+    /// The hard-edged card and the swelling one; which is played.
     card: Drawn,
+    soft_card: Drawn,
+    hard: bool,
     env: Strike,
     hz: f32,
     amp: f32,
@@ -34,10 +37,18 @@ pub struct Sound {
     thud: Mark,
     next: usize,
     track: Track,
-    /// Seconds since the last burst, and which flash of a train this is.
+    /// Seconds since the last burst began, which flash of a train this is, and the fireflies heard in
+    /// this burst so far.
     since: f32,
     step: usize,
+    gathered: f32,
 }
+
+/// A swarm's one flash is spread over a few tenths of a second (its stragglers): flashes this soon after
+/// a burst began belong to it, thickening its mark rather than starting the next. Below the
+/// interflash, so the next flash is always past it.
+const BURST_S: f32 = 0.35;
+const _: () = assert!((BURST_S as f64) < crate::swarm::INTERFLASH_S);
 
 /// The blues scale over C: the cards a train climbs.
 const BLUES: [f32; 6] = [0.0, 3.0, 5.0, 6.0, 7.0, 10.0];
@@ -61,12 +72,10 @@ fn saw_card() -> Drawn {
 
 impl Sound {
     pub fn new(ears: Arc<Ears>) -> Sound {
-        let mark = |i: usize| Mark {
-            card: if i.is_multiple_of(2) {
-                square_card()
-            } else {
-                saw_card()
-            },
+        let mark = |_| Mark {
+            card: square_card(),
+            soft_card: saw_card(),
+            hard: true,
             env: Strike::default(),
             hz: C4,
             amp: 0.0,
@@ -76,6 +85,8 @@ impl Sound {
             marks: (0..8).map(mark).collect(),
             thud: Mark {
                 card: Drawn::shape(32, |x| if x < 0.15 { 1.0 } else { -0.18 }),
+                soft_card: Drawn::shape(1, |_| 0.0),
+                hard: true,
                 env: Strike::default(),
                 hz: 55.0,
                 amp: 0.0,
@@ -84,6 +95,7 @@ impl Sound {
             track: Track::new(7000.0, 0.004),
             since: 9.0,
             step: 0,
+            gathered: 0.0,
         }
     }
 }
@@ -94,19 +106,28 @@ impl Synth for Sound {
         let dur = out.len() as f32 / channels.max(1) as f32 / sr;
         let new = self.ears.flashes.take().max(0.0);
         self.since += dur;
-        if new > 0.0 && self.since > 0.12 {
+        let out_now = self.ears.out.get().max(1.0);
+        let thick = |n: f32| (0.25 + 0.75 * (n / out_now * 4.0).min(1.0)) * 0.7;
+        if new > 0.0 && self.since <= BURST_S {
+            // a straggler of the burst sounding now: its mark thickens
+            self.gathered += new;
+            let last = (self.next + self.marks.len() - 1) % self.marks.len();
+            self.marks[last].amp = thick(self.gathered);
+        } else if new > 0.0 {
             // a pause of a few seconds ends a train: the next starts at the bottom again
             if self.since > 2.0 {
                 self.step = 0;
             }
-            let out_now = self.ears.out.get().max(1.0);
+            self.gathered = new;
             let m = &mut self.marks[self.next];
             m.hz = semis(
                 C4,
                 BLUES[self.step % BLUES.len()] + 12.0 * (self.step / BLUES.len()) as f32,
             );
-            m.amp = (0.25 + 0.75 * (new / out_now * 4.0).min(1.0)) * 0.7;
-            m.env.start(0.002, 0.25);
+            m.amp = thick(new);
+            // many fireflies at once draw a hard stripe; a few, a soft swelling one
+            m.hard = new / out_now > 0.1;
+            m.env.start(0.002, 0.35);
             self.next = (self.next + 1) % self.marks.len();
             self.step += 1;
             self.since = 0.0;
@@ -120,10 +141,15 @@ impl Synth for Sound {
             for m in self.marks.iter_mut().chain(std::iter::once(&mut self.thud)) {
                 if m.env.sounding() {
                     let e = m.env.tick(sr);
-                    s += m.card.tick(m.hz, sr) * e * m.amp;
+                    let card = if m.hard {
+                        &mut m.card
+                    } else {
+                        &mut m.soft_card
+                    };
+                    s += card.tick(m.hz, sr) * e * m.amp;
                 }
             }
-            let y = soft(self.track.tick(s, sr) * 1.3);
+            let y = soft(self.track.tick(s, sr) * 2.4);
             put(frame, y, y);
         }
     }
@@ -138,7 +164,7 @@ mod tests {
         let ears = Arc::new(Ears::default());
         ears.out.set(100.0);
         let mut s = Sound::new(ears.clone());
-        let mut out = vec![0.0f32; 2 * 9600];
+        let mut out = vec![0.0f32; 2 * 19_200];
         for k in 1..=3 {
             ears.flashes.add(40.0);
             s.render(&mut out, 2, 48_000.0);
@@ -146,5 +172,19 @@ mod tests {
         }
         assert_eq!(s.step, 3);
         assert!(out.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_flash_s_stragglers_thicken_it_rather_than_climb() {
+        let ears = Arc::new(Ears::default());
+        ears.out.set(100.0);
+        let mut s = Sound::new(ears.clone());
+        let mut out = vec![0.0f32; 2 * 512];
+        // one flash spread over 0.3 s, in 512-frame buffers
+        for k in 0..28 {
+            ears.flashes.add(if k == 0 { 30.0 } else { 1.0 });
+            s.render(&mut out, 2, 48_000.0);
+        }
+        assert_eq!(s.step, 1);
     }
 }
