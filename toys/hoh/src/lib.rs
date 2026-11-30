@@ -69,7 +69,6 @@ impl Hoh {
         View::of(self.px[0], self.px[1])
     }
 
-    /// The giant a tap at `q` (px) takes: the nearest to the eye whose trunk is under the finger.
     /// What the sound hears, after a step: the young trees' race, the hand, the giants coming down.
     fn hear(&mut self) {
         let e = &self.ears;
@@ -91,6 +90,7 @@ impl Hoh {
         }
     }
 
+    /// The giant a tap at `q` (px) takes: the nearest to the eye whose trunk is under the finger.
     fn giant_at(&self, q: [f32; 2]) -> Option<usize> {
         let v = self.view();
         let reach = REACH_PT * self.ppp as f32;

@@ -33,8 +33,9 @@ pub struct Ears {
 /// The ring's lowest note, a young tree's first metre, and the height that is an octave higher (m).
 const LOW_HZ: f32 = 196.0;
 const OCTAVE_M: f32 = 14.0;
-/// A tree goes over in about this long, slowly then all at once (s).
-const FALL_S: f32 = 2.4;
+use crate::forest::FALL_S;
+/// The rounded sine's scale back to a peak of one (1 / tanh 1.6).
+const ROUND: f32 = 1.084_989;
 
 /// A string or a gong's mode: a two-pole resonator at a fixed pitch, worked out once.
 #[derive(Clone, Copy, Default)]
@@ -42,6 +43,8 @@ struct Res {
     a1: f32,
     a2: f32,
     gain: f32,
+    /// What a struck impulse is multiplied by for the mode to ring at the strike's own size.
+    kick: f32,
     y: [f32; 2],
 }
 
@@ -55,11 +58,19 @@ impl Res {
             a2: r * r,
             // unity at its own pitch
             gain: (1.0 - r) * 2.0 * w.sin().max(1e-4),
+            // an impulse x rings at about gain·x / sin w, so this kick makes it ring at x
+            kick: 1.0 / (2.0 * (1.0 - r)).max(1e-9),
             y: [0.0; 2],
         }
     }
     fn tick(&mut self, x: f32) -> f32 {
-        let y = self.gain * x + self.a1 * self.y[0] - self.a2 * self.y[1];
+        let mut y = self.gain * x + self.a1 * self.y[0] - self.a2 * self.y[1];
+        // rung out with nothing coming in: exactly still, so no slow subnormal numbers linger (wasm has
+        // no flush-to-zero)
+        if x == 0.0 && y.abs() < 1e-7 && self.y[0].abs() < 1e-7 {
+            y = 0.0;
+            self.y[0] = 0.0;
+        }
         self.y = [y, self.y[0]];
         y
     }
@@ -79,6 +90,8 @@ pub struct Sound {
     /// Seconds into a giant's fall (None when nothing is falling), and the note it fell from.
     falling: Option<f32>,
     from: f32,
+    /// Giants started down and not yet landed: the fall ends when the last one lands.
+    falls: u32,
     strike: f32,
 }
 
@@ -107,6 +120,7 @@ impl Sound {
             gong: [Res::default(); 5],
             falling: None,
             from: LOW_HZ,
+            falls: 0,
             strike: 0.0,
         }
     }
@@ -115,8 +129,8 @@ impl Sound {
     fn tune(&mut self, sr: f32) {
         self.rate = sr;
         for (k, s) in self.palme.iter_mut().enumerate() {
-            // the strings an octave over the line's foot, A3's equal semitones
-            *s = Res::new(220.0 * 2f32.powf(k as f32 / 12.0), 1.8, sr);
+            // the strings: the octave up from the line's foot, G3, in equal semitones
+            *s = Res::new(LOW_HZ * 2f32.powf(k as f32 / 12.0), 1.8, sr);
         }
         for (g, (ratio, ring)) in self.gong.iter_mut().zip(GONG) {
             *g = Res::new(GONG_HZ * ratio, ring, sr);
@@ -147,14 +161,23 @@ impl Synth for Sound {
         let e = self.ears.clone();
         let (young, hurry) = (Self::get(&e.young), Self::get(&e.hurry).clamp(0.0, 1.0));
         let pressed = Self::get(&e.pressed) > 0.5;
-        if e.cracks.take() >= 1.0 {
-            self.falling = Some(0.0);
-            self.from = self.ring.v.max(LOW_HZ);
-        }
-        if e.thuds.take() >= 1.0 {
+        let thuds = e.thuds.take().max(0.0) as u32;
+        if thuds > 0 {
             let size = Self::get(&e.size);
-            self.strike = (0.4 + size / 80.0).min(1.2);
-            self.falling = None;
+            self.strike = (0.4 + size / 80.0).min(1.2) * 0.012;
+            self.falls = self.falls.saturating_sub(thuds);
+            if self.falls == 0 {
+                self.falling = None;
+            }
+        }
+        let cracks = e.cracks.take().max(0.0) as u32;
+        if cracks > 0 {
+            // a giant felled while another is still going over: the ring keeps on down
+            if self.falling.is_none() {
+                self.falling = Some(0.0);
+                self.from = self.ring.v.max(LOW_HZ);
+            }
+            self.falls = self.falls.saturating_add(cracks);
         }
         // the drawer: a soft line always; pressed, at once louder; hurried, louder and wider
         let level = 0.1 + if pressed { 0.3 } else { 0.0 } + 0.3 * hurry;
@@ -178,23 +201,24 @@ impl Synth for Sound {
             let amp = self.level.to(level, swell);
             let w = self.width.to(width, glide);
             self.vib = (self.vib + 5.6 * dt).fract();
-            let hz = hz * 2f32.powf(w * sine(self.vib) / 12.0);
+            // the keyboard rocked side to side: a few tenths of a semitone (2^x ≈ 1 + x ln 2 this near 0)
+            let hz = hz * (1.0 + w * sine(self.vib) / 12.0 * std::f32::consts::LN_2);
             self.phase = (self.phase + hz * dt).fract();
             // a valve's sine, a little rounded off at its peaks
             let s = sine(self.phase);
-            let y = (s * 1.6).tanh() / 1.6f32.tanh() * amp;
+            let y = (s * 1.6).tanh() * ROUND * amp;
             // the Palme: every string hears the line, and the one it is in tune with answers
             let mut chime = 0.0;
             for st in self.palme.iter_mut() {
                 chime += st.tick(y);
             }
             // the Métallique: the gong carries the line while a giant falls, and is struck as it lands
-            let into = if self.falling.is_some() { y * 0.8 } else { 0.0 } + self.strike;
-            self.strike = 0.0;
+            let into = if self.falling.is_some() { y * 0.8 } else { 0.0 };
             let mut gong = 0.0;
             for g in self.gong.iter_mut() {
-                gong += g.tick(into);
+                gong += g.tick(into + self.strike * g.kick);
             }
+            self.strike = 0.0;
             let l = soft((y * 0.55 + chime * 4.0 + gong * 10.0) * 1.2);
             let r = soft((y * 0.45 + chime * 5.0 + gong * 10.0) * 1.2);
             if channels >= 2 {
@@ -233,10 +257,29 @@ mod tests {
     }
 
     #[test]
+    fn a_landing_strikes_the_gong_at_any_rate() {
+        let peak_at = |sr: f64| {
+            let ears = Arc::new(Ears::default());
+            let mut s = Sound::new(ears.clone());
+            let mut buf = vec![0.0f32; 2 * 2048];
+            s.render(&mut buf, 2, sr);
+            let quiet = rms(&buf);
+            ears.size.set(70.0);
+            ears.thuds.add(1.0);
+            s.render(&mut buf, 2, sr);
+            (rms(&buf), quiet)
+        };
+        let (a, quiet) = peak_at(48_000.0);
+        let (b, _) = peak_at(22_050.0);
+        assert!(a > 3.0 * quiet, "{a} {quiet}");
+        assert!((a / b - 1.0).abs() < 0.5, "{a} {b}");
+    }
+
+    #[test]
     fn an_in_tune_note_sets_its_palme_string_ringing() {
         // A3 is one of the strings; a quarter-tone off, between two, rings far less
         let ring = |hz: f32| {
-            let mut st = Res::new(220.0, 1.8, 48_000.0);
+            let mut st = Res::new(220.0, 1.8, 48_000.0); // A3, one of the strings
             let mut p = 0.0f32;
             let mut peak = 0.0f32;
             for _ in 0..48_000 {

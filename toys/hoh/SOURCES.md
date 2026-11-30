@@ -63,7 +63,7 @@ seedlings (src/history.rs; `cargo run -p hoh --release --example census` and
 - Here (`src/sound.rs`): one line, the ring slid along the wire, following the tallest young tree still
   racing up (an octave every 14 m over G3), gliding as the years run. A finger down is the left hand on the
   drawer: the line swells at once; dragging the years faster makes it louder and widens the side-to-side
-  vibrato. It sounds through the Palme, twelve strings an octave over A3 that answer whichever note the line
+  vibrato. It sounds through the Palme, twelve strings, the octave up from G3, that answer whichever note the line
   passes through in tune, and, while a giant falls, through the Métallique: the ring run down the wire as
   the tree goes over, slowly then all at once, and the gong struck as it lands.
 - **Drawn, not sourced:** the waveform (a sine rounded at its peaks), the pitches and how height maps to
