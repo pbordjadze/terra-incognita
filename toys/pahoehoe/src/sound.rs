@@ -340,9 +340,29 @@ impl Record {
         self.f.brush_hp += (1.0 - (-std::f32::consts::TAU * 1200.0 * dt).exp())
             * (self.f.brush_lp - self.f.brush_hp);
         let band = self.f.brush_lp - self.f.brush_hp;
-        // a sweep each half bar, a tap on the backbeat
-        let beat = (self.clock / (EIGHTH * 2.0)).fract() as f32;
-        let sweep = (beat * std::f32::consts::PI).sin().powi(2) * 0.7 + 0.3 * (-beat * 18.0).exp();
+        // a drummer's brush, not a clock: some beats a long sweep, some a short one, some a tap, some
+        // left out, and every few bars a breath
+        let pos = self.clock / (EIGHTH * 2.0);
+        let n_beat = pos.floor() as u32;
+        let beat = pos.fract() as f32;
+        let h = |s: u32| {
+            let mut x = n_beat.wrapping_mul(0x9E37_79B9) ^ s.wrapping_mul(0x85EB_CA6B);
+            x ^= x >> 15;
+            x = x.wrapping_mul(0x2C1B_3C6D);
+            x ^= x >> 12;
+            (x & 0xFFFF) as f32 / 65535.0
+        };
+        let (h1, h2) = (h(1), h(2));
+        let breath = (n_beat / 4) % 4 == 3 && h(3) < 0.7;
+        let sweep = if breath || h1 < 0.3 {
+            0.0
+        } else if h1 < 0.55 {
+            0.45 * (-beat * 14.0).exp()
+        } else {
+            let len = 0.4 + 0.6 * h2;
+            let u = (beat / len).min(1.0);
+            (u * std::f32::consts::PI).sin().powi(2) * (0.4 + 0.5 * h2)
+        };
         band * sweep * (self.brush * 0.05).min(0.32)
     }
 

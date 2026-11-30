@@ -21,7 +21,7 @@ pub const BREAKOUT: usize = 1;
 pub const SEA: usize = 2;
 
 /// The toy's seconds are this many seconds of the measured cooling.
-pub const CLOCK: f32 = 4.0;
+pub const CLOCK: f32 = 8.0;
 /// A grid cell, points.
 pub const CELL: f32 = 5.0;
 /// Toes alive at once at most (the coldest are baked into the ground before this).
@@ -299,19 +299,19 @@ impl Flow {
     /// A new toe from `at`, heading `dir`; `size` 0..1.
     pub fn bud(&mut self, at: [f32; 2], dir: [f32; 2], size: f32, touch: bool) {
         let n = norm(dir);
-        let r_max = 8.0 + 12.0 * size * (0.7 + 0.3 * self.rand());
+        let r_max = 13.0 + 16.0 * size * (0.7 + 0.3 * self.rand());
         let toe = Toe {
             id: self.next_id,
             root: at,
             tip: [at[0] + n[0] * 2.0, at[1] + n[1] * 2.0],
             dir: n,
-            r: 3.0,
+            r: 4.0,
             r_max,
-            len_max: r_max * (0.5 + 1.3 * self.rand()),
+            len_max: r_max * (1.0 + 1.5 * self.rand()),
             born: self.t,
             stalled: None,
-            grow_left: 2.5 + 4.0 * self.rand(),
-            speed: 6.0 + 7.0 * self.rand(),
+            grow_left: 3.0 + 4.0 * self.rand(),
+            speed: 8.0 + 7.0 * self.rand(),
             chill: 0.0,
             in_sea: false,
             steamed: 0.0,
@@ -393,14 +393,16 @@ impl Flow {
             let front = self.open(ahead, toe.id)
                 + 0.5 * (self.open(side, toe.id) + self.open(side2, toe.id));
             // crust thickens as the square root of its age, and pressure breaks the thinnest
-            let thin = 1.0 / (1.0 + (age * CLOCK).sqrt() * 0.15);
-            let score = front * thin * (1.0 + 0.3 * toe.dir[1]) + 0.05 * self.rand();
+            let thin = 1.0 / (1.0 + (age * CLOCK).sqrt() * 0.5);
+            // and the front is where the flow is going: downslope, toward the sea
+            let lead = 0.5 + toe.tip[1] / self.h;
+            let score = front * thin * lead * (1.0 + 0.3 * toe.dir[1]) + 0.02 * self.rand();
             if best.is_none_or(|b| score > b.0) {
                 best = Some((score, i));
             }
         }
         match best {
-            Some((score, i)) if score >= 0.06 => {
+            Some((score, i)) if score >= 0.03 => {
                 let p = if i < n {
                     self.toes[i].clone()
                 } else {
@@ -632,7 +634,7 @@ impl Flow {
         let mut hottest: f32 = 0.0;
         let t = self.t;
         for toe in self.toes.iter_mut() {
-            if toe.dist(p) < 4.0 {
+            if toe.dist(p) < 10.0 {
                 let heat = (temperature(toe.ages(t, crust)[0] * CLOCK) - 600.0) / 550.0;
                 hottest = hottest.max(heat);
                 toe.chill += 30.0;

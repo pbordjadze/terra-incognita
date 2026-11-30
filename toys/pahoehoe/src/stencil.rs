@@ -10,7 +10,7 @@
 //! once into `base`, the ground, and copied under each frame. Steam is laid apart, as grease (`steam`).
 
 use crate::coast::Coast;
-use crate::flow::{temperature, Flow, Toe, CLOCK, CRUST};
+use crate::flow::{seg_dist, temperature, Flow, Toe, CLOCK, CRUST};
 use crate::lobe;
 use toy_kit::paint::Painter;
 use toy_kit::Gpu;
@@ -361,41 +361,71 @@ impl Stencil {
     }
 
     fn toes(&mut self, flow: &Flow, amp: f32) {
-        let crust = flow.on[CRUST];
-        let t = flow.t;
-        for toe in flow.toes.iter() {
-            let ages = toe.ages(t, crust);
-            let temps = ages.map(|a| temperature(a * CLOCK));
-            let body = dye(temps[0], toe.id);
-            let mid = dye(temps[1], toe.id);
-            let bud = dye(temps[2], toe.id);
-            let id = toe.id.wrapping_mul(4);
-            let (dots, n) = lobe::dots(toe);
-            let wob = toe.id.wrapping_mul(32);
-            // a ring of the next cooler dye round a glowing toe: its rim has skinned first
-            if body >= MAROON {
+        // three passes, so the toes run together as one flow: every glowing toe's skin first, then the
+        // bodies over them (a skin shows only at the flow's edge, never between two toes), then the hot
+        // lava breaking through
+        for pass in 0..3 {
+            for toe in flow.toes.iter() {
+                self.toe(flow, toe, pass, amp);
+            }
+        }
+    }
+
+    fn toe(&mut self, flow: &Flow, toe: &Toe, pass: u32, amp: f32) {
+        let temps = toe
+            .ages(flow.t, flow.on[CRUST])
+            .map(|a| temperature(a * CLOCK));
+        let body = dye(temps[0], toe.id);
+        let mid = dye(temps[1], toe.id);
+        let bud = dye(temps[2], toe.id);
+        let id = toe.id.wrapping_mul(4);
+        // one spraying of a dye covers every toe that wears it, as Smith inlaid a colour through one
+        // stencil: two toes of a heat run together with no seam, and a seam shows where the heat changes
+        let sheet = 0x0B0D_0000;
+        let (dots, n) = lobe::dots(toe);
+        let wob = toe.id.wrapping_mul(32);
+        match pass {
+            // the skin: round a glowing toe a rim of the next cooler dye, one outline (its dots share a code)
+            0 if body >= CRIMSON => {
                 for (i, (c, r)) in dots.iter().take(n).enumerate() {
-                    self.dot(*c, r + 1.5, body - 1, id, wob + i as u32, amp);
+                    self.dot(*c, r + 1.3, body - 1, sheet, wob + i as u32, amp);
                 }
             }
-            let inset = if body >= MAROON { 0.3 } else { 0.0 };
-            for (i, (c, r)) in dots.iter().take(n).enumerate() {
-                self.dot(*c, r - inset, body, id + 1, wob + i as u32, amp);
-            }
-            // the half nearer the bud, and the bud, hotter
-            if mid != body {
-                for (i, (c, r)) in dots.iter().take(n).enumerate().skip(n / 2) {
-                    self.dot(*c, r * 0.68, mid, id + 2, wob + 8 + i as u32, amp);
+            1 => {
+                for (i, (c, r)) in dots.iter().take(n).enumerate() {
+                    self.dot(*c, *r, body, sheet, wob + i as u32, amp);
+                }
+                // the skin's ropes, once it has chilled enough to wrinkle
+                if (SILVER..=CRIMSON).contains(&body) {
+                    self.ropes(toe, body.saturating_sub(1).max(SILVER), amp);
                 }
             }
-            if bud != mid {
-                let (c, r) = dots[n - 1];
-                self.dot(c, r * 0.55, bud, id + 3, wob + 16, amp);
+            2 => {
+                let dl = seg_dist(toe.tip, toe.root, toe.root).max(1e-3);
+                let dir = [
+                    (toe.tip[0] - toe.root[0]) / dl,
+                    (toe.tip[1] - toe.root[1]) / dl,
+                ];
+                let r = toe.r;
+                // the front half, where the skin is still stretching, a shade hotter: one swelling, not a
+                // ring inside a ring
+                if mid != body && dl > r * 0.8 {
+                    let a = [
+                        toe.root[0] + dir[0] * dl * 0.6,
+                        toe.root[1] + dir[1] * dl * 0.6,
+                    ];
+                    self.strip(a, toe.tip, r * 0.78, mid, id + 2, amp);
+                }
+                // the bud: fresh lava breaking through the skin at the very front, past the old edge
+                if bud != body {
+                    let c = [
+                        toe.tip[0] + dir[0] * r * 0.45,
+                        toe.tip[1] + dir[1] * r * 0.45,
+                    ];
+                    self.dot(c, r * 0.68, bud, id + 3, wob + 16, amp);
+                }
             }
-            // the skin's ropes, once it has chilled enough to wrinkle
-            if (SILVER..=RED).contains(&body) {
-                self.ropes(toe, body - 1, amp);
-            }
+            _ => {}
         }
     }
 
@@ -432,8 +462,10 @@ impl Stencil {
         }
         for (j, d) in flow.drips.iter().enumerate() {
             let age = t - d.born;
-            let r = d.r * (1.0 - (age / 6.0)).max(0.0).sqrt();
-            if r > 0.4 {
+            let r = d.r * (1.0 - (age / 2.5)).max(0.0).sqrt();
+            // on lava the water flashes to steam and leaves no mark of its own: the toe's skin darkens
+            let on_lava = flow.toes.iter().any(|t| t.dist(d.at) < 2.0);
+            if r > 0.4 && !on_lava {
                 self.strip(d.at, d.at, r, WET, 0x3000 + j as u32, amp * 0.5);
             }
         }

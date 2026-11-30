@@ -1,20 +1,19 @@
-//! A toe's cut shape: not one smooth strip but a run of round dots along it (Smith's stencils were gummed
-//! dots), of different sizes, a little off the line, swelling to the bud at its end, so each toe comes out
-//! lumpy and its own; and the ropes of a chilling skin, arcs bowed toward where the toe was going, as
+//! A toe's cut shape: gummed dots (Smith's stencils) laid close and overlapping along it, so they join
+//! into one swollen, lobed outline, narrower at the neck and fattest at the bud, each toe lumpy and its own; and the ropes of a chilling skin, arcs bowed toward where the toe was going, as
 //! pāhoehoe's skin wrinkles when the lava under it drags it on.
 
 use crate::flow::Toe;
 use crate::stencil::hash;
 
 /// Dots along the toe: (centre, radius), points; at most `MAX_DOTS`.
-pub const MAX_DOTS: usize = 7;
+pub const MAX_DOTS: usize = 12;
 
 pub fn dots(toe: &Toe) -> ([([f32; 2], f32); MAX_DOTS], usize) {
     let mut out = [([0.0f32; 2], 0.0f32); MAX_DOTS];
     let d = [toe.tip[0] - toe.root[0], toe.tip[1] - toe.root[1]];
     let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
     let r = toe.r.max(0.5);
-    let n = (2 + (len / (r * 0.7)) as usize).min(MAX_DOTS);
+    let n = (2 + (len / (r * 0.45)) as usize).min(MAX_DOTS);
     let dir = if len > 1e-3 {
         [d[0] / len, d[1] / len]
     } else {
@@ -23,7 +22,7 @@ pub fn dots(toe: &Toe) -> ([([f32; 2], f32); MAX_DOTS], usize) {
     let nrm = [-dir[1], dir[0]];
     for (i, o) in out.iter_mut().enumerate().take(n) {
         // dots keep their places as the toe grows: one every so far from the root, the last at the bud
-        let step = r * 0.7;
+        let step = r * 0.45;
         let u = if i == n - 1 {
             1.0
         } else {
@@ -32,8 +31,8 @@ pub fn dots(toe: &Toe) -> ([([f32; 2], f32); MAX_DOTS], usize) {
         let id = toe.id.wrapping_mul(16).wrapping_add(i as u32);
         // the neck narrower, the bud the fattest; each dot its own size and a little off the line
         let swell = 0.62 + 0.38 * u;
-        let rr = r * swell * (0.85 + 0.3 * hash(id, 3));
-        let side = (hash(id, 4) - 0.5) * r * 0.5 * (1.0 - u * 0.6);
+        let rr = r * swell * (0.75 + 0.45 * hash(id, 3));
+        let side = (hash(id, 4) - 0.5) * r * 0.9 * (1.0 - u * 0.6);
         let along = len * u - if i == n - 1 { rr * 0.15 } else { 0.0 };
         *o = (
             [

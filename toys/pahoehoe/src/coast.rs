@@ -126,11 +126,11 @@ impl Coast {
             let (a, b, c) = (self.rand(), self.rand(), self.rand());
             self.steam.push(Puff {
                 p: [p[0] + (a - 0.5) * 8.0, p[1] + (b - 0.5) * 6.0],
-                v: [(c - 0.5) * 10.0, -4.0 - 6.0 * a],
+                v: [(c - 0.5) * 12.0, -9.0 - 9.0 * a],
                 r: (6.0 + 6.0 * b) * size,
-                a: 0.22 + 0.2 * c,
+                a: 0.16 + 0.18 * c,
                 age: 0.0,
-                life: 7.0 + 6.0 * a,
+                life: 4.5 + 4.5 * a,
             });
         }
     }
@@ -186,6 +186,8 @@ impl Coast {
                     x: (toe.tip[0] / self.w).clamp(0.0, 1.0),
                     heat: 0.9,
                 });
+                // the first touch of the sea: a burst
+                self.puff(toe.tip, 1.6, 1.3);
             }
             // the sea chills it many times faster than air, and it stops soon
             toe.chill += dt * 6.0;
@@ -194,7 +196,7 @@ impl Coast {
             }
             if heat > 0.05 && toe.steamed < 14.0 {
                 toe.steamed += dt;
-                if self.rand() < dt * 8.0 * heat {
+                if self.rand() < dt * 5.0 * heat {
                     self.puff(toe.tip, 0.6 + heat, 1.0 + 0.5 * heat);
                 }
                 if self.rand() < dt * 6.0 * heat {

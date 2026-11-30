@@ -24,15 +24,15 @@ made by code (`src/flow.rs`, `src/coast.rs`, `src/stencil.rs`, `src/batik.rs`, `
   106(3), abstract, pubs.usgs.gov/publication/70017862), and grow by budding: a toe of fluid lava pushes
   out, swells and stops; the measured toes "inflated rapidly to 0.25 m in about 2 minutes then ceased
   inflating" (OFR 93-342-A, appendix F). `flow.rs`: one point on the screen is a centimetre of ground,
-  toes are 16–40 cm across, a toe grows for a few seconds and stops, and the next buds from near the front.
+  toes are about 25–60 cm across, a toe grows for a few seconds and stops, and the next buds from near the front.
 - **The skin chills from yellow to black in about a minute.** The surface temperature of a toe on
   3 May 1990 at Kalapana, by radiometer: 875 °C at 0.013 h (47 s), 782 °C at 61 s, 648 °C at 90 s,
   588 °C at 151 s, about 500 °C at 6 minutes (OFR 93-342-A, appendix F, run 2). `flow.rs` follows that
   table from 47 s on; the first 47 s, from the lava's eruption temperature (about 1150 °C) down to the first
   reading, are drawn (interpolated). Its colours are the usual colours of incandescence (yellow-white above
   about 1050 °C, orange, cherry red, dull red below 800, no glow by about 650), which is drawn, not measured.
-  The toy's clock runs four times faster than the measured cooling (`CLOCK`), so a toe goes dark in about
-  20 seconds on the screen.
+  The toy's clock runs eight times faster than the measured cooling (`CLOCK`), so a bud goes from yellow
+  to red in about 6 seconds on the screen and dark in about 11.
 - **A growing toe stays hotter.** "The slow growth and stretching of the skin kept hotter material near
   the surface for a longer time; once the toe stopped growing the cooling profiles returned to a relatively
   normal pattern" (OFR 93-342-A). `flow.rs` ages a growing toe's skin at about half speed and keeps its
@@ -61,6 +61,19 @@ made by code (`src/flow.rs`, `src/coast.rs`, `src/stencil.rs`, `src/batik.rs`, `
   delta that has stood out a while slumps in slices with a burst of steam.
 - **The trade wind** blows from the east-northeast here, so the plume drifts west along the coast (to the
   screen's left; north is up). Drawn from the general climate, not a measurement.
+
+## Museum card
+
+- **The real thing:** "Kīlauea's Pu‘u ‘Ō‘ō lava flow advances toward the ocean", USGS Volcano Hazards
+  Program, July 7, 2016, public domain:
+  https://www.usgs.gov/media/images/kilaueas-puu-oo-lava-flow-advances-toward-ocean-0. A pāhoehoe flow on
+  the coastal plain of Kīlauea's south coast: "the new lava appeared more shiny or silvery compared with the
+  older lava beneath it. Molten "toes" of lava breaking out from the leading edges of the flow can be seen
+  in the lower right quadrant of the photo." Host: usgs.gov. Fetched November 30, 2026.
+- **The look:** Harry Everett Smith, *Early Abstractions*, Walker Art Center collection, "1937-1947",
+  "16mm film (color, sound)", accession RB1997.252: https://walkerart.org/collections/artworks/early-abstractions
+  (the reel that holds Nos. 2 and 3; the page gives no description and no stills). Host: walkerart.org, a
+  museum. Fetched November 30, 2026.
 
 ## The switches
 
@@ -109,13 +122,16 @@ How the toy does it (`stencil.rs`, `batik.rs`, `batik.wgsl`):
   little differently on every frame (up to 0.7 pt); the sea and the sand are strips of tape.
 - **Inlay, not a gradient.** A stencil gets one dye, sprayed: the toe's heat picks the dye (white-hot,
   yellow, orange, vermilion, crimson, maroon, the grey of fresh glassy skin, two blacks for crust), and a
-  glowing toe gets a ring of the next cooler dye round it (the reinforcement ring), so a toe is two or three
-  nested inlays, not a blend. The dyes: primaries for hot lava, ultramarine for the sea.
+  glowing flow gets a ring of the next cooler dye round its edge (the reinforcement ring, its skin). One
+  spraying of a dye covers every toe of that heat, so toes run together into one flow and change colour in
+  steps from the young front back to the crust, with the bud breaking through the skin at each toe's front
+  in the hottest dye: inlays, not a blend. The dyes: primaries for hot lava, ultramarine for the sea.
 - **The spray**: droplets laid fresh on every frame and for each dye apart, its density uneven across a
   stencil (a mouth atomizer), darker where droplets pooled; light dyes sprayed thin, the blacks thick, so the
   bare base glints through the crust.
-- **Seams**: where two stencils meet, a hairline of bare base: bright between glowing inlays, a dark grey
-  line between two crusts (the lobes' outlines).
+- **Seams**: where two stencils meet, a hairline of bare base: bright where a glowing inlay meets the
+  ground or the crust, a dark grey line between two crusts (the lobes' outlines); two glowing dyes butt
+  against each other.
 - **Flaking**: now and then a speck of paint gone from a hot inlay.
 - **Vaseline**: steam and laze are the grease, drawn as wisps scraped across the frame, milky and streaked.
 - **The projection**: the lamp's warm light through the base, a hot centre, a slight flicker and gate weave,

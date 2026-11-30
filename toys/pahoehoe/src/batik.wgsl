@@ -76,11 +76,15 @@ fn density(d: i32) -> f32 {
   var edge = 0.0;
   var other_hot = false;
   var offs = array<vec2<i32>, 4>(vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1));
+  let hot = d >= 5 && d <= 10;
   for (var j = 0; j < 4; j = j + 1) {
     let n = load(q + offs[j] * r);
     if (abs(n.r - c.r) > 0.03 || abs(n.g - c.g) > 0.004) {
-      seam = seam + 0.25;
-      if (dye_of(n) >= 5 && dye_of(n) <= 10) { other_hot = true; }
+      let n_hot = dye_of(n) >= 5 && dye_of(n) <= 10;
+      // two glowing inlays butt against each other, dye to dye: the bare base shows where a glowing
+      // inlay meets the ground or the crust, at the flow's edge, not between its own heats
+      seam = seam + select(0.25, 0.0, hot && n_hot);
+      if (n_hot) { other_hot = true; }
     }
     let m = load(q + offs[j] * r2);
     if (abs(m.r - c.r) > 0.03 || abs(m.g - c.g) > 0.004) {
@@ -88,8 +92,7 @@ fn density(d: i32) -> f32 {
     }
   }
   // the bare hairline is where the spray didn't reach: it comes and goes along the edge
-  seam = seam * smoothstep(0.2, 0.75, noise2(px / (22.0 * k) + wseed * 1.7)) * 0.75;
-  let hot = d >= 5 && d <= 10;
+  seam = seam * smoothstep(0.15, 0.6, noise2(px / (22.0 * k) + wseed * 1.7)) * 0.9;
 
   // the spray: droplets, laid fresh each frame and each dye apart
   let seed = vec2<f32>(fr * 17.31 + f32(d) * 3.7, fr * 9.13 - f32(d) * 5.1);
@@ -112,7 +115,7 @@ fn density(d: i32) -> f32 {
   // the seam's bare base: bright between glowing stencils, a dark grey line between two crusts
   let s = clamp(seam, 0.0, 1.0);
   if (hot || other_hot) {
-    col = mix(col, lamp * 0.85, s * 0.55);
+    col = mix(col, lamp * 0.85, s * 0.65);
   } else if (d != 11 && d != 12) {
     col = mix(col, lamp * 0.13, s * 0.55);
   } else {
@@ -121,8 +124,8 @@ fn density(d: i32) -> f32 {
 
   // flaking: now and then the paint lifts off a small stencil and the base shows
   let fl = noise2(px / (4.0 * k) + vec2<f32>(fr * 13.7, fr * 7.3));
-  if (hot && fl > 0.93) {
-    col = mix(col, lamp * 0.9, smoothstep(0.93, 0.97, fl) * 0.7);
+  if (hot && fl > 0.91) {
+    col = mix(col, lamp * 0.9, smoothstep(0.91, 0.96, fl) * 0.75);
   }
 
   // the grease's smear where steam is: Vaseline scraped across the frame, milky and streaked
@@ -130,10 +133,11 @@ fn density(d: i32) -> f32 {
   let ang = vec2<f32>(0.94, -0.34);
   let along = dot(px, ang);
   let across = dot(px, vec2<f32>(-ang.y, ang.x));
-  let streak = noise2(vec2<f32>(along / (90.0 * k), across / (3.0 * k)) + vec2<f32>(fr * 0.37, 0.0));
+  let streak = noise2(vec2<f32>((along + fr * 3.0 * k) / (90.0 * k), across / (3.0 * k)));
   // the grease was laid by finger in wisps, not as a cloud: it breaks up, and drifts with the wind
-  let wisp = noise2(px / (38.0 * k) + vec2<f32>(fr * 0.06, fr * -0.01)) * 0.65 + noise2(px / (13.0 * k) - vec2<f32>(fr * 0.11, 0.0)) * 0.35;
-  let smear = clamp(st * (0.25 + 0.5 * streak) * smoothstep(0.25, 0.75, wisp + st * 0.3) * 1.6, 0.0, 0.72);
+  // (the wind's 24 points a second is a point a frame, three of `k`'s pixels: the wisps ride it)
+  let wisp = noise2(px / (38.0 * k) + vec2<f32>(fr * 0.079, fr * -0.013)) * 0.65 + noise2(px / (13.0 * k) + vec2<f32>(fr * 0.23, fr * -0.04)) * 0.35;
+  let smear = clamp(st * (0.15 + 0.7 * streak) * smoothstep(0.35, 0.8, wisp + st * 0.2) * 1.7, 0.0, 0.66);
   col = mix(col, lamp * mix(0.62, 0.86, streak), smear);
 
   // the projection: the lamp's hot centre, its flicker, the grain, and dust on the print
