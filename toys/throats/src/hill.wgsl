@@ -185,7 +185,8 @@ fn dots(w: vec2<f32>, k: i32, si: i32, orbit: f32, still: f32, t: f32, pxc: f32)
   // rocks about DOT_PX apart, bright, on orbits wide enough to cross their neighbours'. Close in, the
   // orbits still and each rock holds its lizard.
   let still = max(smoothstep(12.0, 26.0, pxc), u.still);
-  let si = i32(clamp(exp2(round(log2(DOT_PX / pxc))), 1.0, 8.0));
+  // blocks of at least two rocks until the orbits have stilled, so pinching in never drops the dots at once
+  let si = max(i32(clamp(exp2(round(log2(DOT_PX / pxc))), 1.0, 8.0)), select(1, 2, still < 1.0));
   let orbit = 0.9 * f32(si) * (1.0 - still);
   // each colour is its own pass through the printer, and each pass sits a little differently
   for (var k = 1; k <= 3; k++) {
