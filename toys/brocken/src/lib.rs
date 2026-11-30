@@ -28,6 +28,10 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 /// Where it is: the Brocken's summit (lon, lat).
 pub const PLACE: (f64, f64) = (10.6157, 51.7991);
 
+/// The shader's clock (its smoke's drift) wraps at this many seconds: a single step in the drift every
+/// quarter hour, where an unwrapped f32 would jitter more and more.
+const SHADER_PERIOD_S: f64 = 900.0;
+
 /// The screen's height is this many degrees of view; the horizon is this far down it.
 const VIEW_DEG: f32 = 50.0;
 const HORIZON: f32 = 0.30;
@@ -81,14 +85,16 @@ impl Brocken {
         let ppp = ctx.ppp as f32;
         let ppd = h / VIEW_DEG;
         let horizon = h * HORIZON;
-        let t = self.t as f32;
+        // the shader's clock wraps (an f32 of a long session's seconds would step); the lamps' flicker
+        // is reckoned in f64 and stays smooth
+        let t = self.t.rem_euclid(SHADER_PERIOD_S) as f32;
         let lit = smooth(-0.6, 0.8, s.sun);
         let tint = sun_tint(s.sun);
         let house = s.house();
+        let wave =
+            |f: f64, k: f32| ((self.t * f).rem_euclid(std::f64::consts::TAU) as f32 + k).sin();
         let flick = |k: f32| {
-            (1.0 + 0.025 * (t * 7.3 + k).sin() * (t * 2.9 + k * 2.0).sin()
-                + 0.012 * (t * 23.0 + k).sin())
-                * house
+            (1.0 + 0.025 * wave(7.3, k) * wave(2.9, k * 2.0) + 0.012 * wave(23.0, k)) * house
         };
         let walker_h = h * WALKER_H;
         let unit = s.spectre.z * 20.0 * ppd;
@@ -185,7 +191,8 @@ impl Toy for Brocken {
         let Some((mips, level)) = self.mips.as_mut() else {
             return true;
         };
-        self.lanterns.upload_level(&ctx.gpu, *level, mips.next_level());
+        self.lanterns
+            .upload_level(&ctx.gpu, *level, mips.next_level());
         *level += 1;
         if *level < lantern::MIPS {
             return false;
@@ -201,6 +208,8 @@ impl Toy for Brocken {
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let p = [e.x, e.y];
         match e.phase {
+            // a second finger while one is held is ignored: the first keeps the walker
+            Phase::Down if self.finger.is_some() => {}
             Phase::Down => {
                 self.finger = Some(Finger {
                     id: e.id,
@@ -225,10 +234,14 @@ impl Toy for Brocken {
                 self.reach(p, walking);
             }
             _ => {
-                if let Some(f) = self.finger.take().filter(|f| f.id == e.id) {
-                    if !f.moved && e.t - f.t < 0.3 {
-                        self.stage.wave = 0.0;
-                    }
+                // only the held finger lets go (another's lift or cancel changes nothing)
+                if self.finger.as_ref().is_none_or(|f| f.id != e.id) {
+                    return;
+                }
+                let f = self.finger.take().expect("held");
+                // a quick touch lifted where it fell waves; a cancelled one does not
+                if e.phase == Phase::Up && !f.moved && e.t - f.t < 0.3 {
+                    self.stage.wave = 0.0;
                 }
                 self.stage.reach = None;
                 self.stage.goal = None;
