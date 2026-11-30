@@ -44,6 +44,8 @@ const LAG: f64 = 0.05;
 /// A finger down: where (pt), since when, and the quake it is tearing (its start), once it is.
 #[derive(Clone, Copy)]
 struct Hold {
+    /// The finger's id: only its own moves and lift count.
+    id: u64,
     at: [f64; 2],
     since: f64,
     quake: Option<f64>,
@@ -120,11 +122,13 @@ impl Quake {
         let t = self.t;
         self.running.retain(|r| !r.0.gone(t));
         while self.running.len() >= EVENTS {
-            // the oldest that no finger holds makes way
+            // the oldest aftershock makes way; else the oldest quake that is neither the last nor held
+            let last = self.last.map(|l| l.t0);
             let i = self
                 .running
                 .iter()
-                .position(|r| r.0.dur.is_finite())
+                .position(|r| r.0.dur.is_finite() && Some(r.0.t0) != last)
+                .or_else(|| self.running.iter().position(|r| r.0.dur.is_finite()))
                 .unwrap_or(0);
             self.running.remove(i);
         }
@@ -403,7 +407,12 @@ impl Toy for Quake {
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         match e.phase {
             Phase::Down => {
+                // one finger holds at a time
+                if self.hold.is_some() {
+                    return;
+                }
                 self.hold = Some(Hold {
+                    id: e.id,
                     at: [e.x, e.y],
                     since: self.t,
                     quake: None,
@@ -412,7 +421,7 @@ impl Toy for Quake {
             }
             Phase::Move => {
                 // a finger that wanders before the ground tears is not holding
-                if let Some(h) = self.hold {
+                if let Some(h) = self.hold.filter(|h| h.id == e.id) {
                     let d = (e.x - h.at[0]).hypot(e.y - h.at[1]);
                     if h.quake.is_none() && d > WANDER_PT {
                         self.hold = None;
@@ -420,6 +429,9 @@ impl Toy for Quake {
                 }
             }
             Phase::Up | Phase::Cancel => {
+                if self.hold.is_none_or(|h| h.id != e.id) {
+                    return;
+                }
                 let Some(h) = self.hold.take() else { return };
                 if let Some(t0) = h.quake {
                     self.stop(t0);
@@ -435,6 +447,10 @@ impl Toy for Quake {
     }
 
     fn shaken(&mut self, ctx: &mut Ctx) {
+        // while a finger tears the ground, the shake is the tear's own
+        if self.held().is_some() {
+            return;
+        }
         ctx.feel(Haptic::Firm);
         // the next aftershock to come, now; or, with none left, another of the last quake's
         let s = if self.pending.is_empty() {
