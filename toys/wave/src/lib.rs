@@ -44,7 +44,8 @@ struct Uniform {
 pub struct Wave {
     crowd: Crowd,
     city: Backdrop,
-    pipeline: wgpu::RenderPipeline,
+    /// The stands' pipeline, made on a thread of its own while the toy opens (`Later`).
+    pipeline: toy_kit::later::Later<wgpu::RenderPipeline>,
     bind: wgpu::BindGroup,
     ubuf: wgpu::Buffer,
     tex: wgpu::Texture,
@@ -153,7 +154,7 @@ impl Wave {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            rp.set_pipeline(&self.pipeline);
+            rp.set_pipeline(self.pipeline.wait());
             rp.set_bind_group(0, &self.bind, &[]);
             rp.set_vertex_buffer(0, self.vbuf.slice(..));
             rp.set_index_buffer(self.ibuf.slice(..), wgpu::IndexFormat::Uint32);
@@ -273,6 +274,20 @@ impl Wave {
     }
 }
 
+impl Wave {
+    /// A slice of the run ahead the toy opens on; true once it is done.
+    fn run_ahead_part(&mut self, _ctx: &mut Ctx) -> bool {
+        for _ in 0..8 {
+            if self.run_ahead == 0 {
+                break;
+            }
+            self.crowd.tick();
+            self.run_ahead -= 1;
+        }
+        self.run_ahead == 0
+    }
+}
+
 impl Toy for Wave {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let gpu = &ctx.gpu;
@@ -355,15 +370,11 @@ impl Toy for Wave {
         })
     }
 
-    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        for _ in 0..8 {
-            if self.run_ahead == 0 {
-                break;
-            }
-            self.crowd.tick();
-            self.run_ahead -= 1;
-        }
-        self.run_ahead == 0
+    // (its city's, its stands' and its film's pipelines are made on threads of their own: toy_kit::backdrop,
+    // film, `Later`)
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        let ready = self.city.ready() & self.pipeline.ready() & self.film.ready();
+        self.run_ahead_part(ctx) && ready
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -484,7 +495,7 @@ fn pipeline(
     gpu: &toy_kit::Gpu,
     ubuf: &wgpu::Buffer,
     tex: &wgpu::Texture,
-) -> (wgpu::RenderPipeline, wgpu::BindGroup) {
+) -> (toy_kit::later::Later<wgpu::RenderPipeline>, wgpu::BindGroup) {
     let bgl = gpu
         .device
         .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -527,45 +538,47 @@ fn pipeline(
             },
         ],
     });
-    let shader = gpu.shader("bowl", include_str!("bowl.wgsl"));
-    let layout = gpu
-        .device
-        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("bowl"),
-            bind_group_layouts: &[Some(&bgl)],
-            immediate_size: 0,
-        });
-    let pipeline = gpu
-        .device
-        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("bowl"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<bowl::Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2],
-                })],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: gpu.format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+    let (gpu, bgl) = (gpu.clone(), bgl.clone());
+    let pipeline = toy_kit::later::Later::new(move || {
+        let shader = gpu.shader("bowl", include_str!("bowl.wgsl"));
+        let layout = gpu
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("bowl"),
+                bind_group_layouts: &[Some(&bgl)],
+                immediate_size: 0,
+            });
+        gpu.device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("bowl"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<bowl::Vertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2],
+                    })],
+                    compilation_options: Default::default(),
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: gpu.format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+    });
     (pipeline, bind)
 }
 

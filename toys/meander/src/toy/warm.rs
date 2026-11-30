@@ -24,7 +24,7 @@ impl super::Meander {
             self.stamp();
             self.run_ahead -= 1;
         }
-        if self.run_ahead > 0 {
+        if self.run_ahead > 0 || !self.film.ready() {
             return false;
         }
         self.cuts_seen = self.river.cuts.len();
