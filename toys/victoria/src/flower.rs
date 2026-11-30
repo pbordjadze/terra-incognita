@@ -82,12 +82,15 @@ pub fn pose(f: &Flower) -> Pose {
 }
 
 /// How high the flower's heart sits over the water, metres (under it while rising or sinking).
+/// How high a flower's base stands over the water: barely, so its outer sepals lie on the surface.
+pub const AFLOAT: f32 = 0.012;
+
 pub fn height(f: &Flower) -> f32 {
     match f.stage {
-        Stage::Rising => -0.3 + 0.35 * ease(f.p),
-        Stage::Sinking => 0.05 - 0.42 * f.p.powf(1.4),
+        Stage::Rising => -0.3 + (0.3 + AFLOAT) * ease(f.p),
+        Stage::Sinking => AFLOAT - 0.42 * f.p.powf(1.4),
         Stage::Gone => -0.5,
-        _ => 0.05,
+        _ => AFLOAT,
     }
 }
 

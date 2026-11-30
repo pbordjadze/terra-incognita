@@ -119,7 +119,7 @@ impl Victoria {
                 x: w[0],
                 z: w[1],
                 age: 0.0,
-                size: 0.16,
+                size: 0.1,
             });
             self.drops += 1;
             self.sound.cue(sound::Cue::Drop(

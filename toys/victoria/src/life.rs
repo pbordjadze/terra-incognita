@@ -20,6 +20,8 @@ const RISE_AT: f32 = 63.0;
 
 /// How long each change takes, seconds.
 const OPEN1_S: f32 = 9.0;
+/// A tapped flower changes this much faster than one left to the clock, so the finger sees it answer.
+const TAPPED_PACE: f32 = 2.5;
 const OPEN2_S: f32 = 7.0;
 const CLOSE_S: f32 = 6.0;
 const SINK_S: f32 = 14.0;
@@ -109,6 +111,8 @@ pub struct Flower {
     pub scent: f32,
     /// A seed for its little differences.
     pub seed: f32,
+    /// How fast its change runs: a finger's tap hurries it.
+    pub pace: f32,
 }
 
 impl Flower {
@@ -140,6 +144,7 @@ impl Flower {
             inside: 0,
             scent: 0.0,
             seed,
+            pace: 1.0,
         }
     }
     pub fn is_white(&self) -> bool {
@@ -154,6 +159,7 @@ impl Flower {
         self.stage = to;
         self.p = 0.0;
         self.wait = None;
+        self.pace = 1.0;
     }
 }
 
@@ -277,6 +283,7 @@ impl Life {
             _ => return false,
         };
         self.begin(i, to);
+        self.flowers[i].pace = TAPPED_PACE;
         true
     }
 
@@ -658,7 +665,7 @@ fn advance(f: &mut Flower, dt: f32) {
     if f.p >= 1.0 || span <= 0.0 {
         return;
     }
-    f.p = (f.p + dt / span).min(1.0);
+    f.p = (f.p + dt * f.pace / span).min(1.0);
     if f.p >= 1.0 {
         f.stage = match f.stage {
             Stage::Opening1 => Stage::White,

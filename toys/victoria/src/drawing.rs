@@ -87,7 +87,9 @@ impl Scene<'_> {
             .collect();
         // the lowest cel: reflections and rings
         for (i, petals) in &built {
-            self.reflection(sheet, &life.flowers[*i], petals);
+            let c = life.centre(*i);
+            self.collar(sheet, &life.flowers[*i], c, petals);
+            self.reflection(sheet, &life.flowers[*i], c, petals);
         }
         for r in self.ripples {
             self.ripple(sheet, r);
@@ -306,9 +308,8 @@ impl Scene<'_> {
     /// The flower's reflection, painted by the effects department on the lowest cel without ink: the
     /// flower's mirrored shape cut into a few wavering bands of a darker paint, wider near the flower and
     /// broken further down, stopping where a pad lies on the water.
-    fn reflection(&self, sheet: &mut Sheet, f: &Flower, petals: &[Petal]) {
+    fn reflection(&self, sheet: &mut Sheet, f: &Flower, c: [f32; 3], petals: &[Petal]) {
         let water = self.paint(&paints::RIPPLE, 0);
-        let mut shapes: Vec<Vec<[f32; 2]>> = Vec::new();
         let mut tint = [0.0f32; 3];
         let mut count = 0.0;
         for p in petals {
@@ -317,59 +318,74 @@ impl Scene<'_> {
             if coat == Coat::Bare && p.ring > 0 {
                 continue;
             }
-            let clipped = above_water(&p.outline);
-            if clipped.len() < 3 {
-                continue;
-            }
-            let mirrored: Vec<[f32; 3]> = clipped.iter().map(|q| [q[0], -q[1], q[2]]).collect();
-            let pts = self.project_all(&mirrored);
-            if pts.len() < 3 {
-                continue;
-            }
             if let Some(c) = self.coat_colour(p, coat, Self::outward(p), 0) {
                 for k in 0..3 {
                     tint[k] += c[k];
                 }
                 count += 1.0;
             }
-            shapes.push(pts);
         }
-        if shapes.is_empty() || count == 0.0 {
+        if count == 0.0 {
             return;
         }
         let tint = [tint[0] / count, tint[1] / count, tint[2] / count];
-        let dark = mix([tint[0] * 0.55, tint[1] * 0.52, tint[2] * 0.6], water, 0.2);
-        let (lo, hi) = shapes
-            .iter()
-            .flatten()
-            .fold((f32::MAX, f32::MIN), |(a, b), q| (a.min(q[1]), b.max(q[1])));
-        let height = (hi - lo).max(1.0);
-        let base = (height / 10.0).max(3.0 * self.ppp / 1.5);
+        let dark = mix([tint[0] * 0.5, tint[1] * 0.47, tint[2] * 0.55], water, 0.3);
+        // the flower's own height and width on screen, upright: the reflection hangs from the collar's
+        // front edge, as long as the flower is tall, narrowing and breaking as it goes down
+        let (mut lo, mut hi, mut left, mut right) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+        for p in petals {
+            for q in self.project_all(&above_water(&p.outline)) {
+                lo = lo.min(q[1]);
+                hi = hi.max(q[1]);
+                left = left.min(q[0]);
+                right = right.max(q[0]);
+            }
+        }
+        if hi <= lo || right <= left {
+            return;
+        }
+        let rad = reach(c, petals) * 1.08;
+        let Some(front) = self.cam.project([c[0], 0.0, c[2] - rad]) else {
+            return;
+        };
+        let Some(mid_w) = self.cam.project([c[0], 0.0, c[2]]) else {
+            return;
+        };
+        let top = front[1] - (front[1] - mid_w[1]) * 0.35;
+        let cx = 0.5 * (left + right);
+        let width = right - left;
+        let height = (hi - lo).max(0.4 * width) * 0.85;
+        let base = (height / 11.0).max(3.0 * self.ppp / 1.5);
         let phase = self.n as f32 * 0.5 + f.seed * 10.0;
-        let mut y = lo + base * 0.4;
+        let mut y = top;
         let mut k = 0;
-        while y < hi && k < 40 {
+        while y < top + height && k < 40 {
             let r = hash(k as f32 + f.seed * 50.0);
-            let band = base * (0.7 + 0.7 * r);
-            let depth = (y - lo) / height;
-            // lower down, more of the band is left out: the water breaks the image up
-            if r > depth * 0.3 {
+            let band = base * (0.7 + 0.6 * r);
+            let depth = (y - top) / height;
+            // the first strokes touch the collar; lower down the water breaks the image up more
+            if k < 2 || r > depth * 0.55 {
                 let mid = y + band * 0.5;
-                let (x0, x1) = shapes
-                    .iter()
-                    .filter_map(|s| span(s, mid))
-                    .fold((f32::MAX, f32::MIN), |(a, b), (c, d)| (a.min(c), b.max(d)));
-                if x1 > x0 {
-                    let sway = (mid * 0.05 / self.ppp + phase + k as f32).sin()
-                        * base
-                        * (0.4 + 1.6 * depth);
-                    let shrink = (x1 - x0) * 0.12 * depth;
-                    let col = mix(dark, water, (depth * 0.6).min(0.6));
+                let half = 0.5 * width * (0.9 - 0.55 * depth) * (0.85 + 0.3 * r);
+                let sway =
+                    (mid * 0.05 / self.ppp + phase + k as f32).sin() * base * (0.3 + 1.4 * depth);
+                let col = mix(dark, water, 0.2 + 0.6 * depth.min(1.0));
+                // each band is two or three strokes, not one disc: the gaps are the water
+                let pieces = 1 + usize::from(r > 0.55) + usize::from(depth > 0.5 && r > 0.8);
+                let a = cx - half + sway;
+                let w = 2.0 * half / pieces as f32;
+                for j in 0..pieces {
+                    let g = hash(k as f32 * 3.1 + j as f32 + f.seed * 7.0);
+                    let gap = w * (0.03 + 0.12 * g * (0.3 + depth));
+                    let lean = (g - 0.5) * w * 0.25;
                     self.band(
                         sheet,
-                        [x0 + shrink + sway, x1 - shrink + sway],
+                        [
+                            a + w * j as f32 + gap + lean,
+                            a + w * (j + 1) as f32 - gap + lean,
+                        ],
                         mid,
-                        band * 0.44,
+                        band * 0.2,
                         col,
                     );
                 }
@@ -377,6 +393,29 @@ impl Scene<'_> {
             y += band;
             k += 1;
         }
+    }
+
+    /// Where the flower meets the water: a dark wet collar round its base, and a ring of light on it.
+    fn collar(&self, sheet: &mut Sheet, f: &Flower, c: [f32; 3], petals: &[Petal]) {
+        if !f.shown() || c[1] < -0.02 {
+            return;
+        }
+        let rad = reach(c, petals) * 1.08;
+        if rad <= 0.0 {
+            return;
+        }
+        let shadow = mix(self.paint(&paints::RIPPLE, 0), [0.02, 0.01, 0.04], 0.85);
+        let ring: Vec<[f32; 2]> = (0..32)
+            .filter_map(|i| {
+                let a = i as f32 / 32.0 * std::f32::consts::TAU;
+                self.cam
+                    .project([c[0] + rad * a.cos(), 0.0, c[2] + rad * a.sin()])
+            })
+            .collect();
+        if ring.len() > 8 {
+            sheet.fill(&ring, shadow, None);
+        }
+        self.ring(sheet, [c[0], c[2]], rad * 1.12, 0.45, f.seed);
     }
 
     /// One band of paint on the water from x0 to x1 at y, broken where a pad lies.
@@ -412,33 +451,37 @@ impl Scene<'_> {
             return;
         }
         let rad = r.size * (0.15 + 1.1 * u.sqrt());
-        let n = 40;
-        let pts: Vec<[f32; 2]> = (0..n)
-            .filter_map(|i| {
-                let a = i as f32 / n as f32 * std::f32::consts::TAU;
-                self.cam
-                    .project([r.x + rad * a.cos(), 0.0, r.z + rad * a.sin()])
-            })
-            .collect();
-        if pts.len() < 8 {
+        self.ring(sheet, [r.x, r.z], rad, u, r.x * 7.0);
+    }
+
+    /// A ring on the water, lying flat: an effects line, painted, not inked, fuller on its far side where
+    /// it catches the sky, thinner and more broken as `u` (its age, 0..1) grows.
+    fn ring(&self, sheet: &mut Sheet, at: [f32; 2], rad: f32, u: f32, seed: f32) {
+        let Some(c) = self.cam.project([at[0], 0.0, at[1]]) else {
             return;
-        }
-        // an effects line: painted, not inked, and drawn thinner and more broken as it spreads
+        };
+        // drawn foreshortened as a painter would, flatter than the camera's steep look straight down
+        let rx = rad * self.cam.scale(at[1]);
+        let ry = rx * 0.3;
+        let n = 40;
         let col = self.paint(&paints::RIPPLE, 0);
-        let hw =
-            (1.0 - u) * 1.3 * self.ppp / 3.0 * (self.cam.scale(r.z) / 400.0).clamp(0.4, 2.0) + 0.3;
-        let gaps = u * 0.8;
-        let m = pts.len();
-        for i in 0..m {
-            let h = ((i as f32 * 12.9898 + r.x * 78.233).sin() * 43758.547)
+        let hw = (1.0 - u) * 1.3 * self.ppp / 3.0 * (self.cam.scale(at[1]) / 400.0).clamp(0.4, 2.0)
+            + 0.3;
+        let gaps = 0.1 + u * 0.7;
+        for i in 0..n {
+            let h = ((i as f32 * 12.9898 + seed * 78.233).sin() * 43758.547)
                 .fract()
                 .abs();
             if h < gaps {
                 continue;
             }
-            let a = pts[i];
-            let b = pts[(i + 1) % m];
-            sheet.ink(&[a, b], false, col, &|_| hw);
+            let a0 = i as f32 / n as f32 * std::f32::consts::TAU;
+            let a1 = (i + 1) as f32 / n as f32 * std::f32::consts::TAU;
+            // screen y grows downward: the far side is the top, sin < 0
+            let far = 0.5 - 0.25 * (a0.sin() + a1.sin());
+            let w = hw * (0.25 + 1.5 * far * far);
+            let p = |a: f32| [c[0] + rx * a.cos(), c[1] + ry * a.sin()];
+            sheet.ink(&[p(a0), p(a1)], false, col, &|_| w);
         }
     }
 
@@ -620,24 +663,6 @@ pub fn above_water(pts: &[[f32; 3]]) -> Vec<[f32; 3]> {
     out
 }
 
-/// Where a horizontal line at `y` crosses a polygon: its leftmost and rightmost crossings.
-fn span(pts: &[[f32; 2]], y: f32) -> Option<(f32, f32)> {
-    let n = pts.len();
-    let mut lo = f32::MAX;
-    let mut hi = f32::MIN;
-    for i in 0..n {
-        let a = pts[i];
-        let b = pts[(i + 1) % n];
-        if (a[1] <= y) != (b[1] <= y) {
-            let t = (y - a[1]) / (b[1] - a[1]);
-            let x = a[0] + (b[0] - a[0]) * t;
-            lo = lo.min(x);
-            hi = hi.max(x);
-        }
-    }
-    (hi > lo).then_some((lo, hi))
-}
-
 /// A crawling beetle's legs, three a side, scrabbling (they change with each drawing: `wig`).
 fn legs(
     sheet: &mut Sheet,
@@ -673,6 +698,15 @@ fn hash(x: f32) -> f32 {
 
 /// A long thin lens of paint from x0 to x1 at y, `hw` its half-height: a brush's stroke across the water,
 /// tapering at both ends.
+/// How far the flower's sepals reach from its centre, across the water.
+fn reach(c: [f32; 3], petals: &[Petal]) -> f32 {
+    petals
+        .iter()
+        .filter(|p| p.ring == 0)
+        .map(|p| (p.tip[0] - c[0]).hypot(p.tip[2] - c[2]))
+        .fold(0.0, f32::max)
+}
+
 fn lens(x0: f32, x1: f32, y: f32, hw: f32) -> Vec<[f32; 2]> {
     let n = 10;
     let mut out = Vec::with_capacity(2 * n + 2);
