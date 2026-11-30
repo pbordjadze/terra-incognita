@@ -226,11 +226,6 @@ impl Jam {
 }
 
 impl Toy for Jam {
-    // (its ground's pipeline is made on a thread of its own: toy_kit::backdrop)
-    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.ground.ready()
-    }
-
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let ground = Backdrop::new(&ctx.gpu, "town", GROUND_WGSL);
         let painter = Painter::new(&ctx.gpu);

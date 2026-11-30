@@ -768,10 +768,9 @@ impl Toy for Murmuration {
         let h0 = self.sky.lookup(0.4, 0.0);
         let h1 = self.sky.lookup(0.4, 180.0);
         let sin_el = se.sin().max(0.0);
-        let mut ground = [0.0f32; 3];
-        for c in 0..3 {
-            ground[c] = 0.2 * (zen[c] * 2.0 + trans[c] as f32 * sin_el / std::f32::consts::PI);
-        }
+        let ground: [f32; 3] = std::array::from_fn(|c| {
+            0.2 * (zen[c] * 2.0 + trans[c] as f32 * sin_el / std::f32::consts::PI)
+        });
         let u = SkyU {
             right: [e.right[0], e.right[1], e.right[2], e.focal],
             up: [e.up[0], e.up[1], e.up[2], w],

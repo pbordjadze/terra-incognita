@@ -6,10 +6,21 @@
 //! In a browser there is no thread: the work runs at the first poll, a slice of its own (WebGPU compiles a
 //! pipeline in the browser's own process, so making one there costs the page little).
 
-/// A value being made (`Later::new`), then made (`get`).
-pub struct Later<T: Send + 'static>(State<T>);
+/// Send where the work goes to a thread; anything in a browser, where it stays on the page's one thread
+/// (and wgpu's WebGPU types are not Send).
+#[cfg(not(target_arch = "wasm32"))]
+pub trait MaybeSend: Send {}
+#[cfg(not(target_arch = "wasm32"))]
+impl<T: Send> MaybeSend for T {}
+#[cfg(target_arch = "wasm32")]
+pub trait MaybeSend {}
+#[cfg(target_arch = "wasm32")]
+impl<T> MaybeSend for T {}
 
-enum State<T: Send + 'static> {
+/// A value being made (`Later::new`), then made (`get`).
+pub struct Later<T: MaybeSend + 'static>(State<T>);
+
+enum State<T: MaybeSend + 'static> {
     #[cfg(not(target_arch = "wasm32"))]
     Running(std::thread::JoinHandle<T>),
     #[cfg(target_arch = "wasm32")]
@@ -18,9 +29,9 @@ enum State<T: Send + 'static> {
     Taken,
 }
 
-impl<T: Send + 'static> Later<T> {
+impl<T: MaybeSend + 'static> Later<T> {
     /// Starts making the value.
-    pub fn new(make: impl FnOnce() -> T + Send + 'static) -> Later<T> {
+    pub fn new(make: impl FnOnce() -> T + MaybeSend + 'static) -> Later<T> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             Later(State::Running(

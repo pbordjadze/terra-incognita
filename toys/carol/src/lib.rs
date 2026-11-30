@@ -522,11 +522,6 @@ fn pop(t: f64) -> f64 {
 }
 
 impl Toy for Carol {
-    // (its backdrop's pipeline is made on a thread of its own: toy_kit::backdrop)
-    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.backdrop.ready()
-    }
-
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let drills = chess::load(&ctx.assets.read("drills.json")?)?;
         let atlas = decode(&ctx.assets.read("pieces.png")?, 4)?;

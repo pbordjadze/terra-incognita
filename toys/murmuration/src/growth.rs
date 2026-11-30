@@ -220,6 +220,7 @@ fn pipelines(
         operation: wgpu::BlendOperation::Max,
         ..add
     };
+    let both = |c| Some(wgpu::BlendState { color: c, alpha: c });
     let attrs =
         wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4];
     let pipe = |label: &str,
@@ -274,10 +275,7 @@ fn pipelines(
         "fs_main",
         true,
         wgpu::TextureFormat::Rgba16Float,
-        Some(wgpu::BlendState {
-            color: add,
-            alpha: add,
-        }),
+        both(add),
     );
     let solid_pipe = pipe(
         "growth near birds",
@@ -287,10 +285,7 @@ fn pipelines(
         "fs_bird",
         false,
         wgpu::TextureFormat::Rgba16Float,
-        Some(wgpu::BlendState {
-            color: max,
-            alpha: max,
-        }),
+        both(max),
     );
     let shade_pipe = pipe(
         "growth shade",

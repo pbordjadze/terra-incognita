@@ -401,47 +401,7 @@ impl Flock {
         self.centre_now = self.centre().0;
         let n = self.birds.len();
         let you = self.you;
-        // The neighbours and the rules, on every core (both only read the flock; the noise drawn first,
-        // bird by bird, as the rules once drew it in turn).
-        let mut nbs = std::mem::take(&mut self.nbs);
-        nbs.resize(n, Near::default());
-        let mut noise = std::mem::take(&mut self.noise);
-        noise.clear();
-        noise.extend((0..n).map(|_| self.rng.gauss3()));
-        self.neighbours_and_rules(&mut nbs, &noise);
-        self.noise = noise;
-        let mut lost: Vec<usize> = Vec::new();
-        for (i, e) in nbs.iter().enumerate() {
-            if e.found < NEIGHBOURS {
-                lost.push(i);
-            }
-            self.acc[i] = e.acc;
-            self.birds[i].wander = e.wander;
-        }
-        self.nbs = nbs;
-        // A bird with too few near it (one that slipped away, you) still heeds the seven nearest,
-        // however far: found the slow way, for those few.
-        for &i in lost.iter().take(24) {
-            let p = self.birds[i].pos;
-            let mut nb = [(f32::MAX, u32::MAX); NEIGHBOURS];
-            for (j, b) in self.birds.iter().enumerate() {
-                if j == i {
-                    continue;
-                }
-                let d = sub(b.pos, p);
-                let d2 = dot(d, d);
-                if d2 < nb[NEIGHBOURS - 1].0 {
-                    let mut at = NEIGHBOURS - 1;
-                    while at > 0 && nb[at - 1].0 > d2 {
-                        nb[at] = nb[at - 1];
-                        at -= 1;
-                    }
-                    nb[at] = (d2, j as u32);
-                }
-            }
-            let g = self.rng.gauss3();
-            (self.acc[i], self.birds[i].wander) = self.rules(i, &nb, g);
-        }
+        self.heed(n);
         // Agitation: now and then a patch of birds startles into a sharp banked turn (as at a
         // falcon's pass, or for no reason a watcher can see); alignment carries it through the
         // flock as a wave (Procaccini et al. 2011), and the flock folds.
@@ -530,6 +490,51 @@ impl Flock {
             b.flap += (to - b.flap) * (dt * 6.0).min(1.0);
             b.phase = (b.phase + dt * b.rate * std::f32::consts::TAU * (0.4 + 0.6 * b.flap))
                 % std::f32::consts::TAU;
+        }
+    }
+
+    /// Every bird's acceleration and wander from its neighbours, by the rules (`rules`).
+    fn heed(&mut self, n: usize) {
+        // The neighbours and the rules, on every core (both only read the flock; the noise drawn first,
+        // bird by bird, as the rules once drew it in turn).
+        let mut nbs = std::mem::take(&mut self.nbs);
+        nbs.resize(n, Near::default());
+        let mut noise = std::mem::take(&mut self.noise);
+        noise.clear();
+        noise.extend((0..n).map(|_| self.rng.gauss3()));
+        self.neighbours_and_rules(&mut nbs, &noise);
+        self.noise = noise;
+        let mut lost: Vec<usize> = Vec::new();
+        for (i, e) in nbs.iter().enumerate() {
+            if e.found < NEIGHBOURS {
+                lost.push(i);
+            }
+            self.acc[i] = e.acc;
+            self.birds[i].wander = e.wander;
+        }
+        self.nbs = nbs;
+        // A bird with too few near it (one that slipped away, you) still heeds the seven nearest,
+        // however far: found the slow way, for those few.
+        for &i in lost.iter().take(24) {
+            let p = self.birds[i].pos;
+            let mut nb = [(f32::MAX, u32::MAX); NEIGHBOURS];
+            for (j, b) in self.birds.iter().enumerate() {
+                if j == i {
+                    continue;
+                }
+                let d = sub(b.pos, p);
+                let d2 = dot(d, d);
+                if d2 < nb[NEIGHBOURS - 1].0 {
+                    let mut at = NEIGHBOURS - 1;
+                    while at > 0 && nb[at - 1].0 > d2 {
+                        nb[at] = nb[at - 1];
+                        at -= 1;
+                    }
+                    nb[at] = (d2, j as u32);
+                }
+            }
+            let g = self.rng.gauss3();
+            (self.acc[i], self.birds[i].wander) = self.rules(i, &nb, g);
         }
     }
 
