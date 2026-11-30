@@ -39,7 +39,9 @@
     "quake-site.png": "toys/quake/data/site.png",
     "quake.json": "toys/quake/data/quake.json",
     "scenery.png": "toys/lanterns/data/scenery.png",
+    "slide.png": "toys/acquaalta/data/slide.png",
     "terrain.png": "Globe/terrain.png",
+    "tide.bin": "toys/acquaalta/data/tide.bin",
     "tides.bin": "toys/bore/data/tides.bin",
     "washi.png": "toys/lanterns/data/washi.png"
   }

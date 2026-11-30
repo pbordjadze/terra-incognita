@@ -285,5 +285,15 @@ fn earth_and_people() -> Vec<Door> {
             degree: 9,
             open: rooms::open::<lanterns::Lanterns>,
         },
+        Door {
+            id: "acquaalta",
+            name: "Acqua Alta",
+            place: "Piazza San Marco, Venice",
+            line: "Hold to blow the sirocco and the sea comes in.",
+            at: [acquaalta::PLACE.0, acquaalta::PLACE.1],
+            tint: [0.30, 0.42, 0.85],
+            degree: 1,
+            open: rooms::open::<acquaalta::Acqua>,
+        },
     ]
 }
