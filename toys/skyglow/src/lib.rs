@@ -312,7 +312,7 @@ impl Toy for Skyglow {
         let beam_pass = BeamPass::new(&ctx.gpu);
         let painter = Painter::new(&ctx.gpu);
         let sky = Sky::new(data.stars.clone(), data.sky.lst_hours, data.sky.lat as f32);
-        let mut toy = Skyglow {
+        let toy = Skyglow {
             cam,
             town,
             traffic,
