@@ -258,6 +258,11 @@ fn glacier_marks(ink: &mut Ink, v: &View, f: &Fjord, right: f32, top: f32) {
 }
 
 /// A berg: its paper, its rolled lines turning with it, its outline.
+/// A berg's edge drawn again over whatever was laid after it, so bergs touching stay apart.
+pub fn edge(ink: &mut Ink, v: &View, b: &Body) {
+    outline(ink, v, &b.world(), 1.4);
+}
+
 pub fn body(ink: &mut Ink, v: &View, b: &Body, sea_h: impl Fn(f32) -> f32) {
     let world = b.world();
     let px: Vec<[f32; 2]> = world.iter().map(|p| v.px(*p)).collect();

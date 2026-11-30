@@ -250,8 +250,11 @@ impl Calving {
                 .partial_cmp(&self.fjord.bodies[*a].area)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
-        for i in order {
+        for &i in &order {
             draw::body(&mut self.ink, &v, &self.fjord.bodies[i], h);
+        }
+        for &i in &order {
+            draw::edge(&mut self.ink, &v, &self.fjord.bodies[i]);
         }
         // the brash where no berg is
         let spans: Vec<(f32, f32)> = self.fjord.bodies.iter().filter_map(|b| b.sub_at).collect();
@@ -503,10 +506,10 @@ impl Toy for Calving {
                     let d = [g.at[0] - p[0], g.at[1] - p[1]];
                     let m = b.mass();
                     let v = b.vel_at(p);
-                    let k = 0.6;
+                    let k = 2.0;
                     let j = [
-                        (d[0] * k - v[0] * 0.8).clamp(-40.0, 40.0) * m * STEP,
-                        (d[1] * k - v[1] * 0.8).clamp(-40.0, 40.0) * m * STEP,
+                        (d[0] * k - v[0] * 1.6).clamp(-150.0, 150.0) * m * STEP,
+                        (d[1] * k - v[1] * 1.6).clamp(-150.0, 150.0) * m * STEP,
                     ];
                     b.kick(p, j);
                 }
@@ -581,7 +584,7 @@ impl Toy for Calving {
         self.fjord.calve();
     }
 
-    /// Places a plan can name: the glacier's face under water, its outermost serac, the biggest berg, open
+    /// Places a plan can name: the glacier's face under water, its outermost serac, the biggest floating berg, open
     /// water.
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let v = &self.view;
@@ -601,7 +604,7 @@ impl Toy for Calving {
             .fjord
             .bodies
             .iter()
-            .filter(|b| b.pos[0] > v.x0 + 40.0 && b.pos[0] < g.front - 20.0)
+            .filter(|b| b.aground <= 0.0 && b.pos[0] > v.x0 + 40.0 && b.pos[0] < g.front - 20.0)
             .max_by(|a, b| {
                 a.area
                     .partial_cmp(&b.area)

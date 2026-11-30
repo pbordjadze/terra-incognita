@@ -150,7 +150,7 @@ impl Sea {
     /// The murk: churn stirred in where something rolls or falls, settling and spreading; the plume rising
     /// up the face from the bed (the meltwater that undercuts it).
     pub fn murk_step(&mut self, dt: f32, plume_on: bool, bed_at_face: f32) {
-        let decay = 1.0 - 0.12 * dt;
+        let decay = 1.0 - 0.35 * dt;
         let mut next = self.murk.clone();
         for r in 1..MH - 1 {
             for c in 1..MW - 1 {

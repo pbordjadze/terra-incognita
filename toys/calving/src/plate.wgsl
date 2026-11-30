@@ -157,28 +157,13 @@ fn water(px: vec2<f32>, world: vec2<f32>, pt: f32) -> f32 {
   let gap = 1.8 * pt;
   // the filter's lines are straight; the footage behind them breaks them where the water moves
   let brk = fbm(vec2<f32>(px.x / (9.0 * pt), floor(px.y / gap) * 0.37 + u.p0.y * 0.11));
-  var ink = ruled(px.y, gap, tone * (0.8 + 0.4 * brk));
-  // the churn: the engraver's whorls, lines curling along the contours of the stirred water, heavier the
-  // harder it is stirred (never a wash: still only lines)
-  if (churn > 0.04) {
-    let t = u.p1.w;
-    // stretched along the water, so the whorls lean into the filter's lines rather than ring like a map
-    let q = world / vec2<f32>(120.0, 50.0) + vec2<f32>(0.11 * t, -0.17 * t);
-    let k = 11.0;
-    let c = fbm(q) * k;
-    let e = 0.02;
-    let gx = (fbm(q + vec2<f32>(e, 0.0)) * k - c) / (e * 120.0);
-    let gy = (fbm(q + vec2<f32>(0.0, e)) * k - c) / (e * 50.0);
-    // how far apart the contours fall on the screen, px
-    let per_px = max(length(vec2<f32>(gx, gy)) / u.scale, 1e-4);
-    let fr = fract(c);
-    let d = min(fr, 1.0 - fr) / per_px;
-    let hw = (0.22 + 0.45 * min(churn, 1.0)) * pt;
-    let whorl = 1.0 - smoothstep(hw - 0.5, hw + 0.5, d);
-    let on = smoothstep(0.04, 0.25, churn);
-    // the straight filter lines thin where the whorls run, so the two read apart
-    ink = max(ink * (1.0 - 0.35 * on), whorl * on);
-  }
+  // the churn: the filter's ruled lines themselves bent and thickened where the water is stirred, as
+  // footage of churning water shows through a lined filter; they lie straight again as it settles
+  let t = u.p1.w;
+  let q = world / vec2<f32>(90.0, 40.0) + vec2<f32>(0.11 * t, -0.17 * t);
+  let bend = (fbm(q) - 0.5) * 2.0 * min(churn, 1.2) * 9.0 * pt;
+  let line_tone = tone * (0.8 + 0.4 * brk) + 0.18 * min(churn, 1.0);
+  var ink = ruled(px.y + bend, gap, line_tone);
   if (f.g > 0.2) {
     let b = vec2<f32>(world.x / 6.0, (depth + u.p1.w * 40.0) / 6.0);
     let bi = floor(b);
