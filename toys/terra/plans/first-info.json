@@ -1,5 +1,5 @@
 {
- "_": "The demo playing by itself on a first visit (toy-kit info.rs › First): none on the Earth; the starlings' light and card touched, and once the toy has settled its demo plays and its line shows; back to the Earth and in again, and it stays shut (a toy's first opening since launch only).",
+ "_": "The demo playing by itself on a first visit (toy-kit info.rs \u203a First): a touch before the Earth's own demo starts keeps it shut; the starlings' light and card touched, and once the toy has settled its demo plays and its line shows, and as it ends the mark glints once where the rules are; back to the Earth and in again, and it stays shut (each toy's demo plays once, ever: keep.rs).",
  "size": [
   1170,
   2532
@@ -10,7 +10,7 @@
  "first_info": true,
  "events": [
   {
-   "t": 1.0,
+   "t": 0.6,
    "tap": "murmuration"
   },
   {
@@ -50,6 +50,14 @@
   {
    "t": 11.0,
    "name": "demo-late"
+  },
+  {
+   "t": 13.0,
+   "name": "glint"
+  },
+  {
+   "t": 14.0,
+   "name": "glint-late"
   },
   {
    "t": 15.5,

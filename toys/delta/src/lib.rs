@@ -253,6 +253,36 @@ impl Toy for Delta {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "The Sandin Image Processor",
+                "Dan Sandin, University of Illinois at Chicago, 1973",
+                "An analog video computer of Moog-like modules, patched by hand and played live.",
+            )
+            .see("See it at the Video History Project", "https://www.videohistoryproject.org/sandin-image-processor-excerpts-description-analog-ip-modules-pioneers-electronic-art"),
+            Exhibit::sound(
+                "The Moog modular synthesizer",
+                "Robert Moog, Trumansburg, New York, 1964",
+                "Oscillators, filters and amplifiers in separate modules, patched by cords and steered by voltages.",
+            )
+            .see("Read about it at the Moogseum", "https://artsandculture.google.com/story/agUh-zsKII1HOQ"),
+            Exhibit::real(
+                "The Okavango flood",
+                "Okavango Delta, Botswana",
+                "Angola's rain spreads over land falling 1 m in 3,400; plants and sun take nearly all.",
+            )
+            .see("See it from space", "https://science.nasa.gov/earth/earth-observatory/okavango-delta-84078"),
+            Exhibit::place(
+                "Okavango Delta, Botswana",
+                "June to August, in the dry season",
+                "Seen from its safari camps; a mokoro, a dug-out canoe, glides the flooded channels.",
+            )
+            .see("Plan a visit with Botswana Tourism", "https://botswanatourism.co.bw/explore/okavango-delta"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[

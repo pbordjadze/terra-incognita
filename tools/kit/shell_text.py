@@ -39,11 +39,13 @@ def wrap(draw, text, font, width):
     return out
 
 
-# The sheet (main.swift's layoutRules): the rules, then the switches a row each, then the buttons.
+# The sheet (Sheet.swift, index.html): the switches a row each, then the buttons and the museum's wings as doors, then
+# the rules; on the origins page the wings as tabs and the chosen wing's labels.
 PAD = (14, 16)
 SWITCH_ROW, SW, SH = 38, 51, 31
 MORE_ROW = 34
 LINK = (125, 190, 255)
+GOLD = (206, 164, 88)
 MORE = {'demo': 'Show me', 'origins': 'Where this comes from'}
 
 
@@ -86,7 +88,54 @@ def sheet_links(d, x0, w, y, links, k):
         x += d.textlength(t, font=body) / k + 24
 
 
-def sheet(img, text, k, top=False, switch_text=None, more=None):
+DOORS_H, TABS_H = 22 + 60, 36
+
+
+def sheet_doors(d, x0, w, y, wings, k):
+    """From `y`, "In the museum" and a tile per wing, its name under a gold rule (the frames draw a sign)."""
+    small = ImageFont.truetype(FONT, round(13 * k))
+    name = ImageFont.truetype(BOLD, round(12 * k))
+    d.text(((x0 + PAD[1]) * k, y * k), 'In the museum', font=small, fill=(255, 255, 255, 163))
+    y += 22
+    n, gap = len(wings), 8
+    tw = (w - 2 * PAD[1] - gap * (n - 1)) / n
+    for i, wing in enumerate(wings):
+        tx = x0 + PAD[1] + i * (tw + gap)
+        d.rounded_rectangle([tx * k, y * k, (tx + tw) * k, (y + 52) * k], radius=14 * k, fill=(255, 255, 255, 20), outline=GOLD + (90,))
+        d.line([((tx + tw / 2 - 8) * k, (y + 18) * k), ((tx + tw / 2 + 8) * k, (y + 18) * k)], fill=GOLD + (255,), width=max(1, round(k)))
+        t = wing['name']
+        d.text(((tx + tw / 2) * k - d.textlength(t, font=name) / 2, (y + 27) * k), t, font=name, fill=(255, 255, 255, 255))
+
+
+def sheet_tabs(d, x0, y, wings, chosen, k):
+    """From `y`, the wings as tabs, the chosen one on gold."""
+    f = ImageFont.truetype(BOLD, round(12 * k))
+    x = x0 + PAD[1]
+    for wing in wings:
+        t = wing['name'].upper()
+        tw = d.textlength(t, font=f) / k + 20
+        on = wing['kind'] == chosen
+        if on:
+            d.rounded_rectangle([x * k, y * k, (x + tw) * k, (y + 26) * k], radius=12 * k, fill=GOLD + (255,))
+        d.text(((x + 10) * k, (y + 6) * k), t, font=f, fill=(18, 8, 24, 255) if on else (255, 255, 255, 153))
+        x += tw + 4
+
+
+def museum_h(doors, tabs):
+    """The museum's doors' and tabs' height, in points."""
+    return (DOORS_H if doors else 0) + (TABS_H if tabs else 0)
+
+
+def sheet_museum(d, x0, w, y, doors, tabs, k):
+    """From `y`, the museum's doors (rules page) or its tabs (origins page); returns the `y` after them."""
+    if doors:
+        sheet_doors(d, x0, w, y + 6, doors, k)
+    if tabs:
+        sheet_tabs(d, x0, y, tabs[0], tabs[1], k)
+    return y + museum_h(doors, tabs)
+
+
+def sheet(img, text, k, top=False, switch_text=None, more=None, doors=None, tabs=None):
     """The sheet: at most 480 points wide, centred, its foot 60 points above the screen's (or hung from the top);
     the rules, a row a switch, and under a hairline the buttons."""
     W, H = img.size[0] / k, img.size[1] / k
@@ -98,21 +147,24 @@ def sheet(img, text, k, top=False, switch_text=None, more=None):
     sw_h = (6 if rows else 0) + SWITCH_ROW * len(sws)
     more_h = (12 + MORE_ROW) if links else 0
     foot = H - 60
-    h = min(th + sw_h + more_h + 2 * PAD[0], foot - SAFE_TOP - 8)
+    h = min(th + sw_h + more_h + museum_h(doors, tabs) + 2 * PAD[0], foot - SAFE_TOP - 8)
     x0, y0 = (W - w) / 2, (SAFE_TOP + 8 if top else foot - h)
     glass(img, tuple(round(v * k) for v in (x0, y0, x0 + w, y0 + h)), k, 16)
     d = ImageDraw.Draw(img, 'RGBA')
     y = y0 + PAD[0]
+    # what a finger can do first (the switches, then the buttons), then the words
+    for lab, on in sws:
+        sheet_switch(d, x0, w, y, lab, on == '1', k)
+        y += SWITCH_ROW
+    if links:
+        sheet_links(d, x0, w, y + 6, links, k)
+        y += more_h
+    y = sheet_museum(d, x0, w, y, doors, tabs, k)
+    y += 6 if rows and sws and not links else 0
     for t, f, a, before, lh in rows:
         y += before
         d.text(((x0 + PAD[1]) * k, (y + lh * 0.12) * k), t, font=f, fill=(255, 255, 255, round(255 * a)))
         y += lh
-    y += 6 if rows and sws else 0
-    for label, on in sws:
-        sheet_switch(d, x0, w, y, label, on == '1', k)
-        y += SWITCH_ROW
-    if links:
-        sheet_links(d, x0, w, y + 6, links, k)
 
 
 def label(img, lab, k):
@@ -187,7 +239,11 @@ def sheet_text(sh):
     """The sheet's text as the frame sets it: the lines, then a blank line and the dimmer notes (the toy's own,
     then its style's credit)."""
     notes = ([sh['note']] if sh['note'] else []) + ([sh['style']['credit']] if sh.get('style') else [])
-    body = '\n'.join(sh['lines'])
+    labels = [
+        f"{e['title']}\n{e['by']}\n{e['how']}" + (f"\n{e['see']['label']} \u2197" if e.get('see') else '')
+        for e in sh.get('exhibits', [])
+    ]
+    body = '\n'.join(sh['lines'] + labels)
     return body + ('\n\n' + '\n'.join(notes) if notes else '')
 
 
@@ -199,8 +255,11 @@ def draw(img, c, k):
     if sh:
         rules = sh['page'] == 'rules'
         switches = ''.join(f"{s['label']}\t{1 if s['on'] else 0}\n" for s in sh['switches']) if rules else None
-        more = ('demo\n' if sh['demo'] else '') + ('origins\n' if sh['origins'] else '') if rules else None
-        sheet(img, sheet_text(sh), k, sh['top'], switches, more)
+        wings = sh.get('wings', [])
+        more = ('demo\n' if sh['demo'] else '') + ('origins\n' if sh['origins'] and not wings else '') if rules else None
+        doors = wings if rules else None
+        tabs = (wings, sh.get('wing')) if not rules and len(wings) > 1 else None
+        sheet(img, sheet_text(sh), k, sh['top'], switches, more, doors, tabs)
     if c.get('title'):
         title(img, c['title'], k)
     if c.get('caption'):
