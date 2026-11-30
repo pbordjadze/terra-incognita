@@ -10,12 +10,20 @@ struct Chrome: Decodable, Equatable {
         /// "none", "demo" or "sheet"
         let what: String
         let off: Bool
+        /// Glinting, once, as a toy's first demo ends: a ring breathes out of the info button.
+        let glint: Bool
         /// Where the kit draws the mark (points), unless the frame draws its own.
         let at: [Double]?
     }
     struct Switch: Decodable, Equatable { let label: String; let on: Bool }
     struct Credit: Decodable, Equatable {
         let name: String; let maker: String; let place: String; let year: Int; let credit: String
+    }
+    /// A museum label (toy-kit info.rs `Exhibit`): "look", "sound" or "real"; the work, who/where/when, how it
+    /// was made, and where to see the original (opened in Safari, outside the app).
+    struct Exhibit: Decodable, Equatable {
+        struct Link: Decodable, Equatable { let label: String; let url: String }
+        let kind: String; let title: String; let by: String; let how: String; let see: Link?
     }
     struct Sheet: Decodable, Equatable {
         /// "rules" or "origins"
@@ -26,8 +34,14 @@ struct Chrome: Decodable, Equatable {
         let style: Credit?
         let demo: Bool
         let origins: Bool
+        /// The museum's wings this toy has labels in: the rules page's doors, the origins page's tabs.
+        let wings: [Wing]
+        /// The wing the origins page shows; its labels are `exhibits`.
+        let wing: String?
+        let exhibits: [Exhibit]
         let top: Bool
     }
+    struct Wing: Decodable, Equatable { let kind: String; let name: String }
     struct Label: Decodable, Equatable {
         /// Its box in points: left, top, width, height.
         let at: [Double]
@@ -50,6 +64,8 @@ struct Chrome: Decodable, Equatable {
     let title: String?
     let buttons: [Button]
     let back: String?
+    /// Whether the way back is a button too (else the edge's swipe alone).
+    let backShown: Bool
     let music: Bool
     let senses: Senses
 }
@@ -67,7 +83,9 @@ extension ToyView {
     func readChrome() -> Chrome? {
         guard let shell, let p = toy_chrome(shell) else { return nil }
         do {
-            return try JSONDecoder().decode(Chrome.self, from: Data(String(cString: p).utf8))
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            return try decoder.decode(Chrome.self, from: Data(String(cString: p).utf8))
         } catch {
             toyLog("chrome: \(error)")
             return nil
