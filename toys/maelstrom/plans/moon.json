@@ -1,0 +1,70 @@
+{
+ "_": "The moon dragged across the sky runs the tide: a quarter of the way and the flood slackens to still water; on, and the tide turns, and we look down the strait the other way, out to sea, as the ebb runs and rolls up again.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 22,
+ "fps": 24,
+ "events": [
+  {
+   "t": 1.0,
+   "drag": [
+    "moon",
+    [
+     295,
+     32
+    ]
+   ],
+   "for": 2.5
+  },
+  {
+   "t": 8.0,
+   "drag": [
+    [
+     295,
+     32
+    ],
+    [
+     395,
+     32
+    ]
+   ],
+   "for": 1.5
+  }
+ ],
+ "shots": [
+  {
+   "t": 0.9,
+   "name": "flood"
+  },
+  {
+   "t": 3.6,
+   "name": "slackening"
+  },
+  {
+   "t": 7.5,
+   "name": "slack"
+  },
+  {
+   "t": 10.0,
+   "name": "turned"
+  },
+  {
+   "t": 12.5,
+   "name": "ebb"
+  },
+  {
+   "t": 21.0,
+   "name": "ebb-rolling"
+  }
+ ],
+ "audio": true,
+ "film": {
+  "from": 0.0,
+  "to": 22.0,
+  "every": 0.041667,
+  "fingers": true
+ }
+}
