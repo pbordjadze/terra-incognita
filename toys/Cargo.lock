@@ -1266,6 +1266,7 @@ dependencies = [
  "delta",
  "elkmont",
  "frost",
+ "glowworms",
  "hoh",
  "huddle",
  "marsh",
@@ -1273,6 +1274,7 @@ dependencies = [
  "murmuration",
  "nazare",
  "pando",
+ "pillars",
  "quake",
  "redcrabs",
  "serde",
@@ -1280,6 +1282,7 @@ dependencies = [
  "shimmering",
  "throats",
  "toy-kit",
+ "waterbears",
  "wave",
  "wgpu",
 ]
