@@ -8,6 +8,11 @@ a patch never changes a public signature; a minor may, and its lines say how to 
 A minor: every toy builds unchanged (`Toy::demo` has a default), but the hand moves differently, and a
 shell must move to the one frame core.
 
+- **The iPhone's own controls** (Nov 22, 2026). `toys/ios` sends `In::Frame { native_chrome: true }` and draws the
+  chrome in UIKit: a glass back button and the left edge's swipe for `Chrome::back` (`In::Back`), a glass info
+  button for the mark (its amber dot), and the sheet as a system sheet (`Sheet.swift`: fitted and undimmed, the
+  origins pushed onto the rules). The kit's own glass sheet in `main.swift` is gone; the Linux check still draws
+  it (`shell_text.py`).
 - **One frame core, the chrome as data** (Nov 22, 2026: Terra native on every phone). `frame::Frame` drives a
   toy on any platform's `wgpu::Surface` (the iPhone's `shell.rs`, the web's `toys/terra-web`, Android next);
   everything around the toy is `chrome::Chrome` (its name and place, the mark, the sheet with its switches

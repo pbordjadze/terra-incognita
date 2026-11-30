@@ -22,6 +22,9 @@ ToySynth *toy_synth(ToyShell *shell);
 void toy_audio(ToySynth *synth, float *out, uint32_t frames, uint32_t channels, double rate);
 void toy_synth_free(ToySynth *synth);
 void toy_free(ToyShell *shell);
+// The toy as it looks now, drawn again offscreen (for a share): RGBA8 rows top down, *width x *height pixels;
+// valid until the next call. NULL with no shell.
+const uint8_t *toy_snapshot(ToyShell *shell, uint32_t *width, uint32_t *height);
 // The chrome (chrome.rs's Chrome) as JSON when it changed since the last call, NULL while the same; what the toy
 // asks of the frame (a JSON list of chrome.rs's Out: {"event":"haptic","haptic":"tick"}, {"event":"file"}),
 // NULL when nothing; each valid until the next call of the same kind. And what the reader did in the frame's
