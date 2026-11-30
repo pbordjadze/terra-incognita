@@ -45,8 +45,12 @@ time take a tower past the caretaker's 5 cm and taps against its swing stop it),
 while a finger holds his tower.
 
 **Drawn larger than life.** A 5 cm sway on a 7.5 m tower is a third of a degree: on a phone, a pixel or two. The
-sway is drawn eighteen times larger (`scene::SWAY_DRAWN`), rocking about the roof as the paper's 80% says, so
-it reads across a room. The lanterns are drawn about half again larger than they are, so the caretaker in one
+sway is drawn fourteen times larger (`scene::SWAY_DRAWN`), so it reads across a room. The paper puts 80% of the
+sway in the roof bending under each tower, so a tower nearly rocks whole about its foot; drawn that way, it
+looked like cardboard prying off the roof, so each is drawn instead as a column bending from a fixed foot (a
+cantilever's curve), which is how a reader expects a tower to sway. The building is drawn as if seen a little
+from the side (`scene::VIEW`, its width foreshortened to two thirds), so the towers, 9.2 m apart, stand closer
+on a phone and can be drawn larger. The lanterns are drawn about half again larger than they are, so the caretaker in one
 can be seen as a man.
 
 **The pigeons.** Invented, as a small surprise: seven pigeons sit on the parapet and go up when a tower sways
