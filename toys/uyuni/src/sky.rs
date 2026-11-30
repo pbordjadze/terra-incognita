@@ -70,7 +70,6 @@ const BANDS: [f32; 15] = [
 struct Sky {
     zenith: Rgb,
     horizon: Rgb,
-    ground: Rgb,
     dabs: Vec<Dab>,
     hills: Vec<Hill>,
 }
@@ -186,7 +185,6 @@ fn clear_sky() -> Sky {
     Sky {
         zenith: [22.0, 56.0, 146.0],
         horizon: [200.0, 214.0, 230.0],
-        ground: [222.0, 224.0, 230.0],
         dabs,
         hills: hills(false),
     }
@@ -209,7 +207,6 @@ fn storm_sky() -> Sky {
     Sky {
         zenith: [74.0, 82.0, 100.0],
         horizon: [158.0, 162.0, 170.0],
-        ground: [170.0, 172.0, 178.0],
         dabs,
         hills: hills(true),
     }
@@ -251,6 +248,7 @@ fn hills(storm: bool) -> Vec<Hill> {
 }
 
 /// Angular distance between two directions given in degrees.
+#[cfg(test)]
 fn apart(az0: f32, el0: f32, az1: f32, el1: f32) -> f32 {
     let (a0, e0, a1, e1) = (
         az0.to_radians(),
@@ -267,45 +265,63 @@ fn wrap(a: f32) -> f32 {
 }
 
 impl Sky {
-    /// The painting's fill at one texel (azimuth and elevation in degrees), of the dabs `near` that row.
-    fn at(&self, az: f32, el: f32, near: &[usize]) -> Rgb {
-        if el < 0.0 {
-            return self.ground;
-        }
-        // the bands
+    /// One row of the painting (elevation `el` in degrees), `W` texels round from azimuth -180: the band's
+    /// fill, then each hill and each dab laid over it in turn, as the paint program would, a span at a time.
+    fn row(&self, el: f32, out: &mut [Rgb]) {
+        let n = out.len();
         let i = BANDS
             .iter()
             .position(|&b| el >= b)
             .unwrap_or(BANDS.len() - 1);
         let t = i as f32 / (BANDS.len() - 1) as f32;
-        let mut c = lerp3(self.zenith, self.horizon, t.powf(1.3));
+        out.fill(lerp3(self.zenith, self.horizon, t.powf(1.3)));
+        let az_of = |x: usize| (x as f32 + 0.5) / n as f32 * 360.0 - 180.0;
+        // the texels whose centres lie within `half` degrees of azimuth `az`, wrapping round
+        let span = |az: f32, half: f32| {
+            let lo = ((az - half + 180.0) / 360.0 * n as f32 - 0.5).ceil() as i64;
+            let hi = ((az + half + 180.0) / 360.0 * n as f32 - 0.5).floor() as i64;
+            (lo..=hi.min(lo + n as i64 - 1)).map(move |x| x.rem_euclid(n as i64) as usize)
+        };
         // the hills, each a flat fill over the sky
         for h in &self.hills {
-            let d = wrap(az - h.az).abs();
-            if d < h.half_width {
-                let x = d / h.half_width;
+            if el >= h.height {
+                continue;
+            }
+            for x in span(h.az, h.half_width) {
+                let az = az_of(x);
+                let d = wrap(az - h.az).abs();
+                let f = d / h.half_width;
                 // a volcano's profile: concave flanks rising to a broad, worn summit
-                let top = h.height * (1.0 - x.powf(0.6)).max(0.0).powf(1.6).min(0.82) / 0.82;
+                let top = h.height * (1.0 - f.powf(0.6)).max(0.0).powf(1.6).min(0.82) / 0.82;
                 if el < top {
-                    c = h.fill;
+                    out[x] = h.fill;
                     if let Some((s, w)) = h.streak {
                         // ochre bands run down the flank in a few broad strokes
                         let k = ((wrap(az - h.az) * 1.7).sin() * 0.5 + 0.5) * (el / top);
                         if k > w {
-                            c = s;
+                            out[x] = s;
                         }
                     }
                 }
             }
         }
-        let across = 1.0 / el.to_radians().cos().max(0.01);
-        for &i in near {
-            let d = &self.dabs[i];
-            if wrap(az - d.az).abs() < d.r * across + 0.5 && apart(az, el, d.az, d.el) < d.r {
-                c = d.fill;
+        // each dab: the azimuths along this row within its radius of its centre
+        let (se, ce) = (el.to_radians().sin(), el.to_radians().cos());
+        for d in &self.dabs {
+            if el < d.base || (el - d.el).abs() >= d.r {
+                continue;
+            }
+            let (s0, c0) = (d.el.to_radians().sin(), d.el.to_radians().cos());
+            let c = (d.r.to_radians().cos() - se * s0) / (ce * c0).max(1e-6);
+            let half = if c <= -1.0 {
+                180.0
+            } else {
+                c.min(1.0).acos().to_degrees()
+            };
+            for x in span(d.az, half) {
+                out[x] = d.fill;
             }
         }
-        c
     }
 }
 
@@ -340,20 +356,12 @@ impl Painting {
             return true;
         }
         let end = (self.row + rows).min(H * 2);
+        let mut line = vec![[0.0f32; 3]; W];
         for y in self.row..end {
             let (sky, yy) = if y < H { (0, y) } else { (1, y - H) };
-            let sky = &self.skies[sky];
             let el = 90.0 - (yy as f32 + 0.5) / H as f32 * 90.0;
-            // the dabs this row passes through
-            let near: Vec<usize> = (0..sky.dabs.len())
-                .filter(|&i| {
-                    let d = &sky.dabs[i];
-                    el >= d.base && (el - d.el).abs() < d.r
-                })
-                .collect();
-            for x in 0..W {
-                let az = (x as f32 + 0.5) / W as f32 * 360.0 - 180.0;
-                let c = sky.at(az, el, &near);
+            self.skies[sky].row(el, &mut line);
+            for (x, c) in line.iter().enumerate() {
                 let o = (y * W + x) * 4;
                 for k in 0..3 {
                     self.texels[o + k] = c[k].round().clamp(0.0, 255.0) as u8;
@@ -378,5 +386,37 @@ impl Painting {
                     .unwrap_or(0.5)
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A row painted a span at a time lays each dab exactly where its texels' centres lie within its radius.
+    #[test]
+    fn spans_match_the_dabs() {
+        let sky = clear_sky();
+        let mut line = vec![[0.0f32; 3]; W];
+        for el in [3.3f32, 17.0, 41.0, 66.0, 83.0] {
+            sky.row(el, &mut line);
+            for (x, got) in line.iter().enumerate() {
+                let az = (x as f32 + 0.5) / W as f32 * 360.0 - 180.0;
+                let want = sky
+                    .dabs
+                    .iter()
+                    .rev()
+                    .find(|d| el >= d.base && apart(az, el, d.az, d.el) < d.r)
+                    .map(|d| d.fill);
+                if let Some(w) = want {
+                    // the boundary itself may fall either side by rounding
+                    let edge = sky
+                        .dabs
+                        .iter()
+                        .any(|d| (apart(az, el, d.az, d.el) - d.r).abs() < 0.02);
+                    assert!(edge || *got == w, "el {el} az {az}");
+                }
+            }
+        }
     }
 }
