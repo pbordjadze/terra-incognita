@@ -1,0 +1,3 @@
+{ "_": "The payoff: a finger swipes along the town and its lights go out, street by street (each old cone's line unwinding); the glow sinks, and over the next seconds, as the eye adapts, the stars and the winter Milky Way come back over the Peaks, each star with its sine. Then a swipe back lights it again.", "size": [1179, 2556], "ppp": 3, "seconds": 22, "fps": 30,
+  "events": [ { "t": 1.0, "drag": ["town-left", "town-right"], "for": 1.6 }, { "t": 16.0, "drag": ["town-right", "town-left"], "for": 1.6 } ],
+  "film": { "from": 0.0, "to": 22.0, "every": 0.1, "fingers": true }, "shots": [0.8, 3.0, 6.0, 9.0, 15.5, 21.5], "audio": true }
