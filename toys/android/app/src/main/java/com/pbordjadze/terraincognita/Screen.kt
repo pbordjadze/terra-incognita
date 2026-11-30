@@ -1,0 +1,198 @@
+// The chrome around the toy in Material 3 (toy-kit's chrome.rs says what; this says how on Android): a tonal back
+// button and the system's back for the way back, a tonal info button for the mark with an amber badge while a rule
+// is off, the demo's line on a small inverse surface, the toy's own words where it places them, its quiet title
+// line, TalkBack's buttons over the toy's lights, and the sheet as a standard bottom sheet (Sheet.kt) that leaves
+// the toy live above it.
+package com.pbordjadze.terraincognita
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+
+/** The mark's amber, the same as the iPhone's dot: a rule is switched off. */
+val Amber = Color(0xFFFFB833)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Screen(view: TerraView, chrome: Chrome?, reader: Boolean) {
+    val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
+    val scaffold = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
+    val now by rememberUpdatedState(chrome)
+    val open = chrome?.sheet != null
+
+    // the sheet as the chrome says: up when it opens, put away when the kit closes it
+    LaunchedEffect(open) { if (open) sheetState.expand() else if (sheetState.currentValue != SheetValue.Hidden) sheetState.hide() }
+    // swiped down by the reader: the kit closes its sheet
+    LaunchedEffect(sheetState) {
+        var was = sheetState.currentValue
+        snapshotFlow { sheetState.currentValue }.collect { v ->
+            if (v == SheetValue.Hidden && was != SheetValue.Hidden && now?.sheet != null) view.tell(Say.CLOSE)
+            was = v
+        }
+    }
+    // the system's back: the origins back to the rules, else the kit's way back (which closes the sheet or the
+    // demo first)
+    BackHandler(enabled = chrome?.back != null || open || chrome?.caption != null) {
+        if (now?.sheet?.page == "origins") view.tell(Say.RULES) else view.tell(Say.back())
+    }
+
+    BottomSheetScaffold(
+        scaffoldState = scaffold,
+        sheetPeekHeight = 0.dp,
+        sheetContent = {
+            val s = chrome?.sheet
+            if (s != null) SheetContent(s, chrome.about, view) else Spacer(Modifier.height(1.dp))
+        },
+        sheetSwipeEnabled = true,
+        containerColor = Color.Black,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+            if (chrome != null) Around(chrome, view, reader)
+        }
+    }
+}
+
+@Composable
+private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
+    c.label?.let { Words(it) }
+    if (reader) for ((i, b) in c.buttons.withIndex()) {
+        Box(
+            Modifier
+                .offset((b.x - 24).dp, (b.y - 24).dp)
+                .size(48.dp)
+                .semantics {
+                    contentDescription = b.label
+                    role = Role.Button
+                    onClick { view.tell(Say.press(i)); true }
+                }
+                .clickable { view.tell(Say.press(i)) },
+        )
+    }
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        AnimatedVisibility(c.back != null, Modifier.align(Alignment.TopStart).padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
+            FilledTonalIconButton(onClick = { view.tell(Say.back()) }, colors = glass()) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = c.back ?: "Back")
+            }
+        }
+        c.title?.let {
+            Text(
+                it,
+                Modifier.align(Alignment.TopCenter).padding(top = 22.dp).widthIn(max = 260.dp),
+                color = Color.White.copy(alpha = 0.55f),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        AnimatedVisibility(c.mark.what != "none", Modifier.align(Alignment.TopEnd).padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
+            BadgedBox(badge = { if (c.mark.off) Badge(containerColor = Amber) }) {
+                FilledTonalIconButton(
+                    onClick = { view.tell(Say.mark()) },
+                    colors = glass(),
+                    modifier = Modifier.semantics { if (c.mark.off) stateDescription = "A rule is off" },
+                ) {
+                    if (c.mark.what == "demo") Icon(Icons.Filled.PlayArrow, contentDescription = "Show me")
+                    else Icon(Icons.Outlined.Info, contentDescription = "About this toy")
+                }
+            }
+        }
+        AnimatedVisibility(
+            c.caption != null,
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 24.dp, end = 24.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.88f)) {
+                Text(
+                    c.caption ?: "",
+                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+            }
+        }
+    }
+}
+
+/** Tonal, but translucent over the toy. */
+@Composable
+private fun glass() = IconButtonDefaults.filledTonalIconButtonColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+)
+
+/** The toy's own words in its box: a heading, a quieter line, plain lines (Terra's postcard). */
+@Composable
+private fun Words(l: Chrome.Label) {
+    if (l.at.size != 4) return
+    val ink = if (l.dark) Color(0xFF1C1C1E) else Color.White
+    Column(
+        Modifier
+            .offset(l.at[0].dp, l.at[1].dp)
+            .width(l.at[2].dp)
+            .alpha(l.alpha.toFloat())
+            .semantics(mergeDescendants = true) {},
+    ) {
+        for ((i, line) in l.lines.withIndex()) {
+            when (i) {
+                0 -> Text(line, color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                1 -> Text(line, Modifier.padding(top = 2.dp), color = ink.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
+                else -> Text(line, color = ink.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
