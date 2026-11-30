@@ -20,12 +20,16 @@ shibuya.json, metres east (x) and north (y) of ORIGIN:
               in by and leave along, each two points (near, far). The arms are drawn: placed by hand along
               the sidewalks on OpenStreetMap's footways map (ARMS), not measured.
   buildings   [{h, pts, name}]: footprints (anticlockwise) and heights, MAGNET left out: the camera
-              stands on its roof.
-  kerbs       [[x, y], ...]: the streets' edges near the crossing, drawn from each street's centre
-              line offset by half its width (LANE_M a lane; a guess), broken where it enters the
-              crossing or a building.
+              is placed from its roof deck, and stands near over it.
+  roads       [{pts, half}]: the streets near the crossing (not footways), each centre line and half its
+              width (LANE_M a lane, a guess, plus half a metre of gutter). With the junction they are the
+              road: whatever is within `half` of a centre line, or inside the junction.
+  junction    [[x, y], ...]: the marked crosswalks' ends round the crossing, in order: the road between.
+  kerbs       [[x, y], ...]: the road's edge (the outline of the roads and the junction together, traced
+              every half metre), broken where it enters a building.
   lanes       [{a, b}]: the cars' ways through the crossing (drawn, along the streets' centre lines).
-  camera      [x, y, z]: the eye, on MAGNET's roof (its height from OpenStreetMap, plus a standing eye).
+  camera      [x, y, z]: an eye on MAGNET's roof deck (its height from OpenStreetMap, plus a standing
+              eye); the toy places its camera from it (view.rs).
 """
 import argparse
 import itertools
@@ -49,13 +53,17 @@ QUERY = ('[out:json][timeout:90];('
          f'way(around:170,{ORIGIN[1]},{ORIGIN[0]})["highway"~"^(primary|secondary|tertiary|tertiary_link|unclassified)$"];'
          ');out geom tags;')
 LANE_M = 3.1
+# the grid the road is traced on: its spacing (m) and size (cells a side), centred on the origin
+GRID_M = 0.5
+GRID_N = 480
+GRID_HALF = GRID_M * GRID_N / 2
 # the sidewalks people come in by (near the corner, then far along the street), placed by hand on the
 # footways of OpenStreetMap's map round the crossing: drawn, not measured
 ARMS = {
-    'nw': [[[-32, 15], [-85, 17]], [[-22, 28], [-55, 60]], [[4, 28], [12, 80]]],
-    'ne': [[[25, 25], [33, 80]], [[33, 9], [90, 7]]],
-    'se': [[[33, -13], [90, -11]], [[17, -30], [28, -75]]],
-    'sw': [[[-30, -14], [-85, -14]], [[-14, -30], [-16, -80]]],
+    'nw': [[[-32, 18], [-85, 20]], [[-22, 28], [-55, 60]], [[0, 30], [3, 80]]],
+    'ne': [[[26, 25], [33, 80]], [[33, 12], [90, 11]]],
+    'se': [[[33, -14], [90, -13]], [[17, -30], [28, -75]]],
+    'sw': [[[-30, -14], [-85, -14]], [[-26, -22], [-28, -62]]],
 }
 EYE_M = 1.6
 
@@ -212,35 +220,92 @@ def inside(p: np.ndarray, poly: np.ndarray) -> bool:
     return hit
 
 
-def kerbs(els: list, junction: np.ndarray, blocks: list) -> list:
-    """Each street's two edges, sampled every metre, kept where outside the crossing and every building."""
+def roads(els: list) -> list:
+    """The streets (not footways): each centre line and half its width."""
     out = []
     for e in els:
         t = e.get('tags', {})
-        if 'highway' not in t or 'building' in t:
+        if 'highway' not in t or 'building' in t or t['highway'] == 'footway':
             continue
         lanes = float(t.get('lanes', '2' if t.get('oneway') != 'yes' else '1'))
-        half = lanes * LANE_M / 2 + 0.5
-        pts = np.array([xy(g['lon'], g['lat']) for g in e['geometry']])
-        for side in (-1.0, 1.0):
-            run: list = []
-            # sampled along each piece, offset to its left or right
-            for a, b in itertools.pairwise(pts):
-                d = b - a
-                n = max(1, int(np.linalg.norm(d)))
-                nrm = np.array([-d[1], d[0]]) / (np.linalg.norm(d) + 1e-9)
-                for k in range(n):
-                    p = a + d * (k / n) + nrm * half * side
-                    ok = np.linalg.norm(p) < 120 and not inside(p, junction) and not any(
-                        inside(p, bl) for bl in blocks if np.linalg.norm(bl.mean(0) - p) < 60)
-                    if ok:
-                        run.append([round(float(p[0]), 2), round(float(p[1]), 2)])
-                    else:
-                        if len(run) > 3:
-                            out.append(run)
-                        run = []
+        out.append({'pts': [xy(g['lon'], g['lat']) for g in e['geometry']], 'half': lanes * LANE_M / 2 + 0.5})
+    return out
+
+
+def road_field(rds: list, junction: np.ndarray) -> np.ndarray:
+    """How far inside the road each point of a GRID_M grid over the area is (m; negative outside)."""
+    c = (np.arange(GRID_N) + 0.5) * GRID_M - GRID_HALF
+    gx, gy = np.meshgrid(c, c)
+    field = np.full(gx.shape, -50.0)
+    for rd in rds:
+        for a, b in itertools.pairwise(np.array(rd['pts'])):
+            d = b - a
+            t = np.clip(((gx - a[0]) * d[0] + (gy - a[1]) * d[1]) / max(float(d @ d), 1e-9), 0.0, 1.0)
+            dist = np.hypot(gx - a[0] - t * d[0], gy - a[1] - t * d[1])
+            field = np.maximum(field, rd['half'] - dist)
+    # the junction: inside it, as far as its nearest side
+    near = np.full(gx.shape, np.inf)
+    for a, b in zip(junction, np.roll(junction, -1, axis=0), strict=True):
+        d = b - a
+        t = np.clip(((gx - a[0]) * d[0] + (gy - a[1]) * d[1]) / max(float(d @ d), 1e-9), 0.0, 1.0)
+        near = np.minimum(near, np.hypot(gx - a[0] - t * d[0], gy - a[1] - t * d[1]))
+    within = np.array([[inside(np.array([x, y]), junction) for x in c] for y in c])
+    return np.maximum(field, np.where(within, near, -near))
+
+
+def contour(field: np.ndarray) -> list:
+    """The field's zero line, by marching squares, as pieces from one cell side to another."""
+    segs = []
+    h, w = field.shape
+    for j in range(h - 1):
+        for i in range(w - 1):
+            v = [field[j, i], field[j, i + 1], field[j + 1, i + 1], field[j + 1, i]]
+            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            cuts = []
+            for k in range(4):
+                a, b = v[k], v[(k + 1) % 4]
+                if (a > 0) != (b > 0):
+                    u = a / (a - b)
+                    (x0, y0), (x1, y1) = corners[k], corners[(k + 1) % 4]
+                    cuts.append((round(x0 + (x1 - x0) * u, 4), round(y0 + (y1 - y0) * u, 4)))
+            for k in range(0, len(cuts) - 1, 2):
+                segs.append((cuts[k], cuts[k + 1]))
+    return segs
+
+
+def kerbs(field: np.ndarray, blocks: list) -> list:
+    """The road's edge, joined into lines, broken where it enters a building or leaves the area."""
+    ends: dict = {}
+    for a, b in contour(field):
+        ends.setdefault(a, []).append(b)
+        ends.setdefault(b, []).append(a)
+    seen: set = set()
+    out = []
+    for start in ends:
+        if start in seen:
+            continue
+        line, at = [start], start
+        seen.add(start)
+        while True:
+            nxt = [p for p in ends[at] if p not in seen]
+            if not nxt:
+                break
+            at = nxt[0]
+            seen.add(at)
+            line.append(at)
+        run: list = []
+        for gi, gj in line[::2]:
+            p = np.array([(gi + 0.5) * GRID_M - GRID_HALF, (gj + 0.5) * GRID_M - GRID_HALF])
+            ok = np.linalg.norm(p) < 112 and not any(
+                inside(p, bl) for bl in blocks if np.linalg.norm(bl.mean(0) - p) < 60)
+            if ok:
+                run.append([round(float(p[0]), 2), round(float(p[1]), 2)])
+                continue
             if len(run) > 3:
                 out.append(run)
+            run = []
+        if len(run) > 3:
+            out.append(run)
     return out
 
 
@@ -258,8 +323,8 @@ def main() -> None:
     centre = ends.mean(0)
     order = np.argsort(np.arctan2(ends[:, 1] - centre[1], ends[:, 0] - centre[0]))
     junction = ends[order]
-    streets = [e for e in els if 'highway' in e.get('tags', {})]
-    kerb = kerbs(streets, junction, [b['pts'] for b in blds] + [mpts])
+    rds = roads(els)
+    kerb = kerbs(road_field(rds, junction), [b['pts'] for b in blds] + [mpts])
     # the cars' ways: straight through the middle, west-east (Dogenzaka to the old Oyama road) and north-south
     # (Jingu-dori), kept to the left as Japan drives
     lanes = [{'a': [-90.0, 5.0], 'b': [90.0, -5.0]}, {'a': [19.0, 90.0], 'b': [-3.0, -90.0]}]
@@ -286,6 +351,8 @@ def main() -> None:
         'crosswalks': r(walks),
         'corners': r(corners),
         'buildings': r(blds),
+        'roads': r(rds),
+        'junction': r(junction),
         'kerbs': kerb,
         'lanes': lanes,
         'camera': r(np.array(eye)),
