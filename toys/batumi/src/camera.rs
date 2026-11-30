@@ -329,7 +329,16 @@ impl Camera {
 
     /// Photographs the board, the shadows and the cels (`clouds` from the airbrushed sheet first, then
     /// `birds` from the drawings) into the exposure.
-    pub fn expose(&self, gpu: &Gpu, shadows: &[[f32; 5]], clouds: &[Cel], birds: &[Cel]) {
+    /// Photographs the board, then the birds `behind` the clouds (up in their bases), the clouds, and the
+    /// other birds.
+    pub fn expose(
+        &self,
+        gpu: &Gpu,
+        shadows: &[[f32; 5]],
+        behind: &[Cel],
+        clouds: &[Cel],
+        birds: &[Cel],
+    ) {
         let Some(board) = &self.board else { return };
         let mut u = self.uniform(0.0, 0.0, [0.0; 4]);
         for (k, s) in shadows.iter().take(8).enumerate() {
@@ -338,16 +347,19 @@ impl Camera {
         }
         gpu.queue
             .write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
-        let nc = clouds.len().min(MAX_CELS);
-        let nb = birds.len().min(MAX_CELS - nc);
-        gpu.queue
-            .write_buffer(&self.cels, 0, bytemuck::cast_slice(&clouds[..nc]));
-        if nb > 0 {
-            gpu.queue.write_buffer(
-                &self.cels,
-                (nc * std::mem::size_of::<Cel>()) as u64,
-                bytemuck::cast_slice(&birds[..nb]),
-            );
+        let nh = behind.len().min(MAX_CELS);
+        let nc = clouds.len().min(MAX_CELS - nh);
+        let nb = birds.len().min(MAX_CELS - nh - nc);
+        let size = std::mem::size_of::<Cel>() as u64;
+        for (at, cels) in [
+            (0, &behind[..nh]),
+            (nh, &clouds[..nc]),
+            (nh + nc, &birds[..nb]),
+        ] {
+            if !cels.is_empty() {
+                gpu.queue
+                    .write_buffer(&self.cels, at as u64 * size, bytemuck::cast_slice(cels));
+            }
         }
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
@@ -369,13 +381,18 @@ impl Camera {
             pass.draw(0..3, 0..1);
             pass.set_pipeline(&self.cel_pipe);
             pass.set_vertex_buffer(0, self.cels.slice(..));
+            let (nh, nc, nb) = (nh as u32, nc as u32, nb as u32);
+            if nh > 0 {
+                pass.set_bind_group(0, &self.drawings, &[]);
+                pass.draw(0..6, 0..nh);
+            }
             if nc > 0 {
                 pass.set_bind_group(0, &self.airbrushed, &[]);
-                pass.draw(0..6, 0..nc as u32);
+                pass.draw(0..6, nh..nh + nc);
             }
             if nb > 0 {
                 pass.set_bind_group(0, &self.drawings, &[]);
-                pass.draw(0..6, nc as u32..(nc + nb) as u32);
+                pass.draw(0..6, nh + nc..nh + nc + nb);
             }
         }
         gpu.queue.submit([enc.finish()]);

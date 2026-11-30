@@ -111,12 +111,29 @@ struct Singer {
     chest_to: f32,
     res: [Res; 3],
     lp: f32,
+    /// a singer's own vibrato (its rate, Hz, and where it is) and the slow wander of a held note
+    vib: f32,
+    vib_ph: f32,
+    drift: f32,
+    held: f32,
 }
 
 impl Singer {
-    fn sing(&mut self, rate: f32, wob: f32) -> f32 {
+    fn sing(&mut self, rate: f32, wob: f32, noise: f32) -> f32 {
         let k = 1.0 / rate;
+        let before = self.f;
         self.f += (self.to - self.f) * (k * self.slide).min(1.0);
+        // a voice settles on a note, then the vibrato comes in; it wanders a few cents, never still
+        let moving = ((self.f - before).abs() / (self.f * k)).min(1.0);
+        self.held = if moving > 0.05 {
+            0.0
+        } else {
+            (self.held + k).min(2.0)
+        };
+        self.vib_ph = (self.vib_ph + self.vib.max(4.5) * k).fract();
+        self.drift += (noise * 0.004 - self.drift) * (k * 3.0).min(1.0);
+        let vib = 0.011 * (self.held / 0.6).min(1.0) * (std::f32::consts::TAU * self.vib_ph).sin();
+        let wob = wob * (1.0 + vib + self.drift);
         self.amp += (self.amp_to - self.amp) * (k * 9.0).min(1.0);
         self.chest += (self.chest_to - self.chest) * (k * 60.0).min(1.0);
         for i in 0..3 {
@@ -134,7 +151,10 @@ impl Singer {
             0.0
         };
         let sine = (std::f32::consts::TAU * self.ph).sin() * 0.5 + 0.5;
-        let src = pulse * self.chest + sine * (1.0 - self.chest);
+        // breath in the voice, more in falsetto
+        let src = pulse * self.chest
+            + sine * (1.0 - self.chest)
+            + noise * (0.04 + 0.08 * (1.0 - self.chest));
         // differentiate (the lips' radiation), then the formants
         let d = src - self.lp;
         self.lp = src;
@@ -191,6 +211,7 @@ impl Track {
             v.f = cents(SCALE[[0, 4, 7][i]]);
             v.to = v.f;
             v.slide = 3.0;
+            v.vib = [5.1, 5.6, 6.0][i];
             v.chest = 1.0;
             v.chest_to = 1.0;
             v.vowel = VOWELS[if i == 0 { 3 } else { 0 }];
@@ -393,7 +414,7 @@ impl Track {
         s.slide = 35.0;
         s.chest_to = if falsetto { 0.0 } else { 1.0 };
         s.vowel(v);
-        s.amp_to = s.amp_to.max(0.6);
+        s.amp_to = s.amp_to.max(0.85);
     }
 }
 
@@ -415,10 +436,12 @@ impl Synth for Track {
             let wob =
                 1.0 + 0.0025 * (self.t as f32 * 6.3).sin() + 0.001 * (self.t as f32 * 0.7).sin();
             let mut v = 0.0;
-            for s in self.voices.iter_mut() {
-                v += s.sing(rate_f, wob);
+            for i in 0..3 {
+                let n = self.noise();
+                v += self.voices[i].sing(rate_f, wob, n);
             }
-            v += self.hum.sing(rate_f, wob);
+            let n = self.noise();
+            v += self.hum.sing(rate_f, wob, n);
             // warm air and wind: breath through the formants of a whisper, and the sea far below
             let n = self.noise();
             self.lp[0] += 0.02 * (n - self.lp[0]);

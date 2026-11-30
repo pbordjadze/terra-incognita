@@ -417,10 +417,13 @@ pub fn cels() -> Sheet {
                 let mut rim = 0.0f32;
                 let mut under = false;
                 for (j, p) in puffs.iter().enumerate() {
+                    let d = ((px - p[0]).powi(2) + (py - p[1]).powi(2)).sqrt();
+                    if d > p[2] * 1.06 + 1.0 {
+                        continue;
+                    }
                     // cut by hand: each round a little out of true
                     let th = (py - p[1]).atan2(px - p[0]);
                     let r = p[2] * (1.0 + 0.05 * (3.0 * th + j as f32 * 1.7).sin());
-                    let d = ((px - p[0]).powi(2) + (py - p[1]).powi(2)).sqrt();
                     let c = (r - d + 0.5).clamp(0.0, 1.0);
                     if c > 0.0 {
                         under = cover > 0.5;

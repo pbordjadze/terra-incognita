@@ -37,6 +37,8 @@ pub struct Bird {
     pub turn: f64,
     /// the thermal it last left (it goes on to the next)
     pub done: Option<u32>,
+    /// how hard it is turning on a glide (-1..1, as `turn`): it banks
+    pub bank: f64,
 }
 
 /// Which way is south from here: left and a little away, down the coast toward Batumi.
@@ -119,14 +121,20 @@ impl Flock {
             beat,
             turn: 1.0,
             done: None,
+            bank: 0.0,
         });
         self.birds.len() - 1
     }
 
-    /// Puts bird `i` in thermal `t`, already circling at `theta`, at height `y`.
-    pub fn seat(&mut self, i: usize, sky: &Sky, t: u32, theta: f64, y: f64) {
+    /// Puts bird `i` in thermal `t`, already circling at `theta`, at height `y` (and on a circle of radius
+    /// `r`, if given).
+    pub fn seat(&mut self, i: usize, sky: &Sky, t: u32, theta: f64, y: f64, r: Option<f64>) {
         let leave_u = self.rnd();
         if let (Some(b), Some(th)) = (self.birds.get_mut(i), sky.thermal(t)) {
+            if let Some(r) = r {
+                b.r = r;
+                b.r_pref = r;
+            }
             b.state = State::Circle;
             b.th = Some(t);
             b.theta = theta;
@@ -189,10 +197,14 @@ impl Flock {
         let a = (-1.0 + 2.0 * at) * view.half_a();
         let p = [a * z, EYE + z * (0.15 + 0.45 * self.rnd()), z];
         let kind = if self.rnd() < 0.55 { 0 } else { 2 };
-        self.add(p, kind, State::Glide);
+        // it comes in off its line and swings round onto it, banking through the turn
+        let off = if self.rnd() < 0.5 { 1.1 } else { -0.9 };
+        let i = self.add(p, kind, State::Glide);
+        self.birds[i].heading = south() + off;
         if self.rnd() < 0.5 {
             let q = [p[0] + 25.0, p[1] + 8.0, p[2] + 30.0];
-            self.add(q, kind, State::Glide);
+            let j = self.add(q, kind, State::Glide);
+            self.birds[j].heading = south() + off * 0.8;
         }
     }
 
@@ -232,7 +244,13 @@ impl Flock {
     }
 
     /// The cels to photograph: every bird's drawing at its place, the far ones first.
-    pub fn cels(&self, view: &View, ppp: f64, out: &mut Vec<crate::camera::Cel>) {
+    pub fn cels(
+        &self,
+        view: &View,
+        ppp: f64,
+        behind: &mut Vec<crate::camera::Cel>,
+        out: &mut Vec<crate::camera::Cel>,
+    ) {
         let mut order: Vec<(f64, usize)> = self
             .birds
             .iter()
@@ -254,6 +272,8 @@ impl Flock {
             }
             let pose = match b.state {
                 State::Circle => SOAR,
+                // a glide that turns hard enough banks like the circling
+                State::Glide if b.bank.abs() > 0.3 => SOAR,
                 State::Glide => GLIDE,
                 // on twos, the wingbeat in two drawings, up and down
                 State::Flap => FLAP + usize::from(b.flap.rem_euclid(std::f64::consts::TAU) > 3.1),
@@ -262,6 +282,7 @@ impl Flock {
             let rel = b.heading - look_dir;
             let turn = match (b.state, b.th) {
                 (State::Circle, Some(_)) => b.turn,
+                (State::Glide, _) if b.bank.abs() > 0.3 => b.bank.signum(),
                 _ => -1.0,
             };
             let (cell, mirror) = drawings::index(b.kind, pose, rel, turn > 0.0);
@@ -271,7 +292,13 @@ impl Flock {
             let ch = drawings::CELL as f32 / ah as f32;
             let (u0, u1) = if mirror { (cx + cw, cx) } else { (cx, cx + cw) };
             let haze = ((b.p[2] - 900.0) / 7000.0).clamp(0.0, 0.55) as f32;
-            out.push(crate::camera::Cel {
+            // up in a cloud's base, a bird goes behind the cloud's cel
+            let to = if b.p[1] > crate::sky::CLOUD_BASE - 110.0 {
+                &mut *behind
+            } else {
+                &mut *out
+            };
+            to.push(crate::camera::Cel {
                 at: [x as f32, y as f32],
                 half: [half as f32, half as f32],
                 uv0: [u0, cy],
@@ -313,9 +340,7 @@ fn circle(b: &mut Bird, sky: &Sky, dt: f64) -> bool {
     };
     let lift = t.lift(b.p[1]);
     b.r += (b.r_pref - b.r) * (dt * 0.05).min(1.0);
-    // the kettle a funnel: the higher in it, the wider the circles
-    let h = ((b.p[1] - t.ground) / (t.top - t.ground).max(1.0)).clamp(0.0, 1.0);
-    let r = b.r * (0.75 + 0.5 * h);
+    let r = b.r;
     b.theta += t.turn * CIRCLE_V / r * dt;
     b.turn = t.turn;
     let c = t.core(b.p[1]);
@@ -398,7 +423,10 @@ fn travel(b: &mut Bird, sky: &Sky, crowd: &[(u32, usize)], follow: bool, dt: f64
     while turn < -std::f64::consts::PI {
         turn += std::f64::consts::TAU;
     }
-    b.heading += turn.clamp(-0.5 * dt, 0.5 * dt);
+    let step = turn.clamp(-0.5 * dt, 0.5 * dt);
+    b.heading += step;
+    // heading round to the left seen from above is turning counter-clockwise: `turn` -1
+    b.bank += (-step / (0.5 * dt).max(1e-6) - b.bank) * (dt * 0.5).min(1.0);
     // a harrier flaps and glides in turn, low; anyone too low with nothing in reach flaps
     b.beat += dt;
     let low = b.p[1] < 170.0 && b.th.is_none();

@@ -73,6 +73,8 @@ pub struct Batumi {
     exposed: i64,
     dragged: f64,
     cels: Vec<Cel>,
+    /// birds up in a cloud's base, photographed before the clouds
+    behind: Vec<Cel>,
     clouds: Vec<Cel>,
     shadows: Vec<[f32; 5]>,
     still: bool,
@@ -279,6 +281,7 @@ impl Toy for Batumi {
             exposed: -1,
             dragged: 0.0,
             cels: Vec::with_capacity(camera::MAX_CELS),
+            behind: Vec::new(),
             clouds: Vec::new(),
             shadows: Vec::new(),
             still: ctx.reduce_motion,
@@ -325,7 +328,7 @@ impl Toy for Batumi {
                 }
             }
             Stage::Board => {
-                let done = self.board.as_mut().is_none_or(|b| b.slice(32));
+                let done = self.board.as_mut().is_none_or(|b| b.slice(20));
                 if done {
                     self.finish_board(ctx);
                     self.stage = Stage::Ahead(0);
@@ -417,8 +420,16 @@ impl Toy for Batumi {
                 &mut self.clouds,
                 &mut self.shadows,
             );
-            self.flock.cels(&self.view, self.ppp, &mut self.cels);
-            cam.expose(&ctx.gpu, &self.shadows, &self.clouds, &self.cels);
+            self.behind.clear();
+            self.flock
+                .cels(&self.view, self.ppp, &mut self.behind, &mut self.cels);
+            cam.expose(
+                &ctx.gpu,
+                &self.shadows,
+                &self.behind,
+                &self.clouds,
+                &self.cels,
+            );
         }
         let frame = (self.t * 24.0).floor().max(0.0) as u64;
         cam.project(&ctx.gpu, target, self.t, frame, self.still);

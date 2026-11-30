@@ -10,7 +10,7 @@ use crate::view::{land_at, View, EYE};
 /// The north wind (m/s): toward -x.
 pub const WIND: f64 = 2.5;
 /// Where cumulus forms: the condensation level (m).
-pub const CLOUD_BASE: f64 = 1050.0;
+pub const CLOUD_BASE: f64 = 950.0;
 
 #[derive(Clone, Debug)]
 pub struct Thermal {

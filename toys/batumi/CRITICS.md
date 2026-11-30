@@ -41,3 +41,22 @@ droplets a third as dark, three times as many (the board's speckle was most of t
 grain is halved. Birds are seated in a helix and circle in a narrower band, so turning rings show; the kettle's
 top is held under the cloud base. The warmed spot is nearer, well inside the plain; its warm air fainter. The
 rules say south is to the left. Shadows stay: they fall from the caps above. · Conductor: continue.
+
+## Round 3 · 2026-11-30 · build 657b81e5 · critic: fresh agent run by the coordinator
+First: a calm, good stage; then a tall loose plume of grey specks under the cloud; the one big bird; the grain;
+a thinner second column. | Weakest: the kettle still doesn't read as one: a scattered vertical smear of
+same-size stamps, no rings, no gyre, no depth, its foot on the sea where thermals don't form. | Change: a
+readable spiral over land: turning rings, birds banking through the turn, near ones large and far ones specks,
+its foot on the plain. | Also: silhouettes now real raptors (fixed), but the near bird slides flat; birds drawn
+over the cumulus and the full-height scratch came back; the song measured as tuned tones with a yodel on a
+timer. | Couldn't judge: touch, frame rate, sheets, the song by ear; both gestures read. | Ship: no.
+No-context reader: Batumi's raptors in kettles gliding left (south); holding raises heat and a new column;
+confusing: kettles seem to hang over the sea; couldn't see what the cloud drag changed; a stray scratch.
+Maker's answer: taken. Conductor: the three-round cap lifted by up to two rounds, on the kettle alone, because
+this is the batch's Georgian toy and its core, the kettle, still did not read. The big kettle now stands a
+kilometre off with its foot on the plain (the cloud base lowered to 950 m to keep its cap in view), so its
+birds are bigger and its near side larger than its far; it opens seated in rings of a dozen birds that climb
+and turn together. A glide that turns banks (the circling drawings), and a close bird swings onto its line,
+banking. Birds up in a cloud's base are photographed behind the cloud. The scratch comes in one run in eight,
+not one in two. Each voice has breath, its own vibrato once a note is held, and a slow wander; krimanchuli
+figures answer birds peeling off, after a rest of half a second to three. · Conductor: round 4.

@@ -58,20 +58,21 @@ honey buzzards:
   best-gliding air speed … was 10.02 m s–1". The toy glides at 13.6 m/s and circles at 9.5 m/s.
 
 **Invented, or a modeller's choice:**
-- the sink rates (1.15 m/s gliding and 0.85 m/s circling), the circle radii (50–110 m, a little wider toward the kettle's top), the birds seated in a helix as the
-  scene opens, how fast a thermal
+- the sink rates (1.15 m/s gliding and 0.85 m/s circling), the circle radii (60–140 m), the opening kettle seated in rings of a dozen or so birds that climb and turn
+  together (a drawing's order, as a kettle seen whole would look), how fast a thermal
   strengthens and weakens, and the 2.5 m/s north wind;
 - how far a bird sees: a kettle from 6 km, bare warm air from 800 m. The toy's own rule is that a bird sees
   ground a finger is warming from 6 km off, because that is how a finger joins in. Real raptors use other
   birds to find lift, but the toy's distances are not measured ones;
 - a bird that leaves a thermal goes on to the next one and never back to the same one;
-- the cumulus that grows on a strong thermal at 1,050 m (the kettle's top held just under it) (the cloud base is lowered from a likelier 1,300 m or
-  so, to keep it in the picture), moving with its thermal, and the cloud shadow that kills the thermal under
+- the cumulus that grows on a strong thermal at 950 m (the kettle's top held just under it) (the cloud base is lowered from a likelier 1,300 m or
+  so, to keep it in the picture over a kettle a kilometre off), moving with its thermal, and the cloud shadow that kills the thermal under
   it. Both are textbook meteorology, but neither is measured here. The shadow falls nearly under its cloud, as
   if the sun were higher than a September afternoon has it, so that a cloud laid over a kettle shades it;
 - the scene runs 8 times faster than the sky does (`view.rs` SPEED), and the birds are drawn 18 times their
   true size (EXAG), because at true size a honey buzzard over the plain would be a pixel or two. Now and
-  then a bird or two glides past close to the hill, as they do over the count's stations;
+  then a bird or two glides past close to the hill, as they do over the count's stations, swinging onto its
+  line and banking through the turn;
 - the land is laid out by eye in the picture's own angles (`view.rs`) after the Station 1 view described
   above: sea on the right, the ridges and Batumi on the left. It is not built from a terrain model.
 
@@ -167,7 +168,8 @@ couple of seconds between, not one for every bird):
 falsetto "i" on a note a fifth above the chord's top, then a break to the chest on "a" a fifth down, and
 sometimes on down a minor third ("u") and back. A thermal dying under a cloud lets the voices slide down and
 fall silent. A finger warming the ground is a hum that rises with the warmth, with breath over it. Wind and
-the sea are filtered noise far below. A real ensemble's singing is not sampled. The chord progression and the
+the sea are filtered noise far below. Each voice has breath in it, a vibrato of its own (about 5 to 6 a second) that comes in once a note is
+held, and a slow wander of a few cents. A real ensemble's singing is not sampled. The chord progression and the
 figure's timing are invented within the rules quoted above.
 
 **The optical track.** The film's sound credits (above) show it had one. Which Soviet system Tbilisi used in

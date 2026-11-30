@@ -11,10 +11,10 @@ use crate::view::{View, EYE};
 /// peeling off the big one's top toward Batumi, harriers low over the fields, a cumulus on the big one.
 pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
     let ha = view.half_a();
-    let z1 = 1800.0;
-    let a1 = -0.18 * ha;
-    let t1 = sky.add_thermal(a1 * z1 + 60.0, z1, 10.0, 2.7);
-    let z2 = 2500.0;
+    let z1 = 1050.0;
+    let a1 = -0.12 * ha;
+    let t1 = sky.add_thermal(a1 * z1 + 60.0, z1, 10.0, 2.3);
+    let z2 = 2300.0;
     let t2 = sky.add_thermal(0.7 * ha * z2, z2, 10.0, 1.9);
     for t in sky.thermals.iter_mut() {
         t.w = t.want;
@@ -26,7 +26,7 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
     }
     if let Some(t) = sky.thermals.iter().find(|t| t.id == t1).cloned() {
         let c = t.core(crate::sky::CLOUD_BASE);
-        let cid = sky.add_cloud(c[0], t.z + 150.0, 520.0, 0.75);
+        let cid = sky.add_cloud(c[0], t.z + 150.0, 420.0, 0.75);
         if let Some(cl) = sky.clouds.last_mut() {
             cl.want = 1.0;
         }
@@ -35,18 +35,29 @@ pub fn open(sky: &mut Sky, flock: &mut Flock, view: &View) {
         }
     }
     sky.add_cloud(-0.6 * ha * 3800.0, 3800.0, 600.0, 0.95);
-    for (t, n) in [(t1, 115), (t2, 30)] {
+    for (t, n) in [(t1, 120), (t2, 30)] {
         let Some(th) = sky.thermal(t).cloned() else {
             continue;
         };
+        // a kettle in rings: a dozen or so birds to a ring, all round it at one height, turning together,
+        // the rings stacked up the thermal and a little wider toward the top
+        let rings = (n / 13).max(2);
         for k in 0..n {
             let kind = pick(k);
             let i = flock.add([th.x, 300.0, th.z], kind, State::Glide);
-            let u = (k as f64 + 0.5) / n as f64;
-            let y = th.ground + 140.0 + (th.top - th.ground - 180.0) * u;
-            // seated in a helix: those at one height round the same side, so the turning rings show
-            let theta = y * 0.011 + 0.9 * ((k * 7 % 11) as f64 / 11.0);
-            flock.seat(i, sky, t, theta, y);
+            let l = k % rings;
+            let j = k / rings;
+            let per = n.div_ceil(rings);
+            let u = (l as f64 + 0.5) / rings as f64;
+            let y = th.ground
+                + 50.0
+                + (th.top - th.ground - 90.0) * u
+                + 12.0 * ((k * 5 % 7) as f64 - 3.0);
+            let r = (if t == t1 { 95.0 } else { 70.0 }) * (0.8 + 0.5 * u);
+            let theta = std::f64::consts::TAU * j as f64 / per as f64
+                + 0.9 * l as f64
+                + 0.12 * ((k * 3 % 5) as f64 - 2.0);
+            flock.seat(i, sky, t, theta, y, Some(r));
         }
     }
     // the stream from the big kettle's top, gliding off south toward Batumi

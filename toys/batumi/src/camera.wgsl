@@ -158,8 +158,8 @@ fn to_target(v: f32) -> f32 {
     }
   }
   // a scratch down the print for a few seconds at a time, wandering slowly
-  let run = floor(f / 70.0);
-  if (hash3(vec3<f32>(run, 2.0, 2.0)) < 0.45 && u.print.w < 0.5) {
+  let run = floor(f / 50.0);
+  if (hash3(vec3<f32>(run, 2.0, 2.0)) < 0.12 && u.print.w < 0.5) {
     let x = (0.15 + 0.7 * hash3(vec3<f32>(run, 3.0, 3.0))) * u.size.x + 6.0 * sin(f * 0.05);
     let w = u.size.x / 1179.0 * 1.4;
     let line = 1.0 - smoothstep(w * 0.4, w, abs(px.x - x));
