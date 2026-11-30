@@ -1,0 +1,26 @@
+[package]
+name = "mayflies"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Tisza Blooming (a working title): the Tisza mayflies hatching, mating and dying over the river in one June evening"
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "mayflies-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

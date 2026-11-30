@@ -1,0 +1,26 @@
+[package]
+name = "rollcloud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Morning Glory (a working title): the Morning Glory roll cloud at dawn over Burketown; fly a glider on its lift"
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "rollcloud-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
