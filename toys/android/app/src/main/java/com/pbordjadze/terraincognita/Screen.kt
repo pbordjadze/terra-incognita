@@ -1,6 +1,6 @@
 // The chrome around the toy in Material 3 (toy-kit's chrome.rs says what; this says how on Android): a tonal back
 // button and the system's back for the way back, a tonal info button for the mark with an amber badge while a rule
-// is off, the demo's line on a small inverse surface, the toy's own words where it places them, its quiet title
+// is off, the demo's line on a small translucent surface, the toy's own words where it places them, its quiet title
 // line, TalkBack's buttons over the toy's lights, and the sheet as a standard bottom sheet (Sheet.kt) that leaves
 // the toy live above it.
 package com.pbordjadze.terraincognita
@@ -103,6 +103,8 @@ fun Screen(view: TerraView, chrome: Chrome?, reader: Boolean) {
             if (s != null) SheetContent(s, chrome.about, view) else Spacer(Modifier.height(1.dp))
         },
         sheetSwipeEnabled = true,
+        // translucent, as the iPhone's glass sheet is: the toy dimly behind it
+        sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
         containerColor = Color.Black,
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -166,7 +168,7 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.88f)) {
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)) {
                 Text(
                     c.caption ?: "",
                     Modifier.padding(horizontal = 16.dp, vertical = 10.dp),

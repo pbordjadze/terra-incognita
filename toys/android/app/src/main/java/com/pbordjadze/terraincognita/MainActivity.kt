@@ -11,19 +11,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.view.WindowCompat
 
 class MainActivity : ComponentActivity() {
     private var chrome by mutableStateOf<Chrome?>(null)
@@ -40,11 +35,6 @@ class MainActivity : ComponentActivity() {
         getSystemService(AccessibilityManager::class.java)?.addTouchExplorationStateChangeListener(readerListener)
         setContent {
             TerraTheme {
-                // the bars' icons as dark as the picture under them is light (the Earth's paper), else light
-                val lightTop = chrome?.lightTop == true
-                LaunchedEffect(lightTop) {
-                    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = lightTop
-                }
                 Screen(view, chrome, reader)
             }
         }
@@ -74,15 +64,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Material 3, in the wallpaper's colours where the phone has them, light or dark as the system is. */
+/** Material 3, in the wallpaper's colours where the phone has them, always dark: Terra is night (the Earth on its
+ *  night page, the toys mostly dark), whatever the system's appearance; the toys still hear that (TerraView). */
 @Composable
 fun TerraTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
     val context = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
+    val scheme = if (Build.VERSION.SDK_INT >= 31) dynamicDarkColorScheme(context) else darkColorScheme()
     MaterialTheme(colorScheme = scheme, content = content)
 }

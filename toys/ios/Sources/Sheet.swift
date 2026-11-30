@@ -3,7 +3,8 @@
 // full height when the words need it. The rules page (the lines, the note, the switches, the style's credit,
 // "Show me" and "Where this comes from") is its root; the origins page is pushed onto it, and the navigation's
 // own back returns. Every change is the kit's: the sheet sends what the reader did (`tell`) and shows what
-// the chrome says next; a swipe down or Close is "close".
+// the chrome says next; a swipe down or Close is "close". Always dark, as Terra is night; on iOS 26 the page is
+// clear, so the sheet is the system's Liquid Glass with the toy softly behind it.
 import UIKit
 
 final class ToySheet: UINavigationController, UIAdaptivePresentationControllerDelegate, UINavigationControllerDelegate {
@@ -14,6 +15,7 @@ final class ToySheet: UINavigationController, UIAdaptivePresentationControllerDe
         self.toy = toy
         super.init(nibName: nil, bundle: nil)
         delegate = self
+        overrideUserInterfaceStyle = .dark
         navigationBar.prefersLargeTitles = false
         presentationController?.delegate = self
         if let s = sheetPresentationController {
@@ -26,7 +28,8 @@ final class ToySheet: UINavigationController, UIAdaptivePresentationControllerDe
             s.prefersScrollingExpandsWhenScrolledToEdge = false
             s.prefersEdgeAttachedInCompactHeight = true
             s.widthFollowsPreferredContentSizeWhenEdgeAttached = true
-            s.preferredCornerRadius = 24
+            // (iOS 26's glass sheet takes the screen's own corners)
+            if #unavailable(iOS 26.0) { s.preferredCornerRadius = 24 }
         }
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -114,7 +117,11 @@ final class SheetPage: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        if #available(iOS 26.0, *) {
+            view.backgroundColor = .clear
+        } else {
+            view.backgroundColor = .systemBackground
+        }
         stack.axis = .vertical
         stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false

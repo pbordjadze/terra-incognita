@@ -42,9 +42,6 @@ pub struct Chrome {
     pub music: bool,
     /// The senses the toy reads now (`Toy::senses`): the frame keeps the rest off, for the battery.
     pub senses: Senses,
-    /// The picture under the top of the screen is light (`Toy::light_top`): the system's bar, where a frame shows
-    /// it, takes dark icons.
-    pub light_top: bool,
 }
 
 /// What is on screen, in words (`Toy::about`).
@@ -281,7 +278,6 @@ impl<T: Toy> Host<T> {
             back: self.toy.back(&self.ctx),
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
-            light_top: self.toy.light_top(&self.ctx),
         }
     }
 

@@ -373,11 +373,6 @@ pub trait Toy: 'static {
     fn plays_music(&self) -> bool {
         false
     }
-    /// Whether the picture under the top of the screen is light (paper, snow, frost), so a frame that shows the
-    /// system's bar there (Android's status bar) gives it dark icons. False (the default): light icons, for a dark toy.
-    fn light_top(&self, _ctx: &Ctx) -> bool {
-        false
-    }
     /// One quiet line the shell sets at the top in the system's text (VoiceOver reads it): Screw's
     /// song's name. None (the default): nothing.
     fn title(&self) -> Option<String> {

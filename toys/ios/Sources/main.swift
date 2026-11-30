@@ -31,8 +31,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// Whether the device's motion runs with the compass (the magnetometer) on.
     var motionCompass = false
     /// The info mark's one line, in the system's text (it follows the reader's text size; VoiceOver
-    /// reads it), shown while the kit plays the mark's demo (toy-kit's info.rs), on a small dark glass
-    /// so it reads over a bright scene (frost, snow, paper) as over night.
+    /// reads it), shown while the kit plays the mark's demo (toy-kit's info.rs), on Liquid Glass (iOS 26; a dark
+    /// blur before it), in the dark appearance so it reads over a bright scene (frost, snow) as over night.
     let caption = UILabel()
     let captionGlass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
     var captionText: String?
@@ -73,10 +73,15 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         caption.numberOfLines = 2
         caption.textAlignment = .center
         caption.textColor = UIColor(white: 1.0, alpha: 0.95)
-        captionGlass.layer.cornerRadius = 14
+        captionGlass.layer.cornerRadius = 18
         captionGlass.layer.cornerCurve = .continuous
         captionGlass.clipsToBounds = true
-        captionGlass.contentView.backgroundColor = UIColor(white: 0.06, alpha: 0.62)
+        captionGlass.overrideUserInterfaceStyle = .dark
+        if #available(iOS 26.0, *) {
+            captionGlass.effect = UIGlassEffect(style: .regular)
+        } else {
+            captionGlass.contentView.backgroundColor = UIColor(white: 0.06, alpha: 0.62)
+        }
         captionGlass.contentView.addSubview(caption)
         captionGlass.alpha = 0
         captionGlass.isUserInteractionEnabled = false

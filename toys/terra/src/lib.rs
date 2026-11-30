@@ -367,6 +367,8 @@ impl Toy for Terra {
         // `with_rivers` brings them back)
         // over the Atlantic's west: the Americas' lights and Europe's in view, the Pacific's coming round
         globe.camera = Camera::new(-66.0, 20.0, opening_zoom(ctx.points()));
+        // the Earth by day on the night's page, as from space (Nov 30: the paper was the generic look)
+        globe.page = 1.0;
         // (an opening under the whole-screen Earth stays there: the hand's coast would ease it up to 1)
         globe.hand.rest_zoom = globe.camera.zoom.min(1.0);
         globe.set_home();
@@ -620,7 +622,8 @@ impl Toy for Terra {
                 s.words[3] - s.words[1],
             ],
             alpha: (1.0 - ease(g / 0.25)) * ease((rise - 0.5) / 0.5),
-            dark: true,
+            // (white on the card's dark glass)
+            dark: false,
             lines: vec![d.name.into(), d.place.into(), d.line.into()],
         })
     }
@@ -704,11 +707,6 @@ impl Toy for Terra {
         self.inside()
             .then(|| self.room.as_ref().and_then(|r| r.style()))
             .flatten()
-    }
-
-    fn light_top(&self, _ctx: &Ctx) -> bool {
-        // the Earth's paper (and a card over it); a toy is dark under the top more often than not
-        !matches!(self.state, State::Inside)
     }
 
     fn title(&self) -> Option<String> {
