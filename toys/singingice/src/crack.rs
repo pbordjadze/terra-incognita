@@ -10,7 +10,7 @@ use crate::sound::{Hit, Kind};
 
 /// A crack runs in jumps, stick and slip: each jump is one knock, this far apart along it (m, least and
 /// most; drawn).
-const JUMP_M: [f32; 2] = [25.0, 90.0];
+const JUMP_M: [f32; 2] = [90.0, 280.0];
 
 struct Tip {
     pts: Vec<[f32; 2]>,
@@ -103,7 +103,7 @@ impl Crack {
                 tip.to_knock -= step;
                 if tip.to_knock <= 0.0 {
                     tip.to_knock += self.rng.range(JUMP_M[0], JUMP_M[1]);
-                    let amp = self.loud * self.rng.range(0.6, 1.2);
+                    let amp = self.loud * self.rng.range(0.3, 0.65);
                     hits.push(Hit::at([q[0], 0.0, q[1]], amp, Kind::Crack));
                 }
                 if tip.forks < 2 && tip.pts.len() > 8 && self.rng.f() < 0.006 {

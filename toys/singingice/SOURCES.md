@@ -128,3 +128,14 @@ Archive's text (https://archive.org/details/movement00mare):
 - The plate's characteristic curve, grain, halation, uneven development, dust, the print's tone, and the
   dark slide's sweep; the 200-exposure plate.
 - The drifting snow (pozemok)'s wisps and wind.
+
+## The museum card (for `museum()`, once the kit has it)
+
+- The look: E.-J. Marey, *[Bird in Flight]*, 1886, albumen silver print from glass negative, The
+  Metropolitan Museum of Art, 2005.100.820, public domain (record read from the Met's collection API:
+  https://www.metmuseum.org/art/collection/search/286544).
+- The real: R. Romeyn, *Replication Data for Microphone recording of flexural waves for estimation of lake
+  ice thickness*, DataverseNO, UiT The Arctic University of Norway, 2023 (https://doi.org/10.18710/C2ONEX):
+  "a collection of audio recordings from three frozen lakes", the flexural waves "excited by different
+  impulsive artificial sources (hammer strikes, jumping, ice skates) and natural sources (thermal
+  expansion/contraction cracks i.e. icequakes)".

@@ -321,7 +321,7 @@ impl Synth for Ice {
                 Some(p) => p.run(s),
                 None => s,
             };
-            let y = (y * 2.4 * self.gain).tanh() * 0.97;
+            let y = (y * 2.1 * self.gain).tanh() * 0.97;
             for c in frame.iter_mut() {
                 *c = y;
             }
