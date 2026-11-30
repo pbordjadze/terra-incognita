@@ -483,7 +483,7 @@ impl Toy for Hatchlings {
             Exhibit::place(
                 "Tortuguero National Park, Costa Rica",
                 "June to November, at night",
-                "Its black-sand beach is the green turtle's biggest nesting beach in the Atlantic.",
+                "Its black-sand beach holds the Atlantic's largest green turtle nesting population.",
             )
             .see(
                 "Join the Sea Turtle Conservancy's night patrols",
