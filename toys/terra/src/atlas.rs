@@ -314,7 +314,15 @@ pub(crate) fn within(d: Disc, o: [f64; 4], want: [f64; 2]) -> [f64; 2] {
     };
     let x = inside(want[0], o[0] + 20.0, o[2] - 20.0);
     let y = inside(want[1], o[1] + 20.0, o[3] - 20.0);
-    let reach = 0.72 * d.r;
+    // well inside the disc; where the open part lies wholly past that (a small phone at a large text size),
+    // as far as its nearest edge, up to where a light is still seen fairly (0.85 of the radius)
+    let nearest = [
+        d.cx.clamp(o[0] + 20.0, (o[2] - 20.0).max(o[0] + 20.0)),
+        d.cy.clamp(o[1] + 20.0, (o[3] - 20.0).max(o[1] + 20.0)),
+    ];
+    let reach = (nearest[0] - d.cx)
+        .hypot(nearest[1] - d.cy)
+        .clamp(0.72 * d.r, 0.85 * d.r);
     let (dx, dy) = (x - d.cx, y - d.cy);
     let k = (reach / dx.hypot(dy).max(1e-9)).min(1.0);
     [d.cx + dx * k, d.cy + dy * k]
@@ -369,6 +377,9 @@ mod tests {
             [932.0, 430.0],
             [896.0, 414.0],
             [390.0, 844.0],
+            [375.0, 667.0],
+            [1280.0, 720.0],
+            [400.0, 400.0],
         ] {
             for text in [1.0, 1.7] {
                 for zoom in [1.0, crate::opening_zoom(pts)] {
@@ -394,11 +405,13 @@ mod tests {
                         if d.at[1].abs() > 66.0 || pts == [400.0, 400.0] {
                             continue;
                         }
-                        assert!(
-                            p[0] > o[0] && p[0] < o[2] && p[1] > o[1] && p[1] < o[3],
-                            "{what}, open {o:?}"
-                        );
-                        assert!(!card::on_card(pts, text, p), "{what}");
+                        // in the open, or (where the open part lies past what the Earth can show fairly:
+                        // a small phone at the largest text, pinched out) just short of it, clear of the card
+                        let c = card::shape(pts, text).card;
+                        let (x, y) = (p[0], p[1]);
+                        let open = x > o[0] && x < o[2] && y > o[1] && y < o[3];
+                        let clear = (y > o[1] && y < c[1] - 20.0) || (x > o[0] && x < c[0] - 20.0);
+                        assert!(open || clear, "{what}, open {o:?}, card {c:?}");
                     }
                 }
             }
