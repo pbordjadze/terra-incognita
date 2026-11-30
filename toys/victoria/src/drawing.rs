@@ -44,6 +44,8 @@ pub struct Scene<'a> {
     pub ppp: f32,
     pub ripples: &'a [Ripple],
     pub sparkles: &'a [Sparkle],
+    /// The pads, so a ring on the water stops at a pad's rim.
+    pub pads: &'a [crate::scene::Pad],
 }
 
 impl Scene<'_> {

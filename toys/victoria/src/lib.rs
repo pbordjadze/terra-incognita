@@ -119,7 +119,7 @@ impl Victoria {
                 x: w[0],
                 z: w[1],
                 age: 0.0,
-                size: 0.25,
+                size: 0.16,
             });
             self.drops += 1;
             self.sound.cue(sound::Cue::Drop(
@@ -302,6 +302,7 @@ impl Toy for Victoria {
                 ppp: ctx.ppp as f32,
                 ripples: &self.ripples,
                 sparkles: &self.sparkles,
+                pads: &self.pads,
             }
             .draw(&mut self.sheet);
             self.cels.upload(&ctx.gpu, &self.sheet.v);
