@@ -229,7 +229,16 @@ impl Scene<'_> {
                 xf = xf.pin([0.0, 0.0], turn);
                 xf.o = [xf.o[0] + sway * 16.0, xf.o[1] - h];
             }
-            bins.put(bin, Inst::paper(&l.piece, &xf, self.ppp, l.green));
+            let mut green = l.green;
+            if l.grow < 1.0 {
+                // unfolding from the bud: small and a paler, yellower green
+                let g = l.grow * l.grow * (3.0 - 2.0 * l.grow);
+                xf = xf.scaled(0.2 + 0.8 * g);
+                for (c, young) in green.iter_mut().zip([0.62, 0.78, 0.36]) {
+                    *c += (young - *c) * (1.0 - g) * 0.7;
+                }
+            }
+            bins.put(bin, Inst::paper(&l.piece, &xf, self.ppp, green));
         }
     }
 

@@ -18,7 +18,11 @@ impl Colony {
         let ok: Vec<usize> = (0..leaves.leaves.len())
             .filter(|&k| {
                 let l = &leaves.leaves[k];
-                l.on_trail.is_none() && l.gone.is_none() && l.left > crate::leaf::SPENT && l.cutters < 6
+                l.on_trail.is_none()
+                    && l.gone.is_none()
+                    && l.left > crate::leaf::SPENT
+                    && l.grow >= 1.0
+                    && l.cutters < 6
             })
             .collect();
         if ok.is_empty() {

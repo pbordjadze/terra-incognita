@@ -56,7 +56,7 @@ impl World {
             [w * 0.17, (h - floor) * 0.24],
         );
         let mouth = [w * 0.20, floor];
-        let low = [[w * 0.90, floor], [w * 0.09, h * 0.565]];
+        let low = [[w * 1.03, floor], [w * 0.09, h * 0.565]];
         let high = [[w * 0.09, h * 0.565], [w * 0.80, h * 0.345]];
         let stem = [[w * 0.80, h * 0.345], [w * 0.86, h * 0.13]];
         let mut legs: Vec<(Ground, Vec<[f32; 2]>)> = Vec::new();

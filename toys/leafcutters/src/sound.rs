@@ -270,7 +270,7 @@ impl Ensemble {
             0.0,
             1.0,
             [f * 1.5, 1.2, 0.004, 0.6],
-            0.16 * vel * if accent { 1.4 } else { 0.85 },
+            0.13 * vel * if accent { 1.4 } else { 0.85 },
         );
         self.add(v.after((slot as f64 * BEAT - self.t).max(0.0) as f32));
     }
@@ -375,7 +375,7 @@ impl Ensemble {
                     0.0,
                     1.0,
                     [3000.0, 1.0, 0.008, 1.0],
-                    if dry { 0.3 } else { 0.25 },
+                    if dry { 0.15 } else { 0.13 },
                 ));
             }
         }
@@ -472,7 +472,7 @@ impl Synth for Ensemble {
             self.lp[0] += (self.hp - self.lp[0]) * a_lp;
             self.lp[1] += (self.lp[0] - self.lp[1]) * a_lp;
             // the track's gentle saturation
-            let y = (self.lp[1] * 3.0).tanh() * 0.8;
+            let y = (self.lp[1] * 2.6).tanh() * 0.8;
             for c in frame.iter_mut() {
                 *c = y;
             }

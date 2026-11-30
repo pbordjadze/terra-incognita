@@ -14,6 +14,8 @@ pub const FRAGMENTS: usize = 84;
 pub const BITE: f32 = 19.0;
 /// Paper left (of the whole) below which a leaf is spent: the plant sheds it and grows another.
 pub const SPENT: f32 = 0.25;
+/// Seconds a fresh leaf takes to unfold to its full size.
+const GROW_S: f32 = 5.0;
 /// Fragment tiles' side, pixels.
 const FRAG_PX: u32 = ((BITE * 2.0 + 2.0) * PX) as u32 + 20;
 /// The sapling's leaves.
@@ -50,6 +52,8 @@ pub struct Leaf {
     /// Ants cutting it now.
     pub cutters: u32,
     pub seed: u32,
+    /// Grown, 0..1: a fresh leaf unfolds from its bud before the ants may cut it.
+    pub grow: f32,
 }
 
 /// A place to cut: on the edge (points), the way out of the leaf there, and along the edge.
@@ -183,6 +187,7 @@ impl Leaves {
                 on_trail: None,
                 fall: None,
                 gone: None,
+                grow: 1.0,
                 green: GREENS[i % GREENS.len()],
                 cutters: 0,
                 seed,
@@ -234,6 +239,7 @@ impl Leaves {
             on_trail: Some(s),
             fall: Some(((rest[1] - from[1]).max(0.0), self.rng.f() * 6.0)),
             gone: None,
+            grow: 1.0,
             green: GREENS[(seed % 4) as usize],
             cutters: 0,
             seed,
@@ -265,7 +271,7 @@ impl Leaves {
     /// A place on leaf `i`'s edge to cut, near the way `toward` (points) if it can.
     pub fn spot(&mut self, atlas: &Atlas, i: usize, toward: [f32; 2]) -> Option<Spot> {
         let leaf = self.leaves.get(i)?;
-        if leaf.gone.is_some() || leaf.fall.is_some() || leaf.left < SPENT {
+        if leaf.gone.is_some() || leaf.fall.is_some() || leaf.left < SPENT || leaf.grow < 1.0 {
             return None;
         }
         let tile = leaf.piece.tile;
@@ -438,6 +444,7 @@ impl Leaves {
         let mut landed = Vec::new();
         let mut regrow = Vec::new();
         for (i, l) in self.leaves.iter_mut().enumerate() {
+            l.grow = (l.grow + dt / GROW_S).min(1.0);
             if let Some((h, ph)) = l.fall.as_mut() {
                 *h -= 46.0 * dt;
                 *ph += dt * 2.6;
@@ -447,7 +454,7 @@ impl Leaves {
                 }
             }
             if l.gone.is_none() && l.left < SPENT && l.cutters == 0 && l.fall.is_none() {
-                l.gone = Some(if l.on_trail.is_some() { -1.0 } else { 3.5 });
+                l.gone = Some(if l.on_trail.is_some() { -1.0 } else { 1.5 });
             }
             if let Some(g) = l.gone.as_mut() {
                 if *g > 0.0 {
@@ -471,6 +478,7 @@ impl Leaves {
                 l.left = 1.0;
                 l.gone = None;
                 l.seed = seed;
+                l.grow = 0.0;
             }
         }
         landed

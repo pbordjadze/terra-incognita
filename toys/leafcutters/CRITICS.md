@@ -39,3 +39,22 @@ sapling until a finger drops one, so the dropped leaf lands on an empty stretch 
 knot. The sapling's eaten leaves are shed sooner (at a quarter left, not an eighth: a band between the two
 was never cut nor regrown) and grow back in 3.5 s, not 8, so fewer foragers turn home empty and the night's
 stream carries more sails. A wipe clears 80 points of scent, not 44. · Conductor: continue (the last round).
+
+## Round 3 · 2026-11-30 04:25 ET · build a4ddaba8 · critic: fresh subagent spawned by the batch's coordinator
+First: the paper at once (misty trunks, the eaten sapling's cut crescents, scored veins, pinned ants), closer
+to Wan Guchan than ever; the Z of branches with its scent thread; the nest; sails going home, minims as gold
+flecks; at 6 s the dropped leaf rocks down onto open branch, alone, and the party arrives. Round 2's knot
+did not come back. | Weakest: a smaller heap at the foot of the lower branch where it meets the floor, and
+a red chain down the stem; by day still more bare ants than sails. | Change: keep that junction flowing. |
+Couldn't judge: feel, frame rate, stepped vs tweened, the sound in the ear (by spectrogram dense woodblock,
+a warbling squeak, a crash at the drop's landing, a bending gong; loud, about −13 to −14 LUFS); the rules
+sheet; minims at phone size; a large dark leaf regrowing in about 3 s may pop. Fixed and praised: the wipe's
+gap (the best moment), the drop as its own event, sizes and spacing, scent-off milling, the night. | Ship: yes.
+Maker's answer: taken as a last pass. The lower branch's foot is moved just off the right edge, so the
+acute turn where ants bunched is out of frame and the floor trail runs off-screen into it. A fresh leaf
+unfolds from a pale, small bud over 5 s (and can't be cut until grown) instead of appearing whole. The bangu
+(a fly driven off or striking, the loudest stroke) is halved, the woodblock lowered and the track's gain
+eased: the opening is now −16.1 LUFS, the wipe −15.2.
+Conductor: done after 3 rounds (the process's cap), round 3 a yes. Left open: by day the stream still
+carries fewer sails than bare ants (outbound ants are empty by nature, and the plant's supply limits
+loads); the red chain on the sapling's stem; feel, frame rate and the sound on a phone are for the owner's look.

@@ -28,7 +28,8 @@ The quotes below are from pages fetched while building it; where a page was refu
   more than 90 percent of the hitchhiking occurred at night", while "phorid parasitoids are usually
   diurnal"; they conclude "parasitoid defense is an important function of hitchhiking but also that
   there are probably other functions when parasitoids are absent". The toy keeps minims riding all
-  night, with fewer flies after dark.
+  night, with fewer flies after dark. Riders are cut from a paler gold paper than the carriers so they
+  show on the green; real minims are the same colour as their sisters.
 - **The minim's guard**: a photo note by Richard Seaman (keyapa.com, *Atta cephalotes*: Hitchhiker) says
   minims defend "by rearing up and threatening intruders with their mandibles and raised forelegs"
   (paraphrased by the fetch tool, which would not quote the page whole). A rider rears when a fly dives.
@@ -50,7 +51,8 @@ The quotes below are from pages fetched while building it; where a page was refu
 - **Trail scent**: "methyl 4-methylpyrrole-2-carboxylate" is the trail pheromone Tumlinson et al. (1971,
   *Nature*) identified in *Atta texana*, "the first isolation and identification of an ant trail
   pheromone" (search summary). That *A. cephalotes* answers to the same compound is assumed. How fast the
-  scent fades (`FADE`, 150 s) and how lost ants cast about are invented.
+  scent fades (`FADE`, 150 s) and how lost ants cast about are invented. The pheromone is invisible; drawing it as a
+  dotted thread of pale paper along the trail, so a wiped gap shows, is the toy's own device.
 - **Load and speed**: Burd (2000) found "added load mass reduces walking speed in a roughly linear way";
   Lewis, Martin & Czaczkes (2008) found laden *A. cephalotes* slowest uphill (search summaries). Here a
   laden ant walks at two-thirds the empty one's pace.
