@@ -40,6 +40,9 @@ Rebuild, never hand-edit.
 | Switch A/B | a toy played twice from one start, all rules on and each rule switched off, its frames 1 to 8 seconds on side by side with their difference: does each switch show? | `python3 tools/toys/switch_ab.py <toy> <rules> [--at T] [--after 1,2,4,8] [--restore json] [--then '[events]'] [--keep dir]` | by hand (Linux, Mesa's Vulkan) |
 | Elkmont's moments | a check's film of Elkmont searched for each burst's brightest frame and the darkest between, so shots and critics see the flashes | `python3 tools/toys/elkmont/moments.py <check out dir>` | by hand, after a plan with a film |
 | Nazaré's floor | the sea floor and land off Nazaré on a 50 m grid (EMODnet Bathymetry) | `python3 tools/toys/nazare/build.py <cache-dir>` | by hand, when the floor changes |
+| Skyglow's night | Flagstaff from Mount Elden's lookout: the ground seen from the eye (AWS Terrain Tiles), the town's lamps and main roads (OpenStreetMap), the stars (Hipparcos) and the Milky Way (NASA's Deep Star Maps), the night's sidereal time | `python3 tools/toys/skyglow/build.py [--cache <dir>] [--skip-sky]` | Skyglow's `data/` |
+| Skyglow's plans | every Skyglow plan played, each filmed one made an MP4 and a contact sheet | `bash tools/toys/skyglow/play_all.sh [plan ...]` | by hand, for critics |
+| Skyglow's icon | `toys/skyglow/icon.png`, a cone of lamplight over a town | `python3 tools/toys/skyglow/icon.py` | Skyglow |
 
 ## Delivery
 
