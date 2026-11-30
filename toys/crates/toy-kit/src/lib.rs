@@ -28,6 +28,7 @@ pub mod gpu;
 pub mod info;
 #[doc(hidden)]
 pub mod ios;
+pub mod later;
 pub mod layer;
 pub mod model;
 pub mod paint;

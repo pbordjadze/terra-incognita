@@ -62,6 +62,20 @@ struct O { @builtin(position) pos: vec4<f32>, @location(0) p: vec2<f32>, @locati
 }
 "#;
 
+impl Shape {
+    /// Whether any of the shape's pixels can fall inside a target of `size` (px): the shader's quad
+    /// reaches `r + ring / 2 + soft * 1.6 + 1.5` past the segment along it and across it, so its corners
+    /// at most √2 times that, and nothing is drawn beyond the quad.
+    fn touches(&self, size: [f32; 2]) -> bool {
+        let reach = (self.r + self.ring * 0.5 + self.soft * 1.6 + 1.5).abs() * 1.4143;
+        // (a NaN fails every comparison and is kept, as it was before)
+        !(self.a[0].max(self.b[0]) + reach < 0.0
+            || self.a[0].min(self.b[0]) - reach > size[0]
+            || self.a[1].max(self.b[1]) + reach < 0.0
+            || self.a[1].min(self.b[1]) - reach > size[1])
+    }
+}
+
 /// The shapes of a frame and the pipelines that draw them.
 pub struct Painter {
     over: wgpu::RenderPipeline,
@@ -244,6 +258,11 @@ impl Painter {
             0,
             bytemuck::cast_slice(&[size[0] as f32, size[1] as f32, 0.0, 0.0]),
         );
+        // what lies wholly off the target draws no pixel: leave it out (the picture is the same, the GPU's
+        // work and the frame's buffer smaller: a forest's crowns above the top, the ground below)
+        let bounds = [size[0] as f32, size[1] as f32];
+        self.shapes_over.retain(|s| s.touches(bounds));
+        self.shapes_add.retain(|s| s.touches(bounds));
         let over = (!self.shapes_over.is_empty()).then(|| {
             gpu.device
                 .create_buffer_init(&wgpu::util::BufferInitDescriptor {

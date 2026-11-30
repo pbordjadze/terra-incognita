@@ -4,7 +4,7 @@
 
 use crate::sim::{dist, River, W};
 use crate::{extend, opening_course, seed_wobble, YEARS_A_SECOND};
-use toy_kit::gpu::textures::{decode, Texture};
+use toy_kit::gpu::textures::Loading;
 use toy_kit::paint::Painter;
 use toy_kit::sound::{Bells, Note};
 use toy_kit::{Ctx, PointerEvent, Toy};
@@ -37,6 +37,9 @@ const COURSE_LIFE: f64 = 28.0; // an abandoned course silts and greens over in u
 
 /// The floodplain: the photograph, the deposits the river leaves, the old lakes.
 const WGSL: &str = include_str!("plain.wgsl");
+/// Years the river has run when the toy opens, and how many a slice of `warm` runs.
+const RUN_AHEAD: u32 = 60;
+const RUN_AHEAD_SLICE: u32 = 10;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -87,7 +90,10 @@ pub struct Meander {
     dirty: Vec<bool>,
     epoch: f64,
     dep_tex: wgpu::Texture,
-    _plain: Texture,
+    /// The floodplain's photograph, made in `warm`.
+    plain: Loading,
+    /// Years of the opening's run-ahead still to run (`warm`).
+    run_ahead: u32,
     pipeline: wgpu::RenderPipeline,
     /// The water mask (half the screen's pixels), its size and the bind group that reads it; made
     /// again when the screen's size changes.
@@ -213,12 +219,8 @@ impl Toy for Meander {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let gpu = &ctx.gpu;
         toy_kit::step("the floodplain");
-        let plain = Texture::from_pixels(
-            gpu,
-            "plain",
-            &decode(&ctx.assets.read("plain.jpg")?, 4)?,
-            false,
-        );
+        // (decoded and mipped in `warm`, a piece a slice: some 60 ms in one go)
+        let plain = Loading::new("plain", ctx.assets.read("plain.jpg")?, 4, false);
         let dep_tex = gpu.texture(&wgpu::TextureDescriptor {
             label: Some("deposits"),
             size: wgpu::Extent3d {
@@ -293,7 +295,8 @@ impl Toy for Meander {
             dirty: vec![true; TILES * TILES],
             epoch: 0.0,
             dep_tex,
-            _plain: plain,
+            plain,
+            run_ahead: RUN_AHEAD,
             pipeline,
             mask: None,
             mask_painter: Painter::with_format(gpu, wgpu::TextureFormat::Rgba8Unorm),
@@ -323,13 +326,29 @@ impl Toy for Meander {
         toy.flecks = (0..90)
             .map(|_| (crate::sim::rand(&mut s), crate::sim::rand(&mut s)))
             .collect();
-        // the river has been running a while when the toy opens: its bends are already growing
-        for _ in 0..60 {
-            toy.river.advance(1.0);
-            toy.stamp();
-        }
-        toy.cuts_seen = toy.river.cuts.len();
         Ok(toy)
+    }
+
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        if self.plain.texture().is_none() {
+            if let Err(e) = self.plain.step(&ctx.gpu) {
+                // (the picture is the toy's own, checked by its plans: a broken one is a broken build)
+                panic!("meander: plain.jpg: {e}");
+            }
+            return false;
+        }
+        // the river has been running a while when the toy opens: its bends are already growing
+        // (a few years a slice)
+        for _ in 0..RUN_AHEAD_SLICE.min(self.run_ahead) {
+            self.river.advance(1.0);
+            self.stamp();
+            self.run_ahead -= 1;
+        }
+        if self.run_ahead > 0 {
+            return false;
+        }
+        self.cuts_seen = self.river.cuts.len();
+        true
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {

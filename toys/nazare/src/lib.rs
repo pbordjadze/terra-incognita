@@ -96,7 +96,8 @@ struct Place {
 }
 
 pub struct Nazare {
-    max: Max,
+    /// The sea's drawing: its pipelines compiled off the frame (`Later`), waited for in `warm`.
+    max: toy_kit::later::Later<Max>,
     tex: Texture,
     painter: Painter,
     floor: std::sync::Arc<Floor>,
@@ -538,7 +539,10 @@ impl Toy for Nazare {
             data: vec![0; 3 * floor.w * floor.h * 4],
         };
         let tex = Texture::flat(&ctx.gpu, "nazare field", &blank);
-        let max = Max::new(&ctx.gpu, &tex.view);
+        let max = {
+            let (gpu, view) = (ctx.gpu.clone(), tex.view.clone());
+            toy_kit::later::Later::new(move || Max::new(&gpu, &view))
+        };
         Ok(Nazare {
             max,
             tex,
@@ -567,13 +571,13 @@ impl Toy for Nazare {
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
         let Some(o) = self.opening.as_mut() else {
-            return true;
+            return self.max.ready();
         };
         if !o.part(&self.floor) {
             return false;
         }
         let Some((field, data)) = self.opening.take().map(Staged::take) else {
-            return true;
+            return self.max.ready();
         };
         self.field = field;
         self.upload(&ctx.gpu, &data);
@@ -584,7 +588,7 @@ impl Toy for Nazare {
             self.t = self.field.tau[i] - FIRST_SET * RATE_FORT;
         }
         self.time_set(FIRST_SET);
-        true
+        self.max.ready()
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
@@ -684,7 +688,10 @@ impl Toy for Nazare {
         };
         let table = max::palette(sun_el);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.max.render(&ctx.gpu, &mut enc, target, size, u, &table);
+        self.max
+            .get_mut()
+            .expect("the sea's drawing is made in warm, before any frame")
+            .render(&ctx.gpu, &mut enc, target, size, u, &table);
         self.draw_lighthouse(&cam, ppp);
         self.draw_surfer(&cam, ppp);
         self.painter.render(&ctx.gpu, &mut enc, target, size, None);

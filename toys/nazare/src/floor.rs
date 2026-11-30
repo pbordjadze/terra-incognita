@@ -43,13 +43,26 @@ pub fn edge(light: [f64; 2], cell_m: f64) -> Vec<[f64; 2]> {
 pub fn build(w: usize, h: usize, cell_m: f64, mut ground: Vec<f32>, light: [f64; 2]) -> Floor {
     let pts = edge(light, cell_m);
     let mut edge_wall = vec![false; w * h];
+    // only cells within SHELF_SIDE_M of the edge are changed: those outside the edge's box widened by it
+    // (and a cell for rounding) are passed over without measuring
+    let reach = SHELF_SIDE_M.max(CANYON_SIDE_M) / cell_m + 1.0;
+    let lo = pts.iter().fold([f64::INFINITY; 2], |m, p| [m[0].min(p[0]), m[1].min(p[1])]);
+    let hi = pts.iter().fold([f64::NEG_INFINITY; 2], |m, p| [m[0].max(p[0]), m[1].max(p[1])]);
     for y in 0..h {
         for x in 0..w {
             let q = [x as f64 + 0.5, y as f64 + 0.5];
-            let (dist, side) = nearest(&pts, q);
-            let m = dist * cell_m;
             let i = y * w + x;
             let z = ground[i] as f64;
+            if z >= 0.0
+                || q[0] < lo[0] - reach
+                || q[0] > hi[0] + reach
+                || q[1] < lo[1] - reach
+                || q[1] > hi[1] + reach
+            {
+                continue;
+            }
+            let (dist, side) = nearest(&pts, q);
+            let m = dist * cell_m;
             // the edge runs seaward (west): the canyon is on its left, the shelf on its right
             // (the sea only: the headland behind the lighthouse stays land)
             if side < 0.0 && m < CANYON_SIDE_M && z < 0.0 {
@@ -105,8 +118,10 @@ fn wall(w: usize, h: usize, cell_m: f64, ground: &[f32], light: [f64; 2]) -> Vec
     (0..w * h)
         .map(|i| {
             let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
-            let near = (x - light[0]).hypot(y - light[1]) * cell_m < WALL_REACH_M;
-            near && depth[i] > WALL_DEPTH && depth[i] > WALL_INCISED * around[i]
+            // (the cheap tests first)
+            depth[i] > WALL_DEPTH
+                && depth[i] > WALL_INCISED * around[i]
+                && (x - light[0]).hypot(y - light[1]) * cell_m < WALL_REACH_M
         })
         .collect()
 }
@@ -114,20 +129,33 @@ fn wall(w: usize, h: usize, cell_m: f64, ground: &[f32], light: [f64; 2]) -> Vec
 /// A 5 × 5 box blur, edges clamped.
 fn box5(v: &mut [f64], w: usize, h: usize) {
     let mut tmp = vec![0.0; v.len()];
+    // (each sum taken in the same order, the five from the lowest index, so the result is the same to the
+    // bit whichever way a cell is reached; only cells within two of an edge clamp)
+    let clamped = |at: &dyn Fn(i64) -> f64, i: i64, n: i64| -> f64 {
+        (-2i64..=2).map(|d| at((i + d).clamp(0, n - 1))).sum()
+    };
     for y in 0..h {
+        let row = &v[y * w..(y + 1) * w];
         for x in 0..w {
-            let s: f64 = (-2i64..=2)
-                .map(|d| v[y * w + (x as i64 + d).clamp(0, w as i64 - 1) as usize])
-                .sum();
+            let s: f64 = if x >= 2 && x + 2 < w {
+                -0.0 + row[x - 2] + row[x - 1] + row[x] + row[x + 1] + row[x + 2]
+            } else {
+                clamped(&|k| row[k as usize], x as i64, w as i64)
+            };
             tmp[y * w + x] = s / 5.0;
         }
     }
     for y in 0..h {
-        for x in 0..w {
-            let s: f64 = (-2i64..=2)
-                .map(|d| tmp[(y as i64 + d).clamp(0, h as i64 - 1) as usize * w + x])
-                .sum();
-            v[y * w + x] = s / 5.0;
+        if y >= 2 && y + 2 < h {
+            let r = [-2i64, -1, 0, 1, 2].map(|d| &tmp[(y as i64 + d) as usize * w..][..w]);
+            for x in 0..w {
+                v[y * w + x] = (-0.0 + r[0][x] + r[1][x] + r[2][x] + r[3][x] + r[4][x]) / 5.0;
+            }
+        } else {
+            for x in 0..w {
+                let s = clamped(&|k| tmp[k as usize * w + x], y as i64, h as i64);
+                v[y * w + x] = s / 5.0;
+            }
         }
     }
 }

@@ -6,7 +6,7 @@ pub mod view;
 
 use std::sync::Arc;
 
-pub use textures::Texture;
+pub use textures::{Loading, Texture};
 #[cfg(feature = "globe")]
 pub use textures::Textures;
 pub use view::{View, ViewUniform, VIEW_WGSL};
