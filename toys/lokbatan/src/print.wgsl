@@ -52,7 +52,7 @@ fn speck(fc: vec2<f32>, k: f32, scale: f32) -> f32 {
   if (p.a.w > 0.0) {
     let sx = p.a.w + 1.5 * scale * sin(fc.y * 0.01 + p.drawing);
     let line = 1.0 - smoothstep(0.4 * scale, 0.9 * scale, abs(fc.x - sx));
-    v = mix(v, 0.88, line * 0.55);
+    v = mix(v, 0.88, line * 0.4);
   }
   v = clamp(v, 0.0, 1.0);
   return vec4<f32>(v * vec3<f32>(1.0, 0.982, 0.95), 1.0);

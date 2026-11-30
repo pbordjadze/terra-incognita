@@ -31,15 +31,15 @@ pub fn flame(s: &Shot, st: &mut Stand) {
         let u = (kf + 0.5) / 9.0;
         let side = if k % 2 == 0 { -1.0 } else { 1.0 };
         let c = [
-            foot[0] + side * half * (1.2 + 1.4 * u) + (hash(kf, cut) - 0.5) * half * 0.4,
+            foot[0] + side * half * (1.5 + 1.2 * u) + (hash(kf, cut) - 0.5) * half * 0.3,
             foot[1] - tall * u * 0.92,
         ];
-        let r = half * (0.9 + 0.9 * u) * (0.8 + 0.3 * hash(kf, cut + 1.0));
+        let r = half * (0.55 + 0.6 * u) * (0.8 + 0.3 * hash(kf, cut + 1.0));
         st.piece(
             &billow(c, r, kf + 40.0),
             c,
             0.0,
-            Look::inked(0.24 + 0.1 * u, Ink::Lines, 0.3, 530.0 + kf),
+            Look::inked(0.42 + 0.12 * u, Ink::Lines, 0.2, 530.0 + kf),
         );
     }
     halo(st, foot, tall, half, f);
@@ -74,7 +74,7 @@ fn halo(st: &mut Stand, foot: [f32; 2], tall: f32, half: f32, f: f32) {
     let c = [foot[0], foot[1] - tall * 0.42];
     for k in 0..9 {
         let u = 1.0 - k as f32 / 9.0;
-        let r = [half * (1.6 + 2.4 * u), tall * (0.42 + 0.3 * u)];
+        let r = [half * (1.1 + 1.5 * u), tall * (0.3 + 0.2 * u)];
         st.flat(
             &ellipse(c, r, 28, 0.08),
             c,
@@ -129,7 +129,7 @@ fn smoke(s: &Shot, st: &mut Stand, f: f32, age: f32) {
             foot[1] - rise - at.ppm * 0.25,
         ];
         let r = at.ppm
-            * (0.5 + 1.4 * life)
+            * (0.3 + 1.0 * life)
             * (0.7 + 0.5 * hash(kf, 3.0))
             * (0.4 + 0.6 * f.max(0.3))
             * fade;
@@ -141,7 +141,7 @@ fn smoke(s: &Shot, st: &mut Stand, f: f32, age: f32) {
             &o,
             c,
             0.0,
-            Look::inked(0.3 + 0.12 * life, Ink::Lines, 0.25, 520.0 + kf),
+            Look::inked(0.46 + 0.14 * life, Ink::Lines, 0.2, 520.0 + kf),
         );
     }
 }

@@ -557,7 +557,7 @@ impl Shot<'_> {
             Look::inked(tone::POOL, Ink::Wet, 0.7, 91.0),
             1.0,
         );
-        for ring in &self.mud.rings {
+        for ring in self.mud.rings.iter().filter(|g| g.age >= 0.0) {
             let fade = (1.0 - ring.age / 1.8).clamp(0.0, 1.0);
             let rc = [c[0] + (ring.x - mud::POOL_X) * at.ppm, c[1]];
             let rr = (ring.r * at.ppm).min(r * 0.98);

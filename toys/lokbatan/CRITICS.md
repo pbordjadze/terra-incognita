@@ -38,3 +38,25 @@ tongues after the eruption, and the band-limited track.
 - **The eruption audio was 37% below 150 Hz. Fixed:** the naghara is pitched in its own register
   (135 to 160 Hz) and the track rolls off with two poles under 120 Hz.
 - **Burp clots were tiny dots. Fixed:** they are about twice the size.
+
+## Round 3 (November 30, 2026): one more round, called here at the cap
+
+Fixed since round 2, by the critic's account: smoke comes out of the vent, burp clots are legible,
+the eruption audio has under 0.2% below 100 Hz, and the sky is trimmed.
+
+- **Weakest (third round running):** the pool's tapped bubble was still about 95 px. **Cause and fix:**
+  a tap tore whatever small dome had gathered under the finger, so the blown-up bubble never came.
+  Now only a dome already the full size tears, and a smaller one is blown up from what it holds, to
+  about 220 px. Its torn skin flings strips and clots, and two rings run out to the rim.
+- **The smoke was heavy, dark and airbrushed, and hid the flame. Fixed:** the mantle and billows are
+  lighter (0.42 to 0.6 grey), about half the size and kept to the flame's sides.
+- **The halo darkened toward its rim. Partly fixed:** it is smaller and kept round the flame, where it
+  lights the smoke. Its steps still show as layered paper.
+- **The tongues merged into one dark mass after the eruption. Fixed:** the eruption leaves two tongues
+  instead of three, and every tongue is narrower, so the cracked tiles show between them.
+- **A scratch stayed fixed and read as a rendering line. Fixed:** a scratch now runs for 1.5 s and
+  wanders each frame as the film rides in the gate.
+
+**Called after 3 rounds** (the cap). Left open: the halo's steps; how it feels under a finger (the
+0.3 s swell before a tapped bubble's plop); the timbre of the instruments; and whether the hold length
+(3.2 s to erupt) is discoverable. None of these were judged from stills.

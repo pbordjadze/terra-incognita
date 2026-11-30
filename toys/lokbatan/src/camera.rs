@@ -201,10 +201,13 @@ fn gate(d: i64, ppp: f32, size: [f32; 2], steady: bool) -> [f32; 4] {
         (hash(f, 2.0) - 0.5) * 1.2 * ppp,
     ];
     let flicker = (hash(f, 3.0) - 0.5) * 0.1;
-    // a scratch runs for a stretch of a few seconds now and then, drifting
-    let run = (d / 96) as f32;
-    let scratch = if hash(run, 4.0) < 0.4 {
-        size[0] * (0.1 + 0.8 * hash(run, 5.0)) + (f * 0.3).sin() * 2.0 * ppp
+    // a scratch runs for a second or two now and then, wandering a little each frame as the film
+    // rides in the gate
+    let run = (d / 36) as f32;
+    let scratch = if hash(run, 4.0) < 0.3 {
+        size[0] * (0.1 + 0.8 * hash(run, 5.0))
+            + (f * 0.3).sin() * 4.0 * ppp
+            + (hash(f, 7.0) - 0.5) * 3.0 * ppp
     } else {
         -1.0
     };

@@ -332,10 +332,6 @@ impl Mud {
         if i >= self.vents.len() {
             return;
         }
-        if self.vents[i].dome > 0.09 {
-            self.tear_dome(i, false);
-            return;
-        }
         let s = self.rand();
         let size = match (self.vents[i].kind, i) {
             (Kind::Salse, _) => 0.34 + 0.1 * s,
@@ -343,6 +339,11 @@ impl Mud {
             _ => 0.12 + 0.04 * s,
         };
         let size = if self.on[THICK] { size } else { size * 0.4 };
+        // a dome already as big tears now; a smaller one is blown up from what it holds
+        if self.vents[i].dome >= size {
+            self.tear_dome(i, false);
+            return;
+        }
         self.vents[i].blow = self.vents[i].blow.max(size);
     }
 
@@ -357,7 +358,9 @@ impl Mud {
         self.creep(dt);
         for r in &mut self.rings {
             r.age += dt;
-            r.r += dt * (0.9 - 0.4 * r.age).max(0.1);
+            if r.age > 0.0 {
+                r.r += dt * (1.3 - 0.6 * r.age).max(0.12);
+            }
         }
         self.rings.retain(|r| r.age < 1.8);
         for b in &mut self.bursts {
@@ -500,12 +503,11 @@ impl Mud {
             });
         }
         if kind == Kind::Salse {
-            self.rings.push(Ring {
-                x,
-                r: r * 1.1,
-                age: 0.0,
-            });
-            if self.rings.len() > 20 {
+            // two rings, the second a moment behind the first, running out to the rim
+            for (r0, age) in [(r * 1.1, 0.0), (r * 0.5, -0.22)] {
+                self.rings.push(Ring { x, r: r0, age });
+            }
+            while self.rings.len() > 20 {
                 self.rings.remove(0);
             }
         }
@@ -543,7 +545,7 @@ impl Mud {
             at: (b - 0.5) * 1.4,
             len: 0.0,
             reach: if small { reach.min(1.2) } else { reach },
-            width: (0.22 + 0.2 * c) * if thin { 0.55 } else { 1.0 },
+            width: (0.16 + 0.16 * c) * if thin { 0.55 } else { 1.0 },
             wet: 1.0,
             seed: c * 100.0 + if small { 1000.0 } else { 0.0 },
         });
@@ -558,8 +560,7 @@ impl Mud {
         if age > ERUPT_LEN {
             self.eruption = None;
             self.cooldown = COOLDOWN;
-            self.spill(0, 5.6);
-            self.spill(0, 4.2);
+            self.spill(0, 4.8);
             return;
         }
         // the breccia: blocks thrown hard in the first seconds, then fewer
