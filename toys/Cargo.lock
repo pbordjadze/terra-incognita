@@ -719,6 +719,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "moonbow"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "moonroad"
 version = "0.1.0"
 dependencies = [
