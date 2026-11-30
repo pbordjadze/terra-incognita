@@ -65,4 +65,11 @@ pub(crate) fn headless() {
     HEADLESS.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// From here on the clock is the device's again (the monkey, `check chaos`: a host warms in slices as on the
+/// phone).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn device() {
+    HEADLESS.store(false, std::sync::atomic::Ordering::Relaxed);
+}
+
 static HEADLESS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

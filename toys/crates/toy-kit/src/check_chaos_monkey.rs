@@ -1,0 +1,499 @@
+//! The monkey itself (check_chaos.rs): what it does to a toy, frame by frame, and what it holds the toy to.
+
+use super::*;
+use std::collections::HashSet;
+
+/// splitmix64: small, seeded, the same everywhere.
+pub(super) struct Rng(pub(super) u64);
+
+impl Rng {
+    pub(super) fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    /// In [0, 1).
+    pub(super) fn f(&mut self) -> f64 {
+        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+    }
+    pub(super) fn range(&mut self, lo: f64, hi: f64) -> f64 {
+        lo + (hi - lo) * self.f()
+    }
+    pub(super) fn below(&mut self, n: usize) -> usize {
+        (self.next() % n.max(1) as u64) as usize
+    }
+    /// True about `per_second` times a second at `dt` a frame.
+    pub(super) fn every(&mut self, per_second: f64, dt: f64) -> bool {
+        self.f() < per_second * dt
+    }
+}
+
+/// A finger the monkey has down: from `from` to `to` over its life, wandering a little.
+struct Finger {
+    id: u64,
+    from: [f64; 2],
+    to: [f64; 2],
+    start: f64,
+    end: f64,
+    wobble: f64,
+}
+
+impl Finger {
+    fn at(&self, t: f64) -> [f64; 2] {
+        let u = ((t - self.start) / (self.end - self.start).max(1e-6)).clamp(0.0, 1.0);
+        let w = self.wobble * (t * 13.0).sin();
+        [
+            self.from[0] + (self.to[0] - self.from[0]) * u + w,
+            self.from[1] + (self.to[1] - self.from[1]) * u - w,
+        ]
+    }
+}
+
+/// The phone's shapes the monkey turns to: a phone upright and on its side, a small phone, an iPad.
+const SIZES: [([u32; 2], f64); 4] = [
+    ([1179, 2556], 3.0),
+    ([2556, 1179], 3.0),
+    ([750, 1334], 2.0),
+    ([2048, 2732], 2.0),
+];
+
+/// A toy, its target and the monkey's state for one seed.
+pub(super) struct Monkey<T: Toy> {
+    pub(super) host: Host<T>,
+    pub(super) target: Offscreen,
+    pub(super) size: ([u32; 2], f64),
+    pub(super) first: ([u32; 2], f64),
+    pub(super) rng: Rng,
+    pub(super) t: f64,
+    fingers: Vec<Finger>,
+    next_id: u64,
+    pub(super) actions: Vec<String>,
+    pub(super) failures: Vec<String>,
+    /// Where what the toy saves held a number (JSON paths, arrays' indices as `[]`): a `null` there later
+    /// is a NaN or infinity that serde_json wrote as null.
+    numbers: HashSet<String>,
+}
+
+impl<T: Toy> Monkey<T> {
+    pub(super) fn new(
+        host: Host<T>,
+        target: Offscreen,
+        size: ([u32; 2], f64),
+        seed: u64,
+    ) -> Monkey<T> {
+        Monkey {
+            host,
+            target,
+            size,
+            first: size,
+            rng: Rng(seed.wrapping_mul(0x2545_F491_4F6C_DD1D) ^ 0x5EED),
+            t: 0.0,
+            fingers: Vec::new(),
+            next_id: 100,
+            actions: Vec::new(),
+            failures: Vec::new(),
+            numbers: HashSet::new(),
+        }
+    }
+
+    fn act(&mut self, what: String) {
+        let line = format!("t={:.2} {what}", self.t);
+        note(line.clone());
+        self.actions.push(line);
+    }
+
+    fn fail(&mut self, what: String) {
+        if self.failures.len() < 20 && !self.failures.contains(&what) {
+            self.failures.push(what);
+        }
+    }
+
+    fn points(&self) -> [f64; 2] {
+        self.host.ctx.points()
+    }
+
+    /// A place: one the toy names (about half the time, when it names any), or anywhere on the screen.
+    fn place(&mut self) -> ([f64; 2], String) {
+        // (every number drawn whatever the toy names now, so a seed's stream stays the same when a host's
+        // warming, which follows the machine's clock, changes what it names)
+        let (pick, which, u, v) = (self.rng.f(), self.rng.next(), self.rng.f(), self.rng.f());
+        let named = self.host.anchors();
+        if !named.is_empty() && pick < 0.5 {
+            let (n, p) = named[(which % named.len() as u64) as usize].clone();
+            return (p, n);
+        }
+        let [w, h] = self.points();
+        let p = [u * w, v * h];
+        (p, format!("[{:.0}, {:.0}]", p[0], p[1]))
+    }
+
+    fn down(&mut self, from: [f64; 2], to: [f64; 2], seconds: f64, wobble: f64) -> u64 {
+        self.next_id += 1;
+        let f = Finger {
+            id: self.next_id,
+            from,
+            to,
+            start: self.t,
+            end: self.t + seconds,
+            wobble,
+        };
+        self.pointer(f.id, Phase::Down, from);
+        self.fingers.push(f);
+        self.next_id
+    }
+
+    fn pointer(&mut self, id: u64, phase: Phase, [x, y]: [f64; 2]) {
+        let t = self.t;
+        self.host.pointer(PointerEvent { id, phase, x, y, t });
+    }
+
+    /// New fingers: a tap, a burst, a hold, a drag, a pinch.
+    pub(super) fn touch(&mut self, dt: f64) {
+        let r = &mut self.rng;
+        let (tap, burst, hold, drag, pinch) = (
+            r.every(1.2, dt),
+            r.every(0.08, dt),
+            r.every(0.25, dt),
+            r.every(0.6, dt),
+            r.every(0.15, dt),
+        );
+        if tap {
+            let (p, n) = self.place();
+            self.down(p, p, 0.06, 0.0);
+            self.act(format!("tap {n}"));
+        }
+        if burst {
+            let (p, n) = self.place();
+            for k in 0..5 {
+                self.next_id += 1;
+                let id = self.next_id;
+                self.pointer(id, Phase::Down, p);
+                self.pointer(id, Phase::Up, [p[0] + k as f64, p[1]]);
+            }
+            self.act(format!("five taps at once on {n}"));
+        }
+        if hold {
+            let (p, n) = self.place();
+            let s = self.rng.range(0.3, 3.0);
+            self.down(p, p, s, 2.0);
+            self.act(format!("hold {n} for {s:.1}s"));
+        }
+        if drag {
+            let (a, n) = self.place();
+            let (b, m) = self.place();
+            let s = self.rng.range(0.05, 1.2);
+            self.down(a, b, s, 6.0);
+            self.act(format!("drag {n} to {m} in {s:.2}s"));
+        }
+        if pinch {
+            self.pinch();
+        }
+    }
+
+    fn pinch(&mut self) {
+        let [w, h] = self.points();
+        let c = [self.rng.range(0.2, 0.8) * w, self.rng.range(0.2, 0.8) * h];
+        let (a, b) = (self.rng.range(10.0, 80.0), self.rng.range(10.0, 160.0));
+        let s = self.rng.range(0.2, 1.0);
+        self.down([c[0] - a, c[1]], [c[0] - b, c[1]], s, 0.0);
+        self.down([c[0] + a, c[1]], [c[0] + b, c[1]], s, 0.0);
+        self.act(format!(
+            "pinch at [{:.0}, {:.0}] {a:.0} to {b:.0}",
+            c[0], c[1]
+        ));
+    }
+
+    /// The fingers down move; those whose time is up lift (one in twenty is cancelled by the system).
+    pub(super) fn move_fingers(&mut self) {
+        let t = self.t;
+        let mut lifted = Vec::new();
+        for (i, f) in self.fingers.iter().enumerate() {
+            let p = f.at(t);
+            let phase = if t >= f.end { Phase::Up } else { Phase::Move };
+            self.host.pointer(PointerEvent {
+                id: f.id,
+                phase: if phase == Phase::Up && f.id % 20 == 7 {
+                    Phase::Cancel
+                } else {
+                    phase
+                },
+                x: p[0],
+                y: p[1],
+                t,
+            });
+            if phase == Phase::Up {
+                lifted.push(i);
+            }
+        }
+        for i in lifted.into_iter().rev() {
+            self.fingers.remove(i);
+        }
+    }
+
+    pub(super) fn lift_all(&mut self) {
+        let t = self.t;
+        for f in std::mem::take(&mut self.fingers) {
+            let [x, y] = f.at(t);
+            self.host.pointer(PointerEvent {
+                id: f.id,
+                phase: Phase::Up,
+                x,
+                y,
+                t,
+            });
+        }
+    }
+
+    /// What the phone feels: a shake, a tilt, a magnet, a heading, coming and going.
+    pub(super) fn feel(&mut self, dt: f64) {
+        if self.rng.every(0.08, dt) {
+            self.host.shaken(self.t);
+            self.act("shake".into());
+        }
+        if self.rng.every(0.05, dt) {
+            let a = [self.rng.range(-3.0, 3.0), self.rng.range(-3.0, 3.0), 0.5];
+            for k in 0..8 {
+                let s = if k % 2 == 0 { 1.0 } else { -1.0 };
+                self.host
+                    .motion([a[0] * s, a[1] * s, a[2]], self.t + k as f64 / 60.0);
+            }
+            self.act("shaken hard (the accelerometer)".into());
+        }
+        if self.rng.every(0.2, dt) {
+            let mut s = self.host.ctx.sensors;
+            match self.rng.below(4) {
+                0 => {
+                    let g = [self.rng.range(-1.0, 1.0), self.rng.range(-1.0, 1.0), -0.6];
+                    let n = (g[0] * g[0] + g[1] * g[1] + g[2] * g[2]).sqrt();
+                    s.gravity = Some([g[0] / n, g[1] / n, g[2] / n]);
+                }
+                1 => {
+                    let m = if self.rng.f() < 0.3 { 2000.0 } else { 50.0 };
+                    s.field = Some([0.0, 0.0, 0.0].map(|_: f64| self.rng.range(-m, m)));
+                }
+                2 => s.heading = Some(self.rng.range(0.0, 360.0)),
+                _ => s = Sensors::default(),
+            }
+            self.host.sense(s);
+            self.act(format!("senses {s:?}"));
+        }
+    }
+
+    /// The sheet and its switches, the demo, the origins, the toy's buttons and its way back.
+    pub(super) fn sheet(&mut self, dt: f64) {
+        let (go, which, on, close) = (
+            self.rng.every(0.15, dt),
+            self.rng.next(),
+            self.rng.f() < 0.5,
+            self.rng.f() < 0.5,
+        );
+        let n = self.host.toy.switches().len();
+        if n > 0 && go {
+            if !self.host.info.sheet_open() {
+                self.host.open_rules();
+            }
+            let i = (which % n as u64) as usize;
+            self.host.set_switch(i, on);
+            if close {
+                self.host.info.close();
+            }
+            self.act(format!("switch {i} {}", if on { "on" } else { "off" }));
+        }
+        if self.rng.every(0.1, dt) {
+            self.host.open_mark(self.t);
+            self.act("the mark".into());
+        }
+        if self.rng.every(0.05, dt) {
+            self.host.open_info(self.t);
+            self.act("show me (the demo)".into());
+        }
+        if self.rng.every(0.03, dt) {
+            self.host.open_origins();
+            self.act("where this comes from".into());
+        }
+        let (go, which) = (self.rng.every(0.05, dt), self.rng.next());
+        let buttons = self.host.toy.buttons(&self.host.ctx).len();
+        if buttons > 0 && go {
+            let i = (which % buttons as u64) as usize;
+            self.host.press(i, self.t);
+            self.act(format!("press button {i}"));
+        }
+        if self.rng.every(0.05, dt) && self.host.toy.back(&self.host.ctx).is_some() {
+            self.host.toy.go_back(&mut self.host.ctx, self.t);
+            self.act("back".into());
+        }
+    }
+
+    /// The app away and back, the phone turned, night, Reduce Motion, saved and given back.
+    pub(super) fn life(&mut self, dt: f64) {
+        if self.rng.every(0.03, dt) {
+            self.lift_all();
+            self.host.pause();
+            let away = if self.rng.f() < 0.2 {
+                self.rng.range(600.0, 10800.0)
+            } else {
+                self.rng.range(1.0, 60.0)
+            };
+            self.t += away;
+            self.act(format!("away for {away:.0}s"));
+        }
+        if self.rng.every(0.03, dt) {
+            let s = SIZES[self.rng.below(SIZES.len())];
+            self.resize(s);
+            self.act(format!("size {:?} at {} pixels a point", s.0, s.1));
+        }
+        if self.rng.every(0.03, dt) {
+            let on = !self.host.ctx.night;
+            self.host.set_night(on);
+            self.act(format!("night {on}"));
+        }
+        if self.rng.every(0.03, dt) {
+            let on = !self.host.ctx.reduce_motion;
+            self.host.set_reduce_motion(on);
+            self.act(format!("reduce motion {on}"));
+        }
+        if self.rng.every(0.05, dt) {
+            if let Some(s) = self.host.toy.save() {
+                self.host.toy.restore(&mut self.host.ctx, &s);
+            }
+            self.act("saved and restored".into());
+        }
+    }
+
+    /// Back to where the toy starts, for measuring memory: fingers up, the sheet shut, the first size, and
+    /// back until there is no way back (Terra: out of its toy, the card put away), then three seconds to
+    /// settle (a closing card fades, a host lets its toy go) and a frame drawn. So a host's memory is
+    /// compared with the same nothing open at the start and the end, whatever a seed left open.
+    pub(super) fn settle(&mut self) {
+        self.lift_all();
+        self.host.info.close();
+        let first = self.first;
+        self.resize(first);
+        // (each wait first: a toy still opening, or a host's leaving still under way, has no way back yet)
+        for _ in 0..6 {
+            for _ in 0..180 {
+                self.t += 1.0 / 60.0;
+                self.host.update(self.t);
+                super::beat();
+            }
+            if self.host.toy.back(&self.host.ctx).is_none() {
+                break;
+            }
+            self.host.toy.go_back(&mut self.host.ctx, self.t);
+        }
+        for _ in 0..180 {
+            self.t += 1.0 / 60.0;
+            self.host.update(self.t);
+            super::beat();
+        }
+        self.host.draw(&self.target.view);
+        let _ = self
+            .host
+            .ctx
+            .gpu
+            .device
+            .poll(wgpu::PollType::wait_indefinitely());
+    }
+
+    pub(super) fn resize(&mut self, s: ([u32; 2], f64)) {
+        if s != self.size {
+            self.size = s;
+            self.target = Offscreen::new(&self.host.ctx.gpu, s.0[0], s.0[1]);
+            self.host.resize(s.0[0], s.0[1], s.1);
+        }
+    }
+
+    /// What the toy says must be numbers: its places, its buttons, what it saves.
+    pub(super) fn invariants(&mut self, deep: bool) {
+        let bad = |p: &[f64; 2]| !p[0].is_finite() || !p[1].is_finite();
+        for (n, p) in self.host.anchors() {
+            if bad(&p) {
+                self.fail(format!("place \"{n}\" is {p:?}"));
+            }
+        }
+        if !deep {
+            return;
+        }
+        for (n, p) in self.host.toy.buttons(&self.host.ctx) {
+            if bad(&p) {
+                self.fail(format!("button \"{n}\" is at {p:?}"));
+            }
+        }
+        if let Some(s) = self.host.toy.save() {
+            if let Some(w) = not_a_number(&s) {
+                let at = s.find(w).unwrap_or(0);
+                let clip: String = s.chars().skip(at.saturating_sub(40)).take(80).collect();
+                self.fail(format!("what it saves has {w}: …{clip}…"));
+            }
+            // serde_json writes a NaN or infinity as null: a null where a number was
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) {
+                let mut nulls = Vec::new();
+                walk(&v, String::new(), &mut self.numbers, &mut nulls);
+                if let Some(at) = nulls.first() {
+                    self.fail(format!(
+                        "what it saves has null where it had a number (a NaN or infinity, or a number saved as an Option that became None): {at}"
+                    ));
+                }
+            }
+        }
+    }
+}
+
+/// "NaN" or "inf" as a word in what a toy saves (a float printed by Rust's `{}`), or None.
+pub(super) fn not_a_number(s: &str) -> Option<&'static str> {
+    let b = s.as_bytes();
+    let word = |w: &str| {
+        s.match_indices(w).any(|(i, _)| {
+            let before = i == 0 || !b[i - 1].is_ascii_alphanumeric();
+            let j = i + w.len();
+            let after = j >= b.len() || !b[j].is_ascii_alphanumeric();
+            before && after
+        })
+    };
+    ["NaN", "inf"].into_iter().find(|w| word(w))
+}
+
+/// The numbers' paths in a saved JSON value (into `numbers`), and the paths that are null now but held a
+/// number before (into `nulls`).
+fn walk(
+    v: &serde_json::Value,
+    path: String,
+    numbers: &mut HashSet<String>,
+    nulls: &mut Vec<String>,
+) {
+    use serde_json::Value as V;
+    match v {
+        V::Number(_) => {
+            numbers.insert(path);
+        }
+        V::Null if numbers.contains(&path) => nulls.push(path),
+        V::Array(a) => a
+            .iter()
+            .for_each(|x| walk(x, format!("{path}[]"), numbers, nulls)),
+        V::Object(o) => o
+            .iter()
+            .for_each(|(k, x)| walk(x, format!("{path}.{k}"), numbers, nulls)),
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_null_where_a_number_was() {
+        let mut seen = HashSet::new();
+        let (a, b) = (
+            serde_json::json!({"day": 3.5, "flock": [[1.0, 2.0]], "pick": null}),
+            serde_json::json!({"day": null, "flock": [[1.0, null]], "pick": null}),
+        );
+        let mut nulls = Vec::new();
+        walk(&a, String::new(), &mut seen, &mut nulls);
+        assert!(nulls.is_empty());
+        walk(&b, String::new(), &mut seen, &mut nulls);
+        assert_eq!(nulls, vec![".day".to_string(), ".flock[][]".to_string()]);
+    }
+}
