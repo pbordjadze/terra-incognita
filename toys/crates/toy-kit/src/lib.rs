@@ -577,6 +577,11 @@ impl<T: Toy> Host<T> {
         step("the toy starting");
         let mut toy = T::new(&mut ctx)?;
         while !toy.warm(&mut ctx) {}
+        Ok(Host::with_toy(ctx, toy))
+    }
+
+    /// A host for a toy already made and warmed (the monkey times both: check_chaos.rs).
+    pub fn with_toy(ctx: Ctx, mut toy: T) -> Host<T> {
         let synth = toy.synth().map(|s| Arc::new(Mutex::new(s)));
         let mut host = Host {
             ctx,
@@ -591,7 +596,7 @@ impl<T: Toy> Host<T> {
             shake: Default::default(),
         };
         host.marks_step();
-        Ok(host)
+        host
     }
 
     pub fn resize(&mut self, width: u32, height: u32, ppp: f64) {

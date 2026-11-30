@@ -1,5 +1,9 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. Its SideStore entry is in ci/sidestore_apps.json (tag hoh-build).",
   "name": "Hoh",
-  "bundleIdentifier": "com.pbordjadze.toy.hoh"
+  "bundleIdentifier": "com.pbordjadze.toy.hoh",
+  "perf": {
+    "rss_growth_mb": 400,
+    "why": "measured Nov 30, 2026 by the monkey on a 4-core cloud machine: its resident memory keeps growing while it plays (122 MB in 20 s, 213 MB in 60 s, seed 1; the GPU's stays flat at 12 MB), something on the CPU side that is never let go. A ceiling so it can still merge, until that is found and fixed."
+  }
 }

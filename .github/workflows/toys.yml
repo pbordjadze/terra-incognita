@@ -113,6 +113,19 @@ jobs:
             cargo run -q --release -p ${{ matrix.toy }} --bin ${{ matrix.toy }}-check -- play "$p" "build/out/$n" | tee "build/out/$n.log"
             if [ -d "build/out/$n/film" ] && command -v ffmpeg > /dev/null; then bash ../tools/toys/film.sh "build/out/$n" "$p" && rm -rf "build/out/$n/film"; fi
           done
+      - name: The monkey (performance and invariants, toy-kit check_chaos.rs)
+        working-directory: toys
+        shell: bash
+        # a seeded stream of everything a reader and a phone can do; fails on a panic, a NaN, a slow open or
+        # warming slice, a slow or spiky frame, or memory that keeps growing (the budget: check_chaos.rs, and a
+        # toy's own in its toy.json under "perf", with its reason)
+        run: |
+          # it gates Terra and the toys it holds (what ships); a toy it doesn't hold is only reported
+          mkdir -p build/out/chaos
+          T=${{ matrix.toy }}
+          if cargo run -q --release -p "$T" --bin "$T-check" -- chaos --seeds 1,2,3 --seconds 30 --out build/out/chaos | tee build/out/chaos.log; then exit 0; fi
+          if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
+          echo "::warning::the monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/chaos.log"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: '${{ matrix.toy }}-check', path: toys/build/out, if-no-files-found: error }

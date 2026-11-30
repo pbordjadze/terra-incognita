@@ -855,23 +855,16 @@ pub fn play_with<T: Toy>(
             }
             if film_now {
                 let film = plan.film.as_ref().unwrap();
+                let mut px = px.clone();
                 if film.fingers {
-                    let mut px = px.clone();
                     draw_fingers(&mut px, w, h, ppp, &fingers_at(&finger_track, t));
-                    write_png(
-                        &out.join("film").join(format!("{film_i:04}.png")),
-                        w,
-                        h,
-                        &px,
-                    )?;
-                } else {
-                    write_png(
-                        &out.join("film").join(format!("{film_i:04}.png")),
-                        w,
-                        h,
-                        &px,
-                    )?;
                 }
+                write_png(
+                    &out.join("film").join(format!("{film_i:04}.png")),
+                    w,
+                    h,
+                    &px,
+                )?;
                 film_i += 1;
                 let every = plan.film.as_ref().unwrap().every;
                 film_next = film_next.map(|n| n + every);
@@ -1262,8 +1255,11 @@ pub fn clip<T: Toy>(
 }
 
 /// The command line of a toy's `check` binary.
-pub fn main<T: Toy>(name: &str) {
+pub fn main<T: Toy>(name: &'static str) {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "chaos") {
+        return chaos_main::<T>(name, &args[1..]);
+    }
     main_with::<T>(name, &args)
 }
 
@@ -1358,6 +1354,10 @@ pub fn main_with<T: Toy>(name: &str, given: &[String]) {
         std::process::exit(1);
     }
 }
+
+#[path = "check_chaos.rs"]
+mod chaos; // (the monkey: everything a reader and a phone can do, measured and held to invariants)
+pub use chaos::{chaos, chaos_main, Budget, Measures};
 
 #[cfg(test)]
 #[path = "check_tests.rs"]
