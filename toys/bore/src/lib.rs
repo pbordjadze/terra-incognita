@@ -481,6 +481,36 @@ impl Toy for Bore {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Little Tadpoles Looking for Mama",
+                "Te Wei, Shanghai Animation Film Studio, 1960",
+                "Qi Baishi's graded ink-and-water painting, made to move for the first time.",
+            )
+            .see("Read about it at the BFI", "https://www.bfi.org.uk/sight-and-sound/features/te-wei-founding-father-chinese-animation"),
+            Exhibit::sound(
+                "Dizi",
+                "Bamboo flute, China; in the Penn Museum, Philadelphia",
+                "A bamboo flute with a thin membrane over an extra hole, which buzzes as it is played.",
+            )
+            .see("Read about it at the Penn Museum", "https://collections.penn.museum/collections/object/290286"),
+            Exhibit::real(
+                "The Qiantang tidal bore",
+                "Yanguan, Haining, Zhejiang, China",
+                "Hangzhou Bay funnels the tide into the river, where its front steepens into one breaking wave.",
+            )
+            .see("See the research", "https://staff.civil.uq.edu.au/h.chanson/tid_bore.html"),
+            Exhibit::place(
+                "Yanguan, Haining, Zhejiang",
+                "Around the 18th of the eighth lunar month",
+                "Crowds watch from the seawall; stay behind the rail and heed local safety warnings.",
+            )
+            .see("Read about watching it", "https://www.ehangzhou.gov.cn/2024-09/20/c_290958.htm"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Yanguan on China's Qiantang River the tide comes up the river as one wave: the bore.",

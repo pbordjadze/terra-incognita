@@ -14,6 +14,7 @@ mod camera;
 pub mod floor;
 pub mod max;
 pub mod sea;
+mod solving;
 mod sound;
 
 use max::{Cam, Max, TraceU};
@@ -129,103 +130,9 @@ pub struct Nazare {
     opening: Option<Opening>,
 }
 
-/// The opening's swell and its texels: solved on a thread of its own where there are threads (its
-/// whole-grid steps took up to 30 ms, past a warming slice's budget), a part a slice in a browser.
-#[cfg(not(target_arch = "wasm32"))]
-type Opening = toy_kit::later::Later<(Field, Vec<u8>)>;
+use solving::{Opening, Solving};
 #[cfg(target_arch = "wasm32")]
-type Opening = Staged;
-
-/// A swell being solved on its own thread: its field and its texels.
-#[cfg(not(target_arch = "wasm32"))]
-type Solving = std::thread::JoinHandle<(Field, Vec<u8>)>;
-/// A browser's WebAssembly has no threads: the swell is solved a part at a time, a few milliseconds of each
-/// frame (`Solved::advance`), and taken up as late as on the phone.
-#[cfg(target_arch = "wasm32")]
-type Solving = Solved;
-#[cfg(target_arch = "wasm32")]
-struct Solved(Staged, std::sync::Arc<Floor>);
-#[cfg(target_arch = "wasm32")]
-impl Solved {
-    fn join(mut self) -> Result<(Field, Vec<u8>), ()> {
-        while !self.0.part(&self.1) {}
-        Ok(self.0.take())
-    }
-    fn is_finished(&self) -> bool {
-        self.0.done()
-    }
-    /// As many parts as fit in `ADVANCE_S` of this frame (all of them where there is no clock).
-    fn advance(&mut self) {
-        let start = toy_kit::work_clock();
-        while !self.0.part(&self.1) {
-            if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
-                if b - a >= ADVANCE_S {
-                    return;
-                }
-            }
-        }
-    }
-}
-/// Seconds of a frame a swell's solving takes on the web.
-#[cfg(target_arch = "wasm32")]
-const ADVANCE_S: f64 = 0.006;
-
-#[cfg(target_arch = "wasm32")]
-/// Rows of texels a part turns out (48 took 11 to 15 ms a slice on a cloud machine, near the monkey's
-/// 25 ms budget when the machine was busy).
-const TEXEL_ROWS: usize = 16;
-
-/// A swell solved and turned into texels a part at a time (`sea::Solve`; the opening's warming, and a new
-/// swell on the web).
-#[cfg(target_arch = "wasm32")]
-struct Staged {
-    solve: Option<sea::Solve>,
-    field: Option<Field>,
-    data: Vec<u8>,
-    row: usize,
-    /// the floor's rows
-    h: usize,
-}
-
-#[cfg(target_arch = "wasm32")]
-impl Staged {
-    fn new(floor: &Floor, period: f64, from_deg: f64, rules: [bool; 2]) -> Staged {
-        Staged {
-            solve: Some(sea::Solve::new(floor, period, from_deg, rules)),
-            field: None,
-            data: vec![0u8; 3 * floor.w * floor.h * 4],
-            row: 0,
-            h: floor.h,
-        }
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn done(&self) -> bool {
-        self.field.is_some() && self.row == self.h
-    }
-
-    /// The next part; true once the field and its texels are done (`take`).
-    fn part(&mut self, floor: &Floor) -> bool {
-        if let Some(s) = self.solve.as_mut() {
-            if s.part(floor) {
-                self.field = self.solve.take().map(sea::Solve::field);
-            }
-            return false;
-        }
-        let Some(f) = &self.field else { return true };
-        let end = (self.row + TEXEL_ROWS).min(floor.h);
-        texel_rows(floor, f, &mut self.data, self.row..end);
-        self.row = end;
-        end == self.h
-    }
-
-    fn take(self) -> (Field, Vec<u8>) {
-        (
-            self.field.expect("a swell taken before it was solved"),
-            self.data,
-        )
-    }
-}
+use solving::{Solved, Staged};
 
 fn load_floor(bytes: &[u8], b: &Bounds) -> anyhow::Result<Floor> {
     anyhow::ensure!(
@@ -759,6 +666,20 @@ impl Toy for Nazare {
             place: "Lawrence Livermore Laboratory, California",
             year: 1981,
         })
+    }
+
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look("Carla's Island", "Nelson Max, Lawrence Livermore Laboratory, California, 1981", "Sunset on ocean waves, ray traced on a Cray-1 supercomputer.")
+                .see("See it in the SIGGRAPH archive", "https://history.siggraph.org/?p=21106"),
+            Exhibit::sound("Solina String Ensemble", "Eminent, the Netherlands, 1974", "A thin pulse wave sent through three delay lines, each swayed out of step, to sound like a string section.")
+                .see("Read about it at the EBOARDMUSEUM", "https://artsandculture.google.com/story/ZAVBDLMPNTX_zQ"),
+            Exhibit::real("Swell turned by a canyon", "G. Hope and colleagues, Nazaré, Portugal, 2026", "Long swell turns back at the canyon's edge and crosses the arriving waves, stacking them into peaks.")
+                .see("Read the study", "https://egusphere.copernicus.org/preprints/2026/egusphere-2026-2778/"),
+            Exhibit::place("Nazaré's lighthouse fort, Portugal", "October to March, on a big northwest swell", "Big days are forecast only a week ahead; watch from the fort and keep back from the edge.")
+                .see("Read the town's page on its beaches", "https://www.cm-nazare.pt/visitar/praias-do-concelho"),
+        ]
     }
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {

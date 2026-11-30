@@ -376,6 +376,19 @@ impl Toy for RedCrabs {
         ))
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::sound("The red crabs' march", "Christmas Island, Indian Ocean", "No machine and no recording: legs on dry leaves and tarmac, rain on leaves and the surf, made live.")
+                .see("Watch it live at the national park", "https://christmasislandnationalpark.gov.au/red-crab-migration/2026-red-crab-migration-livestreams/"),
+            Exhibit::real("The red crab migration", "Christmas Island, Indian Ocean", "With the wet season's first rains, millions walk to the sea to spawn in the moon's last quarter.")
+                .see("See it at the national park", "https://christmasislandnationalpark.gov.au/red-crab-migration/"),
+            Exhibit::place("Flying Fish Cove, Christmas Island", "First wet-season rains, October to January", "Roads may close at short notice; park, walk carefully among the crabs, and follow the rangers.")
+                .see("Plan a visit with the national park", "https://christmasislandnationalpark.gov.au/red-crab-migration/"),
+            // (no look label: Red Crabs is drawn in Terra's own look, after no film)
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[

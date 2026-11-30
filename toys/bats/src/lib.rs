@@ -512,10 +512,40 @@ impl Toy for Bats {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Night on Bald Mountain",
+                "Alexandre Alexeieff and Claire Parker, Paris, 1933",
+                "Thousands of pins pushed in and out of a lit screen, their shadows filmed.",
+            )
+            .see("See it at the Centre Pompidou", "https://www.centrepompidou.fr/en/ressources/oeuvre/cezK8g"),
+            Exhibit::sound(
+                "The 78 rpm record",
+                "London Symphony Orchestra under Albert Coates, His Master's Voice",
+                "A needle reads one coarse groove spiralling in a shellac disc at 78 rpm, so the orchestra comes in mono.",
+            )
+            .see("Read about it at the University of Illinois Library", "https://psap.library.illinois.edu/format-id-guide/phonodisc"),
+            Exhibit::real(
+                "Hawks hunting a bat column",
+                "Brighton, Taylor and others, New Mexico, 2021",
+                "Hawks catch lone bats far more often than their share: the column shelters those inside it.",
+            )
+            .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC8177810/"),
+            Exhibit::place(
+                "Bracken Cave Preserve, Texas",
+                "May to September, before sunset",
+                "A private preserve, by reservation only; Austin's Congress Avenue Bridge bats fly most summer evenings.",
+            )
+            .see("Plan an evening at the Congress Avenue Bridge", "https://www.austintexas.org/things-to-do/outdoors/bat-watching/"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At dusk, millions of free-tailed bats climb out of Bracken Cave, in the Texas Hill Country, circling up in a column and streaming away to feed.",
-            "When a hawk dives, the bats near it jink aside, and the swerve runs on through the flight. The rules are below: switch one off, then dive again.",
+            "When a hawk dives, the bats near it jink aside, and the swerve runs on through the flight. The rules are above: switch one off, then dive again.",
             "You are the hawk: dive into the bats.",
         ]))
     }

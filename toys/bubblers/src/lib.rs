@@ -270,6 +270,39 @@ impl Toy for Bubblers {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Bead Game",
+                "Ishu Patel, National Film Board of Canada, 1977",
+                "Thousands of beads moved by hand under a camera that keeps pulling back.",
+            )
+            .see("Watch it at the NFB", "https://www.nfb.ca/film/bead_game/"),
+            Exhibit::sound(
+                "The tabla",
+                "Jnan Prakash Ghosh, Bead Game, National Film Board of Canada, 1977",
+                "A pair of hand drums struck by the fingers; the heel of the hand presses a head to bend its pitch.",
+            )
+            .see("Hear it at the NFB", "https://blog.nfb.ca/blog/2016/01/28/watch-5-free-ishu-patel-animation-short-films/"),
+            Exhibit::real(
+                "Sand-bubbler crabs",
+                "Indo-Pacific beaches, at low tide",
+                "They sift the sand for food outward from the burrow, leaving the rest as balls.",
+            )
+            .see(
+                "Read about them",
+                "https://en.wikipedia.org/wiki/Sand_bubbler_crab",
+            ),
+            Exhibit::place(
+                "Andaman beaches near Phuket",
+                "At low tide, as the water drops",
+                "Common on sandy Andaman shores; Khao Lak-Lam Ru National Park, north of Phuket, is known for them.",
+            )
+            .see("Read about the crabs there", "https://nationthailand.com/thailand/general/40034573"),
+        ]
+    }
+
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "On the beaches of Phuket at low tide, sand-bubbler crabs feed outward from their burrows, leaving the sifted sand behind in little balls.",

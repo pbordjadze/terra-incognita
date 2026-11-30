@@ -21,6 +21,7 @@ pub mod chrome;
 mod clock;
 pub mod field;
 pub mod film;
+mod first;
 pub mod frame;
 #[cfg(feature = "globe")]
 pub mod globe;
@@ -32,6 +33,7 @@ pub mod ios;
 pub mod later;
 pub mod layer;
 pub mod model;
+pub mod museum;
 pub mod paint;
 pub mod shake;
 #[cfg(target_os = "ios")]
@@ -187,6 +189,7 @@ pub struct Ctx {
     haptics: Vec<Haptic>,
     show_info: bool,
     hide_info: bool,
+    first_shown: bool,
 }
 
 impl Ctx {
@@ -204,6 +207,7 @@ impl Ctx {
             haptics: Vec::new(),
             show_info: false,
             hide_info: false,
+            first_shown: false,
         }
     }
 
@@ -243,6 +247,12 @@ impl Ctx {
     /// holds: `toys/terra`).
     pub fn take_haptics(&mut self) -> Vec<Haptic> {
         std::mem::take(&mut self.haptics)
+    }
+
+    /// Whether a first visit's demo opened since the last call, forgetting it (Terra keeps which toys' demos
+    /// have played: one asked for and lapsed, under a finger held down, asks again next time).
+    pub fn take_first_shown(&mut self) -> bool {
+        std::mem::take(&mut self.first_shown)
     }
 
     /// Whether the demo was asked for since the last call, forgetting it.
@@ -328,6 +338,12 @@ pub trait Toy: 'static {
     fn origins(&self) -> Option<info::Rules> {
         None
     }
+    /// The toy's museum card, on the sheet's "Where this comes from" (`info::Exhibit`): a label for its look,
+    /// its sound and the real thing, each with a way to see or hear the original. Every toy on Terra's globe
+    /// has one (`tools/toys/museum_check.py`). Empty (the default): none.
+    fn museum(&self) -> Vec<info::Exhibit> {
+        Vec::new()
+    }
     /// The rules the toy's crowd follows, as switches (`switches`): a short label each and whether it is
     /// on now, laid out under the rules on the sheet. Empty (the default): none. Asked every frame.
     fn switches(&self) -> Vec<switches::Switch> {
@@ -393,6 +409,11 @@ pub trait Toy: 'static {
     /// default): there is nowhere to go back to, and the system's back leaves the app.
     fn back(&self, _ctx: &Ctx) -> Option<String> {
         None
+    }
+    /// Whether the way back is a button on screen as well as the system's back gesture. False: the gesture
+    /// alone (Terra's card over the Earth, which is not a screen of its own). True by default.
+    fn back_shown(&self, _ctx: &Ctx) -> bool {
+        true
     }
     /// The reader went back (`back`), at `t` (the frame's seconds).
     fn go_back(&mut self, _ctx: &mut Ctx, _t: f64) {}
@@ -571,6 +592,8 @@ pub struct Host<T: Toy> {
     sheet_top: bool,
     /// A screen reader runs (`chrome::In::Reader`): the chrome carries the toy's buttons.
     reader: bool,
+    /// The museum's wing the origins page shows (`chrome::In::Wing`).
+    wing: museum::Kind,
     /// Shakes told from the device's motion, and the rest after one (`shake`).
     shake: shake::Shake,
 }
@@ -596,6 +619,7 @@ impl<T: Toy> Host<T> {
             marks: Default::default(),
             sheet_top: false,
             reader: false,
+            wing: museum::Kind::Look,
             shake: Default::default(),
         };
         host.marks_step();

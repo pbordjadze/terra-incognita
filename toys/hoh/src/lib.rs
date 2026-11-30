@@ -334,6 +334,36 @@ impl Toy for Hoh {
         })
     }
 
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "L'Idée",
+                "Berthold Bartosch, Paris, 1932",
+                "Paper cutouts on layered glass, lit from behind, with lather for the glow.",
+            )
+            .see("See it at Light Cone", "https://lightcone.org/en/video-6225-l-idee"),
+            Exhibit::sound(
+                "Ondes Martenot",
+                "Maurice Martenot, Paris, 1928",
+                "One electronic tone, slid in pitch by a ring on a wire, sung through a gong or tuned strings.",
+            )
+            .see("Read about it at 120 Years of Electronic Music", "https://120years.net/the-ondes-martenotmaurice-martenotfrance1928/"),
+            Exhibit::real(
+                "Nurse logs and colonnades",
+                "Hoh Rain Forest, Olympic National Park, Washington",
+                "Seedlings live on fallen logs, not the mossy floor; when a log rots, they stand on stilts.",
+            )
+            .see("See it in the park", "https://www.nps.gov/olym/learn/nature/temperate-rain-forests.htm"),
+            Exhibit::place(
+                "Hoh Rain Forest, Olympic National Park",
+                "Year round; wettest in winter",
+                "Walk the Hall of Mosses or the Spruce Nature Trail, two short loops from the visitor center.",
+            )
+            .see("Plan a visit at the National Park Service", "https://www.nps.gov/olym/planyourvisit/visiting-the-hoh.htm"),
+        ]
+    }
+
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "In the Hoh, below Mount Olympus, seed falls everywhere, but the floor is so thick with moss that seedlings die there. Those on a fallen log live.",
