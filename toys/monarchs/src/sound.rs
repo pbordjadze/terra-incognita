@@ -73,6 +73,9 @@ fn reed() -> Patch {
 }
 
 /// A small bell: algorithm 5's pairs at 1 : 3.5 and 1 : 1.41, ringing and gone in a second.
+/// How long the bell rings before it is let go: its ring has fallen silent by then (0.5 s).
+const BELL_RING: f32 = 0.6;
+
 fn bell() -> Patch {
     let ring = Env::new([1.0, 0.0, 0.0, 0.0], [0.002, 0.5, 0.1, 0.2]);
     let bite = Env::new([1.0, 0.0, 0.0, 0.0], [0.001, 0.08, 0.1, 0.05]);
@@ -109,6 +112,8 @@ pub struct Sound {
     fm: Fm,
     step: i32,
     held: Option<(Key, f32)>,
+    /// The bell's note and its time left to ring before it is let go (held, it would keep its voice).
+    bell: Option<(Key, f32)>,
     next: f32,
     /// The finger's last step of the scale and the time since a note was played for it.
     finger_step: i32,
@@ -132,6 +137,7 @@ impl Sound {
             fm: Fm::new(vec![reed(), bell()]),
             step: 4,
             held: None,
+            bell: None,
             next: 2.5,
             finger_step: -1,
             since: 1.0,
@@ -156,7 +162,10 @@ impl Sound {
         if e.touches.take() >= 1.0 {
             self.play(at, 0.55, 0.5);
             let p = at as f32 / STEPS as f32 * 1.2 - 0.6;
-            self.fm.note(1, degree(at + 10), 0.12, p);
+            if let Some((k, _)) = self.bell.take() {
+                self.fm.release(k);
+            }
+            self.bell = Some((self.fm.note(1, degree(at + 10), 0.12, p), BELL_RING));
             self.finger_step = at;
             self.since = 0.0;
             self.next = 1.6;
@@ -179,6 +188,13 @@ impl Sound {
             if *left <= 0.0 {
                 self.fm.release(*k);
                 self.held = None;
+            }
+        }
+        if let Some((k, left)) = self.bell.as_mut() {
+            *left -= dt;
+            if *left <= 0.0 {
+                self.fm.release(*k);
+                self.bell = None;
             }
         }
         self.next -= dt;
