@@ -83,7 +83,8 @@ impl Mist {
                     + (noise(fx * 13.0 + t * 0.11, 3.0, self.seed ^ 9) - 0.5) * 0.025;
                 let edge = surface + billow;
                 let body = ((fy - edge) / 0.06).clamp(0.0, 1.0);
-                let lumps = 0.65 + 0.7 * noise(fx * 6.0 + t * 0.04, fy * 5.0 - t * 0.02, self.seed ^ 3);
+                let lumps =
+                    0.65 + 0.7 * noise(fx * 6.0 + t * 0.04, fy * 5.0 - t * 0.02, self.seed ^ 3);
                 let target = body * lumps * bank.max(0.0);
                 let k = &mut self.rho[j * GW + i];
                 let rate = if target > *k { 0.9 } else { 0.6 };

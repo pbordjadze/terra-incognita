@@ -8,16 +8,56 @@ use crate::glass::*;
 use crate::glory_table::{ANGLE_MAX, GLORY, N};
 
 pub const ATLAS: [usize; 2] = [2048, 1664];
-pub const SKY: Region = Region { x: 0, y: 0, w: 2048, h: 640 };
-pub const ROCK: Region = Region { x: 0, y: 640, w: 2048, h: 512 };
-pub const BODY: Region = Region { x: 0, y: 1152, w: 256, h: 512 };
+pub const SKY: Region = Region {
+    x: 0,
+    y: 0,
+    w: 2048,
+    h: 640,
+};
+pub const ROCK: Region = Region {
+    x: 0,
+    y: 640,
+    w: 2048,
+    h: 512,
+};
+pub const BODY: Region = Region {
+    x: 0,
+    y: 1152,
+    w: 256,
+    h: 512,
+};
 /// Two arms side by side: the left (no staff), the right (holding the staff).
-pub const ARM: Region = Region { x: 256, y: 1152, w: 256, h: 512 };
-pub const LEG: Region = Region { x: 512, y: 1152, w: 128, h: 256 };
-pub const FIELD: Region = Region { x: 640, y: 1152, w: 512, h: 512 };
-pub const GLORYR: Region = Region { x: 1152, y: 1152, w: 512, h: 512 };
+pub const ARM: Region = Region {
+    x: 256,
+    y: 1152,
+    w: 256,
+    h: 512,
+};
+pub const LEG: Region = Region {
+    x: 512,
+    y: 1152,
+    w: 128,
+    h: 256,
+};
+pub const FIELD: Region = Region {
+    x: 640,
+    y: 1152,
+    w: 512,
+    h: 512,
+};
+pub const GLORYR: Region = Region {
+    x: 1152,
+    y: 1152,
+    w: 512,
+    h: 512,
+};
 /// The scene lantern's mat: a glass over the whole screen, black but for a brushed oval window.
-pub const MAT: Region = Region { x: 1664, y: 1152, w: 256, h: 512 };
+pub const MAT: Region = Region {
+    x: 1664,
+    y: 1152,
+    w: 256,
+    h: 512,
+};
 
 /// The sky glass spans this many degrees of azimuth either side, and of elevation above and below.
 pub const SKY_AZ: f32 = 40.0;
@@ -97,7 +137,9 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     let far = smooth(0.1, -0.3, el) * (1.0 - smooth(-2.0, -3.2, el));
     let ripple = (noise(az * 1.6, el * 4.0, 15) - 0.5) * 0.6;
     let mut c = Plate::clear();
-    c.glaze(GAMBOGE, 0.45 + ripple * 0.3).glaze(MADDER, 0.45 + ripple * 0.2).glaze(INDIGO, 0.12 - ripple * 0.1);
+    c.glaze(GAMBOGE, 0.45 + ripple * 0.3)
+        .glaze(MADDER, 0.45 + ripple * 0.2)
+        .glaze(INDIGO, 0.12 - ripple * 0.1);
     c.black(0.45 + 0.5 * smooth(-0.8, -3.0, el));
     for k in 0..3 {
         p.t[k] = p.t[k] * (1.0 - far) + c.t[k] * far;
@@ -107,8 +149,11 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     let valley = smooth(-2.6, -4.2, el);
     if valley > 0.0 {
         let mut d = Plate::clear();
-        let trees = (noise(az * 9.0, el * 6.0, 81) - 0.5) * 0.8 + (noise(az * 2.0, el * 1.5, 83) - 0.5) * 0.8;
-        d.glaze(INDIGO, 2.2 + trees).glaze(VERDIGRIS, 0.9).glaze(BISTRE, 1.2 + trees * 0.5);
+        let trees = (noise(az * 9.0, el * 6.0, 81) - 0.5) * 0.8
+            + (noise(az * 2.0, el * 1.5, 83) - 0.5) * 0.8;
+        d.glaze(INDIGO, 2.2 + trees)
+            .glaze(VERDIGRIS, 0.9)
+            .glaze(BISTRE, 1.2 + trees * 0.5);
         d.black(0.75 + 0.2 * smooth(-5.0, -16.0, el));
         let (cx, cy) = ((az * 2.0).floor(), (el * 2.0).floor());
         let h = hash(cx as i32, cy as i32, 85);
@@ -127,14 +172,21 @@ fn sky(u: f32, v: f32) -> [f32; 4] {
     // the hilltops: low humps above the cloud, spruce along their crests
     let mut hill = -9.0f32;
     // the Harz's tops are long and rounded, not peaks: low swells, the highest barely a degree up
-    for (c, w, h) in [(-30.0, 9.0, 0.5), (-14.0, 11.0, 1.0), (2.0, 6.0, 0.3), (16.0, 10.0, 0.8), (32.0, 8.0, 0.45)] {
+    for (c, w, h) in [
+        (-30.0, 9.0, 0.5),
+        (-14.0, 11.0, 1.0),
+        (2.0, 6.0, 0.3),
+        (16.0, 10.0, 0.8),
+        (32.0, 8.0, 0.45),
+    ] {
         let d = (az - c) / w;
         if d.abs() < 1.0 {
             let lumpy = 1.0 + (noise(az * 0.7, c, 3) - 0.5) * 0.3;
             hill = hill.max(-1.6 + (h + 0.9) * lumpy * (1.0 - d * d).sqrt());
         }
     }
-    let teeth = (noise(az * 4.0, 0.0, 5) - 0.4).max(0.0) * 0.35 + (noise(az * 11.0, 1.0, 6) - 0.5) * 0.08;
+    let teeth =
+        (noise(az * 4.0, 0.0, 5) - 0.4).max(0.0) * 0.35 + (noise(az * 11.0, 1.0, 6) - 0.5) * 0.08;
     let crest = hill + teeth * smooth(-2.0, -1.5, hill);
     // the hills sink into the valley's dark below the cloud's far surface
     let in_hill = inside(el - crest, 0.12) * (1.0 - smooth(-1.0, -1.9, el));
@@ -194,7 +246,9 @@ fn rock(u: f32, v: f32) -> [f32; 4] {
         let tree = spruce(xm, fy);
         let ground_t = ground * (1.0 - tree);
         // between the blocks: peat and bilberry, dark
-        p.glaze(BISTRE, 2.6 * ground_t + 1.5 * tree).glaze(VERDIGRIS, 1.2 * ground_t).glaze(INDIGO, 1.2 + tree);
+        p.glaze(BISTRE, 2.6 * ground_t + 1.5 * tree)
+            .glaze(VERDIGRIS, 1.2 * ground_t)
+            .glaze(INDIGO, 1.2 + tree);
         p.black(0.35 + 0.4 * smooth(0.0, 0.15, fy - rock_top(xm)));
         let a = ground.max(tree);
         for c in 0..3 {
@@ -266,13 +320,19 @@ fn body(u: f32, v: f32) -> [f32; 4] {
     } else {
         0.105 + 0.05 * smooth(0.55, 0.24, q[1])
     };
-    let coat = inside(q[0].abs() - half, 0.006) * inside(0.245 - q[1], 0.006) * inside(q[1] - 0.86, 0.01);
+    let coat =
+        inside(q[0].abs() - half, 0.006) * inside(0.245 - q[1], 0.006) * inside(q[1] - 0.86, 0.01);
     let hat_brim = inside(blob(q, [0.0, 0.925], [0.088, 0.016]), 0.005);
     let hat_crown = inside(rbox(q, [0.0, 0.962], [0.052, 0.038], 0.02), 0.005);
     let head = inside(blob(q, [0.0, 0.885], [0.047, 0.052]), 0.005);
     let queue = inside(capsule(q, [0.0, 0.86], [0.0, 0.8], 0.011), 0.004);
     let collar = inside(blob(q, [0.0, 0.835], [0.07, 0.03]), 0.005);
-    let a = coat.max(hat_brim).max(hat_crown).max(head).max(queue).max(collar);
+    let a = coat
+        .max(hat_brim)
+        .max(hat_crown)
+        .max(head)
+        .max(queue)
+        .max(collar);
     if a <= 0.0 {
         return p.rgba();
     }
@@ -289,10 +349,12 @@ fn body(u: f32, v: f32) -> [f32; 4] {
     // a lighter collar turned up, the hair and its queue tied with a dark ribbon, the hat
     g.glaze(VERDIGRIS, collar * 0.4).glaze(BISTRE, collar * 0.4);
     let hair = head.max(queue) * (1.0 - hat_brim);
-    g.glaze(BISTRE, hair * (1.6 + streak)).glaze(SIENNA, hair * 0.6);
+    g.glaze(BISTRE, hair * (1.6 + streak))
+        .glaze(SIENNA, hair * 0.6);
     let hat = hat_brim.max(hat_crown);
     let band = inside((q[1] - 0.935).abs() - 0.006, 0.003) * hat_crown;
-    g.glaze(INDIGO, hat * (2.2 + streak)).glaze(BISTRE, hat * 1.4);
+    g.glaze(INDIGO, hat * (2.2 + streak))
+        .glaze(BISTRE, hat * 1.4);
     g.black(band * 0.6);
     let lit_rim = smooth(0.9, 0.96, q[1]) * hat_crown;
     for c in 0..3 {
@@ -310,9 +372,20 @@ fn body(u: f32, v: f32) -> [f32; 4] {
 fn arm(u: f32, v: f32) -> [f32; 4] {
     let right = u >= 0.5;
     let uu = if right { u * 2.0 - 1.0 } else { u * 2.0 };
-    let q = [(uu * 2.0 - 1.0) * 0.125, ARM_Y[0] + (ARM_Y[1] - ARM_Y[0]) * v];
+    let q = [
+        (uu * 2.0 - 1.0) * 0.125,
+        ARM_Y[0] + (ARM_Y[1] - ARM_Y[0]) * v,
+    ];
     let (x, y) = (u * 256.0, v * 512.0);
-    let sleeve = inside(capsule(q, [0.0, -0.01], [0.006, -0.33], 0.036 - 0.008 * smooth(0.0, -0.33, q[1])), 0.004);
+    let sleeve = inside(
+        capsule(
+            q,
+            [0.0, -0.01],
+            [0.006, -0.33],
+            0.036 - 0.008 * smooth(0.0, -0.33, q[1]),
+        ),
+        0.004,
+    );
     let hand = inside(blob(q, [0.008, -0.365], [0.022, 0.03]), 0.004);
     let staff = if right {
         inside(capsule(q, [0.018, -0.25], [0.03, -0.86], 0.0085), 0.003)
@@ -332,9 +405,11 @@ fn arm(u: f32, v: f32) -> [f32; 4] {
     g.glaze(INDIGO, sleeve * (0.35 + edge * 0.6));
     let cuff = inside((q[1] + 0.325).abs() - 0.012, 0.004) * sleeve;
     g.glaze(BISTRE, cuff * 0.8);
-    g.glaze(SIENNA, hand * (1.0 - sleeve) * 0.9).glaze(MADDER, hand * (1.0 - sleeve) * 0.25);
+    g.glaze(SIENNA, hand * (1.0 - sleeve) * 0.9)
+        .glaze(MADDER, hand * (1.0 - sleeve) * 0.25);
     let wood = staff * (1.0 - hand) * (1.0 - sleeve);
-    g.glaze(BISTRE, wood * (1.6 + streak)).glaze(SIENNA, wood * 0.8);
+    g.glaze(BISTRE, wood * (1.6 + streak))
+        .glaze(SIENNA, wood * 0.8);
     g.mass(a);
     for c in 0..3 {
         g.t[c] *= a;
@@ -344,9 +419,20 @@ fn arm(u: f32, v: f32) -> [f32; 4] {
 
 /// A leg on its own glass, from the hip at (0, 0): buff breeches, then the boot.
 fn leg(u: f32, v: f32) -> [f32; 4] {
-    let q = [(u * 2.0 - 1.0) * 0.125, LEG_Y[0] + (LEG_Y[1] - LEG_Y[0]) * v];
+    let q = [
+        (u * 2.0 - 1.0) * 0.125,
+        LEG_Y[0] + (LEG_Y[1] - LEG_Y[0]) * v,
+    ];
     let (x, y) = (u * 128.0, v * 256.0);
-    let thigh = inside(capsule(q, [0.0, -0.02], [0.004, -0.24], 0.044 - 0.01 * smooth(0.0, -0.24, q[1])), 0.004);
+    let thigh = inside(
+        capsule(
+            q,
+            [0.0, -0.02],
+            [0.004, -0.24],
+            0.044 - 0.01 * smooth(0.0, -0.24, q[1]),
+        ),
+        0.004,
+    );
     let boot = inside(capsule(q, [0.004, -0.22], [0.0, -0.44], 0.034), 0.004);
     let foot = inside(blob(q, [0.0, -0.455], [0.04, 0.02]), 0.004);
     let b = boot.max(foot);
@@ -357,7 +443,8 @@ fn leg(u: f32, v: f32) -> [f32; 4] {
         return g.rgba();
     }
     let streak = bristles(x, y, 1.57, 1.4, 47) * 0.3;
-    g.glaze(GAMBOGE, thigh * 0.6).glaze(SIENNA, thigh * (0.6 + streak));
+    g.glaze(GAMBOGE, thigh * 0.6)
+        .glaze(SIENNA, thigh * (0.6 + streak));
     g.glaze(BISTRE, b * (2.4 + streak)).glaze(INDIGO, b * 0.8);
     g.mass(a);
     for c in 0..3 {
@@ -414,7 +501,11 @@ fn mat(u: f32, v: f32) -> [f32; 4] {
     let a = q[1].atan2(q[0]);
     let r = (q[0] * q[0] + q[1] * q[1]).sqrt() * (1.0 + (noise(a * 2.0, 0.0, 71) - 0.5) * 0.12);
     let mut p = Plate::clear();
-    p.black(smooth(0.7, 1.0, r + bristles(x, y, a + 1.57, 3.0, 73) * 0.012));
+    p.black(smooth(
+        0.7,
+        1.0,
+        r + bristles(x, y, a + 1.57, 3.0, 73) * 0.012,
+    ));
     p.mass(1.0);
     p.rgba()
 }

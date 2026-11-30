@@ -84,7 +84,8 @@ impl Brocken {
         let tint = sun_tint(s.sun);
         let house = s.house();
         let flick = |k: f32| {
-            (1.0 + 0.025 * (t * 7.3 + k).sin() * (t * 2.9 + k * 2.0).sin() + 0.012 * (t * 23.0 + k).sin())
+            (1.0 + 0.025 * (t * 7.3 + k).sin() * (t * 2.9 + k * 2.0).sin()
+                + 0.012 * (t * 23.0 + k).sin())
                 * house
         };
         let walker_h = h * WALKER_H;
@@ -98,10 +99,20 @@ impl Brocken {
         [
             [w, h, ppp, t],
             [ppd, horizon, s.x * 0.15, s.x],
-            [self.walker_px_per_m(h), slides::ROCK_TOP, mist::TOP, (0.35 + 0.65 * smooth(-1.0, 4.0, s.sun)) * house],
+            [
+                self.walker_px_per_m(h),
+                slides::ROCK_TOP,
+                mist::TOP,
+                (0.35 + 0.65 * smooth(-1.0, 4.0, s.sun)) * house,
+            ],
             [tint[0], tint[1], tint[2], 0.15 + 0.85 * lit],
             [flick(0.0), flick(1.3), flick(2.6) * blades, flick(3.9)],
-            [w * 0.5, stage::ground(s.x) * h, walker_h, (512.0 / walker_h).log2().max(0.0)],
+            [
+                w * 0.5,
+                stage::ground(s.x) * h,
+                walker_h,
+                (512.0 / walker_h).log2().max(0.0),
+            ],
             [s.pose.arm[0], s.pose.arm[1], s.pose.leg[0], s.pose.leg[1]],
             [w * 0.5, horizon + s.sun * ppd, unit, ratio],
             [s.spectre.blur() * unit * 0.12, lit, 3.2, 2.4],
@@ -212,6 +223,12 @@ impl Toy for Brocken {
         }
     }
 
+    /// A shake: a gust over the summit, the cloud torn along and the wind drum cranked hard.
+    fn shaken(&mut self, ctx: &mut Ctx) {
+        self.stage.gust = 1.0;
+        ctx.haptic();
+    }
+
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         // a finger held still off to one side keeps the walker walking that way
@@ -234,7 +251,8 @@ impl Toy for Brocken {
         };
         let steps = std::mem::take(&mut self.stage.steps);
         let gong = std::mem::take(&mut self.stage.gong);
-        self.sound.cue(cue, &steps, gong, std::mem::take(&mut self.tick));
+        self.sound
+            .cue(cue, &steps, gong, std::mem::take(&mut self.tick));
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

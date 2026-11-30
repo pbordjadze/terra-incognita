@@ -69,34 +69,7 @@ pub const EYE_Y: f32 = 0.89;
 
 impl Lanterns {
     pub fn new(gpu: &Gpu) -> Lanterns {
-        let atlas = gpu.texture(&wgpu::TextureDescriptor {
-            label: Some("brocken-atlas"),
-            size: wgpu::Extent3d {
-                width: ATLAS[0] as u32,
-                height: ATLAS[1] as u32,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: MIPS,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-        let smoke = gpu.texture(&wgpu::TextureDescriptor {
-            label: Some("brocken-smoke"),
-            size: wgpu::Extent3d {
-                width: GW as u32,
-                height: GH as u32,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::R16Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
+        let (atlas, smoke) = textures(gpu);
         let uniform = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("brocken-u"),
             size: std::mem::size_of::<Uniform>() as u64,
@@ -112,41 +85,7 @@ impl Lanterns {
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             ..Default::default()
         });
-        let tex = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
-        let bgl = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("brocken"),
-                entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    tex(1),
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        count: None,
-                    },
-                    tex(3),
-                ],
-            });
+        let bgl = layout(gpu);
         let av = atlas.create_view(&Default::default());
         let sv = smoke.create_view(&Default::default());
         let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -261,4 +200,75 @@ impl Lanterns {
         }
         gpu.queue.submit([enc.finish()]);
     }
+}
+
+/// The atlas (mipmapped, sRGB) and the smoke's grid (one half float a cell).
+fn textures(gpu: &Gpu) -> (wgpu::Texture, wgpu::Texture) {
+    let atlas = gpu.texture(&wgpu::TextureDescriptor {
+        label: Some("brocken-atlas"),
+        size: wgpu::Extent3d {
+            width: ATLAS[0] as u32,
+            height: ATLAS[1] as u32,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: MIPS,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let smoke = gpu.texture(&wgpu::TextureDescriptor {
+        label: Some("brocken-smoke"),
+        size: wgpu::Extent3d {
+            width: GW as u32,
+            height: GH as u32,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::R16Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    (atlas, smoke)
+}
+
+/// The pass's bindings: the uniforms, the atlas, a sampler, the smoke.
+fn layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+    let tex = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    gpu.device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("brocken"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                tex(1),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                tex(3),
+            ],
+        })
 }

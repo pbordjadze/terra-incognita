@@ -161,6 +161,8 @@ pub struct Stage {
     pub droplets_mixed: f32,
     crank: f32,
     level: f32,
+    /// a gust (a shake of the phone): 1 at once, dying away
+    pub gust: f32,
     evenings: u32,
 }
 
@@ -199,6 +201,7 @@ impl Stage {
             droplets_mixed: 0.0,
             crank: 0.0,
             level: 0.0,
+            gust: 0.0,
             evenings: 0,
         };
         s.glory = Chariot::new(crate::glory_table::R0_UM / bank.radius, 0.5, 0.6);
@@ -229,7 +232,11 @@ impl Stage {
             self.evenings += 1;
         }
         let want = self.sun_height();
-        let k = if self.on[1] { 1.0 - (-dt / 0.4).exp() } else { 1.0 - (-dt / 1.2).exp() };
+        let k = if self.on[1] {
+            1.0 - (-dt / 0.4).exp()
+        } else {
+            1.0 - (-dt / 1.2).exp()
+        };
         self.sun += (want - self.sun) * k;
         // the weather
         self.bank.age += dt;
@@ -242,11 +249,13 @@ impl Stage {
         // the wind drum is cranked while a bank climbs or drains
         let change = ((level - self.level) / dt.max(1e-3)).abs();
         self.level = level;
-        let want = (change * 4.0).min(1.0) * 0.85 + 0.12;
+        self.gust *= (-dt / 2.5).exp();
+        let want = ((change * 4.0).min(1.0) * 0.85 + 0.06 + self.gust).min(1.0);
         self.crank += (want - self.crank) * (1.0 - (-dt / 0.6).exp());
         let mixed = if self.on[2] { 0.0 } else { 1.0 };
         self.droplets_mixed += (mixed - self.droplets_mixed) * (1.0 - (-dt / 0.5).exp());
-        self.mist.step(dt, level, self.bank.top, 0.25);
+        self.mist
+            .step(dt, level, self.bank.top, 0.25 + 4.0 * self.gust);
         // the shadow: the nearer the cloud's edge, the greater; the cloud's edge comes nearer as the bank
         // climbs (from 40 m off to its place under the crag)
         let near = cloud_near_m(self.x) + (1.0 - level) * 40.0;
@@ -259,7 +268,11 @@ impl Stage {
         let lit = smooth(-0.6, 0.8, self.sun) * (1.0 - smooth(10.0, 18.0, self.sun));
         self.seen = level * lit;
         // the tam-tam, struck once a bank, when the giant is at its greatest (Mémoires I p. 357)
-        if self.bank.n != self.gonged && self.bank.age > 4.0 && self.spectre.v.abs() < 0.02 && self.seen > 0.5 {
+        if self.bank.n != self.gonged
+            && self.bank.age > 4.0
+            && self.spectre.v.abs() < 0.02
+            && self.seen > 0.5
+        {
             self.gong = true;
             self.gonged = self.bank.n;
         }
@@ -282,7 +295,8 @@ impl Stage {
         if (old * 2.0).floor() != (self.stride * 2.0).floor() {
             self.steps.push((self.vx.abs() / 1.3).clamp(0.2, 1.0));
         }
-        let swing = (self.stride * std::f32::consts::PI).sin() * (self.vx.abs() / 1.3).min(1.0) * 0.22;
+        let swing =
+            (self.stride * std::f32::consts::PI).sin() * (self.vx.abs() / 1.3).min(1.0) * 0.22;
         self.pose.leg = [swing, -swing];
     }
 
@@ -291,7 +305,10 @@ impl Stage {
         let mut want = [0.0f32; 2];
         if let Some(r) = self.reach {
             // the finger's height raises both arms, the arm on its side more
-            want = [r[1] * (0.75 + 0.25 * (1.0 - r[0])), r[1] * (0.75 + 0.25 * r[0])];
+            want = [
+                r[1] * (0.75 + 0.25 * (1.0 - r[0])),
+                r[1] * (0.75 + 0.25 * r[0]),
+            ];
         } else if self.wave < 1.4 {
             let w = (self.wave / 1.4 * std::f32::consts::PI).sin();
             want = [w * 0.55, w * 0.95];
@@ -301,7 +318,11 @@ impl Stage {
         }
         // from hanging to straight up (with a little swing with the stride)
         let swing = self.pose.leg[0] * 0.5;
-        let flutter = if self.wave < 1.4 { (self.wave * 14.0).sin() * 0.12 } else { 0.0 };
+        let flutter = if self.wave < 1.4 {
+            (self.wave * 14.0).sin() * 0.12
+        } else {
+            0.0
+        };
         self.pose.arm = [
             -(self.raise[0] * 2.7) + swing,
             self.raise[1] * 2.7 - swing + flutter * self.raise[1],
@@ -316,7 +337,11 @@ impl Stage {
     /// The hall's lamps: out at the evening's end while the slides are changed, up again for the next.
     pub fn house(&self) -> f32 {
         let out = smooth(EVENING_S, EVENING_S + 2.0, self.evening);
-        let up = if self.evenings > 0 { smooth(0.0, 1.5, self.evening) } else { 1.0 };
+        let up = if self.evenings > 0 {
+            smooth(0.0, 1.5, self.evening)
+        } else {
+            1.0
+        };
         (1.0 - out) * up
     }
 }

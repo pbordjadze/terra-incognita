@@ -88,7 +88,11 @@ impl Bowl {
     /// One sample, `dt` seconds; `n` white noise.
     fn next(&mut self, dt: f32, n: f32, t: f32) -> f32 {
         // the speech of a rubbed glass is slow to come, slower to go
-        let k = if self.want > self.amp { dt / 0.22 } else { dt / 1.1 };
+        let k = if self.want > self.amp {
+            dt / 0.22
+        } else {
+            dt / 1.1
+        };
         self.amp += (self.want - self.amp) * k.min(1.0);
         if self.amp < 1e-5 {
             return 0.0;
@@ -199,18 +203,24 @@ impl Hall {
         self.bowls[0].tune(LOW[i]);
         self.bowls[1].tune(LOW[i + 2]);
         let show = c.seen * (0.35 + 0.65 * c.light);
-        self.bowls[0].want = 0.32 * show;
-        self.bowls[1].want = 0.18 * show * (0.5 + 0.5 * (self.t * 0.13).sin().abs());
+        self.bowls[0].want = 0.5 * show;
+        self.bowls[1].want = 0.3 * show * (0.5 + 0.5 * (self.t * 0.13).sin().abs());
         // the arms' bowl: rubbed while a finger is on the glass, higher as the arms go up
         let j = ((c.arms.clamp(0.0, 1.0)) * (HIGH.len() - 1) as f32).round() as usize;
         self.bowls[2].tune(HIGH[j]);
-        self.bowls[2].want = if c.touching || c.arms > 0.15 { 0.22 } else { 0.0 };
+        self.bowls[2].want = if c.touching || c.arms > 0.15 {
+            0.32
+        } else {
+            0.0
+        };
     }
 
     fn strike(&mut self) {
         // a large tam-tam's partials: a low, crowded, inharmonic set
         let base = 58.0;
-        let ratios = [1.0, 1.53, 2.11, 2.48, 2.97, 3.61, 4.23, 5.07, 5.93, 7.18, 8.41, 9.9, 11.6, 13.9];
+        let ratios = [
+            1.0, 1.53, 2.11, 2.48, 2.97, 3.61, 4.23, 5.07, 5.93, 7.18, 8.41, 9.9, 11.6, 13.9,
+        ];
         self.gong.clear();
         for (k, r) in ratios.iter().enumerate() {
             let h = crate::glass::hash(k as i32, 3, 77);
@@ -265,20 +275,21 @@ impl Hall {
         }
         self.peas *= (-dt / 0.004).exp();
         let click = self.peas * n;
-        self.pea_lp += (click - self.pea_lp) * 0.55;
-        self.pea_hp = self.pea_lp - self.pea_hp * 0.0;
-        rain += self.pea_hp * (0.06 + 0.35 * c.roll + 0.12 * c.wind);
+        // the card's rattle: a band round 2–4 kHz
+        self.pea_lp += (click - self.pea_lp) * 0.45;
+        self.pea_hp += (self.pea_lp - self.pea_hp) * 0.06;
+        rain += (self.pea_lp - self.pea_hp) * (0.006 + 0.2 * c.roll + 0.03 * c.wind);
         // the wind drum: slats against taffeta, a whistle rising with the crank, chopped by the slats
         let crank = c.wind;
-        let fc = 280.0 + 700.0 * crank;
-        let q = 0.08;
+        let fc = 240.0 + 520.0 * crank;
+        let q = 0.035;
         let w0 = (std::f32::consts::TAU * fc * dt).min(1.2);
         let hp = n - self.wind_bp[0] * q * 2.0 - self.wind_bp[1];
         self.wind_bp[0] += w0 * hp;
         self.wind_bp[1] += w0 * self.wind_bp[0];
         self.drum = (self.drum + dt * (2.0 + 14.0 * crank)).fract();
         let chop = 0.55 + 0.45 * (self.drum * std::f32::consts::TAU).sin();
-        let wind = self.wind_bp[0] * chop * crank * 0.18;
+        let wind = self.wind_bp[0] * chop * crank * crank * 0.05;
         // the carriage's copper rollers on their wooden runners
         self.roll_lp[0] += (n - self.roll_lp[0]) * 0.012;
         self.roll_lp[1] += (self.roll_lp[0] - self.roll_lp[1]) * 0.012;
@@ -290,7 +301,8 @@ impl Hall {
         for (st, a) in &mut self.steps {
             *st += dt;
             let e = (-*st / 0.035).exp();
-            steps += n * e * *a * 0.35 + (*st * 90.0 * std::f32::consts::TAU).sin() * (-*st / 0.06).exp() * *a * 0.3;
+            steps += n * e * *a * 0.35
+                + (*st * 90.0 * std::f32::consts::TAU).sin() * (-*st / 0.06).exp() * *a * 0.3;
         }
         self.steps.retain(|(st, _)| *st < 0.3);
         let gong = self.gong_sample(dt);
