@@ -589,24 +589,24 @@ impl<T: Toy> Run<T> {
                     }
                     self.host.set_switch(i, on);
                 }
-                What::Show => {
-                    let e = &events[it.ev];
-                    let (show, open) = (e.show.as_deref(), self.host.info.sheet_open());
-                    if self.strict && show != Some("demo") && !open {
-                        anyhow::bail!("event at t={}: show {show:?}: the sheet must be open (tap \"info\" first)", e.t);
-                    }
-                    match (show, show.and_then(crate::info::Kind::by_wing)) {
-                        (Some("demo"), _) => self.host.open_info(it.t),
-                        (Some("origins"), _) => self.host.send(crate::chrome::In::Origins),
-                        (_, Some(kind)) => self.host.send(crate::chrome::In::Wing { kind }),
-                        (other, None) => anyhow::bail!(
-                            "event at t={}: show {other:?}: \"demo\", \"origins\" or a museum wing (\"place\")",
-                            e.t
-                        ),
-                    }
-                }
+                What::Show => self.show(&events[it.ev], it.t)?,
             }
             self.next += 1;
+        }
+        Ok(())
+    }
+
+    /// One of the sheet's buttons pressed (`show`: "demo", "origins" or a museum wing).
+    fn show(&mut self, e: &Event, t: f64) -> anyhow::Result<()> {
+        let show = e.show.as_deref();
+        if self.strict && show != Some("demo") && !self.host.info.sheet_open() {
+            anyhow::bail!("event at t={}: show {show:?}: tap \"info\" first", e.t);
+        }
+        match (show, show.and_then(crate::info::Kind::by_wing)) {
+            (Some("demo"), _) => self.host.open_info(t),
+            (Some("origins"), _) => self.host.send(crate::chrome::In::Origins),
+            (_, Some(kind)) => self.host.send(crate::chrome::In::Wing { kind }),
+            (other, None) => anyhow::bail!("event at t={}: show {other:?}: no such button", e.t),
         }
         Ok(())
     }

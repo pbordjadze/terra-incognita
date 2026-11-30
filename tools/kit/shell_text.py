@@ -121,6 +121,20 @@ def sheet_tabs(d, x0, y, wings, chosen, k):
         x += tw + 4
 
 
+def museum_h(doors, tabs):
+    """The museum's doors' and tabs' height, in points."""
+    return (DOORS_H if doors else 0) + (TABS_H if tabs else 0)
+
+
+def sheet_museum(d, x0, w, y, doors, tabs, k):
+    """From `y`, the museum's doors (rules page) or its tabs (origins page); returns the `y` after them."""
+    if doors:
+        sheet_doors(d, x0, w, y + 6, doors, k)
+    if tabs:
+        sheet_tabs(d, x0, y, tabs[0], tabs[1], k)
+    return y + museum_h(doors, tabs)
+
+
 def sheet(img, text, k, top=False, switch_text=None, more=None, doors=None, tabs=None):
     """The sheet: at most 480 points wide, centred, its foot 60 points above the screen's (or hung from the top);
     the rules, a row a switch, and under a hairline the buttons."""
@@ -132,10 +146,8 @@ def sheet(img, text, k, top=False, switch_text=None, more=None, doors=None, tabs
     th = sum(r[3] + r[4] for r in rows)
     sw_h = (6 if rows else 0) + SWITCH_ROW * len(sws)
     more_h = (12 + MORE_ROW) if links else 0
-    doors_h = DOORS_H if doors else 0
-    tabs_h = TABS_H if tabs else 0
     foot = H - 60
-    h = min(th + sw_h + more_h + doors_h + tabs_h + 2 * PAD[0], foot - SAFE_TOP - 8)
+    h = min(th + sw_h + more_h + museum_h(doors, tabs) + 2 * PAD[0], foot - SAFE_TOP - 8)
     x0, y0 = (W - w) / 2, (SAFE_TOP + 8 if top else foot - h)
     glass(img, tuple(round(v * k) for v in (x0, y0, x0 + w, y0 + h)), k, 16)
     d = ImageDraw.Draw(img, 'RGBA')
@@ -147,12 +159,7 @@ def sheet(img, text, k, top=False, switch_text=None, more=None, doors=None, tabs
     if links:
         sheet_links(d, x0, w, y + 6, links, k)
         y += more_h
-    if doors:
-        sheet_doors(d, x0, w, y + 6, doors, k)
-        y += doors_h
-    if tabs:
-        sheet_tabs(d, x0, y, tabs[0], tabs[1], k)
-        y += tabs_h
+    y = sheet_museum(d, x0, w, y, doors, tabs, k)
     y += 6 if rows and sws and not links else 0
     for t, f, a, before, lh in rows:
         y += before
