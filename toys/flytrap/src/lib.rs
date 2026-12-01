@@ -20,7 +20,7 @@ use bugs::{Bug, Kind, On, Rng};
 use mesh::Mesh;
 use render::Film;
 use scene::{Cam, V3};
-use toy_kit::{Ctx, Phase, PointerEvent, Toy};
+use toy_kit::{later::Later, Ctx, Phase, PointerEvent, Toy};
 use trap::{Event, Trap};
 
 /// Where the toy is: the Green Swamp Preserve, Brunswick County, North Carolina (lon, lat).
@@ -43,7 +43,8 @@ const REACH_PT: f64 = 34.0;
 type Finger = (u64, [f64; 2], Option<(usize, usize, usize)>, f32);
 
 pub struct Flytrap {
-    film: Option<Film>,
+    /// Made off the frame (`Film::later`), `warm` waiting for it; the tests' patch has none, never drawn.
+    film: Option<Later<Film>>,
     /// The last drawing's vertices, kept so the next is built without allocating.
     verts: Vec<mesh::Vert>,
     traps: Vec<Trap>,
@@ -78,7 +79,7 @@ impl Flytrap {
     /// a fly comes in; ants cross the sand; a trap at the back is digesting, another reopening; the
     /// pollinator works the flowers.
     /// The patch at its opening, with or without its film (the tests have no GPU).
-    fn build(seed: u32, film: Option<Film>, size: [f32; 3], soft: bool) -> Flytrap {
+    fn build(seed: u32, film: Option<Later<Film>>, size: [f32; 3], soft: bool) -> Flytrap {
         let traps: Vec<Trap> = scene::leaves().into_iter().map(Trap::new).collect();
         let mut toy = Flytrap {
             film,
@@ -407,14 +408,14 @@ impl Toy for Flytrap {
             .ok()
             .and_then(|s| s.parse().ok())
             .unwrap_or(0x0f17_7a95u32);
-        let film = Film::new(&ctx.gpu, [ctx.width, ctx.height]);
+        let film = Film::later(&ctx.gpu, [ctx.width, ctx.height]);
         let size = [ctx.width as f32, ctx.height as f32, ctx.ppp as f32];
         Ok(Flytrap::build(seed, Some(film), size, ctx.reduce_motion))
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
         self.last_size = Some([ctx.width as f32, ctx.height as f32, ctx.ppp as f32]);
-        if let Some(f) = &mut self.film {
+        if let Some(f) = self.film.as_mut().and_then(Later::get_mut) {
             f.resize(&ctx.gpu, [ctx.width, ctx.height]);
         }
     }
@@ -505,11 +506,15 @@ impl Toy for Flytrap {
         self.pit.set(&flies, tension, self.t);
     }
 
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.film.as_mut().is_none_or(Later::ready)
+    }
     fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
-        let mut film = self
-            .film
-            .take()
-            .unwrap_or_else(|| Film::new(&ctx.gpu, [ctx.width, ctx.height]));
+        let Some(reel) = self.film.as_mut() else {
+            return;
+        };
+        reel.wait();
+        let film = reel.get_mut().expect("the film, made by wait");
         if film.size != [ctx.width, ctx.height] {
             film.resize(&ctx.gpu, [ctx.width, ctx.height]);
         }
@@ -545,7 +550,7 @@ impl Toy for Flytrap {
                     ctx.height as f32,
                 );
             }
-            let u = film_uniform(&film, &cam, d, t, ctx, self.soft);
+            let u = film_uniform(film, &cam, d, t, ctx, self.soft);
             if std::env::var_os("FLYTRAP_LOG").is_some() && d % 32 == 0 {
                 println!("drawing {d}: {} vertices", m.v.len());
             }
@@ -554,7 +559,6 @@ impl Toy for Flytrap {
             self.verts = m.v;
         }
         film.show(&ctx.gpu, out);
-        self.film = Some(film);
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {

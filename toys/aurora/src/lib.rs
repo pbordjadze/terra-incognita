@@ -20,6 +20,7 @@ use lumia::Lumia;
 use score::Desk;
 use sky::{Happened, Sky, Stage, PINK, RAYS, RED, RULES, STORMS};
 use sound::Sound;
+use toy_kit::later::Later;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 use view::View;
@@ -44,7 +45,8 @@ struct Finger {
 pub struct Aurora {
     sky: Sky,
     view: View,
-    lumia: Lumia,
+    /// Its pipeline compiled off the frame (about 70 ms of the opening here): `warm` waits for it.
+    lumia: Later<Lumia>,
     desk: Desk,
     score: Vec<[f32; 4]>,
     sound: Sound,
@@ -206,7 +208,10 @@ impl Toy for Aurora {
         Ok(Aurora {
             sky,
             view,
-            lumia: Lumia::new(&ctx.gpu),
+            lumia: {
+                let gpu = ctx.gpu.clone();
+                Later::new(move || Lumia::new(&gpu))
+            },
             desk,
             score: Vec::with_capacity(score::LEN),
             sound: Sound::default(),
@@ -215,6 +220,10 @@ impl Toy for Aurora {
             t: 0.0,
             flash: 0.0,
         })
+    }
+
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.lumia.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -260,7 +269,10 @@ impl Toy for Aurora {
             light,
             &mut self.score,
         );
-        self.lumia.draw(&ctx.gpu, target, size, &self.score, forms);
+        self.lumia.wait();
+        if let Some(lumia) = self.lumia.get_mut() {
+            lumia.draw(&ctx.gpu, target, size, &self.score, forms);
+        }
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {

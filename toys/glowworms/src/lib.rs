@@ -26,6 +26,7 @@ use colony::{Colony, Rng, RULES};
 use dome::{Dome, Scene};
 use projector::{Frame, Projector};
 use sound::{Cue, Sound, SECTORS};
+use toy_kit::later::Later;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 use water::Water;
@@ -67,7 +68,8 @@ pub struct Waitomo {
     colony: Colony,
     projector: Projector,
     water: Water,
-    dome: Dome,
+    /// Its pipeline compiled off the frame (about 20 ms of the opening here): `warm` waits for it.
+    dome: Later<Dome>,
     frame: Frame,
     sound: Sound,
     fingers: Vec<Finger>,
@@ -359,7 +361,10 @@ impl Toy for Waitomo {
             colony,
             projector,
             water: Water::default(),
-            dome: Dome::new(&ctx.gpu),
+            dome: {
+                let gpu = ctx.gpu.clone();
+                Later::new(move || Dome::new(&gpu))
+            },
             frame: Frame::default(),
             sound: Sound::default(),
             fingers: Vec::new(),
@@ -484,7 +489,9 @@ impl Toy for Waitomo {
             floor: self.projector.ambient * 0.004,
             rings: &self.water.rings,
         };
-        self.dome.draw(
+        self.dome.wait();
+        let dome = self.dome.get_mut().expect("the dome, made by wait");
+        dome.draw(
             &ctx.gpu,
             target,
             [ctx.width.max(1), ctx.height.max(1)],
@@ -492,6 +499,10 @@ impl Toy for Waitomo {
             &self.frame,
             &scene,
         );
+    }
+
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.dome.ready()
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {

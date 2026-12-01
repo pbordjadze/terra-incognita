@@ -28,7 +28,8 @@ use project::{fit, Projector, Uniform};
 use scene::{Decor, Scene};
 use sound::{Cue, Sound};
 use tide::{Record, Water};
-use toy_kit::gpu::textures::decode;
+use toy_kit::gpu::textures::{decode, Pixels};
+use toy_kit::later::Later;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 use water::Ground;
 
@@ -48,7 +49,8 @@ pub struct Acqua {
     water: Water,
     ground: Ground,
     crowd: Crowd,
-    decor: Decor,
+    /// The slide and what is made from it, off the frame (`Slide`): `warm` waits for it.
+    slide: Later<Slide>,
     square: Square,
     depth: Vec<f32>,
     rgba: Vec<u8>,
@@ -59,7 +61,8 @@ pub struct Acqua {
     stage: usize,
     timing: bool,
     held: [u32; 2],
-    projector: Projector,
+    /// The two squares painted before the first frame (in `warm`'s slices, not at the touch).
+    primed: u8,
     /// which band slot is newest, and the band's frame count and when it last turned
     slot: usize,
     frame: u32,
@@ -75,6 +78,33 @@ pub struct Acqua {
     size_pt: [f64; 2],
 }
 
+/// The lantern slide decoded and what is made from it: the décor's glass the water reflects, and the
+/// projector (its pipeline). Made on a thread of its own while the card rises: at the touch they took about
+/// 60 ms of an opening the kit holds to 150.
+struct Slide {
+    decor: Decor,
+    projector: Projector,
+}
+
+impl Slide {
+    fn make(gpu: &toy_kit::Gpu, png: &[u8]) -> Slide {
+        // (a bundled picture that won't decode is a broken build: a black slide, logged, not an abort)
+        let px = decode(png, 4).unwrap_or_else(|e| {
+            toy_kit::log(&format!("acquaalta: slide.png won't decode: {e:#}"));
+            Pixels {
+                width: 2,
+                height: 2,
+                channels: 4,
+                data: vec![0; 16],
+            }
+        });
+        Slide {
+            decor: Decor::from_slide(px.width, px.height, &px.data),
+            projector: Projector::new(gpu, &px),
+        }
+    }
+}
+
 impl Acqua {
     /// Paints the next slice of the coming square (`scene::STAGES` of them, then its finish); false once
     /// the square is ready.
@@ -84,10 +114,11 @@ impl Acqua {
         }
         let next = self.frame.wrapping_add(1);
         let t0 = toy_kit::wall_clock();
+        self.slide.wait();
         let scene = Scene {
             ground: &self.ground,
             crowd: &self.crowd,
-            decor: &self.decor,
+            decor: &self.slide.get().expect("the slide, made by wait").decor,
             wind: self.wind as f32,
             drains: self.on[1],
             frame: next,
@@ -106,12 +137,6 @@ impl Acqua {
         }
         self.stage += 1;
         true
-    }
-
-    /// The drum turns to the next square: whatever of it is still unpainted is painted now.
-    fn turn(&mut self) {
-        while self.step() {}
-        self.swap();
     }
 
     /// The painted square goes up on the drum, the one before it stays in the other slot.
@@ -140,18 +165,19 @@ impl Acqua {
 impl Toy for Acqua {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let record = Record::read(&ctx.assets.read("tide.bin")?)?;
-        let slide = decode(&ctx.assets.read("slide.png")?, 4)?;
-        let decor = Decor::from_slide(slide.width, slide.height, &slide.data);
-        let projector = Projector::new(&ctx.gpu, &slide);
+        let slide = {
+            let (gpu, png) = (ctx.gpu.clone(), ctx.assets.read("slide.png")?);
+            Later::new(move || Slide::make(&gpu, &png))
+        };
         let water = Water::new(&record);
         let mut ground = Ground::new();
         ground.settle(water.level);
-        let mut toy = Acqua {
+        Ok(Acqua {
             record,
             water,
             ground,
             crowd: Crowd::new(),
-            decor,
+            slide,
             square: Square::new(),
             depth: Vec::new(),
             rgba: vec![0; band::N * band::N * 4],
@@ -160,7 +186,7 @@ impl Toy for Acqua {
             stage: 0,
             timing: std::env::var("ACQUA_TIME").is_ok(),
             held: [u32::MAX; 2],
-            projector,
+            primed: 0,
             slot: 0,
             frame: 0,
             turned: 0.0,
@@ -172,11 +198,26 @@ impl Toy for Acqua {
             t: 0.0,
             reduce: ctx.reduce_motion,
             size_pt: ctx.points(),
-        };
-        // both slots hold a drawing before the first frame
-        toy.turn();
-        toy.turn();
-        Ok(toy)
+        })
+    }
+
+    // both slots hold a drawing before the first frame: the slide made, then two squares painted, a few
+    // milliseconds of stages a slice
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        if !self.slide.ready() {
+            return false;
+        }
+        let t0 = toy_kit::wall_clock();
+        while self.primed < 2 {
+            while self.step() {
+                if toy_kit::wall_clock() - t0 > 0.006 {
+                    return false;
+                }
+            }
+            self.swap();
+            self.primed += 1;
+        }
+        true
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -285,12 +326,14 @@ impl Toy for Acqua {
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         // the newest square in its slot and the one before in the other, whatever drew in between
         let (new, old) = (self.slot, 1 - self.slot);
+        self.slide.wait();
+        let projector = &self.slide.get().expect("the slide, made by wait").projector;
         if self.held[new] != self.frame {
-            self.projector.upload(&ctx.gpu, new, &self.rgba);
+            projector.upload(&ctx.gpu, new, &self.rgba);
             self.held[new] = self.frame;
         }
         if self.held[old] != self.frame.wrapping_sub(1) {
-            self.projector.upload(&ctx.gpu, old, &self.prev);
+            projector.upload(&ctx.gpu, old, &self.prev);
             self.held[old] = self.frame.wrapping_sub(1);
         }
         let size = [ctx.width as f32, ctx.height as f32];
@@ -331,7 +374,7 @@ impl Toy for Acqua {
             sq: [view::SQ0[0], view::SQ0[1], view::SQ, view::SW],
             misc: [view::SH, flick(3), flick(5), between],
         };
-        self.projector.draw(&ctx.gpu, target, self.slot, &u);
+        projector.draw(&ctx.gpu, target, self.slot, &u);
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
