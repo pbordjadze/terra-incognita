@@ -199,6 +199,23 @@ fn rained(w: f32, h: f32) -> Island {
     island
 }
 
+impl RedCrabs {
+    /// A slice of the run ahead the toy opens on; true once it is done.
+    fn run_ahead_part(&mut self, _ctx: &mut Ctx) -> bool {
+        for _ in 0..4 {
+            if self.run_ahead == 0 {
+                break;
+            }
+            self.island.step(1.0 / 30.0);
+            self.run_ahead -= 1;
+            if self.run_ahead == 0 {
+                self.island.t = 0.0;
+            }
+        }
+        self.run_ahead == 0
+    }
+}
+
 impl Toy for RedCrabs {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size_pt = ctx.points();
@@ -218,18 +235,10 @@ impl Toy for RedCrabs {
         })
     }
 
-    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        for _ in 0..4 {
-            if self.run_ahead == 0 {
-                break;
-            }
-            self.island.step(1.0 / 30.0);
-            self.run_ahead -= 1;
-            if self.run_ahead == 0 {
-                self.island.t = 0.0;
-            }
-        }
-        self.run_ahead == 0
+    // (its ground's pipeline is made on a thread of its own: toy_kit::backdrop)
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        let ready = self.ground.ready();
+        self.run_ahead_part(ctx) && ready
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {

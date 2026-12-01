@@ -36,12 +36,12 @@ def main():
     bg, fg = layers(src)
     out = res / 'drawable-nodpi'
     out.mkdir(parents=True, exist_ok=True)
-    bg.resize((SIZE, SIZE), Image.LANCZOS).save(out / 'ic_launcher_background.png')
+    bg.resize((SIZE, SIZE), Image.Resampling.LANCZOS).save(out / 'ic_launcher_background.png')
     # the globe of birds into the safe zone, on a clear layer
     box = fg.getbbox() or (0, 0, fg.width, fg.height)
     globe = fg.crop(box)
     s = SIZE * GLOBE / max(globe.size)
-    globe = globe.resize((round(globe.width * s), round(globe.height * s)), Image.LANCZOS)
+    globe = globe.resize((round(globe.width * s), round(globe.height * s)), Image.Resampling.LANCZOS)
     layer = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
     at = ((SIZE - globe.width) // 2, (SIZE - globe.height) // 2)
     layer.alpha_composite(globe, at)

@@ -22,18 +22,7 @@ pub struct Pixels {
 }
 
 pub fn decode(bytes: &[u8], channels: u32) -> anyhow::Result<Pixels> {
-    let img = image::load_from_memory(bytes)?;
-    let (width, height) = (img.width(), img.height());
-    let data = match channels {
-        1 => img.to_luma8().into_raw(),
-        _ => img.to_rgba8().into_raw(),
-    };
-    Ok(Pixels {
-        width,
-        height,
-        channels: if channels == 1 { 1 } else { 4 },
-        data,
-    })
+    Ok(widen(image::load_from_memory(bytes)?, channels))
 }
 
 /// Sends what was written so far and waits for it: wgpu keeps every `write_texture`'s copy of the
@@ -49,28 +38,214 @@ pub fn settle(gpu: &Gpu) {
 /// best; wrapping east-west is immaterial at a texel's scale).
 fn half(p: &Pixels) -> Pixels {
     let (w, h, c) = (
-        (p.width / 2).max(1),
-        (p.height / 2).max(1),
+        (p.width / 2).max(1) as usize,
+        (p.height / 2).max(1) as usize,
         p.channels as usize,
     );
-    let mut data = vec![0u8; (w * h) as usize * c];
-    for y in 0..h as usize {
-        for x in 0..w as usize {
-            for k in 0..c {
-                let mut s = 0u32;
-                for (dy, dx) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
-                    let sx = (2 * x + dx).min(p.width as usize - 1);
-                    let sy = (2 * y + dy).min(p.height as usize - 1);
-                    s += p.data[(sy * p.width as usize + sx) * c + k] as u32;
+    let (sw, sh) = (p.width as usize, p.height as usize);
+    let mut data = vec![0u8; w * h * c];
+    for (y, out) in data.chunks_exact_mut(w * c).enumerate() {
+        // (a side of one texel repeats its edge: the second row or column is the first again)
+        let r0 = &p.data[(2 * y).min(sh - 1) * sw * c..][..sw * c];
+        let r1 = &p.data[(2 * y + 1).min(sh - 1) * sw * c..][..sw * c];
+        if sw >= 2 * w {
+            for (x, o) in out.chunks_exact_mut(c).enumerate() {
+                let i = 2 * x * c;
+                for k in 0..c {
+                    let s = r0[i + k] as u32
+                        + r0[i + c + k] as u32
+                        + r1[i + k] as u32
+                        + r1[i + c + k] as u32;
+                    o[k] = ((s + 2) / 4) as u8;
                 }
-                data[(y * w as usize + x) * c + k] = ((s + 2) / 4) as u8;
+            }
+        } else {
+            // one texel wide
+            for (k, o) in out.iter_mut().enumerate() {
+                let s = 2 * r0[k] as u32 + 2 * r1[k] as u32;
+                *o = ((s + 2) / 4) as u8;
             }
         }
     }
     Pixels {
-        width: w,
-        height: h,
+        width: w as u32,
+        height: h as u32,
         channels: c as u32,
+        data,
+    }
+}
+
+/// Writes one mip level of `texture` from `level`'s pixels.
+fn upload_level(gpu: &Gpu, texture: &wgpu::Texture, m: u32, level: &Pixels) {
+    gpu.queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: m,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &level.data,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(level.width * level.channels),
+            rows_per_image: None,
+        },
+        wgpu::Extent3d {
+            width: level.width,
+            height: level.height,
+            depth_or_array_layers: 1,
+        },
+    );
+}
+
+/// A picture made into a mipped texture a piece at a time (`step`), for a toy's `warm`: the decoding, the
+/// widening to RGBA and each mip are separate pieces, so no one of them holds a frame for long (a
+/// 2048-texel picture is some 60 ms in one go on a fast machine, more on the web). The decoding starts at
+/// once on a thread of its own where there are threads (`Later`); in a browser it is a piece of its own.
+/// The texture is exactly `Texture::from_pixels(&decode(bytes))`'s.
+pub struct Loading {
+    label: String,
+    /// (widened in a slice of its own in a browser; on the decoding thread elsewhere)
+    #[cfg(target_arch = "wasm32")]
+    channels: u32,
+    srgb: bool,
+    stage: Stage,
+}
+
+/// What the decoding thread hands back: the pixels widened too where there are threads (that took some
+/// 20 ms of a warming slice for a large photograph), the image alone in a browser, which widens it in a
+/// slice of its own.
+enum Decoded {
+    #[cfg(target_arch = "wasm32")]
+    Image(image::DynamicImage),
+    #[cfg(not(target_arch = "wasm32"))]
+    Pixels(Pixels),
+}
+
+enum Stage {
+    Decoding(crate::later::Later<image::ImageResult<Decoded>>),
+    #[cfg(target_arch = "wasm32")]
+    Image(image::DynamicImage),
+    Pixels(Pixels),
+    Mips {
+        texture: wgpu::Texture,
+        // the level last written, and the next to make from it
+        last: Pixels,
+        width: u32,
+        height: u32,
+        next: u32,
+        mips: u32,
+    },
+    Done(Texture),
+    Gone,
+}
+
+impl Loading {
+    /// `bytes` a PNG or JPEG; `channels` as `decode` takes them.
+    pub fn new(label: &str, bytes: Vec<u8>, channels: u32, srgb: bool) -> Loading {
+        Loading {
+            label: label.to_string(),
+            #[cfg(target_arch = "wasm32")]
+            channels,
+            srgb,
+            stage: Stage::Decoding(crate::later::Later::new(move || {
+                let img = image::load_from_memory(&bytes)?;
+                #[cfg(not(target_arch = "wasm32"))]
+                return Ok(Decoded::Pixels(widen(img, channels)));
+                #[cfg(target_arch = "wasm32")]
+                Ok(Decoded::Image(img))
+            })),
+        }
+    }
+
+    /// One piece of the work; true once the texture is made (`texture`). A picture that will not decode
+    /// is an error, once.
+    pub fn step(&mut self, gpu: &Gpu) -> anyhow::Result<bool> {
+        self.stage = match std::mem::replace(&mut self.stage, Stage::Gone) {
+            Stage::Decoding(mut d) => {
+                if !d.ready() {
+                    self.stage = Stage::Decoding(d);
+                    return Ok(false);
+                }
+                match d.take().expect("decoded")? {
+                    #[cfg(target_arch = "wasm32")]
+                    Decoded::Image(img) => Stage::Image(img),
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Decoded::Pixels(p) => Stage::Pixels(p),
+                }
+            }
+            #[cfg(target_arch = "wasm32")]
+            Stage::Image(img) => Stage::Pixels(widen(img, self.channels)),
+            Stage::Pixels(p) => {
+                let (texture, mips) = Texture::blank_mipped(gpu, &self.label, &p, self.srgb);
+                upload_level(gpu, &texture, 0, &p);
+                // (sent at once, so its staging copy is let go when the GPU is done with it, without
+                // waiting here for that, as `settle` does)
+                gpu.queue.submit([]);
+                Stage::Mips {
+                    texture,
+                    width: p.width,
+                    height: p.height,
+                    last: p,
+                    next: 1,
+                    mips,
+                }
+            }
+            Stage::Mips {
+                texture,
+                last,
+                width,
+                height,
+                next,
+                mips,
+            } => {
+                if next < mips {
+                    let level = half(&last);
+                    upload_level(gpu, &texture, next, &level);
+                    gpu.queue.submit([]);
+                    Stage::Mips {
+                        texture,
+                        last: level,
+                        width,
+                        height,
+                        next: next + 1,
+                        mips,
+                    }
+                } else {
+                    let view = texture.create_view(&Default::default());
+                    Stage::Done(Texture {
+                        texture,
+                        view,
+                        width,
+                        height,
+                    })
+                }
+            }
+            done => done,
+        };
+        Ok(matches!(self.stage, Stage::Done(_)))
+    }
+
+    /// The texture, once `step` has said it is made.
+    pub fn texture(&self) -> Option<&Texture> {
+        match &self.stage {
+            Stage::Done(t) => Some(t),
+            _ => None,
+        }
+    }
+}
+
+/// An image's pixels as `decode` gives them.
+fn widen(img: image::DynamicImage, channels: u32) -> Pixels {
+    let (width, height) = (img.width(), img.height());
+    let data = match channels {
+        1 => img.to_luma8().into_raw(),
+        _ => img.to_rgba8().into_raw(),
+    };
+    Pixels {
+        width,
+        height,
+        channels: if channels == 1 { 1 } else { 4 },
         data,
     }
 }
@@ -78,6 +253,27 @@ fn half(p: &Pixels) -> Pixels {
 impl Texture {
     /// A 2D texture with a full mip chain.
     pub fn from_pixels(gpu: &Gpu, label: &str, p: &Pixels, srgb: bool) -> Texture {
+        let (texture, mips) = Texture::blank_mipped(gpu, label, p, srgb);
+        // mip 0 straight from the picture, each further mip from the last (no copy of the picture)
+        let mut level: Option<Pixels> = None;
+        for m in 0..mips {
+            if m > 0 {
+                level = Some(half(level.as_ref().unwrap_or(p)));
+            }
+            upload_level(gpu, &texture, m, level.as_ref().unwrap_or(p));
+        }
+        settle(gpu);
+        let view = texture.create_view(&Default::default());
+        Texture {
+            texture,
+            view,
+            width: p.width,
+            height: p.height,
+        }
+    }
+
+    /// The texture `from_pixels` makes for `p`, its levels not yet written, and how many it has.
+    fn blank_mipped(gpu: &Gpu, label: &str, p: &Pixels, srgb: bool) -> (wgpu::Texture, u32) {
         let format = match (p.channels, srgb) {
             (1, _) => wgpu::TextureFormat::R8Unorm,
             (_, true) => wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -98,41 +294,7 @@ impl Texture {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        // mip 0 straight from the picture, each further mip from the last (no copy of the picture)
-        let mut level: Option<Pixels> = None;
-        for m in 0..mips {
-            if m > 0 {
-                level = Some(half(level.as_ref().unwrap_or(p)));
-            }
-            let level = level.as_ref().unwrap_or(p);
-            gpu.queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &texture,
-                    mip_level: m,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                &level.data,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(level.width * level.channels),
-                    rows_per_image: None,
-                },
-                wgpu::Extent3d {
-                    width: level.width,
-                    height: level.height,
-                    depth_or_array_layers: 1,
-                },
-            );
-        }
-        settle(gpu);
-        let view = texture.create_view(&Default::default());
-        Texture {
-            texture,
-            view,
-            width: p.width,
-            height: p.height,
-        }
+        (texture, mips)
     }
 
     /// A texture without mips (a data sheet read texel by texel).
@@ -456,5 +618,63 @@ impl Textures {
         }
         self.land_months = (ma, mb);
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{half, Pixels};
+
+    /// `half` as it was first written, texel by texel with every read clamped: the faster one must make
+    /// the same bytes.
+    fn half_by_texel(p: &Pixels) -> Vec<u8> {
+        let (w, h, c) = (
+            (p.width / 2).max(1),
+            (p.height / 2).max(1),
+            p.channels as usize,
+        );
+        let mut data = vec![0u8; (w * h) as usize * c];
+        for y in 0..h as usize {
+            for x in 0..w as usize {
+                for k in 0..c {
+                    let mut s = 0u32;
+                    for (dy, dx) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                        let sx = (2 * x + dx).min(p.width as usize - 1);
+                        let sy = (2 * y + dy).min(p.height as usize - 1);
+                        s += p.data[(sy * p.width as usize + sx) * c + k] as u32;
+                    }
+                    data[(y * w as usize + x) * c + k] = ((s + 2) / 4) as u8;
+                }
+            }
+        }
+        data
+    }
+
+    #[test]
+    fn half_makes_the_same_bytes() {
+        let mut seed = 0x9e37_79b9u32;
+        for (width, height) in [(1, 1), (1, 7), (6, 1), (2, 2), (5, 3), (64, 33), (17, 128)] {
+            for channels in [1, 4] {
+                let data = (0..width * height * channels)
+                    .map(|_| {
+                        seed ^= seed << 13;
+                        seed ^= seed >> 17;
+                        seed ^= seed << 5;
+                        (seed >> 24) as u8
+                    })
+                    .collect();
+                let p = Pixels {
+                    width,
+                    height,
+                    channels,
+                    data,
+                };
+                assert_eq!(
+                    half(&p).data,
+                    half_by_texel(&p),
+                    "{width}x{height}x{channels}"
+                );
+            }
+        }
     }
 }

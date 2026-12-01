@@ -72,6 +72,11 @@ impl Toy for MagnetMarsh {
             heading: true,
         }
     }
+    // (its film's pipelines are made on a thread of their own: toy_kit::film)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.film.ready()
+    }
+
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size_pt = ctx.points();
         let (c, r, ry) = place(size_pt);

@@ -51,9 +51,10 @@ pub struct Film {
     /// the scene as drawn, which the cells are read from
     pub scene: wgpu::TextureView,
     surface: wgpu::TextureView,
-    surface_pipe: wgpu::RenderPipeline,
-    film_pipe: wgpu::RenderPipeline,
-    blit_pipe: wgpu::RenderPipeline,
+    /// Its three pipelines (the cells read, the cells drawn, the drawing shown), made on a thread of
+    /// their own from `new` (`Later`): a toy's `warm` says not done until `ready`, and a draw before then
+    /// waits for them.
+    pipes: crate::later::Later<Pipes>,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     ubuf: wgpu::Buffer,
@@ -99,7 +100,19 @@ fn grid(size: [u32; 2], cells: f32) -> ([u32; 2], f32) {
     (g, cell)
 }
 
+/// A film's pipelines.
+struct Pipes {
+    surface: wgpu::RenderPipeline,
+    film: wgpu::RenderPipeline,
+    blit: wgpu::RenderPipeline,
+}
+
 impl Film {
+    /// Whether its pipelines are made (for the toy's `warm`).
+    pub fn ready(&mut self) -> bool {
+        self.pipes.ready()
+    }
+
     /// `wgsl` holds the toy's `fs_surface` and `fs_main` (the prelude above is put before it);
     /// `cells` across the screen's short side; a new drawing `hz` times a second.
     pub fn new(gpu: &Gpu, label: &str, wgsl: &str, cells: f32, hz: f64, size: [u32; 2]) -> Film {
@@ -136,16 +149,19 @@ impl Film {
                     ),
                 ],
             });
-        let shader = gpu.shader(label, &format!("{PRELUDE}\n{wgsl}"));
-        let surface_pipe = pipeline(
-            gpu,
-            &shader,
-            &layout,
-            "fs_surface",
-            wgpu::TextureFormat::R8Unorm,
-        );
-        let blit_pipe = pipeline(gpu, &shader, &layout, "fs_blit", gpu.format);
-        let film_pipe = gpu.fullscreen_pipeline(label, &shader, &[&layout], None);
+        let pipes = {
+            let (gpu, layout, label) = (gpu.clone(), layout.clone(), label.to_string());
+            let src = format!("{PRELUDE}\n{wgsl}");
+            crate::later::Later::new(move || {
+                let shader = gpu.shader(&label, &src);
+                let r8 = wgpu::TextureFormat::R8Unorm;
+                Pipes {
+                    surface: pipeline(&gpu, &shader, &layout, "fs_surface", r8),
+                    blit: pipeline(&gpu, &shader, &layout, "fs_blit", gpu.format),
+                    film: gpu.fullscreen_pipeline(&label, &shader, &[&layout], None),
+                }
+            })
+        };
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
@@ -162,9 +178,7 @@ impl Film {
         Film {
             scene,
             surface,
-            surface_pipe,
-            film_pipe,
-            blit_pipe,
+            pipes,
             layout,
             sampler,
             ubuf,
@@ -240,7 +254,7 @@ impl Film {
 
     /// The drawing due at `t`; if none is (the last one still shows), shows it on `out` now and says
     /// None, so a toy's draw is `let Some(d) = film.next(gpu, out, t) else { return };`.
-    pub fn next(&self, gpu: &Gpu, out: &wgpu::TextureView, t: f64) -> Option<i64> {
+    pub fn next(&mut self, gpu: &Gpu, out: &wgpu::TextureView, t: f64) -> Option<i64> {
         let d = self.due(t);
         if d.is_none() {
             let mut enc = gpu.device.create_command_encoder(&Default::default());
@@ -274,15 +288,16 @@ impl Film {
     /// toy's own four values, `p.a` in both passes.
     pub fn read(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, d: i64, a: [f32; 4]) {
         self.uniform(gpu, d, a);
+        let pipes = self.pipes.wait();
         let mut rp = pass(enc, &self.surface, "film-cells");
-        rp.set_pipeline(&self.surface_pipe);
+        rp.set_pipeline(&pipes.surface);
         rp.set_bind_group(0, &self.to_surface, &[]);
         rp.draw(0..3, 0..1);
         drop(rp);
         // the cells drawn once a drawing, over the scene they were read from (it isn't needed again
         // until the next drawing), and shown from there every frame
         let mut rp = pass(enc, &self.scene, "film");
-        rp.set_pipeline(&self.film_pipe);
+        rp.set_pipeline(&pipes.film);
         rp.set_bind_group(0, &self.to_film, &[]);
         rp.draw(0..3, 0..1);
         drop(rp);
@@ -290,9 +305,9 @@ impl Film {
     }
 
     /// Shows the last drawing on `out`.
-    pub fn film(&self, enc: &mut wgpu::CommandEncoder, out: &wgpu::TextureView) {
+    pub fn film(&mut self, enc: &mut wgpu::CommandEncoder, out: &wgpu::TextureView) {
         let mut rp = pass(enc, out, "film-show");
-        rp.set_pipeline(&self.blit_pipe);
+        rp.set_pipeline(&self.pipes.wait().blit);
         rp.set_bind_group(0, &self.to_surface, &[]);
         rp.draw(0..3, 0..1);
     }
