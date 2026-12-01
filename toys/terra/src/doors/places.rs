@@ -172,6 +172,26 @@ fn ground_scenes() -> Vec<Door> {
             degree: 6,
             open: rooms::open::<hoh::Hoh>,
         },
+        Door {
+            id: "scramble",
+            name: "The Scramble",
+            place: "Shibuya Crossing, Tokyo",
+            line: "Crowds from every corner sort themselves into lanes.",
+            at: [scramble::PLACE.0, scramble::PLACE.1],
+            tint: [0.88, 0.32, 0.24],
+            degree: 3,
+            open: rooms::open::<scramble::Scramble>,
+        },
+        Door {
+            id: "monarchs",
+            name: "The Monarchs",
+            place: "El Rosario, Michoacán, Mexico",
+            line: "Millions of monarchs in the firs, waiting for the sun.",
+            at: [monarchs::PLACE.0, monarchs::PLACE.1],
+            tint: [0.98, 0.55, 0.12],
+            degree: 3,
+            open: rooms::open::<monarchs::Monarchs>,
+        },
     ]
 }
 
@@ -212,6 +232,16 @@ fn far_places() -> Vec<Door> {
             tint: [0.86, 0.16, 0.08],
             degree: 2,
             open: rooms::open::<redcrabs::RedCrabs>,
+        },
+        Door {
+            id: "sardines",
+            name: "The Sardine Run",
+            place: "Port St Johns, Wild Coast, South Africa",
+            line: "A ball of sardines, and dolphins and gannets closing in.",
+            at: [sardines::PLACE.0, sardines::PLACE.1],
+            tint: [0.98, 0.76, 0.42],
+            degree: 3,
+            open: rooms::open::<sardines::Sardines>,
         },
     ]
 }

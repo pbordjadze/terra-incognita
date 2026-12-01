@@ -1,0 +1,17 @@
+{
+ "_": "A drag walks one person of your own, in black: here from the near corner across to the far one, straight through the oncoming crossers, who step aside and let a lane open round them.",
+ "size": [1179, 2556],
+ "ppp": 3,
+ "seconds": 14,
+ "fps": 30,
+ "events": [
+  { "t": 1.0, "drag": ["ne", "sw"], "for": 9.0 }
+ ],
+ "shots": [
+  { "t": 0.9, "name": "before" },
+  { "t": 4.0, "name": "walking" },
+  { "t": 8.0, "name": "through" },
+  { "t": 13.0, "name": "after" }
+ ],
+ "film": { "from": 0.0, "to": 14.0, "every": 0.0667, "fingers": true }
+}

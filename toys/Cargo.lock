@@ -772,6 +772,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "monarchs"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "moonbow"
 version = "0.1.0"
 dependencies = [
@@ -1219,10 +1230,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "sardines"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "scramble"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "screw"
@@ -1420,12 +1455,15 @@ dependencies = [
  "lanterns",
  "marsh",
  "meander",
+ "monarchs",
  "moonbow",
  "murmuration",
  "nazare",
  "pando",
  "quake",
  "redcrabs",
+ "sardines",
+ "scramble",
  "serde",
  "serde_json",
  "shimmering",

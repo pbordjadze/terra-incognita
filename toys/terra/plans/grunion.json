@@ -1,6 +1,6 @@
 {
  "_": "Grunion Run, its light at Cabrillo Beach, San Pedro, 15 km from the Quake's: no nearness parts them, so once the Earth has come near, one touch raises the Quake's card and the next Grunion Run's; the card touched, it opens on the beach; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":-112.0,\"lat\":30.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\"]}",
+ "restore": "{\"camera\":{\"lon\":-112.0,\"lat\":30.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\"]}",
  "seconds": 24,
  "fps": 20,
  "events": [

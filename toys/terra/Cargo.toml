@@ -45,6 +45,9 @@ strokkur = { path = "../strokkur" }
 flytrap = { path = "../flytrap" }
 lanterns = { path = "../lanterns" }
 acquaalta = { path = "../acquaalta" }
+scramble = { path = "../scramble" }
+monarchs = { path = "../monarchs" }
+sardines = { path = "../sardines" }
 
 [[bin]]
 name = "terra-check"
