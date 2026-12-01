@@ -7,7 +7,10 @@
 //! (a flash is a large thing; the measure needs no detail).
 
 use super::*;
-use crate::flashes::{Meter, Worst};
+// the meter itself, no GPU in it (its tests are the definitions)
+#[path = "flashes.rs"]
+pub(super) mod meter;
+use meter::{Meter, Worst};
 
 /// One plan's flashes, at 60 frames a second.
 pub(super) fn flashes_of<T: Toy>(
@@ -99,7 +102,7 @@ pub fn flashes_main<T: Toy>(name: &str, args: &[String]) {
                 w.t,
                 w.at[0],
                 w.at[1],
-                crate::flashes::LIMIT,
+                meter::LIMIT,
             );
             ok &= !w.fails();
         }
