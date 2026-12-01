@@ -69,11 +69,13 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in
             self.tellTextSize()
+            // (the title and the demo's line take the new size's room, laid out once their fonts have it)
+            self.setNeedsLayout()
         }
         label.maximumContentSizeCategory = ToyView.largestWords
         caption.font = UIFont.preferredFont(forTextStyle: .callout)
         caption.adjustsFontForContentSizeCategory = true
-        caption.numberOfLines = 2
+        caption.numberOfLines = 0
         caption.textAlignment = .center
         caption.textColor = UIColor(white: 1.0, alpha: 0.95)
         captionGlass.layer.cornerRadius = 18
@@ -311,6 +313,10 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// The chrome, changed: each part shown as it now is.
     func apply(_ c: Chrome) {
         let senses = chrome?.senses
+        // (a toy opened, its way back now a button: VoiceOver starts over on it, by its name)
+        if c.backShown && chrome?.backShown != true, let name = c.about?.name {
+            UIAccessibility.post(notification: .screenChanged, argument: name)
+        }
         chrome = c
         showTitle(c.title)
         showCaption(c.caption)
@@ -365,7 +371,10 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
             label.attributedText = s
             label.accessibilityLabel = l.lines.joined(separator: ". ")
         }
-        label.isAccessibilityElement = l.alpha > 0.5
+        let readable = l.alpha > 0.5
+        // (VoiceOver goes to the card's words as soon as they can be read)
+        if readable && !label.isAccessibilityElement { UIAccessibility.post(notification: .layoutChanged, argument: label) }
+        label.isAccessibilityElement = readable
         label.frame = CGRect(x: l.at[0], y: l.at[1], width: l.at[2], height: l.at[3])
         label.sizeToFit()
         label.frame.size.width = l.at[2]
@@ -390,7 +399,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
 
     func layoutTitle() {
         let w = min(bounds.width - 152, 420)
-        title.frame = CGRect(x: (bounds.width - w) / 2, y: safeAreaInsets.top + 14, width: w, height: 24)
+        title.frame = CGRect(x: (bounds.width - w) / 2, y: safeAreaInsets.top + 14, width: w, height: ceil(title.font.lineHeight) + 4)
     }
 
     /// Where the chosen file is kept: the app's own storage, not Documents (the Files app shows that).
@@ -470,8 +479,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
     }
 
-    /// The caption laid out for the screen as it is now (again when it turns): as wide as the line needs (two
-    /// lines at most), centred where the line always was; a line too long for one breaks after its first
+    /// The caption laid out for the screen as it is now (again when it turns): as wide as the line needs (as
+    /// many lines as the reader's text size takes), centred where the line always was; a line too long for one breaks after its first
     /// sentence, not wherever the width runs out.
     func layoutCaption() {
         guard let text = captionText else { return }
@@ -512,6 +521,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
             if !backButton.isHidden { out.append(backButton) }
             if titleText != nil { title.isAccessibilityElement = true; out.append(title) }
             if label.isAccessibilityElement { out.append(label) }
+            if captionText != nil { caption.isAccessibilityElement = true; out.append(caption) }
             for (i, b) in chrome.buttons.enumerated() where b.at.count == 2 {
                 let e = buttonElements[b.label] ?? ButtonElement(accessibilityContainer: self)
                 buttonElements[b.label] = e
