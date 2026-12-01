@@ -1,4 +1,5 @@
 {
+ "strict_taps": true,
  "_": "The museum's wings (Toy::museum): inside Murmuration the sheet shows a door for each wing (Animation, Sound, Science, Place); a door opens that wing's wall labels, the others as tabs: the film its look follows, then where to go and see the real flocks, each with a link out to the original.",
  "size": [
   1170,

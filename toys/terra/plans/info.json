@@ -1,4 +1,5 @@
 {
+ "strict_taps": true,
  "_": "The demo on the Earth (toy-kit info.rs): its ghost finger touches the light nearest the middle and the light's card comes up, as a finger would; a touch on the bare sea puts it away.",
  "size": [
   1170,
