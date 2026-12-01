@@ -13,6 +13,7 @@
 //! notes; the pitches are quantized to a pentatonic scale, as the book's PLS example quantizes them.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// The orchestra's sampling rate (Hz).
@@ -292,7 +293,7 @@ impl Orchestra {
     fn sample(&mut self) -> [f32; 2] {
         let dt = 1.0 / R as f32;
         for i in 0..4 {
-            self.level[i] += (self.target[i] - self.level[i]) * 0.0004;
+            self.level[i] = rest(self.level[i] + (self.target[i] - self.level[i]) * 0.0004);
         }
         let [wind, rain, wet, growing] = self.level;
         let mut out = [0.0f32; 2];
@@ -391,8 +392,10 @@ impl Synth for Orchestra {
                 }
             }
             for c in 0..2 {
-                self.smooth[c][0] += (self.held[c] - self.smooth[c][0]) * a;
-                self.smooth[c][1] += (self.smooth[c][0] - self.smooth[c][1]) * a;
+                self.smooth[c][0] =
+                    rest(self.smooth[c][0] + (self.held[c] - self.smooth[c][0]) * a);
+                self.smooth[c][1] =
+                    rest(self.smooth[c][1] + (self.smooth[c][0] - self.smooth[c][1]) * a);
             }
             for (c, o) in frame.iter_mut().enumerate() {
                 let v = self.smooth[c.min(1)][1];
