@@ -1248,9 +1248,11 @@ pub fn clip<T: Toy>(
 /// The command line of a toy's `check` binary.
 pub fn main<T: Toy>(name: &'static str) {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(run) = args.first().and_then(|a| chaos::mode::<T>(a)) {
+        return run(name, &args[1..]);
+    }
     match args.first().map(String::as_str) {
         Some("flashes") => flashes::flashes_main::<T>(name, &args[1..]),
-        Some(a) if chaos::mode::<T>(a).is_some() => chaos::mode::<T>(a).unwrap()(name, &args[1..]),
         _ => main_with::<T>(name, &args),
     }
 }
