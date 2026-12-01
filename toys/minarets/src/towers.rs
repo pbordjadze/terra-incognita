@@ -30,6 +30,10 @@ const COUPLING: f64 = 0.045;
 const PUSH: f64 = 500.0;
 /// Past this sway (m) the masonry softens and rubs: about the largest the tests measured.
 const SOFT: f64 = 0.05;
+/// The farthest a top leans (m) and the fastest it moves (m/s): the step holds them here, and a save
+/// given back is held to the same.
+pub const X_MAX: f64 = 0.16;
+pub const V_MAX: f64 = 1.5;
 
 /// The rules a switch turns off: the towers alike, the roof joining them, the brick's damping.
 pub const RULES: [&str; 3] = ["Twin towers", "Roof joins them", "Brick damps it"];
@@ -174,8 +178,8 @@ impl Towers {
             if !self.t[i].x.is_finite() || !self.t[i].v.is_finite() {
                 self.t[i] = Tower::default();
             }
-            self.t[i].x = self.t[i].x.clamp(-0.16, 0.16);
-            self.t[i].v = self.t[i].v.clamp(-1.5, 1.5);
+            self.t[i].x = self.t[i].x.clamp(-X_MAX, X_MAX);
+            self.t[i].v = self.t[i].v.clamp(-V_MAX, V_MAX);
             let amp = self.t[i].x.abs().max(self.t[i].v.abs() / self.omega(i));
             self.t[i].amp += (amp - self.t[i].amp) * (h * 3.0).min(1.0);
             // the end of a swing: the velocity changes sign

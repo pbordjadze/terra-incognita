@@ -405,8 +405,8 @@ impl Toy for Minarets {
             .collect();
         if v.len() == 4 {
             for i in 0..2 {
-                self.towers.t[i].x = v[2 * i].clamp(-0.1, 0.1);
-                self.towers.t[i].v = v[2 * i + 1].clamp(-1.0, 1.0);
+                self.towers.t[i].x = v[2 * i].clamp(-towers::X_MAX, towers::X_MAX);
+                self.towers.t[i].v = v[2 * i + 1].clamp(-towers::V_MAX, towers::V_MAX);
             }
         }
     }
