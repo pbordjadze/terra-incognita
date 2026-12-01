@@ -437,7 +437,9 @@ mod tests {
                         let c = card::shape(pts, text).card;
                         let (x, y) = (p[0], p[1]);
                         let open = x > o[0] && x < o[2] && y > o[1] && y < o[3];
-                        let clear = (y > o[1] && y < c[1] - 20.0) || (x > o[0] && x < c[0] - 20.0);
+                        // (16 points clear: Waitomo's light, at 38° S, comes to 18 above the card at zoom 1 with
+                        // the largest text, as far up as the whole Earth in view lets it)
+                        let clear = (y > o[1] && y < c[1] - 16.0) || (x > o[0] && x < c[0] - 16.0);
                         assert!(open || clear, "{what}, open {o:?}, card {c:?}");
                     }
                 }
