@@ -50,6 +50,11 @@ impl Murmuration {
                 *o = Some((self.flock.clone(), self.sun_el.to_bits(), self.sky.clone()));
             }
         }
+        // (its pipelines, made on threads of their own meanwhile: pipes.rs, growth.rs)
+        let growth = self.growth.as_mut().is_none_or(|g| g.ready());
+        if !(self.pipes.ready() & growth) {
+            return false;
+        }
         self.upload_sky(ctx);
         self.place_eye(ctx, 1.0);
         true

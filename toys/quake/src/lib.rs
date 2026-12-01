@@ -69,8 +69,11 @@ struct Hold {
 
 pub struct Quake {
     data: Data,
+    /// The sheet's pixels on the CPU and the scan processor (its two pictures and three pipelines), made
+    /// on a thread of their own while the toy opens (`made`, then these).
     sheet: Sheet,
-    scan: scan::Scan,
+    scan: Option<scan::Scan>,
+    made: Option<toy_kit::later::Later<anyhow::Result<(Sheet, scan::Scan)>>>,
     ears: std::sync::Arc<sound::Ears>,
     /// The quakes whose waves are still crossing, and for each whether its P and S have reached the finger.
     running: Vec<(Running, [bool; 2])>,
@@ -400,25 +403,47 @@ impl Quake {
     }
 }
 
+impl Quake {
+    /// The sheet and the scan processor taken in, once made (waiting for them if they are not yet).
+    fn made_now(&mut self) {
+        if let Some(mut m) = self.made.take() {
+            m.wait();
+            // (the pictures are the toy's own, checked by its plans: a broken one is a broken build)
+            let (sheet, scan) = m.take().expect("made").expect("quake's pictures");
+            self.sheet = sheet;
+            self.scan = Some(scan);
+        }
+    }
+}
+
 impl Toy for Quake {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let data: Data = serde_json::from_slice(&ctx.assets.read("quake.json")?)?;
-        let px = decode(&ctx.assets.read("quake-la.png")?, 4)?;
-        let tex = Texture::flat(&ctx.gpu, "quake sheet", &px);
-        let site = Texture::flat(
-            &ctx.gpu,
-            "quake site",
-            &decode(&ctx.assets.read("quake-site.png")?, 4)?,
+        let (la, site) = (
+            ctx.assets.read("quake-la.png")?,
+            ctx.assets.read("quake-site.png")?,
         );
-        let sheet = Sheet {
-            w: px.width as usize,
-            h: px.height as usize,
-            rgba: px.data,
-        };
+        let gpu = ctx.gpu.clone();
+        let made = toy_kit::later::Later::new(move || {
+            let px = decode(&la, 4)?;
+            let tex = Texture::flat(&gpu, "quake sheet", &px);
+            let site = Texture::flat(&gpu, "quake site", &decode(&site, 4)?);
+            let sheet = Sheet {
+                w: px.width as usize,
+                h: px.height as usize,
+                rgba: px.data,
+            };
+            Ok((sheet, scan::Scan::new(&gpu, tex.view, site.view)))
+        });
         Ok(Quake {
             data,
-            sheet,
-            scan: scan::Scan::new(&ctx.gpu, tex.view, site.view),
+            sheet: Sheet {
+                w: 0,
+                h: 0,
+                rgba: Vec::new(),
+            },
+            scan: None,
+            made: Some(made),
             ears: Default::default(),
             running: Vec::new(),
             pending: Vec::new(),
@@ -437,6 +462,15 @@ impl Toy for Quake {
             ppp: ctx.ppp,
             reduce_motion: ctx.reduce_motion,
         })
+    }
+
+    // (its pictures are decoded and its pipelines made on a thread of their own: `made`)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        if self.made.as_mut().is_some_and(|m| !m.ready()) {
+            return false;
+        }
+        self.made_now();
+        true
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -569,7 +603,11 @@ impl Toy for Quake {
             u.on[2] = 1.0;
         }
         let (lines, samples) = self.raster(ctx);
-        self.scan.draw(
+        self.made_now();
+        let Some(scan) = self.scan.as_mut() else {
+            return;
+        };
+        scan.draw(
             &ctx.gpu,
             target,
             [ctx.width, ctx.height],

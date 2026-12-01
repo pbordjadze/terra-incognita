@@ -13,8 +13,10 @@ mod glass;
 mod keys;
 mod layout;
 mod museum;
+mod pipes;
 mod readback;
 mod sound;
+mod steps;
 
 use glass::{creep_at, on_glass};
 use toy_kit::switches::Switch;
@@ -209,16 +211,9 @@ pub struct Frost {
     binds: [wgpu::BindGroup; 2],
     draw_bind: wgpu::BindGroup,
     keys: keys::Keys,
-    grow: wgpu::ComputePipeline,
-    claim: wgpu::ComputePipeline,
-    seed: wgpu::ComputePipeline,
-    melt_cells: wgpu::ComputePipeline,
-    melt_pane: wgpu::ComputePipeline,
-    probe: wgpu::ComputePipeline,
-    clear: wgpu::ComputePipeline,
-    relax: wgpu::ComputePipeline,
-    paint: wgpu::ComputePipeline,
-    draw: wgpu::RenderPipeline,
+    steps: steps::Steps,
+    /// The pipelines, compiling from `new` (`pipes.rs`).
+    pipes: toy_kit::later::Later<pipes::Pipes>,
     parity: usize,
     owed: f64,
     slots: [Slot; SLOTS],
@@ -532,7 +527,7 @@ impl Toy for Frost {
         toy_kit::budget::count(mask_len as u64 * 4);
         let stats = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("frost stats"),
-            size: SLOTS as u64 * 16 + 16,
+            size: SLOTS as u64 * 16 + 80,
             usage: st | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
@@ -549,80 +544,26 @@ impl Toy for Frost {
         let op = ub("frost op", std::mem::size_of::<Op>());
         let look = ub("frost look", std::mem::size_of::<Look>());
 
-        toy_kit::step("frost: the automaton's pipelines");
+        toy_kit::step("frost: the automaton's and window's layouts");
         let layout = layout::sim(dev);
+        let steps = steps::Steps::new(gpu);
         let binds = [0usize, 1].map(|p| {
-            dev.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("frost sim"),
-                layout: &layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: globals.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: grids[p].as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: grids[1 - p].as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: mask.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: stats.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: field.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: op.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: glaze.as_entire_binding(),
-                    },
-                ],
-            })
+            let (globals, op) = (&globals, &op);
+            let grids = [&grids[p], &grids[1 - p]];
+            let rest = [&mask, &stats, &field, op, &glaze, &steps.froze];
+            layout::sim_bind(
+                dev,
+                &layout,
+                [globals, grids[0], grids[1]].into_iter().chain(rest),
+            )
         });
-        let shader = gpu.shader("frost sim", include_str!("frost.wgsl"));
-        let pl = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("frost sim"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let compute = |entry: &str| {
-            dev.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&pl),
-                module: &shader,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
-        };
-        let (grow, claim, seed, melt_cells, melt_pane, paint) = (
-            compute("grow"),
-            compute("claim"),
-            compute("seed"),
-            compute("melt_cells"),
-            compute("melt_pane"),
-            compute("paint"),
-        );
-        let (probe, clear, relax) = (compute("probe"), compute("clear"), compute("relax"));
-
-        toy_kit::step("frost: the window's pipeline");
         let draw_layout = layout::draw(dev);
         let keys = keys::Keys::new(gpu, &field);
         let draw_bind = keys.bind(dev, &draw_layout, &look);
-        let draw_shader = gpu.shader("frost pane", include_str!("pane.wgsl"));
-        let draw = gpu.fullscreen_pipeline("frost pane", &draw_shader, &[&draw_layout], None);
+        let pipes = {
+            let (gpu, layouts) = (gpu.clone(), steps.layouts.clone());
+            toy_kit::later::Later::new(move || pipes::make(&gpu, &layout, &layouts, &draw_layout))
+        };
         toy_kit::step("frost: made");
 
         Ok(Frost {
@@ -635,16 +576,8 @@ impl Toy for Frost {
             binds,
             draw_bind,
             keys,
-            grow,
-            claim,
-            seed,
-            melt_cells,
-            melt_pane,
-            probe,
-            clear,
-            relax,
-            paint,
-            draw,
+            steps,
+            pipes,
             parity: 0,
             owed: 0.0,
             slots: [Slot::default(); SLOTS],
@@ -673,6 +606,10 @@ impl Toy for Frost {
             sweep: None,
             sweep_asked: false,
         })
+    }
+
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.pipes.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -911,10 +848,12 @@ impl Toy for Frost {
             (self.pane[0] * FS as f64).ceil() as u32,
             (self.pane[1] * FS as f64).ceil() as u32,
         );
+        self.pipes.wait();
+        let pipes = self.pipes.get().expect("waited for");
         {
             let mut cp = enc.begin_compute_pass(&Default::default());
             cp.set_bind_group(0, &self.binds[0], &[]);
-            cp.set_pipeline(&self.relax);
+            cp.set_pipeline(&pipes.relax);
             cp.dispatch_workgroups(self.mask_side.div_ceil(8), self.mask_side.div_ceil(8), 1);
         }
         if let Some(o) = op {
@@ -925,21 +864,21 @@ impl Toy for Frost {
             // (what is under the finger is read before this frame's warmth reaches it)
             if o.kind & OP_PROBE != 0 {
                 cp.set_bind_group(0, &self.binds[0], &[]);
-                cp.set_pipeline(&self.probe);
+                cp.set_pipeline(&pipes.probe);
                 cp.dispatch_workgroups(1, 1, 1);
                 self.readback.probed();
             }
             for p in 0..2 {
                 cp.set_bind_group(0, &self.binds[p], &[]);
-                cp.set_pipeline(&self.melt_cells);
+                cp.set_pipeline(&pipes.melt_cells);
                 cp.dispatch_workgroups(wg, wg, SLOTS as u32);
-                cp.set_pipeline(&self.seed);
+                cp.set_pipeline(&pipes.seed);
                 cp.dispatch_workgroups(wg, wg, 1);
             }
             let reach = 2.8 * o.radius + 6.0;
             let span = |a: f32, b: f32| (((a - b).abs() + reach) * FS).ceil() as u32;
             if o.kind & OP_MELT != 0 {
-                cp.set_pipeline(&self.melt_pane);
+                cp.set_pipeline(&pipes.melt_pane);
                 cp.dispatch_workgroups(
                     span(o.at[0], o.to[0]).div_ceil(8),
                     span(o.at[1], o.to[1]).div_ceil(8),
@@ -947,7 +886,7 @@ impl Toy for Frost {
                 );
             }
             if o.kind & OP_CLEAR != 0 {
-                cp.set_pipeline(&self.clear);
+                cp.set_pipeline(&pipes.clear);
                 cp.dispatch_workgroups(fw.div_ceil(8), fh.div_ceil(8), 1);
             }
         }
@@ -961,18 +900,13 @@ impl Toy for Frost {
         let n = self.owed.floor() as u32;
         self.owed -= n as f64;
         if self.live() > 0 {
+            self.parity = self
+                .steps
+                .run(&pipes.steps, &mut enc, &self.binds, self.parity, n);
             let mut cp = enc.begin_compute_pass(&Default::default());
-            for _ in 0..n {
-                cp.set_bind_group(0, &self.binds[self.parity], &[]);
-                cp.set_pipeline(&self.grow);
-                cp.dispatch_workgroups(wg, wg, SLOTS as u32);
-                cp.set_pipeline(&self.claim);
-                cp.dispatch_workgroups(wg, wg, SLOTS as u32);
-                self.parity = 1 - self.parity;
-            }
             // the pane's ice from the latest grids (now binding 1 of this parity)
             cp.set_bind_group(0, &self.binds[self.parity], &[]);
-            cp.set_pipeline(&self.paint);
+            cp.set_pipeline(&pipes.paint);
             cp.dispatch_workgroups(fw.div_ceil(8), fh.div_ceil(8), 1);
         }
         // what froze this frame (readback.rs: at once, but in a browser a frame or two late)
@@ -1144,7 +1078,7 @@ impl Toy for Frost {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            rp.set_pipeline(&self.draw);
+            rp.set_pipeline(&self.pipes.wait().draw);
             rp.set_bind_group(0, &self.draw_bind, &[]);
             rp.draw(0..3, 0..1);
         }
