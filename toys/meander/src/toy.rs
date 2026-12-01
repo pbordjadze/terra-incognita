@@ -4,7 +4,7 @@
 
 use crate::sim::{dist, River, W};
 use crate::{extend, opening_course, seed_wobble, YEARS_A_SECOND};
-use toy_kit::gpu::textures::{decode, Texture};
+use toy_kit::gpu::textures::Loading;
 use toy_kit::paint::Painter;
 use toy_kit::{Ctx, PointerEvent, Toy};
 
@@ -72,6 +72,7 @@ struct Ripple {
 }
 
 mod mask;
+mod warm;
 
 pub struct Meander {
     /// the film the floodplain is shown in, sand on a lightbox (`sand`)
@@ -86,7 +87,10 @@ pub struct Meander {
     dirty: Vec<bool>,
     epoch: f64,
     dep_tex: wgpu::Texture,
-    _plain: Texture,
+    /// The floodplain's photograph, made in `warm`.
+    plain: Loading,
+    /// Years of the opening's run-ahead still to run (`warm`).
+    run_ahead: u32,
     pipeline: wgpu::RenderPipeline,
     /// The water mask (half the screen's pixels), its size and the bind group that reads it; made
     /// again when the screen's size changes.
@@ -213,12 +217,8 @@ impl Toy for Meander {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let gpu = &ctx.gpu;
         toy_kit::step("the floodplain");
-        let plain = Texture::from_pixels(
-            gpu,
-            "plain",
-            &decode(&ctx.assets.read("plain.jpg")?, 4)?,
-            false,
-        );
+        // (decoded and mipped in `warm`, a piece a slice: some 60 ms in one go)
+        let plain = Loading::new("plain", ctx.assets.read("plain.jpg")?, 4, false);
         let dep_tex = gpu.texture(&wgpu::TextureDescriptor {
             label: Some("deposits"),
             size: wgpu::Extent3d {
@@ -293,7 +293,8 @@ impl Toy for Meander {
             dirty: vec![true; TILES * TILES],
             epoch: 0.0,
             dep_tex,
-            _plain: plain,
+            plain,
+            run_ahead: warm::RUN_AHEAD,
             pipeline,
             mask: None,
             mask_painter: Painter::with_format(gpu, wgpu::TextureFormat::Rgba8Unorm),
@@ -323,13 +324,11 @@ impl Toy for Meander {
         toy.flecks = (0..90)
             .map(|_| (crate::sim::rand(&mut s), crate::sim::rand(&mut s)))
             .collect();
-        // the river has been running a while when the toy opens: its bends are already growing
-        for _ in 0..60 {
-            toy.river.advance(1.0);
-            toy.stamp();
-        }
-        toy.cuts_seen = toy.river.cuts.len();
         Ok(toy)
+    }
+
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        self.warm_some(ctx)
     }
 
     fn synth(&mut self) -> Option<Box<dyn toy_kit::Synth>> {
