@@ -66,9 +66,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in
             self.tellTextSize()
-            // (the title and the demo's line take the new size's room)
-            self.layoutTitle()
-            self.layoutCaption()
+            // (the title and the demo's line take the new size's room, laid out once their fonts have it)
+            self.setNeedsLayout()
         }
         label.maximumContentSizeCategory = ToyView.largestWords
         caption.font = UIFont.preferredFont(forTextStyle: .callout)

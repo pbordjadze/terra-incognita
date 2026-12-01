@@ -185,12 +185,13 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
-                // (TalkBack reads the demo's line as it comes, as VoiceOver announces it)
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             ) {
                 Text(
                     c.caption ?: "",
-                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    // (TalkBack reads the demo's line as it comes, as VoiceOver announces it)
+                    Modifier
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                 )
