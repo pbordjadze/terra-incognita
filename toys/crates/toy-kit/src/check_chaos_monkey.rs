@@ -403,7 +403,8 @@ impl<T: Toy> Monkey<T> {
 
     /// The toy's first second, left alone: what it buzzes the phone with before any touch (a warning, not a
     /// failure: a geyser's burst felt in the hand is a toy's choice, but Catatumbo's opening stroke buzzing at
-    /// full power before anyone touched it was a bug).
+    /// full power before anyone touched it was a bug). Every run plays it, so a seed's actions begin a second
+    /// in (runs logged before December 1, 2026 replay a second earlier).
     pub(super) fn untouched(&mut self) -> Option<String> {
         let mut felt = Vec::new();
         for _ in 0..60 {

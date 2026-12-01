@@ -162,7 +162,7 @@ jobs:
           cargo run -q --release -p "$T" --bin "$T-check" -- chaos --seeds 11 --seconds 20 --deep --out build/out/chaos-deep | tee build/out/chaos-deep.log || ok=false
           if $ok; then exit 0; fi
           if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
-          echo "::warning::the monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/chaos.log"
+          echo "::warning::the monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/chaos.log, chaos-deep.log"
       - name: The monkey, listening (sound, toy-kit check_listen.rs)
         if: ${{ matrix.shard == 1 }}
         working-directory: toys

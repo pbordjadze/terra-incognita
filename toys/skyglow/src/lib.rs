@@ -440,10 +440,9 @@ impl Toy for Skyglow {
         self.painter
             .render(&ctx.gpu, &mut enc, target, size, Some([0.0, 0.0, 0.0, 1.0]));
         let (lst, breathe) = (self.sky.lst(self.t), self.breathe());
+        // (made by now: warm waits for it; a draw before warm is done waits here)
         self.sky_pass.wait();
-        let Some(sky_pass) = self.sky_pass.get_mut() else {
-            return;
-        };
+        let sky_pass = self.sky_pass.get_mut().expect("the sky pass, made by wait");
         sky_pass.upload(&ctx.gpu, &self.glow);
         sky_pass.render(
             &ctx.gpu,
