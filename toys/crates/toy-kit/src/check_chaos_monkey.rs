@@ -365,7 +365,7 @@ impl<T: Toy> Monkey<T> {
         if !r.every(0.12, dt) {
             return;
         }
-        let (t, k, on) = (self.t, r.below(11), r.f() < 0.5);
+        let (t, k, on) = (self.t, r.below(12), r.f() < 0.5);
         let n = self.host.toy.switches().len() + 1;
         let b = self.host.toy.buttons(&self.host.ctx).len() + 2;
         let e = match k {
@@ -381,6 +381,14 @@ impl<T: Toy> Monkey<T> {
             9 => In::Text {
                 scale: r.f() * 2.0 + 0.5,
             },
+            10 => In::React(crate::chrome::Reaction {
+                feel: [
+                    None,
+                    Some(crate::chrome::Feel::Love),
+                    Some(crate::chrome::Feel::Meh),
+                ][r.below(3)],
+                laggy: on,
+            }),
             // (not `In::Frame`: a frame says it once, as it starts; the kit's own tests send it at random)
             _ => In::Wing {
                 kind: crate::museum::Kind::ALL[r.below(crate::museum::Kind::ALL.len())],

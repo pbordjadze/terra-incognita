@@ -383,25 +383,29 @@ impl<T: Toy> Host<T> {
             caption,
             label,
             title: self.toy.title(),
-            buttons: if self.reader {
-                self.toy
-                    .buttons(&self.ctx)
-                    .into_iter()
-                    // (kept, so the indices `In::Press` sends stay the toy's, at the corner if not a number)
-                    .map(|(label, at)| Button {
-                        label,
-                        at: at.map(|x| if x.is_finite() { x } else { 0.0 }),
-                    })
-                    .collect()
-            } else {
-                Vec::new()
-            },
+            buttons: self.reader_buttons(),
             back: self.toy.back(&self.ctx),
             back_shown: self.toy.back_shown(&self.ctx),
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
             reaction: self.toy.reaction(),
         }
+    }
+
+    /// The toy's buttons for a screen reader, while one runs.
+    fn reader_buttons(&self) -> Vec<Button> {
+        if !self.reader {
+            return Vec::new();
+        }
+        self.toy
+            .buttons(&self.ctx)
+            .into_iter()
+            // (kept, so the indices `In::Press` sends stay the toy's, at the corner if not a number)
+            .map(|(label, at)| Button {
+                label,
+                at: at.map(|x| if x.is_finite() { x } else { 0.0 }),
+            })
+            .collect()
     }
 
     /// What the reader did in the frame's controls.

@@ -211,7 +211,7 @@ fn setup(r: &mut Rng) -> Setup {
 /// What a frame could send: the `In` messages as JSON, with indices that are stale or past the end, and junk.
 fn message(r: &mut Rng, t: f64) -> String {
     let i = r.below(8);
-    match r.below(13) {
+    match r.below(14) {
         0 => format!(r#"{{"frame": {{"native_chrome": {}}}}}"#, r.chance(0.5)),
         1 => format!(r#"{{"mark": {{"t": {t}}}}}"#),
         2 => r#""rules""#.into(),
@@ -245,12 +245,19 @@ fn message(r: &mut Rng, t: f64) -> String {
             let scale = [r.range(0.0, 3.0), -1.0, 0.0, 1e300, -1e300][r.below(5)];
             format!(r#"{{"text": {{"scale": {scale:e}}}}}"#)
         }
+        13 => {
+            let feel = ["\"love\"", "\"meh\"", "null", "\"adore\""][r.below(4)];
+            format!(
+                r#"{{"react": {{"feel": {feel}, "laggy": {}}}}}"#,
+                r.chance(0.5)
+            )
+        }
         _ => format!(r#"{{"switch": {{"i": {}, "on": false}}}}"#, 1usize << 60),
     }
 }
 
 /// Where a `null` may stand in the chrome's JSON (an absent optional part); anywhere else is a number lost.
-const NULLABLE: [&str; 10] = [
+const NULLABLE: [&str; 12] = [
     ".about",
     ".sheet",
     ".caption",
@@ -261,6 +268,8 @@ const NULLABLE: [&str; 10] = [
     ".sheet.style",
     ".sheet.wing",
     ".events",
+    ".reaction",
+    ".reaction.feel",
 ];
 
 fn nulls(v: &serde_json::Value, path: String, out: &mut Vec<String>) {
