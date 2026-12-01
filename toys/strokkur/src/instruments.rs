@@ -4,6 +4,7 @@
 //! and the studio's wind machine, a slatted drum turned against canvas, as noise swept by its turning.
 
 use std::f32::consts::TAU;
+use toy_kit::voice::rest;
 
 /// The most modes a body rings with (the gong's nine).
 const MODES: usize = 9;
@@ -74,7 +75,7 @@ impl Hit {
         }
         self.age += 1;
         let bend = 1.0 + self.glide;
-        self.glide *= self.glide_k;
+        self.glide = rest(self.glide * self.glide_k);
         let mut y = 0.0;
         for m in &mut self.modes[..self.n] {
             m[3] += TAU * m[0] * bend * speed / rate;
@@ -82,11 +83,11 @@ impl Hit {
                 m[3] -= TAU;
             }
             y += m[1] * m[3].sin();
-            m[1] *= m[2];
+            m[1] = rest(m[1] * m[2]);
         }
-        self.lp += self.noise_lp * (white - self.lp);
+        self.lp = rest(self.lp + self.noise_lp * (white - self.lp));
         y += self.lp * self.noise;
-        self.noise *= self.noise_k;
+        self.noise = rest(self.noise * self.noise_k);
         y
     }
 }
@@ -213,7 +214,7 @@ impl Pluck {
         if y > 0.18 {
             y = 0.18 + (y - 0.18) * 0.35;
         }
-        self.line[self.at] = y;
+        self.line[self.at] = rest(y);
         self.at = (self.at + 1) % n;
         a * self.gain
     }
@@ -285,8 +286,8 @@ impl WindMachine {
         let fc = 450.0 + 1000.0 * slat * level;
         let f = 2.0 * (std::f32::consts::PI * fc / rate).sin();
         let high = white - self.bp[0] - 0.5 * self.bp[1];
-        self.bp[1] += f * high;
-        self.bp[0] += f * self.bp[1];
+        self.bp[1] = rest(self.bp[1] + f * high);
+        self.bp[0] = rest(self.bp[0] + f * self.bp[1]);
         self.bp[1] * level * (0.5 + 0.5 * slat) * 0.35
     }
 }

@@ -9,6 +9,7 @@
 
 use crate::instruments::{dora, hyoshigi, ka, odaiko, plop, Flute, Hit, Pluck, WindMachine};
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 #[derive(Clone, Copy, Debug)]
@@ -228,11 +229,12 @@ impl Track {
     fn optical(&mut self, x: f32, rate: f32) -> f32 {
         // 90 Hz up, 5.5 kHz down (two poles each)
         let hp = 1.0 - (std::f32::consts::TAU * 90.0 / rate);
-        self.band[0] = hp * (self.band[0] + x - self.band[1]);
-        self.band[1] = x;
+        // (each pole comes to rest at zero fed silence, never in slow subnormal numbers)
+        self.band[0] = rest(hp * (self.band[0] + x - self.band[1]));
+        self.band[1] = rest(x);
         let lpk = 1.0 - (-std::f32::consts::TAU * 5500.0 / rate).exp();
-        self.band[2] += lpk * (self.band[0] - self.band[2]);
-        self.band[3] += lpk * (self.band[2] - self.band[3]);
+        self.band[2] = rest(self.band[2] + lpk * (self.band[0] - self.band[2]));
+        self.band[3] = rest(self.band[3] + lpk * (self.band[2] - self.band[3]));
         let mut y = self.band[3];
         // the wow: read back from a moment ago, the moment wavering
         let n = self.wow.len();
@@ -246,7 +248,7 @@ impl Track {
         // the emulsion's own sounds
         let w = self.white();
         self.hum = (self.hum + 96.0 / rate) % 1.0;
-        self.crackle *= 0.9;
+        self.crackle = rest(self.crackle * 0.9);
         if w > 0.99985 {
             self.crackle = 0.25;
         }
@@ -274,8 +276,8 @@ impl Synth for Track {
         let frames = out.len() / channels.max(1);
         for f in 0..frames {
             for k in 0..4 {
-                self.levels[k] +=
-                    (target[k].max(if k == 3 { 0.3 } else { 0.0 }) - self.levels[k]) * 0.0006;
+                let to = target[k].max(if k == 3 { 0.3 } else { 0.0 });
+                self.levels[k] = rest(self.levels[k] + (to - self.levels[k]) * 0.0006);
             }
             let [roar, wind, rain, speed] = self.levels;
             self.roll(pace, rate);
