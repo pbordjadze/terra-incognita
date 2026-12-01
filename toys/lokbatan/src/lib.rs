@@ -111,6 +111,11 @@ impl Lokbatan {
 }
 
 impl Toy for Lokbatan {
+    // (the film's print pipeline is made on a thread of its own: toy_kit::film)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.camera.ready()
+    }
+
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
         use toy_kit::info::Exhibit;
         vec![

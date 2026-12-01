@@ -35,6 +35,11 @@ fn film(gpu: &Gpu, size: [u32; 2]) -> Film {
 }
 
 impl Camera {
+    /// Whether the print's pipeline is made (for the toy's `warm`: `toy_kit::film` makes it on a thread).
+    pub fn ready(&mut self) -> bool {
+        self.film.ready()
+    }
+
     pub fn new(gpu: &Gpu, size: [u32; 2], ppp: f32) -> Camera {
         let dev = &gpu.device;
         let shader = gpu.shader("lokbatan paper", include_str!("paper.wgsl"));
@@ -121,7 +126,7 @@ impl Camera {
     }
 
     /// The exposure due at `t`, or None (the last print is shown on `out` meanwhile).
-    pub fn due(&self, gpu: &Gpu, out: &wgpu::TextureView, t: f64) -> Option<i64> {
+    pub fn due(&mut self, gpu: &Gpu, out: &wgpu::TextureView, t: f64) -> Option<i64> {
         self.film.next(gpu, out, t)
     }
 

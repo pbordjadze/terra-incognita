@@ -149,6 +149,11 @@ impl Ararat {
 }
 
 impl Toy for Ararat {
+    // (its field's pipeline is made on a thread of its own: toy_kit::field)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.field.ready()
+    }
+
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
         use toy_kit::info::Exhibit;
         vec![

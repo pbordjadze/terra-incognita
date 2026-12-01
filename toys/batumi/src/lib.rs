@@ -21,6 +21,7 @@ pub mod view;
 use airbrush::Board;
 use birds::{Flock, State};
 use camera::{Camera, Cel, Mipped, Pipes};
+use toy_kit::later::Later;
 use raster::Sheet;
 use sky::Sky;
 use sound::Sound;
@@ -49,10 +50,9 @@ enum Stage {
     /// the model sheet as bytes, a band of rows a slice, then its mip levels, a band a slice
     Atlas(Box<Mipped>),
     Mips(Box<Mipped>),
-    /// the cloud cels painted, the camera's shader read, then its pipelines with them
+    /// the cloud cels painted, then the camera made with them once its pipelines are (`camera::pipes`)
     Cels(Box<(Mipped, Sheet, usize)>),
-    Shader(Box<[Mipped; 2]>),
-    Camera(Box<(Pipes, [Mipped; 2])>),
+    Camera(Box<[Mipped; 2]>),
     Board,
     Ahead(usize),
     Done,
@@ -68,6 +68,7 @@ pub struct Batumi {
     drawings: Sheet,
     board: Option<Board>,
     camera: Option<Camera>,
+    pipes: Later<Pipes>,
     fingers: Vec<(u64, Grab, [f64; 2])>,
     fizzles: Vec<([f64; 2], f64)>,
     broken: Vec<u32>,
@@ -119,23 +120,18 @@ impl Batumi {
                     unreachable!("the stage is the cels'")
                 };
                 let (atlas, sheet, _) = *making;
-                self.stage = Stage::Shader(Box::new([atlas, Mipped::of(&sheet, 3)]));
+                self.stage = Stage::Camera(Box::new([atlas, Mipped::of(&sheet, 3)]));
             }
-            Stage::Shader(_) => {
-                let Stage::Shader(sheets) = std::mem::replace(&mut self.stage, Stage::Done) else {
-                    unreachable!("the stage is the shader's")
-                };
-                self.stage = Stage::Camera(Box::new((Pipes::new(&ctx.gpu), *sheets)));
-            }
-            Stage::Camera(ref mut making) => {
-                if making.0.step(&ctx.gpu) {
-                    let Stage::Camera(making) = std::mem::replace(&mut self.stage, Stage::Board)
-                    else {
-                        unreachable!("the stage is the camera's")
-                    };
-                    let (pipes, [atlas, cels]) = *making;
-                    self.camera = Some(Camera::new(&ctx.gpu, self.px, pipes, &atlas, &cels));
+            Stage::Camera(_) => {
+                if !self.pipes.ready() {
+                    return;
                 }
+                let Stage::Camera(sheets) = std::mem::replace(&mut self.stage, Stage::Board) else {
+                    unreachable!("the stage is the camera's")
+                };
+                let pipes = self.pipes.take().expect("the camera's pipelines are made");
+                let [atlas, cels] = *sheets;
+                self.camera = Some(Camera::new(&ctx.gpu, self.px, pipes, &atlas, &cels));
             }
             _ => {}
         }
@@ -372,6 +368,7 @@ impl Toy for Batumi {
             drawings: Sheet::new(aw, ah),
             board: Some(Board::new([ctx.width, ctx.height], ctx.ppp)),
             camera: None,
+            pipes: camera::pipes(&ctx.gpu),
             fingers: Vec::new(),
             fizzles: Vec::new(),
             broken: Vec::new(),
@@ -412,7 +409,6 @@ impl Toy for Batumi {
             Stage::Atlas(_)
             | Stage::Mips(_)
             | Stage::Cels(_)
-            | Stage::Shader(_)
             | Stage::Camera(_) => self.make_camera(ctx),
             Stage::Board => {
                 let done = self.board.as_mut().is_none_or(|b| b.slice(20));

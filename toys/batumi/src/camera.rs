@@ -199,7 +199,18 @@ fn bind_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
         })
 }
 
-/// The camera's three pipelines, made one a warming slice: each takes milliseconds to compile.
+/// The camera's three pipelines, made on a thread of their own from the toy's `new` (`toy_kit::later`):
+/// a driver compiling them cold took 400 ms, more than a warming slice may.
+pub fn pipes(gpu: &Gpu) -> toy_kit::later::Later<Pipes> {
+    let gpu = gpu.clone();
+    toy_kit::later::Later::new(move || {
+        let mut pipes = Pipes::new(&gpu);
+        while !pipes.step(&gpu) {}
+        pipes
+    })
+}
+
+/// The camera's three pipelines.
 pub struct Pipes {
     shader: wgpu::ShaderModule,
     layout: wgpu::BindGroupLayout,
@@ -208,7 +219,7 @@ pub struct Pipes {
 }
 
 impl Pipes {
-    pub fn new(gpu: &Gpu) -> Pipes {
+    fn new(gpu: &Gpu) -> Pipes {
         let shader = gpu.shader("batumi camera", include_str!("camera.wgsl"));
         let layout = bind_layout(gpu);
         let pl = gpu
@@ -227,7 +238,7 @@ impl Pipes {
     }
 
     /// Makes the next pipeline (the board's, the print's, the cels'); true once all three are made.
-    pub fn step(&mut self, gpu: &Gpu) -> bool {
+    fn step(&mut self, gpu: &Gpu) -> bool {
         let exp = wgpu::TextureFormat::Rgba8Unorm;
         let (pl, shader) = (&self.pl, &self.shader);
         let full = |label: &str, fs: &str, format: wgpu::TextureFormat| {
