@@ -60,6 +60,10 @@ singingice = { path = "../singingice" }
 brocken = { path = "../brocken" }
 uyuni = { path = "../uyuni" }
 calving = { path = "../calving" }
+batumi = { path = "../batumi" }
+ararat = { path = "../ararat" }
+lokbatan = { path = "../lokbatan" }
+minarets = { path = "../minarets" }
 
 [[bin]]
 name = "terra-check"

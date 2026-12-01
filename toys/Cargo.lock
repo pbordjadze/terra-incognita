@@ -40,6 +40,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
+name = "ararat"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "arrayvec"
 version = "0.7.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -88,6 +99,17 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "batumi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
  "toy-kit",
  "wgpu",
 ]
@@ -767,6 +789,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lokbatan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "maelstrom"
 version = "0.1.0"
 dependencies = [
@@ -817,6 +851,16 @@ name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+
+[[package]]
+name = "minarets"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "miniz_oxide"
@@ -1552,8 +1596,10 @@ version = "0.1.0"
 dependencies = [
  "acquaalta",
  "anyhow",
+ "ararat",
  "aurora",
  "bats",
+ "batumi",
  "biobay",
  "bore",
  "brocken",
@@ -1571,10 +1617,12 @@ dependencies = [
  "hoh",
  "huddle",
  "lanterns",
+ "lokbatan",
  "maelstrom",
  "marsh",
  "mayflies",
  "meander",
+ "minarets",
  "monarchs",
  "moonbow",
  "murmuration",

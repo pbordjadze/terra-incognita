@@ -1,0 +1,67 @@
+{
+ "_": "Lökbatan, its light at Absheron, Azerbaijan among the Caucasus and Iran's lights: touched, they come nearer and part, and Ararat's and Lökbatan's part again; touched once more, its card comes up; the card touched, it opens on the mud cones bubbling; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":49.7,\"lat\":40.3,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"hatchlings\",\"grunion\",\"victoria\",\"moonbow\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"ararat\",\"lokbatan\",\"minarets\",\"batumi\"]}",
+ "seconds": 24,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "lokbatan"
+  },
+  {
+   "t": 5.0,
+   "tap": "lokbatan"
+  },
+  {
+   "t": 7.0,
+   "tap": "lokbatan"
+  },
+  {
+   "t": 9.0,
+   "tap": "lokbatan"
+  },
+  {
+   "t": 11.0,
+   "tap": "card"
+  },
+  {
+   "t": 19.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 8.9,
+   "name": "nearer"
+  },
+  {
+   "t": 10.8,
+   "name": "card"
+  },
+  {
+   "t": 11.6,
+   "name": "opening"
+  },
+  {
+   "t": 17.5,
+   "name": "inside"
+  },
+  {
+   "t": 20.0,
+   "name": "back-to-card"
+  },
+  {
+   "t": 23.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 24,
+  "every": 0.1
+ }
+}

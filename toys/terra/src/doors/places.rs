@@ -18,6 +18,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(small_and_night());
     all.extend(night_homages());
     all.extend(cold_places());
+    all.extend(caucasus_and_iran());
     all
 }
 
@@ -512,6 +513,52 @@ fn cold_places() -> Vec<Door> {
             tint: [0.85, 0.93, 1.0],
             degree: 0,
             open: rooms::open::<calving::Calving>,
+        },
+    ]
+}
+
+/// Batch eight (Nov 30): the Caucasus and Iran.
+fn caucasus_and_iran() -> Vec<Door> {
+    vec![
+        Door {
+            id: "batumi",
+            name: "Batumi",
+            place: "Adjara, Georgia",
+            line: "A million raptors circling up warm air each autumn.",
+            at: [batumi::PLACE.0, batumi::PLACE.1],
+            tint: [0.86, 0.86, 0.84],
+            degree: 5,
+            open: rooms::open::<batumi::Batumi>,
+        },
+        Door {
+            id: "ararat",
+            name: "Ararat",
+            place: "Yerevan, Armenia",
+            line: "Clouds that stand still while the wind blows through.",
+            at: [ararat::PLACE.0, ararat::PLACE.1],
+            tint: [0.98, 0.86, 0.72],
+            degree: 3,
+            open: rooms::open::<ararat::Ararat>,
+        },
+        Door {
+            id: "lokbatan",
+            name: "Lökbatan",
+            place: "Absheron, Azerbaijan",
+            line: "Mud volcanoes that burp gas, and sometimes burn.",
+            at: [lokbatan::PLACE.0, lokbatan::PLACE.1],
+            tint: [0.78, 0.74, 0.66],
+            degree: 0,
+            open: rooms::open::<lokbatan::Lokbatan>,
+        },
+        Door {
+            id: "minarets",
+            name: "The Shaking Minarets",
+            place: "Isfahan, Iran",
+            line: "Rock one minaret and the other starts to sway.",
+            at: [minarets::PLACE.0, minarets::PLACE.1],
+            tint: [0.40, 0.78, 0.86],
+            degree: 8,
+            open: rooms::open::<minarets::Minarets>,
         },
     ]
 }
