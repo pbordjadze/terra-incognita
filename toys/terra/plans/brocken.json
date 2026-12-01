@@ -1,7 +1,7 @@
 {
  "_": "The Brocken Spectre, its light on the Brocken in the Harz, a shadow giant in the mist. Touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
  "restore": "{\"camera\":{\"lon\":10.6,\"lat\":51.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"singingice\",\"uyuni\",\"calving\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\"]}",
- "seconds": 15,
+ "seconds": 17.0,
  "fps": 20,
  "events": [
   {
@@ -9,11 +9,15 @@
    "tap": "brocken"
   },
   {
-   "t": 4.1,
+   "t": 4.5,
+   "tap": "brocken"
+  },
+  {
+   "t": 6.1,
    "tap": "card"
   },
   {
-   "t": 9.5,
+   "t": 11.5,
    "tap": "earth"
   }
  ],
@@ -23,33 +27,33 @@
    "name": "the-light"
   },
   {
-   "t": 3.7,
+   "t": 5.7,
    "name": "light-touched"
   },
   {
-   "t": 3.7,
+   "t": 5.7,
    "name": "card"
   },
   {
-   "t": 4.5,
+   "t": 6.5,
    "name": "opening"
   },
   {
-   "t": 8.0,
+   "t": 10.0,
    "name": "inside"
   },
   {
-   "t": 10.5,
+   "t": 12.5,
    "name": "back-to-card"
   },
   {
-   "t": 14.8,
+   "t": 16.8,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 15,
+  "to": 17.0,
   "every": 0.1
  }
 }
