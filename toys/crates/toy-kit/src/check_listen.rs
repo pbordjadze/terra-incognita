@@ -15,8 +15,9 @@
 //!
 //! Subnormal numbers (below 1.2e-38) are many times slower on x86 (the web on a PC, Android's x86 emulators)
 //! than normal ones. A filter fed silence decays into them and, in f32, can stay there for good. So the quiet
-//! goes on five seconds more with them flushed to zero in hardware (x86_64's MXCSR): a quiet that costs more
-//! than half as much again without it fails, a recursion stuck in subnormals. The web can't flush them in
+//! goes on two seconds more, two with them flushed to zero in hardware (x86_64's MXCSR), and two without
+//! again: a first stretch that costs more than half as much again as both the others fails, a recursion
+//! stuck in subnormals (which the flush cleared for good). The web can't flush them in
 //! hardware, so each recursion must come to rest at zero itself (`toy_kit::voice::rest`). `--ftz` flushes for
 //! the whole run (and skips that comparison).
 
@@ -30,8 +31,9 @@ pub struct Heard {
     /// Microseconds a block took to make: typical, 1 in 1000, slowest; while played, then while quiet.
     pub play_us: [f64; 3],
     pub quiet_us: [f64; 3],
-    /// The quiet's typical block a few seconds on, with subnormals flushed (x86_64; 0 elsewhere).
-    pub flushed_us: f64,
+    /// The quiet's typical block a few seconds on: without subnormals flushed, with, and without again
+    /// (x86_64; 0 elsewhere).
+    pub flushed_us: [f64; 3],
     /// How long a block lasts, in microseconds.
     pub block_us: f64,
     /// Blocks during which the heap was asked for memory (allocated, grown or freed): the sound should
@@ -207,21 +209,30 @@ fn back_to_start<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear) {
     }
 }
 
-/// The same quiet five seconds more with subnormals flushed in hardware: a toy whose quiet costs much more
-/// without it holds a recursion stuck in them (the web on a PC can't flush, so it pays that always).
+/// Two seconds more of the same quiet without subnormals flushed, two with them flushed in hardware, and two
+/// without again. Once flushed, a state stuck in them is zero for good, so a stuck recursion shows as a first
+/// stretch (and the whole quiet before it) that costs much more than both the flushed one and the one after
+/// it; a sound whose cost only wanders as it plays (a swarm's, a voice ringing out) doesn't hold that. (The web on a PC can't flush, so a toy stuck
+/// there pays that always.)
 fn flushed<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear) {
-    if !flush_to_zero(true) {
+    if !flush_to_zero(false) {
         return;
     }
-    idle(k, ear, 300, false);
+    let mut typical = [0.0; 3];
+    for (i, flush) in [false, true, false].into_iter().enumerate() {
+        flush_to_zero(flush);
+        idle(k, ear, 120, false);
+        typical[i] = ear.costs()[0];
+    }
     flush_to_zero(false);
-    let flushed = ear.costs()[0];
+    let [before, with, after] = typical;
     let h = &mut ear.heard;
-    h.flushed_us = flushed;
-    if h.quiet_us[0] > 1.5 * flushed && h.quiet_us[0] - flushed > 5.0 {
+    h.flushed_us = typical;
+    let more = |a: f64, b: f64| a > 1.5 * b && a - b > 5.0;
+    // (the whole quiet too: a stuck state stays stuck, where a sound's own wandering comes and goes)
+    if more(before, with) && more(before, after) && more(h.quiet_us[0], with) {
         h.failures.push(format!(
-            "its quiet sound costs {:.1} µs a block, {:.1} µs with subnormal numbers flushed: a recursion fed silence is stuck in them (toy_kit::voice::rest)",
-            h.quiet_us[0], flushed
+            "its quiet sound costs {before:.1} µs a block, then {with:.1} µs with subnormal numbers flushed and {after:.1} µs after: a recursion fed silence was stuck in them (toy_kit::voice::rest)"
         ));
     }
 }
@@ -343,9 +354,9 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
     for seed in seeds {
         let h = hear::<T>(&gpu, name, seed, &o)?;
         println!(
-            "seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest); peak {:.3}; {} subnormal samples; the heap asked in {} blocks; the quiet's last second {:.1} dBFS, offset {:.5}",
+            "seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks; the quiet's last second {:.1} dBFS, offset {:.5}",
             h.seed, h.blocks, h.block_us, h.play_us[0], h.play_us[1], h.play_us[2], h.quiet_us[0],
-            h.quiet_us[1], h.quiet_us[2], h.peak, h.subnormal, h.heap_blocks, h.tail_db, h.tail_dc
+            h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, h.tail_db, h.tail_dc
         );
         for f in &h.failures {
             println!("  FAIL: {f}");
