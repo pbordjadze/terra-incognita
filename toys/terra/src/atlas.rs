@@ -3,7 +3,7 @@
 //! slow turn while no one touches it.
 
 use std::sync::atomic::Ordering;
-use toy_kit::{Camera, Ctx, LonLat, Phase, PointerEvent};
+use toy_kit::{Camera, Ctx, Disc, LonLat, Phase, PointerEvent};
 
 use crate::doors::Hit;
 use crate::{card, ease, fly, Flight, State, Terra, Up};
@@ -18,7 +18,11 @@ impl Terra {
         let pts = ctx.points();
         // the card's own fingers: a tap opens it, a swipe down puts it away; the Earth never feels them
         let up = self.card.is_some_and(|c| c.gone.is_none());
-        if e.phase == Phase::Down && up && self.downs.is_empty() && card::on_card(pts, [e.x, e.y]) {
+        if e.phase == Phase::Down
+            && up
+            && self.downs.is_empty()
+            && card::on_card(pts, self.text, [e.x, e.y])
+        {
             self.card_finger = Some((e.id, [e.x, e.y], e.t));
             return;
         }
@@ -76,6 +80,15 @@ impl Terra {
     fn tap(&mut self, ctx: &mut Ctx, at: [f64; 2], t: f64) {
         match self.life.hit(&self.globe, at) {
             Some(Hit::Door(i)) => self.raise_card(ctx, i, t),
+            Some(Hit::Neighbours(all)) => {
+                // lights no nearness parts: the first's card, and each touch after it the next one's
+                let up = self.card.is_some_and(|c| c.gone.is_none());
+                let next = match all.iter().position(|&i| up && i == self.door) {
+                    Some(k) => all[(k + 1) % all.len()],
+                    None => all[0],
+                };
+                self.raise_card(ctx, next, t);
+            }
             Some(Hit::Many(ll)) => {
                 // a gathering: the Earth comes down toward it until its lights part
                 self.put_card_away(t);
@@ -148,27 +161,16 @@ impl Terra {
     /// Turns the Earth so light `i` sits in the open part of the screen above the card, at the zoom it is at.
     fn bring_above_card(&mut self, ctx: &Ctx, i: usize, t: f64) {
         let pts = ctx.points();
-        let top = card::shape(pts).card[1];
+        let (o, want) = card::open(pts, self.text);
         let (p, _) = self.life.spot(&self.globe, i);
-        let want_y = (top * 0.55).max(80.0);
         // already well placed (in the open, and facing the reader rather than at the Earth's rim): leave it be
         let d = self.globe.disc();
         let rim = (p[0] - d.cx).hypot(p[1] - d.cy) / d.r.max(1.0);
-        if p[1] > 60.0 && p[1] < top - 40.0 && p[0] > 40.0 && p[0] < pts[0] - 40.0 && rim < 0.7 {
+        if p[0] > o[0] && p[0] < o[2] && p[1] > o[1] && p[1] < o[3] && rim < 0.7 {
             return;
         }
         let at = self.life.doors[i].at;
-        let from = self.globe.camera;
-        let r = self.globe.disc().r.max(1.0);
-        // on the light's meridian, the camera's centre that many points below it
-        let dy = (self.globe.disc().cy - want_y) / r;
-        let lat = (at[1] - dy.clamp(-0.9, 0.9).asin().to_degrees()).clamp(-80.0, 80.0);
-        let to = Camera {
-            lon: at[0],
-            lat,
-            zoom: from.zoom,
-            roll: 0.0,
-        };
+        let to = aim(d, self.globe.camera.zoom, at, within(d, o, want));
         self.fly_to(to, t);
     }
 
@@ -304,5 +306,124 @@ impl Terra {
         let want = 1.6 * (2.6 / (1.0 + 1.3 * seen)).clamp(0.3, 2.6);
         self.drift += (want - self.drift) * (dt / 3.0).min(1.0);
         self.globe.camera.lon -= self.drift * k * dt;
+    }
+}
+
+/// `want` moved toward the Earth's centre until it is well inside its disc (a light near the rim is seen
+/// edge on), and kept inside the open part `o`.
+pub(crate) fn within(d: Disc, o: [f64; 4], want: [f64; 2]) -> [f64; 2] {
+    // into the open part first (a guarded clamp: on a small window the part can be thin), then toward the
+    // centre, so the spot is never past the reach however the open part lies
+    let inside = |v: f64, lo: f64, hi: f64| {
+        if lo < hi {
+            v.clamp(lo, hi)
+        } else {
+            (lo + hi) / 2.0
+        }
+    };
+    let x = inside(want[0], o[0] + 20.0, o[2] - 20.0);
+    let y = inside(want[1], o[1] + 20.0, o[3] - 20.0);
+    // well inside the disc; where the open part lies wholly past that (a small phone at a large text size),
+    // as far as its nearest edge, up to where a light is still seen fairly (0.85 of the radius)
+    let nearest = [
+        d.cx.clamp(o[0] + 20.0, (o[2] - 20.0).max(o[0] + 20.0)),
+        d.cy.clamp(o[1] + 20.0, (o[3] - 20.0).max(o[1] + 20.0)),
+    ];
+    let reach = (nearest[0] - d.cx)
+        .hypot(nearest[1] - d.cy)
+        .clamp(0.72 * d.r, 0.85 * d.r);
+    let (dx, dy) = (x - d.cx, y - d.cy);
+    let k = (reach / dx.hypot(dy).max(1e-9)).min(1.0);
+    [d.cx + dx * k, d.cy + dy * k]
+}
+
+/// The camera (at `zoom`, unrolled) that shows the place `at` ([lon, lat]) at `want` (points) on `disc`: from
+/// the place at the centre, stepped toward it through the globe's own projection, so a light far off the
+/// centre (beside a card on a phone on its side) and far north or south lands where it is asked, as near as
+/// the Earth's disc allows.
+pub(crate) fn aim(disc: Disc, zoom: f64, at: [f64; 2], want: [f64; 2]) -> Camera {
+    let place = LonLat::new(at[0], at[1]);
+    let mut to = Camera::new(at[0], at[1], zoom);
+    let seen = |c: &Camera| disc.project(c, place).0;
+    for _ in 0..30 {
+        let p = seen(&to);
+        let (ex, ey) = (want[0] - p[0], want[1] - p[1]);
+        if ex.hypot(ey) < 0.5 {
+            break;
+        }
+        // Newton's step on how the light moves with the camera's longitude and latitude (a degree each)
+        let step = |dlon: f64, dlat: f64| {
+            let q = seen(&Camera::new(
+                to.lon + dlon,
+                (to.lat + dlat).clamp(-89.0, 89.0),
+                zoom,
+            ));
+            [q[0] - p[0], q[1] - p[1]]
+        };
+        let (a, b) = (step(1.0, 0.0), step(0.0, 1.0));
+        let det = a[0] * b[1] - b[0] * a[1];
+        if det.abs() < 1e-9 {
+            break;
+        }
+        let dlon = (ex * b[1] - b[0] * ey) / det;
+        let dlat = (a[0] * ey - ex * a[1]) / det;
+        to.lon += dlon.clamp(-15.0, 15.0);
+        to.lat = (to.lat + dlat.clamp(-15.0, 15.0)).clamp(-89.0, 89.0);
+    }
+    to
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doors::doors;
+    use toy_kit::gpu::View;
+
+    #[test]
+    fn every_light_is_brought_into_the_open_beside_or_above_its_card() {
+        for pts in [
+            [667.0, 375.0],
+            [932.0, 430.0],
+            [896.0, 414.0],
+            [390.0, 844.0],
+            [375.0, 667.0],
+            [1280.0, 720.0],
+            [400.0, 400.0],
+        ] {
+            for text in [1.0, 1.7] {
+                for zoom in [1.0, crate::opening_zoom(pts)] {
+                    let disc = View::layout(
+                        pts[0] as u32,
+                        pts[1] as u32,
+                        1.0,
+                        Camera::new(0.0, 0.0, zoom),
+                    );
+                    let (o, want) = card::open(pts, text);
+                    let want = within(disc, o, want);
+                    for d in doors() {
+                        let cam = aim(disc, zoom, d.at, want);
+                        let (p, facing) = disc.project(&cam, LonLat::new(d.at[0], d.at[1]));
+                        let what =
+                            format!("{} on {pts:?} at text {text}, zoom {zoom}: {p:?}", d.id);
+                        assert!(facing > 0.3, "{what}: facing {facing}");
+                        // (inside the polar circles a light comes only so far from the pole, as the camera
+                        // can't look past it: on a small screen with a tall card, the Antarctic's can stay
+                        // under the card)
+                        // (and a window too small for a card with Earth above it is only kept from
+                        // panicking and from turning the light away)
+                        if d.at[1].abs() > 66.0 || pts == [400.0, 400.0] {
+                            continue;
+                        }
+                        // in the open, or (where the open part lies past what the Earth can show fairly:
+                        // a small phone at the largest text, pinched out) just short of it, clear of the card
+                        let c = card::shape(pts, text).card;
+                        let (x, y) = (p[0], p[1]);
+                        let open = x > o[0] && x < o[2] && y > o[1] && y < o[3];
+                        let clear = (y > o[1] && y < c[1] - 20.0) || (x > o[0] && x < c[0] - 20.0);
+                        assert!(open || clear, "{what}, open {o:?}, card {c:?}");
+                    }
+                }
+            }
+        }
     }
 }

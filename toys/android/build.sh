@@ -25,12 +25,11 @@ rm -rf "$APP/jniLibs"
 TARGETS=()
 for abi in $ABIS; do TARGETS+=(-t "$abi"); done
 (cd "$ROOT/toys" && cargo ndk "${TARGETS[@]}" --platform 26 -o "$APP/jniLibs" build --release -p terra-android)
-echo "== data and icon"
+echo "== data"
 rm -rf "$APP/assets/data"
 python3 "$ROOT/tools/toys/assets.py" terra "$APP/assets/data"
-# the 1024 px icon as it is, once (density-free): Android scales it for the launcher
-mkdir -p "$APP/res/drawable-nodpi"
-cp "$ROOT/toys/terra/icon.png" "$APP/res/drawable-nodpi/ic_launcher.png"
+# the icon's adaptive layers are committed (res/drawable-nodpi, res/mipmap-anydpi-v26), made from
+# toys/terra/icon.png by tools/toys/android_icon.py: rerun it when the icon changes
 echo "== gradle"
 cd "$ROOT/toys/android"
 ./gradlew -q --no-daemon -PterraBuild="$BUILD" assembleRelease

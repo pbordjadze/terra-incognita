@@ -1,10 +1,9 @@
-//! toy-kit: what every toy stands on (toys/README.md). A toy is one type implementing [`Toy`]; the
-//! kit runs it on the device (`ios_shell!`, the C ABI the generic Swift shell in `toys/ios` calls),
-//! headless on Linux (`check::main`, plans played to PNG and WAV on Mesa's software Vulkan), in a
-//! browser (`web::run`, WebGPU; the `web` feature, wasm32), and gives it the GPU, the data, the real
-//! globe by day or night (`globe`; the `globe` feature, on by default), a painter of soft 2D shapes
-//! (`paint`), a full-screen backdrop (`backdrop`), persistent layers (`layer`) and a sound out
-//! (`Synth`, `sound::Bells`).
+//! toy-kit: what every toy stands on (toys/README.md). A toy is one type implementing [`Toy`]; the kit runs
+//! it on the device (`ios_shell!`, the C ABI the generic Swift shell in `toys/ios` calls), headless on
+//! Linux (`check::main`, plans played to PNG and WAV on Mesa's software Vulkan), in a browser (`web::run`,
+//! WebGPU; the `web` feature, wasm32), and gives it the GPU, the data, the real globe by day or night
+//! (`globe`; the `globe` feature, on by default), a painter of soft 2D shapes (`paint`), a full-screen
+//! backdrop (`backdrop`), persistent layers (`layer`) and a sound out (`Synth`, `sound::Bells`).
 //!
 //! The GPU, the geometry and the ground were copied from adrift-core (Nov 2, 2026) so that Adrift's
 //! rounds never break a toy, and a toy's never break Adrift: change them here freely, for every toy.
@@ -186,6 +185,9 @@ pub struct Ctx {
     /// The frame draws the chrome in its platform's own controls (`chrome::In::Frame`): the kit draws no
     /// mark, and a host draws none of its own (Terra's Earth mark: the frame's back button is it).
     pub native_chrome: bool,
+    /// The reader's text size against the platform's default (`chrome::In::Text`), 1 to 1.7: words a toy
+    /// places for the frame to set (`Toy::label`) need this much more room.
+    pub text_scale: f64,
     haptics: Vec<Haptic>,
     show_info: bool,
     hide_info: bool,
@@ -204,6 +206,7 @@ impl Ctx {
             reduce_motion: false,
             sensors: Sensors::default(),
             native_chrome: false,
+            text_scale: 1.0,
             haptics: Vec::new(),
             show_info: false,
             hide_info: false,

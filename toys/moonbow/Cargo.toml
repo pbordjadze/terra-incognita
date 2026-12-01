@@ -1,0 +1,30 @@
+[package]
+name = "moonbow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Moonbow (a working title): the lunar rainbow at Victoria Falls as a hand-coloured print of 1902; a held finger is a long exposure that colours the white bow."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "moonbow-check"
+path = "src/bin/check.rs"
+
+[[bin]]
+name = "moonbow-bench"
+path = "src/bin/bench.rs"
+
+[lints]
+workspace = true
