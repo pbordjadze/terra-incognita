@@ -18,28 +18,16 @@ pub fn doors() -> Vec<Door> {
 
 /// The toys with a globe of their own.
 fn globes() -> Vec<Door> {
-    vec![
-        Door {
-            id: "fireflies",
-            name: "Elkmont",
-            place: "Great Smoky Mountains, Tennessee",
-            line: "Fireflies that flash together, all at once.",
-            at: [elkmont::PLACE.0, elkmont::PLACE.1],
-            tint: [0.62, 0.92, 0.36],
-            degree: 6,
-            open: rooms::open::<elkmont::Elkmont>,
-        },
-        Door {
-            id: "swell",
-            name: "Nazaré",
-            place: "Praia do Norte, Portugal",
-            line: "The Atlantic swell, bent and stacked by a canyon.",
-            at: [nazare::PLACE.0, nazare::PLACE.1],
-            tint: [0.20, 0.45, 0.70],
-            degree: 3,
-            open: rooms::open::<nazare::Nazare>,
-        },
-    ]
+    vec![Door {
+        id: "fireflies",
+        name: "Elkmont",
+        place: "Great Smoky Mountains, Tennessee",
+        line: "Fireflies that flash together, all at once.",
+        at: [elkmont::PLACE.0, elkmont::PLACE.1],
+        tint: [0.62, 0.92, 0.36],
+        degree: 6,
+        open: rooms::open::<elkmont::Elkmont>,
+    }]
 }
 
 /// The scenes' lights.

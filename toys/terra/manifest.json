@@ -2,8 +2,6 @@
   "_": "Terra's own data (the globe's, and the ground round its scenes) and every file the toys Terra holds load (their manifests merged: no name differs), by the names their code uses (tools/toys/assets.py assembles them; the IPA bundles them as data/). Written by tools/toys/terra/manifest.py; never hand-edit.",
   "files": {
     "beni.jpg": "toys/terra/data/beni.jpg",
-    "floor.bin": "toys/nazare/data/floor.bin",
-    "floor.json": "toys/nazare/data/floor.json",
     "floor.png": "Globe/ground/floor.png",
     "geo.png": "Globe/geo.png",
     "hamwall-near.jpg": "toys/terra/data/hamwall-near.jpg",

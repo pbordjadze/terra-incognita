@@ -24,7 +24,7 @@ inside Terra they are the same toys, unchanged.
   Sentinel data 2023-2024. Meander's own sheet is its own (`toys/meander/SOURCES.md`).
 - **The places of the lights**: where each toy opens. Murmuration: Ham
   Wall, Somerset (the toy's `PLACE`). Fireflies:
-  Elkmont, Great Smoky Mountains (the toy's `PLACE`, `toys/elkmont/SOURCES.md`). Swell: Nazaré (the toy's `PLACE`). Battle: Cannae, Apulia. Throats: near Los Banos,
+  Elkmont, Great Smoky Mountains (the toy's `PLACE`, `toys/elkmont/SOURCES.md`). Battle: Cannae, Apulia. Throats: near Los Banos,
   California (the side-blotched lizards' study population, `toys/throats/SOURCES.md`). Meander: the Rio Beni's
   floodplain, Bolivia (the toy's Sentinel-2 scene). Frost: Oymyakon, Yakutia. Pando: the aspen clone by Fish Lake, Utah (the toy's `PLACE`, `toys/pando/SOURCES.md`).
 

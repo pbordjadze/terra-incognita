@@ -19,7 +19,6 @@ serde_json = { workspace = true }
 anyhow = { workspace = true }
 murmuration = { path = "../murmuration" }
 elkmont = { path = "../elkmont" }
-nazare = { path = "../nazare" }
 meander = { path = "../meander" }
 frost = { path = "../frost" }
 catatumbo = { path = "../catatumbo" }
