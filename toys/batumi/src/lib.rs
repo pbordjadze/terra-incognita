@@ -21,10 +21,10 @@ pub mod view;
 use airbrush::Board;
 use birds::{Flock, State};
 use camera::{Camera, Cel, Mipped, Pipes};
-use toy_kit::later::Later;
 use raster::Sheet;
 use sky::Sky;
 use sound::Sound;
+use toy_kit::later::Later;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 use view::{View, SPEED};
 
@@ -406,10 +406,9 @@ impl Toy for Batumi {
                     Stage::Drawings(end)
                 };
             }
-            Stage::Atlas(_)
-            | Stage::Mips(_)
-            | Stage::Cels(_)
-            | Stage::Camera(_) => self.make_camera(ctx),
+            Stage::Atlas(_) | Stage::Mips(_) | Stage::Cels(_) | Stage::Camera(_) => {
+                self.make_camera(ctx)
+            }
             Stage::Board => {
                 let done = self.board.as_mut().is_none_or(|b| b.slice(20));
                 if done {
