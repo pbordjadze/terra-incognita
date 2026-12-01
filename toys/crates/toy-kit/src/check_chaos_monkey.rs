@@ -79,6 +79,8 @@ pub(super) struct Monkey<T: Toy> {
     /// The sound as the audio thread pulls it, and the loudest sample heard.
     sound: Vec<f32>,
     pub(super) loudest: f32,
+    /// `--deep`: the extras (`extras`), on a stream of their own so the stream above plays as it always did.
+    pub(super) deep: Option<Rng>,
 }
 
 impl<T: Toy> Monkey<T> {
@@ -103,6 +105,7 @@ impl<T: Toy> Monkey<T> {
             frame_rng: Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xF4A3E),
             sound: Vec::new(),
             loudest: 0.0,
+            deep: None,
         }
     }
 
@@ -398,6 +401,76 @@ impl<T: Toy> Monkey<T> {
         self.host.send(e);
     }
 
+    /// The toy's first second, left alone: what it buzzes the phone with before any touch (a warning, not a
+    /// failure: a geyser's burst felt in the hand is a toy's choice, but Catatumbo's opening stroke buzzing at
+    /// full power before anyone touched it was a bug).
+    pub(super) fn untouched(&mut self) -> Option<String> {
+        let mut felt = Vec::new();
+        for _ in 0..60 {
+            self.t += 1.0 / 60.0;
+            self.host.update(self.t);
+            super::beat();
+            for e in self.host.take_events() {
+                if let crate::chrome::Out::Haptic { haptic } = e {
+                    felt.push(haptic);
+                }
+            }
+        }
+        felt.first()
+            .map(|h| format!("it buzzes the phone ({h:?}) in its first second, before any touch"))
+    }
+
+    /// `--deep`'s extras, what a phone or a browser does more rarely (found by the steam press's chaos
+    /// sweeps): a window of any size down to a point (a browser dragged small, an iPad's slide-over, a 1x1
+    /// first layout), junk handed to `restore` (a save from another build, cut short or with wild numbers),
+    /// ten fingers at once, and (in `run`) frames at 120 Hz.
+    pub(super) fn extras(&mut self, dt: f64) {
+        let Some(mut r) = self.deep.take() else {
+            return;
+        };
+        if r.every(0.03, dt) {
+            const ODD: [([u32; 2], f64); 5] = [
+                ([1, 1], 1.0),
+                ([640, 400], 2.0),
+                ([2732, 240], 2.0),
+                ([96, 2000], 3.0),
+                ([1920, 1080], 1.0),
+            ];
+            let s = ODD[r.below(ODD.len())];
+            self.resize(s);
+            self.act(format!("odd size {:?} at {}", s.0, s.1));
+        }
+        if r.every(0.04, dt) {
+            let saved = self.host.toy.save().unwrap_or_default();
+            let cut = r.below(saved.len().max(1));
+            let junk = match r.below(7) {
+                0 => saved.chars().take(cut).collect::<String>(),
+                1 => "{}".to_string(),
+                2 => "null".to_string(),
+                3 => "[]".to_string(),
+                4 => saved.replace(|c: char| c.is_ascii_digit(), "9"),
+                5 => saved.replace(|c: char| c.is_ascii_digit(), "0"),
+                _ => JUNK.to_string(),
+            };
+            self.host.toy.restore(&mut self.host.ctx, &junk);
+            self.act(format!(
+                "restored junk: {}",
+                junk.chars().take(80).collect::<String>()
+            ));
+        }
+        if r.every(0.03, dt) {
+            let [w, h] = self.points();
+            for k in 0..10 {
+                let a = [r.f() * w, r.f() * h];
+                let b = [r.f() * w, r.f() * h];
+                let s = r.range(0.1, 2.0);
+                self.down(a, b, s, 3.0 + k as f64);
+            }
+            self.act("ten fingers".into());
+        }
+        self.deep = Some(r);
+    }
+
     /// The app away and back, the phone turned, night, Reduce Motion, saved and given back.
     pub(super) fn life(&mut self, dt: f64) {
         if self.rng.every(0.03, dt) {
@@ -551,6 +624,9 @@ impl<T: Toy> Monkey<T> {
         }
     }
 }
+
+/// A save no build wrote: numbers at the ends of a double, a zoom of 0, names that name nothing.
+const JUNK: &str = "{\"camera\":{\"lon\":1e308,\"lat\":-1e308,\"zoom\":0,\"roll\":1e300},\"t\":1e308,\"day\":-1e308,\"minutes\":1e308,\"known\":[\"\",\"x\"]}";
 
 /// The chrome's parts that may be `null` (absent); a `null` anywhere else is a number that wasn't one.
 const NULLABLE: [&str; 11] = [

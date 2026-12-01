@@ -316,14 +316,61 @@ impl Painter {
                 pass.draw(0..6, 0..self.shapes_add.len() as u32);
             }
         }
+        let (over_n, add_n) = (self.shapes_over.len(), self.shapes_add.len());
         self.shapes_over.clear();
         self.shapes_add.clear();
+        let drawn = [over_n, add_n];
+        for (v, n) in [&mut self.shapes_over, &mut self.shapes_add]
+            .into_iter()
+            .zip(drawn)
+        {
+            give_back(v, n);
+        }
+    }
+}
+
+/// What a frame's shape list keeps between frames: a list grown far past what is drawn now (a window made
+/// large, then small again: a forest at a desktop's size held ~46 MB at a phone's) gives the rest back, keeping
+/// twice the frame's shapes; a list near its use keeps all it has, so a frame never waits for the allocator.
+fn give_back(v: &mut Vec<Shape>, drawn: usize) {
+    const KEEP: usize = 1 << 14;
+    if v.capacity() > KEEP && v.capacity() > drawn * 8 {
+        v.shrink_to((drawn * 2).max(KEEP));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_grown_far_past_its_use_gives_the_rest_back() {
+        let shape = Shape {
+            a: [0.0; 2],
+            b: [0.0; 2],
+            r: 1.0,
+            ring: 0.0,
+            soft: 0.0,
+            _pad: 0.0,
+            color: [1.0; 4],
+        };
+        // a desktop's forest, then a phone's
+        let mut v: Vec<Shape> = Vec::with_capacity(1 << 20);
+        v.clear();
+        give_back(&mut v, 20_000);
+        assert!(v.capacity() < 1 << 17, "kept {}", v.capacity());
+        assert!(v.capacity() >= 40_000);
+        // near its use, it keeps what it has
+        let mut w: Vec<Shape> = vec![shape; 50_000];
+        let cap = w.capacity();
+        w.clear();
+        give_back(&mut w, 30_000);
+        assert_eq!(w.capacity(), cap);
+        // a small list is never trimmed
+        let mut x: Vec<Shape> = Vec::with_capacity(1000);
+        give_back(&mut x, 0);
+        assert_eq!(x.capacity(), 1000);
+    }
 
     #[test]
     fn premultiplied_and_laid_out_for_the_shader() {

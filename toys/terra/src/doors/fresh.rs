@@ -29,9 +29,22 @@ impl Life {
             .collect()
     }
 
-    /// Takes back what was known (`None`: a save from before the list); returns where the first new light
-    /// is, so the Earth can open turned toward it.
-    pub fn know(&mut self, known: Option<&[String]>) -> Option<[f64; 2]> {
+    /// Every toy on this build's map (kept with the camera: the next launch tells the toys an update brought
+    /// from those still new since an earlier one).
+    pub fn mapped(&self) -> Vec<String> {
+        self.doors.iter().map(|d| d.id.to_string()).collect()
+    }
+
+    /// Takes back what was known (`None`: a save from before the list) and what was on the map when it was
+    /// saved (`None`: a save from before that); returns where the first light an update brought is, so the
+    /// Earth can open turned toward it. A light still new from an earlier update keeps its mark but doesn't turn
+    /// the Earth again: the reader's own place is kept from the second launch on (and a save given back saves
+    /// the same).
+    pub fn know(
+        &mut self,
+        known: Option<&[String]>,
+        mapped: Option<&[String]>,
+    ) -> Option<[f64; 2]> {
         self.new = self
             .doors
             .iter()
@@ -47,7 +60,8 @@ impl Life {
             .filter(|id| !self.doors.iter().any(|d| d.id == id.as_str()))
             .cloned()
             .collect();
-        let first = self.new.iter().position(|&n| n)?;
+        let brought = |i: usize| mapped.is_none_or(|m| !m.iter().any(|id| id == self.doors[i].id));
+        let first = (0..self.new.len()).find(|&i| self.new[i] && brought(i))?;
         // the light that beckons is the new one the Earth opens turned toward
         self.beckon = Some(first);
         Some(self.doors[first].at)

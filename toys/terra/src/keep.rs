@@ -13,6 +13,8 @@ struct Saved {
     camera: Camera,
     known: Option<Vec<String>>, // the toys no longer new; None: a save from before the list
     #[serde(default)]
+    mapped: Option<Vec<String>>, // every toy on the map then; None: a save from before (Dec 1, 2026)
+    #[serde(default)]
     shown: Vec<String>, // the toys whose demo has played; empty in a save from before: each plays once more
     #[serde(default)]
     introduced: Option<bool>, // None: a save from before, by someone who has used Terra already
@@ -37,6 +39,7 @@ impl Terra {
                 ..camera
             },
             known: Some(self.life.known()),
+            mapped: Some(self.life.mapped()),
             shown: ids(&self.seen),
             introduced: Some(self.introduced),
             tally: self.tally.clone(),
@@ -48,7 +51,7 @@ impl Terra {
         let Ok(s) = serde_json::from_str::<Saved>(saved) else {
             return;
         };
-        let new = self.life.know(s.known.as_deref());
+        let new = self.life.know(s.known.as_deref(), s.mapped.as_deref());
         self.introduced = s.introduced.unwrap_or(true);
         self.tally = s.tally;
         self.seen = s
@@ -60,5 +63,32 @@ impl Terra {
             // turned toward a toy an update brought, so its mark is in view
             self.globe.camera = new.map_or(s.camera, |at| Camera::new(at[0], at[1], s.camera.zoom));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::doors::Life;
+
+    /// An update's new toys turn the Earth toward one of them at the first launch after it; at later launches
+    /// the reader's own place is kept, though the lights stay marked new until opened (found by the monkey's
+    /// junk saves: a save given back turned the Earth each time, so it never saved the same).
+    #[test]
+    fn an_update_turns_the_earth_once() {
+        let mut life = Life::new();
+        let all = life.mapped();
+        let (old, brought) = all.split_at(all.len() - 3);
+        // a save from before the update: three toys missing from both lists
+        let turned = life.know(Some(old), Some(old));
+        assert_eq!(turned, Some(life.doors[all.len() - 3].at));
+        assert_eq!(life.known().len(), old.len());
+        // the next launch: those three still new, but the Earth stays where the reader left it
+        let (known, mapped) = (life.known(), life.mapped());
+        assert_eq!(life.know(Some(&known), Some(&mapped)), None);
+        assert_eq!(life.known().len(), old.len());
+        // a save from before the map was kept turns toward the first new light, as it did
+        let mut first = Life::new();
+        assert!(first.know(Some(old), None).is_some());
+        assert!(brought.iter().all(|b| !first.known().contains(b)));
     }
 }

@@ -30,12 +30,13 @@ mod clock_tests;
 use beams::{Beam, BeamPass};
 use camera::Camera;
 use cars::Traffic;
-use data::Data;
+use data::{Data, Pictures};
 use glow::Glow;
 use sky::{SkyParams, SkyPass};
 use sound::{Event, Mix, Sound, PARTIALS};
 use stars::Sky;
 use town::Town;
+use toy_kit::later::Later;
 use toy_kit::paint::Painter;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, PointerEvent, Synth, Toy};
@@ -60,7 +61,8 @@ pub struct Skyglow {
     traffic: Traffic,
     glow: Glow,
     sky: Sky,
-    sky_pass: SkyPass,
+    /// Made off the frame (its PNGs decoded, its pipeline compiled): `warm` waits for it.
+    sky_pass: Later<SkyPass>,
     beam_pass: BeamPass,
     painter: Painter,
     beams: Vec<Beam>,
@@ -311,7 +313,11 @@ impl Toy for Skyglow {
         let traffic = Traffic::new(&data.roads);
         let places = scene::places(&town, &cam);
         toy_kit::step("skyglow: passes");
-        let sky_pass = SkyPass::new(&ctx.gpu, &data);
+        let sky_pass = {
+            let (gpu, view, sky) = (ctx.gpu.clone(), data.view.clone(), data.sky.clone());
+            let bytes = Pictures::read(ctx)?;
+            Later::new(move || SkyPass::new(&gpu, &Pictures::decode(view, sky, bytes)))
+        };
         let beam_pass = BeamPass::new(&ctx.gpu);
         let painter = Painter::new(&ctx.gpu);
         let sky = Sky::new(data.stars.clone(), data.sky.lst_hours, data.sky.lat as f32);
@@ -352,7 +358,7 @@ impl Toy for Skyglow {
     // the eye has been out a while: the toy opens adapted to the night as it is, run ahead in slices
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
         if self.warming == 0 {
-            return true;
+            return self.sky_pass.ready();
         }
         for _ in 0..self.warming.min(WARM_SLICE) {
             self.update(ctx, 0.0, 1.0 / 15.0);
@@ -377,7 +383,7 @@ impl Toy for Skyglow {
         {
             p.arc = if k < 4 { 1.0 } else { -0.3 * (k - 4) as f32 };
         }
-        true
+        self.sky_pass.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -433,9 +439,13 @@ impl Toy for Skyglow {
             .paint(&mut self.painter, &self.cam, ppp, t, self.still);
         self.painter
             .render(&ctx.gpu, &mut enc, target, size, Some([0.0, 0.0, 0.0, 1.0]));
-        self.sky_pass.upload(&ctx.gpu, &self.glow);
-        let lst = self.sky.lst(self.t);
-        self.sky_pass.render(
+        let (lst, breathe) = (self.sky.lst(self.t), self.breathe());
+        self.sky_pass.wait();
+        let Some(sky_pass) = self.sky_pass.get_mut() else {
+            return;
+        };
+        sky_pass.upload(&ctx.gpu, &self.glow);
+        sky_pass.render(
             &ctx.gpu,
             &mut enc,
             target,
@@ -450,7 +460,7 @@ impl Toy for Skyglow {
                 cloud: self.cloud,
                 white: self.white,
                 drift: self.drift,
-                breathe: self.breathe(),
+                breathe,
             },
         );
         scene::beams(

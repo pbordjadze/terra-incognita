@@ -1,7 +1,7 @@
 //! The room's pass (`sky.wgsl`): the sky, the ground and the cloud deck, every pixel, over the stars.
 
 use crate::camera::{self, Camera};
-use crate::data::Data;
+use crate::data::Pictures;
 use crate::glow::{self, Glow};
 use toy_kit::field::half;
 use toy_kit::gpu::textures::Texture;
@@ -67,7 +67,7 @@ fn half_texture(gpu: &Gpu, label: &str, width: u32, height: u32) -> wgpu::Textur
 /// The skyline's altitude (degrees) in each column of land.png, read back from its cover (the build tool
 /// softens the skyline over a texel: cover = (top - alt) / texel + 0.5), so the pass can draw it sharp at any
 /// size instead of in the texture's steps.
-pub fn horizon(data: &Data) -> Vec<f32> {
+pub fn horizon(data: &Pictures) -> Vec<f32> {
     let (w, h) = (data.land.width as usize, data.land.height as usize);
     let v = &data.view;
     let texel = (v.alt_top - v.alt_bottom) / h as f32;
@@ -82,7 +82,7 @@ pub fn horizon(data: &Data) -> Vec<f32> {
         .collect()
 }
 
-fn skyline(gpu: &Gpu, data: &Data) -> (wgpu::Texture, wgpu::TextureView) {
+fn skyline(gpu: &Gpu, data: &Pictures) -> (wgpu::Texture, wgpu::TextureView) {
     let line = horizon(data);
     let t = half_texture(gpu, "skyglow-skyline", line.len() as u32, 1);
     let halves: Vec<u16> = line.iter().flat_map(|&a| [half(a), 0, 0, 0]).collect();
@@ -160,7 +160,7 @@ fn layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
 }
 
 impl SkyPass {
-    pub fn new(gpu: &Gpu, data: &Data) -> SkyPass {
+    pub fn new(gpu: &Gpu, data: &Pictures) -> SkyPass {
         let src = format!(
             "{}\n{}\n{}",
             camera::WGSL,
