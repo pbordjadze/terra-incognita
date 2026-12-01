@@ -262,33 +262,9 @@ impl Huddle {
     }
 }
 
-impl Toy for Huddle {
-    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let gpu = &ctx.gpu;
-        // the wind off the ice cap to the south, blowing north and a little west
-        let flock = Flock::new(N, [-0.35, -0.94], 0x5EA1_CE01);
-        let (c, _) = flock.middle();
-        let pts = ctx.points();
-        Ok(Huddle {
-            flock,
-            ice: Backdrop::new(gpu, "huddle-ice", include_str!("ice.wgsl")),
-            painter: Painter::new(gpu),
-            film: printer::new(gpu, [ctx.width, ctx.height]),
-            reduce_motion: ctx.reduce_motion,
-            ears: Default::default(),
-            plate: Default::default(),
-            scratch: None,
-            eye: c,
-            flakes: Vec::new(),
-            touch: None,
-            t: 0.0,
-            size_pt: pts,
-            calls_owed: 0.0,
-            run_ahead: (PREWARM_S * PACE / RUN_AHEAD_DT) as usize,
-        })
-    }
-
-    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+impl Huddle {
+    /// A slice of the run ahead the toy opens on; true once it is done.
+    fn run_ahead_part(&mut self, _ctx: &mut Ctx) -> bool {
         if self.run_ahead == 0 {
             return true;
         }
@@ -319,6 +295,39 @@ impl Toy for Huddle {
             })
             .collect();
         true
+    }
+}
+
+impl Toy for Huddle {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let gpu = &ctx.gpu;
+        // the wind off the ice cap to the south, blowing north and a little west
+        let flock = Flock::new(N, [-0.35, -0.94], 0x5EA1_CE01);
+        let (c, _) = flock.middle();
+        let pts = ctx.points();
+        Ok(Huddle {
+            flock,
+            ice: Backdrop::new(gpu, "huddle-ice", include_str!("ice.wgsl")),
+            painter: Painter::new(gpu),
+            film: printer::new(gpu, [ctx.width, ctx.height]),
+            reduce_motion: ctx.reduce_motion,
+            ears: Default::default(),
+            plate: Default::default(),
+            scratch: None,
+            eye: c,
+            flakes: Vec::new(),
+            touch: None,
+            t: 0.0,
+            size_pt: pts,
+            calls_owed: 0.0,
+            run_ahead: (PREWARM_S * PACE / RUN_AHEAD_DT) as usize,
+        })
+    }
+
+    // (its ice's and its film's pipelines are made on threads of their own: toy_kit::backdrop, film)
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        let ready = self.ice.ready() & self.film.ready();
+        self.run_ahead_part(ctx) && ready
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {

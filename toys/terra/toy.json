@@ -4,9 +4,9 @@
   "bundleIdentifier": "com.pbordjadze.terraincognita",
   "versionBase": 1000,
   "perf": {
-    "open_ms": 5000,
-    "frame_ms": 26,
-    "spike_ms": 1100,
-    "why": "measured Nov 30, 2026 by the monkey (20 s, seed 1) on a 4-core cloud machine: Terra's own opening is the app's launch (2.4 s here: the globe, its data, every door); its slowest frames are a held toy opening on a touch (Toy::new, Huddle's 511 ms the worst), which each toy's own check holds to the kit's budget; 13 ms 1 in 100."
+    "open_ms": 1500,
+    "frame_ms": 24,
+    "spike_ms": 100,
+    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 and 30 s) on a 4-core cloud machine: Terra's own opening is the app's launch (720 to 860 ms here: the globe, its data, every door); its slowest frames, 1 in 100 up to 16 ms and 53 ms the slowest, are the held toys it plays (Murmuration's, Delta's and Frost's frames above), each toy's own check holding them to their ceilings."
   }
 }

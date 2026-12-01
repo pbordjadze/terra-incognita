@@ -36,8 +36,10 @@ pub struct BackdropParams {
     pub p: [f32; 8],
 }
 
+/// Its pipeline is made on a thread of its own from `new` (`Later`), as a field's is: a toy's `warm` says
+/// not done until `ready`, and a draw before then waits for it.
 pub struct Backdrop {
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::later::Later<wgpu::RenderPipeline>,
     bind: wgpu::BindGroup,
     uniform: wgpu::Buffer,
 }
@@ -57,7 +59,6 @@ impl Backdrop {
 
     fn build(gpu: &Gpu, label: &str, body: &str, tex: Option<&wgpu::TextureView>) -> Backdrop {
         let src = format!("{body}\n{PRELUDE}");
-        let shader = gpu.shader(label, &src);
         let uniform = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(label),
             size: 80,
@@ -126,7 +127,13 @@ impl Backdrop {
             layout: &bgl,
             entries: &entries,
         });
-        let pipeline = gpu.fullscreen_pipeline(label, &shader, &[&bgl], None);
+        let pipeline = {
+            let (gpu, label, bgl) = (gpu.clone(), label.to_string(), bgl.clone());
+            crate::later::Later::new(move || {
+                let shader = gpu.shader(&label, &src);
+                gpu.fullscreen_pipeline(&label, &shader, &[&bgl], None)
+            })
+        };
         Backdrop {
             pipeline,
             bind,
@@ -134,8 +141,13 @@ impl Backdrop {
         }
     }
 
+    /// Whether its pipeline is made (for the toy's `warm`).
+    pub fn ready(&mut self) -> bool {
+        self.pipeline.ready()
+    }
+
     pub fn render(
-        &self,
+        &mut self,
         gpu: &Gpu,
         enc: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -182,7 +194,7 @@ impl Backdrop {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(self.pipeline.wait());
         pass.set_bind_group(0, &self.bind, &[]);
         pass.draw(0..3, 0..1);
     }
