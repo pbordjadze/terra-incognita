@@ -405,7 +405,7 @@ impl Toy for WaterBears {
                 c.drawn = Some(d);
             }
         }
-        if let Some(c) = self.camera.as_ref() {
+        if let Some(c) = self.camera.as_mut() {
             c.project(
                 &ctx.gpu,
                 target,

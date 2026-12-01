@@ -69,7 +69,7 @@ impl Camera {
 
     /// Shows the frame in the gate.
     pub fn project(
-        &self,
+        &mut self,
         gpu: &Gpu,
         target: &wgpu::TextureView,
         size: [u32; 2],
