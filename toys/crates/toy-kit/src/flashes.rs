@@ -352,7 +352,9 @@ mod tests {
 
     #[test]
     fn a_whole_screen_strobing_ten_times_a_second_fails() {
-        let w = play(390, 844, 1.0, [255, 255, 255], 2.0, |f| (f / 3) % 2 == 0);
+        let w = play(390, 844, 1.0, [255, 255, 255], 2.0, |f| {
+            (f / 3).is_multiple_of(2)
+        });
         assert!(w.fails(), "{w:?}");
         assert!((w.per_second - 10.0).abs() <= 1.0, "{w:?}");
         assert!(!w.red);
@@ -374,7 +376,9 @@ mod tests {
 
     #[test]
     fn a_third_of_the_view_strobing_fails() {
-        let w = play(320, 320, 0.3, [255, 255, 255], 2.0, |f| (f / 3) % 2 == 0);
+        let w = play(320, 320, 0.3, [255, 255, 255], 2.0, |f| {
+            (f / 3).is_multiple_of(2)
+        });
         assert!(w.fails(), "{w:?}");
     }
 
@@ -393,14 +397,18 @@ mod tests {
     #[test]
     fn a_small_blinking_light_may_blink_fast() {
         // a tenth of the width, strobing at 10 Hz: under a quarter of any view
-        let w = play(390, 844, 0.1, [255, 255, 255], 2.0, |f| (f / 3) % 2 == 0);
+        let w = play(390, 844, 0.1, [255, 255, 255], 2.0, |f| {
+            (f / 3).is_multiple_of(2)
+        });
         assert!(!w.fails(), "{w:?}");
     }
 
     #[test]
     fn a_dim_flicker_is_not_a_flash() {
         // grey 40 against black: under 0.1 of the brightest white in luminance
-        let w = play(390, 844, 1.0, [40, 40, 40], 2.0, |f| (f / 3) % 2 == 0);
+        let w = play(390, 844, 1.0, [40, 40, 40], 2.0, |f| {
+            (f / 3).is_multiple_of(2)
+        });
         assert_eq!(w.per_second, 0.0, "{w:?}");
     }
 
@@ -408,8 +416,8 @@ mod tests {
     fn bright_changes_above_the_dark_limit_are_not_flashes() {
         // between two bright greys, both over 0.8 in luminance: not a flash however fast
         let mut m = Meter::new(390, 844, 1.0, 60.0);
-        for f in 0..120 {
-            let v = if (f / 3) % 2 == 0 { 255 } else { 235 };
+        for f in 0..120u64 {
+            let v = if (f / 3).is_multiple_of(2) { 255 } else { 235 };
             m.frame(&solid(390, 844, [v, v, v]), 390, 844);
         }
         assert_eq!(m.worst.per_second, 0.0);
@@ -418,7 +426,9 @@ mod tests {
     #[test]
     fn a_saturated_red_flash_is_counted_as_red() {
         // a deep red against black: under the luminance step at a dim red, over the red one
-        let w = play(390, 844, 1.0, [110, 0, 0], 2.0, |f| (f / 3) % 2 == 0);
+        let w = play(390, 844, 1.0, [110, 0, 0], 2.0, |f| {
+            (f / 3).is_multiple_of(2)
+        });
         assert!(w.fails() && w.red, "{w:?}");
     }
 
@@ -433,7 +443,7 @@ mod tests {
             for y in 0..h {
                 for x in 0..w {
                     let cell = (x / 8 * 7919 + y / 8 * 104_729) as u64;
-                    if (f + cell) / 3 % 2 == 0 {
+                    if ((f + cell) / 3).is_multiple_of(2) {
                         let i = ((y * w + x) * 4) as usize;
                         px[i..i + 3].copy_from_slice(&[255, 255, 255]);
                     }
@@ -493,7 +503,9 @@ mod tests {
 
     #[test]
     fn a_tiny_screen_is_its_own_view() {
-        let w = play(40, 30, 1.0, [255, 255, 255], 2.0, |f| (f / 3) % 2 == 0);
+        let w = play(40, 30, 1.0, [255, 255, 255], 2.0, |f| {
+            (f / 3).is_multiple_of(2)
+        });
         assert!(w.fails(), "{w:?}");
     }
 }
