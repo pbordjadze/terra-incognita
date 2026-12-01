@@ -287,7 +287,8 @@ impl In {
             | In::Switch { .. }
             | In::Reader { .. }
             | In::Text { .. }
-            | In::Wing { .. } => None,
+            | In::Wing { .. }
+            | In::React(_) => None,
         }
     }
 }
