@@ -149,9 +149,10 @@ impl Ararat {
 }
 
 impl Toy for Ararat {
-    // (its field's pipeline is made on a thread of its own: toy_kit::field)
+    // (its field's and its camera's pipelines are made on threads of their own: toy_kit::field,
+    // toy_kit::backdrop; `&`, not `&&`, so both are polled, which in a browser makes both)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.field.ready()
+        self.field.ready() & self.camera.ready()
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {

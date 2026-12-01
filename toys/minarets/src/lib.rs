@@ -174,6 +174,11 @@ impl Minarets {
 }
 
 impl Toy for Minarets {
+    // (its camera's pipeline is made on a thread of its own: toy_kit::backdrop)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.camera.ready()
+    }
+
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
         use toy_kit::info::Exhibit;
         vec![
