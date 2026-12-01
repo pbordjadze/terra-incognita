@@ -1,10 +1,9 @@
-//! toy-kit: what every toy stands on (toys/README.md). A toy is one type implementing [`Toy`]; the
-//! kit runs it on the device (`ios_shell!`, the C ABI the generic Swift shell in `toys/ios` calls),
-//! headless on Linux (`check::main`, plans played to PNG and WAV on Mesa's software Vulkan), in a
-//! browser (`web::run`, WebGPU; the `web` feature, wasm32), and gives it the GPU, the data, the real
-//! globe by day or night (`globe`; the `globe` feature, on by default), a painter of soft 2D shapes
-//! (`paint`), a full-screen backdrop (`backdrop`), persistent layers (`layer`) and a sound out
-//! (`Synth`, `sound::Bells`).
+//! toy-kit: what every toy stands on (toys/README.md). A toy is one type implementing [`Toy`]; the kit runs
+//! it on the device (`ios_shell!`, the C ABI the generic Swift shell in `toys/ios` calls), headless on
+//! Linux (`check::main`, plans played to PNG and WAV on Mesa's software Vulkan), in a browser (`web::run`,
+//! WebGPU; the `web` feature, wasm32), and gives it the GPU, the data, the real globe by day or night
+//! (`globe`; the `globe` feature, on by default), a painter of soft 2D shapes (`paint`), a full-screen
+//! backdrop (`backdrop`), persistent layers (`layer`) and a sound out (`Synth`, `sound::Bells`).
 //!
 //! The GPU, the geometry and the ground were copied from adrift-core (Nov 2, 2026) so that Adrift's
 //! rounds never break a toy, and a toy's never break Adrift: change them here freely, for every toy.
@@ -33,6 +32,7 @@ pub mod info;
 mod invariants;
 #[doc(hidden)]
 pub mod ios;
+pub mod later;
 pub mod layer;
 pub mod model;
 pub mod museum;
