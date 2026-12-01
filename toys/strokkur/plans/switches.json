@@ -1,0 +1,3 @@
+{ "_": "The rules' switches: with deep water boiling no hotter than the surface's, the pipe can't store heat past boiling; it boils off as it comes, the pool churns and steams, and no fountain ever builds.", "size": [1170, 2532], "ppp": 3, "seconds": 22, "fps": 24,
+  "events": [ { "t": 5.0, "tap": "switches" }, { "t": 5.3, "switch": [0, false] }, { "t": 6.0, "tap": [195, 300], "inert": true } ],
+  "shots": [ { "t": 4.0, "name": "before" }, { "t": 5.2, "name": "open" }, { "t": 8.0, "name": "churning" }, { "t": 14.0, "name": "still-churning" }, { "t": 21.5, "name": "never" } ] }

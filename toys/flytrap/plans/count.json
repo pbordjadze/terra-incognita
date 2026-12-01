@@ -1,0 +1,3 @@
+{"_": "The gesture: a finger is a probe on the trigger hairs. One touch on the right-hand trap and its count shows and fades; a second within half a minute and it snaps. Then a tap on the sand scatters the ants.", "size": [1170, 2532], "ppp": 3, "seconds": 16, "fps": 16, "audio": true,
+ "events": [{"t": 3.0, "tap": "hair-15-1-2"}, {"t": 6.0, "tap": "hair-15-0-0"}, {"t": 11.0, "tap": "sand"}],
+ "shots": [{"t": 2.9, "name": "before"}, {"t": 3.4, "name": "one"}, {"t": 5.9, "name": "remembers"}, {"t": 6.4, "name": "two-snaps"}, {"t": 11.3, "name": "sand"}]}

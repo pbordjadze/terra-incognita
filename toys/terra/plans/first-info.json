@@ -5,7 +5,7 @@
   2532
  ],
  "ppp": 3,
- "seconds": 34,
+ "seconds": 35.6,
  "fps": 20,
  "first_info": true,
  "events": [
@@ -14,57 +14,61 @@
    "tap": "murmuration"
   },
   {
-   "t": 2.6,
-   "tap": "card"
-  },
-  {
-   "t": 16.0,
-   "tap": "earth"
-  },
-  {
-   "t": 23.0,
+   "t": 2.2,
    "tap": "murmuration"
   },
   {
+   "t": 4.2,
+   "tap": "card"
+  },
+  {
+   "t": 17.6,
+   "tap": "earth"
+  },
+  {
    "t": 24.6,
+   "tap": "murmuration"
+  },
+  {
+   "t": 26.2,
    "tap": "card"
   }
  ],
  "shots": [
   {
-   "t": 0.9,
+   "t": 2.5,
    "name": "earth-quiet"
   },
   {
-   "t": 2.2,
+   "t": 3.8,
    "name": "card"
   },
   {
-   "t": 7.5,
+   "t": 9.1,
    "name": "settling"
   },
   {
-   "t": 9.0,
+   "t": 10.6,
    "name": "demo"
   },
   {
-   "t": 11.0,
+   "t": 12.6,
    "name": "demo-late"
   },
   {
-   "t": 13.0,
+   "t": 14.6,
    "name": "glint"
   },
   {
-   "t": 14.0,
+   "t": 15.6,
    "name": "glint-late"
   },
   {
-   "t": 15.5,
+   "t": 17.1,
    "name": "settled"
   },
   {
-   "t": 33.5,
+   "t": 35.1,
    "name": "again-quiet"
   }
  ]

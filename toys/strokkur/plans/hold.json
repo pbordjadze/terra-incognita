@@ -1,0 +1,4 @@
+{ "_": "Held on the opening dome: soap is thrown, then time slows to a fifth while the finger stays, so the bulge, the burst and the rising water are drawn in many more frames and the track drops in pitch; let go, it runs on.", "size": [1179, 2556], "ppp": 3, "seconds": 9, "fps": 24,
+  "events": [ { "t": 0.2, "hold": [196, 640], "for": 4.5 } ],
+  "film": { "from": 0.0, "to": 9.0, "every": 0.0416667 },
+  "shots": [ 0.2, 1.2, 2.2, 3.2, 4.2, 6.0, 8.0 ], "audio": true }

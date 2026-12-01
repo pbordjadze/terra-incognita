@@ -1,0 +1,23 @@
+[package]
+name = "strokkur"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Strokkur (a working title): the geyser in Haukadalur, Iceland, boiling over every few minutes, cut from coloured cellophane on a lit glass table; tap to throw in soap."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "strokkur-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

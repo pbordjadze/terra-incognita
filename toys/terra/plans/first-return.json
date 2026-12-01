@@ -1,6 +1,6 @@
 {
  "_": "Home is where it was (painting-company row 246): into Fireflies, back by the Earth mark to its card, the card swiped down out of the way, and the lights the reader first saw are there again: Meander's, on the Rio Beni in South America, is touched by name (a light not on screen, or under the card, is a plan error) and its card opened.",
- "seconds": 18,
+ "seconds": 21.2,
  "fps": 20,
  "strict_taps": true,
  "events": [
@@ -10,14 +10,22 @@
   },
   {
    "t": 2.1,
+   "tap": "fireflies"
+  },
+  {
+   "t": 3.7,
+   "tap": "fireflies"
+  },
+  {
+   "t": 5.3,
    "tap": "card"
   },
   {
-   "t": 7.0,
+   "t": 10.2,
    "tap": "earth"
   },
   {
-   "t": 11.0,
+   "t": 14.2,
    "drag": [
     "card",
     [
@@ -28,11 +36,11 @@
    "for": 0.3
   },
   {
-   "t": 13.0,
+   "t": 16.2,
    "tap": "meander"
   },
   {
-   "t": 14.6,
+   "t": 17.8,
    "tap": "card"
   }
  ],
@@ -42,15 +50,15 @@
    "name": "opening"
   },
   {
-   "t": 1.7,
+   "t": 4.9,
    "name": "card"
   },
   {
-   "t": 12.9,
+   "t": 16.1,
    "name": "home"
   },
   {
-   "t": 17.5,
+   "t": 20.7,
    "name": "meander"
   }
  ]

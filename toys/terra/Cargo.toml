@@ -41,6 +41,10 @@ moonbow = { path = "../moonbow" }
 victoria = { path = "../victoria" }
 grunion = { path = "../grunion" }
 hatchlings = { path = "../hatchlings" }
+strokkur = { path = "../strokkur" }
+flytrap = { path = "../flytrap" }
+lanterns = { path = "../lanterns" }
+acquaalta = { path = "../acquaalta" }
 
 [[bin]]
 name = "terra-check"

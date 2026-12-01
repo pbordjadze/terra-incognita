@@ -13,6 +13,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(homages());
     all.extend(far_places());
     all.extend(senses());
+    all.extend(earth_and_people());
     all
 }
 
@@ -287,6 +288,52 @@ fn senses() -> Vec<Door> {
             tint: [0.79, 0.64, 0.29],
             degree: 1,
             open: rooms::open::<hatchlings::Hatchlings>,
+        },
+    ]
+}
+
+/// Batch two (Nov 30, 2026): the earth, plants and people.
+fn earth_and_people() -> Vec<Door> {
+    vec![
+        Door {
+            id: "strokkur",
+            name: "Strokkur",
+            place: "Geysir, Iceland",
+            line: "A geyser that boils over again and again.",
+            at: [strokkur::PLACE.0, strokkur::PLACE.1],
+            tint: [0.36, 0.78, 0.86],
+            degree: 4,
+            open: rooms::open::<strokkur::Strokkur>,
+        },
+        Door {
+            id: "flytrap",
+            name: "Flytraps",
+            place: "Green Swamp, North Carolina",
+            line: "Touch a trap's hairs twice and it snaps.",
+            at: [flytrap::PLACE.0, flytrap::PLACE.1],
+            tint: [0.80, 0.22, 0.24],
+            degree: 7,
+            open: rooms::open::<flytrap::Flytrap>,
+        },
+        Door {
+            id: "lanterns",
+            name: "Sky Lanterns",
+            place: "Pingxi, Taiwan",
+            line: "Hold a lantern until the hot air lifts it.",
+            at: [lanterns::PLACE.0, lanterns::PLACE.1],
+            tint: [0.98, 0.70, 0.30],
+            degree: 9,
+            open: rooms::open::<lanterns::Lanterns>,
+        },
+        Door {
+            id: "acquaalta",
+            name: "Acqua Alta",
+            place: "Piazza San Marco, Venice",
+            line: "Hold to blow the sirocco and the sea comes in.",
+            at: [acquaalta::PLACE.0, acquaalta::PLACE.1],
+            tint: [0.30, 0.42, 0.85],
+            degree: 1,
+            open: rooms::open::<acquaalta::Acqua>,
         },
     ]
 }

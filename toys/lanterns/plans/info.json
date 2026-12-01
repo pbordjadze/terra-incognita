@@ -1,0 +1,3 @@
+{ "_": "The demo (toy-kit info.rs): tapped, its ghost finger holds a lantern in the crowd till it pulls, then lets go; a tap closes it.", "size": [1170, 2532], "ppp": 3, "seconds": 10, "fps": 20,
+  "events": [ { "t": 1.5, "show": "demo" }, { "t": 9.5, "tap": [195, 300], "inert": true } ],
+  "shots": [ { "t": 1.4, "name": "mark" }, { "t": 3.0, "name": "ghost" }, { "t": 6.5, "name": "pulling" }, { "t": 8.5, "name": "risen" } ] }

@@ -1,6 +1,6 @@
 {
  "_": "Murmuration (painting-company row 245): the starlings' light touched at 1 s, the card with the flock wheeling in it, the card opened to the glass; the Earth mark at 13 s, and the flock shrinks back into its card.",
- "seconds": 21,
+ "seconds": 22.6,
  "fps": 20,
  "events": [
   {
@@ -9,54 +9,58 @@
   },
   {
    "t": 2.6,
+   "tap": "murmuration"
+  },
+  {
+   "t": 4.2,
    "tap": "card"
   },
   {
-   "t": 13.0,
+   "t": 14.6,
    "tap": "earth"
   }
  ],
  "shots": [
   {
-   "t": 2.2,
+   "t": 3.8,
    "name": "card"
   },
   {
-   "t": 2.5,
+   "t": 4.1,
    "name": "falling"
   },
   {
-   "t": 3.6,
+   "t": 5.2,
    "name": "dusk"
   },
   {
-   "t": 4.4,
+   "t": 6.0,
    "name": "handed-over"
   },
   {
-   "t": 5.4,
+   "t": 7.0,
    "name": "above-the-flock"
   },
   {
-   "t": 6.3,
+   "t": 7.9,
    "name": "swinging"
   },
   {
-   "t": 9.0,
+   "t": 10.6,
    "name": "inside"
   },
   {
-   "t": 14.5,
+   "t": 16.1,
    "name": "rising"
   },
   {
-   "t": 20.5,
+   "t": 22.1,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 21,
+  "to": 22.6,
   "every": 0.1
  }
 }

@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "acquaalta"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -372,6 +382,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "flytrap"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -645,6 +665,18 @@ name = "khronos_api"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
+
+[[package]]
+name = "lanterns"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "png",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "libc"
@@ -1301,6 +1333,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
+name = "strokkur"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "swell"
 version = "0.1.0"
 dependencies = [
@@ -1359,6 +1401,7 @@ dependencies = [
 name = "terra"
 version = "0.1.0"
 dependencies = [
+ "acquaalta",
  "anyhow",
  "bats",
  "biobay",
@@ -1368,11 +1411,13 @@ dependencies = [
  "catatumbo",
  "delta",
  "elkmont",
+ "flytrap",
  "frost",
  "grunion",
  "hatchlings",
  "hoh",
  "huddle",
+ "lanterns",
  "marsh",
  "meander",
  "moonbow",
@@ -1384,6 +1429,7 @@ dependencies = [
  "serde",
  "serde_json",
  "shimmering",
+ "strokkur",
  "throats",
  "toy-kit",
  "victoria",
