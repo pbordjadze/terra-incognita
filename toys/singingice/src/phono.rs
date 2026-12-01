@@ -6,6 +6,7 @@
 //! as their overtones); the hand on the crank is never steady, so the pitch wavers; and the foil's own
 //! noise, its hiss, its crackle, and a soft thump once a turn where its two ends overlap. The resonances,
 //! band, crank wobble and turn are drawn, not measured from a machine (SOURCES.md).
+use toy_kit::voice::rest;
 
 /// A two-pole resonator (band pass).
 struct Reso {
@@ -29,7 +30,7 @@ impl Reso {
         }
     }
     fn run(&mut self, x: f32) -> f32 {
-        let y = self.g * x + self.a1 * self.y1 + self.a2 * self.y2;
+        let y = rest(self.g * x + self.a1 * self.y1 + self.a2 * self.y2);
         self.y2 = self.y1;
         self.y1 = y;
         y
@@ -50,7 +51,7 @@ impl Pole {
         }
     }
     fn low(&mut self, x: f32) -> f32 {
-        self.y += (x - self.y) * self.k;
+        self.y = rest(self.y + (x - self.y) * self.k);
         self.y
     }
     fn high(&mut self, x: f32) -> f32 {
@@ -141,13 +142,13 @@ impl Phono {
         if self.noise() > 0.9992 {
             self.crackle = 0.05 * self.noise().abs();
         }
-        self.crackle *= 0.93;
+        self.crackle = rest(self.crackle * 0.93);
         let crack = self.crackle * self.noise();
         let turn = (self.t / TURN_S).fract();
         if turn < 1.0 / self.rate as f64 * 1.5 {
             self.seam = 0.05;
         }
-        self.seam *= 0.996;
+        self.seam = rest(self.seam * 0.996);
         let seam = self.seam * (self.t * 90.0 * std::f64::consts::TAU).sin() as f32;
         let mut y = s + hiss + crack + seam * 0.4;
         y = y * 0.7 + self.play_dia.run(y) * 0.35;
