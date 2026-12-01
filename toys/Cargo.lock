@@ -466,6 +466,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "glowworms"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "glutin_wgl_sys"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1102,6 +1113,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pillars"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1376,6 +1398,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
+name = "skyglow"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1493,6 +1528,7 @@ dependencies = [
  "elkmont",
  "flytrap",
  "frost",
+ "glowworms",
  "grunion",
  "hatchlings",
  "hoh",
@@ -1507,6 +1543,7 @@ dependencies = [
  "murmuration",
  "nazare",
  "pando",
+ "pillars",
  "quake",
  "redcrabs",
  "rollcloud",
@@ -1515,10 +1552,12 @@ dependencies = [
  "serde",
  "serde_json",
  "shimmering",
+ "skyglow",
  "strokkur",
  "throats",
  "toy-kit",
  "victoria",
+ "waterbears",
  "wave",
  "wgpu",
 ]
@@ -1761,6 +1800,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "waterbears"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]

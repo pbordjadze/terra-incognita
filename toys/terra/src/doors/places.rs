@@ -15,6 +15,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(senses());
     all.extend(earth_and_people());
     all.extend(sky_and_water());
+    all.extend(small_and_night());
     all
 }
 
@@ -411,6 +412,52 @@ fn sky_and_water() -> Vec<Door> {
             tint: [0.95, 0.71, 0.55],
             degree: 0,
             open: rooms::open::<rollcloud::RollCloud>,
+        },
+    ]
+}
+
+/// Batch four (Nov 30): things under a lens and lights at night.
+fn small_and_night() -> Vec<Door> {
+    vec![
+        Door {
+            id: "waterbears",
+            name: "Water Bears",
+            place: "Sapporo, Japan",
+            line: "Dry the moss and they curl up; water wakes them.",
+            at: [waterbears::PLACE.0, waterbears::PLACE.1],
+            tint: [0.88, 0.86, 0.78],
+            degree: 4,
+            open: rooms::open::<waterbears::WaterBears>,
+        },
+        Door {
+            id: "glowworms",
+            name: "Waitomo",
+            place: "Waitomo Caves, New Zealand",
+            line: "A cave roof of glowworms that go dark at a sound.",
+            at: [glowworms::PLACE.0, glowworms::PLACE.1],
+            tint: [0.30, 0.85, 0.85],
+            degree: 6,
+            open: rooms::open::<glowworms::Waitomo>,
+        },
+        Door {
+            id: "pillars",
+            name: "Light Pillars",
+            place: "Hakodate, Japan",
+            line: "Ice crystals stand columns of light over squid boats.",
+            at: [pillars::PLACE.0, pillars::PLACE.1],
+            tint: [0.80, 0.84, 0.95],
+            degree: 1,
+            open: rooms::open::<pillars::LightPillars>,
+        },
+        Door {
+            id: "skyglow",
+            name: "Dark Sky",
+            place: "Flagstaff, Arizona",
+            line: "Put the town's lights out and the Milky Way comes back.",
+            at: [skyglow::PLACE.0, skyglow::PLACE.1],
+            tint: [0.95, 0.66, 0.30],
+            degree: 3,
+            open: rooms::open::<skyglow::Skyglow>,
         },
     ]
 }

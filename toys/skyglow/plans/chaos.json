@@ -1,0 +1,14 @@
+{ "_": "Rough hands, with Reduce Motion on: taps on the glass's very edges and corners, a dozen fingers down at once and never lifted, the rules flipped fast, three shakes. The toy keeps drawing and stays quiet enough.", "size": [1179, 2556], "ppp": 3, "reduce_motion": true, "seconds": 7, "fps": 30,
+  "events": [
+    { "t": 0.2, "tap": [0, 0], "inert": true }, { "t": 0.25, "tap": [392, 851], "inert": true }, { "t": 0.3, "tap": [0, 851], "inert": true }, { "t": 0.35, "tap": [392, 0], "inert": true },
+    { "t": 0.5, "down": [40, 600], "id": 1 }, { "t": 0.5, "down": [80, 610], "id": 2 }, { "t": 0.5, "down": [120, 620], "id": 3 }, { "t": 0.5, "down": [160, 630], "id": 4 },
+    { "t": 0.5, "down": [200, 640], "id": 5 }, { "t": 0.5, "down": [240, 650], "id": 6 }, { "t": 0.5, "down": [280, 660], "id": 7 }, { "t": 0.5, "down": [320, 670], "id": 8 },
+    { "t": 0.5, "down": [360, 680], "id": 9 }, { "t": 0.5, "down": [20, 690], "id": 10 }, { "t": 0.5, "down": [60, 700], "id": 11 }, { "t": 0.5, "down": [100, 710], "id": 12 },
+    { "t": 0.6, "move": [300, 620], "id": 3 }, { "t": 0.7, "move": [10, 640], "id": 5 },
+    { "t": 1.5, "drag": ["town-left", "town-right"], "for": 0.3 }, { "t": 1.9, "drag": ["town-right", "town-left"], "for": 0.3 },
+    { "t": 2.5, "tap": "rules" }, { "t": 2.6, "switch": [0, false] }, { "t": 2.65, "switch": [1, false] }, { "t": 2.7, "switch": [2, false] }, 
+    { "t": 2.8, "switch": [0, true] }, { "t": 2.85, "switch": [1, true] }, { "t": 2.9, "switch": [2, true] },  { "t": 3.0, "switch": [2, false] },
+    { "t": 3.4, "tap": [195, 60], "inert": true },
+    { "t": 4.0, "shake": true }, { "t": 4.1, "shake": true }, { "t": 4.2, "shake": true }
+  ],
+  "shots": [ { "t": 1.0, "name": "fingers" }, { "t": 3.3, "name": "switched" }, { "t": 6.9, "name": "end" } ], "audio": true, "strict_taps": false }

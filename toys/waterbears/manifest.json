@@ -1,0 +1,4 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). Water Bears loads none: the moss, its water, the animals, the ink and the piano are made by code.",
+  "files": {}
+}

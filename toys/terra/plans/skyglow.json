@@ -1,0 +1,63 @@
+{
+ "_": "Dark Sky, its light at Flagstaff, Arizona, the town under the Milky Way. Touched (near Los Angeles' light it comes down twice to stand apart), its card comes up with the toy playing in it; the card touched, it grows to the glass; the Earth mark, and the toy shrinks back into its card.",
+ "restore": "{\"camera\":{\"lon\":-111.65,\"lat\":35.2,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\"]}",
+ "seconds": 16,
+ "fps": 20,
+ "events": [
+  {
+   "t": 1.0,
+   "tap": "skyglow"
+  },
+  {
+   "t": 2.6,
+   "tap": "skyglow"
+  },
+  {
+   "t": 4.2,
+   "tap": "skyglow"
+  },
+  {
+   "t": 5.8,
+   "tap": "card"
+  },
+  {
+   "t": 11.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 0.9,
+   "name": "the-light"
+  },
+  {
+   "t": 4.1,
+   "name": "nearer"
+  },
+  {
+   "t": 5.4,
+   "name": "card"
+  },
+  {
+   "t": 6.2,
+   "name": "opening"
+  },
+  {
+   "t": 9.5,
+   "name": "inside"
+  },
+  {
+   "t": 12.0,
+   "name": "back-to-card"
+  },
+  {
+   "t": 15.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 16,
+  "every": 0.1
+ }
+}
