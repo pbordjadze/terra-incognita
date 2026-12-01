@@ -205,7 +205,9 @@ fn gate(d: i64, ppp: f32, size: [f32; 2], steady: bool) -> [f32; 4] {
         (hash(f, 1.0) - 0.5) * 0.9 * ppp + 0.5 * ppp * (f * 0.21).sin(),
         (hash(f, 2.0) - 0.5) * 1.2 * ppp,
     ];
-    let flicker = (hash(f, 3.0) - 0.5) * 0.1;
+    // the lamps' flicker kept to ±1.5%: at ±5% the whole frame's brightness, changing 24 times a
+    // second, counted as flashes on the light sky (WCAG 2.3.1, toy_kit::flashes)
+    let flicker = (hash(f, 3.0) - 0.5) * 0.03;
     // a scratch runs for a second or two now and then, wandering a little each frame as the film
     // rides in the gate
     let run = (d / 36) as f32;
