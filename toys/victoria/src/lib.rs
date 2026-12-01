@@ -505,10 +505,7 @@ mod restore_tests {
             r#"{"clock": 12.5}"#,
         ] {
             let c = saved_clock(saved).expect(saved);
-            assert!(
-                c.is_finite() && (0.0..=DAY as f32).contains(&c),
-                "{saved}: {c}"
-            );
+            assert!(c.is_finite() && (0.0..=DAY).contains(&c), "{saved}: {c}");
         }
         for saved in [
             "",

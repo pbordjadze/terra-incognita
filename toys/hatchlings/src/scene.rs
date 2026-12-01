@@ -471,6 +471,9 @@ mod rows_tests {
             for ppp in [0.0, 1e-9, 1.0, 3.0] {
                 for cam in [Camera::new(0.0, w, h), Camera::landward(0.0, w, h)] {
                     let rows = Rows::new(&cam, ppp);
+                    // every row steps on by a pixel at least, so the loop ends without its cap
+                    let steps = rows.sand.iter().chain(&rows.sea).map(|r| r.1);
+                    assert!(steps.clone().all(|s| s >= 1.0), "{w}x{h} at {ppp}");
                     assert!(rows.sand.len() + rows.sea.len() <= 4000, "{w}x{h} at {ppp}");
                 }
             }

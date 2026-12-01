@@ -36,7 +36,7 @@ def pipefail(bad):
         if not re.search(r'^defaults:\n  run:\n    shell: bash\s*$', text, re.MULTILINE):
             bad.append(f'{path.relative_to(ROOT)}: no `defaults: run: shell: bash` (a failure piped into tee passes)')
         for n, line in enumerate(text.splitlines(), 1):
-            m = re.match(r'\s+shell:\s*(\S+)', line)
+            m = re.match(r'\s+shell:\s*(.*?)\s*$', line)
             if m and m.group(1) != 'bash':
                 bad.append(f'{path.relative_to(ROOT)}:{n}: `shell: {m.group(1)}` runs without pipefail')
 
