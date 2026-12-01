@@ -113,40 +113,86 @@ impl Scope {
         }
     }
 
-    /// The vertical input at time `tau`: the rain's hiss, low, and every crack that has arrived, each a few
-    /// tones of its own (quick for a sharp crack, slow for a far rumble) dying away.
-    fn signal(&self, tau: f64, k: usize) -> f32 {
-        let rain = ((tau * 37.0 + k as f64 * 1.7).sin() * 0.5
-            + (tau * 61.0 + k as f64 * 0.3).sin() * 0.3) as f32
-            * 0.16;
-        let mut s = rain;
-        for e in &self.echoes {
-            let a = tau - e.at;
-            if a < 0.0 {
-                continue;
-            }
-            let env = e.amp * (-(a as f32) / e.tau).exp();
-            if env < 0.004 {
-                continue;
-            }
-            let mut v = 0.0;
-            for i in 0..3u32 {
-                let f = (0.9 + 3.2 * e.bright) * (1.0 + 0.7 * i as f32 + h(e.seed * 7 + i));
-                let ph = h(e.seed * 13 + i) * TAU;
-                v += (a as f32 * f * TAU + ph).sin() / (1.0 + i as f32);
-            }
-            // a crack's very start is a jolt
-            let jolt = (-(a as f32) / 0.08).exp() * 0.6 * (1.0 + e.bright);
-            s += env * (v * 0.6 + jolt);
-        }
-        // the amplifier saturates softly: a loud crack can't throw the trace off the tube
-        1.4 * (s / 1.4).tanh()
+    /// The echoes a drawing at `t` can show, each with its tones worked out once: one that hasn't arrived by
+    /// `t`, or has died under the trace's floor before the oldest moment the lake draws, is left out (each of
+    /// the lake's 13 thousand samples would skip it anyway), and a tone's frequency and phase are the same at
+    /// every sample. The lake is drawn from these as it was from the echoes, sample for sample: the same
+    /// picture, without recomputing up to 160 echoes' hashes for every sample (a drawing took 36 ms on the
+    /// web, the steam press's perf sweep, Nov 30).
+    fn tones(&self, t: f64) -> Vec<Tone> {
+        // (the oldest sample: a sweep's whole persistence back, the last sweep's lag, the widest window)
+        let oldest = t - PERSIST_S - (SWEEPS - 1) as f64 * 0.04 - 0.25 - 0.01;
+        self.echoes
+            .iter()
+            .filter(|e| {
+                let a = (oldest - e.at).max(0.0);
+                e.at <= t && e.amp * (-(a as f32) / e.tau).exp() >= 0.004
+            })
+            .map(|e| {
+                let mut f = [0.0; 3];
+                let mut ph = [0.0; 3];
+                for i in 0..3u32 {
+                    f[i as usize] =
+                        (0.9 + 3.2 * e.bright) * (1.0 + 0.7 * i as f32 + h(e.seed * 7 + i));
+                    ph[i as usize] = h(e.seed * 13 + i) * TAU;
+                }
+                Tone {
+                    at: e.at,
+                    amp: e.amp,
+                    tau: e.tau,
+                    bright: e.bright,
+                    f,
+                    ph,
+                }
+            })
+            .collect()
     }
+}
 
+/// An echo as the lake draws it (`Scope::tones`).
+struct Tone {
+    at: f64,
+    amp: f32,
+    tau: f32,
+    bright: f32,
+    f: [f32; 3],
+    ph: [f32; 3],
+}
+
+/// The vertical input at time `tau`: the rain's hiss, low, and every crack that has arrived, each a few
+/// tones of its own (quick for a sharp crack, slow for a far rumble) dying away.
+fn signal(tones: &[Tone], tau: f64, k: usize) -> f32 {
+    let rain = ((tau * 37.0 + k as f64 * 1.7).sin() * 0.5
+        + (tau * 61.0 + k as f64 * 0.3).sin() * 0.3) as f32
+        * 0.16;
+    let mut s = rain;
+    for e in tones {
+        let a = tau - e.at;
+        if a < 0.0 {
+            continue;
+        }
+        let env = e.amp * (-(a as f32) / e.tau).exp();
+        if env < 0.004 {
+            continue;
+        }
+        let mut v = 0.0;
+        for i in 0..3 {
+            v += (a as f32 * e.f[i] * TAU + e.ph[i]).sin() / (1.0 + i as f32);
+        }
+        // a crack's very start is a jolt
+        let jolt = (-(a as f32) / 0.08).exp() * 0.6 * (1.0 + e.bright);
+        s += env * (v * 0.6 + jolt);
+    }
+    // the amplifier saturates softly: a loud crack can't throw the trace off the tube
+    1.4 * (s / 1.4).tanh()
+}
+
+impl Scope {
     /// The lake's sweeps, into `paint`.
     pub fn lake(&self, paint: &mut Painter, st: &Storm, t: f64) {
         let [w, hgt] = st.size;
         let below = hgt - st.horizon;
+        let tones = self.tones(t);
         for k in 0..SWEEPS {
             // the k-th sweep's water: nearer ones lower on the screen and larger (perspective)
             let u = k as f32 / (SWEEPS - 1) as f32;
@@ -174,7 +220,7 @@ impl Scope {
                 let when = t - back - k as f64 * 0.04;
                 let win = 0.05 + 0.2 * u as f64;
                 let sig = (0..4)
-                    .map(|j| self.signal(when - win * j as f64 / 3.0, k))
+                    .map(|j| signal(&tones, when - win * j as f64 / 3.0, k))
                     .sum::<f32>()
                     * 0.25;
                 let swell =
@@ -316,4 +362,77 @@ pub fn beam(
         ],
     );
     paint.glow(a, b, 0.0, 5.0 * ppp, [c[0], c[1], c[2], k.min(1.0) * 0.08]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The lake's input as it was computed before `tones`: every echo, its tones worked out at each sample.
+    fn signal_before(s: &Scope, tau: f64, k: usize) -> f32 {
+        let rain = ((tau * 37.0 + k as f64 * 1.7).sin() * 0.5
+            + (tau * 61.0 + k as f64 * 0.3).sin() * 0.3) as f32
+            * 0.16;
+        let mut v_sum = rain;
+        for e in &s.echoes {
+            let a = tau - e.at;
+            if a < 0.0 {
+                continue;
+            }
+            let env = e.amp * (-(a as f32) / e.tau).exp();
+            if env < 0.004 {
+                continue;
+            }
+            let mut v = 0.0;
+            for i in 0..3u32 {
+                let f = (0.9 + 3.2 * e.bright) * (1.0 + 0.7 * i as f32 + h(e.seed * 7 + i));
+                let ph = h(e.seed * 13 + i) * TAU;
+                v += (a as f32 * f * TAU + ph).sin() / (1.0 + i as f32);
+            }
+            let jolt = (-(a as f32) / 0.08).exp() * 0.6 * (1.0 + e.bright);
+            v_sum += env * (v * 0.6 + jolt);
+        }
+        1.4 * (v_sum / 1.4).tanh()
+    }
+
+    /// A storm's worth of cracks (some still to arrive, some long faded): the lake's every sample is the
+    /// same, bit for bit, from the echoes it can show as from all of them.
+    #[test]
+    fn the_lake_draws_the_same_from_its_tones() {
+        let mut s = Scope::default();
+        let mut n = 7u32;
+        for step in 0..120 {
+            let now = step as f64 * 0.1;
+            let pulses: Vec<Pulse> = (0..6)
+                .map(|i| {
+                    n += 1;
+                    Pulse {
+                        delay: h(n) as f64 * 3.0,
+                        amp: h(n + 101) * (if i % 2 == 0 { 1.0 } else { 0.03 }),
+                        tau: 0.05 + h(n + 7) * 0.6,
+                        bright: h(n + 13),
+                        pan: 0.0,
+                    }
+                })
+                .collect();
+            s.hear(now, &pulses);
+            let t = now + 0.05;
+            let tones = s.tones(t);
+            assert!(tones.len() <= s.echoes.len());
+            for k in 0..SWEEPS {
+                for i in 0..=40 {
+                    let back = PERSIST_S * (1.0 - i as f64 / 40.0);
+                    let win = 0.05 + 0.2 * (k as f64 / (SWEEPS - 1) as f64);
+                    for j in 0..4 {
+                        let tau = t - back - k as f64 * 0.04 - win * j as f64 / 3.0;
+                        assert_eq!(
+                            signal(&tones, tau, k).to_bits(),
+                            signal_before(&s, tau, k).to_bits(),
+                            "step {step}, sweep {k}, sample {i}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

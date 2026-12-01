@@ -1,21 +1,23 @@
 //! What froze, read back from the GPU each frame: the stats buffer's few words (each slot's reach and
-//! count, then the probe's). On the device and in the check at once, the same on every run; in a browser,
-//! where WebGPU maps a buffer only once the page's event loop runs, a frame or two late (the last words
-//! read stand in meanwhile), and the probe's answer is fresh only once a copy made after it has come back.
+//! count, then the probe's). In the headless check at once, the same on every run. On a device and in a
+//! browser a frame or two late (the last words read stand in meanwhile), and the probe's answer is fresh
+//! only once a copy made after it has come back: waiting for the GPU in the frame would hold the CPU until
+//! every step it was given had run, the frame's update and the GPU's work one after the other instead of
+//! side by side (each frame's update stalled on the main thread, the steam press's perf sweep, Nov 30).
 
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Arc;
 use toy_kit::Gpu;
 
 pub struct Readback {
     buffer: wgpu::Buffer,
     size: u64,
-    #[cfg(target_arch = "wasm32")]
     late: Late,
 }
 
-/// The browser's readback: 0 idle, 1 mapping, 2 mapped; the copies made, the one the probe needs.
-#[cfg(target_arch = "wasm32")]
+/// The late readback: 0 idle, 1 mapping, 2 mapped; the copies made, the one the probe needs.
 struct Late {
-    state: std::sync::Arc<std::sync::atomic::AtomicU8>,
+    state: Arc<AtomicU8>,
     last: Vec<u32>,
     copies: u64,
     copy_in_flight: u64,
@@ -34,7 +36,6 @@ impl Readback {
         Readback {
             buffer,
             size,
-            #[cfg(target_arch = "wasm32")]
             late: Late {
                 state: Default::default(),
                 last: vec![0; size as usize / 4],
@@ -48,15 +49,26 @@ impl Readback {
 
     /// The probe ran this frame: its answer is fresh once this frame's copy (or a later one) is read.
     pub fn probed(&mut self) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.late.probe_from = self.late.copies + 1;
+        self.late.probe_from = self.late.copies + 1;
+    }
+
+    /// Copies `stats` back, submits `enc`, and gives the words and whether the probe's are fresh: at once
+    /// in the headless check (no `work_clock`: its frames must come out the same on every run), a frame or
+    /// two late everywhere else.
+    pub fn read(
+        &mut self,
+        gpu: &Gpu,
+        enc: wgpu::CommandEncoder,
+        stats: &wgpu::Buffer,
+    ) -> (Vec<u32>, bool) {
+        if cfg!(not(target_arch = "wasm32")) && toy_kit::work_clock().is_none() {
+            self.read_now(gpu, enc, stats)
+        } else {
+            self.read_late(gpu, enc, stats)
         }
     }
 
-    /// Copies `stats` back, submits `enc`, and gives the words and whether the probe's are fresh.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn read(
+    fn read_now(
         &mut self,
         gpu: &Gpu,
         mut enc: wgpu::CommandEncoder,
@@ -72,15 +84,15 @@ impl Readback {
         (counts, true)
     }
 
-    /// Copies `stats` back, submits `enc`, and gives the words and whether the probe's are fresh.
-    #[cfg(target_arch = "wasm32")]
-    pub fn read(
+    fn read_late(
         &mut self,
         gpu: &Gpu,
         mut enc: wgpu::CommandEncoder,
         stats: &wgpu::Buffer,
     ) -> (Vec<u32>, bool) {
-        use std::sync::atomic::Ordering;
+        // (natively a mapping's callback runs only when the device is polled: asked, never waited for;
+        // a browser runs it from its own event loop)
+        let _ = gpu.device.poll(wgpu::PollType::Poll);
         let l = &mut self.late;
         if l.state.load(Ordering::Acquire) == 2 {
             if let Ok(view) = self.buffer.slice(..).get_mapped_range() {
@@ -107,5 +119,61 @@ impl Readback {
                 });
         }
         (l.last.clone(), l.probe_from <= l.have)
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    fn stats(gpu: &Gpu, words: &[u32]) -> wgpu::Buffer {
+        let b = gpu.buffer(&wgpu::BufferDescriptor {
+            label: Some("stats"),
+            size: (words.len() * 4) as u64,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_SRC
+                | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        gpu.queue.write_buffer(&b, 0, bytemuck::cast_slice(words));
+        b
+    }
+
+    fn enc(gpu: &Gpu) -> wgpu::CommandEncoder {
+        gpu.device.create_command_encoder(&Default::default())
+    }
+
+    /// On a device the frame never waits for the GPU: the words come a frame or more late (zeros stand in
+    /// at first), and the probe's answer is fresh only once a copy made after it is back. Needs a GPU
+    /// (Mesa's lavapipe will do).
+    #[test]
+    fn late_reads_come_back_without_a_wait() {
+        let gpu = toy_kit::check::gpu().expect("a GPU");
+        let words = [7u32, 11, 13, 17];
+        let s = stats(&gpu, &words);
+        let mut r = Readback::new(&gpu, 16);
+        r.probed();
+        let (first, fresh) = r.read_late(&gpu, enc(&gpu), &s);
+        assert_eq!(first, vec![0; 4], "the stand-in, not a wait for the GPU");
+        assert!(!fresh);
+        let mut got = None;
+        for _ in 0..1000 {
+            let (w, fresh) = r.read_late(&gpu, enc(&gpu), &s);
+            if fresh {
+                got = Some(w);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert_eq!(got, Some(words.to_vec()), "the copy came back");
+    }
+
+    /// The headless check reads at once, so its frames are the same on every run.
+    #[test]
+    fn the_check_reads_at_once() {
+        let gpu = toy_kit::check::gpu().expect("a GPU");
+        let s = stats(&gpu, &[1, 2, 3, 4]);
+        let mut r = Readback::new(&gpu, 16);
+        assert_eq!(r.read(&gpu, enc(&gpu), &s), (vec![1, 2, 3, 4], true));
     }
 }
