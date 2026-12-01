@@ -3,8 +3,8 @@
   "name": "Frost",
   "bundleIdentifier": "com.pbordjadze.toy.frost",
   "perf": {
-    "frame_ms": 300,
-    "spike_ms": 600,
-    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 and 30 s) on a 4-core cloud machine, after its steps were made to grow only round each crystal: 38 to 52 ms typical, 112 to 178 ms 1 in 100, 343 ms slowest (from 84, 393 and 721). Nearly all of it is GPU work (the automaton) that Mesa's lavapipe runs on the CPU inside the update; on a phone it is the GPU's."
+    "frame_ms": 250,
+    "spike_ms": 400,
+    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 s) on a 4-core cloud machine, after its steps grew only round each crystal and its frost was read back a frame late on a device instead of waited for: 30 to 36 ms typical, 68 to 124 ms 1 in 100, 94 to 178 ms slowest (from 84, 393 and 721). Nearly all of it is GPU work (the automaton) that Mesa's lavapipe runs on the CPU inside each submission; on a phone it is the GPU's."
   }
 }
