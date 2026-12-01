@@ -122,12 +122,13 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         Choreographer.getInstance().postFrameCallback(this)
     }
 
-    /** Dark mode and the system's "Remove animations", told to the toy. */
+    /** Dark mode, the system's "Remove animations" and the font size (capped as the toy's words are), told to the toy. */
     fun settingsChanged() {
         if (handle == 0L) return
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val still = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         TerraNative.settings(handle, night, still)
+        TerraNative.send(handle, Say.text(resources.configuration.fontScale.coerceAtMost(LARGEST_WORDS)))
     }
 
     override fun onConfigurationChanged(newConfig: Configuration?) {

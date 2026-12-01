@@ -1,7 +1,8 @@
 // The iPhone's own controls around the toy, where the kit drew its own before (toy-kit's chrome.rs, `In::Frame`
 // with native_chrome): a back button and the left edge's swipe for the chrome's way back (Terra: back to the
 // Earth), and an info button for the toy's mark, with an amber dot while a rule is switched off. Liquid Glass
-// where the system has it (iOS 26), a blurred disc before it. The sheet they open is Sheet.swift's.
+// where the system has it (iOS 26), a blurred disc before it, always in the dark appearance: Terra is night (the
+// Earth on its night page, the toys mostly dark). The sheet they open is Sheet.swift's.
 import UIKit
 
 /// A round glass button with an SF Symbol, 44 points across, and a dot it can show at its shoulder.
@@ -24,6 +25,7 @@ final class GlassButton: UIButton {
         c.contentInsets = .zero
         configuration = c
         accessibilityLabel = label
+        overrideUserInterfaceStyle = .dark
         dot.backgroundColor = UIColor(red: 1.0, green: 0.72, blue: 0.2, alpha: 1)
         dot.layer.cornerRadius = 4.5
         dot.frame = CGRect(x: 33, y: 2, width: 9, height: 9)

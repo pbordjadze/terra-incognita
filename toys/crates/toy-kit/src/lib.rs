@@ -187,6 +187,9 @@ pub struct Ctx {
     /// The frame draws the chrome in its platform's own controls (`chrome::In::Frame`): the kit draws no
     /// mark, and a host draws none of its own (Terra's Earth mark: the frame's back button is it).
     pub native_chrome: bool,
+    /// The reader's text size against the platform's default (`chrome::In::Text`), 1 to 1.7: words a toy
+    /// places for the frame to set (`Toy::label`) need this much more room.
+    pub text_scale: f64,
     haptics: Vec<Haptic>,
     show_info: bool,
     hide_info: bool,
@@ -205,6 +208,7 @@ impl Ctx {
             reduce_motion: false,
             sensors: Sensors::default(),
             native_chrome: false,
+            text_scale: 1.0,
             haptics: Vec::new(),
             show_info: false,
             hide_info: false,
