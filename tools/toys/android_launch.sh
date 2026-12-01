@@ -3,7 +3,10 @@
 # installs and launches the app, then opens a toy (the intent's `toy` extra, as a touch on its light would) and its
 # info button, and fails if the app is gone or never started its toy. <out-dir> keeps what it saw: logcat's
 # `terra` lines (the kit's launch steps, its GPU errors), any crash, and screenshots: `earth.png` at rest, `toy.png`
-# inside the toy, `sheet.png` with its sheet up.
+# inside the toy, `sheet.png` with its sheet up; and the frames' pacing, a finger dragged for 4 s on the Earth and
+# in the toy (`pace-earth.txt`, `pace-toy.txt`: SurfaceFlinger's present times for Terra's surface, summed up in
+# the log as the median frame, the frames that missed a vsync and the worst; reported, never a failure, since the
+# emulator draws on SwiftShader).
 #
 #     bash tools/toys/android_launch.sh <apk> [out-dir] [toy]      # adb on PATH, one device; toy: murmuration
 #
@@ -20,6 +23,34 @@ adb wait-for-device
 adb install -r "$APK" > /dev/null
 adb logcat -c
 shot() { adb exec-out screencap -p > "$OUT/$1"; }
+# Terra's frames presented while a finger drags across the middle for 4 s, from SurfaceFlinger's record of its
+# surface (its last 127 frames): reported, never failing
+pace() {
+  local layer size w h
+  adb shell dumpsys SurfaceFlinger --list | tr -d '\r' > "$OUT/layers-$1.txt" || true
+  # (the layer that holds the frames: BLAST's, where there is one, not the SurfaceView's container)
+  layer="$(grep -m1 "^SurfaceView\[$PKG.*(BLAST)" "$OUT/layers-$1.txt" || grep -m1 "^SurfaceView\[$PKG" "$OUT/layers-$1.txt" || true)"
+  if [ -z "$layer" ]; then echo "pacing ($1): no SurfaceView layer of Terra's found"; return 0; fi
+  echo "pacing ($1): layer $layer"
+  size="$(adb shell wm size | awk '/Physical/ {print $3}' | tr -d '\r')"; w="${size%x*}"; h="${size#*x}"
+  adb shell "dumpsys SurfaceFlinger --latency-clear '$layer'" > /dev/null 2>&1 || true
+  adb shell input swipe $((w / 4)) $((h / 2)) $((w * 3 / 4)) $((h * 2 / 3)) 4000 || true
+  adb shell "dumpsys SurfaceFlinger --latency '$layer'" | tr -d '\r' > "$OUT/pace-$1.txt" || true
+  python3 - "$OUT/pace-$1.txt" "$1" <<'PY' || true
+import sys
+rows = [line.split() for line in open(sys.argv[1]) if line.strip()]
+period = int(rows[0][0]) if rows and len(rows[0]) == 1 else 0
+shown = sorted(int(r[1]) for r in rows[1:] if len(r) == 3 and 0 < int(r[1]) < 2**62)
+gaps = [(b - a) / 1e6 for a, b in zip(shown, shown[1:]) if b > a]
+if not gaps or not period:
+    print(f"pacing ({sys.argv[2]}): no frames recorded")
+else:
+    vsync = period / 1e6
+    late = sum(g > 1.5 * vsync for g in gaps)
+    print(f"pacing ({sys.argv[2]}): {len(gaps)} frames, median {sorted(gaps)[len(gaps) // 2]:.1f} ms, "
+          f"{late} missed a vsync ({vsync:.1f} ms), worst {max(gaps):.1f} ms")
+PY
+}
 alive() {
   if ! adb shell pidof "$PKG" > /dev/null; then
     echo "the app is gone ($1)"
@@ -32,11 +63,14 @@ adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
 sleep 25
 alive "after launch"
 shot earth.png
+pace earth
 adb shell am force-stop "$PKG"
 adb shell am start -W -n "$PKG/.MainActivity" --es toy "$TOY" > /dev/null
 sleep 25
 alive "in $TOY"
 shot toy.png
+pace toy
+alive "dragged in $TOY"
 # the info button: the screen's top right, 12 dp in from the safe area and 24 dp to its middle
 SIZE="$(adb shell wm size | awk '/Physical/ {print $3}')"; W="${SIZE%x*}"
 DPI="$(adb shell wm density | awk '/Physical/ {print $3}')"

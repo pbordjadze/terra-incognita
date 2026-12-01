@@ -1,7 +1,6 @@
 {
- "strict_taps": true,
- "_": "Meander, held with one line: its light over the Rio Beni's floodplain touched and its card opened; a finger lays a course; the Earth mark back to the card.",
- "seconds": 13,
+ "_": "Meander, held with one line: its light over the Rio Beni's floodplain touched and its card opened; a finger lays a course; the Earth mark back to the card. Meander's light shares a group at this zoom, so it is touched twice: once to part the lights, once for its card.",
+ "seconds": 16.6,
  "fps": 20,
  "events": [
   {
@@ -23,11 +22,15 @@
    "tap": "meander"
   },
   {
-   "t": 3.6,
+   "t": 4.0,
+   "tap": "meander"
+  },
+  {
+   "t": 7.2,
    "tap": "card"
   },
   {
-   "t": 7.0,
+   "t": 10.6,
    "drag": [
     [
      80,
@@ -41,7 +44,7 @@
    "for": 1.2
   },
   {
-   "t": 11.0,
+   "t": 14.6,
    "tap": "earth"
   }
  ],
@@ -51,23 +54,23 @@
    "name": "before"
   },
   {
-   "t": 3.2,
+   "t": 6.8,
    "name": "diving"
   },
   {
-   "t": 3.2,
+   "t": 6.8,
    "name": "card"
   },
   {
-   "t": 6.5,
+   "t": 10.1,
    "name": "inside"
   },
   {
-   "t": 9.5,
+   "t": 13.1,
    "name": "drawn"
   },
   {
-   "t": 12.8,
+   "t": 16.4,
    "name": "back"
   }
  ]

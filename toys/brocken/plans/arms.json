@@ -1,0 +1,4 @@
+{ "_": "A finger held above the walker lifts both arms toward it, higher the higher it is, and the giant in the cloud lifts its arms across the sky; let go and they fall; a tap, and the walker waves.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 30,
+  "events": [ { "t": 1.0, "hold": "high", "for": 3.0 }, { "t": 5.0, "hold": [196, 520], "for": 2.0 }, { "t": 8.5, "tap": "walker" } ],
+  "film": { "from": 0.5, "to": 11.5, "every": 0.1, "fingers": true },
+  "shots": [0.9, 3.0, 6.5, 9.0, 11.5], "audio": true }

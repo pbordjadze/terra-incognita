@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decides what toys.yml does for a push (or a run started by hand): which toys are checked on Linux
-and which are built as IPAs on the shared macOS runners. Prints `check=<json list>`,
-`ipa=<json list>`, `kit` and `apk` for $GITHUB_OUTPUT.
+and which are built as IPAs on the shared macOS runners. Prints `check=<json list>`, `shards=<json list>`
+(the check job's matrix), `ipa=<json list>`, `kit` and `apk` for $GITHUB_OUTPUT.
 
     python3 tools/toys/ci_plan.py <event> <ref-name> <before-sha> <sha> "<head commit message>" [<toy> <ipa>]
 
@@ -16,6 +16,9 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
 - web: a change to toys/terra-web checks Terra (on main its check is followed by the web build).
 - apk: Terra for Android (toys/android, toys/terra-android) is built and opened in an emulator whenever Terra is
   checked; a change to either checks Terra.
+- shards: one check job a toy, except a toy with more plans than one job plays within GitHub's hour (Terra, which
+  holds every toy and has a plan for each): its plans are dealt round its SHARDS jobs, each playing and flash-checking
+  its own, with the tests, launch check and monkeys in the first. Nothing is skipped; it is the same check, side by side.
 - kit: whether toy-kit changed (or a run started by hand): its library forms are built (no globe; web).
 """
 import json
@@ -28,6 +31,9 @@ ROOT = Path(__file__).resolve().parents[2]
 TOYS = sorted(p.parent.name for p in (ROOT / 'toys').glob('*/toy.json'))
 # the toys linked into Terra: they ship inside it, never as their own apps
 HELD = set(re.findall(r'path = "\.\./([a-z0-9_-]+)"', (ROOT / 'toys' / 'terra' / 'Cargo.toml').read_text())) & set(TOYS)
+# toys whose plans are dealt across several check jobs (about a minute a plan; ~10 plans a job keeps one well
+# inside the hour with its flashes)
+SHARDS = {'terra': 6}
 SHARED = ('toys/crates/', 'toys/ios/', 'toys/Cargo.', 'tools/toys/', 'tools/kit/', '.github/workflows/toys.yml')
 
 event, ref, before, sha, message = sys.argv[1:6]
@@ -66,6 +72,9 @@ else:
 build = ['terra'] if any(t == 'terra' or t in HELD for t in build) else []
 check = sorted(set(check + build))
 print(f'check={json.dumps(check)}')
+# shard counts from 1; `part` names a dealt job and its artifact (empty for a toy checked in one job)
+shards = [{'toy': t, 'shard': i, 'of': n, 'part': f'-{i}' if n > 1 else ''} for t in check for n in [SHARDS.get(t, 1)] for i in range(1, n + 1)]
+print(f'shards={json.dumps(shards)}')
 print(f'ipa={json.dumps(build)}')
 print(f'kit={json.dumps(kit)}')
 print(f'apk={json.dumps("terra" in check)}')

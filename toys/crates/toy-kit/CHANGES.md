@@ -8,6 +8,20 @@ a patch never changes a public signature; a minor may, and its lines say how to 
 A minor: every toy builds unchanged (`Toy::demo` has a default), but the hand moves differently, and a
 shell must move to the one frame core.
 
+- **The kit's invariants** (Nov 30, 2026: steam press 3). The frame core gives a toy the platform's clock from its
+  first reading (`frame::Origin`: 1 s, then counting), so a phone up for weeks no longer hands shaders an f32 time
+  that steps in sixteenths of a second; `In::time` and the new `Frame::shaken` are rebased the same way (the
+  iPhone's `toy_shaken` calls it). The demo lifts its ghost fingers under Reduce Motion and when it ends in the
+  frame a stroke began (after a jump of the clock): none is left down in the toy. `Host::audio` holds what
+  reaches the speaker to -1..1 and makes a NaN silence, and is silent at no channels or a rate under 1 kHz;
+  `Host::opened` makes a decoded file's NaNs silence and drops a file without a rate; `Host::press` drops an
+  index past `Toy::buttons`; `Host::update` keeps its last time for a NaN; `Host::resize` keeps its scale for 0
+  or NaN; the chrome leaves out a label with a NaN and puts a button with one at 0 (no `null` in its JSON). The
+  voices' filters and oscillators come back from one bad number (`voice::settled`), the ladder no longer panics
+  at a rate under 22 Hz, a struck bell of no decay no longer divides by zero, `Stroke::at` takes an empty path,
+  `Disc::unproject` a NaN point and `Clock::year_day` a day just under 0. The monkey now listens to the toy's
+  sound, reads its label and chrome, presses the frame's controls (`In`) and holds a save given back to saving
+  the same; `src/invariants/` holds the kit's property tests (`INVARIANT_CASES`, `INVARIANT_SEED`).
 - **Android's frame** (Nov 30, 2026). `toys/terra-android` puts Terra on the frame core behind JNI, and `toys/android`
   draws the chrome in Compose and Material 3 (a standard bottom sheet for `Sheet`, tonal buttons for the mark and
   `Chrome::back`, the system's back as `In::Back`). `Frame::instance` and `Frame::set_surface` take a window

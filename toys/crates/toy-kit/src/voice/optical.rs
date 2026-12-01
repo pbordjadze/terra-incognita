@@ -61,8 +61,10 @@ impl Pendulum {
         self.swing
     }
     pub fn tick(&mut self, sr: f32) -> f32 {
-        self.phase = (self.phase + self.hz / sr).fract();
-        self.swing *= (-6.9 / (self.ring.max(1e-3) * sr)).exp();
+        self.phase = super::settled((self.phase + self.hz / sr).fract());
+        self.swing = super::settled(super::rest(
+            self.swing * (-6.9 / (self.ring.max(1e-3) * sr)).exp(),
+        ));
         super::sine(self.phase) * self.swing
     }
 }
@@ -94,7 +96,7 @@ impl Drawn {
     }
     /// Read at `hz`, as the track runs past the slit: no smoothing between the drawn points.
     pub fn tick(&mut self, hz: f32, sr: f32) -> f32 {
-        self.phase = (self.phase + hz / sr).fract();
+        self.phase = super::settled((self.phase + hz / sr).fract());
         self.cycle[(self.phase * self.cycle.len() as f32) as usize % self.cycle.len()]
     }
 }

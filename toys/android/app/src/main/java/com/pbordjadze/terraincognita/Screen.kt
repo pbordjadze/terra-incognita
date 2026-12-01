@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -60,8 +62,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -129,7 +133,8 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(LARGEST_WORDS))) { Words(it) }
     }
-    if (reader) for ((i, b) in c.buttons.withIndex()) {
+    // (keyed by label, so a light keeps its node, and TalkBack its focus, as the Earth turns the order)
+    if (reader) for ((i, b) in c.buttons.withIndex()) key(b.label) {
         Box(
             Modifier
                 .offset((b.x - 24).dp, (b.y - 24).dp)
@@ -158,17 +163,23 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        AnimatedVisibility(c.mark.what != "none", Modifier.align(Alignment.TopEnd).padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
-            BadgedBox(badge = { if (c.mark.off) Badge(containerColor = Amber) }) {
-                FilledTonalIconButton(
-                    onClick = { view.tell(Say.mark()) },
-                    colors = glass(),
-                    modifier = Modifier
-                        .glint(c.mark.glint)
-                        .semantics { if (c.mark.off) stateDescription = "A rule is off" },
-                ) {
-                    if (c.mark.what == "demo") Icon(Icons.Filled.PlayArrow, contentDescription = "Show me")
-                    else Icon(Icons.Outlined.Info, contentDescription = "About this toy")
+        // the reaction (Reactions.kt) beside the info button, the pair as a top app bar's actions
+        Row(Modifier.align(Alignment.TopEnd), verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(c.reaction != null, enter = fadeIn(), exit = fadeOut()) {
+                c.reaction?.let { ReactionButton(it, view) }
+            }
+            AnimatedVisibility(c.mark.what != "none", Modifier.padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
+                BadgedBox(badge = { if (c.mark.off) Badge(containerColor = Amber) }) {
+                    FilledTonalIconButton(
+                        onClick = { view.tell(Say.mark()) },
+                        colors = glass(),
+                        modifier = Modifier
+                            .glint(c.mark.glint)
+                            .semantics { if (c.mark.off) stateDescription = "A rule is off" },
+                    ) {
+                        if (c.mark.what == "demo") Icon(Icons.Filled.PlayArrow, contentDescription = "Show me")
+                        else Icon(Icons.Outlined.Info, contentDescription = "About this toy")
+                    }
                 }
             }
         }
@@ -178,13 +189,18 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+            ) {
                 Text(
                     c.caption ?: "",
-                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    // (TalkBack reads the demo's line as it comes, as VoiceOver announces it)
+                    Modifier
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
                 )
             }
         }
@@ -193,7 +209,7 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
 
 /** Tonal, but translucent over the toy. */
 @Composable
-private fun glass() = IconButtonDefaults.filledTonalIconButtonColors(
+internal fun glass() = IconButtonDefaults.filledTonalIconButtonColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
 )
 
@@ -207,7 +223,7 @@ private fun Words(l: Chrome.Label) {
             .offset(l.at[0].dp, l.at[1].dp)
             .width(l.at[2].dp)
             .alpha(l.alpha.toFloat())
-            .semantics(mergeDescendants = true) {},
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
         for ((i, line) in l.lines.withIndex()) {
             when (i) {

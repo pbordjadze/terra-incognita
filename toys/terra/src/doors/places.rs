@@ -13,33 +13,28 @@ pub fn doors() -> Vec<Door> {
     all.extend(homages());
     all.extend(far_places());
     all.extend(senses());
+    all.extend(earth_and_people());
+    all.extend(sky_and_water());
+    all.extend(small_and_night());
+    all.extend(night_homages());
+    all.extend(cold_places());
+    all.extend(caucasus_and_iran());
+    all.extend(tropics());
     all
 }
 
 /// The toys with a globe of their own.
 fn globes() -> Vec<Door> {
-    vec![
-        Door {
-            id: "fireflies",
-            name: "Elkmont",
-            place: "Great Smoky Mountains, Tennessee",
-            line: "Fireflies that flash together, all at once.",
-            at: [elkmont::PLACE.0, elkmont::PLACE.1],
-            tint: [0.62, 0.92, 0.36],
-            degree: 6,
-            open: rooms::open::<elkmont::Elkmont>,
-        },
-        Door {
-            id: "swell",
-            name: "Nazaré",
-            place: "Praia do Norte, Portugal",
-            line: "The Atlantic swell, bent and stacked by a canyon.",
-            at: [nazare::PLACE.0, nazare::PLACE.1],
-            tint: [0.20, 0.45, 0.70],
-            degree: 3,
-            open: rooms::open::<nazare::Nazare>,
-        },
-    ]
+    vec![Door {
+        id: "fireflies",
+        name: "Elkmont",
+        place: "Great Smoky Mountains, Tennessee",
+        line: "Fireflies that flash together, all at once.",
+        at: [elkmont::PLACE.0, elkmont::PLACE.1],
+        tint: [0.62, 0.92, 0.36],
+        degree: 6,
+        open: rooms::open::<elkmont::Elkmont>,
+    }]
 }
 
 /// The scenes' lights.
@@ -171,6 +166,26 @@ fn ground_scenes() -> Vec<Door> {
             degree: 6,
             open: rooms::open::<hoh::Hoh>,
         },
+        Door {
+            id: "scramble",
+            name: "The Scramble",
+            place: "Shibuya Crossing, Tokyo",
+            line: "Crowds from every corner sort themselves into lanes.",
+            at: [scramble::PLACE.0, scramble::PLACE.1],
+            tint: [0.88, 0.32, 0.24],
+            degree: 3,
+            open: rooms::open::<scramble::Scramble>,
+        },
+        Door {
+            id: "monarchs",
+            name: "The Monarchs",
+            place: "El Rosario, Michoacán, Mexico",
+            line: "Millions of monarchs in the firs, waiting for the sun.",
+            at: [monarchs::PLACE.0, monarchs::PLACE.1],
+            tint: [0.98, 0.55, 0.12],
+            degree: 3,
+            open: rooms::open::<monarchs::Monarchs>,
+        },
     ]
 }
 
@@ -212,6 +227,16 @@ fn far_places() -> Vec<Door> {
             degree: 2,
             open: rooms::open::<redcrabs::RedCrabs>,
         },
+        Door {
+            id: "sardines",
+            name: "The Sardine Run",
+            place: "Port St Johns, Wild Coast, South Africa",
+            line: "A ball of sardines, and dolphins and gannets closing in.",
+            at: [sardines::PLACE.0, sardines::PLACE.1],
+            tint: [0.98, 0.76, 0.42],
+            degree: 3,
+            open: rooms::open::<sardines::Sardines>,
+        },
     ]
 }
 
@@ -248,6 +273,12 @@ fn senses() -> Vec<Door> {
             degree: 2,
             open: rooms::open::<quake::Quake>,
         },
+    ]
+}
+
+/// Night toys after Paint by Moonlight (Nov 30).
+fn night_homages() -> Vec<Door> {
+    vec![
         Door {
             id: "moonbow",
             name: "Moonbow",
@@ -287,6 +318,282 @@ fn senses() -> Vec<Door> {
             tint: [0.79, 0.64, 0.29],
             degree: 1,
             open: rooms::open::<hatchlings::Hatchlings>,
+        },
+    ]
+}
+
+/// Batch two (Nov 30, 2026): the earth, plants and people.
+fn earth_and_people() -> Vec<Door> {
+    vec![
+        Door {
+            id: "strokkur",
+            name: "Strokkur",
+            place: "Geysir, Iceland",
+            line: "A geyser that boils over again and again.",
+            at: [strokkur::PLACE.0, strokkur::PLACE.1],
+            tint: [0.36, 0.78, 0.86],
+            degree: 4,
+            open: rooms::open::<strokkur::Strokkur>,
+        },
+        Door {
+            id: "flytrap",
+            name: "Flytraps",
+            place: "Green Swamp, North Carolina",
+            line: "Touch a trap's hairs twice and it snaps.",
+            at: [flytrap::PLACE.0, flytrap::PLACE.1],
+            tint: [0.80, 0.22, 0.24],
+            degree: 7,
+            open: rooms::open::<flytrap::Flytrap>,
+        },
+        Door {
+            id: "lanterns",
+            name: "Sky Lanterns",
+            place: "Pingxi, Taiwan",
+            line: "Hold a lantern until the hot air lifts it.",
+            at: [lanterns::PLACE.0, lanterns::PLACE.1],
+            tint: [0.98, 0.70, 0.30],
+            degree: 9,
+            open: rooms::open::<lanterns::Lanterns>,
+        },
+        Door {
+            id: "acquaalta",
+            name: "Acqua Alta",
+            place: "Piazza San Marco, Venice",
+            line: "Hold to blow the sirocco and the sea comes in.",
+            at: [acquaalta::PLACE.0, acquaalta::PLACE.1],
+            tint: [0.30, 0.42, 0.85],
+            degree: 1,
+            open: rooms::open::<acquaalta::Acqua>,
+        },
+    ]
+}
+
+/// Sky, water and animals (Nov 30): an aurora, a maelstrom, a mayfly swarm, a roll cloud.
+fn sky_and_water() -> Vec<Door> {
+    vec![
+        Door {
+            id: "aurora",
+            name: "The Lights",
+            place: "Yellowknife, Northwest Territories",
+            line: "Northern lights in a substorm; swipe up for solar wind.",
+            at: [aurora::PLACE.0, aurora::PLACE.1],
+            tint: [0.36, 1.0, 0.63],
+            degree: 9,
+            open: rooms::open::<aurora::Aurora>,
+        },
+        Door {
+            id: "maelstrom",
+            name: "Saltstraumen",
+            place: "Saltstraumen, near Bodø, Norway",
+            line: "The strongest tidal current rolls up into whirlpools.",
+            at: [maelstrom::PLACE.0, maelstrom::PLACE.1],
+            tint: [0.55, 0.78, 0.74],
+            degree: 3,
+            open: rooms::open::<maelstrom::Maelstrom>,
+        },
+        Door {
+            id: "mayflies",
+            name: "Tisza Blooming",
+            place: "Nagykörű, Hungary",
+            line: "One June evening, a river blooms and dies.",
+            at: [mayflies::PLACE.0, mayflies::PLACE.1],
+            tint: [0.95, 0.93, 0.88],
+            degree: 6,
+            open: rooms::open::<mayflies::Mayflies>,
+        },
+        Door {
+            id: "rollcloud",
+            name: "Morning Glory",
+            place: "Burketown, Queensland",
+            line: "A roll cloud a thousand km long; fly a glider on its lift.",
+            at: [rollcloud::PLACE.0, rollcloud::PLACE.1],
+            tint: [0.95, 0.71, 0.55],
+            degree: 0,
+            open: rooms::open::<rollcloud::RollCloud>,
+        },
+    ]
+}
+
+/// Batch four (Nov 30): things under a lens and lights at night.
+fn small_and_night() -> Vec<Door> {
+    vec![
+        Door {
+            id: "waterbears",
+            name: "Water Bears",
+            place: "Sapporo, Japan",
+            line: "Dry the moss and they curl up; water wakes them.",
+            at: [waterbears::PLACE.0, waterbears::PLACE.1],
+            tint: [0.88, 0.86, 0.78],
+            degree: 4,
+            open: rooms::open::<waterbears::WaterBears>,
+        },
+        Door {
+            id: "glowworms",
+            name: "Waitomo",
+            place: "Waitomo Caves, New Zealand",
+            line: "A cave roof of glowworms that go dark at a sound.",
+            at: [glowworms::PLACE.0, glowworms::PLACE.1],
+            tint: [0.30, 0.85, 0.85],
+            degree: 6,
+            open: rooms::open::<glowworms::Waitomo>,
+        },
+        Door {
+            id: "pillars",
+            name: "Light Pillars",
+            place: "Hakodate, Japan",
+            line: "Ice crystals stand columns of light over squid boats.",
+            at: [pillars::PLACE.0, pillars::PLACE.1],
+            tint: [0.80, 0.84, 0.95],
+            degree: 1,
+            open: rooms::open::<pillars::LightPillars>,
+        },
+        Door {
+            id: "skyglow",
+            name: "Dark Sky",
+            place: "Flagstaff, Arizona",
+            line: "Put the town's lights out and the Milky Way comes back.",
+            at: [skyglow::PLACE.0, skyglow::PLACE.1],
+            tint: [0.95, 0.66, 0.30],
+            degree: 3,
+            open: rooms::open::<skyglow::Skyglow>,
+        },
+    ]
+}
+
+/// Cold and high places (Nov 30).
+fn cold_places() -> Vec<Door> {
+    vec![
+        Door {
+            id: "singingice",
+            name: "Singing Ice",
+            place: "Lake Baikal, Siberia",
+            line: "Black ice a metre thick that sings when a stone skips.",
+            at: [singingice::PLACE.0, singingice::PLACE.1],
+            tint: [0.78, 0.86, 0.95],
+            degree: 4,
+            open: rooms::open::<singingice::SingingIce>,
+        },
+        Door {
+            id: "brocken",
+            name: "The Brocken Spectre",
+            place: "The Brocken, Harz, Germany",
+            line: "Your shadow, a giant in the mist, with a glory round its head.",
+            at: [brocken::PLACE.0, brocken::PLACE.1],
+            tint: [0.95, 0.80, 0.55],
+            degree: 3,
+            open: rooms::open::<brocken::Brocken>,
+        },
+        Door {
+            id: "uyuni",
+            name: "Uyuni",
+            place: "Salar de Uyuni, Bolivia",
+            line: "A salt flat after rain: the largest mirror on Earth.",
+            at: [uyuni::PLACE.0, uyuni::PLACE.1],
+            tint: [0.55, 0.72, 1.0],
+            degree: 7,
+            open: rooms::open::<uyuni::Uyuni>,
+        },
+        Door {
+            id: "calving",
+            name: "Calving",
+            place: "Ilulissat Icefjord, Greenland",
+            line: "The fastest glacier on Earth, breaking into the sea.",
+            at: [calving::PLACE.0, calving::PLACE.1],
+            tint: [0.85, 0.93, 1.0],
+            degree: 0,
+            open: rooms::open::<calving::Calving>,
+        },
+    ]
+}
+
+/// Batch eight (Nov 30): the Caucasus and Iran.
+fn caucasus_and_iran() -> Vec<Door> {
+    vec![
+        Door {
+            id: "batumi",
+            name: "Batumi",
+            place: "Adjara, Georgia",
+            line: "A million raptors circling up warm air each autumn.",
+            at: [batumi::PLACE.0, batumi::PLACE.1],
+            tint: [0.86, 0.86, 0.84],
+            degree: 5,
+            open: rooms::open::<batumi::Batumi>,
+        },
+        Door {
+            id: "ararat",
+            name: "Ararat",
+            place: "Yerevan, Armenia",
+            line: "Clouds that stand still while the wind blows through.",
+            at: [ararat::PLACE.0, ararat::PLACE.1],
+            tint: [0.98, 0.86, 0.72],
+            degree: 3,
+            open: rooms::open::<ararat::Ararat>,
+        },
+        Door {
+            id: "lokbatan",
+            name: "Lökbatan",
+            place: "Absheron, Azerbaijan",
+            line: "Mud volcanoes that burp gas, and sometimes burn.",
+            at: [lokbatan::PLACE.0, lokbatan::PLACE.1],
+            tint: [0.78, 0.74, 0.66],
+            degree: 0,
+            open: rooms::open::<lokbatan::Lokbatan>,
+        },
+        Door {
+            id: "minarets",
+            name: "The Shaking Minarets",
+            place: "Isfahan, Iran",
+            line: "Rock one minaret and the other starts to sway.",
+            at: [minarets::PLACE.0, minarets::PLACE.1],
+            tint: [0.40, 0.78, 0.86],
+            degree: 8,
+            open: rooms::open::<minarets::Minarets>,
+        },
+    ]
+}
+
+/// The tropics and islands (Nov 30): lava, a jellyfish lake, a monsoon cliff, a rainforest trail.
+fn tropics() -> Vec<Door> {
+    vec![
+        Door {
+            id: "pahoehoe",
+            name: "Pāhoehoe",
+            place: "Kalapana, Hawaiʻi",
+            line: "Lava creeping to the sea in glowing toes.",
+            at: [pahoehoe::PLACE.0, pahoehoe::PLACE.1],
+            tint: [1.0, 0.42, 0.12],
+            degree: 3,
+            open: rooms::open::<pahoehoe::Pahoehoe>,
+        },
+        Door {
+            id: "jellylake",
+            name: "Jellyfish Lake",
+            place: "Eil Malk, Palau",
+            line: "Golden jellyfish that follow the sun across a lake.",
+            at: [jellylake::PLACE.0, jellylake::PLACE.1],
+            tint: [0.98, 0.78, 0.30],
+            degree: 8,
+            open: rooms::open::<jellylake::JellyfishLake>,
+        },
+        Door {
+            id: "naneghat",
+            name: "Naneghat",
+            place: "Western Ghats, India",
+            line: "A monsoon wind that blows the waterfall back up.",
+            at: [naneghat::PLACE.0, naneghat::PLACE.1],
+            tint: [0.80, 0.88, 0.92],
+            degree: 6,
+            open: rooms::open::<naneghat::Naneghat>,
+        },
+        Door {
+            id: "leafcutters",
+            name: "Leafcutters",
+            place: "La Selva, Costa Rica",
+            line: "Ants carrying leaves home to the fungus they farm.",
+            at: [leafcutters::PLACE.0, leafcutters::PLACE.1],
+            tint: [0.45, 0.80, 0.30],
+            degree: 4,
+            open: rooms::open::<leafcutters::Leafcutters>,
         },
     ]
 }

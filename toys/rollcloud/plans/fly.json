@@ -1,0 +1,173 @@
+{
+ "_": "A finger flies: dragged left it banks the glider round toward the roll, then pushed up it dives straight at the cloud's front and vanishes into it (the gyro spins up); let go inside, the pilot takes the stick back, turns steeply out of the front and dives clear, the roll overtaking it all the way.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 34,
+ "fps": 30,
+ "events": [
+  {
+   "t": 1.5,
+   "down": [
+    196,
+    560
+   ],
+   "id": 1
+  },
+  {
+   "t": 1.6,
+   "move": [
+    185,
+    562
+   ],
+   "id": 1
+  },
+  {
+   "t": 1.7,
+   "move": [
+    175,
+    564
+   ],
+   "id": 1
+  },
+  {
+   "t": 1.8,
+   "move": [
+    165,
+    567
+   ],
+   "id": 1
+  },
+  {
+   "t": 1.9,
+   "move": [
+    154,
+    569
+   ],
+   "id": 1
+  },
+  {
+   "t": 2.0,
+   "move": [
+    143,
+    571
+   ],
+   "id": 1
+  },
+  {
+   "t": 2.1,
+   "move": [
+    133,
+    574
+   ],
+   "id": 1
+  },
+  {
+   "t": 2.2,
+   "move": [
+    123,
+    576
+   ],
+   "id": 1
+  },
+  {
+   "t": 2.3,
+   "move": [
+    112,
+    578
+   ],
+   "id": 1
+  },
+  {
+   "t": 6.4,
+   "move": [
+    126,
+    555
+   ],
+   "id": 1
+  },
+  {
+   "t": 6.5,
+   "move": [
+    140,
+    532
+   ],
+   "id": 1
+  },
+  {
+   "t": 6.6,
+   "move": [
+    154,
+    509
+   ],
+   "id": 1
+  },
+  {
+   "t": 6.7,
+   "move": [
+    168,
+    486
+   ],
+   "id": 1
+  },
+  {
+   "t": 6.8,
+   "move": [
+    182,
+    463
+   ],
+   "id": 1
+  },
+  {
+   "t": 6.9,
+   "move": [
+    196,
+    440
+   ],
+   "id": 1
+  },
+  {
+   "t": 15.2,
+   "up": [
+    196,
+    440
+   ],
+   "id": 1
+  }
+ ],
+ "shots": [
+  {
+   "t": 1.4,
+   "name": "before"
+  },
+  {
+   "t": 4.0,
+   "name": "banked-in"
+  },
+  {
+   "t": 12.5,
+   "name": "the-wall"
+  },
+  {
+   "t": 16.5,
+   "name": "in-the-cloud"
+  },
+  {
+   "t": 24.0,
+   "name": "turning-out"
+  },
+  {
+   "t": 33.5,
+   "name": "out"
+  }
+ ],
+ "audio": true,
+ "film": {
+  "from": 0.0,
+  "to": 34.0,
+  "every": 0.0667,
+  "fingers": true
+ }
+}

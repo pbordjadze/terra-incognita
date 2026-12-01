@@ -1,0 +1,63 @@
+{
+ "_": "Strokkur, its light on the Earth: touched, it comes nearer if lights gather; touched again, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":-20.0,\"lat\":60.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"flytrap\",\"lanterns\",\"acquaalta\",\"strokkur\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\"]}",
+ "seconds": 22,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "strokkur"
+  },
+  {
+   "t": 5.0,
+   "tap": "strokkur"
+  },
+  {
+   "t": 7.0,
+   "tap": "strokkur"
+  },
+  {
+   "t": 9.0,
+   "tap": "card"
+  },
+  {
+   "t": 17.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 6.9,
+   "name": "nearer"
+  },
+  {
+   "t": 8.8,
+   "name": "card"
+  },
+  {
+   "t": 9.6,
+   "name": "opening"
+  },
+  {
+   "t": 15.5,
+   "name": "inside"
+  },
+  {
+   "t": 18.0,
+   "name": "back-to-card"
+  },
+  {
+   "t": 21.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 22,
+  "every": 0.1
+ }
+}

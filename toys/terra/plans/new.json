@@ -1,5 +1,5 @@
 {
- "_": "New toys marked until tried (painting-company row 342): a save from before the mark (its camera alone) knows no list, so Pando (and Moon Road, the other that landed just before it, now off the map) opens as new, the Earth turned toward it, its light ringed in breathing gold. Pando's gathering is touched (the Earth comes nearer until its lights part), then Pando, its card opened and left by the Earth mark: its ring is gone.",
+ "_": "New toys marked until tried (painting-company row 342): a save from before the mark (its camera alone) knows no list, so Pando (and Moon Road, the other that landed just before it, now off the map) opens as new, the Earth turned toward it, its light ringed in breathing gold. Pando's gathering (with Dark Sky's Flagstaff beside it) is touched until its lights part, then Pando, its card opened and left by the Earth mark: its ring is gone.",
  "seconds": 15.6,
  "fps": 20,
  "strict_taps": true,
@@ -15,10 +15,14 @@
   },
   {
    "t": 6.2,
+   "tap": "pando"
+  },
+  {
+   "t": 7.8,
    "tap": "card"
   },
   {
-   "t": 9.6,
+   "t": 11.2,
    "tap": "earth"
   }
  ],
@@ -32,11 +36,11 @@
    "name": "new-breathing"
   },
   {
-   "t": 4.4,
+   "t": 6.0,
    "name": "gathering-parted"
   },
   {
-   "t": 5.8,
+   "t": 7.4,
    "name": "card"
   },
   {

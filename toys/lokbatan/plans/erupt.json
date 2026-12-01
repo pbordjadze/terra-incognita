@@ -1,0 +1,4 @@
+{ "_": "Held long on the cone, the gryphon erupts: the chamber surges, blocks of breccia are thrown, the methane catches fire in a column that runs off the top of the frame, smoke drifts away, then it settles and a long tongue of mud creeps out.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 30, "strict_taps": true,
+  "events": [ { "t": 1.0, "hold": "cone", "for": 4.0 } ],
+  "film": { "from": 0.5, "to": 18.0, "every": 0.1, "fingers": true },
+  "shots": [2.0, 4.3, 4.8, 5.5, 7.0, 9.0, 12.0, 15.0, 18.0], "audio": true }

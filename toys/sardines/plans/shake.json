@@ -1,0 +1,10 @@
+{
+ "_": "A shake brings the bronze whaler up from the deep through the ball; the shoal blows apart round it and closes again behind.",
+ "size": [1179, 2556],
+ "ppp": 3,
+ "seconds": 11,
+ "fps": 30,
+ "events": [ { "t": 0.5, "shake": true } ],
+ "shots": [ { "t": 0.4, "name": "before" }, { "t": 3.0, "name": "rising" }, { "t": 5.0, "name": "through" }, { "t": 10.0, "name": "after" } ],
+ "audio": true
+}

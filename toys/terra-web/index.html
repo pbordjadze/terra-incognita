@@ -11,7 +11,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Terra Incognita</title>
+<title>Terraforma</title>
+<meta name="description" content="A layer of beauty on top of the machine.">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
@@ -30,7 +31,7 @@
   #card p { margin: 0 0 7px; font-size: 16px; line-height: 1.35; }
   #card p.note { font-size: 13px; color: rgba(255,255,255,.64); margin: 6px 0 0; }
   #card .sw { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; font-size: 16px; }
-  #card .sw.off span { opacity: .55; }
+  #card .sw.off span { opacity: .72; }
   #card .sw input { appearance: none; -webkit-appearance: none; margin: 0; width: 51px; height: 31px; border-radius: 16px;
     background: rgba(120,120,128,.32); position: relative; transition: background .2s; cursor: pointer; flex: none; }
   #card .sw input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
@@ -66,17 +67,32 @@
   #status { position: fixed; left: 24px; right: 24px; top: 50%; transform: translateY(-50%); text-align: center;
     font: 16px/1.45 var(--font); color: rgba(255,255,255,.75); display: none; }
   #marks { position: fixed; inset: 0; pointer-events: none; }
-  #marks button { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; pointer-events: none; }
+  #marks button { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; pointer-events: none;
+    border: 0; border-radius: 50%; background: none; }
+  /* (seen only when the keyboard reaches one: a ring round the light or mark the picture draws) */
+  #marks button:focus-visible { opacity: 1; outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(0,0,0,.6); }
+  /* the reader's reaction to the open toy: a small glass disc beside the mark, and its few choices above it */
+  #react { width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 0; border-radius: 50%; padding: 0; font-size: 17px;
+    line-height: 36px; text-align: center; cursor: pointer; pointer-events: none; }
+  #react.on { pointer-events: auto; }
+  #reacts { border-radius: 14px; padding: 4px; display: none; flex-direction: column; min-width: 150px; }
+  #reacts.on { display: flex; }
+  #reacts button { background: none; border: 0; color: inherit; font: 16px var(--font); text-align: left; padding: 9px 12px;
+    border-radius: 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
+  #reacts button[aria-checked="true"] { background: rgba(255,255,255,.14); }
+  #reacts hr { border: 0; border-top: 1px solid rgba(255,255,255,.16); margin: 3px 6px; }
 </style>
 </head>
 <body>
-<canvas id="terra"></canvas>
+<canvas id="terra" role="img" aria-label="Terra: the Earth, with a light for each toy"></canvas>
 <div id="safe"></div>
 <div id="marks" role="group"></div>
 <div id="title" aria-live="polite"></div>
 <div id="caption" class="glass" role="status" aria-live="polite"></div>
 <div id="card" class="glass" role="dialog"></div>
-<div id="label"></div>
+<div id="label" aria-live="polite"></div>
+<button id="react" hidden class="glass" aria-label="Your reaction" aria-haspopup="menu" aria-expanded="false">♡</button>
+<div id="reacts" class="glass" role="menu" aria-label="Your reaction"></div>
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
 <script type="module">
@@ -125,7 +141,7 @@ async function load() {
 
 async function main() {
   // WebGPU, or WebGL2 where the browser has none (asked of a spare canvas: Terra's takes one context only)
-  if (!navigator.gpu && !document.createElement('canvas').getContext('webgl2')) { say('Terra needs WebGPU or WebGL2: a current Safari, Chrome, Edge, Firefox or Opera.'); return; }
+  if (!navigator.gpu && !document.createElement('canvas').getContext('webgl2')) { say('Terraforma needs WebGPU or WebGL2: a current Safari, Chrome, Edge, Firefox or Opera.'); return; }
   await init();
   const [names, files] = await load();
   const [w, h, dpr] = size();
@@ -146,14 +162,18 @@ async function main() {
   requestAnimationFrame(tick);
 }
 
-// ---- touches (the canvas's; the sheet keeps its own) and the sound, which starts with the first touch
+// ---- touches (the canvas's; the sheet keeps its own) and the sound, which starts with the first touch (its press
+// for a mouse, its lift for a finger: the HTML spec's activation-triggering events)
 function wire() {
   const phases = { pointerdown: 0, pointermove: 1, pointerup: 2, pointercancel: 3 };
   for (const [name, phase] of Object.entries(phases)) {
     canvas.addEventListener(name, e => {
+      if (stopped) return; // (the library has stopped: nothing more to tell it)
       const r = canvas.getBoundingClientRect();
-      if (phase === 0) { try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } startSound(); }
-      if (phase === 2) askMotion();
+      if (phase === 0) { try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } startSound(); closeReacts(); }
+      // (a touch's lift too: a browser lets sound start from a touch's pointerup, not its pointerdown, so the
+      // first touch would be silent; a mouse's press is enough)
+      if (phase === 2) { askMotion(); startSound(); }
       e.preventDefault();
       shell.pointer(e.pointerId >>> 0, phase, e.clientX - r.left, e.clientY - r.top, performance.now() / 1000);
     });
@@ -163,7 +183,14 @@ function wire() {
   for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, e => e.preventDefault());
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   const keep = () => { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* no storage */ } };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); shell.pause(); if (audio) audio.suspend(); } else if (audio) audio.resume(); });
+  document.addEventListener('visibilitychange', () => {
+    if (stopped) return;
+    if (document.hidden) {
+      // (paused first: the time in a toy ends, and its visit goes out before the page may be put away)
+      shell.pause(); keep(); const ev = shell.events(); if (ev) events(ev);
+      if (audio) audio.suspend();
+    } else if (audio) audio.resume();
+  });
   addEventListener('pagehide', keep);
 }
 
@@ -171,6 +198,7 @@ function wire() {
 let pinch = null;
 const A = 4000000001, B = 4000000002;
 function wheel(e) {
+  if (stopped) return;
   const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = performance.now() / 1000;
   const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
   if (!pinch) {
@@ -226,6 +254,7 @@ function turn() {
   return a;
 }
 function sense() {
+  if (stopped) return;
   if (shell && (down || !Number.isNaN(heading))) {
     const t = turn() * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
     const d = down || [NaN, NaN, NaN];
@@ -237,7 +266,7 @@ function listenMotion() {
   if (moving) return;
   moving = true;
   addEventListener('devicemotion', e => {
-    if (!shell) return;
+    if (!shell || stopped) return;
     const G = 9.81, t = performance.now() / 1000;
     let a = e.acceleration;
     if (!a || a.x == null) {
@@ -253,6 +282,8 @@ function listenMotion() {
   });
 }
 
+// the library stopped (a panic: the page says so), after which nothing more is asked of it
+let stopped = false;
 let audio = null;
 function startSound() {
   if (audio) { if (audio.state !== 'running') audio.resume(); return; }
@@ -264,7 +295,10 @@ function startSound() {
   node.onaudioprocess = e => {
     const out = e.outputBuffer, n = out.length;
     if (buf.length !== n * 2) buf = new Float32Array(n * 2);
-    shell.audio(buf, audio.sampleRate);
+    // (a library that stopped, as on a lost GPU's panic, throws on every call: silence, once, not an error
+    // twenty times a second)
+    if (stopped) { node.disconnect(); return; }
+    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); say('Terraforma stopped here. ' + (err && err.message ? err.message : err)); return; }
     const l = out.getChannelData(0), r = out.getChannelData(1);
     for (let i = 0; i < n; i++) { l[i] = buf[2 * i]; r[i] = buf[2 * i + 1]; }
   };
@@ -274,7 +308,8 @@ function startSound() {
 
 // ---- each frame: the picture, what Terra asks (haptics), then the chrome when it changed (toy-kit's chrome.rs)
 function tick() {
-  try { frame(); } catch (e) { console.error(e); say('Terra stopped here. ' + (e && e.message ? e.message : e)); return; }
+  if (stopped) return;
+  try { frame(); } catch (e) { stopped = true; console.error(e); say('Terraforma stopped here. ' + (e && e.message ? e.message : e)); return; }
   requestAnimationFrame(tick);
 }
 const now = () => performance.now() / 1000;
@@ -287,7 +322,7 @@ function frame() {
   if (w !== canvas.width || h !== canvas.height) { canvas.width = w; canvas.height = h; shell.resize(w, h, dpr); layout(); }
   shell.frame(now(), Date.now() / 1000);
   const ev = shell.events();
-  if (ev) for (const e of JSON.parse(ev)) if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
+  if (ev) events(ev);
   const c = shell.chrome();
   if (c === undefined || c === null) return;
   chrome = JSON.parse(c);
@@ -296,6 +331,7 @@ function frame() {
   showCard(chrome.sheet ?? null);
   showLabel(chrome.label ?? null);
   marks();
+  showReaction(chrome.reaction ?? null);
   history_(chrome.back !== null && chrome.back !== undefined && chrome.back_shown);
 }
 
@@ -322,9 +358,82 @@ addEventListener('popstate', () => {
 });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !shell) return;
+  // (the reaction menu open: Escape closes it alone, below)
+  if ($('reacts').classList.contains('on')) return;
   if (card !== null) send('close');
   else send({ back: { t: now() } });
 });
+
+// what Terra asks of the page: a haptic as a buzz, a visit sent on
+function events(ev) {
+  for (const e of JSON.parse(ev)) {
+    if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
+    if (e.event === 'visit') sendVisit(e.visit);
+  }
+}
+
+// ---- the reader's reaction to the open toy (toy-kit's chrome.rs Reaction; Nov 30 2026: the signal for deciding
+// which toys stay): "Love it" or "Meh", and apart from them "Feels laggy"; a chosen one picked again is taken back.
+// Each time in a toy that ends is a visit, sent to Terra's visits endpoint (tools/visits/worker.js) with no id of
+// anyone: the toy, the seconds, whether it was opened on an earlier day too, the reaction, and "web".
+const VISITS = 'https://terra-visits.paul-bordjadze.workers.dev/v1/visit';
+// (each visit is in one send at a time: taken out as it goes, put back if the send fails; sent as plain text, a
+// simple request with no preflight, which a keepalive send as the page goes away can't always make)
+let unsent = [];
+function sendVisit(v) {
+  unsent.push({ toy: v.toy, seconds: v.seconds, returning: v.returning, feel: v.feel ?? null, laggy: v.laggy, platform: 'web' });
+  const batch = unsent.slice(-16);
+  unsent = [];
+  const back = () => { unsent = [...batch, ...unsent].slice(-16); };
+  fetch(VISITS, { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(batch),
+    keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(r => { if (r.status === 429 || r.status >= 500) back(); })
+    .catch(back);
+}
+const GLYPH = r => r.feel === 'love' ? '♥' : r.feel === 'meh' ? '👎' : r.laggy ? '🐢' : '♡';
+let reaction = null, reactKey = '';
+function showReaction(r) {
+  const b = $('react'), m = $('reacts');
+  // beside the mark (the kit draws it), 52 points to its left
+  const at = chrome.mark.at;
+  const key = JSON.stringify([r, at]);
+  if (key === reactKey) return;
+  reactKey = key; reaction = r;
+  if (!r || !at) { b.classList.remove('on'); b.hidden = true; closeReacts(); return; }
+  b.hidden = false;
+  b.style.left = (at[0] - 52) + 'px'; b.style.top = at[1] + 'px';
+  b.textContent = GLYPH(r);
+  b.setAttribute('aria-description', [r.feel === 'love' ? 'Loved' : r.feel === 'meh' ? 'Meh' : '', r.laggy ? 'Laggy' : ''].filter(Boolean).join(', '));
+  b.classList.add('on');
+  if (m.classList.contains('on')) fillReacts();
+}
+function fillReacts() {
+  const r = reaction, m = $('reacts');
+  const pick = (feel, laggy) => { send({ react: { feel, laggy } }); if (navigator.vibrate) navigator.vibrate(8); closeReacts(); };
+  const item = (label, on, act) => {
+    const b = document.createElement('button');
+    b.setAttribute('role', 'menuitemcheckbox'); b.setAttribute('aria-checked', String(on));
+    b.append(label); const tick = document.createElement('span'); tick.textContent = on ? '✓' : ''; b.append(tick);
+    b.addEventListener('click', act);
+    return b;
+  };
+  m.replaceChildren(
+    item('♡  Love it', r.feel === 'love', () => pick(r.feel === 'love' ? null : 'love', r.laggy)),
+    item('👎  Meh', r.feel === 'meh', () => pick(r.feel === 'meh' ? null : 'meh', r.laggy)),
+    document.createElement('hr'),
+    item('🐢  Feels laggy', r.laggy, () => pick(r.feel, !r.laggy)));
+  const b = $('react').getBoundingClientRect();
+  m.style.right = Math.max(8, innerWidth - b.right) + 'px';
+  m.style.bottom = (innerHeight - b.top + 8) + 'px';
+}
+function closeReacts() { $('reacts').classList.remove('on'); $('react').setAttribute('aria-expanded', 'false'); }
+$('react').addEventListener('click', () => {
+  const m = $('reacts');
+  if (m.classList.contains('on') || !reaction) { closeReacts(); return; }
+  m.classList.add('on'); fillReacts(); $('react').setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => { m.classList.add('on'); m.firstChild?.focus(); });
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') closeReacts(); });
 
 let titleText = null;
 function showTitle(text) {
@@ -427,11 +536,13 @@ function showCard(sheet) {
       part('t', x.title); part('by', x.by); part('how', x.how);
       if (x.see) {
         const a = document.createElement('a'); a.href = x.see.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.textContent = x.see.label + ' \u2197'; ex.append(a);
+        const arrow = document.createElement('span'); arrow.textContent = ' \u2197'; arrow.setAttribute('aria-hidden', 'true');
+        a.append(x.see.label, arrow); ex.append(a);
       }
       el.append(ex);
     }
-    el.setAttribute('aria-label', [...sheet.lines, ...notes, ...(sheet.exhibits || []).map(x => [x.title, x.by, x.how].join(', '))].join('. '));
+    // named for its page, not its words (they are read as the reader moves through them)
+    el.setAttribute('aria-label', sheet.page === 'origins' ? 'Where this comes from' : 'The rules');
     cardKey = key;
   }
   const box = el.querySelector('.sws');
@@ -479,23 +590,34 @@ function showLabel(label) {
 function layout() { layoutCard(); const c = captionText; captionText = null; showCaption(c); }
 
 // the marks and Terra's lights as buttons a screen reader can press (the picture draws them)
-let marksKey = '';
+let marksKey = '', marksAct = [];
 function marks() {
   const list = chrome.buttons.map((b, i) => [b.label, b.at[0], b.at[1], () => send({ press: { i, t: now() } })]);
-  if (chrome.mark.at) list.push(['About this', chrome.mark.at[0], chrome.mark.at[1], () => send({ mark: { t: now() } })]);
-  const key = list.map(m => m[0] + Math.round(m[1] / 8) + ',' + Math.round(m[2] / 8)).join('|');
-  if (key === marksKey) return;
-  marksKey = key;
+  if (chrome.mark.at) {
+    const what = chrome.mark.what === 'demo' ? 'Show me' : 'About this toy';
+    list.push([what, chrome.mark.at[0], chrome.mark.at[1], () => send({ mark: { t: now() } })]);
+  }
+  // the same buttons while the same things are named, only moved (the Earth turns under them): a
+  // keyboard's or a screen reader's focus stays on the light it is on
+  const key = list.map(m => m[0]).join('|');
   const box = $('marks');
-  box.replaceChildren(...list.map(([label, x, y, act]) => {
-    const b = document.createElement('button');
-    b.setAttribute('aria-label', label); b.style.left = x + 'px'; b.style.top = y + 'px';
-    b.addEventListener('click', act);
-    return b;
-  }));
+  if (key !== marksKey) {
+    marksKey = key;
+    box.replaceChildren(...list.map(([label], i) => {
+      const b = document.createElement('button');
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', () => marksAct[i]());
+      return b;
+    }));
+  }
+  marksAct = list.map(m => m[3]);
+  list.forEach(([, x, y], i) => {
+    const b = box.children[i];
+    b.style.left = x + 'px'; b.style.top = y + 'px';
+  });
 }
 
-main().catch(e => { console.error(e); say('Terra could not start here. ' + (e && e.message ? e.message : e)); });
+main().catch(e => { console.error(e); say('Terraforma could not start here. ' + (e && e.message ? e.message : e)); });
 </script>
 </body>
 </html>

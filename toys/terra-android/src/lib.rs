@@ -13,6 +13,8 @@ use ndk::audio::{
     AudioStreamBuilder,
 };
 use ndk::native_window::NativeWindow;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use terra::Terra;
 use toy_kit::{DirAssets, Frame, Host};
 use wgpu::rwh;
@@ -22,7 +24,26 @@ pub struct Android {
     frame: Frame<Terra>,
     window: NativeWindow,
     audio: Option<AudioStream>,
+    /// Set by the stream's error callback (headphones unplugged, a Bluetooth device gone, a USB device: the
+    /// stream is dead); the next frame, off the audio thread as AAudio asks, opens a new one.
+    lost: Arc<AtomicBool>,
+    /// The app is away (`away`): no stream is opened until it comes back.
+    away: bool,
     store: std::path::PathBuf,
+}
+
+impl Android {
+    /// A new stream in place of the dead one (dropping the old one closes it).
+    fn reopen_sound(&mut self) {
+        self.audio = None;
+        self.lost.store(false, Ordering::Relaxed);
+        self.audio = sound(&self.frame, &self.lost);
+        toy_kit::log(if self.audio.is_some() {
+            "sound: the output changed, started again"
+        } else {
+            "sound: the output changed, and no new stream opened"
+        });
+    }
 }
 
 extern "C" {
@@ -71,8 +92,9 @@ fn surface(instance: &wgpu::Instance, window: &NativeWindow) -> Option<wgpu::Sur
 }
 
 /// The sound: an AAudio stream, stereo floats at the device's rate, its callback asking the library (silence
-/// for a silent toy). None where the device gives no stream.
-fn sound(frame: &Frame<Terra>) -> Option<AudioStream> {
+/// for a silent toy). None where the device gives no stream. A dead stream raises `lost`.
+fn sound(frame: &Frame<Terra>, lost: &Arc<AtomicBool>) -> Option<AudioStream> {
+    let lost = lost.clone();
     let synth = frame.synth();
     let stream = AudioStreamBuilder::new()
         .ok()?
@@ -86,6 +108,12 @@ fn sound(frame: &Frame<Terra>) -> Option<AudioStream> {
                 unsafe { std::slice::from_raw_parts_mut(data as *mut f32, frames as usize * 2) };
             Host::<Terra>::audio(synth.as_ref(), out, 2, rate);
             AudioCallbackResult::Continue
+        }))
+        .error_callback(Box::new(move |_: &AudioStream, e| {
+            // (never closed or reopened here: AAudio asks for another thread)
+            if e == ndk::audio::AudioError::Disconnected || e == ndk::audio::AudioError::Timeout {
+                lost.store(true, Ordering::Relaxed);
+            }
         }))
         .open_stream()
         .map_err(|e| toy_kit::log(&format!("no sound: {e}")))
@@ -126,27 +154,35 @@ pub extern "system" fn Java_com_pbordjadze_terraincognita_TerraNative_start<'a>(
         toy_kit::log("no window from the surface");
         return 0;
     };
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
-        ..wgpu::InstanceDescriptor::new_without_display_handle()
-    });
-    let Some(s) = surface(&instance, &window) else {
-        return 0;
-    };
-    let started = toy_kit::block_on(Frame::<Terra>::start(
-        instance,
-        s,
-        w,
-        h,
-        scale,
-        Box::new(DirAssets(assets.into())),
-    ));
-    let mut frame = match started {
-        Ok(f) => f,
-        Err(e) => {
-            toy_kit::log(&format!("the toy did not start: {e:#}"));
-            return 0;
+    // Vulkan first; where this phone's Vulkan has no device for Terra (an old or broken driver), OpenGL ES
+    // on a new instance and surface: a toy that needs more than GL gives is refused when it opens, out loud
+    let mut frame = None;
+    for backends in [wgpu::Backends::VULKAN, wgpu::Backends::GL] {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
+        let Some(s) = surface(&instance, &window) else {
+            continue;
+        };
+        let started = toy_kit::block_on(Frame::<Terra>::start(
+            instance,
+            s,
+            w,
+            h,
+            scale,
+            Box::new(DirAssets(assets.clone().into())),
+        ));
+        match started {
+            Ok(f) => {
+                frame = Some(f);
+                break;
+            }
+            Err(e) => toy_kit::log(&format!("the toy did not start on {backends:?}: {e:#}")),
         }
+    }
+    let Some(mut frame) = frame else {
+        return 0;
     };
     let store = std::path::PathBuf::from(store);
     if let Ok(s) = std::fs::read_to_string(&store) {
@@ -157,11 +193,14 @@ pub extern "system" fn Java_com_pbordjadze_terraincognita_TerraNative_start<'a>(
         "launch: the toy started on {} ({:?})",
         a.name, a.backend
     ));
-    let audio = sound(&frame);
+    let lost = Arc::new(AtomicBool::new(false));
+    let audio = sound(&frame, &lost);
     Box::into_raw(Box::new(Android {
         frame,
         window,
         audio,
+        lost,
+        away: false,
         store,
     })) as jlong
 }
@@ -219,6 +258,9 @@ pub extern "system" fn Java_com_pbordjadze_terraincognita_TerraNative_frame(
 ) {
     if let Some(a) = the(h) {
         a.frame.frame(t);
+        if !a.away && a.lost.load(Ordering::Relaxed) {
+            a.reopen_sound();
+        }
     }
 }
 
@@ -299,6 +341,7 @@ pub extern "system" fn Java_com_pbordjadze_terraincognita_TerraNative_away(
     away: jboolean,
 ) {
     let Some(a) = the(h) else { return };
+    a.away = away != 0;
     if away != 0 {
         a.frame.pause();
         if let Some(s) = a.frame.save() {
@@ -307,6 +350,8 @@ pub extern "system" fn Java_com_pbordjadze_terraincognita_TerraNative_away(
         if let Some(s) = &a.audio {
             let _ = s.request_pause();
         }
+    } else if a.lost.load(Ordering::Relaxed) {
+        a.reopen_sound();
     } else if let Some(s) = &a.audio {
         let _ = s.request_start();
     }

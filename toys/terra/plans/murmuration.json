@@ -1,7 +1,6 @@
 {
- "strict_taps": true,
- "_": "Murmuration (painting-company row 245): the starlings' light touched at 1 s, the card with the flock wheeling in it, the card opened to the glass; the Earth mark at 13 s, and the flock shrinks back into its card.",
- "seconds": 21,
+ "_": "Murmuration (painting-company row 245): the starlings' light touched at 1 s, the card with the flock wheeling in it, the card opened to the glass; the Earth mark at 13 s, and the flock shrinks back into its card. Murmuration's light shares a group at this zoom, so it is touched twice: once to part the lights, once for its card.",
+ "seconds": 24.6,
  "fps": 20,
  "events": [
   {
@@ -9,55 +8,59 @@
    "tap": "murmuration"
   },
   {
-   "t": 2.6,
+   "t": 3.0,
+   "tap": "murmuration"
+  },
+  {
+   "t": 6.2,
    "tap": "card"
   },
   {
-   "t": 13.0,
+   "t": 16.6,
    "tap": "earth"
   }
  ],
  "shots": [
   {
-   "t": 2.2,
+   "t": 5.8,
    "name": "card"
   },
   {
-   "t": 2.5,
+   "t": 6.1,
    "name": "falling"
   },
   {
-   "t": 3.6,
+   "t": 7.2,
    "name": "dusk"
   },
   {
-   "t": 4.4,
+   "t": 8.0,
    "name": "handed-over"
   },
   {
-   "t": 5.4,
+   "t": 9.0,
    "name": "above-the-flock"
   },
   {
-   "t": 6.3,
+   "t": 9.9,
    "name": "swinging"
   },
   {
-   "t": 9.0,
+   "t": 12.6,
    "name": "inside"
   },
   {
-   "t": 14.5,
+   "t": 18.1,
    "name": "rising"
   },
   {
-   "t": 20.5,
+   "t": 24.1,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 21,
+  "to": 24.6,
   "every": 0.1
  }
 }

@@ -74,6 +74,11 @@ pub(super) struct Monkey<T: Toy> {
     /// Where what the toy saves held a number (JSON paths, arrays' indices as `[]`): a `null` there later
     /// is a NaN or infinity that serde_json wrote as null.
     numbers: HashSet<String>,
+    /// The frame's side (`listen`, `chrome`): its own stream, so the stream above plays as it always did.
+    frame_rng: Rng,
+    /// The sound as the audio thread pulls it, and the loudest sample heard.
+    sound: Vec<f32>,
+    pub(super) loudest: f32,
 }
 
 impl<T: Toy> Monkey<T> {
@@ -95,6 +100,9 @@ impl<T: Toy> Monkey<T> {
             actions: Vec::new(),
             failures: Vec::new(),
             numbers: HashSet::new(),
+            frame_rng: Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xF4A3E),
+            sound: Vec::new(),
+            loudest: 0.0,
         }
     }
 
@@ -104,7 +112,7 @@ impl<T: Toy> Monkey<T> {
         self.actions.push(line);
     }
 
-    fn fail(&mut self, what: String) {
+    pub(super) fn fail(&mut self, what: String) {
         if self.failures.len() < 20 && !self.failures.contains(&what) {
             self.failures.push(what);
         }
@@ -326,6 +334,70 @@ impl<T: Toy> Monkey<T> {
         }
     }
 
+    /// The sound for this frame's `dt`, pulled from the toy's synth as the audio thread pulls it (48 kHz,
+    /// stereo, straight from `Synth::render`, before the host's guard): a NaN or infinity fails the toy (on a
+    /// phone it silences the app's sound or clicks), and the loudest sample is kept for `finish` (past 1, the
+    /// speaker clips it).
+    pub(super) fn listen(&mut self, dt: f64) {
+        let Some(synth) = self.host.synth.clone() else {
+            return;
+        };
+        self.sound.clear();
+        self.sound
+            .resize(((dt * 48_000.0) as usize).clamp(1, 96_000) * 2, 0.0);
+        if let Ok(mut s) = synth.try_lock() {
+            s.render(&mut self.sound, 2, 48_000.0);
+        }
+        let bad = self.sound.iter().find(|x| !x.is_finite()).copied();
+        if let Some(x) = bad {
+            self.fail(format!("its sound gave {x} (Synth::render)"));
+        }
+        let peak = self.sound.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        self.loudest = self.loudest.max(peak);
+    }
+
+    /// The frame's controls, as a frame sends them (`chrome::In`, through `Host::send`): the sheet, its switches
+    /// (now and then one past the end), the toy's buttons by an index that may have gone since the frame read
+    /// them, back, close, a screen reader on or off, the reader's text size.
+    pub(super) fn frame_controls(&mut self, dt: f64) {
+        use crate::chrome::In;
+        let r = &mut self.frame_rng;
+        if !r.every(0.12, dt) {
+            return;
+        }
+        let (t, k, on) = (self.t, r.below(12), r.f() < 0.5);
+        let n = self.host.toy.switches().len() + 1;
+        let b = self.host.toy.buttons(&self.host.ctx).len() + 2;
+        let e = match k {
+            0 => In::Mark { t },
+            1 => In::Rules,
+            2 => In::Origins,
+            3 => In::Demo { t },
+            4 => In::Close,
+            5 => In::Switch { i: r.below(n), on },
+            6 => In::Press { i: r.below(b), t },
+            7 => In::Back { t },
+            8 => In::Reader { on },
+            9 => In::Text {
+                scale: r.f() * 2.0 + 0.5,
+            },
+            10 => In::React(crate::chrome::Reaction {
+                feel: [
+                    None,
+                    Some(crate::chrome::Feel::Love),
+                    Some(crate::chrome::Feel::Meh),
+                ][r.below(3)],
+                laggy: on,
+            }),
+            // (not `In::Frame`: a frame says it once, as it starts; the kit's own tests send it at random)
+            _ => In::Wing {
+                kind: crate::museum::Kind::ALL[r.below(crate::museum::Kind::ALL.len())],
+            },
+        };
+        self.act(format!("the frame sends {e:?}"));
+        self.host.send(e);
+    }
+
     /// The app away and back, the phone turned, night, Reduce Motion, saved and given back.
     pub(super) fn life(&mut self, dt: f64) {
         if self.rng.every(0.03, dt) {
@@ -357,6 +429,28 @@ impl<T: Toy> Monkey<T> {
         if self.rng.every(0.05, dt) {
             if let Some(s) = self.host.toy.save() {
                 self.host.toy.restore(&mut self.host.ctx, &s);
+                // given back what it saved, it saves the same (a field restore drops, or a number that
+                // changes on its way through the text, is lost each time the app goes away)
+                if let Some(again) = self.host.toy.save() {
+                    if again != s {
+                        let at = s
+                            .bytes()
+                            .zip(again.bytes())
+                            .position(|(a, b)| a != b)
+                            .unwrap_or(s.len().min(again.len()));
+                        let clip = |x: &str| {
+                            x.chars()
+                                .skip(at.saturating_sub(30))
+                                .take(70)
+                                .collect::<String>()
+                        };
+                        self.fail(format!(
+                            "what it saves changes once given back: …{}… became …{}…",
+                            clip(&s),
+                            clip(&again)
+                        ));
+                    }
+                }
             }
             self.act("saved and restored".into());
         }
@@ -421,6 +515,23 @@ impl<T: Toy> Monkey<T> {
                 self.fail(format!("button \"{n}\" is at {p:?}"));
             }
         }
+        // the words it places (a NaN there is `null` in the chrome's JSON, which the iPhone's frame can't
+        // read at all), and the chrome as a frame reads it
+        if let Some(l) = self.host.toy.label(&self.host.ctx) {
+            if l.at.iter().any(|x| !x.is_finite()) || !l.alpha.is_finite() {
+                self.fail(format!("its label is at {:?}, alpha {}", l.at, l.alpha));
+            }
+        }
+        match serde_json::to_value(self.host.chrome()) {
+            Ok(v) => {
+                let mut nulls = Vec::new();
+                chrome_nulls(&v, String::new(), &mut nulls);
+                if let Some(at) = nulls.first() {
+                    self.fail(format!("the chrome has null at {at}"));
+                }
+            }
+            Err(e) => self.fail(format!("the chrome isn't JSON: {e}")),
+        }
         if let Some(s) = self.host.toy.save() {
             if let Some(w) = not_a_number(&s) {
                 let at = s.find(w).unwrap_or(0);
@@ -438,6 +549,35 @@ impl<T: Toy> Monkey<T> {
                 }
             }
         }
+    }
+}
+
+/// The chrome's parts that may be `null` (absent); a `null` anywhere else is a number that wasn't one.
+const NULLABLE: [&str; 11] = [
+    ".about",
+    ".sheet",
+    ".caption",
+    ".label",
+    ".title",
+    ".back",
+    ".mark.at",
+    ".sheet.style",
+    ".sheet.wing",
+    ".reaction",
+    ".reaction.feel",
+];
+
+fn chrome_nulls(v: &serde_json::Value, path: String, out: &mut Vec<String>) {
+    use serde_json::Value as V;
+    match v {
+        V::Null if !NULLABLE.contains(&path.as_str()) => out.push(path),
+        V::Array(a) => a
+            .iter()
+            .for_each(|x| chrome_nulls(x, format!("{path}[]"), out)),
+        V::Object(o) => o
+            .iter()
+            .for_each(|(k, x)| chrome_nulls(x, format!("{path}.{k}"), out)),
+        _ => {}
     }
 }
 

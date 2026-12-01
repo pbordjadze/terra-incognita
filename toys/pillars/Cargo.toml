@@ -1,0 +1,26 @@
+[package]
+name = "pillars"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Light Pillars (a working title): squid boats' lamps off Hakodate stand pillars of light on falling plate crystals, filmed as Moholy-Nagy filmed his Light Prop."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "pillars-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

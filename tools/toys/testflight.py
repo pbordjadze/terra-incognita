@@ -37,7 +37,7 @@ API = "https://api.appstoreconnect.apple.com/v1"
 BUNDLE_ID = "com.pbordjadze.terraincognita"
 GROUP = "Team"
 WHAT_TO_TEST = (
-    "Terra Incognita: the whole Earth, with a living light for each toy where it is real. Touch a light to "
+    "Terraforma: the whole Earth, with a living light for each toy where it is real. Touch a light to "
     "go into its toy; the Earth mark or a pinch out brings you back. Tell us what felt slow, confusing or "
     "broken, and what you loved."
 )
@@ -139,7 +139,7 @@ def register(client):
         print(f"The App ID {BUNDLE_ID} is registered.")
     else:
         client.call("POST", "/bundleIds", {"data": {"type": "bundleIds", "attributes": {
-            "identifier": BUNDLE_ID, "name": "Terra Incognita", "platform": "IOS"}}})
+            "identifier": BUNDLE_ID, "name": "Terraforma", "platform": "IOS"}}})
         print(f"Registered the App ID {BUNDLE_ID}.")
     try:
         find_app(client)

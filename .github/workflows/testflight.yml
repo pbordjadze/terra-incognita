@@ -128,6 +128,8 @@ jobs:
           ARCHIVE="build/$EXEC.xcarchive"
           rm -rf "$ARCHIVE"; mkdir -p "$ARCHIVE/Products/Applications" "$ARCHIVE/dSYMs"
           cp -R "build/store/Payload/$EXEC.app" "$ARCHIVE/Products/Applications/"
+          # the symbols build.sh made, so the export uploads them and crash reports read as code
+          cp -R "build/store/$EXEC.app.dSYM" "$ARCHIVE/dSYMs/"
           APP_PLIST="$ARCHIVE/Products/Applications/$EXEC.app/Info.plist"
           read_key() { /usr/libexec/PlistBuddy -c "Print $1" "$APP_PLIST"; }
           cat > "$ARCHIVE/Info.plist" <<EOF
@@ -161,7 +163,7 @@ jobs:
             <key>destination</key><string>export</string>
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
             <key>signingStyle</key><string>automatic</string>
-            <key>uploadSymbols</key><false/>
+            <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict>
           </plist>

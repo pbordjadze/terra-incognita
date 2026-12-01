@@ -1,0 +1,4 @@
+{"_": "The rules' switches: with the high notes no longer outrunning the low, every knock arrives at once, a dull thud with no falling pew (hear the WAV); with the cold no longer cracking the ice, a held finger only creaks and no crack runs; stones still skip.", "size": [1170, 2532], "ppp": 3, "seconds": 22, "fps": 20, "audio": true,
+ "events": [{"t": 2.0, "tap": "switches"}, {"t": 2.5, "switch": [0, false]}, {"t": 3.0, "switch": [1, false]}, {"t": 4.0, "tap": [195.0, 253.2], "inert": true},
+   {"t": 5.0, "tap": [200, 420]}, {"t": 8.0, "tap": [140, 330]}, {"t": 11.0, "hold": [240, 560], "for": 4.0}, {"t": 17.0, "tap": [230, 380]}],
+ "shots": [{"t": 2.9, "name": "open"}, {"t": 7.0, "name": "thud"}, {"t": 14.8, "name": "no-crack"}, {"t": 19.5, "name": "late"}]}

@@ -1,0 +1,4 @@
+{ "_": "The demo (toy-kit info.rs): tapped, its ghost finger plays the toy's one gesture on the live scene, two touches on a trap's hairs; a tap closes it.",
+  "size": [1170, 2532], "ppp": 3, "seconds": 7, "fps": 16,
+  "events": [ { "t": 1.0, "show": "demo" }, { "t": 6.0, "tap": "sand", "inert": true } ],
+  "shots": [{ "t": 0.9, "name": "mark" }, { "t": 1.7, "name": "ghost" }, { "t": 3.1, "name": "snap" }, { "t": 6.5, "name": "closed" }] }

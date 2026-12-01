@@ -65,7 +65,7 @@ pub struct Osc {
 impl Osc {
     pub fn tick(&mut self, table: &Table, hz: f32, amp: f32, sr: f32) -> f32 {
         let y = table.at(self.phase) * amp;
-        self.phase = (self.phase + hz / sr).rem_euclid(1.0);
+        self.phase = super::settled((self.phase + hz / sr).rem_euclid(1.0));
         y
     }
 }

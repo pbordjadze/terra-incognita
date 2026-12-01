@@ -1,0 +1,9 @@
+{
+  "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. It ships only inside Terra (toys/terra), so it has no SideStore entry.",
+  "name": "Dark Sky",
+  "bundleIdentifier": "com.pbordjadze.toy.skyglow",
+  "perf": {
+    "open_ms": 400,
+    "why": "measured Nov 30, 2026 by the monkey (30 s, seeds 1-3) on a 4-core cloud machine: Toy::new takes 130-195 ms, decoding the Milky Way and land PNGs (about 85 ms) and building the sky pass (about 70 ms); the night's warm-up already runs in Toy::warm. A ceiling against regressions, to be brought down by decoding in Toy::warm."
+  }
+}

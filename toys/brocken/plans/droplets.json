@@ -1,0 +1,3 @@
+{ "_": "The droplets' switch: off, the droplets are of mixed sizes and the glory's rings smear into a pale blur; on, all one size, crisp rings again.", "size": [1179, 2556], "ppp": 3, "seconds": 9, "fps": 20,
+  "events": [ { "t": 1.0, "tap": "rules" }, { "t": 1.3, "switch": [2, false] }, { "t": 2.0, "tap": [196, 120], "inert": true }, { "t": 5.0, "tap": "rules" }, { "t": 5.3, "switch": [2, true] }, { "t": 5.8, "tap": [196, 120], "inert": true } ],
+  "shots": [ { "t": 0.9, "name": "one-size" }, { "t": 4.5, "name": "mixed" }, { "t": 8.9, "name": "one-size-again" } ] }

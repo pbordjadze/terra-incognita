@@ -55,7 +55,7 @@ macro_rules! ios_shell {
             }
             #[no_mangle]
             pub unsafe extern "C" fn toy_shaken(s: *mut S, t: f64) {
-                if let Some(s) = s.as_mut() { s.shell.frame.host.shaken(t) }
+                if let Some(s) = s.as_mut() { s.shell.frame.shaken(t) }
             }
             /// The device's own acceleration (g, gravity out) at `t`: a few hard jolts are a shake.
             #[no_mangle]
@@ -131,7 +131,8 @@ macro_rules! ios_shell {
             /// Fills `frames` interleaved frames of `channels` floats at `rate` Hz (the audio thread).
             #[no_mangle]
             pub unsafe extern "C" fn toy_audio(synth: *mut $crate::SharedSynth, out: *mut f32, frames: u32, channels: u32, rate: f64) {
-                let out = std::slice::from_raw_parts_mut(out, (frames * channels) as usize);
+                if out.is_null() { return }
+                let out = std::slice::from_raw_parts_mut(out, frames as usize * channels as usize);
                 $crate::Host::<$toy>::audio(synth.as_ref(), out, channels as usize, rate);
             }
             #[no_mangle]

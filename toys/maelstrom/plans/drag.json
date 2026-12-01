@@ -1,0 +1,81 @@
+{
+ "_": "A finger dragged through the water near the bridge is a paddle: the race sheds whirlpools past it, turn and turn about; then a finger held still in the jet is a rock with a street of whirlpools trailing off behind it.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 14,
+ "fps": 24,
+ "events": [
+  {
+   "t": 1.0,
+   "drag": [
+    [
+     30,
+     640
+    ],
+    [
+     150,
+     520
+    ]
+   ],
+   "for": 1.2
+  },
+  {
+   "t": 3.5,
+   "drag": [
+    [
+     140,
+     740
+    ],
+    [
+     30,
+     600
+    ]
+   ],
+   "for": 0.9
+  },
+  {
+   "t": 6.0,
+   "hold": [
+    110,
+    560
+   ],
+   "for": 4.0
+  }
+ ],
+ "shots": [
+  {
+   "t": 0.9,
+   "name": "before"
+  },
+  {
+   "t": 2.0,
+   "name": "dragging"
+  },
+  {
+   "t": 3.2,
+   "name": "shed"
+  },
+  {
+   "t": 5.0,
+   "name": "second"
+  },
+  {
+   "t": 9.5,
+   "name": "rock"
+  },
+  {
+   "t": 13.0,
+   "name": "after"
+  }
+ ],
+ "audio": true,
+ "film": {
+  "from": 0.0,
+  "to": 14.0,
+  "every": 0.041667,
+  "fingers": true
+ }
+}

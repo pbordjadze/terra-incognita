@@ -11,6 +11,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -23,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 class MainActivity : ComponentActivity() {
     private var chrome by mutableStateOf<Chrome?>(null)
     private var reader by mutableStateOf(false)
+    private var failed by mutableStateOf(false)
     private lateinit var view: TerraView
     private val readerListener = AccessibilityManager.TouchExplorationStateChangeListener { readerChanged() }
 
@@ -32,10 +41,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         view = TerraView(this) { chrome = it }
         view.openAtStart = intent?.getStringExtra("toy")
+        view.onStarted = { started -> failed = !started }
         getSystemService(AccessibilityManager::class.java)?.addTouchExplorationStateChangeListener(readerListener)
         setContent {
             TerraTheme {
                 Screen(view, chrome, reader)
+                if (failed) StartFailed()
             }
         }
     }
@@ -50,6 +61,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         view.away(false)
         readerChanged()
+        // ("Remove animations" changed while away brings no configuration change)
+        view.settingsChanged()
     }
 
     override fun onPause() {
@@ -71,4 +84,17 @@ fun TerraTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val scheme = if (Build.VERSION.SDK_INT >= 31) dynamicDarkColorScheme(context) else darkColorScheme()
     MaterialTheme(colorScheme = scheme, content = content)
+}
+
+/** Over the surface when Terra could not start on this phone's graphics: words, not a black screen. */
+@Composable
+fun StartFailed() {
+    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text(
+            "Terra couldn't start on this phone's graphics.",
+            color = androidx.compose.ui.graphics.Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+    }
 }

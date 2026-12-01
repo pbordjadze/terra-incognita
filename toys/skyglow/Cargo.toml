@@ -1,0 +1,28 @@
+[package]
+name = "skyglow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Dark Sky (a working title): Flagstaff, Arizona, at night, its lights' upward spill made visible in the air as Anthony McCall's solid-light beams; dim the town and the Milky Way comes back over the San Francisco Peaks."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "skyglow-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "acquaalta"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Acqua Alta (a working title): the high water coming up in Piazza San Marco, Venice, as Émile Reynaud's Théâtre Optique; hold to blow the sirocco."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "acquaalta-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

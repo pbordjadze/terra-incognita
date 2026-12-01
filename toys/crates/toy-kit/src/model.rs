@@ -66,7 +66,13 @@ pub struct Clock {
 impl Clock {
     /// The day of the year, 0 at January 1st, on the climatology's typical year of 365.25 days.
     pub fn year_day(&self) -> f64 {
-        self.day.rem_euclid(365.25)
+        // (rem_euclid of a day just under 0 rounds to 365.25 itself: that is January 1st again)
+        let d = self.day.rem_euclid(365.25);
+        if d >= 365.25 {
+            0.0
+        } else {
+            d
+        }
     }
 
     /// The month this day lies in (0 = January) and the next, and how far between their middles:
@@ -242,7 +248,8 @@ impl Disc {
         let vx = (x - self.cx) / self.r;
         let vy = (self.cy - y) / self.r;
         let r2 = vx * vx + vy * vy;
-        if r2 >= 1.0 {
+        // (a point that isn't one is off the globe too)
+        if r2.is_nan() || r2 >= 1.0 {
             return None;
         }
         Some(LonLat::from_xyz(cam.world([vx, vy, (1.0 - r2).sqrt()])))
