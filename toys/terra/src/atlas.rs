@@ -130,13 +130,25 @@ impl Terra {
         if self.card.is_some_and(|c| c.gone.is_none()) && self.door == i {
             return;
         }
-        let mut room = match (self.life.doors[i].open)(ctx, &self.assets) {
+        // (a toy needing what this GPU lacks, compute or storage on OpenGL ES, is refused here, out loud,
+        // rather than opened black)
+        let gpu = ctx.gpu.clone();
+        let (opened, refused) = gpu.checked(|| (self.life.doors[i].open)(ctx, &self.assets));
+        let gpu_refused = refused.is_some();
+        let opened = match refused {
+            Some(e) => Err(anyhow::anyhow!("this GPU can't make it: {e}")),
+            None => opened,
+        };
+        let mut room = match opened {
             Ok(r) => r,
             Err(e) => {
                 toy_kit::log(&format!(
                     "terra: {} did not open: {e:#}",
                     self.life.doors[i].id
                 ));
+                if gpu_refused {
+                    self.refused = Some((self.life.doors[i].name, t));
+                }
                 return;
             }
         };
@@ -156,6 +168,12 @@ impl Terra {
             gone: None,
         });
         self.bring_above_card(ctx, i, t);
+    }
+
+    /// A toy that could not open, said for a few seconds where the info's caption goes (`Toy::notice`).
+    pub(crate) fn refusal(&self) -> Option<String> {
+        let (name, t0) = self.refused?;
+        (self.t - t0 < 4.0).then(|| format!("{name} can't run on this phone."))
     }
 
     /// Turns the Earth so light `i` sits in the open part of the screen above the card, at the zoom it is at.

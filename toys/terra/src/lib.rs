@@ -125,6 +125,8 @@ pub struct Terra {
     auto: Option<(usize, f64, u8)>,
     /// The idle turn's pace now, degrees a second (eased toward what the lights in view ask).
     drift: f64,
+    /// A toy this phone's GPU could not make, and when (`atlas::refusal`: said for a moment).
+    refused: Option<(&'static str, f64)>,
 }
 
 fn ease(u: f64) -> f64 {
@@ -329,6 +331,7 @@ impl Toy for Terra {
             room_sound: Arc::new(Mutex::new(None)),
             room_level: Arc::new(AtomicU32::new(0f32.to_bits())),
             room: None,
+            refused: None,
             warming: Default::default(),
             door: 0,
             seen: Default::default(),
@@ -657,6 +660,10 @@ impl Toy for Terra {
         self.inside()
             .then(|| self.room.as_ref().and_then(|r| r.style()))
             .flatten()
+    }
+
+    fn notice(&self) -> Option<String> {
+        self.refusal()
     }
 
     fn title(&self) -> Option<String> {

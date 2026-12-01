@@ -308,7 +308,8 @@ impl<T: Toy> Host<T> {
             .info
             .line()
             .filter(|_| label.as_ref().is_none_or(|l| l.alpha < 0.05))
-            .map(str::to_string);
+            .map(str::to_string)
+            .or_else(|| self.toy.notice());
         Chrome {
             about: self.toy.about(&self.ctx),
             mark: Mark {

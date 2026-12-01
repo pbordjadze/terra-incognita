@@ -18,6 +18,7 @@ pub mod budget;
 pub mod check;
 pub mod chrome;
 mod clock;
+mod device_log;
 pub mod field;
 pub mod film;
 mod first;
@@ -54,80 +55,9 @@ pub use globe::Globe;
 pub use gpu::{Gpu, Offscreen};
 pub use model::*;
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
-static LOG: OnceLock<std::path::PathBuf> = OnceLock::new();
-
-/// Where the device keeps the toy's log (`<Documents>/toy-log.txt`, visible in the Files app): the
-/// shell sets it before the toy starts. A panic's message and place, a GPU error, a toy that could not
-/// start are written there, so a crash on a phone can be read without a Mac.
-pub fn set_log(path: std::path::PathBuf) {
-    if LOG.set(path).is_ok() {
-        std::panic::set_hook(Box::new(|info| {
-            let at = info
-                .location()
-                .map(|l| format!("{}:{}", l.file(), l.line()))
-                .unwrap_or_default();
-            let msg = info
-                .payload()
-                .downcast_ref::<&str>()
-                .map(|s| s.to_string())
-                .or_else(|| info.payload().downcast_ref::<String>().cloned())
-                .unwrap_or_default();
-            log(&format!("panic at {at}: {msg}"));
-        }));
-    }
-}
-
-/// Where else the log's lines go: a browser's console (stderr goes nowhere in a browser's
-/// WebAssembly; the web shell sets it).
-static SINK: OnceLock<fn(&str)> = OnceLock::new();
-
-/// Sends the log's lines to `sink` too (the web shell: the browser's console).
-pub fn set_log_sink(sink: fn(&str)) {
-    let _ = SINK.set(sink);
-}
-
-/// One line in the device's log (and stderr), stamped with seconds since 1970.
-pub fn log(line: &str) {
-    eprintln!("toy: {line}");
-    if let Some(sink) = SINK.get() {
-        sink(line);
-    }
-    if let Some(p) = LOG.get() {
-        use std::io::Write;
-        let t = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(p)
-        {
-            let _ = writeln!(f, "{t} {line}");
-        }
-    }
-}
-
-/// A launch step in the device's log, with the memory the app may still take there (iOS's
-/// `os_proc_available_memory`, what the system kills on), so a toy that closes while it starts says
-/// how far it got and how much room was left: the last line in `toy-log.txt` is the step it died in.
-/// A toy may call it between its own heavy steps. Off the device: a line on stderr if `KIT_STEPS=1`.
-pub fn step(what: &str) {
-    #[cfg(target_os = "ios")]
-    log(&format!(
-        "launch: {what}; {} MB available",
-        shell::available_mb()
-    ));
-    // (in a browser: its console, through the web shell's sink)
-    #[cfg(target_arch = "wasm32")]
-    log(&format!("launch: {what}"));
-    #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
-    if std::env::var("KIT_STEPS").is_ok_and(|v| v == "1") {
-        eprintln!("toy: launch: {what}");
-    }
-}
+pub use device_log::{log, set_log, set_log_sink, step};
 
 /// What the phone feels, in the device's own frame held upright (portrait): x to the screen's right, y
 /// to its top, z out of the glass toward the reader (iOS's Core Motion frame). Each is None where the
@@ -390,6 +320,10 @@ pub trait Toy: 'static {
     /// the ambient category, which the silent switch silences and other apps' audio plays over.
     fn plays_music(&self) -> bool {
         false
+    }
+    /// A line shown for a moment in the caption's place when the info has none (Terra: a toy refused).
+    fn notice(&self) -> Option<String> {
+        None
     }
     /// One quiet line the shell sets at the top in the system's text (VoiceOver reads it): Screw's
     /// song's name. None (the default): nothing.

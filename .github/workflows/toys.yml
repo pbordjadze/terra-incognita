@@ -270,11 +270,13 @@ jobs:
           TOY: ${{ matrix.toy }}
         run: |
           TAG="$TOY-build-$BUILD"
+          # the app's symbols ride with it (build.sh's <Exec>.app.dSYM.zip): a crash report from this build reads
+          SYMS=$(ls out/*.app.dSYM.zip)
           git log -1 --format=%s > out/notes.txt
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "out/$TOY.ipa" --clobber
+            gh release upload "$TAG" "out/$TOY.ipa" "$SYMS" --clobber
           else
-            gh release create "$TAG" "out/$TOY.ipa" --prerelease --target "$GITHUB_SHA" \
+            gh release create "$TAG" "out/$TOY.ipa" "$SYMS" --prerelease --target "$GITHUB_SHA" \
               --title "$(python3 -c "import json; print(json.load(open('toys/$TOY/toy.json'))['name'])") build $BUILD" --notes-file out/notes.txt
           fi
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep "^$TOY-build-[0-9]*$" | sort -t- -k3 -n -r | tail -n +6 |

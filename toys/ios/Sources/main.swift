@@ -132,7 +132,11 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         let log = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("toy-log.txt").path
         log.withCString { toy_set_log($0) }
         shell = assets.withCString { toy_new(Unmanaged.passUnretained(metal).toOpaque(), w, h, Double(metal.contentsScale), $0) }
-        guard let shell else { NSLog("toy: the library did not start"); return }
+        guard let shell else {
+            NSLog("toy: the library did not start")
+            showStartFailed()
+            return
+        }
         // the mark and the way back are this frame's own controls: the kit draws neither
         tell(["frame": ["native_chrome": true]])
         tellTextSize()
@@ -150,11 +154,14 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
             self?.motion.stopDeviceMotionUpdates()
         }
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-            try? self?.engine?.start()
+            // a new engine, not the paused one: the route or the session may have changed while away (Sound.swift)
+            self?.restartSound("back in front", coming: true)
             self?.startMotion()
         }
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             self?.becomeFirstResponder()
+            // the engine built on the way to the front may have failed to start then: once more, now in front
+            if let self, self.engine == nil, self.synth != nil { self.restartSound("no sound after coming back") }
         }
         center.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             if let shell = self?.shell { toy_pause(shell) }
@@ -224,59 +231,26 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
     }
 
-    /// The toy's sound: an engine whose source node asks the library for samples (the ambient
-    /// category: the silent switch silences it, and other apps' audio plays on). The library fills
-    /// interleaved stereo into a scratch buffer allocated here, never on the audio thread; it is then
-    /// copied into whatever layout the engine hands over (two deinterleaved buffers on a device, or
-    /// one interleaved), in chunks no larger than the scratch.
+    /// Words over the black when the library could not start (its log says why: Files › Terra › toy-log.txt).
+    func showStartFailed() {
+        guard viewWithTag(404) == nil else { return }
+        let words = UILabel()
+        words.tag = 404
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "The app"
+        words.text = "\(name) couldn't start on this device's graphics."
+        words.font = UIFont.preferredFont(forTextStyle: .headline)
+        words.adjustsFontForContentSizeCategory = true
+        words.textColor = .white
+        words.textAlignment = .center
+        words.numberOfLines = 0
+        words.frame = bounds.insetBy(dx: 32, dy: 32)
+        words.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(words)
+    }
+
+    /// The scratch the library fills on the audio thread (Sound.swift), allocated once, here.
     static let scratchFrames = 4096
     let scratch = UnsafeMutablePointer<Float>.allocate(capacity: ToyView.scratchFrames * 2)
-    func startSound() {
-        guard let shell, let s = toy_synth(shell) else { return }
-        synth = s
-        if chrome?.music == true {
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
-        } else {
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-        }
-        try? AVAudioSession.sharedInstance().setActive(true)
-        let engine = AVAudioEngine()
-        let hw = engine.outputNode.outputFormat(forBus: 0).sampleRate
-        let rate = hw > 0 ? hw : 48000
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2) else { return }
-        let ptr = OpaquePointer(UnsafeMutableRawPointer(s))
-        let scratch = self.scratch
-        let cap = ToyView.scratchFrames
-        let node = AVAudioSourceNode(format: format) { silence, _, frames, list -> OSStatus in
-            let buffers = UnsafeMutableAudioBufferListPointer(list)
-            let total = Int(frames)
-            var done = 0
-            while done < total {
-                let n = min(cap, total - done)
-                toy_audio(ptr, scratch, UInt32(n), 2, rate)
-                if buffers.count >= 2 {
-                    // deinterleaved: one buffer a channel
-                    for c in 0..<2 {
-                        guard let d = buffers[c].mData?.assumingMemoryBound(to: Float.self) else { continue }
-                        let room = Int(buffers[c].mDataByteSize) / MemoryLayout<Float>.size
-                        for i in 0..<n where done + i < room { d[done + i] = scratch[2 * i + c] }
-                    }
-                } else if buffers.count == 1, let d = buffers[0].mData?.assumingMemoryBound(to: Float.self) {
-                    let ch = max(Int(buffers[0].mNumberChannels), 1)
-                    let room = Int(buffers[0].mDataByteSize) / MemoryLayout<Float>.size
-                    for i in 0..<n {
-                        for c in 0..<ch where (done + i) * ch + c < room { d[(done + i) * ch + c] = scratch[2 * i + min(c, 1)] }
-                    }
-                }
-                done += n
-            }
-            silence.pointee = false
-            return noErr
-        }
-        engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: format)
-        do { try engine.start(); self.engine = engine } catch { NSLog("toy: no sound: \(error)") }
-    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -512,7 +486,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     override var accessibilityElements: [Any]? {
         get {
             var out: [Any] = []
-            guard shell != nil, let chrome else { return [] }
+            guard shell != nil, let chrome else { return viewWithTag(404).map { [$0] } ?? [] }
             if !backButton.isHidden { out.append(backButton) }
             if titleText != nil { title.isAccessibilityElement = true; out.append(title) }
             if label.isAccessibilityElement { out.append(label) }
