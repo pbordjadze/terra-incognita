@@ -22,6 +22,7 @@ mod clock;
 pub mod field;
 pub mod film;
 mod first;
+pub mod flashes;
 pub mod frame;
 #[cfg(feature = "globe")]
 pub mod globe;

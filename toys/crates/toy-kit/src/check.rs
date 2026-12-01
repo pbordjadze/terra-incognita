@@ -7,6 +7,7 @@
 //! <toy>-check play <plan.json> <out-dir> [--size WxH] [--ppp n] [--stretch] [--tap-check] [--strict-taps] [--no-tap-check]
 //! <toy>-check play-all <plans-dir or plan.json>... <out-dir> [-j N] [same flags]
 //! <toy>-check clip <plan.json> <out.mp4> [--size 1080x1920] [--ppp n]
+//! <toy>-check flashes <plans-dir or plan.json>... [--reduce-motion]   (check_flashes.rs)
 //! ```
 //!
 //! (`cargo run -p <toy> --bin <toy>-check --release -- play …`.) A plan (JSON; times in seconds from
@@ -438,11 +439,6 @@ pub fn gpu() -> anyhow::Result<Gpu> {
     block_on(Gpu::new(&instance, None))
 }
 
-/// The same device again (a run of its own, the GPU shared).
-fn share(g: &Gpu) -> Gpu {
-    g.clone()
-}
-
 /// The toy's data directory: `TOY_ASSETS`, or `toys/build/<toy>/assets` (tools/toys/assets.py).
 pub fn assets_dir(toy: &str) -> PathBuf {
     if let Ok(d) = std::env::var("TOY_ASSETS") {
@@ -757,7 +753,7 @@ pub fn play_with<T: Toy>(
     let [w, h] = opts.size.or(plan.size).unwrap_or([1179, 2556]);
     let ppp = opts.ppp.or(plan.ppp).unwrap_or(3.0);
     let target = Offscreen::new(gpu, w, h);
-    let mut run = Run::<T>::new(share(gpu), name, plan, w, h, ppp, schedule(&plan.events))?;
+    let mut run = Run::<T>::new(gpu.clone(), name, plan, w, h, ppp, schedule(&plan.events))?;
     let fps = plan.fps.unwrap_or(30.0);
     let mut shots: Vec<(f64, String)> = plan
         .shots
@@ -909,7 +905,7 @@ pub fn play_with<T: Toy>(
                     .into_iter()
                     .filter(|i| !omit.contains(&i.ev))
                     .collect();
-                let mut run = Run::<T>::new(share(gpu), name, plan, w, h, ppp, items)?;
+                let mut run = Run::<T>::new(gpu.clone(), name, plan, w, h, ppp, items)?;
                 let last = *upto.iter().max().unwrap();
                 let mut out = BTreeMap::new();
                 let mut heard = 0usize;
@@ -1173,7 +1169,7 @@ pub fn clip<T: Toy>(
     std::fs::create_dir_all(&frames_dir)?;
     let gpu = gpu()?;
     let target = Offscreen::new(&gpu, w, h);
-    let mut run = Run::<T>::new(share(&gpu), name, plan, w, h, ppp, schedule(&plan.events))?;
+    let mut run = Run::<T>::new(gpu.clone(), name, plan, w, h, ppp, schedule(&plan.events))?;
     let last_shot = plan
         .shots
         .iter()
@@ -1252,10 +1248,11 @@ pub fn clip<T: Toy>(
 /// The command line of a toy's `check` binary.
 pub fn main<T: Toy>(name: &'static str) {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|a| a == "chaos") {
-        return chaos_main::<T>(name, &args[1..]);
+    match args.first().map(String::as_str) {
+        Some("chaos") => chaos_main::<T>(name, &args[1..]),
+        Some("flashes") => flashes::flashes_main::<T>(name, &args[1..]),
+        _ => main_with::<T>(name, &args),
     }
-    main_with::<T>(name, &args)
 }
 
 /// The same, with the arguments given (without the program's name): a binary that checks several
@@ -1351,7 +1348,9 @@ pub fn main_with<T: Toy>(name: &str, given: &[String]) {
 }
 
 #[path = "check_chaos.rs"]
-mod chaos; // (the monkey: everything a reader and a phone can do, measured and held to invariants)
+mod chaos;
+#[path = "check_flashes.rs"]
+mod flashes; // (photosensitivity: every frame of a plan at 60 a second, flashes.rs) // (the monkey: everything a reader and a phone can do, measured and held to invariants)
 pub use chaos::{chaos, chaos_main, Budget, Measures};
 
 #[cfg(test)]

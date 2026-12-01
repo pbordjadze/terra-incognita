@@ -30,7 +30,7 @@
   #card p { margin: 0 0 7px; font-size: 16px; line-height: 1.35; }
   #card p.note { font-size: 13px; color: rgba(255,255,255,.64); margin: 6px 0 0; }
   #card .sw { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; font-size: 16px; }
-  #card .sw.off span { opacity: .55; }
+  #card .sw.off span { opacity: .72; }
   #card .sw input { appearance: none; -webkit-appearance: none; margin: 0; width: 51px; height: 31px; border-radius: 16px;
     background: rgba(120,120,128,.32); position: relative; transition: background .2s; cursor: pointer; flex: none; }
   #card .sw input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
@@ -66,17 +66,20 @@
   #status { position: fixed; left: 24px; right: 24px; top: 50%; transform: translateY(-50%); text-align: center;
     font: 16px/1.45 var(--font); color: rgba(255,255,255,.75); display: none; }
   #marks { position: fixed; inset: 0; pointer-events: none; }
-  #marks button { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; pointer-events: none; }
+  #marks button { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; pointer-events: none;
+    border: 0; border-radius: 50%; background: none; }
+  /* (seen only when the keyboard reaches one: a ring round the light or mark the picture draws) */
+  #marks button:focus-visible { opacity: 1; outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(0,0,0,.6); }
 </style>
 </head>
 <body>
-<canvas id="terra"></canvas>
+<canvas id="terra" role="img" aria-label="Terra: the Earth, with a light for each toy"></canvas>
 <div id="safe"></div>
 <div id="marks" role="group"></div>
 <div id="title" aria-live="polite"></div>
 <div id="caption" class="glass" role="status" aria-live="polite"></div>
 <div id="card" class="glass" role="dialog"></div>
-<div id="label"></div>
+<div id="label" aria-live="polite"></div>
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
 <script type="module">
@@ -427,11 +430,13 @@ function showCard(sheet) {
       part('t', x.title); part('by', x.by); part('how', x.how);
       if (x.see) {
         const a = document.createElement('a'); a.href = x.see.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.textContent = x.see.label + ' \u2197'; ex.append(a);
+        const arrow = document.createElement('span'); arrow.textContent = ' \u2197'; arrow.setAttribute('aria-hidden', 'true');
+        a.append(x.see.label, arrow); ex.append(a);
       }
       el.append(ex);
     }
-    el.setAttribute('aria-label', [...sheet.lines, ...notes, ...(sheet.exhibits || []).map(x => [x.title, x.by, x.how].join(', '))].join('. '));
+    // named for its page, not its words (they are read as the reader moves through them)
+    el.setAttribute('aria-label', sheet.page === 'origins' ? 'Where this comes from' : 'The rules');
     cardKey = key;
   }
   const box = el.querySelector('.sws');
@@ -479,20 +484,31 @@ function showLabel(label) {
 function layout() { layoutCard(); const c = captionText; captionText = null; showCaption(c); }
 
 // the marks and Terra's lights as buttons a screen reader can press (the picture draws them)
-let marksKey = '';
+let marksKey = '', marksAct = [];
 function marks() {
   const list = chrome.buttons.map((b, i) => [b.label, b.at[0], b.at[1], () => send({ press: { i, t: now() } })]);
-  if (chrome.mark.at) list.push(['About this', chrome.mark.at[0], chrome.mark.at[1], () => send({ mark: { t: now() } })]);
-  const key = list.map(m => m[0] + Math.round(m[1] / 8) + ',' + Math.round(m[2] / 8)).join('|');
-  if (key === marksKey) return;
-  marksKey = key;
+  if (chrome.mark.at) {
+    const what = chrome.mark.what === 'demo' ? 'Show me' : 'About this toy';
+    list.push([what, chrome.mark.at[0], chrome.mark.at[1], () => send({ mark: { t: now() } })]);
+  }
+  // the same buttons while the same things are named, only moved (the Earth turns under them): a
+  // keyboard's or a screen reader's focus stays on the light it is on
+  const key = list.map(m => m[0]).join('|');
   const box = $('marks');
-  box.replaceChildren(...list.map(([label, x, y, act]) => {
-    const b = document.createElement('button');
-    b.setAttribute('aria-label', label); b.style.left = x + 'px'; b.style.top = y + 'px';
-    b.addEventListener('click', act);
-    return b;
-  }));
+  if (key !== marksKey) {
+    marksKey = key;
+    box.replaceChildren(...list.map(([label], i) => {
+      const b = document.createElement('button');
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', () => marksAct[i]());
+      return b;
+    }));
+  }
+  marksAct = list.map(m => m[3]);
+  list.forEach(([, x, y], i) => {
+    const b = box.children[i];
+    b.style.left = x + 'px'; b.style.top = y + 'px';
+  });
 }
 
 main().catch(e => { console.error(e); say('Terra could not start here. ' + (e && e.message ? e.message : e)); });
