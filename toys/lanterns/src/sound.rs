@@ -17,6 +17,7 @@
 use crate::rng::Rng;
 use crate::troupe::Cue;
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// The shamisen's open string (D3) and the miyako-bushi (in) scale above it, in semitones.
@@ -218,9 +219,10 @@ impl Svf {
     /// One sample through at `f` Hz with damping `q` (smaller rings longer); returns (low, band, high).
     fn run(&mut self, x: f32, f: f32, q: f32, rate: f32) -> (f32, f32, f32) {
         let k = (2.0 * (std::f32::consts::PI * f / rate).sin()).min(1.5);
-        self.low += k * self.band;
+        // (each state comes to rest at zero, never in slow subnormal numbers, once fed silence)
+        self.low = rest(self.low + k * self.band);
         let high = x - self.low - q * self.band;
-        self.band += k * high;
+        self.band = rest(self.band + k * high);
         (self.low, self.band, high)
     }
 }
@@ -574,8 +576,8 @@ impl Synth for Band {
                 l = 0.0;
                 r = 0.0;
             }
-            self.hp[0] += (l - self.hp[0]) * 0.0015;
-            self.hp[1] += (r - self.hp[1]) * 0.0015;
+            self.hp[0] = rest(self.hp[0] + (l - self.hp[0]) * 0.0015);
+            self.hp[1] = rest(self.hp[1] + (r - self.hp[1]) * 0.0015);
             let (l, r) = (
                 ((l - self.hp[0]) * 0.8).tanh(),
                 ((r - self.hp[1]) * 0.8).tanh(),
@@ -604,14 +606,14 @@ fn string(s: &mut Pluck, rate: f32, dt: f32) -> f32 {
     // the loop's loss: a gentle lowpass (brighter strings keep their highs longer)
     let damp = 0.5 + 0.18 * s.bright;
     let mut y = (x * damp + s.last * (1.0 - damp)) * 0.9985;
-    s.last = x;
+    s.last = rest(x);
     // the sawari: the string grazes the nut's ridge on one side and buzzes
     let th = 0.18;
     if y > th {
         y = th + (y - th) * 0.35;
     }
-    s.dc += (y - s.dc) * 0.004;
-    y -= s.dc;
+    s.dc = rest(s.dc + (y - s.dc) * 0.004);
+    y = rest(y - s.dc);
     s.buf[s.pos % n] = y;
     s.pos = (s.pos + 1) % n;
     let (_, slap, _) = s.skin.run(
