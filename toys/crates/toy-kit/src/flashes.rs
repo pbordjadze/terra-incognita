@@ -10,7 +10,9 @@
 //! one that way at the same moment (within `TOGETHER_S`), less those that went the other way, cover a
 //! quarter or more of it. A *flash* is a pair of a view's transitions, opposed. So small things may blink as fast as they like, and many small things moving (a flock over a
 //! red sky) are not a flash because each cell's change comes at its own moment: only a large area
-//! changing together is. More than three flashes in any second fails.
+//! changing together is. Patterns are counted too: when a quarter of a view's cells each flash more
+//! than three times a second on their own (a checkerboard reversing, stripes, a dense flicker),
+//! whatever their phases. More than three flashes in any second fails.
 //!
 //! The check plays a plan at 60 frames a second and hands each frame to [`Meter::frame`]
 //! (`<toy>-check flashes`, check_flashes.rs); the meter itself needs no GPU, so its tests are plain.
@@ -37,13 +39,15 @@ fn linear() -> [f32; 256] {
 }
 
 /// A cell's measure: its last extreme, and which way it last went.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct Track {
     ext: f32,
     dir: i8,
     started: bool,
     /// The frame of its last transition, and which way (0: none yet).
     turned: (u64, i8),
+    /// Its transitions' frames in the last second (`Meter::frame` keeps them to the second).
+    recent: std::collections::VecDeque<u64>,
 }
 
 impl Track {
@@ -64,6 +68,7 @@ impl Track {
             self.dir = if v > self.ext { 1 } else { -1 };
             self.ext = v;
             self.turned = (frame, self.dir);
+            self.recent.push_back(frame);
         }
     }
 }
@@ -210,6 +215,11 @@ impl Meter {
                 0.0
             };
             self.lum[i].push(l, 0.1, 0.8, self.frame);
+            let window = self.fps.round().max(1.0) as u64;
+            let recent = &mut self.lum[i].recent;
+            while recent.front().is_some_and(|&f| f + window <= self.frame) {
+                recent.pop_front();
+            }
             self.red[i].push(red, 20.0, f32::INFINITY, self.frame);
             values[i] = [l, red];
         }
@@ -221,7 +231,8 @@ impl Meter {
         for k in 0..self.views.len() {
             let at = self.views[k];
             let (l, r) = (self.over(&sat_l, at) / n, self.over(&sat_r, at) / n);
-            self.view_lum[k].push(l as f32, 0.1 / 4.0, 0.8, self.frame);
+            // (the darker side's limit is each cell's: a patch flashing on white leaves the view's mean bright)
+            self.view_lum[k].push(l as f32, 0.1 / 4.0, f32::INFINITY, self.frame);
             self.view_red[k].push(r as f32, 20.0 / 4.0, f32::INFINITY, self.frame);
         }
         let t = self.frame as f64 / self.fps;
@@ -238,11 +249,43 @@ impl Meter {
                 }
             }
         }
+        if let Some((n, at)) = self.patterns() {
+            if n > now.per_second {
+                now = Worst {
+                    per_second: n,
+                    red: false,
+                    t,
+                    at,
+                };
+            }
+        }
         self.frame += 1;
         if now.per_second > self.worst.per_second {
             self.worst = now;
         }
         now
+    }
+
+    /// Patterns: the most flashes in the last second that each of a quarter of some view's cells made
+    /// on its own (a checkerboard or stripes reversing, cells flickering at their own phases), and
+    /// where. A flock's birds pass a cell now and then, not several times a second.
+    fn patterns(&self) -> Option<(f64, [f64; 2])> {
+        let top = self.lum.iter().map(|t| t.recent.len()).max().unwrap_or(0);
+        let need = (self.view.0 * self.view.1).div_ceil(4) as f64;
+        // from the most down: the first count a quarter of some view's cells reach (a flash: two)
+        for k in (2..=top).rev() {
+            let sat = table(self.cols, self.rows, |i| {
+                f64::from(u8::from(self.lum[i].recent.len() >= k))
+            });
+            if let Some(&[c, r]) = self.views.iter().find(|&&v| self.over(&sat, v) >= need) {
+                let at = [
+                    (c as f64 + self.view.0 as f64 / 2.0) * CELL_PT,
+                    (r as f64 + self.view.1 as f64 / 2.0) * CELL_PT,
+                ];
+                return Some(((k / 2) as f64, at));
+            }
+        }
+        None
     }
 
     /// The most flashes in the last second of any view for one measure, after this frame, and where.
@@ -395,6 +438,48 @@ mod tests {
     }
 
     #[test]
+    fn a_checkerboard_reversing_fails() {
+        // squares of 40 points, black and white trading places ten times a second
+        let (w, h) = (390u32, 844u32);
+        let mut m = Meter::new(w, h, 1.0, 60.0);
+        for f in 0..120u64 {
+            let flip = (f / 3) % 2;
+            let px: Vec<u8> = (0..w * h)
+                .flat_map(|i| {
+                    let (x, y) = (i % w / 40, i / w / 40);
+                    let v = if (u64::from(x + y) + flip).is_multiple_of(2) {
+                        255
+                    } else {
+                        0
+                    };
+                    [v, v, v, 255]
+                })
+                .collect();
+            m.frame(&px, w, h);
+        }
+        assert!(m.worst.fails(), "{:?}", m.worst);
+    }
+
+    #[test]
+    fn a_patch_flashing_on_white_fails() {
+        // 40% of a white screen between white and a grey of luminance 0.6, ten times a second
+        let mut m = Meter::new(320, 320, 1.0, 60.0);
+        for f in 0..120u64 {
+            let mut px = solid(320, 320, [255, 255, 255]);
+            if (f / 3).is_multiple_of(2) {
+                for y in 0..320u32 {
+                    for x in 0..128u32 {
+                        let i = ((y * 320 + x) * 4) as usize;
+                        px[i..i + 3].copy_from_slice(&[203, 203, 203]);
+                    }
+                }
+            }
+            m.frame(&px, 320, 320);
+        }
+        assert!(m.worst.fails(), "{:?}", m.worst);
+    }
+
+    #[test]
     fn a_small_blinking_light_may_blink_fast() {
         // a tenth of the width, strobing at 10 Hz: under a quarter of any view
         let w = play(390, 844, 0.1, [255, 255, 255], 2.0, |f| {
@@ -433,9 +518,9 @@ mod tests {
     }
 
     #[test]
-    fn a_dense_twinkle_is_not_a_flash() {
+    fn a_dense_twinkle_flashes() {
         // every cell flips between black and white at its own phase, every few frames: the screen as a
-        // whole never brightens or darkens
+        // whole never brightens or darkens, but each of its cells flashes ten times a second
         let (w, h) = (320u32, 320u32);
         let mut m = Meter::new(w, h, 1.0, 60.0);
         for f in 0..120u64 {
@@ -451,7 +536,7 @@ mod tests {
             }
             m.frame(&px, w, h);
         }
-        assert!(!m.worst.fails(), "{:?}", m.worst);
+        assert!(m.worst.fails(), "{:?}", m.worst);
     }
 
     #[test]
