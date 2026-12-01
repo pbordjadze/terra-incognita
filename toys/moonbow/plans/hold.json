@@ -1,0 +1,4 @@
+{"_": "Two exposures: a long hold at the bow's left foot (every band in, the second bow after), lifted and drained; then a short one at its right, a band or two, from where the finger was.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 30,
+ "events": [{"t": 1.0, "hold": "bow", "for": 5.5}, {"t": 9.0, "down": [330, 820], "id": 2}, {"t": 9.9, "up": [330, 820], "id": 2}],
+ "film": {"from": 0.0, "to": 14.0, "every": 0.0667, "fingers": true},
+ "shots": [1.5, 2.6, 4.0, 6.4, 8.0, 9.8, 12.5], "audio": true}
