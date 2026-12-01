@@ -119,6 +119,11 @@ impl Toy for Delta {
             heading: false,
         }
     }
+    // (its field's and its film's pipelines are made on threads of their own: toy_kit::field, film)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.field.ready() & self.film.ready()
+    }
+
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size_pt = ctx.points();
         let cell_pt = size_pt[0] / GRID[0] as f64;

@@ -79,6 +79,11 @@ impl MoonRoad {
 }
 
 impl Toy for MoonRoad {
+    // (its field's pipeline is made on a thread of its own: toy_kit::field)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.field.ready()
+    }
+
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size_pt = ctx.points();
         let mut lake = Lake::new(MoonRoad::near_m(size_pt), 0x0D0D_3E11);

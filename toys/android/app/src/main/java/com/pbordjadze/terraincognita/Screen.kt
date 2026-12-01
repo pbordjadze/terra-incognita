@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -60,8 +61,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -129,7 +132,8 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(LARGEST_WORDS))) { Words(it) }
     }
-    if (reader) for ((i, b) in c.buttons.withIndex()) {
+    // (keyed by label, so a light keeps its node, and TalkBack its focus, as the Earth turns the order)
+    if (reader) for ((i, b) in c.buttons.withIndex()) key(b.label) {
         Box(
             Modifier
                 .offset((b.x - 24).dp, (b.y - 24).dp)
@@ -178,13 +182,18 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+            ) {
                 Text(
                     c.caption ?: "",
-                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    // (TalkBack reads the demo's line as it comes, as VoiceOver announces it)
+                    Modifier
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
                 )
             }
         }
@@ -207,7 +216,7 @@ private fun Words(l: Chrome.Label) {
             .offset(l.at[0].dp, l.at[1].dp)
             .width(l.at[2].dp)
             .alpha(l.alpha.toFloat())
-            .semantics(mergeDescendants = true) {},
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
         for ((i, line) in l.lines.withIndex()) {
             when (i) {

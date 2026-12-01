@@ -14,6 +14,7 @@ mod camera;
 pub mod floor;
 pub mod max;
 pub mod sea;
+mod solving;
 mod sound;
 
 use max::{Cam, Max, TraceU};
@@ -96,7 +97,8 @@ struct Place {
 }
 
 pub struct Nazare {
-    max: Max,
+    /// The sea's drawing: its pipelines compiled off the frame (`Later`), waited for in `warm`.
+    max: toy_kit::later::Later<Max>,
     tex: Texture,
     painter: Painter,
     floor: std::sync::Arc<Floor>,
@@ -124,96 +126,13 @@ pub struct Nazare {
     stay_until: f64,
     cam: Option<Cam>,
     ppp: f64,
-    /// The opening's swell, solved a part at a time (`Toy::warm`).
-    opening: Option<Staged>,
+    /// The opening's swell, solved while the toy warms (`Opening`).
+    opening: Option<Opening>,
 }
 
-/// A swell being solved on its own thread: its field and its texels.
-#[cfg(not(target_arch = "wasm32"))]
-type Solving = std::thread::JoinHandle<(Field, Vec<u8>)>;
-/// A browser's WebAssembly has no threads: the swell is solved a part at a time, a few milliseconds of each
-/// frame (`Solved::advance`), and taken up as late as on the phone.
+use solving::{Opening, Solving};
 #[cfg(target_arch = "wasm32")]
-type Solving = Solved;
-#[cfg(target_arch = "wasm32")]
-struct Solved(Staged, std::sync::Arc<Floor>);
-#[cfg(target_arch = "wasm32")]
-impl Solved {
-    fn join(mut self) -> Result<(Field, Vec<u8>), ()> {
-        while !self.0.part(&self.1) {}
-        Ok(self.0.take())
-    }
-    fn is_finished(&self) -> bool {
-        self.0.done()
-    }
-    /// As many parts as fit in `ADVANCE_S` of this frame (all of them where there is no clock).
-    fn advance(&mut self) {
-        let start = toy_kit::work_clock();
-        while !self.0.part(&self.1) {
-            if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
-                if b - a >= ADVANCE_S {
-                    return;
-                }
-            }
-        }
-    }
-}
-/// Seconds of a frame a swell's solving takes on the web.
-#[cfg(target_arch = "wasm32")]
-const ADVANCE_S: f64 = 0.006;
-
-/// Rows of texels a part turns out.
-const TEXEL_ROWS: usize = 48;
-
-/// A swell solved and turned into texels a part at a time (`sea::Solve`; the opening's warming, and a new
-/// swell on the web).
-struct Staged {
-    solve: Option<sea::Solve>,
-    field: Option<Field>,
-    data: Vec<u8>,
-    row: usize,
-    /// the floor's rows
-    h: usize,
-}
-
-impl Staged {
-    fn new(floor: &Floor, period: f64, from_deg: f64, rules: [bool; 2]) -> Staged {
-        Staged {
-            solve: Some(sea::Solve::new(floor, period, from_deg, rules)),
-            field: None,
-            data: vec![0u8; 3 * floor.w * floor.h * 4],
-            row: 0,
-            h: floor.h,
-        }
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn done(&self) -> bool {
-        self.field.is_some() && self.row == self.h
-    }
-
-    /// The next part; true once the field and its texels are done (`take`).
-    fn part(&mut self, floor: &Floor) -> bool {
-        if let Some(s) = self.solve.as_mut() {
-            if s.part(floor) {
-                self.field = self.solve.take().map(sea::Solve::field);
-            }
-            return false;
-        }
-        let Some(f) = &self.field else { return true };
-        let end = (self.row + TEXEL_ROWS).min(floor.h);
-        texel_rows(floor, f, &mut self.data, self.row..end);
-        self.row = end;
-        end == self.h
-    }
-
-    fn take(self) -> (Field, Vec<u8>) {
-        (
-            self.field.expect("a swell taken before it was solved"),
-            self.data,
-        )
-    }
-}
+use solving::{Solved, Staged};
 
 fn load_floor(bytes: &[u8], b: &Bounds) -> anyhow::Result<Floor> {
     anyhow::ensure!(
@@ -522,8 +441,19 @@ impl Toy for Nazare {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let bounds: Bounds = serde_json::from_slice(&ctx.assets.read("floor.json")?)?;
         let floor = load_floor(&ctx.assets.read("floor.bin")?, &bounds)?;
+        let floor = std::sync::Arc::new(floor);
+        // (the opening's swell is solved while the toy warms; until then the field holds none)
+        #[cfg(not(target_arch = "wasm32"))]
+        let opening = {
+            let floor = std::sync::Arc::clone(&floor);
+            toy_kit::later::Later::new(move || {
+                let field = Field::with_rules(&floor, PERIOD, FROM_DEG, [true; 2]);
+                let data = texels(&floor, &field);
+                (field, data)
+            })
+        };
+        #[cfg(target_arch = "wasm32")]
         let opening = Staged::new(&floor, PERIOD, FROM_DEG, [true; 2]);
-        // (the opening's swell is solved by `warm`; until then the field holds none)
         let field = Field {
             period: PERIOD,
             from_deg: FROM_DEG,
@@ -541,12 +471,15 @@ impl Toy for Nazare {
             data: vec![0; 3 * floor.w * floor.h * 4],
         };
         let tex = Texture::flat(&ctx.gpu, "nazare field", &blank);
-        let max = Max::new(&ctx.gpu, &tex.view);
+        let max = {
+            let (gpu, view) = (ctx.gpu.clone(), tex.view.clone());
+            toy_kit::later::Later::new(move || Max::new(&gpu, &view))
+        };
         Ok(Nazare {
             max,
             tex,
             painter: Painter::new(&ctx.gpu),
-            floor: std::sync::Arc::new(floor),
+            floor,
             bounds,
             field,
             want: (PERIOD, FROM_DEG),
@@ -570,13 +503,19 @@ impl Toy for Nazare {
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
         let Some(o) = self.opening.as_mut() else {
-            return true;
+            return self.max.ready();
         };
-        if !o.part(&self.floor) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let got = if o.ready() { o.take() } else { return false };
+        #[cfg(target_arch = "wasm32")]
+        let got = if o.part(&self.floor) {
+            self.opening.take().map(Staged::take)
+        } else {
             return false;
-        }
-        let Some((field, data)) = self.opening.take().map(Staged::take) else {
-            return true;
+        };
+        self.opening = None;
+        let Some((field, data)) = got else {
+            return self.max.ready();
         };
         self.field = field;
         self.upload(&ctx.gpu, &data);
@@ -587,7 +526,7 @@ impl Toy for Nazare {
             self.t = self.field.tau[i] - FIRST_SET * RATE_FORT;
         }
         self.time_set(FIRST_SET);
-        true
+        self.max.ready()
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
@@ -693,7 +632,10 @@ impl Toy for Nazare {
         };
         let table = max::palette(sun_el);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.max.render(&ctx.gpu, &mut enc, target, size, u, &table);
+        self.max
+            .get_mut()
+            .expect("the sea's drawing is made in warm, before any frame")
+            .render(&ctx.gpu, &mut enc, target, size, u, &table);
         self.draw_lighthouse(&cam, ppp);
         self.draw_surfer(&cam, ppp);
         self.painter.render(&ctx.gpu, &mut enc, target, size, None);

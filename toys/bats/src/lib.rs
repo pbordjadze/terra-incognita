@@ -292,6 +292,21 @@ impl Bats {
     }
 }
 
+impl Bats {
+    /// A slice of the run ahead the toy opens on; true once it is done.
+    fn run_ahead_part(&mut self, _ctx: &mut Ctx) -> bool {
+        // a slice a few steps long (each is short)
+        for _ in 0..4 {
+            if self.run_ahead == 0 {
+                return true;
+            }
+            self.colony.step(RUN_AHEAD_DT);
+            self.run_ahead -= 1;
+        }
+        self.run_ahead == 0
+    }
+}
+
 impl Toy for Bats {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let gpu = &ctx.gpu;
@@ -310,16 +325,10 @@ impl Toy for Bats {
         })
     }
 
-    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        // a slice a few steps long (each is short)
-        for _ in 0..4 {
-            if self.run_ahead == 0 {
-                return true;
-            }
-            self.colony.step(RUN_AHEAD_DT);
-            self.run_ahead -= 1;
-        }
-        self.run_ahead == 0
+    // (its sky's and its film's pipelines are made on threads of their own: toy_kit::backdrop, film)
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        let ready = self.sky.ready() & self.film.ready();
+        self.run_ahead_part(ctx) && ready
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {

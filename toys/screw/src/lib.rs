@@ -224,6 +224,11 @@ fn song_name(file: &str) -> String {
 }
 
 impl Toy for Screw {
+    // (its record's pipeline is made on a thread of its own: toy_kit::backdrop)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.record.ready()
+    }
+
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let body = RECORD.replace("LABEL", &format!("{LABEL:.3}"));
         // the practice record is on the turntable from the first launch, so the first touch plays
