@@ -3,8 +3,8 @@
   "name": "Frost",
   "bundleIdentifier": "com.pbordjadze.toy.frost",
   "perf": {
-    "frame_ms": 250,
-    "spike_ms": 400,
-    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 s) on a 4-core cloud machine, after its steps grew only round each crystal and its frost was read back a frame late on a device instead of waited for: 30 to 36 ms typical, 68 to 124 ms 1 in 100, 94 to 178 ms slowest (from 84, 393 and 721). Nearly all of it is GPU work (the automaton) that Mesa's lavapipe runs on the CPU inside each submission; on a phone it is the GPU's."
+    "frame_ms": 160,
+    "spike_ms": 250,
+    "why": "measured Dec 1, 2026 by the monkey (seeds 1 to 3, 30 s): on CI's Linux runner 47 to 67 ms 1 in 100 and 62 to 102 ms slowest; on a 4-core cloud machine 72 to 103 ms and 90 to 134 ms. Nearly all of it is GPU work (the automaton) that Mesa's lavapipe runs on the CPU inside each submission; on a phone it is the GPU's. Brought down from 250 and 400 (steam press, chaos 2), about 1.5 times the slower machine's worst."
   }
 }
