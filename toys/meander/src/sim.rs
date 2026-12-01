@@ -659,3 +659,40 @@ pub fn resample(p: &[[f64; 2]], ds: f64) -> Vec<[f64; 2]> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn river() -> River {
+        let course: Vec<[f64; 2]> = (0..60)
+            .map(|i| [-4000.0 + i as f64 * 140.0, 12000.0 - i as f64 * 380.0])
+            .collect();
+        let line = crate::seed_wobble(
+            &crate::extend(&course, [-11000.0, -11000.0, 11000.0, 11000.0]),
+            11,
+        );
+        River::new(line, 5)
+    }
+
+    /// With its necks never cut, a river left for minutes grew until each frame took hundreds of
+    /// milliseconds; it now stops at twice its length and grows again once cutting is back on (steam press:
+    /// regression).
+    #[test]
+    fn an_uncut_river_stops_at_twice_its_length() {
+        let mut r = river();
+        r.on[1] = false;
+        let n0 = r.line.len();
+        let mut most = n0;
+        for _ in 0..6000 {
+            r.advance(4.0);
+            most = most.max(r.line.len());
+        }
+        assert!(most <= 2 * n0 + 8, "{n0} nodes grew to {most}");
+        assert!(most > n0 * 3 / 2, "it should still meander: {n0} to {most}");
+        r.on[1] = true;
+        let before = r.line.clone();
+        r.advance(40.0);
+        assert_ne!(r.line, before, "cutting back on, it moves again");
+    }
+}

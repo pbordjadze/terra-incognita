@@ -131,5 +131,8 @@ mod tests {
         // iOS's motionEnded comes as the shake ends
         assert!(!s.cooled(0.9));
         assert!(s.cooled(5.0));
+        // and the other way round: the system's stamp a moment before ours still lands once
+        assert!(s.cooled(10.0));
+        assert!(!s.cooled(9.8));
     }
 }

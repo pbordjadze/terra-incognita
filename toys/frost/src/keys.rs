@@ -60,14 +60,19 @@ impl Keys {
                 enc.copy_buffer_to_buffer(&self.field, 0, &self.a, 0, size);
             }
             enc.copy_buffer_to_buffer(&self.field, 0, &self.b, 0, size);
-            // a key is held to the beat if a frame came late; a clock set back starts the beat again
-            self.at = if (0.0..2.0 * KEY_S).contains(&(t - self.at)) {
-                self.at + KEY_S
-            } else {
-                t
-            };
+            self.at = next_key(self.at, t);
         }
         ((t - self.at) / KEY_S).clamp(0.0, 1.0) as f32
+    }
+}
+
+/// When the key taken at `t` counts as taken, the last one at `at`: held to the beat if a frame came late;
+/// a clock set back (or the first key) starts the beat again.
+fn next_key(at: f64, t: f64) -> f64 {
+    if (0.0..2.0 * KEY_S).contains(&(t - at)) {
+        at + KEY_S
+    } else {
+        t
     }
 }
 
@@ -75,5 +80,21 @@ fn entry(binding: u32, b: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
     wgpu::BindGroupEntry {
         binding,
         resource: b.as_entire_binding(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A clock set back once kept the old beat, and the window stood on one drawing until the clock
+    /// caught up (steam press: regression).
+    #[test]
+    fn a_key_keeps_the_beat_and_a_clock_set_back_starts_it_again() {
+        assert_eq!(next_key(f64::NEG_INFINITY, 3.0), 3.0);
+        assert_eq!(next_key(10.0, 10.25), 10.0 + KEY_S);
+        assert_eq!(next_key(10.0, 11.0), 11.0);
+        assert_eq!(next_key(10.0, 5.0), 5.0);
+        assert_eq!(next_key(10.0, 9.99), 9.99);
     }
 }

@@ -505,4 +505,18 @@ mod tests {
             .count();
         assert!(walking < 40, "{walking} still walking in the forest");
     }
+
+    /// After hours open the island's f32 clock stopped counting; it now loses whole days (steam press:
+    /// regression).
+    #[test]
+    fn the_clock_loses_whole_days_and_keeps_counting() {
+        let mut island = Island::new(7.0, 15.0, 7);
+        island.t = DAY_S * 100.0 - 0.01;
+        let day = island.t % DAY_S;
+        for _ in 0..3 {
+            island.step(1.0 / 30.0);
+        }
+        assert!(island.t < DAY_S, "the clock ran on to {}", island.t);
+        assert!((island.t % DAY_S - (day + 0.1) % DAY_S).abs() < 0.01);
+    }
 }

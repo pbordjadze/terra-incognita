@@ -54,7 +54,8 @@ pub fn opening_zoom(points: [f64; 2]) -> f64 {
     if h / w > 1.8 {
         return 1.4;
     }
-    ((w * 0.53) / (w / 2.0 - 14.0).max(40.0)).min(1.4)
+    // (never under 1: a frame's first layout can be 0 by 0, and a zoom of 0 became the Earth's home)
+    ((w * 0.53) / (w / 2.0 - 14.0).max(40.0)).clamp(1.0, 1.4)
 }
 
 enum State {

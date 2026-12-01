@@ -357,12 +357,8 @@ impl Toy for Victoria {
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        let clock = serde_json::from_str::<serde_json::Value>(saved)
-            .ok()
-            .and_then(|v| v.get("clock").and_then(|c| c.as_f64()))
-            .filter(|c| c.is_finite());
-        if let Some(c) = clock {
-            self.life.clock = c.rem_euclid(DAY as f64) as f32;
+        if let Some(c) = saved_clock(saved) {
+            self.life.clock = c;
         }
     }
 
@@ -483,3 +479,45 @@ impl Toy for Victoria {
 }
 
 toy_kit::ios_shell!(Victoria);
+
+/// The day's clock in a save (seconds into the day), or None: the remainder taken before narrowing to an
+/// f32, so a clock of 1e39 (past f32's range) is a time of day, never infinity and then NaN.
+fn saved_clock(saved: &str) -> Option<f32> {
+    serde_json::from_str::<serde_json::Value>(saved)
+        .ok()
+        .and_then(|v| v.get("clock").and_then(|c| c.as_f64()))
+        .filter(|c| c.is_finite())
+        .map(|c| c.rem_euclid(DAY as f64) as f32)
+}
+
+#[cfg(test)]
+mod restore_tests {
+    use super::*;
+
+    /// A saved clock of 1e39 became infinity as an f32, and the day NaN (steam press: regression).
+    #[test]
+    fn any_saved_clock_is_a_time_of_day() {
+        for saved in [
+            r#"{"clock": 1e39}"#,
+            r#"{"clock": -1e39}"#,
+            r#"{"clock": 1.7976931348623157e308}"#,
+            r#"{"clock": -0.5}"#,
+            r#"{"clock": 12.5}"#,
+        ] {
+            let c = saved_clock(saved).expect(saved);
+            assert!(
+                c.is_finite() && (0.0..=DAY as f32).contains(&c),
+                "{saved}: {c}"
+            );
+        }
+        for saved in [
+            "",
+            "x",
+            r#"{"clock": null}"#,
+            r#"{"clock": "noon"}"#,
+            "[1e39]",
+        ] {
+            assert_eq!(saved_clock(saved), None, "{saved}");
+        }
+    }
+}

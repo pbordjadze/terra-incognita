@@ -243,4 +243,31 @@ mod tests {
         };
         assert!(count(9.0) > count(2.0));
     }
+
+    /// The grove's steady breeze drew without end (only the wind over its mean should), and a gust rising
+    /// from a breeze waited out the breeze's longer interval (steam press: regression).
+    #[test]
+    fn the_steady_breeze_draws_nothing_and_a_gust_draws_at_once() {
+        let ears = Arc::new(Ears::default());
+        ears.lines.set(200.0);
+        ears.wind.set(crate::wind::MEAN);
+        let mut s = Sound::new(ears.clone());
+        let mut buf = vec![0.0f32; 2 * 480];
+        for _ in 0..300 {
+            s.render(&mut buf, 2, 48_000.0);
+        }
+        assert_eq!(s.drawn, 0, "the mean wind drew {}", s.drawn);
+        // a light air over the mean, then a full gust: drawn within a tenth of a second
+        ears.wind
+            .set(crate::wind::MEAN + 0.2 * (GUST - crate::wind::MEAN));
+        for _ in 0..20 {
+            s.render(&mut buf, 2, 48_000.0);
+        }
+        let before = s.drawn;
+        ears.wind.set(GUST);
+        for _ in 0..10 {
+            s.render(&mut buf, 2, 48_000.0);
+        }
+        assert!(s.drawn > before, "a gust waited out the breeze's interval");
+    }
 }

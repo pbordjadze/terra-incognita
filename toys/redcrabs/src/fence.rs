@@ -179,3 +179,23 @@ impl Fences {
         hit
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A finger dragged for long laid one fence without end (only the others came down) (steam press:
+    /// regression).
+    #[test]
+    fn one_long_drag_lays_no_more_than_the_most() {
+        let mut f = Fences::default();
+        f.add_line(vec![[0.0, 0.0], [5.0, 0.0]]);
+        f.add_line(vec![[0.0, 1.0], [5.0, 1.0]]);
+        f.begin([0.0, 2.0]);
+        for i in 0..5000 {
+            f.extend([(i as f32 * 0.37).sin() * 3.0, 2.0 + i as f32 * 0.2]);
+        }
+        assert!(f.lines.last().is_some_and(|l| l.len() <= MOST));
+        assert_eq!(f.lines.len(), 3, "the island's two fences stay");
+    }
+}

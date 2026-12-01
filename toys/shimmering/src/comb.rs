@@ -394,4 +394,28 @@ mod tests {
         c.step(0.2);
         assert_eq!(flipping(&c), 1);
     }
+
+    /// After hours open an f32 clock stopped counting 1/240 s; it is rebased now and then, and a wave
+    /// fired across the rebase spreads and passes as any other (steam press: regression).
+    #[test]
+    fn the_clock_rebases_and_a_wave_crosses_it() {
+        let mut c = Comb::new(46.0, 100.0, 7);
+        c.hornet.p = [-50.0, -50.0];
+        c.t = 999.95;
+        c.fire(40 * c.gw + 23);
+        let mut most = 0;
+        for _ in 0..60 {
+            c.step(1.0 / 60.0);
+            most = most.max(flipping(&c));
+        }
+        assert!(c.t < 1000.0, "the clock ran on to {}", c.t);
+        assert!(
+            most > 200,
+            "the wave never spread across the rebase ({most})"
+        );
+        for _ in 0..120 {
+            c.step(1.0 / 60.0);
+        }
+        assert_eq!(flipping(&c), 0, "the wave never died out");
+    }
 }
