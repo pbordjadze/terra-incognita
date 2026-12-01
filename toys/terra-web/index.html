@@ -11,7 +11,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Terra Incognita</title>
+<title>Terraforma</title>
+<meta name="description" content="A layer of beauty on top of the machine.">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
@@ -125,7 +126,7 @@ async function load() {
 
 async function main() {
   // WebGPU, or WebGL2 where the browser has none (asked of a spare canvas: Terra's takes one context only)
-  if (!navigator.gpu && !document.createElement('canvas').getContext('webgl2')) { say('Terra needs WebGPU or WebGL2: a current Safari, Chrome, Edge, Firefox or Opera.'); return; }
+  if (!navigator.gpu && !document.createElement('canvas').getContext('webgl2')) { say('Terraforma needs WebGPU or WebGL2: a current Safari, Chrome, Edge, Firefox or Opera.'); return; }
   await init();
   const [names, files] = await load();
   const [w, h, dpr] = size();
@@ -274,7 +275,7 @@ function startSound() {
 
 // ---- each frame: the picture, what Terra asks (haptics), then the chrome when it changed (toy-kit's chrome.rs)
 function tick() {
-  try { frame(); } catch (e) { console.error(e); say('Terra stopped here. ' + (e && e.message ? e.message : e)); return; }
+  try { frame(); } catch (e) { console.error(e); say('Terraforma stopped here. ' + (e && e.message ? e.message : e)); return; }
   requestAnimationFrame(tick);
 }
 const now = () => performance.now() / 1000;
@@ -495,7 +496,7 @@ function marks() {
   }));
 }
 
-main().catch(e => { console.error(e); say('Terra could not start here. ' + (e && e.message ? e.message : e)); });
+main().catch(e => { console.error(e); say('Terraforma could not start here. ' + (e && e.message ? e.message : e)); });
 </script>
 </body>
 </html>
