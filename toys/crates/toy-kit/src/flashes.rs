@@ -270,7 +270,6 @@ impl Meter {
     /// Each cell that turned this frame along with most of its neighbours (a patch of a pattern, not a
     /// bird passing or a speck of static) keeps the frame among its recent transitions.
     fn patches(&mut self) {
-        let together = (self.fps * TOGETHER_S).ceil().max(1.0) as u64;
         let (cols, rows, frame) = (self.cols, self.rows, self.frame);
         let mut keep = Vec::new();
         for r in 0..rows {
@@ -279,22 +278,24 @@ impl Meter {
                 if t.turned.0 != frame || t.turned.1 == 0 {
                     continue;
                 }
-                let around = [
-                    (c > 0).then(|| r * cols + c - 1),
-                    (c + 1 < cols).then(|| r * cols + c + 1),
-                    (r > 0).then(|| (r - 1) * cols + c),
-                    (r + 1 < rows).then(|| (r + 1) * cols + c),
-                ];
-                let there = around.iter().flatten().count();
-                let with = around
-                    .iter()
-                    .flatten()
-                    .filter(|&&j| {
-                        let n = &self.lum[j];
-                        n.turned.1 == t.turned.1 && frame - n.turned.0 < together
-                    })
-                    .count();
-                if with >= there.min(3) {
+                // its eight neighbours, this frame or the last: a patch has most of them with it (5 of 8
+                // inside a stripe two cells wide), a thin line sliding through the cells (a drawing
+                // zooming) only the two along it, static a few by chance
+                let around = (-1i64..=1)
+                    .flat_map(|dr| (-1i64..=1).map(move |dc| (dr, dc)))
+                    .filter(|&d| d != (0, 0))
+                    .filter_map(|(dr, dc)| {
+                        let (rr, cc) = (r as i64 + dr, c as i64 + dc);
+                        ((0..rows as i64).contains(&rr) && (0..cols as i64).contains(&cc))
+                            .then(|| rr as usize * cols + cc as usize)
+                    });
+                let (mut there, mut with) = (0, 0);
+                for j in around {
+                    let n = &self.lum[j];
+                    there += 1;
+                    with += usize::from(n.turned.1 == t.turned.1 && frame - n.turned.0 <= 1);
+                }
+                if with * 8 >= there * 5 {
                     keep.push(r * cols + c);
                 }
             }
@@ -518,6 +519,26 @@ mod tests {
             m.frame(&px, w, h);
         }
         assert!(m.worst.fails(), "{:?}", m.worst);
+    }
+
+    #[test]
+    fn a_line_drawing_sliding_is_not_a_flash() {
+        // Pando's dive: thin dark lines on cream, 12 points apart, sliding 3 points a frame at half a
+        // pixel a point, so each cell darkens and clears several times a second
+        let (w, h) = (196u32, 422u32);
+        let mut m = Meter::new(w, h, 0.5, 60.0);
+        for f in 0..120u32 {
+            let px: Vec<u8> = (0..w * h)
+                .flat_map(|i| {
+                    let (x, y) = (i % w, i / w);
+                    let line = (x + f * 3 / 2) % 6 == 0 || (y + f) % 9 == 0;
+                    let v = if line { 90 } else { 245 };
+                    [v, v, v - 10, 255]
+                })
+                .collect();
+            m.frame(&px, w, h);
+        }
+        assert!(!m.worst.fails(), "{:?}", m.worst);
     }
 
     #[test]
