@@ -2,7 +2,6 @@
 //! bare touch rings), the card's own touches (a tap opens it, a swipe down puts it away), and the Earth's
 //! slow turn while no one touches it.
 
-use std::sync::atomic::Ordering;
 use toy_kit::{Camera, Ctx, Disc, LonLat, Phase, PointerEvent};
 
 use crate::doors::Hit;
@@ -141,7 +140,7 @@ impl Terra {
             }
         };
         room.settings(ctx.night, ctx.reduce_motion);
-        *self.room_sound.lock().unwrap() = room.synth();
+        self.room_sound.play(room.synth());
         // (another card up gives way at once: one toy is held at a time)
         let risen = self.card.is_some_and(|c| c.gone.is_none());
         self.room = Some(room);
@@ -275,8 +274,8 @@ impl Terra {
             if t - t1 >= card::RISE {
                 self.card = None;
                 self.room = None;
-                *self.room_sound.lock().unwrap() = None;
-                self.room_level.store(0f32.to_bits(), Ordering::Relaxed);
+                self.room_sound.level(0.0);
+                self.room_sound.play(None);
                 self.veil.target = None;
             }
         }

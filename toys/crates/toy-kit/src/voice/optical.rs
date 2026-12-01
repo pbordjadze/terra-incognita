@@ -62,7 +62,7 @@ impl Pendulum {
     }
     pub fn tick(&mut self, sr: f32) -> f32 {
         self.phase = (self.phase + self.hz / sr).fract();
-        self.swing *= (-6.9 / (self.ring.max(1e-3) * sr)).exp();
+        self.swing = super::rest(self.swing * (-6.9 / (self.ring.max(1e-3) * sr)).exp());
         super::sine(self.phase) * self.swing
     }
 }

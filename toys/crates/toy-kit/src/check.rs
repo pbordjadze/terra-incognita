@@ -1252,8 +1252,8 @@ pub fn clip<T: Toy>(
 /// The command line of a toy's `check` binary.
 pub fn main<T: Toy>(name: &'static str) {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|a| a == "chaos") {
-        return chaos_main::<T>(name, &args[1..]);
+    if let Some(run) = args.first().and_then(|a| chaos::mode::<T>(a)) {
+        return run(name, &args[1..]);
     }
     main_with::<T>(name, &args)
 }
@@ -1352,7 +1352,7 @@ pub fn main_with<T: Toy>(name: &str, given: &[String]) {
 
 #[path = "check_chaos.rs"]
 mod chaos; // (the monkey: everything a reader and a phone can do, measured and held to invariants)
-pub use chaos::{chaos, chaos_main, Budget, Measures};
+pub use chaos::{chaos, chaos_main, listen, listen_main, Budget, Measures};
 
 #[cfg(test)]
 #[path = "check_tests.rs"]

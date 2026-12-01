@@ -20,15 +20,13 @@ pub mod rooms;
 mod veil;
 mod words;
 
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use toy_kit::info::{Demo, Rules};
 use toy_kit::paint::Painter;
 use toy_kit::sound::{pentatonic, Bells, Note};
 use toy_kit::{Assets, Camera, Ctx, Globe, Label, MemoryAssets, Phase, PointerEvent, Synth, Toy};
 
 use doors::Life;
-use mixer::Mixer;
 use rooms::{Room, Shared};
 use veil::Veil;
 
@@ -90,8 +88,8 @@ pub struct Terra {
     assets: Arc<dyn Assets>,
     life: Life,
     bells: Bells,
-    room_sound: Arc<Mutex<Option<Box<dyn Synth>>>>,
-    room_level: Arc<AtomicU32>,
+    /// The open toy's sound and its level, handed to the audio thread (`mixer::Sound`).
+    room_sound: mixer::Sound,
     room: Option<Box<dyn Room>>,
     /// The held toy's readiness (`rooms::Warming`): when it came ready, if after its card rose, and a touch
     /// that asked to go in before.
@@ -326,8 +324,7 @@ impl Toy for Terra {
             assets,
             life,
             bells: Bells::new(),
-            room_sound: Arc::new(Mutex::new(None)),
-            room_level: Arc::new(AtomicU32::new(0f32.to_bits())),
+            room_sound: mixer::Sound::default(),
             room: None,
             warming: Default::default(),
             door: 0,
@@ -423,8 +420,8 @@ impl Toy for Terra {
         } else {
             0.0
         };
-        self.room_level
-            .store((level as f32).to_bits(), Ordering::Relaxed);
+        self.room_sound.level(level as f32);
+        self.room_sound.tidy();
         if let Some(r) = self.room.as_mut() {
             for h in r.take_haptics() {
                 ctx.feel(h);
@@ -465,13 +462,7 @@ impl Toy for Terra {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(Box::new(Mixer {
-            bells: self.bells.synth(),
-            room: self.room_sound.clone(),
-            want: self.room_level.clone(),
-            level: 0.0,
-            buf: Vec::new(),
-        }))
+        Some(Box::new(self.room_sound.mixer(self.bells.synth())))
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {

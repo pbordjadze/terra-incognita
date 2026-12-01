@@ -520,6 +520,19 @@ pub fn chaos_main<T: Toy>(name: &'static str, args: &[String]) {
     }
 }
 
+/// The check's monkey modes by name: `chaos`, `listen`.
+pub(super) fn mode<T: Toy>(cmd: &str) -> Option<fn(&'static str, &[String])> {
+    match cmd {
+        "chaos" => Some(chaos_main::<T>),
+        "listen" => Some(listen_main::<T>),
+        _ => None,
+    }
+}
+
+#[path = "check_listen.rs"]
+mod listen; // (the monkey, listening: the sound pulled as a phone pulls it, judged)
+pub use listen::{listen, listen_main};
+
 #[cfg(test)]
 mod tests {
     use super::*;
