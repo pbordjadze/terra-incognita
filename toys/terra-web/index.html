@@ -67,6 +67,16 @@
     font: 16px/1.45 var(--font); color: rgba(255,255,255,.75); display: none; }
   #marks { position: fixed; inset: 0; pointer-events: none; }
   #marks button { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; pointer-events: none; }
+  /* the reader's reaction to the open toy: a small glass disc beside the mark, and its few choices above it */
+  #react { width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 0; border-radius: 50%; padding: 0; font-size: 17px;
+    line-height: 36px; text-align: center; cursor: pointer; pointer-events: none; }
+  #react.on { pointer-events: auto; }
+  #reacts { border-radius: 14px; padding: 4px; display: none; flex-direction: column; min-width: 150px; }
+  #reacts.on { display: flex; }
+  #reacts button { background: none; border: 0; color: inherit; font: 16px var(--font); text-align: left; padding: 9px 12px;
+    border-radius: 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
+  #reacts button[aria-checked="true"] { background: rgba(255,255,255,.14); }
+  #reacts hr { border: 0; border-top: 1px solid rgba(255,255,255,.16); margin: 3px 6px; }
 </style>
 </head>
 <body>
@@ -77,6 +87,8 @@
 <div id="caption" class="glass" role="status" aria-live="polite"></div>
 <div id="card" class="glass" role="dialog"></div>
 <div id="label"></div>
+<button id="react" hidden class="glass" aria-label="Your reaction" aria-haspopup="menu" aria-expanded="false">♡</button>
+<div id="reacts" class="glass" role="menu" aria-label="Your reaction"></div>
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
 <script type="module">
@@ -152,7 +164,7 @@ function wire() {
   for (const [name, phase] of Object.entries(phases)) {
     canvas.addEventListener(name, e => {
       const r = canvas.getBoundingClientRect();
-      if (phase === 0) { try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } startSound(); }
+      if (phase === 0) { try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } startSound(); closeReacts(); }
       if (phase === 2) askMotion();
       e.preventDefault();
       shell.pointer(e.pointerId >>> 0, phase, e.clientX - r.left, e.clientY - r.top, performance.now() / 1000);
@@ -163,7 +175,13 @@ function wire() {
   for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, e => e.preventDefault());
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   const keep = () => { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* no storage */ } };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); shell.pause(); if (audio) audio.suspend(); } else if (audio) audio.resume(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      // (paused first: the time in a toy ends, and its visit goes out before the page may be put away)
+      shell.pause(); keep(); const ev = shell.events(); if (ev) events(ev);
+      if (audio) audio.suspend();
+    } else if (audio) audio.resume();
+  });
   addEventListener('pagehide', keep);
 }
 
@@ -287,7 +305,7 @@ function frame() {
   if (w !== canvas.width || h !== canvas.height) { canvas.width = w; canvas.height = h; shell.resize(w, h, dpr); layout(); }
   shell.frame(now(), Date.now() / 1000);
   const ev = shell.events();
-  if (ev) for (const e of JSON.parse(ev)) if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
+  if (ev) events(ev);
   const c = shell.chrome();
   if (c === undefined || c === null) return;
   chrome = JSON.parse(c);
@@ -296,6 +314,7 @@ function frame() {
   showCard(chrome.sheet ?? null);
   showLabel(chrome.label ?? null);
   marks();
+  showReaction(chrome.reaction ?? null);
   history_(chrome.back !== null && chrome.back !== undefined && chrome.back_shown);
 }
 
@@ -322,9 +341,82 @@ addEventListener('popstate', () => {
 });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !shell) return;
+  // (the reaction menu open: Escape closes it alone, below)
+  if ($('reacts').classList.contains('on')) return;
   if (card !== null) send('close');
   else send({ back: { t: now() } });
 });
+
+// what Terra asks of the page: a haptic as a buzz, a visit sent on
+function events(ev) {
+  for (const e of JSON.parse(ev)) {
+    if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
+    if (e.event === 'visit') sendVisit(e.visit);
+  }
+}
+
+// ---- the reader's reaction to the open toy (toy-kit's chrome.rs Reaction; Nov 30 2026: the signal for deciding
+// which toys stay): "Love it" or "Meh", and apart from them "Feels laggy"; a chosen one picked again is taken back.
+// Each time in a toy that ends is a visit, sent to Terra's visits endpoint (tools/visits/worker.js) with no id of
+// anyone: the toy, the seconds, whether it was opened on an earlier day too, the reaction, and "web".
+const VISITS = 'https://terra-visits.paul-bordjadze.workers.dev/v1/visit';
+// (each visit is in one send at a time: taken out as it goes, put back if the send fails; sent as plain text, a
+// simple request with no preflight, which a keepalive send as the page goes away can't always make)
+let unsent = [];
+function sendVisit(v) {
+  unsent.push({ toy: v.toy, seconds: v.seconds, returning: v.returning, feel: v.feel ?? null, laggy: v.laggy, platform: 'web' });
+  const batch = unsent.slice(-16);
+  unsent = [];
+  const back = () => { unsent = [...batch, ...unsent].slice(-16); };
+  fetch(VISITS, { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(batch),
+    keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(r => { if (r.status === 429 || r.status >= 500) back(); })
+    .catch(back);
+}
+const GLYPH = r => r.feel === 'love' ? '♥' : r.feel === 'meh' ? '👎' : r.laggy ? '🐢' : '♡';
+let reaction = null, reactKey = '';
+function showReaction(r) {
+  const b = $('react'), m = $('reacts');
+  // beside the mark (the kit draws it), 52 points to its left
+  const at = chrome.mark.at;
+  const key = JSON.stringify([r, at]);
+  if (key === reactKey) return;
+  reactKey = key; reaction = r;
+  if (!r || !at) { b.classList.remove('on'); b.hidden = true; closeReacts(); return; }
+  b.hidden = false;
+  b.style.left = (at[0] - 52) + 'px'; b.style.top = at[1] + 'px';
+  b.textContent = GLYPH(r);
+  b.setAttribute('aria-description', [r.feel === 'love' ? 'Loved' : r.feel === 'meh' ? 'Meh' : '', r.laggy ? 'Laggy' : ''].filter(Boolean).join(', '));
+  b.classList.add('on');
+  if (m.classList.contains('on')) fillReacts();
+}
+function fillReacts() {
+  const r = reaction, m = $('reacts');
+  const pick = (feel, laggy) => { send({ react: { feel, laggy } }); if (navigator.vibrate) navigator.vibrate(8); closeReacts(); };
+  const item = (label, on, act) => {
+    const b = document.createElement('button');
+    b.setAttribute('role', 'menuitemcheckbox'); b.setAttribute('aria-checked', String(on));
+    b.append(label); const tick = document.createElement('span'); tick.textContent = on ? '✓' : ''; b.append(tick);
+    b.addEventListener('click', act);
+    return b;
+  };
+  m.replaceChildren(
+    item('♡  Love it', r.feel === 'love', () => pick(r.feel === 'love' ? null : 'love', r.laggy)),
+    item('👎  Meh', r.feel === 'meh', () => pick(r.feel === 'meh' ? null : 'meh', r.laggy)),
+    document.createElement('hr'),
+    item('🐢  Feels laggy', r.laggy, () => pick(r.feel, !r.laggy)));
+  const b = $('react').getBoundingClientRect();
+  m.style.right = Math.max(8, innerWidth - b.right) + 'px';
+  m.style.bottom = (innerHeight - b.top + 8) + 'px';
+}
+function closeReacts() { $('reacts').classList.remove('on'); $('react').setAttribute('aria-expanded', 'false'); }
+$('react').addEventListener('click', () => {
+  const m = $('reacts');
+  if (m.classList.contains('on') || !reaction) { closeReacts(); return; }
+  m.classList.add('on'); fillReacts(); $('react').setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => { m.classList.add('on'); m.firstChild?.focus(); });
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') closeReacts(); });
 
 let titleText = null;
 function showTitle(text) {

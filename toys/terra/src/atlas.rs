@@ -276,6 +276,7 @@ impl Terra {
             gone: None,
         });
         self.state = State::Closing { t0: t };
+        self.tally.end();
     }
 
     /// Each frame on the Earth: a flight under way, the slow turn, and a card going away.

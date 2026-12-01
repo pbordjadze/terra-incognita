@@ -44,6 +44,37 @@ pub struct Chrome {
     pub music: bool,
     /// The senses the toy reads now (`Toy::senses`): the frame keeps the rest off, for the battery.
     pub senses: Senses,
+    /// The reader's reaction to what is open, while one can be given (`Toy::reaction`): a small control of the
+    /// frame's own, by the mark, and `In::React` when it changes. None: no such control now.
+    pub reaction: Option<Reaction>,
+}
+
+/// The reader's own word on a toy, for deciding which toys stay (Nov 30 2026: little reaction buttons in
+/// the app, the signal for pruning): loved or meh (or neither), and whether it felt laggy, which is apart
+/// (a loved toy that lags is mended, not cut).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reaction {
+    pub feel: Option<Feel>,
+    pub laggy: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Feel {
+    Love,
+    Meh,
+}
+
+/// One time in a toy, ended (left, or the app put away): which toy, how long (seconds the app was in front),
+/// whether it was opened on an earlier day too, and the reaction as it was left. No one is named in it, not
+/// even a device: a frame may send it on to where the toys are weighed, or drop it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Visit {
+    pub toy: String,
+    pub seconds: u32,
+    pub returning: bool,
+    #[serde(flatten)]
+    pub reaction: Reaction,
 }
 
 /// What is on screen, in words (`Toy::about`).
@@ -196,6 +227,8 @@ pub enum Out {
     Haptic { haptic: Haptic },
     /// Show the platform's file picker for a sound file (`Toy::wants_file`).
     File,
+    /// A time in a toy ended (`Toy::take_visits`).
+    Visit { visit: Visit },
 }
 
 /// The wings a museum has labels in, in `Kind::ALL`'s order.
@@ -238,6 +271,8 @@ pub enum In {
     /// A screen reader is running (or stopped): only then does the chrome carry `buttons`, which move every
     /// frame as Terra's lights do.
     Reader { on: bool },
+    /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
+    React(Reaction),
 }
 
 // the chrome's side of the host
@@ -337,6 +372,7 @@ impl<T: Toy> Host<T> {
             back_shown: self.toy.back_shown(&self.ctx),
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
+            reaction: self.toy.reaction(),
         }
     }
 
@@ -389,6 +425,7 @@ impl<T: Toy> Host<T> {
             }
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
+            In::React(r) => self.toy.react(r),
         }
     }
 
@@ -416,6 +453,12 @@ impl<T: Toy> Host<T> {
         if self.toy.wants_file() {
             out.push(Out::File);
         }
+        out.extend(
+            self.toy
+                .take_visits()
+                .into_iter()
+                .map(|visit| Out::Visit { visit }),
+        );
         out
     }
 }
@@ -443,6 +486,39 @@ mod tests {
         assert_eq!(
             e(r#"{"wing": {"kind": "place"}}"#),
             In::Wing { kind: Kind::Place }
+        );
+        assert_eq!(
+            e(r#"{"react": {"feel": "love", "laggy": false}}"#),
+            In::React(Reaction {
+                feel: Some(Feel::Love),
+                laggy: false
+            })
+        );
+        assert_eq!(
+            e(r#"{"react": {"feel": null, "laggy": true}}"#),
+            In::React(Reaction {
+                feel: None,
+                laggy: true
+            })
+        );
+    }
+
+    #[test]
+    fn a_visit_reads_flat() {
+        let v = Out::Visit {
+            visit: Visit {
+                toy: "bats".into(),
+                seconds: 42,
+                returning: true,
+                reaction: Reaction {
+                    feel: Some(Feel::Meh),
+                    laggy: true,
+                },
+            },
+        };
+        assert_eq!(
+            serde_json::to_string(&v).unwrap(),
+            r#"{"event":"visit","visit":{"toy":"bats","seconds":42,"returning":true,"feel":"meh","laggy":true}}"#
         );
     }
 

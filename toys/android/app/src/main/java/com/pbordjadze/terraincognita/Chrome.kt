@@ -18,7 +18,12 @@ data class Chrome(
     val backShown: Boolean,
     val music: Boolean,
     val senses: Senses,
+    /** The reader's reaction to the open toy, while it takes one. */
+    val reaction: Reaction?,
 ) {
+    /** `feel`: "love", "meh" or null; `laggy` apart from it. */
+    data class Reaction(val feel: String?, val laggy: Boolean)
+
     data class About(val name: String, val place: String, val line: String)
 
     /** `what`: "none", "demo" or "sheet"; `off`: a rule is switched off (the amber dot); `glint`: a ring breathes
@@ -86,6 +91,7 @@ data class Chrome(
                 backShown = o.getBoolean("back_shown"),
                 music = o.getBoolean("music"),
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
+                reaction = o.obj("reaction")?.let { Reaction(it.text("feel"), it.getBoolean("laggy")) },
             )
         }
 
@@ -129,6 +135,7 @@ object Say {
     fun switch(i: Int, on: Boolean) = """{"switch":{"i":$i,"on":$on}}"""
     fun wing(kind: String) = """{"wing":{"kind":"$kind"}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
+    fun react(feel: String?, laggy: Boolean) = """{"react":{"feel":${feel?.let { "\"$it\"" } ?: "null"},"laggy":$laggy}}"""
     fun text(scale: Float) = """{"text":{"scale":$scale}}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""

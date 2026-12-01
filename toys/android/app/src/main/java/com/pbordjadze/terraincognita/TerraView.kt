@@ -165,6 +165,8 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
     fun away(away: Boolean) {
         if (handle == 0L) return
         TerraNative.away(handle, away)
+        // (the time in a toy ends as the app goes: its visit goes out now, not at a next frame that may never come)
+        if (away) TerraNative.events(handle)?.let(::events)
         if (away) sensors?.unregisterListener(this) else chrome?.senses?.let { sensing = null; sense(it) }
     }
 
@@ -205,6 +207,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
                 "haptic" -> Haptics.play(this, e.optString("haptic", "tick"))
                 // (Terra holds no toy that asks for a file: Screw's song is the iPhone's alone for now)
                 "file" -> android.util.Log.i("terra", "a file was asked for; not on Android yet")
+                "visit" -> e.optJSONObject("visit")?.let { Visits.send(context, it) }
             }
         }
     }

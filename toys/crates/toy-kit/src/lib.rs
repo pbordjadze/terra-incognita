@@ -11,6 +11,7 @@
 //! copy of the kit (Nov 3, 2026; same author, MIT). Other repositories take the kit as a git
 //! dependency pinned to a `toy-kit-v*` tag (CHANGES.md).
 
+pub mod above;
 pub mod assets;
 pub mod backdrop;
 pub mod budget;
@@ -44,8 +45,9 @@ pub mod voice;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 
+pub use above::{Above, Sheet};
 pub use assets::{Assets, DirAssets, MemoryAssets};
-pub use chrome::{About, Haptic, Senses};
+pub use chrome::{About, Feel, Haptic, Reaction, Senses};
 #[cfg(target_arch = "wasm32")]
 pub use clock::{set_wall_clock, set_work_clock};
 pub use clock::{wall_clock, work_clock};
@@ -366,33 +368,19 @@ pub trait Toy: 'static {
     fn seen_from_above(&self, _ctx: &Ctx) -> Option<Above> {
         None
     }
-}
-
-/// Where a toy seen from straight above lies on the Earth (`Toy::seen_from_above`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Above {
-    /// The place at the middle of the toy's screen (longitude, latitude, degrees).
-    pub centre: [f64; 2],
-    /// Metres of ground a point of the screen covers.
-    pub metres_per_point: f64,
-    /// How the toy's picture is turned: its up is this many degrees east of north.
-    pub turn: f64,
-    /// The picture of the ground the toy lies on, if it has one, for the globe to lay at its place as the
-    /// camera comes down (`Globe::set_sheet`).
-    pub sheet: Option<Sheet>,
-}
-
-/// A picture of the ground laid on the globe at its true place and turn (`globe::sheet`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Sheet {
-    /// The image, by its name in the toy's data (a square picture, north-up before `turn`).
-    pub image: String,
-    /// Its middle (longitude, latitude, degrees), metres a side, and turn (its up, degrees east of north).
-    pub centre: [f64; 2],
-    pub side_m: f64,
-    pub turn: f64,
-    /// The colour as the toy shows it: `(c - lift[0]) * lift[1]`, then saturation by `lift[2]` (1 none).
-    pub lift: [f32; 3],
+    /// The reader's reaction to what is open, while it takes one (`chrome::Reaction`): the frame shows its
+    /// small control only then. None (the default): no reactions.
+    fn reaction(&self) -> Option<Reaction> {
+        None
+    }
+    /// The reader changed it in the frame's control.
+    fn react(&mut self, _r: Reaction) {}
+    /// The times in a toy that ended since the last call (`chrome::Visit`), forgetting them.
+    fn take_visits(&mut self) -> Vec<chrome::Visit> {
+        Vec::new()
+    }
+    /// The app went away (its clock is forgotten: `Host::pause`).
+    fn paused(&mut self) {}
 }
 
 /// A decoded sound file (`Toy::opened`): its name (the file's, without its extension), its sample rate
@@ -672,6 +660,7 @@ impl<T: Toy> Host<T> {
     /// Forgets the clock (after the app was away: the next frame's dt is 0, not the time away).
     pub fn pause(&mut self) {
         self.last_t = None;
+        self.toy.paused();
     }
 
     pub fn set_night(&mut self, on: bool) {
