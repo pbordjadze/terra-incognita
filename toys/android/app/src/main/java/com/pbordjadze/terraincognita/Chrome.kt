@@ -129,6 +129,7 @@ object Say {
     fun switch(i: Int, on: Boolean) = """{"switch":{"i":$i,"on":$on}}"""
     fun wing(kind: String) = """{"wing":{"kind":"$kind"}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
+    fun text(scale: Float) = """{"text":{"scale":$scale}}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""
     const val CLOSE = "\"close\""

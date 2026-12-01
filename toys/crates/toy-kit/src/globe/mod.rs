@@ -6,6 +6,7 @@
 //! struct and the shared helpers of `common.wgsl`), bind `globe.view_bind()` at group 0, and use
 //! `globe.view()` on the CPU to place things (`disc.project(&camera, lonlat)`).
 
+pub mod feel;
 pub mod ground;
 pub mod rivers;
 pub mod sheet;
@@ -51,6 +52,8 @@ pub struct Globe {
     pub clock: Clock,
     /// 1 by night (the lights), 0 by day; a toy may ease it.
     pub night: f32,
+    /// 1 for a night page round the globe by day (no paper: Terra's Earth), 0 for the paper; a toy may ease it.
+    pub page: f32,
     /// The drawn motion's seconds (the shimmer of the lights by night).
     pub seconds: f64,
     /// The hand: on by default; a toy that reads fingers itself turns it off.
@@ -108,6 +111,7 @@ impl Globe {
                 rate: 0.0,
             },
             night: 0.0,
+            page: 0.0,
             seconds: 0.0,
             hand: Hand::default(),
             rivers: None,
@@ -188,6 +192,7 @@ impl Globe {
             rest: 1.0,
             night: self.night,
             export: 0.0,
+            page: self.page,
         }
     }
 
@@ -367,24 +372,6 @@ struct Flight {
     duration: f64,
 }
 
-/// Adrift's numbers (`adrift-core/src/touch/motion.rs`), the same in every globe app.
-pub mod feel {
-    /// How far a fingertip may stray (points) before a touch is a drag.
-    pub const SLOP: f64 = 8.0;
-    /// A fling's velocity decays by `exp(-FLING_DECAY * dt)` and stops under `FLING_REST` points a second.
-    pub const FLING_DECAY: f64 = 3.2;
-    pub const FLING_REST: f64 = 2.0;
-    /// The samples within this many seconds of the lift make the fling.
-    pub const FLING_WINDOW: f64 = 0.08;
-    /// A finger that stopped this long before lifting has no fling.
-    pub const FLING_STOPPED: f64 = 0.15;
-    /// Home's flight, eased in and out.
-    pub const FLIGHT_S: f64 = 0.70;
-    /// Pinched out so far below the least zoom (a fraction of it) and let go: Home.
-    pub const OVERPINCH: f64 = 0.75;
-    /// A three-finger swipe up this far (points): Home.
-    pub const SWIPE: f64 = 40.0;
-}
 use feel::*;
 
 impl Default for Hand {
