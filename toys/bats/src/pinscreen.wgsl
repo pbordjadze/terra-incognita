@@ -33,7 +33,7 @@ fn light(c: vec3<f32>) -> f32 { return dot(c, vec3<f32>(0.30, 0.55, 0.15)); }
   // the board's tones: most of the dusk deep, the light only where the sun went down
   // and the animator's lamp, pooled low over the cave where the sun went down, the rest of the board deep
   let uv = c * p.cell / p.size;
-  let lamp = 0.32 + 1.0 * exp(-(pow((uv.x - 0.3) / 0.55, 2.0) + pow((uv.y - 0.78) / 0.24, 2.0)));
+  let lamp = 0.32 + 1.0 * exp(-(sq((uv.x - 0.3) / 0.55) + sq((uv.y - 0.78) / 0.24)));
   // (rolled off softly toward flush, so the glow has no edge)
   let x = mix(sum / 9.0, lo, 0.55) * p.a.x * lamp;
   let l = pow(1.0 - exp(-x * 2.6), 1.5);
@@ -89,7 +89,7 @@ fn height(i: f32, j: f32) -> f32 {
   lum += head * 0.30 * (1.0 - lum);
   // the lamp falls off across the board, from its upper left
   let uv = fc.xy / p.size;
-  lum *= 1.0 - 0.20 * (pow(uv.x - 0.15, 2.0) + pow(uv.y - 0.3, 2.0));
+  lum *= 1.0 - 0.20 * (sq(uv.x - 0.15) + sq(uv.y - 0.3));
   // the camera's film: its grain, and the lamp's small flicker from one exposure to the next
   let d = p.drawing;
   lum *= 1.0 + p.a.y * (hash(vec2<f32>(fract(d * 0.0173) * 61.0, 4.7)) - 0.5) * 0.04;
@@ -98,4 +98,9 @@ fn height(i: f32, j: f32) -> f32 {
   // a silver print: black and white
   let col = mix(vec3<f32>(0.005, 0.005, 0.007), vec3<f32>(0.96, 0.955, 0.94), lum);
   return vec4<f32>(col, 1.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

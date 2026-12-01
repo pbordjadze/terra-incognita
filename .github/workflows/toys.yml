@@ -42,6 +42,12 @@ concurrency:
   group: toys-${{ github.ref_name == 'main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref_name != 'main' }}
 
+# every step's script runs as `bash -eo pipefail`: without it a failing command piped into `tee` passes
+# (ci/regressions.py holds every workflow to it)
+defaults:
+  run:
+    shell: bash
+
 jobs:
   lint:
     # the standard linters (lint.yml, ci/lint.sh) first; the macOS jobs wait for them

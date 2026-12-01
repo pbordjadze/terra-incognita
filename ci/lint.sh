@@ -7,6 +7,7 @@
 #   actionlint                        the workflows (.github/actionlint.yaml), with shellcheck on their scripts
 #   SwiftLint                         the Swift (.swiftlint.yml), when `swiftlint` is on PATH
 #   ci/silenced.py                    every lint silenced in the code says why, beside it
+#   ci/regressions.py                 lines that would bring back a fixed bug: pipefail, pow of a square, threads on the web
 #   tools/toys/switches_check.py      every toy on Terra's globe has its rules as switches, and a plan turning one
 #   tools/toys/museum_check.py        every toy on Terra's globe has its museum card, with links to the originals
 #   tools/toys/voices_check.py        every toy on Terra's globe has its own sound, a plan recording it, and its account
@@ -49,6 +50,7 @@ if want python; then
 fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = silenced ]; then
   run "every silenced lint says why" python3 ci/silenced.py
+  run "no fixed bug written again" python3 ci/regressions.py
 fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = switches ]; then
   run "every toy on Terra's globe has switches" python3 tools/toys/switches_check.py

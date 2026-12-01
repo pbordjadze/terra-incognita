@@ -35,7 +35,7 @@ fn seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
 
 // The veins: the midrib, five pairs of side veins curving toward the tip, and the fine net.
 fn veins(q: vec2<f32>) -> f32 {
-  var v = exp(-pow(abs(q.x) / 0.007, 2.0)) * step(0.0, q.y + 0.5) * step(q.y, 0.48);
+  var v = exp(-sq(abs(q.x) / 0.007)) * step(0.0, q.y + 0.5) * step(q.y, 0.48);
   for (var i = 0; i < 5; i++) {
     let fi = f32(i);
     let y0 = -0.47 + fi * 0.16;
@@ -46,7 +46,7 @@ fn veins(q: vec2<f32>) -> f32 {
     let e = m + vec2<f32>(sin(ang * 0.45), cos(ang * 0.45)) * s * 0.5;
     let x = vec2<f32>(abs(q.x), q.y);
     let d = min(seg(x, a, m), seg(x, m, e));
-    v = max(v, exp(-pow(d / 0.0045, 2.0)) * 0.8);
+    v = max(v, exp(-sq(d / 0.0045)) * 0.8);
   }
   // the net between them
   let g = q * 46.0;
@@ -165,4 +165,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     l = skin_lines(world);
   }
   return vec4<f32>(mix(PAPER, INK, l), 1.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

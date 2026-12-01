@@ -109,7 +109,7 @@ fn shape(u0: f32, lean: f32, ka: f32) -> vec3<f32> {
   let front_face = select(0.0, 1.0 - clamp(-v / wf, 0.0, 1.0), v < 0.0);
   let behind = select(0.0, 1.0 - clamp(v / 1.9, 0.0, 1.0), v >= 0.0);
   // near breaking the crest pitches forward: its top runs a little ahead of the face below it
-  let lip = 0.35 * lean * lean * exp(-pow((v + 0.12 * wf) / (0.08 * wf + 0.02), 2.0));
+  let lip = 0.35 * lean * lean * exp(-sq((v + 0.12 * wf) / (0.08 * wf + 0.02)));
   return vec3(e + lip + 0.5 * ka * (2.0 * e * e - 1.0), front_face, behind);
 }
 
@@ -138,7 +138,7 @@ fn foot_at(t: f32, graze: f32) -> vec2<f32> {
 fn sea_from(k: array<vec4<f32>, 3>, q: vec2<f32>, foot: vec2<f32>) -> Sea {
   var s: Sea;
   s.land = smoothstep(0.47, 0.53, k[0].a);
-  let depth = select(800.0 * pow(min(k[0].a, 0.43) / 0.43, 2.0), 60.0 * k[1].a, k[1].a < 0.98);
+  let depth = select(800.0 * sq(min(k[0].a, 0.43) / 0.43), 60.0 * k[1].a, k[1].a < 0.98);
   s.ground = select(depth, (k[0].a - 0.5) * 2.0 * LAND_M, s.land > 0.5);
   // the sets: a group of big waves every so often, at the group speed
   let g = atan2(k[2].g - 0.5, k[2].r - 0.5) / TAU;
@@ -302,4 +302,9 @@ fn wind_sea(q: vec2<f32>, d: vec3<f32>, t: f32, n: vec3<f32>, s: Sea) -> vec3<f3
     idx = 208.0 + clamp(floor(lit * 15.99), 0.0, 15.0);
   }
   return vec4(idx / 255.0, 0.0, 0.0, 1.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# every step's script runs as `bash -eo pipefail`: without it a failing command piped into `tee` passes
+# (ci/regressions.py holds every workflow to it)
+defaults:
+  run:
+    shell: bash
+
 jobs:
   lint:
     name: rustfmt, clippy, ruff, shellcheck, actionlint, SwiftLint

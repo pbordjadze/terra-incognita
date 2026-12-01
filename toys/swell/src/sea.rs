@@ -171,6 +171,7 @@ impl Sea {
         let rows = H.div_ceil(bands);
         let mut prev = std::mem::take(&mut self.prev);
         let (eta, ke, kn, ic, damp) = (&self.eta, &self.ke, &self.kn, &self.inv_cos, &self.damp);
+        // wasm-ok: with one band (a browser's WebAssembly) the last band runs here, and nothing is spawned
         std::thread::scope(|s| {
             for (b, chunk) in prev.chunks_mut(rows * W).enumerate() {
                 let j0 = b * rows;
