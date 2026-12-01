@@ -73,7 +73,7 @@ if not apps:
     sys.exit("no app has a release with an .ipa asset")
 
 source = {
-    "name": "Terra Incognita (CI builds)",
+    "name": "Terra Forma (CI builds)",
     "identifier": "com.pbordjadze.terraincognita.source",
     "subtitle": "Automatic builds",
     "iconURL": f"{icon_base}/icon.png",
