@@ -1,0 +1,3 @@
+{ "_": "A finger held on the plain north of the kettle: the ground warms, a shimmer rises, a thermal grows there; gliding birds see it, circle in, and a new kettle climbs, grows a cumulus, and streams off its top.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 24, "strict_taps": true,
+  "events": [ { "t": 1.0, "hold": "plain", "for": 7.0 } ],
+  "shots": [0.8, 2.5, 5.0, 8.0, 12.0, 17.0, 25.0], "audio": true }

@@ -66,10 +66,11 @@ pub struct Ladder {
 
 impl Ladder {
     pub fn tick(&mut self, x: f32, hz: f32, res: f32, sr: f32) -> f32 {
-        let g = 1.0 - (-2.0 * PI * hz.clamp(10.0, sr * 0.45) / sr).exp();
+        // (an upper bound under the lower, at a rate under 22 Hz or NaN, would panic in clamp)
+        let g = 1.0 - (-2.0 * PI * hz.clamp(10.0, (sr * 0.45).max(10.0)) / sr).exp();
         let mut u = (x - 4.0 * res.clamp(0.0, 1.0) * self.s[3]).tanh();
         for s in self.s.iter_mut() {
-            *s += g * (u - *s);
+            *s = super::settled(*s + g * (u - *s));
             // fed silence, each stage comes to rest at exactly zero, not in slow subnormal numbers
             // (wasm has no flush-to-zero)
             if s.abs() < 1e-20 {

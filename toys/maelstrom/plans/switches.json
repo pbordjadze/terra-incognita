@@ -1,0 +1,5 @@
+{ "_": "The rules' switches: with the whirlpools no longer steering each other the shear runs off as two straight dotted lines that never roll up; then (all on again) with no merging they stay small and many; then with no dip their eyes are gone.", "size": [1170, 2532], "ppp": 3, "seconds": 30, "fps": 20,
+  "events": [ { "t": 1.0, "tap": "rules" }, { "t": 1.3, "switch": [0, false] }, { "t": 2.0, "tap": [195, 60], "inert": true },
+              { "t": 9.0, "tap": "rules" }, { "t": 9.3, "switch": [0, true] }, { "t": 9.5, "switch": [1, false] }, { "t": 10.0, "tap": [195, 60], "inert": true },
+              { "t": 20.0, "tap": "rules" }, { "t": 20.3, "switch": [1, true] }, { "t": 20.5, "switch": [2, false] }, { "t": 21.0, "tap": [195, 60], "inert": true } ],
+  "shots": [{ "t": 0.9, "name": "all-on" }, { "t": 1.2, "name": "sheet" }, { "t": 4.0, "name": "no-steering" }, { "t": 8.5, "name": "no-steering-later" }, { "t": 12.5, "name": "no-merging" }, { "t": 19.0, "name": "no-merging-later" }, { "t": 23.0, "name": "no-dip" }] }

@@ -1,0 +1,27 @@
+[package]
+name = "lanterns"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Sky Lanterns (a working title): lanterns rising at Pingxi on the Lantern Festival night, as an Edo magic-lantern show; hold one till it pulls."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+png = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "lanterns-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

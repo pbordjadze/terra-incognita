@@ -1,0 +1,25 @@
+[package]
+name = "scramble"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Scramble (a working title): Shibuya Crossing in Tokyo, where every light stops the cars at once and people cross from every corner; opposing flows sort themselves into lanes, each walker's path plotted in ink as the Computer Technique Group plotted in 1968."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "scramble-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

@@ -11,13 +11,16 @@
 //! copy of the kit (Nov 3, 2026; same author, MIT). Other repositories take the kit as a git
 //! dependency pinned to a `toy-kit-v*` tag (CHANGES.md).
 
+pub mod above;
 pub mod assets;
+mod audio_file;
 pub mod backdrop;
 pub mod budget;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod check;
 pub mod chrome;
 mod clock;
+mod device_log;
 pub mod field;
 pub mod film;
 mod first;
@@ -27,6 +30,8 @@ pub mod globe;
 pub mod gpu;
 pub mod heap;
 pub mod info;
+#[cfg(test)]
+mod invariants;
 #[doc(hidden)]
 pub mod ios;
 pub mod later;
@@ -43,8 +48,10 @@ pub mod voice;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 
+pub use above::{Above, Sheet};
 pub use assets::{Assets, DirAssets, MemoryAssets};
-pub use chrome::{About, Haptic, Senses};
+pub use audio_file::AudioFile;
+pub use chrome::{About, Feel, Haptic, Reaction, Senses};
 #[cfg(target_arch = "wasm32")]
 pub use clock::{set_wall_clock, set_work_clock};
 pub use clock::{wall_clock, work_clock};
@@ -54,80 +61,9 @@ pub use globe::Globe;
 pub use gpu::{Gpu, Offscreen};
 pub use model::*;
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
-static LOG: OnceLock<std::path::PathBuf> = OnceLock::new();
-
-/// Where the device keeps the toy's log (`<Documents>/toy-log.txt`, visible in the Files app): the
-/// shell sets it before the toy starts. A panic's message and place, a GPU error, a toy that could not
-/// start are written there, so a crash on a phone can be read without a Mac.
-pub fn set_log(path: std::path::PathBuf) {
-    if LOG.set(path).is_ok() {
-        std::panic::set_hook(Box::new(|info| {
-            let at = info
-                .location()
-                .map(|l| format!("{}:{}", l.file(), l.line()))
-                .unwrap_or_default();
-            let msg = info
-                .payload()
-                .downcast_ref::<&str>()
-                .map(|s| s.to_string())
-                .or_else(|| info.payload().downcast_ref::<String>().cloned())
-                .unwrap_or_default();
-            log(&format!("panic at {at}: {msg}"));
-        }));
-    }
-}
-
-/// Where else the log's lines go: a browser's console (stderr goes nowhere in a browser's
-/// WebAssembly; the web shell sets it).
-static SINK: OnceLock<fn(&str)> = OnceLock::new();
-
-/// Sends the log's lines to `sink` too (the web shell: the browser's console).
-pub fn set_log_sink(sink: fn(&str)) {
-    let _ = SINK.set(sink);
-}
-
-/// One line in the device's log (and stderr), stamped with seconds since 1970.
-pub fn log(line: &str) {
-    eprintln!("toy: {line}");
-    if let Some(sink) = SINK.get() {
-        sink(line);
-    }
-    if let Some(p) = LOG.get() {
-        use std::io::Write;
-        let t = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(p)
-        {
-            let _ = writeln!(f, "{t} {line}");
-        }
-    }
-}
-
-/// A launch step in the device's log, with the memory the app may still take there (iOS's
-/// `os_proc_available_memory`, what the system kills on), so a toy that closes while it starts says
-/// how far it got and how much room was left: the last line in `toy-log.txt` is the step it died in.
-/// A toy may call it between its own heavy steps. Off the device: a line on stderr if `KIT_STEPS=1`.
-pub fn step(what: &str) {
-    #[cfg(target_os = "ios")]
-    log(&format!(
-        "launch: {what}; {} MB available",
-        shell::available_mb()
-    ));
-    // (in a browser: its console, through the web shell's sink)
-    #[cfg(target_arch = "wasm32")]
-    log(&format!("launch: {what}"));
-    #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
-    if std::env::var("KIT_STEPS").is_ok_and(|v| v == "1") {
-        eprintln!("toy: launch: {what}");
-    }
-}
+pub use device_log::{log, set_log, set_log_sink, step};
 
 /// What the phone feels, in the device's own frame held upright (portrait): x to the screen's right, y
 /// to its top, z out of the glass toward the reader (iOS's Core Motion frame). Each is None where the
@@ -391,6 +327,10 @@ pub trait Toy: 'static {
     fn plays_music(&self) -> bool {
         false
     }
+    /// A line shown for a moment in the caption's place when the info has none (Terra: a toy refused).
+    fn notice(&self) -> Option<String> {
+        None
+    }
     /// One quiet line the shell sets at the top in the system's text (VoiceOver reads it): Screw's
     /// song's name. None (the default): nothing.
     fn title(&self) -> Option<String> {
@@ -432,113 +372,19 @@ pub trait Toy: 'static {
     fn seen_from_above(&self, _ctx: &Ctx) -> Option<Above> {
         None
     }
-}
-
-/// Where a toy seen from straight above lies on the Earth (`Toy::seen_from_above`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Above {
-    /// The place at the middle of the toy's screen (longitude, latitude, degrees).
-    pub centre: [f64; 2],
-    /// Metres of ground a point of the screen covers.
-    pub metres_per_point: f64,
-    /// How the toy's picture is turned: its up is this many degrees east of north.
-    pub turn: f64,
-    /// The picture of the ground the toy lies on, if it has one, for the globe to lay at its place as the
-    /// camera comes down (`Globe::set_sheet`).
-    pub sheet: Option<Sheet>,
-}
-
-/// A picture of the ground laid on the globe at its true place and turn (`globe::sheet`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Sheet {
-    /// The image, by its name in the toy's data (a square picture, north-up before `turn`).
-    pub image: String,
-    /// Its middle (longitude, latitude, degrees), metres a side, and turn (its up, degrees east of north).
-    pub centre: [f64; 2],
-    pub side_m: f64,
-    pub turn: f64,
-    /// The colour as the toy shows it: `(c - lift[0]) * lift[1]`, then saturation by `lift[2]` (1 none).
-    pub lift: [f32; 3],
-}
-
-/// A decoded sound file (`Toy::opened`): its name (the file's, without its extension), its sample rate
-/// and its two channels (a mono file's are the same).
-pub struct AudioFile {
-    pub name: String,
-    pub rate: f64,
-    pub left: Vec<f32>,
-    pub right: Vec<f32>,
-}
-
-impl AudioFile {
-    /// A WAV file (PCM 8, 16, 24 or 32 bit, or 32-bit float; any channels, the first two kept).
-    pub fn wav(path: &std::path::Path) -> anyhow::Result<AudioFile> {
-        let b = std::fs::read(path)?;
-        anyhow::ensure!(
-            b.len() > 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WAVE",
-            "{}: not a WAV file",
-            path.display()
-        );
-        let (mut fmt, mut data) = (None, None);
-        let mut i = 12;
-        while i + 8 <= b.len() {
-            let n = u32::from_le_bytes(b[i + 4..i + 8].try_into().unwrap()) as usize;
-            let body = &b[i + 8..(i + 8 + n).min(b.len())];
-            match &b[i..i + 4] {
-                b"fmt " => fmt = Some(body),
-                b"data" => data = Some(body),
-                _ => {}
-            }
-            i += 8 + n + (n & 1);
-        }
-        let (f, d) = (
-            fmt.ok_or_else(|| anyhow::anyhow!("no fmt chunk"))?,
-            data.ok_or_else(|| anyhow::anyhow!("no data chunk"))?,
-        );
-        anyhow::ensure!(f.len() >= 16, "short fmt chunk");
-        let tag = u16::from_le_bytes([f[0], f[1]]);
-        let ch = u16::from_le_bytes([f[2], f[3]]).max(1) as usize;
-        let rate = u32::from_le_bytes(f[4..8].try_into().unwrap()) as f64;
-        let bits = u16::from_le_bytes([f[14], f[15]]) as usize;
-        let tag = if tag == 0xFFFE && f.len() >= 26 {
-            u16::from_le_bytes([f[24], f[25]])
-        } else {
-            tag
-        };
-        let w = bits / 8;
-        anyhow::ensure!(w > 0, "zero-width samples");
-        let sample = |s: &[u8]| -> f32 {
-            match (tag, bits) {
-                (3, 32) => f32::from_le_bytes(s.try_into().unwrap()),
-                (_, 8) => (s[0] as f32 - 128.0) / 128.0,
-                (_, 16) => i16::from_le_bytes([s[0], s[1]]) as f32 / 32768.0,
-                (_, 24) => (i32::from_le_bytes([0, s[0], s[1], s[2]]) >> 8) as f32 / 8388608.0,
-                (_, 32) => i32::from_le_bytes(s.try_into().unwrap()) as f32 / 2147483648.0,
-                _ => 0.0,
-            }
-        };
-        let frames = d.len() / (w * ch);
-        let (mut left, mut right) = (Vec::with_capacity(frames), Vec::with_capacity(frames));
-        for k in 0..frames {
-            let at = k * w * ch;
-            left.push(sample(&d[at..at + w]));
-            right.push(if ch > 1 {
-                sample(&d[at + w..at + 2 * w])
-            } else {
-                sample(&d[at..at + w])
-            });
-        }
-        let name = path
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        Ok(AudioFile {
-            name,
-            rate,
-            left,
-            right,
-        })
+    /// The reader's reaction to what is open, while it takes one (`chrome::Reaction`): the frame shows its
+    /// small control only then. None (the default): no reactions.
+    fn reaction(&self) -> Option<Reaction> {
+        None
     }
+    /// The reader changed it in the frame's control.
+    fn react(&mut self, _r: Reaction) {}
+    /// The times in a toy that ended since the last call (`chrome::Visit`), forgetting them.
+    fn take_visits(&mut self) -> Vec<chrome::Visit> {
+        Vec::new()
+    }
+    /// The app went away (its clock is forgotten: `Host::pause`).
+    fn paused(&mut self) {}
 }
 
 /// Words a toy places (`Toy::label`): a box in points (left, top, width, height), how shown it is (0..1),
@@ -573,7 +419,9 @@ impl Label {
     }
 }
 
-/// A toy's sound: fills interleaved samples (`channels` of them a frame, at `rate` Hz), -1..1.
+/// A toy's sound: fills interleaved samples (`channels` of them a frame, at `rate` Hz), -1..1: never a NaN,
+/// and nothing past 1 (`Host::audio` holds what reaches the speaker to that; the monkey fails a toy whose
+/// synth breaks it: check_chaos.rs).
 pub trait Synth: Send {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64);
 }
@@ -630,6 +478,13 @@ impl<T: Toy> Host<T> {
     }
 
     pub fn resize(&mut self, width: u32, height: u32, ppp: f64) {
+        // (a scale of 0 or NaN from a platform would make every size in points infinite: the last one holds;
+        // a real one is 1 to 4, a browser zoomed far in or out a little past)
+        let ppp = if ppp.is_finite() && ppp > 0.0 {
+            ppp.clamp(0.1, 32.0)
+        } else {
+            self.ctx.ppp
+        };
         (self.ctx.width, self.ctx.height, self.ctx.ppp) = (width.max(1), height.max(1), ppp);
         self.toy.resize(&mut self.ctx);
     }
@@ -660,9 +515,12 @@ impl<T: Toy> Host<T> {
         }
     }
 
-    /// VoiceOver pressed button `i`.
+    /// VoiceOver pressed button `i` (of `Toy::buttons` now; one that has gone since the frame read them is
+    /// nobody's).
     pub fn press(&mut self, i: usize, t: f64) {
-        self.toy.press(&mut self.ctx, i, t);
+        if i < self.toy.buttons(&self.ctx).len() {
+            self.toy.press(&mut self.ctx, i, t);
+        }
     }
 
     /// Whether the toy asks for a sound file now (`Toy::wants_file`).
@@ -670,8 +528,21 @@ impl<T: Toy> Host<T> {
         self.toy.wants_file()
     }
 
-    /// Hands the toy the sound file the reader chose.
-    pub fn opened(&mut self, file: AudioFile) {
+    /// Hands the toy the sound file the reader chose (a sample that isn't a number, which a damaged file's
+    /// floats can be, is silence: the toy plays it straight to the speaker).
+    pub fn opened(&mut self, mut file: AudioFile) {
+        if !(file.rate.is_finite() && file.rate > 0.0) {
+            log(&format!(
+                "{}: a sample rate of {}: not a sound",
+                file.name, file.rate
+            ));
+            return;
+        }
+        for s in file.left.iter_mut().chain(file.right.iter_mut()) {
+            if !s.is_finite() {
+                *s = 0.0;
+            }
+        }
         self.toy.opened(&mut self.ctx, file);
     }
 
@@ -688,6 +559,12 @@ impl<T: Toy> Host<T> {
 
     /// Time to `t`; the first call only sets the clock.
     pub fn update(&mut self, t: f64) {
+        // (a clock that says NaN or infinity is no time at all: the frame keeps the last one, so dt never is)
+        let t = if t.is_finite() {
+            t
+        } else {
+            self.last_t.unwrap_or(0.0)
+        };
         let dt = match self.last_t {
             Some(l) => (t - l).clamp(0.0, 0.1),
             None => 0.0,
@@ -738,6 +615,7 @@ impl<T: Toy> Host<T> {
     /// Forgets the clock (after the app was away: the next frame's dt is 0, not the time away).
     pub fn pause(&mut self) {
         self.last_t = None;
+        self.toy.paused();
     }
 
     pub fn set_night(&mut self, on: bool) {
@@ -750,13 +628,22 @@ impl<T: Toy> Host<T> {
         self.toy.settings(&mut self.ctx);
     }
 
-    /// Sound for the next `out.len() / channels` frames (silence without a synth or while locked).
+    /// Sound for the next `out.len() / channels` frames (silence without a synth or while locked). What
+    /// reaches the speaker is held to -1..1, and a sample that is not a number is silence: a NaN handed to
+    /// Core Audio or AAudio can silence the stream, or click, until the app is restarted (`Synth`).
     pub fn audio(synth: Option<&SharedSynth>, out: &mut [f32], channels: usize, rate: f64) {
         out.fill(0.0);
+        if channels == 0 || !(rate.is_finite() && rate >= 1000.0) {
+            return;
+        }
         if let Some(s) = synth {
             if let Ok(mut s) = s.try_lock() {
                 s.render(out, channels, rate);
             }
+        }
+        for x in out.iter_mut() {
+            // (NaN.clamp is NaN: caught first)
+            *x = if x.is_nan() { 0.0 } else { x.clamp(-1.0, 1.0) };
         }
     }
 }

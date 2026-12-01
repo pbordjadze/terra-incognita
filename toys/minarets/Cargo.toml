@@ -1,0 +1,23 @@
+[package]
+name = "minarets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Shaking Minarets (a working title): Monar Jonban in Isfahan, two minarets coupled through their iwan; rock one and the other answers. Drawn in pencil on paper and shot a frame at a time on 16 mm, as Esfandiar Ahmadieh made Molla Nasreddin (Tehran, 1957)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "minarets-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

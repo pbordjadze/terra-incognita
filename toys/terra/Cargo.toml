@@ -19,7 +19,6 @@ serde_json = { workspace = true }
 anyhow = { workspace = true }
 murmuration = { path = "../murmuration" }
 elkmont = { path = "../elkmont" }
-nazare = { path = "../nazare" }
 meander = { path = "../meander" }
 frost = { path = "../frost" }
 catatumbo = { path = "../catatumbo" }
@@ -27,6 +26,10 @@ bubblers = { path = "../bubblers" }
 bore = { path = "../bore" }
 pando = { path = "../pando" }
 hoh = { path = "../hoh" }
+pahoehoe = { path = "../pahoehoe" }
+jellylake = { path = "../jellylake" }
+naneghat = { path = "../naneghat" }
+leafcutters = { path = "../leafcutters" }
 biobay = { path = "../biobay" }
 throats = { path = "../throats" }
 bats = { path = "../bats" }
@@ -37,10 +40,33 @@ redcrabs = { path = "../redcrabs" }
 marsh = { path = "../marsh" }
 delta = { path = "../delta" }
 quake = { path = "../quake" }
+waterbears = { path = "../waterbears" }
+glowworms = { path = "../glowworms" }
+pillars = { path = "../pillars" }
+skyglow = { path = "../skyglow" }
 moonbow = { path = "../moonbow" }
 victoria = { path = "../victoria" }
 grunion = { path = "../grunion" }
 hatchlings = { path = "../hatchlings" }
+strokkur = { path = "../strokkur" }
+flytrap = { path = "../flytrap" }
+lanterns = { path = "../lanterns" }
+acquaalta = { path = "../acquaalta" }
+scramble = { path = "../scramble" }
+monarchs = { path = "../monarchs" }
+sardines = { path = "../sardines" }
+aurora = { path = "../aurora" }
+maelstrom = { path = "../maelstrom" }
+mayflies = { path = "../mayflies" }
+rollcloud = { path = "../rollcloud" }
+singingice = { path = "../singingice" }
+brocken = { path = "../brocken" }
+uyuni = { path = "../uyuni" }
+calving = { path = "../calving" }
+batumi = { path = "../batumi" }
+ararat = { path = "../ararat" }
+lokbatan = { path = "../lokbatan" }
+minarets = { path = "../minarets" }
 
 [[bin]]
 name = "terra-check"
@@ -52,3 +78,7 @@ path = "src/bin/open_times.rs"
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "terra-frame-times"
+path = "src/bin/frame_times.rs"

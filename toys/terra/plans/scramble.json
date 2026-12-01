@@ -1,0 +1,55 @@
+{
+ "_": "The Scramble, its light at Shibuya Crossing in Tokyo: touched, its card comes up with the crossing under way; the card touched, it opens and the crowds cross, their pens drawing lanes; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":135.0,\"lat\":33.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"hatchlings\",\"grunion\",\"victoria\",\"moonbow\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"scramble\",\"monarchs\",\"sardines\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\"]}",
+ "seconds": 22.0,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "scramble"
+  },
+  {
+   "t": 4.5,
+   "tap": "scramble"
+  },
+  {
+   "t": 7.0,
+   "tap": "card"
+  },
+  {
+   "t": 17.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 6.8,
+   "name": "card"
+  },
+  {
+   "t": 8.0,
+   "name": "opening"
+  },
+  {
+   "t": 15.5,
+   "name": "inside"
+  },
+  {
+   "t": 18.0,
+   "name": "back-to-card"
+  },
+  {
+   "t": 21.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 22.0,
+  "every": 0.1
+ }
+}

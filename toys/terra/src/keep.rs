@@ -1,6 +1,7 @@
 //! What Terra keeps between launches: the Earth as it was left (a toy open is put away on the way out: Terra
 //! reopens on the Earth), the toys it already knew (`doors/fresh.rs`), the toys whose demo has played (each
-//! plays once, ever), and whether the Earth's own demo has been seen.
+//! plays once, ever), whether the Earth's own demo has been seen, and the reader's reactions and times in each
+//! toy (`tally.rs`).
 
 use serde::{Deserialize, Serialize};
 use toy_kit::Camera;
@@ -15,6 +16,8 @@ struct Saved {
     shown: Vec<String>, // the toys whose demo has played; empty in a save from before: each plays once more
     #[serde(default)]
     introduced: Option<bool>, // None: a save from before, by someone who has used Terra already
+    #[serde(default)]
+    tally: crate::tally::Tallies, // the reader's reactions and times in each toy (`tally.rs`)
 }
 
 impl Terra {
@@ -36,6 +39,7 @@ impl Terra {
             known: Some(self.life.known()),
             shown: ids(&self.seen),
             introduced: Some(self.introduced),
+            tally: self.tally.clone(),
         })
         .ok()
     }
@@ -46,6 +50,7 @@ impl Terra {
         };
         let new = self.life.know(s.known.as_deref());
         self.introduced = s.introduced.unwrap_or(true);
+        self.tally = s.tally;
         self.seen = s
             .shown
             .iter()

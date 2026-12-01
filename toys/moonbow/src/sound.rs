@@ -10,6 +10,7 @@
 //! - The projector, cranked by hand at fourteen frames a second: the claw's click each frame, unsteady.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// The tune's C (Hz): the pianist plays round middle C.
@@ -85,8 +86,9 @@ impl Bandpass {
     fn run(&mut self, x: f32, freq: f32, q: f32, rate: f32) -> f32 {
         let f = 2.0 * (std::f32::consts::PI * (freq / rate).min(0.24)).sin();
         let high = x - self.low - self.band / q;
-        self.band += f * high;
-        self.low += f * self.band;
+        // (fed silence, it comes to rest at zero, never in slow subnormal numbers)
+        self.band = rest(self.band + f * high);
+        self.low = rest(self.low + f * self.band);
         self.band
     }
 }
@@ -240,7 +242,7 @@ impl Hall {
         if self.rand() < rate_peas / rate {
             self.rain_env = self.rain_env.max(0.4 + 0.6 * self.rand());
         }
-        self.rain_env *= (-1.0 / (0.0025 * rate)).exp();
+        self.rain_env = rest(self.rain_env * (-1.0 / (0.0025 * rate)).exp());
         let n = self.rand() * 2.0 - 1.0;
         let peas = self
             .rain
@@ -262,7 +264,7 @@ impl Hall {
             let jitter = (self.rand() - 0.5) * 0.008;
             self.claw_next = self.time + 1.0 / 14.0 + jitter as f64;
         }
-        self.claw *= (-1.0 / (0.006 * rate)).exp();
+        self.claw = rest(self.claw * (-1.0 / (0.006 * rate)).exp());
         let n = self.rand() * 2.0 - 1.0;
         self.claw_bp.run(n * self.claw, 1500.0, 2.5, rate) * 0.13
     }
@@ -273,9 +275,9 @@ impl Hall {
             self.thump_env = self.thump;
             self.thump = 0.0;
         }
-        self.thump_env *= (-1.0 / (0.03 * rate)).exp();
+        self.thump_env = rest(self.thump_env * (-1.0 / (0.03 * rate)).exp());
         let n = self.rand() * 2.0 - 1.0;
-        self.thump_lp += (n * self.thump_env - self.thump_lp) * (400.0 / rate);
+        self.thump_lp = rest(self.thump_lp + (n * self.thump_env - self.thump_lp) * (400.0 / rate));
         self.thump_lp * 0.9
     }
 }

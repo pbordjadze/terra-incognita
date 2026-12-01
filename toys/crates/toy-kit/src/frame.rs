@@ -24,6 +24,31 @@ pub struct Frame<T: Toy> {
     /// Frames drawn since launch (the first few, and a few seconds on, go in the log).
     drawn: u64,
     started: Option<f64>,
+    /// The platform's clock, from its first reading (`Origin`).
+    origin: Origin,
+}
+
+/// The platform's clock read from its first reading: a phone's counts from when it booted (iOS's display link
+/// and touches, Android's `nanoTime`), so after a week of standby every time is about 600 000 s, which a toy
+/// hands its shaders as an f32 that steps in sixteenths of a second there: every time-driven animation
+/// stutters, and stutters worse the longer the phone has been on, while every check starts at 0. Rebased, a
+/// toy sees the same seconds on the phone as in its checks: 1 s at the first reading, then counting up.
+/// Every time the frame is given (a frame, a finger, a shake, the motion, the times in `In`) is rebased the
+/// same way, so differences between them are exactly the platform's.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Origin(Option<f64>);
+
+impl Origin {
+    /// What a toy's first time is.
+    pub const START: f64 = 1.0;
+
+    /// The platform's `t` as the toy's seconds (NaN or infinity pass through: the host keeps its last).
+    pub fn at(&mut self, t: f64) -> f64 {
+        if !t.is_finite() {
+            return t;
+        }
+        t - *self.0.get_or_insert(t - Self::START)
+    }
 }
 
 impl<T: Toy> Frame<T> {
@@ -65,6 +90,7 @@ impl<T: Toy> Frame<T> {
             cost: 0.0,
             drawn: 0,
             started: None,
+            origin: Origin::default(),
         })
     }
 
@@ -96,6 +122,7 @@ impl<T: Toy> Frame<T> {
 
     /// A frame at `t` (the frame's seconds).
     pub fn frame(&mut self, t: f64) {
+        let t = self.origin.at(t);
         let start = crate::wall_clock();
         self.host.update(t);
         let frame = match self.surface.get_current_texture() {
@@ -144,12 +171,20 @@ impl<T: Toy> Frame<T> {
             2 => Phase::Up,
             _ => Phase::Cancel,
         };
+        let t = self.origin.at(t);
         self.host.pointer(PointerEvent { id, phase, x, y, t });
     }
 
     /// The device's own acceleration (g, gravity out) at `t`: a few hard jolts are a shake.
     pub fn motion(&mut self, a: [f64; 3], t: f64) {
+        let t = self.origin.at(t);
         self.host.motion(a, t);
+    }
+
+    /// The system said the device was shaken at `t` (iOS's `motionEnded`).
+    pub fn shaken(&mut self, t: f64) {
+        let t = self.origin.at(t);
+        self.host.shaken(t);
     }
 
     /// What the phone feels, in the device's frame held upright (`Sensors`); a NaN in a vector, or a NaN
@@ -184,7 +219,12 @@ impl<T: Toy> Frame<T> {
     /// is logged and dropped: a newer frame's on an older library.
     pub fn send_json(&mut self, json: &str) {
         match serde_json::from_str::<In>(json) {
-            Ok(e) => self.host.send(e),
+            Ok(mut e) => {
+                if let Some(t) = e.time() {
+                    *t = self.origin.at(*t);
+                }
+                self.host.send(e)
+            }
             Err(e) => crate::log(&format!("frame: {json}: {e}")),
         }
     }

@@ -1,0 +1,18 @@
+{
+ "_": "A tap changes the lights: mid-crossing, the walk light flashes and the cars go while the corners fill; a second tap stops the cars and the corners empty into the crossing.",
+ "size": [1179, 2556],
+ "ppp": 3,
+ "seconds": 26,
+ "fps": 30,
+ "events": [
+  { "t": 1.0, "tap": "middle" },
+  { "t": 14.0, "tap": "sw" }
+ ],
+ "shots": [
+  { "t": 0.9, "name": "crossing" },
+  { "t": 3.0, "name": "flashing" },
+  { "t": 13.5, "name": "banked" },
+  { "t": 17.0, "name": "surge" },
+  { "t": 25.0, "name": "lanes" }
+ ]
+}

@@ -16,19 +16,19 @@ pub mod doors;
 mod earth;
 mod keep;
 mod mixer;
+mod passage;
 pub mod rooms;
+pub mod tally;
 mod veil;
 mod words;
 
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use toy_kit::info::{Demo, Rules};
 use toy_kit::paint::Painter;
 use toy_kit::sound::{pentatonic, Bells, Note};
 use toy_kit::{Assets, Camera, Ctx, Globe, Label, MemoryAssets, Phase, PointerEvent, Synth, Toy};
 
 use doors::Life;
-use mixer::Mixer;
 use rooms::{Room, Shared};
 use veil::Veil;
 
@@ -75,6 +75,38 @@ struct Up {
     gone: Option<f64>,
 }
 
+/// How far the card has risen at `t` (0 below the screen .. 1 at rest); under Reduce Motion it is up
+/// or away at once, never sliding.
+fn rise(card: Option<Up>, t: f64, reduce_motion: bool) -> f64 {
+    let r = match card {
+        Some(Up { gone: Some(_), .. }) if reduce_motion => 0.0,
+        Some(Up { gone: Some(t1), .. }) => 1.0 - (t - t1) / card::RISE,
+        Some(Up { t0, .. }) if !reduce_motion => (t - t0) / card::RISE,
+        Some(_) => 1.0,
+        None => 0.0,
+    };
+    r.clamp(0.0, 1.0)
+}
+
+#[test]
+fn under_reduce_motion_the_card_never_slides() {
+    let (up, away) = (
+        Up {
+            t0: 1.0,
+            gone: None,
+        },
+        Up {
+            t0: 1.0,
+            gone: Some(2.0),
+        },
+    );
+    let mid = |t0: f64| t0 + card::RISE / 2.0;
+    assert!((0.1..0.9).contains(&rise(Some(up), mid(1.0), false)));
+    assert!((0.1..0.9).contains(&rise(Some(away), mid(2.0), false)));
+    assert_eq!(rise(Some(up), 1.0, true), 1.0);
+    assert_eq!(rise(Some(away), 2.0, true), 0.0);
+}
+
 /// The camera on its way somewhere (a light brought above its card, a gathering come down toward).
 #[derive(Clone, Copy)]
 struct Flight {
@@ -90,8 +122,8 @@ pub struct Terra {
     assets: Arc<dyn Assets>,
     life: Life,
     bells: Bells,
-    room_sound: Arc<Mutex<Option<Box<dyn Synth>>>>,
-    room_level: Arc<AtomicU32>,
+    /// The open toy's sound and its level, handed to the audio thread (`mixer::Sound`).
+    room_sound: mixer::Sound,
     room: Option<Box<dyn Room>>,
     /// The held toy's readiness (`rooms::Warming`): when it came ready, if after its card rose, and a touch
     /// that asked to go in before.
@@ -125,6 +157,10 @@ pub struct Terra {
     auto: Option<(usize, f64, u8)>,
     /// The idle turn's pace now, degrees a second (eased toward what the lights in view ask).
     drift: f64,
+    /// A toy this phone's GPU could not make, and when (`atlas::refusal`: said for a moment).
+    refused: Option<(&'static str, f64)>,
+    /// The reader's reactions and times in each toy.
+    tally: tally::Tallies,
 }
 
 fn ease(u: f64) -> f64 {
@@ -179,13 +215,7 @@ impl Terra {
             State::Inside => 1.0,
             State::Closing { t0 } => 1.0 - ((self.t - t0) / self.grow_time()).clamp(0.0, 1.0),
         };
-        let rise = match self.card {
-            Some(Up { gone: Some(t1), .. }) => 1.0 - (self.t - t1) / card::RISE,
-            Some(Up { t0, .. }) if !self.reduce_motion => (self.t - t0) / card::RISE,
-            Some(_) => 1.0,
-            None => 0.0,
-        };
-        (g, rise.clamp(0.0, 1.0))
+        (g, rise(self.card, self.t, self.reduce_motion))
     }
 
     fn grow_time(&self) -> f64 {
@@ -326,9 +356,9 @@ impl Toy for Terra {
             assets,
             life,
             bells: Bells::new(),
-            room_sound: Arc::new(Mutex::new(None)),
-            room_level: Arc::new(AtomicU32::new(0f32.to_bits())),
+            room_sound: mixer::Sound::default(),
             room: None,
+            refused: None,
             warming: Default::default(),
             door: 0,
             seen: Default::default(),
@@ -351,6 +381,7 @@ impl Toy for Terra {
                 .and_then(|id| rooms::life_index(&id))
                 .map(|i| (i, f64::NAN, 0)),
             drift: 1.6,
+            tally: Default::default(),
         })
     }
 
@@ -409,7 +440,13 @@ impl Toy for Terra {
                     self.settle_inside(ctx);
                 }
             }
-            State::Inside => {}
+            State::Inside => {
+                let (id, clock) = (self.life.doors[self.door].id, toy_kit::wall_clock());
+                if self.tally.open_now().is_none() {
+                    self.tally.resume(id, clock);
+                }
+                self.tally.step(clock);
+            }
             State::Closing { t0 } => {
                 if t - t0 >= self.grow_time() {
                     self.state = State::Atlas;
@@ -423,8 +460,8 @@ impl Toy for Terra {
         } else {
             0.0
         };
-        self.room_level
-            .store((level as f32).to_bits(), Ordering::Relaxed);
+        self.room_sound.level(level as f32);
+        self.room_sound.tidy();
         if let Some(r) = self.room.as_mut() {
             for h in r.take_haptics() {
                 ctx.feel(h);
@@ -465,13 +502,7 @@ impl Toy for Terra {
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
-        Some(Box::new(Mixer {
-            bells: self.bells.synth(),
-            room: self.room_sound.clone(),
-            want: self.room_level.clone(),
-            level: 0.0,
-            buf: Vec::new(),
-        }))
+        Some(Box::new(self.room_sound.mixer(self.bells.synth())))
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -641,6 +672,30 @@ impl Toy for Terra {
         }
     }
 
+    fn reaction(&self) -> Option<toy_kit::Reaction> {
+        matches!(self.state, State::Inside)
+            .then(|| self.tally.reaction(self.life.doors[self.door].id))
+    }
+
+    fn react(&mut self, r: toy_kit::Reaction) {
+        if matches!(self.state, State::Inside) {
+            self.tally.react(self.life.doors[self.door].id, r);
+        }
+    }
+
+    fn take_visits(&mut self) -> Vec<toy_kit::chrome::Visit> {
+        let v = self.tally.take();
+        // (a passage the Simulator's check plays is no reader's: nothing of it is sent)
+        if std::env::var_os("TERRA_PASSAGE").is_some() {
+            return Vec::new();
+        }
+        v
+    }
+
+    fn paused(&mut self) {
+        self.tally.end();
+    }
+
     fn senses(&self) -> toy_kit::Senses {
         // the held toy's, while its card is up (live) or it is open; on the bare Earth none (a shake there is
         // nobody's)
@@ -657,6 +712,10 @@ impl Toy for Terra {
         self.inside()
             .then(|| self.room.as_ref().and_then(|r| r.style()))
             .flatten()
+    }
+
+    fn notice(&self) -> Option<String> {
+        self.refusal()
     }
 
     fn title(&self) -> Option<String> {
@@ -699,48 +758,6 @@ impl Terra {
     fn globe_points(&self) -> [f64; 2] {
         let d = self.globe.view();
         [d.width as f64 / d.ppp, d.height as f64 / d.ppp]
-    }
-
-    /// The Simulator's passage (`auto`): the toy's card four seconds in, in two seconds later, out at 45.
-    fn auto_step(&mut self, ctx: &mut Ctx, t: f64) {
-        let Some((i, t0, step)) = self.auto else {
-            return;
-        };
-        let t0 = if t0.is_nan() { t } else { t0 };
-        self.auto = Some((i, t0, step));
-        let atlas = matches!(self.state, State::Atlas);
-        // (`TERRA_PASSAGE`: steps 0 to 2, the card at 4 s, in at 6 s, out at 45 s; a web link's: 10 and 11,
-        // the card at 1 s and in at 1.6 s, staying; a reader who went elsewhere first is not taken anywhere)
-        let next = match step {
-            0 if t - t0 > 4.0 && atlas => {
-                self.raise_card(ctx, i, t);
-                1
-            }
-            1 if t - t0 > 6.0 && atlas => {
-                self.open_card(t);
-                2
-            }
-            2 if t - t0 > 45.0 && matches!(self.state, State::Inside) => {
-                self.leave(ctx, t);
-                3
-            }
-            10 if t - t0 > 1.0 => {
-                if atlas && self.card.is_none() {
-                    self.raise_card(ctx, i, t);
-                    11
-                } else {
-                    3
-                }
-            }
-            11 if t - t0 > 1.6 => {
-                if atlas && self.door == i {
-                    self.open_card(t);
-                }
-                3
-            }
-            _ => step,
-        };
-        self.auto = Some((i, t0, next));
     }
 }
 

@@ -13,6 +13,7 @@
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
 use toy_kit::sound::pentatonic;
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// What the picture asks the band to play.
@@ -136,8 +137,9 @@ impl Biquad {
     }
     fn run(&mut self, x: f32) -> f32 {
         let y = self.b[0] * x + self.z[0];
-        self.z[0] = self.b[1] * x - self.a[0] * y + self.z[1];
-        self.z[1] = self.b[2] * x - self.a[1] * y;
+        // (fed silence, it comes to rest at zero, never in slow subnormal numbers)
+        self.z[0] = rest(self.b[1] * x - self.a[0] * y + self.z[1]);
+        self.z[1] = rest(self.b[2] * x - self.a[1] * y);
         y
     }
 }
@@ -395,11 +397,11 @@ impl Band {
         for i in 0..2 {
             let o = k * (self.hp[i] + y - self.hp_x[i]);
             self.hp_x[i] = y;
-            self.hp[i] = o;
+            self.hp[i] = rest(o);
             y = o;
         }
         let y = self.lp.run(y);
-        self.lp2 += (y - self.lp2) * 0.6;
+        self.lp2 = rest(self.lp2 + (y - self.lp2) * 0.6);
         let noise = self.rand();
         self.hiss_lp += (noise - self.hiss_lp) * 0.3;
         let frame = 1.0 + 0.25 * (TAU * 24.0 * self.t).sin();
@@ -407,7 +409,7 @@ impl Band {
         if self.rand() > 1.0 - 5.0 / self.rate {
             self.crackle = 0.05 * self.rand();
         }
-        self.crackle *= 0.93;
+        self.crackle = rest(self.crackle * 0.93);
         let hum = 0.0018 * (TAU * 96.0 * self.t).sin();
         self.lp2 + hiss + self.crackle + hum
     }

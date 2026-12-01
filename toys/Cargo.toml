@@ -1,7 +1,7 @@
 # The toys: each its own app (toys/README.md). toy-kit is what they share; each toy is one crate.
 [workspace]
 resolver = "2"
-members = ["crates/toy-kit", "whales", "murmuration", "fireflies", "bell", "swell", "carol", "terra", "jam", "meander", "frost", "taste", "walk", "screw", "throats", "bats", "huddle", "wave", "elkmont", "pando", "nazare", "catatumbo", "bubblers", "barchans", "bore", "moonroad", "biobay", "hoh", "terra-web", "terra-android", "shimmering", "redcrabs", "fairy", "marsh", "delta", "quake", "victoria", "grunion", "hatchlings", "moonbow"]
+members = ["crates/toy-kit", "whales", "murmuration", "fireflies", "bell", "swell", "carol", "terra", "jam", "meander", "frost", "taste", "walk", "screw", "throats", "bats", "huddle", "wave", "elkmont", "pando", "catatumbo", "bubblers", "barchans", "bore", "moonroad", "biobay", "hoh", "terra-web", "terra-android", "shimmering", "redcrabs", "fairy", "marsh", "delta", "quake", "victoria", "grunion", "hatchlings", "moonbow", "flytrap", "strokkur", "lanterns", "acquaalta", "scramble", "monarchs", "sardines", "aurora", "maelstrom", "mayflies", "rollcloud", "waterbears", "glowworms", "pillars", "skyglow", "singingice", "brocken", "uyuni", "calving", "ararat", "minarets", "lokbatan", "batumi", "pahoehoe", "jellylake", "naneghat", "leafcutters"]
 
 [workspace.package]
 version = "0.1.0"
@@ -18,8 +18,11 @@ toy-kit = { path = "crates/toy-kit" }
 wgpu = { version = "30", default-features = false, features = ["wgsl"] }
 bytemuck = { version = "1", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+png = "0.18"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# float_roundtrip: a number a toy saves comes back exactly the number it was (the default parser can miss by
+# the last digit, so a save given back drifted each time the app went away: steam press 3, the monkey)
+serde_json = { version = "1", features = ["float_roundtrip"] }
 log = "0.4"
 anyhow = "1"
 

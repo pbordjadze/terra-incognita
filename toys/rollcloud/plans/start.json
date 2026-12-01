@@ -1,0 +1,24 @@
+{
+ "_": "Left alone: dawn over the Gulf flats at Burketown, the Morning Glory's leading roll beside the glider, the train behind it; the pilot holds the glider on the rising air at the front.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 16,
+ "fps": 30,
+ "events": [],
+ "shots": [
+  0.1,
+  1.0,
+  4.0,
+  8.0,
+  15.0
+ ],
+ "audio": true,
+ "film": {
+  "from": 0.0,
+  "to": 16.0,
+  "every": 0.0667
+ }
+}

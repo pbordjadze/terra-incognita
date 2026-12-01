@@ -1,0 +1,4 @@
+{ "_": "Taps: on the crust just behind the front a crack opens and a toe breaks out of it at once, with a conga; then on the cold ground away from the flow (a dry knock, and the nearest lava breaks out toward the finger if it is near); then on the sea (a splash).", "size": [1179, 2556], "ppp": 3, "seconds": 9, "fps": 24,
+  "events": [ { "t": 1.0, "tap": "crust" }, { "t": 2.6, "tap": "front" }, { "t": 4.2, "tap": [60, 380] }, { "t": 6.0, "tap": "sea" } ],
+  "shots": [ { "t": 0.95, "name": "before" }, { "t": 1.4, "name": "cracked" }, { "t": 2.4, "name": "broke-out" }, { "t": 4.6, "name": "dry" }, { "t": 6.3, "name": "splash" } ],
+  "film": { "from": 0.5, "to": 8.0, "every": 0.0416667, "fingers": true }, "audio": true }

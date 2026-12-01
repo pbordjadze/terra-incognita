@@ -1,6 +1,6 @@
 {
- "_": "Every globe toy's light entered in turn and left again (Fireflies; Nazaré's is nazare.json), the Earth turned by hand to it: each toy opens inside Terra and closes, one at a time, its memory freed (the peak: watch VmHWM while it plays).",
- "seconds": 43.5,
+ "_": "Every globe toy's light entered in turn and left again (Fireflies), the Earth turned by hand to it: each toy opens inside Terra and closes, one at a time, its memory freed (the peak: watch VmHWM while it plays).",
+ "seconds": 46.7,
  "fps": 10,
  "events": [
   {
@@ -37,20 +37,28 @@
   },
   {
    "t": 35.6,
+   "tap": "fireflies"
+  },
+  {
+   "t": 37.2,
+   "tap": "fireflies"
+  },
+  {
+   "t": 38.8,
    "tap": "card"
   },
   {
-   "t": 40.0,
+   "t": 43.2,
    "tap": "earth"
   }
  ],
  "shots": [
   {
-   "t": 35.2,
+   "t": 38.4,
    "name": "card"
   },
   {
-   "t": 38.5,
+   "t": 41.7,
    "name": "fireflies"
   }
  ]

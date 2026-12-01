@@ -13,7 +13,7 @@ adrift/crates/adrift-core/src/studio.rs 2082
 adrift/crates/adrift-core/src/touch/camera.rs 1216
 adrift/crates/adrift-core/src/touch/gestures.rs 2273
 toys/carol/src/lib.rs 1345
-toys/crates/toy-kit/src/check.rs 1359  # the check marks itself headless, so a toy's warming runs whole there (Toy::warm)
+toys/crates/toy-kit/src/check.rs 1358  # the check marks itself headless, so a toy's warming runs whole there (Toy::warm)
 toys/crates/toy-kit/src/globe/mod.rs 1103
 toys/frost/src/lib.rs 1152  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/jam/src/lib.rs 1129

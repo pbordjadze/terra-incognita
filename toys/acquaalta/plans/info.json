@@ -1,0 +1,3 @@
+{ "_": "The demo (toy-kit info.rs): tapped, its ghost finger holds on the sky and the sirocco blows; a tap closes it.", "size": [1170, 2532], "ppp": 3, "seconds": 8, "fps": 20,
+  "events": [ { "t": 1.5, "show": "demo" }, { "t": 7.0, "tap": [195, 60], "inert": true } ],
+  "shots": [ { "t": 1.4, "name": "mark" }, { "t": 2.6, "name": "ghost" }, { "t": 4.5, "name": "answer" }, { "t": 7.5, "name": "closed" } ] }

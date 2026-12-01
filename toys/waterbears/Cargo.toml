@@ -1,0 +1,26 @@
+[package]
+name = "waterbears"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Water Bears (a working title): tardigrades in the water film on pavement moss in Sapporo, drawn in ink as Len Lye drew Tusalava (London, 1929)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "waterbears-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

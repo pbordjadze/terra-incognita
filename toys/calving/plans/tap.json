@@ -1,0 +1,4 @@
+{ "_": "A finger brings the front down: its first crevasse is most of the way through, so a tap there takes the slab off at once, full height, and it rolls; then taps on the outermost serac bring it down, and a tap on the new front runs its crack deeper.", "size": [1179, 2556], "ppp": 3, "seconds": 15, "fps": 30, "strict_taps": true,
+  "events": [ { "t": 1.0, "tap": "front" }, { "t": 9.0, "tap": "serac" }, { "t": 10.0, "tap": "serac" }, { "t": 12.5, "tap": "front" } ],
+  "shots": [ { "t": 0.9, "name": "before" }, { "t": 2.0, "name": "slab-off" }, { "t": 4.0, "name": "rolling" }, { "t": 8.5, "name": "rolled" }, { "t": 11.0, "name": "serac" }, { "t": 13.5, "name": "crack" } ],
+  "film": { "from": 0, "to": 15, "every": 0.1, "fingers": true }, "audio": true }

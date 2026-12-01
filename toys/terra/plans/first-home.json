@@ -1,6 +1,6 @@
 {
  "_": "One tap home with the sheet up (painting-company row 246): inside Fireflies (light, then card) the one mark's sheet is opened, then the Earth mark is tapped once; it closes the sheet and goes back to the card. Strict, so a tap that only closes the sheet fails CI.",
- "seconds": 13,
+ "seconds": 16.2,
  "fps": 20,
  "strict_taps": true,
  "events": [
@@ -10,28 +10,36 @@
   },
   {
    "t": 2.1,
+   "tap": "fireflies"
+  },
+  {
+   "t": 3.7,
+   "tap": "fireflies"
+  },
+  {
+   "t": 5.3,
    "tap": "card"
   },
   {
-   "t": 6.0,
+   "t": 9.2,
    "tap": "rules"
   },
   {
-   "t": 8.0,
+   "t": 11.2,
    "tap": "earth"
   }
  ],
  "shots": [
   {
-   "t": 1.7,
+   "t": 4.9,
    "name": "card"
   },
   {
-   "t": 7.8,
+   "t": 11.0,
    "name": "rules"
   },
   {
-   "t": 12.5,
+   "t": 15.7,
    "name": "home"
   }
  ]

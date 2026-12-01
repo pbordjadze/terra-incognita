@@ -1,0 +1,35 @@
+{
+ "_": "Taps: one on the left banks the glider left for a moment, one on the right banks it right; each knocks the panel and the vario chirps.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 8,
+ "fps": 30,
+ "events": [
+  {
+   "t": 1.0,
+   "tap": "left"
+  },
+  {
+   "t": 4.0,
+   "tap": "right"
+  }
+ ],
+ "shots": [
+  {
+   "t": 0.9,
+   "name": "before"
+  },
+  {
+   "t": 2.0,
+   "name": "left"
+  },
+  {
+   "t": 5.0,
+   "name": "right"
+  }
+ ],
+ "audio": true
+}

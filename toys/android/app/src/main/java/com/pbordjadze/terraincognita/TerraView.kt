@@ -42,6 +42,9 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
     private val rotation = FloatArray(9)
     private val remapped = FloatArray(9)
     private val orientation = FloatArray(3)
+    /** Told whether Terra started (false: it could not on this phone, the log says why), so the frame says so
+     * instead of black, and takes the words away when a later try (a new surface) starts it. */
+    var onStarted: ((Boolean) -> Unit)? = null
     /** A toy to open once Terra has started (an intent's `toy` extra). */
     var openAtStart: String? = null
     /** Whether TalkBack runs (only then does the chrome carry the toy's buttons); told again once started. */
@@ -111,6 +114,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         val store = File(context.filesDir, "toy.json").path
         val log = File(context.filesDir, "toy-log.txt").path
         handle = TerraNative.start(surface, width, height, density, data.path, store, log)
+        onStarted?.invoke(handle != 0L)
         if (handle == 0L) return
         // the mark and the way back are this frame's own controls: the kit draws neither
         TerraNative.send(handle, Say.frame())
@@ -161,6 +165,8 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
     fun away(away: Boolean) {
         if (handle == 0L) return
         TerraNative.away(handle, away)
+        // (the time in a toy ends as the app goes: its visit goes out now, not at a next frame that may never come)
+        if (away) TerraNative.events(handle)?.let(::events)
         if (away) sensors?.unregisterListener(this) else chrome?.senses?.let { sensing = null; sense(it) }
     }
 
@@ -201,6 +207,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
                 "haptic" -> Haptics.play(this, e.optString("haptic", "tick"))
                 // (Terra holds no toy that asks for a file: Screw's song is the iPhone's alone for now)
                 "file" -> android.util.Log.i("terra", "a file was asked for; not on Android yet")
+                "visit" -> e.optJSONObject("visit")?.let { Visits.send(context, it) }
             }
         }
     }

@@ -47,7 +47,7 @@ pub struct Glide {
 
 impl Glide {
     pub fn to(&mut self, target: f32, rate: f32) -> f32 {
-        self.v += (target - self.v) * rate;
+        self.v = settled(self.v + (target - self.v) * rate);
         // arrived: no lingering in subnormal numbers, which are slow on x86
         if (target - self.v).abs() < 1e-9 {
             self.v = target;
@@ -87,10 +87,22 @@ pub struct Pink([f32; 3]);
 
 impl Pink {
     pub fn tick(&mut self, white: f32) -> f32 {
-        self.0[0] = 0.997 * self.0[0] + 0.03 * white;
-        self.0[1] = 0.96 * self.0[1] + 0.12 * white;
-        self.0[2] = 0.6 * self.0[2] + 0.4 * white;
+        self.0[0] = rest(0.997 * self.0[0] + 0.03 * white);
+        self.0[1] = rest(0.96 * self.0[1] + 0.12 * white);
+        self.0[2] = rest(0.6 * self.0[2] + 0.4 * white);
+        self.0 = self.0.map(settled);
         self.0[0] + self.0[1] + self.0[2] * 0.5
+    }
+}
+
+/// `x`, or exactly zero once it is too small to hear (-400 dB): a recursion fed silence comes to rest there
+/// instead of in subnormal numbers, which f32 can sit in for good and x86 computes many times slower.
+#[inline]
+pub fn rest(x: f32) -> f32 {
+    if x.abs() < 1e-20 {
+        0.0
+    } else {
+        x
     }
 }
 
@@ -101,7 +113,7 @@ pub struct OnePole(pub f32);
 impl OnePole {
     pub fn low(&mut self, x: f32, hz: f32, sr: f32) -> f32 {
         let k = 1.0 - (-TAU * hz / sr).exp();
-        self.0 += (x - self.0) * k;
+        self.0 = settled(rest(self.0 + (x - self.0) * k));
         self.0
     }
 }
@@ -129,8 +141,7 @@ impl Svf {
         let low = self.low + f * self.band;
         let high = x - low - q * self.band;
         let band = f * high + self.band;
-        self.low = low;
-        self.band = band;
+        (self.low, self.band) = (settled(rest(low)), settled(rest(band)));
         SvfOut { low, band, high }
     }
 }
@@ -158,9 +169,9 @@ pub struct Op {
 
 impl Op {
     pub fn tick(&mut self, hz: f32, pm: f32, fb: f32, sr: f32) -> f32 {
-        self.phase = (self.phase + hz / sr).fract();
+        self.phase = settled((self.phase + hz / sr).fract());
         let y = sine(self.phase + (pm + fb * 0.5 * (self.y[0] + self.y[1])) / TAU);
-        self.y = [y, self.y[0]];
+        self.y = [settled(y), self.y[0]];
         y
     }
     pub fn reset(&mut self) {
@@ -221,6 +232,18 @@ pub fn pan(p: f32) -> (f32, f32) {
     (a.cos(), a.sin())
 }
 
+/// A filter's or oscillator's state after a step: itself, or 0 if it stopped being a number. One NaN or
+/// infinity handed in (a cutoff worked out from a simulation that divided by zero) would otherwise stay in
+/// the state for good, and the toy's sound with it, until the app was closed; this way it is one bad sample.
+#[inline]
+pub fn settled(x: f32) -> f32 {
+    if x.is_finite() {
+        x
+    } else {
+        0.0
+    }
+}
+
 /// A soft limit that never clips (x / (1 + |x|)).
 pub fn soft(x: f32) -> f32 {
     x / (1.0 + x.abs())
@@ -249,6 +272,55 @@ pub fn semis(hz: f32, semis: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fed silence, no recursion ever holds a subnormal number (in f32, `y += (0 - y) * k` stops moving once
+    /// `y * k` rounds to nothing, and stays there for good): a toy left quiet would pay for subnormal
+    /// arithmetic every sample, many times the cost on x86 (the web on a PC, which can't flush them in
+    /// hardware). Each comes to rest at exactly zero (`rest`).
+    #[test]
+    fn fed_silence_no_recursion_holds_a_subnormal() {
+        let sr = 48_000.0;
+        let quiet = 48_000 * 20;
+        let ok = |what: &str, v: &[f32]| {
+            assert!(!v.iter().any(|x| x.is_subnormal()), "{what} holds {v:?}");
+        };
+        for hz in [5.0, 40.0, 400.0, 4000.0] {
+            let mut lp = OnePole::default();
+            lp.low(1.0, hz, sr);
+            for _ in 0..quiet {
+                lp.low(0.0, hz, sr);
+                ok("a one-pole", &[lp.0]);
+            }
+            assert_eq!(lp.0, 0.0, "a one-pole at {hz} Hz comes to rest");
+            for q in [0.05, 0.5, 1.9] {
+                let mut f = Svf::default();
+                f.tick(1.0, hz, q, sr);
+                for _ in 0..quiet {
+                    f.tick(0.0, hz, q, sr);
+                    ok("a state-variable filter", &[f.low, f.band]);
+                }
+            }
+        }
+        let mut p = Pink::default();
+        p.tick(1.0);
+        for _ in 0..quiet {
+            p.tick(0.0);
+            ok("pink noise's filters", &p.0);
+        }
+        let mut t = optical::Track::new(3000.0, 0.0);
+        t.tick(1.0, sr);
+        for _ in 0..quiet {
+            let y = t.tick(0.0, sr);
+            ok("an optical track", &[y]);
+        }
+        let mut pd = optical::Pendulum::new(220.0, 0.5);
+        pd.push(1.0);
+        for _ in 0..quiet {
+            pd.tick(sr);
+            ok("a pendulum", &[pd.swing()]);
+        }
+        assert_eq!(pd.swing(), 0.0, "a pendulum comes to rest");
+    }
 
     #[test]
     fn noise_is_repeatable_and_centred() {

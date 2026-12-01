@@ -22,6 +22,8 @@ pub struct Gpu {
     /// Android surface often offers only `Inherit`).
     pub alpha_mode: wgpu::CompositeAlphaMode,
     pub adapter_info: wgpu::AdapterInfo,
+    /// Offscreen (the headless check): a validation error is fatal, even one [`Gpu::checked`] catches.
+    pub strict: bool,
 }
 
 impl Gpu {
@@ -43,16 +45,7 @@ impl Gpu {
         log::info!("adapter: {adapter_info:?}");
         let required_features = wgpu::Features::empty();
         let required_limits = required_limits(&adapter, &adapter_info, required_features)?;
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("toy"),
-                required_features,
-                required_limits,
-                memory_hints: wgpu::MemoryHints::Performance,
-                trace: wgpu::Trace::Off,
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-            })
-            .await?;
+        let (device, queue) = device(&adapter, required_limits, surface.is_some()).await?;
         if surface.is_some() {
             // the device: wgpu's default answer to an error it cannot return is a panic, which on the
             // phone is a crash; a toy is better drawn wrong than gone, so the error is logged instead
@@ -114,7 +107,32 @@ impl Gpu {
             format,
             alpha_mode,
             adapter_info,
+            strict: surface.is_none(),
         })
+    }
+
+    /// Runs `f` (a toy being made), and gives back what it made with the first validation error it raised
+    /// on the device, if any: a pipeline or binding this GPU can't make (compute or storage on OpenGL ES),
+    /// so the caller can refuse the toy instead of showing it black. In the headless check such an error
+    /// stays fatal. On the web the error can't be waited for, so none is reported there.
+    pub fn checked<R>(&self, f: impl FnOnce() -> R) -> (R, Option<String>) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let made = f();
+            let error = crate::block_on(scope.pop()).map(|e| e.to_string());
+            if let (true, Some(e)) = (self.strict, &error) {
+                crate::log(&format!("gpu: {e}"));
+                panic!(
+                    "a GPU validation error (logged, not fatal, on the device; fatal in the check)"
+                );
+            }
+            (made, error)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            (f(), None)
+        }
     }
 
     /// A texture, its bytes counted toward the toy's budget (`budget`).
@@ -296,6 +314,47 @@ impl Offscreen {
             }
         }
         out
+    }
+}
+
+/// The device, with the limits the kit asks for (`required_limits`); on screen, where the GPU is below them
+/// somewhere (an older phone's Vulkan driver), the device it does offer rather than none. The Earth asks
+/// little; a toy that needs more than this GPU has is refused when it opens (Gpu::checked), not the app.
+async fn device(
+    adapter: &wgpu::Adapter,
+    required_limits: wgpu::Limits,
+    on_screen: bool,
+) -> anyhow::Result<(wgpu::Device, wgpu::Queue)> {
+    let required_features = wgpu::Features::empty();
+    let descriptor = |required_limits| wgpu::DeviceDescriptor {
+        label: Some("toy"),
+        required_features,
+        required_limits,
+        memory_hints: wgpu::MemoryHints::Performance,
+        trace: wgpu::Trace::Off,
+        experimental_features: wgpu::ExperimentalFeatures::disabled(),
+    };
+    match adapter
+        .request_device(&descriptor(required_limits.clone()))
+        .await
+    {
+        Ok(d) => Ok(d),
+        Err(e) if on_screen && !crate::budget::iphone() => {
+            let mut short = Vec::new();
+            required_limits.check_limits_with_fail_fn(
+                &adapter.limits(),
+                false,
+                |name, want, have| short.push(format!("{name} {want} > {have}")),
+            );
+            crate::log(&format!(
+                "gpu: the device refused WebGPU's defaults ({e}; {}), so the GPU's own limits",
+                short.join(", ")
+            ));
+            Ok(adapter
+                .request_device(&descriptor(adapter.limits()))
+                .await?)
+        }
+        Err(e) => Err(e.into()),
     }
 }
 

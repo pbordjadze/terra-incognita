@@ -44,6 +44,37 @@ pub struct Chrome {
     pub music: bool,
     /// The senses the toy reads now (`Toy::senses`): the frame keeps the rest off, for the battery.
     pub senses: Senses,
+    /// The reader's reaction to what is open, while one can be given (`Toy::reaction`): a small control of the
+    /// frame's own, by the mark, and `In::React` when it changes. None: no such control now.
+    pub reaction: Option<Reaction>,
+}
+
+/// The reader's own word on a toy, for deciding which toys stay (Nov 30 2026: little reaction buttons in
+/// the app, the signal for pruning): loved or meh (or neither), and whether it felt laggy, which is apart
+/// (a loved toy that lags is mended, not cut).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reaction {
+    pub feel: Option<Feel>,
+    pub laggy: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Feel {
+    Love,
+    Meh,
+}
+
+/// One time in a toy, ended (left, or the app put away): which toy, how long (seconds the app was in front),
+/// whether it was opened on an earlier day too, and the reaction as it was left. No one is named in it, not
+/// even a device: a frame may send it on to where the toys are weighed, or drop it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Visit {
+    pub toy: String,
+    pub seconds: u32,
+    pub returning: bool,
+    #[serde(flatten)]
+    pub reaction: Reaction,
 }
 
 /// What is on screen, in words (`Toy::about`).
@@ -196,6 +227,8 @@ pub enum Out {
     Haptic { haptic: Haptic },
     /// Show the platform's file picker for a sound file (`Toy::wants_file`).
     File,
+    /// A time in a toy ended (`Toy::take_visits`).
+    Visit { visit: Visit },
 }
 
 /// The wings a museum has labels in, in `Kind::ALL`'s order.
@@ -238,6 +271,26 @@ pub enum In {
     /// A screen reader is running (or stopped): only then does the chrome carry `buttons`, which move every
     /// frame as Terra's lights do.
     Reader { on: bool },
+    /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
+    React(Reaction),
+}
+
+impl In {
+    /// The frame's time this carries, if any (the frame core rebases it: `frame::Origin`).
+    pub fn time(&mut self) -> Option<&mut f64> {
+        match self {
+            In::Mark { t } | In::Demo { t } | In::Press { t, .. } | In::Back { t } => Some(t),
+            In::Frame { .. }
+            | In::Rules
+            | In::Origins
+            | In::Close
+            | In::Switch { .. }
+            | In::Reader { .. }
+            | In::Text { .. }
+            | In::Wing { .. }
+            | In::React(_) => None,
+        }
+    }
 }
 
 // the chrome's side of the host
@@ -301,14 +354,20 @@ impl<T: Toy> Host<T> {
                 ..page(Page::Origins, r)
             })
         };
-        let label = self.toy.label(&self.ctx);
+        // (a number that isn't one is `null` in JSON, which fails the iPhone's whole chrome and throws on
+        // Android: a label with one is left out, and the monkey fails the toy that made it)
+        let label = self
+            .toy
+            .label(&self.ctx)
+            .filter(|l| l.at.iter().all(|x| x.is_finite()) && l.alpha.is_finite());
         // the demo's line gives way to words the toy has put up (Terra's demo raises a card: its name and place
         // stand where the line would, and the line has done its work)
         let caption = self
             .info
             .line()
             .filter(|_| label.as_ref().is_none_or(|l| l.alpha < 0.05))
-            .map(str::to_string);
+            .map(str::to_string)
+            .or_else(|| self.toy.notice());
         Chrome {
             about: self.toy.about(&self.ctx),
             mark: Mark {
@@ -317,26 +376,36 @@ impl<T: Toy> Host<T> {
                 glint: self.info.glinting(),
                 at: (!self.ctx.native_chrome)
                     .then(|| self.info_spot())
-                    .flatten(),
+                    .flatten()
+                    .filter(|p| p.iter().all(|x| x.is_finite())),
             },
             sheet,
             caption,
             label,
             title: self.toy.title(),
-            buttons: if self.reader {
-                self.toy
-                    .buttons(&self.ctx)
-                    .into_iter()
-                    .map(|(label, at)| Button { label, at })
-                    .collect()
-            } else {
-                Vec::new()
-            },
+            buttons: self.reader_buttons(),
             back: self.toy.back(&self.ctx),
             back_shown: self.toy.back_shown(&self.ctx),
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
+            reaction: self.toy.reaction(),
         }
+    }
+
+    /// The toy's buttons for a screen reader, while one runs.
+    fn reader_buttons(&self) -> Vec<Button> {
+        if !self.reader {
+            return Vec::new();
+        }
+        self.toy
+            .buttons(&self.ctx)
+            .into_iter()
+            // (kept, so the indices `In::Press` sends stay the toy's, at the corner if not a number)
+            .map(|(label, at)| Button {
+                label,
+                at: at.map(|x| if x.is_finite() { x } else { 0.0 }),
+            })
+            .collect()
     }
 
     /// What the reader did in the frame's controls.
@@ -388,6 +457,7 @@ impl<T: Toy> Host<T> {
             }
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
+            In::React(r) => self.toy.react(r),
         }
     }
 
@@ -415,6 +485,12 @@ impl<T: Toy> Host<T> {
         if self.toy.wants_file() {
             out.push(Out::File);
         }
+        out.extend(
+            self.toy
+                .take_visits()
+                .into_iter()
+                .map(|visit| Out::Visit { visit }),
+        );
         out
     }
 }
@@ -442,6 +518,39 @@ mod tests {
         assert_eq!(
             e(r#"{"wing": {"kind": "place"}}"#),
             In::Wing { kind: Kind::Place }
+        );
+        assert_eq!(
+            e(r#"{"react": {"feel": "love", "laggy": false}}"#),
+            In::React(Reaction {
+                feel: Some(Feel::Love),
+                laggy: false
+            })
+        );
+        assert_eq!(
+            e(r#"{"react": {"feel": null, "laggy": true}}"#),
+            In::React(Reaction {
+                feel: None,
+                laggy: true
+            })
+        );
+    }
+
+    #[test]
+    fn a_visit_reads_flat() {
+        let v = Out::Visit {
+            visit: Visit {
+                toy: "bats".into(),
+                seconds: 42,
+                returning: true,
+                reaction: Reaction {
+                    feel: Some(Feel::Meh),
+                    laggy: true,
+                },
+            },
+        };
+        assert_eq!(
+            serde_json::to_string(&v).unwrap(),
+            r#"{"event":"visit","visit":{"toy":"bats","seconds":42,"returning":true,"feel":"meh","laggy":true}}"#
         );
     }
 

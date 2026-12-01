@@ -1,0 +1,26 @@
+[package]
+name = "aurora"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Lights (a working title): the aurora over Yellowknife played on Thomas Wilfred's Lumia; a swipe up sends a gust of solar wind"
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "aurora-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

@@ -2,7 +2,6 @@
 //! bare touch rings), the card's own touches (a tap opens it, a swipe down puts it away), and the Earth's
 //! slow turn while no one touches it.
 
-use std::sync::atomic::Ordering;
 use toy_kit::{Camera, Ctx, Disc, LonLat, Phase, PointerEvent};
 
 use crate::doors::Hit;
@@ -130,18 +129,30 @@ impl Terra {
         if self.card.is_some_and(|c| c.gone.is_none()) && self.door == i {
             return;
         }
-        let mut room = match (self.life.doors[i].open)(ctx, &self.assets) {
+        // (a toy needing what this GPU lacks, compute or storage on OpenGL ES, is refused here, out loud,
+        // rather than opened black)
+        let gpu = ctx.gpu.clone();
+        let (opened, refused) = gpu.checked(|| (self.life.doors[i].open)(ctx, &self.assets));
+        let gpu_refused = refused.is_some();
+        let opened = match refused {
+            Some(e) => Err(anyhow::anyhow!("this GPU can't make it: {e}")),
+            None => opened,
+        };
+        let mut room = match opened {
             Ok(r) => r,
             Err(e) => {
                 toy_kit::log(&format!(
                     "terra: {} did not open: {e:#}",
                     self.life.doors[i].id
                 ));
+                if gpu_refused {
+                    self.refused = Some((self.life.doors[i].name, t));
+                }
                 return;
             }
         };
         room.settings(ctx.night, ctx.reduce_motion);
-        *self.room_sound.lock().unwrap() = room.synth();
+        self.room_sound.play(room.synth());
         // (another card up gives way at once: one toy is held at a time)
         let risen = self.card.is_some_and(|c| c.gone.is_none());
         self.room = Some(room);
@@ -156,6 +167,12 @@ impl Terra {
             gone: None,
         });
         self.bring_above_card(ctx, i, t);
+    }
+
+    /// A toy that could not open, said for a few seconds where the info's caption goes (`Toy::notice`).
+    pub(crate) fn refusal(&self) -> Option<String> {
+        let (name, t0) = self.refused?;
+        (self.t - t0 < 4.0).then(|| format!("{name} can't run on this phone."))
     }
 
     /// Turns the Earth so light `i` sits in the open part of the screen above the card, at the zoom it is at.
@@ -258,6 +275,7 @@ impl Terra {
             gone: None,
         });
         self.state = State::Closing { t0: t };
+        self.tally.end();
     }
 
     /// Each frame on the Earth: a flight under way, the slow turn, and a card going away.
@@ -275,8 +293,8 @@ impl Terra {
             if t - t1 >= card::RISE {
                 self.card = None;
                 self.room = None;
-                *self.room_sound.lock().unwrap() = None;
-                self.room_level.store(0f32.to_bits(), Ordering::Relaxed);
+                self.room_sound.level(0.0);
+                self.room_sound.play(None);
                 self.veil.target = None;
             }
         }
@@ -419,7 +437,9 @@ mod tests {
                         let c = card::shape(pts, text).card;
                         let (x, y) = (p[0], p[1]);
                         let open = x > o[0] && x < o[2] && y > o[1] && y < o[3];
-                        let clear = (y > o[1] && y < c[1] - 20.0) || (x > o[0] && x < c[0] - 20.0);
+                        // (16 points clear: Waitomo's light, at 38° S, comes to 18 above the card at zoom 1 with
+                        // the largest text, as far up as the whole Earth in view lets it)
+                        let clear = (y > o[1] && y < c[1] - 16.0) || (x > o[0] && x < c[0] - 16.0);
                         assert!(open || clear, "{what}, open {o:?}, card {c:?}");
                     }
                 }
