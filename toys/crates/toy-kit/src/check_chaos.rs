@@ -58,7 +58,9 @@ use std::time::Instant;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Budget {
-    /// `Toy::new`'s own work (what a touch on its light does at once in Terra).
+    /// `Toy::new`'s own work (what a touch on its light does at once in Terra). 80 ms (150 until Dec 1, 2026:
+    /// every toy Terra holds now opens in under 55 ms on CI's runner and here, a pipeline compiled or a
+    /// picture decoded going to a `Later` and its warming).
     pub open_ms: f64,
     /// The longest slice of its warming.
     pub slice_ms: f64,
@@ -83,7 +85,7 @@ pub struct Budget {
 impl Default for Budget {
     fn default() -> Budget {
         Budget {
-            open_ms: 150.0,
+            open_ms: 80.0,
             slice_ms: 25.0,
             frame_ms: 8.0,
             spike_ms: 50.0,
@@ -475,28 +477,54 @@ fn judge(all: &[Measures], b: &Budget) -> Vec<String> {
     .collect()
 }
 
+/// What `chaos` was asked to play.
+struct Asked {
+    seeds: Vec<u64>,
+    seconds: f64,
+    size: [u32; 2],
+    ppp: f64,
+    deep: bool,
+    out: Option<String>,
+}
+
+impl Asked {
+    fn from(args: &[String]) -> Asked {
+        let flag = |k: &str| {
+            args.iter()
+                .position(|a| a == k)
+                .and_then(|i| args.get(i + 1))
+        };
+        Asked {
+            seeds: flag("--seeds")
+                .map(|s| s.split(',').filter_map(|v| v.trim().parse().ok()).collect())
+                .unwrap_or_else(|| vec![1, 2, 3]),
+            seconds: flag("--seconds")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(40.0),
+            size: flag("--size")
+                .and_then(|s| {
+                    let (a, b) = s.split_once('x')?;
+                    Some([a.parse().ok()?, b.parse().ok()?])
+                })
+                .unwrap_or([1179, 2556]),
+            ppp: flag("--ppp").and_then(|s| s.parse().ok()).unwrap_or(3.0),
+            deep: args.iter().any(|a| a == "--deep"),
+            out: flag("--out").cloned(),
+        }
+    }
+}
+
 /// `chaos [--seeds 1,2,3] [--seconds 40] [--out dir] [--size WxH] [--ppp n] [--deep]`: every seed played, judged and
 /// printed; false if any failed.
 pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool> {
-    let flag = |k: &str| {
-        args.iter()
-            .position(|a| a == k)
-            .and_then(|i| args.get(i + 1))
-    };
-    let seeds: Vec<u64> = flag("--seeds")
-        .map(|s| s.split(',').filter_map(|v| v.trim().parse().ok()).collect())
-        .unwrap_or_else(|| vec![1, 2, 3]);
-    let seconds: f64 = flag("--seconds")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(40.0);
-    let size = flag("--size")
-        .and_then(|s| {
-            let (a, b) = s.split_once('x')?;
-            Some([a.parse().ok()?, b.parse().ok()?])
-        })
-        .unwrap_or([1179, 2556]);
-    let ppp = flag("--ppp").and_then(|s| s.parse().ok()).unwrap_or(3.0);
-    let deep = args.iter().any(|a| a == "--deep");
+    let Asked {
+        seeds,
+        seconds,
+        size,
+        ppp,
+        deep,
+        out,
+    } = Asked::from(args);
     let budget = Budget::of(name);
     let gpu = gpu()?;
     // the device's clock: a host warms its toys in slices that fit a frame, as on the phone
@@ -529,7 +557,7 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
     }
     let ok = over.is_empty() && all.iter().all(|m| m.failures.is_empty());
     println!("chaos: {name} {}", if ok { "ok" } else { "FAILED" });
-    if let Some(out) = flag("--out") {
+    if let Some(out) = &out {
         std::fs::create_dir_all(out)?;
         let doc = serde_json::json!({ "toy": name, "ok": ok, "over_budget": over, "budget": budget, "seeds": all });
         std::fs::write(
