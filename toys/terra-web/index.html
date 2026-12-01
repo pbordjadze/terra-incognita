@@ -297,7 +297,7 @@ function startSound() {
     // (a library that stopped, as on a lost GPU's panic, throws on every call: silence, once, not an error
     // twenty times a second)
     if (stopped) { node.disconnect(); return; }
-    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); say('Terra stopped here. ' + (err && err.message ? err.message : err)); return; }
+    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); say('Terra Forma stopped here. ' + (err && err.message ? err.message : err)); return; }
     const l = out.getChannelData(0), r = out.getChannelData(1);
     for (let i = 0; i < n; i++) { l[i] = buf[2 * i]; r[i] = buf[2 * i + 1]; }
   };
