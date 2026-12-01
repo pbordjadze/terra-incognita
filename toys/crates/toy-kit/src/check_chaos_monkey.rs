@@ -358,14 +358,14 @@ impl<T: Toy> Monkey<T> {
 
     /// The frame's controls, as a frame sends them (`chrome::In`, through `Host::send`): the sheet, its switches
     /// (now and then one past the end), the toy's buttons by an index that may have gone since the frame read
-    /// them, back, close, a screen reader on or off.
+    /// them, back, close, a screen reader on or off, the reader's text size.
     pub(super) fn frame_controls(&mut self, dt: f64) {
         use crate::chrome::In;
         let r = &mut self.frame_rng;
         if !r.every(0.12, dt) {
             return;
         }
-        let (t, k, on) = (self.t, r.below(10), r.f() < 0.5);
+        let (t, k, on) = (self.t, r.below(11), r.f() < 0.5);
         let n = self.host.toy.switches().len() + 1;
         let b = self.host.toy.buttons(&self.host.ctx).len() + 2;
         let e = match k {
@@ -378,6 +378,9 @@ impl<T: Toy> Monkey<T> {
             6 => In::Press { i: r.below(b), t },
             7 => In::Back { t },
             8 => In::Reader { on },
+            9 => In::Text {
+                scale: r.f() * 2.0 + 0.5,
+            },
             // (not `In::Frame`: a frame says it once, as it starts; the kit's own tests send it at random)
             _ => In::Wing {
                 kind: crate::museum::Kind::ALL[r.below(crate::museum::Kind::ALL.len())],

@@ -211,7 +211,7 @@ fn setup(r: &mut Rng) -> Setup {
 /// What a frame could send: the `In` messages as JSON, with indices that are stale or past the end, and junk.
 fn message(r: &mut Rng, t: f64) -> String {
     let i = r.below(8);
-    match r.below(12) {
+    match r.below(13) {
         0 => format!(r#"{{"frame": {{"native_chrome": {}}}}}"#, r.chance(0.5)),
         1 => format!(r#"{{"mark": {{"t": {t}}}}}"#),
         2 => r#""rules""#.into(),
@@ -240,6 +240,10 @@ fn message(r: &mut Rng, t: f64) -> String {
                 r#"{"frame": {"native_chrome": true}, "x": 1}"#,
             ];
             junk[r.below(junk.len())].into()
+        }
+        12 => {
+            let scale = [r.range(0.0, 3.0), -1.0, 0.0, 1e300, -1e300][r.below(5)];
+            format!(r#"{{"text": {{"scale": {scale:e}}}}}"#)
         }
         _ => format!(r#"{{"switch": {{"i": {}, "on": false}}}}"#, 1usize << 60),
     }
