@@ -10,6 +10,7 @@
 //! synthesised: struck modes, filtered noise, an additive reed.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// One stroke on the ensemble.
@@ -132,12 +133,20 @@ impl Voice {
 
     /// How long it still sounds.
     fn left(&self) -> f32 {
-        let longest = self.modes[..self.n]
+        self.delay + self.longest() * Self::LIFE - self.t
+    }
+
+    /// The longest decay among its modes and its noise, in seconds.
+    fn longest(&self) -> f32 {
+        self.modes[..self.n]
             .iter()
             .map(|m| m[1])
-            .fold(self.noise[2], f32::max);
-        self.delay + longest * 7.0 - self.t
+            .fold(self.noise[2], f32::max)
     }
+
+    /// A voice sounds for this many of its longest decays, faded out over the last one: by then a
+    /// gong's tail is under the print's hiss, and a ringing nobody hears costs the audio thread nothing.
+    const LIFE: f32 = 4.0;
 
     fn sample(&mut self, dt: f32, white: f32) -> f32 {
         if self.delay > 0.0 {
@@ -145,23 +154,44 @@ impl Voice {
             return 0.0;
         }
         self.t += dt;
-        let g = 1.0 + self.glide * (1.0 - (-self.t / self.glide_tau.max(1e-3)).exp());
+        // (the glide's settling, once settled, held at its end rather than taken into subnormal numbers)
+        let u = self.t / self.glide_tau.max(1e-3);
+        let g = 1.0 + self.glide * if u > 40.0 { 1.0 } else { 1.0 - (-u).exp() };
         let mut out = 0.0;
         for k in 0..self.n {
             let [f, d, a] = self.modes[k];
             self.phase[k] = (self.phase[k] + f * g * dt).fract();
-            out += (self.phase[k] * std::f32::consts::TAU).sin() * a * (-self.t / d).exp();
+            // (a mode rung out is left alone: its envelope would sink into subnormal numbers)
+            let env = (-self.t / d).exp();
+            if env > 1e-6 {
+                out += (self.phase[k] * std::f32::consts::TAU).sin() * a * env;
+            }
         }
         let [fc, q, nd, na] = self.noise;
         if na > 0.0 {
             // a two-pole bandpass over white noise (a state-variable filter)
             let f = 2.0 * (std::f32::consts::PI * fc * dt).sin();
             let hp = white - self.bp[1] - q * self.bp[0];
-            self.bp[0] += f * hp;
-            self.bp[1] += f * self.bp[0];
-            out += self.bp[0] * na * (-self.t / nd).exp();
+            self.bp[0] = rest(self.bp[0] + f * hp);
+            self.bp[1] = rest(self.bp[1] + f * self.bp[0]);
+            let env = (-self.t / nd).exp();
+            if env > 1e-6 {
+                out += self.bp[0] * na * env;
+            }
         }
-        out * self.gain
+        let d = self.longest();
+        let fade = ((Self::LIFE * d - self.t) / d.max(1e-4)).clamp(0.0, 1.0);
+        out * self.gain * fade
+    }
+}
+
+/// A formant's bell curve at `f`, zero far from its centre (where `exp` would give subnormal numbers).
+fn bump(f: f32, centre: f32, width: f32) -> f32 {
+    let x = ((f - centre) / width).powi(2);
+    if x > 40.0 {
+        0.0
+    } else {
+        (-x).exp()
     }
 }
 
@@ -197,8 +227,7 @@ impl Reed {
         for h in 1..14 {
             let fh = f * h as f32;
             // the reed's formants near 1.3 and 2.8 kHz
-            let fm = (-((fh - 1300.0) / 700.0).powi(2)).exp()
-                + 0.6 * (-((fh - 2800.0) / 900.0).powi(2)).exp();
+            let fm = bump(fh, 1300.0, 700.0) + 0.6 * bump(fh, 2800.0, 900.0);
             let a = (0.35 / h as f32 + fm * 0.5) * if fh < 9000.0 { 1.0 } else { 0.0 };
             s += (self.phase * h as f32 * std::f32::consts::TAU).sin() * a;
         }
@@ -409,9 +438,11 @@ impl Ensemble {
             ));
         }
         // the phorid: a thin buzzing whine, rising as it dives
-        let w = self.whine;
+        // (sounded every sample, even silent between dives, so the audio thread's cost doesn't
+        // follow the flies)
+        let w = if self.whine > 0.01 { self.whine } else { 0.0 };
         let mut out = 0.0;
-        if w > 0.01 {
+        {
             let f = 610.0
                 * (1.0 + 0.35 * w)
                 * (1.0 + 0.02 * ((self.t * 31.0) % std::f64::consts::TAU).sin() as f32);
@@ -423,9 +454,9 @@ impl Ensemble {
         }
         // the optical track's hiss and an occasional crackle of the print
         let n = self.white();
-        self.hiss[0] += (n - self.hiss[0]) * 0.35;
+        self.hiss[0] = rest(self.hiss[0] + (n - self.hiss[0]) * 0.35);
         out += self.hiss[0] * 0.0035;
-        self.crackle *= 0.9;
+        self.crackle = rest(self.crackle * 0.9);
         if self.white() > 0.99985 {
             self.crackle = self.white() * 0.08;
         }
@@ -437,7 +468,7 @@ impl Synth for Ensemble {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         // never wait on the sim's thread here: a busy lock leaves the hits for the next block
         if let Ok(mut m) = self.mix.try_lock() {
-            self.whine += (m.whine - self.whine) * 0.5;
+            self.whine = rest(self.whine + (m.whine - self.whine) * 0.5);
             self.lost = m.lost;
             self.walking = m.walking;
             std::mem::swap(&mut m.hits, &mut self.inbox);
@@ -471,10 +502,10 @@ impl Synth for Ensemble {
                     None => self.reed = None,
                 }
             }
-            self.hp = a_hp * (self.hp + s - self.hp_in);
+            self.hp = rest(a_hp * (self.hp + s - self.hp_in));
             self.hp_in = s;
-            self.lp[0] += (self.hp - self.lp[0]) * a_lp;
-            self.lp[1] += (self.lp[0] - self.lp[1]) * a_lp;
+            self.lp[0] = rest(self.lp[0] + (self.hp - self.lp[0]) * a_lp);
+            self.lp[1] = rest(self.lp[1] + (self.lp[0] - self.lp[1]) * a_lp);
             // the track's gentle saturation
             let y = (self.lp[1] * 2.6).tanh() * 0.8;
             for c in frame.iter_mut() {
