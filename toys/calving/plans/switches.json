@@ -1,0 +1,3 @@
+{ "_": "The roll's switch: off, the slab off the front floats upright however tall and narrow it is, and the water lies flat; on again, it rolls.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 20,
+  "events": [ { "t": 0.5, "tap": "rules" }, { "t": 0.8, "switch": [1, false] }, { "t": 1.5, "tap": [195, 120], "inert": true }, { "t": 2.5, "tap": "front" }, { "t": 3.2, "tap": "front" }, { "t": 9.0, "tap": "rules" }, { "t": 9.3, "switch": [1, true] }, { "t": 10.0, "tap": [195, 120], "inert": true } ],
+  "shots": [ { "t": 0.7, "name": "sheet" }, { "t": 2.4, "name": "no-roll" }, { "t": 8.5, "name": "slab-stands" }, { "t": 15.5, "name": "rolls-again" } ] }

@@ -1,0 +1,59 @@
+{
+ "_": "Uyuni, its light on the Salar de Uyuni, Bolivia, a salt flat's mirror after rain. At this zoom it is gathered with Meander's (7 degrees north): a touch brings the Earth down until they part, a second raises its card; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":-67.6,\"lat\":-20.2,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"singingice\",\"brocken\",\"calving\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\"]}",
+ "seconds": 18,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "uyuni"
+  },
+  {
+   "t": 4.6,
+   "tap": "uyuni"
+  },
+  {
+   "t": 6.2,
+   "tap": "card"
+  },
+  {
+   "t": 12.5,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 4.4,
+   "name": "parted"
+  },
+  {
+   "t": 5.8,
+   "name": "card"
+  },
+  {
+   "t": 6.6,
+   "name": "opening"
+  },
+  {
+   "t": 11.0,
+   "name": "inside"
+  },
+  {
+   "t": 13.5,
+   "name": "back-to-card"
+  },
+  {
+   "t": 17.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 18,
+  "every": 0.1
+ }
+}

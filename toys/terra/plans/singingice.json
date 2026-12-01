@@ -1,0 +1,55 @@
+{
+ "_": "Singing Ice, its light on Lake Baikal, Siberia, black ice that sings under a skimmed stone. Touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":104.9,\"lat\":51.9,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"brocken\",\"uyuni\",\"calving\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\"]}",
+ "seconds": 15,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "singingice"
+  },
+  {
+   "t": 4.1,
+   "tap": "card"
+  },
+  {
+   "t": 9.5,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 3.7,
+   "name": "light-touched"
+  },
+  {
+   "t": 3.7,
+   "name": "card"
+  },
+  {
+   "t": 4.5,
+   "name": "opening"
+  },
+  {
+   "t": 8.0,
+   "name": "inside"
+  },
+  {
+   "t": 10.5,
+   "name": "back-to-card"
+  },
+  {
+   "t": 14.8,
+   "name": "back"
+  }
+ ],
+ "film": {
+  "from": 0.5,
+  "to": 15,
+  "every": 0.1
+ }
+}

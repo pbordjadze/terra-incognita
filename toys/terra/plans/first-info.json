@@ -1,11 +1,11 @@
 {
- "_": "The demo playing by itself on a first visit (toy-kit info.rs \u203a First): a touch before the Earth's own demo starts keeps it shut; the starlings' light and card touched, and once the toy has settled its demo plays and its line shows, and as it ends the mark glints once where the rules are; back to the Earth and in again, and it stays shut (each toy's demo plays once, ever: keep.rs).",
+ "_": "The demo playing by itself on a first visit (toy-kit info.rs \u203a First): a touch before the Earth's own demo starts keeps it shut; the starlings' light and card touched, and once the toy has settled its demo plays and its line shows, and as it ends the mark glints once where the rules are; back to the Earth and in again, and it stays shut (each toy's demo plays once, ever: keep.rs). Murmuration's light shares a group at this zoom, so it is touched twice: once to part the lights, once for its card.",
  "size": [
   1170,
   2532
  ],
  "ppp": 3,
- "seconds": 35.6,
+ "seconds": 37.6,
  "fps": 20,
  "first_info": true,
  "events": [
@@ -14,23 +14,23 @@
    "tap": "murmuration"
   },
   {
-   "t": 2.2,
+   "t": 2.6,
    "tap": "murmuration"
   },
   {
-   "t": 4.2,
+   "t": 6.2,
    "tap": "card"
   },
   {
-   "t": 17.6,
+   "t": 19.6,
    "tap": "earth"
   },
   {
-   "t": 24.6,
+   "t": 26.6,
    "tap": "murmuration"
   },
   {
-   "t": 26.2,
+   "t": 28.2,
    "tap": "card"
   }
  ],
@@ -40,35 +40,35 @@
    "name": "earth-quiet"
   },
   {
-   "t": 3.8,
+   "t": 5.8,
    "name": "card"
   },
   {
-   "t": 9.1,
+   "t": 11.1,
    "name": "settling"
   },
   {
-   "t": 10.6,
+   "t": 12.6,
    "name": "demo"
   },
   {
-   "t": 12.6,
+   "t": 14.6,
    "name": "demo-late"
   },
   {
-   "t": 14.6,
+   "t": 16.6,
    "name": "glint"
   },
   {
-   "t": 15.6,
+   "t": 17.6,
    "name": "glint-late"
   },
   {
-   "t": 17.1,
+   "t": 19.1,
    "name": "settled"
   },
   {
-   "t": 35.1,
+   "t": 37.1,
    "name": "again-quiet"
   }
  ]

@@ -1,0 +1,4 @@
+{"_": "Taps: each throws a white stone toward the tap; it skips (a falling pew at each touch, longer the farther), then slides away chattering. Near, middling and far.", "seconds": 14, "fps": 30, "audio": true,
+ "events": [{"t": 2.5, "tap": [210, 640]}, {"t": 5.0, "tap": [180, 420]}, {"t": 8.0, "tap": [200, 250]}],
+ "shots": [{"t": 3.6, "name": "near"}, {"t": 6.6, "name": "middle"}, {"t": 10.5, "name": "far"}, {"t": 13.5, "name": "plate"}],
+ "film": {"from": 2, "to": 14, "every": 0.0333}}

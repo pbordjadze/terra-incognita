@@ -16,6 +16,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(earth_and_people());
     all.extend(sky_and_water());
     all.extend(small_and_night());
+    all.extend(night_homages());
+    all.extend(cold_places());
     all
 }
 
@@ -281,6 +283,12 @@ fn senses() -> Vec<Door> {
             degree: 2,
             open: rooms::open::<quake::Quake>,
         },
+    ]
+}
+
+/// Night toys after Paint by Moonlight (Nov 30).
+fn night_homages() -> Vec<Door> {
+    vec![
         Door {
             id: "moonbow",
             name: "Moonbow",
@@ -458,6 +466,52 @@ fn small_and_night() -> Vec<Door> {
             tint: [0.95, 0.66, 0.30],
             degree: 3,
             open: rooms::open::<skyglow::Skyglow>,
+        },
+    ]
+}
+
+/// Cold and high places (Nov 30).
+fn cold_places() -> Vec<Door> {
+    vec![
+        Door {
+            id: "singingice",
+            name: "Singing Ice",
+            place: "Lake Baikal, Siberia",
+            line: "Black ice a metre thick that sings when a stone skips.",
+            at: [singingice::PLACE.0, singingice::PLACE.1],
+            tint: [0.78, 0.86, 0.95],
+            degree: 4,
+            open: rooms::open::<singingice::SingingIce>,
+        },
+        Door {
+            id: "brocken",
+            name: "The Brocken Spectre",
+            place: "The Brocken, Harz, Germany",
+            line: "Your shadow, a giant in the mist, with a glory round its head.",
+            at: [brocken::PLACE.0, brocken::PLACE.1],
+            tint: [0.95, 0.80, 0.55],
+            degree: 3,
+            open: rooms::open::<brocken::Brocken>,
+        },
+        Door {
+            id: "uyuni",
+            name: "Uyuni",
+            place: "Salar de Uyuni, Bolivia",
+            line: "A salt flat after rain: the largest mirror on Earth.",
+            at: [uyuni::PLACE.0, uyuni::PLACE.1],
+            tint: [0.55, 0.72, 1.0],
+            degree: 7,
+            open: rooms::open::<uyuni::Uyuni>,
+        },
+        Door {
+            id: "calving",
+            name: "Calving",
+            place: "Ilulissat Icefjord, Greenland",
+            line: "The fastest glacier on Earth, breaking into the sea.",
+            at: [calving::PLACE.0, calving::PLACE.1],
+            tint: [0.85, 0.93, 1.0],
+            degree: 0,
+            open: rooms::open::<calving::Calving>,
         },
     ]
 }

@@ -1,6 +1,6 @@
 {
- "_": "Meander inside Terra takes several fingers (painting-company row 253): in through its light and card, then two fingers drawn side by side across the river, each pushing its own reach; they never close in, so they are the toy's, not a pinch out of it (row 258).",
- "seconds": 14,
+ "_": "Meander inside Terra takes several fingers (painting-company row 253): in through its light and card, then two fingers drawn side by side across the river, each pushing its own reach; they never close in, so they are the toy's, not a pinch out of it (row 258). Meander's light shares a group at this zoom, so it is touched twice: once to part the lights, once for its card.",
+ "seconds": 17.6,
  "fps": 20,
  "strict_taps": true,
  "events": [
@@ -9,11 +9,15 @@
    "tap": "meander"
   },
   {
-   "t": 2.6,
+   "t": 3.0,
+   "tap": "meander"
+  },
+  {
+   "t": 6.2,
    "tap": "card"
   },
   {
-   "t": 9.0,
+   "t": 12.6,
    "down": [
     140,
     380
@@ -21,7 +25,7 @@
    "id": 11
   },
   {
-   "t": 9.02,
+   "t": 12.62,
    "down": [
     250,
     380
@@ -29,7 +33,7 @@
    "id": 12
   },
   {
-   "t": 9.2,
+   "t": 12.8,
    "move": [
     150,
     430
@@ -37,7 +41,7 @@
    "id": 11
   },
   {
-   "t": 9.2,
+   "t": 12.8,
    "move": [
     260,
     430
@@ -45,7 +49,7 @@
    "id": 12
   },
   {
-   "t": 9.4,
+   "t": 13.0,
    "move": [
     160,
     480
@@ -53,7 +57,7 @@
    "id": 11
   },
   {
-   "t": 9.4,
+   "t": 13.0,
    "move": [
     270,
     480
@@ -61,7 +65,7 @@
    "id": 12
   },
   {
-   "t": 9.6,
+   "t": 13.2,
    "move": [
     170,
     530
@@ -69,7 +73,7 @@
    "id": 11
   },
   {
-   "t": 9.6,
+   "t": 13.2,
    "move": [
     280,
     530
@@ -77,7 +81,7 @@
    "id": 12
   },
   {
-   "t": 9.8,
+   "t": 13.4,
    "up": [
     170,
     530
@@ -85,7 +89,7 @@
    "id": 11
   },
   {
-   "t": 9.8,
+   "t": 13.4,
    "up": [
     280,
     530
@@ -95,19 +99,19 @@
  ],
  "shots": [
   {
-   "t": 2.2,
+   "t": 5.8,
    "name": "card"
   },
   {
-   "t": 8.8,
+   "t": 12.4,
    "name": "inside"
   },
   {
-   "t": 10.2,
+   "t": 13.8,
    "name": "pushed"
   },
   {
-   "t": 13.5,
+   "t": 17.1,
    "name": "after"
   }
  ]

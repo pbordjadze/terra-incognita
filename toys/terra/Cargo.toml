@@ -56,6 +56,10 @@ aurora = { path = "../aurora" }
 maelstrom = { path = "../maelstrom" }
 mayflies = { path = "../mayflies" }
 rollcloud = { path = "../rollcloud" }
+singingice = { path = "../singingice" }
+brocken = { path = "../brocken" }
+uyuni = { path = "../uyuni" }
+calving = { path = "../calving" }
 
 [[bin]]
 name = "terra-check"

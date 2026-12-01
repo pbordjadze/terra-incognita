@@ -157,6 +157,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "brocken"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bubblers"
 version = "0.1.0"
 dependencies = [
@@ -204,6 +215,18 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
+name = "calving"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "carol"
@@ -1398,6 +1421,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
+name = "singingice"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "skyglow"
 version = "0.1.0"
 dependencies = [
@@ -1521,8 +1556,10 @@ dependencies = [
  "bats",
  "biobay",
  "bore",
+ "brocken",
  "bubblers",
  "bytemuck",
+ "calving",
  "catatumbo",
  "delta",
  "elkmont",
@@ -1552,10 +1589,12 @@ dependencies = [
  "serde",
  "serde_json",
  "shimmering",
+ "singingice",
  "skyglow",
  "strokkur",
  "throats",
  "toy-kit",
+ "uyuni",
  "victoria",
  "waterbears",
  "wave",
@@ -1706,6 +1745,16 @@ name = "unicode-width"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
+
+[[package]]
+name = "uyuni"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "version_check"

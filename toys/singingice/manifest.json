@@ -1,0 +1,4 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). Singing Ice needs none: its lake is drawn from code and its sound is the ice's dispersion relation in src/wave.rs.",
+  "files": {}
+}
