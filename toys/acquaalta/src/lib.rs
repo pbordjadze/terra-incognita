@@ -105,6 +105,13 @@ impl Slide {
     }
 }
 
+/// Seconds of work since `start`, on the clock that moves within a frame (`toy_kit::work_clock`; the
+/// wall clock on the web is the frame's, so measured against it every stage looked free and a frame painted
+/// a whole square: 26 ms typical frames there). None in the headless check, which paints all at once.
+fn spent(start: Option<f64>) -> Option<f64> {
+    Some(toy_kit::work_clock()? - start?)
+}
+
 impl Acqua {
     /// Paints the next slice of the coming square (`scene::STAGES` of them, then its finish); false once
     /// the square is ready.
@@ -207,10 +214,10 @@ impl Toy for Acqua {
         if !self.slide.ready() {
             return false;
         }
-        let t0 = toy_kit::wall_clock();
+        let t0 = toy_kit::work_clock();
         while self.primed < 2 {
             while self.step() {
-                if toy_kit::wall_clock() - t0 > 0.006 {
+                if spent(t0).is_some_and(|s| s > 0.006) {
                     return false;
                 }
             }
@@ -312,12 +319,11 @@ impl Toy for Acqua {
         }
         // then as many slices of the next as fit in a quarter of the frame (never past 4 ms)
         let budget = (dt * 0.25).clamp(0.002, 0.004);
-        let t0 = toy_kit::wall_clock();
+        let t0 = toy_kit::work_clock();
         let mut n = 0.0;
         while self.step() {
             n += 1.0;
-            let spent = toy_kit::wall_clock() - t0;
-            if spent + spent / n > budget {
+            if spent(t0).is_some_and(|spent| spent + spent / n > budget) {
                 break;
             }
         }
