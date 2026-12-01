@@ -29,6 +29,11 @@ const N_ICE = vec3f(68.0, 78.0, 96.0) / 255.0;
 const N_COAST = vec3f(60.0, 88.0, 116.0) / 255.0;
 const N_ATMOS = vec3f(92.0, 130.0, 184.0) / 255.0;
 const N_PAGE = vec3f(14.0, 16.0, 22.0) / 255.0;
+// the night's page round a globe by day (U.pad.z: Terra's Earth): a deep blue-black, lighter toward the foot,
+// and the air at the limb a cool glow (the brand's ground: change it here)
+const D_PAGE_TOP = vec3f(6.0, 8.0, 16.0) / 255.0;
+const D_PAGE_FOOT = vec3f(14.0, 18.0, 34.0) / 255.0;
+const D_ATMOS = vec3f(120.0, 170.0, 235.0) / 255.0;
 const N_LIGHT = vec3f(255.0, 214.0, 134.0) / 255.0;   // sodium gold
 const N_CORE = vec3f(255.0, 244.0, 220.0) / 255.0;    // a city's core, whitening
 const N_HALO = vec3f(255.0, 146.0, 58.0) / 255.0;     // the pool of light round a city, deeper sodium
@@ -45,9 +50,14 @@ const N_AIR = vec3f(196.0, 120.0, 72.0) / 255.0;      // the wide glow over a li
     // the page: paper with a little grain; the ground's air, a thin bright haze just outside the limb
     let night = U.pad.x;
     let grain = vnoise(pix / 1.7) * 0.5 + vnoise(pix / 9.0) * 0.5;
-    var page = mix(PAPER * (0.985 + 0.03 * grain), N_PAGE * (0.97 + 0.06 * grain), night);
+    let dark_page = mix(D_PAGE_TOP, D_PAGE_FOOT, clamp(pix.y / U.frame.y, 0.0, 1.0)) * (0.985 + 0.03 * grain);
+    var page = mix(mix(PAPER * (0.985 + 0.03 * grain), dark_page, U.pad.z), N_PAGE * (0.97 + 0.06 * grain), night);
     let ringpx = (rr - 1.0) * R;
-    page = mix(page, mix(G_ATMOS, N_ATMOS, night), mix(0.85, 0.7, night) * exp(-max(ringpx, 0.0) / mix(3.5, 5.0, night)) * select(0.0, 1.0, rr >= 1.0));
+    // the air: a thin haze on paper; on the night's page a wider cool glow, as the Earth is seen from space
+    let air = mix(mix(G_ATMOS, D_ATMOS, U.pad.z), N_ATMOS, night);
+    let air_a = mix(mix(0.85, 0.75, U.pad.z), 0.7, night);
+    let air_w = mix(mix(3.5, 9.0, U.pad.z), 5.0, night);
+    page = mix(page, air, air_a * exp(-max(ringpx, 0.0) / air_w) * select(0.0, 1.0, rr >= 1.0));
     let fwRing = fwidth(ringpx);
     // (every derivative at the top level, before any pixel leaves)
     let gr = uv_grad(G.uv);

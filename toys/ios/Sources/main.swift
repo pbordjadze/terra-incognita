@@ -31,8 +31,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// Whether the device's motion runs with the compass (the magnetometer) on.
     var motionCompass = false
     /// The info mark's one line, in the system's text (it follows the reader's text size; VoiceOver
-    /// reads it), shown while the kit plays the mark's demo (toy-kit's info.rs), on a small dark glass
-    /// so it reads over a bright scene (frost, snow, paper) as over night.
+    /// reads it), shown while the kit plays the mark's demo (toy-kit's info.rs), on Liquid Glass (iOS 26; a dark
+    /// blur before it), in the dark appearance so it reads over a bright scene (frost, snow) as over night.
     let caption = UILabel()
     let captionGlass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
     var captionText: String?
@@ -64,17 +64,29 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _: UITraitCollection) in
             if let shell = self.shell { toy_set_night(shell, self.traitCollection.userInterfaceStyle == .dark) }
         }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in
+            self.tellTextSize()
+        }
+        label.maximumContentSizeCategory = ToyView.largestWords
         caption.font = UIFont.preferredFont(forTextStyle: .callout)
         caption.adjustsFontForContentSizeCategory = true
         caption.numberOfLines = 2
         caption.textAlignment = .center
         caption.textColor = UIColor(white: 1.0, alpha: 0.95)
-        captionGlass.layer.cornerRadius = 14
+        captionGlass.layer.cornerRadius = 18
         captionGlass.layer.cornerCurve = .continuous
         captionGlass.clipsToBounds = true
-        captionGlass.contentView.backgroundColor = UIColor(white: 0.06, alpha: 0.62)
+        captionGlass.overrideUserInterfaceStyle = .dark
+        if #unavailable(iOS 26.0) {
+            captionGlass.contentView.backgroundColor = UIColor(white: 0.06, alpha: 0.62)
+        }
         captionGlass.contentView.addSubview(caption)
         captionGlass.alpha = 0
+        if #available(iOS 26.0, *) {
+            captionGlass.effect = nil
+            captionGlass.alpha = 1
+            caption.alpha = 0
+        }
         captionGlass.isUserInteractionEnabled = false
         addSubview(captionGlass)
         title.font = UIFont.preferredFont(forTextStyle: .footnote)
@@ -121,6 +133,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         guard let shell else { NSLog("toy: the library did not start"); return }
         // the mark and the way back are this frame's own controls: the kit draws neither
         tell(["frame": ["native_chrome": true]])
+        tellTextSize()
         toy_set_reduce_motion(shell, UIAccessibility.isReduceMotionEnabled)
         toy_set_night(shell, traitCollection.userInterfaceStyle == .dark)
         let store = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("toy.json").path
@@ -273,6 +286,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         layoutTitle()
         layoutControls()
+        layoutCaption()
     }
 
     @objc func tick(_ link: CADisplayLink) {
@@ -302,6 +316,21 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         if senses != c.senses { startMotion() }
     }
 
+    /// The largest text the toy's own words take (Accessibility Medium: the kit gives them room up to 1.7 times).
+    static let largestWords = UIContentSizeCategory.accessibilityMedium
+
+    /// The reader's text size against the default, as the toy's words will be set (capped as they are), so the
+    /// kit gives them room (Terra's card grows).
+    func tellTextSize() {
+        let category = min(traitCollection.preferredContentSizeCategory, ToyView.largestWords)
+        let traits = UITraitCollection(preferredContentSizeCategory: category)
+        let scale = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 15, compatibleWith: traits) / 15
+        tell(["text": ["scale": Double(scale)]])
+        labelNow = nil
+        // (a size that leaves the kit's scale as it was sends no new chrome: the words are set again here)
+        showLabel(chrome?.label)
+    }
+
     /// The toy's own words (its box in points, alpha and ink; a heading, a quieter line, plain lines), or none.
     func showLabel(_ l: Chrome.Label?) {
         guard l != labelNow else { return }
@@ -314,8 +343,11 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         }
         if !sameWords {
             let ink = l.dark ? UIColor(white: 0.11, alpha: 1) : UIColor.white
-            let fonts = [UIFont.preferredFont(forTextStyle: .title3).withWeight(.semibold),
-                         UIFont.preferredFont(forTextStyle: .subheadline), UIFont.preferredFont(forTextStyle: .subheadline)]
+            // (capped as tellTextSize told the kit, so the words fit the room it gave them)
+            let traits = UITraitCollection(preferredContentSizeCategory: min(traitCollection.preferredContentSizeCategory, ToyView.largestWords))
+            let fonts = [UIFont.preferredFont(forTextStyle: .title3, compatibleWith: traits).withWeight(.semibold),
+                         UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits),
+                         UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)]
             let alphas: [CGFloat] = [1, 0.6, 0.85]
             let s = NSMutableAttributedString()
             for (i, line) in l.lines.enumerated() {
@@ -425,24 +457,44 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         guard text != captionText else { return }
         captionText = text
         if let text {
-            // as wide as the line needs (two lines at most), centred where the line always was; a line too
-            // long for one breaks after its first sentence, not wherever the width runs out
-            let pad = UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14), most = min(bounds.width - 48, 560)
-            caption.text = text
-            if caption.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: 100)).width > most - pad.left - pad.right,
-               let r = text.range(of: ". ") {
-                caption.text = text.replacingCharacters(in: r, with: ".\n")
-            }
-            let fit = caption.sizeThatFits(CGSize(width: most - pad.left - pad.right, height: .greatestFiniteMagnitude))
-            let w = min(ceil(fit.width), most - pad.left - pad.right), h = ceil(fit.height)
-            let mid = bounds.height - safeAreaInsets.bottom - 74
-            captionGlass.frame = CGRect(x: (bounds.width - w) / 2 - pad.left, y: mid - h / 2 - pad.top,
-                                        width: w + pad.left + pad.right, height: h + pad.top + pad.bottom)
-            caption.frame = CGRect(x: pad.left, y: pad.top, width: w, height: h)
-            UIView.animate(withDuration: 0.25) { self.captionGlass.alpha = 1 }
+            layoutCaption()
+            fadeCaption(true, 0.25)
             UIAccessibility.post(notification: .announcement, argument: text)
         } else {
-            UIView.animate(withDuration: 0.35) { self.captionGlass.alpha = 0 }
+            fadeCaption(false, 0.35)
+        }
+    }
+
+    /// The caption laid out for the screen as it is now (again when it turns): as wide as the line needs (two
+    /// lines at most), centred where the line always was; a line too long for one breaks after its first
+    /// sentence, not wherever the width runs out.
+    func layoutCaption() {
+        guard let text = captionText else { return }
+        let pad = UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14), most = min(bounds.width - 48, 560)
+        caption.text = text
+        if caption.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: 100)).width > most - pad.left - pad.right,
+           let r = text.range(of: ". ") {
+            caption.text = text.replacingCharacters(in: r, with: ".\n")
+        }
+        let fit = caption.sizeThatFits(CGSize(width: most - pad.left - pad.right, height: .greatestFiniteMagnitude))
+        let w = min(ceil(fit.width), most - pad.left - pad.right), h = ceil(fit.height)
+        let mid = bounds.height - safeAreaInsets.bottom - 74
+        captionGlass.frame = CGRect(x: (bounds.width - w) / 2 - pad.left, y: mid - h / 2 - pad.top,
+                                    width: w + pad.left + pad.right, height: h + pad.top + pad.bottom)
+        caption.frame = CGRect(x: pad.left, y: pad.top, width: w, height: h)
+    }
+
+    /// The caption's glass in or out: Liquid Glass (iOS 26) materialises by animating its effect, never its
+    /// alpha, which would draw the glass wrongly; the blur before it fades.
+    func fadeCaption(_ on: Bool, _ seconds: Double) {
+        if #available(iOS 26.0, *) {
+            captionGlass.alpha = 1
+            UIView.animate(withDuration: seconds) {
+                self.captionGlass.effect = on ? UIGlassEffect(style: .regular) : nil
+                self.caption.alpha = on ? 1 : 0
+            }
+        } else {
+            UIView.animate(withDuration: seconds) { self.captionGlass.alpha = on ? 1 : 0 }
         }
     }
 
