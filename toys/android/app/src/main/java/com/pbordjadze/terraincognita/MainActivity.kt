@@ -50,6 +50,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         view.away(false)
         readerChanged()
+        // ("Remove animations" changed while away brings no configuration change)
+        view.settingsChanged()
     }
 
     override fun onPause() {
