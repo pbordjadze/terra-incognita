@@ -1249,8 +1249,8 @@ pub fn clip<T: Toy>(
 pub fn main<T: Toy>(name: &'static str) {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("chaos") => chaos_main::<T>(name, &args[1..]),
         Some("flashes") => flashes::flashes_main::<T>(name, &args[1..]),
+        Some(a) if chaos::mode::<T>(a).is_some() => chaos::mode::<T>(a).unwrap()(name, &args[1..]),
         _ => main_with::<T>(name, &args),
     }
 }
@@ -1348,10 +1348,10 @@ pub fn main_with<T: Toy>(name: &str, given: &[String]) {
 }
 
 #[path = "check_chaos.rs"]
-mod chaos;
+mod chaos; // (the monkey: everything a reader and a phone can do, measured and held to invariants)
 #[path = "check_flashes.rs"]
-mod flashes; // (photosensitivity: every frame of a plan at 60 a second, flashes.rs) // (the monkey: everything a reader and a phone can do, measured and held to invariants)
-pub use chaos::{chaos, chaos_main, Budget, Measures};
+mod flashes; // (photosensitivity: every frame of a plan at 60 a second, flashes.rs)
+pub use chaos::{chaos, chaos_main, listen, listen_main, Budget, Measures};
 
 #[cfg(test)]
 #[path = "check_tests.rs"]

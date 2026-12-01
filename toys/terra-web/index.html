@@ -161,7 +161,8 @@ async function main() {
   requestAnimationFrame(tick);
 }
 
-// ---- touches (the canvas's; the sheet keeps its own) and the sound, which starts with the first touch
+// ---- touches (the canvas's; the sheet keeps its own) and the sound, which starts with the first touch (its press
+// for a mouse, its lift for a finger: the HTML spec's activation-triggering events)
 function wire() {
   const phases = { pointerdown: 0, pointermove: 1, pointerup: 2, pointercancel: 3 };
   for (const [name, phase] of Object.entries(phases)) {
@@ -169,7 +170,9 @@ function wire() {
       if (stopped) return; // (the library has stopped: nothing more to tell it)
       const r = canvas.getBoundingClientRect();
       if (phase === 0) { try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } startSound(); closeReacts(); }
-      if (phase === 2) askMotion();
+      // (a touch's lift too: a browser lets sound start from a touch's pointerup, not its pointerdown, so the
+      // first touch would be silent; a mouse's press is enough)
+      if (phase === 2) { askMotion(); startSound(); }
       e.preventDefault();
       shell.pointer(e.pointerId >>> 0, phase, e.clientX - r.left, e.clientY - r.top, performance.now() / 1000);
     });

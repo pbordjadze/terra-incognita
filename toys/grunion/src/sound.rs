@@ -7,6 +7,7 @@
 //! brushed hiss: the break, the swash rushing up the sand, its drain; the fish slap the sand as they flip.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// The tune each spawning plucks the next note of: D major pentatonic, in the viola's and cello's range
@@ -161,7 +162,7 @@ impl Voice {
         self.pending.append(&mut s.notes);
         drop(s);
         for (l, t) in self.lv.iter_mut().zip(target) {
-            *l += (t - *l) * 0.3;
+            *l = rest(*l + (t - *l) * 0.3);
         }
         let mut pending = std::mem::take(&mut self.pending);
         for n in pending.drain(..) {
@@ -262,11 +263,12 @@ impl Voice {
         } else {
             0.0
         };
-        f[8] = f[8] * 0.985 + slap;
-        f[9] += (n * f[8] - f[9]) * 0.3;
+        // (the slaps' ring and its noise come to rest at zero, never in slow subnormal numbers)
+        f[8] = rest(f[8] * 0.985 + slap);
+        f[9] = rest(f[9] + (n * f[8] - f[9]) * 0.3);
         mono += f[9] * 0.05;
         // the cello, bowed low under it all, swelling with each break
-        self.swell *= 1.0 - dt * 0.18;
+        self.swell = rest(self.swell * (1.0 - dt * 0.18));
         let vib = (self.cello[1]).sin() * 0.004;
         self.cello[1] += dt * 5.3 * std::f32::consts::TAU;
         self.cello[0] = (self.cello[0] + dt * midi(38) * (1.0 + vib)).fract();

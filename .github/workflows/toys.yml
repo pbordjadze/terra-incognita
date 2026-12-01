@@ -142,6 +142,16 @@ jobs:
           if cargo run -q --release -p "$T" --bin "$T-check" -- chaos --seeds 1,2,3 --seconds 30 --out build/out/chaos | tee build/out/chaos.log; then exit 0; fi
           if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
           echo "::warning::the monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/chaos.log"
+      - name: The monkey, listening (sound, toy-kit check_listen.rs)
+        working-directory: toys
+        shell: bash
+        # the sound pulled as a phone's audio thread pulls it while the monkey plays, then left quiet; fails on a
+        # NaN, a sample past full scale, a block slower than it lasts, or a quiet stuck in subnormal numbers
+        run: |
+          T=${{ matrix.toy }}
+          if cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 1,2 --seconds 20 --quiet 10 | tee build/out/listen.log; then exit 0; fi
+          if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
+          echo "::warning::the listening monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/listen.log"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: '${{ matrix.toy }}-check', path: toys/build/out, if-no-files-found: error }
