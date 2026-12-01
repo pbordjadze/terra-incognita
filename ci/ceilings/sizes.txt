@@ -15,10 +15,10 @@ adrift/crates/adrift-core/src/touch/gestures.rs 2273
 toys/carol/src/lib.rs 1345
 toys/crates/toy-kit/src/check.rs 1358  # the check marks itself headless, so a toy's warming runs whole there (Toy::warm)
 toys/crates/toy-kit/src/globe/mod.rs 1103
-toys/frost/src/lib.rs 1218  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
+toys/frost/src/lib.rs 1152  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/jam/src/lib.rs 1129
 toys/jam/src/town.rs 872
-toys/meander/src/toy.rs 890
-toys/murmuration/src/lib.rs 993  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
+toys/meander/src/toy.rs 889
+toys/murmuration/src/lib.rs 896  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/taste/src/lib.rs 810
 toys/whales/src/lib.rs 1088
