@@ -207,7 +207,9 @@ impl Beach {
     }
 
     pub fn step(&mut self, dt: f32) {
-        self.tide_t += dt;
+        // the night's tide (150 s) and the rise with the rule off (40 s) both come round every 600 s: kept
+        // within it, the clock keeps a float's precision however long the beach is left running
+        self.tide_t = (self.tide_t + dt).rem_euclid(NIGHT_S * 4.0);
         self.broke.clear();
         self.next -= dt;
         if self.next <= 0.0 {
@@ -326,6 +328,17 @@ mod tests {
         b.tide_t = NIGHT_S - 0.01;
         let spring = b.tide_reach();
         assert!(high > low + 0.8 && spring > high, "{high} {low} {spring}");
+    }
+
+    #[test]
+    fn the_tide_still_moves_after_a_long_night() {
+        let mut b = Beach::new(5);
+        b.tide_t = 3.0e7;
+        for _ in 0..60 {
+            b.step(1.0 / 60.0);
+        }
+        // (the first step's sixtieth is lost to the big clock's rounding; the rest count)
+        assert!(b.tide_t > 0.95 && b.tide_t <= 1.0, "{}", b.tide_t);
     }
 
     #[test]

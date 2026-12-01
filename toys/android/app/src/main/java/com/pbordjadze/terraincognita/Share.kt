@@ -16,7 +16,9 @@ object Share {
         val pixels = if (view.handle != 0L) TerraNative.snapshot(view.handle, size) else null
         val words = about?.let { if (it.place.isEmpty()) it.name else "${it.name}, ${it.place}" }
         val send = Intent(Intent.ACTION_SEND)
-        if (pixels != null && size[0] > 0 && size[1] > 0) {
+        // (no picture, 0 x 0, when the device couldn't read it back: then only the words, if any)
+        val picture = pixels != null && size[0] > 0 && size[1] > 0
+        if (picture) {
             val bitmap = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888)
             bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
             val dir = File(context.cacheDir, "share").apply { mkdirs() }
@@ -31,7 +33,7 @@ object Share {
             send.type = "text/plain"
         }
         words?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
-        if (pixels == null && words == null) return
+        if (!picture && words == null) return
         context.startActivity(Intent.createChooser(send, null))
     }
 }

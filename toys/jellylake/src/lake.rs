@@ -431,11 +431,33 @@ impl Lake {
 
     /// The screen changed: everything keeps its place as a fraction of it.
     pub fn resize(&mut self, w: f32, h: f32) {
-        let (sx, sy) = (w / self.w.max(1.0), h / self.h.max(1.0));
+        // (a floor on the old size would squeeze the swarm after a shrink below it and back)
+        let ratio = |new: f32, old: f32| if old > 0.0 { new / old } else { 1.0 };
+        let (sx, sy) = (ratio(w, self.w), ratio(h, self.h));
         for m in &mut self.jellies {
             m.at = [m.at[0] * sx, m.at[1] * sy];
         }
         self.w = w;
         self.h = h;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shrink_to_less_than_a_point_and_back_keeps_the_swarm_in_place() {
+        let mut lake = Lake::new(390.0, 844.0, 7);
+        let before: Vec<[f32; 2]> = lake.jellies.iter().map(|m| m.at).collect();
+        lake.resize(0.33, 0.33);
+        lake.resize(390.0, 844.0);
+        for (m, b) in lake.jellies.iter().zip(&before) {
+            assert!(
+                (m.at[0] - b[0]).abs() < 0.01 && (m.at[1] - b[1]).abs() < 0.01,
+                "{:?} {b:?}",
+                m.at
+            );
+        }
     }
 }

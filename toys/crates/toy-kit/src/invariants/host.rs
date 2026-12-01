@@ -4,7 +4,8 @@
 //! and putting it away. What must hold:
 //!
 //! - the fingers the toy is handed are whole: each a down, moves, then one up or cancel (the demo's ghost
-//!   fingers too), and none is left down once the real ones have lifted and the demo is over;
+//!   fingers too), and none is left down once the real ones have lifted and the demo is over; every place
+//!   a number, though a platform sends a NaN or an infinity;
 //! - the toy's clock is a clock: every `t` and `dt` a number, `dt` in 0..0.1;
 //! - the toy is asked only for the buttons and switches it has, at a size in points that is a number;
 //! - the chrome is always JSON every frame can read: no `null` where a number goes.
@@ -312,6 +313,7 @@ impl Drive {
                 _ => [r.range(0.0, pts[0]), r.range(0.0, pts[1])],
             };
             let (id, [x, y]) = (self.next, at);
+            let (x, y) = Self::now_and_then_nowhere(r, x, y);
             self.host.pointer(PointerEvent {
                 id,
                 phase: Phase::Down,
@@ -330,10 +332,20 @@ impl Drive {
                 _ => Phase::Cancel,
             };
             let (x, y) = (r.range(0.0, pts[0]), r.range(0.0, pts[1]));
+            let (x, y) = Self::now_and_then_nowhere(r, x, y);
             self.host.pointer(PointerEvent { id, phase, x, y, t });
             if phase != Phase::Move {
                 self.fingers.retain(|f| *f != id);
             }
+        }
+    }
+
+    /// A finger's place, or now and then one a platform should never send (NaN, an infinity, huge).
+    fn now_and_then_nowhere(r: &mut Rng, x: f64, y: f64) -> (f64, f64) {
+        if r.chance(0.2) {
+            (r.wild(x, x), r.wild(y, y))
+        } else {
+            (x, y)
         }
     }
 
@@ -402,12 +414,14 @@ impl Drive {
     /// Every real finger lifts, the demo and the sheet close, a few seconds pass: nothing is left down, and
     /// the probe found nothing wrong.
     fn end(&mut self) {
-        for id in self.fingers.drain(..) {
+        for (k, id) in self.fingers.drain(..).enumerate() {
             let t = self.t;
+            // (every other lift says nowhere: it still lifts)
+            let x = if k % 2 == 0 { 1.0 } else { f64::NAN };
             self.host.pointer(PointerEvent {
                 id,
                 phase: Phase::Up,
-                x: 1.0,
+                x,
                 y: 1.0,
                 t,
             });

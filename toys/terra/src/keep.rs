@@ -18,8 +18,15 @@ struct Saved {
     shown: Vec<String>, // the toys whose demo has played; empty in a save from before: each plays once more
     #[serde(default)]
     introduced: Option<bool>, // None: a save from before, by someone who has used Terra already
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_none")]
     tally: crate::tally::Tallies, // the reader's reactions and times in each toy (`tally.rs`)
+}
+
+/// The tally as saved, or none if this build can't read it (a reaction a later build added, say): the rest of
+/// the save is still taken back, not lost with it.
+fn or_none<'de, D: serde::Deserializer<'de>>(d: D) -> Result<crate::tally::Tallies, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).unwrap_or_default())
 }
 
 impl Terra {
@@ -68,6 +75,7 @@ impl Terra {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::doors::Life;
 
     /// An update's new toys turn the Earth toward one of them at the first launch after it; at later launches
@@ -90,5 +98,18 @@ mod tests {
         let mut first = Life::new();
         assert!(first.know(Some(old), None).is_some());
         assert!(brought.iter().all(|b| !first.known().contains(b)));
+    }
+
+    #[test]
+    fn a_tally_this_build_cannot_read_loses_only_itself() {
+        let camera = r#"{"lon":10.0,"lat":20.0,"zoom":1.2,"roll":0.0}"#;
+        for tally in [r#""a later kind""#, "3", r#"{"toys":7}"#, "null"] {
+            let json = format!(
+                r#"{{"camera":{camera},"known":["marsh"],"shown":["bats"],"introduced":true,"tally":{tally}}}"#
+            );
+            let s: Saved = serde_json::from_str(&json).expect(&json);
+            assert_eq!(s.known, Some(vec!["marsh".to_string()]), "{json}");
+            assert_eq!(s.shown, vec!["bats".to_string()]);
+        }
     }
 }

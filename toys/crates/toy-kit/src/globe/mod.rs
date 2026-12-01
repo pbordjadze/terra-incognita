@@ -10,6 +10,7 @@ pub mod feel;
 pub mod ground;
 pub mod rivers;
 pub mod sheet;
+mod three;
 
 use crate::assets::Assets;
 use crate::gpu::{Gpu, Textures, View, ViewUniform, VIEW_WGSL};
@@ -568,9 +569,7 @@ impl Hand {
                             };
                         }
                     }
-                    HandState::Three { .. } if self.fingers.is_empty() => {
-                        self.state = HandState::Idle
-                    }
+                    HandState::Three { done, .. } => self.state = self.after_three(&cam, done),
                     _ => {}
                 }
                 if self.fingers.is_empty() && !matches!(self.state, HandState::Idle) {

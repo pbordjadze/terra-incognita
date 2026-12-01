@@ -103,6 +103,8 @@ pub struct Hill {
 /// The rules as the sheet's switches names them, in `Hill::on`'s order.
 mod seed;
 pub use seed::Seeding;
+#[cfg(test)]
+mod pour_tests;
 
 pub const RULES: [&str; 2] = ["Lose to what beats you", "Only when outnumbered"];
 
@@ -321,6 +323,9 @@ impl Hill {
     /// Returns how many rocks changed hands.
     pub fn pour(&mut self, cx: f32, cy: f32, r: f32, k: u8, dir: [f32; 2]) -> usize {
         let mut laid = 0;
+        // the rocks laid, to drop their waiting flips in one pass after (a pass per rock cost ~8 ms a touch
+        // zoomed out, with a step's ~24,000 flips waiting)
+        let mut poured: Vec<u32> = Vec::new();
         let ri = r.ceil() as i32 + 1;
         for dy in -ri..=ri {
             for dx in -ri..=ri {
@@ -335,7 +340,7 @@ impl Hill {
                 if self.kind[i] == BOULDER || self.kind[i] == k {
                     continue;
                 }
-                self.pending.retain(|f| f.i as usize != i);
+                poured.push(i as u32);
                 self.kind[i] = k;
                 let jx = (self.rng.unit() - 0.5) * 1.2;
                 let jy = (self.rng.unit() - 0.5) * 1.2;
@@ -351,6 +356,10 @@ impl Hill {
                 });
                 laid += 1;
             }
+        }
+        if !poured.is_empty() {
+            poured.sort_unstable();
+            self.pending.retain(|f| poured.binary_search(&f.i).is_err());
         }
         laid
     }

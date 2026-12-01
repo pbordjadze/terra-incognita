@@ -11,6 +11,9 @@ pub mod spray;
 pub mod tide;
 pub mod view;
 
+#[cfg(test)]
+mod gong_tests;
+
 use crowd::{Crowd, Stroke};
 use sound::Sound;
 use spray::Spray;
@@ -94,6 +97,9 @@ impl Bore {
         self.passed = None;
         self.front = self.tide.front();
         self.zv = None;
+        // a new tide's bore gongs and buzzes afresh, even one begun while the last was still in sight
+        self.struck = false;
+        self.buzzed = false;
     }
 
     fn cut_to(&mut self, k: usize) {

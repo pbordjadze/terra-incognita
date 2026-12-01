@@ -11,6 +11,9 @@ pub mod ip;
 pub mod land;
 mod sound;
 
+#[cfg(test)]
+mod clock_tests;
+
 use land::{Land, RULES, TILT, TILT_MAX};
 use toy_kit::backdrop::BackdropParams;
 use toy_kit::field::Field;
@@ -53,7 +56,9 @@ pub struct Delta {
     lean: [f32; 2],
     fingers: Vec<(u64, [f64; 2])>,
     acc: f64,
+    /// the toy's own clock, from 0 at its first update (the flood arriving), whatever the shell's reads
     t: f64,
+    origin: Option<f64>,
     size_pt: [f64; 2],
     cell_pt: f64,
     ears: std::sync::Arc<sound::Ears>,
@@ -143,6 +148,7 @@ impl Toy for Delta {
             fingers: Vec::new(),
             acc: 0.0,
             t: 0.0,
+            origin: None,
             size_pt,
             cell_pt,
             ears: Default::default(),
@@ -176,7 +182,7 @@ impl Toy for Delta {
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
-        self.t = t;
+        self.t = t - *self.origin.get_or_insert(t);
         let (p, f) = (Self::phone_lean(ctx), self.finger_lean());
         let want = clamp([p[0] + f[0], p[1] + f[1]]);
         let k = 1.0 - (-(dt as f32) / EASE).exp();
@@ -184,11 +190,11 @@ impl Toy for Delta {
             self.lean[0] + (want[0] - self.lean[0]) * k,
             self.lean[1] + (want[1] - self.lean[1]) * k,
         ];
-        self.land.pulse = Self::pulse(t);
+        self.land.pulse = Self::pulse(self.t);
         self.run(dt.min(0.1) * SPEED);
         self.ears.hear(
             &self.land,
-            Self::rains(t),
+            Self::rains(self.t),
             self.lean[0] / TILT_MAX,
             dt as f32,
         );

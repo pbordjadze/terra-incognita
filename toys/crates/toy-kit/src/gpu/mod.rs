@@ -264,8 +264,14 @@ impl Offscreen {
         }
     }
 
-    /// The pixels, RGBA8, rows top down.
+    /// The pixels, RGBA8, rows top down (the checks': a device lost there is a failed check).
     pub fn read(&self, gpu: &Gpu) -> Vec<u8> {
+        self.try_read(gpu).expect("readback")
+    }
+
+    /// The pixels, RGBA8, rows top down, or why not: a device lost (the app in the background, a driver
+    /// reset) can't map its buffer, and an app's share must not end the app.
+    pub fn try_read(&self, gpu: &Gpu) -> anyhow::Result<Vec<u8>> {
         let bpr = (self.width * 4).div_ceil(256) * 256;
         // (the check's alone, and let go at once: not counted)
         let buf = gpu.device.create_buffer(&wgpu::BufferDescriptor {
@@ -301,8 +307,10 @@ impl Offscreen {
         slice.map_async(wgpu::MapMode::Read, |_| {});
         gpu.device
             .poll(wgpu::PollType::wait_indefinitely())
-            .expect("poll");
-        let data = slice.get_mapped_range().expect("mapped");
+            .map_err(|e| anyhow::anyhow!("poll: {e}"))?;
+        let data = slice
+            .get_mapped_range()
+            .map_err(|e| anyhow::anyhow!("mapped: {e:?}"))?;
         let mut out = Vec::with_capacity((self.width * self.height * 4) as usize);
         for y in 0..self.height {
             let row = &data[(y * bpr) as usize..(y * bpr + self.width * 4) as usize];
@@ -313,7 +321,7 @@ impl Offscreen {
                 px.swap(0, 2);
             }
         }
-        out
+        Ok(out)
     }
 }
 

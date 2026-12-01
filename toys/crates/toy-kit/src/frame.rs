@@ -26,6 +26,29 @@ pub struct Frame<T: Toy> {
     started: Option<f64>,
     /// The platform's clock, from its first reading (`Origin`).
     origin: Origin,
+    /// Frames in a row the surface gave none (`Run`).
+    missed: Run,
+}
+
+/// Frames in a row the surface gave no texture (a timeout, the window hidden): the first is logged, then one
+/// line every `EVERY`, since the device's log is a file that grows with every line and a hidden window can
+/// miss every frame for hours.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Run(u64);
+
+impl Run {
+    pub const EVERY: u64 = 300;
+
+    /// One more missed: the count to log with it, or None.
+    pub fn miss(&mut self) -> Option<u64> {
+        self.0 += 1;
+        (self.0 == 1 || self.0.is_multiple_of(Self::EVERY)).then_some(self.0)
+    }
+
+    /// A frame drawn: the run is over.
+    pub fn end(&mut self) {
+        self.0 = 0;
+    }
 }
 
 /// The platform's clock read from its first reading: a phone's counts from when it booted (iOS's display link
@@ -76,6 +99,8 @@ impl<T: Toy> Frame<T> {
         };
         surface.configure(&gpu.device, &config);
         crate::step("the device and the surface");
+        // (the first scale is held as `Host::resize` holds a later one; with no last to keep, 1)
+        let scale = crate::scale_or(scale, 1.0);
         let ctx = Ctx::new(gpu, assets, width.max(1), height.max(1), scale);
         let host = Host::<T>::new(ctx)?;
         Ok(Frame {
@@ -91,6 +116,7 @@ impl<T: Toy> Frame<T> {
             drawn: 0,
             started: None,
             origin: Origin::default(),
+            missed: Run::default(),
         })
     }
 
@@ -134,10 +160,13 @@ impl<T: Toy> Frame<T> {
                 return;
             }
             other => {
-                crate::log(&format!("frame: {other:?}"));
+                if let Some(n) = self.missed.miss() {
+                    crate::log(&format!("frame: {other:?} ({n} in a row)"));
+                }
                 return;
             }
         };
+        self.missed.end();
         let view = frame.texture.create_view(&Default::default());
         self.host.draw(&view);
         self.host.ctx.gpu.queue.present(frame);
@@ -229,14 +258,21 @@ impl<T: Toy> Frame<T> {
         }
     }
 
-    /// The toy as it looks now, drawn again offscreen: (width, height, RGBA8 rows top down), for a share.
+    /// The toy as it looks now, drawn again offscreen: (width, height, RGBA8 rows top down), for a share;
+    /// (0, 0, nothing) when the device can't read it back (lost), which a frame takes as no picture.
     /// Native only: the web's WebAssembly can't wait on a readback.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn snapshot(&mut self) -> (u32, u32, Vec<u8>) {
         let (w, h) = (self.host.ctx.width, self.host.ctx.height);
         let target = crate::gpu::Offscreen::new(&self.host.ctx.gpu, w, h);
         self.host.draw(&target.view);
-        (w, h, target.read(&self.host.ctx.gpu))
+        match target.try_read(&self.host.ctx.gpu) {
+            Ok(px) => (w, h, px),
+            Err(e) => {
+                crate::log(&format!("snapshot: {e}"));
+                (0, 0, Vec::new())
+            }
+        }
     }
 
     /// What the toy keeps when the app goes away, and taking it back (`Toy::save`, `restore`).
@@ -257,3 +293,28 @@ impl<T: Toy> Frame<T> {
         self.host.synth.clone()
     }
 }
+
+/// Writes `text` to `path` whole or not at all: into a file beside it, then renamed over it, so an app killed
+/// or a disk filled mid-write leaves the last save as it was (a plain write empties the file first).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_whole(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = std::path::PathBuf::from(tmp);
+    let written = std::fs::File::create(&tmp).and_then(|mut f| {
+        f.write_all(text.as_bytes())?;
+        f.sync_all()
+    });
+    match written.and_then(|()| std::fs::rename(&tmp, path)) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "frame_tests.rs"]
+mod tests;

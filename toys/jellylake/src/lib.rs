@@ -17,6 +17,9 @@ pub mod slides;
 pub mod sound;
 pub mod trace;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod finger_tests;
+
 use lake::{Events, Lake, State, CHEMOCLINE, RULES, SURFACE};
 use lantern::{picture, Figure, Lantern, Uniform};
 use sound::{chord_tooth, Note, Sound, TEETH};
@@ -280,6 +283,8 @@ impl Toy for JellyfishLake {
         }
         let x = e.x as f32;
         match e.phase {
+            // a second finger leaves the sun with the first
+            Phase::Down if self.finger.is_some() => {}
             Phase::Down => {
                 self.finger = Some((e.id, x));
                 let to = self.day_at(x);
