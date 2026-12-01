@@ -13,6 +13,7 @@
 //! bank, at the giant's greatest.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// What the stage tells the hall, each frame.
@@ -93,7 +94,7 @@ impl Bowl {
         } else {
             dt / 1.1
         };
-        self.amp += (self.want - self.amp) * k.min(1.0);
+        self.amp = rest(self.amp + (self.want - self.amp) * k.min(1.0));
         if self.amp < 1e-5 {
             return 0.0;
         }
@@ -108,8 +109,9 @@ impl Bowl {
             s += (self.ph[i] * tau).sin() * gains[i];
         }
         // the wet finger's stick and slip: a breath of noise near the note, fluttering
-        self.rub[0] += (n - self.rub[0]) * (self.f * dt * 6.0).min(1.0);
-        self.rub[1] += (self.rub[0] - self.rub[1]) * (self.f * dt * 6.0).min(1.0);
+        self.rub[0] = rest(self.rub[0] + (n - self.rub[0]) * (self.f * dt * 6.0).min(1.0));
+        self.rub[1] =
+            rest(self.rub[1] + (self.rub[0] - self.rub[1]) * (self.f * dt * 6.0).min(1.0));
         let flutter = 1.0 + 0.08 * (lfo(t, 5.3) + self.f).sin();
         (s * 0.6 + self.rub[1] * 0.5) * self.amp * flutter
     }
@@ -280,11 +282,11 @@ impl Hall {
         if self.noise().abs() < rate * dt {
             self.peas = 0.4 + 0.6 * self.noise().abs();
         }
-        self.peas *= (-dt / 0.004).exp();
+        self.peas = rest(self.peas * (-dt / 0.004).exp());
         let click = self.peas * n;
         // the card's rattle: a band round 2–4 kHz
-        self.pea_lp += (click - self.pea_lp) * 0.45;
-        self.pea_hp += (self.pea_lp - self.pea_hp) * 0.06;
+        self.pea_lp = rest(self.pea_lp + (click - self.pea_lp) * 0.45);
+        self.pea_hp = rest(self.pea_hp + (self.pea_lp - self.pea_hp) * 0.06);
         rain += (self.pea_lp - self.pea_hp) * (0.006 + 0.2 * c.roll + 0.03 * c.wind);
         // the wind drum: slats against taffeta, a whistle rising with the crank, chopped by the slats
         let crank = c.wind;
@@ -292,14 +294,14 @@ impl Hall {
         let q = 0.035;
         let w0 = (std::f32::consts::TAU * fc * dt).min(1.2);
         let hp = n - self.wind_bp[0] * q * 2.0 - self.wind_bp[1];
-        self.wind_bp[0] += w0 * hp;
-        self.wind_bp[1] += w0 * self.wind_bp[0];
+        self.wind_bp[0] = rest(self.wind_bp[0] + w0 * hp);
+        self.wind_bp[1] = rest(self.wind_bp[1] + w0 * self.wind_bp[0]);
         self.drum = (self.drum + dt * (2.0 + 14.0 * crank)).fract();
         let chop = 0.55 + 0.45 * (self.drum * std::f32::consts::TAU).sin();
         let wind = self.wind_bp[0] * chop * crank * crank * 0.05;
         // the carriage's copper rollers on their wooden runners
-        self.roll_lp[0] += (n - self.roll_lp[0]) * 0.012;
-        self.roll_lp[1] += (self.roll_lp[0] - self.roll_lp[1]) * 0.012;
+        self.roll_lp[0] = rest(self.roll_lp[0] + (n - self.roll_lp[0]) * 0.012);
+        self.roll_lp[1] = rest(self.roll_lp[1] + (self.roll_lp[0] - self.roll_lp[1]) * 0.012);
         self.roller = (self.roller + dt * 9.0 * c.roll).fract();
         let thump = if self.roller < 0.08 { 1.0 } else { 0.6 };
         let rumble = self.roll_lp[1] * 6.0 * c.roll * thump;
@@ -314,10 +316,10 @@ impl Hall {
         self.steps.retain(|(st, _)| *st < 0.3);
         let gong = self.gong_sample(dt);
         // a touch of the hall's echo for the glass: the left a little later than the right
-        self.sm[0] += (glass - self.sm[0]) * 0.5;
+        self.sm[0] = rest(self.sm[0] + (glass - self.sm[0]) * 0.5);
         let dry = rain + wind + rumble + steps * 0.8 + gong * 0.6;
         let l = self.sm[0] * 0.9 + glass * 0.1 + dry;
-        self.sm[1] += (glass - self.sm[1]) * 0.35;
+        self.sm[1] = rest(self.sm[1] + (glass - self.sm[1]) * 0.35);
         let r = self.sm[1] * 0.9 + glass * 0.1 + dry;
         [soft(l * 0.45), soft(r * 0.45)]
     }
