@@ -11,8 +11,9 @@
 //! quarter or more of it. A *flash* is a pair of a view's transitions, opposed. So small things may blink as fast as they like, and many small things moving (a flock over a
 //! red sky) are not a flash because each cell's change comes at its own moment: only a large area
 //! changing together is. Patterns are counted too: when a quarter of a view's cells each flash more
-//! than three times a second on their own (a checkerboard reversing, stripes, a dense flicker),
-//! whatever their phases. More than three flashes in any second fails.
+//! than three times a second, each with most of its neighbours (a checkerboard reversing, stripes),
+//! whatever the phase of one patch against another. Static, or a flock, whose cells each change on
+//! their own, is neither. More than three flashes in any second fails.
 //!
 //! The check plays a plan at 60 frames a second and hands each frame to [`Meter::frame`]
 //! (`<toy>-check flashes`, check_flashes.rs); the meter itself needs no GPU, so its tests are plain.
@@ -46,7 +47,7 @@ struct Track {
     started: bool,
     /// The frame of its last transition, and which way (0: none yet).
     turned: (u64, i8),
-    /// Its transitions' frames in the last second (`Meter::frame` keeps them to the second).
+    /// Its transitions' frames in the last second that its neighbours made with it (`Meter::frame`).
     recent: std::collections::VecDeque<u64>,
 }
 
@@ -68,7 +69,6 @@ impl Track {
             self.dir = if v > self.ext { 1 } else { -1 };
             self.ext = v;
             self.turned = (frame, self.dir);
-            self.recent.push_back(frame);
         }
     }
 }
@@ -223,6 +223,7 @@ impl Meter {
             self.red[i].push(red, 20.0, f32::INFINITY, self.frame);
             values[i] = [l, red];
         }
+        self.patches();
         // each view's mean must move too, by a quarter of a cell's step: the change is the view's, not
         // only its cells' each their own way
         let n = (self.view.0 * self.view.1) as f64;
@@ -264,6 +265,43 @@ impl Meter {
             self.worst = now;
         }
         now
+    }
+
+    /// Each cell that turned this frame along with most of its neighbours (a patch of a pattern, not a
+    /// bird passing or a speck of static) keeps the frame among its recent transitions.
+    fn patches(&mut self) {
+        let together = (self.fps * TOGETHER_S).ceil().max(1.0) as u64;
+        let (cols, rows, frame) = (self.cols, self.rows, self.frame);
+        let mut keep = Vec::new();
+        for r in 0..rows {
+            for c in 0..cols {
+                let t = &self.lum[r * cols + c];
+                if t.turned.0 != frame || t.turned.1 == 0 {
+                    continue;
+                }
+                let around = [
+                    (c > 0).then(|| r * cols + c - 1),
+                    (c + 1 < cols).then(|| r * cols + c + 1),
+                    (r > 0).then(|| (r - 1) * cols + c),
+                    (r + 1 < rows).then(|| (r + 1) * cols + c),
+                ];
+                let there = around.iter().flatten().count();
+                let with = around
+                    .iter()
+                    .flatten()
+                    .filter(|&&j| {
+                        let n = &self.lum[j];
+                        n.turned.1 == t.turned.1 && frame - n.turned.0 < together
+                    })
+                    .count();
+                if with >= there.min(3) {
+                    keep.push(r * cols + c);
+                }
+            }
+        }
+        for i in keep {
+            self.lum[i].recent.push_back(frame);
+        }
     }
 
     /// Patterns: the most flashes in the last second that each of a quarter of some view's cells made
@@ -461,6 +499,28 @@ mod tests {
     }
 
     #[test]
+    fn stripes_reversing_fail() {
+        // stripes 16 points wide, black and white trading places eight times a second
+        let (w, h) = (390u32, 844u32);
+        let mut m = Meter::new(w, h, 1.0, 60.0);
+        for f in 0..120u64 {
+            let flip = (f / 4) % 2;
+            let px: Vec<u8> = (0..w * h)
+                .flat_map(|i| {
+                    let v = if (u64::from(i % w / 16) + flip).is_multiple_of(2) {
+                        255
+                    } else {
+                        0
+                    };
+                    [v, v, v, 255]
+                })
+                .collect();
+            m.frame(&px, w, h);
+        }
+        assert!(m.worst.fails(), "{:?}", m.worst);
+    }
+
+    #[test]
     fn a_patch_flashing_on_white_fails() {
         // 40% of a white screen between white and a grey of luminance 0.6, ten times a second
         let mut m = Meter::new(320, 320, 1.0, 60.0);
@@ -518,9 +578,9 @@ mod tests {
     }
 
     #[test]
-    fn a_dense_twinkle_flashes() {
-        // every cell flips between black and white at its own phase, every few frames: the screen as a
-        // whole never brightens or darkens, but each of its cells flashes ten times a second
+    fn a_dense_twinkle_is_not_a_flash() {
+        // every cell flips between black and white at its own phase, every few frames, like static: the
+        // screen as a whole never brightens or darkens, and no patch of it flashes together
         let (w, h) = (320u32, 320u32);
         let mut m = Meter::new(w, h, 1.0, 60.0);
         for f in 0..120u64 {
@@ -536,7 +596,7 @@ mod tests {
             }
             m.frame(&px, w, h);
         }
-        assert!(m.worst.fails(), "{:?}", m.worst);
+        assert!(!m.worst.fails(), "{:?}", m.worst);
     }
 
     #[test]
