@@ -17,6 +17,8 @@ const FADE: f64 = 0.03;
 const FALLING: usize = 4;
 /// How many synths the audio thread can hand back before Terra tidies (a frame's worth, with room).
 const DONE: usize = 16;
+/// Samples the mixer's scratch holds without growing: 8192 stereo frames, past any platform's block.
+const BUF: usize = 8192 * 2;
 
 /// The mailbox between Terra and its audio thread.
 #[derive(Default)]
@@ -83,7 +85,8 @@ impl Sound {
             now: None,
             level: 0.0,
             falling: Vec::with_capacity(FALLING),
-            buf: Vec::new(),
+            // (room for the largest block a platform asks for, so the audio thread never grows it)
+            buf: Vec::with_capacity(BUF),
         }
     }
 }

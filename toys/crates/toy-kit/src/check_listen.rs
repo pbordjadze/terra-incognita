@@ -117,8 +117,11 @@ impl Ear {
             let calls = crate::heap::calls();
             let t = cpu_us();
             Host::<T>::audio(host.synth.as_ref(), &mut self.buf, 2, self.rate);
-            self.costs.push(cpu_us() - t);
-            if let (Some(a), Some(b)) = (calls, crate::heap::calls()) {
+            let cost = cpu_us() - t;
+            let after = crate::heap::calls();
+            // (pushed after the count is read: the list growing is the check's asking, not the sound's)
+            self.costs.push(cost);
+            if let (Some(a), Some(b)) = (calls, after) {
                 // (counted across every thread: a block whose count moved, the sound or something beside it)
                 self.heard.heap_blocks += usize::from(b != a);
             }
