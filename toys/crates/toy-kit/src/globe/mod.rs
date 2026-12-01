@@ -538,9 +538,9 @@ impl Hand {
                 }
             }
             Phase::Up | Phase::Cancel => {
-                if self.fingers.remove(&e.id).is_none() {
+                let Some(lifted) = self.fingers.remove(&e.id) else {
                     return cam;
-                }
+                };
                 match self.state {
                     HandState::Orbit { id, .. } if id == e.id => {
                         if e.phase == Phase::Up && !self.reduce_motion {
@@ -569,7 +569,7 @@ impl Hand {
                             };
                         }
                     }
-                    HandState::Three { done, .. } => self.state = self.after_three(&cam, done),
+                    HandState::Three { .. } => self.state = self.after_three(lifted),
                     _ => {}
                 }
                 if self.fingers.is_empty() && !matches!(self.state, HandState::Idle) {

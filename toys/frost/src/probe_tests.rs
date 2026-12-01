@@ -30,9 +30,12 @@ fn a_finger_set_down_on_a_device_melts() {
         .finger
         .as_ref()
         .is_some_and(|f| f.mode == Mode::Undecided));
-    // frames for up to two seconds, the GPU given a moment between them to hand its copies back
+    // up to 300 frames (and 30 s, however slow the machine), the GPU given a moment between them to hand its
+    // copies back: the answer comes a frame or two after the finger is set down
     let start = std::time::Instant::now();
-    while start.elapsed().as_secs_f64() < 2.0
+    let mut frames = 0;
+    while frames < 300
+        && start.elapsed().as_secs_f64() < 30.0
         && toy
             .finger
             .as_ref()
@@ -40,6 +43,7 @@ fn a_finger_set_down_on_a_device_melts() {
     {
         toy.update(&mut ctx, t, 1.0 / 30.0);
         t += 1.0 / 30.0;
+        frames += 1;
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert!(

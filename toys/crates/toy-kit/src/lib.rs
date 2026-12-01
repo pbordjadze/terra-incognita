@@ -548,7 +548,8 @@ impl<T: Toy> Host<T> {
             Phase::Up | Phase::Cancel => {
                 let at = self.fingers.remove(&e.id);
                 if !real {
-                    [e.x, e.y] = at.flatten().unwrap_or([0.0, 0.0]);
+                    // (a lift with no place, of a finger never seen down, is no one's)
+                    [e.x, e.y] = at.flatten()?;
                 }
                 (at != Some(None)).then_some(e)
             }

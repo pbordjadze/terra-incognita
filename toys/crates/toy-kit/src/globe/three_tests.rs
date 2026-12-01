@@ -44,19 +44,19 @@ fn the_finger_left_of_three_is_no_swipe() {
 }
 
 #[test]
-fn the_two_fingers_left_of_three_pinch_from_where_they_are() {
+fn the_two_fingers_left_of_three_keep_the_swipe_without_the_lifts_jump() {
     let mut hand = Hand::default();
     let mut cam = three(&mut hand);
+    // the low finger lifts: the mean of those left jumps 67 points up, which is no swipe
     cam = hand.pointer(cam, DISC, ev(1, Phase::Up, 200.0, 300.0));
-    assert!(matches!(hand.state, HandState::Pinch { a: 2, b: 3, .. }));
-    let zoom = cam.zoom;
+    assert!(matches!(hand.state, HandState::Three { done: false, .. }));
     cam = hand.pointer(cam, DISC, ev(3, Phase::Move, 200.0, 101.0));
     assert!(!hand.home_asked, "a one-point move asked for Home");
-    assert!(
-        (cam.zoom - zoom).abs() < 0.02 * zoom,
-        "{zoom} to {}",
-        cam.zoom
-    );
+    // the two left swiping on up still go Home
+    for (id, y) in [(2, 240.0), (3, 40.0)] {
+        cam = hand.pointer(cam, DISC, ev(id, Phase::Move, 200.0, y));
+    }
+    assert!(hand.home_asked, "the swipe finished by two went nowhere");
 }
 
 #[test]
