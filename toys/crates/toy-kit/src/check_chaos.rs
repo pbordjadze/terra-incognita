@@ -533,11 +533,12 @@ pub fn chaos_main<T: Toy>(name: &'static str, args: &[String]) {
     }
 }
 
-/// The check's monkey modes by name: `chaos`, `listen`.
+/// The check's modes by name: the monkey's `chaos` and `listen`, and `flashes`.
 pub(super) fn mode<T: Toy>(cmd: &str) -> Option<fn(&'static str, &[String])> {
     match cmd {
         "chaos" => Some(chaos_main::<T>),
         "listen" => Some(listen_main::<T>),
+        "flashes" => Some(super::flashes::flashes_main::<T>),
         _ => None,
     }
 }

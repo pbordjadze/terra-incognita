@@ -1251,10 +1251,7 @@ pub fn main<T: Toy>(name: &'static str) {
     if let Some(run) = args.first().and_then(|a| chaos::mode::<T>(a)) {
         return run(name, &args[1..]);
     }
-    match args.first().map(String::as_str) {
-        Some("flashes") => flashes::flashes_main::<T>(name, &args[1..]),
-        _ => main_with::<T>(name, &args),
-    }
+    main_with::<T>(name, &args)
 }
 
 /// The same, with the arguments given (without the program's name): a binary that checks several
