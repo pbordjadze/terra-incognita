@@ -13,6 +13,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(homages());
     all.extend(far_places());
     all.extend(senses());
+    all.extend(night_homages());
+    all.extend(cold_places());
     all
 }
 
@@ -248,6 +250,12 @@ fn senses() -> Vec<Door> {
             degree: 2,
             open: rooms::open::<quake::Quake>,
         },
+    ]
+}
+
+/// Night toys after Paint by Moonlight (Nov 30).
+fn night_homages() -> Vec<Door> {
+    vec![
         Door {
             id: "moonbow",
             name: "Moonbow",
@@ -288,6 +296,12 @@ fn senses() -> Vec<Door> {
             degree: 1,
             open: rooms::open::<hatchlings::Hatchlings>,
         },
+    ]
+}
+
+/// Cold and high places (Nov 30).
+fn cold_places() -> Vec<Door> {
+    vec![
         Door {
             id: "singingice",
             name: "Singing Ice",
