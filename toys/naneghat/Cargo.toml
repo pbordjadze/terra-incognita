@@ -1,0 +1,23 @@
+[package]
+name = "naneghat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Naneghat (a working title): the monsoon wind up the Western Ghats' scarp blowing the waterfall back up over the lip, on a multiplane stand of glass with tracing-paper fog."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "naneghat-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

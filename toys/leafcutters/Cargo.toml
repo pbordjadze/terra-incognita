@@ -1,0 +1,25 @@
+[package]
+name = "leafcutters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Leafcutters (a working title): leafcutter ants at La Selva, Costa Rica, carrying leaf home on a cleared trail, cut from coloured paper as in Shanghai's paper-cut films."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "leafcutters-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

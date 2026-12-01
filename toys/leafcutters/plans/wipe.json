@@ -1,0 +1,4 @@
+{ "_": "A drag across the floor trail wipes its scent: the cymbals and the big gong; the ants reaching the gap stop and cast about (the drum rolls) while a queue backs up behind them, until a few venture across, lay it again and the stream flows (two strokes of the small gong).", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 30,
+  "events": [ { "t": 1.0, "drag": ["over floor trail", "under floor trail"], "for": 0.35 } ], "strict_taps": true,
+  "film": { "from": 0.5, "to": 16.0, "every": 0.1, "fingers": true },
+  "shots": [0.9, 3.0, 6.0, 10.0, 16.0, 20.0], "audio": true }
