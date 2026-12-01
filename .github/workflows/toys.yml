@@ -125,7 +125,7 @@ jobs:
         run: |
           mkdir -p build/out
           # this job's share: every OF-th plan from the SHARD-th (all of them when OF is 1)
-          ls ${{ matrix.toy }}/plans/*.json | awk -v s="$SHARD" -v n="$OF" '(NR - 1) % n == s - 1' > build/plans.txt
+          printf '%s\n' ${{ matrix.toy }}/plans/*.json | awk -v s="$SHARD" -v n="$OF" '(NR - 1) % n == s - 1' > build/plans.txt
           mapfile -t PLANS < build/plans.txt
           test "${#PLANS[@]}" -gt 0
           for p in "${PLANS[@]}"; do
