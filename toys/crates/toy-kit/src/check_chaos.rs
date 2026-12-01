@@ -59,7 +59,7 @@ use std::time::Instant;
 #[serde(default)]
 pub struct Budget {
     /// `Toy::new`'s own work (what a touch on its light does at once in Terra). 80 ms (150 until Dec 1, 2026:
-    /// every toy Terra holds now opens in under 55 ms on CI's runner and here, a pipeline compiled or a
+    /// every toy Terra holds now opens in at most 41 ms here and 37 on CI's runner, a pipeline compiled or a
     /// picture decoded going to a `Later` and its warming).
     pub open_ms: f64,
     /// The longest slice of its warming.

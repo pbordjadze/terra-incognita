@@ -80,7 +80,7 @@ pub struct Acqua {
 
 /// The lantern slide decoded and what is made from it: the décor's glass the water reflects, and the
 /// projector (its pipeline). Made on a thread of its own while the card rises: at the touch they took about
-/// 60 ms of an opening the kit holds to 150.
+/// 60 ms of the opening, now held to 80 ms by the monkey.
 struct Slide {
     decor: Decor,
     projector: Projector,
