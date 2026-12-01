@@ -10,6 +10,7 @@
 //! A small room's reverberation (the Musée Grévin's Cabinet fantastique) over everything.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 use crate::piano::{Mood, Piano};
@@ -224,7 +225,8 @@ impl Voice {
     fn wind(&mut self, n: f32) -> f32 {
         let want = self.cue.wind.max(self.cue.push);
         let k = if want > self.crank { 0.0009 } else { 0.00012 };
-        self.crank += (want - self.crank) * k;
+        // (each recursion here comes to rest at zero once quiet, never in slow subnormal numbers)
+        self.crank = rest(self.crank + (want - self.crank) * k);
         let speed = self.crank;
         let turns = (0.3 + 2.6 * speed) / self.rate; // turns a sample
         let before = self.angle;
@@ -242,14 +244,14 @@ impl Voice {
         let f = 2.0 * (std::f32::consts::PI * fc / self.rate).sin();
         let q = 0.32;
         let high = n - self.wf[0] - q * self.wf[1];
-        self.wf[1] += f * high;
-        self.wf[0] += f * self.wf[1];
+        self.wf[1] = rest(self.wf[1] + f * high);
+        self.wf[0] = rest(self.wf[0] + f * self.wf[1]);
         let band = self.wf[1].clamp(-4.0, 4.0);
         // the axle's knock, once a turn (a low, damped wooden note)
         if (self.angle / 8.0).floor() > (before / 8.0).floor() {
             self.wf[2] = 1.0;
         }
-        self.wf[2] *= 0.9985;
+        self.wf[2] = rest(self.wf[2] * 0.9985);
         self.wf[3] =
             (self.wf[3] + 2.0 * std::f32::consts::PI * 95.0 / self.rate) % std::f32::consts::TAU;
         let knock = self.wf[2] * self.wf[2] * self.wf[3].sin() * 0.25 * speed;
@@ -302,11 +304,11 @@ impl Voice {
         self.drum[0] += hit * 0.5;
         self.drum[2] += hit * 0.3;
         let (a, b) = (self.drum[0], self.drum[1]);
-        self.drum[0] = (a * w0.cos() - b * w0.sin()) * 0.9993;
-        self.drum[1] = (a * w0.sin() + b * w0.cos()) * 0.9993;
+        self.drum[0] = rest((a * w0.cos() - b * w0.sin()) * 0.9993);
+        self.drum[1] = rest((a * w0.sin() + b * w0.cos()) * 0.9993);
         let (c, d) = (self.drum[2], self.drum[3]);
-        self.drum[2] = (c * w1.cos() - d * w1.sin()) * 0.999;
-        self.drum[3] = (c * w1.sin() + d * w1.cos()) * 0.999;
+        self.drum[2] = rest((c * w1.cos() - d * w1.sin()) * 0.999);
+        self.drum[3] = rest((c * w1.sin() + d * w1.cos()) * 0.999);
         let body = self.drum[0] + self.drum[2];
         body + n * body.abs() * 1.4
     }
@@ -315,7 +317,7 @@ impl Voice {
     /// bursts as the drains boil.
     fn warbler(&mut self, n: f32) -> f32 {
         let want = (self.cue.bubbling / 25.0).clamp(0.0, 1.0);
-        self.gate += (want - self.gate) * 0.0002;
+        self.gate = rest(self.gate + (want - self.gate) * 0.0002);
         if self.gate < 0.01 {
             return 0.0;
         }
@@ -333,7 +335,7 @@ impl Voice {
             self.click -= 1.0;
             self.click_env = 1.0;
         }
-        self.click_env *= 0.992;
+        self.click_env = rest(self.click_env * 0.992);
         n * self.click_env * 0.012
     }
 
@@ -422,7 +424,7 @@ impl Room {
         let mut out = [0.0f32; 2];
         for (k, (buf, at, g)) in self.combs.iter_mut().enumerate() {
             let y = buf[*at];
-            buf[*at] = x + y * *g;
+            buf[*at] = rest(x + y * *g);
             *at = (*at + 1) % buf.len();
             out[k / 4] += y * 0.25;
         }
@@ -430,7 +432,7 @@ impl Room {
             let side = k / 2;
             let y = buf[*at];
             let v = out[side] + y * 0.5;
-            buf[*at] = v;
+            buf[*at] = rest(v);
             *at = (*at + 1) % buf.len();
             out[side] = y - v * 0.5;
         }

@@ -341,12 +341,12 @@ impl Piano {
                 p.re = re;
                 p.im = im;
                 x += re * p.amp;
-                p.amp *= p.decay;
+                p.amp = toy_kit::voice::rest(p.amp * p.decay);
                 live = true;
             }
             // the hammer's felt: a short thud of noise
             x += n * note.thud;
-            note.thud *= 0.985;
+            note.thud = toy_kit::voice::rest(note.thud * 0.985);
             note.held -= dt;
             if note.held < 0.0 {
                 note.damp *= release;
@@ -362,7 +362,7 @@ impl Piano {
             r += x * (0.55 + 0.3 * note.pan);
         }
         // the cabinet's warmth: a gentle low-pass on the thud's hiss
-        self.lp += 0.5 * ((l + r) * 0.5 - self.lp);
+        self.lp = toy_kit::voice::rest(self.lp + 0.5 * ((l + r) * 0.5 - self.lp));
         (l * 0.7 + self.lp * 0.3, r * 0.7 + self.lp * 0.3)
     }
 }
