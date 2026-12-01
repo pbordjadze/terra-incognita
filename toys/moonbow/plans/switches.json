@@ -1,0 +1,7 @@
+{"_": "The rules as switches, each off then on: the eye seeing colour (the bands fill with no finger), the moon climbing past 42° (the bow sinks into the chasm), the second bounce gone (no second bow, no dark band), low water (the falls thin, the spray and the bow with it).", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 20,
+ "events": [{"t": 1.0, "tap": "rules"}, {"t": 1.3, "switch": [0, false]}, {"t": 1.6, "tap": [195, 200], "inert": true},
+            {"t": 6.5, "tap": "rules"}, {"t": 6.8, "switch": [0, true]}, {"t": 7.0, "switch": [1, false]}, {"t": 7.3, "tap": [195, 200], "inert": true},
+            {"t": 11.5, "tap": "rules"}, {"t": 11.8, "switch": [1, true]}, {"t": 12.0, "switch": [0, false]}, {"t": 12.2, "switch": [2, false]}, {"t": 12.5, "tap": [195, 200], "inert": true},
+            {"t": 17.5, "tap": "rules"}, {"t": 17.8, "switch": [2, true]}, {"t": 18.0, "switch": [3, false]}, {"t": 18.3, "tap": [195, 200], "inert": true},
+            {"t": 23.5, "tap": "rules"}, {"t": 23.8, "switch": [3, true]}, {"t": 24.0, "switch": [0, true]}, {"t": 24.3, "tap": [195, 200], "inert": true}],
+ "shots": [{"t": 1.2, "name": "sheet"}, {"t": 6.2, "name": "colour-seen"}, {"t": 11.2, "name": "moon-high"}, {"t": 17.2, "name": "no-second-bounce"}, {"t": 23.2, "name": "low-water"}, {"t": 25.9, "name": "all-on"}]}

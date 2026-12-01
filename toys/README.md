@@ -39,6 +39,10 @@ the owner's to decide):
 | Fairy Circles: the bare circles in NamibRand's grass, spaced like a honeycomb by the grass's own competition for water; a finger rains (off Terra's map since Nov 21, 2026: it never visibly moved) | `fairy/` | `com.pbordjadze.toy.fairy` | none: not on the phone |
 | The Silver Dragon: the Qiantang River's tidal bore at Yanguan, China, in ink wash; the tide comes up the river as one breaking wave and bursts along the seawall by the crowd; drag the moon through its month and the bore grows at springs, fades at neaps | `bore/` | `com.pbordjadze.toy.bore` | inside Terra |
 | The Quake: earthquakes under the Los Angeles basin on a Rutt/Etra scan processor; a held finger tears a fault, longer for bigger (Wells & Coppersmith), its two waves crossing the basin at their real speeds as hard as NGA-West2's median and the ground's reported amplification say; big ones bring Reasenberg & Jones aftershocks, a shake the next; a tap stands you somewhere, jolt then roll; left alone, the basin's great quakes of the last century in turn | `quake/` | `com.pbordjadze.toy.quake` | inside Terra |
+| Moonbow: the lunar rainbow in the spray of Victoria Falls, seen from the Knife-Edge; white to the eye, a held finger is a long exposure and it colours in band by band, as the Thuillier workshop coloured Méliès' prints by hand, in Paint by Moonlight's paints | `moonbow/` | `com.pbordjadze.toy.moonbow` | inside Terra |
+| Victoria: *Victoria amazonica* on Lago Janauari by Manaus, opening white and warm at dusk, closing on its beetles, opening pink the next night to let them go; 1932 ink-and-paint cels in Paint by Moonlight's night; a tap moves a flower on | `victoria/` | `com.pbordjadze.toy.victoria` | inside Terra |
+| Grunion Run: grunion spawning on Cabrillo Beach after the spring tide's high water, on one charcoal sheet drawn and erased as Kentridge's drawings for projection are; a tap sends a wave | `grunion/` | `com.pbordjadze.toy.grunion` | inside Terra |
+| Hatchlings: green turtle hatchlings at Tortuguero crawling to the brighter sea horizon, painted stroke by stroke on cels as Schwizgebel paints; a held finger is a torch that leads them astray | `hatchlings/` | `com.pbordjadze.toy.hatchlings` | inside Terra |
 
 Rust on wgpu, as Adrift is. Nothing is a web view; nothing is fetched at run time; no accounts, no analytics.
 One exception, by design: Screw plays a song that is the reader's own file, opened from Files (the kit's
@@ -76,17 +80,23 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     fling, Home by over-pinch or three fingers up): a globe toy calls `globe.set_home()` once its
     opening camera is set, and lets its own camera wait while `globe.hand.busy()`.
   - `info`: the one mark (painting-company row 355, Nov 15 2026: five marks became one), three dots
-    bottom right, an amber dot beside them while any rule is switched off. A toy's `demo()` gives its one
+    bottom right where the kit draws it (the web; a native frame's is an info button at the top right), an
+    amber dot beside them while any rule is switched off. A toy's `demo()` gives its one
     gesture (strokes, played as real touches under a ghost fingertip) and one short line (under ten words:
     what it is and the gesture); the shell sets the line on a small dark glass. The demo opens by itself a
-    second into a toy's first visit (`info::First`; in Terra, each toy's first opening since launch).
+    second into a toy's first visit (`info::First`; in Terra, each toy's first opening ever, kept in
+    `terra/src/keep.rs`, and the Earth's own once, on a first launch), and as it ends the mark glints once.
     A toy with `rules()` makes the mark open one sheet instead (the frame's own: on an iPhone the system's
     sheet, its fitted height undimmed so the toy stays live above it, and the mark an info button at the top
     right, with a back button and the edge's swipe for the way back): in two
     to four short lines (about fifty words), the rules the real thing follows (the starlings' seven
-    nearest, a wave faster in deeper water) and how a finger joins in; under them each rule of
-    `switches()` as a line with its switch; then "Show me" (the demo again) and, for a toy with
-    `origins()`, "Where this comes from". Switches stay as the reader left them when the sheet closes, for
+    nearest, a wave faster in deeper water) and how a finger joins in; above them each rule of
+    `switches()` as a line with its switch, then "Show me" (the demo again) and, for a toy with
+    `museum()`, "In the museum": a door for each wing it has labels in (Animation, Sound, Science, Place),
+    a wall label each for the film or process its look follows, its sound's voice, the real thing and the
+    place to go and see it, each with a link out to the original (a toy with `origins()` words alone keeps
+    "Where this comes from")
+    (`tools/toys/museum_check.py` fails a globe toy without one). Switches stay as the reader left them when the sheet closes, for
     as long as the toy is held (in Terra, until its card is put away). Every toy on Terra's globe has
     switches (painting-company row 358): rules whose switch, off, changes what you see or hear within
     seconds, and a `plans/switches.json` that turns one; `tools/toys/switches_check.py` (in `ci/lint.sh`)

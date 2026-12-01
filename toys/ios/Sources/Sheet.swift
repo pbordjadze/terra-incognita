@@ -1,19 +1,23 @@
 // The toy's sheet as the iPhone's own (toy-kit's chrome.rs `Sheet`): a system sheet with a grabber, sized
 // to what it holds and undimmed there, so the toy stays live above it while a rule is switched; pulled up to
-// full height when the words need it. The rules page (the lines, the note, the switches, the style's credit,
-// "Show me" and "Where this comes from") is its root; the origins page is pushed onto it, and the navigation's
-// own back returns. Every change is the kit's: the sheet sends what the reader did (`tell`) and shows what
-// the chrome says next; a swipe down or Close is "close".
+// full height when the words need it. The rules page (the switches, "Show me" and the museum's wings, then the
+// lines, the note and the style's credit) is its root; the origins page (the museum: a wing's labels, its other wings as
+// tabs) is pushed onto it, and the navigation's own back returns. Every change is the kit's: the sheet sends what the reader did (`tell`) and shows what
+// the chrome says next; a swipe down or Close is "close". Always dark, as Terra is night; on iOS 26 the page is
+// clear, so the sheet is the system's Liquid Glass with the toy softly behind it.
 import UIKit
 
 final class ToySheet: UINavigationController, UIAdaptivePresentationControllerDelegate, UINavigationControllerDelegate {
     weak var toy: ToyView?
     static let fit = UISheetPresentationController.Detent.Identifier("fit")
+    /// Each museum wing's sign on its door.
+    static let sign = ["look": "film", "sound": "music.note", "real": "atom", "place": "mappin.and.ellipse"]
 
     init(toy: ToyView) {
         self.toy = toy
         super.init(nibName: nil, bundle: nil)
         delegate = self
+        overrideUserInterfaceStyle = .dark
         navigationBar.prefersLargeTitles = false
         presentationController?.delegate = self
         if let s = sheetPresentationController {
@@ -26,7 +30,8 @@ final class ToySheet: UINavigationController, UIAdaptivePresentationControllerDe
             s.prefersScrollingExpandsWhenScrolledToEdge = false
             s.prefersEdgeAttachedInCompactHeight = true
             s.widthFollowsPreferredContentSizeWhenEdgeAttached = true
-            s.preferredCornerRadius = 24
+            // (iOS 26's glass sheet takes the screen's own corners)
+            if #unavailable(iOS 26.0) { s.preferredCornerRadius = 24 }
         }
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -114,7 +119,11 @@ final class SheetPage: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        if #available(iOS 26.0, *) {
+            view.backgroundColor = .clear
+        } else {
+            view.backgroundColor = .systemBackground
+        }
         stack.axis = .vertical
         stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -158,9 +167,10 @@ final class SheetPage: UIViewController {
 
     /// The chrome's page: the switches moved in place when only they changed, else built again.
     func show(_ s: Chrome.Sheet, about: Chrome.About?) {
-        navigationItem.title = origins ? "Where this comes from" : (about?.name ?? "")
+        navigationItem.title = !origins ? (about?.name ?? "") : (s.wings.isEmpty ? "Where this comes from" : "In the museum")
         let same = shown.map { a in
             a.lines == s.lines && a.note == s.note && a.style == s.style && a.demo == s.demo && a.origins == s.origins
+                && a.exhibits == s.exhibits && a.wings == s.wings && a.wing == s.wing
                 && a.switches.map(\.label) == s.switches.map(\.label)
         } ?? false
         shown = s
@@ -175,18 +185,96 @@ final class SheetPage: UIViewController {
     func build(_ s: Chrome.Sheet) {
         for v in stack.arrangedSubviews { v.removeFromSuperview() }
         switches = []
-        for line in s.lines { stack.addArrangedSubview(text(line, .body, .label)) }
-        if !s.note.isEmpty { stack.addArrangedSubview(text(s.note, .footnote, .secondaryLabel)) }
+        // the rules page: what a finger can do first (the switches, "Show me"), then the words, then the credit
         if !s.switches.isEmpty {
-            if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(16, after: last) }
             for (i, sw) in s.switches.enumerated() { stack.addArrangedSubview(row(sw, i)) }
         }
+        if s.demo || (s.origins && s.wings.isEmpty) { stack.addArrangedSubview(buttons(s)) }
+        if !origins && !s.wings.isEmpty { doors(s.wings) }
+        if origins && s.wings.count > 1 { stack.addArrangedSubview(tabs(s)) }
+        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(18, after: last) }
+        for line in s.lines { stack.addArrangedSubview(text(line, .body, .label)) }
+        if !s.note.isEmpty { stack.addArrangedSubview(text(s.note, .footnote, .secondaryLabel)) }
         if let style = s.style {
-            let credit = text(style.credit, .footnote, .secondaryLabel)
-            stack.addArrangedSubview(credit)
-            if let before = stack.arrangedSubviews.dropLast().last { stack.setCustomSpacing(16, after: before) }
+            if let before = stack.arrangedSubviews.last { stack.setCustomSpacing(16, after: before) }
+            stack.addArrangedSubview(text(style.credit, .footnote, .secondaryLabel))
         }
-        if s.demo || s.origins { stack.addArrangedSubview(buttons(s)) }
+        for e in s.exhibits {
+            if let before = stack.arrangedSubviews.last { stack.setCustomSpacing(24, after: before) }
+            stack.addArrangedSubview(label(e))
+        }
+    }
+
+    /// The museum's wings as doors under "In the museum": one tinted tile each, its sign over its name, a tap
+    /// opening that wing's labels.
+    func doors(_ wings: [Chrome.Wing]) {
+        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(20, after: last) }
+        let head = text("In the museum", .footnote, .secondaryLabel)
+        head.accessibilityTraits = .header
+        stack.addArrangedSubview(head)
+        stack.setCustomSpacing(8, after: head)
+        let tiles: [UIButton] = wings.map { w in
+            var c = UIButton.Configuration.tinted()
+            c.title = w.name
+            c.image = UIImage(systemName: ToySheet.sign[w.kind] ?? "building.columns")
+            c.imagePlacement = .top
+            c.imagePadding = 6
+            c.titleLineBreakMode = .byTruncatingTail
+            c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+                var a = a
+                a.font = UIFont.preferredFont(forTextStyle: .caption1)
+                return a
+            }
+            c.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 4, bottom: 10, trailing: 4)
+            c.cornerStyle = .large
+            let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in
+                self?.toy?.tell(["wing": ["kind": w.kind]])
+            })
+            b.accessibilityLabel = "\(w.name), in the museum"
+            return b
+        }
+        let row = UIStackView(arrangedSubviews: tiles)
+        row.distribution = .fillEqually
+        row.spacing = 8
+        stack.addArrangedSubview(row)
+    }
+
+    /// The origins page's wings as a segmented control, the shown one chosen.
+    func tabs(_ s: Chrome.Sheet) -> UIView {
+        let seg = UISegmentedControl(items: s.wings.map(\.name))
+        seg.selectedSegmentIndex = s.wings.firstIndex { $0.kind == s.wing } ?? 0
+        seg.addAction(UIAction { [weak self, weak seg] _ in
+            guard let seg, let shown = self?.shown, seg.selectedSegmentIndex < shown.wings.count else { return }
+            self?.toy?.tell(["wing": ["kind": shown.wings[seg.selectedSegmentIndex].kind]])
+        }, for: .valueChanged)
+        return seg
+    }
+
+    /// A museum label: the work in italic serif, who/where/when, how it was made, and a link out to the original
+    /// (Safari, outside the app). Its wing is the tab above it.
+    func label(_ e: Chrome.Exhibit) -> UIView {
+        let title = text(e.title, .title3, .label)
+        let base = UIFont.preferredFont(forTextStyle: .title3).fontDescriptor
+        if let serif = base.withDesign(.serif)?.withSymbolicTraits(.traitItalic) {
+            title.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: UIFont(descriptor: serif, size: 0))
+        }
+        var views: [UIView] = [title, text(e.by, .subheadline, .secondaryLabel), text(e.how, .body, .label)]
+        if let see = e.see, let url = URL(string: see.url) {
+            var c = UIButton.Configuration.plain()
+            c.title = see.label
+            c.image = UIImage(systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(scale: .small))
+            c.imagePlacement = .trailing
+            c.imagePadding = 4
+            c.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0)
+            let b = UIButton(configuration: c, primaryAction: UIAction { _ in UIApplication.shared.open(url) })
+            b.accessibilityHint = "Opens in Safari"
+            b.contentHorizontalAlignment = .leading
+            views.append(b)
+        }
+        let v = UIStackView(arrangedSubviews: views)
+        v.axis = .vertical
+        v.spacing = 3
+        return v
     }
 
     func text(_ s: String, _ style: UIFont.TextStyle, _ color: UIColor) -> UILabel {
@@ -225,7 +313,7 @@ final class SheetPage: UIViewController {
         return row
     }
 
-    /// "Show me" and "Where this comes from", side by side.
+    /// "Show me" and (a toy whose origins are words, not a museum) "Where this comes from", side by side.
     func buttons(_ s: Chrome.Sheet) -> UIView {
         var out: [UIButton] = []
         if s.demo {
@@ -238,7 +326,7 @@ final class SheetPage: UIViewController {
                 self?.toy?.tell(["demo": ["t": CACurrentMediaTime()]])
             }))
         }
-        if s.origins {
+        if s.origins && s.wings.isEmpty {
             var c = UIButton.Configuration.plain()
             c.title = "Where this comes from"
             c.image = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(scale: .small))
@@ -251,7 +339,7 @@ final class SheetPage: UIViewController {
         row.alignment = .center
         let wrap = UIStackView(arrangedSubviews: [row, UIView()])
         wrap.axis = .horizontal
-        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(18, after: last) }
+        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(14, after: last) }
         return wrap
     }
 }

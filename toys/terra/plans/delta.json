@@ -1,7 +1,7 @@
 {
- "_": "The Delta, its light at the Okavango Delta, Botswana, a flood steered by the phone's tilt. Touched, its card comes up; the card touched, it opens, feeling the phone; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":16.0,\"lat\":-25.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\"]}",
- "seconds": 15,
+ "_": "The Delta, its light at the Okavango Delta, Botswana, a flood steered by the phone's tilt. Touched, its card comes up; the card touched, it opens, feeling the phone; the Earth mark puts it back. Its light gathers with Moonbow's here: more touches bring the Earth nearer until the lights part, and the last finds the Delta.",
+ "restore": "{\"camera\":{\"lon\":16.0,\"lat\":-25.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\"]}",
+ "seconds": 18.2,
  "fps": 20,
  "events": [
   {
@@ -32,10 +32,18 @@
   },
   {
    "t": 4.1,
+   "tap": "delta"
+  },
+  {
+   "t": 5.7,
+   "tap": "delta"
+  },
+  {
+   "t": 7.3,
    "tap": "card"
   },
   {
-   "t": 9.5,
+   "t": 12.7,
    "tap": "earth"
   }
  ],
@@ -45,33 +53,33 @@
    "name": "the-light"
   },
   {
-   "t": 3.7,
+   "t": 6.9,
    "name": "light-touched"
   },
   {
-   "t": 3.7,
+   "t": 6.9,
    "name": "card"
   },
   {
-   "t": 4.5,
+   "t": 7.7,
    "name": "opening"
   },
   {
-   "t": 8.0,
+   "t": 11.2,
    "name": "inside"
   },
   {
-   "t": 10.5,
+   "t": 13.7,
    "name": "back-to-card"
   },
   {
-   "t": 14.8,
+   "t": 18.0,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 15,
+  "to": 18.2,
   "every": 0.1
  }
 }

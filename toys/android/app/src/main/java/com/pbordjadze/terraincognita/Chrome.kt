@@ -14,13 +14,24 @@ data class Chrome(
     val title: String?,
     val buttons: List<Button>,
     val back: String?,
+    /** Whether the way back is a button too (else the system's back gesture alone). */
+    val backShown: Boolean,
     val music: Boolean,
     val senses: Senses,
 ) {
     data class About(val name: String, val place: String, val line: String)
 
-    /** `what`: "none", "demo" or "sheet"; `off`: a rule is switched off (the amber dot). */
-    data class Mark(val what: String, val off: Boolean)
+    /** `what`: "none", "demo" or "sheet"; `off`: a rule is switched off (the amber dot); `glint`: a ring breathes
+     *  out of the button, once, as a toy's first demo ends. */
+    data class Mark(val what: String, val off: Boolean, val glint: Boolean)
+
+    /** A museum label (toy-kit info.rs `Exhibit`): `kind` "look", "sound" or "real"; the work, who/where/when,
+     *  how it was made, and where to see the original (the browser, outside the app). */
+    data class Exhibit(val kind: String, val title: String, val by: String, val how: String, val see: Link?)
+
+    data class Link(val label: String, val url: String)
+
+    data class Wing(val kind: String, val name: String)
 
     data class Switch(val label: String, val on: Boolean)
 
@@ -35,6 +46,11 @@ data class Chrome(
         val style: Credit?,
         val demo: Boolean,
         val origins: Boolean,
+        /** The museum's wings this toy has labels in: the rules page's doors, the origins page's tabs. */
+        val wings: List<Wing>,
+        /** The wing the origins page shows; its labels are `exhibits`. */
+        val wing: String?,
+        val exhibits: List<Exhibit>,
         val top: Boolean,
     )
 
@@ -55,7 +71,7 @@ data class Chrome(
             val s = o.getJSONObject("senses")
             return Chrome(
                 about = o.obj("about")?.let { About(it.getString("name"), it.getString("place"), it.getString("line")) },
-                mark = Mark(m.getString("what"), m.getBoolean("off")),
+                mark = Mark(m.getString("what"), m.getBoolean("off"), m.getBoolean("glint")),
                 sheet = o.obj("sheet")?.let(::sheet),
                 caption = o.text("caption"),
                 label = o.obj("label")?.let {
@@ -67,6 +83,7 @@ data class Chrome(
                     Button(it.getString("label"), at.getDouble(0), at.getDouble(1))
                 },
                 back = o.text("back"),
+                backShown = o.getBoolean("back_shown"),
                 music = o.getBoolean("music"),
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
             )
@@ -82,6 +99,14 @@ data class Chrome(
             },
             demo = o.getBoolean("demo"),
             origins = o.getBoolean("origins"),
+            wings = o.getJSONArray("wings").objects().map { Wing(it.getString("kind"), it.getString("name")) },
+            wing = o.text("wing"),
+            exhibits = o.getJSONArray("exhibits").objects().map {
+                Exhibit(
+                    it.getString("kind"), it.getString("title"), it.getString("by"), it.getString("how"),
+                    it.obj("see")?.let { l -> Link(l.getString("label"), l.getString("url")) },
+                )
+            },
             top = o.getBoolean("top"),
         )
 
@@ -102,7 +127,9 @@ object Say {
     fun back() = """{"back":{"t":${now()}}}"""
     fun press(i: Int) = """{"press":{"i":$i,"t":${now()}}}"""
     fun switch(i: Int, on: Boolean) = """{"switch":{"i":$i,"on":$on}}"""
+    fun wing(kind: String) = """{"wing":{"kind":"$kind"}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
+    fun text(scale: Float) = """{"text":{"scale":$scale}}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""
     const val CLOSE = "\"close\""
