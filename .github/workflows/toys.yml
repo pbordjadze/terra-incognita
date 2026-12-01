@@ -119,6 +119,16 @@ jobs:
             cargo run -q --release -p ${{ matrix.toy }} --bin ${{ matrix.toy }}-check -- play "$p" "build/out/$n" | tee "build/out/$n.log"
             if [ -d "build/out/$n/film" ] && command -v ffmpeg > /dev/null; then bash ../tools/toys/film.sh "build/out/$n" "$p" && rm -rf "build/out/$n/film"; fi
           done
+      - name: Flashes (photosensitivity, toy-kit flashes.rs)
+        working-directory: toys
+        shell: bash
+        # every plan again at 60 frames a second, each frame measured as WCAG 2.3.1 counts flashes: more than
+        # three a second over a quarter of 10 degrees of the view fails. Gates Terra and the toys it holds.
+        run: |
+          T=${{ matrix.toy }}
+          if cargo run -q --release -p "$T" --bin "$T-check" -- flashes "$T/plans" | tee build/out/flashes.log; then exit 0; fi
+          if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
+          echo "::warning::$T flashes past WCAG's limit, and Terra doesn't hold it (reported, not gated): build/out/flashes.log"
       - name: The monkey (performance and invariants, toy-kit check_chaos.rs)
         working-directory: toys
         shell: bash

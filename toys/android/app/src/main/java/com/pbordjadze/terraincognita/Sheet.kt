@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -142,8 +143,13 @@ private fun Doors(wings: List<Chrome.Wing>, view: TerraView) {
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(SIGN[w.kind] ?: "", style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif))
-                        Text(w.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        // (the button's description says it all: TalkBack reads neither the sign's glyph nor the name twice)
+                        Text(
+                            SIGN[w.kind] ?: "",
+                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
+                        Text(w.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
                     }
                 }
             }

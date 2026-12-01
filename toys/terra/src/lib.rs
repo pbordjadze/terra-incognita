@@ -77,6 +77,38 @@ struct Up {
     gone: Option<f64>,
 }
 
+/// How far the card has risen at `t` (0 below the screen .. 1 at rest); under Reduce Motion it is up
+/// or away at once, never sliding.
+fn rise(card: Option<Up>, t: f64, reduce_motion: bool) -> f64 {
+    let r = match card {
+        Some(Up { gone: Some(_), .. }) if reduce_motion => 0.0,
+        Some(Up { gone: Some(t1), .. }) => 1.0 - (t - t1) / card::RISE,
+        Some(Up { t0, .. }) if !reduce_motion => (t - t0) / card::RISE,
+        Some(_) => 1.0,
+        None => 0.0,
+    };
+    r.clamp(0.0, 1.0)
+}
+
+#[test]
+fn under_reduce_motion_the_card_never_slides() {
+    let (up, away) = (
+        Up {
+            t0: 1.0,
+            gone: None,
+        },
+        Up {
+            t0: 1.0,
+            gone: Some(2.0),
+        },
+    );
+    let mid = |t0: f64| t0 + card::RISE / 2.0;
+    assert!((0.1..0.9).contains(&rise(Some(up), mid(1.0), false)));
+    assert!((0.1..0.9).contains(&rise(Some(away), mid(2.0), false)));
+    assert_eq!(rise(Some(up), 1.0, true), 1.0);
+    assert_eq!(rise(Some(away), 2.0, true), 0.0);
+}
+
 /// The camera on its way somewhere (a light brought above its card, a gathering come down toward).
 #[derive(Clone, Copy)]
 struct Flight {
@@ -185,13 +217,7 @@ impl Terra {
             State::Inside => 1.0,
             State::Closing { t0 } => 1.0 - ((self.t - t0) / self.grow_time()).clamp(0.0, 1.0),
         };
-        let rise = match self.card {
-            Some(Up { gone: Some(t1), .. }) => 1.0 - (self.t - t1) / card::RISE,
-            Some(Up { t0, .. }) if !self.reduce_motion => (self.t - t0) / card::RISE,
-            Some(_) => 1.0,
-            None => 0.0,
-        };
-        (g, rise.clamp(0.0, 1.0))
+        (g, rise(self.card, self.t, self.reduce_motion))
     }
 
     fn grow_time(&self) -> f64 {

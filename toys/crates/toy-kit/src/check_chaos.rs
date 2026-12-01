@@ -249,7 +249,7 @@ fn open<T: Toy>(
     m: &mut Measures,
 ) -> anyhow::Result<Host<T>> {
     let mut ctx = Ctx::new(
-        share(gpu),
+        gpu.clone(),
         Box::new(DirAssets(assets_dir(name))),
         s.0[0],
         s.0[1],
