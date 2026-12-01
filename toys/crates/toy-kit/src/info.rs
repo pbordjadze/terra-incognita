@@ -63,8 +63,9 @@ impl Stroke {
     /// Where the finger is a share `u` (0..1) of the way.
     pub fn at(&self, u: f64) -> [f64; 2] {
         let n = self.path.len();
-        if n == 1 {
-            return self.path[0];
+        // (a stroke with no points is a tap on the top left corner, not a panic)
+        if n <= 1 {
+            return self.path.first().copied().unwrap_or([0.0, 0.0]);
         }
         let u = ease(u.clamp(0.0, 1.0)) * (n - 1) as f64;
         let i = (u.floor() as usize).min(n - 2);
@@ -502,11 +503,28 @@ impl Info {
             return out;
         };
         let el = now - at;
-        if !reduce_motion {
+        // the demo ends this frame (a tap closed it, or its time ran out: after a jump of the clock, the app
+        // away for a while, in the same frame as a stroke's start): no finger goes down now, and every one
+        // down goes up, or the toy would hold it down for good
+        let ending = close || el > demo.end() + LINGER;
+        if reduce_motion {
+            // no touch is played under Reduce Motion: a ghost finger already down (Reduce Motion turned on
+            // as the demo played) goes up now, or the toy would hold it down for good
+            for i in std::mem::take(&mut self.ghosts) {
+                let p = demo.strokes.get(i).map_or([0.0, 0.0], |s| s.at(1.0));
+                out.push(PointerEvent {
+                    id: GHOST_ID + i as u64,
+                    phase: Phase::Cancel,
+                    x: p[0],
+                    y: p[1],
+                    t: now,
+                });
+            }
+        } else {
             for (i, s) in demo.strokes.iter().enumerate() {
                 let id = GHOST_ID + i as u64;
                 let down = self.ghosts.contains(&i);
-                if !down && !close && el >= s.start && !self.played.contains(&i) {
+                if !down && !ending && el >= s.start && !self.played.contains(&i) {
                     let p = s.at(0.0);
                     out.push(PointerEvent {
                         id,
@@ -533,10 +551,10 @@ impl Info {
                             t: now,
                         });
                         self.ghosts.retain(|&g| g != i);
-                    } else if u >= 1.0 {
+                    } else if u >= 1.0 || ending {
                         out.push(PointerEvent {
                             id,
-                            phase: Phase::Up,
+                            phase: if u >= 1.0 { Phase::Up } else { Phase::Cancel },
                             x: p[0],
                             y: p[1],
                             t: now,
@@ -554,7 +572,7 @@ impl Info {
                 }
             }
         }
-        if close || el > demo.end() + LINGER {
+        if ending {
             self.open = None;
             self.line = None;
             self.ghosts.clear();
@@ -652,113 +670,5 @@ impl Info {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn tap(info: &mut Info, id: u64, at: [f64; 2], m: Marks) -> Route {
-        let pts = [390.0, 844.0];
-        let down = PointerEvent {
-            id,
-            phase: Phase::Down,
-            x: at[0],
-            y: at[1],
-            t: 0.0,
-        };
-        let r = info.route(&down, pts, m);
-        if !matches!(r, Route::Taken) {
-            return r;
-        }
-        info.route(
-            &PointerEvent {
-                phase: Phase::Up,
-                ..down
-            },
-            pts,
-            m,
-        )
-    }
-
-    #[test]
-    fn one_mark_opens_and_any_tap_closes() {
-        let pts = [390.0, 844.0];
-        let all = Marks {
-            demo: true,
-            rules: true,
-            origins: true,
-            switches: true,
-            off: false,
-        };
-        let mut info = Info::default();
-        assert!(matches!(
-            tap(&mut info, 1, Info::spot(pts), all),
-            Route::Open
-        ));
-        // where the other marks were is the toy's now
-        assert!(matches!(
-            tap(&mut info, 2, [pts[0] - 26.0 - 44.0, pts[1] - 34.0], all),
-            Route::Toy
-        ));
-        // a toy with no mark: its place is the toy's
-        assert!(matches!(
-            tap(&mut info, 3, Info::spot(pts), Marks::default()),
-            Route::Toy
-        ));
-        info.show_rules(Some(Rules::new(&["a", "b"], "c")));
-        assert_eq!(info.rules().unwrap().text(), "a\nb\n\nc");
-        assert!(info.is_open() && info.sheet_open());
-        // the origins take the rules' place
-        info.show_origins(Some(Rules::new(&["d"], "")));
-        assert!(info.rules().is_none() && info.origins().is_some());
-        // a tap anywhere closes it and is not the toy's
-        assert!(matches!(
-            tap(&mut info, 4, [100.0, 100.0], all),
-            Route::Taken
-        ));
-        assert!(!info.is_open() && !info.sheet_open());
-        // a tap on the mark while the sheet shows only closes it
-        info.show_rules(Some(Rules::new(&["a"], "")));
-        assert!(matches!(
-            tap(&mut info, 5, Info::spot(pts), all),
-            Route::Taken
-        ));
-        assert!(!info.is_open());
-        // where the frame draws its own mark, the corner is the toy's
-        info.native = true;
-        assert!(matches!(
-            tap(&mut info, 6, Info::spot(pts), all),
-            Route::Toy
-        ));
-    }
-
-    #[test]
-    fn a_style_is_credited_under_the_rules() {
-        let s = Style {
-            name: "BEFLIX",
-            maker: "Ken Knowlton",
-            place: "Bell Labs, New Jersey",
-            year: 1963,
-        };
-        let r = s.under(Rules::lines(&["a"]));
-        assert_eq!(
-            r.text(),
-            "a\n\nDrawn in the style of BEFLIX: Ken Knowlton, Bell Labs, New Jersey, 1963."
-        );
-        assert!(s.under(Rules::new(&["a"], "n")).text().ends_with(
-            "n\nDrawn in the style of BEFLIX: Ken Knowlton, Bell Labs, New Jersey, 1963."
-        ));
-    }
-
-    #[test]
-    fn a_demo_alone_has_no_sheet() {
-        let m = Marks {
-            demo: true,
-            ..Marks::default()
-        };
-        assert!(m.any() && !m.sheet());
-        let s = Marks {
-            switches: true,
-            ..Marks::default()
-        };
-        assert!(s.any() && s.sheet());
-    }
-}
+#[path = "info_tests.rs"]
+mod tests;

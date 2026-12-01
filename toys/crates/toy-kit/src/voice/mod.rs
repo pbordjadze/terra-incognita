@@ -47,7 +47,7 @@ pub struct Glide {
 
 impl Glide {
     pub fn to(&mut self, target: f32, rate: f32) -> f32 {
-        self.v += (target - self.v) * rate;
+        self.v = settled(self.v + (target - self.v) * rate);
         // arrived: no lingering in subnormal numbers, which are slow on x86
         if (target - self.v).abs() < 1e-9 {
             self.v = target;
@@ -90,6 +90,7 @@ impl Pink {
         self.0[0] = 0.997 * self.0[0] + 0.03 * white;
         self.0[1] = 0.96 * self.0[1] + 0.12 * white;
         self.0[2] = 0.6 * self.0[2] + 0.4 * white;
+        self.0 = self.0.map(settled);
         self.0[0] + self.0[1] + self.0[2] * 0.5
     }
 }
@@ -101,7 +102,7 @@ pub struct OnePole(pub f32);
 impl OnePole {
     pub fn low(&mut self, x: f32, hz: f32, sr: f32) -> f32 {
         let k = 1.0 - (-TAU * hz / sr).exp();
-        self.0 += (x - self.0) * k;
+        self.0 = settled(self.0 + (x - self.0) * k);
         self.0
     }
 }
@@ -129,8 +130,7 @@ impl Svf {
         let low = self.low + f * self.band;
         let high = x - low - q * self.band;
         let band = f * high + self.band;
-        self.low = low;
-        self.band = band;
+        (self.low, self.band) = (settled(low), settled(band));
         SvfOut { low, band, high }
     }
 }
@@ -158,9 +158,9 @@ pub struct Op {
 
 impl Op {
     pub fn tick(&mut self, hz: f32, pm: f32, fb: f32, sr: f32) -> f32 {
-        self.phase = (self.phase + hz / sr).fract();
+        self.phase = settled((self.phase + hz / sr).fract());
         let y = sine(self.phase + (pm + fb * 0.5 * (self.y[0] + self.y[1])) / TAU);
-        self.y = [y, self.y[0]];
+        self.y = [settled(y), self.y[0]];
         y
     }
     pub fn reset(&mut self) {
@@ -219,6 +219,18 @@ impl Strike {
 pub fn pan(p: f32) -> (f32, f32) {
     let a = (p.clamp(-1.0, 1.0) + 1.0) * PI / 4.0;
     (a.cos(), a.sin())
+}
+
+/// A filter's or oscillator's state after a step: itself, or 0 if it stopped being a number. One NaN or
+/// infinity handed in (a cutoff worked out from a simulation that divided by zero) would otherwise stay in
+/// the state for good, and the toy's sound with it, until the app was closed; this way it is one bad sample.
+#[inline]
+pub fn settled(x: f32) -> f32 {
+    if x.is_finite() {
+        x
+    } else {
+        0.0
+    }
 }
 
 /// A soft limit that never clips (x / (1 + |x|)).

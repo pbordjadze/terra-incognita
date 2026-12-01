@@ -275,6 +275,23 @@ pub enum In {
     React(Reaction),
 }
 
+impl In {
+    /// The frame's time this carries, if any (the frame core rebases it: `frame::Origin`).
+    pub fn time(&mut self) -> Option<&mut f64> {
+        match self {
+            In::Mark { t } | In::Demo { t } | In::Press { t, .. } | In::Back { t } => Some(t),
+            In::Frame { .. }
+            | In::Rules
+            | In::Origins
+            | In::Close
+            | In::Switch { .. }
+            | In::Reader { .. }
+            | In::Text { .. }
+            | In::Wing { .. } => None,
+        }
+    }
+}
+
 // the chrome's side of the host
 impl<T: Toy> Host<T> {
     /// The chrome now.
@@ -336,7 +353,12 @@ impl<T: Toy> Host<T> {
                 ..page(Page::Origins, r)
             })
         };
-        let label = self.toy.label(&self.ctx);
+        // (a number that isn't one is `null` in JSON, which fails the iPhone's whole chrome and throws on
+        // Android: a label with one is left out, and the monkey fails the toy that made it)
+        let label = self
+            .toy
+            .label(&self.ctx)
+            .filter(|l| l.at.iter().all(|x| x.is_finite()) && l.alpha.is_finite());
         // the demo's line gives way to words the toy has put up (Terra's demo raises a card: its name and place
         // stand where the line would, and the line has done its work)
         let caption = self
@@ -353,7 +375,8 @@ impl<T: Toy> Host<T> {
                 glint: self.info.glinting(),
                 at: (!self.ctx.native_chrome)
                     .then(|| self.info_spot())
-                    .flatten(),
+                    .flatten()
+                    .filter(|p| p.iter().all(|x| x.is_finite())),
             },
             sheet,
             caption,
@@ -363,7 +386,11 @@ impl<T: Toy> Host<T> {
                 self.toy
                     .buttons(&self.ctx)
                     .into_iter()
-                    .map(|(label, at)| Button { label, at })
+                    // (kept, so the indices `In::Press` sends stay the toy's, at the corner if not a number)
+                    .map(|(label, at)| Button {
+                        label,
+                        at: at.map(|x| if x.is_finite() { x } else { 0.0 }),
+                    })
                     .collect()
             } else {
                 Vec::new()

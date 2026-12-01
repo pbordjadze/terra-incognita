@@ -13,6 +13,7 @@
 
 pub mod above;
 pub mod assets;
+mod audio_file;
 pub mod backdrop;
 pub mod budget;
 #[cfg(not(target_arch = "wasm32"))]
@@ -29,6 +30,8 @@ pub mod globe;
 pub mod gpu;
 pub mod heap;
 pub mod info;
+#[cfg(test)]
+mod invariants;
 #[doc(hidden)]
 pub mod ios;
 pub mod later;
@@ -47,6 +50,7 @@ pub mod web;
 
 pub use above::{Above, Sheet};
 pub use assets::{Assets, DirAssets, MemoryAssets};
+pub use audio_file::AudioFile;
 pub use chrome::{About, Feel, Haptic, Reaction, Senses};
 #[cfg(target_arch = "wasm32")]
 pub use clock::{set_wall_clock, set_work_clock};
@@ -383,86 +387,6 @@ pub trait Toy: 'static {
     fn paused(&mut self) {}
 }
 
-/// A decoded sound file (`Toy::opened`): its name (the file's, without its extension), its sample rate
-/// and its two channels (a mono file's are the same).
-pub struct AudioFile {
-    pub name: String,
-    pub rate: f64,
-    pub left: Vec<f32>,
-    pub right: Vec<f32>,
-}
-
-impl AudioFile {
-    /// A WAV file (PCM 8, 16, 24 or 32 bit, or 32-bit float; any channels, the first two kept).
-    pub fn wav(path: &std::path::Path) -> anyhow::Result<AudioFile> {
-        let b = std::fs::read(path)?;
-        anyhow::ensure!(
-            b.len() > 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WAVE",
-            "{}: not a WAV file",
-            path.display()
-        );
-        let (mut fmt, mut data) = (None, None);
-        let mut i = 12;
-        while i + 8 <= b.len() {
-            let n = u32::from_le_bytes(b[i + 4..i + 8].try_into().unwrap()) as usize;
-            let body = &b[i + 8..(i + 8 + n).min(b.len())];
-            match &b[i..i + 4] {
-                b"fmt " => fmt = Some(body),
-                b"data" => data = Some(body),
-                _ => {}
-            }
-            i += 8 + n + (n & 1);
-        }
-        let (f, d) = (
-            fmt.ok_or_else(|| anyhow::anyhow!("no fmt chunk"))?,
-            data.ok_or_else(|| anyhow::anyhow!("no data chunk"))?,
-        );
-        anyhow::ensure!(f.len() >= 16, "short fmt chunk");
-        let tag = u16::from_le_bytes([f[0], f[1]]);
-        let ch = u16::from_le_bytes([f[2], f[3]]).max(1) as usize;
-        let rate = u32::from_le_bytes(f[4..8].try_into().unwrap()) as f64;
-        let bits = u16::from_le_bytes([f[14], f[15]]) as usize;
-        let tag = if tag == 0xFFFE && f.len() >= 26 {
-            u16::from_le_bytes([f[24], f[25]])
-        } else {
-            tag
-        };
-        let w = bits / 8;
-        anyhow::ensure!(w > 0, "zero-width samples");
-        let sample = |s: &[u8]| -> f32 {
-            match (tag, bits) {
-                (3, 32) => f32::from_le_bytes(s.try_into().unwrap()),
-                (_, 8) => (s[0] as f32 - 128.0) / 128.0,
-                (_, 16) => i16::from_le_bytes([s[0], s[1]]) as f32 / 32768.0,
-                (_, 24) => (i32::from_le_bytes([0, s[0], s[1], s[2]]) >> 8) as f32 / 8388608.0,
-                (_, 32) => i32::from_le_bytes(s.try_into().unwrap()) as f32 / 2147483648.0,
-                _ => 0.0,
-            }
-        };
-        let frames = d.len() / (w * ch);
-        let (mut left, mut right) = (Vec::with_capacity(frames), Vec::with_capacity(frames));
-        for k in 0..frames {
-            let at = k * w * ch;
-            left.push(sample(&d[at..at + w]));
-            right.push(if ch > 1 {
-                sample(&d[at + w..at + 2 * w])
-            } else {
-                sample(&d[at..at + w])
-            });
-        }
-        let name = path
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        Ok(AudioFile {
-            name,
-            rate,
-            left,
-            right,
-        })
-    }
-}
-
 /// Words a toy places (`Toy::label`): a box in points (left, top, width, height), how shown it is (0..1),
 /// and its lines: the first a heading, the second quieter, the rest plain; dark ink (on a light ground)
 /// or light.
@@ -495,7 +419,9 @@ impl Label {
     }
 }
 
-/// A toy's sound: fills interleaved samples (`channels` of them a frame, at `rate` Hz), -1..1.
+/// A toy's sound: fills interleaved samples (`channels` of them a frame, at `rate` Hz), -1..1: never a NaN,
+/// and nothing past 1 (`Host::audio` holds what reaches the speaker to that; the monkey fails a toy whose
+/// synth breaks it: check_chaos.rs).
 pub trait Synth: Send {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64);
 }
@@ -552,6 +478,13 @@ impl<T: Toy> Host<T> {
     }
 
     pub fn resize(&mut self, width: u32, height: u32, ppp: f64) {
+        // (a scale of 0 or NaN from a platform would make every size in points infinite: the last one holds;
+        // a real one is 1 to 4, a browser zoomed far in or out a little past)
+        let ppp = if ppp.is_finite() && ppp > 0.0 {
+            ppp.clamp(0.1, 32.0)
+        } else {
+            self.ctx.ppp
+        };
         (self.ctx.width, self.ctx.height, self.ctx.ppp) = (width.max(1), height.max(1), ppp);
         self.toy.resize(&mut self.ctx);
     }
@@ -582,9 +515,12 @@ impl<T: Toy> Host<T> {
         }
     }
 
-    /// VoiceOver pressed button `i`.
+    /// VoiceOver pressed button `i` (of `Toy::buttons` now; one that has gone since the frame read them is
+    /// nobody's).
     pub fn press(&mut self, i: usize, t: f64) {
-        self.toy.press(&mut self.ctx, i, t);
+        if i < self.toy.buttons(&self.ctx).len() {
+            self.toy.press(&mut self.ctx, i, t);
+        }
     }
 
     /// Whether the toy asks for a sound file now (`Toy::wants_file`).
@@ -592,8 +528,21 @@ impl<T: Toy> Host<T> {
         self.toy.wants_file()
     }
 
-    /// Hands the toy the sound file the reader chose.
-    pub fn opened(&mut self, file: AudioFile) {
+    /// Hands the toy the sound file the reader chose (a sample that isn't a number, which a damaged file's
+    /// floats can be, is silence: the toy plays it straight to the speaker).
+    pub fn opened(&mut self, mut file: AudioFile) {
+        if !(file.rate.is_finite() && file.rate > 0.0) {
+            log(&format!(
+                "{}: a sample rate of {}: not a sound",
+                file.name, file.rate
+            ));
+            return;
+        }
+        for s in file.left.iter_mut().chain(file.right.iter_mut()) {
+            if !s.is_finite() {
+                *s = 0.0;
+            }
+        }
         self.toy.opened(&mut self.ctx, file);
     }
 
@@ -610,6 +559,12 @@ impl<T: Toy> Host<T> {
 
     /// Time to `t`; the first call only sets the clock.
     pub fn update(&mut self, t: f64) {
+        // (a clock that says NaN or infinity is no time at all: the frame keeps the last one, so dt never is)
+        let t = if t.is_finite() {
+            t
+        } else {
+            self.last_t.unwrap_or(0.0)
+        };
         let dt = match self.last_t {
             Some(l) => (t - l).clamp(0.0, 0.1),
             None => 0.0,
@@ -673,13 +628,22 @@ impl<T: Toy> Host<T> {
         self.toy.settings(&mut self.ctx);
     }
 
-    /// Sound for the next `out.len() / channels` frames (silence without a synth or while locked).
+    /// Sound for the next `out.len() / channels` frames (silence without a synth or while locked). What
+    /// reaches the speaker is held to -1..1, and a sample that is not a number is silence: a NaN handed to
+    /// Core Audio or AAudio can silence the stream, or click, until the app is restarted (`Synth`).
     pub fn audio(synth: Option<&SharedSynth>, out: &mut [f32], channels: usize, rate: f64) {
         out.fill(0.0);
+        if channels == 0 || !(rate.is_finite() && rate >= 1000.0) {
+            return;
+        }
         if let Some(s) = synth {
             if let Ok(mut s) = s.try_lock() {
                 s.render(out, channels, rate);
             }
+        }
+        for x in out.iter_mut() {
+            // (NaN.clamp is NaN: caught first)
+            *x = if x.is_nan() { 0.0 } else { x.clamp(-1.0, 1.0) };
         }
     }
 }
