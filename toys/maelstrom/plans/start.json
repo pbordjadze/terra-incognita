@@ -1,0 +1,11 @@
+{
+ "_": "Left alone at full flood: the jet out of the narrows under the bridge, whirlpools rolling up along its edge, drifting off down the strait, pairing and merging; painted on one board, phase by phase.",
+ "size": [1179, 2556],
+ "ppp": 3,
+ "seconds": 16,
+ "fps": 24,
+ "events": [],
+ "shots": [0.2, 1.0, 4.0, 8.0, 15.0],
+ "audio": true,
+ "film": {"from": 0.0, "to": 16.0, "every": 0.041667}
+}

@@ -48,6 +48,10 @@ acquaalta = { path = "../acquaalta" }
 scramble = { path = "../scramble" }
 monarchs = { path = "../monarchs" }
 sardines = { path = "../sardines" }
+aurora = { path = "../aurora" }
+maelstrom = { path = "../maelstrom" }
+mayflies = { path = "../mayflies" }
+rollcloud = { path = "../rollcloud" }
 
 [[bin]]
 name = "terra-check"

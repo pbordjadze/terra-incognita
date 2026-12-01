@@ -14,6 +14,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(far_places());
     all.extend(senses());
     all.extend(earth_and_people());
+    all.extend(sky_and_water());
     all
 }
 
@@ -364,6 +365,52 @@ fn earth_and_people() -> Vec<Door> {
             tint: [0.30, 0.42, 0.85],
             degree: 1,
             open: rooms::open::<acquaalta::Acqua>,
+        },
+    ]
+}
+
+/// Sky, water and animals (Nov 30): an aurora, a maelstrom, a mayfly swarm, a roll cloud.
+fn sky_and_water() -> Vec<Door> {
+    vec![
+        Door {
+            id: "aurora",
+            name: "The Lights",
+            place: "Yellowknife, Northwest Territories",
+            line: "Northern lights in a substorm; swipe up for solar wind.",
+            at: [aurora::PLACE.0, aurora::PLACE.1],
+            tint: [0.36, 1.0, 0.63],
+            degree: 9,
+            open: rooms::open::<aurora::Aurora>,
+        },
+        Door {
+            id: "maelstrom",
+            name: "Saltstraumen",
+            place: "Saltstraumen, near Bodø, Norway",
+            line: "The strongest tidal current rolls up into whirlpools.",
+            at: [maelstrom::PLACE.0, maelstrom::PLACE.1],
+            tint: [0.55, 0.78, 0.74],
+            degree: 3,
+            open: rooms::open::<maelstrom::Maelstrom>,
+        },
+        Door {
+            id: "mayflies",
+            name: "Tisza Blooming",
+            place: "Nagykörű, Hungary",
+            line: "One June evening, a river blooms and dies.",
+            at: [mayflies::PLACE.0, mayflies::PLACE.1],
+            tint: [0.95, 0.93, 0.88],
+            degree: 6,
+            open: rooms::open::<mayflies::Mayflies>,
+        },
+        Door {
+            id: "rollcloud",
+            name: "Morning Glory",
+            place: "Burketown, Queensland",
+            line: "A roll cloud a thousand km long; fly a glider on its lift.",
+            at: [rollcloud::PLACE.0, rollcloud::PLACE.1],
+            tint: [0.95, 0.71, 0.55],
+            degree: 0,
+            open: rooms::open::<rollcloud::RollCloud>,
         },
     ]
 }

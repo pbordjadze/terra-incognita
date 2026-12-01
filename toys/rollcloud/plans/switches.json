@@ -1,0 +1,76 @@
+{
+ "_": "The rules' switches: the moist layer off, and the wave passes invisible, only the glider and its vario still riding it; on again, the roll condenses back; then the train off, and the rolls behind the first are gone.",
+ "size": [
+  1170,
+  2532
+ ],
+ "ppp": 3,
+ "seconds": 16,
+ "fps": 20,
+ "events": [
+  {
+   "t": 1.0,
+   "tap": "rules"
+  },
+  {
+   "t": 1.3,
+   "switch": [
+    0,
+    false
+   ]
+  },
+  {
+   "t": 2.0,
+   "tap": [
+    195,
+    60
+   ],
+   "inert": true
+  },
+  {
+   "t": 6.0,
+   "tap": "rules"
+  },
+  {
+   "t": 6.3,
+   "switch": [
+    0,
+    true
+   ]
+  },
+  {
+   "t": 6.6,
+   "switch": [
+    1,
+    false
+   ]
+  },
+  {
+   "t": 7.2,
+   "tap": [
+    195,
+    60
+   ],
+   "inert": true
+  }
+ ],
+ "shots": [
+  {
+   "t": 0.9,
+   "name": "before"
+  },
+  {
+   "t": 1.2,
+   "name": "sheet"
+  },
+  {
+   "t": 4.5,
+   "name": "dry"
+  },
+  {
+   "t": 10.0,
+   "name": "one-roll"
+  }
+ ],
+ "audio": true
+}

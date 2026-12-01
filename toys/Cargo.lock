@@ -55,6 +55,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "aurora"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -722,7 +733,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "maelstrom"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "marsh"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "mayflies"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1209,6 +1242,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
+name = "rollcloud"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1438,6 +1482,7 @@ version = "0.1.0"
 dependencies = [
  "acquaalta",
  "anyhow",
+ "aurora",
  "bats",
  "biobay",
  "bore",
@@ -1453,7 +1498,9 @@ dependencies = [
  "hoh",
  "huddle",
  "lanterns",
+ "maelstrom",
  "marsh",
+ "mayflies",
  "meander",
  "monarchs",
  "moonbow",
@@ -1462,6 +1509,7 @@ dependencies = [
  "pando",
  "quake",
  "redcrabs",
+ "rollcloud",
  "sardines",
  "scramble",
  "serde",
