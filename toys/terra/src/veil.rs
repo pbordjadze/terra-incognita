@@ -1,4 +1,4 @@
-//! The postcard drawn over the Earth (painting-company row 351): a card of paper with the toy itself in it,
+//! The postcard drawn over the Earth (painting-company row 351): a card of dark glass with the toy itself in it,
 //! live, its whole frame scaled down to cover the card's picture; and the same card growing until its picture
 //! is the glass and the frame is the toy's own, unscaled. One full-screen pass over a texture the toy draws
 //! into (made at the screen's size; dropped when unused).
@@ -16,7 +16,7 @@ pub struct Lay {
     /// The frame's point (pixels) at the picture's middle, and the scale it is shown at.
     pub focus: [f32; 2],
     pub scale: f32,
-    /// How much of the card's paper shows (0 as it becomes the glass) and its shadow's strength.
+    /// How much of the card's body shows (0 as its picture becomes the screen) and its shadow's strength.
     pub paper: f32,
     pub alpha: f32,
 }
@@ -60,12 +60,22 @@ fn rbox(p: vec2<f32>, b: vec4<f32>, r: f32) -> f32 {
   let mid = (u.pic.xy + u.pic.zw) * 0.5;
   let q = u.map.xy + (p - mid) / u.map.z;
   let toy = textureSampleLevel(tex, samp, q / size, 0.0).rgb;
-  let ink = vec3<f32>(0.976, 0.969, 0.949);
-  let col = mix(ink, toy, in_pic);
-  let a = in_card * mix(paper, 1.0, in_pic);
-  // a soft shadow under the card, gone as it becomes the glass
-  let blur = 26.0 * u.map.w;
-  let shadow = paper * 0.30 * (1.0 - smoothstep(-blur * 0.2, blur, dc - blur * 0.25)) * (1.0 - in_card);
+  // the card's body: smoked glass over the Earth, a sheen toward its top, and a thin light at its rim brightest
+  // along the top edge, as Liquid Glass catches light (the brand's card: change GLASS and GLASS_A here)
+  let GLASS = vec3<f32>(0.055, 0.067, 0.11);
+  let GLASS_A = 0.80;
+  let px = u.map.w;
+  let fy = clamp((p.y - u.card.y) / max(u.card.w - u.card.y, 1.0), 0.0, 1.0);
+  let rim = (1.0 - smoothstep(0.0, 1.6 * px, -dc)) * in_card * (0.18 + 0.32 * (1.0 - fy));
+  let sheen = 0.05 * (1.0 - smoothstep(0.0, 0.45, fy));
+  let body = GLASS + vec3<f32>(sheen + rim);
+  let a_body = GLASS_A + (1.0 - GLASS_A) * rim;
+  let pic_rim = (1.0 - smoothstep(0.0, 1.2 * px, -dp)) * in_pic * 0.12;
+  let col = mix(body, toy + vec3<f32>(pic_rim), in_pic);
+  let a = in_card * mix(paper * a_body, 1.0, in_pic);
+  // a soft shadow under the card, gone as it becomes the screen
+  let blur = 26.0 * px;
+  let shadow = paper * 0.45 * (1.0 - smoothstep(-blur * 0.2, blur, dc - blur * 0.25)) * (1.0 - in_card);
   return vec4<f32>(col * a * alpha, (a + shadow) * alpha);
 }
 "#;
