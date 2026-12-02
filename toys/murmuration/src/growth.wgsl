@@ -152,7 +152,7 @@ fn fs_growth(in: VOut) -> @location(0) vec4f {
     let key = normalize(-u.fwd.xyz * 0.7 + u.up.xyz * 0.6 - u.right.xyz * 0.4);
     let lamb = max(dot(n, sun), 0.0);
     let klamb = max(dot(n, key), 0.0);
-    let fres = 0.35 + 0.65 * pow(1.0 - max(dot(-dir, n), 0.0), 2.0);
+    let fres = 0.35 + 0.65 * sq(1.0 - max(dot(-dir, n), 0.0));
     let gloss = select(30.0, 70.0, m > 2.5);
     let spec = pow(max(dot(r, key), 0.0), gloss) + 0.6 * pow(max(dot(r, sun), 0.0), gloss) * step(0.0, sun.y + 0.05);
     var lit = base * zl * (u.sun_col.rgb * lamb * 6.0 + vec3f(5.0) * klamb + 1.5);
@@ -163,4 +163,9 @@ fn fs_growth(in: VOut) -> @location(0) vec4f {
     lit += vec3f(1.0, 0.97, 0.9) * spec * zl * 40.0 * big;
     let col = tone(lit);
     return vec4f(mix(back, col, a), 1.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

@@ -37,7 +37,7 @@ fn phi(x: f32) -> f32 {
 }
 
 fn fresnel(c: f32, n: f32) -> f32 {
-  let r0 = pow((n - 1.0) / (n + 1.0), 2.0);
+  let r0 = sq((n - 1.0) / (n + 1.0));
   return r0 + (1.0 - r0) * pow(1.0 - clamp(c, 0.0, 1.0), 5.0);
 }
 
@@ -71,8 +71,8 @@ fn column(a: f32, e: f32, h: f32, l: Lamp, sigma: f32, lean: vec2<f32>) -> f32 {
   let tx = k * (a - l.a);
   // a row of lamps, not a point: its length widens the tilts that see some lamp of it, so the pillar is a
   // column as wide as the row, not a wedge from a point
-  let sx = sqrt(sigma * sigma + pow(k * l.half * 0.6, 2.0));
-  let gx = exp(-0.5 * pow((tx - lean.x) / sx, 2.0)) / (sx * 2.5066);
+  let sx = sqrt(sigma * sigma + sq(k * l.half * 0.6));
+  let gx = exp(-0.5 * sq((tx - lean.x) / sx)) / (sx * 2.5066);
   let dsdt = 2.0 * (l.d - s) * (l.d - s) / max(abs(e * l.d + hl), 1e-3);
   let r = fresnel(eb * 0.5, N_ICE);
   let rkm = (l.d - s) * 0.001;
@@ -210,7 +210,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let s = min(H_EYE / -e, 19000.0);
     let foot = s * s / (H_EYE * u.scale);
     let sl = sea_slope(a, s, foot);
-    let sig_w = sqrt(pow(u.p1.y, 2.0) + sl.z * sl.z);
+    let sig_w = sqrt(sq(u.p1.y) + sl.z * sl.z);
     let ep = -e;
     // the sea is the mirror plate: it gives back the sky and the pillars, shaken by its slopes
     let er = ep + 2.0 * sl.y;
@@ -222,4 +222,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // stored as a cube root, so the dark sky's faint steps survive eight bits; a whisper of dither as well
   let v = pow(max(c / ESCALE, vec3<f32>(0.0)), vec3<f32>(1.0 / 3.0));
   return vec4<f32>(v + (hash2(px + u.time) - 0.5) / 512.0, 1.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

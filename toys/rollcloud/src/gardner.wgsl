@@ -118,7 +118,7 @@ fn sky(d: vec3<f32>) -> vec3<f32> {
     let foot = t * f.ground.z / max(d.z, 0.05);
     let tx = texture(vec3<f32>(p.x * 0.6, p.y, 0.0), 6.2832 / 14000.0, PI / foot, 1.2);
     let a = clamp((tx - 0.40) / 0.08, 0.0, 1.0) * exp(-t / 60000.0);
-    let lit = mix(vec3<f32>(0.80, 0.74, 0.80), vec3<f32>(1.0, 0.82, 0.66), pow(s, 2.0));
+    let lit = mix(vec3<f32>(0.80, 0.74, 0.80), vec3<f32>(1.0, 0.82, 0.66), sq(s));
     col = mix(col, lit, a * 0.6);
   }
   return col;
@@ -287,4 +287,9 @@ fn shade(e: Ell, d: vec3<f32>) -> Hit {
   if (d.z < -0.0005) { bg = ground(d); } else { bg = sky(d); }
   bg = mix(bg, FOG, f.tiles.w);
   return vec4<f32>(acc + tr * bg, 1.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

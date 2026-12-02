@@ -47,7 +47,7 @@ fn sky(el: f32, az: f32, dusk: f32) -> vec3<f32> {
   var c = mix(zen, rose, mid * (0.55 + 0.25 * toward));
   c = mix(c, band, low * (0.35 + 0.65 * toward));
   // the opposite side: the Earth's shadow, a dusky blue band rising behind
-  let back = exp(-pow(abs(d_az) - PI, 2.0) * 0.6);
+  let back = exp(-sq(abs(d_az) - PI) * 0.6);
   c = mix(c, c * vec3<f32>(0.70, 0.72, 0.92), back * exp(-h * 6.0) * 0.5);
   // a few thin clouds, lit from beneath
   let cl = fbm(vec2<f32>(az * 3.0, h * 26.0 - u.time * 0.003) * vec2<f32>(1.0, 0.35));
@@ -104,7 +104,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     var ground = mix(vec3<f32>(0.20, 0.17, 0.12), vec3<f32>(0.13, 0.14, 0.09), scrub);
     ground = mix(ground, vec3<f32>(0.05, 0.07, 0.05), clumps);
     // the west's light on it, fading with the dusk
-    ground = ground * mix(1.0, 0.45, dusk) * (0.75 + 0.35 * exp(-pow(az + 0.55, 2.0)));
+    ground = ground * mix(1.0, 0.45, dusk) * (0.75 + 0.35 * exp(-sq(az + 0.55)));
     // the sinkhole: a dark mouth in pale limestone
     let cave = vec2<f32>(u.p1.z, u.p1.x);
     let rc = u.p1.y;
@@ -139,4 +139,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let near = vec3<f32>(0.022, 0.022, 0.028);
   c = mix(c, near, leaf * (1.0 - lace * 0.75));
   return vec4<f32>(c, 1.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

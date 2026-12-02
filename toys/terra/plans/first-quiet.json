@@ -1,4 +1,5 @@
 {
+ "strict_taps": true,
  "_": "The first minute untouched (painting-company row 246): what someone who only looks sees, a frame every two seconds.",
  "seconds": 60,
  "fps": 20,

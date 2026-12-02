@@ -137,7 +137,7 @@ fn fs(i: SeedOut) -> @location(0) vec4<f32> {
 
     // the ending: on the sea a ring spreads once from where it touched and fades
     if (down > 1.5) {
-        let e = 1.0 - pow(1.0 - clamp(after, 0.0, 1.0), 2.0);
+        let e = 1.0 - sq(1.0 - clamp(after, 0.0, 1.0));
         let rr = mix(0.7 * r, 2.8 * r, e);
         let wr = mix(0.9, 0.4, e) * rp();
         let ra = 0.75 * pow(1.0 - clamp(after, 0.0, 1.0), 1.4) * step(0.001, after);

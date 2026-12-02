@@ -296,6 +296,19 @@ mod tests {
         assert!(fm.ids.contains(&drone.0));
     }
 
+    /// A patch index past the bank panicked on the audio thread; it takes the last patch (steam press:
+    /// regression).
+    #[test]
+    fn a_patch_past_the_bank_takes_the_last() {
+        let mut fm = Fm::new(vec![sine()]);
+        fm.note(5, 220.0, 0.5, 0.0);
+        fm.note(usize::MAX, 330.0, 0.5, 0.0);
+        let peak = (0..4800)
+            .map(|_| fm.tick(48_000.0).0.abs())
+            .fold(0.0, f32::max);
+        assert!(peak.is_finite() && peak > 0.1, "{peak}");
+    }
+
     #[test]
     fn sixteen_voices_at_most() {
         let mut fm = Fm::new(vec![sine()]);

@@ -92,7 +92,7 @@ fn far_forest(p: vec2<f32>, floor_y: f32) -> f32 {
   var c = mix(top, mid, smoothstep(0.0, light_h + 0.25, y));
   c = mix(c, low, smoothstep(light_h + 0.25, 0.8, y));
   // a shaft of light from the gap, sprayed
-  let shaft = exp(-pow(abs((p.x / u.size.x) - 0.55 + (y - 0.1) * 0.35), 2.0) * 30.0) * (1.0 - smoothstep(0.1, 0.75, y));
+  let shaft = exp(-sq(abs((p.x / u.size.x) - 0.55 + (y - 0.1) * 0.35)) * 30.0) * (1.0 - smoothstep(0.1, 0.75, y));
   c = c + vec3<f32>(0.10, 0.10, 0.04) * shaft;
   let ff = far_forest(p, floor_y);
   c = mix(c, vec3<f32>(0.52, 0.66, 0.60), ff * 0.5 * smoothstep(0.05, 0.4, y));
@@ -214,4 +214,9 @@ fn in_tile(uv: vec2<f32>, t: vec4<f32>) -> vec2<f32> {
   let dark = vig + flick + n * max(0.5 - r, 0.0);
   let light = n * 0.5 * max(r - 0.5, 0.0);
   return vec4<f32>(vec3<f32>(light * 0.9, light * 0.85, light * 0.7), clamp(dark, 0.0, 0.9));
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

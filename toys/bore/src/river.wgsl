@@ -44,7 +44,7 @@ fn water(x: f32, z: f32) -> Water {
   let und = (1.0 - k1.w) * 0.42 + 0.12;
   let whelp = select(0.0, dh * und * sin(6.2832 * s / lam) * exp(-s / (5.0 * lam)), s > 0.0);
   // the roller: a breaking bore's front curls a little above the level behind it
-  let roll = k1.w * dh * 0.28 * exp(-pow((s + l * 0.15) / (l * 0.5 + 0.6), 2.0));
+  let roll = k1.w * dh * 0.28 * exp(-sq((s + l * 0.15) / (l * 0.5 + 0.6)));
   o.eta = mix(p.x, p.y, f) + whelp + roll;
   o.f = f;
   return o;
@@ -171,7 +171,7 @@ fn river_ink(px: vec2<f32>, p: vec3<f32>, d: vec3<f32>, t: f32) -> f32 {
   let rl = k1.w * bore;
   let l = max(k1.x, 0.5);
   // the roller sits on the crest and just behind it
-  let near_crest = exp(-pow((w.s - l * 0.15) / (l * 0.45 + 0.6 + t * 0.0015), 2.0));
+  let near_crest = exp(-sq((w.s - l * 0.15) / (l * 0.45 + 0.6 + t * 0.0015)));
   let churn = select(0.0, exp(-w.s / 700.0), w.s > 0.0) * max(rl, 0.25 * bore);
   // foam lies in streaks along the front, stretched across the river
   let foam_n = fbm(vec2<f32>(p.x * 0.02, p.z * 0.12 - u.time * 0.05)) * 0.8 + noise2(px * 0.02 / sc) * 0.2;
@@ -188,7 +188,7 @@ fn river_ink(px: vec2<f32>, p: vec3<f32>, d: vec3<f32>, t: f32) -> f32 {
   let dry = smoothstep(0.4, 0.65, noise2(vec2<f32>(px.x * 0.05, px.y * 0.12) / sc));
   ink = max(ink, rim * dry * 0.9);
   // the white line itself, seen from afar: the crest a thin bare stroke with a dark lip under it
-  let lip = exp(-pow((w.s + l * 0.6) / (l * 0.3 + t * 0.0015), 2.0)) * bore * smoothstep(0.3, 1.0, dh);
+  let lip = exp(-sq((w.s + l * 0.6) / (l * 0.3 + t * 0.0015))) * bore * smoothstep(0.3, 1.0, dh);
   ink = max(ink, lip * 0.7 * dry);
   return ink;
 }
@@ -260,4 +260,9 @@ fn seal(px: vec2<f32>, col: vec3<f32>) -> vec3<f32> {
   let worn = noise2(px * 0.4) < 0.18 || noise2(px * 0.05) * (1.0 - min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)) * 6.0) > 0.6;
   if (cut || worn) { return col; }
   return mix(col, vec3<f32>(0.80, 0.14, 0.09), 0.93 * (1.0 - u.p1.w));
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

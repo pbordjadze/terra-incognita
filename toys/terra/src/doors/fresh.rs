@@ -115,3 +115,54 @@ impl Life {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A toy known but off this build's map stayed known only while it was on it: back on the map, it came
+    /// back as new; and the light that beckons is the first new one (steam press: regression).
+    #[test]
+    fn a_toy_off_the_map_stays_known_and_the_new_light_beckons() {
+        let mut life = Life::new();
+        let ids: Vec<String> = life.doors.iter().map(|d| d.id.to_string()).collect();
+        let fresh = ids.len() / 2;
+        let mut known: Vec<String> = ids
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != fresh)
+            .map(|(_, id)| id.clone())
+            .collect();
+        known.push("a-toy-gone-from-the-map".into());
+        assert_eq!(life.know(Some(&known), None), Some(life.doors[fresh].at));
+        assert_eq!(life.beckon, Some(fresh));
+        // still new from an earlier update (it was on the map then): marked, but the Earth isn't turned
+        let mut again = Life::new();
+        assert_eq!(again.know(Some(&known), Some(&ids)), None);
+        assert!(!again.known().contains(&ids[fresh]));
+        let kept = life.known();
+        assert!(kept.iter().any(|id| id == "a-toy-gone-from-the-map"));
+        assert!(!kept.contains(&ids[fresh]));
+        life.tried(fresh);
+        let kept = life.known();
+        assert!(kept.contains(&ids[fresh]));
+        // the next launch: nothing new, nothing beckons, and the toy off the map is still known
+        let mut next = Life::new();
+        assert_eq!(next.know(Some(&kept), None), None);
+        assert_eq!(next.beckon, None);
+        assert!(next
+            .known()
+            .iter()
+            .any(|id| id == "a-toy-gone-from-the-map"));
+        // a first launch's save from before the list: only the two toys new then
+        let mut old = Life::new();
+        old.know(None, None);
+        assert_eq!(
+            ids.len() - old.known().len(),
+            NEW_BEFORE_THE_LIST
+                .iter()
+                .filter(|id| ids.iter().any(|d| d == *id))
+                .count()
+        );
+    }
+}

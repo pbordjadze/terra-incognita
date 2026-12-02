@@ -128,7 +128,7 @@ fn soft_light(uv: vec2f, lod: f32, dims: vec2f) -> f32 {
     // a soft shoulder, so a bright heart whitens instead of clipping to a flat block
     col = vec3f(1.0) - exp(-col * 1.15);
     // roundness: darker toward the limb, and the thin air there
-    col *= 1.0 - 0.45 * pow(1.0 - z, 2.0);
+    col *= 1.0 - 0.45 * sq(1.0 - z);
     col = col + AIR * 0.30 * pow(1.0 - z, 6.0);
     let edge = smoothstep(-0.5, 0.5, -ringpx / max(fwRing, 1e-5));
     return vec4f(mix(page, col, edge), 1.0);

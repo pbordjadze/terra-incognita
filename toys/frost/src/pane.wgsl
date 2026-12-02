@@ -72,7 +72,7 @@ fn night(p: vec2<f32>) -> vec3<f32> {
   // the sky: deep blue, a little lighter toward the snow
   var c = mix(vec3<f32>(0.012, 0.022, 0.060), vec3<f32>(0.050, 0.080, 0.150), smoothstep(0.0, horizon, y));
   // the moon's glow, low over the far bank
-  c += vec3<f32>(0.05, 0.06, 0.08) * exp(-pow(length(vec2<f32>((p.x / L.pane.x - 0.72) * 1.4, y - horizon + 0.05)) * 3.0, 2.0));
+  c += vec3<f32>(0.05, 0.06, 0.08) * exp(-sq(length(vec2<f32>((p.x / L.pane.x - 0.72) * 1.4, y - horizon + 0.05)) * 3.0));
   // stars: a few hundred, each its own brightness, breathing slowly in the cold air
   let g = p / 9.0;
   let cell = floor(g);
@@ -188,4 +188,9 @@ fn wood(p: vec2<f32>, d: f32, lamp: f32) -> vec3<f32> {
     }
   }
   return vec4<f32>(c, 1.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }

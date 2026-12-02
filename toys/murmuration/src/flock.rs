@@ -375,6 +375,7 @@ impl Flock {
             return;
         }
         let chunk = nbs.len().div_ceil(threads).max(1);
+        // wasm-ok: reached only with more than one thread, and a browser's WebAssembly has one (above)
         std::thread::scope(|sc| {
             for (c, part) in nbs.chunks_mut(chunk).enumerate() {
                 sc.spawn(move || {

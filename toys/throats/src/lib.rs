@@ -586,3 +586,28 @@ fn bind_layout(gpu: &toy_kit::Gpu) -> wgpu::BindGroupLayout {
             ],
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A wide screen opened on a hill smaller than itself, which showed twice (steam press: regression).
+    #[test]
+    fn the_opening_hill_covers_every_screen() {
+        for pts in [
+            [390.0, 844.0],
+            [844.0, 390.0],
+            [1366.0, 1024.0],
+            [1920.0, 1080.0],
+            [2560.0, 1440.0],
+            [3440.0, 1440.0],
+        ] {
+            let pt = Throats::open_pt(pts);
+            assert!(
+                pt * W as f64 >= pts[0] && pt * H as f64 >= pts[1],
+                "{pts:?}: {pt}"
+            );
+            assert!(pt >= OPEN_PT);
+        }
+    }
+}

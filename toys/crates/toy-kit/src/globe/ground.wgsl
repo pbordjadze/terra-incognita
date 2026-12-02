@@ -165,7 +165,7 @@ const N_AIR = vec3f(196.0, 120.0, 72.0) / 255.0;      // the wide glow over a li
         ncol = ncol + N_AIR * 0.26 * pow(wide, 0.9) * pool * (0.85 + 0.3 * shimmer);
         ncol = ncol + N_HALO * 0.5 * pow(halo, 0.9) * pool * (0.8 + 0.4 * shimmer) * mix(0.55, 1.0, landa);
         ncol = mix(ncol, N_COAST, 0.5 * stroke(d, 0.6 * scale * min(pow(k, 0.3), 1.5), fwD));
-        ncol *= 1.0 - 0.35 * pow(1.0 - z, 2.0);
+        ncol *= 1.0 - 0.35 * sq(1.0 - z);
         ncol = mix(ncol, N_ATMOS, 0.45 * pow(1.0 - z, 5.0));
         col = mix(col, ncol, night);
     }

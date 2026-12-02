@@ -91,9 +91,14 @@ fn haze(p: vec3<f32>, base: f32) -> f32 {
   let pen = 1.0 + o.arc.w * exp(-(o.arc.y - turns) * 60.0);
   // the haze thins out toward the cone's far end; where the beam meets the top of the haze (the air's ceiling),
   // the film's line draws its circle there, as McCall's draws it on the far wall
-  let ring = exp(-pow((o.uv.y - 0.95) / 0.006, 2.0)) * 6.0;
+  let ring = exp(-sq((o.uv.y - 0.95) / 0.006)) * 6.0;
   let ends = smoothstep(0.0, 0.05, o.uv.y) * (1.0 - smoothstep(0.45, 0.98, o.uv.y)) + ring;
   let far = exp(-length(o.world) / 60000.0);
   let k = o.col.w * haze(o.world, o.apex.z) * phase * ink * pen * ends * far / (r / 1000.0) / edge;
   return vec4<f32>(o.col.rgb * k, 0.0);
+}
+
+// a square, written as a product: WGSL's pow is undefined below 0, and NaN there on a phone (ci/regressions.py)
+fn sq(x: f32) -> f32 {
+  return x * x;
 }
