@@ -134,8 +134,12 @@ mod tests {
             .map(|(_, id)| id.clone())
             .collect();
         known.push("a-toy-gone-from-the-map".into());
-        assert_eq!(life.know(Some(&known)), Some(life.doors[fresh].at));
+        assert_eq!(life.know(Some(&known), None), Some(life.doors[fresh].at));
         assert_eq!(life.beckon, Some(fresh));
+        // still new from an earlier update (it was on the map then): marked, but the Earth isn't turned
+        let mut again = Life::new();
+        assert_eq!(again.know(Some(&known), Some(&ids)), None);
+        assert!(!again.known().contains(&ids[fresh]));
         let kept = life.known();
         assert!(kept.iter().any(|id| id == "a-toy-gone-from-the-map"));
         assert!(!kept.contains(&ids[fresh]));
@@ -144,7 +148,7 @@ mod tests {
         assert!(kept.contains(&ids[fresh]));
         // the next launch: nothing new, nothing beckons, and the toy off the map is still known
         let mut next = Life::new();
-        assert_eq!(next.know(Some(&kept)), None);
+        assert_eq!(next.know(Some(&kept), None), None);
         assert_eq!(next.beckon, None);
         assert!(next
             .known()
@@ -152,7 +156,7 @@ mod tests {
             .any(|id| id == "a-toy-gone-from-the-map"));
         // a first launch's save from before the list: only the two toys new then
         let mut old = Life::new();
-        old.know(None);
+        old.know(None, None);
         assert_eq!(
             ids.len() - old.known().len(),
             NEW_BEFORE_THE_LIST

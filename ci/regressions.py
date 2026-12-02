@@ -83,7 +83,7 @@ def wasm(bad):
     for path in tracked('toys/*/src/*.rs', 'toys/*/src/**/*.rs'):
         rel = path.relative_to(ROOT)
         # a toy's own code: not the kit (it holds the platform's clock), not its tools
-        if rel.parts[1] in ('crates', 'terra-android') or 'bin' in rel.parts:
+        if rel.parts[1] in ('crates', 'terra-android') or 'bin' in rel.parts or rel.name.endswith('tests.rs'):
             continue
         lines = path.read_text().splitlines()
         tests_from = next((i for i, line in enumerate(lines) if line.strip() == '#[cfg(test)]'), len(lines))
