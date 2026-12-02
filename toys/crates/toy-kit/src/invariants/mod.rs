@@ -13,6 +13,7 @@
 //!   the clock, sizes, Reduce Motion): the fingers the toy is handed are always whole, the chrome is always
 //!   JSON a frame can read.
 
+mod frames;
 mod host;
 mod math;
 mod sound;
