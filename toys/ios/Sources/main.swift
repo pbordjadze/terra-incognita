@@ -122,7 +122,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         let scale = window?.screen.nativeScale ?? UIScreen.main.scale
         contentScaleFactor = scale
         (layer as? CAMetalLayer)?.contentsScale = scale
-        start()
+        // back in a window after leaving one: the toy is running, only its display link went with the window
+        if shell == nil { start() } else { startLink() }
     }
 
     func start() {
@@ -178,12 +179,18 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         center.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.tell(["reader": ["on": UIAccessibility.isVoiceOverRunning]])
         }
+        startLink()
+        startMotion()
+        becomeFirstResponder()
+    }
+
+    /// The display link that asks for a frame at the screen's rate, unless there is one.
+    func startLink() {
+        guard link == nil else { return }
         let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
         l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 120)
         l.add(to: .main, forMode: .common)
         link = l
-        startMotion()
-        becomeFirstResponder()
     }
 
     /// The device's own acceleration (gravity out, in g) to the library at 60 Hz, on the main queue as

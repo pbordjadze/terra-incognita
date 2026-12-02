@@ -102,10 +102,19 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         }
         unpacking = true
         Thread {
-            val data = Data.unpack(context)
+            // (storage full or the APK unreadable: Terra doesn't start, as when the library can't, and says so)
+            val data = try {
+                Data.unpack(context)
+            } catch (e: java.io.IOException) {
+                android.util.Log.e("Terra", "the data did not unpack", e)
+                null
+            }
             post {
                 unpacking = false
-                if (handle == 0L && holder.surface.isValid) begin(data, holder.surface, size.first, size.second)
+                when {
+                    data == null -> onStarted?.invoke(false)
+                    handle == 0L && holder.surface.isValid -> begin(data, holder.surface, size.first, size.second)
+                }
             }
         }.start()
     }

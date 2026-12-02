@@ -58,6 +58,8 @@ pub struct Ararat {
     /// the drawing on the cel (None: draw one), whether the stack needs shooting again
     drawn: Option<i64>,
     composed: bool,
+    /// whether the opening's first note has sounded
+    opened: bool,
     plates: usize,
     motion: bool,
     size: [u32; 2],
@@ -117,10 +119,12 @@ impl Ararat {
         self.cel.ink(&self.air, d, &mut self.strokes);
         self.field.upload(&ctx.gpu, &self.cel.texels);
         let p = plates(&self.cel.texels);
-        if self.drawn.is_none() {
-            // the opening: the duduk's first note over the dam, as the cap is already forming
+        if !self.opened {
+            // the opening: the duduk's first note over the dam, as the cap is already forming (once: a
+            // resize draws afresh too, without it)
+            self.opened = true;
             self.sound.strike(4);
-        } else if p > self.plates {
+        } else if self.drawn.is_some() && p > self.plates {
             self.sound.strike(p.min(7) as u32);
         }
         self.plates = p;
@@ -229,6 +233,7 @@ impl Toy for Ararat {
             t: 0.0,
             drawn: None,
             composed: false,
+            opened: false,
             plates: 0,
             motion: !ctx.reduce_motion,
             size: [ctx.width, ctx.height],

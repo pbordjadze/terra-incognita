@@ -141,6 +141,17 @@ impl Run {
         self.frame(Some((Phase::Up, at)), into);
     }
 
+    /// The card, if one is up, swiped down as a reader puts it away; whether there was one.
+    fn card_away(&mut self, into: &mut Parts) -> bool {
+        let Some(at) = self.anchor("card") else {
+            return false;
+        };
+        self.frame(Some((Phase::Down, at)), into);
+        self.frame(Some((Phase::Move, [at[0], at[1] + 120.0])), into);
+        self.frame(Some((Phase::Up, [at[0], at[1] + 120.0])), into);
+        true
+    }
+
     fn idle(&mut self, seconds: f64, into: &mut Parts) {
         for _ in 0..(seconds / DT) as usize {
             self.frame(None, into);
@@ -219,6 +230,11 @@ fn main() -> anyhow::Result<()> {
             println!("  {} at {:.2} s:", door.id, run.t);
         }
         let mut opening = Parts::default();
+        // a card left up (the Earth's turn above taps a light, and an update's new light beckons) would keep
+        // the passage from raising this toy's: put away first, outside the timing
+        if run.card_away(&mut Parts::default()) {
+            run.idle(1.5, &mut Parts::default());
+        }
         run.host.toy.open_toy(door.id);
         // the card at 1 s, in at 1.6 s; inside once the Earth mark is a place (with a bound, for a toy
         // that never settles)
@@ -240,11 +256,7 @@ fn main() -> anyhow::Result<()> {
         }
         run.idle(2.0, &mut leaving);
         // the toy's card stays up over the Earth: swiped away, as a reader would, before the next
-        if let Some(at) = run.anchor("card") {
-            run.frame(Some((Phase::Down, at)), &mut leaving);
-            run.frame(Some((Phase::Move, [at[0], at[1] + 120.0])), &mut leaving);
-            run.frame(Some((Phase::Up, [at[0], at[1] + 120.0])), &mut leaving);
-        }
+        run.card_away(&mut leaving);
         run.idle(1.5, &mut leaving);
         row(door.id, opening.worst(), &inside, leaving.worst());
     }

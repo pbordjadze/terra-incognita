@@ -13,6 +13,9 @@ pub struct Readback {
     buffer: wgpu::Buffer,
     size: u64,
     late: Late,
+    /// A test's: read late as on a device, though the process is the headless check (`toy_kit::check::gpu`).
+    #[cfg(test)]
+    pub as_on_a_device: bool,
 }
 
 /// The late readback: 0 idle, 1 mapping, 2 mapped; the copies made, the one the probe needs.
@@ -44,10 +47,14 @@ impl Readback {
                 probe_from: 0,
                 have: 0,
             },
+            #[cfg(test)]
+            as_on_a_device: false,
         }
     }
 
-    /// The probe ran this frame: its answer is fresh once this frame's copy (or a later one) is read.
+    /// A finger was set down: the probe that runs at this frame's update is fresh once this frame's copy (or a
+    /// later one) is read. Asked once a finger, never each frame the probe runs: on a device each new asking
+    /// moved the answer a copy further on, so it never came, and the finger never melted (fixed Dec 1).
     pub fn probed(&mut self) {
         self.late.probe_from = self.late.copies + 1;
     }
@@ -61,6 +68,10 @@ impl Readback {
         enc: wgpu::CommandEncoder,
         stats: &wgpu::Buffer,
     ) -> (Vec<u32>, bool) {
+        #[cfg(test)]
+        if self.as_on_a_device {
+            return self.read_late(gpu, enc, stats);
+        }
         if cfg!(not(target_arch = "wasm32")) && toy_kit::work_clock().is_none() {
             self.read_now(gpu, enc, stats)
         } else {

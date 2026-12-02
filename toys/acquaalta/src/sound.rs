@@ -366,6 +366,8 @@ impl Synth for Voice {
             self.piano = Some(Piano::new(rate as f32));
             self.room = Room::new(rate as f32);
             self.siren_echo = vec![0.0; rate as usize];
+            // the write head belongs to the old line: past the new one's end after a drop in rate
+            self.echo_at = 0;
         }
         self.events();
         self.mood();
@@ -442,4 +444,26 @@ impl Room {
 
 fn soft(x: f32) -> f32 {
     x / (1.0 + x.abs())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A device that drops from 48 kHz to 16 kHz mid-echo (a route change) keeps rendering.
+    #[test]
+    fn echo_survives_a_drop_in_rate() {
+        let mut v = Voice::new(Arc::new(Mutex::new(Shared::default())));
+        let mut out = vec![0.0f32; 2 * 1000];
+        for _ in 0..40 {
+            v.render(&mut out, 2, 48000.0);
+        }
+        assert!(
+            v.echo_at >= 16000,
+            "the echo's head should be past a 16 kHz line"
+        );
+        v.render(&mut out, 2, 16000.0);
+        v.render(&mut out, 2, 44100.0);
+        assert!(out.iter().all(|x| x.is_finite()));
+    }
 }

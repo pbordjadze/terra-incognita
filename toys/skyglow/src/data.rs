@@ -77,8 +77,48 @@ pub struct Data {
     pub groups: Vec<[f32; 3]>,
     /// x, y, z (m from the eye) and whether the eye sees the road there (1) or ground hides it (0)
     pub roads: Vec<Vec<[f32; 4]>>,
+}
+
+/// The sky pass's pictures, decoded off the frame (`Toy::new` starts it in a `Later`; decoding both PNGs took
+/// about 85 ms of an opening that the kit holds to 150): the ground seen from the eye and the Milky Way, with
+/// the frames they are drawn in.
+pub struct Pictures {
+    pub view: View,
+    pub sky: SkyMeta,
     pub land: Pixels,
     pub milky_way: Pixels,
+}
+
+impl Pictures {
+    /// The PNGs' bytes, read at once (a missing file fails the opening, as before).
+    pub fn read(ctx: &Ctx) -> anyhow::Result<[Vec<u8>; 2]> {
+        Ok([
+            ctx.assets.read("skyglow-land.png")?,
+            ctx.assets.read("skyglow-sky.png")?,
+        ])
+    }
+
+    /// Decoded (a bundled picture that won't decode is a broken build: a black picture of a texel, logged,
+    /// rather than an abort on the thread).
+    pub fn decode(view: View, sky: SkyMeta, [land, milky]: [Vec<u8>; 2]) -> Pictures {
+        let px = |b: &[u8], name: &str| {
+            decode(b, 4).unwrap_or_else(|e| {
+                toy_kit::log(&format!("skyglow: {name} won't decode: {e:#}"));
+                Pixels {
+                    width: 1,
+                    height: 1,
+                    channels: 4,
+                    data: vec![0; 4],
+                }
+            })
+        };
+        Pictures {
+            view,
+            sky,
+            land: px(&land, "skyglow-land.png"),
+            milky_way: px(&milky, "skyglow-sky.png"),
+        }
+    }
 }
 
 impl Data {
@@ -103,8 +143,6 @@ impl Data {
             lamps,
             groups: doc.groups.iter().map(|g| [g[0], g[1], g[2]]).collect(),
             roads: doc.roads.into_iter().filter(|r| r.len() >= 2).collect(),
-            land: decode(&ctx.assets.read("skyglow-land.png")?, 4)?,
-            milky_way: decode(&ctx.assets.read("skyglow-sky.png")?, 4)?,
         })
     }
 }

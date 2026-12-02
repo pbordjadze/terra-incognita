@@ -16,7 +16,9 @@ object Data {
     /** The data's directory if this version's is already unpacked. */
     fun ready(context: Context): File? = dir(context).takeIf { File(it, ".done").exists() }
 
-    /** Unpacks this version's data (slow the first time: off the main thread). */
+    /** Unpacks this version's data (slow the first time: off the main thread); one at a time, since a second
+     * view unpacking at once would delete the first's half-copied directory. */
+    @Synchronized
     fun unpack(context: Context): File {
         val dir = dir(context)
         if (File(dir, ".done").exists()) return dir

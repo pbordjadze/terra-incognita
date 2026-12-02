@@ -11,6 +11,9 @@ pub mod forest;
 pub mod sound;
 pub mod swarm;
 
+#[cfg(test)]
+mod restore_tests;
+
 use forest::{Forest, EYE};
 use serde::{Deserialize, Serialize};
 use swarm::Swarm;
@@ -376,7 +379,9 @@ impl Toy for Elkmont {
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
         if let Ok(s) = serde_json::from_str::<Saved>(saved) {
             if s.t >= swarm::EMERGE_S {
-                self.t = s.t;
+                // a save from far on (or a junk one) comes back at most 11 days in: past that, adding a
+                // frame's time would no longer move the clock, and the picture would stop
+                self.t = s.t.min(1.0e6);
                 self.swarm.all_out();
             }
         }

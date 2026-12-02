@@ -89,7 +89,9 @@ impl<T: Toy> Shell<T> {
     pub fn pause(&mut self) {
         self.frame.pause();
         if let (Some(p), Some(s)) = (&self.store, self.frame.save()) {
-            let _ = std::fs::write(p, s);
+            if let Err(e) = crate::frame::write_whole(p, &s) {
+                crate::log(&format!("save: {e}"));
+            }
         }
     }
 }

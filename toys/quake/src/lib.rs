@@ -14,6 +14,9 @@ pub mod quake;
 pub mod scan;
 pub mod sound;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod away_tests;
+
 use quake::{felt, After, Data, Rng, Running, Sheet, RULES, VP, VS};
 use scan::EVENTS;
 use toy_kit::gpu::textures::{decode, Texture};
@@ -44,6 +47,9 @@ const HOLD_STRIKE: f64 = 300.0;
 const MAIN_LINE_S: f64 = 12.0;
 /// The phosphor and the rescan camera's lag together: how long a trace lingers (s).
 const LAG: f64 = 0.05;
+/// A step of the shell's clock longer than this (s) is time the toy was away (the app in the background, its
+/// card put back): it waits for it.
+const AWAY_S: f64 = 0.5;
 
 /// What the quiet line at the top says of the latest quake.
 #[derive(Clone, Copy)]
@@ -94,6 +100,8 @@ pub struct Quake {
     spot: Option<([f64; 2], f64)>,
     on: [bool; 4],
     t: f64,
+    /// Whether `t` is a frame's yet (before the first update it is no time the shell gave).
+    ran: bool,
     dt: f64,
     size_pt: [f64; 2],
     ppp: f64,
@@ -246,6 +254,32 @@ impl Quake {
         self.last = Some(q);
         self.aftershocks(&q);
         self.next_at = self.next_at.max(t + BETWEEN);
+    }
+
+    /// The toy was away `gap` seconds: every time it keeps moves on as much, so what was due meanwhile comes
+    /// as it would have, not all in the first frame back (every aftershock left, and the next great quake).
+    fn wait(&mut self, gap: f64) {
+        // (each the same sum, so a quake still finds its own by its start: `held`, `stop`, `alert`)
+        for r in &mut self.running {
+            r.0.t0 += gap;
+        }
+        for p in &mut self.pending {
+            p.0 += gap;
+        }
+        self.next_at += gap;
+        if let Some(l) = &mut self.last {
+            l.t0 += gap;
+        }
+        if let Some(h) = &mut self.hold {
+            h.since += gap;
+            h.quake = h.quake.map(|q| q + gap);
+        }
+        if let Some(c) = &mut self.caption {
+            c.0 += gap;
+        }
+        if let Some(s) = &mut self.spot {
+            s.1 += gap;
+        }
     }
 
     /// The quake a finger is tearing now.
@@ -457,6 +491,7 @@ impl Toy for Quake {
             spot: None,
             on: [true; 4],
             t: 0.0,
+            ran: false,
             dt: 1.0 / 60.0,
             size_pt: ctx.points(),
             ppp: ctx.ppp,
@@ -554,6 +589,10 @@ impl Toy for Quake {
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        if self.ran && t - self.t > AWAY_S {
+            self.wait(t - self.t);
+        }
+        self.ran = true;
         self.t = t;
         self.dt = dt.clamp(0.0, 0.1);
         self.holding(ctx);

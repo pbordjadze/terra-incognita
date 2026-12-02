@@ -65,6 +65,16 @@ use std::sync::{Arc, Mutex};
 
 pub use device_log::{log, set_log, set_log_sink, step};
 
+/// A platform's scale in pixels a point, or `fallback`: one of 0 or NaN would make every size in points
+/// infinite; a real one is 1 to 4, a browser zoomed far in or out a little past.
+pub(crate) fn scale_or(ppp: f64, fallback: f64) -> f64 {
+    if ppp.is_finite() && ppp > 0.0 {
+        ppp.clamp(0.1, 32.0)
+    } else {
+        fallback
+    }
+}
+
 /// What the phone feels, in the device's own frame held upright (portrait): x to the screen's right, y
 /// to its top, z out of the glass toward the reader (iOS's Core Motion frame). Each is None where the
 /// device or the shell has no such sense (a desktop browser, the headless check unless a plan gives it), so
@@ -447,6 +457,8 @@ pub struct Host<T: Toy> {
     wing: museum::Kind,
     /// Shakes told from the device's motion, and the rest after one (`shake`).
     shake: shake::Shake,
+    /// Each real finger down: where it was last (None: its down had no place, so the rest of it is nobody's).
+    fingers: std::collections::HashMap<u64, Option<[f64; 2]>>,
 }
 
 impl<T: Toy> Host<T> {
@@ -472,25 +484,21 @@ impl<T: Toy> Host<T> {
             reader: false,
             wing: museum::Kind::Look,
             shake: Default::default(),
+            fingers: Default::default(),
         };
         host.marks_step();
         host
     }
 
     pub fn resize(&mut self, width: u32, height: u32, ppp: f64) {
-        // (a scale of 0 or NaN from a platform would make every size in points infinite: the last one holds;
-        // a real one is 1 to 4, a browser zoomed far in or out a little past)
-        let ppp = if ppp.is_finite() && ppp > 0.0 {
-            ppp.clamp(0.1, 32.0)
-        } else {
-            self.ctx.ppp
-        };
+        let ppp = scale_or(ppp, self.ctx.ppp);
         (self.ctx.width, self.ctx.height, self.ctx.ppp) = (width.max(1), height.max(1), ppp);
         self.toy.resize(&mut self.ctx);
     }
 
     /// A real finger: the info mark's (and the tap that closes its demo), or the toy's.
     pub fn pointer(&mut self, e: PointerEvent) {
+        let Some(e) = self.whole(e) else { return };
         // a finger going down on one of the toy's own buttons (Terra's Earth mark, its lights) while a card
         // shows closes the card and is the button's too: one tap, not two (painting-company row 246: five
         // of six newcomers tapped Terra's Earth mark with the rules up, and it only closed them). A toy
@@ -512,6 +520,39 @@ impl<T: Toy> Host<T> {
             info::Route::Toy => self.toy.pointer(&mut self.ctx, e),
             info::Route::Taken => {}
             info::Route::Open => self.open_mark(e.t),
+        }
+    }
+
+    /// A finger with a place that is a number, or none: a NaN or infinite point from a platform would stay in
+    /// every camera and simulation it reached. A down or move without one is dropped (a down's whole finger
+    /// with it); a lift without one lifts where the finger last was, so no finger is left down.
+    fn whole(&mut self, mut e: PointerEvent) -> Option<PointerEvent> {
+        let real = e.x.is_finite() && e.y.is_finite();
+        if !e.t.is_finite() {
+            e.t = self.last_t.unwrap_or(0.0);
+        }
+        match e.phase {
+            Phase::Down => {
+                self.fingers.insert(e.id, real.then_some([e.x, e.y]));
+                real.then_some(e)
+            }
+            Phase::Move => match self.fingers.get_mut(&e.id) {
+                Some(None) => None,
+                _ if !real => None,
+                Some(Some(at)) => {
+                    *at = [e.x, e.y];
+                    Some(e)
+                }
+                None => Some(e),
+            },
+            Phase::Up | Phase::Cancel => {
+                let at = self.fingers.remove(&e.id);
+                if !real {
+                    // (a lift with no place, of a finger never seen down, is no one's)
+                    [e.x, e.y] = at.flatten()?;
+                }
+                (at != Some(None)).then_some(e)
+            }
         }
     }
 

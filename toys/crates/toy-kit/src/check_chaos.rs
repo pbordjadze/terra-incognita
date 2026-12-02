@@ -3,7 +3,7 @@
 //! check binary has it, so a new toy is covered the day it lands.
 //!
 //! ```text
-//! <toy>-check chaos [--seeds 1,2,3] [--seconds 40] [--out <dir>] [--size WxH] [--ppp n]
+//! <toy>-check chaos [--seeds 1,2,3] [--seconds 40] [--out <dir>] [--size WxH] [--ppp n] [--deep]
 //! ```
 //!
 //! What the monkey does, at random (seeded: a seed plays the same actions on every run): taps, a burst of
@@ -13,7 +13,9 @@
 //! accelerometer feels them; tilts, magnets and headings coming and going; the sheet, its switches flipped,
 //! the demo and the origins; the toy's own buttons and its way back; the app sent away and back (the clock
 //! jumps by seconds to hours); the phone turned and the iPad's size; night and Reduce Motion; the toy saved
-//! and given back what it saved; slow frames and hitches. Between frames, the frame's own controls as a frame
+//! and given back what it saved; slow frames and hitches. With `--deep`, the rarer things too (the monkey's
+//! `extras`): windows of any size down to a point, junk handed to `restore`, ten fingers, 120 Hz frames; a
+//! deep run is judged on what must hold below, not on the budget (its windows and hands aren't a phone's). Between frames, the frame's own controls as a frame
 //! sends them (`chrome::In`), and the toy's sound pulled as the audio thread pulls it.
 //!
 //! What must hold, or the check fails:
@@ -24,6 +26,8 @@
 //! - **Its sound stays within full scale** (past 1, the speaker clips).
 //! - **Opening is quick**: `Toy::new`'s own work, and each slice of its warming (`Toy::warm`), under
 //!   [`Budget`]: the November 22 freeze (a toy's run-ahead in `new`, 3.2 s on the web) fails here.
+//! - **Warm stays done**: once `Toy::warm` has said done, asked again it says done (Grunion's said the
+//!   opposite of what it meant).
 //! - **Frames are quick**: the fingers' events and the update (the CPU's part of a frame) of the slowest
 //!   1 in 100 frames, and the single slowest (a lag spike), under the budget.
 //! - **Memory is bounded**: the GPU's live bytes and the Rust heap's (heap.rs; resident memory is reported
@@ -31,7 +35,8 @@
 //!   the end (the toy back at its first size), grow by no more than the budget: a particle system or a
 //!   cache that grows without end fails.
 //!
-//! A warning, not a failure: a frame that is one flat colour (a toy gone blank).
+//! Warnings, not failures: a frame that is one flat colour (a toy gone blank); a haptic in the toy's first
+//! second, before any touch (a toy's choice, or Catatumbo's opening buzz).
 //!
 //! The clock is the device's here, not the plans' (`work_clock`), so a host warms a toy in frame-sized slices
 //! as on the phone. Times are native, on the machine that runs the check (Mesa's lavapipe draws, but drawing is
@@ -53,7 +58,9 @@ use std::time::Instant;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Budget {
-    /// `Toy::new`'s own work (what a touch on its light does at once in Terra).
+    /// `Toy::new`'s own work (what a touch on its light does at once in Terra). 80 ms (150 until Dec 1, 2026:
+    /// every toy Terra holds now opens in at most 41 ms here and 37 on CI's runner, a pipeline compiled or a
+    /// picture decoded going to a `Later` and its warming).
     pub open_ms: f64,
     /// The longest slice of its warming.
     pub slice_ms: f64,
@@ -78,7 +85,7 @@ pub struct Budget {
 impl Default for Budget {
     fn default() -> Budget {
         Budget {
-            open_ms: 150.0,
+            open_ms: 80.0,
             slice_ms: 25.0,
             frame_ms: 8.0,
             spike_ms: 50.0,
@@ -127,6 +134,9 @@ pub struct Measures {
     pub heap_half_mb: f64,
     pub rss_mb: [f64; 2],
     pub flat_frames: usize,
+    /// What a reader may notice but the check doesn't fail (a haptic before any touch).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
     pub failures: Vec<String>,
     /// Every action, when the seed failed (to read beside the failure, or to replay).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -268,6 +278,12 @@ fn open<T: Toy>(
             break;
         }
     }
+    // once warm, warm stays done (a host asks again after a resize or a restore; Grunion's once said the
+    // opposite of what it meant, which a host reads as warm when it isn't)
+    if !toy.warm(&mut ctx) {
+        m.failures
+            .push("Toy::warm said done, then not done when asked again".into());
+    }
     Ok(Host::with_toy(ctx, toy))
 }
 
@@ -278,6 +294,7 @@ fn run<T: Toy>(
     seed: u64,
     seconds: f64,
     s: ([u32; 2], f64),
+    deep: bool,
 ) -> anyhow::Result<Measures> {
     SEED.store(seed, std::sync::atomic::Ordering::Relaxed);
     beat();
@@ -288,7 +305,12 @@ fn run<T: Toy>(
     };
     let host = open::<T>(gpu, name, s, &mut m)?;
     let mut k = Monkey::new(host, Offscreen::new(gpu, s.0[0], s.0[1]), s, seed);
+    k.deep = deep.then(|| monkey::Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) ^ 0xDEE9));
+    for f in std::mem::take(&mut m.failures) {
+        k.fail(f);
+    }
     k.host.update(0.0);
+    m.warnings.extend(k.untouched());
     let mut costs = Vec::new();
     let mut spike = (0.0f64, 0.0f64, Vec::new());
     let (mut sim, mut next_draw, mut next_deep) = (0.0f64, 0.0f64, 1.0f64);
@@ -296,11 +318,15 @@ fn run<T: Toy>(
     let mut readings = 0;
     while sim < seconds {
         // a phone's frames: mostly a 60th of a second, some slow ones, now and then a hitch
-        let dt = match k.rng.below(100) {
+        let mut dt = match k.rng.below(100) {
             0 => k.rng.range(0.2, 1.5),
             1..=9 => 1.0 / 30.0,
             _ => 1.0 / 60.0,
         };
+        // (`--deep`: a ProMotion phone's frames, nearly half the time)
+        if dt < 0.02 && k.deep.as_mut().is_some_and(|r| r.f() < 0.4) {
+            dt = 1.0 / 120.0;
+        }
         sim += dt;
         k.t += dt;
         let start = Instant::now();
@@ -323,6 +349,7 @@ fn run<T: Toy>(
             }
         }
         k.life(dt);
+        k.extras(dt);
         k.invariants(sim >= next_deep);
         if sim >= next_deep {
             next_deep += 1.0;
@@ -450,47 +477,87 @@ fn judge(all: &[Measures], b: &Budget) -> Vec<String> {
     .collect()
 }
 
-/// `chaos [--seeds 1,2,3] [--seconds 40] [--out dir] [--size WxH] [--ppp n]`: every seed played, judged and
+/// What `chaos` was asked to play.
+struct Asked {
+    seeds: Vec<u64>,
+    seconds: f64,
+    size: [u32; 2],
+    ppp: f64,
+    deep: bool,
+    out: Option<String>,
+}
+
+impl Asked {
+    fn from(args: &[String]) -> Asked {
+        let flag = |k: &str| {
+            args.iter()
+                .position(|a| a == k)
+                .and_then(|i| args.get(i + 1))
+        };
+        Asked {
+            seeds: flag("--seeds")
+                .map(|s| s.split(',').filter_map(|v| v.trim().parse().ok()).collect())
+                .unwrap_or_else(|| vec![1, 2, 3]),
+            seconds: flag("--seconds")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(40.0),
+            size: flag("--size")
+                .and_then(|s| {
+                    let (a, b) = s.split_once('x')?;
+                    Some([a.parse().ok()?, b.parse().ok()?])
+                })
+                .unwrap_or([1179, 2556]),
+            ppp: flag("--ppp").and_then(|s| s.parse().ok()).unwrap_or(3.0),
+            deep: args.iter().any(|a| a == "--deep"),
+            out: flag("--out").cloned(),
+        }
+    }
+}
+
+/// `chaos [--seeds 1,2,3] [--seconds 40] [--out dir] [--size WxH] [--ppp n] [--deep]`: every seed played, judged and
 /// printed; false if any failed.
 pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool> {
-    let flag = |k: &str| {
-        args.iter()
-            .position(|a| a == k)
-            .and_then(|i| args.get(i + 1))
-    };
-    let seeds: Vec<u64> = flag("--seeds")
-        .map(|s| s.split(',').filter_map(|v| v.trim().parse().ok()).collect())
-        .unwrap_or_else(|| vec![1, 2, 3]);
-    let seconds: f64 = flag("--seconds")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(40.0);
-    let size = flag("--size")
-        .and_then(|s| {
-            let (a, b) = s.split_once('x')?;
-            Some([a.parse().ok()?, b.parse().ok()?])
-        })
-        .unwrap_or([1179, 2556]);
-    let ppp = flag("--ppp").and_then(|s| s.parse().ok()).unwrap_or(3.0);
+    let Asked {
+        seeds,
+        seconds,
+        size,
+        ppp,
+        deep,
+        out,
+    } = Asked::from(args);
     let budget = Budget::of(name);
     let gpu = gpu()?;
     // the device's clock: a host warms its toys in slices that fit a frame, as on the phone
     crate::clock::device();
     panic_hook(name);
     watchdog(name);
-    println!("chaos: {name}, seeds {seeds:?}, {seconds} s each; budget {budget:?}");
+    println!(
+        "chaos: {name}, seeds {seeds:?}, {seconds} s each{}; budget {budget:?}",
+        if deep {
+            ", with the extras (--deep)"
+        } else {
+            ""
+        }
+    );
     let mut all = Vec::new();
     for seed in seeds {
-        let m = run::<T>(&gpu, name, seed, seconds, (size, ppp))?;
+        let m = run::<T>(&gpu, name, seed, seconds, (size, ppp), deep)?;
         print(&m);
         all.push(m);
     }
-    let over = judge(&all, &budget);
+    // (the extras' windows, a point wide or a desktop's, and their fingers are not a phone's: with them the
+    // run holds the toy to what must never happen, not to its budget)
+    let over = if deep {
+        Vec::new()
+    } else {
+        judge(&all, &budget)
+    };
     for f in &over {
         println!("FAIL: {f}");
     }
     let ok = over.is_empty() && all.iter().all(|m| m.failures.is_empty());
     println!("chaos: {name} {}", if ok { "ok" } else { "FAILED" });
-    if let Some(out) = flag("--out") {
+    if let Some(out) = &out {
         std::fs::create_dir_all(out)?;
         let doc = serde_json::json!({ "toy": name, "ok": ok, "over_budget": over, "budget": budget, "seeds": all });
         std::fs::write(
@@ -515,6 +582,9 @@ fn print(m: &Measures) {
     }
     if m.flat_frames > 0 {
         println!("  WARN: its last frame is one flat colour");
+    }
+    for w in &m.warnings {
+        println!("  WARN: {w}");
     }
     for f in &m.failures {
         println!("  FAIL: {f}");

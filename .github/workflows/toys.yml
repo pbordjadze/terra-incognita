@@ -156,14 +156,19 @@ jobs:
         shell: bash
         # a seeded stream of everything a reader and a phone can do; fails on a panic, a NaN, a slow open or
         # warming slice, a slow or spiky frame, or memory that keeps growing (the budget: check_chaos.rs, and a
-        # toy's own in its toy.json under "perf", with its reason)
+        # toy's own in its toy.json under "perf", with its reason); then one seed with the rarer things too
+        # (--deep: windows down to a point and a desktop's, junk saves, ten fingers, 120 Hz), held to the
+        # invariants only
         run: |
           # it gates Terra and the toys it holds (what ships); a toy it doesn't hold is only reported
-          mkdir -p build/out/chaos
+          mkdir -p build/out/chaos build/out/chaos-deep
           T=${{ matrix.toy }}
-          if cargo run -q --release -p "$T" --bin "$T-check" -- chaos --seeds 1,2,3 --seconds 30 --out build/out/chaos | tee build/out/chaos.log; then exit 0; fi
+          ok=true
+          cargo run -q --release -p "$T" --bin "$T-check" -- chaos --seeds 1,2,3 --seconds 30 --out build/out/chaos | tee build/out/chaos.log || ok=false
+          cargo run -q --release -p "$T" --bin "$T-check" -- chaos --seeds 11 --seconds 20 --deep --out build/out/chaos-deep | tee build/out/chaos-deep.log || ok=false
+          if $ok; then exit 0; fi
           if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
-          echo "::warning::the monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/chaos.log"
+          echo "::warning::the monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/chaos.log, chaos-deep.log"
       - name: The monkey, listening (sound, toy-kit check_listen.rs)
         if: ${{ matrix.shard == 1 }}
         working-directory: toys

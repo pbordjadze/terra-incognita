@@ -2,11 +2,9 @@
 //! about −50 °C. The warm finger melts what it wipes, and the wipe stays (the glaze: frost creeps back
 //! only from its edge, healing over a couple of minutes); a shake clears the window for the frost to
 //! come again. Each crystal is grown by Reiter's hexagonal automaton for snow crystals (frost.wgsl;
-//! SOURCES.md): its own angle, the wetter air low on the glass
-//! growing ferns and the drier air high up plates, and two crystals meeting along a seam.
+//! SOURCES.md): its own angle, the wetter air low on the glass growing ferns and the drier air high up plates, and two crystals meeting along a seam.
 //!
-//! All the simulation is GPU compute in `update`: up to twelve crystals grow at once, each in its own
-//! hex grid; the pane keeps who holds each patch of glass (the mask) and what the finished crystals
+//! All the simulation is GPU compute in `update`: up to twelve crystals grow at once, each in its own hex grid; the pane keeps who holds each patch of glass (the mask) and what the finished crystals
 //! left (the field), and how deep the glaze is (where a melt froze smooth), which `draw` (pane.wgsl) draws in line between two key drawings (keys.rs). painting-company row 218.
 
 mod glass;
@@ -14,6 +12,8 @@ mod keys;
 mod layout;
 mod museum;
 mod pipes;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod probe_tests;
 mod readback;
 mod sound;
 mod steps;
@@ -640,6 +640,7 @@ impl Toy for Frost {
                         last: p,
                         speed: 0.0,
                     });
+                    self.readback.probed();
                 }
             }
             Phase::Move => {
@@ -866,7 +867,6 @@ impl Toy for Frost {
                 cp.set_bind_group(0, &self.binds[0], &[]);
                 cp.set_pipeline(&pipes.probe);
                 cp.dispatch_workgroups(1, 1, 1);
-                self.readback.probed();
             }
             for p in 0..2 {
                 cp.set_bind_group(0, &self.binds[p], &[]);

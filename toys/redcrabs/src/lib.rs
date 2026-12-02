@@ -8,6 +8,9 @@ pub mod crabs;
 pub mod fence;
 mod sound;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod finger_tests;
+
 use crabs::{Island, State, BODY, RULES, SHOWER_M, SHOWER_S};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::paint::Painter;
@@ -257,12 +260,9 @@ impl Toy for RedCrabs {
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let p = self.m([e.x, e.y]);
         match e.phase {
+            // a second finger leaves the fence with the first
+            Phase::Down if self.finger.is_some() => {}
             Phase::Down => {
-                if let Some(f) = &self.finger {
-                    if f.laying {
-                        self.island.fences.end();
-                    }
-                }
                 self.finger = Some(Finger {
                     id: e.id,
                     from: [e.x, e.y],

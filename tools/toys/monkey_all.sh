@@ -5,6 +5,7 @@
 # timed: another job running doubles them):
 #
 #     bash tools/toys/monkey_all.sh [seconds] [seeds] [toy ...]      # defaults: 20, 1, every toy
+#     MONKEY_FLAGS=--deep bash tools/toys/monkey_all.sh 60 11,12      # with the monkey's extras
 #
 # Needs what the toys' CI check needs (Mesa's software Vulkan: mesa-vulkan-drivers). CI's own run is
 # three seeds of 30 seconds a toy (toys.yml).
@@ -16,9 +17,10 @@ shift $(( $# > 2 ? 2 : $# ))
 if [ $# -gt 0 ]; then toys=("$@"); else
   mapfile -t toys < <(for d in */plans; do dirname "$d"; done)
 fi
+read -ra flags <<< "${MONKEY_FLAGS:-}"
 for t in "${toys[@]}"; do
   python3 ../tools/toys/assets.py "$t" --link > /dev/null
   cargo build -q --release -p "$t" --bin "$t-check"
   echo "== $t"
-  "target/release/$t-check" chaos --seeds "$seeds" --seconds "$seconds" 2>&1 | grep -v '^chaos: ' || true
+  "target/release/$t-check" chaos --seeds "$seeds" --seconds "$seconds" "${flags[@]}" 2>&1 | grep -v '^chaos: ' || true
 done

@@ -14,6 +14,8 @@ pub mod card;
 mod clock;
 pub mod doors;
 mod earth;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod finger_tests;
 mod keep;
 mod mixer;
 mod passage;
@@ -144,7 +146,7 @@ pub struct Terra {
     /// past the whole Earth, the toy goes back into its card.
     inside_fingers: std::collections::HashMap<u64, [f64; 2]>,
     pinch: Option<(f64, f64)>,
-    /// Fingers down on the Earth: where and when, and whether they moved (a tap is still and short).
+    /// Fingers down on the Earth: where and when, and whether they moved or had company (a tap is alone, still and short).
     downs: std::collections::HashMap<u64, ([f64; 2], f64, bool)>,
     /// A finger on the card: where it went down and when.
     card_finger: Option<(u64, [f64; 2], f64)>,
@@ -404,8 +406,8 @@ impl Toy for Terra {
                 if !ctx.native_chrome && self.earth_mark_pointer(ctx, &e) {
                     return;
                 }
-                let out = self.room.as_ref().is_some_and(|r| r.camera().is_some())
-                    && self.pinched_out(&e);
+                // (every toy's fingers are kept, globe or not, so leaving lets go of them all)
+                let out = self.pinched_out(&e);
                 if let Some(r) = self.room.as_mut() {
                     r.pointer(e);
                 }

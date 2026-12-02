@@ -11,6 +11,9 @@ pub mod plate;
 pub mod printer;
 pub mod sound;
 
+#[cfg(test)]
+mod finger_tests;
+
 use flock::Huddle as Flock;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::paint::Painter;
@@ -338,6 +341,9 @@ impl Toy for Huddle {
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let q = [e.x, e.y];
         match e.phase {
+            // one finger at a time: a second laid down while the first is held neither takes over its
+            // gust nor its scratch
+            Phase::Down if self.touch.as_ref().is_some_and(|t| t.id != e.id) => {}
             Phase::Down => {
                 // a scratch through the plate's mastic, heard at once
                 self.scratch = Some((q, self.t));

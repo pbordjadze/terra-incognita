@@ -17,9 +17,13 @@ pub mod slides;
 pub mod sound;
 pub mod trace;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod finger_tests;
+
 use lake::{Events, Lake, State, CHEMOCLINE, RULES, SURFACE};
 use lantern::{picture, Figure, Lantern, Uniform};
 use sound::{chord_tooth, Note, Sound, TEETH};
+use toy_kit::later::Later;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
@@ -35,7 +39,8 @@ const OPENING: f32 = 0.22;
 
 pub struct JellyfishLake {
     lake: Lake,
-    lantern: Lantern,
+    /// Its pipeline compiled off the frame (most of an 88 ms opening here): `warm` waits for it.
+    lantern: Later<Lantern>,
     sound: Sound,
     disc: Option<disc::Painting>,
     /// The painted disc on its way to the GPU, a mip band a slice.
@@ -165,6 +170,12 @@ impl JellyfishLake {
     }
 }
 
+/// The lantern, made by now (`warm` waits for it; anything before warm is done waits here).
+fn made(lantern: &mut Later<Lantern>) -> &mut Lantern {
+    lantern.wait();
+    lantern.get_mut().expect("the lantern, made by wait")
+}
+
 impl Toy for JellyfishLake {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = ctx.points();
@@ -173,7 +184,10 @@ impl Toy for JellyfishLake {
         lake.day = OPENING;
         Ok(JellyfishLake {
             lake,
-            lantern: Lantern::new(&ctx.gpu),
+            lantern: {
+                let gpu = ctx.gpu.clone();
+                Later::new(move || Lantern::new(&gpu))
+            },
             sound: Sound::default(),
             disc: Some(disc::Painting::default()),
             disc_up: None,
@@ -195,10 +209,13 @@ impl Toy for JellyfishLake {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        if !self.lantern.ready() {
+            return false;
+        }
         if !self.rays_done {
             let g = slides::rays();
             let t = picture(&ctx.gpu, "jellylake rays", g.w, g.h, disc::rgba(&g));
-            self.lantern.set_rays(&ctx.gpu, t);
+            made(&mut self.lantern).set_rays(&ctx.gpu, t);
             self.rays_done = true;
             return false;
         }
@@ -209,7 +226,7 @@ impl Toy for JellyfishLake {
             } else {
                 let g = &self.water.take().expect("the water slide").glass;
                 let t = picture(&ctx.gpu, "jellylake water", g.w, g.h, disc::rgba(g));
-                self.lantern.set_water(&ctx.gpu, t);
+                made(&mut self.lantern).set_water(&ctx.gpu, t);
             }
             return false;
         }
@@ -228,7 +245,7 @@ impl Toy for JellyfishLake {
         }
         if let Some(up) = self.disc_up.as_mut() {
             if let Some(t) = up.step(&ctx.gpu) {
-                self.lantern.set_disc(&ctx.gpu, t);
+                made(&mut self.lantern).set_disc(&ctx.gpu, t);
                 self.disc_up = None;
             }
             return false;
@@ -241,7 +258,7 @@ impl Toy for JellyfishLake {
             }
             self.lake.day = OPENING;
             self.gate();
-            self.lantern.figures(&ctx.gpu, &self.figures);
+            made(&mut self.lantern).figures(&ctx.gpu, &self.figures);
             self.ahead_done = true;
         }
         true
@@ -266,12 +283,12 @@ impl Toy for JellyfishLake {
                 w.glass.h,
                 disc::rgba(&w.glass),
             );
-            self.lantern.set_water(&ctx.gpu, t);
+            made(&mut self.lantern).set_water(&ctx.gpu, t);
             // a warm-up painting still under way is for the old shape: it would overwrite this one
             self.water = None;
         }
         self.gate();
-        self.lantern.figures(&ctx.gpu, &self.figures);
+        made(&mut self.lantern).figures(&ctx.gpu, &self.figures);
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
@@ -280,6 +297,8 @@ impl Toy for JellyfishLake {
         }
         let x = e.x as f32;
         match e.phase {
+            // a second finger leaves the sun with the first
+            Phase::Down if self.finger.is_some() => {}
             Phase::Down => {
                 self.finger = Some((e.id, x));
                 let to = self.day_at(x);
@@ -353,7 +372,7 @@ impl Toy for JellyfishLake {
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         if !self.figures.is_empty() {
-            self.lantern.figures(&ctx.gpu, &self.figures);
+            made(&mut self.lantern).figures(&ctx.gpu, &self.figures);
         }
         let (w, h) = (ctx.width as f32, ctx.height as f32);
         let ppp = self.ppp;
@@ -381,7 +400,7 @@ impl Toy for JellyfishLake {
             misc: [surface, (1.0 - light) * 0.9, self.flash as f32, sx],
             ..Uniform::default()
         };
-        self.lantern.draw(&ctx.gpu, target, u);
+        made(&mut self.lantern).draw(&ctx.gpu, target, u);
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {

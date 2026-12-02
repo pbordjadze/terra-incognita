@@ -345,7 +345,9 @@ pub extern "system" fn Java_com_pbordjadze_terraincognita_TerraNative_away(
     if away != 0 {
         a.frame.pause();
         if let Some(s) = a.frame.save() {
-            let _ = std::fs::write(&a.store, s);
+            if let Err(e) = toy_kit::frame::write_whole(&a.store, &s) {
+                toy_kit::log(&format!("save: {e}"));
+            }
         }
         if let Some(s) = &a.audio {
             let _ = s.request_pause();
