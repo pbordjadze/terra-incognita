@@ -22,6 +22,9 @@ pub mod stage;
 pub mod world;
 pub mod xf;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod layout_tests;
+
 use colony::{Colony, Event, Job};
 use cut::Atlas;
 use draw::{Bins, Phorid, Scene};
@@ -119,6 +122,7 @@ impl Leafcutters {
         }
         self.colony.scent = vec![1.0; self.world.trail.len()];
         self.colony.breaks.clear();
+        self.colony.debris.clear();
         let stem = self.world.stem;
         let dropped: Vec<usize> = (0..self.leaves.leaves.len())
             .filter(|&i| self.leaves.leaves[i].on_trail.is_some())
@@ -200,7 +204,7 @@ impl Leafcutters {
             }
         }
         for s in hit {
-            self.colony.wipe(s, 40.0);
+            self.colony.wipe(s, colony::WIPE_HALF);
         }
     }
 
@@ -593,7 +597,8 @@ impl Toy for Leafcutters {
         };
         if let Some(h) = v.get("hour").and_then(|h| h.as_f64()) {
             if h.is_finite() {
-                self.colony.hour = (h as f32).rem_euclid(24.0);
+                // (in f64 first: a saved hour past f32's range would be infinite, its remainder NaN)
+                self.colony.hour = (h.rem_euclid(24.0) as f32).rem_euclid(24.0);
             }
         }
     }

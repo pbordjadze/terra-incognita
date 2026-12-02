@@ -11,6 +11,9 @@ pub mod beach;
 pub mod beads;
 pub mod sound;
 
+#[cfg(test)]
+mod size_tests;
+
 use beach::{Beach, CELL};
 use sound::{Ears, Sound};
 use std::sync::Arc;
@@ -24,6 +27,9 @@ pub const PLACE: (f64, f64) = (98.30, 7.90);
 
 /// The screen is this many centimetres across.
 const WIDTH_CM: f32 = 30.0;
+/// The beach runs down the screen at most this many times its width: a window dragged to a sliver gets
+/// no more sand than this (its grid would otherwise grow with the screen's height over its width).
+const MAX_ASPECT: f32 = 4.0;
 /// The tide went out this long before the toy opens (seconds): the crabs are out and their starbursts
 /// begun.
 const OPENING_S: f32 = 25.0;
@@ -94,6 +100,11 @@ impl Bubblers {
     }
 }
 
+/// How far down the screen the beach runs (cm), at `k` points a centimetre.
+fn beach_height(size_pt: [f64; 2], k: f32) -> f32 {
+    (size_pt[1] as f32 / k).min(WIDTH_CM * MAX_ASPECT)
+}
+
 impl Toy for Bubblers {
     // (its field's pipeline is made on a thread of its own: toy_kit::field)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
@@ -103,7 +114,7 @@ impl Toy for Bubblers {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size_pt = ctx.points();
         let k = size_pt[0] as f32 / WIDTH_CM;
-        let h = size_pt[1] as f32 / k;
+        let h = beach_height(size_pt, k);
         let mut beach = Beach::new(WIDTH_CM, h, 0x0B0B_B1E5);
         let dt = 0.05;
         for _ in 0..(OPENING_S / dt) as usize {

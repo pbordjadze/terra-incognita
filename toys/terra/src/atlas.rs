@@ -31,6 +31,11 @@ impl Terra {
         match e.phase {
             Phase::Down => {
                 self.downs.insert(e.id, ([e.x, e.y], e.t, false));
+                // a second finger makes every finger down a gesture's, never a tap: the last to lift
+                // would otherwise tap where it went down (a two-finger tap, or the web's wheel)
+                if self.downs.len() > 1 {
+                    self.downs.values_mut().for_each(|d| d.2 = true);
+                }
                 self.flight = None;
             }
             Phase::Move => {
@@ -42,11 +47,10 @@ impl Terra {
             }
             Phase::Up | Phase::Cancel => {}
         }
-        let many = self.downs.len() > 1;
         self.globe.pointer(e);
         if matches!(e.phase, Phase::Up | Phase::Cancel) {
             if let Some((at, t0, moved)) = self.downs.remove(&e.id) {
-                if e.phase == Phase::Up && !moved && !many && e.t - t0 < 0.5 {
+                if e.phase == Phase::Up && !moved && e.t - t0 < 0.5 {
                     self.tap(ctx, at, e.t);
                 }
             }

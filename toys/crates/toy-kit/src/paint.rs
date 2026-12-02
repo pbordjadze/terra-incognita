@@ -84,6 +84,10 @@ pub struct Painter {
     uniform: wgpu::Buffer,
     pub shapes_over: Vec<Shape>,
     pub shapes_add: Vec<Shape>,
+    /// The most shapes pushed in one render of this window of renders, and how many renders it has held
+    /// (`give_back`).
+    most: [usize; 2],
+    renders: u32,
 }
 
 impl Painter {
@@ -177,6 +181,8 @@ impl Painter {
             uniform,
             shapes_over: Vec::new(),
             shapes_add: Vec::new(),
+            most: [0; 2],
+            renders: 0,
         }
     }
 
@@ -261,6 +267,9 @@ impl Painter {
         // what lies wholly off the target draws no pixel: leave it out (the picture is the same, the GPU's
         // work and the frame's buffer smaller: a forest's crowns above the top, the ground below)
         let bounds = [size[0] as f32, size[1] as f32];
+        // (what the toy pushed, before the culling: the list holds that much again next frame)
+        self.most[0] = self.most[0].max(self.shapes_over.len());
+        self.most[1] = self.most[1].max(self.shapes_add.len());
         self.shapes_over.retain(|s| s.touches(bounds));
         self.shapes_add.retain(|s| s.touches(bounds));
         let over = (!self.shapes_over.is_empty()).then(|| {
@@ -316,14 +325,66 @@ impl Painter {
                 pass.draw(0..6, 0..self.shapes_add.len() as u32);
             }
         }
+
         self.shapes_over.clear();
         self.shapes_add.clear();
+        // every few seconds of renders (a painter rendered twice a frame counts both), a list grown far past
+        // the most pushed in any of them gives the rest back
+        self.renders += 1;
+        if self.renders >= GIVE_BACK_RENDERS {
+            let most = std::mem::take(&mut self.most);
+            give_back(&mut self.shapes_over, most[0]);
+            give_back(&mut self.shapes_add, most[1]);
+            self.renders = 0;
+        }
+    }
+}
+
+/// How many renders `give_back` looks over (about five seconds at 60 frames a second, one render each).
+const GIVE_BACK_RENDERS: u32 = 300;
+
+/// What a shape list keeps: a list grown far past the most pushed in a window of renders (a window made large,
+/// then small again: a forest at a desktop's size held ~46 MB at a phone's) gives the rest back, keeping twice
+/// that; a list near its use keeps all it has, so a frame never waits for the allocator.
+fn give_back(v: &mut Vec<Shape>, drawn: usize) {
+    const KEEP: usize = 1 << 14;
+    if v.capacity() > KEEP && v.capacity() > drawn * 8 {
+        v.shrink_to((drawn * 2).max(KEEP));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_grown_far_past_its_use_gives_the_rest_back() {
+        let shape = Shape {
+            a: [0.0; 2],
+            b: [0.0; 2],
+            r: 1.0,
+            ring: 0.0,
+            soft: 0.0,
+            _pad: 0.0,
+            color: [1.0; 4],
+        };
+        // a desktop's forest, then a phone's
+        let mut v: Vec<Shape> = Vec::with_capacity(1 << 20);
+        v.clear();
+        give_back(&mut v, 20_000);
+        assert!(v.capacity() < 1 << 17, "kept {}", v.capacity());
+        assert!(v.capacity() >= 40_000);
+        // near its use, it keeps what it has
+        let mut w: Vec<Shape> = vec![shape; 50_000];
+        let cap = w.capacity();
+        w.clear();
+        give_back(&mut w, 30_000);
+        assert_eq!(w.capacity(), cap);
+        // a small list is never trimmed
+        let mut x: Vec<Shape> = Vec::with_capacity(1000);
+        give_back(&mut x, 0);
+        assert_eq!(x.capacity(), 1000);
+    }
 
     #[test]
     fn premultiplied_and_laid_out_for_the_shader() {

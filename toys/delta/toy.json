@@ -3,8 +3,8 @@
   "name": "The Delta",
   "bundleIdentifier": "com.pbordjadze.toy.delta",
   "perf": {
-    "frame_ms": 40,
-    "spike_ms": 130,
-    "why": "measured Nov 30, 2026 by the monkey (seeds 1 to 3, 20 and 30 s) on a 4-core cloud machine, after its water was made to step only its wet cells: 1 to 7 ms typical, 11 to 27 ms 1 in 100, 82 ms slowest, all CPU (its water). Its slow frames are 1/30 s frames and hitches, which run two to six steps at once."
+    "frame_ms": 24,
+    "spike_ms": 100,
+    "why": "measured Dec 1, 2026 by the monkey (seeds 1 to 3, 30 s): on CI's Linux runner 10 to 12 ms 1 in 100 and 19 to 64 ms slowest; on a 4-core cloud machine 14 to 15 ms and 22 to 82 ms, all CPU (its water). Its slow frames are 1/30 s frames and hitches, which run two to six steps at once. Brought down from 40 and 130 (steam press, chaos 2)."
   }
 }

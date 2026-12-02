@@ -155,8 +155,8 @@ async function main() {
   let link = location.hash.slice(1);
   try { link = decodeURIComponent(link); } catch (_) { /* a malformed escape: the hash as it is */ }
   if (link && !shell.open_toy(link)) console.log(`no toy "${link}" in Terra`);
-  dark.addEventListener('change', e => shell.set_night(e.matches));
-  still.addEventListener('change', e => shell.set_reduce_motion(e.matches));
+  dark.addEventListener('change', e => { if (!stopped) shell.set_night(e.matches); });
+  still.addEventListener('change', e => { if (!stopped) shell.set_reduce_motion(e.matches); });
   $('loading').style.opacity = 0;
   wire();
   requestAnimationFrame(tick);
@@ -166,6 +166,9 @@ async function main() {
 // for a mouse, its lift for a finger: the HTML spec's activation-triggering events)
 function wire() {
   const phases = { pointerdown: 0, pointermove: 1, pointerup: 2, pointercancel: 3 };
+  // the pointers pressed on the canvas: a mouse moving with no button down is no finger (a toy would feel it
+  // stir, and the Earth would stop its turn), nor is a press that began off the canvas
+  const down = new Set();
   for (const [name, phase] of Object.entries(phases)) {
     canvas.addEventListener(name, e => {
       if (stopped) return; // (the library has stopped: nothing more to tell it)
@@ -175,6 +178,9 @@ function wire() {
       // first touch would be silent; a mouse's press is enough)
       if (phase === 2) { askMotion(); startSound(); }
       e.preventDefault();
+      if (phase === 0) down.add(e.pointerId);
+      else if (!down.has(e.pointerId)) return;
+      else if (phase > 1) down.delete(e.pointerId);
       shell.pointer(e.pointerId >>> 0, phase, e.clientX - r.left, e.clientY - r.top, performance.now() / 1000);
     });
   }
@@ -209,6 +215,7 @@ function wheel(e) {
   shell.pointer(A, 1, pinch.x - pinch.d, pinch.y, t); shell.pointer(B, 1, pinch.x + pinch.d, pinch.y, t);
   clearTimeout(pinch.end);
   pinch.end = setTimeout(() => {
+    if (stopped) { pinch = null; return; }
     const t2 = performance.now() / 1000;
     shell.pointer(A, 2, pinch.x - pinch.d, pinch.y, t2); shell.pointer(B, 2, pinch.x + pinch.d, pinch.y, t2);
     pinch = null;
@@ -313,7 +320,7 @@ function tick() {
   requestAnimationFrame(tick);
 }
 const now = () => performance.now() / 1000;
-const send = m => shell.send(JSON.stringify(m));
+const send = m => { if (!stopped) shell.send(JSON.stringify(m)); };
 // a haptic intent as a buzz's length (ms), where the browser can buzz at all
 const BUZZ = { tick: 8, soft: 12, firm: 18, thud: 30 };
 let chrome = null;

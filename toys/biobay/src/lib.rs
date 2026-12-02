@@ -12,6 +12,9 @@ pub mod bay;
 pub mod skin;
 pub mod sound;
 
+#[cfg(test)]
+mod size_tests;
+
 use bay::{Bay, CELL, RULES};
 use skin::{Skin, Wheels};
 use sound::{Ears, Sound, TRACKS};
@@ -26,6 +29,9 @@ pub const PLACE: (f64, f64) = (-65.443, 18.098);
 
 /// The screen's shorter side is this many centimetres of water.
 const WIDTH_CM: f32 = 60.0;
+/// The longer side is at most this many times the shorter's centimetres: past it (a window dragged to a
+/// sliver) the water shrinks to fit, so its grid stays a phone's or a desktop's size.
+const MAX_ASPECT: f32 = 4.0;
 /// The moon rises or sets on the water in about this long (seconds, a time constant).
 const MOON_S: f32 = 0.7;
 
@@ -89,9 +95,13 @@ impl MosquitoBay {
     }
 }
 
-/// Points a centimetre on a screen of `size` points: its shorter side is `WIDTH_CM` of water.
+/// Points a centimetre on a screen of `size` points: its shorter side is `WIDTH_CM` of water, its longer
+/// at most `MAX_ASPECT` times that.
 fn scale(size: [f64; 2]) -> f32 {
-    (size[0].min(size[1]) as f32 / WIDTH_CM).max(1e-3)
+    let (short, long) = (size[0].min(size[1]) as f32, size[0].max(size[1]) as f32);
+    (short / WIDTH_CM)
+        .max(long / (WIDTH_CM * MAX_ASPECT))
+        .max(1e-3)
 }
 
 /// The paddle's last stroke, still glowing as the toy opens: a sweep that curls back on itself (cm, on a

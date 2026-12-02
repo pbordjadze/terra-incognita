@@ -189,6 +189,12 @@ fn print_pipe(
 }
 
 impl Film {
+    /// Made on a thread of its own, its pipelines compiled off the touch that opens the toy.
+    pub fn later(gpu: &Gpu, size: [u32; 2]) -> toy_kit::later::Later<Film> {
+        let gpu = gpu.clone();
+        toy_kit::later::Later::new(move || Film::new(&gpu, size))
+    }
+
     pub fn new(gpu: &Gpu, size: [u32; 2]) -> Film {
         let d = &gpu.device;
         let (u_layout, tex_layout) = layouts(gpu);

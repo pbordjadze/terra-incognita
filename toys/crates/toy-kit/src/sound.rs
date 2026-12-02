@@ -51,11 +51,16 @@ impl Bells {
             }
         }
     }
-    /// A low bed under everything: `level` 0..1 at `freq` Hz.
+    /// A low bed under everything: `level` 0..1 at `freq` Hz. A level or a pitch that isn't a number is not
+    /// taken (the last holds): the synth glides toward it, so one NaN or infinity would stay in the bed.
     pub fn bed(&self, level: f32, freq: f32) {
         if let Ok(mut s) = self.0.lock() {
-            s.bed = level;
-            s.bed_freq = freq;
+            if level.is_finite() {
+                s.bed = level.clamp(0.0, 1.0);
+            }
+            if freq.is_finite() && freq > 0.0 {
+                s.bed_freq = freq;
+            }
         }
     }
     pub fn synth(&self) -> Box<dyn Synth> {
@@ -194,5 +199,29 @@ mod tests {
             synth.render(&mut out, 2, 48000.0);
         }
         assert!(out.iter().all(|s| s.abs() < 1e-6), "rung out");
+    }
+
+    #[test]
+    fn a_bed_set_to_nonsense_is_still_a_bed() {
+        let bells = Bells::new();
+        let mut synth = bells.synth();
+        let mut out = vec![0.0f32; 2 * 4800];
+        for (level, freq) in [
+            (f32::NAN, 110.0),
+            (0.5, f32::INFINITY),
+            (f32::INFINITY, f32::NAN),
+            (0.5, f32::NEG_INFINITY),
+        ] {
+            bells.bed(level, freq);
+            synth.render(&mut out, 2, 48000.0);
+            assert!(out.iter().all(|s| s.is_finite()), "bed({level}, {freq})");
+        }
+        // and the bed sounds once it is set to a number again
+        bells.bed(0.8, 110.0);
+        for _ in 0..20 {
+            synth.render(&mut out, 2, 48000.0);
+        }
+        assert!(out.iter().all(|s| s.is_finite()));
+        assert!(out.iter().any(|s| s.abs() > 1e-3), "the bed is silent");
     }
 }

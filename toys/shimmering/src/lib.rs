@@ -120,6 +120,8 @@ impl Toy for Shimmering {
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let p = self.cm([e.x, e.y]);
         match e.phase {
+            // a second finger leaves the hornet with the first
+            Phase::Down if self.finger.is_some() => {}
             Phase::Down => {
                 self.finger = Some(e.id);
                 self.comb.hornet.finger = Some(p);

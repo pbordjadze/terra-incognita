@@ -115,6 +115,9 @@ pub enum Event {
     Gone { x: f32 },
 }
 
+/// How far either side of a finger's crossing the trail is wiped (points along it).
+pub const WIPE_HALF: f32 = 40.0;
+
 pub struct Colony {
     pub ants: Vec<Ant>,
     /// The scent at each station of the trail (0..1).
@@ -176,7 +179,8 @@ impl Colony {
         }
     }
 
-    /// A finger drew across the trail at distance `s`: the scent is gone a little either side.
+    /// A finger drew across the trail at distance `s`: the scent is gone `half` either side, and litter lies
+    /// as far.
     pub fn wipe(&mut self, s: f32, half: f32) {
         let k = crate::world::STEP;
         let (a, b) = (
@@ -405,7 +409,8 @@ impl Colony {
                     x: world.at(s).p[0] / world.w,
                 });
                 self.breaks.remove(k);
-                self.debris.retain(|d| (d.0 - s).abs() > 30.0);
+                // as far as a wipe scatters it (the breaks lie twice that apart, so no other break's)
+                self.debris.retain(|d| (d.0 - s).abs() > WIPE_HALF);
             } else {
                 k += 1;
             }
@@ -672,4 +677,31 @@ fn dist(a: [f32; 2], b: [f32; 2]) -> f32 {
 fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_healed_break_takes_all_its_litter_and_the_next_wipe_drops_more() {
+        let world = World::new(390.0, 844.0);
+        let mut colony = Colony::new(&world, 3);
+        let len = world.len();
+        for round in 0..3 {
+            for k in 0..5 {
+                colony.wipe(len * (0.2 + 0.15 * k as f32), WIPE_HALF);
+            }
+            assert!(!colony.debris.is_empty(), "round {round}");
+            // the ants lay the scent again
+            colony.scent.fill(1.0);
+            colony.heal(&world);
+            assert!(colony.breaks.is_empty());
+            assert!(
+                colony.debris.is_empty(),
+                "round {round}: {:?}",
+                colony.debris
+            );
+        }
+    }
 }
