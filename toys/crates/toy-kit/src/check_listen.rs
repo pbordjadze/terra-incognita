@@ -235,7 +235,8 @@ fn flushed<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear) {
     // (the whole quiet too: a stuck state stays stuck, where a sound's own wandering comes and goes; and
     // a stuck state, once flushed, stays cleared, so the stretch after costs about what the flushed one
     // did: one much cheaper again is a sound dying away across all three, such as a wave of bells ending)
-    if more(before, with) && more(before, after) && more(h.quiet_us[0], with) && !more(with, after) {
+    if more(before, with) && more(before, after) && more(h.quiet_us[0], with) && !more(with, after)
+    {
         h.failures.push(format!(
             "its quiet sound costs {before:.1} µs a block, then {with:.1} µs with subnormal numbers flushed and {after:.1} µs after: a recursion fed silence was stuck in them (toy_kit::voice::rest)"
         ));
