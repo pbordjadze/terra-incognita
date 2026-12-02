@@ -6,10 +6,12 @@
 //! frames' own sources:
 //!
 //! - every message a frame sends (Swift's `tell(…)`, Kotlin's `Say`, the web's `send(…)`) is an `In` the kit
-//!   reads, each value typed as the frame types it;
+//!   reads: a value the frame writes as a literal (`true`, `"look"`, a template's quotes) as written, any other
+//!   stood in by its key (`value_for`), so a key and its place are checked, and a type only where it is written;
 //! - every chrome the kit writes, with every part present and with none, and every event, decodes as the
 //!   iPhone's `Decodable` structs say: each key they require is there, not null, and of their type;
-//! - every key Android reads with a `get…` (which throws when it's missing) is one the kit writes, of that type.
+//! - every key Android reads with a `get…` (which throws when it's missing) is one the kit writes, of that type
+//!   (anywhere in the chrome: where a key sits is checked on the iPhone's side only).
 
 use crate::chrome::{
     About, Button, Chrome, Credit, Feel, In, Mark, MarkKind, Out, Page, Reaction, Senses, Sheet,
@@ -129,7 +131,9 @@ fn literal(s: &str, open: char, close: char) -> (Value, &str) {
             }
             Some(rest) => {
                 s = rest;
-                value_for(&key)
+                // (a value the frame writes as a literal is the frame's own: `true`, `1`, `"x"`)
+                let written = rest[..expr_end(rest, close)].trim().replace('\'', "\"");
+                serde_json::from_str(&written).unwrap_or_else(|_| value_for(&key))
             }
             None => value_for(&key),
         };
@@ -142,7 +146,11 @@ fn literal(s: &str, open: char, close: char) -> (Value, &str) {
 
 /// The message a call sends, from just after its `(`: a word (`"close"`, `'close'`) or a literal.
 fn message(after: &str, open: char, close: char) -> Option<Value> {
-    let a = after.trim_start();
+    let mut a = after.trim_start();
+    // (the web's own `shell.send(JSON.stringify({ … }))`)
+    if let Some(inner) = a.strip_prefix("JSON.stringify(") {
+        a = inner;
+    }
     if let Some(q) = a.chars().next().filter(|c| *c == '"' || *c == '\'') {
         let end = a[1..].find(q)?;
         let word = &a[1..1 + end];
@@ -202,7 +210,13 @@ fn kotlin_fill(t: &str) -> String {
             out.pop();
         }
         let key = out.rsplit('"').nth(1).expect("a key before a value");
-        out.push_str(&value_for(key).to_string());
+        let value = value_for(key);
+        // (written inside quotes, it is a string, whatever the kit wants there)
+        match (quoted, value.as_str()) {
+            (true, Some(text)) => out.push_str(&json!(text).to_string()),
+            (true, None) => out.push_str(&json!(value.to_string()).to_string()),
+            (false, _) => out.push_str(&value.to_string()),
+        }
         rest = &after[n + usize::from(quoted)..];
     }
     out + rest
@@ -218,9 +232,9 @@ fn every_message_a_frame_sends_is_one_the_kit_reads() {
     let web = sent(WEB, "send(", '{', '}');
     // (a reader that found nothing would pass anything)
     for (frame, msgs, least) in [
-        ("iPhone", &swift, 12),
+        ("iPhone", &swift, 18),
         ("Android", &kotlin, 13),
-        ("web", &web, 10),
+        ("web", &web, 13),
     ] {
         assert!(
             msgs.len() >= least,
@@ -322,6 +336,10 @@ fn events() -> Vec<Out> {
         .into_iter()
         .map(|haptic| Out::Haptic { haptic })
         .collect();
+    // (each kind of event: a new one must be added here, or this stops compiling)
+    let _every = |o: &Out| match o {
+        Out::Haptic { .. } | Out::File | Out::Visit { .. } => (),
+    };
     out.extend([
         Out::File,
         Out::Visit {
