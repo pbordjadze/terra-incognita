@@ -5,11 +5,11 @@
 
 use crate::tank::{Tank, DT};
 
-/// Seconds of the new swell run in before it is shown, the most steps of it run a frame and the time
-/// they may take (s; a slow phone takes longer to turn rather than drop frames), and the fade (s).
-const AHEAD: f32 = 14.0;
+/// Seconds of the new swell run in before it is shown, the most steps of it run a frame (each only
+/// while the frame has time left: a slow phone takes longer to turn rather than drop frames), and the
+/// fade (s).
+const AHEAD: f32 = 10.0;
 const PER_FRAME: u32 = 20;
-const SPEND: f64 = 0.003;
 pub const FADE: f64 = 1.2;
 
 #[derive(Default)]
@@ -56,17 +56,16 @@ impl Turn {
         self.old = None;
     }
 
-    /// Runs the new swell on, and once it is ready makes it `tank`, the old one fading.
-    pub fn run(&mut self, tank: &mut Tank, t: f64, dt: f32) -> bool {
+    /// Runs the new swell on until the wall clock reads `until` (s), and once it is ready makes it
+    /// `tank`, the old one fading.
+    pub fn run(&mut self, tank: &mut Tank, t: f64, dt: f32, until: f64) -> bool {
         let mut swapped = false;
         if let Some((n, left)) = &mut self.next {
-            let start = toy_kit::wall_clock();
             let mut ran = 0;
-            while *left > 0 && ran < PER_FRAME && toy_kit::wall_clock() - start < SPEND {
-                let k = (*left).min(2);
-                n.run(k as f32 * DT, k);
-                *left -= k;
-                ran += k;
+            while *left > 0 && ran < PER_FRAME && toy_kit::wall_clock() < until {
+                n.run(DT, 1);
+                *left -= 1;
+                ran += 1;
             }
             if *left == 0 {
                 if let Some((n, _)) = self.next.take() {
@@ -77,7 +76,7 @@ impl Turn {
             }
         }
         if let Some((o, at)) = &mut self.old {
-            o.run(dt, 6);
+            o.run(dt, 2);
             if t - *at > FADE {
                 self.old = None;
             }

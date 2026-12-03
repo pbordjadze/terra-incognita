@@ -231,8 +231,16 @@ impl Tank {
         // each cell's (c dt)²: none in a wall, when the islands throw the swell back
         let reflect = self.on[1];
         for i in 0..nx * ny {
-            let wall = self.wall[i] >= 1.0 && reflect;
-            self.c2[i] = if wall { 0.0 } else { k * self.depth[i] };
+            let solid = self.wall[i] >= 1.0;
+            self.c2[i] = if solid && reflect {
+                0.0
+            } else {
+                k * self.depth[i]
+            };
+            // inside a shell there is no water: it is all sunk, every step
+            if solid {
+                self.sink[i] = 1.0;
+            }
         }
         // the faces: the harmonic mean of the two cells' speeds (nothing passes a wall)
         for y in 0..ny {
@@ -276,22 +284,27 @@ impl Tank {
         let (nx, ny) = (self.nx, self.ny);
         let damp = 0.0004;
         // the water: leapfrog, the faces' speeds carrying each cell's lean toward its neighbours
+        // (a row at a time, in slices of one length, so the loop runs without bounds checks)
         let h = &self.h;
-        let hp = &mut self.hp;
         for y in 1..ny - 1 {
-            let row = y * nx;
+            let r = y * nx;
+            let (up, mid, down) = (&h[r - nx..r], &h[r..r + nx], &h[r + nx..r + 2 * nx]);
+            let (ex, ey, eu) = (
+                &self.ex[r..r + nx],
+                &self.ey[r..r + nx],
+                &self.ey[r - nx..r],
+            );
+            let sink = &self.sink[r..r + nx];
+            let hp = &mut self.hp[r..r + nx];
             for x in 1..nx - 1 {
-                let i = row + x;
-                let c = h[i];
-                let lap = self.ex[i] * (h[i + 1] - c)
-                    + self.ex[i - 1] * (h[i - 1] - c)
-                    + self.ey[i] * (h[i + nx] - c)
-                    + self.ey[i - nx] * (h[i - nx] - c);
-                let s = self.sink[i];
-                let next = (2.0 - damp) * c - (1.0 - damp) * hp[i] + lap;
-                // inside a shell there is no water: it stays still
-                let solid = self.wall[i] >= 1.0;
-                hp[i] = if solid { 0.0 } else { next * (1.0 - s) };
+                let c = mid[x];
+                let lap = ex[x] * (mid[x + 1] - c)
+                    + ex[x - 1] * (mid[x - 1] - c)
+                    + ey[x] * (down[x] - c)
+                    + eu[x] * (up[x] - c);
+                let next = (2.0 - damp) * c - (1.0 - damp) * hp[x] + lap;
+                // (a shell's own cells are wholly sunk: no water in them)
+                hp[x] = next * (1.0 - sink[x]);
             }
         }
         std::mem::swap(&mut self.h, &mut self.hp);

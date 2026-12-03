@@ -32,6 +32,8 @@ const FPS: f64 = 24.0;
 const AHEAD: f32 = 26.0;
 /// Steps of warming in one slice.
 const SLICE: u32 = 18;
+/// The share of a frame's update (s) a turn's new swell may be run in for, the tank's own steps counted.
+const TURN_SPEND: f64 = 0.0025;
 /// How far under the water the paper lies, in the lamp's bend (cells).
 const FALL: f32 = 3.2;
 
@@ -69,13 +71,13 @@ pub struct StickChart {
     opened_rays: bool,
 }
 
-/// The grid for a screen of `pts` points: about 2.2 points a cell, at most some 110,000 cells.
+/// The grid for a screen of `pts` points: about 2.5 points a cell, at most some 80,000 cells.
 fn grid_for(pts: [f64; 2]) -> ([usize; 2], f64) {
     let w = pts[0].max(1.0);
     let h = pts[1].max(1.0);
-    let mut vw = (w / 2.2).round().clamp(60.0, 260.0);
+    let mut vw = (w / 2.5).round().clamp(60.0, 260.0);
     let mut vh = (vw * h / w).round().clamp(40.0, 600.0);
-    while vw * vh > 110_000.0 {
+    while vw * vh > 80_000.0 {
         vw *= 0.95;
         vh *= 0.95;
     }
@@ -403,8 +405,11 @@ impl Toy for StickChart {
             }
         }
         let dt = dt.clamp(0.0, 0.1) as f32;
-        self.tank.run(dt, 6);
-        if self.turn.run(&mut self.tank, t, dt) {
+        let start = toy_kit::wall_clock();
+        // (a long frame's water runs on a few steps only, and catches up never: no one sees it lag)
+        self.tank.run(dt, 4);
+        let swapped = self.turn.run(&mut self.tank, t, dt, start + TURN_SPEND);
+        if swapped {
             // the new swell is in: the finger's arrow fades, and the rays run round the middle shell
             if let Some(a) = self.chart.arrow.as_mut() {
                 a.fading.get_or_insert(t);
