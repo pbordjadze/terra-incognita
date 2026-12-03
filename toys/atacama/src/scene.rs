@@ -171,13 +171,21 @@ impl Shot<'_> {
                     // a cell just wet enough is cut smaller: the patch's edge scallops in and out
                     let k = ((w - level) / level).clamp(0.0, 1.0) * 0.45 + 0.55;
                     let f = (j * NX + i) as f32;
-                    let c = [
-                        (i as f32 + 0.5 + (hash(f, 1.0) - 0.5) * 0.3) * a.w / NX as f32,
-                        (top + bot) * 0.5 + (hash(f, 3.0) - 0.5) * hh * 0.3,
-                    ];
-                    let r = [a.w / NX as f32 * 0.85 * k, hh * 0.8 * k];
-                    let e = ellipse(c, r, 8, hash(f, 2.0) * 3.0);
-                    st.fan_sheet(c, &e, origin, look);
+                    // a tall near cell is cut as a stack of rounder pieces, so the patch's edge
+                    // scallops finely instead of hanging in long lobes
+                    let rx = a.w / NX as f32 * 0.85 * k;
+                    let n = (hh / (rx * 1.5)).ceil().clamp(1.0, 4.0) as usize;
+                    let sub = hh / n as f32;
+                    for m in 0..n {
+                        let g = f * 5.0 + m as f32;
+                        let c = [
+                            (i as f32 + 0.5 + (hash(g, 1.0) - 0.5) * 0.3) * a.w / NX as f32,
+                            top + sub * (m as f32 + 0.5) + (hash(g, 3.0) - 0.5) * sub * 0.3,
+                        ];
+                        let r = [rx * (0.9 + 0.2 * hash(g, 4.0)), sub * 0.8 * k.max(0.8)];
+                        let e = ellipse(c, r, 8, hash(g, 2.0) * 3.0);
+                        st.fan_sheet(c, &e, origin, look);
+                    }
                 }
             }
         }
