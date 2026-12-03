@@ -337,7 +337,7 @@ impl Toy for Boobies {
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
-            name: "The zoetrope",
+            name: "the zoetrope",
             maker: "the London Stereoscopic Company",
             place: "London",
             year: 1860,
