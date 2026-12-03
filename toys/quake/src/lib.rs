@@ -681,7 +681,7 @@ impl Toy for Quake {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let s = self.size_pt;
         Some(info::Demo::new(
-            "Earthquakes under Los Angeles. Hold to tear a fault: longer, bigger.",
+            "Earthquakes under Los Angeles. Hold to tear a fault.",
             vec![info::Stroke::hold(0.5, 2.0, [s[0] * 0.62, s[1] * 0.45])],
         ))
     }
@@ -717,9 +717,9 @@ impl Toy for Quake {
                 .see("Read its makers' account", "https://vasulka.org/Kitchen/PDF_Eigenwelt/pdf/136-139.pdf"),
             Exhibit::sound("Soundsize", "Steina and Woody Vasulka, New York, 1974", "A synthesizer's control voltages set both the sound's pitch and the picture's size on the scan processor.")
                 .see("Read about it at Electronic Arts Intermix", "https://www.eai.org/titles/soundsize"),
-            Exhibit::real("A fault tearing", "Los Angeles basin, California", "A quake's size is how far its fault tears; how hard it shook, thousands tell the USGS.")
+            Exhibit::real("A fault tearing", "Los Angeles basin, California", "A quake's size is how far its fault tears. How hard it shook, thousands tell the USGS.")
                 .see("See the reports at the USGS", "https://earthquake.usgs.gov/earthquakes/eventpage/ci41581136/dyfi/intensity"),
-            Exhibit::place("Wallace Creek, Carrizo Plain", "A dry day; the road is impassable when wet", "You can't visit a quake, but here the San Andreas has moved a creek 430 feet.")
+            Exhibit::place("Wallace Creek, Carrizo Plain", "A dry day; the road is impassable when wet", "You can't visit a quake. Here, though, the San Andreas has moved a creek 430 feet.")
                 .see("Plan a visit with the BLM", "https://www.blm.gov/visit/wallace-creek"),
         ]
     }
@@ -728,8 +728,8 @@ impl Toy for Quake {
         Some(info::Rules::new(
             &[
                 "A quake is a fault tearing. Hold: a second makes a 5, five seconds a 6, twenty a 7.",
-                "Bigger quakes shake harder, farther, longer and slower. A jolt comes first, then the roll.",
-                "Big ones bring aftershocks: shake the phone for the next. Tap to stand somewhere and feel it. Left alone, LA's great quakes come round.",
+                "Bigger ones shake harder, farther, longer, slower: a jolt first, then the roll. The rules are above.",
+                "Tap to stand somewhere and feel it. Big ones bring aftershocks: shake for the next. Left alone, LA's great quakes come round.",
             ],
             "",
         ))

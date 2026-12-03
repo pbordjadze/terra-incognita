@@ -584,7 +584,7 @@ impl Toy for Flytrap {
             [s[0] as f64 / k, s[1] as f64 / k]
         };
         Some(toy_kit::info::Demo::new(
-            "Touch a trap's hairs: it counts to two.",
+            "A Venus flytrap. Touch its hairs twice.",
             vec![
                 toy_kit::info::Stroke::tap(0.6, at(1, 2)),
                 toy_kit::info::Stroke::tap(1.8, at(0, 1)),
@@ -607,31 +607,31 @@ impl Toy for Flytrap {
             Exhibit::look(
                 "The Birth of a Flower",
                 "F. Percy Smith for Kineto, London, 1910",
-                "A plant photographed a frame at a time over days, then shown at speed: time-lapse.",
+                "Days of a plant, a frame at a time, shown at speed: time-lapse.",
             )
             .see("Read the BFI's natural history films", "https://www.bfi.org.uk/lists/10-great-natural-history-films"),
             Exhibit::look(
                 "Pathécolor stencil colour",
                 "Pathé Frères, Vincennes, from 1905",
-                "Each colour cut by hand, frame by frame, into a stencil print, and the dye brushed through it onto the film.",
+                "Each colour cut by hand into a stencil, frame by frame, and the dye brushed through onto the film.",
             )
             .see("See stencil-coloured frames", "https://filmcolors.org/timeline-entry/1218/"),
             Exhibit::sound(
                 "The photoplayer",
                 "American picture palaces, about 1910 to 1928",
-                "A piano with a rack of drums, bells and whistles, its effects pulled by cords as the film ran.",
+                "A piano with a rack of drums, bells and whistles, pulled by cords as the film ran.",
             )
             .see("Read about the photoplayer", "https://en.wikipedia.org/wiki/Photoplayer"),
             Exhibit::real(
                 "The flytrap counts",
                 "Böhm and others, Current Biology, 2016",
-                "Two touches of the trigger hairs close the trap; more touches set the digestion going.",
+                "Two touches of the hairs close the trap; more set digestion going.",
             )
             .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4751343/"),
             Exhibit::place(
                 "Green Swamp Preserve, North Carolina",
                 "The Nature Conservancy, Brunswick County",
-                "One of the few places they still grow wild: nowhere but within about 120 km of Wilmington.",
+                "Among their last wild homes. They grow nowhere but within about 120 km of Wilmington.",
             )
             .see("Visit the Green Swamp Preserve", "https://www.nature.org/en-us/get-involved/how-to-help/places-we-protect/green-swamp-preserve/"),
         ]
@@ -639,10 +639,9 @@ impl Toy for Flytrap {
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
-            "Wild Venus flytraps grow only near Wilmington, North Carolina.",
-            "A trap counts touches on its trigger hairs: two within 30 seconds snap it shut.",
-            "Small prey slips out between the teeth; a struggling one keeps touching, and at five touches the trap seals.",
-            "Touch the hairs: the gold along its teeth is the count.",
+            "Wild Venus flytraps grow only near Wilmington, North Carolina. Can a plant count?",
+            "To five. Two touches on its hairs within 30 seconds shut it; prey that struggles keeps touching, and at five it seals.",
+            "Touch the hairs: the gold along its teeth is the count. The rules are above.",
         ]))
     }
 
