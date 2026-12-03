@@ -14,6 +14,7 @@ pub mod dam;
 pub mod needle;
 pub mod scene;
 pub mod sound;
+pub mod water;
 
 use dam::{Dam, Event, ARCH_X, ICE};
 use needle::{Frame, Hand};

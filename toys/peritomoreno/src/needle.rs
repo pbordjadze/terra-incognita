@@ -101,6 +101,9 @@ pub const LENGA: Ink = [0.04, 0.62, 0.95];
 pub const STRAW: Ink = [0.03, 0.18, 0.85];
 pub const VIOLET: Ink = [0.5, 0.85, 0.2];
 
+/// What a brush lays along one stroke: the hand, the stroke's ends, its half-width and its load.
+type Lay<'a, 'b> = dyn FnMut(&mut Hand<'a>, [f64; 2], [f64; 2], f64, f64) + 'b;
+
 /// The hand at work on one frame.
 pub struct Hand<'a> {
     pub p: &'a mut Painter,
@@ -241,7 +244,7 @@ impl<'a> Hand<'a> {
         ang: f64,
         gap: f64,
         inside: &dyn Fn([f64; 2]) -> bool,
-        lay: &mut dyn FnMut(&mut Self, [f64; 2], [f64; 2], f64, f64),
+        lay: &mut Lay<'a, '_>,
     ) {
         let gap = gap.max(1.5);
         let dir = [ang.cos(), ang.sin()];

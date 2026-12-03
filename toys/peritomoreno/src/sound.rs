@@ -294,7 +294,7 @@ impl Synth for Voice {
             let mid = roar + tone + knock + boom + self.dust;
             let sl = self.track[0].tick(mid + l, sr);
             let sr_ = self.track[1].tick(mid + r, sr);
-            put(frame, soft(sl * 1.2) * 0.8, soft(sr_ * 1.2) * 0.8);
+            put(frame, soft(sl * 2.6) * 0.85, soft(sr_ * 2.6) * 0.85);
         }
     }
 }

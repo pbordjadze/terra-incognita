@@ -244,7 +244,7 @@ impl Dam {
                 self.close();
             }
             // the front calves now and then on its own
-            if self.rand() < 0.18 * dt {
+            if self.rand() < 0.35 * dt {
                 let x = -60.0 - 160.0 * self.rand();
                 let y = ICE * (0.4 + 0.5 * self.rand());
                 let size = 5.0 + 9.0 * self.rand();
@@ -261,8 +261,9 @@ impl Dam {
     fn close(&mut self) {
         self.front = self.front.max(0.0);
         self.pillar = 0.0;
-        self.arch = 0.0;
-        self.half = 0.0;
+        // without the ice's squeeze the old conduits along the shore stay open under the new dam
+        self.arch = if self.on[1] { 0.0 } else { 1.5 };
+        self.half = self.arch * 0.62;
         self.since_close = 0.0;
         self.strain = 0.0;
         self.broke = false;
@@ -433,16 +434,19 @@ mod tests {
     #[test]
     fn without_the_ice_squeezing_the_lake_never_rises_far() {
         let mut d = Dam::new();
-        run(&mut d, 30.0);
         d.on[1] = false;
+        // past the opening's outburst and the gap's closing: the dam that forms without the squeeze
+        let ev = run(&mut d, 30.0);
+        assert!(ev.contains(&Event::Closed));
         let mut most: f64 = 0.0;
         for _ in 0..60 * 80 {
             d.run(1.0 / 60.0);
-            if d.closed() && d.since_close > 3.0 {
+            if d.closed() {
                 most = most.max(d.head);
             }
         }
-        assert!(most < 10.0, "{most}");
+        // with it, the arm stands 20 m and more before it breaks (the first test)
+        assert!(most < 15.0, "{most}");
     }
 
     #[test]
