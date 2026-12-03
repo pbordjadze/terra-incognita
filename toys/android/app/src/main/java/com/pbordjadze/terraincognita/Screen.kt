@@ -154,9 +154,9 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
             }
         }
         // the quiet title as a centre-aligned top app bar's: centred, kept as far from each side as the wider
-        // side's buttons reach (the reaction's beside the info's while it shows), cut where they begin
+        // side's buttons reach and 12 dp more (the reaction's beside the info's while it shows), cut there
         c.title?.let {
-            val side = if (c.reaction != null) 116.dp else 68.dp
+            val side = if (c.reaction != null) 128.dp else 68.dp
             Text(
                 it,
                 Modifier.align(Alignment.TopCenter).padding(start = side, top = 22.dp, end = side).widthIn(max = 260.dp),
