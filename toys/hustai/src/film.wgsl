@@ -46,6 +46,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   }
   // the lens' falloff at the corners
   let v = (px / size - 0.5) * vec2(1.0, size.y / size.x * 0.6);
-  c *= 1.0 - dot(v, v) * 0.55;
+  c *= 1.0 - dot(v, v) * 0.95;
   return vec4<f32>(clamp(c, vec3(0.0), vec3(1.0)), 1.0);
 }

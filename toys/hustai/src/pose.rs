@@ -1,7 +1,8 @@
 //! The animator's hand: for each drawing, every clay figure set in its pose (where it stands, its legs in
 //! the stride, its neck down to graze or up to look, the stallion rearing) and written for the stage.
 //! As a puppet is moved by hand between exposures, no pose is quite where the last one left it: a little
-//! of each is off by the hand's error.
+//! of each is off by the hand's error, and the clay itself (`v4.w`, the shape's error this exposure) is
+//! never quite the shape it was.
 
 use crate::herd::{dist, Herd, Horse, Kind, Rng};
 use crate::wolves::{WState, Wolf};
@@ -96,7 +97,7 @@ fn horse(h: &Horse, herd: &Herd, hand: &mut Rng, t: f64) -> Figure {
                 hip[3] + err(hand),
             ],
             knee,
-            [tail as f32, lk + err(hand), rear as f32, 0.0],
+            [tail as f32, lk + err(hand), rear as f32, hand.unit() as f32],
         ],
     }
 }
@@ -111,13 +112,14 @@ fn wolf(w: &Wolf, herd: &Herd, hand: &mut Rng) -> Figure {
     };
     let lk = look(Some(herd.c), w.p, w.head) * 0.6;
     let err = (hand.signed() * 0.03) as f32;
+    let shape = hand.unit() as f32;
     Figure {
         v: [
             [w.p[0] as f32, 0.0, w.p[1] as f32, w.head as f32],
-            [3.0, 1.15, neck as f32 + err, w.seed as f32],
+            [3.0, 1.35, neck as f32 + err, w.seed as f32],
             hip,
             knee,
-            [(w.speed * 0.04).min(0.4) as f32, lk, 0.0, 0.0],
+            [(w.speed * 0.04).min(0.4) as f32, lk, 0.0, shape],
         ],
     }
 }

@@ -11,3 +11,27 @@ batch's thread runs them and their verdicts are logged here.
   off the sides of a tall screen (their round is now drawn out along the depth); with the ring switched off the
   mares ran off the set (they keep together near home); a finger's wolf walked through the mares (it is pushed
   out of them now); the grazing herd bunched tight after a raid (it spreads wider).
+
+## Round 1 (a fresh critic, from the film and stills): not yet
+
+- What read: the tabletop set at once, and the mares' ring round the foals without any words.
+- What didn't: the figures read as smooth, flat-shaded block toys, a 3D scene with a miniature filter, not clay;
+  the stallion's charge crossed the blurred bottom edge and read as a stray horse; the wolves were small and
+  pale, and a finger's wolf seen from straight above read as a grey stick; the dusk wasn't one (no low sun, no
+  long shadows); the hills were a park with lollipop birches, not rolling steppe; the calls stopped after 13 s
+  and no hoof or charge was heard.
+- Fixed: the takhi re-sculpted stout (round barrel and hanging belly, short thick neck and legs, a heavy head,
+  a stiff upright mane combed with a tool), the wolves deep-chested with a ruff; every surface lumpy in its
+  shape (pressed-on lumps, thumb dents, tool scrapes), each figure lopsided in its own way and a little
+  different every exposure. The stallion runs only at wolves he can be seen reaching, and the lens follows him
+  while he does. Wolves larger and darker, the sun along their backs; a finger's wolf is kept far enough from
+  the lens to be seen from the side. One low warm sun raking from the left and behind, long shadows of body,
+  head and legs, the set darker toward its edges and a deeper lens falloff. Three painted hill flats one
+  behind another, the birches clumped in a fold of the nearest, the wolves coming out of them; tufts of grass
+  and stones over the ground. Hooves pitched to carry on a phone's speaker with a clod's click, a strike and a
+  yelp when the stallion reaches a wolf, yips as wolves dart in, the mares' nickers to their foals throughout.
+- Draw cost: the set is still exposed once a pose (12 a second, at half the screen's pixels each way), never per
+  frame. The chaos run (3 seeds, 30 s) passes its phone budget (8 ms frames; the update is under 0.1 ms 1 in
+  100; GPU memory flat at 14.9 MB); it does not time the exposure. On this machine's software GPU, 24 exposures
+  at an iPhone's size took 24.5 s against 20–23.5 s for round 0's figures, with the same frame writing in both:
+  the sculpting costs a few tenths more, not a multiple. No phone was measured.

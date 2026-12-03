@@ -11,8 +11,10 @@ struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
   var o: VO; o.pos = vec4<f32>(p, 0.0, 1.0); o.uv = vec2<f32>((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5); return o;
 }
 
-const CLOTH: f32 = 46.0;
-const KEY: vec3<f32> = vec3<f32>(-0.62, 0.52, -0.42);
+const CLOTH: f32 = 52.0;
+// the low sun, from the left and behind the herd: its light rakes across the set
+const KEY: vec3<f32> = vec3<f32>(-0.8, 0.3, 0.55);
+const FILL: vec3<f32> = vec3<f32>(0.2, 0.24, 0.4);
 
 fn hash3(p: vec3<f32>) -> f32 { return fract(sin(dot(p, vec3<f32>(127.1, 311.7, 74.7))) * 43758.5453); }
 fn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }
@@ -71,82 +73,108 @@ fn leg(p: vec3<f32>, top: vec3<f32>, hip: f32, knee: f32, l1: f32, l2: f32, r: f
 
 fn fig(i: i32, j: i32) -> vec4<f32> { return u.f[i * 5 + j]; }
 
-// a horse in its own frame (x forward, y up), at scale 1: kind 0 stallion, 1 mare, 2 foal
+// the sculptor's hand on figure i: two fixed quirks of its own (s.x, s.y), and the small error of this
+// exposure (s.z), for no figure was quite the same shape twice
+fn quirks(i: i32) -> vec3<f32> {
+  let a = fig(i, 1);
+  return vec3<f32>(hash2(vec2(a.w, 1.0)) - 0.5, hash2(vec2(a.w, 2.0)) - 0.5, fig(i, 4).w - 0.5);
+}
+
+// how tall a horse stands at the withers, in its own frame: short-legged, the foal leggier
+fn lift(kind: f32) -> f32 { return select(1.0, 1.22, kind > 1.5); }
+
+// a horse in its own frame (x forward, y up), at scale 1: kind 0 stallion, 1 mare, 2 foal. A takhi is
+// stout: a round barrel and hanging belly, a short thick neck, a heavy head, and a mane that stands up
+// like a brush
 fn horse(q: vec3<f32>, i: i32) -> D {
   let a = fig(i, 1); let hp = fig(i, 2); let kn = fig(i, 3); let e = fig(i, 4);
-  let lf = select(1.0, 1.28, a.x > 1.5);
-  let h = 0.85 * lf;
+  let s = quirks(i);
+  let lf = lift(a.x);
+  let h = 0.8 * lf;
   // rearing: the body tips up about the hind hips
   let piv = vec3<f32>(-0.5, h, 0.0);
   let p = rotz(q - piv, -e.z) + piv;
-  var b = ell(p - vec3(0.0, h + 0.13, 0.0), vec3(0.72, 0.33, 0.27));
-  b = smin(b, ell(p - vec3(0.42, h + 0.14, 0.0), vec3(0.34, 0.33, 0.26)), 0.12);
-  b = smin(b, ell(p - vec3(-0.45, h + 0.17, 0.0), vec3(0.33, 0.32, 0.28)), 0.12);
+  var b = ell(p - vec3(0.0, h + 0.14, s.y * 0.04), vec3(0.7 + s.x * 0.06 + s.z * 0.03, 0.36, 0.33 + s.y * 0.03));
+  b = smin(b, ell(p - vec3(0.02, h - 0.02 + s.z * 0.02, 0.0), vec3(0.5, 0.3, 0.34 + s.x * 0.03)), 0.16);
+  b = smin(b, ell(p - vec3(0.44, h + 0.18, 0.0), vec3(0.34, 0.37, 0.3)), 0.14);
+  b = smin(b, ell(p - vec3(-0.46, h + 0.21, s.x * 0.03), vec3(0.37, 0.36, 0.34)), 0.14);
   // the neck and the heavy head, turned to look
-  let nb = vec3<f32>(0.6, h + 0.27, 0.0);
+  let nb = vec3<f32>(0.6, h + 0.3, 0.0);
   let pn = roty(p - nb, e.y) + nb;
   let n = a.z;
-  let nt = nb + vec3(cos(n), sin(n), 0.0) * 0.56;
-  b = smin(b, cone(pn, nb, nt, 0.2, 0.13), 0.08);
+  let dn = vec3<f32>(cos(n), sin(n), 0.0);
+  let nt = nb + dn * 0.5;
+  b = smin(b, cone(pn, nb - dn * 0.08, nt, 0.25 + s.z * 0.015, 0.16), 0.1);
   let hn = n - 1.5;
-  let he = nt + vec3(cos(hn), sin(hn), 0.0) * 0.52;
-  b = smin(b, cone(pn, nt, he, 0.14, 0.095), 0.05);
+  let dh = vec3<f32>(cos(hn), sin(hn), 0.0);
+  let he = nt + dh * 0.5;
+  b = smin(b, cone(pn, nt, he, 0.16, 0.11 + s.y * 0.01), 0.06);
+  b = smin(b, ell(pn - nt - dh * 0.12, vec3(0.15, 0.15, 0.13)), 0.05);
   var o = D(b, 0.0);
-  // the ears, and the stiff upright mane
-  let ear = cone(vec3(pn.x, pn.y, abs(pn.z)), nt + vec3(-0.02, 0.06, 0.06), nt + vec3(-0.06, 0.19, 0.07), 0.035, 0.012);
+  // the ears, and the stiff upright mane: a slab of clay pressed on and combed with a tool
+  let ear = cone(vec3(pn.x, pn.y, abs(pn.z)), nt + vec3(-0.03, 0.08, 0.07), nt + vec3(-0.07, 0.22, 0.08), 0.04, 0.014);
   o = un(o, ear, 0.0);
   let perp = vec3<f32>(-sin(n), cos(n), 0.0);
-  let mane = cone(pn, nb + perp * 0.17 + vec3(-0.04, 0.0, 0.0), nt + perp * 0.13 + vec3(-0.04, 0.0, 0.0), 0.075, 0.06);
+  let mq = pn - (nb + dn * 0.24 + perp * 0.19);
+  let ma = dot(mq, dn);
+  var mane = ell(vec3(ma, dot(mq, perp), mq.z), vec3(0.34, 0.12, 0.045));
+  mane += abs(sin(ma * 70.0 + s.x * 9.0)) * 0.007;
   o = un(o, mane, 1.0);
   // the tail, swishing
   let tz = e.x * 0.35;
-  o = un(o, cone(p, vec3(-0.74, h + 0.26, 0.0), vec3(-0.92, h - 0.42, tz), 0.075, 0.045), 1.0);
-  // legs
-  let l1 = 0.42 * lf; let l2 = 0.43 * lf;
-  let side = select(-0.14, 0.14, p.z > 0.0);
-  let ps = vec3<f32>(p.x, p.y, p.z);
+  o = un(o, cone(p, vec3(-0.8, h + 0.28, 0.0), vec3(-0.96, h - 0.4, tz), 0.08, 0.05), 1.0);
+  // legs: short and thick
+  let l1 = 0.38 * lf; let l2 = 0.4 * lf;
+  let side = select(-0.16, 0.16, p.z > 0.0);
   // left legs on +z
   var lfh = hp.x; var lfk = kn.x; var lhh = hp.z; var lhk = kn.z;
   if (p.z < 0.0) { lfh = hp.y; lfk = kn.y; lhh = hp.w; lhk = kn.w; }
-  let fl = leg(ps, vec3(0.48, h, side), lfh, lfk, l1, l2, 0.07, true);
-  let hl = leg(ps, vec3(-0.5, h + 0.02, side), lhh, lhk, l1, l2, 0.07, false);
-  if (fl.d < o.d) { o = D(smin(o.d, fl.d, 0.06), fl.m); } else { o.d = smin(o.d, fl.d, 0.06); }
-  if (hl.d < o.d) { o = D(smin(o.d, hl.d, 0.08), hl.m); } else { o.d = smin(o.d, hl.d, 0.08); }
+  let fl = leg(p, vec3(0.48, h, side), lfh, lfk, l1, l2, 0.085, true);
+  let hl = leg(p, vec3(-0.5, h + 0.02, side), lhh, lhk, l1, l2, 0.088, false);
+  if (fl.d < o.d) { o = D(smin(o.d, fl.d, 0.07), fl.m); } else { o.d = smin(o.d, fl.d, 0.07); }
+  if (hl.d < o.d) { o = D(smin(o.d, hl.d, 0.09), hl.m); } else { o.d = smin(o.d, hl.d, 0.09); }
   return o;
 }
 
+// a wolf: deep in the chest, a ruff over the shoulders, a long head, a heavy tail
 fn wolf(p: vec3<f32>, i: i32) -> D {
   let a = fig(i, 1); let hp = fig(i, 2); let kn = fig(i, 3); let e = fig(i, 4);
+  let s = quirks(i);
   let h = 0.56;
-  var b = ell(p - vec3(0.0, h + 0.1, 0.0), vec3(0.5, 0.18, 0.14));
-  b = smin(b, ell(p - vec3(0.3, h + 0.11, 0.0), vec3(0.24, 0.21, 0.15)), 0.08);
-  let nb = vec3<f32>(0.42, h + 0.17, 0.0);
+  var b = ell(p - vec3(-0.06, h + 0.1, 0.0), vec3(0.5 + s.z * 0.03, 0.2, 0.16 + s.x * 0.02));
+  b = smin(b, ell(p - vec3(0.26, h + 0.12, s.y * 0.02), vec3(0.28, 0.26, 0.2)), 0.1);
+  b = smin(b, ell(p - vec3(0.18, h + 0.3, 0.0), vec3(0.24, 0.1, 0.14)), 0.08);
+  let nb = vec3<f32>(0.42, h + 0.2, 0.0);
   let pn = roty(p - nb, e.y) + nb;
   let n = 0.45 + a.z;
   let nt = nb + vec3(cos(n), sin(n), 0.0) * 0.22;
-  b = smin(b, cone(pn, nb, nt, 0.13, 0.1), 0.06);
-  b = smin(b, ell(pn - nt - vec3(0.05, 0.0, 0.0), vec3(0.15, 0.115, 0.1)), 0.04);
-  b = smin(b, cone(pn, nt + vec3(0.08, -0.03, 0.0), nt + vec3(0.31, -0.07, 0.0), 0.06, 0.03), 0.03);
+  b = smin(b, cone(pn, nb, nt, 0.17, 0.12), 0.07);
+  b = smin(b, ell(pn - nt - vec3(0.05, 0.0, 0.0), vec3(0.17, 0.13, 0.12 + s.z * 0.01)), 0.05);
+  b = smin(b, cone(pn, nt + vec3(0.08, -0.03, 0.0), nt + vec3(0.34, -0.08, 0.0), 0.07, 0.035), 0.03);
   var o = D(b, 0.0);
-  let ear = cone(vec3(pn.x, pn.y, abs(pn.z)), nt + vec3(-0.01, 0.07, 0.055), nt + vec3(-0.03, 0.19, 0.06), 0.04, 0.008);
+  let ear = cone(vec3(pn.x, pn.y, abs(pn.z)), nt + vec3(-0.01, 0.08, 0.06), nt + vec3(-0.04, 0.22, 0.07), 0.05, 0.01);
   o = un(o, ear, 0.0);
-  o = un(o, cone(p, vec3(-0.46, h + 0.14, 0.0), vec3(-0.86, h - 0.14 + e.x * 0.5, 0.0), 0.06, 0.085), 1.0);
-  let side = select(-0.08, 0.08, p.z > 0.0);
+  o = un(o, cone(p, vec3(-0.5, h + 0.14, 0.0), vec3(-0.92, h - 0.16 + e.x * 0.5, 0.0), 0.07, 0.1), 1.0);
+  let side = select(-0.09, 0.09, p.z > 0.0);
   var fh = hp.x; var fk = kn.x; var hh = hp.z; var hk = kn.z;
   if (p.z < 0.0) { fh = hp.y; fk = kn.y; hh = hp.w; hk = kn.w; }
-  let fl = leg(p, vec3(0.32, h, side), fh, fk, 0.28, 0.28, 0.042, true);
-  let hl = leg(p, vec3(-0.36, h + 0.02, side), hh, hk, 0.28, 0.28, 0.045, false);
-  o.d = smin(o.d, fl.d, 0.04);
-  o.d = smin(o.d, hl.d, 0.05);
+  let fl = leg(p, vec3(0.32, h, side), fh, fk, 0.28, 0.28, 0.05, true);
+  let hl = leg(p, vec3(-0.38, h + 0.02, side), hh, hk, 0.28, 0.28, 0.054, false);
+  o.d = smin(o.d, fl.d, 0.05);
+  o.d = smin(o.d, hl.d, 0.06);
   return o;
 }
 
-// the fingers' marks: the clay is a little uneven, and no two exposures find it quite the same
+// the fingers' marks, in the clay's shape and not painted on: lumps where it was pressed on, thumb dents,
+// the scrape of a tool, and a surface no two exposures find quite the same
 fn clay(lp: vec3<f32>, seed: f32) -> f32 {
   let s = vec3<f32>(seed * 1.7, seed * 0.3, seed * 2.9);
-  var b = (noise3(lp * 6.0 + s) - 0.5) * 0.022;
+  var b = (noise3(lp * 2.6 + s) - 0.5) * 0.065;
   let boil = vec3<f32>(fract(u.h[0].z * 0.137) * 40.0, 0.0, 0.0) * (1.0 - u.h[0].w);
-  b += (mix(noise3(lp * 21.0 + s), noise3(lp * 21.0 + s + boil + vec3(9.0)), 0.3) - 0.5) * 0.008;
+  b += (mix(noise3(lp * 5.5 + s + vec3(5.0)), noise3(lp * 5.5 + s + boil), 0.45) - 0.5) * 0.03;
+  b += smoothstep(0.55, 0.8, noise3(lp * 4.2 + s.zxy)) * 0.032;
+  let sc = sin(dot(lp, vec3(16.0, 5.0, 9.0)) + noise3(lp * 2.5 + s) * 6.0);
+  b += smoothstep(0.55, 1.0, sc) * 0.008;
   return b;
 }
 
@@ -161,7 +189,7 @@ fn figd(p: vec3<f32>, i: i32) -> D {
   let a = fig(i, 1);
   var o: D;
   if (a.x > 2.5) { o = wolf(lp, i); } else { o = horse(lp, i); }
-  if (o.d < 0.06) { o.d += clay(lp, a.w); }
+  if (o.d < 0.1) { o.d += clay(lp, a.w); }
   o.d *= a.y;
   return o;
 }
@@ -188,138 +216,205 @@ fn trace(ro: vec3<f32>, rd: vec3<f32>, tmax: f32) -> vec2<f32> {
     let sq = sqrt(disc);
     var t = max(-bb - sq, 0.0);
     let t1 = min(-bb + sq, best);
-    for (var k = 0; k < 56; k++) {
+    for (var k = 0; k < 64; k++) {
       if (t > t1) { break; }
       let d = figd(ro + rd * t, i).d;
       if (d < 0.0015 * t) { best = t; hit = f32(i); break; }
-      t += d * 0.9;
+      t += d * 0.8;
     }
   }
   return vec2<f32>(best, hit);
 }
 
 fn normal(p: vec3<f32>, i: i32) -> vec3<f32> {
-  let e = vec2<f32>(0.004, -0.004);
+  let e = vec2<f32>(0.01, -0.01);
   return normalize(e.xyy * figd(p + e.xyy, i).d + e.yyx * figd(p + e.yyx, i).d + e.yxy * figd(p + e.yxy, i).d + e.xxx * figd(p + e.xxx, i).d);
 }
 
 fn dusk() -> f32 { return u.h[5].x; }
-fn keycol() -> vec3<f32> { return mix(vec3(1.45, 1.0, 0.66), vec3(1.15, 0.62, 0.42), dusk()); }
+fn keycol() -> vec3<f32> { return mix(vec3(1.8, 1.12, 0.62), vec3(1.5, 0.74, 0.38), dusk()); }
 fn skycol(y: f32) -> vec3<f32> {
-  let lo = mix(vec3(1.0, 0.72, 0.48), vec3(0.98, 0.55, 0.42), dusk());
-  let mid = vec3<f32>(0.58, 0.52, 0.66);
-  let hi = mix(vec3(0.28, 0.36, 0.58), vec3(0.16, 0.2, 0.4), dusk());
-  return mix(mix(lo, mid, smoothstep(0.0, 0.35, y)), hi, smoothstep(0.3, 1.0, y));
+  let lo = mix(vec3(1.05, 0.74, 0.44), vec3(1.0, 0.56, 0.36), dusk());
+  let mid = vec3<f32>(0.56, 0.46, 0.6);
+  let hi = mix(vec3(0.24, 0.3, 0.52), vec3(0.13, 0.16, 0.34), dusk());
+  return mix(mix(lo, mid, smoothstep(0.3, 0.6, y)), hi, smoothstep(0.55, 1.1, y));
 }
+// light from the lamp: hardly wrapped, for a low sun
+fn wrap(n: vec3<f32>, l: vec3<f32>) -> f32 { return (max(dot(n, l), 0.0) + 0.12) / 1.12; }
 
 // the figure's colour where it was hit: the coat by where on the body, the clay's own mottle
 fn albedo(lp: vec3<f32>, i: i32, m: f32) -> vec3<f32> {
   let a = fig(i, 1);
-  let mott = 0.94 + 0.12 * noise3(lp * 3.5 + vec3(a.w));
+  let mott = 0.88 + 0.22 * noise3(lp * 2.6 + vec3(a.w * 1.7, a.w * 0.3, a.w * 2.9));
   if (a.x > 2.5) {
-    var c = vec3<f32>(0.5, 0.47, 0.42);
-    c = mix(c, vec3(0.82, 0.77, 0.66), smoothstep(0.6, 0.5, lp.y) * step(-0.5, lp.x));
-    c = mix(c, vec3(0.24, 0.22, 0.21), smoothstep(0.72, 0.78, lp.y));
-    if (m > 0.5) { c = mix(vec3(0.45, 0.4, 0.34), vec3(0.15, 0.13, 0.12), smoothstep(-0.7, -0.85, lp.x)); }
+    // grey-brown, a dark saddle down the back, the throat and belly pale
+    var c = vec3<f32>(0.36, 0.33, 0.29);
+    c = mix(c, vec3(0.6, 0.54, 0.44), smoothstep(0.62, 0.5, lp.y) * step(-0.5, lp.x));
+    c = mix(c, vec3(0.14, 0.13, 0.12), smoothstep(0.7, 0.8, lp.y) * step(lp.x, 0.4));
+    if (m > 0.5) { c = mix(vec3(0.3, 0.27, 0.23), vec3(0.08, 0.07, 0.07), smoothstep(-0.7, -0.9, lp.x)); }
     return c * mott;
   }
-  if (m > 2.5) { return vec3<f32>(0.2, 0.13, 0.09) * mott; }
-  if (m > 1.5) { return vec3<f32>(0.1, 0.09, 0.08); }
-  if (m > 0.5) { return vec3<f32>(0.13, 0.09, 0.07) * mott; }
+  if (m > 2.5) { return vec3<f32>(0.17, 0.11, 0.08) * mott; }
+  if (m > 1.5) { return vec3<f32>(0.08, 0.07, 0.06); }
+  if (m > 0.5) { return vec3<f32>(0.11, 0.08, 0.06) * mott; }
   var coat = vec3<f32>(0.74, 0.52, 0.3);
-  if (a.x < 0.5) { coat = vec3<f32>(0.64, 0.42, 0.24); }
+  if (a.x < 0.5) { coat = vec3<f32>(0.62, 0.4, 0.22); }
   if (a.x > 1.5) { coat = vec3<f32>(0.8, 0.6, 0.38); }
-  let lf = select(1.0, 1.28, a.x > 1.5);
-  let h = 0.85 * lf;
-  // pale belly and the mealy muzzle, the dark stripe down the back
-  var c = mix(coat, vec3(0.92, 0.84, 0.68), smoothstep(h + 0.02, h - 0.1, lp.y) * step(h - 0.16, lp.y) * step(-0.62, lp.x) * step(lp.x, 0.62));
-  let muzzle = smoothstep(0.2, 0.08, length(lp - vec3(0.6, h + 0.27, 0.0)) - 0.0) * 0.0;
-  c = mix(c, vec3(0.2, 0.13, 0.08), smoothstep(0.05, 0.02, abs(lp.z)) * smoothstep(h + 0.38, h + 0.44, lp.y) * step(lp.x, 0.5));
+  let h = 0.8 * lift(a.x);
+  // pale belly, the dark stripe down the back
+  var c = mix(coat, vec3(0.9, 0.82, 0.66), smoothstep(h + 0.04, h - 0.12, lp.y) * step(h - 0.2, lp.y) * step(-0.62, lp.x) * step(lp.x, 0.62));
+  c = mix(c, vec3(0.2, 0.13, 0.08), smoothstep(0.06, 0.03, abs(lp.z)) * smoothstep(h + 0.42, h + 0.48, lp.y) * step(lp.x, 0.5));
   // legs darken toward the knee
-  c = mix(c, vec3(0.3, 0.2, 0.12), smoothstep(h - 0.05, h - 0.4, lp.y) * step(lp.y, h - 0.05) * 0.8);
-  return (c + muzzle) * mott;
+  c = mix(c, vec3(0.26, 0.17, 0.1), smoothstep(h - 0.05, h - 0.4, lp.y) * step(lp.y, h - 0.05) * 0.85);
+  return c * mott;
 }
 
+// the takhi's pale, mealy muzzle
 fn muzzle(lp: vec3<f32>, i: i32) -> f32 {
   let a = fig(i, 1); let e = fig(i, 4);
   if (a.x > 2.5) { return 0.0; }
-  let lf = select(1.0, 1.28, a.x > 1.5);
-  let h = 0.85 * lf;
-  let nb = vec3<f32>(0.6, h + 0.27, 0.0);
+  let h = 0.8 * lift(a.x);
+  let nb = vec3<f32>(0.6, h + 0.3, 0.0);
   let pn = roty(lp - nb, e.y) + nb;
   let n = a.z;
-  let nt = nb + vec3(cos(n), sin(n), 0.0) * 0.56;
+  let nt = nb + vec3(cos(n), sin(n), 0.0) * 0.5;
   let hn = n - 1.5;
-  let he = nt + vec3(cos(hn), sin(hn), 0.0) * 0.52;
+  let he = nt + vec3(cos(hn), sin(hn), 0.0) * 0.5;
   return smoothstep(0.2, 0.08, length(pn - he));
 }
 
-// ground shadow of the figures (each as its body's ball) from the key lamp, and their contact shade
+// the distance from v to the segment a..b
+fn seg(v: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+  let ba = b - a;
+  let h = clamp(dot(v - a, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(v - a - ba * h);
+}
+
+// the figures' long evening shadows on the ground: each body as a lozenge of clay held up at its height,
+// the neck and head as a ball, each pair of legs as a stick, all thrown away from the low sun
 fn shade(p: vec3<f32>) -> f32 {
   var s = 1.0;
   let l = normalize(KEY);
+  let ul = normalize(l.xz);
+  let across = vec2<f32>(-ul.y, ul.x);
+  let tane = l.y / length(l.xz);
   let n = i32(u.h[3].w);
   for (var i = 0; i < 16; i++) {
     if (i >= n) { break; }
     let f0 = fig(i, 0); let a = fig(i, 1);
     let wolfy = a.x > 2.5;
-    let h = select(select(0.98, 1.2, a.x > 1.5), 0.66, wolfy) * a.y;
-    let r = select(0.42, 0.22, wolfy) * a.y;
-    let c = vec3<f32>(f0.x, f0.y + h, f0.z);
-    let oc = c - p;
-    let t = dot(oc, l);
-    let d = length(oc - l * t);
-    if (t > 0.0) { s *= mix(1.0, 0.35, smoothstep(r * 1.5, r * 0.6, d)); }
-    // legs and feet: a little shade right under
+    let sc = a.y;
+    let lf = lift(a.x);
+    let fwd = vec2<f32>(cos(f0.w), sin(f0.w));
+    let hb = select(0.8 * lf + 0.12, 0.66, wolfy) * sc;
+    let half = select(0.5, 0.4, wolfy) * sc;
+    let r = select(0.36, 0.2, wolfy) * sc;
+    // the ground under a point at height y, along the sun's ray
+    let drop = ul * (hb / tane);
+    let c0 = f0.xz - drop;
+    // squeeze the ground along the sun's direction, so the stretched shadow is round again
+    let v = p.xz - c0;
+    let w = vec2<f32>(dot(v, ul) * l.y, dot(v, across));
+    let fa = vec2<f32>(dot(fwd, ul) * l.y, dot(fwd, across)) * half;
+    var d = seg(w, fa, -fa);
+    if (!wolfy) {
+      let hd = f0.xz + fwd * 0.95 * sc - ul * ((hb + 0.4 * sc) / tane) - c0;
+      d = min(d, length(vec2<f32>(dot(hd, ul) * l.y, dot(hd, across)) - w) + r * 0.4);
+    }
+    s *= mix(1.0, 0.3, smoothstep(r * 1.15, r * 0.75, d));
+    // legs: two sticks from the hooves to under the body
+    let leg = ul * (hb * 0.8 / tane);
+    let fr = f0.xz + fwd * half * 0.9; let bk = f0.xz - fwd * half * 0.9;
+    let dl = min(seg(p.xz, fr, fr - leg), seg(p.xz, bk, bk - leg));
+    s *= mix(1.0, 0.45, smoothstep(0.14 * sc, 0.06 * sc, dl));
+    // and right under, the shade where it stands
     let g = length(p.xz - f0.xz);
-    s *= mix(1.0, 0.7, exp(-g * g / (0.5 * a.y * a.y)));
+    s *= mix(1.0, 0.7, exp(-g * g / (0.4 * sc * sc)));
   }
   return s;
 }
 
-// the backcloth: sky and the hills of the Khustain Nuruu, painted in brush strokes on canvas
+// the backcloth: the sky going to evening, painted in brush strokes on canvas, the farthest range low
+// along its foot, the sun about to go behind the hills
 fn cloth(x: f32, y: f32) -> vec3<f32> {
   let yy = y / 26.0;
   let streak = noise2(vec2(x * 0.05, y * 1.3)) - 0.5;
   var c = skycol(yy + streak * 0.03);
-  // the sun low in the west, a painted disc with a halo of strokes
-  let sun = vec2<f32>(-16.0, 5.5 - dusk() * 4.0);
+  let sun = vec2<f32>(-12.0, 13.0 - dusk() * 4.0);
   let ds = length(vec2(x, y) - sun);
-  c = mix(c, vec3(1.0, 0.88, 0.6), smoothstep(2.4, 2.2, ds));
-  c += vec3(0.4, 0.22, 0.1) * exp(-ds * 0.12) * 0.6;
-  // long clouds, brushed sideways, lit from below by the sun gone low
+  c = mix(c, vec3(1.0, 0.7, 0.36), smoothstep(2.2, 2.0, ds));
+  c += vec3(0.5, 0.24, 0.08) * exp(-ds * 0.1) * 0.7;
   let cn = noise2(vec2(x * 0.03, y * 0.32) + vec2(3.0, 0.0)) * 0.7 + noise2(vec2(x * 0.09, y * 0.9)) * 0.3;
-  let cl = smoothstep(0.5, 0.68, cn) * smoothstep(9.0, 16.0, y);
-  let lit = mix(vec3(1.0, 0.7, 0.55), vec3(0.62, 0.5, 0.62), smoothstep(14.0, 34.0, y));
+  let cl = smoothstep(0.5, 0.68, cn) * smoothstep(12.0, 18.0, y);
+  let lit = mix(vec3(1.0, 0.62, 0.42), vec3(0.5, 0.4, 0.55), smoothstep(16.0, 34.0, y));
   c = mix(c, lit * (0.85 + 0.25 * noise2(vec2(x * 0.4, y * 2.0))), cl * 0.85);
-  // the far ridge, blue-violet
-  let r1 = 9.0 + 6.0 * noise2(vec2(x * 0.03, 1.0)) + 1.6 * noise2(vec2(x * 0.11, 4.0));
-  if (y < r1) { c = mix(vec3(0.5, 0.47, 0.6), vec3(0.62, 0.55, 0.6), smoothstep(r1 - 4.0, r1, y)); }
-  // the nearer hills: dry grass, with dark birch woods on their shaded slopes
-  let r2 = 4.0 + 4.0 * noise2(vec2(x * 0.045 + 7.0, 2.0)) + 0.8 * noise2(vec2(x * 0.18, 5.0));
-  if (y < r2) {
-    c = mix(vec3(0.5, 0.47, 0.3), vec3(0.62, 0.56, 0.34), smoothstep(r2 - 3.0, r2, y));
-    let wood = smoothstep(0.55, 0.62, noise2(vec2(x * 0.18, y * 0.5) + vec2(11.0, 0.0))) * smoothstep(r2 - 5.0, r2 - 0.8, y);
-    c = mix(c, vec3(0.22, 0.27, 0.22), wood * 0.9);
-  }
+  let r1 = 10.0 + 4.0 * noise2(vec2(x * 0.03, 1.0)) + 1.2 * noise2(vec2(x * 0.11, 4.0));
+  if (y < r1) { c = mix(vec3(0.38, 0.34, 0.5), vec3(0.52, 0.42, 0.52), smoothstep(r1 - 4.0, r1, y)); }
   c *= 1.0 + streak * 0.1;
   return c;
 }
 
+// the hills: three flats of board cut to the line of the steppe's low hills and painted, stood one
+// behind another before the backcloth, each paler and bluer with distance. The nearest dips into a fold
+// where the birches stand.
+fn flatZ(k: i32) -> f32 { return 33.0 + f32(k) * 6.0; }
+fn flatTop(k: i32, x: f32) -> f32 {
+  let fk = f32(k);
+  var y = 0.8 + fk * 2.6 + (3.6 + fk * 1.5) * noise2(vec2(x * (0.1 - fk * 0.02) + fk * 13.0, fk)) + 0.6 * noise2(vec2(x * 0.3, fk + 7.0));
+  if (k == 0) { y = max(y - 2.6 * exp(-(x + 9.5) * (x + 9.5) / 20.0), 0.6); }
+  return y;
+}
+fn flat(k: i32, x: f32, y: f32) -> vec3<f32> {
+  let fk = f32(k);
+  let top = flatTop(k, x);
+  let slope = flatTop(k, x + 0.6) - flatTop(k, x - 0.6);
+  let stroke = noise2(vec2(x * 0.7 + y * 0.9, y * 1.8 - x * 0.3 + fk * 5.0)) - 0.5;
+  let base = mix(vec3(0.36, 0.34, 0.16), vec3(0.42, 0.36, 0.48), fk / 2.0);
+  let litc = mix(vec3(0.95, 0.7, 0.34), vec3(0.8, 0.56, 0.5), fk / 2.0);
+  // the sun from the left lights the slopes that face it, and the crests
+  let lit = clamp(0.25 + slope * 0.9, 0.0, 1.0) * smoothstep(top - 2.5 - fk, top - 0.2, y);
+  var c = mix(base * (0.8 + 0.4 * smoothstep(0.0, top, y)), litc, lit * 0.85);
+  c *= 1.0 + stroke * 0.12;
+  // the board's cut edge
+  c = mix(c, base * 0.45, smoothstep(top - 0.12, top - 0.04, y) * 0.8);
+  return c;
+}
+
 // the modelled ground: clay pressed flat by hand over the board, the thumb's smoothing strokes still in
-// it, and tufts of steppe grass pinched up from it here and there
+// it, tufts of steppe grass pinched up from it and stones pressed into it
 fn tuft(g: vec2<f32>) -> vec4<f32> {
   // the nearest tuft in this cell and its neighbours: (from its middle to here, its radius, its shade)
-  let cell = floor(g / 1.1);
+  let cell = floor(g / 0.9);
   var best = vec4<f32>(9.0, 9.0, 0.1, 0.5);
   for (var j = -1; j <= 1; j++) {
     for (var i = -1; i <= 1; i++) {
       let c = cell + vec2(f32(i), f32(j));
       let h = hash2(c);
-      if (h < 0.5) { continue; }
-      let at = (c + vec2(hash2(c + vec2(3.1, 0.0)), hash2(c + vec2(0.0, 5.7)))) * 1.1;
+      if (h < 0.3) { continue; }
+      let at = (c + vec2(hash2(c + vec2(3.1, 0.0)), hash2(c + vec2(0.0, 5.7)))) * 0.9;
       let o = g - at;
-      if (length(o) < length(best.xy)) { best = vec4(o, 0.12 + 0.14 * hash2(c + vec2(1.3, 2.9)), h); }
+      if (length(o) < length(best.xy)) { best = vec4(o, 0.12 + 0.15 * hash2(c + vec2(1.3, 2.9)), h); }
+    }
+  }
+  return best;
+}
+
+// the nearest stone (from its middle to here, its radius) and the shadow the stones throw here
+fn stone(g: vec2<f32>, ul: vec2<f32>, tane: f32) -> vec4<f32> {
+  let cell = floor(g / 2.3);
+  var best = vec4<f32>(9.0, 9.0, 0.0, 1.0);
+  for (var j = -1; j <= 1; j++) {
+    for (var i = -1; i <= 1; i++) {
+      let c = cell + vec2(f32(i), f32(j));
+      if (hash2(c + vec2(8.3, 1.1)) > 0.25) { continue; }
+      let at = (c + vec2(hash2(c + vec2(2.2, 0.4)), hash2(c + vec2(0.7, 6.1)))) * 2.3;
+      let r = 0.1 + 0.2 * hash2(c + vec2(4.4, 4.4));
+      let o = g - at;
+      if (length(o) - r < length(best.xy) - best.z) { best = vec4(o, r, best.w); }
+      // its shadow: a squeezed disc thrown away from the sun
+      let v = o + ul * (r * 0.6 / tane);
+      let w = vec2<f32>(dot(v, ul) * tane * 0.9, dot(v, vec2(-ul.y, ul.x)));
+      best.w *= mix(1.0, 0.45, smoothstep(r, r * 0.6, length(w)));
     }
   }
   return best;
@@ -329,67 +424,82 @@ fn ground(p: vec3<f32>, t: f32, rd: vec3<f32>) -> vec3<f32> {
   let g = p.xz;
   let big = noise2(g * 0.09);
   let mid = noise2(g * 0.35 + vec2(4.0, 9.0));
-  var c = mix(vec3(0.62, 0.58, 0.34), vec3(0.46, 0.5, 0.27), smoothstep(0.25, 0.75, big));
+  var c = mix(vec3(0.64, 0.6, 0.32), vec3(0.46, 0.52, 0.26), smoothstep(0.25, 0.75, big));
+  // the grass's grain, combed one way by the modeller's tool
+  c *= 0.88 + 0.24 * noise2(vec2(g.x * 7.0 + g.y * 2.0, g.y * 1.2));
   c = mix(c, vec3(0.6, 0.47, 0.3), smoothstep(0.55, 0.85, mid) * 0.5);
   // the thumb's strokes: long, shallow, mostly one way
   let stroke = noise2(vec2(g.x * 0.6 + g.y * 0.25, g.y * 4.0 - g.x * 0.8));
   let sx = noise2(vec2((g.x + 0.05) * 0.6 + g.y * 0.25, g.y * 4.0 - (g.x + 0.05) * 0.8)) - stroke;
   let sz = noise2(vec2(g.x * 0.6 + (g.y + 0.05) * 0.25, (g.y + 0.05) * 4.0 - g.x * 0.8)) - stroke;
-  var n = normalize(vec3<f32>(-sx * 1.6, 1.0, -sz * 1.6));
-  // a tuft: a small pinch of darker, greener clay drawn up into blades, lit on the lamp's side
+  var n = normalize(vec3<f32>(-sx * 0.6, 1.0, -sz * 0.6));
+  let l = normalize(KEY);
+  let ul = normalize(l.xz);
+  let tane = l.y / length(l.xz);
+  // a tuft: a small pinch of darker, greener clay drawn up into blades, lit on the sun's side
   let tf = tuft(g);
   let td = length(tf.xy);
-  let inside = smoothstep(tf.z, tf.z * 0.5, td);
-  let blades = noise2(vec2(atan2(tf.y, tf.x) * 2.5, td * 6.0 + tf.w * 9.0));
-  let side = dot(normalize(tf.xy + vec2(1e-4)), normalize(KEY.xz));
-  let tcol = mix(vec3(0.56, 0.58, 0.3), vec3(0.78, 0.72, 0.42), tf.w) * (0.8 + 0.35 * blades) * (0.9 + 0.35 * side);
+  let ang = atan2(tf.y, tf.x);
+  let blade = abs(sin(ang * 4.0 + tf.w * 30.0 + noise2(vec2(ang * 2.0, tf.w * 9.0)) * 4.0));
+  let rr = tf.z * mix(0.4, 1.2, blade);
+  let inside = smoothstep(rr, rr * 0.75, td);
+  let side = dot(normalize(tf.xy + vec2(1e-4)), ul);
+  let tip = smoothstep(0.2, 1.0, td / rr);
+  let tcol = mix(vec3(0.34, 0.4, 0.18), mix(vec3(0.7, 0.68, 0.32), vec3(0.95, 0.82, 0.46), tf.w), tip) * (0.75 + 0.6 * max(side, 0.0) * tip);
   c = mix(c, tcol, inside);
-  let l = normalize(KEY);
-  let diff = (max(dot(n, l), 0.0) + 0.3) / 1.3;
-  var sh = shade(p);
-  // each tuft lit on its lamp side and throwing a short shadow behind
-  let lamp = normalize(l.xz);
-  let back = tuft(g + lamp * 0.14);
-  sh *= mix(1.0, 0.7, smoothstep(back.z, back.z * 0.5, length(back.xy)) * (1.0 - inside));
-  var col = c * (keycol() * diff * sh * 0.82 + vec3(0.28, 0.32, 0.45) * 0.55);
+  // a stone: grey, rounded, lit on one side
+  let st = stone(g, ul, tane);
+  let sd = length(st.xy);
+  let onst = step(0.01, st.z) * (1.0 - smoothstep(st.z * 0.85, st.z, sd));
+  if (onst > 0.0) {
+    let hgt = sqrt(max(st.z * st.z - sd * sd, 0.0));
+    n = normalize(mix(n, normalize(vec3(st.x, hgt + 0.02, st.y)), onst));
+    c = mix(c, vec3(0.56, 0.54, 0.5) * (0.85 + 0.3 * noise2(g * 9.0)), onst);
+  }
+  var sh = shade(p) * mix(st.w, 1.0, onst);
+  // each tuft throws a short shadow behind
+  let back = tuft(g + ul * 0.3);
+  sh *= mix(1.0, 0.72, smoothstep(back.z, back.z * 0.5, length(back.xy)) * (1.0 - inside));
+  var col = c * (keycol() * wrap(n, l) * sh * 1.15 + FILL * 0.6);
   col *= 1.0 + inside * 0.08;
-  // the set's far edge fades into the cloth's haze
-  let haze = smoothstep(16.0, CLOTH, p.z);
-  col = mix(col, cloth(p.x * 1.1, 0.4) * 0.95, haze * 0.8);
+  // the set's lamp falls off toward its edges
+  let rim = length((g - u.h[6].xy) * vec2(1.0, 0.75));
+  col *= mix(1.0, 0.5, smoothstep(11.0, 24.0, rim));
+  // and far back, the ground goes into the evening's haze before the hills
+  let haze = smoothstep(14.0, 33.0, p.z);
+  col = mix(col, vec3(0.4, 0.34, 0.22), haze * 0.7);
   return col;
 }
 
 
-// the woods' edge at the back of the set, where the wolves come from: birches modelled in clay, white
-// trunks scored dark, crowns pressed together from lumps. (x, z, height, seed)
-const TREES = array<vec4<f32>, 12>(
-  vec4(-14.0, 30.0, 6.5, 1.0), vec4(-11.5, 33.5, 8.0, 2.0), vec4(-10.0, 29.0, 5.2, 3.0),
-  vec4(-7.5, 31.5, 7.0, 4.0), vec4(-1.0, 35.0, 8.5, 5.0), vec4(1.2, 31.0, 5.6, 6.0),
-  vec4(3.0, 33.0, 7.4, 7.0), vec4(8.5, 29.5, 6.0, 8.0), vec4(10.5, 32.5, 8.2, 9.0),
-  vec4(12.0, 29.0, 4.8, 10.0), vec4(14.5, 31.0, 7.0, 11.0), vec4(-4.5, 36.0, 7.6, 12.0));
+// the birches in the fold of the hill, where the wolves come from: modelled in clay, white trunks scored
+// dark, crowns pressed together from lumps. (x, z, height, seed)
+const TREES = array<vec4<f32>, 7>(
+  vec4(-13.5, 30.5, 6.2, 1.0), vec4(-11.8, 32.0, 7.4, 2.0), vec4(-10.2, 29.5, 5.4, 3.0),
+  vec4(-8.6, 31.2, 6.8, 4.0), vec4(-7.0, 30.0, 5.0, 5.0), vec4(-9.6, 32.6, 7.8, 6.0),
+  vec4(-5.6, 31.6, 5.8, 7.0));
 
 fn tree(p: vec3<f32>, k: i32) -> D {
   let tr = TREES[k];
   let q = p - vec3(tr.x, 0.0, tr.y);
   let h = tr.z;
-  let lean = vec3<f32>(sin(tr.w * 2.1) * 0.35, 0.0, 0.0);
-  var o = D(cone(q, vec3(0.0), vec3(0.0, h * 0.8, 0.0) + lean, 0.2, 0.07), 0.0);
-  var c = ell(q - vec3(0.0, h * 0.7, 0.0) - lean, vec3(h * 0.15, h * 0.26, h * 0.15));
-  c = smin(c, ell(q - vec3(h * 0.12, h * 0.55, 0.3) - lean, vec3(h * 0.16, h * 0.18, h * 0.16)), 0.4);
-  c = smin(c, ell(q - vec3(-h * 0.13, h * 0.5, -0.2) - lean, vec3(h * 0.14, h * 0.17, h * 0.15)), 0.4);
-  if (c < 0.6) { c += (noise3(q * 1.4 + vec3(tr.w * 7.0)) - 0.5) * 0.5; }
+  let lean = vec3<f32>(sin(tr.w * 2.1) * 0.3, 0.0, 0.0);
+  var o = D(cone(q, vec3(0.0), vec3(0.0, h * 0.85, 0.0) + lean, 0.15, 0.05), 0.0);
+  var c = ell(q - vec3(0.0, h * 0.68, 0.0) - lean, vec3(h * 0.11, h * 0.27, h * 0.11));
+  c = smin(c, ell(q - vec3(h * 0.07, h * 0.52, 0.2) - lean, vec3(h * 0.1, h * 0.15, h * 0.1)), 0.3);
+  if (c < 0.5) { c += (noise3(q * 1.6 + vec3(tr.w * 7.0)) - 0.5) * 0.4; }
   if (c < o.d) { o = D(c, 1.0); }
   return o;
 }
 
 fn treeBound(k: i32) -> vec4<f32> {
   let tr = TREES[k];
-  return vec4<f32>(tr.x, tr.z * 0.55, tr.y, tr.z * 0.62);
+  return vec4<f32>(tr.x, tr.z * 0.55, tr.y, tr.z * 0.6);
 }
 
 fn traceTrees(ro: vec3<f32>, rd: vec3<f32>, tmax: f32) -> vec2<f32> {
   var best = tmax; var hit = -1.0;
-  for (var k = 0; k < 12; k++) {
+  for (var k = 0; k < 7; k++) {
     let b = treeBound(k);
     let oc = ro - b.xyz;
     let bb = dot(oc, rd); let c = dot(oc, oc) - b.w * b.w;
@@ -413,17 +523,16 @@ fn shadeTree(p: vec3<f32>, rd: vec3<f32>, k: i32) -> vec3<f32> {
   let n = normalize(e.xyy * tree(p + e.xyy, k).d + e.yyx * tree(p + e.yyx, k).d + e.yxy * tree(p + e.yxy, k).d + e.xxx * tree(p + e.xxx, k).d);
   let m = tree(p, k).m;
   let tr = TREES[k];
-  var alb = mix(vec3<f32>(0.42, 0.5, 0.24), vec3(0.6, 0.6, 0.26), fract(tr.w * 0.37)) * (0.8 + 0.35 * noise3(p * 2.0 + vec3(tr.w)));
-  alb = mix(alb, vec3(0.62, 0.58, 0.26), smoothstep(0.6, 0.85, noise3(p * 0.9 + vec3(tr.w * 3.0))) * 0.6);
+  var alb = mix(vec3<f32>(0.4, 0.46, 0.22), vec3(0.62, 0.56, 0.24), fract(tr.w * 0.37)) * (0.8 + 0.35 * noise3(p * 2.0 + vec3(tr.w)));
+  alb = mix(alb, vec3(0.7, 0.56, 0.24), smoothstep(0.6, 0.85, noise3(p * 0.9 + vec3(tr.w * 3.0))) * 0.6);
   if (m < 0.5) {
     // birch bark: white, scored with dark marks
     let mark = step(0.72, noise2(vec2(atan2(p.z - tr.y, p.x - tr.x) * 1.5, p.y * 3.0)));
     alb = mix(vec3(0.86, 0.84, 0.78), vec3(0.15, 0.13, 0.12), mark);
   }
   let l = normalize(KEY);
-  let diff = (max(dot(n, l), 0.0) + 0.3) / 1.3;
-  let sky = vec3<f32>(0.3, 0.36, 0.52) * (0.55 + 0.45 * n.y);
-  return alb * (keycol() * diff * 0.9 + sky * 0.7);
+  let sky = FILL * (0.55 + 0.45 * n.y);
+  return alb * (keycol() * wrap(n, l) * 0.9 + sky * 0.8);
 }
 
 fn shadeFigure(p: vec3<f32>, rd: vec3<f32>, i: i32) -> vec3<f32> {
@@ -431,20 +540,22 @@ fn shadeFigure(p: vec3<f32>, rd: vec3<f32>, i: i32) -> vec3<f32> {
   let n = normal(p, i);
   let lp = local(p, i);
   var alb = albedo(lp, i, d.m);
-  alb = mix(alb, vec3(0.88, 0.8, 0.66), muzzle(lp, i));
+  alb = mix(alb, vec3(0.86, 0.78, 0.64), muzzle(lp, i));
   let l = normalize(KEY);
-  // clay: soft wrapped light, a dull sheen where fingers left it smooth
-  let diff = (max(dot(n, l), 0.0) + 0.3) / 1.3;
+  // clay: a dull sheen where fingers left it smooth
+  let diff = wrap(n, l);
   let hv = normalize(l - rd);
-  let spec = pow(max(dot(n, hv), 0.0), 18.0) * 0.12;
-  let sky = vec3<f32>(0.3, 0.36, 0.52) * (0.55 + 0.45 * n.y);
-  let bounce = vec3<f32>(0.3, 0.24, 0.12) * max(-n.y, 0.0) * 0.6;
+  let spec = pow(max(dot(n, hv), 0.0), 18.0) * 0.1;
+  let sky = FILL * (0.55 + 0.45 * n.y);
+  let bounce = vec3<f32>(0.34, 0.24, 0.12) * max(-n.y, 0.0) * 0.5;
   let a = fig(i, 1);
-  let lf = select(1.0, 1.28, a.x > 1.5);
-  let ao = mix(0.55, 1.0, smoothstep(0.0, 0.8 * lf, lp.y));
-  // one lamp behind, for the rim the studio gave its puppets
-  let rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * 0.35 * max(dot(n, normalize(vec3(0.5, 0.6, 1.0))), 0.0);
-  return alb * (keycol() * diff + sky * 0.75 + bounce) * ao + keycol() * spec + vec3(1.0, 0.75, 0.55) * rim;
+  let ao = mix(0.5, 1.0, smoothstep(0.0, 0.8 * lift(a.x), lp.y));
+  // the sun skimming the edges turned toward it, along the backs
+  let edge = pow(1.0 - max(dot(n, -rd), 0.0), 2.0);
+  var rimk = 0.45;
+  if (a.x > 2.5) { rimk = 1.1; }
+  let rim = edge * rimk * smoothstep(-0.2, 0.6, dot(n, l)) * smoothstep(-0.2, 0.5, n.y);
+  return alb * (keycol() * diff + sky * 0.8 + bounce) * ao + keycol() * (spec + rim * 0.5);
 }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
@@ -455,11 +566,17 @@ fn shadeFigure(p: vec3<f32>, rd: vec3<f32>, i: i32) -> vec3<f32> {
   let x = (i.uv.x * 2.0 - 1.0) * tanv * aspect;
   let y = (1.0 - i.uv.y * 2.0) * tanv;
   let rd = normalize(fwd + right * x + up * y);
-  // the ground, or past it the backcloth
+  // the ground, or past it the hill flats, or past them the backcloth
   var tg = 1e4;
   if (rd.y < 0.0) { tg = -eye.y / rd.y; }
   let tc = (CLOTH - eye.z) / max(rd.z, 1e-4);
-  let tmax = min(tg, tc);
+  var tf = 1e4; var fk = -1;
+  for (var k = 0; k < 3; k++) {
+    let t = (flatZ(k) - eye.z) / max(rd.z, 1e-4);
+    let fp = eye + rd * t;
+    if (fp.y >= 0.0 && fp.y < flatTop(k, fp.x)) { tf = t; fk = k; break; }
+  }
+  let tmax = min(min(tg, tc), tf);
   let wood = traceTrees(eye, rd, tmax);
   let hit = trace(eye, rd, wood.x);
   var col: vec3<f32>;
@@ -467,14 +584,17 @@ fn shadeFigure(p: vec3<f32>, rd: vec3<f32>, i: i32) -> vec3<f32> {
   if (hit.y < 0.0 && wood.y >= 0.0) {
     t = wood.x;
     col = shadeTree(eye + rd * t, rd, i32(wood.y));
-    col = mix(col, cloth(0.0, 0.8), smoothstep(22.0, 70.0, t) * 0.45);
+    col = mix(col, flat(1, 0.0, 2.0), smoothstep(22.0, 70.0, t) * 0.45);
   } else if (hit.y >= 0.0) {
     t = hit.x;
     col = shadeFigure(eye + rd * t, rd, i32(hit.y));
     // far figures sink into the evening haze too
-    col = mix(col, cloth(0.0, 0.8), smoothstep(22.0, 60.0, t) * 0.5);
-  } else if (tg < tc) {
+    col = mix(col, flat(1, 0.0, 2.0), smoothstep(22.0, 60.0, t) * 0.5);
+  } else if (tg <= tmax) {
     col = ground(eye + rd * tg, tg, rd);
+  } else if (fk >= 0) {
+    let p = eye + rd * tf;
+    col = flat(fk, p.x, p.y);
   } else {
     let p = eye + rd * tc;
     col = cloth(p.x, p.y);

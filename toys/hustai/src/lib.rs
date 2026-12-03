@@ -64,6 +64,8 @@ pub struct Hustai {
     size: [u32; 2],
     ppp: f64,
     still: bool,
+    /// where the lens is focused: the ring, or the stallion while he runs at a wolf (followed smoothly)
+    focus_at: Option<[f64; 2]>,
 }
 
 fn picture_size(size: [u32; 2]) -> [u32; 2] {
@@ -84,9 +86,31 @@ impl Hustai {
         [q[0] / self.ppp, q[1] / self.ppp]
     }
 
-    /// How far the lens is focused: on the ring's middle (m).
+    /// A finger's place on the ground, kept far enough from the lens that its wolf is seen from the side.
+    fn finger_at(&self, px: [f64; 2]) -> [f64; 2] {
+        let g = self.view.ground(px);
+        [g[0], g[1].max(self.herd.c[1] - 5.0)]
+    }
+
+    /// Follows the lens' focus toward the ring's middle, or the stallion's charge.
+    fn refocus(&mut self, dt: f64) {
+        let s = &self.herd.horses[0];
+        let to = match s.charge {
+            Some(w) if s.here() => {
+                let wp = self.herd.pack.wolves[w].p;
+                [(s.p[0] + wp[0]) * 0.5, (s.p[1] + wp[1]) * 0.5]
+            }
+            _ => self.herd.c,
+        };
+        let k = 1.0 - (-dt * 2.5).exp();
+        let at = self.focus_at.unwrap_or(to);
+        self.focus_at = Some([at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k]);
+    }
+
+    /// How far the lens is focused (m).
     fn focus(&self) -> f64 {
-        let c = [self.herd.c[0], 0.6, self.herd.c[1]];
+        let f = self.focus_at.unwrap_or(self.herd.c);
+        let c = [f[0], 0.6, f[1]];
         let d = [
             c[0] - self.view.eye[0],
             c[1] - self.view.eye[1],
@@ -156,6 +180,7 @@ impl Toy for Hustai {
             sound: sound::Sound::default(),
             hold: None,
             exposed: None,
+            focus_at: None,
             drawing: 0,
             t: 0.0,
             size,
@@ -202,7 +227,7 @@ impl Toy for Hustai {
                         h.wolf = true;
                     }
                     if h.wolf {
-                        self.herd.pack.finger = Some(self.view.ground(px));
+                        self.herd.pack.finger = Some(self.finger_at(px));
                     }
                 }
             }
@@ -239,7 +264,8 @@ impl Toy for Hustai {
                 h.wolf = true;
             }
             if h.wolf && self.herd.pack.finger.is_none() {
-                self.herd.pack.finger = Some(self.view.ground(h.from));
+                let from = h.from;
+                self.herd.pack.finger = Some(self.finger_at(from));
             }
         }
         // a long gap (the app put away) is not lived through: the herd steps at most a second
@@ -250,6 +276,7 @@ impl Toy for Hustai {
             left -= step;
         }
         self.herd.ear = [0.0, 6.0];
+        self.refocus(dt.clamp(0.0, 1.0));
         let s = &self.herd.horses[0];
         self.sound
             .hear(&self.herd.events, self.herd.alarm, s.phase, s.speed);

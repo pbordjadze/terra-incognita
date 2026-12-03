@@ -80,6 +80,8 @@ impl Wolf {
 
 /// The woods' edge (z, m), where the wolves come from and go back to.
 pub const WOODS: f64 = 30.0;
+/// Across the set, where the woods are (m).
+pub const WOODS_X: f64 = -9.0;
 /// Wild wolves at most (the finger's is one more).
 pub const WILD: usize = 4;
 /// The finger's wolf.
@@ -144,6 +146,8 @@ impl Pack {
 
     /// Sends wolves out of the woods: `n` more, from about `x` along its edge.
     pub fn raid(&mut self, herd_t: f64, n: usize, x: f64, rng: &mut crate::herd::Rng) -> u8 {
+        // the woods stand in a fold of the hills, left of the herd: the pack comes out of them
+        let x = x.clamp(WOODS_X - 4.0, WOODS_X + 4.0);
         let mut sent = 0u8;
         for w in self.wolves.iter_mut().take(WILD) {
             if sent as usize >= n {
@@ -152,7 +156,7 @@ impl Pack {
             if w.state != WState::Off {
                 continue;
             }
-            w.p = [x + rng.signed() * 4.0, WOODS + rng.range(0.0, 4.0)];
+            w.p = [x + rng.signed() * 2.5, WOODS + rng.range(0.0, 3.0)];
             w.v = [0.0, -2.0];
             w.state = WState::Enter;
             w.t = 0.0;
@@ -216,7 +220,7 @@ impl Pack {
             self.raid = 0.0;
             if herd.t >= self.next {
                 let n = 2 + usize::from(herd.rng.unit() < 0.5);
-                let x = herd.rng.signed() * 8.0;
+                let x = WOODS_X + herd.rng.signed() * 3.0;
                 let sent = self.raid(herd.t, n, x, &mut herd.rng);
                 herd.events.push(Event::Howl { voices: sent });
             }
@@ -261,6 +265,8 @@ impl Pack {
                 } else if w.t > 4.0 + (w.seed % 3) as f64 {
                     w.state = WState::Probe;
                     w.t = 0.0;
+                    let pan = herd.pan(w.p);
+                    herd.events.push(Event::Yip { pan });
                 }
                 (aim, 2.6)
             }
@@ -304,6 +310,7 @@ impl Pack {
             w.fear += 1;
             let pan = herd.pan(w.p);
             herd.events.push(Event::Squeal { pan });
+            herd.events.push(Event::Strike { pan });
             let s = &mut herd.horses[0];
             s.charge = None;
             s.rear = 0.0;

@@ -39,11 +39,13 @@ round the foals, the stallion trotting round its outside and charging. The toy d
 the herd every few seconds and puts its head down; foals keep within about 2 m of their mothers. When a
 hunting wolf comes within 17 m the mares trot to slots on a ring 2.7 m round the foals' middle and stand side
 on, nose to tail; the foals go to the middle; the stallion trots round at 5.3 m and gallops at any wolf inside
-about 10 m; reaching it (1.7 m) runs it off, and a nearer wolf takes him from a farther one. No wolf passes the closed ring. The wolves come from the woods' edge (the top of the screen),
+about 10 m (not one between the herd and the lens: he runs at the wolves where he is seen); reaching it (1.7 m)
+runs it off, and a nearer wolf takes him from a farther one. No wolf passes the closed ring. The wolves come out
+of the birches in a fold of the hills, left of the herd,
 circle out of his reach, feint in, and rush any foal outside the ring with no adult beside it; a foal reached is
 driven away out of sight and is gone; after the herd has been quiet a while a new foal is born beside its
-mother. Three charges, or 40 s, and a wolf goes back to the woods; the next raid comes 16 to 24 s after the
-last wolf leaves. All the distances, speeds and timings are invented, set by eye; so is the mares' side-on
+mother. Two charges, or 22 s, and a wolf goes back to the woods; the next raid comes 9 to 14 s after the last
+wolf leaves. All the distances, speeds and timings are invented, set by eye; so is the mares' side-on
 stance (no source says which way they face). Switches: the ring (off: mares run from the nearest wolf and a
 foal falls behind), the charge (off: the stallion stands by the mares and the wolves keep circling), foals
 staying close (off: grazing foals wander up to 11 m and play, which is when the wolves take one).
@@ -54,8 +56,8 @@ initiation of the reintroduction project" of "the last species of wild horse –
 (https://www.hustai.mn/), in Mongolian: "Анх 1992 оны 6-р сарын 5-нд, Дэлхийн байгаль хамгаалах өдөр 16 тахь
 эх нутгийнхаа хөрсөнд гишгэсэн" (on 5 June 1992, World Environment Day, 16 takhi first set foot on their
 homeland's soil), and after 84 released in all the herd has reached "өдгөө 330 гаран" (some 330 today).
-Khustain Nuruu means the birch range: the backcloth's dark woods are birch on the hills' shaded slopes
-(painted by eye, not from a map).
+Khustain Nuruu means the birch range: the set's birches stand in a fold of its low hills (by eye, not from a
+map).
 
 ## The look
 
@@ -86,15 +88,20 @@ Wikipedia (https://mn.wikipedia.org/wiki/Монгол_кино_үйлдвэр, "
 
 **As built.** No frame of Two Friends could be found or fetched; nothing is copied from it. What we follow is
 the process the sources give: figures sculpted in clay, moved by hand, photographed a frame at a time, in
-colour. Here every figure is a sculpted shape (`scene.wgsl`: ellipsoids and tapered limbs blended as clay is
-pressed together; the takhi's heavy head, upright dark mane, dun coat, pale belly and mealy muzzle, dark legs
-and dorsal stripe; the wolves grey-tawny) on a tabletop set: modelled clay ground with pressed-up tufts and a
-backcloth painted with the evening sky and the hills. The animator's hand (`pose.rs`) sets every figure's pose
+colour. Here every figure is a sculpted shape (`scene.wgsl`: lumps of clay blended as they are pressed
+together; the takhi stout, round in the barrel and belly, short and thick in the neck and leg, with a heavy
+head, a stiff upright mane combed with a tool, a dun coat, pale belly and mealy muzzle, dark legs and dorsal
+stripe; the wolves deep-chested with a ruff, grey-brown with a dark saddle). Every surface is lumpy in its
+shape, not its paint: pressed-on lumps, thumb dents and tool scrapes, and each figure a little lopsided in its
+own way. The set is a tabletop: modelled clay ground with pinched-up tufts of grass and stones pressed in, three
+hill flats cut from board and painted, one behind another, a clump of clay birches in the fold of the nearest,
+and a backcloth painted with the evening sky, the farthest range and the sun about to go behind it. The animator's hand (`pose.rs`) sets every figure's pose
 twelve times a second, each pose held two frames (on twos), and leaves each pose a little off where it was
-meant; the clay's surface carries finger marks that shift a little between exposures (the "boil" of clay
-handled between frames). There is no motion blur: each exposure is of figures standing still. The studio's
-lamps: a warm low key from the west as the dusk sun, a cool fill, a rim lamp behind. The camera
-(`film.wgsl`): a lens focused on the herd, so near and far ground fall soft as on any tabletop set; the
+meant; the clay's lumps and dents shift a little between exposures, and its shape is never quite the same
+twice (the "boil" of clay handled between frames). There is no motion blur: each exposure is of figures standing still. The studio's
+lamps: one low warm key raking in from the left and behind as the setting sun, throwing long shadows, a dim
+cool fill, the sun catching the figures' edges and the wolves' backs; the set darker toward its edges. The camera
+(`film.wgsl`): a lens focused on the herd (on the stallion while he runs at a wolf), so near and far ground fall soft as on any tabletop set; the
 exposure differing a little from frame to frame (stop motion's flicker); the picture shifting a hair in the
 gate each drawing; grain and dust; a print's lifted blacks and soft colour. Invented: the set, the colours,
 the figures' design, the print's look (no source names the stock), the half-resolution exposure.
@@ -116,9 +123,10 @@ each a rounded sawtooth with the hair's rasp through two body resonances; the lo
 stallion's, the high "female" string the mares'. Grazing, the high string plays a slow line of held notes on a
 pentatonic scale over the low drone (invented, in the manner of a long song; no melody is quoted). Alarmed, both
 strings take up a gallop of three strokes a stride (long, short, short) set on the stallion's own stride: the
-tatlaga's horse imitation as we read it, invented in detail. Hooves are thumps on turf from each stride; the
-mares snort as the ring closes, the stallion squeals as he reaches a wolf, a foal calls when it is cut out or
-born; the wolves howl from the woods as a raid starts, and a finger's wolf growls. A steppe wind under it all.
+tatlaga's horse imitation as we read it, invented in detail. Hooves are thumps on turf with the clod's click from each
+stride; the mares nicker to their foals now and then, more often while wolves are about; they snort as
+the ring closes; the stallion squeals and strikes as he reaches a wolf, and the wolf yelps; a foal calls when it is cut out or born; the wolves howl from
+the woods as a raid starts and yip as they dart in at the ring; a finger's wolf growls. A steppe wind under it all.
 Everything passes through an optical track's band (cut above 6.5 kHz) and its grain's hiss. The calls are
 synthesised, not recordings; their shapes are invented. Mongol Kino's own sound of the 1960s (G. Birvaa's score
 for Two Friends, per the unfetched page) was not heard.

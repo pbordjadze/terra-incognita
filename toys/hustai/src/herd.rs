@@ -157,6 +157,12 @@ pub enum Event {
     Howl { voices: u8 },
     /// a wolf growling at a finger's touch
     Growl { pan: f32 },
+    /// the stallion's hooves and teeth reaching a wolf, and its yelp
+    Strike { pan: f32 },
+    /// a wolf's yip as it darts in at the ring
+    Yip { pan: f32 },
+    /// a mare's low nicker to her foal
+    Nicker { pan: f32 },
 }
 
 pub struct Herd {
@@ -271,6 +277,19 @@ impl Herd {
             self.stride(i, dt);
         }
         self.births(dt);
+        self.talk(dt);
+    }
+
+    /// The mares call to their foals now and then, more often while the wolves are about.
+    fn talk(&mut self, dt: f64) {
+        let rate = 0.03 + 0.05 * self.alarm.min(1.0);
+        for i in 0..self.horses.len() {
+            let (kind, here, p) = (self.horses[i].kind, self.horses[i].here(), self.horses[i].p);
+            if kind == Kind::Mare && here && self.rng.unit() < rate * dt {
+                let pan = self.pan(p);
+                self.events.push(Event::Nicker { pan });
+            }
+        }
     }
 
     /// Wolves near or not: the alarm rises at once and falls after some quiet seconds.
@@ -476,7 +495,9 @@ impl Herd {
         let mut a = d[1].atan2(d[0]);
         // the nearest hunting wolf inside his reach: he goes for it
         if let Some((w, wd)) = self.pack.nearest_hunter(self.c) {
-            if wd < PATROL_R + 5.0 && h.rear > 1.2 {
+            // (not one between the herd and the lens: he runs at the wolves where he is seen)
+            let seen = self.pack.wolves[w].p[1] > self.c[1] - 5.5;
+            if wd < PATROL_R + 5.0 && h.rear > 1.2 && seen {
                 self.horses[i].charge = Some(w);
                 return (self.pack.wolves[w].p, 9.0, None);
             }
@@ -535,7 +556,7 @@ impl Herd {
                 h.phase += f * dt;
             }
             let w = if h.kind == Kind::Foal { 0.4 } else { 1.0 };
-            (h.p, before, h.phase, (h.speed / 9.0).min(1.0) * w)
+            (h.p, before, h.phase, (0.2 + h.speed / 7.0).min(1.0) * w)
         };
         // two hooves a half stride (the gaits' pairs heard as one)
         if (before * 2.0).floor() != (after * 2.0).floor() && vel > 0.03 {

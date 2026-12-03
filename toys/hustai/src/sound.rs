@@ -98,13 +98,14 @@ impl Bowed {
     }
 }
 
-/// A hoof (or paw) on turf: a dull thump and a little of the grass.
+/// A hoof (or paw) on turf: a dull thump, high enough to carry on a small speaker, and the clod's click.
 #[derive(Default, Clone, Copy)]
 struct Thud {
     left: f32,
     vel: f32,
     pan: f32,
     lp: Svf,
+    clod: Svf,
     hi: bool,
 }
 
@@ -116,6 +117,9 @@ enum Kind {
     Whinny(bool),
     Howl(f32),
     Growl,
+    Strike,
+    Yip,
+    Nicker,
 }
 
 #[derive(Clone, Copy)]
@@ -137,6 +141,9 @@ impl Call {
             Kind::Whinny(_) => 1.2,
             Kind::Howl(_) => 3.4,
             Kind::Growl => 0.9,
+            Kind::Strike => 0.3,
+            Kind::Yip => 0.28,
+            Kind::Nicker => 0.8,
         };
         Call {
             kind,
@@ -188,6 +195,24 @@ impl Call {
                 let b = self.f.tick(n.white(), 170.0, 0.5, sr).band;
                 b * am * env * 1.6
             }
+            Kind::Strike => {
+                // hooves and teeth: a hard knock and the scuffle of turf
+                let knock = (self.age * 110.0 * TAU).sin() * (-self.age * 22.0).exp();
+                let b = self.f.tick(n.white(), 700.0, 0.7, sr).band * (-self.age * 14.0).exp();
+                (knock * 0.9 + b * 1.4) * (u * 200.0).min(1.0)
+            }
+            Kind::Yip => {
+                // a wolf's sharp yip, up and broken off
+                let hz = 900.0 + 900.0 * (u * 4.0).min(1.0) - 500.0 * u;
+                self.tone(hz, 0.6, sr) * env * 0.3
+            }
+            Kind::Nicker => {
+                // low in the throat, fluttering, to her foal
+                let flut = 0.45 + 0.55 * (self.age * 12.0 * TAU).sin().abs();
+                let hz = 230.0 - 50.0 * u;
+                let x = self.tone(hz, 0.9, sr) + n.white() * 0.25;
+                self.g.tick(x, 1100.0, 0.8, sr).low * flut * env * 0.32
+            }
         }
     }
     fn tone(&mut self, hz: f32, bright: f32, sr: f32) -> f32 {
@@ -212,7 +237,7 @@ struct Voice {
     taken: Vec<Event>,
     strings: [Bowed; 2],
     thuds: [Thud; 24],
-    calls: [Option<Call>; 8],
+    calls: [Option<Call>; 12],
     noise: Noise,
     wind: Pink,
     wind_f: Svf,
@@ -234,7 +259,7 @@ impl Voice {
             taken: Vec::with_capacity(MAX_EVENTS),
             strings: [Bowed::default(); 2],
             thuds: [Thud::default(); 24],
-            calls: [None; 8],
+            calls: [None; 12],
             noise: Noise::new(0x0040_57A1),
             wind: Pink::default(),
             wind_f: Svf::default(),
@@ -270,10 +295,11 @@ impl Voice {
                 if let Some(t) = self.thuds.iter_mut().find(|t| t.left <= 0.0) {
                     let v = if wolf { vel * 0.25 } else { vel };
                     *t = Thud {
-                        left: 0.12,
+                        left: 0.14,
                         vel: (v * near).min(1.0),
                         pan,
                         lp: Svf::default(),
+                        clod: Svf::default(),
                         hi: wolf,
                     };
                 }
@@ -287,6 +313,12 @@ impl Voice {
                 }
             }
             Event::Growl { pan } => self.call(Kind::Growl, pan),
+            Event::Strike { pan } => {
+                self.call(Kind::Strike, pan);
+                self.call(Kind::Yip, pan);
+            }
+            Event::Yip { pan } => self.call(Kind::Yip, pan),
+            Event::Nicker { pan } => self.call(Kind::Nicker, pan),
         }
     }
 
@@ -353,13 +385,16 @@ impl Voice {
     fn herd(&mut self, sr: f32) -> (f32, f32) {
         let (mut l, mut r) = (0.0, 0.0);
         for t in self.thuds.iter_mut().filter(|t| t.left > 0.0) {
-            let age = 0.12 - t.left;
+            let age = 0.14 - t.left;
             t.left -= 1.0 / sr;
-            let env = (-age * 38.0).exp();
-            let cut = if t.hi { 900.0 } else { 260.0 };
-            let x = t.lp.tick(self.noise.white(), cut, 0.9, sr).low;
-            let thump = (age * 70.0 * TAU).sin() * (-age * 60.0).exp() * 0.6;
-            let s = (x * 2.0 + thump) * env * t.vel * 0.55;
+            let env = (-age * 34.0).exp();
+            let cut = if t.hi { 900.0 } else { 380.0 };
+            let w = self.noise.white();
+            let x = t.lp.tick(w, cut, 0.9, sr).low;
+            let hz = 150.0 - 300.0 * age;
+            let thump = (age * hz * TAU).sin() * (-age * 45.0).exp();
+            let clod = t.clod.tick(w, 2300.0, 1.4, sr).band * (-age * 160.0).exp();
+            let s = (x * 2.2 + thump * 0.9 + clod * 0.8) * env * t.vel;
             let (gl, gr) = pan(t.pan);
             l += s * gl;
             r += s * gr;
