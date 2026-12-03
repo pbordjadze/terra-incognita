@@ -1,9 +1,9 @@
 //! The two things that make each frame, as Alassane made *La Mort de Gandji* at the National Film Board:
-//! the drawing on paper photographed on the animation stand and held (`paper`: the river's colour, washed
-//! on in gouache), and the ink drawn straight onto the film strip, frame by frame, over it (`ink`: the
-//! pen lines that move, the figures, the scratches). `camera.wgsl` photographs the paper (the sky's
-//! coloured card, the banks, the wash), lays the film's ink over it and prints the colour film: its grain,
-//! its weave in the gate, the lamp's flicker, dust and a few short-lived scratches.
+//! the painting on paper photographed on the animation stand (the sky's coloured card, the banks, and the
+//! river in flat gouache cels, from the grid of its two dyes: `dye`, their edges redrawn each drawing),
+//! and the ink drawn straight onto the film strip, frame by frame, over it (`ink`: the pen lines, the
+//! figures, the scratched rain). `camera.wgsl` photographs the paper, lays the film's ink over it and
+//! prints the colour film: its grain, its weave in the gate, the lamp's flicker and dust.
 
 use toy_kit::later::Later;
 use toy_kit::layer::Layer;
@@ -37,9 +37,12 @@ pub struct Shot {
 const SHADER: &str = include_str!("camera.wgsl");
 
 pub struct Camera {
-    pub paper: Layer,
     pub ink: Layer,
     pipe: Later<wgpu::RenderPipeline>,
+    /// The river's two dyes on its grid (red, dark), one texel a cell, painted as flat cels by the shader.
+    dye: wgpu::Texture,
+    dye_view: wgpu::TextureView,
+    grid: [u32; 2],
     bgl: wgpu::BindGroupLayout,
     bind: wgpu::BindGroup,
     ubuf: wgpu::Buffer,
@@ -74,8 +77,8 @@ impl Camera {
                     },
                     count: None,
                 },
-                tex(1),
                 tex(2),
+                tex(4),
                 wgpu::BindGroupLayoutEntry {
                     binding: 3,
                     visibility: wgpu::ShaderStages::FRAGMENT,
@@ -103,12 +106,29 @@ impl Camera {
                 gpu.fullscreen_pipeline("floods camera", &shader, &[&bgl], None)
             })
         };
-        let paper = Layer::new(gpu, size);
         let ink = Layer::new(gpu, size);
-        let bind = Self::bind(gpu, &bgl, &ubuf, &sampler, &paper, &ink);
+        let grid = [crate::river::NX as u32, crate::river::NY as u32];
+        let dye = dev.create_texture(&wgpu::TextureDescriptor {
+            label: Some("floods dye"),
+            size: wgpu::Extent3d {
+                width: grid[0],
+                height: grid[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let dye_view = dye.create_view(&Default::default());
+        let bind = Self::bind(gpu, &bgl, &ubuf, &sampler, [&ink.view, &dye_view]);
         Camera {
-            paper,
             ink,
+            dye,
+            dye_view,
+            grid,
             pipe,
             bgl,
             bind,
@@ -123,8 +143,7 @@ impl Camera {
         bgl: &wgpu::BindGroupLayout,
         ubuf: &wgpu::Buffer,
         sampler: &wgpu::Sampler,
-        paper: &Layer,
-        ink: &Layer,
+        [ink, dye]: [&wgpu::TextureView; 2],
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("floods camera"),
@@ -135,12 +154,12 @@ impl Camera {
                     resource: ubuf.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&paper.view),
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(ink),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&ink.view),
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(dye),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
@@ -160,17 +179,41 @@ impl Camera {
         if size == self.size {
             return;
         }
-        self.paper = Layer::new(gpu, size);
         self.ink = Layer::new(gpu, size);
         self.bind = Self::bind(
             gpu,
             &self.bgl,
             &self.ubuf,
             &self.sampler,
-            &self.paper,
-            &self.ink,
+            [&self.ink.view, &self.dye_view],
         );
         self.size = size;
+    }
+
+    /// The river's dyes this drawing: `rgba` holds a texel a grid cell (red, dark, 0, 255), row by row.
+    pub fn dye(&mut self, gpu: &Gpu, rgba: &[u8]) {
+        if rgba.len() != (self.grid[0] * self.grid[1] * 4) as usize {
+            return;
+        }
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.dye,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(self.grid[0] * 4),
+                rows_per_image: Some(self.grid[1]),
+            },
+            wgpu::Extent3d {
+                width: self.grid[0],
+                height: self.grid[1],
+                depth_or_array_layers: 1,
+            },
+        );
     }
 
     /// Photographs the paper with the ink over it and shows the print on `out`.

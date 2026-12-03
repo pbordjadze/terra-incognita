@@ -88,16 +88,17 @@ drawn, not measured.
 
 **As built.** Two layers make every frame, as the sources describe the film: the paper on the stand (the sky's
 coloured card, in the film's four background colours, here one a season: off-white for the rains, blue in
-October and November, purple for the black flood, red for the hot months until the rains; the banks and the river washed on in
-gouache, a brushstroke a cell of the current's grid; the town, the bridge, the clouds and the grass drawn in pen
-on paper and held, the same line every frame) and the ink drawn on the strip over it, new every drawing so its
-lines jitter (the boatmen and their poles, the frogs and their limbs, the ripples, the egrets and a kite, the
-storm clouds and their hatching, the red runoff, and the two floods' edges traced as contours, the dark water
-hatched in close strokes). The wash is mixed in a few pots of gouache, not a smooth ramp. The rain is scratched through the emulsion, pale lines new each frame, after the film's scratch
-ending. Twelve drawings a second, each shot twice; the print is colour, with grain in each dye layer, the
-frame's weave in the gate, the lamp's flicker, dust and now and then a scratch. **Invented:** the sources do not
+October and November, purple for the black flood, red for the hot months until the rains; the banks; the river
+in flat gouache cels, low water and each flood in two tones, their edges inked round and redrawn every
+drawing so they boil on twos, a broken lip of foam ahead of the dark water; the town, the bridge, the clouds
+and the grass drawn in pen on paper and held, the same line every frame) and the ink drawn on the strip over
+it, new every drawing so its lines jitter (the boatmen and their poles, the frogs and their limbs, the
+ripples, the egrets and a kite, the storm clouds and their hatching, the red runoff, a gust as the toy opens).
+The rain is scratched through the emulsion, pale lines new each frame, after the film's scratch ending.
+Twelve drawings a second, each shot twice; the print is colour, with grain in each dye layer, the frame's
+weave in the gate, the lamp's flicker and dust. **Invented:** the sources do not
 say what paper, paints or stock Alassane used, the frame rate, or whether the stills were cut out (the brief's
-"cut-outs" are attested only for his earlier lantern tales, « carton découpé »); the gouache wash, the colour
+"cut-outs" are attested only for his earlier lantern tales, « carton découpé »); the gouache cels, the colour
 print's look, twelve drawings a second and the season-to-card pairing are ours. Bon Voyage Sim is "hand-drawn";
 nothing more of its process was found. The frogs follow the description above (green, dotted, beady-eyed, one
 crowned), not a frame of the film.

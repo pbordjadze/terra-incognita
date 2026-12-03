@@ -1,10 +1,10 @@
 //! Where things are, and what is drawn on the paper and held: the view from the right bank at Niamey,
 //! across the Niger to the town, the river running left (upstream, from Mali) to right, the Kennedy
 //! bridge's long deck crossing downstream. The sky is a coloured card; the far bank, the near bank's sand
-//! and the river are painted (`camera.wgsl`, and the wash here); the town and the bridge are drawn once in pen on paper and photographed in every frame alike.
+//! and the river are painted (`camera.wgsl`); the town and the bridge are drawn once in pen on paper and photographed in every frame alike.
 
-use crate::pen::{ink, Pen, BLACK};
-use crate::river::{River, LOW, NX, NY, TOP};
+use crate::pen::{Pen, BLACK};
+use crate::river::{LOW, TOP};
 
 /// Where the picture falls on this screen (px).
 #[derive(Clone, Copy, Debug)]
@@ -77,33 +77,6 @@ pub fn water(red: f32, dark: f32) -> [f32; 3] {
         c[i] = c[i] + (DARK[i] - c[i]) * d;
     }
     c
-}
-
-/// The river washed onto the paper, a brushstroke a cell of the grid: the same strokes every drawing
-/// (the brush's wander fixed by `seed`), their colours the water's.
-pub fn wash(pen: &mut Pen, at: &Layout, river: &River) {
-    let dx = 1.0 / NX as f32;
-    for j in 0..NY {
-        let v = (j as f32 + 0.5) / NY as f32;
-        let v0 = j as f32 / NY as f32;
-        let v1 = (j + 1) as f32 / NY as f32;
-        let y0 = at.on_river(0.0, v0)[1];
-        let y1 = at.on_river(0.0, v1)[1];
-        let r = ((y1 - y0) * 0.95).max(1.5 * at.k);
-        for i in 0..NX {
-            let (red, dark) = river.dye(i, j);
-            // the gouache was mixed in a few pots, not a smooth ramp: each stroke takes the nearest
-            let pot = |x: f32| (x.clamp(0.0, 1.0) * 4.0).round() / 4.0;
-            let mut c = water(pot(red), pot(dark));
-            // the brush laid the paint unevenly
-            let n = pen.rng.signed() * 0.035;
-            c.iter_mut().for_each(|x| *x = (*x + n).clamp(0.0, 1.0));
-            let x0 = (i as f32 + 0.1) * dx * at.w;
-            let x1 = (i as f32 + 0.9) * dx * at.w;
-            let y = at.on_river(0.0, v)[1] + pen.rng.signed() * 0.6 * at.k;
-            pen.p.line([x0, y], [x1, y], r, 0.3 * r, ink(c, 1.0));
-        }
-    }
 }
 
 /// Mud-brick and whitewash, the town's two colours.
@@ -271,15 +244,15 @@ pub fn bridge(pen: &mut Pen, at: &Layout, level: f32) {
     let k = at.k;
     let u = at.unit() / 390.0;
     const CONCRETE: [f32; 3] = [0.80, 0.77, 0.70];
-    // the far abutment on the far bank, the near one on the sand past the right edge
-    let a = [at.w * 0.66, at.far_shore - 3.0 * u];
-    let b = [at.w * 1.06, at.near_shore + 4.0 * u];
+    // the far abutment on the far bank, the near one on the sand inside the picture
+    let a = [at.w * 0.64, at.far_shore - 3.0 * u];
+    let b = [at.w * 0.93, at.near_shore + 12.0 * u];
     let deck = |t: f32| {
         // nearer is lower down the screen and bigger: the deck's line bows a little, as in perspective
         let t2 = t * t * 0.35 + t * 0.65;
         [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t2]
     };
-    let thick = |t: f32| (4.0 + 12.0 * t) * u;
+    let thick = |t: f32| (4.0 + 9.0 * t) * u;
     // the piers, closer together far off, standing in the water: the river higher up them as it rises
     let n = 8;
     for i in 1..n {
@@ -288,7 +261,11 @@ pub fn bridge(pen: &mut Pen, at: &Layout, level: f32) {
         let sc = 0.3 + 0.7 * t;
         let clear = 30.0 * u * sc;
         let rise = (level - LOW) / (TOP - LOW) * 22.0 * u * sc;
-        let wet = d[1] + thick(t) + clear - rise;
+        // standing on the water, never past the near waterline
+        let wet = (d[1] + thick(t) + clear - rise).min(at.near_shore - 1.0 * k);
+        if wet <= d[1] + thick(t) + 2.0 * k {
+            continue;
+        }
         pen.band(
             [d[0], d[1] + thick(t)],
             [d[0], wet],
@@ -337,6 +314,31 @@ pub fn bridge(pen: &mut Pen, at: &Layout, level: f32) {
     pen.line(&top, 0.6 * k, BLACK);
     pen.line(&under, 0.8 * k, BLACK);
     pen.line(&rail, 0.45 * k, BLACK);
+    // the abutments: a block of masonry where the deck meets each bank, and the road running on
+    for (end, t, run) in [(a, 0.0f32, -1.0f32), (b, 1.0, 1.0)] {
+        let h = thick(t);
+        let foot = [end[0], end[1] + h * 1.8];
+        pen.band(
+            [end[0], end[1] + h * 0.5],
+            [foot[0], foot[1]],
+            h * 0.8,
+            CONCRETE,
+            1.0,
+        );
+        pen.line(
+            &[
+                [end[0] - h * 0.8, end[1]],
+                [end[0] - h * 0.8, foot[1]],
+                [end[0] + h * 0.8, foot[1]],
+                [end[0] + h * 0.8, end[1]],
+            ],
+            0.6 * k,
+            BLACK,
+        );
+        let road = [end[0] + run * 30.0 * u * (0.4 + t), end[1] + run * 2.0 * u];
+        pen.stroke(end, road, 0.6 * k, BLACK);
+        pen.stroke([end[0], end[1] + h], [road[0], road[1] + h], 0.6 * k, BLACK);
+    }
     for i in (2..m).step_by(4) {
         let t = i as f32 / m as f32;
         let d = deck(t);

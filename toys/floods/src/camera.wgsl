@@ -1,11 +1,11 @@
 // The stand, the strip and the print (camera.rs). Every frame:
 //   the paper on the stand: the sky's coloured card (La Mort de Gandji's backgrounds run red, purple, blue
-//     and off-white), the far bank, the near bank's sand and the river washed on in gouache (`paper`, from
-//     the toy's grid of the water's colour), photographed under two lamps, the paper's tooth in it;
+//     and off-white), the far bank, the near bank's sand and the river painted in flat gouache cels (from
+//     the toy's grid of the two dyes, `dye`), photographed under two lamps, the paper's tooth in it;
 //   the ink drawn on the film strip itself (`ink`): pen lines, the figures, the scratches, over the
 //     photograph, a little translucent as dye on celluloid is;
 //   the print: colour film's grain new every frame, the frame weaving in the gate, the lamp's flicker,
-//     dust and a few short-lived scratches, the projector's fall-off at the corners.
+//     dust, the projector's fall-off at the corners.
 struct Shot {
   size: vec2<f32>,
   frame: f32,
@@ -24,9 +24,9 @@ struct Shot {
   _c: f32,
 };
 @group(0) @binding(0) var<uniform> s: Shot;
-@group(0) @binding(1) var paper: texture_2d<f32>;
 @group(0) @binding(2) var ink: texture_2d<f32>;
 @group(0) @binding(3) var samp: sampler;
+@group(0) @binding(4) var dye: texture_2d<f32>;
 
 struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
 @vertex fn vs_main(@builtin(vertex_index) vi: u32) -> VO {
@@ -60,12 +60,8 @@ fn sky(px: vec2<f32>, k: f32) -> vec3<f32> {
   // the card is cut a little unevenly at the horizon and brushed lighter near it
   let toward = clamp(px.y / max(s.far_top, 1.0), 0.0, 1.0);
   c = mix(c, c * 1.12 + vec3<f32>(0.04), toward * toward * 0.5);
-  // a storm's grey wash laid over the card where it rains
-  let dx = (px.x / s.size.x - s.storm_x) * 2.2;
-  // laid in two flat coats of grey with brushed edges, not sprayed
-  let g = s.storm * exp(-dx * dx) + (noise2(px / (70.0 * k)) - 0.5) * 0.18;
-  let grey = step(0.3, g) * 0.3 + step(0.7, g) * 0.15;
-  c = mix(c, vec3<f32>(0.27, 0.27, 0.30), grey);
+  // under a storm the stand's lamps are turned down a step: the whole card at once, flat
+  c = c * (1.0 - 0.2 * step(0.3, s.storm));
   return c;
 }
 
@@ -109,6 +105,53 @@ fn bar(px: vec2<f32>, k: f32) -> f32 {
   return m;
 }
 
+// The river's water, painted as cels: flat gouache in a few pots (low water, the red flood in two, the
+// dark water in two), each flood's edge drawn round in ink and redrawn every drawing, so it boils on
+// twos; ahead of the dark water's front, a broken lip of foam.
+fn river_v(y: f32) -> f32 {
+  let h = max(s.near_shore - s.far_shore, 1.0);
+  return pow(clamp((y - s.far_shore) / h, 0.0, 1.0), 1.0 / 1.35);
+}
+
+fn dyes(q: vec2<f32>) -> vec2<f32> {
+  let uv = vec2<f32>(q.x / s.size.x, river_v(q.y));
+  return textureSampleLevel(dye, samp, uv, 0.0).rg;
+}
+
+// how far (px) `q` is inside the level `l` of the dye `f` (negative outside), from its slope
+fn inside(f: f32, fx: f32, fy: f32, l: f32, h: f32) -> f32 {
+  let g = length(vec2<f32>(fx - f, fy - f)) / h;
+  return (f - l) / max(g, 1e-4);
+}
+
+fn water(px: vec2<f32>, k: f32) -> vec3<f32> {
+  let d = floor(s.drawing) * (1.0 - s.still);
+  let boil = vec2<f32>(noise2(px / (24.0 * k) + vec2<f32>(d * 3.1, 0.0)), noise2(px / (24.0 * k) + vec2<f32>(0.0, d * 5.7))) - 0.5;
+  let q = px + boil * 5.0 * k;
+  let h = 2.0 * k;
+  let f = dyes(q);
+  let fx = dyes(q + vec2<f32>(h, 0.0));
+  let fy = dyes(q + vec2<f32>(0.0, h));
+  // the brush's strokes along the river, faint in the flat paint
+  let brush = (noise2(px / vec2<f32>(90.0 * k, 7.0 * k)) - 0.5) * 0.035;
+  var c = vec3<f32>(0.38, 0.45, 0.40);
+  if (f.r > 0.35) { c = vec3<f32>(0.62, 0.34, 0.19); }
+  if (f.r > 0.7) { c = vec3<f32>(0.72, 0.28, 0.12); }
+  if (f.g > 0.35) { c = vec3<f32>(0.17, 0.20, 0.27); }
+  if (f.g > 0.7) { c = vec3<f32>(0.09, 0.11, 0.16); }
+  c = c + vec3<f32>(brush);
+  // the pen round each flood: thick and thin as the nib turns, fresh each drawing
+  let nib = (0.7 + 0.7 * noise2(q / (14.0 * k) + vec2<f32>(d * 1.7, 2.0))) * k;
+  let ir = inside(f.r, fx.r, fy.r, 0.35, h);
+  if (abs(ir) < nib && f.g < 0.35) { c = vec3<f32>(0.36, 0.12, 0.05); }
+  let id = inside(f.g, fx.g, fy.g, 0.35, h);
+  // foam: a broken pale lip just ahead of the dark water
+  let foam = step(0.5, noise2(q / (5.0 * k) + vec2<f32>(d * 0.9, 0.0)));
+  if (id < -nib && id > -nib - 3.5 * k && foam > 0.5) { c = vec3<f32>(0.86, 0.86, 0.80); }
+  if (abs(id) < nib * 1.3) { c = vec3<f32>(0.03, 0.04, 0.06); }
+  return c;
+}
+
 fn photograph(px: vec2<f32>, k: f32) -> vec3<f32> {
   var c: vec3<f32>;
   if (px.y < s.far_top) {
@@ -116,8 +159,7 @@ fn photograph(px: vec2<f32>, k: f32) -> vec3<f32> {
   } else if (px.y < s.far_shore) {
     c = far_bank(px, k);
   } else if (px.y < near_edge(px.x, k)) {
-    let w = textureSampleLevel(paper, samp, px / s.size, 0.0);
-    c = w.rgb + vec3<f32>(0.30, 0.33, 0.27) * (1.0 - w.a);
+    c = water(px, k);
     if (bar(px, k) > 0.5) {
       c = vec3<f32>(0.86, 0.71, 0.48) * (0.92 + 0.08 * noise2(px / (12.0 * k)));
     }
@@ -159,23 +201,6 @@ fn photograph(px: vec2<f32>, k: f32) -> vec3<f32> {
     let rad = (1.0 + 2.4 * hash2(vec2<f32>(e, f32(d) * 7.0))) * k;
     let on = select(0.0, 1.0, h > 0.7) * moving;
     c = mix(c, c * 0.2, on * clamp(1.5 - length(px - at) / rad, 0.0, 1.0));
-  }
-  // scratches on the print, a few frames each (the emulsion scraped: pale lines, green-edged): each
-  // lives four frames, wanders sideways as the strip runs past the burr, and runs part of the frame
-  let run = floor(e / 4.0);
-  let age = e - run * 4.0;
-  for (var q = 0; q < 2; q = q + 1) {
-    let r = vec2<f32>(run, f32(q) * 17.0);
-    if (hash2(r + vec2<f32>(0.0, 4.0)) < 0.18 && moving > 0.5) {
-      let sx = s.size.x * (0.05 + 0.9 * hash2(r + vec2<f32>(0.0, 5.0)))
-        + age * (hash2(r + vec2<f32>(0.0, 6.0)) - 0.5) * 6.0 * k
-        + sin(px.y * 0.011 + run) * 2.5 * k + (hash2(vec2<f32>(e, f32(q) + 7.0)) - 0.5) * 1.5 * k;
-      let y0 = s.size.y * hash2(r + vec2<f32>(0.0, 8.0)) * 0.7;
-      let y1 = y0 + s.size.y * (0.15 + 0.5 * hash2(r + vec2<f32>(0.0, 9.0)));
-      let inside = step(y0, px.y) * step(px.y, y1);
-      let dd = abs(px.x - sx);
-      c = mix(c, vec3<f32>(0.85, 0.95, 0.80), (1.0 - smoothstep(0.3 * k, 0.8 * k, dd)) * 0.5 * inside);
-    }
   }
   // the projector's light falling off to the corners
   let v = (i.uv - 0.5) * vec2<f32>(1.0, 0.75);

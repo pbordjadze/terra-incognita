@@ -67,3 +67,28 @@ season, the river turning red) but called it not yet shippable.
   months have the harmattan's dust across the card.
 - **Measured:** sound -17.9 LUFS on the start plan; chaos 0.01 ms a typical frame, 0.06 ms 1 in 100.
 - **Next:** a second fresh critic, on the new start, bank-tap and sky-tap films.
+
+## Round 4 (December 3, 2026): the second fresh critic's verdict, and the fixes (the last round)
+
+A second fresh critic, given only the new films and stills: the place reads at once and the pen outlines on
+the houses, boats and frogs suit the film, but not yet shippable: the water, most of the screen, is the one
+part not drawn.
+
+- **Weakest: the floods were gradients, the dark water's hatching in machine-even rows, the fronts hairline
+  contours, a stray red line. Fixed:** the river is painted in flat gouache cels (low water, each flood in two
+  tones), each flood's edge inked round with a thick-and-thin line redrawn every drawing so it boils on
+  twos, a broken lip of foam running ahead of the dark water; the hatching and the hairline contours are
+  gone.
+- **The rain column under the storm was a soft airbrushed band. Fixed:** taken out; the card darkens a flat
+  step under a storm, and the rain is only its scratches.
+- **The clouds all popped in on one frame. Fixed:** when the rains come they slide in from the upstream edge
+  one at a time, about a second apart, and slide out downstream when the season ends.
+- **Nothing happened in the first second. Fixed:** a gust comes down the river as the toy opens, roughening
+  the water and lifting dust off the bank, and the egrets are already crossing.
+- **The palms and trees blinked during the rains. Fixed:** the town is drawn from its own sheet, so what the
+  sky holds no longer changes it.
+- **Also fixed:** the print's scratches are gone; the bridge now ends inside the picture at both banks, on
+  masonry abutments with the road running on; the near end no longer thickens.
+- **Words:** demo 50 characters, rules 58 words with "The rules are above.", no "!".
+- **Why stop:** the brief allows three critic rounds and this was the last; whatever the next critic finds
+  goes to the owner as open.

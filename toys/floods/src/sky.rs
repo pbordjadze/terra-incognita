@@ -23,25 +23,39 @@ pub fn sky(pen: &mut Pen, at: &Layout, t: f64, river: &River) {
         .fold(0.0f32, f32::max);
     // the sun, low over the town in the west, behind the storm's cloud while it rains
     let sun = [at.w * 0.2, at.far_top * 0.42];
-    let shown = (1.0 - over * 1.6).clamp(0.0, 1.0);
+    let shown = (1.0 - over * 4.0).clamp(0.0, 1.0);
     if shown > 0.0 {
         pen.blot(sun, 26.0 * u, [0.98, 0.80, 0.36], shown);
         pen.ring(sun, 26.0 * u, 0.5 * k, BLACK, 0.8 * shown);
     }
     kite(pen, at, t);
-    let wet = if m < 2.2 || m > 11.8 { 1.0 } else { 0.45 };
-    if m < 4.0 || m > 11.8 {
-        // fair-weather and rain clouds, each its own shape
-        let n = (2.0 + 3.0 * wet) as usize;
-        for i in 0..n {
-            let fi = i as f32;
-            let speed = 0.004 + 0.003 * (fi * 1.7).sin().abs();
-            let x = ((0.13 + fi * 0.37 + t as f32 * speed).fract() * 1.4 - 0.2) * at.w;
-            let y = at.far_top * (0.14 + 0.3 * ((fi * 2.3).sin() * 0.5 + 0.5));
-            let size = (13.0 + 12.0 * (fi * 3.1).cos().abs()) * u * (0.6 + 0.4 * wet);
-            cumulus(pen, [x, y], size, k, wet, i as u32);
+    // the rains' clouds come in one by one, each sliding in from the upstream edge to its place, drift
+    // through the season and slide out downstream when it ends
+    const ENTER: f32 = 11.8;
+    const SEASON: f32 = 4.2;
+    for i in 0..5 {
+        let fi = i as f32;
+        let since = (m - (ENTER + 0.13 * fi)).rem_euclid(12.0) * 8.0;
+        let stay = (SEASON - 0.13 * (5.0 - fi)) * 8.0;
+        if since > stay + 4.0 {
+            continue;
         }
-    } else {
+        let home = [0.02, 0.58, 0.28, 0.84, 0.44][i];
+        let ease = |x: f32| {
+            let x = x.clamp(0.0, 1.0);
+            x * x * (3.0 - 2.0 * x)
+        };
+        let drift = since.min(stay) * 0.0025;
+        let mut x = -0.35 + (home + 0.35) * ease(since / 2.5) + drift;
+        if since > stay {
+            x += 1.5 * ease((since - stay) / 3.0);
+        }
+        let wet = if m < 2.2 || m > 11.5 { 1.0 } else { 0.45 };
+        let y = at.far_top * (0.14 + 0.3 * ((fi * 2.3).sin() * 0.5 + 0.5));
+        let size = (13.0 + 12.0 * (fi * 3.1).cos().abs()) * u * (0.6 + 0.4 * wet);
+        cumulus(pen, [x * at.w, y], size, k, wet, i as u32);
+    }
+    if (4.0..11.8).contains(&m) {
         // the dry months: the harmattan's dust, long pale strokes across the card
         for i in 0..5 {
             let fi = i as f32;
@@ -151,11 +165,13 @@ fn cumulus(pen: &mut Pen, c: [f32; 2], s: f32, k: f32, wet: f32, n: u32) {
 pub fn egrets(pen: &mut Pen, at: &Layout, t: f64) {
     let u = at.unit() / 390.0;
     let k = at.k;
+    // they cross from right to left a little over a screen-width in every lap, and are already on
+    // their way in as the toy opens
     let lap = 24.0;
-    let p = (t / lap).fract() as f32;
+    let p = (t / lap) as f32;
     for i in 0..5 {
         let fi = i as f32;
-        let x = (1.15 - p * 1.4 + fi * 0.045) * at.w;
+        let x = ((0.95 - p * 1.6 + fi * 0.045).rem_euclid(1.6) - 0.3) * at.w;
         let y = at.far_top * (0.55 + 0.05 * fi + 0.02 * (t as f32 * 0.7 + fi).sin());
         let flap = ((t as f32 * 3.2 + fi * 1.3) * TAU / 2.0).sin();
         let s = 7.0 * u;

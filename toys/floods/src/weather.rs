@@ -245,3 +245,44 @@ pub fn coming(pen: &mut Pen, at: &Layout, river: &River) {
         );
     }
 }
+
+/// The first moments after the toy opens: a gust comes down the river from upstream, its cat's-paws
+/// roughening the water in short dark strokes as it passes, and lifts dust off the near bank.
+pub fn gust(pen: &mut Pen, at: &Layout, t: f64) {
+    let t = t as f32;
+    if t > 2.8 {
+        return;
+    }
+    let k = at.k;
+    let u = at.unit() / 390.0;
+    let front = -0.1 + t * 0.5;
+    for i in 0..34 {
+        let fi = i as f32;
+        let v = 0.08 + 0.88 * (fi * 0.618).fract();
+        let x = front - (fi * 0.377).fract() * 0.3;
+        if !(0.0..1.0).contains(&x) {
+            continue;
+        }
+        let p = at.on_river(x, v);
+        let sc = at.scale(v);
+        let l = (5.0 + 6.0 * (fi * 0.83).fract()) * u * sc;
+        pen.stroke(
+            [p[0] - l, p[1]],
+            [p[0] + l, p[1] - 0.3 * l],
+            (0.35 + 0.35 * sc) * k,
+            [0.18, 0.25, 0.23],
+        );
+    }
+    for i in 0..10 {
+        let fi = i as f32;
+        let x = (front - (fi * 0.29).fract() * 0.25) * at.w;
+        let y = at.near_shore + (at.h - at.near_shore) * (0.15 + 0.6 * (fi * 0.71).fract());
+        let l = (14.0 + 10.0 * (fi * 0.37).fract()) * u;
+        pen.stroke(
+            [x - l, y],
+            [x + l, y - 3.0 * u],
+            0.6 * k,
+            [0.95, 0.85, 0.66],
+        );
+    }
+}

@@ -9,13 +9,12 @@
 //! Drawn as Moustapha Alassane drew Niger's and sub-Saharan Africa's first animated film, *La Mort de
 //! Gandji* (1965): still drawings on paper photographed on an animation stand, with the moving lines (his
 //! frogs' limbs) drawn in pen straight onto the film strip over them, frame by frame, and at the end
-//! scratched through it (`camera.rs`, `pen.rs`, `figures.rs`, `weather.rs`, `plume.rs`). Its sound is a 1965 optical
+//! scratched through it (`camera.rs`, `pen.rs`, `figures.rs`, `weather.rs`). Its sound is a 1965 optical
 //! track with Niger's calabash and goje fiddle on it (`sound.rs`).
 
 pub mod camera;
 pub mod figures;
 pub mod pen;
-pub mod plume;
 pub mod river;
 pub mod scene;
 pub mod sky;
@@ -24,7 +23,7 @@ pub mod weather;
 
 use camera::{Camera, Shot};
 use figures::{Beat, Figures};
-use pen::Pen;
+use pen::{Pen, Rng};
 use river::{Event, River};
 use scene::Layout;
 use toy_kit::chrome::Haptic;
@@ -62,6 +61,8 @@ pub struct Floods {
     still: bool,
     drawing: i64,
     drawn: Option<i64>,
+    /// The dyes' texels, kept so a drawing allocates nothing.
+    dyes: Vec<u8>,
 }
 
 impl Floods {
@@ -124,27 +125,28 @@ impl Floods {
         e.coming.set(self.river.coming());
     }
 
-    /// The paper (the wash) and the strip (the ink) for drawing `d`.
+    /// The river's dyes for the paper's cels, and the strip (the ink), for drawing `d`.
     fn draw_sheets(&mut self, ctx: &mut Ctx, d: i64) {
         let at = self.at;
         let k = at.k;
         let seed = if self.still { 7 } else { d as u64 };
-        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        {
-            let mut pen = Pen::new(&mut self.painter, 0x9a11, 0.0, k);
-            scene::wash(&mut pen, &at, &self.river);
+        // the river's two dyes for the cels the camera paints
+        self.dyes.clear();
+        for j in 0..river::NY {
+            for i in 0..river::NX {
+                let (r, dk) = self.river.dye(i, j);
+                self.dyes
+                    .extend([(r * 255.0) as u8, (dk * 255.0) as u8, 0, 255]);
+            }
         }
-        self.painter.render(
-            &ctx.gpu,
-            &mut enc,
-            &self.camera.paper.view,
-            self.camera.size,
-            Some([0.0; 4]),
-        );
+        self.camera.dye(&ctx.gpu, &self.dyes);
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         {
             // drawn on paper once and photographed: the same line every frame
             let mut pen = Pen::new(&mut self.painter, 0x7071, 0.35 * k, k);
             sky::sky(&mut pen, &at, self.t, &self.river);
+            // the town's own sheet: its houses and trees the same whatever the sky held
+            pen.rng = Rng::new(0x7072);
             scene::town(&mut pen, &at);
             scene::bridge(&mut pen, &at, self.river.level);
             sky::grass(&mut pen, &at);
@@ -153,7 +155,7 @@ impl Floods {
             let mut pen = Pen::new(&mut self.painter, seed.wrapping_mul(31) + 5, 0.9 * k, k);
             sky::egrets(&mut pen, &at, self.t);
             weather::coming(&mut pen, &at, &self.river);
-            plume::draw(&mut pen, &at, &self.river);
+            weather::gust(&mut pen, &at, self.t);
             self.figs.draw_ripples(&mut pen, &at, &self.river);
             self.figs.draw_boats(&mut pen, &at, &self.river);
             self.figs.draw_frogs(&mut pen, &at);
@@ -263,6 +265,7 @@ impl Toy for Floods {
             still: ctx.reduce_motion,
             drawing: 0,
             drawn: None,
+            dyes: Vec::with_capacity(river::NX * river::NY * 4),
         })
     }
 
@@ -394,7 +397,7 @@ impl Toy for Floods {
             "The Niger floods Niamey twice a year. Why twice?",
             "Rain nearby runs straight off the bare ground, red with laterite, and the river rises in days.",
             "Rain on Guinea's highlands waits months in Mali's inland delta, then comes down dark in winter.",
-            "Touch the bank to rain here. Touch the sky to rain far upstream.",
+            "Touch the bank to rain here, the sky to rain far upstream. The rules are above.",
 ]))
     }
 
