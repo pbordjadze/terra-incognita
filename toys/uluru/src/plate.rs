@@ -1,0 +1,527 @@
+//! The drawing on the plate, made anew for each exposure as Bruce Petty drew straight ahead under his
+//! Bolex: the pen line on the transparency over the lit glass (`Ink`, strokes the painter lays), and the
+//! washes painted on the transparency's back (`plate.wgsl`, from the columns in `texels`). The lamp shines
+//! up through both; where the paint is wiped off (the falls, the rock's wet shine, the claypans' water) the
+//! lamp itself shows. The pen redraws everything each drawing, so the line boils a little, as a hand's does.
+
+use crate::rock::{self, Rock, GULLIES, NX, PANS, X0, X1};
+
+/// Where things are on the screen, in pixels: the rock's foot `base`, its greatest height `tall`, the
+/// sky's depth, pixels a point.
+#[derive(Clone, Copy, Debug)]
+pub struct View {
+    pub w: f32,
+    pub h: f32,
+    pub base: f32,
+    pub tall: f32,
+    pub k: f32,
+}
+
+impl View {
+    pub fn new(w: f32, h: f32, ppp: f32) -> View {
+        let w = w.max(1.0);
+        let h = h.max(1.0);
+        View {
+            w,
+            h,
+            base: h * 0.6,
+            tall: (w * 0.27).min(h * 0.24),
+            k: ppp.max(0.5),
+        }
+    }
+    /// A point of the rock's top at `x` (0..1 of the width).
+    pub fn top(&self, x: f32) -> [f32; 2] {
+        [x * self.w, self.base - self.tall * rock::profile(x)]
+    }
+    /// The ground below the foot: `d` 0 at the foot .. 1 at the screen's bottom.
+    pub fn ground(&self, d: f32) -> f32 {
+        self.base + d * (self.h - self.base)
+    }
+    /// A claypan's centre and half-axes, at its water `level` (0..1): fuller, wider.
+    pub fn pan(&self, i: usize, level: f32) -> ([f32; 2], [f32; 2]) {
+        let (x, d, wide) = PANS[i];
+        let near = 0.45 + 0.75 * d;
+        let a = wide * self.w * 0.5 * (0.35 + 0.65 * level.clamp(0.0, 1.0).sqrt());
+        ([x * self.w, self.ground(d)], [a, a * 0.2 * near])
+    }
+    /// Screen pixels to the sky's (x, y) fractions.
+    pub fn sky(&self, p: [f32; 2]) -> (f32, f32) {
+        (p[0] / self.w, p[1] / self.h)
+    }
+}
+
+/// One pen or brush stroke: from, to, half-width px, colour (straight RGBA).
+#[derive(Clone, Copy, Debug)]
+pub struct Stroke {
+    pub a: [f32; 2],
+    pub b: [f32; 2],
+    pub r: f32,
+    pub c: [f32; 4],
+}
+
+/// The pen's ink, and the lamp showing where paint is wiped off.
+pub const INK: [f32; 4] = [0.09, 0.06, 0.08, 1.0];
+pub const LIGHT: [f32; 4] = [1.0, 0.99, 0.95, 0.96];
+const CLOUD_WASH: [f32; 4] = [0.46, 0.45, 0.56, 0.42];
+const FROG: [f32; 4] = [0.56, 0.52, 0.30, 1.0];
+
+/// The pen: a seeded hand that wobbles, so the same drawing done again is a little different.
+pub struct Ink<'a> {
+    pub v: View,
+    seed: u32,
+    pub out: &'a mut Vec<Stroke>,
+}
+
+impl<'a> Ink<'a> {
+    pub fn new(v: View, drawing: i64, out: &'a mut Vec<Stroke>) -> Ink<'a> {
+        out.clear();
+        let seed = (drawing as u32).wrapping_mul(2_654_435_761) | 1;
+        Ink { v, seed, out }
+    }
+
+    fn rand(&mut self) -> f32 {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 17;
+        self.seed ^= self.seed << 5;
+        (self.seed >> 8) as f32 / (1u32 << 24) as f32
+    }
+
+    fn wob(&mut self, by: f32) -> [f32; 2] {
+        [(self.rand() - 0.5) * by, (self.rand() - 0.5) * by]
+    }
+
+    fn seg(&mut self, a: [f32; 2], b: [f32; 2], r: f32, c: [f32; 4]) {
+        self.out.push(Stroke { a, b, r, c });
+    }
+
+    /// A line through `pts`, each point moved by the hand's wobble (`boil` points), the pen now and then
+    /// lifting (`lift`, the chance a segment is skipped).
+    fn line(&mut self, pts: &[[f32; 2]], r: f32, boil: f32, lift: f32, c: [f32; 4]) {
+        let k = self.v.k;
+        let mut prev: Option<[f32; 2]> = None;
+        for p in pts {
+            let w = self.wob(boil * k);
+            let q = [p[0] + w[0], p[1] + w[1]];
+            if let Some(a) = prev {
+                if self.rand() >= lift {
+                    self.seg(a, q, r, c);
+                }
+            }
+            prev = Some(q);
+        }
+    }
+
+    /// The rock: its outline in one pen line from end to end, and the ribs of its upturned beds running
+    /// up the face.
+    pub fn rock(&mut self) {
+        let v = self.v;
+        let k = v.k;
+        let mut pts = Vec::with_capacity(96);
+        pts.push([X0 * v.w - 4.0 * k, v.base]);
+        for i in 0..=90 {
+            let x = X0 + (X1 - X0) * i as f32 / 90.0;
+            pts.push(v.top(x));
+        }
+        pts.push([X1 * v.w + 4.0 * k, v.base + 0.5 * k]);
+        self.line(&pts, 0.75 * k, 0.7, 0.02, INK);
+        // the ribs: fixed where they stand (their own seed), redrawn with the hand's boil
+        let mut s = 0x51DE_u32;
+        let mut fixed = || {
+            s ^= s << 13;
+            s ^= s >> 17;
+            s ^= s << 5;
+            (s >> 8) as f32 / (1u32 << 24) as f32
+        };
+        let mut ribs = [[0.0f32; 3]; 44];
+        for r in ribs.iter_mut() {
+            *r = [X0 + (X1 - X0) * (0.03 + 0.94 * fixed()), fixed(), fixed()];
+        }
+        for [x, len, lean] in ribs {
+            let top = v.top(x);
+            let h = v.base - top[1];
+            if h < 6.0 * k {
+                continue;
+            }
+            let y0 = top[1] + h * 0.06;
+            let y1 = top[1] + h * (0.35 + 0.55 * len);
+            let dx = (lean - 0.5) * 6.0 * k;
+            let pts = [
+                [top[0], y0],
+                [top[0] + dx * 0.4, (y0 * 2.0 + y1) / 3.0],
+                [top[0] + dx, y1],
+            ];
+            self.line(&pts, 0.38 * k, 0.5, 0.15, [INK[0], INK[1], INK[2], 0.6]);
+        }
+    }
+
+    /// The plain: the rock's foot line, the far dunes, spinifex hummocks and desert oaks.
+    pub fn plain(&mut self) {
+        let v = self.v;
+        let k = v.k;
+        let foot: Vec<[f32; 2]> = (0..=24)
+            .map(|i| [v.w * i as f32 / 24.0, v.base + 1.5 * k])
+            .collect();
+        self.line(&foot, 0.55 * k, 0.8, 0.12, INK);
+        let mut s = 0x0A_u32 ^ 0x5EED;
+        let mut fixed = || {
+            s ^= s << 13;
+            s ^= s >> 17;
+            s ^= s << 5;
+            (s >> 8) as f32 / (1u32 << 24) as f32
+        };
+        let mut tufts = [[0.0f32; 2]; 34];
+        for t in tufts.iter_mut() {
+            *t = [fixed(), fixed()];
+        }
+        for [x, d] in tufts {
+            let d = 0.04 + 0.96 * d * d;
+            if near_pan(x, d) {
+                continue;
+            }
+            self.tuft([x * v.w, v.ground(d)], (0.5 + 1.6 * d) * k);
+        }
+        // the sand's ripples: quick level dashes, closer together far off
+        let mut ripples = [[0.0f32; 3]; 46];
+        for r in ripples.iter_mut() {
+            *r = [fixed(), fixed(), fixed()];
+        }
+        for [x, d, len] in ripples {
+            let d = 0.03 + 0.97 * d * d;
+            if near_pan(x, d) {
+                continue;
+            }
+            let y = v.ground(d);
+            let half = (4.0 + 10.0 * len) * (0.4 + 1.6 * d) * k;
+            let c = [0.50, 0.20, 0.10, 0.55];
+            let mid = [x * v.w, y - 1.2 * k * (0.4 + d)];
+            self.line(
+                &[[x * v.w - half, y], mid, [x * v.w + half, y]],
+                0.35 * k,
+                0.5,
+                0.0,
+                c,
+            );
+        }
+        for (x, d) in [(0.06, 0.55), (0.47, 0.14), (0.95, 0.42), (0.36, 0.9)] {
+            self.oak([x * v.w, v.ground(d)], (0.7 + 2.2 * d) * k);
+        }
+    }
+
+    /// A spinifex hummock: a fan of quick strokes from a low mound.
+    fn tuft(&mut self, at: [f32; 2], s: f32) {
+        for j in 0..7 {
+            let a =
+                -std::f32::consts::FRAC_PI_2 + (j as f32 - 3.0) * 0.32 + (self.rand() - 0.5) * 0.2;
+            let len = s * (7.0 + self.rand() * 4.0);
+            let b = [at[0] + a.cos() * len, at[1] + a.sin() * len * 0.8];
+            let c = [0.24, 0.22, 0.10, 0.85];
+            self.seg(at, b, 0.36 * s, c);
+        }
+    }
+
+    /// A desert oak: a thin dark trunk and a drooping crown, scribbled in a few loops.
+    fn oak(&mut self, at: [f32; 2], s: f32) {
+        let top = [at[0] + (self.rand() - 0.5) * s, at[1] - 30.0 * s];
+        self.line(
+            &[at, [at[0] + 1.5 * s, at[1] - 14.0 * s], top],
+            0.8 * s,
+            0.6,
+            0.0,
+            INK,
+        );
+        let o = [top[0], top[1] + 4.0 * s];
+        let phase = at[0] * 0.1;
+        let pts: Vec<[f32; 2]> = (0..=40)
+            .map(|i| {
+                let t = i as f32 / 40.0 * std::f32::consts::TAU * 1.5;
+                let rx = 9.0 * s;
+                [
+                    o[0] + t.cos() * rx + 2.5 * s * (5.0 * t + phase).cos(),
+                    o[1] + t.sin().abs() * 5.0 * s + 2.5 * s * (5.0 * t + phase).sin(),
+                ]
+            })
+            .collect();
+        self.out.push(Stroke {
+            a: [o[0] - 5.0 * s, o[1] + 2.0 * s],
+            b: [o[0] + 5.0 * s, o[1] + 2.0 * s],
+            r: 6.5 * s,
+            c: [0.26, 0.30, 0.18, 0.8],
+        });
+        self.line(&pts, 0.4 * s, 0.4, 0.0, [0.12, 0.13, 0.09, 0.9]);
+        for j in 0..9 {
+            let x = o[0] + (j as f32 - 4.0) * 2.2 * s;
+            let y = o[1] + 4.0 * s;
+            let len = (5.0 + 4.0 * self.rand()) * s;
+            self.seg(
+                [x, y],
+                [x + 0.6 * s, y + len],
+                0.3 * s,
+                [0.12, 0.13, 0.09, 0.8],
+            );
+        }
+    }
+
+    /// A storm cloud: a grey wash under a pen line that loops round it in coils, built up in towers, the
+    /// loops tumbling as it moves.
+    pub fn cloud(&mut self, c: &rock::Cloud) {
+        let v = self.v;
+        let k = v.k;
+        let swell = (c.age / 1.5).clamp(0.15, 1.0) * (0.45 + 0.55 * (c.water / 0.8).min(1.0));
+        let rx = c.r * v.w * 0.5 * swell;
+        let o = [c.x * v.w, c.y * v.h];
+        let phase = c.seed as f32 * 0.37 + c.x * 30.0;
+        // the towers: lumps stacked over a flat dark base
+        let lumps = [
+            (-0.55, 0.0, 0.42),
+            (0.0, -0.18, 0.55),
+            (0.5, -0.05, 0.45),
+            (0.12, -0.55, 0.38),
+        ];
+        for (j, (dx, dy, r)) in lumps.iter().enumerate() {
+            let p = [o[0] + dx * rx, o[1] + dy * rx];
+            let rr = rx * r * (1.0 + 0.05 * (phase + j as f32).sin());
+            self.out.push(Stroke {
+                a: p,
+                b: p,
+                r: rr,
+                c: CLOUD_WASH,
+            });
+        }
+        let centres: Vec<([f32; 2], f32)> = lumps
+            .iter()
+            .map(|(dx, dy, r)| ([o[0] + dx * rx, o[1] + dy * rx], rx * r))
+            .collect();
+        for (j, &(p, rr)) in centres.iter().enumerate() {
+            let n = 70;
+            let loops = 11.0;
+            let l = rr * 0.105;
+            let ph = phase * (1.0 + j as f32 * 0.3);
+            let mut run: Vec<[f32; 2]> = Vec::with_capacity(n + 1);
+            for i in 0..=n {
+                // the upper part of each lump, and only where no other lump covers it: one outline
+                let s = std::f32::consts::PI * (0.9 + 1.2 * i as f32 / n as f32);
+                let q = [p[0] + s.cos() * rr, p[1] + s.sin() * rr];
+                let hidden = centres
+                    .iter()
+                    .enumerate()
+                    .any(|(m, &(c, r))| m != j && (q[0] - c[0]).hypot(q[1] - c[1]) < r * 0.97);
+                if hidden {
+                    if run.len() > 1 {
+                        self.line(&run, 0.7 * k, 0.6, 0.01, INK);
+                    }
+                    run.clear();
+                    continue;
+                }
+                run.push([
+                    q[0] + l * (loops * s + ph).cos(),
+                    q[1] + l * (loops * s + ph).sin(),
+                ]);
+            }
+            if run.len() > 1 {
+                self.line(&run, 0.7 * k, 0.6, 0.01, INK);
+            }
+        }
+        let base: Vec<[f32; 2]> = (0..=12)
+            .map(|i| {
+                let f = i as f32 / 12.0;
+                [o[0] + (f * 2.0 - 1.0) * rx * 0.95, o[1] + rx * 0.36]
+            })
+            .collect();
+        self.line(&base, 0.6 * k, 1.2, 0.1, INK);
+    }
+
+    /// Rain under a cloud: quick slanting dashes, new ones each drawing.
+    pub fn rain(&mut self, c: &rock::Cloud) {
+        let v = self.v;
+        let k = v.k;
+        let n = (c.rain * 70.0) as usize;
+        let rx = c.r * v.w * 0.42;
+        let top = c.y * v.h + rx * 0.15;
+        let bottom = v.ground(0.12);
+        for _ in 0..n {
+            let g = (self.rand() + self.rand() + self.rand() - 1.5) * 1.3;
+            let y = top + self.rand() * (bottom - top);
+            let x = c.x * v.w + g * rx + (y - top) * 0.06;
+            let len = (11.0 + self.rand() * 7.0) * k;
+            self.seg(
+                [x, y],
+                [x + len * 0.18, y + len],
+                0.36 * k,
+                [INK[0], INK[1], INK[2], 0.55],
+            );
+        }
+    }
+
+    /// The falls: the wash scraped away down each running gully so the lamp shines through, an ink edge
+    /// on its shaded side, a splash at the foot; and, while it rains, thin streams all over the face.
+    pub fn falls(&mut self, r: &Rock) {
+        let v = self.v;
+        let k = v.k;
+        for g in r.gullies.iter().take(GULLIES) {
+            if g.flow < 0.004 {
+                continue;
+            }
+            let top = v.top(g.x);
+            let wide = (0.3 + 2.4 * g.flow.sqrt()).min(1.9) * k;
+            let mut pts = [[0.0f32; 2]; 10];
+            for (j, p) in pts.iter_mut().enumerate() {
+                let f = j as f32 / 9.0;
+                let sway = (f * 9.0 + g.x * 50.0).sin() * 1.4 * k;
+                *p = [
+                    top[0] + sway,
+                    top[1] + 1.5 * k + f * (v.base - top[1] - 1.5 * k),
+                ];
+            }
+            self.line(&pts, wide, 0.9, 0.0, LIGHT);
+            let edge: Vec<[f32; 2]> = pts.iter().map(|p| [p[0] - wide - 0.4 * k, p[1]]).collect();
+            self.line(&edge, 0.4 * k, 0.7, 0.25, INK);
+            for _ in 0..(2 + (g.flow * 30.0) as usize).min(6) {
+                let a = [
+                    top[0] + (self.rand() - 0.5) * wide * 5.0,
+                    v.base - self.rand() * 4.0 * k,
+                ];
+                let r = (0.8 + self.rand() * 1.5) * k;
+                self.seg(a, a, r, LIGHT);
+            }
+        }
+        for i in 0..NX {
+            let s = r.sheen[i];
+            if s < 0.35 || self.rand() > s * 0.5 {
+                continue;
+            }
+            let x = (i as f32 + self.rand()) / NX as f32;
+            let top = v.top(x);
+            let h = v.base - top[1];
+            if h < 4.0 * k {
+                continue;
+            }
+            let y0 = top[1] + h * self.rand() * 0.4;
+            let y1 = y0 + h * (0.2 + 0.4 * self.rand());
+            self.seg(
+                [top[0], y0],
+                [top[0] + 0.5 * k, y1.min(v.base)],
+                0.4 * k,
+                LIGHT,
+            );
+        }
+    }
+
+    /// The claypans: an ink waterline round each, rings where the rain lands on it.
+    pub fn pans(&mut self, r: &Rock) {
+        let k = self.v.k;
+        for (i, &level) in r.pans.iter().enumerate() {
+            if level < 0.02 {
+                continue;
+            }
+            let (o, ax) = self.v.pan(i, level);
+            let pts: Vec<[f32; 2]> = (0..=40)
+                .map(|j| {
+                    let a = j as f32 / 40.0 * std::f32::consts::TAU;
+                    [o[0] + a.cos() * ax[0], o[1] + a.sin() * ax[1]]
+                })
+                .collect();
+            self.line(&pts, 0.55 * k, 0.6, 0.06, INK);
+            let col = ((PANS[i].0 * NX as f32) as usize).min(NX - 1);
+            let rings = (r.rain[col] * 7.0) as usize;
+            for _ in 0..rings {
+                let a = self.rand() * std::f32::consts::TAU;
+                let d = self.rand().sqrt() * 0.8;
+                let p = [o[0] + a.cos() * ax[0] * d, o[1] + a.sin() * ax[1] * d];
+                let rr = (1.0 + self.rand() * 3.0) * k;
+                let ring: Vec<[f32; 2]> = (0..=8)
+                    .map(|j| {
+                        let b = j as f32 / 8.0 * std::f32::consts::TAU;
+                        [p[0] + b.cos() * rr, p[1] + b.sin() * rr * 0.35]
+                    })
+                    .collect();
+                self.line(&ring, 0.3 * k, 0.2, 0.0, [INK[0], INK[1], INK[2], 0.6]);
+            }
+        }
+    }
+
+    /// The frogs out of the sand at the claypans' edges, each throat swelling as it calls.
+    pub fn frogs(&mut self, r: &Rock) {
+        let k = self.v.k;
+        for f in &r.frogs {
+            if f.out < 0.05 {
+                continue;
+            }
+            let level = r.pans[f.pan].max(0.25);
+            let (o, ax) = self.v.pan(f.pan, level);
+            // round the front half of the pan's edge, a little outside the water
+            let a = std::f32::consts::TAU * f.at + f.pan as f32;
+            let near = 0.6 + 0.9 * PANS[f.pan].1;
+            let s = near * k * f.out;
+            let reach = 1.0 + 0.25 * ((f.at * 37.0).fract());
+            let p = [
+                o[0] + a.cos() * ax[0] * reach,
+                o[1] + a.sin() * ax[1] * reach - 2.0 * s,
+            ];
+            let body = 5.5 * s;
+            // squat body, splayed hind legs, the pen's outline round it
+            self.seg(
+                [p[0] - body * 0.35, p[1]],
+                [p[0] + body * 0.35, p[1]],
+                body * 0.8,
+                FROG,
+            );
+            for side in [-1.0f32, 1.0] {
+                let hip = [p[0] + side * body * 0.8, p[1] + body * 0.3];
+                let knee = [p[0] + side * body * 1.6, p[1] - body * 0.1];
+                let foot = [p[0] + side * body * 1.3, p[1] + body * 0.8];
+                self.line(&[hip, knee, foot], 0.45 * k, 0.3, 0.0, INK);
+            }
+            self.out.push(Stroke {
+                a: [p[0] - body * 1.1, p[1] + body * 0.55],
+                b: [p[0] + body * 1.1, p[1] + body * 0.55],
+                r: 0.45 * k,
+                c: INK,
+            });
+            for side in [-1.0f32, 1.0] {
+                let e = [p[0] + side * body * 0.5, p[1] - body * 0.9];
+                self.seg(e, e, 0.9 * s, INK);
+            }
+            if f.calling > 0.0 {
+                let t = f.calling;
+                let throat = [p[0], p[1] + body * 0.6];
+                self.seg(throat, throat, body * (0.6 + 0.3 * (t * 30.0).sin()), LIGHT);
+                for j in 0..3 {
+                    let ang = -std::f32::consts::FRAC_PI_2 + (j as f32 - 1.0) * 0.6;
+                    let d0 = body * 1.6;
+                    let d1 = d0 + 3.0 * s + 2.0 * k * self.rand();
+                    let q = [p[0], p[1] - body * 0.6];
+                    self.seg(
+                        [q[0] + ang.cos() * d0, q[1] + ang.sin() * d0],
+                        [q[0] + ang.cos() * d1, q[1] + ang.sin() * d1],
+                        0.4 * k,
+                        INK,
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Whether a tuft at (x, d) would sit in a claypan.
+fn near_pan(x: f32, d: f32) -> bool {
+    PANS.iter()
+        .any(|p| (x - p.0).abs() < p.2 * 0.6 && (d - p.1).abs() < 0.12)
+}
+
+/// The columns the washes are painted from: the rock's wetness and sheen, the rain, and the cloud over it.
+pub fn texels(r: &Rock, out: &mut [[f32; 4]]) {
+    for (i, t) in out.iter_mut().enumerate().take(NX) {
+        let x = (i as f32 + 0.5) / NX as f32;
+        let over = r
+            .clouds
+            .iter()
+            .map(|c| {
+                let d = (x - c.x) / (c.r * 0.6);
+                (-d * d).exp() * (c.water / 0.8).min(1.0)
+            })
+            .fold(0.0f32, f32::max);
+        let wet = if r.on[1] { r.wet[i] } else { 0.0 };
+        let sheen = if r.on[1] { r.sheen[i] } else { 0.0 };
+        *t = [wet, sheen, r.rain[i].min(1.0), over];
+    }
+}
