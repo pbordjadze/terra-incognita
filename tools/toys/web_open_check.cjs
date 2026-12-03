@@ -12,12 +12,13 @@
 // With no ids it reads them from toys/terra/src/doors/. Headed under xvfb on SwiftShader, as
 // web_toys_check.cjs (headless loses the device): software rendering, many times slower than a real GPU,
 // so the limit is generous (a toy opens here in 1 to 15 s) and is about never, not slow. A toy whose GPU
-// device is lost here (SwiftShader, not a real GPU) is reported, not failed. Prints each toy's seconds to
-// open; exits 1 if any never opened. Needs the pre-installed Playwright.
+// device is lost here (SwiftShader, not a real GPU) is reported, not failed, up to MAX_LOST toys; none opened
+// at all fails. Prints each toy's seconds to open; exits 1 if any never opened. Needs the pre-installed Playwright.
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const MAX_LOST = 2;
 const FLAGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader'];
 
 function ids() {
@@ -34,10 +35,12 @@ function ids() {
   if (!url || !(seconds > 0)) { console.error('usage: web_open_check.cjs <url> [--seconds 60] [toy id ...]'); process.exit(2); }
   const b = await chromium.launch({ args: FLAGS, headless: false });
   const never = [];
+  const lost = [];
+  let opened = 0;
   for (const id of given.length ? given : ids()) {
     const p = await b.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 1 });
-    let lost = false;
-    p.on('console', m => { if (/device.*lost|lost.*device/i.test(m.text())) lost = true; });
+    let gone = false;
+    p.on('console', m => { if (/device.*lost|lost.*device/i.test(m.text())) gone = true; });
     let line;
     try {
       await p.goto(url + '#' + id);
@@ -57,8 +60,8 @@ function ids() {
         if (!inside) await p.waitForTimeout(250);
       }
       const s = ((Date.now() - t0) / 1000).toFixed(1);
-      if (inside) line = `${id} open in ${s} s`;
-      else if (lost) line = `${id} lost its GPU device here (SwiftShader; reported, not failed)`;
+      if (inside) { line = `${id} open in ${s} s`; opened++; }
+      else if (gone) { line = `${id} lost its GPU device here (SwiftShader; reported, not failed)`; lost.push(id); }
       else { line = `${id} NOT open after ${s} s` + (pressed ? '' : ' (its card never rose)'); never.push(id); }
     } catch (e) {
       line = `${id} failed: ${e.message.split('\n')[0]}`;
@@ -68,6 +71,10 @@ function ids() {
     await p.close();
   }
   await b.close();
+  // a lost device is let off for a toy or two (Huddle's, here only), not for most: the GPU itself gone, or
+  // a toy's own hang that happened to log one, would otherwise pass with nothing opened
+  if (lost.length > MAX_LOST) { console.log(`lost the device in ${lost.length} toys (more than ${MAX_LOST}): ${lost.join(' ')}`); never.push(...lost); }
+  if (!opened) { console.log('no toy opened at all'); never.push('(none opened)'); }
   if (never.length) console.log(`never opened on the web: ${never.join(' ')}`);
   process.exit(never.length ? 1 : 0);
 })();
