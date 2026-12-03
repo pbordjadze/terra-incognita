@@ -7,10 +7,18 @@
 //! being optional.
 
 use super::Door;
-#[allow(unused_imports)] // used as soon as the backlog holds a toy
 use crate::rooms;
 
 /// The backlog's lights, in release order.
 pub fn doors() -> Vec<Door> {
-    vec![]
+    vec![Door {
+        id: "boobies",
+        name: "Boobies",
+        place: "Galápagos, Ecuador",
+        line: "He dances on blue feet. Blue enough?",
+        at: [boobies::PLACE.0, boobies::PLACE.1],
+        tint: [0.36, 0.66, 0.90],
+        degree: 2,
+        open: rooms::open::<boobies::Boobies>,
+    }]
 }
