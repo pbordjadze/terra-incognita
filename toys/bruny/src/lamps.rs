@@ -280,7 +280,7 @@ fn shadows(p: &mut Painter, lamp: &Lamp, pieces: &[Piece], sc: f64) {
         let m = 1.0 + c.k;
         let pa = [l[0] + (c.a[0] - l[0]) * m, l[1] + (c.a[1] - l[1]) * m];
         let pb = [l[0] + (c.b[0] - l[0]) * m, l[1] + (c.b[1] - l[1]) * m];
-        let soft = 0.9 + lamp.size * (c.k - FLAT).max(0.0);
+        let soft = 0.9 + 0.6 * lamp.size * (c.k - FLAT).max(0.0);
         p.line(
             [(pa[0] * sc) as f32, (pa[1] * sc) as f32],
             [(pb[0] * sc) as f32, (pb[1] * sc) as f32],

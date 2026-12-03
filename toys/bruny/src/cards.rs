@@ -174,7 +174,7 @@ impl Cards {
         }
         let above = p[2] - world::ground(p[1]);
         let near = 2.2 / p[1].max(1.0);
-        let k = FLAT + (near * near).min(0.16) * ((above - 0.2) / 1.5).clamp(0.0, 1.0);
+        let k = FLAT + (near * near).min(0.11) * ((above - 0.2) / 1.5).clamp(0.0, 1.0);
         let at = |o: [f64; 3]| v.px(add(p, o)).0;
         // the body: head to tail
         self.put(at(scale(f, 0.2)), at(scale(f, -0.2)), 0.055 * s, k);
