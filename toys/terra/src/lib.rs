@@ -164,6 +164,8 @@ pub struct Terra {
     refused: Option<(&'static str, f64)>,
     /// The reader's reactions and times in each toy.
     tally: tally::Tallies,
+    /// The tagline at the top of the Earth while it is left alone (`words::Taglines`).
+    tagline: words::Taglines,
 }
 
 fn ease(u: f64) -> f64 {
@@ -385,6 +387,7 @@ impl Toy for Terra {
                 .map(|i| (i, f64::NAN, 0)),
             drift: 1.6,
             tally: Default::default(),
+            tagline: Default::default(),
         })
     }
 
@@ -722,7 +725,10 @@ impl Toy for Terra {
     }
 
     fn title(&self) -> Option<String> {
-        // the open toy's quiet line (The Quake's quake, Screw's song)
+        // the open toy's quiet line (The Quake's quake, Screw's song); on the Earth left alone, a tagline
+        if matches!(self.state, State::Atlas) {
+            return self.tagline.now().map(str::to_owned);
+        }
         self.inside()
             .then(|| self.room.as_ref().and_then(|r| r.title()))
             .flatten()
