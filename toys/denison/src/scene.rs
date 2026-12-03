@@ -303,6 +303,33 @@ fn sea(c: &mut Chalk, x0: f64, x1: f64, bottom: f64) {
     c.press = 0.5;
     let foot: Vec<[f64; 2]> = pts.iter().map(|p| [p[0], p[1] - 0.18]).collect();
     c.stroke(&foot, 1.3);
+    // two tabular bergs aground in the bay: flat tops, sheer sides, their shadowed faces hatched
+    for &(b, w, h) in crate::sea::BERGS.iter() {
+        let (x, y) = (b[0], b[1]);
+        let top = [
+            [x - w * 0.5, y + h * 0.3],
+            [x - w * 0.36, y + h * 0.5],
+            [x + w * 0.3, y + h * 0.5],
+            [x + w * 0.5, y + h * 0.28],
+        ];
+        let face = [
+            top[0],
+            top[3],
+            [x + w * 0.52, y - h * 0.5],
+            [x - w * 0.48, y - h * 0.5],
+        ];
+        c.press = 0.95;
+        c.outline(&[top[0], top[1], top[2], top[3], face[2], face[3]], 2.4);
+        c.line(top[0], top[3], 1.6);
+        c.press = 0.5;
+        c.hatch(&face, 1.45, 0.1, 1.2);
+        c.press = 0.4;
+        c.line(
+            [x - w * 0.6, y - h * 0.55],
+            [x + w * 0.62, y - h * 0.55],
+            1.4,
+        );
+    }
     // the water: short level strokes, longer and further apart nearer you
     c.press = 0.32;
     let n = ((x1 - x0) * 14.0) as usize;

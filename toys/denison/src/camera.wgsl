@@ -6,8 +6,8 @@
 //   the camera: hand-cranked a frame at a time, so each exposure (p0.w) is a little lighter or darker than
 //     the last (p1.y), and the film sits a little differently in the gate (the weave)
 //   the stock: orthochromatic negative printed to positive: contrasty, the blacks never quite black
-//   the print: grain new in every frame; dirt on the negative prints white, on the print black; a scratch
-//     down the print that stays for a while; the projector's fall-off at the corners
+//   the print: grain new in every frame; dirt on the negative prints white, on the print black; the
+//     projector's fall-off at the corners
 // p0.xy: unused; p0.z: unused; p1.z: pixels a point; p1.w: 1 for Reduce Motion (no weave, flicker or dirt).
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
@@ -54,13 +54,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let white = select(0.15, 0.92, hash2(vec2<f32>(e, f32(i) * 3.3)) > 0.5);
     lum = mix(lum, white, on * clamp(1.5 - d, 0.0, 1.0));
   }
-  // a scratch down the print: there for a run of frames, wandering a little across
-  let sk = floor(e / 40.0);
-  let sc_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 9.1)) > 0.8) * (1.0 - still);
-  let sx = (0.1 + 0.8 * hash2(vec2<f32>(sk, 2.2))) * size.x + sin(uv.y * 3.0 + sk) * 3.0 * ppp + (e - sk * 40.0) * 0.15 * ppp;
-  let scr = clamp(1.0 - abs(px.x - sx) / (0.6 * ppp), 0.0, 1.0) * (0.6 + 0.4 * hash2(vec2<f32>(floor(px.y / (40.0 * ppp)), e)));
-  lum = mix(lum, 0.75, scr * sc_on * 0.3);
-
   // the projector
   let vig = length((uv - 0.5) * vec2<f32>(1.0, 0.7)) * 1.3;
   lum = lum * (1.0 - 0.35 * vig * vig * vig);

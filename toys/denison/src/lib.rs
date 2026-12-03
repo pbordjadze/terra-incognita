@@ -103,11 +103,14 @@ impl Denison {
         {
             let wind = &self.wind;
             let u = |p: [f64; 2]| drift::wind_at(wind, p);
+            let mut c = Chalk::new(&mut self.painter, board, self.exposure as u64);
+            self.sea.draw_bay(&mut c, u);
+        }
+        {
             let mut cards = cards::Cards {
                 painter: &mut self.painter,
                 board,
             };
-            self.sea.draw_bay(&mut cards, u);
             self.sea.draw_cups(&mut cards);
             // the farther man first, under the nearer
             for m in &self.men.m {
@@ -310,7 +313,7 @@ impl Toy for Denison {
         Some(info::Rules::lines(&[
             "Air chilled on the ice sheet is heavier than the air around it. Where does it go?",
             "Downhill to the sea, at about 19 metres a second through Mawson's year at Cape Denison.",
-            "Hold to dam it. Let go and it pours down.",
+            "Hold to dam it. Let go and it pours down. The rules are above.",
         ]))
     }
 

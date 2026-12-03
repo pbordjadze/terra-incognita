@@ -1,8 +1,8 @@
-//! The bay's cut-outs: the chop's crests, strips of card slid down the wind between exposures and drawn
-//! longer and higher as it blows harder; two tabular bergs aground in the bay; and the anemometer's cups
-//! on their mast, turned as fast as the wind turns real cups (which, filmed a frame at a time, they outrun).
+//! The bay: the chop's crests chalked in again each exposure, longer and harder as it blows (the two tabular
+//! bergs aground in it are on the board, `scene.rs`); and the anemometer's cups, cut from card, on their mast, turned as fast as the wind turns real cups (which, filmed a frame at a time, they outrun).
 
 use crate::cards::{Cards, Piece};
+use crate::chalk::Chalk;
 use crate::scene::{self, FALL};
 use crate::wind::Rng;
 use std::f64::consts::TAU;
@@ -46,7 +46,7 @@ impl Default for Sea {
 }
 
 /// The bergs: centre, width, height.
-const BERGS: [([f64; 2], f64, f64); 2] = [([3.0, -7.4], 2.3, 1.25), ([-3.4, -8.3], 1.5, 0.8)];
+pub const BERGS: [([f64; 2], f64, f64); 2] = [([3.0, -7.4], 2.3, 1.25), ([-3.4, -8.3], 1.5, 0.8)];
 
 impl Sea {
     /// Somewhere on the bay for a crest (anywhere, or near the shore where the wind brings new ones in).
@@ -87,46 +87,22 @@ impl Sea {
         self.cups = (self.cups + self.spin * dt).rem_euclid(TAU);
     }
 
-    pub fn draw_bay(&self, cards: &mut Cards, u: impl Fn([f64; 2]) -> f64) {
-        for (k, &(c, w, h)) in BERGS.iter().enumerate() {
-            let bob = 0.025 * (self.clock * (0.7 + 0.2 * k as f64) + k as f64).sin();
-            let cy = c[1] + bob;
-            let x = c[0];
-            cards.slab(
-                &[
-                    (cy + h * 0.5, x - w * 0.3, x + w * 0.12),
-                    (cy + h * 0.44, x - w * 0.42, x + w * 0.3),
-                    (cy + h * 0.38, x - w * 0.46, x + w * 0.44),
-                    (cy + h * 0.1, x - w * 0.5, x + w * 0.49),
-                    (cy - h * 0.3, x - w * 0.47, x + w * 0.52),
-                    (cy - h * 0.5, x - w * 0.44, x + w * 0.5),
-                ],
-                1.0,
-            );
-            // the berg's layers, pencilled on the card
-            let lines: Vec<Piece> = (1..3)
-                .map(|i| {
-                    let y = cy + h * 0.5 - h * (0.3 + 0.2 * i as f64);
-                    Piece::new([x - w * 0.42, y], [x + w * 0.4, y - 0.02], 0.007).dark(0.62)
-                })
-                .collect();
-            cards.figure(&lines, &[], 0.8);
-        }
+    /// The chop, chalked in again for each exposure (the hand's chalk boils from one to the next): short
+    /// crests, longer and harder pressed the harder the wind.
+    pub fn draw_bay(&self, chalk: &mut Chalk, u: impl Fn([f64; 2]) -> f64) {
         for c in &self.crests {
-            let w = u(c.p);
-            let len = 0.22 + 0.028 * w.min(40.0);
-            let r = 0.022 + 0.0016 * w.min(40.0);
-            let lift = 0.04 + 0.006 * w.min(40.0);
+            let w = u(c.p).min(40.0);
+            let len = 0.18 + 0.022 * w;
+            let lift = 0.02 + 0.004 * w;
             let bob = 0.5 + 0.5 * (self.clock * 2.3 + c.seed * 30.0).sin();
             let d = CREST_LINE;
             let at = |t: f64, up: f64| [c.p[0] + d[0] * len * t, c.p[1] + d[1] * len * t + up];
             let peak = lift * (0.6 + 0.4 * bob);
-            let pieces = [
-                Piece::new(at(-0.5, 0.0), at(-0.1, peak), r),
-                Piece::new(at(-0.1, peak), at(0.25, peak * 0.7), r),
-                Piece::new(at(0.25, peak * 0.7), at(0.5, 0.0), r * 0.8),
-            ];
-            cards.figure(&pieces, &[], 1.0);
+            chalk.press = 0.45 + 0.012 * w;
+            chalk.stroke(
+                &[at(-0.5, 0.0), at(-0.1, peak), at(0.5, -0.01)],
+                1.3 + 0.04 * w,
+            );
         }
     }
 

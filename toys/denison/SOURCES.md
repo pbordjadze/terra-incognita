@@ -75,11 +75,14 @@ frame. Not quoted here, since not read.
 
 As built: the setting is chalk on a black board, drawn once by a hand that wanders and skips (`chalk.rs`,
 `scene.rs`) and left in place, as a chalk background under a rostrum camera is; the camera's shader lays the
-board's grain under the chalk (`camera.wgsl`). The men, the anemometer's cups, the bergs and the chop are white
-card cut-outs (`cards.rs`): crisp edges with a grey cut rim, a small shadow on the board, pins at the joints,
-moved between exposures. The drift and spume are cotton wool (`drift.rs`), teased out along the wind. The film
+board's grain under the chalk (`camera.wgsl`). The bergs are chalked on the board; the bay's chop is chalked in
+afresh for each exposure, so it boils as a live-drawn line does. The men and the anemometer's cups are grey card
+cut-outs (`cards.rs`): torn edges with a grey cut rim, a small shadow on the board, split pins at the joints,
+moved between exposures; the men are dressed as the expedition's sledgers (hooded windproofs, mitts, an ice
+axe). The drift and spume are cotton wool (`drift.rs`), a small knot with its fibres dragged out along the wind.
+The film
 is shot at 16 exposures a second, every one moved (8 with Reduce Motion), on 35 mm black and white: hand-cranked
-exposure flicker, gate weave, grain, white and black dirt, an occasional scratch, the projector's fall-off.
+exposure flicker, gate weave, grain, white and black dirt, the projector's fall-off.
 **Invented:** Julius's topicals were caricature and wartime satire; no source says he drew Antarctica or the
 expedition. The 3/4 view, the composition and every
 drawing are ours. That he shot at 16 frames a second is an assumption (silent speed), as is the film's look.
@@ -92,7 +95,9 @@ stretched canvas sheet covering ridged slatted wooden sounding wheel, turned by 
 slats to create sound against the canvas covering." **Drawn from that:** `sound.rs` turns a twelve-slat drum at a
 rate that follows the wind on the mast (an effects man's arm, a third of a second behind): each slat's drag a
 short burst of noise through two canvas resonances that rise as it turns faster, so it rasps slat by slat in a
-light wind and roars in a gale. **Invented, in the period's manner:** a pianist in the pit (a low tremolo on A
+light wind and roars in a gale; the arm turning it is never quite even, and puts gusts in. Over it, a moan:
+a narrow band of the wind's noise whose pitch climbs with its speed, for the wind round the hut's eaves and
+stays (invented; no source here describes it). **Invented, in the period's manner:** a pianist in the pit (a low tremolo on A
 while a finger holds the cold back, a run down to the low D when it pours, a hushed chord in a calm, a hard chord
 when the wind returns), a wood block when a man falls and a slide whistle when one is blown back, as effects men
 used; no source here says what accompanied Julius's cartoons in any hall. Everything plays in one small room (a

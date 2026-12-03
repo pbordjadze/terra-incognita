@@ -50,6 +50,8 @@ pub struct Man {
     clock: f64,
     /// his stride's phase
     step: f64,
+    /// the wind he has been leaning on, the last second or so (m/s)
+    felt: f64,
     /// how near (1) or far he stands (smaller, a little up the board)
     pub size: f64,
     pub lift: f64,
@@ -64,6 +66,7 @@ impl Man {
             mode: Mode::Walk,
             clock: 0.0,
             step,
+            felt: 22.0,
             size,
             lift,
         }
@@ -81,6 +84,7 @@ impl Man {
     pub fn run(&mut self, u: f64, dt: f64, out: &mut Vec<Event>) {
         let eq = lean_for(u).min(0.95);
         self.clock += dt;
+        self.felt += (u - self.felt) * (dt / 1.2).min(1.0);
         match self.mode {
             Mode::Walk => self.walk(u, eq, dt, out),
             Mode::Fall(from) => {
@@ -122,7 +126,9 @@ impl Man {
     }
 
     fn walk(&mut self, u: f64, eq: f64, dt: f64, out: &mut Vec<Event>) {
-        if self.lean - eq > OVER {
+        // leaning on a wind that drops away under him, he pitches forward onto his face
+        let gone = self.felt > 12.0 && u < 0.4 * self.felt;
+        if gone || self.lean - eq > OVER {
             self.set(Mode::Fall(self.lean));
             return;
         }
@@ -160,7 +166,13 @@ impl Man {
         // built facing right with the feet at the origin, then turned to face his way and leaned
         let face = if self.dir > 0.0 { -1.0 } else { 1.0 };
         let feet = self.feet();
-        let (c, s) = (self.lean.cos(), self.lean.sin());
+        // drawn a little past his true lean, as a cartoonist pushes a pose
+        let shown = if matches!(self.mode, Mode::Walk | Mode::Blown) {
+            (self.lean * 1.3).min(1.1)
+        } else {
+            self.lean
+        };
+        let (c, s) = (shown.cos(), shown.sin());
         let at = |p: [f64; 2]| {
             let (x, y) = (p[0] * face * h, p[1] * h);
             [feet[0] + x * c - y * s, feet[1] + x * s + y * c]
@@ -180,43 +192,50 @@ impl Man {
             -a1,
             0.35 * (ph + 1.3 + std::f64::consts::PI).sin().max(0.0) * swing / 0.4,
         );
-        let sh = [0.03, 0.81];
+        let sh = [0.03, 0.8];
         // the far arm holds the ice axe planted ahead; the near one is up at his face against the drift
         let fe = [0.17 + 0.1 * flail * ph.cos(), 0.62 + 0.2 * flail];
         let fh = [0.32, 0.5 + 0.3 * flail];
         let axe = [0.44, 0.02 + 0.35 * flail];
         let ne = [0.18, 0.66 - 0.15 * flail];
-        let nh = [0.2 + 0.2 * flail, 0.86 + 0.15 * flail];
+        let nh = [0.21 + 0.2 * flail, 0.84 + 0.15 * flail];
         let r = |x: f64| x * h;
+        let p =
+            |a: [f64; 2], b: [f64; 2], w: f64, tone: f64| Piece::new(at(a), at(b), r(w)).dark(tone);
+        // grey card: trousers and sleeves darker than the windproof smock, mitts and boots darkest
         let pieces = [
-            Piece::new(at(hip), at(k2), r(0.06)).dark(0.62),
-            Piece::new(at(k2), at(f2), r(0.05)).dark(0.62),
-            Piece::new(at([f2[0] + 0.06, f2[1]]), at(f2), r(0.04)).dark(0.7),
-            Piece::new(at(fh), at(axe), r(0.014)).dark(0.55),
-            Piece::new(
-                at([fh[0] - 0.03, fh[1] + 0.03]),
-                at([fh[0] + 0.1, fh[1] + 0.05]),
-                r(0.016),
-            )
-            .dark(0.55),
-            Piece::new(at(sh), at(fe), r(0.048)).dark(0.62),
-            Piece::new(at(fe), at(fh), r(0.042)).dark(0.62),
-            Piece::new(at(fh), at(fh), r(0.05)).dark(0.35),
-            Piece::new(at(hip), at(sh), r(0.13)),
-            Piece::new(at([0.0, 0.5]), at([0.04, 0.5]), r(0.135)),
-            Piece::new(at([0.03, 0.94]), at([0.03, 0.94]), r(0.105)),
-            // the windproof helmet's funnel, out in front of the face, its mouth dark
-            Piece::new(at([0.03, 0.94]), at([0.16, 0.955]), r(0.068)).dark(0.92),
-            Piece::new(at([0.2, 0.958]), at([0.2, 0.958]), r(0.045)).dark(0.18),
-            Piece::new(at(hip), at(k1), r(0.062)),
-            Piece::new(at(k1), at(f1), r(0.052)),
-            Piece::new(at([f1[0] + 0.07, f1[1]]), at(f1), r(0.045)).dark(0.75),
-            Piece::new(at([-0.1, 0.52]), at([0.12, 0.53]), r(0.022)).dark(0.4),
-            Piece::new(at(sh), at(ne), r(0.05)).dark(0.95),
-            Piece::new(at(ne), at(nh), r(0.045)).dark(0.95),
-            Piece::new(at(nh), at(nh), r(0.052)).dark(0.35),
+            p(hip, k2, 0.058, 0.5),
+            p(k2, f2, 0.05, 0.5),
+            p([f2[0] + 0.07, f2[1]], f2, 0.045, 0.28),
+            p(fh, axe, 0.014, 0.35),
+            p(
+                [fh[0] - 0.03, fh[1] + 0.03],
+                [fh[0] + 0.11, fh[1] + 0.06],
+                0.017,
+                0.35,
+            ),
+            p(sh, fe, 0.046, 0.55),
+            p(fe, fh, 0.04, 0.55),
+            p(fh, fh, 0.058, 0.24),
+            // the smock, flaring to the knee
+            p([0.0, 0.6], [-0.13, 0.33], 0.07, 0.8),
+            p([0.0, 0.6], [0.14, 0.33], 0.07, 0.8),
+            p([-0.13, 0.32], [0.14, 0.32], 0.06, 0.8),
+            p([0.0, 0.5], sh, 0.12, 0.82),
+            // the hood: drawn tight round the face to a point behind, the face a dark hole
+            p([0.0, 0.93], [-0.07, 1.04], 0.06, 0.78),
+            p([0.03, 0.93], [0.03, 0.93], 0.1, 0.8),
+            p([0.08, 0.925], [0.085, 0.92], 0.048, 0.12),
+            p(hip, k1, 0.06, 0.62),
+            p(k1, f1, 0.052, 0.62),
+            p([f1[0] + 0.08, f1[1]], f1, 0.048, 0.3),
+            // the harness's belt
+            p([-0.11, 0.56], [0.12, 0.57], 0.02, 0.3),
+            p(sh, ne, 0.05, 0.68),
+            p(ne, nh, 0.044, 0.68),
+            p(nh, nh, 0.06, 0.24),
         ];
-        let pins = [at(hip), at(k1), at(sh)];
+        let pins = [at(hip), at(k1), at(k2), at(sh), at(ne), at(fe)];
         cards.figure(&pieces, &pins, 1.0);
     }
 }

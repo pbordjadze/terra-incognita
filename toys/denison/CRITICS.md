@@ -46,3 +46,22 @@ Round 2's weakest thing was polish, and so is round 3's (the drift's look). Call
 loop's rule (two rounds running of only polish). Left open for Paul and a fresh critic: whether the white card
 men read as the expedition's men or as spacemen; whether the cotton reads as blowing snow at phone scale; the
 wind machine and pit piano by ear.
+
+## Round 4: a fresh critic (run by the thread)
+
+- **First:** the chalk blackboard reads well and period-right; the wind is visible in the first second.
+- **Weakest:** the men read as Apollo spacemen (round white helmets, a visor blob, stubby limbs, flat vector
+  shapes). The cotton reads as bokeh or smoke, not fibres. When the wind stops dead the men just stand and walk:
+  the fall onto their faces is the punchline and it doesn't happen.
+- **Also:** the white sea marks read as UI glyphs and the floes as buttons; a faint vertical seam runs down some
+  frames; the wind sounds a flat hiss (the cut at the stop is great); the pitch still is the same as a still.
+- **Ship:** no.
+
+**Maker:** the men are 1912 sledgers in grey card: hooded windproof smocks flaring to the knee, a dark face
+opening, dark mitts and boots, a harness belt, an ice axe; torn card edges, split pins at every joint, the
+pose leaned further. A man now pitches onto his face whenever the wind he is leaning on drops below 40% of
+what he felt over the last second (it did, in the films, only when the drop was sharper than his catch). The
+cotton is a hard-edged knot with its fibres dragged out along the wind, no soft discs. The chop is chalked in
+afresh each exposure, thin; the bergs are chalked on the board, slumped and split. The print's scratch (the
+seam) is gone. The wind machine's arm puts gusts in, and a moan climbs and falls with the wind's speed. The
+rules end "The rules are above."

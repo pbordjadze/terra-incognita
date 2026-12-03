@@ -162,6 +162,12 @@ struct Drum {
     scrape: f32,
     canvas: [Biquad; 2],
     retune_in: u32,
+    /// the effects man's arm: never quite even, a gust in it now and then (a slow wander, −1..1)
+    gust: f32,
+    gust_to: f32,
+    gust_in: f32,
+    /// the moan: the wind round the hut's eaves and stays, a narrow band that climbs with it
+    moan: [Biquad; 2],
 }
 
 /// The hall: a few echoes off its walls, made once.
@@ -346,17 +352,29 @@ impl Hall {
         }
     }
 
-    /// The wind machine: turned toward the wind on the screen by a man's arm (it takes him a moment).
+    /// The wind machine: turned toward the wind on the screen by a man's arm (it takes him a moment, and
+    /// he puts gusts into it), and the moan of the wind round the hut that rises and falls with it.
     fn drum(&mut self, wind: f32, dt: f32) -> f32 {
         let rate = self.rate;
-        let target = (wind / 45.0).clamp(0.0, 1.3) * 3.2;
+        let pick = self.noise();
         let d = &mut self.drum;
-        d.turn += (target - d.turn) * (dt / 0.35).min(1.0);
+        d.gust_in -= dt;
+        if d.gust_in <= 0.0 {
+            d.gust_in = 0.6 + 0.9 * (0.5 + 0.5 * pick);
+            d.gust_to = pick;
+        }
+        d.gust += (d.gust_to - d.gust) * (dt / 0.5).min(1.0);
+        let blowing = (wind / 12.0).clamp(0.0, 1.0);
+        let target = (wind / 45.0).clamp(0.0, 1.3) * 3.2 * (1.0 + 0.35 * d.gust * blowing);
+        d.turn += (target - d.turn) * (dt / 0.3).min(1.0);
         if d.retune_in == 0 {
             d.retune_in = 64;
             let f = 260.0 + 1250.0 * d.turn / 3.2;
             d.canvas[0].retune(f, 1.3, rate);
             d.canvas[1].retune(f * 2.4, 2.8, rate);
+            let m = 120.0 + 7.5 * wind * (1.0 + 0.18 * d.gust);
+            d.moan[0].retune(m, 16.0, rate);
+            d.moan[1].retune(m * 1.5, 22.0, rate);
         }
         d.retune_in -= 1;
         // twelve slats: each one drags across the canvas in turn
@@ -367,11 +385,14 @@ impl Hall {
         }
         d.scrape *= (-dt / 0.014).exp();
         let level = (d.turn / 3.2).powf(1.2);
-        let rub = 0.3 + 0.7 * d.scrape;
+        let rub = 0.2 + 0.8 * d.scrape;
         let n = self.noise();
+        let n2 = self.noise();
         let d = &mut self.drum;
         let x = n * rub * level;
-        d.canvas[0].run(x) * 1.6 + d.canvas[1].run(x) * 0.7
+        let howl = ((wind - 8.0) / 30.0).clamp(0.0, 1.0) * (0.6 + 0.4 * d.gust);
+        let moan = (d.moan[0].run(n2) * 1.0 + d.moan[1].run(n2) * 0.5) * howl * 3.0;
+        d.canvas[0].run(x) * 1.6 + d.canvas[1].run(x) * 0.7 + moan
     }
 
     fn effects(&mut self, dt: f32) -> f32 {

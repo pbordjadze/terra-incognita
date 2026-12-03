@@ -263,8 +263,8 @@ fn hash(seed: u64) -> f64 {
     r.unit()
 }
 
-/// A tuft of cotton on the board: soft clumps strung out along its way, teased into a streak when the wind
-/// is fast, and a few fibres pulled out behind it.
+/// A tuft of cotton wool on the board, teased out along the wind: a small knot of it, and its fibres
+/// dragged out behind in wisps, each a hard-edged thread with a bend or two, the longer the faster it goes.
 fn tuft(painter: &mut Painter, board: &Board, t: &Tuft) {
     let c = board.px(t.p);
     let grow = (t.age / 0.25).min(1.0);
@@ -281,42 +281,45 @@ fn tuft(painter: &mut Painter, board: &Board, t: &Tuft) {
     let (nx, ny) = (-dy, dx);
     let mut rng = Rng::new(t.seed);
     let e = t.long;
-    let ppp = board.ppp as f32;
-    // the clumps: a loose, soft mass, drawn out along the way it goes, thinning toward the tail
+    let ppp = board.ppp;
+    let white = |al: f64| pm([1.0, 1.0, 1.0, (al as f32) * a]);
+    // the knot: a few small hard lumps
+    for _ in 0..3 {
+        let p = [
+            c[0] + (dx * rng.signed() * 0.3 + nx * rng.signed() * 0.25) * r,
+            c[1] + (dy * rng.signed() * 0.3 + ny * rng.signed() * 0.25) * r,
+        ];
+        let rr = r * (0.16 + 0.14 * rng.unit());
+        painter.disc(
+            [p[0] as f32, p[1] as f32],
+            rr as f32,
+            0.8,
+            white(0.55 + 0.3 * rng.unit()),
+        );
+    }
+    // the wisps: threads pulled back along the wind, fanning a little
     let n = 7;
     for k in 0..n {
-        let f = k as f64 / (n - 1) as f64;
-        let al = (0.45 - f) * 1.1 * e + rng.signed() * 0.3;
-        let ac = rng.signed() * 0.32 * (1.0 - 0.5 * f);
-        let p = [
-            (c[0] + (dx * al + nx * ac) * r) as f32,
-            (c[1] + (dy * al + ny * ac) * r) as f32,
-        ];
-        let rr = (r * (0.55 - 0.25 * f) * (0.7 + 0.6 * rng.unit())) as f32;
-        let alpha = (0.62 - 0.3 * f) as f32 * (0.75 + 0.4 * rng.unit() as f32) * a;
-        painter.disc(p, rr * 0.75, rr * 0.8, pm([1.0, 1.0, 1.0, alpha]));
-    }
-    // the fibres: pulled out behind, each in two little bends
-    for _ in 0..4 {
-        let start = rng.signed() * 0.35 * r;
-        let len = r * e * (0.6 + 0.7 * rng.unit());
-        let bend = rng.signed() * 0.25;
-        let mut p = [
-            c[0] + nx * start - dx * r * 0.3 * e,
-            c[1] + ny * start - dy * r * 0.3 * e,
-        ];
-        for j in 0..2 {
-            let side = if j == 0 { bend } else { -bend * 0.7 };
+        let across = (k as f64 / (n - 1) as f64 - 0.5) * 0.7 * r + rng.signed() * 0.1 * r;
+        let len = r * (0.7 + 1.1 * e) * (0.5 + 0.7 * rng.unit());
+        let wide = (0.35 + 0.6 * rng.unit()) * ppp;
+        let fan = rng.signed() * 0.12;
+        let mut p = [c[0] + nx * across * 0.5, c[1] + ny * across * 0.5];
+        let segs = 3;
+        for j in 0..segs {
+            let bend = fan + rng.signed() * 0.18;
+            let step = len / segs as f64;
             let q = [
-                p[0] - (dx - nx * side) * len * 0.5,
-                p[1] - (dy - ny * side) * len * 0.5,
+                p[0] - (dx - nx * bend) * step + nx * across * 0.15,
+                p[1] - (dy - ny * bend) * step + ny * across * 0.15,
             ];
+            let al = (0.75 - 0.2 * j as f64) * (0.6 + 0.4 * rng.unit());
             painter.line(
                 [p[0] as f32, p[1] as f32],
                 [q[0] as f32, q[1] as f32],
-                0.25 * ppp,
-                0.7,
-                pm([1.0, 1.0, 1.0, 0.38 * a]),
+                (wide * (1.0 - 0.25 * j as f64)) as f32,
+                0.75,
+                white(al),
             );
             p = q;
         }

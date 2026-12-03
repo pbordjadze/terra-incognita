@@ -58,40 +58,45 @@ impl<'a> Cards<'a> {
             self.seg(o(p.a), o(p.b), p.r, 2.5 * ppp, pm([0.0, 0.0, 0.0, 0.5 * a]));
         }
         let rim = 0.8 * ppp / self.board.s;
-        for p in pieces {
+        // each piece's torn edge: little nubs of card where the scissors wandered, the same every exposure
+        for (k, p) in pieces.iter().enumerate() {
             self.seg(p.a, p.b, p.r + rim, 0.8, pm([EDGE, EDGE, EDGE, a]));
-        }
-        for p in pieces {
-            let f = FACE * p.tone as f32;
-            self.seg(p.a, p.b, p.r, 0.8, pm([f, f, f * 1.01, a]));
-        }
-        let pin = 1.0 * ppp / self.board.s;
-        for &q in pins {
-            self.seg(q, q, pin, 0.8, pm([0.25, 0.25, 0.25, a]));
-            self.seg(q, q, pin * 0.45, 0.6, pm([0.7, 0.7, 0.7, a]));
-        }
-    }
-
-    /// A flat piece of card cut to a polygon given as rows: for each height `y` (world, top first) the
-    /// card's left and right edge; filled by narrow strips so its outline stays crisp.
-    pub fn slab(&mut self, rows: &[(f64, f64, f64)], alpha: f64) {
-        if rows.len() < 2 {
-            return;
-        }
-        let px = self.board.ppp / self.board.s;
-        let strip = 2.0 * px;
-        let mut pieces = Vec::new();
-        for w in rows.windows(2) {
-            let (y0, l0, r0) = w[0];
-            let (y1, l1, r1) = w[1];
-            let n = (((y0 - y1).abs() / strip).ceil() as usize).max(1);
-            for k in 0..n {
-                let t = k as f64 / n as f64;
-                let y = y0 + (y1 - y0) * t;
-                let (l, r) = (l0 + (l1 - l0) * t, r0 + (r1 - r0) * t);
-                pieces.push(Piece::new([l + strip, y], [r - strip, y], strip * 1.1));
+            for (c, n) in nubs(p, k) {
+                self.seg(c, c, n + rim, 0.8, pm([EDGE, EDGE, EDGE, a]));
             }
         }
-        self.figure(&pieces, &[], alpha);
+        for (k, p) in pieces.iter().enumerate() {
+            let f = FACE * p.tone as f32;
+            self.seg(p.a, p.b, p.r, 0.8, pm([f, f, f * 1.01, a]));
+            for (c, n) in nubs(p, k) {
+                self.seg(c, c, n, 0.8, pm([f, f, f * 1.01, a]));
+            }
+        }
+        // the split pins at the joints: a dark ring round a bright head
+        let pin = 1.7 * ppp / self.board.s;
+        for &q in pins {
+            self.seg(q, q, pin, 0.8, pm([0.12, 0.12, 0.12, a]));
+            self.seg(q, q, pin * 0.55, 0.6, pm([0.95, 0.93, 0.85, a]));
+        }
     }
+}
+
+/// Where a piece's torn edge bulges: a few small discs on its rim, placed by the piece's own number.
+fn nubs(p: &Piece, k: usize) -> [([f64; 2], f64); 3] {
+    let d = [p.b[0] - p.a[0], p.b[1] - p.a[1]];
+    let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-9);
+    let n = [-d[1] / len, d[0] / len];
+    let mut out = [([0.0; 2], 0.0); 3];
+    for (j, o) in out.iter_mut().enumerate() {
+        let h = ((k * 7 + j * 13) as f64 * 12.9898).sin() * 43_758.545;
+        let h = h - h.floor();
+        let t = (j as f64 + 0.3 + 0.4 * h) / 3.0;
+        let side = if (k + j) % 2 == 0 { 1.0 } else { -1.0 };
+        let c = [
+            p.a[0] + d[0] * t + n[0] * side * p.r * 0.85,
+            p.a[1] + d[1] * t + n[1] * side * p.r * 0.85,
+        ];
+        *o = (c, p.r * (0.18 + 0.14 * h));
+    }
+    out
 }
