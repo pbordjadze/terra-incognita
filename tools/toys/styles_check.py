@@ -20,7 +20,13 @@ STYLE = re.compile(r'\bStyle\s*\{\s*name:\s*"((?:[^"\\]|\\.)*)"')
 def doors() -> list[tuple[str, str]]:
     """Each toy a door opens: its crate's name and the door's name."""
     places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
-    return re.findall(r'name:\s*"((?:[^"\\]|\\.)*)",.*?rooms::open::<(\w+)::\w+>', places, re.DOTALL)
+    out = []
+    for block in re.split(r'\bDoor\s*\{', places)[1:]:
+        name = re.search(r'\bname:\s*"((?:[^"\\]|\\.)*)"', block)
+        crate = re.search(r'rooms::open::<(\w+)::\w+>', block)
+        if name and crate:
+            out.append((name.group(1), crate.group(1)))
+    return out
 
 
 def voiced_rows() -> dict[str, str]:
