@@ -1,6 +1,6 @@
 // The ULA: each pixel of the glass read out of the display file as the Ferranti chip read it, by the
 // interleaved address, the cell's attribute byte, FLASH swapping ink and paper every 16 frames; and
-// outside the 256x192 picture, the border, one colour a raster line, as the program last wrote it to
+// outside the 256x512 picture, the border, one colour a raster line, as the program last wrote it to
 // port 254 when the beam passed.
 
 struct U { size: vec2<f32>, origin: vec2<f32>, scale: f32, flash: f32, lines: f32, pad: f32 };
@@ -27,12 +27,12 @@ fn byte_at(addr: u32) -> u32 {
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
   let p = floor(i.pos.xy);
   let q = floor((p - u.origin) / u.scale);
-  if (q.x >= 0.0 && q.y >= 0.0 && q.x < 256.0 && q.y < 192.0) {
+  if (q.x >= 0.0 && q.y >= 0.0 && q.x < 256.0 && q.y < 512.0) {
     let x = u32(q.x);
     let y = u32(q.y);
-    let addr = ((y & 0xC0u) << 5u) | ((y & 7u) << 8u) | ((y & 0x38u) << 2u) | (x >> 3u);
+    let addr = ((y >> 6u) << 11u) | ((y & 7u) << 8u) | ((y & 0x38u) << 2u) | (x >> 3u);
     let bit = (byte_at(addr) >> (7u - (x & 7u))) & 1u;
-    let a = byte_at(6144u + (y >> 3u) * 32u + (x >> 3u));
+    let a = byte_at(16384u + (y >> 3u) * 32u + (x >> 3u));
     var on = bit;
     if ((a & 0x80u) != 0u && u.flash > 0.5) { on = 1u - bit; }
     var c = (a >> 3u) & 7u;

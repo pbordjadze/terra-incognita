@@ -5,7 +5,8 @@
 //! `vent.rs`, `colour.rs`). Springs go dry and others open. A salt caravan walks the horizon.
 //!
 //! Drawn as a ZX Spectrum program would draw it (`scene.rs` into `screen.rs`'s display file, read out
-//! by `ula.rs` as the ULA did), the field from a low angle (`view.rs`): 256×192 pixels, one ink and one
+//! by `ula.rs` as the ULA did), the field from low down (`view.rs`): 256 pixels across (and 512
+//! down, taller than the machine's 192, to fill a phone), one ink and one
 //! paper to each 8×8 cell, BRIGHT and FLASH, the border still but for the tape's stripes while it
 //! loads, the beeper (`beeper.rs`) the only sound, one bit. A tap opens a spring; a hold heats one
 //! until it boils and throws its brine up; a drag walks the guide where it goes; a shake loads the
@@ -163,7 +164,7 @@ impl Dallol {
         let lines = self.lines();
         let loading = self.tape.is_some() && !self.steady;
         let first = self.place.first_line();
-        let last = first + 192.0 * self.place.scale / self.place.scale.max(1.0);
+        let last = first + screen::H as f32 * self.place.scale / self.place.scale.max(1.0);
         let t0 = self.t - 0.02;
         for l in 0..lines {
             let lf = l as f32;
@@ -203,7 +204,7 @@ impl Toy for Dallol {
         Ok(Dallol {
             field: land::field(SEED),
             caravan: Caravan::new(),
-            guide: Guide::new(40.0, 54.0),
+            guide: Guide::new(48.0, 36.0),
             program: Program::new(),
             screen: Screen::new(),
             shown: Screen::new(),
@@ -387,9 +388,9 @@ impl Toy for Dallol {
             let m = vent::mouth(&self.field, v);
             out.push(("spring".into(), self.points(m[0], m[1])));
         }
-        out.push(("mound".into(), self.over(64.0, 40.0, 0.0)));
-        out.push(("rim left".into(), self.over(34.0, 50.0, 0.0)));
-        out.push(("rim right".into(), self.over(96.0, 50.0, 0.0)));
+        out.push(("mound".into(), self.over(58.0, 40.0, 0.0)));
+        out.push(("rim left".into(), self.over(50.0, 50.0, 0.0)));
+        out.push(("rim right".into(), self.over(78.0, 48.0, 0.0)));
         let g = self.guide.feet(&self.field);
         out.push(("guide".into(), self.points(g[0], g[1] - 8.0)));
         out.push(("sky".into(), self.points(128.0, 30.0)));

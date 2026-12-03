@@ -82,6 +82,10 @@ pub struct Field {
     out: Vec<f32>,
     moved: Vec<f32>,
     moved_age: Vec<f32>,
+    /// The land as it was laid, cell by cell (`land::ground`).
+    pub ground: Vec<crate::land::Ground>,
+    /// The seed the land was laid from (the far terraces follow it too).
+    pub seed: u32,
     pub vents: Vec<Vent>,
     pub drops: Vec<Drop>,
     pub events: Vec<Event>,
@@ -112,6 +116,8 @@ impl Field {
             out: vec![0.0; n],
             moved: vec![0.0; n],
             moved_age: vec![0.0; n],
+            ground: Vec::with_capacity(n),
+            seed,
             vents: Vec::with_capacity(8),
             drops: Vec::with_capacity(MOST_DROPS),
             events: Vec::with_capacity(64),
@@ -195,8 +201,9 @@ impl Field {
         for (k, (dx, dj)) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)].iter().enumerate() {
             let (nx, nj) = (gx as i32 + dx, j as i32 + dj);
             if nx < 0 || nj < 0 || nx >= GW as i32 || nj >= GD as i32 {
-                // the field's edge: brine runs off it onto the plain and is lost
-                let d = (s - 0.0).max(0.0) * 0.5;
+                // the field's edge: the terraces beyond it, as they were laid; what runs there is lost
+                let g = crate::land::ground(nx, nj, self.seed);
+                let d = (s - g.height - g.brine).max(0.0);
                 drops[k] = (usize::MAX, d);
                 total += d;
                 continue;

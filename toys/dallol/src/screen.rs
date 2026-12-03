@@ -1,15 +1,18 @@
-//! The Spectrum's display file, as its memory held it at 0x4000: 6144 bytes of bitmap, one bit a
-//! pixel, in the ULA's interleaved order (a third of the screen at a time, each character row's top
-//! lines first), then 768 attribute bytes, one for each 8×8 cell: FLASH, BRIGHT, PAPER, INK. A cell has
-//! one ink and one paper; whatever a program draws into it in a third colour takes one of those two.
+//! The Spectrum's display file, as its memory held it at 0x4000, but taller: the machine's screen was
+//! 256×192, three blocks of 64 lines, and this one carries on for eight blocks (256×512) so the picture
+//! fills a phone's tall glass (an invention, said in SOURCES.md). The bitmap is one bit a pixel in the
+//! ULA's interleaved order (a block of 64 lines at a time, each character row's top lines first), then
+//! the attribute bytes, one for each 8×8 cell: FLASH, BRIGHT, PAPER, INK. A cell has one ink and one
+//! paper; whatever a program draws into it in a third colour takes one of those two.
 //!
 //! The toy draws into these bytes the way a program on the machine would, and `ula.rs` reads them out to
 //! the glass as the ULA did.
 
 pub const W: usize = 256;
-pub const H: usize = 192;
-pub const BITMAP: usize = 6144;
-pub const SIZE: usize = 6912;
+pub const H: usize = 512;
+/// The bitmap's bytes, and the whole file's (the attributes after it).
+pub const BITMAP: usize = W * H / 8;
+pub const SIZE: usize = BITMAP + W * H / 64;
 
 pub struct Screen {
     pub bytes: Vec<u8>,
@@ -18,7 +21,7 @@ pub struct Screen {
 /// The bitmap byte holding pixel row `y`, byte column `cx` (0..32): the ULA's address, less 0x4000.
 #[inline]
 pub fn address(cx: usize, y: usize) -> usize {
-    ((y & 0xC0) << 5) | ((y & 0x07) << 8) | ((y & 0x38) << 2) | (cx & 31)
+    ((y >> 6) << 11) | ((y & 0x07) << 8) | ((y & 0x38) << 2) | (cx & 31)
 }
 
 /// An attribute byte.
@@ -145,6 +148,7 @@ mod tests {
         assert_eq!(address(0, 8), 32);
         assert_eq!(address(0, 64), 2048);
         assert_eq!(address(31, 191), 6143);
+        assert_eq!(address(31, H - 1), BITMAP - 1);
     }
 
     #[test]

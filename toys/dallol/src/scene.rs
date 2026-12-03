@@ -1,35 +1,29 @@
 //! The program's frame: what it writes into the display file each time round its loop (25 times a
 //! second, every other television frame, as many games did). First every pixel's wanted colour: the
-//! dawn sky in dithered bands with the sun on the horizon, then the field from a low angle, each screen
-//! column read near to far (`view::ray`), the tops of salt and pools bright, the faces turned from the
-//! sky (terraces' risers, chimneys' flanks) not, and the pale plain beyond. Then cell by cell, each
+//! dawn sky in dithered bands with the sun on the horizon, then the field from low down, each screen
+//! column read near to far (`view::ray`): each pool one solid colour (its brine's mean age), the salt of
+//! rims and chimneys white on top and yellow on the faces turned toward you, and the pale plain beyond. Then cell by cell, each
 //! given the two colours most of its pixels want (`Screen::paint_cell`); then the moving figures drawn
 //! over in ink, which turns each cell they touch to their colour: the clash, kept.
 
-use crate::brine::{at, Field, PLAIN as UNTOUCHED, RUST};
+use crate::brine::{at, Field, RUST};
 use crate::colour::{self, Kind, B, BLACK, BLUE, MAGENTA, PLAIN, RED, WHITE, YELLOW};
 use crate::guide::Guide;
+use crate::land::{self, POOLS};
 use crate::screen::{Screen, H, W};
 use crate::sprites::{Caravan, Sprite, GUIDE};
-use crate::view;
+use crate::view::{self, GW};
 
 /// The horizon (the Spectrum's pixel row) and the sun on it.
 pub const HORIZON: usize = view::HORIZON as usize;
-pub const SUN: [f32; 2] = [206.0, 48.0];
-const SUN_R: f32 = 11.0;
+pub const SUN: [f32; 2] = [200.0, view::HORIZON];
+const SUN_R: f32 = 14.0;
 /// Brine shallower than this shows the salt under it.
 const WET: f32 = 0.05;
 
-/// The dawn: from black overhead through blue, magenta and red to yellow at the horizon, a pair of
-/// colours a character row and how far into the second it has come at its top and bottom.
-const SKY: [(u8, u8, f32, f32); 6] = [
-    (BLACK, BLUE, 0.1, 0.7),
-    (BLUE, MAGENTA, 0.1, 0.6),
-    (MAGENTA, RED, 0.1, 0.6),
-    (RED | B, YELLOW | B, 0.1, 0.5),
-    (RED | B, YELLOW | B, 0.6, 1.0),
-    (YELLOW | B, YELLOW | B, 0.0, 0.0),
-];
+/// The dawn, from black overhead through blue, magenta and red to yellow at the horizon: each band
+/// dithered into the next.
+const SKY: [u8; 5] = [BLACK, BLUE, MAGENTA, RED | B, YELLOW | B];
 
 /// A 4×4 ordered dither's threshold (0..1) at (x, y).
 fn bayer(x: usize, y: usize) -> f32 {
@@ -38,22 +32,34 @@ fn bayer(x: usize, y: usize) -> f32 {
 }
 
 fn sky(x: usize, y: usize) -> u8 {
-    let (a, b, t0, t1) = SKY[(y / 8).min(5)];
-    let k = (y % 8) as f32 / 7.0;
-    let t = t0 + (t1 - t0) * k;
     let dx = x as f32 - SUN[0];
     let dy = y as f32 + 0.5 - SUN[1];
     if dx * dx + dy * dy < SUN_R * SUN_R {
         return WHITE | B;
     }
-    if bayer(x, y) < t {
-        b
+    // the night's share of the sky first, then the bands closing up toward the horizon
+    let p = (y as f32 / HORIZON as f32).powf(1.6) * 4.6;
+    let k = (p as usize).min(SKY.len() - 1);
+    if k + 1 >= SKY.len() {
+        return SKY[k];
+    }
+    if k == 0 && star(x, y) {
+        return WHITE;
+    }
+    if bayer(x, y) < p.fract() {
+        SKY[k + 1]
     } else {
-        a
+        SKY[k]
     }
 }
 
-/// The salt plain round the dome, pale, its polygons' ridges in dashed lines that open out toward you.
+/// The last stars, in the black at the top.
+fn star(x: usize, y: usize) -> bool {
+    let h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
+    (h ^ (h >> 13)).wrapping_mul(0x2C1B_3C6D) >> 24 == 7 && y < HORIZON / 3
+}
+
+/// The salt plain beyond the pools, pale, its polygons' ridges in dashed lines that open out toward you.
 fn plain(x: usize, y: usize) -> u8 {
     let r = y.saturating_sub(HORIZON);
     let k = ((2.0 * r as f32 + 0.25).sqrt() - 0.5) as usize;
@@ -91,6 +97,9 @@ const SPLASH_BIG: [(i32, i32); 8] = [
 pub struct Program {
     pixels: Vec<u8>,
     wanted: [u8; 64],
+    /// Each pool's brine, how much and its age by amount (for its one colour).
+    depth: Vec<f32>,
+    aged: Vec<f32>,
 }
 
 impl Default for Program {
@@ -99,16 +108,39 @@ impl Default for Program {
     }
 }
 
-/// What a cell of the field shows from above: its kind, its age, and the height of its top.
-fn look(f: &Field, gx: usize, j: usize) -> (Option<(Kind, f32)>, f32) {
+/// What a cell shows from above: its kind, its age (as its colour has it), and the height of its top.
+fn look(f: &Field, pools: &[f32], gx: f32, j: f32) -> (Kind, f32, f32) {
+    let Some((gx, j)) = view::on_grid(gx, j) else {
+        // the far terraces, as they were laid
+        let g = land::ground(gx.floor() as i32, j.floor() as i32, f.seed);
+        return if g.brine > 0.0 {
+            (Kind::Brine, g.brine_age, g.height + g.brine)
+        } else {
+            (Kind::Salt, g.salt_age, g.height)
+        };
+    };
     let i = at(gx, j);
-    let (h, w) = (f.height[i], f.brine[i]);
+    let (h, w, g) = (f.height[i], f.brine[i], &f.ground[i]);
     if w > WET {
-        (Some((Kind::Brine, f.t - f.welled[i])), h + w)
-    } else if f.born[i] == UNTOUCHED {
-        (None, h)
+        // a pool is one colour: its brine's mean age, no older than its place has it
+        let p = pools[g.pool as usize];
+        let age = if p > 0.0 { p } else { f.t - f.welled[i] };
+        (Kind::Brine, age.min(g.brine_age + 12.0), h + w)
     } else {
-        (Some((Kind::Salt, f.t - f.born[i])), h)
+        let age = f.t - f.born[i];
+        // the salt as it was laid keeps its place's colour; built up (a chimney), it ages on its own
+        if h < g.height + 0.6 {
+            (Kind::Salt, age.min(g.salt_age + 40.0), h)
+        } else {
+            // a chimney's flank turned away from the sun (to the right) is in shade
+            let right = f.height[at((gx + 1).min(GW - 1), j)];
+            let kind = if right - h > 0.25 {
+                Kind::Shade
+            } else {
+                Kind::Chimney
+            };
+            (kind, age, h)
+        }
     }
 }
 
@@ -117,44 +149,57 @@ impl Program {
         Program {
             pixels: vec![0; W * H],
             wanted: [0; 64],
+            depth: vec![0.0; POOLS],
+            aged: vec![0.0; POOLS],
+        }
+    }
+
+    /// Each pool's brine's mean age (by amount), 0 where it has none.
+    fn pools(&mut self, f: &Field) {
+        self.depth.fill(0.0);
+        self.aged.fill(0.0);
+        for (i, g) in f.ground.iter().enumerate() {
+            let w = f.brine[i];
+            if w > WET && !g.rim {
+                self.depth[g.pool as usize] += w;
+                self.aged[g.pool as usize] += w * (f.t - f.welled[i]);
+            }
+        }
+        for (a, d) in self.aged.iter_mut().zip(&self.depth) {
+            *a = if *d > 0.0 { (*a / d).max(1e-3) } else { 0.0 };
         }
     }
 
     /// One screen column of the field, near to far, each sample filling the rows it shows above
-    /// what nearer ones hid.
+    /// what nearer ones hid; the rows of its top seen from the sample before are its near face.
     fn column(&mut self, f: &Field, sx: usize) {
         let rust = f.on[RUST];
         let mut floor = H as f32;
-        let mut last_z = 1.0;
+        let mut last: Option<view::Sample> = None;
+        let mut top_row = H;
         for s in view::ray(sx as f32 + 0.5) {
-            let (what, top) = match view::on_grid(s.gx, s.j) {
-                Some((gx, j)) => look(f, gx, j),
-                None => (None, 0.0),
-            };
-            let y_top = view::row(top, s.z).max(view::HORIZON);
+            let (kind, age, top) = look(f, &self.aged, s.gx, s.j);
+            let y_top = view::row(top, &s).max(view::HORIZON);
             if y_top < floor {
-                // rows below where this top would stand one sample nearer are its face
-                let y_face = view::row(top, last_z).clamp(y_top, floor);
+                let y_face = last.map_or(floor, |l| view::row(top, &l).clamp(y_top, floor));
                 let (a, b) = (y_top.ceil() as usize, floor.ceil().min(H as f32) as usize);
+                let c = match kind {
+                    Kind::Shade => colour::shade(colour::wanted(Kind::Chimney, age, rust)),
+                    _ => colour::wanted(kind, age, rust),
+                };
                 for y in a..b {
-                    let c = match what {
-                        Some((kind, age)) => {
-                            let c = colour::wanted(kind, age, sx, y, rust);
-                            if (y as f32) >= y_face && kind == Kind::Salt {
-                                colour::dim(c)
-                            } else {
-                                c
-                            }
-                        }
-                        None => plain(sx, y),
+                    self.pixels[y * W + sx] = if (y as f32) >= y_face && kind == Kind::Salt {
+                        colour::face(c)
+                    } else {
+                        c
                     };
-                    self.pixels[y * W + sx] = c;
                 }
                 floor = y_top;
+                top_row = a;
             }
-            last_z = s.z;
+            last = Some(s);
         }
-        for y in HORIZON..(floor.ceil() as usize).min(H) {
+        for y in HORIZON..top_row.min(H) {
             self.pixels[y * W + sx] = plain(sx, y);
         }
     }
@@ -173,6 +218,7 @@ impl Program {
                 self.pixels[y * W + x] = sky(x, y);
             }
         }
+        self.pools(f);
         for sx in 0..W {
             self.column(f, sx);
         }
@@ -264,7 +310,7 @@ fn boiling_cells(f: &Field) -> Vec<(usize, usize)> {
         let (cx, cy) = ((m[0] / 8.0) as i32, (m[1] / 8.0) as i32);
         for (dx, dy) in [(0i32, 0i32), (0, -1), (-1, 0), (1, 0)] {
             let (x, y) = (cx + dx, cy + dy);
-            if (0..32).contains(&x) && ((HORIZON / 8) as i32..24).contains(&y) {
+            if (0..32).contains(&x) && ((HORIZON / 8) as i32..(H / 8) as i32).contains(&y) {
                 out.push((x as usize, y as usize));
             }
         }
@@ -278,10 +324,10 @@ pub fn pick(f: &Field, sx: f32, sy: f32) -> Option<(f32, f32)> {
     let mut floor = H as f32;
     for s in view::ray(sx.clamp(0.0, W as f32 - 1.0)) {
         let top = match view::on_grid(s.gx, s.j) {
-            Some((gx, j)) => look(f, gx, j).1,
+            Some((gx, j)) => f.top(gx, j),
             None => 0.0,
         };
-        let y_top = view::row(top, s.z);
+        let y_top = view::row(top, &s);
         if y_top < floor {
             if sy >= y_top - 0.5 && sy < floor + 0.5 {
                 return view::on_grid(s.gx, s.j).map(|_| (s.gx, s.j));

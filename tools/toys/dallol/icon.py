@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Dallol's icon (toys/dallol/icon.png, 1024 px) cut from the toy's own screen: a 96-pixel square of the
-Spectrum's picture round the dome's top, each Spectrum pixel read at its middle and scaled up by whole pixels
+Spectrum's picture round the springs' green pools, each Spectrum pixel read at its middle and scaled up by whole pixels
 (nearest), so the icon is the display file as the ULA shows it. The name and the final icon are the owner's.
 
     cd toys && cargo run --release -p dallol --bin dallol-check -- play dallol/plans/start.json build/dallol/out
@@ -18,11 +18,11 @@ def main(shot: str) -> None:
     im = Image.open(shot).convert('RGB')
     w, h = im.size
     # the picture's place on the glass, as ula.rs's Place::of lays it
-    fit = min(w / 256, h / 192)
+    fit = min(w / 256 * 1.1, h / 512)
     scale = float(int(fit)) if fit >= 1 and int(fit) >= fit * 0.9 else fit
-    ox, oy = round((w - 256 * scale) / 2), round((h - 192 * scale) / 2)
-    # a square of the Spectrum's pixels: x 80..176, y 60..156 (the dome's pools and chimneys, its terraces)
-    x0, y0, side = 80, 60, 96
+    ox, oy = round((w - 256 * scale) / 2), round((h - 512 * scale) / 2)
+    # a square of the Spectrum's pixels: x 64..160, y 228..324 (the green pools by the springs, their rims)
+    x0, y0, side = 64, 228, 96
     xs = [int(ox + (x0 + x + 0.5) * scale) for x in range(side)]
     ys = [int(oy + (y0 + y + 0.5) * scale) for y in range(side)]
     rows = [im.crop((0, gy, w, gy + 1)) for gy in ys]

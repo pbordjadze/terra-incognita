@@ -2,6 +2,7 @@
 //! up as two small integer textures, and one full-screen pass (`ula.wgsl`) reads every pixel of the
 //! glass out of them as the chip did. Its pipeline is made off the frame (`Later`).
 
+use crate::screen::{H, SIZE, W};
 use toy_kit::later::Later;
 use toy_kit::Gpu;
 
@@ -80,11 +81,12 @@ pub struct Place {
 }
 
 impl Place {
-    /// The picture as wide as the glass (on a tall phone; as tall as it on a wide one), the border
-    /// filling the rest, as a television's did round the picture; a whole number of pixels a pixel
-    /// when that loses no more than a tenth of the width.
+    /// The picture as tall as the glass, its sides cropped by up to a twentieth each on a phone a little
+    /// taller than it (as a television's overscan cut the picture's edges); on a squarer glass as tall
+    /// as it with the border either side, on a taller one as wide as the crop allows with the border
+    /// above and below. A whole number of pixels a pixel when that loses no more than a tenth.
     pub fn of(w: f32, h: f32) -> Place {
-        let fit = (w / 256.0).min(h / 192.0);
+        let fit = (w / W as f32 * 1.1).min(h / H as f32);
         let scale = if fit >= 1.0 && fit.floor() >= fit * 0.9 {
             fit.floor()
         } else {
@@ -92,8 +94,8 @@ impl Place {
         };
         Place {
             origin: [
-                ((w - 256.0 * scale) * 0.5).round(),
-                ((h - 192.0 * scale) * 0.5).round(),
+                ((w - W as f32 * scale) * 0.5).round(),
+                ((h - H as f32 * scale) * 0.5).round(),
             ],
             scale,
         }
@@ -122,7 +124,7 @@ impl Place {
 
 impl Ula {
     pub fn new(gpu: &Gpu) -> Ula {
-        let disp = tex(gpu, "dallol display file", 32, 216);
+        let disp = tex(gpu, "dallol display file", 32, (SIZE / 32) as u32);
         let border = tex(gpu, "dallol border", 64, 64);
         let uniform = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("dallol ula"),
@@ -190,7 +192,7 @@ impl Ula {
     }
 
     pub fn load(&self, gpu: &Gpu, display: &[u8]) {
-        write(gpu, &self.disp, display, 32, 216);
+        write(gpu, &self.disp, display, 32, (SIZE / 32) as u32);
     }
 
     /// The border's colour for each raster line from the glass's top (`LINES` of them).

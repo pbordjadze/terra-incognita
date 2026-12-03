@@ -8,7 +8,7 @@ use crate::brine::{at, Drop, Event, Field, BUBBLES, DEPOSIT, STEP};
 use crate::view::{self, GD, GW};
 
 /// How far a spring can lift its brine above where its pipe came out (height units).
-pub const HEAD: f32 = 9.0;
+pub const HEAD: f32 = 12.0;
 /// The most springs at once; the oldest goes dry to make room.
 pub const MOST: usize = 6;
 /// The field keeps at least this many running on its own.
@@ -16,7 +16,7 @@ const FEWEST: usize = 2;
 /// The chimney's growth at the mouth (units a second, at full flow), and round it.
 const GROW: f32 = 0.3;
 /// The chimney's reach round the mouth (cells): it falls off to nothing there, an egg's shoulders.
-const REACH: f32 = 3.6;
+const REACH: f32 = 2.8;
 
 #[derive(Clone, Debug)]
 pub struct Vent {
@@ -163,8 +163,8 @@ pub fn run(f: &mut Field) {
 fn somewhere(f: &mut Field) -> (usize, usize) {
     let mut best = (GW / 2, GD / 3);
     for _ in 0..12 {
-        let gx = (GW as f32 * (0.25 + 0.5 * f.rand())) as usize;
-        let j = (GD as f32 * (0.15 + 0.45 * f.rand())) as usize;
+        let gx = (GW as f32 * (0.38 + 0.24 * f.rand())) as usize;
+        let j = (GD as f32 * (0.2 + 0.6 * f.rand())) as usize;
         let (kx, kj) = f.keep_clear;
         if (gx as f32 - kx).hypot(j as f32 - kj) < 8.0 {
             continue;
@@ -205,7 +205,8 @@ fn spring(f: &mut Field, i: usize) {
     }
     f.pour(gx, j, flow * STEP);
     if f.on[DEPOSIT] {
-        chimney(f, gx, j, flow);
+        // a spring just opened builds fast, its salt falling out as the first rush of brine cools
+        chimney(f, gx, j, flow * (1.0 + 0.3 * f.vents[i].surge));
     }
     bubbles(f, i);
     if geyser {
@@ -224,7 +225,7 @@ fn spring(f: &mut Field, i: usize) {
 
 /// The salt falling out round the mouth: the chimney, highest at the mouth.
 fn chimney(f: &mut Field, gx: usize, j: usize, flow: f32) {
-    let g = GROW * flow.min(1.5) * STEP;
+    let g = GROW * flow.min(4.0) * STEP;
     for dj in -3i32..=3 {
         for dx in -3i32..=3 {
             let (nx, nj) = (gx as i32 + dx, j as i32 + dj);
@@ -232,12 +233,7 @@ fn chimney(f: &mut Field, gx: usize, j: usize, flow: f32) {
                 .max(0.0)
                 .powf(0.7);
             if k > 0.0 && nx >= 0 && nj >= 0 && (nx as usize) < GW && (nj as usize) < GD {
-                let jitter = if dx == 0 && dj == 0 {
-                    1.0
-                } else {
-                    0.7 + 0.6 * f.rand()
-                };
-                f.build(nx as usize, nj as usize, g * k * jitter);
+                f.build(nx as usize, nj as usize, g * k);
             }
         }
     }
@@ -268,7 +264,7 @@ fn plume(f: &mut Field, i: usize) {
     let (top, t) = (f.top(gx, j), f.t);
     for _ in 0..8 {
         let a = f.rand() * std::f32::consts::TAU;
-        let s = 4.0 * f.rand().sqrt();
+        let s = 1.6 * f.rand().sqrt();
         let up = (24.0 + 14.0 * f.rand()) * push;
         f.throw(Drop {
             gx: gx as f32 + 0.5,

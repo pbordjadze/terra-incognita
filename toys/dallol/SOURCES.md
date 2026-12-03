@@ -38,16 +38,19 @@ quotations are the page's words. What is invented is said so at the end of each 
   ([GOV.UK](https://www.gov.uk/foreign-travel-advice/ethiopia)).
 
 **Invented:** the times. Colours here turn in seconds to minutes and a chimney rises in seconds; at Dallol it
-is hours and days. The stages of colour (white, pale green, green, yellow-green, yellow, orange, red, brown,
-dark brown) follow the paper's order, their lengths chosen. The field as a grid of cells about half a metre
+is hours and days. The stages of colour (for the brine green, yellow, ochre, red, brown; for the salt white,
+yellow, ochre, red, brown) follow the paper's order, their lengths chosen; each pool shows one colour, its
+brine's mean age, and keeps the colour of its place unless a spring freshens it. The field as a grid of cells about half a metre
 across, each with its salt's height and the brine on it, the brine running to lower neighbours and pooling
 behind rims (a plain shallow-water rule, not the site's hydraulics). A spring's head of about three metres
 (pillars are measured to 4 m), its life of a minute or two, its flow, the rule that salt falls out where
 brine evaporates and fastest where it runs thin and hot over a lip, and the chimney's egg shape round the
-mouth. A finger's heat, the boil and the geyser (small geysers there are; that a held spring throws its
+mouth. The pan's layout: pools as a scatter of points with a rim where two meet (a Voronoi pattern, bent a
+little), their floors stepping down from the springs, a pool in five run dry, the terraces running on
+unchanged past the grid's far edge to the plain. A finger's heat, the boil and the geyser (small geysers there are; that a held spring throws its
 brine up in a plume is the toy's). The guide and the wet crust breaking under him (the crust is real enough
-to be the site's best-known danger; the toy's rule is invented). The caravan's route past the dome, the
-dawn, the dome's shape, its terraces, and its colours ageing outward from the top.
+to be the site's best-known danger; the toy's rule is invented). The caravan's route past the field and the
+dawn; the field seen as a low wide pan rather than the dome's whole shape.
 
 ## The style: the ZX Spectrum, Sinclair Research, 1982
 
@@ -61,27 +64,32 @@ dawn, the dome's shape, its terraces, and its colours ageing outward from the to
   0.64 seconds"; "The addresses in the video DRAM are interleaved, which produces an unusual coordinate system
   for the pixel bitmap"; "this limitation of only two colours per attribute block is evident as the unwanted
   effect of attribute clash". The BORDER has no bright.
-- **How it is done here.** `screen.rs` keeps the real display file: 6144 bitmap bytes at the ULA's
-  interleaved addresses (`address`, tested against the layout) and 768 attribute bytes (FLASH, BRIGHT, PAPER,
-  INK). `scene.rs` is the program: twenty-five times a second it writes the whole screen, cell by cell, each
+- **How it is done here.** `screen.rs` keeps the display file in the real one's form, made taller (below):
+  bitmap bytes at the ULA's interleaved addresses (`address`, tested against the layout, its first 6144
+  bytes exactly the machine's), then the attribute bytes (FLASH, BRIGHT, PAPER, INK). `scene.rs` is the program: twenty-five times a second it writes the whole screen, cell by cell, each
   cell given the two colours most of its pixels want and every other pixel the ink (so a third colour comes
-  out in the ink: the clash), and colours between the Spectrum's are dithers, orange as red on yellow, brown
-  as red on black. The figures are drawn after in ink only (PLOT INK), turning the cells they cross to their
-  ink. `ula.wgsl` reads every pixel of the glass out of those 6912 bytes by the interleaved address, as the
+  out in the ink: the clash), and the field's colours are solid, the machine's own: ochre is yellow without
+  BRIGHT and brown red without it; only the sky is dithered. The figures are drawn after in ink only (PLOT INK), turning the cells they cross to their
+  ink. `ula.wgsl` reads every pixel of the glass out of those bytes by the interleaved address, as the
   ULA did, with FLASH swapping ink and paper every 16 frames of 50 (0.64 s a whole cycle), and the border one
   colour a raster line. A shake loads a SCREEN$: the bitmap arrives byte by byte in the display file's own
   order (the thirds, each character row's top lines first) over the old attributes, then the attributes.
 - **Colour values.** 0xD7 for a lit gun and 0xFF bright: an emulator's choice; boards differed.
 
-**Invented:** the border's colour per raster line as a phone's tall glass shows it (a television showed
+**Invented:** the screen's height. The machine's picture was 256×192; this one is 256×512, the display
+file's layout carried on for eight blocks of 64 lines instead of three, so the picture fills a phone's tall
+glass (as tall as it, the sides cropped by up to a twentieth each, as a television's overscan cut the
+edges). No Spectrum had such a screen. Also the border's colour per raster line as a phone's tall glass shows it (a television showed
 about 48 lines above the picture; the phone shows several hundred, and the frame's 312 lines run on into the
-next); the picture as wide as the glass, at a whole number of glass pixels to a Spectrum pixel only when that
+next); the picture at a whole number of glass pixels to a Spectrum pixel only when that
 loses little; the border still between loads and split line by line (blue lines thinning into black above
 the picture, red lines over black below it), as games split the border with timed OUTs; the loading's length
 (under three seconds, not twenty) and its messages ("Program: dallol", "Bytes: dallol"), drawn in letters of
-the toy's own, not the ROM's font; the art: the field seen from a low angle, drawn column by column near to
-far as "voxel" landscapes later were (a 1990s way, on faster machines: this program would be slow on a real
-Spectrum), tops bright and faces turned from the sky not bright; the pale salt plain round it.
+the toy's own, not the ROM's font; the art: the field seen from low down and close in, drawn column by column
+near to far as "voxel" landscapes later were (a 1990s way, on faster machines: this program would be slow on
+a real Spectrum), each row of the field a constant fraction narrower than the one before (a cheap stand-in
+for true perspective that keeps the pan reading flat); rims white with yellow near faces, chimneys white with
+grey flanks away from the sun; the pale salt plain under the horizon; the last stars.
 
 ## The sound: the beeper
 

@@ -84,3 +84,34 @@ above).
   on), red lines over black below (the old salt), stripes only while loading. The picture stays 256×192.
 - The guide walks the field in two dimensions where the finger drags (seen moving in the walk plan); a
   tap opens a spring where it lands (seen in the open plan).
+
+## Round 3 · 2026-12-03 06:45 ET · build d21b2645 · critic (fresh, from the thread)
+
+Good: still a real Spectrum; dawn sky and caravan the best part; sound from the first second; the geyser a
+tall green column. The loading still (a flat black-and-white crust of rimmed shapes) reads more like Dallol
+than the colour field: a clue. | Weakest (the subject, not polish): the field is a domed lozenge on a pale
+plain (a jelly mould, a pizza), not a low pan of pools; inside, dithered attribute cells make blocky
+green/yellow/red mush with no single pool, rim or chimney to pick out; in 12 s only the caravan and a sparkle
+move; the picture is a middle-third band. | Change: camera down and in, the salt flat filling the lower
+screen edge to edge, no dome silhouette, horizon high; discrete pools, one solid colour each, white salt rims,
+chimneys distinct white/yellow cones, colours stepping outward green/white → yellow → orange → red → brown;
+something visibly forming in the first second near the camera; fill the tall phone. | Ship: no
+
+The thread's call: the subject still isn't met after three rounds, so the cap is lifted once (as Batumi's
+was): one more build, then a fourth critic.
+
+Maker's answer: taken.
+- The screen is 256×512 (the display file's layout carried on for eight blocks of 64 lines; said in
+  SOURCES.md), as tall as the glass, sides cropped by up to a twentieth; the border shows only as a thin
+  band, if at all.
+- The camera is down and close: the horizon at row 136, the pan of pools from the bottom edge to the pale
+  plain under it, edge to edge; past the grid's far edge the same terraces run on unchanged (`land::ground`).
+- Pools are a scatter of points with white rims where two meet (a bent Voronoi pattern). Each pool is one
+  solid colour, its brine's mean age, with no dither anywhere in the field: green by the springs, then yellow,
+  ochre (yellow without BRIGHT), red and brown (red without BRIGHT). The Spectrum has no orange.
+- Rims stand above both pools they part, and the grid's edges meet the terraces beyond, so pools hold.
+- Chimneys are steeper and taller (up to 10 units), white with grey flanks away from the sun, yellow when
+  old. They read as white pillars, more than as cones.
+- A spring opens near the camera in a dry pool at the start and fills it green within the first second,
+  its chimney rising beside it.
+- The geyser's plume is narrower: a column.
