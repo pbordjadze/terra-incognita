@@ -40,7 +40,7 @@ fn dye(k: f32) -> vec3<f32> {
 }
 
 // How much of a grain's light the glass and varnish spread over its neighbours.
-const SPREAD: f32 = 0.7;
+const SPREAD: f32 = 0.6;
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
   let size = pu.a.xy;
@@ -62,9 +62,9 @@ const SPREAD: f32 = 0.7;
   let spread = (dye(0.0) * sv.x + dye(1.0) * sv.y + dye(2.0) * sv.z) / 3.0;
   // held to a diascope's daylight: three grains share the light, so each must be about three times as
   // bright to look white together
-  var col = mix(own, spread, SPREAD) * 2.25;
+  var col = mix(own, spread, SPREAD) * 2.5;
   // lampblack between the grains
-  col = col * mix(0.4, 1.0, gr.w);
+  col = col * mix(0.3, 1.0, gr.w);
   // the varnish, yellowed a little
   col = col * vec3<f32>(1.0, 0.97, 0.89);
 

@@ -64,3 +64,37 @@ What changed:
 
 Left open for round 2: the slicks still read as fine horizontal dashes in the far water; the palms' fronds
 are a little combed; the wakes are faint at a slow current.
+
+## Round 2 (December 3, 2026): fresh critic, from the stills and the start film
+
+Verdict, in short:
+- Better: the palette (lavender sky, real greens, lilac-beige water), motion from the first second, and the
+  flood read from the stilts: the dry still against the flooded one is the best thing in the toy.
+- Softened but back: still a low-poly scene under colour (blocky jungle edge, cardboard houses, flat
+  fronds), and the grain one fine even speckle over the whole frame: the clumps don't resolve at a phone's
+  size. Make the clumping visible at that size, with dark gaps, and uneven across the plate.
+- Weakest: you can't see the river turn. The water is a flat sheet with no current lines to follow; rafts
+  sit or slide a little. The hold still and the late frames are a brown-green smear. The two banded poles
+  running the full height look pinned to the screen: remove or move them.
+- Change: make the current visible with a direction (streaks of rafts and foam, sampans riding it, one
+  way in the flood months and the other after October); a long hold should record the flow as directional
+  streaks with the houses sharp; the film should include the October turn.
+- Couldn't judge the sound, tap or drag. Ship: no.
+
+What changed:
+- The poles are gone, and their wakes with them.
+- The current: everything afloat is shown drifting 1.6 times the water's speed, so rafts and
+  single plants cross the plate in seconds; lines of foam and chaff ride it; the sampans row only gently
+  and are carried. All of it goes left in the flood months and right after the turn.
+- The film: the toy now opens on September 9, so the start film turns about six seconds in and drains for
+  ten.
+- Grain: 1.3 pt grains, each dye gathered in clumps several grains across, the mix poorer in some places
+  than others, darker lampblack gaps, 60% spread; brighter overall to make up for the lampblack.
+- Forms: each house shows its shaded side wall and the roof's hip over it, toward the middle of the view;
+  a paler second line of trees behind breaks the jungle's edge.
+- The hold: its longest exposure is now 3 s, so what the current carries draws out into streaks without
+  washing the water out; smaller rafts near the camera.
+
+Left open (the last round before the call): in a still the streaks show the flow's line but not plainly
+its direction (the film does); the houses are still simple boxes up close; the grain at a phone's size is
+now heavy, a choice to make clumps visible.

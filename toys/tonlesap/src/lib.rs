@@ -28,22 +28,23 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 /// Where it is: the Tonlé Sap's bank just above its meeting with the Mekong at Phnom Penh (lon, lat).
 pub const PLACE: (f64, f64) = (104.918, 11.618);
 
-/// The day it opens on (August 24: the river running backward, three weeks before it turns), and the
+/// The day it opens on (September 9: the river running backward, three and a half weeks before it turns,
+/// so the first seconds hold the turn), and the
 /// year's pace left alone (days a second: a month in seven and a half seconds).
-const OPEN_DAY: f64 = 236.0;
+const OPEN_DAY: f64 = 252.0;
 const PACE: f64 = 4.0;
 /// Days a drag across the plate's whole width runs.
 const DRAG_DAYS: f64 = 150.0;
 /// The exposure: its time constant at rest, the longest a held finger makes it, how fast it lengthens;
 /// a snapshot's (the switch off: no plate was ever that fast).
 const EXPOSURE: f32 = 0.45;
-const LONGEST: f32 = 5.0;
+const LONGEST: f32 = 3.0;
 const LENGTHEN: f32 = 2.2;
 const SNAPSHOT: f32 = 0.02;
 /// The exposure's gain: the lens's stop and the plate's speed together.
 const GAIN: f32 = 2.9;
 /// A grain's size on the screen, in points (real grains were a hundredth of a millimetre: SOURCES.md).
-const GRAIN_PT: f32 = 0.85;
+const GRAIN_PT: f32 = 1.3;
 /// Points a finger moves before it is a drag; seconds before a still finger is a hold, not a tap.
 const SLOP: f64 = 9.0;
 const TAP: f64 = 0.3;

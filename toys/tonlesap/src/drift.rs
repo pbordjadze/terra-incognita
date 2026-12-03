@@ -36,6 +36,9 @@ const NEAR: f32 = 5.0;
 const FAR: f32 = 78.0;
 /// How far a raft reaches from its middle, for its size (metres): it is out of sight past this.
 const REACH: f32 = 1.9;
+/// How much quicker than the water the drift is shown (the year runs a month in seven and a half seconds;
+/// at the water's own pace a raft would barely cross the plate before the river turned).
+const SHOWN: f32 = 1.6;
 /// The carried distance wraps here (metres; the scattered plants jump once in about an hour).
 const CARRIED: f64 = 4096.0;
 
@@ -130,7 +133,7 @@ impl Drift {
             *r = Raft {
                 x: rng.range(-1.0, 1.0) * half_width(z, aspect),
                 z,
-                size: rng.range(0.7, 1.6),
+                size: rng.range(0.5, 1.2),
                 seed: rng.unit(),
             };
         }
@@ -193,7 +196,8 @@ impl Drift {
     /// Moves everything on by `dt` seconds in a current of `current` m/s (positive backward, up into the
     /// lake, which runs left on the plate) on year-day `day`.
     pub fn step(&mut self, dt: f32, current: f32, day: f64, aspect: f32, level: f32) {
-        let c = -current; // the plate's x runs downstream
+        // the plate's x runs downstream; the year runs fast, so the drift is shown quicker than the water
+        let c = -current * SHOWN;
         self.carried = (self.carried + c as f64 * dt as f64).rem_euclid(CARRIED);
         for i in 0..CLUMPS {
             let r = self.rafts[i];
@@ -207,7 +211,7 @@ impl Drift {
                 let z = self.nearish(i, level);
                 // smaller close by, where a big raft would fill the plate's foot
                 let size =
-                    self.rng.range(0.7, 1.6) * (0.4 + 0.6 * ((z - nearest(level)) / 14.0).min(1.0));
+                    self.rng.range(0.5, 1.2) * (0.4 + 0.6 * ((z - nearest(level)) / 14.0).min(1.0));
                 let w = half_width(z, aspect) + REACH * size;
                 self.rafts[i] = Raft {
                     x: if c >= 0.0 { -w } else { w },
@@ -226,7 +230,7 @@ impl Drift {
                     .push((b.x / half_width(b.z, aspect)).clamp(-1.0, 1.0));
             }
             let pull = 0.6 + 0.6 * (std::f32::consts::TAU * b.stroke).sin().max(0.0);
-            b.x += (b.way * pull * 0.9 + current_at(b.z, c) * 0.8) * dt;
+            b.x += (b.way * pull * 0.5 + current_at(b.z, c)) * dt;
             let w = half_width(b.z, aspect) + 6.0;
             if b.x.abs() > w {
                 b.way = -b.x.signum();

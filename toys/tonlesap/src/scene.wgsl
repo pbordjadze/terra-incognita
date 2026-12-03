@@ -27,7 +27,7 @@ struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
 const CLUMPS: i32 = 20;
 const BOATS: i32 = 2;
 const RACER: i32 = 22;
-// the village's bank across the water, and the two mooring poles in front
+// the village's bank across the water
 const FAR: f32 = 85.0;
 const BANK: f32 = 3.0;
 const FLOOR: f32 = 10.5;
@@ -75,6 +75,12 @@ fn far_bank(x: f32, e: f32) -> vec4<f32> {
   }
   // downstream, a gap in the trees: the land runs flat to Phnom Penh, and the palace's spire stands there
   let gap = smoothstep(9.2, 9.8, x) * (1.0 - smoothstep(12.0, 12.6, x));
+  // farther off, a second line of trees, paler in the haze, its top uneven with crowns and palms
+  let far_top = top + (9.0 + 4.0 * fbm(vec2<f32>(x * 0.06, 7.0)) + 1.5 * sqrt(max(0.0, 1.0 - pow(fract(x * 0.22 + n1(x * 0.07)) * 2.0 - 1.0, 2.0)))) * (1.0 - gap);
+  if (e < far_top && e > top - 0.2) {
+    let leaf = n2(vec2<f32>(x, e) * 0.5);
+    c = vec4<f32>(mix(vec3<f32>(0.3, 0.42, 0.26), vec3<f32>(0.42, 0.52, 0.34), leaf) * (0.8 + 0.2 * (e - top) / 12.0), 1.0);
+  }
   // the trees along it: round crowns on short trunks, a green mass lit from above
   let cell = floor(x / 7.0);
   let tx = (cell + 0.5 + 0.4 * (h1(cell) - 0.5)) * 7.0;
@@ -235,6 +241,24 @@ fn house(h: House, x: f32, e: f32, near: bool) -> vec4<f32> {
   let eave = fl + 2.5;
   let ridge = fl + 5.0;
   var c = vec4<f32>(0.0);
+  // the house's side, seen a little from the camera's place: the wall facing the middle of the view,
+  // in shade, its planks upright, and the roof's hip over it
+  let mid = 0.5 * (h.x0 + h.x1);
+  let sw = 0.05 * abs(mid);
+  let sx = select(h.x0 - x, x - h.x1, mid < 0.0) / max(sw, 1e-3);
+  if (sx > 0.0 && sx < 1.0) {
+    let rise = sx * 0.25;
+    if (e > fl - 0.3 + rise && e < eave - rise * 0.5) {
+      let plank = 0.85 + 0.15 * step(0.85, fract(sx * 5.0));
+      c = vec4<f32>(vec3<f32>(0.34, 0.27, 0.2) * plank * (0.8 + 0.2 * (e - fl) / 2.5), 1.0);
+    }
+    if (e > h.base + rise && e < fl - 0.3 && fract(sx * 1.0 + 0.02) < 0.12) {
+      c = vec4<f32>(0.22, 0.18, 0.14, 1.0);
+    }
+    if (e >= eave - 0.12 - rise * 0.5 && e < ridge - (ridge - eave) * sx * 0.9) {
+      c = vec4<f32>(thatch(x * 0.6, e, h.seed) * 0.62, 1.0);
+    }
+  }
   // the stilts, a row of rough posts, and their cross-braces
   let posts = X * 6.0;
   let pd = abs(fract(posts + 0.5) - 0.5) * w / 6.0;
@@ -372,34 +396,11 @@ fn racer(b: vec4<f32>, x: f32, e: f32, level: f32) -> vec4<f32> {
   return c;
 }
 
-// --- two mooring poles standing in the river, from the bed to over the floors -------------------------
-fn poles(i: i32) -> vec2<f32> {
-  if (i == 0) { return vec2<f32>(-1.7, 16.0); }
-  return vec2<f32>(2.1, 27.0);
-}
-
-fn pole(p: vec2<f32>, x: f32, e: f32) -> vec4<f32> {
-  let w = 0.16 - 0.015 * e / 12.0;
-  if (abs(x - p.x - 0.03 * e) < w && e < 12.4 - 0.4 * h1(p.x)) {
-    let lit = select(0.75, 1.0, x - p.x - 0.03 * e < 0.0);
-    let ring = select(1.0, 0.7, fract(e * 0.8) < 0.06);
-    return vec4<f32>(vec3<f32>(0.36, 0.29, 0.21) * lit * ring * (0.85 + 0.2 * n1(e * 4.0 + p.x)), 1.0);
-  }
-  return vec4<f32>(0.0);
-}
-
 // --- the water -----------------------------------------------------------------------------------------
 // what the water mirrors along a reflected ray: elevation at distance z is t*z + 2W - eye
 fn mirrored(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   let eye = s.cam.x;
   let f = s.cam.z;
-  for (var i = 0; i < 2; i = i + 1) {
-    let pz = poles(i);
-    if (pz.y > zw) {
-      let pc = pole(pz, u * pz.y / f, t * pz.y + 2.0 * level - eye);
-      if (pc.a > 0.5) { return pc.rgb; }
-    }
-  }
   for (var i = 0; i < BOATS; i = i + 1) {
     let b = s.things[CLUMPS + i];
     if (b.y > zw) {
@@ -424,32 +425,23 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   // ripples carried by the current, stretched along it; they tilt the mirror
   let p = vec2<f32>((x - carried) * 0.6, zw * 2.2);
   let rip = fbm(p) - 0.5;
-  // the wakes the mooring poles cut in the current: a V trailing downstream of each, a lip of water piled
-  // on its upstream side; the way the river runs, read at a glance
-  var wake = 0.0;
-  let way = select(-1.0, 1.0, flow >= 0.0);
-  let strength = smoothstep(0.03, 0.5, abs(flow));
-  for (var i = 0; i < 2; i = i + 1) {
-    let pz = poles(i);
-    let along = (x - pz.x) * way;
-    let side = abs(zw - pz.y) * 0.3;
-    if (along > -0.6 && along < 26.0 && side < 0.3 + along * 0.32) {
-      let arm = abs(side - along * 0.3);
-      let lines = 0.5 + 0.5 * sin((along - abs(flow) * s.a.z * 2.0) * 5.0 - side * 4.0);
-      wake = wake + strength * exp(-arm * 5.0) * smoothstep(0.3, 0.8, lines) * exp(-along * 0.08);
-      if (along < 0.0 && side < 0.35) { wake = wake + strength * 0.8 * (1.0 + along / 0.6); }
-    }
-  }
-  let tilt = (rip * (0.004 + 0.006 * min(abs(flow), 1.5)) + 0.01 * wake) * (30.0 / (zw + 20.0));
+  let tilt = rip * (0.004 + 0.006 * min(abs(flow), 1.5)) * (30.0 / (zw + 20.0));
   let refl = mirrored(u, max(t + tilt, 1e-4), zw, level);
   let wet = s.river.z;
   let body = mix(vec3<f32>(0.46, 0.4, 0.28), vec3<f32>(0.56, 0.42, 0.26), wet) * (0.9 + 0.2 * rip);
   // the nearer, the more you see into the silt; far off, all mirror
-  let fres = 0.5 + 0.45 * smoothstep(6.0, 70.0, zw);
+  let fres = 0.6 + 0.35 * smoothstep(6.0, 70.0, zw);
   var c = mix(body, refl, fres);
-  // the current's lines: slicks drawn out along the flow, and the wakes catching the sky
+  // the current's lines: slicks drawn out along the flow, and lines of foam and chaff riding it, long and
+  // thin, carried one way across the plate while the river runs backward and the other once it turns (on
+  // the plate the latest light weighs most, so each fleck draws a tail behind it)
   let slick = n2(vec2<f32>((x - carried) * 0.25, zw * 1.3));
-  c = c * (0.88 + 0.24 * slick) * (1.0 - 0.25 * min(wake, 1.0)) + vec3<f32>(0.8, 0.8, 0.76) * min(wake, 1.2) * 0.6;
+  c = c * (0.88 + 0.24 * slick);
+  let fq = vec2<f32>((x - carried) * 0.9 / (1.0 + zw * 0.05), t * 150.0);
+  let line = smoothstep(0.7, 0.84, n2(fq * vec2<f32>(0.35, 1.0)));
+  let flecks = smoothstep(0.45, 0.7, n2(fq * vec2<f32>(2.2, 0.6) + 9.0));
+  let foam = line * flecks * (1.0 - smoothstep(35.0, 60.0, zw));
+  c = mix(c * (1.0 - 0.25 * line), vec3<f32>(1.15, 1.1, 1.0), foam);
   // the sky caught on the ripples' backs, small and bright, carried on the current: on a long plate they
   // draw out into lines along it
   let gp = vec2<f32>((x - carried) * 1.6, zw * 3.0);
@@ -459,7 +451,7 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   let cs = vec2<f32>(1.7, 1.3);
   let gq = vec2<f32>(x - carried, zw) / cs;
   let gc = floor(gq);
-  if (zw < 45.0 && h2(gc + 0.5) > 0.55) {
+  if (zw < 50.0 && h2(gc + 0.5) > 0.35) {
     let m = gc + 0.5 + 0.35 * (vec2<f32>(h2(gc + 1.7), h2(gc + 3.1)) - 0.5);
     let pq = (gq - m) * cs * vec2<f32>(1.0, 0.75);
     let rad = 0.32 + 0.3 * h2(gc + 9.0);
@@ -529,13 +521,6 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
     if (bt.y < zs) {
       let bc = sampan(bt, u * bt.y / f, eye - t * bt.y, level);
       if (bc.a > 0.5) { c = bc.rgb; zs = bt.y; }
-    }
-  }
-  for (var k = 0; k < 2; k = k + 1) {
-    let pz = poles(k);
-    if (pz.y < zs) {
-      let pc = pole(pz, u * pz.y / f, eye - t * pz.y);
-      if (pc.a > 0.5) { c = pc.rgb; zs = pz.y; }
     }
   }
   // the tropics' colours are stronger than these paints: lift them together
