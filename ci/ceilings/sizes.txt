@@ -1,17 +1,6 @@
 # Source files already past ci/ratchet.py's limit of 800 lines when it came in: `path lines`, the length each may not pass.
 # They may only get better: `python3 ci/ratchet.py sizes --tighten` lowers a ceiling in the commit that improves it.
 # A raised ceiling or a new entry carries its reason after a `#` on its line.
-adrift/crates/adrift-check/src/main.rs 1238
-adrift/crates/adrift-core/src/app.rs 3540
-adrift/crates/adrift-core/src/conduct.rs 1539
-adrift/crates/adrift-core/src/look/mod.rs 1200
-adrift/crates/adrift-core/src/look/words.rs 1166
-adrift/crates/adrift-core/src/sea/tests.rs 1656
-adrift/crates/adrift-core/src/sea/wind.rs 802
-adrift/crates/adrift-core/src/sea/wind_tests.rs 908
-adrift/crates/adrift-core/src/studio.rs 2082
-adrift/crates/adrift-core/src/touch/camera.rs 1216
-adrift/crates/adrift-core/src/touch/gestures.rs 2273
 toys/carol/src/lib.rs 1345
 toys/crates/toy-kit/src/check.rs 1358  # the check marks itself headless, so a toy's warming runs whole there (Toy::warm)
 toys/crates/toy-kit/src/globe/mod.rs 1103

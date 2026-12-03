@@ -4,7 +4,7 @@ steam-press/LOG.md › Regression 1). Each rule names the bug that taught it.
 
     python3 ci/regressions.py        # lists every line that breaks a rule; exits 1 if there is any
 
-- **pipefail** (the toys' plans failed silently for days, PR 71; Adrift's plans, testflight's store check and
+- **pipefail** (the toys' plans failed silently for days, PR 71; Adrift's plans (retired Dec 3, 2026), testflight's store check and
   `ci_plan.py` still could): every workflow sets `defaults: run: shell: bash`, which GitHub runs as
   `bash -eo pipefail`. Without it a step's script runs as `bash -e`, and a failing command piped into `tee`
   passes. No step may set `shell:` to anything else.

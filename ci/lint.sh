@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The standard linters over the whole repository, each with its stock configuration (loosened only where
 # a rule is plainly wrong for this code, in the tool's own config file with the reason):
-#   rustfmt and clippy (-D warnings)  the toys' and Adrift's workspaces (rust-toolchain.toml)
+#   rustfmt and clippy (-D warnings)  the toys' workspace (rust-toolchain.toml)
 #   ruff                              the Python tools and checks (ruff.toml)
 #   ShellCheck                        every shell script
 #   actionlint                        the workflows (.github/actionlint.yaml), with shellcheck on their scripts
@@ -30,20 +30,16 @@ want() { [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = "$1" ]; }
 [ -d .venv/bin ] && PATH="$PWD/.venv/bin:$PATH"
 
 if [ "$only" = fix ]; then
-  (cd toys && cargo fmt --all) && (cd adrift && cargo fmt --all)
+  (cd toys && cargo fmt --all)
   ruff check --fix .
 fi
 
 if want rust; then
   run "rustfmt (toys)" bash -c 'cd toys && cargo fmt --all -- --check'
-  run "rustfmt (adrift)" bash -c 'cd adrift && cargo fmt --all -- --check'
   run "clippy (toys)" bash -c 'cd toys && cargo clippy --workspace --all-targets -- -D warnings'
-  run "clippy (adrift)" bash -c 'cd adrift && cargo clippy -p adrift-core -p adrift-check --all-targets -- -D warnings'
   # the phone's shells and the web's build for iOS and wasm32 only (ci/rust.sh aarch64-apple-ios wasm32-unknown-unknown)
-  run "clippy (ios)" bash -c 'cd toys && cargo clippy -p toy-kit --target aarch64-apple-ios -- -D warnings &&
-    cd ../adrift && cargo clippy -p adrift-core --target aarch64-apple-ios -- -D warnings'
-  run "clippy (web)" bash -c 'cd adrift && cargo clippy -p adrift-web --target wasm32-unknown-unknown -- -D warnings &&
-    cd ../toys && cargo clippy -p toy-kit --no-default-features --features web --target wasm32-unknown-unknown -- -D warnings &&
+  run "clippy (ios)" bash -c 'cd toys && cargo clippy -p toy-kit --target aarch64-apple-ios -- -D warnings'
+  run "clippy (web)" bash -c 'cd toys && cargo clippy -p toy-kit --no-default-features --features web --target wasm32-unknown-unknown -- -D warnings &&
     cargo clippy -p terra-web --target wasm32-unknown-unknown -- -D warnings'
 fi
 if want python; then
