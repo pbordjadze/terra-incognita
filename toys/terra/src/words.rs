@@ -26,6 +26,7 @@ pub const TAGLINES: &[&str] = &[
     "Not a game, not homework",
     "The Earth, with the sound on",
     "Go outside after",
+    "You know you wanna be her",
 ];
 
 /// Left alone this long (seconds) after a touch, the Earth shows a tagline (it starts turning at 4 s).
