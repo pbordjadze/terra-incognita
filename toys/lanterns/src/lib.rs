@@ -322,7 +322,7 @@ impl Toy for Lanterns {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let s = self.size_pt;
         Some(info::Demo::new(
-            "Sky lanterns at Pingxi. Hold one till it pulls.",
+            "Pingxi's sky lanterns. Hold one until it pulls.",
             vec![info::Stroke::hold(
                 0.4,
                 5.5,
@@ -352,7 +352,7 @@ impl Toy for Lanterns {
             Exhibit::sound(
                 "The shamisen",
                 "Edo theatre and storytelling",
-                "Three silk strings struck with a plectrum over a skin, the voice of kabuki and its shows.",
+                "Three silk strings, struck with a plectrum over a skin: the voice of kabuki.",
             )
             .see("Read about the shamisen", "https://en.wikipedia.org/wiki/Shamisen"),
             Exhibit::real(
@@ -364,7 +364,7 @@ impl Toy for Lanterns {
             Exhibit::place(
                 "Pingxi Sky Lantern Festival, Shifen, New Taipei",
                 "The Lantern Festival night, the first full moon of the lunar year",
-                "Lanterns go up all year along Shifen's old railway street; on the festival night, thousands at once.",
+                "Lanterns go up all year on Shifen's old railway street. On the festival night, thousands at once.",
             )
             .see("See the festival", "https://newtaipei.travel/en/news/detail/3199"),
         ]
@@ -372,9 +372,9 @@ impl Toy for Lanterns {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "A sky lantern rises once its flame has heated the air inside enough to outweigh the paper, bamboo and fuel.",
-            "Above the valley's ridges the wind takes it; when the fuel runs out it cools and comes down.",
-            "Hold a finger down to light one, and let go when it pulls. Too soon, and it sags back.",
+            "A sky lantern rises once its flame heats the air inside enough to outweigh paper, bamboo and fuel.",
+            "Above the ridges the wind takes it. When the fuel runs out, it cools and comes down.",
+            "Hold to light one; let go when it pulls. The rules are above.",
         ]))
     }
 
