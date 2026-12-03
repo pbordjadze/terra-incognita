@@ -1,0 +1,440 @@
+//! Dallol (a working title): the hot springs of the Dallol dome in the Danakil Depression, Afar,
+//! Ethiopia, below sea level. Brine at about 108 °C, its pH below zero, wells up through the salt;
+//! as it cools its salt falls out at once, building cones, chimneys and rimmed terraces, and as its
+//! iron meets the air the salt turns from white to green, yellow and at last rust (`brine.rs`,
+//! `vent.rs`, `colour.rs`). Springs go dry and others open. A salt caravan walks the horizon.
+//!
+//! Drawn as a ZX Spectrum program would draw it (`scene.rs` into `screen.rs`'s display file, read out
+//! by `ula.rs` as the ULA did): 256×192 pixels, one ink and one paper to each 8×8 cell, BRIGHT and
+//! FLASH, the border striped by the beeper (`beeper.rs`), the only sound, one bit. A tap opens a
+//! spring; a hold heats one until it boils and throws its brine up; a drag walks the guide along the
+//! rims; a shake loads the field again from tape (`tape.rs`).
+
+pub mod beeper;
+pub mod brine;
+pub mod colour;
+pub mod guide;
+pub mod land;
+pub mod scene;
+pub mod screen;
+pub mod sprites;
+pub mod tape;
+pub mod tune;
+pub mod ula;
+pub mod vent;
+
+use beeper::Beeper;
+use brine::{Event, Field, TOP};
+use guide::Guide;
+use scene::Program;
+use screen::Screen;
+use sprites::Caravan;
+use tape::Tape;
+use toy_kit::chrome::Haptic;
+use toy_kit::info::{Demo, Rules, Stroke, Style};
+use toy_kit::switches::Switch;
+use toy_kit::{Ctx, Phase, PointerEvent, Synth, Toy};
+use ula::{Place, Ula, LINES};
+
+/// The Dallol hydrothermal field (lon, lat).
+pub const PLACE: (f64, f64) = (40.2999, 14.2417);
+pub const SEED: u32 = 0x1982_0423;
+
+const TAP_S: f64 = 0.3;
+const TAP_PT: f64 = 7.0;
+const HOLD_S: f64 = 0.35;
+const FINGERS: usize = 5;
+/// The program goes round its loop 25 times a second.
+const PROGRAM_HZ: f64 = 25.0;
+
+struct Finger {
+    id: u64,
+    down: [f64; 2],
+    down_t: f64,
+    moved: bool,
+    /// The spring it holds (its column), once it has held long enough.
+    spring: Option<usize>,
+    /// The Spectrum's column under it now.
+    x: f32,
+}
+
+pub struct Dallol {
+    field: Field,
+    caravan: Caravan,
+    guide: Guide,
+    program: Program,
+    /// The program's screen, and what the ULA is shown (the same, unless a tape is loading).
+    screen: Screen,
+    shown: Screen,
+    tape: Option<Tape>,
+    ula: Ula,
+    beeper: Beeper,
+    tune: tune::Tune,
+    place: Place,
+    fingers: Vec<Finger>,
+    border: Vec<u8>,
+    size: [u32; 2],
+    ppp: f64,
+    t: f64,
+    drawn_at: Option<i64>,
+    steady: bool,
+    seed: u32,
+}
+
+impl Dallol {
+    fn column(&self, p: [f64; 2]) -> f32 {
+        let k = self.ppp as f32;
+        let s = self.place.to_screen([p[0] as f32 * k, p[1] as f32 * k]);
+        s[0].clamp(2.0, 253.0)
+    }
+
+    /// A point of the section (the Spectrum's pixels) in points on the glass.
+    fn points(&self, x: f32, y: f32) -> [f64; 2] {
+        let g = self.place.to_glass([x + 0.5, y + 0.5]);
+        let k = self.ppp.max(0.01);
+        [g[0] as f64 / k, g[1] as f64 / k]
+    }
+
+    fn feel(&mut self, ctx: &mut Ctx, events: &[Event]) {
+        let mut best: Option<Haptic> = None;
+        for e in events {
+            let h = match e {
+                Event::Geyser { .. } => Haptic::Thud,
+                Event::Open { .. } | Event::Crunch { .. } => Haptic::Firm,
+                Event::Pop { size, .. } if *size >= 1.0 => Haptic::Soft,
+                _ => continue,
+            };
+            if best.is_none_or(|b| h as u8 > b as u8) {
+                best = Some(h);
+            }
+        }
+        if let Some(h) = best {
+            ctx.feel(h);
+        }
+    }
+
+    fn hold(&mut self) {
+        for v in self.field.vents.iter_mut() {
+            v.held = false;
+        }
+        let t = self.t;
+        for i in 0..self.fingers.len() {
+            let f = &self.fingers[i];
+            if f.moved || t - f.down_t < HOLD_S {
+                continue;
+            }
+            let at = match f.spring {
+                Some(x) => vent::near(&self.field, x as f32, 3.0),
+                None => None,
+            };
+            let at = at.or_else(|| {
+                let x = self.fingers[i].x;
+                Some(
+                    vent::near(&self.field, x, 10.0)
+                        .unwrap_or_else(|| vent::open(&mut self.field, x as usize)),
+                )
+            });
+            if let Some(k) = at {
+                let v = &mut self.field.vents[k];
+                v.held = true;
+                v.age = v.age.min(v.life - 5.0);
+                self.fingers[i].spring = Some(v.x);
+            }
+        }
+    }
+
+    /// The border's colour on each raster line down the glass, as the program writes port 254 with the
+    /// speaker's bit: the beeper's bit as the beam passed each line, blue when it was up, black when down.
+    fn stripe(&mut self) {
+        let lines = self.lines();
+        let t0 = self.t - 0.02;
+        for l in 0..lines {
+            let t = t0 + l as f64 * beeper::LINE_S;
+            let up = !self.steady && self.beeper.level(t).unwrap_or(false);
+            self.border[l] = if up { colour::BLUE } else { colour::BLACK };
+        }
+    }
+
+    fn lines(&self) -> usize {
+        ((self.size[1] as f32 / self.place.scale.max(1.0)).ceil() as usize).clamp(1, LINES)
+    }
+
+    fn reset_place(&mut self, ctx: &Ctx) {
+        self.size = [ctx.width.max(1), ctx.height.max(1)];
+        self.ppp = ctx.ppp;
+        self.place = Place::of(self.size[0] as f32, self.size[1] as f32);
+    }
+}
+
+impl Toy for Dallol {
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.ula.ready()
+    }
+
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let size = [ctx.width.max(1), ctx.height.max(1)];
+        Ok(Dallol {
+            field: land::field(SEED),
+            caravan: Caravan::new(),
+            guide: Guide::new(58.0),
+            program: Program::new(),
+            screen: Screen::new(),
+            shown: Screen::new(),
+            tape: None,
+            ula: Ula::new(&ctx.gpu),
+            beeper: Beeper::new(),
+            tune: tune::Tune::new(),
+            place: Place::of(size[0] as f32, size[1] as f32),
+            fingers: Vec::with_capacity(FINGERS),
+            border: vec![0; LINES],
+            size,
+            ppp: ctx.ppp,
+            t: 0.0,
+            drawn_at: None,
+            steady: ctx.reduce_motion,
+            seed: SEED,
+        })
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.reset_place(ctx);
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.steady = ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
+        let x = self.column([e.x, e.y]);
+        match e.phase {
+            Phase::Down => {
+                if self.fingers.len() >= FINGERS || self.fingers.iter().any(|f| f.id == e.id) {
+                    return;
+                }
+                self.fingers.push(Finger {
+                    id: e.id,
+                    down: [e.x, e.y],
+                    down_t: self.t,
+                    moved: false,
+                    spring: None,
+                    x,
+                });
+            }
+            Phase::Move => {
+                let Some(f) = self.fingers.iter_mut().find(|f| f.id == e.id) else {
+                    return;
+                };
+                f.x = x;
+                if f.spring.is_none() && (e.x - f.down[0]).hypot(e.y - f.down[1]) > TAP_PT {
+                    f.moved = true;
+                }
+                if f.moved {
+                    self.guide.target = x;
+                }
+            }
+            Phase::Up | Phase::Cancel => {
+                let Some(i) = self.fingers.iter().position(|f| f.id == e.id) else {
+                    return;
+                };
+                let f = self.fingers.swap_remove(i);
+                let quick = self.t - f.down_t < TAP_S && !f.moved && f.spring.is_none();
+                if quick && e.phase == Phase::Up {
+                    match vent::near(&self.field, f.x, 4.0) {
+                        Some(k) => vent::gulp(&mut self.field, k),
+                        None => {
+                            vent::open(&mut self.field, f.x as usize);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn shaken(&mut self, _ctx: &mut Ctx) {
+        if self.tape.is_some() {
+            return;
+        }
+        self.tape = Some(Tape::new());
+        self.seed = self
+            .seed
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
+        let on = self.field.on;
+        self.field = land::field(self.seed);
+        self.field.on = on;
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, _t: f64, dt: f64) {
+        let dt = dt.clamp(0.0, 0.1);
+        self.t += dt;
+        if ctx.width != self.size[0] || ctx.height != self.size[1] {
+            self.reset_place(ctx);
+        }
+        self.beeper.tick(self.t);
+        self.tune.tick(dt as f32);
+        self.hold();
+        self.field.keep_clear = self.guide.x;
+        self.field.advance(dt as f32);
+        if self.guide.walk(&mut self.field, dt as f32) {
+            self.tune.step(&mut self.beeper, false);
+        }
+        if self.caravan.walk(dt as f32) {
+            self.tune.step(&mut self.beeper, true);
+        }
+        let events = std::mem::take(&mut self.field.events);
+        self.feel(ctx, &events);
+        for e in &events {
+            self.tune.hear(&mut self.beeper, e);
+        }
+        self.field.events = events;
+        self.field.events.clear();
+        let hot = self
+            .field
+            .vents
+            .iter()
+            .filter(|v| v.held)
+            .map(|v| v.heat)
+            .fold(None, |a: Option<f32>, h| Some(a.map_or(h, |a| a.max(h))));
+        if let Some(h) = hot {
+            self.tune.heating(&mut self.beeper, h);
+        }
+        if let Some(tape) = self.tape.as_mut() {
+            tape.run(&mut self.beeper, dt as f32);
+            if tape.done() {
+                self.tape = None;
+            }
+        }
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        let k = (self.t * PROGRAM_HZ).floor() as i64;
+        if self.drawn_at != Some(k) {
+            self.drawn_at = Some(k);
+            self.program
+                .frame(&mut self.screen, &self.field, &self.caravan, &self.guide);
+            match &self.tape {
+                Some(tape) => tape.show(&self.screen, &mut self.shown),
+                None => self.shown.bytes.copy_from_slice(&self.screen.bytes),
+            }
+            self.ula.load(&ctx.gpu, &self.shown.bytes);
+        }
+        self.stripe();
+        self.ula.load_border(&ctx.gpu, &self.border);
+        // FLASH: ink and paper swap every 16 frames of the 50 a second
+        let flash = !self.steady && ((self.t * 50.0) as i64 / 16) % 2 == 1;
+        let lines = self.lines();
+        self.ula
+            .draw(&ctx.gpu, target, self.size, self.place, flash, lines);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.beeper.speaker())
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        if self.ppp <= 0.0 {
+            return Vec::new();
+        }
+        let f = &self.field;
+        let top = |x: usize| (TOP + f.surface(x)) as f32;
+        let mut out = Vec::with_capacity(6);
+        if let Some(v) = f.vents.iter().find(|v| v.alive) {
+            let m = v.mouth();
+            out.push(("spring".into(), self.points(m[0], TOP as f32 + m[1])));
+        }
+        out.push(("mound".into(), self.points(70.0, top(70) + 4.0)));
+        out.push(("rim left".into(), self.points(20.0, top(20) - 6.0)));
+        out.push(("rim right".into(), self.points(90.0, top(90) - 6.0)));
+        out.push((
+            "guide".into(),
+            self.points(self.guide.x, top(self.guide.x as usize) - 8.0),
+        ));
+        out.push(("sky".into(), self.points(128.0, 30.0)));
+        out
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<Demo> {
+        let a = self.anchors();
+        let get = |n: &str| a.iter().find(|(k, _)| k == n).map(|(_, p)| *p);
+        let (mound, spring) = (get("mound")?, get("spring")?);
+        Some(Demo::new(
+            "Acid springs at Dallol. Tap to open one; hold to heat.",
+            vec![Stroke::tap(0.5, mound), Stroke::hold(1.6, 2.6, spring)],
+        ))
+    }
+
+    fn rules(&self) -> Option<Rules> {
+        Some(Rules::lines(&[
+            "Below sea level in Ethiopia's Danakil, brine at 108 °C, more acid than any vinegar, wells up through salt.",
+            "As it cools its salt falls out at once: chimneys, rims, terraces. Why does the white turn green, then yellow, then rust? Its iron meets the air.",
+            "Tap to open a spring. Hold to heat one. Drag to walk the rims.",
+        ]))
+    }
+
+    fn style(&self) -> Option<Style> {
+        Some(Style {
+            name: "the ZX Spectrum",
+            maker: "Sinclair Research",
+            place: "Cambridge",
+            year: 1982,
+        })
+    }
+
+    fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
+        museum()
+    }
+
+    fn switches(&self) -> Vec<Switch> {
+        Switch::all(&brine::RULES, &self.field.on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        if let Some(r) = self.field.on.get_mut(i) {
+            *r = on;
+        }
+    }
+}
+
+fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "ZX Spectrum",
+            "Sinclair Research, Cambridge, 1982",
+            "256 by 192 dots, and only two colours in each square of eight by eight.",
+        )
+        .see(
+            "See one at the Science Museum Group",
+            "https://collection.sciencemuseumgroup.org.uk/objects/co62580/sinclair-zx-spectrum-microcomputer-1982-1985",
+        ),
+        Exhibit::sound(
+            "BEEP",
+            "The Spectrum's own loudspeaker, one bit, 1982",
+            "One note at a time, a length and a pitch in semitones from middle C.",
+        )
+        .see(
+            "Read the manual's chapter on BEEP",
+            "https://worldofspectrum.org/ZXBasicManual/zxmanchap19.html",
+        ),
+        Exhibit::real(
+            "A polyextreme hydrothermal system controlled by iron",
+            "Kotopoulou, García-Ruiz and others, ACS Earth and Space Chemistry, 2018",
+            "Fresh salt is white; as its iron oxidises it turns green, yellow, and finally red.",
+        )
+        .see(
+            "Read the paper",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC6380227/",
+        ),
+        Exhibit::place(
+            "Dallol, in Ethiopia's Afar region",
+            "Below sea level, in one of the hottest places on Earth",
+            "Tours drive three or four hours down from Mekele, with a guide and an escort. Read the travel advice first.",
+        )
+        .see(
+            "Read the UK's travel advice for Ethiopia",
+            "https://www.gov.uk/foreign-travel-advice/ethiopia",
+        ),
+    ]
+}
+
+toy_kit::ios_shell!(Dallol);
