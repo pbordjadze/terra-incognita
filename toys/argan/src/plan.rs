@@ -2,7 +2,7 @@
 //! branches to the nearest fruit no other goat is after (spreading through the tree), down again when it
 //! is full or when there is grass below, out to fruit that has fallen, or a while browsing the leaves.
 
-use crate::herd::{dist, Act, At, Herd, Step, BARE, FULL, GROUND, REACH};
+use crate::herd::{dist, Act, At, Herd, Step, BARE, GROUND, REACH};
 use crate::tree::{Tree, FORK};
 
 impl Herd {
@@ -14,7 +14,7 @@ impl Herd {
             return;
         }
         let in_tree = matches!(self.goats[i].at, At::Node(_));
-        let full = self.goats[i].fed >= FULL;
+        let full = self.goats[i].fed >= self.goats[i].full;
         if in_tree && (full || !self.on[BARE]) {
             self.plan_down(tree, i);
         } else if !in_tree && full {
@@ -35,19 +35,55 @@ impl Herd {
     /// Nothing ripe: browse the leaves where it is, or stand and look about.
     fn idle(&mut self, tree: &Tree, i: usize) {
         let t = self.t;
-        let g = &mut self.goats[i];
-        if let At::Node(n) = g.at {
-            if g.rng.unit() < 0.6 {
+        if let At::Node(n) = self.goats[i].at {
+            let crowd = self.crowd(tree.at(n), i);
+            if crowd == 0 && self.goats[i].rng.unit() < 0.6 {
+                let g = &mut self.goats[i];
                 let until = t + g.rng.range(1.0, 2.5);
                 g.act = Act::Leaves { node: n, until };
                 return;
             }
-            // or hop to a neighbouring branch
-            let _ = tree;
+            // or off along the branches to where no other goat is
+            if let Some(to) = self.quiet_perch(tree, i) {
+                let mut path = std::mem::take(&mut self.scratch);
+                tree.path(n, to, &mut path);
+                let g = &mut self.goats[i];
+                g.route.extend(path.iter().map(|&p| Step::Node(p)));
+                self.scratch = path;
+                g.act = Act::Stand { until: t + 0.2 };
+                return;
+            }
         }
+        let g = &mut self.goats[i];
         g.act = Act::Stand {
             until: t + g.rng.range(0.6, 1.6),
         };
+    }
+
+    /// How many other goats are within a metre of `p`.
+    fn crowd(&self, p: [f64; 2], me: usize) -> usize {
+        self.goats
+            .iter()
+            .enumerate()
+            .filter(|&(j, g)| j != me && dist(g.pos, p) < 1.0)
+            .count()
+    }
+
+    /// Of a few perches picked at random, the one with fewest goats about it.
+    fn quiet_perch(&mut self, tree: &Tree, i: usize) -> Option<usize> {
+        let mut best: Option<(usize, usize)> = None;
+        for _ in 0..5 {
+            let n = FORK + (self.goats[i].rng.bits() as usize) % (tree.nodes.len() - FORK);
+            let node = &tree.nodes[n];
+            if node.w < 0.06 || node.rest[0].abs() > 2.2 || node.out < 0.25 {
+                continue;
+            }
+            let c = self.crowd(tree.at(n), i);
+            if best.is_none_or(|b| c < b.1) {
+                best = Some((n, c));
+            }
+        }
+        best.map(|b| b.0)
     }
 
     fn lie_spot(&mut self, i: usize) -> f64 {
@@ -60,7 +96,7 @@ impl Herd {
     fn plan_down(&mut self, tree: &Tree, i: usize) {
         self.release(i);
         let x = self.lie_spot(i);
-        let last = if self.goats[i].fed >= FULL {
+        let last = if self.goats[i].fed >= self.goats[i].full {
             Step::Lie
         } else {
             Step::Graze
@@ -105,8 +141,8 @@ impl Herd {
             .map(|(k, f)| {
                 // nearest, but not where other goats already are: they spread through the tree
                 let q = tree.at(f.node);
-                let crowd = self.goats.iter().filter(|g| dist(g.pos, q) < 0.9).count() as f64;
-                (dist(q, p) + 1.5 * crowd, k)
+                let crowd = self.goats.iter().filter(|g| dist(g.pos, q) < 1.0).count() as f64;
+                (dist(q, p) + 2.5 * crowd, k)
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, k)) = best else { return false };
@@ -180,7 +216,7 @@ impl Herd {
                 until: t + g.rng.range(1.0, 1.5),
             },
             Step::Lie => Act::Lie {
-                until: t + g.rng.range(10.0, 16.0),
+                until: t + g.rng.range(8.0, 12.0),
                 spit: t + 1.0,
             },
             Step::Graze => Act::Graze {

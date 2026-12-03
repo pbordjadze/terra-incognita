@@ -89,6 +89,8 @@ pub struct Goat {
     pub size: f64,
     pub horns: u8,
     pub fed: u32,
+    /// how many fruit fill this goat (each its own)
+    pub full: u32,
     /// stones still to spit
     pub stones: u32,
     /// when it last bleated, and its gait's phase
@@ -154,7 +156,6 @@ pub struct Herd {
 }
 
 /// Fed this many fruit, a goat comes down to lie and chew.
-pub(crate) const FULL: u32 = 5;
 
 impl Herd {
     pub fn new(tree: &Tree) -> Herd {
@@ -183,6 +184,7 @@ impl Herd {
                 size,
                 horns,
                 fed: 0,
+                full: 6 + (i as u32 * 5) % 6,
                 stones: 0,
                 bleat: -10.0,
                 gait: 0.3 * i as f64,
@@ -420,7 +422,7 @@ impl Herd {
             return;
         }
         if self.on[RIPENS] {
-            self.next_fruit = self.t + self.rng.range(0.9, 2.0);
+            self.next_fruit = self.t + self.rng.range(0.6, 1.3);
             if self.fruit.len() < 22 {
                 self.grow_fruit(tree, None, 0.0);
             }

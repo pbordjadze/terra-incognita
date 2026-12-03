@@ -37,8 +37,8 @@ nomination: 1998"; "The area is known for its endemic species, the argan (Argani
 multiple uses in cooking, medicines and cosmetics."
 
 **Invented for the toy.** The tree's shape (`tree.rs`: a low fork and five spreading limbs, from photographs'
-general habit, not a measured tree); the herd of nine with two kids; a goat full after five fruit; how long it
-lies (10–16 s) and how often it spits (every 2–3 s); the fruit ripening a few a second, and a finger ripening a
+general habit, not a measured tree); the herd of nine with two kids; a goat full after six to eleven fruit (each its own); how long it
+lies (8–12 s) and how often it spits (every 2–3 s); the fruit ripening a few a second, and a finger ripening a
 handful at once (real fruit takes months); a shake bringing ripe fruit down; grass coming up within seconds
 when the "bare ground" rule is off. The day's skies run in two minutes. The herder stands still; nothing here
 says how herders at this place dress, and he is drawn plain, hooded against the sun.

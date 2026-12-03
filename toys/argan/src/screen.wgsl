@@ -59,7 +59,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let k = fract(day);
   let sy = mix(0.22, 1.02, smoothstep(0.0, 0.62, k)) * hor;
   let sun_on = 1.0 - smoothstep(0.6, 0.64, k);
-  let sp = vec2<f32>(size.x * 0.7, sy);
+  let sp = vec2<f32>(size.x * 0.76, sy);
   let sr = size.x * 0.06;
   let sd = length((px - sp) * vec2<f32>(1.0, 1.0 + 0.4 * smoothstep(0.45, 0.6, k)));
   let disc = (1.0 - smoothstep(sr - 1.5 * ppp, sr + 1.5 * ppp, sd)) * sun_on * step(px.y, hor);

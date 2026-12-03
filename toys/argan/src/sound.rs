@@ -356,7 +356,8 @@ impl Synth for Voice {
                 .room
                 .as_mut()
                 .map_or(0.0, |rm| rm.tick(0.5 * (dry[0] + dry[1])));
-            let o = [dry[0] + wet * 0.55, dry[1] + wet * 0.55];
+            // the house's level: loud enough to fill the room
+            let o = [(dry[0] + wet * 0.55) * 2.8, (dry[1] + wet * 0.55) * 2.8];
             let o = [o[0] / (1.0 + o[0].abs()), o[1] / (1.0 + o[1].abs())];
             if channels >= 2 {
                 out[f * channels] = o[0];
