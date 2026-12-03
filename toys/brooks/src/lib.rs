@@ -96,6 +96,10 @@ pub struct Brooks {
 
 impl Brooks {
     fn paint_scene(&mut self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(away) = self.away.as_ref() {
+            return away.ready();
+        }
         if let Some(studio) = self.studio.as_mut() {
             if self.painted < board::PARTS {
                 board::paint(&mut studio.canvas, self.painted);
@@ -151,10 +155,6 @@ impl Brooks {
     /// (`wait`: waiting for the frame in hand). False when the painter is here.
     #[cfg(not(target_arch = "wasm32"))]
     fn away(&mut self, ctx: &Ctx, f: i64, wait: bool) -> bool {
-        if self.away.is_none() && self.step >= STEPS && self.painted >= board::PARTS {
-            // the scene painted and no frame half done: the painter goes to its own thread
-            self.away = self.studio.take().map(|s| painter::Away::start(*s));
-        }
         let Some(away) = self.away.as_ref() else {
             return false;
         };
@@ -219,9 +219,13 @@ impl Toy for Brooks {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let surface = surface::Surface::new(&ctx.gpu);
         Ok(Brooks {
+            // natively the painter works on its own thread from the start, the scene painted there
+            #[cfg(not(target_arch = "wasm32"))]
+            studio: None,
+            #[cfg(target_arch = "wasm32")]
             studio: Some(Box::default()),
             #[cfg(not(target_arch = "wasm32"))]
-            away: None,
+            away: Some(painter::Away::start(Studio::new())),
             out: Some(vec![0; NX * NY * 4]),
             band: None,
             painted: 0,

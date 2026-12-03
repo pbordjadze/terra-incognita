@@ -93,17 +93,42 @@ type Job = (Falls, i64, Vec<u16>);
 pub struct Away {
     job: std::sync::Arc<std::sync::Mutex<Option<Job>>>,
     done: std::sync::mpsc::Receiver<Vec<u16>>,
+    painted: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Away {
+    /// The painter at work from the start: the scene painted first (the toy warm once it is), then
+    /// frames as they come.
     pub fn start(mut studio: Studio) -> Away {
         let job = std::sync::Arc::new(std::sync::Mutex::new(None::<Job>));
         let (outbox, done) = std::sync::mpsc::channel();
         let desk = job.clone();
-        std::thread::spawn(move || loop {
+        let painted = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let done_painting = painted.clone();
+        std::thread::spawn(move || {
+            for part in 0..crate::board::PARTS {
+                crate::board::paint(&mut studio.canvas, part);
+            }
+            done_painting.store(true, std::sync::atomic::Ordering::Release);
+            Self::work(studio, &desk, &outbox);
+        });
+        Away { job, done, painted }
+    }
+
+    /// Whether the scene is painted.
+    pub fn ready(&self) -> bool {
+        self.painted.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    fn work(
+        mut studio: Studio,
+        desk: &std::sync::Arc<std::sync::Mutex<Option<Job>>>,
+        outbox: &std::sync::mpsc::Sender<Vec<u16>>,
+    ) {
+        loop {
             // it ends when the toy is gone (the desk its own alone, or the outbox closed)
-            if std::sync::Arc::strong_count(&desk) == 1 {
+            if std::sync::Arc::strong_count(desk) == 1 {
                 break;
             }
             let next = desk.lock().ok().and_then(|mut j| j.take());
@@ -118,8 +143,7 @@ impl Away {
             if outbox.send(out).is_err() {
                 break;
             }
-        });
-        Away { job, done }
+        }
     }
 
     /// A frame to paint, into `out`; given back if the painter's desk can't be had this moment.
