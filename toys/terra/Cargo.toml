@@ -72,10 +72,11 @@ minarets = { path = "../minarets" }
 boobies = { path = "../boobies", optional = true }
 jindo = { path = "../jindo", optional = true }
 kungu = { path = "../kungu", optional = true }
+dallol = { path = "../dallol", optional = true }
 
 [features]
 # Off in every build that ships (the iPhone's, Android's, the web's); on in CI's check of Terra and in lint.
-backlog = ["dep:boobies", "dep:kungu", "dep:jindo"]
+backlog = ["dep:boobies", "dep:kungu", "dep:dallol", "dep:jindo"]
 
 [[bin]]
 name = "terra-check"

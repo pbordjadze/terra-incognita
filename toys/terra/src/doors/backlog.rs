@@ -33,6 +33,16 @@ pub fn doors() -> Vec<Door> {
             open: rooms::open::<kungu::Kungu>,
         },
         Door {
+            id: "dallol",
+            name: "Dallol",
+            place: "Afar, Ethiopia",
+            line: "Acid springs; salt turning to rust.",
+            at: [dallol::PLACE.0, dallol::PLACE.1],
+            tint: [0.92, 0.86, 0.30],
+            degree: 3,
+            open: rooms::open::<dallol::Dallol>,
+        },
+        Door {
             id: "jindo",
             name: "Jindo",
             place: "South Jeolla, South Korea",
