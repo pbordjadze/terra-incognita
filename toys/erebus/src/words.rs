@@ -1,6 +1,6 @@
 //! The toy's words (the demo, the rules, the style's credit, the museum's labels) and its saved state.
 
-use crate::sim::{World, LAYER, MAX_VENTS, SPAN};
+use crate::sim::{World, LAYER, MAX_LAYERS, MAX_VENTS, SPAN};
 use toy_kit::info::{Demo, Exhibit, Rules, Stroke, Style};
 
 /// Where the demo's finger holds the snow (world m): between the opening's vents, so a new one opens.
@@ -102,7 +102,7 @@ pub fn restore(w: &mut World, saved: &str) {
         vent.push = 0.0;
         vent.base = c[1].clamp(0.2, 0.9);
         vent.flux = vent.base;
-        let layers = (c[2].clamp(0.0, 9.5) / LAYER) as usize;
+        let layers = (c[2] / LAYER).round().clamp(0.0, MAX_LAYERS as f64) as usize;
         vent.tower.fall_at = vent.tower.fall_at.max(layers as f64 * LAYER + 0.5);
         fresh.grow(i, layers);
     }
@@ -110,4 +110,24 @@ pub fn restore(w: &mut World, saved: &str) {
     fresh.events.clear();
     fresh.on = w.on;
     *w = fresh;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::FALL;
+
+    #[test]
+    fn what_it_saves_comes_back_the_same_even_past_the_fall() {
+        let mut w = World::new(2);
+        w.on[FALL] = false;
+        for _ in 0..(40 * 60) {
+            w.step(1.0 / 60.0);
+        }
+        let saved = save(&w);
+        let mut back = World::new(7);
+        back.on = w.on;
+        restore(&mut back, &saved);
+        assert_eq!(save(&back), saved);
+    }
 }
