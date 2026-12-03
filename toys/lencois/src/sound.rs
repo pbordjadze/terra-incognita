@@ -104,16 +104,7 @@ impl Pluck {
             live: false,
         }
     }
-    fn start(
-        &mut self,
-        freq: f32,
-        rate: f32,
-        vel: f32,
-        bright: f32,
-        wait: usize,
-        pan: f32,
-        n: &mut Noise,
-    ) {
+    fn start(&mut self, freq: f32, rate: f32, vel: f32, bright: f32, wait: usize, n: &mut Noise) {
         let len = ((rate / freq.max(20.0)) as usize).clamp(2, self.line.len());
         self.len = len;
         self.at = 0;
@@ -126,7 +117,6 @@ impl Pluck {
         }
         self.damp = 0.498;
         self.gain = 1.0;
-        self.pan = pan;
         self.wait = wait;
         self.live = true;
     }
@@ -373,7 +363,8 @@ impl Band {
         let rate = self.rate;
         let (strings, noise) = (&mut self.strings, &mut self.noise);
         if let Some(s) = strings.get_mut(i) {
-            s.start(freq, rate, vel, bright, wait, pan, noise);
+            s.start(freq, rate, vel, bright, wait, noise);
+            s.pan = pan;
         }
     }
 

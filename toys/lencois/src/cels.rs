@@ -614,7 +614,7 @@ fn ripples(b: &mut Brush, w: &Weather) {
             let pts: Vec<[f64; 2]> = (0..=12)
                 .map(|i| {
                     let a = std::f64::consts::PI * (1.0 + i as f64 / 12.0);
-                    [r.x + rx * a.cos(), r.y + ry * a.sin() * -1.0 + 0.01]
+                    [r.x + rx * a.cos(), r.y - ry * a.sin() + 0.01]
                 })
                 .collect();
             b.ink_col(&pts, 0.8 * (1.0 - k), INK, (1.0 - k) as f32);

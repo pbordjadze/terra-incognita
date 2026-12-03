@@ -11,10 +11,10 @@ use crate::stage::{self, ground, CHANNEL_X, RIVER_HIGH, RIVER_LOW, SILL, SILL_X}
 
 /// Seconds a year takes.
 pub const YEAR: f64 = 80.0;
-/// Where the year starts when the toy opens (0 is the first of January): April, the rains well on.
-pub const OPENS: f64 = 0.27;
+/// Where the year starts when the toy opens (0 is the first of January): April, the rains still falling, the lagoon two-thirds full.
+pub const OPENS: f64 = 0.36;
 /// The lagoon's level when it opens.
-pub const OPENS_LEVEL: f64 = 2.9;
+pub const OPENS_LEVEL: f64 = 4.5;
 
 /// The rules a switch can turn off.
 pub const RULES: [&str; 3] = [

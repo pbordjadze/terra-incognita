@@ -1,3 +1,3 @@
-{ "_": "Left alone: April, a shower over the hollow, the lagoon rising up the slopes; eggs in the sand hatch on the beat, the fleas row, the traíra prowls; the clouds go, and by July the river joins the lagoon and the fish come in.", "size": [1179, 2556], "ppp": 3, "seconds": 24, "fps": 24, "events": [],
+{ "_": "Left alone: May, a shower over the hollow, the lagoon rising up the slopes; eggs in the sand hatch on the beat, the fleas row, the traíra prowls; by June the river stands over the saddle, joins the lagoon and the fish come in.", "size": [1179, 2556], "ppp": 3, "seconds": 24, "fps": 24, "events": [],
   "film": { "from": 0.0, "to": 24.0, "every": 0.041666667 },
   "shots": [0.1, 1.0, 4.0, 8.0, 12.0, 16.0, 20.0, 23.5], "audio": true }
