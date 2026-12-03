@@ -77,7 +77,7 @@ impl Sound {
             heard_spawns: 0,
             heard_gulps: 0,
             clicked: 0.0,
-            noise: Noise::new(0x5EA_1848),
+            noise: Noise::new(0x05EA_1848),
             pink: Pink::default(),
             piano: [Key::default(); VOICES],
             next: 0,
@@ -350,7 +350,7 @@ impl Synth for Hall {
             l += el;
             r += er;
             let (wl, wr) = self.echo.tick(l, r);
-            let gain = 0.55;
+            let gain = 0.9;
             let fl = settled(soft((l + 0.16 * wl) * gain));
             let fr = settled(soft((r + 0.16 * wr) * gain));
             put(&mut out[f * ch..f * ch + ch], fl, fr);

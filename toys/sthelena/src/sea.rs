@@ -125,7 +125,7 @@ pub fn metres_per_x(l: &Layout, z: f32) -> f32 {
 
 impl Sea {
     pub fn new(home: f32) -> Sea {
-        let mut rng = Rng::new(0x5_7E1E_4A);
+        let mut rng = Rng::new(0x057E_1E4A);
         let mut sharks = [Shark::default(); SHARKS];
         for (i, s) in sharks.iter_mut().enumerate() {
             let female = i % 2 == 0;
@@ -335,8 +335,12 @@ impl Sea {
         let w = self.sharks[i].wander + self.rng.range(-1.0, 1.0) * dt * 0.6;
         self.sharks[i].wander = w.clamp(-1.0, 1.0);
         if !self.on[2] {
-            // the lee forgotten: out to sea, and away
-            return (std::f32::consts::FRAC_PI_2 + 0.3 * s.wander, 1.25, false);
+            // the lee forgotten: down, out to sea, and away
+            self.sharks[i].deep_aim = 3.0;
+            return (std::f32::consts::FRAC_PI_2 + 0.3 * s.wander, 2.6, false);
+        }
+        if s.deep_aim > 2.8 {
+            self.sharks[i].deep_aim = 0.8 + s.seed;
         }
         if let Some((pi, d, bearing)) = self.smell(l, &s) {
             let r = self.patches[pi].radius;
@@ -418,11 +422,11 @@ impl Sea {
             let x = s.x;
             self.heard.gulp_pan = x;
             let z = s.z;
-            let size = s.length * 0.35;
+            let size = s.length * 0.25;
             self.ring(x, z, size);
         }
         // a new depth to settle at, now and then
-        if self.rng.f() < dt * 0.05 {
+        if self.on[2] && self.rng.f() < dt * 0.05 {
             let d = self.rng.range(0.2, 2.6);
             self.sharks[i].deep_aim = d;
         }

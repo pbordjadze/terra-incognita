@@ -348,8 +348,8 @@ fn pack(l: &Layout, sea: &Sea, s: &Show) -> Vec<[f32; 4]> {
     let base = base + PATCHES * 2;
     for (k, r) in sea.rings.iter().enumerate().filter(|(_, r)| r.alive) {
         let [sx, sy] = l.screen(r.x, r.z, s.scroll);
-        let grow = r.size * (0.6 + r.age * 1.1);
-        d[base + k] = [sx, sy, grow * l.f / r.z, (1.0 - r.age / 3.5).max(0.0)];
+        let grow = r.size * (0.5 + r.age * 0.45);
+        d[base + k] = [sx, sy, grow * l.f / r.z, 0.6 * (1.0 - r.age / 3.5).max(0.0)];
     }
     // (a metre across at the near water, for the shader's brush sizes)
     d[3][3] = l.hc / metres_per_x(l, Z_NEAR);

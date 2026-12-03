@@ -14,8 +14,8 @@ fn plateau(x: f32, a: f32, b: f32, e: f32) -> f32 {
 // The near cliffs and hills.
 fn main_h(x: f32) -> f32 {
   let barn = 0.235 * plateau(x, -0.3, 0.34, 0.1) + 0.008 * sin(x * 37.0) * plateau(x, -0.3, 0.3, 0.05);
-  let flag = 0.27 * bump(x, 0.5, 0.085);
-  let sugar = 0.215 * pow(max(1.0 - abs(x - 0.71) / 0.1, 0.0), 1.25);
+  let flag = 0.22 * bump(x, 0.5, 0.13);
+  let sugar = 0.19 * pow(max(1.0 - abs(x - 0.71) / 0.14, 0.0), 0.9);
   let munden = (0.13 + 0.025 * sin(x * 11.0)) * plateau(x, 0.74, 1.46, 0.08);
   let ladder = (0.198 + 0.004 * sin(x * 60.0)) * plateau(x, 1.565, 2.02, 0.015);
   let west = (0.17 - 0.08 * max(x - 2.0, 0.0)) * plateau(x, 1.98, 2.7, 0.1);
