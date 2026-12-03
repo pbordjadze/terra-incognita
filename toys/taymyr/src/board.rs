@@ -5,7 +5,7 @@
 //! by hand, so they never sit quite still.
 
 use crate::cel::{INK, WHITE};
-use crate::view::{elevation, View, CAM_H, FAR_EDGE, NEAR_EDGE, RIDGE, RIDGE_E, Z_BOTTOM};
+use crate::view::{elevation, View, FAR_EDGE, NEAR_EDGE, RIDGE, RIDGE_E, Z_BOTTOM};
 use toy_kit::paint::Painter;
 
 /// A small hash: the same strokes every time the board is drawn.
@@ -46,8 +46,7 @@ pub fn ridge_e(x: f32) -> f32 {
     RIDGE_E + (x * 0.031).sin() * 3.0 + (x * 0.083 + 1.3).sin() * 1.4 + (x * 0.19).sin() * 0.5
 }
 
-/// The sun's point (px) and radius: low in the south-west behind the camera's left shoulder would be
-/// truer for an autumn evening; it is drawn low in the north-east, where a morning crossing would see it.
+/// The sun's point (px) and radius: low over the far ridge, as at the ends of an autumn day.
 pub fn sun(v: &View) -> ([f32; 2], f32) {
     ([v.w * 0.7, v.yh - v.h * 0.085], v.w.min(v.h) * 0.05)
 }
@@ -140,7 +139,8 @@ fn ridge_line(p: &mut Painter, v: &View) {
         let x0 = -hw + 2.0 * hw * i as f32 / n as f32;
         let x1 = -hw + 2.0 * hw * (i + 1) as f32 / n as f32;
         let (a, b) = (pt(x0), pt(x1));
-        let depth = v.f * (CAM_H - RIDGE_E + 4.0) / RIDGE - (a[1] - v.yh);
+        let low = v.px(x0, RIDGE - 22.0, elevation(RIDGE - 22.0));
+        let depth = (low[1] - a[1]).max(2.0 * k);
         p.line(
             [a[0], a[1] + depth * 0.5],
             [b[0], b[1] + depth * 0.5],
@@ -169,16 +169,9 @@ fn ridge_line(p: &mut Painter, v: &View) {
             p.line([x0, y], [x0 + reach, y + droop], 0.55 * k, 0.6, WHITE);
         }
     }
-    // farther hills: one quiet line nearer the horizon
-    for i in 0..40 {
-        let x0 = v.w * (i as f32 / 40.0 - 0.05) * 1.1;
-        let x1 = v.w * ((i + 1) as f32 / 40.0 - 0.05) * 1.1;
-        let y = |x: f32| v.yh - v.h * 0.012 - (x * 0.004 / k).sin() * v.h * 0.006;
-        p.line([x0, y(x0)], [x1, y(x1)], 0.6 * k, 0.7, WHITE);
-    }
 }
 
-/// The near bank under the camera: big sedge tussocks and stones, cut large.
+/// The near bank under the camera: big sedge tussocks, cut large.
 fn near_bank(p: &mut Painter, v: &View) {
     let k = v.ppp;
     for i in 0..170u32 {
@@ -202,21 +195,6 @@ fn near_bank(p: &mut Painter, v: &View) {
                 WHITE,
             );
         }
-    }
-    for i in 0..9u32 {
-        let z = Z_BOTTOM + (NEAR_EDGE - Z_BOTTOM) * h(i, 41);
-        let x = (h(i, 42) * 2.0 - 1.0) * v.half_width(z);
-        let c = v.px(x, z, elevation(z));
-        let r = (0.25 + 0.3 * h(i, 43)) * v.scale(z);
-        p.disc(c, r + 1.4 * k, 0.6, WHITE);
-        p.disc(c, r, 0.6, INK);
-        p.line(
-            [c[0] - r * 0.5, c[1] - r * 0.2],
-            [c[0] + r * 0.3, c[1] - r * 0.5],
-            0.6 * k,
-            0.6,
-            WHITE,
-        );
     }
 }
 

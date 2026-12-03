@@ -125,7 +125,7 @@ fn walking(kind: Kind, d: usize, shaking: bool) -> (Vec<Part>, Vec<Part>) {
     let mut back = Vec::with_capacity(8);
     let mut front = Vec::with_capacity(32);
     let ph = d as f32 / WALK_DRAWINGS as f32 * std::f32::consts::TAU;
-    let amp = if shaking { 0.0 } else { 0.42 };
+    let amp = if shaking { 0.0 } else { 0.55 };
     let body_y = legl * k + 0.06 * k;
     let lift = if shaking {
         0.0
@@ -133,7 +133,7 @@ fn walking(kind: Kind, d: usize, shaking: bool) -> (Vec<Part>, Vec<Part>) {
         (ph * 2.0).cos() * 0.025 * k
     };
     let jig = if shaking {
-        if d % 2 == 0 {
+        if d.is_multiple_of(2) {
             0.05
         } else {
             -0.05
@@ -152,18 +152,24 @@ fn walking(kind: Kind, d: usize, shaking: bool) -> (Vec<Part>, Vec<Part>) {
     ] {
         let a = ph + off * std::f32::consts::TAU;
         let swing = a.sin() * amp;
-        let bend = (a.cos().max(0.0)) * 0.9 * amp / 0.42 + 0.12;
+        let bend = (a.cos().max(0.0)) * 1.3 + 0.15;
         let (knee, hoof) = leg(top, swing, bend, legl * k);
         let list = if far { &mut back } else { &mut front };
-        list.push(part(top, knee, 0.075 * k));
-        list.push(part(knee, hoof, 0.045 * k));
+        list.push(part(top, knee, 0.06 * k));
+        list.push(part(knee, hoof, 0.03 * k));
     }
     let by = body_y + 0.12 * k + lift;
     let mut body = vec![
         part(
-            [-0.55 * k + jig, by],
-            [0.45 * k + jig, by + 0.04 * k],
-            0.27 * k,
+            [-0.5 * k + jig, by],
+            [0.42 * k + jig, by + 0.04 * k],
+            0.31 * k,
+        ),
+        // the shoulders' hump
+        part(
+            [0.22 * k + jig, by + 0.1 * k],
+            [0.36 * k + jig, by + 0.12 * k],
+            0.28 * k,
         ),
         part(
             [0.42 * k + jig, by + 0.05 * k],
@@ -328,14 +334,14 @@ fn swimmer(p: &mut Painter, view: &View, pl: &Place, deer: &Deer, hair: bool) {
         [dx / l, dy / l]
     };
     let chest = pl.pt([0.45 * k, 0.0]);
-    let wake = 2.6 * k * pl.s;
+    let wake = 1.1 * k * pl.s;
     for side in [-1.0f32, 1.0] {
         let n = [-dir[1] * side, dir[0] * side];
         let end = [
             chest[0] - dir[0] * wake + n[0] * wake * 0.42,
             chest[1] - dir[1] * wake * 0.55 + n[1] * wake * 0.25,
         ];
-        p.line(chest, end, (0.025 * pl.s).max(0.6), 0.8, WHITE);
+        p.line(chest, end, (0.016 * pl.s).max(0.5), 0.8, WHITE);
     }
     let parts = swimming(deer.kind, d, hair);
     lay(p, pl, &parts);
@@ -348,13 +354,16 @@ fn swimmer(p: &mut Painter, view: &View, pl: &Place, deer: &Deer, hair: bool) {
         0.5,
         INK,
     );
-    p.line(
-        pl.pt([-0.62 * k, 0.0]),
-        pl.pt([0.62 * k, 0.0]),
-        (0.02 * pl.s).max(0.55),
-        0.6,
-        WHITE,
-    );
+    // the ripple where the water closes, cut in two short strokes either side
+    for (a, b) in [(-0.7, -0.38), (0.5, 0.78)] {
+        p.line(
+            pl.pt([a * k, 0.0]),
+            pl.pt([b * k, 0.0]),
+            (0.018 * pl.s).max(0.5),
+            0.6,
+            WHITE,
+        );
+    }
     let head_y = if hair { 0.48 } else { 0.3 };
     engrave(
         p,

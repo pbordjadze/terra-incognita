@@ -33,7 +33,7 @@ const DRAWINGS_HZ: f64 = 12.0;
 const STILL_HZ: f64 = 3.0;
 /// How near a leader a touch takes her (points), and the opening's run (simulated seconds).
 const REACH_PT: f32 = 150.0;
-const RUN_IN: f32 = 150.0;
+const RUN_IN: f32 = 6.0;
 
 struct Finger {
     id: u64,
@@ -119,8 +119,10 @@ impl Taymyr {
     fn touch(&mut self, id: u64, p: [f32; 2]) {
         let k = self.view.ppp;
         let (gx, gz) = self.view.ground(p);
-        let mut g = self.herd.nearest_group(p, REACH_PT * k);
-        if g.is_none() && gz > FAR_EDGE - 4.0 {
+        let on_slope = gz > FAR_EDGE + 3.0;
+        let reach = if on_slope { 40.0 } else { REACH_PT };
+        let mut g = self.herd.nearest_group(p, reach * k);
+        if g.is_none() && on_slope {
             // the far bank: a new group comes over the ridge there
             let n = 18 + (self.herd.rand() * 24.0) as usize;
             g = self.herd.spawn(gx, n, 0.0);
@@ -201,7 +203,7 @@ impl Taymyr {
         let k = self.view.ppp as f64;
         let pt = |p: [f32; 2]| [p[0] as f64 / k, p[1] as f64 / k];
         let mut v = vec![
-            ("water".into(), pt(self.view.px(0.0, 90.0, 0.0))),
+            ("water".into(), pt(self.view.px(0.0, 60.0, 0.0))),
             (
                 "far".into(),
                 pt(self
@@ -212,21 +214,21 @@ impl Taymyr {
                 "landing".into(),
                 pt(self.view.px(0.0, NEAR_EDGE + 4.0, 0.0)),
             ),
-            ("left".into(), pt(self.view.px(-14.0, 70.0, 0.0))),
-            ("right".into(), pt(self.view.px(14.0, 70.0, 0.0))),
+            ("left".into(), pt(self.view.px(-9.0, 45.0, 0.0))),
+            ("right".into(), pt(self.view.px(9.0, 45.0, 0.0))),
         ];
         // the swimming leader nearest the middle of the river, if any
         let mut best: Option<(f32, [f32; 2])> = None;
         for g in self.herd.groups.iter().filter(|g| g.live) {
             let d = &self.herd.deer[g.leader as usize];
             if d.state == State::Swim {
-                let score = (d.z - 110.0).abs();
+                let score = (d.z - 60.0).abs();
                 if best.is_none_or(|b| score < b.0) {
                     best = Some((score, self.view.px(d.x, d.z, 0.0)));
                 }
             }
         }
-        let leader = best.map(|b| b.1).unwrap_or(self.view.px(0.0, 120.0, 0.0));
+        let leader = best.map(|b| b.1).unwrap_or(self.view.px(0.0, 60.0, 0.0));
         v.push(("leader".into(), pt(leader)));
         v
     }
@@ -244,7 +246,7 @@ impl Toy for Taymyr {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let view = view_of(ctx);
         let mut herd = Herd::new(view, 0x7A1_4D33);
-        herd.run_in(RUN_IN);
+        herd.opening(RUN_IN);
         let (board, stack) = textures(ctx);
         let stack_view = stack.create_view(&Default::default());
         let camera = camera(ctx, &stack_view);

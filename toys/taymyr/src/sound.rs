@@ -251,7 +251,7 @@ impl Synth for Voice {
             let y = self.track.tick(m, sr);
             let y = y - self.hp.low(y, 70.0, sr);
             let side = (l - r) * 0.3;
-            let (left, right) = (soft((y + side) * 1.6), soft((y - side) * 1.6));
+            let (left, right) = (soft((y + side) * 0.66), soft((y - side) * 0.66));
             if channels >= 2 {
                 out[fr * channels] = left;
                 out[fr * channels + 1] = right;

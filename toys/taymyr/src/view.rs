@@ -7,15 +7,15 @@
 //! speck.
 
 /// The camera's height above the water (m).
-pub const CAM_H: f32 = 20.0;
+pub const CAM_H: f32 = 12.0;
 /// The ground at the bottom of the glass (m north of the camera).
-pub const Z_BOTTOM: f32 = 21.0;
+pub const Z_BOTTOM: f32 = 16.0;
 /// The water's near edge and far edge (m north).
-pub const NEAR_EDGE: f32 = 30.0;
-pub const FAR_EDGE: f32 = 210.0;
+pub const NEAR_EDGE: f32 = 22.0;
+pub const FAR_EDGE: f32 = 120.0;
 /// The ridge the herd comes over, and its height (m).
-pub const RIDGE: f32 = 300.0;
-pub const RIDGE_E: f32 = 23.0;
+pub const RIDGE: f32 = 190.0;
+pub const RIDGE_E: f32 = 18.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -101,7 +101,7 @@ impl View {
 
 /// How much larger than true a figure at `z` is drawn.
 pub fn exag(z: f32) -> f32 {
-    (z / 26.0).max(1.0).powf(0.5)
+    (z / 30.0).max(1.0).powf(0.3)
 }
 
 #[cfg(test)]
@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn the_ground_is_where_it_is_drawn() {
         let v = View::new(1179.0, 2556.0, 3.0);
-        for &(x, z) in &[(0.0, 40.0), (12.0, 150.0), (-30.0, 250.0)] {
+        for &(x, z) in &[(0.0, 40.0), (12.0, 100.0), (-30.0, 160.0)] {
             let p = v.px(x, z, elevation(z));
             let (gx, gz) = v.ground(p);
             assert!((gz - z).abs() < 2.0, "{z} came back {gz}");

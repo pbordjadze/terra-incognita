@@ -33,12 +33,11 @@ fetches. What is ours (invented, or a choice where the sources are silent) is sa
 - Katyryk's place: Russian Wikipedia, "Катырык": 71°16′27″ N, 99°23′22″ E. The toy's `PLACE` is the
   village; the crossing is 8 km from it.
 
-**Ours:** the river's width in the toy (180 m), its current (0.75 m/s mid-stream), the slope and its
+**Ours:** the river's width in the toy (about 100 m), its current (0.75 m/s mid-stream), the slope and its
 larches, group sizes (18 to 52), how long a group mills at the water before its cow steps in (6 to 18 s),
 the gap a follower keeps (2.3 m), the speeds on land, and time run three times faster than the real
 crossing so a crossing lasts under a minute. With the hollow hair switched off the swimmers ride low and
-slow to 1 m/s: the sources say the hair holds them up, not by how much. Whether the toy's crossing faces a
-morning sun is ours. Nothing of the hunts at the crossings is shown.
+slow to 1 m/s: the sources say the hair holds them up, not by how much. The low sun over the ridge is ours. Nothing of the hunts at the crossings is shown.
 
 ## The look: The Samoyed Boy (Самоедский мальчик, 1928)
 

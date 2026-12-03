@@ -16,14 +16,14 @@ const GROUPS: usize = 8;
 pub const SPEED: f32 = 3.0;
 /// Speeds (m/s): walking down the slope, swimming (5.5 km/h), swimming without the hair's lift, and
 /// trotting away up the near bank.
-const WALK: f32 = 1.9;
+const WALK: f32 = 3.6;
 const SWIM: f32 = 1.53;
 const SWIM_LOW: f32 = 1.0;
 const TROT: f32 = 2.4;
 /// The river's fastest current, mid-stream (m/s), toward +x.
-const CURRENT: f32 = 0.75;
+const CURRENT: f32 = 0.6;
 /// The gap a follower keeps behind the one it follows (m), and the room each keeps around it.
-const GAP: f32 = 2.3;
+const GAP: f32 = 3.4;
 const ROOM: f32 = 1.4;
 
 /// The rules, as the sheet's switches.
@@ -98,6 +98,8 @@ pub struct Group {
     pub leader: u16,
     pub wait: f32,
     pub finger: Option<(f32, f32)>,
+    /// where on the far bank its leader goes in (x, m)
+    pub entry: f32,
 }
 
 /// What the sound hears of a step.
@@ -152,7 +154,43 @@ impl Herd {
         self.deer.iter().filter(|d| d.state != State::Gone).count()
     }
 
-    /// The opening: groups already crossing, one coming over the ridge (`seconds` simulated).
+    /// The opening: one group strung across the river in a line the current bends, one coming down the
+    /// slope, then `seconds` simulated so they are under way.
+    pub fn opening(&mut self, seconds: f32) {
+        let hw = self.view.half_width(RIDGE);
+        if let Some(g) = self.spawn(-0.55 * hw, 34, 0.0) {
+            let n = self
+                .deer
+                .iter()
+                .filter(|d| d.state != State::Gone && d.group as usize == g)
+                .count();
+            for (k, d) in self
+                .deer
+                .iter_mut()
+                .filter(|d| d.state != State::Gone && d.group as usize == g)
+                .enumerate()
+            {
+                let t = k as f32 / n.max(1) as f32;
+                // from the leader two thirds across, back to the far bank and up the slope
+                let z = NEAR_EDGE + 30.0 + t * (FAR_EDGE + 25.0 - NEAR_EDGE - 30.0);
+                let bow = (std::f32::consts::PI * t).sin() * 9.0;
+                d.x = -3.0 - t * 0.5 * hw + bow;
+                d.z = z;
+                d.state = if z < FAR_EDGE {
+                    State::Swim
+                } else {
+                    State::Bank
+                };
+                d.face = 1.0;
+            }
+            self.groups[g].entry = -0.3 * hw;
+        }
+        self.spawn(0.5 * hw, 28, 4.0);
+        self.next = 30.0;
+        self.run_in(seconds);
+    }
+
+    /// `seconds` simulated, the sound's events forgotten.
     pub fn run_in(&mut self, seconds: f32) {
         let steps = (seconds / 0.12) as usize;
         for _ in 0..steps {
@@ -186,7 +224,7 @@ impl Herd {
                     _ => Kind::Bull,
                 }
             };
-            let back = k as f32 * GAP * 0.9;
+            let back = k as f32 * 1.7;
             let jx = (self.rand() - 0.5) * 3.0;
             let seed = self.rand();
             let ldx = (self.rand() - 0.5) * 7.0;
@@ -212,6 +250,7 @@ impl Herd {
                     leader: slot as u16,
                     wait,
                     finger: None,
+                    entry: x * 0.9 + land,
                 };
             }
             prev = Some(slot as u16);
@@ -277,17 +316,22 @@ impl Herd {
         let gr = &self.groups[d.group as usize];
         if d.state == State::Ashore {
             let out = if d.land >= 0.0 { 1.0 } else { -1.0 };
-            return (d.land * 1.5 + out * 4.0, Z_BOTTOM - 8.0);
+            return (d.land * 1.5 + out * 4.0, Z_BOTTOM - 30.0);
         }
         if d.leader {
             if let Some(f) = gr.finger {
                 return f;
             }
-            if gr.wait > 0.0 && d.state == State::Bank {
-                return (d.x, FAR_EDGE + 2.5);
+            if d.state == State::Bank {
+                return (gr.entry, FAR_EDGE - 3.0);
             }
         }
-        (d.land, NEAR_EDGE - 4.0)
+        if self.on[FOLLOW] {
+            (d.land, NEAR_EDGE - 4.0)
+        } else {
+            // with no one to follow, each makes for a bank of its own choosing
+            (d.land + (d.seed - 0.5) * 26.0, NEAR_EDGE - 4.0)
+        }
     }
 
     fn desired(&self, i: usize) -> (f32, f32) {
@@ -305,8 +349,10 @@ impl Herd {
             .filter(|l| follow && l.state != State::Gone && l.state != State::Ashore && !d.leader);
         let (tx, tz, k) = match lead {
             Some(l) => {
-                let dist = (l.x - d.x).hypot(l.z - d.z);
-                (l.x, l.z, ((dist - GAP) / 2.0).clamp(0.0, 1.35))
+                // a little to one side of the one in front, so the line is a ragged file, not a rope
+                let side = (d.seed - 0.5) * 2.6;
+                let dist = (l.x + side - d.x).hypot(l.z - d.z);
+                (l.x + side, l.z, ((dist - GAP * 0.6) / 1.5).clamp(0.0, 1.3))
             }
             None => {
                 let (tx, tz) = self.own_target(i);
@@ -413,6 +459,8 @@ impl Herd {
         } else {
             0.0
         };
+        // swimmers head a little upstream into the current, as swimmers crossing a river do
+        let wx = wx - flow * if self.deer[i].leader { 1.0 } else { 0.8 };
         let d = &mut self.deer[i];
         if d.shake > 0.0 {
             d.shake = (d.shake - dt).max(0.0);
@@ -452,12 +500,30 @@ impl Herd {
                     }
                 }
                 State::Swim if d.z < NEAR_EDGE => {
+                    if d.leader {
+                        self.hand_on(i);
+                    }
                     self.deer[i].state = State::Ashore;
                     self.deer[i].shake = 0.9 + d.seed * 0.6;
                     self.heard.climbed += 1;
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// A leader ashore hands the lead to the one behind her, still in the water.
+    fn hand_on(&mut self, i: usize) {
+        let g = self.deer[i].group as usize;
+        if let Some(n) = self
+            .deer
+            .iter()
+            .position(|d| d.state != State::Gone && d.lead == Some(i as u16))
+        {
+            self.deer[i].leader = false;
+            self.deer[n].leader = true;
+            self.deer[n].lead = None;
+            self.groups[g].leader = n as u16;
         }
     }
 
