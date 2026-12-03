@@ -150,7 +150,7 @@ fn ground_scenes() -> Vec<Door> {
             id: "pando",
             name: "Pando",
             place: "Fish Lake, Utah",
-            line: "Forty thousand aspens, and one tree.",
+            line: "Forty thousand trunks, and one tree.",
             at: [pando::PLACE.0, pando::PLACE.1],
             tint: [0.96, 0.70, 0.18],
             degree: 4,
