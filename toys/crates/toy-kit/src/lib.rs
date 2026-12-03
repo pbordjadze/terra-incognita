@@ -342,7 +342,7 @@ pub trait Toy: 'static {
         None
     }
     /// One quiet line the shell sets at the top in the system's text (VoiceOver reads it): Screw's
-    /// song's name. None (the default): nothing.
+    /// song's name, Terra's tagline on the Earth left alone. None (the default): nothing.
     fn title(&self) -> Option<String> {
         None
     }

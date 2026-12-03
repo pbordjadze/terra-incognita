@@ -563,7 +563,7 @@ impl Toy for Waitomo {
             Exhibit::place(
                 "Waitomo Glowworm Caves, New Zealand",
                 "Daily, on a guided boat tour",
-                "A boat ride through the grotto under thousands of glowworms; pre-booking is essential.",
+                "By boat through the grotto, under thousands of glowworms. Book ahead.",
             )
             .see("Plan a visit", "https://www.waitomo.com/glowworms-and-caves/waitomo-glowworm-caves"),
         ]
@@ -571,8 +571,8 @@ impl Toy for Waitomo {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In the caves at Waitomo, glowworm larvae hang sticky threads from the ceiling and glow to lure midges up from the stream.",
-            "A hungry larva glows brighter. A noise puts the lights near it out, and they relight one by one.",
+            "At Waitomo, glowworms hang sticky threads from the cave roof and glow to lure midges up from the stream.",
+            "A hungry one glows brighter. A noise puts the lights near it out; they relight one by one. The rules are above.",
             "Tap the water for an oar, the ceiling for a voice: either is a noise. Drag up from the water to raise midges, the pale specks. Shake to rock the boat.",
         ]))
     }
