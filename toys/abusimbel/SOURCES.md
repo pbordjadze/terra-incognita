@@ -44,8 +44,15 @@ ours (invented, chosen or rounded) says so.
 - The crowd's shadows on the gods are computed from their raised phones, and the sun on their backs from
   where each stands in the beam; the people, their number and where they stand (to the sides, the middle
   left to the light) are **ours**.
-- The gods opening their eyes when the sun reaches their faces is **ours**: a cartoon's take, not a claim.
-  Ptah's stay shut.
+- The gods opening their eyes when the sun reaches their faces, and dancing to the darbuka while it is on
+  them, is **ours**: a cartoon's take, not a claim. Ptah's stay shut. A morning takes 13.2 s.
+- The view out of the temple each morning opens on (`outward.rs`): the rooms down the axis are `sun::ROOMS`
+  and the sun's place in the doorway is its bearing off the axis; the sun is drawn three times its size and
+  a degree higher than it stands, with a face, and its light is shown reaching in along the floor over the
+  shot's two seconds (light arrives at once; the cartoon lets you watch it come). All of that is **ours**.
+  The great hall's eight standing kings are after the plans; the far hills and the lake are drawn plain.
+- The winged sun disc carved on the back wall over the gods is **ours**: a common motif of Egyptian temples,
+  not a claim about this wall.
 
 ## The look: the Frenkel brothers' Mish-Mish Effendi (Cairo, 1936)
 
@@ -84,7 +91,10 @@ ours (invented, chosen or rounded) says so.
   from the print, a short broken scratch now and then, the projector's fall-off, and the iris that closes
   each morning and opens the next.
 - The look of the gods, the crowd and the temple's reliefs is drawn by us in that manner; the statues in
-  the temple are weathered and have lost detail, and are drawn here whole.
+  the temple are weathered and have lost detail, and are drawn here whole, as rubber-hose characters (round
+  bodies, white gloves, hose arms: the manner of the Fleischer and Van Beuren cartoons the brothers learned
+  from), squashing and stretching on the beat; one of the crowd wears a fez, as Mish-Mish did. The lens
+  draws everything taller than it is (`view::SY`), as a cartoon does, so the gods fill the frame.
 
 ## The sound
 
@@ -98,7 +108,8 @@ Research, above); the festival today has drums and mizmars (CP24, above).
 
 Ours (`sound.rs`, all made live, nothing recorded): a qanun note plucked as a quick tremolo of strokes
 (Karplus–Strong strings) for each god whose eyes open, in maqam Hijaz on D (Amun A, Ramesses D, Re-Horakhty
-F sharp); a nay breathing while the sun is in, its note picked by where the beam lies across the axis;
+F sharp), a short phrase of the maqam every two bars while the sun is in, and a plucked answer to every tap
+(a god's own note and its octave when it is a god that is tapped); a nay breathing while the sun is in, its note picked by where the beam lies across the axis;
 the crowd as filtered breath in syllables, swelling to "aah"; the festival's darbuka outside playing
 maqsum, heard only in its low end through the rock; a phone's shutter for a tap; a Schroeder reverberator
 for the halls; and the whole through an optical track's narrow band, its hiss and its crackle. Which

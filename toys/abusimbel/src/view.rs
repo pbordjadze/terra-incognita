@@ -1,7 +1,9 @@
 //! Where we stand and what we see: a visitor in the passage into the sanctuary, among the crowd, looking in
 //! along the axis at the four gods on their bench, 14 m ahead. The camera is a pinhole on the axis; a point
 //! of the temple (`sun.rs`'s metres) goes to the screen in pixels, and a pixel back to the wall, floor or
-//! ceiling it shows (`surface`), for the light's matte.
+//! ceiling it shows (`surface`), for the light's matte. The lens stretches what it sees upward (`SY`), as a
+//! cartoon draws everything tall: the gods fill most of the frame's height, and the light's matte, cut through
+//! the same lens, lands where they are drawn.
 
 use crate::sun::{BACK, ROOMS};
 
@@ -11,6 +13,9 @@ const SANCTUARY: usize = 7;
 
 /// The eye: on the axis, a tall visitor's height, a little way into the passage.
 pub const EYE: [f64; 3] = [0.0, 2.4, 46.2];
+
+/// How much taller than wide the lens draws things.
+pub const SY: f64 = 1.75;
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -25,11 +30,11 @@ pub struct View {
 impl View {
     pub fn new(size: [u32; 2], ppp: f64) -> View {
         let (w, h) = (size[0].max(1) as f64, size[1].max(1) as f64);
-        // the portal into the sanctuary nearly fills a phone's width; on a wide screen it keeps to the height
-        let f = 2.8 * w.min(0.5 * h);
+        // the four gods fill a phone's width; on a wide screen the lens keeps to the height
+        let f = 3.03 * w.min(0.5 * h);
         View {
             f,
-            c: [w * 0.5, h * 0.27],
+            c: [w * 0.5, h * 0.16],
             size: [w, h],
             ppp,
         }
@@ -44,7 +49,7 @@ impl View {
         let k = self.f / dz;
         Some([
             (self.c[0] + p[0] * k) as f32,
-            (self.c[1] - (p[1] - EYE[1]) * k) as f32,
+            (self.c[1] - (p[1] - EYE[1]) * k * SY) as f32,
         ])
     }
 
@@ -54,7 +59,7 @@ impl View {
             .unwrap_or([0.0, 0.0])
     }
 
-    /// Pixels a metre at depth z.
+    /// Pixels a metre across at depth z (up, it is `SY` times this).
     pub fn scale(&self, z: f64) -> f64 {
         self.f / (z - EYE[2]).max(0.05)
     }
@@ -64,7 +69,7 @@ impl View {
     pub fn surface(&self, q: [f64; 2]) -> ([f64; 3], u8) {
         let d = [
             (q[0] - self.c[0]) / self.f,
-            -(q[1] - self.c[1]) / self.f,
+            -(q[1] - self.c[1]) / (self.f * SY),
             1.0,
         ];
         let mut o = EYE;

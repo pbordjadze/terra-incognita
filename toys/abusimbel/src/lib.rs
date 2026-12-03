@@ -4,20 +4,23 @@
 //! onto the gods on their bench: Amun first, then Ramesses, then Re-Horakhty, sliding across and down as the
 //! sun climbs, and gone in some twenty minutes (here a few seconds a minute). Ptah, at the left end, stays in
 //! the dark. The geometry does it (`sun.rs`): the sun's bearing on these two days, the axis, the doorways.
-//! A finger dragged sideways moves the date: a few days off and the beam lands on the walls instead. A tap is
-//! a phone's flash.
+//! Each morning opens looking the other way, out down the axis to the doorway, the sun coming up in it
+//! (`outward.rs`); then the cut to the gods. A finger dragged sideways moves the date: a few days off and the
+//! beam lands on the walls instead. A tap on a god and he waves and plays his note; anywhere else, a phone's
+//! flash, and the qanun answers.
 //!
 //! It is made as the Frenkel brothers made Egypt's first cartoons, Mish-Mish Effendi (Cairo, from 1936): a
-//! background painted in gouache (`temple.rs`, `gods.rs`), cels inked and painted flat laid over it (the
-//! crowd, the gods' eyes: `crowd.rs`), shot twelve drawings a second on a camera stand of their own making,
-//! the sunlight a second exposure through a matte (`light.rs`), printed on black-and-white nitrate
-//! (`camera.wgsl`). The sound is a 1936 optical track: a qanun, a nay, the crowd, the festival's darbuka
+//! background painted in gouache (`temple.rs`, the thrones in `gods.rs`), cels inked and painted flat laid
+//! over it (the gods, rubber hose, dancing once the sun wakes them: `gods.rs`; the crowd: `crowd.rs`), shot
+//! twelve drawings a second on a camera stand of their own making, the sunlight a second exposure through a
+//! matte (`light.rs`), printed on black-and-white nitrate (`camera.wgsl`). The sound is a 1936 optical track: a qanun, a nay, the crowd, the festival's darbuka
 //! outside, all ringing in the stone (`sound.rs`).
 
 pub mod brush;
 pub mod crowd;
 pub mod gods;
 pub mod light;
+pub mod outward;
 pub mod sound;
 pub mod sun;
 pub mod temple;
@@ -39,9 +42,11 @@ pub const PLACE: (f64, f64) = (31.6256, 22.3369);
 const DRAWINGS: f64 = 12.0;
 const FRAMES: f64 = 24.0;
 
-/// One morning, in seconds: the dark before the sun, the beam's twenty minutes (a few seconds a minute), the
-/// light running out, the iris closing; then the next festival.
-const MORNING: f64 = 15.5;
+/// One morning, in seconds: the sun coming up in the doorway seen from the gods (`OUT` seconds of it), the cut
+/// to the gods and the beam's twenty minutes (a few seconds a minute), the iris closing as the light runs
+/// out; then the next festival.
+const MORNING: f64 = 13.2;
+const OUT: f64 = 2.0;
 /// The sun's height at the morning's start (degrees) and how fast it climbs (degrees a second).
 const ALT0: f64 = -0.5;
 const CLIMB: f64 = 0.24;
@@ -84,6 +89,10 @@ pub struct AbuSimbel {
     /// the lit patch on the back wall (m), for the rays and the dust
     patch: Option<[f64; 4]>,
     eyes: [f32; 4],
+    /// when each god was last tapped (he waves)
+    waved: [f64; 4],
+    /// the view out of the temple the morning opens on
+    out_bg: Layer,
     crowd: f32,
     bounce: f32,
     flash: Option<(usize, f64)>,
@@ -127,9 +136,10 @@ impl AbuSimbel {
     }
 
     fn iris(&self) -> f64 {
-        let open = (self.tau / 0.5).min(1.0);
-        let close = ((MORNING - self.tau) / 0.6).min(1.0);
-        open.min(close).clamp(0.0, 1.0)
+        // never to black: it closes to a small circle, and the next morning opens from one
+        let open = (self.tau / 0.35).min(1.0);
+        let close = ((MORNING - self.tau) / 0.45).min(1.0);
+        (0.28 + 0.72 * open.min(close)).clamp(0.0, 1.0)
     }
 
     /// The eyes, the crowd's mood and the sound, once a drawing.
@@ -183,6 +193,22 @@ impl AbuSimbel {
             self.bg.size,
             Some([0.05, 0.0, 0.0, 1.0]),
         );
+        let mut b = Brush {
+            p: &mut self.painter,
+            rng: brush::Rng::new(1937),
+            ppp: self.view.ppp as f32,
+            size: [self.view.size[0] as f32, self.view.size[1] as f32],
+        };
+        let o = outward::Out::new(self.view.f, self.view.size);
+        let size = b.size;
+        outward::paint_bg(&mut b, &o, size);
+        self.painter.render(
+            &ctx.gpu,
+            &mut enc,
+            &self.out_bg.view,
+            self.out_bg.size,
+            Some([0.05, 0.0, 0.0, 1.0]),
+        );
         ctx.gpu.queue.submit([enc.finish()]);
         self.painted = true;
     }
@@ -190,6 +216,12 @@ impl AbuSimbel {
     fn paint_sheet(&mut self, ctx: &mut Ctx) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.sheet.clear(&mut enc);
+        if self.tau < OUT {
+            self.out_bg.composite(&mut enc, &self.sheet.view);
+            self.paint_out(&ctx.gpu, &mut enc);
+            ctx.gpu.queue.submit([enc.finish()]);
+            return;
+        }
         self.bg.composite(&mut enc, &self.sheet.view);
         let slip = crowd::slip(self.drawing, self.view.ppp);
         let mut cel = self.view;
@@ -204,7 +236,14 @@ impl AbuSimbel {
         };
         // the gods' eyes (a cel), the sun's matte and the air's gauze
         let look = (self.beam.tx / 0.03).clamp(-1.0, 1.0) as f32;
-        gods::eyes(&mut b, &cel, self.eyes, look);
+        let beat = self.t * sound::TEMPO / 60.0;
+        let poses: [gods::Pose; 4] = std::array::from_fn(|i| gods::Pose {
+            awake: self.eyes[i],
+            wave: (1.0 - (self.t - self.waved[i]) / 1.4).clamp(0.0, 1.0) as f32,
+            beat,
+            look,
+        });
+        gods::paint(&mut b, &cel, poses);
         light::matte(&mut b, &self.view, &self.dabs);
         if self.on[1] {
             light::shaft(&mut b, &self.view, &self.beam, 1.0, self.on[0]);
@@ -237,8 +276,41 @@ impl AbuSimbel {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
+    /// The view out of the temple: the sun in the doorway, its light coming in.
+    fn paint_out(&mut self, gpu: &toy_kit::Gpu, enc: &mut wgpu::CommandEncoder) {
+        let o = outward::Out::new(self.view.f, self.view.size);
+        let k = (self.tau / OUT).clamp(0.0, 1.0);
+        let mut shown = self.beam;
+        shown.power = shown.power.max(0.75 * k);
+        let reach = 2.0 + 58.0 * k.powf(1.6);
+        let alt = self.alt();
+        let mut b = Brush {
+            p: &mut self.painter,
+            rng: brush::Rng::new(self.drawing as u64),
+            ppp: self.view.ppp as f32,
+            size: [self.view.size[0] as f32, self.view.size[1] as f32],
+        };
+        outward::paint_light(&mut b, &o, &shown, self.on[0], alt, self.t, reach);
+        self.painter
+            .render(gpu, enc, &self.sheet.view, self.sheet.size, None);
+    }
+
+    /// The god whose figure a point (px) is on, if any.
+    fn god_at(&self, q: [f64; 2]) -> Option<usize> {
+        let k = self.view.scale(gods::Z);
+        let top = self.view.at([0.0, 2.7, gods::Z])[1] as f64;
+        let foot = self.view.at([0.0, 0.45, gods::Z])[1] as f64;
+        if q[1] < top || q[1] > foot {
+            return None;
+        }
+        sun::GODS.iter().position(|x| {
+            let c = self.view.at([*x, 1.4, gods::Z])[0] as f64;
+            (q[0] - c).abs() < 0.46 * k
+        })
+    }
+
     fn gods_pt(&self) -> [f64; 2] {
-        let q = self.view.at([0.0, 1.4, gods::Z]);
+        let q = self.view.at([0.5, 1.5, gods::Z]);
         [q[0] as f64 / self.view.ppp, q[1] as f64 / self.view.ppp]
     }
 }
@@ -307,6 +379,8 @@ impl Toy for AbuSimbel {
             dabs: Vec::new(),
             patch: None,
             eyes: [0.0; 4],
+            waved: [-10.0; 4],
+            out_bg: Layer::new(&ctx.gpu, size),
             crowd: 0.4,
             bounce: 0.0,
             flash: None,
@@ -337,6 +411,7 @@ impl Toy for AbuSimbel {
             &mut self.dabs,
         );
         self.bg = Layer::new(&ctx.gpu, size);
+        self.out_bg = Layer::new(&ctx.gpu, size);
         self.sheet = Layer::new(&ctx.gpu, size);
         self.camera = Backdrop::textured(&ctx.gpu, "abusimbel camera", CAMERA, &self.sheet.view);
         self.painted = false;
@@ -385,8 +460,19 @@ impl Toy for AbuSimbel {
                     }
                     self.let_go = e.t;
                     if !d.moved && e.phase == Phase::Up && e.t - d.at < 0.5 {
-                        // a tap: the phone nearest it takes a picture, with its flash
                         let ppp = self.view.ppp;
+                        let q = [d.from[0] * ppp, d.from[1] * ppp];
+                        if let Some(g) = self.god_at(q).filter(|_| self.tau >= OUT) {
+                            // a tap on a god: he waves, and plays his note (Ptah only his, in his sleep)
+                            if g != 0 {
+                                self.waved[g] = self.t;
+                            }
+                            self.ears.tapped[g].add(1.0);
+                            self.crowd = (self.crowd + 0.2).min(1.0);
+                            ctx.haptic();
+                            return;
+                        }
+                        // a tap elsewhere: the phone nearest it takes a picture, with its flash
                         let who = crowd::nearest_phone(
                             &self.view,
                             self.t,
@@ -394,6 +480,7 @@ impl Toy for AbuSimbel {
                         );
                         self.flash = Some((who, self.t));
                         self.ears.click.add(1.0);
+                        self.ears.pluck.add(1.0);
                         self.crowd = (self.crowd + 0.15).min(1.0);
                         ctx.haptic();
                     }
@@ -414,6 +501,7 @@ impl Toy for AbuSimbel {
             self.tau = 0.0;
             self.festival = self.festival.wrapping_add(1);
             self.eyes = [0.0; 4];
+            self.waved = [-10.0; 4];
         }
         // let go, the year comes round again: the date eases back to the festival after a moment
         if self.drag.is_none() && t - self.let_go > 1.5 {
@@ -499,11 +587,18 @@ impl Toy for AbuSimbel {
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
-        let g = self.gods_pt();
+        let ppp = self.view.ppp;
+        let pt = |q: [f32; 2]| [q[0] as f64 / ppp, q[1] as f64 / ppp];
         vec![
-            ("gods".to_string(), g),
-            ("left".to_string(), [g[0] - 90.0, g[1] + 60.0]),
-            ("right".to_string(), [g[0] + 90.0, g[1] + 60.0]),
+            ("gods".to_string(), self.gods_pt()),
+            (
+                "left".to_string(),
+                pt(crowd::phone_at(&self.view, self.t, 1)),
+            ),
+            (
+                "right".to_string(),
+                pt(crowd::phone_at(&self.view, self.t, 0)),
+            ),
         ]
     }
 

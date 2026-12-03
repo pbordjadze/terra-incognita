@@ -62,4 +62,27 @@ and forearms lying along the thighs to the hands on the knees. A morning is 15.5
 gone, and the iris closes and opens in about a second. The scratch comes now and then, short and broken.
 The hiss is down about 20 dB above 3 kHz (the film's grain, the crowd's breath narrowed to vowels, less
 breath in the nay, a rarer crackle), and the qanun is mixed about 5 dB up.
-This is the last of three rounds; what it would still ask is in the report.
+The thread asked for one more round after this one.
+
+## Round 4 (the fresh critic's second, run by the thread; start film and stills)
+
+- **Ship:** not yet: legible now, but with no Frenkel life.
+- **Weakest:** the gods are flat mannequins with stick arms and the crowd faceless discs: draw them rubber
+  hose, round, with faces, hose arms that wave and bob on the beat, squash and stretch; the gods bigger,
+  most of the frame's height.
+- **Also:** the beam comes from nowhere (show the doorway or the sun and the corridor, so the light is seen
+  to travel in; its head is a hard box); the ceiling is still about 18% of the frame; the near heads read
+  as bowling balls; the loop goes to full black and dims for long; the qanun plays only in the first
+  second, and a tap needs a clear plucked answer, visible in the film.
+
+**Maker:** the gods are cels now, drawn each drawing as rubber-hose characters: round bellies that squash
+and stretch on the darbuka's beat, round heads with pie-cut eyes and smiles, white gloves on hose arms
+that sit on their knees asleep and dance once the sun wakes them, waving high when tapped; Ptah sleeps.
+The lens draws everything taller than it is, so the gods run most of the frame's height and the ceiling
+is gone; the back wall over them carries a winged sun disc. Each morning opens on a reverse shot from
+the gods down the axis: the rooms receding, the great hall's standing kings, the bright doorway with the
+sun coming up over the hills, a face on it, and its light running in along the floor; then the cut. The
+crowd's heads are smaller and in profile, one in a fez with a swinging tassel, their phone arms hoses
+bobbing on the beat. The iris closes only to a small circle, and a morning is 13.2 s. The qanun plays a
+phrase of the maqam every two bars while the sun is in, and answers every tap: a god his own note and its
+octave, a phone a fifth and an octave. The start film taps Ramesses and a phone.

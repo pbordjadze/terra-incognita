@@ -1,7 +1,6 @@
 //! The background painting: the passage we stand in, its walls cut with reliefs, and the sanctuary beyond
 //! it with its bench, painted once in gouache on a board the size of the screen, as a 1930s studio painted
-//! a background to lie under its cels. The gods are painted on it too (`gods.rs`): they don't move. Only
-//! their eyes are cels.
+//! a background to lie under its cels. The gods' thrones are painted on it (`gods.rs`); the gods are cels.
 
 use crate::brush::Brush;
 use crate::gods;
@@ -82,9 +81,41 @@ pub fn paint(b: &mut Brush, v: &View) {
     );
     let e = [v.at([-2.05, 0.46, 59.0]), v.at([2.05, 0.46, 59.0])];
     b.line(e[0], e[1], 1.6, 0.2);
-    gods::paint(b, v);
+    winged_disc(b, v);
+    gods::thrones(b, v);
 
     passage(b, v);
+}
+
+/// Carved on the back wall over the gods: the sun's disc with a vulture's wings spread either side, feather
+/// by feather, as Egyptian temples carve it over their doors (ours, here, in the cartoon's hand).
+fn winged_disc(b: &mut Brush, v: &View) {
+    let z = BACK - 0.01;
+    let (cy, cx) = (3.4, 0.0);
+    let k = v.scale(z) as f32;
+    let c = v.at([cx, cy, z]);
+    for s in [-1.0, 1.0] {
+        // the wing: a long curved band, its feathers hanging from it
+        let mut x = 0.2;
+        while x < 1.95 {
+            let droop = 0.06 * (x / 1.95) * (x / 1.95);
+            let top = cy + 0.08 - droop;
+            let len = 0.42 - 0.12 * (x / 1.95);
+            let a = v.at([s * x, top, z]);
+            let e = v.at([s * (x + 0.07), top - len, z]);
+            b.p.line(a, e, 0.05 * k + 1.2 * b.ppp, 0.8, [0.2, 0.0, 0.0, 1.0]);
+            b.p.line(a, e, 0.05 * k, 0.8, [0.5, 0.0, 0.0, 1.0]);
+            x += 0.13;
+        }
+        let w0 = v.at([s * 0.2, cy + 0.1, z]);
+        let w1 = v.at([s * 1.95, cy + 0.03, z]);
+        b.p.line(w0, w1, 0.06 * k + 1.2 * b.ppp, 0.8, [0.2, 0.0, 0.0, 1.0]);
+        b.p.line(w0, w1, 0.06 * k, 0.8, [0.56, 0.0, 0.0, 1.0]);
+        // the cobras either side of the disc
+        b.dot(v.at([s * 0.24, cy - 0.12, z]), 0.05 * k, 0.46);
+    }
+    b.dot(c, 0.2 * k + 1.5 * b.ppp, 0.2);
+    b.dot(c, 0.2 * k, 0.6);
 }
 
 /// The passage we stand in: floor, ceiling, its walls and their reliefs.

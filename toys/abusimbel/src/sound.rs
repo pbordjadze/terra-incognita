@@ -27,8 +27,11 @@ pub struct Ears {
     pub echo: Ear,
     /// a god's eyes opened: which (count per god)
     pub opened: [Ear; 4],
-    /// a phone's shutter
+    /// a phone's shutter, and the qanun's plucked answer to a tap
     pub click: Ear,
+    pub pluck: Ear,
+    /// a god tapped: which (count per god)
+    pub tapped: [Ear; 4],
     /// a day passed under the finger: the day's number, and a tick
     pub day: Ear,
     pub ticks: Ear,
@@ -97,6 +100,21 @@ impl Course {
 }
 
 /// One voice in the crowd: breath through two formants, in syllables.
+/// A qanun note waiting its turn: struck after `wait` seconds, `st` semitones over low D.
+#[derive(Clone, Copy, Default)]
+struct Note {
+    wait: f32,
+    st: f32,
+    strokes: u32,
+    vel: f32,
+    pan: f32,
+    live: bool,
+}
+
+/// The qanun's phrases while the sun is in, steps of the maqam, one every two bars; each starts where the
+/// light is across the gods.
+const PHRASES: [[usize; 4]; 4] = [[0, 1, 2, 1], [2, 3, 4, 2], [4, 3, 2, 0], [0, 2, 4, 7]];
+
 #[derive(Clone, Copy, Default)]
 struct Talker {
     f: [Svf; 2],
@@ -119,6 +137,10 @@ struct Voice {
     n: Noise,
     strings: Vec<Course>,
     next_string: usize,
+    notes: [Note; 16],
+    /// seconds to the next phrase, and how many have been played
+    bar: f32,
+    phrase: usize,
     talkers: [Talker; 7],
     crowd: Glide,
     // the nay
@@ -165,6 +187,9 @@ impl Voice {
             n,
             strings: (0..8).map(|_| Course::new()).collect(),
             next_string: 0,
+            notes: [Note::default(); 16],
+            bar: 1.0,
+            phrase: 0,
             talkers,
             crowd: Glide::default(),
             nay_phase: 0.0,
@@ -191,35 +216,86 @@ impl Voice {
         }
     }
 
-    /// The events since the last block: eyes opening (a qanun tremolo), a shutter.
-    fn events(&mut self, sr: f32) {
+    /// A string struck now: `st` semitones over low D, a tremolo of `strokes`.
+    fn strike(&mut self, st: f32, strokes: u32, vel: f32, pan: f32, sr: f32) {
+        let s = &mut self.strings[self.next_string];
+        s.strokes = strokes;
+        s.next = 0.0;
+        s.vel = vel;
+        s.pan = pan;
+        s.len = ((sr / semis(D3, st)) as usize).clamp(8, 1024);
+        self.next_string = (self.next_string + 1) % self.strings.len();
+    }
+
+    /// A note to strike `wait` seconds from now (dropped if the queue is full).
+    fn later(&mut self, wait: f32, st: f32, strokes: u32, vel: f32, pan: f32) {
+        if let Some(n) = self.notes.iter_mut().find(|n| !n.live) {
+            *n = Note {
+                wait,
+                st,
+                strokes,
+                vel,
+                pan,
+                live: true,
+            };
+        }
+    }
+
+    /// The events since the last block (`dt` seconds long): eyes opening (a qanun tremolo), taps, a day under
+    /// the finger, a shutter; the notes come due, and a phrase every two bars while the sun is in.
+    fn events(&mut self, sr: f32, dt: f32) {
         for g in 0..4 {
-            let k = self.ears.opened[g].take();
-            if k > 0.0 {
-                let s = &mut self.strings[self.next_string];
-                s.strokes = 9;
-                s.next = 0.0;
-                s.vel = 0.8;
-                s.pan = [-0.6, -0.2, 0.2, 0.6][g];
-                s.len = ((sr / semis(D3, GOD_NOTE[g])) as usize).clamp(8, 1024);
-                self.next_string = (self.next_string + 1) % self.strings.len();
+            let pan = [-0.6, -0.2, 0.2, 0.6][g];
+            if self.ears.opened[g].take() > 0.0 {
+                self.strike(GOD_NOTE[g], 9, 0.8, pan, sr);
             }
+            if self.ears.tapped[g].take() > 0.0 {
+                // a god tapped answers with his note and its octave
+                self.strike(GOD_NOTE[g], 4, 0.85, pan, sr);
+                self.later(0.2, GOD_NOTE[g] + 12.0, 4, 0.75, pan);
+            }
+        }
+        if self.ears.pluck.take() > 0.0 {
+            // a tap anywhere: the qanun answers, a fifth up to the octave
+            self.strike(12.0 + HIJAZ[4], 2, 0.75, 0.0, sr);
+            self.later(0.16, 24.0, 3, 0.7, 0.0);
         }
         if self.ears.ticks.take() > 0.0 {
             // a day turned under the finger: one soft stroke, the day's step of the maqam
             let d = self.ears.day.get();
             let step = HIJAZ[(d.rem_euclid(8.0) as usize).min(7)];
-            let s = &mut self.strings[self.next_string];
-            s.strokes = 1;
-            s.next = 0.0;
-            s.vel = 0.28;
-            s.pan = (d / 20.0).clamp(-0.8, 0.8);
-            s.len = ((sr / semis(D3 * 2.0, step)) as usize).clamp(8, 1024);
-            self.next_string = (self.next_string + 1) % self.strings.len();
+            self.strike(12.0 + step, 1, 0.28, (d / 20.0).clamp(-0.8, 0.8), sr);
         }
         if self.ears.click.take() > 0.0 {
             self.click = 1.0;
             self.click2 = 0.06;
+        }
+        for i in 0..self.notes.len() {
+            let n = self.notes[i];
+            if !n.live {
+                continue;
+            }
+            if n.wait <= dt {
+                self.notes[i].live = false;
+                self.strike(n.st, n.strokes, n.vel, n.pan, sr);
+            } else {
+                self.notes[i].wait -= dt;
+            }
+        }
+        self.bar -= dt;
+        if self.bar <= 0.0 {
+            let beat = 60.0 / TEMPO as f32;
+            self.bar += 8.0 * beat;
+            if self.ears.power.get() > 0.12 {
+                let across = self.ears.across.get().clamp(-1.5, 1.5);
+                let root = ((across + 1.5) / 3.0 * 3.0).round() as usize;
+                let pat = PHRASES[self.phrase % PHRASES.len()];
+                self.phrase += 1;
+                for (j, step) in pat.iter().enumerate() {
+                    let st = 12.0 + HIJAZ[(root + step).min(7)];
+                    self.later(j as f32 * beat * 0.5, st, 3, 0.5, across / 2.0);
+                }
+            }
         }
     }
 
@@ -371,8 +447,8 @@ impl Voice {
 impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         let sr = rate as f32;
-        self.events(sr);
         let ch = channels.max(1);
+        self.events(sr, (out.len() / ch) as f32 / sr);
         for frame in out.chunks_mut(ch) {
             let (ql, qr) = self.qanun(sr);
             let (ml, mr) = self.murmur(sr);
