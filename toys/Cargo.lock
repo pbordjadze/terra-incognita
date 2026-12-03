@@ -168,6 +168,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "boobies"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bore"
 version = "0.1.0"
 dependencies = [
