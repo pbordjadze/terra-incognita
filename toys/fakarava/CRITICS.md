@@ -28,3 +28,20 @@ marked as such. A fresh critic and a no-context reader of the text are still owe
   from the pictures alone.
 - **Called:** after two rounds, the second only polish; a fresh critic and the no-context reader of the
   text are owed by whoever merges.
+
+## Round 3 (a fresh critic, run by the batch's coordinator; its round 1)
+
+- **No-context read:** a night reef in black-and-white negative, spotted fish and sharks, spawning: right.
+  The cut-card groupers are the best thing and read as Man Ray; the speckled clouds read as spawn.
+- **Weakest:** thin full-height vertical lines in most stills and half the tap film, moving, coming and
+  going: they read as a render glitch. A whole-frame vertical roll at the same moments in both films reads
+  as tearing. The crowd (60 to 80 fish, 10+ sharks, spread evenly) hides which band a tap sent up and
+  which rush is a shark's. The spawn at its release is the dimmest thing, not the brightest. Stray thin
+  fins and tails read as pins. The hiss never lets up; peaks near 0 dB.
+- **Ship:** no.
+- **Maker:** the long scratches are gone: a scratch is now short, slanted and lasts two frames, now and
+  then. The gate's roll is gone; only a rare join line is left. Half the groupers and sharks, the
+  groupers hanging in five knots with water between them. At release the spawn is a dense core of
+  salt, the brightest thing in the water, opening into its grains. Fins and tail lobes are filled card
+  with broad roots. The sharks' rustle rests when they are not rushing, the tide's gurgle is quieter, and
+  the output tops out near -3.4 dBFS.

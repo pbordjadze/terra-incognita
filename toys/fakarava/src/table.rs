@@ -254,14 +254,24 @@ fn salt(p: &mut Painter, strip: &Strip, c: &Cloud, e: u64, jit: f64) {
                 keep((0.12 + 0.35 * fresh) * c.mass.min(1.2)),
             );
         }
+        // at the moment of release the spawn is the brightest thing in the water: a dense core of salt
+        let flash = (1.0 - c.age / 1.8).max(0.0);
+        if flash > 0.0 {
+            p.disc(
+                [mid[0] as f32, mid[1] as f32],
+                (rad * (0.7 + 0.5 * (1.0 - flash))) as f32,
+                (rad * 0.35) as f32,
+                keep(0.98 * flash.sqrt()),
+            );
+        }
         let n = ((60.0 + 220.0 * fresh) * c.mass.min(1.4)) as usize;
         for _ in 0..n {
             // a gaussian-ish scatter: the sum of three throws
             let gx = (r.signed() + r.signed() + r.signed()) / 3.0;
             let gy = (r.signed() + r.signed() + r.signed()) / 3.0;
             let q = [mid[0] + gx * rad * 1.6, mid[1] + gy * rad * 1.3];
-            let g = (0.45 + 1.0 * r.uniform() * r.uniform()) * strip.ppp;
-            p.disc([q[0] as f32, q[1] as f32], g as f32, 0.35, keep(0.95));
+            let g = (0.45 + 1.0 * r.uniform() * r.uniform()) * strip.ppp * (1.0 + 0.8 * fresh);
+            p.disc([q[0] as f32, q[1] as f32], g as f32, 0.35, keep(1.0));
         }
     }
 }
@@ -350,11 +360,10 @@ fn shark_card(p: &mut Painter, strip: &Strip, s: &Shark, off: [f64; 2]) {
         );
         // the tail: a long upper lobe, a short lower, foreshortened as it beats across
         let across = 0.55 + 0.45 * swing.abs();
-        let root = (0.78, 0.012 * swing);
         fin(
             p,
             &pt,
-            [root, (0.8, 0.0)],
+            [(0.7, 0.02), (0.8, 0.0)],
             (1.0, 0.035 + 0.13 * across),
             lenf,
             soft,
@@ -362,7 +371,7 @@ fn shark_card(p: &mut Painter, strip: &Strip, s: &Shark, off: [f64; 2]) {
         fin(
             p,
             &pt,
-            [root, (0.82, 0.0)],
+            [(0.73, -0.015), (0.81, 0.0)],
             (0.9, -0.03 - 0.07 * across),
             lenf,
             soft,
@@ -380,13 +389,13 @@ fn fin(
     soft: f32,
 ) {
     let t = pt(tip.0, tip.1);
-    for k in 0..5 {
-        let a = k as f64 / 4.0;
+    for k in 0..7 {
+        let a = k as f64 / 6.0;
         let b = (
             base[0].0 + (base[1].0 - base[0].0) * a,
             base[0].1 + (base[1].1 - base[0].1) * a,
         );
-        p.line(pt(b.0, b.1), t, len * 0.006 + 0.4, soft, keep(1.0));
+        p.line(pt(b.0, b.1), t, len * 0.011 + 0.6, soft, keep(1.0));
     }
 }
 

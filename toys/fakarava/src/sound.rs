@@ -271,7 +271,9 @@ impl Hall {
     /// The rustler: noise scraped by a toothed wheel, its teeth coming faster as the crank turns.
     fn rustler(&mut self, sr: f32) -> f32 {
         let hunt = settled(self.ears.hunt.get());
-        let crank = self.crank.to(0.12 + 0.9 * hunt + 0.6 * self.lunge, 0.0004);
+        let crank = self
+            .crank
+            .to(0.9 * hunt * hunt.sqrt() + 0.6 * self.lunge, 0.0004);
         let lever = self
             .lever
             .to(380.0 + 900.0 * hunt + 400.0 * self.lunge, 0.0003);
@@ -279,7 +281,7 @@ impl Hall {
         self.rustle = (self.rustle + (14.0 + 40.0 * crank) / sr).fract();
         let tooth = (1.0 - self.rustle * 4.0).max(0.0);
         let x = self.noise.white() * (0.25 + tooth) * crank;
-        self.rustle_body.tick(x, lever, 0.8, sr).band * 0.5
+        self.rustle_body.tick(x, lever, 0.8, sr).band * 0.35
     }
 
     /// The crackler: single crackles, as many as the fresh spawn.
@@ -306,7 +308,7 @@ impl Hall {
         self.gurgle_body
             .tick(x, 320.0 + 80.0 * w.clamp(-1.0, 1.0), 0.7, sr)
             .band
-            * 0.14
+            * 0.07
             * level
     }
 }
@@ -352,10 +354,10 @@ impl Synth for Hall {
             let back = self.room[self.at];
             self.room[self.at] = settled(rest((s[0] + s[1]) * 0.5 + back * 0.3));
             self.at = (self.at + 1) % n;
-            let lo = (s[0] + back * 0.18) * 1.0;
-            let ro = (s[1] + back * 0.18) * 1.0;
-            let lo = lo.tanh() * 0.9;
-            let ro = ro.tanh() * 0.9;
+            let lo = (s[0] + back * 0.18) * 0.8;
+            let ro = (s[1] + back * 0.18) * 0.8;
+            let lo = lo.tanh() * 0.68;
+            let ro = ro.tanh() * 0.68;
             toy_kit::voice::put(frame, lo, ro);
         }
     }

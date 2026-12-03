@@ -10,7 +10,7 @@
 //   the strips: cut short and joined in haste (at the first showing the joins gave way), so now and
 //     then the picture jumps in the gate and a join runs through (u.p0.xy: the gate's slip in px,
 //     u.p1.w: a join in this frame, 0..1 down the frame, or -1)
-//   the projector: the print's scratches, running down through many frames, and the lamp's fall-off
+//   the projector: a short scratch now and then, dust, and the lamp's fall-off
 // u.p0.w: the frame's number; u.p1.z: pixels a point (and its sign: below zero, Reduce Motion).
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
@@ -55,16 +55,19 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     lum = mix(lum, 0.85, (1.0 - smoothstep(1.0 * ppp, 2.5 * ppp, jd)) * 0.8);
     lum = mix(lum, lum * 0.6 + 0.12, (1.0 - smoothstep(2.5 * ppp, 7.0 * ppp, jd)) * 0.5);
   }
-  // scratches on the print, each running a while
-  for (var i = 0; i < 2; i = i + 1) {
-    let run = floor(e / (19.0 + 13.0 * f32(i)));
-    let on = select(0.0, 1.0, hash2(vec2<f32>(run, f32(i) * 3.1)) > 0.7) * (1.0 - still);
-    let sx = hash2(vec2<f32>(run, 9.0 + f32(i))) * size.x + (hash2(vec2<f32>(e, f32(i))) - 0.5) * 2.0 * ppp;
-    let w = 0.45 * ppp;
-    let s = 1.0 - smoothstep(w, w + 0.8 * ppp, abs(px.x - sx));
-    let breaks = select(0.0, 1.0, noise2(vec2<f32>(px.y / (40.0 * ppp), e * 0.7 + f32(i))) > 0.3);
-    lum = mix(lum, 0.75, s * on * breaks * 0.12);
-  }
+  // a scratch: short, slanted, gone the next frame or two, now and then (the strips were handled wet and dry
+  // on a darkroom table, not run for years through projectors)
+  let sk = floor(e / 2.0);
+  let s_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 4.4)) > 0.9) * (1.0 - still);
+  let s_at = vec2<f32>(hash2(vec2<f32>(sk, 1.1)), 0.1 + 0.8 * hash2(vec2<f32>(sk, 2.2))) * size;
+  let s_len = (0.03 + 0.06 * hash2(vec2<f32>(sk, 3.3))) * size.y;
+  let s_dir = normalize(vec2<f32>(hash2(vec2<f32>(sk, 5.5)) - 0.5, 2.0));
+  let s_rel = px - s_at;
+  let s_along = dot(s_rel, s_dir);
+  let s_off = abs(s_rel.x * s_dir.y - s_rel.y * s_dir.x);
+  let s_in = step(0.0, s_along) * step(s_along, s_len);
+  let s_line = (1.0 - smoothstep(0.4 * ppp, 1.2 * ppp, s_off)) * s_in;
+  lum = mix(lum, 0.8, s_line * s_on * 0.7);
   // dust on the print: dark specks, a frame or two each
   for (var i = 0; i < 3; i = i + 1) {
     let h = hash2(vec2<f32>(e * 0.37, f32(i) * 13.1));

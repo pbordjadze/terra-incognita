@@ -49,7 +49,7 @@ Passe Tumakohua, the south pass of Fakarava atoll, Tuamotu, French Polynesia: 16
   shark never catching one, most rushes failing because the groupers dart away.
 - Drawn: how high a band rises (8 to 13 m here; divers describe the rush, not a measured height), how
   often bands go up (one every couple of seconds in the part of the pass shown), how many fish are shown
-  (230 groupers and 46 sharks of the thousands), the odds a pack catches one, how the tide's speed (0.5 m/s
+  (120 groupers and 22 sharks of the thousands, the groupers in five knots), the odds a pack catches one, how the tide's speed (0.5 m/s
   here) compares with the real pass's, and the drag that pushes the water.
 - Switches: *Full moon* off, no band goes up (a grouper booms now and then, as the hydrophones heard away
   from it) and the moon is a crescent; *Boom, then rise* off, groupers go up one at a time with nothing to
@@ -76,7 +76,7 @@ anew where each cloud of spawn hangs, so the clouds seethe as Man Ray's salt doe
 specks; pins lie along the current. A thing raised off the film lets the lamp's light creep in under its
 edge and throws a larger shadow (the lamp is near it), so nearer fish are larger and softer; the light
 falls off from the lamp's foot toward the strip's ends. Each flash is a little different, the grain new
-each frame, and now and then a join runs through the gate and the picture jumps.
+each frame, and now and then a join runs through the frame.
 
 Invented: that the fish are cut card (Man Ray's film also has things the camera shot, a turning paper
 spiral and an egg crate, and his still rayographs used every kind of object, but not cut-out animals),

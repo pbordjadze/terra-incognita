@@ -203,12 +203,11 @@ impl Toy for Fakarava {
         // the lamp switched on by hand for each: never twice the same
         let exposure = 1.25 + 0.22 * r.signed() * k;
         // now and then the joined strips jump in the gate, a join running through
-        let (slip, join) = if k > 0.0 && r.uniform() < 0.012 {
-            (r.range(0.04, 0.22) * self.size[1] as f64, r.uniform())
-        } else if k > 0.0 && r.uniform() < 0.015 {
-            (0.0, r.uniform())
+        let slip = 0.0;
+        let join = if k > 0.0 && r.uniform() < 0.006 {
+            r.uniform()
         } else {
-            (0.0, -1.0)
+            -1.0
         };
         let strip = self.strip();
         let ppp = if self.still { -self.ppp } else { self.ppp };

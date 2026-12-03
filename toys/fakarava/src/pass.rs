@@ -35,8 +35,8 @@ pub const HALF: f64 = 11.0;
 pub const SURFACE: f64 = 22.0;
 /// The outgoing tide's speed here (m/s, toward +x, the ocean).
 const EBB: f64 = 0.5;
-pub const GROUPERS: usize = 230;
-pub const SHARKS: usize = 46;
+pub const GROUPERS: usize = 120;
+pub const SHARKS: usize = 22;
 const BANDS: usize = 8;
 const CLOUDS: usize = 28;
 const MAX_EVENTS: usize = 64;
@@ -186,7 +186,13 @@ impl Pass {
         let mut rng = Rng(0x9E37_79B9_7F4A_7C15 ^ seed.wrapping_mul(0x2545_F491_4F6C_DD1D));
         let g = (0..GROUPERS)
             .map(|i| {
-                let home = [rng.range(-HALF, HALF), 0.7 + 9.5 * rng.uniform().powf(1.4)];
+                // they hang in knots over the reef, not evenly: five here across the water
+                let knot = (i % 5) as f64;
+                let cx = -HALF + (knot + 0.5) * 2.0 * HALF / 5.0;
+                let home = [
+                    cx + rng.signed() * 1.6,
+                    1.2 + 2.2 * knot.rem_euclid(3.0) + rng.signed().abs() * 2.2,
+                ];
                 Grouper {
                     p: home,
                     v: [0.0; 2],
