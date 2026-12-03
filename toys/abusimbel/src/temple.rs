@@ -202,16 +202,13 @@ fn ceiling(b: &mut Brush, v: &View) {
         for i in 0..5 {
             let x = -0.8 + i as f64 * 0.4 + if row % 2 == 0 { 0.0 } else { 0.2 };
             let c = [x, pr.h, z];
-            let s = 0.07;
-            let arms = [
-                ([0.0, -s], [0.0, s]),
-                ([-s, -s * 0.4], [s, s * 0.4]),
-                ([-s, s * 0.4], [s, -s * 0.4]),
-            ];
-            for (a, e) in arms {
-                let pa = v.at([c[0] + a[0], c[1], c[2] + a[1]]);
-                let pe = v.at([c[0] + e[0], c[1], c[2] + e[1]]);
-                b.line(pa, pe, 1.0, 0.36);
+            // a five-pointed star, painted pale on the dark ceiling as the temples' ceilings have them
+            let s = 0.09;
+            let pc = v.at(c);
+            for a in 0..5 {
+                let th = (a as f64 * 72.0).to_radians();
+                let pe = v.at([c[0] + s * th.sin(), c[1], c[2] - s * th.cos()]);
+                b.line(pc, pe, 2.0, 0.46);
             }
         }
         z += 0.45;

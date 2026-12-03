@@ -39,10 +39,11 @@ ours (invented, chosen or rounded) says so.
   story: three gods lit and Ptah not on both dates, and three weeks off, nothing reaches the gods.
   A few days off the light can fall on Ptah in this model; nothing fetched says whether it does in the
   real temple.
-- Time runs at about a second for each minute of real morning (the sun climbs 0.24° a second); the morning
-  repeats, alternating the two festivals.
-- The crowd's shadows on the gods are computed from their heads and phones; the people, their number and
-  where they stand are **ours**.
+- Time runs at about a second for each minute of real morning (the sun climbs 0.24° a second); a morning
+  takes 15.5 s and repeats, alternating the two festivals.
+- The crowd's shadows on the gods are computed from their raised phones, and the sun on their backs from
+  where each stands in the beam; the people, their number and where they stand (to the sides, the middle
+  left to the light) are **ours**.
 - The gods opening their eyes when the sun reaches their faces is **ours**: a cartoon's take, not a claim.
   Ptah's stay shut.
 
@@ -76,10 +77,11 @@ ours (invented, chosen or rounded) says so.
 - The cels sit a pixel or two differently on the background from drawing to drawing, and the whole set-up
   on the stand: a home-built stand without precise pegs (the stand is attested; how loose it was is ours).
 - The sunlight is a second exposure through a matte (a burn-in), the glow in the air a stack of gauze
-  slices. That 1930s studios lit beams this way is general practice; **no source fetched says how the
-  Frenkels did light**, so this is ours, in the period's means.
+  slices with brighter streaks of dust in it, drawn along the light so they all run to one vanishing point,
+  and motes turning where the sun reaches them. That 1930s studios lit beams this way is general practice;
+  **no source fetched says how the Frenkels did light**, so this is ours, in the period's means.
 - Black-and-white nitrate: the print's curve, grain new every frame, white dust from the negative and black
-  from the print, a scratch running for a few seconds, the projector's fall-off, and the iris that closes
+  from the print, a short broken scratch now and then, the projector's fall-off, and the iris that closes
   each morning and opens the next.
 - The look of the gods, the crowd and the temple's reliefs is drawn by us in that manner; the statues in
   the temple are weathered and have lost detail, and are drawn here whole.

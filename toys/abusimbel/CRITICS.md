@@ -42,3 +42,24 @@ the qanun and nay louder, and each day dragged plucks a soft qanun note, so a dr
 update so its cost is measured; the output gain is trimmed about 1.3 dB. The date film is left fast; a
 slow drag shows the slide. Two rounds running of polish would end the loop; this one is the second of
 mostly polish, and the ceiling and the gods' drawing are left open for a fresh critic.
+
+## Round 3 (a fresh critic, run by the thread; start film and stills)
+
+- **Ship:** no. Keep the eye-pop gag.
+- **Weakest:** the light reads as a projector's spot, not the sun: no beam is seen coming in. The crowd
+  fills the bottom 45% as flat dark slabs, and from about 10 to 23 s the film is nearly all dark grey.
+- **Also:** the ceiling is a dead top quarter; the gods are stick arms and box legs, not seated colossi;
+  the iris leaves about 2 s of black; a full-height scratch wanders through every frame and splits
+  Ramesses' head, reading as a glitch.
+- **Sound:** a broadband hiss (mean -20 dB) buries the qanun's plucks at the eye-pops.
+
+**Maker:** the beam now shows: rays of dust drawn along the light, so they run to one vanishing point and
+land on the lit patch, motes turning in it, and the sun's path lit on the floor between the people. The
+crowd is four, not six, narrower, to the sides and lower, the middle left open; where the beam reaches
+one it lights their back and paints a rim on their edge. The horizon is higher, so the ceiling is a
+smaller band, with pale five-pointed stars. The gods sit on block thrones with a lap, solid upper arms
+and forearms lying along the thighs to the hands on the knees. A morning is 15.5 s, so the dark stretch is
+gone, and the iris closes and opens in about a second. The scratch comes now and then, short and broken.
+The hiss is down about 20 dB above 3 kHz (the film's grain, the crowd's breath narrowed to vowels, less
+breath in the nay, a rarer crackle), and the qanun is mixed about 5 dB up.
+This is the last of three rounds; what it would still ask is in the report.

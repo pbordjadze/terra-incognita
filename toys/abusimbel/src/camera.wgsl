@@ -7,7 +7,7 @@
 //   the stand: built by hand, so the whole set-up sits a little differently on the stand from drawing to
 //     drawing (p0.xy, px) and the lamps flicker frame to frame (p0.w)
 //   the print: black-and-white nitrate, its contrast, its grain new each frame, a white speck where dust lay
-//     on the negative and a dark one on the print, a scratch running down a reel for a few seconds
+//     on the negative and a dark one on the print, a short broken scratch now and then
 //   the iris: the round black mask a 1930s cartoon closed on its last scene and opened on its first (p1.y)
 // p0.z: the frame number; p1.z: pixels a point; p1.w: 1 for Reduce Motion; center.x: a phone's flash.
 
@@ -46,12 +46,16 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let on = select(0.0, 1.0, h > 0.8) * (1.0 - still) * clamp(1.5 - d, 0.0, 1.0);
     lum = mix(lum, select(0.04, 0.95, i == 0), on * 0.8);
   }
-  // a scratch down the reel: it stays a few seconds, wandering a little
-  let sk = floor(e / 70.0);
-  let s_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 2.7)) > 0.55) * (1.0 - still);
-  let sx = (0.1 + 0.8 * hash2(vec2<f32>(sk, 9.1))) * size.x + sin(px.y * 0.004 + e * 0.05) * 3.0 * ppp;
-  let sc = clamp(1.0 - abs(px.x - sx) / (0.7 * ppp), 0.0, 1.0) * s_on;
-  lum = mix(lum, lum * 0.55 + 0.4, sc * 0.5);
+  // a scratch on the reel now and then: a short broken run of it, flickering as the film runs past the gate
+  let sk = floor(e / 48.0);
+  let s_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 2.7)) > 0.78) * (1.0 - still);
+  let sx = (0.06 + 0.88 * hash2(vec2<f32>(sk, 9.1))) * size.x + sin(px.y * 0.004) * 2.0 * ppp;
+  let y0 = hash2(vec2<f32>(sk, 4.4)) * size.y * 0.85;
+  let run = (0.06 + 0.16 * hash2(vec2<f32>(sk, 6.6))) * size.y;
+  let inside = select(0.0, 1.0, px.y > y0 && px.y < y0 + run);
+  let broken = select(0.0, 1.0, hash2(vec2<f32>(floor(px.y / (11.0 * ppp)), e)) > 0.4);
+  let sc = clamp(1.0 - abs(px.x - sx) / (0.6 * ppp), 0.0, 1.0) * s_on * inside * broken;
+  lum = mix(lum, lum * 0.55 + 0.4, sc * 0.45);
 
   // the projector's fall-off at the corners
   let uv = px / size;

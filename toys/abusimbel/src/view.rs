@@ -29,7 +29,7 @@ impl View {
         let f = 2.8 * w.min(0.5 * h);
         View {
             f,
-            c: [w * 0.5, h * 0.33],
+            c: [w * 0.5, h * 0.27],
             size: [w, h],
             ppp,
         }

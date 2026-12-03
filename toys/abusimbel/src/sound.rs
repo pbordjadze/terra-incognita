@@ -186,7 +186,7 @@ impl Voice {
             aps: APS.iter().map(|l| vec![0.0; l * 2 + 4]).collect(),
             ap_at: [0; 2],
             echo: Glide { v: 1.0 },
-            track: [Track::new(5200.0, 0.0035), Track::new(5200.0, 0.0035)],
+            track: [Track::new(5200.0, 0.0007), Track::new(5200.0, 0.0007)],
             crackle: 0.0,
         }
     }
@@ -264,9 +264,9 @@ impl Voice {
             }
             let env = (t.phase * std::f32::consts::PI).sin().powi(2);
             let x = self.n.white() * env;
-            let a = t.f[0].tick(x, t.vowel[0], 6.0, sr).band;
-            let b = t.f[1].tick(x, t.vowel[1], 8.0, sr).band;
-            let y = (a + 0.6 * b) * (0.05 + 0.2 * level);
+            let a = t.f[0].tick(x, t.vowel[0], 11.0, sr).band;
+            let b = t.f[1].tick(x, t.vowel[1], 13.0, sr).band;
+            let y = (a + 0.6 * b) * (0.03 + 0.11 * level);
             let (pl, pr) = pan(t.pan);
             l += y * pl;
             r += y * pr;
@@ -295,7 +295,7 @@ impl Voice {
         let p = self.nay_phase * std::f32::consts::TAU;
         let tone = p.sin() + 0.25 * (2.0 * p).sin() + 0.08 * (3.0 * p).sin();
         let breath = self.nay_breath.tick(self.n.white(), f, 3.0, sr).band;
-        (0.6 * tone + 1.4 * breath) * amp * 0.1
+        (0.9 * tone + 0.45 * breath) * amp * 0.1
     }
 
     fn darbuka(&mut self, sr: f32) -> f32 {
@@ -379,14 +379,14 @@ impl Synth for Voice {
             let nay = self.nay(sr);
             let drum = self.darbuka(sr);
             let click = self.shutter(sr);
-            let dry_l = ql + ml + nay + drum + click * 0.6;
-            let dry_r = qr + mr + nay + drum + click * 0.4;
+            let dry_l = 1.8 * ql + ml + nay + drum + click * 0.6;
+            let dry_r = 1.8 * qr + mr + nay + drum + click * 0.4;
             let echo = self.echo.to(self.ears.echo.get(), Glide::rate(0.3, sr));
             let wet = self.halls(0.5 * (dry_l + dry_r), sr) * echo;
             // the track's crackle
             self.crackle *= 0.9;
-            if self.n.uniform() < 2.5 / sr {
-                self.crackle = 0.25 * self.n.signed_pop();
+            if self.n.uniform() < 1.2 / sr {
+                self.crackle = 0.1 * self.n.signed_pop();
             }
             let l = self.track[0].tick(dry_l * 0.8 + wet + self.crackle, sr);
             let r = self.track[1].tick(dry_r * 0.8 + wet * 0.92 + self.crackle, sr);

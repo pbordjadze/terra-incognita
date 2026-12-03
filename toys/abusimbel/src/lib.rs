@@ -41,7 +41,7 @@ const FRAMES: f64 = 24.0;
 
 /// One morning, in seconds: the dark before the sun, the beam's twenty minutes (a few seconds a minute), the
 /// light running out, the iris closing; then the next festival.
-const MORNING: f64 = 24.0;
+const MORNING: f64 = 15.5;
 /// The sun's height at the morning's start (degrees) and how fast it climbs (degrees a second).
 const ALT0: f64 = -0.5;
 const CLIMB: f64 = 0.24;
@@ -81,6 +81,8 @@ pub struct AbuSimbel {
     balls: Vec<Ball>,
     /// the sunlight's matte for the drawing now (light.rs)
     dabs: Vec<[f32; 3]>,
+    /// the lit patch on the back wall (m), for the rays and the dust
+    patch: Option<[f64; 4]>,
     eyes: [f32; 4],
     crowd: f32,
     bounce: f32,
@@ -125,15 +127,15 @@ impl AbuSimbel {
     }
 
     fn iris(&self) -> f64 {
-        let open = (self.tau / 1.0).min(1.0);
-        let close = ((MORNING - self.tau) / 1.2).min(1.0);
+        let open = (self.tau / 0.5).min(1.0);
+        let close = ((MORNING - self.tau) / 0.6).min(1.0);
         open.min(close).clamp(0.0, 1.0)
     }
 
     /// The eyes, the crowd's mood and the sound, once a drawing.
     fn step_drawing(&mut self) {
         crowd::balls(self.t, &mut self.balls);
-        self.bounce = light::cut(
+        (self.bounce, self.patch) = light::cut(
             &self.view,
             &self.beam,
             &self.balls,
@@ -206,22 +208,32 @@ impl AbuSimbel {
         light::matte(&mut b, &self.view, &self.dabs);
         if self.on[1] {
             light::shaft(&mut b, &self.view, &self.beam, 1.0, self.on[0]);
+            light::rays(
+                &mut b, &self.view, &self.beam, self.patch, self.t, self.on[0],
+            );
+            light::motes(
+                &mut b, &self.view, &self.beam, self.patch, self.t, self.on[0],
+            );
         }
         self.painter
             .render(&ctx.gpu, &mut enc, &self.sheet.view, self.sheet.size, None);
-        // the crowd's cel over it all
-        let mut b = Brush {
-            p: &mut self.painter,
-            rng: brush::Rng::new(self.drawing as u64 ^ 7),
-            ppp,
-            size,
-        };
-        let flash = self
-            .flash
-            .map(|(who, at)| (who, (1.0 - (self.t - at) / 0.25).clamp(0.0, 1.0) as f32));
-        crowd::paint(&mut b, &cel, self.t, self.bounce, flash);
-        self.painter
-            .render(&ctx.gpu, &mut enc, &self.sheet.view, self.sheet.size, None);
+        // the crowd's cels over it all, the farthest first, each in its own render
+        for who in 0..crowd::PEOPLE.len() {
+            let mut b = Brush {
+                p: &mut self.painter,
+                rng: brush::Rng::new(self.drawing as u64 ^ (7 + who as u64)),
+                ppp,
+                size,
+            };
+            let flash = self
+                .flash
+                .filter(|(w, _)| *w == who)
+                .map(|(_, at)| (1.0 - (self.t - at) / 0.25).clamp(0.0, 1.0) as f32);
+            let sun = (&self.beam, self.on[0]);
+            crowd::paint(&mut b, &cel, self.t, self.bounce, who, flash, sun);
+            self.painter
+                .render(&ctx.gpu, &mut enc, &self.sheet.view, self.sheet.size, None);
+        }
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -293,6 +305,7 @@ impl Toy for AbuSimbel {
             beam: Beam::default(),
             balls: Vec::with_capacity(16),
             dabs: Vec::new(),
+            patch: None,
             eyes: [0.0; 4],
             crowd: 0.4,
             bounce: 0.0,
@@ -316,7 +329,7 @@ impl Toy for AbuSimbel {
     fn resize(&mut self, ctx: &mut Ctx) {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         self.view = View::new(size, ctx.ppp);
-        self.bounce = light::cut(
+        (self.bounce, self.patch) = light::cut(
             &self.view,
             &self.beam,
             &self.balls,
@@ -529,7 +542,7 @@ impl Toy for AbuSimbel {
         if let Some(o) = self.on.get_mut(i) {
             *o = on;
             self.drawn = None;
-            self.bounce = light::cut(
+            (self.bounce, self.patch) = light::cut(
                 &self.view,
                 &self.beam,
                 &self.balls,

@@ -41,8 +41,22 @@ impl G<'_> {
 pub fn paint(b: &mut Brush, v: &View) {
     for (i, x) in GODS.iter().enumerate() {
         let g = G { v, x: *x };
-        // the throne's back behind each
+        // the throne behind each: its back, and its sides either side of him, blocks in shade
         b.fill(&g.rect(-0.47, 0.47, 0.46, 1.78), 0.4, 0.34, 2.0);
+        for s in [-1.0, 1.0] {
+            slab(
+                b,
+                &g,
+                &[
+                    [s * 0.32, 0.47],
+                    [s * 0.47, 0.47],
+                    [s * 0.47, 1.14],
+                    [s * 0.32, 1.14],
+                ],
+                SHADE + 0.03,
+                SHADE - 0.05,
+            );
+        }
         match i {
             0 => ptah(b, &g),
             _ => seated(b, &g),
@@ -51,52 +65,88 @@ pub fn paint(b: &mut Brush, v: &View) {
     }
 }
 
-/// A god sitting upright, hands flat on his knees: a colossus, all round masses.
+/// A god sitting upright on his block throne, hands flat on his knees: a colossus, all slabs of stone.
 fn seated(b: &mut Brush, g: &G) {
     let k = g.k();
-    // shins and feet
-    for s in [-1.0, 1.0] {
-        b.fill(&g.rect(s * 0.04, s * 0.27, 0.47, 1.0), STONE, SHADE, 2.0);
-        b.dot(g.p(s * 0.16, 0.52), 0.1 * k, STONE - 0.04);
-        b.dot(g.p(s * 0.16, 1.0), 0.14 * k, STONE + 0.03);
-    }
-    // the kilt over the lap, the torso widening to the shoulders, shaded on the right
-    b.fill(&g.rect(-0.32, 0.32, 0.96, 1.16), STONE + 0.05, STONE, 2.0);
-    b.fill(
-        &g.poly(&[[-0.22, 1.13], [0.22, 1.13], [0.36, 1.7], [-0.36, 1.7]]),
-        STONE,
-        STONE - 0.06,
-        2.0,
+    // the feet on the footstool, and the shins together as one block with a groove between
+    slab(
+        b,
+        g,
+        &[[-0.3, 0.47], [0.3, 0.47], [0.3, 0.57], [-0.3, 0.57]],
+        STONE - 0.02,
+        SHADE,
     );
+    slab(
+        b,
+        g,
+        &[[-0.26, 0.57], [0.26, 0.57], [0.28, 1.0], [-0.28, 1.0]],
+        STONE,
+        SHADE + 0.06,
+    );
+    b.line(g.p(0.0, 0.6), g.p(0.0, 0.98), 1.3, INK);
+    // the lap: the thighs' top, catching the light, and the kilt's edge
+    slab(
+        b,
+        g,
+        &[[-0.32, 0.98], [0.32, 0.98], [0.3, 1.15], [-0.3, 1.15]],
+        STONE + 0.08,
+        STONE + 0.02,
+    );
+    // the torso widening to the shoulders, shaded on the right
+    let torso = [[-0.2, 1.13], [0.2, 1.13], [0.36, 1.7], [-0.36, 1.7]];
+    b.fill(&g.poly(&torso), STONE, STONE - 0.06, 2.0);
     b.fill(
-        &g.poly(&[[0.1, 1.13], [0.22, 1.13], [0.36, 1.7], [0.18, 1.7]]),
+        &g.poly(&[[0.1, 1.13], [0.2, 1.13], [0.36, 1.7], [0.18, 1.7]]),
         SHADE + 0.04,
         SHADE,
         2.0,
     );
-    // the arms: rubber hose from the shoulder to the hand on the knee
+    // the arms, solid: the upper arm close down his side, the forearm lying forward along the thigh to the
+    // hand flat on the knee
     for s in [-1.0, 1.0] {
-        b.dot(g.p(s * 0.31, 1.64), 0.1 * k, STONE);
-        let arm = [g.p(s * 0.34, 1.62), g.p(s * 0.39, 1.3), g.p(s * 0.2, 1.06)];
-        b.polyline(&arm, 0.13 * k / b.ppp + 2.4, INK);
-        b.polyline(&arm, 0.13 * k / b.ppp, STONE - 0.03);
-        b.dot(g.p(s * 0.19, 1.05), 0.075 * k, STONE + 0.04);
-    }
-    outline(b, g, &[[-0.36, 1.7], [-0.22, 1.13]]);
-    outline(b, g, &[[0.36, 1.7], [0.22, 1.13]]);
-    outline(b, g, &[[-0.32, 0.96], [0.32, 0.96]]);
-    for s in [-1.0, 1.0] {
-        outline(
+        slab(
             b,
             g,
             &[
-                [s * 0.04, 0.88],
-                [s * 0.04, 0.5],
-                [s * 0.27, 0.5],
-                [s * 0.27, 0.9],
+                [s * 0.3, 1.7],
+                [s * 0.44, 1.64],
+                [s * 0.45, 1.22],
+                [s * 0.31, 1.2],
             ],
+            STONE - 0.02,
+            SHADE + 0.05,
         );
+        slab(
+            b,
+            g,
+            &[
+                [s * 0.31, 1.3],
+                [s * 0.45, 1.25],
+                [s * 0.36, 1.04],
+                [s * 0.1, 1.03],
+                [s * 0.1, 1.15],
+            ],
+            STONE + 0.04,
+            STONE - 0.03,
+        );
+        b.dot(g.p(s * 0.37, 1.66), 0.08 * k, STONE + 0.02);
+        // the fingers
+        for f in 0..3 {
+            let x = s * (0.13 + 0.04 * f as f64);
+            b.line(g.p(x, 1.1), g.p(x, 1.04), 1.0, SHADE - 0.05);
+        }
     }
+    outline(b, g, &[[-0.36, 1.7], [-0.2, 1.13]]);
+    outline(b, g, &[[0.36, 1.7], [0.2, 1.13]]);
+}
+
+/// A block of stone: filled, inked round.
+fn slab(b: &mut Brush, g: &G, pts: &[[f64; 2]], top: f32, bottom: f32) {
+    let p = g.poly(pts);
+    b.fill(&p, top, bottom, 2.0);
+    let mut ring = p.clone();
+    ring.push(p[0]);
+    b.polyline(&ring, 1.3, INK);
 }
 
 /// Ptah: wrapped close like a mummy, his hands together at his chest on his staff.
