@@ -94,26 +94,67 @@ def tokens(text: str) -> list[str]:
     return re.findall(r"[a-zà-ÿ]+", text.lower())
 
 
-def problems(show: bool = False) -> list[str]:
-    out: list[str] = []
+def terra_words(out: list[str], show: bool) -> list[str]:
+    """Terra's own: the globe card lines, the Earth's demo, the taglines."""
     places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
-    cards = {'terra': [literal(s) for s in re.findall(r'\bline:\s*' + LIT, places)]}
     words_rs = (TOYS / 'terra' / 'src' / 'words.rs').read_text()
-    cards['terra'] += [literal(m) for m in re.findall(r'Demo::new\(\s*' + LIT, words_rs)]
+    cards = [literal(s) for s in re.findall(r'\bline:\s*' + LIT, places)]
+    cards += [literal(m) for m in re.findall(r'Demo::new\(\s*' + LIT, words_rs)]
     tags = re.search(r'TAGLINES: &\[&str\] = &\[(.*?)\];', words_rs, re.DOTALL)
     if not tags:
         out.append('terra: no TAGLINES found in toys/terra/src/words.rs (has it changed shape?)')
     taglines = [literal(t) for t in re.findall(LIT, tags.group(1))] if tags else []
     if show:
         print('## terra')
-        for t in cards['terra']:
-            print(f'  card: {t}')
-        for t in taglines:
-            print(f'  tagline: {t}')
-    for line in cards['terra']:
-        if len(line) > CARD_LINE:
-            out.append(f'terra: a globe card line is {len(line)} characters (at most {CARD_LINE}): "{line}"')
-    every: list[tuple[str, str]] = [('terra', s) for s in cards['terra'] + taglines]
+        print('\n'.join([f'  card: {t}' for t in cards] + [f'  tagline: {t}' for t in taglines]))
+    out += [f'terra: a globe card line is {len(t)} characters (at most {CARD_LINE}): "{t}"' for t in cards if len(t) > CARD_LINE]
+    return cards + taglines
+
+
+def lengths(name: str, w: dict[str, list[str]]) -> list[str]:
+    """Each kind of a toy's words within its length."""
+    out = [f'{name}: the demo line is {len(s)} characters (at most {DEMO}): "{s}"' for s in w['demo'] if len(s) > DEMO]
+    out += [f'{name}: a museum label is {len(s)} characters (at most {LABEL}): "{s[:60]}…"' for s in w['labels'] if len(s) > LABEL]
+    for kind in ('rules', 'origins'):
+        out += [f'{name}: a line of its {kind} is {len(s)} characters (at most {RULES_LINE}): "{s[:60]}…"'
+                for s in w[kind] if len(s) > RULES_LINE]
+        n = sum(len(s.split()) for s in w[kind])
+        if n > RULES_WORDS:
+            out.append(f'{name}: its {kind} run to {n} words (at most {RULES_WORDS}): cut')
+    return out
+
+
+def shape(name: str, w: dict[str, list[str]], source: str) -> list[str]:
+    """The rules page points up to the switches and asks little; nothing the toy has went unread."""
+    out = []
+    rules = ' '.join(w['rules'])
+    if not w['rules']:
+        out.append(f'{name}: no rules lines found (`fn rules` with `Rules::lines(&[...])`)')
+    elif re.search(r'\bfn switches\s*\(', source) and not POINTER.search(rules):
+        out.append(f'{name}: its rules never point up to the switches ("The rules are above.")')
+    if rules.count('?') > QUESTIONS:
+        out.append(f'{name}: {rules.count("?")} questions on its rules page (at most {QUESTIONS}): one is the voice, more is a tic')
+    if re.search(r'\bfn demo\s*\(', source) and not w['demo']:
+        out.append(f'{name}: has `fn demo`, but no demo line found in it')
+    if re.search(r'\bfn museum\s*\(', source) and not w['labels']:
+        out.append(f'{name}: has `fn museum`, but no `Exhibit::..(title, when, text)` labels found')
+    return out
+
+
+def never(name: str, s: str) -> list[str]:
+    """No exclamation mark, no brochure word, none of the words the voice keeps to itself."""
+    out = [f'{name}: an exclamation mark: "{s}"'] if '!' in s else []
+    for t in tokens(s):
+        if t in STOCK:
+            out.append(f'{name}: a brochure word, "{t}": "{s}"')
+        if hashlib.sha256(t.encode()).hexdigest() in HIDDEN:
+            out.append(f'{name}: a word the narrator keeps to himself, "{t}": "{s}"')
+    return out
+
+
+def problems(show: bool = False) -> list[str]:
+    out: list[str] = []
+    every = [('terra', s) for s in terra_words(out, show)]
     toys = held()
     if not toys:
         out.append('no toys found behind the globe\'s doors (has toys/terra/src/doors/places.rs changed shape?)')
@@ -121,45 +162,12 @@ def problems(show: bool = False) -> list[str]:
         source = re.sub(r'(?m)^\s*//.*$', '', ''.join(p.read_text() for p in sorted((crate / 'src').rglob('*.rs'))))
         w = words(source)
         if show:
-            print(f'\n## {name}')
-            for k, v in w.items():
-                for s in v:
-                    print(f'  {k}: {s}')
-        for s in w['demo']:
-            if len(s) > DEMO:
-                out.append(f'{name}: the demo line is {len(s)} characters (at most {DEMO}): "{s}"')
-        for kind in ('rules', 'origins'):
-            for s in w[kind]:
-                if len(s) > RULES_LINE:
-                    out.append(f'{name}: a line of its {kind} is {len(s)} characters (at most {RULES_LINE}): "{s[:60]}…"')
-            n = sum(len(s.split()) for s in w[kind])
-            if n > RULES_WORDS:
-                out.append(f'{name}: its {kind} run to {n} words (at most {RULES_WORDS}): cut')
-        rules = ' '.join(w['rules'])
-        if not w['rules']:
-            out.append(f'{name}: no rules lines found (`fn rules` with `Rules::lines(&[...])`)')
-        elif re.search(r'\bfn switches\s*\(', source) and not POINTER.search(rules):
-            out.append(f'{name}: its rules never point up to the switches ("The rules are above.")')
-        if rules.count('?') > QUESTIONS:
-            out.append(f'{name}: {rules.count("?")} questions on its rules page (at most {QUESTIONS}): one is the voice, more is a tic')
-        if re.search(r'\bfn demo\s*\(', source) and not w['demo']:
-            out.append(f'{name}: has `fn demo`, but no demo line found in it')
-        if re.search(r'\bfn museum\s*\(', source) and not w['labels']:
-            out.append(f'{name}: has `fn museum`, but no `Exhibit::..(title, when, text)` labels found')
-        for s in w['labels']:
-            if len(s) > LABEL:
-                out.append(f'{name}: a museum label is {len(s)} characters (at most {LABEL}): "{s[:60]}…"')
+            print(f'\n## {name}\n' + '\n'.join(f'  {k}: {s}' for k, v in w.items() for s in v))
+        out += lengths(name, w) + shape(name, w, source)
         every += [(name, s) for v in w.values() for s in v]
     for name, s in every:
-        if '!' in s:
-            out.append(f'{name}: an exclamation mark: "{s}"')
-        for t in tokens(s):
-            if t in STOCK:
-                out.append(f'{name}: a brochure word, "{t}": "{s}"')
-            if hashlib.sha256(t.encode()).hexdigest() in HIDDEN:
-                out.append(f'{name}: a word the narrator keeps to himself, "{t}": "{s}"')
+        out += never(name, s)
     return out
-
 
 if __name__ == '__main__':
     found = problems(show='--show' in sys.argv)
