@@ -7,6 +7,7 @@
 //! band and its hiss.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// The duduk's mode: A, B, C, D, E, F, G♯ (an A minor with a raised seventh), in Hz from A3.
@@ -121,11 +122,14 @@ impl Voice {
 
     fn follow(&mut self, target: Levels) {
         let k = 0.0006;
-        self.now.wind += (target.wind - self.now.wind) * k;
-        self.now.forming += (target.forming - self.now.forming) * k * 2.0;
-        self.now.drying += (target.drying - self.now.drying) * k;
-        self.now.breath += (target.breath - self.now.breath) * k * 1.5;
-        self.now.height += (target.height - self.now.height) * k;
+        // each level eases to its target, and to exactly zero when that is silence (rest), not into the
+        // subnormal numbers it would otherwise sit in, many times slower to compute
+        let ease = |now: f32, to: f32, k: f32| rest(now + (to - now) * k);
+        self.now.wind = ease(self.now.wind, target.wind, k);
+        self.now.forming = ease(self.now.forming, target.forming, k * 2.0);
+        self.now.drying = ease(self.now.drying, target.drying, k);
+        self.now.breath = ease(self.now.breath, target.breath, k * 1.5);
+        self.now.height = ease(self.now.height, target.height, k);
         if target.struck != self.heard {
             self.heard = target.struck;
             self.note = MODE[(target.step as usize).min(MODE.len() - 1)];
@@ -160,9 +164,11 @@ impl Voice {
         let hiss = (n - self.lp[4]) * 0.07 * self.now.drying;
         // the duduk: a slow-speaking reed, breathy, with its vibrato, sliding between notes
         self.pitch += (self.note - self.pitch) * 0.0015;
-        self.bloom *= 0.99993;
+        self.bloom = rest(self.bloom * 0.99993);
         let speak = self.now.breath.max(self.bloom * 0.8);
-        self.duduk += (speak - self.duduk) * if speak > self.duduk { 0.0004 } else { 0.00012 };
+        self.duduk = rest(
+            self.duduk + (speak - self.duduk) * if speak > self.duduk { 0.0004 } else { 0.00012 },
+        );
         let vib = 1.0 + 0.006 * (self.t as f32 * 5.4).sin() * self.duduk;
         let reed = self.saw(3, self.pitch * vib, rate);
         let body = self.band(2, reed, self.pitch * 3.0, 0.9, rate);
