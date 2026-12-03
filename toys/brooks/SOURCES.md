@@ -60,7 +60,7 @@ toy keeps it short); two bears rather than the dozens of July. The water's speed
 search found documentary film projects, none animated). The nearest documented tradition on the same coast is
 Portland's, and its most singular technique is Gratz's: one painting, changed and shot frame by frame.
 
-**As built (`canvas.rs`, `board.rs`, `water.rs`, `figures.rs`, `clay.wgsl`).** One surface of clay, 240 by
+**As built (`canvas.rs`, `board.rs`, `water.rs`, `figures.rs`, `sockeye.rs`, `clay.wgsl`).** One surface of clay, 240 by
 520 cells, each its colour and how thick it lies. Nothing is ever drawn onto the screen directly: the hand
 has three moves, a press (a thumb pushing a lump of one colour on, the skin's ridges running along it and
 the clay pushed into a rim at its edge), a smear (a finger dragged through, carrying colour from where it
@@ -68,7 +68,10 @@ began) and the painter laying the scene's colour back over a place. The scene is
 front. Then every frame (twelve a second, each shown for two film frames; three with Reduce Motion) the
 water is pressed again a little further on, the scene laid back about six tenths of the way over where each
 figure was, so the last frame's ghost shows through, and the figures pressed fresh, each press a little
-different, so the clay boils as hand-made frames do. The lamp: one warm key light raking from high on the
+different, so the clay boils as hand-made frames do. Before a figure is pressed again, the hand moves the
+clay it left: a bear's fur is dragged after its head and body wherever they moved (`figures::remodel`), a
+leaping fish drags the water's clay up behind it, and wherever a body hits the water the clay is pushed out
+from it in strokes all round, then laid back over a few frames. The lamp: one warm key light raking from high on the
 left over the clay's relief (its thickness read as height), a little oily shine on the thickest ridges, the
 clay's grain, the exposure varying a little film frame to film frame.
 **Invented:** the frame rate (her rate is not in the sources), the lamp, the surface's size; that the

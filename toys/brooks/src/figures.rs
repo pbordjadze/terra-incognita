@@ -6,8 +6,9 @@
 
 use crate::board::{CHURN, LIP};
 use crate::canvas::{Canvas, Dab};
-use crate::falls::{Bear, Doing, Falls, Fish, Flight, Where};
-use std::f32::consts::{FRAC_PI_2, PI};
+use crate::falls::{Bear, Doing, Falls, Fish, Flight, Where, CHEWS, G};
+use crate::sockeye::{sockeye, Pose};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 const DARK: [f32; 3] = [0.20, 0.12, 0.07];
 const FUR: [f32; 3] = [0.38, 0.24, 0.13];
@@ -15,10 +16,6 @@ const MUZZLE: [f32; 3] = [0.62, 0.48, 0.32];
 const NOSE: [f32; 3] = [0.05, 0.04, 0.04];
 const MAW: [f32; 3] = [0.46, 0.12, 0.10];
 const WET: [f32; 3] = [0.15, 0.10, 0.07];
-const SCARLET: [f32; 3] = [0.80, 0.12, 0.09];
-const CRIMSON: [f32; 3] = [0.52, 0.07, 0.07];
-const OLIVE: [f32; 3] = [0.22, 0.30, 0.14];
-const JAW: [f32; 3] = [0.86, 0.82, 0.70];
 const SPRAY: [f32; 3] = [0.96, 0.97, 0.95];
 
 fn press(c: &mut Canvas, at: [f32; 2], r: [f32; 2], angle: f32, col: [f32; 3], seed: f32) {
@@ -234,60 +231,76 @@ fn profile_head(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
 fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
     let s = b.size;
     let w = CHURN - 6.0;
-    // only the shoulders and head above the churn, the fur slicked dark with water; ducking, it sinks
-    // and its head goes under
+    // sitting chest-deep facing the falls and us: the back's hump, the two shoulders, the forepaws
+    // braced at the waterline, the fur slicked dark; ducking, the whole bear tips forward under, the
+    // hump the last of it showing
     let duck = (b.dip / 26.0).clamp(0.0, 1.0);
-    fur(
-        c,
-        [b.x, w - 6.0 * s + duck * 6.0],
-        [24.0 * s, 11.0 * s],
-        WET,
-        seed,
-    );
-    // its head, unless it is under
-    if duck < 0.5 {
-        let at = [b.x + b.look, CHURN - 27.0 * s + b.dip];
-        head(c, at, s, open, true, seed + 7.0);
+    let sink = duck * 12.0 * s;
+    if duck < 0.9 {
+        fur(
+            c,
+            [b.x + b.look * 0.3, w - 14.0 * s + sink],
+            [17.0 * s, 9.0 * s],
+            WET,
+            seed,
+        );
+        for side in [-1.0f32, 1.0] {
+            fur(
+                c,
+                [b.x + side * 14.0 * s, w - 6.0 * s + sink],
+                [10.0 * s, 8.0 * s],
+                WET,
+                seed + 3.0 + side,
+            );
+        }
     }
-    // the water round it, pressed back over its waist; as it goes under, a boil of white water heaps up
-    // where its head went
-    for k in 0..9 {
-        let a = k as f32 / 8.0 * 2.0 - 1.0;
-        let col = if k % 2 == 0 {
-            crate::board::FOAM
-        } else {
-            crate::board::SHADOW
-        };
+    if duck < 0.4 {
+        for side in [-1.0f32, 1.0] {
+            press(
+                c,
+                [b.x + side * 9.0 * s + b.look * 0.5, w - 1.0],
+                [4.6 * s, 2.6 * s],
+                0.0,
+                DARK,
+                seed + 5.0 + side,
+            );
+        }
+    }
+    // its head, low on the shoulders, unless it is under
+    if duck < 0.5 {
+        let at = [b.x + b.look, w - 16.0 * s + b.dip];
+        head(c, at, s, open, true, seed + 7.0);
+    } else {
+        // the back rolling over as it goes under, wet and shining
         press(
             c,
-            [b.x + a * 28.0 * s, w + 1.0],
-            [7.0, 2.5],
+            [b.x, w - 3.0 * s],
+            [15.0 * s, 4.0 * s * (1.2 - duck)],
             0.0,
-            col,
-            seed + k as f32,
+            WET,
+            seed + 9.0,
         );
     }
-    if duck > 0.4 {
-        // broken white water where its head went under
-        for k in 0..3 {
-            let a = k as f32 - 1.0;
-            let at = [b.x + b.look + a * 9.0 * s, w - (1.0 - a.abs()) * 2.0 * s];
-            let col = if k == 1 {
-                crate::board::WHITE
-            } else {
-                crate::board::FOAM
-            };
-            c.dab(&Dab::new(at, [9.0 * s, 3.2 * s], a * 0.2, col).seed(seed + k as f32));
-        }
+    // the water closing over its waist: dark folds, not a ring
+    for k in 0..5 {
+        let a = k as f32 / 4.0 * 2.0 - 1.0;
+        let at = [b.x + a * 24.0 * s, w + 2.0 + (k % 2) as f32];
+        c.dab(
+            &Dab::new(at, [8.0, 2.2], 0.0, crate::board::SHADOW)
+                .cover(0.55)
+                .seed(seed + k as f32),
+        );
     }
 }
 
 fn bear(c: &mut Canvas, b: &Bear, seed: f32) {
     let open = match b.doing {
-        Doing::Waiting => 0.25,
-        Doing::Snap(s, _) => (1.0 - (s / 0.18 - 1.0).abs()).max(0.2),
-        Doing::Holding(_) => 0.8,
-        Doing::Eating(s) => 0.4 + 0.4 * (s * 7.0).sin().abs(),
+        Doing::Waiting => 0.2,
+        Doing::Snap(s, _) => (1.0 - (s / 0.15 - 1.0).abs()).max(0.3),
+        Doing::Holding(_) => 0.85,
+        // three chews, the jaw working; then shut to swallow
+        Doing::Eating(s) if s < CHEWS => 0.1 + 0.8 * (s * PI / (CHEWS / 3.0)).sin().abs(),
+        Doing::Eating(_) => 0.0,
         Doing::Dunking(_) => 0.0,
     };
     match b.place {
@@ -296,94 +309,130 @@ fn bear(c: &mut Canvas, b: &Bear, seed: f32) {
     }
 }
 
-/// A sockeye in spawning colour, along its heading `angle` (head first), `len` cells long.
-fn fish(c: &mut Canvas, at: [f32; 2], angle: f32, len: f32, fade: f32, seed: f32) {
-    let (s, co) = angle.sin_cos();
-    let along = |t: f32| [at[0] + co * t * len * 0.5, at[1] + s * t * len * 0.5];
-    let cover = fade.clamp(0.0, 1.0);
-    // the tail's fork, the body in three presses (the spawning male's humped back above it), the olive
-    // head with its pale hooked jaw and dark eye
-    let tail = along(-1.0);
-    let up = [s, -co];
-    let hump = [up[0] * len * 0.05, up[1] * len * 0.05];
-    c.dab(
-        &Dab::new(tail, [len * 0.08, len * 0.18], angle + PI * 0.5, CRIMSON)
-            .cover(cover)
-            .seed(seed),
-    );
-    for (t, w, col) in [
-        (-0.6, 0.09, CRIMSON),
-        (-0.2, 0.17, SCARLET),
-        (0.22, 0.18, SCARLET),
-    ] {
-        c.dab(
-            &Dab::new(along(t), [len * 0.28, len * w], angle, col)
-                .cover(cover)
-                .seed(seed + t),
-        );
-    }
-    let back = along(-0.05);
-    let back = [back[0] + hump[0], back[1] + hump[1]];
-    c.dab(
-        &Dab::new(back, [len * 0.34, len * 0.06], angle, CRIMSON)
-            .cover(cover * 0.8)
-            .seed(seed + 2.0),
-    );
-    c.dab(
-        &Dab::new(along(0.62), [len * 0.13, len * 0.11], angle, OLIVE)
-            .cover(cover)
-            .seed(seed + 3.0),
-    );
-    c.dab(
-        &Dab::new(along(0.82), [len * 0.09, len * 0.06], angle + 0.3, JAW)
-            .cover(cover)
-            .seed(seed + 4.0),
-    );
-    c.dab(
-        &Dab::new(
-            along(0.66),
-            [len * 0.03, len * 0.03],
-            0.0,
-            [0.03, 0.03, 0.02],
-        )
-        .cover(cover)
-        .seed(seed),
-    );
-}
-
+/// A sockeye as it is now: bent along its arc in the air, swimming on over the lip, or thrashing held.
 fn salmon(c: &mut Canvas, f: &Fish, t: f32, seed: f32) {
-    let len = 27.0 * f.size;
-    match f.flight {
+    let len = 34.0 * f.size;
+    let beat = |rate: f32, k: f32| k * (t * rate + seed).sin();
+    let pose = match f.flight {
         Flight::Air => {
-            // bent along its flight, flexing as it beats its tail in the air
-            let a = f.v[1].atan2(f.v[0] + 1e-3);
-            let flex = 0.25 * (t * 24.0 + seed).sin();
-            fish(c, f.at, a + flex, len, 1.0, seed);
+            // the arc's own curve (gravity turning the heading), shown three times over, as a leaping
+            // fish bends harder than its path
+            let v2 = f.v[0] * f.v[0] + f.v[1] * f.v[1];
+            let turn = (f.v[0].abs() * G / (v2 * v2.sqrt()).max(1.0)) * len * 3.0;
+            Pose {
+                at: f.at,
+                heading: f.v[1].atan2(f.v[0] + 1e-3),
+                bend: turn.clamp(0.0, 0.6),
+                beat: beat(24.0, 0.25),
+                len,
+                fade: 1.0,
+                belly: if f.v[0] < 0.0 { -1.0 } else { 1.0 },
+            }
         }
         Flight::Over(s) => {
             // over the lip and swimming on upstream, sinking out of sight
             let k = 1.0 - s / 1.4;
-            fish(
-                c,
-                f.at,
-                -FRAC_PI_2 + 0.3 * (t * 14.0).sin(),
-                len * (0.6 + 0.4 * k),
-                k * 0.8,
-                seed,
-            );
+            Pose {
+                at: f.at,
+                heading: -FRAC_PI_2 + 0.15 * (t * 7.0).sin(),
+                bend: 0.0,
+                beat: beat(14.0, 0.35),
+                len: len * (0.6 + 0.4 * k),
+                fade: k * 0.8,
+                belly: 1.0,
+            }
         }
-        Flight::Held => {
-            fish(c, f.at, 0.15 * (t * 18.0 + seed).sin(), len, 1.0, seed);
+        Flight::Held => Pose {
+            // crosswise in the jaws, bending and beating as it fights
+            at: f.at,
+            heading: PI + 0.2 * (t * 9.0 + seed).sin(),
+            bend: beat(11.0, 0.5),
+            beat: beat(19.0, 0.4),
+            len,
+            fade: 1.0,
+            belly: -1.0,
+        },
+        Flight::Gone => return,
+    };
+    sockeye(c, &pose, seed);
+}
+
+/// What the hand remembers of the frame before: where each bear's head and body were.
+#[derive(Default)]
+pub struct Hand {
+    was: Option<[[f32; 2]; 4]>,
+}
+
+/// Where a bear's head is pressed.
+pub fn head_at(b: &Bear) -> [f32; 2] {
+    let s = b.size;
+    match b.place {
+        Where::Lip => [b.x - 12.0 * s + b.look * 0.5, LIP - 20.0 * s + b.dip],
+        Where::Pool => [b.x + b.look, CHURN - 6.0 - 16.0 * s + b.dip],
+    }
+}
+
+fn body_at(b: &Bear) -> [f32; 2] {
+    let s = b.size;
+    match b.place {
+        Where::Lip => [b.x + 12.0 * s, LIP - 22.0 * s],
+        Where::Pool => [b.x, CHURN - 6.0 - 12.0 * s],
+    }
+}
+
+/// The clay re-modelled as the bears move: before they are pressed again where they now are, the hand
+/// drags the last frame's fur after a head that turns or dips and a body that walks, in strokes along
+/// the move.
+pub fn remodel(c: &mut Canvas, falls: &Falls, hand: &mut Hand) {
+    let [a, b] = &falls.bears;
+    let now = [head_at(a), body_at(a), head_at(b), body_at(b)];
+    if let Some(was) = hand.was {
+        for k in 0..4 {
+            let (p, q) = (was[k], now[k]);
+            let d = (q[0] - p[0]).hypot(q[1] - p[1]);
+            if !(1.0..80.0).contains(&d) {
+                continue;
+            }
+            let s = falls.bears[k / 2].size;
+            let r = if k % 2 == 0 { 7.0 } else { 11.0 } * s;
+            let n = [-(q[1] - p[1]) / d, (q[0] - p[0]) / d];
+            // past where it now is: the clay is pushed on ahead of the move
+            let on = [q[0] + (q[0] - p[0]) * 0.4, q[1] + (q[1] - p[1]) * 0.4];
+            for o in [-0.55f32, 0.0, 0.55] {
+                let off = [n[0] * o * r, n[1] * o * r];
+                c.smear(
+                    [p[0] + off[0], p[1] + off[1]],
+                    [on[0] + off[0], on[1] + off[1]],
+                    r * 0.35,
+                    0.7,
+                );
+            }
         }
-        Flight::Gone => {}
+    }
+    hand.was = Some(now);
+}
+
+/// Where a body hit the water, the clay pushed out from it in strokes all round.
+fn push(c: &mut Canvas, at: [f32; 2], seed: f32) {
+    for k in 0..8 {
+        let a = k as f32 / 8.0 * TAU + seed;
+        let (sn, cs) = a.sin_cos();
+        let reach = 11.0 + 4.0 * (seed * 3.0 + k as f32).sin();
+        c.smear(
+            [at[0] + cs * 2.0, at[1] + sn * 1.2],
+            [at[0] + cs * reach, at[1] + sn * reach * 0.55],
+            2.6,
+            0.75,
+        );
     }
 }
 
 /// Presses this frame's figures into the clay: the waiting fish and the bears, then the fish in the air
 /// and the spray (two halves, so a frame's work can be spread).
-pub fn press_all(c: &mut Canvas, falls: &Falls, frame: i64) {
+pub fn press_all(c: &mut Canvas, falls: &Falls, hand: &mut Hand, frame: i64) {
+    remodel(c, falls, hand);
     press_back(c, falls, frame);
-    press_front(c, falls, frame);
+    press_front(c, falls, &falls.pushes, frame);
 }
 
 /// The fish waiting in the pool and the bears.
@@ -419,11 +468,19 @@ pub fn press_back(c: &mut Canvas, falls: &Falls, frame: i64) {
     }
 }
 
-/// The fish in the air and in the jaws, and the spray.
-pub fn press_front(c: &mut Canvas, falls: &Falls, frame: i64) {
+/// Where bodies hit the water, the fish in the air and in the jaws, and the spray.
+pub fn press_front(c: &mut Canvas, falls: &Falls, pushes: &[[f32; 2]], frame: i64) {
     let seed = (frame % 97) as f32 * 0.37;
     let t = falls.t;
+    for &at in pushes {
+        push(c, at, seed);
+    }
     for (k, f) in falls.fish.iter().enumerate() {
+        // the water's clay dragged up after a fish in the air, then the fish pressed at its head
+        if f.flight == Flight::Air {
+            let back = [f.at[0] - f.v[0] / 12.0, f.at[1] - f.v[1] / 12.0];
+            c.smear(back, f.at, 2.5 * f.size, 0.55);
+        }
         salmon(c, f, t, seed + k as f32);
     }
     for d in &falls.drops {

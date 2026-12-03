@@ -44,3 +44,30 @@ of the screen.
 
 **Maker:** two rounds running of only polish: calling it here, with the reason that no fresh critic could
 be started from this session; one is owed before the merge.
+
+## Round 3 · 2026-12-03 · build after 83e719a · a fresh critic (stills and film only), the maker answering
+
+- **First:** the place reads at once.
+- **Weakest:** the leaping sockeye read as red chili peppers (upright red sticks, a green stalk); the lip
+  bear holds the same fish in the same pose from 0 to 5 s and again from 7 to 11 s; the Gratz process
+  isn't visible (an even embossed relief over flat cut-outs reads as a texture filter); two dark vertical
+  ovals on the falls read as nothing; the pool bear is a head on a disc and shows as a white ring when it
+  dives.
+- **Sound:** fine (mean −16, peak −6).
+- **Ship:** no, until those are fixed.
+
+**Maker:** the sockeye are drawn as fish now (`sockeye.rs`): a spine bent along the arc they fly (the
+path's own curve, shown harder) with the tail beating, a forked tail, the anal and dorsal fins, the
+humped dark back outside the bend and a pale belly inside it, a big olive head with its gill line,
+snout, pale hooked jaw and a ringed eye, every press turned along the spine. The lip bear lunges for each
+fish it tries (its head thrown toward the fish), lifts a caught one, chews it three times (the jaw working,
+the fish getting smaller) and throws its head up to swallow, then waits three to eight seconds before
+the next. The hand now moves the clay before it presses again: a bear's fur is dragged after its head
+and body wherever they moved, a leaping fish drags the water's clay up behind it, and a landing fish or
+a bear going under or coming up pushes the clay out from where it hit in strokes all round, then the
+painter lays it back over a few frames. The two ovals are boulders breaking the lip, lit on top, the
+sheet parting round them. The pool bear has a back's hump, two shoulders and forepaws braced at the
+waterline under a head set low; ducking, it tips forward until only its wet back rolls over, with
+spray and the clay pushed out; the ring is gone. Also: the frame's painting moved to a thread of its own
+natively (the update hands it a copy of the falls and sends the finished picture to the GPU a quarter at
+a time), so the chaos check's 1-in-100 frame is 0.14 ms at a load of 18 on four cores (budget 8).

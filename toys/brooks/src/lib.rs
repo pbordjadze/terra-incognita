@@ -15,17 +15,19 @@ pub mod board;
 pub mod canvas;
 pub mod falls;
 pub mod figures;
+pub mod painter;
+pub mod sockeye;
 pub mod sound;
+pub mod surface;
 pub mod water;
 
-use canvas::{Canvas, NX, NY};
+use canvas::{NX, NY};
 use falls::{Falls, Where};
+use painter::Studio;
 use sound::Sound;
 use toy_kit::backdrop::BackdropParams;
-use toy_kit::field::Field;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
-use water::Water;
 
 /// Brooks Falls, Katmai National Park, Alaska (lon, lat).
 pub const PLACE: (f64, f64) = (-155.7914, 58.5550);
@@ -33,10 +35,9 @@ pub const PLACE: (f64, f64) = (-155.7914, 58.5550);
 /// Frames a second (shot on twos at 24), and with Reduce Motion.
 const FRAMES_HZ: f64 = 12.0;
 const STILL_HZ: f64 = 3.0;
-/// How much of the scene the painter lays back over where a figure was, each frame.
-const LAY_BACK: f32 = 0.62;
 /// The steps of a frame's work.
-const STEPS: u8 = 5;
+/// The steps of a frame painted here: the painter's, then the picture's second half sent.
+const STEPS: u8 = painter::STEPS + 1;
 
 /// Where the surface sits on the screen: its left and top (px) and px a cell.
 #[derive(Clone, Copy)]
@@ -69,11 +70,17 @@ struct Finger {
 }
 
 pub struct Brooks {
-    canvas: Canvas,
+    /// the painter, here (before it goes to its own thread, and on the web), or away at work
+    studio: Option<Box<Studio>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    away: Option<painter::Away>,
+    /// the picture's half floats, when the painter isn't filling them
+    out: Option<Vec<u16>>,
+    /// the next row of the painter's last frame to send to the GPU
+    band: Option<usize>,
     painted: usize,
-    water: Water,
     falls: Falls,
-    field: Field,
+    surface: surface::Surface,
     sound: Sound,
     fingers: Vec<Finger>,
     view: View,
@@ -89,37 +96,38 @@ pub struct Brooks {
 
 impl Brooks {
     fn paint_scene(&mut self) -> bool {
-        if self.painted < board::PARTS {
-            board::paint(&mut self.canvas, self.painted);
-            self.painted += 1;
+        if let Some(studio) = self.studio.as_mut() {
+            if self.painted < board::PARTS {
+                board::paint(&mut studio.canvas, self.painted);
+                self.painted += 1;
+            }
         }
         self.painted >= board::PARTS
     }
 
-    /// One frame, a step at a time (one step an update, so the hand's work is spread over the frames the
-    /// drawing is shown for): the scene laid back where figures were and the face's water pressed again,
-    /// then the pool's, then the figures pressed anew (behind, then in front), then the surface shot.
+    /// One frame by the painter here, a step at a time (one step an update, so the work is spread over
+    /// the frames the drawing is shown for): the painter's four steps, the top half of the picture sent
+    /// to the GPU with the last, then the bottom half and the new picture shown.
     fn work(&mut self, ctx: &Ctx) {
-        let t = self.falls.t;
+        if self.step == 0 {
+            while !self.paint_scene() {}
+        }
+        let (Some(studio), Some(out)) = (self.studio.as_mut(), self.out.as_mut()) else {
+            return;
+        };
+        let f = self.frame.unwrap_or(0);
         match self.step {
-            0 => {
-                while !self.paint_scene() {}
-                self.canvas.lift_figures(LAY_BACK);
-                self.water.face(&mut self.canvas, t);
-            }
-            1 => self.water.pool(&mut self.canvas, t, self.falls.churn),
-            2 | 3 => {
-                let f = self.frame.unwrap_or(0);
-                self.canvas.tracking = true;
-                if self.step == 2 {
-                    figures::press_back(&mut self.canvas, &self.falls, f);
-                } else {
-                    figures::press_front(&mut self.canvas, &self.falls, f);
-                }
-                self.canvas.tracking = false;
+            0..=2 => studio.step(self.step, &self.falls, f),
+            3 => {
+                studio.step(3, &self.falls, f);
+                self.falls.pushes.clear();
+                studio.halves(out, 0, NY / 2);
+                self.surface.write(&ctx.gpu, out, 0, NY / 2);
             }
             4 => {
-                self.field.upload(&ctx.gpu, &self.canvas.cells);
+                studio.halves(out, NY / 2, NY);
+                self.surface.write(&ctx.gpu, out, NY / 2, NY);
+                self.surface.flip();
                 self.shot = true;
             }
             _ => return,
@@ -127,14 +135,67 @@ impl Brooks {
         self.step += 1;
     }
 
-    /// A new frame begins: the last one finished first if it wasn't.
+    /// A new frame begins, once the last is finished: if it isn't (a slow or skipped update), one more of
+    /// its steps now and the new frame waits, so no update ever does more than one step's work.
     fn shoot(&mut self, ctx: &Ctx, f: i64) {
-        while self.step < STEPS {
+        if self.step < STEPS {
             self.work(ctx);
+            return;
         }
         self.frame = Some(f);
         self.step = 0;
         self.work(ctx);
+    }
+
+    /// With the painter away: its finished frame shown, and the next frame handed to it once one is due
+    /// (`wait`: waiting for the frame in hand). False when the painter is here.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn away(&mut self, ctx: &Ctx, f: i64, wait: bool) -> bool {
+        if self.away.is_none() && self.step >= STEPS && self.painted >= board::PARTS {
+            // the scene painted and no frame half done: the painter goes to its own thread
+            self.away = self.studio.take().map(|s| painter::Away::start(*s));
+        }
+        let Some(away) = self.away.as_ref() else {
+            return false;
+        };
+        // the painted frame taken back and sent to the GPU a quarter at a time, then shown
+        if self.out.is_none() {
+            self.out = away.take(wait);
+            self.band = self.out.as_ref().map(|_| 0);
+        }
+        if let (Some(y), Some(out)) = (self.band, self.out.as_ref()) {
+            let y1 = if wait { NY } else { (y + NY / 4).min(NY) };
+            self.surface.write(&ctx.gpu, out, y, y1);
+            self.band = (y1 < NY).then_some(y1);
+            if y1 >= NY {
+                self.surface.flip();
+                self.shot = true;
+            }
+        }
+        let due = self.frame != Some(f) || (wait && !self.shot);
+        if due && self.band.is_none() {
+            let sent = match self.out.take() {
+                Some(out) => {
+                    self.out = away.send(self.falls.clone(), f, out);
+                    self.out.is_none()
+                }
+                None => false,
+            };
+            if sent {
+                self.falls.pushes.clear();
+                self.frame = Some(f);
+                if wait {
+                    // (once: the frame just sent is now in hand)
+                    return self.away(ctx, f, true);
+                }
+            }
+        }
+        true
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn away(&mut self, _ctx: &Ctx, _f: i64, _wait: bool) -> bool {
+        false
     }
 
     fn bear_at(&self, c: [f32; 2]) -> Option<usize> {
@@ -152,23 +213,20 @@ impl Brooks {
 impl Toy for Brooks {
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         let done = self.paint_scene();
-        self.field.ready() & done
+        self.surface.ready() & done
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let field = Field::new(
-            &ctx.gpu,
-            "brooks-clay",
-            [NX as u32, NY as u32],
-            include_str!("clay.wgsl"),
-            None,
-        );
+        let surface = surface::Surface::new(&ctx.gpu);
         Ok(Brooks {
-            canvas: Canvas::new(),
+            studio: Some(Box::default()),
+            #[cfg(not(target_arch = "wasm32"))]
+            away: None,
+            out: Some(vec![0; NX * NY * 4]),
+            band: None,
             painted: 0,
-            water: Water::new(),
             falls: Falls::new(),
-            field,
+            surface,
             sound: Sound::default(),
             fingers: Vec::with_capacity(5),
             view: View::new(ctx.width, ctx.height),
@@ -232,6 +290,9 @@ impl Toy for Brooks {
         self.sound.tell(&mut self.falls.heard, self.falls.churn);
         let hz = if self.motion { FRAMES_HZ } else { STILL_HZ };
         let f = (t * hz).floor() as i64;
+        if self.away(ctx, f, false) {
+            return;
+        }
         if self.frame != Some(f) {
             self.shoot(ctx, f);
         } else {
@@ -240,15 +301,15 @@ impl Toy for Brooks {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        if self.frame.is_none() {
-            self.shoot(ctx, 0);
-        }
-        if !self.shot {
+        if !self.shot && !self.away(ctx, self.frame.unwrap_or(0), true) {
+            if self.frame.is_none() {
+                self.shoot(ctx, 0);
+            }
             while self.step < STEPS {
                 self.work(ctx);
             }
-            self.shot = true;
         }
+        self.shot = true;
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let v = self.view;
         let film = if self.motion {
@@ -262,8 +323,8 @@ impl Toy for Brooks {
             center: [0.0, 0.0],
             p: [v.left, v.top, v.k, film, self.ppp, 0.0, 0.0, 0.0],
         };
-        self.field
-            .render(&ctx.gpu, &mut enc, target, self.size, &params, true);
+        self.surface
+            .render(&ctx.gpu, &mut enc, target, self.size, &params);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 

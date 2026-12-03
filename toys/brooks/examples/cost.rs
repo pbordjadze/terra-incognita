@@ -1,8 +1,9 @@
 //! What a frame of clay costs on the CPU, without a GPU: the scene painted part by part (each part's time),
-//! then 240 frames of the falls at twelve a second, each frame's water, figures and the half floats the
-//! upload makes, timed. `cd toys && cargo run --release -p brooks --example cost`
+//! then 240 frames of the falls at twelve a second: the simulation (an update's), the painter's four steps
+//! and the picture's half floats, each timed. `cd toys && cargo run --release -p brooks --example cost`
 use brooks::canvas::{Canvas, NX, NY};
-use brooks::{board, falls::Falls, figures, water::Water};
+use brooks::painter::Studio;
+use brooks::{board, falls::Falls};
 use std::time::Instant;
 
 fn main() {
@@ -12,47 +13,44 @@ fn main() {
         board::paint(&mut c, part);
         println!("part {part}: {:.2} ms", t.elapsed().as_secs_f64() * 1e3);
     }
-    let mut w = Water::new();
+    let mut studio = Studio::new();
+    std::mem::swap(&mut studio.canvas, &mut c);
     let mut f = Falls::new();
-    let mut times = Vec::new();
-    let mut parts = [0.0f64; 4];
-    let mut halves = vec![0u16; NX * NY * 4];
+    let mut out = vec![0u16; NX * NY * 4];
+    // the painter's four steps and the picture's half floats
+    let mut steps: [Vec<f64>; 6] = Default::default();
     for k in 0..240 {
+        let t = Instant::now();
         for _ in 0..5 {
             f.step(1.0 / 60.0);
             f.carry();
             f.heard.clear();
         }
-        let t = Instant::now();
-        c.lift_figures(0.62);
-        let a = t.elapsed().as_secs_f64() * 1e3;
-        w.frame(&mut c, f.t, f.churn);
-        let b = t.elapsed().as_secs_f64() * 1e3;
-        c.tracking = true;
-        figures::press_all(&mut c, &f, k);
-        c.tracking = false;
-        let d = t.elapsed().as_secs_f64() * 1e3;
-        for (h, x) in halves.iter_mut().zip(c.cells.iter().flatten()) {
-            *h = toy_kit::field::half(*x);
+        steps[0].push(t.elapsed().as_secs_f64() * 1e3 / 5.0);
+        for s in 0..4u8 {
+            let t = Instant::now();
+            studio.step(s, &f, k);
+            steps[s as usize + 1].push(t.elapsed().as_secs_f64() * 1e3);
         }
-        let e = t.elapsed().as_secs_f64() * 1e3;
-        parts[0] += a;
-        parts[1] += b - a;
-        parts[2] += d - b;
-        parts[3] += e - d;
-        times.push(e);
+        f.pushes.clear();
+        let t = Instant::now();
+        studio.halves(&mut out, 0, NY);
+        steps[5].push(t.elapsed().as_secs_f64() * 1e3);
     }
-    let n = times.len() as f64;
-    println!(
-        "means: laying back {:.2}, water {:.2}, figures {:.2}, halves {:.2} ms",
-        parts[0] / n,
-        parts[1] / n,
-        parts[2] / n,
-        parts[3] / n
-    );
-    times.sort_by(|a, b| a.total_cmp(b));
-    println!(
-        "frame: median {:.2} ms, 95th {:.2} ms, worst {:.2} ms",
-        times[120], times[228], times[239]
-    );
+    println!("(a check that the halves are used: {})", out[k_index()]);
+    for (name, mut v) in ["sim", "face", "pool", "back", "front", "halves"]
+        .into_iter()
+        .zip(steps)
+    {
+        v.sort_by(|a, b| a.total_cmp(b));
+        let mean = v.iter().sum::<f64>() / v.len() as f64;
+        println!(
+            "{name}: mean {mean:.2} ms, 99th {:.2} ms, worst {:.2} ms",
+            v[237], v[239]
+        );
+    }
+}
+
+fn k_index() -> usize {
+    std::hint::black_box(NX * 200 * 4 + 3)
 }

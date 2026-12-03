@@ -10,7 +10,7 @@ use std::f32::consts::FRAC_PI_2;
 
 /// The face's falling speed (cells a second: sqrt(2 g 1.8 m) = 5.9 m/s).
 pub const FALL: f32 = 5.9 * board::M;
-const STREAKS: usize = 150;
+const STREAKS: usize = 110;
 
 pub struct Water {
     rng: Rng,
@@ -49,6 +49,7 @@ impl Water {
     /// One frame's repainting, `t` seconds in; `churn` 0..1 is how hard the falls are working the pool
     /// (fish leaving and landing add to it). In two halves, so a frame's work can be spread.
     pub fn frame(&mut self, c: &mut Canvas, t: f32, churn: f32) {
+        self.lay_back(c);
         self.face(c, t);
         self.pool(c, t, churn);
     }
@@ -56,14 +57,12 @@ impl Water {
     /// The slack water above and the falls' face.
     pub fn face(&mut self, c: &mut Canvas, t: f32) {
         let span = FOOT - LIP;
-        // the old frame's water laid back toward the scene, part of the way: its ghost stays
-        c.repaint_rows(UPPER as usize, (LIP - 2.0) as usize, 0.25);
-        c.repaint_rows((LIP + 3.0) as usize, (FOOT + 2.0) as usize, 0.45);
         // the face: each streak falls from the lip, speeding up, and starts again at the top
         for s in &mut self.streaks {
             let p = (s[1] + t * FALL / span * 0.8).fract();
             let y = LIP + 3.0 + span * p * p.sqrt();
-            let dry = board::DRY.iter().any(|(x, w)| (s[0] - x).abs() < w * 0.5);
+            // the sheet parts under the rocks and closes again lower down
+            let dry = p < 0.06 && board::ROCKS.iter().any(|(x, w)| (s[0] - x).abs() < w * 0.5);
             if dry {
                 continue;
             }
@@ -72,7 +71,7 @@ impl Water {
             } else {
                 board::WHITE
             };
-            let d = Dab::new([s[0], y], [s[2] * (0.6 + p), 2.4], FRAC_PI_2, col)
+            let d = Dab::new([s[0], y], [s[2] * (0.6 + p), 3.0], FRAC_PI_2, col)
                 .cover(0.9)
                 .seed(s[3] * 9.0);
             c.dab(&d);
@@ -90,10 +89,16 @@ impl Water {
         }
     }
 
+    /// The old frame's water laid back toward the scene, part of the way: its ghost stays (before `face`
+    /// and `pool` press the new).
+    pub fn lay_back(&mut self, c: &mut Canvas) {
+        c.repaint_rows(UPPER as usize, (LIP - 2.0) as usize, 0.25);
+        c.repaint_rows((LIP + 3.0) as usize, (FOOT + 2.0) as usize, 0.45);
+        c.repaint_rows((FOOT + 2.0) as usize, NY, 0.3);
+    }
+
     /// The churn at the foot and the pool coming on toward us.
     pub fn pool(&mut self, c: &mut Canvas, t: f32, churn: f32) {
-        c.repaint_rows((FOOT + 2.0) as usize, CHURN as usize + 6, 0.3);
-        c.repaint_rows(CHURN as usize + 6, NY, 0.3);
         // the churn: new boils of foam each frame
         let boils = 26 + (40.0 * churn) as usize;
         for _ in 0..boils {

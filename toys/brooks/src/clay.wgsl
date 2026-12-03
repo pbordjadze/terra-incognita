@@ -1,11 +1,11 @@
-// The clay surface under the camera's lights (toy-kit field.rs prelude). The grid: rgb the clay's colour,
+// The clay surface under the camera's lights (toy-kit's backdrop prelude; `fld` and GRID from surface.rs). The grid: rgb the clay's colour,
 // a how thick it lies. Lit as a clay painting is shot: one warm key light from high on the left, raking
 // across the surface so every ridge of a thumb's press and every rim pushed up by a smear throws its shadow
 // and catches a little oily shine; the clay's own grain beneath. Each film frame the lamp's light shifts a
 // touch, as a long shoot's lamps and exposures do.
 // p0: the surface's left and top on the screen (px), px a cell, the film frame. p1: pixels a point.
 
-fn clay(cell: vec2<f32>) -> vec4<f32> { return fld(clamp(cell, vec2<f32>(0.5), u.grid - vec2<f32>(0.5))); }
+fn clay(cell: vec2<f32>) -> vec4<f32> { return fld(clamp(cell, vec2<f32>(0.5), GRID - vec2<f32>(0.5))); }
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let k = u.p0.z;

@@ -16,6 +16,10 @@ const RATE: f32 = 2.4;
 const MOST_FISH: usize = 32;
 const MOST_DROPS: usize = 160;
 
+/// How long a bear chews a fish, and chews and swallows it (seconds).
+pub const CHEWS: f32 = 1.5;
+pub const EATS: f32 = 2.1;
+
 /// The rules, each a switch.
 pub const RULES: [&str; 2] = ["Most leaps fall short", "Bears hold the best places"];
 
@@ -76,6 +80,8 @@ pub struct Bear {
     /// the walk's swing
     pub stride: f32,
     pub timer: f32,
+    /// where a lunge throws the head (its lean and its drop)
+    pub lunge: [f32; 2],
 }
 
 impl Bear {
@@ -84,7 +90,7 @@ impl Bear {
         let s = self.size;
         match self.place {
             Where::Lip => [self.x - 27.0 * s + self.look, LIP - 12.0 * s + self.dip],
-            Where::Pool => [self.x + self.look, CHURN - 18.0 * s + self.dip],
+            Where::Pool => [self.x + self.look, CHURN - 6.0 - 5.0 * s + self.dip],
         }
     }
     pub fn at_falls(&self) -> bool {
@@ -109,12 +115,16 @@ pub enum Heard {
     Dunk(f32),
 }
 
+#[derive(Clone)]
 pub struct Falls {
     pub fish: Vec<Fish>,
     pub bears: [Bear; 2],
     pub drops: Vec<Drop>,
     pub on: [bool; 2],
     pub heard: Vec<Heard>,
+    /// where the clay was pushed this step (a fish landing, a bear going under or coming up), for the
+    /// hand to push it there
+    pub pushes: Vec<[f32; 2]>,
     rng: Rng,
     due: f32,
     pub t: f32,
@@ -148,6 +158,7 @@ impl Falls {
             dip: 0.0,
             stride: 0.0,
             timer: 0.0,
+            lunge: [0.0; 2],
         };
         let pool = Bear {
             place: Where::Pool,
@@ -160,6 +171,7 @@ impl Falls {
             dip: 0.0,
             stride: 0.0,
             timer: 4.0,
+            lunge: [0.0; 2],
         };
         let mut f = Falls {
             fish: Vec::with_capacity(MOST_FISH),
@@ -167,6 +179,7 @@ impl Falls {
             drops: Vec::with_capacity(MOST_DROPS),
             on: [true, true],
             heard: Vec::with_capacity(32),
+            pushes: Vec::with_capacity(16),
             rng: Rng::new(7),
             due: 0.25,
             t: 0.0,
@@ -299,6 +312,9 @@ impl Falls {
         }
         for at in landed {
             self.splash(at, 9, 1.0);
+            if self.pushes.len() < 16 {
+                self.pushes.push(at);
+            }
             self.churn = (self.churn + 0.2).min(1.0);
             self.heard.push(Heard::Splash(0.5, pan(at[0])));
         }
@@ -328,7 +344,11 @@ impl Falls {
                     self.caught += 1;
                 }
                 self.bears[0].doing = Doing::Snap(0.0, got);
-                self.bears[0].look = (f.at[0] - b.x).clamp(-12.0, 12.0);
+                // the head thrown at the fish
+                self.bears[0].lunge = [
+                    (b.look + f.at[0] - m[0]).clamp(-18.0, 18.0),
+                    (b.dip + f.at[1] - m[1]).clamp(-10.0, 18.0),
+                ];
                 self.heard.push(Heard::Snap(pan(m[0]), got));
                 return;
             }
@@ -371,8 +391,10 @@ impl Falls {
             }
             Doing::Snap(s, got) => {
                 let s = s + dt;
-                b.dip = 12.0 * (s / 0.18).min(1.0);
-                if s < 0.35 {
+                let k = (dt * 30.0).min(1.0);
+                b.look += (b.lunge[0] - b.look) * k;
+                b.dip += (b.lunge[1] - b.dip) * k;
+                if s < 0.3 {
                     Doing::Snap(s, got)
                 } else if got {
                     Doing::Holding(0.0)
@@ -381,39 +403,57 @@ impl Falls {
                 }
             }
             Doing::Holding(s) => {
-                b.dip += (-6.0 - b.dip) * (dt * 5.0).min(1.0);
-                if s < 1.2 {
+                // the head comes up with the fish thrashing in its jaws
+                b.dip += (-5.0 - b.dip) * (dt * 6.0).min(1.0);
+                b.look += (0.0 - b.look) * (dt * 3.0).min(1.0);
+                if s < 0.6 {
                     Doing::Holding(s + dt)
                 } else {
                     Doing::Eating(0.0)
                 }
             }
             Doing::Eating(s) => {
-                b.dip = 14.0 + 3.0 * (s * 7.0).sin();
-                if s < 3.0 {
+                // three chews, the head bobbing, then the head thrown up to swallow
+                b.dip = if s < CHEWS {
+                    3.0 + 6.0 * (s * std::f32::consts::PI / (CHEWS / 3.0)).sin().abs()
+                } else {
+                    -7.0 * ((s - CHEWS) / (EATS - CHEWS) * std::f32::consts::PI).sin()
+                };
+                if s < EATS {
                     Doing::Eating(s + dt)
                 } else {
                     self.drop_held(i);
-                    b.timer = self.rng.range(5.0, 12.0);
+                    b.timer = self.rng.range(3.0, 8.0);
                     Doing::Waiting
                 }
             }
-            Doing::Dunking(s) => {
-                b.dip = 26.0 * (s / 0.3).min(1.0) * (1.0 - ((s - 1.0) / 0.3).clamp(0.0, 1.0));
-                if s < 1.3 {
-                    Doing::Dunking(s + dt)
-                } else if self.rng.unit() < 0.55 {
-                    self.caught += 1;
-                    self.hold_new(i);
-                    self.heard.push(Heard::Snap(pan(b.x), true));
-                    Doing::Holding(0.0)
-                } else {
-                    b.timer = self.rng.range(4.0, 10.0);
-                    Doing::Waiting
-                }
-            }
+            Doing::Dunking(s) => self.dunk(i, &mut b, s, dt),
         };
         self.bears[i] = b;
+    }
+
+    /// The pool bear under the water a moment, coming up with a fish about half the time.
+    fn dunk(&mut self, i: usize, b: &mut Bear, s: f32, dt: f32) -> Doing {
+        b.dip = 26.0 * (s / 0.3).min(1.0) * (1.0 - ((s - 1.0) / 0.3).clamp(0.0, 1.0));
+        // the water thrown up as it goes under and as it comes up
+        if (s < 0.12 && s + dt >= 0.12) || (s < 1.05 && s + dt >= 1.05) {
+            let at = [b.x + b.look, CHURN - 8.0];
+            self.splash(at, 10, 1.1);
+            if self.pushes.len() < 16 {
+                self.pushes.push(at);
+            }
+        }
+        if s < 1.3 {
+            Doing::Dunking(s + dt)
+        } else if self.rng.unit() < 0.55 {
+            self.caught += 1;
+            self.hold_new(i);
+            self.heard.push(Heard::Snap(pan(b.x), true));
+            Doing::Holding(0.0)
+        } else {
+            b.timer = self.rng.range(4.0, 10.0);
+            Doing::Waiting
+        }
     }
 
     /// Where the bear's head leans: toward the nearest fish in the air near it.
@@ -466,13 +506,22 @@ impl Falls {
         }
     }
 
-    /// Held fish follow their bear's jaws.
+    /// Held fish follow their bear's jaws, and get smaller as it eats.
     pub fn carry(&mut self) {
         for i in 0..2 {
-            if matches!(self.bears[i].doing, Doing::Holding(_) | Doing::Eating(_)) {
+            let doing = self.bears[i].doing;
+            if matches!(doing, Doing::Holding(_) | Doing::Eating(_)) {
                 let m = self.bears[i].mouth();
                 if let Some(k) = self.held(i) {
                     self.fish[k].at = [m[0], m[1] + 3.0];
+                    if let Doing::Eating(s) = doing {
+                        let left = 1.0 - s / CHEWS;
+                        if left <= 0.08 {
+                            self.fish[k].flight = Flight::Gone;
+                        } else {
+                            self.fish[k].size = self.fish[k].size.min(left);
+                        }
+                    }
                 }
             }
         }

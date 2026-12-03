@@ -46,8 +46,9 @@ fn ridge(x: f32) -> f32 {
         - 4.0 * (x * 0.11).sin()
 }
 
-/// The rock showing through thin water on the falls' face: its columns (cells across).
-pub const DRY: [(f32, f32); 2] = [(22.0, 9.0), (206.0, 11.0)];
+/// Boulders breaking the lip, the water parting round them and closing again below: where they stand
+/// and how wide they are (cells).
+pub const ROCKS: [(f32, f32); 2] = [(24.0, 20.0), (204.0, 24.0)];
 
 /// A row of level smears from `y0` to `y1`, colours chosen from `cols`.
 fn level(
@@ -118,6 +119,9 @@ fn blend(c: &mut Canvas, rng: &mut Rng, y0: f32, y1: f32, n: usize) {
 fn sky(c: &mut Canvas, rng: &mut Rng) {
     ground(c);
     level(c, rng, -4.0, RIDGE + 10.0, &[SKY], [50.0, 14.0], 160);
+}
+
+fn sky_light(c: &mut Canvas, rng: &mut Rng) {
     level(
         c,
         rng,
@@ -146,16 +150,15 @@ fn sky_skin(c: &mut Canvas, rng: &mut Rng) {
     }
 }
 
-fn spruce(c: &mut Canvas, rng: &mut Rng) {
-    level(
-        c,
-        rng,
-        TREES - 12.0,
-        BANK + 2.0,
-        &[SPRUCE],
-        [36.0, 10.0],
-        120,
-    );
+/// The dark of the forest under the trees, in two halves (top, then bottom: `half` 0 or 1).
+fn spruce(c: &mut Canvas, rng: &mut Rng, half: usize) {
+    let mid = (TREES - 12.0 + BANK + 2.0) * 0.5;
+    let (y0, y1) = if half == 0 {
+        (TREES - 12.0, mid + 6.0)
+    } else {
+        (mid - 6.0, BANK + 2.0)
+    };
+    level(c, rng, y0, y1, &[SPRUCE], [36.0, 10.0], 60);
 }
 
 /// The trees: each a stem with tiers of downswept presses, darker behind, lit in front (`row` 0 the back).
@@ -255,17 +258,51 @@ fn face(c: &mut Canvas, rng: &mut Rng) {
         .seed(rng.unit() * 9.0);
         c.dab(&d);
     }
-    for (x, w) in DRY {
-        let d = Dab::new(
-            [x, (LIP + FOOT) * 0.5],
-            [(FOOT - LIP) * 0.45, w * 0.5],
-            std::f32::consts::FRAC_PI_2,
-            ROCK,
-        )
-        .cover(0.85)
-        .seed(x);
-        c.dab(&d);
+    for (x, w) in ROCKS {
+        rock(c, x, w);
     }
+}
+
+/// A boulder sitting in the lip: the wet dark below where the water comes off it, the rounded body, its
+/// dry top catching the light, and under it a short dark gap in the sheet before the water closes.
+fn rock(c: &mut Canvas, x: f32, w: f32) {
+    // its shadow on the sheet below, the rounded body, the wet dark where the water comes off it, and its
+    // dry top catching the light
+    c.dab(
+        &Dab::new(
+            [x + 2.0, LIP + 9.0],
+            [w * 0.5, 3.5],
+            0.0,
+            [0.30, 0.36, 0.40],
+        )
+        .cover(0.6)
+        .seed(x + 1.0),
+    );
+    c.dab(
+        &Dab::new([x, LIP - 1.0], [w * 0.6, 9.0], 0.0, ROCK)
+            .thick(1.8)
+            .seed(x),
+    );
+    c.dab(
+        &Dab::new(
+            [x + 1.0, LIP + 4.0],
+            [w * 0.52, 3.8],
+            0.0,
+            [0.13, 0.13, 0.12],
+        )
+        .thick(1.7)
+        .seed(x + 2.0),
+    );
+    c.dab(
+        &Dab::new(
+            [x - 2.0, LIP - 6.0],
+            [w * 0.38, 3.0],
+            -0.05,
+            [0.62, 0.58, 0.50],
+        )
+        .thick(2.0)
+        .seed(x + 3.0),
+    );
 }
 
 fn churn(c: &mut Canvas, rng: &mut Rng) {
@@ -296,7 +333,6 @@ fn pool(c: &mut Canvas, rng: &mut Rng) {
 }
 
 fn pool_skin(c: &mut Canvas, rng: &mut Rng) {
-    blend(c, rng, CHURN + 10.0, NY as f32, 160);
     for _ in 0..60 {
         let x = rng.range(0.0, NX as f32);
         let y = rng.range(CHURN, NY as f32);
@@ -336,14 +372,16 @@ pub fn paint(c: &mut Canvas, part: usize) {
     let r = &mut rng;
     match part {
         0 => sky(c, r),
-        1 => sky_skin(c, r),
-        2 => spruce(c, r),
-        3..=5 => trees(c, r, part - 3),
-        6 => alder(c, r),
-        7 => water(c, r),
-        8 => face(c, r),
-        9 => churn(c, r),
-        10 => pool(c, r),
+        1 => sky_light(c, r),
+        2 => sky_skin(c, r),
+        3 | 4 => spruce(c, r, part - 3),
+        5..=7 => trees(c, r, part - 5),
+        8 => alder(c, r),
+        9 => water(c, r),
+        10 => face(c, r),
+        11 => churn(c, r),
+        12 => pool(c, r),
+        13 => blend(c, r, CHURN + 10.0, NY as f32, 160),
         _ => {
             pool_skin(c, r);
             c.keep_as_board();
@@ -352,4 +390,4 @@ pub fn paint(c: &mut Canvas, part: usize) {
 }
 
 /// The scene is painted in this many parts, one a slice of warming.
-pub const PARTS: usize = 12;
+pub const PARTS: usize = 15;

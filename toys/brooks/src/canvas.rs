@@ -218,7 +218,12 @@ impl Canvas {
                         continue;
                     }
                     let k = strength * (1.0 - d);
-                    let cell = &mut self.cells[y as usize * NX + x as usize];
+                    let i = y as usize * NX + x as usize;
+                    if self.tracking && !self.marked[i] {
+                        self.marked[i] = true;
+                        self.figures.push(i as u32);
+                    }
+                    let cell = &mut self.cells[i];
                     let before = *cell;
                     for j in 0..3 {
                         cell[j] += (carry[j] - cell[j]) * k;
