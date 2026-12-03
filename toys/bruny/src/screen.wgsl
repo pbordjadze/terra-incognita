@@ -1,0 +1,153 @@
+// The front of the screen in the dark room: each lamp's light through its own stencil, times what the
+// cards leave of it (its shadow picture), added up in coloured light on the weave of the cloth.
+// u[0]: width, height (px), time, light      u[1]: horizon, shadow's edge, band, wave time
+// u[2]: torch x, y, radius (px; 0 off)        u[3]: still, ppp, stars, -
+// u[4 + i]: lamp i's foot x, y (px), size, brightness    u[9 + i]: its colour
+struct U { v: array<vec4<f32>, 16> };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var samp: sampler;
+@group(0) @binding(2) var sh0: texture_2d<f32>;
+@group(0) @binding(3) var sh1: texture_2d<f32>;
+@group(0) @binding(4) var sh2: texture_2d<f32>;
+@group(0) @binding(5) var sh3: texture_2d<f32>;
+@group(0) @binding(6) var sh4: texture_2d<f32>;
+
+struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
+@vertex fn vs_main(@builtin(vertex_index) vi: u32) -> VO {
+  let p = array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0))[vi];
+  var o: VO; o.pos = vec4<f32>(p, 0.0, 1.0); o.uv = vec2<f32>((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5); return o;
+}
+
+const CAMH: f32 = 4.0;
+const F: f32 = 0.95;
+const SHORE: f32 = 26.0;
+const DUNE: f32 = 10.0;
+const TAU: f32 = 6.2831853;
+
+fn hash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }
+fn vnoise(p: vec2<f32>) -> f32 {
+  let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), w.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), w.x), w.y);
+}
+
+// the wash up the beach, as world.rs has it (m)
+fn wash(t: f32, x: f32) -> f32 {
+  let ph = fract(t / 8.0 + 0.04 * sin(x * 0.37));
+  var up = 0.0;
+  if (ph < 0.18) { let a = ph / 0.18; up = a * (2.0 - a); }
+  else { let a = (ph - 0.18) / 0.82; up = (1.0 - a) * (1.0 - a); }
+  return 2.6 * up;
+}
+
+// a lamp's beam on the screen: brightest round its foot, falling off, never quite to nothing
+fn beam(i: i32, px: vec2<f32>, h: f32) -> f32 {
+  let l = u.v[4 + i];
+  let d = length(px - l.xy) / h;
+  return l.w * (0.55 + 0.45 * exp(-d * d * 3.0));
+}
+fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
+
+@fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
+  let size = u.v[0].xy;
+  let px = i.uv * size;
+  let h = size.y;
+  let y = px.y / h;
+  let yh = u.v[1].x;
+  let edge = u.v[1].y;
+  let band = u.v[1].z;
+  let t = u.v[1].w;
+  let still = u.v[3].x;
+  let ppp = u.v[3].y;
+  let stars = u.v[3].z;
+  let px1 = 1.0 / h;
+  // the shadow pictures: what each lamp's light gets through the cards
+  let s0 = textureSampleLevel(sh0, samp, i.uv, 0.0).r;
+  let s1 = textureSampleLevel(sh1, samp, i.uv, 0.0).r;
+  let s2 = textureSampleLevel(sh2, samp, i.uv, 0.0).r;
+  let s3 = textureSampleLevel(sh3, samp, i.uv, 0.0).r;
+  let s4 = textureSampleLevel(sh4, samp, i.uv, 0.0).r;
+
+  // where the stencils' edges fall on this column
+  let xm = (px.x - size.x * 0.5) / h;            // across, in heights
+  let wt = select(t, 0.0, still > 0.5);
+  let wl = wash(wt, xm * SHORE / F);
+  let yw = yh + F * CAMH / (SHORE - wl);          // the water's edge
+  let ydune = yh + F * CAMH / DUNE + 0.004 * sin(xm * 19.0 + 1.3) + 0.003 * sin(xm * 47.0);
+  let sky = 1.0 - smoothstep(yh - 0.6 * px1, yh + 0.6 * px1, y);
+  let land = smoothstep(yw - 1.0 * px1, yw + 1.0 * px1, y);
+  let sea = (1.0 - sky) * (1.0 - land);
+  let dune = smoothstep(ydune - 1.2 * px1, ydune + 1.2 * px1, y);
+  let beach = land * (1.0 - dune);
+
+  var c = vec3<f32>(0.0);
+
+  // the sky's lamp through the sky's card, the Earth's shadow a second card rising over it, and the pink
+  // band's lamp through the slot above that card's edge
+  let ye = yh - edge;
+  let under = smoothstep(ye - 0.012, ye + 0.012, y);
+  let shade = mix(1.0, 0.5, under);
+  c += sky * col(0) * beam(0, px, h) * s0 * shade * (0.75 + 0.25 * smoothstep(0.0, yh, y));
+  let slot = smoothstep(ye - 0.16, ye - 0.05, y) * (1.0 - smoothstep(ye - 0.012, ye + 0.006, y));
+  c += sky * col(1) * beam(1, px, h) * s1 * slot * band;
+  // pinholes in the night's card
+  let cell = floor(px / (14.0 * ppp));
+  let r = hash(cell);
+  if (r > 0.955 && stars > 0.0) {
+    let ctr = (cell + vec2(0.25 + 0.5 * hash(cell + 3.1), 0.25 + 0.5 * hash(cell + 7.7))) * 14.0 * ppp;
+    let d = length(px - ctr) / ppp;
+    let st = exp(-d * d * 1.6) * stars * (0.5 + 0.5 * hash(cell + 1.9)) * (1.0 - under * 0.7);
+    c += sky * vec3(0.85, 0.88, 1.0) * st * s0 * 1.4;
+  }
+
+  // the sea's lamp through a slatted card sliding shoreward: the swells
+  let dy = max(y - yh, 0.2 * px1);
+  let d = F * CAMH / dy;
+  let ph = (d + 0.875 * wt) / 7.0 + 0.15 * sin(xm * 3.0 + d * 0.05) + 0.07 * sin(xm * 11.0 + d * 0.4) * (0.5 + vnoise(vec2(xm * 4.0, d * 0.2)));
+  let crest = 0.5 + 0.5 * cos(TAU * ph);
+  let spacing = 7.0 * F * CAMH / (d * d) * h;     // px between swells here
+  let sharp = clamp((spacing - 3.0) / 8.0, 0.0, 1.0);
+  let gap = vnoise(vec2(xm * 6.0 + d * 0.11, floor(ph) * 1.7));
+  let slats = mix(0.3, smoothstep(0.72, 0.9, crest) * (0.45 + 0.55 * gap), sharp);
+  let breaking = smoothstep(SHORE + 9.0, SHORE + 1.0, d);
+  c += sea * col(2) * beam(2, px, h) * s2 * (0.22 + 0.9 * slats * (0.4 + 0.6 * breaking));
+  // the band's pink caught on the far swells, and the sky's blue over all the water
+  c += sea * col(1) * beam(1, px, h) * s1 * band * slats * 0.55 * (1.0 - smoothstep(0.0, 0.05, y - yh));
+  c += sea * col(0) * beam(0, px, h) * s0 * 0.16;
+  // the foam where the wash turns
+  let foam = (1.0 - smoothstep(0.0, 3.0 * px1 + 0.004, abs(y - yw))) * (0.4 + 0.6 * vnoise(vec2(px.x / (9.0 * ppp), wt * 0.7)));
+  c += foam * (col(2) * beam(2, px, h) * s2 * 0.8 + col(3) * beam(3, px, h) * s3 * 0.7);
+
+  // the sand's lamp on the beach, the wet sand by the water holding a little of the sky
+  let grain = 0.92 + 0.08 * vnoise(px / (3.0 * ppp));
+  let wet = 1.0 - smoothstep(0.0, 0.045, y - yw);
+  let bd = F * CAMH / max(y - yh, px1);
+  let ribs = 0.86 + 0.14 * smoothstep(0.35, 0.75, vnoise(vec2(xm * 40.0 / max(bd, 1.0) * 6.0, bd * 2.2)));
+  c += beach * col(3) * beam(3, px, h) * s3 * (0.55 + 0.1 * vnoise(px / (40.0 * ppp))) * grain * ribs;
+  // the sky's blue on the sand: with the sand's warm lamp, every card on the beach throws a warm shadow
+  // and a cold one
+  c += beach * col(0) * beam(0, px, h) * s0 * 0.3;
+  c += beach * wet * (col(0) * beam(0, px, h) * s0 * 0.35 + col(1) * beam(1, px, h) * s1 * band * 0.3);
+  // the dune: the same lamp, lower, through a card scored with the wind's ripples
+  let ripple = 0.7 + 0.3 * smoothstep(0.3, 0.7, vnoise(vec2(px.x / (60.0 * ppp), px.y / (7.0 * ppp))));
+  c += dune * col(3) * beam(3, px, h) * s3 * 0.5 * ripple * grain;
+  c += dune * col(0) * beam(0, px, h) * s0 * 0.1;
+
+  // the torch: a small bright lamp behind the screen, its round lens a pool of light
+  let tr = u.v[2].z;
+  if (tr > 0.0) {
+    let td = length(px - u.v[2].xy) / tr;
+    let pool = (1.0 - smoothstep(0.62, 1.0, td)) * (0.8 + 0.2 * (1.0 - td * td));
+    let halo = exp(-td * td * 0.9) * 0.3;
+    c += col(4) * u.v[8].w * s4 * (pool + halo) * (0.92 + 0.08 * grain);
+  }
+
+  // the cloth: a fine plain weave the light comes through, and the room's dark round the frame
+  let wx = sin(px.x * 1.9 / ppp);
+  let wy = sin(px.y * 1.9 / ppp);
+  let weave = 0.955 + 0.045 * wx * wy;
+  let vig = 1.0 - 0.35 * pow(length((i.uv - 0.5) * vec2(1.2, 1.0)), 2.2);
+  c = c * weave * vig;
+  // the eye's adaptation to a bright screen: highlights roll off, colours keep
+  c = c / (1.0 + 0.28 * c);
+  return vec4<f32>(c, 1.0);
+}

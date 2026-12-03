@@ -1,0 +1,23 @@
+[package]
+name = "bruny"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Neck (a working title): short-tailed shearwaters and little penguins coming home to their burrows at dusk on Bruny Island, Tasmania, played on coloured lamps behind hand-moved card stencils as Ludwig Hirschfeld-Mack played his colour light plays (Bauhaus, Weimar, 1922-23)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "bruny-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
