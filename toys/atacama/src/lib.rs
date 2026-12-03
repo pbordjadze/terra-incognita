@@ -244,13 +244,6 @@ impl Toy for Atacama {
                 drawing: d,
             };
             shot.lay(&mut self.stand, &mut self.work);
-            if std::env::var("ATACAMA_VERTS").is_ok() {
-                eprintln!(
-                    "verts {} idx {}",
-                    self.stand.verts.len(),
-                    self.stand.idx.len()
-                );
-            }
             self.camera.load(&ctx.gpu, &self.stand);
             self.laid = Some(d);
         }

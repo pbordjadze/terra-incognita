@@ -317,3 +317,43 @@ pub fn head_of(stage: Stage, t: f32) -> Head {
         _ => Head::Dry,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::guanaco::Guanaco;
+
+    /// What laying one drawing costs on the CPU at a phone's full size, the plain in full bloom (the
+    /// pieces are laid twelve times a second): `cargo test --release -p atacama --lib -- --ignored
+    /// --nocapture lay_cost`.
+    #[test]
+    #[ignore]
+    fn lay_cost() {
+        let mut d = Desert::new(3);
+        d.soak_by(|_, _| 12.0);
+        for _ in 0..360 {
+            d.step(1.0 / 30.0);
+        }
+        let g = Guanaco::default();
+        let at = Layout::of(1179.0, 2556.0, 3.0);
+        let mut st = Stand::new(3.0);
+        let mut work = Vec::new();
+        let n = 40;
+        let t = std::time::Instant::now();
+        for k in 0..n {
+            Shot {
+                desert: &d,
+                guanaco: &g,
+                at,
+                drawing: k,
+            }
+            .lay(&mut st, &mut work);
+        }
+        let ms = t.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        println!(
+            "lay: {ms:.2} ms a drawing, {} corners, {} open",
+            st.verts.len(),
+            d.open_count()
+        );
+    }
+}
