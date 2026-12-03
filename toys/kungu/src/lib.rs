@@ -36,6 +36,9 @@ pub const PLACE: (f64, f64) = (32.04, -0.305);
 
 /// Drawings a second: each sheet photographed once and projected at sixteen frames a second.
 const DRAWINGS: f64 = 16.0;
+/// Left alone, she sweeps once in this many seconds, the sweep taking this long.
+const IDLE_EVERY: f64 = 11.0;
+const IDLE_SWEEP: f64 = 1.5;
 
 /// A finger: where it came down and is now (px), when, and whether it has become a sweep.
 struct Finger {
@@ -61,6 +64,9 @@ pub struct Kungu {
     finger: Option<Finger>,
     /// a tap's stir lingers this long after the finger lifts
     tap_until: f64,
+    /// when a finger was last on the lake, and whether she is sweeping by herself
+    touched: f64,
+    sweeping_alone: bool,
     /// warming steps run so far
     settled: u32,
     t: f64,
@@ -128,6 +134,31 @@ impl Kungu {
             q[0].min(s.size[0]).max(0.0) / self.ppp,
             q[1].min(s.horizon).max(0.0) / self.ppp,
         ]
+    }
+
+    /// Left alone, the harvester sweeps her basket up through the near column by herself every so often.
+    fn idle_sweep(&mut self, sheet: &Sheet, t: f64) {
+        if self.finger.is_some() {
+            self.touched = t;
+            return;
+        }
+        let phase = (t - self.touched).max(0.0) % IDLE_EVERY;
+        let into = phase - (IDLE_EVERY - IDLE_SWEEP);
+        if t - self.touched < 4.0 || into < 0.0 {
+            if self.sweeping_alone {
+                self.lake.basket = None;
+                self.sweeping_alone = false;
+            }
+            return;
+        }
+        // an arc from low at her left, up over her head and out over the water to her right
+        let k = sheet.scale(scene::HARVESTER[1]);
+        let foot = sheet.px([scene::HARVESTER[0], 0.0, scene::HARVESTER[1]]);
+        let c = [foot[0], foot[1] - 1.3 * k];
+        let u = into / IDLE_SWEEP;
+        let a = std::f64::consts::PI * (1.15 + 0.65 * u * u * (3.0 - 2.0 * u));
+        self.lake.basket = Some([c[0] + 2.0 * k * a.cos(), c[1] + 1.9 * k * a.sin()]);
+        self.sweeping_alone = true;
     }
 
     fn hear(&mut self) {
@@ -200,6 +231,8 @@ impl Toy for Kungu {
             finger: None,
             tap_until: -1.0,
             settled: 0,
+            touched: 0.0,
+            sweeping_alone: false,
             t: 0.0,
             size,
             ppp: ctx.ppp,
@@ -224,6 +257,11 @@ impl Toy for Kungu {
         match e.phase {
             Phase::Down => {
                 if self.finger.is_none() {
+                    self.ears.touches.add(1.0);
+                    let w = self.size[0] as f64;
+                    self.ears
+                        .touch_pan
+                        .set(((p[0] / w) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32);
                     self.finger = Some(Finger {
                         id: e.id,
                         from: p,
@@ -279,9 +317,10 @@ impl Toy for Kungu {
             self.lake.stir = None;
         }
         let sheet = self.sheet_now();
+        self.idle_sweep(&sheet, t);
         self.lake.step(&sheet, dt);
         self.hear();
-        if self.lake.events.iter().any(|e| matches!(e, Event::Cake)) {
+        if self.finger.is_some() && self.lake.events.iter().any(|e| matches!(e, Event::Cake)) {
             ctx.haptic();
         }
         self.lake.events.clear();
@@ -365,7 +404,7 @@ impl Toy for Kungu {
         let q = self.near_pt();
         let w = self.size[0] as f64 / self.ppp;
         Some(info::Demo::new(
-            "Lake flies rising. Drag to sweep them with a basket.",
+            "Lake flies rising like smoke. Drag to sweep them.",
             vec![info::Stroke::drag(
                 0.4,
                 1.6,

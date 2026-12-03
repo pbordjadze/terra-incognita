@@ -24,7 +24,7 @@ pub const COLUMNS: usize = 7;
 /// The harvester can reach flies this near (m) with her basket.
 pub const REACH: f64 = 70.0;
 /// Puffs caught to press one cake; cakes kept on the mat.
-pub const CAKE: u32 = 40;
+pub const CAKE: u32 = 90;
 pub const MAT: u32 = 6;
 /// Steps run before opening (45 s of the hatch).
 pub const WARM: u32 = 900;
@@ -375,7 +375,8 @@ impl Lake {
             if d < mouth && f.p[2] < REACH {
                 f.alive = false;
                 caught += 1;
-            } else {
+            } else if f.p[2] < REACH * 2.5 {
+                // the basket's wake stirs only what is near it; the far columns only look as if behind it
                 let s = sheet.scale(f.p[2]);
                 let k = (1.0 - d / (mouth * 1.8)).max(0.0) * 0.6;
                 f.v[0] += m[0] / dt.max(1e-3) / s * k;

@@ -64,7 +64,7 @@ impl Shore {
     pub fn look(&mut self, e: &Ears) {
         let thick = e.thick.get().clamp(0.0, 1.0);
         let stir = e.stir.get().clamp(0.0, 1.0);
-        self.whine_to = 0.012 + 0.03 * thick + 0.09 * stir;
+        self.whine_to = 0.012 + 0.03 * thick + 0.16 * stir;
         self.lift_to = 1.0 + 0.07 * stir;
         if stir > 0.02 {
             self.whine_pan = e.stir_pan.get();
@@ -84,7 +84,7 @@ impl Shore {
         let water = self.water(dt, sr);
         let motor = self.outboard(dt, sr);
         let n = self.noise.white();
-        let rush = self.gust.tick(n, 500.0 + 900.0 * self.wind, 0.7, sr).band * self.wind * 0.25;
+        let rush = self.gust.tick(n, 500.0 + 900.0 * self.wind, 0.7, sr).band * self.wind * 0.6;
         let (ml, mr) = pan(self.boat_pan * 0.7);
         (
             wl + water + motor * ml + rush,

@@ -108,11 +108,24 @@ fn water(pen: &mut Pen, s: &Sheet, t: f64) {
         }
         let mut x = -pen.rng.unit() * 30.0 * s.ppp;
         let dash = (30.0 + 160.0 / z.sqrt()) * s.ppp;
+        let near = z < 30.0;
         while x < w {
-            let len = dash * (0.4 + 0.9 * pen.rng.unit());
             let lift = (t * 1.3 + x * 0.004 + k as f64).sin() * 0.8 * s.ppp * (30.0 / z).min(2.0);
-            pen.stroke_px([x, y + lift], [x + len, y + lift], 0.45);
-            x += len + dash * (0.6 + 1.2 * pen.rng.unit());
+            if near {
+                // close in, the lake's small waves: a crest drawn as a shallow arch, not a ruled line
+                let half = (6.0 + 50.0 / z) * s.ppp * (0.6 + 0.6 * pen.rng.unit());
+                let c = [x + half, y + lift + pen.rng.signed() * 3.0 * s.ppp];
+                let up = half * 0.22;
+                pen.path_px(
+                    &[[c[0] - half, c[1]], [c[0], c[1] - up], [c[0] + half, c[1]]],
+                    0.5,
+                );
+                x += half * 2.0 + dash * (0.5 + 1.0 * pen.rng.unit());
+            } else {
+                let len = dash * (0.4 + 0.9 * pen.rng.unit());
+                pen.stroke_px([x, y + lift], [x + len, y + lift], 0.45);
+                x += len + dash * (0.6 + 1.2 * pen.rng.unit());
+            }
         }
         z *= 0.8;
         k += 1;

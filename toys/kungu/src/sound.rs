@@ -22,6 +22,9 @@ pub struct Ears {
     /// The basket sweeping: how fast (0..1) and where across.
     pub sweep: Ear,
     pub sweep_pan: Ear,
+    /// A finger come down (count) and where across.
+    pub touches: Ear,
+    pub touch_pan: Ear,
     /// Counts since last heard: puffs caught, cakes pressed, gusts, columns come up.
     pub caught: Ear,
     pub cakes: Ear,

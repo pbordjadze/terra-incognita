@@ -100,7 +100,7 @@ is ours, not measured), waves on the sand, a two-stroke outboard on the fishing 
   name oiled frying pans (on Lake Malawi) and kerosene lamps at night (Okedi). The way she holds it is drawn.
 - The columns' sizes, lives and drift, the flies' rise and churn, the wind's strength: tuned by eye to read
   as the photographs' smoke, not measured.
-- How many caught puffs make a cake (forty), the mat, the hearth, the boat and its course.
+- How many caught puffs make a cake (ninety), the mat, the hearth, the boat and its course.
 - The gomesi: the high pointed sleeves and sash of Buganda's women's dress, drawn from general knowledge,
   not from a fetched source.
 

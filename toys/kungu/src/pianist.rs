@@ -108,7 +108,7 @@ impl Pianist {
         let base = (12.0 - 2.5 * (z / 30.0).log2()).round() as i32;
         let key = if self.trem_hi { base + 1 } else { base };
         self.trem_hi = !self.trem_hi;
-        p.strike(key, 0.2 + 0.55 * stir, self.ears.stir_pan.get());
+        p.strike(key, 0.3 + 0.6 * stir, self.ears.stir_pan.get());
     }
 
     /// The basket's run: each step of the keys it crosses struck as it passes.
@@ -147,6 +147,11 @@ impl Pianist {
                 self.roll_wait = 0.045;
             }
         }
+        if self.ears.touches.take() > 0.0 {
+            // a finger comes down: the pianist answers where it is, low on the left, high on the right
+            let pan = self.ears.touch_pan.get();
+            p.strike((7.0 + pan * 5.0).round() as i32, 0.45, pan);
+        }
         if self.ears.gusts.take() > 0.0 {
             self.rumble = 1.6;
         }
@@ -156,7 +161,7 @@ impl Pianist {
             if self.rumble_wait <= 0.0 {
                 self.rumble_wait = 1.0 / 16.0;
                 let k = if self.noise.uniform() > 0.5 { -10 } else { -9 };
-                p.strike(k, 0.2 + 0.4 * (self.rumble / 1.6), 0.0);
+                p.strike(k, 0.35 + 0.5 * (self.rumble / 1.6), 0.0);
             }
         }
         if self.ears.rises.take() > 0.0 {
