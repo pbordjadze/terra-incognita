@@ -65,3 +65,8 @@ cotton is a hard-edged knot with its fibres dragged out along the wind, no soft 
 afresh each exposure, thin; the bergs are chalked on the board, slumped and split. The print's scratch (the
 seam) is gone. The wind machine's arm puts gusts in, and a moan climbs and falls with the wind's speed. The
 rules end "The rules are above."
+
+**Re-filmed** (the maker's look at the new films): in the opening's calm at 13.5 s both men lie on their
+faces and are up by 15 s; under the hold's dam they go down within a second of the wind dropping. The pins and
+torn edges read at phone scale; the two men overlap as they rise (left for the next round). Start plays at
+−18.5 LUFS, the hold at −13.7. The pitch still is now the surge, not the blizzard.
