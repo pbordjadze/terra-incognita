@@ -328,7 +328,7 @@ impl Synth for Track {
             } else {
                 0.0
             };
-            let ra = 0.12 * self.rain;
+            let ra = 0.3 * self.rain.sqrt();
             l += (rain + drop) * ra;
             r += (rain * 0.9 - drop) * ra;
             // the strings singing in the wind as the sunrise slides

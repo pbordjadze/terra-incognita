@@ -553,15 +553,15 @@ fn falling(st: &mut Stand, at: &Layout, wx: &Weather) {
     let slant = wx.wind_dir * wx.wind * 0.12;
     for (i, d) in wx.drops.iter().enumerate() {
         let a = [d.x * p, d.y * p];
-        let b = [a[0] - slant * 16.0 * p, a[1] - 16.0 * p];
+        let b = [a[0] - slant * 22.0 * p, a[1] - 22.0 * p];
         st.flat(
-            &bar(a, b, 0.9 * p),
+            &bar(a, b, 1.3 * p),
             a,
             0.0,
             Look::new(
                 Kind::Lines,
-                0.25,
-                [0.6, 0.7, 0.9],
+                0.75,
+                [0.55, 0.65, 0.9],
                 0.6,
                 200.0 + (i % 7) as f32,
             )

@@ -140,14 +140,14 @@ impl Gates {
         let warm = 1.0 - ((alt - rise) / 16.0).clamp(0.0, 1.0) as f32;
         let day = [1.03, 1.0, 0.95];
         let dawn = [1.1, 0.86, 0.7];
-        let night = [0.34, 0.44, 0.78];
+        let night = [0.55, 0.62, 0.9];
         let mut c = [0.0; 3];
         for i in 0..3 {
             let d = day[i] + (dawn[i] - day[i]) * warm;
             c[i] = d + (night[i] - d) * n;
         }
         Light {
-            lamp: [c[0], c[1], c[2], 1.0 - 0.45 * n],
+            lamp: [c[0], c[1], c[2], 1.0 - 0.3 * n],
         }
     }
 
@@ -398,7 +398,7 @@ impl Toy for Gates {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Seen from Lalibela, in Ethiopia's highlands, the sun comes up over a different point of the ridge every morning.",
+            "From Lalibela, in Ethiopia's highlands, the sun rises over a different point of the ridge each morning.",
             "Where does it turn back? At the ends, where for weeks it hardly moves. Seven stones cut its way into six.",
             "Drag to move the year. Hold to stop the day. Tap the sky to open a cloud.",
         ]))
@@ -424,7 +424,7 @@ impl Toy for Gates {
             Exhibit::sound(
                 "The begena",
                 "The ten-string lyre of Ethiopia's highlands",
-                "Its heavy gut strings buzz against leather at the bridge. Here each sunrise plucks one, on its stretch of ridge's note.",
+                "Its heavy gut strings buzz against leather at the bridge. Here each sunrise plucks the note of its stretch of ridge.",
             )
             .see("See one at the Horniman Museum", "https://www.horniman.ac.uk/object/M5.5.65/6"),
             Exhibit::real(

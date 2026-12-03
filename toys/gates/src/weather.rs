@@ -10,7 +10,7 @@
 use crate::sky::Season;
 
 pub const MAX_CLOUDS: usize = 6;
-pub const MAX_DROPS: usize = 360;
+pub const MAX_DROPS: usize = 520;
 pub const MAX_HAIL: usize = 140;
 pub const MAX_GUSTS: usize = 40;
 
@@ -264,7 +264,7 @@ impl Weather {
         let w = c.r * c.grown();
         match c.store {
             Store::Rain => {
-                let n = (dt * 150.0 * (w / 50.0)).ceil() as usize;
+                let n = (dt * 280.0 * (w / 50.0)).ceil() as usize;
                 for _ in 0..n {
                     if self.drops.len() >= MAX_DROPS {
                         break;
