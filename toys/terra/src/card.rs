@@ -35,7 +35,8 @@ const NARROWEST: f64 = 280.0;
 /// the card rising to hold it. Centred, its foot `FOOT` above the screen's, and never taller than the room
 /// under the marks less `OPEN` for the Earth above it; where that room is too short for a card `NARROWEST`
 /// wide and the screen is wide (a phone on its side), it stands at the right, from under the ⓘ mark to near
-/// the foot, and the Earth is open beside it.
+/// the foot, and the Earth is open beside it, its words given two rows more (they wrap more there) and its picture
+/// flatter to make room.
 pub fn shape(points: [f64; 2], text: f64) -> Shape {
     let [w, h] = points;
     let pad = 10.0;
@@ -51,7 +52,14 @@ pub fn shape(points: [f64; 2], text: f64) -> Shape {
         let cw = (w - 32.0).min(400.0).min(fits(TOP + OPEN, FOOT)).max(160.0);
         (cw, (w - cw) / 2.0, h - FOOT)
     };
-    let pic_h = (cw * 0.6).round();
+    // beside the Earth the card is narrower than its words were set for, so they wrap more: two rows more for them
+    // (the 50 doors' words need 108 points at 248 wide, 128 at 219: walkthrough 2), the picture flatter to make room
+    let (words_h, pic_h) = if beside {
+        let words_h = words_h + 40.0 * text.max(1.0);
+        (words_h, (cw * 0.6).round().min((y1 - TOP - pad - words_h).floor()))
+    } else {
+        (words_h, (cw * 0.6).round())
+    };
     let y0 = y1 - (pad + pic_h + words_h);
     Shape {
         card: [x0, y0, x0 + cw, y1],
@@ -168,6 +176,19 @@ mod tests {
         // risen from below the screen
         let below = lay(pts, 1.0, 3.0, [0.5, 0.5], 0.0, 0.0, 1.0);
         assert!(below.card[1] >= 2532.0);
+    }
+
+    #[test]
+    fn beside_the_earth_the_words_get_the_rows_they_wrap_to() {
+        // a phone on its side: the card stands at the right, narrower than its words were set for upright; the
+        // longest of the 50 doors' words (name, place, line) need 108 points at 248 wide and 128 at 219, measured
+        for pts in [[667.0, 375.0], [844.0, 390.0], [932.0, 430.0]] {
+            let s = shape(pts, 1.0);
+            let (w, h) = (s.words[2] - s.words[0], s.words[3] - s.words[1]);
+            let need = if w >= 300.0 { 88.0 } else if w >= 248.0 { 108.0 } else { 128.0 };
+            assert!(h >= need, "{pts:?}: words {w} wide, {h} tall, need {need}");
+            assert!(s.card[1] >= TOP && s.pic[3] - s.pic[1] >= 0.4 * (s.pic[2] - s.pic[0]), "{pts:?}: {:?}", s.card);
+        }
     }
 
     #[test]
