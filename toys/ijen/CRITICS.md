@@ -40,3 +40,23 @@ leave the flows' reach as it is (sulfur sets on the slope at Ijen too). | Couldn
 Maker's answer: taken: the lake's dye moved toward turquoise. Also, not visible: each drawing is now
 painted from the crater as it stood the frame before it, so what is shown no longer depends on how often
 the host draws (the touch check now sees every tap). Done: three rounds; this one was polish.
+
+## Round 4 · 2026-12-03 12:00 ET · build b7d31e41 · fresh critic (run by the thread)
+First: beautiful at once: cobalt flames, red-to-yellow drips, a turquoise lake. | Weakest: not yet
+Brakhage's process: the clip barely moves (a mean change of 5 to 6 of 255 a second), a still with drift;
+the rock and lake are a uniform Voronoi mosaic that reads as stained glass; a white zigzag in each flame
+reads as a drawn sparkle; seven equal spires in a row look patterned; every flow sets well above the
+shore; the stars are dead; the sound is a monotone roar. | Change: paint that boils frame to frame with
+flicker frames; dye blooms, brush smears and long emulsion scratches; flows that reach the lake with a
+payoff; vents that flare and gutter; live stars; quieter sound with events; the 1-in-100 frame under 8 ms
+with no override. | Ship: no.
+Maker's answer: taken: the mosaic replaced by blooms with tide-lines and a brush smear, laid afresh every
+drawing, and about one drawing in eighteen a flash (madder, clear or violet; none with Reduce Motion); the
+zigzag cores cut; up to three long scratches that stay a few seconds and flicker; stars that come and go
+and change size; each vent breathing on its own rhythm and flaring by itself now and then, so the opening
+changes without a finger; flows cool more slowly and some reach the lake, quenched with steam and a milky
+yellow clouding the turquoise; the roar halved, with a swell and a pop for each flare, pops from the
+burning sulfur and a louder hiss at the lake (-16.5 LUFS). The clip now changes 8.5 to 18 of 255 a
+second. The perf override is gone and a frame runs at most one crater step; the 1-in-100 frame still
+measures 13 to 22 ms here, but stickchart's (0.17 ms typical) measures 19 ms in the same minutes, so the
+tail is this machine's load. Left: measure on CI's runner.

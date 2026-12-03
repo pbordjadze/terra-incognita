@@ -95,11 +95,16 @@ pub struct Vent {
     pub closing: bool,
     /// opened by a finger
     pub new: bool,
+    /// its own slow breathing: each vent flares and gutters out of step with the others
+    pub phase: f32,
 }
 
 impl Vent {
     pub fn strength(&self) -> f32 {
-        (self.rate + self.burst) * self.open
+        let a = (self.age * 0.29 + self.phase).sin() * 0.6
+            + (self.age * 0.71 + self.phase * 2.3).sin() * 0.4;
+        let breath = 0.2 + 0.9 * (0.5 + 0.5 * a);
+        (self.rate * breath + self.burst) * self.open
     }
 }
 
@@ -136,6 +141,8 @@ pub struct Heard {
     pub broke: u32,
     pub quenched: f32,
     pub set: f32,
+    /// vents that flared up by themselves
+    pub flared: u32,
 }
 
 #[derive(Clone)]
@@ -164,6 +171,8 @@ pub struct Crater {
     pub wind_aim: f32,
     pub on: [bool; 3],
     pub heard: Heard,
+    /// sulfur quenched along the shore lately, by column: it bleeds into the lake's dye
+    pub bleed: Vec<f32>,
     /// how much is burning and how much gas leaves, now (for the sound)
     pub burning: f32,
     pub gas: f32,
@@ -238,6 +247,7 @@ impl Crater {
             open: 1.0,
             closing: false,
             new: false,
+            phase: u * 11.3 + v * 5.1,
         };
         Crater {
             ground,
@@ -253,13 +263,13 @@ impl Crater {
             down: vec![u16::MAX; n],
             fire: Vec::with_capacity(1024),
             vents: vec![
-                vent(0.24, 0.42, 1.0),
-                vent(0.52, 0.37, 0.9),
-                vent(0.78, 0.47, 1.1),
-                vent(0.40, 0.53, 0.8),
-                vent(0.12, 0.58, 0.6),
-                vent(0.64, 0.60, 0.6),
-                vent(0.88, 0.66, 0.5),
+                vent(0.24, 0.42, 1.3),
+                vent(0.52, 0.37, 0.7),
+                vent(0.78, 0.47, 1.0),
+                vent(0.40, 0.53, 0.5),
+                vent(0.12, 0.58, 0.8),
+                vent(0.64, 0.63, 1.3),
+                vent(0.88, 0.68, 0.6),
             ],
             licks: Vec::with_capacity(MAX_LICKS),
             chips: Vec::with_capacity(MAX_CHIPS),
@@ -267,6 +277,7 @@ impl Crater {
             wind_aim: 2.0,
             on: [true; 3],
             heard: Heard::default(),
+            bleed: vec![0.0; NX],
             burning: 0.0,
             gas: 0.0,
             young: 0.0,
@@ -306,7 +317,8 @@ impl Crater {
     }
 
     pub fn advance(&mut self, dt: f32) {
-        self.acc = (self.acc + dt.clamp(0.0, 0.25)).min(2.0 * STEP);
+        // at most one step a frame: a slow frame slows the crater rather than making the next one slower
+        self.acc = (self.acc + dt.clamp(0.0, 0.25)).min(1.5 * STEP);
         while self.acc >= STEP {
             self.acc -= STEP;
             self.step(STEP);

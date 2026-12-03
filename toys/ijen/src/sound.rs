@@ -4,7 +4,8 @@
 //! second and its shutter; and the paint that runs over the edge where a sound print's optical track would
 //! be, read by the sound head, so that every frame's paint is one step of loudness (the level held for a
 //! twenty-fourth of a second, then the next frame's). Through it, Ijen: the fire's roar (pink noise, as deep
-//! and loud as how much burns), the vents' jets hissing, a vent opening with a low thump, set sulfur
+//! and loud as how much burns), the vents' jets hissing, a vent flaring with a low swell and a pop, the
+//! burning sulfur popping, a vent opening with a low thump, set sulfur
 //! crackling as it cools (sulfur cracks with the slightest change of heat), a tap breaking it, a flow
 //! hissing into the lake, and the wind. All through the optical track's narrow band and grain.
 
@@ -23,8 +24,9 @@ pub struct Ears {
     pub crackle: Ear,
     /// where the vents are, on average (-1 left .. 1 right)
     pub side: Ear,
-    /// events: vents opened, sulfur broken, sulfur quenched in the lake
+    /// events: vents opened, vents flaring by themselves, sulfur broken, sulfur quenched in the lake
     pub opened: Ear,
+    pub flared: Ear,
     pub broke: Ear,
     pub quench: Ear,
     /// where the last touch was (-1..1)
@@ -48,6 +50,8 @@ impl Sound {
             claw: Svf::default(),
             thump: Strike::default(),
             thump_ph: 0.0,
+            flare: Strike::default(),
+            flare_lp: OnePole::default(),
             knock: Strike::default(),
             knock_f: Svf::default(),
             clicks: [Click::default(); 6],
@@ -88,6 +92,8 @@ struct Voice {
     claw: Svf,
     thump: Strike,
     thump_ph: f32,
+    flare: Strike,
+    flare_lp: OnePole,
     knock: Strike,
     knock_f: Svf,
     clicks: [Click; 6],
@@ -121,6 +127,12 @@ impl Voice {
         if self.ears.opened.take() > 0.0 {
             self.thump.start(0.004, 0.9);
             self.thump_ph = 0.0;
+        }
+        if self.ears.flared.take() > 0.0 {
+            // a surge of gas catching: a soft whoomp, and a pop as it takes
+            self.flare.start(0.06, 1.1);
+            let side = self.ears.side.get().clamp(-1.0, 1.0) * 0.5;
+            self.click(0.9, 250.0, 700.0, side);
         }
         let b = self.ears.broke.take();
         if b > 0.0 {
@@ -156,6 +168,12 @@ impl Voice {
                 let amp = 0.35 + 0.4 * self.noise.uniform();
                 self.click(amp, 1800.0, 6500.0, side);
             }
+            // the burning sulfur pops now and then
+            if self.noise.uniform() < 0.03 + burn * 0.12 {
+                let side = self.noise.white() * 0.8;
+                let amp = 0.5 + 0.3 * self.noise.uniform();
+                self.click(amp, 300.0, 1200.0, side);
+            }
             if self.breaks > 0 {
                 self.breaks -= 1;
                 let side = self.touch + self.noise.white() * 0.2;
@@ -172,7 +190,10 @@ impl Voice {
         let top = 180.0 + 650.0 * burn + 300.0 * jets;
         let r = self.roar_lp[0].low(p, top, sr);
         let r = self.roar_lp[1].low(r, top * 1.3, sr);
-        let roar = r * (0.9 * burn + 0.45 * jets) * self.held * 1.6;
+        let roar = r * (0.9 * burn + 0.45 * jets) * self.held * 0.8;
+        // a flare: the roar swelling low for a second
+        let ef = self.flare.tick(sr);
+        let swell = self.flare_lp.low(p, 420.0, sr) * ef * 2.2;
         // the jets' hiss
         let w2 = self.noise.white();
         let hiss = self.jet.tick(w2, 3400.0, 0.9, sr).band * 0.10 * jets * self.held;
@@ -191,7 +212,7 @@ impl Voice {
         self.quench *= 1.0 - 1.2 / sr;
         let q = self.hiss.to(self.quench.min(1.0), Glide::rate(0.05, sr));
         let hp = w2 - self.quench_hp.low(w2, 4500.0, sr);
-        let quench = hp * 0.12 * q;
+        let quench = hp * 0.24 * q;
         // the crackles
         let (mut cl, mut cr) = (0.0, 0.0);
         let spike = self.noise.white();
@@ -208,7 +229,7 @@ impl Voice {
         let side = self.ears.side.get().clamp(-1.0, 1.0);
         let (jl, jr) = pan(side * 0.6);
         let (tl, tr) = pan(self.touch * 0.7);
-        let mid = roar + windy + claw;
+        let mid = roar + swell + windy + claw;
         let l = mid + hiss * jl + (thump + knock) * tl + quench + cl;
         let rr = mid + hiss * jr + (thump + knock) * tr + quench + cr;
         (l, rr)
@@ -225,7 +246,7 @@ impl Synth for Voice {
             // the optical track: one band and its grain for both sides
             let m = self.track.tick(0.5 * (l + r), sr);
             let side = 0.5 * (l - r);
-            put(frame, soft((m + side) * 0.3), soft((m - side) * 0.3));
+            put(frame, soft((m + side) * 0.37), soft((m - side) * 0.37));
         }
     }
 }

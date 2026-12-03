@@ -4,7 +4,7 @@
 //! rock opens a vent; a tap on set sulfur breaks it, as the miners do; a sideways drag is wind.
 //!
 //! Painted straight onto film as Stan Brakhage painted *The Dante Quartet* (1987) and his later films
-//! (`strip.rs`): ink dried in cells on a chemically treated strip, wiped and dyed by finger, alcohol drops,
+//! (`strip.rs`): ink dried in blooms on a chemically treated strip, wiped and dyed by finger, alcohol drops,
 //! scratches; each painted image held two or three frames and projected at 24 a second.
 
 pub mod crater;
@@ -101,6 +101,9 @@ impl Ijen {
         if h.opened > 0 {
             e.opened.add(h.opened as f32);
         }
+        if h.flared > 0 {
+            e.flared.add(h.flared as f32);
+        }
         if h.broke > 0 {
             e.broke.add(h.broke as f32);
         }
@@ -165,6 +168,7 @@ impl Toy for Ijen {
 
     fn settings(&mut self, ctx: &mut Ctx) {
         self.motion = !ctx.reduce_motion;
+        self.strip.calm = ctx.reduce_motion;
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
@@ -324,7 +328,7 @@ impl Toy for Ijen {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Why is this fire blue? Sulfur, burning where the vents' hot gas meets the air.",
-            "Molten sulfur runs dark red, burns above 260 °C and sets yellow at 115 °C.",
+            "Molten sulfur runs dark red, burns above 260 °C and sets yellow at 115 °C. The rules are above.",
             "Tap the rock to open a vent, or yellow sulfur to break it. Drag for wind.",
         ]))
     }

@@ -1,10 +1,5 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. It ships only inside Terra, once its door is added.",
   "name": "Ijen",
-  "bundleIdentifier": "com.pbordjadze.toy.ijen",
-  "perf": {
-    "frame_ms": 24,
-    "spike_ms": 80,
-    "why": "measured Dec 3, 2026 by the monkey (seeds 1 to 3, 30 s) on a 4-core cloud machine shared by many builds (load 17 to 40): 1.4 ms typical, 18 to 21 ms 1 in 100, 28 to 100 ms slowest, all CPU; a crater step is 0.35 ms and a frame runs at most two, so the tail is the machine's, not the toy's. Remeasure on CI's Linux runner and bring these down."
-  }
+  "bundleIdentifier": "com.pbordjadze.toy.ijen"
 }

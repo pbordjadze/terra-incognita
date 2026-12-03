@@ -22,6 +22,14 @@ impl Crater {
             }
         }
         self.vents.retain(|v| !(v.closing && v.open <= 0.0));
+        // now and then a vent flares by itself, as the gas comes in surges
+        for k in 0..self.vents.len() {
+            if self.rand() < 0.05 * dt && self.vents[k].open > 0.9 {
+                let r = self.rand();
+                self.vents[k].burst += 1.0 + 1.4 * r;
+                self.heard.flared += 1;
+            }
+        }
         // each vent gives molten sulfur and gas
         for k in 0..self.vents.len() {
             let v = self.vents[k];
@@ -115,6 +123,8 @@ impl Crater {
                 *c = (*c - 0.006 * dt).max(0.0);
             }
         }
+        let fade = (-dt / 2.5).exp();
+        self.bleed.iter_mut().for_each(|b| *b *= fade);
         self.burning = sum.burning;
         self.heard.set += sum.set;
         self.heard.quenched += sum.quench;
@@ -182,14 +192,15 @@ impl Crater {
         if region(u, v) == Region::Lake {
             // into the acid lake: quenched at once, a hiss and a puff of steam
             sum.quench += l;
-            self.plume[c] += l * 1.2;
+            self.plume[c] += l * 3.0;
+            self.bleed[c % NX] += l;
             self.liquid[c] = 0.0;
             self.temp[c] = AIR_T;
             return;
         }
         let on_fire = self.on[0] && t > BURNS;
         // it cools, faster thin; burning keeps it hot while its fuel lasts
-        let k = 0.11 * (1.0 + 0.3 / (l + 0.15)) * if on_fire { 0.3 } else { 1.0 };
+        let k = 0.075 * (1.0 + 0.3 / (l + 0.15)) * if on_fire { 0.3 } else { 1.0 };
         t = AIR_T + (t - AIR_T) * (-k * dt).exp();
         if on_fire {
             let b = l * 0.05 * dt;

@@ -75,6 +75,8 @@ impl Crater {
             self.vents.remove(0);
         }
         let rate = 0.7 + 0.3 * self.rand();
+        // breathing in, at first
+        let phase = 1.3 + 0.3 * self.rand();
         self.vents.push(Vent {
             x,
             y,
@@ -84,6 +86,7 @@ impl Crater {
             open: 0.0,
             closing: false,
             new: true,
+            phase,
         });
         // what was set over it is lifted off
         if let Some((i, j)) = Crater::cell(u, v) {

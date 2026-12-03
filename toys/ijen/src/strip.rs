@@ -1,10 +1,10 @@
 //! The film strip, painted a frame at a time as Brakhage painted his (SOURCES.md, "The look"): the strip
-//! prepared with chemicals so that the India ink dries into cells (`strip.wgsl`, a different stretch of
-//! strip, so different cells, every drawing); the ink wiped off with a finger wet with alcohol wherever the
+//! prepared with chemicals so that the India ink dries in blooms with a brush smeared through them
+//! (`strip.wgsl`, laid afresh every drawing, now and then a flashing frame); the ink wiped off with a finger wet with alcohol wherever the
 //! fire and the sulfur are, and translucent dye laid into the wipe (blue for the fire, red, amber and lemon
 //! for the sulfur as it cools); ink smeared over the rock with a fingertip, its ridges in the smear;
 //! alcohol flicked from a toothbrush, each drop lifting a pale circle with a dark rim; and the brightest
-//! things scratched through to the clear base. Then each painted image is printed for two or three frames
+//! things and the print's long scratches cut through to the clear base. Then each painted image is printed for two or three frames
 //! and projected (`projector.wgsl`).
 //!
 //! What is kept is the strip's optical density, the paint's absorbance of red, green and blue light, a
@@ -110,6 +110,8 @@ pub struct Strip {
     ppp: f32,
     screen: [u32; 2],
     screen_ppp: f32,
+    /// Reduce Motion: no flashing frames
+    pub calm: bool,
 }
 
 impl Strip {
@@ -149,6 +151,7 @@ impl Strip {
             ppp: ctx.ppp as f32 * 0.5,
             screen: [ctx.width.max(1), ctx.height.max(1)],
             screen_ppp: ctx.ppp as f32,
+            calm: ctx.reduce_motion,
         }
     }
 
@@ -166,6 +169,8 @@ impl Strip {
             texture(ctx, "ijen-density-a"),
             texture(ctx, "ijen-density-b"),
         ];
+        self.wet = texture(ctx, "ijen-wet");
+        self.dry = Backdrop::textured(&ctx.gpu, "ijen-dry", include_str!("dry.wgsl"), &self.wet);
         let density = &self.density;
         self.projector = [0, 1].map(|i| {
             Backdrop::textured(
@@ -205,11 +210,18 @@ impl Strip {
         }
         self.field.upload(&ctx.gpu, &self.cells);
         let dd = (d.rem_euclid(9973)) as f32;
+        // about one drawing in eighteen flashes, as a hand-painted reel does
+        let seed = d.rem_euclid(1 << 30) as u32;
+        let flash = if !self.calm && h(seed, 31) < 0.055 {
+            1.0 + (h(seed, 32) * 3.0).floor().min(2.0)
+        } else {
+            0.0
+        };
         let params = BackdropParams {
             time: 0.0,
             scale: 1.0,
             center: [0.0, 0.0],
-            p: [dd, self.ppp, wind, 0.0, 0.0, 0.0, 0.0, 0.0],
+            p: [dd, self.ppp, wind, flash, 0.0, 0.0, 0.0, 0.0],
         };
         self.field
             .render(&ctx.gpu, enc, &self.wet, self.size, &params, true);
@@ -227,6 +239,7 @@ impl Strip {
         self.wipe_sulfur(c, seed);
         self.wipe_fire(c, seed);
         self.chips(c);
+        self.bleed(c, seed);
         self.smears(c, seed);
         self.drops(seed);
         self.painter
@@ -249,7 +262,7 @@ impl Strip {
         let back = &self.density[1 - self.front];
         self.dry.render(&ctx.gpu, enc, back, self.size, &params);
         // scratched after it has dried
-        self.scratches(c, seed);
+        self.scratches(seed, d);
         let back = &self.density[1 - self.front];
         self.painter.render(&ctx.gpu, enc, back, self.size, None);
         self.front = 1 - self.front;
@@ -411,59 +424,82 @@ impl Strip {
         }
     }
 
-    /// Scratched through to the clear base: the stars, the jets' white-hot cores, a hair of a scratch
-    /// running down the strip.
-    fn scratches(&mut self, c: &Crater, seed: u32) {
+    /// Scratched through to the clear base: the stars, each one there or not and larger or smaller from
+    /// drawing to drawing; and the emulsion's scratches, running the length of the strip, staying for a
+    /// few seconds where they are and flickering in and out.
+    fn scratches(&mut self, seed: u32, d: i64) {
         let k = self.ppp;
         let (w, hh) = (self.size[0] as f32, self.size[1] as f32);
-        for n in 0..36u32 {
+        for n in 0..40u32 {
+            if h(seed, n + 600) < 0.22 {
+                continue;
+            }
             let u = h(7, n);
             let v = h(8, n) * crater::rim(u) * 0.95;
             let j = [
                 (h(seed, n + 500) - 0.5) * 1.5 * k,
                 (h(seed, n + 501) - 0.5) * 1.5 * k,
             ];
-            let r = (0.5 + 0.8 * h(9, n)) * k;
+            let r = (0.4 + 0.9 * h(9, n) * (0.5 + h(seed, n + 700))) * k;
             self.painter.disc(
                 [u * w + j[0], v * hh + j[1]],
                 r,
                 0.6 * k,
-                dens([0.5, 0.45, 0.35], 0.9),
+                dens([0.5, 0.45, 0.35], 0.6 + 0.35 * h(seed, n + 800)),
             );
         }
-        if c.on[0] {
-            let cw = w / NX as f32;
-            for (n, v) in c.vents.iter().enumerate() {
-                let s = v.strength();
-                if s < 0.3 {
-                    continue;
-                }
-                let base = self.px(v.x, v.y);
-                let len = cw * (2.0 + 3.5 * s.min(3.0)) * (0.7 + 0.5 * h(seed, n as u32 + 40));
-                let lean = c.wind * 0.12 * len / cw;
-                let mut p = base;
-                for s2 in 0..4 {
-                    let q = [
-                        base[0]
-                            + lean * (s2 as f32 + 1.0) * 0.25
-                            + (h(seed, n as u32 * 9 + s2) - 0.5) * 3.0 * k,
-                        base[1] - len * (s2 as f32 + 1.0) * 0.25,
-                    ];
-                    self.painter
-                        .line(p, q, 0.8 * k, 0.8 * k, dens([0.35, 0.12, 0.02], 0.9));
-                    p = q;
-                }
+        // the scratches: where they are changes every six seconds or so
+        let era = (d.div_euclid(60)).rem_euclid(1 << 20) as u32;
+        for n in 0..3u32 {
+            if h(era, n + 40) < 0.35 || h(seed, n + 50) < 0.3 {
+                continue;
             }
-        }
-        // a hair-thin scratch down the strip, now and then
-        if h(seed, 77) > 0.8 {
-            let x = h(seed, 78) * w;
+            let x = h(era, n + 41) * w + (h(seed, n + 52) - 0.5) * 2.0 * k;
+            let lean = (h(era, n + 42) - 0.5) * 14.0 * k;
+            let mid = [x + lean * 0.5 + (h(seed, n + 53) - 0.5) * 3.0 * k, hh * 0.5];
+            let wide = (0.3 + 0.6 * h(era, n + 43)) * k;
+            let a = 0.45 + 0.4 * h(seed, n + 54);
+            self.painter
+                .line([x, 0.0], mid, wide, 0.4 * k, dens([0.5, 0.5, 0.45], a));
             self.painter.line(
-                [x, 0.0],
-                [x + (h(seed, 79) - 0.5) * 6.0 * k, hh],
-                0.35 * k,
-                0.5 * k,
-                dens([0.6, 0.6, 0.5], 0.6),
+                mid,
+                [x + lean, hh],
+                wide,
+                0.4 * k,
+                dens([0.5, 0.5, 0.45], a),
+            );
+        }
+    }
+
+    /// Where the sulfur has run into the acid lake: its yellow bleeding into the turquoise, and the
+    /// steam lifting the ink off above the shore.
+    fn bleed(&mut self, c: &Crater, seed: u32) {
+        let cw = self.size[0] as f32 / NX as f32;
+        let hh = self.size[1] as f32;
+        for (i, &b) in c.bleed.iter().enumerate() {
+            if b < 0.02 {
+                continue;
+            }
+            let a = (b * 1.5).min(1.0);
+            let x = (i as f32 + 0.5) * cw;
+            let sh = crater::shore(x / self.size[0] as f32) * hh;
+            let j = h(seed, i as u32 + 1200) - 0.5;
+            let p = [x + j * cw, sh + cw * 0.6];
+            let q = [x + j * cw * 2.0, sh + cw * (2.0 + 3.0 * a)];
+            // a milky yellow clouding the turquoise
+            self.painter.line(
+                p,
+                q,
+                cw * (0.6 + 0.8 * a),
+                cw,
+                dens([1.4, 1.0, 1.9], 0.35 * a),
+            );
+            let s = [x - j * cw, sh - cw * (1.0 + 2.5 * a)];
+            self.painter.disc(
+                s,
+                cw * (0.8 + 1.4 * a),
+                cw * 1.2,
+                dens([1.0, 1.0, 0.95], 0.35 * a),
             );
         }
     }

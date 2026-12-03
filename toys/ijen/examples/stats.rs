@@ -39,8 +39,9 @@ fn main() {
             }
         }
         println!(
-            "{:>3}s molten {:7.2} set {:7.2} (most {:5.2}, {:4} cells) reach row {:3}/{} burning cells {:4} burning {:6.2} gas {:7.1} licks {:4}",
-            s + 1, molten, set, most, crusted, reach, NY, hot, c.burning, c.gas, c.licks.len()
+            "{:>3}s molten {:7.2} set {:7.2} (most {:5.2}, {:4} cells) reach row {:3}/{} burning cells {:4} burning {:6.2} gas {:7.1} licks {:4} into the lake {:5.2}",
+            s + 1, molten, set, most, crusted, reach, NY, hot, c.burning, c.gas, c.licks.len(),
+            c.bleed.iter().sum::<f32>()
         );
     }
     println!(

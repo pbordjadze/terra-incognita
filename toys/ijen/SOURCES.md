@@ -40,7 +40,8 @@ the crater, the fire and the paint are made by code.
 
 - Vents give gas and molten sulfur at 340 °C (invented: the sources give the gas "up to 600 °C" and say
   the sulfur condenses from it). The gas's sulfur burns blue over each vent: tongues that rise, speed up,
-  lean with the wind and die within a second. Switch 1 off: nothing burns, and the scene is the red flows
+  lean with the wind and die within a second. Each vent breathes on its own slow rhythm, and now and then
+  one flares by itself (invented, as surges of gas; the flames reach "up to 16 feet (5 meters)"). Switch 1 off: nothing burns, and the scene is the red flows
   and the gas alone.
 - The molten sulfur runs down a grid of the rock to the lowest neighbours, as freely as its heat allows:
   sluggish when hottest, nearly still between 160 and 195 °C (the viscosity jump), runny below 160 °C,
@@ -49,7 +50,8 @@ the crater, the fire and the paint are made by code.
   the rock, so later flows go round it. Switch 2 off: nothing sets, and the flows run on, amber, to the lake.
 - Dye by heat: blood red above 200 °C (Wikipedia's "dark red", "blood-red"), red-brown through the thick
   range, amber below 160 °C (drawn: the sources give no colour there), lemon when set.
-- Flows reaching the lake are quenched with a hiss and a puff of steam (drawn).
+- Flows reaching the lake are quenched with a hiss and a puff of steam, and their yellow clouds the
+  turquoise for a few seconds (drawn).
 - The gas, burnt and unburnt, rises and is carried by the wind, more of it higher up. Switch 3 off: no
   wind, and the gas and flames stand straight up.
 - A tap on set sulfur breaks it (pieces thrown up) as the miners do; elsewhere it opens a vent on the rock,
@@ -88,9 +90,11 @@ add their densities and the projector's lamp comes through as `exp(-density)`, a
 translucent acrylic and dye on a clear base. A new image is painted for every drawing and held for two
 frames, then three, at 24 frames a second (Camper's two or three). For each drawing:
 
-1. The strip is "prepared with chemicals": India ink laid over the whole frame dries into cells, heavier
-   at their edges, each drawing a different stretch of strip so different cells (`cells` in
-   `strip.wgsl`); a dye has run into a few of them (violet, madder, dark green). The night sky is thinner
+1. The strip is "prepared with chemicals": India ink laid over the whole frame dries in blooms, each with
+   a darker tide-line where it dried, a brush smeared through them at an angle new each drawing (`blooms`
+   and `smear` in `strip.wgsl`); every drawing lays them afresh, so the paint boils from image to image. A
+   dye has run into some blooms (violet, madder, dark green). About one drawing in eighteen flashes:
+   flooded with madder, wiped nearly clear or drowned in violet (not with Reduce Motion). The night sky is thinner
    ink, the rock dense, the lake turquoise dye under the ink; set sulfur is lemon dye with ochre ink
    settling into it as it ages; the gas is a grey-violet wash; the fire's light thins the ink toward blue.
 2. Wiped with a finger: wherever sulfur runs, a stroke wipes the ink off toward where it flows and lays
@@ -100,8 +104,9 @@ frames, then three, at 24 frames a second (Camper's two or three). For each draw
 4. Alcohol flicked from a toothbrush: each drop lifts the ink to a pale circle and leaves a dark rim.
 5. Left to dry (`dry.wgsl`): each wet edge creeps along the strip's unevenness, the dye pools into a
    darker rim where it changes fast (as a drop dries to a ring), and thin dye granulates into specks.
-6. Scratched through the dried paint: the stars, the white-hot core of each vent's jet, now and then a
-   hair of a scratch down the strip.
+6. Scratched through the dried paint: the stars, each there or not and larger or smaller from drawing to
+   drawing; and up to three scratches the length of the strip, staying where they are for some seconds
+   and flickering in and out, as a worn print's do.
 
 Each image is a new mix: the blue is mixed afresh for every drawing (a little more cobalt, cyan or
 ultramarine), so the fire's colour shivers from image to image as hand-painted frames do. The strip is
@@ -128,7 +133,8 @@ the projector, and the crater as such a print might carry it (`src/sound.rs`):
   every frame's paint one step of loudness, held for a twenty-fourth of a second (invented: a conceit, not
   something Brakhage did);
 - through that track, Ijen: the fire's roar (pink noise, deeper and louder the more burns), the jets'
-  hiss, a vent opening as a thump falling from 95 to 40 Hz, set sulfur crackling as it cools (sulfur cracks
+  hiss, a vent flaring (a low swell and a pop), burning sulfur popping, a vent opening as a thump falling
+  from 95 to 40 Hz, set sulfur crackling as it cools (sulfur cracks
   with slight changes of heat: Minnesota's page above), a break's knock and its pieces falling, a flow
   hissing into the lake, the wind. None of these is a recording; the sources found describe no
   measurement of Ijen's sound, so all of it is drawn;
