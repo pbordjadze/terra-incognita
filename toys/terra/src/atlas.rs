@@ -302,6 +302,12 @@ impl Terra {
                 self.veil.target = None;
             }
         }
+        // a tagline at the top while the Earth is left alone: no card, no flight, no finger, a few still seconds
+        let alone = self.card.is_none()
+            && self.flight.is_none()
+            && self.downs.is_empty()
+            && t - self.last_touch >= crate::words::TAGLINE_AFTER;
+        self.tagline.step(alone, toy_kit::wall_clock());
     }
 
     /// Left alone, the Earth turns slowly under the reader (west to east, as it does), lingering where its
