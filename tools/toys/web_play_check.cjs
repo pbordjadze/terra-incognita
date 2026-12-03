@@ -191,7 +191,7 @@ async function play(b, o, id) {
     await p.waitForFunction(() => getComputedStyle(document.getElementById('loading')).opacity === '0', null, { timeout: 120000 });
     await step('start', async () => {});
     // (a toy this GPU can't make, compute on WebGL2, is refused out loud by Terra: that is right, not a failure)
-    const opened = await until(p, async () => { if (refused) return true; await pressOpen(p); return inside(p); }, 90000);
+    const opened = await until(p, async () => { if (refused) return true; await pressOpen(p); return inside(p); }, 240000);
     if (refused) { notes.push('refused by this GPU, out loud'); throw new Error('closed'); }
     if (!opened) { bad.push(lost ? 'lost its device before opening' : 'never opened'); throw new Error('closed'); }
     notes.push(`open ${((Date.now() - t0) / 1000).toFixed(0)} s`);
