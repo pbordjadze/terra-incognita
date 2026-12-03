@@ -431,7 +431,7 @@ impl Toy for Schumann {
         Some(info::Rules::lines(&[
             "About 44 flashes a second, mostly over land in the afternoon, the Congo most of all.",
             "Why does the Earth hum? Each flash's radio runs round under the ionosphere and rings it at 7.8 Hz and its overtones, drawn below.",
-            "Tap to strike. Hold to brew a storm. Drag to spin.",
+            "Tap to strike. Hold to brew a storm. Drag to spin. The rules are above.",
         ]))
     }
 

@@ -1,10 +1,9 @@
 {
-  "land_km": 4864,
+  "land_km": 4770,
   "sea_km": 5704,
   "empty": [
     "Central Asia",
     "Melanesia",
-    "Middle Africa",
     "Northern Africa",
     "Polynesia",
     "Western Africa"

@@ -65,6 +65,14 @@ def door(a: argparse.Namespace) -> None:
              f'            tint: [{r:.2f}, {g:.2f}, {b:.2f}],\n            degree: {a.degree},\n'
              f'            open: rooms::open::<{a.crate}::{a.struct}>,\n        }},\n')
     head = f'fn {a.group}() -> Vec<Door> {{\n    vec![\n'
+    compact = f'fn {a.group}() -> Vec<Door> {{\n    vec![Door {{\n'
+    if compact in text:  # rustfmt writes a group of one door as `vec![Door { .. }]`
+        start = text.index(compact)
+        end = text.index('    }]\n}', start)
+        text = text[:end] + '    },\n' + entry + '    ]\n}' + text[end + len('    }]\n}'):]
+        path.write_text(text)
+        subprocess.run(['rustfmt', '--edition', '2021', str(path)], check=True)
+        return
     if head not in text:
         text = text.replace('    all\n}\n', f'    all.extend({a.group}());\n    all\n}}\n', 1)
         text = text.rstrip('\n') + f'\n\n/// {a.doc}\n{head}    ]\n}}\n'
