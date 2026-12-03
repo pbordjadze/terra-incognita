@@ -10,6 +10,8 @@
 //! them in 1921 (`sound.rs`).
 
 pub mod pass;
+pub mod reef;
+pub mod school;
 pub mod sound;
 pub mod steer;
 pub mod table;
@@ -276,7 +278,7 @@ impl Toy for Fakarava {
         Some(info::Rules::lines(&[
             "Fakarava's south pass, before dawn at June's full moon: thousands of groupers spawning, hundreds of grey reef sharks hunting them.",
             "What sends a band up together? A low boom. Then males chase one female up, and the falling tide takes the cloud out to sea.",
-            "Tap a grouper. Drag to push the tide.",
+            "The rules are above. Tap a grouper. Drag to push the tide.",
         ]))
     }
 
@@ -331,7 +333,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::real(
             "An inverted pyramid of reef sharks",
             "Mourier et al., Current Biology, 2016",
-            "About 600 sharks in one pass, more than its fish could feed, carried by the spawning groupers.",
+            "Up to 900 sharks in one pass, more than its own fish could feed, kept by the spawning groupers.",
         )
         .see(
             "Read about it",

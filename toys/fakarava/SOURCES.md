@@ -33,7 +33,8 @@ Passe Tumakohua, the south pass of Fakarava atoll, Tuamotu, French Polynesia: 16
   at the full moon, and just before dawn." "The sharks hunt in packs, a bit like wolves, but less
   cooperatively." "A single shark is too clumsy to catch even a somnolent grouper." "The sharks plunge into
   the fray, mostly without success; the groupers are too fast." "There were some 17,000 groupers and 700
-  gray reef sharks in the channel."
+  gray reef sharks in the channel." And of the small fish high in the pass: the fusiliers "rush in to
+  swallow clouds of grouper eggs and semen as soon as they appear."
 - Mourier, Maynard, Parravicini, Ballesta, Clua, Domeier & Planes (2016), *Extreme inverted trophic pyramid
   of reef sharks supported by spawning groupers*, Current Biology (press release, ScienceDaily, July 28
   2016): the pass "hosts as many as 900 reef sharks"; its grouper spawning aggregations "take place every
@@ -54,8 +55,7 @@ Passe Tumakohua, the south pass of Fakarava atoll, Tuamotu, French Polynesia: 16
 - Switches: *Full moon* off, no band goes up (a grouper booms now and then, as the hydrophones heard away
   from it) and the moon is a crescent; *Boom, then rise* off, groupers go up one at a time with nothing to
   set them off together, and their spawn is thin; *Hunt in packs* off, each shark rushes alone and never
-  catches one; *Falling tide* off, slack water, the clouds hang where they were let go and the pins lie
-  every way.
+  catches one; *Falling tide* off, slack water, the clouds hang where they were let go.
 
 ## The look: Man Ray, *Le Retour à la raison* (Paris, 1923)
 
@@ -73,14 +73,14 @@ Passe Tumakohua, the south pass of Fakarava atoll, Tuamotu, French Polynesia: 16
 How it is made here (`table.rs`, `develop.wgsl`): every exposure (sixteen a second) the strip is laid
 afresh and flashed. What lies on it keeps the light off, so it prints white on black. Salt is thrown
 anew where each cloud of spawn hangs, so the clouds seethe as Man Ray's salt does; pepper is the water's
-specks; pins lie along the current. A thing raised off the film lets the lamp's light creep in under its
+specks. A thing raised off the film lets the lamp's light creep in under its
 edge and throws a larger shadow (the lamp is near it), so nearer fish are larger and softer; the light
 falls off from the lamp's foot toward the strip's ends. Each flash is a little different, the grain new
 each frame, and now and then a join runs through the frame.
 
 Invented: that the fish are cut card (Man Ray's film also has things the camera shot, a turning paper
 spiral and an egg crate, and his still rayographs used every kind of object, but not cut-out animals),
-the punched marbling, the reef as a heap of things, the rippled glass for the surface, the moon as a round
+the punched marbling, the reef cut from card (coral heads, staghorn, table corals, sea fans), the fusiliers, the rippled glass for the surface, the moon as a round
 thing laid at the strip's top, and laying the strip again each frame so the fish move.
 
 ## The sound: Russolo's intonarumori (Paris, 1921)

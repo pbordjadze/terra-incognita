@@ -6,7 +6,7 @@
 //! its edge is soft, and it throws its shadow larger, as the lamp is nearer it.
 //!
 //! So here, a frame at a time: the eggs and milt are salt thrown afresh each exposure, the water's
-//! drifting specks are pepper, the tide is pins lying along the current, and the fish are cut card laid on
+//! drifting specks are pepper, and the fish are cut card laid on
 //! the strip a little differently each time; a fish nearer the viewer lies higher toward the lamp, so it is
 //! larger and softer. The groupers' marbling is punched through the card. The reef is a heap of
 //! things on the strip's lower edge. Everything is painted as how much light it keeps off the film (the red
@@ -87,7 +87,7 @@ impl Strip {
 }
 
 /// Light kept off: `a` of it (1 opaque card, less for a thing light passes through).
-fn keep(a: f64) -> [f32; 4] {
+pub(crate) fn keep(a: f64) -> [f32; 4] {
     let a = a.clamp(0.0, 1.0) as f32;
     [a, 0.0, 0.0, 1.0]
 }
@@ -109,9 +109,12 @@ pub fn lay(p: &mut Painter, pass: &Pass, strip: &Strip, e: u64, still: bool) {
     moon(p, strip, pass.on[MOON]);
     surface(p, strip, pass.t);
     pepper(p, strip, &mut r, jit);
-    pins(p, strip, pass.u, &mut r);
     for c in &pass.clouds {
         salt(p, strip, c, e, jit);
+    }
+    // (after the salt: a cloud's haze is card of its own grey, and would hide them)
+    for f in &pass.school.f {
+        fusilier(p, strip, f);
     }
     // far things first: nearer lie on top of them
     let mut order: [(f64, u16, bool); 300] = [(0.0, 0, false); 300];
@@ -138,7 +141,7 @@ pub fn lay(p: &mut Painter, pass: &Pass, strip: &Strip, e: u64, still: bool) {
             grouper_card(p, strip, &pass.g[i as usize], off);
         }
     }
-    reef(p, strip);
+    crate::reef::reef(p, strip);
 }
 
 /// The moon above the water: a round thing laid high at the strip's top corner (full, or not).
@@ -191,7 +194,7 @@ fn surface(p: &mut Painter, strip: &Strip, t: f64) {
 
 /// Pepper: specks in the water, thrown anew every exposure.
 fn pepper(p: &mut Painter, strip: &Strip, r: &mut Rng, jit: f64) {
-    let n = 45;
+    let n = 18;
     for _ in 0..n {
         let x = r.uniform() * strip.size[0];
         let y = r.uniform() * strip.size[1] * 0.93;
@@ -213,32 +216,10 @@ fn pepper(p: &mut Painter, strip: &Strip, r: &mut Rng, jit: f64) {
     }
 }
 
-/// Pins thrown on the strip: lying along the current where it runs, every way in slack water.
-fn pins(p: &mut Painter, strip: &Strip, u: f64, r: &mut Rng) {
-    let speed = (u.abs() / 0.5).min(2.5);
-    let n = (5.0 + 9.0 * speed) as usize;
-    for _ in 0..n {
-        let c = [
-            r.uniform() * strip.size[0],
-            r.range(0.12, 0.8) * strip.size[1],
-        ];
-        let calm = (1.0 - speed).max(0.0);
-        let ang = r.signed() * (0.12 + 3.0 * calm);
-        let dir = if u < 0.0 { -1.0 } else { 1.0 };
-        let len = r.range(9.0, 15.0) * strip.ppp;
-        let d = [ang.cos() * dir * len, ang.sin() * len];
-        let a = [(c[0] - d[0] * 0.5) as f32, (c[1] - d[1] * 0.5) as f32];
-        let b = [(c[0] + d[0] * 0.5) as f32, (c[1] + d[1] * 0.5) as f32];
-        p.line(a, b, (0.35 * strip.ppp) as f32, 0.5, keep(0.9));
-        // the head, upstream
-        p.disc(a, (0.95 * strip.ppp) as f32, 0.5, keep(0.95));
-    }
-}
-
 /// Salt: a cloud of eggs and milt, its crystals thrown anew every exposure where the cloud hangs, a milky
 /// haze of finer salt round them.
 fn salt(p: &mut Painter, strip: &Strip, c: &Cloud, e: u64, jit: f64) {
-    let fresh = (-c.age / 9.0).exp();
+    let fresh = (-c.age / 3.5).exp();
     let mut r = Rng((((c.seed as u64) << 20) ^ (e as f64 * jit) as u64) | 1);
     for x in copies(c.p[0], strip, c.r + 2.0) {
         let mid = strip.flat([x, c.p[1]]);
@@ -251,11 +232,11 @@ fn salt(p: &mut Painter, strip: &Strip, c: &Cloud, e: u64, jit: f64) {
                 [(mid[0] + o[0]) as f32, (mid[1] + o[1]) as f32],
                 hz as f32,
                 (rad * 0.45) as f32,
-                keep((0.12 + 0.35 * fresh) * c.mass.min(1.2)),
+                keep((0.08 + 0.55 * fresh) * c.mass.min(1.2)),
             );
         }
         // at the moment of release the spawn is the brightest thing in the water: a dense core of salt
-        let flash = (1.0 - c.age / 1.8).max(0.0);
+        let flash = (1.0 - c.age / 2.6).max(0.0);
         if flash > 0.0 {
             p.disc(
                 [mid[0] as f32, mid[1] as f32],
@@ -264,7 +245,7 @@ fn salt(p: &mut Painter, strip: &Strip, c: &Cloud, e: u64, jit: f64) {
                 keep(0.98 * flash.sqrt()),
             );
         }
-        let n = ((60.0 + 220.0 * fresh) * c.mass.min(1.4)) as usize;
+        let n = (260.0 * fresh * c.mass.min(1.4)) as usize;
         for _ in 0..n {
             // a gaussian-ish scatter: the sum of three throws
             let gx = (r.signed() + r.signed() + r.signed()) / 3.0;
@@ -302,6 +283,15 @@ fn shark_card(p: &mut Painter, strip: &Strip, s: &Shark, off: [f64; 2]) {
         };
         let swing = s.beat.sin();
         let lenf = len as f32;
+        // where this card lies over another, the light creeps in under its raised edge: a dark seam round it
+        let seam = (2.2 * strip.ppp) as f32;
+        p.line(
+            pt(0.0, 0.004),
+            pt(0.78, 0.0),
+            (0.066 * len) as f32 + seam,
+            soft + 1.0,
+            keep(0.0),
+        );
         // the body: thickest a third back, tapering to the tail's root
         let body: [(f64, f64, f64); 8] = [
             (0.0, 0.004, 0.012),
@@ -323,59 +313,36 @@ fn shark_card(p: &mut Painter, strip: &Strip, s: &Shark, off: [f64; 2]) {
                 keep(1.0),
             );
         }
+        shark_fins(p, &pt, lenf, soft, swing);
+    }
+}
+
+/// A fin: the two ends of its root on the body, and its tip (in body lengths).
+type Fin = ([(f64, f64); 2], (f64, f64));
+
+/// A shark's fins and tail lobes, on the body's frame `pt`: the tail foreshortened as it beats across.
+fn shark_fins(
+    p: &mut Painter,
+    pt: &dyn Fn(f64, f64) -> [f32; 2],
+    lenf: f32,
+    soft: f32,
+    swing: f64,
+) {
+    let across = 0.55 + 0.45 * swing.abs();
+    let fins: [Fin; 6] = [
         // the first dorsal fin, a tall swept triangle
-        fin(
-            p,
-            &pt,
-            [(0.27, 0.05), (0.36, 0.05)],
-            (0.37, 0.16),
-            lenf,
-            soft,
-        );
+        ([(0.27, 0.05), (0.36, 0.05)], (0.37, 0.16)),
         // a pectoral, swept down and back
-        fin(
-            p,
-            &pt,
-            [(0.2, -0.03), (0.27, -0.04)],
-            (0.36, -0.14),
-            lenf,
-            soft,
-        );
+        ([(0.2, -0.03), (0.27, -0.04)], (0.36, -0.14)),
         // the small second dorsal and anal fins
-        fin(
-            p,
-            &pt,
-            [(0.64, 0.025), (0.68, 0.02)],
-            (0.7, 0.055),
-            lenf,
-            soft,
-        );
-        fin(
-            p,
-            &pt,
-            [(0.62, -0.025), (0.66, -0.02)],
-            (0.68, -0.05),
-            lenf,
-            soft,
-        );
-        // the tail: a long upper lobe, a short lower, foreshortened as it beats across
-        let across = 0.55 + 0.45 * swing.abs();
-        fin(
-            p,
-            &pt,
-            [(0.7, 0.02), (0.8, 0.0)],
-            (1.0, 0.035 + 0.13 * across),
-            lenf,
-            soft,
-        );
-        fin(
-            p,
-            &pt,
-            [(0.73, -0.015), (0.81, 0.0)],
-            (0.9, -0.03 - 0.07 * across),
-            lenf,
-            soft,
-        );
+        ([(0.64, 0.025), (0.68, 0.02)], (0.7, 0.055)),
+        ([(0.62, -0.025), (0.66, -0.02)], (0.68, -0.05)),
+        // the tail: a long upper lobe, a short lower
+        ([(0.7, 0.02), (0.8, 0.0)], (1.0, 0.035 + 0.13 * across)),
+        ([(0.73, -0.015), (0.81, 0.0)], (0.9, -0.03 - 0.07 * across)),
+    ];
+    for (root, tip) in fins {
+        fin(p, pt, root, tip, lenf, soft);
     }
 }
 
@@ -399,7 +366,7 @@ fn fin(
     }
 }
 
-/// A camouflage grouper cut from card: a deep body, a rounded tail, the spiny dorsal stuck with pins, its
+/// A camouflage grouper cut from card: a deep body, a rounded tail, a low dorsal, its
 /// marbling punched through the card so it prints as dark blotches.
 fn grouper_card(p: &mut Painter, strip: &Strip, g: &Grouper, off: [f64; 2]) {
     let hidden = g.act == Act::Flee && g.p[1] < 0.9;
@@ -451,18 +418,14 @@ fn grouper_card(p: &mut Painter, strip: &Strip, g: &Grouper, off: [f64; 2]) {
                 keep(a),
             );
         }
-        // the dorsal: pins along the back, the soft fin behind them
-        for i in 0..8 {
-            let u = 0.2 + 0.05 * i as f64;
-            let rise = deep + 0.07 + 0.015 * (i as f64 - 3.0).abs().min(2.0);
-            p.line(
-                pt(u, deep * 0.8),
-                pt(u + 0.025, rise),
-                (0.006 * len + 0.3) as f32,
-                soft,
-                keep(a),
-            );
-        }
+        // the dorsal: one low fin cut along the back
+        p.line(
+            pt(0.2, deep * 0.85),
+            pt(0.56, deep * 0.9),
+            (0.045 * len) as f32,
+            soft,
+            keep(a),
+        );
         p.line(
             pt(0.58, deep),
             pt(0.7, 0.06),
@@ -490,54 +453,30 @@ fn grouper_card(p: &mut Painter, strip: &Strip, g: &Grouper, off: [f64; 2]) {
     }
 }
 
-/// The reef along the strip's lower edge: coral heads and rubble piled on the film, a little light coming
-/// through where the heap is thin, dark crevices between.
-fn reef(p: &mut Painter, strip: &Strip) {
-    let (l, r) = strip.span();
-    let x0 = (l - 1.0).floor();
-    let mut x = x0;
-    while x < r + 1.0 {
-        let mut rng = Rng(((x * 7.0).round() as i64 as u64).wrapping_mul(0x2545_F491) | 1);
-        let h = 0.35 + 0.6 * rng.uniform() + 0.5 * (x * 0.6).sin().max(0.0);
-        let rad = rng.range(0.5, 1.1);
-        let q = strip.flat([x + rng.signed() * 0.2, h - rad]);
-        p.disc(
-            [q[0] as f32, q[1] as f32],
-            (rad * strip.s) as f32,
-            (1.5 * strip.ppp) as f32,
-            keep(rng.range(0.9, 1.0)),
-        );
-        // a branch of coral standing up from it
-        if rng.uniform() < 0.45 {
-            let top = strip.flat([x + rng.signed() * 0.5, h + rng.range(0.3, 0.9)]);
-            p.line(
-                [q[0] as f32, (q[1] - rad * strip.s * 0.6) as f32],
-                [top[0] as f32, top[1] as f32],
-                (0.07 * strip.s) as f32,
-                strip.ppp as f32,
-                keep(0.9),
-            );
+/// A fusilier: a slender card, forked tail, high in the water.
+fn fusilier(p: &mut Painter, strip: &Strip, f: &crate::school::Fusilier) {
+    for x in copies(f.p[0], strip, 1.0) {
+        let (c, k) = strip.cast([x, f.p[1]], f.z);
+        let len = 0.42 * strip.s * k;
+        let sp = f.v[0].hypot(f.v[1]).max(1e-3);
+        let d = [f.v[0] / sp, -f.v[1] / sp];
+        let head = [
+            (c[0] + d[0] * len * 0.5) as f32,
+            (c[1] + d[1] * len * 0.5) as f32,
+        ];
+        let tail = [
+            (c[0] - d[0] * len * 0.4) as f32,
+            (c[1] - d[1] * len * 0.4) as f32,
+        ];
+        let soft = strip.soft(f.z * 0.3);
+        p.line(head, tail, (0.15 * len) as f32, soft, keep(1.0));
+        let n = [-d[1], d[0]];
+        for side in [-1.0, 1.0] {
+            let tip = [
+                (c[0] - d[0] * len * 0.62 + n[0] * side * len * 0.14) as f32,
+                (c[1] - d[1] * len * 0.62 + n[1] * side * len * 0.14) as f32,
+            ];
+            p.line(tail, tip, (0.06 * len) as f32, soft, keep(1.0));
         }
-        // a crevice
-        if rng.uniform() < 0.3 {
-            let cq = strip.flat([x + 0.3, h * 0.4]);
-            p.disc(
-                [cq[0] as f32, cq[1] as f32],
-                (0.18 * strip.s) as f32,
-                (2.0 * strip.ppp) as f32,
-                keep(0.15),
-            );
-        }
-        x += 0.42;
     }
-    // the rubble below, down past the strip's edge
-    let a = strip.flat([l - 1.0, -2.0]);
-    let b = strip.flat([r + 1.0, -2.0]);
-    p.line(
-        [a[0] as f32, a[1] as f32],
-        [b[0] as f32, b[1] as f32],
-        (1.8 * strip.s) as f32,
-        (2.0 * strip.ppp) as f32,
-        keep(0.97),
-    );
 }

@@ -120,6 +120,8 @@ pub struct Hall {
     room: Vec<f32>,
     at: usize,
     lunge: f32,
+    /// the soft limiter's gain
+    lim: f32,
 }
 
 impl Hall {
@@ -147,6 +149,7 @@ impl Hall {
             room: vec![0.0; 9600],
             at: 0,
             lunge: 0.0,
+            lim: 1.0,
         }
     }
 
@@ -280,8 +283,8 @@ impl Hall {
         self.lunge = rest(self.lunge * (1.0 - 1.5 / sr));
         self.rustle = (self.rustle + (14.0 + 40.0 * crank) / sr).fract();
         let tooth = (1.0 - self.rustle * 4.0).max(0.0);
-        let x = self.noise.white() * (0.25 + tooth) * crank;
-        self.rustle_body.tick(x, lever, 0.8, sr).band * 0.35
+        let x = self.noise.white() * (0.06 + tooth) * crank;
+        self.rustle_body.tick(x, lever, 0.8, sr).band * 0.18
     }
 
     /// The crackler: single crackles, as many as the fresh spawn.
@@ -354,10 +357,17 @@ impl Synth for Hall {
             let back = self.room[self.at];
             self.room[self.at] = settled(rest((s[0] + s[1]) * 0.5 + back * 0.3));
             self.at = (self.at + 1) % n;
-            let lo = (s[0] + back * 0.18) * 0.8;
-            let ro = (s[1] + back * 0.18) * 0.8;
-            let lo = lo.tanh() * 0.68;
-            let ro = ro.tanh() * 0.68;
+            let lo = (s[0] + back * 0.18) * 3.2;
+            let ro = (s[1] + back * 0.18) * 3.2;
+            // a soft limiter: the gain drops at once under a loud click and comes back over 80 ms
+            let pk = lo.abs().max(ro.abs());
+            if pk * self.lim > 0.7 {
+                self.lim = 0.7 / pk;
+            } else {
+                self.lim += (1.0 - self.lim) * (1.0 - (-1.0 / (0.08 * sr)).exp());
+            }
+            let lo = (lo * self.lim).tanh();
+            let ro = (ro * self.lim).tanh();
             toy_kit::voice::put(frame, lo, ro);
         }
     }

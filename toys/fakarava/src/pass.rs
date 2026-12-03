@@ -154,6 +154,7 @@ pub struct Pass {
     pub g: Vec<Grouper>,
     pub s: Vec<Shark>,
     pub clouds: Vec<Cloud>,
+    pub school: crate::school::School,
     bands: [Band; BANDS],
     pub on: [bool; 4],
     pub events: Vec<Event>,
@@ -230,8 +231,10 @@ impl Pass {
                 }
             })
             .collect();
+        let school = crate::school::School::new(&mut rng);
         Pass {
             g,
+            school,
             s,
             clouds: Vec::with_capacity(CLOUDS),
             bands: [Band::default(); BANDS],
@@ -281,6 +284,7 @@ impl Pass {
         self.packs(dt);
         self.sharks_step(dt);
         self.clouds_step(dt);
+        self.school.run(dt, self.t, &self.clouds);
     }
 
     /// Bands start on their own: under the full moon, one every couple of seconds somewhere in the pass.
@@ -289,7 +293,7 @@ impl Pass {
         if self.next_band > 0.0 {
             return;
         }
-        self.next_band = -1.3 * (1.0 - self.rng.uniform()).max(1e-6).ln() + 0.3;
+        self.next_band = -1.9 * (1.0 - self.rng.uniform()).max(1e-6).ln() + 0.5;
         if !self.on[MOON] {
             // no spawning away from the full moon: now and then a lone grouper booms, and that is all
             if self.rng.uniform() < 0.35 {
@@ -303,7 +307,12 @@ impl Pass {
             }
             return;
         }
-        let x = self.rng.range(-HALF, HALF);
+        // most bands go up where the lamp is, in the middle of the strip
+        let x = if self.rng.uniform() < 0.75 {
+            self.rng.signed() * 3.5
+        } else {
+            self.rng.range(-HALF, HALF)
+        };
         let y = self.rng.range(1.0, 5.0);
         if let Some(i) = self.nearest_hovering([x, y], 30.0, true) {
             self.start(i);
@@ -687,11 +696,11 @@ impl Pass {
             c.age += dt;
             c.p[0] += u * dt;
             c.p[1] += 0.06 * dt;
-            c.r += dt * 0.55 / (1.0 + 0.6 * c.age);
-            c.mass *= (-dt / 22.0).exp();
+            c.r += dt * 2.2 / (1.0 + 2.5 * c.age);
+            c.mass *= (-dt / 4.5).exp();
         }
         self.clouds
-            .retain(|c| c.age < 18.0 && c.p[0].abs() < HALF + 6.0 && c.mass > 0.03);
+            .retain(|c| c.age < 9.0 && c.p[0].abs() < HALF + 6.0 && c.mass > 0.03);
     }
 }
 

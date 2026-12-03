@@ -45,3 +45,21 @@ marked as such. A fresh critic and a no-context reader of the text are still owe
   salt, the brightest thing in the water, opening into its grains. Fins and tail lobes are filled card
   with broad roots. The sharks' rustle rests when they are not rushing, the tide's gurgle is quieter, and
   the output tops out near -3.4 dBFS.
+
+## Round 4 (a fresh critic, run by the batch's coordinator; its round 2)
+
+- **No-context read:** better: the knots and filled fins read. Still not a moment.
+- **Weakest:** a spawn is not an event: two to four old spread clouds are always on screen and read as
+  stars or fireworks, not a burst. Hunting sharks merge into one white mass. Some groupers carry a comb
+  of a dorsal mark that reads as a glitch. The reef is a flat cardboard strip, and the top third is
+  empty. The short pins read as arrows. The sound sits near -24 LUFS, too quiet, and the hiss covers the
+  tones and clicks. The rules still showed the scene, not the rules page.
+- **Ship:** not yet.
+- **Maker:** bands go up mostly under the lamp, a little less often; the release is a dense puff that
+  bursts and spreads, and an old cloud thins to a few grains within seconds and is gone by nine. Each
+  shark lies on a thin dark seam, so two overlapping stay two. The dorsal comb is one low fin. The reef
+  is cut card: rubble of thinner and thicker pieces printing as steps of grey, coral heads, staghorn,
+  table corals and sea fans. The pins are gone: a school of fusiliers wanders the upper water and pours
+  into each fresh cloud, as divers see them do. The sound is gained into a soft limiter (about -17 LUFS,
+  true peaks near -2.5 dBFS), and the rustler's hiss is thinned to its teeth. The rules still is shot
+  with the rules page open.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A critic's evidence for Fakarava on a shared machine with little disk: every plan's shots at full size
 # and, for a filmed plan, its film made from a half-size run whose frames are deleted once filmed (a full
-# 20 s film at phone size is over a gigabyte of PNGs). Uses $CARGO_TARGET_DIR when set.
+# 20 s film at phone size is over a gigabyte of PNGs), and each shot again with the frame's chrome drawn on
+# (<shot>.shell.png: the rules shot shows the rules sheet). Uses $CARGO_TARGET_DIR when set.
 #
 #     bash tools/toys/fakarava/evidence.sh <out-dir>
 set -euo pipefail
@@ -43,3 +44,5 @@ P
     rm -rf "${tmp:?}/${name:?}"
   fi
 done
+# the frame's chrome (the demo line, the rules sheet) drawn over every shot, as <shot>.shell.png
+python3 "$here/tools/kit/shell_text.py" "$out" >/dev/null
