@@ -1,74 +1,78 @@
-//! The guide: a figure on the dome (about 1.7 m, so the pillars have their size), who walks the rims
-//! where a finger drags. Brine deeper than his boots stops him; a crust of salt too thin over brine
-//! breaks under him, as it does at Dallol.
+//! The guide: a figure on the dome (about 1.7 m, so the chimneys have their size), who walks where a
+//! finger drags. Brine deeper than his boots, a step too high, or a spring's chimney stops him; the
+//! wet crust breaks under his feet, as it does at Dallol.
 
-use crate::brine::{at, Event, Field, AIR, BRINE, H, SALT, W};
+use crate::brine::{at, Event, Field};
+use crate::view::{self, GD, GW};
 
-/// Walking pace (pixels a second; one is about ten centimetres).
-const PACE: f32 = 13.0;
-/// A step every this many pixels.
-const STRIDE: f32 = 5.0;
+/// Walking pace (cells a second; one is about half a metre).
+const PACE: f32 = 3.2;
+/// A step every this many cells.
+const STRIDE: f32 = 1.1;
+/// Brine deeper than this stops him; a rise taller than this he won't climb.
+const DEEP: f32 = 0.6;
+const CLIMB: f32 = 1.4;
 
 pub struct Guide {
-    pub x: f32,
-    pub target: f32,
+    pub gx: f32,
+    pub j: f32,
+    pub target: (f32, f32),
     pub facing_left: bool,
     stride: f32,
     pub frame: usize,
 }
 
-/// The brine standing over the salt at column `x` (pixels deep).
-fn depth(f: &Field, x: usize) -> usize {
-    let x = x.min(W - 1);
-    let top = f.surface(x);
-    let mut d = 0;
-    let mut y = top;
-    while y < H && f.cells[at(x, y)] == BRINE {
-        d += 1;
-        y += 1;
-    }
-    d
-}
-
 impl Guide {
-    pub fn new(x: f32) -> Guide {
+    pub fn new(gx: f32, j: f32) -> Guide {
         Guide {
-            x,
-            target: x,
+            gx,
+            j,
+            target: (gx, j),
             facing_left: false,
             stride: 0.0,
             frame: 0,
         }
     }
 
-    pub fn walking(&self) -> bool {
-        (self.target - self.x).abs() > 0.5
+    fn cell(gx: f32, j: f32) -> (usize, usize) {
+        (
+            (gx.max(0.0) as usize).min(GW - 1),
+            (j.max(0.0) as usize).min(GD - 1),
+        )
     }
 
     /// Walks toward the target; true on each footfall.
     pub fn walk(&mut self, f: &mut Field, dt: f32) -> bool {
-        let d = self.target - self.x;
-        if d.abs() <= 0.5 {
+        let (dx, dj) = (self.target.0 - self.gx, self.target.1 - self.j);
+        let d = dx.hypot(dj);
+        if d <= 0.3 {
             self.frame = 0;
             return false;
         }
-        let dir = d.signum();
-        self.facing_left = dir < 0.0;
-        let next = (self.x + dir * 2.0).clamp(0.0, (W - 1) as f32);
-        let here = f.surface(self.x as usize);
-        let there = f.surface(next as usize);
+        let mv = (PACE * dt).min(d);
+        let (nx, nj) = (
+            (self.gx + dx / d * mv).clamp(2.0, GW as f32 - 3.0),
+            (self.j + dj / d * mv).clamp(2.0, GD as f32 - 1.0),
+        );
+        let (hx, hj) = Guide::cell(self.gx, self.j);
+        let (tx, tj) = Guide::cell(nx, nj);
+        let there = at(tx, tj);
+        let rise = f.height[there] - f.height[at(hx, hj)];
         let spring = f
             .vents
             .iter()
-            .any(|v| v.alive && (v.x as f32 - next).abs() <= 3.5);
-        if depth(f, next as usize) > 3 || here > there + 10 || spring {
-            // a pool too deep for boots, or a spring's chimney, or a pillar too tall to climb: he waits at its foot
-            self.target = self.x;
+            .any(|v| v.alive && (v.gx as f32 - nx).hypot(v.j as f32 - nj) <= 2.5);
+        if f.brine[there] > DEEP || rise > CLIMB || spring {
+            // a pool too deep for boots, a step too high, or a spring's chimney: he waits
+            self.target = (self.gx, self.j);
             self.frame = 0;
             return false;
         }
-        let mv = (PACE * dt).min(d.abs());
-        self.x = (self.x + dir * mv).clamp(4.0, (W - 5) as f32);
+        if dx.abs() > 0.05 {
+            self.facing_left = dx < 0.0;
+        }
+        self.gx = nx;
+        self.j = nj;
         self.stride += mv;
         if self.stride >= STRIDE {
             self.stride = 0.0;
@@ -79,32 +83,20 @@ impl Guide {
         false
     }
 
-    /// His foot comes down: a crust two pixels thin or less over brine gives way.
+    /// His foot comes down: on wet salt the crust breaks, and the brine under it splashes.
     fn tread(&self, f: &mut Field) {
-        let x = (self.x as usize).min(W - 1);
-        let top = f.surface(x);
-        if top >= H || f.cells[at(x, top)] != SALT {
-            return;
-        }
-        let mut y = top;
-        while y < H && f.cells[at(x, y)] == SALT && y - top < 3 {
-            y += 1;
-        }
-        if y < H && y - top <= 2 && f.cells[at(x, y)] == BRINE {
-            for k in top..y {
-                for dx in [-1i32, 0, 1] {
-                    let cx = (x as i32 + dx).clamp(0, W as i32 - 1) as usize;
-                    if f.cells[at(cx, k)] == SALT {
-                        f.set(cx, k, AIR, 0.0);
-                    }
-                }
-            }
-            f.events.push(Event::Crunch { x: x as f32 });
+        let (gx, j) = Guide::cell(self.gx, self.j);
+        let i = at(gx, j);
+        if f.brine[i] > 0.05 {
+            f.height[i] = (f.height[i] - 0.08).max(0.0);
+            let x = view::screen(self.gx, self.j, 0.0)[0];
+            f.events.push(Event::Crunch { x });
         }
     }
 
-    /// Where his feet stand (the section's row).
-    pub fn feet(&self, f: &Field) -> usize {
-        f.surface(self.x as usize)
+    /// Where his feet stand on the screen.
+    pub fn feet(&self, f: &Field) -> [f32; 2] {
+        let (gx, j) = Guide::cell(self.gx, self.j);
+        view::screen(self.gx, self.j, f.top(gx, j))
     }
 }

@@ -5,11 +5,11 @@
 //! `vent.rs`, `colour.rs`). Springs go dry and others open. A salt caravan walks the horizon.
 //!
 //! Drawn as a ZX Spectrum program would draw it (`scene.rs` into `screen.rs`'s display file, read out
-//! by `ula.rs` as the ULA did): 256×192 pixels, one ink and one paper to each 8×8 cell, BRIGHT and
-//! FLASH, the border still and black but for the tape's stripes while it loads, the beeper (`beeper.rs`)
-//! the only sound, one bit. A tap opens a
-//! spring; a hold heats one until it boils and throws its brine up; a drag walks the guide along the
-//! rims; a shake loads the field again from tape (`tape.rs`).
+//! by `ula.rs` as the ULA did), the field from a low angle (`view.rs`): 256×192 pixels, one ink and one
+//! paper to each 8×8 cell, BRIGHT and FLASH, the border still but for the tape's stripes while it
+//! loads, the beeper (`beeper.rs`) the only sound, one bit. A tap opens a spring; a hold heats one
+//! until it boils and throws its brine up; a drag walks the guide where it goes; a shake loads the
+//! field again from tape (`tape.rs`).
 
 pub mod beeper;
 pub mod brine;
@@ -23,9 +23,10 @@ pub mod tape;
 pub mod tune;
 pub mod ula;
 pub mod vent;
+pub mod view;
 
 use beeper::Beeper;
-use brine::{Event, Field, TOP};
+use brine::{Event, Field};
 use guide::Guide;
 use scene::Program;
 use screen::Screen;
@@ -53,10 +54,10 @@ struct Finger {
     down: [f64; 2],
     down_t: f64,
     moved: bool,
-    /// The spring it holds (its column), once it has held long enough.
-    spring: Option<usize>,
-    /// The Spectrum's column under it now.
-    x: f32,
+    /// The spring it holds (its cell), once it has held long enough.
+    spring: Option<(usize, usize)>,
+    /// The field's cell under it now, if it is on the field.
+    cell: Option<(f32, f32)>,
 }
 
 pub struct Dallol {
@@ -84,13 +85,21 @@ pub struct Dallol {
 }
 
 impl Dallol {
-    fn column(&self, p: [f64; 2]) -> f32 {
+    /// The field's cell under a point on the glass (points), read back through the view.
+    fn cell(&self, p: [f64; 2]) -> Option<(f32, f32)> {
         let k = self.ppp as f32;
         let s = self.place.to_screen([p[0] as f32 * k, p[1] as f32 * k]);
-        s[0].clamp(2.0, 253.0)
+        scene::pick(&self.field, s[0], s[1])
     }
 
-    /// A point of the section (the Spectrum's pixels) in points on the glass.
+    /// A cell's top on the glass (points), raised `up` Spectrum pixels.
+    fn over(&self, gx: f32, j: f32, up: f32) -> [f64; 2] {
+        let (cx, cj) = (gx as usize, j as usize);
+        let p = view::screen(gx + 0.5, j + 0.5, self.field.top(cx, cj));
+        self.points(p[0], p[1] - up)
+    }
+
+    /// A point of the screen (the Spectrum's pixels) in points on the glass.
     fn points(&self, x: f32, y: f32) -> [f64; 2] {
         let g = self.place.to_glass([x + 0.5, y + 0.5]);
         let k = self.ppp.max(0.01);
@@ -126,36 +135,50 @@ impl Dallol {
                 continue;
             }
             let at = match f.spring {
-                Some(x) => vent::near(&self.field, x as f32, 3.0),
+                Some((gx, j)) => vent::near(&self.field, gx as f32, j as f32, 2.0),
                 None => None,
             };
             let at = at.or_else(|| {
-                let x = self.fingers[i].x;
+                let (gx, j) = self.fingers[i].cell?;
                 Some(
-                    vent::near(&self.field, x, 10.0)
-                        .unwrap_or_else(|| vent::open(&mut self.field, x as usize)),
+                    vent::near(&self.field, gx, j, 5.0)
+                        .unwrap_or_else(|| vent::open(&mut self.field, gx as usize, j as usize)),
                 )
             });
             if let Some(k) = at {
                 let v = &mut self.field.vents[k];
                 v.held = true;
                 v.age = v.age.min(v.life - 5.0);
-                self.fingers[i].spring = Some(v.x);
+                self.fingers[i].spring = Some((v.gx, v.j));
             }
         }
     }
 
     /// The border's colour on each raster line down the glass. While the tape loads, the loader's
     /// stripes: the speaker's bit as the beam passed each line, blue when it was up, black when down.
-    /// Otherwise the program leaves it black, still.
+    /// Otherwise it is still, and changed line by line as the beam goes down (as games split the
+    /// border), so the night goes on above the picture, blue lines thinning out into black, and the
+    /// salt below it, red lines over black for the brown of the old salt, thinning out lower down.
     fn stripe(&mut self) {
         let lines = self.lines();
         let loading = self.tape.is_some() && !self.steady;
+        let first = self.place.first_line();
+        let last = first + 192.0 * self.place.scale / self.place.scale.max(1.0);
         let t0 = self.t - 0.02;
         for l in 0..lines {
-            let t = t0 + l as f64 * beeper::LINE_S;
-            let up = loading && self.beeper.level(t).unwrap_or(false);
-            self.border[l] = if up { colour::BLUE } else { colour::BLACK };
+            let lf = l as f32;
+            self.border[l] = if loading {
+                let t = t0 + l as f64 * beeper::LINE_S;
+                if self.beeper.level(t).unwrap_or(false) {
+                    colour::BLUE
+                } else {
+                    colour::BLACK
+                }
+            } else if lf < first {
+                still_line(l, 1.0 - (first - lf) / 70.0, colour::BLUE)
+            } else {
+                still_line(l, 0.5 - (lf - last) / 80.0, colour::RED)
+            };
         }
     }
 
@@ -180,7 +203,7 @@ impl Toy for Dallol {
         Ok(Dallol {
             field: land::field(SEED),
             caravan: Caravan::new(),
-            guide: Guide::new(58.0),
+            guide: Guide::new(40.0, 54.0),
             program: Program::new(),
             screen: Screen::new(),
             shown: Screen::new(),
@@ -210,7 +233,7 @@ impl Toy for Dallol {
     }
 
     fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
-        let x = self.column([e.x, e.y]);
+        let cell = self.cell([e.x, e.y]);
         match e.phase {
             Phase::Down => {
                 if self.fingers.len() >= FINGERS || self.fingers.iter().any(|f| f.id == e.id) {
@@ -222,19 +245,19 @@ impl Toy for Dallol {
                     down_t: self.t,
                     moved: false,
                     spring: None,
-                    x,
+                    cell,
                 });
             }
             Phase::Move => {
                 let Some(f) = self.fingers.iter_mut().find(|f| f.id == e.id) else {
                     return;
                 };
-                f.x = x;
+                f.cell = cell;
                 if f.spring.is_none() && (e.x - f.down[0]).hypot(e.y - f.down[1]) > TAP_PT {
                     f.moved = true;
                 }
-                if f.moved {
-                    self.guide.target = x;
+                if let (true, Some(c)) = (f.moved, cell) {
+                    self.guide.target = c;
                 }
             }
             Phase::Up | Phase::Cancel => {
@@ -243,11 +266,11 @@ impl Toy for Dallol {
                 };
                 let f = self.fingers.swap_remove(i);
                 let quick = self.t - f.down_t < TAP_S && !f.moved && f.spring.is_none();
-                if quick && e.phase == Phase::Up {
-                    match vent::near(&self.field, f.x, 4.0) {
+                if let (true, Phase::Up, Some((gx, j))) = (quick, e.phase, f.cell) {
+                    match vent::near(&self.field, gx, j, 3.5) {
                         Some(k) => vent::gulp(&mut self.field, k),
                         None => {
-                            vent::open(&mut self.field, f.x as usize);
+                            vent::open(&mut self.field, gx as usize, j as usize);
                         }
                     }
                 }
@@ -278,7 +301,7 @@ impl Toy for Dallol {
         self.beeper.tick(self.t);
         self.tune.tick(dt as f32);
         self.hold();
-        self.field.keep_clear = self.guide.x;
+        self.field.keep_clear = (self.guide.gx, self.guide.j);
         self.field.advance(dt as f32);
         if self.guide.walk(&mut self.field, dt as f32) {
             self.tune.step(&mut self.beeper, false);
@@ -359,20 +382,16 @@ impl Toy for Dallol {
         if self.ppp <= 0.0 {
             return Vec::new();
         }
-        let f = &self.field;
-        let top = |x: usize| (TOP + f.surface(x)) as f32;
         let mut out = Vec::with_capacity(6);
-        if let Some(v) = f.vents.iter().find(|v| v.alive) {
-            let m = v.mouth();
-            out.push(("spring".into(), self.points(m[0], TOP as f32 + m[1])));
+        if let Some(v) = self.field.vents.iter().find(|v| v.alive) {
+            let m = vent::mouth(&self.field, v);
+            out.push(("spring".into(), self.points(m[0], m[1])));
         }
-        out.push(("mound".into(), self.points(70.0, top(70) + 4.0)));
-        out.push(("rim left".into(), self.points(20.0, top(20) - 6.0)));
-        out.push(("rim right".into(), self.points(90.0, top(90) - 6.0)));
-        out.push((
-            "guide".into(),
-            self.points(self.guide.x, top(self.guide.x as usize) - 8.0),
-        ));
+        out.push(("mound".into(), self.over(64.0, 40.0, 0.0)));
+        out.push(("rim left".into(), self.over(34.0, 50.0, 0.0)));
+        out.push(("rim right".into(), self.over(96.0, 50.0, 0.0)));
+        let g = self.guide.feet(&self.field);
+        out.push(("guide".into(), self.points(g[0], g[1] - 8.0)));
         out.push(("sky".into(), self.points(128.0, 30.0)));
         out
     }
@@ -416,6 +435,16 @@ impl Toy for Dallol {
         if let Some(r) = self.field.on.get_mut(i) {
             *r = on;
         }
+    }
+}
+
+/// A still border line: `ink` on that share of the lines (an ordered spread of them), black between.
+fn still_line(l: usize, share: f32, ink: u8) -> u8 {
+    // the golden ratio spreads the lines evenly at any share
+    if (l as f32 * 0.618_034).fract() < share.clamp(0.0, 1.0) * 0.6 {
+        ink
+    } else {
+        colour::BLACK
     }
 }
 

@@ -54,3 +54,33 @@ Maker's answer: taken.
 - Loading: the cleared screen shows "Program: dallol" / "Bytes: dallol" in the toy's own letters, a shorter
   pilot, the stripes, the bitmap arriving a third at a time, then the colours.
 - Geyser: half again as many drops, faster (it now climbs into the sky), drawn two pixels long.
+
+## Round 2 · 2026-12-03 06:16 ET · build 4f8d87a1 · critic (fresh, from the thread)
+
+First: border strobing, sea-blue ground and the loading are fixed; it reads as a real Spectrum done properly,
+sky and caravan still lovely. | Weakest (not polish): it doesn't look like Dallol: a bright yellow symmetric
+triangular hill with green zig-zag contour stripes, a striped pyramid or cake; no orange or brown band; the
+chimneys tiny stubs on the skyline; the geyser a faint green puff; nothing visibly happens in the first
+second. | Change: lay the field out flat and wide from a low angle; broad terrace steps with pools that fill
+and run; colours ageing outward white to brown, bright fresh and dim rusted; a tap's brine visibly spreading
+and changing colour; the held geyser a tall white-and-green plume with a hiss; one spring going on its own
+from the first second, building; chimneys large enough to read; compose for the tall glass (or a border
+that belongs to the scene). | Couldn't judge: sound; the guide walking; a tap opening a spring; FLASH. |
+Ship: no
+
+Maker's answer: taken; the field is rebuilt rather than retuned (the side section could not show pools from
+above).
+- The field is now a grid of cells (salt height, brine depth, their ages) seen from a low angle (`view.rs`),
+  drawn column by column near to far: a low wide dome on the plain, terraces stepping down with rimmed
+  pools, brine running from the springs from pool to pool, salt laid where it evaporates and where it runs
+  thin and hot over a lip.
+- Colours age outward: white and green pools at the top, yellow, then orange and red rims at the foot,
+  brown as it ages on; tops bright, the faces turned from the sky (risers, chimney flanks) not bright.
+- One spring has just opened at the start and runs strong for its first seconds, its egg-shaped chimney
+  rising; chimneys are seven cells across and up to nine units high.
+- The held geyser is a plume of 2×2 drops up into the sky, white rising (green over the pale plain),
+  green falling, with the existing noise burst.
+- The border is still and split by raster line: blue lines thinning into black above (the night going
+  on), red lines over black below (the old salt), stripes only while loading. The picture stays 256×192.
+- The guide walks the field in two dimensions where the finger drags (seen moving in the walk plan); a
+  tap opens a spring where it lands (seen in the open plan).

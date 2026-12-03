@@ -1,26 +1,17 @@
-//! The spring field, a section through Dallol's salt at the Spectrum's own pixels (one is about ten
-//! centimetres): air, salt, brine and gas, each pixel with the moment it was laid down or welled up
-//! (its age is its colour, `colour.rs`).
+//! The spring field: a grid of cells over Dallol's salt (one is about half a metre), each with the
+//! salt's height, the brine standing on it, when its salt was laid down and when its brine welled up
+//! (their ages are their colours, `colour.rs`).
 //!
-//! Brine at about 108 °C wells up a spring's pipe as far as its head lets it, spills, runs down and
-//! pools; where it meets the air it cools and evaporates and its salt falls out almost at once
-//! (Kotopoulou et al. 2018), fastest while it is hot, near the spring, and at a lip where it thins and
-//! falls: so the vents build cones and chimneys round themselves and the runs build rims that dam pools.
-//! Gas (mostly CO2) comes up with it and bursts at the top. A spring whose head can't lift its brine any
-//! higher, or that has run its time, goes dry, and another opens nearby ("in the range of days", here
-//! in a minute or so). Old salt crumbles where it stands in the air.
+//! Brine at about 108 °C wells up at the springs and runs downhill from cell to cell, filling each
+//! pool behind its rim and spilling over the lowest lip to the next; where it runs thin and fast over a
+//! lip, and where it evaporates, its salt falls out almost at once (Kotopoulou et al. 2018): so the
+//! springs build cones and chimneys round themselves and the runs build up the rims that dam the pools.
+//! Gas (mostly CO2) comes up with it and bursts at the springs. A spring whose head can't lift its brine
+//! over its own chimney, or that has run its time, goes dry, and another opens nearby ("in the range of
+//! days", here in a minute or so).
 
 use crate::vent::Vent;
-
-pub const W: usize = 256;
-pub const H: usize = 136;
-/// The section's top row on the Spectrum's screen.
-pub const TOP: usize = 56;
-
-pub const AIR: u8 = 0;
-pub const SALT: u8 = 1;
-pub const BRINE: u8 = 2;
-pub const GAS: u8 = 3;
+use crate::view::{self, GD, GW};
 
 /// The rules, as their switches name them.
 pub const RULES: [&str; 3] = [
@@ -34,16 +25,25 @@ pub const BUBBLES: usize = 2;
 
 /// The simulation's step (s): 30 a second.
 pub const STEP: f32 = 1.0 / 30.0;
-/// The most brine pixels the field holds before the springs ease off.
-const MOST_BRINE: usize = 7000;
 /// The most flying drops (a geyser's).
-const MOST_DROPS: usize = 400;
+const MOST_DROPS: usize = 420;
+/// How much of a height difference a cell passes to a lower neighbour each step.
+const FLOW: f32 = 0.22;
+/// Brine lost to the air each second, and the salt it leaves (a share of what evaporates).
+const EVAPORATE: f32 = 0.006;
+const SALT_OF_EVAPORATED: f32 = 0.5;
+/// Salt laid at a lip, a share of the brine running over it, while it is hot.
+const LIP: f32 = 0.03;
+/// Fresh salt this thick makes a cell's surface new (white again).
+const FRESH: f32 = 0.04;
+/// A pristine plain's salt: never touched by the springs (its `born`).
+pub const PLAIN: f32 = f32::NEG_INFINITY;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
-    /// A bubble burst at (x, y), `size` 0..1.
+    /// A bubble burst on the screen at (x, y), `size` 0..1.
     Pop { x: f32, y: f32, size: f32 },
-    /// A spring's cone rose a pixel.
+    /// A spring's chimney rose.
     Grow { x: f32 },
     /// A spring opened.
     Open { x: f32 },
@@ -51,118 +51,96 @@ pub enum Event {
     Dry { x: f32 },
     /// A held spring threw its brine up.
     Geyser { x: f32 },
-    /// A thin crust broke under a foot.
+    /// A foot broke the wet crust.
     Crunch { x: f32 },
 }
 
+/// A drop in flight: the cell it is over, its height, and its rise (height units a second).
 #[derive(Clone, Copy)]
 pub struct Drop {
-    pub x: f32,
-    pub y: f32,
+    pub gx: f32,
+    pub j: f32,
+    pub h: f32,
     pub vx: f32,
-    pub vy: f32,
+    pub vj: f32,
+    pub vh: f32,
     pub born: f32,
 }
 
 pub struct Field {
-    pub cells: Vec<u8>,
-    /// When each pixel was laid down or welled up (s of `t`).
+    /// The salt's height (units; the plain is 0, a unit about a third of a metre).
+    pub height: Vec<f32>,
+    /// The brine standing on it (units deep).
+    pub brine: Vec<f32>,
+    /// When the salt's surface was laid down (s of `t`; `PLAIN` for the untouched plain).
     pub born: Vec<f32>,
-    /// The tick each pixel last moved in (so nothing moves twice a step).
-    moved: Vec<u32>,
+    /// When its brine welled up, on average (s of `t`).
+    pub welled: Vec<f32>,
+    /// Salt laid since the surface was last made new.
+    laid: Vec<f32>,
+    /// Brine run out of each cell this step (for the lips).
+    out: Vec<f32>,
+    moved: Vec<f32>,
+    moved_age: Vec<f32>,
     pub vents: Vec<Vent>,
     pub drops: Vec<Drop>,
     pub events: Vec<Event>,
     pub on: [bool; 3],
     pub t: f32,
-    tick: u32,
+    pub tick: u32,
     pub rng: u32,
-    pub brine: usize,
     acc: f32,
-    /// Seconds until the field opens a spring of its own, when too few are running.
     pub next_open: f32,
-    /// A column the field opens no spring of its own near (where the guide stands).
-    pub keep_clear: f32,
+    /// The cell the guide stands on: no spring opens by itself within a few cells of it.
+    pub keep_clear: (f32, f32),
 }
 
 #[inline]
-pub fn at(x: usize, y: usize) -> usize {
-    y * W + x
+pub fn at(gx: usize, j: usize) -> usize {
+    j * GW + gx
 }
 
 impl Field {
     pub fn empty(seed: u32) -> Field {
+        let n = GW * GD;
         Field {
-            cells: vec![AIR; W * H],
-            born: vec![0.0; W * H],
-            moved: vec![0; W * H],
+            height: vec![0.0; n],
+            brine: vec![0.0; n],
+            born: vec![PLAIN; n],
+            welled: vec![0.0; n],
+            laid: vec![0.0; n],
+            out: vec![0.0; n],
+            moved: vec![0.0; n],
+            moved_age: vec![0.0; n],
             vents: Vec::with_capacity(8),
             drops: Vec::with_capacity(MOST_DROPS),
             events: Vec::with_capacity(64),
             on: [true; 3],
             t: 0.0,
-            tick: 1,
+            tick: 0,
             rng: seed | 1,
-            brine: 0,
             acc: 0.0,
-            next_open: 6.0,
-            keep_clear: -100.0,
+            next_open: 20.0,
+            keep_clear: (-99.0, -99.0),
         }
     }
 
     pub fn rand(&mut self) -> f32 {
-        // xorshift32
-        let mut x = self.rng;
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        self.rng = x;
-        (x >> 8) as f32 / 16_777_216.0
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        (self.rng >> 8) as f32 / (1u32 << 24) as f32
     }
 
-    #[inline]
-    pub fn get(&self, x: i32, y: i32) -> u8 {
-        if x < 0 || x >= W as i32 || y < 0 || y >= H as i32 {
-            // beyond the sides the brine runs off; below is rock
-            return if y >= H as i32 { SALT } else { AIR };
-        }
-        self.cells[at(x as usize, y as usize)]
+    /// The top of whatever stands at a cell: salt and the brine on it.
+    pub fn top(&self, gx: usize, j: usize) -> f32 {
+        let i = at(gx.min(GW - 1), j.min(GD - 1));
+        self.height[i] + self.brine[i]
     }
 
-    pub fn set(&mut self, x: usize, y: usize, c: u8, born: f32) {
-        let i = at(x, y);
-        let was = self.cells[i];
-        if was == BRINE {
-            self.brine -= 1;
-        }
-        if c == BRINE {
-            self.brine += 1;
-        }
-        self.cells[i] = c;
-        self.born[i] = born;
-    }
-
-    /// The first pixel down column `x` that isn't air or gas (the surface), or H.
-    pub fn surface(&self, x: usize) -> usize {
-        let x = x.min(W - 1);
-        (0..H)
-            .find(|&y| matches!(self.cells[at(x, y)], SALT | BRINE))
-            .unwrap_or(H)
-    }
-
-    /// The first salt down column `x`, under any brine.
-    pub fn ground(&self, x: usize) -> usize {
-        let x = x.min(W - 1);
-        (0..H).find(|&y| self.cells[at(x, y)] == SALT).unwrap_or(H)
-    }
-
-    pub fn alive(&self) -> usize {
-        self.vents.iter().filter(|v| v.alive).count()
-    }
-
-    /// Runs the field on by `dt` seconds, a fixed step at a time (at most four a call).
+    /// Runs the field on by `dt` seconds, in whole steps.
     pub fn advance(&mut self, dt: f32) {
-        self.acc = (self.acc + dt.clamp(0.0, 0.2)).min(4.0 * STEP);
+        self.acc = (self.acc + dt).min(0.2);
         while self.acc >= STEP {
             self.acc -= STEP;
             self.step();
@@ -170,44 +148,106 @@ impl Field {
     }
 
     pub fn step(&mut self) {
+        self.tick = self.tick.wrapping_add(1);
         self.t += STEP;
-        self.tick = self.tick.wrapping_add(1).max(1);
         crate::vent::run(self);
         self.fly();
         self.flow();
         self.lay();
-        self.crumble();
-        if self.tick.is_multiple_of(30) {
-            self.bury();
+    }
+
+    /// Brine runs to lower neighbours, each cell sharing what it has among them by how much lower
+    /// they stand; its age goes with it, mixed by amount.
+    fn flow(&mut self) {
+        self.moved.iter_mut().for_each(|m| *m = 0.0);
+        self.moved_age.iter_mut().for_each(|m| *m = 0.0);
+        self.out.iter_mut().for_each(|m| *m = 0.0);
+        for j in 0..GD {
+            for gx in 0..GW {
+                self.share(gx, j);
+            }
+        }
+        for i in 0..GW * GD {
+            let add = self.moved[i];
+            if add <= 0.0 {
+                continue;
+            }
+            let have = self.brine[i];
+            let age = self.moved_age[i] / add;
+            self.welled[i] = if have > 1e-4 {
+                (self.welled[i] * have + age * add) / (have + add)
+            } else {
+                age
+            };
+            self.brine[i] = have + add;
         }
     }
 
-    /// Salt buried two pixels from any air stops rusting: its oxygen comes only slowly, from the air
-    /// (each such pixel's clock is held back a second, once a second).
-    fn bury(&mut self) {
-        for y in 0..H {
-            for x in 0..W {
-                let i = at(x, y);
-                if self.cells[i] != SALT {
-                    continue;
-                }
-                let (xi, yi) = (x as i32, y as i32);
-                let open = [
-                    (0, -1),
-                    (0, -2),
-                    (-1, 0),
-                    (1, 0),
-                    (-2, 0),
-                    (2, 0),
-                    (0, 1),
-                    (-1, -1),
-                    (1, -1),
-                ]
-                .iter()
-                .any(|(dx, dy)| matches!(self.get(xi + dx, yi + dy), AIR | GAS));
-                if !open {
-                    self.born[i] += 1.0;
-                }
+    fn share(&mut self, gx: usize, j: usize) {
+        let i = at(gx, j);
+        let w = self.brine[i];
+        if w <= 1e-4 {
+            return;
+        }
+        let s = self.height[i] + w;
+        let mut drops = [(0usize, 0.0f32); 4];
+        let mut total = 0.0;
+        for (k, (dx, dj)) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)].iter().enumerate() {
+            let (nx, nj) = (gx as i32 + dx, j as i32 + dj);
+            if nx < 0 || nj < 0 || nx >= GW as i32 || nj >= GD as i32 {
+                // the field's edge: brine runs off it onto the plain and is lost
+                let d = (s - 0.0).max(0.0) * 0.5;
+                drops[k] = (usize::MAX, d);
+                total += d;
+                continue;
+            }
+            let n = at(nx as usize, nj as usize);
+            let d = (s - self.height[n] - self.brine[n]).max(0.0);
+            drops[k] = (n, d);
+            total += d;
+        }
+        if total <= 1e-5 {
+            return;
+        }
+        let give = (total * FLOW).min(w);
+        let age = self.welled[i];
+        for (n, d) in drops {
+            if d <= 0.0 {
+                continue;
+            }
+            let part = give * d / total;
+            if n != usize::MAX {
+                self.moved[n] += part;
+                self.moved_age[n] += part * age;
+            }
+        }
+        self.brine[i] -= give;
+        self.out[i] += give;
+    }
+
+    /// Evaporation everywhere, and salt laid where the brine evaporates and where it runs thin over
+    /// a lip, fastest while it is hot (near the spring).
+    fn lay(&mut self) {
+        let deposit = self.on[DEPOSIT];
+        let t = self.t;
+        for i in 0..GW * GD {
+            let w = self.brine[i];
+            if w <= 0.0 {
+                continue;
+            }
+            let gone = (EVAPORATE * STEP).min(w);
+            self.brine[i] = w - gone;
+            if !deposit {
+                continue;
+            }
+            let hot = (1.0 - (t - self.welled[i]) / 20.0).clamp(0.0, 1.0);
+            let thin = (1.0 - w / 0.25).clamp(0.0, 1.0);
+            let salt = gone * SALT_OF_EVAPORATED + LIP * self.out[i] * thin * (0.3 + hot);
+            self.height[i] += salt;
+            self.laid[i] += salt;
+            if self.laid[i] >= FRESH {
+                self.laid[i] = 0.0;
+                self.born[i] = t;
             }
         }
     }
@@ -217,21 +257,23 @@ impl Field {
         let mut i = 0;
         while i < self.drops.len() {
             let mut d = self.drops[i];
-            d.vy += 220.0 * STEP;
-            let (nx, ny) = (d.x + d.vx * STEP, d.y + d.vy * STEP);
-            let (cx, cy) = (nx.round() as i32, ny.round() as i32);
-            let gone = cx < 0 || cx >= W as i32 || cy >= H as i32;
-            let hit = !gone && cy >= 0 && self.get(cx, cy) != AIR;
-            if gone || hit {
-                let (lx, ly) = (d.x.round() as i32, d.y.round() as i32);
-                if !gone && lx >= 0 && lx < W as i32 && ly >= 0 && self.get(lx, ly) == AIR {
-                    self.set(lx as usize, ly as usize, BRINE, d.born);
-                }
+            d.vh -= 34.0 * STEP;
+            d.gx += d.vx * STEP;
+            d.j += d.vj * STEP;
+            d.h += d.vh * STEP;
+            let Some((gx, j)) = view::on_grid(d.gx, d.j) else {
+                self.drops.swap_remove(i);
+                continue;
+            };
+            let k = at(gx, j);
+            if d.vh < 0.0 && d.h <= self.height[k] + self.brine[k] {
+                let add = 0.02;
+                let have = self.brine[k];
+                self.welled[k] = (self.welled[k] * have + d.born * add) / (have + add);
+                self.brine[k] = have + add;
                 self.drops.swap_remove(i);
                 continue;
             }
-            d.x = nx;
-            d.y = ny;
             self.drops[i] = d;
             i += 1;
         }
@@ -243,174 +285,22 @@ impl Field {
         }
     }
 
-    fn swap(&mut self, a: usize, b: usize) {
-        self.cells.swap(a, b);
-        self.born.swap(a, b);
-        self.moved[a] = self.tick;
-        self.moved[b] = self.tick;
+    /// Brine poured onto a cell, new.
+    pub fn pour(&mut self, gx: usize, j: usize, amount: f32) {
+        let i = at(gx, j);
+        let have = self.brine[i];
+        self.welled[i] = if have > 1e-4 {
+            (self.welled[i] * have + self.t * amount) / (have + amount)
+        } else {
+            self.t
+        };
+        self.brine[i] = have + amount;
     }
 
-    /// Brine falls and spreads, gas rises through it; what runs off the sides is gone.
-    fn flow(&mut self) {
-        let flip = self.tick & 1 == 0;
-        for y in (0..H).rev() {
-            for k in 0..W {
-                let x = if flip { k } else { W - 1 - k };
-                let i = at(x, y);
-                if self.moved[i] == self.tick {
-                    continue;
-                }
-                match self.cells[i] {
-                    BRINE => self.run(x, y),
-                    GAS => self.rise(x, y),
-                    _ => {}
-                }
-            }
-        }
-    }
-
-    fn run(&mut self, x: usize, y: usize) {
-        let i = at(x, y);
-        let (xi, yi) = (x as i32, y as i32);
-        if y + 1 < H && self.cells[at(x, y + 1)] == AIR {
-            self.swap(i, at(x, y + 1));
-            return;
-        }
-        let dir: i32 = if self.rand() < 0.5 { -1 } else { 1 };
-        for d in [dir, -dir] {
-            let nx = xi + d;
-            if nx < 0 || nx >= W as i32 {
-                // off the edge of the section: it runs away down the dome
-                if self.rand() < 0.5 {
-                    self.set(x, y, AIR, 0.0);
-                    return;
-                }
-                continue;
-            }
-            if self.get(nx, yi) == AIR && self.get(nx, yi + 1) == AIR {
-                self.swap(i, at(nx as usize, y + 1));
-                return;
-            }
-        }
-        // sideways along a level, up to three pixels a step
-        let mut to = xi;
-        for s in 1..=3 {
-            let nx = xi + dir * s;
-            if nx < 0 || nx >= W as i32 {
-                if self.rand() < 0.3 {
-                    self.set(x, y, AIR, 0.0);
-                    return;
-                }
-                break;
-            }
-            if self.get(nx, yi) != AIR {
-                break;
-            }
-            to = nx;
-            if self.get(nx, yi + 1) == AIR {
-                break;
-            }
-        }
-        if to != xi {
-            self.swap(i, at(to as usize, y));
-        }
-    }
-
-    fn rise(&mut self, x: usize, y: usize) {
-        let i = at(x, y);
-        let above = self.get(x as i32, y as i32 - 1);
-        if above == BRINE {
-            let j = at(x, y - 1);
-            self.swap(i, j);
-            return;
-        }
-        if above == AIR || y == 0 {
-            // it reaches the air and bursts
-            let depth = self.t - self.born[i];
-            self.cells[i] = AIR;
-            let size = (0.25 + depth * 0.4).min(1.0);
-            self.events.push(Event::Pop {
-                x: x as f32,
-                y: y as f32,
-                size,
-            });
-            return;
-        }
-        // under salt: it works sideways through the brine, or dissolves into it
-        let dir: i32 = if self.rand() < 0.5 { -1 } else { 1 };
-        let nx = x as i32 + dir;
-        if self.get(nx, y as i32) == BRINE {
-            self.swap(i, at(nx as usize, y));
-        } else if self.rand() < 0.05 {
-            self.cells[i] = BRINE;
-            self.brine += 1;
-        }
-    }
-
-    /// Where brine meets the air, its salt falls out (fastest hot, near the spring, and at a lip) or it
-    /// evaporates.
-    fn lay(&mut self) {
-        let deposit = self.on[DEPOSIT];
-        let t = self.t;
-        for y in 0..H {
-            for x in 0..W {
-                let i = at(x, y);
-                if self.cells[i] != BRINE {
-                    continue;
-                }
-                let (xi, yi) = (x as i32, y as i32);
-                let air = [(0, -1), (-1, 0), (1, 0), (0, 1)]
-                    .iter()
-                    .filter(|(dx, dy)| self.get(xi + dx, yi + dy) == AIR)
-                    .count() as f32;
-                if air == 0.0 {
-                    continue;
-                }
-                let hot = (-(t - self.born[i]) / 5.0).exp();
-                let lip = self.get(xi, yi + 1) != AIR
-                    && ((self.get(xi - 1, yi) == AIR && self.get(xi - 1, yi + 1) == AIR)
-                        || (self.get(xi + 1, yi) == AIR && self.get(xi + 1, yi + 1) == AIR));
-                // falling brine hardly has time to drop its salt; resting brine and lips do
-                let resting = self.get(xi, yi + 1) != AIR;
-                let mut p = 0.0;
-                if deposit && (resting || lip) && !crate::vent::in_pipe(&self.vents, x, y) {
-                    p = 0.004 * air * (0.25 + 1.5 * hot) * if lip { 6.0 } else { 1.0 };
-                }
-                let r = self.rand();
-                if r < p {
-                    self.set(x, y, SALT, t);
-                } else if r < p + 0.0025 * air + if deposit { 0.0 } else { 0.004 } {
-                    self.set(x, y, AIR, 0.0);
-                }
-            }
-        }
-    }
-
-    /// Old salt standing in the air crumbles; salt with nothing under it falls.
-    fn crumble(&mut self) {
-        let t = self.t;
-        for _ in 0..400 {
-            let x = (self.rand() * W as f32) as usize % W;
-            let y = (self.rand() * H as f32) as usize % H;
-            let i = at(x, y);
-            if self.cells[i] != SALT {
-                continue;
-            }
-            let (xi, yi) = (x as i32, y as i32);
-            let below = self.get(xi, yi + 1);
-            if below == AIR && self.get(xi - 1, yi + 1) == AIR && self.get(xi + 1, yi + 1) == AIR {
-                self.swap(i, at(x, y + 1));
-                continue;
-            }
-            let age = t - self.born[i];
-            if age > 120.0 && self.get(xi, yi - 1) == AIR && self.rand() < 0.08 {
-                self.set(x, y, AIR, 0.0);
-            }
-        }
-    }
-
-    /// Whether the field holds as much brine as it may.
-    pub fn full(&self) -> bool {
-        self.brine >= MOST_BRINE
+    /// Salt laid on a cell, new.
+    pub fn build(&mut self, gx: usize, j: usize, amount: f32) {
+        let i = at(gx, j);
+        self.height[i] += amount;
+        self.born[i] = self.t;
     }
 }

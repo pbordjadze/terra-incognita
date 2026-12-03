@@ -1,3 +1,3 @@
-{ "_": "A drag walks the guide along the rims: his steps click on the beeper; a crust too thin over brine breaks under him.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 30, "strict_taps": true,
+{ "_": "A drag walks the guide across the terraces: his steps click on the beeper; the wet crust breaks under him.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 30, "strict_taps": true,
   "events": [ { "t": 1.0, "drag": ["rim left", "rim right"], "for": 4.0 } ],
   "shots": [0.9, 3.0, 5.0, 8.0, 12.0], "audio": true }

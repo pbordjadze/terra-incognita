@@ -21,8 +21,8 @@ def main(shot: str) -> None:
     fit = min(w / 256, h / 192)
     scale = float(int(fit)) if fit >= 1 and int(fit) >= fit * 0.9 else fit
     ox, oy = round((w - 256 * scale) / 2), round((h - 192 * scale) / 2)
-    # a square of the Spectrum's pixels: x 80..176, y 48..144 (the chimneys, the terraces, the plain)
-    x0, y0, side = 80, 48, 96
+    # a square of the Spectrum's pixels: x 80..176, y 60..156 (the dome's pools and chimneys, its terraces)
+    x0, y0, side = 80, 60, 96
     xs = [int(ox + (x0 + x + 0.5) * scale) for x in range(side)]
     ys = [int(oy + (y0 + y + 0.5) * scale) for y in range(side)]
     rows = [im.crop((0, gy, w, gy + 1)) for gy in ys]

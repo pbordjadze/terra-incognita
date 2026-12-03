@@ -1,169 +1,139 @@
-//! The field as the toy opens on it: a dome of salt stepped in terraces with red rims, pools held
-//! behind the rims, three springs running with their cones, and the pillars of springs long dry; under
-//! the skin the terraces of springs long buried, layer on layer, each the colour it had when covered.
+//! The field as the toy opens on it: a low wide dome of salt on the plain, stepped down in terraces
+//! whose rims hold pools of brine, the youngest salt white at the top and older, rustier, outward to the
+//! brown at its foot; three springs running, one just opened, and the chimneys of springs long dry.
 
-use crate::brine::{at, Field, BRINE, H, SALT, W};
+use crate::brine::{at, Field};
 use crate::vent::Vent;
+use crate::view::{GD, GW};
 
-/// The terraces' step (pixels) and their rims' height.
-const STEP: usize = 11;
-const RIM: usize = 5;
+/// The dome's top (height units), its middle and its reach (cells).
+const CREST: f32 = 6.5;
+const MIDDLE: (f32, f32) = (64.0, 30.0);
+const REACH: (f32, f32) = (78.0, 33.0);
+/// A terrace's step, and how far a rim stands above its pool's floor; the pools stand a little lower.
+const STEP: f32 = 0.8;
+const RIM: f32 = 0.4;
+const POOL: f32 = 0.34;
 
-/// The buried terraces as they come, top down: each one's age (s, so its colour) and thickness (px).
-const STRATA: [(f32, f32); 8] = [
-    (70.0, 9.0),
-    (44.0, 4.0),
-    (80.0, 12.0),
-    (60.0, 6.0),
-    (80.0, 9.0),
-    (30.0, 3.0),
-    (75.0, 11.0),
-    (50.0, 5.0),
-];
-
-/// The layer `depth` pixels down falls in: its age, and how far into it (px).
-fn strata(depth: f32) -> (f32, f32) {
-    let whole: f32 = STRATA.iter().map(|l| l.1).sum();
-    let mut d = depth % whole;
-    for &(age, thick) in &STRATA {
-        if d < thick {
-            return (age, d);
-        }
-        d -= thick;
-    }
-    (STRATA[0].0, 0.0)
+/// How far out a cell is (0 at the middle, 1 at the foot).
+fn out(gx: usize, j: usize) -> f32 {
+    let u = (gx as f32 + 0.5 - MIDDLE.0) / REACH.0;
+    let v = (j as f32 + 0.5 - MIDDLE.1) / REACH.1;
+    (u * u + v * v).sqrt()
 }
 
-fn raw(x: usize) -> f32 {
-    let u = (x as f32 - 128.0) / 128.0;
-    14.0 + 70.0 * u.abs().powf(1.3)
+/// The dome before its terraces: rounded, with a wobble so the rims scallop.
+fn swell(gx: usize, j: usize) -> f32 {
+    let r = out(gx, j);
+    let (x, y) = (gx as f32, j as f32);
+    let wobble = 0.9 * (x * 0.21 + y * 0.13).sin() * (y * 0.29 - x * 0.07).cos();
+    (CREST * (1.0 - r * r) + wobble * (1.0 - r).max(0.0)).max(0.0)
 }
 
-fn terrace(x: usize) -> usize {
-    (raw(x) / STEP as f32).ceil() as usize
+fn level(gx: usize, j: usize) -> f32 {
+    (swell(gx, j) / STEP).floor() * STEP
 }
 
-/// Whether column `x` is a rim: within RIM pixels inside the step's outer edge.
-fn rim(x: usize) -> bool {
-    let out: i32 = if x < 128 { -1 } else { 1 };
-    let k = terrace(x);
-    (1..=RIM as i32 + 1).any(|d| {
-        let nx = x as i32 + out * d;
-        nx >= 0 && nx < W as i32 && terrace(nx as usize) > k
-    })
-}
-
-/// The ground's top at `x`, before any spring has built on it.
-pub fn surface(x: usize) -> usize {
-    let s = terrace(x) * STEP;
-    if rim(x) { s - RIM } else { s }.min(H - 1)
-}
-
-fn noise(f: &mut Field) -> f32 {
-    f.rand() - 0.5
+/// Whether a cell is a rim: a lower step beside it.
+fn rim(gx: usize, j: usize) -> bool {
+    let here = level(gx, j);
+    [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)]
+        .iter()
+        .any(|(dx, dj)| {
+            let (nx, nj) = (gx as i32 + dx, j as i32 + dj);
+            nx >= 0
+                && nj >= 0
+                && (nx as usize) < GW
+                && (nj as usize) < GD
+                && level(nx as usize, nj as usize) < here
+        })
 }
 
 /// A new field from `seed`, already running.
 pub fn field(seed: u32) -> Field {
     let mut f = Field::empty(seed);
-    for x in 0..W {
-        let s = surface(x);
-        let young = 1.0 - ((x as f32 - 128.0).abs() / 128.0).powi(2);
-        let fx = x as f32;
-        let wave =
-            3.0 * (fx * 0.05).sin() + 2.0 * (fx * 0.013 + 1.0).sin() + 1.5 * (fx * 0.21).sin();
-        // the buried surfaces lie as the dome did, layer on layer
-        let lie = raw(x);
-        for y in s..H {
-            let d = (y - s) as f32;
-            let under = y as f32 - lie + wave;
-            // the skin: young near the middle, older outward; under it the terraces of springs long
-            // buried, each layer the colour it had when the next covered it, its top rusted while it
-            // lay open
-            let age = if d < 3.0 && rim(x) {
-                // a rim, iron-red where the brine spills over it
-                115.0 + 20.0 * (1.0 - young)
-            } else if d < 3.0 {
-                4.0 + 90.0 * (1.0 - young)
-            } else {
-                let (layer, into) = strata(under.max(0.0));
-                if into < 1.0 {
-                    110.0
-                } else {
-                    layer
-                }
-            };
-            let born = -(age + 4.0 * noise(&mut f));
-            f.set(x, y, SALT, born);
+    for j in 0..GD {
+        for gx in 0..GW {
+            lay(&mut f, gx, j);
         }
     }
-    pools(&mut f);
-    for (x, h) in [(30usize, 14usize), (62, 9), (224, 17), (236, 8)] {
-        pillar(&mut f, x, h, -190.0);
+    for (gx, j, h) in [(24usize, 34usize, 4.0f32), (104, 26, 5.0), (90, 50, 3.0)] {
+        cone(&mut f, gx, j, h, -230.0);
     }
-    for (x, h, life) in [(100usize, 12usize, 70.0f32), (146, 7, 95.0), (178, 4, 40.0)] {
+    let springs = [
+        (52usize, 38usize, 0.0f32, 2.5f32),
+        (78, 32, 30.0, 0.0),
+        (62, 22, 45.0, 3.0),
+    ];
+    for (k, (gx, j, age, built)) in springs.into_iter().enumerate() {
         // the first field is the one drawn; one loaded again has its springs elsewhere
-        let x = if seed == crate::SEED {
-            x
+        let (gx, j) = if seed == crate::SEED {
+            (gx, j)
         } else {
-            (x as f32 + 36.0 * (f.rand() - 0.5)) as usize
+            (
+                (gx as f32 + 24.0 * (f.rand() - 0.5)) as usize,
+                (j as f32 + 12.0 * (f.rand() - 0.5)) as usize,
+            )
         };
-        cone(&mut f, x, h);
-        let base = surface(x);
-        let mut v = Vent::new(x, base, life);
-        v.age = life * 0.3;
-        v.top = base - h;
+        let base = f.height[at(gx, j)];
+        if built > 0.0 {
+            cone(&mut f, gx, j, built, -8.0);
+        }
+        let mut v = Vent::new(gx, j, base, 60.0 + 25.0 * k as f32);
+        v.age = age;
+        // the first is just opening: it runs strong for a while
+        v.surge = if k == 0 { 8.0 } else { 0.0 };
         f.vents.push(v);
     }
     f.next_open = 8.0;
-    for _ in 0..45 {
+    for _ in 0..30 {
         f.step();
     }
     f.events.clear();
     f
 }
 
-/// Brine standing behind every rim, older the further down the dome.
-fn pools(f: &mut Field) {
-    for x in 0..W {
-        if rim(x) {
-            continue;
-        }
-        let s = surface(x);
-        let k = terrace(x) as f32;
-        for y in s.saturating_sub(RIM)..s {
-            let born = -(6.0 + 10.0 * (k - 2.0).max(0.0) + 6.0 * noise(f));
-            f.set(x, y, BRINE, born);
+/// One cell: its salt, its age by how far out it lies, and its pool.
+fn lay(f: &mut Field, gx: usize, j: usize) {
+    let r = out(gx, j);
+    if r >= 1.0 {
+        return;
+    }
+    let i = at(gx, j);
+    let floor = level(gx, j);
+    let edge = rim(gx, j);
+    // the salt ages outward: white at the top, green, yellow, orange, red, brown at the foot
+    let age = 4.0 + 118.0 * r.powf(3.0) + if edge { 30.0 } else { 0.0 } + 6.0 * (f.rand() - 0.5);
+    f.born[i] = -age;
+    if edge {
+        f.height[i] = floor + RIM;
+    } else {
+        f.height[i] = floor;
+        if floor > 0.0 {
+            f.brine[i] = POOL;
+            f.welled[i] = -(3.0 + 160.0 * r.powf(1.5));
         }
     }
 }
 
-/// A dry spring's pillar: `h` pixels of old salt standing on the ground.
-fn pillar(f: &mut Field, x: usize, h: usize, born: f32) {
-    let s = surface(x);
-    for dx in 0..4usize {
-        let cx = (x + dx).min(W - 1);
-        let top = s.saturating_sub(h - (dx % 3));
-        for y in top..s {
-            let b = born - 30.0 * noise(f).abs();
-            f.set(cx, y, SALT, b);
-        }
-    }
-}
-
-/// A running spring's cone: walls of young salt either side of an open pipe.
-fn cone(f: &mut Field, x: usize, h: usize) {
-    let s = surface(x);
-    for dx in [-3i32, -2, -1, 1, 2, 3] {
-        let cx = (x as i32 + dx) as usize;
-        let tall = h.saturating_sub((dx.unsigned_abs() as usize - 1) * h / 3);
-        for k in 0..tall {
-            let y = s - 1 - k;
-            // the top is the youngest
-            let born = -((k as f32 / tall.max(1) as f32) * -6.0 + 14.0 + 4.0 * noise(f));
-            if f.cells[at(cx, y)] != SALT {
-                f.set(cx, y, SALT, born);
+/// A chimney `h` high at a cell, its salt born at `born`.
+fn cone(f: &mut Field, gx: usize, j: usize, h: f32, born: f32) {
+    for dj in -3i32..=3 {
+        for dx in -3i32..=3 {
+            let (nx, nj) = (gx as i32 + dx, j as i32 + dj);
+            if nx < 0 || nj < 0 || nx as usize >= GW || nj as usize >= GD {
+                continue;
             }
+            let k = (1.0 - (dx as f32).hypot(dj as f32) / 3.6)
+                .max(0.0)
+                .powf(0.7);
+            if k <= 0.0 {
+                continue;
+            }
+            let i = at(nx as usize, nj as usize);
+            f.height[i] += h * k;
+            f.brine[i] = 0.0;
+            f.born[i] = born - 10.0 * (1.0 - k);
         }
     }
 }

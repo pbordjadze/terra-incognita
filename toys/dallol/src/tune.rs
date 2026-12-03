@@ -3,7 +3,7 @@
 //!
 //! - a bubble bursting: one short BEEP, lower for a bigger bubble;
 //! - a spring opening: a FOR loop falling from high to low;
-//! - a cone rising a pixel: a tick, high;
+//! - a chimney rising: a tick, high;
 //! - a spring heated by a finger: a FOR loop climbing as it heats, then the noise of the boil;
 //! - a geyser: noise, then a fall; a spring going dry: two low notes;
 //! - the guide's steps and the camels' feet: clicks; a crust breaking: a burst of noise.

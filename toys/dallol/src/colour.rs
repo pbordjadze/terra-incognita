@@ -6,8 +6,6 @@
 //! springs dark brown (Kotopoulou et al. 2018). The brine goes from light green at the spring toward
 //! brown downstream. The ages are a few seconds and minutes here; at Dallol they are hours and days.
 
-use crate::brine::{AIR, BRINE, GAS, SALT};
-
 pub const BLACK: u8 = 0;
 pub const BLUE: u8 = 1;
 pub const RED: u8 = 2;
@@ -47,11 +45,11 @@ const SALT_AGES: [Stage; 9] = [
 
 /// Brine: light green at the spring, green, yellow, orange, brown.
 const BRINE_AGES: [Stage; 6] = [
-    st(9.6, GREEN | B, CYAN | B, 1),
-    st(28.8, GREEN | B, GREEN | B, 0),
-    st(51.2, GREEN | B, YELLOW | B, 2),
-    st(80.0, YELLOW | B, YELLOW | B, 0),
-    st(120.0, YELLOW | B, RED | B, 2),
+    st(20.0, GREEN | B, CYAN | B, 1),
+    st(60.0, GREEN | B, GREEN | B, 0),
+    st(100.0, GREEN | B, YELLOW | B, 2),
+    st(160.0, YELLOW | B, GREEN | B, 1),
+    st(240.0, YELLOW | B, RED | B, 2),
     st(f32::MAX, RED, BLACK, 2),
 ];
 
@@ -67,6 +65,13 @@ const BRINE_FERROUS: [Stage; 2] = [
 
 /// The salt plain round the dome: pale, the white of salt a long while in the air.
 pub const PLAIN: u8 = WHITE;
+
+/// What a pixel shows: the salt, or brine standing on it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Salt,
+    Brine,
+}
 
 /// A dither's pattern: of four pixels in a 2×2, `mix` of them take the second colour (0 none, 1 one,
 /// 2 a checkerboard, 3 three, 4 all).
@@ -91,15 +96,18 @@ fn staged(stages: &[Stage], age: f32, x: usize, y: usize) -> u8 {
 }
 
 /// The colour a pixel of `kind` and `age` asks for at (x, y).
-pub fn wanted(kind: u8, age: f32, x: usize, y: usize, rust: bool) -> u8 {
+pub fn wanted(kind: Kind, age: f32, x: usize, y: usize, rust: bool) -> u8 {
     match kind {
-        SALT if rust => staged(&SALT_AGES, age, x, y),
-        SALT => staged(&SALT_FERROUS, age, x, y),
-        BRINE if rust => staged(&BRINE_AGES, age, x, y),
-        BRINE => staged(&BRINE_FERROUS, age, x, y),
-        AIR | GAS => PLAIN,
-        _ => PLAIN,
+        Kind::Salt if rust => staged(&SALT_AGES, age, x, y),
+        Kind::Salt => staged(&SALT_FERROUS, age, x, y),
+        Kind::Brine if rust => staged(&BRINE_AGES, age, x, y),
+        Kind::Brine => staged(&BRINE_FERROUS, age, x, y),
     }
+}
+
+/// The same colour on a face turned from the sky (a terrace's riser, a chimney's flank): not bright.
+pub fn dim(code: u8) -> u8 {
+    code & 7
 }
 
 /// The colours as a modern screen shows them: 0xD7 for a lit gun, 0xFF bright (an emulator's choice;

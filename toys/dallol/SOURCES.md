@@ -39,14 +39,15 @@ quotations are the page's words. What is invented is said so at the end of each 
 
 **Invented:** the times. Colours here turn in seconds to minutes and a chimney rises in seconds; at Dallol it
 is hours and days. The stages of colour (white, pale green, green, yellow-green, yellow, orange, red, brown,
-dark brown) follow the paper's order, their lengths chosen. A spring's head of about three metres (pillars
-are measured to 4 m), its life of a minute or two, its flow, the rule that salt falls out fastest from hot
-brine, at a lip, and where the spring's brine meets the air at the top of its pipe (which raises the
-chimney); salt buried two pixels from the air stops rusting (the paper's slow oxygen diffusion, made a
-rule); old salt crumbling. A finger's heat, the boil and the geyser (small geysers there are; that a held
-spring throws its brine up is the toy's). The guide and the crust breaking under him (the crust is real
-enough to be the site's best-known danger; the toy's rule is invented). The caravan's route past the dome,
-the dawn, the dome's shape and its strata.
+dark brown) follow the paper's order, their lengths chosen. The field as a grid of cells about half a metre
+across, each with its salt's height and the brine on it, the brine running to lower neighbours and pooling
+behind rims (a plain shallow-water rule, not the site's hydraulics). A spring's head of about three metres
+(pillars are measured to 4 m), its life of a minute or two, its flow, the rule that salt falls out where
+brine evaporates and fastest where it runs thin and hot over a lip, and the chimney's egg shape round the
+mouth. A finger's heat, the boil and the geyser (small geysers there are; that a held spring throws its
+brine up in a plume is the toy's). The guide and the wet crust breaking under him (the crust is real enough
+to be the site's best-known danger; the toy's rule is invented). The caravan's route past the dome, the
+dawn, the dome's shape, its terraces, and its colours ageing outward from the top.
 
 ## The style: the ZX Spectrum, Sinclair Research, 1982
 
@@ -75,10 +76,12 @@ the dawn, the dome's shape and its strata.
 **Invented:** the border's colour per raster line as a phone's tall glass shows it (a television showed
 about 48 lines above the picture; the phone shows several hundred, and the frame's 312 lines run on into the
 next); the picture as wide as the glass, at a whole number of glass pixels to a Spectrum pixel only when that
-loses little; the loading's length (under three seconds, not twenty) and its messages ("Program: dallol",
-"Bytes: dallol"), drawn in letters of the toy's own, not the ROM's font; the art: a dome whose buried
-terraces show in the section in layers of the colours they had (mostly yellow, green, each layer's top
-rusted), red-rimmed pools on its steps, and the pale salt plain round it.
+loses little; the border still between loads and split line by line (blue lines thinning into black above
+the picture, red lines over black below it), as games split the border with timed OUTs; the loading's length
+(under three seconds, not twenty) and its messages ("Program: dallol", "Bytes: dallol"), drawn in letters of
+the toy's own, not the ROM's font; the art: the field seen from a low angle, drawn column by column near to
+far as "voxel" landscapes later were (a 1990s way, on faster machines: this program would be slow on a real
+Spectrum), tops bright and faces turned from the sky not bright; the pale salt plain round it.
 
 ## The sound: the beeper
 
@@ -99,7 +102,7 @@ rusted), red-rimmed pools on its steps, and the pale salt plain round it.
   C, a FOR loop of short BEEPs, or the bit flipped at random. The simulation schedules the notes one after
   another, one at a time, quiet ones dropped when the beeper is behind, a finger's cutting what waits; the
   audio thread plays the same notes in the same order. A bubble bursting is one short BEEP, lower when bigger;
-  a spring opening a falling loop; a cone rising a pixel a high tick; a held spring a loop climbing as it
+  a spring opening a falling loop; a chimney rising a high tick; a held spring a loop climbing as it
   heats, then noise at the boil; a geyser noise and a fall; a spring going dry two low notes; feet clicks; a
   crust breaking a burst of noise. A shake plays the tape: the pilot at 807 Hz, the sync, then the data.
 
