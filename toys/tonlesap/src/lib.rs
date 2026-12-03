@@ -233,7 +233,10 @@ impl Toy for TonleSap {
         self.t = t;
         let dragging = self.finger.as_ref().is_some_and(|f| f.dragged);
         if !dragging {
-            self.day += PACE * dt as f64;
+            // while the shutter is held open the year all but waits for the plate, so the long exposure
+            // smears what the current carries, not the season's rise
+            let waiting = 0.06 + 0.94 * (-self.held / LENGTHEN).exp();
+            self.day += PACE * (waiting * dt) as f64;
         }
         if !self.day.is_finite() {
             self.day = OPEN_DAY;
@@ -263,7 +266,8 @@ impl Toy for TonleSap {
         let rate = if target > self.tau { 0.25 } else { 0.5 };
         ease(&mut self.tau, target, dt, rate);
         let aspect = self.aspect();
-        self.drift.step(dt, self.current, self.day, aspect);
+        self.drift
+            .step(dt, self.current, self.day, aspect, self.level);
         if self.drift.dropped.take().is_some() {
             self.sound.splash();
         }
@@ -362,7 +366,7 @@ impl Toy for TonleSap {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Each monsoon the Mekong rises above Cambodia's Great Lake. Which way does the river between them run?",
-            "Backward, up into the lake, which grows about fivefold. In October it turns and drains it.",
+            "Backward, away from the palace spire downstream, up into the lake, which grows about fivefold. In October it turns.",
             "Drag through the months. Tap the water to drop plants. Hold for a longer exposure.",
         ]))
     }

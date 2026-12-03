@@ -1,8 +1,7 @@
 # Tonlé Sap: critics
 
-No fresh critic could be spawned in the session that built this toy (it had no way to start another
-agent), so these are the maker's own notes from the plans' frames and the start film, not a critic's
-verdict. A fresh critic, judging from screenshots or a clip only, is still owed before it ships.
+The first notes are the maker's own (the building session could not start a critic). From round 1 on, a
+fresh critic judged the stills and the start film only, not the code.
 
 ## Maker's notes (December 3, 2026)
 
@@ -23,3 +22,45 @@ Left open:
 - The grains are enlarged on purpose (real ones were a hundredth of a millimetre); a critic may want them
   finer, or coarser.
 - No fresh reader checked the text either.
+
+## Round 1 (December 3, 2026): fresh critic, from the stills and the start film
+
+Verdict, in short:
+- The first seconds work: a torn-edged plate, stilt houses, palms, sampans, green rafts smeared as they pass.
+- By 2–5 s the rafts leave and the water empties to flat khaki; by about 5 s it is a still picture of mud.
+- The whole frame, sky too, is under even fine RGB noise, and beneath it blocky low-poly forms (box
+  houses, spiky-ball palms on square trunks, square posts): a cheap 3D scene under a noise filter, not an
+  Autochrome.
+- Weakest, the plate's look: real Autochromes show clumped red-orange, green and violet grains and a warm,
+  glowing palette with soft but solid forms; here the grain is uniform static and the palette murky. The
+  monsoon and hold stills are mostly brown blur. The no-monsoon still is the best.
+- Change: make it look like a real Autochrome; forms legible, not low-poly; the long exposure blurring only
+  what moves; the flood season a rich picture; something always flowing in view.
+- Nothing says which way is upstream, so the reversal can't be read.
+- Couldn't judge the sound (its mean was about -22 dB: check loudness near -16 LUFS) or the gestures.
+- Frame cost of 147 ms median on lavapipe is high: compare with an existing toy the same way, and keep the
+  grain pass cheap.
+
+What changed:
+- Grains: each dye has its own slow field of where it gathered, so one colour clumps a few grains across;
+  70% of a grain's light spreads to its neighbours, so the clumps, not single grains, are what reads.
+  Viewing dyes more saturated, the scene's colours lifted 1.85 times, the sky bluer and its monsoon
+  clouds lit white on top.
+- Forms: coconut palms with curved, tapering, ringed trunks and arching fronds; tree crowns lit on top and
+  dark beneath, with a rounded canopy edge; round, shaded stilts darker where the floods soaked them.
+- Water: far more mirror than silt (the sky, the bank and the houses reflected), single plants of water
+  hyacinth scattered everywhere and riding the current, and rafts that never wait out of sight: they come
+  back just past the edge, each keeping to its own band of distance so the near water stays full, and only
+  where the plate shows water (the water falling had left them below the plate's foot: that was the empty
+  river).
+- Long exposure: while the shutter is held the year all but waits, so the plate smears what the current
+  carries, not the season's rise; the stilts and the sitting man stay sharp.
+- Which way: a gap in the trees downstream shows the palace's spire on the horizon toward Phnom Penh, the
+  mooring poles cut wakes that trail downstream, and the rules' answer names the spire.
+- Sound: loudness raised about 1.7 dB; the start plan is now -16.1 LUFS integrated.
+- Frame cost: the emulsion is worked once a light pixel for the three dyes (`develop.wgsl`) and the
+  screen-sized pass only looks it up. Benched against two existing toys on the same box (`src/bin/bench.rs`):
+  Tonlé Sap 96 and 111 ms median, Uyuni 133 and 138, Mosquito Bay 140 and 145.
+
+Left open for round 2: the slicks still read as fine horizontal dashes in the far water; the palms' fronds
+are a little combed; the wakes are faint at a slow current.

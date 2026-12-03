@@ -74,7 +74,7 @@ impl Disc {
         }
         let click = self.crackle.tick(self.pop, 2_400.0, 0.6, sr).band;
         self.pop = rest(self.pop * 0.6);
-        soft(1.9 * (played + hiss + click)) * 0.9
+        soft(1.9 * (played + hiss + click)) * 1.1
     }
 }
 

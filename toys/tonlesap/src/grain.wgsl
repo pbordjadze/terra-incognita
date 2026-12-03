@@ -45,10 +45,17 @@ fn n2(p: vec2<f32>) -> f32 {
   }
   // lampblack in the narrow gaps between pressed grains
   let gap = select(1.0, 0.0, d2 - d1 < 0.09);
-  // the dyes in three equal parts, but a slow swell in the mix lets one colour gather in places
-  let clump = n2(id * 0.21) * 0.9 + n2(id * 0.6 + 9.0) * 0.45;
-  let r = fract(h2(id + 3.3) + clump);
-  let dye = floor(r * 3.0);
+  // the dyes in three equal parts, but mixing and dusting are never perfect: grains of one colour gather in
+  // clumps a few grains across, and the clumps are what the eye sees (each dye has its own slow field of
+  // where it gathered; a grain takes the dye whose field is strongest there, give or take its own chance)
+  let q = id * 0.2;
+  let fo = n2(q) + 0.5 * n2(q * 2.1 + 5.0);
+  let fg = n2(q + 17.0) + 0.5 * n2(q * 2.1 + 23.0);
+  let fv = n2(q + 41.0) + 0.5 * n2(q * 2.1 + 59.0);
+  let jo = fo + 0.55 * h2(id + 3.3);
+  let jg = fg + 0.55 * h2(id + 4.4);
+  let jv = fv + 0.55 * h2(id + 5.5);
+  let dye = select(select(2.0, 1.0, jg >= jv), 0.0, jo >= jg && jo >= jv);
   let deep = h2(id + 71.0);
   let off = (best - p) * c / (4.0 * c) + 0.5;
   return vec4<f32>(off, (dye + 0.1 + 0.8 * deep) / 3.0, gap);

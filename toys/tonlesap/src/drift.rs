@@ -34,6 +34,10 @@ const RACE_Z: f32 = 40.0;
 /// The nearest and farthest a raft drifts (metres away).
 const NEAR: f32 = 5.0;
 const FAR: f32 = 78.0;
+/// How far a raft reaches from its middle, for its size (metres): it is out of sight past this.
+const REACH: f32 = 1.9;
+/// The carried distance wraps here (metres; the scattered plants jump once in about an hour).
+const CARRIED: f64 = 4096.0;
 
 /// A small deterministic random stream (no clock, no global state: the same seed, the same river).
 #[derive(Clone)]
@@ -70,6 +74,11 @@ pub fn on_water(u: f32, v: f32, level: f32) -> Option<[f32; 2]> {
     Some([u * z / FOCAL, z])
 }
 
+/// The nearest water the plate shows at level `level` (metres away): where its foot meets the water.
+pub fn nearest(level: f32) -> f32 {
+    ((EYE - level).max(0.5) * FOCAL / (1.0 - HORIZON)).max(NEAR)
+}
+
 /// The current at distance `z` for a current `c` mid-river: slower near the banks.
 pub fn current_at(z: f32, c: f32) -> f32 {
     let mid = ((z - NEAR) / (FAR - NEAR)).clamp(0.0, 1.0);
@@ -101,6 +110,9 @@ pub struct Drift {
     racer: Option<f32>,
     raced: i64,
     walker: f32,
+    /// how far the current has carried the water mid-river (metres, wrapped): the small plants scattered
+    /// on it (`scene.wgsl`) ride it
+    carried: f64,
     rng: Rng,
     /// a raft the reader dropped, waiting for its splash to be heard (pan -1..1)
     pub dropped: Option<f32>,
@@ -112,8 +124,9 @@ impl Drift {
     pub fn new(seed: u64, aspect: f32) -> Drift {
         let mut rng = Rng::new(seed);
         let mut rafts = [Raft::default(); CLUMPS];
-        for r in rafts.iter_mut() {
-            let z = NEAR + (FAR - NEAR) * rng.unit().powf(1.7);
+        for (i, r) in rafts.iter_mut().enumerate() {
+            let band = (i as f32 + rng.unit()) / CLUMPS as f32;
+            let z = nearest(9.0) + (FAR - nearest(9.0)) * band.powf(2.0);
             *r = Raft {
                 x: rng.range(-1.0, 1.0) * half_width(z, aspect),
                 z,
@@ -138,15 +151,21 @@ impl Drift {
             racer: None,
             raced: -1,
             walker: 0.3,
+            carried: 0.0,
             rng,
             dropped: None,
             strokes: Vec::with_capacity(4),
         }
     }
 
-    /// A distance for a new raft, more of them near than far (the near water is the plate's lower half).
-    fn nearish(&mut self) -> f32 {
-        NEAR + (FAR - NEAR) * self.rng.unit().powf(1.7)
+    /// A distance for raft `i`'s next raft: each raft keeps to its own band of the water, more bands near
+    /// than far (the near water is the plate's lower half; a near raft crosses it quickly, so the bands,
+    /// not chance, keep it full), never nearer than the plate's foot meets the water at level `level` (it
+    /// drops in the dry season).
+    fn nearish(&mut self, i: usize, level: f32) -> f32 {
+        let near = nearest(level);
+        let band = (i as f32 + self.rng.unit()) / CLUMPS as f32;
+        near + (FAR - near) * band.powf(1.6)
     }
 
     /// Drops a raft of plants on the water at (x, z).
@@ -173,20 +192,27 @@ impl Drift {
 
     /// Moves everything on by `dt` seconds in a current of `current` m/s (positive backward, up into the
     /// lake, which runs left on the plate) on year-day `day`.
-    pub fn step(&mut self, dt: f32, current: f32, day: f64, aspect: f32) {
+    pub fn step(&mut self, dt: f32, current: f32, day: f64, aspect: f32, level: f32) {
         let c = -current; // the plate's x runs downstream
+        self.carried = (self.carried + c as f64 * dt as f64).rem_euclid(CARRIED);
         for i in 0..CLUMPS {
             let r = self.rafts[i];
             let x = r.x + current_at(r.z, c) * dt;
             self.rafts[i].x = x;
-            if x.abs() > half_width(r.z, aspect) + 4.0 {
-                // off the plate: a new raft comes in from upstream
-                let z = self.nearish();
-                let w = half_width(z, aspect) + 3.0;
+            if x.abs() > half_width(r.z, aspect) + REACH * r.size
+                || r.z < nearest(level) - REACH * r.size
+            {
+                // off the plate (or below its foot, the water having fallen): a new raft comes in from
+                // upstream, just out of sight
+                let z = self.nearish(i, level);
+                // smaller close by, where a big raft would fill the plate's foot
+                let size =
+                    self.rng.range(0.7, 1.6) * (0.4 + 0.6 * ((z - nearest(level)) / 14.0).min(1.0));
+                let w = half_width(z, aspect) + REACH * size;
                 self.rafts[i] = Raft {
                     x: if c >= 0.0 { -w } else { w },
                     z,
-                    size: self.rng.range(0.7, 1.6),
+                    size,
                     seed: self.rng.unit(),
                 };
             }
@@ -258,7 +284,12 @@ impl Drift {
         // to and fro: a triangle wave, eased at the turns
         let s = self.walker * 2.0;
         let along = if s < 1.0 { s } else { 2.0 - s };
-        out[WALKER] = [along * along * (3.0 - 2.0 * along), 0.0, 0.0, 0.0];
+        out[WALKER] = [
+            along * along * (3.0 - 2.0 * along),
+            self.carried as f32,
+            0.0,
+            0.0,
+        ];
         out
     }
 
@@ -268,6 +299,9 @@ impl Drift {
             if !r.x.is_finite() || !r.z.is_finite() {
                 r.z = NEAR;
                 r.x = 0.0;
+            }
+            if !self.carried.is_finite() {
+                self.carried = 0.0;
             }
             r.x = r.x.clamp(
                 -half_width(r.z, aspect) - 4.0,
@@ -286,7 +320,7 @@ mod tests {
         let mut d = Drift::new(3, 0.46);
         let before: f32 = d.slots()[..CLUMPS].iter().map(|s| s[0]).sum();
         for _ in 0..10 {
-            d.step(0.1, 1.0, 200.0, 0.46);
+            d.step(0.1, 1.0, 200.0, 0.46, 8.0);
         }
         let after: f32 = d.slots()[..CLUMPS].iter().map(|s| s[0]).sum();
         assert!(after < before);

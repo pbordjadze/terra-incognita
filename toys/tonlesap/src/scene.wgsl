@@ -50,13 +50,16 @@ fn sky(u: f32, up: f32) -> vec3<f32> {
   // up: how far above the horizon, as a slope (elevation over distance)
   let wet = s.river.z;
   let a = clamp(up * 2.2, 0.0, 1.0);
-  var c = mix(vec3<f32>(0.74, 0.82, 0.9), mix(vec3<f32>(0.36, 0.54, 0.88), vec3<f32>(0.55, 0.62, 0.74), wet), sqrt(a));
-  // the monsoon's towering clouds, the dry season's thin haze; they drift slowly
+  var c = mix(vec3<f32>(0.84, 0.86, 0.88), mix(vec3<f32>(0.36, 0.55, 0.95), vec3<f32>(0.48, 0.6, 0.9), wet), sqrt(a));
+  // the monsoon's towering clouds, lit white on their tops and grey beneath; the dry season's thin haze;
+  // they drift slowly
   let p = vec2<f32>(u / max(up + 0.06, 0.06) * 0.35 + s.a.z * 0.004, 1.0 / (up + 0.08));
-  let cloud = smoothstep(0.42 - 0.12 * wet, 0.75, fbm(p * vec2<f32>(1.0, 0.45)));
-  let lit = 0.78 + 0.3 * fbm(p * 2.0 + 3.0);
-  c = mix(c, vec3<f32>(0.95, 0.94, 0.9) * lit * mix(1.0, 0.82, wet), cloud * (0.45 + 0.5 * wet));
-  return c * 1.05;
+  let f = fbm(p * vec2<f32>(1.0, 0.45));
+  let cloud = smoothstep(0.44 - 0.12 * wet, 0.7, f);
+  let top = fbm(p * vec2<f32>(1.0, 0.45) + vec2<f32>(0.0, 0.18));
+  let lit = mix(0.72, 1.12, smoothstep(-0.1, 0.12, f - top + 0.05)) * (0.9 + 0.2 * fbm(p * 2.0 + 3.0));
+  c = mix(c, vec3<f32>(1.0, 0.97, 0.9) * lit, cloud * (0.4 + 0.55 * wet));
+  return c * 1.12;
 }
 
 // --- the far bank, a flat cut-out at FAR --------------------------------------------------------------
@@ -70,42 +73,39 @@ fn far_bank(x: f32, e: f32) -> vec4<f32> {
     let band = 0.5 + 0.5 * sin(e * 6.0 + n1(x * 0.3) * 2.0);
     c = vec4<f32>(mix(vec3<f32>(0.5, 0.4, 0.28), vec3<f32>(0.4, 0.33, 0.24), band) * (0.85 + 0.2 * n1(x * 1.3)), 1.0);
   }
-  // the trees along it: round crowns on short trunks, a dark green mass
+  // downstream, a gap in the trees: the land runs flat to Phnom Penh, and the palace's spire stands there
+  let gap = smoothstep(9.2, 9.8, x) * (1.0 - smoothstep(12.0, 12.6, x));
+  // the trees along it: round crowns on short trunks, a green mass lit from above
   let cell = floor(x / 7.0);
   let tx = (cell + 0.5 + 0.4 * (h1(cell) - 0.5)) * 7.0;
   let th = 8.0 + 6.0 * h1(cell + 3.1);
   let r = 3.0 + 3.0 * h1(cell + 7.7);
   let cy = top + th;
   let d = length(vec2<f32>((x - tx) / (r * 1.25), (e - cy) / r));
-  let mass = top + 6.0 + 5.0 * fbm(vec2<f32>(x * 0.12, 1.0));
-  if (d < 1.0 + 0.25 * (n2(vec2<f32>(x, e) * 0.7) - 0.5) || (e < mass && e > top - 0.2)) {
-    let clumps = n2(vec2<f32>(x, e) * 1.3);
-    let shade = 0.5 + 0.45 * clamp((e - top) / (th + r), 0.0, 1.0) + 0.45 * (clumps - 0.5);
-    c = vec4<f32>(mix(vec3<f32>(0.17, 0.3, 0.12), vec3<f32>(0.32, 0.45, 0.17), clumps) * shade, 1.0);
+  let mass = top + (6.0 + 5.0 * fbm(vec2<f32>(x * 0.12, 1.0))) * (1.0 - gap);
+  let edge = 0.25 * (n2(vec2<f32>(x, e) * 0.7) - 0.5) + 0.12 * (n2(vec2<f32>(x, e) * 2.3) - 0.5);
+  let crown = fract(x * 0.36 + 2.0 * n1(x * 0.11)) * 2.0 - 1.0;
+  let bumps = (1.5 + 0.8 * h1(floor(x * 0.36 + 2.0 * n1(x * 0.11)))) * sqrt(max(0.0, 1.0 - crown * crown)) - 1.0;
+  if ((d < 1.0 + edge && abs(tx - 10.9) > 2.6) || (e < mass + bumps * (1.0 - gap) + 0.3 * edge && e > top - 0.2)) {
+    // leaves in clumps, each clump lit on its upper side and dark beneath
+    let cp = vec2<f32>(x, e) * 0.8;
+    let clumps = n2(cp);
+    let under = n2(cp + vec2<f32>(0.0, 0.45));
+    let lit = clamp(0.55 + 1.6 * (clumps - under), 0.25, 1.2);
+    let high = clamp((e - top) / (th + r), 0.0, 1.0);
+    let shade = (0.45 + 0.5 * high) * lit;
+    c = vec4<f32>(mix(vec3<f32>(0.12, 0.26, 0.1), vec3<f32>(0.36, 0.52, 0.16), clumps) * shade, 1.0);
   }
-  if (abs(x - tx) < 0.25 && e > top - 0.5 && e < cy - r * 0.7) {
+  if (abs(tx - 10.9) > 2.6 && abs(x - tx) < 0.25 && e > top - 0.5 && e < cy - r * 0.7) {
     c = vec4<f32>(0.22, 0.18, 0.14, 1.0);
   }
-  // sugar palms, tall over the rest: a thin trunk and a ball of fans
-  let pc = floor(x / 11.0);
-  let px = (pc + 0.5 + 0.6 * (h1(pc + 11.0) - 0.5)) * 11.0;
-  let ph = top + 15.0 + 4.0 * h1(pc + 5.0);
-  if (h1(pc + 2.0) > 0.25) {
-    if (abs(x - px) < 0.32 && e > top && e < ph) {
-      c = vec4<f32>(0.26, 0.22, 0.17, 1.0);
-    }
-    let q = vec2<f32>(x - px, e - ph);
-    let ang = atan2(q.y, q.x);
-    let spikes = abs(sin(ang * 13.0 + h1(pc) * 6.0)) * 0.5 + abs(sin(ang * 31.0 + 1.7)) * 0.4;
-    let fan = 1.9 + 1.1 * spikes + 0.4 * n1(ang * 5.0 + pc);
-    let lq = length(q);
-    if (lq < fan && q.y > -2.0) {
-      let lit = 0.7 + 0.35 * clamp((q.y - q.x * 0.5 + 2.0) / 4.0, 0.0, 1.0) + 0.2 * (n2(q * 3.0) - 0.5);
-      c = vec4<f32>(vec3<f32>(0.28, 0.42, 0.17) * lit, 1.0);
-    }
-    // the old fronds hanging dead under the crown
-    if (lq < 2.3 && q.y < -0.6 && q.y > -2.6 && abs(q.x) < 1.2 && n2(q * 4.0) > 0.45) {
-      c = vec4<f32>(0.46, 0.38, 0.25, 1.0);
+  // coconut palms, tall over the rest: a leaning trunk and a crown of arching fronds
+  let pc = floor(x / 9.0);
+  for (var k = -1; k <= 1; k = k + 1) {
+    let ci = pc + f32(k);
+    if (h1(ci + 2.0) > 0.3 && abs(ci * 9.0 + 4.5 - 10.9) > 4.0) {
+      let px = (ci + 0.5 + 0.5 * (h1(ci + 11.0) - 0.5)) * 9.0;
+      c = over(c, palm(x, e, px, top, 13.0 + 6.0 * h1(ci + 5.0), (h1(ci + 8.0) - 0.5) * 2.0, h1(ci)));
     }
   }
   // the village: houses on tall stilts standing on the bank, in front of the trees
@@ -118,6 +118,88 @@ fn far_bank(x: f32, e: f32) -> vec4<f32> {
   // the haze over 260 m of wet air
   let haze = mix(0.1, 0.18, s.river.z);
   return vec4<f32>(mix(c.rgb, vec3<f32>(0.8, 0.82, 0.83), haze), c.a);
+}
+
+// A coconut palm at `px` from the ground at `base`, `height` tall, leaning `lean` (-1..1).
+fn palm(x: f32, e: f32, px: f32, base: f32, height: f32, lean: f32, seed: f32) -> vec4<f32> {
+  let crown = vec2<f32>(px + lean * height * 0.16, base + height);
+  let q = vec2<f32>(x, e) - crown;
+  if (abs(q.x) > 6.5 || q.y > 3.5 || q.y < -height - 1.0) { return vec4<f32>(0.0); }
+  var c = vec4<f32>(0.0);
+  // the trunk, curving, thinning, ringed with old leaf scars, lit on its left
+  let k = clamp((e - base) / height, 0.0, 1.0);
+  let tx = px + lean * height * 0.16 * k * k;
+  let tw = 0.26 - 0.1 * k;
+  let across = (x - tx) / tw;
+  if (e > base - 0.3 && e < crown.y && abs(across) < 1.0) {
+    let round = sqrt(1.0 - across * across);
+    let ring = select(1.0, 0.78, fract(e * 2.2 + seed * 7.0) < 0.14);
+    c = vec4<f32>(vec3<f32>(0.5, 0.42, 0.32) * (0.45 + 0.6 * round * (0.8 - 0.4 * across)) * ring, 1.0);
+  }
+  // the fronds: each leaves the crown and arches out and down, its leaflets hanging from the midrib
+  let r = length(q);
+  if (r < 6.2) {
+    for (var i = 0; i < 9; i = i + 1) {
+      let fi = f32(i);
+      let th = mix(-0.5, 3.64, (fi + 0.5 * h1(seed * 9.0 + fi)) / 8.5);
+      let len = 4.2 + 1.6 * h1(seed * 13.0 + fi);
+      let dir = vec2<f32>(cos(th), sin(th));
+      let sl = clamp(dot(q, dir) / len, 0.0, 1.0);
+      let droop = 2.2 * (0.6 + 0.6 * abs(dir.x));
+      let on = dir * sl * len - vec2<f32>(0.0, droop * sl * sl);
+      let off = q - on;
+      let d = length(off);
+      let w = 0.75 * sin(3.1416 * min(sl * 1.15, 1.0)) * (0.55 + 0.45 * sl);
+      if (sl > 0.02 && d < w) {
+        // leaflets: a fine comb along the frond, slanting down
+        let comb = fract(sl * len * 7.0 + off.y * 2.0);
+        if (comb < 0.72 || d < 0.08) {
+          let lit = 0.55 + 0.5 * clamp(off.y / w + 0.4, 0.0, 1.0) + 0.15 * sin(fi * 2.1);
+          let dry = step(0.86, h1(seed * 3.0 + fi));
+          c = vec4<f32>(mix(vec3<f32>(0.26, 0.48, 0.14), vec3<f32>(0.6, 0.5, 0.26), dry) * lit, 1.0);
+        }
+      }
+    }
+    // the nuts in a cluster under the crown
+    if (length(q - vec2<f32>(0.1, -0.5)) < 0.55 && n2(q * 6.0) > 0.45) {
+      c = vec4<f32>(0.34, 0.36, 0.12, 1.0);
+    }
+  }
+  return c;
+}
+
+// The palace in Phnom Penh, a few kilometres downstream across flat land: the Throne Hall's tiered roofs
+// and its spire, a small gold shape on the horizon through the gap in the trees. `u` across, `up` above the
+// horizon (slopes).
+fn palace(u: f32, up: f32) -> vec4<f32> {
+  if (up > 0.045) { return vec4<f32>(0.0); }
+  let x = (u - 0.193) * 1100.0;
+  // the land: rice fields and far trees, flat to the city
+  let land = -0.008 + 0.002 * n1(u * 900.0);
+  var c = vec4<f32>(0.0);
+  if (up < land + 0.004) { c = vec4<f32>(0.42, 0.5, 0.32, 1.0); }
+  if (up < land) { c = vec4<f32>(0.5, 0.52, 0.36, 1.0); }
+  // tiered roofs, steep, each tier narrower, with the horns at their gable ends
+  let e = (up - land) * 1100.0;
+  if (abs(x) > 40.0) { return c; }
+  for (var i = 0; i < 3; i = i + 1) {
+    let fi = f32(i);
+    let base = 4.0 + fi * 5.5;
+    let half = 26.0 - fi * 7.0;
+    if (e > base && e < base + 6.5 && abs(x) < half - (e - base) * 1.6) {
+      c = vec4<f32>(select(vec3<f32>(0.85, 0.5, 0.2), vec3<f32>(0.35, 0.55, 0.3), fract(e * 0.4) < 0.25), 1.0);
+    }
+  }
+  if (e > 0.0 && e < 4.0 && abs(x) < 22.0) { c = vec4<f32>(0.9, 0.86, 0.74, 1.0); }
+  // the spire, tall and slender, gold and white
+  if (e > 20.0 && e < 58.0 && abs(x) < 3.2 * (1.0 - (e - 20.0) / 38.0) + 0.3) {
+    c = vec4<f32>(select(vec3<f32>(0.95, 0.88, 0.7), vec3<f32>(1.0, 0.76, 0.3), fract(e * 0.15) < 0.5), 1.0);
+  }
+  if (c.a > 0.5) {
+    // two kilometres of wet air
+    return vec4<f32>(mix(c.rgb, vec3<f32>(0.85, 0.86, 0.86), 0.22), 1.0);
+  }
+  return c;
 }
 
 // --- a stilt house, seen from the front -----------------------------------------------------------------
@@ -157,8 +239,13 @@ fn house(h: House, x: f32, e: f32, near: bool) -> vec4<f32> {
   let posts = X * 6.0;
   let pd = abs(fract(posts + 0.5) - 0.5) * w / 6.0;
   if (X > -0.02 && X < 1.02 && e > h.base - 0.5 && e < fl) {
-    if (pd < 0.13 + 0.03 * n1(e * 3.0 + floor(posts))) {
-      c = vec4<f32>(vec3<f32>(0.33, 0.27, 0.2) * (0.7 + 0.3 * n1(e * 2.0 + floor(posts) * 5.0)), 1.0);
+    let pw = 0.14 + 0.03 * n1(e * 3.0 + floor(posts));
+    if (pd < pw) {
+      // round posts, lit on the left, darker where the floods have soaked them
+      let side = (fract(posts + 0.5) - 0.5) * w / 6.0 / pw;
+      let round = sqrt(max(1.0 - side * side, 0.0)) * (0.85 - 0.35 * side);
+      let soaked = mix(0.7, 1.0, smoothstep(h.base + 1.0, fl - 1.0, e));
+      c = vec4<f32>(vec3<f32>(0.46, 0.37, 0.27) * (0.35 + 0.75 * round) * soaked * (0.85 + 0.25 * n1(e * 2.0 + floor(posts) * 5.0)), 1.0);
     }
     let brace = abs(fract((e - h.base) / 3.0 + X * 2.0) - 0.5);
     if (brace < 0.015 && e > h.base + 0.5 && e < fl - 0.4) {
@@ -288,7 +375,7 @@ fn racer(b: vec4<f32>, x: f32, e: f32, level: f32) -> vec4<f32> {
 // --- two mooring poles standing in the river, from the bed to over the floors -------------------------
 fn poles(i: i32) -> vec2<f32> {
   if (i == 0) { return vec2<f32>(-1.7, 16.0); }
-  return vec2<f32>(2.9, 27.0);
+  return vec2<f32>(2.1, 27.0);
 }
 
 fn pole(p: vec2<f32>, x: f32, e: f32) -> vec4<f32> {
@@ -322,30 +409,68 @@ fn mirrored(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   }
   let fb = far_bank(u * FAR / f, t * FAR + 2.0 * level - eye);
   if (fb.a > 0.5) { return fb.rgb; }
-  return sky(u, t);
+  return over(vec4<f32>(sky(u, t), 1.0), palace(u, t)).rgb;
+}
+
+// The current's share at distance z (as `drift::current_at`: slower toward the banks).
+fn profile(z: f32) -> f32 {
+  return 0.55 + 0.45 * sin(3.1416 * clamp((z - 5.0) / 73.0, 0.0, 1.0));
 }
 
 fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   let x = u * zw / s.cam.z;
   let flow = -s.river.x; // the plate's x runs downstream
+  let carried = s.things[23].y * profile(zw);
   // ripples carried by the current, stretched along it; they tilt the mirror
-  let p = vec2<f32>((x - flow * s.a.z) * 0.6, zw * 2.2);
+  let p = vec2<f32>((x - carried) * 0.6, zw * 2.2);
   let rip = fbm(p) - 0.5;
-  let tilt = rip * (0.004 + 0.006 * min(abs(flow), 1.5)) * (30.0 / (zw + 20.0));
+  // the wakes the mooring poles cut in the current: a V trailing downstream of each, a lip of water piled
+  // on its upstream side; the way the river runs, read at a glance
+  var wake = 0.0;
+  let way = select(-1.0, 1.0, flow >= 0.0);
+  let strength = smoothstep(0.03, 0.5, abs(flow));
+  for (var i = 0; i < 2; i = i + 1) {
+    let pz = poles(i);
+    let along = (x - pz.x) * way;
+    let side = abs(zw - pz.y) * 0.3;
+    if (along > -0.6 && along < 26.0 && side < 0.3 + along * 0.32) {
+      let arm = abs(side - along * 0.3);
+      let lines = 0.5 + 0.5 * sin((along - abs(flow) * s.a.z * 2.0) * 5.0 - side * 4.0);
+      wake = wake + strength * exp(-arm * 5.0) * smoothstep(0.3, 0.8, lines) * exp(-along * 0.08);
+      if (along < 0.0 && side < 0.35) { wake = wake + strength * 0.8 * (1.0 + along / 0.6); }
+    }
+  }
+  let tilt = (rip * (0.004 + 0.006 * min(abs(flow), 1.5)) + 0.01 * wake) * (30.0 / (zw + 20.0));
   let refl = mirrored(u, max(t + tilt, 1e-4), zw, level);
   let wet = s.river.z;
-  let body = mix(vec3<f32>(0.36, 0.33, 0.25), vec3<f32>(0.47, 0.36, 0.24), wet) * (0.9 + 0.2 * rip);
+  let body = mix(vec3<f32>(0.46, 0.4, 0.28), vec3<f32>(0.56, 0.42, 0.26), wet) * (0.9 + 0.2 * rip);
   // the nearer, the more you see into the silt; far off, all mirror
-  let fres = 0.3 + 0.55 * smoothstep(10.0, 80.0, zw);
-  var c = mix(body, refl * 0.92, fres);
-  // the current's lines: slicks and glints drawn out along the flow
-  let slick = n2(vec2<f32>((x - flow * s.a.z * 1.0) * 0.25, zw * 1.3));
-  c = c * (0.9 + 0.22 * slick);
+  let fres = 0.5 + 0.45 * smoothstep(6.0, 70.0, zw);
+  var c = mix(body, refl, fres);
+  // the current's lines: slicks drawn out along the flow, and the wakes catching the sky
+  let slick = n2(vec2<f32>((x - carried) * 0.25, zw * 1.3));
+  c = c * (0.88 + 0.24 * slick) * (1.0 - 0.25 * min(wake, 1.0)) + vec3<f32>(0.8, 0.8, 0.76) * min(wake, 1.2) * 0.6;
   // the sky caught on the ripples' backs, small and bright, carried on the current: on a long plate they
   // draw out into lines along it
-  let gp = vec2<f32>((x - flow * s.a.z) * 1.6, zw * 3.0);
+  let gp = vec2<f32>((x - carried) * 1.6, zw * 3.0);
   let glint = smoothstep(0.86, 0.97, n2(gp)) * (0.5 + 0.5 * n2(gp * 0.21 + 4.0)) * smoothstep(14.0, 34.0, zw);
   c = c + vec3<f32>(1.1, 1.08, 1.0) * glint * (0.3 + 0.7 * fres) * (0.5 + 0.5 * min(abs(flow), 1.0));
+  // single plants of water hyacinth scattered on the water, riding the current: something always moving
+  let cs = vec2<f32>(1.7, 1.3);
+  let gq = vec2<f32>(x - carried, zw) / cs;
+  let gc = floor(gq);
+  if (zw < 45.0 && h2(gc + 0.5) > 0.55) {
+    let m = gc + 0.5 + 0.35 * (vec2<f32>(h2(gc + 1.7), h2(gc + 3.1)) - 0.5);
+    let pq = (gq - m) * cs * vec2<f32>(1.0, 0.75);
+    let rad = 0.32 + 0.3 * h2(gc + 9.0);
+    let dp = length(pq);
+    if (dp < rad * 1.3) { c = c * mix(0.78, 1.0, smoothstep(rad, rad * 1.3, dp)); }
+    if (dp < rad * (0.8 + 0.3 * n2(pq * 9.0 + gc))) {
+      let leaf = n2(pq * 10.0 + gc * 3.0);
+      c = mix(vec3<f32>(0.18, 0.4, 0.1), vec3<f32>(0.46, 0.66, 0.2), leaf) * (0.65 + 0.6 * leaf);
+      if (h2(gc + 4.2) > 0.6 && length(pq - vec2<f32>(0.05, 0.08)) < rad * 0.35) { c = vec3<f32>(0.7, 0.56, 0.86); }
+    }
+  }
   // the rafts of floating plants, and the darker water just round them
   for (var i = 0; i < CLUMPS; i = i + 1) {
     let r = s.things[i];
@@ -379,7 +504,7 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   let t = (v - hor) / f;
 
   // the sky, then the village's bank against it
-  var c = sky(u, -t);
+  var c = over(vec4<f32>(sky(u, -t), 1.0), palace(u, -t)).rgb;
   var zs = NONE;
   let fb = far_bank(u * FAR / f, eye - t * FAR);
   if (fb.a > 0.5) { c = fb.rgb; zs = FAR; }
@@ -415,5 +540,5 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   }
   // the tropics' colours are stronger than these paints: lift them together
   let lum = dot(c, vec3<f32>(0.3, 0.55, 0.15));
-  return vec4<f32>(max(mix(vec3<f32>(lum), c, 1.7), vec3<f32>(0.0)), 1.0);
+  return vec4<f32>(max(mix(vec3<f32>(lum), c, 1.85), vec3<f32>(0.0)), 1.0);
 }

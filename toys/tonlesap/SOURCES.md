@@ -35,8 +35,11 @@ not scripted: it comes where the levels cross, about June 7 and October 4 here, 
 (between the two levels) are our scaling. The festival is drawn as a typical fortnight in early November (the
 full moon moves each year). The place: a stilt village on the Tonlé Sap's bank above Phnom Penh, its houses
 like Kampong Phluk's (stilts about 7.5 m above the bank); the composition (a house's platform looking across
-the water, the poles, the palms) is invented. The plants are generic floating rafts, not a named species.
-The year runs a month every seven and a half seconds.
+the water, the poles, the palms) is invented, and so is the gap in the trees downstream where the palace's
+spire shows on the horizon (a tiered roof and a spire after the Throne Hall Busy photographed, drawn small
+and generic, to tell downstream from up). The rafts and single plants are generic floating plants, some
+flowering like water hyacinth; the coconut palms are generic. The poles' wakes trail downstream. The year
+runs a month every seven and a half seconds, and all but waits while the shutter is held open.
 
 ## The look: Autochrome plates, as the Archives of the Planet's operators made them
 
@@ -71,26 +74,28 @@ The year runs a month every seven and a half seconds.
 - Musée départemental Albert-Kahn, the collections (https://collections.albert-kahn.hauts-de-seine.fr/): fetched
   (the museum's own catalogue; its search runs in the browser, so no plate is quoted from it).
 
-**As built (`plate.rs`, `grain.wgsl`, `scene.wgsl`, `plate.wgsl`).** The scene is light in front of the lens
+**As built (`plate.rs`, `grain.wgsl`, `scene.wgsl`, `develop.wgsl`, `plate.wgsl`).** The scene is light in front of the lens
 (linear, no plate yet). The plate is always being exposed: each frame the scene is blended into the exposure
 with the share of it that frame is, so it holds the last moments' light, the latest weighted most; a still
 finger keeps the shutter open longer (its time constant grows from 0.45 s toward 7 s); what moves smears,
 what is still (the stilts, the man sitting on the veranda) stays sharp, and the walker on the veranda is a
 ghost on a long plate. The colour screen is made once a plate: grains of about 0.85 points (real grains were a
 hundredth of a millimetre: ours are enlarged so the screen shows them, about as on a plate under a lens),
-pressed into polygons, dyed in three equal parts with a slow swell in the mix so one colour gathers in clumps,
-lampblack in the gaps. Each grain reads the light at its middle through its dye's narrow band and the
-compensating filter onto panchromatic emulsion; the first development's negative density rises along an
+pressed into polygons, dyed in three equal parts, each dye with its own slow field of where it gathered so
+grains of one colour clump a few grains across, lampblack in the gaps. Each grain reads the light at its
+middle through its dye's narrow band and the compensating filter onto panchromatic emulsion (worked once a
+light pixel for each dye, `develop.wgsl`, and looked up per grain); the first development's negative density rises along an
 S-curve with the log of the exposure; the reversal leaves the silver the first development did not take;
 held to a diascope's daylight each grain shows its dye as brightly as its silver lets through. No colour is
 painted on the plate: each grain is only bright or dark. Also: the lens's fall-off at the corners, the varnish
 yellowed a little, specks of dust, the black paper binding tape round the glass.
 
 **Ours, not the sources'.** The dyes' colours and bands as RGB, the curve's slope, the share of light the
-glass and varnish spread over a grain's neighbours (40%, to keep the grains from reading as noise on a phone),
+glass and varnish spread over a grain's neighbours (70%, so the clumps, not single grains, are what reads),
+the clumps' size,
 the exponential weighting of the exposure (a real exposure is a box of time), "the lens stopped down" so a
 long exposure is not brighter, the grains' size on screen, the plate cut to the phone's shape (Kahn's were
-cut glass plates of standard sizes), and the scene's colours lifted 1.7 times (the tropics' paints).
+cut glass plates of standard sizes), and the scene's colours lifted 1.85 times (the tropics' paints).
 
 ## The sound
 
