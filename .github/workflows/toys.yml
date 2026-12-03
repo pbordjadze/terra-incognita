@@ -190,7 +190,7 @@ jobs:
     if: ${{ !cancelled() && contains(fromJSON(needs.plan.outputs.check), 'terra') && needs.check.result == 'success' }}
     name: Terra for the web
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: write
     # one push of main at a time (a branch runs its own); a newer one waiting replaces an older one waiting
@@ -213,7 +213,7 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           (python3 -m http.server -d build/web 8765 > /dev/null 2>&1 &)
           for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8765/ && break; sleep 0.2; done
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_open_check.cjs http://127.0.0.1:8765/ --seconds 90
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_open_check.cjs http://127.0.0.1:8765/ --seconds 240
       - name: Push the web branch
         if: ${{ github.ref_name == 'main' }}
         env:
@@ -229,7 +229,7 @@ jobs:
     if: ${{ needs.plan.outputs.apk == 'true' }}
     name: Terra for Android (APK, opened in an emulator)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       BUILD: ${{ github.run_number }}
     steps:
@@ -293,7 +293,7 @@ jobs:
     permissions:
       contents: write
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

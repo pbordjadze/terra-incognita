@@ -11,7 +11,8 @@
 //
 // With no ids it reads them from toys/terra/src/doors/. Headed under xvfb on SwiftShader, as
 // web_toys_check.cjs (headless loses the device): software rendering, many times slower than a real GPU,
-// so the limit is generous (a toy opens here in 1 to 15 s) and is about never, not slow. A toy whose GPU
+// so the limit is generous (a toy opens here in 1 to 50 s; Murmuration took past 90 s on CI) and is about
+// never, not slow. A toy whose GPU
 // device is lost here (SwiftShader, not a real GPU) is reported, not failed, up to MAX_LOST toys; none opened
 // at all fails. Prints each toy's seconds to open; exits 1 if any never opened. Needs the pre-installed Playwright.
 'use strict';
