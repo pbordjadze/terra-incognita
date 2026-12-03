@@ -375,97 +375,37 @@ impl Desert {
             let c = s / SLOTS;
             let wet = self.wet[c];
             let (i, j) = (c % NX, c / NX);
+            let at = [
+                i as f32 + self.slots[s].at[0],
+                j as f32 + self.slots[s].at[1],
+            ];
+            let flood = wet > FLOOD && hash(self.t, s as f32) < dt * 0.6;
+            let gust = self.on[2] && self.wind > 1.4 && self.seeds.len() < MAX_SEEDS;
+            let wake = self.on[0];
             let slot = &mut self.slots[s];
-            let [wake, grow, flower, seed] = slot.kind.times();
-            let own = 0.75 + 0.5 * slot.own;
-            match slot.stage {
-                Stage::Waiting => {
-                    if wet > FLOOD && slot.bank > 0 && hash(self.t, s as f32) < dt * 0.6 {
-                        // the flood washes seed out of the ground
-                        slot.bank -= 1;
-                    }
-                    if self.on[0] && wet > WAKE && slot.bank > 0 {
-                        slot.soak += dt * (wet / 6.0).min(1.5);
-                        if slot.soak > wake * own {
-                            slot.stage = Stage::Growing;
-                            slot.age = 0.0;
-                            slot.soak = 0.0;
-                            slot.pollinated = false;
-                            slot.flown = false;
-                        }
-                    } else {
-                        slot.soak = (slot.soak - dt * 0.5).max(0.0);
-                    }
-                }
-                Stage::Growing => {
-                    slot.age += dt;
-                    // not yet rooted when the ground dries: it withers where it stands
-                    if wet < 0.15 && slot.age < grow * 0.5 {
-                        slot.stage = Stage::Waiting;
-                        slot.bank = slot.bank.saturating_sub(1);
-                        slot.age = 0.0;
-                    } else if slot.age > grow * own {
-                        slot.stage = Stage::Open;
-                        slot.age = 0.0;
-                        let u = (i as f32 + slot.at[0]) / NX as f32;
-                        if self.events.len() < 60 {
-                            self.events.push(Event::Opened {
-                                kind: slot.kind,
-                                u,
-                                row: j as f32 + slot.at[1],
-                            });
-                        }
-                    }
-                }
-                Stage::Open => {
-                    open += 1;
-                    // the sun shortens a flower's days once its ground is dry
-                    slot.age += dt * if wet < 0.3 { 1.4 } else { 1.0 };
-                    if slot.age > flower * own {
-                        slot.stage = Stage::Seeding;
-                        slot.age = 0.0;
-                    }
-                }
-                Stage::Seeding => {
-                    slot.age += dt;
-                    // a gust takes the ripe seed off the head early
-                    let ripe = slot.pollinated && !slot.flown && slot.age > seed * 0.3;
-                    if ripe && self.wind > 1.4 && self.seeds.len() < MAX_SEEDS {
-                        slot.flown = true;
-                        self.seeds.push(Seed {
-                            u: (i as f32 + slot.at[0]) / NX as f32,
-                            row: j as f32 + slot.at[1],
-                            h: stalk(slot.kind),
-                            kind: slot.kind,
+            let kind = slot.kind;
+            match tend(slot, wet, dt, wake, flood, gust) {
+                Tended::Opened => {
+                    if self.events.len() < 60 {
+                        let u = at[0] / NX as f32;
+                        self.events.push(Event::Opened {
+                            kind,
+                            u,
+                            row: at[1],
                         });
                     }
-                    if slot.age > seed * own {
-                        slot.stage = Stage::Waiting;
-                        slot.age = 0.0;
-                        slot.soak = 0.0;
-                        // a pollinated flower leaves its seed in the ground (and some to the wind),
-                        // an unpollinated one leaves none: the bank runs down
-                        if slot.pollinated {
-                            slot.bank = (slot.bank + 1).min(3);
-                        } else {
-                            slot.bank = slot.bank.saturating_sub(1);
-                        }
-                        let fly = slot.pollinated
-                            && !slot.flown
-                            && self.on[2]
-                            && self.seeds.len() < MAX_SEEDS;
-                        let kind = slot.kind;
-                        if fly {
-                            self.seeds.push(Seed {
-                                u: (i as f32 + slot.at[0]) / NX as f32,
-                                row: j as f32 + slot.at[1],
-                                h: 0.25,
-                                kind,
-                            });
-                        }
-                    }
                 }
+                Tended::Seed if self.on[2] && self.seeds.len() < MAX_SEEDS => {
+                    self.seeds.push(Seed {
+                        u: at[0] / NX as f32,
+                        row: at[1],
+                        h: stalk(kind),
+                        kind,
+                    });
+                }
+                _ => {}
             }
+            open += usize::from(self.slots[s].stage == Stage::Open);
         }
         self.open_count = open;
     }
@@ -518,7 +458,7 @@ impl Desert {
                 let (du, dr) = (goal[0] - b.u, goal[1] - b.row);
                 let d = (du * du * 30.0 + dr * dr * 0.05).sqrt();
                 let sp = (dt * 1.6 / d.max(0.05)).min(1.0);
-                b.u += du * sp + (b.phase * 6.283).sin() * 0.002;
+                b.u += du * sp + (b.phase * std::f32::consts::TAU).sin() * 0.002;
                 b.row += dr * sp;
                 b.h += (goal[2] + 0.15 * (1.0 - sp) - b.h) * (dt * 4.0).min(1.0);
                 if d < 0.06 {
@@ -614,6 +554,100 @@ impl Desert {
             Stage::Open => Some((Stage::Open, slot.age / (flower * own))),
             Stage::Seeding => Some((Stage::Seeding, slot.age / (seed * own))),
         }
+    }
+}
+
+/// What tending a seed for a step did.
+#[derive(PartialEq)]
+enum Tended {
+    Nothing,
+    Opened,
+    /// A seed went on the wind.
+    Seed,
+}
+
+/// One seed's step: waking when wet long enough (`wake`, the rule), growing, opening, setting seed.
+/// `flood`: the water washes a seed out; `gust`: the wind can take a ripe seed.
+fn tend(slot: &mut Slot, wet: f32, dt: f32, wake: bool, flood: bool, gust: bool) -> Tended {
+    let [wake_s, grow, flower, seed] = slot.kind.times();
+    let own = 0.75 + 0.5 * slot.own;
+    match slot.stage {
+        Stage::Waiting => {
+            if flood && slot.bank > 0 {
+                slot.bank -= 1;
+            }
+            if wake && wet > WAKE && slot.bank > 0 {
+                slot.soak += dt * (wet / 6.0).min(1.5);
+                if slot.soak > wake_s * own {
+                    *slot = Slot {
+                        stage: Stage::Growing,
+                        age: 0.0,
+                        soak: 0.0,
+                        pollinated: false,
+                        flown: false,
+                        ..*slot
+                    };
+                }
+            } else {
+                slot.soak = (slot.soak - dt * 0.5).max(0.0);
+            }
+            Tended::Nothing
+        }
+        Stage::Growing => {
+            slot.age += dt;
+            // not yet rooted when the ground dries: it withers where it stands
+            if wet < 0.15 && slot.age < grow * 0.5 {
+                slot.stage = Stage::Waiting;
+                slot.bank = slot.bank.saturating_sub(1);
+                slot.age = 0.0;
+                Tended::Nothing
+            } else if slot.age > grow * own {
+                slot.stage = Stage::Open;
+                slot.age = 0.0;
+                Tended::Opened
+            } else {
+                Tended::Nothing
+            }
+        }
+        Stage::Open => {
+            // the sun shortens a flower's days once its ground is dry
+            slot.age += dt * if wet < 0.3 { 1.4 } else { 1.0 };
+            if slot.age > flower * own {
+                slot.stage = Stage::Seeding;
+                slot.age = 0.0;
+            }
+            Tended::Nothing
+        }
+        Stage::Seeding => going_over(slot, dt, seed * own, seed * 0.3, gust),
+    }
+}
+
+/// A flower gone over, setting seed for `last` seconds (ripe after `ripe`).
+fn going_over(slot: &mut Slot, dt: f32, last: f32, ripe: f32, gust: bool) -> Tended {
+    slot.age += dt;
+    // a gust takes the ripe seed off the head early
+    if slot.pollinated && !slot.flown && slot.age > ripe && gust {
+        slot.flown = true;
+        return Tended::Seed;
+    }
+    if slot.age <= last {
+        return Tended::Nothing;
+    }
+    // a pollinated flower leaves its seed in the ground (and some to the wind), an unpollinated one
+    // leaves none: the bank runs down
+    let fly = slot.pollinated && !slot.flown;
+    slot.bank = if slot.pollinated {
+        (slot.bank + 1).min(3)
+    } else {
+        slot.bank.saturating_sub(1)
+    };
+    slot.stage = Stage::Waiting;
+    slot.age = 0.0;
+    slot.soak = 0.0;
+    if fly {
+        Tended::Seed
+    } else {
+        Tended::Nothing
     }
 }
 
