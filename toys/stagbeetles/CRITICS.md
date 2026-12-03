@@ -88,3 +88,57 @@ Maker's answer: taken.
     `Later::ready`, which yields the thread while the pipelines compile. That is scheduler time under
     load, not the toy's work.
 - **Declined:** the backdrop stays a painted flat; the critic allowed it as a 1910 studio backdrop.
+
+## Round 2 · 2026-12-03 06:00 ET · build 9fec894b · critic: fresh critic spawned by the thread, from the stills and the film
+
+Better: it still opens well (two males at the sap in the first frame, a lift by 3 s), the film look still
+sells 1910, and the story reads without text. The wet bark and the sap drop are nice. | Weakest: in a
+full-size crop the beetles still read as CG toys: smooth shaded capsule bodies, plain cylinder legs, and jaws
+like two parallel rods with rungs (ladders). There is no texture, and no antennae or wire can be seen. Flying
+wing cases show as flat black discs apart from the body, like coins (about 7.5 s and 23 s). | Came back:
+interpenetration. At 6 to 6.5 s three beetles sit end to end and merge into one long body; at 3 s the lifted
+male's legs overlap the female. | Still small: the beetles fill about 15% of the screen's height; the top
+35% is blurred forest and the bottom 20% an empty dark band. | Change: frame tight on the sap run, so that
+the fighting pair fills about half the screen's width (a 1910 close-up), and drop the empty bottom band.
+Make the beetles unmistakably real specimens: cut from a public-domain or CC0 photograph of a real stag
+beetle (verify the licence), cut into parts and posed on wires. Never let two bodies share space in the
+drawn picture, including a male passing over the female: route him round. Keep wings in flight attached to
+the body.
+
+Maker's answer: taken. This is the last round before the call.
+- **Real specimens.** The puppet is now a photograph of a live male stag beetle, "European male stag
+  beetle" by Omerv85 on Wikimedia Commons, under CC0 (checked on the file's page through the Commons API;
+  no notice line is needed). `tools/toys/stagbeetles/cut.py` lifts it off its background and cuts it into
+  ten pieces, packed in `data/specimen.png`:
+  - the body, the body without its wing cases, a wing case, the antlers, an antenna, three near legs and
+    two far ones;
+  - the toy lays them on the screen as cut-outs at their depths among the rendered parts (`specimen.rs`,
+    `sprites.wgsl`).
+  - The antlers turn at their base, and each leg swings from its hip to a foot on the bark, four poses a
+    stride.
+  - Red wax and a glint of grey wire sit at each near hip. Its rain drops are left in, and read as glints.
+  - The 3D jaws, legs, antennae and shells are gone. What stays rendered: the wax, the wire, the hind
+    wings, the thread, the sap's froth, and invisible shapes that cast the pieces' shadows.
+- **Wings attached.** In flight, both photographed wing cases are raised about their own hinge on the
+  body, and the hind wings beat out from that hinge.
+- **No two bodies share the picture.**
+  - The room a beetle keeps now counts which way each faces: its antlers' tips if it faces the other
+    (or is turning to), else the end of its wing cases. Two that square up closer than that step back.
+  - Flights stay high until over the landing place, then come down onto it. The opening flight crosses
+    above the fight and lands out of the picture.
+  - The female is gone: as a cut-out she could only pass in front of the males or behind them. The toy
+    is males at the sap.
+  - The room test now holds every pair on the bark that isn't fighting to its full reach, over 3 minutes.
+- **Closer, no empty band.**
+  - The branch is thicker (6.4 cm radius, its top where it was), so the bark fills the bottom of the
+    screen.
+  - The camera holds 11.5 cm across (it was 13), with the bark's top at 60% of the height.
+  - Locked rivals now stand close enough that their antlers interlock.
+  - The fighting pair spans most of the width.
+  - The sap's run is shorter and its froth smaller, so it reads as a wound at the top of the bark.
+- **Declined:** "about half the screen width" for the pair. At that size the beetles would be smaller than
+  before on a tall phone; the pair spans about 80% instead.
+- **The chaos gate.** Unchanged since round 1. The only over-budget slices left are the kit's
+  `Later::ready` yield under this machine's load. The thread should rerun the gate from its own checkout.
+  The shared build directory here also reads another worktree's paths, so the plans here were played with
+  `TOY_ASSETS` set.

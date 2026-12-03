@@ -14,8 +14,10 @@ pub mod beetle;
 pub mod camera;
 pub mod pianist;
 pub mod piano;
+pub mod pieces;
 pub mod puppet;
 pub mod sound;
+pub mod specimen;
 pub mod view;
 pub mod wood;
 
@@ -111,6 +113,7 @@ impl StagBeetles {
             self.stage.beetle(b, frame, self.still);
         }
         self.stage.prims.truncate(camera::MAX_PRIMS);
+        self.stage.sprites.truncate(camera::MAX_SPRITES);
     }
 
     /// The beetle under a finger at `p` (points), if any.
@@ -217,7 +220,7 @@ impl Toy for StagBeetles {
         let mut toy = StagBeetles {
             wood,
             sound: sound::Sound::default(),
-            camera: Camera::new(&ctx.gpu, size),
+            camera: Camera::new(&ctx.gpu, size, ctx.assets.read("specimen.png")?),
             stage: Stage::new(view),
             view,
             hold: None,
@@ -234,7 +237,17 @@ impl Toy for StagBeetles {
         if self.camera.built() {
             return true;
         }
-        if !self.camera.ready() || !self.camera.idle(&ctx.gpu) {
+        match self.camera.ready(&ctx.gpu) {
+            Ok(true) => {}
+            Ok(false) => return false,
+            Err(e) => {
+                // a sheet that won't load leaves the cut pieces out (the next slice goes on without
+                // them), never the film
+                eprintln!("stagbeetles: the cut pieces did not load: {e}");
+                return false;
+            }
+        }
+        if !self.camera.idle(&ctx.gpu) {
             return false;
         }
         let u = self.uniforms();
@@ -333,7 +346,8 @@ impl Toy for StagBeetles {
         if !self.camera.built() {
             self.camera.build(&ctx.gpu);
         } else if self.due || !self.camera.exposed() {
-            self.camera.expose(&ctx.gpu, &self.stage.prims);
+            self.camera
+                .expose(&ctx.gpu, &self.stage.prims, &self.stage.sprites);
             self.due = false;
         }
         self.camera.project(&ctx.gpu, target);

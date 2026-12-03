@@ -1,7 +1,8 @@
 # Stag Beetles: sources
 
-What the toy rests on, what it invents, and where each comes from. No data file is bundled: the set is
-ray-traced in `src/set.wgsl`, the puppets are built from ellipsoids and capsules in `src/puppet.rs`, the
+What the toy rests on, what it invents, and where each comes from. One data file is bundled: the puppet's
+pieces, cut from a photograph of a real stag beetle (`data/specimen.png`, below). The set is ray-traced in
+`src/set.wgsl`, the puppets are laid from those pieces in `src/specimen.rs` and `src/puppet.rs`, the
 film is printed in `src/projector.wgsl`, and the beetles follow the rules in `src/wood.rs`. The quotes below
 come from pages fetched while the toy was being built. Where the fetch tool returned a summary instead of
 the page's own words, this file says so. Where a page refused the fetch, this file says that too.
@@ -39,7 +40,7 @@ the page's own words, this file says so. Where a page refused the fetch, this fi
   cervus* (L.) across Europe", *Insect Conservation and Diversity* 4 (2011): 23–38 (PDF fetched from
   natura2000.gov.si): "Across Europe, there are scattered records of adults (particularly males) feeding at
   sap runs on tree trunks, yet this behaviour has never been recorded in the UK." The rule *Smell the
-  sap* draws males to the run, and the female drinks there.
+  sap* draws males to the run.
 - **Size.** The toy's males are 0.9 to 1.08 of a 7 cm stage size, and their jaws grow faster than their
   bodies (size to the power 2.2). Harvey et al. 2011 fit "Allometric relations between mandible size and
   total body length"; the exponent here is a stage choice, not their fit.
@@ -72,16 +73,25 @@ the page's own words, this file says so. Where a page refused the fetch, this fi
   The Lithuanian encyclopaedia (https://www.vle.lt/straipsnis/lietuvos-kinas-1897-1940/) credits "V.
   Starevičiaus Kaune sukurtas eksperimentinis lėlių filmas *Elniaragių kova*" as the start of Lithuanian
   animation.
-  - Built (`puppet.rs`, `prims.wgsl`), following Starewicz's own account that the legs and jaws went back
-    on with thin wires:
-    - flat, dried shells: satin wing cases with a fine net of lines, and a dull, granulate head and thorax
-      with some museum dust on top;
-    - antlers as broad blades, each with two small teeth near the base, the big inner tooth and a
-      forked tip;
-    - elbowed antennae ending in a fanned club;
-    - each leg the beetle's own: a flat thigh, a toothed shin and a foot of beads and a claw. Each leg sits
-      on a grey wire that shows at the hip under a blob of red sealing wax, and on some legs at the knee;
-    - a thread above each flying puppet.
+  - Built (`specimen.rs`, `puppet.rs`), as Starewicz built his: from a real beetle, taken apart and put
+    back on wire. The beetle is a photograph of a live male, "European male stag beetle" by Omerv85,
+    Wikimedia Commons (https://commons.wikimedia.org/wiki/File:European_male_stag_beetle.jpg), whose
+    licence the Commons API gave as "CC0" ("Creative Commons Zero, Public Domain Dedication"), credited
+    "Own work". `tools/toys/stagbeetles/cut.py` lifts it off its background and cuts it into ten pieces:
+    the body, the body without its wing cases, a wing case, the antlers, an antenna, three near legs and
+    two far ones. The beetle in the photograph is wet with rain; its drops are left in, and the film takes
+    them as glints.
+    - The body never bends. The antlers turn only at their base, wider as they open.
+    - Each leg turns at its hip and stretches a little along itself, so that its foot stands on the bark,
+      in four poses a stride. In the air, the legs are set about at random.
+    - At each near hip there is a blob of red sealing wax, with a glint of grey wire out of it along the
+      leg.
+    - In flight, both wing cases are raised about their hinge and the hind wings beat out from under them.
+      A thread runs up from each flying puppet.
+    - The beetle is seen from its side: it is mirrored when it faces the other way, and narrowed as it
+      turns.
+    - Shapes under the pieces cast their shadows on the bark.
+    - The toy's earlier puppets, modelled from ellipsoids and capsules, are gone.
   - Frames: the picture is exposed 16 times a second (`EXPOSURES`); between exposures nothing on the
     screen moves.
   - Pose by pose: a gait has four poses a stride, and the animator's hand sets each puppet a little off
@@ -89,8 +99,8 @@ the page's own words, this file says so. Where a page refused the fetch, this fi
     two exposures.
 - **The negative.** Wikipedia, *Orthochromasia*, as the fetch tool returned it: an orthochromatic emulsion is
   "sensitive to blue and green light but not red light", so "blue objects … appear lighter, and red ones
-  darker". Built: the projector shader weighs red at 0.05, green at 0.4 and blue at 0.55. The chestnut
-  elytra and the red wax go nearly black, and the pale dusk sky goes white.
+  darker". Built: the projector shader weighs red at 0.05, green at 0.4 and blue at 0.55. The beetle's
+  red-brown wing cases and the red wax go dark, and the pale dusk sky goes white.
 - **The tint.** Flueckiger's *Timeline of Historical Film Colors*, Tinting
   (https://filmcolors.org/timeline-entry/1216/), as the fetch tool returned it: the print was immersed in
   dye baths; "Tinting can be identified by the brighter image parts which are colored uniformely while the
@@ -151,8 +161,8 @@ the page's own words, this file says so. Where a page refused the fetch, this fi
 - The fight's timings (squaring 1.4 s, grapple 2.5 to 5 s, the hold before the claws tear 0.9 s, the
   throw 1.5 s after the lift), the retreat probability (0.8 under a size ratio of 0.9) and the size of the
   winner's advantage are stage choices. The studies give their shape, not these numbers.
-- One female drinks at the sap. The studies stage fights with and without a female; that she stays at the
-  run is the toy's choice.
+- There is no female. The studies stage fights with and without a female; the toy keeps to the males,
+  because on a cut-out puppet she could only pass in front of them or behind them.
 - The losers fly back after 6 to 13 s, so that the evening keeps going.
 
 ## Pages refused

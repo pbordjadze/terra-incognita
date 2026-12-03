@@ -35,10 +35,11 @@ fn out(p: P, q: vec4<f32>, vi: u32) -> PO {
   return o;
 }
 
-@vertex fn vs_main(@builtin(vertex_index) vi: u32, p: P) -> PO { return out(p, p.quad, vi); }
+// a piece that only casts a shadow (under a cut piece of the photograph) gets an empty box here
+@vertex fn vs_main(@builtin(vertex_index) vi: u32, p: P) -> PO { return out(p, p.quad * select(1.0, 0.0, p.look.w > 1.5), vi); }
 @vertex fn vs_shadow(@builtin(vertex_index) vi: u32, p: P) -> PO {
   // a piece that casts no shadow (the thread) gets an empty box
-  return out(p, p.shade * (1.0 - p.look.w), vi);
+  return out(p, p.shade * select(1.0, 0.0, abs(p.look.w - 1.0) < 0.5), vi);
 }
 
 // Where the ray (ro, rd) first meets the piece: (t, normal), t < 0 for a miss.

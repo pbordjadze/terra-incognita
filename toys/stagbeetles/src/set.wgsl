@@ -47,12 +47,12 @@ fn bark_h(x: f32, arc: f32) -> f32 {
 // The sap: a wound near the top on the near side weeping a wet run down the face, frothing at the wound.
 // Returns (wet 0..1, froth 0..1, the wound's dark).
 fn sap(x: f32, th: f32) -> vec3<f32> {
-  let th0 = 0.5;
+  let th0 = 0.3;
   let v = th - th0;
   let drift = 0.2 * sin(v * 4.0 + 1.0) + 0.08 * sin(v * 9.0);
   let w = select(0.0, 0.45 - 0.16 * v + 0.07 * sin(v * 7.0), v > -0.12);
   let dx = abs(x - u.look.z - drift * v);
-  let run = (1.0 - smoothstep(w - 0.15, w + 0.05, dx)) * (1.0 - smoothstep(1.1, 1.35, v));
+  let run = (1.0 - smoothstep(w - 0.15, w + 0.05, dx)) * (1.0 - smoothstep(0.4, 0.55, v));
   let wound = (1.0 - smoothstep(0.2, 0.35, length(vec2<f32>((x - u.look.z) * 0.9, v * 3.0))));
   let bubbles = smoothstep(0.5, 0.75, noise2(vec2<f32>(x * 14.0, th * 45.0)));
   let froth = (1.0 - smoothstep(0.25, 0.5, length(vec2<f32>((x - u.look.z) * 0.8, (v + 0.04) * 2.6)))) * bubbles;

@@ -6,7 +6,7 @@ use crate::wood::top;
 /// How far the camera looks down onto the branch (rad).
 pub const ELEVATION: f64 = 0.33;
 /// How much of the branch the screen's width holds, at least (cm).
-const WIDTH_CM: f64 = 13.0;
+const WIDTH_CM: f64 = 11.5;
 /// ... and its height (cm), so a wide screen still holds the fight.
 const HEIGHT_CM: f64 = 20.0;
 
@@ -28,7 +28,7 @@ impl View {
         let s = (w / WIDTH_CM).min(h / HEIGHT_CM);
         let (se, ce) = ELEVATION.sin_cos();
         // the bark at the sap a little below the middle: the sky above for the flights, room below to fall
-        let o = [w * 0.5, h * 0.62 + top(0.0) * ce * s];
+        let o = [w * 0.5, h * 0.6 + top(0.0) * ce * s];
         View {
             s,
             o,

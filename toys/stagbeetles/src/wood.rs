@@ -2,7 +2,7 @@
 //! studies give (`SOURCES.md`). Males fly in at dusk and walk to the sap; two that meet size each other up,
 //! and the smaller often backs off; otherwise they lock jaws and wrestle, and the winner (most often the
 //! bigger) lifts the loser off the bark and lets it go in the air. The loser falls, and some seconds later
-//! flies back. A female drinks at the sap through it all.
+//! flies back.
 //!
 //! Units: centimetres and seconds. x runs along the branch (right), y away from the camera, z up.
 
@@ -25,8 +25,8 @@ const GONE_BELOW: f64 = 26.0;
 
 /// The branch's centre line height and radius at `x` (cm). Mirrored in `branch.wgsl`.
 pub fn branch(x: f64) -> (f64, f64) {
-    let zc = -0.06 * x + 0.45 * (0.21 * x + 0.5).sin() - 0.22;
-    let r = 3.6 + 0.25 * (0.13 * x + 1.1).sin();
+    let zc = -0.06 * x + 0.45 * (0.21 * x + 0.5).sin() - 3.02;
+    let r = 6.4 + 0.25 * (0.13 * x + 1.1).sin();
     (zc, r)
 }
 
@@ -34,6 +34,13 @@ pub fn branch(x: f64) -> (f64, f64) {
 pub fn top(x: f64) -> f64 {
     let (zc, r) = branch(x);
     zc + r
+}
+
+/// How far a beetle reaches along the bark toward `x` from where it stands (cm): to its antlers' tips if
+/// it faces nearly that way (or is turning to), else to the end of its wing cases.
+pub fn reach(b: &Beetle, x: f64) -> f64 {
+    let toward = b.yaw.cos() * (x - b.x).signum();
+    b.size * if toward > -0.3 { 3.9 } else { 2.3 }
 }
 
 /// The top's slope (rise over run).
@@ -108,15 +115,14 @@ impl Default for Wood {
 }
 
 impl Wood {
-    /// The evening as it opens: two males already locked at the sap, the female drinking, a third flying
-    /// in, a fourth out of sight.
+    /// The evening as it opens: two males already locked at the sap, a third flying in, a fourth out of
+    /// sight.
     pub fn new() -> Wood {
         let mut b = vec![
             Beetle::new(0, Sex::Male, 1.08, SAP_X - 2.9),
             Beetle::new(1, Sex::Male, 0.97, SAP_X + 2.9),
-            Beetle::new(2, Sex::Female, 0.74, SAP_X),
-            Beetle::new(3, Sex::Male, 0.9, -5.0),
-            Beetle::new(4, Sex::Male, 1.0, 8.0),
+            Beetle::new(2, Sex::Male, 0.9, -5.0),
+            Beetle::new(3, Sex::Male, 1.0, 8.0),
         ];
         b[0].yaw = 0.0;
         b[1].yaw = std::f64::consts::PI;
@@ -136,17 +142,14 @@ impl Wood {
         b[1].rear = 0.6;
         b[0].open = 0.4;
         b[1].open = 0.4;
-        b[2].y = 1.4;
-        b[2].yaw = -1.9;
-        b[2].act = Act::Drink;
-        b[3].act = Act::Fly {
+        b[2].act = Act::Fly {
             t: 0.0,
             dur: 6.0,
-            from: [14.0, 3.0, 20.0],
-            to: [6.0, 0.0, top(6.0)],
+            from: [9.0, 3.0, 14.5],
+            to: [-7.5, 0.0, top(-7.5)],
             land: true,
         };
-        b[4].act = Act::Away { t: 9.0 };
+        b[3].act = Act::Away { t: 9.0 };
         Wood {
             beetles: b,
             on: [true; 3],
@@ -224,14 +227,19 @@ impl Wood {
         let t = t + dt;
         let u = (t / dur).clamp(0.0, 1.0);
         let b = &mut self.beetles[i];
-        // a slow, lumbering flight on a wandering path, easing down onto the bark
+        // a slow, lumbering flight on a wandering path, high over whoever is on the bark until it's over its
+        // place, then down onto it
         let e = u * u * (3.0 - 2.0 * u);
+        let d = ((u - 0.55) / 0.45).clamp(0.0, 1.0);
+        let down = d * d * (3.0 - 2.0 * d);
         let wob = (1.0 - u) * 1.6;
         let ph = b.id as f64 * 1.7 + t * 2.3;
         b.p = [
             from[0] + (to[0] - from[0]) * e + wob * ph.sin(),
             from[1] + (to[1] - from[1]) * e + wob * 0.6 * (ph * 0.7).cos(),
-            from[2] + (to[2] - from[2]) * e.powf(0.8) + wob * 0.8 * (ph * 1.3).sin(),
+            from[2]
+                + (to[2] - from[2]) * if land { down } else { e }
+                + wob * 0.8 * (ph * 1.3).sin(),
         ];
         let dx = to[0] - from[0];
         b.yaw = if dx >= 0.0 { 0.0 } else { std::f64::consts::PI };
@@ -276,11 +284,10 @@ impl Wood {
     /// Where a beetle wants to be on the bark: the sap, if the rule holds; else wherever it wanders.
     fn goal_for(&mut self, i: usize) -> f64 {
         let b = &self.beetles[i];
-        if self.on[SAP_RULE] || b.sex == Sex::Female {
+        if self.on[SAP_RULE] {
             // a male comes to the sap from the side he's on, and stops a body's length short of it
             let side = if b.x < SAP_X { -1.0 } else { 1.0 };
-            let off = if b.sex == Sex::Female { 0.0 } else { 3.3 };
-            SAP_X + side * off
+            SAP_X + side * 3.3
         } else {
             self.rng.range(-REACH, REACH)
         }
@@ -291,7 +298,7 @@ impl Wood {
         let b = &self.beetles[i];
         let d = goal - b.x;
         if d.abs() < 0.15 {
-            if (sap && (b.x - SAP_X).abs() < 3.0) || b.sex == Sex::Female {
+            if sap && (b.x - SAP_X).abs() < 3.0 {
                 self.beetles[i].act = Act::Drink;
             } else {
                 let g = self.goal_for(i);
@@ -311,12 +318,11 @@ impl Wood {
         b.relax(dt);
     }
 
-    /// The room beetle `i` keeps from beetle `j` along the bark: their bodies and jaws, end to end.
+    /// The room beetle `i` keeps from beetle `j` along the bark: how far each reaches toward the other (its
+    /// antlers if it faces that way, else its back), and a little more, so no two puppets share the picture.
     fn room(&self, i: usize, j: usize) -> f64 {
         let (a, b) = (&self.beetles[i], &self.beetles[j]);
-        // one on the far side of the branch (the female at the sap) can be passed closer
-        let near = if (a.y - b.y).abs() > 0.8 { 0.6 } else { 1.0 };
-        2.7 * (a.size + b.size) * near
+        reach(a, b.x) + reach(b, a.x) + 0.3
     }
 
     /// Whether beetle `i` at `x` would be inside the room of another on the bark that it's nearer to than
@@ -391,7 +397,8 @@ impl Wood {
                 if a.sex != Sex::Male || b.sex != Sex::Male || !a.free() || !b.free() {
                     continue;
                 }
-                let reach = 3.2 * (a.size + b.size) + 0.6;
+                // (farther than the room two facing keep, so they meet before they stop)
+                let reach = 4.0 * (a.size + b.size) + 0.8;
                 if (a.x - b.x).abs() < reach {
                     self.beetles[i].act = Act::Square { rival: j, t: 0.0 };
                     self.beetles[j].act = Act::Square { rival: i, t: 0.0 };
@@ -404,9 +411,15 @@ impl Wood {
     fn square(&mut self, i: usize, dt: f64, rival: usize, t: f64) {
         let t = t + dt;
         let rx = self.beetles[rival].x;
+        // closer than two facing keep (it came on one's back, and he turned): each steps back a little
+        let back = (self.room(i, rival) - (rx - self.beetles[i].x).abs()).max(0.0);
         let b = &mut self.beetles[i];
         let want = if rx > b.x { 0.0 } else { std::f64::consts::PI };
         b.turn_to(want, dt);
+        if back > 0.0 {
+            b.x -= (rx - b.x).signum() * (0.5 * back).min(1.2 * dt);
+            b.x = b.x.clamp(-REACH, REACH);
+        }
         // up on the hind legs, jaws wide
         b.rear += (0.85 - b.rear) * (dt * 3.0).min(1.0);
         b.open += (1.0 - b.open) * (dt * 4.0).min(1.0);
@@ -448,7 +461,7 @@ impl Wood {
         let grip = self.on[GRIP];
         let (a, r) = (&self.beetles[i], &self.beetles[rival]);
         // locked jaw to jaw: their heads meet half way, and the pair sways as one pushes, then the other
-        let gap = 2.85 * (a.size + r.size);
+        let gap = 2.45 * (a.size + r.size);
         let mid = 0.5 * (a.x + r.x);
         let side = if a.x < r.x { -1.0 } else { 1.0 };
         let shove = 0.55 * (t * 2.6 + i.min(rival) as f64).sin() * if win { 1.0 } else { -1.0 };

@@ -1,4 +1,6 @@
 {
-  "_": "The files the toy loads: none. The oak, its sap and the beetle puppets are built from code, a film frame at a time.",
-  "files": {}
+  "_": "The files the toy loads: the puppet's pieces, cut from a photograph of a real stag beetle (tools/toys/stagbeetles/cut.py). The oak, its sap and the rest are built from code, a film frame at a time.",
+  "files": {
+    "specimen.png": "toys/stagbeetles/data/specimen.png"
+  }
 }

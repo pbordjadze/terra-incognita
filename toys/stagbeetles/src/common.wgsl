@@ -47,8 +47,8 @@ fn ray_o(px: vec2<f32>) -> vec3<f32> {
   return vec3<f32>(x, 0.0, 0.0) + vec3<f32>(0.0, u.cam.w, u.cam.z) * up - view_dir() * 300.0;
 }
 
-fn branch_zc(x: f32) -> f32 { return -0.06 * x + 0.45 * sin(0.21 * x + 0.5) - 0.22; }
-fn branch_r(x: f32) -> f32 { return 3.6 + 0.25 * sin(0.13 * x + 1.1); }
+fn branch_zc(x: f32) -> f32 { return -0.06 * x + 0.45 * sin(0.21 * x + 0.5) - 3.02; }
+fn branch_r(x: f32) -> f32 { return 6.4 + 0.25 * sin(0.13 * x + 1.1); }
 
 // Where the ray from `ro` meets the branch: (t, y, z, 1) or w = 0 for a miss.
 fn hit_branch(ro: vec3<f32>) -> vec4<f32> {

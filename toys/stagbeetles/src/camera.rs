@@ -3,8 +3,10 @@
 //! it (`prims.wgsl`), and the projector showing the last exposure as a tinted print (`projector.wgsl`).
 
 use crate::puppet::Prim;
+use crate::specimen::Sprite;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use toy_kit::gpu::textures::Loading;
 use toy_kit::later::Later;
 use toy_kit::Gpu;
 
@@ -12,9 +14,12 @@ const COMMON: &str = include_str!("common.wgsl");
 const SET: &str = include_str!("set.wgsl");
 const PRIMS: &str = include_str!("prims.wgsl");
 const PROJECTOR: &str = include_str!("projector.wgsl");
+const SPRITES: &str = include_str!("sprites.wgsl");
 
 /// The most pieces one exposure lays (five puppets of about ninety, the froth, the threads).
 pub const MAX_PRIMS: usize = 640;
+/// The most cut pieces one exposure lays (five puppets of about fifteen).
+pub const MAX_SPRITES: usize = 128;
 /// The set is built in this many bands, one a frame.
 const BANDS: u32 = 24;
 /// What the set and the exposures are kept in: light, and finer in the darks than linear bytes.
@@ -29,6 +34,7 @@ struct Pipes {
     set: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     prims: wgpu::RenderPipeline,
+    sprites: wgpu::RenderPipeline,
     projector: wgpu::RenderPipeline,
 }
 
@@ -55,6 +61,10 @@ pub struct Camera {
     exposed: bool,
     /// whether the last band's work is done on the GPU (set from its completion callback)
     idle: Arc<AtomicBool>,
+    /// the cut pieces of the photographed beetle: loading, then bound
+    sheet: Option<Loading>,
+    read_sheet: Option<wgpu::BindGroup>,
+    sprites: wgpu::Buffer,
 }
 
 fn texture(
@@ -323,8 +333,58 @@ fn puppets(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> (wgpu::RenderPipeline, wgp
     (shadow, prims)
 }
 
+/// The cut pieces' pipeline: the sheet's pieces at their depths among the rendered parts.
+fn cutouts(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
+    let shader = gpu.shader("stagbeetles sprites", &format!("{COMMON}\n{SPRITES}"));
+    let layout = gpu
+        .device
+        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("stagbeetles sprites"),
+            bind_group_layouts: &[Some(bgl)],
+            immediate_size: 0,
+        });
+    let attrs = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
+    gpu.device
+        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("stagbeetles sprites"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_sprite"),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Sprite>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &attrs,
+                })],
+                compilation_options: Default::default(),
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_sprite"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: STORE,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+}
+
 impl Camera {
-    pub fn new(gpu: &Gpu, size: [u32; 2]) -> Camera {
+    /// `sheet` is the PNG of the puppet's cut pieces.
+    pub fn new(gpu: &Gpu, size: [u32; 2], sheet: Vec<u8>) -> Camera {
         let uniform = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("stagbeetles u"),
             size: 96,
@@ -353,6 +413,7 @@ impl Camera {
                     set: full(&gpu, "stagbeetles set", SET, &bgl, STORE),
                     shadow,
                     prims,
+                    sprites: cutouts(&gpu, &bgl),
                     projector: full(&gpu, "stagbeetles projector", PROJECTOR, &bgl, gpu.format),
                 }
             })
@@ -366,13 +427,40 @@ impl Camera {
             targets,
             band: 0,
             idle: Arc::new(AtomicBool::new(true)),
+            sheet: Some(Loading::new("stagbeetles sheet", sheet, 4, true)),
+            read_sheet: None,
+            sprites: gpu.buffer(&wgpu::BufferDescriptor {
+                label: Some("stagbeetles cut pieces"),
+                size: (MAX_SPRITES * std::mem::size_of::<Sprite>()) as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
             exposed: false,
         }
     }
 
-    /// Whether the pipelines are made (for the toy's `warm`).
-    pub fn ready(&mut self) -> bool {
-        self.pipes.ready()
+    /// Whether the pipelines are made and the sheet of pieces loaded (for the toy's `warm`), a step of
+    /// each at a time; an error once, if the sheet can't be read (then it goes on without it).
+    pub fn ready(&mut self, gpu: &Gpu) -> anyhow::Result<bool> {
+        if let Some(l) = &mut self.sheet {
+            match l.step(gpu) {
+                Ok(false) => return Ok(false),
+                Ok(true) => {
+                    if let Some(t) = l.texture() {
+                        self.read_sheet =
+                            Some(bind(gpu, &self.bgl, &self.uniform, &t.view, &self.sampler));
+                    }
+                    self.sheet = None;
+                    return Ok(false);
+                }
+                Err(e) => {
+                    // given up on: the puppets' shadows and wax still go on the film
+                    self.sheet = None;
+                    return Err(e);
+                }
+            }
+        }
+        Ok(self.pipes.ready())
     }
 
     /// Whether the set is whole.
@@ -457,11 +545,16 @@ impl Camera {
     }
 
     /// Makes an exposure: the set, the puppets' shadows on it, the puppets.
-    pub fn expose(&mut self, gpu: &Gpu, prims: &[Prim]) {
+    pub fn expose(&mut self, gpu: &Gpu, prims: &[Prim], sprites: &[Sprite]) {
         let n = prims.len().min(MAX_PRIMS);
         if n > 0 {
             gpu.queue
                 .write_buffer(&self.instances, 0, bytemuck::cast_slice(&prims[..n]));
+        }
+        let ns = sprites.len().min(MAX_SPRITES);
+        if ns > 0 {
+            gpu.queue
+                .write_buffer(&self.sprites, 0, bytemuck::cast_slice(&sprites[..ns]));
         }
         let pipes = self.pipes.wait();
         let t = &self.targets;
@@ -512,6 +605,12 @@ impl Camera {
                 pass.draw(0..6, 0..n as u32);
                 pass.set_pipeline(&pipes.prims);
                 pass.draw(0..6, 0..n as u32);
+            }
+            if let (true, Some(sheet)) = (ns > 0, &self.read_sheet) {
+                pass.set_bind_group(0, sheet, &[]);
+                pass.set_vertex_buffer(0, self.sprites.slice(..));
+                pass.set_pipeline(&pipes.sprites);
+                pass.draw(0..6, 0..ns as u32);
             }
         }
         gpu.queue.submit([enc.finish()]);

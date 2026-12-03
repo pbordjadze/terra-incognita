@@ -105,7 +105,7 @@ pub fn rotate(v: [f64; 3], a: [f64; 3], ang: f64) -> [f64; 3] {
 /// Where the hind legs bear when a beetle rears (local, at size 1).
 pub const PIVOT: [f64; 3] = [-1.5, 0.0, 0.0];
 /// The tips of a male's jaws, closed (local, at size 1).
-pub const JAW_TIP: [f64; 3] = [3.55, 0.0, 0.95];
+pub const JAW_TIP: [f64; 3] = [3.75, 0.0, 1.3];
 /// Where a held beetle is gripped: across its pronotum (local, at size 1).
 pub const GRIPPED: [f64; 3] = [0.7, 0.0, 0.8];
 

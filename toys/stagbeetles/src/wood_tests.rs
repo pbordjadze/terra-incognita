@@ -49,11 +49,11 @@ fn beetles_on_the_bark_keep_their_room() {
         for i in 0..w.beetles.len() {
             for j in i + 1..w.beetles.len() {
                 let (a, b) = (&w.beetles[i], &w.beetles[j]);
-                if !a.on_bark() || !b.on_bark() || rivals(a) == Some(j) || (a.y - b.y).abs() > 0.8 {
+                if !a.on_bark() || !b.on_bark() || rivals(a) == Some(j) {
                     continue;
                 }
-                let r = (a.x - b.x).abs() / (2.7 * (a.size + b.size));
-                if r < 0.5 {
+                let r = (a.x - b.x).abs() / (reach(a, b.x) + reach(b, a.x));
+                if r < 1.0 {
                     println!(
                         "TOO CLOSE {r:.2} {i} {:?} @{:.1} / {j} {:?} @{:.1}",
                         a.act, a.x, b.act, b.x
@@ -63,5 +63,9 @@ fn beetles_on_the_bark_keep_their_room() {
             }
         }
     }
-    assert!(worst > 0.7, "two beetles came to {worst:.2} of their room");
+    // their pictures never overlap: antlers to back, or back to back, with room between
+    assert!(
+        worst >= 1.0,
+        "two beetles came to {worst:.2} of their reach"
+    );
 }
