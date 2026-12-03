@@ -50,7 +50,7 @@ fn sky(u: f32, up: f32) -> vec3<f32> {
   // up: how far above the horizon, as a slope (elevation over distance)
   let wet = s.river.z;
   let a = clamp(up * 2.2, 0.0, 1.0);
-  var c = mix(vec3<f32>(0.8, 0.84, 0.88), mix(vec3<f32>(0.42, 0.58, 0.86), vec3<f32>(0.55, 0.62, 0.74), wet), sqrt(a));
+  var c = mix(vec3<f32>(0.74, 0.82, 0.9), mix(vec3<f32>(0.36, 0.54, 0.88), vec3<f32>(0.55, 0.62, 0.74), wet), sqrt(a));
   // the monsoon's towering clouds, the dry season's thin haze; they drift slowly
   let p = vec2<f32>(u / max(up + 0.06, 0.06) * 0.35 + s.a.z * 0.004, 1.0 / (up + 0.08));
   let cloud = smoothstep(0.42 - 0.12 * wet, 0.75, fbm(p * vec2<f32>(1.0, 0.45)));
@@ -176,12 +176,26 @@ fn house(h: House, x: f32, e: f32, near: bool) -> vec4<f32> {
   }
   // walls of plaited palm leaf, shaded under the eaves, with a dark door and a shutter open
   if (X > 0.04 && X < 0.96 && e >= fl + 0.05 && e < eave) {
-    let rib = 0.85 + 0.15 * sin(x * 22.0) * sin(e * 20.0);
-    var wall = vec3<f32>(0.62, 0.52, 0.37) * rib * (0.75 + 0.25 * (e - fl) / 2.5);
-    wall = wall * mix(1.0, 0.6, smoothstep(eave - 0.8, eave, e));
-    if (abs(X - 0.42) < 0.07 && e < fl + 1.9) { wall = vec3<f32>(0.2, 0.15, 0.11); }
-    if (abs(X - 0.74) < 0.08 && e > fl + 0.9 && e < fl + 1.7) { wall = vec3<f32>(0.24, 0.18, 0.13); }
+    // some houses of plaited palm leaf, some of weathered planks
+    let planks = h.seed > 0.5;
+    let rib = select(0.85 + 0.15 * sin(x * 22.0) * sin(e * 20.0),
+                     0.8 + 0.2 * n1(floor(x * 4.0) * 3.1 + h.seed * 20.0) - 0.15 * step(0.92, fract(x * 4.0)),
+                     planks);
+    let tone = select(vec3<f32>(0.62, 0.52, 0.37), vec3<f32>(0.46, 0.36, 0.26), planks);
+    var wall = tone * rib * (0.75 + 0.25 * (e - fl) / 2.5);
+    wall = wall * mix(1.0, 0.55, smoothstep(eave - 0.9, eave, e));
+    let door = 0.3 + 0.3 * h.seed;
+    if (abs(X - door) < 0.07 && e < fl + 1.9) { wall = wall * 0.35; }
+    if (abs(X - door - 0.32) < 0.08 && e > fl + 0.9 && e < fl + 1.6) { wall = wall * 0.4; }
+    // a cloth hung out on the rail to dry
+    if (h.seed < 0.3 && X > 0.6 && X < 0.82 && e > fl + 0.3 && e < fl + 1.0) {
+      wall = vec3<f32>(0.75, 0.32, 0.24) * (0.85 + 0.15 * sin(x * 30.0));
+    }
     c = vec4<f32>(wall, 1.0);
+  }
+  // the veranda's rail along the front
+  if (X > -0.02 && X < 1.02 && e > fl + 0.05 && e < fl + 0.9 && (abs(e - fl - 0.85) < 0.05 || fract(X * 14.0) < 0.12)) {
+    c = vec4<f32>(0.3, 0.24, 0.17, 1.0);
   }
   // the thatched roof: a hip, wider than the walls at the eaves
   let over_ = 0.1 - 0.42 * clamp((e - eave) / (ridge - eave), 0.0, 1.0);
@@ -255,9 +269,13 @@ fn racer(b: vec4<f32>, x: f32, e: f32, level: f32) -> vec4<f32> {
   // forty paddlers kneeling in a row, in the pagoda's colours, digging together
   let seat = fract(lx / 0.6);
   let n = floor(lx / 0.6);
-  if (abs(lx) < half - 2.0 && abs(seat - 0.5) < 0.3 && e > level + 0.4 && e < level + 1.15) {
-    let head = e > level + 0.95;
-    c = vec4<f32>(select(vec3<f32>(0.72, 0.18, 0.15), vec3<f32>(0.28, 0.2, 0.15), head), 1.0);
+  let lean = 0.12 * sin(s.a.z * 7.0 - n * 0.1);
+  let body = vec2<f32>(seat - 0.5 - lean * (e - level - 0.4), e - level - 0.4);
+  if (abs(lx) < half - 2.0 && abs(body.x) < 0.11 && body.y > 0.0 && body.y < 0.6) {
+    c = vec4<f32>(0.75, 0.2, 0.16, 1.0);
+  }
+  if (abs(lx) < half - 2.0 && length(body - vec2<f32>(0.0, 0.72)) < 0.11) {
+    c = vec4<f32>(0.3, 0.21, 0.15, 1.0);
   }
   let dig = sin(s.a.z * 7.0 - n * 0.1);
   let pl = vec2<f32>(seat - 0.5 + 0.25 * dig, e - level - 0.5);
@@ -322,7 +340,12 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   var c = mix(body, refl * 0.92, fres);
   // the current's lines: slicks and glints drawn out along the flow
   let slick = n2(vec2<f32>((x - flow * s.a.z * 1.0) * 0.25, zw * 1.3));
-  c = c * (0.9 + 0.22 * slick) + vec3<f32>(0.25) * smoothstep(0.78, 0.95, n2(p * vec2<f32>(1.0, 2.0))) * fres;
+  c = c * (0.9 + 0.22 * slick);
+  // the sky caught on the ripples' backs, small and bright, carried on the current: on a long plate they
+  // draw out into lines along it
+  let gp = vec2<f32>((x - flow * s.a.z) * 1.6, zw * 3.0);
+  let glint = smoothstep(0.86, 0.97, n2(gp)) * (0.5 + 0.5 * n2(gp * 0.21 + 4.0)) * smoothstep(14.0, 34.0, zw);
+  c = c + vec3<f32>(1.1, 1.08, 1.0) * glint * (0.3 + 0.7 * fres) * (0.5 + 0.5 * min(abs(flow), 1.0));
   // the rafts of floating plants, and the darker water just round them
   for (var i = 0; i < CLUMPS; i = i + 1) {
     let r = s.things[i];
@@ -392,5 +415,5 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   }
   // the tropics' colours are stronger than these paints: lift them together
   let lum = dot(c, vec3<f32>(0.3, 0.55, 0.15));
-  return vec4<f32>(max(mix(vec3<f32>(lum), c, 1.4), vec3<f32>(0.0)), 1.0);
+  return vec4<f32>(max(mix(vec3<f32>(lum), c, 1.7), vec3<f32>(0.0)), 1.0);
 }

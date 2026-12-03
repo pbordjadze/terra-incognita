@@ -2,7 +2,7 @@
 //! Great Lake, and the Tonlé Sap, which drains the lake into the Mekong at Phnom Penh, runs backward up into
 //! it; the lake grows about fivefold over its forest and the water climbs the stilts of its villages; in
 //! October the river turns and drains it (`river.rs`). Seen from a platform on the river's bank above
-//! Phnom Penh, among stilt houses like Kampong Phluk's; the year runs a month every five seconds, and a
+//! Phnom Penh, among stilt houses like Kampong Phluk's; the year runs a month every seven and a half seconds, and a
 //! drag runs it by hand. Rafts of floating plants show which way the current runs (`drift.rs`).
 //!
 //! Made as the Archives of the Planet's operators made their colour plates (1909–1931): on Lumière
@@ -29,17 +29,19 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (104.918, 11.618);
 
 /// The day it opens on (August 24: the river running backward, three weeks before it turns), and the
-/// year's pace left alone (days a second: a month in five seconds).
+/// year's pace left alone (days a second: a month in seven and a half seconds).
 const OPEN_DAY: f64 = 236.0;
-const PACE: f64 = 6.0;
+const PACE: f64 = 4.0;
 /// Days a drag across the plate's whole width runs.
 const DRAG_DAYS: f64 = 150.0;
 /// The exposure: its time constant at rest, the longest a held finger makes it, how fast it lengthens;
 /// a snapshot's (the switch off: no plate was ever that fast).
-const EXPOSURE: f32 = 1.1;
-const LONGEST: f32 = 9.0;
+const EXPOSURE: f32 = 0.45;
+const LONGEST: f32 = 5.0;
 const LENGTHEN: f32 = 2.2;
 const SNAPSHOT: f32 = 0.02;
+/// The exposure's gain: the lens's stop and the plate's speed together.
+const GAIN: f32 = 2.9;
 /// A grain's size on the screen, in points (real grains were a hundredth of a millimetre: SOURCES.md).
 const GRAIN_PT: f32 = 0.85;
 /// Points a finger moves before it is a drag; seconds before a still finger is a hold, not a tap.
@@ -291,9 +293,8 @@ impl Toy for TonleSap {
             None => return,
         };
         let u = self.uniform(light);
-        let time = (self.t % 10_000.0) as f32;
         if let Some(plate) = self.plate.get_mut() {
-            plate.frame(&ctx.gpu, &mut enc, target, &u, share, 3.4, time);
+            plate.frame(&ctx.gpu, &mut enc, target, &u, share, GAIN);
         }
         ctx.gpu.queue.submit([enc.finish()]);
     }
@@ -360,9 +361,9 @@ impl Toy for TonleSap {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In the monsoon the Mekong rises above the Great Lake, so the Tonlé Sap runs backward, up into it. The lake grows about fivefold.",
-            "In October the Mekong falls below the lake, and the river turns and drains it.",
-            "Drag through the months. Tap the water to drop plants and watch which way they go. Hold for a longer exposure.",
+            "Each monsoon the Mekong rises above Cambodia's Great Lake. Which way does the river between them run?",
+            "Backward, up into the lake, which grows about fivefold. In October it turns and drains it.",
+            "Drag through the months. Tap the water to drop plants. Hold for a longer exposure.",
         ]))
     }
 
@@ -388,15 +389,15 @@ fn museum() -> Vec<info::Exhibit> {
         )
         .see("See the plates at the Musée Albert-Kahn", "https://collections.albert-kahn.hauts-de-seine.fr/"),
         Exhibit::sound(
-            "Cambodian music on disc",
-            "Recorded in Paris for the Exposition coloniale, 1931",
-            "Among the first discs of Khmer music. The river here plays a pinpeat's xylophone, gongs and cymbals, as off a 78.",
+            "Léng-Prèy, a walk in the forest",
+            "A mohori orchestra, recorded in Paris on 25 July 1931",
+            "A 78 for the Musée de la parole et du geste: a 21-bar roneat and the chhing's little cymbals. Here the river plays them.",
         )
-        .see("Listen at the CNRS sound archive", "https://archives.crem-cnrs.fr/archives/items/CNRSMH_I_1932_001_055_02"),
+        .see("Listen at the CNRS sound archive", "https://archives.crem-cnrs.fr/archives/items/CNRSMH_I_1932_001_061_01/"),
         Exhibit::real(
             "The Tonlé Sap's flood pulse",
             "Cambodia's Great Lake and the river that feeds and drains it",
-            "Which way does it run? Up into the lake from May or June, out again from October or November.",
+            "It runs up into the lake from May or June, and out again from October or November.",
         )
         .see("Read about the Tonlé Sap", "https://en.wikipedia.org/wiki/Tonl%C3%A9_Sap"),
         Exhibit::place(

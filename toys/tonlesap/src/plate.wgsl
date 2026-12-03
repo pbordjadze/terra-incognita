@@ -8,7 +8,7 @@
 struct P {
   // screen px wide, high, a grain's size (px), the exposure's gain
   a: vec4<f32>,
-  // the plate's number, time (s), 0, 0
+  // the plate's number, 0, 0, 0
   b: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> pu: P;
@@ -56,7 +56,7 @@ fn silver(l: vec3<f32>, k: f32) -> f32 {
   let e = dot(l, sens) / dot(sens, vec3<f32>(1.0));
   // first development: the negative's density rises along its curve with the log of the exposure
   let logE = log2(max(e * pu.a.w, 1e-5));
-  let neg = 1.0 / (1.0 + exp(-1.4 * (logE + 0.1)));
+  let neg = 1.0 / (1.0 + exp(-1.6 * (logE + 0.1)));
   // reversal: the silver left is what the first development did not take
   return pow(10.0, -2.0 * (1.0 - neg)) * 0.97 + 0.012;
 }

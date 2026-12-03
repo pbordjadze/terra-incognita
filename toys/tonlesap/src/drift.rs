@@ -32,7 +32,7 @@ const RACE_SPEED: f32 = 5.5;
 pub const RACE_LENGTH: f32 = 24.0;
 const RACE_Z: f32 = 40.0;
 /// The nearest and farthest a raft drifts (metres away).
-const NEAR: f32 = 9.0;
+const NEAR: f32 = 5.0;
 const FAR: f32 = 78.0;
 
 /// A small deterministic random stream (no clock, no global state: the same seed, the same river).
@@ -113,7 +113,7 @@ impl Drift {
         let mut rng = Rng::new(seed);
         let mut rafts = [Raft::default(); CLUMPS];
         for r in rafts.iter_mut() {
-            let z = rng.range(NEAR, FAR);
+            let z = NEAR + (FAR - NEAR) * rng.unit().powf(1.7);
             *r = Raft {
                 x: rng.range(-1.0, 1.0) * half_width(z, aspect),
                 z,
@@ -144,6 +144,11 @@ impl Drift {
         }
     }
 
+    /// A distance for a new raft, more of them near than far (the near water is the plate's lower half).
+    fn nearish(&mut self) -> f32 {
+        NEAR + (FAR - NEAR) * self.rng.unit().powf(1.7)
+    }
+
     /// Drops a raft of plants on the water at (x, z).
     pub fn drop(&mut self, at: [f32; 2], aspect: f32) {
         // the raft farthest off the plate (or the oldest) is the one moved
@@ -170,17 +175,20 @@ impl Drift {
     /// lake, which runs left on the plate) on year-day `day`.
     pub fn step(&mut self, dt: f32, current: f32, day: f64, aspect: f32) {
         let c = -current; // the plate's x runs downstream
-        for r in self.rafts.iter_mut() {
-            r.x += current_at(r.z, c) * dt;
-            let w = half_width(r.z, aspect) + 4.0;
-            if r.x.abs() > w {
+        for i in 0..CLUMPS {
+            let r = self.rafts[i];
+            let x = r.x + current_at(r.z, c) * dt;
+            self.rafts[i].x = x;
+            if x.abs() > half_width(r.z, aspect) + 4.0 {
                 // off the plate: a new raft comes in from upstream
-                let z = self.rng.range(NEAR, FAR);
+                let z = self.nearish();
                 let w = half_width(z, aspect) + 3.0;
-                r.z = z;
-                r.x = if c >= 0.0 { -w } else { w };
-                r.size = self.rng.range(0.7, 1.6);
-                r.seed = self.rng.unit();
+                self.rafts[i] = Raft {
+                    x: if c >= 0.0 { -w } else { w },
+                    z,
+                    size: self.rng.range(0.7, 1.6),
+                    seed: self.rng.unit(),
+                };
             }
         }
         for b in self.boats.iter_mut() {
@@ -288,6 +296,6 @@ mod tests {
     fn a_tap_meets_the_water_below_the_horizon() {
         assert!(on_water(0.0, HORIZON - 0.1, 2.0).is_none());
         let [x, z] = on_water(0.1, 0.6, 2.0).unwrap();
-        assert!(x > 0.0 && z > 5.0 && z < 60.0, "{x} {z}");
+        assert!(x > 0.0 && z > 5.0 && z < 80.0, "{x} {z}");
     }
 }

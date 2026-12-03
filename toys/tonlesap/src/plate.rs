@@ -376,7 +376,6 @@ impl Plate {
         u: &SceneU,
         share: f32,
         gain: f32,
-        time: f32,
     ) {
         if self.fresh_grains {
             let g = [
@@ -421,7 +420,7 @@ impl Plate {
                 self.grain_px,
                 gain,
             ],
-            b: [self.number as f32, time, 0.0, 0.0],
+            b: [self.number as f32, 0.0, 0.0, 0.0],
         };
         gpu.queue
             .write_buffer(&self.plate_u, 0, bytemuck::bytes_of(&pu));

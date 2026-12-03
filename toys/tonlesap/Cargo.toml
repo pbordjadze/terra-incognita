@@ -19,5 +19,9 @@ anyhow = { workspace = true }
 name = "tonlesap-check"
 path = "src/bin/check.rs"
 
+[[bin]]
+name = "tonlesap-bench"
+path = "src/bin/bench.rs"
+
 [lints]
 workspace = true

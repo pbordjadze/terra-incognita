@@ -1,11 +1,11 @@
-//! The sound: the river played by a pinpeat, heard off a 1931 disc (`disc.rs`).
+//! The sound: the river played by Khmer musicians, heard off a 1931 disc (`disc.rs`).
 //!
-//! - The roneat ek, the ensemble's leading xylophone, plays a slow line on the Khmer scale (seven equal steps,
-//!   five of them used) in octaves. The line follows the river: while it runs backward, up into the lake, the
+//! - The roneat ek, the leading xylophone of the mohori orchestra recorded in Paris in 1931 (and of the
+//!   pinpeat), plays a slow line on the Khmer scale (seven equal steps, five of them used) in octaves. The line follows the river: while it runs backward, up into the lake, the
 //!   line climbs; when it drains, the line falls; the faster the current, the closer the notes; at slack
 //!   water, hardly a note.
-//! - The kong vong's gongs when the river turns. The chhing's little cymbals keep the time under it all,
-//!   open and closed in turn.
+//! - The pinpeat's kong vong gongs when the river turns. The chhing's little cymbals (on the 1931 disc too)
+//!   keep the time under it all, open and closed in turn.
 //! - In November, when a racing boat passes, the skor thom drums its paddlers' stroke and the chhing
 //!   quickens.
 //! - The river's own: the water lapping at the stilts (louder with the current), the monsoon's showers on it,
@@ -228,7 +228,7 @@ impl Pinpeat {
         self.beat_in -= dt;
         if self.beat_in <= 0.0 {
             self.beats = self.beats.wrapping_add(1);
-            let open = self.beats % 2 == 0;
+            let open = self.beats.is_multiple_of(2);
             let shape = if open { &band::CHHING } else { &band::CHHAP };
             let amp = if racing { 0.16 } else { 0.06 };
             self.chhing.strike(2_900.0, amp, shape, sr);
