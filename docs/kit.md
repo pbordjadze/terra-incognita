@@ -1,5 +1,8 @@
 # The kit and the shared tooling (the seam)
 
+Adrift was retired on Dec 3, 2026 (whole on the branch `before-adrift-retirement-2026-12-03`): what
+below names Adrift, `adrift/` or `tools/adrift/` is history.
+
 Published Nov 3, 2026, before any of it is built, so every session that uses the engine can see what is
 coming, object, and build against it. The conductor of this work owns `tools/kit/` and this file; the
 toys' conductor owns `toys/`, Adrift's owns `adrift/` and `tools/adrift/`. A change in someone else's
@@ -56,8 +59,7 @@ What the kit carries (✓ exists today, + to be added, each extracted from where
 | **Many plans, one process**: `check play-all <dir> -j N` (the GPU and data loaded once) | `check.rs` | + | the 51-launch suite |
 | **A clip**: `check clip <plan> out.mp4`: 1080×1920, 30 fps, H.264 yuv420p + AAC, the plan's sound mixed in, ready for TikTok | `check.rs` + `tools/kit/clip.sh` | + | `tools/adrift/tiktok.sh` |
 
-Not in the kit (yet): Adrift's sea, journeys, studio and conducting stay in adrift-core. Adrift moving
-its globe onto the kit is Adrift's conductor's call, offered, not scheduled.
+Not in the kit: Adrift's sea, journeys, studio and conducting, retired with Adrift (Dec 3, 2026).
 
 ## 2. Shared tooling (`tools/kit/`, any app)
 

@@ -6,14 +6,15 @@ row 217). It opens on the whole Earth with a light for each toy (`doors.rs`); a 
 card, live (`card.rs`), and a touch on the card opens the toy, linked into Terra's one library (`rooms.rs`);
 the Earth mark or a pinch out puts it back in its card.
 It is the only toy app: the toys it links ship only inside it, and CI builds Terra's IPA, never a toy's
-(`tools/toys/ci_plan.py`); a toy it doesn't hold isn't on the phone. Beside it is Adrift (`adrift/`), in the same
-SideStore source. This file is the map and the rules.
+(`tools/toys/ci_plan.py`); a toy it doesn't hold isn't on the phone. This file is the map and the rules.
 
 The Xcode-built Terra that came first (`App/`: a Metal globe with clouds and a moving sea, the quiet
 globe's rules, a workbench of prototypes and runtime-3 packs, the playground and its previews, the
 Persian and Wikipedia styles) was retired on November 13, 2026 with its CI, packs pipeline and tools; it
 is whole on the branch `before-xcode-retirement-2026-11-13`. The experiences retired before it are at
-`before-retirement-2026-10-31`.
+`before-retirement-2026-10-31`. Adrift, the separate glass-floats app beside Terra in the SideStore
+source, was retired on December 3, 2026 with its CI and tools; it is whole on
+`before-adrift-retirement-2026-12-03`.
 
 ## Documentation scope
 
@@ -32,22 +33,17 @@ before design work. Keep design discussions and plans in that private repository
   (`index.html`), the web's frame as `main.swift` is the iPhone's, and a link's `#<toy id>` opening that toy; built by `tools/toys/web_build.sh`, pushed by CI to the `web` branch
   (CI owns it), which the owner's site serves at an unlisted path. Browsers' WebAssembly has no threads or clock:
   a toy uses `toy_kit::wall_clock()` and never spawns a thread on wasm32.
-- **Adrift** (`adrift/`): glass floats on the real sea, Rust on wgpu; `adrift/README.md`, its rulings
-  in `DECISIONS.md`, its sources in `SOURCES.md`.
 - **The Earth's data** (`Globe/`): the coast's and borders' distance fields (`geo.png`), terrain,
   `ids.png` and `globe.json`, twelve months' ground and sea ice and the sea floor (`Globe/ground/`), the
-  night's lights (`night.jpg`), the month's ocean currents (`Globe/ocean/`) and Libertinus. Adrift and
-  the toys name what they borrow in their `manifest.json`. Built by `tools/globe/build.py`,
+  night's lights (`night.jpg`), the month's ocean currents (`Globe/ocean/`) and Libertinus. The toys name what they borrow in their `manifest.json`. Built by `tools/globe/build.py`,
   `ground.py`, `night.py` (Natural Earth, GEBCO, NASA's Blue and Black Marble, NSIDC) and
   `tools/ocean/build.py` (the NOAA Global Drifter Program); their docstrings are the layouts. Rebuild,
   never hand-edit; the textures are read as decoded, without colour management, which would bend the
   distances.
-- **Tools** (`tools/`): `tools/toys/` and `tools/kit/` (the toys and the kit), `tools/adrift/` (Adrift's
-  data and studies), `tools/globe/` and `tools/ocean/` (the data above). Every one is listed in
+- **Tools** (`tools/`): `tools/toys/` and `tools/kit/` (the toys and the kit), `tools/globe/` and `tools/ocean/` (the data above). Every one is listed in
   `docs/tools.md` or `docs/kit.md`: read them before building one.
 - **CI** (`.github/workflows/`): `toys.yml` (the toys and Terra: Linux checks of every plan, then on
-  `main` or with `[toys-ipa terra]` Terra's IPA on macOS, released as `terra-build-<n>`), `adrift.yml`
-  (Adrift, the same shape, `[adrift-ipa]`), and `lint.yml` (Linux, first in both; `ci/lint.sh`). Each
+  `main` or with `[toys-ipa terra]` Terra's IPA on macOS, released as `terra-build-<n>`) and `lint.yml` (Linux, first; `ci/lint.sh`). It
   regenerates the SideStore source on the `sidestore` branch after a release (`ci/sidestore_publish.sh`,
   `ci/sidestore_apps.json`); CI owns that branch. Every macOS job builds with the one Xcode `ci/xcode.sh`
   names.
@@ -62,9 +58,10 @@ before design work. Keep design discussions and plans in that private repository
 Every version is named in one place: Rust in `rust-toolchain.toml` (`ci/rust.sh` installs it in CI), Xcode
 in `ci/xcode.sh`, crates in each workspace's `Cargo.toml` with `Cargo.lock`, actions at their major tag
 in the workflows, Python's in `tools/requirements.txt`; naga-cli, wasm-bindgen-cli and SwiftLint at their
-install lines (`toys.yml`, `adrift.yml`, `lint.yml`).
+install lines (`toys.yml`, `lint.yml`).
 - Dependabot (`.github/dependabot.yml`) opens one grouped pull request a week per ecosystem (cargo,
-  actions, pip). Take one onto a branch with a `[toys-ipa terra]` tag in its first line, let the Linux
+  actions, pip). Take one onto a branch with a `[toys-ipa terra]` tag in its first line (a cargo one also runs
+  `python3 tools/toys/notices.py`, or lint fails on the acknowledgements), let the Linux
   checks and lint pass, then merge as usual; a wgpu major goes on its own branch (it moves toy-kit's
   iPhone limits in `budget.rs` and the launch check's naga), proven by `tools/toys/same_pictures.py`.
 - By hand, about monthly: Rust's newest stable into `rust-toolchain.toml`, Xcode's into `ci/xcode.sh`,
@@ -104,7 +101,10 @@ The same rules as the owner's other apps (painting-company's CLAUDE.md › Revie
   bundled or shown inside. The one exception to
   the network (the owner's choice, Nov 30 2026): each time in a toy, with its reaction and no id of
   anyone, goes to Terra's visits endpoint (`tools/visits/README.md`); the privacy manifest and the store's
-  label say so, and anything more sent is the owner's to decide.
+  label and `PRIVACY.md` say so, and anything more sent is the owner's to decide.
+- The store's pages are `PRIVACY.md`, `SUPPORT.md` and `ACKNOWLEDGEMENTS.md` (`tools/toys/notices.py`), copied as
+  written to the owner's site (`/terraforma-privacy/`, `/terraforma-support/`, `/terraforma-acknowledgements/`),
+  where the App Store listing links: change them here first, then there.
 - The macOS runners are shared with paint-by-number and pigeon: look at their Actions runs before
   a push, one branch at a time while paint-by-number's `main` runs.
 - A tool you write to check or measure your own work (a harness, a preview, a shim) is committed
