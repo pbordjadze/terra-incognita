@@ -324,18 +324,43 @@ impl Toy for Gores {
             strokes.push(Stroke::tap(0.3, c));
             start = 3.6;
         }
-        // the north-east hand as it will be once flat, drawn out and up
+        // the tap is a touch, so the hands then wait for the reader: the demo draws one out. Already flat
+        // and untouched, the hands draw the sheet out to Mercator's by themselves: the demo waits for
+        // that, then pushes the north-east hand back in, the map going back to its gores.
+        let waits = self.sheet.flat() && !self.touched;
+        let stretch = if waits {
+            1.0
+        } else if self.sheet.flat() {
+            self.sheet.stretch
+        } else {
+            0.0
+        };
+        if waits {
+            start += (1.0 - self.sheet.stretch.clamp(0.0, 1.0)) as f64 * 3.0 + 0.8;
+        }
         let mut flat = Sheet::new();
         flat.peel = 1.0;
         flat.peel_to = 1.0;
-        flat.stretch = self.sheet.stretch;
-        flat.shape = self.sheet.shape;
+        flat.stretch = stretch;
+        flat.shape = skin::Shape {
+            close: stretch,
+            tall: if self.sheet.on[sheet::TRUE_SHAPES] {
+                stretch
+            } else {
+                0.0
+            },
+            cut: if self.sheet.on[sheet::CUT] { 1.0 } else { 0.0 },
+        };
         let h = hands::hand_px(&flat, &self.view, 1.0, 1.0);
         let from = [h[0] as f64 / k, h[1] as f64 / k];
-        let to = [from[0] + 34.0, from[1] - 70.0];
+        let to = if stretch > 0.5 {
+            [from[0] - 60.0, from[1] + 50.0]
+        } else {
+            [from[0] + 34.0, from[1] - 70.0]
+        };
         strokes.push(Stroke::drag(start, 1.6, from, to));
         Some(Demo::new(
-            "A globe's paper skin. Drag a brass hand out.",
+            "A globe's paper skin. Drag a brass hand.",
             strokes,
         ))
     }

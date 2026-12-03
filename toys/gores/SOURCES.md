@@ -25,7 +25,7 @@ on a ball, peeled off and pulled flat into Mercator's map of 1569. Drawn as Merc
 
 The geometry (skin.rs) is exact: a gore's row at latitude φ keeps its true width (cos φ of the equator's);
 closing the gaps stretches it by sec φ; Mercator's rows lie at ln tan(π/4 + φ/2), whose slope is sec φ,
-so the stretch is the same both ways and shapes keep true. His map stops short of the poles (85° here).
+so the stretch is the same both ways and shapes keep true. His map stops short of the poles (80° here).
 
 ## The look: Mercator's globe, Leuven, 1541
 
