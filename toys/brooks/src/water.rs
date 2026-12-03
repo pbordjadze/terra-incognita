@@ -35,7 +35,7 @@ impl Water {
                     rng.range(0.0, NX as f32),
                     rng.range(0.0, 1.0),
                     rng.range(10.0, 24.0),
-                    rng.next(),
+                    rng.unit(),
                 ]
             })
             .collect();
@@ -99,7 +99,7 @@ impl Water {
         for _ in 0..boils {
             let x = self.rng.range(-4.0, NX as f32 + 4.0);
             let y = self.rng.range(FOOT - 2.0, CHURN);
-            let col = match (self.rng.next() * 3.0) as u32 {
+            let col = match (self.rng.unit() * 3.0) as u32 {
                 0 => board::SHADOW,
                 1 => board::WHITE,
                 _ => board::FOAM,
@@ -111,7 +111,7 @@ impl Water {
                 col,
             )
             .cover(0.8)
-            .seed(self.rng.next() * 9.0);
+            .seed(self.rng.unit() * 9.0);
             c.dab(&d);
         }
         // the pool's foam flecks drift on toward us

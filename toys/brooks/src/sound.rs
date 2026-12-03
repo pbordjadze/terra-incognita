@@ -133,7 +133,7 @@ impl Voice {
         Voice {
             shared,
             fm: Fm::new(patches()),
-            noise: Noise::new(0xB400_C5),
+            noise: Noise::new(0x00B4_00C5),
             pink: [Pink::default(), Pink::default()],
             rumble: [Svf::default(), Svf::default()],
             hiss: [OnePole::default(), OnePole::default()],

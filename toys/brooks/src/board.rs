@@ -56,14 +56,13 @@ fn level(
     y0: f32,
     y1: f32,
     cols: &[[f32; 3]],
-    len: f32,
-    wide: f32,
+    [len, wide]: [f32; 2],
     n: usize,
 ) {
     for _ in 0..n {
         let y = rng.range(y0, y1);
         let x = rng.range(-20.0, NX as f32 + 20.0);
-        let col = cols[(rng.next() * cols.len() as f32) as usize % cols.len()];
+        let col = cols[(rng.unit() * cols.len() as f32) as usize % cols.len()];
         let tint = rng.range(0.94, 1.06);
         let d = Dab::new(
             [x, y],
@@ -71,7 +70,7 @@ fn level(
             rng.range(-0.06, 0.06),
             [col[0] * tint, col[1] * tint, col[2] * tint],
         )
-        .seed(rng.next() * 10.0);
+        .seed(rng.unit() * 10.0);
         c.dab(&d);
     }
 }
@@ -118,15 +117,14 @@ fn blend(c: &mut Canvas, rng: &mut Rng, y0: f32, y1: f32, n: usize) {
 
 fn sky(c: &mut Canvas, rng: &mut Rng) {
     ground(c);
-    level(c, rng, -4.0, RIDGE + 10.0, &[SKY], 50.0, 14.0, 160);
+    level(c, rng, -4.0, RIDGE + 10.0, &[SKY], [50.0, 14.0], 160);
     level(
         c,
         rng,
         0.0,
         RIDGE - 4.0,
         &[CREAM, LILAC, SKY],
-        40.0,
-        8.0,
+        [40.0, 8.0],
         150,
     );
 }
@@ -149,7 +147,15 @@ fn sky_skin(c: &mut Canvas, rng: &mut Rng) {
 }
 
 fn spruce(c: &mut Canvas, rng: &mut Rng) {
-    level(c, rng, TREES - 12.0, BANK + 2.0, &[SPRUCE], 36.0, 10.0, 120);
+    level(
+        c,
+        rng,
+        TREES - 12.0,
+        BANK + 2.0,
+        &[SPRUCE],
+        [36.0, 10.0],
+        120,
+    );
 }
 
 /// The trees: each a stem with tiers of downswept presses, darker behind, lit in front (`row` 0 the back).
@@ -166,7 +172,7 @@ fn trees(c: &mut Canvas, rng: &mut Rng, row: usize) {
                 let y = base - h * (1.0 - f);
                 let w = 2.0 + 11.0 * f;
                 for side in [-1.0f32, 1.0] {
-                    let col = if rng.next() < lit * 0.5 {
+                    let col = if rng.unit() < lit * 0.5 {
                         NEEDLE
                     } else {
                         SPRUCE
@@ -177,7 +183,7 @@ fn trees(c: &mut Canvas, rng: &mut Rng, row: usize) {
                         side * 0.45,
                         col,
                     )
-                    .seed(rng.next() * 9.0);
+                    .seed(rng.unit() * 9.0);
                     c.dab(&d);
                 }
             }
@@ -195,7 +201,7 @@ fn alder(c: &mut Canvas, rng: &mut Rng) {
             0.0,
             ALDER,
         )
-        .seed(rng.next() * 9.0);
+        .seed(rng.unit() * 9.0);
         c.dab(&d);
     }
     level(
@@ -204,25 +210,23 @@ fn alder(c: &mut Canvas, rng: &mut Rng) {
         BANK - 1.0,
         BANK + 5.0,
         &[[0.44, 0.41, 0.30], [0.30, 0.35, 0.22]],
-        20.0,
-        3.0,
+        [20.0, 3.0],
         50,
     );
 }
 
 fn water(c: &mut Canvas, rng: &mut Rng) {
-    level(c, rng, UPPER - 4.0, LIP - 2.0, &[SLACK], 46.0, 6.0, 90);
-    level(c, rng, UPPER, LIP - 4.0, &[GLINT, SLACK], 30.0, 1.6, 70);
+    level(c, rng, UPPER - 4.0, LIP - 2.0, &[SLACK], [46.0, 6.0], 90);
+    level(c, rng, UPPER, LIP - 4.0, &[GLINT, SLACK], [30.0, 1.6], 70);
     // the lip: glassy green as the water bends over, a bright line along its edge
-    level(c, rng, LIP - 3.0, LIP + 3.0, &[GLASS], 30.0, 3.0, 50);
+    level(c, rng, LIP - 3.0, LIP + 3.0, &[GLASS], [30.0, 3.0], 50);
     level(
         c,
         rng,
         LIP + 1.0,
         LIP + 2.0,
         &[[0.80, 0.90, 0.86]],
-        26.0,
-        1.0,
+        [26.0, 1.0],
         30,
     );
     level(
@@ -231,8 +235,7 @@ fn water(c: &mut Canvas, rng: &mut Rng) {
         LIP + 2.0,
         FOOT + 2.0,
         &[SHADOW, [0.80, 0.86, 0.88]],
-        20.0,
-        6.0,
+        [20.0, 6.0],
         260,
     );
 }
@@ -242,14 +245,14 @@ fn face(c: &mut Canvas, rng: &mut Rng) {
     for _ in 0..620 {
         let x = rng.range(-4.0, NX as f32 + 4.0);
         let y = rng.range(LIP + 4.0, FOOT + 4.0);
-        let col = if rng.next() < 0.35 { SHADOW } else { WHITE };
+        let col = if rng.unit() < 0.35 { SHADOW } else { WHITE };
         let d = Dab::new(
             [x, y],
             [rng.range(8.0, 20.0), rng.range(1.8, 3.4)],
             std::f32::consts::FRAC_PI_2,
             col,
         )
-        .seed(rng.next() * 9.0);
+        .seed(rng.unit() * 9.0);
         c.dab(&d);
     }
     for (x, w) in DRY {
@@ -273,23 +276,21 @@ fn churn(c: &mut Canvas, rng: &mut Rng) {
         FOOT - 4.0,
         CHURN,
         &[FOAM, WHITE, SHADOW],
-        16.0,
-        6.0,
+        [16.0, 6.0],
         640,
     );
 }
 
 fn pool(c: &mut Canvas, rng: &mut Rng) {
     // the plunge pool and the river coming on, darkening toward us, foam trailing down it
-    level(c, rng, CHURN - 6.0, POOL, &[POOLC], 40.0, 8.0, 200);
+    level(c, rng, CHURN - 6.0, POOL, &[POOLC], [40.0, 8.0], 200);
     level(
         c,
         rng,
         POOL - 10.0,
         NY as f32 + 6.0,
         &[[0.07, 0.22, 0.23], POOLC],
-        50.0,
-        9.0,
+        [50.0, 9.0],
         160,
     );
 }
@@ -306,7 +307,7 @@ fn pool_skin(c: &mut Canvas, rng: &mut Rng) {
             [0.48, 0.62, 0.62],
         )
         .cover(0.35)
-        .seed(rng.next() * 9.0);
+        .seed(rng.unit() * 9.0);
         c.dab(&d);
     }
     // boulders at the near corners, wet on top

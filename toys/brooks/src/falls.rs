@@ -189,7 +189,7 @@ impl Falls {
             return;
         }
         let x = x.clamp(4.0, NX as f32 - 4.0);
-        let clears = clears.unwrap_or_else(|| !self.on[0] || self.rng.next() < CLEARS);
+        let clears = clears.unwrap_or_else(|| !self.on[0] || self.rng.unit() < CLEARS);
         // a leap that clears rises past the lip (2.0 m and more); the rest fall short or hit the face
         let from = FOOT + 6.0 + self.rng.range(0.0, 12.0);
         // a leap that clears rises past the lip; the rest fall short or slide back off the face
@@ -231,7 +231,7 @@ impl Falls {
 
     /// Where the most fish jump: under the falls' strongest pour, where the big bear stands.
     fn pick_x(&mut self) -> f32 {
-        if self.rng.next() < 0.45 {
+        if self.rng.unit() < 0.45 {
             self.bears[0].home - 27.0 * self.bears[0].size + self.rng.range(-30.0, 30.0)
         } else {
             self.rng.range(6.0, NX as f32 - 6.0)
@@ -322,7 +322,7 @@ impl Falls {
             if d < reach {
                 self.fish[i].tried = true;
                 // the opening's first fish is caught; after that, about half
-                let got = self.caught == 0 && self.leaps <= 4 || self.rng.next() < 0.5;
+                let got = self.caught == 0 && self.leaps <= 4 || self.rng.unit() < 0.5;
                 if got {
                     self.fish[i].flight = Flight::Held;
                     self.caught += 1;
@@ -402,7 +402,7 @@ impl Falls {
                 b.dip = 26.0 * (s / 0.3).min(1.0) * (1.0 - ((s - 1.0) / 0.3).clamp(0.0, 1.0));
                 if s < 1.3 {
                     Doing::Dunking(s + dt)
-                } else if self.rng.next() < 0.55 {
+                } else if self.rng.unit() < 0.55 {
                     self.caught += 1;
                     self.hold_new(i);
                     self.heard.push(Heard::Snap(pan(b.x), true));

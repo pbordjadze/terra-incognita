@@ -244,9 +244,13 @@ fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
         WET,
         seed,
     );
-    let at = [b.x + b.look, CHURN - 27.0 * s + b.dip];
-    head(c, at, s, open, true, seed + 7.0);
-    // the water round it, pressed back over its waist, rising round its head as it goes under
+    // its head, unless it is under
+    if duck < 0.5 {
+        let at = [b.x + b.look, CHURN - 27.0 * s + b.dip];
+        head(c, at, s, open, true, seed + 7.0);
+    }
+    // the water round it, pressed back over its waist; as it goes under, a boil of white water heaps up
+    // where its head went
     for k in 0..9 {
         let a = k as f32 / 8.0 * 2.0 - 1.0;
         let col = if k % 2 == 0 {
@@ -254,15 +258,27 @@ fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
         } else {
             crate::board::SHADOW
         };
-        let ry = 2.5 + duck * 9.0 * (1.0 - a.abs());
         press(
             c,
-            [b.x + a * 28.0 * s, w + 2.0 - ry * 0.6],
-            [7.0, ry],
+            [b.x + a * 28.0 * s, w + 1.0],
+            [7.0, 2.5],
             0.0,
             col,
             seed + k as f32,
         );
+    }
+    if duck > 0.4 {
+        // broken white water where its head went under
+        for k in 0..3 {
+            let a = k as f32 - 1.0;
+            let at = [b.x + b.look + a * 9.0 * s, w - (1.0 - a.abs()) * 2.0 * s];
+            let col = if k == 1 {
+                crate::board::WHITE
+            } else {
+                crate::board::FOAM
+            };
+            c.dab(&Dab::new(at, [9.0 * s, 3.2 * s], a * 0.2, col).seed(seed + k as f32));
+        }
     }
 }
 
@@ -367,6 +383,27 @@ fn salmon(c: &mut Canvas, f: &Fish, t: f32, seed: f32) {
 pub fn press_all(c: &mut Canvas, falls: &Falls, frame: i64) {
     let seed = (frame % 97) as f32 * 0.37;
     let t = falls.t;
+    // sockeye waiting in the pool, dim shapes under the water, nosing up toward the falls
+    for k in 0..9 {
+        let kf = k as f32;
+        let x = (kf * 61.3 + 9.0 * (t * 0.4 + kf).sin()) % 228.0 + 6.0;
+        let y = CHURN + 26.0 + ((kf * 37.0 - t * (5.0 + kf % 3.0)).rem_euclid(110.0));
+        let a = -FRAC_PI_2 + 0.5 * (kf * 1.7).sin() + 0.25 * (t * 1.3 + kf * 2.0).sin();
+        let (sn, cs) = a.sin_cos();
+        let dim = [0.40, 0.17, 0.15];
+        c.dab(
+            &Dab::new([x, y], [10.0, 5.5], a, dim)
+                .cover(0.75)
+                .thick(0.7)
+                .seed(seed + kf),
+        );
+        c.dab(
+            &Dab::new([x - cs * 11.0, y - sn * 11.0], [2.4, 4.0], a, dim)
+                .cover(0.75)
+                .thick(0.7)
+                .seed(kf),
+        );
+    }
     // the bears first: a fish in the air passes in front of them
     for b in &falls.bears {
         if b.x > -50.0 && b.x < 290.0 {
