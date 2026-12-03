@@ -114,6 +114,8 @@ if [ "$STORE" = 1 ]; then
 fi
 plutil -convert binary1 "$APP/Info.plist"
 cp "$ROOT/toys/ios/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
+# the acknowledgements in the Settings app (tools/toys/notices.py writes them)
+cp -R "$ROOT/toys/ios/Settings.bundle" "$APP/Settings.bundle"
 ICON="$ROOT/toys/$TOY/icon.png"     # 1024 px, drawn from code (tools/toys/icon.py, or the toy's own)
 sips -z 120 120 "$ICON" --out "$APP/AppIcon60x60@2x.png" > /dev/null
 sips -z 180 180 "$ICON" --out "$APP/AppIcon60x60@3x.png" > /dev/null

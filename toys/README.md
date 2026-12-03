@@ -1,6 +1,6 @@
 # The toys
 
-Small toys, held inside Terra Incognita (`terra/`), the one toy app, beside Adrift in the SideStore source
+Small toys, held inside Terra Incognita (`terra/`), the one toy app in the SideStore source
 (painting-company rows 201–204). A toy Terra links ships only inside it, so the shared macOS runners build one
 IPA rather than one a toy; a toy Terra doesn't hold is checked on Linux but not on the phone until Terra
 holds it (Nov 16, 2026). Each does one core thing, beautifully, on real data. Working titles (the names and icons are
@@ -63,7 +63,7 @@ the owner's to decide):
 | Lökbatan: the mud volcanoes of the Absheron peninsula, Azerbaijan, in cut paper as Azfilm's technical animation of 1933 was made; methane gathers under the mud in domes that swell and tear; a tap bursts one, a finger held on a vent seals it, and held long on the cone it erupts and the gas burns | `lokbatan/` | `com.pbordjadze.toy.lokbatan` | inside Terra |
 | The Shaking Minarets: Monar Jonban in Isfahan, drawn in pencil as Iran's first animated film, *Molla Nasreddin* (1957), was made; rock one minaret and the other sways, the two coupled through the roof, and as they turn they strike a santur; tapped in time with its swing a tower builds up, out of time it calms | `minarets/` | `com.pbordjadze.toy.minarets` | inside Terra |
 
-Rust on wgpu, as Adrift is. Nothing is a web view; nothing is fetched at run time; no accounts, no analytics.
+Rust on wgpu. Nothing is a web view; nothing is fetched at run time; no accounts, no analytics.
 One exception, by design: Screw plays a song that is the reader's own file, opened from Files (the kit's
 `Toy::wants_file`/`opened`), kept in the app's own storage and never bundled, committed or fetched.
 
@@ -85,7 +85,7 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     depth, the month's ice) or by night (`globe.night = 1.0`: the Black Marble's lights), a hand that
     turns and pinches it, `project`/`unproject` between places and points, and the `View` uniform
     (`globe::wgsl(own)` prepends it and the shared helpers to a pass's WGSL; `globe.view_bind()` is
-    its group 0). Copied from adrift-core on Nov 2, 2026 so neither breaks the other: change the kit
+    its group 0). Copied from Adrift's adrift-core on Nov 2, 2026 (Adrift retired Dec 3, 2026): change the kit
     here, for every toy, compatibly (every toy builds in CI when the kit changes).
   - Discovery through scale (painting-company row 258), all opt-in, so a toy without them is as it was:
     `globe.with_rivers()` lays the world's rivers (HydroSHEDS, `rivers.bin` from
@@ -124,6 +124,11 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     text and says what it is. `plans/rules.json` photographs it, `plans/info.json` plays the demo
     (`"show": "demo"`); `python3 tools/kit/shell_text.py <out>` draws the shell's text on the check's
     shots (the Simulator's `rules.png` is the real one).
+  - **Every toy on Terra's globe is drawn in its own style from animation's history**, done the long way:
+    the original's own tools and process (a line printer's glyphs, a pinscreen's pins, cut paper on lit
+    glass), not a filter over the usual drawing. `Toy::style()` gives the info sheet's "Drawn in the style
+    of" line; no two toys on the globe share one, and each has its row in `docs/voices.md`;
+    `tools/toys/styles_check.py` (in `ci/lint.sh`) fails a globe toy without them.
   - **Every toy on Terra's globe has its own sound, in its style's period voice** (`docs/voices.md`): made
     live from its simulation (no recordings, nothing borrowed), playing the way its style's own sound was
     made, as specifically and strangely as its picture: the film's own technique where it had one (drawn
@@ -233,5 +238,5 @@ A full-size phone frame (1179×2556) takes about a second on the software driver
    round fixes the weakest point it names.
 
 The repository is public: commit messages say what changed and why, cite "painting-company row 20x" for
-the ask, and quote no one. Don't touch `adrift/` (read it freely: `adrift/crates/adrift-core` is where
-the kit came from, and its `look/` and `touch/` are worth reading).
+the ask, and quote no one. Adrift, where the kit came from, is retired but whole on the branch
+`before-adrift-retirement-2026-12-03` (its `adrift/crates/adrift-core/src/look/` and `touch/` are worth reading).

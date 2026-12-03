@@ -1,15 +1,15 @@
 name: Lint
 
 # The standard linters (ci/lint.sh: rustfmt, clippy -D warnings, ruff, shellcheck, actionlint, SwiftLint) on
-# Linux, a few minutes. Called first by toys.yml and adrift.yml, whose other jobs wait for it, so a lint
+# Linux, a few minutes. Called first by toys.yml, whose other jobs wait for it, so a lint
 # failure stops a push before any macOS runner is taken; on its own for a push those two don't run for.
 
 on:
   workflow_call:
   push:
     branches-ignore: ['ci-shots/**', 'sidestore', 'web', 'packs']
-    # toys.yml and adrift.yml call this first for these
-    paths-ignore: ['Globe/**', 'toys/**', 'tools/toys/**', 'tools/kit/**', 'adrift/**', 'tools/adrift/**']
+    # toys.yml calls this first for these
+    paths-ignore: ['Globe/**', 'toys/**', 'tools/toys/**', 'tools/kit/**']
   workflow_dispatch:
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
       - name: Rust (the version rust-toolchain.toml names)
         run: bash ci/rust.sh aarch64-apple-ios wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: "toys\nadrift", key: lint, save-if: "${{ github.ref_name == 'main' }}" }
+        with: { workspaces: toys, key: lint, save-if: "${{ github.ref_name == 'main' }}" }
       - name: The Python linters (tools/requirements.txt) and SwiftLint
         run: |
           python3 -m venv .venv

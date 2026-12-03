@@ -2,42 +2,6 @@
 # `path::function lines complexity`, the worst of that name in the file, neither of which it may pass.
 # They may only get better: `python3 ci/ratchet.py complexity --tighten` lowers a ceiling in the commit that improves it.
 # A raised ceiling or a new entry carries its reason after a `#` on its line.
-adrift/crates/adrift-check/src/main.rs::journey 159 26
-adrift/crates/adrift-check/src/main.rs::play_all 140 26
-adrift/crates/adrift-check/src/main.rs::play_plan 541 119
-adrift/crates/adrift-core/src/app.rs::advance 119 24
-adrift/crates/adrift-core/src/app.rs::intend 214 58
-adrift/crates/adrift-core/src/app.rs::journey_take_edit 119 12
-adrift/crates/adrift-core/src/app.rs::lean_for 175 24
-adrift/crates/adrift-core/src/app.rs::look_state 219 22
-adrift/crates/adrift-core/src/app.rs::new 111 7
-adrift/crates/adrift-core/src/app.rs::render_view 195 20
-adrift/crates/adrift-core/src/app.rs::step_clouds 172 32
-adrift/crates/adrift-core/src/conduct.rs::a_seed_on_the_wind_is_conducted_by_the_winds_rules 111 8
-adrift/crates/adrift-core/src/conduct.rs::choose 136 22
-adrift/crates/adrift-core/src/look/mod.rs::prepare 411 63
-adrift/crates/adrift-core/src/look/sea.rs::new 145 1
-adrift/crates/adrift-core/src/look/sea.rs::pair_months 111 1
-adrift/crates/adrift-core/src/look/words.rs::panel 198 28
-adrift/crates/adrift-core/src/look/words.rs::prepare_foot 158 12
-adrift/crates/adrift-core/src/look/words.rs::record_control 136 6
-adrift/crates/adrift-core/src/sea/gpu.rs::new 163 8
-adrift/crates/adrift-core/src/sea/tests.rs::two_lamps_fifty_km_apart 102 7
-adrift/crates/adrift-core/src/sea/wind.rs::sharing 130 3
-adrift/crates/adrift-core/src/sea/wind_tests.rs::a_seeds_cloud_is_its_cpu_paths 155 20
-adrift/crates/adrift-core/src/sea/wind_tests.rs::conducting_on_the_wind 107 6
-adrift/crates/adrift-core/src/sea/wind_tests.rs::the_winds_tempo 155 5
-adrift/crates/adrift-core/src/studio.rs::framed 272 38
-adrift/crates/adrift-core/src/touch/camera.rs::a_drag_keeps_the_point_under_the_finger 112 5
-adrift/crates/adrift-core/src/touch/camera.rs::tick 141 26
-adrift/crates/adrift-core/src/touch/gestures.rs::cancel 73 24
-adrift/crates/adrift-core/src/touch/gestures.rs::down 181 20
-adrift/crates/adrift-core/src/touch/gestures.rs::moved 183 44
-adrift/crates/adrift-core/src/touch/gestures.rs::tick 110 24
-adrift/crates/adrift-core/src/touch/gestures.rs::up 139 48
-adrift/crates/adrift-web/src/lib.rs::start 224 41
-tools/adrift/data/weather.py::main 116 26
-tools/adrift/lamp_in_clip.py::main 64 38
 tools/globe/build.py::main 83 27
 tools/kit/artifact.py::main 63 29
 tools/toys/screw/listen.py::measure 61 29
