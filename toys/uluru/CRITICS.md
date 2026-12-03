@@ -39,3 +39,15 @@ Maker's answer: taken.
   second in.
 - Each fall is now a thread from the lip, narrow where it leaves and widening as it drops, breaking into
   spray in its lowest third, with a small splash at the foot; the clouds' undersides are a wavy pen line.
+
+## Round 3 · 2026-12-03 ET · build 6bfe23d4 · maker's look (no fresh critic)
+First: the storm arriving, the face going from red to burgundy as the falls start, lightning, the frogs'
+call marks at the claypans. | Weakest: the clouds' outline was a tidy clip-art scallop, not a quick free
+hand. Also, the falls run on every gully at once, so the face reads as evenly striped rather than having a
+few great falls. | Change: a looser pen on the clouds. | Couldn't judge: the sound by ear, feel, the
+phone's frame rate and the lightning's flash on a real screen. | Ship: as a first build, for a fresh critic.
+
+Maker's answer: the clouds' pen now goes round twice, a firm line and a looser one that wanders and lifts.
+Left open: the falls' evenness, and whether the clouds look enough like Petty's line; *Leisure*'s frames
+could not be seen (no legitimate stream found), so a critic who can watch it should judge the likeness.
+Conductor: done after 3 rounds (the cap); the last two rounds' weakest things were polish.

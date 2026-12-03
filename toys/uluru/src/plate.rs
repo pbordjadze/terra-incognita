@@ -307,7 +307,7 @@ impl<'a> Ink<'a> {
                     .any(|(m, &(c, r))| m != j && (q[0] - c[0]).hypot(q[1] - c[1]) < r * 0.97);
                 if hidden {
                     if run.len() > 1 {
-                        self.line(&run, 0.7 * k, 0.6, 0.01, INK);
+                        self.sketch(&run);
                     }
                     run.clear();
                     continue;
@@ -318,7 +318,7 @@ impl<'a> Ink<'a> {
                 ]);
             }
             if run.len() > 1 {
-                self.line(&run, 0.7 * k, 0.6, 0.01, INK);
+                self.sketch(&run);
             }
         }
         let base: Vec<[f32; 2]> = (0..=24)
@@ -370,6 +370,19 @@ impl<'a> Ink<'a> {
             fork.push(q);
         }
         self.line(&fork, 0.9 * k, 0.4, 0.0, lit);
+    }
+
+    /// A quick pen going round a shape twice, as a fast hand does: a firm line, then a looser one over it
+    /// that wanders off and lifts.
+    fn sketch(&mut self, pts: &[[f32; 2]]) {
+        let k = self.v.k;
+        self.line(pts, 0.7 * k, 0.6, 0.01, INK);
+        let drift = [(self.rand() - 0.5) * 3.0 * k, (self.rand() - 0.5) * 3.0 * k];
+        let loose: Vec<[f32; 2]> = pts
+            .iter()
+            .map(|p| [p[0] + drift[0], p[1] + drift[1]])
+            .collect();
+        self.line(&loose, 0.4 * k, 2.2, 0.3, [INK[0], INK[1], INK[2], 0.7]);
     }
 
     /// Rain under a cloud: quick slanting dashes, new ones each drawing.
