@@ -1,0 +1,425 @@
+//! The ripple tank: a sheet of shallow water whose waves run at the speed its depth gives them, with the
+//! swell coming in from a generator off one side. A cowrie shell set in the water is an island; under it a
+//! dome of glass makes the water shallow round it, as an atoll's sides shoal the sea, so the swell slows
+//! there and its crests bend round the island and cross behind it (the navigators' *nit in kōt*). The
+//! shell itself throws the swell back, which heaps it up on the weather side (*jur in okme*).
+//!
+//! The water is the linear wave equation `h_tt = div(c² grad h)` on a grid of cells, stepped by leapfrog.
+//! `c² = c₀² depth` (shallow water: the speed goes as the square root of the depth); a shell's cells have
+//! no speed at all, so the faces against them pass nothing and it reflects. Round the edge a band of
+//! cells outside the picture is held to the incoming swells (a relaxation zone): it makes them and lets
+//! everything scattered leave without coming back.
+
+/// The main swell's wavelength over deep water (cells) and period (s).
+pub const LAMBDA: f32 = 14.0;
+pub const PERIOD: f32 = 1.1;
+/// The deep-water speed (cells a second).
+pub const C0: f32 = LAMBDA / PERIOD;
+/// The band of cells round the picture that makes the swell and swallows what leaves.
+pub const MARGIN: usize = 22;
+/// The tank's fixed step (s).
+pub const DT: f32 = 1.0 / 60.0;
+/// The water over the top of a shoal, as a share of the deep water's depth.
+const SHALLOW: f32 = 0.5;
+/// The most shells in the tank; another set down lifts the oldest.
+pub const MAX_SHELLS: usize = 6;
+
+/// The rules, as the sheet's switches.
+pub const RULES: [&str; 2] = ["Shallows slow the swell", "Islands throw it back"];
+
+/// The swell's wavenumber (radians a cell) and angular frequency (radians a second).
+const K: f32 = std::f32::consts::TAU / LAMBDA;
+const OMEGA: f32 = std::f32::consts::TAU / PERIOD;
+
+/// A cowrie shell: its middle (grid cells), its turn (radians), half its length (cells), and when it was
+/// set down (s).
+#[derive(Clone, Copy, Debug)]
+pub struct Shell {
+    pub at: [f32; 2],
+    pub turn: f32,
+    pub size: f32,
+    pub born: f64,
+}
+
+impl Shell {
+    /// The shoal round it: its reach (cells).
+    pub fn reach(&self) -> f32 {
+        self.size * 5.5
+    }
+    /// Where `p` lies against the shell's outline: below 1 inside.
+    pub fn inside(&self, p: [f32; 2]) -> f32 {
+        let (s, c) = self.turn.sin_cos();
+        let d = [p[0] - self.at[0], p[1] - self.at[1]];
+        let u = (d[0] * c + d[1] * s) / self.size;
+        let v = (-d[0] * s + d[1] * c) / (self.size * 0.64);
+        (u * u + v * v).sqrt()
+    }
+    /// The depth of water over the shoal at `p`, a share of the deep (1).
+    fn depth(&self, p: [f32; 2]) -> f32 {
+        let r = ((p[0] - self.at[0]).powi(2) + (p[1] - self.at[1]).powi(2)).sqrt();
+        let u = ((r / self.reach() - 0.3) / 0.7).clamp(0.0, 1.0);
+        SHALLOW + (1.0 - SHALLOW) * u * u * (3.0 - 2.0 * u)
+    }
+}
+
+pub struct Tank {
+    pub nx: usize,
+    pub ny: usize,
+    pub h: Vec<f32>,
+    hp: Vec<f32>,
+    /// the faces' (c dt)²: to the east of each cell and to the south
+    ex: Vec<f32>,
+    ey: Vec<f32>,
+    c2: Vec<f32>,
+    /// a shell's cells (1) for the lamp, and the water's depth (a share of the deep)
+    pub wall: Vec<f32>,
+    pub depth: Vec<f32>,
+    /// the relaxation zone: each held cell, its hold per step, and its place along each swell (radians)
+    zone: Vec<(u32, f32)>,
+    phase: Vec<[f32; 2]>,
+    phase_for: f32,
+    /// how hard a cell is drawn to still water (an island that swallows, not throws back)
+    sink: Vec<f32>,
+    pub shells: Vec<Shell>,
+    /// where the trade swell runs (radians, screen axes, y down)
+    pub angle: f32,
+    /// where the trade swell is being turned to (radians)
+    pub turn_to: f32,
+    pub on: [bool; 2],
+    /// the tank's own clock (s) and the steps owed
+    pub t: f64,
+    owed: f32,
+    dirty: bool,
+}
+
+impl Tank {
+    /// A tank of `nx` by `ny` cells (the margin included), the trade swell running at `angle`.
+    pub fn new(nx: usize, ny: usize, angle: f32) -> Tank {
+        let n = nx * ny;
+        let mut tank = Tank {
+            nx,
+            ny,
+            h: vec![0.0; n],
+            hp: vec![0.0; n],
+            ex: vec![0.0; n],
+            ey: vec![0.0; n],
+            c2: vec![0.0; n],
+            wall: vec![0.0; n],
+            depth: vec![1.0; n],
+            zone: Vec::new(),
+            phase: Vec::new(),
+            phase_for: f32::NAN,
+            sink: vec![0.0; n],
+            shells: Vec::new(),
+            angle,
+            turn_to: angle,
+            on: [true; 2],
+            t: 0.0,
+            owed: 0.0,
+            dirty: true,
+        };
+        tank.make_zone();
+        tank.rebuild();
+        tank.fill();
+        tank
+    }
+
+    /// The grid's middle (cells).
+    pub fn middle(&self) -> [f32; 2] {
+        [self.nx as f32 * 0.5, self.ny as f32 * 0.5]
+    }
+
+    fn make_zone(&mut self) {
+        let m = MARGIN as f32;
+        self.zone.clear();
+        for y in 0..self.ny {
+            for x in 0..self.nx {
+                let dx = (m - x as f32 - 0.5)
+                    .max(x as f32 + 0.5 - (self.nx as f32 - m))
+                    .max(0.0);
+                let dy = (m - y as f32 - 0.5)
+                    .max(y as f32 + 0.5 - (self.ny as f32 - m))
+                    .max(0.0);
+                let d = dx.max(dy) / m;
+                if d > 0.0 {
+                    // held harder the further out: smooth, so the zone itself throws back little
+                    let hold = (0.5 * d * d * d).min(1.0);
+                    let hold = if x == 0 || y == 0 || x == self.nx - 1 || y == self.ny - 1 {
+                        1.0
+                    } else {
+                        hold
+                    };
+                    self.zone.push(((y * self.nx + x) as u32, hold));
+                }
+            }
+        }
+        self.phase = vec![[0.0; 2]; self.zone.len()];
+        self.phase_for = f32::NAN;
+    }
+
+    /// The swells' height at every cell (still water under them first), and a step before.
+    fn fill(&mut self) {
+        self.refresh_phase();
+        let mid = self.middle();
+        for y in 0..self.ny {
+            for x in 0..self.nx {
+                let p = [x as f32 + 0.5 - mid[0], y as f32 + 0.5 - mid[1]];
+                let i = y * self.nx + x;
+                self.h[i] = self.incident(p, (self.t % (PERIOD as f64 * 80_000.0)) as f32);
+                self.hp[i] = self.incident(p, (self.t % (PERIOD as f64 * 80_000.0)) as f32 - DT);
+            }
+        }
+    }
+
+    fn incident(&self, p: [f32; 2], t: f32) -> f32 {
+        let (sn, cs) = self.angle.sin_cos();
+        (K * (p[0] * cs + p[1] * sn) - OMEGA * t).sin()
+    }
+
+    /// Each held cell's place along the swell, kept as a sine and cosine, again when the swell turns.
+    fn refresh_phase(&mut self) {
+        if self.angle == self.phase_for {
+            return;
+        }
+        self.phase_for = self.angle;
+        let mid = self.middle();
+        let nx = self.nx;
+        let (sn, cs) = self.angle.sin_cos();
+        for (k, &(i, _)) in self.zone.iter().enumerate() {
+            let (x, y) = (i as usize % nx, i as usize / nx);
+            let a = K * ((x as f32 + 0.5 - mid[0]) * cs + (y as f32 + 0.5 - mid[1]) * sn);
+            self.phase[k] = [a.sin(), a.cos()];
+        }
+    }
+
+    /// Rebuilds the depth, the walls and the faces from the shells and the switches.
+    pub fn rebuild(&mut self) {
+        let (nx, ny) = (self.nx, self.ny);
+        let k = (C0 * DT) * (C0 * DT);
+        self.depth.fill(1.0);
+        self.wall.fill(0.0);
+        self.sink.fill(0.0);
+        // each shell touches only the cells within its shoal's reach
+        for s in &self.shells {
+            let r = s.reach().max(s.size * 1.7) + 1.0;
+            let x0 = (s.at[0] - r).floor().clamp(0.0, nx as f32) as usize;
+            let x1 = (s.at[0] + r).ceil().clamp(0.0, nx as f32) as usize;
+            let y0 = (s.at[1] - r).floor().clamp(0.0, ny as f32) as usize;
+            let y1 = (s.at[1] + r).ceil().clamp(0.0, ny as f32) as usize;
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let p = [x as f32 + 0.5, y as f32 + 0.5];
+                    let i = y * nx + x;
+                    let e = s.inside(p);
+                    if self.on[0] {
+                        self.depth[i] = self.depth[i].min(s.depth(p));
+                    }
+                    // the lamp's shadow edge, soft over a cell; the wall itself where it is whole
+                    let w = ((1.08 - e) * s.size * 0.5).clamp(0.0, 1.0);
+                    self.wall[i] = self.wall[i].max(w);
+                    if !self.on[1] && e < 1.6 {
+                        // an island that swallows the swell: drawn gently to still water, deeper inside
+                        let u = ((1.6 - e) / 0.6).clamp(0.0, 1.0);
+                        self.sink[i] = self.sink[i].max(0.12 * u * u);
+                    }
+                }
+            }
+        }
+        // each cell's (c dt)²: none in a wall, when the islands throw the swell back
+        let reflect = self.on[1];
+        for i in 0..nx * ny {
+            let wall = self.wall[i] >= 1.0 && reflect;
+            self.c2[i] = if wall { 0.0 } else { k * self.depth[i] };
+        }
+        // the faces: the harmonic mean of the two cells' speeds (nothing passes a wall)
+        for y in 0..ny {
+            for x in 0..nx {
+                let i = y * nx + x;
+                let a = self.c2[i];
+                self.ex[i] = if x + 1 < nx {
+                    face(a, self.c2[i + 1])
+                } else {
+                    0.0
+                };
+                self.ey[i] = if y + 1 < ny {
+                    face(a, self.c2[i + nx])
+                } else {
+                    0.0
+                };
+            }
+        }
+        self.dirty = false;
+    }
+
+    /// Asks for the depth and walls to be made again (a shell moved, a switch turned).
+    pub fn touch(&mut self) {
+        self.dirty = true;
+    }
+
+    /// How far the generator has yet to turn (radians, the short way round).
+    pub fn turning(&self) -> f32 {
+        let d = self.turn_to - self.angle;
+        (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+    }
+
+    /// Runs the tank on by `dt` seconds (in fixed steps, at most `cap` of them).
+    pub fn run(&mut self, dt: f32, cap: u32) {
+        if self.dirty {
+            self.rebuild();
+        }
+        // the generator turns toward where it is being turned
+        let turn = self.turning().clamp(-dt * 1.4, dt * 1.4);
+        if turn.abs() > 1e-5 {
+            self.angle = (self.angle + turn).rem_euclid(std::f32::consts::TAU);
+        }
+        self.refresh_phase();
+        self.owed = (self.owed + dt).min(DT * cap as f32);
+        while self.owed >= DT * 0.999 {
+            self.owed -= DT;
+            self.step();
+        }
+    }
+
+    fn step(&mut self) {
+        let (nx, ny) = (self.nx, self.ny);
+        let damp = 0.0004;
+        // the water: leapfrog, the faces' speeds carrying each cell's lean toward its neighbours
+        let h = &self.h;
+        let hp = &mut self.hp;
+        for y in 1..ny - 1 {
+            let row = y * nx;
+            for x in 1..nx - 1 {
+                let i = row + x;
+                let c = h[i];
+                let lap = self.ex[i] * (h[i + 1] - c)
+                    + self.ex[i - 1] * (h[i - 1] - c)
+                    + self.ey[i] * (h[i + nx] - c)
+                    + self.ey[i - nx] * (h[i - nx] - c);
+                let s = self.sink[i];
+                let next = (2.0 - damp) * c - (1.0 - damp) * hp[i] + lap;
+                // inside a shell there is no water: it stays still
+                let solid = self.wall[i] >= 1.0;
+                hp[i] = if solid { 0.0 } else { next * (1.0 - s) };
+            }
+        }
+        std::mem::swap(&mut self.h, &mut self.hp);
+        self.t += DT as f64;
+        // the zone: each held cell drawn toward the incoming swell (its clock kept within a day, so an f32
+        // still tells the phase)
+        let t = (self.t % (PERIOD as f64 * 80_000.0)) as f32;
+        let (s0, c0) = (OMEGA * t).sin_cos();
+        for (k, &(i, hold)) in self.zone.iter().enumerate() {
+            let p = self.phase[k];
+            // sin(a - wt) = sin a cos wt - cos a sin wt
+            let inc = p[0] * c0 - p[1] * s0;
+            let i = i as usize;
+            self.h[i] += (inc - self.h[i]) * hold;
+        }
+        // nothing grows without end, whatever the water was given
+        if !self.h[nx * (ny / 2) + nx / 2].is_finite() {
+            self.fill();
+        }
+    }
+
+    /// The water's height at `p` (grid cells), between cells.
+    pub fn at(&self, p: [f32; 2]) -> f32 {
+        let x = (p[0] - 0.5).clamp(0.0, self.nx as f32 - 1.001);
+        let y = (p[1] - 0.5).clamp(0.0, self.ny as f32 - 1.001);
+        let (i, j) = (x as usize, y as usize);
+        let (fx, fy) = (x - i as f32, y - j as f32);
+        let g = |i: usize, j: usize| self.h[j * self.nx + i];
+        let a = g(i, j) * (1.0 - fx) + g(i + 1, j) * fx;
+        let b = g(i, j + 1) * (1.0 - fx) + g(i + 1, j + 1) * fx;
+        a * (1.0 - fy) + b * fy
+    }
+
+    /// The depth (a share of the deep) at `p`, from the shells themselves (smooth, for the rays).
+    pub fn depth_at(&self, p: [f32; 2]) -> f32 {
+        if !self.on[0] {
+            return 1.0;
+        }
+        self.shells.iter().map(|s| s.depth(p)).fold(1.0, f32::min)
+    }
+
+    /// Whether `p` is inside a shell.
+    pub fn in_shell(&self, p: [f32; 2]) -> Option<usize> {
+        self.shells.iter().position(|s| s.inside(p) < 1.0)
+    }
+
+    /// Sets a shell down at `p` (the oldest lifted if the tank is full).
+    pub fn set_down(&mut self, p: [f32; 2], size: f32, turn: f32, t: f64) {
+        if self.shells.len() >= MAX_SHELLS {
+            self.shells.remove(0);
+        }
+        self.shells.push(Shell {
+            at: p,
+            turn,
+            size,
+            born: t,
+        });
+        self.touch();
+    }
+
+    /// Lifts shell `i` out.
+    pub fn lift(&mut self, i: usize) -> Option<Shell> {
+        (i < self.shells.len()).then(|| {
+            self.touch();
+            self.shells.remove(i)
+        })
+    }
+
+    /// Starts the water again from the swells alone (a restore, a resize).
+    pub fn settle(&mut self) {
+        self.rebuild();
+        self.fill();
+    }
+}
+
+/// A face's (c dt)² from its two cells': their harmonic mean, nothing at a wall.
+fn face(a: f32, b: f32) -> f32 {
+    if a <= 0.0 || b <= 0.0 {
+        0.0
+    } else {
+        2.0 * a * b / (a + b)
+    }
+}
+
+/// A ray of the swell (an orthogonal to its crests) from `from` along `angle`, bending toward the slower,
+/// shallower water as Snell's law has it, until it leaves `bounds` (cells: x0, y0, x1, y1) or meets a shell.
+/// Points every `every` cells along it.
+pub fn ray(
+    tank: &Tank,
+    from: [f32; 2],
+    angle: f32,
+    bounds: [f32; 4],
+    every: f32,
+    out: &mut Vec<[f32; 2]>,
+) {
+    out.clear();
+    let mut p = from;
+    let mut a = angle;
+    let ds = 0.5;
+    let mut gone = 0.0;
+    let speed = |q: [f32; 2]| tank.depth_at(q).sqrt();
+    for _ in 0..4000 {
+        if gone <= 0.0 {
+            out.push(p);
+            gone += every;
+        }
+        let c = speed(p);
+        let e = 0.75;
+        let gx = (speed([p[0] + e, p[1]]) - speed([p[0] - e, p[1]])) / (2.0 * e);
+        let gy = (speed([p[0], p[1] + e]) - speed([p[0], p[1] - e])) / (2.0 * e);
+        let (sn, cs) = a.sin_cos();
+        // the ray turns toward the slower side: dθ/ds = (∂c/∂x sinθ - ∂c/∂y cosθ) / c
+        a += ds * (gx * sn - gy * cs) / c.max(0.05);
+        p = [p[0] + ds * cs, p[1] + ds * sn];
+        gone -= ds;
+        if p[0] < bounds[0] || p[1] < bounds[1] || p[0] > bounds[2] || p[1] > bounds[3] {
+            break;
+        }
+        if tank.in_shell(p).is_some() {
+            break;
+        }
+    }
+}

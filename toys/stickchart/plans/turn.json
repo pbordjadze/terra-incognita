@@ -1,0 +1,3 @@
+{ "_": "A drag across the water turns the swell: the generator strains, the crests swing round to run left to right, and the islands' lees swing with them; the rays run out again round the shell nearest the middle.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "events": [ { "t": 1.0, "drag": [[60, 560], [330, 640]], "for": 1.0 } ],
+  "film": { "from": 0.0, "to": 16.0, "every": 0.041666667, "fingers": true }, "shots": [0.9, 1.8, 3.0, 5.0, 8.0, 12.0, 15.5], "audio": true }

@@ -1,0 +1,177 @@
+//! The sound, as a PSSC film of 1959–61 carried it on its 16 mm optical track: the laboratory's own
+//! instruments, heard in the room. The wave generator's motor runs under everything, and its bar slaps
+//! the water once a swell (the tank's rhythm is the swell's). Each shell has a probe in the water just behind it, wired to an audio
+//! oscillator set to a tuning fork's frequency (256 Hz, the physics lab's C, and the notes above it in
+//! simple ratios): its tone sounds as the water rises at the probe, so a shell in clean swell pulses once a
+//! crest and one in another's crossing lee stutters. A shell set down clicks on the glass and plops; one
+//! lifted drips; turning the generator strains its motor. All through the optical track's narrow band and
+//! hiss.
+
+use std::sync::Arc;
+use toy_kit::voice::{optical::Track, put, sine, soft, Glide, Noise, OnePole, Strike, Svf};
+use toy_kit::Synth;
+
+/// The oscillators' settings: 256 Hz and the just ratios above it (5/4, 3/2, 2, 5/2, 3).
+const DIALS: [f32; 6] = [256.0, 320.0, 384.0, 512.0, 640.0, 768.0];
+
+/// What the tank tells the sound.
+#[derive(Default)]
+pub struct Ears {
+    /// the water at each shell's probe (crest positive), and how many shells there are
+    pub probe: [toy_kit::voice::Ear; 6],
+    pub shells: toy_kit::voice::Ear,
+    /// strokes of the generator's bar (a count)
+    pub stroke: toy_kit::voice::Ear,
+    /// a shell set down, a shell lifted (counts); the generator being turned (0..1)
+    pub set: toy_kit::voice::Ear,
+    pub lift: toy_kit::voice::Ear,
+    pub turning: toy_kit::voice::Ear,
+}
+
+#[derive(Clone, Default)]
+pub struct Sound(pub Arc<Ears>);
+
+impl Sound {
+    pub fn synth(&self) -> Box<dyn Synth> {
+        Box::new(Voice {
+            ears: self.0.clone(),
+            noise: Noise::new(0x57_1c4),
+            track: Track::new(5200.0, 0.006),
+            hum: [0.0; 2],
+            hum_lp: OnePole::default(),
+            level: [Glide::default(); 6],
+            phase: [0.0; 6],
+            slap: Strike::default(),
+            slap_f: Svf::default(),
+            thump: 0.0,
+            click: Strike::default(),
+            click_f: Svf::default(),
+            plop: Strike::default(),
+            plop_ph: 0.0,
+            drip: Strike::default(),
+            drip_ph: 0.0,
+            strain: Glide::default(),
+        })
+    }
+}
+
+struct Voice {
+    ears: Arc<Ears>,
+    noise: Noise,
+    track: Track,
+    hum: [f32; 2],
+    hum_lp: OnePole,
+    level: [Glide; 6],
+    phase: [f32; 6],
+    slap: Strike,
+    slap_f: Svf,
+    thump: f32,
+    click: Strike,
+    click_f: Svf,
+    plop: Strike,
+    plop_ph: f32,
+    drip: Strike,
+    drip_ph: f32,
+    strain: Glide,
+}
+
+impl Voice {
+    /// What the tank asked for since the last buffer.
+    fn take_events(&mut self) {
+        let e = &self.ears;
+        if e.stroke.take() > 0.0 {
+            self.slap.start(0.003, 0.32);
+        }
+        if e.set.take() > 0.0 {
+            self.click.start(0.0005, 0.06);
+            self.plop.start(0.002, 0.16);
+            self.plop_ph = 0.0;
+        }
+        if e.lift.take() > 0.0 {
+            self.drip.start(0.002, 0.2);
+            self.drip_ph = 0.0;
+        }
+    }
+
+    /// The generator: its motor (a mains-driven hum, straining when turned) and its bars' strokes.
+    fn generator(&mut self, sr: f32) -> f32 {
+        let strain = self.strain.to(
+            self.ears.turning.get().clamp(0.0, 1.0),
+            Glide::rate(0.15, sr),
+        );
+        let hz = 58.0 + 22.0 * strain;
+        self.hum[0] = (self.hum[0] + hz / sr).fract();
+        self.hum[1] = (self.hum[1] + 2.0 * hz / sr).fract();
+        let buzz = (2.0 * self.hum[0] - 1.0) * 0.5 + sine(self.hum[1]) * 0.5;
+        let motor = self.hum_lp.low(buzz, 260.0 + 600.0 * strain, sr) * (0.05 + 0.16 * strain);
+        // a stroke: the bar's slap on the water (a burst of noise, band-limited) and its dull thump
+        let s = self.slap.tick(sr);
+        let n = self.noise.white();
+        let slap = self.slap_f.tick(n * s, 520.0, 0.9, sr).band;
+        self.thump = (self.thump + 62.0 / sr).fract();
+        let thump = sine(self.thump) * s * s * 0.5;
+        motor + slap * 0.55 + thump
+    }
+
+    /// The probes' oscillators, each sounding while the water at its probe stands high.
+    fn probes(&mut self, sr: f32) -> f32 {
+        let count = self.ears.shells.get().clamp(0.0, 6.0) as usize;
+        let rate = Glide::rate(0.035, sr);
+        let mut out = 0.0;
+        for i in 0..6 {
+            let h = if i < count {
+                self.ears.probe[i].get()
+            } else {
+                0.0
+            };
+            // the oscillator's level follows the water above still (a crest), a little more than linearly
+            let up = (h - 0.25).max(0.0);
+            let want = (up * up * 0.35).min(1.0);
+            let a = self.level[i].to(want, rate);
+            if a < 1e-5 {
+                continue;
+            }
+            self.phase[i] = (self.phase[i] + DIALS[i] / sr).fract();
+            // a valve oscillator's sine, a whisker of second harmonic
+            let x = sine(self.phase[i]) + 0.04 * sine(2.0 * self.phase[i]);
+            out += x * a * 0.2;
+        }
+        out
+    }
+
+    /// A shell set down (a click on the glass, a plop) or lifted (a drip).
+    fn hands(&mut self, sr: f32) -> f32 {
+        let c = self.click.tick(sr);
+        let n = self.noise.white();
+        let click = self.click_f.tick(n * c, 2600.0, 0.3, sr).band * 0.9;
+        let p = self.plop.tick(sr);
+        let mut out = click;
+        if p > 0.0 {
+            // a bubble's ring rises as it closes
+            let age = self.plop.age();
+            self.plop_ph = (self.plop_ph + (420.0 + 2600.0 * age) / sr).fract();
+            out += sine(self.plop_ph) * p * 0.45;
+        }
+        let d = self.drip.tick(sr);
+        if d > 0.0 {
+            let age = self.drip.age();
+            self.drip_ph = (self.drip_ph + (1300.0 - 2400.0 * age).max(380.0) / sr).fract();
+            out += sine(self.drip_ph) * d * 0.35;
+        }
+        out
+    }
+}
+
+impl Synth for Voice {
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        let sr = rate as f32;
+        let channels = channels.max(1);
+        self.take_events();
+        for frame in out.chunks_mut(channels) {
+            let x = self.generator(sr) + self.probes(sr) + self.hands(sr);
+            // the optical track: one track, mono, its highs gone above the slit's reach, its grain's hiss
+            let y = soft(self.track.tick(x, sr) * 1.3) * 0.85;
+            put(frame, y, y);
+        }
+    }
+}
