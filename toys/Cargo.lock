@@ -1411,6 +1411,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "schumann"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1671,6 +1681,7 @@ dependencies = [
  "quake",
  "rollcloud",
  "sardines",
+ "schumann",
  "scramble",
  "serde",
  "serde_json",

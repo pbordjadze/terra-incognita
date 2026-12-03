@@ -1,0 +1,1 @@
+{"_": "A held finger brews a storm cell: it grows and throws flashes and rings while held, and spends itself after.", "size": [1179, 2556], "ppp": 3, "seconds": 9, "fps": 30, "events": [{"t": 1.0, "hold": [210, 380], "for": 3.5}], "shots": [1.2, 2.5, 4.0, 5.5, 8.0], "audio": true, "film": {"from": 0.0, "to": 9.0, "every": 0.0333333, "fingers": true}}

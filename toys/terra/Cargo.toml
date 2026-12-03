@@ -66,6 +66,7 @@ batumi = { path = "../batumi" }
 ararat = { path = "../ararat" }
 lokbatan = { path = "../lokbatan" }
 minarets = { path = "../minarets" }
+schumann = { path = "../schumann" }
 
 [[bin]]
 name = "terra-check"

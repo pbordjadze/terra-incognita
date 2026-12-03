@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-HELD = ['murmuration', 'elkmont', 'meander', 'frost', 'throats', 'bats', 'huddle', 'wave', 'catatumbo', 'bubblers', 'bore', 'pando', 'biobay', 'hoh', 'shimmering', 'marsh', 'delta', 'quake', 'moonbow', 'victoria', 'grunion', 'hatchlings', 'strokkur', 'flytrap', 'lanterns', 'acquaalta', 'scramble', 'monarchs', 'sardines', 'aurora', 'maelstrom', 'mayflies', 'rollcloud', 'waterbears', 'glowworms', 'pillars', 'skyglow', 'singingice', 'brocken', 'uyuni', 'calving', 'batumi', 'ararat', 'lokbatan', 'minarets', 'pahoehoe', 'jellylake', 'naneghat', 'leafcutters']
+HELD = ['murmuration', 'elkmont', 'meander', 'frost', 'throats', 'bats', 'huddle', 'wave', 'catatumbo', 'bubblers', 'bore', 'pando', 'biobay', 'hoh', 'shimmering', 'marsh', 'delta', 'quake', 'moonbow', 'victoria', 'grunion', 'hatchlings', 'strokkur', 'flytrap', 'lanterns', 'acquaalta', 'scramble', 'monarchs', 'sardines', 'aurora', 'maelstrom', 'mayflies', 'rollcloud', 'waterbears', 'glowworms', 'pillars', 'skyglow', 'singingice', 'brocken', 'uyuni', 'calving', 'batumi', 'ararat', 'lokbatan', 'minarets', 'pahoehoe', 'jellylake', 'naneghat', 'leafcutters', 'schumann']
 NOTE = ("Terra's own data (the globe's, and the ground round its scenes) and every file the toys Terra holds load (their manifests merged: no name differs), by the names their code "
         "uses (tools/toys/assets.py assembles them; the IPA bundles them as data/). Written by "
         "tools/toys/terra/manifest.py; never hand-edit.")

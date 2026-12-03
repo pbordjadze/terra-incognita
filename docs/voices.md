@@ -103,3 +103,4 @@ sample-and-hold of uniform noise).
 | Jellyfish Lake | Muybridge, the zoopraxiscope (1880) | silent | a disc music box (Symphonion, 1885 on) and the projector's tick and whirr |
 | Naneghat | Norstein, Hedgehog in the Fog (1975) | Mikhail Meyerovich's orchestral score | Murzin's ANS (Moscow, 1937–57): each updraft a band of scratched lines on the glass score, 72 steps an octave |
 | Leafcutters | Wan Guchan, Pigsy Eats Watermelon (1958) | in Chinese opera's style, its effects on opera percussion | Chinese opera's percussion: the woodblock keeps the beat, the bangu for a fly driven off, a suona phrase |
+| Schumann | Atari, Asteroids (1979): a vector monitor's beam | the arcade's discrete sound circuits | lightning's own radio: sferics' clicks and tweeks' falling whistles, as heard on natural-radio recordings, with the cavity's 7.8 Hz hum as a pulse |
