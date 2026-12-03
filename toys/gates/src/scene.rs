@@ -61,8 +61,8 @@ impl Layout {
     }
     /// The church's roof: its centre and half-width (pixels).
     pub fn church(&self) -> ([f32; 2], f32) {
-        let r = (self.w * 0.17).min(self.h * 0.085);
-        ([self.w * 0.5, self.h - 1.15 * r - 40.0 * self.ppp], r)
+        let r = (self.w * 0.2).min(self.h * 0.1);
+        ([self.w * 0.5, self.h - 1.45 * r - 30.0 * self.ppp], r)
     }
 }
 
@@ -74,7 +74,7 @@ pub fn season_wash(s: Season) -> [f32; 3] {
     }
 }
 
-/// The background: the ruled sky, laid once a size.
+/// The background: the sky, laid once a size.
 pub fn back(st: &mut Stand, at: &Layout) {
     let (w, h) = (at.w, at.h);
     let sky = [
@@ -83,13 +83,19 @@ pub fn back(st: &mut Stand, at: &Layout) {
         [w + 4.0, h + 4.0],
         [-4.0, h + 4.0],
     ];
-    let look = Look::new(Kind::Sky, 0.42, [0.5, 0.6, 0.86], 0.7, 2.0).down(
-        0.0,
+    // the ruling only low down, where the dawn is: bare washed paper overhead
+    let look = Look::new(Kind::Sky, 0.0, [0.5, 0.6, 0.86], 0.7, 2.0).down(
+        at.y0 * 0.45,
         at.y0 - 8.0 * at.ky,
-        0.12,
+        0.2,
         [1.0, 0.82, 0.6],
     );
     st.flat(&sky, [0.0, 0.0], 0.0, look);
+}
+
+/// The plate's own clouds: long low banks, laid over the sun (it passes behind them).
+pub fn banks(st: &mut Stand, at: &Layout) {
+    let w = at.w;
     // the plate's own clouds, engraved into the backdrop: long low banks, lighter than the sky's ruling
     for (i, (u, v, len)) in [
         (0.18f32, 0.16f32, 0.5f32),
@@ -127,58 +133,34 @@ pub fn back(st: &mut Stand, at: &Layout) {
     }
 }
 
+/// A marker: a tall standing stone set up on the crest, the same kind at each of the seven places, dark
+/// against the dawn, with a stone propped at its foot.
 fn marker(st: &mut Stand, at: &Layout, k: usize, foot: [f32; 2]) {
     let p = at.ppp * 1.5;
-    let look = Look::new(Kind::Hills, 0.8, [0.55, 0.5, 0.42], 0.4, 30.0 + k as f32);
-    match k % 3 {
-        // a juniper: a dark flame of foliage on a short trunk
-        0 => {
-            let (x, y) = (foot[0], foot[1]);
-            st.piece(
-                &bar([x, y + 2.0 * p], [x, y - 5.0 * p], 1.6 * p),
-                foot,
-                0.0,
-                look,
-            );
-            let crown: Vec<[f32; 2]> = (0..14)
-                .map(|i| {
-                    let a = std::f32::consts::TAU * i as f32 / 14.0;
-                    let r = (3.4 + 0.9 * hash(k as f32, i as f32)) * p;
-                    [x + r * a.cos() * 0.8, y - 11.0 * p + r * 2.0 * a.sin()]
-                })
-                .collect();
-            st.piece(
-                &crown,
-                foot,
-                0.0,
-                Look::new(Kind::Leaves, 0.85, [0.35, 0.45, 0.3], 0.5, 40.0 + k as f32),
-            );
-        }
-        // a cairn: three stones piled
-        1 => {
-            for (j, (dy, r)) in [(1.5, 3.6), (-3.2, 2.8), (-7.0, 2.0)].iter().enumerate() {
-                let c = [foot[0] + (j as f32 - 1.0) * 0.6 * p, foot[1] + dy * p];
-                st.piece(
-                    &ellipse(c, [r * p * 1.2, r * p * 0.8], 9, j as f32),
-                    c,
-                    0.0,
-                    look,
-                );
-            }
-        }
-        // a standing stone
-        _ => {
-            let (x, y) = (foot[0], foot[1]);
-            let s = [
-                [x - 2.6 * p, y + 2.0 * p],
-                [x + 2.4 * p, y + 2.0 * p],
-                [x + 1.7 * p, y - 10.0 * p],
-                [x - 0.6 * p, y - 12.5 * p],
-                [x - 2.0 * p, y - 9.0 * p],
-            ];
-            st.piece(&s, foot, 0.0, look);
-        }
-    }
+    let (x, y) = (foot[0], foot[1]);
+    let lean = (hash(k as f32, 7.0) - 0.5) * 2.0 * p;
+    let tall = (19.0 + 3.0 * hash(k as f32, 8.0)) * p;
+    let s = [
+        [x - 3.2 * p, y + 2.5 * p],
+        [x + 3.0 * p, y + 2.5 * p],
+        [x + 2.4 * p + lean, y - tall * 0.8],
+        [x + 0.6 * p + lean, y - tall],
+        [x - 1.6 * p + lean, y - tall * 0.93],
+        [x - 2.6 * p, y - tall * 0.5],
+    ];
+    st.piece(
+        &s,
+        foot,
+        0.0,
+        Look::new(Kind::Stone, 0.85, [0.5, 0.46, 0.4], 0.45, 30.0 + k as f32),
+    );
+    let c = [x + 3.6 * p, y + 1.2 * p];
+    st.piece(
+        &ellipse(c, [2.6 * p, 1.7 * p], 9, k as f32),
+        c,
+        0.0,
+        Look::new(Kind::Stone, 0.75, [0.55, 0.5, 0.42], 0.45, 37.0 + k as f32),
+    );
 }
 
 /// The ridge, its marks and everything in front of it: laid once a size, season and switch setting.
@@ -202,11 +184,10 @@ pub fn front(
     out.push([w + 6.0, foot]);
     out.push([-6.0, foot]);
     let top = at.y0 - 12.5 * at.ky;
-    st.piece(
+    st.contour(
         &out,
-        [0.0, 0.0],
-        0.0,
-        Look::new(Kind::Hills, 0.22, green, 0.7, 5.0).down(
+        &|x| at.ridge_y(ridge, x),
+        Look::new(Kind::Contour, 0.22, green, 0.7, 5.0).down(
             top,
             foot,
             0.5,
@@ -221,20 +202,21 @@ pub fn front(
     }
     // the nearer hills: a softer line, darker
     let y1 = at.foot();
+    let hill_y = |x: f32| {
+        let u = x / w;
+        y1 + (14.0 * (u * 5.1 + 0.7).sin() + 8.0 * (u * 11.3).sin() + 22.0 * u) * p
+    };
     let mut hill = Vec::with_capacity(80);
     for i in 0..=60 {
         let x = -6.0 + (w + 12.0) * i as f32 / 60.0;
-        let u = x / w;
-        let y = y1 + (14.0 * (u * 5.1 + 0.7).sin() + 8.0 * (u * 11.3).sin() + 22.0 * u) * p;
-        hill.push([x, y]);
+        hill.push([x, hill_y(x)]);
     }
     hill.push([w + 6.0, h + 6.0]);
     hill.push([-6.0, h + 6.0]);
-    st.piece(
+    st.contour(
         &hill,
-        [0.0, 0.0],
-        0.0,
-        Look::new(Kind::Hills, 0.32, green, 0.7, 9.0).down(
+        &hill_y,
+        Look::new(Kind::Contour, 0.32, green, 0.7, 9.0).down(
             y1,
             h,
             0.62,
@@ -282,37 +264,48 @@ fn house(st: &mut Stand, foot: [f32; 2], r: f32, seed: f32) {
 
 /// The rock terrace by the church, the pit cut round it, and the church's cross-shaped roof seen from
 /// above and to the west: three crosses one within another, stepped.
+/// The plan's tilt as seen from the trench's rim (the rows are squashed to this), the plan's turn
+/// (radians: two faces of each arm show), and the walls' height, all of the cross's reach.
+const SQUASH: f32 = 0.5;
+const TURN: f32 = 0.45;
+const WALL: f32 = 0.62;
+
+/// A point of the church's plan (`r` its reach, x across, y away from the eye) on the stand, `lift`
+/// above the rim (in reaches).
+fn plan(c: [f32; 2], r: f32, q: [f32; 2], lift: f32) -> [f32; 2] {
+    let (s, co) = TURN.sin_cos();
+    let (x, y) = (q[0] * co - q[1] * s, q[0] * s + q[1] * co);
+    [c[0] + x * r, c[1] + (y * SQUASH - lift) * r]
+}
+
 fn terrace(st: &mut Stand, at: &Layout, green: [f32; 3]) {
     let (w, h, p) = (at.w, at.h, at.ppp);
     let (c, r) = at.church();
-    let rock = [
-        [-6.0, c[1] - 1.5 * r],
-        [w * 0.3, c[1] - 1.75 * r],
-        [w * 0.7, c[1] - 1.7 * r],
-        [w + 6.0, c[1] - 1.45 * r],
-        [w + 6.0, h + 6.0],
-        [-6.0, h + 6.0],
-    ];
     let rose = [0.9, 0.66, 0.52];
-    st.piece(
-        &rock,
-        [0.0, 0.0],
-        0.0,
-        Look::new(Kind::Hills, 0.14, rose, 0.65, 80.0).down(
-            c[1] - 1.7 * r,
-            h,
-            0.34,
-            [0.84, 0.58, 0.48],
-        ),
-    );
-    // grass along the rock's edge
-    let tuft: Vec<[f32; 2]> = (0..=24)
+    // the rock the church is cut down into: the near slope's red tuff, its edge ragged
+    let edge = |x: f32| {
+        let u = x / w;
+        c[1] - 1.5 * r + (9.0 * (u * 7.3 + 1.1).sin() + 5.0 * (u * 17.0).sin()) * p
+    };
+    let rock: Vec<[f32; 2]> = (0..=40)
         .map(|i| {
-            let x = -6.0 + (w + 12.0) * i as f32 / 24.0;
-            let y = c[1] - 1.62 * r - (3.0 + 4.0 * hash(i as f32, 9.0)) * p;
-            [x, y]
+            let x = -6.0 + (w + 12.0) * i as f32 / 40.0;
+            [x, edge(x)]
         })
-        .chain([[w + 6.0, c[1] - 1.4 * r], [-6.0, c[1] - 1.45 * r]])
+        .chain([[w + 6.0, h + 6.0], [-6.0, h + 6.0]])
+        .collect();
+    let look = Look::new(Kind::Contour, 0.18, rose, 0.65, 80.0);
+    st.contour(
+        &rock,
+        &edge,
+        look.down(c[1] - 1.5 * r, h, 0.36, [0.84, 0.58, 0.48]),
+    );
+    let tuft: Vec<[f32; 2]> = (0..=40)
+        .map(|i| {
+            let x = -6.0 + (w + 12.0) * i as f32 / 40.0;
+            [x, edge(x) - (2.0 + 4.0 * hash(i as f32, 9.0)) * p]
+        })
+        .chain([[w + 6.0, edge(w) + 4.0 * p], [-6.0, edge(0.0) + 4.0 * p]])
         .collect();
     st.flat(
         &tuft,
@@ -320,54 +313,81 @@ fn terrace(st: &mut Stand, at: &Layout, green: [f32; 3]) {
         0.0,
         Look::new(Kind::Lines, 0.45, green, 0.5, 85.0),
     );
-    // the pit: a square trench cut down round the church, seen steeply from its rim: the far wall lit, the
-    // floor in shade
-    let squash = 0.8;
-    let depth = 0.34 * r;
-    let (pw, ph) = (1.4 * r, 1.4 * r * squash);
-    let pit = [
-        [c[0] - pw, c[1] - ph],
-        [c[0] + pw, c[1] - ph],
-        [c[0] + pw, c[1] + ph],
-        [c[0] - pw, c[1] + ph],
-    ];
+    // the trench: a square cut down round the church, its floor in shade, its far walls lit
+    let pit: Vec<[f32; 2]> = [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]]
+        .iter()
+        .map(|&q| plan(c, r, q, 0.0))
+        .collect();
     st.flat(
         &pit,
         c,
         0.0,
-        Look::new(Kind::Hills, 0.62, [0.6, 0.44, 0.4], 0.55, 90.0),
+        Look::new(Kind::Contour, 0.7, [0.55, 0.4, 0.38], 0.6, 90.0),
     );
-    let wall = [
-        [c[0] - pw, c[1] - ph],
-        [c[0] + pw, c[1] - ph],
-        [c[0] + pw, c[1] - ph + depth * 1.6],
-        [c[0] - pw, c[1] - ph + depth * 1.6],
-    ];
-    st.flat(
-        &wall,
-        c,
-        0.0,
-        Look::new(Kind::Stone, 0.25, rose, 0.6, 89.0).down(
-            c[1] - ph,
-            c[1] - ph + depth * 1.6,
-            0.5,
-            [0.72, 0.5, 0.44],
-        ),
+    let deep = WALL * r;
+    let pit_wind = area2(&pit).signum();
+    for i in 0..4 {
+        let (a, b) = (pit[i], pit[(i + 1) % 4]);
+        // a far wall: the inside of an edge whose outside faces away
+        if pit_wind * (a[0] - b[0]) < 0.0 {
+            let q = [a, b, [b[0], b[1] + deep], [a[0], a[1] + deep]];
+            let look = Look::new(Kind::Stone, 0.2, rose, 0.6, 89.0 + i as f32);
+            st.flat(
+                &q,
+                a,
+                0.0,
+                look.down(
+                    a[1].min(b[1]),
+                    a[1].max(b[1]) + deep,
+                    0.45,
+                    [0.72, 0.5, 0.44],
+                ),
+            );
+        }
+    }
+    church(st, c, r, deep);
+    // the trench's near rim, in front of all of it: the lower walls go down out of sight
+    // with the plan turned, its corners 3, 2 and 1 are the left, the nearest and the right
+    let (l, n, rt) = (pit[3], pit[2], pit[1]);
+    let near: Vec<[f32; 2]> = {
+        let mut v = vec![[-6.0, l[1]], l];
+        v.extend([n, rt]);
+        v.extend([[w + 6.0, rt[1]], [w + 6.0, h + 6.0], [-6.0, h + 6.0]]);
+        v
+    };
+    let rim = Look::new(Kind::Contour, 0.2, rose, 0.65, 97.0);
+    st.contour(
+        &near,
+        &|x| rim_y(&[l, n, rt], x),
+        rim.down(n[1] - r, h, 0.4, [0.84, 0.58, 0.48]),
     );
-    // the church: a cross-shaped block standing in the pit, its near faces in shade, the crosses on its
-    // roof cut as pieces one on another
-    let roof0 = cross([c[0], c[1] - depth * 0.5], r, 0.42, squash);
+}
+
+/// The church: a cross-shaped block standing free in its trench, its roof level with the rim, `deep`
+/// pixels of wall under it.
+fn church(st: &mut Stand, c: [f32; 2], r: f32, deep: f32) {
+    let base: Vec<[f32; 2]> = cross(0.42).iter().map(|&q| plan(c, r, q, 0.0)).collect();
     faces(
         st,
-        &roof0,
-        depth,
-        Look::new(Kind::Hills, 0.5, [0.8, 0.52, 0.44], 0.6, 91.0),
+        &base,
+        deep,
+        Look::new(Kind::Stone, 0.55, [0.8, 0.52, 0.44], 0.6, 91.0),
+        true,
     );
-    for (k, (s, tone)) in [(1.0f32, 0.16f32), (0.72, 0.1), (0.46, 0.05)]
+    // its roof: three crosses one on another, each a step higher
+    for (k, (sz, tone)) in [(1.0f32, 0.18f32), (0.74, 0.1), (0.5, 0.05)]
         .iter()
         .enumerate()
     {
-        let roof = cross([c[0], c[1] - depth * 0.5], r * s, 0.42, squash);
+        let lift = 0.07 * k as f32;
+        let top: Vec<[f32; 2]> = cross(0.42)
+            .iter()
+            .map(|&q| plan(c, r, [q[0] * sz, q[1] * sz], lift))
+            .collect();
+        if k > 0 {
+            let side = Look::new(Kind::Stone, 0.45, [0.82, 0.56, 0.46], 0.6, 95.0 + k as f32);
+            faces(st, &top, 0.07 * r, side, false);
+        }
         let look = Look::new(
             Kind::Hills,
             *tone,
@@ -376,55 +396,89 @@ fn terrace(st: &mut Stand, at: &Layout, green: [f32; 3]) {
             92.0 + k as f32,
         );
         if k == 0 {
-            st.flat(&roof, c, 0.0, look);
+            st.flat(&top, c, 0.0, look);
         } else {
-            st.piece(&roof, c, 0.0, look);
+            st.piece(&top, c, 0.0, look);
         }
     }
 }
 
-/// The faces of a block whose top is `top` (pixels), `depth` tall, that the eye above and in front sees:
-/// those whose edge faces down the screen.
-fn faces(st: &mut Stand, top: &[[f32; 2]], depth: f32, look: Look) {
-    let n = top.len() as f32;
-    let mid = top
-        .iter()
-        .fold([0.0, 0.0], |m, q| [m[0] + q[0] / n, m[1] + q[1] / n]);
-    for i in 0..top.len() {
-        let (a, b) = (top[i], top[(i + 1) % top.len()]);
-        let e = [b[0] - a[0], b[1] - a[1]];
-        let mut nrm = [e[1], -e[0]];
-        let m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-        if (m[0] - mid[0]) * nrm[0] + (m[1] - mid[1]) * nrm[1] < 0.0 {
-            nrm = [-nrm[0], -nrm[1]];
-        }
-        if nrm[1] > 0.1 * (nrm[0].abs() + nrm[1].abs()) {
-            let q = [a, b, [b[0], b[1] + depth], [a[0], a[1] + depth]];
-            st.flat(&q, a, 0.0, look);
+/// The near rim's row under column `x`: along the trench's two near edges, level beyond them.
+fn rim_y(pts: &[[f32; 2]; 3], x: f32) -> f32 {
+    let [a, b, c] = *pts;
+    if x <= a[0] {
+        a[1]
+    } else if x <= b[0] {
+        a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]).max(1e-3)
+    } else if x <= c[0] {
+        b[1] + (c[1] - b[1]) * (x - b[0]) / (c[0] - b[0]).max(1e-3)
+    } else {
+        c[1]
+    }
+}
+
+/// The walls under an outline `top` (on the stand), `depth` pixels high, the faces turned towards the
+/// eye only, laid far to near; `windows` cuts a dark window in each wide one.
+fn faces(st: &mut Stand, top: &[[f32; 2]], depth: f32, look: Look, windows: bool) {
+    let n = top.len();
+    let wind = area2(top).signum();
+    let mut quads: Vec<([f32; 2], [f32; 2])> = (0..n)
+        .map(|i| (top[i], top[(i + 1) % n]))
+        // facing the eye: the outward normal points down the stand
+        .filter(|(a, b)| wind * (a[0] - b[0]) > 0.0)
+        .collect();
+    quads.sort_by(|p, q| (p.0[1] + p.1[1]).total_cmp(&(q.0[1] + q.1[1])));
+    for (i, (a, b)) in quads.iter().enumerate() {
+        let (a, b) = (*a, *b);
+        // light from the left: faces turned that way are paler
+        let shade = if wind * (b[1] - a[1]) < 0.0 {
+            0.0
+        } else {
+            0.22
+        };
+        let q = [a, b, [b[0], b[1] + depth], [a[0], a[1] + depth]];
+        let mut l = look;
+        l.tone = [(look.tone[0] + shade).min(0.9); 2];
+        st.flat(&q, a, 0.0, l);
+        let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+        if windows && len > 3.0 * depth * 0.4 {
+            let at = |u: f32, v: f32| {
+                [
+                    a[0] + (b[0] - a[0]) * u,
+                    a[1] + (b[1] - a[1]) * u + depth * v,
+                ]
+            };
+            let win = [at(0.44, 0.25), at(0.56, 0.25), at(0.56, 0.5), at(0.44, 0.5)];
+            let dark = Look::new(Kind::Black, 1.0, [0.0; 3], 0.0, 98.0 + i as f32).alpha(0.8);
+            st.flat(&win, a, 0.0, dark);
         }
     }
 }
 
-/// A Greek cross `r` from its middle to an arm's end, arms `arm` of `r` wide, squashed to `squash` high.
-fn cross(c: [f32; 2], r: f32, arm: f32, squash: f32) -> Vec<[f32; 2]> {
-    let a = arm * r * 0.5;
-    let pts = [
-        [-a, -r],
-        [a, -r],
+fn area2(p: &[[f32; 2]]) -> f32 {
+    let n = p.len();
+    (0..n)
+        .map(|i| p[i][0] * p[(i + 1) % n][1] - p[(i + 1) % n][0] * p[i][1])
+        .sum()
+}
+
+/// A Greek cross of reach 1 in the plan, its arms `arm` wide.
+fn cross(arm: f32) -> [[f32; 2]; 12] {
+    let a = arm * 0.5;
+    [
+        [-a, -1.0],
+        [a, -1.0],
         [a, -a],
-        [r, -a],
-        [r, a],
+        [1.0, -a],
+        [1.0, a],
         [a, a],
-        [a, r],
-        [-a, r],
+        [a, 1.0],
+        [-a, 1.0],
         [-a, a],
-        [-r, a],
-        [-r, -a],
+        [-1.0, a],
+        [-1.0, -a],
         [-a, -a],
-    ];
-    pts.iter()
-        .map(|q| [c[0] + q[0], c[1] + q[1] * squash])
-        .collect()
+    ]
 }
 
 /// The sun's disc and its rays, centred on `c` (pixels), `r` its radius; `turn` sets the rays.
@@ -493,7 +547,7 @@ fn clouds(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64) {
             continue;
         }
         let ctr = [c.x * p, c.y * p];
-        let r = c.r * p * (0.3 + 0.7 * g);
+        let r = c.r * p * (0.3 + 0.7 * g) * (1.0 + 0.08 * c.open());
         let fade = 1.0 - ((c.age - c.pours - 3.0) / 3.0).clamp(0.0, 1.0);
         let wash = match c.store {
             Store::Rain => [0.72, 0.76, 0.86],
@@ -514,37 +568,21 @@ fn clouds(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64) {
                 ]
             })
             .collect();
+        // opening, it swells a little and its belly darkens with what it lets go
+        let open = c.open();
         let look = Look::new(Kind::Cloud, 0.15, wash, 0.5, c.seed)
             .down(
                 ctr[1] - r,
                 ctr[1] + 0.4 * r,
-                0.6,
-                [wash[0] * 0.8, wash[1] * 0.8, wash[2] * 0.85],
+                0.6 + 0.3 * open,
+                [
+                    wash[0] * (0.8 - 0.15 * open),
+                    wash[1] * (0.8 - 0.15 * open),
+                    wash[2] * (0.85 - 0.1 * open),
+                ],
             )
             .alpha(fade);
-        // the store's inside, dark, between the doors
-        let open = c.open();
-        let base = ctr[1] + 0.3 * r;
-        if open > 0.02 {
-            let gap = 0.34 * r;
-            st.flat(
-                &ellipse([ctr[0], base], [gap, 0.1 * r + 0.08 * r * open], 12, 0.0),
-                ctr,
-                0.0,
-                Look::new(Kind::Black, 1.0, [0.0; 3], 0.0, c.seed).alpha(0.9 * fade),
-            );
-        }
         st.piece(&outline, ctr, 0.0, look);
-        if open > 0.02 {
-            let gap = 0.34 * r;
-            for side in [-1.0f32, 1.0] {
-                let hinge = [ctr[0] + side * gap, base];
-                let ang = open * 1.25;
-                let (s, co) = ang.sin_cos();
-                let tip = [hinge[0] - side * gap * co, hinge[1] + gap * s];
-                st.piece(&bar(hinge, tip, 0.12 * r), hinge, 0.0, look.alpha(fade));
-            }
-        }
     }
 }
 

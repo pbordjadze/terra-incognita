@@ -1,8 +1,8 @@
 // The stand shot on 16 mm colour reversal film and projected: the lamps' colour (warm at dawn; a deep blue
 // filter for the night, as day-for-night was shot), a lens a little soft, the reversal stock's steep curve
 // and saturated dyes, its grain three dye layers deep and new every frame, the frame weaving in the gate,
-// the exposure flickering a little as a hand-set stand's did, dust (dark on a reversal original), now and
-// then a fine scratch through the emulsion showing green.
+// the exposure flickering a little as a hand-set stand's did, and dust (dark on a reversal
+// original).
 
 struct P {
   size: vec2<f32>,
@@ -10,7 +10,7 @@ struct P {
   drawing: f32,
   // the lamps' colour and exposure
   lamp: vec4<f32>,
-  // the weave (x, y px), the flicker, a scratch's x (px, below 0 none)
+  // the weave (x, y px), the flicker, unused
   gate: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> p: P;
@@ -68,11 +68,6 @@ fn speck(fc: vec2<f32>, k: f32, scale: f32) -> f32 {
     dust = max(dust, speck(fc.xy, f32(k), scale));
   }
   c = mix(c, vec3<f32>(0.03, 0.025, 0.02), dust * 0.8);
-  if (p.gate.w > 0.0) {
-    let sx = p.gate.w + 1.5 * scale * sin(fc.y * 0.01 + d);
-    let line = 1.0 - smoothstep(0.3 * scale, 0.8 * scale, abs(fc.x - sx));
-    c = mix(c, vec3<f32>(0.35, 0.75, 0.45), line * 0.35);
-  }
   return vec4<f32>(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }
 

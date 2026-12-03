@@ -177,6 +177,7 @@ struct Track {
     thunder: (f32, f32, f32, OnePole, OnePole),
     wind_f: [Svf; 2],
     rain_f: OnePole,
+    rain_g: OnePole,
     slide_f: Svf,
     pink: Pink,
     cricket: f32,
@@ -206,6 +207,7 @@ impl Track {
             thunder: (0.0, 0.0, 0.0, OnePole::default(), OnePole::default()),
             wind_f: [Svf::default(); 2],
             rain_f: OnePole::default(),
+            rain_g: OnePole::default(),
             slide_f: Svf::default(),
             pink: Pink::default(),
             cricket: 0.0,
@@ -322,13 +324,13 @@ impl Synth for Track {
             r += wr * wamp;
             // rain: a hiss and its drops
             let wn = self.rng.white();
-            let rain = wn - self.rain_f.low(wn, 1800.0, sr);
+            let rain = self.rain_f.low(wn, 3200.0, sr) - self.rain_g.low(wn, 500.0, sr);
             let drop = if self.rng.uniform() < self.rain * 0.002 {
                 self.rng.white() * 3.0
             } else {
                 0.0
             };
-            let ra = 0.3 * self.rain.sqrt();
+            let ra = 0.16 * self.rain.sqrt();
             l += (rain + drop) * ra;
             r += (rain * 0.9 - drop) * ra;
             // the strings singing in the wind as the sunrise slides

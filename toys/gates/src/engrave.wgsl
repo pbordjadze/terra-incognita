@@ -1,7 +1,7 @@
 // The pieces on the stand: pages of steel engravings, cut out and coloured by hand. An engraver made tone
-// with lines alone, the same spacing everywhere and each line cut wider where the picture is darker, crossed
-// with a second set in the deepest shade; the sky of a nineteenth-century plate was ruled by machine in level
-// lines. Over the print, a watercolour wash, uneven, pooling a little, never quite filling the paper.
+// with lines alone, each line cut wider where the picture is darker and following the form it shades,
+// crossed with a second set in the deepest shade; a plate's sky was ruled by machine in level lines, fading
+// to bare paper overhead. Round each piece, the white margin the scissors left. Over the print, a watercolour wash, uneven, pooling a little, never quite filling the paper.
 
 struct U { size: vec2<f32>, ppp: f32, drawing: f32 };
 @group(0) @binding(0) var<uniform> u: U;
@@ -47,8 +47,9 @@ fn vnoise(q: vec2<f32>) -> f32 {
 // antialiased over `aa` points. The burin's line swells and thins a little along its length.
 fn lines(y: f32, gap: f32, tone: f32, aa: f32, swell: f32) -> f32 {
   let d = abs(fract(y / gap) - 0.5) * gap;
-  let w = clamp(tone * (0.85 + 0.3 * swell), 0.0, 1.0) * gap;
-  return 1.0 - smoothstep(w * 0.5 - aa * 0.5, w * 0.5 + aa * 0.5, d);
+  let w = clamp(tone * (0.7 + 0.6 * swell), 0.0, 1.0) * gap;
+  // where the tone is nothing the plate was left uncut: no hairline
+  return (1.0 - smoothstep(w * 0.5 - aa * 0.5, w * 0.5 + aa * 0.5, d)) * smoothstep(0.0, 0.08, tone);
 }
 
 fn rot(q: vec2<f32>, a: f32) -> vec2<f32> {
@@ -101,6 +102,18 @@ fn rot(q: vec2<f32>, a: f32) -> vec2<f32> {
     let on = step(1.0 - tone, h2(g + seed * 2.0));
     ink = on * (1.0 - smoothstep(0.45, 0.45 + aa, length(q - c)));
     paper = vec3<f32>(0.99, 0.985, 0.97);
+  } else if (kind == 9) {
+    // the margin of bare paper the scissors left
+    ink = 0.0;
+  } else if (kind == 10) {
+    // land engraved along its skyline: q.y is the depth below the crest, so the lines follow it; the
+    // gap opens a little down the slope, the tone is modelled in broad patches, crossed in the shade
+    let depth = max(q.y, 0.0);
+    let model = clamp(tone + 0.14 * (vnoise(vec2<f32>(q.x * 0.012, depth * 0.02) + seed) - 0.5), 0.0, 1.0);
+    let gap = 1.25 + 0.003 * depth;
+    ink = lines(depth + wob * 0.08, gap, model, aa, sw);
+    let b = rot(q, 0.95);
+    ink = max(ink, lines(b.y + wob * 0.4, 1.3, max(model - 0.55, 0.0) * 1.6, aa, sw));
   } else {
     // foliage: short curls
     let g = floor(q / 3.2);
@@ -115,7 +128,10 @@ fn rot(q: vec2<f32>, a: f32) -> vec2<f32> {
   let blot = vnoise(q * 0.012 + seed * 2.3) * 0.7 + vnoise(q * 0.05 + seed) * 0.3;
   let tide = smoothstep(0.44, 0.5, blot) - smoothstep(0.5, 0.56, blot);
   let amount = clamp(i.wash.a * (0.8 + 0.35 * blot + 0.08 * tide), 0.0, 1.0);
-  let washed = paper * mix(vec3<f32>(1.0), i.wash.rgb, amount);
+  var washed = paper * mix(vec3<f32>(1.0), i.wash.rgb, amount);
+  if (kind == 9) {
+    washed = paper * 1.02;
+  }
   // the engraver's ink: a warm black, a little of the wash showing through it
   let inkc = vec3<f32>(0.11, 0.09, 0.08) * mix(vec3<f32>(1.0), i.wash.rgb, 0.35 * amount);
   let c = mix(washed, inkc, clamp(ink, 0.0, 1.0));

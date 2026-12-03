@@ -286,7 +286,7 @@ impl Weather {
                     if self.hail.len() >= MAX_HAIL {
                         break;
                     }
-                    let x = c.x + (self.rand() - 0.5) * 1.4 * w;
+                    let x = c.x + (self.rand() - 0.5) * 1.0 * w;
                     let on_roof = x > self.roof[0] && x < self.roof[1] && self.rand() < 0.5;
                     let floor = if on_roof {
                         self.roof[2]
@@ -295,7 +295,7 @@ impl Weather {
                     };
                     let r = 1.3 + 1.6 * self.rand();
                     let seed = 1.0 + 50.0 * self.rand();
-                    let vx = (self.rand() - 0.5) * 30.0;
+                    let vx = (self.rand() - 0.5) * 12.0;
                     let vy = 260.0 + 80.0 * self.rand();
                     self.hail.push(Stone {
                         x,

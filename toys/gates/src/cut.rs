@@ -40,6 +40,11 @@ pub enum Kind {
     Stipple = 7,
     /// Foliage: short curled strokes.
     Leaves = 8,
+    /// The page's bare paper: the white margin the scissors leave round a piece.
+    Paper = 9,
+    /// Land engraved along its own skyline: lines that follow the ridge's shape down the slope, crossed
+    /// in the shade (laid with `Stand::contour`).
+    Contour = 10,
 }
 
 /// A page: its engraving, how dark from top to bottom, its wash from top to bottom, over which rows of
@@ -172,7 +177,7 @@ impl Stand {
     /// where the page's own coordinates start (its engraving moves with it); `turn` the page's angle.
     pub fn piece(&mut self, outline: &[[f32; 2]], origin: [f32; 2], turn: f32, look: Look) {
         self.cut(outline, look.seed);
-        if self.work.len() < 3 || self.verts.len() + 2 * self.work.len() > MAX_VERTS {
+        if self.work.len() < 3 || self.verts.len() + 3 * self.work.len() > MAX_VERTS {
             return;
         }
         let pts = std::mem::take(&mut self.work);
@@ -182,9 +187,60 @@ impl Stand {
         moved.extend(pts.iter().map(|p| [p[0] + off[0], p[1] + off[1]]));
         let shade = Look::new(Kind::Black, 1.0, [0.0; 3], 0.0, look.seed).alpha(0.2 * look.alpha);
         self.lay(&moved, origin, turn, shade);
+        let rim = self.ppp * 0.9;
+        widen(&pts, rim, &mut moved);
+        let paper = Look::new(Kind::Paper, 0.0, [1.0; 3], 0.0, look.seed).alpha(look.alpha);
+        self.lay(&moved, origin, turn, paper);
         self.lay(&pts, origin, turn, look);
         self.work = pts;
         self.spare = moved;
+    }
+
+    /// Lays a piece of land like `piece`: `outline` is its skyline, left to right or back, closed by
+    /// two corners at the bottom; its engraving runs along `top` (the skyline's row under each column,
+    /// pixels), the page's rows measured down from that line so its lines follow the land's shape. The
+    /// land is laid in upright strips, which keeps those rows true.
+    pub fn contour(&mut self, outline: &[[f32; 2]], top: &dyn Fn(f32) -> f32, look: Look) {
+        let bottom = outline.iter().fold(f32::MIN, |m, p| m.max(p[1]));
+        let v0 = self.verts.len();
+        self.piece(outline, [0.0, 0.0], 0.0, look);
+        if self.verts.len() == v0 {
+            return;
+        }
+        // the piece's own layer is laid again below as strips; its shadow and margin stay
+        let n = self.work.len();
+        self.verts.truncate(self.verts.len() - n);
+        let keep = self
+            .idx
+            .iter()
+            .rposition(|&i| (i as usize) < self.verts.len());
+        self.idx.truncate(keep.map_or(0, |k| (k / 3 + 1) * 3));
+        let mut sky: Vec<[f32; 2]> = self
+            .work
+            .iter()
+            .copied()
+            .filter(|p| p[1] < bottom - self.ppp)
+            .collect();
+        sky.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        if sky.len() < 2 || self.verts.len() + 2 * sky.len() > MAX_VERTS {
+            return;
+        }
+        let base = self.verts.len() as u32;
+        for p in &sky {
+            for q in [*p, [p[0], bottom]] {
+                let (wash, tone) = look.at(q[1]);
+                self.verts.push(Vert {
+                    pos: q,
+                    sheet: [q[0], q[1] - top(q[0])],
+                    wash,
+                    look: [tone, look.kind as u32 as f32, look.seed, look.alpha],
+                });
+            }
+        }
+        for i in 0..sky.len() as u32 - 1 {
+            let (a, b) = (base + 2 * i, base + 2 * i + 2);
+            self.idx.extend([a, b, a + 1, b, b + 1, a + 1]);
+        }
     }
 
     /// Lays a piece flat, with no shadow (a wash, a mark on the page below rather than a piece cut).
@@ -252,6 +308,26 @@ impl Stand {
             });
         }
         triangulate(pts, base, &mut self.idx);
+    }
+}
+
+/// `p` grown outward by `by` at every corner (into `out`), as a margin left round a cut.
+fn widen(p: &[[f32; 2]], by: f32, out: &mut Vec<[f32; 2]>) {
+    out.clear();
+    let n = p.len();
+    let s = if area(p) >= 0.0 { by } else { -by };
+    for i in 0..n {
+        let (a, b, c) = (p[(i + n - 1) % n], p[i], p[(i + 1) % n]);
+        let nrm = |u: [f32; 2], v: [f32; 2]| {
+            let (dx, dy) = (v[0] - u[0], v[1] - u[1]);
+            let l = dx.hypot(dy).max(1e-4);
+            [dy / l, -dx / l]
+        };
+        let (n1, n2) = (nrm(a, b), nrm(b, c));
+        let m = [n1[0] + n2[0], n1[1] + n2[1]];
+        // a miter, held to twice the margin at a sharp corner
+        let k = 2.0 / (m[0] * m[0] + m[1] * m[1]).max(1.0);
+        out.push([b[0] + m[0] * k * s, b[1] + m[1] * k * s]);
     }
 }
 
@@ -345,6 +421,16 @@ pub fn bar(a: [f32; 2], b: [f32; 2], w: f32) -> [[f32; 2]; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_margin_lies_outside_either_winding() {
+        let sq = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        let mut out = Vec::new();
+        for p in [sq.to_vec(), sq.iter().rev().copied().collect()] {
+            widen(&p, 1.0, &mut out);
+            assert!(area(&out).abs() > area(&p).abs() + 30.0, "{out:?}");
+        }
+    }
 
     #[test]
     fn a_concave_piece_is_covered_once() {

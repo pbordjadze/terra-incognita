@@ -99,7 +99,7 @@ impl Gates {
     }
 
     fn hear(&mut self, ctx: &mut Ctx) {
-        let ticks: Vec<Tick> = self.days.ticks.drain(..).collect();
+        let ticks = std::mem::take(&mut self.days.ticks);
         for t in ticks {
             match t {
                 Tick::Dawn { gate, az } => {
@@ -182,6 +182,7 @@ impl Gates {
         if c[1] > -3.0 * r {
             scene::sun(st, c, r, (d as f32) * 0.004);
         }
+        st.kept(2, size_key, |st| scene::banks(st, &at));
         let season = sky::season(self.days.day);
         let stones = self.days.stones.then_some(&self.year.marks);
         let key = size_key ^ ((season as u64) << 60) ^ ((self.days.stones as u64) << 59);
@@ -205,7 +206,7 @@ impl Gates {
             for (k, &g) in self.glint.iter().enumerate() {
                 if g > 0.02 {
                     let x = at.px(self.year.marks[k], 0.0)[0];
-                    let y = at.ridge_y(&self.ridge, x) - 18.0 * at.ppp;
+                    let y = at.ridge_y(&self.ridge, x) - 36.0 * at.ppp;
                     scene::star(
                         st,
                         [x, y],

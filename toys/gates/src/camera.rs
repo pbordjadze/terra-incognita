@@ -170,7 +170,7 @@ pub struct Camera {
 }
 
 /// What the lamps and the gate did to frame `d`: the lamps' colour and exposure, then the weave (px),
-/// the flicker and a scratch's place.
+/// the flicker.
 pub struct Light {
     pub lamp: [f32; 4],
 }
@@ -303,12 +303,12 @@ impl Camera {
         self.count = n as u32;
     }
 
-    /// Frame `d`: the stand shot and printed under `light`; `steady` stills the weave, flicker and
-    /// scratches (Reduce Motion).
+    /// Frame `d`: the stand shot and printed under `light`; `steady` stills the weave and flicker
+    /// (Reduce Motion).
     pub fn shoot(&mut self, d: i64, light: &Light, steady: bool) {
         let size = [self.size[0] as f32, self.size[1] as f32];
         let ppp = self.ppp;
-        let g = gate(d, ppp, size, steady);
+        let g = gate(d, ppp, steady);
         let dd = (d % 10_000) as f32;
         let gpu = self.gpu.clone();
         gpu.queue.write_buffer(
@@ -399,8 +399,8 @@ fn pass<'a>(
     })
 }
 
-/// What the gate did to frame `d`: the weave (px), the flicker, a scratch's x (below 0 none).
-fn gate(d: i64, ppp: f32, size: [f32; 2], steady: bool) -> [f32; 4] {
+/// What the gate did to frame `d`: the weave (px), the flicker, and a fourth value the print ignores.
+fn gate(d: i64, ppp: f32, steady: bool) -> [f32; 4] {
     if steady {
         return [0.0, 0.0, 0.0, -1.0];
     }
@@ -411,11 +411,5 @@ fn gate(d: i64, ppp: f32, size: [f32; 2], steady: bool) -> [f32; 4] {
     ];
     // the flicker kept to ±1.5%: a whole frame's brightness changing 24 times a second counts as a flash
     let flicker = (hash(f, 3.0) - 0.5) * 0.03;
-    let run = (d / 48) as f32;
-    let scratch = if hash(run, 4.0) < 0.2 {
-        size[0] * (0.1 + 0.8 * hash(run, 5.0)) + (f * 0.3).sin() * 3.0 * ppp
-    } else {
-        -1.0
-    };
-    [weave[0], weave[1], flicker, scratch]
+    [weave[0], weave[1], flicker, -1.0]
 }
