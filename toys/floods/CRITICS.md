@@ -40,3 +40,30 @@ check's plans and `tools/toys/film.sh`, written in the critic's shape. A fresh c
   judge it; a third round by the same eyes would not be the check the brief means. A fresh critic is owed
   before this toy goes to the owner.
 - **Couldn't judge:** the sound by ear; the frame rate on a phone.
+
+## Round 3 (December 3, 2026): the first fresh critic's verdict, and the fixes
+
+A fresh critic, given only the films and stills, read the picture correctly (a Sahel river town in the rainy
+season, the river turning red) but called it not yet shippable.
+
+- **Weakest:** it read as flat digital fills, not pen on paper: the storm cloud a stack of soft translucent
+  circles, the floods airbrushed, the grey clouds stamped alike. **Fixed:** the storm cloud is one opaque
+  gouache shape with pen along its top and base and the pen's hatching under it, swelling in rather than
+  fading; the wash is mixed in four pots, not a ramp; each flood's edge is traced in pen as a contour every
+  drawing, and the dark water is hatched across in close strokes, so it arrives as a drawn front; each fair
+  cloud is cut to its own shape with strokes of shade under it; the storm's grey on the card is two flat coats.
+- **The print's scratch, one fixed full-height hairline, read as a screen fault. Fixed:** scratches live
+  four frames, run part of the frame and wander sideways.
+- **The bridge read as a ladder or a ramp stopping mid-river. Fixed:** a filled deck that crosses the whole
+  river to the near bank on its piers, the parapet's posts gone, a lamp standard every few spans.
+- **The runoff read as lightning or cracks. Fixed:** rivulets gather and run down the bank to two mouths,
+  wider as they go, drawn with a steadier pen, fanning out into the water.
+- **The sun showed through the storm; the frogs led over the river; the net read as a volleyball net.
+  Fixed:** the sun goes behind a near storm; the frogs are a quarter smaller; the net is a cast net hung on a
+  pole, weighted at its hem.
+- **The opening seconds were alike; the sky was sparse. Fixed:** the year opens in mid-July at low water on
+  the hot months' red card, sandbanks out, until the rains' card comes in and their first storm sends the red
+  water in at about four seconds; a kite turns over the far bank, the egrets cross more often, and the dry
+  months have the harmattan's dust across the card.
+- **Measured:** sound -17.9 LUFS on the start plan; chaos 0.01 ms a typical frame, 0.06 ms 1 in 100.
+- **Next:** a second fresh critic, on the new start, bank-tap and sky-tap films.
