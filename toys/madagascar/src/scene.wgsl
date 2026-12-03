@@ -33,9 +33,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let edge = clamp((px.y - wall_top) / (40.0 * k), 0.0, 1.0);
     var c = mix(vec3<f32>(0.10, 0.15, 0.07), vec3<f32>(0.28, 0.38, 0.17), smoothstep(0.55, 0.8, leaf) * 0.8);
     // trunks at its foot, in shade
-    let tx = fract(xw * 0.55 + 0.37 * noise2(vec2<f32>(floor(xw * 0.55), 1.0)));
-    if (yw < 5.0 && abs(tx - 0.5) < 0.07 + 0.03 * noise2(vec2<f32>(xw, yw))) { c = vec3<f32>(0.13, 0.11, 0.10); }
-    let hole = smoothstep(0.50, 0.56, fbm(vec2<f32>(xw * 2.4, yw * 3.1) + 11.0)) * (1.0 - edge * 0.6) * smoothstep(1.0, 6.0, yw);
+    let tcell = floor(xw * 0.4);
+    let tx = fract(xw * 0.4);
+    let there = step(0.45, hash2(vec2<f32>(tcell, 2.0)));
+    let tc = 0.25 + 0.5 * hash2(vec2<f32>(tcell, 5.0));
+    let tw = 0.03 + 0.05 * hash2(vec2<f32>(tcell, 9.0));
+    if (there > 0.5 && yw < 3.0 + 4.0 * hash2(vec2<f32>(tcell, 4.0)) && abs(tx - tc - (yw - 1.0) * 0.02) < tw) { c = vec3<f32>(0.13, 0.11, 0.10); }
+    let hole = smoothstep(0.46, 0.52, fbm(vec2<f32>(xw * 2.4, yw * 3.1) + 11.0)) * (1.0 - edge * 0.6) * smoothstep(1.0, 6.0, yw);
     c = mix(c, sky, hole);
     return vec4<f32>(c, 1.0);
   }

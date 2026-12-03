@@ -136,14 +136,14 @@ impl Madagascar {
             if !(0.0..40.0).contains(&age) {
                 continue;
             }
-            let a = 0.55 * (1.0 - age / 40.0);
+            let a = 0.35 * (1.0 - age / 40.0);
             let sc = v.scale(pr[1]);
             for side in [-1.0f32, 1.0] {
                 let q = v.project([pr[0] + side * 0.07, 0.0, pr[1]]);
                 self.painter.line(
-                    [q[0] - 0.03 * sc, q[1]],
-                    [q[0] + 0.03 * sc, q[1]],
-                    0.016 * sc,
+                    [q[0] - 0.012 * sc, q[1]],
+                    [q[0] + 0.012 * sc, q[1]],
+                    0.014 * sc,
                     0.01 * sc + v.k,
                     [0.30, 0.17, 0.12, a],
                 );
@@ -395,8 +395,8 @@ impl Toy for Madagascar {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Why cross the sand sideways?",
-            "Their legs are far longer than their arms, so on all fours they can barely walk. They hop on two feet instead, arms up for balance.",
-            "Tap and they cross. Hold on the sand: danger. They call and climb.",
+            "Their legs are far longer than their arms, so on all fours sifakas can barely walk. They hop on two feet, arms up for balance. The rules are above.",
+            "Tap and they cross. Hold a finger on the sand: danger there. They call and climb.",
         ]))
     }
 

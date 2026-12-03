@@ -20,7 +20,7 @@ pub const ARMS: usize = 1;
 pub const CLIMB: usize = 2;
 
 /// Each sifaka's crossing line, metres from the camera: its own two trunks stand at this depth.
-pub const LANES: [f32; 5] = [2.4, 3.3, 4.5, 6.1, 8.3];
+pub const LANES: [f32; 5] = [2.1, 2.9, 3.9, 5.3, 7.2];
 pub const N: usize = 5;
 /// The pelvis's height over the ground, crouched and stretched (metres, at size 1).
 pub const CROUCH: f32 = 0.14;
@@ -39,14 +39,20 @@ pub struct Trunk {
 
 /// A lane's trunk on a side (0 left, 1 right).
 pub fn lane_trunk(lane: usize, side: usize) -> Trunk {
-    let z = LANES[lane.min(N - 1)];
+    let l = lane.min(N - 1);
+    let z = LANES[l];
     let s = if side == 0 { -1.0 } else { 1.0 };
-    let jig = [0.10, -0.15, 0.05, 0.25, -0.05][lane.min(4)] * s;
+    // each lane's trunks at their own place across the picture, so the forest is not a wall of pillars
+    let k = if side == 0 {
+        [0.39, 0.29, 0.38, 0.25, 0.33][l]
+    } else {
+        [0.36, 0.43, 0.27, 0.39, 0.30][l]
+    };
     Trunk {
-        x: s * (0.33 * z + 0.30) + jig,
+        x: s * k * z,
         z: z + 0.15,
-        r: 0.13 + 0.025 * lane as f32 + if side == 0 { 0.02 } else { 0.0 },
-        lean: s * [0.03, -0.02, 0.05, 0.0, 0.04][lane.min(4)],
+        r: 0.058 + 0.022 * l as f32 + if side == 0 { 0.01 } else { 0.0 },
+        lean: s * [0.03, -0.02, 0.05, 0.0, 0.04][l],
     }
 }
 
@@ -169,17 +175,6 @@ impl Sifaka {
         self.n = 0;
         self.i = 0;
     }
-
-    /// Where its move ends (or where it is, clinging).
-    fn end(&self) -> [f32; 3] {
-        if self.n > 0 {
-            self.plan[self.n - 1].to
-        } else if self.kind == Kind::Cling {
-            self.pos
-        } else {
-            self.to
-        }
-    }
 }
 
 /// What the troop did this step that the sound hears.
@@ -236,7 +231,7 @@ impl Troop {
         let sizes = [1.0, 0.97, 1.03, 0.82, 0.99];
         let mut s = [Sifaka::new(0, 0, 1.4, 1.0); N];
         for (lane, x) in s.iter_mut().enumerate() {
-            *x = Sifaka::new(lane, 0, 1.1 + 0.3 * lane as f32, sizes[lane]);
+            *x = Sifaka::new(lane, 0, 1.0 + 0.15 * lane as f32, sizes[lane]);
         }
         s[2].baby = true;
         Troop {
@@ -244,7 +239,7 @@ impl Troop {
             on: [true; 3],
             goal: 0,
             calm: 0.0,
-            rest: 7.0,
+            rest: 3.0,
             danger: None,
             since_danger: 99.0,
             heard: Heard::default(),
@@ -277,7 +272,7 @@ impl Troop {
         for (lane, x) in self.s.iter_mut().enumerate() {
             let baby = x.baby;
             let size = x.size;
-            *x = Sifaka::new(lane, side, 1.1 + 0.3 * lane as f32, size);
+            *x = Sifaka::new(lane, side, 1.0 + 0.15 * lane as f32, size);
             x.baby = baby;
         }
         self.goal = side;
@@ -299,7 +294,8 @@ impl Troop {
             self.rand(),
         ];
         let a = &mut self.s[k];
-        let start = a.end();
+        // from where the move under way ends (a plan not yet begun is dropped)
+        let start = if a.kind == Kind::Cling { a.pos } else { a.to };
         let lane = a.lane;
         let to = lane_trunk(lane, side);
         let dir = if to.x > start[0] { 1.0 } else { -1.0 };
@@ -310,7 +306,7 @@ impl Troop {
         let mut x = start[0];
         if a.kind == Kind::Cling || start[1] > 0.5 {
             // down off the trunk, a little out from it
-            x = start[0] + dir * 0.55;
+            x = start[0] + dir * 0.4;
             a.push(Move {
                 to: [x, 0.0, z],
                 kind: Kind::Down,
@@ -318,7 +314,7 @@ impl Troop {
                 apex: 0.18,
             });
         }
-        let land = to.x - dir * 0.5;
+        let land = to.x - dir * 0.4;
         let gap = (land - x) * dir;
         if gap > 0.05 {
             let (stride, dur, apex, kind) = if legs {
@@ -345,9 +341,9 @@ impl Troop {
             }
         }
         let h = if flee {
-            2.6 + 0.6 * r[3]
+            2.1 + 0.3 * r[3]
         } else {
-            1.0 + 0.9 * r[4]
+            0.9 + 0.7 * r[4]
         };
         a.push(Move {
             to: [to.x, h, to.z - 0.18],
@@ -371,7 +367,7 @@ impl Troop {
                 continue;
             }
             self.plan_cross(k, side, wait, false);
-            wait += 0.9 + 0.9 * self.rand();
+            wait += 1.2 + 0.9 * self.rand();
         }
         self.calm = 0.0;
     }
@@ -427,19 +423,19 @@ impl Troop {
             let r = self.rand();
             let a = &self.s[k];
             let call_in = if k == 0 { 0.0 } else { 0.08 + 0.5 * r };
-            if a.on_ground() || (a.i < a.n && a.kind != Kind::Up) || a.kind == Kind::Down {
+            if a.on_ground() || a.kind == Kind::Down {
                 // the nearer trunk of its own two
-                let x = a.end()[0];
+                let x = a.to[0];
                 let side = if x > 0.0 { 1 } else { 0 };
                 self.plan_cross(k, side, 0.0, true);
             } else {
                 // already on a trunk (or leaping onto one): up it, high
-                let p = a.end();
+                let p = if a.kind == Kind::Cling { a.pos } else { a.to };
                 let a = &mut self.s[k];
                 a.clear_plan();
                 a.wait = 0.0;
                 a.push(Move {
-                    to: [p[0], (p[1] + 1.2).max(2.7), p[2]],
+                    to: [p[0], (p[1] + 0.7).clamp(2.0, 2.4), p[2]],
                     kind: Kind::Climb,
                     dur: 0.55,
                     apex: 0.0,
@@ -514,7 +510,7 @@ impl Troop {
             }
             if self.calm > self.rest && self.since_danger > 5.0 {
                 let first = (self.rand() * N as f32) as usize;
-                self.rest = 4.5 + 4.0 * self.rand();
+                self.rest = 2.0 + 2.5 * self.rand();
                 self.cross(1 - self.majority(), first.min(N - 1));
             }
         } else {
@@ -524,11 +520,11 @@ impl Troop {
 
     fn come_down(&mut self) {
         for a in self.s.iter_mut() {
-            if a.kind == Kind::Cling && a.pos[1] > 2.3 {
+            if a.kind == Kind::Cling && a.pos[1] > 1.95 {
                 let p = a.pos;
                 a.clear_plan();
                 a.push(Move {
-                    to: [p[0], 1.2 + 0.25 * a.lane as f32, p[2]],
+                    to: [p[0], 1.0 + 0.15 * a.lane as f32, p[2]],
                     kind: Kind::Climb,
                     dur: 1.1,
                     apex: 0.0,
@@ -645,6 +641,7 @@ mod tests {
     #[test]
     fn a_crossing_ends_on_the_far_trunks() {
         let mut t = Troop::new();
+        t.rest = 1e9;
         t.cross(1, 0);
         for _ in 0..(20.0 / 0.02) as usize {
             t.step(0.02);
@@ -662,17 +659,18 @@ mod tests {
         for _ in 0..(6.0 / 0.02) as usize {
             t.step(0.02);
         }
-        assert!(t.s.iter().all(|a| a.kind == Kind::Cling && a.pos[1] > 2.0));
+        assert!(t.s.iter().all(|a| a.kind == Kind::Cling && a.pos[1] > 1.9));
     }
 
     #[test]
     fn on_all_fours_is_slower() {
         let time = |legs: bool| {
             let mut t = Troop::new();
+            t.rest = 1e9;
             t.on[LEGS] = legs;
-            t.cross(1, 0);
+            t.cross(1, 4);
             let mut s = 0.0;
-            while t.s[0].kind != Kind::Cling || t.s[0].side != 1 || t.s[0].busy() {
+            while t.s[4].kind != Kind::Cling || t.s[4].side != 1 || t.s[4].busy() {
                 t.step(0.02);
                 s += 0.02;
                 if s > 60.0 {

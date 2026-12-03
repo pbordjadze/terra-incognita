@@ -120,7 +120,7 @@ pub fn pose(s: &Sifaka, arms_up: bool) -> Bones {
                 [[-0.06, 0.23], [0.06, 0.23]],
                 [[-0.045, 0.40 - hitch], [0.045, 0.40 + hitch]],
             );
-            tail(&mut b, 0.0, 0.0);
+            tail(&mut b, 0.25 * (s.t * 0.7 + s.lane as f32).sin(), 0.0);
         }
         Kind::Bound => bound(&mut b, u, d, arms_up, s),
         Kind::Shuffle => shuffle(&mut b, u, d),

@@ -236,7 +236,7 @@ impl Voice {
         }
         let w = self.noise.white();
         let crack = w - self.spark_hp.low(w, 2500.0, sr);
-        let s = crack * self.spark * 0.20;
+        let s = crack * self.spark * 0.07;
         self.spark *= 1.0 - 900.0 / sr;
         // the coil's hammer, buzzing at its own rate behind the wall
         self.coil_ph = (self.coil_ph + 96.0 / sr).fract();

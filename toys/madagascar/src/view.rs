@@ -81,30 +81,24 @@ impl View {
 
 /// The scene's natural colours (straight RGB).
 pub mod ink {
-    pub const BARK: [f32; 4] = [0.27, 0.23, 0.20, 1.0];
-    pub const BARK_LIT: [f32; 4] = [0.40, 0.35, 0.30, 1.0];
-    pub const BARK_DARK: [f32; 4] = [0.14, 0.12, 0.11, 1.0];
+    pub const BARK: [f32; 4] = [0.36, 0.33, 0.31, 1.0];
+    pub const BARK_LIT: [f32; 4] = [0.55, 0.52, 0.50, 1.0];
+    pub const BARK_DARK: [f32; 4] = [0.18, 0.16, 0.15, 1.0];
     pub const LEAF: [f32; 4] = [0.13, 0.20, 0.09, 1.0];
     pub const LEAF_LIT: [f32; 4] = [0.33, 0.45, 0.20, 1.0];
     pub const SHADE: [f32; 4] = [0.20, 0.11, 0.08, 0.58];
 }
 
 /// The trees that are not anybody's: further back, and two close to us framing the picture. (x, z, r).
-const STANDING: [(f32, f32, f32); 14] = [
+const STANDING: [(f32, f32, f32); 8] = [
     (-0.95, 1.7, 0.16),
     (1.05, 2.1, 0.12),
-    (-5.6, 12.5, 0.30),
-    (-3.9, 14.0, 0.22),
-    (4.4, 12.0, 0.26),
-    (6.3, 13.5, 0.34),
-    (-7.5, 16.5, 0.30),
-    (2.6, 17.0, 0.20),
-    (-2.2, 18.5, 0.18),
-    (8.0, 18.0, 0.32),
-    (-9.5, 11.0, 0.40),
-    (10.5, 10.5, 0.38),
-    (0.8, 21.0, 0.24),
-    (-12.0, 14.5, 0.34),
+    (-5.6, 12.5, 0.34),
+    (6.3, 13.5, 0.38),
+    (-9.5, 11.0, 0.42),
+    (10.5, 10.5, 0.40),
+    (2.9, 17.0, 0.30),
+    (-2.6, 19.5, 0.28),
 ];
 
 fn hash(i: u32) -> f32 {
@@ -195,7 +189,7 @@ pub fn trunk(p: &mut Painter, v: &View, t: &Trunk, seed: u32) {
         );
     }
     // the bark's furrows: short dark runs up the trunk
-    let n = 6 + (r / (6.0 * v.k)).min(10.0) as u32;
+    let n = 2 + (r / (12.0 * v.k)).min(4.0) as u32;
     for i in 0..n {
         let a = hash(seed * 97 + i);
         let b = hash(seed * 131 + i * 7);
