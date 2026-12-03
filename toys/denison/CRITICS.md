@@ -26,3 +26,23 @@ critic on the films before it merges.
 the frame; the hall is about 8 dB louder; the drift is lifted in streamers along the wind; the men wear the
 expedition's funnel helmets (a card tube out in front of the face, dark at its mouth) and fewer pins; the
 scratch comes less often.
+
+## Round 2 (maker's reading)
+
+- **First:** the same chalk-talk cartoon, now with a sun marked by rays and men in funnel helmets; the calm and
+  the wind's return read in the opening film; a held finger gathers a cloud of cotton round it, the slope below
+  empties and the men go over; let go and a dense front of cotton runs down past the hut and out over the bay.
+  Loudness -14 to -18.5 LUFS across the plans.
+- **Weakest:** polish only. The drift is still sprinkled more than streaming, and it is the same size from the
+  skyline to the shore, which flattens the slope; the two men overlap at times and read as one figure.
+- **Couldn't judge:** the sound by ear; the feel under a finger.
+
+**Maker:** drift farther up the slope is smaller (the slope recedes), and teased out longer in a strong wind;
+the farther man walks higher up the board.
+
+## Round 3 (maker's reading) and the call
+
+Round 2's weakest thing was polish, and so is round 3's (the drift's look). Called done after this round, by the
+loop's rule (two rounds running of only polish). Left open for Paul and a fresh critic: whether the white card
+men read as the expedition's men or as spacemen; whether the cotton reads as blowing snow at phone scale; the
+wind machine and pit piano by ear.

@@ -251,7 +251,7 @@ fn step(
     let k = (dt / 0.12).min(1.0);
     t.v = [t.v[0] + (tx - t.v[0]) * k, t.v[1] + (ty - t.v[1]) * k];
     t.p = [t.p[0] + t.v[0] * dt, t.p[1] + t.v[1] * dt];
-    let target = 1.0 + (u * 0.07).min(2.2);
+    let target = 1.0 + (u * 0.1).min(3.0);
     t.long += (target - t.long) * (dt * 3.0).min(1.0);
     if t.state == State::Settle {
         t.fade -= dt / 1.3;
@@ -268,7 +268,9 @@ fn hash(seed: u64) -> f64 {
 fn tuft(painter: &mut Painter, board: &Board, t: &Tuft) {
     let c = board.px(t.p);
     let grow = (t.age / 0.25).min(1.0);
-    let r = t.r * board.s * (0.45 + 0.55 * grow) * (0.7 + 0.3 * t.fade);
+    // farther up the slope is farther away: smaller
+    let far = ((scene::skyline(t.p[0]) - t.p[1]) / 8.0).clamp(0.0, 1.0);
+    let r = t.r * board.s * (0.45 + 0.55 * grow) * (0.7 + 0.3 * t.fade) * (0.5 + 0.6 * far);
     let a = t.fade.clamp(0.0, 1.0) as f32;
     let sp = (t.v[0] * t.v[0] + t.v[1] * t.v[1]).sqrt();
     let (dx, dy) = if sp > 0.05 {
