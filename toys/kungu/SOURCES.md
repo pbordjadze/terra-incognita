@@ -9,7 +9,8 @@ plays that no source gives is said under "Invented".
   Central Uganda"; "This location is on the western shores of Lake Victoria"; coordinates "00 18 18S, 32 02
   24E (Latitude:-0.3050; Longitude:32.0400)"; the port is "A landing site for the ferry that travels daily,
   between Bukakkata and Kalangala". The toy's `PLACE` is (32.04, -0.305). Looking out from the western shore
-  is looking east, so the morning sun is over the water; the islands on the horizon stand for the Ssese
+  is looking east, so at evening the sun is down behind the viewer and the sky over the lake darkens first
+(drawn as McCay darkened a sky, by ruling it from the top); the islands on the horizon stand for the Ssese
   islands toward Kalangala (their outline is drawn, not surveyed).
 
 ## The phenomenon: lake flies
@@ -64,7 +65,8 @@ boiling (the pot on the hearth), dried on a mat.
 
 How the toy makes a frame, the long way (`ink.rs`, `scene.rs`, `swarm.rs`, `camera.wgsl`): every drawing is a
 new sheet, the whole picture inked on it, background included, with a pen whose line swells and tapers and
-wanders a little differently each time, so the still lake and shore boil as McCay's backgrounds do; the
+wanders a little differently each time, so the still lake and shore boil as McCay's backgrounds do; the harvester is drawn in curves of one pen
+movement each, her body leaning into the sweep and her skirt swinging a beat behind (springs, `figure.rs`); the
 flies are inked from where they are on that drawing as hatching that runs the way they go, cross-hatched
 where thick, a broken outline at the edge and specks for the near ones; registration crosses sit in the
 sheet's corners and its number is written by hand at the foot. Sixteen drawings a second, each
@@ -101,6 +103,9 @@ is ours, not measured), waves on the sand, a two-stroke outboard on the fishing 
 - The columns' sizes, lives and drift, the flies' rise and churn, the wind's strength: tuned by eye to read
   as the photographs' smoke, not measured.
 - How many caught puffs make a cake (ninety), the mat, the hearth, the boat and its course.
+- The hour: evening. The sources tie the swarms to the moon's phase (and trapping to the night), not to an
+  hour; Butler's photograph is by day. A waxing moon a few days old sets in the west after the sun, behind
+  the viewer here, so it is not drawn.
 - The gomesi: the high pointed sleeves and sash of Buganda's women's dress, drawn from general knowledge,
   not from a fetched source.
 

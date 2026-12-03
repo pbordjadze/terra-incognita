@@ -19,8 +19,8 @@ pub const GATHER: usize = 1;
 pub const WIND: usize = 2;
 
 /// Puffs of flies (each thousands), and columns, at most.
-pub const FLIES: usize = 3200;
-pub const COLUMNS: usize = 7;
+pub const FLIES: usize = 3600;
+pub const COLUMNS: usize = 8;
 /// The harvester can reach flies this near (m) with her basket.
 pub const REACH: f64 = 70.0;
 /// Puffs caught to press one cake; cakes kept on the mat.
@@ -45,6 +45,9 @@ pub struct Column {
     pub life: f64,
     /// the one that drifts in over the shallows
     pub near: bool,
+    /// how far this one leans in the wind and how much it churns (each column its own)
+    pub give: f64,
+    pub churn: f64,
     pub alive: bool,
 }
 
@@ -187,7 +190,9 @@ impl Lake {
             z,
             height: 0.0,
             top,
-            width: top * (0.12 + 0.06 * r.unit()),
+            width: top * (0.07 + 0.13 * r.unit()),
+            give: 0.5 + 1.0 * r.unit(),
+            churn: 0.5 + 1.2 * r.unit(),
             lean: 0.0,
             feed: 0.0,
             age: if k == 0 { 0.0 } else { -(k as f64) * 3.0 },
@@ -235,7 +240,8 @@ impl Lake {
                 // it comes up over ten seconds and dies away over the last fifteen of its life
                 c.feed = (a / 10.0).min(1.0) * ((c.life - a) / 15.0).clamp(0.0, 1.0);
                 c.height = c.top * (1.0 - (-a / 12.0).exp());
-                c.lean += (w * if c.near { 0.04 } else { 0.07 } - c.lean) * (dt / 3.0).min(1.0);
+                c.lean +=
+                    (w * c.give * if c.near { 0.04 } else { 0.07 } - c.lean) * (dt / 3.0).min(1.0);
                 c.x += w * if c.near { 0.08 } else { 0.12 } * dt;
                 if c.near {
                     // the near one comes in over the shallows as it ages
@@ -280,7 +286,7 @@ impl Lake {
                 target += -off * 0.5;
             }
             // the swarm's own churn, the scale of the column
-            let churn = c.width * 0.35 * ((self.t * 0.7 + y * 0.09 + f.col as f64).sin());
+            let churn = c.width * 0.35 * c.churn * ((self.t * 0.7 + y * 0.09 + f.col as f64).sin());
             target += churn * 0.3;
             f.v[0] += (target - f.v[0]) * (dt * 1.5).min(1.0);
             let spread = if gather { 0.08 } else { 0.5 } * h;

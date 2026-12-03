@@ -125,7 +125,7 @@ impl<'a> Pen<'a> {
         let w = self.wobble * ppp * 0.5;
         let pieces = (len / (22.0 * ppp)).ceil().clamp(1.0, 32.0) as usize;
         let bow = self.rng.signed() * w * (len / (50.0 * ppp)).min(2.5);
-        let full = (0.34 * ppp * weight).max(0.45);
+        let full = (0.42 * ppp * weight).max(0.45);
         let alpha = self.ink.clamp(0.0, 1.0) as f32;
         let mut last = a;
         for k in 1..=pieces {
@@ -138,7 +138,7 @@ impl<'a> Pen<'a> {
             let p = [a[0] + d[0] * u + n[0] * off, a[1] + d[1] * u + n[1] * off];
             // swell and taper: thinnest where the nib lands and lifts
             let mid = u - 0.5 / pieces as f64;
-            let swell = 0.55 + 0.45 * (std::f64::consts::PI * mid).sin();
+            let swell = 0.4 + 0.6 * (std::f64::consts::PI * mid).sin();
             self.painter.line(
                 [last[0] as f32, last[1] as f32],
                 [p[0] as f32, p[1] as f32],
@@ -147,6 +147,55 @@ impl<'a> Pen<'a> {
                 pm([INK[0], INK[1], INK[2], alpha]),
             );
             last = p;
+        }
+    }
+
+    /// One continuous stroke of the pen through `pts` (px), as a smooth curve (Catmull-Rom through the
+    /// points): the nib lands thin, opens as the hand presses through the curve's middle, and lifts thin, so
+    /// a long contour has the weight and swell of one pen movement rather than a ruled line's even width.
+    pub fn flow(&mut self, pts: &[[f64; 2]], weight: f64) {
+        if pts.len() < 2 {
+            return;
+        }
+        let mut curve: Vec<[f64; 2]> = Vec::with_capacity(pts.len() * 6);
+        for i in 0..pts.len() - 1 {
+            let p0 = pts[i.saturating_sub(1)];
+            let (p1, p2) = (pts[i], pts[i + 1]);
+            let p3 = pts[(i + 2).min(pts.len() - 1)];
+            for k in 0..6 {
+                let t = k as f64 / 6.0;
+                let (t2, t3) = (t * t, t * t * t);
+                let c = |a: f64, b: f64, c: f64, d: f64| {
+                    0.5 * (2.0 * b
+                        + (c - a) * t
+                        + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2
+                        + (3.0 * b - a - 3.0 * c + d) * t3)
+                };
+                curve.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1])]);
+            }
+        }
+        curve.push(pts[pts.len() - 1]);
+        let total: f64 = curve.windows(2).map(|w| dist(w[0], w[1])).sum();
+        if total.is_nan() || total <= 0.3 {
+            return;
+        }
+        let ppp = self.sheet.ppp;
+        let full = (0.42 * ppp * weight).max(0.45);
+        let alpha = self.ink.clamp(0.0, 1.0) as f32;
+        let press = 0.85 + 0.3 * self.rng.unit();
+        let mut run = 0.0;
+        for w in curve.windows(2) {
+            let l = dist(w[0], w[1]);
+            let u = (run + l * 0.5) / total;
+            run += l;
+            let swell = 0.3 + 0.7 * (std::f64::consts::PI * u).sin().powf(0.7);
+            self.painter.line(
+                [w[0][0] as f32, w[0][1] as f32],
+                [w[1][0] as f32, w[1][1] as f32],
+                (full * swell * press) as f32,
+                (0.35 * ppp.sqrt()) as f32,
+                pm([INK[0], INK[1], INK[2], alpha]),
+            );
         }
     }
 
@@ -224,16 +273,38 @@ impl<'a> Pen<'a> {
         }
     }
 
-    /// A freehand ellipse (px centre and radii), as short strokes.
+    /// A freehand ellipse (px centre and radii): one pen movement round, landing and lifting thin a little
+    /// past where it began, as a hand closes a round.
     pub fn ellipse(&mut self, c: [f64; 2], rx: f64, ry: f64, weight: f64) {
-        let n = ((rx.max(ry)) / (2.5 * self.sheet.ppp)).clamp(10.0, 40.0) as usize;
+        let n = ((rx.max(ry)) / (6.0 * self.sheet.ppp)).clamp(10.0, 28.0) as usize;
         let start = self.rng.unit() * std::f64::consts::TAU;
-        let mut last = [c[0] + rx * start.cos(), c[1] + ry * start.sin()];
-        for k in 1..=n {
-            let a = start + k as f64 / n as f64 * std::f64::consts::TAU * 1.04;
-            let p = [c[0] + rx * a.cos(), c[1] + ry * a.sin()];
-            self.stroke_px(last, p, weight);
-            last = p;
+        let wob = 0.025 * self.rng.signed();
+        let pts: Vec<[f64; 2]> = (0..=n)
+            .map(|k| {
+                let a = start + k as f64 / n as f64 * std::f64::consts::TAU * 1.06;
+                let r = 1.0 + wob * (a * 2.0).sin();
+                [c[0] + rx * r * a.cos(), c[1] + ry * r * a.sin()]
+            })
+            .collect();
+        self.flow(&pts, weight);
+    }
+}
+
+fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
+}
+
+/// Whether a point lies inside a polygon (px), for hatching a shape.
+pub fn inside(poly: &[[f64; 2]], p: [f64; 2]) -> bool {
+    let mut odd = false;
+    let n = poly.len();
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        if (a[1] > p[1]) != (b[1] > p[1])
+            && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+        {
+            odd = !odd;
         }
     }
+    odd
 }

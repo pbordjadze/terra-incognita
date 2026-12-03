@@ -12,6 +12,8 @@
 //! A finger held on a column stirs it; a drag sweeps the harvester's basket through the flies, and the
 //! near ones she catches are pressed into cakes on the mat; a shake is a gust.
 
+pub mod camp;
+pub mod figure;
 pub mod ink;
 pub mod lake;
 mod museum;
@@ -51,6 +53,9 @@ struct Finger {
 
 pub struct Kungu {
     lake: Lake,
+    body: figure::Body,
+    /// where a finger (or she, left alone) aims the basket (px)
+    aim: Option<[f64; 2]>,
     ears: Arc<sound::Ears>,
     painter: Painter,
     sheet: Layer,
@@ -146,18 +151,18 @@ impl Kungu {
         let into = phase - (IDLE_EVERY - IDLE_SWEEP);
         if t - self.touched < 4.0 || into < 0.0 {
             if self.sweeping_alone {
-                self.lake.basket = None;
+                self.aim = None;
                 self.sweeping_alone = false;
             }
             return;
         }
         // an arc from low at her left, up over her head and out over the water to her right
-        let k = sheet.scale(scene::HARVESTER[1]);
-        let foot = sheet.px([scene::HARVESTER[0], 0.0, scene::HARVESTER[1]]);
+        let k = sheet.scale(figure::AT[1]);
+        let foot = sheet.px([figure::AT[0], 0.0, figure::AT[1]]);
         let c = [foot[0], foot[1] - 1.3 * k];
         let u = into / IDLE_SWEEP;
         let a = std::f64::consts::PI * (1.15 + 0.65 * u * u * (3.0 - 2.0 * u));
-        self.lake.basket = Some([c[0] + 2.0 * k * a.cos(), c[1] + 1.9 * k * a.sin()]);
+        self.aim = Some([c[0] + 2.0 * k * a.cos(), c[1] + 1.9 * k * a.sin()]);
         self.sweeping_alone = true;
     }
 
@@ -202,7 +207,7 @@ impl Toy for Kungu {
     // made on a thread of its own (toy_kit::backdrop)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         if self.settled < lake::WARM {
-            let n = 40.min(lake::WARM - self.settled);
+            let n = 30.min(lake::WARM - self.settled);
             self.lake.settle(n);
             self.settled += n;
         }
@@ -219,6 +224,8 @@ impl Toy for Kungu {
         let camera = Backdrop::textured(&ctx.gpu, "kungu camera", CAMERA, &sheet.view);
         Ok(Kungu {
             lake: Lake::new(),
+            body: figure::Body::default(),
+            aim: None,
             ears: Arc::new(sound::Ears::default()),
             painter: Painter::new(&ctx.gpu),
             sheet,
@@ -284,7 +291,7 @@ impl Toy for Kungu {
                         self.lake.stir = None;
                     }
                     if f.sweeping {
-                        self.lake.basket = Some(p);
+                        self.aim = Some(p);
                     } else if let Some(s) = self.lake.stir.as_mut() {
                         s.at = p;
                     }
@@ -293,7 +300,7 @@ impl Toy for Kungu {
             Phase::Up | Phase::Cancel => {
                 if self.finger.as_ref().is_some_and(|f| f.id == e.id) {
                     let f = self.finger.take();
-                    self.lake.basket = None;
+                    self.aim = None;
                     if f.is_some_and(|f| !f.sweeping && e.t - f.since < 0.35) {
                         // a tap stirs for a moment after the finger lifts
                         self.tap_until = self.t + 0.5;
@@ -318,6 +325,9 @@ impl Toy for Kungu {
         }
         let sheet = self.sheet_now();
         self.idle_sweep(&sheet, t);
+        // the hand aims the basket; it goes where her body and the pole can take it, and catches there
+        self.body.step(&sheet, self.aim, t, dt);
+        self.lake.basket = self.aim.map(|_| self.body.mouth(&sheet));
         self.lake.step(&sheet, dt);
         self.hear();
         if self.finger.is_some() && self.lake.events.iter().any(|e| matches!(e, Event::Cake)) {
@@ -331,7 +341,13 @@ impl Toy for Kungu {
             self.flies.clone_from(&self.lake.flies);
             self.pose = Pose {
                 boat: self.lake.boat,
-                basket: self.lake.basket,
+                body: self.body,
+                near: self
+                    .lake
+                    .cols
+                    .iter()
+                    .find(|c| c.near && c.feed > 0.2)
+                    .map(|c| [c.x, c.z, c.width]),
                 cakes: self.lake.cakes,
                 number: 1 + d.rem_euclid(6000),
                 t,
