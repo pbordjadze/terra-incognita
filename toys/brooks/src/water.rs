@@ -47,14 +47,18 @@ impl Water {
     }
 
     /// One frame's repainting, `t` seconds in; `churn` 0..1 is how hard the falls are working the pool
-    /// (fish leaving and landing add to it).
+    /// (fish leaving and landing add to it). In two halves, so a frame's work can be spread.
     pub fn frame(&mut self, c: &mut Canvas, t: f32, churn: f32) {
+        self.face(c, t);
+        self.pool(c, t, churn);
+    }
+
+    /// The slack water above and the falls' face.
+    pub fn face(&mut self, c: &mut Canvas, t: f32) {
         let span = FOOT - LIP;
         // the old frame's water laid back toward the scene, part of the way: its ghost stays
         c.repaint_rows(UPPER as usize, (LIP - 2.0) as usize, 0.25);
         c.repaint_rows((LIP + 3.0) as usize, (FOOT + 2.0) as usize, 0.45);
-        c.repaint_rows((FOOT + 2.0) as usize, CHURN as usize + 6, 0.3);
-        c.repaint_rows(CHURN as usize + 6, NY, 0.3);
         // the face: each streak falls from the lip, speeding up, and starts again at the top
         for s in &mut self.streaks {
             let p = (s[1] + t * FALL / span * 0.8).fract();
@@ -73,6 +77,23 @@ impl Water {
                 .seed(s[3] * 9.0);
             c.dab(&d);
         }
+        // the slack water above slides toward the lip
+        self.slide = t * 14.0;
+        for k in 0..10 {
+            let x = (k as f32 * 37.0 + self.slide * 0.4) % (NX as f32 + 40.0) - 20.0;
+            let y = UPPER + 4.0 + ((k as f32 * 7.3 + self.slide * 0.3) % (LIP - UPPER - 8.0));
+            c.dab(
+                &Dab::new([x, y], [16.0, 1.0], 0.02, board::GLINT)
+                    .cover(0.6)
+                    .seed(k as f32),
+            );
+        }
+    }
+
+    /// The churn at the foot and the pool coming on toward us.
+    pub fn pool(&mut self, c: &mut Canvas, t: f32, churn: f32) {
+        c.repaint_rows((FOOT + 2.0) as usize, CHURN as usize + 6, 0.3);
+        c.repaint_rows(CHURN as usize + 6, NY, 0.3);
         // the churn: new boils of foam each frame
         let boils = 26 + (40.0 * churn) as usize;
         for _ in 0..boils {
@@ -93,17 +114,7 @@ impl Water {
             .seed(self.rng.next() * 9.0);
             c.dab(&d);
         }
-        // the slack water above slides toward the lip; the pool's foam lines drift on toward us
-        self.slide = t * 14.0;
-        for k in 0..10 {
-            let x = (k as f32 * 37.0 + self.slide * 0.4) % (NX as f32 + 40.0) - 20.0;
-            let y = UPPER + 4.0 + ((k as f32 * 7.3 + self.slide * 0.3) % (LIP - UPPER - 8.0));
-            c.dab(
-                &Dab::new([x, y], [16.0, 1.0], 0.02, board::GLINT)
-                    .cover(0.6)
-                    .seed(k as f32),
-            );
-        }
+        // the pool's foam flecks drift on toward us
         for k in 0..16 {
             let x = (k as f32 * 53.7) % NX as f32 + 8.0 * (t * 0.3 + k as f32).sin();
             let y = CHURN + ((k as f32 * 29.0 + self.slide * 1.6) % (NY as f32 - CHURN));

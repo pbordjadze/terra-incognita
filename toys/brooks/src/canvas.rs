@@ -35,6 +35,21 @@ impl Rng {
     }
 }
 
+/// A sine near enough for the skin's ridges (a parabola each half turn, within 0.06), far cheaper than
+/// `sin` in the presses' inner loop.
+#[inline]
+pub fn wave(x: f32) -> f32 {
+    let t = x * std::f32::consts::FRAC_1_PI * 0.5;
+    let f = t - t.floor();
+    let y = if f < 0.5 { f * 2.0 } else { f * 2.0 - 1.0 };
+    let p = 4.0 * y * (1.0 - y);
+    if f < 0.5 {
+        p
+    } else {
+        -p
+    }
+}
+
 /// One press of clay: an ellipse `r` (along, across) turned to `angle`, of `colour`, laid with `cover`
 /// (how much of what is under it it hides) at `thick`; its ridges run along its length.
 #[derive(Clone, Copy)]
@@ -122,18 +137,26 @@ impl Canvas {
     /// Presses a dab into the clay.
     pub fn dab(&mut self, d: &Dab) {
         let (s, c) = d.angle.sin_cos();
-        let reach = d.r[0].max(d.r[1]) + 1.0;
-        if !(d.at[0].is_finite() && d.at[1].is_finite() && reach.is_finite()) {
+        // the turned ellipse's box
+        let hx = (d.r[0] * c).hypot(d.r[1] * s) + 1.0;
+        let hy = (d.r[0] * s).hypot(d.r[1] * c) + 1.0;
+        if !(d.at[0].is_finite() && d.at[1].is_finite() && hx.is_finite() && hy.is_finite()) {
             return;
         }
-        let x0 = ((d.at[0] - reach).floor().max(0.0)) as usize;
-        let x1 = ((d.at[0] + reach).ceil().min(NX as f32 - 1.0)).max(0.0) as usize;
-        let y0 = ((d.at[1] - reach).floor().max(0.0)) as usize;
-        let y1 = ((d.at[1] + reach).ceil().min(NY as f32 - 1.0)).max(0.0) as usize;
-        if d.at[0] + reach < 0.0 || d.at[1] + reach < 0.0 || x0 > x1 || y0 > y1 {
+        if d.at[0] + hx < 0.0 || d.at[1] + hy < 0.0 || hx > 4000.0 || hy > 4000.0 {
+            return;
+        }
+        let x0 = ((d.at[0] - hx).floor().max(0.0)) as usize;
+        let x1 = ((d.at[0] + hx).ceil().min(NX as f32 - 1.0)).max(0.0) as usize;
+        let y0 = ((d.at[1] - hy).floor().max(0.0)) as usize;
+        let y1 = ((d.at[1] + hy).ceil().min(NY as f32 - 1.0)).max(0.0) as usize;
+        if x0 > x1 || y0 > y1 {
             return;
         }
         let (ra, rb) = (d.r[0].max(0.3), d.r[1].max(0.3));
+        // how hard the skin's ridges show varies from press to press
+        let grip = 0.25 + 0.75 * (d.seed * 3.7).sin().abs();
+        let phase = d.seed * 7.3;
         for y in y0..=y1 {
             for x in x0..=x1 {
                 let dx = x as f32 + 0.5 - d.at[0];
@@ -147,10 +170,8 @@ impl Canvas {
                 // a soft pressed edge, and the clay pushed up into a rim there
                 let edge = ((1.0 - q) * 3.0).min(1.0);
                 let a = d.cover * edge;
-                // how hard the skin's ridges show varies from press to press
-                let grip = 0.25 + 0.75 * (d.seed * 3.7).sin().abs();
-                let ridge = 0.5
-                    + 0.5 * grip * (across * 1.3 + d.seed * 7.3 + (along * 0.21).sin() * 1.5).sin();
+                let ridge =
+                    0.5 + 0.5 * grip * wave(across * 1.3 + phase + wave(along * 0.21) * 1.5);
                 let rim = if q > 0.6 { (q - 0.6) * 0.9 } else { 0.0 };
                 let tone = 0.96 + 0.08 * ridge;
                 let i = y * NX + x;
@@ -234,8 +255,8 @@ impl Canvas {
     pub fn lift_figures(&mut self, k: f32) {
         std::mem::swap(&mut self.last, &mut self.figures);
         self.figures.clear();
-        for m in &mut self.marked {
-            *m = false;
+        for n in 0..self.last.len() {
+            self.marked[self.last[n] as usize] = false;
         }
         for n in 0..self.last.len() {
             let i = self.last[n] as usize;

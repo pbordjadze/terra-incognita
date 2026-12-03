@@ -129,6 +129,9 @@ fn sky(c: &mut Canvas, rng: &mut Rng) {
         8.0,
         150,
     );
+}
+
+fn sky_skin(c: &mut Canvas, rng: &mut Rng) {
     blend(c, rng, 0.0, RIDGE - 10.0, 160);
     // the far ridge, pressed in violet-grey and smoothed along its top
     for x in (0..NX + 8).step_by(3) {
@@ -147,8 +150,11 @@ fn sky(c: &mut Canvas, rng: &mut Rng) {
 
 fn spruce(c: &mut Canvas, rng: &mut Rng) {
     level(c, rng, TREES - 12.0, BANK + 2.0, &[SPRUCE], 36.0, 10.0, 120);
-    // the trees: each a stem with tiers of downswept presses, darker behind, lit in front
-    for row in 0..3 {
+}
+
+/// The trees: each a stem with tiers of downswept presses, darker behind, lit in front (`row` 0 the back).
+fn trees(c: &mut Canvas, rng: &mut Rng, row: usize) {
+    {
         let n = 26 + row * 6;
         for _ in 0..n {
             let x = rng.range(-6.0, NX as f32 + 6.0);
@@ -177,6 +183,9 @@ fn spruce(c: &mut Canvas, rng: &mut Rng) {
             }
         }
     }
+}
+
+fn alder(c: &mut Canvas, rng: &mut Rng) {
     // alder and willow along the bank, lighter and rounder
     for _ in 0..40 {
         let x = rng.range(0.0, NX as f32);
@@ -226,6 +235,9 @@ fn water(c: &mut Canvas, rng: &mut Rng) {
         6.0,
         260,
     );
+}
+
+fn face(c: &mut Canvas, rng: &mut Rng) {
     // the face: falling white, its folds blue-grey in shadow, pressed top to bottom
     for _ in 0..620 {
         let x = rng.range(-4.0, NX as f32 + 4.0);
@@ -251,6 +263,9 @@ fn water(c: &mut Canvas, rng: &mut Rng) {
         .seed(x);
         c.dab(&d);
     }
+}
+
+fn churn(c: &mut Canvas, rng: &mut Rng) {
     // the churn at the foot
     level(
         c,
@@ -262,6 +277,9 @@ fn water(c: &mut Canvas, rng: &mut Rng) {
         6.0,
         640,
     );
+}
+
+fn pool(c: &mut Canvas, rng: &mut Rng) {
     // the plunge pool and the river coming on, darkening toward us, foam trailing down it
     level(c, rng, CHURN - 6.0, POOL, &[POOLC], 40.0, 8.0, 200);
     level(
@@ -274,6 +292,9 @@ fn water(c: &mut Canvas, rng: &mut Rng) {
         9.0,
         160,
     );
+}
+
+fn pool_skin(c: &mut Canvas, rng: &mut Rng) {
     blend(c, rng, CHURN + 10.0, NY as f32, 160);
     for _ in 0..60 {
         let x = rng.range(0.0, NX as f32);
@@ -311,14 +332,23 @@ fn water(c: &mut Canvas, rng: &mut Rng) {
 /// the work can be cut into slices); every part done in order is the scene.
 pub fn paint(c: &mut Canvas, part: usize) {
     let mut rng = Rng::new(1979 + part as u64);
+    let r = &mut rng;
     match part {
-        0 => sky(c, &mut rng),
-        1 => spruce(c, &mut rng),
+        0 => sky(c, r),
+        1 => sky_skin(c, r),
+        2 => spruce(c, r),
+        3..=5 => trees(c, r, part - 3),
+        6 => alder(c, r),
+        7 => water(c, r),
+        8 => face(c, r),
+        9 => churn(c, r),
+        10 => pool(c, r),
         _ => {
-            water(c, &mut rng);
+            pool_skin(c, r);
             c.keep_as_board();
         }
     }
 }
 
-pub const PARTS: usize = 3;
+/// The scene is painted in this many parts, one a slice of warming.
+pub const PARTS: usize = 12;

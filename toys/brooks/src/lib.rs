@@ -35,6 +35,8 @@ const FRAMES_HZ: f64 = 12.0;
 const STILL_HZ: f64 = 3.0;
 /// How much of the scene the painter lays back over where a figure was, each frame.
 const LAY_BACK: f32 = 0.62;
+/// The steps of a frame's work.
+const STEPS: u8 = 4;
 
 /// Where the surface sits on the screen: its left and top (px) and px a cell.
 #[derive(Clone, Copy)]
@@ -79,6 +81,9 @@ pub struct Brooks {
     ppp: f32,
     t: f64,
     frame: Option<i64>,
+    /// the step of the frame's work done next, and whether the surface has been shot once
+    step: u8,
+    shot: bool,
     motion: bool,
 }
 
@@ -91,17 +96,40 @@ impl Brooks {
         self.painted >= board::PARTS
     }
 
-    /// One frame: the water pressed again, the scene laid back where figures were, figures pressed anew.
+    /// One frame, a step at a time (one step an update, so the hand's work is spread over the frames the
+    /// drawing is shown for): the scene laid back where figures were and the face's water pressed again,
+    /// then the pool's, then the figures pressed anew, then the surface shot.
+    fn work(&mut self, ctx: &Ctx) {
+        let t = self.falls.t;
+        match self.step {
+            0 => {
+                while !self.paint_scene() {}
+                self.canvas.lift_figures(LAY_BACK);
+                self.water.face(&mut self.canvas, t);
+            }
+            1 => self.water.pool(&mut self.canvas, t, self.falls.churn),
+            2 => {
+                self.canvas.tracking = true;
+                figures::press_all(&mut self.canvas, &self.falls, self.frame.unwrap_or(0));
+                self.canvas.tracking = false;
+            }
+            3 => {
+                self.field.upload(&ctx.gpu, &self.canvas.cells);
+                self.shot = true;
+            }
+            _ => return,
+        }
+        self.step += 1;
+    }
+
+    /// A new frame begins: the last one finished first if it wasn't.
     fn shoot(&mut self, ctx: &Ctx, f: i64) {
-        while !self.paint_scene() {}
-        self.canvas.lift_figures(LAY_BACK);
-        self.water
-            .frame(&mut self.canvas, self.falls.t, self.falls.churn);
-        self.canvas.tracking = true;
-        figures::press_all(&mut self.canvas, &self.falls, f);
-        self.canvas.tracking = false;
-        self.field.upload(&ctx.gpu, &self.canvas.cells);
+        while self.step < STEPS {
+            self.work(ctx);
+        }
         self.frame = Some(f);
+        self.step = 0;
+        self.work(ctx);
     }
 
     fn bear_at(&self, c: [f32; 2]) -> Option<usize> {
@@ -143,6 +171,8 @@ impl Toy for Brooks {
             ppp: ctx.ppp as f32,
             t: 0.0,
             frame: None,
+            step: STEPS,
+            shot: false,
             motion: !ctx.reduce_motion,
         })
     }
@@ -199,12 +229,20 @@ impl Toy for Brooks {
         let f = (t * hz).floor() as i64;
         if self.frame != Some(f) {
             self.shoot(ctx, f);
+        } else {
+            self.work(ctx);
         }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         if self.frame.is_none() {
             self.shoot(ctx, 0);
+        }
+        if !self.shot {
+            while self.step < STEPS {
+                self.work(ctx);
+            }
+            self.shot = true;
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let v = self.view;
