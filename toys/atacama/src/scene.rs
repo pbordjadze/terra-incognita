@@ -219,8 +219,12 @@ impl Shot<'_> {
         let d = self.desert;
         let a = self.at;
         let sway = d.wind * 0.06;
+        // the far rows cut smaller and fewer, for the depth of the plain
+        let far = j as f32 / NZ as f32;
+        let keep = SLOTS - ((far * 3.4) as usize).min(SLOTS - 1);
+        let small = 1.0 - 0.4 * far;
         for i in 0..NX {
-            for k in 0..SLOTS {
+            for k in 0..keep {
                 let s = (bloom::cell(i, j)) * SLOTS + k;
                 let Some((stage, t)) = d.shown(s) else {
                     continue;
@@ -228,7 +232,7 @@ impl Shot<'_> {
                 let slot = &d.slots[s];
                 let u = (i as f32 + slot.at[0]) / NX as f32;
                 let row = j as f32 + slot.at[1];
-                let r = a.px(bloom_r(slot.kind), row);
+                let r = a.px(bloom_r(slot.kind), row) * small;
                 let grown = match stage {
                     Stage::Growing => t.min(1.0),
                     _ => 1.0,
@@ -243,10 +247,19 @@ impl Shot<'_> {
                     height,
                 );
                 if r < 1.6 * a.ppp {
-                    self.speck(st, slot.kind, stage, t, top, r, s as f32);
+                    if !slot.cropped {
+                        self.speck(st, slot.kind, stage, t, top, r, s as f32);
+                    }
+                    continue;
+                }
+                if slot.cropped {
+                    figures::stub(st, foot, top, r, s as f32);
                     continue;
                 }
                 let head = head_of(stage, t);
+                if stage == Stage::Seeding {
+                    figures::petals(st, slot.kind, foot, r, t, s as f32);
+                }
                 figures::flower(st, work, slot.kind, head, foot, top, r, s as f32 * 0.618);
             }
         }
@@ -273,6 +286,11 @@ impl Shot<'_> {
         let r = (r * size * 2.0).max(0.7 * self.at.ppp);
         let e = ellipse(c, [r, r * 0.6], 5, seed);
         st.fan(c, &e, 0.0, Look::plain(tone, seed), 1.0, false);
+        if stage == Stage::Open {
+            if let Some(col) = figures::dye(kind, figures::Head::Open) {
+                crate::stencil::cut(&mut st.dye, c, &e, col);
+            }
+        }
     }
 
     /// The bees over row `j`.
@@ -283,7 +301,8 @@ impl Shot<'_> {
                 continue;
             }
             let c = a.above(b.u, b.row.max(0.0), b.h);
-            let r = a.px(0.012, b.row.max(0.0)) * 9.0;
+            // drawn larger than life, but kept smaller than the near heads they work
+            let r = (a.px(0.012, b.row.max(0.0)) * 4.0).clamp(3.0 * a.ppp, 7.5 * a.ppp);
             let flap = (self.drawing / 2 + k as i64) % 2 == 0;
             figures::bee(st, c, r, flap, 0.0, 40.0 + k as f32);
         }

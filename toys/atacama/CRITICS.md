@@ -46,3 +46,23 @@ Fixed, from the re-rendered evidence:
 - The drawn line is thicker round the flower heads and outlines the clouds. The deepest darks print nearly
   black under the red tone. Each joint's knot is a pale twist of thread round a dark hole, so it shows on
   dark card.
+
+## Fresh critic, round 2 (from the batch's thread)
+
+Close, not yet shippable. Fixed since round 1: the seam, the rain, the wet blot and the sky swipe; the touch,
+rain and bloom read as cause and effect. Still wrong: the single maroon tint looks like a filter and drains
+the bloom of its colour; the bees are blobs in a row near the horizon; the knots read as polka dots; a full
+bloom turns into a uniform carpet; the far rows are as dense as the near ones.
+
+Fixed:
+- The flowers are coloured on the print through stencils, as Pathé coloured its prints (SOURCES.md): the pata
+  de guanaco magenta and yellow, the añañuca red, the suspiro white. The sky, the ground and the figures keep
+  the card's tone. The dye multiplies into the print, so the line stays black, and it sits a hair off
+  register. Stalks and the guanaco cover the stencils of the heads behind them.
+- The bees come to the near flowers anywhere across the view, and are drawn larger than life but smaller
+  than a near head.
+- Knots show only on the large near stems and on the guanaco.
+- A flower gone over drops its petals round its foot. The guanaco crops the heads where it stops, leaving
+  a path of stubs until they go back to seed.
+- The far rows have fewer flowers, cut smaller.
+- The toy's words pass the words check (demo 50 characters, rules about 60 words, "The rules are above.").

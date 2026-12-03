@@ -79,6 +79,8 @@ pub struct Slot {
     pub pollinated: bool,
     /// Its seed has already gone on the wind.
     pub flown: bool,
+    /// Its head bitten off by the guanaco: a stub until it goes back to seed.
+    pub cropped: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -198,6 +200,7 @@ impl Desert {
                         bank: 1 + (hash(f, 5.0 + s) * 2.6) as u8,
                         pollinated: false,
                         flown: false,
+                        cropped: false,
                     });
                 }
             }
@@ -433,7 +436,8 @@ impl Desert {
             0
         };
         if self.bees.len() < want && self.rand() < dt * 2.0 {
-            let to = self.near_open(0.5, 4.0, 8.0);
+            let u0 = 0.1 + 0.8 * self.rand();
+            let to = self.near_open(u0, 2.5, 3.0);
             if let Some(to) = to {
                 let side = if self.rand() < 0.5 { -0.05 } else { 1.05 };
                 let row = 1.0 + 4.0 * self.rand();
@@ -509,7 +513,8 @@ impl Desert {
     fn near_open(&mut self, u: f32, row: f32, rows: f32) -> Option<usize> {
         let mut best: Option<(f32, usize)> = None;
         for _ in 0..40 {
-            let j = (row + (self.rand() * 2.0 - 1.0) * rows).clamp(0.0, 9.0) as usize;
+            // the bees keep to the near flowers, where they can be seen at work
+            let j = (row + (self.rand() * 2.0 - 1.0) * rows).clamp(0.0, 6.0) as usize;
             let i = ((u + (self.rand() - 0.5) * 0.5).clamp(0.0, 0.999) * NX as f32) as usize;
             let s = cell(i, j) * SLOTS + (self.rand() * SLOTS as f32) as usize % SLOTS;
             if self.slots[s].stage == Stage::Open && !self.bees.iter().any(|b| b.to == s) {
@@ -560,6 +565,25 @@ impl Desert {
     }
 
     /// How open a slot's flower is now (0 bud .. 1 open; past 1, going over), or None if nothing shows.
+    /// A guanaco's bite at (u, row): the heads round it cropped, the ones in flower and the ones growing.
+    pub fn crop(&mut self, u: f32, row: f32) {
+        let i0 = (u * NX as f32) as i32;
+        let j0 = row as i32;
+        for j in (j0 - 1).max(0)..=(j0 + 1).min(NZ as i32 - 1) {
+            for i in (i0 - 1).max(0)..=(i0 + 1).min(NX as i32 - 1) {
+                let base = cell(i as usize, j as usize) * SLOTS;
+                for s in &mut self.slots[base..base + SLOTS] {
+                    if matches!(s.stage, Stage::Open | Stage::Growing) {
+                        s.stage = Stage::Seeding;
+                        s.age = 0.0;
+                        s.pollinated = false;
+                        s.cropped = true;
+                    }
+                }
+            }
+        }
+    }
+
     pub fn shown(&self, s: usize) -> Option<(Stage, f32)> {
         let slot = &self.slots[s];
         let [_, grow, flower, seed] = slot.kind.times();
@@ -660,6 +684,7 @@ fn going_over(slot: &mut Slot, dt: f32, last: f32, ripe: f32, gust: bool) -> Ten
     slot.stage = Stage::Waiting;
     slot.age = 0.0;
     slot.soak = 0.0;
+    slot.cropped = false;
     if fly {
         Tended::Seed
     } else {

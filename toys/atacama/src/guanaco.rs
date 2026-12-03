@@ -44,7 +44,7 @@ impl Default for Guanaco {
 }
 
 impl Guanaco {
-    pub fn step(&mut self, d: &Desert, dt: f32) {
+    pub fn step(&mut self, d: &mut Desert, dt: f32) {
         if self.away > 0.0 {
             self.away -= dt;
             if self.away <= 0.0 {
@@ -69,8 +69,10 @@ impl Guanaco {
         self.stride = (self.stride + dt * 1.1).fract();
         self.rest -= dt;
         if self.rest <= 0.0 && self.flowers_at(d) {
-            self.graze = 2.5;
-            self.rest = 6.0;
+            // it crops the heads in reach as it stops, leaving a path of stubs behind it
+            self.graze = 2.0;
+            self.rest = 2.5;
+            d.crop(self.u + self.dir * 0.03, ROW);
         }
         if !(-0.2..=1.2).contains(&self.u) {
             self.away = 14.0;
@@ -115,18 +117,18 @@ impl Guanaco {
                 knee[1] + (swing - bend).cos() * len,
             ];
             for (p, q) in [(hip, knee), (knee, hoof)] {
-                st.piece(
-                    &bar(p, q, 0.09 * m),
-                    p,
-                    0.0,
-                    Look::plain(t, seed + k as f32),
-                );
+                let b = bar(p, q, 0.09 * m);
+                st.piece(&b, p, 0.0, Look::plain(t, seed + k as f32));
+                let c = [(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5];
+                crate::stencil::cut(&mut st.dye, c, &b, [1.0; 3]);
             }
             knot(st, knee, 0.03 * m, seed);
         }
         // the body: one piece, deep in the chest, its rump rounded
         let body = ellipse(body_c, [0.52 * m, 0.27 * m], 16, 0.0);
         st.piece(&body, body_c, 0.0, Look::plain(tone, seed));
+        // its stencil left uncut: no dye on it from the flowers behind
+        crate::stencil::cut(&mut st.dye, body_c, &body, [1.0; 3]);
         // the neck turns at its base: up while walking, down to the flowers grazing
         let base = [body_c[0] + f * 0.45 * m, body_c[1] - 0.08 * m];
         let (a_up, a_down) = (-PI / 2.0 + 0.25, PI / 2.0 - 0.6);
@@ -146,6 +148,14 @@ impl Guanaco {
         let head_c = [top[0] + f * 0.1 * m, top[1]];
         let head = ellipse(head_c, [0.17 * m, 0.08 * m], 10, 0.0);
         st.piece(&head, head_c, 0.0, Look::plain(tone + 0.05, seed + 6.0));
+        crate::stencil::cut(&mut st.dye, head_c, &head, [1.0; 3]);
+        let nb = bar(base, top, 0.14 * m);
+        crate::stencil::cut(
+            &mut st.dye,
+            [(base[0] + top[0]) * 0.5, (base[1] + top[1]) * 0.5],
+            &nb,
+            [1.0; 3],
+        );
         let ear = [
             [top[0] - f * 0.02 * m, top[1] - 0.04 * m],
             [top[0] - f * 0.06 * m, top[1] - 0.17 * m],

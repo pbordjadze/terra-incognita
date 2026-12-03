@@ -17,6 +17,7 @@ pub mod figures;
 pub mod guanaco;
 pub mod scene;
 pub mod sound;
+pub mod stencil;
 
 use bloom::{Desert, Event, NZ};
 use camera::Camera;
@@ -227,7 +228,7 @@ impl Toy for Atacama {
         self.t += dt;
         self.at = Self::layout(ctx);
         self.desert.step(dt as f32);
-        self.guanaco.step(&self.desert, dt as f32);
+        self.guanaco.step(&mut self.desert, dt as f32);
         self.tell(ctx);
     }
 

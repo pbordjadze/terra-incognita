@@ -24,6 +24,23 @@ pub fn petal_tone(kind: Kind) -> f32 {
 pub const GREEN: f32 = 0.44;
 pub const INK: f32 = 0.06;
 
+/// Each kind's stencil dye (a multiplier on the print, twice the sheet): the pata de guanaco's magenta
+/// and yellow, the añañuca's red, the suspiro's white.
+pub fn dye(kind: Kind, h: Head) -> Option<[f32; 3]> {
+    let c = match kind {
+        Kind::Purple => [1.5, 0.45, 1.25],
+        Kind::Yellow => [1.25, 1.5, 0.3],
+        Kind::Ananuca => [1.9, 0.55, 0.5],
+        Kind::Suspiro => [1.0, 1.1, 1.35],
+    };
+    let k = match h {
+        Head::Open | Head::Half => 1.0,
+        Head::Over => 0.55,
+        Head::Bud | Head::Dry => return None,
+    };
+    Some(c.map(|v| 1.0 + (v - 1.0) * k))
+}
+
 /// Which cut head is on the stand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Head {
@@ -106,8 +123,13 @@ pub fn flower(
             for (a, b) in [(foot, knee), (knee, top)] {
                 let q = crate::cut::bar(a, b, w);
                 st.fan(mid(a, b), &q, 0.0, Look::plain(stalk, seed), 1.0, shadow);
+                // the stalk covers the stencils of the heads behind it: no dye on it
+                crate::stencil::cut(&mut st.dye, mid(a, b), &q, [1.0; 3]);
             }
-            knot(st, knee, w * 0.9, seed);
+            // the knot shows only on the large near stems: on every stalk it was so many dots
+            if r > 16.0 * st.ppp {
+                knot(st, knee, w * 0.9, seed);
+            }
         } else {
             let q = crate::cut::bar(foot, top, w);
             st.fan(
@@ -118,6 +140,9 @@ pub fn flower(
                 1.0,
                 shadow,
             );
+            if r > 5.0 * st.ppp {
+                crate::stencil::cut(&mut st.dye, mid(foot, top), &q, [1.0; 3]);
+            }
         }
         // a leaf at the foot
         if r > 8.0 * st.ppp && h != Head::Dry {
@@ -153,6 +178,9 @@ pub fn flower(
         1.0,
         false,
     );
+    if let Some(col) = dye(kind, h) {
+        crate::stencil::cut(&mut st.dye, top, work, col);
+    }
     if matches!(h, Head::Open | Head::Over) && r > 4.0 * st.ppp {
         // the heart: a ring of stamens, cut from darker card
         let hr = r * if kind == Kind::Ananuca { 0.18 } else { 0.26 };
@@ -168,7 +196,54 @@ pub fn flower(
     }
 }
 
-/// A knot of thread where two pieces are sewn: a small black dot.
+/// A stalk the guanaco has cropped: a short strip of card, bitten off at a slant.
+pub fn stub(st: &mut Stand, foot: [f32; 2], top: [f32; 2], r: f32, seed: f32) {
+    let w = (r * 0.16).max(0.6 * st.ppp);
+    let end = [
+        foot[0] + (top[0] - foot[0]) * 0.35,
+        foot[1] + (top[1] - foot[1]) * 0.35,
+    ];
+    let q = crate::cut::bar(foot, end, w);
+    st.fan(
+        mid(foot, end),
+        &q,
+        0.0,
+        Look::plain(GREEN, seed),
+        1.0,
+        false,
+    );
+}
+
+/// Petals dropped round a flower gone over (`t` how far through it is): more of them as it goes, each
+/// a loose snip of its card on the sand, its colour fading.
+pub fn petals(st: &mut Stand, kind: Kind, foot: [f32; 2], r: f32, t: f32, seed: f32) {
+    if r < 4.0 * st.ppp {
+        return;
+    }
+    let n = ((t * 5.0) as usize + 1).min(4);
+    let col = dye(kind, Head::Over);
+    for k in 0..n {
+        let f = seed + k as f32 * 7.3;
+        let c = [
+            foot[0] + (crate::cut::hash(f, 1.0) - 0.5) * r * 2.6,
+            foot[1] + (crate::cut::hash(f, 2.0) - 0.3) * r * 0.5,
+        ];
+        let p = ellipse(c, [r * 0.24, r * 0.1], 6, crate::cut::hash(f, 3.0) * PI);
+        st.fan(
+            c,
+            &p,
+            0.0,
+            Look::plain(petal_tone(kind) * 0.85 + 0.1, f),
+            1.0,
+            false,
+        );
+        if let Some(col) = col {
+            crate::stencil::cut(&mut st.dye, c, &p, col);
+        }
+    }
+}
+
+/// A knot of thread where two pieces are sewn.
 pub fn knot(st: &mut Stand, c: [f32; 2], r: f32, seed: f32) {
     // a pale twist of thread round a dark hole, so the joint shows on dark card as on pale
     let r = r.max(1.6 * st.ppp);
@@ -250,7 +325,7 @@ pub fn bee(st: &mut Stand, c: [f32; 2], r: f32, flap: bool, facing: f32, seed: f
             false,
         );
     }
-    knot(st, [c[0], c[1] - r * 0.35], r * 0.16, seed);
+    crate::stencil::cut(&mut st.dye, c, &body, [1.0; 3]);
 }
 
 /// A rain cloud cut from grey card with its underside hatched, `w` px across.

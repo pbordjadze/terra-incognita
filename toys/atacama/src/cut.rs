@@ -83,6 +83,8 @@ pub struct Stand {
     /// The shadow's offset, in pixels (the lamps are above and to the left).
     pub shadow: [f32; 2],
     work: Vec<[f32; 2]>,
+    /// The stencils cut for this drawing's colour, near over far (`stencil.rs`).
+    pub dye: Vec<crate::stencil::Dye>,
     /// The pieces that don't move between drawings (the card, the hill, the section's beds), kept
     /// triangulated, and what they were laid for.
     base: (Vec<Vert>, Vec<u32>),
@@ -102,6 +104,7 @@ impl Stand {
             ppp,
             shadow: [1.6 * ppp, 2.2 * ppp],
             work: Vec::with_capacity(MAX_CORNERS),
+            dye: Vec::with_capacity(16_384),
             base: (Vec::new(), Vec::new()),
             key: None,
         }
@@ -110,6 +113,7 @@ impl Stand {
     pub fn clear(&mut self) {
         self.verts.clear();
         self.idx.clear();
+        self.dye.clear();
     }
 
     /// Starts a drawing with the pieces that stay put: laid by `lay` only when `key` changes, and

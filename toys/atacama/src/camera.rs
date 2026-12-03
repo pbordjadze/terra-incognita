@@ -2,7 +2,7 @@
 //! (`paper.wgsl`), then shot onto orthochromatic film and printed, tinted and toned (`print.wgsl`, on
 //! `toy_kit::film`). The camera runs at 24 exposures a second, the speed of a sound film of 1931, and the
 //! pieces are moved every second exposure (on twos, `lib.rs`), so each placement is shot twice with new
-//! grain, new weave and new flicker. (Lökbatan's camera, `toys/lokbatan/src/camera.rs`, copied.)
+//! grain, new weave and new flicker. The flowers are coloured on the print through stencils (`stencil.rs`). (Lökbatan's camera, `toys/lokbatan/src/camera.rs`, copied.)
 
 use crate::cut::{hash, Stand, Vert};
 use toy_kit::film::Film;
@@ -18,6 +18,7 @@ pub struct Camera {
     bind: wgpu::BindGroup,
     mesh: Option<(wgpu::Buffer, wgpu::Buffer, u32)>,
     film: Film,
+    stencil: crate::stencil::Stencil,
     size: [u32; 2],
     ppp: f32,
 }
@@ -112,6 +113,7 @@ impl Camera {
             bind,
             mesh: None,
             film: film(gpu, size),
+            stencil: crate::stencil::Stencil::new(gpu, size),
             size,
             ppp,
         }
@@ -120,6 +122,7 @@ impl Camera {
     pub fn resize(&mut self, gpu: &Gpu, size: [u32; 2], ppp: f32) {
         if size != self.size {
             self.film = film(gpu, size);
+            self.stencil.resize(gpu, size);
             self.size = size;
         }
         self.ppp = ppp;
@@ -133,6 +136,7 @@ impl Camera {
 
     /// The stand as it lies now, for the exposures to come.
     pub fn load(&mut self, gpu: &Gpu, stand: &Stand) {
+        self.stencil.load(gpu, &stand.dye);
         if stand.idx.is_empty() {
             self.mesh = None;
             return;
@@ -191,6 +195,8 @@ impl Camera {
         }
         self.film
             .read(gpu, &mut enc, d, gate(d, self.ppp, size, steady));
+        self.stencil
+            .colour(gpu, &mut enc, &self.film.scene, size, self.ppp, d);
         self.film.film(&mut enc, out);
         gpu.queue.submit([enc.finish()]);
     }

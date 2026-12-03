@@ -70,14 +70,27 @@ longiscapa* (Frontiers) and *C. grandiflora* (Wikipedia); both are called so.
   ferrocyanide solution"; a yellow tint, "Sunshine", for daylight exteriors
   ([Wikipedia, Film tinting](https://en.wikipedia.org/wiki/Film_tinting)).
 
+- **The stencil colour.** Pathé's stencil process (Pathécolor), developed by Segundo de Chomón: an operator
+  used "a blunt stylus to trace the outlines of areas of the projected image" while "a sharp blade" cut
+  "corresponding outlines through the actual film frame"; "as many different stencil films had to be made as
+  there were different colors to be added", and each print was "run through a machine that applied the
+  corresponding dye through the stencil. This operation was repeated using each of the different stencils
+  and dyes in turn"; "Among the last feature films to use this process was" *Elstree Calling* (1930)
+  ([Wikipedia, Pathécolor](https://en.wikipedia.org/wiki/Path%C3%A9color)).
+
 **As built:** every piece is drawn on card in black line before it is cut (`paper.wgsl`: veins, stipple,
 hatching), cut with straight scissor cuts (`cut.rs`), and given a black line round it by cutting a hair
 outside the drawn line (`figures.rs`); a flower's stalk is two strips sewn at a knot, a guanaco's legs two
-pieces each sewn at the knee, a bee's wings sewn to its body; a flower's head is not stretched as it opens
+pieces each sewn at the knee, a bee's wings laid over its body (the knots drawn only where they can be seen: the near stems, the guanaco); a flower's head is not stretched as it opens
 but swapped, bud, half-open, open, gone over, dry, as Cristiani swapped heads. Each card's grey is its
 colour as orthochromatic film saw it (the red añañuca near black, the blue suspiro pale). The stand is shot
 at 24 frames a second and the pieces moved on twos; the print is toned red and tinted sunshine, with grain,
-weave, flicker and dust (`print.wgsl`, after Lökbatan's). **Invented:** that Cristiani's films were toned
+weave, flicker and dust (`print.wgsl`, after Lökbatan's). Then each flower's head is coloured through its
+stencil, one dye a kind, as Pathé coloured prints by machine (`stencil.rs`): the pata de guanaco magenta and
+yellow, the añañuca red, the suspiro white. The ground, the sky, the guanaco and the bees keep the print's
+tone. The dye multiplies into the print, so the drawn line stays black, and the stencils sit a hair off
+register, wandering slightly from drawing to drawing. **Invented:** that Cristiani's prints were stencilled
+(none of his surviving films is known to us coloured this way); the dyes' colours; the off register; that Cristiani's films were toned
 red and tinted sunshine together (the sources give only red for fire and blue for floods; the pairing for a
 flowering desert in daylight is ours); the exact tone and tint colours; the camera's speed (24, the sound
 film's, rather than El Apóstol's 14); the landscape, the guanaco and the bees as he might have cut them (no
