@@ -68,3 +68,23 @@ Done:
   most, limit 3). Held to a crawl, the real slats are drawn and the wall slides across whole, as before.
 - **The bars and the band are gone.** The eye moved in and up: the strip now fills about 60% of the screen,
   the near wall's tin and gilt lines frame it above and below, and the far wall's slits are out of view.
+
+## Round 3 (December 3, 2026), and the call
+
+The slats now turn with the drum; the birds read at once; motion from the first frame. Weakest, not
+polish: a black band above and below the strip (about 45% of the screen), crossed by two straight gold
+rails at the same pixels every frame, chrome pinned to the screen. Asked: fill the screen with the drum,
+drop the fixed rails. Polish: the sky's dense hairlines read as scanlines at phone size; braked to a crawl
+half the screen goes black, like switching off; the fishing-to-blue cause and her answer don't read
+without words.
+
+Done:
+- **The band and rails are gone.** The eye is in at the slits: the strip runs from the top of the screen to
+  the bottom, about one pair across, watched through the travelling slats; the gilt lines are taken off.
+- **The sky** is ruled at half the density.
+- **Braking** draws the wall at two-thirds depth, so the strip stays dimly seen behind it as it slides by.
+- **Fishing to blue.** Back from fishing he always parades first, and his feet brighten over a few seconds
+  as he high-steps; she parades back. The stills tell it in order: turned away, fishing, back blue.
+
+**The call:** done after three rounds, the limit. The structural notes of every round are answered; what
+is left is unjudged rather than found wanting: the sound by ear, the gestures, and the strobe on a phone.

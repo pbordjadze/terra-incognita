@@ -233,7 +233,7 @@ fn sky_sea_ink(p: vec2<f32>, px: f32, horizon: f32, frame: f32) -> f32 {
   var ink = 0.0;
   if (p.y > horizon) {
     let k = clamp((p.y - horizon) / (1.0 - horizon), 0.0, 1.0);
-    let rule = abs(fract(p.y * 110.0) - 0.5) * 2.0;
+    let rule = abs(fract(p.y * 55.0) - 0.5) * 2.0;
     ink = (1.0 - smoothstep(k * 0.32, k * 0.32 + 0.14, rule)) * smoothstep(0.15, 0.7, k) * 0.75;
     // the island: a low flat-topped cone on the horizon
     let ix = (p.x - 0.62) / 0.11;

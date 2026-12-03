@@ -19,8 +19,6 @@ pub const RULES: [&str; 3] = [
 /// The blue his feet lose a turn of the drum, and the least they keep.
 const FADE: f32 = 0.06;
 const DULLEST: f32 = 0.12;
-/// The blue fishing gives back a turn of the drum (two turns of fishing restore it).
-const FED: f32 = 0.45;
 /// The blue she answers to.
 const PICKS: f32 = 0.5;
 /// With the first rule off, the feet's one middling blue whatever he eats.
@@ -120,6 +118,11 @@ impl Courtship {
             self.start(Dance::Fish);
             return;
         }
+        if was.dance == Dance::Fish {
+            // back from fishing he parades first, showing the feet the fish are turning blue
+            self.start(Dance::Parade);
+            return;
+        }
         let d = ORDER[self.order % ORDER.len()];
         self.order += 1;
         self.start(d);
@@ -128,14 +131,8 @@ impl Courtship {
     /// The drum turned by `frames` drawings (either way): the dance runs on, the feet fade.
     pub fn turned(&mut self, frames: f64, dt: f32) {
         let turns = (frames.abs() / FRAMES as f64) as f32;
-        let fishing = self.now.dance == Dance::Fish;
         for f in &mut self.fed {
-            *f = if fishing {
-                // each catch brings the blue back, so it is seen coming while they fish
-                (*f + FED * turns).min(1.0)
-            } else {
-                (*f - FADE * turns).max(DULLEST)
-            };
+            *f = (*f - FADE * turns).max(DULLEST);
         }
         self.turns -= turns;
         if self.turns <= 0.0 {
@@ -143,7 +140,8 @@ impl Courtship {
         }
         for i in 0..2 {
             let aim = self.feet(i);
-            self.blue[i] += (aim - self.blue[i]) * (dt * 1.5).min(1.0);
+            // slow enough to be watched: back from fishing, his feet brighten as he parades
+            self.blue[i] += (aim - self.blue[i]) * (dt * 0.6).min(1.0);
         }
     }
 

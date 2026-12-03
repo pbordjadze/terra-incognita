@@ -25,7 +25,7 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (-90.287, -0.394);
 
 /// The drum's camera, as drum.wgsl has it: its narrower side's half-view (tan), the near wall's distance (cm).
-const FOV: f64 = 0.085;
+const FOV: f64 = 0.052;
 const NEAR_CM: f64 = 12.0;
 const RADIUS_CM: f64 = 14.75;
 /// How much harder a finger turns the drum than the few centimetres of it under the glass would.
@@ -98,13 +98,16 @@ impl Boobies {
 const WHOLE_DARK_HZ: f64 = 2.2;
 const FAINT_HZ: f64 = 2.8;
 const FAINT: f32 = 0.1;
+/// Held to a crawl, the tin between glimpses is drawn this dark, so a braked drum still shows the strip dimly
+/// behind its wall rather than going out.
+const WHOLE: f32 = 0.65;
 
 impl Boobies {
-    /// How dark the tin between glimpses is drawn (1: as dark as it is).
+    /// How dark the tin between glimpses is drawn (1 would be as dark as it is).
     fn shutter(&self) -> f32 {
         let passes = self.spin.speed.abs() * pose::FRAMES as f64 / std::f64::consts::TAU;
         let x = ((passes - WHOLE_DARK_HZ) / (FAINT_HZ - WHOLE_DARK_HZ)).clamp(0.0, 1.0) as f32;
-        let depth = 1.0 + (FAINT - 1.0) * x;
+        let depth = WHOLE + (FAINT - WHOLE) * x;
         if self.motion || passes < 0.05 {
             depth
         } else {

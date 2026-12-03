@@ -18,11 +18,11 @@ const STRIP_LO: f32 = 0.6;
 const STRIP_HI: f32 = 9.5;
 const SLIT_HALF: f32 = 0.0145; // radians: a slit 0.43 cm wide
 const N: f32 = 13.0;
-const SLAT: f32 = 0.055; // radians of near wall: the drawn slats' period at speed
+const SLAT: f32 = 0.03; // radians of near wall: the drawn slats' period at speed
 const TAU: f32 = 6.2831853;
 const EYE: vec3<f32> = vec3<f32>(0.0, 18.6, -26.75);
-const LOOK: vec3<f32> = vec3<f32>(0.0, 14.6, -14.75);
-const FOV: f32 = 0.085; // tan of half the narrower side's view
+const LOOK: vec3<f32> = vec3<f32>(0.0, 14.68, -14.75);
+const FOV: f32 = 0.052; // tan of half the narrower side's view
 
 fn wrap(a: f32) -> f32 { return a - floor(a / TAU) * TAU; }
 
@@ -59,7 +59,7 @@ fn room(d: vec3<f32>) -> vec3<f32> {
   return base * (0.35 + 1.6 * glow * u.p1.w) + vec3(0.30, 0.17, 0.07) * glow * glow * u.p1.w;
 }
 
-// The japanned tin of the outside, lit by the lamp: black with a long soft sheen, gilt lines, and a band
+// The japanned tin of the outside, lit by the lamp: black with a long soft sheen, and a band
 // of red with a gold scroll below the slits that blurs as it turns.
 fn tin(p: vec3<f32>, local: f32, blur: f32) -> vec3<f32> {
   let n = normalize(vec3(p.x, 0.0, p.z));
@@ -69,12 +69,7 @@ fn tin(p: vec3<f32>, local: f32, blur: f32) -> vec3<f32> {
   let spec = pow(max(dot(n, hv), 0.0), 40.0);
   let diff = max(dot(n, l), 0.0);
   var c = vec3(0.022, 0.020, 0.022) * (0.4 + diff) + vec3(0.55, 0.45, 0.35) * spec * 0.5;
-  let px = 0.06;
   let gilt = vec3(0.62, 0.48, 0.22) * (0.5 + 0.8 * diff + spec);
-  let lines = max(1.0 - smoothstep(0.05, 0.05 + px, abs(p.y - (SLIT_LO - 0.5))),
-              max(1.0 - smoothstep(0.05, 0.05 + px, abs(p.y - (SLIT_HI + 0.45))),
-                  1.0 - smoothstep(0.05, 0.05 + px, abs(p.y - (H - 0.55)))));
-  c = mix(c, gilt, lines);
   if (p.y > 2.0 && p.y < SLIT_LO - 1.2) {
     let band = vec3(0.30, 0.045, 0.035) * (0.45 + diff) + vec3(0.5, 0.3, 0.2) * spec * 0.4;
     let v = (p.y - 2.0) / (SLIT_LO - 3.2);
@@ -202,10 +197,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
       c = mix(c, seen, lit);
     }
     // At speed, the near wall's slats are drawn in front as a soft shutter that travels with the drum, its
-    // bars narrower and slower than the real ones (a period every 0.055 rad of wall, a period a turn), so the
+    // bars narrower and slower than the real ones (a period every 0.03 rad of wall, a period a turn), so the
     // strip is watched through moving gaps while no part of the screen darkens faster than about once a
     // second (`lib.rs` `shutter`). Held to a crawl, the real slats above are drawn instead.
-    let speedy = clamp((1.0 - u.p1.z) / 0.9, 0.0, 1.0);
+    let speedy = clamp((0.65 - u.p1.z) / 0.55, 0.0, 1.0); // 0.65: lib.rs WHOLE, 0.1: FAINT
     if (speedy > 0.0) {
       let q = fract(phi / SLAT - th / TAU);
       let edge = 0.06;
