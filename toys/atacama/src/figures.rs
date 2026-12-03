@@ -13,8 +13,8 @@ use std::f32::consts::{PI, TAU};
 /// The card a kind's petals were cut from (its grey on orthochromatic film).
 pub fn petal_tone(kind: Kind) -> f32 {
     match kind {
-        Kind::Purple => 0.6,
-        Kind::Yellow => 0.47,
+        Kind::Purple => 0.66,
+        Kind::Yellow => 0.52,
         Kind::Ananuca => 0.16,
         Kind::Suspiro => 0.86,
     }
@@ -43,20 +43,22 @@ pub fn head(kind: Kind, h: Head, c: [f32; 2], r: f32, turn: f32, out: &mut Vec<[
         _ => (5, 0.45),
     };
     let (rr, squash, depth) = match h {
-        Head::Bud => (0.3f32, 2.1f32, 0.1f32),
+        Head::Bud => (0.24f32, 2.4f32, 0.1f32),
         Head::Half => (0.68, 1.15, 0.35),
         Head::Open => (1.0, 0.62, 1.0),
         Head::Over => (0.72, 0.7, 0.55),
         Head::Dry => (0.4, 1.2, 0.3),
     };
-    let n = petals * 4;
+    // a small head is cut in fewer snips
+    let per = if r > 12.0 { 4 } else { 3 };
+    let n = petals * per;
     for k in 0..n {
         let a = turn + TAU * k as f32 / n as f32;
         // each petal a lobe: wide at its tip, notched in its middle (Cistanthe's broad petals)
-        let ph = (k % 4) as f32 / 4.0;
+        let ph = (k % per) as f32 / per as f32;
         let lobe = (ph * PI).sin();
         let mut rad = r * rr * (1.0 - depth * 0.55 + depth * 0.55 * lobe);
-        if k % 4 == 2 {
+        if per == 4 && k % 4 == 2 {
             rad *= 1.0 - notch * depth * 0.4;
         }
         if kind == Kind::Ananuca && h == Head::Open {
@@ -91,7 +93,7 @@ pub fn flower(
     seed: f32,
 ) {
     let big = r > 9.0 * st.ppp;
-    let shadow = r > 4.0 * st.ppp;
+    let shadow = r > 7.0 * st.ppp;
     // the stalk: two strips of card, knotted at the knee
     let knee = [
         foot[0] + (top[0] - foot[0]) * 0.45 + r * 0.08,
@@ -100,15 +102,25 @@ pub fn flower(
     let w = (r * 0.16).max(0.6 * st.ppp);
     let stalk = if h == Head::Dry { 0.3 } else { GREEN };
     if r > 2.5 * st.ppp {
-        for (a, b) in [(foot, knee), (knee, top)] {
-            let q = crate::cut::bar(a, b, w);
-            st.fan(mid(a, b), &q, 0.0, Look::plain(stalk, seed), 1.0, shadow);
-        }
         if big {
+            for (a, b) in [(foot, knee), (knee, top)] {
+                let q = crate::cut::bar(a, b, w);
+                st.fan(mid(a, b), &q, 0.0, Look::plain(stalk, seed), 1.0, shadow);
+            }
             knot(st, knee, w * 0.9, seed);
+        } else {
+            let q = crate::cut::bar(foot, top, w);
+            st.fan(
+                mid(foot, top),
+                &q,
+                0.0,
+                Look::plain(stalk, seed),
+                1.0,
+                shadow,
+            );
         }
         // a leaf at the foot
-        if r > 4.0 * st.ppp && h != Head::Dry {
+        if r > 8.0 * st.ppp && h != Head::Dry {
             leaf(
                 st,
                 work,
@@ -141,7 +153,7 @@ pub fn flower(
         1.0,
         false,
     );
-    if matches!(h, Head::Open | Head::Over) && r > 2.0 * st.ppp {
+    if matches!(h, Head::Open | Head::Over) && r > 4.0 * st.ppp {
         // the heart: a ring of stamens, cut from darker card
         let hr = r * if kind == Kind::Ananuca { 0.18 } else { 0.26 };
         let heart = ellipse(top, [hr, hr * 0.62], 8, seed);

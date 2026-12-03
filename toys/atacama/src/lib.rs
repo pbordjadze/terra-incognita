@@ -64,17 +64,27 @@ impl Atacama {
     /// spreading out from it; an older patch nearer is going over.
     fn opening(seed: u32) -> Desert {
         let mut d = Desert::new(seed);
-        // the season's first rain, a week ago, over the middle of the plain: it is coming into full bloom
-        d.soak(0.62, 9.0, 14.0);
-        d.soak(0.3, 13.0, 12.0);
-        d.soak(0.85, 17.0, 12.0);
-        d.soak(0.5, 22.0, 12.0);
+        // the season's first rain, a week ago, over the far and middle plain, unevenly: it is in
+        // bloom in great patches
+        d.soak_by(|u, row| {
+            let patchy = 0.55 + 0.45 * ((u * 9.0 + row * 0.7).sin() * (row * 0.45 - u * 4.0).cos());
+            let edge = ((row - 6.0) / 4.0 + 0.3 * (u * 11.0).sin()).clamp(0.0, 1.0);
+            13.0 * patchy * edge
+        });
         for _ in 0..200 {
             d.step(1.0 / 30.0);
         }
-        // a second rain, days ago, nearer: its flowers are opening now, the wave running out from it
-        d.soak(0.26, 3.5, 13.0);
-        for _ in 0..105 {
+        // a second rain, days ago, on the near plain, heaviest on the left and thinning to nothing at
+        // the right: the seeds wake first where it was wettest, so the bloom runs across the
+        // foreground from left to right in the first seconds; the right is left bare for a finger
+        d.soak_by(|u, row| {
+            let wobble =
+                1.0 + 0.18 * (u * 13.0 + row * 0.9).sin() + 0.1 * (row * 2.3 - u * 5.0).cos();
+            let reach = ((u / 0.72).powi(2) + (row / 9.5).powi(2)).sqrt() * wobble;
+            let k = (1.0 - reach).max(0.0);
+            19.0 * k * k.sqrt()
+        });
+        for _ in 0..60 {
             d.step(1.0 / 30.0);
         }
         d.events.clear();
@@ -234,6 +244,13 @@ impl Toy for Atacama {
                 drawing: d,
             };
             shot.lay(&mut self.stand, &mut self.work);
+            if std::env::var("ATACAMA_VERTS").is_ok() {
+                eprintln!(
+                    "verts {} idx {}",
+                    self.stand.verts.len(),
+                    self.stand.idx.len()
+                );
+            }
             self.camera.load(&ctx.gpu, &self.stand);
             self.laid = Some(d);
         }

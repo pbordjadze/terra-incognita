@@ -246,6 +246,18 @@ impl Desert {
         }
     }
 
+    /// Soaks every cell by `mm(u, row)` at its middle: a rain that fell unevenly over the whole plain.
+    pub fn soak_by(&mut self, mm: impl Fn(f32, f32) -> f32) {
+        for j in 0..NZ {
+            for i in 0..NX {
+                let w = mm((i as f32 + 0.5) / NX as f32, j as f32 + 0.5);
+                if w.is_finite() && w > 0.0 {
+                    self.wet[cell(i, j)] += w;
+                }
+            }
+        }
+    }
+
     /// A cloud comes over (u, row): a finger's, or one off the sea.
     pub fn cloud(&mut self, u: f32, row: f32, finger: Option<u64>, left: f32) {
         if self.clouds.len() >= MAX_CLOUDS {

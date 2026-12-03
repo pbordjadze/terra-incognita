@@ -32,7 +32,7 @@ impl Layout {
     pub fn of(w: f32, h: f32, ppp: f32) -> Layout {
         let w = w.max(1.0);
         let h = h.max(1.0);
-        let hor = h * if w > h { 0.42 } else { 0.36 };
+        let hor = h * if w > h { 0.4 } else { 0.31 };
         let f = (h - hor) * bloom::Z_NEAR / bloom::EYE;
         Layout {
             w,
@@ -151,30 +151,33 @@ impl Shot<'_> {
         );
     }
 
-    /// The wet ground: a patch of darker card a cell, as dark as it is wet.
+    /// The wet ground: darker card cut to the wet patch's shape, damp sand round it and wet sand in its
+    /// heart, each one sheet (its cells' pieces share their card, so they join without a seam).
     fn wet(&self, st: &mut Stand) {
         let d = self.desert;
         let a = self.at;
-        for j in (0..NZ).rev() {
-            let top = a.ground(0.0, j as f32 + 1.0)[1];
-            let bot = a.ground(0.0, j as f32)[1];
-            let hh = (bot - top).max(0.5);
-            for i in 0..NX {
-                let w = d.wet[bloom::cell(i, j)];
-                if w < 0.3 {
-                    continue;
-                }
-                let k = ((w - 0.3) / 5.0).min(1.0);
-                let f = (j * NX + i) as f32;
-                let c = [
-                    (i as f32 + 0.5 + (hash(f, 1.0) - 0.5) * 0.3) * a.w / NX as f32,
-                    (top + bot) * 0.5,
-                ];
-                let r = [a.w / NX as f32 * 0.95, hh * 0.55];
-                for (dx, dy) in [(-0.3, -0.25), (0.3, 0.25)] {
-                    let cc = [c[0] + dx * r[0], c[1] + dy * r[1]];
-                    let e = ellipse(cc, r, 9, hash(f, 2.0 + dx) * 3.0);
-                    st.fan(cc, &e, 0.0, Look::plain(0.56 - 0.1 * k, f), 0.3 * k, false);
+        let origin = [0.0, a.hor];
+        for (level, tone, seed) in [(0.4f32, 0.72f32, 8.0f32), (3.0, 0.62, 9.0)] {
+            let look = Look::inked(tone, Ink::Sand, 0.4, seed);
+            for j in (0..NZ).rev() {
+                let top = a.ground(0.0, j as f32 + 1.0)[1];
+                let bot = a.ground(0.0, j as f32)[1];
+                let hh = (bot - top).max(0.5);
+                for i in 0..NX {
+                    let w = d.wet[bloom::cell(i, j)];
+                    if w < level {
+                        continue;
+                    }
+                    // a cell just wet enough is cut smaller: the patch's edge scallops in and out
+                    let k = ((w - level) / level).clamp(0.0, 1.0) * 0.45 + 0.55;
+                    let f = (j * NX + i) as f32;
+                    let c = [
+                        (i as f32 + 0.5 + (hash(f, 1.0) - 0.5) * 0.3) * a.w / NX as f32,
+                        (top + bot) * 0.5 + (hash(f, 3.0) - 0.5) * hh * 0.3,
+                    ];
+                    let r = [a.w / NX as f32 * 0.85 * k, hh * 0.8 * k];
+                    let e = ellipse(c, r, 8, hash(f, 2.0) * 3.0);
+                    st.fan_sheet(c, &e, origin, look);
                 }
             }
         }
@@ -249,7 +252,7 @@ impl Shot<'_> {
                 continue;
             }
             let c = a.above(b.u, b.row.max(0.0), b.h);
-            let r = a.px(0.012, b.row.max(0.0)) * 4.0;
+            let r = a.px(0.012, b.row.max(0.0)) * 5.5;
             let flap = (self.drawing / 2 + k as i64) % 2 == 0;
             figures::bee(st, c, r, flap, 0.0, 40.0 + k as f32);
         }

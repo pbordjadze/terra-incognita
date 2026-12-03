@@ -92,7 +92,7 @@ pub struct Stand {
 /// The most corners an outline is cut with after the scissors' resampling.
 const MAX_CORNERS: usize = 160;
 /// The most corners in one exposure: a pointer storm can't grow the stand past this.
-pub const MAX_VERTS: usize = 90_000;
+pub const MAX_VERTS: usize = 120_000;
 
 impl Stand {
     pub fn new(ppp: f32) -> Stand {
@@ -191,6 +191,15 @@ impl Stand {
             );
         }
         self.fan_one(c, outline, [0.0, 0.0], c, turn, look, alpha);
+    }
+
+    /// A small star-shaped piece laid flat (no shadow), its card's grain read from `origin`: many such
+    /// pieces with one origin and one look join as one sheet, with no seam where they overlap.
+    pub fn fan_sheet(&mut self, c: [f32; 2], outline: &[[f32; 2]], origin: [f32; 2], look: Look) {
+        if outline.len() < 3 || self.verts.len() + outline.len() + 1 > MAX_VERTS {
+            return;
+        }
+        self.fan_one(c, outline, [0.0, 0.0], origin, 0.0, look, 1.0);
     }
 
     #[allow(clippy::too_many_arguments)] // a piece's place, its outline, its shift, its sheet and its look
