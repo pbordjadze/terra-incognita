@@ -119,7 +119,7 @@ mod tests {
         assert!((p[2] - BACK).abs() < 1e-9);
         let (p, k) = v.surface([v.c[0], v.size[1] - 1.0]);
         assert_eq!(k, 0);
-        assert!(p[2] < 50.0);
+        assert!(p[2] > super::EYE[2] && p[2] < BACK);
         // round trip
         let q = v.at(p);
         assert!((q[1] as f64 - (v.size[1] - 1.0)).abs() < 0.5);

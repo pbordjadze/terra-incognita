@@ -79,6 +79,8 @@ pub struct AbuSimbel {
     drag: Option<Drag>,
     beam: Beam,
     balls: Vec<Ball>,
+    /// the sunlight's matte for the drawing now (light.rs)
+    dabs: Vec<[f32; 3]>,
     eyes: [f32; 4],
     crowd: f32,
     bounce: f32,
@@ -131,6 +133,13 @@ impl AbuSimbel {
     /// The eyes, the crowd's mood and the sound, once a drawing.
     fn step_drawing(&mut self) {
         crowd::balls(self.t, &mut self.balls);
+        self.bounce = light::cut(
+            &self.view,
+            &self.beam,
+            &self.balls,
+            self.on[0],
+            &mut self.dabs,
+        );
         let faces = self.faces();
         let mut lit_most = 0.0f64;
         for (g, f) in faces.iter().enumerate() {
@@ -194,7 +203,7 @@ impl AbuSimbel {
         // the gods' eyes (a cel), the sun's matte and the air's gauze
         let look = (self.beam.tx / 0.03).clamp(-1.0, 1.0) as f32;
         gods::eyes(&mut b, &cel, self.eyes, look);
-        self.bounce = light::matte(&mut b, &self.view, &self.beam, &self.balls, self.on[0]);
+        light::matte(&mut b, &self.view, &self.dabs);
         if self.on[1] {
             light::shaft(&mut b, &self.view, &self.beam, 1.0, self.on[0]);
         }
@@ -283,6 +292,7 @@ impl Toy for AbuSimbel {
             drag: None,
             beam: Beam::default(),
             balls: Vec::with_capacity(16),
+            dabs: Vec::new(),
             eyes: [0.0; 4],
             crowd: 0.4,
             bounce: 0.0,
@@ -306,6 +316,13 @@ impl Toy for AbuSimbel {
     fn resize(&mut self, ctx: &mut Ctx) {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         self.view = View::new(size, ctx.ppp);
+        self.bounce = light::cut(
+            &self.view,
+            &self.beam,
+            &self.balls,
+            self.on[0],
+            &mut self.dabs,
+        );
         self.bg = Layer::new(&ctx.gpu, size);
         self.sheet = Layer::new(&ctx.gpu, size);
         self.camera = Backdrop::textured(&ctx.gpu, "abusimbel camera", CAMERA, &self.sheet.view);
@@ -512,6 +529,13 @@ impl Toy for AbuSimbel {
         if let Some(o) = self.on.get_mut(i) {
             *o = on;
             self.drawn = None;
+            self.bounce = light::cut(
+                &self.view,
+                &self.beam,
+                &self.balls,
+                self.on[0],
+                &mut self.dabs,
+            );
         }
     }
 }

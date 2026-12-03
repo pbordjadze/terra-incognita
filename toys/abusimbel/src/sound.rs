@@ -38,6 +38,9 @@ pub struct Ears {
 const HIJAZ: [f32; 8] = [0.0, 1.0, 4.0, 5.0, 7.0, 8.0, 10.0, 12.0];
 const D3: f32 = 146.83;
 
+/// The darbuka's tempo outside (beats a minute); the crowd bobs to it (crowd.rs).
+pub const TEMPO: f64 = 104.0;
+
 /// A gods' notes: Ptah the low D, Amun the A, Ramesses the high D, Re-Horakhty the F sharp above.
 const GOD_NOTE: [f32; 4] = [-12.0, 7.0, 12.0, 16.0];
 
@@ -298,7 +301,7 @@ impl Voice {
     fn darbuka(&mut self, sr: f32) -> f32 {
         // maqsum at 104 beats a minute: doum tek - tek doum - tek -
         // a bar of eight eighths: four beats
-        let step = 104.0 / 60.0 / 4.0 / sr;
+        let step = TEMPO as f32 / 60.0 / 4.0 / sr;
         let before = (self.beat * 8.0) as usize;
         self.beat = (self.beat + step).fract();
         let after = (self.beat * 8.0) as usize;
@@ -387,7 +390,7 @@ impl Synth for Voice {
             }
             let l = self.track[0].tick(dry_l * 0.8 + wet + self.crackle, sr);
             let r = self.track[1].tick(dry_r * 0.8 + wet * 0.92 + self.crackle, sr);
-            put(frame, soft(l * 2.8), soft(r * 2.8));
+            put(frame, soft(l * 2.4), soft(r * 2.4));
         }
     }
 }

@@ -39,13 +39,17 @@ pub const PEOPLE: [Person; 6] = [
     person(-0.45, 49.9, 1.66, 2, false, 0.9),
 ];
 
-const BODY: f32 = 0.2;
+const BODY: f32 = 0.3;
 const INK: f32 = 0.02;
 
 /// Where a person's head is at time `t` (they shift a little from foot to foot).
 fn head(p: &Person, t: f64) -> [f64; 3] {
     let sway = (t * 1.3 + p.phase).sin() * 0.04 + (t * 0.37 + p.phase * 2.0).sin() * 0.02;
-    [p.x + sway, p.tall - 0.12, p.z]
+    // and they bob to the darbuka outside, on the beat or off it, as everything in a Fleischer cartoon
+    // moves to its music (sound.rs plays maqsum at the same tempo)
+    let beat = t * crate::sound::TEMPO / 60.0 + if p.phase > 3.0 { 0.5 } else { 0.0 };
+    let bob = (beat * std::f64::consts::PI).sin().abs() * 0.025;
+    [p.x + sway, p.tall - 0.12 + bob, p.z]
 }
 
 /// Where a raised phone is.
