@@ -1,0 +1,23 @@
+[package]
+name = "brooks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Brooks Falls (a working title): sockeye salmon leaping Brooks Falls in Katmai, Alaska, most falling short, and brown bears fishing the lip and the plunge pool; painted in oil-softened clay pushed by hand and shot a frame at a time, as Joan C. Gratz painted in clay in Portland, Oregon."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "brooks-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

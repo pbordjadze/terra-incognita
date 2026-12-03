@@ -190,6 +190,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "brooks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bubblers"
 version = "0.1.0"
 dependencies = [
