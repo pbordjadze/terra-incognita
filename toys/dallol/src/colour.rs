@@ -39,13 +39,15 @@ const SALT_AGES: [Stage; 5] = [
     st(f32::MAX, RED),
 ];
 
-/// Brine: green at the spring, then yellow, ochre, red, brown downstream.
-const BRINE_AGES: [Stage; 5] = [
+/// Brine: green at the spring, then yellow, ochre, red, brown downstream, and the dark brown of the
+/// oldest pools (black, the darkest the machine has).
+const BRINE_AGES: [Stage; 6] = [
     st(40.0, GREEN | B),
     st(72.0, YELLOW | B),
     st(100.0, YELLOW),
     st(128.0, RED | B),
-    st(f32::MAX, RED),
+    st(200.0, RED),
+    st(f32::MAX, BLACK),
 ];
 
 /// A chimney: white while its spring runs and a while after, then yellow.
@@ -87,14 +89,11 @@ pub fn wanted(kind: Kind, age: f32, rust: bool) -> u8 {
     }
 }
 
-/// The same salt on a face turned from the sky (a rim's or a chimney's near side): white salt in
-/// yellow and yellow in red, so a cone reads as a cone; any other colour without BRIGHT.
+/// The same salt on a face turned toward you (a rim's riser): white salt in
+/// grey (white without BRIGHT), so a rim's riser reads as a step below its white lip; any other
+/// colour without BRIGHT.
 pub fn face(code: u8) -> u8 {
-    match code {
-        c if c == WHITE | B => YELLOW | B,
-        c if c == YELLOW | B => RED,
-        c => c & 7,
-    }
+    code & 7
 }
 
 /// A chimney's flank in shade: white salt grey (white without BRIGHT), yellow salt red.

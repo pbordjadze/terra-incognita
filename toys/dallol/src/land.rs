@@ -21,13 +21,13 @@ pub const POOLS: usize = POOLS_A * POOLS_B;
 const SOURCE: (f32, f32) = (64.0, 22.0);
 pub const NEAR_SPRING: (usize, usize) = (70, 54);
 /// A pool's floor at the middle, how fast it falls away, and the lowest it goes.
-const TOP: f32 = 1.6;
-const FALL: f32 = 0.022;
+const TOP: f32 = 3.0;
+const FALL: f32 = 0.045;
 const LOW: f32 = 0.3;
 /// A rim's width (cells, between the two nearest points) and height above its pool's floor; the
 /// brine standing in a pool.
 const RIM_W: f32 = 0.9;
-const RIM: f32 = 0.45;
+const RIM: f32 = 0.8;
 const POOL: f32 = 0.3;
 
 /// What the land is at a cell before the springs touch it.
@@ -39,9 +39,12 @@ pub struct Ground {
     /// How old the brine and the salt look (s): their colours (`colour.rs`).
     pub brine_age: f32,
     pub salt_age: f32,
-    /// The pool it belongs to (an index for the grid's pools), and whether it is a rim.
+    /// The pool it belongs to (an index for the grid's pools) and the pool's middle, whether it is a
+    /// rim, and whether it is part of an old mound (the pillar of a spring long dry).
     pub pool: u16,
+    pub centre: (f32, f32),
     pub rim: bool,
+    pub mound: bool,
 }
 
 fn hash(a: i32, b: i32, k: u32, seed: u32) -> f32 {
@@ -104,26 +107,42 @@ pub fn ground(gx: i32, j: i32, seed: u32) -> Ground {
     let (x, y) = warp(gx as f32 + 0.5, j as f32 + 0.5);
     let ((a, b), other, margin) = nearest(x, y, seed);
     let (floor, r) = floor_of(a, b, seed);
+    let jitter = hash(a, b, 4, seed);
     // a rim stands above both the pools it parts, so neither spills through it
     let parted = floor_of(other.0, other.1, seed).0.max(floor);
     let spring = warp(NEAR_SPRING.0 as f32 + 0.5, NEAR_SPRING.1 as f32 + 0.5);
     let near = nearest(spring.0, spring.1, seed).0;
     let dry = (a, b) == near || (r > 10.0 && hash(a, b, 3, seed) < 0.2);
     let rim = margin < RIM_W;
-    let jitter = hash(a, b, 4, seed);
+    // one pool in twelve away from the springs holds an old mound, the relic of a spring long dry
+    let c = centre(a, b, seed);
+    let from_middle = (gx as f32 + 0.5 - c.0).hypot(j as f32 + 0.5 - c.1);
+    let bump = if r > 18.0 && hash(a, b, 6, seed) < 0.09 {
+        (4.0 + 3.0 * jitter) * (1.0 - from_middle / 2.4).max(0.0).powf(0.7)
+    } else {
+        0.0
+    };
+    let mound = bump > 0.3;
     let pool = ((b + 1).clamp(0, POOLS_B as i32 - 1) as usize * POOLS_A
         + (a + 1).clamp(0, POOLS_A as i32 - 1) as usize) as u16;
     Ground {
-        height: if rim { parted + RIM } else { floor },
-        brine: if rim || dry { 0.0 } else { POOL },
-        brine_age: 6.0 + 2.3 * r + 6.0 * jitter,
+        height: if rim { parted + RIM } else { floor } + bump,
+        brine: if rim || dry || mound { 0.0 } else { POOL },
+        // far from any spring a pool is dead: ochre, the brown of the old, or the near-black of the oldest
+        brine_age: match hash(a, b, 7, seed) {
+            k if k < 0.3 => 90.0,
+            k if k < 0.85 => 140.0,
+            _ => 220.0,
+        },
         salt_age: if rim {
             3.0 + 20.0 * hash(gx, j, 5, seed)
         } else {
-            160.0 + 8.0 * r + 60.0 * jitter
+            480.0 + 160.0 * jitter
         },
         pool,
+        centre: c,
         rim,
+        mound,
     }
 }
 
@@ -142,10 +161,10 @@ pub fn field(seed: u32) -> Field {
         }
     }
     for (gx, j, h) in [(44usize, 26usize, 8.0f32), (88, 18, 10.0), (54, 46, 6.0)] {
-        cone(&mut f, gx, j, h, -200.0);
+        cone(&mut f, gx, j, h, -400.0);
     }
     let springs = [
-        (NEAR_SPRING.0, NEAR_SPRING.1, 0.0f32, 0.0f32),
+        (NEAR_SPRING.0, NEAR_SPRING.1, 2.0f32, 0.0f32),
         (62, 20, 30.0, 3.0),
         (78, 27, 45.0, 1.5),
     ];

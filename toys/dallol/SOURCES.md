@@ -40,14 +40,16 @@ quotations are the page's words. What is invented is said so at the end of each 
 **Invented:** the times. Colours here turn in seconds to minutes and a chimney rises in seconds; at Dallol it
 is hours and days. The stages of colour (for the brine green, yellow, ochre, red, brown; for the salt white,
 yellow, ochre, red, brown) follow the paper's order, their lengths chosen; each pool shows one colour, its
-brine's mean age, and keeps the colour of its place unless a spring freshens it. The field as a grid of cells about half a metre
+distance from the nearest spring reaching it: rings round each spring, green, yellow, ochre, red,
+spreading out from a new one over about ten seconds; past the rings a pool is dead, brown, ochre or the
+near-black of the oldest (the paper gives the order of colours downstream, not rings or their sizes). The field as a grid of cells about half a metre
 across, each with its salt's height and the brine on it, the brine running to lower neighbours and pooling
 behind rims (a plain shallow-water rule, not the site's hydraulics). A spring's head of about three metres
 (pillars are measured to 4 m), its life of a minute or two, its flow, the rule that salt falls out where
 brine evaporates and fastest where it runs thin and hot over a lip, and the chimney's egg shape round the
 mouth. The pan's layout: pools as a scatter of points with a rim where two meet (a Voronoi pattern, bent a
-little), their floors stepping down from the springs, a pool in five run dry, the terraces running on
-unchanged past the grid's far edge to the plain. A finger's heat, the boil and the geyser (small geysers there are; that a held spring throws its
+little), their floors stepping down from the springs, a pool in five run dry, one in twelve far from the springs holding an old mound, the terraces running on
+unchanged past the grid's far edge almost to the horizon. A finger's heat, the boil and the geyser (small geysers there are; that a held spring throws its
 brine up in a plume is the toy's). The guide and the wet crust breaking under him (the crust is real enough
 to be the site's best-known danger; the toy's rule is invented). The caravan's route past the field and the
 dawn; the field seen as a low wide pan rather than the dome's whole shape.
@@ -88,7 +90,7 @@ the picture, red lines over black below it), as games split the border with time
 the toy's own, not the ROM's font; the art: the field seen from low down and close in, drawn column by column
 near to far as "voxel" landscapes later were (a 1990s way, on faster machines: this program would be slow on
 a real Spectrum), each row of the field a constant fraction narrower than the one before (a cheap stand-in
-for true perspective that keeps the pan reading flat); rims white with yellow near faces, chimneys white with
+for true perspective that keeps the pan reading flat); rims white lips with grey risers toward you, so the terraces read as steps, chimneys white with
 grey flanks away from the sun; the pale salt plain under the horizon; the last stars.
 
 ## The sound: the beeper

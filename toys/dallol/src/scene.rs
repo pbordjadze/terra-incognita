@@ -97,8 +97,7 @@ const SPLASH_BIG: [(i32, i32); 8] = [
 pub struct Program {
     pixels: Vec<u8>,
     wanted: [u8; 64],
-    /// Each pool's brine, how much and its age by amount (for its one colour).
-    depth: Vec<f32>,
+    /// Each pool's brine age as its springs give it (negative: no spring reaches it).
     aged: Vec<f32>,
 }
 
@@ -108,39 +107,77 @@ impl Default for Program {
     }
 }
 
+/// Seconds of age a cell further from a spring, and how fast a new spring's brine reaches outward
+/// (cells a second): so round each spring the rings step green, yellow, ochre, red, and a new one's
+/// rings spread out over about ten seconds.
+const AGE_PER_CELL: f32 = 6.0;
+const REACH: f32 = 2.0;
+/// The age (s) where a spring's rings end, at the red.
+const RINGS: f32 = 128.0;
+
+/// The age of brine at `c` from the nearest spring whose brine has reached it, or none.
+fn radial(f: &Field, c: (f32, f32)) -> Option<f32> {
+    f.vents
+        .iter()
+        .filter(|v| v.alive)
+        .filter_map(|v| {
+            let d = (v.gx as f32 + 0.5 - c.0).hypot(v.j as f32 + 0.5 - c.1);
+            // past the red ring a spring's brine has no say: the pool is as old as its place
+            let age = d * AGE_PER_CELL;
+            (d <= v.age * REACH + 1.5 && age < RINGS).then_some(age)
+        })
+        .min_by(f32::total_cmp)
+}
+
+/// The salt's age a dry crust at `c` shows: white near a spring, older outward, as the brine's rings.
+fn crust(f: &Field, c: (f32, f32), dead: f32) -> f32 {
+    radial(f, c).map_or(dead, |a| (a * 4.4).min(dead))
+}
+
 /// What a cell shows from above: its kind, its age (as its colour has it), and the height of its top.
-fn look(f: &Field, pools: &[f32], gx: f32, j: f32) -> (Kind, f32, f32) {
+/// `w` is a cell's width on the screen there: too small to show a rim, the rim takes its pool's colour.
+fn look(f: &Field, pools: &[f32], gx: f32, j: f32, w: f32) -> (Kind, f32, f32) {
     let Some((gx, j)) = view::on_grid(gx, j) else {
-        // the far terraces, as they were laid
+        // the far terraces, as they were laid, coloured by the springs' reach
         let g = land::ground(gx.floor() as i32, j.floor() as i32, f.seed);
-        return if g.brine > 0.0 {
-            (Kind::Brine, g.brine_age, g.height + g.brine)
+        let top = g.height + g.brine;
+        return if g.mound {
+            (Kind::Chimney, 400.0, top)
+        } else if g.brine > 0.0 || (g.rim && w < 1.1) {
+            (Kind::Brine, radial(f, g.centre).unwrap_or(g.brine_age), top)
+        } else if g.rim {
+            (Kind::Salt, g.salt_age, top)
         } else {
-            (Kind::Salt, g.salt_age, g.height)
+            (Kind::Salt, crust(f, g.centre, g.salt_age), top)
         };
     };
     let i = at(gx, j);
-    let (h, w, g) = (f.height[i], f.brine[i], &f.ground[i]);
-    if w > WET {
-        // a pool is one colour: its brine's mean age, no older than its place has it
+    let (h, wet, g) = (f.height[i], f.brine[i], &f.ground[i]);
+    if g.mound {
+        return (Kind::Chimney, 400.0, h);
+    }
+    if wet > WET {
+        // a pool is one colour: as old as the nearest spring reaching it makes it, or dead
         let p = pools[g.pool as usize];
-        let age = if p > 0.0 { p } else { f.t - f.welled[i] };
-        (Kind::Brine, age.min(g.brine_age + 12.0), h + w)
-    } else {
-        let age = f.t - f.born[i];
-        // the salt as it was laid keeps its place's colour; built up (a chimney), it ages on its own
-        if h < g.height + 0.6 {
-            (Kind::Salt, age.min(g.salt_age + 40.0), h)
+        let age = if p >= 0.0 { p } else { g.brine_age };
+        (Kind::Brine, age, h + wet)
+    } else if h < g.height + 0.6 {
+        // the salt as it was laid: rims white, dry floors by the springs' reach
+        let age = if g.rim {
+            (f.t - f.born[i]).min(g.salt_age + 40.0)
         } else {
-            // a chimney's flank turned away from the sun (to the right) is in shade
-            let right = f.height[at((gx + 1).min(GW - 1), j)];
-            let kind = if right - h > 0.25 {
-                Kind::Shade
-            } else {
-                Kind::Chimney
-            };
-            (kind, age, h)
-        }
+            crust(f, g.centre, g.salt_age)
+        };
+        (Kind::Salt, age, h)
+    } else {
+        // built up (a chimney): it ages on its own; its flank away from the sun (right) in shade
+        let right = f.height[at((gx + 1).min(GW - 1), j)];
+        let kind = if right - h > 0.25 {
+            Kind::Shade
+        } else {
+            Kind::Chimney
+        };
+        (kind, f.t - f.born[i], h)
     }
 }
 
@@ -149,24 +186,18 @@ impl Program {
         Program {
             pixels: vec![0; W * H],
             wanted: [0; 64],
-            depth: vec![0.0; POOLS],
-            aged: vec![0.0; POOLS],
+            aged: vec![-1.0; POOLS],
         }
     }
 
-    /// Each pool's brine's mean age (by amount), 0 where it has none.
+    /// Each pool's age from the springs reaching it, -1 where none does.
     fn pools(&mut self, f: &Field) {
-        self.depth.fill(0.0);
-        self.aged.fill(0.0);
-        for (i, g) in f.ground.iter().enumerate() {
-            let w = f.brine[i];
-            if w > WET && !g.rim {
-                self.depth[g.pool as usize] += w;
-                self.aged[g.pool as usize] += w * (f.t - f.welled[i]);
+        self.aged.fill(f32::NAN);
+        for g in &f.ground {
+            let p = g.pool as usize;
+            if self.aged[p].is_nan() {
+                self.aged[p] = radial(f, g.centre).unwrap_or(-1.0);
             }
-        }
-        for (a, d) in self.aged.iter_mut().zip(&self.depth) {
-            *a = if *d > 0.0 { (*a / d).max(1e-3) } else { 0.0 };
         }
     }
 
@@ -178,7 +209,7 @@ impl Program {
         let mut last: Option<view::Sample> = None;
         let mut top_row = H;
         for s in view::ray(sx as f32 + 0.5) {
-            let (kind, age, top) = look(f, &self.aged, s.gx, s.j);
+            let (kind, age, top) = look(f, &self.aged, s.gx, s.j, s.w);
             let y_top = view::row(top, &s).max(view::HORIZON);
             if y_top < floor {
                 let y_face = last.map_or(floor, |l| view::row(top, &l).clamp(y_top, floor));

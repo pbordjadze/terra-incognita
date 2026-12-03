@@ -23,7 +23,7 @@ const HK: f32 = 0.67;
 /// The field's column in the middle of the screen.
 const MID: f32 = GW as f32 * 0.5;
 /// Where the ground is too far to tell pools apart: a cell narrower than this is the pale plain.
-pub const PLAIN_W: f32 = 1.4;
+pub const PLAIN_W: f32 = 0.45;
 
 /// The bottom of the screen, below the horizon (pixels).
 const DEEP: f32 = H as f32 - HORIZON;

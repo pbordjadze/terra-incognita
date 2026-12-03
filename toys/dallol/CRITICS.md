@@ -115,3 +115,32 @@ Maker's answer: taken.
 - A spring opens near the camera in a dry pool at the start and fills it green within the first second,
   its chimney rising beside it.
 - The geyser's plume is narrower: a column.
+
+## Round 4 · 2026-12-03 · build bb846e47 · critic (fresh, from the thread)
+
+"The strongest round so far": close and presentable. Fixed: a field of separate pools to the horizon in
+perspective; fills the phone; a real Spectrum dawn with stars, sun and caravan; action by 0.3 s (a spring
+opens and spreads green, a geyser of specks); the beeper busy, then sparse. | Weakest (the phenomenon):
+colour ageing reads as random patches, a paint-by-numbers jigsaw of yellow, olive and red with no new versus
+old; red beside fresh springs and in the foreground; the far field a solid red band; no rims (flat polygons
+with white cracks), no terrace steps, no chimneys visible; the grey band under the horizon dead. | Change:
+age radial round each spring, a green/white core with a small white chimney, rings stepping out yellow,
+ochre, red, brown, dead edges far from any spring; each pool's edge a one-cell white lip, lighter on its
+near side, so terraces read as steps; a tap visibly starts a ring cycle that ages outward; the field up to
+the caravan's feet, or distant chimneys and old mounds in the grey band.
+
+The thread's call: after this fix Dallol is done, with no further critic.
+
+Maker's answer: taken.
+- Colour is radial. Each pool's colour comes from its distance to the nearest spring whose brine has
+  reached it: green core, then yellow, ochre, red. A spring's reach grows at 2 cells a second, so a tap's
+  rings spread out over about ten seconds.
+- Beyond the red ring a pool is dead: mostly brown (red without BRIGHT), some ochre, a few black. Dry
+  crusts follow the same rings in the salt's colours.
+- Rims are 0.8 units high (was 0.45), white lips over grey risers facing you. Pools step down 0.045 a cell
+  away from the middle, so the terraces read as steps.
+- The field runs almost to the horizon: the pale band is now about 17 rows under the caravan, not about
+  55. Old yellow mounds stand in one pool in twelve far from the springs.
+- Dead chimneys are old and yellow. The springs' chimneys are white with grey shade; they still read
+  more as pillars than as cones.
+- The near spring opens 2 s into its life, so its core is already green at the start.
