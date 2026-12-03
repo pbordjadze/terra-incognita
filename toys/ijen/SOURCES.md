@@ -98,8 +98,15 @@ frames, then three, at 24 frames a second (Camper's two or three). For each draw
    pale blue at the root to violet at the tip; the flames' likenesses in the lake.
 3. Ink smeared down the rock with a fingertip, three ridges to a smear.
 4. Alcohol flicked from a toothbrush: each drop lifts the ink to a pale circle and leaves a dark rim.
-5. Scratched through the paint: the stars, the white-hot core of each vent's jet, now and then a hair of a
-   scratch down the strip.
+5. Left to dry (`dry.wgsl`): each wet edge creeps along the strip's unevenness, the dye pools into a
+   darker rim where it changes fast (as a drop dries to a ring), and thin dye granulates into specks.
+6. Scratched through the dried paint: the stars, the white-hot core of each vent's jet, now and then a
+   hair of a scratch down the strip.
+
+Each image is a new mix: the blue is mixed afresh for every drawing (a little more cobalt, cyan or
+ultramarine), so the fire's colour shivers from image to image as hand-painted frames do. The strip is
+painted at half the screen's resolution and the next image is painted on a second strip while the first
+is projected (two frames of work for one image), then swapped in.
 
 Then the projector (`projector.wgsl`): the weave of the frame in the gate, the lamp's flicker, the print's
 grain, dust and pitted emulsion a frame at a time, halation round the brightest paint, the corners darker.

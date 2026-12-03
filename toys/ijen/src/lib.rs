@@ -46,8 +46,8 @@ pub struct Ijen {
     drawn: Option<i64>,
     /// how far the drawing due is painted: 0 not begun, 1 its ground laid, 2 done
     painted: u8,
-    /// a drawing painted at all yet (until then both halves are done in one frame)
-    shown: bool,
+    /// the drawing on the front strip
+    shown: Option<i64>,
     motion: bool,
     size: [f64; 2],
 }
@@ -125,7 +125,7 @@ impl Toy for Ijen {
             t: 0.0,
             drawn: None,
             painted: 0,
-            shown: false,
+            shown: None,
             motion: !ctx.reduce_motion,
             size: [
                 ctx.width as f64 / ctx.ppp.max(0.1),
@@ -142,7 +142,7 @@ impl Toy for Ijen {
         self.strip.resize(ctx);
         self.fingers.clear();
         self.drawn = None;
-        self.shown = false;
+        self.shown = None;
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -214,16 +214,19 @@ impl Toy for Ijen {
             let w = self.crater.wind;
             self.strip.ground(ctx, &mut enc, &self.crater, d, w);
             self.painted = 1;
-        } else if self.painted == 1 {
-            self.strip.finish(ctx, &mut enc, &self.crater, d);
-            self.painted = 2;
-            self.shown = true;
+            // split over two frames only when the one on screen is the drawing just before; after a gap
+            // (the first drawing, a resize, a host drawing seldom) it is painted whole at once
+            if self.shown == Some(d - 1) {
+                let f = (self.t * 24.0).floor() as i64;
+                self.strip.project(ctx, &mut enc, target, f, d, self.motion);
+                ctx.gpu.queue.submit([enc.finish()]);
+                return;
+            }
         }
-        // (the very first drawing, or one after a resize, is painted whole at once: there is none before)
-        if !self.shown && self.painted == 1 {
+        if self.painted == 1 {
             self.strip.finish(ctx, &mut enc, &self.crater, d);
             self.painted = 2;
-            self.shown = true;
+            self.shown = Some(d);
         }
         let f = (self.t * 24.0).floor() as i64;
         self.strip.project(ctx, &mut enc, target, f, d, self.motion);

@@ -278,7 +278,7 @@ impl Strip {
                 let r = cw * (0.3 + 0.5 * l.sqrt().min(1.4));
                 let dye = if hot {
                     // burning: the blue lies over the red
-                    mix3(sulfur_dye(t), BLUE, 0.55)
+                    mix3(sulfur_dye(t), self.blue, 0.85)
                 } else {
                     sulfur_dye(t)
                 };
@@ -347,7 +347,7 @@ impl Strip {
                     m,
                     r * 0.8,
                     r,
-                    dens(mix3(BLUE, [3.0, 1.6, 1.4], 0.4), 0.45 * fade),
+                    dens(mix3(self.blue, [3.0, 1.6, 1.4], 0.3), 0.6 * fade),
                 );
             }
         }

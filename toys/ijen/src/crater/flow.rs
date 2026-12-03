@@ -218,7 +218,7 @@ impl Crater {
 
     /// The burning flow's own small flames.
     fn flow_flames(&mut self, dt: f32) {
-        let n = ((self.fire.len() as f32 * 1.6 * dt + self.rand()) as usize).min(40);
+        let n = ((self.fire.len() as f32 * 3.0 * dt + self.rand()) as usize).min(40);
         for _ in 0..n {
             if self.fire.is_empty() || self.licks.len() >= MAX_LICKS {
                 break;
@@ -236,8 +236,8 @@ impl Crater {
                 vx: (b - 0.5) * 2.0,
                 vy: -(4.0 + 6.0 * a),
                 age: 0.0,
-                life: 0.3 + 0.4 * b,
-                size: 0.7 + 0.7 * l.min(1.0),
+                life: 0.3 + 0.5 * b,
+                size: 0.9 + 0.8 * l.min(1.0),
                 jet: 0.0,
             });
         }
