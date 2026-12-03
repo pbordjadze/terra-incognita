@@ -79,15 +79,18 @@ pub struct Schumann {
 }
 
 /// The globe's centre and radius and the trace's place, for a screen (points): the globe and its spectrum
-/// one instrument, the trace close under the globe and the pair held a little above the middle.
+/// one instrument filling the screen from a little below its top to a little above the menu, the globe as
+/// wide as the screen allows and the trace close under it.
 fn layout(size: [f64; 2]) -> ([f32; 2], f32, Trace) {
     let (w, h) = (size[0].max(1.0) as f32, size[1].max(1.0) as f32);
-    let r = (w * 0.47).min(h * 0.30).max(1.0);
-    let th = (h * 0.16).min(r * 0.8);
-    let gap = h * 0.04;
-    let free = (h - (2.0 * r + gap + th)).max(0.0);
-    let cy = free * 0.45 + r;
-    let half = (w * 0.44).min(r * 1.1);
+    let (top, gap, floor) = (h * 0.08, h * 0.035, h * 0.89);
+    let r = (w * 0.48)
+        .min((floor - top - gap - h * 0.12) / 2.0)
+        .max(1.0);
+    let th = (r * 1.2).min(floor - top - 2.0 * r - gap).max(1.0);
+    let spare = (floor - (top + 2.0 * r + gap + th)).max(0.0);
+    let cy = top + spare * 0.5 + r;
+    let half = (w * 0.45).min(r * 1.1);
     let trace = Trace {
         x0: w * 0.5 - half,
         x1: w * 0.5 + half,

@@ -22,8 +22,11 @@ since credited second to the Catatumbo (Lake Maracaibo) by Guinness and the fine
 **The hour.** Bürgesser, Castellano, Nicora & Ávila, "Diurnal cycle of lightning activity over continental
 regions", ICAE 2014 (https://www.nssl.noaa.gov/users/mansell/icae2014/preprints/Burgesser_55.pdf), citing the
 OTD/LIS climatology: "Over continental scale, a strong diurnal cycle was found with a peak in lightning activity
-between 15:00 and 17:00 Local Time". Over land the toy's storms are born most often near 16:00 local time; over
-the sea the hour makes no difference.
+between 15:00 and 17:00 Local Time". And over South America: "in the area limited by [-25°; -40°] of latitude and
+[-70°; -50°] of longitude, the time of maximum lightning activity was shifted to nocturnal hours, extending from
+close to midnight to early morning hours. This behavior can be associated to the peak in MCSs in the morning hours
+in the region." Over land the toy's storms are born most often near 16:00 local time, in that box near 02:00, and
+never fall below about a fifth of their peak at any hour; over the sea the hour makes no difference.
 
 **The cavity.** Simões, Pfaff & Freudenreich (NASA Goddard), "Observation of Schumann Resonances in the Earth's
 Ionosphere" (https://ntrs.nasa.gov/api/citations/20120000051/downloads/20120000051.pdf): "The surface of the
@@ -54,8 +57,10 @@ geomagnetic field" to "the magnetic conjugate". The toy sends a tweek from a sha
 **Invented.** The ring's speed: a real pulse goes round in about 0.13 s (one turn at the speed of light), too
 fast to see, so a ring here takes 3.6 s a turn and dies away in the same number of turns its Q of 5 gives
 (e-folding in Q/π turns). The storms' number (90 at once; the real Earth has far more), their lives (one to
-three hours of a day the toy runs in 80 seconds), the climatology's shape (a rain belt at 7°S for December, the
-Congo, Kivu, Maracaibo and the Maritime Continent as Gaussian bumps), the share of flashes that are big (1.4%),
+three hours of a day the toy runs in 60 seconds), the climatology's shape (a rain belt at 7°S for December, the
+Congo, Kivu, Maracaibo, the Amazon, La Plata, Colombia, the Maritime Continent, northern Australia and the
+South Pacific's convergence zone as Gaussian bumps, a reading of the shape of the LIS/OTD maps, not their
+numbers; drawn so that every face of the Earth has storms), the share of flashes that are big (1.4%),
 tweek and whistler odds, the mode amplitudes' ratios, the trace's scatter. The tweek's hops are drawn far higher
 than 90 km so they show; the whistler's field line is a dipole on the spin axis (the real one is tilted); the
 sun's declination is held at early December's -22°.

@@ -82,25 +82,26 @@ fn limb(list: &mut List, f: &Frame) {
         [c[0] + r * a.cos(), c[1] + r * a.sin()]
     };
     for k in 0..n {
-        list.seg(pt(k), pt(k + 1), PINK, 0.95);
-        list.seg(pt(k), pt(k), mix(PINK, WHITE, 0.3), 0.55);
+        list.seg(pt(k), pt(k + 1), PINK, 0.7);
+        list.seg(pt(k), pt(k), mix(PINK, WHITE, 0.3), 0.4);
     }
 }
 
+/// The coast, borders and graticule. Nothing glows round them but what the beam lays down: where lines
+/// bunch (a crowded coast, the lines crowding toward the limb) the face is lit more, and the face's own
+/// spreading of its brightest light (`beam.wgsl`) does the rest.
 fn globe_lines(list: &mut List, f: &Frame) {
     for line in &f.earth.lines {
-        let (base, z0, halo) = match line.kind {
-            Kind::Coast => (BLUE, 1.0, 0.9),
-            Kind::Border => (BLUE, 0.32, 0.0),
-            Kind::Graticule => (VIOLET, 0.34, 0.0),
+        let (base, z0) = match line.kind {
+            Kind::Coast => (BLUE, 1.2),
+            Kind::Border => (BLUE, 0.32),
+            Kind::Graticule => (VIOLET, 0.34),
         };
         let mut prev: Option<([f32; 2], f32, [f32; 3])> = None;
-        let mut glow_from: Option<[f32; 2]> = None;
-        for (k, &p) in line.pts.iter().enumerate() {
+        for &p in &line.pts {
             let (s, d) = f.view.project(p);
             if d <= 0.02 {
                 prev = None;
-                glow_from = None;
                 continue;
             }
             let lit = dot(p, f.sun);
@@ -113,12 +114,6 @@ fn globe_lines(list: &mut List, f: &Frame) {
                 // a line toward the limb a little dimmer, as the beam crosses it faster on a curved face
                 let z = z0 * (0.62 + 0.38 * (da.min(d)).sqrt());
                 list.seg(a, s, mix(ca, col, 0.5), z);
-            }
-            if halo > 0.0 && k % 4 == 0 {
-                if let Some(g) = glow_from {
-                    list.glow(g, s, col, halo * 0.5);
-                }
-                glow_from = Some(s);
             }
             prev = Some((s, d, col));
         }
@@ -261,14 +256,16 @@ fn flashes(list: &mut List, f: &Frame) {
         }
         let age = (f.t - fl.born) as f32;
         let flick = flicker(fl.seed, age);
-        let after = (-age / 0.4).exp() * smooth(0.0, 0.05, age);
+        let touched = fl.power > 1.5;
+        // a touch's afterglow lasts as long as its ring runs; the world's own fade sooner
+        let tau = if touched { 0.9 } else { 0.4 };
+        let after = (-age / tau).exp() * smooth(0.0, 0.05, age);
         let lean = 0.5 + 0.5 * d;
         let z = 1.6 * fl.power * flick * lean;
         let za = 0.5 * fl.power.min(2.0) * after * lean;
         if z < 0.02 && za < 0.02 {
             continue;
         }
-        let touched = fl.power > 1.5;
         let (size, steps) = if touched {
             (3.2, 7)
         } else if fl.big {
@@ -292,6 +289,11 @@ fn flashes(list: &mut List, f: &Frame) {
         list.seg(c, c, WHITE, z * foot);
         list.bloom(c, scale * 10.0, mix(BLUE, WHITE, 0.5), z * 0.35);
         list.bloom(c, scale * 4.0, ember, za * 0.25);
+        if touched {
+            // the touch's own: a white-hot core that cools through the afterglow
+            list.seg(c, c, WHITE, 2.5 * za);
+            list.bloom(c, scale * 2.2, WHITE, 0.5 * z + 0.6 * za);
+        }
     }
 }
 

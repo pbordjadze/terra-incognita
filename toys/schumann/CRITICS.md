@@ -54,3 +54,26 @@ little above the middle. A tweek's hops swing aside along the ground, so on the 
 running out from the flash. The rim is a polygon of chords with a brighter corner at each, as a generator
 drew a circle; its glow is gone. The Earth turns once a minute. A limiter after the receiver's soft top
 holds peaks under -1.5 dBFS.
+
+## Round 4 (fresh critic, its second round)
+
+Evidence: `start`, `tap` and `spin` films and stills.
+
+- Verdict: a big step up; it reads as the planet's lightning, live. The hold is a real event, and the tweeks on
+  the face and the drift are fixed. Not yet shippable.
+- Weakest: spin away from Africa and the globe goes dead; the Pacific, Asia and the Americas show almost no
+  lightning, only empty rings.
+- Ranked: (1) live storms on every face (the Maritime Continent and South America always have them, and some
+  on the night side); (2) a tap's flash gone within a quarter second while its rings stay 1.5 s; (3) still about
+  a third of the screen dark; (4) the pink rim still glows evenly, like a filter; (5) the clips' sound peaks at
+  0.0 dBFS despite the limiter, and hiss above about 10 kHz.
+
+Fixed: the climatology now has the southern summer's Amazon, La Plata basin and northern Australia, Colombia,
+a stronger Maritime Continent and the South Pacific's convergence zone at sea, with the Congo a little less
+dominant; land storms never fall below about a fifth of their afternoon peak, and La Plata's peak after
+midnight (a test holds that every face the eye can be turned to sees at least 18% of the flashes). A touch's
+flash keeps a white-hot core and an afterglow for about three seconds. The globe and trace fill from 8% to 89%
+of the screen's height. The coast's own glow is gone: the face lights only where the beam's lines bunch, and the
+face's spreading of its brightest light starts lower. The sound's 0 dBFS was the encoder's: a sferic's step
+onset overshot once compressed to AAC. Each click now rises over a quarter millisecond, the ceiling is -4.4
+dBFS, and the band's top has two poles at 7.5 kHz.

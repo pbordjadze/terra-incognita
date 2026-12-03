@@ -23,6 +23,8 @@ pub const FLASHES_S: f64 = 44.0;
 pub const MODES: [f32; 5] = [7.8, 14.3, 20.8, 27.3, 33.8];
 /// How long a flash stays listed: its strokes, then the phosphor's slow afterglow where it fell.
 pub const AFTER_S: f64 = 1.4;
+/// A touch's flash glows on as long as its ring runs.
+pub const TOUCH_AFTER_S: f64 = 3.2;
 const MODE_AMP: [f32; 5] = [1.0, 0.74, 0.56, 0.42, 0.33];
 pub const Q: f32 = 5.0;
 /// One trip round the Earth for a ring, slowed so it can be seen (seconds; the real one about 0.13 s).
@@ -154,10 +156,20 @@ pub struct Sky {
     debt: f64,
 }
 
-/// How storms over land follow the local hour (0..24): a peak at 15–17 h, least before noon.
-fn diurnal_land(h: f64) -> f64 {
-    let d = ((h - 16.0 + 12.0).rem_euclid(24.0)) - 12.0;
-    0.22 + 1.3 * (-(d / 3.2).powi(2)).exp()
+/// How storms over land follow the local hour (0..24): a peak at 15–17 h, least before noon, never gone
+/// (the night still has storms that grew in the evening). Over the La Plata basin the peak is after
+/// midnight, when its big night storms (mesoscale convective systems) are at their height.
+fn diurnal_land(h: f64, plata: bool) -> f64 {
+    let peak = if plata { 2.0 } else { 16.0 };
+    let d = ((h - peak + 12.0).rem_euclid(24.0)) - 12.0;
+    DIURNAL_FLOOR + 1.3 * (-(d / 3.4).powi(2)).exp()
+}
+
+const DIURNAL_FLOOR: f64 = 0.35;
+
+/// The box where the night's storms lead (Bürgesser et al.: 25–40° S, 70–50° W).
+fn in_plata(lon: f64, lat: f64) -> bool {
+    (-40.0..=-25.0).contains(&lat) && (-70.0..=-50.0).contains(&lon)
 }
 
 fn diurnal_sea(_h: f64) -> f64 {
@@ -180,6 +192,7 @@ impl Sky {
         let mut cum_even = Vec::with_capacity(180 * 90);
         let (mut acc, mut acc_even) = (0.0f32, 0.0f32);
         let mut land_col = [0.0f64; 180];
+        let mut plata_col = [0.0f64; 180];
         let mut sea_col = [0.0f64; 180];
         for j in 0..90 {
             let lat = 89.0 - 2.0 * j as f64;
@@ -189,7 +202,11 @@ impl Sky {
                 let w = climatology(lon, lat) * lat.to_radians().cos();
                 let wl = w * land;
                 let ws = w * (1.0 - land) * 0.1;
-                land_col[i] += wl;
+                if in_plata(lon, lat) {
+                    plata_col[i] += wl;
+                } else {
+                    land_col[i] += wl;
+                }
                 sea_col[i] += ws;
                 acc += (wl + ws) as f32;
                 cum.push(acc);
@@ -208,7 +225,9 @@ impl Sky {
             let mut s = 0.0;
             for i in 0..180 {
                 let h = local_hour(ut, -179.0 + 2.0 * i as f64);
-                s += land_col[i] * diurnal_land(h) + sea_col[i] * diurnal_sea(h);
+                s += land_col[i] * diurnal_land(h, false)
+                    + plata_col[i] * diurnal_land(h, true)
+                    + sea_col[i] * diurnal_sea(h);
             }
             *d = s as f32;
         }
@@ -255,7 +274,8 @@ impl Sky {
             let lon = -180.0 + 2.0 * i as f64 + self.rng.range(0.0, 2.0);
             let lat = 90.0 - 2.0 * j as f64 - self.rng.range(0.0, 2.0);
             if rules.sun {
-                let keep = diurnal_land(local_hour(ut, lon)) / 1.52;
+                let keep =
+                    diurnal_land(local_hour(ut, lon), in_plata(lon, lat)) / (DIURNAL_FLOOR + 1.3);
                 if self.rng.f() > keep {
                     continue;
                 }
@@ -493,7 +513,15 @@ impl Sky {
     }
 
     fn retire(&mut self, t: f64) {
-        self.flashes.retain(|f| t - f.born < AFTER_S && t >= f.born);
+        self.flashes.retain(|f| {
+            t >= f.born
+                && t - f.born
+                    < if f.power > 1.5 {
+                        TOUCH_AFTER_S
+                    } else {
+                        AFTER_S
+                    }
+        });
         self.rings
             .retain(|r| t - r.born < RING_TAU * 2.6 && t >= r.born);
         self.tweeks.retain(|w| t - w.born < 0.9 && t >= w.born);
@@ -559,18 +587,33 @@ impl Sky {
     }
 }
 
-/// Where lightning falls, a 2° cell's weight before the land and the hour: most in the tropics (the
-/// rain belt south of the equator in December), some in the middle latitudes' summer, and the basins where
-/// it is densest (the Congo's, round Kifuka; Lake Maracaibo's).
+/// Where lightning falls in December, a 2° cell's weight before the land and the hour: most in the tropics
+/// (the rain belt south of the equator), some in the middle latitudes' summer, and the places a map of the
+/// satellites' flashes (LIS/OTD) shows densest: the Congo basin (round Kifuka most of all) and Lake
+/// Maracaibo, then the southern summer's Amazon, La Plata basin and northern Australia, and the Maritime
+/// Continent, so whichever face of the Earth is turned to the eye has its storms. A reading of the maps'
+/// shape, not their numbers.
 fn climatology(lon: f64, lat: f64) -> f64 {
     let tropics = (-((lat + 7.0) / 17.0).powi(2)).exp();
     let south = 0.22 * (-((lat + 30.0) / 9.0).powi(2)).exp();
     let north = 0.06 * (-((lat - 30.0) / 9.0).powi(2)).exp();
-    let congo = 2.2 * gauss(lon, lat, 25.5, -2.5, 9.0);
-    let kivu = 1.6 * gauss(lon, lat, 27.7, -2.8, 2.5);
-    let maracaibo = 1.4 * gauss(lon, lat, -71.6, 9.5, 2.0);
-    let maritime = 0.5 * gauss(lon, lat, 115.0, -2.0, 14.0);
-    (tropics + south + north) * (1.0 + congo + kivu + maracaibo + maritime)
+    let hot = [
+        // (lon, lat, reach in degrees, how much denser)
+        (25.5, -2.5, 9.0, 1.5),     // the Congo basin
+        (27.7, -2.8, 2.5, 1.6),     // Kivu, round Kifuka
+        (-71.6, 9.5, 2.0, 1.4),     // Lake Maracaibo
+        (-58.0, -9.0, 13.0, 0.8),   // the Amazon in its wet season
+        (-58.0, -30.0, 8.0, 1.6),   // the La Plata basin
+        (-75.0, 4.0, 6.0, 0.6),     // Colombia and the isthmus
+        (113.0, -2.0, 15.0, 1.0),   // the Maritime Continent
+        (-175.0, -12.0, 15.0, 1.2), // the South Pacific's convergence zone, at sea
+        (132.0, -15.0, 9.0, 0.9),   // northern Australia's monsoon
+    ];
+    let bump: f64 = hot
+        .iter()
+        .map(|&(lo, la, r, k)| k * gauss(lon, lat, lo, la, r))
+        .sum();
+    (tropics + south + north) * (1.0 + bump)
 }
 
 fn gauss(lon: f64, lat: f64, lon0: f64, lat0: f64, r: f64) -> f64 {
@@ -624,6 +667,22 @@ mod tests {
             sky.step(t, 1.0 / 60.0, 14.0, ON, [1.0, 0.0, 0.0], &radio);
         }
         assert!(sky.flashes.len() > before);
+    }
+
+    /// Whichever face is turned to the eye (it keeps the afternoon a little to its right), a good share of
+    /// the world's flashes are on it.
+    #[test]
+    fn every_face_has_storms() {
+        let earth = Earth::load();
+        let mut sky = Sky::new(&earth);
+        for k in 0..8 {
+            let ut = k as f64 * 3.0;
+            let eye = earth::unit(-15.0 * (ut - 12.0) + 52.0, 4.0);
+            let seen = (0..3000)
+                .filter(|_| dot(sky.place(ut, ON), eye) > 0.3)
+                .count();
+            assert!(seen > 3000 * 18 / 100, "{ut} h: {seen} of 3000");
+        }
     }
 
     #[test]

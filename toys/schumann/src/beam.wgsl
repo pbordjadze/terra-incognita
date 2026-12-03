@@ -27,7 +27,7 @@ fn hash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 78.233
   b += textureSample(phos, smp, i.uv - vec2<f32>(d.x, 0.0)).rgb;
   b += textureSample(phos, smp, i.uv + vec2<f32>(0.0, d.y)).rgb;
   b += textureSample(phos, smp, i.uv - vec2<f32>(0.0, d.y)).rgb;
-  let bloom = max(b * 0.25 - vec3<f32>(0.6), vec3<f32>(0.0)) * 0.35;
+  let bloom = max(b * 0.25 - vec3<f32>(0.5), vec3<f32>(0.0)) * 0.5;
   let light = x + bloom;
   // the eye's response: lines saturate, and the hottest go white
   var col = vec3<f32>(1.0) - exp(-light * 1.35);

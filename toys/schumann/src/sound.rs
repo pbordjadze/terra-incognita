@@ -13,7 +13,7 @@
 //! - **the tube**: the Vectrex's "very audible buzzing" that "reacted to on-screen graphics" (Wikipedia):
 //!   a quiet buzz at the display's refresh rate, lower and rougher as the display list grows.
 //!
-//! The receiver's band (200 Hz to 10 kHz) and a little hiss close it.
+//! The receiver's band (200 Hz, rolling off toward 10 kHz) and a little hiss close it.
 
 use std::sync::{Arc, Mutex};
 use toy_kit::voice::{self, Noise, OnePole, Svf};
@@ -118,6 +118,7 @@ impl Radio {
             buzz_lp: OnePole(0.0),
             hp: [OnePole(0.0), OnePole(0.0)],
             lp: [OnePole(0.0), OnePole(0.0)],
+            lp2: [OnePole(0.0), OnePole(0.0)],
             evs: [None; QUEUE],
             bed: OnePole(0.0),
             env: 0.0,
@@ -153,8 +154,8 @@ struct Fall {
     ph: f32,
 }
 
-/// The loudest the receiver plays (about -1.5 dBFS).
-const CEILING: f32 = 0.84;
+/// The loudest the receiver plays (about -4.4 dBFS: room for an encoder's overshoot under -3).
+const CEILING: f32 = 0.6;
 
 struct Receiver {
     bus: Arc<Mutex<Bus>>,
@@ -172,6 +173,8 @@ struct Receiver {
     buzz_lp: OnePole,
     hp: [OnePole; 2],
     lp: [OnePole; 2],
+    /// a second pole on the band's top, so the hiss above it falls away faster
+    lp2: [OnePole; 2],
     evs: [Option<Ev>; QUEUE],
     bed: OnePole,
     /// the limiter's hold on the loudest recent peak
@@ -283,7 +286,9 @@ impl Synth for Receiver {
                     continue;
                 }
                 // a near one is a loud pop that rings a few milliseconds; a far one a tick
-                let env = (-c.age / (0.0006 + 0.003 * (c.amp - 0.6).clamp(0.0, 1.2))).exp();
+                let decay = (-c.age / (0.0006 + 0.003 * (c.amp - 0.6).clamp(0.0, 1.2))).exp();
+                // (a quarter of a millisecond to rise: a step would splash past the ceiling once encoded)
+                let env = decay * (1.0 - (-c.age / 0.00025).exp());
                 if env < 1e-4 {
                     c.amp = 0.0;
                     continue;
@@ -368,7 +373,8 @@ impl Synth for Receiver {
             for ch in 0..2 {
                 let low = self.hp[ch].low(lo[ch], 200.0, sr);
                 let hi = lo[ch] - low;
-                o[ch] = voice::soft(self.lp[ch].low(hi, 10_000.0, sr) * 4.0);
+                let top = self.lp2[ch].low(self.lp[ch].low(hi, 7_500.0, sr), 7_500.0, sr);
+                o[ch] = voice::soft(top * 4.0);
             }
             let o = self.limit(o, dt);
             voice::put(frame, o[0], o[1]);
