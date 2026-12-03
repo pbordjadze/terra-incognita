@@ -238,7 +238,7 @@ fn pins(p: &mut Painter, strip: &Strip, u: f64, r: &mut Rng) {
 /// Salt: a cloud of eggs and milt, its crystals thrown anew every exposure where the cloud hangs, a milky
 /// haze of finer salt round them.
 fn salt(p: &mut Painter, strip: &Strip, c: &Cloud, e: u64, jit: f64) {
-    let fresh = (-c.age / 6.0).exp();
+    let fresh = (-c.age / 9.0).exp();
     let mut r = Rng((((c.seed as u64) << 20) ^ (e as f64 * jit) as u64) | 1);
     for x in copies(c.p[0], strip, c.r + 2.0) {
         let mid = strip.flat([x, c.p[1]]);

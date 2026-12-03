@@ -186,7 +186,7 @@ impl Pass {
         let mut rng = Rng(0x9E37_79B9_7F4A_7C15 ^ seed.wrapping_mul(0x2545_F491_4F6C_DD1D));
         let g = (0..GROUPERS)
             .map(|i| {
-                let home = [rng.range(-HALF, HALF), 0.7 + 8.0 * rng.uniform().powf(1.5)];
+                let home = [rng.range(-HALF, HALF), 0.7 + 9.5 * rng.uniform().powf(1.4)];
                 Grouper {
                     p: home,
                     v: [0.0; 2],
@@ -361,7 +361,7 @@ impl Pass {
             t: 0.0,
             booms,
             next: 0.05,
-            up: self.rng.range(6.0, 10.0),
+            up: self.rng.range(8.0, 13.0),
             from: self.g[f].p[1],
             rising: false,
         };
@@ -435,7 +435,7 @@ impl Pass {
                     self.set_band(b, Act::Rise(b as u8));
                 }
                 self.bands[b] = bd;
-            } else if self.g[f].p[1] > band.from + band.up || band.t > 3.2 {
+            } else if self.g[f].p[1] > band.from + band.up || band.t > 4.0 {
                 self.release(b);
             }
         }

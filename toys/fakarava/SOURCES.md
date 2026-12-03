@@ -47,7 +47,7 @@ Passe Tumakohua, the south pass of Fakarava atoll, Tuamotu, French Polynesia: 16
   before the ascent, one to five, each a little higher; the cloud of eggs and milt let go at the top; the
   falling tide carrying it out of the pass (toward +x, the ocean); sharks hunting at night in packs, a lone
   shark never catching one, most rushes failing because the groupers dart away.
-- Drawn: how high a band rises (6 to 10 m here; divers describe the rush, not a measured height), how
+- Drawn: how high a band rises (8 to 13 m here; divers describe the rush, not a measured height), how
   often bands go up (one every couple of seconds in the part of the pass shown), how many fish are shown
   (230 groupers and 46 sharks of the thousands), the odds a pack catches one, how the tide's speed (0.5 m/s
   here) compares with the real pass's, and the drag that pushes the water.
