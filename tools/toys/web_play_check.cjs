@@ -244,8 +244,10 @@ async function play(b, o, id) {
       while (Date.now() < end) {
         const k = r();
         await step('a long run', async () => {
-          if (k < 0.5) await fingers(p, tap(1, r(), r()));
-          else if (k < 0.8) await fingers(p, drag(1, r(), r(), r(), r(), 8));
+          // (clear of the top and foot, where the marks are drawn: a tap there goes back, as it should)
+          const y = () => 0.15 + 0.7 * r();
+          if (k < 0.5) await fingers(p, tap(1, r(), y()));
+          else if (k < 0.8) await fingers(p, drag(1, r(), y(), r(), y(), 8));
           else if (k < 0.85) await sheet(p, () => {});
           else await p.waitForTimeout(1500);
         });
