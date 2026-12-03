@@ -21,6 +21,8 @@ use crate::sound::{Ev, Radio};
 pub const FLASHES_S: f64 = 44.0;
 /// The cavity's modes (Hz) and how strong each is in a quiet day's spectrum (a reading of the published ones).
 pub const MODES: [f32; 5] = [7.8, 14.3, 20.8, 27.3, 33.8];
+/// How long a flash stays listed: its strokes, then the phosphor's slow afterglow where it fell.
+pub const AFTER_S: f64 = 1.4;
 const MODE_AMP: [f32; 5] = [1.0, 0.74, 0.56, 0.42, 0.33];
 pub const Q: f32 = 5.0;
 /// One trip round the Earth for a ring, slowed so it can be seen (seconds; the real one about 0.13 s).
@@ -491,7 +493,7 @@ impl Sky {
     }
 
     fn retire(&mut self, t: f64) {
-        self.flashes.retain(|f| t - f.born < 0.7 && t >= f.born);
+        self.flashes.retain(|f| t - f.born < AFTER_S && t >= f.born);
         self.rings
             .retain(|r| t - r.born < RING_TAU * 2.6 && t >= r.born);
         self.tweeks.retain(|w| t - w.born < 0.9 && t >= w.born);

@@ -1,9 +1,8 @@
 # Schumann: the critics' log
 
-This builder had no way to start a fresh critic (no subagent tool in its session), so the rounds below are the
-maker's own reviews of the rendered evidence only (stills at full size, the films' contact sheets, the
-spectrogram of `tap`'s sound), written as a critic would. They are not a substitute for a fresh critic: the
-thread should run one before merging.
+Rounds 1 and 2 were the maker's own reviews, as this builder had no way to start a fresh critic; round 3 on is
+a fresh critic's, run by the thread. The maker's rounds were of the rendered evidence only (stills at full size, the films' contact sheets, the
+spectrogram of `tap`'s sound), written as a critic would.
 
 ## Round 1 (maker's review): first full build
 
@@ -34,3 +33,24 @@ whiter and haloed; the opening strike is a touch's.
   rate on a phone.
 
 Called after two rounds: the second round's findings were polish only. A fresh critic is still owed.
+
+## Round 3 (fresh critic, its first round)
+
+Evidence: `start` film and stills at 1179×2556.
+
+- Verdict: beautiful at once; the rings and the trace read well. Not yet shippable.
+- Weakest: the lightning. Flashes are hair-thin flecks, and you see the rings before you see the flashes
+  that make them.
+- Ranked: (1) make each flash an event, with a bright bloom, a white-hot core and a phosphor afterglow,
+  readable at arm's length and within the flash safety check; (2) fill the empty space (about 22% black above
+  the globe, 18% dead between it and the trace); (3) tweeks on the globe's face, not only at the limb;
+  (4) the pink rim's glow reads as a bloom filter, so tie the rim's brightness to the beam; (5) turn on its
+  own fast enough that other storms come round within 8 s. The sound's peaks reach 0 dBFS.
+
+Fixed: a flash's channel is drawn twice (blue-white and a white core) with the face's glow along it, its
+foot lights the glass round it, and an afterglow lingers on the channel for about 0.4 s after the strokes;
+the strokes last a little longer. The globe is bigger and sits with the trace close under it, the pair a
+little above the middle. A tweek's hops swing aside along the ground, so on the face they are a zigzag
+running out from the flash. The rim is a polygon of chords with a brighter corner at each, as a generator
+drew a circle; its glow is gone. The Earth turns once a minute. A limiter after the receiver's soft top
+holds peaks under -1.5 dBFS.

@@ -120,6 +120,7 @@ impl Radio {
             lp: [OnePole(0.0), OnePole(0.0)],
             evs: [None; QUEUE],
             bed: OnePole(0.0),
+            env: 0.0,
         })
     }
 }
@@ -152,6 +153,9 @@ struct Fall {
     ph: f32,
 }
 
+/// The loudest the receiver plays (about -1.5 dBFS).
+const CEILING: f32 = 0.84;
+
 struct Receiver {
     bus: Arc<Mutex<Bus>>,
     noise: Noise,
@@ -170,9 +174,20 @@ struct Receiver {
     lp: [OnePole; 2],
     evs: [Option<Ev>; QUEUE],
     bed: OnePole,
+    /// the limiter's hold on the loudest recent peak
+    env: f32,
 }
 
 impl Receiver {
+    /// A limiter after the soft top: it takes a peak at once and lets go over a fifth of a second, so
+    /// nothing goes past CEILING.
+    fn limit(&mut self, o: [f32; 2], dt: f32) -> [f32; 2] {
+        let peak = o[0].abs().max(o[1].abs());
+        self.env = peak.max(self.env * (-dt / 0.2).exp());
+        let g = (CEILING / self.env.max(CEILING)).min(1.0);
+        o.map(|x| x * g)
+    }
+
     fn take(&mut self) {
         let n = match self.bus.try_lock() {
             Ok(mut b) => {
@@ -355,6 +370,7 @@ impl Synth for Receiver {
                 let hi = lo[ch] - low;
                 o[ch] = voice::soft(self.lp[ch].low(hi, 10_000.0, sr) * 4.0);
             }
+            let o = self.limit(o, dt);
             voice::put(frame, o[0], o[1]);
         }
     }

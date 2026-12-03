@@ -35,8 +35,8 @@ pub const RULES: [&str; 3] = [
     "Night lifts the ionosphere",
 ];
 
-/// One day in this many seconds (the Earth turns under the sun 1,080 times faster than it does).
-const DAY_S: f64 = 80.0;
+/// One day in this many seconds (the Earth turns under the sun 1,440 times faster than it does).
+const DAY_S: f64 = 60.0;
 /// The eye looks at the Earth this far east of where the sun is overhead (degrees): mid-afternoon.
 const AHEAD: f64 = 52.0;
 /// The opening hour (UT): mid-afternoon over Africa.
@@ -78,19 +78,20 @@ pub struct Schumann {
     opened: bool,
 }
 
-/// The globe's centre and radius and the trace's place, for a screen (points).
+/// The globe's centre and radius and the trace's place, for a screen (points): the globe and its spectrum
+/// one instrument, the trace close under the globe and the pair held a little above the middle.
 fn layout(size: [f64; 2]) -> ([f32; 2], f32, Trace) {
     let (w, h) = (size[0].max(1.0) as f32, size[1].max(1.0) as f32);
-    let r = (w * 0.43).min(h * 0.29).max(1.0);
-    let cy = h * 0.42;
-    let below = (h - (cy + r)).max(0.0);
-    let th = (below * 0.42).min(h * 0.10).min(110.0);
-    let base = cy + r + below * 0.72;
-    let half = (w * 0.37).min(r * 1.05);
+    let r = (w * 0.47).min(h * 0.30).max(1.0);
+    let th = (h * 0.16).min(r * 0.8);
+    let gap = h * 0.04;
+    let free = (h - (2.0 * r + gap + th)).max(0.0);
+    let cy = free * 0.45 + r;
+    let half = (w * 0.44).min(r * 1.1);
     let trace = Trace {
         x0: w * 0.5 - half,
         x1: w * 0.5 + half,
-        base: base.min(h - 12.0),
+        base: (cy + r + gap + th).min(h - 12.0),
         h: th,
     };
     ([w * 0.5, cy], r, trace)

@@ -46,15 +46,16 @@ pub struct Seg {
 pub struct List {
     pub segs: Vec<Seg>,
     pub halo: Vec<Seg>,
-    /// the face's glow round a whole circle (centre, radius, colour, strength)
-    pub halo_rings: Vec<([f32; 2], f32, [f32; 3], f32)>,
+    /// light scattered round a spot the beam burns hard (a flash's foot): centre, reach (points), colour,
+    /// strength. It stands at its strength while it is listed, as the lines' glow does.
+    pub bloom: Vec<([f32; 2], f32, [f32; 3], f32)>,
 }
 
 impl List {
     pub fn clear(&mut self) {
         self.segs.clear();
         self.halo.clear();
-        self.halo_rings.clear();
+        self.bloom.clear();
     }
 
     pub fn seg(&mut self, a: [f32; 2], b: [f32; 2], c: [f32; 3], z: f32) {
@@ -66,6 +67,12 @@ impl List {
     pub fn glow(&mut self, a: [f32; 2], b: [f32; 2], c: [f32; 3], z: f32) {
         if z > 0.003 && a.iter().chain(b.iter()).all(|v| v.is_finite()) {
             self.halo.push(Seg { a, b, c, z });
+        }
+    }
+
+    pub fn bloom(&mut self, c: [f32; 2], reach: f32, col: [f32; 3], z: f32) {
+        if z > 0.003 && reach > 0.0 && c.iter().all(|v| v.is_finite()) {
+            self.bloom.push((c, reach, col, z));
         }
     }
 
@@ -270,15 +277,10 @@ impl Beam {
             let (a, b) = (px(s.a, ppp), px(s.b, ppp));
             p.glow(a, b, 0.0, 7.0 * ppp, [s.c[0], s.c[1], s.c[2], e * HALO]);
         }
-        for &(c, r, col, z) in &list.halo_rings {
-            let e = z * (PERIOD_REF / period).min(1.5) as f32 * fade as f32;
-            p.glow_ring(
-                px(c, ppp),
-                r * ppp,
-                0.01,
-                9.0 * ppp,
-                [col[0], col[1], col[2], e * HALO],
-            );
+        for &(c, reach, col, z) in &list.bloom {
+            let e = z * fade as f32;
+            let c = px(c, ppp);
+            p.glow(c, c, 0.0, reach * ppp, [col[0], col[1], col[2], e]);
         }
         self.cycle = w1.rem_euclid(period);
         let Some(face) = &self.face else { return };

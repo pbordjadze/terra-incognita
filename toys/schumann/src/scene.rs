@@ -72,7 +72,9 @@ pub fn build(list: &mut List, f: &Frame) {
 }
 
 fn limb(list: &mut List, f: &Frame) {
-    let n = 120;
+    // drawn as the generators drew a circle, a polygon of chords; the beam slows into each corner and
+    // the corner burns a little brighter than the chord, which is all the rim's glow there is
+    let n = 72;
     let c = f.view.c;
     let r = f.view.r;
     let pt = |k: usize| {
@@ -80,9 +82,9 @@ fn limb(list: &mut List, f: &Frame) {
         [c[0] + r * a.cos(), c[1] + r * a.sin()]
     };
     for k in 0..n {
-        list.seg(pt(k), pt(k + 1), PINK, 1.15);
+        list.seg(pt(k), pt(k + 1), PINK, 0.95);
+        list.seg(pt(k), pt(k), mix(PINK, WHITE, 0.3), 0.55);
     }
-    list.halo_rings.push((c, r, PINK, 1.5));
 }
 
 fn globe_lines(list: &mut List, f: &Frame) {
@@ -249,7 +251,8 @@ fn storms(list: &mut List, f: &Frame) {
     }
 }
 
-/// A flash: a short crooked stroke where it fell, the beam held a moment at its foot.
+/// A flash: a crooked channel where it fell, burnt white-hot down its middle while its strokes last, the
+/// glass round it lit, and then the phosphor's slower afterglow on the channel as it dies.
 fn flashes(list: &mut List, f: &Frame) {
     for fl in &f.sky.flashes {
         let (c, d) = f.view.project(fl.p);
@@ -257,68 +260,90 @@ fn flashes(list: &mut List, f: &Frame) {
             continue;
         }
         let age = (f.t - fl.born) as f32;
-        // a flash is a few return strokes down the same channel, tens of milliseconds apart
-        let strokes = 1 + (h01(fl.seed ^ 3) * 3.6) as u64;
-        let mut flick = 0.0f32;
-        let mut at = 0.0f32;
-        for k in 0..strokes {
-            if age >= at {
-                flick += (-(age - at) / 0.06).exp() * if k == 0 { 1.0 } else { 0.7 };
-            }
-            at += 0.04 + 0.12 * h01(fl.seed ^ (k + 11));
-        }
-        let flick = flick.min(1.4);
-        let z = 1.6 * fl.power * flick * (0.5 + 0.5 * d);
-        if z < 0.02 {
+        let flick = flicker(fl.seed, age);
+        let after = (-age / 0.4).exp() * smooth(0.0, 0.05, age);
+        let lean = 0.5 + 0.5 * d;
+        let z = 1.6 * fl.power * flick * lean;
+        let za = 0.5 * fl.power.min(2.0) * after * lean;
+        if z < 0.02 && za < 0.02 {
             continue;
         }
         let touched = fl.power > 1.5;
-        let size = if touched {
-            2.8
+        let (size, steps) = if touched {
+            (3.2, 7)
         } else if fl.big {
-            1.7
+            (2.0, 5)
         } else {
-            1.0
+            (1.2, 3)
         };
         let scale = f.view.r / 120.0 * size * (0.45 + 0.55 * d);
-        let steps = if touched {
-            7
-        } else if fl.big {
-            5
-        } else {
-            3
-        };
-        let mut a = h01(fl.seed ^ 1) * std::f32::consts::TAU;
-        let mut p = c;
-        let col = mix(BLUE, WHITE, 0.7);
-        for k in 0..steps {
-            a += (h01(fl.seed ^ (k as u64 + 7)) - 0.5) * 1.8;
-            let l = scale * (2.5 + 4.0 * h01(fl.seed ^ (k as u64 + 31)));
-            let q = [p[0] + l * a.cos(), p[1] + l * a.sin()];
-            list.seg(p, q, col, z);
-            if touched && k == 2 {
-                // a fork off the channel
-                let b = a + 0.9 * if h01(fl.seed ^ 77) > 0.5 { 1.0 } else { -1.0 };
-                let r = [q[0] + l * 1.3 * b.cos(), q[1] + l * 1.3 * b.sin()];
-                list.seg(q, r, col, z * 0.7);
-            }
-            if touched {
-                list.glow(p, q, BLUE, z * 0.8);
-            }
-            p = q;
+        let path = channel(fl.seed, c, scale, steps, touched);
+        let hot = mix(BLUE, WHITE, 0.7);
+        let ember = mix(PINK, VIOLET, 0.35);
+        for &(p, q, w) in &path {
+            // the afterglow first, then the stroke over it and the white core down its middle
+            list.seg(p, q, ember, za * w);
+            list.seg(p, q, hot, z * w);
+            list.seg(p, q, WHITE, z * w * 0.7);
+            list.glow(p, q, BLUE, z * w * 1.6);
         }
-        // the dwell: the beam parked at the foot burns a bright spot
-        list.seg(c, c, WHITE, z * if fl.big { 2.5 } else { 1.2 });
-        if fl.big {
-            list.glow(c, c, WHITE, z * 3.0);
-        }
+        // the beam parked at the foot burns a spot, and the glass round it lights
+        let foot = if fl.big { 2.6 } else { 1.4 };
+        list.seg(c, c, WHITE, z * foot);
+        list.bloom(c, scale * 10.0, mix(BLUE, WHITE, 0.5), z * 0.35);
+        list.bloom(c, scale * 4.0, ember, za * 0.25);
     }
 }
 
+/// How bright a flash is `age` seconds in: a few return strokes down one channel, tens of milliseconds apart.
+fn flicker(seed: u64, age: f32) -> f32 {
+    let strokes = 1 + (h01(seed ^ 3) * 3.6) as u64;
+    let mut flick = 0.0f32;
+    let mut at = 0.0f32;
+    for k in 0..strokes {
+        if age >= at {
+            flick += (-(age - at) / 0.08).exp() * if k == 0 { 1.0 } else { 0.7 };
+        }
+        at += 0.05 + 0.14 * h01(seed ^ (k + 11));
+    }
+    flick.min(1.4)
+}
+
+/// A flash's channel from its foot: `steps` crooked pieces (and a fork for a touch's own bolt), each with
+/// its share of the light.
+fn channel(
+    seed: u64,
+    c: [f32; 2],
+    scale: f32,
+    steps: usize,
+    fork: bool,
+) -> Vec<([f32; 2], [f32; 2], f32)> {
+    let mut out = Vec::with_capacity(steps + 1);
+    let mut a = h01(seed ^ 1) * std::f32::consts::TAU;
+    let mut p = c;
+    for k in 0..steps {
+        a += (h01(seed ^ (k as u64 + 7)) - 0.5) * 1.8;
+        let l = scale * (2.5 + 4.0 * h01(seed ^ (k as u64 + 31)));
+        let q = [p[0] + l * a.cos(), p[1] + l * a.sin()];
+        // the channel thins toward its tip
+        out.push((p, q, 1.0 - 0.4 * k as f32 / steps as f32));
+        if fork && k == 2 {
+            let b = a + 0.9 * if h01(seed ^ 77) > 0.5 { 1.0 } else { -1.0 };
+            let r = [q[0] + l * 1.3 * b.cos(), q[1] + l * 1.3 * b.sin()];
+            out.push((q, r, 0.6));
+        }
+        p = q;
+    }
+    out
+}
+
 /// A tweek: the pulse hopping between the ground and the night's high ionosphere (drawn lifted far higher
-/// than its ~90 km, so it shows).
+/// than its ~90 km, so it shows). Seen from above, a hop's rise is lost, so each hop also swings aside
+/// along the ground: on the globe's face it is a zigzag running out from the flash, at the limb a row of
+/// arches.
 fn tweeks(list: &mut List, f: &Frame) {
     const LIFT: f32 = 0.045;
+    const SWING: f32 = 0.022;
     for w in &f.sky.tweeks {
         let age = (f.t - w.born) as f32;
         let run = (age / 0.3).min(1.0);
@@ -327,17 +352,27 @@ fn tweeks(list: &mut List, f: &Frame) {
         } else {
             (-(age - 0.3) / 0.22).exp()
         };
+        let side = norm(cross(w.p, w.dir));
         let hops = 7;
         let mut prev: Option<[f32; 2]> = None;
         let steps = (hops as f32 * 2.0 * run).ceil() as usize;
+        let col = mix(PINK, WHITE, 0.25);
         for k in 0..=steps {
             let x = k as f32 / (hops as f32 * 2.0) * w.reach;
-            let up = if k % 2 == 1 { 1.0 + LIFT } else { 1.0 };
+            let top = k % 2 == 1;
+            let up = if top { 1.0 + LIFT } else { 1.0 };
             let q = add(
                 [w.p[0] * x.cos(), w.p[1] * x.cos(), w.p[2] * x.cos()],
                 w.dir,
                 x.sin(),
             );
+            // the first point is the flash itself, on its own line
+            let swing = match (k, top) {
+                (0, _) => 0.0,
+                (_, true) => SWING,
+                _ => -SWING,
+            };
+            let q = add(q, side, swing);
             let q = [q[0] * up, q[1] * up, q[2] * up];
             if f.view.hidden(q) {
                 prev = None;
@@ -345,7 +380,8 @@ fn tweeks(list: &mut List, f: &Frame) {
             }
             let (s, _) = f.view.project(q);
             if let Some(p) = prev {
-                list.seg(p, s, mix(PINK, VIOLET, 0.3), 0.55 * fade);
+                list.seg(p, s, col, 0.95 * fade);
+                list.glow(p, s, PINK, 0.6 * fade);
             }
             prev = Some(s);
         }
@@ -404,7 +440,7 @@ fn trace(list: &mut List, f: &Frame) {
     let sp = &f.sky.spectrum;
     let x = |b: usize| t.x0 + (t.x1 - t.x0) * b as f32 / (BINS - 1) as f32;
     // power to height: a square root, so the overtones show beside the first
-    let y = |v: f32| t.base - t.h * ((v.max(0.0) / 2.2).sqrt() - 0.27).clamp(0.0, 1.25);
+    let y = |v: f32| t.base - t.h * ((v.max(0.0) / 2.2).sqrt() - 0.27).clamp(0.0, 1.1);
     for b in 0..BINS - 1 {
         let (a, c) = ([x(b), y(sp[b])], [x(b + 1), y(sp[b + 1])]);
         list.seg(a, c, mix(PINK, WHITE, 0.55), 0.95);
