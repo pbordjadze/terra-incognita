@@ -1,0 +1,447 @@
+//! The film strip, painted a frame at a time as Brakhage painted his (SOURCES.md, "The look"): the strip
+//! prepared with chemicals so that the India ink dries into cells (`strip.wgsl`, a different stretch of
+//! strip, so different cells, every drawing); the ink wiped off with a finger wet with alcohol wherever the
+//! fire and the sulfur are, and translucent dye laid into the wipe (blue for the fire, red, amber and lemon
+//! for the sulfur as it cools); ink smeared over the rock with a fingertip, its ridges in the smear;
+//! alcohol flicked from a toothbrush, each drop lifting a pale circle with a dark rim; and the brightest
+//! things scratched through to the clear base. Then each painted image is printed for two or three frames
+//! and projected (`projector.wgsl`).
+//!
+//! What is kept is the strip's optical density, the paint's absorbance of red, green and blue light, a
+//! sixth of `DMAX` a unit: layers of dye add their densities (light through them multiplies), and the
+//! projector lets `exp(-density)` of its lamp through.
+
+use crate::crater::{self, Crater, Region, NX, NY};
+use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::field::Field;
+use toy_kit::paint::Painter;
+use toy_kit::Ctx;
+
+/// The densest the strip is kept (absorbance, natural log).
+pub const DMAX: f32 = 6.0;
+
+/// The dyes, as densities to red, green and blue.
+const BLUE: [f32; 3] = [3.0, 1.45, 0.2];
+const BLUE_CORE: [f32; 3] = [1.0, 0.42, 0.04];
+const VIOLET: [f32; 3] = [1.7, 3.0, 0.35];
+const BLOOD: [f32; 3] = [0.75, 3.4, 3.0];
+const BROWN: [f32; 3] = [0.55, 2.3, 3.2];
+const AMBER: [f32; 3] = [0.12, 0.95, 2.9];
+const LEMON: [f32; 3] = [0.1, 0.28, 2.5];
+const INK: [f32; 3] = [0.3, 0.3, 0.26];
+
+fn dens(d: [f32; 3], a: f32) -> [f32; 4] {
+    [d[0] / DMAX, d[1] / DMAX, d[2] / DMAX, a]
+}
+
+fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    let t = t.clamp(0.0, 1.0);
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
+}
+
+/// The dye for molten sulfur at `t` °C: blood red above 200, red-brown through its thick range, amber as
+/// it thins again, toward lemon as it sets.
+pub fn sulfur_dye(t: f32) -> [f32; 3] {
+    if t > 200.0 {
+        BLOOD
+    } else if t > 160.0 {
+        mix3(BROWN, BLOOD, (t - 160.0) / 40.0)
+    } else {
+        mix3(AMBER, BROWN, (t - 130.0) / 30.0)
+    }
+}
+
+/// A small fixed hash (the same drawing paints the same strokes, so a resize redraws it the same).
+fn h(a: u32, b: u32) -> f32 {
+    let mut x = a.wrapping_mul(0x9E37_79B9) ^ b.wrapping_mul(0x7F4A_7C15) ^ 0x2545_F491;
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x85EB_CA6B);
+    x ^= x >> 13;
+    x = x.wrapping_mul(0xC2B2_AE35);
+    x ^= x >> 16;
+    (x & 0xFF_FFFF) as f32 / 16_777_215.0
+}
+
+/// The strip is painted at half the screen's pixels (the paint is soft; the projector's lens spreads it):
+/// a quarter of the work.
+fn half(ctx: &Ctx) -> [u32; 2] {
+    [ctx.width.max(2).div_ceil(2), ctx.height.max(2).div_ceil(2)]
+}
+
+fn texture(ctx: &Ctx, label: &str) -> wgpu::TextureView {
+    let [w, h] = half(ctx);
+    ctx.gpu
+        .texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: ctx.gpu.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&Default::default())
+}
+
+pub struct Strip {
+    field: Field,
+    painter: Painter,
+    /// two strips: the one projected, and the next drawing being painted on the other
+    density: [wgpu::TextureView; 2],
+    projector: [Backdrop; 2],
+    front: usize,
+    cells: Vec<[f32; 4]>,
+    /// the strip's pixels and its pixels a point (half the screen's), and the screen's
+    size: [u32; 2],
+    ppp: f32,
+    screen: [u32; 2],
+    screen_ppp: f32,
+}
+
+impl Strip {
+    pub fn new(ctx: &Ctx) -> Strip {
+        let field = Field::new(
+            &ctx.gpu,
+            "ijen-strip",
+            [NX as u32, NY as u32],
+            include_str!("strip.wgsl"),
+            None,
+        );
+        let density = [
+            texture(ctx, "ijen-density-a"),
+            texture(ctx, "ijen-density-b"),
+        ];
+        let projector = [0, 1].map(|i| {
+            Backdrop::textured(
+                &ctx.gpu,
+                "ijen-projector",
+                include_str!("projector.wgsl"),
+                &density[i],
+            )
+        });
+        Strip {
+            field,
+            painter: Painter::new(&ctx.gpu),
+            density,
+            projector,
+            front: 0,
+            cells: vec![[0.0; 4]; NX * NY],
+            size: half(ctx),
+            ppp: ctx.ppp as f32 * 0.5,
+            screen: [ctx.width.max(1), ctx.height.max(1)],
+            screen_ppp: ctx.ppp as f32,
+        }
+    }
+
+    pub fn ready(&mut self) -> bool {
+        let [a, b] = &mut self.projector;
+        self.field.ready() & a.ready() & b.ready()
+    }
+
+    pub fn resize(&mut self, ctx: &Ctx) {
+        self.size = half(ctx);
+        self.ppp = ctx.ppp as f32 * 0.5;
+        self.screen = [ctx.width.max(1), ctx.height.max(1)];
+        self.screen_ppp = ctx.ppp as f32;
+        self.density = [
+            texture(ctx, "ijen-density-a"),
+            texture(ctx, "ijen-density-b"),
+        ];
+        let density = &self.density;
+        self.projector = [0, 1].map(|i| {
+            Backdrop::textured(
+                &ctx.gpu,
+                "ijen-projector",
+                include_str!("projector.wgsl"),
+                &density[i],
+            )
+        });
+    }
+
+    /// A cell (fractional cells) on the picture, px.
+    fn px(&self, x: f32, y: f32) -> [f32; 2] {
+        [
+            x / NX as f32 * self.size[0] as f32,
+            y / NY as f32 * self.size[1] as f32,
+        ]
+    }
+
+    /// The first half of painting drawing `d` on the back strip: the ink laid and dried (`strip.wgsl`).
+    /// The second (`finish`) comes on the next frame, so no one frame does all of it.
+    pub fn ground(
+        &mut self,
+        ctx: &Ctx,
+        enc: &mut wgpu::CommandEncoder,
+        c: &Crater,
+        d: i64,
+        wind: f32,
+    ) {
+        for (k, cell) in self.cells.iter_mut().enumerate() {
+            *cell = [
+                c.crust[k],
+                c.plume[k],
+                c.light[k],
+                1.0 - (c.crust_age[k] / 40.0).min(1.0),
+            ];
+        }
+        self.field.upload(&ctx.gpu, &self.cells);
+        let dd = (d.rem_euclid(9973)) as f32;
+        let params = BackdropParams {
+            time: 0.0,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [dd, self.ppp, wind, 0.0, 0.0, 0.0, 0.0, 0.0],
+        };
+        let back = &self.density[1 - self.front];
+        self.field
+            .render(&ctx.gpu, enc, back, self.size, &params, true);
+    }
+
+    /// The second half: wiped, dyed, smeared, spotted and scratched; then it is the one projected.
+    pub fn finish(&mut self, ctx: &Ctx, enc: &mut wgpu::CommandEncoder, c: &Crater, d: i64) {
+        let seed = d.rem_euclid(1 << 30) as u32;
+        self.wipe_sulfur(c, seed);
+        self.wipe_fire(c, seed);
+        self.chips(c);
+        self.smears(c, seed);
+        self.drops(seed);
+        let back = &self.density[1 - self.front];
+        self.painter.render(&ctx.gpu, enc, back, self.size, None);
+        self.scratches(c, seed);
+        let back = &self.density[1 - self.front];
+        self.painter.render(&ctx.gpu, enc, back, self.size, None);
+        self.front = 1 - self.front;
+    }
+
+    /// The molten sulfur: a finger wiped down the strip along each run, the dye of its heat laid in.
+    fn wipe_sulfur(&mut self, c: &Crater, seed: u32) {
+        let cw = self.size[0] as f32 / NX as f32;
+        for j in 0..NY {
+            for i in 0..NX {
+                let k = crater::idx(i, j);
+                let l = c.liquid[k];
+                if l < 0.03 {
+                    continue;
+                }
+                let t = c.temp[k];
+                let hot = c.on[0] && t > crater::BURNS;
+                let (jx, jy) = (h(seed, k as u32) - 0.5, h(seed ^ 0x55, k as u32) - 0.5);
+                // the finger's stroke from this cell toward where its sulfur runs
+                let (ti, tj) = match c.down[k] {
+                    u16::MAX => (i as f32, j as f32 + 0.6),
+                    n => ((n as usize % NX) as f32, (n as usize / NX) as f32),
+                };
+                let a = self.px(i as f32 + 0.5 + jx * 0.35, j as f32 + 0.5 + jy * 0.35);
+                let b = self.px(ti + 0.5 + jy * 0.25, tj + 0.5 + jx * 0.25);
+                let r = cw * (0.3 + 0.5 * l.sqrt().min(1.4));
+                let dye = if hot {
+                    // burning: the blue lies over the red
+                    mix3(sulfur_dye(t), BLUE, 0.55)
+                } else {
+                    sulfur_dye(t)
+                };
+                self.painter
+                    .line(a, b, r, r * 0.7, dens(dye, (0.6 + l).min(0.95)));
+            }
+        }
+    }
+
+    /// The fire: each tongue a stroke wiped up the strip, the blue dye laid in, paler at its root.
+    fn wipe_fire(&mut self, c: &Crater, seed: u32) {
+        let cw = self.size[0] as f32 / NX as f32;
+        let hh = self.size[1] as f32;
+        for (n, l) in c.licks.iter().enumerate() {
+            let f = (l.age / l.life).clamp(0.0, 1.0);
+            let j = h(seed, n as u32 + 7) - 0.5;
+            // a tongue: three strokes from its root to its tip, narrowing, wavering side to side
+            let head = self.px(l.x + j * 0.4, l.y);
+            let tail = self.px(l.x - l.vx * 0.16, l.y - l.vy * 0.16);
+            let r = cw * l.size * 0.7 * (1.0 - f * 0.6);
+            let dye = mix3(BLUE_CORE, BLUE, (f * 1.8 + 0.4 * (1.0 - l.jet)).min(1.0));
+            let tip = mix3(BLUE, VIOLET, f);
+            let phase = n as f32 * 1.7 + l.age * 9.0;
+            let mut p = tail;
+            for s3 in 1..=3 {
+                let q = s3 as f32 / 3.0;
+                let sway = (phase + q * 2.5).sin() * r * 0.9 * q;
+                let next = [
+                    tail[0] + (head[0] - tail[0]) * q + sway,
+                    tail[1] + (head[1] - tail[1]) * q,
+                ];
+                let rr = r * (1.15 - 0.3 * q);
+                let col = mix3(dye, tip, q * q);
+                self.painter.line(p, next, rr, rr * 0.55, dens(col, 0.8));
+                p = next;
+            }
+            // its likeness in the lake, broken by the ripples
+            let u = head[0] / self.size[0] as f32;
+            let sh = crater::shore(u) * hh;
+            let dy = sh - head[1];
+            if dy > 0.0 && dy < hh * 0.14 {
+                let m = [head[0] + j * cw, sh + dy * 0.9];
+                let mt = [tail[0] + j * cw, sh + (sh - tail[1]) * 0.9];
+                let fade = 1.0 - dy / (hh * 0.14);
+                self.painter.line(
+                    mt,
+                    m,
+                    r * 0.8,
+                    r,
+                    dens(mix3(BLUE, [3.0, 1.6, 1.4], 0.4), 0.45 * fade),
+                );
+            }
+        }
+    }
+
+    fn chips(&mut self, c: &Crater) {
+        let cw = self.size[0] as f32 / NX as f32;
+        for ch in &c.chips {
+            let p = self.px(ch.x, ch.y);
+            self.painter
+                .disc(p, cw * ch.size * 0.8, 1.5, dens(LEMON, 0.95));
+        }
+    }
+
+    /// Ink smeared over the rock and the crater's wall with a fingertip, downhill, three ridges to a
+    /// smear.
+    fn smears(&mut self, c: &Crater, seed: u32) {
+        let k = self.ppp;
+        let (w, hh) = (self.size[0] as f32, self.size[1] as f32);
+        for n in 0..34u32 {
+            let u = h(seed, n * 3 + 100);
+            let v = 0.12 + 0.7 * h(seed, n * 3 + 101);
+            if crater::region(u, v) != Region::Rock {
+                continue;
+            }
+            let len = (20.0 + 50.0 * h(seed, n * 3 + 102)) * k;
+            let ang = std::f32::consts::FRAC_PI_2 + (h(seed, n + 900) - 0.5) * 0.9;
+            let dir = [ang.cos(), ang.sin()];
+            let nrm = [-dir[1], dir[0]];
+            let a = [u * w, v * hh];
+            let lit = {
+                let (i, j) = ((u * NX as f32) as usize, (v * NY as f32) as usize);
+                c.light[crater::idx(i.min(NX - 1), j.min(NY - 1))]
+            };
+            let ink = mix3(INK, [0.12, 0.1, 0.02], lit.min(1.0));
+            // the fingertip's pad, wide and faint, and its ridges in it
+            let q = [a[0] + dir[0] * len, a[1] + dir[1] * len];
+            self.painter.glow(a, q, 5.0 * k, 5.0 * k, dens(ink, 0.35));
+            for r in 0..3 {
+                let o = (r as f32 - 1.0) * 2.6 * k;
+                let p = [a[0] + nrm[0] * o, a[1] + nrm[1] * o];
+                let q = [p[0] + dir[0] * len * 0.9, p[1] + dir[1] * len * 0.9];
+                self.painter.glow(p, q, 0.4 * k, 1.0 * k, dens(ink, 0.45));
+            }
+        }
+    }
+
+    /// Alcohol flicked from a toothbrush: each drop lifts the ink to a pale circle and leaves it at the rim.
+    fn drops(&mut self, seed: u32) {
+        let k = self.ppp;
+        let (w, hh) = (self.size[0] as f32, self.size[1] as f32);
+        for n in 0..5u32 {
+            let u = h(seed, n + 300);
+            let v = h(seed, n + 301) * 0.75;
+            let r = (5.0 + 16.0 * h(seed, n + 302)) * k;
+            let p = [u * w, v * hh];
+            self.painter
+                .disc(p, r, 2.0 * k, dens([1.5, 1.45, 1.1], 0.45));
+            self.painter
+                .glow_ring(p, r, 1.2 * k, 1.0 * k, dens([0.7, 0.7, 0.6], 1.0));
+        }
+    }
+
+    /// Scratched through to the clear base: the stars, the jets' white-hot cores, a hair of a scratch
+    /// running down the strip.
+    fn scratches(&mut self, c: &Crater, seed: u32) {
+        let k = self.ppp;
+        let (w, hh) = (self.size[0] as f32, self.size[1] as f32);
+        for n in 0..36u32 {
+            let u = h(7, n);
+            let v = h(8, n) * crater::rim(u) * 0.95;
+            let j = [
+                (h(seed, n + 500) - 0.5) * 1.5 * k,
+                (h(seed, n + 501) - 0.5) * 1.5 * k,
+            ];
+            let r = (0.5 + 0.8 * h(9, n)) * k;
+            self.painter.disc(
+                [u * w + j[0], v * hh + j[1]],
+                r,
+                0.6 * k,
+                dens([0.5, 0.45, 0.35], 0.9),
+            );
+        }
+        if c.on[0] {
+            let cw = w / NX as f32;
+            for (n, v) in c.vents.iter().enumerate() {
+                let s = v.strength();
+                if s < 0.3 {
+                    continue;
+                }
+                let base = self.px(v.x, v.y);
+                let len = cw * (2.0 + 3.5 * s.min(3.0)) * (0.7 + 0.5 * h(seed, n as u32 + 40));
+                let lean = c.wind * 0.12 * len / cw;
+                let mut p = base;
+                for s2 in 0..4 {
+                    let q = [
+                        base[0]
+                            + lean * (s2 as f32 + 1.0) * 0.25
+                            + (h(seed, n as u32 * 9 + s2) - 0.5) * 3.0 * k,
+                        base[1] - len * (s2 as f32 + 1.0) * 0.25,
+                    ];
+                    self.painter
+                        .line(p, q, 0.8 * k, 0.8 * k, dens([0.35, 0.12, 0.02], 0.9));
+                    p = q;
+                }
+            }
+        }
+        // a hair-thin scratch down the strip, now and then
+        if h(seed, 77) > 0.8 {
+            let x = h(seed, 78) * w;
+            self.painter.line(
+                [x, 0.0],
+                [x + (h(seed, 79) - 0.5) * 6.0 * k, hh],
+                0.35 * k,
+                0.5 * k,
+                dens([0.6, 0.6, 0.5], 0.6),
+            );
+        }
+    }
+
+    /// Projects the strip: frame `f` (24 a second) of drawing `d`.
+    pub fn project(
+        &mut self,
+        ctx: &Ctx,
+        enc: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        f: i64,
+        d: i64,
+        motion: bool,
+    ) {
+        let m = if motion { 1.0 } else { 0.0 };
+        let params = BackdropParams {
+            time: 0.0,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                f.rem_euclid(1009) as f32 * m,
+                d.rem_euclid(997) as f32,
+                self.screen_ppp,
+                m,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ],
+        };
+        self.projector[self.front].render(&ctx.gpu, enc, target, self.screen, &params);
+    }
+}
