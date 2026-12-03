@@ -1,0 +1,23 @@
+[package]
+name = "denison"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Home of the Blizzard (a working title): the katabatic wind pouring off the ice sheet at Cape Denison, Commonwealth Bay, where Mawson's expedition wintered. Drawn as Harry Julius made his Cartoons of the Moment (Sydney, 1915-16): chalk on a blackboard, card cut-outs, cotton wool."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "denison-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

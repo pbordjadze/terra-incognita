@@ -1,0 +1,315 @@
+//! The drift: snow the wind lifts off the slope and carries, done as Julius did smoke (Lambiek: "cotton
+//! (simulating smoke)"), tufts of cotton wool laid on the board and moved on between exposures. A tuft is
+//! lifted where the wind is strong enough to raise snow, runs with the wind at its speed, teased out long
+//! when it is fast; when the wind drops below lifting it settles and is picked off the board. Against a
+//! finger's dam the tufts pile up; over the bay they are the spume torn off the chop.
+
+use crate::chalk::Board;
+use crate::scene::{self, Ground, FALL};
+use crate::wind::{Rng, Wind, CARRY, LIFTS};
+use toy_kit::paint::{pm, Painter};
+
+/// The most tufts on the board, and the most piled against a dam.
+const MAX: usize = 300;
+const MAX_POOLED: usize = 150;
+/// The wind that lifts snow off the slope and the spume off the chop (m/s).
+pub const LIFT: f64 = 7.0;
+const SPUME: f64 = 14.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum State {
+    Fly,
+    /// dropped out of the wind: fading as it settles
+    Settle,
+    /// piled against a finger's dam
+    Pooled,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Tuft {
+    pub p: [f64; 2],
+    pub v: [f64; 2],
+    pub r: f64,
+    pub seed: u64,
+    /// 1 on the board, falling to 0 as it is picked off
+    pub fade: f64,
+    /// how long it has been up (s)
+    pub age: f64,
+    pub state: State,
+    /// how teased out it is (1 a round tuft)
+    pub long: f64,
+}
+
+pub struct Drift {
+    pub t: Vec<Tuft>,
+    rng: Rng,
+    owed: f64,
+    owed_pile: f64,
+    clock: f64,
+}
+
+impl Default for Drift {
+    fn default() -> Drift {
+        Drift {
+            t: Vec::with_capacity(MAX),
+            rng: Rng::new(1913),
+            owed: 0.0,
+            owed_pile: 0.0,
+            clock: 0.0,
+        }
+    }
+}
+
+/// The wind where a point is (m/s): full on the slope, weaker lifted over the skyline, dying out over the
+/// bay away from the shore.
+pub fn wind_at(w: &Wind, p: [f64; 2]) -> f64 {
+    let u = w.at(scene::along(p));
+    match scene::ground(p) {
+        Ground::Ice => u,
+        Ground::Sky => u * (0.6 - 0.12 * (p[1] - scene::skyline(p[0]))).max(0.15),
+        Ground::Sea => u * (-(scene::shore(p[0]) - p[1]) / 7.0).exp(),
+    }
+}
+
+impl Drift {
+    pub fn pooled(&self) -> usize {
+        self.t.iter().filter(|t| t.state == State::Pooled).count()
+    }
+
+    /// Lifts new tufts where the wind can; `half` is the board's half size on this screen.
+    fn lift(&mut self, w: &Wind, half: [f64; 2], dt: f64) {
+        if !w.on[LIFTS] {
+            return;
+        }
+        let u = w.at(crate::wind::CAPE_S);
+        self.owed += dt * 120.0 * ((u - LIFT) / 14.0).clamp(0.0, 1.8);
+        let mut tries = 0;
+        while self.owed >= 1.0 && tries < 24 && self.t.len() < MAX {
+            tries += 1;
+            let p = [
+                (self.rng.unit() * 2.0 - 1.0) * (half[0] + 1.5) - 0.8,
+                (self.rng.unit() * 2.0 - 1.0) * (half[1] + 0.5),
+            ];
+            let here = wind_at(w, p);
+            let ok = match scene::ground(p) {
+                Ground::Ice => here > LIFT,
+                Ground::Sea => here > SPUME && self.rng.unit() < 0.5,
+                Ground::Sky => p[1] - scene::skyline(p[0]) < 1.6 && here > LIFT,
+            };
+            if !ok {
+                continue;
+            }
+            self.owed -= 1.0;
+            let sea = scene::ground(p) == Ground::Sea;
+            self.t.push(Tuft {
+                p,
+                v: [0.0, 0.0],
+                r: if sea { 0.07 } else { 0.1 } + 0.2 * self.rng.unit(),
+                seed: (self.rng.unit() * 1e9) as u64,
+                fade: 1.0,
+                age: 0.0,
+                state: State::Fly,
+                long: 1.0,
+            });
+        }
+        self.owed = self.owed.min(4.0);
+    }
+
+    /// Behind a finger's dam the cold air piles up: a bank of cotton growing back from it.
+    fn pile(&mut self, w: &Wind, half: [f64; 2], dt: f64) {
+        let Some(d) = w.dam else { return };
+        if !w.on[LIFTS] || !w.on[crate::wind::SINKS] {
+            return;
+        }
+        let depth = 0.25 + 1.6 * (d.held / 30.0).min(1.0);
+        self.owed_pile += dt * 70.0;
+        let reach = half[0].hypot(half[1]);
+        let mut tries = 0;
+        while self.owed_pile >= 1.0
+            && tries < 12
+            && self.t.len() < MAX
+            && self.pooled() < MAX_POOLED
+        {
+            tries += 1;
+            let s = d.s - depth * self.rng.unit().powf(0.7);
+            let a = self.rng.signed() * reach;
+            let p = [FALL[0] * s - FALL[1] * a, FALL[1] * s + FALL[0] * a];
+            if p[0].abs() > half[0] + 0.5
+                || p[1].abs() > half[1] + 0.5
+                || scene::ground(p) == Ground::Sea
+            {
+                continue;
+            }
+            self.owed_pile -= 1.0;
+            self.t.push(Tuft {
+                p,
+                v: [0.0, 0.0],
+                r: 0.18 + 0.22 * self.rng.unit(),
+                seed: (self.rng.unit() * 1e9) as u64,
+                fade: 1.0,
+                age: 0.0,
+                state: State::Pooled,
+                long: 1.0,
+            });
+        }
+        self.owed_pile = self.owed_pile.min(3.0);
+    }
+
+    pub fn run(&mut self, w: &Wind, half: [f64; 2], dt: f64) {
+        self.clock += dt;
+        self.lift(w, half, dt);
+        self.pile(w, half, dt);
+        let pooled = self.pooled();
+        let clock = self.clock;
+        let dam = w.dam;
+        for t in self.t.iter_mut() {
+            let u = wind_at(w, t.p);
+            t.age += dt;
+            step(
+                t,
+                u,
+                w.on[LIFTS],
+                dam.map(|d| (d.s, d.held)),
+                pooled,
+                clock,
+                dt,
+            );
+        }
+        let (hx, hy) = (half[0] + 2.0, half[1] + 2.0);
+        self.t.retain(|t| {
+            t.fade > 0.0 && t.p[0] < hx && t.p[1] > -hy && t.p[0] > -hx - 3.0 && t.p[1] < hy + 3.0
+        });
+    }
+
+    /// Draws every tuft: cotton, teased out along its way.
+    pub fn draw(&self, painter: &mut Painter, board: &Board) {
+        for t in &self.t {
+            tuft(painter, board, t);
+        }
+    }
+}
+
+/// One tuft's step in the wind `u` where it is.
+fn step(
+    t: &mut Tuft,
+    u: f64,
+    lifts: bool,
+    dam: Option<(f64, f64)>,
+    pooled: usize,
+    clock: f64,
+    dt: f64,
+) {
+    let s = scene::along(t.p);
+    if let Some((ds, held)) = dam {
+        if t.state == State::Fly && s > ds - 0.3 && s < ds + 0.1 {
+            if pooled < MAX_POOLED {
+                t.state = State::Pooled;
+                // piled back from the dam, the deeper the more it holds
+                let depth = (0.15 + 0.9 * hash(t.seed) * (held / 25.0).min(1.0)).max(0.1);
+                let back = s - (ds - depth);
+                t.p = [t.p[0] - FALL[0] * back, t.p[1] - FALL[1] * back];
+            } else {
+                t.state = State::Settle;
+            }
+        }
+    } else if t.state == State::Pooled {
+        t.state = State::Fly;
+    }
+    match t.state {
+        State::Pooled => {
+            t.v = [0.0, 0.0];
+            t.long += (1.0 - t.long) * (dt * 4.0).min(1.0);
+            return;
+        }
+        State::Fly if u < LIFT * 0.8 || !lifts => t.state = State::Settle,
+        State::Settle if u > LIFT * 1.3 && lifts && t.fade > 0.3 => t.state = State::Fly,
+        _ => {}
+    }
+    let h = hash(t.seed);
+    let (tx, ty) = if t.state == State::Fly {
+        let sp = u * CARRY * (0.8 + 0.35 * h);
+        let sway = (clock * (1.5 + h) + h * 40.0).sin() * 0.14 * sp;
+        let rise = if scene::ground(t.p) == Ground::Sky {
+            0.12 * sp
+        } else {
+            0.0
+        };
+        (
+            FALL[0] * sp - FALL[1] * sway,
+            FALL[1] * sp + FALL[0] * sway + rise,
+        )
+    } else {
+        (0.0, -0.05)
+    };
+    let k = (dt / 0.12).min(1.0);
+    t.v = [t.v[0] + (tx - t.v[0]) * k, t.v[1] + (ty - t.v[1]) * k];
+    t.p = [t.p[0] + t.v[0] * dt, t.p[1] + t.v[1] * dt];
+    let target = 1.0 + (u * 0.07).min(2.2);
+    t.long += (target - t.long) * (dt * 3.0).min(1.0);
+    if t.state == State::Settle {
+        t.fade -= dt / 1.3;
+    }
+}
+
+fn hash(seed: u64) -> f64 {
+    let mut r = Rng::new(seed ^ 0xC0770);
+    r.unit()
+}
+
+/// A tuft of cotton on the board: soft clumps strung out along its way, teased into a streak when the wind
+/// is fast, and a few fibres pulled out behind it.
+fn tuft(painter: &mut Painter, board: &Board, t: &Tuft) {
+    let c = board.px(t.p);
+    let grow = (t.age / 0.25).min(1.0);
+    let r = t.r * board.s * (0.45 + 0.55 * grow) * (0.7 + 0.3 * t.fade);
+    let a = t.fade.clamp(0.0, 1.0) as f32;
+    let sp = (t.v[0] * t.v[0] + t.v[1] * t.v[1]).sqrt();
+    let (dx, dy) = if sp > 0.05 {
+        (t.v[0] / sp, -t.v[1] / sp)
+    } else {
+        (FALL[0], -FALL[1])
+    };
+    let (nx, ny) = (-dy, dx);
+    let mut rng = Rng::new(t.seed);
+    let e = t.long;
+    let ppp = board.ppp as f32;
+    // the clumps: a loose, soft mass, drawn out along the way it goes, thinning toward the tail
+    let n = 7;
+    for k in 0..n {
+        let f = k as f64 / (n - 1) as f64;
+        let al = (0.45 - f) * 1.1 * e + rng.signed() * 0.3;
+        let ac = rng.signed() * 0.32 * (1.0 - 0.5 * f);
+        let p = [
+            (c[0] + (dx * al + nx * ac) * r) as f32,
+            (c[1] + (dy * al + ny * ac) * r) as f32,
+        ];
+        let rr = (r * (0.55 - 0.25 * f) * (0.7 + 0.6 * rng.unit())) as f32;
+        let alpha = (0.62 - 0.3 * f) as f32 * (0.75 + 0.4 * rng.unit() as f32) * a;
+        painter.disc(p, rr * 0.75, rr * 0.8, pm([1.0, 1.0, 1.0, alpha]));
+    }
+    // the fibres: pulled out behind, each in two little bends
+    for _ in 0..4 {
+        let start = rng.signed() * 0.35 * r;
+        let len = r * e * (0.6 + 0.7 * rng.unit());
+        let bend = rng.signed() * 0.25;
+        let mut p = [
+            c[0] + nx * start - dx * r * 0.3 * e,
+            c[1] + ny * start - dy * r * 0.3 * e,
+        ];
+        for j in 0..2 {
+            let side = if j == 0 { bend } else { -bend * 0.7 };
+            let q = [
+                p[0] - (dx - nx * side) * len * 0.5,
+                p[1] - (dy - ny * side) * len * 0.5,
+            ];
+            painter.line(
+                [p[0] as f32, p[1] as f32],
+                [q[0] as f32, q[1] as f32],
+                0.25 * ppp,
+                0.7,
+                pm([1.0, 1.0, 1.0, 0.38 * a]),
+            );
+            p = q;
+        }
+    }
+}

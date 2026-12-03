@@ -1,0 +1,302 @@
+//! Two of the expedition's men out in the wind between the hut and the slope, cut from card and pinned at
+//! the joints. Each leans into the wind as far as it holds him up (`wind::lean_for`), walks up into it while
+//! it lets him and back down with it, is pushed back when it is too strong, and when it stops dead goes over
+//! on his face: there is nothing left to lean on.
+
+use crate::cards::{Cards, Piece};
+use crate::wind::lean_for;
+use std::f64::consts::FRAC_PI_2;
+
+/// The path the men walk: from by the hut (0) up toward the slope (1), world units.
+pub const PATH: [[f64; 2]; 2] = [[-1.7, -1.25], [-4.5, 0.6]];
+/// A man's height (world units).
+const TALL: f64 = 1.6;
+/// The most a man can change his lean in a second (rad/s): a step, a shift of weight.
+const CATCH: f64 = 0.6;
+/// Leaning further than the wind holds by this much, he goes over; caught this far short, he is blown back.
+const OVER: f64 = 0.22;
+const BLOWN: f64 = 0.4;
+/// Lying flat on the snow (rad from upright).
+const FLAT: f64 = 1.42;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mode {
+    Walk,
+    /// going over, from this lean
+    Fall(f64),
+    Down,
+    /// getting up, from flat
+    Rise,
+    /// blown back a step or two
+    Blown,
+}
+
+/// What a man did, for the sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Event {
+    /// hit the snow (how far along the path, for the pan)
+    Fell(f64),
+    Blown,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Man {
+    /// along the path (0..1) and which way he faces (+1 up into the wind)
+    pub w: f64,
+    pub dir: f64,
+    /// his lean into the wind (rad, toward the top left)
+    pub lean: f64,
+    pub mode: Mode,
+    clock: f64,
+    /// his stride's phase
+    step: f64,
+    /// how near (1) or far he stands (smaller, a little up the board)
+    pub size: f64,
+    pub lift: f64,
+}
+
+impl Man {
+    pub fn new(w: f64, size: f64, lift: f64, step: f64) -> Man {
+        Man {
+            w,
+            dir: 1.0,
+            lean: lean_for(22.0),
+            mode: Mode::Walk,
+            clock: 0.0,
+            step,
+            size,
+            lift,
+        }
+    }
+
+    /// Where his feet are.
+    pub fn feet(&self) -> [f64; 2] {
+        let [a, b] = PATH;
+        [
+            a[0] + (b[0] - a[0]) * self.w,
+            a[1] + (b[1] - a[1]) * self.w + self.lift,
+        ]
+    }
+
+    pub fn run(&mut self, u: f64, dt: f64, out: &mut Vec<Event>) {
+        let eq = lean_for(u).min(0.95);
+        self.clock += dt;
+        match self.mode {
+            Mode::Walk => self.walk(u, eq, dt, out),
+            Mode::Fall(from) => {
+                // he goes over like a felled post, faster as he goes
+                let k = (self.clock / 0.42).min(1.0);
+                self.lean = from + (FLAT - from) * k * k;
+                if k >= 1.0 {
+                    out.push(Event::Fell(self.w));
+                    self.set(Mode::Down);
+                }
+            }
+            Mode::Down => {
+                self.lean = FLAT;
+                if self.clock > 1.4 {
+                    self.set(Mode::Rise);
+                }
+            }
+            Mode::Rise => {
+                let k = (self.clock / 0.9).min(1.0);
+                self.lean = FLAT + (eq - FLAT) * (k * (2.0 - k));
+                if k >= 1.0 {
+                    self.set(Mode::Walk);
+                }
+            }
+            Mode::Blown => {
+                self.w = (self.w - 0.5 * dt).max(0.0);
+                self.lean += (eq - self.lean) * (dt * 6.0).min(1.0);
+                self.step += dt * 9.0;
+                if self.clock > 0.6 {
+                    self.set(Mode::Walk);
+                }
+            }
+        }
+    }
+
+    fn set(&mut self, m: Mode) {
+        self.mode = m;
+        self.clock = 0.0;
+    }
+
+    fn walk(&mut self, u: f64, eq: f64, dt: f64, out: &mut Vec<Event>) {
+        if self.lean - eq > OVER {
+            self.set(Mode::Fall(self.lean));
+            return;
+        }
+        if eq - self.lean > BLOWN {
+            out.push(Event::Blown);
+            self.set(Mode::Blown);
+            return;
+        }
+        let d = (eq - self.lean).clamp(-CATCH * dt, CATCH * dt);
+        self.lean += d;
+        // up into the wind slowly, the harder it blows the slower; down with it at a walk
+        let v = if self.dir > 0.0 {
+            0.075 * (1.0 - u / 40.0).max(0.0)
+        } else {
+            0.085
+        };
+        let pushed = ((u - 40.0) * 0.004).max(0.0);
+        let dw = self.dir * v * dt - pushed * dt;
+        self.w = (self.w + dw).clamp(0.0, 1.0);
+        self.step += (v * dt * 40.0).max(pushed * dt * 30.0);
+        if self.w >= 1.0 && self.dir > 0.0 {
+            self.dir = -1.0;
+        } else if self.w <= 0.0 && self.dir < 0.0 {
+            self.dir = 1.0;
+        }
+    }
+
+    /// His card pieces and pins, in the world.
+    pub fn draw(&self, cards: &mut Cards) {
+        let h = TALL * self.size;
+        let walking = matches!(self.mode, Mode::Walk | Mode::Blown);
+        let ph = self.step;
+        let swing = if walking { 0.4 } else { 0.08 };
+        let flail = if self.mode == Mode::Blown { 1.0 } else { 0.0 };
+        // built facing right with the feet at the origin, then turned to face his way and leaned
+        let face = if self.dir > 0.0 { -1.0 } else { 1.0 };
+        let feet = self.feet();
+        let (c, s) = (self.lean.cos(), self.lean.sin());
+        let at = |p: [f64; 2]| {
+            let (x, y) = (p[0] * face * h, p[1] * h);
+            [feet[0] + x * c - y * s, feet[1] + x * s + y * c]
+        };
+        let hip = [0.0, 0.48];
+        let leg = |a: f64, bend: f64| {
+            let knee = [hip[0] + 0.25 * a.sin(), hip[1] - 0.25 * a.cos()];
+            let foot = [
+                knee[0] + 0.25 * (a - bend).sin(),
+                knee[1] - 0.25 * (a - bend).cos(),
+            ];
+            (knee, foot)
+        };
+        let a1 = swing * ph.sin();
+        let (k1, f1) = leg(a1, 0.35 * (ph + 1.3).sin().max(0.0) * swing / 0.4);
+        let (k2, f2) = leg(
+            -a1,
+            0.35 * (ph + 1.3 + std::f64::consts::PI).sin().max(0.0) * swing / 0.4,
+        );
+        let sh = [0.03, 0.81];
+        // the far arm holds the ice axe planted ahead; the near one is up at his face against the drift
+        let fe = [0.17 + 0.1 * flail * ph.cos(), 0.62 + 0.2 * flail];
+        let fh = [0.32, 0.5 + 0.3 * flail];
+        let axe = [0.44, 0.02 + 0.35 * flail];
+        let ne = [0.18, 0.66 - 0.15 * flail];
+        let nh = [0.2 + 0.2 * flail, 0.86 + 0.15 * flail];
+        let r = |x: f64| x * h;
+        let pieces = [
+            Piece::new(at(hip), at(k2), r(0.06)).dark(0.62),
+            Piece::new(at(k2), at(f2), r(0.05)).dark(0.62),
+            Piece::new(at([f2[0] + 0.06, f2[1]]), at(f2), r(0.04)).dark(0.7),
+            Piece::new(at(fh), at(axe), r(0.014)).dark(0.55),
+            Piece::new(
+                at([fh[0] - 0.03, fh[1] + 0.03]),
+                at([fh[0] + 0.1, fh[1] + 0.05]),
+                r(0.016),
+            )
+            .dark(0.55),
+            Piece::new(at(sh), at(fe), r(0.048)).dark(0.62),
+            Piece::new(at(fe), at(fh), r(0.042)).dark(0.62),
+            Piece::new(at(fh), at(fh), r(0.05)).dark(0.35),
+            Piece::new(at(hip), at(sh), r(0.13)),
+            Piece::new(at([0.0, 0.5]), at([0.04, 0.5]), r(0.135)),
+            Piece::new(at([0.03, 0.94]), at([0.03, 0.94]), r(0.105)),
+            Piece::new(at([0.08, 0.935]), at([0.08, 0.935]), r(0.065)).dark(0.75),
+            Piece::new(at([0.09, 0.935]), at([0.09, 0.935]), r(0.045)).dark(0.2),
+            Piece::new(at(hip), at(k1), r(0.062)),
+            Piece::new(at(k1), at(f1), r(0.052)),
+            Piece::new(at([f1[0] + 0.07, f1[1]]), at(f1), r(0.045)).dark(0.75),
+            Piece::new(at([-0.1, 0.52]), at([0.12, 0.53]), r(0.022)).dark(0.4),
+            Piece::new(at(sh), at(ne), r(0.05)).dark(0.95),
+            Piece::new(at(ne), at(nh), r(0.045)).dark(0.95),
+            Piece::new(at(nh), at(nh), r(0.052)).dark(0.35),
+        ];
+        let pins = [at(hip), at(k1), at(sh), at(ne), at([0.03, 0.87])];
+        cards.figure(&pieces, &pins, 1.0);
+    }
+}
+
+/// The two men, and what they did this step.
+pub struct Men {
+    pub m: [Man; 2],
+    pub events: Vec<Event>,
+}
+
+impl Default for Men {
+    fn default() -> Men {
+        Men {
+            m: [
+                Man::new(0.62, 0.86, 0.45, 1.7),
+                Man::new(0.3, 1.0, 0.0, 0.0),
+            ],
+            events: Vec::new(),
+        }
+    }
+}
+
+impl Men {
+    /// Each man's wind is the wind where he stands.
+    pub fn run(&mut self, wind_at: impl Fn([f64; 2]) -> f64, dt: f64) {
+        for m in self.m.iter_mut() {
+            let u = wind_at(m.feet());
+            m.run(u, dt, &mut self.events);
+        }
+    }
+
+    /// Whether either is lying in the snow or getting up.
+    pub fn down(&self) -> bool {
+        self.m
+            .iter()
+            .any(|m| !matches!(m.mode, Mode::Walk | Mode::Blown))
+    }
+}
+
+/// How far a man flat on his face lies from upright (for the tests and the picture).
+pub fn flat() -> f64 {
+    FLAT.min(FRAC_PI_2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// When the wind stops dead a man leaning hard into it goes over.
+    #[test]
+    fn calm_fells_him() {
+        let mut m = Man::new(0.5, 1.0, 0.0, 0.0);
+        let mut ev = Vec::new();
+        for _ in 0..200 {
+            m.run(32.0, 0.01, &mut ev);
+        }
+        for _ in 0..80 {
+            m.run(0.0, 0.01, &mut ev);
+        }
+        assert!(
+            ev.iter().any(|e| matches!(e, Event::Fell(_))),
+            "{:?}",
+            m.mode
+        );
+        // and gets up again
+        for _ in 0..400 {
+            m.run(0.0, 0.01, &mut ev);
+        }
+        assert_eq!(m.mode, Mode::Walk);
+        assert!(m.lean.abs() < 0.05);
+    }
+
+    /// A steady wind he leans into and walks in, never falls.
+    #[test]
+    fn steady_he_walks() {
+        let mut m = Man::new(0.5, 1.0, 0.0, 0.0);
+        let mut ev = Vec::new();
+        for _ in 0..3000 {
+            m.run(24.0, 0.01, &mut ev);
+        }
+        assert!(ev.is_empty(), "{ev:?}");
+        assert!((m.lean - lean_for(24.0)).abs() < 0.02);
+    }
+}
