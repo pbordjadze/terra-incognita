@@ -44,8 +44,12 @@ pub struct Ijen {
     fingers: Vec<Finger>,
     t: f64,
     drawn: Option<i64>,
-    /// how far the drawing due is painted: 0 not begun, 1 its ground laid, 2 done
-    painted: u8,
+    /// the crater as it stood at the last frame before each drawing, kept by the drawing's parity:
+    /// each drawing is painted from it, so what is shown never depends on how often the host draws
+    snap: [Crater; 2],
+    snap_d: [Option<i64>; 2],
+    /// the drawing whose ground is laid on the wet strip
+    grounded: Option<i64>,
     /// the drawing on the front strip
     shown: Option<i64>,
     motion: bool,
@@ -56,6 +60,17 @@ pub struct Ijen {
 /// three, as Brakhage's later films held theirs.
 fn drawing(f: i64) -> i64 {
     (f * 5).div_euclid(12)
+}
+
+impl Ijen {
+    /// The drawing due at time `t`; with Reduce Motion, a few a second.
+    fn drawing_at(&self, t: f64) -> i64 {
+        if self.motion {
+            drawing((t * 24.0).floor() as i64)
+        } else {
+            (t * STILL_HZ).floor() as i64
+        }
+    }
 }
 
 impl Ijen {
@@ -111,20 +126,22 @@ impl Ijen {
 impl Toy for Ijen {
     // the opening's twenty seconds of fire, run a slice at a time so the toy opens with it already running
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        let spun = self.crater.spin_some(OPENING_STEPS, 5);
+        let spun = self.crater.spin_some(OPENING_STEPS, 3);
         self.strip.ready() & spun
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let crater = Crater::new();
         Ok(Ijen {
+            snap: [crater.clone(), crater.clone()],
             crater,
             strip: Strip::new(ctx),
             sound: Sound::default(),
             fingers: Vec::new(),
             t: 0.0,
             drawn: None,
-            painted: 0,
+            snap_d: [None; 2],
+            grounded: None,
             shown: None,
             motion: !ctx.reduce_motion,
             size: [
@@ -142,6 +159,7 @@ impl Toy for Ijen {
         self.strip.resize(ctx);
         self.fingers.clear();
         self.drawn = None;
+        self.grounded = None;
         self.shown = None;
     }
 
@@ -196,37 +214,41 @@ impl Toy for Ijen {
         self.t = if t.is_finite() { t } else { self.t };
         self.crater.advance(dt);
         self.listen();
-        let d = if self.motion {
-            drawing((self.t * 24.0).floor() as i64)
-        } else {
-            (self.t * STILL_HZ).floor() as i64
-        };
-        if self.drawn != Some(d) {
-            self.drawn = Some(d);
-            self.painted = 0;
+        let d = self.drawing_at(self.t);
+        self.drawn = Some(d);
+        // the last frame before a new drawing: keep the crater as it is for painting it
+        let next = self.drawing_at(self.t + dt.max(0.0) as f64);
+        if next != d {
+            let k = next.rem_euclid(2) as usize;
+            self.snap[k].clone_from(&self.crater);
+            self.snap_d[k] = Some(next);
         }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let d = self.drawn.unwrap_or(0);
-        if self.painted == 0 {
-            let w = self.crater.wind;
-            self.strip.ground(ctx, &mut enc, &self.crater, d, w);
-            self.painted = 1;
-            // split over two frames only when the one on screen is the drawing just before; after a gap
-            // (the first drawing, a resize, a host drawing seldom) it is painted whole at once
-            if self.shown == Some(d - 1) {
-                let f = (self.t * 24.0).floor() as i64;
-                self.strip.project(ctx, &mut enc, target, f, d, self.motion);
-                ctx.gpu.queue.submit([enc.finish()]);
-                return;
+        let k = d.rem_euclid(2) as usize;
+        let c = if self.snap_d[k] == Some(d) {
+            &self.snap[k]
+        } else {
+            &self.crater
+        };
+        if self.shown != Some(d) {
+            // painted whole, or finished when its ground was laid the frame before
+            if self.grounded != Some(d) {
+                self.strip.ground(ctx, &mut enc, c, d, c.wind);
             }
-        }
-        if self.painted == 1 {
-            self.strip.finish(ctx, &mut enc, &self.crater, d);
-            self.painted = 2;
+            self.strip.finish(ctx, &mut enc, c, d);
             self.shown = Some(d);
+            self.grounded = None;
+        } else if let Some(n) =
+            self.snap_d[1 - k].filter(|&n| n == d + 1 && self.grounded != Some(n))
+        {
+            // the next drawing's crater is kept: lay its ground now, half the work a frame early
+            let next = &self.snap[1 - k];
+            self.strip.ground(ctx, &mut enc, next, n, next.wind);
+            self.grounded = Some(n);
         }
         let f = (self.t * 24.0).floor() as i64;
         self.strip.project(ctx, &mut enc, target, f, d, self.motion);

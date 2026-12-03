@@ -29,3 +29,14 @@ fire's likeness. | Couldn't judge: the sound by ear (-15.0 LUFS), feel under a f
 rate. | Ship: not yet.
 Maker's answer: taken: burning flows dyed mostly blue, twice the tongues on them, a brighter turquoise
 near the shore darkening away, stronger likenesses in the lake.
+
+## Round 3 · 2026-12-03 11:20 ET · build after 61d450b4 · maker's look (no fresh critic available)
+First: a crater wall of blue tongues, burning flows blue at the head and red where they slow, yellow set
+sulfur pooling under them, the lake a band at the foot. | Weakest: the lake read green rather than
+turquoise; the flows stop short of it, so the quench is seldom heard unless the setting switch is off; a
+broken crust shows mostly by its chips and a knock. | Change: polish only: give the lake more turquoise;
+leave the flows' reach as it is (sulfur sets on the slope at Ijen too). | Couldn't judge: the sound by ear
+(-15 LUFS), feel under a finger, a phone's frame rate. | Ship: yes, with a fresh critic before merge.
+Maker's answer: taken: the lake's dye moved toward turquoise. Also, not visible: each drawing is now
+painted from the crater as it stood the frame before it, so what is shown no longer depends on how often
+the host draws (the touch check now sees every tap). Done: three rounds; this one was polish.

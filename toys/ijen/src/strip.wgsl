@@ -51,7 +51,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   } else if (v > s0 + wob) {
     // the acid lake: turquoise dye under the night's ink, streaked level by its ripples
     let rip = noise2(vec2<f32>(px.x / (60.0 * k), px.y / (3.0 * k) + d * 0.3));
-    dens = vec3<f32>(3.1, 1.3, 1.35) - vec3<f32>(0.4, 0.4, 0.35) * smoothstep(0.55, 0.9, rip);
+    dens = vec3<f32>(3.3, 1.25, 1.05) - vec3<f32>(0.4, 0.4, 0.35) * smoothstep(0.55, 0.9, rip);
     dens = dens - vec3<f32>(0.3, 0.35, 0.3) * (1.0 - smoothstep(0.0, 0.05, v - s0)) + vec3<f32>(0.4) * smoothstep(0.05, 0.2, v - s0);
     cs = 22.0 * k;
   } else {

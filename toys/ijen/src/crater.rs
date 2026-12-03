@@ -138,6 +138,7 @@ pub struct Heard {
     pub set: f32,
 }
 
+#[derive(Clone)]
 pub struct Crater {
     pub ground: Vec<f32>,
     pub liquid: Vec<f32>,
@@ -305,7 +306,7 @@ impl Crater {
     }
 
     pub fn advance(&mut self, dt: f32) {
-        self.acc = (self.acc + dt.clamp(0.0, 0.25)).min(4.0 * STEP);
+        self.acc = (self.acc + dt.clamp(0.0, 0.25)).min(2.0 * STEP);
         while self.acc >= STEP {
             self.acc -= STEP;
             self.step(STEP);
