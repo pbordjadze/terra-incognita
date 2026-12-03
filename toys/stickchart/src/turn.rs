@@ -8,7 +8,7 @@ use crate::tank::{Tank, DT};
 /// Seconds of the new swell run in before it is shown, the most steps of it run a frame (each only
 /// while the frame has time left: a slow phone takes longer to turn rather than drop frames), and the
 /// fade (s).
-const AHEAD: f32 = 10.0;
+const AHEAD: f32 = 8.0;
 const PER_FRAME: u32 = 20;
 pub const FADE: f64 = 1.2;
 

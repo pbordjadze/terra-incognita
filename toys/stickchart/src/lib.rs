@@ -33,7 +33,7 @@ const AHEAD: f32 = 26.0;
 /// Steps of warming in one slice.
 const SLICE: u32 = 18;
 /// The share of a frame's update (s) a turn's new swell may be run in for, the tank's own steps counted.
-const TURN_SPEND: f64 = 0.0025;
+const TURN_SPEND: f64 = 0.0015;
 /// How far under the water the paper lies, in the lamp's bend (cells).
 const FALL: f32 = 3.2;
 

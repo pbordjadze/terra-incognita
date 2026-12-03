@@ -32,3 +32,15 @@ Maker's answer: taken in part. The reef rim swallows more of the reflection (0.0
 edge, from 0.025): the crests upstream come out straighter and the lee's lattice stands as a wedge
 behind each island. The bright bar is left as the lamp's own (the water does stand steep there). ·
 Conductor: continue
+
+## Round 3 · 2026-12-03 ET · build da19f5a4 · critic: the maker (no fresh agent available)
+First: the ripple tank from above, the crests straighter upstream now, the two rays parting round the
+upper shell and crossing in a wedge of lattice behind it; after a drag the swell comes from the
+west-north-west and the lattices swing round behind each shell to the east | Weakest: a thin bright
+arc and a dark notch at each shell's upstream edge, where the water stands steepest against the
+reef | Change: polish only (soften that edge) | Couldn't judge: the feel of a finger, the phone's speaker,
+the frame times on a phone (the chaos gate passed on a shared machine: 1-in-100 frame 5.6 ms, the
+median seed) | Ship: yes, for the coordinator's look
+Maker's answer: left. The arc is the lamp's honest picture of water standing up against the reef, and
+the round turned up only polish. · Conductor: done, three rounds (the cap). A fresh critic is still owed;
+the feel of a finger and the sound on a phone's speaker are unjudged.
