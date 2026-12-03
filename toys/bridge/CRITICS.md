@@ -28,3 +28,27 @@ fresh critics (`/home/user/painting-company/process/critic.md`) and logs them he
   deck's S grows; the mix rebalanced (the bridge's fork lower, the footfalls stronger), near -15 LUFS.
 - **Open:** a fresh critic's verdict and a no-context reader of the shots and text (the thread's to run); the
   far crowd still dark at the deck's end; the sound unheard by ear.
+
+## Fresh critic, round 1 (Dec 3)
+
+- **First:** handsome and Victorian; the card drifts and the deck snakes from the first second, but by about 3 s
+  the loop thickens into a fat purple ring and then barely changes.
+- **Weakest:** the drawing is a circle; nothing on the card shows the moment the crowd catches the bridge (the
+  dampers' inward spiral is the best image); the walker–sway link shows on the sheet, not on the card.
+- **Change asked:** out of step, a wandering, turning figure (the pen following the crowd's actual summed push);
+  lock-in collapsing it into a growing loop, the dampers spiralling it in; open before lock-in; no solid fat
+  ring (a thinner line, fading ink, or a card change when saturated). Small: the two towers by St Paul's are
+  generic; a faint grey ghost of the pen at frame 1. Couldn't judge: sound, gesture feel. Ship: no.
+- **What changed:** the crowd now opens out of step at a few millimetres' sway, twelve seconds in, so the card
+  opens on the pen wandering with the crowd's summed push, its loops turning as their phases drift, then
+  growing outward as they fall into step; each pendulum works through a soft lever, so a small push wanders
+  visibly while a full sway stays on the card; the pen's line kept fine, and a fresh card is clipped on once
+  the figure has kept one size for eight seconds (or at 150 radii of ink rather than 260), so a steady ring is
+  never retraced into a band; the glass pen drawn as a clear tube with ink in its bore (the grey disc and the
+  rod's shadow under the nib were the ghost); the west towers drawn as Wren's (square plinth with its oculus,
+  the clock in the south-west tower, paired corner columns with the entablature broken forward, an ogee cap and
+  the pineapple), the north-west one behind the south-west; fitting the dampers while the deck sways slides a fresh card in at
+  once, so their inward spiral is drawn clean rather than over the rings (and figures from before a card change
+  are no longer laid on the new card); the switches' plan fits them after the crowd has caught the bridge.
+- **Open:** whether the out-of-step wander reads as "the crowd" without the sheet; the sound still unheard by
+  ear.

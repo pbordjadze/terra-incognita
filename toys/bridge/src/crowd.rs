@@ -150,13 +150,13 @@ impl Crowd {
             rng: Rng::new(seed),
             acc: 0.0,
         };
-        c.populate(380, 0.02);
+        c.populate(620, 0.004, 0.0);
         c
     }
 
-    /// Fills the bridge afresh with `n` walkers along its length and the deck swaying by `amp` (m), many
-    /// of those on the span already near the phase that pumps it (the opening: it is already going).
-    pub fn populate(&mut self, n: usize, amp: f64) {
+    /// Fills the bridge afresh with `n` walkers along its length and the deck swaying by `amp` (m), the
+    /// share `locked` of those on the span already near the phase that pumps it.
+    pub fn populate(&mut self, n: usize, amp: f64, locked: f64) {
         self.walkers.clear();
         self.x = 0.0;
         self.v = amp * OMEGA0;
@@ -165,7 +165,7 @@ impl Crowd {
             let dir = if self.rng.f() < 0.5 { 1.0 } else { -1.0 };
             let mut w = self.walker(s, dir);
             // the deck's phase is 0 now (X = 0, moving +): a walker pumping it has sin Θ ∝ φ·velocity
-            if phi(s).abs() > 0.3 && self.rng.f() < 0.85 {
+            if phi(s).abs() > 0.3 && self.rng.f() < locked {
                 let base = if phi(s) > 0.0 { FRAC_PI_2 } else { -FRAC_PI_2 };
                 w.theta = base + self.rng.normal() * 0.6;
             }
@@ -375,8 +375,9 @@ mod tests {
         let few = sway_after(80, 120.0, false);
         let many = sway_after(300, 120.0, false);
         let damped = sway_after(300, 120.0, true);
-        assert!(few < 0.003, "80 walkers: {few}");
+        // out of step, 80 walkers still jostle the deck a few millimetres; it is the growth that stops
+        assert!(few < 0.006, "80 walkers: {few}");
         assert!(many > 0.03, "300 walkers: {many}");
-        assert!(damped < 0.003, "300 walkers with the dampers: {damped}");
+        assert!(damped < 0.006, "300 walkers with the dampers: {damped}");
     }
 }

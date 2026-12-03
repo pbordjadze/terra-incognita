@@ -59,11 +59,13 @@ Cornell's news release on the paper (https://news.cornell.edu/node/281741): the 
 and 160). The span's walkers come and go at their own walking speed (1.15–1.5 m/s, invented) from the south span
 and the north bank. **Added:** the mode's shape, √2·sin(2πs/144 m), since Newland says the 1 Hz sway was the
 centre span's second lateral mode (each walker feels and drives the deck by its shape where he stands; the √2
-keeps the paper's Nc); walkers who stop and hold the rail when the deck under them sways past 85 mm and walk on
+keeps the paper's Nc); walkers who stop and hold the rail when the deck under them sways past 75 mm and walk on
 when it is under 35 mm or after a while (Newland's "stop walking ... hold onto the handrails"; the thresholds
 are invented); the dampers as 27 times the bare deck's damping, enough to put Nc out of reach (invented: the
-sources give the dampers' number and kinds, not their damping). It opens nine seconds into a crowd of about 220 on the span, most of them already near the pumping phase,
-the sway at about 25 mm and growing (invented, so the first seconds show the build). `examples/measure.rs` prints the crowd and the
+sources give the dampers' number and kinds, not their damping). It opens twelve seconds into a crowd that came on together out of step (620 set walking, about 350 of
+them on the span by then, the sway a few millimetres), so the first seconds show the pen wandering before the
+catch, and the next half minute the walkers falling into step and the sway growing (invented, so the toy shows
+the moment the crowd catches the bridge). `examples/measure.rs` prints the crowd and the
 sway over minutes for tuning. Not modelled: the south span's 0.8 Hz mode, the walkers' vertical footfalls, the
 band and the wind.
 
@@ -103,10 +105,14 @@ which drew in sand or lampblack, not ink (the toy's brief named Blackburn; `Toy:
 Spiller). As built (`table.rs`, `compose.wgsl`): the bridge's sway is the table's pendulum, so the card on its
 brass table moves sideways with the deck; the crowd's push is the pen's pendulum, moving the glass pen at
 right angles; the pen lays ink on the card wherever it is, more where it goes slowly, and the ink is kept
-(nothing fades it); when a figure has spiralled in and stopped, or the card is full, the pen is lifted, the
+(nothing fades it); when a figure has spiralled in and stopped, has kept one size for eight seconds (so a steady ring
+isn't retraced into a band), or the card is full, the pen is lifted, the
 card slid out from under the springs and a new one clipped on in the next of four inks. The figure is in the
-pendulums' own units: the card's full swing is 65 mm of sway at the mode's peak, the pen's the push that holds
-that sway against the bare deck's damping, so a crowd and deck in balance draw a circle. **Invented:** the
+pendulums' own units: the figure's radius is 40 mm of sway at the mode's peak on the card's axis, and on the
+pen's the push that holds that sway against the bare deck's damping, so a crowd and deck in balance draw a
+circle. **Invented:** each pendulum works through a lever that gives way toward the end of its travel (linear
+for small swings, never past twice the figure's radius), so a small out-of-step push wanders visibly and a
+full sway still stays on the card. **Invented:** the
 instrument seen from above on a mahogany table under a lamp; the bridge drawn in iron-gall ink on a sheet
 pinned above it (the harmonograph draws only its figure; the sketch is how the reader sees what its pendulums
 stand for); the bridge's sway drawn 34 times larger than it was (75 mm doesn't show at this distance); the
@@ -115,7 +121,12 @@ inks' colours.
 **The bridge as drawn** (`scene.rs`): seen from above the south span, looking north along the centre span to
 St Paul's, in perspective by hand: deck edges, handrails, the cables beside the deck sagging between the piers,
 the arms that carry the deck every 8 m, the north pier's Y, ripples on the river, the north bank's blocks and
-St Paul's dome, drum, lantern and west towers. The arms' spacing, the buildings and the cathedral's proportions
+St Paul's dome, drum, lantern and west towers. The towers follow Wikipedia's *St Paul's Cathedral*
+(https://en.wikipedia.org/wiki/St_Paul%27s_Cathedral): they "rise above the cornice from a square block
+plinth, which is plain apart from large oculi, that on the south being filled by the clock, while that on the
+north is void"; "The paired pilasters at each corner project boldly"; "The entablature above the columns
+breaks forward over them"; "The cap, an ogee-shaped dome, supports a gilded finial in the form of a
+pineapple"; "A clock was installed in the southwest tower". The arms' spacing, the buildings and the cathedral's proportions
 are drawn by eye, not measured.
 
 ## The sound
@@ -144,5 +155,5 @@ and filter.
   the figure flattens to a line across the card and the sway dies over a minute; the forks scatter.
 - *Steps push sideways* off: no walker pushes the deck; the pen stops at the card's middle line and the sway
   dies.
-- *No dampers yet* off: the dampers are fitted; the sway dies within a few swings and the ring spirals in to a
-  scribble, and the card is changed.
+- *No dampers yet* off: the dampers are fitted; if the deck is swaying a fresh card is slid in at once, and on
+  it the sway dies within a few swings as one clean inward spiral.

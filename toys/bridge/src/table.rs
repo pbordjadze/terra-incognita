@@ -11,11 +11,18 @@
 use crate::crowd::{B, OMEGA0};
 use toy_kit::paint::Painter;
 
-/// The deck's sway (m at the mode's peak) that reaches the figure's edge, and the crowd's push that
-/// does: the push that holds that sway steady against the bare deck's damping, so a crowd and deck in
-/// balance draw a circle.
-pub const X_FULL: f64 = 0.065;
+/// The deck's sway (m at the mode's peak) that carries the card half way to the figure's edge, and the
+/// crowd's push that carries the pen so far: the push that holds that sway steady against the bare deck's
+/// damping, so a crowd and deck in balance draw a circle. Each pendulum works its side through a lever
+/// that gives way toward the end of its travel, so a few millimetres of sway and the push of a crowd out
+/// of step still draw, and the largest sway stays on the card.
+pub const X_FULL: f64 = 0.04;
 pub const F_FULL: f64 = B * OMEGA0 * X_FULL;
+
+/// The lever: linear for small swings, easing toward twice the figure's radius.
+fn lever(u: f64) -> f64 {
+    2.0 * u / (1.0 + u.abs())
+}
 
 /// The inks, one a card in turn: aniline violet, blue-black, crimson, green.
 pub const INKS: [[f32; 3]; 4] = [
@@ -26,7 +33,7 @@ pub const INKS: [[f32; 3]; 4] = [
 ];
 
 /// Ink drawn before the card is full (px a point of figure radius).
-const FULL_INK: f64 = 260.0;
+const FULL_INK: f64 = 150.0;
 /// The most points kept for the next drawing (the model's steps in 30 s).
 const MAX_POINTS: usize = 7200;
 /// Seconds the card takes to go out, and the new one to come in.
@@ -84,12 +91,17 @@ pub struct Table {
     points: Vec<[f64; 2]>,
     last: Option<[f64; 2]>,
     swap: Swap,
+    /// how long the card takes to slide out, and in (s)
+    pace: f64,
     /// the ink layer is to be cleared before the next drawing
     pub clear: bool,
     inked: f64,
     biggest: f64,
     quiet: f64,
     recent: f64,
+    /// how long the figure has kept one size, and that size
+    steady: f64,
+    held: f64,
     /// how fast the pen moves over the card (px/s), for the scratch
     pub speed: f64,
 }
@@ -105,11 +117,14 @@ impl Table {
             points: Vec::with_capacity(MAX_POINTS),
             last: None,
             swap: Swap::None,
+            pace: SWAP,
             clear: true,
             inked: 0.0,
             biggest: 0.0,
             quiet: 0.0,
             recent: 0.0,
+            steady: 0.0,
+            held: 0.0,
             speed: 0.0,
         }
     }
@@ -122,10 +137,12 @@ impl Table {
     /// The two pendulums now: the deck's sway `x` (m) and the crowd's push `f` (N).
     pub fn feed(&mut self, x: f64, f: f64) {
         let r = self.lay.r;
-        self.dx = (x / X_FULL * r).clamp(-r * 1.6, r * 1.6);
-        self.dy = (-f / F_FULL * r).clamp(-r * 1.6, r * 1.6);
+        self.dx = r * lever(x / X_FULL);
+        self.dy = -r * lever(f / F_FULL);
         if !self.down() {
+            // the pen is off the card: nothing drawn before the change is laid on the new card
             self.last = None;
+            self.points.clear();
             return;
         }
         let q = [self.lay.card[0] - self.dx, self.lay.card[1] + self.dy];
@@ -145,8 +162,8 @@ impl Table {
         };
         match self.swap {
             Swap::None => 0.0,
-            Swap::Out(t) => -ease(t / SWAP) * w * 1.3,
-            Swap::In(t) => (1.0 - ease(t / SWAP)) * w * 1.3,
+            Swap::Out(t) => -ease(t / self.pace) * w * 1.3,
+            Swap::In(t) => (1.0 - ease(t / self.pace)) * w * 1.3,
         }
     }
 
@@ -157,19 +174,32 @@ impl Table {
         }
     }
 
-    /// Time passes: the card is changed when its figure is done or it is full of ink.
+    /// A fresh card at once, slid in quickly, so the next figure starts clean (the dampers fitted: their
+    /// inward spiral would be lost among the rings already drawn).
+    pub fn change_quick(&mut self) {
+        if self.swap == Swap::None && self.inked > 0.0 {
+            self.pace = 0.22;
+            self.swap = Swap::Out(0.0);
+        }
+    }
+
+    /// Time passes: the card is changed when its figure is done, has stopped growing, or is full of ink.
     pub fn update(&mut self, dt: f64) {
         match self.swap {
-            Swap::Out(t) if t + dt >= SWAP => {
+            Swap::Out(t) if t + dt >= self.pace => {
                 self.swap = Swap::In(0.0);
                 self.clear = true;
                 self.ink = (self.ink + 1) % INKS.len();
                 self.inked = 0.0;
                 self.biggest = 0.0;
                 self.quiet = 0.0;
+                self.steady = 0.0;
             }
             Swap::Out(t) => self.swap = Swap::Out(t + dt),
-            Swap::In(t) if t + dt >= SWAP => self.swap = Swap::None,
+            Swap::In(t) if t + dt >= self.pace => {
+                self.swap = Swap::None;
+                self.pace = SWAP;
+            }
             Swap::In(t) => self.swap = Swap::In(t + dt),
             Swap::None => {
                 let size = self.dx.abs().max(self.dy.abs()) / self.lay.r;
@@ -180,7 +210,15 @@ impl Table {
                 } else {
                     self.quiet = 0.0;
                 }
-                if self.quiet > 4.0 || self.inked > FULL_INK * self.lay.r {
+                // a figure that has stopped growing only thickens its ring: a fresh card
+                if (self.recent - self.held).abs() < 0.06 * self.held.max(0.1) {
+                    self.steady += dt;
+                } else {
+                    self.held = self.recent;
+                    self.steady = 0.0;
+                }
+                let worn = self.steady > 8.0 && self.inked > 0.4 * FULL_INK * self.lay.r;
+                if self.quiet > 4.0 || worn || self.inked > FULL_INK * self.lay.r {
                     self.change();
                 }
             }

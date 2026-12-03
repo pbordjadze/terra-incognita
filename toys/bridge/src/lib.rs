@@ -28,7 +28,7 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (-0.0985, 51.5095);
 
 /// Tenths of a second the crowd runs before the toy opens.
-const PRERUN: u32 = 90;
+const PRERUN: u32 = 120;
 
 /// A finger: when and where it came down, whether it has moved, and the walkers it has sent so far.
 struct Hold {
@@ -149,7 +149,7 @@ impl Bridge {
         self.prerun -= 1;
         let table = &mut self.table;
         self.crowd.run(0.1, &mut |x, f| table.feed(x, f));
-        if self.prerun > 15 {
+        if self.prerun > 60 {
             self.table.lift();
         }
         self.crowd.steps.clear();
@@ -191,8 +191,9 @@ impl Toy for Bridge {
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         // the crowd has been on a while when it opens: the figure on the card already part drawn (its
-        // last seconds are painted in the first frame), a second of the model a slice
-        for _ in 0..12 {
+        // last seconds are painted in the first frame), as much of the model as fits in 12 ms a slice
+        let start = toy_kit::wall_clock();
+        while self.prerun > 0 && toy_kit::wall_clock() - start < 0.012 {
             self.run_before();
         }
         let painter = self.painter.ready();
@@ -420,6 +421,10 @@ impl Toy for Bridge {
     fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
         if let Some(o) = self.crowd.on.get_mut(i) {
             *o = on;
+        }
+        // the dampers fitted while the deck sways: a clean card for the spiral they draw
+        if i == 2 && !on && self.crowd.amplitude() > 0.15 * table::X_FULL {
+            self.table.change_quick();
         }
     }
 }

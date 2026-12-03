@@ -144,19 +144,31 @@ fn settle(a: f32, edge: f32, t: f32) -> f32 {
   let lift = u.pen.z;
   let off = vec2<f32>(4.0, 6.0) * ppp * (1.0 + 2.5 * lift);
   let piv = u.rod.xy;
-  let dr_sh = seg(px - off, piv, nib) - 3.0 * ppp;
+  // the rod's shadow stops at the collar: the fine glass pen casts almost none
+  let dr_sh = seg(px - off, piv, nib + normalize(piv - nib) * 12.0 * ppp) - 3.0 * ppp;
   col = col * (1.0 - 0.35 * clamp(1.0 - dr_sh / (6.0 * ppp), 0.0, 1.0));
-  let dr = seg(px, piv, nib + normalize(piv - nib) * 10.0 * ppp) - 2.6 * ppp;
+  let dr = seg(px, piv, nib + normalize(piv - nib) * 14.0 * ppp) - 2.6 * ppp;
   let along = clamp(abs(dot(normalize(vec2<f32>(nib.y - piv.y, piv.x - nib.x)), px - nib)) / (2.6 * ppp), 0.0, 1.0);
   let rod = vec3<f32>(0.10, 0.06, 0.035) + vec3<f32>(0.22, 0.15, 0.09) * (1.0 - along) * (1.0 - along);
   col = mix(col, rod, cover(dr, one));
-  // the collar that holds the pen, and the pen: a glass tube, ink in its bore
+  // the glass pen: a clear tube tapering from the collar to its fine point, a bright edge on each
+  // side and the ink a thread down its bore; clear glass lets the card show through it
+  let up = normalize(piv - nib);
+  let tip = nib + up * 0.6 * ppp;
+  let head = nib + up * 9.0 * ppp;
+  let t = clamp(dot(px - tip, up) / (8.4 * ppp), 0.0, 1.0);
+  let rad = mix(0.7, 2.4, t) * ppp;
+  let dgl = seg(px, tip, head) - rad;
+  let across = abs(dot(vec2<f32>(up.y, -up.x), px - tip)) / max(rad, 0.01);
+  let sheen = smoothstep(0.55, 0.95, across);
+  let bore = clamp(1.0 - across / 0.4, 0.0, 1.0);
+  var glass = mix(col, vec3<f32>(0.96, 0.97, 1.0), 0.18 + 0.5 * sheen);
+  glass = mix(glass, u.ink.rgb, bore * 0.85);
+  col = mix(col, glass, cover(dgl, one));
+
+  // the collar that holds the pen
   let dcol = length(px - (nib + normalize(piv - nib) * 12.0 * ppp)) - 4.5 * ppp;
   col = mix(col, vec3<f32>(0.58, 0.45, 0.2), cover(dcol, one));
-  let dg = length(px - nib) - 3.6 * ppp;
-  let glass = mix(col * 0.82, u.ink.rgb, clamp(1.0 - length(px - nib) / (1.6 * ppp), 0.0, 1.0));
-  let rim = clamp(1.0 - abs(dg) / (0.9 * ppp), 0.0, 1.0);
-  col = mix(col, glass + vec3<f32>(0.35, 0.35, 0.35) * rim, cover(dg, one) * 0.9);
 
   // the lamp: warm in the middle, falling off to the corners
   let uv = px / size;

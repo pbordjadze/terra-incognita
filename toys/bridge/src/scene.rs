@@ -429,22 +429,80 @@ fn st_pauls(pen: &mut Pen) {
     pen.world([-1.6, s, l1 + 9.4], [1.6, s, l1 + 9.4], 1.0, 1);
 }
 
-/// St Paul's west towers, to the left and further back: square stages, a drum, a cupola and a finial.
+/// The west front's two towers, Wren's: a square plinth with a great round window
+/// (the clock in the south-west one), a belfry ringed with paired columns
+/// standing out at the corners, a lead cap curving in and out to a little lantern and a gilt
+/// pineapple. The north-west tower stands behind the south-west, seen past its shoulder.
 fn west_towers(pen: &mut Pen, s: f64, base: f64) {
-    for x in [-118.0, -86.0] {
-        let d = s - 30.0;
-        let t = base + 40.0;
-        pen.world([x - 6.0, d, base + 20.0], [x - 6.0, d, t], 0.9, 1);
-        pen.world([x + 6.0, d, base + 20.0], [x + 6.0, d, t], 0.9, 1);
-        pen.world([x - 6.5, d, t], [x + 6.5, d, t], 0.9, 1);
-        pen.world([x - 4.0, d, t], [x - 4.0, d, t + 9.0], 0.8, 1);
-        pen.world([x + 4.0, d, t], [x + 4.0, d, t + 9.0], 0.8, 1);
-        arc(pen, [x, d, t + 9.0], 4.5, 6.0, 1.0);
-        pen.world([x, d, t + 15.0], [x, d, t + 21.0], 0.8, 1);
-        for k in 0..4 {
-            let y = base + 23.0 + k as f64 * 4.0;
-            pen.world([x + 1.0, d, y], [x + 5.5, d, y + 2.0], 0.4, 1);
+    for (x, d, clock) in [(-121.0, s + 4.0, false), (-100.0, s - 30.0, true)] {
+        let t = base + 38.0;
+        // the square plinth and the cornice over it
+        for e in [-6.0, 6.0] {
+            pen.world([x + e, d, base + 20.0], [x + e, d, t], 0.9, 1);
         }
+        pen.world([x - 7.0, d, t], [x + 7.0, d, t], 1.0, 1);
+        pen.world([x - 6.0, d, t - 1.5], [x + 6.0, d, t - 1.5], 0.5, 1);
+        if clock {
+            ring(pen, [x, d, base + 30.0], 3.0, 3.0, 0.7);
+            pen.world([x, d, base + 30.0], [x, d, base + 32.2], 0.5, 1);
+            pen.world([x, d, base + 30.0], [x + 1.5, d, base + 30.4], 0.5, 1);
+        } else {
+            ring(pen, [x, d, base + 30.0], 3.0, 3.0, 0.6);
+        }
+        // the belfry: a round-headed opening between pairs of columns, its entablature broken
+        // forward over each pair
+        let b = t + 13.0;
+        for e in [-5.5, -4.2, 4.2, 5.5] {
+            pen.world([x + e, d, t], [x + e, d, b], 0.6, 1);
+        }
+        for e in [-1.0, 1.0] {
+            pen.world([x + 6.2 * e, d, b + 1.2], [x + 3.6 * e, d, b + 1.2], 0.9, 1);
+        }
+        pen.world([x - 3.6, d, b], [x + 3.6, d, b], 0.7, 1);
+        for e in [-1.8, 1.8] {
+            pen.world([x + e, d, t + 2.0], [x + e, d, t + 8.0], 0.5, 1);
+        }
+        arc(pen, [x, d, t + 8.0], 1.8, 2.0, 0.5);
+        // the cap: out, then in, to the lantern's neck; the lantern; the pineapple and its stalk
+        ogee(pen, [x, d, b + 1.2], 4.6, 9.0);
+        pen.world([x - 1.0, d, b + 10.2], [x - 1.0, d, b + 13.0], 0.5, 1);
+        pen.world([x + 1.0, d, b + 10.2], [x + 1.0, d, b + 13.0], 0.5, 1);
+        pen.world([x - 1.6, d, b + 13.0], [x + 1.6, d, b + 13.0], 0.6, 1);
+        ring(pen, [x, d, b + 15.0], 1.2, 2.0, 0.7);
+        pen.world([x, d, b + 17.0], [x, d, b + 19.0], 0.5, 1);
+    }
+}
+
+/// A lead cap's outline from its foot (`c`, `w` half wide) to a narrow neck `h` above: an ogee.
+fn ogee(pen: &mut Pen, c: [f64; 3], w: f64, h: f64) {
+    let n = 12;
+    for side in [-1.0, 1.0] {
+        let mut last = None;
+        for i in 0..=n {
+            let u = i as f64 / n as f64;
+            let half = 0.9
+                + (w - 0.9) * (1.0 - u * u * (3.0 - 2.0 * u))
+                + 0.9 * (std::f64::consts::PI * u).sin();
+            let q = [c[0] + side * half, c[1], c[2] + h * u];
+            if let Some(l) = last {
+                pen.world(l, q, 0.8, 1);
+            }
+            last = Some(q);
+        }
+    }
+}
+
+/// A whole ellipse about `c`, upright on the river's side of a building.
+fn ring(pen: &mut Pen, c: [f64; 3], rx: f64, ry: f64, w: f64) {
+    let n = 18;
+    let mut last = None;
+    for i in 0..=n {
+        let a = std::f64::consts::TAU * i as f64 / n as f64;
+        let q = [c[0] + rx * a.cos(), c[1], c[2] + ry * a.sin()];
+        if let Some(l) = last {
+            pen.world(l, q, w, 1);
+        }
+        last = Some(q);
     }
 }
 
