@@ -2,11 +2,11 @@
 
 The whole Earth as satellites saw it this month, and on it a living light for each of the toys: touch
 one and fall into it. Terra and the toys it holds are written in Rust on wgpu (`toys/`; Terra itself is
-`toys/terra/`), beside Adrift, glass floats on the real sea (`adrift/`). Terra and Adrift are the two apps in
-the SideStore source; the toys ship only inside Terra. Nothing is a web view, nothing is fetched at run time; no accounts, no analytics.
+`toys/terra/`). Terra is the one app in the SideStore source; the toys ship only inside it. Adrift, glass
+floats on the real sea, was beside it until Dec 3, 2026 and is whole on the branch
+`before-adrift-retirement-2026-12-03`. Nothing is a web view, nothing is fetched at run time; no accounts, no analytics.
 
 - `toys/`: the toy kit (`toys/crates/toy-kit`), every toy and Terra; how they fit: `toys/README.md`.
-- `adrift/`: Adrift; `adrift/README.md`.
 - `Globe/`: the Earth's data the apps borrow (the coast's distance fields, terrain, twelve months' ground
   and sea ice, the night's lights, the month's ocean currents, fonts), built by `tools/globe/` and
   `tools/ocean/`; never hand-edited.

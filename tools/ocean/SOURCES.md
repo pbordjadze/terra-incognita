@@ -1,6 +1,7 @@
 # The ocean: sources
 
-The month's currents (`Globe/ocean/`, built by `build.py`), read by Adrift. The Xcode-built Terra's
+The month's currents (`Globe/ocean/`, built by `build.py`), read by no app since Adrift's retirement (Dec 3, 2026, branch
+`before-adrift-retirement-2026-12-03`); kept for a toy that wants the real currents. The Xcode-built Terra's
 ocean layer that first drew them was retired on November 13, 2026 (branch
 `before-xcode-retirement-2026-11-13`).
 
