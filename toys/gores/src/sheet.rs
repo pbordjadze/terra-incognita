@@ -66,9 +66,9 @@ impl View {
     pub fn new(w: f32, h: f32, ppp: f32) -> View {
         // (a screen of no size, as a frame may report for a moment, is taken as one pixel)
         let (w, h, ppp) = (w.max(1.0), h.max(1.0), ppp.max(0.1));
-        // Mercator's whole map (to 85°) is about as tall as it is wide: fit its width, and its height on a
+        // Mercator's whole map (to 80°, short of the poles as his 1569 map is) is a little less tall than wide: fit its width, and its height on a
         // wide screen
-        let scale = (0.68 * w / (2.0 * PI)).min(0.62 * h / (2.0 * skin::merc(skin::TOP)));
+        let scale = (0.72 * w / (2.0 * PI)).min(0.62 * h / (2.0 * skin::merc(skin::TOP)));
         View {
             w,
             h,
@@ -253,11 +253,24 @@ impl Sheet {
         let unstretched = self.peel_to >= 1.0 || self.stretch <= 0.0;
         if peel_ready && unstretched {
             let step = dt / PEEL_S;
+            let before = self.peel;
             self.peel = if self.peel_to > self.peel {
                 (self.peel + step).min(self.peel_to)
             } else {
                 (self.peel - step).max(self.peel_to)
             };
+            // the paper moving as it peels: heard as a rustle and the bass viol's bow
+            self.motion += (self.peel - before).abs() * 3.0;
+        }
+    }
+
+    /// Before anyone has touched it, the brass hands draw the sheet out to Mercator's by themselves,
+    /// slowly, as soon as it lies flat in their clips.
+    pub fn self_stretch(&mut self, dt: f32) {
+        if self.grip.is_none() && self.peel >= 1.0 && self.peel_to >= 1.0 && self.stretch < 1.0 {
+            let before = self.stretch;
+            self.stretch = (self.stretch + dt / 3.0).min(1.0);
+            self.motion += (self.stretch - before) * PULL_RANGE;
         }
     }
 

@@ -233,6 +233,9 @@ impl Toy for Gores {
         if !self.touched && self.t > FIRST_PEEL_S && self.sheet.on_ball() {
             self.sheet.peel_off();
         }
+        if !self.touched {
+            self.sheet.self_stretch(dt as f32);
+        }
         self.sheet.step(dt as f32, self.reduce_motion);
         self.events();
         let moved = self.sheet.take_motion();

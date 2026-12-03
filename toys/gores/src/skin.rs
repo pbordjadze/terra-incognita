@@ -17,7 +17,7 @@ pub const GORES: usize = 12;
 pub const COLS: usize = 6;
 pub const ROWS: usize = 72;
 /// Mercator's map stops short of the poles, which lie at infinity: the sheet's rows stop here once tall.
-pub const TOP: f32 = 85.0 * PI / 180.0;
+pub const TOP: f32 = 80.0 * PI / 180.0;
 /// A gore's width in longitude.
 pub const GORE: f32 = 2.0 * PI / GORES as f32;
 
@@ -154,7 +154,7 @@ mod tests {
             tall: 1.0,
             cut: 1.0,
         };
-        for lat in [0.0f32, 0.5, 1.0, 1.4] {
+        for lat in [0.0f32, 0.5, 1.0, 1.35] {
             let s = m.stretch(lat);
             // conformal: as much up and down as sideways, and that 1/cos φ
             assert!((s[0] - s[1]).abs() < 1e-4, "{lat}: {s:?}");
