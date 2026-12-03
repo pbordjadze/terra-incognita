@@ -719,10 +719,13 @@ pub(crate) fn shell_json<T: Toy>(
     ppp: f64,
 ) -> anyhow::Result<()> {
     let c = host.chrome();
-    if c.caption.is_none() && c.sheet.is_none() && c.title.is_none() && c.label.is_none() {
+    // (with native chrome the frame's buttons show too: always written)
+    let native = host.ctx.native_chrome;
+    if !native && c.caption.is_none() && c.sheet.is_none() && c.title.is_none() && c.label.is_none()
+    {
         return Ok(());
     }
-    let j = serde_json::json!({ "size": size, "ppp": ppp, "chrome": c });
+    let j = serde_json::json!({ "size": size, "ppp": ppp, "native": native, "chrome": c });
     std::fs::write(path, j.to_string())?;
     Ok(())
 }

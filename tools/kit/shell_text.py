@@ -227,11 +227,15 @@ def caption(img, text, k):
 
 
 def title(img, text, k):
-    """The toy's quiet title line (Toy::title): footnote, white at 0.55, centred at the top."""
+    """The toy's quiet title line (Toy::title): footnote, white at 0.55, centred at the top, between the buttons."""
     W = img.size[0] / k
     f = ImageFont.truetype(FONT, round(13 * k))
     d = ImageDraw.Draw(img, 'RGBA')
-    w = min(W - 96, 420) * k
+    w = min(W - 248, 420) * k  # (main.swift's layoutTitle: clear of the buttons)
+    size = 13.0
+    while d.textlength(text, font=f) > w and size > 13 * 0.8:  # (adjustsFontSizeToFitWidth, down to 0.8)
+        size -= 0.25
+        f = ImageFont.truetype(FONT, round(size * k))
     while d.textlength(text, font=f) > w and len(text) > 2:
         text = text[:-2] + '…'
     tw = d.textlength(text, font=f)
@@ -250,8 +254,42 @@ def sheet_text(sh):
     return body + ('\n\n' + '\n'.join(notes) if notes else '')
 
 
-def draw(img, c, k):
-    """Everything the chrome `c` shows, over the shot."""
+def buttons(img, c, k):
+    """The frame's own round glass buttons (Controls.swift; a plan with `native_chrome`), in the
+    safe area's top corners, 16 points in: back (chevron.backward) at the left, info and the reaction (heart) at
+    the right, 44 points across. Stand-ins for the SF Symbols, drawn as strokes."""
+    W = img.size[0] / k
+    top = max(SAFE_TOP, 12) + 4
+    white = (255, 255, 255, 235)
+    sw = max(2, round(2.2 * k))
+
+    def disc(x):
+        glass(img, tuple(round(v * k) for v in (x, top, x + 44, top + 44)), k, 22, tint=0.55)
+        ImageDraw.Draw(img, 'RGBA').ellipse([round(x * k), round(top * k), round((x + 44) * k), round((top + 44) * k)],
+                                            outline=(255, 255, 255, 46), width=max(1, round(0.75 * k)))
+        return (x + 22) * k, (top + 22) * k
+
+    if c.get('back') and c.get('back_shown'):
+        cx, cy = disc(16)
+        d = ImageDraw.Draw(img, 'RGBA')
+        d.line([(cx + 3 * k, cy - 8 * k), (cx - 4 * k, cy), (cx + 3 * k, cy + 8 * k)], fill=white, width=sw, joint='curve')
+    if c.get('mark', {}).get('what', 'none') != 'none':
+        cx, cy = disc(W - 60)
+        d = ImageDraw.Draw(img, 'RGBA')
+        d.ellipse([cx - 1.6 * k, cy - 9 * k, cx + 1.6 * k, cy - 5.8 * k], fill=white)
+        d.rounded_rectangle([cx - 1.3 * k, cy - 3 * k, cx + 1.3 * k, cy + 8.5 * k], radius=1.3 * k, fill=white)
+    if c.get('reaction') is not None:
+        cx, cy = disc(W - 112)
+        d = ImageDraw.Draw(img, 'RGBA')
+        r = 4.2 * k
+        pts = [(cx - 7.6 * k, cy - 2.4 * k), (cx, cy + 7.4 * k), (cx + 7.6 * k, cy - 2.4 * k)]
+        d.arc([cx - 8.2 * k, cy - 6.6 * k, cx - 8.2 * k + 2 * r, cy - 6.6 * k + 2 * r], 140, 360, fill=white, width=sw)
+        d.arc([cx + 8.2 * k - 2 * r, cy - 6.6 * k, cx + 8.2 * k, cy - 6.6 * k + 2 * r], 180, 40, fill=white, width=sw)
+        d.line(pts, fill=white, width=sw, joint='curve')
+
+
+def draw(img, c, k, native=False):
+    """Everything the chrome `c` shows, over the shot (with `native`, the frame's own buttons too)."""
     if c.get('label'):
         label(img, c['label'], k)
     sh = c.get('sheet')
@@ -267,6 +305,8 @@ def draw(img, c, k):
         title(img, c['title'], k)
     if c.get('caption'):
         caption(img, c['caption'], k)
+    if native:
+        buttons(img, c, k)
 
 
 def main():
@@ -275,7 +315,7 @@ def main():
             s = json.loads(j.read_text())
             shot = j.with_name(j.name[: -len('.shell.json')] + '.png')
             img = Image.open(shot).convert('RGB')
-            draw(img, s['chrome'], s['ppp'])
+            draw(img, s['chrome'], s['ppp'], s.get('native', False))
             out = j.with_name(j.name[: -len('.shell.json')] + '.shell.png')
             img.save(out)
             print(out)
