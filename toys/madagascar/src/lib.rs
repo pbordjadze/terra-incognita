@@ -136,7 +136,7 @@ impl Madagascar {
             if !(0.0..40.0).contains(&age) {
                 continue;
             }
-            let a = 0.35 * (1.0 - age / 40.0);
+            let a = 0.25 * (1.0 - age / 40.0);
             let sc = v.scale(pr[1]);
             for side in [-1.0f32, 1.0] {
                 let q = v.project([pr[0] + side * 0.07, 0.0, pr[1]]);

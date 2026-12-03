@@ -12,10 +12,10 @@ const WHITE: [f32; 4] = [0.95, 0.94, 0.90, 1.0];
 const CREAM: [f32; 4] = [0.86, 0.83, 0.76, 1.0];
 const FLANK: [f32; 4] = [0.62, 0.48, 0.36, 1.0];
 const ARM: [f32; 4] = [0.76, 0.64, 0.52, 1.0];
-const CROWN: [f32; 4] = [0.36, 0.22, 0.13, 1.0];
+const CROWN: [f32; 4] = [0.52, 0.38, 0.27, 1.0];
 const FACE: [f32; 4] = [0.07, 0.06, 0.06, 1.0];
 const EYE: [f32; 4] = [0.85, 0.62, 0.15, 1.0];
-const SOLE: [f32; 4] = [0.16, 0.13, 0.12, 1.0];
+const SOLE: [f32; 4] = [0.30, 0.26, 0.24, 1.0];
 const SHADE_SIDE: [f32; 4] = [0.50, 0.50, 0.58, 0.40];
 
 /// The skeleton, local metres: x to the sifaka's travel side on the screen, y up, the root at (0, 0).
@@ -309,8 +309,8 @@ pub fn body(p: &mut Painter, v: &View, s: &Sifaka, b: &Bones) {
         p.line(at(arm[1]), at(arm[2]), 0.022 * sc, fur, ARM);
         let dir = [arm[2][0] - arm[1][0], arm[2][1] - arm[1][1]];
         let l = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-4);
-        let tip = add(arm[2], [dir[0] / l * 0.035, dir[1] / l * 0.035]);
-        p.line(at(arm[2]), at(tip), 0.011 * sc, soft, SOLE);
+        let tip = add(arm[2], [dir[0] / l * 0.022, dir[1] / l * 0.022]);
+        p.line(at(arm[2]), at(tip), 0.009 * sc, soft, SOLE);
     }
     head(p, b, s, &at, sc, soft);
 }
@@ -329,9 +329,9 @@ fn head<F: Fn([f32; 2]) -> [f32; 2]>(
     p.disc(at(h), 0.064 * sc, soft + 0.01 * sc, WHITE);
     // the brown crown
     p.line(
-        at(add(h, [turn * 0.4 - 0.03, 0.045])),
-        at(add(h, [turn * 0.4 + 0.03, 0.045])),
-        0.018 * sc,
+        at(add(h, [turn * 0.4 - 0.022, 0.048])),
+        at(add(h, [turn * 0.4 + 0.022, 0.048])),
+        0.012 * sc,
         soft + 0.008 * sc,
         CROWN,
     );
