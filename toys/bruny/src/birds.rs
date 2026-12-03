@@ -187,12 +187,14 @@ impl Birds {
     /// A new circle to wheel on, somewhere over the beach and the near sea.
     fn circle(&mut self, b: &mut Bird, e: &Env) {
         let r = &mut self.rng;
-        let d = r.range(18.0, 95.0);
+        // most wheel well out; some sweep close past the boardwalk
+        let u = r.f();
+        let d = 9.0 + 86.0 * u * u;
         let hw = e.view.half_width(d);
         b.centre = [r.range(-0.9, 0.9) * hw, d];
         b.radius = r.range(6.0, 26.0);
         b.turn = if r.f() < 0.5 { -1.0 } else { 1.0 };
-        b.height = r.range(4.5, 4.5 + d * 0.22);
+        b.height = r.range(3.0, 3.5 + d * 0.22);
     }
 
     fn steer(b: &mut Bird, want: [f64; 3], dt: f64, k: f64) {
@@ -241,10 +243,21 @@ impl Birds {
             .filter(|b| matches!(b.s, State::Wheel | State::Approach))
             .count();
         if flying < want && self.b.len() < MAX {
-            self.spawn += dt * 9.0;
+            self.spawn += dt * if e.t <= 0.0 { 40.0 } else { 9.0 };
             while self.spawn >= 1.0 && self.b.len() < MAX {
                 self.spawn -= 1.0;
-                let b = self.new_bird(e);
+                let mut b = self.new_bird(e);
+                if e.t <= 0.0 {
+                    // the opening's run-ahead: the evening has been going a while, so the birds are
+                    // already out on their circles, not all still coming in from the sea
+                    let a = self.rng.f() * std::f64::consts::TAU;
+                    b.p = [
+                        b.centre[0] + b.radius * a.cos(),
+                        b.centre[1] + b.radius * a.sin(),
+                        b.height,
+                    ];
+                    b.v = [-a.sin() * 12.0 * b.turn, a.cos() * 12.0 * b.turn, 0.0];
+                }
                 self.b.push(b);
             }
         } else {

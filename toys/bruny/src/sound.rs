@@ -132,7 +132,7 @@ impl Pipe {
         }
         // the pipe's chiff as it speaks: a breath at its upper partials
         let ch = (1.0 - self.age / 0.05).max(0.0);
-        let ch = self.chiff.tick(noise, self.hz * 3.0, 0.3, sr).band * ch * 0.6;
+        let ch = self.chiff.tick(noise, self.hz * 3.0, 0.8, sr).band * ch * 0.25;
         let tr = if self.trem {
             0.72 + 0.28 * voice::sine(self.age * 6.2)
         } else {
@@ -318,7 +318,7 @@ impl Organ {
                 }
                 Hit::Step { pan, up } => {
                     let step = 15 + (up * 6.0).round() as i32;
-                    let p = self.press(Stop::Flute, note(step), 0.16, pan, 0.05, false);
+                    let p = self.press(Stop::Flute, note(step), 0.12, pan, 0.06, false);
                     self.play(p);
                 }
                 Hit::Bray { pan } => {

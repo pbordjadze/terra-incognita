@@ -135,10 +135,16 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
   // the torch: a small bright lamp behind the screen, its round lens a pool of light
   let tr = u.v[2].z;
   if (tr > 0.0) {
-    let td = length(px - u.v[2].xy) / tr;
-    let pool = (1.0 - smoothstep(0.62, 1.0, td)) * (0.8 + 0.2 * (1.0 - td * td));
+    // the beam lies along the sand, so its pool is wider than it is deep, hottest in the middle
+    let tv = (px - u.v[2].xy) / tr;
+    let td = length(vec2(tv.x * 0.8, tv.y * 1.35));
+    let pool = (1.0 - smoothstep(0.55, 1.0, td)) * (0.45 + 0.55 * exp(-td * td * 2.2));
     let halo = exp(-td * td * 0.9) * 0.3;
-    c += col(4) * u.v[8].w * s4 * (pool + halo) * (0.92 + 0.08 * grain);
+    // what the torch shows is what its light falls on: the sand's ribs, the swells, the dune's ripples
+    let under_t = beach * ribs * grain + sea * (0.35 + 0.9 * slats) + dune * ripple * grain + sky * 0.5;
+    // the lens's edge: a cool fringe outside a warm one
+    let fringe = smoothstep(0.78, 0.92, td) * (1.0 - smoothstep(0.92, 1.04, td));
+    c += col(4) * u.v[8].w * s4 * ((pool + halo) * under_t + fringe * vec3(-0.25, 0.0, 0.35) * 0.6);
   }
 
   // the cloth: a fine plain weave the light comes through, and the room's dark round the frame
@@ -146,7 +152,7 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
   let wy = sin(px.y * 1.9 / ppp);
   let weave = 0.955 + 0.045 * wx * wy;
   let vig = 1.0 - 0.35 * pow(length((i.uv - 0.5) * vec2(1.2, 1.0)), 2.2);
-  c = c * weave * vig;
+  c = max(c, vec3(0.0)) * weave * vig;
   // the eye's adaptation to a bright screen: highlights roll off, colours keep
   c = c / (1.0 + 0.28 * c);
   return vec4<f32>(c, 1.0);

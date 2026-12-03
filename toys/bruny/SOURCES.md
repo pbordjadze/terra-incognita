@@ -53,6 +53,10 @@ below a lower threshold ("last light"), come out at the edge of the wash, wait t
 together (or have waited long), then cross with short stops to their burrows; one lit by the torch turns
 back to the sea and waits there before trying again (`penguins.rs`). At first light the birds go out again.
 
+The switches: "Wait for dark" off, the shearwaters land and the penguins cross whatever the light; "Cross
+together" off, each penguin sets off alone at its own moment and its own pace, so a group strings out into a
+line; "Shy of white light" off, the torch frightens nothing.
+
 **Invented or compressed.** The evening is 150 seconds long (sunset to night in about a minute, the small
 hours, dawn, a short day). The thresholds, rates, walking speeds (about 0.85 m/s on the flat), the group of
 four and the waits are ours; the sources give the order (shearwaters at dusk, penguins at last light, in

@@ -24,7 +24,7 @@ pub struct Piece {
 
 /// The penguins drawn this much larger than life, so a 33 cm bird reads on a phone across the beach (an
 /// animator's licence; SOURCES.md).
-const PEN: f64 = 2.0;
+const PEN: f64 = 2.4;
 
 /// The penguins' cards, held a little off the screen, so the sand's warm lamp and the sky's cold one each
 /// throw their own shadow of them, side by side.

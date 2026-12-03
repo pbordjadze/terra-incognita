@@ -374,7 +374,7 @@ impl Toy for Bruny {
         let from = [g[0] - 30.0, g[1] + dy];
         let to = [g[0] + 30.0, g[1] + dy * 0.6];
         Some(info::Demo::new(
-            "Seabirds come home at dusk. Hold to shine a torch.",
+            "Dusk on Bruny Island. Hold to shine a torch.",
             vec![info::Stroke::drag(0.4, 3.6, from, to)],
         ))
     }

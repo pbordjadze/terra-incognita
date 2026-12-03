@@ -58,6 +58,8 @@ pub struct Penguins {
     rng: Rng,
     raft: f64,
     out: f64,
+    gap: f64,
+    together: bool,
 }
 
 impl Default for Penguins {
@@ -75,6 +77,8 @@ impl Penguins {
             rng: Rng(0x009E_6C11),
             raft: 4.0,
             out: 0.0,
+            gap: 0.0,
+            together: true,
         }
     }
 
@@ -126,6 +130,7 @@ impl Penguins {
 
     pub fn run(&mut self, e: &Env, burrows: &[Burrow], together: bool, dt: f64) {
         self.ev.clear();
+        self.together = together;
         if dt <= 0.0 {
             return;
         }
@@ -167,7 +172,10 @@ impl Penguins {
                 self.p.swap_remove(i);
             }
         }
-        if steps > 0 {
+        self.gap -= dt;
+        if steps > 0 && self.gap <= 0.0 {
+            // the pips of a group's steps, no faster than a walk's beat
+            self.gap = 0.24;
             let n = steps as f32;
             self.ev.push(Ev::Step {
                 pan: stepped[0] / n,
@@ -188,7 +196,8 @@ impl Penguins {
                     return false;
                 }
                 if !together {
-                    return q.t > 0.4;
+                    // each its own: off as soon as it has looked about, at its own moment
+                    return q.t > 0.4 + 3.0 * (q.seed % 1.0);
                 }
                 let near = g.iter().filter(|o| (o.x - q.x).abs() < 4.0).count();
                 near >= BOLD || q.t > 22.0
@@ -240,22 +249,7 @@ impl Penguins {
                     q.t = 0.0;
                 }
             }
-            State::Cross => {
-                let b = burrows[q.burrow];
-                let to = [b.xf * e.view.half_width(b.d), b.d];
-                let near = e.lit(p3, 1.7);
-                // they cross in bursts, with short stops to look about
-                let pause = (q.t * 0.8 + q.seed).sin() > 0.82;
-                if !near && !pause {
-                    let speed = if q.d > world::DUNE { 0.85 } else { 0.5 };
-                    walk(q, to, speed, dt);
-                }
-                if (q.d - to[1]).abs() + (q.x - to[0]).abs() < 0.3 {
-                    self.home += 1;
-                    self.ev.push(Ev::Bray { pan: b.xf as f32 });
-                    return false;
-                }
-            }
+            State::Cross => return self.cross(q, e, burrows, p3, dt),
             State::Flee => {
                 walk(q, [q.x, edge + 3.0], 1.7, dt);
                 if q.d > edge + 1.5 {
@@ -270,6 +264,38 @@ impl Penguins {
                     return false;
                 }
             }
+        }
+        true
+    }
+
+    /// One step up the beach; false once it is home.
+    fn cross(
+        &mut self,
+        q: &mut Penguin,
+        e: &Env,
+        burrows: &[Burrow],
+        p3: [f64; 3],
+        dt: f64,
+    ) -> bool {
+        let b = burrows[q.burrow];
+        let to = [b.xf * e.view.half_width(b.d), b.d];
+        let near = e.lit(p3, 1.7);
+        // they cross in bursts, with short stops to look about
+        let pause = (q.t * 0.8 + q.seed).sin() > 0.82;
+        if !near && !pause {
+            // a group keeps one pace; alone, each walks at its own
+            let pace = if self.together {
+                1.0
+            } else {
+                0.6 + 0.7 * ((q.seed * 7.3) % 1.0)
+            };
+            let speed = pace * if q.d > world::DUNE { 0.85 } else { 0.5 };
+            walk(q, to, speed, dt);
+        }
+        if (q.d - to[1]).abs() + (q.x - to[0]).abs() < 0.3 {
+            self.home += 1;
+            self.ev.push(Ev::Bray { pan: b.xf as f32 });
+            return false;
         }
         true
     }
