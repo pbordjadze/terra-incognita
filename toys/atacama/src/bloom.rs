@@ -115,6 +115,8 @@ pub struct Cloud {
     /// A finger's id, or none: a rain off the sea.
     pub finger: Option<u64>,
     pub age: f32,
+    /// How dark it is: following the rain, slowly, so a cloud lightens and goes after it has rained.
+    pub dark: f32,
 }
 
 pub const MAX_CLOUDS: usize = 5;
@@ -197,7 +199,11 @@ impl Desert {
                         stage: Stage::Waiting,
                         age: 0.0,
                         soak: 0.0,
-                        bank: 1 + (hash(f, 5.0 + s) * 2.6) as u8,
+                        bank: if bare(i, j, k, hash(f, 6.0 + s)) {
+                            0
+                        } else {
+                            1 + (hash(f, 5.0 + s) * 2.6) as u8
+                        },
                         pollinated: false,
                         flown: false,
                         cropped: false,
@@ -280,6 +286,7 @@ impl Desert {
             left,
             finger,
             age: 0.0,
+            dark: 0.0,
         });
         self.events.push(Event::Rain { u });
     }
@@ -336,13 +343,16 @@ impl Desert {
             c.age += dt;
             let want = if c.left > 0.0 { 1.0 } else { 0.0 };
             c.rain += (want - c.rain) * (dt * 3.0).min(1.0);
+            let k = if c.rain > c.dark { 3.0 } else { 0.35 };
+            c.dark += (c.rain - c.dark) * (dt * k).min(1.0);
             if c.finger.is_none() {
                 c.left -= dt / 3.0;
                 c.u += self.wind * 0.004 * dt;
             }
             raining |= c.rain > 0.05;
         }
-        self.clouds.retain(|c| c.left > 0.0 || c.rain > 0.02);
+        self.clouds
+            .retain(|c| c.left > 0.0 || c.rain > 0.02 || c.dark > 0.04);
         self.dry_for = if raining { 0.0 } else { self.dry_for + dt };
         // left alone and gone over, the desert waits; then a rain comes in off the sea
         if self.dry_for > 22.0 && self.open_count < 120 && self.clouds.is_empty() {
@@ -478,8 +488,11 @@ impl Desert {
                 let (du, dr) = (goal[0] - b.u, goal[1] - b.row);
                 let d = (du * du * 30.0 + dr * dr * 0.05).sqrt();
                 let sp = (dt * 1.6 / d.max(0.05)).min(1.0);
-                b.u += du * sp + (b.phase * std::f32::consts::TAU).sin() * 0.002;
-                b.row += dr * sp;
+                // darting: a quick zigzag across its line, as a bee flies between flowers
+                let (t, kk) = (self.t, k as f32);
+                let zig = (t * 2.7 + kk * 1.3).sin().signum() * (t * 5.1 + kk).sin().abs();
+                b.u += du * sp + zig * 0.15 * dt;
+                b.row += dr * sp + (t * 3.3 + kk * 2.1).sin() * 1.2 * dt;
                 b.h += (goal[2] + 0.15 * (1.0 - sp) - b.h) * (dt * 4.0).min(1.0);
                 if d < 0.06 {
                     b.stay = 0.9 + 1.4 * hash(self.t, k as f32);
@@ -704,6 +717,15 @@ pub fn reach(u: f32, row: f32, i: usize, j: usize) -> f32 {
         let k = 1.0 - d2;
         k * k
     }
+}
+
+/// Whether a slot's ground holds no seed at all: open sand between the drifts of the bloom, and the near
+/// plain thinner than the far, so the flowers come up in clumps with bare ground between.
+fn bare(i: usize, j: usize, k: usize, r: f32) -> bool {
+    let x = i as f32 / NX as f32;
+    let y = j as f32;
+    let gap = (x * 7.3 + y * 0.9).sin() + (x * 3.1 - y * 1.7 + 2.0).sin() * 0.8;
+    gap > 1.1 || (j < 10 && (k == 3 || r < 0.25))
 }
 
 /// The height (m) a kind holds its flowers at.

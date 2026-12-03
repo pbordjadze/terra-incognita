@@ -126,10 +126,6 @@ pub fn flower(
                 // the stalk covers the stencils of the heads behind it: no dye on it
                 crate::stencil::cut(&mut st.dye, mid(a, b), &q, [1.0; 3]);
             }
-            // the knot shows only on the large near stems: on every stalk it was so many dots
-            if r > 16.0 * st.ppp {
-                knot(st, knee, w * 0.9, seed);
-            }
         } else {
             let q = crate::cut::bar(foot, top, w);
             st.fan(
@@ -166,9 +162,11 @@ pub fn flower(
     if r > 3.0 * st.ppp {
         // the black line drawn round it before it was cut: cut a hair outside the line
         head(kind, h, top, r + 1.8 * st.ppp, turn, work);
+        tilt(work, top, seed);
         st.fan(top, work, 0.0, Look::plain(INK, seed), 1.0, shadow);
     }
     head(kind, h, top, r, turn, work);
+    tilt(work, top, seed);
     let ink = if big { Ink::Veins } else { Ink::None };
     st.fan(
         top,
@@ -193,6 +191,21 @@ pub fn flower(
             1.0,
             false,
         );
+    }
+}
+
+/// Some heads turned on their stalks: squashed toward the eye and leaning, the same for the head and
+/// its line.
+fn tilt(work: &mut [[f32; 2]], c: [f32; 2], seed: f32) {
+    if crate::cut::hash(seed, 8.0) > 0.45 {
+        return;
+    }
+    let s = 0.5 + 0.4 * crate::cut::hash(seed, 9.0);
+    let shear = (crate::cut::hash(seed, 10.0) - 0.5) * 0.8;
+    for p in work.iter_mut() {
+        let dy = (p[1] - c[1]) * s;
+        p[0] += dy * shear;
+        p[1] = c[1] + dy;
     }
 }
 
@@ -245,12 +258,10 @@ pub fn petals(st: &mut Stand, kind: Kind, foot: [f32; 2], r: f32, t: f32, seed: 
 
 /// A knot of thread where two pieces are sewn.
 pub fn knot(st: &mut Stand, c: [f32; 2], r: f32, seed: f32) {
-    // a pale twist of thread round a dark hole, so the joint shows on dark card as on pale
-    let r = r.max(1.6 * st.ppp);
-    let k = ellipse(c, [r, r], 7, seed);
-    st.fan(c, &k, 0.0, Look::plain(0.9, seed), 1.0, false);
-    let h = ellipse(c, [r * 0.45, r * 0.45], 5, seed);
-    st.fan(c, &h, 0.0, Look::plain(INK, seed), 1.0, false);
+    // a small twist of dark thread: seen up close, not a dot on every joint
+    let r = (r * 0.6).max(0.8 * st.ppp);
+    let k = ellipse(c, [r, r], 6, seed);
+    st.fan(c, &k, 0.0, Look::plain(INK + 0.1, seed), 1.0, false);
 }
 
 /// A leaf of the rosette: a long strip pointed at its end, its midrib drawn.

@@ -20,6 +20,9 @@ pub struct Layout {
 
 /// A flower's open radius (m): the pata de guanaco's cup is some 4 to 5 cm, drawn a little large so the
 /// near ones can be seen to open.
+/// The nearest row the haze reaches.
+const HAZE: usize = 15;
+
 fn bloom_r(kind: Kind) -> f32 {
     match kind {
         Kind::Ananuca => 0.055,
@@ -90,6 +93,9 @@ impl Shot<'_> {
         self.wet(st);
         for j in (0..NZ).rev() {
             self.row(st, work, j);
+            if j == HAZE {
+                self.haze(st);
+            }
             if j == crate::guanaco::ROW as usize {
                 self.guanaco.lay(st, &self.at);
             }
@@ -150,6 +156,26 @@ impl Shot<'_> {
             Look::inked(0.8, Ink::Sand, 0.55, 6.0),
             1.0,
         );
+    }
+
+    /// The haze over the far plain: thin sheets of pale tissue laid over the far rows and the hills' feet,
+    /// overlapping most at the horizon, so the plain pales as it goes away.
+    fn haze(&self, st: &mut Stand) {
+        let a = self.at;
+        let bottom = a.ground(0.0, HAZE as f32)[1];
+        let top = a.hor - (bottom - a.hor) * 0.35;
+        for k in 0..5 {
+            let y = top + (bottom - top) * (k as f32 + 1.0) / 5.0;
+            let sheet = [[-4.0, top], [a.w + 4.0, top], [a.w + 4.0, y], [-4.0, y]];
+            st.fan(
+                [a.w * 0.5, (top + y) * 0.5],
+                &sheet,
+                0.0,
+                Look::plain(0.93, 90.0 + k as f32),
+                0.16,
+                false,
+            );
+        }
     }
 
     /// High fair-weather clouds, cut from pale card and outlined, drifting on the wind.
@@ -222,7 +248,7 @@ impl Shot<'_> {
         // the far rows cut smaller and fewer, for the depth of the plain
         let far = j as f32 / NZ as f32;
         let keep = SLOTS - ((far * 3.4) as usize).min(SLOTS - 1);
-        let small = 1.0 - 0.4 * far;
+        let small = 1.0 - 0.5 * far;
         for i in 0..NX {
             for k in 0..keep {
                 let s = (bloom::cell(i, j)) * SLOTS + k;
@@ -232,7 +258,8 @@ impl Shot<'_> {
                 let slot = &d.slots[s];
                 let u = (i as f32 + slot.at[0]) / NX as f32;
                 let row = j as f32 + slot.at[1];
-                let r = a.px(bloom_r(slot.kind), row) * small;
+                // each plant its own size
+                let r = a.px(bloom_r(slot.kind), row) * small * (0.7 + 0.55 * slot.own);
                 let grown = match stage {
                     Stage::Growing => t.min(1.0),
                     _ => 1.0,
@@ -256,7 +283,11 @@ impl Shot<'_> {
                     figures::stub(st, foot, top, r, s as f32);
                     continue;
                 }
-                let head = head_of(stage, t);
+                // a few open late, or face away: half-open heads among the open
+                let head = match head_of(stage, t) {
+                    Head::Open if slot.own < 0.18 => Head::Half,
+                    h => h,
+                };
                 if stage == Stage::Seeding {
                     figures::petals(st, slot.kind, foot, r, t, s as f32);
                 }
@@ -288,7 +319,11 @@ impl Shot<'_> {
         st.fan(c, &e, 0.0, Look::plain(tone, seed), 1.0, false);
         if stage == Stage::Open {
             if let Some(col) = figures::dye(kind, figures::Head::Open) {
-                crate::stencil::cut(&mut st.dye, c, &e, col);
+                // the dye thins toward the horizon, as colour does through the haze
+                let a = self.at;
+                let near = (((c[1] - a.hor) / (a.h - a.hor)) * 5.0).clamp(0.0, 1.0);
+                let k = 0.3 + 0.7 * near;
+                crate::stencil::cut(&mut st.dye, c, &e, col.map(|v| 1.0 + (v - 1.0) * k));
             }
         }
     }
@@ -302,8 +337,9 @@ impl Shot<'_> {
             }
             let c = a.above(b.u, b.row.max(0.0), b.h);
             // drawn larger than life, but kept smaller than the near heads they work
-            let r = (a.px(0.012, b.row.max(0.0)) * 4.0).clamp(3.0 * a.ppp, 7.5 * a.ppp);
-            let flap = (self.drawing / 2 + k as i64) % 2 == 0;
+            let r = (a.px(0.012, b.row.max(0.0)) * 4.0).clamp(2.2 * a.ppp, 4.5 * a.ppp);
+            // the wings flutter every exposure, faster than the pieces move
+            let flap = (self.drawing + k as i64) % 2 == 0;
             figures::bee(st, c, r, flap, 0.0, 40.0 + k as f32);
         }
     }
@@ -327,7 +363,7 @@ impl Shot<'_> {
             let ground = a.ground(c.u, c.row);
             let w = a.w * (0.5 - 0.25 * far);
             let y = a.hor * (0.42 + 0.35 * far);
-            let base = figures::cloud(st, [ground[0], y], w, c.rain, 60.0 + k as f32);
+            let base = figures::cloud(st, [ground[0], y], w, c.dark, 60.0 + k as f32);
             if c.rain < 0.05 {
                 continue;
             }

@@ -66,3 +66,25 @@ Fixed:
   a path of stubs until they go back to seed.
 - The far rows have fewer flowers, cut smaller.
 - The toy's words pass the words check (demo 50 characters, rules about 60 words, "The rules are above.").
+
+## Fresh critic, round 3 (from the batch's thread; the last)
+
+Close. Still wrong: the full-bloom foreground is a dense, even field of identical yellow stars that looks
+generated; the bees are striped pills hovering in a band; pale joint dots remain on the near stalks and the
+guanaco's legs; the far field doesn't recede; the cloud should lighten slowly after the rain, and the rain's
+sound might go on after the rain stops.
+
+Fixed:
+- Part of the ground holds no seed, so the flowers come up in clumps with bare sand between, and the near
+  plain is thinner. Each plant has its own size, a few heads open late (half-open), and some are turned on
+  their stalks, squashed and leaning.
+- The bees are smaller, their wings flutter every exposure, and they dart in a zigzag between flowers.
+- No knots on the stalks. The guanaco's knots are small twists of dark thread.
+- The far rows are cut smaller. Sheets of pale tissue lie over the far plain and the hills' feet, thickest at
+  the horizon, and the stencil dye thins toward it.
+- A cloud now lightens slowly after its rain, and goes. The rain's sound was measured on the rain plan's
+  audio: its high band falls back to the level it had before the rain within a second of the rain ending,
+  so nothing goes on after it.
+
+Close: this was the last round, as agreed with the batch's thread. Its fixes were checked by the maker
+against the re-rendered evidence.
