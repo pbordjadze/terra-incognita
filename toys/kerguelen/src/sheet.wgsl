@@ -1,0 +1,72 @@
+// One drawing on its frame of the Animographe's 70 mm strip, as the light table shows it from behind: colour
+// laid on the gelatine in flat washes (the deep sea, the shallow plateau, the bloom's three strengths, the
+// land), and lines in ink only at the edges ("au trait"). Each drawing is drawn anew, so the hand's line
+// and the washes' unevenness wander a little from one drawing to the next.
+//
+// world: km on the map. The field (4 km a cell): x chlorophyll (mg/m³), y iron, z depth (km), w signed
+// distance to the coast (tens of km, land positive).
+// p0: the drawing's number, pixels a point, Heard Island's place (km).
+
+fn cell_at(km: vec2<f32>) -> vec4<f32> {
+  let c = clamp(km / 4.0, vec2<f32>(0.5), u.grid - vec2<f32>(0.5));
+  return fld(c);
+}
+
+// the drawing's strength of bloom, as stops above the open sea's 0.25 mg/m³
+fn stops(chl: f32) -> f32 {
+  return log2(max(chl, 0.05) / 0.25);
+}
+
+// an ink line along level `lev` of `f`, whose change a pixel is `fw`, half `w` pixels wide
+fn ink(f: f32, lev: f32, fw: f32, w: f32) -> f32 {
+  let d = abs(f - lev) / max(fw, 1e-5);
+  return 1.0 - smoothstep(w * 0.55, w * 1.25, d);
+}
+
+fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
+  let d = u.p0.x;
+  let k = u.p0.y;
+  let heard = u.p0.zw;
+  let s1 = vec2<f32>(fract(d * 0.6180339) * 97.0, fract(d * 0.4142135) * 89.0);
+  // the pen's hand, and the brush's, each its own wander, new each drawing
+  let pen = vec2<f32>(noise2(world / 45.0 + s1) - 0.5, noise2(world / 45.0 + s1 + vec2<f32>(31.0, 7.0)) - 0.5) * 7.0;
+  let brush = vec2<f32>(noise2(world / 70.0 - s1) - 0.5, noise2(world / 70.0 - s1 + vec2<f32>(13.0, 3.0)) - 0.5) * 9.0;
+  let fl = cell_at(world + pen);
+  let fc = cell_at(world + brush);
+  let l_line = stops(fl.x);
+  let coast_line = fl.w;
+  // (derivatives before any branch, as the browser's compiler asks)
+  let w_l = fwidth(l_line);
+  let w_c = fwidth(coast_line);
+
+  let light = vec3<f32>(1.0, 0.975, 0.92);
+  let l = stops(fc.x);
+  let deep = step(1.0, fc.z);
+  var dye = mix(vec3<f32>(0.62, 0.80, 0.90), vec3<f32>(0.36, 0.55, 0.82), deep);
+  dye = mix(dye, vec3<f32>(0.16, 0.55, 0.56), step(1.25, l));
+  dye = mix(dye, vec3<f32>(0.33, 0.70, 0.38), step(2.25, l));
+  dye = mix(dye, vec3<f32>(0.80, 0.86, 0.34), step(3.15, l));
+  // the land: moor and rock in ochre; Heard Island under its ice, the film left clear
+  let land = step(0.0, fc.w);
+  let ice = 1.0 - smoothstep(18.0, 26.0, length(world + brush - heard));
+  dye = mix(dye, mix(vec3<f32>(0.74, 0.56, 0.30), vec3<f32>(0.95, 0.95, 0.92), ice), land);
+  // a wash is never even: thicker where the brush paused, streaked along its stroke
+  let wash = 1.0 + (noise2(world / 110.0 + s1 * 0.5) - 0.5) * 0.16 + (noise2(vec2<f32>(dot(world, vec2<f32>(0.6, 0.8)) / 9.0, dot(world, vec2<f32>(-0.8, 0.6)) / 160.0) + s1) - 0.5) * 0.07;
+  var c = light * clamp(dye * wash, vec3<f32>(0.0), vec3<f32>(1.0));
+
+  // iron in the water, stippled in rust: a dot drawn where the pen happened to fall, more where more iron
+  let cell = floor(px / (6.0 * k));
+  let h = hash2(cell + s1);
+  let at = (cell + vec2<f32>(hash2(cell - s1), hash2(cell + s1.yx))) * 6.0 * k;
+  let dot_ = 1.0 - smoothstep(0.7 * k, 1.2 * k, length(px - at));
+  let iron = step(h, clamp((fc.y - 0.06) * 0.5, 0.0, 0.42)) * dot_ * (1.0 - land);
+  c = mix(c, vec3<f32>(0.55, 0.24, 0.10), iron * 0.9);
+
+  // the ink: the coast in black, the bloom's edges in green ink, each line's weight changing with the hand
+  let weight = (0.85 + 0.5 * noise2(world / 30.0 + s1.yx)) * k;
+  let coast = ink(coast_line, 0.0, w_c, 1.25 * weight);
+  let edge = max(ink(l_line, 1.25, w_l, 0.9 * weight), ink(l_line, 2.25, w_l, 0.75 * weight)) * (1.0 - step(0.0, fl.w));
+  c = mix(c, vec3<f32>(0.06, 0.24, 0.16), edge * 0.9);
+  c = mix(c, vec3<f32>(0.07, 0.06, 0.07), coast);
+  return vec4<f32>(c, 1.0);
+}

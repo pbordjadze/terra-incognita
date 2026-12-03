@@ -1,0 +1,363 @@
+//! The drawings and the machine that shows them. A few times a second a new drawing is made of the sea as it
+//! is (`sheet.wgsl`: the washes and the ink of a frame of the 70 mm strip, with the current's lines and a
+//! tap's ring inked over it by hand), and put beside the last one; every frame the Animographe's turning
+//! polariser shows the two dissolving one into the other (`camera.wgsl`).
+
+use crate::sea::{Sea, FX, FY, H_KM, W_KM};
+use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::field::Field;
+use toy_kit::paint::Painter;
+use toy_kit::Gpu;
+
+/// The current's inked lines: how many, their most segments and each segment's length (km).
+const FLOATERS: usize = 70;
+const TAIL: usize = 14;
+const SEG_KM: f32 = 8.0;
+/// Where on the map the islands are (km), which the view keeps in sight.
+const ISLANDS_Y: f32 = 330.0;
+
+/// Where the map lies on the screen: pixels a km, and the km at the screen's centre.
+#[derive(Clone, Copy, Debug)]
+pub struct View {
+    pub scale: f32,
+    pub center: [f32; 2],
+    pub size: [f32; 2],
+}
+
+impl View {
+    pub fn new(w: u32, h: u32) -> View {
+        let (w, h) = (w.max(1) as f32, h.max(1) as f32);
+        let scale = if h / w >= H_KM / W_KM {
+            h / H_KM
+        } else {
+            w / W_KM
+        };
+        let vis = h / scale;
+        let top = (ISLANDS_Y - 0.3 * vis).clamp(0.0, (H_KM - vis).max(0.0));
+        // across, the plume's side a little nearer the middle, as far as the map allows
+        let half = w / scale * 0.5;
+        let cx = (W_KM * 0.5 + 60.0).clamp(half.min(W_KM * 0.5), (W_KM - half).max(W_KM * 0.5));
+        View {
+            scale,
+            center: [cx, top + vis * 0.5],
+            size: [w, h],
+        }
+    }
+    /// A pixel's place on the map (km).
+    pub fn km(&self, px: [f32; 2]) -> [f32; 2] {
+        [
+            self.center[0] + (px[0] - self.size[0] * 0.5) / self.scale,
+            self.center[1] + (px[1] - self.size[1] * 0.5) / self.scale,
+        ]
+    }
+    pub fn px(&self, km: [f32; 2]) -> [f32; 2] {
+        [
+            (km[0] - self.center[0]) * self.scale + self.size[0] * 0.5,
+            (km[1] - self.center[1]) * self.scale + self.size[1] * 0.5,
+        ]
+    }
+    fn visible(&self, km: [f32; 2], margin: f32) -> bool {
+        let p = self.px(km);
+        p[0] > -margin
+            && p[1] > -margin
+            && p[0] < self.size[0] + margin
+            && p[1] < self.size[1] + margin
+    }
+}
+
+struct Floater {
+    p: [f32; 2],
+    age: f32,
+    life: f32,
+}
+
+/// A tap's ring, inked round where the iron went in.
+struct Mark {
+    p: [f32; 2],
+    age: f32,
+}
+
+fn texture(gpu: &Gpu, label: &str, w: u32, h: u32, usage: wgpu::TextureUsages) -> wgpu::Texture {
+    gpu.texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: w.max(1),
+            height: h.max(1),
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: gpu.format,
+        usage,
+        view_formats: &[],
+    })
+}
+
+pub struct Drawing {
+    field: Field,
+    camera: Backdrop,
+    painter: Painter,
+    sheet: wgpu::Texture,
+    sheet_view: wgpu::TextureView,
+    pair: wgpu::Texture,
+    pub view: View,
+    size: [u32; 2],
+    texels: Vec<[f32; 4]>,
+    floaters: Vec<Floater>,
+    marks: Vec<Mark>,
+    rng: u32,
+    /// which half of the pair holds the newer drawing
+    newer: u32,
+}
+
+fn pair_and_camera(gpu: &Gpu, w: u32, h: u32) -> (wgpu::Texture, wgpu::Texture, Backdrop) {
+    let sheet = texture(
+        gpu,
+        "kerguelen-sheet",
+        w,
+        h,
+        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+    );
+    let pair = texture(
+        gpu,
+        "kerguelen-pair",
+        2 * w.max(1),
+        h,
+        wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+    );
+    let camera = Backdrop::textured(
+        gpu,
+        "kerguelen-camera",
+        include_str!("camera.wgsl"),
+        &pair.create_view(&Default::default()),
+    );
+    (sheet, pair, camera)
+}
+
+impl Drawing {
+    pub fn new(gpu: &Gpu, w: u32, h: u32) -> Drawing {
+        let field = Field::new(
+            gpu,
+            "kerguelen-sheet",
+            [FX as u32, FY as u32],
+            include_str!("sheet.wgsl"),
+            None,
+        );
+        let (sheet, pair, camera) = pair_and_camera(gpu, w, h);
+        let sheet_view = sheet.create_view(&Default::default());
+        Drawing {
+            field,
+            camera,
+            painter: Painter::new(gpu),
+            sheet,
+            sheet_view,
+            pair,
+            view: View::new(w, h),
+            size: [w.max(1), h.max(1)],
+            texels: Vec::with_capacity(FX * FY),
+            floaters: Vec::with_capacity(FLOATERS),
+            marks: Vec::new(),
+            rng: 0x1968_0429,
+            newer: 0,
+        }
+    }
+
+    pub fn ready(&mut self) -> bool {
+        self.field.ready() & self.camera.ready()
+    }
+
+    pub fn resize(&mut self, gpu: &Gpu, w: u32, h: u32) {
+        let (sheet, pair, camera) = pair_and_camera(gpu, w, h);
+        self.sheet_view = sheet.create_view(&Default::default());
+        self.sheet = sheet;
+        self.pair = pair;
+        self.camera = camera;
+        self.view = View::new(w, h);
+        self.size = [w.max(1), h.max(1)];
+        self.floaters.clear();
+    }
+
+    fn rand(&mut self) -> f32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        self.rng as f32 / u32::MAX as f32
+    }
+
+    pub fn mark(&mut self, p: [f32; 2]) {
+        if self.marks.len() > 12 {
+            self.marks.remove(0);
+        }
+        self.marks.push(Mark { p, age: 0.0 });
+    }
+
+    /// The current's lines drift with the water (`dt` days; `secs` toy seconds), and new ones are
+    /// begun where old ones ran off, ran aground or ended.
+    pub fn drift(&mut self, sea: &Sea, dt: f32, secs: f32) {
+        for m in &mut self.marks {
+            m.age += secs;
+        }
+        self.marks.retain(|m| m.age < 1.2);
+        let view = self.view;
+        let mut k = 0;
+        while k < self.floaters.len() {
+            let f = &mut self.floaters[k];
+            let v = sea.flow(f.p);
+            f.p[0] += v[0] * dt;
+            f.p[1] += v[1] * dt;
+            f.age += dt;
+            let gone = f.age > f.life
+                || !view.visible(f.p, 40.0)
+                || sea.land(f.p)
+                || !f.p.iter().all(|x| x.is_finite());
+            if gone {
+                self.floaters.swap_remove(k);
+            } else {
+                k += 1;
+            }
+        }
+        let mut tries = 0;
+        while self.floaters.len() < FLOATERS && tries < 8 {
+            tries += 1;
+            let px = [self.rand() * view.size[0], self.rand() * view.size[1]];
+            let p = view.km(px);
+            if sea.land(p) {
+                continue;
+            }
+            let life = 6.0 + 8.0 * self.rand();
+            self.floaters.push(Floater { p, age: 0.0, life });
+        }
+    }
+
+    /// The pen's lines for this drawing: from each floater a short line along the current, longer where it
+    /// runs faster, curling where the eddies turn it; and the taps' rings.
+    fn ink(&mut self, sea: &Sea, d: i64, k: f32) {
+        let view = self.view;
+        let seed = d as f32 * 0.37;
+        for (i, f) in self.floaters.iter().enumerate() {
+            let fade = (f.age / 2.0).min(1.0) * ((f.life - f.age) / 2.0).clamp(0.0, 1.0);
+            let v0 = sea.flow(f.p);
+            let speed = v0[0].hypot(v0[1]);
+            let n = ((speed / 2.2) as usize).clamp(0, TAIL);
+            if fade <= 0.0 || n < 2 {
+                continue;
+            }
+            let jitter = |q: f32| ((q + seed + i as f32 * 1.7).sin() * 43758.545).fract() - 0.5;
+            let mut p = f.p;
+            let mut a = view.px(p);
+            for s in 0..n {
+                let v = sea.flow(p);
+                let m = v[0].hypot(v[1]).max(1e-3);
+                p = [p[0] + v[0] / m * SEG_KM, p[1] + v[1] / m * SEG_KM];
+                let b = view.px(p);
+                let b = [
+                    b[0] + jitter(s as f32) * 0.8 * k,
+                    b[1] + jitter(s as f32 + 9.0) * 0.8 * k,
+                ];
+                let along = 1.0 - s as f32 / n as f32;
+                self.painter.line(
+                    a,
+                    b,
+                    (0.45 + 0.45 * along) * k,
+                    0.7,
+                    [0.06, 0.10, 0.32, 0.85 * fade * (0.4 + 0.6 * along)],
+                );
+                a = b;
+            }
+        }
+        for m in &self.marks {
+            let c = view.px(m.p);
+            let t = m.age / 1.2;
+            let r = (10.0 + 34.0 * t.sqrt()) * k;
+            self.painter
+                .ring(c, r, 1.1 * k, 0.8, [0.45, 0.17, 0.06, 0.9 * (1.0 - t)]);
+            self.painter.disc(
+                c,
+                (5.0 * (1.0 - t)).max(0.0) * k,
+                0.8,
+                [0.50, 0.20, 0.07, 1.0 - t],
+            );
+        }
+    }
+
+    /// Makes drawing `d` of the sea as it is now and lays it beside the last.
+    pub fn make(&mut self, gpu: &Gpu, sea: &Sea, d: i64, ppp: f32) {
+        sea.texels(&mut self.texels);
+        self.field.upload(gpu, &self.texels);
+        let heard = crate::sea::km_of(73.52, -53.08);
+        let v = self.view;
+        let params = BackdropParams {
+            time: 0.0,
+            scale: v.scale,
+            center: v.center,
+            p: [
+                (d % 9973) as f32,
+                ppp,
+                heard[0],
+                heard[1],
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ],
+        };
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        self.field
+            .render(gpu, &mut enc, &self.sheet_view, self.size, &params, true);
+        self.ink(sea, d, ppp);
+        self.painter
+            .render(gpu, &mut enc, &self.sheet_view, self.size, None);
+        self.newer ^= 1;
+        enc.copy_texture_to_texture(
+            self.sheet.as_image_copy(),
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.pair,
+                mip_level: 0,
+                origin: wgpu::Origin3d {
+                    x: self.newer * self.size[0],
+                    y: 0,
+                    z: 0,
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::Extent3d {
+                width: self.size[0],
+                height: self.size[1],
+                depth_or_array_layers: 1,
+            },
+        );
+        gpu.queue.submit([enc.finish()]);
+    }
+
+    /// The frame: the two drawings through the polariser at `turn` (0..1 of its quarter turn).
+    pub fn show(
+        &mut self,
+        gpu: &Gpu,
+        target: &wgpu::TextureView,
+        turn: f32,
+        frame: f32,
+        ppp: f32,
+        motion: bool,
+    ) {
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        let params = BackdropParams {
+            time: 0.0,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                self.newer as f32,
+                turn.clamp(0.0, 1.0),
+                frame,
+                ppp,
+                if motion { 1.0 } else { 0.0 },
+                0.0,
+                0.0,
+                0.0,
+            ],
+        };
+        self.camera
+            .render(gpu, &mut enc, target, self.size, &params);
+        gpu.queue.submit([enc.finish()]);
+    }
+}
