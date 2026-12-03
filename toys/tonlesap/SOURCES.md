@@ -38,7 +38,9 @@ like Kampong Phluk's (stilts about 7.5 m above the bank); the composition (a hou
 the water, the palms) is invented, and so is the gap in the trees downstream where the palace's
 spire shows on the horizon (a tiered roof and a spire after the Throne Hall Busy photographed, drawn small
 and generic, to tell downstream from up). The rafts (small, kept to the middle distance) and single plants are generic floating plants, flowering
-like water hyacinth; the four houses' roofs (a thatch hip, a woven gable end, a tin lean-to, a tall thatch
+like water hyacinth (each flower a small bright point, so the plate draws it as a streak with a sharp head);
+near the turn a raft just gone past the edge is kept to come back; the stilts and the bank are dark below a
+high-water mark at 8.9 m, our figure; the four houses' roofs (a thatch hip, a woven gable end, a tin lean-to, a tall thatch
 with a veranda roof) are generic too; the coconut palms are generic. What floats is shown drifting 1.6
 times the water's own speed (else it would barely cross the plate before the river turned). The year
 runs a month every seven and a half seconds, and all but waits while the shutter is held open.

@@ -33,7 +33,7 @@ fn silver(l: vec3<f32>, sens: vec3<f32>) -> f32 {
   let e = dot(l, sens) / dot(sens, vec3<f32>(1.0));
   // first development: the negative's density rises along its curve with the log of the exposure
   let logE = log2(max(e * pu.a.w, 1e-5));
-  let neg = 1.0 / (1.0 + exp(-1.45 * (logE + 0.25)));
+  let neg = 1.0 / (1.0 + exp(-1.7 * (logE + 0.25)));
   // reversal: the silver left is what the first development did not take
   return pow(10.0, -2.0 * (1.0 - neg)) * 0.97 + 0.012;
 }

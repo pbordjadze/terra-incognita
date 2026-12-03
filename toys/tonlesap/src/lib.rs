@@ -367,7 +367,7 @@ impl Toy for TonleSap {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Each monsoon the Mekong rises above Cambodia's Great Lake. Which way does the river between them run?",
-            "Backward, away from the palace spire downstream, up into the lake, which grows about fivefold. In October it turns.",
+            "Backward: left, away from the palace spire, up into the lake, which grows about fivefold. In October it turns; watch the stilts.",
             "Drag through the months. Tap the water to drop plants. Hold for a longer exposure.",
         ]))
     }

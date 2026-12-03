@@ -132,3 +132,30 @@ What changed:
 
 Left open: the reversal is still shown only by what drifts (no arrow or label, by design); the tree line
 is still a flat band behind the houses.
+
+## Round 4 (December 3, 2026): fresh critic, from the stills and the start film
+
+Verdict: not yet. The turn still doesn't read: the rafts leave, the water sits empty from about 5 to 8 s,
+then green blobs arrive, which looks like "plants left, others arrived". The strongest cue is the water
+dropping and the stilts lengthening. The flower heads don't show as streaks, even at full size. Ranked
+fixes: keep a raft on screen through the turn; small bright violet-white flower points that streak with a
+sharp head; make the water level the headline with a wet high-water band on the stilts, and a cue to which
+way the lake lies; monsoon frames closer to the dry one (deeper greens, violet sky and shadows, more
+contrast, less beige fog); a hold that keeps the houses sharp; lit crowns to break the flat tree line.
+
+What changed in the last build:
+- Through the turn: when the current is weak a raft just gone past the edge is kept (it comes back past
+  the same houses once the river turns) and a new one comes in already inside the plate; a simulation of
+  the start film keeps thirteen or more rafts in view at every second through the turn. Rafts come nearer
+  (7–45 m), still small.
+- Each flower is a small point far brighter than the leaves, so the plate draws a streak with its head
+  sharp and bright and its tail fading.
+- The stilts (and the bank's mud) are soaked dark below the year's high-water mark, with a pale scum
+  line at the mark: as the lake drains, the dark band stands above the falling water. The rules' answer now
+  says the backward river runs left, away from the palace spire, and to watch the stilts.
+- Monsoon colour: less haze, a more violet sky, a steeper emulsion curve for contrast; lit tops on the
+  far tree line.
+- The hold already keeps the houses sharp: the year waits while it is held.
+
+Called after 4 rounds; the owner judges. Left open: whether the turn reads to someone not told, and the
+lower water near the plate's foot is sparse in the flood months.

@@ -32,6 +32,8 @@ const FAR: f32 = 85.0;
 const BANK: f32 = 3.0;
 const FLOOR: f32 = 10.5;
 const NONE: f32 = 1.0e9;
+// the year's high water at the village (metres), marked on the stilts
+const HIGH_WATER: f32 = 8.9;
 
 fn h1(x: f32) -> f32 { return fract(sin(x * 127.1) * 43758.5453); }
 fn h2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }
@@ -50,7 +52,7 @@ fn sky(u: f32, up: f32) -> vec3<f32> {
   // up: how far above the horizon, as a slope (elevation over distance)
   let wet = s.river.z;
   let a = clamp(up * 2.2, 0.0, 1.0);
-  var c = mix(vec3<f32>(0.84, 0.86, 0.88), mix(vec3<f32>(0.36, 0.55, 0.95), vec3<f32>(0.48, 0.6, 0.9), wet), sqrt(a));
+  var c = mix(vec3<f32>(0.84, 0.86, 0.88), mix(vec3<f32>(0.36, 0.55, 0.95), vec3<f32>(0.5, 0.5, 0.92), wet), sqrt(a));
   // the monsoon's towering clouds, lit white on their tops and grey beneath; the dry season's thin haze;
   // they drift slowly
   let p = vec2<f32>(u / max(up + 0.06, 0.06) * 0.35 + s.a.z * 0.004, 1.0 / (up + 0.08));
@@ -71,7 +73,7 @@ fn far_bank(x: f32, e: f32) -> vec4<f32> {
   // the mud face of the bank, banded by the year's old waterlines
   if (e < top) {
     let band = 0.5 + 0.5 * sin(e * 6.0 + n1(x * 0.3) * 2.0);
-    c = vec4<f32>(mix(vec3<f32>(0.5, 0.4, 0.28), vec3<f32>(0.4, 0.33, 0.24), band) * (0.85 + 0.2 * n1(x * 1.3)), 1.0);
+    c = vec4<f32>(mix(vec3<f32>(0.5, 0.4, 0.28), vec3<f32>(0.4, 0.33, 0.24), band) * (0.85 + 0.2 * n1(x * 1.3)) * select(1.0, 0.6, e < HIGH_WATER), 1.0);
   }
   // downstream, a gap in the trees: the land runs flat to Phnom Penh, and the palace's spire stands there
   let gap = smoothstep(9.2, 9.8, x) * (1.0 - smoothstep(12.0, 12.6, x));
@@ -79,7 +81,8 @@ fn far_bank(x: f32, e: f32) -> vec4<f32> {
   let far_top = top + (9.0 + 4.0 * fbm(vec2<f32>(x * 0.06, 7.0)) + 1.5 * sqrt(max(0.0, 1.0 - pow(fract(x * 0.22 + n1(x * 0.07)) * 2.0 - 1.0, 2.0)))) * (1.0 - gap);
   if (e < far_top && e > top - 0.2) {
     let leaf = n2(vec2<f32>(x, e) * 0.5);
-    c = vec4<f32>(mix(vec3<f32>(0.3, 0.42, 0.26), vec3<f32>(0.42, 0.52, 0.34), leaf) * (0.8 + 0.2 * (e - top) / 12.0), 1.0);
+    let rim = smoothstep(far_top - 0.9, far_top - 0.1, e) * step(0.5, n1(x * 0.4));
+    c = vec4<f32>(mix(vec3<f32>(0.24, 0.4, 0.2), vec3<f32>(0.4, 0.55, 0.28), leaf) * (0.75 + 0.2 * (e - top) / 12.0 + 0.5 * rim), 1.0);
   }
   // the trees along it: round crowns on short trunks, a green mass lit from above
   let cell = floor(x / 7.0);
@@ -122,7 +125,7 @@ fn far_bank(x: f32, e: f32) -> vec4<f32> {
     }
   }
   // the haze over 260 m of wet air
-  let haze = mix(0.1, 0.18, s.river.z);
+  let haze = mix(0.1, 0.05, s.river.z);
   return vec4<f32>(mix(c.rgb, vec3<f32>(0.8, 0.82, 0.83), haze), c.a);
 }
 
@@ -275,7 +278,9 @@ fn house(h: House, x: f32, e: f32, near: bool) -> vec4<f32> {
       // round posts, lit on the left, darker where the floods have soaked them
       let side = (fract(posts + 0.5) - 0.5) * w / 6.0 / pw;
       let round = sqrt(max(1.0 - side * side, 0.0)) * (0.85 - 0.35 * side);
-      let soaked = mix(0.7, 1.0, smoothstep(h.base + 1.0, fl - 1.0, e));
+      // below the year's high water the posts are soaked dark and slimed, a pale line of dried scum at
+      // the mark: as the lake drains the dark band stands out above the falling water
+      let soaked = select(1.05, 0.5, e < HIGH_WATER) * select(1.0, 1.9, abs(e - HIGH_WATER) < 0.12);
       c = vec4<f32>(vec3<f32>(0.46, 0.37, 0.27) * (0.35 + 0.75 * round) * soaked * (0.85 + 0.25 * n1(e * 2.0 + floor(posts) * 5.0)), 1.0);
     }
     let brace = abs(fract((e - h.base) / 3.0 + X * 2.0) - 0.5);
@@ -492,7 +497,7 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
     if (dp < rad * (0.8 + 0.3 * n2(pq * 9.0 + gc))) {
       let leaf = n2(pq * 10.0 + gc * 3.0);
       c = mix(vec3<f32>(0.18, 0.4, 0.1), vec3<f32>(0.46, 0.66, 0.2), leaf) * (0.65 + 0.6 * leaf);
-      if (h2(gc + 4.2) > 0.4 && length(pq - vec2<f32>(0.05, 0.08)) < rad * 0.4) { c = vec3<f32>(0.95, 0.86, 1.05); }
+      if (h2(gc + 4.2) > 0.4 && length(pq - vec2<f32>(0.05, 0.08)) < 0.11) { c = vec3<f32>(4.2, 3.6, 5.2); }
     }
   }
   // the rafts of floating plants, and the darker water just round them
@@ -511,7 +516,9 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
         c = mix(vec3<f32>(0.2, 0.4, 0.1), vec3<f32>(0.42, 0.6, 0.2), leaf) * lit;
         // the hyacinth's pale spikes of flowers standing up from the middle: the brightest things on the
         // water, so a long plate draws each into a streak with a sharp head and a fading tail
-        if (d < edge * 0.45 && n2(q * 7.0 + r.w * 11.0) > 0.4) { c = vec3<f32>(0.95, 0.86, 1.05); }
+        // (a point, small and catching the sun far brighter than the leaves)
+        let head = vec2<f32>(0.15 * (r.w - 0.5), 0.0);
+        if (length(q - head) < 0.13 + 0.05 * r.z) { c = vec3<f32>(4.2, 3.6, 5.2); }
       }
     }
   }
