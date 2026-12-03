@@ -103,7 +103,7 @@ fn copies(x: f64, strip: &Strip, margin: f64) -> impl Iterator<Item = f64> {
 
 /// Everything on the strip for exposure `e`.
 pub fn lay(p: &mut Painter, pass: &Pass, strip: &Strip, e: u64, still: bool) {
-    let mut r = Rng(0xA5A5_1923 ^ e.wrapping_mul(0x9E37_79B9) | 1);
+    let mut r = Rng((0xA5A5_1923 ^ e.wrapping_mul(0x9E37_79B9)) | 1);
     // (with Reduce Motion the strip is laid the same way each time: nothing jumps)
     let jit = if still { 0.0 } else { 1.0 };
     moon(p, strip, pass.on[MOON]);
@@ -193,12 +193,12 @@ fn surface(p: &mut Painter, strip: &Strip, t: f64) {
 fn pepper(p: &mut Painter, strip: &Strip, r: &mut Rng, jit: f64) {
     let n = 45;
     for _ in 0..n {
-        let x = r.next() * strip.size[0];
-        let y = r.next() * strip.size[1] * 0.93;
-        let rad = (0.5 + 1.3 * r.next() * r.next()) * strip.ppp;
+        let x = r.uniform() * strip.size[0];
+        let y = r.uniform() * strip.size[1] * 0.93;
+        let rad = (0.5 + 1.3 * r.uniform() * r.uniform()) * strip.ppp;
         let c = [x as f32, y as f32];
         p.disc(c, rad as f32, 0.4, keep(1.0));
-        if jit > 0.0 && r.next() < 0.5 {
+        if jit > 0.0 && r.uniform() < 0.5 {
             let o = rad * 0.8;
             p.disc(
                 [
@@ -218,7 +218,10 @@ fn pins(p: &mut Painter, strip: &Strip, u: f64, r: &mut Rng) {
     let speed = (u.abs() / 0.5).min(2.5);
     let n = (5.0 + 9.0 * speed) as usize;
     for _ in 0..n {
-        let c = [r.next() * strip.size[0], r.range(0.12, 0.8) * strip.size[1]];
+        let c = [
+            r.uniform() * strip.size[0],
+            r.range(0.12, 0.8) * strip.size[1],
+        ];
         let calm = (1.0 - speed).max(0.0);
         let ang = r.signed() * (0.12 + 3.0 * calm);
         let dir = if u < 0.0 { -1.0 } else { 1.0 };
@@ -236,7 +239,7 @@ fn pins(p: &mut Painter, strip: &Strip, u: f64, r: &mut Rng) {
 /// haze of finer salt round them.
 fn salt(p: &mut Painter, strip: &Strip, c: &Cloud, e: u64, jit: f64) {
     let fresh = (-c.age / 6.0).exp();
-    let mut r = Rng((c.seed as u64) << 20 ^ (e as f64 * jit) as u64 | 1);
+    let mut r = Rng((((c.seed as u64) << 20) ^ (e as f64 * jit) as u64) | 1);
     for x in copies(c.p[0], strip, c.r + 2.0) {
         let mid = strip.flat([x, c.p[1]]);
         let rad = c.r * strip.s;
@@ -248,16 +251,16 @@ fn salt(p: &mut Painter, strip: &Strip, c: &Cloud, e: u64, jit: f64) {
                 [(mid[0] + o[0]) as f32, (mid[1] + o[1]) as f32],
                 hz as f32,
                 (rad * 0.45) as f32,
-                keep((0.10 + 0.2 * fresh) * c.mass.min(1.2)),
+                keep((0.12 + 0.35 * fresh) * c.mass.min(1.2)),
             );
         }
-        let n = ((40.0 + 120.0 * fresh) * c.mass.min(1.4)) as usize;
+        let n = ((60.0 + 220.0 * fresh) * c.mass.min(1.4)) as usize;
         for _ in 0..n {
             // a gaussian-ish scatter: the sum of three throws
             let gx = (r.signed() + r.signed() + r.signed()) / 3.0;
             let gy = (r.signed() + r.signed() + r.signed()) / 3.0;
             let q = [mid[0] + gx * rad * 1.6, mid[1] + gy * rad * 1.3];
-            let g = (0.45 + 1.0 * r.next() * r.next()) * strip.ppp;
+            let g = (0.45 + 1.0 * r.uniform() * r.uniform()) * strip.ppp;
             p.disc([q[0] as f32, q[1] as f32], g as f32, 0.35, keep(0.95));
         }
     }
@@ -466,7 +469,7 @@ fn grouper_card(p: &mut Painter, strip: &Strip, g: &Grouper, off: [f64; 2]) {
             keep(a),
         );
         // the marbling punched through
-        let mut r = Rng(g.seed as u64 * 2_654_435_761 | 1);
+        let mut r = Rng((g.seed as u64 * 2_654_435_761) | 1);
         for _ in 0..5 {
             let u = r.range(0.14, 0.66);
             let v = r.signed() * deep * 0.6;
@@ -486,7 +489,7 @@ fn reef(p: &mut Painter, strip: &Strip) {
     let mut x = x0;
     while x < r + 1.0 {
         let mut rng = Rng(((x * 7.0).round() as i64 as u64).wrapping_mul(0x2545_F491) | 1);
-        let h = 0.35 + 0.6 * rng.next() + 0.5 * (x * 0.6).sin().max(0.0);
+        let h = 0.35 + 0.6 * rng.uniform() + 0.5 * (x * 0.6).sin().max(0.0);
         let rad = rng.range(0.5, 1.1);
         let q = strip.flat([x + rng.signed() * 0.2, h - rad]);
         p.disc(
@@ -496,7 +499,7 @@ fn reef(p: &mut Painter, strip: &Strip) {
             keep(rng.range(0.9, 1.0)),
         );
         // a branch of coral standing up from it
-        if rng.next() < 0.45 {
+        if rng.uniform() < 0.45 {
             let top = strip.flat([x + rng.signed() * 0.5, h + rng.range(0.3, 0.9)]);
             p.line(
                 [q[0] as f32, (q[1] - rad * strip.s * 0.6) as f32],
@@ -507,7 +510,7 @@ fn reef(p: &mut Painter, strip: &Strip) {
             );
         }
         // a crevice
-        if rng.next() < 0.3 {
+        if rng.uniform() < 0.3 {
             let cq = strip.flat([x + 0.3, h * 0.4]);
             p.disc(
                 [cq[0] as f32, cq[1] as f32],

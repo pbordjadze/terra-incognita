@@ -232,7 +232,7 @@ impl Roar {
         if a > 0.35 {
             self.on = false;
         }
-        x * 0.55 + d * 0.8
+        x * 0.9 + d * 1.3
     }
 }
 
@@ -250,7 +250,7 @@ impl Howl {
         if u >= 1.3 {
             self.on = false;
         }
-        let x = tri * rough * env * 0.35;
+        let x = tri * rough * env * 0.16;
         self.body.tick(x, hz * 3.0, 0.6, sr).band * 0.9 + x * 0.4
     }
 }
@@ -352,8 +352,8 @@ impl Synth for Hall {
             let back = self.room[self.at];
             self.room[self.at] = settled(rest((s[0] + s[1]) * 0.5 + back * 0.3));
             self.at = (self.at + 1) % n;
-            let lo = (s[0] + back * 0.18) * 0.7;
-            let ro = (s[1] + back * 0.18) * 0.7;
+            let lo = (s[0] + back * 0.18) * 1.0;
+            let ro = (s[1] + back * 0.18) * 1.0;
             let lo = lo.tanh() * 0.9;
             let ro = ro.tanh() * 0.9;
             toy_kit::voice::put(frame, lo, ro);

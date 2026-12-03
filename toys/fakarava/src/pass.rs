@@ -22,6 +22,8 @@ pub const RULES: [&str; 4] = [
     "Hunt in packs",
     "Falling tide",
 ];
+use crate::steer::{court, cruise, hover, rise};
+
 pub const MOON: usize = 0;
 pub const BOOM: usize = 1;
 pub const PACKS: usize = 2;
@@ -81,7 +83,7 @@ pub struct Grouper {
     pub seed: u32,
     pub female: bool,
     /// its place in the crowd (m), wandering
-    home: [f64; 2],
+    pub(crate) home: [f64; 2],
     pub tail: f64,
 }
 
@@ -95,8 +97,8 @@ pub struct Shark {
     /// the tail's beat (radians)
     pub beat: f64,
     pub seed: u32,
-    lane: f64,
-    dir: f64,
+    pub(crate) lane: f64,
+    pub(crate) dir: f64,
     /// the grouper it is after, and until when
     target: Option<usize>,
     until: f64,
@@ -134,17 +136,17 @@ struct Band {
 pub struct Rng(pub u64);
 
 impl Rng {
-    pub fn next(&mut self) -> f64 {
+    pub fn uniform(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn signed(&mut self) -> f64 {
-        self.next() * 2.0 - 1.0
+        self.uniform() * 2.0 - 1.0
     }
     pub fn range(&mut self, a: f64, b: f64) -> f64 {
-        a + (b - a) * self.next()
+        a + (b - a) * self.uniform()
     }
 }
 
@@ -171,7 +173,7 @@ fn wrap(x: f64) -> f64 {
 }
 
 /// The shortest way from `a` to `b` across the wrap.
-fn dx(a: f64, b: f64) -> f64 {
+pub(crate) fn dx(a: f64, b: f64) -> f64 {
     wrap(b - a)
 }
 
@@ -184,33 +186,33 @@ impl Pass {
         let mut rng = Rng(0x9E37_79B9_7F4A_7C15 ^ seed.wrapping_mul(0x2545_F491_4F6C_DD1D));
         let g = (0..GROUPERS)
             .map(|i| {
-                let home = [rng.range(-HALF, HALF), 0.7 + 8.0 * rng.next().powf(1.5)];
+                let home = [rng.range(-HALF, HALF), 0.7 + 8.0 * rng.uniform().powf(1.5)];
                 Grouper {
                     p: home,
                     v: [0.0; 2],
-                    z: rng.next(),
+                    z: rng.uniform(),
                     face: -1.0,
                     act: Act::Hover,
                     timer: 0.0,
                     len: rng.range(0.5, 0.72),
                     seed: i as u32 * 7919 + 13,
-                    female: rng.next() < 0.3,
+                    female: rng.uniform() < 0.3,
                     home,
-                    tail: rng.range(0.0, 6.28),
+                    tail: rng.range(0.0, std::f64::consts::TAU),
                 }
             })
             .collect();
         let s = (0..SHARKS)
             .map(|i| {
-                let lane = 0.6 + 7.5 * rng.next().powf(1.4);
-                let dir = if rng.next() < 0.6 { -1.0 } else { 1.0 };
+                let lane = 0.6 + 7.5 * rng.uniform().powf(1.4);
+                let dir = if rng.uniform() < 0.6 { -1.0 } else { 1.0 };
                 Shark {
                     p: [rng.range(-HALF, HALF), lane],
                     v: [dir * 0.9, 0.0],
-                    z: rng.next(),
+                    z: rng.uniform(),
                     face: dir,
                     len: rng.range(1.3, 1.75),
-                    beat: rng.range(0.0, 6.28),
+                    beat: rng.range(0.0, std::f64::consts::TAU),
                     seed: i as u32 * 104_729 + 7,
                     lane,
                     dir,
@@ -281,11 +283,11 @@ impl Pass {
         if self.next_band > 0.0 {
             return;
         }
-        self.next_band = -1.3 * (1.0 - self.rng.next()).max(1e-6).ln() + 0.3;
+        self.next_band = -1.3 * (1.0 - self.rng.uniform()).max(1e-6).ln() + 0.3;
         if !self.on[MOON] {
             // no spawning away from the full moon: now and then a lone grouper booms, and that is all
-            if self.rng.next() < 0.35 {
-                let i = (self.rng.next() * GROUPERS as f64) as usize % GROUPERS;
+            if self.rng.uniform() < 0.35 {
+                let i = (self.rng.uniform() * GROUPERS as f64) as usize % GROUPERS;
                 let pan = pan(self.g[i].p[0]);
                 self.event(Event::Boom {
                     k: 0,
@@ -352,7 +354,7 @@ impl Pass {
         let Some(b) = self.bands.iter().position(|b| !b.on) else {
             return;
         };
-        let booms = 1 + (self.rng.next() * 4.99) as u8;
+        let booms = 1 + (self.rng.uniform() * 4.99) as u8;
         self.bands[b] = Band {
             on: true,
             female: f,
@@ -366,13 +368,13 @@ impl Pass {
         self.g[f].act = Act::Court(b as u8);
         // her suitors: the dozen nearest males hovering
         let at = self.g[f].p;
-        let want = 9 + (self.rng.next() * 6.0) as usize;
+        let want = 9 + (self.rng.uniform() * 6.0) as usize;
         for _ in 0..want {
             let Some(m) = self.nearest_male(at) else {
                 break;
             };
             self.g[m].act = Act::Court(b as u8);
-            self.g[m].timer = self.rng.next();
+            self.g[m].timer = self.rng.uniform();
         }
     }
 
@@ -475,7 +477,7 @@ impl Pass {
         if self.clouds.len() >= CLOUDS {
             self.clouds.remove(0);
         }
-        let seed = (self.rng.next() * 1e9) as u32;
+        let seed = (self.rng.uniform() * 1e9) as u32;
         self.clouds.push(Cloud {
             p: at,
             r: 0.25,
@@ -551,7 +553,7 @@ impl Pass {
         };
         let at = self.g[prey].p;
         let want = if self.on[PACKS] {
-            3 + (self.rng.next() * 5.0) as usize
+            3 + (self.rng.uniform() * 5.0) as usize
         } else {
             1
         };
@@ -582,7 +584,7 @@ impl Pass {
 
     /// The likeliest prey: one coming back down from a band, else any grouper not deep in the crowd.
     fn prey(&mut self) -> Option<usize> {
-        let start = (self.rng.next() * GROUPERS as f64) as usize;
+        let start = (self.rng.uniform() * GROUPERS as f64) as usize;
         let n = self.g.len();
         (0..n)
             .map(|k| (start + k) % n)
@@ -647,7 +649,7 @@ impl Pass {
             } else {
                 0.0
             };
-            if self.rng.next() < odds {
+            if self.rng.uniform() < odds {
                 self.caught(j, i);
             }
         }
@@ -685,62 +687,6 @@ impl Pass {
         self.clouds
             .retain(|c| c.age < 18.0 && c.p[0].abs() < HALF + 6.0 && c.mass > 0.03);
     }
-}
-
-/// A grouper hanging over the reef: head to the current, easing toward its place, which wanders.
-fn hover(g: &Grouper, u: f64, t: f64) -> ([f64; 2], f64) {
-    let s = g.seed as f64;
-    let hx = g.home[0] + 0.8 * (t * 0.05 + s).sin();
-    let hy = g.home[1] + 0.3 * (t * 0.11 + s * 1.7).sin();
-    let to = [dx(g.p[0], hx), hy - g.p[1]];
-    let face = if u.abs() > 0.08 {
-        -u.signum()
-    } else if (t * 0.07 + s).sin() > 0.0 {
-        1.0
-    } else {
-        -1.0
-    };
-    ([to[0] * 0.5 - 0.15 * u, to[1] * 0.8], face)
-}
-
-/// Gathering on the female: the males circle close, nosing in, as she hangs a little above them.
-fn court(g: &Grouper, f: &Grouper, is_her: bool, t: f64) -> ([f64; 2], f64) {
-    if is_her {
-        return ([0.0, 0.25 - 0.4 * g.v[1]], g.face);
-    }
-    let a = t * 2.2 + g.seed as f64 * 0.37;
-    let want = [f.p[0] + 0.55 * a.cos(), f.p[1] - 0.25 + 0.4 * a.sin()];
-    let to = [dx(g.p[0], want[0]), want[1] - g.p[1]];
-    let face = if to[0].abs() > 0.05 {
-        to[0].signum()
-    } else {
-        g.face
-    };
-    ([to[0] * 6.0, to[1] * 6.0], face)
-}
-
-/// Going up: she leads, the males after her in a tightening spiral.
-fn rise(g: &Grouper, f: &Grouper, is_her: bool) -> ([f64; 2], f64) {
-    if is_her {
-        return ([0.0, 9.0], g.face);
-    }
-    let to = [dx(g.p[0], f.p[0]), f.p[1] - 0.3 - g.p[1]];
-    let face = if to[0].abs() > 0.05 {
-        to[0].signum()
-    } else {
-        g.face
-    };
-    ([to[0] * 9.0, 6.0 + to[1] * 4.0], face)
-}
-
-/// A shark at ease: along its lane, weaving a little.
-fn cruise(s: &Shark, t: f64) -> [f64; 2] {
-    let want_v = [s.dir * 0.95, 0.25 * (t * 0.4 + s.seed as f64).sin()];
-    let back = (s.lane - s.p[1]) * 0.3;
-    [
-        (want_v[0] - s.v[0]) * 1.2,
-        (want_v[1] - s.v[1]) * 1.0 + back,
-    ]
 }
 
 #[cfg(test)]

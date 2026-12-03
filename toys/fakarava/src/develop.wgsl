@@ -63,7 +63,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let w = 0.45 * ppp;
     let s = 1.0 - smoothstep(w, w + 0.8 * ppp, abs(px.x - sx));
     let breaks = select(0.0, 1.0, noise2(vec2<f32>(px.y / (40.0 * ppp), e * 0.7 + f32(i))) > 0.3);
-    lum = mix(lum, 0.75, s * on * breaks * 0.22);
+    lum = mix(lum, 0.75, s * on * breaks * 0.12);
   }
   // dust on the print: dark specks, a frame or two each
   for (var i = 0; i < 3; i = i + 1) {
