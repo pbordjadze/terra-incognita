@@ -26,6 +26,8 @@ RULES_LINE = 200
 RULES_WORDS = 85
 QUESTIONS = 2
 LABEL = 160
+# The rules page's pointer up to its switches: "The rules are above.", "The switch above ..".
+POINTER = re.compile(r'\b(rules?|switch(es)?)\b[^.]*\babove\b', re.IGNORECASE)
 STOCK = {'magic', 'magical', 'journey', 'explore', 'immersive', 'unleash', 'delve', 'embark', 'stunning',
          'breathtaking', 'awesome', 'amazing', 'experience'}
 # sha256 of each word the narrator never says (lower case), so the list itself says nothing.
@@ -75,6 +77,10 @@ def words(source: str) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {'demo': [], 'rules': [], 'origins': [], 'labels': []}
     for m in re.finditer(r'Demo::new\(\s*' + LIT, source):
         out['demo'].append(literal(m.group(1)))
+    if not out['demo']:
+        # (a demo whose line is chosen first, `Demo::new(line, ..)`: every literal in `fn demo`)
+        for m in re.finditer(r'(?ms)^(\s*)fn demo\s*\(.*?^\1\}', source):
+            out['demo'] += [literal(t) for t in re.findall(LIT, m.group(0)) if ' ' in literal(t)]
     for kind in ('rules', 'origins'):
         for m in re.finditer(r'(?ms)^(\s*)fn ' + kind + r'\s*\(.*?^\1\}', source):
             for lines in re.findall(r'Rules::(?:lines|new)\(\s*&\[(.*?)\]', m.group(0), re.DOTALL):
@@ -94,10 +100,20 @@ def problems(show: bool = False) -> list[str]:
     cards = {'terra': [literal(s) for s in re.findall(r'\bline:\s*' + LIT, places)]}
     words_rs = (TOYS / 'terra' / 'src' / 'words.rs').read_text()
     cards['terra'] += [literal(m) for m in re.findall(r'Demo::new\(\s*' + LIT, words_rs)]
+    tags = re.search(r'TAGLINES: &\[&str\] = &\[(.*?)\];', words_rs, re.DOTALL)
+    if not tags:
+        out.append('terra: no TAGLINES found in toys/terra/src/words.rs (has it changed shape?)')
+    taglines = [literal(t) for t in re.findall(LIT, tags.group(1))] if tags else []
+    if show:
+        print('## terra')
+        for t in cards['terra']:
+            print(f'  card: {t}')
+        for t in taglines:
+            print(f'  tagline: {t}')
     for line in cards['terra']:
         if len(line) > CARD_LINE:
             out.append(f'terra: a globe card line is {len(line)} characters (at most {CARD_LINE}): "{line}"')
-    every: list[tuple[str, str]] = [('terra', s) for s in cards['terra']]
+    every: list[tuple[str, str]] = [('terra', s) for s in cards['terra'] + taglines]
     toys = held()
     if not toys:
         out.append('no toys found behind the globe\'s doors (has toys/terra/src/doors/places.rs changed shape?)')
@@ -122,10 +138,14 @@ def problems(show: bool = False) -> list[str]:
         rules = ' '.join(w['rules'])
         if not w['rules']:
             out.append(f'{name}: no rules lines found (`fn rules` with `Rules::lines(&[...])`)')
-        elif re.search(r'\bfn switches\s*\(', source) and not re.search(r'\babove\b', rules):
+        elif re.search(r'\bfn switches\s*\(', source) and not POINTER.search(rules):
             out.append(f'{name}: its rules never point up to the switches ("The rules are above.")')
         if rules.count('?') > QUESTIONS:
             out.append(f'{name}: {rules.count("?")} questions on its rules page (at most {QUESTIONS}): one is the voice, more is a tic')
+        if re.search(r'\bfn demo\s*\(', source) and not w['demo']:
+            out.append(f'{name}: has `fn demo`, but no demo line found in it')
+        if re.search(r'\bfn museum\s*\(', source) and not w['labels']:
+            out.append(f'{name}: has `fn museum`, but no `Exhibit::..(title, when, text)` labels found')
         for s in w['labels']:
             if len(s) > LABEL:
                 out.append(f'{name}: a museum label is {len(s)} characters (at most {LABEL}): "{s[:60]}…"')
