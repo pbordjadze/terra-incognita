@@ -177,7 +177,7 @@ impl Field {
         self.flow();
         self.lay();
         self.crumble();
-        if self.tick % 30 == 0 {
+        if self.tick.is_multiple_of(30) {
             self.bury();
         }
     }

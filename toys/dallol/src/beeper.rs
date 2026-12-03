@@ -267,7 +267,7 @@ impl Synth for Speaker {
                 self.next();
             }
             self.bit = self.sample(dt);
-            let x = if self.bit { 0.36 } else { -0.36 };
+            let x = if self.bit { 0.25 } else { -0.25 };
             self.low += a_low * (x - self.low);
             self.dc += a_dc * (self.low - self.dc);
             let y = toy_kit::voice::rest(self.low - self.dc);

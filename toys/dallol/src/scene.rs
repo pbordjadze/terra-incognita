@@ -56,7 +56,7 @@ fn sky(x: usize, y: usize) -> u8 {
 fn plain(x: usize, y: usize) -> u8 {
     let r = y - HORIZON;
     let gap = [0, 11, 0, 8, 0, 6, 0, 4][r.min(7)];
-    if gap > 0 && (x + r * 5) % gap == 0 {
+    if gap > 0 && (x + r * 5).is_multiple_of(gap) {
         WHITE
     } else {
         PLAIN
@@ -148,7 +148,7 @@ fn boiling_cells(f: &Field) -> Vec<(usize, usize)> {
         let cy = (TOP + v.level) / 8;
         for (dx, dy) in [(0i32, 0i32), (0, -1), (-1, 0), (1, 0)] {
             let (x, y) = (cx as i32 + dx, cy as i32 + dy);
-            if x >= 0 && x < 32 && y >= (TOP / 8) as i32 && y < 24 {
+            if (0..32).contains(&x) && ((TOP / 8) as i32..24).contains(&y) {
                 out.push((x as usize, y as usize));
             }
         }
