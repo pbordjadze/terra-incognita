@@ -73,14 +73,12 @@ the drum is next drawn, and slid in (`press.rs`). The screen is an eye at the sl
 meets the near wall, and only where a slit is going by does it carry on through the drum to the far wall,
 seeing the strip there as it stood when the slit passed. So the pictures stand still and advance one
 drawing a slit, several pairs side by side and each a drawing apart, squeezed sideways by the drum's turning
-and curved by its wall, as a real zoetrope shows them; nothing is animated but the drum. The eye is level
-with the slits' tops, so above the strip it sees the far wall's own slits whole, open on the lamp-lit room
-and standing still between the pictures as the pictures do; the near wall's tin frames the view above and
-below.
+and curved by its wall, as a real zoetrope shows them; nothing is animated but the drum. The eye is close
+in, so the strip fills most of the view, framed above and below by the near wall's tin and its gilt lines.
 
 **Invented or changed.** The drawings are ours, in the manner of a hand-coloured woodcut strip, not copies
 of any strip. The red band with its gold scroll, the gilt lines and the brass rim are invented decoration.
-Where the slits sit on the wall (11 to 16 cm up, 1.5 cm over the strip) is our choice; the sources give
+Where the slits sit on the wall (12.9 to 16 cm up) is our choice; the sources give
 only the drum's size. Sky pointing is drawn with both wings raised high behind the neck, tail cocked, bill
 to the sky.
 The eye holds each glimpse for most of the time between slits (persistence of vision is not this simple).
@@ -88,7 +86,10 @@ The eye holds each glimpse for most of the time between slits (persistence of vi
 glimpses ten or more times a second, a flash rate that can set off a seizure (WCAG 2.3.1; the kit's
 `flashes.rs` fails it), so above about two slits a second the black between glimpses is drawn at a tenth of
 its depth; slower than that (a held finger brakes the drum to a slit a second) it is drawn whole, and the
-mechanism shows plainly. A finger turns the drum fifteen times harder than the few centimetres of it on
+mechanism shows plainly. At speed the near wall's slats are drawn in front as a soft shutter of reduced
+depth that travels with the drum, its bars narrower and slower than the real ones (a period a turn), so the
+strip is still watched through moving gaps while nothing on the screen darkens more than about once a
+second. A finger turns the drum fifteen times harder than the few centimetres of it on
 the glass would (a hand on the rim).
 
 ## The sound

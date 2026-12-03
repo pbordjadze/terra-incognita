@@ -48,3 +48,23 @@ Done:
 - **Fishing and the feet.** The blue now comes back over the fishing strip's two turns, and the divers'
   feet show, tucked blue under the tail, so the next display opens on bright feet. The stills tell it in
   order: turned away (dull feet), fishing, then the parade again.
+
+## Round 2 (December 3, 2026): ship no
+
+The wings are fixed: real raised, feathered display wings; the birds are now only polish. The courtship is
+legible (sky pointing, bill to bill, the blue high-step). But the slits came back wrong: the far wall's two
+lit slits sit at the same place on the screen in every frame (pinned to the screen), in a black band now
+about 40% of the screen, and the strip below is shown whole, edge to edge, not through anything: still a
+panorama in a gold frame. Only the crawl still, the drum wall sliding across the strip, is a believable
+zoetrope. Asked: watch through the slits at every speed, the near wall's slats in front of the strip and
+moving with the drum (at speed a soft moving shutter of reduced contrast, under the flash limit); drop the
+fixed bars; fill or remove the top band. Not judged: gestures, fishing and the feet, her answer, sound,
+strobe on a phone.
+
+Done:
+- **Slats at every speed.** At speed the near wall's slats are drawn in front of the strip, japanned tin
+  with a lit edge, at 72% depth, travelling with the drum and the way it turns, narrower and slower than the
+  real slats so no part of the screen darkens more than about once a second (flashes 1 to 2 a second at
+  most, limit 3). Held to a crawl, the real slats are drawn and the wall slides across whole, as before.
+- **The bars and the band are gone.** The eye moved in and up: the strip now fills about 60% of the screen,
+  the near wall's tin and gilt lines frame it above and below, and the far wall's slits are out of view.

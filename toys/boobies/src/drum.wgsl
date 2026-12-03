@@ -12,16 +12,17 @@
 
 const R: f32 = 14.75;
 const H: f32 = 18.0;
-const SLIT_LO: f32 = 11.0;
+const SLIT_LO: f32 = 12.9;
 const SLIT_HI: f32 = 16.0;
 const STRIP_LO: f32 = 0.6;
 const STRIP_HI: f32 = 9.5;
 const SLIT_HALF: f32 = 0.0145; // radians: a slit 0.43 cm wide
 const N: f32 = 13.0;
+const SLAT: f32 = 0.055; // radians of near wall: the drawn slats' period at speed
 const TAU: f32 = 6.2831853;
-const EYE: vec3<f32> = vec3<f32>(0.0, 16.1, -26.75);
-const LOOK: vec3<f32> = vec3<f32>(0.0, 13.6, -14.75);
-const FOV: f32 = 0.13; // tan of half the narrower side's view
+const EYE: vec3<f32> = vec3<f32>(0.0, 18.6, -26.75);
+const LOOK: vec3<f32> = vec3<f32>(0.0, 14.6, -14.75);
+const FOV: f32 = 0.085; // tan of half the narrower side's view
 
 fn wrap(a: f32) -> f32 { return a - floor(a / TAU) * TAU; }
 
@@ -199,6 +200,20 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
       let th_then = th - w * age;
       let seen = inside(o, d, t.y, th_then);
       c = mix(c, seen, lit);
+    }
+    // At speed, the near wall's slats are drawn in front as a soft shutter that travels with the drum, its
+    // bars narrower and slower than the real ones (a period every 0.055 rad of wall, a period a turn), so the
+    // strip is watched through moving gaps while no part of the screen darkens faster than about once a
+    // second (`lib.rs` `shutter`). Held to a crawl, the real slats above are drawn instead.
+    let speedy = clamp((1.0 - u.p1.z) / 0.9, 0.0, 1.0);
+    if (speedy > 0.0) {
+      let q = fract(phi / SLAT - th / TAU);
+      let edge = 0.06;
+      let slat = smoothstep(0.0, edge, q) * (1.0 - smoothstep(0.42 - edge, 0.42, q));
+      // the slat's own tin, catching the lamp along its edge
+      let rim = (1.0 - smoothstep(0.0, edge * 0.7, abs(q - 0.42 + edge * 0.5))) * 0.6;
+      let face = tin(pn, local, 0.0) + vec3(0.30, 0.22, 0.11) * rim;
+      c = mix(c, face, slat * 0.72 * speedy);
     }
   }
   return vec4(c, 1.0);

@@ -25,7 +25,7 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (-90.287, -0.394);
 
 /// The drum's camera, as drum.wgsl has it: its narrower side's half-view (tan), the near wall's distance (cm).
-const FOV: f64 = 0.13;
+const FOV: f64 = 0.085;
 const NEAR_CM: f64 = 12.0;
 const RADIUS_CM: f64 = 14.75;
 /// How much harder a finger turns the drum than the few centimetres of it under the glass would.
