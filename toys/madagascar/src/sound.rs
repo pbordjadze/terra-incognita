@@ -130,7 +130,8 @@ impl Voice {
         let mut l = 0.0;
         let mut r = 0.0;
         for (i, t) in self.teeth.iter_mut().enumerate() {
-            if t.amp[0] < 1e-5 && t.amp[1] < 1e-5 && t.buzz < 1e-5 {
+            if t.amp[0] < 1e-3 && t.amp[1] < 1e-3 && t.buzz < 1e-3 {
+                // under -60 dB: let it go silent rather than ring on for half a minute
                 t.amp = [0.0; 2];
                 t.buzz = 0.0;
                 continue;
@@ -224,7 +225,7 @@ impl Voice {
         let w = self.noise.white();
         let crack = w - self.spark_hp.low(w, 2500.0, sr);
         let s = crack * self.spark * 0.07;
-        self.spark *= 1.0 - 900.0 / sr;
+        self.spark = rest(self.spark * (1.0 - 900.0 / sr));
         // the coil's hammer, buzzing at its own rate behind the wall
         self.coil_ph = (self.coil_ph + 96.0 / sr).fract();
         let ham = if self.coil_ph < 0.12 { 1.0 } else { -0.13 };
@@ -251,7 +252,7 @@ impl Voice {
         // hands on bark
         if self.scrape > 1e-4 {
             let y = self.scrape_f.tick(self.noise.white(), 1700.0, 1.2, sr).band * self.scrape;
-            self.scrape *= 1.0 - 22.0 / sr;
+            self.scrape = rest(self.scrape * (1.0 - 22.0 / sr));
             l += y * 0.25;
             r += y * 0.25;
         }
