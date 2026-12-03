@@ -109,7 +109,7 @@ impl Voice {
             }
             // the skirt's feathers rushing open (rising) or closing (shorter)
             Kind::Rush => {
-                let env = (k * 3.14159).sin().max(0.0).powf(0.7);
+                let env = (k * std::f32::consts::PI).sin().max(0.0).powf(0.7);
                 let hz = self.hz * (0.8 + 0.5 * k);
                 self.f1.tick(w, hz, 1.1, sr).band * env * 1.6
             }
@@ -357,7 +357,13 @@ impl Synth for Tape {
             s = self.band[1].low(s, 9000.0, sr);
             // and the tape's hiss
             s += self.hiss.tick(self.noise.white(), 6000.0, 1.2, sr).band * 0.006;
-            let s = toy_kit::voice::settled(s) * 0.9;
+            let s = toy_kit::voice::settled(s) * 1.3;
+            // the record level's knee: a pile of sounds at once never reaches full scale
+            let s = if s.abs() > 0.8 {
+                s.signum() * (0.8 + 0.18 * ((s.abs() - 0.8) / 0.18).tanh())
+            } else {
+                s
+            };
             toy_kit::voice::put(frame, s, s);
         }
         self.voices.retain(|v| !v.done());

@@ -176,7 +176,12 @@ impl Paradise {
         } else if let Some(w) = stage.on_plane(g, 0.0) {
             let x = w[0].clamp(-0.9, 0.9);
             let z = w[2].clamp(-0.6, 0.9);
-            self.court.drop_leaf(x, z, 0.4);
+            // a twig shaken loose overhead: a few leaves together
+            for k in 0..3 {
+                let o = k as f32 - 1.0;
+                self.court
+                    .drop_leaf(x + o * 0.05, z + o * 0.02, 0.12 + 0.05 * k as f32);
+            }
             ctx.haptic();
         }
     }
@@ -378,7 +383,7 @@ impl Toy for Paradise {
         Some(info::Rules::lines(&[
             "In the Tari valley a male parotia sweeps a court bare under a branch, and dances there for the females on it.",
             "Who chooses the dancer? They do, watching one court and then the next.",
-            "Tap the branch to call one. Tap the court to drop a leaf.",
+            "Tap the branch to call one. Tap the court to drop a leaf. The rules are above.",
         ]))
     }
 

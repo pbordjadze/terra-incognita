@@ -231,7 +231,7 @@ fn floor(h: &mut Hands) {
             [x, 0.006, z],
             len,
             len * 0.42,
-            rng.range(0.0, 3.14),
+            rng.range(0.0, std::f32::consts::PI),
             Make::clay(mat, 100.0 + i as f32).flat(0.2, 0.3),
         );
         if rng.f() < 0.15 {

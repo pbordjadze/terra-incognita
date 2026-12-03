@@ -264,10 +264,10 @@ pub fn female(h: &mut Hands, f: &Female, now: f32) {
     h.roll(fr.p(tail), fr.p(chest), 0.03, 0.033, brown.scored());
     // the barred breast and belly, toward us
     h.roll(
-        fr.p([tail[0] + 0.012, tail[1] + 0.01, 0.0]),
-        fr.p([chest[0] + 0.012, chest[1] - 0.005, 0.0]),
-        0.021,
-        0.022,
+        fr.p([tail[0] + 0.022, tail[1] + 0.012, 0.0]),
+        fr.p([chest[0] + 0.02, chest[1] - 0.006, 0.0]),
+        0.024,
+        0.026,
         Make::clay(BARRED, seed + 3.0).flat(0.45, 0.9),
     );
     // wings: folded on her back, beating in flight
@@ -331,7 +331,13 @@ pub fn leaf(h: &mut Hands, l: &Leaf) {
             let tilt = (l.turn * 1.7).sin() * 0.03;
             let a = [l.p[0] - c * 0.035, l.p[1] - tilt, l.p[2] - s * 0.02];
             let b = [l.p[0] + c * 0.035, l.p[1] + tilt, l.p[2] + s * 0.02];
-            h.roll(a, b, 0.02 * (0.4 + 0.6 * s.abs()), 0.012, m);
+            h.roll(
+                a,
+                b,
+                0.018 * (0.35 + 0.65 * s.abs()),
+                0.01,
+                m.flat(0.15, 0.15),
+            );
         }
     }
 }

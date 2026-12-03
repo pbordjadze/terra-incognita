@@ -73,10 +73,10 @@ fn clay(m: i32, n: vec3<f32>) -> vec3<f32> {
     case 13: { return vec3<f32>(0.46, 0.52, 0.25); }
     case 14: { return vec3<f32>(0.17, 0.38, 0.13); }
     case 15: { return vec3<f32>(0.09, 0.2, 0.07); }
-    case 20: { return vec3<f32>(0.36, 0.2, 0.09); }
-    case 21: { return vec3<f32>(0.46, 0.3, 0.13); }
-    case 22: { return vec3<f32>(0.27, 0.15, 0.08); }
-    case 23: { return vec3<f32>(0.38, 0.32, 0.15); }
+    case 20: { return vec3<f32>(0.25, 0.15, 0.08); }
+    case 21: { return vec3<f32>(0.31, 0.21, 0.11); }
+    case 22: { return vec3<f32>(0.19, 0.11, 0.06); }
+    case 23: { return vec3<f32>(0.27, 0.23, 0.13); }
     default: { return vec3<f32>(0.3, 0.3, 0.3); }
   }
 }

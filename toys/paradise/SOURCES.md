@@ -74,8 +74,9 @@ confirmed to be female". (Not shown.)
 
 **Invented, for the toy.** A female's patience (22–40 s on the branch, then she flies on to another court),
 and that she tires of him three times as fast when he dances turned away from her (the "Face her" switch); how
-often the forest drops a leaf (every 5–10 s) and how he clears one (walk to it, pick it up, throw it off the
-court with a flick of the head); the other males of the lek heard calling from out of sight; his call's
+often the forest drops a leaf (every 5–10 s; a tap shakes three loose at once) and how he clears one (he
+breaks off any figure but the lunge, walks to it, picks it up and throws it off the court with a flick of the
+head); the other males of the lek heard calling from out of sight; his call's
 timbre; that he faces partly toward the lens as well as toward her, so the camera sees what she sees. No
 mating is shown.
 

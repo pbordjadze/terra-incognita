@@ -150,7 +150,7 @@ impl Female {
             Fly::In => 1.0 - ease(self.t / FLY),
             Fly::Out => ease(self.t / FLY),
         };
-        let arc = (k * std::f32::consts::PI).sin() * 0.12;
+        let arc = (k * std::f32::consts::PI).sin() * 0.05;
         [
             sit[0] + (self.far[0] - sit[0]) * k,
             sit[1] + (self.far[1] - sit[1]) * k + arc,
@@ -180,7 +180,7 @@ pub struct Leaf {
     pub age: f32,
 }
 
-pub const FLY: f32 = 1.0;
+pub const FLY: f32 = 0.6;
 const MOST_FEMALES: usize = 4;
 const MOST_LEAVES: usize = 36;
 
@@ -239,12 +239,12 @@ impl Court {
             events: Vec::with_capacity(64),
             rng: Rng::new(11),
             next_female: 16.0,
-            next_leaf: 3.5,
+            next_leaf: 6.0,
             next_rival: 2.5,
             seeds: 1,
             t: 0.0,
         };
-        // it opens on a dance already going: two females on the sapling, one leaf at the court's edge
+        // it opens on a dance already going: two females on the sapling
         for (x, look) in [(-0.16, -0.4), (0.24, -0.8)] {
             let s = c.seed();
             c.females.push(Female {
@@ -259,18 +259,6 @@ impl Court {
                 touch: 0,
             });
         }
-        let s = c.seed();
-        c.leaves.push(Leaf {
-            p: [0.34, 0.006, 0.1],
-            v: [0.0; 3],
-            turn: 0.6,
-            spin: 0.0,
-            state: LeafState::Lying,
-            mat: 21.0,
-            seed: s,
-            touch: 0,
-            age: 0.0,
-        });
         c.male.pose = c.male_pose();
         c
     }
@@ -359,7 +347,7 @@ impl Court {
         let patience = self.rng.range(22.0, 40.0);
         self.females.push(Female {
             x,
-            far: [x + side * 0.35, 0.98, PERCH_Z + 0.12],
+            far: [x * 0.8 + side * 0.02, PERCH_Y + 0.2, PERCH_Z + 0.1],
             fly: Fly::In,
             t: 0.0,
             patience,
@@ -452,12 +440,8 @@ impl Court {
                 LeafState::Lying | LeafState::Carried => {}
             }
         }
-        for (x, thrown) in landed {
-            if thrown {
-                self.events.push(Ev::Land { pan: pan_of(x) });
-            } else {
-                self.events.push(Ev::Land { pan: pan_of(x) });
-            }
+        for (x, _) in landed {
+            self.events.push(Ev::Land { pan: pan_of(x) });
         }
     }
 
@@ -541,7 +525,8 @@ impl Court {
         };
         let between = match m.act {
             Act::Idle => true,
-            Act::Display(p) => matches!(p, Phase::Rest | Phase::Sleek) || m.t > p.len(),
+            // a leaf on his court stops any figure but the lunge
+            Act::Display(p) => p != Phase::Lunge,
             Act::Clear { .. } => false,
         };
         if let (Some(i), true) = (litter, between) {
@@ -625,7 +610,7 @@ impl Court {
         let pan = pan_of(self.male.x);
         // where she is decides where he dances and which way he faces
         if let Some(fx) = watcher {
-            self.male.goal = [(fx * 0.8).clamp(-COURT[0] * 0.6, COURT[0] * 0.6), 0.04];
+            self.male.goal = [(fx * 0.6).clamp(-0.16, 0.16), 0.04];
         }
         let face_her = watcher
             .map(|fx| ((fx - self.male.x) / 0.5).atan().clamp(-0.7, 0.7))
@@ -663,6 +648,8 @@ impl Court {
             _ => {}
         }
         let m = &mut self.male;
+        // he dances where a phone's narrow frame still holds his skirt
+        m.x += (m.x.clamp(-0.2, 0.2) - m.x) * (dt * 2.0).min(1.0);
         let target = m.face;
         m.yaw += wrap(target - m.yaw) * (dt * 5.0).min(1.0);
         if m.t >= p.len() {
