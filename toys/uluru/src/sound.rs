@@ -252,8 +252,9 @@ impl Synth for Voice {
                 g.to(t, rate);
             }
             let (l, r) = self.sample(sr);
-            let l = soft(self.track[0].tick(l, sr) * 1.1);
-            let r = soft(self.track[1].tick(r, sr) * 1.1);
+            // the soft knee carries the level; its ceiling held under full scale so peaks stay near -3 dB
+            let l = soft(self.track[0].tick(l, sr) * 3.0) * 0.85;
+            let r = soft(self.track[1].tick(r, sr) * 3.0) * 0.85;
             // the limiter's own overtones rolled off above the optical track's band
             let k = 1.0 - (-std::f32::consts::TAU * 9000.0 / sr).exp();
             self.top[0] += (l - self.top[0]) * k;
