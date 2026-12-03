@@ -58,10 +58,10 @@ fn noise2(p: vec2<f32>) -> f32 {
 // The road (tide.rs): its centreline and its crest.
 fn centre(y: f32) -> f32 { return 0.09 * y + 95.0 * sin(TAU * y / LENGTH); }
 fn crest(y: f32) -> f32 {
-  let uu = clamp(y / LENGTH, -0.2, 1.2);
-  let span = select(0.45, 0.55, uu < 0.55);
-  let k = (uu - 0.55) / span;
-  return -1.52 + 2.6 * k * k;
+  let uu = clamp(y / LENGTH, -0.03, 1.03);
+  let span = select(0.6, 0.4, uu < 0.4);
+  let k = (uu - 0.4) / span;
+  return -1.52 + 2.6 * k * k * k * k;
 }
 
 // The ground (m): the ridge, the sea floor either side, the flats off each shore.

@@ -15,12 +15,12 @@ use std::f64::consts::TAU;
 pub const LENGTH: f64 = 2800.0;
 /// The tide's period, high water to high water (hours).
 pub const PERIOD: f64 = 12.42;
-/// The tide's half range at springs and at neaps (m about the mean): drawn, a neap half the spring's.
+/// The tide's half range at springs and at neaps (m about the mean): drawn, a neap a third of the spring's.
 pub const SPRING: f64 = 1.6;
-pub const NEAP: f64 = 0.8;
+pub const NEAP: f64 = 0.5;
 /// The crest's lowest point (m), and where along the road it lies (a share of the length).
 pub const SADDLE: f64 = -1.52;
-pub const SADDLE_AT: f64 = 0.55;
+pub const SADDLE_AT: f64 = 0.4;
 /// How far the crest rises from the saddle to each end (m).
 pub const RISE: f64 = 2.6;
 /// The road's half width on top (m).
@@ -37,14 +37,15 @@ pub fn centre(y: f64) -> f64 {
 
 /// The crest's height (m) at `y` metres out along the road.
 pub fn crest(y: f64) -> f64 {
-    let u = (y / LENGTH).clamp(-0.2, 1.2);
+    let u = (y / LENGTH).clamp(-0.03, 1.03);
     let span = if u < SADDLE_AT {
         SADDLE_AT
     } else {
         1.0 - SADDLE_AT
     };
     let k = (u - SADDLE_AT) / span;
-    SADDLE + RISE * k * k
+    // flat through the middle, steep at the ends: a neap drowns most of it, not only its low middle
+    SADDLE + RISE * k.powi(4)
 }
 
 /// The tide: its clock (hours since a high water), how far it reaches, and the reader's hand on it.
@@ -162,6 +163,8 @@ mod tests {
         t.amp = NEAP;
         t.tau = PERIOD * 0.5;
         assert!(t.level() > SADDLE + 0.5);
+        // and a neap's low water covers the road from a few hundred metres out
+        assert!(crest(250.0) < t.level() && crest(LENGTH - 500.0) < t.level());
     }
 
     #[test]

@@ -106,7 +106,7 @@ impl Jindo {
         let pts = self.points();
         let uv = [x / pts[0].max(1.0), y / pts[1].max(1.0)];
         match self.view.ground(uv, 0.0) {
-            Some(g) if g[1] > tide::LENGTH * 0.55 => 1,
+            Some(g) if g[1] > tide::LENGTH * 0.5 => 1,
             Some(_) => 0,
             // the sky over Modo
             None => 1,

@@ -157,7 +157,7 @@ What is heard (`sound.rs`):
 ## What is invented
 
 - The heights: the ridge's lowest point (1.52 m below the mean, set so that the drawn spring tide uncovers it
-  for about an hour), how it rises to each end, the tide's ranges (1.6 m at springs, 0.8 m at neaps, about
+  for about an hour), how it rises to each end, the tide's ranges (1.6 m at springs, 0.5 m at neaps, about
   the mean), and the S of its course.
 - The clock: the toy's tide runs fast through high water and slow near the low, so the hour the road is open
   takes up most of the toy's time. It is not the sea's day.
