@@ -50,8 +50,8 @@ the crater, the fire and the paint are made by code.
   the rock, so later flows go round it. Switch 2 off: nothing sets, and the flows run on, amber, to the lake.
 - Dye by heat: blood red above 200 °C (Wikipedia's "dark red", "blood-red"), red-brown through the thick
   range, amber below 160 °C (drawn: the sources give no colour there), lemon when set.
-- Flows reaching the lake are quenched with a hiss and a puff of steam, and their yellow clouds the
-  turquoise for a few seconds (drawn).
+- Flows reaching the lake run on a moment in the shallows, red, hissing and steaming, then are quenched,
+  and their yellow clouds the turquoise for a few seconds (drawn).
 - The gas, burnt and unburnt, rises and is carried by the wind, more of it higher up. Switch 3 off: no
   wind, and the gas and flames stand straight up.
 - A tap on set sulfur breaks it (pieces thrown up) as the miners do; elsewhere it opens a vent on the rock,
@@ -98,9 +98,12 @@ frames, then three, at 24 frames a second (Camper's two or three). For each draw
    ink, the rock dense, the lake turquoise dye under the ink; set sulfur is lemon dye with ochre ink
    settling into it as it ages; the gas is a grey-violet wash; the fire's light thins the ink toward blue.
 2. Wiped with a finger: wherever sulfur runs, a stroke wipes the ink off toward where it flows and lays
-   in the dye of its heat; every tongue of flame is three thin, translucent strokes, root to tip,
+   in the dye of its heat; each vent's flame, two to four tongues painted up from a narrow, bright root,
+   each its own length every drawing and streaming with the wind toward its tip; a finger's new vent
+   bursts open in a flash and a ring; the tongues that detach and rise are three thin, translucent strokes, root to tip,
    narrowing and wavering, pale blue at the root to violet at the tip, its tip now and then split in
-   two; the fire laid on the lake as dashes broken by the ripples, and the ripples' glints.
+   two; the fire and the red flows laid on the lake as bright dashes broken by the ripples, and the
+   ripples' glints. Sulfur smoke drifts in slow wisps over the rim.
 3. Ink smeared down the rock with a fingertip, three ridges to a smear.
 4. Alcohol flicked from a toothbrush: each drop lifts the ink to a pale circle and leaves a dark rim.
 5. Left to dry (`dry.wgsl`): each wet edge creeps along the strip's unevenness, the dye pools into a
@@ -134,7 +137,7 @@ the projector, and the crater as such a print might carry it (`src/sound.rs`):
   every frame's paint one step of loudness, held for a twenty-fourth of a second (invented: a conceit, not
   something Brakhage did);
 - through that track, Ijen: the fire's roar (pink noise, deeper and louder the more burns), the jets'
-  hiss, a vent flaring (a low swell and a pop), burning sulfur popping, a vent opening as a thump falling
+  hiss, a vent flaring (a low swell and a pop), burning sulfur popping, a vent opening as a gas pop, a whoomp and a thump falling
   from 95 to 40 Hz, set sulfur crackling as it cools (sulfur cracks
   with slight changes of heat: Minnesota's page above) and a fine hiss as it sets, a break's knock and
   its pieces scraping and falling, a flow hissing into the lake, the wind and its gusts (a rush when the

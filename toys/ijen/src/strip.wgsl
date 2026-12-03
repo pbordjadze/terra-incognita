@@ -81,7 +81,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     dens = mix(dens, lemon + old * (1.0 - f.a) * (1.0 - 0.6 * light), sulfur);
   }
   // the fire's light on what is near it: the ink thinned toward blue
-  dens = dens - vec3<f32>(0.45, 0.95, 1.7) * min(light * 1.4, 1.3) * (1.0 - 0.5 * sulfur);
+  dens = dens - vec3<f32>(0.45, 0.95, 1.7) * min(light * 0.9, 0.9) * (1.0 - 0.5 * sulfur);
   // the gas: a grey-violet wash, lit blue near the fire
   // the wash laid on in long strokes the way the gas goes, thicker and thinner along them
   let wind = u.p0.z;
@@ -91,6 +91,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let g = (1.0 - exp(-f.g * 2.2)) * (0.55 + 0.7 * fib);
   let haze = vec3<f32>(1.45, 1.35, 1.0) - vec3<f32>(0.35, 0.55, 0.75) * min(light, 1.0);
   dens = mix(dens, haze, g * 0.8);
+  // the sulfur smoke that has drifted up over the rim, in long slow wisps going with the wind
+  let drift = vec2<f32>(px.x / (150.0 * k) - d * 0.012 * (wind + 2.0), px.y / (34.0 * k) + d * 0.004);
+  let wisp = smoothstep(0.48, 0.78, noise2(drift + vec2<f32>(0.0, noise2(drift * 0.5) * 1.5)));
+  let up = 1.0 - smoothstep(0.12, 0.42, v);
+  dens = mix(dens, vec3<f32>(1.6, 1.5, 1.25), wisp * up * 0.45);
   // now and then a frame flashes: flooded with madder, wiped nearly clear, or drowned in violet
   let flash = u.p0.w;
   if (flash > 0.5 && flash < 1.5) { dens = dens * 0.75 + vec3<f32>(0.1, 0.9, 0.7); }

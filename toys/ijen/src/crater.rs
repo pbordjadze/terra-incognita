@@ -392,7 +392,7 @@ impl Crater {
         let wind = self.wind;
         for l in &mut self.licks {
             l.age += dt;
-            l.vx += (wind * 0.8 - l.vx) * (dt * 3.0).min(1.0);
+            l.vx += (wind * 1.4 - l.vx) * (dt * 4.0).min(1.0);
             // a flame speeds up as it rises (it is lighter than the air) and flickers
             l.vy *= 1.0 + dt * 0.8;
             l.x += l.vx * dt;

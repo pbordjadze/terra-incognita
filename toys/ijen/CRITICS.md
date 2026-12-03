@@ -79,3 +79,18 @@ the night's gusts and a rush when a drag turns the wind (-15.7 to -18.2 LUFS ove
 tap.mp4 (the vent plan) and drag.mp4 (the wind plan). Left open: the lake's reflections are faint; the
 flames still mass into blue bushes where vents are strong; the chaos tail is for CI to judge (typical
 frame 1.0 to 1.2 ms here). Done: three fresh rounds.
+
+## Round 6 · 2026-12-03 14:00 ET · build 492950e1 · fresh critic (run by the thread), last fixes
+Verdict, ranked: the flames read as blue shrubs or coral, not fire (the blocker): each should be narrow
+and brightest at its base, splitting into tongues that rise, fade and detach, with dark gaps between
+vents, a flicker to follow and a drag that streams them; a red flow should cross the shore with hiss and
+steam; bright broken blue and red streaks in the lake; a tap's new vent unmistakable, seen and heard; the
+roar should answer touch, the gust on a drag audible, more crackle; smoke over the empty top if cheap.
+Maker's answer: taken: each vent's flame is now two to four tongues painted up from a narrow, bright root
+afresh every drawing, each its own length, streaming with the wind toward the tip; the detached tongues
+above are fewer, thinner and fainter; the fire's light thins the ink less, so dark gaps stay between
+vents; the burning flows read redder. Flows run a moment over the shore, red in the shallows, steaming
+and hissing before they are quenched. The lake carries bright blue dashes under each vent and red ones
+under the flows near the shore. A new vent bursts in a pale flash and ring, with a gas pop, a whoomp and
+the thump. A drag sweeps a band of noise up as the wind turns and the roar swells with it; crackle is
+more frequent. Slow smoke wisps drift over the rim. Left open: the flash at a tap is visible but small.

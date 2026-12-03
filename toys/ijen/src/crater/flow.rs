@@ -83,16 +83,16 @@ impl Crater {
     /// The jet's flame: tongues rising from the vent.
     fn jet(&mut self, v: &Vent, dt: f32) {
         let s = v.strength();
-        let n = (s * 60.0 * dt + self.rand()) as usize;
+        let n = (s * 28.0 * dt + self.rand()) as usize;
         for _ in 0..n {
             let a = self.rand();
             let b = self.rand();
             let c = self.rand();
             // each tongue from one of the vent's cracks, not all from its centre
-            let crack = (self.rand() - 0.5) * (self.rand() + 0.3) * 6.0;
+            let crack = (self.rand() - 0.5) * (self.rand() + 0.3) * 2.4;
             self.licks.push(Lick {
                 x: v.x + crack,
-                y: v.y - 0.3 + (b - 0.5),
+                y: v.y - 1.5 - 2.0 * b * s.min(2.0),
                 vx: (b - 0.5) * 4.0,
                 vy: -(6.0 + 9.0 * c) * (0.6 + 0.4 * s.min(2.0)),
                 age: 0.0,
@@ -191,6 +191,16 @@ impl Crater {
         let mut t = (heat / nl).clamp(AIR_T, 600.0);
         let mut l = nl;
         let (u, v) = uv(c % NX, c / NX);
+        if region(u, v) == Region::Lake && v - shore(u) < 2.5 / NY as f32 {
+            // just over the shore it runs on a moment, red in the shallows, hissing and steaming as it goes
+            let q = l * (1.0 - (-2.5 * dt).exp());
+            sum.quench += q;
+            self.bleed[c % NX] += q;
+            self.plume[c] += q * 4.0;
+            self.liquid[c] = l - q;
+            self.temp[c] = (AIR_T + (t - AIR_T) * (-1.5 * dt).exp()).max(SETS + 90.0);
+            return;
+        }
         if region(u, v) == Region::Lake {
             // into the acid lake: quenched at once, a hiss and a puff of steam
             sum.quench += l;
@@ -231,7 +241,7 @@ impl Crater {
 
     /// The burning flow's own small flames.
     fn flow_flames(&mut self, dt: f32) {
-        let n = ((self.fire.len() as f32 * 6.0 * dt + self.rand()) as usize).min(80);
+        let n = ((self.fire.len() as f32 * 3.0 * dt + self.rand()) as usize).min(40);
         for _ in 0..n {
             if self.fire.is_empty() || self.licks.len() >= MAX_LICKS {
                 break;

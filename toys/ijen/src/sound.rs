@@ -142,8 +142,13 @@ impl Voice {
 
     fn events(&mut self) {
         if self.ears.opened.take() > 0.0 {
+            // a new vent: the gas pops as it catches, a whoomp of flame and the thump under it
             self.thump.start(0.004, 0.9);
             self.thump_ph = 0.0;
+            self.flare.start(0.02, 0.9);
+            let at = self.ears.at.get().clamp(-1.0, 1.0);
+            self.click(1.0, 180.0, 420.0, at);
+            self.click(0.8, 1500.0, 2600.0, at);
         }
         if self.ears.flared.take() > 0.0 {
             // a surge of gas catching: a soft whoomp, and a pop as it takes
@@ -180,7 +185,7 @@ impl Voice {
             claw_in = 1.0;
             self.held = 0.72 + 0.56 * self.noise.uniform();
             // a crackle is likelier on a frame where new sulfur sets, or a break's pieces fall
-            let p = 0.05 + crackle * 0.9;
+            let p = 0.12 + crackle * 1.2;
             if self.noise.uniform() < p {
                 let side = self.noise.white() * 0.7;
                 let amp = 0.35 + 0.4 * self.noise.uniform();
@@ -223,8 +228,9 @@ impl Voice {
         let gust = self
             .gust
             .to(self.ears.gust.get().clamp(0.0, 1.0), Glide::rate(0.2, sr));
-        let gw = self.gust_f.tick(pw, 520.0 + 400.0 * gust, 0.7, sr).band;
-        let gusty = gw * (0.06 * (0.5 + 0.5 * self.gusts) * (0.3 + wind) + 0.5 * gust);
+        // a drag sweeps the gust's band up as the wind turns
+        let gw = self.gust_f.tick(pw, 300.0 + 1800.0 * gust, 0.6, sr).band;
+        let gusty = gw * (0.06 * (0.5 + 0.5 * self.gusts) * (0.3 + wind) + 1.1 * gust);
         // sulfur setting: a fine high hiss as it goes solid; a break's pieces scraping
         let setting = self.setting.to(
             self.ears.setting.get().clamp(0.0, 1.0),
@@ -261,7 +267,8 @@ impl Voice {
         let side = self.ears.side.get().clamp(-1.0, 1.0);
         let (jl, jr) = pan(side * 0.6);
         let (tl, tr) = pan(self.touch * 0.7);
-        let mid = roar + swell + windy + gusty + sz + claw;
+        // the fire roars up as the wind feeds it
+        let mid = roar * (1.0 + 0.9 * gust) + swell + windy + gusty + sz + claw;
         let l = mid + hiss * jl + (thump + knock) * tl + quench + cl;
         let rr = mid + hiss * jr + (thump + knock) * tr + quench + cr;
         (l, rr)

@@ -292,7 +292,7 @@ impl Strip {
                 let r = cw * (0.3 + 0.5 * l.sqrt().min(1.4));
                 let dye = if hot {
                     // burning: the blue lies over the red
-                    mix3(sulfur_dye(t), self.blue, 0.85)
+                    mix3(sulfur_dye(t), self.blue, 0.5)
                 } else {
                     sulfur_dye(t)
                 };
@@ -320,13 +320,16 @@ impl Strip {
     /// The fire: each tongue a stroke wiped up the strip, the blue dye laid in, paler at its root.
     fn wipe_fire(&mut self, c: &Crater, seed: u32) {
         let cw = self.size[0] as f32 / NX as f32;
+        if c.on[0] {
+            self.vent_flames(c, seed);
+        }
         for (n, l) in c.licks.iter().enumerate() {
             let f = (l.age / l.life).clamp(0.0, 1.0);
             let j = h(seed, n as u32 + 7) - 0.5;
             // a tongue: three strokes from its root to its tip, narrowing, wavering side to side
             let head = self.px(l.x + j * 0.4, l.y);
             let tail = self.px(l.x - l.vx * 0.16, l.y - l.vy * 0.16);
-            let r = cw * l.size * 0.42 * (1.0 - f * 0.6);
+            let r = cw * l.size * 0.26 * (1.0 - f * 0.6);
             let dye = mix3(
                 BLUE_CORE,
                 self.blue,
@@ -345,7 +348,7 @@ impl Strip {
                 ];
                 let rr = r * (1.15 - 0.45 * q);
                 let col = mix3(dye, tip, q * q);
-                let a = 0.62 - 0.22 * q;
+                let a = (0.5 - 0.2 * q) * (1.0 - 0.6 * f);
                 if s3 == 3 && h(seed, n as u32 + 900) < 0.45 {
                     // the tip splits in two
                     let fork = r * 1.3;
@@ -387,18 +390,19 @@ impl Strip {
                     }
                     let half = cw * (0.5 + 0.9 * s) * (1.0 - 0.6 * fm) * (0.5 + r);
                     let x = x0 + (h(seed ^ 0x77, n as u32 * 31 + m) - 0.5) * cw * 1.6;
-                    let col = mix3(self.blue, [3.0, 1.4, 1.2], 0.25 + 0.4 * fm);
-                    let t = (0.9 + 0.8 * r) * k;
+                    let col = mix3(BLUE_CORE, self.blue, 0.45 + 0.5 * fm);
+                    let t = (1.4 + 1.4 * r) * k;
                     self.painter.line(
                         [x - half, y],
                         [x + half, y],
                         t,
                         t,
-                        dens(col, 0.6 * (1.0 - fm)),
+                        dens(col, 0.92 * (1.0 - 0.7 * fm)),
                     );
                 }
             }
         }
+        self.red_streaks(c, seed);
         for m in 0..26u32 {
             let u = h(seed, m + 1500);
             let sh = crater::shore(u);
@@ -412,6 +416,96 @@ impl Strip {
                 0.5 * k,
                 dens([2.4, 0.8, 0.75], 0.5),
             );
+        }
+    }
+
+    /// Each vent's flame where it leaves the rock: narrow and brightest at its root, two to four tongues
+    /// painted up from it afresh every drawing, each its own length (so the flame flickers from image to
+    /// image), streaming with the wind toward their tips, fading as they rise.
+    fn vent_flames(&mut self, c: &Crater, seed: u32) {
+        let cw = self.size[0] as f32 / NX as f32;
+        for (n, v) in c.vents.iter().enumerate() {
+            let s = v.strength().min(3.0);
+            let root = self.px(v.x, v.y - 0.2);
+            // a finger's new vent bursts open: a flash and a ring thrown out from it
+            if v.new && v.age < 0.6 {
+                let g = 1.0 - v.age / 0.6;
+                let rad = cw * (1.5 + 7.0 * (1.0 - g));
+                self.painter
+                    .disc(root, rad * 0.7, cw, dens([0.6, 0.35, 0.1], 0.9 * g));
+                self.painter
+                    .glow_ring(root, rad, cw * 0.6, cw * 0.6, dens([0.2, 0.12, 0.02], g));
+            }
+            if s < 0.15 {
+                continue;
+            }
+            let tongues = 2 + (h(seed, n as u32 * 7 + 3000) * 2.99) as u32;
+            for t in 0..tongues {
+                let r0 = h(seed, n as u32 * 7 + t + 3001);
+                let r1 = h(seed ^ 0x3c, n as u32 * 7 + t + 3001);
+                let len = cw * (3.5 + 4.5 * s) * (0.45 + 0.8 * r0);
+                let spread = (r1 - 0.5) * 0.7;
+                let wind = c.wind * 0.05;
+                let base = [root[0] + (r1 - 0.5) * cw * 1.2, root[1]];
+                let w0 = cw * (0.32 + 0.22 * s.min(2.0)) * (0.7 + 0.5 * r1);
+                let mut p = base;
+                for k in 1..=4 {
+                    let q = k as f32 / 4.0;
+                    let bend = (spread + wind * q) * len * q;
+                    let sway = ((n as f32 + t as f32 * 2.1) * 1.3 + q * 4.0 + r0 * 6.0).sin()
+                        * cw
+                        * 0.35
+                        * q;
+                    let next = [base[0] + bend + sway, base[1] - len * q];
+                    let rr = w0 * (1.0 - 0.75 * q);
+                    let col = mix3(
+                        BLUE_CORE,
+                        mix3(self.blue, VIOLET, q * q),
+                        (q * 1.6).min(1.0),
+                    );
+                    let a = 0.95 - 0.6 * q;
+                    self.painter.line(p, next, rr, rr * 0.25, dens(col, a));
+                    p = next;
+                }
+            }
+        }
+    }
+
+    /// The red of the flows near the shore laid on the lake, broken by the ripples as the fire is.
+    fn red_streaks(&mut self, c: &Crater, seed: u32) {
+        let (w, hh) = (self.size[0] as f32, self.size[1] as f32);
+        let cw = w / NX as f32;
+        let k = self.ppp;
+        for i in 0..NX {
+            let u = (i as f32 + 0.5) / NX as f32;
+            let row = (crater::shore(u) * NY as f32) as usize;
+            let hot = (row.saturating_sub(8)..row.min(NY))
+                .map(|j| crater::idx(i, j))
+                .filter(|&q| c.liquid[q] > 0.05)
+                .map(|q| c.temp[q])
+                .fold(0.0f32, f32::max);
+            if hot < crater::SETS {
+                continue;
+            }
+            let sh = crater::shore(u) * hh;
+            for m in 0..6u32 {
+                let r = h(seed, i as u32 * 13 + m + 2000);
+                if r < 0.3 {
+                    continue;
+                }
+                let fm = m as f32 / 6.0;
+                let y = sh + hh * (0.005 + 0.014 * m as f32 * (1.0 + 0.15 * m as f32));
+                let half = cw * (0.6 + 0.6 * r) * (1.0 - 0.5 * fm);
+                let x = u * w + (h(seed ^ 0x99, i as u32 * 13 + m) - 0.5) * cw;
+                let t = (1.2 + 1.2 * r) * k;
+                self.painter.line(
+                    [x - half, y],
+                    [x + half, y],
+                    t,
+                    t,
+                    dens(sulfur_dye(hot), 0.85 * (1.0 - 0.7 * fm)),
+                );
+            }
         }
     }
 
