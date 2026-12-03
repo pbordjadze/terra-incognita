@@ -106,8 +106,9 @@ pub fn rotate(v: [f64; 3], a: [f64; 3], ang: f64) -> [f64; 3] {
 pub const PIVOT: [f64; 3] = [-1.5, 0.0, 0.0];
 /// The tips of a male's jaws, closed (local, at size 1).
 pub const JAW_TIP: [f64; 3] = [3.75, 0.0, 1.3];
-/// Where a held beetle is gripped: across its pronotum (local, at size 1).
-pub const GRIPPED: [f64; 3] = [0.7, 0.0, 0.8];
+/// Where a held beetle is gripped: under the front of its body, where the rival's antlers get in (local, at
+/// size 1).
+pub const GRIPPED: [f64; 3] = [0.9, 0.0, 0.45];
 
 #[derive(Clone, Debug)]
 pub struct Beetle {
@@ -250,7 +251,7 @@ impl Beetle {
                 f
             }
             Act::Held { .. } => {
-                let f = tilt(flat, self.held_pitch.abs().max(1.2));
+                let f = tilt(flat, self.held_pitch.abs());
                 let g = f.dir([GRIPPED[0] * s, 0.0, GRIPPED[2] * s]);
                 Frame {
                     o: [self.p[0] - g[0], self.p[1] - g[1], self.p[2] - g[2]],

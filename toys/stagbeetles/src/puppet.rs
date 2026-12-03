@@ -7,14 +7,14 @@
 //! still trembles a little from frame to frame.
 //!
 //! What isn't cut from the photograph is a shape the camera's shader finds exactly (`prims.wgsl`): the wax,
-//! the wire, the hind wings in flight, the thread a flying puppet hangs from, the sap's froth, and the
+//! the wire, the hind wings in flight, the thread a flying puppet hangs from, and the
 //! shapes under the cut pieces that cast their shadows on the bark.
 
 use crate::beetle::{rotate, Act, Beetle};
 use crate::pieces::{ELYTRON, JAWS};
 use crate::specimen::{local, Side, Sprite, HIGH};
 use crate::view::View;
-use crate::wood::{branch, Rng, SAP_X};
+use crate::wood::{branch, Rng};
 
 /// One shape under the camera (`prims.wgsl`'s `P`).
 #[repr(C)]
@@ -64,12 +64,6 @@ const WING: Mat = Mat {
     gloss: 20.0,
     spec: 0.25,
     kind: 3.0,
-};
-const SAP: Mat = Mat {
-    rgb: [0.35, 0.2, 0.08],
-    gloss: 120.0,
-    spec: 1.0,
-    kind: 4.0,
 };
 /// The thread a flying puppet hangs from.
 const THREAD: Mat = Mat {
@@ -238,27 +232,6 @@ impl Stage {
             mat: [m.rgb[0], m.rgb[1], m.rgb[2], m.gloss],
             look: [m.spec, m.kind, self.seed, if casts { 0.0 } else { 1.0 }],
         });
-    }
-
-    /// The sap's froth at the wound: bubbles that swell and burst, a few new each exposure.
-    pub fn froth(&mut self, t: f64) {
-        for k in 0..6 {
-            let life = 1.3 + 0.37 * k as f64;
-            let age = (t + k as f64 * 0.61) % life / life;
-            let cycle = ((t + k as f64 * 0.61) / life).floor();
-            let mut rng = Rng::new(k as u64 * 977 + cycle as u64);
-            let x = SAP_X + rng.signed() * 0.4;
-            // on the bark's face toward the camera, just down from the top where the wound weeps
-            let ang = 0.25 + 0.15 * rng.unit();
-            let (zc, rad) = branch(x);
-            let r = 0.04 + 0.05 * age.sqrt() * rng.range(0.6, 1.0);
-            let c = [
-                x,
-                -(rad + r * 0.3) * ang.sin(),
-                zc + (rad + r * 0.3) * ang.cos(),
-            ];
-            self.ellipsoid(c, [[r, 0.0, 0.0], [0.0, r, 0.0], [0.0, 0.0, r * 0.8]], SAP);
-        }
     }
 
     /// One beetle, posed for exposure `frame` (jittered by the hand unless `still`).

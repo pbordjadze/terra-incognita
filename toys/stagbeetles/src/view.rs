@@ -27,8 +27,8 @@ impl View {
         let (w, h) = (w.max(1.0), h.max(1.0));
         let s = (w / WIDTH_CM).min(h / HEIGHT_CM);
         let (se, ce) = ELEVATION.sin_cos();
-        // the bark at the sap a little below the middle: the sky above for the flights, room below to fall
-        let o = [w * 0.5, h * 0.6 + top(0.0) * ce * s];
+        // the bark's top two thirds down: the sky above for the flights, a band of bark below
+        let o = [w * 0.5, h * 0.66 + top(0.0) * ce * s];
         View {
             s,
             o,

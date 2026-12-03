@@ -13,8 +13,8 @@ https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/European_male_stag_bee
 
 Writes toys/stagbeetles/data/specimen.png (the pieces packed in one sheet, alpha the cut) and
 toys/stagbeetles/src/pieces.rs (where each piece is in the sheet and in the photograph, and its anchors).
-The photographed beetle is alive and wet with rain; its drops are left in (the film's emulsion takes them as
-the shell's glints).
+The photographed beetle is alive and wet with rain: the drops' small hard glints are taken down (`dull`), so
+the shell's own broad sheen is what catches the light.
 """
 import sys
 from pathlib import Path
@@ -51,6 +51,8 @@ PIECES = {
                      (896, 411)),
 }
 PAD = 6
+# the neighbourhood a glint is judged against (px)
+R_DROP = 12
 SHEET_W = 1024
 
 
@@ -79,8 +81,23 @@ def bleed(rgb, a):
     acc, wt = rgb * w[..., None], w.copy()
     for _ in range(4):
         acc, wt = blur(acc, 3), blur(wt, 3)
-    fill = acc / np.maximum(wt, 1e-4)[..., None]
+    # (beyond the reach of the spreading, the photograph's own colour)
+    fill = np.where((wt > 1e-3)[..., None], acc / np.maximum(wt, 1e-4)[..., None], rgb)
     return np.where((a > 0.5)[..., None], rgb, fill)
+
+
+def dull(rgb, a):
+    """The rain drops' glints taken down: a pixel much brighter than the shell round it (a small, hard
+    highlight) is darkened to the shell's level, keeping its hue; the broad sheen of the chitin, wider than
+    the neighbourhood, stays."""
+    lum = rgb @ np.array([0.3, 0.59, 0.11], np.float32)
+    w = (a > 0.5).astype(np.float32)
+    near = blur(lum * w, R_DROP) / np.maximum(blur(w, R_DROP), 1e-3)
+    level = near + 0.04
+    k = np.where(lum > level, level / np.maximum(lum, 1e-4), 1.0)
+    # soften the cut between darkened and kept, so a drop leaves no hard ring
+    k = np.clip(blur(k, 1), 0.0, 1.0)
+    return rgb * k[..., None]
 
 
 def main():
@@ -88,6 +105,7 @@ def main():
         sys.exit(__doc__)
     photo = Image.open(sys.argv[1]).convert('RGB')
     rgb, a = cutout(photo)
+    rgb = dull(rgb, a)
     pieces, x, y, row = [], PAD, PAD, 0
     for name, (outline, pa, pb) in PIECES.items():
         pts = [(u + OFF[0], v + OFF[1]) for u, v in outline]

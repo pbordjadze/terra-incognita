@@ -108,7 +108,6 @@ impl StagBeetles {
         } else {
             self.exposure
         };
-        self.stage.froth(frame as f64 / EXPOSURES);
         for b in &self.wood.beetles {
             self.stage.beetle(b, frame, self.still);
         }

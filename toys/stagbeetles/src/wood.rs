@@ -6,7 +6,7 @@
 //!
 //! Units: centimetres and seconds. x runs along the branch (right), y away from the camera, z up.
 
-use crate::beetle::{Act, Beetle, Sex};
+use crate::beetle::{Act, Beetle, Sex, GRIPPED};
 
 /// The rules, as the sheet's switches name them.
 pub const RULES: [&str; 3] = ["Smell the sap", "Size each other up", "Claws hold the bark"];
@@ -18,8 +18,9 @@ pub const GRIP: usize = 2;
 pub const SAP_X: f64 = 1.0;
 /// How far along the branch the beetles go either way (cm).
 pub const REACH: f64 = 7.5;
-/// Gravity (cm/s²).
-const G: f64 = 981.0;
+/// Gravity for a falling puppet (cm/s²): an animator's fall, slower than a real one's 981, so that it can be
+/// followed down the bark a frame at a time.
+const G: f64 = 200.0;
 /// How far below the branch a fallen beetle is out of the picture (cm).
 const GONE_BELOW: f64 = 26.0;
 
@@ -115,8 +116,8 @@ impl Default for Wood {
 }
 
 impl Wood {
-    /// The evening as it opens: two males already locked at the sap, a third flying in, a fourth out of
-    /// sight.
+    /// The evening as it opens: two males already locked at the sap, a third flying over, a fourth out of
+    /// sight but coming.
     pub fn new() -> Wood {
         let mut b = vec![
             Beetle::new(0, Sex::Male, 1.08, SAP_X - 2.9),
@@ -142,14 +143,16 @@ impl Wood {
         b[1].rear = 0.6;
         b[0].open = 0.4;
         b[1].open = 0.4;
+        // a third drones over, high above the fight, and on out of the picture
         b[2].act = Act::Fly {
             t: 0.0,
             dur: 6.0,
             from: [9.0, 3.0, 14.5],
-            to: [-7.5, 0.0, top(-7.5)],
-            land: true,
+            to: [-14.0, 3.0, 15.5],
+            land: false,
         };
-        b[3].act = Act::Away { t: 9.0 };
+        // the fourth comes in soon after the throw, so two are on the bark again by 8 s
+        b[3].act = Act::Away { t: 1.5 };
         Wood {
             beetles: b,
             on: [true; 3],
@@ -199,7 +202,7 @@ impl Wood {
             Act::Square { rival, t } => self.square(i, dt, rival, t),
             Act::Grapple { rival, t, dur, win } => self.grapple(i, dt, rival, t, dur, win),
             Act::Lift { rival, t } => self.lift(i, dt, rival, t),
-            Act::Held { by } => self.held(i, by),
+            Act::Held { by } => self.held(i, dt, by),
             Act::Fall { v, spin } => self.fall(i, dt, v, spin),
             Act::Away { t } => self.away(i, dt, t),
             Act::Retreat { t } => self.retreat(i, dt, t),
@@ -316,55 +319,6 @@ impl Wood {
             b.gait += dt * 1.6;
         }
         b.relax(dt);
-    }
-
-    /// The room beetle `i` keeps from beetle `j` along the bark: how far each reaches toward the other (its
-    /// antlers if it faces that way, else its back), and a little more, so no two puppets share the picture.
-    fn room(&self, i: usize, j: usize) -> f64 {
-        let (a, b) = (&self.beetles[i], &self.beetles[j]);
-        reach(a, b.x) + reach(b, a.x) + 0.3
-    }
-
-    /// Whether beetle `i` at `x` would be inside the room of another on the bark that it's nearer to than
-    /// it is now.
-    fn blocked(&self, i: usize, x: f64) -> bool {
-        let now = self.beetles[i].x;
-        (0..self.beetles.len()).any(|j| {
-            let Some(at) = self.place(j) else {
-                return false;
-            };
-            j != i && (x - at).abs() < self.room(i, j) && (x - at).abs() < (now - at).abs()
-        })
-    }
-
-    /// Where beetle `j` is (or is about to be) on the bark, if it's there or landing.
-    fn place(&self, j: usize) -> Option<f64> {
-        let o = &self.beetles[j];
-        match o.act {
-            Act::Fly { to, land: true, .. } => Some(to[0]),
-            _ if o.on_bark() => Some(o.x),
-            _ => None,
-        }
-    }
-
-    /// The nearest place to `x` on the bark where beetle `i` can land without landing on anyone, if any.
-    fn clear(&self, i: usize, x: f64) -> Option<f64> {
-        let free = |c: f64| {
-            (0..self.beetles.len()).all(|j| {
-                j == i
-                    || self
-                        .place(j)
-                        .is_none_or(|at| (c - at).abs() >= self.room(i, j) + 0.5)
-            })
-        };
-        for k in 0..40 {
-            let d = 0.5 * (k / 2) as f64 * if k % 2 == 0 { 1.0 } else { -1.0 };
-            let c = (x + d).clamp(-REACH, REACH);
-            if free(c) {
-                return Some(c);
-            }
-        }
-        None
     }
 
     fn drink(&mut self, i: usize, dt: f64) {
@@ -492,8 +446,16 @@ impl Wood {
             return;
         }
         if t >= dur {
+            // the winner's antlers are under the loser's front: it's held there, from where it stands
+            let r = &self.beetles[rival];
+            let s = r.size;
+            let grip = r.frame().at([GRIPPED[0] * s, 0.0, GRIPPED[2] * s]);
+            let pitch = r.rear * 0.62;
             self.beetles[i].act = Act::Lift { rival, t: 0.0 };
-            self.beetles[rival].act = Act::Held { by: i };
+            let r = &mut self.beetles[rival];
+            r.act = Act::Held { by: i };
+            r.p = grip;
+            r.held_pitch = pitch;
         }
     }
 
@@ -503,17 +465,19 @@ impl Wood {
         // the loser's claws hold the bark a while before they tear free
         let hold = if grip { 0.9 } else { 0.0 };
         let b = &mut self.beetles[i];
-        let up = ((t - hold) / 1.1).clamp(0.0, 1.0);
+        // raised over about ten exposures
+        let up = ((t - hold) / 0.6).clamp(0.0, 1.0);
         b.rear += (0.7 + 0.75 * up - b.rear) * (dt * 6.0).min(1.0);
         b.open += (0.25 - b.open) * (dt * 5.0).min(1.0);
         b.act = Act::Lift { rival, t };
         if grip && t - dt < hold && t >= hold {
             self.events.push(Event::Tear);
         }
-        if t >= hold + 1.5 {
-            // let go high in the air: the winner flicks its head up
+        if t >= hold + 1.3 {
+            // let go over the bark's near side: the winner flicks its head, and the loser tumbles down
+            // past the bark in front of the camera
             let face = self.beetles[i].face();
-            let v = [face * 35.0, -45.0, 95.0];
+            let v = [face * 14.0, -12.0, 30.0];
             self.drop_off(rival, v);
             self.events.push(Event::Throw);
             self.beetles[i].rear = 1.0;
@@ -522,7 +486,7 @@ impl Wood {
         }
     }
 
-    fn held(&mut self, i: usize, by: usize) {
+    fn held(&mut self, i: usize, dt: f64, by: usize) {
         let lifter = &self.beetles[by];
         let ok = matches!(lifter.act, Act::Lift { rival, .. } if rival == i);
         if !ok {
@@ -534,18 +498,32 @@ impl Wood {
         }
         let tip = lifter.jaw_tip();
         let up = lifter.rear;
-        let face = lifter.face();
+        // carried along on the antlers' tips, tipped up as they rise (a step each exposure, not a jump)
+        let k = (dt * 10.0).min(1.0);
         let b = &mut self.beetles[i];
-        b.p = tip;
-        b.x = tip[0];
-        b.held_pitch = (up - 0.6).max(0.0) * 1.9 * -face;
+        for (p, t) in b.p.iter_mut().zip(tip) {
+            *p += (t - *p) * k;
+        }
+        b.x = b.p[0];
+        let pitch = 0.35 + (up - 0.6).max(0.0) * 1.5;
+        b.held_pitch += (pitch - b.held_pitch) * k;
     }
 
     /// Lets a beetle go in the air with velocity `v` (cm/s).
     pub fn drop_off(&mut self, i: usize, v: [f64; 3]) {
         let b = &mut self.beetles[i];
-        if !matches!(b.act, Act::Held { .. } | Act::Carried) {
-            b.p = b.stand();
+        match b.act {
+            // it falls from just where it was held, tipped as it was
+            Act::Held { .. } | Act::Carried => {
+                let pitch = if matches!(b.act, Act::Held { .. }) {
+                    b.held_pitch.abs()
+                } else {
+                    -0.35
+                };
+                b.p = b.frame().o;
+                b.tumble = pitch;
+            }
+            _ => b.p = b.stand(),
         }
         b.act = Act::Fall {
             v,
@@ -588,8 +566,8 @@ impl Wood {
         let side = if self.rng.unit() < 0.5 { -1.0 } else { 1.0 };
         let from = [side * 14.0, 4.0, 17.0 + 6.0 * self.rng.unit()];
         let Some(x) = self.clear(i, x.clamp(-REACH, REACH)) else {
-            // no room on the bark: it keeps away a while longer
-            self.beetles[i].act = Act::Away { t: 3.0 };
+            // no room on the bark: it circles out of sight a moment and tries again
+            self.beetles[i].act = Act::Away { t: 0.8 };
             return;
         };
         let b = &mut self.beetles[i];
@@ -597,7 +575,7 @@ impl Wood {
         b.open = 0.3;
         b.act = Act::Fly {
             t: 0.0,
-            dur: 3.2 + 1.2 * self.rng.unit(),
+            dur: 2.6 + 0.8 * self.rng.unit(),
             from,
             to: [x, 0.0, top(x)],
             land: true,
@@ -781,6 +759,9 @@ impl Wood {
         }
     }
 }
+
+#[path = "room.rs"]
+mod room;
 
 #[cfg(test)]
 #[path = "wood_tests.rs"]

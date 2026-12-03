@@ -36,12 +36,18 @@ fn backdrop(px: vec2<f32>) -> vec3<f32> {
   return col * 0.85;
 }
 
-// The bark's relief: an oak's long ridges and furrows, broken into plates by cracks across.
+// The bark's relief: an oak's long ridges running along the branch, split by deep furrows, broken into
+// plates by cracks across them now and then.
 fn bark_h(x: f32, arc: f32) -> f32 {
-  let ridge = 1.0 - abs(noise2(vec2<f32>(x * 0.45, arc * 2.6)) * 2.0 - 1.0);
-  let fine = 1.0 - abs(noise2(vec2<f32>(x * 1.4, arc * 7.0) + vec2<f32>(3.0, 7.0)) * 2.0 - 1.0);
-  let plate = noise2(vec2<f32>(x * 0.7, arc * 0.5) + vec2<f32>(11.0, 2.0));
-  return clamp(0.6 * ridge * ridge + 0.3 * fine + 0.25 * plate - 0.1, 0.0, 1.0);
+  // the furrows wander a little across the branch as they run along it
+  let a = arc * 2.4 + 0.5 * (noise2(vec2<f32>(x * 0.18, arc * 0.6)) - 0.5);
+  let ridge = smoothstep(0.08, 0.6, 1.0 - abs(noise2(vec2<f32>(x * 0.07, a)) * 2.0 - 1.0));
+  let fine = 1.0 - abs(noise2(vec2<f32>(x * 0.35, arc * 9.0) + vec2<f32>(3.0, 7.0)) * 2.0 - 1.0);
+  let c = noise2(vec2<f32>(x * 0.9, a * 1.3) + vec2<f32>(11.0, 2.0));
+  // (a crack only here and there along a ridge, never a net of them)
+  let here = smoothstep(0.55, 0.7, noise2(vec2<f32>(x * 0.4, a * 0.7) + vec2<f32>(5.0, 1.0)));
+  let crack = (1.0 - smoothstep(0.0, 0.02, abs(c - 0.5))) * here;
+  return clamp(0.8 * ridge + 0.2 * fine - 0.3 * crack * ridge, 0.0, 1.0);
 }
 
 // The sap: a wound near the top on the near side weeping a wet run down the face, frothing at the wound.
@@ -50,9 +56,9 @@ fn sap(x: f32, th: f32) -> vec3<f32> {
   let th0 = 0.3;
   let v = th - th0;
   let drift = 0.2 * sin(v * 4.0 + 1.0) + 0.08 * sin(v * 9.0);
-  let w = select(0.0, 0.45 - 0.16 * v + 0.07 * sin(v * 7.0), v > -0.12);
+  let w = select(0.0, 0.3 - 0.12 * v + 0.05 * sin(v * 7.0), v > -0.06);
   let dx = abs(x - u.look.z - drift * v);
-  let run = (1.0 - smoothstep(w - 0.15, w + 0.05, dx)) * (1.0 - smoothstep(0.4, 0.55, v));
+  let run = (1.0 - smoothstep(w - 0.12, w + 0.04, dx)) * (1.0 - smoothstep(0.75, 1.0, v));
   let wound = (1.0 - smoothstep(0.2, 0.35, length(vec2<f32>((x - u.look.z) * 0.9, v * 3.0))));
   let bubbles = smoothstep(0.5, 0.75, noise2(vec2<f32>(x * 14.0, th * 45.0)));
   let froth = (1.0 - smoothstep(0.25, 0.5, length(vec2<f32>((x - u.look.z) * 0.8, (v + 0.04) * 2.6)))) * bubbles;
@@ -76,7 +82,7 @@ fn bark(ro: vec3<f32>, hb: vec4<f32>) -> vec3<f32> {
   let relief = 0.55 * (1.0 - 0.8 * s.x);
   let n = normalize(n0 - relief * (hx * vec3<f32>(1.0, 0.0, 0.0) + ha * ta) * 0.35);
   // grey-brown plates, darker in the furrows; pale lichen on the plates, moss in the furrows on top
-  var alb = vec3<f32>(0.25, 0.21, 0.17) * (0.45 + 0.7 * h);
+  var alb = vec3<f32>(0.25, 0.21, 0.17) * (0.25 + 0.9 * h);
   let lichen = smoothstep(0.6, 0.72, fbm2(vec2<f32>(x * 0.5, arc * 0.7) + vec2<f32>(4.0, 9.0))) * h;
   alb = mix(alb, vec3<f32>(0.5, 0.54, 0.44), lichen * 0.8);
   let moss = smoothstep(0.55, 0.7, fbm2(vec2<f32>(x * 0.8, arc * 1.1))) * (1.0 - h) * smoothstep(0.2, 0.9, n0.z);
@@ -84,13 +90,13 @@ fn bark(ro: vec3<f32>, hb: vec4<f32>) -> vec3<f32> {
   // wet sap over it: dark and glossy; froth pale at the wound
   alb = mix(alb, vec3<f32>(0.11, 0.055, 0.02), s.x);
   alb = mix(alb, vec3<f32>(0.03, 0.015, 0.01), s.z);
-  alb = mix(alb, vec3<f32>(0.78, 0.72, 0.58), s.y * 0.9);
+  alb = mix(alb, vec3<f32>(0.5, 0.45, 0.36), s.y * 0.35);
   let l = normalize(u.light.xyz);
   let v = -view_dir();
   let key = max(dot(n, l), 0.0) * mix(0.45, 1.0, h);
   let fill = 0.2 + 0.12 * n.z;
   let hv = normalize(l + v);
-  let gloss = mix(0.04 * pow(max(dot(n, hv), 0.0), 12.0), 1.2 * pow(max(dot(n, hv), 0.0), 90.0), s.x);
+  let gloss = mix(0.03 * pow(max(dot(n, hv), 0.0), 12.0), 0.25 * pow(max(dot(n, hv), 0.0), 60.0), s.x);
   let lamp = vec3<f32>(1.0, 0.9, 0.76);
   var col = alb * (key * 1.25 * lamp + fill * vec3<f32>(0.55, 0.62, 0.8)) + gloss * lamp;
   return col * pool(p);

@@ -79,8 +79,8 @@ the page's own words, this file says so. Where a page refused the fetch, this fi
     licence the Commons API gave as "CC0" ("Creative Commons Zero, Public Domain Dedication"), credited
     "Own work". `tools/toys/stagbeetles/cut.py` lifts it off its background and cuts it into ten pieces:
     the body, the body without its wing cases, a wing case, the antlers, an antenna, three near legs and
-    two far ones. The beetle in the photograph is wet with rain; its drops are left in, and the film takes
-    them as glints.
+    two far ones. The beetle in the photograph is wet with rain. The drops' small, hard glints are darkened
+    to the shell's level round them, so the chitin's own broad sheen is what catches the light.
     - The body never bends. The antlers turn only at their base, wider as they open.
     - Each leg turns at its hip and stretches a little along itself, so that its foot stands on the bark,
       in four poses a stride. In the air, the legs are set about at random.
@@ -110,8 +110,8 @@ the page's own words, this file says so. Where a page refused the fetch, this fi
 - **The print and the projector** (grain, dust, scratches, the hair in the gate, the gate's weave, the
   hand-cranked exposure flicker, the lamp's hot centre) are the general wear of nitrate prints shown on a
   1910 projector. No fetched source covers them, so they are invented in their particulars.
-- **Invented:** the set itself: a painted dusk backdrop of trunks and canopy, the bark, the sap's run and
-  froth, and the oak twig. Starewicz's own sets for *Lucanus Cervus* are not described in any source
+- **Invented:** the set itself: a painted dusk backdrop of trunks and canopy, the bark (its ridges run
+  along the branch, as an oak's do), the sap's dark wet streak down it, and the oak twig. Starewicz's own sets for *Lucanus Cervus* are not described in any source
   fetched. Whether the 1910 print was tinted at all is also unknown; the Silent Era listing
   (silentera.com, *Zukow Rogachi*) gives "B&W" and "Survival status: (unknown)". The blue dye is the
   convention for a night scene, chosen for this one.
@@ -164,6 +164,10 @@ the page's own words, this file says so. Where a page refused the fetch, this fi
 - There is no female. The studies stage fights with and without a female; the toy keeps to the males,
   because on a cut-out puppet she could only pass in front of them or behind them.
 - The losers fly back after 6 to 13 s, so that the evening keeps going.
+- A thrown beetle falls at 200 cm/s², not the 981 of real gravity. This is an animator's fall, slow enough
+  to follow down the bark a frame at a time.
+- The lift: the winner's antlers get under the loser's front, which is raised over about ten exposures.
+  The studies say the winner lifts the loser; the timing is the toy's.
 
 ## Pages refused
 

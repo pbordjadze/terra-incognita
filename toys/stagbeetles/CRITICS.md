@@ -142,3 +142,61 @@ Maker's answer: taken. This is the last round before the call.
   `Later::ready` yield under this machine's load. The thread should rerun the gate from its own checkout.
   The shared build directory here also reads another worktree's paths, so the plans here were played with
   `TOY_ASSETS` set.
+
+## Round 3 · 2026-12-03 07:00 ET · build 6ede5fc9 · critic: fresh critic spawned by the thread, from the stills and the film
+
+Not yet, but close in mood. The threads, the tint and the grain read as Starewicz, and the lock at 2 s reads
+well (antlers tip to tip in a mirrored arch). | Fixes, ranked:
+1. Stage the lift and the drop on screen. The loser rears up by itself, and at about 5.2 s the loser
+   vanishes off the left edge between two frames. The winner's antlers should get under the loser and
+   raise it over 6 to 10 frames, and it should tumble below the branch's edge in view.
+2. Keep a newcomer from landing on a fighting pair (at 4.5 s three beetles tangle). It should wait, or land
+   at the far end.
+3. Remove or greatly reduce the even grid of white dots on the beetles' backs; at phone size they read as
+   beaded or mouldy figurines. Let a few broad highlights from the photograph show glossy chitin.
+4. The bark (the lower 40%) reads as rippling water, and the sap as a glittering puck with a reflection, "a
+   candle on a lake". Give the bark lengthwise ridges, not horizontal ripples, and either show the trunk
+   below or crop the band. Make the sap a dark wet streak down the bark, with no reflection.
+5. Bring a second male in by about 8 s. From 6 s to 23 s only one beetle walks.
+
+Maker's answer: all five taken.
+1. **The lift and the drop.**
+   - When the grapple ends, the loser is held where it stands, at a grip under its front where the
+     winner's antlers are.
+   - It is carried on the antler tips and tipped up a step each exposure as the winner rears. The raise
+     takes about ten exposures.
+   - Released, it falls from just where it was held, tipped as it was. It tumbles down across the bark in
+     front of the camera and out of the bottom of the picture, in view for about seven exposures.
+   - The fall is slower than real gravity (an animator's fall, noted in `SOURCES.md`).
+2. **No landing on a fight.**
+   - A flyer keeps 3.5 cm more room from any pair that is squaring, grappling or lifting. With no room, it
+     circles out of sight and tries again 0.8 s later.
+   - The opening flyer now crosses high over the fight and on out of the picture.
+3. **The dots.** `cut.py` darkens each small, hard glint (a pixel brighter than the shell within 12 px of
+   it) to that shell's level, keeping its hue. The broad sheen stays. I also tried washing the drops off
+   with a median, but it smeared the dense sheen of the black pronotum into grey, so I dropped it.
+4. **The bark and the sap.**
+   - The bark's relief is now long ridges running along the branch, split by deep furrows, with an
+     occasional crack across. The furrows are darker.
+   - The bark's top sits two thirds down the screen, so the band below is a third of the height (it was
+     40%).
+   - The sap is a narrow, dark, wet streak running about 6 cm down the face, with little gloss.
+   - The froth bubbles are gone.
+5. **A second male by 8 s.** The fourth male sets off at 1.5 s and lands as soon as the fight leaves room,
+   about 7.5 s. Flights in take 2.6 to 3.4 s. The two square up by about 11 s and fight by 13 to 15 s.
+
+Checks: the tests, clippy, rustfmt, ruff, pyright, the ratchet and the silenced-lint check pass, and every
+plan plays. Loudness: start -19.7 LUFS, taps -17.3, switch off -22.4. The lift plan is now quiet at
+-25.9: fewer fights happen in it, and it hasn't been rebalanced.
+
+**Called after 3; owner judges.** This was the third critic round, the most the process allows. All three
+rounds' complaints are answered in the build:
+- the beetles are cut from a real photographed specimen;
+- no two bodies share the picture;
+- the framing is close;
+- the lift and the drop are staged on screen.
+
+What's left is judgement the owner should make on a phone:
+- whether the photographed puppet with its glints dimmed reads as a dried 1910 specimen;
+- whether the portrait frame's sky above the fight earns its space;
+- the feel of the 16-exposure stutter, and the piano at phone volume.
