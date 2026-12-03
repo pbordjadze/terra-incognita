@@ -338,9 +338,9 @@ impl Toy for Gores {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Globe makers printed the Earth as twelve strips and pasted them wet onto a ball. Will the skin lie flat again?",
-            "Only torn into points. To close the gaps the paper must stretch, most near the poles; stretched as much up and down, shapes stay true. That is Mercator's map of 1569, and why Greenland looks as big as Africa.",
-            "Drag a hand or the paper. Tap the table to paste it back. The rules are above.",
+            "Globe makers printed the Earth as twelve paper strips and pasted them wet onto a ball. Will its skin lie flat again?",
+            "Only in points. Closing the gaps stretches the paper; stretched as much up and down, shapes stay true. That is Mercator's map, and why Greenland looks as big as Africa.",
+            "Drag a brass hand, or the paper. Tap the table to paste it back. The rules are above.",
         ]))
     }
 
