@@ -1,6 +1,7 @@
 {
+ "strict_taps": true,
  "_": "Schumann, its light at Kifuka, DR Congo: touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":27.7,\"lat\":-2.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\"]}",
+ "restore": "{\"camera\":{\"lon\":27.7,\"lat\":-2.8,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"redcrabs\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\"]}",
  "seconds": 18.0,
  "fps": 20,
  "events": [

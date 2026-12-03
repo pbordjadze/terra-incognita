@@ -5,7 +5,7 @@
         --line "<postcard line>" --tint r,g,b --degree <n> --group <fn> ["--doc" "<the group's doc line>"] \
         [--taps <n>]
 
-It adds the crate to toys/terra/Cargo.toml, its name to tools/toys/terra/manifest.py's HELD (then rewrites
+It adds the crate to toys/Cargo.toml's members and toys/terra/Cargo.toml, its name to tools/toys/terra/manifest.py's HELD (then rewrites
 manifest.json), its Door to toys/terra/src/doors/places.rs (in the group fn `--group`, made and called from
 doors() if new), its id to the `known` list in every Terra plan's restore (or Terra opens turned toward the
 new light and those plans fail), and a plan toys/terra/plans/<id>.json that opens it from its light: `--taps`
@@ -29,6 +29,16 @@ def place_of(crate: str) -> tuple[float, float]:
         if m:
             return float(m[1]), float(m[2])
     sys.exit(f'{crate}: no `pub const PLACE: (f64, f64)` in its crate')
+
+
+def members(crate: str) -> None:
+    path = ROOT / 'toys' / 'Cargo.toml'
+    text = path.read_text()
+    m = re.search(r'^members = \[(.*)\]$', text, re.MULTILINE)
+    if m is None:
+        sys.exit('toys/Cargo.toml: no members line')
+    if f'"{crate}"' not in m[1]:
+        path.write_text(text.replace(m[0], f'members = [{m[1]}, "{crate}"]'))
 
 
 def cargo(crate: str) -> None:
@@ -59,8 +69,9 @@ def door(a: argparse.Namespace) -> None:
     if f'id: "{a.id}"' in text:
         return
     r, g, b = (float(v) for v in a.tint.split(','))
-    entry = (f'        Door {{\n            id: "{a.id}",\n            name: "{a.name}",\n'
-             f'            place: "{a.place}",\n            line: "{a.line}",\n'
+    name, place, line = (json.dumps(v, ensure_ascii=False) for v in (a.name, a.place, a.line))
+    entry = (f'        Door {{\n            id: "{a.id}",\n            name: {name},\n'
+             f'            place: {place},\n            line: {line},\n'
              f'            at: [{a.crate}::PLACE.0, {a.crate}::PLACE.1],\n'
              f'            tint: [{r:.2f}, {g:.2f}, {b:.2f}],\n            degree: {a.degree},\n'
              f'            open: rooms::open::<{a.crate}::{a.struct}>,\n        }},\n')
@@ -70,15 +81,22 @@ def door(a: argparse.Namespace) -> None:
         start = text.index(compact)
         end = text.index('    }]\n}', start)
         text = text[:end] + '    },\n' + entry + '    ]\n}' + text[end + len('    }]\n}'):]
-        path.write_text(text)
-        subprocess.run(['rustfmt', '--edition', '2021', str(path)], check=True)
-        return
-    if head not in text:
-        text = text.replace('    all\n}\n', f'    all.extend({a.group}());\n    all\n}}\n', 1)
-        text = text.rstrip('\n') + f'\n\n/// {a.doc}\n{head}    ]\n}}\n'
-    start = text.index(head) + len(head)
-    end = text.index('    ]\n}', start)
-    path.write_text(text[:end] + entry + text[end:])
+    else:
+        if head not in text:
+            if '    all\n}\n' not in text:
+                sys.exit('places.rs: no `all` at the end of doors() to call a new group from')
+            text = text.replace('    all\n}\n', f'    all.extend({a.group}());\n    all\n}}\n', 1)
+            text = text.rstrip('\n') + f'\n\n/// {a.doc}\n{head}    ]\n}}\n'
+        start = text.index(head) + len(head)
+        end = text.index('    ]\n}', start)
+        text = text[:end] + entry + text[end:]
+    path.write_text(text)
+    subprocess.run(['rustfmt', '--edition', '2021', str(path)], check=True)
+
+
+def door_ids() -> list[str]:
+    """Every light on the Earth, in places.rs's order: a new plan knows them all, so none beckons."""
+    return re.findall(r'id: "(\w+)"', (TERRA / 'src' / 'doors' / 'places.rs').read_text())
 
 
 def plans(a: argparse.Namespace) -> None:
@@ -92,17 +110,19 @@ def plans(a: argparse.Namespace) -> None:
             continue
         state['known'].append(a.id)
         plan['restore'] = json.dumps(state, separators=(',', ':'))
-        path.write_text(json.dumps(plan, indent=1, ensure_ascii=False) + '\n')
+        text = path.read_text()
+        path.write_text(json.dumps(plan, indent=1, ensure_ascii='\\u' in text) + '\n')
     path = TERRA / 'plans' / f'{a.id}.json'
     if path.exists():
         return
     lon, lat = place_of(a.crate)
-    known = json.loads(json.loads((TERRA / 'plans' / 'marsh.json').read_text())['restore'])['known']
-    restore = {'camera': {'lon': round(lon, 1), 'lat': round(lat, 1), 'zoom': 1.4, 'roll': 0.0}, 'known': known}
+    restore = {'camera': {'lon': round(lon, 1), 'lat': round(lat, 1), 'zoom': 1.4, 'roll': 0.0},
+               'known': door_ids()}
     events = [{'t': 2.5 + 2.5 * i, 'tap': a.id} for i in range(a.taps)]
     t = events[-1]['t'] + 2.5
     events += [{'t': t, 'tap': 'card'}, {'t': t + 8.0, 'tap': 'earth'}]
     plan = {
+        'strict_taps': True,
         '_': f'{a.name}, its light at {a.place}: touched, its card comes up; the card touched, it opens; '
              'the Earth mark puts it back.',
         'restore': json.dumps(restore, separators=(',', ':')),
@@ -123,6 +143,7 @@ def main() -> None:
     p.add_argument('--doc', default='More toys for the Earth.')
     p.add_argument('--taps', type=int, default=1)
     a = p.parse_args()
+    members(a.crate)
     cargo(a.crate)
     manifest(a.crate)
     door(a)
