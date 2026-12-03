@@ -15,6 +15,8 @@ const TAIL: usize = 14;
 const SEG_KM: f32 = 8.0;
 /// Where on the map the islands are (km), which the view keeps in sight.
 const ISLANDS_Y: f32 = 330.0;
+/// How much of the map (km, down) a tall screen shows.
+const VIEW_KM: f32 = 1650.0;
 
 /// Where the map lies on the screen: pixels a km, and the km at the screen's centre.
 #[derive(Clone, Copy, Debug)]
@@ -27,16 +29,13 @@ pub struct View {
 impl View {
     pub fn new(w: u32, h: u32) -> View {
         let (w, h) = (w.max(1) as f32, h.max(1) as f32);
-        let scale = if h / w >= H_KM / W_KM {
-            h / H_KM
-        } else {
-            w / W_KM
-        };
+        // the islands and the plume's first 1300 km down a phone; the map's whole width at most
+        let scale = (h / VIEW_KM).max(w / W_KM);
         let vis = h / scale;
         let top = (ISLANDS_Y - 0.3 * vis).clamp(0.0, (H_KM - vis).max(0.0));
         // across, the plume's side a little nearer the middle, as far as the map allows
         let half = w / scale * 0.5;
-        let cx = (W_KM * 0.5 + 60.0).clamp(half.min(W_KM * 0.5), (W_KM - half).max(W_KM * 0.5));
+        let cx = (W_KM * 0.5 + 70.0).clamp(half.min(W_KM * 0.5), (W_KM - half).max(W_KM * 0.5));
         View {
             scale,
             center: [cx, top + vis * 0.5],

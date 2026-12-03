@@ -23,6 +23,12 @@ fn ink(f: f32, lev: f32, fw: f32, w: f32) -> f32 {
   return 1.0 - smoothstep(w * 0.55, w * 1.25, d);
 }
 
+// how far inside (pixels, up to `w`) the stronger side of level `lev` a pixel is: 1 at the edge, 0 beyond
+fn rim(f: f32, lev: f32, fw: f32, w: f32) -> f32 {
+  let inside = (f - lev) / max(fw, 1e-5);
+  return step(0.0, inside) * (1.0 - smoothstep(0.0, w, inside));
+}
+
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let d = u.p0.x;
   let k = u.p0.y;
@@ -38,9 +44,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // (derivatives before any branch, as the browser's compiler asks)
   let w_l = fwidth(l_line);
   let w_c = fwidth(coast_line);
+  let l = stops(fc.x);
+  let w_b = fwidth(l);
+  let w_d = fwidth(fc.z);
 
   let light = vec3<f32>(1.0, 0.975, 0.92);
-  let l = stops(fc.x);
   let deep = step(1.0, fc.z);
   var dye = mix(vec3<f32>(0.62, 0.80, 0.90), vec3<f32>(0.36, 0.55, 0.82), deep);
   dye = mix(dye, vec3<f32>(0.16, 0.55, 0.56), step(1.25, l));
@@ -52,7 +60,15 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   dye = mix(dye, mix(vec3<f32>(0.74, 0.56, 0.30), vec3<f32>(0.95, 0.95, 0.92), ice), land);
   // a wash is never even: thicker where the brush paused, streaked along its stroke
   let wash = 1.0 + (noise2(world / 110.0 + s1 * 0.5) - 0.5) * 0.16 + (noise2(vec2<f32>(dot(world, vec2<f32>(0.6, 0.8)) / 9.0, dot(world, vec2<f32>(-0.8, 0.6)) / 160.0) + s1) - 0.5) * 0.07;
-  var c = light * clamp(dye * wash, vec3<f32>(0.0), vec3<f32>(1.0));
+  // where a wash dried, its dye ran to the edge and pooled there in a darker rim, inside the stronger one
+  let rim_w = 5.0 * k;
+  var pool = 0.0;
+  pool = max(pool, rim(l, 1.25, w_b, rim_w));
+  pool = max(pool, rim(l, 2.25, w_b, rim_w));
+  pool = max(pool, rim(l, 3.15, w_b, rim_w));
+  pool = max(pool, 0.6 * rim(fc.z, 1.0, w_d, rim_w) * (1.0 - step(1.25, l)));
+  let dyed = dye * wash * (1.0 - 0.22 * pool * (1.0 - land));
+  var c = light * clamp(dyed, vec3<f32>(0.0), vec3<f32>(1.0));
 
   // iron in the water, stippled in rust: a dot drawn where the pen happened to fall, more where more iron
   let cell = floor(px / (6.0 * k));

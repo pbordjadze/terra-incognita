@@ -318,7 +318,7 @@ impl Toy for Kerguelen {
         Some(info::Rules::lines(&[
             "Most of the Southern Ocean has nitrate to spare and almost no iron, so it stays blue.",
             "Kerguelen's meltwater and shallow plateau add iron, and each summer the water blooms. Where does it go?",
-            "East, with the current, wound into ribbons by eddies.",
+            "Downstream, with the current, wound into ribbons by eddies.",
             "Tap to add iron. Drag to stir.",
         ]))
     }
