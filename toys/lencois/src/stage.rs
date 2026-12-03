@@ -23,7 +23,7 @@ pub const CLAY_BOTTOM: f64 = -3.3;
 pub const CREST: [f64; 2] = [-4.2, 10.0];
 /// Where the cut-away world sits on a phone: x from `-HALF_W` to `HALF_W`, y from `BOTTOM` to `TOP`.
 pub const HALF_W: f64 = 5.0;
-pub const BOTTOM: f64 = -4.2;
+pub const BOTTOM: f64 = -3.7;
 pub const TOP: f64 = 15.0;
 
 /// The ground's profile: the sand's top at x (world). Smooth through the dunes' key points (a monotone

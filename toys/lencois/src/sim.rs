@@ -168,7 +168,7 @@ impl Weather {
             next_cloud: 0.0,
         };
         // it opens in a shower: two clouds already raining over the hollow
-        for (x, size) in [(-1.4, 2.6), (2.4, 2.1)] {
+        for (x, size) in [(-1.3, 3.4), (2.6, 2.8)] {
             let seed = (w.rng.unit() * 1e6) as u64;
             w.clouds.push(Cloud {
                 x,
@@ -263,7 +263,7 @@ impl Weather {
                 self.clouds.push(Cloud {
                     x: 6.5 + self.rng.unit() * 2.0,
                     y: 11.6 + self.rng.unit() * 1.6,
-                    size: 1.8 + self.rng.unit() * 1.0,
+                    size: 2.4 + self.rng.unit() * 1.2,
                     rain: 0.0,
                     grown: 0.0,
                     going: false,
@@ -275,7 +275,7 @@ impl Weather {
         }
         for c in &mut self.clouds {
             if c.held.is_some() {
-                c.size = (c.size + dt * 0.6).min(3.0);
+                c.size = (c.size + dt * 0.8).min(3.6);
                 c.grown = (c.grown + dt * 1.5).min(1.0);
                 c.rain = (c.rain + dt * 0.9).min(1.0);
             } else {

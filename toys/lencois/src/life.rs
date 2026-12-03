@@ -256,8 +256,10 @@ impl Lagoon {
                 f.v[1] += 0.45 + 0.35 * self.rng.unit();
                 f.stroke = 1.0;
             }
-            // they sink between strokes, and the water slows them
-            f.v[1] -= 0.55 * dt;
+            // they sink between strokes, and the water slows them; each keeps to a depth of its own
+            let home = ground(f.p[0])
+                + (w.water_at(f.p[0]) - ground(f.p[0])) * (0.25 + 0.5 * f.life.fract());
+            f.v[1] -= (0.55 + if f.p[1] > home { 0.9 } else { 0.0 }) * dt;
             let drag = (-2.8 * dt).exp();
             f.v = [f.v[0] * drag, f.v[1] * drag];
             f.p[0] += f.v[0] * dt;

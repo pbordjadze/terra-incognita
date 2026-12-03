@@ -290,7 +290,7 @@ impl Record {
         self.turn = (self.turn + 1.3 / rate).fract();
         let len = self.wow.len();
         self.wow[self.w] = [l, r];
-        let d = (rate * (0.004 + 0.0012 * (self.turn * TAU).sin())).clamp(1.0, len as f32 - 2.0);
+        let d = (rate * (0.004 + 0.0004 * (self.turn * TAU).sin())).clamp(1.0, len as f32 - 2.0);
         let rd = (self.w as f32 + len as f32 - d) % len as f32;
         let (i, fr) = (rd as usize, rd.fract());
         let a = self.wow[i % len];

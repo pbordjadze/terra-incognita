@@ -11,7 +11,7 @@ use crate::stage::{ground, shores, CHANNEL_X, CLAY_BOTTOM, CLAY_TOP, SILL, SILL_
 
 pub const WATER: [f32; 3] = [0.30, 0.68, 0.74];
 pub const WATER_DEEP: [f32; 3] = [0.17, 0.50, 0.64];
-pub const WET_SAND: [f32; 3] = [0.88, 0.84, 0.71];
+pub const WET_SAND: [f32; 3] = [0.86, 0.80, 0.66];
 pub const SILVER: [f32; 3] = [0.80, 0.84, 0.86];
 pub const OLIVE: [f32; 3] = [0.42, 0.38, 0.22];
 pub const EGG: [f32; 3] = [0.30, 0.18, 0.10];
@@ -40,6 +40,15 @@ pub fn draw(b: &mut Brush, d: &Drawing) {
         fish(b, f.p, f.v, f.tail, f.stranded, 0.48);
     }
     fleas(b, d.l);
+    // the sand's surface inked again over the water and the wet sand, as the background's line is under them
+    let (x0, x1) = crate::background::span(&b.st);
+    let line: Vec<[f64; 2]> = (0..=((x1 - x0) / 0.08) as usize)
+        .map(|k| {
+            let x = x0 + k as f64 * 0.08;
+            [x, ground(x)]
+        })
+        .collect();
+    b.ink(&line, 1.8);
     surface(b, d);
     ripples(b, d.w);
     grains(b, d.w);
@@ -62,7 +71,7 @@ fn wet_sand(b: &mut Brush, w: &Weather) {
     let mut poly = Vec::with_capacity(120);
     let mut x = x0;
     while x <= x1 {
-        let top = (w.table + 0.15 * (x * 1.3).sin() * 0.3).min(ground(x) - 0.04);
+        let top = (w.table + 0.045 * (x * 1.3).sin()).min(ground(x) - 0.04);
         poly.push([x, top]);
         x += 0.1;
     }
@@ -72,6 +81,22 @@ fn wet_sand(b: &mut Brush, w: &Weather) {
     poly.push([x1, CLAY_TOP]);
     poly.push([x0, CLAY_TOP]);
     b.fill(&poly, WET_SAND);
+    // the water between the grains: a stipple of the water's colour, the same on every drawing (it is
+    // painted on the cel where the table stands, not drawn anew)
+    let mut r = crate::sim::Rng::new(77);
+    let top = poly
+        .iter()
+        .take(poly.len() - 2)
+        .fold(CLAY_TOP, |m, p| m.max(p[1]));
+    let n = (((top - CLAY_TOP) * (x1 - x0)) * 5.0).min(600.0) as usize;
+    for _ in 0..n {
+        let x = x0 + r.unit() * (x1 - x0);
+        let y = CLAY_TOP + r.unit() * (top - CLAY_TOP);
+        let lim = (w.table + 0.045 * (x * 1.3).sin()).min(ground(x) - 0.08);
+        if y < lim {
+            b.dot([x, y], 0.7 + 0.5 * r.unit(), WATER, 0.9);
+        }
+    }
     // its top, a soft edge in a coloured line
     let line: Vec<[f64; 2]> = poly[..poly.len() - 2]
         .iter()
@@ -161,24 +186,16 @@ fn lagoon(b: &mut Brush, d: &Drawing) {
             b.fill(&water_poly(deeper, el, er), WATER_DEEP);
         }
     }
-    // shafts of light from the surface, slanting with the sun
-    for k in 0..4 {
-        let x = l + (r - l) * (0.18 + 0.22 * k as f64) + 0.15 * (d.t * 0.4 + k as f64).sin();
-        let len = (lvl * 0.7).min(3.0);
-        let wid = 0.22 + 0.08 * (k as f64 * 1.3).sin();
+    // shafts of light from the surface, slanting with the sun and narrowing as they go down
+    for k in 0..3 {
+        let x = l + (r - l) * (0.22 + 0.27 * k as f64) + 0.12 * (d.t * 0.4 + k as f64).sin();
+        let len = (lvl * 0.65).min(2.6);
+        let wid = 0.16 + 0.05 * (k as f64 * 1.3).sin();
         let a = [x, lvl - 0.05];
         let c = [x - 0.35 * len, lvl - len];
         if ground(c[0]) < c[1] {
-            let col = mix3(WATER, [0.75, 0.9, 0.92], 0.28);
-            b.fill(
-                &[
-                    a,
-                    [a[0] + wid, a[1]],
-                    [c[0] + wid * 1.8, c[1]],
-                    [c[0], c[1]],
-                ],
-                col,
-            );
+            let col = mix3(WATER, [0.8, 0.93, 0.94], 0.22);
+            b.fill(&[a, [a[0] + wid, a[1]], [c[0] + wid * 0.2, c[1]]], col);
         }
     }
 }
@@ -649,7 +666,18 @@ fn cloud(b: &mut Brush, x: f64, y: f64, size: f64, rain: f64, seed: u64) {
         ));
     }
     let dark = mix3(CLOUD, CLOUD_DARK, (0.3 + 0.7 * rain) as f32);
-    // the grey belly, flat beneath
+    // the grey belly beneath, the darker the more it rains, the white puffs over its top
+    let belly: Vec<[f64; 2]> = (0..20)
+        .map(|k| {
+            let a = k as f64 / 20.0 * std::f64::consts::TAU;
+            [
+                x + size * 0.8 * a.cos(),
+                y + size * 0.05 + size * 0.2 * a.sin(),
+            ]
+        })
+        .collect();
+    b.fill(&belly, dark);
+    b.ink_loop(&belly, 1.1);
     for (c, rad) in &puffs {
         let pts: Vec<[f64; 2]> = (0..16)
             .map(|k| {
@@ -657,7 +685,7 @@ fn cloud(b: &mut Brush, x: f64, y: f64, size: f64, rain: f64, seed: u64) {
                 [c[0] + rad * a.cos(), c[1] + rad * a.sin()]
             })
             .collect();
-        b.fill(&pts, if c[1] < y + size * 0.15 { dark } else { CLOUD });
+        b.fill(&pts, CLOUD);
     }
     // the outline: each puff's arc where no other covers it, and the flat base
     for (i, (c, rad)) in puffs.iter().enumerate() {
@@ -665,10 +693,9 @@ fn cloud(b: &mut Brush, x: f64, y: f64, size: f64, rain: f64, seed: u64) {
         for k in 0..=24 {
             let a = k as f64 / 24.0 * std::f64::consts::TAU;
             let q = [c[0] + rad * a.cos(), c[1] + rad * a.sin()];
-            let hidden = q[1] < y
-                || puffs.iter().enumerate().any(|(j, (o, ro))| {
-                    j != i && ((q[0] - o[0]).powi(2) + (q[1] - o[1]).powi(2)).sqrt() < ro - 0.01
-                });
+            let hidden = puffs.iter().enumerate().any(|(j, (o, ro))| {
+                j != i && ((q[0] - o[0]).powi(2) + (q[1] - o[1]).powi(2)).sqrt() < ro - 0.01
+            });
             if hidden {
                 if run.len() > 1 {
                     b.ink(&run, 1.3);

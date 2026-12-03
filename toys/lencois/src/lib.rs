@@ -88,8 +88,8 @@ impl Lencois {
         w[1] > ground(w[0]).max(self.weather.water_at(w[0])) + 0.8 && w[1] > 7.4
     }
 
-    /// Lays the background parts not yet painted (one part when `one`).
-    fn paint_background(&mut self, ctx: &mut Ctx, one: bool) {
+    /// Lays the background parts not yet painted.
+    fn paint_background(&mut self, ctx: &mut Ctx) {
         while self.bg_parts < background::PARTS {
             let st = self.stage();
             let mut b = Brush::new(&mut self.painter, st, 0xB4C6 + self.bg_parts as u64);
@@ -100,15 +100,12 @@ impl Lencois {
                 .render(&ctx.gpu, &mut enc, &self.bg.view, self.bg.size, clear);
             ctx.gpu.queue.submit([enc.finish()]);
             self.bg_parts += 1;
-            if one {
-                break;
-            }
         }
     }
 
     /// Draws drawing number `d`: the background, and the cels over it.
     fn draw_sheet(&mut self, ctx: &mut Ctx, d: i64) {
-        self.paint_background(ctx, false);
+        self.paint_background(ctx);
         let st = self.stage();
         let seed = if self.still { 11 } else { d as u64 };
         let mut b = Brush::new(&mut self.painter, st, seed);
@@ -154,10 +151,10 @@ impl Toy for Lencois {
         })
     }
 
-    // the background is painted a part at a time; the camera's pipeline is made on a thread of its own
-    fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        self.paint_background(ctx, true);
-        self.bg_parts >= background::PARTS && self.camera.ready()
+    // the camera's pipeline is made on a thread of its own; the background is painted by the GPU on the
+    // first drawing (its shapes are few: a frame's work on a phone)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.camera.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {

@@ -135,7 +135,7 @@ pub fn fill_px(painter: &mut Painter, px: &[[f64; 2]], col: [f32; 3], ppp: f64) 
     if !(y0.is_finite() && y1.is_finite()) {
         return;
     }
-    let step = (1.6 * ppp).max(2.0);
+    let step = ppp.max(1.5);
     let r = (step * 0.62) as f32;
     let colour = pm([col[0], col[1], col[2], 1.0]);
     let mut xs: Vec<f64> = Vec::with_capacity(16);
