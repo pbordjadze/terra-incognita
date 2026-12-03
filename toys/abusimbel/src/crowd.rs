@@ -31,20 +31,20 @@ const fn person(x: f64, z: f64, tall: f64, kind: u8, phone: bool, phase: f64) ->
 
 /// The people ahead of us, the farthest first (so the nearer are painted over them).
 pub const PEOPLE: [Person; 6] = [
-    person(-0.75, 51.3, 1.58, 1, false, 0.3),
-    person(0.8, 51.0, 1.64, 0, true, 1.7),
-    person(-1.1, 50.2, 1.6, 2, true, 4.1),
-    person(0.15, 50.4, 1.62, 0, false, 2.6),
-    person(1.1, 49.4, 1.56, 1, true, 5.3),
-    person(-0.45, 49.0, 1.66, 2, false, 0.9),
+    person(-0.75, 51.8, 1.58, 1, false, 0.3),
+    person(0.8, 51.6, 1.64, 0, true, 1.7),
+    person(-1.15, 50.9, 1.6, 2, true, 4.1),
+    person(0.15, 51.1, 1.62, 0, false, 2.6),
+    person(1.15, 50.3, 1.56, 1, true, 5.3),
+    person(-0.45, 49.9, 1.66, 2, false, 0.9),
 ];
 
-const BODY: f32 = 0.16;
+const BODY: f32 = 0.2;
 const INK: f32 = 0.02;
 
 /// Where a person's head is at time `t` (they shift a little from foot to foot).
 fn head(p: &Person, t: f64) -> [f64; 3] {
-    let sway = (t * 0.9 + p.phase).sin() * 0.025 + (t * 0.37 + p.phase * 2.0).sin() * 0.015;
+    let sway = (t * 1.3 + p.phase).sin() * 0.04 + (t * 0.37 + p.phase * 2.0).sin() * 0.02;
     [p.x + sway, p.tall - 0.12, p.z]
 }
 

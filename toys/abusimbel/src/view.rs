@@ -10,7 +10,7 @@ const PASSAGE: usize = 6;
 const SANCTUARY: usize = 7;
 
 /// The eye: on the axis, a tall visitor's height, a little way into the passage.
-pub const EYE: [f64; 3] = [0.0, 2.2, 46.2];
+pub const EYE: [f64; 3] = [0.0, 2.4, 46.2];
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -26,10 +26,10 @@ impl View {
     pub fn new(size: [u32; 2], ppp: f64) -> View {
         let (w, h) = (size[0].max(1) as f64, size[1].max(1) as f64);
         // the portal into the sanctuary nearly fills a phone's width; on a wide screen it keeps to the height
-        let f = 2.3 * w.min(0.5 * h);
+        let f = 2.8 * w.min(0.5 * h);
         View {
             f,
-            c: [w * 0.5, h * 0.4],
+            c: [w * 0.5, h * 0.33],
             size: [w, h],
             ppp,
         }

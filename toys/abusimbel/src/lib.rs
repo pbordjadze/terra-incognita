@@ -41,14 +41,14 @@ const FRAMES: f64 = 24.0;
 
 /// One morning, in seconds: the dark before the sun, the beam's twenty minutes (a few seconds a minute), the
 /// light running out, the iris closing; then the next festival.
-const MORNING: f64 = 30.0;
+const MORNING: f64 = 24.0;
 /// The sun's height at the morning's start (degrees) and how fast it climbs (degrees a second).
-const ALT0: f64 = -0.7;
-const CLIMB: f64 = 0.17;
+const ALT0: f64 = -0.5;
+const CLIMB: f64 = 0.24;
 /// It opens with the beam already in, on Amun.
-const OPEN_AT: f64 = 5.3;
+const OPEN_AT: f64 = 2.4;
 /// Points of a sideways drag a day.
-const PT_PER_DAY: f64 = 7.0;
+const PT_PER_DAY: f64 = 14.0;
 
 pub const RULES: [&str; 3] = ["Doorways frame it", "Dust in the air", "The halls echo"];
 
@@ -294,12 +294,7 @@ impl Toy for AbuSimbel {
         };
         s.beam = Beam::new(s.day(), s.alt(), sun::AXIS);
         crowd::balls(0.0, &mut s.balls);
-        // the faces already lit when it opens have their eyes open
-        for (g, f) in s.faces().iter().enumerate() {
-            if *f > 0.3 && g != 0 {
-                s.eyes[g] = 1.0;
-            }
-        }
+        // (the eyes open in the first second, as the light reaches the faces: something happens at once)
         s.ears.echo.set(1.0);
         Ok(s)
     }
@@ -343,7 +338,12 @@ impl Toy for AbuSimbel {
                         d.moved = true;
                     }
                     if d.moved && dx.is_finite() {
-                        self.days = (d.days0 + dx / PT_PER_DAY).clamp(-60.0, 60.0);
+                        let before = self.days.round();
+                        self.days = (d.days0 + dx / PT_PER_DAY).clamp(-30.0, 30.0);
+                        if self.days.round() != before {
+                            self.ears.day.set(self.days.round() as f32);
+                            self.ears.ticks.add(1.0);
+                        }
                     }
                 }
             }
@@ -425,7 +425,7 @@ impl Toy for AbuSimbel {
             .flash
             .map(|(_, at)| (1.0 - (self.t - at) / 0.2).clamp(0.0, 1.0))
             .unwrap_or(0.0);
-        let amb = 0.2 + 0.32 * self.bounce as f64 * self.beam.power;
+        let amb = 0.28 + 0.3 * self.bounce as f64 * self.beam.power;
         let params = BackdropParams {
             time: self.t as f32,
             scale: 1.0,
@@ -464,7 +464,7 @@ impl Toy for AbuSimbel {
         if v.len() == 3 {
             self.tau = v[0].clamp(0.0, MORNING - 0.01);
             self.festival = if v[1] >= 0.5 { 1 } else { 0 };
-            self.days = v[2].clamp(-60.0, 60.0);
+            self.days = v[2].clamp(-30.0, 30.0);
         }
     }
 

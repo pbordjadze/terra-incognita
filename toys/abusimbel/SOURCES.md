@@ -39,7 +39,7 @@ ours (invented, chosen or rounded) says so.
   story: three gods lit and Ptah not on both dates, and three weeks off, nothing reaches the gods.
   A few days off the light can fall on Ptah in this model; nothing fetched says whether it does in the
   real temple.
-- Time runs at about a second a minute of real morning (the sun climbs 0.17° a second); the morning
+- Time runs at about a second for each minute of real morning (the sun climbs 0.24° a second); the morning
   repeats, alternating the two festivals.
 - The crowd's shadows on the gods are computed from their heads and phones; the people, their number and
   where they stand are **ours**.

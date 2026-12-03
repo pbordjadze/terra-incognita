@@ -29,6 +29,9 @@ pub struct Ears {
     pub opened: [Ear; 4],
     /// a phone's shutter
     pub click: Ear,
+    /// a day passed under the finger: the day's number, and a tick
+    pub day: Ear,
+    pub ticks: Ear,
 }
 
 /// Maqam Hijaz on D (semitones above D): D, E flat, F sharp, G, A, B flat, C, D.
@@ -193,11 +196,23 @@ impl Voice {
                 let s = &mut self.strings[self.next_string];
                 s.strokes = 9;
                 s.next = 0.0;
-                s.vel = 0.5;
+                s.vel = 0.8;
                 s.pan = [-0.6, -0.2, 0.2, 0.6][g];
                 s.len = ((sr / semis(D3, GOD_NOTE[g])) as usize).clamp(8, 1024);
                 self.next_string = (self.next_string + 1) % self.strings.len();
             }
+        }
+        if self.ears.ticks.take() > 0.0 {
+            // a day turned under the finger: one soft stroke, the day's step of the maqam
+            let d = self.ears.day.get();
+            let step = HIJAZ[(d.rem_euclid(8.0) as usize).min(7)];
+            let s = &mut self.strings[self.next_string];
+            s.strokes = 1;
+            s.next = 0.0;
+            s.vel = 0.28;
+            s.pan = (d / 20.0).clamp(-0.8, 0.8);
+            s.len = ((sr / semis(D3 * 2.0, step)) as usize).clamp(8, 1024);
+            self.next_string = (self.next_string + 1) % self.strings.len();
         }
         if self.ears.click.take() > 0.0 {
             self.click = 1.0;
@@ -277,7 +292,7 @@ impl Voice {
         let p = self.nay_phase * std::f32::consts::TAU;
         let tone = p.sin() + 0.25 * (2.0 * p).sin() + 0.08 * (3.0 * p).sin();
         let breath = self.nay_breath.tick(self.n.white(), f, 3.0, sr).band;
-        (0.6 * tone + 1.4 * breath) * amp * 0.07
+        (0.6 * tone + 1.4 * breath) * amp * 0.1
     }
 
     fn darbuka(&mut self, sr: f32) -> f32 {
@@ -306,7 +321,7 @@ impl Voice {
         }
         // through the rock: only the low end gets in
         let a = self.rock[0].low(y, 380.0, sr);
-        self.rock[1].low(a, 380.0, sr) * 0.22
+        self.rock[1].low(a, 380.0, sr) * 0.12
     }
 
     fn shutter(&mut self, sr: f32) -> f32 {
