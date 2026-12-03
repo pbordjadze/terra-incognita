@@ -12,11 +12,12 @@
 //
 //     bash tools/toys/web_build.sh /tmp/web && python3 -m http.server -d /tmp/web 8765 &
 //     xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ [--out dir] [--webgl]
-//         [--minutes N] [--slow K] [toy id ...]
+//         [--minutes N] [--slow K] [--crates a,b,...] [toy id ...]
 //
 // --out keeps a screenshot of each toy after play; --webgl takes the page's WebGL2 fallback (navigator.gpu
 // finds no adapter); --minutes keeps playing each toy N minutes (random touches, a switch now and then) and
-// samples its WebAssembly memory; --slow K throttles the CPU K times (DevTools' throttling, as a cheap phone).
+// samples its WebAssembly memory; --slow K throttles the CPU K times (DevTools' throttling, as a cheap phone);
+// --crates plays the doors that open those crates (CI's plan: what a change touched), or a sample (`changed`).
 // With no ids it reads them from toys/terra/src/doors/. Headed under xvfb on SwiftShader (headless loses the
 // device, as web_toys_check.cjs): software rendering, many times slower than a real GPU, so timings here are
 // only reported. A device lost on SwiftShader is reported, not failed, up to MAX_LOST toys. Exits 1 on any
@@ -30,9 +31,20 @@ const FLAGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulk
   '--autoplay-policy=no-user-gesture-required'];
 const PHONE = { width: 390, height: 844 };
 
-function ids() {
+// each door of Terra's: its id and the crate it opens (its `open: rooms::open::<crate::Toy>`)
+function doors() {
   const dir = path.join(__dirname, '../../toys/terra/src/doors');
-  return fs.readdirSync(dir).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/id: "([a-z]+)"/g)].map(m => m[1]));
+  return fs.readdirSync(dir).flatMap(f => fs.readFileSync(path.join(dir, f), 'utf8').split(/(?=\bid: ")/).slice(1)
+    .map(e => ({ id: e.match(/id: "([a-z]+)"/)[1], crate: (e.match(/open::<([a-z_]+)::/) || e.match(/\b([a-z_]+)::/) || [])[1] })));
+}
+const ids = () => doors().map(d => d.id);
+// The toys a change touched (CI's plan, as crate names): those Terra holds; a change to Terra, the kit or the
+// web frame alone plays SAMPLE, a few that between them use most of the kit; at most MOST, so the job stays short.
+const SAMPLE = ['murmuration', 'quake', 'victoria', 'strokkur', 'aurora'];
+const MOST = 8;
+function changed(crates) {
+  const all = doors(), own = all.filter(d => crates.includes(d.crate)).map(d => d.id);
+  return (own.length ? own : SAMPLE).slice(0, MOST);
 }
 
 function args() {
@@ -42,6 +54,7 @@ function args() {
     else if (a[i] === '--webgl') o.webgl = true;
     else if (a[i] === '--minutes') o.minutes = Number(a[++i]);
     else if (a[i] === '--slow') o.slow = Number(a[++i]);
+    else if (a[i] === '--crates') o.crates = a[++i].split(',').filter(Boolean);
     else if (!o.url) o.url = a[i];
     else o.ids.push(a[i]);
   }
@@ -266,7 +279,9 @@ async function play(b, o, id) {
   if (o.out) fs.mkdirSync(o.out, { recursive: true });
   const b = await chromium.launch({ args: FLAGS, headless: false });
   const failed = [], lost = [];
-  for (const id of o.ids.length ? o.ids : ids()) {
+  const list = o.ids.length ? o.ids : o.crates ? changed(o.crates) : ids();
+  console.log(`playing ${list.length} toys${o.webgl ? ' on WebGL2' : ''}: ${list.join(' ')}`);
+  for (const id of list) {
     const r = await play(b, o, id);
     // a device lost on SwiftShader, with nothing else wrong, is the machine's (reported, not failed)
     const lostOnly = r.lost && r.bad.every(x => /never opened|lost its device|draws nothing|did not open|stopped/.test(x));

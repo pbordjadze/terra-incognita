@@ -18,7 +18,8 @@ name: Toys
 #           the emulator's x86_64, the Kotlin frame, Gradle), opened in an emulator (tools/toys/android_launch.sh),
 #           failing if it closes; the APK and what the emulator showed are the `terra-apk` artifact.
 #   web     Linux, once Terra is checked: Terra for the web (tools/toys/web_build.sh), every toy opened in it in
-#           Chromium (tools/toys/web_open_check.cjs: failing if one never opens there); on main then pushed to the
+#           Chromium (tools/toys/web_open_check.cjs: failing if one never opens there), and the toys the change touched
+#           played there on WebGPU and WebGL2 (tools/toys/web_play_check.cjs); on main then pushed to the
 #           `web` branch, which the owner's site serves at an unlisted path. CI owns that branch.
 
 on:
@@ -178,7 +179,12 @@ jobs:
         # NaN, a sample past full scale, a block slower than it lasts, or a quiet stuck in subnormal numbers
         run: |
           T=${{ matrix.toy }}
-          if cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 1,2 --seconds 20 --quiet 10 | tee build/out/listen.log; then exit 0; fi
+          # (and once at 44.1 kHz, a browser's and many a headset's rate: Strokkur's sound read past its delay line
+          # there, Dec 2026, and never at 48)
+          ok=true
+          cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 1,2 --seconds 20 --quiet 10 | tee build/out/listen.log || ok=false
+          cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 3 --seconds 20 --quiet 10 --rate 44100 | tee build/out/listen-44k.log || ok=false
+          if $ok; then exit 0; fi
           if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
           echo "::warning::the listening monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/listen.log"
       - uses: actions/upload-artifact@v7
@@ -190,7 +196,7 @@ jobs:
     if: ${{ !cancelled() && contains(fromJSON(needs.plan.outputs.check), 'terra') && needs.check.result == 'success' }}
     name: Terra for the web
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
     # one push of main at a time (a branch runs its own); a newer one waiting replaces an older one waiting
@@ -214,6 +220,19 @@ jobs:
           (python3 -m http.server -d build/web 8765 > /dev/null 2>&1 &)
           for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8765/ && break; sleep 0.2; done
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_open_check.cjs http://127.0.0.1:8765/ --seconds 240
+      - name: The changed toys, played in a browser (WebGPU, then WebGL2)
+        # what the change touched (or a sample, for Terra, the kit or the page), played as a reader plays: taps,
+        # drags, fingers lifted out of order, every switch, resizes, hidden and shown, back and opened again
+        # (tools/toys/web_play_check.cjs). Fails on a panic, a shader Chrome refuses though naga took it
+        # (Monarchs, Dec 2026), a switch that won't hold, a toy that draws nothing or won't go back; on WebGL2
+        # a toy Terra refuses out loud passes.
+        env:
+          CHECK: ${{ needs.plan.outputs.check }}
+        run: |
+          CRATES=$(python3 -c 'import json, os; print(",".join(json.loads(os.environ["CHECK"])))')
+          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES"
+          xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES" --webgl
       - name: Push the web branch
         if: ${{ github.ref_name == 'main' }}
         env:
