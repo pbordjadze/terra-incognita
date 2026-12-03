@@ -42,7 +42,7 @@ shaded environment dominated by ancient tamarind trees".
 it on the ground) and arc (30 cm), the troop of five with one infant at its mother's chest, each one's own
 pair of trunks, their crossing one after another led by the one nearest the tap, the alarm sending every
 one up high at once and their coming down 2.5 s after the danger has gone, the poses' joint angles, and
-the scene's layout (a track through the open sand, the far wall of trees at 28 m). With "Legs longer than
+the scene's layout (a track through the open sand, the far wall of trees at 28 m, the camera 2.4 m up as from a bank), and the footprints each landing leaves, fading over 40 s. With "Legs longer than
 arms" off they shuffle on all fours, rump high, as their proportions would force; with "Arms up for
 balance" off they sway off true at each landing: both are what-ifs, not observations.
 

@@ -19,6 +19,7 @@ const STEPS: [f32; TEETH] = [
     0.0, 2.0, 4.0, 7.0, 9.0, 12.0, 14.0, 16.0, 19.0, 21.0, 24.0, 26.0, 28.0, 31.0, 33.0, 36.0,
 ];
 
+#[derive(Default)]
 struct Ears {
     plucks: [Ear; TEETH],
     pans: [Ear; TEETH],
@@ -28,20 +29,6 @@ struct Ears {
     scrapes: Ear,
     /// pictures a second (the spark's rate)
     hz: Ear,
-}
-
-impl Default for Ears {
-    fn default() -> Self {
-        Ears {
-            plucks: Default::default(),
-            pans: Default::default(),
-            thump: Ear::default(),
-            calls: Ear::default(),
-            call_pan: Ear::default(),
-            scrapes: Ear::default(),
-            hz: Ear::default(),
-        }
-    }
 }
 
 #[derive(Clone, Default)]
