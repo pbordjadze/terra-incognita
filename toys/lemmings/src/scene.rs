@@ -5,7 +5,10 @@
 
 use crate::encode::{want, W};
 use crate::life::{Life, BAND, ROCK, STOREY};
-use crate::teletext::{BLACK, BLUE, CYAN, GREEN, MAGENTA, RED, WHITE, YELLOW};
+use crate::teletext::{BLACK, BLUE, CYAN, GREEN, MAGENTA, WHITE, YELLOW};
+
+/// The colour of the runs, dark in the snow.
+pub const RUN: u8 = BLACK;
 use crate::years::{Years, YEARS};
 
 /// The page's rows and where its parts are.
@@ -15,10 +18,17 @@ pub struct Layout {
     pub scene0: usize,
     pub scene_rows: usize,
     pub chart0: usize,
+    pub chart_rows: usize,
 }
 
-/// The chart's rows (mosaic bars).
-pub const CHART_ROWS: usize = 3;
+/// The chart's rows (mosaic bars), more on a tall page.
+fn chart_rows(rows: usize) -> usize {
+    if rows >= 40 {
+        6
+    } else {
+        3
+    }
+}
 /// The block where the chart's first winter stands; one block a winter.
 pub const CHART_X: usize = 4;
 
@@ -27,13 +37,20 @@ impl Layout {
         let rows = rows.max(18);
         // header, the title's two rows; at the foot the chart, its years, the numbers and the links
         let scene0 = 3;
-        let chart0 = rows - 3 - CHART_ROWS;
+        let chart_rows = chart_rows(rows);
+        let chart0 = rows - 3 - chart_rows;
         Layout {
             rows,
             scene0,
             scene_rows: chart0 - scene0,
             chart0,
+            chart_rows,
         }
+    }
+
+    /// The row under the chart (its years); the numbers and the links follow.
+    pub fn foot0(&self) -> usize {
+        self.chart0 + self.chart_rows
     }
 
     /// Scene heights in blocks: (top, the far horizon, the ground's top, the full snow's top).
@@ -41,7 +58,7 @@ impl Layout {
         let top = (self.scene0 * 3) as f32;
         let h = (self.scene_rows * 3) as f32;
         // the ground on a row's edge, so that each storey of the runs is a row of the page
-        let ground = top + h - ((h * 0.10 / STOREY).round().max(1.0) * STOREY);
+        let ground = top + h - STOREY;
         let full = (top + h * 0.25).round();
         Geo {
             top,
@@ -76,7 +93,6 @@ pub struct Moment {
     pub iced: bool,
     /// the winter the page is at (index from FIRST) and how far it is through its season
     pub winter: usize,
-    pub sun: f32,
     /// how far the clouds have drifted (blocks)
     pub drift: f32,
 }
@@ -139,8 +155,6 @@ fn land_at(x: i32, y: i32, g: &Geo, surface: f32, life: &Life, m: &Moment) -> (u
         snowpack(life, xf, g.ground - 1.0 - yf, g.band)
     } else if yf < g.ground + 1.0 {
         (GREEN, false, 2)
-    } else if hash(x, y) < 0.10 {
-        (RED, true, 1)
     } else {
         (BLACK, false, 1)
     }
@@ -152,8 +166,6 @@ fn sky_at(xf: f32, yf: f32, g: &Geo, m: &Moment) -> (u8, bool, u8) {
     if yf >= dome {
         let shade = xf < 44.0 && yf > dome + 1.0 || yf > g.horizon - 2.0;
         (if shade { CYAN } else { WHITE }, false, 2)
-    } else if sun(xf, yf, g, m.sun) {
-        (YELLOW, false, 3)
     } else if cloud(xf, yf, g, m.drift) {
         (WHITE, false, 1)
     } else {
@@ -226,14 +238,6 @@ fn cloud(x: f32, y: f32, g: &Geo, drift: f32) -> bool {
     })
 }
 
-fn sun(x: f32, y: f32, g: &Geo, height: f32) -> bool {
-    if height <= 0.0 {
-        return false;
-    }
-    let sy = g.horizon - 2.0 - height * (g.horizon - g.top) * 0.5;
-    (x - 22.0).abs() <= 1.0 && (y - sy).abs() <= 1.0
-}
-
 /// A block of the snowpack `d` blocks above the ground: the runs black, the loose crystals at the bottom
 /// grainy, the ice cyan where the winter iced at the ground, the rest packed snow with its layers.
 fn snowpack(life: &Life, x: f32, d: f32, band: usize) -> (u8, bool, u8) {
@@ -251,7 +255,7 @@ fn snowpack(life: &Life, x: f32, d: f32, band: usize) -> (u8, bool, u8) {
             return if roof {
                 (WHITE, true, 1)
             } else {
-                (BLACK, false, 3)
+                (RUN, false, 3)
             };
         }
         // the depth hoar's loose cups hanging over the space at the ground
@@ -276,7 +280,7 @@ fn hash(x: i32, y: i32) -> f32 {
 /// the page's own winter yellow.
 pub fn paint_chart(c: &mut Canvas, l: &Layout, years: &Years, now: usize) {
     let y0 = (l.chart0 * 3) as i32;
-    let tall = (CHART_ROWS * 3) as f32;
+    let tall = (l.chart_rows * 3) as f32;
     for y in y0..y0 + tall as i32 {
         for x in 0..W as i32 {
             c.set(x, y, BLACK, false, 1);

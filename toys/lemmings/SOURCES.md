@@ -54,10 +54,17 @@ delayed numerical response that brings the crash, a winter iced at the ground le
 of such a winter rising after 1994 and the weather drawn from a seed. Its numbers are not Finse's counts
 (no fetched source gave the Finse series) and the page shows no units; its peaks fall every three to five
 years before 1994 and irregularly after, as the sources describe. The runs' shape (galleries at several
-heights, shafts climbing to the surface) exaggerates the depth: the sources put the lemmings' space at the
+heights, slanted shafts climbing to the surface) exaggerates the depth: the sources put the lemmings' space at the
 ground. A snowy owl sitting out the winter on the plateau and dropping through the snow onto what it hears
 is drawn: the sources attest owls following lemming years, not this hunt in winter at Finse. The stoats'
-and lemmings' speeds, the owl's catch, the season's dates (snow from mid-October, melt in June) are ours.
+and lemmings' speeds and the owl's catch are ours (a called owl goes for the lemming it hears nearest the
+finger, and takes it more often than not).
+
+- **The season.** yr.no's monthly table for Finsevatn
+  (https://yr.no/en/statistics/table/5-25830/Noreg/Vestland/Ulvik/Finse) gives mean temperatures of
+  "-2.5°" for March 2026, "-2.3°" for April, "0.8°" for May, "6.7°" for June and "9.5°" for July. The
+  page's snow lies deep through May, melts through June and is gone in early July, then comes back from
+  late September. Those dates are drawn to fit the means: no fetched source gave Finse's melt-out day.
 
 ## The look: BBC Ceefax, done the long way
 
@@ -98,7 +105,7 @@ and lemmings' speeds, the owl's catch, the season's dates (snow from mid-October
   "14.75:12" wide on a 576-line set, which gives the cell's shape. `tools/toys/lemmings/rom.py` builds
   `src/rom.wgsl` from it.
 - **How the page is made here.** `scene.rs` paints the picture wanted at mosaic resolution, the
-  creatures drawn as small mosaic figures (`sprites.rs`) a page row tall; `encode.rs`
+  creatures drawn as mosaic figures (`sprites.rs`), each one colour on black with its markings as hollows; `encode.rs`
   writes each row as a sub-editor at a terminal had to: one foreground and one background a cell, each
   change a code that takes its cell, New Background to put colour behind, Hold Mosaics to carry a block
   over a code, separated mosaics for the depth hoar hanging from the runs' roofs; the cheapest bytes for the row found by a

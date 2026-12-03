@@ -1,5 +1,73 @@
 # Lemmings: critics
 
+## Round 2 (December 3, 2026): fresh critic, from the stills and the start film. Ship: no
+
+**What the critic praised.**
+- A big step up. The header searches P582→P605, then the page draws in from the top.
+- The tunnels zigzag down with lemmings in them, and the eye follows.
+- The season and page number are right.
+- PEAK and ICED are readable, though ICED sits tight against the corner button.
+- ICED tells a story: the cyan crust, LEMMINGS 5.
+- A press cuts a shaft.
+
+**Weakest (not polish).**
+- The creatures still can't be told apart:
+  - lemmings read as "yellow stuff in tunnels";
+  - the owls are white chevrons that read as seagulls;
+  - a lone yellow square in the sky could be the owl or the sun;
+  - the stoat is a small white lattice, findable only at full size;
+  - an owl dropping on a lemming never reads as an event.
+- The strip under the ground is still an unreadable dotted mass.
+- The 1970–80 graph is tiny, with nothing linking it to the year shown.
+
+**Facts the critic checked.** Finse in early May is usually still under snow, but the stills showed green
+spring tundra with flowers.
+
+**What the critic asked for.**
+- A distinct glyph per creature, readable at phone size:
+  - a Norway lemming's black head and shoulders on a golden back;
+  - the owl as a big round white face with yellow eyes;
+  - a long, low stoat with a black tail tip.
+- The owl's drop as an event: it falls row by row, lands with a white splash, and takes a lemming.
+- A marker on the graph for the year shown.
+- The real season.
+- A shorter black search.
+
+**What changed.**
+- **Lemmings.** A one-colour figure two rows tall. The golden body has its black head and shoulders drawn
+  as a hollow outlined in gold, with a yellow eye in it, and legs in two running frames. Every cell it
+  covers is yellow on black, so the encoder draws it exactly.
+  - I tried blue runs first, to let a solid black head show. Blue, yellow and black can't share the
+    cells, and the encoder turned each lemming into a black-and-yellow domino. So the runs stayed black
+    and the head became a hollow.
+  - At most 24 are drawn, and each sits in the dark of its run, or in summer at its burrow mouth.
+- **Snowy owl.**
+  - A big round white face with two yellow eyes, a full cell each.
+  - Perched, it stands on a body. Flying, it has wings out, up and down. Stooping, its talons are down.
+  - It moves a cell across and a row down at a time, so it falls row by row, at 4 rows a second.
+  - It lands in a burst of cyan snow in a dark hollow its plunge made. A called owl goes for the lemming
+    it hears nearest the finger and usually takes it, then rises with the golden lemming in its talons and
+    eats it on the rock.
+- **The sky.** The sun is gone, so the only yellow up there is the owl's eyes. The skuas, summer only,
+  are now black.
+- **Stoat.** 20×4: long, low and white, bounding in two frames, drawn over the lemmings. Its black tail tip
+  is a break before the tail's end; on black, a black tip can only be shown as a gap.
+- **The ground.** One green row, then black. The dotted red strip is gone, and the snow has the space.
+- **The graph.** Six rows tall on a phone. Under its yellow bar, the shown winter's year sits in yellow
+  after an arrow (↑1984), with the decades so far in green. PEAK and ICED flash beside the graph, well away
+  from the corner.
+- **The season.** Snow stays deep through May, melts through June and is gone in early July. These dates
+  are drawn to fit yr.no's monthly means for Finsevatn (quoted in `SOURCES.md`). The years plan now has a
+  slow drag through May, June and July, so its summer still isn't smeared across seasons.
+- **Opening.** The search lasts 0.8 s, then the page comes in.
+- **The start film** now has one finger in the sky at 4 s, so the owl's drop and catch are in the clip.
+
+**Left open.**
+- At a peak the lemmings crowd and overlap at the runs' feet.
+- In summer the far fells' snow patches and the lake are busy.
+- A rising owl's white face is lost against the white ice cap until it clears it.
+- Still not judged: the sound and the boom and crash over a long drag.
+
 ## Round 1 (December 3, 2026): fresh critic, from the stills and the start film. Ship: no
 
 **What the critic saw.**

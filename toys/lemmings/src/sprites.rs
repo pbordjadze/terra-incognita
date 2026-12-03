@@ -1,35 +1,87 @@
-//! Who lives on the page, drawn as a page artist drew a figure in mosaics: each creature a small design of
-//! blocks, sized so that one under the snow fills its run's row (a storey is a row of the page), in one
-//! colour so that the row's colour codes can afford it. A lemming: a round body, its ear, eye and short
-//! tail, its legs in two running frames. A stoat: long and low, bounding, its black tail tip lost in the
-//! dark of the run. The snowy owl: round and white, its eyes the sky showing through, its wings up and down.
+//! Who lives on the page, drawn as a page artist drew a figure in mosaics. Each creature is one colour on
+//! the black of its run, so every cell it covers is that colour on black and the row's codes cost nothing
+//! inside it; markings are drawn as hollows. A Norway lemming two rows tall: a golden body, its black head
+//! and shoulders a hollow outlined in gold with the eye in it, its legs in two running frames. A stoat:
+//! long and low, white in winter, bounding. The snowy owl: a big round white face with yellow eyes, its
+//! wings out when it flies, its talons down when it stoops; it lands in a burst of snow and rises with what
+//! it caught. Figures stand on whole cells and move a cell across, a row down, at a time.
 
 use crate::encode::W;
 use crate::life::{Flight, Life, Owl, STOREY};
-use crate::scene::{Canvas, Layout, Moment};
-use crate::teletext::{BLACK, GREEN, RED, WHITE, YELLOW};
+use crate::scene::{Canvas, Layout, Moment, RUN};
+use crate::teletext::{BLACK, CYAN, GREEN, RED, WHITE, YELLOW};
 
-// Facing right, top row first: '#' the creature's colour, 'o' black, '.' left as it is.
-const LEMMING: [[&str; 3]; 2] = [
-    [".###.#.", "#####o#", ".#..#.."],
-    [".###.#.", "#####o#", "..##..."],
+// Facing right, top row first: '#' the creature's colour, 'K' black, 'Y' yellow, 'W' white, '.' left as
+// it is.
+const LEMMING: [[&str; 6]; 2] = [
+    [
+        "......####..",
+        "..#####..##.",
+        ".######.#.##",
+        "#######...##",
+        "###########.",
+        ".##..##..##.",
+    ],
+    [
+        "......####..",
+        "..#####..##.",
+        ".######.#.##",
+        "#######...##",
+        "###########.",
+        "..##..##.##.",
+    ],
 ];
-const PUP: [&str; 2] = [".##.", "##o#"];
-const STOAT: [[&str; 3]; 2] = [
-    ["........##.", "o########o#", "..#.....#.."],
-    ["..#####.##.", "o#.....##o#", ".#.......#."],
+const PUP: [&str; 3] = ["...##.", ".###.#", "#.#.#."];
+const STOAT: [[&str; 4]; 2] = [
+    [
+        "................#.#.",
+        "##..################",
+        ".##################.",
+        "....#.#.......#.#...",
+    ],
+    [
+        "......####......#.#.",
+        "##..##....##########",
+        ".###........#######.",
+        "...#.#..........#.#.",
+    ],
 ];
-const OWL_PERCHED: [&str; 5] = [".#####.", "##.#.##", "#######", ".#####.", "..#.#.."];
-const OWL_UP: [&str; 4] = ["##.......##", ".###...###.", "..#######..", "...##.##..."];
-const OWL_DOWN: [&str; 4] = ["...#####...", "..##.#.##..", ".#########.", "##.......##"];
-const OWL_STOOP: [&str; 5] = [
-    "#.........#",
-    ".##.....##.",
-    "..#######..",
-    "...##.##...",
-    "....#.#....",
+const OWL_PERCHED: [&str; 12] = [
+    "..WWWWWWWW..",
+    ".WWWWWWWWWW.",
+    "WWWWWWWWWWWW",
+    "WWYYWWWWYYWW",
+    "WWYYWWWWYYWW",
+    "WWYYWWWWYYWW",
+    ".WWWWWWWWWW.",
+    "..WWWWWWWW..",
+    ".WWWWWWWWWW.",
+    ".WWWWWWWWWW.",
+    "..WWWWWWWW..",
+    "...W.W.W.W..",
 ];
-const OWL_IN_SNOW: [&str; 3] = ["...###...", ".##.#.##.", "#########"];
+const OWL_UP: [&str; 9] = [
+    "WW....WWWWWWWW....WW",
+    ".WW..WWWWWWWWWW..WW.",
+    "..WWWWWWWWWWWWWWWW..",
+    "....WWYYWWWWYYWW....",
+    "....WWYYWWWWYYWW....",
+    "....WWYYWWWWYYWW....",
+    ".....WWWWWWWWWW.....",
+    "......WWWWWWWW......",
+    "......W.W..W.W......",
+];
+const OWL_DOWN: [&str; 9] = [
+    "......WWWWWWWW......",
+    ".....WWWWWWWWWW.....",
+    "....WWWWWWWWWWWW....",
+    "..WWWWYYWWWWYYWWWW..",
+    ".WW.WWYYWWWWYYWW.WW.",
+    "WW..WWYYWWWWYYWW..WW",
+    ".....WWWWWWWWWW.....",
+    "......WWWWWWWW......",
+    ".......W....W.......",
+];
 const SKUA_UP: [&str; 3] = ["...##..##..", "....####...", "##########."];
 const SKUA_DOWN: [&str; 3] = ["....####...", "##########.", "...##..##.."];
 const NEST: [&str; 2] = [".###.", "#####"];
@@ -42,7 +94,9 @@ fn sprite(c: &mut Canvas, x: i32, y: i32, rows: &[&str], colour: u8, left: bool,
             let dx = if left { n - 1 - dx as i32 } else { dx as i32 };
             let want = match ch {
                 b'#' => colour,
-                b'o' => BLACK,
+                b'K' => BLACK,
+                b'Y' => YELLOW,
+                b'W' => WHITE,
                 _ => continue,
             };
             c.set(x + dx, y + dy as i32, want, false, weight);
@@ -50,18 +104,24 @@ fn sprite(c: &mut Canvas, x: i32, y: i32, rows: &[&str], colour: u8, left: bool,
     }
 }
 
-/// A black space round a creature in the snow: the run it is in, opened as wide as it is.
-fn chamber(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
-    for dy in 0..h {
+/// The left edge of a figure `w` wide centred on `x`, on a cell's edge.
+fn cell_left(x: f32, w: i32) -> i32 {
+    ((x - w as f32 / 2.0) / 2.0).round() as i32 * 2
+}
+
+/// The dark round a creature (its run opened round it, or its burrow's mouth): `w` wide, from `y` down
+/// to the storey's floor.
+fn chamber(c: &mut Canvas, x: i32, y: i32, w: i32, floor: i32) {
+    for yy in y - 1..floor {
         for dx in -1..=w {
-            c.set(x + dx, y + dy, BLACK, false, 4);
+            c.set(x + dx, yy, RUN, false, 4);
         }
     }
 }
 
-/// The top row of the storey at `d` (fractional while climbing).
+/// The top row of the storey at `d`, on a row's edge.
 fn storey_top(ground: f32, d: f32) -> i32 {
-    (ground - STOREY * (d + 1.0)).round() as i32
+    (ground - STOREY * (d.round() + 1.0)) as i32
 }
 
 /// Paints who lives there over the land.
@@ -80,79 +140,112 @@ pub fn paint_life(c: &mut Canvas, l: &Layout, life: &Life, m: &Moment) {
     }
     if snow {
         for n in &life.nests {
-            let y = g.ground as i32 - 2;
-            sprite(c, n.round() as i32 - 2, y, &NEST, GREEN, false, 5);
+            sprite(
+                c,
+                n.round() as i32 - 2,
+                g.ground as i32 - 2,
+                &NEST,
+                GREEN,
+                false,
+                5,
+            );
         }
-    }
-    for s in &life.stoats {
-        let y = storey_top(g.ground, s.d);
-        let left = s.facing < 0.0;
-        let frame = ((s.x * 0.5).floor() as i32).rem_euclid(2) as usize;
-        let frame = if s.eating > 0.0 { 0 } else { frame };
-        let coat = if snow { WHITE } else { RED };
-        let x = s.x.round() as i32 - 5;
-        if snow {
-            chamber(c, x, y, 11, 3);
-        }
-        sprite(c, x, y, &STOAT[frame], coat, left, 14);
     }
     for le in &life.lemmings {
-        let y = storey_top(g.ground, le.d);
-        let x = le.x.round() as i32;
+        let floor = storey_top(g.ground, le.d) + STOREY as i32;
         let left = le.heading() < 0.0;
         if le.young > 0.0 {
-            sprite(c, x - 2, y + 1, &PUP, YELLOW, left, 13);
+            sprite(c, cell_left(le.x, 6), floor - 3, &PUP, YELLOW, left, 13);
             continue;
         }
+        let x = cell_left(le.x, 12);
         let frame = if le.moving() {
-            ((le.x * 0.7).floor() as i32).rem_euclid(2) as usize
+            ((le.x * 0.5).floor() as i32).rem_euclid(2) as usize
         } else {
             0
         };
-        if snow {
-            chamber(c, x - 3, y, 7, 3);
-        }
-        sprite(c, x - 3, y, &LEMMING[frame], YELLOW, left, 15);
+        let y = floor - 6;
+        // in the runs, or in summer the dark of the heath round it at its burrow
+        chamber(c, x, y, 12, floor);
+        sprite(c, x, y, &LEMMING[frame], YELLOW, left, 15);
+    }
+    for s in &life.stoats {
+        let floor = storey_top(g.ground, s.d) + STOREY as i32;
+        let x = cell_left(s.x, 20);
+        let frame = ((s.x * 0.5).floor() as i32).rem_euclid(2) as usize;
+        let frame = if s.eating > 0.0 { 0 } else { frame };
+        let y = floor - STOAT[frame].len() as i32;
+        // in the runs, or in summer the dark of the heath round it at its burrow
+        chamber(c, x, y, 20, floor);
+        let coat = if snow { WHITE } else { RED };
+        sprite(c, x, y, &STOAT[frame], coat, s.facing < 0.0, 14);
     }
     for o in &life.owls {
         paint_owl(c, o, surface);
     }
     for s in &life.skuas {
-        let x = s.x.round() as i32 - 5;
+        let x = cell_left(s.x, 11);
         let y = (surface - s.h).round() as i32 - 1;
         let rows = if (s.phase * 6.0).sin() > 0.0 {
             &SKUA_UP
         } else {
             &SKUA_DOWN
         };
-        sprite(c, x, y, rows, WHITE, s.vx < 0.0, 9);
+        sprite(c, x, y, rows, BLACK, s.vx < 0.0, 9);
     }
 }
 
-/// A snowy owl, its feet at `surface - h`.
+/// A snowy owl, its feet at `surface - h`, moving a cell across and a row down at a time.
 fn paint_owl(c: &mut Canvas, o: &Owl, surface: f32) {
-    let x = o.x.round() as i32;
-    let feet = (surface - o.h).round() as i32;
-    let (rows, colour): (&[&str], u8) = match o.state {
-        Flight::Perched => (&OWL_PERCHED, WHITE),
-        Flight::Dropping => (&OWL_STOOP, WHITE),
-        Flight::Down => {
-            let y = surface.round() as i32 - 2;
-            sprite(c, x - 4, y, &OWL_IN_SNOW, WHITE, false, 14);
-            return;
-        }
-        _ if o.wing.sin() > 0.0 => (&OWL_UP, WHITE),
-        _ => (&OWL_DOWN, WHITE),
+    let rows: &[&str] = match o.state {
+        Flight::Perched | Flight::Down => &OWL_PERCHED,
+        Flight::Dropping => &OWL_UP,
+        _ if o.wing.sin() > 0.0 => &OWL_UP,
+        _ => &OWL_DOWN,
     };
     let w = rows[0].len() as i32;
-    let top = feet - rows.len() as i32 + 1;
-    sprite(
-        c,
-        (x - w / 2).clamp(-w, W as i32),
-        top,
-        rows,
-        colour,
-        false,
-        14,
-    );
+    let feet = if o.state == Flight::Down {
+        surface - 1.0
+    } else {
+        surface - o.h
+    };
+    let top = ((feet - rows.len() as f32 + 1.0) / STOREY).round() as i32 * STOREY as i32;
+    let x = cell_left(o.x, w).clamp(-w, W as i32);
+    if o.state == Flight::Down {
+        // the hollow its plunge made, dark round it
+        let floor = surface as i32 + 4;
+        for yy in top - 1..floor {
+            for dx in -1..=w {
+                c.set(x + dx, yy, BLACK, false, 8);
+            }
+        }
+        if o.timer < 0.8 {
+            splash(c, o.x, top as f32, o.timer);
+        }
+    }
+    sprite(c, x, top, rows, WHITE, false, 14);
+    if o.carrying {
+        let under = top + rows.len() as i32;
+        sprite(c, cell_left(o.x, 12), under, &LEMMING[0], YELLOW, false, 13);
+    }
+}
+
+/// The snow thrown up where the owl went in, rising and spreading for a moment above `surface`.
+fn splash(c: &mut Canvas, x: f32, surface: f32, t: f32) {
+    let rise = (t * 14.0) as i32;
+    for (dx, dy) in [
+        (-9, 2),
+        (-6, 4),
+        (-3, 5),
+        (3, 5),
+        (6, 4),
+        (9, 2),
+        (-11, 0),
+        (11, 0),
+    ] {
+        let spread = (dx as f32 * (1.0 + t)).round() as i32;
+        let y = surface as i32 - dy - rise / 2;
+        c.set(x.round() as i32 + spread, y, CYAN, false, 10);
+        c.set(x.round() as i32 + spread + 1, y, CYAN, false, 10);
+    }
 }

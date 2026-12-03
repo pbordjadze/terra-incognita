@@ -12,7 +12,7 @@ pub const STOREY: f32 = 3.0;
 /// of them are under its snow, `Life::band`).
 pub const BAND: usize = 40;
 /// The most lemmings and stoats drawn.
-pub const MOST: usize = 36;
+pub const MOST: usize = 24;
 const MOST_STOATS: usize = 4;
 
 pub struct Rng(u32);
@@ -90,6 +90,8 @@ pub struct Owl {
     /// it came only because a finger called it (it leaves after)
     pub called: bool,
     pub wing: f32,
+    /// a lemming in its talons, from its last plunge
+    pub carrying: bool,
 }
 
 #[derive(Clone, Copy)]

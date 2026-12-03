@@ -160,10 +160,12 @@ pub fn snow_depth(f: f32) -> f32 {
     } else if f < 0.30 {
         let u = s((f - 0.05) / 0.25);
         u.sqrt()
-    } else if f < 0.62 {
+    } else if f < 0.67 {
+        // deep until the end of May (Finse's monthly mean is still about freezing in May)
         1.0
-    } else if f < 0.72 {
-        1.0 - s((f - 0.62) / 0.10)
+    } else if f < 0.77 {
+        // melting through June, gone in early July
+        1.0 - s((f - 0.67) / 0.10)
     } else if f < 0.97 {
         0.0
     } else {

@@ -44,7 +44,7 @@ const ROWS_HZ: f64 = 400.0;
 const STILL_ROWS_HZ: f64 = 100.0;
 /// Opening, the set searches for the page this long (seconds), the header rolling through the pages as
 /// they go by; then the page comes in a row at a time, as it was sent in 1976 (two lines a field).
-const SEARCH: f64 = 1.4;
+const SEARCH: f64 = 0.8;
 const ARRIVING_ROWS_HZ: f64 = STILL_ROWS_HZ;
 /// The simulation's step.
 const STEP: f64 = 1.0 / 25.0;
@@ -140,6 +140,8 @@ pub struct Lemmings {
     /// seconds since the set was asked for the page, and whether the whole page has come round once
     rolling: f64,
     arrived: bool,
+    /// the word that flashes beside the chart (ICED, PEAK), if any
+    flag: Option<&'static str>,
     motion: bool,
     size: [u32; 2],
     /// pixels a point, as last laid out (anchors are asked without a context)
@@ -297,7 +299,7 @@ impl Lemmings {
         self.life.owls_for(owls);
         self.life
             .step_owls(dt, (g.ground - g.surface(depth)).max(0.0));
-        let summer = (0.72..0.95).contains(&f);
+        let summer = (0.77..0.95).contains(&f);
         self.life
             .step_skuas(dt, if summer && n > 8.0 { 2 } else { 0 });
         self.hear(n, snow);
@@ -322,12 +324,10 @@ impl Lemmings {
     fn paint(&mut self) {
         let k = self.winter_index();
         let w = self.years.winters[k];
-        let f = self.season() as f32;
         let m = Moment {
             depth: self.depth(),
             iced: w.iced,
             winter: k,
-            sun: if (0.15..0.30).contains(&f) { 0.2 } else { 0.6 },
             drift: (self.now * 0.35) as f32 % 1000.0,
         };
         let mut c = Canvas {
@@ -359,6 +359,13 @@ impl Lemmings {
             peak,
         };
         page::foot(&mut self.page, &self.layout, &n);
+        self.flag = if n.iced {
+            Some("ICED")
+        } else if n.peak {
+            Some("PEAK")
+        } else {
+            None
+        };
     }
 
     /// Decodes the header row alone (the rest of the page still to come), the cursor waiting below it.
@@ -379,10 +386,13 @@ impl Lemmings {
             let r = self.cursor;
             self.cursor = (r + 1) % l.rows;
             self.arrived |= self.cursor == 0;
-            let picture = (l.scene0..l.chart0 + scene::CHART_ROWS).contains(&r);
+            let picture = (l.scene0..l.foot0()).contains(&r);
             if picture {
                 let row = &self.wanted[r * 3 * W..(r + 1) * 3 * W];
                 self.enc.row(row, &mut self.page.bytes[r]);
+                if r == l.chart0 + 1 {
+                    page::flag(&mut self.page, r, self.flag);
+                }
             }
             if r > 0 && self.cells[r - 1].iter().any(|c| c.half == 1) {
                 let above = self.cells[r - 1];
@@ -447,6 +457,7 @@ impl Toy for Lemmings {
             acc: 0.0,
             rolling: 0.0,
             arrived: false,
+            flag: None,
             motion: !ctx.reduce_motion,
             size: [ctx.width, ctx.height],
             ppp: ctx.ppp,

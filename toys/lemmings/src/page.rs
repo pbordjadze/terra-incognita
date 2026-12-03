@@ -69,18 +69,24 @@ pub fn title(p: &mut Page, year: i32, season: f64) {
     p.text(1, 23, &words);
 }
 
-/// The row under the chart: its decades so far, each under its winter's bar.
+/// The row under the chart: its decades so far in green, and under the page's own winter's bar an arrow
+/// and its year in yellow.
 pub fn axis(p: &mut Page, l: &Layout, year: i32) {
-    let r = l.chart0 + 3;
+    let r = l.foot0();
     blank(p, r);
     p.put(r, 0, ALPHA + GREEN);
+    let k = (year - FIRST).max(0) as usize;
+    let c = ((CHART_X + k) / 2).max(2);
     for decade in 0..6 {
-        if FIRST + decade as i32 * 10 > year {
+        let col = (CHART_X + decade * 10) / 2;
+        if FIRST + decade as i32 * 10 > year || col + 5 >= c {
             break;
         }
-        let x = CHART_X + decade * 10;
-        p.text(r, x / 2, &format!("{}", FIRST + decade as i32 * 10));
+        p.text(r, col, &format!("{}", FIRST + decade as i32 * 10));
     }
+    p.put(r, c - 1, ALPHA + YELLOW);
+    // the English set's 0x5E is an upward arrow
+    p.text(r, c, &format!("^{year}"));
 }
 
 /// What the numbers row says.
@@ -95,7 +101,7 @@ pub struct Numbers {
 /// The numbers row and the links row, their last columns left clear (a phone's own button sits in the
 /// corner).
 pub fn foot(p: &mut Page, l: &Layout, n: &Numbers) {
-    let r = l.chart0 + 4;
+    let r = l.foot0() + 1;
     blank(p, r);
     p.put(r, 0, ALPHA + YELLOW);
     p.text(r, 1, &format!("LEMMINGS {:<2}", n.lemmings));
@@ -103,12 +109,7 @@ pub fn foot(p: &mut Page, l: &Layout, n: &Numbers) {
     p.text(r, 13, &format!("STOATS {}", n.stoats));
     p.put(r, 21, ALPHA + WHITE);
     p.text(r, 22, &format!("OWLS {}", n.owls));
-    if n.iced || n.peak {
-        p.put(r, 28, ALPHA + if n.iced { CYAN } else { YELLOW });
-        p.put(r, 29, FLASH);
-        p.text(r, 30, if n.iced { "ICED" } else { "PEAK" });
-    }
-    let f = l.chart0 + 5;
+    let f = l.foot0() + 2;
     blank(p, f);
     p.put(f, 0, ALPHA + RED);
     p.text(f, 1, "Snow");
@@ -118,4 +119,15 @@ pub fn foot(p: &mut Page, l: &Layout, n: &Numbers) {
     p.text(f, 20, "Owls");
     p.put(f, 28, ALPHA + CYAN);
     p.text(f, 29, "Index");
+}
+
+/// The word that flashes beside the chart in a peak or an iced winter, set over the chart's row `r`
+/// after its mosaics (the bars stop at column 30).
+pub fn flag(p: &mut Page, r: usize, word: Option<&str>) {
+    let Some(word) = word else {
+        return;
+    };
+    p.put(r, 31, ALPHA + if word == "ICED" { CYAN } else { YELLOW });
+    p.put(r, 32, FLASH);
+    p.text(r, 33, word);
 }

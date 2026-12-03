@@ -10,9 +10,18 @@ const PERCH: f32 = 2.0;
 const CRUISE: f32 = 16.0;
 
 impl Life {
-    /// A finger in the sky: the nearest owl drops there, or one comes in from the side to do it.
+    /// A finger in the sky: the nearest owl drops there (on the lemming it hears nearest), or one comes in
+    /// from the side to do it.
     pub fn call_owl(&mut self, x: f32) {
         let x = x.clamp(2.0, W as f32 - 3.0);
+        // it hunts by ear: a lemming running near where the finger is, it goes for
+        let heard = self
+            .lemmings
+            .iter()
+            .map(|l| l.x)
+            .filter(|lx| (lx - x).abs() < 24.0)
+            .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()));
+        let x = heard.unwrap_or(x);
         let idle = self
             .owls
             .iter_mut()
@@ -38,6 +47,7 @@ impl Life {
                 timer: 0.0,
                 called: true,
                 wing: 0.0,
+                carrying: false,
             });
         }
     }
@@ -58,6 +68,7 @@ impl Life {
                 timer: 0.0,
                 called: false,
                 wing: 0.0,
+                carrying: false,
             });
         } else if resident > n {
             if let Some(o) = self.owls.iter_mut().find(|o| !o.called) {
@@ -74,7 +85,7 @@ impl Life {
             .iter()
             .enumerate()
             .map(|(i, l)| (i, (l.x - x).abs(), depth - l.d * STOREY))
-            .filter(|&(_, dx, _)| dx < 3.5)
+            .filter(|&(_, dx, _)| dx < 8.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _, under)| (i, under))
     }
@@ -88,6 +99,8 @@ impl Life {
             match o.state {
                 Flight::Perched => {
                     o.h = PERCH;
+                    // what it brought back is eaten on the rock
+                    o.carrying &= o.timer < 3.0;
                     // a lemming running near the surface, heard
                     if o.timer > 6.0 && self.rng.f() < dt * 0.12 && !self.lemmings.is_empty() {
                         let k = (self.rng.f() * self.lemmings.len() as f32) as usize;
@@ -99,7 +112,8 @@ impl Life {
                 }
                 Flight::Flying => self.fly(&mut o, dt),
                 Flight::Dropping => {
-                    o.h -= 18.0 * dt;
+                    // a row at a time on the page: fast, but each step seen
+                    o.h -= 12.0 * dt;
                     if o.h <= 0.0 {
                         o.h = -2.0f32.min(depth);
                         o.state = Flight::Down;
@@ -117,9 +131,10 @@ impl Life {
                             held: false,
                         });
                         if let Some((k, under)) = self.heard_below(o.x, depth) {
-                            if under < 6.0 || self.rng.f() < 0.35 {
+                            if under < 12.0 || self.rng.f() < 0.6 {
                                 self.lemmings.swap_remove(k);
                                 self.heard.catches += 1;
+                                o.carrying = true;
                             }
                         }
                     }
