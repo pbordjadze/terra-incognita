@@ -154,6 +154,8 @@ pub struct Rock {
     seed: u32,
     pub heard: Heard,
     pub bolts: Vec<Bolt>,
+    /// seconds to a stroke already on its way (the opening's first), if one is
+    pending: Option<f32>,
 }
 
 fn col_x(i: usize) -> f32 {
@@ -182,6 +184,7 @@ impl Rock {
             seed: 0x0B1D_7A1E,
             heard: Heard::default(),
             bolts: Vec::with_capacity(4),
+            pending: None,
         };
         r.lay_gullies();
         r.lay_frogs();
@@ -347,6 +350,20 @@ impl Rock {
         for b in &mut self.bolts {
             b.age += dt;
         }
+        if let Some(t) = self.pending.as_mut() {
+            *t -= dt;
+            if *t <= 0.0 {
+                self.pending = None;
+                if let Some(c) = self
+                    .clouds
+                    .iter()
+                    .max_by(|a, b| a.rain.total_cmp(&b.rain))
+                    .copied()
+                {
+                    self.strike(c.x + 0.03, c.y + c.r * 0.12);
+                }
+            }
+        }
         self.bolts.retain(|b| b.age < BOLT_LIFE);
         // a heavy storm strikes now and then by itself
         let heavy: Vec<(f32, f32)> = self
@@ -371,6 +388,10 @@ impl Rock {
                 c.water = (c.water + dt * 0.3).min(1.6);
             } else {
                 c.x += WIND * dt;
+                // a young storm is still building
+                if c.age < 7.0 {
+                    c.water = (c.water + dt * 0.18).min(1.6);
+                }
             }
             let aim = (c.water / 0.5).clamp(0.0, 1.0);
             let k = 1.0 - (-dt * 2.0).exp();
@@ -539,17 +560,21 @@ impl Rock {
 
     /// The opening: a storm already over the rock, run on until the falls are pouring and the first frogs
     /// are out.
+    /// The opening: a storm just arrived over the rock's western half, the first falls beginning to pour
+    /// under it and the rest of the face still red, a second cloud building to the east, and the frogs
+    /// already out at the claypans from the last rain; its first stroke of lightning a second in.
     pub fn open(&mut self) {
-        self.cloud(0.40, 0.24, 1.9);
-        self.cloud(0.08, 0.30, 1.2);
-        for c in &mut self.clouds {
+        self.cloud(0.26, 0.23, 1.9);
+        self.cloud(0.7, 0.29, 0.15);
+        if let Some(c) = self.clouds.first_mut() {
             c.age = 5.0;
         }
-        self.pans = [0.55, 0.35, 0.5];
+        self.pans = [0.5, 0.3, 0.45];
         self.soak = [0.5, 0.42, 0.3];
-        for _ in 0..120 {
+        for _ in 0..24 {
             self.step(1.0 / 20.0);
         }
+        self.pending = Some(1.0);
     }
 
     /// The sky cleared and the rock dry, as after a storm has long passed.
@@ -565,6 +590,8 @@ impl Rock {
             self.rain[i] = 0.0;
         }
         self.calm = 0.0;
+        self.bolts.clear();
+        self.pending = None;
     }
 
     /// The falls' total flow, for tests and the plans.

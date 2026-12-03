@@ -321,13 +321,14 @@ impl<'a> Ink<'a> {
                 self.line(&run, 0.7 * k, 0.6, 0.01, INK);
             }
         }
-        let base: Vec<[f32; 2]> = (0..=12)
+        let base: Vec<[f32; 2]> = (0..=24)
             .map(|i| {
-                let f = i as f32 / 12.0;
-                [o[0] + (f * 2.0 - 1.0) * rx * 0.95, o[1] + rx * 0.36]
+                let f = i as f32 / 24.0;
+                let ripple = (f * 19.0 + phase).sin() * rx * 0.025;
+                [o[0] + (f * 2.0 - 1.0) * rx * 0.8, o[1] + rx * 0.34 + ripple]
             })
             .collect();
-        self.line(&base, 0.6 * k, 1.2, 0.1, INK);
+        self.line(&base, 0.6 * k, 1.0, 0.12, INK);
     }
 
     /// A stroke of lightning: the lamp scraped clear in a jagged line down to the ground, an ink edge
@@ -404,26 +405,7 @@ impl<'a> Ink<'a> {
             }
             let top = v.top(g.x);
             let wide = (0.3 + 2.4 * g.flow.sqrt()).min(1.9) * k;
-            let mut pts = [[0.0f32; 2]; 10];
-            for (j, p) in pts.iter_mut().enumerate() {
-                let f = j as f32 / 9.0;
-                let sway = (f * 9.0 + g.x * 50.0).sin() * 1.4 * k;
-                *p = [
-                    top[0] + sway,
-                    top[1] + 1.5 * k + f * (v.base - top[1] - 1.5 * k),
-                ];
-            }
-            self.line(&pts, wide, 0.9, 0.0, LIGHT);
-            let edge: Vec<[f32; 2]> = pts.iter().map(|p| [p[0] - wide - 0.4 * k, p[1]]).collect();
-            self.line(&edge, 0.4 * k, 0.7, 0.25, INK);
-            for _ in 0..(2 + (g.flow * 30.0) as usize).min(6) {
-                let a = [
-                    top[0] + (self.rand() - 0.5) * wide * 5.0,
-                    v.base - self.rand() * 4.0 * k,
-                ];
-                let r = (0.8 + self.rand() * 1.5) * k;
-                self.seg(a, a, r, LIGHT);
-            }
+            self.fall(top, g.x, wide, g.flow);
         }
         for i in 0..NX {
             let s = r.sheen[i];
@@ -444,6 +426,48 @@ impl<'a> Ink<'a> {
                 0.4 * k,
                 LIGHT,
             );
+        }
+    }
+
+    /// One fall: a thread of water from the top's lip, narrow where it leaves and widening as it drops,
+    /// breaking into spray in its lowest third, an ink edge on its shaded side, a splash at the foot.
+    fn fall(&mut self, top: [f32; 2], x: f32, wide: f32, flow: f32) {
+        let v = self.v;
+        let k = v.k;
+        let n = 14;
+        let drop = v.base - top[1] - 1.5 * k;
+        let mut prev = [top[0], top[1] + 1.0 * k];
+        let mut edge = Vec::with_capacity(n + 1);
+        for j in 1..=n {
+            let f = j as f32 / n as f32;
+            let sway = (f * 8.0 + x * 50.0).sin() * 1.3 * k + (self.rand() - 0.5) * 0.8 * k;
+            let p = [top[0] + sway + f * f * 2.0 * k, top[1] + 1.5 * k + f * drop];
+            let w = wide * (0.5 + 0.6 * f);
+            if f < 0.7 || self.rand() > 0.2 {
+                self.seg(prev, p, w, LIGHT);
+            }
+            if f < 0.72 {
+                edge.push([p[0] - w - 0.5 * k, p[1]]);
+            }
+            if f > 0.66 && self.rand() < 0.5 {
+                // spray thrown off the thread
+                let side = if self.rand() < 0.5 { -1.0 } else { 1.0 };
+                let a = [p[0] + side * (w + 1.5 * k), p[1]];
+                let b = [a[0] + side * 2.5 * k, a[1] + 3.0 * k];
+                self.seg(a, b, 0.4 * k, LIGHT);
+            }
+            prev = p;
+        }
+        self.line(&edge, 0.4 * k, 0.7, 0.25, INK);
+        let foot = [prev[0], v.base - 1.0 * k];
+        let spread = wide * 3.0 + 2.0 * k;
+        for _ in 0..(2 + (flow * 30.0) as usize).min(5) {
+            let a = [
+                foot[0] + (self.rand() - 0.5) * spread * 2.0,
+                foot[1] - self.rand() * 3.0 * k,
+            ];
+            let r = (0.6 + self.rand() * 1.1) * k;
+            self.seg(a, a, r, LIGHT);
         }
     }
 

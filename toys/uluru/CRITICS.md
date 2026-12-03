@@ -24,3 +24,18 @@ Maker's answer: taken.
   heavy storms strike now and then by themselves.
 - A new cloud starts at near half its size, and a touch away from a cloud's body makes a new cloud rather
   than dragging over the nearest.
+
+## Round 2 · 2026-12-03 ET · build 9a7cf00b · maker's look (no fresh critic)
+First: the storm and falls, then the lightning; at 1:1 the falls were stiff white sausages of one width with
+blobs at their feet, and the clouds' flat underside a ruled line. | Weakest: the opening's first seconds
+hardly changed: the storm had been run on until the whole face was already pouring, so nothing arrived.
+| Change: open on the storm arriving, the face turning from red to burgundy and the falls starting while
+you watch. | Couldn't judge: the sound by ear, feel, the phone's frame rate. | Ship: not yet.
+
+Maker's answer: taken.
+- The opening is now a storm that has only just reached the rock's western half: the face is still mostly
+  red and the falls begin pouring in the first second and spread as it drifts east; a second cloud builds
+  to the east (young storms gather water for their first seconds); the first stroke of lightning falls a
+  second in.
+- Each fall is now a thread from the lip, narrow where it leaves and widening as it drops, breaking into
+  spray in its lowest third, with a small splash at the foot; the clouds' undersides are a wavy pen line.
