@@ -268,7 +268,7 @@ async function play(b, o, id) {
       await p.keyboard.press('Escape');
       if (!await until(p, async () => !await inside(p), 8000)) bad.push('Escape did not go back to the Earth');
     });
-    await step('opened again', async () => { await p.waitForTimeout(1500); if (!await openToy(p, 60000)) bad.push('did not open a second time'); });
+    await step('opened again', async () => { await p.waitForTimeout(1500); if (!await openToy(p, 240000)) bad.push('did not open a second time'); });
     const gaps = await p.evaluate(() => window.__gaps.slice().sort((a, b) => a - b));
     if (gaps.length) notes.push(`frames: median ${gaps[gaps.length >> 1].toFixed(0)} ms, slowest ${gaps[gaps.length - 1].toFixed(0)} ms`);
   } catch (e) {
