@@ -1,0 +1,23 @@
+[package]
+name = "hustai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Hustai (a working title): Przewalski's horses on the steppe at Hustai, Mongolia, at dusk; the mares ring the foals and the stallion charges the wolves. Clay figures on a tabletop set shot a frame at a time, as Ts. Zandraa made Two Friends (Mongol Kino, 1962–63)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "hustai-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
