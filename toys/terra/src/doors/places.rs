@@ -20,6 +20,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(cold_places());
     all.extend(caucasus_and_iran());
     all.extend(tropics());
+    all.extend(africa_and_the_hum());
     // the post-launch backlog: finished, checked, and in no build that ships (toys/README.md, The backlog)
     #[cfg(feature = "backlog")]
     all.extend(super::backlog::doors());
@@ -589,4 +590,18 @@ fn tropics() -> Vec<Door> {
             open: rooms::open::<leafcutters::Leafcutters>,
         },
     ]
+}
+
+/// Batch nine: the places the globe left empty.
+fn africa_and_the_hum() -> Vec<Door> {
+    vec![Door {
+        id: "schumann",
+        name: "Schumann",
+        place: "Kifuka, DR Congo",
+        line: "The whole Earth, ringing like a bell.",
+        at: [schumann::PLACE.0, schumann::PLACE.1],
+        tint: [0.98, 0.42, 0.86],
+        degree: 2,
+        open: rooms::open::<schumann::Schumann>,
+    }]
 }

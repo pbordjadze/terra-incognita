@@ -17,8 +17,9 @@ name: Toys
 #   apk     Linux, whenever Terra is checked: Terra for Android (toys/android/build.sh: the Rust library for arm64 and
 #           the emulator's x86_64, the Kotlin frame, Gradle), opened in an emulator (tools/toys/android_launch.sh),
 #           failing if it closes; the APK and what the emulator showed are the `terra-apk` artifact.
-#   web     on main once Terra is checked: Terra for the web (tools/toys/web_build.sh) on the `web` branch, which the
-#           owner's site serves at an unlisted path. CI owns that branch.
+#   web     Linux, once Terra is checked: Terra for the web (tools/toys/web_build.sh), every toy opened in it in
+#           Chromium (tools/toys/web_open_check.cjs: failing if one never opens there); on main then pushed to the
+#           `web` branch, which the owner's site serves at an unlisted path. CI owns that branch.
 
 on:
   push:
@@ -188,14 +189,14 @@ jobs:
 
   web:
     needs: [plan, check]
-    if: ${{ !cancelled() && github.ref_name == 'main' && contains(fromJSON(needs.plan.outputs.check), 'terra') && needs.check.result == 'success' }}
+    if: ${{ !cancelled() && contains(fromJSON(needs.plan.outputs.check), 'terra') && needs.check.result == 'success' }}
     name: Terra for the web
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: write
-    # one push at a time; a newer one waiting replaces an older one waiting
-    concurrency: { group: toys-web, cancel-in-progress: false }
+    # one push of main at a time (a branch runs its own); a newer one waiting replaces an older one waiting
+    concurrency: { group: "toys-web-${{ github.ref_name }}", cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -207,7 +208,16 @@ jobs:
         run: |
           command -v wasm-bindgen > /dev/null || cargo install -q wasm-bindgen-cli --version 0.2.130 --locked
           bash tools/toys/web_build.sh build/web
+      - name: Every toy opens on the web
+        # a toy whose warming never ends in a browser (Victoria, Dec 2026) is caught here, before it goes live
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          (python3 -m http.server -d build/web 8765 > /dev/null 2>&1 &)
+          for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8765/ && break; sleep 0.2; done
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_open_check.cjs http://127.0.0.1:8765/ --seconds 240
       - name: Push the web branch
+        if: ${{ github.ref_name == 'main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -221,7 +231,7 @@ jobs:
     if: ${{ needs.plan.outputs.apk == 'true' }}
     name: Terra for Android (APK, opened in an emulator)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       BUILD: ${{ github.run_number }}
     steps:
@@ -285,7 +295,7 @@ jobs:
     permissions:
       contents: write
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

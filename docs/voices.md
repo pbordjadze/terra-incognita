@@ -111,3 +111,4 @@ sample-and-hold of uniform noise).
 | Jindo | the Paik–Abe Video Synthesizer (1969–70) | the studio's audio oscillators and Paik's prepared piano | the set and studio's sounds and a prepared piano (in the backlog) |
 | Tonlé Sap | Kahn's Autochromes, the Archives of the Planet (1909–31) | none: still plates | Khmer musicians off a 1931 disc: roneat ek, kong vong and chhing (in the backlog) |
 | Stag Beetles | Starewicz, Lucanus Cervus (Kaunas, 1910) | silent, played to in the hall | a pianist in the hall playing to the film (in the backlog) |
+| Schumann | Atari, Asteroids (1979): a vector monitor's beam | the arcade's discrete sound circuits | lightning's own radio: sferics' clicks and tweeks' falling whistles, as heard on natural-radio recordings, with the cavity's 7.8 Hz hum as a pulse |
