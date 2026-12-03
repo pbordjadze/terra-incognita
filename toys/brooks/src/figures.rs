@@ -379,8 +379,15 @@ fn salmon(c: &mut Canvas, f: &Fish, t: f32, seed: f32) {
     }
 }
 
-/// Presses this frame's figures into the clay.
+/// Presses this frame's figures into the clay: the waiting fish and the bears, then the fish in the air
+/// and the spray (two halves, so a frame's work can be spread).
 pub fn press_all(c: &mut Canvas, falls: &Falls, frame: i64) {
+    press_back(c, falls, frame);
+    press_front(c, falls, frame);
+}
+
+/// The fish waiting in the pool and the bears.
+pub fn press_back(c: &mut Canvas, falls: &Falls, frame: i64) {
     let seed = (frame % 97) as f32 * 0.37;
     let t = falls.t;
     // sockeye waiting in the pool, dim shapes under the water, nosing up toward the falls
@@ -410,6 +417,12 @@ pub fn press_all(c: &mut Canvas, falls: &Falls, frame: i64) {
             bear(c, b, seed);
         }
     }
+}
+
+/// The fish in the air and in the jaws, and the spray.
+pub fn press_front(c: &mut Canvas, falls: &Falls, frame: i64) {
+    let seed = (frame % 97) as f32 * 0.37;
+    let t = falls.t;
     for (k, f) in falls.fish.iter().enumerate() {
         salmon(c, f, t, seed + k as f32);
     }

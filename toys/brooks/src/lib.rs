@@ -36,7 +36,7 @@ const STILL_HZ: f64 = 3.0;
 /// How much of the scene the painter lays back over where a figure was, each frame.
 const LAY_BACK: f32 = 0.62;
 /// The steps of a frame's work.
-const STEPS: u8 = 4;
+const STEPS: u8 = 5;
 
 /// Where the surface sits on the screen: its left and top (px) and px a cell.
 #[derive(Clone, Copy)]
@@ -98,7 +98,7 @@ impl Brooks {
 
     /// One frame, a step at a time (one step an update, so the hand's work is spread over the frames the
     /// drawing is shown for): the scene laid back where figures were and the face's water pressed again,
-    /// then the pool's, then the figures pressed anew, then the surface shot.
+    /// then the pool's, then the figures pressed anew (behind, then in front), then the surface shot.
     fn work(&mut self, ctx: &Ctx) {
         let t = self.falls.t;
         match self.step {
@@ -108,12 +108,17 @@ impl Brooks {
                 self.water.face(&mut self.canvas, t);
             }
             1 => self.water.pool(&mut self.canvas, t, self.falls.churn),
-            2 => {
+            2 | 3 => {
+                let f = self.frame.unwrap_or(0);
                 self.canvas.tracking = true;
-                figures::press_all(&mut self.canvas, &self.falls, self.frame.unwrap_or(0));
+                if self.step == 2 {
+                    figures::press_back(&mut self.canvas, &self.falls, f);
+                } else {
+                    figures::press_front(&mut self.canvas, &self.falls, f);
+                }
                 self.canvas.tracking = false;
             }
-            3 => {
+            4 => {
                 self.field.upload(&ctx.gpu, &self.canvas.cells);
                 self.shot = true;
             }
