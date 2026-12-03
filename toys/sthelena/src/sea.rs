@@ -1,0 +1,452 @@
+//! The sea off Jamestown and the whale sharks in it: where each one swims, how deep, whether it feeds,
+//! and the skipjack tuna's spawn that it feeds on (Perry et al. 2020: sharks on the island's leeward side,
+//! males and females, most of them grown; feeding is rare there, and was seen on fish eggs at the surface
+//! where skipjack tuna spawned). Positions are on the painted cloth: `x` along it (in cloth heights, so
+//! the cloth's scroll moves everything as one picture, as a panorama has no parallax) and `z`, metres out
+//! from the viewer, which gives each piece its place below the horizon and its size.
+
+use crate::stage::Layout;
+
+/// The three rules a finger can switch off: come to the eggs, males follow females, keep to the lee.
+pub const RULES: [&str; 3] = [
+    "Come to the eggs",
+    "Males follow females",
+    "Keep to the lee",
+];
+
+/// The sharks in the whole length of the cloth (about a hundred are round the island at once).
+pub const SHARKS: usize = 13;
+/// Patches of spawn and splash rings alive at once.
+pub const PATCHES: usize = 4;
+pub const RINGS: usize = 8;
+/// The cloth's length in cloth heights, and the stretch the sharks keep to.
+pub const CLOTH: f32 = 2.4;
+const LEE: (f32, f32) = (0.12, 2.28);
+/// Metres out: the nearest water painted and the band the sharks keep to.
+pub const Z_NEAR: f32 = 15.0;
+const Z_BAND: (f32, f32) = (19.0, 120.0);
+/// How far a shark notices spawn (m), and how fast the slick is eaten (density a second for each mouth).
+const SMELL: f32 = 85.0;
+const EAT: f32 = 0.022;
+
+/// A small seeded random stream (the plans must play the same each time).
+#[derive(Clone)]
+pub struct Rng(u64);
+
+impl Rng {
+    pub fn new(seed: u64) -> Rng {
+        Rng(seed.max(1))
+    }
+    pub fn f(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
+    pub fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.f()
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Shark {
+    pub x: f32,
+    pub z: f32,
+    /// heading on the sea: 0 along the cloth to the right, π/2 straight out to sea
+    pub heading: f32,
+    pub speed: f32,
+    /// metres below the surface
+    pub depth: f32,
+    pub length: f32,
+    pub tail: f32,
+    pub mouth: f32,
+    /// 0 swimming level, 1 hanging head up at the surface to feed
+    pub tilt: f32,
+    pub female: bool,
+    /// the female a male follows
+    pub follows: Option<usize>,
+    pub seed: f32,
+    wander: f32,
+    deep_aim: f32,
+    feeding: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Patch {
+    pub x: f32,
+    pub z: f32,
+    pub radius: f32,
+    pub density: f32,
+    /// the tuna still spawning at the surface (1 at first, then gone)
+    pub boil: f32,
+    pub age: f32,
+    pub seed: f32,
+    pub alive: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Ring {
+    pub x: f32,
+    pub z: f32,
+    pub age: f32,
+    pub size: f32,
+    pub alive: bool,
+}
+
+/// What the sound hears from one step.
+#[derive(Default, Clone, Copy)]
+pub struct Heard {
+    pub gulps: u32,
+    pub gulp_pan: f32,
+    pub feeding: f32,
+    pub boil: f32,
+    pub near: f32,
+}
+
+pub struct Sea {
+    pub sharks: [Shark; SHARKS],
+    pub patches: [Patch; PATCHES],
+    pub rings: [Ring; RINGS],
+    pub on: [bool; 3],
+    rng: Rng,
+    quiet: f32,
+    pub heard: Heard,
+}
+
+fn wrap(a: f32) -> f32 {
+    let t = std::f32::consts::TAU;
+    (a + std::f32::consts::PI).rem_euclid(t) - std::f32::consts::PI
+}
+
+/// Metres of sea one cloth height spans across at `z` metres out.
+pub fn metres_per_x(l: &Layout, z: f32) -> f32 {
+    l.hc * z / l.f
+}
+
+impl Sea {
+    pub fn new(home: f32) -> Sea {
+        let mut rng = Rng::new(0x5_7E1E_4A);
+        let mut sharks = [Shark::default(); SHARKS];
+        for (i, s) in sharks.iter_mut().enumerate() {
+            let female = i % 2 == 0;
+            *s = Shark {
+                x: LEE.0 + (LEE.1 - LEE.0) * ((i as f32 + rng.range(0.1, 0.9)) / SHARKS as f32),
+                z: rng.range(Z_BAND.0 + 6.0, 80.0),
+                heading: rng.range(-3.1, 3.1),
+                speed: rng.range(0.6, 0.95),
+                depth: rng.range(0.4, 2.2),
+                length: if female {
+                    rng.range(7.0, 11.0)
+                } else {
+                    rng.range(5.5, 9.5)
+                },
+                tail: rng.range(0.0, 6.0),
+                female,
+                follows: None,
+                seed: rng.f(),
+                wander: rng.range(-1.0, 1.0),
+                deep_aim: rng.range(0.4, 2.5),
+                ..Shark::default()
+            };
+        }
+        // a few males courting: each follows the female beside it
+        for i in [1usize, 5, 9] {
+            sharks[i].follows = Some(i - 1);
+        }
+        let mut sea = Sea {
+            sharks,
+            patches: [Patch::default(); PATCHES],
+            rings: [Ring::default(); RINGS],
+            on: [true; 3],
+            rng,
+            quiet: 0.0,
+            heard: Heard::default(),
+        };
+        sea.opening(home);
+        sea
+    }
+
+    /// The opening: the tuna already spawning off the town, two sharks already there with mouths open,
+    /// a courting pair close by.
+    fn opening(&mut self, home: f32) {
+        let (px, pz) = (home - 0.05, 34.0);
+        self.spawn(px, pz);
+        if let Some(p) = self.patches.iter_mut().find(|p| p.alive) {
+            p.age = 2.5;
+            p.radius = 6.0;
+            p.boil = 0.9;
+        }
+        let place = [
+            (0, -0.07, 36.0, 0.3),
+            (3, 0.04, 31.0, 2.9),
+            (2, 0.16, 46.0, 3.3),
+        ];
+        for (i, dx, z, h) in place {
+            let s = &mut self.sharks[i];
+            s.x = px + dx;
+            s.z = z;
+            s.heading = h;
+            s.depth = 0.2;
+        }
+        // the courting pair crossing the near water
+        let (f, m) = (4, 5);
+        self.sharks[f].x = home + 0.17;
+        self.sharks[f].z = 24.0;
+        self.sharks[f].heading = 2.9;
+        self.sharks[f].depth = 0.5;
+        self.sharks[m].x = home + 0.30;
+        self.sharks[m].z = 26.0;
+        self.sharks[m].heading = 3.0;
+        self.sharks[m].depth = 0.9;
+        self.sharks[1].follows = Some(0);
+        self.sharks[5].follows = Some(4);
+    }
+
+    /// Skipjack tuna spawn at a place on the sea: a boil of fish, and their eggs spreading on the surface.
+    pub fn spawn(&mut self, x: f32, z: f32) {
+        let seed = self.rng.f();
+        let slot = self
+            .patches
+            .iter()
+            .position(|p| !p.alive)
+            .unwrap_or_else(|| {
+                let mut oldest = 0;
+                for (i, p) in self.patches.iter().enumerate() {
+                    if p.age > self.patches[oldest].age {
+                        oldest = i;
+                    }
+                }
+                oldest
+            });
+        self.patches[slot] = Patch {
+            x,
+            z: z.clamp(Z_NEAR + 2.0, 400.0),
+            radius: 2.0,
+            density: 1.0,
+            boil: 1.0,
+            age: 0.0,
+            seed,
+            alive: true,
+        };
+        self.ring(x, z, 3.0);
+        self.quiet = 0.0;
+    }
+
+    pub fn ring(&mut self, x: f32, z: f32, size: f32) {
+        let slot = self
+            .rings
+            .iter()
+            .position(|r| !r.alive)
+            .unwrap_or_else(|| (self.rng.f() * RINGS as f32) as usize % RINGS);
+        self.rings[slot] = Ring {
+            x,
+            z,
+            age: 0.0,
+            size,
+            alive: true,
+        };
+    }
+
+    pub fn step(&mut self, l: &Layout, scroll: f32, dt: f32) {
+        self.heard.gulps = 0;
+        self.age_patches(dt);
+        for i in 0..SHARKS {
+            self.steer(l, i, dt);
+        }
+        self.feed(l, dt);
+        self.idle_spawn(scroll, dt);
+        let mut feeding = 0.0f32;
+        let mut near = 0.0f32;
+        for s in &self.sharks {
+            feeding += s.mouth;
+            if (s.x - scroll).abs() < 0.35 && s.z < 80.0 {
+                near += 1.0;
+            }
+        }
+        self.heard.feeding = (feeding / 4.0).min(1.0);
+        self.heard.near = (near / 5.0).min(1.0);
+        self.heard.boil = self
+            .patches
+            .iter()
+            .filter(|p| p.alive && (p.x - scroll).abs() < 0.5)
+            .map(|p| p.boil)
+            .fold(0.0, f32::max);
+    }
+
+    fn age_patches(&mut self, dt: f32) {
+        for p in &mut self.patches {
+            if !p.alive {
+                continue;
+            }
+            p.age += dt;
+            // the eggs spread on the surface and drift; the tuna's boil is over in a few seconds
+            p.radius = (p.radius + dt * 2.2 / (1.0 + p.age * 0.12)).min(16.0);
+            p.boil = (p.boil - dt / 7.0).max(0.0);
+            p.density -= dt / 95.0;
+            if p.density <= 0.02 {
+                p.alive = false;
+            }
+        }
+        for r in &mut self.rings {
+            if r.alive {
+                r.age += dt;
+                r.alive = r.age < 3.5;
+            }
+        }
+    }
+
+    /// When the sea has been quiet a while, tuna spawn somewhere in sight.
+    fn idle_spawn(&mut self, scroll: f32, dt: f32) {
+        if self.patches.iter().any(|p| p.alive && p.density > 0.3) {
+            self.quiet = 0.0;
+            return;
+        }
+        self.quiet += dt;
+        if self.quiet > 14.0 {
+            let x = scroll + self.rng.range(-0.18, 0.18);
+            let z = self.rng.range(28.0, 70.0);
+            self.spawn(x, z);
+        }
+    }
+
+    /// The nearest spawn a shark can smell, as (patch, metres away, bearing).
+    fn smell(&self, l: &Layout, s: &Shark) -> Option<(usize, f32, f32)> {
+        if !self.on[0] {
+            return None;
+        }
+        let mut best: Option<(usize, f32, f32)> = None;
+        for (i, p) in self.patches.iter().enumerate() {
+            if !p.alive || p.density < 0.05 || p.age < 0.6 {
+                continue;
+            }
+            let dx = (p.x - s.x) * metres_per_x(l, 0.5 * (p.z + s.z));
+            let dz = p.z - s.z;
+            let d = dx.hypot(dz);
+            if d < SMELL && best.is_none_or(|b| d < b.1) {
+                best = Some((i, d, dz.atan2(dx)));
+            }
+        }
+        best
+    }
+
+    /// Where a shark wants to head: to the spawn, behind its female, back into the lee, or wandering.
+    fn aim(&mut self, l: &Layout, i: usize, dt: f32) -> (f32, f32, bool) {
+        let s = self.sharks[i];
+        let w = self.sharks[i].wander + self.rng.range(-1.0, 1.0) * dt * 0.6;
+        self.sharks[i].wander = w.clamp(-1.0, 1.0);
+        if !self.on[2] {
+            // the lee forgotten: out to sea, and away
+            return (std::f32::consts::FRAC_PI_2 + 0.3 * s.wander, 1.25, false);
+        }
+        if let Some((pi, d, bearing)) = self.smell(l, &s) {
+            let r = self.patches[pi].radius;
+            let slow = if d < r { 0.35 } else { 0.95 };
+            return (bearing, slow, d < r + 0.5 * s.length);
+        }
+        if let (true, Some(f)) = (self.on[1], s.follows) {
+            let her = self.sharks[f];
+            let behind = 0.75 * her.length;
+            let tx = her.x - her.heading.cos() * behind / metres_per_x(l, her.z);
+            let tz = her.z - her.heading.sin() * behind;
+            let dx = (tx - s.x) * metres_per_x(l, s.z);
+            let dz = tz - s.z;
+            let fast = (dx.hypot(dz) / 6.0).clamp(0.6, 1.6);
+            return (dz.atan2(dx), her.speed * fast, false);
+        }
+        let mut h = s.heading + s.wander * 0.5;
+        // the lee: turn back from the cloth's ends and from the open sea and the cliffs
+        let lee = |a: f32, want: f32, k: f32| -> f32 { a + wrap(want - a) * k };
+        if s.x < LEE.0 + 0.1 {
+            h = lee(h, 0.0, 0.8);
+        } else if s.x > LEE.1 - 0.1 {
+            h = lee(h, std::f32::consts::PI, 0.8);
+        }
+        if s.z > Z_BAND.1 {
+            h = lee(h, -std::f32::consts::FRAC_PI_2, 0.7);
+        } else if s.z < Z_BAND.0 {
+            h = lee(h, std::f32::consts::FRAC_PI_2, 0.9);
+        }
+        (h, 0.8 + 0.2 * s.seed, false)
+    }
+
+    /// The bearing away from the nearest shark that is too close, and how close (0..1).
+    fn crowd(&self, l: &Layout, i: usize) -> Option<(f32, f32)> {
+        let s = &self.sharks[i];
+        let mut best: Option<(f32, f32)> = None;
+        for (j, o) in self.sharks.iter().enumerate() {
+            if j == i || s.follows == Some(j) {
+                continue;
+            }
+            let dx = (o.x - s.x) * metres_per_x(l, s.z);
+            let dz = o.z - s.z;
+            let room = 0.55 * (s.length + o.length);
+            let d = dx.hypot(dz);
+            if d < room && best.is_none_or(|b| 1.0 - d / room > b.1) {
+                best = Some(((-dz).atan2(-dx), 1.0 - d / room));
+            }
+        }
+        best
+    }
+
+    fn steer(&mut self, l: &Layout, i: usize, dt: f32) {
+        let (mut want, pace, at_eggs) = self.aim(l, i, dt);
+        if let Some((away, close)) = self.crowd(l, i) {
+            want += wrap(away - want) * (0.4 + 0.5 * close).min(0.85);
+        }
+        let s = &mut self.sharks[i];
+        let turn = if at_eggs { 0.5 } else { 0.28 };
+        s.heading = wrap(s.heading + wrap(want - s.heading).clamp(-turn * dt, turn * dt));
+        let aim_speed = pace * (0.75 + 0.3 * s.seed);
+        s.speed += (aim_speed - s.speed) * (dt * 0.6).min(1.0);
+        let m = s.speed * dt;
+        s.x += s.heading.cos() * m / metres_per_x(l, s.z);
+        s.z = (s.z + s.heading.sin() * m).clamp(Z_NEAR + 2.5, 900.0);
+        s.x = s.x.clamp(-0.3, CLOTH + 0.3);
+        s.tail += dt * (0.9 + s.speed * 1.1);
+        let was = s.feeding;
+        s.feeding = at_eggs;
+        let (depth_aim, mouth_aim, tilt_aim) = if at_eggs {
+            (0.0, 1.0, if s.speed < 0.45 { 0.8 } else { 0.0 })
+        } else {
+            (s.deep_aim, 0.0, 0.0)
+        };
+        s.depth += (depth_aim - s.depth) * (dt * 0.5).min(1.0);
+        s.mouth += (mouth_aim - s.mouth) * (dt * 1.6).min(1.0);
+        s.tilt += (tilt_aim - s.tilt) * (dt * 0.4).min(1.0);
+        if at_eggs && !was {
+            self.heard.gulps += 1;
+            let x = s.x;
+            self.heard.gulp_pan = x;
+            let z = s.z;
+            let size = s.length * 0.35;
+            self.ring(x, z, size);
+        }
+        // a new depth to settle at, now and then
+        if self.rng.f() < dt * 0.05 {
+            let d = self.rng.range(0.2, 2.6);
+            self.sharks[i].deep_aim = d;
+        }
+    }
+
+    /// Mouths at the surface eat the eggs they swim through.
+    fn feed(&mut self, l: &Layout, dt: f32) {
+        for s in &self.sharks {
+            if s.mouth < 0.5 {
+                continue;
+            }
+            for p in self.patches.iter_mut().filter(|p| p.alive) {
+                let d = ((p.x - s.x) * metres_per_x(l, s.z)).hypot(p.z - s.z);
+                if d < p.radius + s.length * 0.3 {
+                    p.density -= EAT * s.mouth * dt;
+                }
+            }
+        }
+    }
+
+    pub fn save(&self) -> String {
+        format!(
+            "{} {} {}",
+            self.on[0] as u8, self.on[1] as u8, self.on[2] as u8
+        )
+    }
+}
