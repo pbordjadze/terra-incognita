@@ -345,7 +345,7 @@ impl Toy for StickChart {
             hold: None,
             warm_left: (AHEAD / tank::DT) as u32,
             stroke: 0,
-            rng: 0x5EED_CA11_0FF5_E7u64,
+            rng: 0x005E_EDCA_110F_F5E7_u64,
             opened_rays: false,
         })
     }
@@ -509,7 +509,9 @@ impl Toy for StickChart {
             return;
         };
         let shells: Vec<([f32; 2], f32, f32)> = rest
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .take(tank::MAX_SHELLS)
             .map(|c| {
                 (
@@ -597,7 +599,8 @@ impl Toy for StickChart {
 fn turn4(a: f32) -> f32 {
     let tau = std::f32::consts::TAU;
     let r = (a.rem_euclid(tau) * 1e4).round() / 1e4;
-    if r >= 6.2831 {
+    // a whole turn to four places wraps to none
+    if r >= (tau * 1e4).floor() / 1e4 {
         0.0
     } else {
         r

@@ -21,6 +21,8 @@ pub const MARGIN: usize = 22;
 pub const DT: f32 = 1.0 / 60.0;
 /// The water over the top of a shoal, as a share of the deep water's depth.
 const SHALLOW: f32 = 0.5;
+/// How much the reef's rim takes from the water there each step.
+const RIM: f32 = 0.025;
 /// The most shells in the tank; another set down lifts the oldest.
 pub const MAX_SHELLS: usize = 6;
 
@@ -218,6 +220,10 @@ impl Tank {
                         // an island that swallows the swell: drawn gently to still water, deeper inside
                         let u = ((1.6 - e) / 0.6).clamp(0.0, 1.0);
                         self.sink[i] = self.sink[i].max(0.12 * u * u);
+                    } else if (1.0..1.5).contains(&e) {
+                        // the reef breaks some of what the island throws back: a thin lossy rim
+                        let u = 1.0 - (e - 1.0) / 0.5;
+                        self.sink[i] = self.sink[i].max(RIM * u);
                     }
                 }
             }
@@ -348,16 +354,46 @@ impl Tank {
 
     /// Lifts shell `i` out.
     pub fn lift(&mut self, i: usize) -> Option<Shell> {
-        (i < self.shells.len()).then(|| {
-            self.touch();
-            self.shells.remove(i)
-        })
+        if i >= self.shells.len() {
+            return None;
+        }
+        self.touch();
+        let s = self.shells.remove(i);
+        // the water closes over where it stood: the still cells inside it and the steep rim round them
+        // smoothed into their neighbours, so the hole leaves a swell's ripple and not the grid's own
+        // short, square-fronted wrinkles
+        let r = s.size * 1.8;
+        for _ in 0..6 {
+            soften(&mut self.h, self.nx, self.ny, s.at, r);
+            soften(&mut self.hp, self.nx, self.ny, s.at, r);
+        }
+        Some(s)
     }
 
     /// Starts the water again from the swells alone (a restore, a resize).
     pub fn settle(&mut self) {
         self.rebuild();
         self.fill();
+    }
+}
+
+/// One pass of 1-4-1 smoothing over the cells within `r` of `at`, stronger nearer the middle.
+fn soften(h: &mut [f32], nx: usize, ny: usize, at: [f32; 2], r: f32) {
+    let x0 = (at[0] - r).floor().clamp(1.0, nx as f32 - 2.0) as usize;
+    let x1 = (at[0] + r).ceil().clamp(1.0, nx as f32 - 2.0) as usize;
+    let y0 = (at[1] - r).floor().clamp(1.0, ny as f32 - 2.0) as usize;
+    let y1 = (at[1] + r).ceil().clamp(1.0, ny as f32 - 2.0) as usize;
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let d = ((x as f32 + 0.5 - at[0]).hypot(y as f32 + 0.5 - at[1]) / r).min(1.0);
+            let w = 1.0 - d * d;
+            if w <= 0.0 {
+                continue;
+            }
+            let i = y * nx + x;
+            let mean = 0.25 * (h[i - 1] + h[i + 1] + h[i - nx] + h[i + nx]);
+            h[i] += (mean - h[i]) * w * 0.8;
+        }
     }
 }
 

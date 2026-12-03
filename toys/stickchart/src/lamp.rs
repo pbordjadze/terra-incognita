@@ -338,7 +338,7 @@ impl Lamp {
             p[1] as f32,
             fall,
             0.5,
-            (p[0] as f32).hypot(p[1] as f32) * 1.1,
+            (p[0] as f32).hypot(p[1] as f32) * 0.85,
             1.0,
             0.0,
             0.0,

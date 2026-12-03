@@ -5,9 +5,11 @@
 
 use crate::tank::{Tank, DT};
 
-/// Seconds of the new swell run in before it is shown, the steps of it run a frame, and the fade (s).
-const AHEAD: f32 = 16.0;
-const PER_FRAME: u32 = 14;
+/// Seconds of the new swell run in before it is shown, the most steps of it run a frame and the time
+/// they may take (s; a slow phone takes longer to turn rather than drop frames), and the fade (s).
+const AHEAD: f32 = 14.0;
+const PER_FRAME: u32 = 20;
+const SPEND: f64 = 0.003;
 pub const FADE: f64 = 1.2;
 
 #[derive(Default)]
@@ -58,9 +60,14 @@ impl Turn {
     pub fn run(&mut self, tank: &mut Tank, t: f64, dt: f32) -> bool {
         let mut swapped = false;
         if let Some((n, left)) = &mut self.next {
-            let k = (*left).min(PER_FRAME);
-            n.run(k as f32 * DT, k);
-            *left -= k;
+            let start = toy_kit::wall_clock();
+            let mut ran = 0;
+            while *left > 0 && ran < PER_FRAME && toy_kit::wall_clock() - start < SPEND {
+                let k = (*left).min(2);
+                n.run(k as f32 * DT, k);
+                *left -= k;
+                ran += k;
+            }
             if *left == 0 {
                 if let Some((n, _)) = self.next.take() {
                     let old = std::mem::replace(tank, n);
