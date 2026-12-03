@@ -30,7 +30,7 @@ rate. | Ship: not yet.
 Maker's answer: taken: burning flows dyed mostly blue, twice the tongues on them, a brighter turquoise
 near the shore darkening away, stronger likenesses in the lake.
 
-## Round 3 · 2026-12-03 11:20 ET · build after 61d450b4 · maker's look (no fresh critic available)
+## Round 3 · 2026-12-03 11:45 ET · build 13d97289 · maker's look (no fresh critic available)
 First: a crater wall of blue tongues, burning flows blue at the head and red where they slow, yellow set
 sulfur pooling under them, the lake a band at the foot. | Weakest: the lake read green rather than
 turquoise; the flows stop short of it, so the quench is seldom heard unless the setting switch is off; a
