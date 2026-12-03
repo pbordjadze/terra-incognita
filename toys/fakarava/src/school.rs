@@ -34,6 +34,18 @@ impl School {
         School { f, home }
     }
 
+    /// A burst at `at`: the school nearby is thrown out from it.
+    pub fn scatter(&mut self, at: [f64; 2]) {
+        for f in &mut self.f {
+            let d = [dx(at[0], f.p[0]), f.p[1] - at[1]];
+            let dist = d[0].hypot(d[1]);
+            if dist < 4.0 && dist > 1e-3 {
+                let push = 4.0 * (1.0 - dist / 4.0);
+                f.v = [f.v[0] + d[0] / dist * push, f.v[1] + d[1] / dist * push];
+            }
+        }
+    }
+
     pub fn run(&mut self, dt: f64, t: f64, clouds: &[Cloud]) {
         // the freshest cloud draws them while it is new and near (they keep to the middle of the pass)
         let food = clouds

@@ -114,7 +114,7 @@ pub fn lay(p: &mut Painter, pass: &Pass, strip: &Strip, e: u64, still: bool) {
     }
     // (after the salt: a cloud's haze is card of its own grey, and would hide them)
     for f in &pass.school.f {
-        fusilier(p, strip, f);
+        fusilier(p, strip, f, pass.t);
     }
     // far things first: nearer lie on top of them
     let mut order: [(f64, u16, bool); 300] = [(0.0, 0, false); 300];
@@ -303,6 +303,8 @@ fn shark_card(p: &mut Painter, strip: &Strip, s: &Shark, off: [f64; 2]) {
             (0.7, -0.002 + 0.006 * swing, 0.022),
             (0.78, 0.0 + 0.012 * swing, 0.014),
         ];
+        // each its own thickness of card, so two lying over each other print as two greys
+        let dens = 0.66 + 0.34 * (s.seed as f64 * 0.618_034).fract();
         for w in body.windows(2) {
             let (a, b) = (w[0], w[1]);
             p.line(
@@ -310,10 +312,10 @@ fn shark_card(p: &mut Painter, strip: &Strip, s: &Shark, off: [f64; 2]) {
                 pt(b.0, b.1),
                 (a.2.max(b.2) * len) as f32,
                 soft,
-                keep(1.0),
+                keep(dens),
             );
         }
-        shark_fins(p, &pt, lenf, soft, swing);
+        shark_fins(p, &pt, lenf, soft, swing, dens);
     }
 }
 
@@ -327,6 +329,7 @@ fn shark_fins(
     lenf: f32,
     soft: f32,
     swing: f64,
+    dens: f64,
 ) {
     let across = 0.55 + 0.45 * swing.abs();
     let fins: [Fin; 6] = [
@@ -342,7 +345,7 @@ fn shark_fins(
         ([(0.73, -0.015), (0.81, 0.0)], (0.9, -0.03 - 0.07 * across)),
     ];
     for (root, tip) in fins {
-        fin(p, pt, root, tip, lenf, soft);
+        fin(p, pt, (root, tip), lenf, soft, dens);
     }
 }
 
@@ -350,10 +353,10 @@ fn shark_fins(
 fn fin(
     p: &mut Painter,
     pt: &dyn Fn(f64, f64) -> [f32; 2],
-    base: [(f64, f64); 2],
-    tip: (f64, f64),
+    (base, tip): Fin,
     len: f32,
     soft: f32,
+    dens: f64,
 ) {
     let t = pt(tip.0, tip.1);
     for k in 0..7 {
@@ -362,7 +365,7 @@ fn fin(
             base[0].0 + (base[1].0 - base[0].0) * a,
             base[0].1 + (base[1].1 - base[0].1) * a,
         );
-        p.line(pt(b.0, b.1), t, len * 0.011 + 0.6, soft, keep(1.0));
+        p.line(pt(b.0, b.1), t, len * 0.011 + 0.6, soft, keep(dens));
     }
 }
 
@@ -454,29 +457,46 @@ fn grouper_card(p: &mut Painter, strip: &Strip, g: &Grouper, off: [f64; 2]) {
 }
 
 /// A fusilier: a slender card, forked tail, high in the water.
-fn fusilier(p: &mut Painter, strip: &Strip, f: &crate::school::Fusilier) {
+fn fusilier(p: &mut Painter, strip: &Strip, f: &crate::school::Fusilier, t: f64) {
+    let sd = f.seed as f64;
+    // each turns as it wheels: now side-on, its flank to the lamp, now end-on and short
+    let turn = 0.45 + 0.55 * (t * 0.8 + sd * 0.37).sin().abs();
+    let dens = 0.62 + 0.3 * (sd * 0.618_034).fract();
     for x in copies(f.p[0], strip, 1.0) {
         let (c, k) = strip.cast([x, f.p[1]], f.z);
-        let len = 0.42 * strip.s * k;
+        let len = 0.46 * strip.s * k;
         let sp = f.v[0].hypot(f.v[1]).max(1e-3);
-        let d = [f.v[0] / sp, -f.v[1] / sp];
-        let head = [
-            (c[0] + d[0] * len * 0.5) as f32,
-            (c[1] + d[1] * len * 0.5) as f32,
-        ];
-        let tail = [
-            (c[0] - d[0] * len * 0.4) as f32,
-            (c[1] - d[1] * len * 0.4) as f32,
-        ];
-        let soft = strip.soft(f.z * 0.3);
-        p.line(head, tail, (0.15 * len) as f32, soft, keep(1.0));
-        let n = [-d[1], d[0]];
+        let d = [f.v[0] / sp * turn, -f.v[1] / sp * turn];
+        let n = [-f.v[1] / sp, -f.v[0] / sp];
+        let at = |u: f64, v: f64| -> [f32; 2] {
+            [
+                (c[0] + d[0] * len * u + n[0] * len * v) as f32,
+                (c[1] + d[1] * len * u + n[1] * len * v) as f32,
+            ]
+        };
+        let soft = strip.soft(f.z) + (0.8 * strip.ppp) as f32;
+        let deep = (0.13 * len) as f32;
+        // a spindle: deepest a third back, a fine snout and a thin wrist before the tail
+        p.line(at(0.34, 0.0), at(0.05, 0.0), deep, soft, keep(dens));
+        p.line(at(0.05, 0.0), at(-0.28, 0.0), deep * 0.6, soft, keep(dens));
+        // the forked tail, its lobes spread wide
         for side in [-1.0, 1.0] {
-            let tip = [
-                (c[0] - d[0] * len * 0.62 + n[0] * side * len * 0.14) as f32,
-                (c[1] - d[1] * len * 0.62 + n[1] * side * len * 0.14) as f32,
-            ];
-            p.line(tail, tip, (0.06 * len) as f32, soft, keep(1.0));
+            p.line(
+                at(-0.27, 0.0),
+                at(-0.48, side * 0.17),
+                (0.045 * len) as f32,
+                soft,
+                keep(dens),
+            );
+        }
+        // the eye, a pinhole through the card
+        if turn > 0.6 {
+            p.disc(
+                at(0.27, 0.03),
+                (0.028 * len).max(0.5 * strip.ppp) as f32,
+                0.6,
+                keep(0.05),
+            );
         }
     }
 }

@@ -16,7 +16,7 @@ fn at(strip: &Strip, w: [f64; 2]) -> [f32; 2] {
 
 pub fn reef(p: &mut Painter, strip: &Strip) {
     let (l, r) = strip.span();
-    let crisp = (0.6 * strip.ppp) as f32;
+    let crisp = (1.6 * strip.ppp) as f32;
     let seam = (0.9 * strip.ppp) as f32;
     // the ridge of rubble: overlapping rounded pieces of card, thinner and thicker
     let mut x = (l / 0.5).floor() * 0.5 - 1.0;
@@ -29,34 +29,74 @@ pub fn reef(p: &mut Painter, strip: &Strip) {
         p.disc(c, rp, crisp, keep(0.55 + 0.3 * rng.uniform()));
         x += 0.5;
     }
-    // the bed below, past the strip's edge
+    // the bed below, past the strip's edge: thin card, half the light through it
     p.line(
         at(strip, [l - 1.0, -2.0]),
         at(strip, [r + 1.0, -2.0]),
         (1.75 * strip.s) as f32,
         crisp,
-        keep(1.0),
+        keep(0.42),
     );
+    walls(p, strip, l, r, crisp);
+    // a second row behind, farther from the paper: fainter and higher up the slope
+    let mut x = (l / STEP).floor() * STEP - STEP * 0.5;
+    while x < r + STEP {
+        let mut rng = Rng(((x / STEP * 2.0).round() as i64 as u64).wrapping_mul(0x5851_F42D) | 5);
+        let base = [x + rng.signed() * 0.3, 0.9 + 0.6 * rng.uniform()];
+        let n = p.shapes_over.len();
+        coral(p, strip, base, &mut rng, crisp, seam);
+        for sh in &mut p.shapes_over[n..] {
+            sh.color[0] *= 0.4;
+        }
+        x += STEP;
+    }
     // the corals on it
     let mut x = (l / STEP).floor() * STEP - STEP;
     while x < r + STEP {
         let mut rng = Rng(((x / STEP).round() as i64 as u64).wrapping_mul(0x2545_F491) | 3);
         let base = [x + rng.signed() * 0.25, 0.35];
-        match (rng.uniform() * 6.0) as u32 {
-            0 => bommie(p, strip, base, &mut rng, crisp),
-            1 | 2 => staghorn(p, strip, base, &mut rng, crisp),
-            3 => table(p, strip, base, &mut rng, crisp, seam),
-            _ => fan(p, strip, base, &mut rng, crisp),
-        }
+        coral(p, strip, base, &mut rng, crisp, seam);
         x += STEP;
+    }
+}
+
+/// One piece of coral at `base`, its kind and height by `rng`.
+fn coral(p: &mut Painter, strip: &Strip, base: [f64; 2], rng: &mut Rng, crisp: f32, seam: f32) {
+    match (rng.uniform() * 6.0) as u32 {
+        0 | 1 => bommie(p, strip, base, rng, crisp),
+        2 => staghorn(p, strip, base, rng, crisp),
+        3 => table(p, strip, base, rng, crisp, seam),
+        _ => fan(p, strip, base, rng, crisp),
+    }
+}
+
+/// The pass's walls at the strip's ends: the reef's edge falling away, stacked rounded card rising
+/// out of the dark, fainter upward.
+fn walls(p: &mut Painter, strip: &Strip, l: f64, r: f64, crisp: f32) {
+    for (side, edge) in [(-1.0, l), (1.0, r)] {
+        let mut rng = Rng(if side < 0.0 { 0x51 } else { 0x77 });
+        let mut y = -0.5;
+        while y < 9.0 {
+            let rad = rng.range(0.5, 1.1);
+            let x = edge - side * rng.range(-0.1, 0.5);
+            let c = at(strip, [x, y]);
+            let fade = (1.0 - y / 10.0).max(0.15);
+            p.disc(
+                c,
+                (rad * strip.s) as f32,
+                crisp * 2.0,
+                keep(0.5 * fade + 0.1 * rng.uniform()),
+            );
+            y += rad * 0.8;
+        }
     }
 }
 
 /// A coral head: three or four rounded pieces stacked, smaller upward.
 fn bommie(p: &mut Painter, strip: &Strip, base: [f64; 2], rng: &mut Rng, crisp: f32) {
     let mut y = base[1];
-    let mut rad = rng.range(0.45, 0.65);
-    let n = 2 + (rng.uniform() * 2.0) as usize;
+    let mut rad = rng.range(0.3, 0.75);
+    let n = 2 + (rng.uniform() * 3.0) as usize;
     for _ in 0..n {
         let c = at(strip, [base[0] + rng.signed() * 0.3, y]);
         let rp = (rad * strip.s) as f32;

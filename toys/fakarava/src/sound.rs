@@ -117,6 +117,8 @@ pub struct Hall {
     /// the horns and the hall
     horn: [Svf; 2],
     low_cut: [OnePole; 2],
+    /// the hall's air: nothing much above 5 kHz reaches the back
+    air: [OnePole; 2],
     room: Vec<f32>,
     at: usize,
     lunge: f32,
@@ -146,6 +148,7 @@ impl Hall {
             wobble: OnePole::default(),
             horn: [Svf::default(); 2],
             low_cut: [OnePole::default(); 2],
+            air: [OnePole::default(); 2],
             room: vec![0.0; 9600],
             at: 0,
             lunge: 0.0,
@@ -350,7 +353,7 @@ impl Synth for Hall {
                 let low = self.low_cut[k].low(s[k], 120.0, sr);
                 let x = s[k] - low;
                 let h = self.horn[k].tick(x, 900.0, 1.2, sr);
-                s[k] = x * 0.6 + h.band * 0.7;
+                s[k] = self.air[k].low(x * 0.6 + h.band * 0.7, 5000.0, sr);
             }
             // the hall: one late reflection off the back
             let n = self.room.len();

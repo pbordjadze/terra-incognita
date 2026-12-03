@@ -63,3 +63,20 @@ marked as such. A fresh critic and a no-context reader of the text are still owe
   into each fresh cloud, as divers see them do. The sound is gained into a soft limiter (about -17 LUFS,
   true peaks near -2.5 dBFS), and the rustler's hiss is thinned to its teeth. The rules still is shot
   with the rules page open.
+
+## Round 5 (a fresh critic, run by the batch's coordinator; its round 3, the last)
+
+- **No-context read:** the burst now reads as a moment; the photogram glow is right.
+- **Weakest:** the fusiliers, the biggest group on screen, read as nails or matchsticks. A tap's burst
+  comes far from the finger. Sharks in a pack still fuse into one white mass. The reef has no height or
+  depth and the sand band is flat. A hiss runs up to 17 kHz. The shapes are crisp vector icons where a
+  rayograph's objects are soft-edged, of varying density and a little translucent.
+- **Maker:** a fusilier is a spindle of card with a thin wrist, a wide-forked tail and a pinhole eye,
+  each of its own density, turning as it wheels from side-on to end-on. A band set off by a finger booms
+  twice and spurts up a metre or two, so its spawn bursts at the finger; a release scatters the groupers
+  and fusiliers near it, and the fusiliers come back for the cloud. Each shark is card of its own
+  density over its dark seam, and sharks keep a body's length apart. The reef has heads of many heights,
+  a fainter second row behind, the pass's walls rising at the strip's ends, softer edges, and a bed of
+  thin card instead of the white band. The output is low-passed at 5 kHz.
+- **Called:** done after the coordinator's three rounds. Left open: whether the reader reads
+  "groupers spawning" before reading the rules, and the sound by ear on a phone.

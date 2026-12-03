@@ -357,6 +357,11 @@ impl Pass {
         }
         self.g[i].female = true;
         self.start(i);
+        // the band a finger sets off spawns where the finger is: two booms, a short spurt up
+        if let Some(b) = self.bands.iter().position(|b| b.on && b.female == i) {
+            self.bands[b].booms = self.bands[b].booms.min(2);
+            self.bands[b].up = (w[1] - self.g[i].p[1]).clamp(0.0, 2.0) + 1.0;
+        }
     }
 
     /// Female `f` starts a band: the males nearest gather on her, booming, then all go up.
@@ -478,6 +483,16 @@ impl Pass {
             }
         }
         self.bands[b].on = false;
+        // the fish near the release scatter from the burst (the fusiliers come straight back for it)
+        for g in &mut self.g {
+            let d = [dx(at[0], g.p[0]), g.p[1] - at[1]];
+            let dist = d[0].hypot(d[1]);
+            if g.act == Act::Hover && dist < 3.5 && dist > 1e-3 {
+                let push = 3.0 * (1.0 - dist / 3.5);
+                g.v = [g.v[0] + d[0] / dist * push, g.v[1] + d[1] / dist * push];
+            }
+        }
+        self.school.scatter(at);
         let mass = 0.35 + 0.08 * n;
         self.cloud(at, mass);
         self.event(Event::Burst {
@@ -495,7 +510,7 @@ impl Pass {
         let seed = (self.rng.uniform() * 1e9) as u32;
         self.clouds.push(Cloud {
             p: at,
-            r: 0.25,
+            r: 0.4,
             mass,
             age: 0.0,
             seed,
@@ -622,6 +637,18 @@ impl Pass {
                     cruise(&self.s[j], self.t)
                 }
             };
+            // sharks keep a body's length apart, so a pack is sharks, not one mass
+            let me = self.s[j].p;
+            let mut away = [0.0, 0.0];
+            for (k, o) in self.s.iter().enumerate() {
+                let d = [dx(o.p[0], me[0]), me[1] - o.p[1]];
+                let dist = d[0].hypot(d[1]);
+                if k != j && dist < 1.8 && dist > 1e-3 {
+                    let f = 2.5 * (1.8 - dist) / dist;
+                    away = [away[0] + d[0] * f, away[1] + d[1] * f];
+                }
+            }
+            let acc = [acc[0] + away[0], acc[1] + away[1]];
             let s = &mut self.s[j];
             s.v[0] += acc[0] * dt;
             s.v[1] += acc[1] * dt;
