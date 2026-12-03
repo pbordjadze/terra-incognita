@@ -1,0 +1,308 @@
+//! The shot: the plain south of Copiapó from a man's height, the coast range's hills along the horizon,
+//! the sky white as orthochromatic film printed it; laid on the stand piece by piece, farthest first, as
+//! a cut-out animator lays a scene: the card of the sky and hills and plain once (`Stand::still`), then the
+//! wet ground, the flowers row by row toward the eye, the bees, the clouds and their rain.
+
+use crate::bloom::{self, Desert, Kind, Stage, NX, NZ, SLOTS};
+use crate::cut::{ellipse, hash, Ink, Look, Stand};
+use crate::figures::{self, Head};
+
+/// Where things fall on the screen (px).
+#[derive(Clone, Copy, Debug)]
+pub struct Layout {
+    pub w: f32,
+    pub h: f32,
+    pub ppp: f32,
+    /// The horizon's height and the lens's focal length (px).
+    pub hor: f32,
+    pub f: f32,
+}
+
+/// A flower's open radius (m): the pata de guanaco's cup is some 4 to 5 cm, drawn a little large so the
+/// near ones can be seen to open.
+fn bloom_r(kind: Kind) -> f32 {
+    match kind {
+        Kind::Ananuca => 0.055,
+        Kind::Purple | Kind::Yellow => 0.06,
+        Kind::Suspiro => 0.04,
+    }
+}
+
+impl Layout {
+    pub fn of(w: f32, h: f32, ppp: f32) -> Layout {
+        let w = w.max(1.0);
+        let h = h.max(1.0);
+        let hor = h * if w > h { 0.42 } else { 0.36 };
+        let f = (h - hor) * bloom::Z_NEAR / bloom::EYE;
+        Layout {
+            w,
+            h,
+            ppp: ppp.max(0.1),
+            hor,
+            f,
+        }
+    }
+
+    /// The ground at (u across, row) on the screen.
+    pub fn ground(&self, u: f32, row: f32) -> [f32; 2] {
+        let z = bloom::z_of(row);
+        [u * self.w, self.hor + self.f * bloom::EYE / z]
+    }
+
+    /// A point `up` metres above the ground at (u, row).
+    pub fn above(&self, u: f32, row: f32, up: f32) -> [f32; 2] {
+        let z = bloom::z_of(row);
+        [u * self.w, self.hor + self.f * (bloom::EYE - up) / z]
+    }
+
+    /// Metres at a row, in px.
+    pub fn px(&self, m: f32, row: f32) -> f32 {
+        m * self.f / bloom::z_of(row)
+    }
+
+    /// The ground under a screen point (u, row), or the far edge's row when it is the sky.
+    pub fn unground(&self, q: [f32; 2]) -> (f32, f32) {
+        let u = (q[0] / self.w).clamp(0.0, 1.0);
+        let dy = q[1] - self.hor;
+        let row = if dy <= 1.0 {
+            NZ as f32 - 1.0
+        } else {
+            bloom::row_of(self.f * bloom::EYE / dy)
+        };
+        (u, row.clamp(0.0, NZ as f32 - 1.0))
+    }
+}
+
+pub struct Shot<'a> {
+    pub desert: &'a Desert,
+    pub at: Layout,
+    /// The drawing's number (the pieces move on twos).
+    pub drawing: i64,
+}
+
+impl Shot<'_> {
+    pub fn lay(&self, st: &mut Stand, work: &mut Vec<[f32; 2]>) {
+        let at = self.at;
+        let key = (at.w as u64) << 32 | (at.h as u64) << 8 | (at.ppp * 8.0) as u64;
+        st.still(key, |st| self.still(st));
+        self.wet(st);
+        for j in (0..NZ).rev() {
+            self.row(st, work, j);
+            self.bees(st, j);
+        }
+        self.seeds(st);
+        self.clouds(st);
+    }
+
+    /// The card of the sky, the sun, the hills and the plain: laid once.
+    fn still(&self, st: &mut Stand) {
+        let a = self.at;
+        let sky = [
+            [0.0, 0.0],
+            [a.w, 0.0],
+            [a.w, a.hor + 2.0],
+            [0.0, a.hor + 2.0],
+        ];
+        st.flat(&sky, [0.0, 0.0], 0.0, Look::plain(0.95, 1.0), 1.0);
+        let sc = [a.w * 0.78, a.hor * 0.3];
+        let rim = ellipse(sc, [a.w * 0.07 + 1.2 * a.ppp; 2], 24, 0.0);
+        st.piece(&rim, sc, 0.0, Look::plain(figures::INK, 2.0));
+        let sun = ellipse(sc, [a.w * 0.07; 2], 24, 0.0);
+        st.flat(&sun, sc, 0.0, Look::plain(0.99, 2.0), 1.0);
+        // the coast range: three strips of card, the farthest palest
+        for (k, (tone, top, seed)) in [(0.8, 0.2, 3.0), (0.7, 0.13, 4.0), (0.62, 0.07, 5.0)]
+            .into_iter()
+            .enumerate()
+        {
+            let mut ridge = Vec::with_capacity(48);
+            let n = 40;
+            for i in 0..=n {
+                let x = a.w * i as f32 / n as f32;
+                let s = i as f32 / n as f32 * 6.0 + k as f32 * 1.7;
+                let y = a.hor
+                    - a.hor * top * (0.45 + 0.35 * (s * 1.3).sin() + 0.2 * (s * 3.1 + seed).sin());
+                ridge.push([x, y]);
+            }
+            ridge.push([a.w, a.hor + 3.0]);
+            ridge.push([0.0, a.hor + 3.0]);
+            st.piece(
+                &ridge,
+                [0.0, a.hor],
+                0.0,
+                Look::inked(tone, Ink::Lines, 0.35, seed),
+            );
+        }
+        let plain = [
+            [-4.0, a.hor],
+            [a.w + 4.0, a.hor],
+            [a.w + 4.0, a.h + 4.0],
+            [-4.0, a.h + 4.0],
+        ];
+        st.flat(
+            &plain,
+            [0.0, a.hor],
+            0.0,
+            Look::inked(0.8, Ink::Sand, 0.55, 6.0),
+            1.0,
+        );
+    }
+
+    /// The wet ground: a patch of darker card a cell, as dark as it is wet.
+    fn wet(&self, st: &mut Stand) {
+        let d = self.desert;
+        let a = self.at;
+        for j in (0..NZ).rev() {
+            let top = a.ground(0.0, j as f32 + 1.0)[1];
+            let bot = a.ground(0.0, j as f32)[1];
+            let hh = (bot - top).max(0.5);
+            for i in 0..NX {
+                let w = d.wet[bloom::cell(i, j)];
+                if w < 0.3 {
+                    continue;
+                }
+                let k = ((w - 0.3) / 5.0).min(1.0);
+                let f = (j * NX + i) as f32;
+                let c = [
+                    (i as f32 + 0.5 + (hash(f, 1.0) - 0.5) * 0.3) * a.w / NX as f32,
+                    (top + bot) * 0.5,
+                ];
+                let r = [a.w / NX as f32 * 1.15, hh * 0.62];
+                let e = ellipse(c, r, 9, hash(f, 2.0) * 3.0);
+                st.fan(c, &e, 0.0, Look::plain(0.56 - 0.1 * k, f), 0.4 * k, false);
+            }
+        }
+    }
+
+    /// A row of the plain's flowers, from its far side to its near.
+    fn row(&self, st: &mut Stand, work: &mut Vec<[f32; 2]>, j: usize) {
+        let d = self.desert;
+        let a = self.at;
+        let sway = d.wind * 0.06;
+        for i in 0..NX {
+            for k in 0..SLOTS {
+                let s = (bloom::cell(i, j)) * SLOTS + k;
+                let Some((stage, t)) = d.shown(s) else {
+                    continue;
+                };
+                let slot = &d.slots[s];
+                let u = (i as f32 + slot.at[0]) / NX as f32;
+                let row = j as f32 + slot.at[1];
+                let r = a.px(bloom_r(slot.kind), row);
+                let grown = match stage {
+                    Stage::Growing => t.min(1.0),
+                    _ => 1.0,
+                };
+                let height = bloom::stalk(slot.kind) * (0.3 + 0.7 * grown);
+                let foot = a.ground(u, row);
+                // the wind leans the stalk; each plant on its own beat
+                let lean = sway * (1.0 + 0.4 * (d.t * 2.3 + slot.own * 9.0).sin());
+                let top = a.above(
+                    u + lean * height * a.f / a.w / bloom::z_of(row),
+                    row,
+                    height,
+                );
+                if r < 1.6 * a.ppp {
+                    self.speck(st, slot.kind, stage, t, top, r, s as f32);
+                    continue;
+                }
+                let head = head_of(stage, t);
+                figures::flower(st, work, slot.kind, head, foot, top, r, s as f32 * 0.618);
+            }
+        }
+    }
+
+    /// A far flower: a fleck of card, no stalk.
+    #[allow(clippy::too_many_arguments)] // a fleck's place, size, kind, stage and card
+    fn speck(
+        &self,
+        st: &mut Stand,
+        kind: Kind,
+        stage: Stage,
+        t: f32,
+        c: [f32; 2],
+        r: f32,
+        seed: f32,
+    ) {
+        let (tone, size) = match stage {
+            Stage::Growing => (figures::GREEN, 0.5 * t.min(1.0)),
+            Stage::Open => (figures::petal_tone(kind), 1.0),
+            Stage::Seeding => (0.4, 0.7 * (1.0 - t).max(0.0)),
+            Stage::Waiting => return,
+        };
+        let r = (r * size * 2.0).max(0.7 * self.at.ppp);
+        let e = ellipse(c, [r, r * 0.6], 5, seed);
+        st.fan(c, &e, 0.0, Look::plain(tone, seed), 1.0, false);
+    }
+
+    /// The bees over row `j`.
+    fn bees(&self, st: &mut Stand, j: usize) {
+        let a = self.at;
+        for (k, b) in self.desert.bees.iter().enumerate() {
+            if b.row.floor() as usize != j.min(NZ - 1) && !(j == 0 && b.row < 0.0) {
+                continue;
+            }
+            let c = a.above(b.u, b.row.max(0.0), b.h);
+            let r = a.px(0.012, b.row.max(0.0)) * 4.0;
+            let flap = (self.drawing / 2 + k as i64) % 2 == 0;
+            figures::bee(st, c, r, flap, 0.0, 40.0 + k as f32);
+        }
+    }
+
+    /// Seeds on the wind: specks of dark card.
+    fn seeds(&self, st: &mut Stand) {
+        let a = self.at;
+        for (k, s) in self.desert.seeds.iter().enumerate() {
+            let c = a.above(s.u, s.row, s.h);
+            let r = (a.px(0.006, s.row) * 2.0).max(0.8 * a.ppp);
+            let e = ellipse(c, [r, r * 0.7], 5, k as f32);
+            st.fan(c, &e, 0.0, Look::plain(0.18, k as f32), 1.0, false);
+        }
+    }
+
+    /// Each cloud with its rain: threads hung from its underside to the ground.
+    fn clouds(&self, st: &mut Stand) {
+        let a = self.at;
+        for (k, c) in self.desert.clouds.iter().enumerate() {
+            let far = c.row / NZ as f32;
+            let ground = a.ground(c.u, c.row);
+            let w = a.w * (0.5 - 0.25 * far);
+            let y = a.hor * (0.42 + 0.35 * far);
+            let base = figures::cloud(st, [ground[0], y], w, c.rain, 60.0 + k as f32);
+            if c.rain < 0.05 {
+                continue;
+            }
+            let n = (14.0 * c.rain) as usize + 3;
+            let d = (self.drawing / 2) as f32;
+            for m in 0..n {
+                let f = m as f32 + k as f32 * 31.0;
+                let x = ground[0] + (hash(f, d) - 0.5) * w * 0.8;
+                let top = base + hash(f, d + 0.5) * (ground[1] - base) * 0.5;
+                let len = (ground[1] - base) * (0.2 + 0.35 * hash(f, d + 1.5));
+                let bot = (top + len).min(ground[1] + a.px(0.3, c.row));
+                let slant = d * 0.0 + self.desert.wind * 3.0 * a.ppp;
+                let t = crate::cut::bar([x, top], [x + slant, bot], 0.7 * a.ppp);
+                st.fan(
+                    [x, (top + bot) * 0.5],
+                    &t,
+                    0.0,
+                    Look::plain(0.3, f),
+                    0.8,
+                    false,
+                );
+            }
+        }
+    }
+}
+
+/// The cut head on the stand for a stage and how far through it a flower is.
+pub fn head_of(stage: Stage, t: f32) -> Head {
+    match stage {
+        Stage::Growing if t < 0.75 => Head::Bud,
+        Stage::Growing => Head::Half,
+        Stage::Open if t < 0.06 => Head::Half,
+        Stage::Open if t < 0.85 => Head::Open,
+        Stage::Open => Head::Over,
+        Stage::Seeding if t < 0.4 => Head::Over,
+        _ => Head::Dry,
+    }
+}
