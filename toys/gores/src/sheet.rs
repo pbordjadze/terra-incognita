@@ -64,14 +64,16 @@ pub struct View {
 
 impl View {
     pub fn new(w: f32, h: f32, ppp: f32) -> View {
+        // (a screen of no size, as a frame may report for a moment, is taken as one pixel)
+        let (w, h, ppp) = (w.max(1.0), h.max(1.0), ppp.max(0.1));
         // Mercator's whole map (to 85°) is about as tall as it is wide: fit its width, and its height on a
         // wide screen
-        let scale = (0.86 * w / (2.0 * PI)).min(0.66 * h / (2.0 * skin::merc(skin::TOP)));
+        let scale = (0.78 * w / (2.0 * PI)).min(0.62 * h / (2.0 * skin::merc(skin::TOP)));
         View {
             w,
             h,
             ppp,
-            centre: [0.5 * w, 0.47 * h],
+            centre: [0.5 * w, 0.5 * h],
             scale,
         }
     }
@@ -157,8 +159,8 @@ impl Sheet {
                 tall: 0.0,
                 cut: 1.0,
             },
-            // the Americas and the Atlantic toward us at first
-            spin: 0.9,
+            // Africa and the Atlantic toward us, as the sheet will lie
+            spin: 0.0,
             spin_v: 0.0,
             pulls: Vec::new(),
             grip: None,
@@ -267,7 +269,7 @@ impl Sheet {
             if self.gore_s[k] < 0.08 && s >= 0.08 {
                 self.events.push(Event::Tear(k, pan));
             }
-            if self.gore_s[k] > 0.92 && s <= 0.92 {
+            if self.gore_s[k] > 0.08 && s <= 0.08 {
                 self.events.push(Event::Pasted(k, pan));
             }
             self.gore_s[k] = s;
@@ -297,7 +299,7 @@ impl Sheet {
         let d = self
             .pulls
             .iter()
-            .find(|p| p.id == hand_id(sx, sy))
+            .find(|p| p.hand && p.id == hand_id(sx, sy))
             .map(|p| p.d)
             .unwrap_or([0.0; 2]);
         [c[0] + d[0], c[1] + d[1]]
@@ -320,7 +322,7 @@ impl Sheet {
         let lat = self.shape.grip_lat() * sy;
         let lon = PI * sx;
         let k = if sx > 0.0 { GORES - 1 } else { 0 };
-        self.pulls.retain(|p| p.id != hand_id(sx, sy));
+        self.pulls.retain(|p| !(p.hand && p.id == hand_id(sx, sy)));
         self.pulls.push(Pull {
             id: hand_id(sx, sy),
             lon,
@@ -329,6 +331,8 @@ impl Sheet {
             d: [0.0; 2],
             vel: [0.0; 2],
             held: true,
+            hand: true,
+            grab: [0.0; 2],
         });
         self.events.push(Event::Grip(sx));
     }
@@ -349,7 +353,7 @@ impl Sheet {
         let corner = self.corner(g.sx, g.sy);
         // where the finger took hold, relative to the corner then
         let id = hand_id(g.sx, g.sy);
-        if let Some(p) = self.pulls.iter_mut().find(|p| p.id == id) {
+        if let Some(p) = self.pulls.iter_mut().find(|p| p.hand && p.id == id) {
             let d = [at[0] - corner[0], at[1] - corner[1]];
             // only outward of the corner: a push in is the stretch letting go
             let outward = d[0] * out[0] + d[1] * out[1];
@@ -362,17 +366,18 @@ impl Sheet {
     pub fn let_go_hand(&mut self, id: u64) {
         if let Some(g) = self.grip.take_if(|g| g.id == id) {
             let hid = hand_id(g.sx, g.sy);
-            for p in self.pulls.iter_mut().filter(|p| p.id == hid) {
+            for p in self.pulls.iter_mut().filter(|p| p.hand && p.id == hid) {
                 p.held = false;
             }
         }
     }
 
-    /// A finger took the paper at a point of the skin; true if there was paper there.
-    pub fn take_paper(&mut self, id: u64, lon: f32, lat: f32, k: usize) -> bool {
+    /// A finger at table point `at` took the paper at a point of the skin; true if there was paper there.
+    pub fn take_paper(&mut self, id: u64, at: [f32; 2], lon: f32, lat: f32, k: usize) -> bool {
         if self.pulls.iter().filter(|p| p.held).count() >= PULLS {
             return false;
         }
+        let from = self.shape.flat(lon, lat, k);
         self.pulls.push(Pull {
             id,
             lon,
@@ -381,26 +386,53 @@ impl Sheet {
             d: [0.0; 2],
             vel: [0.0; 2],
             held: true,
+            hand: false,
+            grab: [at[0] - from[0], at[1] - from[1]],
         });
         self.events
             .push(Event::Took(lat, (lon / PI).clamp(-1.0, 1.0)));
         true
     }
 
-    /// The finger holding the paper is now `by` (table units) from where it took it.
-    pub fn drag_paper(&mut self, id: u64, by: [f32; 2]) {
-        if let Some(p) = self.pulls.iter_mut().find(|p| p.id == id && p.held) {
+    /// The finger holding the paper is now at table point `at`: the paper it took follows it, from wherever
+    /// the sheet's shape has since put that point.
+    pub fn drag_paper(&mut self, id: u64, at: [f32; 2]) {
+        let shape = self.shape;
+        if let Some(p) = self
+            .pulls
+            .iter_mut()
+            .find(|p| !p.hand && p.id == id && p.held)
+        {
+            let from = shape.flat(p.lon, p.lat, p.k);
+            let by = [at[0] - from[0] - p.grab[0], at[1] - from[1] - p.grab[1]];
             self.motion += (by[0] - p.d[0]).hypot(by[1] - p.d[1]);
             p.d = by;
         }
     }
 
     pub fn let_go_paper(&mut self, id: u64) {
-        for p in self.pulls.iter_mut().filter(|p| p.id == id) {
+        for p in self.pulls.iter_mut().filter(|p| !p.hand && p.id == id) {
             p.held = false;
-            // pulls let go: a fresh id, so a finger's next touch makes a new one
-            p.id = u64::MAX - p.id.min(u64::MAX / 2);
         }
+    }
+
+    /// Where a pull's point of the skin lies now: a hand's at its corner as the stretch moves it.
+    fn anchor(&self, p: &Pull) -> [f32; 2] {
+        if p.hand {
+            let sx = if p.lon > 0.0 { 1.0 } else { -1.0 };
+            let sy = if p.lat > 0.0 { 1.0 } else { -1.0 };
+            self.corner(sx, sy)
+        } else {
+            self.shape.flat(p.lon, p.lat, p.k)
+        }
+    }
+
+    /// The skin lies flat as if it had always been: no tears to hear for it.
+    pub fn lie_flat(&mut self) {
+        self.peel = 1.0;
+        self.peel_to = 1.0;
+        self.spin = 0.0;
+        self.gore_s = [1.0; GORES];
     }
 
     pub fn take_motion(&mut self) -> f32 {
@@ -428,11 +460,7 @@ impl Sheet {
     /// The skin laid out for this frame: its vertices (into `self.verts`) and, once, the indices.
     pub fn mesh(&mut self, view: &View) {
         let zoom = self.zoom(view);
-        let froms: Vec<[f32; 2]> = self
-            .pulls
-            .iter()
-            .map(|p| self.shape.flat(p.lon, p.lat, p.k))
-            .collect();
+        let froms: Vec<[f32; 2]> = self.pulls.iter().map(|p| self.anchor(p)).collect();
         let top = self.shape.top();
         let mut verts = std::mem::take(&mut self.verts);
         verts.clear();

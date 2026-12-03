@@ -36,13 +36,13 @@ pub const RULE_WORDS: [&str; sheet::RULES] = [
 const TAP_S: f64 = 0.4;
 const TAP_PT: f64 = 14.0;
 /// The skin comes off by itself this long after the toy opens, if no one has touched it.
-const FIRST_PEEL_S: f64 = 2.2;
+const FIRST_PEEL_S: f64 = 0.9;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Hold {
     Ball { last: [f32; 2] },
     Hand,
-    Paper { from: [f32; 2] },
+    Paper,
     Table,
 }
 
@@ -98,10 +98,9 @@ impl Gores {
             }
         }
         if let Some((lon, lat, k)) = self.sheet.touched(px, 22.0 * self.view.ppp) {
-            if self.sheet.take_paper(id, lon, lat, k) {
-                return Hold::Paper {
-                    from: self.table(px),
-                };
+            let at = self.table(px);
+            if self.sheet.take_paper(id, at, lon, lat, k) {
+                return Hold::Paper;
             }
         }
         Hold::Table
@@ -144,10 +143,7 @@ impl Gores {
                 }
             }
             Hold::Hand => self.sheet.drag_hand(at),
-            Hold::Paper { from } => {
-                let by = [at[0] - from[0], at[1] - from[1]];
-                self.sheet.drag_paper(e.id, by);
-            }
+            Hold::Paper => self.sheet.drag_paper(e.id, at),
             Hold::Table => {}
         }
     }
@@ -160,7 +156,7 @@ impl Gores {
         let tap = e.phase == Phase::Up && e.t - f.t < TAP_S && f.moved < TAP_PT;
         match f.hold {
             Hold::Hand => self.sheet.let_go_hand(e.id),
-            Hold::Paper { .. } => self.sheet.let_go_paper(e.id),
+            Hold::Paper => self.sheet.let_go_paper(e.id),
             Hold::Ball { .. } if tap && self.sheet.on_ball() => {
                 self.sheet.peel_off();
                 ctx.haptic();
@@ -263,7 +259,12 @@ impl Toy for Gores {
                 self.sheet.shape.top(),
             ],
             // the light up and to the left: shadows fall right and down, a table unit's height this far
-            shadow: [0.16 * self.view.scale, 0.22 * self.view.scale, 0.70, 0.0],
+            shadow: [
+                0.16 * self.view.scale,
+                0.22 * self.view.scale,
+                0.70,
+                self.sheet.strain(),
+            ],
         };
         let size = [ctx.width, ctx.height];
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -389,9 +390,7 @@ impl Toy for Gores {
             .and_then(|f| f.as_f64())
             .is_some_and(|f| f >= 1.0)
         {
-            self.sheet.peel = 1.0;
-            self.sheet.peel_to = 1.0;
-            self.sheet.spin = 0.0;
+            self.sheet.lie_flat();
             self.touched = true;
         }
     }

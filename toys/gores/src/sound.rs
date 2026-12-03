@@ -92,7 +92,7 @@ impl Viol {
             self.hz = hz;
         }
         self.hz += (hz - self.hz) * (1.0 - (-18.0 / sr).exp());
-        self.vib += 5.2 / sr;
+        self.vib = (self.vib + 5.2 / sr).fract();
         let f = self.hz * (1.0 + 0.004 * toy_kit::voice::sine(self.vib) * self.bow.min(1.0));
         if self.bow < 1e-4 {
             return 0.0;
@@ -168,6 +168,7 @@ struct Consort {
     motion: f32,
     clicks: Vec<(f32, f32)>,
     room: [OnePole; 2],
+    last: (f32, f32, f32, bool),
 }
 
 impl Consort {
@@ -184,15 +185,18 @@ impl Consort {
             motion: 0.0,
             clicks: Vec::new(),
             room: [OnePole::default(); 2],
+            last: (0.0, 0.0, 0.0, false),
         }
     }
 
     fn take(&mut self, sr: f32) -> (f32, f32, f32, bool) {
-        let Ok(mut s) = self.shared.lock() else {
-            return (0.0, 0.0, 0.0, false);
+        // never wait on the picture's thread here: if it holds the lock, play on with what we had
+        let Ok(mut s) = self.shared.try_lock() else {
+            return self.last;
         };
         let cues = std::mem::take(&mut s.cues);
         let out = (s.stretch, s.pulls, s.motion, s.held);
+        self.last = out;
         drop(s);
         for c in cues {
             match c {
@@ -218,6 +222,7 @@ impl Consort {
                     if self.strings.len() >= 6 {
                         self.strings.remove(0);
                     }
+                    // (a pluck's short line is the one allocation on this thread, at a touch's rate)
                     let s = String::new(degree_hz(d), p, sr, &mut self.noise);
                     self.strings.push(s);
                 }

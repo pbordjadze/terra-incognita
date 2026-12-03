@@ -11,7 +11,7 @@ struct U {
   time: f32,
   // circles on, compass lines on, how far the paper is stretched up and down, the sheet's top latitude
   flags: vec4<f32>,
-  // the shadow's offset in pixels for a unit of height, and the shadow's tone
+  // the shadow's offset in pixels for a unit of height, the shadow's tone, and how strained the paper is
   shadow: vec4<f32>,
 };
 
@@ -155,7 +155,7 @@ fn wash(id: f32) -> vec3<f32> {
   var ink = 0.0;
   // the sea: ruled lines along the parallels, and ripples hugging every coast
   let sea = 1.0 - landk;
-  ink = max(ink, sea * 0.32 * ruled(pv, 0.0105, 0.7));
+  ink = max(ink, sea * 0.5 * ruled(pv, 0.0105, 0.7));
   ink = max(ink, sea * 0.8 * level_line(coast, -14.0, 0.8));
   ink = max(ink, sea * 0.55 * level_line(coast, -32.0, 0.7));
   ink = max(ink, sea * 0.32 * level_line(coast, -58.0, 0.6));
@@ -164,6 +164,9 @@ fn wash(id: f32) -> vec3<f32> {
   // the land: hatching where the hills turn from the light, the heavier the darker
   let hatch = ruled(pu * 0.7 + pv * 0.7, 0.0085, 0.4 + 1.3 * shade);
   ink = max(ink, landk * hatch * smoothstep(0.05, 0.3, shade));
+  // and a light stipple over all the land, the engraver's tone for ground
+  let stip = step(0.9, hash(floor(vec2<f32>(pu, pv) / 0.0035)));
+  ink = max(ink, landk * 0.45 * stip * smoothstep(3.0, 6.0, 0.0035 / max(fwidth(pu), 1e-7)));
   // borders, dotted (the field's sign flips far from any border: a jump, not a line, left out)
   let real_border = 1.0 - step(6.0, fwidth(border));
   let dots = step(0.45, fract(pu / 0.006) ) * step(0.45, fract(pv / 0.006));
@@ -184,9 +187,9 @@ fn wash(id: f32) -> vec3<f32> {
   let cc = vec2<f32>(-PI + (floor((lon + PI) / GORE) + 0.5) * GORE, clamp(round(lat / (30.0 * DEG)), -2.0, 2.0) * 30.0 * DEG);
   let cd = great(vec2<f32>(lon, lat), cc);
   let r = 7.5 * DEG;
-  let tint = u.flags.x * (1.0 - smoothstep(r - 0.002, r + 0.002, cd));
-  col = mix(col, col * vec3<f32>(0.95, 0.62, 0.52), tint * 0.3);
-  let circles = u.flags.x * 0.85 * level_line(cd, r, 1.0);
+  // (drawn faintly until the paper is stretched, then as strongly as it is: the circles show the strain,
+  // they don't announce it)
+  let circles = u.flags.x * level_line(cd, r, 0.9) * mix(0.18, 0.8, clamp(u.shadow.w, 0.0, 1.0));
   ink = max(ink, circles);
 
   // compass lines: from three roses, the thirty-two courses a steady compass holds, as Mercator drew them on
@@ -228,7 +231,7 @@ fn wash(id: f32) -> vec3<f32> {
   let diffuse = (0.45 + 0.55 * max(dot(n, l), 0.0)) / (0.45 + 0.55 * l.z);
   let hvec = normalize(l + vec3<f32>(0.0, 0.0, 1.0));
   let round_k = 1.0 - smoothstep(0.97, 0.999, n.z);
-  let spec = pow(max(dot(n, hvec), 0.0), 50.0) * 0.4 * round_k;
+  let spec = pow(max(dot(n, hvec), 0.0), 50.0) * 0.12 * round_k;
   col = col * clamp(diffuse, 0.35, 1.08) + vec3<f32>(spec);
   // paper drawn out by a finger thins and pales a little
   col = mix(col, col * 1.04 + vec3<f32>(0.02), clamp(i.lift * 0.3, 0.0, 0.3));

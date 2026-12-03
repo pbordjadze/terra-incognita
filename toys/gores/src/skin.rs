@@ -93,6 +93,10 @@ pub struct Pull {
     pub d: [f32; 2],
     pub vel: [f32; 2],
     pub held: bool,
+    /// A brass hand's pull (`id` its corner, `hand_id`), not a finger's on the paper.
+    pub hand: bool,
+    /// Where the finger took hold, relative to the point of the skin it took (table units).
+    pub grab: [f32; 2],
 }
 
 /// How far a pull reaches across the paper (table units): a pull's weight falls as a bell of this width.
@@ -204,6 +208,8 @@ mod tests {
             d: [1.0, 0.5],
             vel: [0.0; 2],
             held: false,
+            hand: false,
+            grab: [0.0; 2],
         };
         for _ in 0..200 {
             p.relax(1.0 / 60.0);
