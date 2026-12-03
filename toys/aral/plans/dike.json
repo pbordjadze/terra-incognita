@@ -1,0 +1,4 @@
+{"_": "The dike stands and the Small Aral holds at 42 m; a tap bursts it, the north spills south down its channel and falls; a second tap lays it again, a piece at a time, and the north fills behind it.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 30, "strict_taps": true,
+  "events": [ { "t": 28.0, "tap": "dike" }, { "t": 33.0, "tap": "dike" } ],
+  "film": { "from": 27.0, "to": 40.0, "every": 0.1, "fingers": true },
+  "shots": [27.9, 28.3, 30.0, 32.9, 34.0, 36.0, 40.0], "audio": true }
