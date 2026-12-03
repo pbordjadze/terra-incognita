@@ -71,6 +71,12 @@ impl View {
         self.f / z * exag(z) * (self.w / self.h).clamp(0.4, 0.62) / 0.46
     }
 
+    /// A figure's pixels a metre: as `scale`, but held at the river's near edge on the bank below it,
+    /// so a reindeer climbing out keeps the size it swam at.
+    pub fn figure(&self, z: f32) -> f32 {
+        self.scale(z.max(26.0))
+    }
+
     /// The half width of the view at `z` (m).
     pub fn half_width(&self, z: f32) -> f32 {
         z.max(1.0) * self.w * 0.5 / self.f

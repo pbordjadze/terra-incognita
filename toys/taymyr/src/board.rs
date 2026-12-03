@@ -85,7 +85,9 @@ fn sky(p: &mut Painter, v: &View) {
     // the evening's streaks: long cuts lying along the sky, more and finer toward the horizon
     for i in 0..70u32 {
         let t = h(i, 1);
-        let y = v.yh * (0.12 + 0.86 * t.powf(0.6));
+        // (all above the ridge's lowest point, so none runs across the slope)
+        let top = v.px(0.0, RIDGE, RIDGE_E - 4.0)[1];
+        let y = top * (0.12 + 0.86 * t.powf(0.6));
         let len = v.w * (0.12 + 0.3 * h(i, 2)) * (0.5 + t);
         let x = -0.1 * v.w + h(i, 3) * v.w * 1.2;
         let w = (0.6 + 1.4 * (1.0 - t)) * k;

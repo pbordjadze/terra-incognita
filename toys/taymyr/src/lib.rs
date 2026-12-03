@@ -135,7 +135,7 @@ impl Taymyr {
             self.herd.lead_to(g, Some(at));
             let leader = self.herd.deer[self.herd.groups[g].leader as usize];
             let close = (60.0 / leader.z.max(30.0)).min(1.0);
-            self.sound.grunt(0, 0.5 + 0.5 * close);
+            self.sound.grunt(0, 0.8 + 0.2 * close);
         }
         self.fingers.push(Finger { id, group: g });
     }
@@ -186,8 +186,8 @@ impl Taymyr {
         let live = self.herd.live() as f32;
         let lap = (h.swimming / 40.0).min(1.0).sqrt();
         self.sound.set(
-            h.walking_far * 3.0,
-            h.walking_near * 4.0,
+            h.walking_far * 4.0,
+            h.walking_near * 6.0,
             lap,
             h.pan,
             (live / 80.0).min(1.5) * 0.7,

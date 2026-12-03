@@ -24,7 +24,9 @@ const TROT: f32 = 2.4;
 const CURRENT: f32 = 0.6;
 /// The gap a follower keeps behind the one it follows (m), and the room each keeps around it.
 const GAP: f32 = 3.4;
-const ROOM: f32 = 1.4;
+const ROOM: f32 = 1.6;
+/// How much a gap in depth counts against a gap across, in keeping room.
+const DEPTH: f32 = 0.4;
 
 /// The rules, as the sheet's switches.
 pub const RULES: [&str; 3] = [
@@ -185,7 +187,8 @@ impl Herd {
             }
             self.groups[g].entry = -0.3 * hw;
         }
-        self.spawn(0.5 * hw, 28, 4.0);
+        // the next group already partway down the slope, coming on
+        self.spawn_from(0.45 * hw, RIDGE - 30.0, 26, 0.0);
         self.next = 30.0;
         self.run_in(seconds);
     }
@@ -202,6 +205,11 @@ impl Herd {
     /// A group over the ridge at `x` (m), `n` strong; its leader waits `wait` s at the edge. None when
     /// there is no room.
     pub fn spawn(&mut self, x: f32, n: usize, wait: f32) -> Option<usize> {
+        self.spawn_from(x, RIDGE + 4.0, n, wait)
+    }
+
+    /// As `spawn`, its leader at `z0` (m) and the rest behind her.
+    pub fn spawn_from(&mut self, x: f32, z0: f32, n: usize, wait: f32) -> Option<usize> {
         let g = self.groups.iter().position(|g| !g.live)?;
         let free = self.deer.iter().filter(|d| d.state == State::Gone).count();
         let n = n.min(free);
@@ -224,13 +232,13 @@ impl Herd {
                     _ => Kind::Bull,
                 }
             };
-            let back = k as f32 * 1.7;
+            let back = k as f32 * 2.2;
             let jx = (self.rand() - 0.5) * 3.0;
             let seed = self.rand();
             let ldx = (self.rand() - 0.5) * 7.0;
             self.deer[slot] = Deer {
-                x: x + jx + (k as f32 * 0.37).sin() * 2.5,
-                z: RIDGE + 4.0 + back,
+                x: x + jx + (k as f32 * 0.37).sin() * 3.5,
+                z: z0 + back,
                 vx: 0.0,
                 vz: -WALK,
                 state: State::Bank,
@@ -250,7 +258,7 @@ impl Herd {
                     leader: slot as u16,
                     wait,
                     finger: None,
-                    entry: x * 0.9 + land,
+                    entry: x * 0.35 + land,
                 };
             }
             prev = Some(slot as u16);
@@ -369,9 +377,12 @@ impl Herd {
     fn room(&self, i: usize, at: usize) -> (f32, f32) {
         let d = &self.deer[i];
         let (mut px, mut pz) = (0.0, 0.0);
+        // drawn larger the farther off they are, so each keeps more room there; and a gap in depth
+        // hardly parts two figures on the glass, so it counts for less than a gap across
+        let room = ROOM * crate::view::exag(d.z) * 1.2;
         let near = |j: usize| {
             let o = &self.deer[self.order[j] as usize];
-            (o.z - d.z).abs() < ROOM
+            (o.z - d.z).abs() < room / DEPTH
         };
         let mut j = at + 1;
         let look = |j: usize, px: &mut f32, pz: &mut f32| {
@@ -379,12 +390,18 @@ impl Herd {
             if o.state == State::Gone || (o.state == State::Swim) != (d.state == State::Swim) {
                 return;
             }
-            let (dx, dz) = (d.x - o.x, d.z - o.z);
+            let (dx, dz) = (d.x - o.x, (d.z - o.z) * DEPTH);
             let r = dx.hypot(dz);
-            if r < ROOM && r > 1e-4 {
-                let push = (ROOM - r) / ROOM * 1.6;
-                *px += dx / r * push;
-                *pz += dz / r * push;
+            if r < room {
+                // stacked exactly: part them by their seeds
+                let (ux, uz) = if r > 1e-4 {
+                    (dx / r, dz / r)
+                } else {
+                    (if d.seed > o.seed { 1.0 } else { -1.0 }, 0.0)
+                };
+                let push = (room - r) / room * 3.4;
+                *px += ux * push;
+                *pz += uz * push * 0.5;
             }
         };
         while j < self.order.len() && near(j) {
@@ -432,7 +449,7 @@ impl Herd {
             let hw = self.view.half_width(RIDGE) * 0.75;
             let x = (self.rand() * 2.0 - 1.0) * hw;
             let n = 22 + (self.rand() * 30.0) as usize;
-            let wait = 6.0 + self.rand() * 12.0;
+            let wait = 2.0 + self.rand() * 5.0;
             self.next = if self.spawn(x, n, wait).is_some() {
                 40.0 + self.rand() * 25.0
             } else {

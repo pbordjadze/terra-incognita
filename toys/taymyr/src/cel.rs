@@ -36,8 +36,9 @@ pub struct Place {
     pub at: [f32; 2],
     pub s: f32,
     pub face: f32,
-    /// the contour's width (px)
+    /// the contour's width (px), and whether it leads (a second, white cut round it)
     pub ink: f32,
+    pub lead: bool,
 }
 
 impl Place {
@@ -51,6 +52,12 @@ impl Place {
 
 /// The figure's strokes in two passes: contour (black, widened) then white.
 fn lay(p: &mut Painter, pl: &Place, parts: &[Part]) {
+    if pl.lead {
+        for q in parts {
+            let r = q.r * pl.s + pl.ink * 2.8;
+            p.line(pl.pt(q.a), pl.pt(q.b), r, 0.7, WHITE);
+        }
+    }
     for q in parts {
         let r = q.r * pl.s + pl.ink;
         p.line(pl.pt(q.a), pl.pt(q.b), r, 0.7, INK);
@@ -81,7 +88,7 @@ fn frame(kind: Kind) -> (f32, f32, f32) {
     match kind {
         Kind::Cow => (1.0, 0.78, 0.62),
         Kind::Bull => (1.12, 0.8, 1.15),
-        Kind::Calf => (0.72, 0.86, 0.0),
+        Kind::Calf => (0.72, 0.86, 0.3),
     }
 }
 
@@ -120,12 +127,13 @@ fn antler(out: &mut Vec<Part>, base: [f32; 2], k: f32, far: bool) {
 }
 
 /// A standing or walking figure's parts, `d` its drawing of the walk (0..8) or, shaking, of two.
-fn walking(kind: Kind, d: usize, shaking: bool) -> (Vec<Part>, Vec<Part>) {
+fn walking(kind: Kind, d: usize, shaking: bool) -> (Vec<Part>, Vec<Part>, Vec<[f32; 2]>) {
     let (k, legl, ant) = frame(kind);
-    let mut back = Vec::with_capacity(8);
+    let mut hinges = Vec::with_capacity(4);
+    let mut back = Vec::with_capacity(12);
     let mut front = Vec::with_capacity(32);
     let ph = d as f32 / WALK_DRAWINGS as f32 * std::f32::consts::TAU;
-    let amp = if shaking { 0.0 } else { 0.55 };
+    let amp = if shaking { 0.0 } else { 0.68 };
     let body_y = legl * k + 0.06 * k;
     let lift = if shaking {
         0.0
@@ -155,8 +163,13 @@ fn walking(kind: Kind, d: usize, shaking: bool) -> (Vec<Part>, Vec<Part>) {
         let bend = (a.cos().max(0.0)) * 1.3 + 0.15;
         let (knee, hoof) = leg(top, swing, bend, legl * k);
         let list = if far { &mut back } else { &mut front };
-        list.push(part(top, knee, 0.06 * k));
-        list.push(part(knee, hoof, 0.03 * k));
+        // a cut-out leg: a thigh hinged at the body, a thinner shank hinged at the knee
+        list.push(part(top, knee, 0.052 * k));
+        list.push(part(knee, hoof, 0.032 * k));
+        if !far {
+            hinges.push(knee);
+            hinges.push(hoof);
+        }
     }
     let by = body_y + 0.12 * k + lift;
     let mut body = vec![
@@ -207,7 +220,7 @@ fn walking(kind: Kind, d: usize, shaking: bool) -> (Vec<Part>, Vec<Part>) {
     antler(&mut body, [0.74 * k + jig, by + 0.5 * k], ant, false);
     let mut parts = back;
     parts.extend(body);
-    (parts, front)
+    (parts, front, hinges)
 }
 
 /// A swimmer's parts above the water: the back riding high on its hollow hair (or not), the neck, the
@@ -250,12 +263,15 @@ pub fn place(view: &View, deer: &Deer) -> Place {
     } else {
         elevation(deer.z)
     };
-    let s = view.scale(deer.z) * 1.15;
+    // each a little its own size, so no two in a file are one stamp
+    let own = 0.88 + 0.24 * (deer.seed * 7.31).fract();
+    let s = view.figure(deer.z) * 1.15 * own;
     Place {
         at: view.px(deer.x, deer.z, e),
         s,
         face: deer.face,
         ink: (s * 0.05).clamp(0.9 * view.ppp * 0.5, 2.4 * view.ppp),
+        lead: deer.leader && deer.state != State::Ashore,
     }
 }
 
@@ -279,10 +295,16 @@ fn walker(p: &mut Painter, pl: &Place, deer: &Deer) {
     } else {
         (deer.phase * WALK_DRAWINGS as f32) as usize % WALK_DRAWINGS
     };
-    let (body, front) = walking(deer.kind, d, shaking);
+    let (body, front, hinges) = walking(deer.kind, d, shaking);
     lay(p, pl, &body);
     lay(p, pl, &front);
     let (k, legl, _) = frame(deer.kind);
+    // the knees' hinges of the near legs
+    if pl.s > 10.0 {
+        for h in hinges.iter().step_by(2) {
+            engrave(p, pl, *h, *h, 0.018 * k);
+        }
+    }
     let by = legl * k + 0.18 * k;
     // the engraver's lines: the eye, the flank's fur, the dark of the hooves
     engrave(
