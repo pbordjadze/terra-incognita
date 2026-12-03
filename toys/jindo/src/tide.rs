@@ -65,9 +65,9 @@ pub struct Tide {
 impl Default for Tide {
     fn default() -> Tide {
         Tide {
-            // it opens about three quarters of an hour before the low: the ends are dry and the last water is
-            // running off the middle
-            tau: PERIOD * 0.5 - 0.75,
+            // two hours before the low: the sea over all but the shore's end of the road; within a
+            // few seconds it draws off, the road comes out end to end, and then the sea comes back over it
+            tau: PERIOD * 0.5 - 2.2,
             amp: SPRING,
             on: [true; 2],
             rate: 0.0,
@@ -87,11 +87,12 @@ impl Tide {
         self.tau > PERIOD * 0.5
     }
 
-    /// Hours of tide a toy second: slow near low water, when the road is open, quick through high water.
+    /// Hours of tide a toy second: slow near low water, when the road is open, quick through the rest, so
+    /// the sea is seen to draw back and return within half a minute.
     pub fn pace(&self) -> f64 {
         let c = (TAU * self.tau / PERIOD).cos();
-        let high = ((1.0 + c) * 0.5).powi(2);
-        0.075 + 0.55 * high
+        let up = ((1.0 + c) * 0.5).powf(0.7);
+        0.08 + 0.54 * up
     }
 
     /// Runs the clock `dt` toy seconds.

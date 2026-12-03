@@ -149,12 +149,18 @@ impl Jindo {
             fwd: f(v.fwd, self.tide.level()),
             up: f(v.up, tw as f64),
             yoke: [
-                (0.005 + 0.022 * wob) as f32,
+                (0.008 + 0.022 * wob) as f32,
                 self.phase[0] as f32,
                 (fh / 60.0) as f32,
                 (0.0015 + 0.010 * wob) as f32,
             ],
-            yoke2: [self.phase[1] as f32, (fv / 60.0) as f32, 0.0, 0.0],
+            // the continuous wind yoke: a slow, deep bend crawling down the picture
+            yoke2: [
+                self.phase[1] as f32,
+                (fv / 60.0) as f32,
+                (0.006 * still) as f32,
+                (t * 0.06).fract() as f32,
+            ],
             magnet: [
                 self.magnet.at[0] as f32,
                 self.magnet.at[1] as f32,
@@ -169,8 +175,8 @@ impl Jindo {
             ],
             fb: [
                 (0.72 * still) as f32,
-                (1.0 - 0.02 * still) as f32,
-                0.12,
+                (1.0 - 0.035 * still) as f32,
+                0.16,
                 1.0 - still as f32,
             ],
             out: [

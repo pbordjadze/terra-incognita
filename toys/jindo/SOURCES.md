@@ -159,12 +159,14 @@ What is heard (`sound.rs`):
 - The heights: the ridge's lowest point (1.52 m below the mean, set so that the drawn spring tide uncovers it
   for about an hour), how it rises to each end, the tide's ranges (1.6 m at springs, 0.5 m at neaps, about
   the mean), and the S of its course.
-- The clock: the toy's tide runs fast through high water and slow near the low, so the hour the road is open
-  takes up most of the toy's time. It is not the sea's day.
-- The people: their numbers, pace, how long they dig, and when they turn back. The torches at dawn are
+- The clock: the toy's tide runs quick at mid-tide and slow at slack water, so within half a minute the sea
+  is seen to draw back, the road lies open for its hour (about 16 toy seconds) and the sea returns. It is not
+  the sea's day.
+- The people: their numbers, pace, how far out they go, how long they dig, and when they turn back. They are
+  drawn about twice life size, so a figure on a 486-line camera reads as a person and not a speck. The torches at dawn are
   documented (The Korea Post) for a festival walk; the toy shows them every low tide.
 - The setting at dawn, the eye's place on the hill, and Modo's and the far islands' shapes.
 - The synthesizer's routing: the choice of three cameras, which part of the scene each sees, the colouriser's
-  hues, the knobs' drift, and the feedback as a sum of five echoes (a real camera-on-monitor loop keeps its
+  hues, the knobs' drift, and the feedback as a sum of five echoes, the trails behind moving torches as six painted echoes, and the slow bend of the wind yoke (a real camera-on-monitor loop keeps its
   state; this one is rebuilt each frame so a picture never depends on how often it was drawn).
 - The piano's notes and preparations, which people play them, and when.

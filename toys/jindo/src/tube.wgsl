@@ -22,7 +22,7 @@ struct U {
   fwd: vec4<f32>,      // .w: the sea's level (m)
   up: vec4<f32>,       // .w: time (s, wrapped)
   yoke: vec4<f32>,     // horizontal yoke: amplitude (share of width), phase now (cycles), cycles a field; vertical amplitude
-  yoke2: vec4<f32>,    // vertical yoke: phase now, cycles a field; the rescan's turn; spare
+  yoke2: vec4<f32>,    // vertical yoke: phase now, cycles a field; the wind yoke's depth and phase
   magnet: vec4<f32>,   // the magnet on the set: where (px), strength 0..1, reach (px)
   knobs: vec4<f32>,    // the colouriser: the solarising level of the sea's, the sand's and the torches' amplifiers; hue drift (turns)
   fb: vec4<f32>,       // the feedback: each echo's share, its zoom, its hue turn (rad), reduce motion (1)
@@ -68,7 +68,7 @@ fn crest(y: f32) -> f32 {
 fn ground(p: vec2<f32>) -> f32 {
   let d = abs(p.x - centre(p.y));
   let on_road = step(-80.0, p.y) * step(p.y, LENGTH + 80.0);
-  let ridge = mix(-9.0, crest(p.y) - 3.2 * smoothstep(18.0, 46.0, d) - 1.0 * smoothstep(46.0, 160.0, d), on_road);
+  let ridge = mix(-9.0, crest(p.y) - 1.3 * smoothstep(14.0, 48.0, d) - 2.4 * smoothstep(48.0, 140.0, d), on_road);
   let bed = -4.2 + 0.6 * noise2(p * 0.004);
   // Hoedong's shore: a beach round the road's head, the sea close in either side of it
   let side = abs(p.x - 10.0);
@@ -216,7 +216,7 @@ fn colourise(s: vec3<f32>) -> vec3<f32> {
 // The cameras as the Wobbulator shows them at a share of its screen: its yokes swing each line by the
 // oscillators' voltage as the beam reaches it.
 fn wobbulated(uv: vec2<f32>) -> vec3<f32> {
-  let dx = u.yoke.x * sin(TAU * (u.yoke.y + u.yoke.z * uv.y));
+  let dx = u.yoke.x * sin(TAU * (u.yoke.y + u.yoke.z * uv.y)) + u.yoke2.z * sin(TAU * (0.8 * uv.y - u.yoke2.w));
   let dy = u.yoke.w * sin(TAU * (u.yoke2.x + u.yoke2.y * uv.y));
   return textureSampleLevel(ta, samp, uv + vec2(dx, dy), 0.0).rgb;
 }

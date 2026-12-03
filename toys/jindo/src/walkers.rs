@@ -11,10 +11,10 @@
 use crate::tide::{centre, crest, Tide, HALF_WIDTH, LENGTH, SADDLE};
 
 /// The most people out at once, and boats.
-pub const MOST: usize = 220;
+pub const MOST: usize = 110;
 const BOATS: usize = 2;
 /// Walking pace on the road (m a toy second; drawn).
-const PACE: f64 = 26.0;
+const PACE: f64 = 34.0;
 /// How deep a walker will wade (m) before stopping at the edge, and how deep before they are stranded.
 const WADE: f64 = 0.12;
 const STRANDED: f64 = 0.45;
@@ -128,7 +128,7 @@ impl Walkers {
     /// at the edges of the last water in the middle.
     fn opening(&mut self, tide: &Tide) {
         let h = tide.level();
-        for i in 0..110 {
+        for i in 0..50 {
             let home = u8::from(i % 4 == 3);
             let reach = self.dry_reach(h, home);
             let r = self.rand();
@@ -219,7 +219,7 @@ impl Walkers {
 
     /// Whether the sea is coming back over the road: the time to go home.
     fn turning(tide: &Tide) -> bool {
-        tide.rising() && tide.level() > SADDLE - 0.3
+        tide.rising() && tide.level() > SADDLE - 0.1
     }
 
     /// One step of `dt` seconds.
@@ -229,8 +229,8 @@ impl Walkers {
         let turning = Walkers::turning(tide);
         // the shores fill while the sea is going out or low
         if !turning {
-            self.due[0] += dt * 2.6;
-            self.due[1] += dt * 0.8;
+            self.due[0] += dt * 1.3;
+            self.due[1] += dt * 0.4;
         }
         for home in 0..2u8 {
             while self.due[home as usize] >= 1.0 {
@@ -345,6 +345,12 @@ fn step(w: &mut Walker, level: f64, go_home: bool, dt: f64) {
             } else {
                 w.doing = Doing::Walking;
                 w.y += out * w.pace * dt;
+                // most go only so far, to the flats they dig: a few hundred metres to a kilometre or so
+                let gone = if w.home == 0 { w.y } else { LENGTH - w.y };
+                if gone > reach(w) {
+                    w.doing = Doing::Digging(1.5 + (w.seed % 30) as f64 * 0.1);
+                    return;
+                }
                 // now and then, a stop to dig at the edge of the road
                 let r = hash(w.seed ^ (w.y as i64 as u32).wrapping_mul(2654435761)) % 4000;
                 if r < 6 {
@@ -362,6 +368,11 @@ fn step(w: &mut Walker, level: f64, go_home: bool, dt: f64) {
         }
         Doing::Stranded => {}
     }
+}
+
+/// How far out (m) one person goes from their shore before they stop and dig.
+fn reach(w: &Walker) -> f64 {
+    200.0 + (hash(w.seed.wrapping_add(77)) >> 8) as f64 % 850.0
 }
 
 fn hash(mut x: u32) -> u32 {
@@ -389,11 +400,11 @@ mod tests {
     fn they_go_out_on_the_dry_road_and_come_home_as_it_drowns() {
         let mut t = Tide::default();
         let mut p = Walkers::new();
-        assert!(p.w.len() > 80);
-        run(&mut t, &mut p, 10.0);
+        assert!(p.w.len() > 40);
+        run(&mut t, &mut p, 16.0);
         let mid =
             p.w.iter()
-                .filter(|w| (900.0..1900.0).contains(&w.y))
+                .filter(|w| (500.0..2300.0).contains(&w.y))
                 .count();
         assert!(mid > 5, "{mid} in the middle");
         // past the low, as the sea comes back, nobody is left in the deep water

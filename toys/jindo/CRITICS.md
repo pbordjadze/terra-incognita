@@ -3,8 +3,8 @@
 A fresh critic each round, given only the brief, the evidence (stills at device pixels, a 30 s film with sound,
 the gestures' stills) and the earlier verdicts. Newest last.
 
-No fresh critic has run yet: the session that built the toy had no way to start another agent. The notes
-below are the maker's own, from the same evidence, and are not a critic's verdict; the rounds are still owed.
+The maker's own notes come first (the building session could not start a critic itself); the rounds after
+them are fresh critics run by the coordinator.
 
 ## Maker's notes · 2026-12-03 · build after 02031c72
 
@@ -26,3 +26,25 @@ Evidence: the start film (30 s, sound, -16.4 LUFS), the stills of every plan at 
   own is subtler.
 - Open: the rescue boats in the stranded plan are small and far, hard to pick out.
 - Couldn't judge: touch on a device, the frame rate on a phone, the sound on a phone's speaker.
+
+## Round 1 · 2026-12-03 · build 48043abb · critic: fresh agent run by the coordinator
+First: a strong, unusual picture at once: a glowing acid-green S-ridge from your feet to a dark island under a
+magenta dawn line, indigo sea both sides, scan lines; reads as a path across the sea within a second. Torch
+blobs drift along the ridge. Then nothing else changes: across 30 s the tide never moves and the ridge never
+narrows; only the sky drifts and the ridge's colour cycles. | Weakest: the people and the phenomenon don't
+read. Walkers are torch-glow blobs with few-pixel specks inside, a crowd indistinguishable from glowing sand,
+nobody heading anywhere; the parting is only seen behind a drag. The magnet swirl is convincing *Magnet TV*
+and the bent horizon real scan-bending, but at rest it reads closer to a false-colour filter with scan lines:
+no visible feedback echoes or oscillator wobble. | Change: the tide moves by itself from the first second
+(the sea parts, people walk out, it closes, they turn back; a drag still takes over); torch-bearers bigger,
+fewer, distinct; the synthesizer's live nature shown at rest (trails behind moving torches, a slow wobble). |
+Couldn't judge: sound, gestures. | Ship: no.
+Maker's answer: taken. The film now opens with the sea over all but the shore's end of the road; the toy's
+clock runs quick at mid-tide and slow at slack water, so within 30 s the sea draws back (about 5 s), the road
+lies open end to end (about 16 s) and the sea returns over the middle. The ridge's sides slope gently, so it
+widens as the sea falls and narrows as it returns. Half as many people, drawn about twice life size as dark
+figures with a head and striding legs and a smaller torch (no merged white mass); each goes a few hundred
+metres to a kilometre from their shore, digs, and walks home ahead of the water. Moving torches leave a trail
+of six fading echoes (the loop's and the tube's), and a slow, deep bend (the continuous wind yoke) crawls down
+the picture at rest; the feedback's echoes spread wider and turn their hue further. Sound -15.9 LUFS on the
+film.
