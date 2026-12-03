@@ -1,5 +1,47 @@
 # Lemmings: critics
 
+## Round 3 (December 3, 2026): fresh critic, the last round. Called done after this fix
+
+**What the critic praised.**
+- An honest Ceefax page; the arrival (the header counting up to P605, the rows painting down) is a good
+  opening.
+- Lemmings now read as creatures, and the pile at a boom reads at a glance.
+- The iced crash (a few stragglers above a cyan ice layer) is the thing you'd remember.
+- The year marker ties the graph to the page.
+
+**Weakest (not polish): the owl.** Perched it read as a skull with a jaw; flying, as Space Invaders or
+horned crabs. Its drop was an event, but the catch didn't finish: the owl vanished into the white, the
+lemming was left lying on the snow, and LEMMINGS stayed 24.
+
+**Also:** the stoat read as a bench or ladder; the dashed cyan line across mid-snow was unexplained;
+lemmings switched from hatched flecks to full figures at about 3.5 s; LEMMINGS 24 showed in both
+winter 1984 and summer 2005; the snow-press bolt wasn't visible in any plan.
+
+**What changed.**
+- **Snowy owl.** Perched: a round head, yellow eyes a cell each, a body wider at the bottom with a few
+  black flecks, no jaw or legs. Flying: broad wings spread from the shoulders in two beats, nothing thin
+  above the head.
+- **The catch finishes.** After the plunge the owl comes straight up out of the hollow (never lost in the
+  white), rises with the lemming in its talons and flies off the page with it; a resident that catches
+  one leaves too. Each owl catch comes off the count.
+- **The count is the population.** LEMMINGS shows the model's number less the owls' catches this winter
+  (33, then 32 after the catch); the page still draws at most 24. Summer 2005 now shows 26.
+- **Stoat.** One continuous long body six rows tall, a head with an eye, two frames: stretched low, and
+  arched mid-bound.
+- **The cyan wind-crust line** is gone; cyan in the snow now means only ice.
+- **Arrivals.** A large shortfall (the page opening, a drag to a new year) comes in grown; only single
+  births show as pups.
+- **The bolt.** A pressed lemming now runs away from the finger (before, it ran only from stoats and a
+  press just set it wandering fast), with snow kicked up behind it. The press plan taps beside a lemming
+  in an upper gallery at 3.0 s.
+- The start film runs to 13 s, so the owl is seen carrying its catch away.
+
+**The call: done.** Three rounds, as `process/critic.md` sets.
+
+**Left open.** The bolt is short in the stills: the galleries are short and crowded at a peak, so a
+bolting lemming reaches a run's end within a body length or two. The owl's white face still merges with
+the ice cap as it passes in front of it. Peak crowding and the busy summer fells remain.
+
 ## Round 2 (December 3, 2026): fresh critic, from the stills and the start film. Ship: no
 
 **What the critic praised.**

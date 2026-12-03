@@ -104,7 +104,7 @@ pub fn foot(p: &mut Page, l: &Layout, n: &Numbers) {
     let r = l.foot0() + 1;
     blank(p, r);
     p.put(r, 0, ALPHA + YELLOW);
-    p.text(r, 1, &format!("LEMMINGS {:<2}", n.lemmings));
+    p.text(r, 1, &format!("LEMMINGS {:<2}", n.lemmings.min(99)));
     p.put(r, 12, ALPHA + WHITE);
     p.text(r, 13, &format!("STOATS {}", n.stoats));
     p.put(r, 21, ALPHA + WHITE);

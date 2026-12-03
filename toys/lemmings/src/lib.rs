@@ -251,18 +251,30 @@ impl Lemmings {
         }
     }
 
+    /// The lemmings on the plateau now: the model's, less what the owls have taken this winter (the page
+    /// draws at most `life::MOST` of them).
+    fn population(&self) -> usize {
+        let n = self.years.lemmings(self.t);
+        let all = if n > 0.4 {
+            ((n * 1.2).round() as usize).max(1)
+        } else {
+            0
+        };
+        all.saturating_sub(self.life.taken)
+    }
+
     fn step(&mut self, dt: f32) {
         let k = self.winter_index();
         let w = self.years.winters[k];
         let depth = self.depth();
         let f = self.season() as f32;
         let snow = depth > 0.05;
+        if self.life.taken_in != k {
+            self.life.taken = 0;
+            self.life.taken_in = k;
+        }
         let n = self.years.lemmings(self.t);
-        let lem = if n > 0.4 {
-            ((n * 1.2).round() as usize).max(1)
-        } else {
-            0
-        };
+        let lem = self.population();
         let g = self.layout.heights();
         self.life.band = g.band;
         self.life.under = (g.ground - g.surface(depth)) / life::STOREY;
@@ -352,7 +364,7 @@ impl Lemmings {
         page::axis(&mut self.page, &self.layout, year);
         let peak = self.years.is_peak(self.winter_index());
         let n = Numbers {
-            lemmings: self.life.lemmings.len(),
+            lemmings: self.population(),
             stoats: self.life.stoats.len(),
             owls: self.life.owls.len(),
             iced: self.life.ice > 0.0,

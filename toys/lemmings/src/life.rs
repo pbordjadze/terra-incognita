@@ -41,6 +41,8 @@ pub struct Lemming {
     td: f32,
     /// seconds left of a bolt (running from a finger, a stoat or an owl), and of a pause
     pub bolt: f32,
+    /// where the fright came from (blocks across), which a bolting lemming runs away from
+    pub flee: f32,
     rest: f32,
     /// a pup newly born (drawn smaller)
     pub young: f32,
@@ -140,6 +142,9 @@ pub struct Life {
     pub holes: Vec<Hole>,
     /// how far the ice has run across the ground (0..1) in an iced winter
     pub ice: f32,
+    /// the lemmings the owls have taken this winter, and which winter that is
+    pub taken: usize,
+    pub taken_in: usize,
     pub heard: Heard,
     pub rng: Rng,
 }
@@ -163,6 +168,8 @@ impl Life {
             skuas: Vec::with_capacity(4),
             holes: Vec::with_capacity(8),
             ice: 0.0,
+            taken: 0,
+            taken_in: 0,
             heard: Heard::default(),
             rng,
         }
@@ -213,6 +220,7 @@ impl Life {
     /// Brings the lemmings and stoats towards `n` and `s` (a few a step, born at a nest, gone quietly).
     pub fn census(&mut self, n: usize, s: usize, snow: bool) {
         let n = n.min(MOST);
+        let filling = self.lemmings.len() + 3 < n;
         if self.lemmings.len() < n {
             let k = self.rng.f() * self.nests.len() as f32;
             let nest = self.nests[(k as usize).min(self.nests.len() - 1)];
@@ -223,11 +231,12 @@ impl Life {
                 tx: x,
                 td: d,
                 bolt: 0.0,
+                flee: 0.0,
                 rest: 0.5,
-                young: 6.0,
+                young: if filling { 0.0 } else { 6.0 },
                 facing: if self.rng.f() < 0.5 { 1.0 } else { -1.0 },
             });
-            self.heard.born += 1;
+            self.heard.born += !filling as u32;
         } else if self.lemmings.len() > n {
             let i = (self.rng.f() * self.lemmings.len() as f32) as usize;
             self.lemmings.swap_remove(i.min(self.lemmings.len() - 1));
@@ -254,7 +263,8 @@ impl Life {
         for l in &mut self.lemmings {
             let far = (l.x - x).hypot((l.d - d) * STOREY * 1.5);
             if far < radius && l.bolt <= 0.0 {
-                l.bolt = 1.6;
+                l.bolt = 2.0;
+                l.flee = x;
                 self.heard.squeaks += 1;
             }
         }
@@ -320,8 +330,9 @@ impl Life {
             l.bolt = (l.bolt - dt).max(0.0);
             // a stoat near: run
             let near = |t: &&(f32, f32)| (t.0 - l.x).hypot((t.1 - l.d) * STOREY) < 9.0;
-            if l.bolt <= 0.0 && threats.iter().any(|t| near(&t)) {
+            if let Some(t) = threats.iter().find(|t| l.bolt <= 0.0 && near(t)) {
                 l.bolt = 1.2;
+                l.flee = t.0;
                 self.heard.squeaks += 1;
             }
             let speed = if l.bolt > 0.0 { 14.0 } else { 3.0 };
@@ -333,11 +344,8 @@ impl Life {
             if far < 0.05 {
                 l.rest -= dt;
                 if l.rest <= 0.0 || l.bolt > 0.0 {
-                    let away = threats
-                        .iter()
-                        .min_by(|a, b| (a.0 - l.x).abs().total_cmp(&(b.0 - l.x).abs()))
-                        .map(|t| (l.x + (l.x - t.0).signum() * 20.0, l.d));
-                    let goal = if l.bolt > 0.0 { away } else { None };
+                    let away = (l.x + (l.x - l.flee).signum() * 20.0, l.d);
+                    let goal = (l.bolt > 0.0).then_some(away);
                     let (mut nx, mut nd) = self.next_block(l.x, l.d, goal, snow);
                     // unhurried, a lemming keeps a body's length from the next
                     let crowded = places.iter().enumerate().any(|(j, p)| {

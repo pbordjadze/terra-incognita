@@ -262,9 +262,8 @@ fn snowpack(life: &Life, x: f32, d: f32, band: usize) -> (u8, bool, u8) {
         let ceiling = j == 1 && d < STOREY + 1.0 && life.tunnel[0][xi];
         return (WHITE, ceiling, 1 + ceiling as u8);
     }
-    // the packed snow above: a wind crust, faint
-    let layer = d as usize == band * STOREY as usize + 4 && hash(x as i32 / 3, 7) < 0.45;
-    (if layer { CYAN } else { WHITE }, false, 1)
+    // the packed snow above
+    (WHITE, false, 1)
 }
 
 /// A number 0..1 for a block, the same each time.

@@ -32,55 +32,59 @@ const LEMMING: [[&str; 6]; 2] = [
     ],
 ];
 const PUP: [&str; 3] = ["...##.", ".###.#", "#.#.#."];
-const STOAT: [[&str; 4]; 2] = [
+const STOAT: [[&str; 6]; 2] = [
     [
-        "................#.#.",
-        "##..################",
-        ".##################.",
-        "....#.#.......#.#...",
+        "...............###..",
+        "..............#.####",
+        "..##################",
+        "#.################..",
+        "....##.........##...",
+        "....#...........#...",
     ],
     [
-        "......####......#.#.",
-        "##..##....##########",
-        ".###........#######.",
-        "...#.#..........#.#.",
+        "......#######...###.",
+        "....############.###",
+        "...####......#######",
+        "..###.........#####.",
+        ".##.##.........#..#.",
+        "#...................",
     ],
 ];
+// The snowy owl: a round head with its yellow eyes a full cell each, a body wider at the bottom flecked
+// black; in flight its broad wings spread from the shoulders.
 const OWL_PERCHED: [&str; 12] = [
-    "..WWWWWWWW..",
-    ".WWWWWWWWWW.",
-    "WWWWWWWWWWWW",
-    "WWYYWWWWYYWW",
-    "WWYYWWWWYYWW",
-    "WWYYWWWWYYWW",
-    ".WWWWWWWWWW.",
-    "..WWWWWWWW..",
-    ".WWWWWWWWWW.",
-    ".WWWWWWWWWW.",
-    "..WWWWWWWW..",
-    "...W.W.W.W..",
+    "....WWWWWW....",
+    "..WWWWWWWWWW..",
+    "..WWWWWWWWWW..",
+    "..WWYYWWYYWW..",
+    "..WWYYWWYYWW..",
+    "..WWYYWWYYWW..",
+    ".WWWWWWWWWWWW.",
+    ".WWWKWWWWWWWW.",
+    "WWWWWWWWKWWWWW",
+    "WWKWWWWWWWWWWW",
+    "WWWWWWWWWWKWWW",
+    ".WWWWWWWWWWWW.",
 ];
-const OWL_UP: [&str; 9] = [
-    "WW....WWWWWWWW....WW",
-    ".WW..WWWWWWWWWW..WW.",
-    "..WWWWWWWWWWWWWWWW..",
-    "....WWYYWWWWYYWW....",
-    "....WWYYWWWWYYWW....",
-    "....WWYYWWWWYYWW....",
-    ".....WWWWWWWWWW.....",
-    "......WWWWWWWW......",
-    "......W.W..W.W......",
+const OWL_UP: [&str; 8] = [
+    "WW......WWWWWWWW......WW",
+    "WWWW...WWWWWWWWWW...WWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWW",
+    ".WWWWWWWYYWWWWYYWWWWWWW.",
+    "...WWWWWYYWWWWYYWWWWW...",
+    ".......WYYWWWWYYW.......",
+    "........WWWWWWWW........",
+    ".........WWWWWW.........",
 ];
-const OWL_DOWN: [&str; 9] = [
-    "......WWWWWWWW......",
-    ".....WWWWWWWWWW.....",
-    "....WWWWWWWWWWWW....",
-    "..WWWWYYWWWWYYWWWW..",
-    ".WW.WWYYWWWWYYWW.WW.",
-    "WW..WWYYWWWWYYWW..WW",
-    ".....WWWWWWWWWW.....",
-    "......WWWWWWWW......",
-    ".......W....W.......",
+const OWL_DOWN: [&str; 8] = [
+    "........WWWWWWWW........",
+    ".......WWWWWWWWWW.......",
+    "..WWWWWWWWWWWWWWWWWWWW..",
+    "WWWWWWWWYYWWWWYYWWWWWWWW",
+    "WWWWWWWWYYWWWWYYWWWWWWWW",
+    "WWWW...WYYWWWWYYW...WWWW",
+    "WW......WWWWWWWW......WW",
+    ".........WWWWWW.........",
 ];
 const SKUA_UP: [&str; 3] = ["...##..##..", "....####...", "##########."];
 const SKUA_DOWN: [&str; 3] = ["....####...", "##########.", "...##..##.."];
@@ -168,6 +172,13 @@ pub fn paint_life(c: &mut Canvas, l: &Layout, life: &Life, m: &Moment) {
         // in the runs, or in summer the dark of the heath round it at its burrow
         chamber(c, x, y, 12, floor);
         sprite(c, x, y, &LEMMING[frame], YELLOW, left, 15);
+        if le.bolt > 0.0 {
+            // running flat out: the snow it kicks streaming behind it
+            let back = if left { x + 13 } else { x - 6 };
+            for (dx, dy) in [(0, 1), (2, 1), (4, 1), (1, 4), (3, 4)] {
+                c.set(back + dx, y + dy, WHITE, false, 15);
+            }
+        }
     }
     for s in &life.stoats {
         let floor = storey_top(g.ground, s.d) + STOREY as i32;

@@ -134,6 +134,7 @@ impl Life {
                             if under < 12.0 || self.rng.f() < 0.6 {
                                 self.lemmings.swap_remove(k);
                                 self.heard.catches += 1;
+                                self.taken += 1;
                                 o.carrying = true;
                             }
                         }
@@ -141,13 +142,17 @@ impl Life {
                 }
                 Flight::Down => {
                     if o.timer > 1.8 {
+                        // out of the hollow at once, so it is never lost in the white
                         o.state = Flight::Rising;
+                        o.h = 3.0;
                     }
                 }
                 Flight::Rising => {
                     o.h += 9.0 * dt;
                     if o.h >= CRUISE {
                         o.state = Flight::Flying;
+                        // with its catch it leaves the page; empty, a resident goes back to its rock
+                        o.called |= o.carrying;
                         o.aim = if o.called { -6.0 } else { ROCK };
                         o.timer = 0.0;
                     }
