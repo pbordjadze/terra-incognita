@@ -35,7 +35,7 @@ const FILM: f32 = 0.004;
 /// rain does, as they stop within minutes in the real rain.
 const DRAIN: f32 = 0.55;
 /// Seconds for wet rock to dry back to half its darkness, and for its silver sheen to go.
-const DRY_HALF: f32 = 14.0;
+const DRY_HALF: f32 = 9.0;
 const SHEEN_HALF: f32 = 2.5;
 /// A claypan's water seeping away and evaporating (per second), and how fast the sand under it soaks.
 const PAN_LOSS: f32 = 0.022;
@@ -118,7 +118,23 @@ pub struct Heard {
     /// calls begun this step: trills, shoemakers' hammering, sheep frogs' bleats; and the frogs awake
     pub calls: [u32; 3],
     pub awake: f32,
+    /// lightning struck this step, and where (-1 left .. 1 right)
+    pub strikes: u32,
+    pub strike_pan: f32,
 }
+
+/// A lightning stroke from a cloud's base to the ground: where (x of the width), from what height (y of
+/// the screen's height), its age and the hand's seed for its zigzag.
+#[derive(Clone, Copy, Debug)]
+pub struct Bolt {
+    pub x: f32,
+    pub y: f32,
+    pub age: f32,
+    pub seed: u32,
+}
+
+/// How long a stroke is drawn for (seconds): three or four drawings.
+pub const BOLT_LIFE: f32 = 0.3;
 
 pub struct Rock {
     pub clouds: Vec<Cloud>,
@@ -137,6 +153,7 @@ pub struct Rock {
     calm: f32,
     seed: u32,
     pub heard: Heard,
+    pub bolts: Vec<Bolt>,
 }
 
 fn col_x(i: usize) -> f32 {
@@ -164,6 +181,7 @@ impl Rock {
             calm: 0.0,
             seed: 0x0B1D_7A1E,
             heard: Heard::default(),
+            bolts: Vec::with_capacity(4),
         };
         r.lay_gullies();
         r.lay_frogs();
@@ -269,7 +287,7 @@ impl Rock {
             .iter()
             .enumerate()
             .filter(|(_, c)| {
-                c.held.is_none() && (c.x - x).abs() < c.r * 1.3 && (c.y - y).abs() < 0.12
+                c.held.is_none() && (c.x - x).abs() < c.r * 0.55 && (c.y - y).abs() < 0.12
             })
             .min_by(|a, b| (a.1.x - x).abs().total_cmp(&(b.1.x - x).abs()))
             .map(|(i, _)| i);
@@ -282,6 +300,10 @@ impl Rock {
             c.aim = [x, y];
             // a finger's touch starts the rain at once: the cloud is already heavy enough to drop some
             c.water = c.water.max(0.6);
+        }
+        // the touch answers with a stroke of lightning under the cloud
+        if let Some(c) = i.and_then(|i| self.clouds.get(i)).copied() {
+            self.strike(c.x, c.y + c.r * 0.12);
         }
     }
 
@@ -305,7 +327,40 @@ impl Rock {
 
     /// The wind carries the clouds east (right); a held cloud follows its finger and keeps gathering water;
     /// a cloud rains as hard as its water allows, and empties, thins and goes.
+    /// A stroke of lightning from (x, y) down to the ground, and its thunder.
+    pub fn strike(&mut self, x: f32, y: f32) {
+        if self.bolts.len() >= 4 {
+            self.bolts.remove(0);
+        }
+        let seed = (self.rand() * 65535.0) as u32 + 1;
+        self.bolts.push(Bolt {
+            x,
+            y,
+            age: 0.0,
+            seed,
+        });
+        self.heard.strikes += 1;
+        self.heard.strike_pan = x * 2.0 - 1.0;
+    }
+
     fn sky(&mut self, dt: f32) {
+        for b in &mut self.bolts {
+            b.age += dt;
+        }
+        self.bolts.retain(|b| b.age < BOLT_LIFE);
+        // a heavy storm strikes now and then by itself
+        let heavy: Vec<(f32, f32)> = self
+            .clouds
+            .iter()
+            .filter(|c| c.rain > 0.7)
+            .map(|c| (c.x, c.y + c.r * 0.12))
+            .collect();
+        for (x, y) in heavy {
+            if self.rand() < dt * 0.12 {
+                let off = (self.rand() - 0.5) * 0.12;
+                self.strike(x + off, y);
+            }
+        }
         const WIND: f32 = 0.018;
         for c in &mut self.clouds {
             c.age += dt;
@@ -320,7 +375,7 @@ impl Rock {
             let aim = (c.water / 0.5).clamp(0.0, 1.0);
             let k = 1.0 - (-dt * 2.0).exp();
             c.rain += (aim - c.rain) * k;
-            c.water = (c.water - c.rain * dt * 0.11).max(0.0);
+            c.water = (c.water - c.rain * dt * 0.085).max(0.0);
         }
         self.clouds.retain(|c| {
             c.held.is_some() || (c.x - c.r < 1.15 && (c.water > 0.02 || c.rain > 0.02))
@@ -331,10 +386,11 @@ impl Rock {
         } else {
             self.calm = 0.0;
         }
-        if self.calm > 9.0 && self.clouds.len() < MAX_CLOUDS {
-            // the next storm comes in from the west
-            let y = 0.2 + self.rand() * 0.12;
-            self.cloud(-0.15, y, 1.6);
+        if self.calm > 20.0 && self.clouds.len() < MAX_CLOUDS {
+            // the next storm builds up over the plain, somewhere west of the rock's middle, and drifts east
+            let y = 0.2 + self.rand() * 0.1;
+            let x = 0.12 + self.rand() * 0.45;
+            self.cloud(x, y, 1.7);
             self.calm = 0.0;
         }
     }
@@ -343,7 +399,7 @@ impl Rock {
     fn rain_columns(&mut self) {
         self.rain.fill(0.0);
         for c in &self.clouds {
-            let swell = (c.age / 1.5).min(1.0);
+            let swell = (c.age / 1.2).clamp(0.45, 1.0);
             let w = c.r * 0.38 * swell.max(0.2);
             let lo = ((c.x - 2.5 * w) * NX as f32).floor().max(0.0) as usize;
             let hi = (((c.x + 2.5 * w) * NX as f32).ceil().max(0.0) as usize).min(NX);
@@ -472,6 +528,7 @@ impl Rock {
         } else {
             0.0
         };
+        self.heard.strikes = 0;
         self.sky(dt);
         self.rain_columns();
         self.water(dt);

@@ -43,6 +43,9 @@ impl Sound {
         e.trills.add(h.calls[0] as f32);
         e.taps.add(h.calls[1] as f32);
         e.baas.add(h.calls[2] as f32);
+        if h.strikes > 0 {
+            self.thunder(h.strike_pan);
+        }
     }
     /// Thunder at once, where a finger brought the cloud (-1 left .. 1 right).
     pub fn thunder(&self, at: f32) {

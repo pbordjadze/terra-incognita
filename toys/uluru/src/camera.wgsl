@@ -2,6 +2,7 @@
 // underneath by a lamp focused through a pair of magnifying lenses (Petty's own machine), and the print
 // shown back. `tex` is the plate as last composed: how much of the lamp each point lets through.
 // p0: the frame (24 a second), the drawing (12 a second), pixels a point, motion (0 with Reduce Motion).
+// p1: a lightning flash (0..1), unused.
 
 fn lamp(px: vec2<f32>) -> vec3<f32> {
   // a small lamp focused up through lenses: a hot middle falling off to the plate's corners, warm tungsten
@@ -25,7 +26,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var t = textureSampleLevel(tex, samp, at + e, 0.0).rgb + textureSampleLevel(tex, samp, at - e, 0.0).rgb;
   t = t + textureSampleLevel(tex, samp, at + vec2<f32>(e.x, -e.y), 0.0).rgb + textureSampleLevel(tex, samp, at - vec2<f32>(e.x, -e.y), 0.0).rgb;
   t = t * 0.25;
-  var c = t * lamp(px);
+  var c = t * lamp(px) * (1.0 + 0.35 * u.p1.x);
   // each single frame's exposure a little different (a spring-wound Bolex)
   c = c * (1.0 + (hash2(vec2<f32>(f, 7.0)) - 0.5) * 0.05 * m);
   // dust on the glass, the same for both frames of a drawing, and now and then a hair

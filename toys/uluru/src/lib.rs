@@ -104,6 +104,9 @@ impl Uluru {
         for c in &self.rock.clouds {
             ink.rain(c);
         }
+        for b in &self.rock.bolts {
+            ink.bolt(b);
+        }
         for c in &self.rock.clouds {
             ink.cloud(c);
         }
@@ -240,6 +243,14 @@ impl Toy for Uluru {
             self.compose(ctx, &mut enc);
         }
         let m = if self.motion { 1.0 } else { 0.0 };
+        // a stroke of lightning flashes the lamp up for its first instant (not with Reduce Motion)
+        let flash = self
+            .rock
+            .bolts
+            .iter()
+            .map(|b| (1.0 - b.age / 0.12).max(0.0))
+            .fold(0.0f32, f32::max)
+            * m;
         let frame = (self.t * 24.0).floor() as f32 % 1009.0;
         let params = BackdropParams {
             time: self.t as f32,
@@ -250,7 +261,7 @@ impl Toy for Uluru {
                 (self.drawn.unwrap_or(0) % 997) as f32,
                 ctx.ppp as f32,
                 m,
-                0.0,
+                flash,
                 0.0,
                 0.0,
                 0.0,

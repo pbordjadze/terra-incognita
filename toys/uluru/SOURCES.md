@@ -62,7 +62,7 @@ How the toy follows them (`rock.rs`), and what is ours:
   once the film is full, drains into the gully's fall (`FILM`, `DRAIN`). That matches "pool on top ... and
   then stream off"; the numbers, and the gullies' places, are ours.
 - Wet rock darkens from red to burgundy and black, and shines silver while the rain is on it (`wet`,
-  `sheen`), drying back with a half-life of 14 s (our compression of what takes far longer).
+  `sheen`), drying back with a half-life of 9 s (our compression of what takes far longer).
 - The claypans fill from the falls and the rain and seep away; the sand under them soaks, and when it is
   soaked enough the frogs at that pan come out and call, digging back in when it dries (`AWAKE`,
   `ASLEEP`). The three frogs heard and drawn are the three the park names (trilling, shoemaker, sheep); the

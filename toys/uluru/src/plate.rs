@@ -266,7 +266,7 @@ impl<'a> Ink<'a> {
     pub fn cloud(&mut self, c: &rock::Cloud) {
         let v = self.v;
         let k = v.k;
-        let swell = (c.age / 1.5).clamp(0.15, 1.0) * (0.45 + 0.55 * (c.water / 0.8).min(1.0));
+        let swell = (c.age / 1.2).clamp(0.45, 1.0) * (0.45 + 0.55 * (c.water / 0.8).min(1.0));
         let rx = c.r * v.w * 0.5 * swell;
         let o = [c.x * v.w, c.y * v.h];
         let phase = c.seed as f32 * 0.37 + c.x * 30.0;
@@ -328,6 +328,47 @@ impl<'a> Ink<'a> {
             })
             .collect();
         self.line(&base, 0.6 * k, 1.2, 0.1, INK);
+    }
+
+    /// A stroke of lightning: the lamp scraped clear in a jagged line down to the ground, an ink edge
+    /// beside it, forking once.
+    pub fn bolt(&mut self, b: &rock::Bolt) {
+        let v = self.v;
+        let k = v.k;
+        let mut s = b.seed;
+        let mut r = || {
+            s ^= s << 13;
+            s ^= s >> 17;
+            s ^= s << 5;
+            (s >> 8) as f32 / (1u32 << 24) as f32
+        };
+        let top = [b.x * v.w, b.y * v.h];
+        let bottom = v.ground(0.02 + 0.1 * r());
+        let n = 12;
+        let mut pts = Vec::with_capacity(n + 1);
+        let mut x = top[0];
+        for i in 0..=n {
+            let f = i as f32 / n as f32;
+            pts.push([x, top[1] + f * (bottom - top[1])]);
+            x += (r() - 0.5) * 34.0 * k;
+        }
+        let fade = 1.0 - b.age / rock::BOLT_LIFE;
+        let lit = [LIGHT[0], LIGHT[1], LIGHT[2], fade.clamp(0.0, 1.0)];
+        self.line(&pts, 2.4 * k, 0.4, 0.0, lit);
+        let edge: Vec<[f32; 2]> = pts.iter().map(|p| [p[0] + 2.2 * k, p[1]]).collect();
+        self.line(&edge, 0.45 * k, 0.4, 0.0, INK);
+        let from = n / 3 + (r() * 3.0) as usize;
+        let mut q = pts[from.min(n)];
+        let side = if r() < 0.5 { -1.0 } else { 1.0 };
+        let mut fork = vec![q];
+        for _ in 0..4 {
+            q = [
+                q[0] + side * (8.0 + r() * 18.0) * k,
+                q[1] + (20.0 + r() * 25.0) * k,
+            ];
+            fork.push(q);
+        }
+        self.line(&fork, 0.9 * k, 0.4, 0.0, lit);
     }
 
     /// Rain under a cloud: quick slanting dashes, new ones each drawing.
