@@ -175,6 +175,16 @@ pub struct Herd {
     pub ear: V,
 }
 
+/// A place kept on the set the camera sees.
+fn clamp_home(p: V) -> V {
+    let l = len(p);
+    if l > 4.5 {
+        mul(p, 4.5 / l)
+    } else {
+        p
+    }
+}
+
 /// The harem's members: the stallion first, then the mares, then a foal for each of the first three.
 const MARES: usize = 6;
 const FOALS: usize = 3;
@@ -412,12 +422,14 @@ impl Herd {
 
     fn scatter(&self, i: usize) -> (V, f64, Option<f64>) {
         let h = &self.horses[i];
+        let m = self.middle();
         match self.pack.nearest(h.p) {
-            Some((w, d)) if d < 10.0 => {
+            // each runs from the wolf on her heels, but a herd stays a herd: back toward the others
+            Some((w, d)) if d < 7.0 => {
                 let away = norm(sub(h.p, w));
-                (add(h.p, mul(away, 6.0)), 6.5, None)
+                (clamp_home(add(m, mul(away, 3.0))), 5.5, None)
             }
-            _ => (h.p, 0.0, None),
+            _ => (clamp_home(m), 1.5, None),
         }
     }
 
@@ -447,7 +459,12 @@ impl Herd {
         }
         if let Some(w) = self.horses[i].charge {
             let wolf = &self.pack.wolves[w];
-            let gave_up = !wolf.state.hunting() || dist(wolf.p, self.c) > PATROL_R + 5.5;
+            // a nearer wolf at the ring takes his attention from a farther one
+            let nearer = self
+                .pack
+                .nearest_hunter(self.c)
+                .is_some_and(|(n, d)| n != w && d + 3.0 < dist(wolf.p, self.c));
+            let gave_up = nearer || !wolf.state.hunting() || dist(wolf.p, self.c) > PATROL_R + 5.5;
             if !gave_up {
                 let lead = add(wolf.p, mul(wolf.v, 0.3));
                 return (lead, 9.0, None);

@@ -176,6 +176,37 @@ impl Pack {
         }
         for i in 0..self.wolves.len() {
             self.stride(i, herd, dt);
+            self.shoulder(i, herd);
+        }
+    }
+
+    /// A wolf can't walk through a horse: it is pushed out of any it is in.
+    fn shoulder(&mut self, i: usize, herd: &Herd) {
+        let w = &mut self.wolves[i];
+        if w.state == WState::Off {
+            return;
+        }
+        // the closed ring is a wall: no wolf gets in among the foals
+        if herd.on[crate::herd::RING] && herd.alarm > 0.6 {
+            let d = sub(w.p, herd.c);
+            let l = len(d);
+            let wall = RING_R + 1.0;
+            if l < wall {
+                let out = if l > 1e-6 {
+                    mul(d, 1.0 / l)
+                } else {
+                    [0.0, -1.0]
+                };
+                w.p = add(herd.c, mul(out, wall));
+            }
+        }
+        for h in herd.horses.iter().filter(|h| h.here()) {
+            let room = if h.kind == Kind::Foal { 0.75 } else { 1.15 };
+            let d = sub(w.p, h.p);
+            let l = len(d);
+            if l < room && l > 1e-6 {
+                w.p = add(h.p, mul(d, room / l));
+            }
         }
     }
 

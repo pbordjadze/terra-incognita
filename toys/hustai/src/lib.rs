@@ -323,7 +323,7 @@ impl Toy for Hustai {
             .collect();
         if v.len() == self.herd.horses.len() * 2 {
             for (i, h) in self.herd.horses.iter_mut().enumerate() {
-                h.p = [v[2 * i].clamp(-12.0, 12.0), v[2 * i + 1].clamp(-8.0, 14.0)];
+                h.p = [v[2 * i].clamp(-60.0, 60.0), v[2 * i + 1].clamp(-60.0, 60.0)];
                 h.aim = h.p;
                 h.v = [0.0, 0.0];
             }
@@ -334,7 +334,7 @@ impl Toy for Hustai {
         let c = self.herd.c;
         let mut out = vec![
             ("ring".to_string(), self.pt(c, 0.5)),
-            ("near".to_string(), self.pt([c[0] - 6.0, c[1] - 5.0], 0.0)),
+            ("near".to_string(), self.pt([c[0] - 2.0, c[1] - 6.0], 0.0)),
             ("woods".to_string(), self.pt([c[0] + 3.0, 22.0], 0.0)),
         ];
         let s = &self.herd.horses[0];
@@ -344,8 +344,8 @@ impl Toy for Hustai {
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let c = self.herd.c;
-        let from = self.pt([c[0] - 7.0, c[1] - 5.0], 0.0);
-        let to = self.pt([c[0] - 3.2, c[1] - 1.5], 0.0);
+        let from = self.pt([c[0] - 2.0, c[1] - 6.5], 0.0);
+        let to = self.pt([c[0] - 0.8, c[1] - 3.4], 0.0);
         Some(info::Demo::new(
             "Takhi at dusk. Hold and drag to be the wolf.",
             vec![info::Stroke::drag(0.4, 3.2, from, to)],

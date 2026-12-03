@@ -235,7 +235,7 @@ impl Voice {
             strings: [Bowed::default(); 2],
             thuds: [Thud::default(); 24],
             calls: [None; 8],
-            noise: Noise::new(0x4057_A1),
+            noise: Noise::new(0x0040_57A1),
             wind: Pink::default(),
             wind_f: Svf::default(),
             track: [Track::new(6500.0, 0.004), Track::new(6500.0, 0.004)],

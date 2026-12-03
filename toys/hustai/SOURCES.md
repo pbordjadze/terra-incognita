@@ -39,7 +39,7 @@ round the foals, the stallion trotting round its outside and charging. The toy d
 the herd every few seconds and puts its head down; foals keep within about 2 m of their mothers. When a
 hunting wolf comes within 17 m the mares trot to slots on a ring 2.7 m round the foals' middle and stand side
 on, nose to tail; the foals go to the middle; the stallion trots round at 5.3 m and gallops at any wolf inside
-about 10 m; reaching it (1.7 m) runs it off. The wolves come from the woods' edge (the top of the screen),
+about 10 m; reaching it (1.7 m) runs it off, and a nearer wolf takes him from a farther one. No wolf passes the closed ring. The wolves come from the woods' edge (the top of the screen),
 circle out of his reach, feint in, and rush any foal outside the ring with no adult beside it; a foal reached is
 driven away out of sight and is gone; after the herd has been quiet a while a new foal is born beside its
 mother. Three charges, or 40 s, and a wolf goes back to the woods; the next raid comes 16 to 24 s after the
