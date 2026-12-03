@@ -1,0 +1,23 @@
+[package]
+name = "tonlesap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Tonlé Sap (a working title): the river that runs backward, exposed on Lumière Autochrome plates as the Archives of the Planet's operators made them; drag the months, hold for a longer exposure."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "tonlesap-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

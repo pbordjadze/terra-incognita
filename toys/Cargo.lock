@@ -1802,6 +1802,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tonlesap"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "toy-kit"
 version = "0.2.0"
 dependencies = [
