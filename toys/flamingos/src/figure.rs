@@ -393,6 +393,6 @@ pub fn draw(h: &mut Hand, b: &Bird, at: [f32; 2], k: f32, heading_x: f32) {
     match b.kind {
         0 => brush(h, &pl, &ps),
         1 => wash(h, &pl, &ps),
-        _ => pen(h, &pl, &ps, b.seed % 2 == 0),
+        _ => pen(h, &pl, &ps, b.seed.is_multiple_of(2)),
     }
 }

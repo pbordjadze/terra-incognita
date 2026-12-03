@@ -211,7 +211,7 @@ impl Voice {
             // a footfall: the slosh of the shallows, as loud as the feet are together
             self.burst(0.07, 0.35 * order * order * marching, 2200.0, across * 0.6);
             self.stride += 1;
-            if self.stride % 2 == 0 && marching > 0.1 {
+            if self.stride.is_multiple_of(2) && marching > 0.1 {
                 let semis = if going > 0.5 {
                     WALK[(self.stride / 2) % WALK.len()]
                 } else {

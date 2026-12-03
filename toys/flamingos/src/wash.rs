@@ -46,7 +46,7 @@ struct O { @builtin(position) pos: vec4<f32>, @location(0) p: vec2<f32>, @locati
 pub const SCALE: f32 = 0.25;
 
 pub struct Wash {
-    pipeline: wgpu::RenderPipeline,
+    pipeline: toy_kit::later::Later<wgpu::RenderPipeline>,
     bind: wgpu::BindGroup,
     uniform: wgpu::Buffer,
     pub shapes: Vec<Shape>,
@@ -56,7 +56,6 @@ pub struct Wash {
 impl Wash {
     pub fn new(gpu: &Gpu) -> Wash {
         let dev = &gpu.device;
-        let shader = gpu.shader("wash", WGSL);
         let uniform = dev.create_buffer(&wgpu::BufferDescriptor {
             label: Some("wash u"),
             size: 16,
@@ -89,43 +88,49 @@ impl Wash {
             bind_group_layouts: &[Some(&bgl)],
             immediate_size: 0,
         });
-        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4];
-        let most = wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Max,
-        };
-        let pipeline = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("wash"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Shape>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &attrs,
-                })],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: gpu.format,
-                    blend: Some(wgpu::BlendState {
-                        color: most,
-                        alpha: most,
+        // the pipeline is made on a thread of its own (toy_kit::later), as the kit's backdrops are
+        let g = gpu.clone();
+        let pipeline = toy_kit::later::Later::new(move || {
+            let shader = g.shader("wash", WGSL);
+            let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4];
+            let most = wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Max,
+            };
+            g.device
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("wash"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<Shape>() as u64,
+                            step_mode: wgpu::VertexStepMode::Instance,
+                            attributes: &attrs,
+                        })],
+                        compilation_options: Default::default(),
+                    },
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: g.format,
+                            blend: Some(wgpu::BlendState {
+                                color: most,
+                                alpha: most,
+                            }),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
                     }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
+                    multiview_mask: None,
+                    cache: None,
+                })
         });
         Wash {
             pipeline,
@@ -134,6 +139,11 @@ impl Wash {
             shapes: Vec::new(),
             buffer: None,
         }
+    }
+
+    /// Whether its pipeline is made (for the toy's `warm`).
+    pub fn ready(&mut self) -> bool {
+        self.pipeline.ready()
     }
 
     /// A stroke of pigment from `a` to `b` (px), half-width `r`, its edge `soft` px, of absorbance `ab`
@@ -209,7 +219,7 @@ impl Wash {
                 multiview_mask: None,
             });
             if let (Some((b, _)), true) = (&self.buffer, n > 0) {
-                pass.set_pipeline(&self.pipeline);
+                pass.set_pipeline(self.pipeline.wait());
                 pass.set_bind_group(0, &self.bind, &[]);
                 pass.set_vertex_buffer(0, b.slice(..));
                 pass.draw(0..6, 0..n as u32);

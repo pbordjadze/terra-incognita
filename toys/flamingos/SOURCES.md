@@ -20,7 +20,7 @@ said under each heading.
 
 Drawn: the view is from the sinter beside the Loburu springs, looking east across the lake to the
 escarpment. Two springs are on the beach; their pools, rust-stained rims, how often they spout (every
-25–40 s here, much more often than the real ones, so a visitor sees one) and how high (1.3 and 0.9 m) are
+25–40 s here, much more often than the real ones, so a visitor sees one) and how high (2.6 and 1.8 m) are
 invented within the measured range. The wind off the shore is invented.
 
 **A fact in the brief corrected:** the brief calls the lake "pink with algae". Its bloom is *Arthrospira*,

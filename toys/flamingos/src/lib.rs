@@ -237,10 +237,11 @@ impl Flamingos {
 }
 
 impl Toy for Flamingos {
-    // (the paper's and the camera's pipelines are made on threads of their own: toy_kit::backdrop; `&`, not
+    // (the paper's, the camera's and the wash's pipelines are made on threads of their own (toy_kit::backdrop,
+    // wash.rs); `&`, not
     // `&&`, so both are polled, which in a browser makes both)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.paper.ready() & self.camera.ready()
+        self.paper.ready() & self.camera.ready() & self.wash.ready()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
