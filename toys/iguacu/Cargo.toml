@@ -1,0 +1,23 @@
+[package]
+name = "iguacu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Iguaçu (a working title): great dusky swifts flying through the falling water at Iguaçu to roost on the wet rock behind it; a tap sends them through, a held finger pours more water. Drawn as Ypê Nakashima made Piconzé: painted cels over a collage of magazine and newspaper cuttings and gouache."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "iguacu-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
