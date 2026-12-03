@@ -1,0 +1,7 @@
+{ "_": "The rules as switches, on Mercator's stretched map: uncut, the sheet is one piece; with shapes not kept true, the rows stop stretching apart and Greenland squashes flat; the circles and the compass lines go; then all back on.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 20,
+  "events": [ { "t": 6.0, "drag": ["hand-ne", [380, 140]], "for": 1.4 },
+              { "t": 8.5, "tap": "rules" }, { "t": 8.8, "switch": [1, false] }, { "t": 9.0, "tap": [195, 253], "inert": true },
+              { "t": 11.5, "tap": "rules" }, { "t": 11.8, "switch": [2, false] }, { "t": 11.9, "switch": [3, false] }, { "t": 12.0, "tap": [195, 253], "inert": true },
+              { "t": 14.0, "tap": "rules" }, { "t": 14.2, "switch": [1, true] }, { "t": 14.3, "switch": [2, true] }, { "t": 14.4, "switch": [3, true] }, { "t": 14.5, "switch": [0, false] }, { "t": 14.6, "tap": [195, 253], "inert": true },
+              { "t": 16.0, "drag": ["hand-ne", [210, 330]], "for": 1.0 } ],
+  "shots": [ { "t": 8.4, "name": "mercator" }, { "t": 11.4, "name": "plate-carree" }, { "t": 13.8, "name": "bare" }, { "t": 15.8, "name": "back-on-uncut" }, { "t": 19.5, "name": "uncut-gores" } ] }
