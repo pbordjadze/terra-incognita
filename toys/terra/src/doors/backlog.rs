@@ -52,5 +52,15 @@ pub fn doors() -> Vec<Door> {
             degree: 4,
             open: rooms::open::<jindo::Jindo>,
         },
+        Door {
+            id: "tonlesap",
+            name: "Tonlé Sap",
+            place: "Phnom Penh, Cambodia",
+            line: "A river that runs backward. Which way now?",
+            at: [tonlesap::PLACE.0, tonlesap::PLACE.1],
+            tint: [0.62, 0.78, 0.55],
+            degree: 5,
+            open: rooms::open::<tonlesap::TonleSap>,
+        },
     ]
 }

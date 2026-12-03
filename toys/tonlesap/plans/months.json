@@ -1,0 +1,5 @@
+{"_": "A drag back through the months to the dry season (the water falls down the stilts to the mud of the bank, the river drains), then forward again to the monsoon (it climbs, and the rafts turn back toward the lake).", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 30,
+ "events": [{"t": 1.0, "down": [330, 560], "id": 1}, {"t": 1.4, "move": [280, 560], "id": 1}, {"t": 2.0, "move": [180, 560], "id": 1}, {"t": 2.6, "move": [80, 560], "id": 1}, {"t": 3.4, "move": [40, 560], "id": 1}, {"t": 4.2, "up": [40, 560], "id": 1},
+            {"t": 6.0, "down": [60, 560], "id": 2}, {"t": 6.6, "move": [150, 560], "id": 2}, {"t": 7.2, "move": [250, 560], "id": 2}, {"t": 7.8, "move": [350, 560], "id": 2}, {"t": 8.4, "up": [350, 560], "id": 2}],
+ "film": {"from": 0.0, "to": 12.0, "every": 0.0333, "fingers": true},
+ "shots": [0.9, 3.0, 4.4, 5.8, 8.5, 11.5], "audio": true}

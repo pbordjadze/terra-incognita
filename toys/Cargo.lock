@@ -1724,6 +1724,7 @@ dependencies = [
  "skyglow",
  "strokkur",
  "throats",
+ "tonlesap",
  "toy-kit",
  "uyuni",
  "victoria",
@@ -1845,6 +1846,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow",
+]
+
+[[package]]
+name = "tonlesap"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
