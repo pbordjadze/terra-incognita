@@ -46,7 +46,7 @@ pub const INFLOW: f64 = 2.15;
 const H: f64 = 1.0 / 240.0;
 
 /// Local sway (m) at which a walker stops to keep his balance, and at which he goes on.
-const STOP_AT: f64 = 0.085;
+const STOP_AT: f64 = 0.075;
 const GO_AT: f64 = 0.035;
 
 /// The rules a switch turns off (`Toy::switches`).
@@ -150,7 +150,7 @@ impl Crowd {
             rng: Rng::new(seed),
             acc: 0.0,
         };
-        c.populate(340, 0.042);
+        c.populate(380, 0.02);
         c
     }
 
@@ -165,7 +165,7 @@ impl Crowd {
             let dir = if self.rng.f() < 0.5 { 1.0 } else { -1.0 };
             let mut w = self.walker(s, dir);
             // the deck's phase is 0 now (X = 0, moving +): a walker pumping it has sin Θ ∝ φ·velocity
-            if phi(s).abs() > 0.4 && self.rng.f() < 0.75 {
+            if phi(s).abs() > 0.3 && self.rng.f() < 0.85 {
                 let base = if phi(s) > 0.0 { FRAC_PI_2 } else { -FRAC_PI_2 };
                 w.theta = base + self.rng.normal() * 0.6;
             }
@@ -295,7 +295,7 @@ impl Crowd {
                 if local < GO_AT && rng.f() < 0.5 * h {
                     w.held = false;
                 }
-            } else if local > STOP_AT && rng.f() < 1.5 * h {
+            } else if local > STOP_AT && rng.f() < 3.0 * h {
                 w.held = true;
             }
             let pull = couple * p * (v / OMEGA0 * w.theta.cos() + x * w.theta.sin());

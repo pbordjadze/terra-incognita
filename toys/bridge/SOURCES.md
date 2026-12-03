@@ -62,7 +62,8 @@ centre span's second lateral mode (each walker feels and drives the deck by its 
 keeps the paper's Nc); walkers who stop and hold the rail when the deck under them sways past 85 mm and walk on
 when it is under 35 mm or after a while (Newland's "stop walking ... hold onto the handrails"; the thresholds
 are invented); the dampers as 27 times the bare deck's damping, enough to put Nc out of reach (invented: the
-sources give the dampers' number and kinds, not their damping). `examples/measure.rs` prints the crowd and the
+sources give the dampers' number and kinds, not their damping). It opens nine seconds into a crowd of about 220 on the span, most of them already near the pumping phase,
+the sway at about 25 mm and growing (invented, so the first seconds show the build). `examples/measure.rs` prints the crowd and the
 sway over minutes for tuning. Not modelled: the south span's 0.8 Hz mode, the walkers' vertical footfalls, the
 band and the wind.
 

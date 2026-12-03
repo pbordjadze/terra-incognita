@@ -18,3 +18,13 @@ fresh critics (`/home/user/painting-company/process/critic.md`) and logs them he
   band rather than the open spiral a harmonograph is loved for (it spirals in only when the dampers are fitted
   or the crowd falls out of step); the sound judged only from its loudness and spectrum (the footfalls pulse
   7 dB twice a second in step and are flat out of step), never by ear.
+
+## Builder's round 2 (Dec 3)
+
+- **Weakest:** left alone, the card held one steady ring retraced into a solid band, nothing like a
+  harmonograph's open lines; the opening sway was already at its plateau, so the first 24 seconds didn't change.
+- **Change:** the pen's line made finer (a glass pen's), so each turn shows; the crowd opens partly in step at
+  a smaller sway, so the first half minute draws the unison figure as an outward spiral of fine turns while the
+  deck's S grows; the mix rebalanced (the bridge's fork lower, the footfalls stronger), near -15 LUFS.
+- **Open:** a fresh critic's verdict and a no-context reader of the shots and text (the thread's to run); the
+  far crowd still dark at the deck's end; the sound unheard by ear.

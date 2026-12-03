@@ -200,13 +200,13 @@ impl Table {
                 // a glass pen lays more ink where it goes slowly
                 let v = d / (dt / n as f64).max(1e-4) / (self.lay.r * 6.0);
                 let wide = 1.0 - v.clamp(0.0, 1.0);
-                let r = (self.ppp * (0.5 + 0.45 * wide)) as f32;
+                let r = (self.ppp * (0.28 + 0.3 * wide)) as f32;
                 let a = (0.82 + 0.18 * wide) as f32;
                 p.line(
                     [l[0] as f32, l[1] as f32],
                     [q[0] as f32, q[1] as f32],
                     r,
-                    (0.55 * self.ppp) as f32,
+                    (0.4 * self.ppp) as f32,
                     [c[0], c[1], c[2], a],
                 );
             }
