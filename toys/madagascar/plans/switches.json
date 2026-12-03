@@ -1,0 +1,7 @@
+{ "_": "The rules switched off one at a time and back, a crossing under way: with legs no longer than arms they shuffle across on all fours, slow and low; without their arms up they sway off true at every landing; without climbing from danger a finger held on the sand changes nothing and the crossing goes on.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 20,
+  "restore": "0",
+  "events": [ {"t": 0.5, "tap": "rules"}, {"t": 0.8, "switch": [0, false]}, {"t": 1.2, "tap": [195, 120], "inert": true}, {"t": 1.6, "tap": "sand"},
+              {"t": 7.5, "tap": "rules"}, {"t": 7.8, "switch": [0, true]}, {"t": 8.0, "switch": [1, false]}, {"t": 8.4, "tap": [195, 120], "inert": true}, {"t": 8.8, "tap": "sand"},
+              {"t": 12.5, "tap": "rules"}, {"t": 12.8, "switch": [1, true]}, {"t": 13.0, "switch": [2, false]}, {"t": 13.4, "tap": [195, 120], "inert": true}, {"t": 13.8, "tap": "sand"}, {"t": 15.0, "hold": "sand", "for": 3.0},
+              {"t": 19.0, "tap": "rules"}, {"t": 19.3, "switch": [2, true]}, {"t": 19.6, "tap": [195, 120], "inert": true} ],
+  "shots": [ {"t": 0.4, "name": "all-on"}, {"t": 4.5, "name": "on-all-fours"}, {"t": 10.5, "name": "arms-down"}, {"t": 16.5, "name": "no-climbing"}, {"t": 19.9, "name": "back"} ], "audio": true }
