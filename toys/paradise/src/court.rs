@@ -185,7 +185,7 @@ const MOST_FEMALES: usize = 4;
 const MOST_LEAVES: usize = 36;
 
 pub fn perch_y(x: f32) -> f32 {
-    PERCH_Y - 0.03 * (1.0 - (x / PERCH_X[1]).powi(2)) + 0.013
+    crate::stage::branch_y(x) + 0.013
 }
 
 fn ease(t: f32) -> f32 {
@@ -245,7 +245,7 @@ impl Court {
             t: 0.0,
         };
         // it opens on a dance already going: two females on the sapling
-        for (x, look) in [(-0.16, -0.4), (0.24, -0.8)] {
+        for (x, look) in [(-0.14, -0.4), (0.2, -0.8)] {
             let s = c.seed();
             c.females.push(Female {
                 x,
@@ -286,7 +286,8 @@ impl Court {
             }
         }
         let s = self.seed();
-        let mat = 20.0 + (self.rng.f() * 4.0).floor();
+        // fresh from the canopy: greener and brighter than the litter it lands on
+        let mat = 24.0 + (self.rng.f() * 2.0).floor();
         let turn = self.rng.range(0.0, 3.1);
         self.leaves.push(Leaf {
             p: [x.clamp(-1.2, 1.2), from, z.clamp(-0.8, 0.8)],
@@ -340,8 +341,8 @@ impl Court {
                 x = if x > f.x { f.x + 0.12 } else { f.x - 0.12 };
             }
         }
-        // (on a phone the branch shows about 0.35 m either side of the court's middle)
-        let x = x.clamp(-0.34, 0.34);
+        // (on a phone the branch shows about 0.3 m either side of the court's middle)
+        let x = x.clamp(-0.27, 0.27);
         let side = if x < 0.0 { -1.0 } else { 1.0 };
         let s = self.seed();
         let patience = self.rng.range(22.0, 40.0);
@@ -610,7 +611,7 @@ impl Court {
         let pan = pan_of(self.male.x);
         // where she is decides where he dances and which way he faces
         if let Some(fx) = watcher {
-            self.male.goal = [(fx * 0.6).clamp(-0.16, 0.16), 0.04];
+            self.male.goal = [(fx * 0.6).clamp(-0.14, 0.14), 0.04];
         }
         let face_her = watcher
             .map(|fx| ((fx - self.male.x) / 0.5).atan().clamp(-0.7, 0.7))
@@ -649,7 +650,7 @@ impl Court {
         }
         let m = &mut self.male;
         // he dances where a phone's narrow frame still holds his skirt
-        m.x += (m.x.clamp(-0.2, 0.2) - m.x) * (dt * 2.0).min(1.0);
+        m.x += (m.x.clamp(-0.17, 0.17) - m.x) * (dt * 2.0).min(1.0);
         let target = m.face;
         m.yaw += wrap(target - m.yaw) * (dt * 5.0).min(1.0);
         if m.t >= p.len() {

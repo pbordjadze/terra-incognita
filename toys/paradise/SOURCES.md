@@ -77,8 +77,10 @@ and that she tires of him three times as fast when he dances turned away from he
 often the forest drops a leaf (every 5–10 s; a tap shakes three loose at once) and how he clears one (he
 breaks off any figure but the lunge, walks to it, picks it up and throws it off the court with a flick of the
 head); the other males of the lek heard calling from out of sight; his call's
-timbre; that he faces partly toward the lens as well as toward her, so the camera sees what she sees. No
-mating is shown.
+timbre; that he faces partly toward the lens as well as toward her, so the camera sees what she sees, and
+stands side on between figures; the females' small moves on the branch (a cock of the head, a peer down, a
+hop) and their eye colour, which no source we read gives; leaves fresh from the canopy greener than the
+litter. No mating is shown.
 
 ## The place
 
@@ -113,7 +115,7 @@ filmed there from 1954. What his New Guinea films were is not known to us.
 How it is made here, the long way: every figure and the set are pieces of plasticine (`clay.rs`), each a rolled
 sausage or a pressed ball, modelled anew from the puppets' poses for every exposure (`rig.rs`, `stage.rs`):
 the male's skirt is 22 flattened rolls with feather lines scored in them, his wires are wire (thin rolls of
-horn-coloured clay) with clay spatules on their ends, the females' bars are pressed into the buff clay. Clay
+horn-coloured clay) with clay spatules on their ends, the females' fine bars are pressed into the buff clay. Clay
 meets clay point by point (a dome's depth against another's), so pressed-together pieces crease. The
 animator's hand is in the marks: every piece carries thumb dents and whorled fingerprints, and a piece the hand
 moved for this exposure was touched, so its marks are new, while the set and a still bird keep theirs (the
@@ -121,7 +123,7 @@ moved for this exposure was touched, so its marks are new, while the set and a s
 is not known to us). A lamp from high on the left pools light on the court and the perch, the puppets throw
 shadows on the floor behind them, and the far forest fades into a backdrop of sponged paint (`light.wgsl`).
 The camera is low in front, as on a tabletop. The film (`camera.wgsl`) is 16 mm colour reversal: saturated
-dyes, deep blacks, its grain as dye clouds new each frame, the weave of a film in the gate, a lamp's flicker
+dyes, deep blacks, its grain as dye clouds new each frame, coarse enough to see, the weave of a film in the gate, a lamp's flicker
 from exposure to exposure, now and then a speck of dust.
 
 Invented: colour (we have no source saying whether Marek's films were colour or black and white); the shield

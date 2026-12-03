@@ -138,7 +138,7 @@ impl Paradise {
         let flicker = if self.still {
             1.0
         } else {
-            1.0 + 0.04 * (r.f() - 0.5)
+            1.0 + 0.1 * (r.f() - 0.5)
         };
         let params = BackdropParams {
             time: self.t as f32,
@@ -301,8 +301,8 @@ impl Toy for Paradise {
         let mut r = Rng::new(e as u64 ^ 0xF11C);
         let k = if self.still { 0.0 } else { 1.0 };
         let weave = [
-            (r.f() - 0.5) * 1.6 * self.ppp as f32 * k,
-            (r.f() - 0.5) * 1.2 * self.ppp as f32 * k,
+            (r.f() - 0.5) * 3.2 * self.ppp as f32 * k,
+            (r.f() - 0.5) * 2.6 * self.ppp as f32 * k,
         ];
         let params = BackdropParams {
             time: self.t as f32,
@@ -355,14 +355,17 @@ impl Toy for Paradise {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let m = &self.court.male;
         vec![
-            ("perch".into(), self.pt_of([0.0, PERCH_Y + 0.05, PERCH_Z])),
+            (
+                "perch".into(),
+                self.pt_of([0.0, stage::branch_y(0.0) + 0.05, PERCH_Z]),
+            ),
             (
                 "perch-left".into(),
-                self.pt_of([-0.24, PERCH_Y + 0.05, PERCH_Z]),
+                self.pt_of([-0.2, stage::branch_y(-0.2) + 0.05, PERCH_Z]),
             ),
             (
                 "perch-right".into(),
-                self.pt_of([0.3, PERCH_Y + 0.05, PERCH_Z]),
+                self.pt_of([0.24, stage::branch_y(0.24) + 0.05, PERCH_Z]),
             ),
             ("court".into(), self.pt_of([0.15, 0.0, 0.08])),
             ("court-left".into(), self.pt_of([-0.25, 0.0, 0.05])),
@@ -371,7 +374,7 @@ impl Toy for Paradise {
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let at = self.pt_of([0.3, PERCH_Y + 0.05, PERCH_Z]);
+        let at = self.pt_of([0.24, stage::branch_y(0.24) + 0.05, PERCH_Z]);
         let leaf = self.pt_of([-0.22, 0.0, 0.06]);
         Some(info::Demo::new(
             "A parotia dancing. Tap the branch to call a watcher.",

@@ -118,7 +118,7 @@ struct F { @location(0) g: vec4<f32>, @builtin(frag_depth) z: f32 };
   let ridge = sin(wr * 2.1 + n1(lp * 0.15 + sd) * 3.0) * print_on;
   var wd = vec2<f32>(0.0, 0.0);
   if (wr > 1e-3) { wd = (lp - wc) / wr; }
-  var bump = dent * 0.55 + wd * ridge * 0.16;
+  var bump = dent * 0.9 + wd * ridge * 0.45;
   // feathers scored along the piece with a modelling tool
   if (i.m.w > 0.5) {
     let sx = lp.y / max(rad, 1.0);
@@ -126,7 +126,7 @@ struct F { @location(0) g: vec4<f32>, @builtin(frag_depth) z: f32 };
     bump = bump + vec2<f32>(0.0, score * 0.35);
   }
   let bw = bump.x * along + bump.y * across;
-  var n = normalize(vec3<f32>(out * slope + bw * 0.6, 1.0));
+  var n = normalize(vec3<f32>(out * slope + bw * 0.85, 1.0));
   n = normalize(n + vec3<f32>(i.bias, 0.0));
   // the crown's height in depth, its fingerprints a hair proud of it
   let crown = dome * rad * i.r.w + (dent.x + dent.y) * 0.4;
@@ -134,7 +134,7 @@ struct F { @location(0) g: vec4<f32>, @builtin(frag_depth) z: f32 };
   var mat = i.m.x;
   // a female's barred underparts: dark bars pressed across the buff
   if (abs(mat - 4.0) < 0.5) {
-    if (fract(lp.x / max(rad * 0.42, 2.0) + n1(lp * 0.2) * 0.3) < 0.38) { mat = 3.0; }
+    if (fract(lp.x / max(rad * 0.2, 1.5) + n1(lp * 0.2) * 0.3) < 0.42) { mat = 3.0; }
   }
   var f: F;
   f.g = vec4<f32>(1.0 - z, n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, (mat + 0.25) / 255.0);

@@ -21,13 +21,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   c = c / (c + vec3<f32>(0.62)) * 1.55;
   c = c * c * (3.0 - 2.0 * c) * 0.45 + c * 0.55;
   // dye clouds: each layer's grain on its own, new each frame
-  let cell = floor(px / (1.25 * ppp));
+  let cell = floor(px / (1.6 * ppp));
   let gr = vec3<f32>(
     hash2(cell + vec2<f32>(e * 7.13, e * 3.31)),
     hash2(cell * 1.31 + vec2<f32>(e * 1.9, 5.0)),
     hash2(cell * 0.77 + vec2<f32>(3.0, e * 2.7))) - 0.5;
   let mid = clamp(4.0 * l * (1.0 - l), 0.0, 1.0);
-  c = c + gr * 0.06 * (0.4 + mid) * (1.0 - 0.6 * still);
+  c = c + gr * 0.12 * (0.4 + mid) * (1.0 - 0.6 * still);
   // a speck of dust on the film now and then
   let uv = px / size;
   for (var i = 0; i < 2; i = i + 1) {

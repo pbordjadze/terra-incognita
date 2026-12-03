@@ -10,6 +10,15 @@ fn ease(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Off display he stands side on, a crow-sized black bird in profile, his bill toward the court's middle.
+fn profile(m: &Male) -> f32 {
+    if m.x > 0.0 {
+        -1.15
+    } else {
+        1.15
+    }
+}
+
 pub fn pose(m: &Male, now: f32, _leaves: &[Leaf]) -> MalePose {
     let mut p = MalePose {
         pos: [m.x, 0.0, m.z],
@@ -36,6 +45,7 @@ pub fn pose(m: &Male, now: f32, _leaves: &[Leaf]) -> MalePose {
             };
             p.lean = 0.35;
             p.waggle = (now * 0.9).sin() * 0.15;
+            p.yaw = m.yaw + profile(m);
         }
         Act::Clear { step, .. } => {
             p.lean = 0.5;
@@ -63,6 +73,7 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             p.crouch = -0.25;
             p.lean = -0.25;
             p.wires = 0.3;
+            p.yaw = m.yaw + profile(m);
         }
         Phase::Bow => {
             let k = ease(t / 0.5);
@@ -70,6 +81,7 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             p.crest = k;
             p.wires = 0.3 + 0.7 * k;
             p.peck = 0.35 * k;
+            p.yaw = m.yaw + profile(m);
         }
         Phase::Raise => {
             let k = ease(t / 0.6);
@@ -79,6 +91,8 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             p.lean = 0.7 - 0.6 * k;
             p.wires = 1.0;
             p.crest = 1.0 - k;
+            // and he swings round from the side to face the branch
+            p.yaw = m.yaw + profile(m) * (1.0 - k);
         }
         Phase::Ballet => {
             p.skirt = 1.0;
@@ -102,8 +116,8 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             // sleeked again, head forward and level, across the court
             let k = ease(t / 0.25);
             p.skirt = 1.0 - k;
-            p.lean = 1.2 * k;
-            p.crouch = 0.3;
+            p.lean = 0.8 * k;
+            p.crouch = 0.15;
             p.wires = 0.5;
             p.peck = 0.0;
             let dir = if m.x > 0.0 { -1.0 } else { 1.0 };
@@ -114,6 +128,7 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             p.skirt = (1.0 - k) * 0.2;
             p.lean = 0.3;
             p.wires = 0.4;
+            p.yaw = m.yaw + profile(m) * k;
         }
     }
 }

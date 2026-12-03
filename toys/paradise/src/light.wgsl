@@ -1,7 +1,7 @@
 // The lamps on the set: the clay as the lens saw it (`tex`: r its nearness, gb which way it faces, a which
 // clay) lit as an animator lights a tabletop, and exposed on colour reversal film. What comes from the
 // process, not a filter:
-//   the clay: each colour a plasticine of its own, matte and a little waxy where the lamp glances off it;
+//   the clay: each colour a plasticine of its own, matte, a little waxy only where the lamp glances off it;
 //     the black male a black clay with a sheen at its edges; his breast shield a pressed piece of foil
 //     whose three mirrors are the barbules' (Stavenga et al. 2011: yellow-orange square on, bluish at
 //     about 30 degrees either side), so it flashes as he turns
@@ -59,7 +59,7 @@ fn floor_n(p: vec2<f32>) -> vec3<f32> {
 
 fn clay(m: i32, n: vec3<f32>) -> vec3<f32> {
   switch m {
-    case 1: { return vec3<f32>(0.026, 0.024, 0.03); }
+    case 1: { return vec3<f32>(0.055, 0.05, 0.058); }
     case 3: { return vec3<f32>(0.36, 0.2, 0.09); }
     case 4: { return vec3<f32>(0.58, 0.5, 0.34); }
     case 5: { return vec3<f32>(0.92, 0.9, 0.84); }
@@ -77,6 +77,8 @@ fn clay(m: i32, n: vec3<f32>) -> vec3<f32> {
     case 21: { return vec3<f32>(0.31, 0.21, 0.11); }
     case 22: { return vec3<f32>(0.19, 0.11, 0.06); }
     case 23: { return vec3<f32>(0.27, 0.23, 0.13); }
+    case 24: { return vec3<f32>(0.4, 0.5, 0.13); }
+    case 25: { return vec3<f32>(0.62, 0.52, 0.12); }
     default: { return vec3<f32>(0.3, 0.3, 0.3); }
   }
 }
@@ -103,7 +105,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let sc = u.p1.x;
   // the spot's pool: brightest on the court and the perch
   let uv = px / u.size;
-  let pool = exp(-pow(length((uv - vec2<f32>(0.47, 0.52)) * vec2<f32>(1.0, 1.45)), 2.0) * 3.2);
+  let pool = exp(-pow(length((uv - vec2<f32>(0.47, 0.62)) * vec2<f32>(1.0, 1.3)), 2.0) * 2.4);
   let flick = u.p1.y;
   var gw = vec3<f32>(0.0, -99.0, 0.0);
   var h0 = g.r;
@@ -193,10 +195,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     if (m == 0) { base = floor_col(gw); }
     col = base * (lamp * diff * shadow + sky * fill) * crease;
     // the clay's wax catching the lamp
-    col = col + vec3<f32>(1.0, 0.93, 0.82) * pow(nh, 22.0) * 0.13 * shadow * (0.4 + pool);
+    col = col + vec3<f32>(1.0, 0.93, 0.82) * pow(nh, 6.0) * 0.03 * shadow * (0.4 + pool);
     if (m == 1) {
       // black clay's sheen at its rim
-      col = col + vec3<f32>(0.1, 0.1, 0.16) * pow(1.0 - n.z, 2.5) * (0.4 + 0.6 * pool);
+      col = col + vec3<f32>(0.05, 0.05, 0.07) * pow(1.0 - n.z, 2.5) * (0.4 + 0.6 * pool);
     }
   }
   // the set's depth: far things fade toward the backdrop's mist

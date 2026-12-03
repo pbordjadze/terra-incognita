@@ -16,6 +16,12 @@ pub const PERCH_Y: f32 = 0.5;
 pub const PERCH_Z: f32 = -0.12;
 pub const PERCH_X: [f32; 2] = [-0.62, 0.62];
 
+/// The sapling's top at x: a stem leaning up from the left, bowed a little under its own weight.
+pub fn branch_y(x: f32) -> f32 {
+    let u = (x - PERCH_X[0]) / (PERCH_X[1] - PERCH_X[0]);
+    PERCH_Y - 0.045 + 0.09 * u - 0.035 * (u * std::f32::consts::PI).sin() + 0.006 * (x * 23.0).sin()
+}
+
 /// A small, steady random stream (for the set and the birds' marks).
 #[derive(Clone)]
 pub struct Rng(u64);
@@ -61,10 +67,10 @@ impl Stage {
     pub fn new(size: [f32; 2]) -> Stage {
         let (w, h) = (size[0].max(1.0), size[1].max(1.0));
         // the court and its perch fill a phone's width; on a wide screen the height decides
-        let f = (w * 1.5).min(h * 0.7);
+        let f = (w * 1.65).min(h * 0.76);
         Stage {
             f,
-            c: [w * 0.5, h * 0.56],
+            c: [w * 0.5, h * 0.66],
             size: [w, h],
         }
     }
@@ -222,7 +228,7 @@ fn floor(h: &mut Hands) {
             rng.range(-2.6, -0.9)
         };
         let e = (x / (COURT[0] + 0.06)).powi(2) + (z / (COURT[1] + 0.05)).powi(2);
-        if e < 1.0 || z > 0.28 {
+        if e < 1.0 || z > 0.8 {
             continue;
         }
         let mat = 20.0 + (rng.f() * 4.0).floor();
@@ -346,38 +352,57 @@ fn tree_fern(h: &mut Hands, foot: [f32; 3], tall: f32, seed: f32) {
 /// The display perch: a sapling across the court, held by two upright stems, moss on it.
 fn perch(h: &mut Hands) {
     let m = Make::clay(11.0, 1200.0).scored();
-    let sag = |x: f32| PERCH_Y - 0.03 * (1.0 - (x / PERCH_X[1]).powi(2));
-    let n = 6;
+    // the sapling: one stem rising from the litter on the left, leaning across, thinning as it goes
+    let n = 9;
+    let x_at =
+        |i: usize| PERCH_X[0] - 0.14 + (PERCH_X[1] - PERCH_X[0] + 0.28) * i as f32 / n as f32;
     for i in 0..n {
-        let x0 = PERCH_X[0] - 0.12 + (PERCH_X[1] - PERCH_X[0] + 0.24) * i as f32 / n as f32;
-        let x1 = PERCH_X[0] - 0.12 + (PERCH_X[1] - PERCH_X[0] + 0.24) * (i + 1) as f32 / n as f32;
+        let (x0, x1) = (x_at(i), x_at(i + 1));
+        let k = i as f32 / n as f32;
         h.roll(
-            [x0, sag(x0), PERCH_Z],
-            [x1, sag(x1), PERCH_Z],
-            0.013,
-            0.012,
+            [x0, branch_y(x0), PERCH_Z],
+            [x1, branch_y(x1), PERCH_Z],
+            0.016 - 0.007 * k,
+            0.016 - 0.007 * (k + 1.0 / n as f32),
             m.seed(1200.0 + i as f32),
         );
     }
-    for (x, top) in [(-0.68, 1.9), (0.7, 2.3)] {
-        h.roll(
-            [x, -0.3, PERCH_Z - 0.03],
-            [x + 0.03, top, PERCH_Z - 0.05],
-            0.022,
-            0.014,
-            m.seed(1300.0 + x),
-        );
-        h.ball(
-            [x + 0.005, PERCH_Y, PERCH_Z],
-            0.03,
-            Make::clay(10.0, 1310.0 + x).flat(0.35, 0.6),
-        );
+    // its foot, bending up out of the ground behind the court
+    let x0 = x_at(0);
+    h.roll(
+        [x0 - 0.16, -0.2, PERCH_Z - 0.06],
+        [x0, branch_y(x0), PERCH_Z],
+        0.02,
+        0.016,
+        m.seed(1290.0),
+    );
+    // a fork: a thinner stem parting upward from the middle, and a twig off the right
+    for (x, dx, dy, r, s) in [
+        (-0.12f32, 0.1f32, 0.16f32, 0.008f32, 1291.0f32),
+        (0.34, 0.12, 0.1, 0.006, 1292.0),
+    ] {
+        let a = [x, branch_y(x), PERCH_Z];
+        let mid = [x + dx * 0.5, a[1] + dy * 0.55, PERCH_Z - 0.02];
+        let tip = [x + dx, a[1] + dy, PERCH_Z - 0.05];
+        h.roll(a, mid, r, r * 0.8, m.seed(s));
+        h.roll(mid, tip, r * 0.8, r * 0.45, m.seed(s + 0.5));
+        for (k, dz) in [(0.0f32, 0.03f32), (1.0, -0.025)] {
+            let leaf = [tip[0] + 0.035 * (k - 0.3), tip[1] + 0.012, tip[2] + dz];
+            h.roll(
+                tip,
+                leaf,
+                0.012,
+                0.004,
+                Make::clay(14.0, s + 0.7 + k).flat(0.25, 0.4),
+            );
+        }
     }
+    // moss in cushions along it
     let mut rng = Rng::new(5);
     for k in 0..5 {
         let x = rng.range(-0.55, 0.55);
         h.ball(
-            [x, sag(x) + 0.008, PERCH_Z + 0.005],
+            [x, branch_y(x) + 0.01, PERCH_Z + 0.005],
             rng.range(0.01, 0.016),
             Make::clay(13.0, 1400.0 + k as f32).flat(0.2, 0.3),
         );

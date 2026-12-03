@@ -15,7 +15,6 @@ pub const BARRED: f32 = 4.0;
 pub const WHITE: f32 = 5.0;
 pub const BLUE_EYE: f32 = 6.0;
 pub const HORN: f32 = 7.0;
-pub const YELLOW_EYE: f32 = 9.0;
 
 /// A bird's frame in the world.
 #[derive(Clone, Copy)]
@@ -210,65 +209,85 @@ fn wires(h: &mut Hands, hf: &Frame, p: &MalePose, seed: f32) {
 /// The breast shield: a pressed piece of foil on the clay, facing where he faces (`light.wgsl` gives it
 /// the three mirrors of its barbules).
 fn shield(h: &mut Hands, fr: &Frame, p: &MalePose, chest: [f32; 3], seed: f32) {
-    let c = fr.p([chest[0] + 0.032, chest[1] - 0.004 - 0.01 * p.lean, 0.0]);
+    let c = fr.p([chest[0] + 0.032, chest[1] + 0.006 - 0.01 * p.lean, 0.0]);
     // which way it faces, off the lens: turned with him, tipped with his lean
     let toward = fr.fwd[2].max(0.2);
     let bias = [fr.fwd[0] / toward * 0.7, 0.35 * p.lean];
-    // a broad band across the breast, under the throat
+    // one bib under the bill, from the throat down the breast
     h.roll(
-        add(c, fr.side, -0.022),
-        add(c, fr.side, 0.022),
+        add(c, [0.0, 1.0, 0.0], 0.014),
+        add(add(c, [0.0, 1.0, 0.0], -0.014), fr.fwd, 0.004),
         0.024,
-        0.024,
+        0.019,
         Make::clay(SHIELD, seed + 60.0).flat(0.22, 0.35).bias(bias),
     );
 }
 
-/// A female: brown above, barred below, a dark head, perched or flying.
+/// A female: brown above, finely barred below, a dark head, perched side on or flying.
 pub fn female(h: &mut Hands, f: &Female, now: f32) {
-    let at = f.at();
     let flying = f.fly != Fly::Sit;
+    // the animator's moves for her, held a beat each: a cock of the head, a peer down, now and then a hop
+    let s = f.seed as f32 * 1.7;
+    let beat = (now / 0.9 + s).floor();
+    let pick = |k: f32| {
+        ((beat * 12.9898 + k * 78.233 + s).sin() * 43_758.547)
+            .fract()
+            .abs()
+    };
+    let cock = if flying { 0.0 } else { (pick(1.0) - 0.5) * 1.1 };
+    let peer = if flying { 0.1 } else { 0.3 + 0.6 * pick(2.0) };
+    let hop = if !flying && pick(3.0) > 0.82 {
+        let k = (now / 0.9 + s).fract();
+        (k * std::f32::consts::PI).sin().max(0.0) * 0.025 * f32::from(k < 0.5)
+    } else {
+        0.0
+    };
+    let mut at = f.at();
+    at[1] += hop;
+    // side on along the branch, turned a little toward the court below
+    let side = if f.look >= 0.0 { 1.0 } else { -1.0 };
     let yaw = if flying {
         let dir = f.far[0] - at[0];
-        dir.signum() * 1.2 * if f.fly == Fly::In { -1.0 } else { 1.0 }
+        dir.signum() * 1.3 * if f.fly == Fly::In { -1.0 } else { 1.0 }
     } else {
-        0.35 * f.look
+        side * (1.05 - 0.25 * f.look.abs().min(1.0))
     };
     let fr = Frame::new(at, yaw);
     let seed = 3000.0 + (f.seed % 97) as f32 * 31.0 + (f.touch % 997) as f32;
     let brown = Make::clay(BROWN, seed);
     let hip = [0.0, 0.028, 0.0];
-    let a: f32 = if flying { 0.3 } else { 1.2 };
+    let a: f32 = if flying { 0.25 } else { 0.85 };
     let (ca, sa) = (a.cos(), a.sin());
     let chest = [hip[0] + 0.045 * ca, hip[1] + 0.045 * sa, 0.0];
-    let tail = [hip[0] - 0.035 * ca, hip[1] - 0.035 * sa, 0.0];
+    let tail = [hip[0] - 0.03 * ca, hip[1] - 0.03 * sa, 0.0];
     if !flying {
         for s in [-1.0f32, 1.0] {
             h.roll(
-                fr.at(0.0, hip[1], s * 0.01),
-                fr.at(0.008, 0.0, s * 0.012),
-                0.005,
+                fr.at(0.0, hip[1], s * 0.008),
+                fr.at(0.006, 0.0, s * 0.01),
                 0.004,
+                0.003,
                 Make::clay(HORN, seed + 1.0),
             );
         }
     }
-    // the long brown tail hanging below the perch
+    // the long brown tail, hanging below the branch
+    let ta: f32 = if flying { 0.15 } else { 1.25 };
     h.roll(
         fr.p(tail),
-        fr.p([tail[0] - 0.08 * ca, tail[1] - 0.08 * sa, 0.0]),
-        0.014,
-        0.01,
-        brown.scored().seed(seed + 2.0),
+        fr.p([tail[0] - 0.11 * ta.cos(), tail[1] - 0.11 * ta.sin(), 0.0]),
+        0.012,
+        0.008,
+        brown.scored().flat(0.5, 0.8).seed(seed + 2.0),
     );
-    h.roll(fr.p(tail), fr.p(chest), 0.03, 0.033, brown.scored());
-    // the barred breast and belly, toward us
+    h.roll(fr.p(tail), fr.p(chest), 0.026, 0.028, brown.scored());
+    // the barred breast and belly, on the side toward the court
     h.roll(
-        fr.p([tail[0] + 0.022, tail[1] + 0.012, 0.0]),
-        fr.p([chest[0] + 0.02, chest[1] - 0.006, 0.0]),
-        0.024,
-        0.026,
-        Make::clay(BARRED, seed + 3.0).flat(0.45, 0.9),
+        fr.p([tail[0] + 0.02, tail[1] + 0.004, 0.0]),
+        fr.p([chest[0] + 0.012, chest[1] - 0.012, 0.0]),
+        0.02,
+        0.023,
+        Make::clay(BARRED, seed + 3.0).flat(0.5, 0.9),
     );
     // wings: folded on her back, beating in flight
     for s in [-1.0f32, 1.0] {
@@ -278,39 +297,47 @@ pub fn female(h: &mut Hands, f: &Female, now: f32) {
             -1.0
         };
         let spread = f.wings.max(0.0) * (0.5 + 0.5 * beat);
-        let sh = [chest[0] - 0.012, chest[1] + 0.004, s * 0.022];
+        let sh = [chest[0] - 0.01, chest[1] + 0.006, s * 0.018];
         let tip = [
-            sh[0] - 0.07 * (1.0 - spread) - 0.01,
-            sh[1] + 0.05 * spread - 0.02 * (1.0 - spread),
-            s * (0.018 + 0.11 * spread),
+            sh[0] - 0.075 * (1.0 - spread) - 0.01,
+            sh[1] + 0.06 * spread - 0.022 * (1.0 - spread),
+            s * (0.016 + 0.12 * spread),
         ];
         h.roll(
             fr.p(sh),
             fr.p(tip),
-            0.02,
-            0.011,
+            0.018,
+            0.009,
             brown.scored().flat(0.3, 0.45).seed(seed + 4.0 + s),
         );
     }
-    let look = if flying { 0.0 } else { f.look * 0.9 };
-    let head = [chest[0] + 0.012, chest[1] + 0.03, 0.0];
-    let hf = Frame::new(fr.p(head), yaw + look);
-    h.ball(hf.at(0.0, 0.0, 0.0), 0.025, Make::clay(VELVET, seed + 5.0));
-    // she looks down at the court
-    let down: f32 = if flying { 0.1 } else { 0.55 };
-    let (cd, sd) = (down.cos(), down.sin());
+    female_head(
+        h,
+        fr.p([chest[0] + 0.014, chest[1] + 0.026, 0.0]),
+        yaw + cock,
+        peer,
+        seed,
+    );
+}
+
+/// Her dark head at `at`, turned to `yaw`, the bill tipped down by `peer`, and her eyes.
+fn female_head(h: &mut Hands, at: [f32; 3], yaw: f32, peer: f32, seed: f32) {
+    let hf = Frame::new(at, yaw);
+    h.ball(hf.at(0.0, 0.0, 0.0), 0.021, Make::clay(VELVET, seed + 5.0));
+    // her bill, down toward the court as she peers
+    let (cd, sd) = (peer.cos(), peer.sin());
     h.roll(
-        hf.at(0.016 * cd, -0.016 * sd, 0.0),
-        hf.at(0.045 * cd, -0.045 * sd, 0.0),
-        0.0065,
-        0.002,
+        hf.at(0.015 * cd, -0.015 * sd, 0.0),
+        hf.at(0.05 * cd, -0.05 * sd, 0.0),
+        0.0075,
+        0.0018,
         Make::clay(HORN, seed + 6.0),
     );
     for s in [-1.0f32, 1.0] {
         h.ball(
-            hf.at(0.009, 0.004, s * 0.016),
-            0.005,
-            Make::clay(YELLOW_EYE, seed + 7.0),
+            hf.at(0.008, 0.006, s * 0.015),
+            0.0055,
+            Make::clay(BLUE_EYE, seed + 7.0),
         );
     }
 }

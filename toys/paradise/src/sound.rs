@@ -359,8 +359,8 @@ impl Synth for Tape {
             s += self.hiss.tick(self.noise.white(), 6000.0, 1.2, sr).band * 0.006;
             let s = toy_kit::voice::settled(s) * 1.3;
             // the record level's knee: a pile of sounds at once never reaches full scale
-            let s = if s.abs() > 0.8 {
-                s.signum() * (0.8 + 0.18 * ((s.abs() - 0.8) / 0.18).tanh())
+            let s = if s.abs() > 0.5 {
+                s.signum() * (0.5 + 0.2 * ((s.abs() - 0.5) / 0.2).tanh())
             } else {
                 s
             };
