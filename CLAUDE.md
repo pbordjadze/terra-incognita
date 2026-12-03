@@ -64,7 +64,8 @@ in `ci/xcode.sh`, crates in each workspace's `Cargo.toml` with `Cargo.lock`, act
 in the workflows, Python's in `tools/requirements.txt`; naga-cli, wasm-bindgen-cli and SwiftLint at their
 install lines (`toys.yml`, `adrift.yml`, `lint.yml`).
 - Dependabot (`.github/dependabot.yml`) opens one grouped pull request a week per ecosystem (cargo,
-  actions, pip). Take one onto a branch with a `[toys-ipa terra]` tag in its first line, let the Linux
+  actions, pip). Take one onto a branch with a `[toys-ipa terra]` tag in its first line (a cargo one also runs
+  `python3 tools/toys/notices.py`, or lint fails on the acknowledgements), let the Linux
   checks and lint pass, then merge as usual; a wgpu major goes on its own branch (it moves toy-kit's
   iPhone limits in `budget.rs` and the launch check's naga), proven by `tools/toys/same_pictures.py`.
 - By hand, about monthly: Rust's newest stable into `rust-toolchain.toml`, Xcode's into `ci/xcode.sh`,

@@ -15,7 +15,7 @@ Terraforma is built on other people's work: open data about the Earth, a typefac
 
 ## Code
 
-Terraforma is written in Rust and links these 95 open-source crates. Each is used under the MIT licence where it offers one; the notices their licences ask for follow, grouped where crates share the same text.
+Terraforma is written in Rust and links these 85 open-source crates. Each is used under the MIT licence where it offers one; the notices their licences ask for follow, grouped where crates share the same text.
 
 ### adler2 2.0.1 (0BSD OR MIT OR Apache-2.0)
 
@@ -34,7 +34,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### allocator-api2 0.2.21 (MIT OR Apache-2.0), anyhow 1.0.104 (MIT OR Apache-2.0), glow 0.17.0 (MIT OR Apache-2.0 OR Zlib), itoa 1.0.18 (MIT OR Apache-2.0), khronos-egl 6.0.0 (MIT/Apache-2.0), once_cell 1.21.4 (MIT OR Apache-2.0), proc-macro2 1.0.107 (MIT OR Apache-2.0), quote 1.0.47 (MIT OR Apache-2.0), rustc-hash 1.1.0 (Apache-2.0/MIT), serde 1.0.229 (MIT OR Apache-2.0), serde_core 1.0.229 (MIT OR Apache-2.0), serde_derive 1.0.229 (MIT OR Apache-2.0), serde_json 1.0.154 (MIT OR Apache-2.0), syn 2.0.119 (MIT OR Apache-2.0), syn 3.0.9 (MIT OR Apache-2.0), thiserror 2.0.21 (MIT OR Apache-2.0), thiserror-impl 2.0.21 (MIT OR Apache-2.0), unicode-ident 1.0.27 ((MIT OR Apache-2.0) AND Unicode-3.0), zmij 1.0.23 (MIT)
+### allocator-api2 0.2.21 (MIT OR Apache-2.0), anyhow 1.0.104 (MIT OR Apache-2.0), glow 0.17.0 (MIT OR Apache-2.0 OR Zlib), itoa 1.0.18 (MIT OR Apache-2.0), khronos-egl 6.0.0 (MIT/Apache-2.0), once_cell 1.21.4 (MIT OR Apache-2.0), rustc-hash 1.1.0 (Apache-2.0/MIT), serde 1.0.229 (MIT OR Apache-2.0), serde_core 1.0.229 (MIT OR Apache-2.0), serde_json 1.0.154 (MIT OR Apache-2.0), thiserror 2.0.21 (MIT OR Apache-2.0), unicode-ident 1.0.27 ((MIT OR Apache-2.0) AND Unicode-3.0), zmij 1.0.23 (MIT)
 
 ```
 Permission is hereby granted, free of charge, to any
@@ -232,7 +232,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR TH
 SOFTWARE.
 ```
 
-### bytemuck 1.25.2 (Zlib OR Apache-2.0 OR MIT), bytemuck_derive 1.12.1 (Zlib OR Apache-2.0 OR MIT)
+### bytemuck 1.25.2 (Zlib OR Apache-2.0 OR MIT)
 
 ```
 MIT License
@@ -576,30 +576,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-```
-
-### document-features 0.2.12 (MIT OR Apache-2.0)
-
-```
-Copyright (c) 2020 Olivier Goffart <ogoffart@sixtyfps.io>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
 
 ### equivalent 1.0.3 (Apache-2.0 OR MIT)
@@ -1120,36 +1096,6 @@ have been licensed under extremely permissive terms.
 ------------------------------------------------------------------------------
 
 Copyright notices are retained in src/* files where relevant.
-```
-
-### litrs 1.0.1 (MIT OR Apache-2.0)
-
-```
-Copyright (c) 2020 Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 ```
 
 ### lock_api 0.4.14 (MIT OR Apache-2.0), parking_lot 0.12.5 (MIT OR Apache-2.0), parking_lot_core 0.9.12 (MIT OR Apache-2.0)
@@ -1989,7 +1935,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### zerocopy 0.8.63 (BSD-2-Clause OR Apache-2.0 OR MIT), zerocopy-derive 0.8.63 (BSD-2-Clause OR Apache-2.0 OR MIT)
+### zerocopy 0.8.63 (BSD-2-Clause OR Apache-2.0 OR MIT)
 
 ```
 Copyright 2019 The Fuchsia Authors.

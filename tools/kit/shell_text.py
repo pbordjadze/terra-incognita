@@ -255,7 +255,7 @@ def sheet_text(sh):
 
 
 def buttons(img, c, k):
-    """The frame's own round glass buttons (Controls.swift, with native chrome: the mark then has no `at`), in the
+    """The frame's own round glass buttons (Controls.swift; a plan with `native_chrome`), in the
     safe area's top corners, 16 points in: back (chevron.backward) at the left, info and the reaction (heart) at
     the right, 44 points across. Stand-ins for the SF Symbols, drawn as strokes."""
     W = img.size[0] / k
@@ -288,8 +288,8 @@ def buttons(img, c, k):
         d.line(pts, fill=white, width=sw, joint='curve')
 
 
-def draw(img, c, k):
-    """Everything the chrome `c` shows, over the shot."""
+def draw(img, c, k, native=False):
+    """Everything the chrome `c` shows, over the shot (with `native`, the frame's own buttons too)."""
     if c.get('label'):
         label(img, c['label'], k)
     sh = c.get('sheet')
@@ -305,7 +305,7 @@ def draw(img, c, k):
         title(img, c['title'], k)
     if c.get('caption'):
         caption(img, c['caption'], k)
-    if c.get('mark', {}).get('at') is None:
+    if native:
         buttons(img, c, k)
 
 
@@ -315,7 +315,7 @@ def main():
             s = json.loads(j.read_text())
             shot = j.with_name(j.name[: -len('.shell.json')] + '.png')
             img = Image.open(shot).convert('RGB')
-            draw(img, s['chrome'], s['ppp'])
+            draw(img, s['chrome'], s['ppp'], s.get('native', False))
             out = j.with_name(j.name[: -len('.shell.json')] + '.shell.png')
             img.save(out)
             print(out)

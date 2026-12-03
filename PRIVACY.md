@@ -15,7 +15,7 @@ Each time you leave a toy, the app sends one note:
 - how many seconds you spent in it (counted up to 30 minutes);
 - whether you had opened that toy on an earlier day too;
 - your reaction to it, if you chose one from the heart button: Love it, Meh, or Feels laggy;
-- the platform (iPhone or iPad, Android, or web) and the app's build number.
+- the platform (iPhone or iPad, Android, or web) and the app's build number (not on the web).
 
 That is all. The note carries no name, account, email address, advertising identifier or any identifier of
 you or your device, and no location, time of day or anything you did inside the toy. Nothing in it can be
@@ -43,6 +43,8 @@ we can't find or delete the notes that came from one person; there is nothing to
 - **Your progress** (which toys you have opened, your reactions and each toy's switches) is kept in the
   app's own storage on your device. It is included in your device's backups like any app's data, and it is
   deleted when you delete the app.
+- **The app's log** of what it did (no personal details) stays in the app's storage on your device, where the
+  Files app can show it. It is never sent.
 - **Motion and compass.** Some toys respond to tilting, shaking or turning your phone (The Delta, Magnet
   Marsh and others). The readings are used on the spot to move the toy and are never stored or sent.
 - **No camera, microphone, photos, contacts or location.** The app doesn't ask for any of them.

@@ -54,7 +54,9 @@ def crates():
         if i in seen:
             continue
         seen.add(i)
-        stack += [d['pkg'] for d in nodes[i]['deps'] if any(k['kind'] is None for k in d['dep_kinds'])]
+        # (normal dependencies only, and not a proc-macro's: those run at build time and aren't in the app)
+        stack += [d['pkg'] for d in nodes[i]['deps'] if any(k['kind'] is None for k in d['dep_kinds'])
+                  and not any('proc-macro' in t['kind'] for t in pkgs[d['pkg']]['targets'])]
     out = []
     for p in sorted((pkgs[i] for i in seen if pkgs[i]['source']), key=lambda p: (p['name'], p['version'])):
         folder = Path(p['manifest_path']).parent
@@ -116,7 +118,7 @@ def build():
     for text, names in sorted(groups.items(), key=lambda g: g[1][0]):
         pane.append({'Type': 'PSGroupSpecifier', 'Title': ', '.join(names), 'FooterText': text})
     pane.append({'Type': 'PSGroupSpecifier', 'Title': 'Libertinus Serif', 'FooterText': font})
-    root = {'StringsTable': 'Root', 'PreferenceSpecifiers': [
+    root = {'PreferenceSpecifiers': [
         {'Type': 'PSChildPaneSpecifier', 'Title': 'Acknowledgements', 'File': 'Acknowledgements'}]}
     return {
         OUT_MD: '\n'.join(md),

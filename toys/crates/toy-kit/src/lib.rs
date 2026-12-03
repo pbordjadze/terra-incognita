@@ -725,7 +725,7 @@ pub(crate) fn shell_json<T: Toy>(
     {
         return Ok(());
     }
-    let j = serde_json::json!({ "size": size, "ppp": ppp, "chrome": c });
+    let j = serde_json::json!({ "size": size, "ppp": ppp, "native": native, "chrome": c });
     std::fs::write(path, j.to_string())?;
     Ok(())
 }
