@@ -2,11 +2,14 @@
 //! (Harmonic Vibrations and Vibration Figures, SOURCES.md): two pendulums, one carrying a small brass table
 //! with a card clipped to it, the other a long rod with a glass pen at its end resting on the card. Each
 //! swings in one direction only, at right angles, so the pen draws the two motions compounded. Here the
-//! table's pendulum is the bridge (the card moves as the deck sways) and the pen's is the crowd (it moves
-//! as the walkers' sideways push on the span): walkers out of step leave a scribble in the middle; in step,
-//! they push with the deck's motion and the pen draws the unison figure, a ring, widening as the sway
-//! grows and spiralling in when it dies. When a figure is done the card is changed, and each new card
-//! takes another ink (the book: "the inks should be also of different colours").
+//! table's pendulum is the bridge (the card moves as the deck sways) and the pen's is a pendulum of its own,
+//! tuned a little slower than the deck and driven by the walkers' sideways push. Out of step, the push is
+//! weak and ragged and the pen swings at its own rate: the two drift through each other's phase and the
+//! figure is a turning rosette. In step, the crowd pushes hard at the deck's rate and carries the pen with
+//! it: the rosette gives way to one loop that keeps its place, swelling as the sway grows and spiralling in
+//! when it dies. The card is kept while the crowd is falling into step, so that change is drawn on one
+//! card; otherwise it is changed when its figure is done. The crowd's figures are in violet, and the cards
+//! drawn with the dampers in, blue-black (the book: "the inks should be also of different colours").
 
 use crate::crowd::{B, H, OMEGA0};
 use toy_kit::paint::Painter;
@@ -15,30 +18,25 @@ use toy_kit::paint::Painter;
 /// that would hold that sway steady against the bare deck's damping (the pen's pendulum's measure). Each
 /// pendulum works its side through a lever that gives way toward the end of its travel, so the largest
 /// sway stays on the card.
-pub const X_FULL: f64 = 0.06;
+pub const X_FULL: f64 = 0.05;
 pub const F_FULL: f64 = B * OMEGA0 * X_FULL;
 
 /// The pen's pendulum: its own rate (a little slower than the deck's, so the two drift through each
 /// other's phase), its damping (a swing given to it dies over about fifteen seconds), how far it hangs
 /// when the opening crowd sets it going, and how hard the push drives it: the push `F_FULL` at the
-/// deck's rate holds it swinging 0.4 of the lever's unit (a little over half the figure's radius).
+/// deck's rate holds it swinging 0.55 of the figure's radius.
 const PEN_RATE: f64 = 0.9 * OMEGA0;
 const PEN_DAMP: f64 = 0.07;
 const PEN_START: f64 = 0.7;
-const PEN_GAIN: f64 = 0.4 * (OMEGA0 * OMEGA0 - PEN_RATE * PEN_RATE);
+const PEN_GAIN: f64 = 0.55 * (OMEGA0 * OMEGA0 - PEN_RATE * PEN_RATE);
 
-/// The lever: linear for small swings, easing toward twice the figure's radius.
+/// The lever: linear for small swings, never past 1.3 times the figure's radius.
 fn lever(u: f64) -> f64 {
-    2.0 * u / (1.0 + u.abs())
+    1.3 * (u / 1.3).tanh()
 }
 
-/// The inks, one a card in turn: aniline violet, blue-black, crimson, green.
-pub const INKS: [[f32; 3]; 4] = [
-    [0.33, 0.13, 0.52],
-    [0.09, 0.16, 0.42],
-    [0.62, 0.08, 0.14],
-    [0.07, 0.33, 0.22],
-];
+/// The inks: aniline violet for the crowd's figures, blue-black for the dampers'.
+pub const INKS: [[f32; 3]; 2] = [[0.33, 0.13, 0.52], [0.09, 0.16, 0.42]];
 
 /// Ink drawn before the card is full (px a point of figure radius).
 const FULL_INK: f64 = 65.0;
@@ -55,8 +53,9 @@ pub struct Layout {
     /// the card's centre at rest, its half size
     pub card: [f64; 2],
     pub half: [f64; 2],
-    /// the figure's radius
+    /// the figure's radius, and along the card's swing (less, where the brass table would leave the screen)
     pub r: f64,
+    pub rx: f64,
     /// the pen rod's pivot
     pub pivot: [f64; 2],
 }
@@ -67,14 +66,18 @@ impl Layout {
         let tall = (h * 0.4).min(w * 1.02);
         let sheet = [w * 0.035, top, w * 0.965, top + tall];
         let below = h - sheet[3];
-        let half = [(w * 0.31).min(below * 0.42), (below * 0.36).min(w * 0.38)];
+        let half = [(w * 0.22).min(below * 0.42), (below * 0.36).min(w * 0.38)];
         let card = [w * 0.5, sheet[3] + below * 0.5];
         let r = half[0].min(half[1]) * 0.8;
+        // the brass table (14 points wider than the card) keeps a 16 point gutter at the lever's limit
+        let room = card[0] - half[0] - 30.0 * ppp;
+        let rx = r.min(room / 1.3).max(0.0);
         Layout {
             sheet,
             card,
             half,
             r,
+            rx,
             pivot: [w * 1.25, card[1] + half[1] * 0.15],
         }
     }
@@ -97,6 +100,10 @@ pub struct Table {
     pub pen: [f64; 2],
     /// the ink in use
     pub ink: usize,
+    /// the ink the next card takes: violet for the crowd's figures, blue-black once the dampers are in
+    pub next_ink: usize,
+    /// the crowd is falling into step: the card is kept until it has, so the change is drawn on one card
+    pub catching: bool,
     /// points to draw (ink coordinates, px) and the last one drawn
     points: Vec<[f64; 2]>,
     last: Option<[f64; 2]>,
@@ -125,6 +132,8 @@ impl Table {
             dy: 0.0,
             pen: [PEN_START, 0.0],
             ink: 0,
+            next_ink: 0,
+            catching: false,
             points: Vec::with_capacity(MAX_POINTS),
             last: None,
             swap: Swap::None,
@@ -153,7 +162,7 @@ impl Table {
         let v = v + a * H;
         let y = y + v * H;
         self.pen = [y, v];
-        self.dx = r * lever(x / X_FULL);
+        self.dx = self.lay.rx * lever(x / X_FULL);
         self.dy = r * lever(y);
         if !self.down() {
             // the pen is off the card: nothing drawn before the change is laid on the new card
@@ -205,7 +214,7 @@ impl Table {
             Swap::Out(t) if t + dt >= self.pace => {
                 self.swap = Swap::In(0.0);
                 self.clear = true;
-                self.ink = (self.ink + 1) % INKS.len();
+                self.ink = self.next_ink;
                 self.inked = 0.0;
                 self.biggest = 0.0;
                 self.quiet = 0.0;
@@ -234,7 +243,8 @@ impl Table {
                     self.steady = 0.0;
                 }
                 let worn = self.steady > 8.0 && self.inked > 0.4 * FULL_INK * self.lay.r;
-                if self.quiet > 4.0 || worn || self.inked > FULL_INK * self.lay.r {
+                let full = self.inked > FULL_INK * self.lay.r && !self.catching;
+                if self.quiet > 4.0 || worn || full || self.inked > 3.0 * FULL_INK * self.lay.r {
                     self.change();
                 }
             }
@@ -255,7 +265,7 @@ impl Table {
                 let v = d / (dt / n as f64).max(1e-4) / (self.lay.r * 6.0);
                 let wide = 1.0 - v.clamp(0.0, 1.0);
                 let r = (self.ppp * (0.28 + 0.3 * wide)) as f32;
-                let a = (0.82 + 0.18 * wide) as f32;
+                let a = (0.55 + 0.3 * wide) as f32;
                 p.line(
                     [l[0] as f32, l[1] as f32],
                     [q[0] as f32, q[1] as f32],

@@ -105,19 +105,24 @@ which drew in sand or lampblack, not ink (the toy's brief named Blackburn; `Toy:
 Spiller). As built (`table.rs`, `compose.wgsl`): the bridge's sway is the table's pendulum, so the card on its
 brass table moves sideways with the deck; the pen hangs from a pendulum of its own, swinging at right angles, which
 the crowd's push drives; the pen lays ink on the card wherever it is, more where it goes slowly, and the ink is kept
-(nothing fades it); when a figure has spiralled in and stopped, has kept one size for eight seconds, or holds 65 figure radii of line (so
+(nothing fades it); when a figure has spiralled in and stopped, has kept one size for eight seconds, or holds 65 figure radii of line (but never while the crowd is part way into step, so the
+rosette's change into a loop is drawn on one card; so
 neither a steady ring nor the rosette's middle fills solid), the pen is lifted, the
-card slid out from under the springs and a new one clipped on in the next of four inks. The card's axis is the deck's sway, its figure's radius 60 mm at the mode's peak. **Invented:** the
+card slid out from under the springs and a new one clipped on: violet for the crowd's figures, blue-black once the dampers are
+fitted (two of the book's inks, so a card shows which bridge drew it). The card's axis is the deck's sway, its figure's radius 50 mm at the mode's peak (less on a narrow screen, so the brass table
+keeps inside it). **Invented:** the
 pen's pendulum is tuned 10% slower than the deck and set swinging as the crowd comes on (a swing given it dies
 over about fifteen seconds); the crowd's summed push drives it, and the push that would hold the bare deck's
-sway at 60 mm swings it, at the deck's rate, two fifths of the way to the figure's edge. Out of step the
+sway at 50 mm swings it, at the deck's rate, 0.55 of the figure's radius. Out of step the
 push is weak and ragged, the pen swings at its own rate, and the figure is a turning rosette (the two
 pendulums near unison, as in Newton's figures); in step the crowd pushes hard at the deck's rate and carries
 the pen with it, and the rosette gives way to one loop that keeps its place. Each pendulum works through a
 lever that gives way toward the end of its travel (invented), so the largest sway stays on the card. **Invented:** the
 instrument seen from above on a mahogany table under a lamp; the bridge drawn in iron-gall ink on a sheet
 pinned above it (the harmonograph draws only its figure; the sketch is how the reader sees what its pendulums
-stand for); the bridge's sway drawn 34 times larger than it was (75 mm doesn't show at this distance); the
+stand for); the bridge's sway drawn 34 times larger than it was (75 mm doesn't show at this distance), and each
+walker's sideways lean with his step three times larger, so the step shows beside it; the middle distance's
+walkers thinned, so the figures there stay apart; the
 inks' colours.
 
 **The bridge as drawn** (`scene.rs`): seen from above the south span, looking north along the centre span to

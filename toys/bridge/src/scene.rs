@@ -9,8 +9,10 @@ use toy_kit::paint::Painter;
 
 /// The deck's sway as drawn, times the real one (75 mm reads as nothing at this distance).
 pub const EXAG: f64 = 34.0;
-/// A walker's own sideways sway, m (a few centimetres), as drawn.
+/// A walker's own sideways sway, m, and how much larger than life it is drawn, so his step shows
+/// beside the deck's (exaggerated) sway.
 const BODY_SWAY: f64 = 0.16;
+const LEAN_EXAG: f64 = 3.0;
 
 /// The eye: high on the south bank by the bridge's foot, looking down along it to St Paul's.
 const EYE_S: f64 = -60.0;
@@ -525,11 +527,18 @@ fn walker(pen: &mut Pen, crowd: &Crowd, w: &Walker) {
     if k < 1.5 {
         return;
     }
+    // the middle distance thinned, so the figures there stay apart and don't merge into a mass
+    let keep = ((k - 1.5) / 14.0).clamp(0.25, 1.0);
+    if hash(w.seed ^ 0x9e37) > keep {
+        return;
+    }
     let deck = sway(crowd, s);
+    // his sideways lean with each step, drawn larger than life as the sway is (out of step, each to his own
+    // beat; in step, the near ones lean together with the deck)
     let lean = if w.held {
         0.0
     } else {
-        w.theta.sin() * BODY_SWAY
+        w.theta.sin() * BODY_SWAY * LEAN_EXAG
     };
     let x = w.lane + deck;
     let tall = 1.55 + 0.3 * hash(w.seed);

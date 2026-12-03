@@ -271,6 +271,9 @@ impl Toy for Bridge {
         }
         let table = &mut self.table;
         self.crowd.run(dt, &mut |x, f| table.feed(x, f));
+        // the crowd part way into step (its order between scattered and locked): falling into step
+        let order = self.crowd.order();
+        self.table.catching = order > 0.12 && order < 0.55;
         self.table.update(dt);
         self.listen();
     }
@@ -422,9 +425,12 @@ impl Toy for Bridge {
         if let Some(o) = self.crowd.on.get_mut(i) {
             *o = on;
         }
-        // the dampers fitted while the deck sways: a clean card for the spiral they draw
-        if i == 2 && !on && self.crowd.amplitude() > 0.15 * table::X_FULL {
-            self.table.change_quick();
+        if i == 2 {
+            // the dampers' cards in blue-black; fitted while the deck sways, a clean card for their spiral
+            self.table.next_ink = usize::from(!on);
+            if !on && self.crowd.amplitude() > 0.15 * table::X_FULL {
+                self.table.change_quick();
+            }
         }
     }
 }

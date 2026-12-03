@@ -74,3 +74,25 @@ fresh critics (`/home/user/painting-company/process/critic.md`) and logs them he
   lever. At full size the towers' details resolve; even so, the caps and pineapples are drawn larger, and the
   north-west tower's oculus (on a face hidden behind the south-west one) removed so only one clock shows.
 - **Open:** the catch shows across a card change as often as on one card; the sound still unheard by ear.
+
+## Fresh critic, round 3 (Dec 3)
+
+- **Verdict:** ship with fixes. A lovely engraved St Paul's, a living S-curve sway, the pen drawing from the first
+  second, the two halves one instrument; the solid fill and the towers fixed; the rosette reads as a real
+  harmonograph.
+- **Fixes asked, ranked:** (1) the rosette-to-loop change lost across a card change at about 15 s: hold the card
+  until the figure has locked; (2) the walkers' step unreadable past the first rows: near walkers swaying
+  together with the deck once locked, visibly out of phase before; thin the mid-distance mass; (3) the locked
+  loop a squircle: an ellipse that swells and turns; (4) the card swinging off the screen's left edge: keep it
+  inside with a 16 px gutter; (5) the ink change from purple to blue: drop it or give it a reason. The damper
+  switch's small corner control is the kit's chrome; left as it is.
+- **What changed:** (1) the card is never changed for ink while the crowd's order is between scattered and
+  locked (0.12 to 0.55), so one card holds the rosette and the loop that forms around it as they fall into
+  step; (2) each walker's lean with his step drawn three times larger, so near walkers visibly lean each to
+  their own beat out of step and together with the deck in step; the middle distance thinned to as few as a
+  quarter of its walkers; (3) the lever is now a tanh with a ceiling and both pendulums stay inside its linear
+  part, so the locked loop is an ellipse, swelling, then turning flatter as walkers stop to hold the rail;
+  (4) the card made narrower and the card's swing limited so the brass table keeps 16 points from the screen's
+  edge; (5) violet for the crowd's cards, blue-black only for the cards drawn with the dampers fitted (two of
+  the book's inks, so a card shows which bridge drew it). The ink is also lighter, so crossings build tone.
+- **Called after 3.**
