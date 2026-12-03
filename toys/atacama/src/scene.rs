@@ -32,7 +32,7 @@ impl Layout {
     pub fn of(w: f32, h: f32, ppp: f32) -> Layout {
         let w = w.max(1.0);
         let h = h.max(1.0);
-        let hor = h * if w > h { 0.4 } else { 0.31 };
+        let hor = h * if w > h { 0.36 } else { 0.27 };
         let f = (h - hor) * bloom::Z_NEAR / bloom::EYE;
         Layout {
             w,
@@ -86,6 +86,7 @@ impl Shot<'_> {
         let at = self.at;
         let key = (at.w as u64) << 32 | (at.h as u64) << 8 | (at.ppp * 8.0) as u64;
         st.still(key, |st| self.still(st));
+        self.fair(st);
         self.wet(st);
         for j in (0..NZ).rev() {
             self.row(st, work, j);
@@ -151,6 +152,25 @@ impl Shot<'_> {
         );
     }
 
+    /// High fair-weather clouds, cut from pale card and outlined, drifting on the wind.
+    fn fair(&self, st: &mut Stand) {
+        let a = self.at;
+        let d = self.desert;
+        for (k, (u0, y, w)) in [
+            (0.15f32, 0.2f32, 0.34f32),
+            (0.6, 0.38, 0.26),
+            (0.95, 0.12, 0.3),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let u = (u0 + d.t * 0.004 + d.drift * 0.03).rem_euclid(1.5) - 0.25;
+            let c = [u * a.w, a.hor * y];
+            let ww = a.w * w;
+            figures::cloud(st, c, ww, 0.0, 80.0 + k as f32);
+        }
+    }
+
     /// The wet ground: darker card cut to the wet patch's shape, damp sand round it and wet sand in its
     /// heart, each one sheet (its cells' pieces share their card, so they join without a seam).
     fn wet(&self, st: &mut Stand) {
@@ -178,12 +198,15 @@ impl Shot<'_> {
                     let sub = hh / n as f32;
                     for m in 0..n {
                         let g = f * 5.0 + m as f32;
+                        // thrown about its cell and sized at random, so the edge blots unevenly
+                        // and never follows the grid
                         let c = [
-                            (i as f32 + 0.5 + (hash(g, 1.0) - 0.5) * 0.3) * a.w / NX as f32,
-                            top + sub * (m as f32 + 0.5) + (hash(g, 3.0) - 0.5) * sub * 0.3,
+                            (i as f32 + 0.5 + (hash(g, 1.0) - 0.5) * 0.9) * a.w / NX as f32,
+                            top + sub * (m as f32 + 0.5) + (hash(g, 3.0) - 0.5) * sub * 0.8,
                         ];
-                        let r = [rx * (0.9 + 0.2 * hash(g, 4.0)), sub * 0.8 * k.max(0.8)];
-                        let e = ellipse(c, r, 8, hash(g, 2.0) * 3.0);
+                        let s = 0.7 + 0.65 * hash(g, 4.0);
+                        let r = [rx * s, sub * 0.85 * k.max(0.8) * (1.6 - s * 0.5)];
+                        let e = ellipse(c, r, 9, hash(g, 2.0) * 3.0);
                         st.fan_sheet(c, &e, origin, look);
                     }
                 }
@@ -260,7 +283,7 @@ impl Shot<'_> {
                 continue;
             }
             let c = a.above(b.u, b.row.max(0.0), b.h);
-            let r = a.px(0.012, b.row.max(0.0)) * 5.5;
+            let r = a.px(0.012, b.row.max(0.0)) * 9.0;
             let flap = (self.drawing / 2 + k as i64) % 2 == 0;
             figures::bee(st, c, r, flap, 0.0, 40.0 + k as f32);
         }
@@ -290,7 +313,7 @@ impl Shot<'_> {
                 continue;
             }
             // the rain: short strips of thread, new each drawing
-            let n = (40.0 * c.rain) as usize + 6;
+            let n = (90.0 * c.rain) as usize + 10;
             let d = (self.drawing / 2) as f32;
             let span = (ground[1] - base).max(1.0);
             let slant = self.desert.wind * 0.08;
@@ -298,14 +321,14 @@ impl Shot<'_> {
                 let f = m as f32 + k as f32 * 31.0;
                 let y = base + hash(f, d) * span;
                 let x = ground[0] + (hash(f, d + 0.5) - 0.5) * w * 0.7 + slant * (y - base);
-                let len = span * (0.04 + 0.04 * hash(f, d + 1.5));
-                let t = crate::cut::bar([x, y], [x + slant * len, y + len], 0.6 * a.ppp);
+                let len = span * (0.06 + 0.06 * hash(f, d + 1.5));
+                let t = crate::cut::bar([x, y], [x + slant * len, y + len], 1.4 * a.ppp);
                 st.fan(
                     [x, y + len * 0.5],
                     &t,
                     0.0,
-                    Look::plain(0.3, f),
-                    0.85,
+                    Look::plain(figures::INK + 0.06, f),
+                    1.0,
                     false,
                 );
             }

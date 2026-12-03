@@ -28,3 +28,21 @@ fresh critics are left to the batch's thread.
 ## Round 3 (maker's reading)
 
 The wet patch now reads as one scalloped blot of darker card, with no hanging lobes; what is left is polish (the round-2 list), so the rounds stop here. A fresh critic is still owed by the batch's thread.
+
+## Fresh critic, round 1 (from the batch's thread)
+
+Not shippable: no rain shows in the still or the start film; the wet ground and the bloom's front step in
+rectangles; the sky is about 30% blank; the bees are small; a faint vertical seam runs from sky to ground;
+the black line, the knots and the film's greys don't read, only one maroon tint.
+
+Fixed, from the re-rendered evidence:
+- The rain is thicker, darker and denser, and falls while the finger holds. The rain plan holds for 5 s, and
+  its film and a still taken during the rain are delivered.
+- The wet ground's pieces are thrown about their cells at random sizes, so its edge blots unevenly.
+- The horizon is a little higher. Three outlined fair-weather clouds live in the sky and drift with the
+  wind, so a swipe there shows.
+- The bees are drawn about 1.6 times larger.
+- The seam was the print's scratch held for 1.5 s; it now flicks past for a few frames, rarely.
+- The drawn line is thicker round the flower heads and outlines the clouds. The deepest darks print nearly
+  black under the red tone. Each joint's knot is a pale twist of thread round a dark hole, so it shows on
+  dark card.

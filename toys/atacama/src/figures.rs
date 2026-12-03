@@ -140,7 +140,7 @@ pub fn flower(
     };
     if r > 3.0 * st.ppp {
         // the black line drawn round it before it was cut: cut a hair outside the line
-        head(kind, h, top, r + 1.1 * st.ppp, turn, work);
+        head(kind, h, top, r + 1.8 * st.ppp, turn, work);
         st.fan(top, work, 0.0, Look::plain(INK, seed), 1.0, shadow);
     }
     head(kind, h, top, r, turn, work);
@@ -170,8 +170,12 @@ pub fn flower(
 
 /// A knot of thread where two pieces are sewn: a small black dot.
 pub fn knot(st: &mut Stand, c: [f32; 2], r: f32, seed: f32) {
-    let k = ellipse(c, [r, r], 6, seed);
-    st.fan(c, &k, 0.0, Look::plain(INK, seed), 1.0, false);
+    // a pale twist of thread round a dark hole, so the joint shows on dark card as on pale
+    let r = r.max(1.6 * st.ppp);
+    let k = ellipse(c, [r, r], 7, seed);
+    st.fan(c, &k, 0.0, Look::plain(0.9, seed), 1.0, false);
+    let h = ellipse(c, [r * 0.45, r * 0.45], 5, seed);
+    st.fan(c, &h, 0.0, Look::plain(INK, seed), 1.0, false);
 }
 
 /// A leaf of the rosette: a long strip pointed at its end, its midrib drawn.
@@ -265,6 +269,17 @@ pub fn cloud(st: &mut Stand, c: [f32; 2], w: f32, dark: f32, seed: f32) -> f32 {
             c[1] + w * 0.2 * a.sin() * bump,
         ]);
     }
+    // the drawn line round it first: the same card cut a hair larger, in ink
+    let line = st.ppp * 1.6;
+    let rim: Vec<[f32; 2]> = pts
+        .iter()
+        .map(|p| {
+            let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
+            let l = (dx * dx + dy * dy).sqrt().max(1.0);
+            [p[0] + dx / l * line, p[1] + dy / l * line]
+        })
+        .collect();
+    st.fan(c, &rim, 0.0, Look::plain(INK, seed), 1.0, false);
     st.piece(
         &pts,
         c,

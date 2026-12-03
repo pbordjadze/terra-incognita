@@ -58,7 +58,9 @@ fn speck(fc: vec2<f32>, k: f32, scale: f32) -> f32 {
   }
   v = clamp(v, 0.0, 1.0);
   // the copper tone: where the silver was, a deep red; where the film was clear, the base's white
-  let toned = mix(vec3<f32>(0.42, 0.035, 0.14), vec3<f32>(1.0, 0.99, 0.97), v);
+  var toned = mix(vec3<f32>(0.42, 0.035, 0.14), vec3<f32>(1.0, 0.99, 0.97), v);
+  // the drawn line, nearly black on the card, stays nearly black through the toner
+  toned = mix(vec3<f32>(0.08, 0.02, 0.03), toned, smoothstep(0.03, 0.2, v));
   // the sunshine tint over everything, lights and darks alike
   return vec4<f32>(toned * vec3<f32>(1.0, 0.93, 0.76), 1.0);
 }

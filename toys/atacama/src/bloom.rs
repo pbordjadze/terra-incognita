@@ -148,6 +148,8 @@ pub struct Desert {
     gust: f32,
     /// A finger's push on the wind, fading.
     pub push: f32,
+    /// How far the wind has carried the high clouds (the wind's sum over time).
+    pub drift: f32,
     pub on: [bool; 3],
     pub events: Vec<Event>,
     pub t: f32,
@@ -208,6 +210,7 @@ impl Desert {
             bees: Vec::with_capacity(MAX_BEES),
             clouds: Vec::with_capacity(MAX_CLOUDS),
             wind: 0.0,
+            drift: 0.0,
             gust: 0.0,
             push: 0.0,
             on: [true; 3],
@@ -297,6 +300,7 @@ impl Desert {
     pub fn step(&mut self, dt: f32) {
         let dt = dt.clamp(0.0, 0.1);
         self.t += dt;
+        self.drift += self.wind * dt;
         self.weather(dt);
         self.water(dt);
         self.grow(dt);
