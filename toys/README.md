@@ -94,7 +94,8 @@ counts only the crates Terra links outright).
 
 To release one, in one commit: move its `Door` from `backlog.rs` into `places.rs`; in Terra's `Cargo.toml`
 drop `, optional = true` from its line and its `"dep:<id>"` from the feature; add its id to
-`tools/toys/terra/manifest.py`'s `HELD` and run it; add its id to the `known` list of every plan in
+`tools/toys/terra/manifest.py`'s `HELD` and run it (that brings its assets into Terra's, so until then a
+local `--features backlog` build opens a toy with files of its own, such as Stag Beetles' photograph, to an error); add its id to the `known` list of every plan in
 `toys/terra/plans/` that restores one; give it a plan of its own there if the others' have one (tap its light);
 and set its row in the table above to "inside Terra". Terra's `fresh` marks it new on the reader's next launch.
 
