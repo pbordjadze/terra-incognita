@@ -51,6 +51,9 @@ pub(crate) fn bumps(x: f64, gap: f64, seed: f64) -> f64 {
     a + (b - a) * w
 }
 
+/// Points the far water climbs for each metre of the dammed arm's rise.
+pub const LIFT: f64 = 3.6;
+
 /// The geometry of this frame: every outline, and so what lies in front of what.
 pub struct Look<'a> {
     pub p: &'a Pose,
@@ -63,7 +66,7 @@ impl<'a> Look<'a> {
         Look {
             p,
             water: WATER_Y - p.surge * K * 0.7,
-            lake: 398.0 - p.head * 2.4,
+            lake: 404.0 - p.head * LIFT,
         }
     }
     /// The ice front's top: seracs moving right with the ice.
@@ -100,13 +103,28 @@ impl<'a> Look<'a> {
         352.0 - 30.0 * bumps(x, 70.0, 6.0) - 0.08 * (x - 200.0)
     }
 
-    /// The tunnel's mouth: in the ice, by the shore (a half ellipse on the water).
+    /// The seep's mouth at the foot of a shut dam (its half-width in points), 0 when there is none.
+    pub fn seep_hole(&self) -> f64 {
+        if self.p.front < 0.0 || self.p.arch > 3.0 {
+            return 0.0;
+        }
+        let k = (self.p.head / 18.0).min(1.4) + self.p.arch * 0.35;
+        8.0 + 14.0 * k
+    }
+    /// The tunnel's mouth: in the ice, by the shore (a half ellipse on the water), or the seep's.
     pub fn in_tunnel(&self, q: [f64; 2]) -> bool {
-        if self.p.front < 0.0 || self.p.arch <= 0.0 {
+        if self.p.front < 0.0 {
             return false;
         }
         let ax = SHORE_X + ARCH_X * K;
-        let (hw, ah) = (self.p.half * K, self.p.arch * K);
+        let hole = self.seep_hole();
+        let (hw, ah) = (
+            (self.p.half * K).max(hole),
+            (self.p.arch * K).max(hole * 0.8),
+        );
+        if hw <= 0.0 {
+            return false;
+        }
         let dx = (q[0] - ax) / hw.max(0.1);
         let dy = (WATER_Y - q[1]) / ah.max(0.1);
         q[1] <= self.water + 2.0 && dx * dx + dy * dy < 1.0
@@ -292,9 +310,15 @@ fn far_side(h: &mut Hand, l: &Look, x0: f64, x1: f64) {
         .map(|i| [x0 + i as f64 * 6.0, l.lake])
         .filter(|q| l.in_lake([q[0], q[1] + 2.0]))
         .collect();
+    // scratched hard and wavering, so the line is seen to climb the hills while the dam holds
+    let frame = (l.p.t * 24.0).floor();
     for w in edge.windows(2) {
-        h.scratch(w, 0.9);
+        let j = hash(w[0][0] * 0.37 + frame * 0.11) - 0.5;
+        h.scratch(&[w[0], [w[1][0], w[1][1] + j]], 1.4);
     }
+    // the band just under it, the water's newest strip, bleached brighter
+    let fresh = |q: [f64; 2]| lake(q) && q[1] < l.lake + 7.0;
+    h.bleach(lo, [hi[0], l.lake + 8.0], 0.0, 2.0, 0.5, &fresh);
     for k in 0..14 {
         let y = l.lake + 4.0 + 3.0 * k as f64;
         let x = x0 + (x1 - x0) * hash(k as f64 * 3.1 + (l.p.t * 8.0).floor() * 0.01);

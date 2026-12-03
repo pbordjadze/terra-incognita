@@ -63,6 +63,8 @@ pub struct PeritoMoreno {
     still: bool,
     /// the pencil's next knock (s), and which end
     knock_at: f64,
+    /// knocks so far, to crack the ice on some of them
+    creaks: u32,
     point: bool,
 }
 
@@ -176,7 +178,7 @@ impl PeritoMoreno {
             let thin = ((26.0 - d.roof()) / 20.0).clamp(0.0, 1.0);
             0.8 + 7.0 * thin * thin
         } else {
-            0.4 + 1.2 * d.head / dam::HEAD_MAX
+            0.9 + 3.0 * d.head / dam::HEAD_MAX
         };
         if self.t >= self.knock_at {
             self.point = !self.point;
@@ -184,6 +186,13 @@ impl PeritoMoreno {
                 point: self.point,
                 vel: 0.55,
             });
+            // while the dam is shut the ice also cracks under the load, now and then, more as it rises
+            self.creaks = self.creaks.wrapping_add(1);
+            if d.closed() && d.arch < 3.0 && self.creaks.is_multiple_of(3) {
+                let size = 1.5 + 3.0 * (d.head / dam::HEAD_MAX) as f32;
+                let pan = scene::hash(self.t) as f32 * 1.2 - 0.9;
+                self.sound.hit(Hit::Crack { size, pan });
+            }
             self.knock_at = self.t + 1.0 / rate;
         }
     }
@@ -238,6 +247,7 @@ impl Toy for PeritoMoreno {
             ppp: ctx.ppp.max(0.5),
             still: ctx.reduce_motion,
             knock_at: 0.3,
+            creaks: 0,
             point: false,
         })
     }
@@ -283,9 +293,9 @@ impl Toy for PeritoMoreno {
                         h.moved = true;
                     }
                     if h.moved {
-                        // the far water follows the finger up (a metre for each 2.4 points), never down:
+                        // the far water follows the finger up (a metre for each LIFT points), never down:
                         // only the dam lets it go
-                        let up = (h.last[1] - d[1]) / 2.4;
+                        let up = (h.last[1] - d[1]) / scene::LIFT;
                         if up > 0.0 {
                             self.dam.head = (self.dam.head + up).min(dam::HEAD_MAX);
                         }
@@ -329,11 +339,16 @@ impl Toy for PeritoMoreno {
         self.splashes.retain(|s| s[2] < 3.0);
         let roar = (self.dam.flow / 12_000.0).sqrt().min(1.0);
         let tone = if self.dam.closed() {
-            0.3 + 0.7 * (self.dam.head / 26.0).min(1.0)
+            0.5 + 0.5 * (self.dam.head / 26.0).min(1.0)
         } else {
             0.15
         };
-        self.sound.levels(self.dam.head, roar, tone);
+        let press = if self.dam.closed() && self.dam.arch < 3.0 {
+            0.35 + 0.65 * (self.dam.head / 24.0).min(1.0)
+        } else {
+            0.0
+        };
+        self.sound.levels(self.dam.head, roar, tone, press);
         let rate = if self.still { FRAMES / 4.0 } else { FRAMES };
         let n = (t * rate).floor() as i64;
         if n != self.frame || self.drawn.is_none() {

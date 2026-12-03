@@ -9,6 +9,7 @@
 //!   pitch is the water's height, a semitone a metre, so you hear the lake rise, and fall as it drains;
 //! - the water through the dam is the roar of the track's own noise, opened by the flow, and because every
 //!   frame of a hand-made track is made apart, it flutters at the 24 frames a second;
+//! - while the dam is shut the arm presses on it: a low groan drawn on the track, swelling as it rises;
 //! - a block coming off is a scratch across the track (a crack), its splash a burst of noise; the roof
 //!   coming down is all of them at once over a low drawn boom.
 //!
@@ -56,6 +57,8 @@ struct Ears {
     roar: Ear,
     /// how loud the drawn tone (0..1): the dam standing
     tone: Ear,
+    /// the water pressing on the shut dam (0..1)
+    press: Ear,
     mute: AtomicBool,
 }
 
@@ -67,7 +70,8 @@ impl Sound {
             }
         }
     }
-    pub fn levels(&self, head: f64, roar: f64, tone: f64) {
+    pub fn levels(&self, head: f64, roar: f64, tone: f64, press: f64) {
+        self.ears.press.set(press.clamp(0.0, 1.0) as f32);
         self.ears.head.set(head.clamp(0.0, 40.0) as f32);
         self.ears.roar.set(roar.clamp(0.0, 1.0) as f32);
         self.ears.tone.set(tone.clamp(0.0, 1.0) as f32);
@@ -116,6 +120,8 @@ struct Voice {
     tone_gain: Glide,
     roar_gain: Glide,
     roar: [Svf; 2],
+    press_gain: Glide,
+    press: [Svf; 2],
     low: OnePole,
     boom: Strike,
     boom_phase: f32,
@@ -147,6 +153,8 @@ impl Voice {
             tone_gain: Glide::default(),
             roar_gain: Glide::default(),
             roar: [Svf::default(); 2],
+            press_gain: Glide::default(),
+            press: [Svf::default(); 2],
             low: OnePole::default(),
             boom: Strike::default(),
             boom_phase: 0.0,
@@ -238,6 +246,7 @@ impl Synth for Voice {
         let head = self.ears.head.get();
         let roar_to = if muted { 0.0 } else { self.ears.roar.get() };
         let tone_to = if muted { 0.0 } else { self.ears.tone.get() };
+        let press_to = if muted { 0.0 } else { self.ears.press.get() };
         // a semitone a metre, from a low A
         let pitch_to = 55.0 * 2f32.powf(head.clamp(0.0, 40.0) / 12.0);
         let slow = Glide::rate(0.25, sr);
@@ -258,7 +267,13 @@ impl Synth for Voice {
             // the lake's drawn tone
             let p = self.pitch.to(pitch_to, Glide::rate(0.6, sr));
             let tg = self.tone_gain.to(tone_to, slow);
-            let tone = self.tone.tick(p, sr) * tg * 0.09;
+            let tone = self.tone.tick(p, sr) * tg * 0.16;
+            // the arm pressing on the shut dam: a low groan in the ice that swells as the head builds,
+            // throbbing at a frame's rate where the track was drawn heavier
+            let pg = self.press_gain.to(press_to, slow);
+            let g1 = self.press[0].tick(n, 55.0 + 40.0 * pg, 3.0, sr).band;
+            let g2 = self.press[1].tick(n, 180.0 + 120.0 * pg, 2.0, sr).band;
+            let press = (g1 * 2.2 + g2 * 0.6) * pg * (0.6 + 0.4 * self.flutter);
             // knocks
             let mut knock = 0.0;
             for k in &mut self.knocks {
@@ -291,10 +306,10 @@ impl Synth for Voice {
             if self.noise.uniform() < 0.6 / sr {
                 self.dust = 0.25;
             }
-            let mid = roar + tone + knock + boom + self.dust;
+            let mid = roar + tone + press + knock + boom + self.dust;
             let sl = self.track[0].tick(mid + l, sr);
             let sr_ = self.track[1].tick(mid + r, sr);
-            put(frame, soft(sl * 2.6) * 0.85, soft(sr_ * 2.6) * 0.85);
+            put(frame, soft(sl * 2.6) * 0.75, soft(sr_ * 2.6) * 0.75);
         }
     }
 }

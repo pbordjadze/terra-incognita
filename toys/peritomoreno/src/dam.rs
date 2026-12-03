@@ -26,9 +26,9 @@ pub const HEAD_MAX: f64 = 30.0;
 /// The ice's furthest reach up the shore (m right of the contact).
 pub const FRONT_MAX: f64 = 6.0;
 /// The water from the mountains filling the closed arm (m/s, shortened).
-const INFLOW: f64 = 0.8;
+const INFLOW: f64 = 1.5;
 /// How fast moving water melts the walls of a conduit (per m/s of flow).
-const MELT: f64 = 0.018;
+const MELT: f64 = 0.032;
 /// How fast the ice closes a conduit (per metre of ice pressure not held off by the water).
 const CREEP: f64 = 0.04;
 /// The head at which the water holds the conduit open against the ice's weight (m).
@@ -274,7 +274,7 @@ impl Dam {
     fn tunnel(&mut self, dt: f64, speed: f64, melts: bool, creeps: bool) {
         // (bounded: a tunnel grows over hours, not in a moment)
         let melt = if melts {
-            (MELT * speed * (self.arch + SEEP)).min(2.2)
+            (MELT * speed * (self.arch + SEEP)).min(3.0)
         } else {
             0.0
         };

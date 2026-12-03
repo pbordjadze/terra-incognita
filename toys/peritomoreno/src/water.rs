@@ -3,35 +3,69 @@
 //! the Canal de los Témpanos in front, the blocks and their splashes.
 
 use crate::dam::ARCH_X;
-use crate::needle::{Hand, ICE as BLUE, MILK};
+use crate::needle::{Hand, ICE as BLUE, LENGA, MILK};
 use crate::scene::{hash, Look, K, SHORE_X, WATER_Y};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-/// The seep: while the dam holds and the arm stands above the lake, water forced along the bed under the
-/// ice comes out at its foot, a jet that grows with the head and the conduit.
+/// The seep: while the dam holds, water forced along the bed under the ice comes out at its foot, from the
+/// moment the gap shuts: a glint at the waterline, then a jet that grows with the head and the conduit.
 pub fn seep(h: &mut Hand, l: &Look) {
-    if l.p.front < 0.0 || l.p.arch > 3.0 || l.p.head < 2.0 {
+    let hole = l.seep_hole();
+    if hole <= 0.0 {
         return;
     }
     let ax = SHORE_X + ARCH_X * K;
-    let k = (l.p.head / 20.0).min(1.3) + l.p.arch * 0.3;
-    let hole = 3.0 + 6.0 * k;
-    // the dark mouth at the foot of the ice
-    let pts: Vec<[f64; 2]> = (0..=10)
+    let k = (hole - 8.0) / 14.0;
+    let frame = (l.p.t * 24.0).floor();
+    // the dark mouth at the foot of the ice, its rim scratched afresh each frame
+    let mouth = |q: [f64; 2]| {
+        let dx = (q[0] - ax) / hole;
+        let dy = (l.water - q[1]) / (hole * 0.8);
+        q[1] <= l.water && dx * dx + dy * dy < 1.0
+    };
+    let pts: Vec<[f64; 2]> = (0..=12)
         .map(|i| {
-            let a = PI * i as f64 / 10.0;
-            [ax - hole * a.cos(), l.water - hole * 0.8 * a.sin()]
+            let a = PI * i as f64 / 12.0;
+            let j = 1.0 + 0.12 * (hash(i as f64 + frame * 0.3) - 0.5);
+            [ax - hole * j * a.cos(), l.water - hole * 0.8 * j * a.sin()]
         })
         .collect();
-    h.scratch(&pts, 0.9);
-    let n = (6.0 + 14.0 * k) as usize;
+    h.scratch(&pts, 1.2);
+    // the water in it, bleached white and inked
+    let lo = [ax - hole, l.water - hole];
+    let hi = [ax + hole, l.water + 1.0];
+    h.bleach(lo, hi, 0.0, 1.6, 0.35 + 0.3 * k.min(1.0), &|q| {
+        mouth(q) && q[1] > l.water - hole * 0.35
+    });
+    h.ink(lo, hi, 0.0, 3.0, MILK, 0.35, &mouth);
+    // the glint where it meets the lake, catching the light on some frames and not others
+    for i in 0..3 {
+        if hash(frame * 0.7 + i as f64 * 2.1) > 0.4 {
+            let x = ax + (hash(frame * 1.3 + i as f64) - 0.5) * hole * 1.4;
+            h.prick([x, l.water + 1.0], 1.2 + k);
+        }
+    }
+    // the jet: drops fanned out over the canal, more and further as the head builds
+    let n = (10.0 + 18.0 * k) as usize;
     for i in 0..n {
         let s = hash(i as f64 * 4.3);
         let ph = (l.p.t * (1.2 + k) + s) % 1.0;
         let ang = FRAC_PI_2 + (s - 0.5) * 1.4;
-        let r = hole + ph * (20.0 + 40.0 * k);
+        let r = hole + ph * (24.0 + 50.0 * k);
         let a = [ax + ang.cos() * r, l.water + ang.sin() * r * 0.5];
-        h.scratch(&[a, [a[0] + ang.cos() * 5.0, a[1] + ang.sin() * 3.0]], 0.7);
+        h.scratch(&[a, [a[0] + ang.cos() * 6.0, a[1] + ang.sin() * 3.0]], 0.9);
+    }
+    // the swell it lifts: rings on the canal at its mouth
+    for i in 0..2 {
+        let ph = (l.p.t * 0.5 + i as f64 * 0.5) % 1.0;
+        let rr = hole + ph * (20.0 + 30.0 * k);
+        let ring: Vec<[f64; 2]> = (0..=12)
+            .map(|j| {
+                let a = PI * j as f64 / 12.0;
+                [ax - rr * a.cos(), l.water + 3.0 + rr * 0.2 * a.sin()]
+            })
+            .collect();
+        h.scratch(&ring, 0.8 * (1.0 - ph) + 0.1);
     }
 }
 
@@ -85,8 +119,8 @@ pub fn tunnel(h: &mut Hand, l: &Look) {
     }
 }
 
-/// After the roof falls: the channel between the front and the wall left on the shore, the arm still
-/// pouring through while it is higher.
+/// After the roof falls: the channel between the front and the wall left on the shore, its walls ragged
+/// where the roof broke away, the arm pouring down it toward you while it is higher.
 pub fn gap(h: &mut Hand, l: &Look) {
     if l.p.front >= 0.0 {
         return;
@@ -96,32 +130,116 @@ pub fn gap(h: &mut Hand, l: &Look) {
     if right - left < 1.0 {
         return;
     }
+    let frame = (l.p.t * 24.0).floor();
     let ing = |q: [f64; 2]| l.in_gap(q);
-    let (lo, hi) = ([left, 380.0], [right, l.water]);
+    let top = l.ice_top((left + right) * 0.5) + 6.0;
+    let (lo, hi) = ([left, top - 40.0], [right, l.water]);
+    let rush = (l.p.flow / 9000.0).clamp(0.0, 1.0);
     // the dark channel, its water inked to show where it is scratched; the far arm's light at its top
     h.ink(lo, hi, 0.0, 6.0, MILK, 0.7, &ing);
-    let far = l.lake.max(l.ice_top((left + right) * 0.5) + 8.0);
+    let far = l.lake.max(top + 2.0);
     let band = 10.0 + l.p.head * 2.0;
     h.bleach(lo, hi, 0.0, 2.5, 0.55, &|q| ing(q) && q[1] < far + band);
-    // the water running down the channel toward you, faster while the arm is higher
-    let n = (8.0 + l.p.head * 2.0) as usize;
-    let speed = 0.4 + 0.12 * l.p.head;
+    // the river: as wide as the flow, streaks of it running down toward you, white and green
+    let mid = (left + right) * 0.5;
+    let wide = (right - left) * 0.5 * (0.3 + 0.7 * rush.sqrt()).max(0.25);
+    let fall = (l.water - far).max(1.0);
+    let river = move |q: [f64; 2]| {
+        let u = ((q[1] - far) / fall).clamp(0.0, 1.0);
+        ing(q) && q[1] >= far && (q[0] - mid).abs() < wide * (0.5 + 0.5 * u)
+    };
+    let run = l.p.t * (50.0 + 240.0 * rush);
+    let streak = move |q: [f64; 2]| {
+        let c = (q[0] / 3.0).floor();
+        hash(c * 1.7 + ((q[1] - run - hash(c) * 400.0) / 16.0).floor() * 0.37) > 0.5
+    };
+    let green = |q: [f64; 2]| hash((q[0] / 3.0).floor() * 0.91) > 0.45;
+    h.bleach(lo, hi, FRAC_PI_2, 3.0, 0.22, &river);
+    h.bleach(lo, hi, FRAC_PI_2, 1.8, 0.35 + 0.5 * rush, &|q| {
+        river(q) && streak(q)
+    });
+    h.ink(lo, hi, FRAC_PI_2, 2.5, MILK, 0.55, &|q| {
+        river(q) && green(q)
+    });
+    // the needle down it: white lines racing toward you
+    let n = (12.0 + 30.0 * rush + l.p.head) as usize;
+    let speed = 0.5 + 1.2 * rush;
     for k in 0..n {
         let s = hash(k as f64 * 5.9);
         let ph = (l.p.t * speed + s) % 1.0;
-        let x = left + (right - left) * (0.1 + 0.8 * hash(k as f64 * 1.7));
-        let y = far + (l.water - far) * ph;
+        let x = mid + (hash(k as f64 * 1.7) - 0.5) * 2.0 * wide * (0.5 + 0.5 * ph);
+        let y = far + fall * ph;
         h.scratch(
-            &[[x, y], [x + (s - 0.5) * 2.0, y + 6.0 + 10.0 * ph]],
-            0.5 + 0.5 * ph,
+            &[
+                [x, y],
+                [x + (x - mid) * 0.05, y + 8.0 + 18.0 * ph * (0.4 + rush)],
+            ],
+            0.6 + 0.6 * ph,
         );
     }
-    // its walls, scratched
-    h.scratch(&[[left, l.ice_top(left)], [left - 2.0, l.water]], 1.1);
-    h.scratch(
-        &[[right, l.ice_top(right) + 34.0], [right + 2.0, l.water]],
-        1.0,
-    );
+    // the foam where it meets the canal: a white heap, curls scratched new every frame, spray over it
+    let foam_h = 6.0 + 20.0 * rush;
+    h.bleach(lo, hi, 0.0, 2.0, 0.7, &|q| {
+        river(q) && q[1] > l.water - foam_h * (0.6 + 0.4 * hash((q[0] / 5.0).floor() + frame * 0.1))
+    });
+    for k in 0..(10.0 + 40.0 * rush) as usize {
+        let a = hash(k as f64 * 1.9 + frame * 0.05) * TAU;
+        let c = [
+            mid + (hash(k as f64 * 3.1 + frame * 0.13) - 0.5) * 2.0 * wide,
+            l.water - foam_h * hash(k as f64 * 0.7 + frame * 0.21),
+        ];
+        let pts: Vec<[f64; 2]> = (0..5)
+            .map(|i| {
+                let b = a + i as f64 * 1.0;
+                [c[0] + b.cos() * 3.0, c[1] + b.sin() * 2.0]
+            })
+            .collect();
+        h.scratch(&pts, 0.8);
+    }
+    for k in 0..(6.0 + 26.0 * rush) as usize {
+        let s = hash(k as f64 * 2.3);
+        let age = (l.p.t * 1.5 + s) % 1.0;
+        let vx = (hash(k as f64 * 4.7) - 0.5) * 70.0;
+        let vy = 40.0 + 60.0 * rush * hash(k as f64 * 6.1);
+        let x = mid + (s - 0.5) * wide + vx * age;
+        let y = l.water - foam_h * 0.5 - vy * age + 80.0 * age * age;
+        if y < l.water {
+            h.prick([x, y], 0.8 + 1.2 * (1.0 - age));
+        }
+    }
+    walls(h, l, left, right, rush);
+}
+
+/// The channel's walls, ragged where the roof broke away, blue ice showing on their faces, chips coming off.
+fn walls(h: &mut Hand, l: &Look, left: f64, right: f64, rush: f64) {
+    let ing = |q: [f64; 2]| l.in_gap(q);
+    let moved = l.p.moved.floor();
+    let jag = |side: f64, y: f64| 7.0 * (hash(y * 0.13 + side * 3.0 + moved * 0.01) - 0.3);
+    for (side, x, sign) in [(0.0, left, 1.0), (1.0, right, -1.0)] {
+        let y0 = l.ice_top(x) + if side > 0.5 { 34.0 } else { 6.0 };
+        let pts: Vec<[f64; 2]> = (0..=((l.water - y0) / 8.0) as usize)
+            .map(|i| {
+                let y = (y0 + i as f64 * 8.0).min(l.water);
+                [x + sign * jag(side, y), y]
+            })
+            .collect();
+        h.scratch(&pts, 1.3);
+        let face = |q: [f64; 2]| {
+            let d = (q[0] - x) * sign;
+            ing(q) && q[1] > y0 && d > 0.0 && d < 6.0 + jag(side, q[1]) * 1.4
+        };
+        let (flo, fhi) = ([x - 14.0, y0], [x + 14.0, l.water]);
+        h.bleach(flo, fhi, FRAC_PI_2, 2.0, 0.6, &face);
+        h.ink(flo, fhi, FRAC_PI_2, 3.0, BLUE, 0.7, &face);
+        // ice coming away from the broken edge, chips dropping into the river
+        for k in 0..(3.0 + 5.0 * rush) as usize {
+            let s = hash(k as f64 * 7.3 + side * 11.0);
+            let ph = (l.p.t * (0.5 + 0.4 * s) + s) % 1.0;
+            let y = y0 + (l.water - y0) * ph * ph;
+            let cx = x + sign * (4.0 + 10.0 * s + 6.0 * ph);
+            h.tick([cx, y], 0.6 + 3.0 * s, 2.5 + 2.5 * s, 0.9);
+        }
+    }
 }
 
 /// The Canal de los Témpanos in front: dark water, milky where the light catches it, the ice mirrored in
@@ -218,7 +336,7 @@ pub fn blocks(h: &mut Hand, l: &Look) {
                 l.water + 4.0 - b.vy * b.wet * 3.0
             },
         ];
-        let r = 1.35
+        let r = 1.6
             * b.size
             * K
             * if b.wet < 0.0 {
@@ -247,9 +365,45 @@ pub fn blocks(h: &mut Hand, l: &Look) {
             [c[0] - r * 1.5, c[1] - r * 1.5],
             [c[0] + r * 1.5, c[1] + r * 1.5],
         );
-        h.bleach(lo, hi, 0.7, 2.2, 0.85, &inside);
-        h.ink(lo, hi, 0.7, 3.0, BLUE, 0.6, &inside);
-        h.scratch(&pts, 1.3);
+        // the crack round it, inked dark so it shows against the ice it is breaking from
+        let rim = |q: [f64; 2]| {
+            let inner = [c[0] + (q[0] - c[0]) / 0.72, c[1] + (q[1] - c[1]) / 0.72];
+            inside(q) && !inside(inner)
+        };
+        h.ink(lo, hi, 0.0, 1.6, LENGA, 1.0, &rim);
+        h.ink(lo, hi, FRAC_PI_2, 1.6, BLUE, 1.0, &rim);
+        // washed clean through, a pale blue laid only along one side, outlined hard
+        h.bleach(lo, hi, 0.7, 2.0, 1.0, &inside);
+        h.bleach(lo, hi, -0.7, 2.4, 0.6, &inside);
+        let shade = |q: [f64; 2]| inside(q) && (q[0] - c[0]) * co + (q[1] - c[1]) * s > 0.0;
+        h.ink(lo, hi, 0.7, 3.0, BLUE, 0.45, &shade);
+        h.scratch(&pts, 2.0);
+        // falling: a trail of chips torn off with it, and the air scratched behind it
+        if b.wet < 0.0 && b.vy < -2.0 {
+            let v = (-b.vy).min(40.0);
+            for i in 0..5 {
+                let u = hash(b.seed as f64 * 0.13 + i as f64);
+                let q = [
+                    c[0] + (u - 0.5) * r * 1.6,
+                    c[1] - r - v * (0.4 + 1.2 * hash(u * 9.0)),
+                ];
+                h.prick(q, 1.0 + 1.2 * u);
+            }
+            h.scratch(
+                &[
+                    [c[0] - r * 0.6, c[1] - r * 1.2],
+                    [c[0] - r * 0.6, c[1] - r - v * 1.4],
+                ],
+                0.7,
+            );
+            h.scratch(
+                &[
+                    [c[0] + r * 0.5, c[1] - r * 1.2],
+                    [c[0] + r * 0.5, c[1] - r - v * 1.1],
+                ],
+                0.6,
+            );
+        }
     }
 }
 
@@ -259,15 +413,15 @@ pub fn splashes(h: &mut Hand, l: &Look) {
         let (x, size, age) = (s[0], s[1], s[2]);
         let k = (size / 10.0).clamp(0.4, 2.5);
         if age < 1.2 {
-            let n = (10.0 * k) as usize;
+            let n = (18.0 * k) as usize;
             for i in 0..n {
                 let u = hash(x + i as f64 * 1.9);
                 let v = hash(x * 0.3 + i as f64 * 4.1);
                 let vx = (u - 0.5) * 60.0 * k;
-                let vy = (50.0 + 70.0 * v) * k;
+                let vy = (70.0 + 90.0 * v) * k;
                 let y = l.water - vy * age + 0.5 * 160.0 * age * age;
                 if y < l.water {
-                    h.prick([x + vx * age, y], 1.0 + 1.6 * v);
+                    h.prick([x + vx * age, y], 1.4 + 2.2 * v);
                 }
             }
         }

@@ -24,3 +24,25 @@ place with its water running; the far arm's level is drawn at 2.4 points a metre
 shore visibly; while the dam holds, a seep jets from the ice's foot and grows with the head, and the front
 calves twice as often; blocks are a third bigger and outlined harder; the canal's washes are scattered dabs;
 the sound was brought up to about -17 LUFS.
+
+## Round 2 (fresh critic, from the start film and four stills)
+
+- **Verdict:** not yet. Handsome at once, the striped cliff reads as Bras, the roof's fall a good payoff;
+  from about 20 to 40 s a dead blue wall.
+- **Asked:** (1) start the next tunnel right after the gap closes, a seep or a glint within seconds; (2) the
+  channel was a ruled black rectangle: fill it with rushing water in white and green, foam, spray, ice dropping
+  from ragged edges; (3) make the lake's rise visible while the ice is shut; (4) a thin white line ran down the
+  whole frame in stills 3 and 4; (5) a tapped block too faint: it should break off, fall and splash. The sound
+  fell about 10 dB after the closing: keep tension in the wait, near -16 LUFS throughout.
+
+**Maker:** (1) the seep's mouth opens in the ice the moment the gap shuts, dark with white water in it, a
+glint at the waterline and rings on the canal, growing with the head; the arm fills about twice as fast and the
+melting is quicker to match, so the next breakthrough comes about 13 s after the closing (at 33 s of the
+start film, not 51) and the arm still peaks under 26 m; (2) the channel's walls are ragged and show blue ice,
+a river runs down it in white and green streaks as wide as the flow, a heap of foam and spray where it meets
+the canal, chips falling from both edges; (3) the far water climbs 3.6 points a metre, not 2.4, under a hard,
+wavering scratched line with a bright strip below it, drowning the far forest as it rises; (4) the projector's
+running scratch is now a short stretch on a few frames, in a new place on each, flickering; (5) blocks have a
+dark inked crack round them, so they show against the ice, a harder outline, a trail of chips while they fall,
+and bigger splashes; (sound) while the dam is shut a low groan swells with the head, the knocks quicken and
+every third cracks; the wait measures -16 LUFS (was -24), the film -15.5.

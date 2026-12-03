@@ -48,8 +48,8 @@ of Argentino Lake" (the toy's ceiling; the paper's measured range is 10–26 m).
 **In the toy** (`src/dam.rs`). The arm fills while the dam stands. The conduit under the ice is opened by the
 melting of the water running through it (faster the bigger the conduit and the higher the head) and closed by the
 ice's weight where the water's pressure does not hold it off: the competition the paper names ("water pressure
-and melting"), written in the simplest form that has the instability (below a head of about 18 m the ice wins,
-above it the melting runs away). Once open to the air the tunnel goes on growing from the water at its waterline
+and melting"), written in the simplest form that has the instability (while the arm is low the ice wins; once it
+stands about 20 m above the lake the melting runs away). Once open to the air the tunnel goes on growing from the water at its waterline
 and its falling blocks as the flow drops, and the roof falls when it is thin. The front advances and shuts the
 gap. **Invented:** the rates (a cycle of months to years and a drain of days run in about a minute), the exact
 form of the melting and closing laws, the roof's breaking thickness, the size of the falling blocks, the view's
@@ -91,5 +91,6 @@ is coarse.
   holds and quicker as the tunnel's roof thins; the dammed arm is a hand-drawn cycle on the track, a semitone a
   metre of head, so you hear it rise and drain; the water's roar is the track's noise, fluttering at the 24
   frames a second of a track made frame by frame; blocks are scratches across the track and bursts of noise for
-  their splash; the roof's fall all of them over a low drawn boom. All through a 16 mm optical track's narrow
+  their splash; the roof's fall all of them over a low drawn boom; while the dam is shut the arm's weight on it
+  is a low groan on the track, swelling as it rises, with the ice cracking now and then. All through a 16 mm optical track's narrow
   band and hiss. **Invented:** every pitch and level; no recording of Bras's tracks was heard.

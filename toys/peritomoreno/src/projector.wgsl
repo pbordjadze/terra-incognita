@@ -6,7 +6,7 @@
 //     frame because every frame was washed by hand
 //   the inks: transparent dyes, each subtracting its colour (Beer's law): two inks over each other darken
 //   the strip: no camera, so no grain of a second exposure; but the print's dust (black on the clear film),
-//     and the wear of the projector's gate scratching the black (white flecks, a running line now and then)
+//     and the wear of the projector's gate scratching the black (white flecks, a short run of scratch now and then)
 //   the projector: its gate steadies the strip a little unevenly (p0.xy weave, px), its shutter flickers
 //     (p0.w), a warm tungsten lamp falling off at the corners
 // p0.z: the frame number; p1.x: pixels a point; p1.y: 1 for Reduce Motion (the strip held still); p1.z where
@@ -51,11 +51,15 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let cell = floor(px / (2.2 * ppp));
   let fleck = select(0.0, 1.0, hash2(cell + vec2<f32>(fe * 3.1, fe * 1.7)) > 0.9993) * (1.0 - still);
   light = light + vec3<f32>(0.55, 0.52, 0.45) * fleck;
-  // a running scratch down the strip, now and then, wandering a little
-  let rk = floor(e / 37.0);
-  let run_on = select(0.0, 1.0, hash2(vec2<f32>(rk, 9.3)) > 0.6) * (1.0 - still);
+  // a scratch run into a few frames of the strip, now and then: a short stretch of it, in a different place
+  // on each frame it crosses, flickering as the gate catches it
+  let rk = floor(e / 7.0);
+  let flick = select(0.0, 1.0, hash2(vec2<f32>(e, 5.7)) > 0.35);
+  let run_on = select(0.0, 1.0, hash2(vec2<f32>(rk, 9.3)) > 0.7) * flick * (1.0 - still);
   let rx = (0.1 + 0.8 * hash2(vec2<f32>(rk, 1.1))) * size.x + 3.0 * ppp * sin(e * 0.4 + uv.y * 3.0);
-  let run_line = clamp(1.0 - abs(px.x - rx) / (0.6 * ppp), 0.0, 1.0) * run_on;
+  let ry = hash2(vec2<f32>(e, 3.3));
+  let along = clamp(1.0 - abs(uv.y - ry) / 0.07, 0.0, 1.0);
+  let run_line = clamp(1.0 - abs(px.x - rx) / (0.6 * ppp), 0.0, 1.0) * run_on * along;
   light = light + vec3<f32>(0.35, 0.33, 0.3) * run_line * (1.0 - clear);
 
   // the lamp: warm, flickering with the shutter, falling off to the corners
