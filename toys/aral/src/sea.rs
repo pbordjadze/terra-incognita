@@ -223,7 +223,6 @@ impl Sea {
             self.year = YEAR_0;
         }
         self.year = self.year.clamp(YEAR_0, 1e6);
-        self.on = [true; 3];
         self.events.clear();
         self.levels(h);
         self.joined = PAIRS.map(|(a, b)| self.level[a].min(self.level[b]) > self.pass(a, b, h));

@@ -39,7 +39,7 @@ impl Map {
         );
         let mut elev = Vec::with_capacity(w * h);
         let mut basin = Vec::with_capacity(w * h);
-        for c in px.data.chunks_exact(4) {
+        for c in px.data.as_chunks::<4>().0 {
             elev.push((c[0] as f32 * 256.0 + c[1] as f32) / 200.0 - 30.0);
             basin.push(((c[2] as u32 + 32) / 64).min(3) as u8);
         }

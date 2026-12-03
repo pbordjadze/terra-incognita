@@ -331,7 +331,7 @@ impl Track {
     fn take(&mut self, sr: f32) {
         let mut cues = std::mem::take(&mut self.cues);
         if let Ok(mut e) = self.ears.try_lock() {
-            cues.extend(e.cues.drain(..));
+            cues.append(&mut e.cues);
             self.south = e.south;
             self.north = e.north;
             self.amu = e.amu;
@@ -382,10 +382,10 @@ impl Track {
         let i = self.strum_i;
         self.strum_i = (i + 1) % FIGURE.len();
         let note = D3 * 2f32.powf(FIGURE[i] as f32 / 12.0);
-        let accent = if i % 2 == 0 { 1.0 } else { 0.6 };
+        let accent = if i.is_multiple_of(2) { 1.0 } else { 0.6 };
         let amp = 0.22 * accent * (0.3 + 0.7 * self.north);
         self.pluck(note, amp, sr);
-        if i % 4 == 0 {
+        if i.is_multiple_of(4) {
             self.pluck(note * 4.0 / 3.0, amp * 0.6, sr);
         }
     }
@@ -438,12 +438,12 @@ impl Synth for Track {
             }
             let pink = self.pink.tick(self.noise.white());
             // the rivers' water
-            let amu = self.filt[2].tick(pink, 900.0, 0.9, sr).band * self.amu.sqrt() * 0.22;
-            let syr = self.filt[3].tick(pink, 1300.0, 0.9, sr).band * self.syr.sqrt() * 0.18;
+            let amu = self.filt[2].tick(pink, 900.0, 0.9, sr).band * self.amu.sqrt() * 0.12;
+            let syr = self.filt[3].tick(pink, 1300.0, 0.9, sr).band * self.syr.sqrt() * 0.10;
             // the wind over the bare seabed, and the gusts of a storm
             self.gust *= 1.0 - 1.2 / sr;
             self.roar *= 1.0 - 0.9 / sr;
-            let wind_amt = 0.05 * self.bare + 0.18 * self.gust + 0.05 * self.storm.min(1.0);
+            let wind_amt = 0.02 * self.bare + 0.12 * self.gust + 0.02 * self.storm.min(1.0);
             let wind = self.lp[1].low(pink, 250.0 + 900.0 * self.gust, sr) * wind_amt * 2.5;
             let roar = self.lp[2].low(self.noise.white(), 500.0, sr) * self.roar * 0.6;
             let (hl, hr) = self.hits(sr);
@@ -455,7 +455,7 @@ impl Synth for Track {
             // the optical track: one band, hiss; then gently limited
             let l = self.optical[0].tick(l, sr);
             let r = self.optical[1].tick(r, sr);
-            put(frame, l.tanh(), r.tanh());
+            put(frame, (l * 2.4).tanh(), (r * 2.4).tanh());
         }
     }
 }
