@@ -75,7 +75,7 @@ impl Crater {
     /// The jet's flame: tongues rising from the vent.
     fn jet(&mut self, v: &Vent, dt: f32) {
         let s = v.strength();
-        let n = (s * 90.0 * dt + self.rand()) as usize;
+        let n = (s * 110.0 * dt + self.rand()) as usize;
         for _ in 0..n {
             let a = self.rand();
             let b = self.rand();
@@ -86,8 +86,8 @@ impl Crater {
                 vx: (b - 0.5) * 3.0,
                 vy: -(11.0 + 12.0 * c) * (0.6 + 0.4 * s.min(2.0)),
                 age: 0.0,
-                life: 0.35 + 0.45 * a * (0.6 + 0.4 * s.min(2.5)),
-                size: 0.9 + 0.7 * b + 0.4 * v.burst.min(2.0),
+                life: 0.4 + 0.6 * a * (0.6 + 0.4 * s.min(2.5)),
+                size: 1.0 + 0.8 * b + 0.4 * v.burst.min(2.0),
                 jet: 1.0,
             });
         }

@@ -225,7 +225,7 @@ impl Synth for Voice {
             // the optical track: one band and its grain for both sides
             let m = self.track.tick(0.5 * (l + r), sr);
             let side = 0.5 * (l - r);
-            put(frame, soft((m + side) * 0.42), soft((m - side) * 0.42));
+            put(frame, soft((m + side) * 0.3), soft((m - side) * 0.3));
         }
     }
 }

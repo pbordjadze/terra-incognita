@@ -98,8 +98,13 @@ pub struct Strip {
     /// two strips: the one projected, and the next drawing being painted on the other
     density: [wgpu::TextureView; 2],
     projector: [Backdrop; 2],
+    /// the strip while its paint is wet, and the drying that takes it to the back strip
+    wet: wgpu::TextureView,
+    dry: Backdrop,
     front: usize,
     cells: Vec<[f32; 4]>,
+    /// this drawing's blue: mixed afresh for every frame painted, a little cobalt, cyan or ultramarine
+    blue: [f32; 3],
     /// the strip's pixels and its pixels a point (half the screen's), and the screen's
     size: [u32; 2],
     ppp: f32,
@@ -128,13 +133,18 @@ impl Strip {
                 &density[i],
             )
         });
+        let wet = texture(ctx, "ijen-wet");
+        let dry = Backdrop::textured(&ctx.gpu, "ijen-dry", include_str!("dry.wgsl"), &wet);
         Strip {
             field,
             painter: Painter::new(&ctx.gpu),
             density,
             projector,
+            wet,
+            dry,
             front: 0,
             cells: vec![[0.0; 4]; NX * NY],
+            blue: BLUE,
             size: half(ctx),
             ppp: ctx.ppp as f32 * 0.5,
             screen: [ctx.width.max(1), ctx.height.max(1)],
@@ -144,7 +154,7 @@ impl Strip {
 
     pub fn ready(&mut self) -> bool {
         let [a, b] = &mut self.projector;
-        self.field.ready() & a.ready() & b.ready()
+        self.field.ready() & a.ready() & b.ready() & self.dry.ready()
     }
 
     pub fn resize(&mut self, ctx: &Ctx) {
@@ -201,21 +211,44 @@ impl Strip {
             center: [0.0, 0.0],
             p: [dd, self.ppp, wind, 0.0, 0.0, 0.0, 0.0, 0.0],
         };
-        let back = &self.density[1 - self.front];
         self.field
-            .render(&ctx.gpu, enc, back, self.size, &params, true);
+            .render(&ctx.gpu, enc, &self.wet, self.size, &params, true);
     }
 
     /// The second half: wiped, dyed, smeared, spotted and scratched; then it is the one projected.
     pub fn finish(&mut self, ctx: &Ctx, enc: &mut wgpu::CommandEncoder, c: &Crater, d: i64) {
         let seed = d.rem_euclid(1 << 30) as u32;
+        let (a, b) = (h(seed, 11) - 0.5, h(seed, 12) - 0.5);
+        self.blue = [
+            BLUE[0] + a * 0.8,
+            BLUE[1] + b * 0.9,
+            BLUE[2] + (a - b) * 0.15,
+        ];
         self.wipe_sulfur(c, seed);
         self.wipe_fire(c, seed);
         self.chips(c);
         self.smears(c, seed);
         self.drops(seed);
+        self.painter
+            .render(&ctx.gpu, enc, &self.wet, self.size, None);
+        let params = BackdropParams {
+            time: 0.0,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                d.rem_euclid(9973) as f32,
+                self.ppp,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ],
+        };
         let back = &self.density[1 - self.front];
-        self.painter.render(&ctx.gpu, enc, back, self.size, None);
+        self.dry.render(&ctx.gpu, enc, back, self.size, &params);
+        // scratched after it has dried
         self.scratches(c, seed);
         let back = &self.density[1 - self.front];
         self.painter.render(&ctx.gpu, enc, back, self.size, None);
@@ -250,7 +283,22 @@ impl Strip {
                     sulfur_dye(t)
                 };
                 self.painter
-                    .line(a, b, r, r * 0.7, dens(dye, (0.6 + l).min(0.95)));
+                    .line(a, b, r, r * 0.35, dens(dye, (0.6 + l).min(0.95)));
+                // its likeness in the lake below, if near
+                let hh = self.size[1] as f32;
+                let sh = crater::shore(a[0] / self.size[0] as f32) * hh;
+                let dy = sh - a[1];
+                if dy > 0.0 && dy < hh * 0.1 {
+                    let m = [a[0], sh + dy * 0.9];
+                    let fade = 1.0 - dy / (hh * 0.1);
+                    self.painter.line(
+                        m,
+                        [m[0], m[1] + r],
+                        r * 0.9,
+                        r,
+                        dens(mix3(dye, [3.0, 1.6, 1.4], 0.45), 0.45 * fade),
+                    );
+                }
             }
         }
     }
@@ -266,8 +314,12 @@ impl Strip {
             let head = self.px(l.x + j * 0.4, l.y);
             let tail = self.px(l.x - l.vx * 0.16, l.y - l.vy * 0.16);
             let r = cw * l.size * 0.7 * (1.0 - f * 0.6);
-            let dye = mix3(BLUE_CORE, BLUE, (f * 1.8 + 0.4 * (1.0 - l.jet)).min(1.0));
-            let tip = mix3(BLUE, VIOLET, f);
+            let dye = mix3(
+                BLUE_CORE,
+                self.blue,
+                (f * 1.8 + 0.4 * (1.0 - l.jet)).min(1.0),
+            );
+            let tip = mix3(self.blue, VIOLET, f);
             let phase = n as f32 * 1.7 + l.age * 9.0;
             let mut p = tail;
             for s3 in 1..=3 {
@@ -279,7 +331,7 @@ impl Strip {
                 ];
                 let rr = r * (1.15 - 0.3 * q);
                 let col = mix3(dye, tip, q * q);
-                self.painter.line(p, next, rr, rr * 0.55, dens(col, 0.8));
+                self.painter.line(p, next, rr, rr * 0.3, dens(col, 0.85));
                 p = next;
             }
             // its likeness in the lake, broken by the ripples
@@ -353,9 +405,9 @@ impl Strip {
             let r = (5.0 + 16.0 * h(seed, n + 302)) * k;
             let p = [u * w, v * hh];
             self.painter
-                .disc(p, r, 2.0 * k, dens([1.5, 1.45, 1.1], 0.45));
+                .disc(p, r, 2.0 * k, dens([1.9, 1.85, 1.4], 0.3));
             self.painter
-                .glow_ring(p, r, 1.2 * k, 1.0 * k, dens([0.7, 0.7, 0.6], 1.0));
+                .glow_ring(p, r, 1.0 * k, 1.0 * k, dens([0.25, 0.25, 0.2], 1.0));
         }
     }
 
