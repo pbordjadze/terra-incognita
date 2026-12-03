@@ -33,7 +33,7 @@
 //!   "shots": [0.5, { "t": 3.5, "name": "pinched" }],
 //!   "film": { "from": 0, "to": 8, "every": 0.1, "fingers": true },
 //!   "audio": true,
-//!   "strict_taps": false, "first_info": false }
+//!   "strict_taps": false, "first_info": false, "native_chrome": false }
 //! ```
 //!
 //! `shots` are written as `<out>/<name or t>.png` (and, with `--stretch`, a contrast-stretched copy
@@ -406,29 +406,6 @@ fn sense_items(e: &Event, ev: usize, out: &mut Vec<Item>) {
     }
 }
 
-/// A place as a point now: a point is itself, a name is looked up in the toy's `anchors`, a
-/// longitude and latitude go through the toy's `project`.
-pub fn resolve(
-    place: &Place,
-    anchors: impl FnOnce() -> Vec<(String, [f64; 2])>,
-    project: impl FnOnce([f64; 2]) -> Option<[f64; 2]>,
-) -> anyhow::Result<[f64; 2]> {
-    match place {
-        Place::At(p) => Ok(*p),
-        Place::Named(n) => {
-            let all = anchors();
-            match all.iter().find(|(k, _)| k == n) {
-                Some((_, p)) => Ok(*p),
-                None => {
-                    let names: Vec<&str> = all.iter().map(|(k, _)| k.as_str()).collect();
-                    Err(anyhow::anyhow!("plan: no place named {n:?} (the toy names {})", if names.is_empty() { "none".to_string() } else { names.join(", ") }))
-                }
-            }
-        }
-        Place::LonLat { lonlat } => project(*lonlat).ok_or_else(|| anyhow::anyhow!("plan: {lonlat:?} has no point (the toy has no globe projection, or the place is behind the globe)")),
-    }
-}
-
 /// A headless GPU (Vulkan on Linux, Metal on a Mac).
 pub fn gpu() -> anyhow::Result<Gpu> {
     crate::clock::headless(); // (no frame's work is cut short by a slow machine: `Toy::warm`)
@@ -514,9 +491,11 @@ impl<T: Toy> Run<T> {
         let mut ctx = Ctx::new(gpu, Box::new(DirAssets(assets_dir(name))), w, h, ppp);
         ctx.night = plan.night;
         ctx.reduce_motion = plan.reduce_motion;
+        ctx.native_chrome = plan.native_chrome;
         let mut host = Host::<T>::new(ctx)?;
         let strict = items.len() == schedule(&plan.events).len();
         host.first_info.on = plan.first_info;
+        host.info.native = plan.native_chrome;
         host.toy.settings(&mut host.ctx);
         if let Some(s) = &plan.restore {
             host.toy.restore(&mut host.ctx, s);
@@ -537,6 +516,14 @@ impl<T: Toy> Run<T> {
             let it = self.items[self.next];
             match it.what {
                 What::Pointer { id, phase, pos } => {
+                    let button = events[it.ev].places.native_button(it.t);
+                    if let Some(b) = button.filter(|_| self.host.ctx.native_chrome) {
+                        if phase == Phase::Up {
+                            self.host.send(b); // (the frame's own button: pressed as the phone's is)
+                        }
+                        self.next += 1;
+                        continue;
+                    }
                     if self.resolved[it.ev].is_none() {
                         let mut p = [[0.0; 2]; 9];
                         for (s, place) in events[it.ev].places.slots().iter().enumerate() {

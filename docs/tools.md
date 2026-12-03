@@ -1,7 +1,7 @@
 # Terra's shared tools
 
-The tools outside the toy kit: the builders of the Earth's data that Adrift and the toys borrow, the
-checks, and delivery. The kit, the toys' and Adrift's own tools have their table in `docs/kit.md` › The
+The tools outside the toy kit: the builders of the Earth's data that the toys borrow, the
+checks, and delivery. The kit's and the toys' own tools have their table in `docs/kit.md` › The
 tools. Read it before you build; add to it when you do.
 
 **The rules**
@@ -23,17 +23,17 @@ Rebuild, never hand-edit.
 
 | Tool | Writes | Run | Used by |
 | --- | --- | --- | --- |
-| Globe | `Globe/` (distance fields `geo.png`, `terrain.png`, `ids.png`, `globe.json`, fonts) | `python3 tools/globe/build.py <cache>` | Adrift, the toys (`manifest.json`) |
-| Ground | `Globe/ground/` (twelve months' land, sea ice, sea floor), `regions.json` | `python3 tools/globe/ground.py <cache>` | Adrift, the toys |
-| Night | `Globe/ground/night.jpg` (Black Marble) | `python3 tools/globe/night.py <cache>` | Adrift, the toys |
-| Ocean | `Globe/ocean/OceanCurrents.png`, `OceanStream.png` (NOAA drifters) | `python3 tools/ocean/build.py <cache>` | Adrift |
+| Globe | `Globe/` (distance fields `geo.png`, `terrain.png`, `ids.png`, `globe.json`, fonts) | `python3 tools/globe/build.py <cache>` | the toys (`manifest.json`) |
+| Ground | `Globe/ground/` (twelve months' land, sea ice, sea floor), `regions.json` | `python3 tools/globe/ground.py <cache>` | the toys |
+| Night | `Globe/ground/night.jpg` (Black Marble) | `python3 tools/globe/night.py <cache>` | the toys |
+| Ocean | `Globe/ocean/OceanCurrents.png`, `OceanStream.png` (NOAA drifters) | `python3 tools/ocean/build.py <cache>` | no app since Adrift's retirement (Dec 3, 2026) |
 
 ## Checks and tests
 
 | Tool | What it checks | Run | Where it runs |
 | --- | --- | --- | --- |
 | Linters | rustfmt and clippy `-D warnings` (host, iOS, wasm32), ruff, shellcheck, actionlint, SwiftLint, each stock but for the rules loosened with reasons in `ruff.toml`, `.swiftlint.yml`, `.github/actionlint.yaml` | `bash ci/lint.sh [rust\|python\|shell\|actions\|swift\|fix]` (pinned tools: `tools/requirements.txt` in `.venv`) | `lint.yml`, first in every workflow |
-| Same pictures | every toy's plans and Adrift's scenes played in two checkouts, compared pixel for pixel: a dependency bump changes nothing on screen | `python3 tools/toys/same_pictures.py play <checkout> <out>`, `compare <a> <b>` | by hand (Linux, Mesa's Vulkan) |
+| Same pictures | every toy's plans played in two checkouts, compared pixel for pixel: a dependency bump changes nothing on screen | `python3 tools/toys/same_pictures.py play <checkout> <out>`, `compare <a> <b>` | by hand (Linux, Mesa's Vulkan) |
 | Opening times | each toy Terra holds: what a touch on its light does at once, then its warming (`Toy::warm`): its slices, the longest, all of it. A slice past a few milliseconds is a stall; the web's WebAssembly is two to three times slower, with one thread | `python3 tools/toys/assets.py terra`, then `cargo run -p terra --bin terra-open-times --release [-- <toy id>…]` (in `toys/`) | by hand (Linux, Mesa's Vulkan) |
 | Whole frames | Terra's frames as a reader meets them: each toy's card raised and the toy opened as a touch would (warmed in frame-sized slices by the device's clock), played with a finger, left by the Earth mark; and the Earth turned. Each frame's CPU part (finger and update) and its drawing (encoded and waited for on lavapipe, which ranks the GPU-heavy toys against each other, not a phone's number); `--slow` prints each frame over 50 ms by its parts. Run twice: a first run holds Mesa's cold shader cache's seconds-long stalls | `python3 tools/toys/assets.py terra --link`, then `cargo run -p terra --bin terra-frame-times --release [-- --ppp 1 --seconds 6 --slow <toy id>…]` (in `toys/`) | by hand (Linux, Mesa's Vulkan) |
 | Web frames | Terra on the web, each toy's page opened on its link and Open pressed, the opening watched and a finger dragged: every animation frame's callback (the WebAssembly's update and WebGPU calls) timed on the page's clock, the worst while opening and the 1-in-100 while playing. The drawing runs in SwiftShader, so the gap between frames is not the toy's | `xvfb-run -a node tools/toys/web_frame_times.cjs <url> [--webgl] [toy id …]` (a served web build: CI's `web` branch or `web_build.sh`) | by hand |
@@ -57,8 +57,10 @@ Rebuild, never hand-edit.
 | Tool | What it does | Run |
 | --- | --- | --- |
 | Versions | Rust (`rust-toolchain.toml`, installed by `ci/rust.sh`), Xcode (`ci/xcode.sh`), crates (`Cargo.toml` + `Cargo.lock`), actions, Python (`tools/requirements.txt`); Dependabot's weekly grouped bumps | CLAUDE.md › Staying current; `.github/dependabot.yml` |
-| SideStore | the source JSON listing every app's newest IPAs (`ci/sidestore_apps.json`) | `ci/sidestore_source.py`, `ci/sidestore_publish.sh`; `toys.yml` and `adrift.yml` after a release |
+| SideStore | the source JSON listing every app's newest IPAs (`ci/sidestore_apps.json`) | `ci/sidestore_source.py`, `ci/sidestore_publish.sh`; `toys.yml` after a release |
 | Terra for the web | Terra's library as WebAssembly (`toys/terra-web`: the iPhone shell's calls for JavaScript) with its page and data, a directory any static server serves; `--shot` screenshots it headless (`webgpu_shot.cjs`). On `main` CI pushes it to the `web` branch, which the owner's site serves at an unlisted path | `bash tools/toys/web_build.sh [out-dir] [--shot]`; `toys.yml`'s `web` job |
+| App Store screenshots | Terra's own plans played at the store's sizes (iPhone 6.9" and 6.3", iPad 13") with the iPhone's chrome (`"native_chrome": true` in a plan: its glass buttons, sheet and titles drawn by `tools/kit/shell_text.py`), the chosen frames copied out in order without alpha, and a contact sheet each; a shot whose toy didn't open at a size is left out, said so. Re-run when a toy, the shell or the in-app text changes them | `python3 tools/toys/store_shots.py <out-dir> [--sizes iphone-6.9,iphone-6.3,ipad-13]` |
+| Acknowledgements | the data, the type and every crate Terra links, with the notices their licences ask for: `ACKNOWLEDGEMENTS.md` (the owner's site serves it for the store) and `toys/ios/Settings.bundle` (Settings › Terraforma › Acknowledgements), checked against `Cargo.lock` by `ci/lint.sh`. Run it when Cargo.lock changes or a toy brings data whose licence asks for credit (its line goes in `DATA`) | `python3 tools/toys/notices.py [--check]` |
 | Terra for Android | Terra's library for Android (`toys/terra-android`: the frame core behind JNI) in the Kotlin frame (`toys/android`: Compose, Material 3), its data and icon, as `terra.apk` (signed with the debug key, so anyone can install it) | `BUILD=<n> bash toys/android/build.sh [out-dir]`; `toys.yml`'s `apk` job |
 | Terra's Android icon | `toys/terra/icon.png` as an adaptive launcher icon: the dusk sky as the background layer, the flock in the safe zone as the foreground, and a themed (monochrome) layer; its output is committed, rerun when the icon changes | `python3 tools/toys/android_icon.py toys/terra/icon.png toys/android/app/src/main/res` |
 | Terra in an emulator | Terra's APK installed and opened on an Android emulator or a phone on adb: the Earth, a toy (the intent's `toy` extra) and its sheet, screenshotted; fails if the app closes, never starts its toy, or logs a GPU error or a panic; and reports the frames' pacing with a finger dragged on the Earth and in the toy (SurfaceFlinger's present times: the median, the vsyncs missed, the worst) | `bash tools/toys/android_launch.sh <apk> [out-dir] [toy]`; `toys.yml`'s `apk` job |
