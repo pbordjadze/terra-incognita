@@ -26,3 +26,15 @@ washes what dye does on gelatine: it runs to the edge as it dries and pools in a
 judge: the sound by ear; how the six-a-second dissolve feels under a finger. | Ship: nearly; the fills read
 as a computer's.
 Maker's answer: taken (a pooled rim inside every wash's edge, the shelf's too). · Conductor: continue.
+
+## Round 3 · 2026-12-03 12:30 ET · build 8cb36fb7 + quieter glass, spread steps · critic: the maker (no fresh critic available)
+First: the island and the plume as before, its washes now rimmed like dye that dried; a tap's rust ring and
+then, over three seconds, a round green patch that drifts off and is drawn out by the eddies; strokes
+curling the ribbon into pairs of whorls. | Weakest: a patch tapped into the slow water between the jets
+stays round for a while before the eddies take it, reading as a target rather than a bloom. | Change: none
+taken this round: it is polish (two rounds of real change came before), and it shows the real thing (slow
+water between fronts). The sound's glass drone was turned down by half and the tape's saturation eased,
+from its spectrogram: the steady 392 Hz loop sat over everything. | Couldn't judge: the sound by ear; the
+dissolve on a phone. | Ship: yes, for Paul's look.
+Maker's answer: declined (polish). · Conductor: done after three rounds. Left for Paul: a fresh critic's eye
+(none could be spawned here), the sound by ear, and whether six drawings a second feels alive on a phone.

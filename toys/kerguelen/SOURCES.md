@@ -10,8 +10,8 @@ while it was built (December 3, 2026). What is drawn rather than measured is sai
 - **The sea floor**: Mapzen's Terrarium elevation tiles on the AWS Open Data registry (zoom 6), whose depths
   here come from SRTM15+ / GEBCO. Built into `data/sea.bin` by the same tool. The light and dark blue of the
   drawing is the plateau shallower than 1000 m and the deep sea.
-- **The map** is turned so the current runs down the phone: east is down, north to the right. Heard Island is
-  the small white island on the left, under its ice.
+- **The map** is turned so the current runs down the phone: east is down, north to the right. A phone shows
+  1650 km of it from the islands down; Heard Island (drawn white, under its ice) shows only on a wide screen.
 
 ## The bloom
 
@@ -54,7 +54,8 @@ the ACC, not measured here. Eddies are drifting vortices of a drawn size and lif
 growth, death and iron use are a three-number model tuned so a season's shape plays out in minutes; a toy
 second is a day and a half. The chlorophyll's bands (0.6, 1.2, 2.2 mg/m³ against an open sea of 0.25) are
 chosen for the drawing; Mongin et al. report a model's peak of 2.5 mg/m³ on the plateau. The plateau's iron
-and the shore's are each one rate. A tap is a small iron-fertilisation experiment, which the real ocean has
+and the shore's are each one rate. With the iron switched off, what is left in the water is used and sinks ten
+times faster than with it on, so the switch shows in seconds rather than weeks. A tap is a small iron-fertilisation experiment, which the real ocean has
 seen (SOIREE, EisenEx), but not here.
 
 **A fact in the brief, checked**: "the summer phytoplankton bloom fed by the islands' iron, swirling
@@ -84,8 +85,8 @@ Drawn as the first season of *Les Shadoks* (Jacques Rouxel, ORTF Service de la R
 
 **As built** (`src/drawing.rs`, `src/sheet.wgsl`, `src/camera.wgsl`): six drawings a second (one with Reduce
 Motion). Each is drawn anew from the sea as it is: flat washes of colour as if laid on the gelatine (the
-deep sea, the plateau, the bloom's three strengths, the land), each wash a little uneven and a little out of
-register with the ink; lines in ink only at edges (the coast in black, the bloom's edges in green ink), the
+deep sea, the plateau, the bloom's three strengths, the land), each wash a little uneven, a little out of
+register with the ink, and darker in a rim inside its edge where the dye ran and pooled as it dried; lines in ink only at edges (the coast in black, the bloom's edges in green ink), the
 pen's line wandering differently each drawing; iron stippled in rust; the current's lines and a tap's ring
 inked over. The drawing is lit from behind (the colours act as filters on a warm lamp). Every frame shows the
 last two drawings through the turning polariser, the older at cos² of its angle and the newer at sin²

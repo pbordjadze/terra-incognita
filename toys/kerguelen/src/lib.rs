@@ -15,7 +15,7 @@ pub mod sea;
 pub mod sound;
 
 use drawing::{Drawing, View};
-use sea::{Sea, DAYS_PER_S, STEPS_HZ};
+use sea::{Sea, DAYS_PER_S, PARTS, STEPS_HZ};
 use sound::Sound;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
@@ -50,6 +50,8 @@ pub struct Kerguelen {
     fingers: Vec<Finger>,
     t: f64,
     owed: f64,
+    /// the next part of the step to do
+    part: u32,
     warmed: f32,
     /// the drawing on the strip now (None: none yet)
     drawn: Option<i64>,
@@ -146,6 +148,7 @@ impl Toy for Kerguelen {
             fingers: Vec::new(),
             t: 0.0,
             owed: 0.0,
+            part: 0,
             warmed: 0.0,
             drawn: None,
             due: 0,
@@ -220,12 +223,19 @@ impl Toy for Kerguelen {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         let dt = dt.clamp(0.0, 0.1);
-        self.owed = (self.owed + dt * STEPS_HZ).min(3.0);
+        // a step's parts spread over the frames: one a frame, more only to catch up
+        let parts = PARTS as f64;
+        self.owed = (self.owed + dt * STEPS_HZ * parts).min(3.0 * parts);
         let day = DAYS_PER_S / STEPS_HZ as f32;
-        while self.owed >= 1.0 {
+        let mut done = 0;
+        while self.owed >= 1.0 && (done == 0 || self.owed >= parts) {
             self.owed -= 1.0;
-            self.sea.step(day);
-            self.drawing.drift(&self.sea, day, (1.0 / STEPS_HZ) as f32);
+            done += 1;
+            self.sea.step_part(self.part, day);
+            self.part = (self.part + 1) % PARTS;
+            if self.part == 0 {
+                self.drawing.drift(&self.sea, day, (1.0 / STEPS_HZ) as f32);
+            }
         }
         // a finger held still drips a little more iron in
         let ppp = ctx.ppp;
@@ -241,6 +251,9 @@ impl Toy for Kerguelen {
             }
         }
         self.due = (t * self.hz()).floor() as i64;
+        // the next drawing's map, readied as the time to it passes
+        let along = (t * self.hz() - self.due as f64) as f32;
+        self.drawing.prepare(&self.sea, (along * 1.25).min(1.0));
         self.listen();
     }
 

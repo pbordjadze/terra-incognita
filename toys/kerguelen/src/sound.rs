@@ -192,7 +192,7 @@ impl Voice {
                 (self.glass_ph[i] + 392.0 * r * self.glass_speed * speed / sr).fract();
             glass += (self.glass_ph[i] * TAU).sin() / (1.0 + i as f32 * 1.6);
         }
-        let glass = glass * swirl * 0.07 * (0.6 + 0.4 * (self.loop_ph * TAU * 5.0).sin());
+        let glass = glass * swirl * 0.035 * (0.6 + 0.4 * (self.loop_ph * TAU * 5.0).sin());
 
         // the flute and the plop
         let fa = if self.flute.sounding() {
@@ -240,7 +240,7 @@ impl Voice {
         let hiss = self.hiss_lp.low(w, 6000.0, sr) * 0.006;
         let l = self.tape_lp[0].low(dry_l + el * 0.55 + hiss, 9000.0, sr);
         let r = self.tape_lp[1].low(dry_r + er * 0.55 + hiss, 9000.0, sr);
-        (rest((l * 1.3).tanh() * 0.8), rest((r * 1.3).tanh() * 0.8))
+        (rest((l * 0.9).tanh() * 1.05), rest((r * 0.9).tanh() * 1.05))
     }
 }
 

@@ -27,8 +27,9 @@ pub const W_KM: f32 = 1112.0;
 pub const H_KM: f32 = 2004.0;
 /// Days a toy second.
 pub const DAYS_PER_S: f32 = 2.5;
-/// Simulation steps a toy second.
+/// Simulation steps a toy second, and the parts a step is done in.
 pub const STEPS_HZ: f64 = 10.0;
+pub const PARTS: u32 = 3;
 
 /// The sea's rules, as switches.
 pub const RULES: [&str; 3] = [
@@ -168,8 +169,9 @@ const SOUTH: [(f32, f32); 5] = [
 ];
 /// The current's eastward drift between its jets (km a day).
 const BROAD: f32 = 6.0;
-const FRONTS: [(&[(f32, f32)], f32, f32); 3] =
-    [(&SAF, 38.0, 55.0), (&PF, 30.0, 42.0), (&SOUTH, 16.0, 60.0)];
+/// A front: its path (lon, lat), top speed (km a day) and half-width (km).
+type Front = (&'static [(f32, f32)], f32, f32);
+const FRONTS: [Front; 3] = [(&SAF, 38.0, 55.0), (&PF, 30.0, 42.0), (&SOUTH, 16.0, 60.0)];
 
 /// The streamfunction at a point (km): u = ∂ψ/∂y, v = -∂ψ/∂x, each jet -V·w·tanh((x - xc(y))/w).
 fn psi(x: f32, y: f32) -> f32 {
@@ -254,14 +256,19 @@ impl Sea {
 
     /// The current, the shore's and the shelf's iron, once.
     fn lay(&mut self) {
-        let h = 0.5 * CELL_KM;
+        // the streamfunction at the cells' corners, once each
+        let mut corner = vec![0.0f32; (SX + 1) * (SY + 1)];
+        for j in 0..=SY {
+            for i in 0..=SX {
+                corner[j * (SX + 1) + i] = psi(i as f32 * CELL_KM, j as f32 * CELL_KM);
+            }
+        }
         for j in 0..SY {
             for i in 0..SX {
                 let k = j * SX + i;
-                let x = (i as f32 + 0.5) * CELL_KM;
-                let y = (j as f32 + 0.5) * CELL_KM;
-                let u = (psi(x, y + h) - psi(x, y - h)) / CELL_KM;
-                let v = -(psi(x + h, y) - psi(x - h, y)) / CELL_KM;
+                let q = |di: usize, dj: usize| corner[(j + dj) * (SX + 1) + i + di];
+                let u = (q(0, 1) + q(1, 1) - q(0, 0) - q(1, 0)) * 0.5 / CELL_KM;
+                let v = -(q(1, 0) + q(1, 1) - q(0, 0) - q(0, 1)) * 0.5 / CELL_KM;
                 let c = self.coast[k];
                 let d = self.depth[k];
                 // the land stops it, the shallows slow it, and over the plateau the water drifts north
@@ -541,17 +548,31 @@ impl Sea {
 
     /// One step of `dt` days.
     pub fn step(&mut self, dt: f32) {
-        self.shed -= dt;
-        if self.shed <= 0.0 {
-            self.shed = 1.0 + 1.6 * self.rand();
-            self.shed_eddy();
+        for part in 0..PARTS {
+            self.step_part(part, dt);
         }
-        self.drift_eddies(dt);
-        self.velocity();
-        self.carry(0, dt, FE0);
-        self.carry(1, dt, CHL0);
-        self.live(dt);
-        self.days += dt as f64;
+    }
+
+    /// One of a step's `PARTS` (a frame's share of it: the eddies and the current, the iron carried, the
+    /// plankton carried and grown), so no one frame carries a whole step.
+    pub fn step_part(&mut self, part: u32, dt: f32) {
+        match part {
+            0 => {
+                self.shed -= dt;
+                if self.shed <= 0.0 {
+                    self.shed = 1.0 + 1.6 * self.rand();
+                    self.shed_eddy();
+                }
+                self.drift_eddies(dt);
+                self.velocity();
+            }
+            1 => self.carry(0, dt, FE0),
+            _ => {
+                self.carry(1, dt, CHL0);
+                self.live(dt);
+                self.days += dt as f64;
+            }
+        }
     }
 
     /// The chlorophyll at a point (km), for the drawing's floaters and the sound.
@@ -567,20 +588,23 @@ impl Sea {
     }
 
     /// The fine map's four numbers a cell for the drawing: chlorophyll, iron (bilinear from the
-    /// simulation), depth (km) and signed distance to the coast (tens of km).
-    pub fn texels(&self, out: &mut Vec<[f32; 4]>) {
-        out.clear();
-        for j in 0..FY {
+    /// simulation), depth (km) and signed distance to the coast (tens of km). `rows` of them only, so the
+    /// work can be spread over the frames between drawings; `out` holds the whole map.
+    pub fn texels(&self, out: &mut [[f32; 4]], rows: std::ops::Range<usize>) {
+        if out.len() < FX * FY {
+            return;
+        }
+        for j in rows.start.min(FY)..rows.end.min(FY) {
             let y = (j as f32 + 0.5) * 0.5 - 0.5;
             for i in 0..FX {
                 let x = (i as f32 + 0.5) * 0.5 - 0.5;
                 let k = j * FX + i;
-                out.push([
+                out[k] = [
                     bilinear(&self.chl, x, y),
                     bilinear(&self.fe, x, y),
                     self.fine_depth[k] / 1000.0,
                     self.fine_coast[k] / 10.0,
-                ]);
+                ];
             }
         }
     }

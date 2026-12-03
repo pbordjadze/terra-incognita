@@ -103,6 +103,8 @@ pub struct Drawing {
     pub view: View,
     size: [u32; 2],
     texels: Vec<[f32; 4]>,
+    /// how many of the map's rows are ready for the next drawing
+    row: usize,
     floaters: Vec<Floater>,
     marks: Vec<Mark>,
     rng: u32,
@@ -154,7 +156,8 @@ impl Drawing {
             pair,
             view: View::new(w, h),
             size: [w.max(1), h.max(1)],
-            texels: Vec::with_capacity(FX * FY),
+            texels: vec![[0.0; 4]; FX * FY],
+            row: 0,
             floaters: Vec::with_capacity(FLOATERS),
             marks: Vec::new(),
             rng: 0x1968_0429,
@@ -182,6 +185,15 @@ impl Drawing {
         self.rng ^= self.rng >> 17;
         self.rng ^= self.rng << 5;
         self.rng as f32 / u32::MAX as f32
+    }
+
+    /// Readies the next drawing's map a share at a time: by `part` (0..1) of the way to it, that much.
+    pub fn prepare(&mut self, sea: &Sea, part: f32) {
+        let to = ((part.clamp(0.0, 1.0) * FY as f32) as usize).min(FY);
+        if to > self.row {
+            sea.texels(&mut self.texels, self.row..to);
+            self.row = to;
+        }
     }
 
     pub fn mark(&mut self, p: [f32; 2]) {
@@ -282,7 +294,8 @@ impl Drawing {
 
     /// Makes drawing `d` of the sea as it is now and lays it beside the last.
     pub fn make(&mut self, gpu: &Gpu, sea: &Sea, d: i64, ppp: f32) {
-        sea.texels(&mut self.texels);
+        sea.texels(&mut self.texels, self.row..FY);
+        self.row = 0;
         self.field.upload(gpu, &self.texels);
         let heard = crate::sea::km_of(73.52, -53.08);
         let v = self.view;
