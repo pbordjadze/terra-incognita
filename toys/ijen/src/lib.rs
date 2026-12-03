@@ -123,6 +123,9 @@ impl Ijen {
         e.side.set(side);
         e.wind.set((c.wind.abs() / WIND_MAX).min(1.0));
         e.crackle.set((c.young / 30.0 + h.set * 2.0).min(1.0));
+        e.setting.set((h.set * 3.0).min(1.0));
+        e.gust
+            .set(((c.wind_aim - c.wind).abs() / WIND_MAX * 2.5).min(1.0));
     }
 }
 

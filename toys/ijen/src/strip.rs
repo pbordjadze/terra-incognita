@@ -240,6 +240,7 @@ impl Strip {
         self.wipe_fire(c, seed);
         self.chips(c);
         self.bleed(c, seed);
+        self.lake(c, seed);
         self.smears(c, seed);
         self.drops(seed);
         self.painter
@@ -319,14 +320,13 @@ impl Strip {
     /// The fire: each tongue a stroke wiped up the strip, the blue dye laid in, paler at its root.
     fn wipe_fire(&mut self, c: &Crater, seed: u32) {
         let cw = self.size[0] as f32 / NX as f32;
-        let hh = self.size[1] as f32;
         for (n, l) in c.licks.iter().enumerate() {
             let f = (l.age / l.life).clamp(0.0, 1.0);
             let j = h(seed, n as u32 + 7) - 0.5;
             // a tongue: three strokes from its root to its tip, narrowing, wavering side to side
             let head = self.px(l.x + j * 0.4, l.y);
             let tail = self.px(l.x - l.vx * 0.16, l.y - l.vy * 0.16);
-            let r = cw * l.size * 0.7 * (1.0 - f * 0.6);
+            let r = cw * l.size * 0.42 * (1.0 - f * 0.6);
             let dye = mix3(
                 BLUE_CORE,
                 self.blue,
@@ -334,35 +334,84 @@ impl Strip {
             );
             let tip = mix3(self.blue, VIOLET, f);
             let phase = n as f32 * 1.7 + l.age * 9.0;
+            // translucent: the night shows through a tongue, more toward its tip
             let mut p = tail;
             for s3 in 1..=3 {
                 let q = s3 as f32 / 3.0;
-                let sway = (phase + q * 2.5).sin() * r * 0.9 * q;
+                let sway = (phase + q * 2.5).sin() * r * 1.6 * q;
                 let next = [
                     tail[0] + (head[0] - tail[0]) * q + sway,
                     tail[1] + (head[1] - tail[1]) * q,
                 ];
-                let rr = r * (1.15 - 0.3 * q);
+                let rr = r * (1.15 - 0.45 * q);
                 let col = mix3(dye, tip, q * q);
-                self.painter.line(p, next, rr, rr * 0.3, dens(col, 0.85));
+                let a = 0.62 - 0.22 * q;
+                if s3 == 3 && h(seed, n as u32 + 900) < 0.45 {
+                    // the tip splits in two
+                    let fork = r * 1.3;
+                    for side in [-1.0f32, 1.0] {
+                        let q2 = [next[0] + side * fork, next[1] + fork * 0.4];
+                        self.painter.line(p, q2, rr * 0.7, rr * 0.3, dens(col, a));
+                    }
+                } else {
+                    self.painter.line(p, next, rr, rr * 0.3, dens(col, a));
+                }
                 p = next;
             }
-            // its likeness in the lake, broken by the ripples
-            let u = head[0] / self.size[0] as f32;
-            let sh = crater::shore(u) * hh;
-            let dy = sh - head[1];
-            if dy > 0.0 && dy < hh * 0.14 {
-                let m = [head[0] + j * cw, sh + dy * 0.9];
-                let mt = [tail[0] + j * cw, sh + (sh - tail[1]) * 0.9];
-                let fade = 1.0 - dy / (hh * 0.14);
-                self.painter.line(
-                    mt,
-                    m,
-                    r * 0.8,
-                    r,
-                    dens(mix3(self.blue, [3.0, 1.6, 1.4], 0.3), 0.6 * fade),
-                );
+        }
+    }
+
+    /// The lake: each vent's fire laid on it as dashes broken by the ripples, the dashes shorter and
+    /// fainter further out; and the ripples' glints where the fire lights the water.
+    fn lake(&mut self, c: &Crater, seed: u32) {
+        let (w, hh) = (self.size[0] as f32, self.size[1] as f32);
+        let cw = w / NX as f32;
+        let k = self.ppp;
+        if c.on[0] {
+            for (n, v) in c.vents.iter().enumerate() {
+                let s = v.strength().min(2.5);
+                if s < 0.2 {
+                    continue;
+                }
+                let x0 = (v.x + c.wind * 0.15) * cw;
+                let sh = crater::shore(x0 / w) * hh;
+                for m in 0..11u32 {
+                    let r = h(seed, n as u32 * 31 + m);
+                    if r < 0.28 {
+                        continue;
+                    }
+                    let fm = m as f32 / 11.0;
+                    let y = sh + hh * (0.006 + 0.016 * m as f32 * (1.0 + 0.12 * m as f32));
+                    if y > hh {
+                        break;
+                    }
+                    let half = cw * (0.5 + 0.9 * s) * (1.0 - 0.6 * fm) * (0.5 + r);
+                    let x = x0 + (h(seed ^ 0x77, n as u32 * 31 + m) - 0.5) * cw * 1.6;
+                    let col = mix3(self.blue, [3.0, 1.4, 1.2], 0.25 + 0.4 * fm);
+                    let t = (0.9 + 0.8 * r) * k;
+                    self.painter.line(
+                        [x - half, y],
+                        [x + half, y],
+                        t,
+                        t,
+                        dens(col, 0.6 * (1.0 - fm)),
+                    );
+                }
             }
+        }
+        for m in 0..26u32 {
+            let u = h(seed, m + 1500);
+            let sh = crater::shore(u);
+            let v = sh + (1.0 - sh) * h(seed, m + 1501).powi(2);
+            let half = (3.0 + 12.0 * h(seed, m + 1502)) * k;
+            let p = [u * w, v * hh];
+            self.painter.line(
+                [p[0] - half, p[1]],
+                [p[0] + half, p[1]],
+                0.5 * k,
+                0.5 * k,
+                dens([2.4, 0.8, 0.75], 0.5),
+            );
         }
     }
 
@@ -431,7 +480,7 @@ impl Strip {
         let k = self.ppp;
         let (w, hh) = (self.size[0] as f32, self.size[1] as f32);
         for n in 0..40u32 {
-            if h(seed, n + 600) < 0.22 {
+            if h(seed, n + 600) < 0.4 {
                 continue;
             }
             let u = h(7, n);
@@ -445,7 +494,7 @@ impl Strip {
                 [u * w + j[0], v * hh + j[1]],
                 r,
                 0.6 * k,
-                dens([0.5, 0.45, 0.35], 0.6 + 0.35 * h(seed, n + 800)),
+                dens([0.5, 0.45, 0.35], 0.3 + 0.65 * h(seed, n + 800)),
             );
         }
         // the scratches: where they are changes every six seconds or so

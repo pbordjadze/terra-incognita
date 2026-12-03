@@ -38,7 +38,7 @@ the crater, the fire and the paint are made by code.
 
 ### How the toy follows them (`src/crater.rs`)
 
-- Vents give gas and molten sulfur at 340 °C (invented: the sources give the gas "up to 600 °C" and say
+- Seven vents, unevenly spaced, give gas and molten sulfur at 340 °C (invented: the sources give the gas "up to 600 °C" and say
   the sulfur condenses from it). The gas's sulfur burns blue over each vent: tongues that rise, speed up,
   lean with the wind and die within a second. Each vent breathes on its own slow rhythm, and now and then
   one flares by itself (invented, as surges of gas; the flames reach "up to 16 feet (5 meters)"). Switch 1 off: nothing burns, and the scene is the red flows
@@ -98,8 +98,9 @@ frames, then three, at 24 frames a second (Camper's two or three). For each draw
    ink, the rock dense, the lake turquoise dye under the ink; set sulfur is lemon dye with ochre ink
    settling into it as it ages; the gas is a grey-violet wash; the fire's light thins the ink toward blue.
 2. Wiped with a finger: wherever sulfur runs, a stroke wipes the ink off toward where it flows and lays
-   in the dye of its heat; every tongue of flame is three strokes, root to tip, narrowing and wavering,
-   pale blue at the root to violet at the tip; the flames' likenesses in the lake.
+   in the dye of its heat; every tongue of flame is three thin, translucent strokes, root to tip,
+   narrowing and wavering, pale blue at the root to violet at the tip, its tip now and then split in
+   two; the fire laid on the lake as dashes broken by the ripples, and the ripples' glints.
 3. Ink smeared down the rock with a fingertip, three ridges to a smear.
 4. Alcohol flicked from a toothbrush: each drop lifts the ink to a pale circle and leaves a dark rim.
 5. Left to dry (`dry.wgsl`): each wet edge creeps along the strip's unevenness, the dye pools into a
@@ -135,8 +136,9 @@ the projector, and the crater as such a print might carry it (`src/sound.rs`):
 - through that track, Ijen: the fire's roar (pink noise, deeper and louder the more burns), the jets'
   hiss, a vent flaring (a low swell and a pop), burning sulfur popping, a vent opening as a thump falling
   from 95 to 40 Hz, set sulfur crackling as it cools (sulfur cracks
-  with slight changes of heat: Minnesota's page above), a break's knock and its pieces falling, a flow
-  hissing into the lake, the wind. None of these is a recording; the sources found describe no
+  with slight changes of heat: Minnesota's page above) and a fine hiss as it sets, a break's knock and
+  its pieces scraping and falling, a flow hissing into the lake, the wind and its gusts (a rush when the
+  finger turns it). None of these is a recording; the sources found describe no
   measurement of Ijen's sound, so all of it is drawn;
 - all through an optical track's band (to 7 kHz) and its grain (`toy_kit::voice::optical::Track`).
 

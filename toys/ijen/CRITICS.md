@@ -60,3 +60,22 @@ burning sulfur and a louder hiss at the lake (-16.5 LUFS). The clip now changes 
 second. The perf override is gone and a frame runs at most one crater step; the 1-in-100 frame still
 measures 13 to 22 ms here, but stickchart's (0.17 ms typical) measures 19 ms in the same minutes, so the
 tail is this machine's load. Left: measure on CI's runner.
+
+## Round 5 · 2026-12-03 13:00 ET · build 61eb79b2 · fresh critic (run by the thread), the last
+First: big progress: the paint boils, the mosaic and the sparkle are gone, it changes without a finger. |
+Weakest: the flames read as solid blue stalagmites in a picket fence; the yellow crusts are specks and red
+dominates; no red flow visibly reaches the lake; the lake is flat teal with blurry blobs; the stars don't
+flicker; the sound is mostly one spectrum. | Change: low, thin, see-through tongues that lick, split, ride
+the flows and bend in the wind, spaced unevenly; crusts big enough to want to tap; a flow reaching the lake
+with steam and hiss; reflections and ripples on the lake; a hiss as sulfur sets or breaks and gusts under
+the wind; film a tap and a drag. | Ship: no.
+Maker's answer: taken: tongues a third thinner, lower, translucent (the night shows through, more at the
+tip), from scattered cracks round each vent, their tips sometimes split, twice as many riding the burning
+flows; the seven vents moved off their row; each vent builds a wider yellow apron below it, the crust
+reads at a lower thickness and is carried off a third as fast; a vent near the shore, so red flows reach
+the lake and steam there; the fire laid on the lake as dashes broken by ripples, with ripple lines and
+glints; stars come and go more often per drawing; a fine hiss as sulfur sets, a scrape with each break,
+the night's gusts and a rush when a drag turns the wind (-15.7 to -18.2 LUFS over the plans). Filmed:
+tap.mp4 (the vent plan) and drag.mp4 (the wind plan). Left open: the lake's reflections are faint; the
+flames still mass into blue bushes where vents are strong; the chaos tail is for CI to judge (typical
+frame 1.0 to 1.2 ms here). Done: three fresh rounds.

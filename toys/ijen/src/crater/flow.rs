@@ -63,17 +63,17 @@ impl Crater {
 
     /// Sulfur condensing from the gas round a vent: a yellow mound, built up to a height.
     fn mound(&mut self, s: f32, i: usize, j: usize, dt: f32) {
-        for dj in -3i32..=1 {
-            for di in -3i32..=3 {
+        for dj in -2i32..=4 {
+            for di in -4i32..=4 {
                 let (ii, jj) = (i as i32 + di, j as i32 + dj);
-                let r2 = (di * di) as f32 + (dj * dj) as f32 * 2.0;
-                if ii < 0 || jj < 0 || ii as usize >= NX || jj as usize >= NY || r2 > 10.0 {
+                let r2 = (di * di) as f32 + ((dj - 1) * (dj - 1)) as f32 * 1.5;
+                if ii < 0 || jj < 0 || ii as usize >= NX || jj as usize >= NY || r2 > 17.0 {
                     continue;
                 }
                 let k = idx(ii as usize, jj as usize);
-                let cap = 1.0 - r2 / 14.0;
+                let cap = 1.0 - r2 / 22.0;
                 if self.crust[k] < cap {
-                    self.crust[k] += 0.25 * s * dt;
+                    self.crust[k] += 0.3 * s * dt;
                     self.crust_age[k] = self.crust_age[k].min(20.0);
                 }
             }
@@ -83,18 +83,20 @@ impl Crater {
     /// The jet's flame: tongues rising from the vent.
     fn jet(&mut self, v: &Vent, dt: f32) {
         let s = v.strength();
-        let n = (s * 110.0 * dt + self.rand()) as usize;
+        let n = (s * 60.0 * dt + self.rand()) as usize;
         for _ in 0..n {
             let a = self.rand();
             let b = self.rand();
             let c = self.rand();
+            // each tongue from one of the vent's cracks, not all from its centre
+            let crack = (self.rand() - 0.5) * (self.rand() + 0.3) * 6.0;
             self.licks.push(Lick {
-                x: v.x + (a - 0.5) * 2.6,
-                y: v.y - 0.3,
-                vx: (b - 0.5) * 3.0,
-                vy: -(11.0 + 12.0 * c) * (0.6 + 0.4 * s.min(2.0)),
+                x: v.x + crack,
+                y: v.y - 0.3 + (b - 0.5),
+                vx: (b - 0.5) * 4.0,
+                vy: -(6.0 + 9.0 * c) * (0.6 + 0.4 * s.min(2.0)),
                 age: 0.0,
-                life: 0.4 + 0.6 * a * (0.6 + 0.4 * s.min(2.5)),
+                life: 0.3 + 0.45 * a * (0.6 + 0.4 * s.min(2.5)),
                 size: 1.0 + 0.8 * b + 0.4 * v.burst.min(2.0),
                 jet: 1.0,
             });
@@ -120,7 +122,7 @@ impl Crater {
         for (a, c) in self.crust_age.iter_mut().zip(self.crust.iter_mut()) {
             *a = (*a + dt).min(99.0);
             if *a > 25.0 && *c > 0.0 {
-                *c = (*c - 0.006 * dt).max(0.0);
+                *c = (*c - 0.002 * dt).max(0.0);
             }
         }
         let fade = (-dt / 2.5).exp();
@@ -229,7 +231,7 @@ impl Crater {
 
     /// The burning flow's own small flames.
     fn flow_flames(&mut self, dt: f32) {
-        let n = ((self.fire.len() as f32 * 3.0 * dt + self.rand()) as usize).min(40);
+        let n = ((self.fire.len() as f32 * 6.0 * dt + self.rand()) as usize).min(80);
         for _ in 0..n {
             if self.fire.is_empty() || self.licks.len() >= MAX_LICKS {
                 break;
@@ -248,7 +250,7 @@ impl Crater {
                 vy: -(4.0 + 6.0 * a),
                 age: 0.0,
                 life: 0.3 + 0.5 * b,
-                size: 0.9 + 0.8 * l.min(1.0),
+                size: 1.0 + 0.9 * l.min(1.0),
                 jet: 0.0,
             });
         }

@@ -31,6 +31,9 @@ pub struct Ears {
     pub quench: Ear,
     /// where the last touch was (-1..1)
     pub at: Ear,
+    /// how fast sulfur is setting now (0..1), and how far the wind is from where the finger set it
+    pub setting: Ear,
+    pub gust: Ear,
 }
 
 #[derive(Clone, Default)]
@@ -47,6 +50,12 @@ impl Sound {
             wind_lp: OnePole::default(),
             jet: Svf::default(),
             quench_hp: OnePole::default(),
+            set_f: Svf::default(),
+            gust_f: Svf::default(),
+            setting: Glide::default(),
+            gust: Glide::default(),
+            gusts: 0.0,
+            scrape: Strike::default(),
             claw: Svf::default(),
             thump: Strike::default(),
             thump_ph: 0.0,
@@ -89,6 +98,14 @@ struct Voice {
     wind_lp: OnePole,
     jet: Svf,
     quench_hp: OnePole,
+    set_f: Svf,
+    gust_f: Svf,
+    setting: Glide,
+    gust: Glide,
+    /// the night's own gusts, a slow wander
+    gusts: f32,
+    /// a break's pieces scraping as they fall
+    scrape: Strike,
     claw: Svf,
     thump: Strike,
     thump_ph: f32,
@@ -137,6 +154,7 @@ impl Voice {
         let b = self.ears.broke.take();
         if b > 0.0 {
             self.knock.start(0.001, 0.25);
+            self.scrape.start(0.01, 0.6);
             self.breaks += 6 * b.min(3.0) as u32;
         }
         self.quench = (self.quench + self.ears.quench.take()).min(3.0);
@@ -200,6 +218,20 @@ impl Voice {
         // the wind, low
         let pw = self.pink2.tick(self.noise.white());
         let windy = self.wind_lp.low(pw, 140.0, sr) * 0.9 * wind;
+        // gusts: the night's own, and a rush when the finger turns the wind, higher and breathier
+        self.gusts = (self.gusts + self.noise.white() * 0.002).clamp(-1.0, 1.0) * (1.0 - 0.05 / sr);
+        let gust = self
+            .gust
+            .to(self.ears.gust.get().clamp(0.0, 1.0), Glide::rate(0.2, sr));
+        let gw = self.gust_f.tick(pw, 520.0 + 400.0 * gust, 0.7, sr).band;
+        let gusty = gw * (0.06 * (0.5 + 0.5 * self.gusts) * (0.3 + wind) + 0.5 * gust);
+        // sulfur setting: a fine high hiss as it goes solid; a break's pieces scraping
+        let setting = self.setting.to(
+            self.ears.setting.get().clamp(0.0, 1.0),
+            Glide::rate(0.3, sr),
+        );
+        let es = self.scrape.tick(sr);
+        let sz = self.set_f.tick(w2, 6200.0, 0.8, sr).band * (0.09 * setting + 0.35 * es);
         // a vent opening: a thump falling from 95 to 40 Hz, and a breath of noise in it
         let e = self.thump.tick(sr);
         let hz = 40.0 + 55.0 * (-self.thump.age().min(10.0) * 6.0).exp();
@@ -229,7 +261,7 @@ impl Voice {
         let side = self.ears.side.get().clamp(-1.0, 1.0);
         let (jl, jr) = pan(side * 0.6);
         let (tl, tr) = pan(self.touch * 0.7);
-        let mid = roar + swell + windy + claw;
+        let mid = roar + swell + windy + gusty + sz + claw;
         let l = mid + hiss * jl + (thump + knock) * tl + quench + cl;
         let rr = mid + hiss * jr + (thump + knock) * tr + quench + cr;
         (l, rr)
@@ -246,7 +278,7 @@ impl Synth for Voice {
             // the optical track: one band and its grain for both sides
             let m = self.track.tick(0.5 * (l + r), sr);
             let side = 0.5 * (l - r);
-            put(frame, soft((m + side) * 0.37), soft((m - side) * 0.37));
+            put(frame, soft((m + side) * 0.41), soft((m - side) * 0.41));
         }
     }
 }

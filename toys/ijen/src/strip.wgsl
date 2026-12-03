@@ -47,7 +47,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   } else if (v > s0 + wob) {
     // the acid lake: turquoise dye under the night's ink, streaked level by its ripples
     let rip = noise2(vec2<f32>(px.x / (60.0 * k), px.y / (3.0 * k) + d * 0.3));
-    dens = vec3<f32>(3.3, 1.25, 1.05) - vec3<f32>(0.4, 0.4, 0.35) * smoothstep(0.55, 0.9, rip);
+    let rip2 = noise2(vec2<f32>(px.x / (25.0 * k) + d * 0.7, px.y / (1.6 * k)));
+    dens = vec3<f32>(3.3, 1.25, 1.05) - vec3<f32>(0.6, 0.55, 0.45) * smoothstep(0.55, 0.85, rip) + vec3<f32>(0.5, 0.4, 0.3) * smoothstep(0.6, 0.9, rip2);
     dens = dens - vec3<f32>(0.3, 0.35, 0.3) * (1.0 - smoothstep(0.0, 0.05, v - s0)) + vec3<f32>(0.4) * smoothstep(0.05, 0.2, v - s0);
     cs = 34.0 * k;
   } else {
@@ -73,7 +74,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   else if (pick > 0.56) { dens = dens + vec3<f32>(0.4, -0.2, 0.3) * bloom; }
   // set sulfur: lemon dye, an ochre ink settling into it as it ages
   let edge = (noise2(px / (5.0 * k) + vec2<f32>(d, -d)) - 0.5) * 0.2;
-  let sulfur = smoothstep(0.1, 0.55, f.r + edge);
+  let sulfur = smoothstep(0.06, 0.4, f.r + edge);
   if (v > r0 && v < s0) {
     let lemon = vec3<f32>(0.1, 0.28, 2.4) * (0.85 + 0.3 * c.x + 0.2 * (sm - 0.5));
     let old = vec3<f32>(0.35, 0.45, 0.2);
