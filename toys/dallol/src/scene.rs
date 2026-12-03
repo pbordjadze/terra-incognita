@@ -69,6 +69,28 @@ fn section(f: &Field, x: usize, y: usize) -> u8 {
     colour::wanted(f.cells[i], f.t - f.born[i], x, y, f.on[crate::brine::RUST])
 }
 
+/// A bubble's burst, drawn for a moment: where, and how long it has left (s).
+#[derive(Clone, Copy)]
+pub struct Splash {
+    pub x: f32,
+    pub y: f32,
+    pub big: bool,
+    pub left: f32,
+}
+
+/// The burst's drawing: a ring of spray, a bigger one for a big bubble.
+const SPLASH: [(i32, i32); 6] = [(-1, -1), (1, -1), (0, -2), (-2, 0), (2, 0), (0, -1)];
+const SPLASH_BIG: [(i32, i32); 8] = [
+    (-2, -2),
+    (2, -2),
+    (0, -4),
+    (-3, 0),
+    (3, 0),
+    (-1, -3),
+    (1, -3),
+    (0, -1),
+];
+
 pub struct Program {
     wanted: [u8; 64],
 }
@@ -85,7 +107,14 @@ impl Program {
     }
 
     /// One time round the loop: the whole screen from the field and the figures.
-    pub fn frame(&mut self, s: &mut Screen, f: &Field, caravan: &Caravan, guide: &Guide) {
+    pub fn frame(
+        &mut self,
+        s: &mut Screen,
+        f: &Field,
+        caravan: &Caravan,
+        guide: &Guide,
+        splashes: &[Splash],
+    ) {
         let boiling = boiling_cells(f);
         for cy in 0..H / 8 {
             for cx in 0..W / 8 {
@@ -110,6 +139,14 @@ impl Program {
                 TOP as i32 + d.y.round() as i32,
                 colour::GREEN,
             );
+        }
+        // bubbles bursting: a ring of white spray for a moment
+        for p in splashes {
+            let (x, y) = (p.x.round() as i32, TOP as i32 + p.y.round() as i32);
+            let ring: &[(i32, i32)] = if p.big { &SPLASH_BIG } else { &SPLASH };
+            for (dx, dy) in ring {
+                s.plot(x + dx, y + dy, WHITE);
+            }
         }
         for (x, sp) in caravan.figures() {
             draw(s, sp, x, HORIZON as i32 - sp.h() as i32, false, BLACK);

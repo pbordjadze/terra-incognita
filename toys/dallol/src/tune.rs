@@ -37,7 +37,7 @@ impl Tune {
 
     pub fn hear(&mut self, b: &mut Beeper, e: &Event) {
         match *e {
-            Event::Pop { x, size } => {
+            Event::Pop { x, size, .. } => {
                 // left to right a little higher, as the dome falls away (a choice, for the ear)
                 let semis = (22.0 - 20.0 * size + x / 256.0 * 5.0).round();
                 b.beep(0.018 + 0.035 * size, semis, size >= 1.0);

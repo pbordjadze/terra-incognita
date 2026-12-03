@@ -120,6 +120,7 @@ pub fn gulp(f: &mut Field, i: usize) {
     let (x, from) = (v.x, v.level.min(v.top).saturating_sub(2));
     f.events.push(Event::Pop {
         x: x as f32,
+        y: from as f32,
         size: 1.0,
     });
     let t = f.t;
@@ -253,6 +254,7 @@ fn bubble(f: &mut Field, i: usize) {
         let s = 0.2 + 0.3 * f.rand();
         f.events.push(Event::Pop {
             x: x as f32,
+            y: y as f32,
             size: s,
         });
     }

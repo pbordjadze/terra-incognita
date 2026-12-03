@@ -11,7 +11,7 @@ const RIM: usize = 2;
 
 fn raw(x: usize) -> f32 {
     let u = (x as f32 - 128.0) / 128.0;
-    34.0 + 44.0 * u.abs().powf(2.0)
+    26.0 + 48.0 * u.abs().powf(2.0)
 }
 
 fn terrace(x: usize) -> usize {
@@ -53,7 +53,7 @@ pub fn field(seed: u32) -> Field {
             let deep = if d < 8.0 {
                 top + d * 9.0
             } else {
-                140.0 + 110.0 * band * band * band
+                200.0 + 130.0 * band * band * band
             };
             let born = -(deep + 6.0 * noise(&mut f));
             f.set(x, y, SALT, born);

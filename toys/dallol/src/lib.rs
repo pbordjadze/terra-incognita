@@ -67,6 +67,7 @@ pub struct Dallol {
     screen: Screen,
     shown: Screen,
     tape: Option<Tape>,
+    splashes: Vec<scene::Splash>,
     ula: Ula,
     beeper: Beeper,
     tune: tune::Tune,
@@ -181,6 +182,7 @@ impl Toy for Dallol {
             screen: Screen::new(),
             shown: Screen::new(),
             tape: None,
+            splashes: Vec::with_capacity(32),
             ula: Ula::new(&ctx.gpu),
             beeper: Beeper::new(),
             tune: tune::Tune::new(),
@@ -283,8 +285,22 @@ impl Toy for Dallol {
         }
         let events = std::mem::take(&mut self.field.events);
         self.feel(ctx, &events);
+        for s in self.splashes.iter_mut() {
+            s.left -= dt as f32;
+        }
+        self.splashes.retain(|s| s.left > 0.0);
         for e in &events {
             self.tune.hear(&mut self.beeper, e);
+            if let Event::Pop { x, y, size } = *e {
+                if self.splashes.len() < 32 {
+                    self.splashes.push(scene::Splash {
+                        x,
+                        y,
+                        big: size >= 0.7,
+                        left: 0.12 + 0.1 * size,
+                    });
+                }
+            }
         }
         self.field.events = events;
         self.field.events.clear();
@@ -310,8 +326,13 @@ impl Toy for Dallol {
         let k = (self.t * PROGRAM_HZ).floor() as i64;
         if self.drawn_at != Some(k) {
             self.drawn_at = Some(k);
-            self.program
-                .frame(&mut self.screen, &self.field, &self.caravan, &self.guide);
+            self.program.frame(
+                &mut self.screen,
+                &self.field,
+                &self.caravan,
+                &self.guide,
+                &self.splashes,
+            );
             match &self.tape {
                 Some(tape) => tape.show(&self.screen, &mut self.shown),
                 None => self.shown.bytes.copy_from_slice(&self.screen.bytes),
@@ -358,16 +379,16 @@ impl Toy for Dallol {
         let get = |n: &str| a.iter().find(|(k, _)| k == n).map(|(_, p)| *p);
         let (mound, spring) = (get("mound")?, get("spring")?);
         Some(Demo::new(
-            "Acid springs at Dallol. Tap to open one; hold to heat.",
+            "Dallol's acid springs. Tap to open; hold to heat.",
             vec![Stroke::tap(0.5, mound), Stroke::hold(1.6, 2.6, spring)],
         ))
     }
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Below sea level in Ethiopia's Danakil, brine at 108 °C, more acid than any vinegar, wells up through salt.",
-            "As it cools its salt falls out at once: chimneys, rims, terraces. Why does the white turn green, then yellow, then rust? Its iron meets the air.",
-            "Tap to open a spring. Hold to heat one. Drag to walk the rims.",
+            "Brine at 108 °C, its pH below zero, wells up through the salt of Dallol, below sea level.",
+            "Cooling, it drops its salt: chimneys, terraces. What turns white to green, yellow, rust? Its iron, meeting the air.",
+            "Tap to open a spring, hold to heat it, drag to walk.",
         ]))
     }
 

@@ -42,7 +42,7 @@ const MOST_DROPS: usize = 260;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
     /// A bubble burst at (x, y), `size` 0..1.
-    Pop { x: f32, size: f32 },
+    Pop { x: f32, y: f32, size: f32 },
     /// A spring's cone rose a pixel.
     Grow { x: f32 },
     /// A spring opened.
@@ -329,7 +329,11 @@ impl Field {
             let depth = self.t - self.born[i];
             self.cells[i] = AIR;
             let size = (0.25 + depth * 0.4).min(1.0);
-            self.events.push(Event::Pop { x: x as f32, size });
+            self.events.push(Event::Pop {
+                x: x as f32,
+                y: y as f32,
+                size,
+            });
             return;
         }
         // under salt: it works sideways through the brine, or dissolves into it
