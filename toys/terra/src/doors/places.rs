@@ -204,7 +204,7 @@ fn homages() -> Vec<Door> {
     }]
 }
 
-/// The toys made for the map's empty stretches (Nov 17): South Asia, the Indian Ocean, southern Africa.
+/// The toys made for the map's empty stretches (Nov 17): South Asia and southern Africa.
 fn far_places() -> Vec<Door> {
     vec![
         Door {
@@ -216,16 +216,6 @@ fn far_places() -> Vec<Door> {
             tint: [0.95, 0.70, 0.25],
             degree: 7,
             open: rooms::open::<shimmering::Shimmering>,
-        },
-        Door {
-            id: "redcrabs",
-            name: "Red Crabs",
-            place: "Christmas Island, Indian Ocean",
-            line: "Fifty million red crabs walk to the sea with the rain.",
-            at: [redcrabs::PLACE.0, redcrabs::PLACE.1],
-            tint: [0.86, 0.16, 0.08],
-            degree: 2,
-            open: rooms::open::<redcrabs::RedCrabs>,
         },
         Door {
             id: "sardines",
