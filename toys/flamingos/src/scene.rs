@@ -32,7 +32,7 @@ fn ridge(u: f32, f: f32) -> f32 {
     // a fault scarp: its top a long, nearly level line, notched by gullies
     let gully = (u * 23.0 + 0.7).sin().max(0.0).powi(6) * 0.012;
     let h = 0.085 + 0.018 * (u * 3.1 + 1.0).sin() + 0.006 * (u * 11.0).sin() + 0.02 * u - gully;
-    h * f * 0.72
+    h * f * 1.05
 }
 
 pub fn setting(h: &mut Hand) {

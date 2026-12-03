@@ -225,7 +225,7 @@ impl Flamingos {
         };
         e.flagging.set(flag);
         e.order.set(f.order);
-        e.marching.set(f.marching as f32 / 34.0);
+        e.marching.set(f.marching as f32 / 18.0);
         e.going.set(f.going);
         e.roar.set(self.springs.roar);
         let across = f

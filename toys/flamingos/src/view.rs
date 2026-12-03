@@ -4,7 +4,7 @@
 
 /// The eye's height over the water (m) and how far it is tipped down (radians).
 pub const EYE: f32 = 3.2;
-const PITCH: f32 = 0.47;
+const PITCH: f32 = 0.58;
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -104,7 +104,7 @@ mod tests {
             assert!((g[0] - x).abs() < 1e-3 && (g[1] - z).abs() < 1e-3, "{g:?}");
         }
         assert!(
-            v.horizon() > 500.0 && v.horizon() < 900.0,
+            v.horizon() > 380.0 && v.horizon() < 900.0,
             "{}",
             v.horizon()
         );

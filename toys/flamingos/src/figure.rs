@@ -11,8 +11,13 @@ use std::f32::consts::PI;
 /// flight feathers and bill, the carmine of its wing coverts.
 const ROSE: [f32; 3] = [0.06, 0.62, 0.42];
 const LEG: [f32; 3] = [0.08, 0.95, 0.62];
-const BLACK: [f32; 3] = [2.2, 2.1, 2.0];
+const BLACK: [f32; 3] = [1.5, 1.45, 1.35];
 const COVERT: [f32; 3] = [0.1, 1.5, 0.95];
+/// A pen figure's paper (the sheet's warm white) and its rose, laid flat.
+const PAPER: [f32; 3] = [0.975, 0.966, 0.942];
+const PEN_ROSE: [f32; 3] = [0.95, 0.74, 0.79];
+/// The bill's dark tip (absorbance).
+const TIP: [f32; 3] = [1.3, 1.3, 1.2];
 /// The brush's carmine (a straight colour laid over).
 const CARMINE: [f32; 4] = [0.78, 0.22, 0.36, 0.9];
 
@@ -164,13 +169,13 @@ fn folded(h: &mut Hand, pl: &Place, ps: &Pose, wash: bool) {
     let a = pl.p([ps.tail[0] + 0.1, ps.tail[1] + 0.01]);
     let b = pl.p([ps.tail[0] - 0.02, ps.tail[1] - 0.005]);
     if wash {
-        h.pool(&[a, b], 0.013 * pl.k, BLACK);
+        h.pool(&[a, b], 0.0065 * pl.k, BLACK);
     } else {
         h.brush(
             &[a, b],
-            0.02 * pl.k,
-            0.006 * pl.k,
-            [INK[0], INK[1], INK[2], 0.9],
+            0.009 * pl.k,
+            0.003 * pl.k,
+            [INK[0], INK[1], INK[2], 0.75],
         );
     }
 }
@@ -191,13 +196,19 @@ fn pen(h: &mut Hand, pl: &Place, ps: &Pose, tint: bool) {
             pl.p([c[0] + rx * a.cos(), c[1] + ps.belly * a.sin()])
         })
         .collect();
-    if tint {
-        h.pool(
-            &[pl.p(ps.tail), pl.p(ps.chest)],
-            ps.belly * k * 0.8,
-            [0.03, 0.3, 0.2],
-        );
-    }
+    // the figure's own paper, so what stands behind it doesn't show through: bare, or tinted rose
+    let paper = if tint { PEN_ROSE } else { PAPER };
+    h.fill(
+        &[
+            pl.p(lerp(ps.tail, ps.chest, 0.15)),
+            pl.p(lerp(ps.tail, ps.chest, 0.85)),
+        ],
+        ps.belly * k * 0.95,
+        paper,
+    );
+    let neck: Vec<[f32; 2]> = neck_pts(pl, ps);
+    h.fill(&neck, 0.015 * k, paper);
+    h.fill(&[pl.p(ps.head)], 0.016 * k, paper);
     h.pen(&body, r, 0.85);
     let n: Vec<[f32; 2]> = bezier(ps.neck, 10).collect();
     for side in [-1.0f32, 1.0] {
@@ -220,8 +231,8 @@ fn pen(h: &mut Hand, pl: &Place, ps: &Pose, tint: bool) {
     }
     h.pen(
         &[pl.p(ps.bill[0]), pl.p(ps.bill[1]), pl.p(ps.bill[2])],
-        r * 2.2,
-        0.95,
+        r * 1.3,
+        0.9,
     );
     h.pen(
         &(0..=8)
@@ -272,10 +283,10 @@ fn wash(h: &mut Hand, pl: &Place, ps: &Pose) {
         prev = *q;
     }
     h.pool(&[pl.p(ps.head)], 0.03 * k, ROSE);
-    h.pool(&[pl.p(ps.bill[1]), pl.p(ps.bill[2])], 0.012 * k, BLACK);
+    h.pool(&[pl.p(ps.bill[1]), pl.p(ps.bill[2])], 0.0055 * k, TIP);
     h.pool(
         &[pl.p(ps.bill[0]), pl.p(ps.bill[1])],
-        0.011 * k,
+        0.0075 * k,
         [0.3, 1.6, 1.3],
     );
     for i in 0..2 {
@@ -332,9 +343,9 @@ fn brush(h: &mut Hand, pl: &Place, ps: &Pose) {
     );
     h.brush(
         &[pl.p(ps.bill[0]), pl.p(ps.bill[1]), pl.p(ps.bill[2])],
-        0.012 * k,
-        0.005 * k,
-        [INK[0], INK[1], INK[2], 0.95],
+        0.006 * k,
+        0.0025 * k,
+        [INK[0], INK[1], INK[2], 0.85],
     );
     folded(h, pl, ps, false);
     wings(h, pl, ps, false);

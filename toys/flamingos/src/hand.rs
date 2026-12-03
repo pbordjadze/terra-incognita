@@ -28,7 +28,7 @@ impl<'a> Hand<'a> {
 
     /// A pen line through points (px), of half-width `r`, wandering a little off true.
     pub fn pen(&mut self, pts: &[[f32; 2]], r: f32, dark: f32) {
-        let a = (dark * (1.0 - 0.75 * self.veil)).clamp(0.0, 1.0);
+        let a = (dark * (1.0 - 0.4 * self.veil)).clamp(0.0, 1.0);
         if a <= 0.01 || pts.len() < 2 {
             return;
         }
@@ -59,7 +59,7 @@ impl<'a> Hand<'a> {
         if n < 2 {
             return;
         }
-        let a = col[3] * (1.0 - 0.75 * self.veil);
+        let a = col[3] * (1.0 - 0.4 * self.veil);
         let dry = self.rng.unit();
         for k in 1..n {
             let u = k as f32 / (n - 1) as f32;
@@ -78,9 +78,23 @@ impl<'a> Hand<'a> {
         }
     }
 
+    /// A body of colour laid flat over what is behind it (a pen figure's paper, kept clear of the washes
+    /// behind it, as a painter reserves the paper's white), along points (px), half-width `r`.
+    pub fn fill(&mut self, pts: &[[f32; 2]], r: f32, col: [f32; 3]) {
+        let a = 0.96 * (1.0 - 0.4 * self.veil);
+        let soft = 0.8 * self.view.ppp.sqrt();
+        for w in pts.windows(2) {
+            self.ink
+                .line(w[0], w[1], r, soft, [col[0], col[1], col[2], a]);
+        }
+        if pts.len() == 1 {
+            self.ink.disc(pts[0], r, soft, [col[0], col[1], col[2], a]);
+        }
+    }
+
     /// A dot of ink.
     pub fn dot(&mut self, c: [f32; 2], r: f32, dark: f32) {
-        let a = (dark * (1.0 - 0.75 * self.veil)).clamp(0.0, 1.0);
+        let a = (dark * (1.0 - 0.4 * self.veil)).clamp(0.0, 1.0);
         self.ink.disc(
             c,
             r.max(self.hair()),

@@ -56,3 +56,27 @@ quills; the pools are a fifth smaller.
 **Conductor (maker):** done after three rounds: no fresh critic could be started in this session, the
 shared machine's builds took most of the time, and what is left is a composition call for the thread's own
 critic or the owner.
+
+## Fresh critic, round 1 · 2026-12-03 ET · build 17635a2 · start film and stills, no context
+
+- **First:** a pastel lake on paper, pink flamingos in pen and wash, pools on the shore that spout steam.
+- **Lovely:** the hand-drawn mass; the far pink band and the hills read as a flamingo lake at once; the
+  spout and its steam pay off; the three manners carry *Walking* honestly.
+- **Weakest:** the march reads as a crowd, not some thirty walkers: wash bodies overlap, many black bars
+  at the eyes, pen outlines laid over painted birds; no one bird can be followed, nor necks up and legs in
+  step; the group shuffles in place mid-screen and never visibly crosses or turns.
+- **Fixes, ranked:** (1) a loose line or wedge with gaps, so each silhouette and stride reads, crossing
+  and turning over about ten seconds; (2) keep pen birds off painted birds; (3) smaller eye marks; (4) the
+  empty top third of cream paper: fill it or crop to the lake; (5) the wading: birds by the finger fade to
+  grey outlines that read as a render glitch.
+- **Sound:** level fine (-17.9 LUFS, peak -6.5 dBFS), but the step clicks never stop.
+- **Ship:** not yet.
+
+**Maker:** (1) the marchers now keep places in four staggered ranks (five, four, five, four), a body and a
+half apart, fewer of them (eighteen); the group crosses the water, halts at the far side and turns about
+where it stands, the front setting off first; feeders keep to the water beyond it. (2) Pen birds walk only
+in the nearest rank, each on its own paper (bare or rose), so nothing shows through and nothing stands in
+front of them; no feeder is drawn in pen. (3) The bill and the folded wing's black are about half as wide
+and less dark. (4) The camera looks further down and the escarpment stands taller, so the bare paper above
+is about a sixth of the sheet. (5) Steam hides a bird less (to 60 %, not 25 %). Sound: halted, the
+marchers stand with both feet down; no footfall, slosh or string is heard until they set off.
