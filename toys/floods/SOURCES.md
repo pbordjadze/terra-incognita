@@ -44,7 +44,7 @@ heading.
 - The Sorko: "sorko is also the word used for a fisherman as well" (The Language of African Music:
   Zarma-Songhai, https://africanlanguagematerials.org/the-language-of-african-music-zarma-songhai/).
 
-**What is drawn, not measured.** The year runs in 96 seconds, eight a month, and the two floods' timings are
+**What is drawn, not measured.** The year runs in 96 seconds, eight a month, opening in mid-July at low water, and the two floods' timings are
 squeezed unevenly: a storm's red water reaches the river in under a second (days in life), and a far rain's dark
 water reaches the screen five seconds later and takes about fourteen to pass (months in life, through the
 delta), so the difference can be watched. The level is a gauge reading in metres from about 1 at low water to a
@@ -88,11 +88,12 @@ drawn, not measured.
 
 **As built.** Two layers make every frame, as the sources describe the film: the paper on the stand (the sky's
 coloured card, in the film's four background colours, here one a season: off-white for the rains, blue in
-October and November, purple for the black flood, red for the hot months; the banks and the river washed on in
+October and November, purple for the black flood, red for the hot months until the rains; the banks and the river washed on in
 gouache, a brushstroke a cell of the current's grid; the town, the bridge, the clouds and the grass drawn in pen
 on paper and held, the same line every frame) and the ink drawn on the strip over it, new every drawing so its
-lines jitter (the boatmen and their poles, the frogs and their limbs, the ripples, the egrets, the front of the
-dark water). The rain is scratched through the emulsion, pale lines new each frame, after the film's scratch
+lines jitter (the boatmen and their poles, the frogs and their limbs, the ripples, the egrets and a kite, the
+storm clouds and their hatching, the red runoff, and the two floods' edges traced as contours, the dark water
+hatched in close strokes). The wash is mixed in a few pots of gouache, not a smooth ramp. The rain is scratched through the emulsion, pale lines new each frame, after the film's scratch
 ending. Twelve drawings a second, each shot twice; the print is colour, with grain in each dye layer, the
 frame's weave in the gate, the lamp's flicker, dust and now and then a scratch. **Invented:** the sources do not
 say what paper, paints or stock Alassane used, the frame rate, or whether the stills were cut out (the brief's

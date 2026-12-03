@@ -1,8 +1,7 @@
 //! Where things are, and what is drawn on the paper and held: the view from the right bank at Niamey,
 //! across the Niger to the town, the river running left (upstream, from Mali) to right, the Kennedy
 //! bridge's long deck crossing downstream. The sky is a coloured card; the far bank, the near bank's sand
-//! and the river are painted (`camera.wgsl`, and the wash here); the town, the bridge and the gauge's
-//! plates up the bank are drawn once in pen on paper and photographed in every frame alike.
+//! and the river are painted (`camera.wgsl`, and the wash here); the town and the bridge are drawn once in pen on paper and photographed in every frame alike.
 
 use crate::pen::{ink, Pen, BLACK};
 use crate::river::{River, LOW, NX, NY, TOP};
@@ -68,7 +67,7 @@ impl Layout {
 /// The water's colours: low water's grey-green, the red flood's laterite, the black flood's dark.
 const LOWWATER: [f32; 3] = [0.38, 0.45, 0.40];
 const RED: [f32; 3] = [0.70, 0.30, 0.14];
-const DARK: [f32; 3] = [0.07, 0.10, 0.13];
+const DARK: [f32; 3] = [0.14, 0.17, 0.22];
 
 pub fn water(red: f32, dark: f32) -> [f32; 3] {
     let mut c = LOWWATER;
@@ -93,14 +92,16 @@ pub fn wash(pen: &mut Pen, at: &Layout, river: &River) {
         let r = ((y1 - y0) * 0.95).max(1.5 * at.k);
         for i in 0..NX {
             let (red, dark) = river.dye(i, j);
-            let mut c = water(red, dark);
+            // the gouache was mixed in a few pots, not a smooth ramp: each stroke takes the nearest
+            let pot = |x: f32| (x.clamp(0.0, 1.0) * 4.0).round() / 4.0;
+            let mut c = water(pot(red), pot(dark));
             // the brush laid the paint unevenly
             let n = pen.rng.signed() * 0.035;
             c.iter_mut().for_each(|x| *x = (*x + n).clamp(0.0, 1.0));
             let x0 = (i as f32 + 0.1) * dx * at.w;
             let x1 = (i as f32 + 0.9) * dx * at.w;
             let y = at.on_river(0.0, v)[1] + pen.rng.signed() * 0.6 * at.k;
-            pen.p.line([x0, y], [x1, y], r, 0.5 * r, ink(c, 1.0));
+            pen.p.line([x0, y], [x1, y], r, 0.3 * r, ink(c, 1.0));
         }
     }
 }
@@ -263,60 +264,87 @@ fn tower(pen: &mut Pen, foot: [f32; 2], u: f32) {
     );
 }
 
-/// The Kennedy bridge downstream (1970): its deck runs from the far bank out of the picture on the right,
-/// on piers standing in the river; the river climbs them as it rises.
+/// The Kennedy bridge downstream (1970): its deck runs from the far bank right across the river to the
+/// near bank, out of the picture on the right, nearer and bigger as it comes, on piers standing in the
+/// river; the river climbs them as it rises.
 pub fn bridge(pen: &mut Pen, at: &Layout, level: f32) {
     let k = at.k;
     let u = at.unit() / 390.0;
-    // the deck from the far bank (x 0.66) to past the right edge, nearer as it goes
-    let a = [at.w * 0.64, at.far_top + 4.0 * u];
-    let b = [
-        at.w * 1.08,
-        at.far_shore + (at.near_shore - at.far_shore) * 0.28,
-    ];
-    let n = 9;
-    for i in 0..=n {
-        let t = i as f32 / n as f32;
-        let d = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        let sc = 0.35 + 0.65 * t;
-        // the low-water surface under the pier, and how far up the pier the river now stands
-        let foot = d[1] + (20.0 + 6.0 * (1.0 - t)) * u * sc;
-        let rise = (level - LOW) * 2.6 * u * sc;
-        let wet = foot - rise;
-        if wet > d[1] + 1.5 * k {
-            pen.band(
-                [d[0], d[1]],
-                [d[0], wet],
-                1.6 * u * sc,
-                [0.55, 0.52, 0.48],
-                1.0,
-            );
+    const CONCRETE: [f32; 3] = [0.80, 0.77, 0.70];
+    // the far abutment on the far bank, the near one on the sand past the right edge
+    let a = [at.w * 0.66, at.far_shore - 3.0 * u];
+    let b = [at.w * 1.06, at.near_shore + 4.0 * u];
+    let deck = |t: f32| {
+        // nearer is lower down the screen and bigger: the deck's line bows a little, as in perspective
+        let t2 = t * t * 0.35 + t * 0.65;
+        [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t2]
+    };
+    let thick = |t: f32| (4.0 + 12.0 * t) * u;
+    // the piers, closer together far off, standing in the water: the river higher up them as it rises
+    let n = 8;
+    for i in 1..n {
+        let t = (i as f32 / n as f32).powf(1.25);
+        let d = deck(t);
+        let sc = 0.3 + 0.7 * t;
+        let clear = 30.0 * u * sc;
+        let rise = (level - LOW) / (TOP - LOW) * 22.0 * u * sc;
+        let wet = d[1] + thick(t) + clear - rise;
+        pen.band(
+            [d[0], d[1] + thick(t)],
+            [d[0], wet],
+            4.0 * u * sc,
+            CONCRETE,
+            1.0,
+        );
+        for sx in [-4.0f32, 4.0] {
             pen.stroke(
-                [d[0] - 2.5 * u * sc, wet],
-                [d[0] + 2.5 * u * sc, wet],
-                0.5 * k,
+                [d[0] + sx * u * sc, d[1] + thick(t)],
+                [d[0] + sx * u * sc, wet],
+                0.45 * k,
                 BLACK,
             );
         }
-    }
-    // the deck: two pen lines and the parapet's posts
-    let thick = |t: f32| (2.0 + 4.0 * t) * u;
-    for s in [0.0f32, 1.0] {
+        // the water breaking round the pier's foot
         pen.stroke(
-            [a[0], a[1] + s * thick(0.0)],
-            [b[0], b[1] + s * thick(1.0)],
-            0.7 * k,
-            BLACK,
+            [d[0] - 5.0 * u * sc, wet],
+            [d[0] + 6.0 * u * sc, wet + 0.5 * u],
+            0.6 * k,
+            [0.90, 0.90, 0.85],
         );
     }
-    for i in 0..28 {
-        let t = i as f32 / 27.0;
-        let d = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        pen.stroke(d, [d[0], d[1] - thick(t) * 0.8], 0.35 * k, BLACK);
+    // the deck: filled, its edges and its rail ruled in pen, a lamp standard every so often
+    let m = 16;
+    let mut top = [[0.0f32; 2]; 17];
+    let mut under = [[0.0f32; 2]; 17];
+    let mut rail = [[0.0f32; 2]; 17];
+    for i in 0..=m {
+        let t = i as f32 / m as f32;
+        let d = deck(t);
+        top[i] = d;
+        under[i] = [d[0], d[1] + thick(t)];
+        rail[i] = [d[0], d[1] - thick(t) * 0.45];
+        if i > 0 {
+            let p = top[i - 1];
+            pen.band(
+                [p[0], p[1] + thick(t) * 0.5],
+                [d[0], d[1] + thick(t) * 0.5],
+                thick(t) * 0.5,
+                CONCRETE,
+                1.0,
+            );
+        }
+    }
+    pen.line(&top, 0.6 * k, BLACK);
+    pen.line(&under, 0.8 * k, BLACK);
+    pen.line(&rail, 0.45 * k, BLACK);
+    for i in (2..m).step_by(4) {
+        let t = i as f32 / m as f32;
+        let d = deck(t);
+        pen.stroke(d, [d[0], d[1] - thick(t) * 1.8], 0.5 * k, BLACK);
     }
 }
 
-/// A pirogue pulled up on the near bank, its pole laid across it, a net drying on two stakes beside it.
+/// A pirogue pulled up on the near bank, its pole laid across it, a cast net drying on a pole beside it.
 pub fn beached(pen: &mut Pen, at: &Layout) {
     let k = at.k;
     let u = at.unit() / 390.0 * 1.9;
@@ -351,32 +379,32 @@ pub fn beached(pen: &mut Pen, at: &Layout) {
         0.55 * k,
         [0.25, 0.17, 0.10],
     );
-    // the net on its stakes
-    let (s0, s1) = ([at.w * 0.1, y], [at.w * 0.1 + 60.0 * u, y + 2.0 * u]);
-    for s in [s0, s1] {
-        pen.stroke(s, [s[0], s[1] - 26.0 * u], 0.6 * k, BLACK);
-    }
+    // a cast net hung up to dry from the top of a leaning pole: a cone of mesh, weighted at its hem
+    let foot = [at.w * 0.14, y + 2.0 * u];
+    let head = [foot[0] + 6.0 * u, foot[1] - 34.0 * u];
+    pen.stroke(foot, [head[0], head[1] - 3.0 * u], 0.7 * k, BLACK);
+    let hem = |t: f32| {
+        [
+            head[0] + (t - 0.5) * 34.0 * u,
+            foot[1] - 4.0 * u - 3.0 * u * (std::f32::consts::PI * t).sin(),
+        ]
+    };
     for i in 0..9 {
         let t = i as f32 / 8.0;
-        let x = s0[0] + (s1[0] - s0[0]) * t;
-        let sag = 4.0 * u * (1.0 - (2.0 * t - 1.0).powi(2));
-        pen.stroke(
-            [x, s0[1] - 25.0 * u + sag],
-            [x + 2.0 * u, s0[1] - 6.0 * u],
-            0.3 * k,
-            BLACK,
-        );
+        let h = hem(t);
+        pen.stroke(head, h, 0.3 * k, BLACK);
+        pen.blot(h, 1.1 * u, BLACK, 1.0);
     }
-    for r in 0..4 {
-        let yy = s0[1] - 24.0 * u + r as f32 * 5.0 * u;
+    for r in 1..5 {
+        let f = r as f32 / 5.0;
         let mut pts = [[0.0f32; 2]; 9];
         for (i, p) in pts.iter_mut().enumerate() {
-            let t = i as f32 / 8.0;
+            let h = hem(i as f32 / 8.0);
             *p = [
-                s0[0] + (s1[0] - s0[0]) * t,
-                yy + 4.0 * u * (1.0 - (2.0 * t - 1.0).powi(2)),
+                head[0] + (h[0] - head[0]) * f,
+                head[1] + (h[1] - head[1]) * f,
             ];
         }
-        pen.line(&pts, 0.3 * k, BLACK);
+        pen.line(&pts, 0.28 * k, BLACK);
     }
 }

@@ -5,7 +5,7 @@
 //   the ink drawn on the film strip itself (`ink`): pen lines, the figures, the scratches, over the
 //     photograph, a little translucent as dye on celluloid is;
 //   the print: colour film's grain new every frame, the frame weaving in the gate, the lamp's flicker,
-//     dust and now and then a scratch, the projector's fall-off at the corners.
+//     dust and a few short-lived scratches, the projector's fall-off at the corners.
 struct Shot {
   size: vec2<f32>,
   frame: f32,
@@ -62,8 +62,10 @@ fn sky(px: vec2<f32>, k: f32) -> vec3<f32> {
   c = mix(c, c * 1.12 + vec3<f32>(0.04), toward * toward * 0.5);
   // a storm's grey wash laid over the card where it rains
   let dx = (px.x / s.size.x - s.storm_x) * 2.2;
-  let grey = s.storm * exp(-dx * dx) * (0.55 + 0.45 * noise2(px / (40.0 * k)));
-  c = mix(c, vec3<f32>(0.27, 0.27, 0.30), clamp(grey, 0.0, 0.75));
+  // laid in two flat coats of grey with brushed edges, not sprayed
+  let g = s.storm * exp(-dx * dx) + (noise2(px / (70.0 * k)) - 0.5) * 0.18;
+  let grey = step(0.3, g) * 0.3 + step(0.7, g) * 0.15;
+  c = mix(c, vec3<f32>(0.27, 0.27, 0.30), grey);
   return c;
 }
 
@@ -158,12 +160,22 @@ fn photograph(px: vec2<f32>, k: f32) -> vec3<f32> {
     let on = select(0.0, 1.0, h > 0.7) * moving;
     c = mix(c, c * 0.2, on * clamp(1.5 - length(px - at) / rad, 0.0, 1.0));
   }
-  // a scratch down the print for a second now and then (the emulsion scraped: a pale line, green-edged)
-  let run = floor(e / 30.0);
-  if (hash2(vec2<f32>(run, 4.0)) < 0.25 && moving > 0.5) {
-    let sx = s.size.x * (0.1 + 0.8 * hash2(vec2<f32>(run, 5.0))) + sin(px.y * 0.004 + e * 0.3) * 4.0 * k;
-    let dd = abs(px.x - sx);
-    c = mix(c, vec3<f32>(0.85, 0.95, 0.80), (1.0 - smoothstep(0.3 * k, 0.8 * k, dd)) * 0.45);
+  // scratches on the print, a few frames each (the emulsion scraped: pale lines, green-edged): each
+  // lives four frames, wanders sideways as the strip runs past the burr, and runs part of the frame
+  let run = floor(e / 4.0);
+  let age = e - run * 4.0;
+  for (var q = 0; q < 2; q = q + 1) {
+    let r = vec2<f32>(run, f32(q) * 17.0);
+    if (hash2(r + vec2<f32>(0.0, 4.0)) < 0.18 && moving > 0.5) {
+      let sx = s.size.x * (0.05 + 0.9 * hash2(r + vec2<f32>(0.0, 5.0)))
+        + age * (hash2(r + vec2<f32>(0.0, 6.0)) - 0.5) * 6.0 * k
+        + sin(px.y * 0.011 + run) * 2.5 * k + (hash2(vec2<f32>(e, f32(q) + 7.0)) - 0.5) * 1.5 * k;
+      let y0 = s.size.y * hash2(r + vec2<f32>(0.0, 8.0)) * 0.7;
+      let y1 = y0 + s.size.y * (0.15 + 0.5 * hash2(r + vec2<f32>(0.0, 9.0)));
+      let inside = step(y0, px.y) * step(px.y, y1);
+      let dd = abs(px.x - sx);
+      c = mix(c, vec3<f32>(0.85, 0.95, 0.80), (1.0 - smoothstep(0.3 * k, 0.8 * k, dd)) * 0.5 * inside);
+    }
   }
   // the projector's light falling off to the corners
   let v = (i.uv - 0.5) * vec2<f32>(1.0, 0.75);

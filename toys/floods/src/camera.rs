@@ -3,7 +3,7 @@
 //! on in gouache), and the ink drawn straight onto the film strip, frame by frame, over it (`ink`: the
 //! pen lines that move, the figures, the scratches). `camera.wgsl` photographs the paper (the sky's
 //! coloured card, the banks, the wash), lays the film's ink over it and prints the colour film: its grain,
-//! its weave in the gate, the lamp's flicker, dust and a scratch now and then.
+//! its weave in the gate, the lamp's flicker, dust and a few short-lived scratches.
 
 use toy_kit::later::Later;
 use toy_kit::layer::Layer;

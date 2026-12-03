@@ -434,7 +434,7 @@ const SPOT: [f32; 3] = [0.12, 0.30, 0.10];
 
 fn frog(pen: &mut Pen, at: &Layout, f: &Frog) {
     let k = at.k;
-    let u = at.unit() / 390.0 * f.size * 1.35;
+    let u = at.unit() / 390.0 * f.size;
     let x = f.x * at.w;
     // a hop: an arc up and over
     let air = f

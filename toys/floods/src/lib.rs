@@ -1,20 +1,21 @@
 //! The Floods (a working title): the Niger at Niamey, Niger, from the right bank across to the town, the
 //! Kennedy bridge downstream. The river floods twice a year (`river.rs`): the red flood of the Sahel's own
 //! rains in August and September, then the black flood from the rains on Guinea's highlands, held back for
-//! months by the inland delta in Mali and arriving in winter. It opens in August with a storm's red water
-//! running in and the river rising, pirogues poling up against it. A finger brings rain: on the near bank
+//! months by the inland delta in Mali and arriving in winter. It opens in mid-July at low water, a moment
+//! before the rains' first storm sends its red water in and the river rises, pirogues poling against it. A finger brings rain: on the near bank
 //! a storm whose red runoff pours into the river at once, in the sky far upstream a rain whose dark water
 //! you watch come down the river seconds later.
 //!
 //! Drawn as Moustapha Alassane drew Niger's and sub-Saharan Africa's first animated film, *La Mort de
 //! Gandji* (1965): still drawings on paper photographed on an animation stand, with the moving lines (his
 //! frogs' limbs) drawn in pen straight onto the film strip over them, frame by frame, and at the end
-//! scratched through it (`camera.rs`, `pen.rs`, `figures.rs`, `weather.rs`). Its sound is a 1965 optical
+//! scratched through it (`camera.rs`, `pen.rs`, `figures.rs`, `weather.rs`, `plume.rs`). Its sound is a 1965 optical
 //! track with Niger's calabash and goje fiddle on it (`sound.rs`).
 
 pub mod camera;
 pub mod figures;
 pub mod pen;
+pub mod plume;
 pub mod river;
 pub mod scene;
 pub mod sky;
@@ -143,7 +144,7 @@ impl Floods {
         {
             // drawn on paper once and photographed: the same line every frame
             let mut pen = Pen::new(&mut self.painter, 0x7071, 0.35 * k, k);
-            sky::sky(&mut pen, &at, self.t, self.river.t);
+            sky::sky(&mut pen, &at, self.t, &self.river);
             scene::town(&mut pen, &at);
             scene::bridge(&mut pen, &at, self.river.level);
             sky::grass(&mut pen, &at);
@@ -152,7 +153,7 @@ impl Floods {
             let mut pen = Pen::new(&mut self.painter, seed.wrapping_mul(31) + 5, 0.9 * k, k);
             sky::egrets(&mut pen, &at, self.t);
             weather::coming(&mut pen, &at, &self.river);
-            weather::front(&mut pen, &at, &self.river);
+            plume::draw(&mut pen, &at, &self.river);
             self.figs.draw_ripples(&mut pen, &at, &self.river);
             self.figs.draw_boats(&mut pen, &at, &self.river);
             self.figs.draw_frogs(&mut pen, &at);
@@ -241,8 +242,8 @@ impl Toy for Floods {
         let mut river = River::new(SEED);
         let mut figs = Figures::new();
         let at = Layout::of(size[0] as f32, size[1] as f32, ctx.ppp as f32, river.level);
-        // a few seconds of the storm's water already running in before the first frame
-        for _ in 0..120 {
+        // half a second for the boats and frogs to settle before the first frame
+        for _ in 0..30 {
             river.step(1.0 / 60.0);
             figs.step(1.0 / 60.0, &river, &at);
         }

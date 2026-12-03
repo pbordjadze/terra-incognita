@@ -22,8 +22,9 @@ pub const NY: usize = 18;
 
 /// Seconds of the toy for one year of the river (the months run eight seconds each).
 pub const YEAR: f64 = 96.0;
-/// Where in the year the toy opens: early August, the first storms already running off (0 = 1 August).
-pub const OPEN: f64 = 0.02;
+/// Where in the year the toy opens: mid-July, the river low at the end of the hot months, a moment
+/// before the rains' first storm (0 = 1 August).
+pub const OPEN: f64 = 11.4 / 12.0;
 
 /// The level at low water and the most the gauge shows (m; the 2020 record was 7.01 m).
 pub const LOW: f32 = 1.0;
@@ -132,10 +133,10 @@ fn hash(n: u32) -> f32 {
 impl River {
     pub fn new(seed: u32) -> River {
         let n = NX * NY;
-        let mut r = River {
+        River {
             t: OPEN * YEAR,
-            level: 2.4,
-            red_store: 1.4,
+            level: 1.3,
+            red_store: 0.3,
             dark_store: 0.0,
             red: vec![0.0; n],
             dark: vec![0.0; n],
@@ -144,18 +145,10 @@ impl River {
             waves: Vec::with_capacity(MAX_WAVES),
             events: Vec::with_capacity(16),
             on: [true; 2],
-            next_storm: OPEN * YEAR + 1.2,
+            next_storm: OPEN * YEAR + 4.0,
             seed,
             dark_in: false,
-        };
-        // the first storm's red water already in the river, thickest along the near bank
-        for j in 0..NY {
-            for i in 0..NX {
-                let v = j as f32 / (NY - 1) as f32;
-                r.red[j * NX + i] = 0.35 + 0.45 * v * (0.6 + 0.4 * hash(i as u32 * 7 + j as u32));
-            }
         }
-        r
     }
 
     /// The current along row `j` (grid cells a second): fastest in the channel, slow at the banks, and
@@ -183,7 +176,7 @@ impl River {
     /// Whether the season's own storms run now (August and September, a few in July).
     fn rainy(&self) -> bool {
         let m = month(self.t);
-        m < 2.0 || m > 11.6
+        m < 2.0 || m > 11.8
     }
 
     /// Rain begins at `x` (0..1 across); held by finger `id` it rains until `release`.
@@ -498,7 +491,7 @@ impl River {
         (r, d)
     }
 
-    /// The season as the sky's paper: 0 the rains' off-white (Jul–Sep), 1 blue (Oct–Nov), 2 purple
+    /// The season as the sky's paper: 0 the rains' off-white (mid-July–Sep), 1 blue (Oct–Nov), 2 purple
     /// (Dec–Feb), 3 red (Mar–Jun), with a dissolve of a second between them.
     pub fn season(&self) -> f32 {
         let m = month(self.t) as f32;
@@ -507,7 +500,7 @@ impl River {
             (2.0, 0.0, 1.0),
             (4.0, 1.0, 2.0),
             (7.0, 2.0, 3.0),
-            (11.0, 3.0, 4.0),
+            (11.95, 3.0, 4.0),
         ];
         let mut s = 0.0;
         for (at, from, to) in keys {
@@ -593,6 +586,8 @@ mod tests {
     fn without_the_delta_it_comes_at_once() {
         let mut r = River::new(1);
         r.set(0, false);
+        run(&mut r, 0.5);
+        r.rain(0.3, false, 1.0, None);
         run(&mut r, 2.5);
         assert!(r.dye(4, NY / 2).1 > 0.2, "{:?}", r.dye(4, NY / 2));
     }

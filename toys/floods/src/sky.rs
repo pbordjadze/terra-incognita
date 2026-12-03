@@ -1,53 +1,109 @@
 //! The sky over the river and the bank's grass. The sun is a disc of cut paper on the card; the season's
-//! clouds are gouache pieces with pen round them, slid a little along the card each drawing as a still
+//! clouds are gouache pieces with pen round them and under them, slid a little along the card each drawing as a still
 //! layer is slid under the camera (so their line never changes); cattle egrets cross in pen, flapping on
 //! the strip. Tufts of grass stand on the near bank.
 
 use crate::pen::{Pen, BLACK};
-use crate::river::month;
+use crate::river::{month, River};
 use crate::scene::Layout;
 use std::f32::consts::TAU;
 
 /// The sun and the season's clouds: big rain clouds in August and September, a few fair ones after,
-/// the harmattan's dust and none in the dry months.
-pub fn sky(pen: &mut Pen, at: &Layout, t: f64, river_t: f64) {
+/// the harmattan's dust laid across the card in the dry months, and a kite turning over the town. The
+/// sun goes behind a near storm's cloud.
+pub fn sky(pen: &mut Pen, at: &Layout, t: f64, river: &River) {
     let u = at.unit() / 390.0;
     let k = at.k;
-    let m = month(river_t) as f32;
-    // the sun, low over the town in the west
+    let m = month(river.t) as f32;
+    let over = river
+        .storms
+        .iter()
+        .filter(|s| s.near)
+        .map(|s| s.rain(river.t))
+        .fold(0.0f32, f32::max);
+    // the sun, low over the town in the west, behind the storm's cloud while it rains
     let sun = [at.w * 0.2, at.far_top * 0.42];
-    pen.blot(sun, 26.0 * u, [0.98, 0.80, 0.36], 1.0);
-    pen.ring(sun, 26.0 * u, 0.5 * k, BLACK, 0.8);
-    let wet = if m < 2.2 || m > 11.5 {
-        1.0
-    } else if m < 4.0 {
-        0.45
-    } else {
-        0.0
-    };
-    if wet <= 0.0 {
-        return;
+    let shown = (1.0 - over * 1.6).clamp(0.0, 1.0);
+    if shown > 0.0 {
+        pen.blot(sun, 26.0 * u, [0.98, 0.80, 0.36], shown);
+        pen.ring(sun, 26.0 * u, 0.5 * k, BLACK, 0.8 * shown);
     }
-    let n = (1.0 + 2.0 * wet) as usize;
-    for i in 0..n {
-        let fi = i as f32;
-        let speed = 0.004 + 0.002 * (fi * 1.7).sin().abs();
-        let x = ((0.13 + fi * 0.29 + t as f32 * speed).fract() * 1.4 - 0.2) * at.w;
-        let y = at.far_top * (0.18 + 0.17 * ((fi * 2.3).sin() * 0.5 + 0.5));
-        let size = (16.0 + 10.0 * (fi * 3.1).cos().abs()) * u * (0.6 + 0.4 * wet);
-        cumulus(pen, [x, y], size, k, wet);
+    kite(pen, at, t);
+    let wet = if m < 2.2 || m > 11.8 { 1.0 } else { 0.45 };
+    if m < 4.0 || m > 11.8 {
+        // fair-weather and rain clouds, each its own shape
+        let n = (2.0 + 3.0 * wet) as usize;
+        for i in 0..n {
+            let fi = i as f32;
+            let speed = 0.004 + 0.003 * (fi * 1.7).sin().abs();
+            let x = ((0.13 + fi * 0.37 + t as f32 * speed).fract() * 1.4 - 0.2) * at.w;
+            let y = at.far_top * (0.14 + 0.3 * ((fi * 2.3).sin() * 0.5 + 0.5));
+            let size = (13.0 + 12.0 * (fi * 3.1).cos().abs()) * u * (0.6 + 0.4 * wet);
+            cumulus(pen, [x, y], size, k, wet, i as u32);
+        }
+    } else {
+        // the dry months: the harmattan's dust, long pale strokes across the card
+        for i in 0..5 {
+            let fi = i as f32;
+            let y = at.far_top * (0.2 + 0.14 * fi);
+            let x = ((fi * 0.31 + t as f32 * 0.006).fract() * 1.5 - 0.3) * at.w;
+            pen.stroke(
+                [x, y],
+                [x + at.w * (0.3 + 0.1 * (fi * 1.9).sin()), y - 2.0 * u],
+                0.9 * k,
+                [0.93, 0.80, 0.62],
+            );
+        }
     }
 }
 
-fn cumulus(pen: &mut Pen, c: [f32; 2], s: f32, k: f32, wet: f32) {
+/// A black kite turning in slow circles over the far bank.
+fn kite(pen: &mut Pen, at: &Layout, t: f64) {
+    let u = at.unit() / 390.0;
+    let a = (t * 0.35) as f32;
+    let c = [
+        at.w * 0.7 + a.cos() * 38.0 * u,
+        at.far_top * 0.3 + a.sin() * 12.0 * u,
+    ];
+    let s = 9.0 * u;
+    let tip = 0.25 * (t as f32 * 1.3).sin();
+    pen.line(
+        &[
+            [c[0] - s, c[1] - tip * s],
+            [c[0] - s * 0.4, c[1] - 2.0 * u],
+            c,
+        ],
+        0.7 * at.k,
+        BLACK,
+    );
+    pen.line(
+        &[
+            c,
+            [c[0] + s * 0.4, c[1] - 2.0 * u],
+            [c[0] + s, c[1] - tip * s],
+        ],
+        0.7 * at.k,
+        BLACK,
+    );
+    pen.stroke(c, [c[0] + 0.5 * u, c[1] + 4.0 * u], 0.6 * at.k, BLACK);
+}
+
+fn cumulus(pen: &mut Pen, c: [f32; 2], s: f32, k: f32, wet: f32, n: u32) {
     let grey = [0.97 - 0.15 * wet, 0.96 - 0.15 * wet, 0.93 - 0.12 * wet];
-    let lobes = [
+    // each cloud cut to its own shape: the lobes' sizes and places shifted by its number
+    let h = |j: u32| ((n * 7 + j * 13) as f32 * 1.618).fract();
+    let mut lobes = [
         (-1.3, 0.25, 0.6),
         (-0.6, -0.2, 0.85),
         (0.2, -0.45, 1.0),
         (0.95, -0.1, 0.8),
         (1.5, 0.3, 0.55),
     ];
+    for (j, l) in lobes.iter_mut().enumerate() {
+        l.0 += (h(j as u32) - 0.5) * 0.5;
+        l.1 += (h(j as u32 + 5) - 0.5) * 0.4;
+        l.2 *= 0.75 + 0.5 * h(j as u32 + 9);
+    }
     for (x, y, r) in lobes {
         pen.blot([c[0] + x * s, c[1] + y * s], r * s, grey, 1.0);
     }
@@ -78,13 +134,24 @@ fn cumulus(pen: &mut Pen, c: [f32; 2], s: f32, k: f32, wet: f32) {
         0.45 * k,
         BLACK,
     );
+    // a few strokes of shade along the base, more in a rain cloud
+    let strokes = (3.0 + 5.0 * wet) as usize;
+    for i in 0..strokes {
+        let x = c[0] + (-1.5 + 3.2 * (i as f32 + 0.5) / strokes as f32) * s;
+        pen.stroke(
+            [x, c[1] + 0.8 * s],
+            [x + 0.25 * s, c[1] + 0.35 * s],
+            0.3 * k,
+            BLACK,
+        );
+    }
 }
 
 /// Cattle egrets crossing upriver in a loose line, wings flapping a drawing at a time.
 pub fn egrets(pen: &mut Pen, at: &Layout, t: f64) {
     let u = at.unit() / 390.0;
     let k = at.k;
-    let lap = 38.0;
+    let lap = 24.0;
     let p = (t / lap).fract() as f32;
     for i in 0..5 {
         let fi = i as f32;
