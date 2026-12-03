@@ -43,6 +43,16 @@ pub fn doors() -> Vec<Door> {
             open: rooms::open::<kungu::Kungu>,
         },
         Door {
+            id: "bridge",
+            name: "The Wobbly Bridge",
+            place: "London, England",
+            line: "Each walker sways a little. And all together?",
+            at: [bridge::PLACE.0, bridge::PLACE.1],
+            tint: [0.66, 0.56, 0.86],
+            degree: 3,
+            open: rooms::open::<bridge::Bridge>,
+        },
+        Door {
             id: "dallol",
             name: "Dallol",
             place: "Afar, Ethiopia",

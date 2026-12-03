@@ -78,7 +78,7 @@ fn far_bank(x: f32, e: f32) -> vec4<f32> {
   // downstream, a gap in the trees: the land runs flat to Phnom Penh, and the palace's spire stands there
   let gap = smoothstep(9.2, 9.8, x) * (1.0 - smoothstep(12.0, 12.6, x));
   // farther off, a second line of trees, paler in the haze, its top uneven with crowns and palms
-  let far_top = top + (9.0 + 4.0 * fbm(vec2<f32>(x * 0.06, 7.0)) + 1.5 * sqrt(max(0.0, 1.0 - pow(fract(x * 0.22 + n1(x * 0.07)) * 2.0 - 1.0, 2.0)))) * (1.0 - gap);
+  let far_top = top + (9.0 + 4.0 * fbm(vec2<f32>(x * 0.06, 7.0)) + 1.5 * crown(fract(x * 0.22 + n1(x * 0.07)) * 2.0 - 1.0)) * (1.0 - gap);
   if (e < far_top && e > top - 0.2) {
     let leaf = n2(vec2<f32>(x, e) * 0.5);
     let rim = smoothstep(far_top - 0.9, far_top - 0.1, e) * step(0.5, n1(x * 0.4));
@@ -567,4 +567,10 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   // the tropics' colours are stronger than these paints: lift them together
   let lum = dot(c, vec3<f32>(0.3, 0.55, 0.15));
   return vec4<f32>(max(mix(vec3<f32>(lum), c, 1.85), vec3<f32>(0.0)), 1.0);
+}
+
+
+// a crown's rounded top over u in -1..1 (the square written as a product: pow is undefined below 0)
+fn crown(u: f32) -> f32 {
+  return sqrt(max(0.0, 1.0 - u * u));
 }

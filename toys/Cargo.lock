@@ -189,6 +189,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bridge"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "brocken"
 version = "0.1.0"
 dependencies = [
@@ -1699,6 +1709,7 @@ dependencies = [
  "biobay",
  "boobies",
  "bore",
+ "bridge",
  "brocken",
  "bubblers",
  "bytemuck",

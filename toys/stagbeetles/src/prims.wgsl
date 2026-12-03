@@ -170,7 +170,7 @@ struct FO { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 };
   let sheen = pow(ndh, i.mat.w * 0.12) * spec * 0.3;
   let rim = 1.0 - max(dot(n, v), 0.0);
   let fres = pow(rim, 4.0) * spec * 0.3;
-  let hair = select(0.0, 1.0, kind > 5.5 && i.c.w < 0.5) * pow(rim, 2.0) * smoothstep(0.45, 0.8, noise3(vec3<f32>(fine.x * 3.0, fine.y * 3.0, fine.z * 0.3))) * 0.35;
+  let hair = select(0.0, 1.0, kind > 5.5 && i.c.w < 0.5) * (rim * rim) * smoothstep(0.45, 0.8, noise3(vec3<f32>(fine.x * 3.0, fine.y * 3.0, fine.z * 0.3))) * 0.35;
   let lamp = vec3<f32>(1.0, 0.9, 0.76);
   let lit = pool(p);
   let col = (alb * (key * 1.2 * lamp + fill * vec3<f32>(0.55, 0.62, 0.8)) + (gl + sheen) * lamp + fres * vec3<f32>(0.6, 0.66, 0.8) + hair * vec3<f32>(0.5, 0.36, 0.18) * (0.4 + key)) * lit;

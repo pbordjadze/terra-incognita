@@ -11,7 +11,7 @@ import json
 import re
 import sys
 
-from switches_check import ROOT, TOYS, doors_source, held_crates
+from switches_check import ROOT, doors_source, held_crates
 
 
 def problems() -> list[str]:
