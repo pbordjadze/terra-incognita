@@ -114,9 +114,11 @@ filmed there from 1954. What his New Guinea films were is not known to us.
 
 How it is made here, the long way: every figure and the set are pieces of plasticine (`clay.rs`), each a rolled
 sausage or a pressed ball, modelled anew from the puppets' poses for every exposure (`rig.rs`, `stage.rs`):
-the male's skirt is 22 flattened rolls, his wires are wire (thin rolls of horn-coloured clay) with clay
+the male's skirt is ten plume lobes that lift and spread one after the next with his steps and swing out
+behind his turns, his shield a bib that flares into a band across the breast as he displays, his wires are wire (thin rolls of horn-coloured clay) with clay
 spatules on their ends, laid back along his head until he displays; each female is a side-on bird of separate
-pieces (body, barred belly, wing over it, long tail, neck, head, bill, toes round the branch). Remodelling
+pieces (body, barred belly, a cinnamon wing over it, long tail, neck, head, bill, toes round the branch);
+every fallen leaf is a pointed blade on a stalk with a darker midrib, one in four curled. Remodelling
 shows: each piece's outline is lumpy and the lumps are new every exposure (the boil of handled clay), and the
 puppets never go back to quite the same place between holds. A few big thumb dents and tool scrapes stay where
 they were pressed until the hand moves that piece again. Clay meets clay point by point (a dome's depth

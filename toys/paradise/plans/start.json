@@ -1,3 +1,3 @@
-{ "_": "Left alone: the male already dancing on his swept court, skirt raised, wires waggling, the shield flashing as he turns; two females watch from the branch; leaves fall and he clears them; females come and go.", "size": [1179, 2556], "ppp": 3, "seconds": 24, "fps": 24, "events": [],
+{ "_": "The male already dancing on his swept court, skirt raised, wires waggling, the shield flashing as he turns; two females watch from the branch. At 11 s a finger taps the court: three leaves fall and he breaks off to carry each away; females come and go.", "size": [1179, 2556], "ppp": 3, "seconds": 24, "fps": 24, "events": [{"t": 11.0, "tap": "court"}],
   "film": { "from": 0.0, "to": 24.0, "every": 0.041666667 },
   "shots": [0.1, 1.0, 3.0, 6.0, 10.0, 14.0, 18.0, 22.0], "audio": true }

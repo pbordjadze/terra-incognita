@@ -32,6 +32,8 @@ pub fn pose(m: &Male, now: f32, _leaves: &[Leaf]) -> MalePose {
         flick: 0.0,
         peck: 0.0,
         carry: false,
+        step: 0.0,
+        sway: 0.0,
     };
     let t = m.t;
     match m.act {
@@ -104,12 +106,15 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             p.crouch = -0.2 + 0.07 * (t * TAU / 0.35).sin().abs();
             // and the body turns with each swing across, flashing the shield
             p.yaw = m.yaw + 0.55 * (t * TAU / 1.4).cos();
+            p.step = t * TAU / 0.35;
+            p.sway = -(t * TAU / 1.4).sin();
         }
         Phase::Bounce => {
             p.skirt = 1.0;
             p.wires = 1.0;
             p.lean = 0.05;
             p.crouch = 0.45 + 0.4 * (t * TAU * 2.1).sin();
+            p.step = t * TAU * 2.1;
             p.waggle = (now * TAU * 1.1).sin() * 0.12;
         }
         Phase::Lunge => {

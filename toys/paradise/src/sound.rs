@@ -155,11 +155,11 @@ impl Voice {
                 } else {
                     let hz = self.hz * (1.0 - 0.28 * tn / 0.3);
                     self.ph = (self.ph + hz / sr).fract();
-                    let saw = 2.0 * self.ph - 1.0 + w * 0.25;
+                    let saw = 2.0 * self.ph - 1.0 + w * 0.08;
                     let env = (tn / 0.02).min(1.0) * (1.0 - tn / 0.3).max(0.0);
                     let a = self.f1.tick(saw, 1250.0, 0.35, sr).band;
                     let b = self.f2.tick(saw, 2600.0, 0.45, sr).band;
-                    (a + 0.6 * b) * env * 1.3
+                    (a + 0.35 * b) * env * 1.0
                 }
             }
             // a female's short "chk"
@@ -287,7 +287,7 @@ impl Tape {
             Ev::Call { pan } => {
                 // |pan| past 1: another male, far off in the forest
                 let near = if pan.abs() > 1.0 { 0.12 } else { 1.0 };
-                let amp = if pan.abs() > 1.0 { 0.35 } else { 0.55 };
+                let amp = if pan.abs() > 1.0 { 0.25 } else { 0.5 };
                 self.start(Voice::new(Kind::Call, 0.85, amp, near, 560.0 * jitter));
             }
             Ev::Chuck { .. } => self.start(Voice::new(Kind::Chuck, 0.09, 0.45, 0.9, 0.0)),
@@ -335,8 +335,8 @@ impl Synth for Tape {
             let ins = self.insects.tick(wn, 4600.0, 0.25, sr).band
                 * (0.6 + 0.4 * (TAU * 37.0 * t).sin())
                 * swell
-                * 0.035;
-            x += air * 0.12 + ins;
+                * 0.025;
+            x += air * 0.09 + ins;
             // the valves: a soft overload on loud things
             let y = (x * 2.6).tanh() / 1.5;
             // the tape, read at a wandering speed: the clockwork's slow wow and its flutter
@@ -356,7 +356,7 @@ impl Synth for Tape {
             s = self.band[0].low(s, 7000.0, sr);
             s = self.band[1].low(s, 9000.0, sr);
             // and the tape's hiss
-            s += self.hiss.tick(self.noise.white(), 6000.0, 1.2, sr).band * 0.006;
+            s += self.hiss.tick(self.noise.white(), 6000.0, 1.2, sr).band * 0.0035;
             let s = toy_kit::voice::settled(s) * 1.65;
             // the record level's knee: a pile of sounds at once never reaches full scale
             let s = if s.abs() > 0.3 {

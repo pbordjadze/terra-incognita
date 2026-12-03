@@ -191,18 +191,40 @@ impl Hands<'_> {
         self.roll(p, p, r, r, m);
     }
     /// A piece lying flat on the ground (a leaf, a pad of moss): drawn foreshortened, facing up.
+    /// A fallen leaf lying at p: a stalk, a blade broadest a little above its base and drawn to a point,
+    /// a darker midrib down it; one in four curls, its tip lifted off the ground.
     pub fn lying(&mut self, p: [f32; 3], len: f32, wide: f32, turn: f32, m: Make) {
         let (s, c) = turn.sin_cos();
-        let a = [p[0] - c * len * 0.5, p[1], p[2] - s * len * 0.5];
-        let b = [p[0] + c * len * 0.5, p[1], p[2] + s * len * 0.5];
+        let pick = ((turn * 91.7 + m.seed * 0.37).sin() * 43_758.547)
+            .fract()
+            .abs();
+        let curl = if pick > 0.75 { 0.3 * len } else { 0.0 };
+        let along = |k: f32, up: f32| {
+            [
+                p[0] + c * len * (k - 0.5),
+                p[1] + up,
+                p[2] + s * len * (k - 0.5),
+            ]
+        };
         // seen from low, a flat thing is thinner the more it runs away from the lens
-        let squash = 0.35 + 0.35 * c.abs();
+        let squash = (0.35 + 0.35 * c.abs()) * if curl > 0.0 { 0.75 } else { 1.0 };
+        let w = wide * squash;
+        let flat = m.bias([0.0, -1.4]);
+        let base = along(0.0, 0.0);
+        let broad = along(0.38, curl * 0.15);
+        let tip = along(1.0, curl);
+        self.roll(along(-0.12, 0.0), base, w * 0.12, w * 0.12, flat);
+        self.roll(base, broad, w * 0.55, w, flat);
+        self.roll(broad, tip, w, w * 0.08, flat.seed(m.seed + 0.5));
+        let rib = Make { mat: 22.0, ..flat };
+        // (a hair toward the lens, so the blade's dome doesn't swallow it)
+        let near = |q: [f32; 3]| [q[0], q[1] + 0.001, q[2] + 0.004];
         self.roll(
-            a,
-            b,
-            wide * squash,
-            wide * squash * 0.7,
-            m.bias([0.0, -1.4]),
+            near(base),
+            near(along(0.92, curl * 0.9)),
+            w * 0.1,
+            w * 0.06,
+            rib,
         );
     }
 }
@@ -232,11 +254,11 @@ fn floor(h: &mut Hands) {
             continue;
         }
         let mat = 20.0 + (rng.f() * 4.0).floor();
-        let len = rng.range(0.035, 0.075);
+        let len = rng.range(0.025, 0.09);
         h.lying(
             [x, 0.006, z],
             len,
-            len * 0.42,
+            len * rng.range(0.34, 0.5),
             rng.range(0.0, std::f32::consts::PI),
             Make::clay(mat, 100.0 + i as f32).flat(0.2, 0.3),
         );
@@ -420,11 +442,11 @@ fn foreground(h: &mut Hands) {
         if e < 1.0 {
             continue;
         }
-        let len = rng.range(0.03, 0.06);
+        let len = rng.range(0.025, 0.08);
         h.lying(
             [x, 0.006, z],
             len,
-            len * 0.42,
+            len * rng.range(0.34, 0.5),
             rng.range(0.0, std::f32::consts::PI),
             Make::clay(20.0 + (rng.f() * 4.0).floor(), 2400.0 + i as f32).flat(0.2, 0.3),
         );

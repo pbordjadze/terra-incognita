@@ -97,6 +97,10 @@ pub struct MalePose {
     pub flick: f32,
     pub peck: f32,
     pub carry: bool,
+    /// the dance's step, as a phase (radians): the skirt's plumes open and close with it
+    pub step: f32,
+    /// how fast he is swinging round (-1..1): the skirt swings out behind the turn
+    pub sway: f32,
 }
 
 pub struct Male {

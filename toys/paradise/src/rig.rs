@@ -12,6 +12,7 @@ pub const VELVET: f32 = 1.0;
 pub const SHIELD: f32 = 2.0;
 pub const BROWN: f32 = 3.0;
 pub const BARRED: f32 = 4.0;
+pub const CINNAMON: f32 = 26.0;
 pub const WHITE: f32 = 5.0;
 pub const BLUE_EYE: f32 = 6.0;
 pub const HORN: f32 = 7.0;
@@ -184,26 +185,31 @@ fn male_head(h: &mut Hands, at: [f32; 3], p: &MalePose, seed: f32) -> (Frame, [f
 
 /// The skirt: the flank plumes, folded along his sides, raised into a ring all round him in display.
 fn skirt(h: &mut Hands, fr: &Frame, p: &MalePose, hip: [f32; 3], seed: f32) {
-    let n = 22;
+    // ten plume lobes, each a long flat blade of feathers, narrow at the root, with the floor between them
+    let n = 10;
     let k = p.skirt;
     let base_u = hip[1] + 0.004;
     for i in 0..n {
         let u = (i as f32 + 0.5) / n as f32;
-        // folded: all behind him along the flanks; raised: all round
-        let around = PI + (u - 0.5) * (1.2 + (TAU - 1.2) * k);
+        // folded: all behind him along the flanks; raised: all round, swung out behind a turn
+        let around = PI + (u - 0.5) * (1.2 + (TAU - 1.2) * k) + 0.35 * p.sway * k;
         let (s, c) = around.sin_cos();
-        let reach = 0.035 + 0.115 * k;
-        let lift = -0.015 + 0.03 * k + 0.012 * (u * 9.0).sin() * k;
-        let tip = fr.at(c * reach, base_u + lift, s * reach * (0.55 + 0.45 * k));
-        let root = fr.at(c * 0.02, base_u + 0.012, s * 0.02);
+        // each lobe lifts and spreads with the steps, one after the next round the ring
+        let pulse = (p.step - i as f32 * 0.75).sin() * k;
+        let reach = (0.04 + 0.11 * k) * (1.0 + 0.12 * pulse);
+        let lift = -0.015 + 0.03 * k + 0.014 * pulse + 0.008 * (u * 9.0).sin() * k;
+        let at = |r: f32, up: f32| fr.at(c * r, base_u + up, s * r * (0.55 + 0.45 * k));
+        let root = fr.at(c * 0.015, base_u + 0.012, s * 0.015);
+        let mid = at(reach * 0.55, lift * 0.7 + 0.006);
+        let tip = at(reach, lift);
+        let m = Make::clay(VELVET, seed + 40.0 + i as f32).flat(0.2, 0.35);
+        h.roll(root, mid, 0.006, 0.015 + 0.005 * k, m);
         h.roll(
-            root,
+            mid,
             tip,
-            0.022,
-            0.02 + 0.01 * k,
-            Make::clay(VELVET, seed + 40.0 + i as f32)
-                .flat(0.28, 0.45)
-                .scored(),
+            0.015 + 0.005 * k,
+            0.011 + 0.004 * k,
+            m.seed(seed + 60.0 + i as f32),
         );
     }
 }
@@ -244,8 +250,21 @@ fn shield(h: &mut Hands, fr: &Frame, p: &MalePose, chest: [f32; 3], seed: f32) {
         add(add(c, [0.0, 1.0, 0.0], -0.014), fr.fwd, 0.004),
         0.016 + 0.008 * p.skirt,
         0.013 + 0.006 * p.skirt,
-        Make::clay(SHIELD, seed + 60.0).flat(0.22, 0.35).bias(bias),
+        Make::clay(SHIELD, seed + 90.0).flat(0.22, 0.35).bias(bias),
     );
+    // in display it flares into a broad band across the breast
+    let k = p.skirt;
+    if k > 0.2 {
+        let w = 0.034 * k;
+        let lo = add(c, [0.0, 1.0, 0.0], -0.006);
+        h.roll(
+            add(lo, fr.side, -w),
+            add(lo, fr.side, w),
+            0.024 * k,
+            0.024 * k,
+            Make::clay(SHIELD, seed + 91.0).flat(0.2, 0.3).bias(bias),
+        );
+    }
 }
 
 /// A female: brown above, finely barred below, a dark head, perched side on or flying.
@@ -375,14 +394,22 @@ fn female_wings(
             folded[1] + (open[1] - folded[1]) * spread,
             folded[2] + (open[2] - folded[2]) * spread,
         ];
-        // the near wing laid over her side, the far one mostly hidden by her
+        // the near wing laid over her side, the far one mostly hidden by her: a broad cinnamon shoulder
+        // drawn out into the long flight feathers' point
         let r = if s == near { 0.017 } else { 0.014 };
+        let mid = [
+            sh[0] + (tip[0] - sh[0]) * 0.42,
+            sh[1] + (tip[1] - sh[1]) * 0.42 + 0.003,
+            sh[2] + (tip[2] - sh[2]) * 0.42 + s * 0.003,
+        ];
+        let wing = Make::clay(CINNAMON, seed + 4.0 + s).flat(0.3, 0.5);
+        h.roll(fr.p(sh), fr.p(mid), r, r * 1.05, wing);
         h.roll(
-            fr.p(sh),
+            fr.p(mid),
             fr.p(tip),
-            r,
-            0.006,
-            Make::clay(BROWN, seed + 4.0 + s).flat(0.3, 0.5),
+            r * 1.05,
+            0.003,
+            wing.seed(seed + 5.5 + s),
         );
     }
 }

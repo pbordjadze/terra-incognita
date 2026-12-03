@@ -79,6 +79,7 @@ fn clay(m: i32, n: vec3<f32>) -> vec3<f32> {
     case 23: { return vec3<f32>(0.27, 0.23, 0.13); }
     case 24: { return vec3<f32>(0.4, 0.5, 0.13); }
     case 25: { return vec3<f32>(0.62, 0.52, 0.12); }
+    case 26: { return vec3<f32>(0.62, 0.33, 0.13); }
     default: { return vec3<f32>(0.3, 0.3, 0.3); }
   }
 }
@@ -183,10 +184,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let ths = acos(clamp(dot(n, Hs), -1.0, 1.0));
     let ys = exp(-pow(ths / 0.25, 2.0)) * 0.35;
     let bs = exp(-pow((ths - 0.52) / 0.16, 2.0)) * 0.35;
-    let gain = 1.15 * shadow * (0.45 + 0.75 * pool);
+    let gain = 1.5 * shadow * (0.5 + 0.75 * pool);
     col = vec3<f32>(0.03, 0.06, 0.03)
-        + (yel * gain + ys) * vec3<f32>(0.9, 0.78, 0.12)
-        + (blu * gain + bs) * vec3<f32>(0.08, 0.5, 0.85)
+        + (yel * gain + ys) * vec3<f32>(0.98, 0.74, 0.16)
+        + (blu * gain + bs) * vec3<f32>(0.05, 0.72, 0.62)
         + (0.5 * (yel + blu)) * vec3<f32>(0.2, 0.55, 0.1) * gain;
   } else {
     var base = clay(m, n);

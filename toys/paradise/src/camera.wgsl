@@ -41,6 +41,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the projector's lamp
   let vig = length((uv - 0.5) * vec2<f32>(1.0, 0.7)) * 1.35;
   c = c * (1.0 - 0.38 * vig * vig * vig);
+  // the gate's lower edge, out of the lamp: the nearest litter falls into the dark
+  c = c * (1.0 - 0.8 * smoothstep(0.84, 1.0, uv.y));
   c = c * vec3<f32>(1.03, 1.0, 0.95);
   return vec4<f32>(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }
