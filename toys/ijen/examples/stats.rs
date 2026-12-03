@@ -18,8 +18,9 @@ fn main() {
     }
     let t0 = std::time::Instant::now();
     for s in 0..secs {
-        for _ in 0..30 {
-            c.advance(crater::STEP);
+        // a phone's frames: sixty a second, half a step each
+        for _ in 0..60 {
+            c.advance(crater::STEP * 0.5);
         }
         let molten: f32 = c.liquid.iter().sum();
         let set: f32 = c.crust.iter().sum();
@@ -45,7 +46,7 @@ fn main() {
         );
     }
     println!(
-        "{:.3} ms a step",
-        t0.elapsed().as_secs_f64() * 1000.0 / (secs * 30) as f64
+        "{:.3} ms a frame",
+        t0.elapsed().as_secs_f64() * 1000.0 / (secs * 60) as f64
     );
 }

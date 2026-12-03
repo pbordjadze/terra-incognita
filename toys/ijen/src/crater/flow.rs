@@ -191,7 +191,8 @@ impl Crater {
         let mut t = (heat / nl).clamp(AIR_T, 600.0);
         let mut l = nl;
         let (u, v) = uv(c % NX, c / NX);
-        if region(u, v) == Region::Lake && v - shore(u) < 2.5 / NY as f32 {
+        let lake = region(u, v) == Region::Lake;
+        if lake && v - shore(u) < 2.5 / NY as f32 {
             // just over the shore it runs on a moment, red in the shallows, hissing and steaming as it goes
             let q = l * (1.0 - (-2.5 * dt).exp());
             sum.quench += q;
@@ -201,7 +202,7 @@ impl Crater {
             self.temp[c] = (AIR_T + (t - AIR_T) * (-1.5 * dt).exp()).max(SETS + 90.0);
             return;
         }
-        if region(u, v) == Region::Lake {
+        if lake {
             // into the acid lake: quenched at once, a hiss and a puff of steam
             sum.quench += l;
             self.plume[c] += l * 3.0;

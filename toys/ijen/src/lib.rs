@@ -132,7 +132,7 @@ impl Ijen {
 impl Toy for Ijen {
     // the opening's twenty seconds of fire, run a slice at a time so the toy opens with it already running
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        let spun = self.crater.spin_some(OPENING_STEPS, 3);
+        let spun = self.crater.spin_some(OPENING_STEPS, 1);
         self.strip.ready() & spun
     }
 
@@ -302,19 +302,13 @@ impl Toy for Ijen {
         ]
     }
 
+    // (asked for every frame: the places are the anchors' rock, left and right, without the crater's scan)
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let a = self.anchors();
-        let at = |n: &str| {
-            a.iter()
-                .find(|x| x.0 == n)
-                .map(|x| x.1)
-                .unwrap_or([200.0, 400.0])
-        };
         Some(info::Demo::new(
             "Ijen's blue fire. Tap the rock. Drag for wind.",
             vec![
-                info::Stroke::tap(0.4, at("rock")),
-                info::Stroke::drag(2.2, 1.2, at("left"), at("right")),
+                info::Stroke::tap(0.4, self.pt(0.14, 0.42)),
+                info::Stroke::drag(2.2, 1.2, self.pt(0.15, 0.3), self.pt(0.85, 0.3)),
             ],
         ))
     }

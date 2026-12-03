@@ -180,6 +180,8 @@ pub struct Crater {
     seed: u32,
     pub t: f32,
     acc: f32,
+    /// which half of a step the next frame runs
+    second_half: bool,
     /// the opening's steps run so far
     spun: u32,
 }
@@ -284,6 +286,7 @@ impl Crater {
             seed: 0x1fe5_2a11,
             t: 0.0,
             acc: 0.0,
+            second_half: false,
             spun: 0,
         }
     }
@@ -317,19 +320,28 @@ impl Crater {
     }
 
     pub fn advance(&mut self, dt: f32) {
-        // at most one step a frame: a slow frame slows the crater rather than making the next one slower
-        self.acc = (self.acc + dt.clamp(0.0, 0.25)).min(1.5 * STEP);
-        while self.acc >= STEP {
-            self.acc -= STEP;
-            self.step(STEP);
+        // half a step a frame (the flows, then the gas, the flames and their light), so no one frame does
+        // a whole step; a slow frame slows the crater rather than making the next one slower
+        let half = STEP * 0.5;
+        self.acc = (self.acc + dt.clamp(0.0, 0.25)).min(1.5 * half);
+        if self.acc >= half - 1e-6 {
+            self.acc = (self.acc - half).max(0.0);
+            if self.second_half {
+                self.step_air(STEP, true);
+            } else {
+                self.step_ground(STEP);
+            }
+            self.second_half = !self.second_half;
         }
     }
 
-    fn step(&mut self, dt: f32) {
-        self.step_lit(dt, true);
+    fn step_lit(&mut self, dt: f32, lit: bool) {
+        self.step_ground(dt);
+        self.step_air(dt, lit);
     }
 
-    fn step_lit(&mut self, dt: f32, lit: bool) {
+    /// The first half of a step: the wind, the vents and the molten sulfur.
+    fn step_ground(&mut self, dt: f32) {
         self.t += dt;
         let base = 2.0 + 1.5 * (self.t * 0.13).sin();
         let aim = if self.on[2] { self.wind_aim } else { 0.0 };
@@ -338,6 +350,10 @@ impl Crater {
         self.wind += (aim - self.wind) * (dt * 2.5).min(1.0);
         self.vents_step(dt);
         self.flow_step(dt);
+    }
+
+    /// The second: the gas, the flames, the pieces thrown and the fire's light.
+    fn step_air(&mut self, dt: f32, lit: bool) {
         self.plume_step(dt);
         self.licks_step(dt);
         self.chips_step(dt);
@@ -351,22 +367,26 @@ impl Crater {
         let wind = self.wind;
         self.scratch.copy_from_slice(&self.plume);
         let mut gas = 0.0;
+        let decay = (-dt * 0.12).exp();
         for j in 0..NY {
+            // the whole row moves alike: where it comes from is worked out once
+            let (_, v) = uv(0, j);
+            let lift = 1.0 - v;
+            let vx = wind * (0.45 + 0.9 * lift);
+            let vy = -7.0 - 4.0 * lift;
+            let y = (j as f32 - vy * dt).clamp(0.0, NY as f32 - 1.001);
+            let y0 = y.floor() as usize;
+            let fy = y - y0 as f32;
+            let y1 = (y0 + 1).min(NY - 1);
             for i in 0..NX {
-                let (_, v) = uv(i, j);
-                let lift = 1.0 - v;
-                let vx = wind * (0.45 + 0.9 * lift);
-                let vy = -7.0 - 4.0 * lift;
                 let x = (i as f32 - vx * dt).clamp(0.0, NX as f32 - 1.001);
-                let y = (j as f32 - vy * dt).clamp(0.0, NY as f32 - 1.001);
-                let (x0, y0) = (x.floor() as usize, y.floor() as usize);
-                let (fx, fy) = (x - x0 as f32, y - y0 as f32);
+                let x0 = x.floor() as usize;
+                let fx = x - x0 as f32;
                 let x1 = (x0 + 1).min(NX - 1);
-                let y1 = (y0 + 1).min(NY - 1);
                 let s = &self.scratch;
                 let a = s[idx(x0, y0)] * (1.0 - fx) + s[idx(x1, y0)] * fx;
                 let b = s[idx(x0, y1)] * (1.0 - fx) + s[idx(x1, y1)] * fx;
-                let p = (a * (1.0 - fy) + b * fy) * (-dt * 0.12).exp();
+                let p = (a * (1.0 - fy) + b * fy) * decay;
                 self.plume[idx(i, j)] = p.min(6.0);
                 gas += p;
             }
@@ -424,26 +444,26 @@ impl Crater {
             }
         }
         // a box blur seven cells wide, across then down (into `flow`, free between steps)
+        // (running sums: each cell adds the one entering the window and drops the one leaving it)
         let r = 3i32;
         for j in 0..NY {
-            for i in 0..NX {
-                let mut sum = 0.0;
-                for di in -r..=r {
-                    let ii = (i as i32 + di).clamp(0, NX as i32 - 1) as usize;
-                    sum += self.scratch[idx(ii, j)];
-                }
-                self.flow[idx(i, j)] = sum;
+            let at = |i: i32| idx(i.clamp(0, NX as i32 - 1) as usize, j);
+            let mut sum: f32 = (-r..=r).map(|d| self.scratch[at(d)]).sum();
+            for i in 0..NX as i32 {
+                self.flow[idx(i as usize, j)] = sum;
+                sum += self.scratch[at(i + r + 1)] - self.scratch[at(i - r)];
             }
         }
         let mut young = 0.0;
-        for j in 0..NY {
-            for i in 0..NX {
-                let mut sum = 0.0;
-                for dj in -r..=r {
-                    let jj = (j as i32 + dj).clamp(0, NY as i32 - 1) as usize;
-                    sum += self.flow[idx(i, jj)];
-                }
+        for i in 0..NX {
+            let at = |j: i32| idx(i, j.clamp(0, NY as i32 - 1) as usize);
+            let mut sum: f32 = (-r..=r).map(|d| self.flow[at(d)]).sum();
+            for j in 0..NY {
                 let c = idx(i, j);
+                let jj = j as i32;
+                let here = sum;
+                sum += self.flow[at(jj + r + 1)] - self.flow[at(jj - r)];
+                let sum = here;
                 let target = (sum / 49.0 * 9.0).min(1.5);
                 self.light[c] += (target - self.light[c]) * 0.35;
                 if self.crust_age[c] < 4.0 {

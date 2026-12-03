@@ -140,12 +140,13 @@ impl Crater {
         let mut best = (0.4, None);
         for j in 0..NY {
             for i in 0..NX {
-                let (u, v) = uv(i, j);
-                if region(u, v) != Region::Rock || !(0.1..0.9).contains(&u) {
+                // (the cheap tests first: the region's edges are sines)
+                let c = self.crust[idx(i, j)];
+                if c <= best.0 || self.liquid[idx(i, j)] >= 0.05 {
                     continue;
                 }
-                let c = self.crust[idx(i, j)];
-                if c > best.0 && self.liquid[idx(i, j)] < 0.05 {
+                let (u, v) = uv(i, j);
+                if region(u, v) == Region::Rock && (0.1..0.9).contains(&u) {
                     best = (c, Some((u, v)));
                 }
             }
