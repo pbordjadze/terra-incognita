@@ -126,27 +126,27 @@ impl Voice {
         let e = f.env.tick(sr);
         match kind {
             0 => {
-                // the trill: a pulse near 1.4 kHz chopped some 24 times a second
+                // the trill: a pulse near 2 kHz chopped some 24 times a second
                 let chop = if f.lfo.tick(Wave::Pulse(45), 24.0, sr) > 0.0 {
                     1.0
                 } else {
                     0.08
                 };
-                let x = f.vco.tick(Wave::Pulse(30), 1380.0 * f.pitch, sr);
-                f.ladder.tick(x, 2600.0, 0.35, sr) * e * chop * 0.8
+                let x = f.vco.tick(Wave::Pulse(30), 2050.0 * f.pitch, sr);
+                f.ladder.tick(x, 4200.0, 0.35, sr) * e * chop * 1.0
             }
             1 => {
                 // hammering: the ladder rung like a struck nail, six blows at seven a second
                 let blow = (age * 7.0).fract() < 0.004 && age < 0.85;
                 let kick = if blow { 6.0 } else { 0.0 };
-                f.ladder.tick(kick, 1150.0 * f.pitch, 0.97, sr) * 1.6 * e.sqrt()
+                f.ladder.tick(kick, 1800.0 * f.pitch, 0.97, sr) * 2.0 * e.sqrt()
             }
             _ => {
                 // a bleat: a saw with a nanny-goat's wobble, the ladder opening then closing on it
                 let wob = 1.0 + 0.035 * f.lfo.tick(Wave::Triangle, 7.5, sr);
-                let x = f.vco.tick(Wave::Saw, 410.0 * f.pitch * wob, sr);
+                let x = f.vco.tick(Wave::Saw, 520.0 * f.pitch * wob, sr);
                 let open = (age / 0.12).min(1.0) * (1.0 - (age / 0.6).min(1.0)) * 4.0;
-                f.ladder.tick(x, 350.0 + 1700.0 * open.min(1.0), 0.55, sr) * e * 0.9
+                f.ladder.tick(x, 450.0 + 2600.0 * open.min(1.0), 0.6, sr) * e * 1.1
             }
         }
     }
@@ -159,9 +159,9 @@ impl Voice {
         // rain: noise through the ladder, brighter as it pours
         let w = self.noise.white();
         let cut = 900.0 + 4200.0 * rain;
-        let hiss_l = self.rain[0].tick(w, cut, 0.15, sr) * rain * 0.26;
+        let hiss_l = self.rain[0].tick(w, cut, 0.15, sr) * rain * 0.17;
         let w2 = self.noise.white();
-        let hiss_r = self.rain[1].tick(w2, cut, 0.15, sr) * rain * 0.26;
+        let hiss_r = self.rain[1].tick(w2, cut, 0.15, sr) * rain * 0.17;
         // drops on rock: sample-and-hold steps pinging the ladder, faster as it rains harder
         let (v, took) = self.hold.tick(6.0 + 110.0 * rain, sr);
         let hz = self.drop_hz.to(700.0 + 2600.0 * v, 0.02);
@@ -170,7 +170,7 @@ impl Voice {
         } else {
             0.0
         };
-        let drop = self.drops.tick(kick, hz, 0.93, sr) * 0.3;
+        let drop = self.drops.tick(kick, hz, 0.93, sr) * 0.18;
         let dl = (1.0 - v) * 0.6 + 0.4;
         // the falls: pink noise, its lowest notes taken out so the thunder has the bottom to itself
         let mut roar = [0.0f32; 2];
@@ -179,7 +179,7 @@ impl Voice {
             let p = self.pink.tick(self.noise.white());
             let x = self.falls[i].tick(p, 520.0 + 900.0 * falls, 0.1, sr);
             self.low[i] += (x - self.low[i]) * low_k;
-            *out = (x - self.low[i]) * falls * 0.5;
+            *out = (x - self.low[i]) * falls * 0.32;
         }
         let [roar_l, roar_r] = roar;
         // thunder: a crack of bright noise, then a rumble swept down
@@ -236,8 +236,8 @@ impl Synth for Voice {
                 g.to(t, rate);
             }
             let (l, r) = self.sample(sr);
-            let l = soft(self.track[0].tick(l, sr) * 1.2);
-            let r = soft(self.track[1].tick(r, sr) * 1.2);
+            let l = soft(self.track[0].tick(l, sr) * 1.5);
+            let r = soft(self.track[1].tick(r, sr) * 1.5);
             put(frame, l, r);
         }
     }

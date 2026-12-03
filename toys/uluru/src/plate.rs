@@ -110,10 +110,18 @@ impl<'a> Ink<'a> {
             ];
             let q = [p[0] + w[0] + sway[0], p[1] + w[1] + sway[1]];
             if let Some(a) = prev {
-                if self.rand() >= lift {
-                    let press = 0.45 + 0.9 * (0.5 + 0.5 * (t * 0.31 + ph[2]).sin());
-                    let jit = 0.85 + 0.3 * self.rand();
-                    self.seg(a, q, r * press * jit, c);
+                // the nib catches: a lift now and then even on a firm line
+                if self.rand() >= lift + 0.04 {
+                    let press = 0.25 + 1.35 * (0.5 + 0.5 * (t * 0.31 + ph[2]).sin()).powi(2);
+                    // a spidery hand: each stretch kinks once on its way
+                    let kink = self.wob(boil * 1.1 * k);
+                    let m = [(a[0] + q[0]) * 0.5 + kink[0], (a[1] + q[1]) * 0.5 + kink[1]];
+                    let j0 = 0.7 + 0.6 * self.rand();
+                    let j1 = 0.7 + 0.6 * self.rand();
+                    self.seg(a, m, r * press * j0, c);
+                    if self.rand() >= lift * 0.5 {
+                        self.seg(m, q, r * press * j1, c);
+                    }
                 }
             }
             prev = Some(q);
@@ -145,7 +153,7 @@ impl<'a> Ink<'a> {
                     b,
                 ],
                 r,
-                0.4,
+                0.9,
                 0.0,
                 c,
             );
@@ -164,8 +172,8 @@ impl<'a> Ink<'a> {
             pts.push(v.top(x));
         }
         pts.push([X1 * v.w + 4.0 * k, v.base + 0.5 * k]);
-        self.line(&pts, 0.85 * k, 1.4, 0.02, INK);
-        self.line(&pts, 0.4 * k, 2.6, 0.35, [INK[0], INK[1], INK[2], 0.7]);
+        self.line(&pts, 0.8 * k, 2.0, 0.03, INK);
+        self.line(&pts, 0.35 * k, 3.2, 0.4, [INK[0], INK[1], INK[2], 0.7]);
         // shade: scratches along the foot, thicker toward the shaded east end, crossed there
         let shade = [INK[0], INK[1], INK[2], 0.5];
         let foot = |u: f32, r: f32| {
@@ -183,6 +191,15 @@ impl<'a> Ink<'a> {
             (h > 4.0 * k).then_some([top[0] - 2.0 * k, top[1] + h * (0.15 + 0.75 * r)])
         };
         self.hatch(34, [-7.0 * k, 6.0 * k], 0.3 * k, shade, east);
+        // and crossed: a second set the other way over the foot's eastern half
+        let cross = |u: f32, r: f32| {
+            let x = X0 + (X1 - X0) * (0.5 + 0.46 * u);
+            let top = v.top(x);
+            let h = v.base - top[1];
+            (h > 6.0 * k && r < 0.3 + u * 0.7)
+                .then_some([top[0], v.base - h * (0.1 + 0.3 * u) * r.sqrt()])
+        };
+        self.hatch(50, [-6.0 * k, 9.0 * k], 0.3 * k, shade, cross);
         // the ribs: fixed where they stand (their own seed), redrawn with the hand's boil
         let mut s = 0x51DE_u32;
         let mut fixed = || {
@@ -352,7 +369,7 @@ impl<'a> Ink<'a> {
             .collect();
         for (j, &(p, rr)) in centres.iter().enumerate() {
             let n = 70;
-            let loops = 11.0;
+            let loops = 9.0 + j as f32 * 1.7;
             let l = rr * 0.105;
             let ph = phase * (1.0 + j as f32 * 0.3);
             let mut run: Vec<[f32; 2]> = Vec::with_capacity(n + 1);
@@ -371,9 +388,12 @@ impl<'a> Ink<'a> {
                     run.clear();
                     continue;
                 }
+                let lv = 0.7 + 0.3 * ((s * 3.1 + ph).sin() + 0.6 * (s * 7.3 + j as f32).sin());
+                let spin = loops * s + ph + 0.9 * (s * 5.0 + ph * 0.5).sin();
                 run.push([
-                    q[0] + l * (loops * s + ph).cos(),
-                    q[1] + l * (loops * s + ph).sin(),
+                    // coils of uneven size and pace, as a hand scribbles them
+                    q[0] + l * lv * (spin).cos(),
+                    q[1] + l * lv * (spin).sin(),
                 ]);
             }
             if run.len() > 1 {
@@ -395,6 +415,11 @@ impl<'a> Ink<'a> {
             Some([x, o[1] + rx * (0.06 + 0.2 * r)])
         };
         self.hatch(30, [-4.0 * k, 7.0 * k], 0.3 * k, shade, under);
+        let across = |u: f32, r: f32| {
+            let x = o[0] + (u * 1.4 - 0.3) * rx * 0.75;
+            Some([x, o[1] + rx * (0.1 + 0.18 * r)])
+        };
+        self.hatch(20, [5.0 * k, 6.0 * k], 0.28 * k, shade, across);
     }
 
     /// A stroke of lightning: the lamp scraped clear in a jagged line down to the ground, an ink edge
@@ -419,11 +444,12 @@ impl<'a> Ink<'a> {
             pts.push([x, top[1] + f * (bottom - top[1])]);
             x += (r() - 0.5) * 34.0 * k;
         }
-        let fade = 1.0 - b.age / rock::BOLT_LIFE;
-        let lit = [LIGHT[0], LIGHT[1], LIGHT[2], fade.clamp(0.0, 1.0)];
-        self.line(&pts, 2.4 * k, 0.4, 0.0, lit);
-        let edge: Vec<[f32; 2]> = pts.iter().map(|p| [p[0] + 2.2 * k, p[1]]).collect();
-        self.line(&edge, 0.45 * k, 0.4, 0.0, INK);
+        // one bold stroke of the pen, pressed hard, gone after a few drawings
+        let fade = (1.0 - b.age / rock::BOLT_LIFE).clamp(0.0, 1.0);
+        let ink = [INK[0], INK[1], INK[2], fade];
+        self.line(&pts, 2.3 * k, 0.6, 0.0, ink);
+        let edge: Vec<[f32; 2]> = pts.iter().map(|p| [p[0] + 1.6 * k, p[1]]).collect();
+        self.line(&edge, 0.9 * k, 1.0, 0.1, ink);
         let from = n / 3 + (r() * 3.0) as usize;
         let mut q = pts[from.min(n)];
         let side = if r() < 0.5 { -1.0 } else { 1.0 };
@@ -435,7 +461,7 @@ impl<'a> Ink<'a> {
             ];
             fork.push(q);
         }
-        self.line(&fork, 0.9 * k, 0.4, 0.0, lit);
+        self.line(&fork, 1.1 * k, 0.6, 0.0, ink);
     }
 
     /// A quick pen going round a shape twice, as a fast hand does: a firm line, then a looser one over it
@@ -585,7 +611,31 @@ impl<'a> Ink<'a> {
                     [o[0] + a.cos() * ax[0], o[1] + a.sin() * ax[1]]
                 })
                 .collect();
-            self.line(&pts, 0.55 * k, 0.6, 0.06, INK);
+            self.line(&pts, 0.6 * k, 1.0, 0.12, INK);
+            self.line(
+                &pts[22..],
+                0.35 * k,
+                1.8,
+                0.3,
+                [INK[0], INK[1], INK[2], 0.6],
+            );
+            // the wind's level lines across the water
+            for _ in 0..4 {
+                let y = o[1] + (self.rand() - 0.3) * ax[1] * 1.2;
+                let f = 1.0 - ((y - o[1]) / ax[1]).powi(2);
+                if f <= 0.05 {
+                    continue;
+                }
+                let half = ax[0] * f.sqrt() * (0.3 + 0.5 * self.rand());
+                let x = o[0] + (self.rand() - 0.5) * (ax[0] * f.sqrt() - half);
+                self.line(
+                    &[[x - half, y], [x, y + 0.4 * k], [x + half, y]],
+                    0.3 * k,
+                    0.6,
+                    0.2,
+                    [INK[0], INK[1], INK[2], 0.45],
+                );
+            }
             let col = ((PANS[i].0 * NX as f32) as usize).min(NX - 1);
             let rings = (r.rain[col] * 7.0) as usize;
             for _ in 0..rings {
@@ -647,21 +697,11 @@ impl<'a> Ink<'a> {
                 self.seg(e, e, 0.9 * s, INK);
             }
             if f.calling > 0.0 {
+                // the throat swells as it calls; the call itself is in the sound
                 let t = f.calling;
                 let throat = [p[0], p[1] + body * 0.6];
-                self.seg(throat, throat, body * (0.6 + 0.3 * (t * 30.0).sin()), LIGHT);
-                for j in 0..3 {
-                    let ang = -std::f32::consts::FRAC_PI_2 + (j as f32 - 1.0) * 0.6;
-                    let d0 = body * 1.6;
-                    let d1 = d0 + 3.0 * s + 2.0 * k * self.rand();
-                    let q = [p[0], p[1] - body * 0.6];
-                    self.seg(
-                        [q[0] + ang.cos() * d0, q[1] + ang.sin() * d0],
-                        [q[0] + ang.cos() * d1, q[1] + ang.sin() * d1],
-                        0.4 * k,
-                        INK,
-                    );
-                }
+                let pale = [0.86, 0.82, 0.60, 1.0];
+                self.seg(throat, throat, body * (0.45 + 0.2 * (t * 30.0).sin()), pale);
             }
         }
     }

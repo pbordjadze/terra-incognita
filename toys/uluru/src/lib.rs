@@ -243,12 +243,20 @@ impl Toy for Uluru {
             self.compose(ctx, &mut enc);
         }
         let m = if self.motion { 1.0 } else { 0.0 };
-        // a stroke of lightning flashes the lamp up for its first instant (not with Reduce Motion)
+        // a stroke of lightning flashes the lamp up for one frame, then dies away (not with Reduce Motion;
+        // never two flashes within `rock::FLASH_GAP`)
         let flash = self
             .rock
             .bolts
             .iter()
-            .map(|b| (1.0 - b.age / 0.12).max(0.0))
+            .filter(|b| b.flash)
+            .map(|b| {
+                if b.age < 1.0 / 24.0 {
+                    1.0
+                } else {
+                    (0.5 - (b.age - 1.0 / 24.0) / 0.2).max(0.0)
+                }
+            })
             .fold(0.0f32, f32::max)
             * m;
         let frame = (self.t * 24.0).floor() as f32 % 1009.0;
@@ -347,7 +355,7 @@ impl Toy for Uluru {
         Some(info::Rules::lines(&[
             "Where does rain on bare rock go?",
             "Off the top in falls while it pours, gone soon after. Wet, the red turns burgundy, silver, black.",
-            "Frogs buried for years wake when it soaks down to them, and call.",
+            "Frogs buried for years wake when the water soaks down to them, and call. The rules are above.",
             "Touch the sky to bring a cloud. Drag it over the rock.",
         ]))
     }

@@ -133,8 +133,9 @@ How the toy follows the process:
 - What is attested: Carlos composed *Leisure*'s music, and he played Sydney's early Moog. What is drawn:
   that this toy's sound is a Moog modular patch at all (we have not heard *Leisure*'s score), and every
   patch in it (`sound.rs`, on `toy_kit::voice::analog`): rain as white noise through the four-pole ladder,
-  drops as a sample-and-hold pinging the ladder near its ring, the falls as pink noise through a low ladder,
-  thunder on a touch as noise swept down, and the three frogs: the trilling frog a pulse wave chopped at
+  drops as a sample-and-hold pinging the ladder near its ring, the falls as pink noise through the ladder
+  with its lowest notes taken out, thunder with each stroke of lightning as a crack of noise and a rumble
+  swept down, and the three frogs: the trilling frog a pulse wave chopped at
   about 24 Hz, the shoemaker frog a ringing ladder struck in bursts like hammering, the sheep frog a saw
   with a wobble through a ladder that opens and closes on a "baa". All of it through a 16 mm optical
   track's narrow band (`voice::optical::Track`, highs off above about 6.5 kHz) and hiss; the frogs' pitches

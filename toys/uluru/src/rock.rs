@@ -37,6 +37,8 @@ const DRAIN: f32 = 0.55;
 /// A typical catchment's width: a fall's flow is its catchment's spill over this, so a gorge draining a
 /// long stretch of the top pours many times what a runnel does.
 const CLEFT: f32 = 0.06;
+/// How dark rain alone makes the open rock between the channels (of the wet scale 0..1).
+const RAIN_WET: f32 = 0.2;
 /// Seconds for wet rock to dry back to half its darkness, and for its silver sheen to go.
 const DRY_HALF: f32 = 9.0;
 const SHEEN_HALF: f32 = 2.5;
@@ -99,6 +101,8 @@ pub struct Gully {
     /// all spray: a big fall runs top to foot, a thread springs from a ledge and blows apart partway
     pub ledge: f32,
     pub reach: f32,
+    /// how far the wet has spread out from its fall across the face (0..1): it widens while the fall runs
+    pub spread: f32,
     /// which claypan it runs out to (or none: it soaks into the sand at the foot)
     pub pan: Option<usize>,
 }
@@ -142,7 +146,12 @@ pub struct Bolt {
     pub y: f32,
     pub age: f32,
     pub seed: u32,
+    /// whether it lights the sky: never twice within `FLASH_GAP`, so the screen never flickers
+    pub flash: bool,
 }
+
+/// The least time between two flashes of the sky (seconds).
+pub const FLASH_GAP: f32 = 0.7;
 
 /// How long a stroke is drawn for (seconds): three or four drawings.
 pub const BOLT_LIFE: f32 = 0.3;
@@ -167,6 +176,8 @@ pub struct Rock {
     pub bolts: Vec<Bolt>,
     /// seconds to a stroke already on its way (the opening's first), if one is
     pending: Option<f32>,
+    /// seconds since the sky last flashed
+    since_flash: f32,
 }
 
 fn col_x(i: usize) -> f32 {
@@ -196,6 +207,7 @@ impl Rock {
             heard: Heard::default(),
             bolts: Vec::with_capacity(4),
             pending: None,
+            since_flash: FLASH_GAP,
         };
         r.lay_gullies();
         r.lay_frogs();
@@ -266,6 +278,7 @@ impl Rock {
                 size: size[i],
                 ledge,
                 reach: reach.max(ledge + 0.25),
+                spread: 0.0,
                 pan,
             });
         }
@@ -373,11 +386,16 @@ impl Rock {
             self.bolts.remove(0);
         }
         let seed = (self.rand() * 65535.0) as u32 + 1;
+        let flash = self.since_flash >= FLASH_GAP;
+        if flash {
+            self.since_flash = 0.0;
+        }
         self.bolts.push(Bolt {
             x,
             y,
             age: 0.0,
             seed,
+            flash,
         });
         self.heard.strikes += 1;
         self.heard.strike_pan = x * 2.0 - 1.0;
@@ -387,6 +405,7 @@ impl Rock {
         for b in &mut self.bolts {
             b.age += dt;
         }
+        self.since_flash += dt;
         if let Some(t) = self.pending.as_mut() {
             *t -= dt;
             if *t <= 0.0 {
@@ -496,17 +515,35 @@ impl Rock {
         for i in 0..NX {
             let on_rock = profile(col_x(i)) > 0.0;
             let r = if on_rock { self.rain[i] } else { 0.0 };
-            self.wet[i] = (self.wet[i] * dry + r * dt * 0.9 * (1.0 - self.wet[i])).clamp(0.0, 1.0);
+            // rain on open rock only dulls it; the dark comes down with the water in the channels
+            let soak = (RAIN_WET - self.wet[i]).max(0.0);
+            self.wet[i] = (self.wet[i] * dry + r * dt * 0.9 * soak).clamp(0.0, 1.0);
             self.sheen[i] = (self.sheen[i] * shine + r * dt * 1.6).clamp(0.0, 1.0);
         }
-        // a running fall keeps its own streak of rock wet
-        for g in &self.gullies {
-            let i = ((g.x * NX as f32) as usize).min(NX - 1);
-            let f = (g.flow * 6.0).min(1.0) * dt * 3.0;
-            let half = 1 + (g.size * 2.5) as usize;
-            for j in i.saturating_sub(half)..(i + half + 1).min(NX) {
-                self.wet[j] = (self.wet[j] + f).min(1.0);
-                self.sheen[j] = (self.sheen[j] + f).min(1.0);
+        // a running fall darkens the rock down its channel, the wet spreading out from it while it runs
+        for g in &mut self.gullies {
+            let on = (g.flow * 6.0).min(1.0);
+            if on > 0.05 {
+                g.spread = (g.spread + dt * on * 0.15).min(1.0);
+            } else {
+                g.spread = (g.spread - dt * 0.04).max(0.0);
+            }
+            let half = 0.6 + g.size * 1.0 + g.spread * (0.8 + g.size * 2.5);
+            let c = g.x * NX as f32 - 0.5;
+            let lo = (c - 2.0 * half).floor().max(0.0) as usize;
+            let hi = ((c + 2.0 * half).ceil() as usize + 1).min(NX);
+            for j in lo..hi {
+                let d = (j as f32 - c) / half;
+                // darkest in the channel, paler out to its edges
+                let aim = (-d * d).exp() * on;
+                let k = (dt * 2.5).min(1.0);
+                if aim > self.wet[j] {
+                    self.wet[j] += (aim - self.wet[j]) * k;
+                }
+                let gleam = aim * (-d * d * 2.0).exp();
+                if gleam > self.sheen[j] {
+                    self.sheen[j] += (gleam - self.sheen[j]) * k;
+                }
             }
         }
     }
@@ -619,6 +656,7 @@ impl Rock {
         for g in &mut self.gullies {
             g.store = 0.0;
             g.flow = 0.0;
+            g.spread = 0.0;
         }
         for i in 0..NX {
             self.wet[i] = 0.0;
@@ -650,12 +688,19 @@ mod tests {
             t += 0.05;
         }
         assert!(t < 6.0, "falls took {t} s");
+        // let it pour a few seconds, then the sky clears
+        for _ in 0..80 {
+            r.step(0.05);
+        }
         r.clouds.clear();
         for _ in 0..200 {
             r.step(0.05);
         }
-        assert!(r.flowing() < 0.005, "still {}", r.flowing());
         assert!(r.wet.iter().any(|w| *w > 0.2), "dried too fast");
+        for _ in 0..200 {
+            r.step(0.05);
+        }
+        assert!(r.flowing() < 0.005, "still {}", r.flowing());
     }
 
     #[test]

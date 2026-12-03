@@ -82,3 +82,31 @@ Maker's answer: all taken but one note.
 - Sound: the falls' lowest notes are taken out (they were masking everything below 200 Hz); thunder now
   has a crack of bright noise before a louder rumble; the frogs are about twice as loud; the rain a
   little quieter. A cloud-drag film is in the evidence.
+
+## Round 2 fresh critic · 2026-12-03 ET · build 2774c479 · fresh critic
+First: the opening, the uneven falls and the cloud drag work. | Weakest: once wet, the rock turns one
+flat near-black maroon, with a ruler-straight vertical seam where wet meets dry. | Change, ranked: (1)
+darken in streaks that follow each fall and spread from it, ragged-edged, orange kept between the
+channels, no hard seam and no flat fill; (2) the line is still too even: a wobbly, broken, spidery pen,
+cross-hatched for shadow on the rock and clouds; (3) the claypans are flat white ovals: ink them and let
+them reflect the sky; (4) the frogs' call ticks read as emoji: drop them and let the sound carry the
+frogs, their band (1.2 to 3 kHz) clearly above the low roar; (5) lightning a bold ink stroke with a
+frame of flash, keeping the flash check passing. Words: the rules must point up to the switches. |
+Ship: no.
+
+Maker's answer: all taken.
+- (1) Rain alone now only dulls the open rock; the dark comes down each running fall's channel, darkest
+  in it and paler out to its edges, widening while the fall runs (wider for a gorge), with orange between
+  channels. The wet is read a little to either side of each column, more the lower it runs, and soaks
+  unevenly into the stone with a darker tide line at its edge, so no edge is ruled straight.
+- (2) Every pen stretch now kinks once on its way, the pressure swings from hairline to heavy, the nib
+  lifts more often, the rock's outline goes round twice; cross-hatching over the rock's eastern foot and
+  under the clouds; the clouds' coils are of uneven size and pace.
+- (3) The claypans mirror the sky above them (a nearer pan shows higher, greyer sky), streaked level by
+  the wind, muddy at the edge, under a broken, doubled ink outline with level ripple lines.
+- (4) The call marks are gone; a calling frog only swells its throat. The calls moved up into 1.8 to
+  2 kHz with brighter filters, and the falls, rain hiss and drops are quieter: calls peak 5 to 8 dB over
+  the low roar's median (measured from the films' audio).
+- (5) The lightning is a bold ink stroke with a fork; the sky flashes for one frame and fades over 0.2 s,
+  never twice within 0.7 s; the flash check passes on every plan.
+- Words: "The rules are above." added to the rules (55 words; demo 43 characters).

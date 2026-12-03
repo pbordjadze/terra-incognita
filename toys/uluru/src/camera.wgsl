@@ -26,7 +26,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var t = textureSampleLevel(tex, samp, at + e, 0.0).rgb + textureSampleLevel(tex, samp, at - e, 0.0).rgb;
   t = t + textureSampleLevel(tex, samp, at + vec2<f32>(e.x, -e.y), 0.0).rgb + textureSampleLevel(tex, samp, at - vec2<f32>(e.x, -e.y), 0.0).rgb;
   t = t * 0.25;
-  var c = t * lamp(px) * (1.0 + 0.35 * u.p1.x);
+  var c = t * lamp(px);
+  // lightning: the lamp turned up for a frame, the whole plate washed toward white
+  c = mix(c, vec3<f32>(1.0, 0.98, 0.95), 0.55 * u.p1.x) * (1.0 + 0.25 * u.p1.x);
   // each single frame's exposure a little different (a spring-wound Bolex)
   c = c * (1.0 + (hash2(vec2<f32>(f, 7.0)) - 0.5) * 0.05 * m);
   // dust on the glass, the same for both frames of a drawing, and now and then a hair

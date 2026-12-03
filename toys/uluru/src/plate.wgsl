@@ -86,8 +86,13 @@ fn rock(px: vec2<f32>, k: f32, c: vec4<f32>, h: f32) -> vec3<f32> {
   let dry = vec3<f32>(0.82, 0.38, 0.20);
   let wet = vec3<f32>(0.40, 0.12, 0.15);
   let black = vec3<f32>(0.17, 0.08, 0.10);
-  var t = mix(dry, wet, smoothstep(0.0, 0.6, c.x));
-  t = mix(t, black, smoothstep(0.55, 1.0, c.x) * 0.8);
+  // the wet comes down in streaks: its edge ragged, a stain soaking unevenly into the stone
+  let stain = fbm(vec2<f32>(px.x / (5.0 * k), px.y / (40.0 * k)));
+  let w = c.x + (stain - 0.5) * 0.35;
+  var t = mix(dry, wet, smoothstep(0.08, 0.6, w));
+  t = mix(t, black, smoothstep(0.7, 1.05, w) * 0.65);
+  // a darker tide line where the wet gives out, as a drying wash leaves
+  t = t * (1.0 - 0.18 * smoothstep(0.03, 0.1, w) * (1.0 - smoothstep(0.1, 0.2, w)));
   // dry, the face lighter high up where the evening sun holds; the paint pooled darker at the foot
   let up = clamp((u.p0.x - px.y) / max(h, 1.0), 0.0, 1.0);
   t = t * (0.86 + 0.2 * up * (1.0 - c.x));
@@ -123,6 +128,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let tall = u.p0.y;
   let x = px.x / u.size.x;
   let c = fld(vec2<f32>(x * u.grid.x, 0.5));
+  // on the rock the wet is read a little to either side, more the lower it runs: streaks with ragged,
+  // spreading edges rather than a column cut straight down
+  let down = clamp(1.0 - (base - px.y) / max(tall, 1.0), 0.0, 1.0);
+  let jag = (fbm(vec2<f32>(px.y / (9.0 * k), px.x / (31.0 * k))) - 0.5) * (0.012 + 0.03 * down);
+  let cr = fld(vec2<f32>((x + jag) * u.grid.x, 0.5));
   // the wash is laid a little off the pen line, as a quick brush lays it: its own wobbling edge
   let wob = (noise2(vec2<f32>(px.x / (22.0 * k), 4.0)) - 0.5) * 3.0 * k;
   let off = vec2<f32>(1.5 * k, 1.0 * k);
@@ -130,7 +140,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var t: vec3<f32>;
   if (px.y < base + wob * 0.5) {
     if (px.y > top) {
-      t = rock(px, k, c, tall * profile(x));
+      t = rock(px, k, cr, tall * profile(x));
     } else {
       t = sky(px, k, c);
     }
@@ -140,9 +150,14 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
       let lv = u.p1[i];
       let inside = pan(px + off, i, lv);
       if (inside > 0.0) {
-        // the water: the paint wiped off, the lamp through it with the sky's grey, a darker band at its edge
-        t = mix(vec3<f32>(0.86, 0.88, 0.93), vec3<f32>(1.0, 0.99, 0.96), smoothstep(0.0, 0.5, inside));
-        t = t * (1.0 - 0.15 * c.w);
+        // the water: the sky above it, mirrored (a nearer pan shows higher, greyer sky), streaked level by
+        // the wind on it, muddy toward its edge
+        let d = (px.y - base) / (u.size.y - base);
+        let mirror = vec2<f32>(px.x, base * (0.85 - 0.75 * d) + (inside - 0.5) * 30.0 * k);
+        var water = sky(mirror, k, c) * 0.9;
+        let ripple = noise2(vec2<f32>(px.x / (40.0 * k), px.y / (1.6 * k)));
+        water = water * (0.93 + 0.12 * ripple);
+        t = mix(t * 0.75, water, smoothstep(0.0, 0.3, inside));
       }
     }
   }
