@@ -68,7 +68,7 @@ fn pose(b: &Bird) -> Pose {
     let chest = [0.13, 0.57 + bob - 0.03 * (1.0 - ease)];
     let shoulder = [0.12, 0.6 + bob];
     // the neck: stretched straight up when marching, the head flagging; curved down to the water feeding
-    let sway = 0.025 * b.yaw.sin();
+    let sway = 0.05 * b.yaw.sin();
     let head_up = [0.09 + sway, 1.0 + bob];
     let head_down = [0.3 + 0.05 * b.sweep.sin(), 0.04];
     let head = lerp(head_down, head_up, ease);
@@ -138,15 +138,23 @@ fn wings(h: &mut Hand, pl: &Place, ps: &Pose, pen: bool) {
     for (k, lean) in [(0, 0.0), (1, 0.12)] {
         let root = [0.02 - 0.04 * k as f32, 0.62];
         let tip = [-0.22 - lean, 0.62 + 0.42 * w];
-        let mid = lerp(root, tip, 0.55);
+        let mid = lerp(root, tip, 0.6);
         let a = pl.p(root);
         let m = pl.p(mid);
-        let t = pl.p(tip);
-        let r = 0.045 * pl.k;
+        let r = 0.04 * pl.k;
         h.pool(&[a, m], r, COVERT);
-        h.pool(&[m, t], r * 0.8, BLACK);
+        // the flight feathers: a fan of black quills past the coverts
+        for f in 0..4 {
+            let spread = (f as f32 - 1.5) * 0.05;
+            let q = [
+                tip[0] + spread,
+                tip[1] - spread.abs() * 0.6 - 0.03 * f as f32,
+            ];
+            let t = pl.p(q);
+            h.pool(&[m, t], 0.0045 * pl.k, [1.3, 1.25, 1.2]);
+        }
         if pen {
-            h.pen(&[a, m, t], 0.004 * pl.k, 0.9);
+            h.pen(&[a, m, pl.p(tip)], 0.004 * pl.k, 0.9);
         }
     }
 }

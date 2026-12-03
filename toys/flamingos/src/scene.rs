@@ -153,14 +153,14 @@ pub fn springs(h: &mut Hand, s: &Springs) {
         let ring: Vec<[f32; 2]> = (0..=20)
             .filter_map(|j| {
                 let a = j as f32 / 20.0 * std::f32::consts::TAU;
-                v.px([c[0] + 0.3 * a.cos(), 0.0, c[1] + 0.16 * a.sin()])
+                v.px([c[0] + 0.24 * a.cos(), 0.0, c[1] + 0.13 * a.sin()])
             })
             .collect();
         let Some(o) = v.px([c[0], 0.0, c[1]]) else {
             continue;
         };
-        ellipse(h, c, 0.4, 0.22, RUST);
-        ellipse(h, c, 0.3, 0.16, POOL);
+        ellipse(h, c, 0.32, 0.18, RUST);
+        ellipse(h, c, 0.24, 0.13, POOL);
         h.pen(&ring, 0.4 * v.ppp, 0.35);
         let sp = s.springs[i];
         // a bubble rising and breaking: a ring of ink that grows and opens

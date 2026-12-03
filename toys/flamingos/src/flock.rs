@@ -21,10 +21,10 @@ pub const STEP: usize = 1;
 pub const FLAG: usize = 2;
 
 /// Birds: marching to begin with, and in all.
-const MARCHERS: usize = 34;
+const MARCHERS: usize = 30;
 pub const BIRDS: usize = 84;
 /// The group's size it keeps near (it recruits below and sheds above).
-const GROUP: usize = 40;
+const GROUP: usize = 34;
 /// A body's width apart (m), the reach of a neighbour (m).
 const SPACE: f32 = 0.46;
 const NEAR: f32 = 1.9;
@@ -159,10 +159,7 @@ impl Flock {
                 // a tight oval group, a little left of centre, walking right
                 let a = rng.unit() * TAU;
                 let r = rng.unit().sqrt();
-                [
-                    c[0] - 0.6 + 1.8 * r * a.cos(),
-                    c[1] - 0.2 + 1.0 * r * a.sin(),
-                ]
+                [c[0] - 0.4 + 1.6 * r * a.cos(), c[1] + 0.8 * r * a.sin()]
             } else {
                 let z = bounds.z0 + 0.5 + rng.unit() * (bounds.z1 + 6.0 - bounds.z0);
                 [rng.signed() * bounds.spread * z * 0.95, z]
@@ -363,7 +360,7 @@ impl Flock {
                 let d = [a.p[0] - w[0], a.p[1] - w[1]];
                 let r = len(d).max(0.05);
                 if r < WADE {
-                    let push = 16.0 * (WADE - r) / WADE / r;
+                    let push = 10.0 * (WADE - r) / WADE / r;
                     f[0] += d[0] * push;
                     f[1] += d[1] * push;
                 }

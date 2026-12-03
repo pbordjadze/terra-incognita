@@ -93,8 +93,8 @@ fn view_of(ctx: &Ctx) -> View {
 /// The near water the marching group keeps to, for this view.
 fn bounds(v: &View) -> Bounds {
     Bounds {
-        z0: 2.2,
-        z1: 4.9,
+        z0: 2.0,
+        z1: 4.1,
         spread: (v.half_width(6.0) / 6.0 * 0.82).clamp(0.2, 1.6),
     }
 }
@@ -225,7 +225,7 @@ impl Flamingos {
         };
         e.flagging.set(flag);
         e.order.set(f.order);
-        e.marching.set(f.marching as f32 / 40.0);
+        e.marching.set(f.marching as f32 / 34.0);
         e.going.set(f.going);
         e.roar.set(self.springs.roar);
         let across = f
