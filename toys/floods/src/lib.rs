@@ -120,6 +120,7 @@ impl Floods {
         e.dark.set(dark);
         e.rain.set(self.river.rain_near());
         e.far.set(self.river.rain_far());
+        e.coming.set(self.river.coming());
     }
 
     /// The paper (the wash) and the strip (the ink) for drawing `d`.
@@ -146,9 +147,11 @@ impl Floods {
             scene::town(&mut pen, &at);
             scene::bridge(&mut pen, &at, self.river.level);
             sky::grass(&mut pen, &at);
+            scene::beached(&mut pen, &at);
             // drawn on the strip, frame by frame: never twice the same
             let mut pen = Pen::new(&mut self.painter, seed.wrapping_mul(31) + 5, 0.9 * k, k);
             sky::egrets(&mut pen, &at, self.t);
+            weather::coming(&mut pen, &at, &self.river);
             weather::front(&mut pen, &at, &self.river);
             self.figs.draw_ripples(&mut pen, &at, &self.river);
             self.figs.draw_boats(&mut pen, &at, &self.river);

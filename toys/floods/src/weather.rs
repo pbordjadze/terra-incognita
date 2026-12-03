@@ -174,3 +174,27 @@ pub fn front(pen: &mut Pen, at: &Layout, river: &River) {
         }
     }
 }
+
+/// While the dark water is on its way, the upstream edge of the river darkens in pen hatching, thicker as
+/// it comes: something is coming down the river.
+pub fn coming(pen: &mut Pen, at: &Layout, river: &River) {
+    let c = river.coming();
+    if c <= 0.0 {
+        return;
+    }
+    let k = at.k;
+    let n = (4.0 + 22.0 * c * c) as usize;
+    let reach = 0.02 + 0.07 * c;
+    for _ in 0..n {
+        let v = pen.rng.uniform();
+        let x = pen.rng.uniform() * reach;
+        let p = at.on_river(x, v);
+        let l = 9.0 * at.unit() / 390.0 * at.scale(v);
+        pen.stroke(
+            [p[0] - l, p[1]],
+            [p[0] + l, p[1] - 0.5 * l],
+            (0.5 + 0.5 * c) * k,
+            [0.06, 0.08, 0.10],
+        );
+    }
+}

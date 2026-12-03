@@ -78,6 +78,7 @@ impl Storm {
 /// for `last` seconds.
 #[derive(Clone, Copy, Debug)]
 struct Wave {
+    sent: f64,
     arrive: f64,
     last: f64,
     volume: f32,
@@ -222,6 +223,7 @@ impl River {
                 let extra = ((s.dur - 2.2) / 4.0).clamp(0.0, 1.5) as f32;
                 if extra > 0.05 {
                     let w = Wave {
+                        sent: self.t,
                         arrive: self.t + if self.on[0] { 5.5 } else { 1.0 },
                         last: if self.on[0] { 12.0 } else { 3.0 },
                         volume: extra,
@@ -242,6 +244,7 @@ impl River {
         // wave comes at once and sharp
         let (delay, last) = if self.on[0] { (5.0, 14.0) } else { (0.8, 3.5) };
         self.waves.push(Wave {
+            sent: self.t,
             arrive: self.t + delay,
             last,
             volume: 1.3 * hard,
@@ -456,6 +459,16 @@ impl River {
             .map(|s| s.rain(self.t))
             .sum()
     }
+    /// How near the dark water on its way is to arriving (0 none on its way, 1 arriving now).
+    pub fn coming(&self) -> f32 {
+        let t = self.t;
+        self.waves
+            .iter()
+            .filter(|w| t < w.arrive)
+            .map(|w| ((t - w.sent) / (w.arrive - w.sent).max(0.1)).clamp(0.0, 1.0) as f32)
+            .fold(0.0, f32::max)
+    }
+
     pub fn rain_far(&self) -> f32 {
         self.storms
             .iter()

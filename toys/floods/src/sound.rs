@@ -44,6 +44,8 @@ pub struct Ears {
     pub dark: Ear,
     pub rain: Ear,
     pub far: Ear,
+    /// the dark water on its way (0..1)
+    pub coming: Ear,
     pub hits: Mutex<Vec<Hit>>,
 }
 
@@ -100,6 +102,7 @@ struct Voice {
     dark: Glide,
     rain: Glide,
     far: Glide,
+    coming: Glide,
     drums: [Drum; 4],
     next_drum: usize,
     croaks: [Croak; 3],
@@ -125,6 +128,7 @@ struct Voice {
     hiss_lp: OnePole,
     out_lp: OnePole,
     hp: OnePole,
+    hp2: OnePole,
 }
 
 impl Voice {
@@ -138,7 +142,7 @@ impl Voice {
         });
         Voice {
             ears,
-            track: Track::new(5200.0, 0.012),
+            track: Track::new(6500.0, 0.012),
             noise: Noise::new(0x1965_9a11),
             pink: Pink::default(),
             river_lp: OnePole::default(),
@@ -148,6 +152,7 @@ impl Voice {
             dark: Glide::default(),
             rain: Glide::default(),
             far: Glide::default(),
+            coming: Glide::default(),
             drums: [Drum::default(); 4],
             next_drum: 0,
             croaks: [Croak::default(); 3],
@@ -172,6 +177,7 @@ impl Voice {
             hiss_lp: OnePole::default(),
             out_lp: OnePole::default(),
             hp: OnePole::default(),
+            hp2: OnePole::default(),
         }
     }
 
@@ -313,7 +319,7 @@ impl Voice {
         let b = self.body.tick(x, 310.0, 0.9, sr).band;
         // and in the black flood its open string, an octave down, drones under the line
         self.drone = rest(self.drone * (1.0 - 1.0 / (sr * 6.0)));
-        let d = self.dark.v.max(self.drone * 0.6);
+        let d = self.dark.v.max(self.drone * 0.6).max(self.coming.v * 0.8);
         let low = self.low_string.tick(OPEN * 0.5 * wob, sr);
         let low = self.low_body.tick(low, 260.0, 1.1, sr).band;
         (g * 0.9 + b * 0.6) * 0.32 + low * d * 0.22
@@ -342,6 +348,7 @@ impl Synth for Voice {
             settled(rn),
             settled(fr),
         );
+        let cm = settled(e.coming.get()).clamp(0.0, 1.0);
         let slow = Glide::rate(0.4, sr);
         for frame in out.chunks_mut(channels) {
             let level = self.level.to(lv.clamp(0.0, 8.0), slow);
@@ -349,6 +356,7 @@ impl Synth for Voice {
             let dark = self.dark.to(dk.clamp(0.0, 1.0), slow);
             let rain = self.rain.to(rn.clamp(0.0, 2.0), Glide::rate(0.05, sr));
             let far = self.far.to(fr.clamp(0.0, 2.0), Glide::rate(0.1, sr));
+            self.coming.to(cm, Glide::rate(0.3, sr));
             // the river: the track's own noise, louder and rougher as it rises, deep in the dark water
             let w = self.noise.white();
             let p = self.pink.tick(w);
@@ -384,10 +392,11 @@ impl Synth for Voice {
             let mix =
                 river + crackle + hiss + rumble + drums + frogs + goje * (0.7 + 0.2 * level / 7.0);
             // the reproducer: no deep bass under 60 Hz, the track's band and hiss
-            let m = mix - self.hp.low(mix, 50.0, sr);
+            let m = mix - self.hp.low(mix, 90.0, sr);
+            let m = m - self.hp2.low(m, 90.0, sr);
             let y = self.track.tick(m, sr);
-            let y = self.out_lp.low(y, 6000.0, sr);
-            let y = soft(y * 1.1) * 0.95;
+            let y = self.out_lp.low(y, 9000.0, sr);
+            let y = soft(y * 1.5) * 0.95;
             toy_kit::voice::put(frame, y, y);
         }
     }

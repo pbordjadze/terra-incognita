@@ -21,8 +21,8 @@ pub struct Layout {
 }
 
 /// The near waterline's place down the screen at low water and at the gauge's top (fractions of h).
-const NEAR_LOW: f32 = 0.64;
-const NEAR_HIGH: f32 = 0.85;
+const NEAR_LOW: f32 = 0.68;
+const NEAR_HIGH: f32 = 0.88;
 
 impl Layout {
     pub fn of(w: f32, h: f32, k: f32, level: f32) -> Layout {
@@ -313,5 +313,70 @@ pub fn bridge(pen: &mut Pen, at: &Layout, level: f32) {
         let t = i as f32 / 27.0;
         let d = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
         pen.stroke(d, [d[0], d[1] - thick(t) * 0.8], 0.35 * k, BLACK);
+    }
+}
+
+/// A pirogue pulled up on the near bank, its pole laid across it, a net drying on two stakes beside it.
+pub fn beached(pen: &mut Pen, at: &Layout) {
+    let k = at.k;
+    let u = at.unit() / 390.0 * 1.9;
+    let y = at.h * 0.955;
+    if y < at.near_shore + 30.0 * u {
+        return;
+    }
+    let (x0, x1) = (at.w * 0.52, at.w * 0.52 + 80.0 * u);
+    let hull = [0.30, 0.17, 0.09];
+    let mut top = [[0.0f32; 2]; 9];
+    for (s, q) in top.iter_mut().enumerate() {
+        let t = s as f32 / 8.0;
+        let end = (2.0 * t - 1.0).abs();
+        *q = [x0 + (x1 - x0) * t, y - 4.0 * u - end.powi(4) * 4.0 * u];
+    }
+    for s in 0..8 {
+        let t = (s as f32 + 0.5) / 8.0;
+        let depth = 4.0 * u * (1.0 - (2.0 * t - 1.0).powi(4));
+        let (a, c) = (top[s], top[s + 1]);
+        pen.band(
+            [a[0], a[1] + depth * 0.5],
+            [c[0], c[1] + depth * 0.5],
+            depth * 0.7 + u,
+            hull,
+            1.0,
+        );
+    }
+    pen.line(&top, 0.55 * k, BLACK);
+    pen.stroke(
+        [x0 - 10.0 * u, y - 8.0 * u],
+        [x1 + 6.0 * u, y - 3.0 * u],
+        0.55 * k,
+        [0.25, 0.17, 0.10],
+    );
+    // the net on its stakes
+    let (s0, s1) = ([at.w * 0.1, y], [at.w * 0.1 + 60.0 * u, y + 2.0 * u]);
+    for s in [s0, s1] {
+        pen.stroke(s, [s[0], s[1] - 26.0 * u], 0.6 * k, BLACK);
+    }
+    for i in 0..9 {
+        let t = i as f32 / 8.0;
+        let x = s0[0] + (s1[0] - s0[0]) * t;
+        let sag = 4.0 * u * (1.0 - (2.0 * t - 1.0).powi(2));
+        pen.stroke(
+            [x, s0[1] - 25.0 * u + sag],
+            [x + 2.0 * u, s0[1] - 6.0 * u],
+            0.3 * k,
+            BLACK,
+        );
+    }
+    for r in 0..4 {
+        let yy = s0[1] - 24.0 * u + r as f32 * 5.0 * u;
+        let mut pts = [[0.0f32; 2]; 9];
+        for (i, p) in pts.iter_mut().enumerate() {
+            let t = i as f32 / 8.0;
+            *p = [
+                s0[0] + (s1[0] - s0[0]) * t,
+                yy + 4.0 * u * (1.0 - (2.0 * t - 1.0).powi(2)),
+            ];
+        }
+        pen.line(&pts, 0.3 * k, BLACK);
     }
 }
