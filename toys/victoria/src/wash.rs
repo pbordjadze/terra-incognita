@@ -366,21 +366,40 @@ impl Paintings {
     /// about `ms`. True once all three paintings are made.
     pub fn step(&mut self, gpu: &Gpu, cam: &Cam, pads: &[Pad], ms: f64) -> bool {
         let _ = gpu.device.poll(wgpu::PollType::Poll);
-        if self.busy.load(std::sync::atomic::Ordering::Acquire) {
+        if !self.size_next(ms) {
             return false;
-        }
-        if self.sent > 0.0 {
-            // the last strip's time on the GPU (as seen from here) sets the next one's rows
-            let took = (toy_kit::wall_clock() - self.sent) * 1000.0;
-            let scale = (ms / took.max(0.05)).clamp(0.5, 1.5);
-            self.rows = ((self.rows as f64 * scale) as u32).clamp(1, STRIP);
-            self.sent = 0.0;
         }
         if self.at.0 >= 3 {
             return true;
         }
         self.paint_strip(gpu, cam, pads);
         false
+    }
+
+    /// The last strip's time sets the next one's rows, once it is done; false while it is still on the GPU.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn size_next(&mut self, ms: f64) -> bool {
+        if self.busy.load(std::sync::atomic::Ordering::Acquire) {
+            return false;
+        }
+        if self.sent > 0.0 {
+            // its time on the GPU, as seen from here
+            let took = (toy_kit::wall_clock() - self.sent) * 1000.0;
+            let scale = (ms / took.max(0.05)).clamp(0.5, 1.5);
+            self.rows = ((self.rows as f64 * scale) as u32).clamp(1, STRIP);
+            self.sent = 0.0;
+        }
+        true
+    }
+
+    /// On the web the GPU's answer comes only between frames, after the frame's own drawing, and the wall
+    /// clock is the frame's, so a strip's time can't be seen from here: timed on it every strip took a frame
+    /// or more and they shrank to one row, and a phone's three paintings took minutes (the toy never opened).
+    /// There, a full strip each frame, sent without waiting for the last (the queue keeps them in order).
+    #[cfg(target_arch = "wasm32")]
+    fn size_next(&mut self, _ms: f64) -> bool {
+        self.rows = STRIP;
+        self.sent != toy_kit::wall_clock()
     }
 
     /// Paints the next strip of rows and copies it into its painting.
