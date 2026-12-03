@@ -86,6 +86,8 @@ pub enum Ev {
     Croon { pan: f32, near: f32 },
     /// one off the dune and away
     Off { pan: f32 },
+    /// one wheeling overhead, calling to the others
+    Cry { pan: f32 },
 }
 
 pub struct Env {
@@ -123,6 +125,7 @@ pub struct Birds {
     rng: Rng,
     spawn: f64,
     croon: f64,
+    cry: f64,
     leave: f64,
 }
 
@@ -142,6 +145,7 @@ impl Birds {
             rng: Rng(0x00B1_20D5),
             spawn: 0.0,
             croon: 0.0,
+            cry: 0.0,
             leave: 0.0,
         }
     }
@@ -373,6 +377,7 @@ impl Birds {
 
     /// The colony calling from under the ground: the more birds home, the more voices.
     fn calls(&mut self, e: &Env, dt: f64) {
+        self.cries(e, dt);
         if self.home == 0 {
             return;
         }
@@ -389,6 +394,29 @@ impl Birds {
             }
         }
         let _ = e;
+    }
+
+    /// The wheeling birds calling to each other as the dusk comes on, more of them the more are up.
+    fn cries(&mut self, e: &Env, dt: f64) {
+        if e.light > 0.6 || self.b.is_empty() {
+            return;
+        }
+        let up = self
+            .b
+            .iter()
+            .filter(|b| matches!(b.s, State::Wheel))
+            .count();
+        self.cry += (up as f64 * 0.012).min(1.1) * dt;
+        if self.cry >= 1.0 {
+            self.cry -= 1.0;
+            let k = ((self.rng.f() * self.b.len() as f64) as usize).min(self.b.len() - 1);
+            let (q, _) = e.view.px(self.b[k].p);
+            if self.ev.len() < 60 {
+                self.ev.push(Ev::Cry {
+                    pan: ((q[0] / e.view.w) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32,
+                });
+            }
+        }
     }
 
     /// At first light the birds home come out, run and fly.

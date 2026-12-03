@@ -10,7 +10,7 @@
 //! (D / (D - z) - 1); `lamps.rs` paints them once for each lamp.
 
 use crate::birds::{self, Bird, Birds, State as Fly};
-use crate::penguins::{Penguin, Penguins, State as Walk};
+use crate::penguins::{Penguin, Penguins, State as Walk, TURN};
 use crate::world::{self, Rng, View};
 
 /// One stroke of a card, in screen pixels: from `a` to `b`, half as thick as `r`, held `k` back.
@@ -20,6 +20,8 @@ pub struct Piece {
     pub b: [f64; 2],
     pub r: f64,
     pub k: f64,
+    /// how much of the light the card stops (a card far back lets the others' light round its edge)
+    pub o: f64,
 }
 
 /// The penguins drawn this much larger than life, so a 33 cm bird reads on a phone across the beach (an
@@ -28,7 +30,10 @@ const PEN: f64 = 2.4;
 
 /// The penguins' cards, held a little off the screen, so the sand's warm lamp and the sky's cold one each
 /// throw their own shadow of them, side by side.
-const STAND: f64 = 0.014;
+const STAND: f64 = 0.022;
+
+/// The furthest back toward the lamps a card is held (its `k` over `FLAT`).
+const KMAX: f64 = 0.08;
 
 /// Held flat to the screen: the ground's things.
 pub const FLAT: f64 = 0.006;
@@ -72,6 +77,8 @@ pub struct Cards {
     pub mouths: Vec<Piece>,
     tufts: Vec<Tuft>,
     rafts: Vec<[f64; 3]>,
+    /// the opacity `put` gives the pieces it lays now
+    o: f64,
 }
 
 impl Default for Cards {
@@ -99,6 +106,7 @@ impl Cards {
             mouths: Vec::with_capacity(64),
             tufts: tufts(),
             rafts,
+            o: 1.0,
         }
     }
 
@@ -115,6 +123,7 @@ impl Cards {
                 b: [q[0] + w, q[1]],
                 r: 0.045 * s,
                 k: 0.0,
+                o: 0.32,
             });
         }
         self.rafts(v, t, light);
@@ -132,7 +141,13 @@ impl Cards {
 
     fn put(&mut self, a: [f64; 2], b: [f64; 2], r: f64, k: f64) {
         if self.pieces.len() < self.pieces.capacity() {
-            self.pieces.push(Piece { a, b, r, k });
+            self.pieces.push(Piece {
+                a,
+                b,
+                r,
+                k,
+                o: self.o,
+            });
         }
     }
 
@@ -172,9 +187,18 @@ impl Cards {
         if q0[1] < -0.3 * v.h || q0[1] > 1.2 * v.h || q0[0] < -0.5 * v.w || q0[0] > 1.5 * v.w {
             return;
         }
+        // one too near the eye to be a card at all is flown past, gone over the top of the screen
+        let span = 0.9 * s;
+        let fade = ((0.3 * v.h - span) / (0.12 * v.h)).clamp(0.0, 1.0);
+        if fade <= 0.0 {
+            return;
+        }
         let above = p[2] - world::ground(p[1]);
         let near = 2.2 / p[1].max(1.0);
-        let k = FLAT + (near * near).min(0.11) * ((above - 0.2) / 1.5).clamp(0.0, 1.0);
+        // held back toward the lamps, but never closer than this: the cards' rail
+        let back = (near * near).min(KMAX) * ((above - 0.2) / 1.5).clamp(0.0, 1.0);
+        let k = FLAT + back;
+        self.o = (1.0 - 0.45 * back / KMAX) * fade;
         let at = |o: [f64; 3]| v.px(add(p, o)).0;
         // the body: head to tail
         self.put(at(scale(f, 0.2)), at(scale(f, -0.2)), 0.055 * s, k);
@@ -189,32 +213,33 @@ impl Cards {
             self.put(at(scale(f, -0.02)), at(elbow), 0.055 * s, k);
             self.put(at(elbow), at(tip), 0.026 * s, k);
         }
+        self.o = 1.0;
     }
 
-    /// A shearwater down in the dune, shuffling: a low dark body, the long wings folded over the tail.
+    /// A shearwater down in the dune, shuffling: sitting low on its belly, head up on a short neck, the
+    /// thin hooked bill, the long wings folded and crossed past the tail.
     fn landed(&mut self, v: &View, t: f64, b: &Bird) {
-        let wob = (t * 9.0 + b.p[0] * 3.0).sin() * 0.03;
-        let (q, s) = v.px([b.p[0], b.p[1], b.p[2] + 0.08]);
-        let l = 0.13 * s;
-        let lean = wob * s;
-        self.put(
-            [q[0] - l, q[1] + lean],
-            [q[0] + l, q[1] - lean],
-            0.045 * s,
-            FLAT,
-        );
-        self.put(
-            [q[0] + l * 0.9, q[1] - 0.06 * s],
-            [q[0] + l * 1.1, q[1] - 0.07 * s],
-            0.04 * s,
-            FLAT,
-        );
-        self.put(
-            [q[0] - l * 0.4, q[1] - 0.03 * s],
-            [q[0] - l * 1.5, q[1] + 0.01 * s],
-            0.022 * s,
-            FLAT,
-        );
+        let wob = (t * 9.0 + b.p[0] * 3.0).sin() * 0.025;
+        let (q, s) = v.px([b.p[0], b.p[1], b.p[2] + 0.07]);
+        // which way it faces, its own
+        let f = if (b.p[0] * 7.3).sin() > 0.0 {
+            1.0
+        } else {
+            -1.0
+        };
+        let at = |x: f64, y: f64| [q[0] + f * x * s, q[1] - (y + wob * x) * s];
+        // the body, a low loaf, fuller at the breast
+        self.put(at(-0.1, 0.0), at(0.08, 0.015), 0.05 * s, FLAT);
+        // the neck and the round head held up
+        self.put(at(0.09, 0.03), at(0.13, 0.075), 0.026 * s, FLAT);
+        self.put(at(0.14, 0.085), at(0.14, 0.085), 0.03 * s, FLAT);
+        // the bill, thin, its tip turned down
+        self.put(at(0.16, 0.085), at(0.21, 0.078), 0.008 * s, FLAT);
+        self.put(at(0.21, 0.078), at(0.22, 0.066), 0.006 * s, FLAT);
+        // the folded wings along the back, their tips crossed past the tail
+        self.put(at(0.05, 0.045), at(-0.2, 0.035), 0.017 * s, FLAT);
+        self.put(at(-0.2, 0.035), at(-0.27, 0.05), 0.008 * s, FLAT);
+        self.put(at(-0.2, 0.03), at(-0.26, 0.012), 0.008 * s, FLAT);
     }
 
     /// A little penguin: upright, flippers out a little, rocking from foot to foot as it walks; in the sea
@@ -238,20 +263,37 @@ impl Cards {
         }
         let (foot, s) = v.px([q.x, q.d, g]);
         let s = s * PEN;
-        let rock = if q.walking {
-            0.16 * (q.step * std::f64::consts::PI).sin()
+        let pi = std::f64::consts::PI;
+        // startled: a jump and a spin about on the spot, then leaning hard into the run
+        let fleeing = q.s == Walk::Flee;
+        let turning = fleeing && q.t < TURN;
+        let rock = if turning {
+            0.0
+        } else if fleeing {
+            q.side() * 0.3 + 0.12 * (q.step * pi).sin()
+        } else if q.walking {
+            0.16 * (q.step * pi).sin()
         } else {
             0.03 * (t * 0.7 + q.seed).sin()
         };
-        let hop = if q.walking {
+        let hop = if turning {
+            0.07 * (q.t / TURN * pi).sin()
+        } else if q.walking {
             0.012 * (q.step * std::f64::consts::TAU).sin().abs()
         } else {
             0.0
+        };
+        // the spin: seen edge-on halfway round, so narrowed
+        let wide = if turning {
+            0.35 + 0.65 * (q.t / TURN * pi).cos().abs()
+        } else {
+            1.0
         };
         let (sn, cs) = rock.sin_cos();
         // up the penguin, rocked about its feet
         let at = |x: f64, y: f64| -> [f64; 2] {
             let y = y + hop;
+            let x = x * wide;
             [
                 foot[0] + (x * cs + y * sn) * s,
                 foot[1] - (y * cs - x * sn) * s,
@@ -261,7 +303,17 @@ impl Cards {
         self.put(at(0.0, 0.085), at(0.0, 0.13), 0.085 * s, STAND);
         self.put(at(0.0, 0.15), at(0.0, 0.24), 0.062 * s, STAND);
         self.put(at(0.0, 0.295), at(0.0, 0.295), 0.047 * s, STAND);
-        let side = if q.s == Walk::Flee || q.s == Walk::Down {
+        // the bill: toward the way it goes once it has turned
+        let side = if fleeing && !turning {
+            q.side()
+        } else if turning {
+            // round it comes: the bill swings from one side to the other
+            if q.t < TURN * 0.5 {
+                1.0
+            } else {
+                q.side()
+            }
+        } else if q.s == Walk::Down {
             -1.0
         } else {
             1.0
@@ -273,7 +325,7 @@ impl Cards {
             STAND,
         );
         for f in [-1.0, 1.0] {
-            let flare = if q.s == Walk::Flee { 0.15 } else { 0.07 };
+            let flare = if fleeing { 0.17 } else { 0.07 };
             self.put(
                 at(f * 0.07, 0.21),
                 at(f * (0.07 + flare), 0.12),

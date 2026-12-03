@@ -51,7 +51,7 @@ pub fn evening(tau: f64) -> bool {
 /// and how strong the pink band above it is.
 pub fn twilight(l: f64) -> (f64, f64) {
     // the sun just down: the shadow low and the band bright; deep dusk: the shadow high and the band gone
-    let edge = (0.66 - l).max(0.0) * 0.55;
+    let edge = (0.66 - l).max(0.0) * 0.24;
     let band = ((l - 0.12) / 0.3).clamp(0.0, 1.0) * ((0.86 - l) / 0.2).clamp(0.0, 1.0);
     (edge, band)
 }

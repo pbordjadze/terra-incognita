@@ -105,6 +105,7 @@ impl Bruny {
                 birds::Ev::Thump { pan, vel } => Hit::Thump { pan, vel },
                 birds::Ev::Croon { pan, near } => Hit::Croon { pan, near },
                 birds::Ev::Off { pan } => Hit::Off { pan },
+                birds::Ev::Cry { pan } => Hit::Cry { pan },
             });
         }
         for ev in &self.pens.ev {
@@ -112,6 +113,7 @@ impl Bruny {
                 penguins::Ev::Step { pan, up } => Hit::Step { pan, up },
                 penguins::Ev::Bray { pan } => Hit::Bray { pan },
                 penguins::Ev::Alarm { pan } => Hit::Alarm { pan },
+                penguins::Ev::Call { pan } => Hit::Call { pan },
             });
         }
         let l = world::light(self.tau);
@@ -146,34 +148,35 @@ impl Bruny {
         let glow = self.glow.v as f64;
         let lamps = [
             Lamp {
-                foot: [w * 0.5, h * 0.06],
+                foot: [w * 0.16, h * 0.05],
                 size: h * 0.18,
-                on: (0.24 + 0.85 * l) * flick(0.0),
-                color: [0.2, 0.32, 1.0],
+                on: (0.36 + 0.75 * l) * flick(0.0),
+                color: [0.22, 0.34, 1.0],
             },
             Lamp {
-                foot: [w * 0.5, h * (world::YH - edge - 0.06)],
+                foot: [w * 0.62, h * (world::YH - edge - 0.06)],
                 size: h * 0.12,
                 on: 1.15 * flick(1.0),
                 color: [1.0, 0.42, 0.42],
             },
             Lamp {
-                foot: [w * 0.5, h * 0.56],
+                foot: [w * 0.88, h * 0.5],
                 size: h * 0.12,
-                on: (0.22 + 0.7 * l) * flick(2.0),
-                color: [0.06, 0.62, 0.56],
+                on: (0.36 + 0.6 * l) * flick(2.0),
+                color: [0.08, 0.66, 0.58],
             },
             Lamp {
-                foot: [w * 0.42, h * 0.78],
+                foot: [w * 0.2, h * 0.86],
                 size: h * 0.14,
-                on: (0.3 + 0.7 * l) * flick(3.0),
-                color: [1.0, 0.8, 0.55],
+                on: (0.46 + 0.6 * l) * flick(3.0),
+                color: [1.0, 0.78, 0.5],
             },
             Lamp {
                 foot: torch,
                 size: h * 0.03,
                 on: 1.0 * glow * flick(4.0),
-                color: [1.0, 0.88, 0.68],
+                // a gold gel: the torch is one more coloured lamp behind the screen
+                color: [1.0, 0.72, 0.3],
             },
         ];
         lamps::Frame {
@@ -280,7 +283,6 @@ impl Toy for Bruny {
             Phase::Down => {
                 if self.torch.is_none() {
                     self.torch = Some(Torch { id: e.id, at });
-                    self.sound.hit(Hit::TorchOn);
                     ctx.haptic();
                 }
             }

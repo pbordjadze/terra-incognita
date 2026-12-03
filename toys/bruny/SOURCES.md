@@ -50,8 +50,8 @@ Every quotation below is from a page fetched on December 3, 2026. What the toy i
 threshold, drop out of their circles one by one at a rate that rises as it darkens, come in low at their
 burrow, land with a thump and shuffle in (`birds.rs`). Penguins wait beyond the breakers until the light is
 below a lower threshold ("last light"), come out at the edge of the wash, wait there until four stand
-together (or have waited long), then cross with short stops to their burrows; one lit by the torch turns
-back to the sea and waits there before trying again (`penguins.rs`). At first light the birds go out again.
+together (or have waited long), then cross with short stops to their burrows; one lit by the torch jumps round
+on the spot and scurries back to the sea, and waits there before trying again (`penguins.rs`). At first light the birds go out again.
 
 The switches: "Wait for dark" off, the shearwaters land and the penguins cross whatever the light; "Cross
 together" off, each penguin sets off alone at its own moment and its own pace, so a group strings out into a
@@ -113,13 +113,16 @@ the front of a translucent screen in a dark room, lit from behind by five lamps,
 its own stencil: an ultramarine lamp through the sky's card, a rose lamp through a slot whose lower edge is
 a second card (the Earth's shadow) that rises as the light falls, an ultramarine-green lamp through a
 slatted card that slides toward the shore (the swells), a warm lamp through the beach's and the dune's
-cards, and the torch, a small bright lamp whose round lens is the finger's pool. Every bird, penguin and
+cards, and the torch, a small lamp behind a gold gel whose round lens is the finger's pool (the gel is the screen's; on the beach it stands for a
+white torch). No lamp lights
+one stencil alone: the sky's, the sea's and the sand's lamps stand at different corners and each spills
+onto the others' fields, so every card throws a shadow for each lamp, filled by the others' colours. Every bird, penguin and
 grass blade is a cut card between the lamps and the screen. For each lamp the toy works out the card's
 shadow exactly as a point source throws it (scaled about the lamp's foot by D / (D - z), softened in
 proportion to the bulb's size and the card's distance from the screen), and the screen adds up each lamp's
 light where its stencil and the cards let it through. So a card held flat to the screen is one sharp black
 shape, and one held back toward the lamps is several soft coloured shadows, each lit by the other lamps: a
-shearwater overhead is a large soft double shadow, sharpening into one black bird as it lands; a penguin on
+shearwater overhead is a large soft shadow in several colours, sharpening into one black bird as it lands; a penguin on
 the beach throws a warm shadow and a cold one. The dimming lamps are the evening; moving the hand-held
 torch moves its shadows. The screen's plain weave and the bulbs' faint flicker are there; there is no
 camera, no film grain and no frame rate of its own, since the plays were performed live.
@@ -144,7 +147,9 @@ quoted; the tunes are ours, on D major's pentatonic scale.
 What plays: each lamp holds its notes while it burns (the sky's lamp D and A low on the flute, the rose
 band F sharp and A on the principal), so the chord thins as the dusk comes on; a shearwater landing is a
 short low pedal note and the key's knock; the colony calling from the burrows at night is two reed notes a
-third apart, in and out with the tremulant, after the croon's rhythm of breath; penguins walking up the beach
+third apart, in and out with the tremulant, after the croon's rhythm of breath; shearwaters wheeling at
+dusk cry to each other on a reed and a principal, with the tremulant; penguins still in the water call on a
+low reed's three short notes; penguins walking up the beach
 are soft flute pips rising with them up the sand; one home is a short braying run down on the reed, one
-startled three falling pips; a wave turning is the bellows' sigh; the torch holds a high principal note,
-higher the higher the finger. All of this, the stops and their partials included, is our reading.
+startled three falling pips; a wave turning is the bellows' sigh; the torch holds a chord, a principal over
+a flute, pressed anew a step higher or lower as the finger moves up or down. All of this, the stops and their partials included, is our reading.

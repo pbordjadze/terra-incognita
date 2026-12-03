@@ -31,7 +31,7 @@ pub struct Penguin {
     pub x: f64,
     pub d: f64,
     burrow: usize,
-    t: f64,
+    pub t: f64,
     pub seed: f64,
     /// the waddle's phase (a step each half turn)
     pub step: f64,
@@ -49,6 +49,8 @@ pub enum Ev {
     Bray { pan: f32 },
     /// startled: back to the water
     Alarm { pan: f32 },
+    /// one calling from the water to the others
+    Call { pan: f32 },
 }
 
 pub struct Penguins {
@@ -59,6 +61,7 @@ pub struct Penguins {
     raft: f64,
     out: f64,
     gap: f64,
+    call: f64,
     together: bool,
 }
 
@@ -78,6 +81,7 @@ impl Penguins {
             raft: 4.0,
             out: 0.0,
             gap: 0.0,
+            call: 0.0,
             together: true,
         }
     }
@@ -155,9 +159,9 @@ impl Penguins {
             q.t += dt;
             q.shy = (q.shy - dt).max(0.0);
             let keep = self.step(&mut q, e, burrows, dark && world::evening(tau), &ready, dt);
-            if q.walking && matches!(q.s, State::Cross | State::Down) {
+            if q.walking && matches!(q.s, State::Cross | State::Down | State::Flee) {
                 let before = q.step;
-                q.step += dt * 2.6;
+                q.step += dt * if q.s == State::Flee { 5.5 } else { 2.6 };
                 if q.step.floor() != before.floor() {
                     let (s, _) = e.view.px([q.x, q.d, 0.0]);
                     stepped[0] += (s[0] / e.view.w * 2.0 - 1.0) as f32;
@@ -172,6 +176,7 @@ impl Penguins {
                 self.p.swap_remove(i);
             }
         }
+        self.calling(e, dt);
         self.gap -= dt;
         if steps > 0 && self.gap <= 0.0 {
             // the pips of a group's steps, no faster than a walk's beat
@@ -251,7 +256,10 @@ impl Penguins {
             }
             State::Cross => return self.cross(q, e, burrows, p3, dt),
             State::Flee => {
-                walk(q, [q.x, edge + 3.0], 1.7, dt);
+                // an about-face on the spot, then a scurry down the beach, slanting off to one side
+                if q.t > TURN {
+                    walk(q, [q.x + q.side() * 0.8, q.d + 2.0], 2.3, dt);
+                }
                 if q.d > edge + 1.5 {
                     q.s = State::Swim;
                     q.shy = 6.0;
@@ -344,6 +352,46 @@ impl Penguins {
         } else {
             0
         };
+    }
+}
+
+/// How long a startled penguin takes to turn about before it runs (s).
+pub const TURN: f64 = 0.35;
+
+impl Penguin {
+    /// Which way it slants when it runs back to the sea: -1 or 1, its own.
+    pub fn side(&self) -> f64 {
+        if self.seed.fract() < 0.5 {
+            -1.0
+        } else {
+            1.0
+        }
+    }
+}
+
+impl Penguins {
+    /// The ones still in the water or at its edge calling to each other once the light goes.
+    fn calling(&mut self, e: &Env, dt: f64) {
+        if e.light > 0.45 {
+            return;
+        }
+        let wet: Vec<&Penguin> = self
+            .p
+            .iter()
+            .filter(|q| matches!(q.s, State::Swim | State::Gather))
+            .collect();
+        if wet.is_empty() {
+            return;
+        }
+        self.call += (wet.len() as f64 * 0.05).min(0.5) * dt;
+        if self.call >= 1.0 {
+            self.call -= 1.0;
+            let q = wet[((self.rng.f() * wet.len() as f64) as usize).min(wet.len() - 1)];
+            let (s, _) = e.view.px([q.x, q.d, 0.0]);
+            self.ev.push(Ev::Call {
+                pan: ((s[0] / e.view.w) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32,
+            });
+        }
     }
 }
 

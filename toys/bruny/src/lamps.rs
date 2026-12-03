@@ -233,11 +233,8 @@ impl Lamps {
             if busy {
                 shadows(&mut self.painter, lamp, pieces, sc);
                 if i == SAND || i == TORCH {
+                    // the burrows are hollows in the dark, not cut holes: a third of the light
                     shadows(&mut self.painter, lamp, mouths, sc);
-                    // the burrows are hollows in the dark, not cut holes: half the light
-                    for s in self.painter.shapes_over.iter_mut().rev().take(mouths.len()) {
-                        s.color = [0.0, 0.0, 0.0, 0.32];
-                    }
                 }
             }
             let view = &self.sized.as_ref().expect("sized").views[i];
@@ -286,7 +283,7 @@ fn shadows(p: &mut Painter, lamp: &Lamp, pieces: &[Piece], sc: f64) {
             [(pb[0] * sc) as f32, (pb[1] * sc) as f32],
             (c.r * m * sc).max(0.35) as f32,
             (soft * sc) as f32,
-            [0.0, 0.0, 0.0, 1.0],
+            [0.0, 0.0, 0.0, c.o as f32],
         );
     }
 }

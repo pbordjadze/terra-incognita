@@ -80,15 +80,25 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
   let beach = land * (1.0 - dune);
 
   var c = vec3<f32>(0.0);
+  // each lamp's light here as it comes through its cards: no lamp lights one stencil alone, so every card
+  // throws a shadow for each lamp, each filled by the others' colours, and black only where they overlap
+  let L0 = col(0) * beam(0, px, h) * s0;
+  let L1 = col(1) * beam(1, px, h) * s1;
+  let L2 = col(2) * beam(2, px, h) * s2;
+  let L3 = col(3) * beam(3, px, h) * s3;
 
-  // the sky's lamp through the sky's card, the Earth's shadow a second card rising over it, and the pink
-  // band's lamp through the slot above that card's edge
-  let ye = yh - edge;
-  let under = smoothstep(ye - 0.012, ye + 0.012, y);
-  let shade = mix(1.0, 0.5, under);
-  c += sky * col(0) * beam(0, px, h) * s0 * shade * (0.75 + 0.25 * smoothstep(0.0, yh, y));
-  let slot = smoothstep(ye - 0.16, ye - 0.05, y) * (1.0 - smoothstep(ye - 0.012, ye + 0.006, y));
-  c += sky * col(1) * beam(1, px, h) * s1 * slot * band;
+  // the sky's lamp through the sky's card; the Earth's shadow a second card rising over it, its edge cut
+  // by hand, and the pink band's lamp through the slot above that card's edge
+  let cut = 0.006 * sin(xm * 5.3 + 0.7) + 0.004 * (vnoise(vec2(xm * 9.0, 2.0)) - 0.5);
+  let ye = yh - edge + cut;
+  let under = smoothstep(ye - 0.02, ye + 0.02, y);
+  let low = smoothstep(0.0, yh, y);
+  c += sky * L0 * mix(1.0, 0.62, under) * (0.75 + 0.25 * low);
+  c += sky * L1 * band * under * 0.16;
+  let top = ye - 0.12 + 0.01 * sin(xm * 3.1 + 2.0);
+  let slot = smoothstep(top, top + 0.07, y) * (1.0 - smoothstep(ye - 0.02, ye + 0.01, y));
+  c += sky * L1 * slot * band;
+  c += sky * (L2 * 0.26 + L3 * 0.16);
   // pinholes in the night's card
   let cell = floor(px / (14.0 * ppp));
   let r = hash(cell);
@@ -99,52 +109,54 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
     c += sky * vec3(0.85, 0.88, 1.0) * st * s0 * 1.4;
   }
 
-  // the sea's lamp through a slatted card sliding shoreward: the swells
+  // the sea's lamp through a slatted card sliding shoreward: the swells, each slat cut by hand and broken
   let dy = max(y - yh, 0.2 * px1);
   let d = F * CAMH / dy;
-  let ph = (d + 0.875 * wt) / 7.0 + 0.15 * sin(xm * 3.0 + d * 0.05) + 0.07 * sin(xm * 11.0 + d * 0.4) * (0.5 + vnoise(vec2(xm * 4.0, d * 0.2)));
+  let ph = (d + 0.875 * wt) / 7.0 + 0.15 * sin(xm * 3.0 + d * 0.05) + 0.3 * vnoise(vec2(xm * 2.2, d * 0.05))
+    + 0.07 * sin(xm * 11.0 + d * 0.4) * (0.5 + vnoise(vec2(xm * 4.0, d * 0.2)));
   let crest = 0.5 + 0.5 * cos(TAU * ph);
   let spacing = 7.0 * F * CAMH / (d * d) * h;     // px between swells here
   let sharp = clamp((spacing - 3.0) / 8.0, 0.0, 1.0);
-  let gap = vnoise(vec2(xm * 6.0 + d * 0.11, floor(ph) * 1.7));
-  let slats = mix(0.3, smoothstep(0.72, 0.9, crest) * (0.45 + 0.55 * gap), sharp);
+  let gap = smoothstep(0.38, 0.72, vnoise(vec2(xm * 9.0 + d * 0.11, floor(ph) * 1.7)));
+  let slats = mix(0.3, smoothstep(0.72, 0.9, crest) * (0.25 + 0.75 * gap), sharp);
   let breaking = smoothstep(SHORE + 9.0, SHORE + 1.0, d);
-  c += sea * col(2) * beam(2, px, h) * s2 * (0.22 + 0.9 * slats * (0.4 + 0.6 * breaking));
-  // the band's pink caught on the far swells, and the sky's blue over all the water
-  c += sea * col(1) * beam(1, px, h) * s1 * band * slats * 0.55 * (1.0 - smoothstep(0.0, 0.05, y - yh));
-  c += sea * col(0) * beam(0, px, h) * s0 * 0.16;
+  c += sea * L2 * (0.34 + 0.8 * slats * (0.4 + 0.6 * breaking));
+  // the far water holds the sky: the band's pink and the sky's blue laid on it toward the horizon
+  let sheen = 1.0 - smoothstep(0.0, 0.11, y - yh);
+  let glint = 0.6 + 0.4 * vnoise(vec2(xm * 30.0, d * 0.6));
+  c += sea * sheen * glint * (L1 * band * 0.5 + L0 * 0.35);
+  c += sea * L1 * band * slats * 0.4 * (1.0 - sheen);
+  c += sea * (L0 * 0.22 + L3 * 0.12);
   // the foam where the wash turns
   let foam = (1.0 - smoothstep(0.0, 3.0 * px1 + 0.004, abs(y - yw))) * (0.4 + 0.6 * vnoise(vec2(px.x / (9.0 * ppp), wt * 0.7)));
-  c += foam * (col(2) * beam(2, px, h) * s2 * 0.8 + col(3) * beam(3, px, h) * s3 * 0.7);
+  c += foam * (L2 * 0.8 + L3 * 0.7);
 
   // the sand's lamp on the beach, the wet sand by the water holding a little of the sky
   let grain = 0.92 + 0.08 * vnoise(px / (3.0 * ppp));
   let wet = 1.0 - smoothstep(0.0, 0.045, y - yw);
   let bd = F * CAMH / max(y - yh, px1);
   let ribs = 0.86 + 0.14 * smoothstep(0.35, 0.75, vnoise(vec2(xm * 40.0 / max(bd, 1.0) * 6.0, bd * 2.2)));
-  c += beach * col(3) * beam(3, px, h) * s3 * (0.55 + 0.1 * vnoise(px / (40.0 * ppp))) * grain * ribs;
-  // the sky's blue on the sand: with the sand's warm lamp, every card on the beach throws a warm shadow
-  // and a cold one
-  c += beach * col(0) * beam(0, px, h) * s0 * 0.3;
-  c += beach * wet * (col(0) * beam(0, px, h) * s0 * 0.35 + col(1) * beam(1, px, h) * s1 * band * 0.3);
+  c += beach * L3 * (0.55 + 0.1 * vnoise(px / (40.0 * ppp))) * grain * ribs;
+  // the sky's blue and the sea's green on the sand: with the sand's warm lamp, every card on the beach
+  // throws a warm shadow, a cold one and a green one
+  c += beach * (L0 * 0.34 + L2 * 0.2);
+  c += beach * wet * (L0 * 0.3 + L1 * band * 0.3);
   // the dune: the same lamp, lower, through a card scored with the wind's ripples
   let ripple = 0.7 + 0.3 * smoothstep(0.3, 0.7, vnoise(vec2(px.x / (60.0 * ppp), px.y / (7.0 * ppp))));
-  c += dune * col(3) * beam(3, px, h) * s3 * 0.5 * ripple * grain;
-  c += dune * col(0) * beam(0, px, h) * s0 * 0.1;
+  c += dune * L3 * 0.52 * ripple * grain;
+  c += dune * (L0 * 0.16 + L2 * 0.1);
 
-  // the torch: a small bright lamp behind the screen, its round lens a pool of light
+  // the torch: one more coloured lamp behind the screen, small and near, its round lens a pool of gold
   let tr = u.v[2].z;
   if (tr > 0.0) {
     // the beam lies along the sand, so its pool is wider than it is deep, hottest in the middle
     let tv = (px - u.v[2].xy) / tr;
     let td = length(vec2(tv.x * 0.8, tv.y * 1.35));
-    let pool = (1.0 - smoothstep(0.55, 1.0, td)) * (0.45 + 0.55 * exp(-td * td * 2.2));
+    let pool = (1.0 - smoothstep(0.5, 1.05, td)) * (0.45 + 0.55 * exp(-td * td * 2.2));
     let halo = exp(-td * td * 0.9) * 0.3;
     // what the torch shows is what its light falls on: the sand's ribs, the swells, the dune's ripples
     let under_t = beach * ribs * grain + sea * (0.35 + 0.9 * slats) + dune * ripple * grain + sky * 0.5;
-    // the lens's edge: a cool fringe outside a warm one
-    let fringe = smoothstep(0.78, 0.92, td) * (1.0 - smoothstep(0.92, 1.04, td));
-    c += col(4) * u.v[8].w * s4 * ((pool + halo) * under_t + fringe * vec3(-0.25, 0.0, 0.35) * 0.6);
+    c += col(4) * u.v[8].w * s4 * (pool + halo) * under_t;
   }
 
   // the cloth: a fine plain weave the light comes through, and the room's dark round the frame

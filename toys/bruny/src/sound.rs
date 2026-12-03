@@ -8,8 +8,12 @@
 //!   tremulant (a shearwater's croon is a rhythmic breath in and out);
 //! - penguins walking up the beach: little flute pips rising with them up the sand;
 //! - one home in its burrow: a reed's quick braying run down; one startled: three pips falling;
+//! - shearwaters wheeling at dusk, calling to each other: a reed note and a principal a step above it,
+//!   with the tremulant;
+//! - penguins calling from the water before they come in: a low reed's three short notes;
 //! - a wave turning on the beach: the bellows' sigh;
-//! - the torch: a high principal held while the finger is down, its note set by how high it is.
+//! - the torch: a high principal over a flute a fourth below, keys held while the finger is down, the
+//!   chord pressed anew when the finger moves up or down the screen.
 
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
@@ -34,8 +38,9 @@ pub enum Hit {
     Bray { pan: f32 },
     Alarm { pan: f32 },
     Off { pan: f32 },
+    Cry { pan: f32 },
+    Call { pan: f32 },
     Wave,
-    TorchOn,
 }
 
 const MAX_HITS: usize = 64;
@@ -103,6 +108,8 @@ struct Pipe {
     phase: f32,
     trem: bool,
     chiff: Svf,
+    /// one of the torch's keys, held until the finger lifts or moves
+    torch: bool,
 }
 
 impl Pipe {
@@ -199,9 +206,9 @@ pub struct Organ {
     wind: Svf,
     wave: f32,
     drones: [(f32, Glide, f32); 4],
-    torch: Pipe,
-    torch_hz: Glide,
-    torch_on: Glide,
+    /// the torch's key held now (none below zero), and when it may change
+    torch_step: i32,
+    torch_wait: f32,
     hall: Option<(Hall, Hall, f32)>,
     lp: [OnePole; 2],
     now: f32,
@@ -211,19 +218,6 @@ pub struct Organ {
 impl Organ {
     fn new(ears: Arc<Ears>) -> Organ {
         voice::sine(0.0);
-        let p = |stop, hz| Pipe {
-            stop,
-            hz,
-            amp: 1.0,
-            pan: 0.0,
-            hold: f32::INFINITY,
-            age: 1.0,
-            level: 1.0,
-            phase: 0.0,
-            trem: false,
-            chiff: Svf::default(),
-        };
-        let _ = p(Stop::Flute, 1.0);
         Organ {
             ears,
             pipes: Vec::with_capacity(VOICES),
@@ -239,12 +233,8 @@ impl Organ {
                 (note(12), Glide::default(), 0.0),
                 (note(13), Glide::default(), 0.0),
             ],
-            torch: Pipe {
-                stop: Stop::Principal,
-                ..p(Stop::Principal, note(20))
-            },
-            torch_hz: Glide { v: note(20) },
-            torch_on: Glide::default(),
+            torch_step: -1,
+            torch_wait: 0.0,
             hall: Some((Hall::new(48_000.0), Hall::new(49_440.0), 0.35)),
             lp: [OnePole::default(); 2],
             now: 0.0,
@@ -265,16 +255,18 @@ impl Organ {
             phase: 0.0,
             trem,
             chiff: Svf::default(),
+            torch: false,
         }
     }
 
     fn play(&mut self, p: Pipe) {
         if self.pipes.len() >= VOICES {
-            // the oldest key gives way
+            // the oldest key gives way, never the torch's
             if let Some((i, _)) = self
                 .pipes
                 .iter()
                 .enumerate()
+                .filter(|(_, p)| !p.torch)
                 .max_by(|a, b| a.1.age.total_cmp(&b.1.age))
             {
                 self.pipes.swap_remove(i);
@@ -342,11 +334,55 @@ impl Organ {
                     let notes = [(Stop::Flute, 13, 0.06), (Stop::Flute, 15, 0.1)];
                     self.run(&notes, 0.08, 0.13, pan, false);
                 }
-                Hit::Wave => self.wave = 1.0,
-                Hit::TorchOn => {
-                    let p = self.press(Stop::Pedal, note(5), 0.3, 0.0, 0.06, false);
-                    self.play(p);
+                Hit::Cry { pan } => {
+                    // a high wailing pair, now rising, now falling
+                    let (a, b) = if (self.seed >> 16) & 1 == 0 {
+                        (14, 15)
+                    } else {
+                        (16, 14)
+                    };
+                    let notes = [(Stop::Reed, a, 0.12), (Stop::Principal, b, 0.26)];
+                    self.run(&notes, 0.13, 0.06, pan * 0.9, true);
                 }
+                Hit::Call { pan } => {
+                    let notes = [
+                        (Stop::Reed, 8, 0.08),
+                        (Stop::Reed, 9, 0.08),
+                        (Stop::Reed, 8, 0.2),
+                    ];
+                    self.run(&notes, 0.1, 0.08, pan * 0.9, false);
+                }
+                Hit::Wave => self.wave = 1.0,
+            }
+        }
+    }
+
+    /// The torch's keys: pressed when the finger goes down, let go when it lifts, and the chord pressed
+    /// anew (no faster than a hand would) when the finger moves to another note's height.
+    fn torch_keys(&mut self) {
+        let th = self.ears.torch.get();
+        let step = if th >= 0.0 {
+            17 + (th.clamp(0.0, 1.0) * 8.0).round() as i32
+        } else {
+            -1
+        };
+        if step == self.torch_step || (step >= 0 && self.now < self.torch_wait) {
+            return;
+        }
+        for p in self.pipes.iter_mut().filter(|p| p.torch) {
+            p.hold = p.age;
+            p.torch = false;
+        }
+        self.torch_step = step;
+        self.torch_wait = self.now + 0.18;
+        if step >= 0 {
+            for (stop, s, amp) in [
+                (Stop::Principal, step, 0.085),
+                (Stop::Flute, step - 3, 0.07),
+            ] {
+                let mut p = self.press(stop, note(s), amp, 0.0, f32::INFINITY, false);
+                p.torch = true;
+                self.play(p);
             }
         }
     }
@@ -395,28 +431,9 @@ impl Organ {
             .max(self.wave * 0.5);
         let wind = self.wind.tick(pink, 420.0 + 500.0 * swell, 0.7, sr).band
             * (0.012 + 0.07 * swell * (0.4 + 0.6 * sea));
-        // the torch's held note
-        let th = self.ears.torch.get();
-        let on = self
-            .torch_on
-            .to(if th >= 0.0 { 1.0 } else { 0.0 }, Glide::rate(0.03, sr));
-        if th >= 0.0 {
-            let step = 17 + (th.clamp(0.0, 1.0) * 8.0).round() as i32;
-            self.torch_hz.v = if on < 0.05 {
-                note(step)
-            } else {
-                self.torch_hz.v
-            };
-            self.torch_hz.to(note(step), Glide::rate(0.02, sr));
-        }
-        self.torch.hz = self.torch_hz.v;
-        let tch = if on > 1e-4 {
-            self.torch.tick(sr, n * 0.2) * on * 0.12
-        } else {
-            0.0
-        };
-        let dry_l = l + drone + wind + tch * 0.9;
-        let dry_r = r + drone + wind * 0.9 + tch;
+        self.torch_keys();
+        let dry_l = l + drone + wind;
+        let dry_r = r + drone + wind * 0.9;
         let (hl, hr, wet) = match self.hall.as_mut() {
             Some((a, b, w)) => (a.tick(dry_l), b.tick(dry_r), *w),
             None => (0.0, 0.0, 0.0),
