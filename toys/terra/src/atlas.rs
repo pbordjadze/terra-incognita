@@ -302,8 +302,11 @@ impl Terra {
                 self.veil.target = None;
             }
         }
-        // a tagline at the top while the Earth is left alone: no card, no flight, no finger, a few still seconds
-        let alone = self.card.is_none()
+        // a tagline at the top while the Earth is left alone: no card, no flight, no finger, a few still seconds;
+        // not while the first launch's demo or a passage is about to raise a card (the line would only flash)
+        let alone = self.introduced
+            && self.auto.is_none_or(|(_, _, step)| step == 3)
+            && self.card.is_none()
             && self.flight.is_none()
             && self.downs.is_empty()
             && t - self.last_touch >= crate::words::TAGLINE_AFTER;

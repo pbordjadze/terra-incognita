@@ -96,6 +96,16 @@ fn a_toy_without_a_globe_is_let_go_of_its_fingers_when_it_goes_back() {
 #[test]
 fn the_earth_left_alone_shows_a_tagline_a_touch_takes_it_down_and_the_next_comes_round() {
     let (mut terra, mut ctx) = terra();
+    // a first launch: the demo is about to raise a card, so no line flashes up before it
+    frames(&mut terra, &mut ctx, 1.0, 0.5);
+    assert_eq!(
+        terra.title(),
+        None,
+        "no line before the first launch's demo"
+    );
+    // a later launch (the Earth's demo seen): a line at once
+    let (mut terra, mut ctx) = self::terra();
+    terra.introduced = true;
     let mut t = frames(&mut terra, &mut ctx, 1.0, 0.5);
     let first = terra
         .title()
