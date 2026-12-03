@@ -20,7 +20,9 @@ steam-press/LOG.md › Regression 1). Each rule names the bug that taught it.
   never opened there, PR 105): on the web `toy_kit::wall_clock()` is the frame's time and stands still within a
   frame, so work timed on it (`wall_clock() - start`) seems to take nothing, or a whole frame. Time work with
   `toy_kit::work_clock()`. A toy's own code subtracts from `wall_clock()` only under
-  `#[cfg(not(target_arch = "wasm32"))]` (the twelve lines above) or with `// wall-ok: <reason>`.
+  `#[cfg(not(target_arch = "wasm32"))]` (the twelve lines above) or with `// wall-ok: <reason>` (a time
+  measured across frames, from one frame's clock to a later one's, is fine there and says so). Only a
+  subtraction on the line that reads the clock is caught.
 - **WGSL's bit operators stand alone** (Monarchs' pencil drew nothing in Chrome, Dec 3, 2026: Tint refused
   `k.x * 73856093u ^ k.y * 19349663u`, which naga, and so every Linux check and the phone, accepted): WGSL gives
   `^`, `|` and `&` no precedence against any other operator, and a shift none against arithmetic or another

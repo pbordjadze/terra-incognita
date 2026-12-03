@@ -297,7 +297,8 @@ let stopped = false;
 // (the library's log reaches the page as `terraLog`; a device destroyed as the page goes away is no loss)
 window.terraLog = line => { if (/the device was lost/.test(line) && !/Destroyed/.test(line)) setTimeout(deviceLost, 0); };
 function deviceLost() {
-  let last = 0;
+  // (no storage to remember the last loss by: it says so at once, rather than chance reloading for ever)
+  let last = Date.now();
   try { last = Number(sessionStorage.getItem('terra-lost')) || 0; sessionStorage.setItem('terra-lost', String(Date.now())); } catch (_) { /* no storage */ }
   if (Date.now() - last < 60000) { stopped = true; say('The GPU stopped drawing for Terraforma here. Reloading the page may bring it back.'); return; }
   if (!stopped) { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* the library stopped mid-save */ } }
