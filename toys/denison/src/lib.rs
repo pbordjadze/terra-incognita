@@ -207,13 +207,13 @@ impl Toy for Denison {
             Phase::Down => {
                 if self.hold.is_none() {
                     self.hold = Some(Hold { id: e.id, at: e.t });
-                    self.wind.hold(s);
+                    self.wind.hold(s, scene::across(w));
                     ctx.haptic();
                 }
             }
             Phase::Move => {
                 if self.hold.as_ref().is_some_and(|h| h.id == e.id) {
-                    self.wind.move_dam(s);
+                    self.wind.move_dam(s, scene::across(w));
                 }
             }
             Phase::Up | Phase::Cancel => {

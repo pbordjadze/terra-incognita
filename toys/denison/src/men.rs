@@ -8,7 +8,7 @@ use crate::wind::lean_for;
 use std::f64::consts::FRAC_PI_2;
 
 /// The path the men walk: from by the hut (0) up toward the slope (1), world units.
-pub const PATH: [[f64; 2]; 2] = [[-1.7, -1.25], [-4.5, 0.6]];
+pub const PATH: [[f64; 2]; 2] = [[-1.5, -1.3], [-3.7, 0.15]];
 /// A man's height (world units).
 const TALL: f64 = 1.6;
 /// The most a man can change his lean in a second (rad/s): a step, a shift of weight.
@@ -205,8 +205,9 @@ impl Man {
             Piece::new(at(hip), at(sh), r(0.13)),
             Piece::new(at([0.0, 0.5]), at([0.04, 0.5]), r(0.135)),
             Piece::new(at([0.03, 0.94]), at([0.03, 0.94]), r(0.105)),
-            Piece::new(at([0.08, 0.935]), at([0.08, 0.935]), r(0.065)).dark(0.75),
-            Piece::new(at([0.09, 0.935]), at([0.09, 0.935]), r(0.045)).dark(0.2),
+            // the windproof helmet's funnel, out in front of the face, its mouth dark
+            Piece::new(at([0.03, 0.94]), at([0.16, 0.955]), r(0.068)).dark(0.92),
+            Piece::new(at([0.2, 0.958]), at([0.2, 0.958]), r(0.045)).dark(0.18),
             Piece::new(at(hip), at(k1), r(0.062)),
             Piece::new(at(k1), at(f1), r(0.052)),
             Piece::new(at([f1[0] + 0.07, f1[1]]), at(f1), r(0.045)).dark(0.75),
@@ -215,7 +216,7 @@ impl Man {
             Piece::new(at(ne), at(nh), r(0.045)).dark(0.95),
             Piece::new(at(nh), at(nh), r(0.052)).dark(0.35),
         ];
-        let pins = [at(hip), at(k1), at(sh), at(ne), at([0.03, 0.87])];
+        let pins = [at(hip), at(k1), at(sh)];
         cards.figure(&pieces, &pins, 1.0);
     }
 }

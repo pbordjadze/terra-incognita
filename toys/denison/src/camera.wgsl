@@ -56,7 +56,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   }
   // a scratch down the print: there for a run of frames, wandering a little across
   let sk = floor(e / 40.0);
-  let sc_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 9.1)) > 0.7) * (1.0 - still);
+  let sc_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 9.1)) > 0.8) * (1.0 - still);
   let sx = (0.1 + 0.8 * hash2(vec2<f32>(sk, 2.2))) * size.x + sin(uv.y * 3.0 + sk) * 3.0 * ppp + (e - sk * 40.0) * 0.15 * ppp;
   let scr = clamp(1.0 - abs(px.x - sx) / (0.6 * ppp), 0.0, 1.0) * (0.6 + 0.4 * hash2(vec2<f32>(floor(px.y / (40.0 * ppp)), e)));
   lum = mix(lum, 0.75, scr * sc_on * 0.3);

@@ -88,6 +88,8 @@ pub enum Event {
 pub struct Dam {
     pub s: f64,
     pub held: f64,
+    /// where across the fall line the finger is (board units)
+    pub a: f64,
 }
 
 pub struct Wind {
@@ -171,17 +173,19 @@ impl Wind {
     }
 
     /// A finger comes down: a dam at `s`.
-    pub fn hold(&mut self, s: f64) {
+    pub fn hold(&mut self, s: f64, a: f64) {
         self.dam = Some(Dam {
             s: s.clamp(S0 + DX, -S0 - DX),
             held: 0.0,
+            a,
         });
     }
 
     /// The dam moves with the finger.
-    pub fn move_dam(&mut self, s: f64) {
+    pub fn move_dam(&mut self, s: f64, a: f64) {
         if let Some(d) = self.dam.as_mut() {
             d.s = s.clamp(S0 + DX, -S0 - DX);
+            d.a = a;
         }
     }
 
@@ -299,7 +303,7 @@ mod tests {
     fn dam_and_surge() {
         let mut w = Wind::new();
         w.spell = 1e9;
-        w.hold(-6.0);
+        w.hold(-6.0, 0.0);
         for _ in 0..300 {
             w.run(0.01);
         }

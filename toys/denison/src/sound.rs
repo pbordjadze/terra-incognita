@@ -428,7 +428,11 @@ impl Synth for Hall {
                 Some(room) => (room.run(dry_l, 0), room.run(dry_r, 1)),
                 None => (0.0, 0.0),
             };
-            let o = [dry_l + 0.35 * l, dry_r + 0.35 * r].map(|s| s / (1.0 + s.abs()));
+            // the hall's level: about where the other toys sit
+            let o = [dry_l + 0.35 * l, dry_r + 0.35 * r].map(|s| {
+                let s = s * 2.2;
+                s / (1.0 + s.abs())
+            });
             if channels >= 2 {
                 out[f * channels] = o[0];
                 out[f * channels + 1] = o[1];

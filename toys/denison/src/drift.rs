@@ -81,16 +81,22 @@ impl Drift {
         if !w.on[LIFTS] {
             return;
         }
-        let u = w.at(crate::wind::CAPE_S);
+        // (the slope above a finger's dam still blows: the lifting goes on wherever the wind is)
+        let u = w.at(crate::wind::CAPE_S).max(w.at(-7.0));
         self.owed += dt * 120.0 * ((u - LIFT) / 14.0).clamp(0.0, 1.8);
         let mut tries = 0;
-        while self.owed >= 1.0 && tries < 24 && self.t.len() < MAX {
+        while self.owed >= 1.0 && tries < 40 && self.t.len() < MAX {
             tries += 1;
             let p = [
                 (self.rng.unit() * 2.0 - 1.0) * (half[0] + 1.5) - 0.8,
                 (self.rng.unit() * 2.0 - 1.0) * (half[1] + 0.5),
             ];
             let here = wind_at(w, p);
+            // the drift runs in streamers along the wind, not evenly
+            let band = (scene::across(p) * 0.9 + self.clock * 0.25).sin();
+            if self.rng.unit() > 0.3 + 0.7 * band * band {
+                continue;
+            }
             let ok = match scene::ground(p) {
                 Ground::Ice => here > LIFT,
                 Ground::Sea => here > SPUME && self.rng.unit() < 0.5,
@@ -123,7 +129,6 @@ impl Drift {
         }
         let depth = 0.25 + 1.6 * (d.held / 30.0).min(1.0);
         self.owed_pile += dt * 70.0;
-        let reach = half[0].hypot(half[1]);
         let mut tries = 0;
         while self.owed_pile >= 1.0
             && tries < 12
@@ -132,7 +137,9 @@ impl Drift {
         {
             tries += 1;
             let s = d.s - depth * self.rng.unit().powf(0.7);
-            let a = self.rng.signed() * reach;
+            // gathered round the finger, thinning away from it along the dam
+            let g = self.rng.signed() + self.rng.signed() + self.rng.signed();
+            let a = d.a + g * (1.0 + 1.2 * (d.held / 30.0).min(1.0));
             let p = [FALL[0] * s - FALL[1] * a, FALL[1] * s + FALL[0] * a];
             if p[0].abs() > half[0] + 0.5
                 || p[1].abs() > half[1] + 0.5

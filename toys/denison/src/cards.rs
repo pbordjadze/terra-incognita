@@ -65,7 +65,7 @@ impl<'a> Cards<'a> {
             let f = FACE * p.tone as f32;
             self.seg(p.a, p.b, p.r, 0.8, pm([f, f, f * 1.01, a]));
         }
-        let pin = 1.3 * ppp / self.board.s;
+        let pin = 1.0 * ppp / self.board.s;
         for &q in pins {
             self.seg(q, q, pin, 0.8, pm([0.25, 0.25, 0.25, a]));
             self.seg(q, q, pin * 0.45, 0.6, pm([0.7, 0.7, 0.7, a]));

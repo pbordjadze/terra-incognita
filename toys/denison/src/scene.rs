@@ -123,17 +123,16 @@ pub fn draw_board(c: &mut Chalk) {
 fn sky(c: &mut Chalk, x0: f64, x1: f64) {
     c.press = 0.55;
     c.circle(SUN, 0.62, 2.6);
-    c.press = 0.3;
-    for k in 0..5 {
-        let r = 0.85 + 0.22 * k as f64;
-        let a0 = -0.6 + 0.3 * c.rng.signed();
-        let pts: Vec<[f64; 2]> = (0..12)
-            .map(|i| {
-                let a = a0 + i as f64 * 0.12;
-                [SUN[0] + r * a.cos(), SUN[1] + r * a.sin()]
-            })
-            .collect();
-        c.stroke(&pts, 1.2);
+    // a few short rays, as a cartoonist marks a sun
+    c.press = 0.45;
+    for k in 0..9 {
+        let a = 0.35 + k as f64 * std::f64::consts::TAU / 9.0;
+        let (ca, sa) = (a.cos(), a.sin());
+        c.line(
+            [SUN[0] + 0.82 * ca, SUN[1] + 0.82 * sa],
+            [SUN[0] + 1.1 * ca, SUN[1] + 1.1 * sa],
+            1.8,
+        );
     }
     // the ice sheet's edge, the strongest line on the board
     c.press = 1.0;
