@@ -235,7 +235,7 @@ fn wall(st: &mut Stand, v: &View, f: &Falls, lip: f32, base: f32) {
         &o,
         Edge::Scissors,
         [w * 0.74, 0.0],
-        1.5708,
+        std::f32::consts::FRAC_PI_2,
         news(Photo::Type, paper, 31.0, 0.0),
     );
     // the ledges, darker, and moss on them
