@@ -173,10 +173,11 @@ impl River {
         (smooth(rise, peak, m) * (1.0 - smooth(peak + 0.4, fall, m))) as f32
     }
 
-    /// Whether the season's own storms run now (August and September, a few in July).
+    /// Whether the season's own storms run now (late July to late September), done in time for the red to
+    /// drain before the dark water.
     fn rainy(&self) -> bool {
         let m = month(self.t);
-        m < 2.0 || m > 11.8
+        m < 1.6 || m > 11.8
     }
 
     /// Rain begins at `x` (0..1 across); held by finger `id` it rains until `release`.
@@ -336,16 +337,22 @@ impl River {
             }
         }
         // the tributaries' red water comes in from upstream while it rains near (they drain the same land)
+        // (and while the dark water is coming in at the edge, it is the dark that fills the channel)
+        let held_back = 1.0 - self.dark_inflow().min(1.0);
         let trib = if runs_off {
-            (runoff * 0.5).min(1.0)
+            (runoff * 0.5).min(1.0) * held_back
         } else {
             0.0
         };
+        let clears = (-2.0 * dt).exp();
         for j in 0..NY {
             let k = j * NX;
             let v = j as f32 / (NY - 1) as f32;
             if trib > 0.0 {
                 self.red[k] = (self.red[k] + trib * (0.5 + 0.5 * v) * 3.0 * dt).min(1.2);
+            } else {
+                // when the tributaries stop, the water coming in from upstream runs clear again
+                self.red[k] *= clears;
             }
         }
         // the dark water at the upstream edge
@@ -407,6 +414,10 @@ impl River {
                     };
                 }
             }
+        }
+        // where the dark water has come, the red is pushed out before it: the black replaces it
+        for (r, d) in self.red.iter_mut().zip(&self.dark) {
+            *r *= (-dt * 1.5 * d.min(1.0)).exp();
         }
     }
 

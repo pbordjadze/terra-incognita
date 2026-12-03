@@ -23,10 +23,10 @@ pub fn sky(pen: &mut Pen, at: &Layout, t: f64, river: &River) {
         .fold(0.0f32, f32::max);
     // the sun, low over the town in the west, behind the storm's cloud while it rains
     let sun = [at.w * 0.2, at.far_top * 0.42];
-    let shown = (1.0 - over * 4.0).clamp(0.0, 1.0);
-    if shown > 0.0 {
-        pen.blot(sun, 26.0 * u, [0.98, 0.80, 0.36], shown);
-        pen.ring(sun, 26.0 * u, 0.5 * k, BLACK, 0.8 * shown);
+    // the sun is one cut-paper cel: taken off the card whole while a near storm stands over the river
+    if over < 0.05 {
+        pen.blot(sun, 26.0 * u, [0.98, 0.80, 0.36], 1.0);
+        pen.ring(sun, 26.0 * u, 0.5 * k, BLACK, 0.8);
     }
     kite(pen, at, t);
     // the rains' clouds come in one by one, each sliding in from the upstream edge to its place, drift

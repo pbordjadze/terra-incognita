@@ -11,7 +11,7 @@
 //! - the rain is scratches across the track, each a crack as it passes the slit, and the near storm's
 //!   thunder rolls under it;
 //! - the frogs call in pulses after the rain;
-//! - the river itself is the track's own noise, rough and bright in the red flood, deep in the black.
+//! - the river itself is the track's own noise, rough and bright in the red flood, smooth in the black.
 
 use std::sync::{Arc, Mutex};
 use toy_kit::voice::optical::{Drawn, Track};
@@ -360,10 +360,14 @@ impl Synth for Voice {
             // the river: the track's own noise, louder and rougher as it rises, deep in the dark water
             let w = self.noise.white();
             let p = self.pink.tick(w);
-            let corner = 300.0 + 900.0 * red - 180.0 * dark;
-            let rv = self.river_lp.low(p, corner.max(120.0), sr);
+            // (it grows only a little with the level, and the dark water is smoother and quieter, not
+            // a deeper roar: a rising river must not swell into a rumble)
+            let corner = 420.0 + 900.0 * red - 120.0 * dark;
+            let rv = self.river_lp.low(p, corner.max(250.0), sr);
             let gurgle = self.river_bp.tick(w, 420.0 + 300.0 * red, 0.5, sr).band;
-            let river = (rv * (0.10 + 0.05 * level) + gurgle * 0.05 * (0.4 + red)) * 0.9;
+            let river = (rv * (0.12 + 0.015 * level) * (1.0 - 0.4 * dark)
+                + gurgle * 0.05 * (0.4 + red))
+                * 0.9;
             // the rain: scratches cracking past the slit, and the hiss of many
             let rate_c = (rain * 260.0 + far * 40.0) / sr;
             if self.noise.uniform() < rate_c {
@@ -382,7 +386,7 @@ impl Synth for Voice {
             let th = self.thunder.tick(sr);
             let rumble = self
                 .thunder_lp2
-                .low(self.thunder_lp.low(p, 90.0, sr), 140.0, sr)
+                .low(self.thunder_lp.low(p, 220.0, sr), 320.0, sr)
                 * th
                 * 2.2;
             let drums = self.drums(sr) * 0.32;
@@ -391,9 +395,9 @@ impl Synth for Voice {
             let _ = dark;
             let mix =
                 river + crackle + hiss + rumble + drums + frogs + goje * (0.7 + 0.2 * level / 7.0);
-            // the reproducer: no deep bass under 60 Hz, the track's band and hiss
-            let m = mix - self.hp.low(mix, 90.0, sr);
-            let m = m - self.hp2.low(m, 90.0, sr);
+            // the reproducer: thin below 150 Hz, the track's band and hiss
+            let m = mix - self.hp.low(mix, 150.0, sr);
+            let m = m - self.hp2.low(m, 150.0, sr);
             let y = self.track.tick(m, sr);
             let y = self.out_lp.low(y, 9000.0, sr);
             let y = soft(y * 1.5) * 0.95;

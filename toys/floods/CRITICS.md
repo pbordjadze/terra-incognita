@@ -92,3 +92,26 @@ part not drawn.
 - **Words:** demo 50 characters, rules 58 words with "The rules are above.", no "!".
 - **Why stop:** the brief allows three critic rounds and this was the last; whatever the next critic finds
   goes to the owner as open.
+
+## Round 5 (December 3, 2026): the third fresh critic, the last; the loop closed
+
+The third fresh critic: close, and it ships once the fronts are inked. Done, and the loop closes here.
+
+- **The fronts: the dark water's two blues met in an aliased stair-step with no line, and the red-and-black
+  front had a white, pixelly dotted fringe. Fixed:** each flood is one cel, edged over a pixel and a half, and
+  its front is one ink line, thick and thin, redrawn every drawing so it wobbles on twos; the second tone and
+  the foam fringe are gone.
+- **Uneven gouache and the current. Done:** each cel's paint is unevenly loaded in broad patches, and a few
+  long strokes of the current are drawn inside the floods, carried downstream a little each drawing.
+- **The red band beside the black water under the blue sky read as a third flood. Fixed:** the season's
+  storms end in late September; water coming in from upstream runs clear once the tributaries stop; the dark
+  water holds the tributaries' red back while it comes in and pushes the red out where it arrives, so by the
+  blue card the black has replaced it.
+- **The low end and a broadband rumble building in the sky-tap film. Fixed:** the track is thin below 150 Hz
+  (two poles), the river's noise grows only a little with the level and is smoother and quieter in the dark
+  water, and the thunder sits higher.
+- **The ghost sun fading in and out. Fixed:** the sun is one cel, taken off the card whole under a near storm.
+- **Also:** a row for the toy in docs/voices.md; the words check holds (demo 50 characters, rules 58 words,
+  "The rules are above.", no "!").
+- **Closed:** this was the brief's last critic round. Left open for the owner: whatever a reader finds next
+  in the new films.

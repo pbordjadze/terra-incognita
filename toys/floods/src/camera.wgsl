@@ -105,9 +105,9 @@ fn bar(px: vec2<f32>, k: f32) -> f32 {
   return m;
 }
 
-// The river's water, painted as cels: flat gouache in a few pots (low water, the red flood in two, the
-// dark water in two), each flood's edge drawn round in ink and redrawn every drawing, so it boils on
-// twos; ahead of the dark water's front, a broken lip of foam.
+// The river's water, painted as cels: flat gouache, unevenly loaded (low water, the red flood, the dark
+// water), each flood's front drawn round in one ink line, thick and thin, redrawn every drawing so it
+// wobbles on twos; a few strokes of the current drawn inside each flood, carried down on the drawings.
 fn river_v(y: f32) -> f32 {
   let h = max(s.near_shore - s.far_shore, 1.0);
   return pow(clamp((y - s.far_shore) / h, 0.0, 1.0), 1.0 / 1.35);
@@ -132,23 +132,33 @@ fn water(px: vec2<f32>, k: f32) -> vec3<f32> {
   let f = dyes(q);
   let fx = dyes(q + vec2<f32>(h, 0.0));
   let fy = dyes(q + vec2<f32>(0.0, h));
+  // how far inside each flood (px), and its cel's coverage, edged over a pixel and a half
+  let ir = inside(f.r, fx.r, fy.r, 0.4, h);
+  let id = inside(f.g, fx.g, fy.g, 0.4, h);
+  let aa = 0.75 * k;
+  let wr = smoothstep(-aa, aa, ir);
+  let wd = smoothstep(-aa, aa, id);
+  // the gouache unevenly loaded: denser and thinner patches, the same on the paper every frame
+  let load = 0.9 + 0.2 * noise2(px / (110.0 * k) + vec2<f32>(3.0, 7.0));
+  let low = vec3<f32>(0.38, 0.45, 0.40) * (0.97 + 0.06 * noise2(px / (130.0 * k)));
+  let redc = vec3<f32>(0.68, 0.30, 0.15) * load;
+  let darkc = vec3<f32>(0.12, 0.15, 0.21) * load;
+  var c = mix(low, redc, wr);
+  c = mix(c, darkc, wd);
   // the brush's strokes along the river, faint in the flat paint
-  let brush = (noise2(px / vec2<f32>(90.0 * k, 7.0 * k)) - 0.5) * 0.035;
-  var c = vec3<f32>(0.38, 0.45, 0.40);
-  if (f.r > 0.35) { c = vec3<f32>(0.62, 0.34, 0.19); }
-  if (f.r > 0.7) { c = vec3<f32>(0.72, 0.28, 0.12); }
-  if (f.g > 0.35) { c = vec3<f32>(0.17, 0.20, 0.27); }
-  if (f.g > 0.7) { c = vec3<f32>(0.09, 0.11, 0.16); }
-  c = c + vec3<f32>(brush);
-  // the pen round each flood: thick and thin as the nib turns, fresh each drawing
-  let nib = (0.7 + 0.7 * noise2(q / (14.0 * k) + vec2<f32>(d * 1.7, 2.0))) * k;
-  let ir = inside(f.r, fx.r, fy.r, 0.35, h);
-  if (abs(ir) < nib && f.g < 0.35) { c = vec3<f32>(0.36, 0.12, 0.05); }
-  let id = inside(f.g, fx.g, fy.g, 0.35, h);
-  // foam: a broken pale lip just ahead of the dark water
-  let foam = step(0.5, noise2(q / (5.0 * k) + vec2<f32>(d * 0.9, 0.0)));
-  if (id < -nib && id > -nib - 3.5 * k && foam > 0.5) { c = vec3<f32>(0.86, 0.86, 0.80); }
-  if (abs(id) < nib * 1.3) { c = vec3<f32>(0.03, 0.04, 0.06); }
+  c = c + vec3<f32>((noise2(px / vec2<f32>(90.0 * k, 7.0 * k)) - 0.5) * 0.035);
+  // the current inside the floods: a few long strokes, carried downstream a little each drawing
+  let cq = vec2<f32>(px.x - d * 2.5 * k, px.y);
+  let sn = noise2(cq / vec2<f32>(70.0 * k, 3.5 * k));
+  let streak = (1.0 - smoothstep(0.012, 0.03, abs(sn - 0.5))) * step(0.55, noise2(cq / (45.0 * k) + vec2<f32>(9.0, 1.0)));
+  let tone = mix(c * 0.78, c * 1.6 + vec3<f32>(0.03), wd);
+  c = mix(c, tone, streak * max(wr, wd));
+  // the pen round each front: one line, thick and thin as the nib turns, fresh each drawing
+  let nib = (0.8 + 0.7 * noise2(q / (14.0 * k) + vec2<f32>(d * 1.7, 2.0))) * k;
+  let lr = (1.0 - smoothstep(nib - aa, nib + aa, abs(ir))) * (1.0 - wd);
+  let ld = 1.0 - smoothstep(nib * 1.3 - aa, nib * 1.3 + aa, abs(id));
+  c = mix(c, vec3<f32>(0.36, 0.12, 0.05), lr);
+  c = mix(c, vec3<f32>(0.03, 0.04, 0.06), ld);
   return c;
 }
 

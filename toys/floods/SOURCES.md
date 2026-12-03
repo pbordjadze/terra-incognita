@@ -89,8 +89,8 @@ drawn, not measured.
 **As built.** Two layers make every frame, as the sources describe the film: the paper on the stand (the sky's
 coloured card, in the film's four background colours, here one a season: off-white for the rains, blue in
 October and November, purple for the black flood, red for the hot months until the rains; the banks; the river
-in flat gouache cels, low water and each flood in two tones, their edges inked round and redrawn every
-drawing so they boil on twos, a broken lip of foam ahead of the dark water; the town, the bridge, the clouds
+in flat gouache cels, unevenly loaded, low water and each flood, each flood's front drawn round in one ink
+line redrawn every drawing so it wobbles on twos, a few strokes of the current inside; the town, the bridge, the clouds
 and the grass drawn in pen on paper and held, the same line every frame) and the ink drawn on the strip over
 it, new every drawing so its lines jitter (the boatmen and their poles, the frogs and their limbs, the
 ripples, the egrets and a kite, the storm clouds and their hatching, the red runoff, a gust as the toy opens).
@@ -124,6 +124,6 @@ the gourd's buzz drawn in) through two gourd resonances, with the horsehair's sc
 the river and drops an octave in the dark water, where its open string drones under it. Rain is scratches across
 the track, each a crack as it passes the slit, and the near storm's thunder rolls under it; the frogs call in
 pulse trains after rain; the river is the track's own filtered noise, brighter and rougher in the red flood,
-deeper in the dark. A touch is heard at once: the first scratches crack as the rain begins. **Invented:** the
+smoother and quieter in the dark, the whole track thin below 150 Hz as an optical print is. A touch is heard at once: the first scratches crack as the rain begins. **Invented:** the
 sources do not give *La Mort de Gandji*'s soundtrack, or Zarma scales: the pentatonic line, the drawn wave, the
 calabash's tuning, the frogs' pulse rate and every level are ours. No recordings are used.
