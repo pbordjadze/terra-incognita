@@ -124,6 +124,11 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     text and says what it is. `plans/rules.json` photographs it, `plans/info.json` plays the demo
     (`"show": "demo"`); `python3 tools/kit/shell_text.py <out>` draws the shell's text on the check's
     shots (the Simulator's `rules.png` is the real one).
+  - **Every toy on Terra's globe is drawn in its own style from animation's history**, done the long way:
+    the original's own tools and process (a line printer's glyphs, a pinscreen's pins, cut paper on lit
+    glass), not a filter over the usual drawing. `Toy::style()` gives the info sheet's "Drawn in the style
+    of" line; no two toys on the globe share one, and each has its row in `docs/voices.md`;
+    `tools/toys/styles_check.py` (in `ci/lint.sh`) fails a globe toy without them.
   - **Every toy on Terra's globe has its own sound, in its style's period voice** (`docs/voices.md`): made
     live from its simulation (no recordings, nothing borrowed), playing the way its style's own sound was
     made, as specifically and strangely as its picture: the film's own technique where it had one (drawn

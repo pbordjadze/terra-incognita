@@ -36,7 +36,6 @@ bats = { path = "../bats" }
 huddle = { path = "../huddle" }
 wave = { path = "../wave" }
 shimmering = { path = "../shimmering" }
-redcrabs = { path = "../redcrabs" }
 marsh = { path = "../marsh" }
 delta = { path = "../delta" }
 quake = { path = "../quake" }
