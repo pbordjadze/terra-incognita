@@ -551,7 +551,7 @@ impl Toy for Skyglow {
             Exhibit::place(
                 "Flagstaff, Arizona",
                 "Clear nights, best without the Moon",
-                "The world's first International Dark Sky City, in 2001; Lowell Observatory opens its telescopes to the public.",
+                "The world's first International Dark Sky City, in 2001. Lowell Observatory opens its telescopes to the public.",
             )
             .see("Read the Flagstaff Dark Skies Coalition", "https://www.flagstaffdarkskies.org/"),
         ]
@@ -559,10 +559,10 @@ impl Toy for Skyglow {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Drag along the town to put its lights out; drag again to light them. Tap a light to switch it, hold one to shield it, shake for snow.",
-            "An old bare lamp throws a cone of light up into the haze; the cone's edge draws a circle at the top. Shielded, it lights only the ground.",
-            "The air turns the light into a glow that hides the faint stars. White glows more than amber; cloud and snow make it brighter.",
-            "Wait in the dark: as your eyes adapt, the Milky Way comes back.",
+            "A bare lamp throws light up into the haze; a shielded one lights only the ground.",
+            "The air turns it into a glow that hides the faint stars. White glows more than amber; cloud and snow throw it back.",
+            "Drag along the town to put its lights out or on. Tap a lamp to switch it, hold to shield it. Shake for snow.",
+            "The rules are above. Wait in the dark: as your eyes adapt, the Milky Way comes back.",
         ]))
     }
 

@@ -281,7 +281,7 @@ impl Toy for Strokkur {
         let p = ctx.points();
         let at = [p[0] * 0.5, p[1] * 0.72];
         Some(info::Demo::new(
-            "Strokkur boils over again and again. Tap: soap.",
+            "Strokkur, a geyser. Tap for soap. Hold to slow time.",
             vec![info::Stroke::tap(0.6, at), info::Stroke::hold(1.8, 1.6, at)],
         ))
     }
@@ -301,25 +301,25 @@ impl Toy for Strokkur {
             Exhibit::look(
                 "Kujira and Yūreisen",
                 "Noburō Ōfuji, Tokyo, 1952 and 1956",
-                "Coloured cellophane cut and layered on a glass table lit from below, shot a frame at a time.",
+                "Coloured cellophane, cut and layered on glass lit from below, shot a frame at a time.",
             )
             .see("See his cellophane films at the National Film Archive of Japan", "https://animation.filmarchives.jp/oofuji2_02.html"),
             Exhibit::sound(
                 "The optical soundtrack",
                 "Japanese films of the early 1950s",
-                "Sound printed as a band of light beside the pictures, read through a slit: narrow, hissing, mono.",
+                "Sound printed as a band of light beside the pictures and read through a slit. Narrow, hissing, mono.",
             )
             .see("Read about optical sound", "https://en.wikipedia.org/wiki/Optical_sound"),
             Exhibit::real(
                 "A water bulge bursting at Strokkur",
                 "Eibl, Karmacharya, Shevchenko, Walter and Hersir, Volcanica, 2024",
-                "A bubble that reaches the surface uncollapsed lifts the pool into a blue dome, and the water above it flashes to steam.",
+                "A bubble reaching the surface whole lifts the pool into a blue dome; the water above flashes to steam.",
             )
             .see("Read the study", "https://www.jvolcanica.org/ojs/index.php/volcanica/article/view/234"),
             Exhibit::place(
                 "Strokkur, Haukadalur, Iceland",
                 "Any day of the year, beside the road from Reykjavík",
-                "It erupts every 6 to 10 minutes, usually 15 to 20 metres high.",
+                "It erupts every 6 to 10 minutes, usually 15 to 20 metres high. Stand upwind.",
             )
             .see("Read about Strokkur", "https://en.wikipedia.org/wiki/Strokkur"),
         ]
@@ -328,7 +328,7 @@ impl Toy for Strokkur {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Strokkur's pipe is 20-odd metres of near-boiling water.",
-            "Deep water is pressed harder, so it must be hotter to boil. Bubbles heat the pipe until one won't collapse: it lifts the pool into a blue dome, the water above flashes to steam, and up it goes.",
+            "Deep water is pressed harder, so it must be hotter to boil. Bubbles heat the pipe until one won't collapse: it lifts the pool into a dome, and the water above flashes to steam. The rules are above.",
             "Tap to throw in soap, as people once did. Hold to slow time.",
         ]))
     }

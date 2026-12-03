@@ -401,25 +401,25 @@ impl Toy for Acqua {
             Exhibit::look(
                 "Pantomimes lumineuses",
                 "Émile Reynaud, Théâtre Optique, Musée Grévin, Paris, 1892",
-                "Figures painted on gelatine squares along a flexible band, thrown by a mirror drum onto a painted background.",
+                "Figures painted on gelatine squares along a band, thrown by a mirror drum onto a painted background.",
             )
             .see("See Chéret's poster for the show", "https://collection.sciencemuseumgroup.org.uk/objects/co18589/poster-for-pantomimes-lumineuses"),
             Exhibit::sound(
                 "Gaston Paulin at the piano",
                 "Musée Grévin, Paris, 1892 to 1900",
-                "Paulin wrote the music for each show and played it live; tabs on the band set off its effects.",
+                "Paulin wrote each show's music and played it live. Tabs on the band set off its effects.",
             )
             .see("Read about the Théâtre Optique", "https://en.wikipedia.org/wiki/Th%C3%A9%C3%A2tre_Optique"),
             Exhibit::real(
                 "The high water of 12 November 2019",
                 "Venice, 12 November 2019",
-                "A spring tide, the sirocco and a storm's winds over the lagoon brought the sea to 1.87 metres.",
+                "A spring tide, the sirocco and a storm's winds together brought the sea to 1.87 metres.",
             )
             .see("See the night in pictures", "https://www.aljazeera.com/gallery/2019/11/13/in-pictures-venice-flooded-by-record-high-tide"),
             Exhibit::place(
                 "Piazza San Marco, Venice",
                 "Mostly in autumn and winter",
-                "The lowest ground in the city: the sea comes up first through its drains.",
+                "The city's lowest ground. The sea comes up here first, through the drains.",
             )
             .see("Read about the Piazza", "https://en.wikipedia.org/wiki/Piazza_San_Marco"),
         ]
@@ -427,9 +427,9 @@ impl Toy for Acqua {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Piazza San Marco is the lowest ground in Venice: at about 80 cm the lagoon comes up through its drains.",
-            "A sirocco blowing up the Adriatic piles the sea on the tide; the sirens call one tone at 110 cm, and one more, higher, for each 10 cm above.",
-            "Hold anywhere to blow it.",
+            "At about 80 cm the lagoon comes up through the drains of Piazza San Marco, Venice's lowest ground.",
+            "A sirocco up the Adriatic piles sea on the tide. At 110 cm the sirens sound one tone, then one higher for each 10 cm more.",
+            "Hold anywhere to blow it. The rules are above.",
         ]))
     }
 
