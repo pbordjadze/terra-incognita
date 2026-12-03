@@ -91,7 +91,7 @@ fn nubs(p: &Piece, k: usize) -> [([f64; 2], f64); 3] {
         let h = ((k * 7 + j * 13) as f64 * 12.9898).sin() * 43_758.545;
         let h = h - h.floor();
         let t = (j as f64 + 0.3 + 0.4 * h) / 3.0;
-        let side = if (k + j) % 2 == 0 { 1.0 } else { -1.0 };
+        let side = if (k + j).is_multiple_of(2) { 1.0 } else { -1.0 };
         let c = [
             p.a[0] + d[0] * t + n[0] * side * p.r * 0.85,
             p.a[1] + d[1] * t + n[1] * side * p.r * 0.85,
