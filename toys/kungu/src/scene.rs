@@ -2,7 +2,7 @@
 //! differently each time, so it boils): the morning sun over the lake, the Ssese islands low on the
 //! horizon, the water ruled in lines that close up toward the horizon, a fishing boat, the shore at
 //! Bukakata with its papyrus, the harvester in the shallows with her basket on its pole, the kungu cakes
-//! drying on a mat; and the sheet's registration crosses and its number in the corner.
+//! drying on a mat.
 
 use crate::camp;
 use crate::figure;
@@ -21,8 +21,6 @@ pub struct Pose {
     /// the near column's foot on the water (m across, m out) and its width (m), for its reflection
     pub near: Option<[f64; 3]>,
     pub cakes: u32,
-    /// the drawing's number
-    pub number: i64,
     pub t: f64,
 }
 
@@ -41,7 +39,6 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
     camp::mat(pen, &s, pose.cakes);
     camp::hearth(pen, &s, pose.t);
     figure::draw(pen, &s, &pose.body);
-    registration(pen, &s, pose.number);
 }
 
 /// The evening sky: the sun is down behind the shore and the sky over the lake darkens from the top, so it
@@ -51,20 +48,30 @@ fn sky(pen: &mut Pen, s: &Sheet) {
     let w = s.size[0];
     let end = s.horizon * 0.3;
     let mut y = 4.0 * s.ppp;
-    let mut gap = 2.6 * s.ppp;
+    // each pass of the ruler is set down by hand: its spacing, slope and pressure all wander
     while y < end {
         let fade = y / end;
+        let slope = pen.rng.signed() * 0.006;
+        let press = 0.3 + 0.2 * pen.rng.unit();
         let mut x = -pen.rng.unit() * 40.0 * s.ppp;
         while x < w {
-            let len = (50.0 + 160.0 * (1.0 - fade)) * s.ppp * (0.5 + pen.rng.unit());
-            if pen.rng.unit() > fade * 0.8 {
-                let dy = pen.rng.signed() * 0.8 * s.ppp;
-                pen.stroke_px([x, y], [x + len, y + dy], 0.42);
+            let len = (40.0 + 180.0 * (1.0 - fade)) * s.ppp * (0.35 + 1.1 * pen.rng.unit());
+            if pen.rng.unit() > fade * 0.85 {
+                let y0 = y + slope * x + pen.rng.signed() * 0.7 * s.ppp;
+                let sag = pen.rng.signed() * 1.1 * s.ppp;
+                let tail = pen.rng.signed() * 1.2 * s.ppp;
+                pen.flow(
+                    &[
+                        [x, y0],
+                        [x + len * 0.5, y0 + sag],
+                        [x + len, y0 + slope * len + tail],
+                    ],
+                    press,
+                );
             }
-            x += len + (6.0 + 50.0 * fade) * s.ppp * (0.5 + pen.rng.unit());
+            x += len + (4.0 + 60.0 * fade) * s.ppp * (0.2 + 1.3 * pen.rng.unit());
         }
-        y += gap;
-        gap *= 1.09;
+        y += (2.2 + 9.0 * fade * fade) * s.ppp * (0.6 + 0.8 * pen.rng.unit());
     }
 }
 
@@ -132,22 +139,40 @@ fn water(pen: &mut Pen, s: &Sheet, t: f64) {
         let mut x = -pen.rng.unit() * 30.0 * s.ppp;
         let dash = (30.0 + 160.0 / z.sqrt()) * s.ppp;
         let near = z < 30.0;
+        let row = pen.rng.signed() * 0.8 * s.ppp;
         while x < w {
             let lift = (t * 1.3 + x * 0.004 + k as f64).sin() * 0.8 * s.ppp * (30.0 / z).min(2.0);
+            let yy = y + lift + row + pen.rng.signed() * (0.6 + 40.0 / z).min(3.5) * s.ppp;
             if near {
-                // close in, the lake's small waves: a crest drawn as a shallow arch, not a ruled line
-                let half = (6.0 + 50.0 / z) * s.ppp * (0.6 + 0.6 * pen.rng.unit());
-                let c = [x + half, y + lift + pen.rng.signed() * 3.0 * s.ppp];
-                let up = half * 0.22;
-                pen.path_px(
-                    &[[c[0] - half, c[1]], [c[0], c[1] - up], [c[0] + half, c[1]]],
-                    0.5,
-                );
-                x += half * 2.0 + dash * (0.5 + 1.0 * pen.rng.unit());
+                // close in, the lake's small waves: crests of all sizes, some leaning, a few gone over twice
+                let half = (5.0 + 50.0 / z) * s.ppp * (0.4 + 0.9 * pen.rng.unit());
+                let up = half * (0.12 + 0.25 * pen.rng.unit());
+                let lean = pen.rng.signed() * half * 0.35;
+                let crest = [
+                    [x, yy],
+                    [x + half + lean, yy - up],
+                    [x + half * (1.6 + 0.6 * pen.rng.unit()), yy + up * 0.2],
+                ];
+                let weight = 0.35 + 0.35 * pen.rng.unit();
+                pen.flow(&crest, weight);
+                if pen.rng.unit() < 0.18 {
+                    let again: Vec<[f64; 2]> = crest
+                        .iter()
+                        .map(|q| [q[0] + 0.8 * s.ppp, q[1] + 0.9 * s.ppp])
+                        .collect();
+                    pen.flow(&again, weight * 0.7);
+                }
+                x += half * 2.0 + dash * (0.2 + 1.4 * pen.rng.unit());
             } else {
-                let len = dash * (0.4 + 0.9 * pen.rng.unit());
-                pen.stroke_px([x, y + lift], [x + len, y + lift], 0.45);
-                x += len + dash * (0.6 + 1.2 * pen.rng.unit());
+                let len = dash * (0.2 + 1.3 * pen.rng.unit());
+                let bow = pen.rng.signed() * 0.7 * s.ppp;
+                let end = pen.rng.signed() * 0.6 * s.ppp;
+                let weight = 0.3 + 0.3 * pen.rng.unit();
+                pen.flow(
+                    &[[x, yy], [x + len * 0.5, yy + bow], [x + len, yy + end]],
+                    weight,
+                );
+                x += len + dash * (0.3 + 1.8 * pen.rng.unit() * pen.rng.unit());
             }
         }
         z *= 0.8;
@@ -245,92 +270,5 @@ fn papyrus(pen: &mut Pen, s: &Sheet) {
             ];
             pen.stroke_px(head, tip, 0.5);
         }
-    }
-}
-
-/// Crosses in the sheet's corners for the camera's registration, and its number written by hand.
-fn registration(pen: &mut Pen, s: &Sheet, number: i64) {
-    // drawn lightly, as a guide is: they are for the camera, not the audience
-    pen.ink = 0.45;
-    let m = 16.0 * s.ppp;
-    let arm = 5.0 * s.ppp;
-    for (x, y) in [
-        (m, m * 2.2),
-        (s.size[0] - m, m * 2.2),
-        (m, s.size[1] - m),
-        (s.size[0] - m, s.size[1] - m),
-    ] {
-        pen.stroke_px([x - arm, y], [x + arm, y], 0.45);
-        pen.stroke_px([x, y - arm], [x, y + arm], 0.45);
-    }
-    let digits = number.rem_euclid(10_000).to_string();
-    let h = 6.5 * s.ppp;
-    let mut x = m * 2.2;
-    let y = s.size[1] - m - h * 0.5;
-    for ch in digits.chars() {
-        digit(pen, [x, y], h, ch);
-        x += h * 0.75;
-    }
-    pen.ink = 1.0;
-}
-
-/// A digit drawn by hand as strokes on a 2×4 grid, `h` tall, from its top left.
-fn digit(pen: &mut Pen, at: [f64; 2], h: f64, ch: char) {
-    let w = h * 0.5;
-    let p = |x: f64, y: f64| [at[0] + x * w, at[1] + y * h];
-    let segs: &[[f64; 4]] = match ch {
-        '0' => &[
-            [0., 0., 1., 0.],
-            [1., 0., 1., 1.],
-            [1., 1., 0., 1.],
-            [0., 1., 0., 0.],
-        ],
-        '1' => &[[0.5, 0., 0.5, 1.], [0.2, 0.2, 0.5, 0.]],
-        '2' => &[
-            [0., 0., 1., 0.],
-            [1., 0., 1., 0.5],
-            [1., 0.5, 0., 1.],
-            [0., 1., 1., 1.],
-        ],
-        '3' => &[
-            [0., 0., 1., 0.],
-            [1., 0., 0.4, 0.5],
-            [0.4, 0.5, 1., 0.75],
-            [1., 0.75, 0., 1.],
-        ],
-        '4' => &[
-            [0.8, 1., 0.8, 0.],
-            [0.8, 0., 0., 0.65],
-            [0., 0.65, 1., 0.65],
-        ],
-        '5' => &[
-            [1., 0., 0., 0.],
-            [0., 0., 0., 0.45],
-            [0., 0.45, 1., 0.65],
-            [1., 0.65, 0., 1.],
-        ],
-        '6' => &[
-            [1., 0., 0., 0.6],
-            [0., 0.6, 0., 1.],
-            [0., 1., 1., 1.],
-            [1., 1., 1., 0.55],
-            [1., 0.55, 0., 0.6],
-        ],
-        '7' => &[[0., 0., 1., 0.], [1., 0., 0.3, 1.]],
-        '8' => &[
-            [0., 0., 1., 0.],
-            [1., 0., 0., 1.],
-            [0., 1., 1., 1.],
-            [1., 1., 0., 0.],
-        ],
-        _ => &[
-            [1., 0.45, 0., 0.45],
-            [0., 0.45, 0., 0.],
-            [0., 0., 1., 0.],
-            [1., 0., 0.6, 1.],
-        ],
-    };
-    for sg in segs {
-        pen.stroke_px(p(sg[0], sg[1]), p(sg[2], sg[3]), 0.45);
     }
 }

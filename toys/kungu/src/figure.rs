@@ -1,7 +1,8 @@
-//! The harvester, drawn as McCay drew people: a body with weight that leans into the sweep, braces against
-//! the pole and swings through after it, her gomesi's skirt swishing a beat behind. `Body` is that body's
-//! motion (springs: the basket follows the hand quickly, the lean overshoots a little, the skirt lags and
-//! sways); `draw` inks her from behind, facing the lake, in curves of one pen movement each.
+//! The harvester, drawn as McCay drew people: a pose drawing made whole on every sheet. Her body has weight:
+//! it leans into the sweep, her hips shift the other way to balance it, her shoulders turn toward the
+//! basket, her head looks after it a moment later, and her skirt swings a beat behind and settles. `Body` is
+//! that motion (damped springs, each its own speed); `draw` inks her from behind, facing the lake, each side
+//! of her one long line of the pen from shoulder to hem.
 //!
 //! Her own frame: `k` pixels a metre at her distance, x right and y up from her feet, in metres.
 
@@ -11,18 +12,24 @@ use std::f64::consts::PI;
 /// Where she stands (m across, m out).
 pub const AT: [f64; 2] = [-0.9, 5.2];
 /// Her shoulders above her feet when upright (m).
-const SHOULDER: f64 = 1.3;
+const SHOULDER: f64 = 1.32;
+/// Where the basket rests when nobody sweeps: up at her right, the pole on her shoulder.
+const REST: [f64; 2] = [0.8, 0.85];
 
-/// Her motion: where the basket is (m, from her shoulders), the lean of her body (rad, + to the right),
-/// her skirt's swing, each with its speed.
+/// Her motion: where the basket is (m, from her shoulders), and her lean (rad, + right), the shift of her
+/// hips (m), the turn of her shoulders and of her head (-1 left .. 1 right), her skirt's swing; each with
+/// its speed.
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
     pub basket: [f64; 2],
     pub basket_v: [f64; 2],
-    pub lean: f64,
-    pub lean_v: f64,
-    pub skirt: f64,
-    pub skirt_v: f64,
+    pub lean: [f64; 2],
+    pub hip: [f64; 2],
+    pub turn: [f64; 2],
+    pub head: [f64; 2],
+    pub skirt: [f64; 2],
+    /// her breath and idle weight-shift's clock (s)
+    pub t: f64,
 }
 
 impl Default for Body {
@@ -30,31 +37,30 @@ impl Default for Body {
         Body {
             basket: REST,
             basket_v: [0.0; 2],
-            lean: 0.0,
-            lean_v: 0.0,
-            skirt: 0.0,
-            skirt_v: 0.0,
+            lean: [0.0; 2],
+            hip: [0.0; 2],
+            turn: [0.3, 0.0],
+            head: [0.3, 0.0],
+            skirt: [0.0; 2],
+            t: 0.0,
         }
     }
 }
 
-/// Where the basket rests when nobody sweeps: up at her right, the pole on her shoulder.
-const REST: [f64; 2] = [0.8, 0.85];
-
-/// A damped spring's step toward `to`: `w` its speed (rad/s), `z` its damping.
-fn spring(x: &mut f64, v: &mut f64, to: f64, w: f64, z: f64, dt: f64) {
-    // in small steps, velocity first (semi-implicit), so a stiff spring stays stable at any frame rate
+/// A damped spring's step toward `to`: `w` its speed (rad/s), `z` its damping; `s` is [value, speed].
+fn spring(s: &mut [f64; 2], to: f64, w: f64, z: f64, dt: f64) {
+    // in small steps, speed first (semi-implicit), so a stiff spring stays stable at any frame rate
     let n = (dt / 0.004).ceil().clamp(1.0, 20.0) as usize;
     let h = dt / n as f64;
     for _ in 0..n {
-        let a = w * w * (to - *x) - 2.0 * z * w * *v;
-        *v += a * h;
-        *x += *v * h;
+        let a = w * w * (to - s[0]) - 2.0 * z * w * s[1];
+        s[1] += a * h;
+        s[0] += s[1] * h;
     }
 }
 
 impl Body {
-    /// The sheet's pixels to her frame and back.
+    /// Her feet on the sheet (px) and pixels a metre at her distance.
     pub fn frame(sheet: &Sheet) -> ([f64; 2], f64) {
         (sheet.px([AT[0], 0.0, AT[1]]), sheet.scale(AT[1]))
     }
@@ -68,9 +74,10 @@ impl Body {
         ]
     }
 
-    /// One step: the basket's mouth (px) where a hand holds it, or none to rest it; `t` for her breath.
+    /// One step: the basket's mouth (px) where a hand aims it, or none to rest it.
     pub fn step(&mut self, sheet: &Sheet, to: Option<[f64; 2]>, t: f64, dt: f64) {
         let dt = dt.clamp(0.0, 0.05);
+        self.t = t;
         let (foot, k) = Body::frame(sheet);
         let target = match to {
             Some(p) => [(p[0] - foot[0]) / k, (foot[1] - p[1]) / k - SHOULDER],
@@ -81,46 +88,74 @@ impl Body {
         };
         // the pole is only so long: past it, the basket stays at the pole's end
         let target = reach(target, 3.6);
-        for i in 0..2 {
-            spring(
-                &mut self.basket[i],
-                &mut self.basket_v[i],
-                target[i],
-                22.0,
-                0.8,
-                dt,
-            );
-        }
-        // she leans toward the basket and a little after it as it swings, and overshoots when it stops
-        let lean_to = (self.basket[0] * 0.09 + self.basket_v[0] * 0.018).clamp(-0.32, 0.32)
-            + 0.015 * (t * 0.7).sin();
-        spring(&mut self.lean, &mut self.lean_v, lean_to, 9.0, 0.42, dt);
-        let skirt_to = (-self.lean * 0.5 - self.basket_v[0] * 0.025).clamp(-0.4, 0.4);
-        spring(&mut self.skirt, &mut self.skirt_v, skirt_to, 6.0, 0.25, dt);
+        spring_pair(&mut self.basket, &mut self.basket_v, target, dt);
+        let (bx, vx) = (self.basket[0], self.basket_v[0]);
+        // idle, she shifts her weight from one foot to the other every few seconds
+        let idle = if to.is_none() {
+            0.05 * (t * 0.45).sin().signum() * (t * 0.45).sin().abs().sqrt()
+        } else {
+            0.0
+        };
+        let lean_to = (bx * 0.13 + vx * 0.035).clamp(-0.45, 0.45) + idle * 0.6;
+        spring(&mut self.lean, lean_to, 8.0, 0.4, dt);
+        // the hips go the other way to keep her over her feet
+        spring(&mut self.hip, -self.lean[0] * 0.3 + idle, 7.0, 0.6, dt);
+        spring(&mut self.turn, (bx / 1.4).clamp(-1.0, 1.0), 6.0, 0.7, dt);
+        // her head follows the basket a moment later, and a little past it
+        spring(
+            &mut self.head,
+            (bx / 1.1 + vx * 0.08).clamp(-1.0, 1.0),
+            4.0,
+            0.55,
+            dt,
+        );
+        spring(
+            &mut self.skirt,
+            (-self.lean[0] * 0.9 - vx * 0.06).clamp(-0.6, 0.6),
+            5.0,
+            0.2,
+            dt,
+        );
         let all = [
             self.basket[0],
             self.basket[1],
-            self.lean,
-            self.skirt,
             self.basket_v[0],
             self.basket_v[1],
-            self.lean_v,
-            self.skirt_v,
+            self.lean[0],
+            self.lean[1],
+            self.hip[0],
+            self.hip[1],
+            self.turn[0],
+            self.turn[1],
+            self.head[0],
+            self.head[1],
+            self.skirt[0],
+            self.skirt[1],
         ];
         if all.iter().any(|x| !x.is_finite()) {
             *self = Body::default();
         }
     }
 }
+
+fn spring_pair(x: &mut [f64; 2], v: &mut [f64; 2], to: [f64; 2], dt: f64) {
+    for i in 0..2 {
+        let mut s = [x[i], v[i]];
+        spring(&mut s, to[i], 22.0, 0.8, dt);
+        x[i] = s[0];
+        v[i] = s[1];
+    }
+}
+
 /// A point no farther than `r` from her shoulders.
 fn reach(p: [f64; 2], r: f64) -> [f64; 2] {
     let l = (p[0] * p[0] + p[1] * p[1]).sqrt();
-    if l > r && l.is_finite() {
-        [p[0] * r / l, p[1] * r / l]
-    } else if l.is_finite() {
-        p
-    } else {
+    if !l.is_finite() {
         REST
+    } else if l > r {
+        [p[0] * r / l, p[1] * r / l]
+    } else {
+        p
     }
 }
 
@@ -139,38 +174,50 @@ impl Her {
     }
 }
 
-/// `p` turned by `a` (rad, clockwise on the sheet: + leans right) about `o`.
+/// `p` turned by `a` (rad, + leans right) about `o`.
 fn turn(p: [f64; 2], o: [f64; 2], a: f64) -> [f64; 2] {
     let (s, c) = (a.sin(), a.cos());
     let d = [p[0] - o[0], p[1] - o[1]];
     [o[0] + d[0] * c + d[1] * s, o[1] - d[0] * s + d[1] * c]
 }
 
-/// The joints of her body for this lean (her frame, m).
-struct Joints {
+/// Her pose on this sheet, in her frame (m).
+struct Pose {
+    /// the middle of her hips, and the torso's lean about it
     hip: [f64; 2],
+    a: f64,
+    /// shoulders, waist and hips each side (left, right), the neck and the head's middle
+    sh: [[f64; 2]; 2],
+    waist: [[f64; 2]; 2],
+    hips: [[f64; 2]; 2],
     neck: [f64; 2],
     head: [f64; 2],
-    sh: [[f64; 2]; 2],
-    /// the torso's lean
-    a: f64,
+    /// how far her shoulders and head are turned (-1 .. 1), the skirt's swing (m at the hem)
+    look: f64,
+    swing: f64,
 }
 
-fn joints(b: &Body) -> Joints {
-    let hip = turn([0.0, 0.9], [0.0, 0.0], b.lean * 0.45);
-    let a = b.lean;
-    let neck = turn([hip[0], hip[1] + 0.45], hip, a);
-    let head = turn([hip[0], hip[1] + 0.62], hip, a * 1.1);
-    let sh = [
-        turn([hip[0] - 0.21, hip[1] + 0.4], hip, a),
-        turn([hip[0] + 0.21, hip[1] + 0.4], hip, a),
-    ];
-    Joints {
+fn pose(b: &Body) -> Pose {
+    let a = b.lean[0];
+    let hip = turn([b.hip[0], 0.92], [0.0, 0.0], a * 0.35);
+    let at = |x: f64, y: f64, lean: f64| turn([hip[0] + x, hip[1] + y], hip, lean);
+    // her shoulders narrow as they turn, the far one dropping a little behind the near
+    let tw = 0.2 * (1.0 - 0.3 * b.turn[0].abs());
+    let lift = 0.03 * b.turn[0];
+    let breath = 0.006 * (b.t * 1.7).sin();
+    Pose {
         hip,
-        neck,
-        head,
-        sh,
         a,
+        sh: [
+            at(-tw, 0.42 - lift + breath, a),
+            at(tw, 0.42 + lift + breath, a),
+        ],
+        waist: [at(-0.12, 0.1, a * 0.8), at(0.12, 0.1, a * 0.8)],
+        hips: [at(-0.21, -0.08, a * 0.3), at(0.21, -0.08, a * 0.3)],
+        neck: at(0.0, 0.47 + breath, a),
+        head: at(0.02 * b.head[0], 0.6 + breath, a * 1.15),
+        look: b.head[0],
+        swing: b.skirt[0] * 0.45,
     }
 }
 
@@ -178,236 +225,301 @@ fn joints(b: &Body) -> Joints {
 pub fn draw(pen: &mut Pen, sheet: &Sheet, b: &Body) {
     let (foot, k) = Body::frame(sheet);
     let her = Her { foot, k };
-    let j = joints(b);
+    let p = pose(b);
     // the water round her ankles first, so her skirt lies over it
-    pen.ellipse(foot, 0.42 * k, 0.05 * k, 0.8);
-    pen.ellipse(
-        [foot[0] - 0.05 * k, foot[1] + 0.01 * k],
-        0.66 * k,
-        0.08 * k,
-        0.5,
-    );
-    skirt(pen, &her, &j, b);
-    bodice(pen, &her, &j);
-    head(pen, &her, &j);
-    arms_and_pole(pen, &her, &j, b);
+    let sway = p.swing * 0.4 * k;
+    pen.flow(&ripple(foot, sway, 0.42 * k, 0.05 * k), 0.8);
+    pen.flow(&ripple(foot, sway * 1.5, 0.68 * k, 0.085 * k), 0.5);
+    outline(pen, &her, &p);
+    head(pen, &her, &p);
+    arms_and_pole(pen, &her, &p, b);
 }
 
-/// The skirt: from the sash to the water, wider at the hem, the hem swinging a beat behind her.
-fn skirt(pen: &mut Pen, her: &Her, j: &Joints, b: &Body) {
-    let w = [j.hip[0] - 0.19, j.hip[0] + 0.19];
-    let swing = b.skirt * 0.35;
-    let hem = [-0.3 + swing, 0.3 + swing];
-    let l = her.all([
-        [w[0], j.hip[1]],
-        [w[0] - 0.05 + swing * 0.3, 0.5],
-        [hem[0], 0.04],
-    ]);
-    let r = her.all([
-        [w[1], j.hip[1]],
-        [w[1] + 0.06 + swing * 0.3, 0.5],
-        [hem[1], 0.04],
-    ]);
-    pen.flow(&l, 1.7);
-    pen.flow(&r, 1.7);
+/// A ripple ring round her: an open ellipse, its back hidden by her skirt.
+fn ripple(c: [f64; 2], dx: f64, rx: f64, ry: f64) -> [[f64; 2]; 7] {
+    let mut out = [[0.0; 2]; 7];
+    for (i, q) in out.iter_mut().enumerate() {
+        let a = PI * (0.0 - 0.15 + 1.3 * i as f64 / 6.0);
+        *q = [c[0] + dx + rx * a.cos(), c[1] + ry * a.sin()];
+    }
+    out
+}
+
+/// Her body's outline, each side one line of the pen from the shoulder's point down past the waist and
+/// the hip to the hem, the skirt trailing; the sleeves' high points, the sash, the folds and the shade.
+fn outline(pen: &mut Pen, her: &Her, p: &Pose) {
+    let hem = [
+        [-0.32 + p.swing, 0.05],
+        [0.32 + p.swing * 1.2, 0.05 + 0.03 * p.swing.abs()],
+    ];
+    for i in 0..2 {
+        let side = if i == 0 { -1.0 } else { 1.0 };
+        let knee = [p.hips[i][0] + side * 0.04 + p.swing * 0.5, 0.48];
+        let arm = turn([p.sh[i][0], p.sh[i][1] - 0.13], p.hip, 0.0);
+        pen.flow(&her.all([arm, p.waist[i], p.hips[i], knee, hem[i]]), 1.8);
+        // the gomesi's sleeve: rising to its point above the shoulder and puffed out over the upper arm
+        let s = p.sh[i];
+        let peak = turn([s[0] + side * 0.02, s[1] + 0.15], s, p.a);
+        let inner = [s[0] - side * 0.08, s[1] + 0.015];
+        let outer = [s[0] + side * 0.11, s[1] - 0.05];
+        pen.flow(&her.all([inner, peak, outer, arm]), 1.6);
+    }
     // the hem in the water: a gathered, wavering edge
-    let mut h = Vec::with_capacity(9);
-    for i in 0..=8 {
+    let mut h = [[0.0; 2]; 9];
+    for (i, q) in h.iter_mut().enumerate() {
         let u = i as f64 / 8.0;
-        let x = hem[0] + (hem[1] - hem[0]) * u;
-        h.push(her.px([x, 0.04 + 0.025 * (u * PI * 4.0).sin().abs()]));
+        let x = hem[0][0] + (hem[1][0] - hem[0][0]) * u;
+        let y = hem[0][1] + (hem[1][1] - hem[0][1]) * u;
+        *q = her.px([x, y + 0.025 * (u * PI * 4.0 + p.swing * 6.0).sin().abs()]);
     }
     pen.flow(&h, 1.2);
-    // folds from the sash, following the swing
-    for f in [-0.55, -0.1, 0.35, 0.7] {
-        let top = [j.hip[0] + f * 0.17, j.hip[1] - 0.06];
-        let mid = [top[0] + f * 0.04 + swing * 0.25, 0.45];
-        let bot = [f * 0.3 + swing, 0.1];
-        pen.flow(&her.all([top, mid, bot]), 0.7);
-    }
-    // the shaded side (the light low behind her left shoulder): close hatching down the right of the skirt
-    let poly = [
-        her.px([j.hip[0] + 0.02, j.hip[1] - 0.04]),
-        her.px([w[1], j.hip[1]]),
-        her.px([w[1] + 0.06 + swing * 0.3, 0.5]),
-        her.px([hem[1], 0.04]),
-        her.px([0.05 + swing, 0.06]),
-    ];
-    let lo = [
-        poly.iter().map(|p| p[0]).fold(f64::MAX, f64::min),
-        poly.iter().map(|p| p[1]).fold(f64::MAX, f64::min),
-    ];
-    let hi = [
-        poly.iter().map(|p| p[0]).fold(f64::MIN, f64::max),
-        poly.iter().map(|p| p[1]).fold(f64::MIN, f64::max),
-    ];
-    pen.hatch(lo, hi, 1.25 + j.a, 1.3, &|p| inside(&poly, p));
-}
-
-/// The bodice and the gomesi's high pointed sleeves, and the sash tied at her hip.
-fn bodice(pen: &mut Pen, her: &Her, j: &Joints) {
-    let (l, r) = (j.sh[0], j.sh[1]);
-    let up = turn([0.0, 0.17], [0.0, 0.0], j.a);
-    for (s, side) in [(l, -1.0), (r, 1.0)] {
-        // the sleeve: rising to a point above the shoulder, then down to the upper arm
-        let out = turn([side * 0.09, 0.0], [0.0, 0.0], j.a);
-        let peak = [s[0] + up[0] + out[0] * 0.3, s[1] + up[1]];
-        let inner = [s[0] - out[0] * 0.9, s[1] + 0.02];
-        let low = [s[0] + out[0] * 1.2, s[1] - 0.18];
+    // the sash round her waist, high and wide, its knot at the left hip with the ends hanging and swinging
+    let (wl, wr) = (p.waist[0], p.waist[1]);
+    for d in [-0.035, 0.035] {
+        let m = [(wl[0] + wr[0]) * 0.5, (wl[1] + wr[1]) * 0.5 + d - 0.012];
         pen.flow(
-            &her.all([inner, peak, [s[0] + out[0] * 1.3, s[1] - 0.02], low]),
-            1.6,
+            &her.all([[wl[0] - 0.01, wl[1] + d], m, [wr[0] + 0.01, wr[1] + d]]),
+            1.3,
         );
     }
-    // the back of the bodice to the waist
-    let waist = [j.hip[0], j.hip[1] + 0.02];
-    for side in [-1.0, 1.0] {
-        let s = if side < 0.0 { l } else { r };
-        let w = turn([waist[0] + side * 0.18, waist[1]], j.hip, j.a);
-        pen.flow(
-            &her.all([
-                [s[0], s[1] - 0.15],
-                [(s[0] + w[0]) * 0.5 + side * 0.01, (s[1] + w[1]) * 0.5],
-                w,
-            ]),
-            1.5,
-        );
-    }
-    // the sash: a wide band at the waist and its knot at the left hip, the ends hanging
-    for d in [-0.04, 0.04] {
-        let a = turn([j.hip[0] - 0.2, j.hip[1] + d], j.hip, j.a);
-        let m = turn([j.hip[0], j.hip[1] + d - 0.01], j.hip, j.a);
-        let b = turn([j.hip[0] + 0.2, j.hip[1] + d], j.hip, j.a);
-        pen.flow(&her.all([a, m, b]), 1.3);
-    }
-    let knot = turn([j.hip[0] - 0.15, j.hip[1]], j.hip, j.a);
-    pen.ellipse(her.px(knot), 0.035 * her.k, 0.03 * her.k, 1.2);
+    let knot = [wl[0] + 0.03, wl[1]];
+    let tail = p.swing * 0.5;
     pen.flow(
         &her.all([
             knot,
-            [knot[0] - 0.05, knot[1] - 0.12],
-            [knot[0] - 0.03, knot[1] - 0.25],
-        ]),
-        0.9,
-    );
-    pen.flow(
-        &her.all([
-            knot,
-            [knot[0] + 0.02, knot[1] - 0.13],
-            [knot[0] + 0.05, knot[1] - 0.22],
-        ]),
-        0.9,
-    );
-    // the neckline seen from behind
-    pen.flow(
-        &her.all([
-            [l[0] + 0.1, l[1] + 0.02],
-            [j.neck[0], j.neck[1] - 0.03],
-            [r[0] - 0.1, r[1] + 0.02],
+            [knot[0] - 0.06 + tail * 0.5, knot[1] - 0.14],
+            [knot[0] - 0.04 + tail, knot[1] - 0.28],
         ]),
         1.0,
     );
+    pen.flow(
+        &her.all([
+            knot,
+            [knot[0] + 0.01 + tail * 0.5, knot[1] - 0.13],
+            [knot[0] + 0.04 + tail, knot[1] - 0.24],
+        ]),
+        1.0,
+    );
+    // folds from the sash, falling with her and trailing as the skirt does
+    for f in [-0.6, -0.15, 0.3, 0.7] {
+        let top = [p.hip[0] + f * 0.15, p.waist[0][1] - 0.07];
+        let mid = [p.hip[0] + f * 0.22 + p.swing * 0.4, 0.45];
+        let bot = [f * 0.28 + p.swing * 1.1, 0.1];
+        pen.flow(&her.all([top, mid, bot]), 0.6);
+    }
+    shade(pen, her, p, hem[1]);
 }
 
-/// Her head from behind: the wrap's round, its folds and the knot at the nape.
-fn head(pen: &mut Pen, her: &Her, j: &Joints) {
-    let c = her.px(j.head);
-    let (rx, ry) = (0.105 * her.k, 0.12 * her.k);
-    pen.ellipse(c, rx, ry, 1.7);
-    // the neck between the collar and the wrap, dark
-    let n0 = her.px(j.neck);
+/// The shaded side: the low light is behind her left shoulder, so her right side is hatched, closer down
+/// the skirt, the strokes leaning with her.
+fn shade(pen: &mut Pen, her: &Her, p: &Pose, hem: [f64; 2]) {
+    let poly = [
+        her.px([p.hip[0] + 0.03, p.waist[1][1] - 0.05]),
+        her.px(p.waist[1]),
+        her.px(p.hips[1]),
+        her.px([p.hips[1][0] + 0.04 + p.swing * 0.5, 0.48]),
+        her.px(hem),
+        her.px([0.06 + p.swing * 1.05, 0.06]),
+    ];
+    let lo = [
+        poly.iter().map(|q| q[0]).fold(f64::MAX, f64::min),
+        poly.iter().map(|q| q[1]).fold(f64::MAX, f64::min),
+    ];
+    let hi = [
+        poly.iter().map(|q| q[0]).fold(f64::MIN, f64::max),
+        poly.iter().map(|q| q[1]).fold(f64::MIN, f64::max),
+    ];
+    pen.hatch(lo, hi, 1.3 + p.a * 0.7, 1.25, &|q| inside(&poly, q));
+}
+
+/// Her head from behind, turned as far as she looks: the back of the skull and the nape, the headscarf's
+/// wound bulk and its knot, and, as she turns, the line of her cheek and the tip of her nose on that side.
+fn head(pen: &mut Pen, her: &Her, p: &Pose) {
+    let c = p.head;
+    let lk = p.look.clamp(-1.0, 1.0);
+    let side = if lk >= 0.0 { 1.0 } else { -1.0 };
+    // the neck, from the collar up into the skull
+    let n = p.neck;
     pen.flow(
-        &[
-            [n0[0] - 0.035 * her.k, n0[1]],
-            [c[0] - 0.04 * her.k, c[1] + ry * 0.9],
-        ],
-        1.4,
+        &her.all([[n[0] - 0.04, n[1] - 0.03], [c[0] - 0.045, c[1] - 0.07]]),
+        1.3,
     );
     pen.flow(
-        &[
-            [n0[0] + 0.035 * her.k, n0[1]],
-            [c[0] + 0.04 * her.k, c[1] + ry * 0.9],
-        ],
-        1.4,
+        &her.all([[n[0] + 0.04, n[1] - 0.03], [c[0] + 0.045, c[1] - 0.07]]),
+        1.3,
     );
-    // the wrap's folds wound round, curving with the head
-    for i in 0..4 {
-        let y = c[1] - ry * (0.6 - i as f64 * 0.33);
-        let half = rx * (1.0 - ((y - c[1]) / ry).powi(2)).max(0.0).sqrt();
+    // the skull's back and jaw: an egg, wider at the crown
+    let skull = [
+        [c[0] - 0.095, c[1] + 0.02],
+        [c[0] - 0.085, c[1] - 0.06],
+        [c[0] - 0.03, c[1] - 0.1],
+        [c[0] + 0.03, c[1] - 0.1],
+        [c[0] + 0.085, c[1] - 0.06],
+        [c[0] + 0.095, c[1] + 0.02],
+    ];
+    pen.flow(&her.all(skull), 1.6);
+    // turned, the cheek shows past the skull's edge on that side, with the ear and the nose's tip
+    if lk.abs() > 0.15 {
+        let t = lk.abs();
+        let e = [c[0] + side * 0.095, c[1] - 0.01];
+        let cheek = [
+            e,
+            [e[0] + side * 0.02 * t, e[1] - 0.04],
+            [e[0] + side * 0.035 * t, e[1] - 0.025],
+            [e[0] + side * 0.015 * t, e[1] - 0.085],
+            [c[0] + side * 0.04, c[1] - 0.105],
+        ];
+        pen.flow(&her.all(cheek), 1.2);
+        let ear = [c[0] + side * 0.07 * (1.0 - 0.4 * t), c[1] - 0.02];
         pen.flow(
-            &[
-                [c[0] - half, y + 0.02 * her.k],
-                [c[0], y - 0.02 * her.k],
-                [c[0] + half, y + 0.03 * her.k],
-            ],
-            0.7,
+            &her.all([
+                [ear[0], ear[1] + 0.03],
+                [ear[0] + side * 0.02, ear[1]],
+                [ear[0], ear[1] - 0.03],
+            ]),
+            0.9,
         );
     }
-    pen.ellipse([c[0] + rx * 0.3, c[1] + ry * 0.75], rx * 0.3, ry * 0.2, 1.2);
+    // the headscarf: wound high over the crown, its bulk lifted to one side and back, uneven as cloth is
+    let lean = 0.03 * side + 0.02 * lk;
+    let w = [
+        [c[0] - 0.1, c[1] - 0.005],
+        [c[0] - 0.13, c[1] + 0.07],
+        [c[0] - 0.08 + lean, c[1] + 0.16],
+        [c[0] + 0.01 + lean, c[1] + 0.2],
+        [c[0] + 0.1 + lean, c[1] + 0.15],
+        [c[0] + 0.125, c[1] + 0.06],
+        [c[0] + 0.1, c[1] - 0.01],
+    ];
+    pen.flow(&her.all(w), 1.8);
+    // the cloth's edge across the brow, dipping at the nape
+    pen.flow(
+        &her.all([
+            [c[0] - 0.1, c[1] - 0.005],
+            [c[0], c[1] + 0.025],
+            [c[0] + 0.1, c[1] - 0.01],
+        ]),
+        0.9,
+    );
+    // its folds are gathered into the knot: drawn from the knot down, each a different length
+    let knot = [c[0] + lean - side * 0.02, c[1] + 0.175];
+    for (dx, dy, bend) in [
+        (-0.09, -0.12, 0.02),
+        (-0.02, -0.14, -0.015),
+        (0.07, -0.1, 0.018),
+    ] {
+        let end = [knot[0] + dx, knot[1] + dy];
+        let mid = [(knot[0] + end[0]) * 0.5 + bend, (knot[1] + end[1]) * 0.5];
+        pen.flow(&her.all([knot, mid, end]), 0.65);
+    }
+    // the knot and its two ends standing up like a bow
+    pen.flow(
+        &her.all([
+            [knot[0] - 0.035, knot[1] - 0.01],
+            [knot[0] - 0.06, knot[1] + 0.04],
+            [knot[0] - 0.01, knot[1] + 0.02],
+        ]),
+        1.2,
+    );
+    pen.flow(
+        &her.all([
+            [knot[0] + 0.01, knot[1] + 0.02],
+            [knot[0] + 0.065, knot[1] + 0.055],
+            [knot[0] + 0.04, knot[1] - 0.01],
+        ]),
+        1.2,
+    );
 }
 
 /// Her arms on the pole, and the pole out to the basket.
-fn arms_and_pole(pen: &mut Pen, her: &Her, j: &Joints, b: &Body) {
-    let shoulders = [
-        (j.sh[0][0] + j.sh[1][0]) * 0.5,
-        (j.sh[0][1] + j.sh[1][1]) * 0.5,
+fn arms_and_pole(pen: &mut Pen, her: &Her, p: &Pose, b: &Body) {
+    let chest = [
+        (p.sh[0][0] + p.sh[1][0]) * 0.5,
+        (p.sh[0][1] + p.sh[1][1]) * 0.5 - 0.15,
     ];
     let mouth = [b.basket[0], b.basket[1] + SHOULDER];
-    // the pole passes a hand's breadth in front of her chest, toward the basket
-    let d = [mouth[0] - shoulders[0], mouth[1] - (shoulders[1] - 0.15)];
+    let d = [mouth[0] - chest[0], mouth[1] - chest[1]];
     let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(0.2);
     let u = [d[0] / l, d[1] / l];
-    let grip = [
-        shoulders[0] + u[0] * 0.15,
-        shoulders[1] - 0.15 + u[1] * 0.15,
-    ];
+    // the pole passes a hand's breadth in front of her, toward the basket
+    let grip = [chest[0] + u[0] * 0.15, chest[1] + u[1] * 0.15];
     let hands = [
         [grip[0] - u[0] * 0.2, grip[1] - u[1] * 0.2],
-        [grip[0] + u[0] * 0.38, grip[1] + u[1] * 0.38],
+        [grip[0] + u[0] * 0.4, grip[1] + u[1] * 0.4],
     ];
     let butt = [grip[0] - u[0] * 0.55, grip[1] - u[1] * 0.55];
-    let r_basket = 0.24;
-    let neck = [mouth[0] - u[0] * r_basket, mouth[1] - u[1] * r_basket];
-    pen.flow(&her.all([butt, grip, neck]), 2.1);
-    // the arms: shoulder, elbow bent down and out, hand on the pole
-    for (i, h) in hands.iter().enumerate() {
-        let s = j.sh[i];
-        let e = elbow(s, *h, if i == 0 { -1.0 } else { 1.0 });
-        pen.flow(&her.all([s, e, *h]), 3.0);
-        pen.blot(her.px(*h), 0.032 * her.k);
+    let neck = [mouth[0] - u[0] * 0.24, mouth[1] - u[1] * 0.24];
+    pen.flow(&her.all([butt, grip, neck]), 2.0);
+    // the arms: from under the sleeve, the elbow bent down and out, a fist round the pole
+    let near = if u[0] >= 0.0 { 1 } else { 0 };
+    for (i, h) in [(1 - near, hands[0]), (near, hands[1])] {
+        let s = [p.sh[i][0], p.sh[i][1] - 0.08];
+        let e = elbow(s, h);
+        // a limb, not a wire: its two edges, the upper arm full and the wrist slight, meeting at the fist
+        for side in [-1.0, 1.0] {
+            let edge = [
+                off(s, e, s, side * 0.045),
+                off(s, h, e, side * 0.038),
+                off(e, h, h, side * 0.026),
+            ];
+            pen.flow(&her.all(edge), 1.5);
+        }
+        let n = [-u[1], u[0]];
+        pen.flow(
+            &her.all([
+                [
+                    h[0] - u[0] * 0.035 + n[0] * 0.03,
+                    h[1] - u[1] * 0.035 + n[1] * 0.03,
+                ],
+                [h[0] + n[0] * 0.04, h[1] + n[1] * 0.04],
+                [
+                    h[0] + u[0] * 0.035 + n[0] * 0.02,
+                    h[1] + u[1] * 0.035 + n[1] * 0.02,
+                ],
+                [
+                    h[0] + u[0] * 0.03 - n[0] * 0.02,
+                    h[1] + u[1] * 0.03 - n[1] * 0.02,
+                ],
+            ]),
+            1.4,
+        );
     }
     basket(pen, her, mouth, u);
 }
 
-/// Where the elbow is, the upper arm and forearm 0.3 m each, bent to `side`.
-fn elbow(s: [f64; 2], h: [f64; 2], side: f64) -> [f64; 2] {
+/// `p` moved `d` (m) square to the line from `a` to `b`.
+fn off(a: [f64; 2], b: [f64; 2], p: [f64; 2], d: f64) -> [f64; 2] {
+    let v = [b[0] - a[0], b[1] - a[1]];
+    let l = (v[0] * v[0] + v[1] * v[1]).sqrt().max(1e-6);
+    [p[0] - v[1] / l * d, p[1] + v[0] / l * d]
+}
+
+/// Where the elbow is, the upper arm and forearm 0.3 m each, the elbow dropping below the line.
+fn elbow(s: [f64; 2], h: [f64; 2]) -> [f64; 2] {
     let d = [h[0] - s[0], h[1] - s[1]];
     let l = (d[0] * d[0] + d[1] * d[1]).sqrt().clamp(0.05, 0.6);
     let m = [(s[0] + h[0]) * 0.5, (s[1] + h[1]) * 0.5];
     let bend = (0.09 - l * l / 4.0).max(0.0).sqrt();
-    let n = [d[1] / l * side, -d[0] / l * side];
-    // the elbow drops: whichever side of the arm is lower
+    let n = [d[1] / l, -d[0] / l];
     let n = if n[1] > 0.0 { [-n[0], -n[1]] } else { n };
     [m[0] + n[0] * bend, m[1] + n[1] * bend]
 }
 
-/// The basket: a round of woven papyrus, its rim drawn twice, the weave crossing it, seen tipped toward us.
+/// The basket: a round of woven papyrus, its rim drawn twice, the weave across it, tipped toward us.
 fn basket(pen: &mut Pen, her: &Her, mouth: [f64; 2], u: [f64; 2]) {
     let c = her.px(mouth);
     let r = 0.24 * her.k;
     pen.ellipse(c, r, r * 0.72, 1.8);
-    pen.ellipse([c[0], c[1] - r * 0.06], r * 0.9, r * 0.6, 0.7);
-    let n = [-u[1], -u[0]];
+    pen.ellipse([c[0], c[1] - r * 0.06], r * 0.88, r * 0.58, 0.7);
+    let tilt = u[0] * 0.15;
     for m in -3..=3 {
-        let o = m as f64 / 3.5 * r * 0.75;
-        let a = [
-            c[0] + n[0] * o * 0.3 - r * 0.6 * (1.0 - (m as f64 / 3.5).powi(2)).sqrt(),
-            c[1] + o * 0.7,
-        ];
-        let b = [
-            c[0] + n[0] * o * 0.3 + r * 0.6 * (1.0 - (m as f64 / 3.5).powi(2)).sqrt(),
-            c[1] + o * 0.7,
-        ];
-        pen.stroke_px(a, b, 0.45);
+        let f = m as f64 / 3.5;
+        let half = r * 0.62 * (1.0 - f * f).sqrt();
+        let y = c[1] + f * r * 0.5;
+        pen.stroke_px(
+            [c[0] - half, y - half * tilt],
+            [c[0] + half, y + half * tilt],
+            0.45,
+        );
     }
 }

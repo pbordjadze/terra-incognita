@@ -4,8 +4,7 @@
 //!
 //! It is drawn as Winsor McCay drew *How a Mosquito Operates* (1912): black ink on translucent rice paper,
 //! every drawing made whole with its background (no cels: the background traced again on every sheet, so it
-//! boils), registration crosses in the sheet's corners, hatching for shade, and the sheets photographed one at
-//! a time and projected (`ink.rs`, `scene.rs`, `swarm.rs`, `camera.wgsl`). The flies are `lake.rs`; the
+//! boils), hatching for shade, and the sheets photographed one at a time and projected (`ink.rs`, `scene.rs`, `swarm.rs`, `camera.wgsl`). The flies are `lake.rs`; the
 //! sound is a cinema pianist on an upright tuned to Buganda's five equal steps, with the lake under it
 //! (`sound.rs`, `pianist.rs`, `piano.rs`, `shore.rs`).
 //!
@@ -206,10 +205,20 @@ impl Toy for Kungu {
     // the hatch runs on in slices before it opens, so the columns are already up; the camera's pipeline is
     // made on a thread of its own (toy_kit::backdrop)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        if self.settled < lake::WARM {
-            let n = 30.min(lake::WARM - self.settled);
-            self.lake.settle(n);
-            self.settled += n;
+        // a few steps at a time, stopping after about 8 ms of work (`toy_kit::work_clock`; without one,
+        // as in the headless check, thirty steps a slice)
+        let start = toy_kit::work_clock();
+        let mut n = 0;
+        while self.settled < lake::WARM && n < 30 {
+            let k = 3.min(lake::WARM - self.settled);
+            self.lake.settle(k);
+            self.settled += k;
+            n += k;
+            if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
+                if b - a > 0.008 {
+                    break;
+                }
+            }
         }
         self.camera.ready() && self.settled >= lake::WARM
     }
@@ -349,7 +358,6 @@ impl Toy for Kungu {
                     .find(|c| c.near && c.feed > 0.2)
                     .map(|c| [c.x, c.z, c.width]),
                 cakes: self.lake.cakes,
-                number: 1 + d.rem_euclid(6000),
                 t,
             };
         }

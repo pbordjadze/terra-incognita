@@ -166,6 +166,14 @@ impl Lake {
     /// A new column: the near one comes up off the shallows' edge, the others anywhere out to the islands.
     /// `k` spreads the opening's columns through their lives.
     fn new_column(&mut self, near: bool, k: usize) -> Column {
+        // where the standing columns are across the view, so a new one rises apart from them and two
+        // never merge into one letter-like shape
+        let taken: Vec<f64> = self
+            .cols
+            .iter()
+            .filter(|c| c.alive && !c.near)
+            .map(|c| c.x / c.z)
+            .collect();
         let r = &mut self.rng;
         let z = if near {
             70.0 + 30.0 * r.unit()
@@ -177,7 +185,14 @@ impl Lake {
         let x = if near {
             -10.0 + r.signed() * 4.0
         } else {
-            z * (r.signed() * 0.38)
+            let mut a = r.signed() * 0.38;
+            for _ in 0..8 {
+                if taken.iter().all(|t| (t - a).abs() > 0.07) {
+                    break;
+                }
+                a = r.signed() * 0.38;
+            }
+            z * a
         };
         let top = if near {
             30.0 + 12.0 * r.unit()
@@ -251,6 +266,7 @@ impl Lake {
             };
             if gone {
                 let near = self.cols[i].near;
+                self.cols[i].alive = false;
                 let c = self.new_column(near, 0);
                 let pan = (c.x / (0.45 * c.z)).clamp(-1.0, 1.0) as f32;
                 self.events.push(Event::Rise { z: c.z as f32, pan });
@@ -293,7 +309,9 @@ impl Lake {
             f.v[0] += self.rng.signed() * spread * dt * 3.0;
             if y > h {
                 // spreading at the head like smoke under a ceiling
-                f.v[0] += (f.p[0] - axis).signum() * h * 0.04 * dt;
+                // unevenly: more downwind, and in tatters, so a head never closes into a ring or a bar
+                f.v[0] += ((f.p[0] - axis).signum() * h * 0.04 + wind * 0.15) * dt;
+                f.v[1] += self.rng.signed() * h * 0.5 * dt;
             }
             f.v[1] += (rise - f.v[1]) * (dt * 2.0).min(1.0);
             f.p[0] += f.v[0] * dt;
@@ -384,7 +402,7 @@ impl Lake {
             } else if f.p[2] < REACH * 2.5 {
                 // the basket's wake stirs only what is near it; the far columns only look as if behind it
                 let s = sheet.scale(f.p[2]);
-                let k = (1.0 - d / (mouth * 1.8)).max(0.0) * 0.6;
+                let k = (1.0 - d / (mouth * 1.8)).max(0.0) * 0.3;
                 f.v[0] += m[0] / dt.max(1e-3) / s * k;
                 f.p[1] -= m[1] / s * k;
             }

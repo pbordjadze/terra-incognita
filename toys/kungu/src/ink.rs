@@ -157,6 +157,12 @@ impl<'a> Pen<'a> {
         if pts.len() < 2 {
             return;
         }
+        // the hand never passes quite the same way twice: each point a little off, new on every sheet
+        let j = self.wobble * self.sheet.ppp * 0.9;
+        let pts: Vec<[f64; 2]> = pts
+            .iter()
+            .map(|p| [p[0] + self.rng.signed() * j, p[1] + self.rng.signed() * j])
+            .collect();
         let mut curve: Vec<[f64; 2]> = Vec::with_capacity(pts.len() * 6);
         for i in 0..pts.len() - 1 {
             let p0 = pts[i.saturating_sub(1)];

@@ -65,11 +65,13 @@ boiling (the pot on the hearth), dried on a mat.
 
 How the toy makes a frame, the long way (`ink.rs`, `scene.rs`, `swarm.rs`, `camera.wgsl`): every drawing is a
 new sheet, the whole picture inked on it, background included, with a pen whose line swells and tapers and
-wanders a little differently each time, so the still lake and shore boil as McCay's backgrounds do; the harvester is drawn in curves of one pen
-movement each, her body leaning into the sweep and her skirt swinging a beat behind (springs, `figure.rs`); the
+wanders a little differently each time, so the still lake and shore boil as McCay's backgrounds do; the harvester is drawn whole on every sheet as a pose
+drawing, in curves of one pen movement each: her weight shifting, her body leaning into the sweep, her shoulders
+and head turning after the basket, and her skirt and sash trailing and settling (springs, `figure.rs`); the
 flies are inked from where they are on that drawing as hatching that runs the way they go, cross-hatched
-where thick, a broken outline at the edge and specks for the near ones; registration crosses sit in the
-sheet's corners and its number is written by hand at the foot. Sixteen drawings a second, each
+where thick, a broken outline at the edge and specks for the near ones; the sky's ruling and the water's
+dashes are set down by hand, each pass its own spacing, slope and pressure. (Registration marks were left
+off the sheet: on a phone they read as the app's chrome, not as the drawing's.) Sixteen drawings a second, each
 photographed once (four a second with Reduce Motion, the sheet's hand held still). The camera's shader puts
 the sheet on translucent rice paper over card, lit by arc lamps that flicker a little, on a hard
 black-and-white print with grain, dust and the odd scratch.

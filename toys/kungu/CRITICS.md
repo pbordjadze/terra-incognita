@@ -49,3 +49,41 @@ What changed for round 2:
 - The registration crosses and the number are smaller, thinner and in half-strength ink, guides for the
   camera rather than marks for the audience. (The round button is the frame's info mark, not the toy's.)
 - The far columns differ now: each its own width, lean and churn; eight columns.
+
+## Round 2 (fresh critic, from the stills and film; the thread ran it)
+
+- Best: the columns lean, thicken and boil; swept, they bend into arches; a gust scatters them.
+- Weakest: the harvester is still a rig. Her torso, skirt and head were the same in every frame across
+  32 s; only her forearms and pole moved. Dots at the elbow and pole joint made her a jointed diagram,
+  and her striped round head read as clip art. The crosses and the frame number still read as chrome.
+  Smaller computer tells: evenly spaced hairline wave dashes, and a ruled sky.
+- Change: redraw her whole body every frame as a pose drawing: she leans into the sweep, her weight
+  shifts, her shoulders turn, and her skirt and head trail and settle. No joint dots, and a real head.
+  Drop the crosses and number, or keep one small inked number. Vary the waves and the sky by hand.
+- Also: some columns made letter shapes (an H, an A, a ring). She was read as "he".
+- Couldn't judge: the sound, or the feel under a finger.
+
+What changed for round 3:
+- Her whole body is redrawn on every sheet from a pose (`figure.rs`):
+  - Springs move her weight, lean, hips, shoulder turn, head and skirt. Each spring has its own speed
+    and damping, so they lag one another: she leans in, her shoulders follow the basket, her head looks
+    after it, and her skirt and sash ends trail behind and settle. Standing, her weight shifts slowly.
+  - Each side of her is one stroke, from the sleeve through the waist and hips down to the gathered hem.
+  - She wears the gomesi's raised, pointed sleeves, a high sash knotted at the hip with its ends
+    swinging, and folds falling from the sash.
+  - Her arms are limbs with two edges, full at the upper arm and slight at the wrist, closed by a fist.
+    There are no joint dots.
+  - Her head is a skull and nape under a tall headscarf. Its bulk is uneven, its folds are gathered
+    into a knot, and the knot's two ends stand up. As she turns, her cheek and ear show.
+- The registration crosses and the number are gone.
+- The sky's ruling and the water's dashes are now set down by hand. Each pass has its own spacing,
+  slope and pressure, and each dash is a curved stroke with a tremor (`Pen::flow` now jitters its
+  points). Near the shore, crests come in all sizes, some leaning and a few gone over twice.
+- Fewer letter shapes:
+  - A new far column rises apart from the standing ones on screen, never within 7% of the view's width.
+  - The basket's wake bends a column half as much.
+  - A column's head spreads in tatters, a little downwind, so it doesn't close into a ring or a bar.
+  - What's left open: a swept column can still bend into an arch for a moment, the effect the critic
+    liked best.
+- Warming now stops each slice after about 8 ms of work (`toy_kit::work_clock`). The chaos gate had
+  failed one seed on this loaded machine.
