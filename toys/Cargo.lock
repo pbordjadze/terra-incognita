@@ -813,6 +813,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lemmings"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1699,6 +1709,7 @@ dependencies = [
  "kungu",
  "lanterns",
  "leafcutters",
+ "lemmings",
  "lokbatan",
  "maelstrom",
  "marsh",

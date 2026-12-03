@@ -13,6 +13,16 @@ use crate::rooms;
 pub fn doors() -> Vec<Door> {
     vec![
         Door {
+            id: "lemmings",
+            name: "Lemmings",
+            place: "Finse, Norway",
+            line: "Under the snow, a warm dark. Who counts them?",
+            at: [lemmings::PLACE.0, lemmings::PLACE.1],
+            tint: [0.70, 0.85, 1.0],
+            degree: 1,
+            open: rooms::open::<lemmings::Lemmings>,
+        },
+        Door {
             id: "boobies",
             name: "Boobies",
             place: "Galápagos, Ecuador",
