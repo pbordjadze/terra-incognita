@@ -1,7 +1,7 @@
 //! The sound, as an NFB short of 1968 carried it: on the print's optical track (its highs gone soft past
 //! about 7 kHz, a faint hiss of grain), mixed from a few close-miked parts. The flock is the band:
 //! - every turn of a flagging head is a call, a nasal goose-like honk (formants on a buzzing reed), and
-//!   the far flocks are a murmur like surf;
+//!   and the whole lake chatters with honks from everywhere, the far flocks a murmur like surf;
 //! - the marchers' feet slosh in the shallows, as one when they are in step, a scatter when not;
 //! - a plucked string walks with them, a note on each stride while the group marches (Karplus and
 //!   Strong's string: a burst of noise in a short delay that loses its highs each time round);
@@ -179,7 +179,7 @@ impl Voice {
     }
 
     /// Takes what the simulation counted since the last block and starts the sounds it asks for.
-    fn hear(&mut self, rate: f32) {
+    fn hear(&mut self, rate: f32, secs: f32) {
         let e = self.ears.clone();
         let across = e.across.get();
         let flag = e.flagging.get();
@@ -188,12 +188,20 @@ impl Voice {
         let mut n = 0;
         while self.pending[0] >= 1.0 && n < 3 {
             self.pending[0] -= 1.0;
-            if self.noise.uniform() < 0.45 {
+            if self.noise.uniform() < 0.7 {
                 self.honk(0.22 + 0.25 * flag, across);
             }
             n += 1;
         }
         self.pending[0] = self.pending[0].min(6.0);
+        // the chatter of the whole lake: honks from everywhere, more while the group flags
+        self.pending[1] += secs * (5.0 + 9.0 * flag) * 2.0 * self.noise.uniform();
+        while self.pending[1] >= 1.0 {
+            self.pending[1] -= 1.0;
+            let pan = self.noise.white().clamp(-1.0, 1.0);
+            let loud = 0.1 + 0.14 * self.noise.uniform();
+            self.honk(loud, pan);
+        }
         let startles = e.startles.take();
         if startles > 0.0 {
             for _ in 0..(startles as usize).clamp(3, 6) {
@@ -248,7 +256,7 @@ impl Synth for Voice {
         if channels == 0 || sr <= 0.0 {
             return;
         }
-        self.hear(sr);
+        self.hear(sr, (out.len() / channels) as f32 / sr);
         let e = self.ears.clone();
         let roar = e.roar.get().clamp(0.0, 1.0);
         let order = e.order.get().clamp(0.0, 1.0);

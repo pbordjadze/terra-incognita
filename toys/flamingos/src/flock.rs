@@ -4,8 +4,8 @@
 //! side as they call, walking together in step "as if on a conveyor belt", the whole group crossing the
 //! water, halting and turning about as one, now and then taking in a feeder or leaving one behind.
 //!
-//! The marchers keep loose staggered ranks (a place each, `slot`), a body and a half apart, so each one's
-//! neck and stride can be followed; the ranks are laid along the shore, nearest first.
+//! The marchers keep close staggered ranks (a place each, `slot`), so the group walks tight but each
+//! one's neck and stride can still be followed; the ranks are laid along the shore, nearest first.
 //!
 //! The rules (each can be switched off, `RULES`):
 //! - together: a marcher keeps its place in the ranks and walks the group's way; setting off after a halt,
@@ -28,10 +28,10 @@ const RANKS: [usize; 4] = [5, 4, 5, 4];
 const MARCHERS: usize = 18;
 pub const BIRDS: usize = 64;
 /// Places apart along the march and between ranks (m).
-const ALONG: f32 = 0.85;
-const ACROSS: f32 = 0.6;
+const ALONG: f32 = 0.64;
+const ACROSS: f32 = 0.46;
 /// A body's width apart (m), between a marcher and a feeder (m), the reach of a neighbour (m).
-const SPACE: f32 = 0.42;
+const SPACE: f32 = 0.36;
 const APART: f32 = 0.75;
 const NEAR: f32 = 1.9;
 /// Marching pace (m/s) and steps a second.
@@ -73,7 +73,7 @@ pub struct Bird {
     /// a feeder's wander, and its bill's sweep
     wander: f32,
     pub sweep: f32,
-    /// what draws it (0 brush, 1 wash, 2 pen), its size and a seed
+    /// what draws it (0 brush, 1 wash), its size and a seed
     pub kind: u8,
     pub size: f32,
     pub seed: u32,
@@ -140,12 +140,9 @@ fn place(slot: usize) -> ([f32; 2], usize) {
     ([0.0, 0.0], 0)
 }
 
-/// The nearest rank is drawn in pen (nothing stands in front of it); the rest in brush and wash, alternately.
+/// Who draws a place: brush and wash, alternately.
 fn manner(slot: usize) -> u8 {
-    match place(slot).1 {
-        0 => 2,
-        r => ((slot + r) % 2) as u8,
-    }
+    ((slot + place(slot).1) % 2) as u8
 }
 
 pub struct Flock {
@@ -301,13 +298,12 @@ impl Flock {
         self.heading = if right { slant } else { PI - slant };
         self.walking = true;
         self.since = 0.0;
-        self.timer = 2.5 + self.rng.unit() * 3.0;
         self.bout = self.bout.max(0.8);
         self.bout_t = 2.5;
     }
 
-    /// The group's own clock: it crosses the water, halts at the far side and turns about; now and then
-    /// it halts on the way and sets off again; bouts of flagging come and go.
+    /// The group's own clock: it crosses the water, halts at the far side and turns about; bouts of
+    /// flagging come and go.
     fn lead(&mut self, dt: f32) {
         let dir = [self.heading.cos(), self.heading.sin()];
         let reach = self.bounds.reach(self.anchor[1]);
@@ -315,16 +311,13 @@ impl Flock {
         self.timer -= dt;
         self.since += dt;
         if self.walking {
-            if far || (self.timer <= 0.0 && self.rng.unit() < 0.4) {
+            if far {
                 self.walking = false;
                 self.timer = 1.0 + self.rng.unit() * 0.9;
-            } else if self.timer <= 0.0 {
-                self.set_off(dir[0] > 0.0);
             }
         } else if self.timer <= 0.0 {
-            // from the far side, about; on the way, mostly on (and sometimes back)
-            let about = far || self.rng.unit() < 0.25;
-            self.set_off((dir[0] > 0.0) != about);
+            // from the far side, about
+            self.set_off(dir[0] <= 0.0);
         }
         let aim = if self.walking { 1.0 } else { 0.0 };
         self.going += (aim - self.going) * (2.5 * dt).min(1.0);
@@ -378,7 +371,7 @@ impl Flock {
     }
 
     /// Marchers and feeders trade places: one pushed far from its place, or now and then one at random,
-    /// drops out to feed; a feeder near an empty place takes it. The nearest rank keeps its own.
+    /// drops out to feed; a feeder near an empty place takes it.
     fn mix(&mut self, dt: f32) {
         self.marching = self.birds.iter().filter(|b| b.mode == Mode::March).count();
         if !self.on[TOGETHER] {
@@ -391,16 +384,15 @@ impl Flock {
             Mode::March => {
                 let t = self.target(b.slot);
                 let off = len([b.p[0] - t[0], b.p[1] - t[1]]);
-                let pen = manner(b.slot as usize) == 2;
-                if !pen && (off > 2.5 || r < 0.004 * dt * self.birds.len() as f32) {
+                if off > 2.5 || r < 0.004 * dt * self.birds.len() as f32 {
                     let b = &mut self.birds[i];
                     b.mode = Mode::Feed;
                     b.slot = NONE;
                 }
             }
-            Mode::Feed if b.kind != 2 => {
+            Mode::Feed => {
                 let taken = |s: usize| self.birds.iter().any(|o| o.slot as usize == s);
-                let Some(s) = (0..MARCHERS).find(|&s| !taken(s) && manner(s) != 2) else {
+                let Some(s) = (0..MARCHERS).find(|&s| !taken(s)) else {
                     return;
                 };
                 let t = self.target(s as u8);
@@ -412,7 +404,6 @@ impl Flock {
                     b.flag = 0.6;
                 }
             }
-            Mode::Feed => {}
         }
     }
 

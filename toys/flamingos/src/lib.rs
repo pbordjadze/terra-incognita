@@ -6,9 +6,9 @@
 //! over them (`springs.rs`).
 //!
 //! Drawn as Ryan Larkin drew *Walking* (National Film Board of Canada, 1968): figures on white paper,
-//! each walker in its own manner, line drawing, colour wash and brush (`figure.rs`), every drawing made
+//! each walker in its own manner, here colour wash and brush (`figure.rs`), every drawing made
 //! anew and shot a frame at a time under the animation camera (`camera.wgsl`). The washes are pigment
-//! pooled on the sheet and dried there (`wash.rs`, `paper.wgsl`); the pen and brush lie over them
+//! pooled on the sheet and dried there (`wash.rs`, `paper.wgsl`); the brush and pen lie over them
 //! (`hand.rs`). The setting is held, light, behind (`scene.rs`).
 
 pub mod figure;
@@ -466,7 +466,7 @@ impl Toy for Flamingos {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Lesser flamingos on Lake Bogoria, in Kenya, march in tight groups: necks up, heads flagging, feet in step.",
-            "Who turns them? Whoever is in front. The rest turn as their neighbours turn.",
+            "Who turns them? Whoever is in front. The rest go as their neighbours go. The rules are above.",
             "Touch the water to wade in. Tap a hot spring.",
         ]))
     }

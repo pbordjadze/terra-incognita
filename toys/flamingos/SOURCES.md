@@ -95,8 +95,8 @@ sequence, not bird to bird in one shot); the colours.
   1968 carried an optical track (the kit's `voice::optical::Track`: highs gone past 7 kHz, a faint hiss);
   that is an assumption, not a fetched fact. Everything in the sound is drawn from the simulation
   (`src/sound.rs`): each head turn while flagging is a call, a buzzing reed through two formants (the
-  "goose-like honking"); the far flocks are pink noise in two bands, the "roar of surf"; each footfall of
+  "goose-like honking"), and the whole lake chatters with them, more while the group flags; the far flocks are pink noise in two bands, the "roar of surf"; each footfall of
   the group (its mean stride) is a slosh of the shallows, as loud as the feet are in step, a patter when
   they are not; a plucked string (Karplus and Strong, 1983) plays a note every stride while the group
-  marches, walking up D major pentatonic, falling to the minor when it halts (after Psyche's "melancholic"
-  then "upbeat": the instrument is invented); the springs bubble and roar. Mono, as one optical track is.
+  marches, walking up D major pentatonic, and rests with the feet when it halts (after Psyche's
+  "upbeat": the instrument is invented); the springs bubble and roar. Mono, as one optical track is.

@@ -25,7 +25,9 @@ const HILL: [f32; 3] = [0.3, 0.24, 0.17];
 const SAND: [f32; 3] = [0.025, 0.06, 0.14];
 const POOL: [f32; 3] = [0.13, 0.05, 0.03];
 const RUST: [f32; 3] = [0.02, 0.1, 0.2];
-const STEAM: [f32; 3] = [0.085, 0.08, 0.07];
+const STEAM: [f32; 3] = [0.05, 0.045, 0.035];
+/// The spray and the column's water: a pale blue-grey.
+const SPRAY: [f32; 3] = [0.16, 0.1, 0.06];
 
 /// The escarpment's top above the horizon at a screen fraction across (px up, for the view's focal length).
 fn ridge(u: f32, f: f32) -> f32 {
@@ -180,18 +182,27 @@ pub fn springs(h: &mut Hand, s: &Springs) {
             column(h, c, sp.column);
         }
     }
+    // the spray: pale drops of water, a little wash each
     for d in &s.drops {
         if let Some(p) = v.px(d.p) {
             let k = v.scale(d.p);
-            h.dot(p, 0.012 * k, 0.6);
+            h.pool(&[p], 0.014 * k, SPRAY);
         }
     }
+    // the steam: each puff a few pale washes, broken, so the paper shows between
     for q in &s.puffs {
         let fade = (1.0 - q.age / q.life).clamp(0.0, 1.0) * (q.age / 0.4).min(1.0);
         if let Some(p) = v.px(q.p) {
             let k = v.scale(q.p);
             let ab = [STEAM[0] * fade, STEAM[1] * fade, STEAM[2] * fade];
-            h.pool(&[p], q.r * k, ab);
+            for _ in 0..3 {
+                let o = [
+                    h.rng.signed() * 0.6 * q.r * k,
+                    h.rng.signed() * 0.4 * q.r * k,
+                ];
+                let r = (0.35 + 0.25 * h.rng.unit()) * q.r * k;
+                h.pool(&[[p[0] + o[0], p[1] + o[1]]], r, ab);
+            }
         }
     }
 }
@@ -212,7 +223,7 @@ fn ellipse(h: &mut Hand, c: [f32; 2], rx: f32, rz: f32, ab: [f32; 3]) {
     }
 }
 
-/// A geyser's column: a pale wash shot up with a few quick pen lines along it.
+/// A geyser's column: a pale wash shot up with a few quick strokes of white along it.
 fn column(h: &mut Hand, c: [f32; 2], top: f32) {
     let v = h.view;
     let (Some(a), Some(b)) = (v.px([c[0], 0.0, c[1]]), v.px([c[0], top, c[1]])) else {
@@ -233,7 +244,7 @@ fn column(h: &mut Hand, c: [f32; 2], top: f32) {
             top[0] + out * (0.12 + 0.1 * h.rng.unit()) * k,
             top[1] + 0.25 * (a[1] - b[1]).abs() * h.rng.unit(),
         ];
-        h.pen(
+        h.brush(
             &[
                 [a[0] + x * 0.6, a[1]],
                 [a[0] + x * 1.1, a[1] + (b[1] - a[1]) * len * 0.55],
@@ -241,8 +252,9 @@ fn column(h: &mut Hand, c: [f32; 2], top: f32) {
                 [top[0] + out * 0.06 * k, top[1] - 0.02 * k],
                 fall,
             ],
-            0.4 * v.ppp,
-            0.45,
+            0.012 * k,
+            0.004 * k,
+            [0.86, 0.9, 0.94, 0.6],
         );
     }
     let _ = INK;

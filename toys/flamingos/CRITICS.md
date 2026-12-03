@@ -80,3 +80,22 @@ front of them; no feeder is drawn in pen. (3) The bill and the folded wing's bla
 and less dark. (4) The camera looks further down and the escarpment stands taller, so the bare paper above
 is about a sixth of the sheet. (5) Steam hides a bird less (to 60 %, not 25 %). Sound: halted, the
 marchers stand with both feet down; no footfall, slosh or string is heard until they set off.
+
+## Fresh critic, round 2 · 2026-12-03 ET · build 20b68a3 · start and wade films, stills
+
+- **Lovely:** the pink lake is alive at once; the far flock's brush dashes and the loose watercolour crowd.
+- **Weakest:** (1) the wing flash's black quills, a tangled scribble that reads as a pen blot; (2) the
+  spring's black dots and spidery jets read as ink spatter or flies, and the flat grey puffs over the
+  waders' feet as smudges; (3) the black dash on every body still reads as an eye; (4) two drawing systems:
+  the pen birds, an ellipse on ruled legs, look childish beside the brush birds; (5) the march should read
+  as a tight group, heads up, moving one way.
+- **Sound:** wants the flock's honking chatter (lesser flamingos are loud).
+- **Ship:** not as is; round 3 is the last.
+
+**Maker:** (1) each wing's flight feathers are one quick dark-crimson brush flick. (2) The spray is pale
+blue-grey wash drops and the column's strands white brush strokes; each steam puff is three paler, broken
+washes. (3) The folded wing's black is gone. (4) The pen birds are dropped: every walker is brush or wash.
+(5) The ranks are closer (0.64 m along, 0.46 m between ranks) and the group no longer halts or turns on
+the way: it crosses, halts at the far side, turns about and crosses back. Sound: the whole lake chatters,
+honks from everywhere at five to fourteen a second, more while the group flags, and more head turns honk.
+Loudness -14.3 LUFS, peak -5.8 dBFS. Words: the rules now point up to the switches.
