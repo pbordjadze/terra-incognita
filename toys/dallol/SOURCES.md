@@ -23,7 +23,7 @@ quotations are the page's words. What is invented is said so at the end of each 
   - The gas: from fumaroles and springs, mostly CO2 (70–99%), with H2S, N2 and traces.
   - Change: "Active spring sites go inactive and new springs emerge in new locations in the range of days";
     "Pillars formed by exhausted springs of past hydrothermal activity" stand as relics.
-- **Wikipedia** ([Dallol (hydrothermal system)](https://en.wikipedia.org/wiki/Dallol_(hydrothermal_system))):
+- **Wikipedia** ([Dallol (hydrothermal system)](https://en.wikipedia.org/wiki/Dallol_(hydrothermal_system))): at 14°14′30″N 40°18′00″E;
   "in the Danakil Depression, northeast of the Erta Ale Range in Ethiopia"; springs "hotter than 108 °C";
   "hyper-acidic (pH < 0)"; colours from "the inorganic oxidation of the abundant iron phases"; "Small geysers
   produce cones of salt"; "active springs go inactive and new springs emerge in new places in the range of

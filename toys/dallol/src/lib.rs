@@ -36,8 +36,8 @@ use toy_kit::switches::Switch;
 use toy_kit::{Ctx, Phase, PointerEvent, Synth, Toy};
 use ula::{Place, Ula, LINES};
 
-/// The Dallol hydrothermal field (lon, lat).
-pub const PLACE: (f64, f64) = (40.2999, 14.2417);
+/// The Dallol hydrothermal field (lon, lat; Wikipedia's 14°14′30″N 40°18′00″E).
+pub const PLACE: (f64, f64) = (40.3, 14.2417);
 pub const SEED: u32 = 0x1982_0423;
 
 const TAP_S: f64 = 0.3;
