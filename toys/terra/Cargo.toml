@@ -75,10 +75,11 @@ kungu = { path = "../kungu", optional = true }
 dallol = { path = "../dallol", optional = true }
 tonlesap = { path = "../tonlesap", optional = true }
 lemmings = { path = "../lemmings", optional = true }
+stagbeetles = { path = "../stagbeetles", optional = true }
 
 [features]
 # Off in every build that ships (the iPhone's, Android's, the web's); on in CI's check of Terra and in lint.
-backlog = ["dep:lemmings", "dep:boobies", "dep:kungu", "dep:dallol", "dep:jindo", "dep:tonlesap"]
+backlog = ["dep:lemmings", "dep:boobies", "dep:kungu", "dep:dallol", "dep:jindo", "dep:tonlesap", "dep:stagbeetles"]
 
 [[bin]]
 name = "terra-check"

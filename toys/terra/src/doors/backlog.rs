@@ -72,5 +72,15 @@ pub fn doors() -> Vec<Door> {
             degree: 5,
             open: rooms::open::<tonlesap::TonleSap>,
         },
+        Door {
+            id: "stagbeetles",
+            name: "Stag Beetles",
+            place: "Kaunas, Lithuania",
+            line: "Stag beetles wrestling over an oak's sap.",
+            at: [stagbeetles::PLACE.0, stagbeetles::PLACE.1],
+            tint: [0.78, 0.62, 0.42],
+            degree: 0,
+            open: rooms::open::<stagbeetles::StagBeetles>,
+        },
     ]
 }
