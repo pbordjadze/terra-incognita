@@ -1,7 +1,7 @@
 # Every version the Android frame builds with, in one place (CLAUDE.md › Staying current; Dependabot's gradle entry).
 [versions]
-agp = "8.11.1"
-kotlin = "2.2.0"
+agp = "9.5.3"
+kotlin = "2.4.21"
 compose-bom = "2025.06.01"
 activity = "1.10.1"
 core = "1.16.0"
