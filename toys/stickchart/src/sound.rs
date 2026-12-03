@@ -110,7 +110,7 @@ impl Voice {
         let slap = self.slap_f.tick(n * s, 520.0, 0.9, sr).band;
         self.thump = (self.thump + 62.0 / sr).fract();
         let thump = sine(self.thump) * s * s * 0.5;
-        motor + slap * 0.55 + thump
+        motor + slap * 0.9 + thump * 1.4
     }
 
     /// The probes' oscillators, each sounding while the water at its probe stands high.
@@ -124,17 +124,19 @@ impl Voice {
             } else {
                 0.0
             };
-            // the oscillator's level follows the water above still (a crest), a little more than linearly
-            let up = (h - 0.25).max(0.0);
-            let want = (up * up * 0.35).min(1.0);
+            // the oscillator's level follows the water at the probe, loudest on a crest, low in a trough;
+            // and its pitch wavers with it, as a valve oscillator's does when its probe's signal swings
+            let up = ((h + 0.5) * 0.5).max(0.0);
+            let want = if i < count { (up * up).min(1.0) } else { 0.0 };
             let a = self.level[i].to(want, rate);
             if a < 1e-5 {
                 continue;
             }
-            self.phase[i] = (self.phase[i] + DIALS[i] / sr).fract();
+            let hz = DIALS[i] * (1.0 + 0.02 * h.clamp(-2.0, 2.0));
+            self.phase[i] = (self.phase[i] + hz / sr).fract();
             // a valve oscillator's sine, a whisker of second harmonic
             let x = sine(self.phase[i]) + 0.04 * sine(2.0 * self.phase[i]);
-            out += x * a * 0.2;
+            out += x * a * 0.28;
         }
         out
     }
@@ -170,7 +172,7 @@ impl Synth for Voice {
         for frame in out.chunks_mut(channels) {
             let x = self.generator(sr) + self.probes(sr) + self.hands(sr);
             // the optical track: one track, mono, its highs gone above the slit's reach, its grain's hiss
-            let y = soft(self.track.tick(x, sr) * 1.3) * 0.85;
+            let y = soft(self.track.tick(x, sr) * 1.4) * 0.9;
             put(frame, y, y);
         }
     }

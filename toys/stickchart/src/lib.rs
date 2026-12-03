@@ -30,7 +30,7 @@ const FPS: f64 = 24.0;
 /// Seconds of swell run before the first frame, so it opens already bent round the islands.
 const AHEAD: f32 = 26.0;
 /// Steps of warming in one slice.
-const SLICE: u32 = 36;
+const SLICE: u32 = 18;
 /// How far under the water the paper lies, in the lamp's bend (cells).
 const FALL: f32 = 3.2;
 
@@ -435,9 +435,16 @@ impl Toy for StickChart {
     }
 
     fn save(&self) -> Option<String> {
-        let mut out = format!("{}", self.tank.turn_to);
+        // rounded, so what is given back saves the same again
+        let mut out = format!("{:.4}", turn4(self.tank.turn_to));
         for (s, turn, size) in self.shares() {
-            out.push_str(&format!(" {} {} {} {}", s[0], s[1], turn, size));
+            out.push_str(&format!(
+                " {:.4} {:.4} {:.4} {:.3}",
+                s[0].clamp(0.0, 1.0),
+                s[1].clamp(0.0, 1.0),
+                turn4(turn),
+                size
+            ));
         }
         Some(out)
     }
@@ -457,13 +464,13 @@ impl Toy for StickChart {
             .map(|c| {
                 (
                     [c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0)],
-                    c[2].rem_euclid(std::f32::consts::TAU),
+                    turn4(c[2]),
                     c[3].clamp(LAMBDA * 0.3, LAMBDA * 0.7),
                 )
             })
             .collect();
         let on = self.tank.on;
-        let angle = angle.rem_euclid(std::f32::consts::TAU);
+        let angle = turn4(angle);
         let (mut tank, lamp, cell_pt) = Self::make(ctx, &shells, angle);
         tank.on = on;
         tank.settle();
@@ -530,6 +537,17 @@ impl Toy for StickChart {
             *o = on;
             self.tank.touch();
         }
+    }
+}
+
+/// An angle within one turn, to the four places it is saved to (so a saved turn reads back the same).
+fn turn4(a: f32) -> f32 {
+    let tau = std::f32::consts::TAU;
+    let r = (a.rem_euclid(tau) * 1e4).round() / 1e4;
+    if r >= 6.2831 {
+        0.0
+    } else {
+        r
     }
 }
 
