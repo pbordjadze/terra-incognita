@@ -36,7 +36,6 @@ bats = { path = "../bats" }
 huddle = { path = "../huddle" }
 wave = { path = "../wave" }
 shimmering = { path = "../shimmering" }
-redcrabs = { path = "../redcrabs" }
 marsh = { path = "../marsh" }
 delta = { path = "../delta" }
 quake = { path = "../quake" }
@@ -67,6 +66,7 @@ batumi = { path = "../batumi" }
 ararat = { path = "../ararat" }
 lokbatan = { path = "../lokbatan" }
 minarets = { path = "../minarets" }
+schumann = { path = "../schumann" }
 
 [[bin]]
 name = "terra-check"

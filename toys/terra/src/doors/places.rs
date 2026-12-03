@@ -20,6 +20,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(cold_places());
     all.extend(caucasus_and_iran());
     all.extend(tropics());
+    all.extend(africa_and_the_hum());
     all
 }
 
@@ -204,7 +205,7 @@ fn homages() -> Vec<Door> {
     }]
 }
 
-/// The toys made for the map's empty stretches (Nov 17): South Asia, the Indian Ocean, southern Africa.
+/// The toys made for the map's empty stretches (Nov 17): South Asia and southern Africa.
 fn far_places() -> Vec<Door> {
     vec![
         Door {
@@ -216,16 +217,6 @@ fn far_places() -> Vec<Door> {
             tint: [0.95, 0.70, 0.25],
             degree: 7,
             open: rooms::open::<shimmering::Shimmering>,
-        },
-        Door {
-            id: "redcrabs",
-            name: "Red Crabs",
-            place: "Christmas Island, Indian Ocean",
-            line: "Fifty million red crabs walk to the sea with the rain.",
-            at: [redcrabs::PLACE.0, redcrabs::PLACE.1],
-            tint: [0.86, 0.16, 0.08],
-            degree: 2,
-            open: rooms::open::<redcrabs::RedCrabs>,
         },
         Door {
             id: "sardines",
@@ -596,4 +587,18 @@ fn tropics() -> Vec<Door> {
             open: rooms::open::<leafcutters::Leafcutters>,
         },
     ]
+}
+
+/// Batch nine: the places the globe left empty.
+fn africa_and_the_hum() -> Vec<Door> {
+    vec![Door {
+        id: "schumann",
+        name: "Schumann",
+        place: "Kifuka, DR Congo",
+        line: "The whole Earth, ringing like a bell.",
+        at: [schumann::PLACE.0, schumann::PLACE.1],
+        tint: [0.98, 0.42, 0.86],
+        degree: 2,
+        open: rooms::open::<schumann::Schumann>,
+    }]
 }

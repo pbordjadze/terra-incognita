@@ -46,6 +46,7 @@ the owner's to decide):
 | Jellyfish Lake: the golden jellyfish of Ongeim'l Tketau, Palau, swimming after the sun and turning back at the trees' shade, painted as figures on Muybridge's zoopraxiscope discs; drag the sun and the swarm follows, a shake passes a cloud | `jellylake/` | `com.pbordjadze.toy.jellylake` | inside Terra |
 | Naneghat: the monsoon wind up the Western Ghats' scarp at Naneghat, stronger than the falling water, so the waterfall is thrown back up over the lip, cut out on a multiplane stand with tracing-paper fog as Norstein shot *Hedgehog in the Fog*; a drag sets the wind, a tap sends more water | `naneghat/` | `com.pbordjadze.toy.naneghat` | inside Terra |
 | Leafcutters: leafcutter ants at La Selva, Costa Rica, cutting leaves and carrying them home on a scent trail, minims riding the pieces against phorid flies, in 1958 Shanghai paper-cut animation; a tap drops a leaf they cut up, a drag wipes the trail's scent | `leafcutters/` | `com.pbordjadze.toy.leafcutters` | inside Terra |
+| Schumann: the whole Earth's lightning, about 44 flashes a second, ringing the cavity under the ionosphere at 7.8 Hz and its overtones, drawn on a vector monitor in the manner of 1979's Asteroids; its light at Kifuka, DR Congo, the most lightning-struck ground on record; a tap strikes, a hold brews a storm, a drag spins the Earth | `schumann/` | `com.pbordjadze.toy.schumann` | inside Terra |
 | Moonbow: the lunar rainbow in the spray of Victoria Falls, seen from the Knife-Edge; white to the eye, a held finger is a long exposure and it colours in band by band, as the Thuillier workshop coloured Méliès' prints by hand, in Paint by Moonlight's paints | `moonbow/` | `com.pbordjadze.toy.moonbow` | inside Terra |
 | Victoria: *Victoria amazonica* on Lago Janauari by Manaus, opening white and warm at dusk, closing on its beetles, opening pink the next night to let them go; 1932 ink-and-paint cels in Paint by Moonlight's night; a tap moves a flower on | `victoria/` | `com.pbordjadze.toy.victoria` | inside Terra |
 | Grunion Run: grunion spawning on Cabrillo Beach after the spring tide's high water, on one charcoal sheet drawn and erased as Kentridge's drawings for projection are; a tap sends a wave | `grunion/` | `com.pbordjadze.toy.grunion` | inside Terra |
@@ -123,6 +124,11 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     text and says what it is. `plans/rules.json` photographs it, `plans/info.json` plays the demo
     (`"show": "demo"`); `python3 tools/kit/shell_text.py <out>` draws the shell's text on the check's
     shots (the Simulator's `rules.png` is the real one).
+  - **Every toy on Terra's globe is drawn in its own style from animation's history**, done the long way:
+    the original's own tools and process (a line printer's glyphs, a pinscreen's pins, cut paper on lit
+    glass), not a filter over the usual drawing. `Toy::style()` gives the info sheet's "Drawn in the style
+    of" line; no two toys on the globe share one, and each has its row in `docs/voices.md`;
+    `tools/toys/styles_check.py` (in `ci/lint.sh`) fails a globe toy without them.
   - **Every toy on Terra's globe has its own sound, in its style's period voice** (`docs/voices.md`): made
     live from its simulation (no recordings, nothing borrowed), playing the way its style's own sound was
     made, as specifically and strangely as its picture: the film's own technique where it had one (drawn

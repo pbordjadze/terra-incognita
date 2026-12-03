@@ -1340,16 +1340,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "redcrabs"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "image",
- "toy-kit",
- "wgpu",
-]
-
-[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1404,6 +1394,16 @@ dependencies = [
  "bytemuck",
  "serde",
  "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "schumann"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -1667,9 +1667,9 @@ dependencies = [
  "pando",
  "pillars",
  "quake",
- "redcrabs",
  "rollcloud",
  "sardines",
+ "schumann",
  "scramble",
  "serde",
  "serde_json",
