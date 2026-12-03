@@ -94,20 +94,61 @@ impl<'a> Ink<'a> {
         self.out.push(Stroke { a, b, r, c });
     }
 
-    /// A line through `pts`, each point moved by the hand's wobble (`boil` points), the pen now and then
-    /// lifting (`lift`, the chance a segment is skipped).
+    /// A line through `pts`, each point moved by the hand's wobble (`boil` points: a jitter and a slower
+    /// sway along the line, both new each drawing), the pen pressing harder and lighter along it so its
+    /// weight swells and thins, and now and then lifting (`lift`, the chance a segment is skipped).
     fn line(&mut self, pts: &[[f32; 2]], r: f32, boil: f32, lift: f32, c: [f32; 4]) {
         let k = self.v.k;
+        let ph = [self.rand() * 6.3, self.rand() * 6.3, self.rand() * 6.3];
         let mut prev: Option<[f32; 2]> = None;
-        for p in pts {
+        for (i, p) in pts.iter().enumerate() {
+            let t = i as f32;
             let w = self.wob(boil * k);
-            let q = [p[0] + w[0], p[1] + w[1]];
+            let sway = [
+                (t * 0.23 + ph[0]).sin() * boil * 0.6 * k,
+                (t * 0.19 + ph[1]).sin() * boil * 0.6 * k,
+            ];
+            let q = [p[0] + w[0] + sway[0], p[1] + w[1] + sway[1]];
             if let Some(a) = prev {
                 if self.rand() >= lift {
-                    self.seg(a, q, r, c);
+                    let press = 0.45 + 0.9 * (0.5 + 0.5 * (t * 0.31 + ph[2]).sin());
+                    let jit = 0.85 + 0.3 * self.rand();
+                    self.seg(a, q, r * press * jit, c);
                 }
             }
             prev = Some(q);
+        }
+    }
+
+    /// Hatching: `n` short parallel strokes, each from a point `at` gives (0..1 → a point) leaning by
+    /// `lean` (a direction, px), as a pen shades with quick scratches.
+    fn hatch(
+        &mut self,
+        n: usize,
+        lean: [f32; 2],
+        r: f32,
+        c: [f32; 4],
+        at: impl Fn(f32, f32) -> Option<[f32; 2]>,
+    ) {
+        for i in 0..n {
+            let u = (i as f32 + self.rand()) / n as f32;
+            let Some(a) = at(u, self.rand()) else {
+                continue;
+            };
+            let s = 0.6 + 0.8 * self.rand();
+            let b = [a[0] + lean[0] * s, a[1] + lean[1] * s];
+            let bend = self.wob(1.2 * self.v.k);
+            self.line(
+                &[
+                    a,
+                    [(a[0] + b[0]) * 0.5 + bend[0], (a[1] + b[1]) * 0.5 + bend[1]],
+                    b,
+                ],
+                r,
+                0.4,
+                0.0,
+                c,
+            );
         }
     }
 
@@ -123,7 +164,25 @@ impl<'a> Ink<'a> {
             pts.push(v.top(x));
         }
         pts.push([X1 * v.w + 4.0 * k, v.base + 0.5 * k]);
-        self.line(&pts, 0.75 * k, 0.7, 0.02, INK);
+        self.line(&pts, 0.85 * k, 1.4, 0.02, INK);
+        self.line(&pts, 0.4 * k, 2.6, 0.35, [INK[0], INK[1], INK[2], 0.7]);
+        // shade: scratches along the foot, thicker toward the shaded east end, crossed there
+        let shade = [INK[0], INK[1], INK[2], 0.5];
+        let foot = |u: f32, r: f32| {
+            let x = X0 + 0.02 + (X1 - X0 - 0.04) * u;
+            let top = v.top(x);
+            let h = v.base - top[1];
+            let deep = 0.12 + 0.35 * (u - 0.55).max(0.0) / 0.45;
+            (h > 6.0 * k && r < 0.35 + u * 0.6).then_some([top[0], v.base - h * deep * r.sqrt()])
+        };
+        self.hatch(90, [5.0 * k, 9.0 * k], 0.32 * k, shade, foot);
+        let east = |u: f32, r: f32| {
+            let x = X1 - 0.16 * u;
+            let top = v.top(x);
+            let h = v.base - top[1];
+            (h > 4.0 * k).then_some([top[0] - 2.0 * k, top[1] + h * (0.15 + 0.75 * r)])
+        };
+        self.hatch(34, [-7.0 * k, 6.0 * k], 0.3 * k, shade, east);
         // the ribs: fixed where they stand (their own seed), redrawn with the hand's boil
         let mut s = 0x51DE_u32;
         let mut fixed = || {
@@ -132,7 +191,7 @@ impl<'a> Ink<'a> {
             s ^= s << 5;
             (s >> 8) as f32 / (1u32 << 24) as f32
         };
-        let mut ribs = [[0.0f32; 3]; 44];
+        let mut ribs = [[0.0f32; 3]; 26];
         for r in ribs.iter_mut() {
             *r = [X0 + (X1 - X0) * (0.03 + 0.94 * fixed()), fixed(), fixed()];
         }
@@ -150,7 +209,7 @@ impl<'a> Ink<'a> {
                 [top[0] + dx * 0.4, (y0 * 2.0 + y1) / 3.0],
                 [top[0] + dx, y1],
             ];
-            self.line(&pts, 0.38 * k, 0.5, 0.15, [INK[0], INK[1], INK[2], 0.6]);
+            self.line(&pts, 0.34 * k, 1.2, 0.3, [INK[0], INK[1], INK[2], 0.45]);
         }
     }
 
@@ -328,7 +387,14 @@ impl<'a> Ink<'a> {
                 [o[0] + (f * 2.0 - 1.0) * rx * 0.8, o[1] + rx * 0.34 + ripple]
             })
             .collect();
-        self.line(&base, 0.6 * k, 1.0, 0.12, INK);
+        self.line(&base, 0.7 * k, 1.8, 0.12, INK);
+        // its heavy underside, hatched
+        let shade = [INK[0], INK[1], INK[2], 0.45];
+        let under = |u: f32, r: f32| {
+            let x = o[0] + (u * 2.0 - 1.0) * rx * 0.75;
+            Some([x, o[1] + rx * (0.06 + 0.2 * r)])
+        };
+        self.hatch(30, [-4.0 * k, 7.0 * k], 0.3 * k, shade, under);
     }
 
     /// A stroke of lightning: the lamp scraped clear in a jagged line down to the ground, an ink edge
@@ -376,13 +442,13 @@ impl<'a> Ink<'a> {
     /// that wanders off and lifts.
     fn sketch(&mut self, pts: &[[f32; 2]]) {
         let k = self.v.k;
-        self.line(pts, 0.7 * k, 0.6, 0.01, INK);
+        self.line(pts, 0.75 * k, 1.4, 0.01, INK);
         let drift = [(self.rand() - 0.5) * 3.0 * k, (self.rand() - 0.5) * 3.0 * k];
         let loose: Vec<[f32; 2]> = pts
             .iter()
             .map(|p| [p[0] + drift[0], p[1] + drift[1]])
             .collect();
-        self.line(&loose, 0.4 * k, 2.2, 0.3, [INK[0], INK[1], INK[2], 0.7]);
+        self.line(&loose, 0.4 * k, 3.0, 0.3, [INK[0], INK[1], INK[2], 0.7]);
     }
 
     /// Rain under a cloud: quick slanting dashes, new ones each drawing.
@@ -408,7 +474,7 @@ impl<'a> Ink<'a> {
     }
 
     /// The falls: the wash scraped away down each running gully so the lamp shines through, an ink edge
-    /// on its shaded side, a splash at the foot; and, while it rains, thin streams all over the face.
+    /// on its shaded side, a splash at the foot; and, while it rains, a few silver runnels on the face.
     pub fn falls(&mut self, r: &Rock) {
         let v = self.v;
         let k = v.k;
@@ -416,13 +482,12 @@ impl<'a> Ink<'a> {
             if g.flow < 0.004 {
                 continue;
             }
-            let top = v.top(g.x);
-            let wide = (0.3 + 2.4 * g.flow.sqrt()).min(1.9) * k;
-            self.fall(top, g.x, wide, g.flow);
+            self.fall(g);
         }
+        let silver = [0.86, 0.86, 0.92, 0.45];
         for i in 0..NX {
             let s = r.sheen[i];
-            if s < 0.35 || self.rand() > s * 0.5 {
+            if s < 0.5 || self.rand() > s * 0.12 {
                 continue;
             }
             let x = (i as f32 + self.rand()) / NX as f32;
@@ -431,50 +496,72 @@ impl<'a> Ink<'a> {
             if h < 4.0 * k {
                 continue;
             }
-            let y0 = top[1] + h * self.rand() * 0.4;
-            let y1 = y0 + h * (0.2 + 0.4 * self.rand());
+            let y0 = top[1] + h * (0.1 + self.rand() * 0.5);
+            let y1 = y0 + h * (0.08 + 0.2 * self.rand());
             self.seg(
                 [top[0], y0],
-                [top[0] + 0.5 * k, y1.min(v.base)],
-                0.4 * k,
-                LIGHT,
+                [top[0] + 0.4 * k, y1.min(v.base)],
+                0.3 * k,
+                silver,
             );
         }
     }
 
-    /// One fall: a thread of water from the top's lip, narrow where it leaves and widening as it drops,
-    /// breaking into spray in its lowest third, an ink edge on its shaded side, a splash at the foot.
-    fn fall(&mut self, top: [f32; 2], x: f32, wide: f32, flow: f32) {
+    /// One fall: water showing from the top's lip (a gorge) or a ledge partway down (a runnel), narrow
+    /// where it leaves and widening as it drops, holding together to its reach and then only spray; a
+    /// gorge's fall braids into two strands. An ink edge on its shaded side, a splash at the foot.
+    fn fall(&mut self, g: &rock::Gully) {
         let v = self.v;
         let k = v.k;
-        let n = 14;
-        let drop = v.base - top[1] - 1.5 * k;
-        let mut prev = [top[0], top[1] + 1.0 * k];
+        let top = v.top(g.x);
+        let h = v.base - top[1] - 1.5 * k;
+        let deep = g.size.min(1.0);
+        let wide = (0.2 + 2.6 * g.flow.sqrt()).min(3.8) * (0.3 + 0.7 * deep) * k;
+        let strands = if g.size > 0.6 { 2 } else { 1 };
+        let n = 16;
         let mut edge = Vec::with_capacity(n + 1);
-        for j in 1..=n {
-            let f = j as f32 / n as f32;
-            let sway = (f * 8.0 + x * 50.0).sin() * 1.3 * k + (self.rand() - 0.5) * 0.8 * k;
-            let p = [top[0] + sway + f * f * 2.0 * k, top[1] + 1.5 * k + f * drop];
-            let w = wide * (0.5 + 0.6 * f);
-            if f < 0.7 || self.rand() > 0.2 {
-                self.seg(prev, p, w, LIGHT);
+        let mut last = top;
+        for s in 0..strands {
+            let w0 = if s == 0 { wide } else { wide * 0.45 };
+            let off = s as f32 * (wide * 1.3 + 1.0 * k);
+            let mut prev: Option<[f32; 2]> = None;
+            for j in 0..=n {
+                let f = j as f32 / n as f32;
+                if f < g.ledge {
+                    continue;
+                }
+                let sway = (f * 8.0 + g.x * 50.0 + s as f32).sin() * 1.3 * k
+                    + (self.rand() - 0.5) * 0.9 * k;
+                let p = [
+                    top[0] + off + sway + f * f * 2.0 * k,
+                    top[1] + 1.5 * k + f * h,
+                ];
+                let w = w0 * (0.45 + 0.7 * (f - g.ledge) / (1.0 - g.ledge).max(0.1));
+                let whole = f <= g.reach && (f < 0.75 || self.rand() > 0.25);
+                if let (Some(a), true) = (prev, whole) {
+                    self.seg(a, p, w, LIGHT);
+                }
+                if f > g.reach.min(0.7) && self.rand() < 0.6 {
+                    // spray thrown off the thread
+                    let side = if self.rand() < 0.5 { -1.0 } else { 1.0 };
+                    let a = [p[0] + side * (w + 1.5 * k), p[1]];
+                    let b = [a[0] + side * 2.5 * k, a[1] + 3.0 * k];
+                    self.seg(a, b, 0.35 * k, LIGHT);
+                }
+                if s == 0 && f < g.reach.min(0.75) {
+                    edge.push([p[0] - w - 0.6 * k, p[1]]);
+                }
+                prev = Some(p);
+                last = p;
             }
-            if f < 0.72 {
-                edge.push([p[0] - w - 0.5 * k, p[1]]);
-            }
-            if f > 0.66 && self.rand() < 0.5 {
-                // spray thrown off the thread
-                let side = if self.rand() < 0.5 { -1.0 } else { 1.0 };
-                let a = [p[0] + side * (w + 1.5 * k), p[1]];
-                let b = [a[0] + side * 2.5 * k, a[1] + 3.0 * k];
-                self.seg(a, b, 0.4 * k, LIGHT);
-            }
-            prev = p;
         }
-        self.line(&edge, 0.4 * k, 0.7, 0.25, INK);
-        let foot = [prev[0], v.base - 1.0 * k];
+        self.line(&edge, 0.45 * k, 1.0, 0.2, INK);
+        if g.reach < 0.99 {
+            return;
+        }
+        let foot = [last[0], v.base - 1.0 * k];
         let spread = wide * 3.0 + 2.0 * k;
-        for _ in 0..(2 + (flow * 30.0) as usize).min(5) {
+        for _ in 0..(2 + (g.flow * 20.0) as usize).min(6) {
             let a = [
                 foot[0] + (self.rand() - 0.5) * spread * 2.0,
                 foot[1] - self.rand() * 3.0 * k,

@@ -4,8 +4,10 @@
 //!
 //! - the rain: white noise through the four-pole ladder, opening as it falls harder, and its drops a
 //!   sample-and-hold pinging the ladder near its ring, quicker the harder it rains;
-//! - the falls: pink noise through a low ladder, as loud as the water pouring, placed where it pours;
-//! - a touch: the cloud's thunder at once, a low noise swept down through the ladder;
+//! - the falls: pink noise through the ladder with its lowest notes taken out, a roar in the middle of
+//!   the band, as loud as the water pouring, placed where it pours;
+//! - lightning, and a touch: thunder at once, a crack of bright noise and a rumble swept down through the
+//!   ladder;
 //! - the frogs (the three the park names): the trilling frog a pulse wave chopped at its trill rate, the
 //!   shoemaker frog a ringing ladder struck in bursts like hammering nails, the sheep frog a saw through a
 //!   filter that opens and closes on a "baa";
@@ -62,6 +64,7 @@ impl Sound {
             hold: SampleHold::new(0x5A_1D),
             drop_hz: Glide::default(),
             falls: [Ladder::default(); 2],
+            low: [0.0; 2],
             boom: Ladder::default(),
             boom_env: Strike::default(),
             boom_pan: 0.0,
@@ -94,6 +97,8 @@ struct Voice {
     hold: SampleHold,
     drop_hz: Glide,
     falls: [Ladder; 2],
+    /// the falls' lowest notes, followed to be taken out
+    low: [f32; 2],
     boom: Ladder,
     boom_env: Strike,
     boom_pan: f32,
@@ -128,20 +133,20 @@ impl Voice {
                     0.08
                 };
                 let x = f.vco.tick(Wave::Pulse(30), 1380.0 * f.pitch, sr);
-                f.ladder.tick(x, 2600.0, 0.35, sr) * e * chop * 0.22
+                f.ladder.tick(x, 2600.0, 0.35, sr) * e * chop * 0.8
             }
             1 => {
                 // hammering: the ladder rung like a struck nail, six blows at seven a second
                 let blow = (age * 7.0).fract() < 0.004 && age < 0.85;
                 let kick = if blow { 6.0 } else { 0.0 };
-                f.ladder.tick(kick, 1150.0 * f.pitch, 0.97, sr) * 0.55 * e.sqrt()
+                f.ladder.tick(kick, 1150.0 * f.pitch, 0.97, sr) * 1.6 * e.sqrt()
             }
             _ => {
                 // a bleat: a saw with a nanny-goat's wobble, the ladder opening then closing on it
                 let wob = 1.0 + 0.035 * f.lfo.tick(Wave::Triangle, 7.5, sr);
                 let x = f.vco.tick(Wave::Saw, 410.0 * f.pitch * wob, sr);
                 let open = (age / 0.12).min(1.0) * (1.0 - (age / 0.6).min(1.0)) * 4.0;
-                f.ladder.tick(x, 350.0 + 1700.0 * open.min(1.0), 0.55, sr) * e * 0.3
+                f.ladder.tick(x, 350.0 + 1700.0 * open.min(1.0), 0.55, sr) * e * 0.9
             }
         }
     }
@@ -154,9 +159,9 @@ impl Voice {
         // rain: noise through the ladder, brighter as it pours
         let w = self.noise.white();
         let cut = 900.0 + 4200.0 * rain;
-        let hiss_l = self.rain[0].tick(w, cut, 0.15, sr) * rain * 0.33;
+        let hiss_l = self.rain[0].tick(w, cut, 0.15, sr) * rain * 0.26;
         let w2 = self.noise.white();
-        let hiss_r = self.rain[1].tick(w2, cut, 0.15, sr) * rain * 0.33;
+        let hiss_r = self.rain[1].tick(w2, cut, 0.15, sr) * rain * 0.26;
         // drops on rock: sample-and-hold steps pinging the ladder, faster as it rains harder
         let (v, took) = self.hold.tick(6.0 + 110.0 * rain, sr);
         let hz = self.drop_hz.to(700.0 + 2600.0 * v, 0.02);
@@ -167,20 +172,27 @@ impl Voice {
         };
         let drop = self.drops.tick(kick, hz, 0.93, sr) * 0.3;
         let dl = (1.0 - v) * 0.6 + 0.4;
-        // the falls: pink noise, low and full
-        let p = self.pink.tick(self.noise.white());
-        let roar_l = self.falls[0].tick(p, 260.0 + 700.0 * falls, 0.1, sr) * falls * 1.1;
-        let p2 = self.pink.tick(self.noise.white());
-        let roar_r = self.falls[1].tick(p2, 260.0 + 700.0 * falls, 0.1, sr) * falls * 1.1;
-        // thunder: a low rumble swept down
+        // the falls: pink noise, its lowest notes taken out so the thunder has the bottom to itself
+        let mut roar = [0.0f32; 2];
+        let low_k = 1.0 - (-std::f32::consts::TAU * 240.0 / sr).exp();
+        for (i, out) in roar.iter_mut().enumerate() {
+            let p = self.pink.tick(self.noise.white());
+            let x = self.falls[i].tick(p, 520.0 + 900.0 * falls, 0.1, sr);
+            self.low[i] += (x - self.low[i]) * low_k;
+            *out = (x - self.low[i]) * falls * 0.5;
+        }
+        let [roar_l, roar_r] = roar;
+        // thunder: a crack of bright noise, then a rumble swept down
         let b = self.boom_env.tick(sr);
         let age = self.boom_env.age().min(10.0);
         let rumble = if b > 0.0 {
             let x = self.noise.white() * 3.0;
+            let crack = self.noise.white() * (-age * 11.0).exp() * 1.4;
             self.boom
-                .tick(x, 520.0 * (-age * 1.6).exp() + 55.0, 0.3, sr)
+                .tick(x, 900.0 * (-age * 1.4).exp() + 60.0, 0.3, sr)
                 * b
-                * 0.9
+                * 3.2
+                + crack * b
         } else {
             rest(self.boom.tick(0.0, 60.0, 0.3, sr))
         };

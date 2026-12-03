@@ -43,8 +43,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let bend = q.y - sin(q.x / (8.0 * k)) * 5.0 * k;
     if (abs(bend) < 0.6 * k && abs(q.x) < 24.0 * k) { c = c * 0.5; }
   }
-  // the print's grain, coarse at 16 mm, strongest in the mid-tones
-  let g = hash2(floor(px / (2.2 * k)) + vec2<f32>(f * 1.7, f * 0.9)) - 0.5;
+  // the print's grain, soft clumps at 16 mm, new each frame, strongest in the mid-tones
+  let gp = px / (1.3 * k) + vec2<f32>(hash2(vec2<f32>(f, 3.0)), hash2(vec2<f32>(f, 4.0))) * 97.0;
+  let g = (noise2(gp) + noise2(gp * 0.47 + 11.0) - 1.0) * 0.8;
   let lum = dot(c, vec3<f32>(0.3, 0.55, 0.15));
   c = c * (1.0 + g * 0.11 * (1.0 - abs(lum - 0.5)));
   return vec4<f32>(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);

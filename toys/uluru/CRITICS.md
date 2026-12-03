@@ -51,3 +51,34 @@ Maker's answer: the clouds' pen now goes round twice, a firm line and a looser o
 Left open: the falls' evenness, and whether the clouds look enough like Petty's line; *Leisure*'s frames
 could not be seen (no legitimate stream found), so a critic who can watch it should judge the likeness.
 Conductor: done after 3 rounds (the cap); the last two rounds' weakest things were polish.
+
+## Round 1 fresh critic · 2026-12-03 ET · build 3c4c7a60 · fresh critic (from the film, stills and sound)
+First: make it rain on the rock and watch the desert come alive; the frogs' little calls are the charm,
+burgundy rock under a grey sky the right drama. | Weakest: the falls: about 18 cream bars of one width,
+evenly spaced, top to bottom; the rock reads as a barcode or a picket fence. | Change, ranked: (1) uneven
+falls: a few big ones, thin threads, gaps of dry rock, varied width and length; (2) the pen line is a clean
+single-weight line and hardly boils: make it scratchy, weight-varying, hatched, visibly wobbling; (3)
+start dry and let the storm arrive in the first second or two; (4) rock under running water must darken
+(the switch still showed falls on orange rock); (5) the ground's mottling and the sky's grain are blocky,
+pixel-stepped at full size. Sound: flat broadband rain throughout, no thunder transient and no frog tones
+in the spectrogram, though lightning shows at about 4 s. Also film a cloud drag. | Ship: no.
+
+Maker's answer: all taken but one note.
+- (1) Fifteen gullies, unevenly spaced: three gorges whose catchments take most of the top, so they carry
+  most of the water as big braided falls from lip to foot; the rest are runnels, thin, some springing
+  from a ledge partway down and blowing into spray before the foot, with stretches of plain rock between.
+  The silver sheen is now a few soft streaks, not a stripe in every column. The real gorges (Kantju and
+  its neighbours, the Muṯitjulu side) are not placed: they are in the stretch the park asks not to be
+  filmed or painted, so the big falls stand in invented clefts.
+- (2) The pen presses harder and lighter along every line, sways as well as jitters each drawing (about
+  twice the boil), goes round the rock's outline twice, and hatches: scratches along the rock's foot,
+  crossed at its shaded east end, and under each cloud. Fewer, broken ribs.
+- (3) The opening is dry red rock with a storm rolling in from the west, raining as it comes; lightning
+  at 0.9 s, the first falls within two seconds.
+- (4) Running falls darken a wider streak of rock, wider for a gorge. The still that showed falls on
+  orange rock was the "Wet rock darkens" switch turned off, which is what that switch shows.
+- (5) The ground's spinifex dabs are soft-edged octaves of turned noise with a drying rim; the washes
+  granulate finely; the film grain is soft clumps, new each frame, instead of square cells.
+- Sound: the falls' lowest notes are taken out (they were masking everything below 200 Hz); thunder now
+  has a crack of bright noise before a louder rumble; the frogs are about twice as loud; the rain a
+  little quieter. A cloud-drag film is in the evidence.

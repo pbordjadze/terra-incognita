@@ -20,7 +20,9 @@ all made by code.
 - So the toy draws the whole rock from far off, as from the public sunset viewing area to its west, with
   no feature of the face drawn from any picture: the outline is a made-up loaf (`rock::profile`), the ribs
   and gullies are placed at random. Muṯitjulu Waterhole, which the brief named, is **not** drawn: it sits
-  inside the no-filming, no-painting area. The water at the foot is generic claypans on the open plain
+  inside the no-filming, no-painting area. Nor are the real gorges where the biggest falls run (Kantju
+  Gorge and its neighbours on the north-east and south faces, the most sensitive stretch): the few big
+  falls stand in invented clefts. The water at the foot is generic claypans on the open plain
   (the trilling frog's own breeding place, below). No Aboriginal art style is used anywhere.
 - `PLACE` (the sunset viewing area, about 131.013° E, 25.337° S) is our own reading of the park map,
   rounded; it only places the toy's light.
@@ -58,9 +60,12 @@ fall a few seconds after the rain over its catchment stops.
 
 How the toy follows them (`rock.rs`), and what is ours:
 
-- Bare rock sheds rain: each of 22 gullies has a catchment on the top; rain on it is held as a film and,
-  once the film is full, drains into the gully's fall (`FILM`, `DRAIN`). That matches "pool on top ... and
-  then stream off"; the numbers, and the gullies' places, are ours.
+- Bare rock sheds rain: each of 15 gullies has a catchment on the top; rain on it is held as a film and,
+  once the film is full, drains into the gully's fall (`FILM`, `DRAIN`). Three are gorges whose catchments
+  reach far along the top, so a few big falls carry most of the water and thin runnels, some springing
+  from ledges partway down and blowing apart into spray, run between them over stretches of dry rock.
+  That matches "pool on top ... and then stream off"; the numbers, and the gullies' sizes and places, are
+  ours.
 - Wet rock darkens from red to burgundy and black, and shines silver while the rain is on it (`wet`,
   `sheen`), drying back with a half-life of 9 s (our compression of what takes far longer).
 - The claypans fill from the falls and the rain and seep away; the sand under them soaks, and when it is
@@ -112,7 +117,8 @@ How the toy follows the process:
   transparencies), so the whole ink layer jumps by under a point.
 - The Bolex over the glass (`camera.wgsl`): the plate lit from underneath by a warm lamp focused through
   lenses, a hot middle falling off to the corners; single-frame exposure flicker; the 16 mm gate's weave;
-  dust and a hair on the glass; coarse 16 mm grain; a 16 mm print's softness.
+  dust and a hair on the glass; 16 mm grain in soft clumps; a 16 mm print's softness. The washes settle
+  into fine granules as pigment does.
 - Invented: the palette (we have not seen *Leisure*'s frames: no legitimate stream was found; the Internet
   Archive item is access-restricted), the exact line weights, the loops' sizes, the lamp's falloff. Petty
   also mixed cut-outs and photographs into his films; this toy uses only pen and wash.

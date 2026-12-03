@@ -8,7 +8,7 @@
 /// Columns the screen's width is cut into for the rain and the rock's wetness.
 pub const NX: usize = 160;
 /// Gullies down the face the falls run in.
-pub const GULLIES: usize = 22;
+pub const GULLIES: usize = 15;
 /// The most clouds in the sky at once.
 const MAX_CLOUDS: usize = 5;
 /// Claypans on the plain below the rock: where (x 0..1 of the width, y 0..1 of the ground's depth below the
@@ -34,6 +34,9 @@ const FILM: f32 = 0.004;
 /// How fast a full catchment drains into its fall (per second): the falls stop a few seconds after the
 /// rain does, as they stop within minutes in the real rain.
 const DRAIN: f32 = 0.55;
+/// A typical catchment's width: a fall's flow is its catchment's spill over this, so a gorge draining a
+/// long stretch of the top pours many times what a runnel does.
+const CLEFT: f32 = 0.06;
 /// Seconds for wet rock to dry back to half its darkness, and for its silver sheen to go.
 const DRY_HALF: f32 = 9.0;
 const SHEEN_HALF: f32 = 2.5;
@@ -76,6 +79,8 @@ pub struct Cloud {
     pub aim: [f32; 2],
     /// seconds since it formed (it swells into being)
     pub age: f32,
+    /// a push from the west it is still riding as it arrives (width per second, dying away)
+    pub push: f32,
     pub seed: u32,
 }
 
@@ -88,6 +93,12 @@ pub struct Gully {
     pub b: f32,
     pub store: f32,
     pub flow: f32,
+    /// how deep a cleft it is: a few big gorges (about 1) and many shallow runnels (0.1..0.4)
+    pub size: f32,
+    /// how far down the face (0..1) its water shows, and how far down it holds together before it is
+    /// all spray: a big fall runs top to foot, a thread springs from a ledge and blows apart partway
+    pub ledge: f32,
+    pub reach: f32,
     /// which claypan it runs out to (or none: it soaks into the sand at the foot)
     pub pan: Option<usize>,
 }
@@ -198,38 +209,63 @@ impl Rock {
         (self.seed >> 8) as f32 / (1u32 << 24) as f32
     }
 
-    /// The gullies, unevenly spaced along the face (none on the steepest ends), each with its catchment
-    /// reaching halfway to its neighbours, and each running out to the claypan below it, if one is near.
+    /// The gullies, unevenly spaced along the face with stretches of plain rock between: a few big gorges
+    /// whose catchments reach far along the top, and many shallow runnels between them taking little;
+    /// none on the steepest ends. Each runs out to the claypan below it, if one is near.
     fn lay_gullies(&mut self) {
         let mut xs = Vec::with_capacity(GULLIES);
-        for i in 0..GULLIES {
-            let f = (i as f32 + 0.5) / GULLIES as f32;
-            let j = (self.rand() - 0.5) * 1.4 / GULLIES as f32;
-            xs.push(X0 + (X1 - X0) * (0.04 + 0.92 * f) + j);
+        let mut at = 0.0;
+        for _ in 0..GULLIES {
+            let r = self.rand();
+            at += 0.25 + r * r * 2.6;
+            xs.push(at);
         }
+        let span = at + 0.4;
+        for x in &mut xs {
+            *x = X0 + (X1 - X0) * (0.05 + 0.9 * *x / span);
+        }
+        // the gorges: three, spread along the face, never at its ends
+        let mut size = [0.0f32; GULLIES];
+        for s in size.iter_mut() {
+            let r = self.rand();
+            *s = 0.08 + 0.32 * r * r;
+        }
+        for third in 0..3 {
+            let lo = 1 + third * (GULLIES - 2) / 3;
+            let hi = 1 + (third + 1) * (GULLIES - 2) / 3;
+            let i = lo + ((self.rand() * (hi - lo) as f32) as usize).min(hi - lo - 1);
+            size[i] = 0.85 + 0.5 * self.rand();
+        }
+        // a catchment's edge sits between two gullies, much nearer the shallower: a gorge drains most of the top
+        let edge = |i: usize| {
+            let (p, q) = (size[i].powf(1.5), size[i + 1].powf(1.5));
+            xs[i] + (xs[i + 1] - xs[i]) * p / (p + q)
+        };
         for i in 0..GULLIES {
-            let a = if i == 0 {
-                X0
-            } else {
-                0.5 * (xs[i - 1] + xs[i])
-            };
-            let b = if i + 1 == GULLIES {
-                X1
-            } else {
-                0.5 * (xs[i] + xs[i + 1])
-            };
+            let a = if i == 0 { X0 } else { edge(i - 1) };
+            let b = if i + 1 == GULLIES { X1 } else { edge(i) };
             let pan = PANS
                 .iter()
                 .enumerate()
                 .filter(|(_, p)| (p.0 - xs[i]).abs() < p.2 * 0.75)
                 .min_by(|p, q| (p.1 .0 - xs[i]).abs().total_cmp(&(q.1 .0 - xs[i]).abs()))
                 .map(|(k, _)| k);
+            let big = size[i] > 0.6;
+            let ledge = if big {
+                0.0
+            } else {
+                self.rand() * self.rand() * 0.45
+            };
+            let reach = if big { 1.0 } else { 0.45 + 0.55 * self.rand() };
             self.gullies.push(Gully {
                 x: xs[i],
                 a,
                 b,
                 store: 0.0,
                 flow: 0.0,
+                size: size[i],
+                ledge,
+                reach: reach.max(ledge + 0.25),
                 pan,
             });
         }
@@ -277,6 +313,7 @@ impl Rock {
             held: None,
             aim: [x, y],
             age: 0.0,
+            push: 0.0,
             seed,
         });
         Some(self.clouds.len() - 1)
@@ -387,7 +424,8 @@ impl Rock {
                 c.y += (c.aim[1] - c.y) * k;
                 c.water = (c.water + dt * 0.3).min(1.6);
             } else {
-                c.x += WIND * dt;
+                c.x += (WIND + c.push) * dt;
+                c.push *= (-dt * 1.1).exp();
                 // a young storm is still building
                 if c.age < 7.0 {
                     c.water = (c.water + dt * 0.18).min(1.6);
@@ -445,7 +483,7 @@ impl Rock {
             if sheds {
                 g.store += caught * dt;
                 let over = (g.store - FILM).max(0.0);
-                g.flow = over * DRAIN / (g.b - g.a).max(0.01);
+                g.flow = over * DRAIN / CLEFT;
                 g.store -= over * DRAIN * dt;
             } else {
                 // a porous rock would drink it: nothing runs
@@ -464,8 +502,9 @@ impl Rock {
         // a running fall keeps its own streak of rock wet
         for g in &self.gullies {
             let i = ((g.x * NX as f32) as usize).min(NX - 1);
-            let f = (g.flow * 6.0).min(1.0) * dt * 2.0;
-            for j in i.saturating_sub(1)..(i + 2).min(NX) {
+            let f = (g.flow * 6.0).min(1.0) * dt * 3.0;
+            let half = 1 + (g.size * 2.5) as usize;
+            for j in i.saturating_sub(half)..(i + half + 1).min(NX) {
                 self.wet[j] = (self.wet[j] + f).min(1.0);
                 self.sheen[j] = (self.sheen[j] + f).min(1.0);
             }
@@ -558,23 +597,20 @@ impl Rock {
         self.listen();
     }
 
-    /// The opening: a storm already over the rock, run on until the falls are pouring and the first frogs
-    /// are out.
-    /// The opening: a storm just arrived over the rock's western half, the first falls beginning to pour
-    /// under it and the rest of the face still red, a second cloud building to the east, and the frogs
-    /// already out at the claypans from the last rain; its first stroke of lightning a second in.
+    /// The opening: the rock dry and red, a storm rolling in from the west over its western half, already
+    /// raining as it comes, a second cloud building to the east, and the frogs still at the claypans from
+    /// the last rain; its first stroke of lightning a second in.
     pub fn open(&mut self) {
-        self.cloud(0.26, 0.23, 1.9);
-        self.cloud(0.7, 0.29, 0.15);
+        self.cloud(0.0, 0.23, 1.9);
+        self.cloud(0.72, 0.29, 0.15);
         if let Some(c) = self.clouds.first_mut() {
-            c.age = 5.0;
+            c.age = 1.0;
+            c.rain = 0.55;
+            c.push = 0.3;
         }
         self.pans = [0.5, 0.3, 0.45];
         self.soak = [0.5, 0.42, 0.3];
-        for _ in 0..24 {
-            self.step(1.0 / 20.0);
-        }
-        self.pending = Some(1.0);
+        self.pending = Some(0.9);
     }
 
     /// The sky cleared and the rock dry, as after a storm has long passed.

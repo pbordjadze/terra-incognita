@@ -20,6 +20,26 @@ fn profile(x: f32) -> f32 {
   return clamp(body * tilt * swell, 0.0, 1.05);
 }
 
+// Smooth noise in octaves, each turned against the last, so no grid shows through.
+fn fbm(p: vec2<f32>) -> f32 {
+  var q = p;
+  var a = 0.0;
+  var amp = 0.5;
+  for (var i = 0; i < 4; i = i + 1) {
+    a = a + amp * noise2(q);
+    q = vec2<f32>(0.8 * q.x - 0.6 * q.y, 0.6 * q.x + 0.8 * q.y) * 2.03 + vec2<f32>(1.7, 9.2);
+    amp = amp * 0.5;
+  }
+  return a / 0.9375;
+}
+
+// Pigment settling in the paper's tooth: fine soft specks, darker where it pools.
+fn granules(px: vec2<f32>, k: f32) -> f32 {
+  let a = noise2(px / (1.6 * k));
+  let b = noise2(vec2<f32>(0.8 * px.x - 0.6 * px.y, 0.6 * px.x + 0.8 * px.y) / (3.4 * k) + 31.0);
+  return (a + b - 1.0);
+}
+
 // A brushed wash's unevenness: streaks along the brush's direction, pooling darker at its edges.
 fn brush(px: vec2<f32>, k: f32, along: vec2<f32>, seed: f32) -> f32 {
   let a = noise2(px / (along * k) + vec2<f32>(seed, seed * 1.7));
@@ -51,13 +71,14 @@ fn sky(px: vec2<f32>, k: f32, c: vec4<f32>) -> vec3<f32> {
   // a broad wash laid from the top, thinning toward the horizon, left unpainted in a few brush gaps
   var t = mix(vec3<f32>(0.56, 0.60, 0.78), vec3<f32>(0.98, 0.90, 0.78), smoothstep(0.1, 0.98, v));
   // the brush's broad diagonal sweeps, a second coat here and there
-  let sweep = noise2(vec2<f32>((px.x + px.y * 0.6) / (120.0 * k), (px.y - px.x * 0.3) / (30.0 * k)));
+  let sweep = fbm(vec2<f32>((px.x + px.y * 0.6) / (120.0 * k), (px.y - px.x * 0.3) / (30.0 * k)));
   t = t * (1.0 - 0.10 * smoothstep(0.55, 0.8, sweep) * (1.0 - v));
   // the storm's grey over its clouds, and its rain a veil hanging to the ground
   t = t * (1.0 - 0.22 * c.w * smoothstep(0.0, 0.5, v));
   let veil = c.z * smoothstep(0.25, 0.55, v);
   let streak = noise2(vec2<f32>(px.x / (5.0 * k) - px.y / (28.0 * k), 0.0));
   t = t * (1.0 - veil * (0.20 + 0.10 * streak));
+  t = t * (1.0 + 0.035 * granules(px, k));
   return t * (1.0 + brush(px, k, vec2<f32>(90.0, 18.0), 1.0));
 }
 
@@ -71,9 +92,10 @@ fn rock(px: vec2<f32>, k: f32, c: vec4<f32>, h: f32) -> vec3<f32> {
   let up = clamp((u.p0.x - px.y) / max(h, 1.0), 0.0, 1.0);
   t = t * (0.86 + 0.2 * up * (1.0 - c.x));
   // the sheen: the wet paint wiped back in streaks down the face so the lamp shines through, silver
-  let streaks = noise2(vec2<f32>(px.x / (3.0 * k), px.y / (60.0 * k)));
-  let shine = c.y * smoothstep(0.45, 0.8, streaks);
-  t = mix(t, vec3<f32>(0.84, 0.87, 0.92), shine * 0.75);
+  let streaks = fbm(vec2<f32>(px.x / (9.0 * k), px.y / (90.0 * k)));
+  let shine = c.y * smoothstep(0.55, 0.8, streaks);
+  t = mix(t, vec3<f32>(0.72, 0.74, 0.82), shine * 0.45);
+  t = t * (1.0 + 0.06 * granules(px, k));
   return t * (1.0 + brush(px, k, vec2<f32>(8.0, 70.0), 7.0));
 }
 
@@ -81,9 +103,13 @@ fn ground(px: vec2<f32>, k: f32, c: vec4<f32>) -> vec3<f32> {
   let base = u.p0.x;
   let d = (px.y - base) / (u.size.y - base);
   var t = mix(vec3<f32>(0.86, 0.58, 0.42), vec3<f32>(0.92, 0.48, 0.27), smoothstep(0.0, 0.5, d));
-  // spinifex: dabs of a dull green, smaller far off
-  let s = noise2(px / (vec2<f32>(18.0, 4.0) * k * (0.4 + d)));
-  if (s > 0.80) { t = mix(t, vec3<f32>(0.74, 0.70, 0.46), 0.6); }
+  // spinifex: soft dabs of a dull green, smaller far off, each with the darker rim a drying wash leaves
+  let s = fbm(px / (vec2<f32>(46.0, 13.0) * k * (0.4 + d)));
+  let dab = smoothstep(0.58, 0.68, s);
+  let rim = dab * (1.0 - smoothstep(0.68, 0.76, s));
+  t = mix(t, vec3<f32>(0.74, 0.70, 0.46), dab * 0.5);
+  t = t * (1.0 - 0.10 * rim);
+  t = t * (1.0 + 0.07 * granules(px, k));
   // the far plain paler and cooler, as a quick second wash laid over the first
   t = mix(t, vec3<f32>(0.90, 0.72, 0.62), (1.0 - smoothstep(0.0, 0.25, d)) * 0.6);
   // the rain darkens the sand under it
