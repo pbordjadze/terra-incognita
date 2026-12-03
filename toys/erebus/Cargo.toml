@@ -1,0 +1,23 @@
+[package]
+name = "erebus"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Erebus (a working title): the fumarolic ice towers and caves high on Mount Erebus, Antarctica, built by the volcano's steam, its lava lake bursting behind. Shot in many exposures through mattes on a 35 mm animation camera, as Bob Stenhouse made The Frog, the Dog and the Devil (National Film Unit, Wellington, 1986)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "erebus-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
