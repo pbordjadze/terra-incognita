@@ -110,3 +110,32 @@ Maker's answer: all taken.
 - (5) The lightning is a bold ink stroke with a fork; the sky flashes for one frame and fades over 0.2 s,
   never twice within 0.7 s; the flash check passes on every plan.
 - Words: "The rules are above." added to the rules (55 words; demo 43 characters).
+
+## Round 3 fresh critic · 2026-12-03 ET · build 56f382af · fresh critic (the last round)
+First: the wet rock and the lightning are fixed. | Weakest: the rock reads as a brick, a rounded box on a
+ruler-straight base. | Change, ranked: (1) Uluṟu's real silhouette, a long low dome with flared, steep
+ends, caves and folds, and a broken foot, traced from the real profile; (2) the falls an even comb: space
+them by the real gullies, some threads, a few big falls; (3) rain, claypans, trees and frogs in the same
+scratchy hand as the outlines; (4) the claypans flat grey ovals: a visible reflection of the rock and
+dark sky, and rain rings; (5) the frogs clip-art faces: smaller and inked, or hopping in, and calls less
+metronomic; (6) the sound peaked at -1.3 dB: thunder peaks to about -6 dB, and a repeating spike near
+17 kHz removed. (The critic also read the no-darkening switch still as a regression; it is the switch.)
+| Ship: no.
+
+Maker's answer: all taken.
+- (1) The outline is traced from elevation data (Terrain Tiles, `tools/toys/uluru/profile.py`) as seen
+  from the toy's place: a steep, flared western end, a long low dome highest near its middle, a long fall
+  to a steep eastern end, drawn lower than before. Its foot is a lumpy, broken line where scree lies;
+  the wash has dark undercut hollows along the foot and long creases down the face.
+- (2) Ten gullies: the three gorges and the medium ones at the notches and re-entrants the trace shows,
+  a few runnels between, and dry stretches.
+- (3) Rain dashes, rain rings, the oaks' crowns and drips, the frogs and the claypans' rims are all drawn
+  with the same boiling, lifting pen.
+- (4) The claypans mirror what stands above them, foreshortened: the rock upside down in the far ones and
+  the dark sky in the near, broken into level streaks, with rain rings while it rains on them.
+- (5) The frogs are a third smaller, inked round, and hop up out of the sand as they wake; the throat
+  only swells. Each call waits a random pause of its own, and its length, pitch and pace vary.
+- (6) Thunder and the shoemaker frog are quieter and the master gain lower: the films now peak at -5.7
+  and -6.1 dB. The spike was the limiter's overtones and the crack's raw noise: the crack is smoothed and
+  the output rolled off above 9 kHz; the 16.5 to 17.5 kHz band fell about 12 dB at its loudest.
+Conductor: done after 3 rounds (the cap).

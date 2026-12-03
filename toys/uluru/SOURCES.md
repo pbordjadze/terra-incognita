@@ -18,12 +18,18 @@ all made by code.
   sensitive sites "is prohibited"; for the north-east face, Aṉangu ask photographers to "only take wide
   shots from a distance".
 - So the toy draws the whole rock from far off, as from the public sunset viewing area to its west, with
-  no feature of the face drawn from any picture: the outline is a made-up loaf (`rock::profile`), the ribs
-  and gullies are placed at random. Muṯitjulu Waterhole, which the brief named, is **not** drawn: it sits
-  inside the no-filming, no-painting area. Nor are the real gorges where the biggest falls run (Kantju
-  Gorge and its neighbours on the north-east and south faces, the most sensitive stretch): the few big
-  falls stand in invented clefts. The water at the foot is generic claypans on the open plain
+  no feature of the face drawn from any picture: the outline (`rock::PROFILE`) is traced from elevation
+  data, below, as seen from the toy's `PLACE`; the bigger gullies sit at the notches and re-entrants that
+  trace shows, and the runnels between them, the ribs, caves and creases are placed by us. Muṯitjulu Waterhole, which the brief named, is **not** drawn: it sits
+  inside the no-filming, no-painting area. Nor is any gorge drawn from a picture: the falls stand only at the rough places the 10 m
+  elevation data shows, with nothing of a gorge's detail. The water at the foot is generic claypans on the open plain
   (the trilling frog's own breeding place, below). No Aboriginal art style is used anywhere.
+- Terrain Tiles (Mapzen and AWS Open Data, https://registry.opendata.aws/terrain-tiles/), zoom 14 around
+  the rock, built from SRTM and other public elevation data: `tools/toys/uluru/profile.py` casts a ray for
+  each bearing across the rock from `PLACE` and keeps the skyline's height, normalised (a steep western
+  end, a long low dome highest near its middle, a long fall to a steep eastern end). At about 10 m a pixel
+  the face's gullies barely show, so their places are rough. The toy draws the rock relatively taller
+  than it is (about one to five, not the real one to ten), and its broken foot is ours.
 - `PLACE` (the sunset viewing area, about 131.013° E, 25.337° S) is our own reading of the park map,
   rounded; it only places the toy's light.
 
@@ -60,12 +66,12 @@ fall a few seconds after the rain over its catchment stops.
 
 How the toy follows them (`rock.rs`), and what is ours:
 
-- Bare rock sheds rain: each of 15 gullies has a catchment on the top; rain on it is held as a film and,
-  once the film is full, drains into the gully's fall (`FILM`, `DRAIN`). Three are gorges whose catchments
+- Bare rock sheds rain: each of 10 gullies has a catchment on the top; rain on it is held as a film and,
+  once the film is full, drains into the gully's fall (`FILM`, `DRAIN`). Three are gorges (the deepest notches in the traced outline) whose catchments
   reach far along the top, so a few big falls carry most of the water and thin runnels, some springing
   from ledges partway down and blowing apart into spray, run between them over stretches of dry rock.
-  That matches "pool on top ... and then stream off"; the numbers, and the gullies' sizes and places, are
-  ours.
+  That matches "pool on top ... and then stream off"; the numbers and the gullies' sizes are ours,
+  their places rough (above).
 - Wet rock darkens from red to burgundy and black, and shines silver while the rain is on it (`wet`,
   `sheen`), drying back with a half-life of 9 s (our compression of what takes far longer).
 - The claypans fill from the falls and the rain and seep away; the sand under them soaks, and when it is

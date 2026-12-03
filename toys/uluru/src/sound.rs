@@ -65,6 +65,8 @@ impl Sound {
             drop_hz: Glide::default(),
             falls: [Ladder::default(); 2],
             low: [0.0; 2],
+            crack: 0.0,
+            top: [0.0; 2],
             boom: Ladder::default(),
             boom_env: Strike::default(),
             boom_pan: 0.0,
@@ -86,6 +88,8 @@ struct Frog {
     queued: f32,
     pan: f32,
     pitch: f32,
+    /// this call's pace: its trill's chop, its hammering's blows (a second)
+    rate: f32,
 }
 
 struct Voice {
@@ -99,6 +103,10 @@ struct Voice {
     falls: [Ladder; 2],
     /// the falls' lowest notes, followed to be taken out
     low: [f32; 2],
+    /// the thunder's crack, smoothed
+    crack: f32,
+    /// the last smoothing of the output
+    top: [f32; 2],
     boom: Ladder,
     boom_env: Strike,
     boom_pan: f32,
@@ -112,13 +120,18 @@ impl Voice {
     fn frog(&mut self, kind: usize, sr: f32) -> f32 {
         let n = self.noise.uniform();
         let f = &mut self.frogs[kind];
-        if !f.env.sounding() && f.queued >= 1.0 {
+        // a waiting call starts after a pause of its own, so the chorus never keeps time
+        if !f.env.sounding() && f.queued >= 1.0 && n < 2.5 / sr {
+            let m = self.noise.uniform();
+            let f = &mut self.frogs[kind];
             f.queued -= 1.0;
-            f.pan = n * 1.6 - 0.8;
-            f.pitch = 0.94 + 0.12 * n;
+            f.pan = m * 1.6 - 0.8;
+            f.pitch = 0.92 + 0.16 * m;
+            f.rate = [24.0, 7.0, 7.5][kind] * (0.8 + 0.4 * self.noise.uniform());
             let (a, d) = [(0.03, 0.9), (0.001, 1.0), (0.04, 0.6)][kind];
-            f.env.start(a, d);
+            f.env.start(a, d * (0.65 + 0.7 * self.noise.uniform()));
         }
+        let f = &mut self.frogs[kind];
         if !f.env.sounding() {
             return 0.0;
         }
@@ -127,7 +140,7 @@ impl Voice {
         match kind {
             0 => {
                 // the trill: a pulse near 2 kHz chopped some 24 times a second
-                let chop = if f.lfo.tick(Wave::Pulse(45), 24.0, sr) > 0.0 {
+                let chop = if f.lfo.tick(Wave::Pulse(45), f.rate, sr) > 0.0 {
                     1.0
                 } else {
                     0.08
@@ -137,13 +150,13 @@ impl Voice {
             }
             1 => {
                 // hammering: the ladder rung like a struck nail, six blows at seven a second
-                let blow = (age * 7.0).fract() < 0.004 && age < 0.85;
+                let blow = (age * f.rate).fract() < 0.004 && age < 0.85;
                 let kick = if blow { 6.0 } else { 0.0 };
-                f.ladder.tick(kick, 1800.0 * f.pitch, 0.97, sr) * 2.0 * e.sqrt()
+                f.ladder.tick(kick, 1800.0 * f.pitch, 0.97, sr) * 1.3 * e.sqrt()
             }
             _ => {
                 // a bleat: a saw with a nanny-goat's wobble, the ladder opening then closing on it
-                let wob = 1.0 + 0.035 * f.lfo.tick(Wave::Triangle, 7.5, sr);
+                let wob = 1.0 + 0.035 * f.lfo.tick(Wave::Triangle, f.rate, sr);
                 let x = f.vco.tick(Wave::Saw, 520.0 * f.pitch * wob, sr);
                 let open = (age / 0.12).min(1.0) * (1.0 - (age / 0.6).min(1.0)) * 4.0;
                 f.ladder.tick(x, 450.0 + 2600.0 * open.min(1.0), 0.6, sr) * e * 1.1
@@ -187,11 +200,14 @@ impl Voice {
         let age = self.boom_env.age().min(10.0);
         let rumble = if b > 0.0 {
             let x = self.noise.white() * 3.0;
-            let crack = self.noise.white() * (-age * 11.0).exp() * 1.4;
+            // the crack's noise softened by the ladder's neighbour, a one-pole, so it has no fizz at the top
+            let w = self.noise.white();
+            self.crack += (w - self.crack) * 0.35;
+            let crack = self.crack * (-age * 11.0).exp() * 0.7;
             self.boom
                 .tick(x, 900.0 * (-age * 1.4).exp() + 60.0, 0.3, sr)
                 * b
-                * 3.2
+                * 0.9
                 + crack * b
         } else {
             rest(self.boom.tick(0.0, 60.0, 0.3, sr))
@@ -236,9 +252,13 @@ impl Synth for Voice {
                 g.to(t, rate);
             }
             let (l, r) = self.sample(sr);
-            let l = soft(self.track[0].tick(l, sr) * 1.5);
-            let r = soft(self.track[1].tick(r, sr) * 1.5);
-            put(frame, l, r);
+            let l = soft(self.track[0].tick(l, sr) * 1.1);
+            let r = soft(self.track[1].tick(r, sr) * 1.1);
+            // the limiter's own overtones rolled off above the optical track's band
+            let k = 1.0 - (-std::f32::consts::TAU * 9000.0 / sr).exp();
+            self.top[0] += (l - self.top[0]) * k;
+            self.top[1] += (r - self.top[1]) * k;
+            put(frame, self.top[0], self.top[1]);
         }
     }
 }

@@ -7,17 +7,32 @@
 const X0: f32 = 0.03;
 const X1: f32 = 0.97;
 
-// rock::profile, the same loaf.
+// rock::PROFILE and rock::profile: the rock's traced outline.
+var<private> PROFILE: array<f32, 97> = array<f32, 97>(
+  0.000, 0.128, 0.199, 0.251, 0.302, 0.356, 0.417, 0.497, 0.605, 0.684, 0.699, 0.695,
+  0.702, 0.716, 0.729, 0.738, 0.749, 0.763, 0.780, 0.796, 0.808, 0.817, 0.827, 0.837,
+  0.844, 0.847, 0.852, 0.861, 0.870, 0.875, 0.880, 0.890, 0.898, 0.901, 0.901, 0.900,
+  0.900, 0.902, 0.907, 0.918, 0.934, 0.949, 0.960, 0.968, 0.974, 0.980, 0.988, 0.995,
+  0.999, 1.000, 1.000, 0.998, 0.994, 0.989, 0.982, 0.976, 0.973, 0.970, 0.965, 0.961,
+  0.957, 0.952, 0.945, 0.937, 0.932, 0.929, 0.925, 0.920, 0.916, 0.914, 0.905, 0.890,
+  0.880, 0.877, 0.873, 0.857, 0.832, 0.809, 0.793, 0.781, 0.767, 0.750, 0.731, 0.710,
+  0.687, 0.673, 0.663, 0.647, 0.613, 0.556, 0.485, 0.404, 0.319, 0.226, 0.154, 0.098,
+  0.000
+);
+
 fn profile(x: f32) -> f32 {
-  let u = (x - X0) / (X1 - X0) * 2.0 - 1.0;
-  if (u < -1.0 || u > 1.0) { return 0.0; }
-  let a = abs(u);
-  var p = 5.0;
-  if (u < 0.0) { p = 7.0; }
-  let body = pow(max(1.0 - pow(max(a, 1e-6), p), 1e-6), 0.42);
-  let tilt = 1.0 - 0.09 * u;
-  let swell = 1.0 + 0.035 * sin(u * 9.3 + 0.7) + 0.02 * sin(u * 21.0);
-  return clamp(body * tilt * swell, 0.0, 1.05);
+  let u = (x - X0) / (X1 - X0);
+  if (u < 0.0 || u > 1.0) { return 0.0; }
+  let f = u * 96.0;
+  let i = min(i32(f), 95);
+  let t = f - f32(i);
+  return PROFILE[i] * (1.0 - t) + PROFILE[i + 1] * t;
+}
+
+// The rock's broken foot: how far below the line of the plain its base runs at x (in points), lumpy as
+// fallen blocks and scree lie along it (plate.rs `foot`, the same).
+fn foot(x: f32) -> f32 {
+  return 1.6 + sin(x * 53.0 + 1.3) * 1.2 + sin(x * 131.0 + 0.4) * 0.8 + sin(x * 277.0) * 0.5;
 }
 
 // Smooth noise in octaves, each turned against the last, so no grid shows through.
@@ -86,6 +101,11 @@ fn rock(px: vec2<f32>, k: f32, c: vec4<f32>, h: f32) -> vec3<f32> {
   let dry = vec3<f32>(0.82, 0.38, 0.20);
   let wet = vec3<f32>(0.40, 0.12, 0.15);
   let black = vec3<f32>(0.17, 0.08, 0.10);
+  // caves and folds: dark hollows along the foot where the rock is undercut, and long creases in the face
+  let hollow = fbm(vec2<f32>(px.x / (16.0 * k), px.y / (7.0 * k)) + vec2<f32>(3.0, 1.0));
+  let low = 1.0 - clamp((u.p0.x - px.y) / max(h, 1.0), 0.0, 1.0);
+  let cave = smoothstep(0.62, 0.7, hollow) * smoothstep(0.55, 0.85, low);
+  let crease = smoothstep(0.66, 0.74, fbm(vec2<f32>(px.x / (6.0 * k), px.y / (60.0 * k)) + vec2<f32>(9.0, 2.0)));
   // the wet comes down in streaks: its edge ragged, a stain soaking unevenly into the stone
   let stain = fbm(vec2<f32>(px.x / (5.0 * k), px.y / (40.0 * k)));
   let w = c.x + (stain - 0.5) * 0.35;
@@ -100,6 +120,7 @@ fn rock(px: vec2<f32>, k: f32, c: vec4<f32>, h: f32) -> vec3<f32> {
   let streaks = fbm(vec2<f32>(px.x / (9.0 * k), px.y / (90.0 * k)));
   let shine = c.y * smoothstep(0.55, 0.8, streaks);
   t = mix(t, vec3<f32>(0.72, 0.74, 0.82), shine * 0.45);
+  t = t * (1.0 - 0.45 * cave) * (1.0 - 0.14 * crease);
   t = t * (1.0 + 0.06 * granules(px, k));
   return t * (1.0 + brush(px, k, vec2<f32>(8.0, 70.0), 7.0));
 }
@@ -138,7 +159,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let off = vec2<f32>(1.5 * k, 1.0 * k);
   let top = base - tall * profile((px.x - off.x) / u.size.x) + off.y + wob;
   var t: vec3<f32>;
-  if (px.y < base + wob * 0.5) {
+  let under = select(0.0, foot(x) * k, profile(x) > 0.02);
+  if (px.y < base + wob * 0.5 + under) {
     if (px.y > top) {
       t = rock(px, k, cr, tall * profile(x));
     } else {
@@ -150,13 +172,20 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
       let lv = u.p1[i];
       let inside = pan(px + off, i, lv);
       if (inside > 0.0) {
-        // the water: the sky above it, mirrored (a nearer pan shows higher, greyer sky), streaked level by
-        // the wind on it, muddy toward its edge
-        let d = (px.y - base) / (u.size.y - base);
-        let mirror = vec2<f32>(px.x, base * (0.85 - 0.75 * d) + (inside - 0.5) * 30.0 * k);
-        var water = sky(mirror, k, c) * 0.9;
+        // the water: what stands above it mirrored (drawn foreshortened), the rock upside down in it and the dark sky over the
+        // rock, broken by the wind into level streaks, muddy toward its edge
+        let drop = px.y - base;
+        let wave = (noise2(vec2<f32>(px.x / (30.0 * k), px.y / (1.4 * k))) - 0.5) * 4.0 * k;
+        let mirror = vec2<f32>(px.x + wave, base - drop * 0.3);
+        let rim = base - tall * profile(mirror.x / u.size.x);
+        var water: vec3<f32>;
+        if (mirror.y > rim) {
+          water = rock(mirror, k, c, tall * profile(mirror.x / u.size.x)) * 0.7;
+        } else {
+          water = sky(mirror, k, c) * 0.82;
+        }
         let ripple = noise2(vec2<f32>(px.x / (40.0 * k), px.y / (1.6 * k)));
-        water = water * (0.93 + 0.12 * ripple);
+        water = water * (0.9 + 0.16 * ripple);
         t = mix(t * 0.75, water, smoothstep(0.0, 0.3, inside));
       }
     }

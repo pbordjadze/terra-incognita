@@ -7,8 +7,23 @@
 
 /// Columns the screen's width is cut into for the rain and the rock's wetness.
 pub const NX: usize = 160;
-/// Gullies down the face the falls run in.
-pub const GULLIES: usize = 15;
+/// The gullies down the face the falls run in: where (0..1 from the rock's left end to its right) and how
+/// deep a cleft (about 1 a gorge, 0.1..0.4 a runnel). The bigger ones sit at the notches and re-entrants
+/// of the face traced from elevation data (`tools/toys/uluru/profile.py`); the runnels between are ours.
+pub const GULLY_AT: [(f32, f32); 10] = [
+    (0.10, 1.2),
+    (0.20, 0.9),
+    (0.30, 0.2),
+    (0.37, 0.35),
+    (0.58, 0.55),
+    (0.615, 0.15),
+    (0.68, 0.3),
+    (0.73, 1.0),
+    (0.76, 0.25),
+    (0.885, 0.4),
+];
+/// How many gullies.
+pub const GULLIES: usize = GULLY_AT.len();
 /// The most clouds in the sky at once.
 const MAX_CLOUDS: usize = 5;
 /// Claypans on the plain below the rock: where (x 0..1 of the width, y 0..1 of the ground's depth below the
@@ -50,21 +65,31 @@ const SOAK_LOSS: f32 = 0.008;
 const AWAKE: f32 = 0.35;
 const ASLEEP: f32 = 0.12;
 
-/// The rock's height above its foot at `x` (0..1 of the screen's width), as a fraction of its greatest:
-/// a long loaf with steep, rounded ends, its top gently uneven, a little higher toward its western (left)
-/// end as it looks from the sunset viewing area.
+/// The rock's outline as seen from the sunset viewing area: its skyline's height above its foot at 97
+/// even steps from its left end to its right, as a fraction of its greatest, traced from elevation data
+/// (`tools/toys/uluru/profile.py`; SOURCES.md): a steep, flared western end, a long low dome highest near
+/// its middle, and a long fall to a steep eastern end.
+pub const PROFILE: [f32; 97] = [
+    0.000, 0.128, 0.199, 0.251, 0.302, 0.356, 0.417, 0.497, 0.605, 0.684, 0.699, 0.695, 0.702,
+    0.716, 0.729, 0.738, 0.749, 0.763, 0.780, 0.796, 0.808, 0.817, 0.827, 0.837, 0.844, 0.847,
+    0.852, 0.861, 0.870, 0.875, 0.880, 0.890, 0.898, 0.901, 0.901, 0.900, 0.900, 0.902, 0.907,
+    0.918, 0.934, 0.949, 0.960, 0.968, 0.974, 0.980, 0.988, 0.995, 0.999, 1.000, 1.000, 0.998,
+    0.994, 0.989, 0.982, 0.976, 0.973, 0.970, 0.965, 0.961, 0.957, 0.952, 0.945, 0.937, 0.932,
+    0.929, 0.925, 0.920, 0.916, 0.914, 0.905, 0.890, 0.880, 0.877, 0.873, 0.857, 0.832, 0.809,
+    0.793, 0.781, 0.767, 0.750, 0.731, 0.710, 0.687, 0.673, 0.663, 0.647, 0.613, 0.556, 0.485,
+    0.404, 0.319, 0.226, 0.154, 0.098, 0.000,
+];
+
+/// The rock's height above its foot at `x` (0..1 of the screen's width), as a fraction of its greatest.
 pub fn profile(x: f32) -> f32 {
-    let u = (x - X0) / (X1 - X0) * 2.0 - 1.0;
-    if !(-1.0..=1.0).contains(&u) {
+    let u = (x - X0) / (X1 - X0);
+    if !(0.0..=1.0).contains(&u) {
         return 0.0;
     }
-    let a = u.abs();
-    // steep ends: a superellipse, the left a little blunter than the right
-    let p = if u < 0.0 { 7.0 } else { 5.0 };
-    let body = (1.0 - a.powf(p)).max(0.0).powf(0.42);
-    let tilt = 1.0 - 0.09 * u;
-    let swell = 1.0 + 0.035 * (u * 9.3 + 0.7).sin() + 0.02 * (u * 21.0).sin();
-    (body * tilt * swell).clamp(0.0, 1.05)
+    let f = u * 96.0;
+    let i = (f as usize).min(95);
+    let t = f - i as f32;
+    PROFILE[i] * (1.0 - t) + PROFILE[i + 1] * t
 }
 
 /// A storm cloud: where (x of the width, y of the sky's height), how big (of the width), the water it
@@ -225,29 +250,8 @@ impl Rock {
     /// whose catchments reach far along the top, and many shallow runnels between them taking little;
     /// none on the steepest ends. Each runs out to the claypan below it, if one is near.
     fn lay_gullies(&mut self) {
-        let mut xs = Vec::with_capacity(GULLIES);
-        let mut at = 0.0;
-        for _ in 0..GULLIES {
-            let r = self.rand();
-            at += 0.25 + r * r * 2.6;
-            xs.push(at);
-        }
-        let span = at + 0.4;
-        for x in &mut xs {
-            *x = X0 + (X1 - X0) * (0.05 + 0.9 * *x / span);
-        }
-        // the gorges: three, spread along the face, never at its ends
-        let mut size = [0.0f32; GULLIES];
-        for s in size.iter_mut() {
-            let r = self.rand();
-            *s = 0.08 + 0.32 * r * r;
-        }
-        for third in 0..3 {
-            let lo = 1 + third * (GULLIES - 2) / 3;
-            let hi = 1 + (third + 1) * (GULLIES - 2) / 3;
-            let i = lo + ((self.rand() * (hi - lo) as f32) as usize).min(hi - lo - 1);
-            size[i] = 0.85 + 0.5 * self.rand();
-        }
+        let xs: Vec<f32> = GULLY_AT.iter().map(|g| X0 + (X1 - X0) * g.0).collect();
+        let size: Vec<f32> = GULLY_AT.iter().map(|g| g.1).collect();
         // a catchment's edge sits between two gullies, much nearer the shallower: a gorge drains most of the top
         let edge = |i: usize| {
             let (p, q) = (size[i].powf(1.5), size[i + 1].powf(1.5));
@@ -589,7 +593,7 @@ impl Rock {
                 if f.wait <= 0.0 {
                     // a chorus: the more water, the more eager
                     let eager = 0.6 + self.pans[f.pan];
-                    f.wait = (1.2 + rnd() * 4.0) / eager;
+                    f.wait = (0.7 + rnd() * 2.0 + rnd() * rnd() * 6.0) / eager;
                     f.calling = [0.9, 1.0, 0.6][f.kind as usize];
                     calls[f.kind as usize] += 1;
                 }
@@ -732,7 +736,8 @@ mod tests {
     #[test]
     fn profile_is_a_loaf() {
         assert_eq!(profile(0.0), 0.0);
-        assert!(profile(0.5) > 0.85);
-        assert!(profile(0.06) > 0.4, "{}", profile(0.06));
+        assert!(profile(0.5) > 0.9);
+        assert!(profile(0.15) > 0.6, "{}", profile(0.15));
+        assert!(profile(0.96) < 0.2, "{}", profile(0.96));
     }
 }

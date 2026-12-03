@@ -25,7 +25,7 @@ impl View {
             w,
             h,
             base: h * 0.6,
-            tall: (w * 0.27).min(h * 0.24),
+            tall: (w * 0.21).min(h * 0.2),
             k: ppp.max(0.5),
         }
     }
@@ -234,10 +234,19 @@ impl<'a> Ink<'a> {
     pub fn plain(&mut self) {
         let v = self.v;
         let k = v.k;
-        let foot: Vec<[f32; 2]> = (0..=24)
-            .map(|i| [v.w * i as f32 / 24.0, v.base + 1.5 * k])
+        // the foot: the plain's line, broken and lumpy where the rock's scree and fallen blocks lie along it
+        let foot: Vec<[f32; 2]> = (0..=80)
+            .map(|i| {
+                let x = i as f32 / 80.0;
+                let under = if rock::profile(x) > 0.02 {
+                    foot(x)
+                } else {
+                    0.6
+                };
+                [v.w * x, v.base + under * k + 0.5 * k]
+            })
             .collect();
-        self.line(&foot, 0.55 * k, 0.8, 0.12, INK);
+        self.line(&foot, 0.6 * k, 1.0, 0.22, INK);
         let mut s = 0x0A_u32 ^ 0x5EED;
         let mut fixed = || {
             s ^= s << 13;
@@ -301,8 +310,8 @@ impl<'a> Ink<'a> {
         self.line(
             &[at, [at[0] + 1.5 * s, at[1] - 14.0 * s], top],
             0.8 * s,
-            0.6,
-            0.0,
+            1.0,
+            0.1,
             INK,
         );
         let o = [top[0], top[1] + 4.0 * s];
@@ -323,15 +332,16 @@ impl<'a> Ink<'a> {
             r: 6.5 * s,
             c: [0.26, 0.30, 0.18, 0.8],
         });
-        self.line(&pts, 0.4 * s, 0.4, 0.0, [0.12, 0.13, 0.09, 0.9]);
+        self.line(&pts, 0.4 * s, 1.1, 0.12, [0.12, 0.13, 0.09, 0.9]);
         for j in 0..9 {
             let x = o[0] + (j as f32 - 4.0) * 2.2 * s;
             let y = o[1] + 4.0 * s;
             let len = (5.0 + 4.0 * self.rand()) * s;
-            self.seg(
-                [x, y],
-                [x + 0.6 * s, y + len],
+            self.line(
+                &[[x, y], [x + 0.2 * s, y + len * 0.5], [x + 0.6 * s, y + len]],
                 0.3 * s,
+                0.5,
+                0.2,
                 [0.12, 0.13, 0.09, 0.8],
             );
         }
@@ -490,10 +500,16 @@ impl<'a> Ink<'a> {
             let y = top + self.rand() * (bottom - top);
             let x = c.x * v.w + g * rx + (y - top) * 0.06;
             let len = (11.0 + self.rand() * 7.0) * k;
-            self.seg(
-                [x, y],
-                [x + len * 0.18, y + len],
-                0.36 * k,
+            let bend = (self.rand() - 0.5) * 1.4 * k;
+            self.line(
+                &[
+                    [x, y],
+                    [x + len * 0.09 + bend, y + len * 0.5],
+                    [x + len * 0.18, y + len],
+                ],
+                0.4 * k,
+                0.5,
+                0.15,
                 [INK[0], INK[1], INK[2], 0.55],
             );
         }
@@ -637,7 +653,7 @@ impl<'a> Ink<'a> {
                 );
             }
             let col = ((PANS[i].0 * NX as f32) as usize).min(NX - 1);
-            let rings = (r.rain[col] * 7.0) as usize;
+            let rings = (r.rain[col] * 11.0) as usize;
             for _ in 0..rings {
                 let a = self.rand() * std::f32::consts::TAU;
                 let d = self.rand().sqrt() * 0.8;
@@ -649,7 +665,7 @@ impl<'a> Ink<'a> {
                         [p[0] + b.cos() * rr, p[1] + b.sin() * rr * 0.35]
                     })
                     .collect();
-                self.line(&ring, 0.3 * k, 0.2, 0.0, [INK[0], INK[1], INK[2], 0.6]);
+                self.line(&ring, 0.32 * k, 0.6, 0.2, [INK[0], INK[1], INK[2], 0.6]);
             }
         }
     }
@@ -672,39 +688,59 @@ impl<'a> Ink<'a> {
                 o[0] + a.cos() * ax[0] * reach,
                 o[1] + a.sin() * ax[1] * reach - 2.0 * s,
             ];
-            let body = 5.5 * s;
-            // squat body, splayed hind legs, the pen's outline round it
+            let body = 3.6 * s;
+            // hopping out: a last arc up out of the sand as it comes up
+            let hop = (f.out * std::f32::consts::PI).sin() * (1.0 - f.out) * 14.0 * s;
+            let p = [p[0], p[1] - hop];
+            // a squat wash of a body inside a quick ink outline, splayed legs, two eyes
             self.seg(
-                [p[0] - body * 0.35, p[1]],
-                [p[0] + body * 0.35, p[1]],
-                body * 0.8,
+                [p[0] - body * 0.3, p[1]],
+                [p[0] + body * 0.3, p[1]],
+                body * 0.75,
                 FROG,
             );
+            let outline: Vec<[f32; 2]> = (0..=10)
+                .map(|j| {
+                    let a = std::f32::consts::PI * (1.05 + 0.9 * j as f32 / 10.0);
+                    [p[0] + a.cos() * body * 1.05, p[1] + a.sin() * body * 0.85]
+                })
+                .collect();
+            self.line(&outline, 0.32 * k, 0.5, 0.15, INK);
             for side in [-1.0f32, 1.0] {
                 let hip = [p[0] + side * body * 0.8, p[1] + body * 0.3];
                 let knee = [p[0] + side * body * 1.6, p[1] - body * 0.1];
                 let foot = [p[0] + side * body * 1.3, p[1] + body * 0.8];
-                self.line(&[hip, knee, foot], 0.45 * k, 0.3, 0.0, INK);
+                self.line(&[hip, knee, foot], 0.32 * k, 0.5, 0.0, INK);
             }
-            self.out.push(Stroke {
-                a: [p[0] - body * 1.1, p[1] + body * 0.55],
-                b: [p[0] + body * 1.1, p[1] + body * 0.55],
-                r: 0.45 * k,
-                c: INK,
-            });
+            self.line(
+                &[
+                    [p[0] - body * 1.1, p[1] + body * 0.55],
+                    [p[0], p[1] + body * 0.7],
+                    [p[0] + body * 1.1, p[1] + body * 0.55],
+                ],
+                0.32 * k,
+                0.5,
+                0.1,
+                INK,
+            );
             for side in [-1.0f32, 1.0] {
-                let e = [p[0] + side * body * 0.5, p[1] - body * 0.9];
-                self.seg(e, e, 0.9 * s, INK);
+                let e = [p[0] + side * body * 0.45, p[1] - body * 0.8];
+                self.seg(e, e, 0.6 * s, INK);
             }
             if f.calling > 0.0 {
                 // the throat swells as it calls; the call itself is in the sound
                 let t = f.calling;
-                let throat = [p[0], p[1] + body * 0.6];
-                let pale = [0.86, 0.82, 0.60, 1.0];
-                self.seg(throat, throat, body * (0.45 + 0.2 * (t * 30.0).sin()), pale);
+                let throat = [p[0], p[1] + body * 0.5];
+                let pale = [0.80, 0.76, 0.56, 1.0];
+                self.seg(throat, throat, body * (0.3 + 0.12 * (t * 30.0).sin()), pale);
             }
         }
     }
+}
+
+/// The rock's broken foot below the plain's line at x, in points (plate.wgsl `foot`, the same).
+fn foot(x: f32) -> f32 {
+    1.6 + (x * 53.0 + 1.3).sin() * 1.2 + (x * 131.0 + 0.4).sin() * 0.8 + (x * 277.0).sin() * 0.5
 }
 
 /// Whether a tuft at (x, d) would sit in a claypan.
