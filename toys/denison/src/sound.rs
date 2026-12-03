@@ -168,6 +168,9 @@ struct Drum {
     gust_in: f32,
     /// the moan: the wind round the hut's eaves and stays, a narrow band that climbs with it
     moan: [Biquad; 2],
+    /// the howl: a whistle across a bottle's mouth behind the screen, its note following the crank
+    whistle: f32,
+    whistle_ph: [f32; 2],
 }
 
 /// The hall: a few echoes off its walls, made once.
@@ -363,9 +366,9 @@ impl Hall {
             d.gust_in = 0.6 + 0.9 * (0.5 + 0.5 * pick);
             d.gust_to = pick;
         }
-        d.gust += (d.gust_to - d.gust) * (dt / 0.5).min(1.0);
+        d.gust += (d.gust_to - d.gust) * (dt / 0.4).min(1.0);
         let blowing = (wind / 12.0).clamp(0.0, 1.0);
-        let target = (wind / 45.0).clamp(0.0, 1.3) * 3.2 * (1.0 + 0.35 * d.gust * blowing);
+        let target = (wind / 45.0).clamp(0.0, 1.3) * 3.2 * (1.0 + 0.55 * d.gust * blowing);
         d.turn += (target - d.turn) * (dt / 0.3).min(1.0);
         if d.retune_in == 0 {
             d.retune_in = 64;
@@ -374,7 +377,7 @@ impl Hall {
             d.canvas[1].retune(f * 2.4, 2.8, rate);
             let m = 120.0 + 7.5 * wind * (1.0 + 0.18 * d.gust);
             d.moan[0].retune(m, 16.0, rate);
-            d.moan[1].retune(m * 1.5, 22.0, rate);
+            d.moan[1].retune(d.whistle, 30.0, rate);
         }
         d.retune_in -= 1;
         // twelve slats: each one drags across the canvas in turn
@@ -390,9 +393,19 @@ impl Hall {
         let n2 = self.noise();
         let d = &mut self.drum;
         let x = n * rub * level;
-        let howl = ((wind - 8.0) / 30.0).clamp(0.0, 1.0) * (0.6 + 0.4 * d.gust);
-        let moan = (d.moan[0].run(n2) * 1.0 + d.moan[1].run(n2) * 0.5) * howl * 3.0;
-        d.canvas[0].run(x) * 1.6 + d.canvas[1].run(x) * 0.7 + moan
+        let howl = ((wind - 8.0) / 30.0).clamp(0.0, 1.0) * (0.55 + 0.45 * d.gust);
+        // the whistle climbs with the crank's speed and swoops with the gusts
+        let to = 170.0 + 21.0 * wind * (1.0 + 0.1 * d.gust);
+        d.whistle += (to - d.whistle) * (dt / 0.12).min(1.0);
+        for (ph, k) in d.whistle_ph.iter_mut().zip([1.0, 1.335]) {
+            *ph = (*ph + TAU * d.whistle * k * dt) % TAU;
+        }
+        let tone = d.whistle_ph[0].sin() + 0.35 * d.whistle_ph[1].sin();
+        let breath = d.moan[1].run(n2) * 6.0;
+        let whistle =
+            (tone * (0.75 + 0.25 * breath.clamp(-1.0, 1.0)) * 0.13 + breath * 0.05) * howl;
+        let moan = d.moan[0].run(n2) * howl * 3.0;
+        d.canvas[0].run(x) * 1.1 + d.canvas[1].run(x) * 0.45 + moan + whistle
     }
 
     fn effects(&mut self, dt: f32) -> f32 {

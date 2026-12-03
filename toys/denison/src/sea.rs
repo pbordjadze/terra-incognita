@@ -45,8 +45,8 @@ impl Default for Sea {
     }
 }
 
-/// The bergs: centre, width, height.
-pub const BERGS: [([f64; 2], f64, f64); 2] = [([3.0, -7.4], 2.3, 1.25), ([-3.4, -8.3], 1.5, 0.8)];
+/// The bergs: centre, width, height (the reflection goes as far again below).
+pub const BERGS: [([f64; 2], f64, f64); 2] = [([2.9, -7.1], 3.0, 0.85), ([-3.3, -8.2], 2.0, 0.55)];
 
 impl Sea {
     /// Somewhere on the bay for a crest (anywhere, or near the shore where the wind brings new ones in).
@@ -134,7 +134,7 @@ impl Sea {
 }
 
 fn in_berg(p: [f64; 2]) -> bool {
-    BERGS
-        .iter()
-        .any(|&(c, w, h)| (p[0] - c[0]).abs() < w * 0.6 && (p[1] - c[1]).abs() < h * 0.75)
+    BERGS.iter().any(|&(c, w, h)| {
+        (p[0] - c[0]).abs() < w * 0.6 && p[1] - c[1] < h * 0.75 && c[1] - p[1] < h * 1.6
+    })
 }

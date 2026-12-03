@@ -303,32 +303,8 @@ fn sea(c: &mut Chalk, x0: f64, x1: f64, bottom: f64) {
     c.press = 0.5;
     let foot: Vec<[f64; 2]> = pts.iter().map(|p| [p[0], p[1] - 0.18]).collect();
     c.stroke(&foot, 1.3);
-    // two tabular bergs aground in the bay: flat tops, sheer sides, their shadowed faces hatched
     for &(b, w, h) in crate::sea::BERGS.iter() {
-        let (x, y) = (b[0], b[1]);
-        let top = [
-            [x - w * 0.5, y + h * 0.3],
-            [x - w * 0.36, y + h * 0.5],
-            [x + w * 0.3, y + h * 0.5],
-            [x + w * 0.5, y + h * 0.28],
-        ];
-        let face = [
-            top[0],
-            top[3],
-            [x + w * 0.52, y - h * 0.5],
-            [x - w * 0.48, y - h * 0.5],
-        ];
-        c.press = 0.95;
-        c.outline(&[top[0], top[1], top[2], top[3], face[2], face[3]], 2.4);
-        c.line(top[0], top[3], 1.6);
-        c.press = 0.5;
-        c.hatch(&face, 1.45, 0.1, 1.2);
-        c.press = 0.4;
-        c.line(
-            [x - w * 0.6, y - h * 0.55],
-            [x + w * 0.62, y - h * 0.55],
-            1.4,
-        );
+        berg(c, b, w, h);
     }
     // the water: short level strokes, longer and further apart nearer you
     c.press = 0.32;
@@ -343,5 +319,71 @@ fn sea(c: &mut Chalk, x0: f64, x1: f64, bottom: f64) {
         let near = ((top - y) / (top - bottom).max(1.0)).clamp(0.0, 1.0);
         let len = 0.15 + 0.55 * near * c.rng.unit() + 0.1;
         c.line([x, y], [x + len, y - 0.02], 1.0 + 0.7 * near);
+    }
+}
+
+/// A tabular berg aground in the bay: a long flat table of ice, its cliff fluted where it calved and notched
+/// at one end, the waterline chalked hard along its foot, and its reflection broken up by the chop below.
+fn berg(c: &mut Chalk, b: [f64; 2], w: f64, h: f64) {
+    let (x0, x1) = (b[0] - w * 0.5, b[0] + w * 0.5);
+    let (yw, yt) = (b[1] - h * 0.5, b[1] + h * 0.5);
+    let top: Vec<[f64; 2]> = (0..=12)
+        .map(|i| {
+            let x = x0 + 0.03 + (x1 - x0 - 0.03) * i as f64 / 12.0;
+            [x, yt + 0.025 * (i as f64 * 2.3).sin()]
+        })
+        .collect();
+    let mut cliff = vec![[x0, yw]];
+    cliff.extend(top.iter().copied());
+    cliff.extend([
+        [x1, yt - 0.3 * h],
+        [x1 + 0.1, yt - 0.38 * h],
+        [x1 + 0.07, yw],
+    ]);
+    c.press = 0.95;
+    c.stroke(&cliff, 2.4);
+    // the table's top, seen a little from above: a sliver behind the front edge
+    c.press = 0.55;
+    let back: Vec<[f64; 2]> = top.iter().map(|p| [p[0] + 0.06, p[1] + 0.13]).collect();
+    c.stroke(&back, 1.3);
+    c.line([x0 + 0.03, yt], back[0], 1.2);
+    // the fluting: upright strokes down the cliff, uneven in spacing and length
+    let mut x = x0 + 0.08;
+    let mut flutes = Vec::new();
+    while x < x1 - 0.02 {
+        let len = h * (0.35 + 0.6 * c.rng.unit());
+        c.press = 0.35 + 0.25 * c.rng.unit();
+        c.line([x, yt - 0.04], [x + 0.01, yt - 0.04 - len], 1.0);
+        flutes.push((x, len));
+        x += 0.07 + 0.12 * c.rng.unit();
+    }
+    // the waterline, hard, and a ripple of foam along it
+    c.press = 0.9;
+    let water: Vec<[f64; 2]> = (0..=16)
+        .map(|i| {
+            let x = x0 - 0.3 + (w + 0.7) * i as f64 / 16.0;
+            [x, yw + 0.03 * (i as f64 * 1.9).sin()]
+        })
+        .collect();
+    c.stroke(&water, 2.0);
+    // the reflection: the flutes again, upside down, broken into dashes by the chop and fading away
+    for &(fx, len) in &flutes {
+        let mut d = 0.08;
+        while d < len * 0.9 {
+            let l = 0.05 + 0.1 * c.rng.unit();
+            c.press = 0.32 * (1.0 - d / len).max(0.2);
+            let jog = 0.03 * c.rng.signed();
+            c.line([fx + jog, yw - d], [fx, yw - d - l], 0.9);
+            d += l + 0.04 + 0.08 * c.rng.unit();
+        }
+    }
+    // and the table's edge, mirrored and broken
+    c.press = 0.3;
+    let mut x = x0;
+    while x < x1 {
+        let l = 0.1 + 0.25 * c.rng.unit();
+        let y = yw - (yt - yw) - 0.04 * c.rng.signed();
+        c.line([x, y], [(x + l).min(x1), y], 1.1);
+        x += l + 0.06 + 0.1 * c.rng.unit();
     }
 }

@@ -1,7 +1,7 @@
 //! Cut-outs: figures cut from white card, jointed with pins, laid on the board and moved a little between
 //! exposures, as Julius moved his (Lambiek: "the cut-out animation technique, which Julius managed to patent
 //! in Australia in 1918"). A card lies on the board, so it throws a small shadow from the rostrum's lamp, its
-//! cut edge shows as a thin grey rim, and its pins show as dark points. Card is not chalk: it is laid in white
+//! cut edge shows as a thin grey rim, and its pins show as tiny dark points. Card is not chalk: it is laid in white
 //! (all three channels), so the camera leaves the board's grain off it.
 
 use crate::chalk::Board;
@@ -72,11 +72,10 @@ impl<'a> Cards<'a> {
                 self.seg(c, c, n, 0.8, pm([f, f, f * 1.01, a]));
             }
         }
-        // the split pins at the joints: a dark ring round a bright head
-        let pin = 1.7 * ppp / self.board.s;
+        // the split pins at the joints: tiny dark points, as a pin's head photographs under the lamp
+        let pin = 0.8 * ppp / self.board.s;
         for &q in pins {
-            self.seg(q, q, pin, 0.8, pm([0.12, 0.12, 0.12, a]));
-            self.seg(q, q, pin * 0.55, 0.6, pm([0.95, 0.93, 0.85, a]));
+            self.seg(q, q, pin, 0.6, pm([0.2, 0.2, 0.2, 0.8 * a]));
         }
     }
 }

@@ -2,7 +2,7 @@
 //! Mawson's expedition wintered in 1912 and 1913 and measured the strongest steady wind known at sea level.
 //! Air chilled on the ice sheet is heavier than the air around it and pours down the slope to the sea, a
 //! katabatic wind, squeezed onto the cape by the bay's ice (`wind.rs`); it lifts the snow into drift
-//! (`drift.rs`); two of the expedition's men lean into it to stand (`men.rs`). It blows steadily, and now
+//! (`drift.rs`); two men hauling a sledge lean into it to stand (`men.rs`). It blows steadily, and now
 //! and then stops dead and starts again. A finger is a dam: hold, and the cold air piles up behind it while
 //! the slope below goes still; let go, and it pours down.
 //!
@@ -112,10 +112,7 @@ impl Denison {
                 board,
             };
             self.sea.draw_cups(&mut cards);
-            // the farther man first, under the nearer
-            for m in &self.men.m {
-                m.draw(&mut cards);
-            }
+            self.men.draw(&mut cards);
         }
         self.drift.draw(&mut self.painter, &board);
         self.painter
@@ -138,7 +135,10 @@ impl Denison {
         self.men.run(|p| drift::wind_at(wind, p), dt);
         for e in self.men.events.drain(..) {
             self.sound.hit(match e {
-                men::Event::Fell(w) => sound::Hit::Fell((-0.6 * w) as f32),
+                men::Event::Fell(at) => {
+                    self.drift.puff(at);
+                    sound::Hit::Fell((at[0] / 5.0).clamp(-1.0, 1.0) as f32)
+                }
                 men::Event::Blown => sound::Hit::Blown,
             });
         }
