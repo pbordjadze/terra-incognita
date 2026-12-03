@@ -203,9 +203,9 @@ impl Toy for Fakarava {
         // the lamp switched on by hand for each: never twice the same
         let exposure = 1.25 + 0.22 * r.signed() * k;
         // now and then the joined strips jump in the gate, a join running through
-        let (slip, join) = if k > 0.0 && r.uniform() < 0.035 {
+        let (slip, join) = if k > 0.0 && r.uniform() < 0.012 {
             (r.range(0.04, 0.22) * self.size[1] as f64, r.uniform())
-        } else if k > 0.0 && r.uniform() < 0.03 {
+        } else if k > 0.0 && r.uniform() < 0.015 {
             (0.0, r.uniform())
         } else {
             (0.0, -1.0)
@@ -275,8 +275,8 @@ impl Toy for Fakarava {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Fakarava's south pass, before dawn at June's full moon. Thousands of groupers come to spawn; hundreds of grey reef sharks hunt them.",
-            "What sends a band up together? A low boom. Then a dozen males chase one female up, and the falling tide carries the cloud to sea.",
+            "Fakarava's south pass, before dawn at June's full moon: thousands of groupers spawning, hundreds of grey reef sharks hunting them.",
+            "What sends a band up together? A low boom. Then males chase one female up, and the falling tide takes the cloud out to sea.",
             "Tap a grouper. Drag to push the tide.",
         ]))
     }
