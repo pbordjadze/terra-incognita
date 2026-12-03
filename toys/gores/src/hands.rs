@@ -14,11 +14,11 @@ pub const CORNERS: [(f32, f32); 4] = [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.
 fn base(v: &View, sx: f32, sy: f32) -> [f32; 2] {
     [
         if sx > 0.0 {
-            v.w + 0.08 * v.w
+            v.w - 0.035 * v.w
         } else {
-            -0.08 * v.w
+            0.035 * v.w
         },
-        v.centre[1] - sy * 0.30 * v.h,
+        v.centre[1] - sy * 0.24 * v.h,
     ]
 }
 
@@ -32,7 +32,7 @@ pub fn hand_px(sheet: &Sheet, v: &View, sx: f32, sy: f32) -> [f32; 2] {
     [b[0] + (h[0] - b[0]) * k, b[1] + (h[1] - b[1]) * k]
 }
 
-/// The elbow of a two-rod arm from `b` to `h`, each rod `len` long, bent away from the table's middle.
+/// The elbow of a two-rod arm from `b` to `h`, each rod `len` long, bent toward `away`.
 fn elbow(b: [f32; 2], h: [f32; 2], len: f32, away: [f32; 2]) -> [f32; 2] {
     let m = [(b[0] + h[0]) * 0.5, (b[1] + h[1]) * 0.5];
     let d = [h[0] - b[0], h[1] - b[1]];
@@ -77,7 +77,7 @@ pub fn paint(p: &mut Painter, sheet: &Sheet, v: &View) {
         return;
     }
     let s = v.ppp;
-    let len = 0.36 * v.w.min(0.7 * v.h);
+    let len = 0.25 * v.w.min(0.7 * v.h);
     let shadow = [0.0, 0.0, 0.0, 0.16 * k];
     let off = [9.0 * s, 13.0 * s];
     let arms: Vec<([f32; 2], [f32; 2], [f32; 2])> = CORNERS
@@ -85,7 +85,8 @@ pub fn paint(p: &mut Painter, sheet: &Sheet, v: &View) {
         .map(|&(sx, sy)| {
             let b = base(v, sx, sy);
             let h = hand_px(sheet, v, sx, sy);
-            let away = [sx, -sy];
+            // bent up or down, never off the screen's side
+            let away = [0.0, -sy];
             (b, elbow(b, h, len, away), h)
         })
         .collect();
@@ -96,6 +97,9 @@ pub fn paint(p: &mut Painter, sheet: &Sheet, v: &View) {
         p.disc(o(*h), 9.0 * s, 4.0 * s, shadow);
     }
     for (b, e, h) in &arms {
+        // the arm's foot, screwed to the table's edge
+        p.disc(*b, 11.0 * s, 0.8, pm(BRASS_DARK));
+        joint(p, *b, 9.0, s);
         rod(p, *b, *e, s);
         rod(p, *e, *h, s);
         joint(p, *e, 7.0, s);

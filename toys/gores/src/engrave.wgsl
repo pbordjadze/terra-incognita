@@ -112,7 +112,7 @@ fn wrap(a: f32) -> f32 {
   return a - TAU * floor((a + PI) / TAU);
 }
 
-// the colourists' washes, by country
+// the colourists' washes, by region (as they washed provinces, not today's countries)
 fn wash(id: f32) -> vec3<f32> {
   let k = fract(id * 0.618034) * 5.0;
   if (k < 1.0) { return vec3<f32>(0.77, 0.80, 0.52); }   // sap green
@@ -132,9 +132,8 @@ fn wash(id: f32) -> vec3<f32> {
   let dims = vec2<f32>(textureDimensions(ids));
   let texel = vec2<i32>(clamp(fract(uv) * dims, vec2<f32>(0.0), dims - 1.0));
   let id = textureLoad(ids, texel, 0).r * 255.0;
-  // the coast's distance (texels of the 4096 sheet, land positive), the borders', the hills' shade
+  // the coast's distance (texels of the 4096 sheet, land positive) and the hills' shade
   let coast = (g.r * 255.0 - 128.0) * 0.5;
-  let border = (g.g * 255.0 - 128.0) / 8.0;
   let shade = clamp((128.0 - g.b * 255.0) / 90.0, 0.0, 1.0);
   let landk = clamp(coast * 0.5 + 0.5, 0.0, 1.0);
 
@@ -144,13 +143,13 @@ fn wash(id: f32) -> vec3<f32> {
   col *= 1.0 - 0.035 * ruled(pu, 0.21, 1.2);
   col *= 1.0 - 0.02 * ruled(pv, 0.012, 0.6);
 
-  // the colourist's wash: each country its colour, pooled darker at the coast where the brush stopped
+  // the colourist's wash: each region its colour, pooled darker at the coast where the brush stopped
   let country = select(0.0, 1.0, id > 0.5);
   let edge_pool = 1.0 - smoothstep(0.0, 26.0, coast);
   let wa = landk * country * (0.42 + 0.25 * edge_pool) * (0.85 + 0.3 * noise(vec2<f32>(pu, pv) * 9.0));
   col = mix(col, col * wash(id) * 1.08, wa);
   let sea_wash = vec3<f32>(0.80, 0.86, 0.84);
-  col = mix(col, col * sea_wash * 1.1, (1.0 - landk) * 0.55);
+  col = mix(col, col * sea_wash * 1.1, (1.0 - landk) * 0.32);
 
   var ink = 0.0;
   // the sea: ruled lines along the parallels, and ripples hugging every coast
@@ -167,10 +166,6 @@ fn wash(id: f32) -> vec3<f32> {
   // and a light stipple over all the land, the engraver's tone for ground
   let stip = step(0.9, hash(floor(vec2<f32>(pu, pv) / 0.0035)));
   ink = max(ink, landk * 0.45 * stip * smoothstep(3.0, 6.0, 0.0035 / max(fwidth(pu), 1e-7)));
-  // borders, dotted (the field's sign flips far from any border: a jump, not a line, left out)
-  let real_border = 1.0 - step(6.0, fwidth(border));
-  let dots = step(0.45, fract(pu / 0.006) ) * step(0.45, fract(pv / 0.006));
-  ink = max(ink, landk * 0.75 * real_border * dots * level_line(border, 0.0, 1.1));
   // the graticule every ten degrees; the equator, tropics and polar circles doubled
   let lond = lon / DEG;
   let latd = lat / DEG;

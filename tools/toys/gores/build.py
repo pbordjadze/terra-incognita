@@ -8,11 +8,13 @@ hand-edited:
   G  signed distance to a border between countries, texels of the 4096 sheet: 128 + 8 d, for |d| < 15
   B  hillshade (terrain.png's R: 128 flat, lit from the north-west), averaged
   A  255 (an opaque picture: a bundler that premultiplies changes nothing)
-countries.png, grey: the country under each texel (ids.png's grey: 1 + its index in globe.json, 0 none), by
-the top-left texel of each four.
+countries.png, grey: the region under each texel (1 + the index of its country's UN subregion among
+globe.json's, sorted; 0 none), by the top-left texel of each four: the colourist washes whole regions, as a
+sixteenth-century one did, not today's countries.
 
     python3 tools/toys/gores/build.py
 """
+import json
 from pathlib import Path
 
 import numpy as np
@@ -38,7 +40,13 @@ def main():
     b = half(ter[..., 0])
     a = np.full(r.shape, 255.0)
     out = np.stack([r, g, b, a], -1).round().astype(np.uint8)
-    Image.fromarray(ids[0::2, 0::2].astype(np.uint8), 'L').save(ROOT / 'toys/gores/data/countries.png', optimize=True)
+    countries = json.loads((ROOT / 'Globe/globe.json').read_text())['countries']
+    subs = sorted({c['sub'] for c in countries})
+    lut = np.zeros(256, np.uint8)
+    for i, c in enumerate(countries):
+        # the far south left unwashed, as unknown to the colourist as it was to the engraver
+        lut[i + 1] = 0 if c['sub'] == 'Antarctica' else 1 + subs.index(c['sub'])
+    Image.fromarray(lut[ids[0::2, 0::2]], 'L').save(ROOT / 'toys/gores/data/countries.png', optimize=True)
     dest = ROOT / 'toys/gores/data/plate.png'
     dest.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(out, 'RGBA').save(dest, optimize=True)

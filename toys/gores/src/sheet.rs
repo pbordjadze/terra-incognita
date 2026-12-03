@@ -68,7 +68,7 @@ impl View {
         let (w, h, ppp) = (w.max(1.0), h.max(1.0), ppp.max(0.1));
         // Mercator's whole map (to 85°) is about as tall as it is wide: fit its width, and its height on a
         // wide screen
-        let scale = (0.78 * w / (2.0 * PI)).min(0.62 * h / (2.0 * skin::merc(skin::TOP)));
+        let scale = (0.68 * w / (2.0 * PI)).min(0.62 * h / (2.0 * skin::merc(skin::TOP)));
         View {
             w,
             h,
@@ -150,7 +150,7 @@ fn wrap(a: f32) -> f32 {
 impl Sheet {
     pub fn new() -> Sheet {
         Sheet {
-            on: [true; RULES],
+            on: [true, true, false, true],
             peel: 0.0,
             peel_to: 0.0,
             stretch: 0.0,

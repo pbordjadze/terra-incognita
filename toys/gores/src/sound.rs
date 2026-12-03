@@ -248,14 +248,15 @@ impl Synth for Consort {
             // the bass viol: the hands' stretch, from D an octave below the lute's, up as tension does
             let bass_hz = 73.42 * (1.0 + 3.0 * stretch.max(0.0)).sqrt();
             let bow = if held { 0.18 + 0.25 * mv } else { 0.25 * mv }.min(0.7);
-            let bass_bow = bow * (0.35 + stretch.min(1.0));
+            // a sheet held stretched keeps the bass sounding softly, as a bow resting on a taut string
+            let bass_bow = bow * (0.35 + stretch.min(1.0)) + 0.12 * stretch.clamp(0.0, 1.0);
             let treble_hz = 293.66 * (1.0 + 2.0 * pulls.max(0.0)).sqrt();
             let treble_bow = bow * (pulls * 1.5).min(1.0);
             let b = self.bass.tick(bass_hz, bass_bow, white, sr);
             let t = self.treble.tick(treble_hz, treble_bow, white, sr);
             // the paper's rustle, and its fibres crackling as it strains and moves
             let pink = self.pink.tick(white);
-            let rustle = self.rustle.tick(pink, 3600.0, 0.9, sr).band * 0.08 * mv.min(3.0);
+            let rustle = self.rustle.tick(pink, 2400.0, 0.9, sr).band * 0.05 * mv.min(3.0);
             let crackle = if self.noise.uniform() < mv * (stretch + pulls) * 25.0 / sr {
                 0.25 * white
             } else {
@@ -264,7 +265,7 @@ impl Synth for Consort {
             let mut l = 0.42 * b * 0.9 + 0.3 * t * 0.6 + rustle + crackle;
             let mut r = 0.42 * b + 0.3 * t * 0.9 + rustle + crackle * 0.7;
             for s in self.strings.iter_mut() {
-                let x = s.tick(sr) * 0.35;
+                let x = s.tick(sr) * 0.6;
                 let (pl, pr) = pan(s.pan);
                 l += x * pl;
                 r += x * pr;
