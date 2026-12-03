@@ -7,7 +7,6 @@
 //! band and its hiss.
 
 use std::sync::{Arc, Mutex};
-use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// The duduk's mode: A, B, C, D, E, F, G♯ (an A minor with a raised seventh), in Hz from A3.
@@ -122,14 +121,21 @@ impl Voice {
 
     fn follow(&mut self, target: Levels) {
         let k = 0.0006;
-        // each level eases to its target, and to exactly zero when that is silence (rest), not into the
-        // subnormal numbers it would otherwise sit in, many times slower to compute
-        let ease = |now: f32, to: f32, k: f32| rest(now + (to - now) * k);
-        self.now.wind = ease(self.now.wind, target.wind, k);
-        self.now.forming = ease(self.now.forming, target.forming, k * 2.0);
-        self.now.drying = ease(self.now.drying, target.drying, k);
-        self.now.breath = ease(self.now.breath, target.breath, k * 1.5);
-        self.now.height = ease(self.now.height, target.height, k);
+        self.now.wind += (target.wind - self.now.wind) * k;
+        self.now.forming += (target.forming - self.now.forming) * k * 2.0;
+        self.now.drying += (target.drying - self.now.drying) * k;
+        self.now.breath += (target.breath - self.now.breath) * k * 1.5;
+        self.now.height += (target.height - self.now.height) * k;
+        // a level gliding to silence ends there
+        for v in [
+            &mut self.now.wind,
+            &mut self.now.forming,
+            &mut self.now.drying,
+            &mut self.now.breath,
+            &mut self.now.height,
+        ] {
+            *v = quiet(*v);
+        }
         if target.struck != self.heard {
             self.heard = target.struck;
             self.note = MODE[(target.step as usize).min(MODE.len() - 1)];
@@ -164,9 +170,9 @@ impl Voice {
         let hiss = (n - self.lp[4]) * 0.07 * self.now.drying;
         // the duduk: a slow-speaking reed, breathy, with its vibrato, sliding between notes
         self.pitch += (self.note - self.pitch) * 0.0015;
-        self.bloom = rest(self.bloom * 0.99993);
+        self.bloom = quiet(self.bloom * 0.99993);
         let speak = self.now.breath.max(self.bloom * 0.8);
-        self.duduk = rest(
+        self.duduk = quiet(
             self.duduk + (speak - self.duduk) * if speak > self.duduk { 0.0004 } else { 0.00012 },
         );
         let vib = 1.0 + 0.006 * (self.t as f32 * 5.4).sin() * self.duduk;
@@ -205,6 +211,16 @@ impl Synth for Voice {
             }
             self.t += 1.0 / rate;
         }
+    }
+}
+
+/// A level or swell below hearing is silence: left to glide, it and what it scales sink into subnormal
+/// numbers, which cost the processor many times a normal one.
+fn quiet(x: f32) -> f32 {
+    if x.abs() < 1e-6 {
+        0.0
+    } else {
+        x
     }
 }
 

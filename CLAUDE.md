@@ -60,7 +60,8 @@ in `ci/xcode.sh`, crates in each workspace's `Cargo.toml` with `Cargo.lock`, act
 in the workflows, Python's in `tools/requirements.txt`; naga-cli, wasm-bindgen-cli and SwiftLint at their
 install lines (`toys.yml`, `lint.yml`).
 - Dependabot (`.github/dependabot.yml`) opens one grouped pull request a week per ecosystem (cargo,
-  actions, pip). Take one onto a branch with a `[toys-ipa terra]` tag in its first line, let the Linux
+  actions, pip). Take one onto a branch with a `[toys-ipa terra]` tag in its first line (a cargo one also runs
+  `python3 tools/toys/notices.py`, or lint fails on the acknowledgements), let the Linux
   checks and lint pass, then merge as usual; a wgpu major goes on its own branch (it moves toy-kit's
   iPhone limits in `budget.rs` and the launch check's naga), proven by `tools/toys/same_pictures.py`.
 - By hand, about monthly: Rust's newest stable into `rust-toolchain.toml`, Xcode's into `ci/xcode.sh`,
@@ -100,7 +101,10 @@ The same rules as the owner's other apps (painting-company's CLAUDE.md › Revie
   bundled or shown inside. The one exception to
   the network (the owner's choice, Nov 30 2026): each time in a toy, with its reaction and no id of
   anyone, goes to Terra's visits endpoint (`tools/visits/README.md`); the privacy manifest and the store's
-  label say so, and anything more sent is the owner's to decide.
+  label and `PRIVACY.md` say so, and anything more sent is the owner's to decide.
+- The store's pages are `PRIVACY.md`, `SUPPORT.md` and `ACKNOWLEDGEMENTS.md` (`tools/toys/notices.py`), copied as
+  written to the owner's site (`/terraforma-privacy/`, `/terraforma-support/`, `/terraforma-acknowledgements/`),
+  where the App Store listing links: change them here first, then there.
 - The macOS runners are shared with paint-by-number and pigeon: look at their Actions runs before
   a push, one branch at a time while paint-by-number's `main` runs.
 - A tool you write to check or measure your own work (a harness, a preview, a shim) is committed
