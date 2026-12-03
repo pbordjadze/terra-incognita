@@ -20,6 +20,9 @@ pub fn doors() -> Vec<Door> {
     all.extend(cold_places());
     all.extend(caucasus_and_iran());
     all.extend(tropics());
+    // the post-launch backlog: finished, checked, and in no build that ships (toys/README.md, The backlog)
+    #[cfg(feature = "backlog")]
+    all.extend(super::backlog::doors());
     all
 }
 

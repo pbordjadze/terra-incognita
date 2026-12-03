@@ -73,6 +73,23 @@ for, no chrome, nothing pinned to the glass. Truth underneath (real data, real b
 toy's `SOURCES.md`), never printed on top. Emergent rather than over-designed: simple rules, a little
 randomness, and let it happen. Small and finished-feeling; safe to poke anywhere. One core thing, done well.
 
+## The backlog
+
+Toys finished before they are released: each built, checked and held to every rule a light on Terra's globe is
+held to, but in no build that ships. Terra links them only with its `backlog` feature (`toys/terra/Cargo.toml`,
+each crate `optional = true` and named in the feature), and their lights are in `toys/terra/src/doors/backlog.rs`,
+in the order they are to be released. No build that ships turns the feature on (the iPhone's, Android's, the
+web's), so they are on no phone and not on the web; CI checks each toy on its own, as every toy is checked, and
+Terra with them (`cargo test -p terra --features backlog`, and lint's clippy). The switches, sound and museum
+checks read `backlog.rs` with `places.rs`. CI never builds an IPA for a backlog toy (`tools/toys/ci_plan.py`
+counts only the crates Terra links outright).
+
+To release one, in one commit: move its `Door` from `backlog.rs` into `places.rs`; in Terra's `Cargo.toml`
+drop `, optional = true` from its line and its `"dep:<id>"` from the feature; add its id to
+`tools/toys/terra/manifest.py`'s `HELD` and run it; add its id to the `known` list of every plan in
+`toys/terra/plans/` that restores one; give it a plan of its own there if the others' have one (tap its light);
+and set its row in the table above to "inside Terra". Terra's `fresh` marks it new on the reader's next launch.
+
 ## The map
 
 - `crates/toy-kit`: what every toy stands on.

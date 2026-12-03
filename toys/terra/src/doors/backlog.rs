@@ -1,0 +1,16 @@
+//! The post-launch backlog: toys finished and checked but held back from 1.0, in the order they are to be
+//! released (toys/README.md, "The backlog"). Terra links them only with `--features backlog` (its Cargo.toml), which no build
+//! that ships turns on, so they are on no phone and not on the web; CI checks each toy on its own and Terra
+//! with them, and the lints hold them to every rule a light on the globe is held to (switches, sound, museum).
+//!
+//! Releasing one is toys/README.md's "The backlog": its `Door` moves into places.rs, and its crate stops
+//! being optional.
+
+use super::Door;
+#[allow(unused_imports)] // used as soon as the backlog holds a toy
+use crate::rooms;
+
+/// The backlog's lights, in release order.
+pub fn doors() -> Vec<Door> {
+    vec![]
+}

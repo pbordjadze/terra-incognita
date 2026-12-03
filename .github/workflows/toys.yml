@@ -117,6 +117,8 @@ jobs:
           cargo test --release -p toy-kit -p ${{ matrix.toy }}
           # Terra holds the others: its data is theirs, merged (tools/toys/terra/manifest.py)
           if [ "${{ matrix.toy }}" = terra ]; then python3 ../tools/toys/terra/manifest.py --check; fi
+          # and with the post-launch backlog linked, as a release will link it (toys/README.md, The backlog)
+          if [ "${{ matrix.toy }}" = terra ]; then cargo test --release -p terra --features backlog; fi
       - name: Launch check (every shader translated to Metal as on the iPhone)
         if: ${{ matrix.shard == 1 }}
         run: |
