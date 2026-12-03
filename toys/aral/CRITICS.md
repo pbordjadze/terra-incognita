@@ -59,3 +59,16 @@ boats float off once the water is back at the harbour (the fish follow as it fre
 spread along it and longer; the dunes are crescents of darker card in fields; the storms ochre and brown with
 shadows; the dombra about one note a second at the start, its fourth every eighth note. The demo and rules
 pass the words check (the rules point up to the switches).
+
+## Round 3 (fresh critic, the last), December 3, 2026
+
+Verdict: ship as is, yes: beautiful, clearly the Aral, and every tap gets an answer. Polish offered: reframe so
+the whole basin sits centred with the western shore in frame and the rivers fill the lower half; a bigger,
+more legible dike beside the dust plumes; life in the top centre; true peaks near -3 dBFS.
+
+What changed: the dike is nearly twice as thick, its concrete gate twice as long and its stakes larger; a
+paper cloud drifts across the top of the sky; the limiter now tops out at -3.9 dBFS, driven a little harder,
+so the toy's own true peaks sit at -4 dBFS (the films' AAC adds up to 3 dB of overshoot). The reframe was left: the frame is set by the Syr's fields at the
+right edge and the Amu's at the bottom, and moving it risked cutting either.
+
+Closed after three rounds.

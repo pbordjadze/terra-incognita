@@ -273,14 +273,14 @@ impl Shot<'_> {
         let k = self.k();
         let laid = (self.sea.dike * 8.0).floor() as usize;
         let half = len * 0.5;
-        let w = 4.0 * k;
+        let w = 7.5 * k;
         if laid == 0 {
             // stakes where it will go: the surveyor's marks
             for i in 0..5 {
                 let s = -half + len * i as f32 / 4.0;
                 let p = self.px([c[0] + along[0] * s, c[1] + along[1] * s]);
                 stand.piece(
-                    &ellipse(p, [1.1 * k, 1.1 * k], 6, 0.0),
+                    &ellipse(p, [1.8 * k, 1.8 * k], 6, 0.0),
                     p,
                     0.0,
                     Look::plain(INK, 7.0 + i as f32),
@@ -314,8 +314,8 @@ impl Shot<'_> {
         }
         if self.sea.dike_holds() {
             let m = self.px(c);
-            let g = [m[0] - along[0] * 2.0 * k, m[1] - along[1] * 2.0 * k];
-            let e = [m[0] + along[0] * 2.0 * k, m[1] + along[1] * 2.0 * k];
+            let g = [m[0] - along[0] * 4.0 * k, m[1] - along[1] * 4.0 * k];
+            let e = [m[0] + along[0] * 4.0 * k, m[1] + along[1] * 4.0 * k];
             stand.piece(
                 &bar(g, e, w * 1.5),
                 m,
@@ -340,6 +340,22 @@ impl Shot<'_> {
             star.push([at[0] + a.cos() * rr, at[1] + a.sin() * rr]);
         }
         stand.piece(&star, at, turn, Look::plain([0.90, 0.56, 0.20], 5.0));
+        // a cloud drifting across the top of the sky, slid a little each drawing and round again
+        let span = self.view.size[0] + 120.0 * k;
+        let x = (self.drawing as f32 * 0.35 * k + 0.45 * span) % span - 60.0 * k;
+        let y = self.view.px([0.0, 132.0])[1];
+        for (j, (dx, dy, cw)) in [(-14.0, 3.0, 16.0), (4.0, 0.0, 22.0), (20.0, 4.0, 13.0)]
+            .iter()
+            .enumerate()
+        {
+            let c = [x + dx * k, y + dy * k];
+            stand.piece(
+                &ellipse(c, [cw * k, cw * 0.5 * k], 14, 0.0),
+                c,
+                0.0,
+                Look::plain([0.93, 0.91, 0.86], 24.0 + j as f32),
+            );
+        }
         stand.piece(
             &ellipse(at, [r, r], 28, 0.0),
             at,

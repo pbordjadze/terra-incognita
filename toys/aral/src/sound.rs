@@ -464,8 +464,8 @@ impl Synth for Track {
             // the optical track: one band, hiss; then gently limited
             let l = self.optical[0].tick(l, sr);
             let r = self.optical[1].tick(r, sr);
-            // kept under -1.5 dBFS: the limiter tops out at 0.84
-            put(frame, 0.84 * (l * 2.6).tanh(), 0.84 * (r * 2.6).tanh());
+            // the limiter tops out at 0.64 (-3.9 dBFS), so a film's encoded true peaks stay near -3 dBFS
+            put(frame, 0.64 * (l * 3.4).tanh(), 0.64 * (r * 3.4).tanh());
         }
     }
 }
