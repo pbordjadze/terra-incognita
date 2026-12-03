@@ -431,8 +431,8 @@ impl Toy for PeritoMoreno {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "The Perito Moreno glacier pushes across the lake onto the shore and cuts off an arm of it. The arm rises, 10 to 26 metres.",
-            "What breaks the dam? The water. Running under the ice it melts a tunnel faster than the ice squeezes it shut, the arm pours out, and the roof falls.",
-            "Drag the far water up. Tap the ice.",
+            "What breaks the dam? The water. Running under the ice it melts a tunnel faster than the ice squeezes it shut, the arm pours out, and the roof comes down.",
+            "The rules are above. Drag the far water up. Tap the ice.",
         ]))
     }
 
@@ -466,7 +466,7 @@ impl Toy for PeritoMoreno {
             Exhibit::real(
                 "The 2004 outburst flood at Glaciar Perito Moreno",
                 "Guillermo Chinni and Charles Warren, Journal of Glaciology, 2004",
-                "The arm rose 10.5 m, water broke a tunnel through the dam, and its roof fell on the third evening.",
+                "The arm rose 10.5 m, water broke a tunnel through the dam, and its roof came down on the third evening.",
             )
             .see("Read the paper", "https://doi.org/10.3189/172756504781829792"),
             Exhibit::place(
