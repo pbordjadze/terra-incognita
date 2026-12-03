@@ -43,7 +43,7 @@ pub const MAX_WALKERS: usize = 760;
 pub const INFLOW: f64 = 2.15;
 
 /// The model's time step (s).
-const H: f64 = 1.0 / 240.0;
+pub const H: f64 = 1.0 / 240.0;
 
 /// Local sway (m) at which a walker stops to keep his balance, and at which he goes on.
 const STOP_AT: f64 = 0.075;
@@ -150,7 +150,7 @@ impl Crowd {
             rng: Rng::new(seed),
             acc: 0.0,
         };
-        c.populate(620, 0.004, 0.0);
+        c.populate(620, 0.010, 0.0);
         c
     }
 

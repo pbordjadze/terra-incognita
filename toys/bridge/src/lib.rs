@@ -149,7 +149,7 @@ impl Bridge {
         self.prerun -= 1;
         let table = &mut self.table;
         self.crowd.run(0.1, &mut |x, f| table.feed(x, f));
-        if self.prerun > 60 {
+        if self.prerun > 40 {
             self.table.lift();
         }
         self.crowd.steps.clear();
@@ -362,7 +362,7 @@ impl Toy for Bridge {
         Some(info::Rules::lines(&[
             "London, June 2000. Who set the new bridge swaying?",
             "No one. To keep their balance, walkers fall into step with the sway, and push it harder. Past about 150 on the span, it runs away.",
-            "The pen draws the sway against their steps. Tap or hold to send walkers on.",
+            "On the card, the pen turns its own way until they fall into step, then rides one loop. Tap or hold to send more.",
         ]))
     }
 

@@ -52,3 +52,25 @@ fresh critics (`/home/user/painting-company/process/critic.md`) and logs them he
   are no longer laid on the new card); the switches' plan fits them after the crowd has caught the bridge.
 - **Open:** whether the out-of-step wander reads as "the crowd" without the sheet; the sound still unheard by
   ear.
+
+## Fresh critic, round 2 (Dec 3)
+
+- **Better:** more alive; the card swings across the table while the bridge bends into an S under the crowd, so
+  the catch shows in two places at once; action from the first second; the pen ghost fixed; the dampers' spiral
+  still lovely.
+- **Weakest:** the figure still isn't a harmonograph: a scribble of ellipses growing into a tall rounded
+  rectangle and ending as a dense block of nested loops, no crossings or lobes; the lock-in doesn't show as a
+  change of shape.
+- **Change asked:** detune the pen's pendulum from the deck's until lock-in, so the early figure is a slowly
+  turning rosette with clean crossings that visibly collapses into one swelling phase-locked loop when they
+  sync; keep the line thin and change cards before the inside fills. Check the west towers at phone size; if
+  the details don't resolve, draw the ogee cap and lantern larger. Couldn't judge: sound, gestures. Ship: no.
+- **What changed:** the pen now hangs from its own pendulum, tuned 10% slower than the deck, set swinging as
+  the crowd comes on and driven by the crowd's summed push. Out of step it swings at its own rate and the card
+  opens on a turning near-unison rosette with crossings; as the crowd catches, a clean loop that keeps its
+  place forms around it, and the next card holds only that loop, swelling. The deck opens swaying about 10 mm
+  so the rosette is wide from the first frame; the card is changed at 65 figure radii of line (was 150) so the
+  rosette's middle doesn't fill; the card's scale widened (60 mm) so the locked loop is less squared by the
+  lever. At full size the towers' details resolve; even so, the caps and pineapples are drawn larger, and the
+  north-west tower's oculus (on a face hidden behind the south-west one) removed so only one clock shows.
+- **Open:** the catch shows across a card change as often as on one card; the sound still unheard by ear.

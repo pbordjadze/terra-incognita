@@ -8,16 +8,24 @@
 //! grows and spiralling in when it dies. When a figure is done the card is changed, and each new card
 //! takes another ink (the book: "the inks should be also of different colours").
 
-use crate::crowd::{B, OMEGA0};
+use crate::crowd::{B, H, OMEGA0};
 use toy_kit::paint::Painter;
 
-/// The deck's sway (m at the mode's peak) that carries the card half way to the figure's edge, and the
-/// crowd's push that carries the pen so far: the push that holds that sway steady against the bare deck's
-/// damping, so a crowd and deck in balance draw a circle. Each pendulum works its side through a lever
-/// that gives way toward the end of its travel, so a few millimetres of sway and the push of a crowd out
-/// of step still draw, and the largest sway stays on the card.
-pub const X_FULL: f64 = 0.04;
+/// The deck's sway (m at the mode's peak) that carries the card the figure's radius, and the crowd's push
+/// that would hold that sway steady against the bare deck's damping (the pen's pendulum's measure). Each
+/// pendulum works its side through a lever that gives way toward the end of its travel, so the largest
+/// sway stays on the card.
+pub const X_FULL: f64 = 0.06;
 pub const F_FULL: f64 = B * OMEGA0 * X_FULL;
+
+/// The pen's pendulum: its own rate (a little slower than the deck's, so the two drift through each
+/// other's phase), its damping (a swing given to it dies over about fifteen seconds), how far it hangs
+/// when the opening crowd sets it going, and how hard the push drives it: the push `F_FULL` at the
+/// deck's rate holds it swinging 0.4 of the lever's unit (a little over half the figure's radius).
+const PEN_RATE: f64 = 0.9 * OMEGA0;
+const PEN_DAMP: f64 = 0.07;
+const PEN_START: f64 = 0.7;
+const PEN_GAIN: f64 = 0.4 * (OMEGA0 * OMEGA0 - PEN_RATE * PEN_RATE);
 
 /// The lever: linear for small swings, easing toward twice the figure's radius.
 fn lever(u: f64) -> f64 {
@@ -33,7 +41,7 @@ pub const INKS: [[f32; 3]; 4] = [
 ];
 
 /// Ink drawn before the card is full (px a point of figure radius).
-const FULL_INK: f64 = 150.0;
+const FULL_INK: f64 = 65.0;
 /// The most points kept for the next drawing (the model's steps in 30 s).
 const MAX_POINTS: usize = 7200;
 /// Seconds the card takes to go out, and the new one to come in.
@@ -85,6 +93,8 @@ pub struct Table {
     /// the table's offset now (px) and the pen's
     pub dx: f64,
     pub dy: f64,
+    /// the pen's pendulum: where it hangs (figure radii) and how fast it moves
+    pub pen: [f64; 2],
     /// the ink in use
     pub ink: usize,
     /// points to draw (ink coordinates, px) and the last one drawn
@@ -113,6 +123,7 @@ impl Table {
             ppp,
             dx: 0.0,
             dy: 0.0,
+            pen: [PEN_START, 0.0],
             ink: 0,
             points: Vec::with_capacity(MAX_POINTS),
             last: None,
@@ -137,8 +148,13 @@ impl Table {
     /// The two pendulums now: the deck's sway `x` (m) and the crowd's push `f` (N).
     pub fn feed(&mut self, x: f64, f: f64) {
         let r = self.lay.r;
+        let [y, v] = self.pen;
+        let a = PEN_GAIN * f / F_FULL - 2.0 * PEN_DAMP * v - PEN_RATE * PEN_RATE * y;
+        let v = v + a * H;
+        let y = y + v * H;
+        self.pen = [y, v];
         self.dx = r * lever(x / X_FULL);
-        self.dy = -r * lever(f / F_FULL);
+        self.dy = r * lever(y);
         if !self.down() {
             // the pen is off the card: nothing drawn before the change is laid on the new card
             self.last = None;

@@ -430,7 +430,7 @@ fn st_pauls(pen: &mut Pen) {
 }
 
 /// The west front's two towers, Wren's: a square plinth with a great round window
-/// (the clock in the south-west one), a belfry ringed with paired columns
+/// (the clock in the south-west one; the north-west one's, behind it, isn't seen), a belfry ringed with paired columns
 /// standing out at the corners, a lead cap curving in and out to a little lantern and a gilt
 /// pineapple. The north-west tower stands behind the south-west, seen past its shoulder.
 fn west_towers(pen: &mut Pen, s: f64, base: f64) {
@@ -446,8 +446,6 @@ fn west_towers(pen: &mut Pen, s: f64, base: f64) {
             ring(pen, [x, d, base + 30.0], 3.0, 3.0, 0.7);
             pen.world([x, d, base + 30.0], [x, d, base + 32.2], 0.5, 1);
             pen.world([x, d, base + 30.0], [x + 1.5, d, base + 30.4], 0.5, 1);
-        } else {
-            ring(pen, [x, d, base + 30.0], 3.0, 3.0, 0.6);
         }
         // the belfry: a round-headed opening between pairs of columns, its entablature broken
         // forward over each pair
@@ -464,12 +462,12 @@ fn west_towers(pen: &mut Pen, s: f64, base: f64) {
         }
         arc(pen, [x, d, t + 8.0], 1.8, 2.0, 0.5);
         // the cap: out, then in, to the lantern's neck; the lantern; the pineapple and its stalk
-        ogee(pen, [x, d, b + 1.2], 4.6, 9.0);
-        pen.world([x - 1.0, d, b + 10.2], [x - 1.0, d, b + 13.0], 0.5, 1);
-        pen.world([x + 1.0, d, b + 10.2], [x + 1.0, d, b + 13.0], 0.5, 1);
-        pen.world([x - 1.6, d, b + 13.0], [x + 1.6, d, b + 13.0], 0.6, 1);
-        ring(pen, [x, d, b + 15.0], 1.2, 2.0, 0.7);
-        pen.world([x, d, b + 17.0], [x, d, b + 19.0], 0.5, 1);
+        ogee(pen, [x, d, b + 1.2], 6.0, 12.0);
+        pen.world([x - 1.2, d, b + 13.2], [x - 1.2, d, b + 16.5], 0.6, 1);
+        pen.world([x + 1.2, d, b + 13.2], [x + 1.2, d, b + 16.5], 0.6, 1);
+        pen.world([x - 2.0, d, b + 16.5], [x + 2.0, d, b + 16.5], 0.7, 1);
+        ring(pen, [x, d, b + 19.2], 1.7, 2.7, 0.8);
+        pen.world([x, d, b + 21.9], [x, d, b + 24.0], 0.6, 1);
     }
 }
 

@@ -63,8 +63,8 @@ keeps the paper's Nc); walkers who stop and hold the rail when the deck under th
 when it is under 35 mm or after a while (Newland's "stop walking ... hold onto the handrails"; the thresholds
 are invented); the dampers as 27 times the bare deck's damping, enough to put Nc out of reach (invented: the
 sources give the dampers' number and kinds, not their damping). It opens twelve seconds into a crowd that came on together out of step (620 set walking, about 350 of
-them on the span by then, the sway a few millimetres), so the first seconds show the pen wandering before the
-catch, and the next half minute the walkers falling into step and the sway growing (invented, so the toy shows
+them on the span by then, the deck left swaying about 10 mm), so the first seconds show the pen's rosette before
+the catch, and the next half minute the walkers falling into step and the sway growing (invented, so the toy shows
 the moment the crowd catches the bridge). `examples/measure.rs` prints the crowd and the
 sway over minutes for tuning. Not modelled: the south span's 0.8 Hz mode, the walkers' vertical footfalls, the
 band and the wind.
@@ -103,16 +103,18 @@ name by Tisley and Spiller.
 So the look follows the pen-and-card harmonograph of Tisley and Spiller rather than Blackburn's own pendulum,
 which drew in sand or lampblack, not ink (the toy's brief named Blackburn; `Toy::style` credits Tisley and
 Spiller). As built (`table.rs`, `compose.wgsl`): the bridge's sway is the table's pendulum, so the card on its
-brass table moves sideways with the deck; the crowd's push is the pen's pendulum, moving the glass pen at
-right angles; the pen lays ink on the card wherever it is, more where it goes slowly, and the ink is kept
-(nothing fades it); when a figure has spiralled in and stopped, has kept one size for eight seconds (so a steady ring
-isn't retraced into a band), or the card is full, the pen is lifted, the
-card slid out from under the springs and a new one clipped on in the next of four inks. The figure is in the
-pendulums' own units: the figure's radius is 40 mm of sway at the mode's peak on the card's axis, and on the
-pen's the push that holds that sway against the bare deck's damping, so a crowd and deck in balance draw a
-circle. **Invented:** each pendulum works through a lever that gives way toward the end of its travel (linear
-for small swings, never past twice the figure's radius), so a small out-of-step push wanders visibly and a
-full sway still stays on the card. **Invented:** the
+brass table moves sideways with the deck; the pen hangs from a pendulum of its own, swinging at right angles, which
+the crowd's push drives; the pen lays ink on the card wherever it is, more where it goes slowly, and the ink is kept
+(nothing fades it); when a figure has spiralled in and stopped, has kept one size for eight seconds, or holds 65 figure radii of line (so
+neither a steady ring nor the rosette's middle fills solid), the pen is lifted, the
+card slid out from under the springs and a new one clipped on in the next of four inks. The card's axis is the deck's sway, its figure's radius 60 mm at the mode's peak. **Invented:** the
+pen's pendulum is tuned 10% slower than the deck and set swinging as the crowd comes on (a swing given it dies
+over about fifteen seconds); the crowd's summed push drives it, and the push that would hold the bare deck's
+sway at 60 mm swings it, at the deck's rate, two fifths of the way to the figure's edge. Out of step the
+push is weak and ragged, the pen swings at its own rate, and the figure is a turning rosette (the two
+pendulums near unison, as in Newton's figures); in step the crowd pushes hard at the deck's rate and carries
+the pen with it, and the rosette gives way to one loop that keeps its place. Each pendulum works through a
+lever that gives way toward the end of its travel (invented), so the largest sway stays on the card. **Invented:** the
 instrument seen from above on a mahogany table under a lamp; the bridge drawn in iron-gall ink on a sheet
 pinned above it (the harmonograph draws only its figure; the sketch is how the reader sees what its pendulums
 stand for); the bridge's sway drawn 34 times larger than it was (75 mm doesn't show at this distance); the
@@ -151,9 +153,10 @@ and filter.
 
 ## What a switch shows
 
-- *Fall into step* off: the walkers keep their own rates; within a few seconds the pen's push loses its rhythm,
-  the figure flattens to a line across the card and the sway dies over a minute; the forks scatter.
-- *Steps push sideways* off: no walker pushes the deck; the pen stops at the card's middle line and the sway
-  dies.
+- *Fall into step* off: the walkers keep their own rates; the crowd's push loses its rhythm, the pen falls
+  back to its own rate and the loop turns into a rosette again as the sway dies over a minute; the forks
+  scatter.
+- *Steps push sideways* off: no walker pushes the deck; the sway dies and the pen, no longer driven, swings on
+  at its own rate, dying away over about fifteen seconds.
 - *No dampers yet* off: the dampers are fitted; if the deck is swaying a fresh card is slid in at once, and on
-  it the sway dies within a few swings as one clean inward spiral.
+  it the sway dies within a few swings: the loop spirals in sideways to a line as the pen swings on.
