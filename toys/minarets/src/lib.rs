@@ -439,7 +439,7 @@ impl Toy for Minarets {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Monar Jonban in Isfahan, shake one minaret and the other starts to sway.",
-            "How does the sway cross? The towers are near twins, each swaying about twice a second, and the roof carries it.",
+            "The towers are near twins, each swaying about twice a second, and the roof between them carries the sway across.",
             "The rules are above.",
             "Tap one in time with its swing to build it up; out of time, you calm it.",
         ]))

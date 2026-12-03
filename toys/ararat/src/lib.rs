@@ -174,7 +174,7 @@ impl Toy for Ararat {
             Exhibit::sound(
                 "The duduk and its dam",
                 "Armenia; UNESCO Intangible Heritage, 2008",
-                "An apricot-wood double reed over the dam, a drone held with circular breathing.",
+                "An apricot-wood double reed over a drone held with circular breathing.",
             )
             .see(
                 "Read about the duduk at UNESCO",
@@ -437,7 +437,7 @@ impl Toy for Ararat {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Wind over Ararat ripples behind it in standing waves. The rules are above.",
+            "Wind over Ararat ripples behind it in waves that stay in place. The rules are above.",
             "Why does a cloud stay put while the wind blows through it? Air a ripple lifts cools into cloud, and clears as it sinks.",
             "Moist layers stack the clouds like plates.",
             "Drag left for more wind, right for less. Hold in the sky to add moisture.",

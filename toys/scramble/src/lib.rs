@@ -366,8 +366,8 @@ impl Toy for Scramble {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "At Shibuya every light stops the cars at once, and a thousand people or more cross from every corner. Who makes the lanes?",
-            "No one. Each keeps their distance, steps aside for whoever walks at them, and minds what's ahead. The rules are above.",
+            "At Shibuya every light stops the cars at once, and a thousand people or more cross from every corner.",
+            "Each keeps their distance, steps aside for whoever walks at them, and minds what's ahead. No one plans the lanes. The rules are above.",
             "Tap to change the lights. Drag to walk against the crowd.",
         ]))
     }

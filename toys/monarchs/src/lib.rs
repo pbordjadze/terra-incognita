@@ -338,7 +338,7 @@ impl Toy for Monarchs {
         Some(info::Rules::new(
             &[
                 "Millions of monarchs winter on these firs. Below about 13 °C they cannot fly.",
-                "In sun they warm in a minute and pour off. A cloud sends them up, to cluster again in shade.",
+                "In sun they warm in a minute and pour off into the light. A cloud sends them up, to cluster again in shade.",
                 "Drag to move the sun; shake for a cold gust. The rules are above.",
             ],
             "",

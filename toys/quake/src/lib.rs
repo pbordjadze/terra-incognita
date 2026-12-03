@@ -729,7 +729,7 @@ impl Toy for Quake {
             &[
                 "A quake is a fault tearing. Hold: a second makes a 5, five seconds a 6, twenty a 7.",
                 "Bigger ones shake harder, farther, longer, slower: a jolt first, then the roll. The rules are above.",
-                "Tap to stand somewhere and feel it. Shake for a big one's next aftershock. Left alone, LA's great quakes come round.",
+                "Tap to stand somewhere and feel it. Big ones bring aftershocks: shake for the next. Left alone, LA's great quakes come round.",
             ],
             "",
         ))

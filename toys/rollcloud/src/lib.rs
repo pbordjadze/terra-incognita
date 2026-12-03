@@ -411,7 +411,7 @@ impl Toy for RollCloud {
             Exhibit::place(
                 "Burketown, Queensland",
                 "Late September to mid-October, before dawn",
-                "Get up before dawn. Glider pilots gather here each spring to soar the roll cloud's lift.",
+                "Glider pilots gather here each spring to soar the roll cloud's lift.",
             )
             .see("Read Gliding Australia's account", "https://www.magazine.glidingaustralia.org/features/riding-the-morning-glory"),
         ]

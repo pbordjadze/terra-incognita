@@ -328,7 +328,7 @@ impl Toy for Strokkur {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Strokkur's pipe is 20-odd metres of near-boiling water.",
-            "Why does it go up? Deep water must be hotter to boil. Bubbles heat the pipe until one won't collapse: it lifts the pool into a dome, and the water above flashes to steam. The rules are above.",
+            "Deep water is pressed harder, so it must be hotter to boil. Bubbles heat the pipe until one won't collapse: it lifts the pool into a dome, and the water above flashes to steam. The rules are above.",
             "Tap to throw in soap, as people once did. Hold to slow time.",
         ]))
     }

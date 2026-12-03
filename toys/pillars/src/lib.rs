@@ -415,7 +415,7 @@ impl Toy for LightPillars {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Off Hakodate, on the coldest still nights, flat ice crystals drift down almost level.",
-            "Why a pillar over each squid boat? Each crystal is a mirror; those tilted just right send its lamps to your eye. The rules are above.",
+            "Each crystal is a mirror. Those tilted just right send a squid boat's lamps to your eye, and together stand a pillar over it. The rules are above.",
             "Tap the sea to light a boat or put one out. Drag sideways for wind; shake for a gust.",
         ]))
     }

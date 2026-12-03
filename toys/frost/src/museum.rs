@@ -14,7 +14,7 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
         Exhibit::sound(
             "The Moog ladder filter",
             "Robert Moog, R. A. Moog Co., Trumansburg, New York, 1966",
-            "Four stages of paired transistors and capacitors, a ladder, cut a tone's highs where a voltage says.",
+            "Four stages of paired transistors and capacitors, a ladder, cut a tone's highs above a point a voltage sets.",
         )
         .see("Read the patent at Google Patents", "https://patents.google.com/patent/US3475623A/en"),
         Exhibit::real(

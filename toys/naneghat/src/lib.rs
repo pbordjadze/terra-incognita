@@ -394,7 +394,7 @@ impl Toy for Naneghat {
             Exhibit::place(
                 "Naneghat, Maharashtra",
                 "In the monsoon, best mid-July to late August",
-                "Climb the pass to the plateau by its ancient stone-laid trail, 120 km north of Pune and 165 km east of Mumbai.",
+                "Walk up the pass to the plateau by its ancient stone-laid trail, 120 km north of Pune and 165 km east of Mumbai.",
             )
             .see("Read about the pass on Wikipedia", "https://en.wikipedia.org/wiki/Naneghat"),
         ]

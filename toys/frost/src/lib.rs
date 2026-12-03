@@ -1126,7 +1126,7 @@ impl Toy for Frost {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
                 "Frost grows as water from the air freezes onto ice already there, in crystals of six arms.",
-                "Why long ferns below and stubby stars above? The air is damper low on the glass.",
+                "The air is damper low on the glass, so long ferns grow there; higher up, stubbier stars.",
                 "Your warm finger melts the frost. The meltwater refreezes smooth, so frost creeps back slowly, from the edges.",
         ]))
     }

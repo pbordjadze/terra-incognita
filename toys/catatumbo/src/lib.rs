@@ -551,7 +551,7 @@ impl Toy for Catatumbo {
             Exhibit::real(
                 "Catatumbo lightning",
                 "Lake Maracaibo, Venezuela",
-                "Where does lightning strike most? Here: about 233 flashes a square kilometre a year.",
+                "The most lightning-struck place on Earth: about 233 flashes a square kilometre a year.",
             )
             .see("See the satellite study", "https://www.nasa.gov/missions/trmm/earths-new-lightning-capital-revealed/"),
             Exhibit::place(

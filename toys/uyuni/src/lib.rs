@@ -494,8 +494,7 @@ impl Toy for Uyuni {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "After rain, a few centimetres of water lie on Bolivia's Salar de Uyuni, the largest salt flat on Earth. It mirrors the sky.",
-            "Where do the ridged polygons come from? As it dries, salty water sinks below in sheets; salt grows fastest above them.",
-            "The rules are above.",
+            "As it dries, salty water sinks below in sheets. Salt grows fastest above them, in ridged polygons. The rules are above.",
             "Tap to step and send rings across the sky. Drag to walk. Shake for rain.",
         ]))
     }

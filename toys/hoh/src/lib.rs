@@ -366,7 +366,7 @@ impl Toy for Hoh {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "In the Hoh, below Mount Olympus, seed falls everywhere, but dies in the thick moss. Which seedlings live? Those on a fallen log.",
+            "In the Hoh, below Mount Olympus, seed falls everywhere, but dies in the thick moss. Only seedlings on a fallen log live.",
             "Along the log the taller shade the rest out. The log rots, and the winners stand in a row on stilts where it lay.",
             "The rules are above. Drag to run the years; tap a giant to fell it.",
         ]))

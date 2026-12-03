@@ -358,7 +358,7 @@ impl Toy for Lanterns {
             Exhibit::real(
                 "How a sky lantern rises",
                 "A small hot-air balloon of paper",
-                "Why does it rise? The air inside grows light enough to outweigh paper, bamboo and fuel.",
+                "It rises once its flame makes the air inside light enough to outweigh paper, bamboo and fuel.",
             )
             .see("Read about sky lanterns", "https://en.wikipedia.org/wiki/Sky_lantern"),
             Exhibit::place(
