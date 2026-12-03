@@ -1,0 +1,3 @@
+{ "_": "A finger presses into the snow over the runs, then holds deeper: the snow gives, the lemmings near it bolt squeaking; then a tap in the sky and the owl drops there through the snow.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24,
+  "events": [ { "t": 1.0, "tap": "runs" }, { "t": 3.0, "hold": "snow", "for": 2.0 }, { "t": 6.5, "tap": "sky" } ],
+  "film": {"from": 0.0, "to": 12.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 1.4, 4.5, 7.2, 8.4, 11.5], "audio": true }
