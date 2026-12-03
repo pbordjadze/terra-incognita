@@ -24,9 +24,19 @@ impl Trace {
     }
 }
 
+/// The arrow a finger draws across the water to turn the swell: from where it came down to where it is
+/// (grid cells), and when it began to fade (once the swell has turned).
+#[derive(Clone, Copy)]
+pub struct Arrow {
+    pub from: [f32; 2],
+    pub to: [f32; 2],
+    pub fading: Option<f64>,
+}
+
 #[derive(Default)]
 pub struct Chart {
     pub traces: Vec<Trace>,
+    pub arrow: Option<Arrow>,
     scratch: Vec<[f32; 2]>,
 }
 
@@ -70,11 +80,47 @@ impl Chart {
 
     pub fn forget(&mut self, t: f64) {
         self.traces.retain(|tr| !tr.done(t));
+        if self
+            .arrow
+            .is_some_and(|a| a.fading.is_some_and(|f| t - f > FADE as f64))
+        {
+            self.arrow = None;
+        }
+    }
+
+    /// Paints the finger's arrow: dots from where it came down, a chevron where it is.
+    fn paint_arrow(&self, p: &mut Painter, t: f64, px: &impl Fn([f32; 2]) -> [f32; 2], r: f32) {
+        let Some(a) = self.arrow else {
+            return;
+        };
+        let alpha = a
+            .fading
+            .map_or(1.0, |f| 1.0 - (t - f) as f32 / FADE)
+            .clamp(0.0, 1.0);
+        let (from, to) = (px(a.from), px(a.to));
+        let d = [to[0] - from[0], to[1] - from[1]];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
+        if l < r * 4.0 || alpha <= 0.0 {
+            return;
+        }
+        let step = r * 3.4;
+        let n = (l / step) as usize;
+        for k in 0..=n {
+            let u = k as f32 * step / l;
+            p.disc(
+                [from[0] + d[0] * u, from[1] + d[1] * u],
+                r * 1.15,
+                r * 0.45,
+                [0.97, 0.97, 0.95, 0.95 * alpha],
+            );
+        }
+        chevron(p, from, to, r * 1.3, alpha);
     }
 
     /// Paints the dots as they stand at `t`, with `px` turning grid cells into screen pixels and `r` a
     /// dot's radius (px).
     pub fn paint(&self, p: &mut Painter, t: f64, px: impl Fn([f32; 2]) -> [f32; 2], r: f32) {
+        self.paint_arrow(p, t, &px, r);
         for tr in &self.traces {
             let age = (t - tr.born) as f32;
             if age < 0.0 {
@@ -92,20 +138,29 @@ impl Chart {
             }
             // the arrowhead at the tip, pointing along the ray, while it runs and after
             if shown >= 2 {
-                let tip = px(tr.dots[shown - 1]);
-                let prev = px(tr.dots[shown - 2]);
-                let d = [tip[0] - prev[0], tip[1] - prev[1]];
-                let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
-                let (ux, uy) = (d[0] / l, d[1] / l);
-                let size = r * 5.0;
-                for side in [-1.0f32, 1.0] {
-                    let back = [
-                        tip[0] - ux * size + side * uy * size * 0.75,
-                        tip[1] - uy * size - side * ux * size * 0.75,
-                    ];
-                    p.line(tip, back, r * 1.05, r * 0.4, [0.97, 0.97, 0.95, 0.95 * a]);
-                }
+                chevron(p, px(tr.dots[shown - 2]), px(tr.dots[shown - 1]), r, a);
             }
         }
+    }
+}
+
+/// The films' arrowhead: a chevron at `tip`, pointing away from `prev` (px).
+fn chevron(p: &mut Painter, prev: [f32; 2], tip: [f32; 2], r: f32, alpha: f32) {
+    let d = [tip[0] - prev[0], tip[1] - prev[1]];
+    let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
+    let (ux, uy) = (d[0] / l, d[1] / l);
+    let size = r * 5.0;
+    for side in [-1.0f32, 1.0] {
+        let back = [
+            tip[0] - ux * size + side * uy * size * 0.75,
+            tip[1] - uy * size - side * ux * size * 0.75,
+        ];
+        p.line(
+            tip,
+            back,
+            r * 1.05,
+            r * 0.4,
+            [0.97, 0.97, 0.95, 0.95 * alpha],
+        );
     }
 }

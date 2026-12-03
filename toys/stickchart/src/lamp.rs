@@ -42,6 +42,9 @@ pub struct Lamp {
     index: wgpu::Buffer,
     indices: u32,
     halves: Vec<u16>,
+    /// the water smoothed over its neighbours (and the pass across, on the way)
+    soft: Vec<f32>,
+    across: Vec<f32>,
     /// cells a screen pixel (for the camera's shells)
     pub cell_px: f32,
 }
@@ -89,39 +92,100 @@ fn triangles(grid: [u32; 2]) -> Vec<u32> {
     out
 }
 
+/// The camera's sampler of the paper: linear.
+fn paper_sampler(gpu: &Gpu) -> wgpu::Sampler {
+    gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("stickchart paper"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    })
+}
+
+/// The mesh's index buffer, and how many indices it holds.
+fn mesh(gpu: &Gpu, grid: [u32; 2]) -> (wgpu::Buffer, u32) {
+    let idx = triangles(grid);
+    let index = gpu.buffer(&wgpu::BufferDescriptor {
+        label: Some("stickchart mesh"),
+        size: (idx.len() * 4) as u64,
+        usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    gpu.queue
+        .write_buffer(&index, 0, bytemuck::cast_slice(&idx));
+    (index, idx.len() as u32)
+}
+
+/// A plain 2D texture the shaders read, `usage` beside that.
+fn texture(
+    gpu: &Gpu,
+    label: &str,
+    size: [u32; 2],
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
+    gpu.texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: size[0],
+            height: size[1],
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | usage,
+        view_formats: &[],
+    })
+}
+
+/// The rays' bindings (their numbers, the water) and the camera's (its numbers, the paper, a sampler).
+fn layouts(gpu: &Gpu) -> (wgpu::BindGroupLayout, wgpu::BindGroupLayout) {
+    let both = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT;
+    let frag = wgpu::ShaderStages::FRAGMENT;
+    let rays = gpu
+        .device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("stickchart rays"),
+            entries: &[
+                entry(0, uniform_ty(), both),
+                entry(1, texture_ty(false), wgpu::ShaderStages::VERTEX),
+            ],
+        });
+    let sampler = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
+    let camera = gpu
+        .device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("stickchart camera"),
+            entries: &[
+                entry(0, uniform_ty(), frag),
+                entry(1, texture_ty(true), frag),
+                entry(2, sampler, frag),
+            ],
+        });
+    (rays, camera)
+}
+
 impl Lamp {
     /// For a tank of `grid` cells laid over a screen of `size` px.
     pub fn new(gpu: &Gpu, grid: [u32; 2], size: [u32; 2]) -> Lamp {
         let size = [size[0].max(1), size[1].max(1)];
         let paper_size = [size[0].div_ceil(2), size[1].div_ceil(2)];
-        let water = gpu.texture(&wgpu::TextureDescriptor {
-            label: Some("stickchart water"),
-            size: wgpu::Extent3d {
-                width: grid[0],
-                height: grid[1],
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba16Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-        let paper_tex = gpu.texture(&wgpu::TextureDescriptor {
-            label: Some("stickchart paper"),
-            size: wgpu::Extent3d {
-                width: paper_size[0],
-                height: paper_size[1],
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: PAPER,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
+        let water = texture(
+            gpu,
+            "stickchart water",
+            grid,
+            wgpu::TextureFormat::Rgba16Float,
+            wgpu::TextureUsages::COPY_DST,
+        );
+        let paper_tex = texture(
+            gpu,
+            "stickchart paper",
+            paper_size,
+            PAPER,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        );
         let paper = paper_tex.create_view(&Default::default());
         let water_view = water.create_view(&Default::default());
         let ray_u = gpu.buffer(&wgpu::BufferDescriptor {
@@ -136,36 +200,8 @@ impl Lamp {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let both = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT;
-        let ray_layout = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("stickchart rays"),
-                entries: &[
-                    entry(0, uniform_ty(), both),
-                    entry(1, texture_ty(false), wgpu::ShaderStages::VERTEX),
-                ],
-            });
-        let cam_layout = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("stickchart camera"),
-                entries: &[
-                    entry(0, uniform_ty(), wgpu::ShaderStages::FRAGMENT),
-                    entry(1, texture_ty(true), wgpu::ShaderStages::FRAGMENT),
-                    entry(
-                        2,
-                        wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        wgpu::ShaderStages::FRAGMENT,
-                    ),
-                ],
-            });
-        let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("stickchart paper"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let (ray_layout, cam_layout) = layouts(gpu);
+        let sampler = paper_sampler(gpu);
         let ray_bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("stickchart rays"),
             layout: &ray_layout,
@@ -198,15 +234,7 @@ impl Lamp {
                 },
             ],
         });
-        let idx = triangles(grid);
-        let index = gpu.buffer(&wgpu::BufferDescriptor {
-            label: Some("stickchart mesh"),
-            size: (idx.len() * 4) as u64,
-            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        gpu.queue
-            .write_buffer(&index, 0, bytemuck::cast_slice(&idx));
+        let (index, indices) = mesh(gpu, grid);
         let rays = {
             let (gpu, layout) = (gpu.clone(), ray_layout.clone());
             Later::new(move || ray_pipeline(&gpu, &layout))
@@ -231,8 +259,10 @@ impl Lamp {
             ray_u,
             cam_u,
             index,
-            indices: idx.len() as u32,
+            indices,
             halves: Vec::new(),
+            soft: Vec::new(),
+            across: Vec::new(),
             cell_px: size[0] as f32 / visible,
         }
     }
@@ -244,15 +274,28 @@ impl Lamp {
         a && b
     }
 
-    /// Sends the water up and throws the lamp's light through it onto the paper.
-    pub fn expose(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, tank: &Tank, fall: f32) {
+    /// Sends the water up (`water`, the heights to show; the shells and depth from `tank`) and throws the lamp's light through it onto the paper.
+    pub fn expose(
+        &mut self,
+        gpu: &Gpu,
+        enc: &mut wgpu::CommandEncoder,
+        tank: &Tank,
+        water: &[f32],
+        fall: f32,
+    ) {
         let n = (self.grid[0] * self.grid[1]) as usize;
-        if tank.h.len() != n {
+        if tank.h.len() != n || water.len() != n {
             return;
         }
+        smooth(
+            water,
+            self.grid[0] as usize,
+            &mut self.soft,
+            &mut self.across,
+        );
         self.halves.clear();
         for i in 0..n {
-            let h = tank.h[i];
+            let h = self.soft[i];
             let h = if h.is_finite() {
                 h.clamp(-8.0, 8.0)
             } else {
@@ -424,4 +467,31 @@ fn ray_pipeline(gpu: &Gpu, layout: &wgpu::BindGroupLayout) -> wgpu::RenderPipeli
             multiview_mask: None,
             cache: None,
         })
+}
+
+/// The water as the lamp sees it: each cell with its neighbours by 1-2-1 each way. A surface's wrinkles
+/// a cell wide (the grid's own, which the wave equation leaves when a shell is lifted) would otherwise
+/// throw the lamp's light into glitter; a real meniscus and the paper's distance blur them so.
+fn smooth(h: &[f32], nx: usize, out: &mut Vec<f32>, across: &mut Vec<f32>) {
+    let n = h.len();
+    across.clear();
+    across.resize(n, 0.0);
+    out.clear();
+    out.resize(n, 0.0);
+    if nx < 3 || n < 3 * nx {
+        out.copy_from_slice(h);
+        return;
+    }
+    for (row, a) in h.chunks_exact(nx).zip(across.chunks_exact_mut(nx)) {
+        a[0] = row[0];
+        a[nx - 1] = row[nx - 1];
+        for x in 1..nx - 1 {
+            a[x] = 0.25 * (row[x - 1] + row[x + 1]) + 0.5 * row[x];
+        }
+    }
+    out[..nx].copy_from_slice(&across[..nx]);
+    out[n - nx..].copy_from_slice(&across[n - nx..]);
+    for i in nx..n - nx {
+        out[i] = 0.25 * (across[i - nx] + across[i + nx]) + 0.5 * across[i];
+    }
 }

@@ -44,7 +44,7 @@ pub struct Shell {
 impl Shell {
     /// The shoal round it: its reach (cells).
     pub fn reach(&self) -> f32 {
-        self.size * 5.5
+        self.size * 4.3
     }
     /// Where `p` lies against the shell's outline: below 1 inside.
     pub fn inside(&self, p: [f32; 2]) -> f32 {
@@ -83,8 +83,6 @@ pub struct Tank {
     pub shells: Vec<Shell>,
     /// where the trade swell runs (radians, screen axes, y down)
     pub angle: f32,
-    /// where the trade swell is being turned to (radians)
-    pub turn_to: f32,
     pub on: [bool; 2],
     /// the tank's own clock (s) and the steps owed
     pub t: f64,
@@ -112,7 +110,6 @@ impl Tank {
             sink: vec![0.0; n],
             shells: Vec::new(),
             angle,
-            turn_to: angle,
             on: [true; 2],
             t: 0.0,
             owed: 0.0,
@@ -256,21 +253,10 @@ impl Tank {
         self.dirty = true;
     }
 
-    /// How far the generator has yet to turn (radians, the short way round).
-    pub fn turning(&self) -> f32 {
-        let d = self.turn_to - self.angle;
-        (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
-    }
-
     /// Runs the tank on by `dt` seconds (in fixed steps, at most `cap` of them).
     pub fn run(&mut self, dt: f32, cap: u32) {
         if self.dirty {
             self.rebuild();
-        }
-        // the generator turns toward where it is being turned
-        let turn = self.turning().clamp(-dt * 1.4, dt * 1.4);
-        if turn.abs() > 1e-5 {
-            self.angle = (self.angle + turn).rem_euclid(std::f32::consts::TAU);
         }
         self.refresh_phase();
         self.owed = (self.owed + dt).min(DT * cap as f32);

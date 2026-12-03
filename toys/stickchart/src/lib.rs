@@ -17,6 +17,7 @@ pub mod chart;
 pub mod lamp;
 pub mod sound;
 pub mod tank;
+pub mod turn;
 
 use tank::{Tank, LAMBDA, MARGIN};
 use toy_kit::paint::Painter;
@@ -41,7 +42,7 @@ struct Hold {
     at: f64,
     shell: Option<usize>,
     moved: bool,
-    /// the shell's middle when taken, and the swell's angle when the drag began
+    /// the shell's middle when taken
     grab: [f32; 2],
 }
 
@@ -49,6 +50,7 @@ pub struct StickChart {
     tank: Tank,
     lamp: lamp::Lamp,
     chart: chart::Chart,
+    turn: turn::Turn,
     painter: Painter,
     sound: sound::Sound,
     size: [u32; 2],
@@ -63,7 +65,7 @@ pub struct StickChart {
     warm_left: u32,
     stroke: i64,
     rng: u64,
-    /// the shells' places as shares of the picture, for a resize
+    /// whether the opening's rays have been drawn
     opened_rays: bool,
 }
 
@@ -174,25 +176,146 @@ impl StickChart {
             self.stroke = n;
             e.stroke.add(1.0);
         }
-        let turning = self
+        let dragging = self
             .hold
             .as_ref()
             .is_some_and(|h| h.moved && h.shell.is_none());
-        let d = self.tank.turning().abs();
-        e.turning.set(if turning || d > 0.02 { 1.0 } else { 0.0 });
+        e.turning.set(if dragging || self.turn.busy() {
+            1.0
+        } else {
+            0.0
+        });
     }
 
     fn set_down_at(&mut self, ctx: &mut Ctx, p: [f64; 2]) {
         let at = self.cell_of(p);
-        let size = LAMBDA * (0.42 + 0.16 * self.random());
+        let size = LAMBDA * (0.55 + 0.2 * self.random());
         let turn = self.random() * std::f32::consts::TAU;
         self.tank.set_down(at, size, turn, self.t);
+        self.turn.follow(&self.tank);
         let i = self.tank.shells.len() - 1;
         let b = self.bounds();
         let a = self.tank.angle;
         self.chart.sticks(&self.tank, i, a, self.t + 0.25, b);
         self.sound.0.set.add(1.0);
         ctx.haptic();
+    }
+
+    /// The shell nearest the middle of the tank.
+    fn middle_shell(&self) -> Option<usize> {
+        let m = self.tank.middle();
+        let far = |i: usize| {
+            let a = self.tank.shells[i].at;
+            (a[0] - m[0]).hypot(a[1] - m[1])
+        };
+        (0..self.tank.shells.len()).min_by(|&a, &b| far(a).total_cmp(&far(b)))
+    }
+
+    fn down(&mut self, e: &PointerEvent) {
+        if self.hold.is_some() {
+            return;
+        }
+        let p = [e.x, e.y];
+        let c = self.cell_of(p);
+        // a finger near a shell takes it: shells are small under a fingertip
+        let reach = 14.0 / self.cell_pt as f32;
+        let shell = self.tank.in_shell(c).or_else(|| {
+            self.tank
+                .shells
+                .iter()
+                .position(|s| s.inside(c) < 1.0 + reach / s.size)
+        });
+        let grab = shell.map_or([0.0; 2], |i| self.tank.shells[i].at);
+        self.hold = Some(Hold {
+            id: e.id,
+            from: p,
+            at: e.t,
+            shell,
+            moved: false,
+            grab,
+        });
+    }
+
+    fn moved(&mut self, e: &PointerEvent) {
+        let cell_pt = self.cell_pt as f32;
+        let b = self.bounds();
+        let from = self.hold.as_ref().map(|h| self.cell_of(h.from));
+        let to = self.cell_of([e.x, e.y]);
+        let Some(h) = self.hold.as_mut().filter(|h| h.id == e.id) else {
+            return;
+        };
+        let d = [e.x - h.from[0], e.y - h.from[1]];
+        if !h.moved && d[0].hypot(d[1]) > 10.0 {
+            h.moved = true;
+        }
+        if !h.moved {
+            return;
+        }
+        match h.shell {
+            Some(i) if i < self.tank.shells.len() => {
+                let s = &mut self.tank.shells[i];
+                s.at = [
+                    (h.grab[0] + d[0] as f32 / cell_pt).clamp(b[0], b[2]),
+                    (h.grab[1] + d[1] as f32 / cell_pt).clamp(b[1], b[3]),
+                ];
+                self.tank.touch();
+                self.turn.follow(&self.tank);
+            }
+            _ => {
+                // the finger draws the swell's new heading, as the films drew theirs
+                if let Some(from) = from {
+                    self.chart.arrow = Some(chart::Arrow {
+                        from,
+                        to,
+                        fading: None,
+                    });
+                }
+            }
+        }
+    }
+
+    fn up(&mut self, ctx: &mut Ctx, e: &PointerEvent) {
+        let Some(h) = self.hold.take() else {
+            return;
+        };
+        if h.id != e.id {
+            self.hold = Some(h);
+            return;
+        }
+        if e.phase == Phase::Cancel {
+            if let Some(a) = self.chart.arrow.as_mut() {
+                a.fading.get_or_insert(self.t);
+            }
+            return;
+        }
+        let p = [e.x, e.y];
+        let b = self.bounds();
+        let d = [p[0] - h.from[0], p[1] - h.from[1]];
+        if h.moved {
+            if let Some(i) = h.shell {
+                // the rays round the shell where it was let go
+                let a = self.tank.angle;
+                self.chart.sticks(&self.tank, i, a, self.t, b);
+            } else if d[0].hypot(d[1]) > 24.0 {
+                // the swell runs the way the finger dragged: the generator is set to it
+                let a = (d[1] as f32).atan2(d[0] as f32);
+                self.turn.start(&self.tank, a);
+                ctx.haptic();
+            } else if let Some(a) = self.chart.arrow.as_mut() {
+                a.fading.get_or_insert(self.t);
+            }
+        } else if e.t - h.at < 0.6 {
+            match h.shell {
+                Some(i) => {
+                    if self.tank.lift(i).is_some() {
+                        self.turn.follow(&self.tank);
+                        self.sound.0.lift.add(1.0);
+                        ctx.haptic();
+                    }
+                }
+                None => self.set_down_at(ctx, p),
+            }
+        }
     }
 }
 
@@ -201,14 +324,15 @@ impl Toy for StickChart {
         // Arno upstream, Majuro in its lee: the trade swell running down the glass, a little to the left
         let angle = std::f32::consts::FRAC_PI_2 + 0.2;
         let shells = [
-            ([0.64, 0.25], 0.5, LAMBDA * 0.55),
-            ([0.34, 0.66], 2.2, LAMBDA * 0.48),
+            ([0.64, 0.25], 0.5, LAMBDA * 0.7),
+            ([0.34, 0.66], 2.2, LAMBDA * 0.62),
         ];
         let (tank, lamp, cell_pt) = Self::make(ctx, &shells, angle);
         Ok(StickChart {
             tank,
             lamp,
             chart: chart::Chart::default(),
+            turn: turn::Turn::default(),
             painter: Painter::new(&ctx.gpu),
             sound: sound::Sound::default(),
             size: [ctx.width.max(1), ctx.height.max(1)],
@@ -249,6 +373,8 @@ impl Toy for StickChart {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp;
         self.chart.traces.clear();
+        self.chart.arrow = None;
+        self.turn.clear();
         self.hold = None;
         self.exposed = None;
     }
@@ -258,100 +384,10 @@ impl Toy for StickChart {
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
-        let p = [e.x, e.y];
         match e.phase {
-            Phase::Down => {
-                if self.hold.is_none() {
-                    let c = self.cell_of(p);
-                    let shell = self.tank.in_shell(c).or_else(|| {
-                        // a finger near a shell takes it: shells are small under a fingertip
-                        self.tank
-                            .shells
-                            .iter()
-                            .position(|s| s.inside(c) < 1.0 + 14.0 / (s.size * self.cell_pt as f32))
-                    });
-                    let grab = shell.map_or([0.0; 2], |i| self.tank.shells[i].at);
-                    self.hold = Some(Hold {
-                        id: e.id,
-                        from: p,
-                        at: e.t,
-                        shell,
-                        moved: false,
-                        grab,
-                    });
-                }
-            }
-            Phase::Move => {
-                let cell_pt = self.cell_pt as f32;
-                let b = self.bounds();
-                if let Some(h) = self.hold.as_mut().filter(|h| h.id == e.id) {
-                    let d = [p[0] - h.from[0], p[1] - h.from[1]];
-                    if !h.moved && d[0].hypot(d[1]) > 10.0 {
-                        h.moved = true;
-                    }
-                    if !h.moved {
-                        return;
-                    }
-                    match h.shell {
-                        Some(i) if i < self.tank.shells.len() => {
-                            let s = &mut self.tank.shells[i];
-                            s.at = [
-                                (h.grab[0] + d[0] as f32 / cell_pt).clamp(b[0], b[2]),
-                                (h.grab[1] + d[1] as f32 / cell_pt).clamp(b[1], b[3]),
-                            ];
-                            self.tank.touch();
-                        }
-                        _ => {
-                            // the swell runs the way the finger drags
-                            if d[0].hypot(d[1]) > 24.0 {
-                                self.tank.turn_to = (d[1] as f32).atan2(d[0] as f32);
-                            }
-                        }
-                    }
-                }
-            }
-            Phase::Up | Phase::Cancel => {
-                let Some(h) = self.hold.take() else {
-                    return;
-                };
-                if h.id != e.id {
-                    self.hold = Some(h);
-                    return;
-                }
-                if e.phase == Phase::Cancel {
-                    return;
-                }
-                let b = self.bounds();
-                if h.moved {
-                    // the rays again, round the shell moved or the one nearest the middle
-                    let i = h.shell.or_else(|| {
-                        let m = self.tank.middle();
-                        (0..self.tank.shells.len()).min_by(|&a, &c| {
-                            let da = self.tank.shells[a].at;
-                            let dc = self.tank.shells[c].at;
-                            let fa = (da[0] - m[0]).hypot(da[1] - m[1]);
-                            let fc = (dc[0] - m[0]).hypot(dc[1] - m[1]);
-                            fa.total_cmp(&fc)
-                        })
-                    });
-                    if let Some(i) = i {
-                        // once the swell has finished turning
-                        let wait = (self.tank.turning().abs() / 1.4).min(2.5) as f64;
-                        let a = self.tank.turn_to;
-                        self.chart.sticks(&self.tank, i, a, self.t + wait, b);
-                    }
-                } else if e.t - h.at < 0.6 {
-                    match h.shell {
-                        Some(i) => {
-                            if self.tank.lift(i).is_some() {
-                                self.sound.0.lift.add(1.0);
-                                ctx.haptic();
-                            }
-                        }
-                        None => self.set_down_at(ctx, p),
-                    }
-                }
-            }
+            Phase::Down => self.down(&e),
+            Phase::Move => self.moved(&e),
+            Phase::Up | Phase::Cancel => self.up(ctx, &e),
         }
     }
 
@@ -366,7 +402,18 @@ impl Toy for StickChart {
                 self.chart.sticks(&self.tank, 0, a, t, b);
             }
         }
-        self.tank.run(dt.clamp(0.0, 0.1) as f32, 6);
+        let dt = dt.clamp(0.0, 0.1) as f32;
+        self.tank.run(dt, 6);
+        if self.turn.run(&mut self.tank, t, dt) {
+            // the new swell is in: the finger's arrow fades, and the rays run round the middle shell
+            if let Some(a) = self.chart.arrow.as_mut() {
+                a.fading.get_or_insert(t);
+            }
+            if let Some(i) = self.middle_shell() {
+                let (a, b) = (self.tank.angle, self.bounds());
+                self.chart.sticks(&self.tank, i, a, t + turn::FADE * 0.5, b);
+            }
+        }
         self.chart.forget(t);
         self.tell_sound();
         let fps = if self.still { FPS / 2.0 } else { FPS };
@@ -376,7 +423,9 @@ impl Toy for StickChart {
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         if self.exposed != Some(self.frame) {
-            self.lamp.expose(&ctx.gpu, &mut enc, &self.tank, FALL);
+            let water = self.turn.water(&self.tank, self.t);
+            self.lamp
+                .expose(&ctx.gpu, &mut enc, &self.tank, water, FALL);
             self.exposed = Some(self.frame);
         }
         let ppp = self.ppp as f32;
@@ -436,7 +485,8 @@ impl Toy for StickChart {
 
     fn save(&self) -> Option<String> {
         // rounded, so what is given back saves the same again
-        let mut out = format!("{:.4}", turn4(self.tank.turn_to));
+        let angle = self.turn.target().unwrap_or(self.tank.angle);
+        let mut out = format!("{:.4}", turn4(angle));
         for (s, turn, size) in self.shares() {
             out.push_str(&format!(
                 " {:.4} {:.4} {:.4} {:.3}",
@@ -465,7 +515,7 @@ impl Toy for StickChart {
                 (
                     [c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0)],
                     turn4(c[2]),
-                    c[3].clamp(LAMBDA * 0.3, LAMBDA * 0.7),
+                    c[3].clamp(LAMBDA * 0.4, LAMBDA * 0.8),
                 )
             })
             .collect();
@@ -478,6 +528,8 @@ impl Toy for StickChart {
         self.lamp = lamp;
         self.cell_pt = cell_pt;
         self.chart.traces.clear();
+        self.chart.arrow = None;
+        self.turn.clear();
         self.hold = None;
         self.exposed = None;
     }
@@ -536,6 +588,7 @@ impl Toy for StickChart {
         if let Some(o) = self.tank.on.get_mut(i) {
             *o = on;
             self.tank.touch();
+            self.turn.follow(&self.tank);
         }
     }
 }

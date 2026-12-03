@@ -73,10 +73,15 @@ fn cowrie(px: vec2<f32>, sh: vec4<f32>, age: f32) -> vec2<f32> {
   let z = sqrt(max(1.0 - e * e, 0.0));
   let to_lamp = normalize(s.size * 0.5 - sh.xy + vec2<f32>(0.0, -0.4 * s.size.y));
   let lit = dot(normalize(vec2<f32>(q.x, q.y / 0.64)), to_lamp) * (1.0 - z);
-  var g = 0.17 + 0.10 * z + 0.06 * lit;
-  // the mottle of a money cowrie's back
-  let m = hash(floor(q * 7.0 + vec2<f32>(sh.z * 13.0, sh.w)));
-  g -= 0.05 * step(0.7, m) * z;
+  // a pale, glossy back under the lamp, darker as it curves down to the water
+  var g = 0.30 + 0.50 * z + 0.08 * lit;
+  // its mottle: soft darker spots scattered over the back
+  let cell = floor(q * 4.5 + vec2<f32>(sh.z * 7.0, sh.w * 0.37));
+  let f = fract(q * 4.5 + vec2<f32>(sh.z * 7.0, sh.w * 0.37)) - vec2<f32>(0.5);
+  let spot = hash(cell);
+  let jit = vec2<f32>(hash(cell + 3.1), hash(cell + 7.7)) - vec2<f32>(0.5);
+  let sd = length(f - jit * 0.5);
+  g -= 0.16 * step(0.45, spot) * (1.0 - smoothstep(0.12, 0.3, sd)) * z;
   // the gloss: the lamp's small bright reflection, off the middle toward the lamp
   let hl = q - vec2<f32>(0.0, 0.0) - to_lamp * vec2<f32>(0.28, 0.18);
   g += 0.75 * exp(-dot(hl, hl) * 60.0);
