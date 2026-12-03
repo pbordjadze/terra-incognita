@@ -543,20 +543,20 @@ impl Toy for Wave {
         vec![
             Exhibit::look("BEFLIX", "Ken Knowlton, Bell Labs, New Jersey, 1963", "Pictures as grids of cells, written by a program and filmed off a microfilm recorder.")
                 .see("Watch his film at the Computer History Museum", "https://www.youtube.com/watch?v=-aUvXn1okbM"),
-            Exhibit::sound("MUSIC IV", "Max Mathews and Joan Miller, Bell Labs, New Jersey, 1963", "Instruments built in a program from unit generators, run on an IBM 7094 to compute the sound.")
+            Exhibit::sound("MUSIC IV", "Max Mathews and Joan Miller, Bell Labs, New Jersey, 1963", "Instruments built in a program from unit generators. An IBM 7094 computed the sound.")
                 .see("Read about it at Wikipedia", "https://en.wikipedia.org/wiki/MUSIC-N"),
-            Exhibit::real("Mexican waves", "I. Farkas, D. Helbing and T. Vicsek, 2002", "A crowd acts as an excitable medium: a few dozen standing at once can start a wave.")
+            Exhibit::real("Mexican waves", "I. Farkas, D. Helbing and T. Vicsek, 2002", "A crowd behaves like an excitable medium. A few dozen standing at once can start a wave.")
                 .see("Read the study", "https://arxiv.org/abs/cond-mat/0210073"),
-            Exhibit::place("Estadio Azteca, or any full stadium", "A big match, in a lull in play", "Any crowd can make one: it takes a few dozen standing at once to start it.")
+            Exhibit::place("Estadio Azteca, or any full stadium", "A big match, in a lull in play", "Any full crowd can make one. Find a few dozen to stand with you at once.")
                 .see("Club América, who play here", "https://www.clubamerica.com.mx/"),
         ]
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "A Mexican wave in Estadio Azteca. It takes a few dozen at once to start one, and after a lap or two people tire of it and it dies.",
-            "Each person follows the three rules above: switch one off to see what it does.",
-            "Swipe along the stands to start one.",
+            "A Mexican wave in Estadio Azteca. How many does it take to start one?",
+            "A few dozen, standing at once. After a lap or two people tire of it, and it dies.",
+            "Each person follows the three rules above: switch one off. Swipe along the stands to start one.",
         ]))
     }
 

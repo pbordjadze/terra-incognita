@@ -822,7 +822,7 @@ impl Toy for Meander {
             })
             .collect();
         Some(toy_kit::info::Demo::new(
-            "Push the river with your finger.",
+            "A river. Push it with a finger.",
             vec![toy_kit::info::Stroke {
                 start: 0.4,
                 seconds: 1.2,
@@ -870,8 +870,8 @@ impl Toy for Meander {
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
-                "A river wears away the outside of each bend and leaves sand on the inside, so its bends keep growing. About twenty years pass each second.",
-                "When a loop's neck closes, the river cuts through and the loop is left behind as a lake. The dark crescents are real old lakes on Bolivia's Rio Beni.",
+                "A river wears away the outside of each bend and leaves sand on the inside, so every bend grows. About twenty years pass a second.",
+                "When a loop's neck closes, the river cuts through and the loop becomes a lake. The dark crescents are real old lakes on Bolivia's Rio Beni. The rules are above.",
         ]))
     }
 

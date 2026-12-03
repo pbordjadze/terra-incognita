@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Plays every toy's plans (and Adrift's scenes) in two checkouts and says whether their pictures are the
+"""Plays every toy's plans in two checkouts and says whether their pictures are the
 same, pixel for pixel, so a dependency bump (wgpu, Rust) can be shown to change nothing a person sees.
 
     python3 tools/toys/same_pictures.py play <checkout> <out> [toy ...]   # every plan of each toy (all by default)
-    python3 tools/toys/same_pictures.py adrift <checkout> <out>            # Adrift's scenes, iPhone-sized
     python3 tools/toys/same_pictures.py compare <out-a> <out-b>            # every PNG in both, by name
 
 e.g. the bump's base in a worktree (git worktree add ../base origin/main), both played, then compared:
@@ -42,17 +41,6 @@ def play(checkout, out, only):
                                cwd=checkout / 'toys', env=env, capture_output=True, text=True, check=False)
             (dest / 'play.log').write_text(r.stdout + r.stderr)
             print(f'{toy}/{plan.stem}: {"ok" if r.returncode == 0 else f"exit {r.returncode}"}', flush=True)
-
-
-def adrift(checkout, out):
-    checkout, out = Path(checkout).resolve(), Path(out).resolve()
-    subprocess.run([sys.executable, 'tools/adrift/assets.py', 'adrift/build/assets', '--link'], cwd=checkout, check=True, stdout=subprocess.DEVNULL)
-    subprocess.run(['cargo', 'build', '-q', '--release', '-p', 'adrift-check'], cwd=checkout / 'adrift', check=True)
-    out.mkdir(parents=True, exist_ok=True)
-    for scene in sorted((checkout / 'adrift/crates/adrift-check/scenes').glob('*.json')):
-        r = subprocess.run(['cargo', 'run', '-q', '--release', '-p', 'adrift-check', '--', 'render', str(scene), str(out / f'{scene.stem}.png'),
-                            '--size', '1179x2556', '--ppp', '3'], cwd=checkout / 'adrift', capture_output=True, text=True, check=False)
-        print(f'adrift/{scene.stem}: {"ok" if r.returncode == 0 else f"exit {r.returncode}: {r.stderr[-300:]}"}', flush=True)
 
 
 def compare(a, b, exact):
@@ -99,8 +87,6 @@ if __name__ == '__main__':
     args = [x for x in args if x != '--exact']
     if len(args) >= 3 and args[0] == 'play':
         play(args[1], args[2], args[3:])
-    elif len(args) == 3 and args[0] == 'adrift':
-        adrift(args[1], args[2])
     elif len(args) == 3 and args[0] == 'compare':
         sys.exit(compare(args[1], args[2], exact))
     else:

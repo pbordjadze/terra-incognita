@@ -367,15 +367,15 @@ impl Toy for Scramble {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Shibuya every light stops the cars at once, and a thousand people or more cross from every corner.",
-            "Each keeps their distance, steps aside for whoever walks at them, and minds what's ahead more than behind. No one plans the lanes.",
+            "Each keeps their distance, steps aside for whoever walks at them, and minds what's ahead. No one plans the lanes. The rules are above.",
             "Tap to change the lights. Drag to walk against the crowd.",
         ]))
     }
 
     fn origins(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Dirk Helbing and Péter Molnár, 1995: people walk as if pushed by \"social forces\", toward where they are going and away from one another, and in their simulations opposite flows sorted into lanes, as real crowds do.",
-            "Shibuya's crossing has let people cross every way at once since 1973. Its five crosswalks and the buildings round it are drawn from OpenStreetMap.",
+            "Dirk Helbing and Péter Molnár, 1995: in their simulations, walkers pushed by \"social forces\", toward their goal and away from one another, sorted into lanes as real crowds do.",
+            "Shibuya has let people cross every way at once since 1973. Its five crosswalks and the buildings round it are from OpenStreetMap.",
         ]))
     }
 
@@ -400,19 +400,19 @@ impl Toy for Scramble {
             Exhibit::sound(
                 "Free Stochastic Music",
                 "Iannis Xenakis, IBM France, Paris, 1962",
-                "A FORTRAN program on an IBM 7090, CTG's machine, drew every note of a mass by chance: its start, instrument, pitch, glissando, length and loudness.",
+                "A FORTRAN program on an IBM 7090, the machine CTG used, drew every note by chance: its start, instrument, pitch, glissando, length and loudness.",
             )
             .see("Read about it from Open Book Publishers", "https://books.openbookpublishers.com/10.11647/obp.0390.08.pdf"),
             Exhibit::real(
                 "Social force model for pedestrian dynamics",
                 "Dirk Helbing and Péter Molnár, Stuttgart, 1995",
-                "Walkers pushed only by where they are going and by keeping their distance sort themselves into lanes.",
+                "Push walkers only toward where they are going and away from each other, and they sort into lanes.",
             )
             .see("Read the paper", "https://arxiv.org/abs/cond-mat/9805244"),
             Exhibit::place(
                 "Shibuya Scramble Crossing",
                 "Shibuya, Tokyo",
-                "Outside Shibuya Station's Hachikō exit, every light stops the cars at once and people cross from every corner.",
+                "Leave Shibuya Station by the Hachikō exit and wait for the lights. Everyone crosses at once.",
             )
             .see("Plan a visit with GO TOKYO", "https://www.gotokyo.org/en/spot/78/index.html"),
         ]

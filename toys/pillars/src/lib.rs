@@ -400,13 +400,13 @@ impl Toy for LightPillars {
             Exhibit::real(
                 "Light pillars",
                 "Kenneth Sassen, Journal of the Optical Society of America A, 1987",
-                "Plate crystals' tilts spread normally about level: each a mirror, together a column over every light.",
+                "Plate crystals' tilts spread in a bell curve about level. Each is a mirror; together, a column over every light.",
             )
             .see("Read the study", "https://opg.optica.org/abstract.cfm?URI=josaa-4-3-570"),
             Exhibit::place(
                 "The Tsugaru Strait off Hakodate, Japan",
                 "June to January, the squid boats' season",
-                "The boats' lamps line the strait at night; on a still, freezing night their light can stand in pillars.",
+                "The boats' lamps line the strait at night. On a still, freezing night their light can stand in pillars.",
             )
             .see("Read Hakodate's page on the boats' lights", "https://www.hakobura.jp/features/8"),
         ]
@@ -414,8 +414,8 @@ impl Toy for LightPillars {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "On the coldest still nights off Hakodate, flat ice crystals drift down with their faces almost level.",
-            "Each is a tiny mirror: the ones tilted just right send a squid boat's lamps to your eye, and together they stand a pillar of light over the boat.",
+            "Off Hakodate, on the coldest still nights, flat ice crystals drift down almost level.",
+            "Each crystal is a mirror. Those tilted just right send a squid boat's lamps to your eye, and together stand a pillar over it. The rules are above.",
             "Tap the sea to light a boat or put one out. Drag sideways for wind; shake for a gust.",
         ]))
     }

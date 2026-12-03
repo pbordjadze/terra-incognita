@@ -356,7 +356,7 @@ impl Toy for Mayflies {
         let s = self.view.size;
         let y = s[1] * 0.8;
         Some(info::Demo::new(
-            "Drag right: the evening runs on to dark.",
+            "Mayflies at dusk. Drag right into dark.",
             vec![info::Stroke::drag(
                 0.4,
                 1.6,
@@ -372,25 +372,25 @@ impl Toy for Mayflies {
             Exhibit::look(
                 "Fantasmagorie",
                 "Émile Cohl, Gaumont, Paris, 1908",
-                "Each drawing traced on paper over a lightbox from the last, then printed in negative: white lines on black.",
+                "Cohl traced each drawing from the last over a lightbox, then printed it in negative: white lines on black.",
             )
             .see("Watch it at the Public Domain Review", "https://publicdomainreview.org/collection/emile-cohl-s-fantasmagorie-1908"),
             Exhibit::sound(
                 "The cinema pianist",
                 "Picture halls, around 1908",
-                "Silent films were played to by a pianist in the hall, improvising to what was on the screen.",
+                "A pianist in the hall played along to silent films, improvising to the screen.",
             )
             .see("Read about silent film music", "https://en.wikipedia.org/wiki/Silent_film"),
             Exhibit::real(
                 "Palingenia longicauda, the Tisza mayfly",
                 "Three years as a larva, a few hours as a winged adult",
-                "After three years in the riverbed they emerge together in June, mate and lay over the river, and die by nightfall.",
+                "Three years in the riverbed, then they rise together in June, mate, lay over the river and die by nightfall.",
             )
             .see("Read the study", "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0031872"),
             Exhibit::place(
                 "The Tisza at Nagykörű, Hungary",
                 "Mid to late June, around sunset",
-                "The 'Tisza blooming' rises along the middle Tisza on warm evenings.",
+                "Stand on the bank on a warm evening: the 'Tisza blooming' rises along the middle river.",
             )
             .see("Read about Nagykörű", "https://en.wikipedia.org/wiki/Nagykörű"),
         ]
@@ -407,8 +407,9 @@ impl Toy for Mayflies {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "After three years in the Tisza's clay bank, the giant mayflies rise on one June evening.",
-            "Males moult on the reeds, then ring each female like petals. She flies upstream to lay. By dark all are dead.",
+            "Three years in the Tisza's clay bank, then the giant mayflies rise on one June evening.",
+            "Males moult on the reeds and ring each female; she flies upstream to lay. How long do they have? Until dark.",
+            "The rules are above.",
             "Drag sideways to run the evening on or back. Tap for a fish or a gull. Hold a finger over the water: its shade turns them away.",
         ]))
     }

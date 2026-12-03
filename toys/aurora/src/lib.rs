@@ -307,13 +307,13 @@ impl Toy for Aurora {
             Exhibit::look(
                 "Lumia",
                 "Thomas Wilfred (1889 to 1968), New York",
-                "A lamp, a turning colour record and bent reflector strips throw slow light onto a frosted screen.",
+                "A lamp, a turning colour record and bent reflectors throw slow light onto a frosted screen.",
             )
             .see("Read about Yale's restored Lumia", "https://news.yale.edu/2017/03/10/installation-once-enchanted-moma-guests-resurrected-yale-s-lumia-exhibit"),
             Exhibit::sound(
                 "The machine behind the wall",
                 "Lumia's motors, lamp and mercury switches",
-                "Lumia was projected silently; what you hear is the instrument itself working, driven by the sky.",
+                "Lumia made no sound. What you hear is the instrument working, driven by the sky.",
             )
             .see("Read Yale's Lumia exhibition notes", "https://artgallery.yale.edu/sites/default/files/pr/pdf/lumia_pressrelease_final.pdf"),
             Exhibit::real(
@@ -325,7 +325,7 @@ impl Toy for Aurora {
             Exhibit::place(
                 "Yellowknife, Northwest Territories",
                 "Clear, dark nights from autumn to spring",
-                "Under the auroral oval, where the Canadian Space Agency's AuroraMAX camera watches the sky.",
+                "Under the auroral oval. The Canadian Space Agency's AuroraMAX camera watches the sky here.",
             )
             .see("Read about AuroraMAX", "https://www.canada.ca/en/news/archive/2009/02/auroramax-new-project-puts-northern-lights-online.html"),
         ]
@@ -342,9 +342,9 @@ impl Toy for Aurora {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The aurora's rays follow Earth's magnetic field, which here points almost straight down, so they all seem to meet at one spot overhead.",
-            "Oxygen glows green low down and red high up. When a storm breaks, nitrogen adds a brief pink edge along the bottom.",
-            "Swipe up to send a gust of solar wind: a few seconds later a storm breaks. Drag along a band of light to fold it. Tap the sky to send a ray down.",
+            "Why do the rays all seem to meet overhead? They follow Earth's magnetic field, which here points almost straight down.",
+            "Oxygen glows green low and red high; in a storm, nitrogen adds a pink edge. The rules are above.",
+            "Swipe up for solar wind: a storm breaks seconds later. Drag along a band to fold it. Tap the sky for a ray.",
         ]))
     }
 

@@ -3,7 +3,7 @@
     python3 tools/globe/build.py <cache-dir> [<libertinus.zip>]
 
 Everything is equirectangular, 4096 x 2048 (longitude across from -180, latitude down from 90), so
-a shader (Adrift's and the toy kit's globe) can draw the orthographic globe by inverting the
+a shader (the toy kit's globe) can draw the orthographic globe by inverting the
 projection per pixel. The app uploads each image's decoded bytes as they are (no colour management,
 which would bend the distances): geo and terrain are RGBA with alpha 255 (so premultiplying changes
 nothing), ids is grey.

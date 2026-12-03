@@ -573,7 +573,8 @@ impl Toy for Batumi {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Each autumn a million birds of prey pass Batumi, squeezed between the Black Sea and the mountains.",
-            "They soar, not flap: they circle up in a thermal, rising warm air, then glide south, to the left, to the next.",
+            "They soar, not flap: they circle up a thermal of rising warm air, then glide south, to the left, to the next.",
+            "The rules are above.",
             "Hold the land to warm a thermal. Drag a cloud over one to shade it out.",
         ]))
     }
