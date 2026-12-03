@@ -228,21 +228,41 @@ def caption(img, text, k):
         d.text(((W * k - tw) / 2, (y0 + pad[0] + i * lh + lh * 0.12) * k), t, font=f, fill=(255, 255, 255, 242))
 
 
-def title(img, text, k):
-    """The toy's quiet title line (Toy::title): footnote, white at 0.55, centred at the top, between the buttons."""
-    W = img.size[0] / k
+def title_room(W, c):
+    """The title's width (points), as main.swift's `layoutTitle`: centred, as far from each side as the wider side's
+    corner buttons reach and 16 more (back or info 60 points in, the reaction 112), at most 420."""
+    left = 60 if c.get('back') and c.get('back_shown') else 0
+    right = 112 if c.get('reaction') is not None else 60 if c.get('mark', {}).get('what', 'none') != 'none' else 0
+    return max(min(W - 2 * (max(left, right) + 16), 420), 0)
+
+
+def title_lines(d, text, w, k):
+    """The title set in `w` points: (rows, font size); one row shrunk to 0.8 at most, else two rows at full size.
+    More than two rows is a title cut short (`title` draws two)."""
     f = ImageFont.truetype(FONT, round(13 * k))
-    d = ImageDraw.Draw(img, 'RGBA')
-    w = min(W - 248, 420) * k  # (main.swift's layoutTitle: clear of the buttons)
+    if d.textlength(text, font=f) * 0.8 > w * k:
+        return wrap(d, text, f, w * k), 13.0
     size = 13.0
-    while d.textlength(text, font=f) > w and size > 13 * 0.8:  # (adjustsFontSizeToFitWidth, down to 0.8)
+    while d.textlength(text, font=f) > w * k and size > 13 * 0.8:  # (adjustsFontSizeToFitWidth, down to 0.8)
         size -= 0.25
         f = ImageFont.truetype(FONT, round(size * k))
-    while d.textlength(text, font=f) > w and len(text) > 2:
-        text = text[:-2] + '…'
-    tw = d.textlength(text, font=f)
-    d.text(((W * k - tw) / 2, (SAFE_TOP + 14 + 4) * k), text, font=f, fill=(255, 255, 255, 140))
-    return ((W - tw / k) / 2, SAFE_TOP + 14, (W + tw / k) / 2, SAFE_TOP + 14 + 20)
+    return [text], size
+
+
+def title(img, text, k, c):
+    """The toy's quiet title line (Toy::title, or a tagline on the Earth): footnote, white at 0.55, centred at the
+    top between the corner buttons that show; returns its box (points) and whether it was cut short."""
+    W = img.size[0] / k
+    d = ImageDraw.Draw(img, 'RGBA')
+    w = title_room(W, c)
+    rows, size = title_lines(d, text, w, k)
+    f = ImageFont.truetype(FONT, round(size * k))
+    x0, x1 = W, 0.0
+    for i, r in enumerate(rows[:2]):
+        tw = d.textlength(r, font=f) / k
+        x0, x1 = min(x0, (W - tw) / 2), max(x1, (W + tw) / 2)
+        d.text(((W - tw) / 2 * k, (SAFE_TOP + 14 + 4 + 16 * i) * k), r, font=f, fill=(255, 255, 255, 140))
+    return (x0, SAFE_TOP + 14, x1, SAFE_TOP + 14 + 4 + 16 * min(len(rows), 2)), len(rows) > 2
 
 
 def corners(W, c):
@@ -322,7 +342,8 @@ def draw(img, c, k, native=False):
         tabs = (wings, sh.get('wing')) if not rules and len(wings) > 1 else None
         sheet(img, sheet_text(sh), k, sh['top'], switches, more, doors, tabs)
     if c.get('title'):
-        t = title(img, c['title'], k)
+        t, cut = title(img, c['title'], k, c)
+        clashes += ['the title is cut short'] if cut else []
         clashes += [f'the title runs under the {n} button' for n, b in corners(img.size[0] / k, c).items() if meets(t, b)]
     if c.get('caption'):
         caption(img, c['caption'], k)

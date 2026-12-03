@@ -11,11 +11,12 @@ each shot (`shell_text.py`), and lays each plan's shots out as one sheet, a row 
     python3 tools/kit/walk_sizes.py <out-dir> [--sizes se,ipad] [--plans info,rules] [-j 2]
 
 Writes `<out-dir>/<size>/<plan>/...` and `<out-dir>/sheets/<plan>.png`, and fails if a plan fails at a size or the chrome
-overlaps itself on a shot (`shell_text.py`'s CLASH lines). Lavapipe is slow at an iPad's pixels:
+overlaps itself on a shot (`shell_text.py`'s CLASH lines), or a tagline would be cut short at a size (`taglines`). Lavapipe is slow at an iPad's pixels:
 the default plans take about 15 minutes on four cores. The sizes are points and pixels a point, as the devices'.
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -99,6 +100,33 @@ def sheets(out, plans, sizes):
         print(out / 'sheets' / f'{p}.png')
 
 
+def taglines(sizes):
+    """Every tagline (terra's words.rs `TAGLINES`) set as the iPhone's frame sets the Earth's title line
+    (`shell_text.py`), at each size, with the info mark up (the most a corner takes on the Earth): fails where one
+    would be cut short. Measured, not played: seconds."""
+    sys.path.insert(0, str(ROOT / 'tools' / 'kit'))
+    # (beside this file; imported here, once the path holds it)
+    import shell_text
+
+    src = (ROOT / 'toys' / 'terra' / 'src' / 'words.rs').read_text()
+    block = src[src.index('pub const TAGLINES'):]
+    lines = re.findall(r'"([^"]*)"', block[: block.index('];')])
+    d = ImageDraw.Draw(Image.new('RGB', (1, 1)))
+    failed = False
+    for s in sizes:
+        w, _, k = SIZES[s]
+        room = shell_text.title_room(w, {'mark': {'what': 'demo'}})
+        for t in lines:
+            rows, size = shell_text.title_lines(d, t, room, k)
+            if len(rows) > 2:
+                print(f'CUT {s}: the tagline "{t}" needs {len(rows)} lines in {room:.0f} points', file=sys.stderr)
+                failed = True
+            elif len(rows) == 2 or size < 13:
+                print(f'{s}: "{t}" {"in two lines" if len(rows) == 2 else f"at {size:.2f} points"}')
+    print(f'taglines: {len(lines)} at {len(sizes)} sizes, {"some cut" if failed else "none cut"}')
+    return failed
+
+
 def main():
     a = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     a.add_argument('out', type=Path)
@@ -108,7 +136,8 @@ def main():
     a.add_argument('--sheets-only', action='store_true', help='lay out what an earlier run played')
     o = a.parse_args()
     sizes, plans = o.sizes.split(','), o.plans.split(',')
-    failed = not o.sheets_only and play(o.out, plans, sizes, o.j)
+    failed = taglines(sizes)
+    failed = (not o.sheets_only and play(o.out, plans, sizes, o.j)) or failed
     sheets(o.out, plans, sizes)
     sys.exit(1 if failed else 0)
 
