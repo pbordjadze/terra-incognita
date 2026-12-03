@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """The iPhone frame's chrome on the Linux check's screenshots: a stand-in for toys/ios/Sources/main.swift.
 
-The demo's line, the sheet (the rules, their style's credit, switches and buttons, or the origins in their
+The corner buttons, the demo's line, the sheet (the rules, their style's credit, switches and buttons, or the origins in their
 place), the toy's title line and its label (Terra's postcard) are the frame's, set in the system's text, so a
 check's frame lacks them; the check writes the chrome showing beside each shot as `<shot>.shell.json` (size,
 ppp and `chrome`: toy-kit's chrome.rs as JSON). This draws them as the iPhone's frame lays them out, into
 `<shot>.shell.png`, so a screenshot shows what the reader sees:
 
     python3 tools/kit/shell_text.py <check out dir> [...]     # every shot with a .shell.json under it
+
+and fails (status 1, a CLASH line a shot) where the chrome would overlap itself: the title under a corner button.
 
 Stand-ins, not the device: Inter for SF (close in width), the system's default text size (callout
 16 pt, footnote 13 pt), an iPhone's 34-point bottom safe area, and a blur with a dark tint for
@@ -226,16 +228,56 @@ def caption(img, text, k):
         d.text(((W * k - tw) / 2, (y0 + pad[0] + i * lh + lh * 0.12) * k), t, font=f, fill=(255, 255, 255, 242))
 
 
-def title(img, text, k):
-    """The toy's quiet title line (Toy::title): footnote, white at 0.55, centred at the top."""
+def title_span(W, text_w, react):
+    """Where the title line sits, as main.swift's `layoutTitle` (a navigation bar's title): centred on the
+    screen while it fits between the corner buttons, else moved over to fit, and cut to the space they leave.
+    Returns (left, width) in points."""
+    lo, hi = 76.0, W - 76 - (52 if react else 0)
+    w = max(min(text_w, hi - lo, 420), 0)
+    return min(max((W - w) / 2, lo), hi - w), w
+
+
+def title(img, text, k, react=False):
+    """The toy's quiet title line (Toy::title): footnote, white at 0.55, at the top between the corner buttons."""
     W = img.size[0] / k
     f = ImageFont.truetype(FONT, round(13 * k))
     d = ImageDraw.Draw(img, 'RGBA')
-    w = min(W - 96, 420) * k
-    while d.textlength(text, font=f) > w and len(text) > 2:
+    x, w = title_span(W, d.textlength(text, font=f) / k, react)
+    while d.textlength(text, font=f) > w * k + 0.5 and len(text) > 2:
         text = text[:-2] + '…'
-    tw = d.textlength(text, font=f)
-    d.text(((W * k - tw) / 2, (SAFE_TOP + 14 + 4) * k), text, font=f, fill=(255, 255, 255, 140))
+    tw = d.textlength(text, font=f) / k
+    d.text(((x + (w - tw) / 2) * k, (SAFE_TOP + 14 + 4) * k), text, font=f, fill=(255, 255, 255, 140))
+    return (x + (w - tw) / 2, SAFE_TOP + 14, x + (w + tw) / 2, SAFE_TOP + 14 + 20)
+
+
+SYMBOL = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+
+
+def buttons(img, c, k):
+    """The corner buttons (Controls.swift `layoutControls`): back at the top left when shown, the info mark at the
+    top right, the reaction 52 points to its left while the toy takes one; 44-point glass discs."""
+    W = img.size[0] / k
+    top = SAFE_TOP + 4
+    boxes = {}
+    f = ImageFont.truetype(SYMBOL, round(18 * k))
+    react = c.get('reaction')
+    glyph = '\u2665' if react and react.get('feel') == 'love' else '\u2661'
+    spots = [('back', 16, '\u2039', c.get('back') is not None and c.get('back_shown')),
+             ('info', W - 60, 'i', c.get('mark', {}).get('what', 'none') != 'none'),
+             ('reaction', W - 112, glyph, react is not None)]
+    for name, x, g, shown in spots:
+        if not shown:
+            continue
+        boxes[name] = (x, top, x + 44, top + 44)
+        glass(img, tuple(round(v * k) for v in (x, top, x + 44, top + 44)), k, 22)
+        d = ImageDraw.Draw(img, 'RGBA')
+        d.text(((x + 22) * k, (top + 22) * k), g, font=f, fill=(255, 255, 255, 235), anchor='mm')
+    return boxes
+
+
+def meets(a, b):
+    """Whether two boxes (points) overlap."""
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 def sheet_text(sh):
@@ -251,7 +293,8 @@ def sheet_text(sh):
 
 
 def draw(img, c, k):
-    """Everything the chrome `c` shows, over the shot."""
+    """Everything the chrome `c` shows, over the shot; returns what of it overlaps (the title under a corner
+    button), in words."""
     if c.get('label'):
         label(img, c['label'], k)
     sh = c.get('sheet')
@@ -263,22 +306,30 @@ def draw(img, c, k):
         doors = wings if rules else None
         tabs = (wings, sh.get('wing')) if not rules and len(wings) > 1 else None
         sheet(img, sheet_text(sh), k, sh['top'], switches, more, doors, tabs)
+    boxes = buttons(img, c, k)
+    clashes = []
     if c.get('title'):
-        title(img, c['title'], k)
+        t = title(img, c['title'], k, c.get('reaction') is not None)
+        clashes += [f'the title runs under the {name} button' for name, b in boxes.items() if meets(t, b)]
     if c.get('caption'):
         caption(img, c['caption'], k)
+    return clashes
 
 
 def main():
+    clashed = False
     for root in sys.argv[1:] or ['.']:
         for j in sorted(Path(root).rglob('*.shell.json')):
             s = json.loads(j.read_text())
             shot = j.with_name(j.name[: -len('.shell.json')] + '.png')
             img = Image.open(shot).convert('RGB')
-            draw(img, s['chrome'], s['ppp'])
+            for clash in draw(img, s['chrome'], s['ppp']):
+                print(f'CLASH {shot}: {clash}', file=sys.stderr)
+                clashed = True
             out = j.with_name(j.name[: -len('.shell.json')] + '.shell.png')
             img.save(out)
             print(out)
+    sys.exit(1 if clashed else 0)
 
 
 if __name__ == '__main__':

@@ -153,10 +153,13 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = c.back ?: "Back")
             }
         }
+        // the quiet title as a centre-aligned top app bar's: centred, kept as far from each side as the wider
+        // side's buttons reach (the reaction's beside the info's while it shows), cut where they begin
         c.title?.let {
+            val side = if (c.reaction != null) 116.dp else 68.dp
             Text(
                 it,
-                Modifier.align(Alignment.TopCenter).padding(top = 22.dp).widthIn(max = 260.dp),
+                Modifier.align(Alignment.TopCenter).padding(start = side, top = 22.dp, end = side).widthIn(max = 260.dp),
                 color = Color.White.copy(alpha = 0.55f),
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,

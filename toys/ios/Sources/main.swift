@@ -294,6 +294,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// The chrome, changed: each part shown as it now is.
     func apply(_ c: Chrome) {
         let senses = chrome?.senses
+        let reacted = chrome?.reaction != nil
         // (a toy opened, its way back now a button: VoiceOver starts over on it, by its name)
         if c.backShown && chrome?.backShown != true, let name = c.about?.name {
             UIAccessibility.post(notification: .screenChanged, argument: name)
@@ -303,6 +304,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         showCaption(c.caption)
         showControls(c)
         showReaction(c.reaction)
+        // (the title's room changes with the reaction's button)
+        if (c.reaction != nil) != reacted { layoutTitle() }
         showSheet(c.sheet, about: c.about)
         showLabel(c.label)
         if senses != c.senses { startMotion() }
@@ -378,9 +381,15 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         UIView.animate(withDuration: 0.6) { self.title.alpha = text == nil ? 0 : 1 }
     }
 
+    /// The title line as a navigation bar's: centred on the screen while it fits between the corner buttons (with
+    /// the reaction's beside the info's while it shows), else moved over to fit, and cut to the space they leave.
     func layoutTitle() {
-        let w = min(bounds.width - 152, 420)
-        title.frame = CGRect(x: (bounds.width - w) / 2, y: safeAreaInsets.top + 14, width: w, height: ceil(title.font.lineHeight) + 4)
+        let lo = safeAreaInsets.left + 76
+        let hi = bounds.width - safeAreaInsets.right - 76 - (chrome?.reaction != nil ? 52 : 0)
+        let fits = ceil(title.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)).width)
+        let w = max(min(fits, hi - lo, 420), 0)
+        let x = min(max((bounds.width - w) / 2, lo), hi - w)
+        title.frame = CGRect(x: x, y: safeAreaInsets.top + 14, width: w, height: ceil(title.font.lineHeight) + 4)
     }
 
     /// Where the chosen file is kept: the app's own storage, not Documents (the Files app shows that).
