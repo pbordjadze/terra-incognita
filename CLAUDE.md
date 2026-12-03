@@ -104,7 +104,10 @@ The same rules as the owner's other apps (painting-company's CLAUDE.md › Revie
   bundled or shown inside. The one exception to
   the network (the owner's choice, Nov 30 2026): each time in a toy, with its reaction and no id of
   anyone, goes to Terra's visits endpoint (`tools/visits/README.md`); the privacy manifest and the store's
-  label say so, and anything more sent is the owner's to decide.
+  label and `PRIVACY.md` say so, and anything more sent is the owner's to decide.
+- The store's pages are `PRIVACY.md`, `SUPPORT.md` and `ACKNOWLEDGEMENTS.md` (`tools/toys/notices.py`), copied as
+  written to the owner's site (`/terraforma-privacy/`, `/terraforma-support/`, `/terraforma-acknowledgements/`),
+  where the App Store listing links: change them here first, then there.
 - The macOS runners are shared with paint-by-number and pigeon: look at their Actions runs before
   a push, one branch at a time while paint-by-number's `main` runs.
 - A tool you write to check or measure your own work (a harness, a preview, a shim) is committed
