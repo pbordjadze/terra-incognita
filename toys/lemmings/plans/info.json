@@ -1,3 +1,7 @@
-{ "_": "The demo (toy-kit info.rs): its ghost finger presses into the runs, then drags the years along the chart; a tap closes it.", "size": [1170, 2532], "ppp": 3, "seconds": 8, "fps": 20,
-  "events": [ { "t": 1.5, "show": "demo" }, { "t": 7.0, "tap": [195, 120], "inert": true } ],
-  "shots": [ { "t": 1.4, "name": "mark" }, { "t": 2.4, "name": "ghost" }, { "t": 4.6, "name": "answer" }, { "t": 7.5, "name": "closed" } ] }
+{ "_": "The demo (toy-kit info.rs): its ghost finger presses into the runs, then drags the years along the chart; a tap closes it.",
+  "size": [1170, 2532],
+  "ppp": 3,
+  "seconds": 10.0,
+  "fps": 20,
+  "events": [{"t": 3.5, "show": "demo"}, {"t": 9.0, "tap": [195, 120], "inert": true}],
+  "shots": [{"t": 3.4, "name": "mark"}, {"t": 4.4, "name": "ghost"}, {"t": 6.6, "name": "answer"}, {"t": 9.5, "name": "closed"}] }

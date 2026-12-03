@@ -1,6 +1,8 @@
-{ "_": "The rules switched off one at a time and back: without dry snow the winter's rain freezes at the ground, ice runs across the runs and the lemmings in them die; without breeding under the snow the winter only thins them; without the stoats the white stoats leave the runs.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 20,
-  "events": [ {"t": 1.0, "tap": "rules"}, {"t": 1.3, "switch": [0, false]}, {"t": 2.0, "tap": [195, 120], "inert": true},
-              {"t": 6.0, "tap": "rules"}, {"t": 6.3, "switch": [0, true]}, {"t": 6.5, "switch": [1, false]}, {"t": 7.0, "tap": [195, 120], "inert": true},
-              {"t": 11.0, "tap": "rules"}, {"t": 11.3, "switch": [1, true]}, {"t": 11.5, "switch": [2, false]}, {"t": 12.0, "tap": [195, 120], "inert": true},
-              {"t": 16.0, "tap": "rules"}, {"t": 16.3, "switch": [2, true]}, {"t": 16.6, "tap": [195, 120], "inert": true} ],
-  "shots": [ {"t": 0.9, "name": "all-on"}, {"t": 5.8, "name": "iced"}, {"t": 10.8, "name": "no-breeding"}, {"t": 15.8, "name": "no-stoats"}, {"t": 17.9, "name": "back"} ], "audio": true }
+{ "_": "The rules switched off one at a time and back: without dry snow the winter's rain freezes at the ground, ice runs across the runs and the lemmings in them die; without breeding under the snow the winter only thins them; without the stoats the white stoats leave the runs.",
+  "size": [1179, 2556],
+  "ppp": 3,
+  "seconds": 20.0,
+  "fps": 20,
+  "events": [{"t": 3.0, "tap": "rules"}, {"t": 3.3, "switch": [0, false]}, {"t": 4.0, "tap": [195, 120], "inert": true}, {"t": 8.0, "tap": "rules"}, {"t": 8.3, "switch": [0, true]}, {"t": 8.5, "switch": [1, false]}, {"t": 9.0, "tap": [195, 120], "inert": true}, {"t": 13.0, "tap": "rules"}, {"t": 13.3, "switch": [1, true]}, {"t": 13.5, "switch": [2, false]}, {"t": 14.0, "tap": [195, 120], "inert": true}, {"t": 18.0, "tap": "rules"}, {"t": 18.3, "switch": [2, true]}, {"t": 18.6, "tap": [195, 120], "inert": true}],
+  "shots": [{"t": 2.9, "name": "all-on"}, {"t": 7.8, "name": "iced"}, {"t": 12.8, "name": "no-breeding"}, {"t": 17.8, "name": "no-stoats"}, {"t": 19.9, "name": "back"}],
+  "audio": true }

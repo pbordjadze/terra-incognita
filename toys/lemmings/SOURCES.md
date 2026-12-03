@@ -97,15 +97,17 @@ and lemmings' speeds, the owl's catch, the season's dates (snow from mid-October
   `page.wgsl`; and its note that "The SAA5050 takes a nominal 6MHz clock and uses both edges", the pixels
   "14.75:12" wide on a 576-line set, which gives the cell's shape. `tools/toys/lemmings/rom.py` builds
   `src/rom.wgsl` from it.
-- **How the page is made here.** `scene.rs` paints the picture wanted at mosaic resolution; `encode.rs`
+- **How the page is made here.** `scene.rs` paints the picture wanted at mosaic resolution, the
+  creatures drawn as small mosaic figures (`sprites.rs`) a page row tall; `encode.rs`
   writes each row as a sub-editor at a terminal had to: one foreground and one background a cell, each
   change a code that takes its cell, New Background to put colour behind, Hold Mosaics to carry a block
-  over a code, separated mosaics for the loose depth hoar; the cheapest bytes for the row found by a
+  over a code, separated mosaics for the depth hoar hanging from the runs' roofs; the cheapest bytes for the row found by a
   shortest path through the decoder's states. The rows go out one after another, eight data lines a field
   (the specification's two gave four pages a second; later services used more of the field's lines,
   Wikipedia "Teletext": "lines 6–22 on the first field and 318–335 on the second field"), each decoded on
-  arrival, so the page rolls down as it updates. The header rolls its page number while the years are
-  dragged, as a set's header did while it searched. The tube (`crt.wgsl`): lines of the interlaced raster,
+  arrival, so the page rolls down as it updates. Opening, the header rolls its page number over a black
+  page, as a set's header did while it searched, and then the page comes in a row at a time at the
+  specification's 100 rows a second. The tube (`crt.wgsl`): lines of the interlaced raster,
   the video's softer colour than brightness along a line, a shadow mask, a glow. 
 
 **Drawn, not attested.** The rows' editor is an algorithm, not a person; its costs (how much a lemming

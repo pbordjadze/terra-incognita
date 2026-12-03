@@ -1,14 +1,18 @@
 //! Who lives on the page: the lemmings in their runs under the snow, the stoats that hunt them there, the
-//! snowy owl above, the long-tailed skuas in a lemming summer. Positions are in mosaic blocks: `x` across
-//! (0..80), and under the snow `d`, blocks above the ground; in the sky `h`, blocks above the snow.
+//! snowy owl above, the long-tailed skuas in a lemming summer. Positions are in mosaic blocks across (`x`,
+//! 0..80); under the snow `d` counts storeys above the ground, a storey being one row of the page (three
+//! blocks), so that a run is a row tall and what runs in it fills the row; in the sky `h` is blocks above
+//! the snow.
 
 use crate::encode::W;
 
-/// The runs: how many blocks above the ground the tunnel band can reach (the page's layout says how many
+/// Blocks in a storey of the runs (a row of the page).
+pub const STOREY: f32 = 3.0;
+/// The runs: how many storeys above the ground the tunnel band can reach (the page's layout says how many
 /// of them are under its snow, `Life::band`).
-pub const BAND: usize = 64;
+pub const BAND: usize = 40;
 /// The most lemmings and stoats drawn.
-pub const MOST: usize = 64;
+pub const MOST: usize = 36;
 const MOST_STOATS: usize = 4;
 
 pub struct Rng(u32);
@@ -40,6 +44,18 @@ pub struct Lemming {
     rest: f32,
     /// a pup newly born (drawn smaller)
     pub young: f32,
+    facing: f32,
+}
+
+impl Lemming {
+    /// Which way it faces (1 right, -1 left).
+    pub fn heading(&self) -> f32 {
+        self.facing
+    }
+    /// Whether it is on its way somewhere.
+    pub fn moving(&self) -> bool {
+        (self.tx - self.x).abs() > 0.05 || (self.td - self.d).abs() > 0.05
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -111,7 +127,7 @@ pub struct Heard {
 
 pub struct Life {
     pub tunnel: [[bool; W]; BAND],
-    /// how many blocks of the band the page's snowpack holds, and how many are under the snow now
+    /// how many storeys of the band the page's snowpack holds, and how many are under the snow now
     pub band: usize,
     pub under: f32,
     pub nests: [f32; 5],
@@ -165,7 +181,7 @@ impl Life {
 
     /// Whether the ice has closed the run at (x, d): ice spreads from the left over the lowest blocks.
     pub fn iced_at(&self, x: f32, d: f32) -> bool {
-        self.ice > 0.0 && d < 2.5 && x / W as f32 <= self.ice
+        self.ice > 0.0 && d < 0.8 && x / W as f32 <= self.ice
     }
 
     /// A random open block of the runs near a nest (or anywhere, failing that).
@@ -207,6 +223,7 @@ impl Life {
                 bolt: 0.0,
                 rest: 0.5,
                 young: 6.0,
+                facing: if self.rng.f() < 0.5 { 1.0 } else { -1.0 },
             });
             self.heard.born += 1;
         } else if self.lemmings.len() > n {
@@ -233,7 +250,7 @@ impl Life {
     /// A finger presses at (x, d) under the snow: lemmings near it bolt.
     pub fn startle(&mut self, x: f32, d: f32, radius: f32) {
         for l in &mut self.lemmings {
-            let far = (l.x - x).hypot((l.d - d) * 1.5);
+            let far = (l.x - x).hypot((l.d - d) * STOREY * 1.5);
             if far < radius && l.bolt <= 0.0 {
                 l.bolt = 1.6;
                 self.heard.squeaks += 1;
@@ -266,8 +283,8 @@ impl Life {
                 continue;
             }
             let s = match goal {
-                Some((gx, gd)) => (nx - gx).hypot(nd - gd) + self.rng.f() * 0.6,
-                None => self.rng.f() + if dd != 0.0 { 0.15 } else { 0.0 },
+                Some((gx, gd)) => (nx - gx).hypot((nd - gd) * STOREY) + self.rng.f() * 0.6,
+                None => self.rng.f() + if dd != 0.0 { 0.6 } else { 0.0 },
             };
             if s < score {
                 score = s;
@@ -294,12 +311,14 @@ impl Life {
 
     fn step_lemmings(&mut self, dt: f32, snow: bool) {
         let threats: Vec<(f32, f32)> = self.stoats.iter().map(|s| (s.x, s.d)).collect();
+        let places: Vec<(f32, f32)> = self.lemmings.iter().map(|l| (l.tx, l.td)).collect();
         for i in 0..self.lemmings.len() {
             let mut l = self.lemmings[i];
             l.young = (l.young - dt).max(0.0);
             l.bolt = (l.bolt - dt).max(0.0);
             // a stoat near: run
-            if l.bolt <= 0.0 && threats.iter().any(|t| (t.0 - l.x).hypot(t.1 - l.d) < 7.0) {
+            let near = |t: &&(f32, f32)| (t.0 - l.x).hypot((t.1 - l.d) * STOREY) < 9.0;
+            if l.bolt <= 0.0 && threats.iter().any(|t| near(&t)) {
                 l.bolt = 1.2;
                 self.heard.squeaks += 1;
             }
@@ -308,7 +327,7 @@ impl Life {
                 self.heard.running += 1.0;
             }
             let (dx, dd) = (l.tx - l.x, l.td - l.d);
-            let far = dx.hypot(dd);
+            let far = dx.hypot(dd * STOREY);
             if far < 0.05 {
                 l.rest -= dt;
                 if l.rest <= 0.0 || l.bolt > 0.0 {
@@ -317,7 +336,20 @@ impl Life {
                         .min_by(|a, b| (a.0 - l.x).abs().total_cmp(&(b.0 - l.x).abs()))
                         .map(|t| (l.x + (l.x - t.0).signum() * 20.0, l.d));
                     let goal = if l.bolt > 0.0 { away } else { None };
-                    let (nx, nd) = self.next_block(l.x, l.d, goal, snow);
+                    let (mut nx, mut nd) = self.next_block(l.x, l.d, goal, snow);
+                    // unhurried, a lemming keeps a body's length from the next
+                    let crowded = places.iter().enumerate().any(|(j, p)| {
+                        j != i
+                            && (p.1 - nd).abs() < 0.5
+                            && (p.0 - nx).abs() < 7.0
+                            && (p.0 - nx).abs() < (p.0 - l.x).abs()
+                    });
+                    if goal.is_none() && crowded {
+                        (nx, nd) = (l.x, l.d);
+                    }
+                    if nx != l.x {
+                        l.facing = (nx - l.x).signum();
+                    }
                     l.tx = nx;
                     l.td = nd;
                     l.rest = if l.bolt > 0.0 {
@@ -350,10 +382,10 @@ impl Life {
                 .lemmings
                 .iter()
                 .enumerate()
-                .map(|(j, l)| (j, (l.x - s.x).hypot(l.d - s.d)))
+                .map(|(j, l)| (j, (l.x - s.x).hypot((l.d - s.d) * STOREY)))
                 .min_by(|a, b| a.1.total_cmp(&b.1));
             if let Some((j, far)) = prey {
-                if far < 1.1 {
+                if far < 2.5 {
                     self.lemmings.swap_remove(j);
                     self.heard.catches += 1;
                     s.eating = 4.0;
@@ -365,7 +397,7 @@ impl Life {
                 .filter(|p| p.1 < 30.0)
                 .map(|p| (self.lemmings[p.0].x, self.lemmings[p.0].d));
             let (dx, dd) = (s.tx - s.x, s.td - s.d);
-            let far = dx.hypot(dd);
+            let far = dx.hypot(dd * STOREY);
             if far < 0.05 {
                 let (nx, nd) = self.next_block(s.x, s.d, goal, snow);
                 s.tx = nx;
@@ -384,57 +416,49 @@ impl Life {
     }
 }
 
-/// Digs the runs: the space at the ground the snow arches over (crossed above where the snow rests on the
-/// ground), galleries through the loose crystals above it at several heights, and the shafts between them,
-/// some climbing to the surface.
+/// Digs the runs, in storeys: the space at the ground the snow arches over (closed where the snow rests on
+/// the ground), galleries through the loose crystals above it every few storeys, and the shafts between
+/// them, some climbing on to the surface.
 fn dig(t: &mut [[bool; W]; BAND], rng: &mut Rng) {
     let mut x = 0usize;
     while x < W {
-        let run = 6 + (rng.f() * 14.0) as usize;
-        for i in x..(x + run).min(W) {
-            t[0][i] = true;
-            t[1][i] = true;
-            if rng.f() < 0.5 {
-                t[2][i] = true;
-            }
+        let run = 10 + (rng.f() * 18.0) as usize;
+        for c in t[0].iter_mut().skip(x).take(run) {
+            *c = true;
         }
-        x += run + 1 + (rng.f() * 2.0) as usize;
+        x += run + 2 + (rng.f() * 3.0) as usize;
     }
+    // where the snow rests on the ground, a run over the top of it
     for i in 0..W {
         if !t[0][i] {
-            t[2][i] = true;
-            t[3][i] = true;
+            for k in i.saturating_sub(3)..(i + 4).min(W) {
+                t[1][k] = true;
+            }
         }
     }
-    // galleries: each a wandering run at its own height, wider in its middle
-    let mut level = 5.0f32;
-    while level < BAND as f32 - 3.0 {
+    // galleries: each a run at its own height, stepping up or down a storey now and then
+    let mut level = 3usize;
+    while level < BAND - 1 {
+        let x0 = rng.range(0.0, 50.0) as usize;
+        let x1 = (x0 + 18 + (rng.f() * 40.0) as usize).min(W);
         let mut d = level;
-        let x0 = rng.range(0.0, 30.0) as usize;
-        let x1 = (x0 + 30 + (rng.f() * 50.0) as usize).min(W);
-        for i in x0..x1 {
-            d = (d + rng.range(-0.45, 0.45)).clamp(level - 2.0, level + 2.0);
-            let k = d.round() as usize;
-            t[k.min(BAND - 1)][i] = true;
-            if rng.f() < 0.4 {
-                t[(k + 1).min(BAND - 1)][i] = true;
+        for c in x0..x1 {
+            if rng.f() < 0.07 {
+                d = if rng.f() < 0.5 { level } else { level + 1 };
             }
+            t[d.min(BAND - 1)][c] = true;
         }
-        level += rng.range(8.0, 13.0);
+        level += 3 + (rng.f() * 2.0) as usize;
     }
-    // shafts: climbing runs that join the galleries (and the highest reach on up)
-    for _ in 0..9 {
-        let mut x = rng.range(2.0, W as f32 - 3.0) as i32;
+    // shafts: two blocks wide, climbing aslant from the ground's space through the galleries
+    for _ in 0..5 {
+        let mut x = rng.range(2.0, W as f32 - 4.0) as i32;
         let lean = if rng.f() < 0.5 { 1 } else { -1 };
-        for d in 1..BAND {
-            t[d][x as usize] = true;
-            if rng.f() < 0.45 {
-                x = (x + lean).clamp(0, W as i32 - 1);
-                t[d][x as usize] = true;
-            }
-            if d > 8 && rng.f() < 0.06 {
-                break;
-            }
+        let top = 2 + (rng.f() * BAND as f32) as usize;
+        for row in t.iter_mut().take(top.min(BAND)).skip(1) {
+            x = (x + lean * (1 + (rng.f() < 0.4) as i32)).clamp(0, W as i32 - 2);
+            row[x as usize] = true;
+            row[x as usize + 1] = true;
         }
     }
 }

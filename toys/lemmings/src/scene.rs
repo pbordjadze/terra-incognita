@@ -4,7 +4,7 @@
 //! Each block says the colour it wants and how much it matters (a lemming more than the sky).
 
 use crate::encode::{want, W};
-use crate::life::{Flight, Life, BAND, ROCK};
+use crate::life::{Life, BAND, ROCK, STOREY};
 use crate::teletext::{BLACK, BLUE, CYAN, GREEN, MAGENTA, RED, WHITE, YELLOW};
 use crate::years::{Years, YEARS};
 
@@ -40,13 +40,15 @@ impl Layout {
     pub fn heights(&self) -> Geo {
         let top = (self.scene0 * 3) as f32;
         let h = (self.scene_rows * 3) as f32;
-        let ground = top + h - (h * 0.10).max(3.0).round();
+        // the ground on a row's edge, so that each storey of the runs is a row of the page
+        let ground = top + h - ((h * 0.10 / STOREY).round().max(1.0) * STOREY);
+        let full = (top + h * 0.25).round();
         Geo {
             top,
-            horizon: (top + h * 0.25).round(),
+            horizon: full,
             ground,
-            full: (top + h * 0.25).round(),
-            band: ((h * 0.50).round() as usize).clamp(8, BAND),
+            full,
+            band: (((ground - full) / STOREY * 0.8) as usize).clamp(3, BAND),
         }
     }
 }
@@ -57,7 +59,7 @@ pub struct Geo {
     pub horizon: f32,
     pub ground: f32,
     pub full: f32,
-    /// blocks of the snowpack, from the ground up, that hold the runs (the loose crystals)
+    /// storeys of the snowpack, from the ground up, that hold the runs
     pub band: usize,
 }
 
@@ -85,7 +87,7 @@ pub struct Canvas<'a> {
 }
 
 impl Canvas<'_> {
-    fn set(&mut self, x: i32, y: i32, colour: u8, grain: bool, weight: u8) {
+    pub fn set(&mut self, x: i32, y: i32, colour: u8, grain: bool, weight: u8) {
         if x < 0 || y < 0 || x >= W as i32 || y >= (self.rows * 3) as i32 {
             return;
         }
@@ -159,7 +161,7 @@ fn sky_at(xf: f32, yf: f32, g: &Geo, m: &Moment) -> (u8, bool, u8) {
     }
 }
 
-/// The plateau behind in summer, in bands as a page artist layered a landscape: the far fells pale, the
+/// The plateau behind in summer, in bands as a page artist layered a landscape: the far fells pale and snow-patched, the
 /// ice cap's meltwater lake, nearer ridges green with a dark edge, the near heath with its flowers.
 fn tundra(x: f32, y: f32, g: &Geo) -> (u8, bool, u8) {
     let span = (g.ground - g.horizon).max(1.0);
@@ -181,7 +183,9 @@ fn tundra(x: f32, y: f32, g: &Geo) -> (u8, bool, u8) {
         }
     }
     if y < edges[0] {
-        return (WHITE, hash(x as i32, y as i32) < 0.5, 1);
+        // the far fells, their last snow lying in patches
+        let patch = hash(x as i32 / 4, y as i32 / 2) < 0.35;
+        return (if patch { WHITE } else { GREEN }, false, 1);
     }
     let near = y > edges[2];
     if near && hash(x as i32, y as i32) < 0.06 {
@@ -233,20 +237,29 @@ fn sun(x: f32, y: f32, g: &Geo, height: f32) -> bool {
 /// A block of the snowpack `d` blocks above the ground: the runs black, the loose crystals at the bottom
 /// grainy, the ice cyan where the winter iced at the ground, the rest packed snow with its layers.
 fn snowpack(life: &Life, x: f32, d: f32, band: usize) -> (u8, bool, u8) {
-    let di = d as usize;
-    if di < band {
-        let run = life.tunnel[di][x as usize];
-        if life.iced_at(x, d) {
+    let j = (d / STOREY) as usize;
+    let xi = x as usize;
+    if j < band {
+        if life.iced_at(x, j as f32) {
             return (CYAN, false, 3);
         }
-        if run {
-            return (BLACK, false, 3);
+        if life.tunnel[j][xi] {
+            // the run's roof is ragged where the crystals hang into it
+            let roof = d >= STOREY * (j as f32 + 1.0) - 1.0
+                && !life.tunnel.get(j + 1).is_some_and(|r| r[xi])
+                && hash(x as i32 / 2, j as i32) < 0.3;
+            return if roof {
+                (WHITE, true, 1)
+            } else {
+                (BLACK, false, 3)
+            };
         }
-        // the depth hoar's loose cups at the bottom; above them the snow the runs are dug through
-        return (WHITE, d < band as f32 * 0.4, 1);
+        // the depth hoar's loose cups hanging over the space at the ground
+        let ceiling = j == 1 && d < STOREY + 1.0 && life.tunnel[0][xi];
+        return (WHITE, ceiling, 1 + ceiling as u8);
     }
-    // the packed snow above: a wind crust or two, faint
-    let layer = di == band + 6 && hash(x as i32 / 3, 7) < 0.45;
+    // the packed snow above: a wind crust, faint
+    let layer = d as usize == band * STOREY as usize + 4 && hash(x as i32 / 3, 7) < 0.45;
     (if layer { CYAN } else { WHITE }, false, 1)
 }
 
@@ -257,84 +270,6 @@ fn hash(x: i32, y: i32) -> f32 {
     h = h.wrapping_mul(0x2C1B_3C6D);
     h ^= h >> 12;
     (h & 0xFFFF) as f32 / 65536.0
-}
-
-/// Paints who lives there over the land.
-pub fn paint_life(c: &mut Canvas, l: &Layout, life: &Life, m: &Moment) {
-    let g = l.heights();
-    let surface = g.surface(m.depth);
-    let snow = m.depth > 0.05;
-    for h in &life.holes {
-        let fade = (h.age / 9.0).min(1.0);
-        let deep = (h.depth * (1.0 - fade)).min(g.ground - surface);
-        for k in 0..deep.round() as i32 {
-            c.set(h.x.round() as i32, surface as i32 + k, BLACK, false, 5);
-        }
-    }
-    for n in &life.nests {
-        if snow {
-            c.set(n.round() as i32, g.ground as i32 - 1, GREEN, false, 4);
-            c.set(n.round() as i32 + 1, g.ground as i32 - 1, GREEN, false, 4);
-        }
-    }
-    for s in &life.stoats {
-        let y = g.ground as i32 - 1 - s.d.round() as i32;
-        let x = s.x.round() as i32;
-        let coat = if snow { WHITE } else { RED };
-        for k in 0..3 {
-            c.set(x - k * s.facing as i32, y, coat, false, 12);
-        }
-    }
-    for le in &life.lemmings {
-        let y = g.ground as i32 - 1 - le.d.round() as i32;
-        let x = le.x.round() as i32;
-        c.set(x, y, YELLOW, false, 15);
-        if le.young <= 0.0 {
-            c.set(x + 1, y, YELLOW, false, 13);
-        }
-    }
-    for o in &life.owls {
-        paint_owl(c, o.x, surface - o.h, o.state, o.wing);
-    }
-    for s in &life.skuas {
-        let x = s.x.round() as i32;
-        let y = (surface - s.h).round() as i32;
-        let up = (s.phase * 6.0).sin() > 0.0;
-        c.set(x, y, WHITE, false, 9);
-        c.set(x - 1, y - up as i32, BLACK, false, 8);
-        c.set(x + 1, y - up as i32, BLACK, false, 8);
-        let back = -s.vx.signum() as i32;
-        c.set(x + back, y, BLACK, false, 7);
-        c.set(x + 2 * back, y, BLACK, false, 7);
-    }
-}
-
-/// A snowy owl: a white body two blocks wide and three tall; in flight its wings beat out to the sides.
-fn paint_owl(c: &mut Canvas, x: f32, feet: f32, state: Flight, wing: f32) {
-    let x = x.round() as i32;
-    let y = feet.round() as i32 - 1;
-    if state == Flight::Down {
-        for dx in -2..=2 {
-            c.set(x + dx, y + 1, BLACK, false, 6);
-            c.set(x + dx, y + 2, BLACK, false, 6);
-        }
-        c.set(x, y + 1, WHITE, false, 12);
-        c.set(x + 1, y + 1, WHITE, false, 12);
-        return;
-    }
-    for dy in 0..3 {
-        c.set(x, y - dy, WHITE, false, 12);
-        c.set(x + 1, y - dy, WHITE, false, 12);
-    }
-    c.set(x, y - 2, YELLOW, false, 6); // an eye
-    if matches!(state, Flight::Flying | Flight::Rising | Flight::Dropping) {
-        let up = wing.sin() > 0.0;
-        let wy = if up { y - 2 } else { y - 1 };
-        for k in 1..=2 {
-            c.set(x - k, wy + (k == 2 && !up) as i32, WHITE, false, 10);
-            c.set(x + 1 + k, wy + (k == 2 && !up) as i32, WHITE, false, 10);
-        }
-    }
 }
 
 /// The chart: a bar for each winter so far (its spring's lemmings, on a log scale); the iced ones cyan,

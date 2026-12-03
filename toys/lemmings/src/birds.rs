@@ -2,12 +2,12 @@
 //! they hear moving under them; and in a lemming summer the long-tailed skuas that come to breed.
 
 use crate::encode::W;
-use crate::life::{Flight, Life, Owl, Skua, ROCK};
+use crate::life::{Flight, Hole, Life, Owl, Skua, ROCK, STOREY};
 
 /// Where an owl sits on its rock (blocks above the snow).
 const PERCH: f32 = 2.0;
 /// How high an owl hunts from.
-const CRUISE: f32 = 11.0;
+const CRUISE: f32 = 16.0;
 
 impl Life {
     /// A finger in the sky: the nearest owl drops there, or one comes in from the side to do it.
@@ -73,7 +73,7 @@ impl Life {
         self.lemmings
             .iter()
             .enumerate()
-            .map(|(i, l)| (i, (l.x - x).abs(), depth - l.d))
+            .map(|(i, l)| (i, (l.x - x).abs(), depth - l.d * STOREY))
             .filter(|&(_, dx, _)| dx < 3.5)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _, under)| (i, under))
@@ -99,12 +99,23 @@ impl Life {
                 }
                 Flight::Flying => self.fly(&mut o, dt),
                 Flight::Dropping => {
-                    o.h -= 26.0 * dt;
+                    o.h -= 18.0 * dt;
                     if o.h <= 0.0 {
                         o.h = -2.0f32.min(depth);
                         o.state = Flight::Down;
                         o.timer = 0.0;
                         self.heard.plunges += 1;
+                        // where it went in, the snow keeps the mark
+                        if self.holes.len() >= 8 {
+                            self.holes.remove(0);
+                        }
+                        self.holes.push(Hole {
+                            x: o.x,
+                            depth: 3.0,
+                            aim: 3.0,
+                            age: 0.0,
+                            held: false,
+                        });
                         if let Some((k, under)) = self.heard_below(o.x, depth) {
                             if under < 6.0 || self.rng.f() < 0.35 {
                                 self.lemmings.swap_remove(k);
@@ -114,7 +125,7 @@ impl Life {
                     }
                 }
                 Flight::Down => {
-                    if o.timer > 1.2 {
+                    if o.timer > 1.8 {
                         o.state = Flight::Rising;
                     }
                 }

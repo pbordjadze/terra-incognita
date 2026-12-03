@@ -46,8 +46,9 @@ pub fn header(p: &mut Page, year: i32, season: f64, clock: f64, rolling: Option<
     );
 }
 
-/// Rows 1 and 2: the title band, double height, the winter beside it.
-pub fn title(p: &mut Page, year: i32) {
+/// Rows 1 and 2: the title band, double height, the season beside it (the winter's two years, or the
+/// one year of its spring and summer).
+pub fn title(p: &mut Page, year: i32, season: f64) {
     blank(p, 1);
     blank(p, 2);
     p.put(1, 0, ALPHA + BLUE);
@@ -58,15 +59,25 @@ pub fn title(p: &mut Page, year: i32) {
     p.put(1, 13, ALPHA + WHITE);
     p.text(1, 15, "FINSE");
     p.put(1, 21, ALPHA + CYAN);
-    p.text(1, 23, &format!("WINTER {}-{:02}", year, (year + 1) % 100));
+    let (y, m, _) = date(year, season);
+    let words = match m {
+        5 | 6 => format!("SPRING {y}"),
+        7..=9 => format!("SUMMER {y}"),
+        10 => format!("AUTUMN {y}"),
+        _ => format!("WINTER {}-{:02}", year, (year + 1) % 100),
+    };
+    p.text(1, 23, &words);
 }
 
-/// The row under the chart: its decades, each under its winter's bar.
-pub fn axis(p: &mut Page, l: &Layout) {
+/// The row under the chart: its decades so far, each under its winter's bar.
+pub fn axis(p: &mut Page, l: &Layout, year: i32) {
     let r = l.chart0 + 3;
     blank(p, r);
     p.put(r, 0, ALPHA + GREEN);
     for decade in 0..6 {
+        if FIRST + decade as i32 * 10 > year {
+            break;
+        }
         let x = CHART_X + decade * 10;
         p.text(r, x / 2, &format!("{}", FIRST + decade as i32 * 10));
     }
@@ -81,20 +92,21 @@ pub struct Numbers {
     pub peak: bool,
 }
 
-/// The numbers row and the links row.
+/// The numbers row and the links row, their last columns left clear (a phone's own button sits in the
+/// corner).
 pub fn foot(p: &mut Page, l: &Layout, n: &Numbers) {
     let r = l.chart0 + 4;
     blank(p, r);
     p.put(r, 0, ALPHA + YELLOW);
-    p.text(r, 1, &format!("LEMMINGS {:<3}", n.lemmings));
-    p.put(r, 13, ALPHA + WHITE);
-    p.text(r, 14, &format!("STOATS {}", n.stoats));
-    p.put(r, 23, ALPHA + WHITE);
-    p.text(r, 24, &format!("OWLS {}", n.owls));
+    p.text(r, 1, &format!("LEMMINGS {:<2}", n.lemmings));
+    p.put(r, 12, ALPHA + WHITE);
+    p.text(r, 13, &format!("STOATS {}", n.stoats));
+    p.put(r, 21, ALPHA + WHITE);
+    p.text(r, 22, &format!("OWLS {}", n.owls));
     if n.iced || n.peak {
-        p.put(r, 31, ALPHA + if n.iced { CYAN } else { YELLOW });
-        p.put(r, 32, FLASH);
-        p.text(r, 33, if n.iced { "ICED" } else { "PEAK" });
+        p.put(r, 28, ALPHA + if n.iced { CYAN } else { YELLOW });
+        p.put(r, 29, FLASH);
+        p.text(r, 30, if n.iced { "ICED" } else { "PEAK" });
     }
     let f = l.chart0 + 5;
     blank(p, f);

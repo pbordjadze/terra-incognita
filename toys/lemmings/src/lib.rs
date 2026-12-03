@@ -17,6 +17,7 @@ pub mod life;
 pub mod page;
 pub mod scene;
 pub mod sound;
+pub mod sprites;
 pub mod teletext;
 pub mod years;
 
@@ -41,6 +42,10 @@ const CELL_ASPECT: f32 = 20.0 / (12.0 * 14.75 / 12.0);
 /// four pages a second), and the slower rate with Reduce Motion.
 const ROWS_HZ: f64 = 400.0;
 const STILL_ROWS_HZ: f64 = 100.0;
+/// Opening, the set searches for the page this long (seconds), the header rolling through the pages as
+/// they go by; then the page comes in a row at a time, as it was sent in 1976 (two lines a field).
+const SEARCH: f64 = 1.4;
+const ARRIVING_ROWS_HZ: f64 = STILL_ROWS_HZ;
 /// The simulation's step.
 const STEP: f64 = 1.0 / 25.0;
 /// Points of drag for one year.
@@ -132,7 +137,9 @@ pub struct Lemmings {
     fingers: Vec<Finger>,
     now: f64,
     acc: f64,
+    /// seconds since the set was asked for the page, and whether the whole page has come round once
     rolling: f64,
+    arrived: bool,
     motion: bool,
     size: [u32; 2],
     /// pixels a point, as last laid out (anchors are asked without a context)
@@ -198,7 +205,7 @@ impl Lemmings {
             self.life.call_owl(x);
             self.sound.0.hoot.add(1.0);
         } else {
-            let d = g.ground - 1.0 - y;
+            let d = (g.ground - 1.0 - y) / life::STOREY;
             if self.life.holes.len() >= 8 {
                 self.life.holes.remove(0);
             }
@@ -250,15 +257,15 @@ impl Lemmings {
         let snow = depth > 0.05;
         let n = self.years.lemmings(self.t);
         let lem = if n > 0.4 {
-            ((n * 1.6).round() as usize).max(1)
+            ((n * 1.2).round() as usize).max(1)
         } else {
             0
         };
         let g = self.layout.heights();
         self.life.band = g.band;
-        self.life.under = g.ground - g.surface(depth);
+        self.life.under = (g.ground - g.surface(depth)) / life::STOREY;
         let stoats = if self.years.on[years::STOATS] {
-            (w.stoats * 1.6).round() as usize
+            (w.stoats * 1.4).round() as usize
         } else {
             0
         };
@@ -328,23 +335,21 @@ impl Lemmings {
             rows: self.layout.rows,
         };
         scene::paint_land(&mut c, &self.layout, &self.life, &m);
-        scene::paint_life(&mut c, &self.layout, &self.life, &m);
+        sprites::paint_life(&mut c, &self.layout, &self.life, &m);
         scene::paint_chart(&mut c, &self.layout, &self.years, k);
     }
 
     /// The text rows as they stand now.
     fn words(&mut self) {
         let year = self.t.floor() as i32;
-        let rolling = if self.fingers.iter().any(|f| f.dragging) {
-            Some(100 + ((self.rolling * 23.0) as u32 % 800))
-        } else {
-            None
-        };
+        // while the set looks for the page, the header shows the pages going by
+        let rolling = (!self.arrived && self.rolling < SEARCH)
+            .then(|| 580 + (self.rolling / SEARCH * 25.0) as u32);
         let clock = 13.0 * 3600.0 + 4.0 * 60.0 + 32.0 + self.now;
         let season = self.season();
         page::header(&mut self.page, year, season, clock, rolling);
-        page::title(&mut self.page, year);
-        page::axis(&mut self.page, &self.layout);
+        page::title(&mut self.page, year, season);
+        page::axis(&mut self.page, &self.layout, year);
         let peak = self.years.is_peak(self.winter_index());
         let n = Numbers {
             lemmings: self.life.lemmings.len(),
@@ -356,6 +361,16 @@ impl Lemmings {
         page::foot(&mut self.page, &self.layout, &n);
     }
 
+    /// Decodes the header row alone (the rest of the page still to come), the cursor waiting below it.
+    fn header_only(&mut self) {
+        teletext::decode_row(&self.page.bytes[0], &mut self.cells[0]);
+        for c in 0..COLS {
+            self.texels[c] = self.cells[0][c].texel();
+        }
+        self.cursor = self.cursor.max(1);
+        self.uploaded = false;
+    }
+
     /// Sends the rows owed: each written (the picture's rows by the editor's search, the words as set) and
     /// decoded on arrival.
     fn transmit(&mut self, rows_owed: usize) {
@@ -363,6 +378,7 @@ impl Lemmings {
         for _ in 0..rows_owed.min(l.rows) {
             let r = self.cursor;
             self.cursor = (r + 1) % l.rows;
+            self.arrived |= self.cursor == 0;
             let picture = (l.scene0..l.chart0 + scene::CHART_ROWS).contains(&r);
             if picture {
                 let row = &self.wanted[r * 3 * W..(r + 1) * 3 * W];
@@ -430,6 +446,7 @@ impl Toy for Lemmings {
             now: 0.0,
             acc: 0.0,
             rolling: 0.0,
+            arrived: false,
             motion: !ctx.reduce_motion,
             size: [ctx.width, ctx.height],
             ppp: ctx.ppp,
@@ -440,7 +457,7 @@ impl Toy for Lemmings {
         }
         toy.paint();
         toy.words();
-        toy.transmit(rows);
+        toy.header_only();
         Ok(toy)
     }
 
@@ -527,7 +544,18 @@ impl Toy for Lemmings {
         }
         self.paint();
         self.words();
-        let hz = if self.motion { ROWS_HZ } else { STILL_ROWS_HZ };
+        let hz = if !self.arrived && self.rolling < SEARCH {
+            // only the header, rolling, until the page comes round
+            self.header_only();
+            0.0
+        } else if !self.arrived {
+            self.header_only();
+            ARRIVING_ROWS_HZ
+        } else if self.motion {
+            ROWS_HZ
+        } else {
+            STILL_ROWS_HZ
+        };
         self.owed = (self.owed + dt * hz).min(self.layout.rows as f64 * 2.0);
         let n = self.owed.floor();
         self.owed -= n;

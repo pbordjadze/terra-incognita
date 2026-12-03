@@ -1,28 +1,63 @@
 # Lemmings: critics
 
-No fresh critic was run for this build. The session that made it could not start another agent, so it could
-not get a critic who judges from screenshots alone, or a reader with no context. What follows is the maker's
-own look at the stills and the film of `plans/start.json`, `press.json`, `years.json` and `switches.json`.
-These notes are not a critic's verdict. A fresh critic should look before this toy is shown.
+## Round 1 (December 3, 2026): fresh critic, from the stills and the start film. Ship: no
 
-## Maker's notes (December 3, 2026)
+**What the critic saw.**
+- Frame 0 already showed the whole page, so the row-by-row arrival never shows.
+- The header, the double-height title and the fastext row read as real Ceefax. It is honest teletext with
+  a CRT glow, not a filter, but not beautiful at once: the white snowfield is about 40% of the screen and
+  blank.
+- Weakest: you can't tell what the creatures are. Lemmings are "yellow pixels in lines". Stoats are
+  invisible. The owl reads in only one frame, and its drop is a thin black line with no owl at either end.
 
-- **Reads as Ceefax.** The header row and its clock, the double-height title band, the seven colours,
-  sextant blocks and the fastext row all read as the real thing at arm's length. Rows arrive top to bottom,
-  so a page caught mid-refresh is half one moment and half the next. That is authentic, but it can look
-  like a glitch to someone who never watched a page update.
-- **Lemmings are yellow bars, not animals.** A colour change costs a cell, so a lemming in a black run
-  takes the run's held colour along with it. You see bars of yellow, two to four cells wide. This is the
-  medium's own clash, and it is honest, but a lemming is not recognisable as one until it moves.
-- **Stoats are hard to find.** A stoat is white in a white season, as it really is, and on a page that
-  means nearly invisible. The STOATS count on the numbers row carries more than the picture does.
-- **The depth-hoar grain is ragged.** The encoder picks separated mosaics for the hoar only where they cost
-  no more than solid ones, so the grain's edge steps. In winter the packed snow above it covers a large,
-  quiet part of the page.
-- **Summer** shows a cyan far ridge, a blue lake, white snow-patched fells, then green with magenta
-  flowers. The fells' white has lost its grain and reads as a flat band.
-- **Upright phone:** the page runs to 24–96 rows to fill the glass, past Ceefax's 24. Each row keeps its
-  real proportions, but no set ever showed a page this tall.
+**Bugs the critic flagged.**
+- A May page still titled "WINTER", with the header's page number jumping from 605 to 154 during a drag.
+- Decade labels up to 2020 under a 1984–85 page.
+- PEAK and ICED clipped behind the phone's button in the bottom-right corner.
+- An unreadable grey dotted mass at the lower right.
 
-Left open: whether the lemmings need their own cell colour, which would cost the run around them; a
-clearer stoat; the size of the snowpack.
+**What the critic asked for.**
+- Designed sprites, each creature readable at a glance:
+  - a lemming with body, ears and tail, in two running frames;
+  - a white owl you see drop;
+  - a long, low stoat, visibly moving.
+- Use the snowfield to give them room and scale.
+- Let the page arrive row by row when it opens.
+
+**What changed.**
+- **A row per storey.** The runs are now counted in storeys of the page's own rows, three blocks each, with
+  the ground on a row's edge. Each run is a full character row tall, and a creature fills the row. That gives
+  them scale, and it keeps each creature's colour within one row's codes.
+- **Runs through the whole pack.** Galleries now run all through the snowpack (about 80% of its depth).
+  Slanted shafts join them, and the runs' roofs are ragged with hanging crystals. The upper snowfield is now
+  mostly runs, not blank white. The grey dotted mass, the depth hoar, is gone; only its fringe hangs from the
+  roof of the space at the ground.
+- **Designed sprites** (`sprites.rs`):
+  - lemming: 7×3, with back, ear, eye, tail stub, and legs in two running frames, facing its way;
+  - pup: 4×2;
+  - stoat: 11×3, bounding in two frames, white in winter and red in summer;
+  - owl: 7×5 perched, with eyes where the sky shows through; 11×4 wings up and wings down; 11×5 stooping
+    with talons; spread on the snow at the bottom of a plunge;
+  - skua: 11×3;
+  - grass nests.
+  - Each creature under the snow sits in a black space as wide as itself: the run opened around it.
+- **Lemmings keep apart.** An unhurried lemming won't step within a body's length of the next. The crowd is
+  capped at 36.
+- **The owl's drop.** It now cruises higher, stoops more slowly, and stays down 1.8 s. It leaves a hole in
+  the snow where it went in.
+- **Opening.** The set searches for 1.4 s, the header rolling from 580 towards 605 over a black page. Then
+  the page comes in a row at a time, at the 1976 specification's 100 rows a second, about 0.7 s on a phone.
+  The plans' events now start after it.
+- **Fixes:**
+  - the title names the season: WINTER yyyy-yy, SPRING, SUMMER or AUTUMN yyyy;
+  - the header no longer rolls during a drag;
+  - the decade labels stop at the page's year;
+  - the numbers row is packed left so PEAK and ICED end by column 33, clear of the corner;
+  - the summer far fells are green with snow patches, not a flat white band.
+
+**Left open.**
+- Lemmings bunched at a shaft's foot still clash into a yellow clump. It is the medium's colour rule.
+- Two resident owls perch on the same rock and overlap.
+- "Fewer, larger rows" can't be done without cropping the page's 40 columns: the cell's width is set by the
+  screen's width. The scale came from storeys instead.
+- Not judged: the sound, the gesture's feel, the boom and crash over time.
