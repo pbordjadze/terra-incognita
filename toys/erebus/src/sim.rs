@@ -173,22 +173,27 @@ impl World {
             since_puff: vec![0.0; MAX_VENTS],
         };
         // three fumaroles already working: one tall, near its fall, one half grown, one young
-        for (x, base, grown) in [(-3.3, 0.75, 8.9), (1.0, 0.6, 4.6), (4.4, 0.5, 1.6)] {
+        for (x, base, grown) in [(-3.3, 0.75, 6.4), (1.0, 0.6, 2.6), (4.4, 0.5, 0.2)] {
             let s = w.seed();
             let mut v = Vent::new(x, base, s, &mut w.rng);
-            v.tower.fall_at = v.tower.fall_at.max(grown + 0.7);
+            v.tower.fall_at = 12.0;
             v.cave = [1.0 + 1.5 * base, 0.5 + 0.6 * base];
             while v.tower.height() < grown {
                 add_layer(&mut v.tower, 0.0, &mut w.rng);
             }
             w.vents.push(v);
         }
-        // the first: just under its fall, so the opening's first half minute sees one come down
-        w.vents[0].tower.fall_at = 9.6;
         // the air already full of steam
         for _ in 0..200 {
             w.step(1.0 / 30.0);
         }
+        // the first just under its fall, so the opening's first seconds see one come down; the others
+        // with their own heights to grow to
+        for (k, more) in [(0, 1.4), (1, 4.5), (2, 6.5)] {
+            let h = w.vents[k].tower.height();
+            w.vents[k].tower.fall_at = h + more;
+        }
+        w.pieces.clear();
         w.events.clear();
         w.t = 0.0;
         w.plume.burst_in(0.7);
@@ -351,7 +356,10 @@ impl World {
                     x + l.cx + r.signed() * l.r * 0.5,
                     l.y + LAYER * 0.5 + surface(x),
                 ],
-                v: [lean * (0.6 + 3.2 * u) + r.signed() * 0.6, r.signed() * 0.6],
+                v: [
+                    lean * (0.4 + 2.6 * u) + r.signed() * 0.3,
+                    -0.2 * u + r.signed() * 0.3,
+                ],
                 turn: r.signed() * 0.4,
                 spin: r.signed() * 3.0,
                 size: l.r * (0.55 + 0.35 * r.unit()),

@@ -263,20 +263,26 @@ pub fn steam(b: &mut Brush, w: &World) {
 /// The pieces of a fallen tower, tumbling, then lying in the snow until the drift buries them.
 pub fn pieces(b: &mut Brush, w: &World) {
     for p in &w.pieces {
-        let (s, c) = p.turn.sin_cos();
-        let h = p.size * 0.6;
-        let a = [p.p[0] - c * h, p.p[1] - s * h];
-        let e = [p.p[0] + c * h, p.p[1] + s * h];
         let fade = (1.0 - (p.age - 6.0) / 3.0).clamp(0.0, 1.0);
-        b.matte(a, e, p.size * 0.35 * fade, 0.04);
-        let shade = 0.7 + 0.5 * hash(p.seed, 3);
-        b.paint(a, e, p.size * 0.28 * fade, scale(ICE, 0.3 * shade * fade));
-        b.light(
-            a,
-            [a[0], a[1] + p.size * 0.2],
-            0.05,
-            0.05,
-            scale(ICE_LIT, 0.4 * fade),
+        let r = p.size * 0.42 * fade;
+        if r < 0.02 {
+            continue;
+        }
+        // a lump of rime: held out, then lit as the tower was, turning as it falls
+        b.matte(p.p, p.p, r * 0.9, 0.04);
+        let shade = 0.75 + 0.45 * hash(p.seed, 3);
+        for j in 0..3 {
+            let a = p.turn + j as f64 * 2.1;
+            let q = [p.p[0] + a.cos() * r * 0.35, p.p[1] + a.sin() * r * 0.35];
+            let face = (0.5 - a.cos() * 0.5).clamp(0.0, 1.0);
+            let c = mix(ICE_SHADE, mix(ICE, ICE_LIT, face), face.sqrt());
+            b.dab(q, r * 0.55, r * 0.4, scale(c, 0.4 * shade));
+        }
+        b.dab(
+            [p.p[0] - r * 0.6, p.p[1]],
+            r * 0.25,
+            r * 0.25,
+            scale(ICE_LIT, 0.5 * shade),
         );
     }
 }
