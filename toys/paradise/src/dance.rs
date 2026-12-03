@@ -26,7 +26,7 @@ pub fn pose(m: &Male, now: f32, _leaves: &[Leaf]) -> MalePose {
         crouch: 0.15,
         lean: 0.25,
         skirt: 0.0,
-        wires: 0.15,
+        wires: 0.08,
         waggle: 0.0,
         crest: 0.0,
         flick: 0.0,
@@ -72,14 +72,14 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             // upright, plumage sleeked: tall and thin
             p.crouch = -0.25;
             p.lean = -0.25;
-            p.wires = 0.3;
+            p.wires = 0.2;
             p.yaw = m.yaw + profile(m);
         }
         Phase::Bow => {
             let k = ease(t / 0.5);
             p.lean = -0.25 + 0.95 * k;
             p.crest = k;
-            p.wires = 0.3 + 0.7 * k;
+            p.wires = 0.2 + 0.8 * k;
             p.peck = 0.35 * k;
             p.yaw = m.yaw + profile(m);
         }
@@ -118,7 +118,7 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             p.skirt = 1.0 - k;
             p.lean = 0.8 * k;
             p.crouch = 0.15;
-            p.wires = 0.5;
+            p.wires = 0.12;
             p.peck = 0.0;
             let dir = if m.x > 0.0 { -1.0 } else { 1.0 };
             p.yaw = dir * 1.3;
@@ -127,7 +127,7 @@ fn figure(p: &mut MalePose, ph: Phase, t: f32, m: &Male, now: f32) {
             let k = ease(t / 0.4);
             p.skirt = (1.0 - k) * 0.2;
             p.lean = 0.3;
-            p.wires = 0.4;
+            p.wires = 0.1;
             p.yaw = m.yaw + profile(m) * k;
         }
     }

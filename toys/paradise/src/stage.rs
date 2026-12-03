@@ -411,6 +411,47 @@ fn perch(h: &mut Hands) {
 
 /// Near the lens: fern fronds rising at the corners, dark and large, framing the court.
 fn foreground(h: &mut Hands) {
+    // the near edge of the court: litter heaped where he sweeps it, and roots across it
+    let mut rng = Rng::new(31);
+    for i in 0..90 {
+        let x = rng.range(-0.45, 0.45);
+        let z = rng.range(0.3, 0.5);
+        let e = (x / (COURT[0] + 0.02)).powi(2) + (z / (COURT[1] + 0.02)).powi(2);
+        if e < 1.0 {
+            continue;
+        }
+        let len = rng.range(0.03, 0.06);
+        h.lying(
+            [x, 0.006, z],
+            len,
+            len * 0.42,
+            rng.range(0.0, std::f32::consts::PI),
+            Make::clay(20.0 + (rng.f() * 4.0).floor(), 2400.0 + i as f32).flat(0.2, 0.3),
+        );
+    }
+    for (x0, z0, dx, dz, r, s) in [
+        (-0.5f32, 0.36f32, 0.42f32, 0.07f32, 0.013f32, 1.0f32),
+        (0.48, 0.42, -0.36, -0.03, 0.011, 2.0),
+    ] {
+        let n = 6;
+        let mut prev = [x0, 0.004, z0];
+        for k in 1..=n {
+            let u = k as f32 / n as f32;
+            let p = [
+                x0 + dx * u,
+                0.004 + 0.006 * (u * 7.0 + s).sin().max(0.0),
+                z0 + dz * u + 0.015 * (u * 5.0 + s).sin(),
+            ];
+            h.roll(
+                prev,
+                p,
+                r * (1.0 - 0.4 * u + 0.4 / n as f32),
+                r * (1.0 - 0.4 * u),
+                Make::clay(12.0, 2600.0 + s * 10.0 + k as f32),
+            );
+            prev = p;
+        }
+    }
     for (x, z, dir, seed) in [(-0.56, 0.42, 1.0f32, 1.0), (0.6, 0.38, -1.0, 2.0)] {
         let mut prev = [x, -0.1, z];
         let segs = 8;

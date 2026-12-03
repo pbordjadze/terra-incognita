@@ -47,7 +47,7 @@ pub const GBUF: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const ZBUF: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 const WGSL: &str = r#"
-struct U { size: vec2<f32>, dpx: f32, _p: f32 };
+struct U { size: vec2<f32>, dpx: f32, boil: f32 };
 @group(0) @binding(0) var<uniform> u: U;
 struct S {
   @location(0) ab: vec4<f32>,
@@ -65,7 +65,7 @@ struct O {
 };
 @vertex fn vs_main(@builtin(vertex_index) vi: u32, s: S) -> O {
   let a = s.ab.xy; let b = s.ab.zw;
-  let reach = max(s.r.x, s.r.y) + 1.5;
+  let reach = max(s.r.x, s.r.y) * 1.2 + 1.5;
   var d = b - a;
   let len = length(d);
   var dir = vec2<f32>(1.0, 0.0);
@@ -90,7 +90,10 @@ struct F { @location(0) g: vec4<f32>, @builtin(frag_depth) z: f32 };
   let ab = b - a;
   let l2 = max(dot(ab, ab), 1e-6);
   let h = clamp(dot(i.p - a, ab) / l2, 0.0, 1.0);
-  let rad = max(mix(i.r.x, i.r.y, h), 0.5);
+  let rad0 = max(mix(i.r.x, i.r.y, h), 0.5);
+  // the outline is the clay's, not a compass's: low lumps, modelled afresh each exposure (u.boil)
+  let lump = n1(i.p / max(rad0 * 0.8, 3.0) + vec2<f32>(i.m.y * 1.37 + u.boil * 5.31, u.boil * 2.77)) - 0.5;
+  let rad = rad0 * (1.0 + 0.22 * lump);
   let off = i.p - (a + ab * h);
   let d = length(off);
   let r = d / rad;
@@ -109,21 +112,17 @@ struct F { @location(0) g: vec4<f32>, @builtin(frag_depth) z: f32 };
   let across = vec2<f32>(-along.y, along.x);
   let lp = vec2<f32>(dot(i.p - a, along), dot(i.p - a, across));
   let sd = i.m.y;
-  // a thumb's broad dents and the fingers' fine whorled ridges, pressed in when the piece was last handled
-  let sc = max(rad, 6.0);
-  let dent = vec2<f32>(n1(lp / (sc * 0.9) + vec2<f32>(sd * 3.1, sd * 1.7)) - 0.5, n1(lp / (sc * 0.9) + vec2<f32>(sd * 5.3, 9.1)) - 0.5);
-  let wc = vec2<f32>(h1(vec2<f32>(sd, 1.0)) - 0.5, h1(vec2<f32>(sd, 2.0)) - 0.5) * sc * 1.6;
-  let wr = length(lp - wc);
-  let print_on = smoothstep(0.35, 0.75, n1(lp / (sc * 1.3) + vec2<f32>(sd * 7.7, 3.3)));
-  let ridge = sin(wr * 2.1 + n1(lp * 0.15 + sd) * 3.0) * print_on;
-  var wd = vec2<f32>(0.0, 0.0);
-  if (wr > 1e-3) { wd = (lp - wc) / wr; }
-  var bump = dent * 0.9 + wd * ridge * 0.45;
-  // feathers scored along the piece with a modelling tool
-  if (i.m.w > 0.5) {
-    let sx = lp.y / max(rad, 1.0);
-    let score = sin(sx * 9.0 + n1(lp * 0.08 + sd) * 2.0);
-    bump = bump + vec2<f32>(0.0, score * 0.35);
+  // a few big thumb dents, and tool scrapes dragged across the piece: they stay where they were pressed
+  // until the hand moves the piece again (its seed)
+  let sc = max(rad0, 6.0);
+  let dent = vec2<f32>(n1(lp / (sc * 1.6) + vec2<f32>(sd * 3.1, sd * 1.7)) - 0.5, n1(lp / (sc * 1.6) + vec2<f32>(sd * 5.3, 9.1)) - 0.5);
+  var bump = dent * 1.3;
+  for (var k = 0; k < 2; k = k + 1) {
+    let o = (h1(vec2<f32>(sd, f32(k) + 3.0)) - 0.5) * rad0 * 1.1;
+    let tilt = (h1(vec2<f32>(sd, f32(k) + 7.0)) - 0.5) * 0.6;
+    let g = (lp.y - o - lp.x * tilt) / max(rad0 * 0.09, 0.8);
+    let cut = exp(-g * g) * select(0.0, 1.0, h1(vec2<f32>(sd, f32(k) + 11.0)) > 0.35);
+    bump = bump + vec2<f32>(0.0, -g * cut * 0.9);
   }
   let bw = bump.x * along + bump.y * across;
   var n = normalize(vec3<f32>(out * slope + bw * 0.85, 1.0));
@@ -132,9 +131,9 @@ struct F { @location(0) g: vec4<f32>, @builtin(frag_depth) z: f32 };
   let crown = dome * rad * i.r.w + (dent.x + dent.y) * 0.4;
   let z = clamp(i.r.z - crown * u.dpx, 0.001, 0.999);
   var mat = i.m.x;
-  // a female's barred underparts: dark bars pressed across the buff
+  // a female's barred underparts: dark dabs pressed into the buff, in rough rows
   if (abs(mat - 4.0) < 0.5) {
-    if (fract(lp.x / max(rad * 0.2, 1.5) + n1(lp * 0.2) * 0.3) < 0.42) { mat = 3.0; }
+    if (n1(vec2<f32>(lp.x / max(rad0 * 0.32, 2.0), lp.y / max(rad0 * 0.9, 3.0)) + sd) > 0.6) { mat = 3.0; }
   }
   var f: F;
   f.g = vec4<f32>(1.0 - z, n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, (mat + 0.25) / 255.0);
@@ -152,6 +151,8 @@ pub struct Clay {
     zbuf: wgpu::TextureView,
     pub size: [u32; 2],
     pub pieces: Vec<Piece>,
+    /// which remodelling this is (the outlines' lumps follow it)
+    pub boil: f32,
     most: usize,
 }
 
@@ -236,6 +237,7 @@ impl Clay {
             zbuf,
             size,
             pieces: Vec::with_capacity(1024),
+            boil: 0.0,
             most: 0,
         }
     }
@@ -245,7 +247,12 @@ impl Clay {
         gpu.queue.write_buffer(
             &self.uniform,
             0,
-            bytemuck::cast_slice(&[self.size[0] as f32, self.size[1] as f32, DEPTH_PER_PX, 0.0]),
+            bytemuck::cast_slice(&[
+                self.size[0] as f32,
+                self.size[1] as f32,
+                DEPTH_PER_PX,
+                self.boil,
+            ]),
         );
         let (w, h) = (self.size[0] as f32, self.size[1] as f32);
         self.pieces.retain(|p| {

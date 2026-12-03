@@ -105,13 +105,13 @@ impl Voice {
             Kind::Thump => {
                 let env = (-t / 0.018).exp();
                 let low = self.f1.tick(w, self.hz, 0.5, sr).band * 3.0;
-                low * env + w * 0.15 * (-t / 0.004).exp()
+                low * env + w * 0.08 * (-t / 0.006).exp()
             }
             // the skirt's feathers rushing open (rising) or closing (shorter)
             Kind::Rush => {
                 let env = (k * std::f32::consts::PI).sin().max(0.0).powf(0.7);
                 let hz = self.hz * (0.8 + 0.5 * k);
-                self.f1.tick(w, hz, 1.1, sr).band * env * 1.6
+                self.f1.tick(w, hz, 1.1, sr).band * env * 0.9
             }
             // wings: a burst of beats, noise chopped at the wingbeat
             Kind::Whirr => {
@@ -122,13 +122,13 @@ impl Voice {
             // a hard little tick (the bill on the earth, a spatule against a spatule)
             Kind::Click => {
                 let env = (-t / 0.004).exp();
-                self.f1.tick(w, self.hz, 0.12, sr).band * env * 2.0
+                self.f1.tick(w, self.hz, 0.12, sr).band * env * 1.3
             }
             // a dry leaf: sparse crackles through a papery band
             Kind::Crackle => {
                 let env = (1.0 - k).max(0.0);
                 let spark = if n.uniform() < 0.012 {
-                    n.white() * 6.0
+                    n.white() * 4.0
                 } else {
                     0.0
                 };
@@ -318,7 +318,7 @@ impl Synth for Tape {
                 if self.tick_ph >= 1.0 {
                     self.tick_ph -= 1.0;
                     let hz = 3000.0 + 1500.0 * self.noise.uniform();
-                    self.start(Voice::new(Kind::Click, 0.02, 0.22 * waggle, 1.0, hz));
+                    self.start(Voice::new(Kind::Click, 0.02, 0.15 * waggle, 1.0, hz));
                 }
             }
             // the forest: drips off the moss, insects in the band of their song, air in the leaves
@@ -357,10 +357,10 @@ impl Synth for Tape {
             s = self.band[1].low(s, 9000.0, sr);
             // and the tape's hiss
             s += self.hiss.tick(self.noise.white(), 6000.0, 1.2, sr).band * 0.006;
-            let s = toy_kit::voice::settled(s) * 1.3;
+            let s = toy_kit::voice::settled(s) * 1.65;
             // the record level's knee: a pile of sounds at once never reaches full scale
-            let s = if s.abs() > 0.5 {
-                s.signum() * (0.5 + 0.2 * ((s.abs() - 0.5) / 0.2).tanh())
+            let s = if s.abs() > 0.3 {
+                s.signum() * (0.3 + 0.24 * ((s.abs() - 0.3) / 0.24).tanh())
             } else {
                 s
             };

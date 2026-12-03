@@ -83,10 +83,10 @@ pub fn male(h: &mut Hands, p: &MalePose, seed: f32) {
     h.roll(fr.p(tail), fr.p(chest), 0.036, 0.04, black.scored());
     h.roll(
         fr.p(tail),
-        fr.p([tail[0] - 0.05 * ca, tail[1] - 0.04, 0.0]),
-        0.017,
-        0.01,
-        black.scored().seed(seed + 3.0),
+        fr.p([tail[0] - 0.085 * ca, tail[1] - 0.03 - 0.02 * sa, 0.0]),
+        0.016,
+        0.012,
+        black.flat(0.5, 0.8).seed(seed + 3.0),
     );
     skirt(h, &fr, p, hip, seed);
     // the wings, folded under the skirt, flicked out
@@ -108,21 +108,55 @@ pub fn male(h: &mut Hands, p: &MalePose, seed: f32) {
     // the head on its neck: down for a peck or a bow
     let ha = a + 0.35 - 1.3 * p.peck - 0.55 * p.crest;
     let head = [
-        chest[0] + 0.058 * ha.cos(),
-        chest[1] + 0.058 * ha.sin(),
+        chest[0] + 0.066 * ha.cos(),
+        chest[1] + 0.066 * ha.sin(),
         0.0,
     ];
-    h.roll(fr.p(chest), fr.p(head), 0.03, 0.024, black.seed(seed + 6.0));
+    h.roll(
+        fr.p(chest),
+        fr.p(head),
+        0.026,
+        0.017,
+        black.seed(seed + 6.0),
+    );
+    let (hf, b1) = male_head(h, fr.p(head), p, seed);
+    wires(h, &hf, p, seed);
+    shield(h, &fr, p, chest, seed);
+    if p.carry {
+        // a leaf by its stalk: the stalk in his bill, the blade hanging from it
+        let stalk = add(b1, fr.side, 0.015);
+        h.roll(b1, stalk, 0.002, 0.0015, Make::clay(22.0, seed + 29.0));
+        let tip = add(add(stalk, fr.side, 0.055), [0.0, 1.0, 0.0], -0.02);
+        h.roll(
+            stalk,
+            tip,
+            0.016,
+            0.004,
+            Make::clay(24.0, seed + 30.0).flat(0.08, 0.12),
+        );
+    }
+}
+
+/// His head on its own little frame (it turns with the waggle): the bill, the white stripe over its base,
+/// the nasal tuft and the eyes. Gives the head's frame and the bill's tip.
+fn male_head(h: &mut Hands, at: [f32; 3], p: &MalePose, seed: f32) -> (Frame, [f32; 3]) {
+    let black = Make::clay(VELVET, seed);
     let wag = p.waggle;
     // the head turns with the waggle: its own little frame
-    let hf = Frame::new(fr.p(head), p.yaw + wag);
-    h.ball(hf.at(0.0, 0.0, 0.0), 0.026, black.seed(seed + 7.0));
+    let hf = Frame::new(at, p.yaw + wag);
+    h.roll(
+        hf.at(-0.008, 0.002, 0.0),
+        hf.at(0.008, 0.0, 0.0),
+        0.022,
+        0.02,
+        black.seed(seed + 7.0),
+    );
     // the bill, the white stripe over its base, the nasal tuft and the eyes
     let down = 0.2 + 0.9 * p.peck + 0.5 * p.crest + 0.4 * p.lean.max(0.0);
     let (cd, sd) = (down.cos(), down.sin());
     let b0 = hf.at(0.02 * cd, -0.02 * sd + 0.002, 0.0);
-    let b1 = hf.at(0.052 * cd, -0.052 * sd, 0.0);
-    h.roll(b0, b1, 0.008, 0.0025, Make::clay(HORN, seed + 8.0));
+    let b1 = hf.at(0.062 * cd, -0.062 * sd, 0.0);
+    h.roll(b0, b1, 0.008, 0.002, Make::clay(HORN, seed + 8.0));
     h.roll(
         hf.at(0.019 * cd, 0.011 - 0.019 * sd, -0.01),
         hf.at(0.019 * cd, 0.011 - 0.019 * sd, 0.01),
@@ -145,17 +179,7 @@ pub fn male(h: &mut Hands, p: &MalePose, seed: f32) {
             Make::clay(BLUE_EYE, seed + 11.0),
         );
     }
-    wires(h, &hf, p, seed);
-    shield(h, &fr, p, chest, seed);
-    if p.carry {
-        h.roll(
-            b1,
-            add(b1, fr.side, 0.05),
-            0.012,
-            0.006,
-            Make::clay(22.0, seed + 30.0).flat(0.2, 0.3),
-        );
-    }
+    (hf, b1)
 }
 
 /// The skirt: the flank plumes, folded along his sides, raised into a ring all round him in display.
@@ -186,13 +210,14 @@ fn skirt(h: &mut Hands, fr: &Frame, p: &MalePose, hip: [f32; 3], seed: f32) {
 
 /// The six wires, three behind each eye, each tipped with a spatule.
 fn wires(h: &mut Hands, hf: &Frame, p: &MalePose, seed: f32) {
-    let up_tilt = -0.7 + 1.25 * p.wires;
+    // laid back along the head at rest, raised and fanned in display
+    let up_tilt = -1.4 + 1.95 * p.wires;
     for s in [-1.0f32, 1.0] {
         for k in 0..3 {
             let spread = s * (0.25 + 0.3 * k as f32) * (0.4 + 0.6 * p.wires);
             let (se, ce) = up_tilt.sin_cos();
             let (ss, cs) = spread.sin_cos();
-            let len = 0.11 - 0.008 * k as f32;
+            let len = (0.11 - 0.008 * k as f32) * (0.75 + 0.25 * p.wires);
             let base = hf.at(-0.006, 0.016, s * 0.014);
             let dir = [se * cs * len, ce * len, ss * len];
             let tip = hf.at(-0.006 + dir[0], 0.016 + dir[1], s * 0.014 + dir[2]);
@@ -217,8 +242,8 @@ fn shield(h: &mut Hands, fr: &Frame, p: &MalePose, chest: [f32; 3], seed: f32) {
     h.roll(
         add(c, [0.0, 1.0, 0.0], 0.014),
         add(add(c, [0.0, 1.0, 0.0], -0.014), fr.fwd, 0.004),
-        0.024,
-        0.019,
+        0.016 + 0.008 * p.skirt,
+        0.013 + 0.006 * p.skirt,
         Make::clay(SHIELD, seed + 60.0).flat(0.22, 0.35).bias(bias),
     );
 }
@@ -254,42 +279,87 @@ pub fn female(h: &mut Hands, f: &Female, now: f32) {
     };
     let fr = Frame::new(at, yaw);
     let seed = 3000.0 + (f.seed % 97) as f32 * 31.0 + (f.touch % 997) as f32;
+    // which of her sides the lens sees
+    let near = if yaw.sin() > 0.0 { -1.0 } else { 1.0 };
+    female_body(h, &fr, flying, near, seed);
+    female_wings(h, &fr, flying, near, f, now, seed);
+    // neck and head, set on the breast
+    let a: f32 = if flying { 0.25 } else { 0.75 };
+    let breast = [0.0 + 0.04 * a.cos(), 0.022 + 0.04 * a.sin(), 0.0];
+    let head = [breast[0] + 0.014, breast[1] + 0.03, 0.0];
+    h.roll(
+        fr.p([breast[0] - 0.004, breast[1] + 0.008, 0.0]),
+        fr.p(head),
+        0.017,
+        0.012,
+        Make::clay(BROWN, seed + 8.0),
+    );
+    female_head(h, fr.p(head), yaw + cock, peer, seed);
+}
+
+/// Her body side on: a brown back over a barred belly, the long tail, and toes round the branch.
+fn female_body(h: &mut Hands, fr: &Frame, flying: bool, near: f32, seed: f32) {
     let brown = Make::clay(BROWN, seed);
-    let hip = [0.0, 0.028, 0.0];
-    let a: f32 = if flying { 0.25 } else { 0.85 };
+    let a: f32 = if flying { 0.25 } else { 0.75 };
     let (ca, sa) = (a.cos(), a.sin());
-    let chest = [hip[0] + 0.045 * ca, hip[1] + 0.045 * sa, 0.0];
-    let tail = [hip[0] - 0.03 * ca, hip[1] - 0.03 * sa, 0.0];
+    let hip = [0.0, 0.022, 0.0];
+    let rump = [hip[0] - 0.035 * ca, hip[1] - 0.035 * sa, 0.0];
+    let breast = [hip[0] + 0.04 * ca, hip[1] + 0.04 * sa, 0.0];
+    // the long tail, hanging below the branch (streaming out behind in flight)
+    let ta: f32 = if flying { 0.12 } else { 1.3 };
+    h.roll(
+        fr.p(rump),
+        fr.p([rump[0] - 0.105 * ta.cos(), rump[1] - 0.105 * ta.sin(), 0.0]),
+        0.011,
+        0.009,
+        brown.flat(0.45, 0.7).seed(seed + 2.0),
+    );
+    // the body, deeper at the breast
+    h.roll(fr.p(rump), fr.p(breast), 0.019, 0.025, brown);
+    // the barred belly below it, on the side we see
+    let belly = [sa * 0.011, -ca * 0.011, near * 0.004];
+    h.roll(
+        fr.p([
+            rump[0] + belly[0] + 0.01 * ca,
+            rump[1] + belly[1] + 0.01 * sa,
+            belly[2],
+        ]),
+        fr.p([breast[0] + belly[0] - 0.004, breast[1] + belly[1], belly[2]]),
+        0.014,
+        0.019,
+        Make::clay(BARRED, seed + 3.0).flat(0.6, 0.9),
+    );
     if !flying {
+        // legs down to the branch, toes gripping it fore and aft
         for s in [-1.0f32, 1.0] {
+            let foot = fr.at(0.006, 0.0, s * 0.008);
+            let horn = Make::clay(HORN, seed + 1.0);
             h.roll(
-                fr.at(0.0, hip[1], s * 0.008),
-                fr.at(0.006, 0.0, s * 0.01),
+                fr.at(0.0, hip[1] - 0.004, s * 0.008),
+                foot,
                 0.004,
                 0.003,
-                Make::clay(HORN, seed + 1.0),
+                horn,
             );
+            h.roll(foot, fr.at(0.021, -0.006, s * 0.009), 0.0026, 0.002, horn);
+            h.roll(foot, fr.at(-0.012, -0.005, s * 0.009), 0.0024, 0.0018, horn);
         }
     }
-    // the long brown tail, hanging below the branch
-    let ta: f32 = if flying { 0.15 } else { 1.25 };
-    h.roll(
-        fr.p(tail),
-        fr.p([tail[0] - 0.11 * ta.cos(), tail[1] - 0.11 * ta.sin(), 0.0]),
-        0.012,
-        0.008,
-        brown.scored().flat(0.5, 0.8).seed(seed + 2.0),
-    );
-    h.roll(fr.p(tail), fr.p(chest), 0.026, 0.028, brown.scored());
-    // the barred breast and belly, on the side toward the court
-    h.roll(
-        fr.p([tail[0] + 0.02, tail[1] + 0.004, 0.0]),
-        fr.p([chest[0] + 0.012, chest[1] - 0.012, 0.0]),
-        0.02,
-        0.023,
-        Make::clay(BARRED, seed + 3.0).flat(0.5, 0.9),
-    );
-    // wings: folded on her back, beating in flight
+}
+
+/// Her wings: folded over her back down to the tail's root, beating in flight.
+fn female_wings(
+    h: &mut Hands,
+    fr: &Frame,
+    flying: bool,
+    near: f32,
+    f: &Female,
+    now: f32,
+    seed: f32,
+) {
+    let a: f32 = if flying { 0.25 } else { 0.75 };
+    let (ca, sa) = (a.cos(), a.sin());
+    let shoulder = [0.03 * ca, 0.022 + 0.03 * sa + 0.008, 0.0];
     for s in [-1.0f32, 1.0] {
         let beat = if flying {
             (now * TAU * 7.0 + f.seed as f32).sin()
@@ -297,33 +367,30 @@ pub fn female(h: &mut Hands, f: &Female, now: f32) {
             -1.0
         };
         let spread = f.wings.max(0.0) * (0.5 + 0.5 * beat);
-        let sh = [chest[0] - 0.01, chest[1] + 0.006, s * 0.018];
+        let sh = [shoulder[0], shoulder[1], s * 0.012];
+        let folded = [sh[0] - 0.085 * ca, sh[1] - 0.085 * sa + 0.004, s * 0.016];
+        let open = [sh[0] - 0.02, sh[1] + 0.09, s * 0.12];
         let tip = [
-            sh[0] - 0.075 * (1.0 - spread) - 0.01,
-            sh[1] + 0.06 * spread - 0.022 * (1.0 - spread),
-            s * (0.016 + 0.12 * spread),
+            folded[0] + (open[0] - folded[0]) * spread,
+            folded[1] + (open[1] - folded[1]) * spread,
+            folded[2] + (open[2] - folded[2]) * spread,
         ];
+        // the near wing laid over her side, the far one mostly hidden by her
+        let r = if s == near { 0.017 } else { 0.014 };
         h.roll(
             fr.p(sh),
             fr.p(tip),
-            0.018,
-            0.009,
-            brown.scored().flat(0.3, 0.45).seed(seed + 4.0 + s),
+            r,
+            0.006,
+            Make::clay(BROWN, seed + 4.0 + s).flat(0.3, 0.5),
         );
     }
-    female_head(
-        h,
-        fr.p([chest[0] + 0.014, chest[1] + 0.026, 0.0]),
-        yaw + cock,
-        peer,
-        seed,
-    );
 }
 
 /// Her dark head at `at`, turned to `yaw`, the bill tipped down by `peer`, and her eyes.
 fn female_head(h: &mut Hands, at: [f32; 3], yaw: f32, peer: f32, seed: f32) {
     let hf = Frame::new(at, yaw);
-    h.ball(hf.at(0.0, 0.0, 0.0), 0.021, Make::clay(VELVET, seed + 5.0));
+    h.ball(hf.at(0.0, 0.0, 0.0), 0.016, Make::clay(VELVET, seed + 5.0));
     // her bill, down toward the court as she peers
     let (cd, sd) = (peer.cos(), peer.sin());
     h.roll(
@@ -335,8 +402,8 @@ fn female_head(h: &mut Hands, at: [f32; 3], yaw: f32, peer: f32, seed: f32) {
     );
     for s in [-1.0f32, 1.0] {
         h.ball(
-            hf.at(0.008, 0.006, s * 0.015),
-            0.0055,
+            hf.at(0.007, 0.005, s * 0.011),
+            0.004,
             Make::clay(BLUE_EYE, seed + 7.0),
         );
     }
@@ -358,13 +425,16 @@ pub fn leaf(h: &mut Hands, l: &Leaf) {
             let tilt = (l.turn * 1.7).sin() * 0.03;
             let a = [l.p[0] - c * 0.035, l.p[1] - tilt, l.p[2] - s * 0.02];
             let b = [l.p[0] + c * 0.035, l.p[1] + tilt, l.p[2] + s * 0.02];
+            // a blade, broad at its base and pointed, on its stalk
             h.roll(
                 a,
                 b,
-                0.018 * (0.35 + 0.65 * s.abs()),
-                0.01,
-                m.flat(0.15, 0.15),
+                0.019 * (0.35 + 0.65 * s.abs()),
+                0.004,
+                m.flat(0.08, 0.12),
             );
+            let stalk = [a[0] - c * 0.012, a[1] - tilt * 0.3, a[2] - s * 0.007];
+            h.roll(stalk, a, 0.002, 0.002, m.seed(m.seed + 1.0));
         }
     }
 }

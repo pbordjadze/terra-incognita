@@ -27,3 +27,25 @@ on between figures, the shield one bib under the bill, the lunge lower but not f
 flicker larger. The camera is closer and the scene sits lower, the lamp's pool with it, and the litter
 comes up to the lens. The sapling leans up from the left with a fork and a twig in leaf. Leaves fresh
 from the canopy are greener than the litter. A soft knee holds peaks near -3 dB.
+
+## Round 2 · 2026-12-03 ET · build 524258dd · critic: fresh, started by the batch's coordinator
+
+First: the dance from the first frame works; the dropped leaf now reads. | Weakest: still reads as a
+CG render (smooth gradients, a fine stripe texture, grain on top); the females are ribbed sausages with
+a ball stuck on; off display the male is a beetle with antennae. | Change: make clay from shape, not
+texture: flat lit tones, lumpy outlines that boil on twos, big dents and scrapes that stay put, a
+replacement jitter between holds, no uniform stripes. Also: build the females from a real side-on
+silhouette; give him a neck, a beak line, a tail and fold the wires back off display; fill the bottom
+with litter or roots; the carried leaf is a pickle; peaks at -1.9 dB with hot broadband bursts. |
+Couldn't judge: (not given) | Ship: no.
+
+Maker's answer: taken, as a change of approach. Each lump of clay is lit in two or three flat tones
+under the one lamp, without a highlight; every outline is lumpy and the lumps are new each exposure;
+the fine prints and scored lines are gone for a few big thumb dents and tool scrapes kept until the
+piece is handled; the puppets land a millimetre or two off between holds. Each female is separate
+pieces side on: body, barred belly in rough dabs, a wing over it, a long tail, a neck, a small head, a
+bill and toes round the branch. He has a longer neck and bill and a longer tail, the wires lie back
+along his head until he displays, and the bib is smaller at rest. Litter and two roots lie across the
+near edge of the court. A carried or falling leaf is a pointed blade on a stalk. The rushes and
+crackles are softer, the spatules' ticks and footfalls less sharp, and a gentler knee holds the
+film's true peak at -3.2 dB (-17.2 LUFS).

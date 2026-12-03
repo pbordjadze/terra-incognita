@@ -114,16 +114,18 @@ filmed there from 1954. What his New Guinea films were is not known to us.
 
 How it is made here, the long way: every figure and the set are pieces of plasticine (`clay.rs`), each a rolled
 sausage or a pressed ball, modelled anew from the puppets' poses for every exposure (`rig.rs`, `stage.rs`):
-the male's skirt is 22 flattened rolls with feather lines scored in them, his wires are wire (thin rolls of
-horn-coloured clay) with clay spatules on their ends, the females' fine bars are pressed into the buff clay. Clay
-meets clay point by point (a dome's depth against another's), so pressed-together pieces crease. The
-animator's hand is in the marks: every piece carries thumb dents and whorled fingerprints, and a piece the hand
-moved for this exposure was touched, so its marks are new, while the set and a still bird keep theirs (the
-"boil" of handled clay). Twelve exposures a second, each projected for two frames (on twos; Marek's frame rate
-is not known to us). A lamp from high on the left pools light on the court and the perch, the puppets throw
-shadows on the floor behind them, and the far forest fades into a backdrop of sponged paint (`light.wgsl`).
-The camera is low in front, as on a tabletop. The film (`camera.wgsl`) is 16 mm colour reversal: saturated
-dyes, deep blacks, its grain as dye clouds new each frame, coarse enough to see, the weave of a film in the gate, a lamp's flicker
+the male's skirt is 22 flattened rolls, his wires are wire (thin rolls of horn-coloured clay) with clay
+spatules on their ends, laid back along his head until he displays; each female is a side-on bird of separate
+pieces (body, barred belly, wing over it, long tail, neck, head, bill, toes round the branch). Remodelling
+shows: each piece's outline is lumpy and the lumps are new every exposure (the boil of handled clay), and the
+puppets never go back to quite the same place between holds. A few big thumb dents and tool scrapes stay where
+they were pressed until the hand moves that piece again. Clay meets clay point by point (a dome's depth
+against another's), so pressed-together pieces crease. Twelve exposures a second, each projected for two
+frames (on twos; Marek's frame rate is not known to us). One lamp from high on the left pools light on the
+court and the perch and lights each lump in two or three flat tones, the puppets throw shadows on the floor
+behind them, and the far forest fades into a backdrop of sponged paint (`light.wgsl`). The camera is low in
+front, as on a tabletop. The film (`camera.wgsl`) is 16 mm colour reversal: saturated dyes, deep blacks, its
+grain as dye clouds new each frame, coarse enough to see, the weave of a film in the gate, a lamp's flicker
 from exposure to exposure, now and then a speck of dust.
 
 Invented: colour (we have no source saying whether Marek's films were colour or black and white); the shield

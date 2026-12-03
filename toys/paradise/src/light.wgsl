@@ -1,8 +1,8 @@
 // The lamps on the set: the clay as the lens saw it (`tex`: r its nearness, gb which way it faces, a which
 // clay) lit as an animator lights a tabletop, and exposed on colour reversal film. What comes from the
 // process, not a filter:
-//   the clay: each colour a plasticine of its own, matte, a little waxy only where the lamp glances off it;
-//     the black male a black clay with a sheen at its edges; his breast shield a pressed piece of foil
+//   the clay: each colour a plasticine of its own, matte, lit in two or three flat tones as a lump of clay
+//     under one lamp is; his breast shield a pressed piece of foil
 //     whose three mirrors are the barbules' (Stavenga et al. 2011: yellow-orange square on, bluish at
 //     about 30 degrees either side), so it flashes as he turns
 //   the lamps: a warm spot from high on the left pooled on the court and the perch, a cool fill, and the
@@ -105,7 +105,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let sc = u.p1.x;
   // the spot's pool: brightest on the court and the perch
   let uv = px / u.size;
-  let pool = exp(-pow(length((uv - vec2<f32>(0.47, 0.62)) * vec2<f32>(1.0, 1.3)), 2.0) * 2.4);
+  let pool = exp(-pow(length((uv - vec2<f32>(0.47, 0.68)) * vec2<f32>(1.0, 1.2)), 2.0) * 2.2);
   let flick = u.p1.y;
   var gw = vec3<f32>(0.0, -99.0, 0.0);
   var h0 = g.r;
@@ -138,7 +138,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the key lamp, high on the left and in front (screen x right, y down, z toward the lens)
   let L = normalize(vec3<f32>(-0.5, -0.62, 0.6));
   let V = vec3<f32>(0.0, 0.0, 1.0);
-  let H = normalize(L + V);
   // its shadows: walk toward the lamp across the picture; clay standing higher above its floor than the
   // lamp's ray hides it
   let dir = normalize(L.xy);
@@ -172,7 +171,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let lamp = vec3<f32>(1.0, 0.9, 0.76) * (0.45 + 0.75 * pool);
   let sky = vec3<f32>(0.2, 0.26, 0.3);
   var col: vec3<f32>;
-  let nh = max(dot(n, H), 0.0);
   if (m == 2) {
     // the shield's three mirrors: square on it shines yellow-orange, tilted about 30 degrees blue
     // the light the shield answers: the spot, coming nearly from the lens's side of the set
@@ -192,14 +190,16 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
         + (0.5 * (yel + blu)) * vec3<f32>(0.2, 0.55, 0.1) * gain;
   } else {
     var base = clay(m, n);
-    if (m == 0) { base = floor_col(gw); }
-    col = base * (lamp * diff * shadow + sky * fill) * crease;
-    // the clay's wax catching the lamp
-    col = col + vec3<f32>(1.0, 0.93, 0.82) * pow(nh, 6.0) * 0.03 * shadow * (0.4 + pool);
-    if (m == 1) {
-      // black clay's sheen at its rim
-      col = col + vec3<f32>(0.05, 0.05, 0.07) * pow(1.0 - n.z, 2.5) * (0.4 + 0.6 * pool);
+    var lit = diff;
+    var amb = fill;
+    if (m == 0) {
+      base = floor_col(gw);
+    } else {
+      // a piece of clay under one lamp: two or three flat tones, not a gradient
+      lit = select(select(0.18, 0.55, diff > 0.22), 0.95, diff > 0.6);
+      amb = 0.55;
     }
+    col = base * (lamp * lit * shadow + sky * amb) * crease;
   }
   // the set's depth: far things fade toward the backdrop's mist
   let depth = 1.0 - h0;

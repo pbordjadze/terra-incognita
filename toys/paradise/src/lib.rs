@@ -119,6 +119,10 @@ impl Paradise {
     fn expose(&mut self, ctx: &mut Ctx, d: i64) {
         let stage = self.stage();
         let now = self.posed_at;
+        // the puppets never go back to quite the same place: a millimetre or two, a hair of a turn
+        let mut j = Rng::new(d as u64 ^ 0x5EED);
+        let mut jit = move |k: f32| (j.f() - 0.5) * k;
+        self.clay.boil = (d.rem_euclid(1000)) as f32;
         {
             let mut h = Hands {
                 stage: &stage,
@@ -129,10 +133,17 @@ impl Paradise {
                 rig::leaf(&mut h, l);
             }
             for f in &self.females {
-                rig::female(&mut h, f, now);
+                let mut f = *f;
+                f.x += jit(0.003);
+                rig::female(&mut h, &f, now);
             }
             let seed = 10.0 + (self.male_touch % 997) as f32 * 13.0;
-            rig::male(&mut h, &self.male, seed);
+            let mut m = self.male;
+            m.pos[0] += jit(0.003);
+            m.pos[2] += jit(0.003);
+            m.yaw += jit(0.06);
+            m.waggle += jit(0.05);
+            rig::male(&mut h, &m, seed);
         }
         let mut r = Rng::new(d as u64 ^ 0x1A3);
         let flicker = if self.still {
