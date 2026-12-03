@@ -4,12 +4,12 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directories: [/toys, /adrift]
+    directories: [/toys]
     schedule: { interval: weekly, day: monday }
     groups:
       cargo:
         patterns: ['*']
-    # wasm-bindgen is pinned exactly beside its CLI (tools/adrift/web-build.sh): bumped together, by hand
+    # wasm-bindgen is pinned exactly beside its CLI (tools/toys/web_build.sh): bumped together, by hand
     ignore:
       - dependency-name: wasm-bindgen
   - package-ecosystem: github-actions

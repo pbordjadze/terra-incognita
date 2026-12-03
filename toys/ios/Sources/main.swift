@@ -97,6 +97,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         title.font = UIFont.preferredFont(forTextStyle: .footnote)
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 1
+        title.adjustsFontSizeToFitWidth = true // (a long title shrinks a little before it is cut, between the buttons)
+        title.minimumScaleFactor = 0.8
         title.lineBreakMode = .byTruncatingTail
         title.textAlignment = .center
         title.textColor = UIColor(white: 1.0, alpha: 0.55)
@@ -379,7 +381,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     }
 
     func layoutTitle() {
-        let w = min(bounds.width - 152, 420)
+        // (clear of the buttons: back at the left, the reaction and info at the right, 112 points with their margin)
+        let w = min(bounds.width - 248, 420)
         title.frame = CGRect(x: (bounds.width - w) / 2, y: safeAreaInsets.top + 14, width: w, height: ceil(title.font.lineHeight) + 4)
     }
 
