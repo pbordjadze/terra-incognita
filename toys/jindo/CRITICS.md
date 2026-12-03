@@ -48,3 +48,20 @@ metres to a kilometre from their shore, digs, and walks home ahead of the water.
 of six fading echoes (the loop's and the tube's), and a slow, deep bend (the continuous wind yoke) crawls down
 the picture at rest; the feedback's echoes spread wider and turn their hue further. Sound -15.9 LUFS on the
 film.
+
+## Round 2 · 2026-12-03 · build 7e92237a · critic: fresh agent run by the coordinator
+Every round-1 point fixed and none came back: the tide moves by itself, the synthesizer reads live at rest,
+the stranding reads clearly. | Weakest: the touch: the magnet is an orange-magenta twirl vortex laid over the
+sand, like a stock twirl filter, not a raster bent by a magnet, and it covers the walkers and the ridge under
+the finger; it is the first thing met on a first touch. | Change: let the magnet bend the scan lines
+themselves: lines near the finger bow and pinch toward it (the beam deflected, the picture displaced along the
+lines, not rotated round a point), the hue shift faint, sand and people warped rather than replaced. | Polish:
+middle and far walkers still pale-gold lumps (a darker body, a head); the rescue boat small and far. | Ship: no,
+but close.
+Maker's answer: taken. The magnet now deflects the beam: near the finger each line is drawn from one farther
+out, so the raster bows and bunches toward the pole and slides a little along itself, one way above it and
+the other below; the colours slip only faintly. Sand, ridge and people stay visible through it, warped.
+Far and middle figures keep a darker body of at least a line and a half and a head; torches there are smaller
+and their bloom only near. The boats are drawn about twice as big, their lamp higher and larger.
+Call: done. The thread called it after this fix (the one remaining point was contained; the rest polish), so
+no third round runs.

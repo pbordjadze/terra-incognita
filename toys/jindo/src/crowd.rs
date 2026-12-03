@@ -49,7 +49,7 @@ fn figure(p: &mut Painter, wk: &Walker, level: f64, view: &View, cam: [u32; 2], 
         view.project([feet[0] + dx * s, feet[1], stand + up * s])
             .map(|(a, _)| px(a))
     };
-    let r = (0.16 * s * m).max(0.5) as f32;
+    let r = (0.16 * s * m).max(0.75) as f32;
     let ink = [0.0, 0.0, 0.0, 0.9];
     let (hip, shoulder, head) = if digging {
         (0.7, 1.0, 1.15)
@@ -79,8 +79,8 @@ fn figure(p: &mut Painter, wk: &Walker, level: f64, view: &View, cam: [u32; 2], 
     let Some(c) = at(0.3, up) else {
         return;
     };
-    let fr = (0.3 * s * m).max(0.8) as f32;
-    let v = (flick * (400.0 / z).clamp(0.2, 1.0)) as f32;
+    let fr = (0.3 * s * m).max(0.6) as f32;
+    let v = (flick * (400.0 / z).clamp(0.15, 1.0)) as f32;
     p.glow(
         c,
         [c[0], c[1] - fr * 1.3],
@@ -88,8 +88,8 @@ fn figure(p: &mut Painter, wk: &Walker, level: f64, view: &View, cam: [u32; 2], 
         fr * 0.4,
         [0.0, 0.0, 1.0, 1.3 * v],
     );
-    if z < 700.0 {
-        let near = (250.0 / z).min(1.0) as f32;
+    if z < 400.0 {
+        let near = (200.0 / z).min(1.0) as f32;
         p.glow(c, c, fr * 2.2, fr * 2.0, [0.0, 0.0, 1.0, 0.25 * v * near]);
     }
     // the trail a moving light leaves on the camera's tube and round the loop: echoes back along its way
@@ -126,20 +126,20 @@ fn paint_boats(p: &mut Painter, people: &Walkers, view: &View, cam: [u32; 2], le
             continue;
         };
         let m = ppm(z);
-        let half = (4.0 * m) as f32;
+        let half = (9.0 * m) as f32;
         let a = px(q);
         p.line(
             [a[0] - half, a[1]],
             [a[0] + half, a[1]],
-            (0.9 * m).max(0.6) as f32,
+            (2.0 * m).max(1.0) as f32,
             0.5,
             [0.0, 0.0, 0.0, 0.9],
         );
-        if let Some((l, _)) = view.project([b.x, b.y, level + 3.5]) {
-            let r = (0.4 * m).max(0.8) as f32;
+        if let Some((l, _)) = view.project([b.x, b.y, level + 6.0]) {
+            let r = (0.8 * m).max(1.2) as f32;
             p.glow(px(l), px(l), r, r, [0.0, 0.0, 1.0, 1.0]);
             p.glow(px(l), px(l), r * 4.0, r * 4.0, [0.0, 0.0, 1.0, 0.3]);
-            if let Some((rq, _)) = view.project([b.x, b.y, level - 3.5]) {
+            if let Some((rq, _)) = view.project([b.x, b.y, level - 6.0]) {
                 let c = px(rq);
                 p.glow(c, [c[0], c[1] + r * 5.0], r, r, [0.0, 0.0, 1.0, 0.5]);
             }

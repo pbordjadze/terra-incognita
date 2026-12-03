@@ -123,7 +123,8 @@ How a frame is made (`tube.rs`, `tube.wgsl`, `crowd.rs`), the machine's process 
    little larger and turned in hue, fading; it is stronger while the picture is still.
 6. **The set**: the result is shown on a colour set: scan lines with a beam spot that widens on bright
    parts, colour blurred more than brightness (as NTSC carries it), a vignette, and the finger's magnet,
-   which swirls the raster round it and spoils the set's purity (its colours turn) nearby.
+   which deflects the beam: near it each line is drawn from one farther out, so the raster bows and bunches
+   toward the finger and slides a little along itself, and the set's purity slips (its colours turn faintly).
 
 ## The sound
 

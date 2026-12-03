@@ -1,3 +1,3 @@
-{ "_": "A finger drags the tide: up, and the sea comes in over the road and the people wade home; then down, and the sea draws back off it. Wherever it touches, the picture curls round it, a magnet on the set.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 24, "strict_taps": true,
+{ "_": "A finger drags the tide: up, and the sea comes in over the road and the people wade home; then down, and the sea draws back off it. Wherever it touches, the scan lines bow toward it, a magnet on the set.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 24, "strict_taps": true,
   "events": [ { "t": 1.0, "drag": [[120, 560], [120, 260]], "for": 1.5 }, { "t": 6.0, "drag": [[120, 260], [120, 700]], "for": 2.5 } ],
   "shots": [0.9, 1.8, 3.0, 5.5, 7.0, 9.0, 13.5], "audio": true }

@@ -11,8 +11,8 @@
 //   again, a little larger and its hue turned. (Summed as its echoes, so a picture is the same however often it
 //   is drawn; what moves trails as the vidicon cameras' own lag made it, painted in crowd.rs.)
 // fs_set: the broadcast on a colour set at home, with a magnet held to its face (the reader's finger, as Paik
-//   put a magnet on a set in 1965): the beam is swung round the pole, so the picture and its scan lines curl, and
-//   the shadow mask's colours run where the field is strongest. The set draws the picture as lines (the beam's
+//   put a magnet on a set in 1965): the beam is deflected near the pole, so the scan lines bow and bunch toward it, and
+//   the shadow mask's colours slip a little where the field is strongest. The set draws the picture as lines (the beam's
 //   width growing with its brightness), its colour carried narrower than its brightness, as NTSC carried it.
 
 struct U {
@@ -242,14 +242,14 @@ fn wobbulated(uv: vec2<f32>) -> vec3<f32> {
 
 @fragment fn fs_set(i: VO) -> @location(0) vec4<f32> {
   let p = i.uv * u.size;
-  // the magnet: the beam swung round its pole, most near it
+  // the magnet: its field deflects the beam as it sweeps each line, so near the finger every line is drawn
+  // from a line farther out (the raster bows and bunches toward the pole) and slides a little along itself,
+  // one way above the pole and the other below. The picture is displaced, never replaced.
   let m = u.magnet.xy;
-  let reach = max(u.magnet.w, 1.0);
+  let reach = max(u.magnet.w, 1.0) * 1.9;
   let d = p - m;
-  let near = exp(-dot(d, d) / (reach * reach));
-  let a = u.magnet.z * 2.2 * near;
-  let ca = cos(a); let sa = sin(a);
-  let q = m + vec2(d.x * ca - d.y * sa, d.x * sa + d.y * ca) * (1.0 - 0.22 * u.magnet.z * near);
+  let near = u.magnet.z * exp(-dot(d, d) / (reach * reach));
+  let q = vec2(p.x - d.y * 0.4 * near, p.y + d.y * 1.05 * near);
   // the lines: which one the beam is drawing here, and how far across it
   let lines = u.out.y;
   let lf = q.y / u.size.y * lines;
@@ -266,7 +266,7 @@ fn wobbulated(uv: vec2<f32>) -> vec3<f32> {
   var c = yiq(chroma / 5.0);
   c.x = yiq(luma).x;
   // the shadow mask's purity lost where the field is: the colours slide round
-  let run = u.magnet.z * 2.4 * exp(-dot(d, d) / (reach * reach * 2.5));
+  let run = u.magnet.z * 0.6 * exp(-dot(d, d) / (reach * reach * 1.5));
   let cr = cos(run); let sr = sin(run);
   c = vec3(c.x, c.y * cr - c.z * sr, c.y * sr + c.z * cr);
   var col = clamp(rgb(c), vec3(0.0), vec3(1.0));

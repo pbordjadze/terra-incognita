@@ -11,7 +11,7 @@
 //! (`tube.rs`, `tube.wgsl`). The sound is that set and studio's, and a prepared piano (`sound.rs`).
 //!
 //! A finger: drag down to draw the sea out (up brings it in); hold to send people out from the nearer shore,
-//! a tap sends a few. Wherever it touches, the picture curls round it.
+//! a tap sends a few. Wherever it touches, the scan lines bow toward it.
 
 pub mod crowd;
 pub mod sound;
