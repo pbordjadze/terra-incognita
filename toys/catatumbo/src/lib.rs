@@ -519,7 +519,7 @@ impl Toy for Catatumbo {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let s = self.size_pt;
         Some(info::Demo::new(
-            "Lake Maracaibo's storm. Touch the water.",
+            "Lake Maracaibo's storm. Tap the water.",
             vec![info::Stroke::tap(0.5, [s[0] * 0.55, s[1] * 0.72])],
         ))
     }
@@ -539,25 +539,25 @@ impl Toy for Catatumbo {
             Exhibit::look(
                 "Abstronic",
                 "Mary Ellen Bute, New York, 1952",
-                "An oscilloscope's beam, steered by knobs to music, filmed and printed through colour filters.",
+                "An oscilloscope's beam, turned by knobs to music, filmed and printed through colour filters.",
             )
             .see("See it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Bute.htm"),
             Exhibit::sound(
                 "Lissajous's tuning forks",
                 "Jules Antoine Lissajous, France, 1855",
-                "Two forks at right angles swing one beam of light; the ratio of their pitches draws the figure.",
+                "Two forks at right angles swing one beam of light. The ratio of their pitches draws the figure.",
             )
             .see("Read about it at the Whipple Museum", "https://www.whipplemuseum.cam.ac.uk/explore-whipple-collections/acoustics/lissajous-tuning-forks-standardisation-musical-sound"),
             Exhibit::real(
                 "Catatumbo lightning",
                 "Lake Maracaibo, Venezuela",
-                "The most lightning-struck place on Earth: about 233 flashes a square kilometre a year.",
+                "Where does lightning strike most? Here: about 233 flashes a square kilometre a year.",
             )
             .see("See the satellite study", "https://www.nasa.gov/missions/trmm/earths-new-lightning-capital-revealed/"),
             Exhibit::place(
                 "Catatumbo mouth, Lake Maracaibo",
                 "Many nights a year, after dark",
-                "The UK advises against all but essential travel there; the flashes show for miles around the lake.",
+                "The UK advises against all but essential travel there. The flashes show for miles around.",
             )
             .see("Read the travel advice", "https://www.gov.uk/foreign-travel-advice/venezuela"),
         ]
@@ -565,9 +565,9 @@ impl Toy for Catatumbo {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Over Lake Maracaibo, in Venezuela, lightning flashes on most nights of the year.",
-            "A stroke breaks the air a step at a time, likeliest where the pull is strongest, so it forks. Your finger is the ground it reaches for; hold, and it strikes again.",
-            "Every piece of the channel thunders. Sound takes 3 seconds a kilometre, so the near pieces crack first and the far ones roll in.",
+            "Over Lake Maracaibo, in Venezuela, lightning flashes most nights of the year.",
+            "A stroke breaks the air step by step, likeliest where the pull is strongest, so it forks. Your finger is the ground it reaches for. Hold, and it strikes again.",
+            "Every piece of the channel thunders. Sound takes 3 seconds a kilometre: near pieces crack first, far ones roll in. The rules are above.",
         ]))
     }
 

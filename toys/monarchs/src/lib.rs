@@ -310,25 +310,25 @@ impl Toy for Monarchs {
             Exhibit::look(
                 "The Man Who Planted Trees",
                 "Frédéric Back, Radio-Canada, Montreal, 1987",
-                "About 20,000 drawings in coloured pencil, each straight onto a frosted cel, fading into one another.",
+                "About 20,000 drawings, coloured pencil straight onto frosted cels, each fading into the next.",
             )
             .see("See it at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
             Exhibit::sound(
                 "The film's track",
                 "Normand Roger, with Denis L. Chartrand, Radio-Canada, 1987",
-                "A sparse score melting into the wind, with footsteps, insects and little bells telling the story; heard here on a 1983 FM synthesizer.",
+                "A sparse score that melts into the wind; footsteps, insects and little bells tell the story. Heard here on a 1983 FM synthesizer.",
             )
             .see("Read about Back's films at Radio-Canada", "https://ici.radio-canada.ca/recit-numerique/3815/frederic-back-biographie-film-animation-realisateur-illustrateur-archives"),
             Exhibit::real(
                 "Density estimates of monarch butterflies overwintering in central Mexico",
                 "Wayne Thogmartin and others, 2017",
-                "Counted on the oyamel firs: between 6.9 and 60.9 million monarchs to a hectare.",
+                "Counted on the oyamel firs: 6.9 to 60.9 million monarchs to a hectare.",
             )
             .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5408724/"),
             Exhibit::place(
                 "El Rosario sanctuary",
                 "Ocampo, Michoacán, Mexico",
-                "Between November and March the monarchs fill the fir forests of El Rosario, Sierra Chincua and Senguio.",
+                "From November to March they fill the fir forests of El Rosario, Sierra Chincua and Senguio.",
             )
             .see("Plan a visit with Visit Mexico", "https://visitmexico.com/en/actividad/616/santuarios-de-la-mariposa-monarca"),
         ]
@@ -337,9 +337,9 @@ impl Toy for Monarchs {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[
-                "Millions of monarchs winter on these firs, hung in clusters. Below about 13 °C they cannot fly.",
-                "In the sun they warm in a minute, open, bask and pour off into the light. When a cloud comes they take off, then cluster again in the shade.",
-                "Drag to move the sun; shake for a cold gust.",
+                "Millions of monarchs winter on these firs. Below about 13 °C they cannot fly.",
+                "In sun they warm in a minute and pour off. A cloud sends them up, to cluster again in shade.",
+                "Drag to move the sun; shake for a cold gust. The rules are above.",
             ],
             "",
         ))
@@ -348,9 +348,9 @@ impl Toy for Monarchs {
     fn origins(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[
-                "They come from the eastern United States and Canada each autumn to a few mountains in Mexico, and stay until March.",
-                "In 1992 Calvert, Brower and Lawton counted them in the air as a cloud crossed the colony at Sierra Chincua: 13 flying in the sun, 881 under the cloud.",
-                "A basking monarch moved into the shade fell from 29 °C to below its flight threshold in under seven minutes.",
+                "Each autumn they come from the eastern United States and Canada to a few mountains in Mexico, and stay until March.",
+                "In 1992 Calvert, Brower and Lawton counted them in the air as a cloud crossed Sierra Chincua: 13 flying in the sun, 881 under the cloud.",
+                "A basking monarch moved into shade fell from 29 °C to below flying temperature in under seven minutes.",
             ],
             "",
         ))

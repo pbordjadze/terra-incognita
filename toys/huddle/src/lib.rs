@@ -529,7 +529,7 @@ impl Toy for Huddle {
             Exhibit::place(
                 "Atka Bay, Antarctica",
                 "The polar winter, May to August",
-                "A research site beside Germany's Neumayer III station; only its crew and cameras see the winter huddles.",
+                "A research site beside Germany's Neumayer III station. Only its crew and cameras see the winter huddles.",
             )
             .see("See the station and its webcam", "https://www.awi.de/en/fleet-stations/stations/neumayer-station-iii.html"),
         ]
@@ -537,9 +537,9 @@ impl Toy for Huddle {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In the Antarctic winter, emperor penguins on Atka Bay's sea ice huddle against the wind. No one leads, yet the huddle turns over and creeps downwind.",
-            "Below is the rule each penguin follows: switch it off to see what it does.",
-            "Drag to turn the wind; touch a penguin to start a wave of steps.",
+            "In the Antarctic winter, emperor penguins on Atka Bay's sea ice huddle against the wind.",
+            "No one leads, yet the huddle turns over and creeps downwind. The rule is above: switch it off.",
+            "Drag to turn the wind. Touch a penguin to start a wave of steps.",
         ]))
     }
 

@@ -185,7 +185,7 @@ impl Toy for Minarets {
             Exhibit::look(
                 "Molla Nasreddin",
                 "Esfandiar Ahmadieh, Tehran, 1957",
-                "Iran's first animated film: pencil drawings on white paper, shot one at a time on a 16 mm Cine-Kodak Special.",
+                "Iran's first animated film. Pencil drawings on white paper, shot one at a time on a 16 mm Cine-Kodak Special.",
             )
             .see(
                 "Read about it at Cinema Iranica",
@@ -194,13 +194,13 @@ impl Toy for Minarets {
             Exhibit::sound(
                 "Golha",
                 "Davud Pirnia, Radio Tehran, 1956–79",
-                "Persian classical music made for the radio; here a santur in Avaz-e Esfahan on a 16 mm optical track.",
+                "Persian classical music made for the radio. Here, a santur in Avaz-e Esfahan on a 16 mm optical track.",
             )
             .see("Visit the Golha archive", "https://www.golha.co.uk/"),
             Exhibit::real(
                 "On the Vibration Mechanism of Menar-Jonban",
                 "N. and M. Hosseinzadeh, IIEES, Tehran, 2012",
-                "Accelerometers on both towers: about 2 Hz and 5% damping, and a third of the sway crosses the roof.",
+                "They put accelerometers on both towers: about 2 Hz, 5% damping, and a third of the sway crosses the roof.",
             )
             .see(
                 "Read the paper",
@@ -209,7 +209,7 @@ impl Toy for Minarets {
             Exhibit::place(
                 "Monar Jonban, Isfahan, Iran",
                 "On the western side of the city, among tall pines",
-                "Only the caretaker climbs the towers now; he shakes one for visitors at set times through the day.",
+                "Only the caretaker climbs the towers now. Come at one of his set times and watch him shake one.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Monar_Jonban"),
         ]
@@ -439,7 +439,8 @@ impl Toy for Minarets {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Monar Jonban in Isfahan, shake one minaret and the other starts to sway.",
-            "The towers are near twins, each swaying about twice a second, and the roof between them carries the sway across.",
+            "How does the sway cross? The towers are near twins, each swaying about twice a second, and the roof carries it.",
+            "The rules are above.",
             "Tap one in time with its swing to build it up; out of time, you calm it.",
         ]))
     }

@@ -8,25 +8,25 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
         Exhibit::look(
             "Metadata",
             "Peter Foldès, National Research Council of Canada, 1971",
-            "Drawings fed to an early computer, which made the frames between them.",
+            "Drawings fed to an early computer, which made the frames in between.",
         )
         .see("Watch it at the NFB", "https://www.nfb.ca/film/metadata_en/"),
         Exhibit::sound(
             "The Moog ladder filter",
             "Robert Moog, R. A. Moog Co., Trumansburg, New York, 1966",
-            "Four stages of paired transistors and capacitors, a ladder, cut a tone's highs where a voltage sets.",
+            "Four stages of paired transistors and capacitors, a ladder, cut a tone's highs where a voltage says.",
         )
         .see("Read the patent at Google Patents", "https://patents.google.com/patent/US3475623A/en"),
         Exhibit::real(
             "Snow crystal growth",
             "Clifford Reiter, 2005",
-            "Ice grows from vapour onto ice already there; damp air grows long ferns, drier air stubbier stars.",
+            "Vapour freezes onto ice already there. Damp air grows long ferns; drier air, stubbier stars.",
         )
         .see("Read the study", "https://webbox.lafayette.edu/~reiterc/abstracts/mv_2005a.html"),
         Exhibit::place(
             "Oymyakon, Yakutia, Russia",
             "Winter nights, near −50 °C",
-            "Remote and hard to reach; any single-pane window on a freezing night grows frost ferns too.",
+            "Hard to reach. But any single-pane window grows frost ferns on a freezing night.",
         )
         .see("See window frost at SnowCrystals.com", "https://www.its.caltech.edu/~atomic/snowcrystals/frost/frost.htm"),
     ]

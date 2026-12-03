@@ -340,7 +340,7 @@ impl Toy for Hoh {
             Exhibit::look(
                 "L'Idée",
                 "Berthold Bartosch, Paris, 1932",
-                "Paper cutouts on layered glass, lit from behind, with lather for the glow.",
+                "Paper cutouts on layered glass, lit from behind. The glow is lather.",
             )
             .see("See it at Light Cone", "https://lightcone.org/en/video-6225-l-idee"),
             Exhibit::sound(
@@ -352,13 +352,13 @@ impl Toy for Hoh {
             Exhibit::real(
                 "Nurse logs and colonnades",
                 "Hoh Rain Forest, Olympic National Park, Washington",
-                "Seedlings live on fallen logs, not the mossy floor; when a log rots, they stand on stilts.",
+                "Seedlings live on fallen logs, not the mossy floor. When a log rots, they stand on stilts.",
             )
             .see("See it in the park", "https://www.nps.gov/olym/learn/nature/temperate-rain-forests.htm"),
             Exhibit::place(
                 "Hoh Rain Forest, Olympic National Park",
                 "Year round; wettest in winter",
-                "Walk the Hall of Mosses or the Spruce Nature Trail, two short loops from the visitor center.",
+                "Two short loops start at the visitor center: the Hall of Mosses and the Spruce Nature Trail.",
             )
             .see("Plan a visit at the National Park Service", "https://www.nps.gov/olym/planyourvisit/visiting-the-hoh.htm"),
         ]
@@ -366,9 +366,9 @@ impl Toy for Hoh {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "In the Hoh, below Mount Olympus, seed falls everywhere, but the floor is so thick with moss that seedlings die there. Those on a fallen log live.",
-            "Along the log the taller shade the rest out. The log rots away, and the winners stand in a row on stilts where it lay.",
-            "Drag to run the years; tap a giant to fell it.",
+            "In the Hoh, below Mount Olympus, seed falls everywhere, but dies in the thick moss. Which seedlings live? Those on a fallen log.",
+            "Along the log the taller shade the rest out. The log rots, and the winners stand in a row on stilts where it lay.",
+            "The rules are above. Drag to run the years; tap a giant to fell it.",
         ]))
     }
 
