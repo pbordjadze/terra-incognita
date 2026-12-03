@@ -59,6 +59,8 @@ pub struct Fly {
     pub age: f32,
     pub life: f32,
     pub alive: bool,
+    /// seconds left free of its column's pull, after the basket's wake tore it loose
+    pub loose: f32,
 }
 
 /// What happened this step, for the sound and the haptics.
@@ -296,7 +298,15 @@ impl Lake {
             let axis = c.x + c.lean * y;
             let wind = self.wind_at(y);
             let mut target = wind;
-            if gather && y < h {
+            f.loose = (f.loose - dt as f32).max(0.0);
+            if f.loose > 0.0 {
+                // torn loose by the basket: it drifts and frays as its own cloud instead of being drawn
+                // back into a curl
+                // slowed fast by the air, so a torn piece hangs and thins rather than streaking into a bar
+                f.v[0] = f.v[0].clamp(-h * 0.2, h * 0.2) * (1.0 - (dt * 2.0).min(1.0));
+                f.v[0] += self.rng.signed() * h * 0.12 * dt;
+                f.v[1] += self.rng.signed() * h * 0.08 * dt;
+            } else if gather && y < h {
                 // held to the column: pulled toward its axis, harder as they stray
                 let off = f.p[0] - axis;
                 target += -off * 0.5;
@@ -338,6 +348,7 @@ impl Lake {
             age: 0.0,
             life: (7.0 + 5.0 * r.unit()) as f32,
             alive: true,
+            loose: 0.0,
         }
     }
 
@@ -405,6 +416,7 @@ impl Lake {
                 let k = (1.0 - d / (mouth * 1.8)).max(0.0) * 0.3;
                 f.v[0] += m[0] / dt.max(1e-3) / s * k;
                 f.p[1] -= m[1] / s * k;
+                f.loose = 2.5 + 2.0 * k as f32;
             }
         }
         let pan = ((b[0] / sheet.size[0]) * 2.0 - 1.0) as f32;

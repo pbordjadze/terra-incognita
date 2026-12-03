@@ -56,7 +56,7 @@ fn sky(pen: &mut Pen, s: &Sheet) {
         let mut x = -pen.rng.unit() * 40.0 * s.ppp;
         while x < w {
             let len = (40.0 + 180.0 * (1.0 - fade)) * s.ppp * (0.35 + 1.1 * pen.rng.unit());
-            if pen.rng.unit() > fade * 0.85 {
+            if pen.rng.unit() > 0.15 + fade * 0.75 {
                 let y0 = y + slope * x + pen.rng.signed() * 0.7 * s.ppp;
                 let sag = pen.rng.signed() * 1.1 * s.ppp;
                 let tail = pen.rng.signed() * 1.2 * s.ppp;
@@ -82,12 +82,30 @@ fn reflection(pen: &mut Pen, s: &Sheet, n: [f64; 3]) {
     let shore = s.px([0.0, 0.0, SHORE])[1];
     let mut y = foot[1] + 2.0 * s.ppp;
     let mut i = 0;
-    while y < shore && i < 14 {
-        let fade = 1.0 - i as f64 / 14.0;
-        let w = half * (0.4 + 0.6 * fade) * (0.6 + 0.6 * pen.rng.unit());
-        let x = foot[0] + pen.rng.signed() * half * 0.3;
-        pen.stroke_px([x - w, y], [x + w, y], 0.5 + 0.6 * fade);
-        y += (2.5 + i as f64 * 1.2) * s.ppp;
+    // scribbled down the water as the column's dark breaks on the ripples: strokes of every length,
+    // set off-centre, tilted and bowed, some in two pieces, the gaps between them uneven
+    while y < shore && i < 16 {
+        let fade = 1.0 - i as f64 / 16.0;
+        let w = half * (0.3 + 0.7 * fade) * (0.4 + 0.9 * pen.rng.unit());
+        let x = foot[0] + pen.rng.signed() * half * 0.4;
+        let tilt = pen.rng.signed() * 1.2 * s.ppp;
+        let bow = pen.rng.signed() * 1.0 * s.ppp;
+        let weight = (0.4 + 0.7 * fade) * (0.7 + 0.5 * pen.rng.unit());
+        if pen.rng.unit() < 0.3 {
+            let cut = pen.rng.signed() * w * 0.4;
+            let gap = (1.5 + 3.0 * pen.rng.unit()) * s.ppp;
+            pen.flow(&[[x - w, y - tilt], [x + cut - gap, y + bow * 0.5]], weight);
+            pen.flow(
+                &[[x + cut + gap, y + bow * 0.5], [x + w, y + tilt]],
+                weight * 0.8,
+            );
+        } else {
+            pen.flow(
+                &[[x - w, y - tilt], [x, y + bow], [x + w, y + tilt]],
+                weight,
+            );
+        }
+        y += (2.0 + i as f64 * 1.2) * s.ppp * (0.5 + pen.rng.unit());
         i += 1;
     }
 }

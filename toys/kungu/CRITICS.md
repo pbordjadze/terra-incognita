@@ -87,3 +87,36 @@ What changed for round 3:
     liked best.
 - Warming now stops each slice after about 8 ms of work (`toy_kit::work_clock`). The chaos gate had
   failed one seed on this loaded machine.
+
+## Round 3 (fresh critic, from the stills and film; the thread ran it). The last round.
+
+- First seen, strong: there is action in the first second; the columns are real McCay smoke and shimmer.
+  A sweep cuts a column in half and the top drifts off as its own cloud, the best moment. The gust reads
+  at once, the beach reads as a real place, and the growing mat of cakes is a catch count drawn into
+  the scene. Fixed since round 2: the crosses and number, the joint dots and the ball head; the gomesi
+  and headwrap read.
+- Weakest (not yet polish): on a hard sweep she tipped over in one piece, like a cardboard cutout
+  pivoting at the ankles. Her hem lifted off the water at an angle and her torso didn't bend; only her
+  arms and the pole moved.
+- Change: make the sweep a body movement, not a tilt. Feet and hem stay planted, hips and torso bend
+  and twist toward the stroke, the whole figure leans a few degrees at most, and the arms carry the
+  pole. Keep the basket on screen at rest: the opening frame showed a pole running off the left edge
+  with nothing on its end.
+- Polish, if cheap: the reflection under the dark column was a ladder of evenly spaced ticks, and the
+  sky's top band was still ruled lines. Cut-off column pieces sometimes curled into S, C and n shapes.
+
+What changed:
+- She bends instead of tipping:
+  - Her hips sit over her feet and tip about 3° at most.
+  - The bend comes above them, a little at the pelvis and the rest through the waist and shoulders.
+  - Her shoulders twist toward the stroke, the stroke's side dropping.
+  - Her hem lies level on the water and her skirt swings only a little.
+- The basket's aim is held on the sheet, so the pole never runs off the page with its basket.
+- The reflection is scribbled by hand: strokes of every length, off-centre, tilted and bowed, some in
+  two pieces, with uneven gaps. The sky's top band now breaks everywhere, not only lower down.
+- Puffs the basket's wake tears loose are left free of their column's pull for a few seconds. The air
+  slows them, so a cut piece hangs and thins as its own cloud instead of curling back into a letter or
+  streaking into a bar.
+
+The call: done. This was the third round, and the thread closes the critic rounds here. Nothing the
+round-3 critic named is left undone. A far column's head can still bend over for a moment.
