@@ -242,8 +242,8 @@ impl Toy for Schumann {
                     if f.moved && !f.brewing {
                         let fresh = e.t - f.last_t < 0.08;
                         if fresh && f.vel.iter().all(|v| v.is_finite()) {
-                            self.spin = f.vel[0].clamp(-30.0, 30.0);
-                            self.tilt = f.vel[1].clamp(-120.0, 120.0);
+                            self.spin = f.vel[0].clamp(-8.0, 8.0);
+                            self.tilt = f.vel[1].clamp(-60.0, 60.0);
                         }
                     }
                 }
@@ -264,13 +264,13 @@ impl Toy for Schumann {
         let fling = self.spin * dt;
         self.ut = (self.ut + dt * 24.0 / DAY_S * pace + fling).rem_euclid(24.0);
         self.lat0 = (self.lat0 + self.tilt * dt).clamp(-60.0, 60.0);
-        let k = (-dt / 1.4).exp();
+        let k = (-dt / 0.8).exp();
         self.spin *= k;
         self.tilt *= k * k;
-        if !self.opened && t >= 0.35 {
+        if !self.opened && t >= 0.2 {
             self.opened = true;
             // it opens on a big flash in the Congo basin, its ring running out
-            self.strike(earth::unit(PLACE.0 - 1.5, PLACE.1 - 1.0), false);
+            self.strike(earth::unit(PLACE.0 - 1.5, PLACE.1 - 1.0), true);
         }
         // fingers held still on the Earth brew a storm under them
         let view = self.view();

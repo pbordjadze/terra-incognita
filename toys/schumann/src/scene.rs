@@ -153,13 +153,14 @@ fn rings(list: &mut List, f: &Frame) {
             continue;
         }
         // its energy spread round a longer circle the farther it has run
-        let z = amp * (0.35 / (0.35 + ang.sin())).sqrt() * 1.5;
+        let z = amp * (0.35 / (0.35 + ang.sin())).sqrt() * 2.4;
         let e = norm(cross([0.0, 0.0, 1.0], r.p));
         let e = if dot(e, e) < 0.5 { [1.0, 0.0, 0.0] } else { e };
         let n = cross(r.p, e);
         let (sa, ca) = ang.sin_cos();
         let m = (24.0 + 72.0 * sa) as usize;
         let mut prev: Option<[f32; 2]> = None;
+        let mut glow_from: Option<[f32; 2]> = None;
         for k in 0..=m {
             let a = k as f32 / m as f32 * std::f32::consts::TAU;
             let q = add(
@@ -170,10 +171,18 @@ fn rings(list: &mut List, f: &Frame) {
             let (s, d) = f.view.project(q);
             if d <= 0.0 {
                 prev = None;
+                glow_from = None;
                 continue;
             }
             if let Some(p) = prev {
-                list.seg(p, s, mix(PINK, WHITE, 0.25 * amp), z);
+                let col = mix(PINK, WHITE, 0.2 + 0.35 * amp);
+                list.seg(p, s, col, z);
+                if k % 3 == 0 {
+                    if let Some(g) = glow_from {
+                        list.glow(g, s, PINK, z * 0.9);
+                    }
+                    glow_from = Some(s);
+                }
             }
             prev = Some(s);
         }
@@ -409,5 +418,64 @@ fn trace(list: &mut List, f: &Frame) {
     for m in MODES {
         let xm = t.x0 + (t.x1 - t.x0) * (m - F0) / (F1 - F0);
         list.seg([xm, base], [xm, base + 4.0], VIOLET, 0.5);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sky::{self, Rules, Sky};
+    use crate::sound::Radio;
+
+    /// What a frame's display list costs on the CPU (run with `--ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn list_cost() {
+        let earth = Earth::load();
+        let mut sky = Sky::new(&earth);
+        let radio = Radio::default();
+        let on = Rules {
+            cavity: true,
+            sun: true,
+            night: true,
+        };
+        for k in 0..120 {
+            sky.step(
+                k as f64 / 60.0,
+                1.0 / 60.0,
+                14.0,
+                on,
+                [1.0, 0.0, 0.0],
+                &radio,
+            );
+        }
+        let mut list = List::default();
+        let trace = Trace {
+            x0: 50.0,
+            x1: 340.0,
+            base: 760.0,
+            h: 80.0,
+        };
+        let n = 600;
+        let start = std::time::Instant::now();
+        for k in 0..n {
+            let f = Frame {
+                earth: &earth,
+                sky: &sky,
+                view: View::new(22.0 + k as f64 * 0.1, 4.0, [196.0, 357.0], 169.0),
+                sun: sky::sun(14.0),
+                t: 2.0,
+                trace,
+                cavity: true,
+            };
+            build(&mut list, &f);
+        }
+        let ms = start.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        println!(
+            "display list: {ms:.3} ms a frame, {} segments, {} glows, a pass {:.1} ms",
+            list.segs.len(),
+            list.halo.len(),
+            list.period() * 1000.0
+        );
     }
 }
