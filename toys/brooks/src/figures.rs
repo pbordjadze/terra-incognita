@@ -46,55 +46,46 @@ fn fur(c: &mut Canvas, at: [f32; 2], r: [f32; 2], col: [f32; 3], seed: f32) {
     }
 }
 
+/// A bear's head seen from the front: a broad skull, small ears set wide, the long muzzle coming at you,
+/// paler, the big nose at its end and the mouth under it.
 fn head(c: &mut Canvas, at: [f32; 2], s: f32, open: f32, wet: bool, seed: f32) {
     let body = if wet { WET } else { FUR };
     for side in [-1.0f32, 1.0] {
-        press(
-            c,
-            [at[0] + side * 9.0 * s, at[1] - 9.0 * s],
-            [3.4 * s, 3.4 * s],
-            0.0,
-            DARK,
-            seed + side,
-        );
+        let ear = [at[0] + side * 10.0 * s, at[1] - 8.0 * s];
+        press(c, ear, [3.0 * s, 2.8 * s], 0.0, DARK, seed + side);
     }
-    fur(c, at, [11.0 * s, 10.0 * s], body, seed);
-    press(
-        c,
-        [at[0], at[1] + 5.0 * s],
-        [6.5 * s, 5.5 * s],
-        0.0,
-        MUZZLE,
-        seed + 3.0,
-    );
-    for side in [-1.0f32, 1.0] {
-        press(
-            c,
-            [at[0] + side * 5.0 * s, at[1] - 2.0 * s],
-            [1.3 * s, 1.1 * s],
-            0.0,
-            NOSE,
-            seed,
-        );
-    }
-    press(
-        c,
-        [at[0], at[1] + 3.5 * s],
-        [2.6 * s, 1.8 * s],
-        0.0,
-        NOSE,
-        seed + 5.0,
-    );
+    fur(c, at, [12.0 * s, 10.0 * s], body, seed);
     if open > 0.05 {
+        let m = [at[0], at[1] + 12.0 * s];
         press(
             c,
-            [at[0], at[1] + 8.5 * s],
-            [4.5 * s, 2.6 * s * open + 0.4],
+            m,
+            [3.6 * s, 1.2 * s + 2.4 * s * open],
             0.0,
             MAW,
             seed + 6.0,
         );
     }
+    press(
+        c,
+        [at[0], at[1] + 5.5 * s],
+        [7.5 * s, 5.0 * s],
+        FRAC_PI_2,
+        MUZZLE,
+        seed + 3.0,
+    );
+    for side in [-1.0f32, 1.0] {
+        let eye = [at[0] + side * 4.8 * s, at[1] - 3.0 * s];
+        press(c, eye, [1.0 * s, 0.9 * s], 0.0, NOSE, seed);
+    }
+    press(
+        c,
+        [at[0], at[1] + 9.0 * s],
+        [3.2 * s, 2.2 * s],
+        0.0,
+        NOSE,
+        seed + 5.0,
+    );
 }
 
 fn lip_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
@@ -243,44 +234,35 @@ fn profile_head(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
 fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
     let s = b.size;
     let w = CHURN - 6.0;
-    // only the shoulders and head above the churn, the fur slicked dark with water
-    fur(c, [b.x, w - 6.0 * s], [24.0 * s, 11.0 * s], WET, seed);
-    head(
+    // only the shoulders and head above the churn, the fur slicked dark with water; ducking, it sinks
+    // and its head goes under
+    let duck = (b.dip / 26.0).clamp(0.0, 1.0);
+    fur(
         c,
-        [b.x + b.look, CHURN - 27.0 * s + b.dip],
-        s,
-        open,
-        true,
-        seed + 7.0,
+        [b.x, w - 6.0 * s + duck * 6.0],
+        [24.0 * s, 11.0 * s],
+        WET,
+        seed,
     );
-    // the water round it, pressed back over its waist (and over its head when it ducks)
-    let cover = (b.dip / 30.0).clamp(0.0, 1.0);
-    for k in 0..7 {
-        let a = k as f32 / 6.0 * 2.0 - 1.0;
+    let at = [b.x + b.look, CHURN - 27.0 * s + b.dip];
+    head(c, at, s, open, true, seed + 7.0);
+    // the water round it, pressed back over its waist, rising round its head as it goes under
+    for k in 0..9 {
+        let a = k as f32 / 8.0 * 2.0 - 1.0;
         let col = if k % 2 == 0 {
             crate::board::FOAM
         } else {
             crate::board::SHADOW
         };
+        let ry = 2.5 + duck * 9.0 * (1.0 - a.abs());
         press(
             c,
-            [b.x + a * 26.0 * s, w + 2.0],
-            [6.0, 2.5],
+            [b.x + a * 28.0 * s, w + 2.0 - ry * 0.6],
+            [7.0, ry],
             0.0,
             col,
             seed + k as f32,
         );
-    }
-    if cover > 0.3 {
-        for k in 0..5 {
-            let a = k as f32 / 4.0 * 2.0 - 1.0;
-            let at = [b.x + a * 12.0 * s, CHURN - 22.0 * s + b.dip * 0.5];
-            c.dab(
-                &Dab::new(at, [7.0, 4.0], 0.0, crate::board::FOAM)
-                    .cover(cover)
-                    .seed(seed + k as f32),
-            );
-        }
     }
 }
 

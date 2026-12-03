@@ -382,7 +382,7 @@ impl Falls {
             }
             Doing::Holding(s) => {
                 b.dip += (-6.0 - b.dip) * (dt * 5.0).min(1.0);
-                if s < 1.6 {
+                if s < 1.2 {
                     Doing::Holding(s + dt)
                 } else {
                     Doing::Eating(0.0)
@@ -390,7 +390,7 @@ impl Falls {
             }
             Doing::Eating(s) => {
                 b.dip = 14.0 + 3.0 * (s * 7.0).sin();
-                if s < 4.5 {
+                if s < 3.0 {
                     Doing::Eating(s + dt)
                 } else {
                     self.drop_held(i);
@@ -399,7 +399,7 @@ impl Falls {
                 }
             }
             Doing::Dunking(s) => {
-                b.dip = 30.0 * (s / 0.3).min(1.0) * (1.0 - ((s - 1.0) / 0.3).clamp(0.0, 1.0));
+                b.dip = 26.0 * (s / 0.3).min(1.0) * (1.0 - ((s - 1.0) / 0.3).clamp(0.0, 1.0));
                 if s < 1.3 {
                     Doing::Dunking(s + dt)
                 } else if self.rng.next() < 0.55 {
