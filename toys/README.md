@@ -131,6 +131,15 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     an instrument. Built on `toy_kit::voice` (`docs/kit.md`); the toy's SOURCES.md says under "The sound"
     what is attested and what is drawn; a plan records it (`"audio": true`), near -16 LUFS;
     `tools/toys/voices_check.py` (in `ci/lint.sh`) fails a globe toy without them.
+  - **Every toy's words are in the one narrator's voice** (the owner's, Dec 3 2026: a hard rule, for every
+    toy now and to come): the globe card's line, the demo's line, the rules, the origins and the museum
+    card's label texts, all short, in the voice that painting-company's `process/voice.md` describes (the
+    owner's private repository; nothing of the voice beyond its words is written here). Buttons, switches,
+    the museum's wings, link words and style credits stay plain. `tools/toys/words_check.py` (in
+    `ci/lint.sh`) fails what a machine can see (lengths, an exclamation mark, a rules page that doesn't point
+    up to its switches with "The rules are above.", more than two questions, brochure words); a fresh critic
+    reads the rest before the toy merges (The round, step 4). `python3 tools/toys/words_check.py --show`
+    prints every toy's words for that reading.
   - `field` (field.rs): a grid of four numbers a cell the toy writes on the CPU, uploaded as half floats and
     drawn by a full-screen fragment of its own (the backdrop's, with `fld(cell)` to sample it):
     Bubblers' sand, Barchans' heights.
@@ -230,6 +239,9 @@ A full-size phone frame (1179×2556) takes about a second on the software driver
    a kit change builds every toy's check, and the other toys' sessions must be told).
 4. A critic judges the round from full-size renders and played plans against the taste above; the next
    round fixes the weakest point it names.
+5. Before a toy's new or changed words merge, a fresh critic who didn't write them reads them against the
+   voice (painting-company `process/voice.md`, its brief there) and a reader who knows nothing of the toy says
+   what each screen means; fix what they find. `tools/toys/words_check.py` must pass.
 
 The repository is public: commit messages say what changed and why, cite "painting-company row 20x" for
 the ask, and quote no one. Don't touch `adrift/` (read it freely: `adrift/crates/adrift-core` is where

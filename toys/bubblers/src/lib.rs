@@ -318,7 +318,7 @@ impl Toy for Bubblers {
         Some(info::Rules::lines(&[
             "On Phuket's beaches at low tide, sand-bubbler crabs feed outward from their burrows and leave the sifted sand in little balls.",
             "Each run starts beside the last, on unsifted sand, so the balls spread into starbursts.",
-            "A crab that sees a neighbour bolt bolts too. Tap for a footstep. Drag to draw in the sand. Shake, and the tide comes in.",
+            "A crab that sees a neighbour bolt bolts too. Tap for a footstep. Drag to draw in the sand. Shake, and the tide comes in. The rules are above.",
         ]))
     }
 

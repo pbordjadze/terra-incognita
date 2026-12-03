@@ -666,7 +666,7 @@ impl Toy for Pando {
         Some(Rules::lines(&[
             "Pando, in Utah, looks like a forest. How many trees? One: over 40,000 stems, one root.",
             "Each leaf's stalk is flattened side to side, so the faintest air flips it, and a gust crosses the grove as a pale wave.",
-            "Drag to blow. Tap a tree, then a leaf, then closer: the pores beneath open in light and close in your shade.",
+            "Drag to blow. Tap a tree, then a leaf, then closer: the pores beneath open in light and close in your shade. The rules are above.",
         ]))
     }
 
