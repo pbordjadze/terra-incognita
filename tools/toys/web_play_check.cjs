@@ -151,13 +151,17 @@ async function play(b, o, id) {
   await ctx.route(/workers\.dev/, r => r.fulfill({ status: 204, body: '' }));
   await ctx.addInitScript(init, o.webgl);
   const p = await ctx.newPage();
-  const bad = [], notes = [];
-  let lost = false;
+  const notes = [];
+  // what went wrong, each once (a shader error logs every frame)
+  const bad = []; const seen = new Set();
+  bad.push = (...xs) => { for (const x of xs) if (!seen.has(x)) { seen.add(x); Array.prototype.push.call(bad, x); } return bad.length; };
+  let lost = false, refused = false;
   p.on('pageerror', e => bad.push('pageerror: ' + String(e).split('\n')[0]));
   p.on('console', m => {
     const t = m.text();
     if (/device.*lost|lost.*device/i.test(t)) { lost = true; return; }
     const gpu = /toy: gpu: /.test(t) && !/max buffer|no WebGPU/.test(t);
+    if (/did not open: this GPU can't make it/.test(t)) { refused = true; return; }
     if ((gpu || /WGSL|Invalid|validation|panicked|NaN/i.test(t)) && !/previous error/.test(t)) bad.push(t.split('\n').slice(0, 2).join(' | ').slice(0, 240));
   });
   if (o.slow > 1) { const s = await ctx.newCDPSession(p); await s.send('Emulation.setCPUThrottlingRate', { rate: o.slow }); }
@@ -171,7 +175,10 @@ async function play(b, o, id) {
     await p.goto(o.url + '#' + id);
     await p.waitForFunction(() => getComputedStyle(document.getElementById('loading')).opacity === '0', null, { timeout: 120000 });
     await step('start', async () => {});
-    if (!await openToy(p, 90000)) { bad.push(lost ? 'lost its device before opening' : 'never opened'); throw new Error('closed'); }
+    // (a toy this GPU can't make, compute on WebGL2, is refused out loud by Terra: that is right, not a failure)
+    const opened = await until(p, async () => { if (refused) return true; await pressOpen(p); return inside(p); }, 90000);
+    if (refused) { notes.push('refused by this GPU, out loud'); throw new Error('closed'); }
+    if (!opened) { bad.push(lost ? 'lost its device before opening' : 'never opened'); throw new Error('closed'); }
     notes.push(`open ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     await p.waitForTimeout(1500);
     const r = rng([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));

@@ -14,6 +14,7 @@
 //! - under it all, the photocells' hiss and the mains' hum, faint.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 #[derive(Default, Clone, Copy)]
@@ -245,8 +246,9 @@ impl Ans {
         // the glissando, stepping through the grid toward where it is going
         // onsets ramp in over ~12 ms: a step in a sine's level is a click across the whole spectrum
         let ramp = 1.0 - (-1.0 / (0.012 * r)).exp();
-        self.gliss_env += (self.gliss_amp - self.gliss_env) * ramp;
-        self.cluster_env += (self.cluster_amp - self.cluster_env) * ramp;
+        // (every level easing toward silence comes to rest at zero, never in slow subnormal numbers)
+        self.gliss_env = rest(self.gliss_env + (self.gliss_amp - self.gliss_env) * ramp);
+        self.cluster_env = rest(self.cluster_env + (self.cluster_amp - self.cluster_env) * ramp);
         if self.gliss_env > 1e-4 {
             // it moves 60 grid steps a second but sounds only every twelfth (a whole tone): the line
             // drawn across the plate lands on the grid's rows, so it is heard as a stair, five treads a second
@@ -257,7 +259,7 @@ impl Ans {
             let v = self.sine(self.gliss.phase) * 0.09 * self.gliss_env;
             l += v;
             rr += v;
-            self.gliss_amp *= 1.0 - 1.4 / r;
+            self.gliss_amp = rest(self.gliss_amp * (1.0 - 1.4 / r));
         }
         // the vertical scratch
         if self.cluster_env > 1e-4 {
@@ -272,7 +274,7 @@ impl Ans {
                     rr += v;
                 }
             }
-            self.cluster_amp *= 1.0 - 1.6 / r;
+            self.cluster_amp = rest(self.cluster_amp * (1.0 - 1.6 / r));
         }
         // the grains
         let mut gi = 0;
@@ -305,8 +307,8 @@ impl Synth for Ans {
         let k_line = (-1.0 / (0.06 * r)).exp();
         let up_level = if m.updraft { 1.0 } else { 0.25 };
         for f in 0..frames {
-            self.gust = self.gust * k_slow + m.gust * (1.0 - k_slow);
-            self.aloft = self.aloft * k_slow + m.aloft.min(1.5) * (1.0 - k_slow);
+            self.gust = rest(self.gust * k_slow + m.gust * (1.0 - k_slow));
+            self.aloft = rest(self.aloft * k_slow + m.aloft.min(1.5) * (1.0 - k_slow));
             self.scan += 0.31 / r;
             let flutter = 1.0 + 0.004 * (self.scan * std::f32::consts::TAU).sin();
             let (mut l, mut rr) = (0.0f32, 0.0f32);
@@ -316,7 +318,7 @@ impl Synth for Ans {
             let band_amp = 0.075 * self.gust.powf(1.4).min(2.5) * up_level;
             for i in 0..BAND {
                 let line = &mut self.band[i];
-                line.amp = line.amp * k_line + line.want * (1.0 - k_line);
+                line.amp = rest(line.amp * k_line + line.want * (1.0 - k_line));
                 let n = (centre + i as f32 - BAND as f32 * 0.5).round();
                 line.phase = (line.phase + grid(n) * flutter / r).fract();
                 let s = line.amp * band_amp;
@@ -330,7 +332,7 @@ impl Synth for Ans {
             let hroot = step_of(1800.0);
             for i in 0..HIGH {
                 let line = &mut self.high[i];
-                line.amp = line.amp * k_line + line.want * (1.0 - k_line);
+                line.amp = rest(line.amp * k_line + line.want * (1.0 - k_line));
                 let n = hroot + (i * 7) as f32;
                 line.phase = (line.phase + grid(n) / r).fract();
                 let v = self.table[(line.phase * TABLE as f32) as usize & (TABLE - 1)]
@@ -348,8 +350,8 @@ impl Synth for Ans {
             // the photocells' hiss and the hum of the mains (50 Hz in Moscow)
             let n1 = self.rand() * 2.0 - 1.0;
             let n2 = self.rand() * 2.0 - 1.0;
-            self.hiss[0] = self.hiss[0] * 0.6 + n1 * 0.4;
-            self.hiss[1] = self.hiss[1] * 0.6 + n2 * 0.4;
+            self.hiss[0] = rest(self.hiss[0] * 0.6 + n1 * 0.4);
+            self.hiss[1] = rest(self.hiss[1] * 0.6 + n2 * 0.4);
             self.hum = (self.hum + 50.0 / r).fract();
             let hum = self.sine(self.hum) * 0.004 + self.sine((self.hum * 3.0).fract()) * 0.0015;
             l += self.hiss[0] * 0.006 + hum;

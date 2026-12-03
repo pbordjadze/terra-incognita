@@ -205,6 +205,10 @@ impl Toy for Aurora {
             pink: 1.0,
             ..Desk::default()
         };
+        // (the score is one uniform; WebGL2 and OpenGL ES bind 16 KB of one, so there the toy is refused out
+        // loud now, before its Later makes what would draw black)
+        ctx.gpu
+            .holds_uniform((score::LEN * 16) as u64, "the score")?;
         Ok(Aurora {
             sky,
             view,
