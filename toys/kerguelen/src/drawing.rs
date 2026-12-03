@@ -1,6 +1,7 @@
 //! The drawings and the machine that shows them. A few times a second a new drawing is made of the sea as it
-//! is (`sheet.wgsl`: the washes and the ink of a frame of the 70 mm strip, with the current's lines and a
-//! tap's ring inked over it by hand), and put beside the last one; every frame the Animographe's turning
+//! is (`sheet.wgsl`: the washes and the ink of a frame of the 70 mm strip; `island.wgsl`: the main island,
+//! drawn from a finer map so its fjords are there; the current's arrows and a tap's ring inked over it by
+//! hand), and put beside the last one; every frame the Animographe's turning
 //! polariser shows the two dissolving one into the other (`camera.wgsl`).
 
 use crate::sea::{Sea, FX, FY, H_KM, W_KM};
@@ -9,14 +10,24 @@ use toy_kit::field::Field;
 use toy_kit::paint::Painter;
 use toy_kit::Gpu;
 
-/// The current's inked lines: how many, their most segments and each segment's length (km).
-const FLOATERS: usize = 70;
-const TAIL: usize = 14;
+/// The current's inked arrows: how many, their most segments, each segment's length (km), and the
+/// slowest water (km a day) that gets one.
+const FLOATERS: usize = 44;
+const TAIL: usize = 20;
 const SEG_KM: f32 = 8.0;
+const SLOW: f32 = 9.0;
 /// Where on the map the islands are (km), which the view keeps in sight.
 const ISLANDS_Y: f32 = 330.0;
 /// How much of the map (km, down) a tall screen shows.
-const VIEW_KM: f32 = 1650.0;
+const VIEW_KM: f32 = 1200.0;
+/// The main island's finer map (tools/toys/kerguelen/build.py, `island.bin`): its box on the map (km:
+/// x0, y0, x1, y1), its cells' size (km) and count.
+pub const ISLAND: [f32; 4] = [536.0, 232.0, 744.0, 420.0];
+const ISLAND_CELL: f32 = 0.5;
+const IX: usize = 416;
+const IY: usize = 376;
+/// Ink, as the pen lays it.
+const INK: [f32; 3] = [0.07, 0.06, 0.07];
 
 /// Where the map lies on the screen: pixels a km, and the km at the screen's centre.
 #[derive(Clone, Copy, Debug)]
@@ -95,6 +106,7 @@ fn texture(gpu: &Gpu, label: &str, w: u32, h: u32, usage: wgpu::TextureUsages) -
 
 pub struct Drawing {
     field: Field,
+    island: Field,
     camera: Backdrop,
     painter: Painter,
     sheet: wgpu::Texture,
@@ -145,10 +157,30 @@ impl Drawing {
             include_str!("sheet.wgsl"),
             None,
         );
+        let mut island = Field::new(
+            gpu,
+            "kerguelen-island",
+            [IX as u32, IY as u32],
+            include_str!("island.wgsl"),
+            Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        );
+        let land = include_bytes!("../data/island.bin");
+        let cells: Vec<[f32; 4]> = (0..IX * IY)
+            .map(|k| {
+                [
+                    land.get(k).map_or(0.0, |&b| b as f32 / 255.0),
+                    0.0,
+                    0.0,
+                    0.0,
+                ]
+            })
+            .collect();
+        island.upload(gpu, &cells);
         let (sheet, pair, camera) = pair_and_camera(gpu, w, h);
         let sheet_view = sheet.create_view(&Default::default());
         Drawing {
             field,
+            island,
             camera,
             painter: Painter::new(gpu),
             sheet,
@@ -166,7 +198,7 @@ impl Drawing {
     }
 
     pub fn ready(&mut self) -> bool {
-        self.field.ready() & self.camera.ready()
+        self.field.ready() & self.island.ready() & self.camera.ready()
     }
 
     pub fn resize(&mut self, gpu: &Gpu, w: u32, h: u32) {
@@ -229,11 +261,13 @@ impl Drawing {
             }
         }
         let mut tries = 0;
-        while self.floaters.len() < FLOATERS && tries < 8 {
+        while self.floaters.len() < FLOATERS && tries < 12 {
             tries += 1;
             let px = [self.rand() * view.size[0], self.rand() * view.size[1]];
             let p = view.km(px);
-            if sea.land(p) {
+            let v = sea.flow(p);
+            // more of them where the water runs fast, so the jets show
+            if sea.land(p) || v[0].hypot(v[1]) < SLOW + 14.0 * self.rand() {
                 continue;
             }
             let life = 6.0 + 8.0 * self.rand();
@@ -241,8 +275,9 @@ impl Drawing {
         }
     }
 
-    /// The pen's lines for this drawing: from each floater a short line along the current, longer where it
-    /// runs faster, curling where the eddies turn it; and the taps' rings.
+    /// The pen's lines for this drawing: from each floater an arrow along the current, longer where it runs
+    /// faster, curling where the eddies turn it, its head where the water is going; the compass; the taps'
+    /// rings.
     fn ink(&mut self, sea: &Sea, d: i64, k: f32) {
         let view = self.view;
         let seed = d as f32 * 0.37;
@@ -250,33 +285,47 @@ impl Drawing {
             let fade = (f.age / 2.0).min(1.0) * ((f.life - f.age) / 2.0).clamp(0.0, 1.0);
             let v0 = sea.flow(f.p);
             let speed = v0[0].hypot(v0[1]);
-            let n = ((speed / 2.2) as usize).clamp(0, TAIL);
-            if fade <= 0.0 || n < 2 {
+            let n = (((speed - SLOW * 0.5) / 1.6) as usize).clamp(0, TAIL);
+            if fade <= 0.0 || n < 4 {
                 continue;
             }
             let jitter = |q: f32| ((q + seed + i as f32 * 1.7).sin() * 43758.545).fract() - 0.5;
             let mut p = f.p;
             let mut a = view.px(p);
+            let mut dir = [0.0, 1.0];
             for s in 0..n {
                 let v = sea.flow(p);
                 let m = v[0].hypot(v[1]).max(1e-3);
                 p = [p[0] + v[0] / m * SEG_KM, p[1] + v[1] / m * SEG_KM];
                 let b = view.px(p);
                 let b = [
-                    b[0] + jitter(s as f32) * 0.8 * k,
-                    b[1] + jitter(s as f32 + 9.0) * 0.8 * k,
+                    b[0] + jitter(s as f32) * 0.6 * k,
+                    b[1] + jitter(s as f32 + 9.0) * 0.6 * k,
                 ];
-                let along = 1.0 - s as f32 / n as f32;
+                // thin at the tail, the pen pressing as it goes
+                let along = (s + 1) as f32 / n as f32;
                 self.painter.line(
                     a,
                     b,
-                    (0.45 + 0.45 * along) * k,
+                    (0.3 + 0.45 * along) * k,
                     0.7,
-                    [0.06, 0.10, 0.32, 0.85 * fade * (0.4 + 0.6 * along)],
+                    [INK[0], INK[1], INK[2], 0.62 * fade * (0.35 + 0.65 * along)],
                 );
+                let l = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-3);
+                dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
                 a = b;
             }
+            // the head: two barbs back from the point
+            let barb = 5.0 * k;
+            for side in [-1.0f32, 1.0] {
+                let (c, s) = (0.866f32, 0.5 * side);
+                let back = [-(dir[0] * c - dir[1] * s), -(dir[0] * s + dir[1] * c)];
+                let e = [a[0] + back[0] * barb, a[1] + back[1] * barb];
+                self.painter
+                    .line(a, e, 0.7 * k, 0.7, [INK[0], INK[1], INK[2], 0.62 * fade]);
+            }
         }
+        self.compass(k);
         for m in &self.marks {
             let c = view.px(m.p);
             let t = m.age / 1.2;
@@ -292,12 +341,37 @@ impl Drawing {
         }
     }
 
+    /// The compass, inked in a corner as a chart has it: an arrow to the north (to the right; the map is
+    /// turned so the current runs down the phone) with its N.
+    fn compass(&mut self, k: f32) {
+        let c = [30.0 * k, self.view.size[1] - 64.0 * k];
+        let col = [INK[0], INK[1], INK[2], 0.85];
+        let l = 26.0 * k;
+        let tip = [c[0] + l, c[1]];
+        self.painter.line(c, tip, 0.8 * k, 0.7, col);
+        for s in [-1.0f32, 1.0] {
+            self.painter.line(
+                tip,
+                [tip[0] - 7.0 * k, tip[1] + s * 4.5 * k],
+                0.8 * k,
+                0.7,
+                col,
+            );
+        }
+        // the N, after the arrow
+        let (x, y, h, w) = (tip[0] + 6.0 * k, c[1] - 5.0 * k, 10.0 * k, 7.0 * k);
+        self.painter.line([x, y + h], [x, y], 0.75 * k, 0.7, col);
+        self.painter
+            .line([x, y], [x + w, y + h], 0.75 * k, 0.7, col);
+        self.painter
+            .line([x + w, y + h], [x + w, y], 0.75 * k, 0.7, col);
+    }
+
     /// Makes drawing `d` of the sea as it is now and lays it beside the last.
     pub fn make(&mut self, gpu: &Gpu, sea: &Sea, d: i64, ppp: f32) {
         sea.texels(&mut self.texels, self.row..FY);
         self.row = 0;
         self.field.upload(gpu, &self.texels);
-        let heard = crate::sea::km_of(73.52, -53.08);
         let v = self.view;
         let params = BackdropParams {
             time: 0.0,
@@ -306,17 +380,19 @@ impl Drawing {
             p: [
                 (d % 9973) as f32,
                 ppp,
-                heard[0],
-                heard[1],
+                ISLAND_CELL,
                 0.0,
-                0.0,
-                0.0,
-                0.0,
+                ISLAND[0],
+                ISLAND[1],
+                ISLAND[2],
+                ISLAND[3],
             ],
         };
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         self.field
             .render(gpu, &mut enc, &self.sheet_view, self.size, &params, true);
+        self.island
+            .render(gpu, &mut enc, &self.sheet_view, self.size, &params, false);
         self.ink(sea, d, ppp);
         self.painter
             .render(gpu, &mut enc, &self.sheet_view, self.size, None);

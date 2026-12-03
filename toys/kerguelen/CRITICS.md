@@ -38,3 +38,20 @@ from its spectrogram: the steady 392 Hz loop sat over everything. | Couldn't jud
 dissolve on a phone. | Ship: yes, for Paul's look.
 Maker's answer: declined (polish). · Conductor: done after three rounds. Left for Paul: a fresh critic's eye
 (none could be spawned here), the sound by ear, and whether six drawings a second feels alive on a phone.
+
+## Round 4 · 2026-12-03 13:10 ET · build 8da3584a · critic: a fresh critic (via the conductor)
+First: lovely colour and eddies, but nothing says which place this is. | Weakest: the island is a small
+orange splat with a heavy outline; the pale plateau reads more as ice or land than the island does; the
+current's dark-blue dashes read as rain, and nothing shows the plume going east. | Change: draw the island
+larger, with its fjords, in the same ink; tone the plateau down; black ink on the bloom's edges and flatter
+fills; current marks that follow the flow; lay east across, or give the current a direction to follow. Sound:
+no mirrored chirps, but a held whistle near 500, 1400 and 2600 Hz. Film a tap, a drag and a hold. | Ship: no.
+Maker's answer: taken: the main island drawn from a half-km map (its fjords and the Golfe du Morbihan) in the
+same black ink, the view closer (1200 km, not 1650); the plateau barely paler than the deep; every edge in
+black and the washes near flat; the current's marks now arrows along the jets, thin at the tail, barbed at
+the head, with an inked compass (N to the right). East stays down: the map runs only 1112 km north to south,
+so east to the right would show about 500 km of the plume on a phone. The glass is struck and dies away
+every second or two instead of held (its partials 311 and 858 Hz, the third gone); the spectrogram has no
+standing peak now. Heard Island is off the edge on a phone and its ice tint is gone. The rules now say
+"The rules are above." A new plan, `hands`, films a tap, a stroke and a hold. · Conductor: for a fresh
+critic's next round.

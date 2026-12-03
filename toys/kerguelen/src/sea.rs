@@ -112,6 +112,9 @@ pub struct Sea {
     pub chl: Vec<f32>,
     tmp: [Vec<f32>; 4],
     pub eddies: Vec<Eddy>,
+    /// the land's cells, from the coast inwards, each with the cells nearer the sea it takes its water's
+    /// colour from: so the drawing's finer coast finds the bloom right up to it
+    inland: Vec<(usize, Vec<usize>)>,
     pub on: [bool; 3],
     rng: u64,
     /// days simulated, time to the next shed eddy (days)
@@ -198,6 +201,52 @@ fn bilinear(f: &[f32], x: f32, y: f32) -> f32 {
     a + (b - a) * fy
 }
 
+/// The land's cells in rings from the coast inwards, each with its neighbours in earlier rings (or the sea).
+fn inland(coast: &[f32]) -> Vec<(usize, Vec<usize>)> {
+    let mut done: Vec<bool> = coast.iter().map(|&c| c <= 0.0).collect();
+    let mut out = Vec::new();
+    loop {
+        let mut ring = Vec::new();
+        for j in 0..SY {
+            for i in 0..SX {
+                let k = j * SX + i;
+                if done[k] {
+                    continue;
+                }
+                let mut from = Vec::new();
+                for (dj, di) in [
+                    (-1, 0),
+                    (1, 0),
+                    (0, -1),
+                    (0, 1),
+                    (-1, -1),
+                    (-1, 1),
+                    (1, -1),
+                    (1, 1),
+                ] {
+                    let (a, b) = (i as i32 + di, j as i32 + dj);
+                    if a >= 0 && b >= 0 && (a as usize) < SX && (b as usize) < SY {
+                        let q = b as usize * SX + a as usize;
+                        if done[q] {
+                            from.push(q);
+                        }
+                    }
+                }
+                if !from.is_empty() {
+                    ring.push((k, from));
+                }
+            }
+        }
+        if ring.is_empty() {
+            return out;
+        }
+        for (k, _) in &ring {
+            done[*k] = true;
+        }
+        out.extend(ring);
+    }
+}
+
 impl Sea {
     pub fn new(data: &[u8]) -> Sea {
         let n = FX * FY;
@@ -243,6 +292,7 @@ impl Sea {
             chl: vec![CHL0; m],
             tmp: [vec![0.0; m], vec![0.0; m], vec![0.0; m], vec![0.0; m]],
             eddies: Vec::with_capacity(MAX_EDDIES + 2),
+            inland: Vec::new(),
             on: [true; 3],
             rng: 0x9E37_79B9_7F4A_7C15,
             days: 0.0,
@@ -251,7 +301,18 @@ impl Sea {
             swirl: 0.0,
         };
         sea.lay();
+        sea.inland = inland(&sea.coast);
         sea
+    }
+
+    /// The land's cells take the mean of their neighbours nearer the sea (a closed coast's edge, for the
+    /// drawing only: nothing grows or flows there).
+    fn wet_land(&mut self) {
+        for (k, from) in &self.inland {
+            let n = from.len().max(1) as f32;
+            self.chl[*k] = from.iter().map(|&q| self.chl[q]).sum::<f32>() / n;
+            self.fe[*k] = from.iter().map(|&q| self.fe[q]).sum::<f32>() / n;
+        }
     }
 
     /// The current, the shore's and the shelf's iron, once.
@@ -544,6 +605,7 @@ impl Sea {
             };
         }
         self.growth = grown / (SX * SY) as f32;
+        self.wet_land();
     }
 
     /// One step of `dt` days.

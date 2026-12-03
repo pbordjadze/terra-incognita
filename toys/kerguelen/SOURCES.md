@@ -7,11 +7,16 @@ while it was built (December 3, 2026). What is drawn rather than measured is sai
 
 - **The coast**: Natural Earth 1:10m land (public domain), rasterised and measured to a signed distance on
   the toy's 4 km map by `tools/toys/kerguelen/build.py`.
+- **The main island's coast**, drawn finer (half a km a cell, `data/island.bin`) so its fjords and the Golfe du
+  Morbihan are there: land wherever the same Terrarium tiles at zoom 9 (about 0.2 km a pixel; SRTM on land)
+  stand above sea level, by the same tool.
 - **The sea floor**: Mapzen's Terrarium elevation tiles on the AWS Open Data registry (zoom 6), whose depths
   here come from SRTM15+ / GEBCO. Built into `data/sea.bin` by the same tool. The light and dark blue of the
   drawing is the plateau shallower than 1000 m and the deep sea.
-- **The map** is turned so the current runs down the phone: east is down, north to the right. A phone shows
-  1650 km of it from the islands down; Heard Island (drawn white, under its ice) shows only on a wide screen.
+- **The map** is turned so the current runs down the phone: east is down, north to the right, as the inked
+  compass in the corner says. The map runs only 1112 km from 55 S to 45 S, so with east to the right a phone
+  could show no more than about 500 km of the plume; down the phone it shows 1200 km of it from the islands.
+  Heard Island is off the left edge on a phone, and shows (as plain land) only on a wide screen.
 
 ## The bloom
 
@@ -86,7 +91,7 @@ Drawn as the first season of *Les Shadoks* (Jacques Rouxel, ORTF Service de la R
 **As built** (`src/drawing.rs`, `src/sheet.wgsl`, `src/camera.wgsl`): six drawings a second (one with Reduce
 Motion). Each is drawn anew from the sea as it is: flat washes of colour as if laid on the gelatine (the
 deep sea, the plateau, the bloom's three strengths, the land), each wash a little uneven, a little out of
-register with the ink, and darker in a rim inside its edge where the dye ran and pooled as it dried; lines in ink only at edges (the coast in black, the bloom's edges in green ink), the
+register with the ink, and only faintly darker in a rim inside its edge where the dye ran and pooled as it dried; lines in ink only at edges (the coast and the bloom's edges alike in black), the
 pen's line wandering differently each drawing; iron stippled in rust; the current's lines and a tap's ring
 inked over. The drawing is lit from behind (the colours act as filters on a warm lamp). Every frame shows the
 last two drawings through the turning polariser, the older at cos² of its angle and the newer at sin²
@@ -111,7 +116,7 @@ Service de la Recherche.
 **As built** (`src/sound.rs`): a quarter-inch tape studio of 1968. The current is a tape loop of filtered
 noise, its splice coming round every 3.7 s, louder while the current runs; the bloom's growth sets off
 bloops falling in pitch (a D major pentatonic, two octaves down), into a tape echo a third of a second long;
-the eddies are a glass-like loop of three partials on a varispeed machine whose pitch slides as they turn; a
+the eddies are a struck glass on a loop through a varispeed machine, coming round every second or two and dying away (never a held tone), its pitch sliding as they turn; a
 tap is a flute's note (higher toward the top right) and the plop of the iron; a stroke is tape spooled past
 the heads. Everything passes through the tape's wow (0.55 Hz) and flutter, hiss, a 9 kHz top and soft
 saturation. Invented: every pitch and rhythm (the score of the 1968 episodes was not consulted), the flute's

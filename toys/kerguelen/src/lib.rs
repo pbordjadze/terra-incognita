@@ -289,8 +289,8 @@ impl Toy for Kerguelen {
             ("islands".into(), pt(69.6, -49.3)),
             ("plume".into(), pt(74.5, -48.2)),
             ("plateau".into(), pt(72.5, -51.2)),
-            ("open".into(), pt(79.0, -51.8)),
-            ("far".into(), pt(84.0, -49.5)),
+            ("open".into(), pt(78.5, -50.6)),
+            ("far".into(), pt(80.5, -49.6)),
         ]
     }
 
@@ -332,7 +332,7 @@ impl Toy for Kerguelen {
             "Most of the Southern Ocean has nitrate to spare and almost no iron, so it stays blue.",
             "Kerguelen's meltwater and shallow plateau add iron, and each summer the water blooms. Where does it go?",
             "Downstream, with the current, wound into ribbons by eddies.",
-            "Tap to add iron. Drag to stir.",
+            "Tap to add iron. Drag to stir. The rules are above.",
         ]))
     }
 

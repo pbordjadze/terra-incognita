@@ -3,7 +3,8 @@
 //! composer's brother played one). Driven by the sea: the current is a tape loop of filtered noise whose
 //! splice comes round every few seconds, louder the more the water moves; each patch of plankton greening
 //! is a bloop, falling in pitch, into a tape echo, more of them the faster the bloom grows; the eddies are a
-//! glass-like loop on a varispeed machine (the phonogène), its pitch sliding as they turn; a tap is a flute's
+//! struck glass on a loop through a varispeed machine (the phonogène), coming round every second or two, its
+//! pitch sliding as they turn, never held; a tap is a flute's
 //! note and the plop of the iron going in; a stroke is tape spooled fast past the heads. All of it through
 //! the tape's wow, hiss and soft saturation.
 
@@ -67,8 +68,10 @@ struct Voice {
     bloops: [Bloop; BLOOPS],
     next: usize,
     due: f32,
-    glass_ph: [f32; 3],
+    glass_ph: [f32; 2],
     glass_speed: f32,
+    glass: Strike,
+    glass_due: f32,
     flute: Strike,
     flute_hz: f32,
     flute_ph: [f32; 2],
@@ -101,8 +104,10 @@ impl Voice {
             bloops: [Bloop::default(); BLOOPS],
             next: 0,
             due: 0.0,
-            glass_ph: [0.0; 3],
+            glass_ph: [0.0; 2],
             glass_speed: 1.0,
+            glass: Strike::default(),
+            glass_due: 0.5,
             flute: Strike::default(),
             flute_hz: FLUTE[0],
             flute_ph: [0.0; 2],
@@ -183,16 +188,25 @@ impl Voice {
             br += s * r;
         }
 
-        // the eddies' glass loop on the varispeed machine
-        let want = 0.8 + 0.5 * swirl + 0.06 * (self.loop_ph * TAU * 3.0).sin();
-        self.glass_speed += (want - self.glass_speed) * 0.00004;
-        let mut glass = 0.0;
-        for (i, r) in [1.0, 2.76, 5.4].iter().enumerate() {
-            self.glass_ph[i] =
-                (self.glass_ph[i] + 392.0 * r * self.glass_speed * speed / sr).fract();
-            glass += (self.glass_ph[i] * TAU).sin() / (1.0 + i as f32 * 1.6);
+        // the eddies' glass, struck on its loop and played back on the varispeed machine: it comes round
+        // every second or two and dies away, so it never stands as a held tone
+        self.glass_due -= 1.0 / sr;
+        if self.glass_due <= 0.0 {
+            self.glass_due = 1.1 + 1.4 * self.noise.uniform();
+            if swirl > 0.05 {
+                self.glass.start(0.006, 0.9);
+            }
         }
-        let glass = glass * swirl * 0.035 * (0.6 + 0.4 * (self.loop_ph * TAU * 5.0).sin());
+        let want = 0.75 + 0.45 * swirl + 0.08 * (self.loop_ph * TAU * 3.0).sin();
+        self.glass_speed += (want - self.glass_speed) * 0.00004;
+        let ge = self.glass.tick(sr);
+        let mut glass = 0.0;
+        for (i, r) in [1.0, 2.76].iter().enumerate() {
+            self.glass_ph[i] =
+                (self.glass_ph[i] + 311.0 * r * self.glass_speed * speed / sr).fract();
+            glass += (self.glass_ph[i] * TAU).sin() / (1.0 + i as f32 * 2.5);
+        }
+        let glass = glass * swirl * 0.05 * ge;
 
         // the flute and the plop
         let fa = if self.flute.sounding() {
