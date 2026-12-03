@@ -75,6 +75,7 @@ impl Layout {
 
 pub struct Shot<'a> {
     pub desert: &'a Desert,
+    pub guanaco: &'a crate::guanaco::Guanaco,
     pub at: Layout,
     /// The drawing's number (the pieces move on twos).
     pub drawing: i64,
@@ -88,6 +89,9 @@ impl Shot<'_> {
         self.wet(st);
         for j in (0..NZ).rev() {
             self.row(st, work, j);
+            if j == crate::guanaco::ROW as usize {
+                self.guanaco.lay(st, &self.at);
+            }
             self.bees(st, j);
         }
         self.seeds(st);
@@ -166,9 +170,12 @@ impl Shot<'_> {
                     (i as f32 + 0.5 + (hash(f, 1.0) - 0.5) * 0.3) * a.w / NX as f32,
                     (top + bot) * 0.5,
                 ];
-                let r = [a.w / NX as f32 * 1.15, hh * 0.62];
-                let e = ellipse(c, r, 9, hash(f, 2.0) * 3.0);
-                st.fan(c, &e, 0.0, Look::plain(0.56 - 0.1 * k, f), 0.4 * k, false);
+                let r = [a.w / NX as f32 * 0.95, hh * 0.55];
+                for (dx, dy) in [(-0.3, -0.25), (0.3, 0.25)] {
+                    let cc = [c[0] + dx * r[0], c[1] + dy * r[1]];
+                    let e = ellipse(cc, r, 9, hash(f, 2.0 + dx) * 3.0);
+                    st.fan(cc, &e, 0.0, Look::plain(0.56 - 0.1 * k, f), 0.3 * k, false);
+                }
             }
         }
     }
@@ -271,22 +278,23 @@ impl Shot<'_> {
             if c.rain < 0.05 {
                 continue;
             }
-            let n = (14.0 * c.rain) as usize + 3;
+            // the rain: short strips of thread, new each drawing
+            let n = (40.0 * c.rain) as usize + 6;
             let d = (self.drawing / 2) as f32;
+            let span = (ground[1] - base).max(1.0);
+            let slant = self.desert.wind * 0.08;
             for m in 0..n {
                 let f = m as f32 + k as f32 * 31.0;
-                let x = ground[0] + (hash(f, d) - 0.5) * w * 0.8;
-                let top = base + hash(f, d + 0.5) * (ground[1] - base) * 0.5;
-                let len = (ground[1] - base) * (0.2 + 0.35 * hash(f, d + 1.5));
-                let bot = (top + len).min(ground[1] + a.px(0.3, c.row));
-                let slant = d * 0.0 + self.desert.wind * 3.0 * a.ppp;
-                let t = crate::cut::bar([x, top], [x + slant, bot], 0.7 * a.ppp);
+                let y = base + hash(f, d) * span;
+                let x = ground[0] + (hash(f, d + 0.5) - 0.5) * w * 0.7 + slant * (y - base);
+                let len = span * (0.04 + 0.04 * hash(f, d + 1.5));
+                let t = crate::cut::bar([x, y], [x + slant * len, y + len], 0.6 * a.ppp);
                 st.fan(
-                    [x, (top + bot) * 0.5],
+                    [x, y + len * 0.5],
                     &t,
                     0.0,
                     Look::plain(0.3, f),
-                    0.8,
+                    0.85,
                     false,
                 );
             }

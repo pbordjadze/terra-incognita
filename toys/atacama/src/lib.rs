@@ -14,6 +14,7 @@ pub mod bloom;
 pub mod camera;
 pub mod cut;
 pub mod figures;
+pub mod guanaco;
 pub mod scene;
 pub mod sound;
 
@@ -41,6 +42,7 @@ struct Finger {
 
 pub struct Atacama {
     desert: Desert,
+    guanaco: guanaco::Guanaco,
     camera: Camera,
     stand: Stand,
     work: Vec<[f32; 2]>,
@@ -131,6 +133,7 @@ impl Toy for Atacama {
             stand: Stand::new(ctx.ppp as f32),
             work: Vec::with_capacity(64),
             desert: Self::opening(SEED),
+            guanaco: guanaco::Guanaco::default(),
             sound: sound::Sound::default(),
             fingers: Vec::with_capacity(FINGERS),
             at: Self::layout(ctx),
@@ -214,6 +217,7 @@ impl Toy for Atacama {
         self.t += dt;
         self.at = Self::layout(ctx);
         self.desert.step(dt as f32);
+        self.guanaco.step(&self.desert, dt as f32);
         self.tell(ctx);
     }
 
@@ -225,6 +229,7 @@ impl Toy for Atacama {
         if self.laid.is_none_or(|l| d / 2 != l / 2) {
             let shot = Shot {
                 desert: &self.desert,
+                guanaco: &self.guanaco,
                 at: self.at,
                 drawing: d,
             };
@@ -275,9 +280,9 @@ impl Toy for Atacama {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Seeds wait in the sand of the driest desert for years. A rare rain wakes them, each kind on its own clock, and the plain blooms for a few weeks.",
-            "Bees carry pollen; a pollinated flower leaves seed, and the wind blows it on.",
-            "Hold the ground and it rains there. Swipe the sky for wind.",
+            "The driest desert, south of Copiapó. Where were these flowers last year?",
+            "In the sand, as seeds, for years. A rare rain wakes them, each kind on its own clock. Bees carry pollen, and the wind blows the new seed on. The rules are above.",
+            "Hold the ground to rain there. Swipe the sky for wind.",
         ]))
     }
 
@@ -310,19 +315,19 @@ fn museum() -> Vec<toy_kit::info::Exhibit> {
         Exhibit::look(
             "El Apóstol and Peludópolis",
             "Quirino Cristiani, Buenos Aires, 1917 and 1931",
-            "Figures cut from card with their joints fixed by thread, shot frame by frame; both films were lost to fire.",
+            "Figures drawn on card, cut out, their joints sewn with thread, shot a frame at a time. Fire took both films.",
         )
         .see("Read about Peludópolis", "https://en.wikipedia.org/wiki/Pelud%C3%B3polis"),
         Exhibit::sound(
             "Baile chino",
             "The drums and flutes of Chile's Norte Chico, on a 1931 sound-on-disc",
-            "Each opening flower blows a flute, the two rows answering; the rain is a roll on the drum.",
+            "Each flower that opens blows a flute, two rows answering. The rain is a roll on the drum.",
         )
         .see("Read about it at UNESCO", "https://ich.unesco.org/en/RL/baile-chino-00988"),
         Exhibit::real(
             "Flower colouring in the Atacama's massive blooms",
             "Martínez-Harms and others, Frontiers in Ecology and Evolution, 2022",
-            "The pata de guanaco blooms in great purple and yellow patches, mixed where they meet.",
+            "One flower, the pata de guanaco, in great purple patches and yellow ones. Where they meet, pink and white.",
         )
         .see(
             "Read the paper",
@@ -331,7 +336,7 @@ fn museum() -> Vec<toy_kit::info::Exhibit> {
         Exhibit::place(
             "Desierto Florido National Park",
             "September to November, in a rainy year",
-            "30 km south of Copiapó; keep to the tracks, and pick nothing.",
+            "30 km south of Copiapó. Keep to the tracks, and pick nothing.",
         )
         .see(
             "Plan a visit with Chile's tourism board",

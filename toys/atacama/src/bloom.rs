@@ -77,6 +77,8 @@ pub struct Slot {
     /// Seeds in the soil here (0 none: nothing will come up).
     pub bank: u8,
     pub pollinated: bool,
+    /// Its seed has already gone on the wind.
+    pub flown: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -193,6 +195,7 @@ impl Desert {
                         soak: 0.0,
                         bank: 1 + (hash(f, 5.0 + s) * 2.6) as u8,
                         pollinated: false,
+                        flown: false,
                     });
                 }
             }
@@ -388,6 +391,7 @@ impl Desert {
                             slot.age = 0.0;
                             slot.soak = 0.0;
                             slot.pollinated = false;
+                            slot.flown = false;
                         }
                     } else {
                         slot.soak = (slot.soak - dt * 0.5).max(0.0);
@@ -424,6 +428,17 @@ impl Desert {
                 }
                 Stage::Seeding => {
                     slot.age += dt;
+                    // a gust takes the ripe seed off the head early
+                    let ripe = slot.pollinated && !slot.flown && slot.age > seed * 0.3;
+                    if ripe && self.wind > 1.4 && self.seeds.len() < MAX_SEEDS {
+                        slot.flown = true;
+                        self.seeds.push(Seed {
+                            u: (i as f32 + slot.at[0]) / NX as f32,
+                            row: j as f32 + slot.at[1],
+                            h: stalk(slot.kind),
+                            kind: slot.kind,
+                        });
+                    }
                     if slot.age > seed * own {
                         slot.stage = Stage::Waiting;
                         slot.age = 0.0;
@@ -435,7 +450,10 @@ impl Desert {
                         } else {
                             slot.bank = slot.bank.saturating_sub(1);
                         }
-                        let fly = slot.pollinated && self.on[2] && self.seeds.len() < MAX_SEEDS;
+                        let fly = slot.pollinated
+                            && !slot.flown
+                            && self.on[2]
+                            && self.seeds.len() < MAX_SEEDS;
                         let kind = slot.kind;
                         if fly {
                             self.seeds.push(Seed {
@@ -556,7 +574,7 @@ impl Desert {
             // carried along the view: a metre of wind moves a near seed further across the picture
             let z = z_of(s.row);
             s.u += wind * dt * 0.55 / z;
-            s.h += (0.25 * wind.min(2.0) - 0.35) * dt;
+            s.h = (s.h + (0.25 * wind.min(2.0) - 0.35) * dt).min(1.4);
             if s.h <= 0.0 || !(-0.1..1.1).contains(&s.u) {
                 let landed = (0.0..1.0).contains(&s.u);
                 let (u, row, kind) = (s.u, s.row, s.kind);

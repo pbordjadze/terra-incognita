@@ -261,7 +261,7 @@ impl Synth for Disc {
             let wow = 1.0 + 0.004 * (self.wow * TAU).sin();
             self.step(sr);
             let x = self.play(sr, wow);
-            let y = toy_kit::voice::soft(self.disc(x, sr) * 1.2) * 0.9;
+            let y = toy_kit::voice::soft(self.disc(x, sr) * 1.45) * 0.95;
             toy_kit::voice::put(frame, y, y);
         }
     }
