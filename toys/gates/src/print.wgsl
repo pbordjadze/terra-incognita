@@ -36,7 +36,8 @@ fn speck(fc: vec2<f32>, k: f32, scale: f32) -> f32 {
 
 @fragment fn fs_main(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
   let scale = p.size.x / 400.0;
-  let uv = (fc.xy + p.gate.xy) / p.size;
+  // a hair inside the frame, so the weave never drags the picture's edge column in
+  let uv = 0.5 + ((fc.xy + p.gate.xy) / p.size - 0.5) * 0.985;
   let px = 1.0 / p.size;
   // the lens: the picture and a little of its neighbours
   var c = textureSample(src, lin, uv).rgb * 0.64;

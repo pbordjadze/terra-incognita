@@ -84,7 +84,7 @@ fn rot(q: vec2<f32>, a: f32) -> vec2<f32> {
   } else if (kind == 3) {
     // a cloud: the sky's ruling run through it thinner, bending over its lobes, darker under it
     let bend = 4.0 * vnoise(q * vec2<f32>(0.03, 0.06) + seed);
-    ink = lines(q.y + bend, 1.35, tone, aa, sw);
+    ink = lines(q.y + bend, 1.9, tone, aa, sw);
   } else if (kind == 4) {
     // the sun: rings in its disc, the plate's mid-tone ground left in its middle
     let r = length(q);
@@ -102,6 +102,8 @@ fn rot(q: vec2<f32>, a: f32) -> vec2<f32> {
     let on = step(1.0 - tone, h2(g + seed * 2.0));
     ink = on * (1.0 - smoothstep(0.45, 0.45 + aa, length(q - c)));
     paper = vec3<f32>(0.99, 0.985, 0.97);
+  } else if (kind == 11) {
+    ink = 0.0;
   } else if (kind == 9) {
     // the margin of bare paper the scissors left
     ink = 0.0;
@@ -110,7 +112,10 @@ fn rot(q: vec2<f32>, a: f32) -> vec2<f32> {
     // gap opens a little down the slope, the tone is modelled in broad patches, crossed in the shade
     let depth = max(q.y, 0.0);
     let model = clamp(tone + 0.14 * (vnoise(vec2<f32>(q.x * 0.012, depth * 0.02) + seed) - 0.5), 0.0, 1.0);
-    let gap = 1.25 + 0.003 * depth;
+    // each layer its own spacing, so near and far never beat together: the ridge finest, the near hills
+    // wider, the rock in front widest (the page's seed tells them apart)
+    let layer = select(select(2.0, 1.5, seed < 50.0), 1.0, seed < 8.0);
+    let gap = (1.25 + 0.003 * depth) * layer;
     ink = lines(depth + wob * 0.08, gap, model, aa, sw);
     let b = rot(q, 0.95);
     ink = max(ink, lines(b.y + wob * 0.4, 1.3, max(model - 0.55, 0.0) * 1.6, aa, sw));

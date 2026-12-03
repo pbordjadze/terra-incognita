@@ -83,8 +83,8 @@ pub fn back(st: &mut Stand, at: &Layout) {
         [w + 4.0, h + 4.0],
         [-4.0, h + 4.0],
     ];
-    // the ruling only low down, where the dawn is: bare washed paper overhead
-    let look = Look::new(Kind::Sky, 0.0, [0.5, 0.6, 0.86], 0.7, 2.0).down(
+    // washed paper, no ruling: the engraved layers stand on it
+    let look = Look::new(Kind::Wash, 0.0, [0.5, 0.6, 0.86], 0.7, 2.0).down(
         at.y0 * 0.45,
         at.y0 - 8.0 * at.ky,
         0.2,
@@ -331,8 +331,8 @@ fn terrace(st: &mut Stand, at: &Layout, green: [f32; 3]) {
         // a far wall: the inside of an edge whose outside faces away
         if pit_wind * (a[0] - b[0]) < 0.0 {
             let q = [a, b, [b[0], b[1] + deep], [a[0], a[1] + deep]];
-            let look = Look::new(Kind::Stone, 0.2, rose, 0.6, 89.0 + i as f32);
-            st.flat(
+            let look = Look::new(Kind::Wash, 0.0, rose, 0.6, 89.0 + i as f32);
+            st.piece(
                 &q,
                 a,
                 0.0,
@@ -437,8 +437,12 @@ fn faces(st: &mut Stand, top: &[[f32; 2]], depth: f32, look: Look, windows: bool
             0.22
         };
         let q = [a, b, [b[0], b[1] + depth], [a[0], a[1] + depth]];
+        // the lit faces flat paper; only the shaded ones engraved
         let mut l = look;
         l.tone = [(look.tone[0] + shade).min(0.9); 2];
+        if shade == 0.0 {
+            l.kind = Kind::Wash;
+        }
         st.flat(&q, a, 0.0, l);
         let len = (b[0] - a[0]).hypot(b[1] - a[1]);
         if windows && len > 3.0 * depth * 0.4 {
@@ -532,13 +536,13 @@ pub fn star(st: &mut Stand, c: [f32; 2], r: f32, alpha: f32, wash: [f32; 3], see
 }
 
 /// The clouds, their doors and what comes out of them; then the rain, the hail and the wind.
-pub fn weather(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64) {
-    clouds(st, at, wx, frame);
+pub fn weather(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64, night: f32) {
+    clouds(st, at, wx, frame, night);
     falling(st, at, wx);
     gusts(st, at, wx);
 }
 
-fn clouds(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64) {
+fn clouds(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64, night: f32) {
     let p = at.ppp;
     let f = frame as f32;
     for c in &wx.clouds {
@@ -549,11 +553,14 @@ fn clouds(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64) {
         let ctr = [c.x * p, c.y * p];
         let r = c.r * p * (0.3 + 0.7 * g) * (1.0 + 0.08 * c.open());
         let fade = 1.0 - ((c.age - c.pours - 3.0) / 3.0).clamp(0.0, 1.0);
-        let wash = match c.store {
+        let day = match c.store {
             Store::Rain => [0.72, 0.76, 0.86],
             Store::Hail => [0.86, 0.88, 0.96],
             Store::Wind => [0.92, 0.86, 0.74],
         };
+        // by night a cloud is dark indigo paper, its cut margin catching what light there is
+        let indigo = [0.2, 0.22, 0.4];
+        let wash: [f32; 3] = std::array::from_fn(|i| day[i] + (indigo[i] - day[i]) * night);
         let outline: Vec<[f32; 2]> = (0..40)
             .map(|i| {
                 let a = std::f32::consts::TAU * i as f32 / 40.0;
@@ -570,7 +577,8 @@ fn clouds(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64) {
             .collect();
         // opening, it swells a little and its belly darkens with what it lets go
         let open = c.open();
-        let look = Look::new(Kind::Cloud, 0.15, wash, 0.5, c.seed)
+        let kind = if night > 0.5 { Kind::Wash } else { Kind::Cloud };
+        let look = Look::new(kind, 0.15, wash, 0.5 + 0.4 * night, c.seed)
             .down(
                 ctr[1] - r,
                 ctr[1] + 0.4 * r,

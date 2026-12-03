@@ -169,7 +169,7 @@ impl Days {
         self.day += dx * DAYS_PER_PT;
         self.drag_trail += dx.abs() * DAYS_PER_PT;
         let az = self.rise(year).0;
-        if self.drag_trail >= 5.0 {
+        if self.drag_trail >= 3.0 {
             self.drag_trail = 0.0;
             self.mark(az);
         }

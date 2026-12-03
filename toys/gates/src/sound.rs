@@ -392,8 +392,8 @@ impl Synth for Track {
             // blocking the track's DC
             self.dc[0] += 0.0008 * (ol - self.dc[0]);
             self.dc[1] += 0.0008 * (or - self.dc[1]);
-            ol = soft(1.2 * settled(ol - self.dc[0]));
-            or = soft(1.2 * settled(or - self.dc[1]));
+            ol = soft(0.62 * settled(ol - self.dc[0]));
+            or = soft(0.62 * settled(or - self.dc[1]));
             put(frame, ol, or);
         }
     }

@@ -210,7 +210,7 @@ impl Gates {
                     scene::star(
                         st,
                         [x, y],
-                        (5.0 + 5.0 * g) * at.ppp,
+                        (7.0 + 9.0 * g) * at.ppp,
                         g,
                         [1.0, 0.85, 0.3],
                         500.0 + k as f32,
@@ -218,7 +218,7 @@ impl Gates {
                 }
             }
         }
-        scene::weather(st, &at, &self.wx, d);
+        scene::weather(st, &at, &self.wx, d, n);
     }
 }
 
@@ -470,7 +470,7 @@ impl Gates {
         let (church, r) = at.church();
         wx.w = at.w / k;
         wx.h = at.h / k;
-        wx.ground = at.foot() / k;
+        wx.ground = (at.foot() - 20.0 * at.ppp) / k;
         wx.roof = [
             (church[0] - r) / k,
             (church[0] + r) / k,

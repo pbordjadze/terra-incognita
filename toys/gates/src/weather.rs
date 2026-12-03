@@ -270,7 +270,7 @@ impl Weather {
                         break;
                     }
                     let x = c.x + (self.rand() - 0.5) * 1.5 * w;
-                    let floor = self.ground + (self.h - self.ground) * self.rand().powi(2) * 0.9;
+                    let floor = self.ground - 18.0 * self.rand();
                     let vy = 420.0 + 120.0 * self.rand();
                     self.drops.push(Drop {
                         x,
@@ -287,12 +287,8 @@ impl Weather {
                         break;
                     }
                     let x = c.x + (self.rand() - 0.5) * 1.0 * w;
-                    let on_roof = x > self.roof[0] && x < self.roof[1] && self.rand() < 0.5;
-                    let floor = if on_roof {
-                        self.roof[2]
-                    } else {
-                        self.ground + 10.0 + (self.h - self.ground - 20.0) * self.rand()
-                    };
+                    // it lands on the far ground line, never in front of it
+                    let floor = self.ground - 14.0 * self.rand();
                     let r = 1.3 + 1.6 * self.rand();
                     let seed = 1.0 + 50.0 * self.rand();
                     let vx = (self.rand() - 0.5) * 12.0;
@@ -358,7 +354,9 @@ impl Weather {
                 s.y = s.floor;
                 let hard = (s.vy / 600.0).clamp(0.0, 1.0);
                 if n_hits < hits.len() && hard > 0.2 {
-                    hits[n_hits] = (s.x, hard, (s.floor - self.roof[2]).abs() < 0.5);
+                    // the near houses' tin roofs ring under the stones that fall over them
+                    let roof = s.x > self.roof[0] && s.x < self.roof[1] && s.seed > 25.0;
+                    hits[n_hits] = (s.x, hard, roof);
                     n_hits += 1;
                 }
                 if s.vy > 90.0 {

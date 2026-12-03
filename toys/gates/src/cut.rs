@@ -45,6 +45,8 @@ pub enum Kind {
     /// Land engraved along its own skyline: lines that follow the ridge's shape down the slope, crossed
     /// in the shade (laid with `Stand::contour`).
     Contour = 10,
+    /// Coloured paper, no engraving: a plane in full light, a cloud at night.
+    Wash = 11,
 }
 
 /// A page: its engraving, how dark from top to bottom, its wash from top to bottom, over which rows of

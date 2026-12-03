@@ -26,3 +26,19 @@ swell and darken as they open (no doors); hail falls closer under its cloud; the
 the sun; the green emulsion scratch is gone; the rain bed is banded (500 Hz to 3.2 kHz) and half as loud.
 Declined: bundling real nineteenth-century engravings (no fetched public-domain plate of these hills or this
 church; the plates are engraved by the shader instead). · Conductor: continue
+
+## Round 2 · 2026-12-03 ET · build 34b12d0e · critic: the conductor's fresh helper
+First: the top of the screen and the drag read at once, and so does the place | Weakest: the lit far walls of
+the trench, the largest area on screen, a plane of heavy even stripes; the hatching still one texture over
+sky, ground and walls, beating into moiré at film size | Change: flat cut-paper tone for lit planes with
+hatching only in shadow; hatching varied by layer; night clouds flat dark-indigo paper with a lit rim; rain
+and hail stopping at the ground line; a trail or mark for the dragged sun at each gate; a faint warm column at
+the sky's right edge; peaks at −1.9 dB, bring them to about −6 | Couldn't judge: feel under a finger, frame
+rate on a phone | Ship: no
+Maker's answer: taken: the far walls and every lit wall are flat washed paper with a cut margin and shadow,
+only shaded faces engraved; the sky is unruled wash; the ridge, near hills and rock are hatched at three
+spacings (finest far) and the plate's cloud banks wider still; night clouds are indigo paper, their white
+margin the lit rim; rain and hail end on the far ground line, the tin roof heard, not seen; the dragged sun
+leaves a mark every three days and each stone flares larger as it is passed (the stone note sounds on the
+same crossing); the print samples a hair inside the frame (the edge column the weave dragged in); output gain
+halved. · Conductor: continue (round 3 is the last)
