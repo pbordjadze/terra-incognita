@@ -42,6 +42,9 @@ pub enum Kind {
     Core = 4,
     /// Dry-brushed cel paint: a stroke that skipped over the cel (spray, foam).
     Dry = 5,
+    /// Airbrushed onto the cel: soft-edged, a fine speckle of droplets. `p1` the radius (px) from the
+    /// sheet's origin, `p2` the height's share of it.
+    Air = 6,
 }
 
 /// What a cutting's photograph showed.
@@ -99,7 +102,6 @@ pub struct Stand {
     /// Pixels a point: edges scale with the screen.
     pub ppp: f32,
     work: Vec<[f32; 2]>,
-    core: Vec<[f32; 2]>,
 }
 
 /// The most corners an outline is cut with.
@@ -114,7 +116,6 @@ impl Stand {
             idx: Vec::with_capacity(48_000),
             ppp,
             work: Vec::with_capacity(MAX_CORNERS),
-            core: Vec::with_capacity(MAX_CORNERS),
         }
     }
 
@@ -213,16 +214,16 @@ impl Stand {
     /// face a little inward of it, with its own rag, so the white shows unevenly between.
     fn tear(&mut self, outline: &[[f32; 2]], seed: f32, side: f32) {
         let step = 1.6 * self.ppp;
-        let amp = 1.6 * self.ppp;
+        let amp = 2.2 * self.ppp;
         let ppp = self.ppp.max(0.1);
         resample(outline, step, &mut self.work, |k, s| {
             let a = s / (9.0 * ppp);
             let wide = (vnoise1(a * 0.35 + seed * 13.0) - 0.5) * 2.2;
             let fine = (hash(seed + 1.7, k as f32) - 0.5) * 0.9;
             let lip = if side > 0.0 {
-                0.9
+                1.0
             } else {
-                -0.4 - 1.1 * vnoise1(a * 0.8 + seed * 5.0)
+                -0.5 - 1.3 * vnoise1(a * 0.8 + seed * 5.0)
             };
             amp * (wide + fine + lip)
         });
@@ -230,6 +231,10 @@ impl Stand {
 
     fn lay(&mut self, pts: &[[f32; 2]], origin: [f32; 2], turn: f32, look: Look) {
         if pts.len() < 3 || self.verts.len() + pts.len() > MAX_VERTS {
+            return;
+        }
+        // a shape worked out from a number that wasn't one is left off, not drawn wild
+        if pts.iter().any(|p| !(p[0].is_finite() && p[1].is_finite())) {
             return;
         }
         let base = self.verts.len() as u32;

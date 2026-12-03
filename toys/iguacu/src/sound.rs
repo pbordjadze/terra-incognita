@@ -323,7 +323,7 @@ impl Synth for Voice {
         for frame in out.chunks_mut(channels) {
             let water = self.water.to(target, rate);
             let x = self.sample(sr, water, calls);
-            let y = soft(self.track.tick(x, sr) * 1.3);
+            let y = soft(self.track.tick(x, sr) * 0.62);
             put(frame, y, y);
         }
     }

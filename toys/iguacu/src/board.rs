@@ -59,12 +59,17 @@ fn gouache(seed: f32) -> Look {
 /// A lumpy crown of trees along a band from `x0` to `x1`, its tops near `top` and its foot at `foot`.
 fn crowns(x0: f32, x1: f32, top: f32, foot: f32, bump: f32, seed: f32) -> Vec<[f32; 2]> {
     let mut o = vec![[x1, foot], [x0, foot]];
-    let n = (((x1 - x0) / (bump * 0.8)).ceil() as usize).clamp(3, 60);
+    // a crown every `bump` or so, each a few points round, its height its own
+    let crowns = (((x1 - x0) / (1.5 * bump)).ceil() as usize).clamp(2, 40);
+    let n = crowns * 5;
     for i in 0..=n {
         let t = i as f32 / n as f32;
         let x = x0 + (x1 - x0) * t;
-        let crown = (t * n as f32 * std::f32::consts::PI).sin().abs();
-        let y = top + bump * (0.9 - 0.9 * crown + 0.6 * hash(seed, i as f32));
+        let k = i / 5;
+        let u = (i % 5) as f32 / 5.0;
+        let round = (u * std::f32::consts::PI).sin().max(0.0);
+        let tall = 0.7 * hash(seed, k as f32);
+        let y = top + bump * (1.4 - 0.75 * round - tall) + 0.15 * bump * hash(seed + 3.0, i as f32);
         o.push([x, y]);
     }
     o
@@ -88,13 +93,16 @@ pub fn lay(st: &mut Stand, v: &View, f: &Falls) {
     let (w, h) = (v.w, v.h);
     let lip = f.lip * w;
     let base = f.base * w;
+    // the brink's height across the screen (the horseshoe's far middle stands higher)
+    let lip_at = |x: f32| f.lip_at(x / w) * w;
     sky(st, v, lip);
     // the far forest above the falls, cut from a magazine's photograph of trees, bluer with distance
     for i in 0..7 {
         let x0 = w * (-0.05 + 0.16 * i as f32);
         let x1 = x0 + w * (0.2 + 0.05 * hash(i as f32, 3.0));
-        let top = lip - v.s * (0.07 + 0.03 * hash(i as f32, 4.0));
-        let o = crowns(x0, x1, top, lip + 0.01 * v.s, 0.025 * v.s, i as f32);
+        let foot = lip_at(0.5 * (x0 + x1)).max(lip_at(x0)).max(lip_at(x1));
+        let top = lip_at(0.5 * (x0 + x1)) - v.s * (0.1 + 0.05 * hash(i as f32, 4.0));
+        let o = crowns(x0, x1, top, foot + 0.01 * v.s, 0.035 * v.s, i as f32);
         let tint = [0.72, 0.9 + 0.06 * hash(i as f32, 5.0), 1.0];
         st.piece(
             &o,
@@ -105,20 +113,24 @@ pub fn lay(st: &mut Stand, v: &View, f: &Falls) {
         );
     }
     // the river running to the brink, brushed in brown
-    let river = [
-        [-4.0, lip - 0.016 * v.s],
-        [w + 4.0, lip - 0.016 * v.s],
-        [w + 4.0, lip + 0.01 * v.s],
-        [-4.0, lip + 0.01 * v.s],
-    ];
+    let mut river: Vec<[f32; 2]> = (0..=24)
+        .map(|k| {
+            let x = w * k as f32 / 24.0;
+            [x, lip_at(x) - 0.016 * v.s]
+        })
+        .collect();
+    river.push([w + 4.0, lip + 0.012 * v.s]);
+    river.push([-4.0, lip + 0.012 * v.s]);
     let mut g = gouache(3.0);
     g.col = [0.5, 0.4, 0.27, 1.0];
     st.piece(&river, Edge::Brush, [0.0, 0.0], 0.0, g);
-    wall(st, v, lip, base);
+    wall(st, v, f, lip, base);
     for (n, &(c, iw)) in ISLANDS.iter().enumerate() {
-        island(st, v, c * w, iw * w, lip, base, n as f32);
+        island(st, v, c * w, iw * w, lip_at(c * w), base, n as f32);
     }
+    steps(st, v, f);
     pool(st, v, base, h);
+    banks(st, v, f);
 }
 
 fn sky(st: &mut Stand, v: &View, lip: f32) {
@@ -169,20 +181,38 @@ fn sky(st: &mut Stand, v: &View, lip: f32) {
 
 /// The wet rock behind the curtain: newspaper photographs of dark rock, torn and overlapped, with a
 /// magazine's browner rock here and there, moss, and the ledges the swifts cling to.
-fn wall(st: &mut Stand, v: &View, lip: f32, base: f32) {
+fn wall(st: &mut Stand, v: &View, f: &Falls, lip: f32, base: f32) {
     let w = v.w;
+    let lip_at = |x: f32| f.lip_at(x / w) * w;
     let paper = [0.84, 0.81, 0.73];
-    for i in 0..9 {
+    let fall = base - lip;
+    // the wall's own dark ground, brushed in first under the cuttings
+    let mut under: Vec<[f32; 2]> = (0..=24)
+        .map(|k| {
+            let x = w * k as f32 / 24.0;
+            [x, lip_at(x)]
+        })
+        .collect();
+    under.push([w + 4.0, base + 0.02 * v.s]);
+    under.push([-4.0, base + 0.02 * v.s]);
+    let mut g = gouache(4.0);
+    g.col = [0.2, 0.15, 0.11, 1.0];
+    st.piece(&under, Edge::Brush, [0.0, 0.0], 0.0, g);
+    for i in 0..16 {
         let fi = i as f32;
-        let c = [
-            w * (0.06 + 0.12 * fi + 0.04 * hash(fi, 1.0)),
-            lip + (base - lip) * (0.3 + 0.4 * hash(fi, 2.0)),
-        ];
+        let row = (i % 2) as f32;
         let half = [
-            w * (0.1 + 0.03 * hash(fi, 3.0)),
-            (base - lip) * (0.45 + 0.15 * hash(fi, 4.0)),
+            w * (0.09 + 0.03 * hash(fi, 3.0)),
+            fall * (0.2 + 0.06 * hash(fi, 4.0)),
         ];
-        let o = sheet(c, half, (hash(fi, 5.0) - 0.5) * 0.12);
+        let c = [
+            w * (0.03 + 0.065 * fi + 0.03 * hash(fi, 1.0)),
+            (lip_at(w * (0.03 + 0.065 * fi))
+                + half[1]
+                + fall * (0.02 + 0.5 * row + 0.08 * hash(fi, 2.0)))
+            .min(base),
+        ];
+        let o = sheet(c, half, (hash(fi, 5.0) - 0.5) * 0.1);
         let look = if i % 3 == 1 {
             mag(Photo::Rock, [1.0, 0.86, 0.72], 20.0 + fi, 0.6)
         } else {
@@ -209,52 +239,37 @@ fn wall(st: &mut Stand, v: &View, lip: f32, base: f32) {
         news(Photo::Type, paper, 31.0, 0.0),
     );
     // the ledges, darker, and moss on them
-    let rows = ledge_rows(lip, base);
-    for (r, y) in rows.iter().enumerate() {
+    for r in 0..5 {
         let fr = r as f32;
+        let row = |x: f32| {
+            let l = lip_at(x);
+            l + (base - l) * (0.12 + 0.17 * fr) + v.s * 0.012
+        };
         let mut x = -0.02 * w;
         while x < w {
             let len = w * (0.12 + 0.1 * hash(fr, x));
             let o = bar(
-                [x, *y + v.s * 0.012],
-                [x + len, *y + v.s * (0.012 + 0.006 * (hash(x, fr) - 0.5))],
+                [x, row(x)],
+                [x + len, row(x + len)],
                 v.s * 0.007,
                 v.s * 0.005,
             );
-            st.piece(
-                &o,
-                Edge::Scissors,
-                [x, *y],
-                0.0,
-                news(Photo::Rock, [0.5, 0.47, 0.42], 40.0 + fr, 1.0),
-            );
+            let rock = news(Photo::Rock, [0.5, 0.47, 0.42], 40.0 + fr, 1.0);
+            st.piece(&o, Edge::Scissors, [x, row(x)], 0.0, rock);
             if hash(x, fr + 9.0) < 0.5 {
-                let m = ellipse(
-                    [x + len * 0.5, *y + v.s * 0.006],
-                    [len * 0.2, v.s * 0.006],
-                    12,
-                    0.0,
+                let (m0, m1) = (x + len * 0.2, x + len * 0.7);
+                let m = bar(
+                    [m0, row(m0) - v.s * 0.004],
+                    [m1, row(m1) - v.s * 0.006],
+                    v.s * 0.012,
+                    v.s * 0.006,
                 );
-                st.piece(
-                    &m,
-                    Edge::Torn,
-                    [x, *y],
-                    0.0,
-                    mag(Photo::Moss, [1.0, 1.0, 0.9], 50.0 + x, 1.0),
-                );
+                let moss = mag(Photo::Moss, [1.0, 1.0, 0.9], 50.0 + x, 1.0);
+                st.piece(&m, Edge::Torn, [x, row(x)], 0.0, moss);
             }
             x += len + w * 0.03;
         }
     }
-}
-
-/// The heights of the ledges' rows, as the falls lays its slots.
-fn ledge_rows(lip: f32, base: f32) -> [f32; 5] {
-    let mut r = [0.0; 5];
-    for (i, y) in r.iter_mut().enumerate() {
-        *y = lip + (base - lip) * (0.12 + 0.17 * i as f32);
-    }
-    r
 }
 
 /// A rock island between two cascades, the forest on its top, cut from magazines.
@@ -277,11 +292,12 @@ fn island(st: &mut Stand, v: &View, c: f32, iw: f32, lip: f32, base: f32, n: f32
     for k in 0..3 {
         let fk = k as f32;
         let y = top + (base - top) * (0.2 + 0.25 * fk);
-        let m = ellipse(
-            [c + iw * (0.3 * hash(n, fk) - 0.15), y],
-            [iw * 0.18, v.s * 0.02],
-            14,
-            0.4,
+        let x = c + iw * (0.3 * hash(n, fk) - 0.15);
+        let m = bar(
+            [x, y - v.s * 0.04],
+            [x + iw * 0.08, y + v.s * 0.05],
+            iw * 0.22,
+            iw * 0.08,
         );
         st.piece(
             &m,
@@ -292,11 +308,11 @@ fn island(st: &mut Stand, v: &View, c: f32, iw: f32, lip: f32, base: f32, n: f32
         );
     }
     let crown = crowns(
-        c - iw * 0.75,
-        c + iw * 0.75,
-        lip - v.s * (0.12 + 0.03 * hash(n, 1.0)),
-        lip + v.s * 0.03,
-        0.035 * v.s,
+        c - iw * 1.05,
+        c + iw * 1.05,
+        lip - v.s * (0.2 + 0.05 * hash(n, 1.0)),
+        lip + v.s * 0.04,
+        0.05 * v.s,
         n + 80.0,
     );
     st.piece(
@@ -327,6 +343,75 @@ fn pool(st: &mut Stand, v: &View, base: f32, h: f32) {
     );
 }
 
+/// The forested banks at either side, cut from a magazine's jungle, down to the river.
+fn banks(st: &mut Stand, v: &View, f: &Falls) {
+    let w = v.w;
+    let base = f.base * w;
+    for (k, side) in [0.0f32, 1.0].iter().enumerate() {
+        let top = f.lip_at(*side) * w - v.s * 0.22;
+        let mut o = Vec::with_capacity(40);
+        let n = 24;
+        for j in 0..=n {
+            let t = j as f32 / n as f32;
+            let y = top + (base + v.s * 0.08 - top) * t;
+            let reach = w * crate::falls::BANK * (1.15 + 0.6 * hash(k as f32, j as f32))
+                + v.s * 0.04 * (1.0 - t);
+            o.push([reach, y]);
+        }
+        o.push([-6.0, base + v.s * 0.08]);
+        // the bank's crowns along its top, from the screen's edge in
+        let reach = w * crate::falls::BANK * 1.15 + v.s * 0.04;
+        let crown = crowns(
+            -6.0,
+            reach,
+            top - v.s * 0.03,
+            top,
+            0.035 * v.s,
+            130.0 + k as f32,
+        );
+        o.extend(crown.iter().skip(2));
+        if *side > 0.5 {
+            for p in o.iter_mut() {
+                p[0] = w - p[0];
+            }
+        }
+        let tint = [0.8, 0.95, 0.85];
+        st.piece(
+            &o,
+            Edge::Torn,
+            [0.0, top],
+            0.0,
+            mag(Photo::Leaves, tint, 120.0 + k as f32, 0.9),
+        );
+    }
+}
+
+/// Where a cascade breaks on a step halfway down: (its middle, its half width, the step's share of the
+/// fall). Iguaçu's main falls drop in two steps.
+pub const STEPS: [(f32, f32, f32); 2] = [(0.27, 0.12, 0.42), (0.79, 0.1, 0.5)];
+
+/// The rock step under a two-step cascade, cut from a magazine.
+fn steps(st: &mut Stand, v: &View, f: &Falls) {
+    let w = v.w;
+    for (k, &(c, half, at)) in STEPS.iter().enumerate() {
+        let l = f.lip_at(c) * w;
+        let y = l + (f.base * w - l) * at;
+        let o = bar(
+            [(c - half) * w, y],
+            [(c + half) * w, y + v.s * 0.006],
+            v.s * 0.02,
+            v.s * 0.024,
+        );
+        st.piece(
+            &o,
+            Edge::Scissors,
+            [c * w, y],
+            0.0,
+            mag(Photo::Rock, [0.9, 0.8, 0.7], 95.0 + k as f32, 1.0),
+        );
+    }
+}
+
 /// The overlay over the cels: big leaves cut from a magazine at the bottom corners, framing the view as
 /// the walkway's forest does.
 pub fn overlay(st: &mut Stand, v: &View) {
@@ -346,12 +431,12 @@ pub fn overlay(st: &mut Stand, v: &View) {
         let mut o = Vec::with_capacity(24);
         for k in 0..12 {
             let t = k as f32 / 11.0;
-            let wid = (t * std::f32::consts::PI).sin().powf(0.8) * l * 0.2;
+            let wid = (t * std::f32::consts::PI).sin().max(0.0).powf(0.8) * l * 0.2;
             o.push([t * l, -wid]);
         }
         for k in (0..12).rev() {
             let t = k as f32 / 11.0;
-            let wid = (t * std::f32::consts::PI).sin().powf(0.8) * l * 0.2;
+            let wid = (t * std::f32::consts::PI).sin().max(0.0).powf(0.8) * l * 0.2;
             o.push([t * l, wid]);
         }
         let o: Vec<[f32; 2]> = o
@@ -366,5 +451,24 @@ pub fn overlay(st: &mut Stand, v: &View) {
             -ang,
             mag(Photo::Leaves, tint, 90.0 + fn_, 1.0),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_overlay_lays_its_leaves_on_screen() {
+        let v = View::new(590.0, 1278.0, 1.5);
+        let mut st = Stand::new(1.5);
+        overlay(&mut st, &v);
+        assert!(!st.idx.is_empty());
+        let low = st
+            .verts
+            .iter()
+            .filter(|p| p.pos[1] > 1100.0 && p.pos[1] < 1278.0)
+            .count();
+        assert!(low > 10, "{low} of {}", st.verts.len());
     }
 }

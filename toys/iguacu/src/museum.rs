@@ -13,7 +13,7 @@ pub fn labels() -> Vec<toy_kit::info::Exhibit> {
         .see("Read about it", "https://pt.wikipedia.org/wiki/Piconz%C3%A9"),
         Exhibit::sound(
             "The Paraguayan harp",
-            "Paraguay, and the lands around it",
+            "Paraguay's national instrument",
             "Diatonic, plucked with long fingernails, the thumb running up the high strings. One of its classic pieces is called Cascada.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Paraguayan_harp"),

@@ -31,7 +31,7 @@ pub const RULES: [&str; 3] = [
 ];
 
 /// Where the rock islands stand between the cascades (x) and how wide they are.
-pub const ISLANDS: [(f32, f32); 4] = [(0.13, 0.07), (0.41, 0.06), (0.67, 0.07), (0.92, 0.06)];
+pub const ISLANDS: [(f32, f32); 3] = [(0.15, 0.07), (0.42, 0.06), (0.68, 0.07)];
 /// Water heavier than this beats a swift down.
 pub const HEAVY: f32 = 1.55;
 /// Water thinner than this is a gap a swift flies straight into.
@@ -120,6 +120,8 @@ pub struct Falls {
     /// Fingers held on the falls: (id, x, seconds held).
     pub holds: Vec<(u64, f32, f32)>,
     pub t: f32,
+    /// The falls' water now, mean over the columns (1 an ordinary day).
+    pub mean: f32,
     rng: u32,
     pub heard: Heard,
 }
@@ -134,14 +136,23 @@ pub fn col_of(x: f32) -> usize {
 
 /// How much of an island stands at `x` (1 on it, 0 off).
 pub fn island(x: f32) -> f32 {
+    // the banks at either side pour nothing either
+    let bank =
+        1.0 - ((x - BANK) / 0.015).clamp(0.0, 1.0) * ((1.0 - BANK - x) / 0.015).clamp(0.0, 1.0);
     ISLANDS
         .iter()
         .map(|&(c, w)| {
             let d = (x - c).abs() / (0.5 * w);
             (1.0 - ((d - 0.7) / 0.3).clamp(0.0, 1.0)).clamp(0.0, 1.0)
         })
-        .fold(0.0, f32::max)
+        .fold(bank, f32::max)
 }
+
+/// How far the forested banks reach in from each side (widths).
+pub const BANK: f32 = 0.045;
+
+/// How much higher (negative) or lower each cascade's brink stands than the falls' line, left to right.
+const CASCADE_LIP: [f32; 5] = [0.025, -0.02, 0.005, -0.03, 0.03];
 
 impl Falls {
     pub fn new(a: f32) -> Falls {
@@ -163,6 +174,7 @@ impl Falls {
             on: [true; 3],
             holds: Vec::with_capacity(8),
             t: 0.0,
+            mean: 1.0,
             rng: 0x1A2B_3C4D,
             heard: Heard::default(),
         };
@@ -180,8 +192,8 @@ impl Falls {
         };
         let old = (self.lip, self.base);
         self.a = a;
-        self.lip = a * 0.36;
-        self.base = a * 0.7;
+        self.lip = a * 0.33;
+        self.base = a * 0.76;
         for i in 0..NC {
             let x = col_x(i);
             let k = ISLANDS.iter().filter(|&&(c, _)| c < x).count();
@@ -191,11 +203,16 @@ impl Falls {
         }
         self.slots.clear();
         for row in 0..5 {
-            let y = self.lip + (self.base - self.lip) * (0.12 + 0.17 * row as f32);
             let mut x = 0.02 + 0.017 * (row % 2) as f32;
             while x < 0.99 {
+                let l = self.lip_at(x);
+                let y = l + (self.base - l) * (0.12 + 0.17 * row as f32);
                 let jy = (hash(x * 9.0, row as f32) - 0.5) * 0.012;
                 let on_island = island(x) > 0.5;
+                if x < BANK + 0.01 || x > 1.0 - BANK - 0.01 {
+                    x += 0.034;
+                    continue;
+                }
                 // the islands' open faces hold a few ledges too, out of the water
                 if !on_island || row % 2 == 0 {
                     self.slots.push(Slot {
@@ -291,6 +308,14 @@ impl Falls {
             0.5 + 0.2 * (t * 0.09).sin() + 0.06 * (t * 0.23).sin(),
             self.lip * (0.72 + 0.18 * (t * 0.07 + 1.0).sin()),
         ]
+    }
+
+    /// The brink's height at `x`: the horseshoe's far middle stands a little higher on the screen.
+    pub fn lip_at(&self, x: f32) -> f32 {
+        let x = x.clamp(0.0, 1.0);
+        let u = 2.0 * x - 1.0;
+        let k = ISLANDS.iter().filter(|&&(c, _)| c < x).count();
+        self.lip - 0.05 * (1.0 - u * u) + CASCADE_LIP[k]
     }
 
     /// The water at `x` now.
@@ -457,7 +482,8 @@ impl Falls {
             self.q[i] = (self.base_q[i] + self.swell[i] * (1.0 - island(col_x(i))) + over).min(2.6);
             sum += self.q[i];
         }
-        self.heard.water = sum / NC as f32;
+        self.mean = sum / NC as f32;
+        self.heard.water = self.mean;
     }
 
     pub fn step(&mut self, dt: f32) {

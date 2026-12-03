@@ -286,7 +286,7 @@ impl Toy for Iguacu {
         Some(info::Rules::lines(&[
             "Great dusky swifts roost on the wet rock behind Iguaçu's falls, where little can follow them.",
             "How do they get there? Straight through the falling water.",
-            "Tap the falls to send them in. Hold to pour more water.",
+            "Tap the falls to send them in. Hold to pour more water. The rules are above.",
         ]))
     }
 

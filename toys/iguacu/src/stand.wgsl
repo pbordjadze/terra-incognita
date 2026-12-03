@@ -119,10 +119,12 @@ fn screen(q: vec2<f32>, v: f32, cell: f32, a: f32, aa: f32) -> f32 {
   } else if (kind == 2) {
     // a magazine photograph in four screens on white coated paper; each magazine prints a little
     // differently (its tint, its weight of ink)
-    let p = photo(q, i32(i.look.z + 0.5), i.look.w, seed, c);
+    // each cutting from a different magazine: its own cast and weight of ink
+    let tint3 = vec3<f32>(h2(vec2<f32>(seed, 3.1)), h2(vec2<f32>(seed, 5.3)), h2(vec2<f32>(seed, 7.7))) - 0.5;
+    let p = clamp(photo(q, i32(i.look.z + 0.5), i.look.w, seed, c) * (1.0 + 0.28 * tint3), vec3<f32>(0.0), vec3<f32>(1.0));
     let k = 1.0 - max(p.r, max(p.g, p.b));
     let cmy = (1.0 - p - k) / max(1.0 - k, 0.001);
-    let cell = 1.25;
+    let cell = 1.7;
     let dc = screen(q, cmy.r, cell, 0.2618, aa);
     let dm = screen(q, cmy.g, cell, 1.309, aa);
     let dy = screen(q, cmy.b, cell, 0.0, aa);
@@ -133,7 +135,7 @@ fn screen(q: vec2<f32>, v: f32, cell: f32, a: f32, aa: f32) -> f32 {
     o = o * mix(vec3<f32>(1.0), vec3<f32>(1.0, 0.92, 0.05), dy);
     o = o * mix(vec3<f32>(1.0), vec3<f32>(0.1, 0.1, 0.12), dk);
     // at the camera's distance the screens mostly melt into the colour they make
-    c = mix(o, p, 0.45);
+    c = mix(o, p, 0.3);
   } else if (kind == 3) {
     // newsprint: greyer, yellowing paper, one coarse black screen at 45 degrees
     let what = i32(i.look.z + 0.5);
@@ -154,7 +156,13 @@ fn screen(q: vec2<f32>, v: f32, cell: f32, a: f32, aa: f32) -> f32 {
   } else if (kind == 5) {
     // dry brush: paint that skipped over the cel in streaks along the stroke
     let s = vnoise(vec2<f32>(q.x * 0.06, q.y * 0.9) + seed) * 0.7 + vnoise(q * vec2<f32>(0.2, 2.4) + seed * 3.0) * 0.3;
-    a = a * smoothstep(0.42, 0.62, s);
+    a = a * smoothstep(0.28, 0.5, s);
+  } else if (kind == 6) {
+    // airbrush: falling off to nothing at its edge, in a fine speckle of droplets
+    let r = i.sheet / max(vec2<f32>(i.look.z, i.look.z * i.look.w), vec2<f32>(1.0));
+    let fall = 1.0 - smoothstep(0.15, 1.0, length(r));
+    let speck = 0.75 + 0.25 * h2(floor(i.sheet / max(u.ppp * 0.6, 1.0)) + seed);
+    a = a * fall * speck;
   }
   return vec4<f32>(c * a, a);
 }

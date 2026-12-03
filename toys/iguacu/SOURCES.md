@@ -57,12 +57,15 @@ tens of thousands), not in measure.
 gouache (`Kind::Gouache`: opaque, matte, in strokes with ridges); the rock wall behind the falls torn and cut
 from newspaper photographs (`Kind::News`: one coarse black screen at 45° on greyer paper; one strip shows its
 column of type turned on its side) and magazine photographs (`Kind::Magazine`: cyan, magenta, yellow and
-black screens at their usual angles on white coated paper); the forest, the rock islands, moss and ferns
-cut from magazine photographs of leaves and rock. A torn piece shows the paper's white core along its edge;
+black screens at their usual angles on white coated paper); the forest, the forested banks, the rock islands
+between the cascades, the rock steps of the two-step cascades, moss and ferns cut from magazine
+photographs of leaves and rock, each cutting with its own magazine's colour cast. A torn piece shows the paper's white core along its edge;
 a cut piece has the short straight runs of scissors. The photographs themselves are made by the shader:
 leaves, wet rock, water, moss, type. Over the board, the cels (`cels.rs`), each colour from a numbered pot
 (`POTS`): the swifts traced in ink and painted flat in two browns; the water painted without a line, in a
-six-drawing cycle of strands and highlights; the spray and foam dry-brushed; splashes in four drawings. The
+six-drawing cycle of strands and highlights; the mist airbrushed (`Kind::Air`), the foam dry-brushed;
+splashes in four drawings. A swift clinging on the dark rock is traced in a pale line instead of black, as
+ink-and-paint traced a dark figure meant to read on a dark ground. The
 figures move on twos (12 drawings a second at 24 exposures). Each cel level tints what lies under it a little,
 as a cel's own film does. A magazine overlay of leaves lies over the cels at the bottom. Shot on 35 mm colour
 (`print.wgsl`): grain new every exposure, the gate's weave, the lamp's flicker, dust a frame at a time.
