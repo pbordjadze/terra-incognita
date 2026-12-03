@@ -15,7 +15,7 @@ pub mod press;
 pub mod sound;
 
 use dance::{Courtship, Spin, RULES};
-use press::{Press, Strip, PER_FRAME};
+use press::{Press, Strip};
 use sound::Sound;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::switches::Switch;
@@ -218,7 +218,7 @@ impl Toy for Boobies {
         }
     }
 
-    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         let dt = dt.clamp(0.0, 0.1);
         self.t = t;
         if let Some(f) = &self.finger {
@@ -232,18 +232,6 @@ impl Toy for Boobies {
         if self.court.changed {
             self.print_now();
         }
-        // the press works in time, not in frames drawn (a check draws only some): the opening strip whole
-        // (in the first draw, if the drum is not yet ready), then a few drawings a frame
-        if self.press.next() != self.press.showing && self.press.ready() {
-            let n = if self.press.showing.is_none() {
-                pose::FRAMES
-            } else {
-                PER_FRAME
-            };
-            let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-            self.press.work(&ctx.gpu, &mut enc, n);
-            ctx.gpu.queue.submit([enc.finish()]);
-        }
         let s = self.press.showing.unwrap_or(Strip {
             dance: self.court.now.dance,
             answered: self.court.now.answered,
@@ -256,7 +244,9 @@ impl Toy for Boobies {
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        if self.press.showing.is_none() {
+        // a new strip is printed whole as the drum is next drawn: thirteen small drawings, a millisecond or
+        // two of a phone's GPU, and a still or a film taken then shows it
+        if self.press.next() != self.press.showing {
             self.press.work(&ctx.gpu, &mut enc, pose::FRAMES);
         }
         let lamp = if self.motion {

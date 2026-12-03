@@ -1,5 +1,4 @@
-//! The press: prints a strip's thirteen drawings into the strip texture (`print.wgsl`), a few each frame so no
-//! frame waits on a whole strip. The texture holds two strips one above the other: the one in the drum, and the
+//! The press: prints a strip's thirteen drawings into the strip texture (`print.wgsl`). The texture holds two strips one above the other: the one in the drum, and the
 //! next one being printed; the drum changes over when the next is done (`ready`).
 
 use crate::pose::{self, Dance, FRAMES};
@@ -11,8 +10,6 @@ pub const CELL_H: u32 = 300;
 pub const CELL_W: u32 = 240;
 /// Vec4s in one drawing's uniform (the cell, the scene, two birds).
 const V4: usize = 1 + pose::SCENE_V4 + 2 * pose::BIRD_V4;
-/// Drawings printed at most each frame.
-pub const PER_FRAME: usize = 3;
 
 /// What a strip shows: the dance, whether she answers, and a seed for the colourist's hand.
 #[derive(Clone, Copy, PartialEq, Debug)]
