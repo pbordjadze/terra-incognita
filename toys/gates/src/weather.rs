@@ -21,6 +21,9 @@ pub enum Store {
     Wind,
 }
 
+/// Seconds a hailstone lies before it has melted.
+pub const MELT: f32 = 1.6;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Cloud {
     pub x: f32,
@@ -360,8 +363,12 @@ impl Weather {
                     n_hits += 1;
                 }
                 if s.vy > 90.0 {
+                    // a bounce scatters it sideways; most break up on the first
                     s.vy *= -0.32;
-                    s.vx *= 0.6;
+                    s.vx = s.vx * 0.6 + (s.seed - 26.0) * 2.4;
+                    if s.seed > 14.0 && s.vy < -120.0 {
+                        s.lying = MELT;
+                    }
                 } else {
                     s.vy = 0.0;
                     s.lying = 0.0;
@@ -373,7 +380,7 @@ impl Weather {
             self.events.push(Event::Hit { pan, hard, roof });
         }
         self.hail
-            .retain(|s| s.lying < 5.0 && s.x > -20.0 && s.x < self.w + 20.0);
+            .retain(|s| s.lying < MELT && s.x > -20.0 && s.x < self.w + 20.0);
     }
 
     fn blow(&mut self, dt: f32) {

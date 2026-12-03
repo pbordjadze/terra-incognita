@@ -83,7 +83,7 @@ fn rot(q: vec2<f32>, a: f32) -> vec2<f32> {
     ink = max(ink, lines(b.y + wob * 0.5, 1.4, max(tone - 0.55, 0.0) * 1.6, aa, sw));
   } else if (kind == 3) {
     // a cloud: the sky's ruling run through it thinner, bending over its lobes, darker under it
-    let bend = 4.0 * vnoise(q * vec2<f32>(0.03, 0.06) + seed);
+    let bend = 2.0 * vnoise(q * vec2<f32>(0.02, 0.03) + seed);
     ink = lines(q.y + bend, 1.9, tone, aa, sw);
   } else if (kind == 4) {
     // the sun: rings in its disc, the plate's mid-tone ground left in its middle
@@ -132,7 +132,11 @@ fn rot(q: vec2<f32>, a: f32) -> vec2<f32> {
   // the wash: watercolour laid unevenly, pooling into a slightly darker tide where it dried
   let blot = vnoise(q * 0.012 + seed * 2.3) * 0.7 + vnoise(q * 0.05 + seed) * 0.3;
   let tide = smoothstep(0.44, 0.5, blot) - smoothstep(0.5, 0.56, blot);
-  let amount = clamp(i.wash.a * (0.8 + 0.35 * blot + 0.08 * tide), 0.0, 1.0);
+  var amount = clamp(i.wash.a * (0.8 + 0.35 * blot + 0.08 * tide), 0.0, 1.0);
+  if (kind == 3) {
+    // a cloud's paper is washed evenly: no pooling to read as an airbrush
+    amount = i.wash.a;
+  }
   var washed = paper * mix(vec3<f32>(1.0), i.wash.rgb, amount);
   if (kind == 9) {
     washed = paper * 1.02;

@@ -121,15 +121,18 @@ impl Days {
 
     /// How much night is on the stand (0 day .. 1).
     pub fn night(&self) -> f64 {
+        // dusk and dawn eased, so the night comes and goes rather than flashing past
         let c = self.clock;
-        if c < 0.8 {
+        let ease = |t: f64| {
+            let t = t.clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        if c < 0.6 {
             1.0
-        } else if c < 1.8 {
-            1.8 - c
-        } else if c > 7.0 {
-            ((c - 7.0) / 0.8).min(1.0)
+        } else if c < 2.0 {
+            1.0 - ease((c - 0.6) / 1.4)
         } else {
-            0.0
+            ease((c - 6.3) / 1.5)
         }
     }
 

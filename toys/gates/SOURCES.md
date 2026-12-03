@@ -1,12 +1,9 @@
 # Gates: sources
 
 Gates (a working title) shows the eastern ridge from the terrace by Bete Giyorgis, Lalibela, Ethiopia, at
-sunrise, through the year. The idea is an old one: an early astronomical text (1 Enoch, the Astronomical
-Book, chapters 72 to 82, scripture in the Ethiopian Orthodox Tewahedo Church and kept in Ge'ez) describes
-the sun rising and setting through six "gates" in the east and six in the west, a month in each, and the
-storehouses of the winds, snow, hail and mist. The toy follows that scheme without naming it: nothing in the
-app (its words, its switches, its museum card) mentions the text or quotes it. It is cited here, in the
-repository only, as the source of the six spans and the clouds that open.
+sunrise, through the year. The sunrise point walks along the
+horizon and back, six spans of ridge between seven marks, a month in each; the clouds open and let out
+rain, hail or wind.
 
 Fetched pages are quoted below; what is invented says so.
 
@@ -70,7 +67,7 @@ Fetched pages are quoted below; what is invented says so.
   hail and rain in the Wag Hemra Zone of the Amhara Regional State have left at least one person dead and
   destroyed more than 849 hectares of crops". Wag Hemra borders Lasta, Lalibela's district. The toy's clouds hold
   hail in July to September, about half the time: invented odds.
-- **Drawn**: the clouds' doors (a cloud is a store that opens; from the old text, never named), how much rain
+- **Drawn**: a cloud opening (it swells and darkens as it lets go), how much rain
   and hail falls, the gusts.
 
 ## The look: Larry Jordan's collage animation

@@ -6,7 +6,7 @@
 
 use crate::cut::{bar, ellipse, hash, Kind, Look, Stand};
 use crate::sky::{Ridge, Season, GATES};
-use crate::weather::{Store, Weather};
+use crate::weather::{Cloud, Store, Weather, MELT};
 
 /// The azimuths across the screen's width (the sunrise's whole walk, with room either side).
 pub const AZ_SPAN: f64 = 64.0;
@@ -90,47 +90,44 @@ pub fn back(st: &mut Stand, at: &Layout) {
         0.2,
         [1.0, 0.82, 0.6],
     );
-    st.flat(&sky, [0.0, 0.0], 0.0, look);
+    // laid in upright strips: one long triangle fan would bend the dawn's colour into a column
+    st.contour(&sky, &|_| -4.0, look);
 }
 
-/// The plate's own clouds: long low banks, laid over the sun (it passes behind them).
-pub fn banks(st: &mut Stand, at: &Layout) {
-    let w = at.w;
-    // the plate's own clouds, engraved into the backdrop: long low banks, lighter than the sky's ruling
-    for (i, (u, v, len)) in [
-        (0.18f32, 0.16f32, 0.5f32),
-        (0.78, 0.27, 0.6),
-        (0.4, 0.37, 0.45),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let c = [u * w, v * at.y0];
-        let rx = len * w * 0.5;
-        let ry = rx * 0.16;
-        let bank: Vec<[f32; 2]> = (0..36)
-            .map(|k| {
-                let a = std::f32::consts::TAU * k as f32 / 36.0;
-                let bump = 1.0
-                    + 0.22 * (4.0 * a + i as f32).sin()
-                    + 0.12 * (7.0 * a + 2.0 * i as f32).sin();
-                let down = if a.sin() > 0.0 { 0.4 } else { 1.0 };
-                [c[0] + rx * a.cos(), c[1] + ry * bump * a.sin() * down]
-            })
-            .collect();
-        let tone = 0.12 + 0.06 * i as f32;
-        st.flat(
-            &bank,
-            c,
-            0.0,
-            Look::new(Kind::Cloud, tone, [1.0, 0.94, 0.86], 0.35, 12.0 + i as f32).down(
-                c[1] - ry,
-                c[1] + ry * 0.4,
-                tone + 0.25,
-                [0.85, 0.82, 0.86],
-            ),
-        );
-    }
+/// The plate's own clouds: long low banks (across, down the sky, length, all of the screen).
+const BANKS: [(f32, f32, f32); 3] = [(0.18, 0.16, 0.5), (0.78, 0.27, 0.6), (0.4, 0.37, 0.45)];
+
+fn bank_y(at: &Layout, i: usize) -> f32 {
+    BANKS[i].1 * at.y0
+}
+
+/// Bank `i`, engraved in long lines, lighter than the clouds that come.
+fn bank(st: &mut Stand, at: &Layout, i: usize) {
+    let (u, _, len) = BANKS[i];
+    let c = [u * at.w, bank_y(at, i)];
+    let rx = len * at.w * 0.5;
+    let ry = rx * 0.16;
+    let outline: Vec<[f32; 2]> = (0..36)
+        .map(|k| {
+            let a = std::f32::consts::TAU * k as f32 / 36.0;
+            let bump =
+                1.0 + 0.22 * (4.0 * a + i as f32).sin() + 0.12 * (7.0 * a + 2.0 * i as f32).sin();
+            let down = if a.sin() > 0.0 { 0.4 } else { 1.0 };
+            [c[0] + rx * a.cos(), c[1] + ry * bump * a.sin() * down]
+        })
+        .collect();
+    let tone = 0.12 + 0.06 * i as f32;
+    st.flat(
+        &outline,
+        c,
+        0.0,
+        Look::new(Kind::Cloud, tone, [1.0, 0.94, 0.86], 0.35, 12.0 + i as f32).down(
+            c[1] - ry,
+            c[1] + ry * 0.4,
+            tone + 0.25,
+            [0.85, 0.82, 0.86],
+        ),
+    );
 }
 
 /// A marker: a tall standing stone set up on the crest, the same kind at each of the seven places, dark
@@ -542,56 +539,68 @@ pub fn weather(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64, night: f32
     gusts(st, at, wx);
 }
 
+/// The plate's banks and the clouds that come, the higher ones first: nearer clouds lie lower in the sky
+/// and over the farther.
 fn clouds(st: &mut Stand, at: &Layout, wx: &Weather, frame: i64, night: f32) {
     let p = at.ppp;
-    let f = frame as f32;
-    for c in &wx.clouds {
-        let g = c.grown();
-        if g <= 0.0 {
-            continue;
+    let mut order: Vec<(f32, usize, bool)> = (0..BANKS.len())
+        .map(|i| (bank_y(at, i), i, true))
+        .chain(
+            wx.clouds
+                .iter()
+                .enumerate()
+                .map(|(i, c)| (c.y * p, i, false)),
+        )
+        .collect();
+    order.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (_, i, is_bank) in order {
+        if is_bank {
+            bank(st, at, i);
+        } else {
+            cloud(st, at, &wx.clouds[i], frame, night);
         }
-        let ctr = [c.x * p, c.y * p];
-        let r = c.r * p * (0.3 + 0.7 * g) * (1.0 + 0.08 * c.open());
-        let fade = 1.0 - ((c.age - c.pours - 3.0) / 3.0).clamp(0.0, 1.0);
-        let day = match c.store {
-            Store::Rain => [0.72, 0.76, 0.86],
-            Store::Hail => [0.86, 0.88, 0.96],
-            Store::Wind => [0.92, 0.86, 0.74],
-        };
-        // by night a cloud is dark indigo paper, its cut margin catching what light there is
-        let indigo = [0.2, 0.22, 0.4];
-        let wash: [f32; 3] = std::array::from_fn(|i| day[i] + (indigo[i] - day[i]) * night);
-        let outline: Vec<[f32; 2]> = (0..40)
-            .map(|i| {
-                let a = std::f32::consts::TAU * i as f32 / 40.0;
-                let bump = 0.66
-                    + 0.16 * (3.0 * a + c.seed).sin()
-                    + 0.1 * (5.0 * a + 2.0 * c.seed).sin()
-                    + 0.05 * (9.0 * a + c.seed + f * 0.02).sin();
-                let down = if a.sin() > 0.0 { 0.45 } else { 1.0 };
-                [
-                    ctr[0] + r * 1.25 * bump * a.cos(),
-                    ctr[1] + r * bump * a.sin() * down,
-                ]
-            })
-            .collect();
-        // opening, it swells a little and its belly darkens with what it lets go
-        let open = c.open();
-        let kind = if night > 0.5 { Kind::Wash } else { Kind::Cloud };
-        let look = Look::new(kind, 0.15, wash, 0.5 + 0.4 * night, c.seed)
-            .down(
-                ctr[1] - r,
-                ctr[1] + 0.4 * r,
-                0.6 + 0.3 * open,
-                [
-                    wash[0] * (0.8 - 0.15 * open),
-                    wash[1] * (0.8 - 0.15 * open),
-                    wash[2] * (0.85 - 0.1 * open),
-                ],
-            )
-            .alpha(fade);
-        st.piece(&outline, ctr, 0.0, look);
     }
+}
+
+/// A cloud: a flat cut of paper, engraved in level lines by day, dark indigo by night.
+fn cloud(st: &mut Stand, at: &Layout, c: &Cloud, frame: i64, night: f32) {
+    let (p, f) = (at.ppp, frame as f32);
+    let g = c.grown();
+    if g <= 0.0 {
+        return;
+    }
+    let open = c.open();
+    let ctr = [c.x * p, c.y * p];
+    let r = c.r * p * (0.3 + 0.7 * g) * (1.0 + 0.08 * open);
+    let fade = 1.0 - ((c.age - c.pours - 3.0) / 3.0).clamp(0.0, 1.0);
+    let day = match c.store {
+        Store::Rain => [0.74, 0.78, 0.88],
+        Store::Hail => [0.86, 0.88, 0.96],
+        Store::Wind => [0.92, 0.86, 0.74],
+    };
+    // by night a cloud is dark indigo paper, its cut margin catching what light there is
+    let indigo = [0.2, 0.22, 0.4];
+    let wash: [f32; 3] = std::array::from_fn(|i| day[i] + (indigo[i] - day[i]) * night);
+    let outline: Vec<[f32; 2]> = (0..40)
+        .map(|i| {
+            let a = std::f32::consts::TAU * i as f32 / 40.0;
+            let bump = 0.66
+                + 0.16 * (3.0 * a + c.seed).sin()
+                + 0.1 * (5.0 * a + 2.0 * c.seed).sin()
+                + 0.05 * (9.0 * a + c.seed + f * 0.02).sin();
+            let down = if a.sin() > 0.0 { 0.45 } else { 1.0 };
+            [
+                ctr[0] + r * 1.25 * bump * a.cos(),
+                ctr[1] + r * bump * a.sin() * down,
+            ]
+        })
+        .collect();
+    // opening, it swells a little and its lines thicken underneath with what it lets go
+    let kind = if night > 0.5 { Kind::Wash } else { Kind::Cloud };
+    let look = Look::new(kind, 0.22, wash, 0.5 + 0.4 * night, c.seed)
+        .down(ctr[1] - r, ctr[1] + 0.4 * r, 0.42 + 0.25 * open, wash)
+        .alpha(fade);
+    st.piece(&outline, ctr, 0.0, look);
 }
 
 fn falling(st: &mut Stand, at: &Layout, wx: &Weather) {
@@ -617,7 +626,7 @@ fn falling(st: &mut Stand, at: &Layout, wx: &Weather) {
     for s in &wx.hail {
         let c = [s.x * p, s.y * p];
         let melt = if s.lying > 0.0 {
-            1.0 - (s.lying / 5.0).clamp(0.0, 1.0)
+            1.0 - (s.lying / MELT).clamp(0.0, 1.0)
         } else {
             1.0
         };

@@ -42,3 +42,19 @@ margin the lit rim; rain and hail end on the far ground line, the tin roof heard
 leaves a mark every three days and each stone flares larger as it is passed (the stone note sounds on the
 same crossing); the print samples a hair inside the frame (the edge column the weave dragged in); output gain
 halved. · Conductor: continue (round 3 is the last)
+
+## Round 3 · 2026-12-03 ET · build 628ec6c2 · critic: the conductor's fresh helper
+First: the place and the walking sunrise read; it ships once three things are fixed | Weakest: day storm clouds
+still grey airbrushed blobs, one drawn over the cloud under it; a band of lying hail on the far hills; the warm
+column at the sky's right edge still there | Change: day clouds as flat cut paper engraved inside; a few
+hailstones that scatter and melt; the column gone; if cheap, line work varied by surface, softer dusk and
+dawn, the sound bed's abrupt starts and stops smoothed | Couldn't judge: feel under a finger, frame rate on a
+phone | Ship: yes, with the three fixes
+Maker's answer: taken: day clouds are evenly washed paper engraved in level lines, their belly lines
+thickening as they open, and the plate's banks and the clouds are laid together far to near, so no cloud lies
+over a lower one; most hailstones break up on their first bounce, the rest scatter sideways and melt in under
+two seconds; the column was the sky laid as one fan of long triangles bending the dawn's colour, now laid in
+upright strips (measured: an even falloff to the edge); dusk and dawn eased over 1.4 to 1.5 s; the sound's
+wind, rain and night beds glide (0.9 s) instead of jumping. Declined for now: line work by surface beyond the
+three spacings. Words: the rules now end "The rules are above." · Conductor: done (three rounds; the last
+critic's ship condition met)

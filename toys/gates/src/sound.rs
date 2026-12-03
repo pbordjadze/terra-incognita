@@ -186,6 +186,8 @@ struct Track {
     wind: f32,
     rain: f32,
     night: f32,
+    /// What the sim asked for: wind, rain, night (the beds glide to them, never jump).
+    to: [f32; 3],
     gust: f32,
     gust_target: f32,
     gust_t: f32,
@@ -216,6 +218,7 @@ impl Track {
             wind: 0.2,
             rain: 0.0,
             night: 0.0,
+            to: [0.2, 0.0, 0.0],
             gust: 0.5,
             gust_target: 0.5,
             gust_t: 0.0,
@@ -223,6 +226,13 @@ impl Track {
             dc: [0.0; 2],
             crackle: 0.0,
         }
+    }
+
+    /// The beds a sample nearer what the sim asked for.
+    fn glide(&mut self, k: f32) {
+        self.wind += (self.to[0] - self.wind) * k;
+        self.rain += (self.to[1] - self.rain) * k;
+        self.night += (self.to[2] - self.night) * k;
     }
 
     fn take(&mut self) {
@@ -233,9 +243,7 @@ impl Track {
         self.events.append(&mut e.events);
         self.sliding = e.sliding;
         self.slide_gate = e.slide_gate;
-        self.wind = e.wind;
-        self.rain = e.rain;
-        self.night = e.night;
+        self.to = [e.wind, e.rain, e.night];
     }
 
     fn pluck(&mut self, hz: f32, amp: f32, buzz: f32, pan: f32, sr: f32) {
@@ -297,8 +305,10 @@ impl Synth for Track {
         let ch = channels.max(1);
         self.take();
         self.hear(sr);
+        let glide = 1.0 / (0.9 * sr);
         for frame in out.chunks_mut(ch) {
             let (mut l, mut r) = (0.0f32, 0.0f32);
+            self.glide(glide);
             for s in &mut self.strings {
                 let y = s.tick(sr);
                 let (gl, gr) = pan(s.pan);

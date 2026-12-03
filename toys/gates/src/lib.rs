@@ -182,7 +182,6 @@ impl Gates {
         if c[1] > -3.0 * r {
             scene::sun(st, c, r, (d as f32) * 0.004);
         }
-        st.kept(2, size_key, |st| scene::banks(st, &at));
         let season = sky::season(self.days.day);
         let stones = self.days.stones.then_some(&self.year.marks);
         let key = size_key ^ ((season as u64) << 60) ^ ((self.days.stones as u64) << 59);
@@ -401,7 +400,7 @@ impl Toy for Gates {
         Some(Rules::lines(&[
             "From Lalibela, in Ethiopia's highlands, the sun rises over a different point of the ridge each morning.",
             "Where does it turn back? At the ends, where for weeks it hardly moves. Seven stones cut its way into six.",
-            "Drag to move the year. Hold to stop the day. Tap the sky to open a cloud.",
+            "Drag to move the year. Hold to stop the day. Tap the sky to open a cloud. The rules are above.",
         ]))
     }
 
