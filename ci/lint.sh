@@ -11,6 +11,7 @@
 #   tools/toys/ci_plan_test.py        what toys.yml checks and builds for a push, on a made-up repository
 #   tools/toys/switches_check.py      every toy on Terra's globe has its rules as switches, and a plan turning one
 #   tools/toys/museum_check.py        every toy on Terra's globe has its museum card, with links to the originals
+#   tools/toys/coverage_check.py      no region of Terra's globe without a toy, no gap past ci/ceilings/coverage.json
 #   tools/toys/voices_check.py        every toy on Terra's globe has its own sound, a plan recording it, and its account
 #   ci/ratchet.py                     file length (800), function size and complexity (100, 20; lizard) and the
 #                                     Python's types (pyright): what is past a limit may only get better
@@ -58,6 +59,7 @@ if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = switches ]; then
   run "every toy on Terra's globe has switches" python3 tools/toys/switches_check.py
   run "every toy on Terra's globe has its museum card" python3 tools/toys/museum_check.py
   run "every toy on Terra's globe has its sound" python3 tools/toys/voices_check.py
+  run "no region of Terra's globe left empty" python3 tools/toys/coverage_check.py
 fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = ratchet ]; then
   run "ratchet: file length, complexity, types" python3 ci/ratchet.py
