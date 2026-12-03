@@ -1,0 +1,3 @@
+{ "_": "The rules' switches: with the Sun and Moon out of line it is a neap tide, and the sea comes back up over the road's low middle within seconds and stays there.", "size": [1170, 2532], "ppp": 3, "seconds": 14, "fps": 20,
+  "events": [ { "t": 2.0, "tap": "switches" }, { "t": 2.3, "switch": [0, false] }, { "t": 3.2, "tap": [195, 120], "inert": true } ],
+  "shots": [ { "t": 2.2, "name": "open" }, { "t": 5.0, "name": "rising" }, { "t": 9.0, "name": "neap" }, { "t": 13.5, "name": "covered" } ] }

@@ -70,10 +70,11 @@ minarets = { path = "../minarets" }
 # The post-launch backlog (toys/README.md, The backlog): finished toys held back from 1.0, linked only with `--features backlog`
 # (src/doors/backlog.rs). Each is `optional = true` here and named in the feature below; releasing one moves it up.
 boobies = { path = "../boobies", optional = true }
+jindo = { path = "../jindo", optional = true }
 
 [features]
 # Off in every build that ships (the iPhone's, Android's, the web's); on in CI's check of Terra and in lint.
-backlog = ["dep:boobies"]
+backlog = ["dep:boobies", "dep:jindo"]
 
 [[bin]]
 name = "terra-check"

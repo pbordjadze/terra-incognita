@@ -685,6 +685,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jindo"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "jni"
 version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1662,6 +1672,7 @@ dependencies = [
  "hoh",
  "huddle",
  "jellylake",
+ "jindo",
  "lanterns",
  "leafcutters",
  "lokbatan",

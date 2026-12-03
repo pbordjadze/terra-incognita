@@ -11,14 +11,26 @@ use crate::rooms;
 
 /// The backlog's lights, in release order.
 pub fn doors() -> Vec<Door> {
-    vec![Door {
-        id: "boobies",
-        name: "Boobies",
-        place: "Galápagos, Ecuador",
-        line: "He dances on blue feet. Blue enough?",
-        at: [boobies::PLACE.0, boobies::PLACE.1],
-        tint: [0.36, 0.66, 0.90],
-        degree: 2,
-        open: rooms::open::<boobies::Boobies>,
-    }]
+    vec![
+        Door {
+            id: "boobies",
+            name: "Boobies",
+            place: "Galápagos, Ecuador",
+            line: "He dances on blue feet. Blue enough?",
+            at: [boobies::PLACE.0, boobies::PLACE.1],
+            tint: [0.36, 0.66, 0.90],
+            degree: 2,
+            open: rooms::open::<boobies::Boobies>,
+        },
+        Door {
+            id: "jindo",
+            name: "Jindo",
+            place: "South Jeolla, South Korea",
+            line: "A road the sea gives back for an hour.",
+            at: [jindo::PLACE.0, jindo::PLACE.1],
+            tint: [0.55, 0.95, 0.55],
+            degree: 4,
+            open: rooms::open::<jindo::Jindo>,
+        },
+    ]
 }
