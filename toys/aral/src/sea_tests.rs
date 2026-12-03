@@ -1,5 +1,5 @@
-//! The sea's history against what is reported (SOURCES.md): it parts in two, the north holds at the dike's
-//! 42 m, shutting the canals brings it back. Reads the toy's own data (`data/`).
+//! The sea's history against what is reported (SOURCES.md): it parts in two, the north fills to the dike's
+//! 42 m once the Syr brings it water, shutting the canals brings the south back. Reads the toy's own data (`data/`).
 
 use crate::map::{Map, Meta};
 use crate::sea::{Sea, EAST, NORTH, WEST};
@@ -32,11 +32,6 @@ fn the_sea_drains_parts_and_the_dike_holds_the_north() {
     }
     assert!(parted, "the north never parted from the south");
     assert!(sea.dike_holds());
-    assert!(
-        (41.5..42.6).contains(&sea.level[NORTH]),
-        "north {}",
-        sea.level[NORTH]
-    );
     assert!(sea.level[EAST] < 35.0);
     let (w, e) = (
         map.hyps.area(WEST, sea.level[WEST]),
@@ -44,6 +39,21 @@ fn the_sea_drains_parts_and_the_dike_holds_the_north() {
     );
     eprintln!("west {w:.0} km2, east {e:.0} km2");
     assert!((1200.0..5500.0).contains(&w) && (2000.0..7000.0).contains(&e));
+    // the dike holds only what the Syr brings: with its canals all open, the north stays low behind it
+    assert!(
+        (33.0..38.0).contains(&sea.level[NORTH]),
+        "north {}",
+        sea.level[NORTH]
+    );
+    // one of the Syr's canals shut: the north fills to the dike's 42 m
+    sea.toggle_gate(1, 0);
+    run(&mut sea, &map, 6.0);
+    assert!(
+        (41.5..42.6).contains(&sea.level[NORTH]),
+        "north {}",
+        sea.level[NORTH]
+    );
+    sea.toggle_gate(1, 0);
     // every canal shut: the south comes back
     for r in 0..2 {
         for c in 0..sea.gates[r].len() {

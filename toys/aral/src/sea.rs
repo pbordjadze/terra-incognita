@@ -26,9 +26,11 @@ pub const EVAPORATION: f64 = 0.8;
 pub const AMU: f64 = 40.0;
 pub const SYR: f64 = 15.0;
 /// The canals on each river (Amu, Syr) and what each takes when open, km3 a year: all open, the Amu reaches
-/// the sea with about 3 and the Syr with about 4, near the recent average of 13 between them at their best.
+/// the sea with about 3 and the Syr with 1.5, so the Small Aral falls to about 35 m (between the reports of
+/// "below 30" and 40 m before the dike); with one of the Syr's shut it brings 6, and the north fills to the pass,
+/// or behind the dike to 42 m.
 pub const CANALS: [usize; 2] = [4, 3];
-pub const TAKES: [f64; 2] = [9.25, 3.67];
+pub const TAKES: [f64; 2] = [9.25, 4.5];
 /// Springs and groundwater into each basin, km3 a year: set so that, the rivers spent, the western basin
 /// settles near 2,100 km2 and the eastern near 4,300 km2 (Micklin and Aladin's estimates; the western's
 /// "freshwater springs on the western cliffs").
@@ -372,8 +374,8 @@ impl Sea {
         } else {
             (top - pass) * ah / 1000.0
         };
-        // joined seas level in a moment; a spill down a channel or through the gates takes a few years
-        let tau = if joined { 0.15 } else { 1.5 };
+        // joined seas level in a moment; a spill down a channel or through the gates takes some months
+        let tau = if joined { 0.15 } else { 0.4 };
         let moved = need.max(0.0) * (1.0 - (-years / tau).exp());
         let moved = moved.min(self.volume[hi]);
         if k == 0 && hi == NORTH && !joined && years > 0.0 {

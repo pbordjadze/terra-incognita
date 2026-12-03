@@ -42,8 +42,11 @@ eastern basin's going, the north held behind the dike).
 
 **Drawn or chosen:** the toy's clock (two years a second; the canals all take their share from the first second,
 where in fact irrigation grew through the 1960s to 1980s, so the sea goes faster than it did and the dike, in
-2005, comes after the sea has gone); the rivers' 55 km3 a year before the canals (what 68,000 km2 loses at 0.8 m a year), split Amu 40, Syr 15 and what each canal takes
-(all open, the Amu brings about 3 and the Syr 4, near the 13 reported); net evaporation 0.8 m a year; springs set so the basins settle near Micklin and Aladin's 2,100 and 4,300 km2;
+2005, comes after the sea has gone); each river carried on across the seabed the sea has left, to the floor of the
+basin it feeds, along the ground's fall (the channels across the dried deltas are drawn, not mapped); the rivers' 55 km3 a year before the canals (what 68,000 km2 loses at 0.8 m a year), split Amu 40, Syr 15 and what each canal takes
+(all open, the Amu brings about 3 and the Syr 1.5, less than the 13 reported as the recent average, so that the
+Small Aral falls to about 35 m, between Wikipedia's "below 30 m" and the scientists' 40 m; a dike holds only what the
+river brings, so the north fills behind it once a Syr canal is shut); net evaporation 0.8 m a year; springs set so the basins settle near Micklin and Aladin's 2,100 and 4,300 km2;
 the pass the Small Aral spilled over before the dike, 40 m; the salt the fish bear (23 g/L); fish, boats and
 ships as signs, at poster scale, not counts; where the canals and fields stand along the rivers (cotton along the
 Amu in Karakalpakstan, rice along the Syr at Kazaly, both true of the regions, not of these places).

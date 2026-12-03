@@ -20,7 +20,7 @@ const HULL: [f32; 3] = [0.17, 0.15, 0.14];
 const RUST: [f32; 3] = [0.56, 0.27, 0.13];
 const WHITE: [f32; 3] = [0.92, 0.90, 0.84];
 const RED: [f32; 3] = [0.76, 0.19, 0.12];
-const SALT: [f32; 3] = [0.70, 0.64, 0.54];
+const SALT: [f32; 3] = [0.95, 0.93, 0.88];
 
 pub struct Shot<'a> {
     pub map: &'a Map,
@@ -146,16 +146,27 @@ impl Shot<'_> {
                 0.0
             };
             let g = [g[0] + ax[0] * lift, g[1] + ax[1] * lift];
-            let half = 3.6 * k;
+            let half = 4.2 * k;
             stand.piece(
                 &bar(
                     [g[0] - ax[0] * half, g[1] - ax[1] * half],
                     [g[0] + ax[0] * half, g[1] + ax[1] * half],
-                    1.8 * k,
+                    2.4 * k,
                 ),
                 g,
                 0.0,
-                Look::plain(INK, seed + 0.5),
+                Look::plain(RED, seed + 0.5),
+            );
+            // its handle: a white tab cut round, for a finger to take
+            let h = [
+                g[0] + ax[0] * (half + 2.6 * k),
+                g[1] + ax[1] * (half + 2.6 * k),
+            ];
+            stand.piece(
+                &ellipse(h, [2.6 * k, 2.6 * k], 8, 0.0),
+                h,
+                0.0,
+                Look::plain(WHITE, seed + 0.7),
             );
         }
     }
@@ -256,6 +267,16 @@ impl Shot<'_> {
                     Look::plain(INK, 7.0 + i as f32),
                 );
             }
+            // a surveyor's red pennant on the middle stake
+            let p = self.px(c);
+            let flag = place(&[[0.0, -10.0], [8.0, -7.5], [0.0, -5.0]], p, 0.0, k);
+            stand.piece(
+                &bar(p, [p[0], p[1] - 10.0 * k], 0.9 * k),
+                p,
+                0.0,
+                Look::plain(INK, 8.5),
+            );
+            stand.piece(&flag, p, 0.0, Look::plain(RED, 8.7));
             return;
         }
         for i in 0..laid.min(8) {
@@ -484,35 +505,58 @@ impl Shot<'_> {
         }
     }
 
-    /// A dust storm: tongues of salt-grey paper slid along the wind, swelling and thinning out.
+    /// A dust storm: tongues of salt-white paper torn along the wind off the dry bed, swelling, sliding
+    /// downwind and thinning out.
     fn storms(&self, stand: &mut Stand) {
         let k = self.k();
+        let wind = (0.78f32).atan2(-0.62);
+        let (wc, ws) = (wind.cos(), wind.sin());
         for s in &self.life.storms {
             let f = (s.age / s.life).clamp(0.0, 1.0);
-            let alpha = (f * std::f32::consts::PI).sin().powf(0.7) * 0.8;
-            let grow = 0.5 + 0.8 * f;
+            let alpha = (f * std::f32::consts::PI).sin().powf(0.5) * 0.95;
+            let grow = 0.7 + 1.1 * f;
             let o = self.px(s.at);
-            let wind = (0.78f32).atan2(-0.62);
-            for j in 0..3 {
-                let back = j as f32 * 9.0 * grow;
-                let c = [o[0] - wind.cos() * back * k, o[1] - wind.sin() * back * k];
-                let r = [
-                    (14.0 - j as f32 * 3.0) * grow * s.size * k,
-                    (4.5 - j as f32) * grow * s.size * k,
+            let ride = f * 70.0 * k;
+            for j in 0..5 {
+                let back = j as f32 * 16.0 * grow - 12.0;
+                let off = ((j as f32 * 1.7 + s.seed).sin()) * 4.0 * grow;
+                let c = [
+                    o[0] + wc * (ride - back * k) - ws * off * k,
+                    o[1] + ws * (ride - back * k) + wc * off * k,
                 ];
+                let r = [
+                    (28.0 - j as f32 * 3.5) * grow * s.size,
+                    (8.0 - j as f32 * 1.0) * grow * s.size,
+                ];
+                // a long sharp tongue: a lozenge, not a cloud
                 let e = place(
-                    &ellipse([0.0, 0.0], [r[0] / k, r[1] / k], 14, 0.0),
+                    &[
+                        [-r[0], 0.0],
+                        [-0.2 * r[0], -r[1]],
+                        [r[0], -0.2 * r[1]],
+                        [0.3 * r[0], r[1]],
+                    ],
                     c,
                     wind,
                     k,
                 );
+                let look = if j % 2 == 0 {
+                    Look::plain(SALT, s.seed + j as f32)
+                } else {
+                    Look::inked(SALT, Ink::Streaks, 0.35, s.seed + j as f32)
+                };
+                let a = alpha * (1.0 - 0.15 * j as f32);
+                // lifted off the bed, it throws its shadow there, which is what shows it over salt
+                let under: Vec<[f32; 2]> =
+                    e.iter().map(|p| [p[0] + 3.0 * k, p[1] + 4.5 * k]).collect();
                 stand.flat(
-                    &e,
+                    &under,
                     c,
                     wind,
-                    Look::inked(SALT, Ink::Stipple, 0.4, s.seed + j as f32),
-                    alpha * (1.0 - 0.25 * j as f32),
+                    Look::plain([0.30, 0.25, 0.20], s.seed),
+                    a * 0.32,
                 );
+                stand.flat(&e, c, wind, look, a);
             }
         }
     }

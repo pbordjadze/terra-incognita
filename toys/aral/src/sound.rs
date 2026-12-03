@@ -89,8 +89,8 @@ impl String {
         self.n = ((sr / hz.max(30.0)) as usize).clamp(8, LONGEST);
         let mut lp = 0.0;
         for i in 0..self.n {
-            lp = 0.55 * lp + 0.45 * noise.white();
-            self.line[i] = lp;
+            lp = 0.8 * lp + 0.2 * noise.white();
+            self.line[i] = lp * 1.6;
         }
         self.at = 0;
         self.amp = amp;
@@ -374,7 +374,7 @@ impl Track {
             return;
         }
         self.strum_t += 1.0 / sr;
-        let beat = 1.0 / (3.0 + 1.5 * self.north);
+        let beat = 1.0 / (1.3 + 0.9 * self.north);
         if self.strum_t < beat {
             return;
         }
@@ -455,7 +455,8 @@ impl Synth for Track {
             // the optical track: one band, hiss; then gently limited
             let l = self.optical[0].tick(l, sr);
             let r = self.optical[1].tick(r, sr);
-            put(frame, (l * 2.4).tanh(), (r * 2.4).tanh());
+            // kept under -1.5 dBFS: the limiter tops out at 0.84
+            put(frame, 0.84 * (l * 2.6).tanh(), 0.84 * (r * 2.6).tanh());
         }
     }
 }

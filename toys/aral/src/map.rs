@@ -57,7 +57,7 @@ impl Map {
                 .unwrap_or([w as f32 * 0.5, h as f32 * 0.5])
         };
         let river = |k: &str| meta.rivers.get(k).cloned().unwrap_or_default();
-        Ok(Map {
+        let mut map = Map {
             w,
             h,
             elev,
@@ -67,7 +67,61 @@ impl Map {
             moynaq: place("moynaq"),
             aralsk: place("aralsk"),
             dike: place("dam"),
-        })
+        };
+        // each river on across the seabed the sea has left, to the floor of the basin it feeds (the Amu the
+        // eastern, the Syr the Small Aral), so that it reaches the water wherever the shore has walked
+        for (r, b) in [(0, 2), (1, 0)] {
+            let mut course = std::mem::take(&mut map.rivers[r]);
+            map.on_to_floor(&mut course, b);
+            map.rivers[r] = course;
+        }
+        Ok(map)
+    }
+
+    /// The lowest cell of basin `b`.
+    fn floor_of(&self, b: usize) -> Option<[f32; 2]> {
+        let mut best: Option<(usize, f32)> = None;
+        for (i, (&e, &k)) in self.elev.iter().zip(&self.basin).enumerate() {
+            if k as usize == b + 1 && best.is_none_or(|(_, m)| e < m) {
+                best = Some((i, e));
+            }
+        }
+        best.map(|(i, _)| [(i % self.w) as f32 + 0.5, (i / self.w) as f32 + 0.5])
+    }
+
+    /// Carries a river's course on from its mouth to the floor of basin `b`: down the ground's fall, drawn
+    /// toward the floor, two cells a step, as a channel across a dried delta wanders.
+    fn on_to_floor(&self, course: &mut Vec<[f32; 2]>, b: usize) {
+        let (Some(&last), Some(floor)) = (course.last(), self.floor_of(b)) else {
+            return;
+        };
+        let mut p = last;
+        let mut dir = match course.len() {
+            0 | 1 => [0.0, 0.0],
+            n => {
+                let q = course[n - 2];
+                let l = (p[0] - q[0]).hypot(p[1] - q[1]).max(1e-3);
+                [(p[0] - q[0]) / l, (p[1] - q[1]) / l]
+            }
+        };
+        for i in 0..240 {
+            let to = [floor[0] - p[0], floor[1] - p[1]];
+            let d = to[0].hypot(to[1]);
+            if d < 3.0 {
+                break;
+            }
+            let fall = self.downhill(p);
+            let wander = ((i as f32) * 0.45 + p[0] * 0.05).sin() * 0.35;
+            let mut v = [
+                0.5 * fall[0] + 0.55 * to[0] / d + 0.45 * dir[0] - wander * to[1] / d,
+                0.5 * fall[1] + 0.55 * to[1] / d + 0.45 * dir[1] + wander * to[0] / d,
+            ];
+            let l = v[0].hypot(v[1]).max(1e-3);
+            v = [v[0] / l, v[1] / l];
+            dir = v;
+            p = [p[0] + v[0] * 2.0, p[1] + v[1] * 2.0];
+            course.push(p);
+        }
     }
 
     /// The field the map's shader reads: each cell's height and how much it belongs to each basin.
@@ -144,7 +198,7 @@ pub struct View {
 }
 
 /// The part of the map that must show (cells): the 1960 sea, the rivers' lower reaches and the canals.
-const SHOW: [f32; 4] = [4.0, 110.0, 420.0, 800.0];
+const SHOW: [f32; 4] = [40.0, 112.0, 408.0, 880.0];
 
 impl View {
     pub fn of(width: u32, height: u32, ppp: f64, grid: [usize; 2]) -> View {
@@ -154,7 +208,7 @@ impl View {
         let fit = (size[0] / sw).min(size[1] / sh);
         let cover = (size[0] / grid[0].max(1) as f32).max(size[1] / grid[1].max(1) as f32);
         let scale = fit.max(cover.min(fit * 1.6)).max(1e-3);
-        let center = [(SHOW[0] + SHOW[2]) * 0.5, (SHOW[1] + SHOW[3]) * 0.5 - 8.0];
+        let center = [(SHOW[0] + SHOW[2]) * 0.5, (SHOW[1] + SHOW[3]) * 0.5];
         View {
             scale,
             center,

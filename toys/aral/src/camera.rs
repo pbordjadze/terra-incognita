@@ -205,7 +205,7 @@ impl Camera {
                 levels[1],
                 levels[2],
                 levels[3],
-                4.5 * view.ppp,
+                6.0 * view.ppp,
                 view.ppp,
                 d,
                 0.0,

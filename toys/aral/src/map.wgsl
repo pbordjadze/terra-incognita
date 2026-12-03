@@ -93,12 +93,16 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the desert: ochre card, mottled, with dunes inked in short strokes along the wind
   let mottle = noise2(q * 0.035) - 0.5;
   var col = vec3<f32>(0.851, 0.722, 0.478) + mottle * 0.05;
-  let row = floor(q.y / 9.0);
-  let dash = fract((q.x + row * 7.3) / 23.0);
-  let dune = stroke(abs(fract(q.y / 9.0) - 0.5) * 9.0 * pt, 0.8 * pt) * step(dash, 0.32) * step(0.62, noise2(vec2<f32>(q.x * 0.02, row)));
+  // dunes come in drifts, not rows: each row's dashes have their own length and spacing, and most of the
+  // desert is left bare card
+  let row = floor(q.y / 11.0);
+  let span = 19.0 + 17.0 * hash2(vec2<f32>(row, 4.2));
+  let dash = fract((q.x + row * 7.3) / span);
+  let long = 0.12 + 0.3 * hash2(vec2<f32>(row, 9.1));
+  let dune = stroke(abs(fract(q.y / 11.0) - 0.5) * 11.0 * pt, 0.8 * pt) * step(dash, long) * step(0.68, noise2(vec2<f32>(q.x * 0.012, row * 0.37)));
   col = mix(col, vec3<f32>(0.47, 0.33, 0.18), dune * 0.75);
   // the seabed's shadow on the desert, then the seabed
-  let sh_bed = (1.0 - smoothstep(0.0, 2.6 * pt, -dbed)) * step(dbed, 0.0) * clamp(dot(-nbed, light) * 1.3, 0.0, 1.0);
+  let sh_bed = (1.0 - step(2.4 * pt, -dbed)) * step(dbed, 0.0) * step(0.25, dot(-nbed, light));
   col = col * (1.0 - 0.32 * sh_bed);
   if (dbed > 0.0) {
     var bed = vec3<f32>(0.925, 0.906, 0.851) + (noise2(q * 0.05 + 9.0) - 0.5) * 0.04;
@@ -110,7 +114,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     col = bed;
   }
   // the sea's shadow on the seabed, then the sea
-  let sh_sea = (1.0 - smoothstep(0.0, 2.6 * pt, -dsea)) * step(dsea, 0.0) * clamp(dot(-nsea, light) * 1.3, 0.0, 1.0);
+  let sh_sea = (1.0 - step(2.4 * pt, -dsea)) * step(dsea, 0.0) * step(0.25, dot(-nsea, light));
   col = col * (1.0 - 0.38 * sh_sea * step(-8.0 * pt, dbed));
   if (dsea > 0.0) {
     var sea = vec3<f32>(0.153, 0.400, 0.510) + (noise2(q * 0.03 + 3.0) - 0.5) * 0.04;

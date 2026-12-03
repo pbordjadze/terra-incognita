@@ -50,7 +50,7 @@ impl Works {
         // where along each river its canals leave it: the Amu's by the row they leave at, the Syr's by the
         // column
         let amu = Self::lay(map, 0, &[808.0, 752.0, 700.0, 650.0], 1, 25.0);
-        let syr = Self::lay(map, 1, &[392.0, 378.0, 366.0], 0, 15.0);
+        let syr = Self::lay(map, 1, &[384.0, 373.0, 363.0], 0, 15.0);
         Works {
             canals: [amu, syr],
             dike: Self::dike(map),
@@ -84,8 +84,8 @@ impl Works {
                 let far = [e[0] + n[0] * s * 10.0, e[1] + n[1] * s * 10.0];
                 map.basin_at(e).is_none()
                     && map.basin_at(far).is_none()
-                    && (24.0..412.0).contains(&far[0])
-                    && (130.0..840.0).contains(&far[1])
+                    && (48.0..402.0).contains(&far[0])
+                    && (125.0..870.0).contains(&far[1])
             };
             let s = if good(first) || !good(-first) {
                 first
