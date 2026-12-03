@@ -151,7 +151,7 @@ impl Key {
             p[0] = c;
             p[1] = sn;
             s += sn * *l;
-            *l *= k[damper];
+            *l = rest(*l * k[damper]);
         }
         // the hammer's felt: a soft onset, and a little more of the prompt sound at first
         let attack = (self.age / 0.004).min(1.0) * (1.0 + 0.6 * (-self.age / 0.25).exp());
