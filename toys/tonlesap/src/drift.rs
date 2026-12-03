@@ -34,6 +34,9 @@ const RACE_Z: f32 = 40.0;
 /// The nearest and farthest a raft drifts (metres away).
 const NEAR: f32 = 5.0;
 const FAR: f32 = 78.0;
+/// The middle distance the rafts keep to (metres away): none close enough to fill the plate's foot.
+const MIDDLE: f32 = 12.0;
+const DISTANT: f32 = 58.0;
 /// How far a raft reaches from its middle, for its size (metres): it is out of sight past this.
 const REACH: f32 = 1.9;
 /// How much quicker than the water the drift is shown (the year runs a month in seven and a half seconds;
@@ -129,11 +132,12 @@ impl Drift {
         let mut rafts = [Raft::default(); CLUMPS];
         for (i, r) in rafts.iter_mut().enumerate() {
             let band = (i as f32 + rng.unit()) / CLUMPS as f32;
-            let z = nearest(9.0) + (FAR - nearest(9.0)) * band.powf(2.0);
+            let near = (nearest(9.0) + 3.0).max(MIDDLE);
+            let z = near + (DISTANT - near) * band.powf(1.3);
             *r = Raft {
                 x: rng.range(-1.0, 1.0) * half_width(z, aspect),
                 z,
-                size: rng.range(0.5, 1.2),
+                size: rng.range(0.35, 0.8),
                 seed: rng.unit(),
             };
         }
@@ -166,9 +170,9 @@ impl Drift {
     /// not chance, keep it full), never nearer than the plate's foot meets the water at level `level` (it
     /// drops in the dry season).
     fn nearish(&mut self, i: usize, level: f32) -> f32 {
-        let near = nearest(level);
+        let near = (nearest(level) + 3.0).max(MIDDLE);
         let band = (i as f32 + self.rng.unit()) / CLUMPS as f32;
-        near + (FAR - near) * band.powf(1.6)
+        near + (DISTANT - near) * band.powf(1.3)
     }
 
     /// Drops a raft of plants on the water at (x, z).
@@ -187,7 +191,7 @@ impl Drift {
         self.rafts[worst] = Raft {
             x: at[0],
             z,
-            size: self.rng.range(1.0, 1.5),
+            size: self.rng.range(0.6, 1.0),
             seed: self.rng.unit(),
         };
         self.dropped = Some((at[0] / half_width(z, aspect).max(1.0)).clamp(-1.0, 1.0));
@@ -209,9 +213,8 @@ impl Drift {
                 // off the plate (or below its foot, the water having fallen): a new raft comes in from
                 // upstream, just out of sight
                 let z = self.nearish(i, level);
-                // smaller close by, where a big raft would fill the plate's foot
-                let size =
-                    self.rng.range(0.5, 1.2) * (0.4 + 0.6 * ((z - nearest(level)) / 14.0).min(1.0));
+                // small rafts of hyacinth, broken off and drifting
+                let size = self.rng.range(0.35, 0.8);
                 let w = half_width(z, aspect) + REACH * size;
                 self.rafts[i] = Raft {
                     x: if c >= 0.0 { -w } else { w },

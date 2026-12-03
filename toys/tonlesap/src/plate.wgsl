@@ -62,18 +62,15 @@ const SPREAD: f32 = 0.6;
   let spread = (dye(0.0) * sv.x + dye(1.0) * sv.y + dye(2.0) * sv.z) / 3.0;
   // held to a diascope's daylight: three grains share the light, so each must be about three times as
   // bright to look white together
-  var col = mix(own, spread, SPREAD) * 2.5;
+  // the grain shows most in the middle tones: where the plate is clear and bright (the sky) its three
+  // patches all pass nearly all their light and the eye fuses them; in the shadows the gaps swallow it
+  let tone = dot(spread, vec3<f32>(0.33));
+  let blend = mix(SPREAD, 0.88, smoothstep(0.2, 0.36, tone));
+  var col = mix(own, spread, blend) * 2.5;
   // lampblack between the grains
-  col = col * mix(0.3, 1.0, gr.w);
+  col = col * mix(mix(0.3, 0.75, smoothstep(0.2, 0.36, tone)), 1.0, gr.w);
   // the varnish, yellowed a little
   col = col * vec3<f32>(1.0, 0.97, 0.89);
-
-  // specks of dust caught in the emulsion
-  let cell = floor(px / (c * 9.0));
-  if (h2(cell) > 0.9985) {
-    let m = (cell + vec2<f32>(h2(cell + 1.0), h2(cell + 2.0))) * c * 9.0;
-    if (length(px - m) < c * (0.6 + 1.6 * h2(cell + 3.0))) { col = col * 0.15; }
-  }
 
   // the black paper binding tape round the glass, its edge a little uneven
   let edge = min(min(px.x, size.x - px.x), min(px.y, size.y - px.y));

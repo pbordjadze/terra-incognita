@@ -145,21 +145,25 @@ fn palm(x: f32, e: f32, px: f32, base: f32, height: f32, lean: f32, seed: f32) -
   // the fronds: each leaves the crown and arches out and down, its leaflets hanging from the midrib
   let r = length(q);
   if (r < 6.2) {
-    for (var i = 0; i < 9; i = i + 1) {
+    // each palm its own: how many fronds, how far they droop, one broken and hanging
+    let fronds = 7 + i32(h1(seed * 17.0) * 4.0);
+    let nf = f32(fronds);
+    for (var i = 0; i < fronds; i = i + 1) {
       let fi = f32(i);
-      let th = mix(-0.5, 3.64, (fi + 0.5 * h1(seed * 9.0 + fi)) / 8.5);
+      let th = mix(-0.6 + 0.3 * h1(seed * 5.0), 3.7 - 0.3 * h1(seed * 6.0), (fi + 0.6 * h1(seed * 9.0 + fi)) / (nf - 0.5));
       let len = 4.2 + 1.6 * h1(seed * 13.0 + fi);
       let dir = vec2<f32>(cos(th), sin(th));
       let sl = clamp(dot(q, dir) / len, 0.0, 1.0);
-      let droop = 2.2 * (0.6 + 0.6 * abs(dir.x));
+      let broken = select(1.0, 3.5, h1(seed * 21.0 + fi) > 0.88);
+      let droop = (1.6 + 1.4 * h1(seed * 2.0)) * (0.6 + 0.6 * abs(dir.x)) * broken;
       let on = dir * sl * len - vec2<f32>(0.0, droop * sl * sl);
       let off = q - on;
       let d = length(off);
       let w = 0.75 * sin(3.1416 * min(sl * 1.15, 1.0)) * (0.55 + 0.45 * sl);
       if (sl > 0.02 && d < w) {
-        // leaflets: a fine comb along the frond, slanting down
-        let comb = fract(sl * len * 7.0 + off.y * 2.0);
-        if (comb < 0.72 || d < 0.08) {
+        // leaflets hanging from the midrib: fine, slanting back, ragged at their tips
+        let comb = fract(sl * len * 9.0 - d * 3.0 + 0.3 * n1(sl * 40.0 + fi));
+        if (comb < 0.8 - 0.4 * (d / w) || d < 0.08) {
           let lit = 0.55 + 0.5 * clamp(off.y / w + 0.4, 0.0, 1.0) + 0.15 * sin(fi * 2.1);
           let dry = step(0.86, h1(seed * 3.0 + fi));
           c = vec4<f32>(mix(vec3<f32>(0.26, 0.48, 0.14), vec3<f32>(0.6, 0.5, 0.26), dry) * lit, 1.0);
@@ -213,10 +217,10 @@ struct House { x0: f32, x1: f32, z: f32, floor: f32, base: f32, seed: f32 };
 
 fn houses(i: i32) -> House {
   switch i {
-    case 0: { return House(-14.5, -9.0, FAR, FLOOR, BANK - 0.6, 0.13); }
-    case 1: { return House(-5.5, 1.0, FAR, FLOOR + 0.3, BANK - 0.6, 0.41); }
-    case 2: { return House(4.0, 9.5, FAR, FLOOR - 0.2, BANK - 0.6, 0.67); }
-    default: { return House(12.5, 18.0, FAR, FLOOR, BANK - 0.6, 0.89); }
+    case 0: { return House(-14.0, -9.6, FAR, FLOOR - 0.5, BANK - 0.6, 0.13); }
+    case 1: { return House(-6.0, 1.6, FAR, FLOOR + 0.4, BANK - 0.6, 0.41); }
+    case 2: { return House(4.4, 8.6, FAR, FLOOR - 0.9, BANK - 0.6, 0.67); }
+    default: { return House(12.0, 18.5, FAR, FLOOR + 0.2, BANK - 0.6, 0.89); }
   }
 }
 
@@ -238,8 +242,11 @@ fn house(h: House, x: f32, e: f32, near: bool) -> vec4<f32> {
   let w = h.x1 - h.x0;
   let X = (x - h.x0) / w;
   let fl = h.floor;
-  let eave = fl + 2.5;
-  let ridge = fl + 5.0;
+  // each house its own: a hip of thatch, a gable end of woven palm facing the river, a lean-to of tin, a
+  // tall thatch with a veranda roof below it
+  let kind = i32(h.seed * 4.0);
+  let eave = fl + 2.2 + 0.6 * h.seed;
+  let ridge = eave + 1.8 + 1.6 * fract(h.seed * 3.7);
   var c = vec4<f32>(0.0);
   // the house's side, seen a little from the camera's place: the wall facing the middle of the view,
   // in shade, its planks upright, and the roof's hip over it
@@ -308,11 +315,36 @@ fn house(h: House, x: f32, e: f32, near: bool) -> vec4<f32> {
   if (X > -0.02 && X < 1.02 && e > fl + 0.05 && e < fl + 0.9 && (abs(e - fl - 0.85) < 0.05 || fract(X * 14.0) < 0.12)) {
     c = vec4<f32>(0.3, 0.24, 0.17, 1.0);
   }
-  // the thatched roof: a hip, wider than the walls at the eaves
-  let over_ = 0.1 - 0.42 * clamp((e - eave) / (ridge - eave), 0.0, 1.0);
-  if (e >= eave && e < ridge && X > -over_ && X < 1.0 + over_) {
-    let lit = select(0.78, 1.0, X < 0.5 + 0.3 * (e - eave) / (ridge - eave) - 0.15);
-    c = vec4<f32>(thatch(x, e, h.seed) * lit, 1.0);
+  let up = clamp((e - eave) / (ridge - eave), 0.0, 1.0);
+  if (e >= eave && e < ridge) {
+    if (kind == 1) {
+      // a gable end facing the river: a triangle of woven palm under two eaves of thatch
+      let half = 0.62 * (1.0 - up);
+      if (abs(X - 0.5) < half) {
+        let rim = abs(X - 0.5) > half - 0.07;
+        let weave = 0.85 + 0.15 * sin(x * 18.0) * sin(e * 18.0);
+        c = vec4<f32>(select(vec3<f32>(0.66, 0.56, 0.4) * weave * 0.85, thatch(x, e, h.seed) * 0.8, rim), 1.0);
+      }
+    } else if (kind == 2) {
+      // a lean-to of corrugated tin, sloping down toward the river's right, grey and bright
+      let top = eave + (ridge - eave) * 0.55 * (1.0 - X);
+      if (X > -0.06 && X < 1.06 && e < top) {
+        let flute = 0.8 + 0.25 * abs(sin(x * 25.0));
+        c = vec4<f32>(vec3<f32>(0.62, 0.62, 0.6) * flute * mix(0.85, 1.05, X), 1.0);
+      }
+    } else {
+      // a hip of thatch, wider than the walls at the eaves, a ridge along the top
+      let steep = select(0.42, 0.3, kind == 3);
+      let over_ = 0.1 - steep * up;
+      if (X > -over_ && X < 1.0 + over_) {
+        let lit = select(0.78, 1.0, X < 0.5 + 0.3 * up - 0.15);
+        c = vec4<f32>(thatch(x, e, h.seed) * lit * select(1.0, 0.7, e > ridge - 0.15), 1.0);
+      }
+    }
+  }
+  if (kind == 3 && e >= fl + 1.6 && e < fl + 2.0 && X > -0.12 && X < 1.12) {
+    // the veranda's own low roof, a shadow under it
+    c = vec4<f32>(thatch(x, e * 3.0, h.seed) * 0.75, 1.0);
   }
   if (e >= eave - 0.12 && e < eave && X > -0.1 && X < 1.1) {
     c = vec4<f32>(0.3, 0.24, 0.16, 1.0);
@@ -425,7 +457,7 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   // ripples carried by the current, stretched along it; they tilt the mirror
   let p = vec2<f32>((x - carried) * 0.6, zw * 2.2);
   let rip = fbm(p) - 0.5;
-  let tilt = rip * (0.004 + 0.006 * min(abs(flow), 1.5)) * (30.0 / (zw + 20.0));
+  let tilt = rip * (0.0015 + 0.003 * min(abs(flow), 1.5)) * (30.0 / (zw + 20.0));
   let refl = mirrored(u, max(t + tilt, 1e-4), zw, level);
   let wet = s.river.z;
   let body = mix(vec3<f32>(0.46, 0.4, 0.28), vec3<f32>(0.56, 0.42, 0.26), wet) * (0.9 + 0.2 * rip);
@@ -436,12 +468,12 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   // thin, carried one way across the plate while the river runs backward and the other once it turns (on
   // the plate the latest light weighs most, so each fleck draws a tail behind it)
   let slick = n2(vec2<f32>((x - carried) * 0.25, zw * 1.3));
-  c = c * (0.88 + 0.24 * slick);
+  c = c * (0.93 + 0.14 * slick);
   let fq = vec2<f32>((x - carried) * 0.9 / (1.0 + zw * 0.05), t * 150.0);
-  let line = smoothstep(0.7, 0.84, n2(fq * vec2<f32>(0.35, 1.0)));
+  let line = smoothstep(0.8, 0.9, n2(fq * vec2<f32>(0.35, 1.0)));
   let flecks = smoothstep(0.45, 0.7, n2(fq * vec2<f32>(2.2, 0.6) + 9.0));
   let foam = line * flecks * (1.0 - smoothstep(35.0, 60.0, zw));
-  c = mix(c * (1.0 - 0.25 * line), vec3<f32>(1.15, 1.1, 1.0), foam);
+  c = mix(c, vec3<f32>(1.1, 1.06, 0.98), foam * 0.8);
   // the sky caught on the ripples' backs, small and bright, carried on the current: on a long plate they
   // draw out into lines along it
   let gp = vec2<f32>((x - carried) * 1.6, zw * 3.0);
@@ -451,7 +483,7 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
   let cs = vec2<f32>(1.7, 1.3);
   let gq = vec2<f32>(x - carried, zw) / cs;
   let gc = floor(gq);
-  if (zw < 50.0 && h2(gc + 0.5) > 0.35) {
+  if (zw < 40.0 && h2(gc + 0.5) > 0.62) {
     let m = gc + 0.5 + 0.35 * (vec2<f32>(h2(gc + 1.7), h2(gc + 3.1)) - 0.5);
     let pq = (gq - m) * cs * vec2<f32>(1.0, 0.75);
     let rad = 0.32 + 0.3 * h2(gc + 9.0);
@@ -460,7 +492,7 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
     if (dp < rad * (0.8 + 0.3 * n2(pq * 9.0 + gc))) {
       let leaf = n2(pq * 10.0 + gc * 3.0);
       c = mix(vec3<f32>(0.18, 0.4, 0.1), vec3<f32>(0.46, 0.66, 0.2), leaf) * (0.65 + 0.6 * leaf);
-      if (h2(gc + 4.2) > 0.6 && length(pq - vec2<f32>(0.05, 0.08)) < rad * 0.35) { c = vec3<f32>(0.7, 0.56, 0.86); }
+      if (h2(gc + 4.2) > 0.4 && length(pq - vec2<f32>(0.05, 0.08)) < rad * 0.4) { c = vec3<f32>(0.95, 0.86, 1.05); }
     }
   }
   // the rafts of floating plants, and the darker water just round them
@@ -477,7 +509,9 @@ fn water(u: f32, t: f32, zw: f32, level: f32) -> vec3<f32> {
         let leaf = n2(q * 5.0 + r.w * 30.0);
         let lit = 0.6 + 0.7 * leaf * leaf;
         c = mix(vec3<f32>(0.2, 0.4, 0.1), vec3<f32>(0.42, 0.6, 0.2), leaf) * lit;
-        if (leaf > 0.9 && h1(floor(q.x * 4.0) + r.w * 7.0) > 0.6) { c = vec3<f32>(0.62, 0.52, 0.75); }
+        // the hyacinth's pale spikes of flowers standing up from the middle: the brightest things on the
+        // water, so a long plate draws each into a streak with a sharp head and a fading tail
+        if (d < edge * 0.45 && n2(q * 7.0 + r.w * 11.0) > 0.4) { c = vec3<f32>(0.95, 0.86, 1.05); }
       }
     }
   }

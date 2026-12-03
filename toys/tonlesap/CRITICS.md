@@ -98,3 +98,37 @@ What changed:
 Left open (the last round before the call): in a still the streaks show the flow's line but not plainly
 its direction (the film does); the houses are still simple boxes up close; the grain at a phone's size is
 now heavy, a choice to make clumps visible.
+
+## Round 3 (December 3, 2026): fresh critic, from the stills and the start film
+
+Verdict, in short:
+- Fixed: the poles; the grain is coloured orange, green and violet; the turn is in the film (the stilts
+  lengthen as the water drops, the green drifts left, then streaks back). Dry against flood is still the
+  best thing.
+- Weakest, structural: the turn reads as "the plants moved", not "the river reversed", to anyone not told.
+  The picture still hides the place: the grain the same everywhere (the sky pure speckle), low-poly forms
+  (three identical huts, checkered fronds, a cut-out tree line), the near raft in the first frame reads as
+  an out-of-focus bush covering the lower third, the hold frame still a smear, and three black specks at
+  the same pixels in every frame read as dirt on the phone's glass.
+- Change: many small hyacinth rafts and a sampan in the middle distance, all drifting one way, slowing,
+  stopping and going back at the turn, with streaks that have a sharp head and a fading tail; the
+  no-monsoon frame's clarity for the default view; grain finer in smooth bright areas, clumpy in the middle
+  tones; huts and palms each their own; no near-field bush.
+
+The call: the phenomenon still isn't legible, so the thread lifted the three-round cap once: one more
+build, then a fourth critic.
+
+What changed:
+- Rafts: small (0.35–0.8 of the old size scale), kept to the middle distance (12–58 m), each with a pale
+  spike of flowers, the brightest thing on the water, so a moving raft leaves a streak with its head bright
+  and its tail fading; nothing afloat comes near enough to fill the plate's foot. Fewer, smaller single
+  plants; calmer water (less ripple, fainter slicks and foam) and crisper reflections.
+- Grain: in the bright, smooth parts the light spread over a grain's neighbours rises toward 88% and the
+  lampblack gaps lighten, so the sky is fine and the middle tones keep their clumps.
+- The dust specks are gone.
+- Houses: four sizes and floor heights, and four roofs: a thatch hip, a woven palm gable end facing the
+  river, a tin lean-to, and a tall thatch with a veranda roof below. Palms: each its own number of fronds,
+  droop and lean, a frond broken and hanging on some, leaflets slanting back and ragged instead of a comb.
+
+Left open: the reversal is still shown only by what drifts (no arrow or label, by design); the tree line
+is still a flat band behind the houses.

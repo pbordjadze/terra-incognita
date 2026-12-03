@@ -37,8 +37,9 @@ full moon moves each year). The place: a stilt village on the Tonlé Sap's bank 
 like Kampong Phluk's (stilts about 7.5 m above the bank); the composition (a house's platform looking across
 the water, the palms) is invented, and so is the gap in the trees downstream where the palace's
 spire shows on the horizon (a tiered roof and a spire after the Throne Hall Busy photographed, drawn small
-and generic, to tell downstream from up). The rafts and single plants are generic floating plants, some
-flowering like water hyacinth; the coconut palms are generic. What floats is shown drifting 1.6
+and generic, to tell downstream from up). The rafts (small, kept to the middle distance) and single plants are generic floating plants, flowering
+like water hyacinth; the four houses' roofs (a thatch hip, a woven gable end, a tin lean-to, a tall thatch
+with a veranda roof) are generic too; the coconut palms are generic. What floats is shown drifting 1.6
 times the water's own speed (else it would barely cross the plate before the river turned). The year
 runs a month every seven and a half seconds, and all but waits while the shutter is held open.
 
@@ -88,8 +89,9 @@ middle through its dye's narrow band and the compensating filter onto panchromat
 light pixel for each dye, `develop.wgsl`, and looked up per grain); the first development's negative density rises along an
 S-curve with the log of the exposure; the reversal leaves the silver the first development did not take;
 held to a diascope's daylight each grain shows its dye as brightly as its silver lets through. No colour is
-painted on the plate: each grain is only bright or dark. Also: the lens's fall-off at the corners, the varnish
-yellowed a little, specks of dust, the black paper binding tape round the glass.
+painted on the plate: each grain is only bright or dark. The grain shows most in the middle tones: where the plate is bright its three patches all pass nearly all
+their light and the eye fuses them. Also: the lens's fall-off at the corners, the varnish yellowed a little,
+the black paper binding tape round the glass.
 
 **Ours, not the sources'.** The dyes' colours and bands as RGB, the curve's slope, the share of light the
 glass and varnish spread over a grain's neighbours (60%, so the clumps, not single grains, are what reads),
