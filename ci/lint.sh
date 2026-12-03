@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The standard linters over the whole repository, each with its stock configuration (loosened only where
 # a rule is plainly wrong for this code, in the tool's own config file with the reason):
-#   rustfmt and clippy (-D warnings)  the toys' and Adrift's workspaces (rust-toolchain.toml)
+#   rustfmt and clippy (-D warnings)  the toys' workspace (rust-toolchain.toml)
 #   ruff                              the Python tools and checks (ruff.toml)
 #   ShellCheck                        every shell script
 #   actionlint                        the workflows (.github/actionlint.yaml), with shellcheck on their scripts
@@ -11,6 +11,7 @@
 #   tools/toys/ci_plan_test.py        what toys.yml checks and builds for a push, on a made-up repository
 #   tools/toys/switches_check.py      every toy on Terra's globe has its rules as switches, and a plan turning one
 #   tools/toys/museum_check.py        every toy on Terra's globe has its museum card, with links to the originals
+#   tools/toys/notices.py --check     the acknowledgements (data, type, every linked crate's licence) match Cargo.lock
 #   tools/toys/voices_check.py        every toy on Terra's globe has its own sound, a plan recording it, and its account
 #   ci/ratchet.py                     file length (800), function size and complexity (100, 20; lizard) and the
 #                                     Python's types (pyright): what is past a limit may only get better
@@ -30,21 +31,17 @@ want() { [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = "$1" ]; }
 [ -d .venv/bin ] && PATH="$PWD/.venv/bin:$PATH"
 
 if [ "$only" = fix ]; then
-  (cd toys && cargo fmt --all) && (cd adrift && cargo fmt --all)
+  (cd toys && cargo fmt --all)
   ruff check --fix .
 fi
 
 if want rust; then
   run "rustfmt (toys)" bash -c 'cd toys && cargo fmt --all -- --check'
-  run "rustfmt (adrift)" bash -c 'cd adrift && cargo fmt --all -- --check'
   run "clippy (toys)" bash -c 'cd toys && cargo clippy --workspace --all-targets -- -D warnings'
   run "clippy (Terra with its backlog)" bash -c 'cd toys && cargo clippy -p terra --features backlog --all-targets -- -D warnings'
-  run "clippy (adrift)" bash -c 'cd adrift && cargo clippy -p adrift-core -p adrift-check --all-targets -- -D warnings'
   # the phone's shells and the web's build for iOS and wasm32 only (ci/rust.sh aarch64-apple-ios wasm32-unknown-unknown)
-  run "clippy (ios)" bash -c 'cd toys && cargo clippy -p toy-kit --target aarch64-apple-ios -- -D warnings &&
-    cd ../adrift && cargo clippy -p adrift-core --target aarch64-apple-ios -- -D warnings'
-  run "clippy (web)" bash -c 'cd adrift && cargo clippy -p adrift-web --target wasm32-unknown-unknown -- -D warnings &&
-    cd ../toys && cargo clippy -p toy-kit --no-default-features --features web --target wasm32-unknown-unknown -- -D warnings &&
+  run "clippy (ios)" bash -c 'cd toys && cargo clippy -p toy-kit --target aarch64-apple-ios -- -D warnings'
+  run "clippy (web)" bash -c 'cd toys && cargo clippy -p toy-kit --no-default-features --features web --target wasm32-unknown-unknown -- -D warnings &&
     cargo clippy -p terra-web --target wasm32-unknown-unknown -- -D warnings'
 fi
 if want python; then
@@ -58,6 +55,7 @@ fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = switches ]; then
   run "every toy on Terra's globe has switches" python3 tools/toys/switches_check.py
   run "every toy on Terra's globe has its museum card" python3 tools/toys/museum_check.py
+  run "the acknowledgements match Cargo.lock" python3 tools/toys/notices.py --check
   run "every toy on Terra's globe has its sound" python3 tools/toys/voices_check.py
 fi
 if [ "$only" = all ] || [ "$only" = fix ] || [ "$only" = ratchet ]; then

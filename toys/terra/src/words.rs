@@ -6,7 +6,7 @@ use toy_kit::info::{Demo, Stroke};
 /// A fingertip touches the light at `at`, and its card comes up.
 pub fn earth_demo(at: [f64; 2]) -> Demo {
     Demo::new(
-        "Each light is a toy. Touch one to see it.",
+        "Each light is a toy. Which one first?",
         vec![Stroke::tap(0.6, at)],
     )
 }
@@ -26,6 +26,7 @@ pub const TAGLINES: &[&str] = &[
     "Not a game, not homework",
     "The Earth, with the sound on",
     "Go outside after",
+    "You know you wanna be her",
 ];
 
 /// Left alone this long (seconds) after a touch, the Earth shows a tagline (it starts turning at 4 s).

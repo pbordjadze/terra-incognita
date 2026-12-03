@@ -393,19 +393,19 @@ impl Toy for RollCloud {
             Exhibit::look(
                 "Visual simulation of clouds",
                 "Geoffrey Y. Gardner, Grumman Aerospace, SIGGRAPH 1985",
-                "Clouds as ellipsoids whose shading and edges are thinned by a sum of sine waves, for flight simulators.",
+                "Clouds for flight simulators: ellipsoids whose shading and edges are thinned by a sum of sine waves.",
             )
             .see("Read Grumman's Computer and Image (Computer History Museum)", "https://tcm.computerhistory.org/CHMfiles/Grumman%20Aerospace,%20Computer%20and%20Image,%201984.pdf"),
             Exhibit::sound(
                 "The audio variometer",
                 "A glider's climb rate, as a tone",
-                "Beeps rising in pitch and pace as the glider climbs, so the pilot can keep their eyes outside.",
+                "The faster the glider climbs, the higher and quicker the beeps, so the pilot keeps their eyes outside.",
             )
             .see("Read about variometers", "https://en.wikipedia.org/wiki/Variometer"),
             Exhibit::real(
                 "The Morning Glory",
                 "R. K. Smith, Burketown expeditions from 1979",
-                "Sea breezes from both coasts of Cape York meet overnight; the bore they set off rolls up cloud at dawn.",
+                "Sea breezes from both coasts of Cape York meet overnight. The bore they set off rolls up cloud by dawn.",
             )
             .see("Read Smith's project page", "https://www.meteo.physik.uni-muenchen.de/~roger/AustralianProjects/TheMorningGlory/TheMorningGlory.html"),
             Exhibit::place(
@@ -428,9 +428,9 @@ impl Toy for RollCloud {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "On spring nights over Cape York, the sea breezes from its two coasts collide. The collision sends a wave southwest toward Burketown at dawn, riding on a shallow layer of cool, damp air near the ground.",
-            "Air is lifted at the wave's front and condenses into cloud, then sinks and clears behind it, so the roll seems to turn backward as it moves forward.",
-            "Drag to fly the glider in the rising air at the front, as glider pilots do.",
+            "On spring nights Cape York's two sea breezes collide. By dawn the wave they set off reaches Burketown, riding cool, damp air near the ground.",
+            "Which way does the roll seem to turn? Backward: air lifts into cloud at its front and sinks clear behind.",
+            "The rules are above. Drag to fly the glider in the rising air at the front.",
         ]))
     }
 

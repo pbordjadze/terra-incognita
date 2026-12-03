@@ -537,7 +537,7 @@ impl Toy for Murmuration {
             path: vec![c, c, [w * 0.68, h * 0.45], [w * 0.62, h * 0.38]],
         };
         Some(toy_kit::info::Demo::new(
-            "Starlings at dusk. Hold and drag to fly among them.",
+            "Starlings at dusk. Hold and drag to fly with them.",
             vec![stroke],
         ))
     }
@@ -552,9 +552,9 @@ impl Toy for Murmuration {
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
-                "At dusk, thousands of starlings swirl together before they roost: today's dusk at Ham Wall, in Somerset.",
-                "Each bird heeds only its seven nearest neighbours, and no one leads. Its rules are above: switch one off to see what it does.",
-                "Hold to join them; drag to steer.",
+                "Thousands of starlings at today's dusk over Ham Wall, in Somerset. Who do you think is leading?",
+                "No one. Each bird watches only its six or seven nearest. The rules are above: what happens if you switch one off?",
+                "Hold to join them. Drag to steer.",
         ]))
     }
 

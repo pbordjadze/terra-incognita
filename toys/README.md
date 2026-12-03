@@ -1,6 +1,6 @@
 # The toys
 
-Small toys, held inside Terra Incognita (`terra/`), the one toy app, beside Adrift in the SideStore source
+Small toys, held inside Terra Incognita (`terra/`), the one toy app in the SideStore source
 (painting-company rows 201–204). A toy Terra links ships only inside it, so the shared macOS runners build one
 IPA rather than one a toy; a toy Terra doesn't hold is checked on Linux but not on the phone until Terra
 holds it (Nov 16, 2026). Each does one core thing, beautifully, on real data. Working titles (the names and icons are
@@ -70,7 +70,7 @@ the owner's to decide):
 | Tonlé Sap: the river that runs backward at Phnom Penh, Cambodia: in the monsoon the Mekong pushes the Tonlé Sap up into the Great Lake, which floods the forest round stilt villages like Kampong Phluk's, and in October it turns and drains; on Lumière Autochrome plates as Albert Kahn's operators exposed them, so what drifts smears and what stands stays sharp; drag runs the months, hold keeps the shutter open (the backlog) | `tonlesap/` | `com.pbordjadze.toy.tonlesap` | in the backlog: not yet on the phone |
 | Stag Beetles: male stag beetles at an oak's sap flow by Kaunas, Lithuania, on a June evening, wrestling until the winner lifts the loser off the bark, made as Władysław Starewicz made *Lucanus Cervus* there in 1910: real beetles on wire, a frame at a time, tinted film and a piano; a finger sets a beetle down, lifts one off, or flicks it away (the backlog) | `stagbeetles/` | `com.pbordjadze.toy.stagbeetles` | in the backlog: not yet on the phone |
 
-Rust on wgpu, as Adrift is. Nothing is a web view; nothing is fetched at run time; no accounts, no analytics.
+Rust on wgpu. Nothing is a web view; nothing is fetched at run time; no accounts, no analytics.
 One exception, by design: Screw plays a song that is the reader's own file, opened from Files (the kit's
 `Toy::wants_file`/`opened`), kept in the app's own storage and never bundled, committed or fetched.
 
@@ -109,7 +109,7 @@ and set its row in the table above to "inside Terra". Terra's `fresh` marks it n
     depth, the month's ice) or by night (`globe.night = 1.0`: the Black Marble's lights), a hand that
     turns and pinches it, `project`/`unproject` between places and points, and the `View` uniform
     (`globe::wgsl(own)` prepends it and the shared helpers to a pass's WGSL; `globe.view_bind()` is
-    its group 0). Copied from adrift-core on Nov 2, 2026 so neither breaks the other: change the kit
+    its group 0). Copied from Adrift's adrift-core on Nov 2, 2026 (Adrift retired Dec 3, 2026): change the kit
     here, for every toy, compatibly (every toy builds in CI when the kit changes).
   - Discovery through scale (painting-company row 258), all opt-in, so a toy without them is as it was:
     `globe.with_rivers()` lays the world's rivers (HydroSHEDS, `rivers.bin` from
@@ -257,5 +257,5 @@ A full-size phone frame (1179×2556) takes about a second on the software driver
    round fixes the weakest point it names.
 
 The repository is public: commit messages say what changed and why, cite "painting-company row 20x" for
-the ask, and quote no one. Don't touch `adrift/` (read it freely: `adrift/crates/adrift-core` is where
-the kit came from, and its `look/` and `touch/` are worth reading).
+the ask, and quote no one. Adrift, where the kit came from, is retired but whole on the branch
+`before-adrift-retirement-2026-12-03` (its `adrift/crates/adrift-core/src/look/` and `touch/` are worth reading).
