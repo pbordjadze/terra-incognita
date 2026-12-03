@@ -23,6 +23,16 @@ pub fn doors() -> Vec<Door> {
             open: rooms::open::<boobies::Boobies>,
         },
         Door {
+            id: "kungu",
+            name: "Kungu",
+            place: "Lake Victoria, Uganda",
+            line: "Smoke over the lake that isn't.",
+            at: [kungu::PLACE.0, kungu::PLACE.1],
+            tint: [0.82, 0.80, 0.74],
+            degree: 6,
+            open: rooms::open::<kungu::Kungu>,
+        },
+        Door {
             id: "jindo",
             name: "Jindo",
             place: "South Jeolla, South Korea",

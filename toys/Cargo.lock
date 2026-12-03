@@ -767,6 +767,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
+name = "kungu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "lanterns"
 version = "0.1.0"
 dependencies = [
@@ -1673,6 +1683,7 @@ dependencies = [
  "huddle",
  "jellylake",
  "jindo",
+ "kungu",
  "lanterns",
  "leafcutters",
  "lokbatan",
