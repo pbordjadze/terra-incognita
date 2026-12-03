@@ -50,7 +50,7 @@ impl Works {
         // where along each river its canals leave it: the Amu's by the row they leave at, the Syr's by the
         // column
         let amu = Self::lay(map, 0, &[808.0, 752.0, 700.0, 650.0], 1, 25.0);
-        let syr = Self::lay(map, 1, &[384.0, 373.0, 363.0], 0, 15.0);
+        let syr = Self::lay(map, 1, &[392.0, 371.0, 359.0], 0, 22.0);
         Works {
             canals: [amu, syr],
             dike: Self::dike(map),

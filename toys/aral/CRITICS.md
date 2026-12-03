@@ -39,3 +39,23 @@ red pennant on the surveyor's stakes; the dunes come in drifts of differing dash
 and its shadows hard-edged; the dombra plays at half the pace with a softer pluck, and the output is held
 under -1.5 dBFS. A new plan (`north.json`) shuts the Syr's canals and lays the dike early, filmed; `dike.json` shuts a Syr canal
 before it bursts and relays the dike.
+
+## Round 2 (fresh critic), December 3, 2026
+
+Verdict: not yet; beautiful at first sight, and the cut-out reads as Soviet. Weakest: the hand. Taps are tiny
+and answered too slowly. Asked for: (1) sluices as big cut-out gates a thumb finds, swinging on a tap, with a
+pulse of water down the river at once and a sound; (2) the north's before and after within seconds of the
+action: a rising blue band, the boat at Aralsk afloat again; (3) the Syr's fields spread apart from its loop;
+(4) dunes clustered and hand-cut, not an even grid of dashes; (5) dust plumes ochre or brown with body, not
+white on white. Also: the top strip about 11% empty; the dombra dense in the first eight seconds; the words to
+pass the words check.
+
+What changed: each gate is a red board 15 pt long on a pin, with a white handle, swinging across or back in a
+quarter of a second with a small overshoot; shutting one sends a pale tongue of water down the river to the
+sea in about a second, with a rush of water in the sound over the thud and pluck. A tide staff by Aralsk, in
+the top strip, carries the Small Aral's level as a blue band against the 1960 mark and the dike's 42 m; the
+boats float off once the water is back at the harbour (the fish follow as it freshens). The north fills from
+35 m to 42 m in about three seconds once a Syr canal is shut, no compression needed. The Syr's canals are
+spread along it and longer; the dunes are crescents of darker card in fields; the storms ochre and brown with
+shadows; the dombra about one note a second at the start, its fourth every eighth note. The demo and rules
+pass the words check (the rules point up to the switches).

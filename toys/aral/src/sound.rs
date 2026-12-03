@@ -148,6 +148,8 @@ struct Track {
     storm: f32,
     roar: f32,
     gust: f32,
+    /// Water let down each river by a gate shut, dying away.
+    rush: [f32; 2],
     strum_t: f32,
     strum_i: usize,
     optical: [Optical; 2],
@@ -180,6 +182,7 @@ impl Track {
             boats: false,
             storm: 0.0,
             roar: 0.0,
+            rush: [0.0; 2],
             gust: 0.0,
             strum_t: 0.0,
             strum_i: 0,
@@ -233,6 +236,7 @@ impl Track {
                         pan: p,
                         ..thud(110.0, 0.5)
                     });
+                    self.rush[river.min(1)] = 1.0;
                     self.pluck(D3 * 2.0, 0.45, sr);
                     self.pluck(D3 * 1.5, 0.3, sr);
                 }
@@ -374,7 +378,7 @@ impl Track {
             return;
         }
         self.strum_t += 1.0 / sr;
-        let beat = 1.0 / (1.3 + 0.9 * self.north);
+        let beat = 1.0 / (0.8 + 0.8 * self.north);
         if self.strum_t < beat {
             return;
         }
@@ -385,7 +389,7 @@ impl Track {
         let accent = if i.is_multiple_of(2) { 1.0 } else { 0.6 };
         let amp = 0.22 * accent * (0.3 + 0.7 * self.north);
         self.pluck(note, amp, sr);
-        if i.is_multiple_of(4) {
+        if i.is_multiple_of(8) {
             self.pluck(note * 4.0 / 3.0, amp * 0.6, sr);
         }
     }
@@ -438,8 +442,13 @@ impl Synth for Track {
             }
             let pink = self.pink.tick(self.noise.white());
             // the rivers' water
-            let amu = self.filt[2].tick(pink, 900.0, 0.9, sr).band * self.amu.sqrt() * 0.12;
-            let syr = self.filt[3].tick(pink, 1300.0, 0.9, sr).band * self.syr.sqrt() * 0.10;
+            for r in self.rush.iter_mut() {
+                *r *= 1.0 - 1.4 / sr;
+            }
+            let amu = self.filt[2].tick(pink, 900.0, 0.9, sr).band
+                * (self.amu.sqrt() * 0.12 + self.rush[0] * 0.5);
+            let syr = self.filt[3].tick(pink, 1300.0, 0.9, sr).band
+                * (self.syr.sqrt() * 0.10 + self.rush[1] * 0.5);
             // the wind over the bare seabed, and the gusts of a storm
             self.gust *= 1.0 - 1.2 / sr;
             self.roar *= 1.0 - 0.9 / sr;

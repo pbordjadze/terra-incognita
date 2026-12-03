@@ -81,6 +81,9 @@ impl Aral {
         }
         if let Some((r, c)) = self.works.canal_at(&self.view, p) {
             self.sea.toggle_gate(r, c);
+            let shut = !self.sea.gates[r].get(c).copied().unwrap_or(true);
+            let at = self.works.canals[r].get(c).map_or(0, |k| k.at);
+            self.life.gate(r, c, at, shut);
             ctx.feel(Haptic::Tick);
             return;
         }
@@ -321,7 +324,7 @@ impl Toy for Aral {
         let a = self.anchors();
         let get = |n: &str| a.iter().find(|(k, _)| k == n).map(|(_, p)| *p);
         Some(Demo::new(
-            "The Aral Sea, draining. Tap a canal to shut it.",
+            "The Aral Sea, draining. Tap a red gate to shut its canal.",
             vec![
                 Stroke::tap(0.5, get("amu1")?),
                 Stroke::tap(1.3, get("amu2")?),
@@ -334,8 +337,8 @@ impl Toy for Aral {
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "Two rivers fed the Aral Sea. Since the 1960s, canals take them for cotton and rice.",
-            "Where did the sea go? Into the air, faster than the rivers' last water refills it. The salt stays.",
-            "Tap a canal to shut it. Tap the dike to hold the north.",
+            "Where did the sea go? Into the air, faster than the rivers' last water refills it. The salt stays. The rules are above.",
+            "Tap a red gate to shut its canal. Tap the dike to hold the north.",
         ]))
     }
 

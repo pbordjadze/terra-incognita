@@ -1,5 +1,5 @@
 // The map's three sheets under the camera, each cut with scissors and laid on the one below: the desert's
-// (ochre, its dunes inked in short pen strokes), the old seabed's cut along the 1960 shore (salt white,
+// (ochre, its dunes cut as crescents in fields), the old seabed's cut along the 1960 shore (salt white,
 // stippled, cracked into a net), and the sea's (blue), cut again whenever the shore has walked. A sheet's edge
 // is a run of short straight cuts: the cut is made on a lattice of triangles a few points across, and within
 // each triangle the shore is the straight line where the water's level meets the ground, the corners nudged
@@ -47,6 +47,35 @@ fn net(q: vec2<f32>, cell: f32) -> f32 {
   return (d2 - d1) * 0.5 * cell;
 }
 
+// the crescent dunes over a point `q` (points): x, an inked edge; y, inside a crescent of darker card
+fn dunes(q: vec2<f32>, pt: f32) -> vec2<f32> {
+  let cell = 22.0;
+  let field = smoothstep(0.52, 0.68, noise2(q * 0.006 + vec2<f32>(4.0, 1.0)));
+  let g = q / cell;
+  let i = floor(g);
+  var ink = 0.0;
+  var fill = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let n = i + vec2<f32>(f32(x), f32(y));
+      if (hash2(n + vec2<f32>(1.3, 8.1)) > field * 0.75) { continue; }
+      let c = (n + 0.5 + 0.6 * hash22(n)) * cell;
+      let r = 4.0 + 5.0 * hash2(n + vec2<f32>(6.2, 2.4));
+      let d = q - c;
+      // the windward back: an arc of a circle, its horns trailing down the wind (to the lower left)
+      let ring = abs(length(d) - r);
+      let back = smoothstep(-0.2, 0.35, (d.x - d.y) / max(length(d), 1e-3));
+      // and the slip face's shorter inner arc
+      let inner = abs(length(d - vec2<f32>(-0.35, 0.35) * r) - r * 0.75);
+      let face = smoothstep(-0.1, 0.4, (d.x - d.y) / max(length(d), 1e-3));
+      ink = max(ink, max(stroke(ring * pt, 0.8 * pt) * back, stroke(inner * pt, 0.5 * pt) * face * 0.7));
+      let inside = step(length(d), r) * step(r * 0.75, length(d - vec2<f32>(-0.35, 0.35) * r));
+      fill = max(fill, inside);
+    }
+  }
+  return vec2<f32>(ink, fill);
+}
+
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let pt = u.p1.y;
   let lat = max(u.p1.x, 2.0);
@@ -90,17 +119,14 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let nbed = -gbed / max(length(gbed), 1e-4);
 
   let q = px / pt;
-  // the desert: ochre card, mottled, with dunes inked in short strokes along the wind
+  // the desert: ochre card, mottled
   let mottle = noise2(q * 0.035) - 0.5;
   var col = vec3<f32>(0.851, 0.722, 0.478) + mottle * 0.05;
-  // dunes come in drifts, not rows: each row's dashes have their own length and spacing, and most of the
-  // desert is left bare card
-  let row = floor(q.y / 11.0);
-  let span = 19.0 + 17.0 * hash2(vec2<f32>(row, 4.2));
-  let dash = fract((q.x + row * 7.3) / span);
-  let long = 0.12 + 0.3 * hash2(vec2<f32>(row, 9.1));
-  let dune = stroke(abs(fract(q.y / 11.0) - 0.5) * 11.0 * pt, 0.8 * pt) * step(dash, long) * step(0.68, noise2(vec2<f32>(q.x * 0.012, row * 0.37)));
-  col = mix(col, vec3<f32>(0.47, 0.33, 0.18), dune * 0.75);
+  // dunes in fields, as a hand cuts them: crescents (barchans, horns downwind) clustered where the sand
+  // lies, each a little different, most of the desert bare card
+  let dune = dunes(q, pt);
+  col = mix(col, vec3<f32>(0.78, 0.62, 0.38), dune.y * 0.8);
+  col = mix(col, vec3<f32>(0.47, 0.33, 0.18), dune.x * 0.75);
   // the seabed's shadow on the desert, then the seabed
   let sh_bed = (1.0 - step(2.4 * pt, -dbed)) * step(dbed, 0.0) * step(0.25, dot(-nbed, light));
   col = col * (1.0 - 0.32 * sh_bed);

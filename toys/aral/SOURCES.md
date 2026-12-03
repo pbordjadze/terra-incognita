@@ -48,7 +48,9 @@ basin it feeds, along the ground's fall (the channels across the dried deltas ar
 Small Aral falls to about 35 m, between Wikipedia's "below 30 m" and the scientists' 40 m; a dike holds only what the
 river brings, so the north fills behind it once a Syr canal is shut); net evaporation 0.8 m a year; springs set so the basins settle near Micklin and Aladin's 2,100 and 4,300 km2;
 the pass the Small Aral spilled over before the dike, 40 m; the salt the fish bear (23 g/L); fish, boats and
-ships as signs, at poster scale, not counts; where the canals and fields stand along the rivers (cotton along the
+ships as signs, at poster scale, not counts (Aralsk's boats float off as soon as the water is back at the harbour,
+above 41 m, ahead of the fish); the tide staff by Aralsk (30 to 54 m, marked at the 1960 sea and the dike's 42 m),
+which no photograph shows there; where the canals and fields stand along the rivers (cotton along the
 Amu in Karakalpakstan, rice along the Syr at Kazaly, both true of the regions, not of these places).
 
 ## The data
@@ -97,7 +99,10 @@ pieces, `cut.rs`; the map's three sheets, `map.wgsl`, cut on a lattice of triang
 within each straight); each piece lies on the one under it and throws a small shadow from the lamps; the sea is
 re-cut each drawing, as a replacement cut-out is, the same cut for the same shore; pieces move on twos at 24
 exposures a second; the buildings of Moynaq and Aralsk hang in the air over their shadows, after Alimov; the
-ships and boats are whole pieces slid and tilted, the minimum of means. The print (`print.wgsl`) is a colour print
+ships and boats are whole pieces slid and tilted, the minimum of means. Each canal's gate is a red board on a pin, swung
+across or back in a quarter of a second, and a shut gate lets a pale tongue of water run down the river to the
+sea; the dunes are crescents cut from darker card, in fields; the dust storms are ochre and brown tongues with
+their shadows. The print (`print.wgsl`) is a colour print
 of the time, its grain new each exposure. **Invented:** the palette (no colour still of the film was fetched), the
 map itself (the film has none), the pen marks inked on the sheets, the print's warm fading.
 

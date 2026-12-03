@@ -20,7 +20,8 @@ const HULL: [f32; 3] = [0.17, 0.15, 0.14];
 const RUST: [f32; 3] = [0.56, 0.27, 0.13];
 const WHITE: [f32; 3] = [0.92, 0.90, 0.84];
 const RED: [f32; 3] = [0.76, 0.19, 0.12];
-const SALT: [f32; 3] = [0.95, 0.93, 0.88];
+const DUST: [f32; 3] = [0.62, 0.45, 0.27];
+const DUST_LIGHT: [f32; 3] = [0.78, 0.62, 0.40];
 
 pub struct Shot<'a> {
     pub map: &'a Map,
@@ -58,8 +59,12 @@ impl Shot<'_> {
             self.river(stand, r);
         }
         for r in 0..2 {
+            self.pulses(stand, r);
+        }
+        for r in 0..2 {
             self.canals(stand, r);
         }
+        self.gauge(stand);
         self.spill(stand);
         self.dike(stand);
         self.ships(stand);
@@ -127,48 +132,62 @@ impl Shot<'_> {
             let flows = self.sea.canal_flows(r, c);
             let (a, b) = (self.px(canal.head), self.px(canal.end));
             let seed = 60.0 + (r * 7 + c) as f32;
-            stand.piece(&bar(a, b, 4.2 * k), a, 0.0, Look::plain(DRY, seed));
+            stand.piece(&bar(a, b, 5.5 * k), a, 0.0, Look::plain(DRY, seed));
             if flows {
                 stand.flat(
-                    &bar(a, b, 2.4 * k),
+                    &bar(a, b, 3.4 * k),
                     a,
                     0.0,
                     Look::inked(WATER, Ink::Streaks, 0.6, seed),
                     1.0,
                 );
             }
-            // the gate at its head: a black board across it, down when shut, lifted aside when open
-            let ax = [canal.across[0], canal.across[1]];
-            let g = [a[0] + canal.out[0] * 4.0 * k, a[1] + canal.out[1] * 4.0 * k];
-            let lift = if self.sea.gates[r].get(c).copied().unwrap_or(true) {
-                4.5 * k
-            } else {
-                0.0
-            };
-            let g = [g[0] + ax[0] * lift, g[1] + ax[1] * lift];
-            let half = 4.2 * k;
-            stand.piece(
-                &bar(
-                    [g[0] - ax[0] * half, g[1] - ax[1] * half],
-                    [g[0] + ax[0] * half, g[1] + ax[1] * half],
-                    2.4 * k,
-                ),
-                g,
-                0.0,
-                Look::plain(RED, seed + 0.5),
-            );
-            // its handle: a white tab cut round, for a finger to take
-            let h = [
-                g[0] + ax[0] * (half + 2.6 * k),
-                g[1] + ax[1] * (half + 2.6 * k),
-            ];
-            stand.piece(
-                &ellipse(h, [2.6 * k, 2.6 * k], 8, 0.0),
-                h,
-                0.0,
-                Look::plain(WHITE, seed + 0.7),
-            );
+            self.gate(stand, r, c, a, seed);
         }
+    }
+
+    /// A canal's gate: a red board on a pin at the canal's head, a white handle at its free end, big enough
+    /// for a thumb. Shut, it lies across the canal; open, it is swung back beside it. Worked, it swings over
+    /// a quarter of a second, overshooting a little as a board flung on a pin does.
+    fn gate(&self, stand: &mut Stand, r: usize, c: usize, head: [f32; 2], seed: f32) {
+        let k = self.k();
+        let canal = &self.works.canals[r][c];
+        let (ax, out) = (canal.across, canal.out);
+        let open = self.sea.gates[r].get(c).copied().unwrap_or(true);
+        let t = self.life.swung[r].get(c).copied().unwrap_or(9.0);
+        let f = (t / 0.25).clamp(0.0, 1.0);
+        let ease = 1.0 - (1.0 - f).powi(3) + 0.12 * (f * std::f32::consts::PI).sin();
+        // the board's angle from lying across the canal (0) to swung back along it (1)
+        let swing = if open { ease } else { 1.0 - ease };
+        let th = swing * 1.35;
+        let len = 15.0 * k;
+        let pin = [
+            head[0] + out[0] * 5.0 * k - ax[0] * len * 0.5,
+            head[1] + out[1] * 5.0 * k - ax[1] * len * 0.5,
+        ];
+        let dir = [
+            ax[0] * th.cos() + out[0] * th.sin(),
+            ax[1] * th.cos() + out[1] * th.sin(),
+        ];
+        let end = [pin[0] + dir[0] * len, pin[1] + dir[1] * len];
+        stand.piece(
+            &bar(pin, end, 4.6 * k),
+            pin,
+            0.0,
+            Look::plain(RED, seed + 0.5),
+        );
+        stand.piece(
+            &ellipse(end, [4.4 * k, 4.4 * k], 9, 0.0),
+            end,
+            0.0,
+            Look::plain(WHITE, seed + 0.7),
+        );
+        stand.piece(
+            &ellipse(pin, [1.6 * k, 1.6 * k], 6, 0.0),
+            pin,
+            0.0,
+            Look::plain(INK, seed + 0.9),
+        );
     }
 
     /// Each canal's fields: four plots at its end, green and in boll (or in water, the rice) while the canal
@@ -505,7 +524,7 @@ impl Shot<'_> {
         }
     }
 
-    /// A dust storm: tongues of salt-white paper torn along the wind off the dry bed, swelling, sliding
+    /// A dust storm: tongues of ochre and brown paper, the dust and salt lifted together, torn along the wind off the dry bed, swelling, sliding
     /// downwind and thinning out.
     fn storms(&self, stand: &mut Stand) {
         let k = self.k();
@@ -513,7 +532,7 @@ impl Shot<'_> {
         let (wc, ws) = (wind.cos(), wind.sin());
         for s in &self.life.storms {
             let f = (s.age / s.life).clamp(0.0, 1.0);
-            let alpha = (f * std::f32::consts::PI).sin().powf(0.5) * 0.95;
+            let alpha = (f * std::f32::consts::PI).sin().powf(0.35);
             let grow = 0.7 + 1.1 * f;
             let o = self.px(s.at);
             let ride = f * 70.0 * k;
@@ -541,9 +560,9 @@ impl Shot<'_> {
                     k,
                 );
                 let look = if j % 2 == 0 {
-                    Look::plain(SALT, s.seed + j as f32)
+                    Look::plain(DUST, s.seed + j as f32)
                 } else {
-                    Look::inked(SALT, Ink::Streaks, 0.35, s.seed + j as f32)
+                    Look::inked(DUST_LIGHT, Ink::Streaks, 0.45, s.seed + j as f32)
                 };
                 let a = alpha * (1.0 - 0.15 * j as f32);
                 // lifted off the bed, it throws its shadow there, which is what shows it over salt
@@ -558,6 +577,98 @@ impl Shot<'_> {
                 );
                 stand.flat(&e, c, wind, look, a);
             }
+        }
+    }
+
+    /// Water let down a river by a gate shut: a pale tongue that runs down from the gate to the sea in about
+    /// a second, thinning as it goes.
+    fn pulses(&self, stand: &mut Stand, r: usize) {
+        let k = self.k();
+        let course = &self.map.rivers[r];
+        let n = course.len();
+        for &(river, from, age) in &self.life.pulses {
+            if river != r || n < 2 {
+                continue;
+            }
+            let fade = 1.0 - (age / crate::life::PULSE_LIFE).clamp(0.0, 1.0);
+            let at = from as f32 + age * 70.0;
+            let i = (at as usize).min(n - 2);
+            if self.map.depth(course[i], &self.sea.level) > 0.3 && age > 0.3 {
+                continue;
+            }
+            let fr = at - at.floor();
+            let c = [
+                course[i][0] + (course[i + 1][0] - course[i][0]) * fr,
+                course[i][1] + (course[i + 1][1] - course[i][1]) * fr,
+            ];
+            let o = self.px(c);
+            let (p0, p1) = (self.px(course[i]), self.px(course[i + 1]));
+            let a = (p1[1] - p0[1]).atan2(p1[0] - p0[0]);
+            let e = place(&ellipse([0.0, 0.0], [9.0, 2.6], 10, 0.0), o, a, k);
+            stand.flat(
+                &e,
+                o,
+                a,
+                Look::plain([0.80, 0.92, 0.95], 300.0 + r as f32),
+                0.9 * fade,
+            );
+        }
+    }
+
+    /// A tide staff by Aralsk: a strip of white card ruled every two metres from 30 m to 54 m, with a red
+    /// mark at the 1960 sea and a black one at the dike's 42 m, its blue band the Small Aral's level.
+    fn gauge(&self, stand: &mut Stand) {
+        let k = self.k();
+        let base = self.px([self.map.aralsk[0] + 34.0, self.map.aralsk[1] + 6.0]);
+        let (w, h) = (9.0 * k, 78.0 * k);
+        let (lo, hi) = (30.0f32, 54.0f32);
+        let y = |m: f32| base[1] - (m - lo) / (hi - lo) * h;
+        let rect = |y0: f32, y1: f32, x0: f32, x1: f32| {
+            vec![
+                [base[0] + x0, y0],
+                [base[0] + x1, y0],
+                [base[0] + x1, y1],
+                [base[0] + x0, y1],
+            ]
+        };
+        stand.piece(
+            &rect(y(hi), base[1], -w * 0.5, w * 0.5),
+            base,
+            0.0,
+            Look::plain(WHITE, 310.0),
+        );
+        let level = (self.sea.level[crate::sea::NORTH] as f32).clamp(lo, hi);
+        stand.flat(
+            &rect(y(level), base[1], -w * 0.5, w * 0.5),
+            base,
+            0.0,
+            Look::inked(WATER, Ink::Streaks, 0.4, 311.0),
+            1.0,
+        );
+        for m in (30..=54).step_by(2) {
+            let yy = y(m as f32);
+            let long = if m % 10 == 0 { 0.9 } else { 0.45 };
+            stand.flat(
+                &rect(yy - 0.35 * k, yy + 0.35 * k, -w * 0.5, -w * 0.5 + w * long),
+                base,
+                0.0,
+                Look::plain(INK, 312.0),
+                0.8,
+            );
+        }
+        for (m, col) in [(53.4, RED), (42.0, INK)] {
+            let yy = y(m);
+            stand.piece(
+                &rect(
+                    yy - 0.9 * k,
+                    yy + 0.9 * k,
+                    -w * 0.5 - 3.0 * k,
+                    w * 0.5 + 3.0 * k,
+                ),
+                base,
+                0.0,
+                Look::plain(col, 313.0 + m),
+            );
         }
     }
 }

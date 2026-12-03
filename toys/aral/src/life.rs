@@ -1,5 +1,5 @@
 //! What lives on the sea and what it leaves: Moynaq's fishing ships, afloat while the water is under them and
-//! left on the sand when it goes; Aralsk's boats, out after fish while the Small Aral is fresh and near; the
+//! left on the sand when it goes; Aralsk's boats, out while the Small Aral is back at the harbour; the
 //! fish themselves, which die as a basin's salt passes what they bear and come back when it freshens; and the
 //! dust storms the wind lifts off the dry seabed, salt and all.
 
@@ -77,7 +77,14 @@ pub struct Life {
     rng: u32,
     storm_wait: f32,
     t: f32,
+    /// Seconds since each gate was last worked (Amu's, then Syr's), for its swing.
+    pub swung: [[f32; 4]; 2],
+    /// Water let down a river by a gate shut: the river, the course point it left from, its age (s).
+    pub pulses: Vec<(usize, usize, f32)>,
 }
+
+/// How long a pulse of water let down a river lasts (s).
+pub const PULSE_LIFE: f32 = 2.4;
 
 /// Where Moynaq's ships lay at anchor in 1960 (cells north of the town, in the old bay).
 const SHIPS: [[f32; 2]; 4] = [[98.0, 552.0], [124.0, 538.0], [92.0, 524.0], [117.0, 508.0]];
@@ -112,6 +119,8 @@ impl Life {
             })
             .collect();
         Life {
+            swung: [[9.0; 4]; 2],
+            pulses: Vec::with_capacity(8),
             ships,
             boats,
             fish: Vec::with_capacity(16),
@@ -149,8 +158,25 @@ impl Life {
         None
     }
 
+    /// Gate `c` on river `r` was worked at course point `at`; shut, it lets a pulse of water down the river.
+    pub fn gate(&mut self, r: usize, c: usize, at: usize, shut: bool) {
+        if let Some(g) = self.swung.get_mut(r).and_then(|v| v.get_mut(c)) {
+            *g = 0.0;
+        }
+        if shut && self.pulses.len() < 8 {
+            self.pulses.push((r, at, 0.0));
+        }
+    }
+
     pub fn step(&mut self, map: &Map, sea: &Sea, dt: f32, calm: bool) {
         self.t += dt;
+        for g in self.swung.iter_mut().flatten() {
+            *g = (*g + dt).min(9.0);
+        }
+        for q in self.pulses.iter_mut() {
+            q.2 += dt;
+        }
+        self.pulses.retain(|q| q.2 < PULSE_LIFE);
         self.ships(map, sea, dt);
         self.boats(map, sea, dt);
         self.fish(map, sea, dt);
@@ -174,11 +200,12 @@ impl Life {
         }
     }
 
-    /// Aralsk's boats go out while the Small Aral has fish and its water is within reach of the town; they
+    /// Aralsk's boats go out while the Small Aral's water is within reach of the town; they
     /// fish near the shore nearest the harbour, and lie on the sand there when there is nothing to go for.
     fn boats(&mut self, map: &Map, sea: &Sea, dt: f32) {
         // (before the dike the Small Aral stood at 40 m, too low and far for Aralsk's boats)
-        let fishing = sea.fish_live(NORTH) && sea.level[NORTH] > 41.0;
+        // (the boats float off as soon as the water is back at the harbour; the fish follow as it freshens)
+        let fishing = sea.level[NORTH] > 41.0;
         // the water nearest the harbour, looking down the bay
         let mut shore = None;
         for k in 0..40 {
@@ -218,7 +245,7 @@ impl Life {
             let (dx, dy) = (b.to[0] - b.at[0], b.to[1] - b.at[1]);
             let d = dx.hypot(dy);
             if d > 0.3 {
-                let v = if out { 7.0 } else { 14.0 } * dt;
+                let v = if out { 16.0 } else { 14.0 } * dt;
                 let k = (v / d).min(1.0);
                 b.at = [b.at[0] + dx * k, b.at[1] + dy * k];
                 b.heading = dy.atan2(dx);
