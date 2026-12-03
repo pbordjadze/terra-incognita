@@ -17,3 +17,18 @@ Maker's answer: taken. A thin lossy ring at each shell's reef edge swallows part
 new heading is run up faster (a turn shows in about 2 s, never at the cost of a dropped frame); a lifted
 shell's water is smoothed out over a few cells; the lamp hangs lower, so the paper darkens off to the
 corners as a point lamp's does. · Conductor: continue
+
+## Round 2 · 2026-12-03 ET · build 8bb0ccf2 · critic: the maker (no fresh agent available)
+First: the same tank, the crests now a little broader; the rays run in from the top and part round
+the upper shell, one crossing the other in its lee | Weakest: the field still reads as one even egg-crate
+from edge to edge, so the lee's lattice is not yet a place of its own; a thin bright bar sits on the
+upstream edge of a shell where the meniscus meets the steep water | Change: clean parallel crests
+upstream and to the sides, the crossing only behind the islands | Couldn't judge: the feel of a finger,
+the phone's speaker, the chaos gate's frame times (the machine was shared with many builds; its timings
+moved in steps of 4 ms from frame to frame) | Ship: no
+Also: frame cost was found in the update, not the toy's own work (a step of the water about 0.1 ms; a
+frame's update 0.16 ms typical), the long frames being the machine's.
+Maker's answer: taken in part. The reef rim swallows more of the reflection (0.07 a step at the reef's
+edge, from 0.025): the crests upstream come out straighter and the lee's lattice stands as a wedge
+behind each island. The bright bar is left as the lamp's own (the water does stand steep there). ·
+Conductor: continue

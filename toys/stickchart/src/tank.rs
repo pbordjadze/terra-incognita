@@ -22,7 +22,7 @@ pub const DT: f32 = 1.0 / 60.0;
 /// The water over the top of a shoal, as a share of the deep water's depth.
 const SHALLOW: f32 = 0.5;
 /// How much the reef's rim takes from the water there each step.
-const RIM: f32 = 0.025;
+const RIM: f32 = 0.07;
 /// The most shells in the tank; another set down lifts the oldest.
 pub const MAX_SHELLS: usize = 6;
 
