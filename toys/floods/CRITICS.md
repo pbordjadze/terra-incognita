@@ -24,3 +24,19 @@ check's plans and `tools/toys/film.sh`, written in the critic's shape. A fresh c
 - **Kept:** the two layers (held paper, ink on the strip boiling), the scratched rain, the four card colours by
   season, the frogs.
 - **Couldn't judge:** the sound by ear; the frame rate on a phone.
+
+## Round 2 (December 3, 2026): stop here, a fresh critic owed (maker's look, not a fresh critic)
+
+- **Evidence:** the start, near and far films with sound, their contact sheets, and four half-size stills.
+- **First impression:** the round-1 fixes hold. In the far film the hatching at the upstream edge comes on
+  well before the dark water, and the blue-black front then crosses the red river from the left while the
+  pirogues ride over it: cause and effect read in one take. The near rain is the film's scratch ending in
+  colour, white lines over a grey card, red rivulets running down the sand into the river.
+- **Weakest, left open:** the Kennedy bridge, drawn from above at a slant, can still read as a ladder laid
+  across the water; in the start film the first seconds are much alike (season rain, red water, frogs), so the
+  year's turn shows only if one waits or touches; the sky away from a storm is mostly empty card.
+- **Kept:** everything from round 1.
+- **Why stop:** this round found only polish, and no fresh critic could be spawned in this session to
+  judge it; a third round by the same eyes would not be the check the brief means. A fresh critic is owed
+  before this toy goes to the owner.
+- **Couldn't judge:** the sound by ear; the frame rate on a phone.
