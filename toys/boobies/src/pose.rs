@@ -17,7 +17,7 @@ pub const CELL_W: f32 = 0.80;
 pub const GROUND: f32 = 0.20;
 pub const WATER: f32 = 0.36;
 /// The vec4s a bird takes in the press's uniform, and the scene's.
-pub const BIRD_V4: usize = 13;
+pub const BIRD_V4: usize = 14;
 pub const SCENE_V4: usize = 3;
 
 /// The behaviours the strips show: the male's displays (Animal Diversity Web: the high-stepping walk, sky
@@ -132,14 +132,15 @@ impl Bird {
         let c = add(hip, rot([0.015, 0.05], s.tilt));
         let ax = [0.125, 0.056];
         let shoulder = add(c, rot([0.095, 0.022], s.tilt));
-        let head = add(shoulder, dir(s.neck, 0.075));
+        let head = add(shoulder, dir(s.neck, 0.075 + 0.025 * s.wing.max(0.0)));
         let bill_a = add(head, dir(s.bill, 0.018));
         let bill_b = add(head, dir(s.bill, 0.105));
         let eye = add(head, rot([0.004, 0.009], s.bill));
-        // the wing hangs from the shoulder, along the back to the tail, and lifts tip-first
-        let root = add(c, rot([0.07, 0.03], s.tilt));
-        let wa = s.tilt + PI - 0.12 - s.wing * 1.75;
-        let wing_tip = add(root, dir(wa, 0.19 + 0.04 * s.wing.max(0.0)));
+        // the wing lies folded along the back to the tail and lifts tip-first; raised in display it stands
+        // nearly upright, its upper side turned forward, the far wing showing beside it
+        let root = add(c, rot([0.06, 0.03], s.tilt));
+        let wa = s.tilt + PI - 0.12 - s.wing * 2.0;
+        let wing_tip = add(root, dir(wa, 0.2 + 0.03 * s.wing.max(0.0)));
         let tail_a = add(c, rot([-0.11, 0.004], s.tilt));
         let tail_b = add(tail_a, dir(s.tilt + PI - s.tail, 0.07));
         let legs: [[[f32; 2]; 3]; 2] = std::array::from_fn(|i| {
@@ -147,9 +148,10 @@ impl Bird {
             let l = s.lift[i];
             let h = add(c, rot([-0.005 + side, -0.035], s.tilt));
             if s.flying {
-                // tucked under the tail
-                let a = add(h, rot([-0.06, -0.01], s.tilt));
-                return [h, a, a];
+                // tucked back under the tail, the webs showing
+                let a = add(h, rot([-0.05, -0.012], s.tilt));
+                let t = add(a, rot([-0.035, -0.004], s.tilt));
+                return [h, a, t];
             }
             let ankle = [hip[0] + side + 0.035 * l, 0.012 + s.rise * 0.2 + 0.07 * l];
             let toe = add(ankle, rot([0.07, -0.01], 0.95 * l));
@@ -175,12 +177,17 @@ impl Bird {
         v[3] = [0.027 * k, phd[0], phd[1], 0.016 * k];
         v[4] = [pba[0], pba[1], pbb[0], pbb[1]];
         v[5] = [pwr[0], pwr[1], pwt[0], pwt[1]];
-        v[6] = [0.04 * k, 0.024 * k, s.open, s.face];
+        v[6] = [
+            (0.05 + 0.03 * s.wing.max(0.0)) * k,
+            0.024 * k,
+            s.open,
+            s.face,
+        ];
         v[7] = [pta[0], pta[1], ptb[0], ptb[1]];
         for (i, leg) in legs.iter().enumerate() {
             let (h, a, t) = (p(leg[0]), p(leg[1]), p(leg[2]));
             let spread = if s.flying {
-                0.0
+                0.011 * k
             } else {
                 0.022 * k * (1.0 + 0.4 * s.lift[i])
             };
@@ -193,6 +200,7 @@ impl Bird {
         } else {
             [0.0; 4]
         };
+        v[13] = [s.wing.max(0.0), 0.0, 0.0, 0.0];
         Bird { v }
     }
 }

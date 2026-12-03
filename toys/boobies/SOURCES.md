@@ -36,8 +36,8 @@ Every page quoted here was fetched on December 3, 2026. What is drawn or invente
 **Drawn, not measured (`dance.rs`, `pose.rs`).** The order of the displays (sky pointing, parade, twig,
 parade, again), how many turns of the drum each lasts, and her answer as one threshold on his feet's blue are
 invented; so is her turning her back as the refusal (the sources say she chooses by the feet, not how she
-shows it). The two days the blue takes to fade are compressed into about ten seconds of turning, and a
-fishing trip restores it at once. In this toy the story runs on the drum: a stopped drum stops it. The poses
+shows it). The two days the blue takes to fade are compressed into about ten seconds of turning, and the
+fishing strip's two turns bring it back (the divers' tucked feet brighten as they fish). In this toy the story runs on the drum: a stopped drum stops it. The poses
 are drawn from the descriptions above, not traced from film. The palo santo, the stony lava, the low island
 on the horizon and the frigatebird crossing the sky stand for North Seymour (its frigatebird colony is well
 known; the island's outline is not any particular one's).
@@ -68,16 +68,21 @@ pictures, a strip of thirteen drawings 8.9 cm high round the inside (each drawin
 thirteen). Each behaviour is one strip, printed in two passes as a woodcut strip was: the block's black line
 (contours, feathers, hatching under the body, streaks on the head, the engraver's ruled sky and sea), then
 hand-coloured washes laid over it a little off the line, each drawing's differently, pooling at the edges
-(`print.wgsl`). A new dance is a new strip, printed a few drawings a frame into the other half of the strip
-texture and slid in whole (`press.rs`). The screen is an eye at the slits (`drum.wgsl`): each pixel's ray
+(`print.wgsl`). A new dance is a new strip, printed whole into the other half of the strip texture as
+the drum is next drawn, and slid in (`press.rs`). The screen is an eye at the slits (`drum.wgsl`): each pixel's ray
 meets the near wall, and only where a slit is going by does it carry on through the drum to the far wall,
 seeing the strip there as it stood when the slit passed. So the pictures stand still and advance one
 drawing a slit, several pairs side by side and each a drawing apart, squeezed sideways by the drum's turning
-and curved by its wall, as a real zoetrope shows them; nothing is animated but the drum. Below the strip the
-rays find the floor's printed paper disc, above it the far wall's own slits lit from the room.
+and curved by its wall, as a real zoetrope shows them; nothing is animated but the drum. The eye is level
+with the slits' tops, so above the strip it sees the far wall's own slits whole, open on the lamp-lit room
+and standing still between the pictures as the pictures do; the near wall's tin frames the view above and
+below.
 
 **Invented or changed.** The drawings are ours, in the manner of a hand-coloured woodcut strip, not copies
 of any strip. The red band with its gold scroll, the gilt lines and the brass rim are invented decoration.
+Where the slits sit on the wall (11 to 16 cm up, 1.5 cm over the strip) is our choice; the sources give
+only the drum's size. Sky pointing is drawn with both wings raised high behind the neck, tail cocked, bill
+to the sky.
 The eye holds each glimpse for most of the time between slits (persistence of vision is not this simple).
 **The flicker is softened at speed on purpose:** a turning zoetrope darkens the whole picture between
 glimpses ten or more times a second, a flash rate that can set off a seizure (WCAG 2.3.1; the kit's

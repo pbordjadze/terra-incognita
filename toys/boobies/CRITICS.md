@@ -1,8 +1,7 @@
 # Boobies: critic rounds
 
-The builder could not spawn a fresh critic agent in its session, so no independent round has been run; these
-are the builder's own notes from its renders, for the thread's critics to start from
-(painting-company's `process/critic.md`: a fresh critic each round, judging only shots and films).
+A fresh critic each round judges only the shots and the film (painting-company's `process/critic.md`). The
+builder could not spawn one itself; round 1 was run for it by the thread's coordinator.
 
 ## Builder's notes (December 3, 2026)
 
@@ -24,3 +23,28 @@ Open, for a critic to judge:
 - the fishing strip's flying birds read stiffly (the wing as one blade);
 - the shimmer at speed is faint: whether the zoetrope still reads as a zoetrope from a still frame;
 - the sound has not been heard by ear, only measured (about -15.5 LUFS).
+
+## Round 1 (December 3, 2026): ship no
+
+From the stills and the start film. Opens on action and is handsome at once (engraved sky, stippled ground,
+bright blue feet); the birds stand in place and change pose, so the trick works. But by 3 to 5 s it reads as
+an animated illustrated panorama in a gold frame, not a look through the slits of a spinning drum: the slits
+are small orange ticks on the rim, and a sixth of the screen between the rim and the strip is empty black.
+Only the crawl still feels like a zoetrope. Weakest: the sky-pointing wings, flat brown cones stuck on at an
+angle (real sky pointing raises the wings, turned so their upper sides face forward, tail cocked, bill up).
+Asked: wings that are wings, raised in display; the slit structure shown at speed as a steady dark wall in
+view (within the flashes limit), in the empty band; the fishing's tie to bluer feet made visible.
+Not judged: sound, gestures, whether her refusal reads as story.
+
+Done:
+- **Wings.** Each wing is now cut as a wing: a leading edge swelling to the wrist and running to the tip, a
+  trailing edge notched into its flight feathers, coverts scalloped over its fore part. Raised in sky
+  pointing it stands high behind a longer neck, and the far wing shows beside it, hatched in shadow.
+- **The slits.** The eye now stands level with the slits' tops, and the slits sit 1.5 cm over the strip, so
+  the empty band shows the far wall whole: tall slits open on the lamp-lit room, light spilling round them
+  onto the black tin, standing still between the pictures as the pictures do. That steady wall and its
+  slits are in every frame, at speed too, with no new flicker (flashes 0 to 1 a second, limit 3). The floor
+  disc mostly leaves the view, and the near wall's tin with a gilt line frames it above and below.
+- **Fishing and the feet.** The blue now comes back over the fishing strip's two turns, and the divers'
+  feet show, tucked blue under the tail, so the next display opens on bright feet. The stills tell it in
+  order: turned away (dull feet), fishing, then the parade again.

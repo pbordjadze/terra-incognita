@@ -12,15 +12,15 @@
 
 const R: f32 = 14.75;
 const H: f32 = 18.0;
-const SLIT_LO: f32 = 12.4;
-const SLIT_HI: f32 = 17.2;
+const SLIT_LO: f32 = 11.0;
+const SLIT_HI: f32 = 16.0;
 const STRIP_LO: f32 = 0.6;
 const STRIP_HI: f32 = 9.5;
 const SLIT_HALF: f32 = 0.0145; // radians: a slit 0.43 cm wide
 const N: f32 = 13.0;
 const TAU: f32 = 6.2831853;
-const EYE: vec3<f32> = vec3<f32>(0.0, 19.0, -26.75);
-const LOOK: vec3<f32> = vec3<f32>(0.0, 14.6, -14.75);
+const EYE: vec3<f32> = vec3<f32>(0.0, 16.1, -26.75);
+const LOOK: vec3<f32> = vec3<f32>(0.0, 13.6, -14.75);
 const FOV: f32 = 0.13; // tan of half the narrower side's view
 
 fn wrap(a: f32) -> f32 { return a - floor(a / TAU) * TAU; }
@@ -71,7 +71,8 @@ fn tin(p: vec3<f32>, local: f32, blur: f32) -> vec3<f32> {
   let px = 0.06;
   let gilt = vec3(0.62, 0.48, 0.22) * (0.5 + 0.8 * diff + spec);
   let lines = max(1.0 - smoothstep(0.05, 0.05 + px, abs(p.y - (SLIT_LO - 0.5))),
-              1.0 - smoothstep(0.05, 0.05 + px, abs(p.y - (H - 0.55))));
+              max(1.0 - smoothstep(0.05, 0.05 + px, abs(p.y - (SLIT_HI + 0.45))),
+                  1.0 - smoothstep(0.05, 0.05 + px, abs(p.y - (H - 0.55)))));
   c = mix(c, gilt, lines);
   if (p.y > 2.0 && p.y < SLIT_LO - 1.2) {
     let band = vec3(0.30, 0.045, 0.035) * (0.45 + diff) + vec3(0.5, 0.3, 0.2) * spec * 0.4;
@@ -134,10 +135,18 @@ fn inside(o: vec3<f32>, d: vec3<f32>, tf: f32, th: f32) -> vec3<f32> {
   let a = wrap(ang(p) - th);
   if (p.y >= STRIP_LO && p.y <= STRIP_HI) { return strip(a, p.y); }
   var c = vec3(0.02, 0.018, 0.017) * mix(0.6, 1.4, clamp(p.y / H, 0.0, 1.0));
+  let k = a / (TAU / N);
+  let off = abs(k - round(k)) * (TAU / N);
+  // the lamp's light spilling in through each slit onto the black tin round it
+  let vy = clamp((p.y - SLIT_LO + 2.5) / (SLIT_HI - SLIT_LO + 2.5), 0.0, 1.0);
+  c += vec3(0.16, 0.09, 0.04) * exp(-off * off / (SLIT_HALF * SLIT_HALF * 9.0)) * vy * u.p1.w;
   if (p.y > SLIT_LO && p.y < SLIT_HI) {
-    let k = a / (TAU / N);
-    let off = abs(k - round(k)) * (TAU / N);
-    c = mix(c, room(d) * 6.0 + vec3(0.25, 0.16, 0.07), 1.0 - smoothstep(SLIT_HALF * 0.6, SLIT_HALF * 1.1, off));
+    // through the slit, the parlour: its papered wall in the lamp's light
+    let paper = 0.8 + 0.2 * sin(p.y * 3.0);
+    let open = room(d) * 5.0 * paper + vec3(0.30, 0.18, 0.08) * u.p1.w;
+    c = mix(c, open, 1.0 - smoothstep(SLIT_HALF * 0.6, SLIT_HALF * 1.1, off));
+    // the slit's edges catch the light
+    c += vec3(0.35, 0.26, 0.12) * (1.0 - smoothstep(0.0, SLIT_HALF * 0.25, abs(off - SLIT_HALF * 0.9)));
   }
   return c;
 }

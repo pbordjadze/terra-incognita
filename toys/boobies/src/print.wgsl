@@ -6,9 +6,9 @@
 // press writes where it goes in the alpha, so a fed bird's feet are coloured afresh without printing again.
 //
 // A drawing's units: its height 1, its width 0.8, y up. `u.v[0]` is the cell on the strip in pixels;
-// `u.v[1..4]` the scene; then two birds of 13 vec4s each (pose.rs, `Bird::of`).
+// `u.v[1..4]` the scene; then two birds of 14 vec4s each (pose.rs, `Bird::of`).
 
-struct P { v: array<vec4<f32>, 30> };
+struct P { v: array<vec4<f32>, 32> };
 @group(0) @binding(0) var<uniform> u: P;
 
 struct VO { @builtin(position) pos: vec4<f32> };
@@ -49,18 +49,55 @@ fn fill(d: f32, px: f32) -> f32 { return 1.0 - smoothstep(-px * 0.5, px * 0.5, d
 // One bird's parts at p: the silhouette, the wing, the feet and legs, the bill, the head-and-neck, the tail.
 struct Parts { all: f32, body: f32, wing: f32, feet: f32, bill: f32, head: f32, tail: f32, eye: f32 };
 
-fn bv(b: i32, i: i32) -> vec4<f32> { return u.v[4 + b * 13 + i]; }
+fn bv(b: i32, i: i32) -> vec4<f32> { return u.v[4 + b * 14 + i]; }
+
+// A wing seen from the side, from its root at the shoulder to its tip: the leading edge swelling to the
+// wrist and running straight to the tip, the trailing edge cut into the tips of its flight feathers.
+// Returns (distance, along 0 root to 1 tip, across: 1 at the leading edge, -1 at the trailing).
+fn wing_at(p: vec2<f32>, root: vec2<f32>, tip: vec2<f32>, chord: f32, face: f32) -> vec3<f32> {
+  let L = max(length(tip - root), 1e-4);
+  let ax = (tip - root) / L;
+  let n = select(vec2(-ax.y, ax.x), vec2(ax.y, -ax.x), face > 0.0);
+  let q = p - root;
+  let x = dot(q, ax) / L;
+  let y = dot(q, n);
+  let xc = clamp(x, 0.0, 1.0);
+  let lead = chord * 0.62 * select((1.0 - xc) / 0.72, sqrt(xc / 0.28), xc < 0.28) + chord * 0.12;
+  let saw = fract(xc * 9.0);
+  let trail = chord * 0.42 * pow(1.0 - xc, 0.8) - chord * 0.16 * saw * smoothstep(0.15, 0.3, xc) + 0.002;
+  var d = max(y - lead, -y - trail);
+  d = max(d, max(-x * L, (x - 1.0) * L));
+  let across = select(y / max(trail, 1e-4), y / max(lead, 1e-4), y > 0.0);
+  return vec3(d, xc, clamp(across, -1.0, 1.0));
+}
+
+// The near wing, and raised in display the far one beside it, a little further back (x: distance to either;
+// y, z: the near wing's along and across; w: 1 where only the far wing is).
+fn wings(p: vec2<f32>, b: i32) -> vec4<f32> {
+  let v5 = bv(b, 5); let v6 = bv(b, 6); let raise = bv(b, 13).x;
+  let near = wing_at(p, v5.xy, v5.zw, v6.x, v6.w);
+  if (raise < 0.25) { return vec4(near, 0.0); }
+  let L = length(v5.zw - v5.xy);
+  let ax = (v5.zw - v5.xy) / max(L, 1e-4);
+  let n = select(vec2(-ax.y, ax.x), vec2(ax.y, -ax.x), v6.w > 0.0);
+  let a = 0.32 * smoothstep(0.25, 0.9, raise);
+  let root2 = v5.xy - n * v6.x * 0.2;
+  let tip2 = root2 + (ax * cos(a) - n * sin(a)) * L * 0.92;
+  let far = wing_at(p, root2, tip2, v6.x * 0.9, v6.w);
+  if (near.x <= 0.0 || near.x < far.x) { return vec4(near, 0.0); }
+  return vec4(far, 1.0);
+}
 
 fn parts(p: vec2<f32>, b: i32) -> Parts {
   var o: Parts;
   let v0 = bv(b, 0); let v1 = bv(b, 1); let v2 = bv(b, 2); let v3 = bv(b, 3); let v4 = bv(b, 4);
-  let v5 = bv(b, 5); let v6 = bv(b, 6); let v7 = bv(b, 7);
+  let v6 = bv(b, 6); let v7 = bv(b, 7);
   o.body = ell(p, v0.xy, v0.zw, v1.x);
   let neck = cap(p, v2.xy, v2.zw, v3.x, v3.x * 0.85);
   let head = length(p - v3.yz) - v1.y;
   o.head = min(neck, head);
   o.bill = cap(p, v4.xy, v4.zw, v3.w, v3.w * 0.15);
-  o.wing = cap(p, v5.xy, v5.zw, v6.x, v6.x * 0.12);
+  o.wing = wings(p, b).x;
   o.tail = cap(p, v7.xy, v7.zw, v6.y, v6.y * 0.15);
   o.eye = length(p - v1.zw) - v1.y * 0.30;
   var feet = 1.0;
@@ -82,22 +119,27 @@ fn bird_ink(p: vec2<f32>, b: i32, px: f32) -> f32 {
   if (o.all > 0.02) { return 0.0; }
   let w = px * 0.75;
   var ink = line(o.all, w * 1.3, px);
-  let v0 = bv(b, 0); let v1 = bv(b, 1); let v5 = bv(b, 5); let v6 = bv(b, 6);
+  let v0 = bv(b, 0); let v1 = bv(b, 1); let v6 = bv(b, 6);
   // the wing's edge where it lies over the body, and its feathers: primaries along it, coverts as scallops
   if (o.wing < 0.002) {
+    let wg = wings(p, b);
     ink = max(ink, line(o.wing, w, px));
-    // along the wing (0 root, 1 tip) and across it (-1 to 1)
-    let sg = seg(p, v5.xy, v5.zw);
-    let ax = normalize(v5.zw - v5.xy + vec2(1e-6, 0.0));
-    let across = (ax.x * (p.y - v5.y) - ax.y * (p.x - v5.x)) / max(mix(v6.x, v6.x * 0.12, sg.y), 1e-4);
-    let q = vec2(1.0 - 2.0 * sg.y, across);
-    let tip = smoothstep(0.45, 0.6, sg.y);
-    let prim = abs(fract(q.y * 3.2 + 0.5) - 0.5) * 2.0;
-    ink = max(ink, tip * (1.0 - smoothstep(0.12, 0.24, prim)) * step(o.wing, -px));
-    let sc = vec2(q.x * 4.5, q.y * 3.0);
+    // where the near wing lies over the far one, its edge
+    if (wg.w < 0.5) { ink = max(ink, line(wg.x, w, px)); }
+    let along = wg.y;
+    let across = wg.z;
+    // the flight feathers: lines from the trailing edge's notches running out toward the tip
+    let tip = smoothstep(0.25, 0.4, along);
+    let fl = abs(fract(along * 9.0 + (1.0 - across) * 0.9) - 0.5) * 2.0;
+    ink = max(ink, tip * (1.0 - smoothstep(0.08, 0.2, fl)) * step(across, 0.55) * step(o.wing, -px));
+    // the coverts: rows of scallops over the wing's fore part
+    let sc = vec2(along * 13.0, across * 2.5);
     let cell = fract(sc) - vec2(0.5, 0.15);
     let arc = abs(length(cell) - 0.45);
-    ink = max(ink, (1.0 - tip) * (1.0 - smoothstep(0.03, 0.09, arc)) * step(o.wing, -px * 1.5) * 0.85);
+    let fore = smoothstep(0.2, 0.6, across) + (1.0 - smoothstep(0.2, 0.35, along));
+    ink = max(ink, clamp(fore, 0.0, 1.0) * (1.0 - smoothstep(0.03, 0.09, arc)) * step(o.wing, -px * 1.5) * 0.8);
+    // the far wing in shadow: hatched
+    if (wg.w > 0.5) { ink = max(ink, 0.5 * (1.0 - smoothstep(0.2, 0.5, abs(fract((p.x + p.y) * 230.0) - 0.5) * 2.0))); }
   }
   // hatching under the body: diagonal strokes thickening toward the belly's shadow
   if (o.body < 0.0 && o.wing > 0.0) {
@@ -145,7 +187,7 @@ fn bird_wash(p: vec2<f32>, b: i32, px: f32) -> vec4<f32> {
   var c = vec4(1.0, 1.0, 1.0, 0.0);
   if (o.head < 0.0) { c = vec4(0.93, 0.83, 0.70, 1.0); }
   if (o.body < 0.0 && q.y > 0.35) { c = vec4(0.60, 0.44, 0.30, 1.0); }
-  if (o.wing < 0.0) { c = vec4(0.52, 0.37, 0.24, 1.0); }
+  if (o.wing < 0.0) { c = select(vec4(0.52, 0.37, 0.24, 1.0), vec4(0.44, 0.31, 0.21, 1.0), wings(p, b).w > 0.5); }
   if (o.tail < 0.0) { c = vec4(0.40, 0.30, 0.22, 1.0); }
   if (o.bill < 0.0) { c = vec4(0.55, 0.62, 0.70, 1.0); }
   if (o.eye < 0.0) { c = vec4(1.0, 0.86, 0.25, 1.0); }
