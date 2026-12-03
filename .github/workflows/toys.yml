@@ -186,7 +186,7 @@ jobs:
           cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 3 --seconds 20 --quiet 10 --rate 44100 | tee build/out/listen-44k.log || ok=false
           if $ok; then exit 0; fi
           if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
-          echo "::warning::the listening monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/listen.log"
+          echo "::warning::the listening monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/listen.log, listen-44k.log"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: '${{ matrix.toy }}-check${{ matrix.part }}', path: toys/build/out, if-no-files-found: error }
@@ -231,8 +231,10 @@ jobs:
         run: |
           CRATES=$(python3 -c 'import json, os; print(",".join(json.loads(os.environ["CHECK"])))')
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
-          xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES"
-          xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES" --webgl
+          ok=true
+          xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES" || ok=false
+          xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES" --webgl || ok=false
+          $ok
       - name: Push the web branch
         if: ${{ github.ref_name == 'main' }}
         env:

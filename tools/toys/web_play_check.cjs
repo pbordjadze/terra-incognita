@@ -34,7 +34,8 @@ const PHONE = { width: 390, height: 844 };
 // each door of Terra's: its id and the crate it opens (its `open: rooms::open::<crate::Toy>`)
 function doors() {
   const dir = path.join(__dirname, '../../toys/terra/src/doors');
-  return fs.readdirSync(dir).flatMap(f => fs.readFileSync(path.join(dir, f), 'utf8').split(/(?=\bid: ")/).slice(1)
+  // (backlog.rs holds the finished toys held back behind Terra's `backlog` feature, not in a web build)
+  return fs.readdirSync(dir).filter(f => f !== 'backlog.rs').flatMap(f => fs.readFileSync(path.join(dir, f), 'utf8').split(/(?=\bid: ")/).slice(1)
     .map(e => ({ id: e.match(/id: "([a-z]+)"/)[1], crate: (e.match(/open::<([a-z_]+)::/) || e.match(/\b([a-z_]+)::/) || [])[1] })));
 }
 const ids = () => doors().map(d => d.id);
@@ -44,7 +45,8 @@ const SAMPLE = ['murmuration', 'quake', 'victoria', 'strokkur', 'aurora'];
 const MOST = 8;
 function changed(crates) {
   const all = doors(), own = all.filter(d => crates.includes(d.crate)).map(d => d.id);
-  return (own.length ? own : SAMPLE).slice(0, MOST);
+  // (none of its own, or every toy: a change to what they share, which the plan checks in every toy)
+  return (own.length && own.length < all.length ? own : SAMPLE).slice(0, MOST);
 }
 
 function args() {
@@ -284,7 +286,8 @@ async function play(b, o, id) {
   for (const id of list) {
     const r = await play(b, o, id);
     // a device lost on SwiftShader, with nothing else wrong, is the machine's (reported, not failed)
-    const lostOnly = r.lost && r.bad.every(x => /never opened|lost its device|draws nothing|did not open|stopped/.test(x));
+    // (the page reloads itself on a lost device: the steps after it find their page gone)
+    const lostOnly = r.lost && r.bad.every(x => /never opened|lost its device|draws nothing|did not open|stopped|Execution context was destroyed|navigat|Target .*closed/.test(x));
     console.log(`${id}: ${r.bad.length ? (lostOnly ? 'LOST its device (SwiftShader)' : 'FAILED') : 'ok'} (${r.s.toFixed(0)} s; ${r.notes.join('; ')})`);
     for (const x of r.bad) console.log('    ' + x);
     if (r.bad.length) (lostOnly ? lost : failed).push(id);
