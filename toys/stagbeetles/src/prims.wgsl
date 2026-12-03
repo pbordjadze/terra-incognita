@@ -115,29 +115,64 @@ struct FO { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 };
   let rd = view_dir();
   let hn = hit(i, ro, rd);
   if (hn.x < 0.0) { discard; }
-  let n = hn.yzw;
   let p = ro + rd * hn.x;
   let kind = i.look.y;
   let seed = i.look.z;
-  // the surface: a shell's fine pits and its polish worn in patches; wire's draw marks; wax's drips
-  let lp = (p - i.c.xyz) * 9.0 + vec3<f32>(seed * 3.7, seed * 1.3, 0.0);
-  let pit = noise3(lp * 2.2);
+  // the surface. A dried beetle is not polished: its head and thorax are finely granulate and dull, its
+  // wing cases satin with a fine net of lines, its legs and jaws pitted chitin; the polish is worn in
+  // patches, and a museum's dust sits on what faces up. Wire shows its draw marks, wax its drips.
+  let q = p - i.c.xyz;
+  let lp = q * 9.0 + vec3<f32>(seed * 3.7, seed * 1.3, 0.0);
+  let fine = lp * 2.2;
+  let n0 = noise3(fine);
+  let g = vec3<f32>(noise3(fine + vec3<f32>(0.2, 0.0, 0.0)) - n0, noise3(fine + vec3<f32>(0.0, 0.2, 0.0)) - n0, noise3(fine + vec3<f32>(0.0, 0.0, 0.2)) - n0) / 0.2;
   let patch_ = noise3(lp * 0.35);
+  var bump = 0.0;
   var alb = i.mat.rgb * (0.82 + 0.36 * patch_);
-  var spec = i.look.x * (0.55 + 0.6 * pit);
-  if (kind > 0.5 && kind < 1.5) { spec = spec * (0.7 + 0.6 * noise3(vec3<f32>(dot(p, vec3<f32>(1.0)) * 40.0, seed, 0.0))); }
-  if (kind > 2.5 && kind < 3.5) { alb = alb * (0.8 + 0.3 * noise3(lp * 0.4)); spec = i.look.x; }
+  var spec = i.look.x * (0.45 + 0.7 * smoothstep(0.3, 0.7, patch_));
+  if (kind < 0.5) {
+    // head and thorax: granulate, nearly matte
+    bump = 0.16;
+    spec = spec * (0.5 + 0.6 * n0);
+  } else if (kind < 1.5) {
+    bump = 0.03;
+    spec = spec * (0.7 + 0.6 * noise3(vec3<f32>(dot(p, vec3<f32>(1.0)) * 40.0, seed, 0.0)));
+  } else if (kind < 2.5) {
+    bump = 0.08;
+  } else if (kind < 3.5) {
+    alb = alb * (0.8 + 0.3 * noise3(lp * 0.4));
+    spec = i.look.x;
+  } else if (kind > 4.5 && kind < 5.5) {
+    // wing cases: in the case's own frame, faint lines along it and a fine net between
+    let pl = vec3<f32>(dot(i.m0.xyz, q), dot(i.m1.xyz, q), dot(i.m2.xyz, q));
+    let lines = 0.5 + 0.5 * sin(pl.y * 38.0 + 2.0 * noise3(fine * 0.5));
+    bump = 0.06;
+    alb = alb * (0.9 + 0.16 * lines);
+    spec = spec * (0.75 + 0.35 * lines) * (0.7 + 0.5 * n0);
+  } else if (kind > 5.5) {
+    // legs and jaws: pitted, and the legs' edges furred with short golden hairs
+    bump = 0.1;
+    spec = spec * (0.6 + 0.6 * n0);
+  }
+  let n = normalize(hn.yzw - bump * (g - hn.yzw * dot(g, hn.yzw)));
+  // dust in the dull places that face up
+  let dust = smoothstep(0.55, 0.85, noise3(lp * 0.6 + vec3<f32>(7.0))) * max(n.z, 0.0) * select(0.0, 1.0, kind < 0.5 || kind > 4.5);
+  alb = mix(alb, vec3<f32>(0.2, 0.18, 0.15), dust * 0.35);
+  spec = spec * (1.0 - 0.7 * dust);
   let l = normalize(u.light.xyz);
   let v = -rd;
   let hv = normalize(l + v);
+  let ndh = max(dot(n, hv), 0.0);
   let key = max(dot(n, l), 0.0);
   let fill = 0.16 + 0.12 * n.z;
-  let gl = pow(max(dot(n, hv), 0.0), i.mat.w) * spec * 2.2;
-  let sheen = pow(max(dot(n, hv), 0.0), i.mat.w * 0.15) * spec * 0.12;
-  let fres = pow(1.0 - max(dot(n, v), 0.0), 4.0) * spec * 0.35;
+  let gl = pow(ndh, i.mat.w) * spec * 1.4;
+  let sheen = pow(ndh, i.mat.w * 0.12) * spec * 0.3;
+  let rim = 1.0 - max(dot(n, v), 0.0);
+  let fres = pow(rim, 4.0) * spec * 0.3;
+  let hair = select(0.0, 1.0, kind > 5.5 && i.c.w < 0.5) * pow(rim, 2.0) * smoothstep(0.45, 0.8, noise3(vec3<f32>(fine.x * 3.0, fine.y * 3.0, fine.z * 0.3))) * 0.35;
   let lamp = vec3<f32>(1.0, 0.9, 0.76);
   let lit = pool(p);
-  let col = (alb * (key * 1.2 * lamp + fill * vec3<f32>(0.55, 0.62, 0.8)) + (gl + sheen) * lamp + fres * vec3<f32>(0.6, 0.66, 0.8)) * lit;
+  let col = (alb * (key * 1.2 * lamp + fill * vec3<f32>(0.55, 0.62, 0.8)) + (gl + sheen) * lamp + fres * vec3<f32>(0.6, 0.66, 0.8) + hair * vec3<f32>(0.5, 0.36, 0.18) * (0.4 + key)) * lit;
   var o: FO;
   o.color = vec4<f32>(col, 1.0);
   o.depth = clamp(hn.x / 600.0, 0.0, 1.0);

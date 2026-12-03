@@ -72,8 +72,16 @@ the page's own words, this file says so. Where a page refused the fetch, this fi
   The Lithuanian encyclopaedia (https://www.vle.lt/straipsnis/lietuvos-kinas-1897-1940/) credits "V.
   Starevičiaus Kaune sukurtas eksperimentinis lėlių filmas *Elniaragių kova*" as the start of Lithuanian
   animation.
-  - Built: glossy chestnut puppets of ellipsoids, wire legs as thin dull capsules, a blob of red sealing
-    wax at each coxa, and a thread above each flying puppet (`puppet.rs`).
+  - Built (`puppet.rs`, `prims.wgsl`), following Starewicz's own account that the legs and jaws went back
+    on with thin wires:
+    - flat, dried shells: satin wing cases with a fine net of lines, and a dull, granulate head and thorax
+      with some museum dust on top;
+    - antlers as broad blades, each with two small teeth near the base, the big inner tooth and a
+      forked tip;
+    - elbowed antennae ending in a fanned club;
+    - each leg the beetle's own: a flat thigh, a toothed shin and a foot of beads and a claw. Each leg sits
+      on a grey wire that shows at the hip under a blob of red sealing wax, and on some legs at the knee;
+    - a thread above each flying puppet.
   - Frames: the picture is exposed 16 times a second (`EXPOSURES`); between exposures nothing on the
     screen moves.
   - Pose by pose: a gait has four poses a stride, and the animator's hand sets each puppet a little off

@@ -109,13 +109,10 @@ fn leaf(q: vec2<f32>, c: vec2<f32>, ang: f32, len: f32) -> f32 {
   return inside;
 }
 
-fn twig(ro: vec3<f32>) -> vec4<f32> {
-  // in the plane 4 cm behind the branch's middle
-  let y = 3.0;
+// An oak twig from `a` to `b` (x, z) in the plane `y` behind the branch, its leaves spread `spread` from it.
+fn twig(ro: vec3<f32>, a: vec2<f32>, b: vec2<f32>, y: f32, spread: f32) -> vec4<f32> {
   let q = vec2<f32>(ro.x, ro.z + (ro.y - y) * u.cam.w / u.cam.z);
   let qx = q.x; let qz = q.y;
-  let a = vec2<f32>(-4.0, 3.0);
-  let b = vec2<f32>(-9.0, 12.5);
   let ab = b - a;
   let h = clamp(dot(vec2<f32>(qx, qz) - a, ab) / dot(ab, ab), 0.0, 1.0);
   let stem = length(vec2<f32>(qx, qz) - a - ab * h) - (0.2 - 0.12 * h);
@@ -126,7 +123,7 @@ fn twig(ro: vec3<f32>) -> vec4<f32> {
     let fk = f32(k);
     let at = a + ab * (0.35 + 0.13 * fk);
     let side = select(-1.0, 1.0, k % 2 == 0);
-    let ang = 1.9 + side * 0.9 + 0.2 * sin(fk * 2.3);
+    let ang = spread + side * 0.9 + 0.2 * sin(fk * 2.3);
     let lf = leaf(vec2<f32>(qx, qz), at, ang, 3.0 + 0.6 * sin(fk * 1.7));
     if (lf > 0.5 && cover < 0.5) { cover = 1.0; shade = 0.55 + 0.35 * hash2(vec2<f32>(fk, 2.0)); }
   }
@@ -137,8 +134,11 @@ fn twig(ro: vec3<f32>) -> vec4<f32> {
   let px = i.pos.xy;
   let ro = ray_o(px);
   var col = backdrop(px);
-  let tw = twig(ro);
+  // a twig of the oak reaching in from the left, another hanging from above on the right
+  let tw = twig(ro, vec2<f32>(-4.0, 3.0), vec2<f32>(-9.0, 12.5), 3.0, 1.9);
   col = mix(col, tw.rgb, tw.a);
+  let hang = twig(ro, vec2<f32>(9.5, 26.0), vec2<f32>(3.5, 13.0), 5.0, -1.3);
+  col = mix(col, hang.rgb * 0.8, hang.a);
   let hb = hit_branch(ro);
   if (hb.w > 0.5) { col = bark(ro, hb); }
   return vec4<f32>(col, 1.0);

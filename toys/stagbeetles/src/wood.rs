@@ -112,9 +112,9 @@ impl Wood {
     /// in, a fourth out of sight.
     pub fn new() -> Wood {
         let mut b = vec![
-            Beetle::new(0, Sex::Male, 1.08, SAP_X - 5.6),
-            Beetle::new(1, Sex::Male, 0.97, SAP_X + 0.2),
-            Beetle::new(2, Sex::Female, 0.74, SAP_X + 1.5),
+            Beetle::new(0, Sex::Male, 1.08, SAP_X - 2.9),
+            Beetle::new(1, Sex::Male, 0.97, SAP_X + 2.9),
+            Beetle::new(2, Sex::Female, 0.74, SAP_X),
             Beetle::new(3, Sex::Male, 0.9, -5.0),
             Beetle::new(4, Sex::Male, 1.0, 8.0),
         ];
@@ -140,10 +140,10 @@ impl Wood {
         b[2].yaw = -1.9;
         b[2].act = Act::Drink;
         b[3].act = Act::Fly {
-            t: 0.9,
-            dur: 4.0,
-            from: [-14.0, 3.0, 20.0],
-            to: [-5.5, 0.0, top(-5.5)],
+            t: 0.0,
+            dur: 6.0,
+            from: [14.0, 3.0, 20.0],
+            to: [6.0, 0.0, top(6.0)],
             land: true,
         };
         b[4].act = Act::Away { t: 9.0 };
@@ -237,6 +237,19 @@ impl Wood {
         b.yaw = if dx >= 0.0 { 0.0 } else { std::f64::consts::PI };
         b.x = b.p[0];
         b.y = b.p[1];
+        // someone took the place while it flew: it goes round again instead of landing on them
+        let taken = land
+            && t >= dur
+            && (0..self.beetles.len()).any(|j| {
+                j != i
+                    && self.beetles[j].on_bark()
+                    && (to[0] - self.beetles[j].x).abs() < self.room(i, j)
+            });
+        if taken {
+            self.take_off(i);
+            return;
+        }
+        let b = &mut self.beetles[i];
         if t >= dur {
             if land {
                 b.x = to[0].clamp(-REACH, REACH);
@@ -264,9 +277,9 @@ impl Wood {
     fn goal_for(&mut self, i: usize) -> f64 {
         let b = &self.beetles[i];
         if self.on[SAP_RULE] || b.sex == Sex::Female {
-            // a male comes to the sap from the side he's on, and stops a body's length short of the female
+            // a male comes to the sap from the side he's on, and stops a body's length short of it
             let side = if b.x < SAP_X { -1.0 } else { 1.0 };
-            let off = if b.sex == Sex::Female { 1.5 } else { 3.3 };
+            let off = if b.sex == Sex::Female { 0.0 } else { 3.3 };
             SAP_X + side * off
         } else {
             self.rng.range(-REACH, REACH)
@@ -275,11 +288,11 @@ impl Wood {
 
     fn walk(&mut self, i: usize, dt: f64, goal: f64) {
         let sap = self.on[SAP_RULE];
-        let b = &mut self.beetles[i];
+        let b = &self.beetles[i];
         let d = goal - b.x;
         if d.abs() < 0.15 {
             if (sap && (b.x - SAP_X).abs() < 3.0) || b.sex == Sex::Female {
-                b.act = Act::Drink;
+                self.beetles[i].act = Act::Drink;
             } else {
                 let g = self.goal_for(i);
                 self.beetles[i].act = Act::Walk { goal: g };
@@ -287,12 +300,65 @@ impl Wood {
             return;
         }
         let want = if d > 0.0 { 0.0 } else { std::f64::consts::PI };
-        if b.turn_to(want, dt) {
-            let speed = 1.6 * b.size;
-            b.x += d.signum() * (speed * dt).min(d.abs());
+        let step = d.signum() * (1.6 * b.size * dt).min(d.abs());
+        let blocked = self.blocked(i, b.x + step);
+        let b = &mut self.beetles[i];
+        // someone in the way: it waits (two free males meet; the others move on in time)
+        if !blocked && b.turn_to(want, dt) {
+            b.x += step;
             b.gait += dt * 1.6;
         }
         b.relax(dt);
+    }
+
+    /// The room beetle `i` keeps from beetle `j` along the bark: their bodies and jaws, end to end.
+    fn room(&self, i: usize, j: usize) -> f64 {
+        let (a, b) = (&self.beetles[i], &self.beetles[j]);
+        // one on the far side of the branch (the female at the sap) can be passed closer
+        let near = if (a.y - b.y).abs() > 0.8 { 0.6 } else { 1.0 };
+        2.7 * (a.size + b.size) * near
+    }
+
+    /// Whether beetle `i` at `x` would be inside the room of another on the bark that it's nearer to than
+    /// it is now.
+    fn blocked(&self, i: usize, x: f64) -> bool {
+        let now = self.beetles[i].x;
+        (0..self.beetles.len()).any(|j| {
+            let Some(at) = self.place(j) else {
+                return false;
+            };
+            j != i && (x - at).abs() < self.room(i, j) && (x - at).abs() < (now - at).abs()
+        })
+    }
+
+    /// Where beetle `j` is (or is about to be) on the bark, if it's there or landing.
+    fn place(&self, j: usize) -> Option<f64> {
+        let o = &self.beetles[j];
+        match o.act {
+            Act::Fly { to, land: true, .. } => Some(to[0]),
+            _ if o.on_bark() => Some(o.x),
+            _ => None,
+        }
+    }
+
+    /// The nearest place to `x` on the bark where beetle `i` can land without landing on anyone, if any.
+    fn clear(&self, i: usize, x: f64) -> Option<f64> {
+        let free = |c: f64| {
+            (0..self.beetles.len()).all(|j| {
+                j == i
+                    || self
+                        .place(j)
+                        .is_none_or(|at| (c - at).abs() >= self.room(i, j) + 0.5)
+            })
+        };
+        for k in 0..40 {
+            let d = 0.5 * (k / 2) as f64 * if k % 2 == 0 { 1.0 } else { -1.0 };
+            let c = (x + d).clamp(-REACH, REACH);
+            if free(c) {
+                return Some(c);
+            }
+        }
+        None
     }
 
     fn drink(&mut self, i: usize, dt: f64) {
@@ -508,7 +574,11 @@ impl Wood {
     pub fn fly_in(&mut self, i: usize, x: f64) {
         let side = if self.rng.unit() < 0.5 { -1.0 } else { 1.0 };
         let from = [side * 14.0, 4.0, 17.0 + 6.0 * self.rng.unit()];
-        let x = x.clamp(-REACH, REACH);
+        let Some(x) = self.clear(i, x.clamp(-REACH, REACH)) else {
+            // no room on the bark: it keeps away a while longer
+            self.beetles[i].act = Act::Away { t: 3.0 };
+            return;
+        };
         let b = &mut self.beetles[i];
         b.rear = 0.0;
         b.open = 0.3;
@@ -608,6 +678,7 @@ impl Wood {
                     })
             })?;
         self.release(pick);
+        let x = self.clear(pick, x).unwrap_or(x);
         let face = if SAP_X > x { 0.0 } else { std::f64::consts::PI };
         let b = &mut self.beetles[pick];
         b.x = x;
@@ -699,38 +770,5 @@ impl Wood {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_evening_keeps_going_and_stays_finite() {
-        let mut w = Wood::new();
-        let mut throws = 0;
-        for _ in 0..(60 * 180) {
-            w.run(1.0 / 60.0);
-            throws += w.events.iter().filter(|e| **e == Event::Throw).count();
-            w.events.clear();
-            for b in &w.beetles {
-                assert!(b.p.iter().all(|v| v.is_finite()));
-                assert!(b.x.abs() < 40.0);
-            }
-        }
-        assert!(throws >= 4, "only {throws} throws in three minutes");
-    }
-
-    #[test]
-    fn without_claws_fights_end_in_a_push() {
-        let mut w = Wood::new();
-        w.on[GRIP] = false;
-        let mut lifts = 0;
-        for _ in 0..(60 * 60) {
-            w.run(1.0 / 60.0);
-            lifts += w
-                .beetles
-                .iter()
-                .filter(|b| matches!(b.act, Act::Lift { .. }))
-                .count();
-        }
-        assert_eq!(lifts, 0);
-    }
-}
+#[path = "wood_tests.rs"]
+mod tests;

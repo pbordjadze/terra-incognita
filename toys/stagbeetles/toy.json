@@ -1,9 +1,5 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. It ships only inside Terra, behind its backlog feature until released.",
   "name": "Stag Beetles",
-  "bundleIdentifier": "com.pbordjadze.toy.stagbeetles",
-  "perf": {
-    "slice_ms": 90,
-    "why": "measured Dec 3, 2026 by the monkey (seeds 1 to 3, 30 s, twice) on a 4-core cloud machine shared with other builds: warming slices up to 14 to 60 ms, frames 0.1 ms 1 in 100. The long slice is the first of the set's 24 bands, where Mesa's lavapipe compiles the set's ray-marched shader on the CPU at its first draw and waits for it; the other bands take 3 to 8 ms, and more bands (40) did not shorten the first. On a phone the shader is the GPU's. About 1.5 times the worst seen."
-  }
+  "bundleIdentifier": "com.pbordjadze.toy.stagbeetles"
 }

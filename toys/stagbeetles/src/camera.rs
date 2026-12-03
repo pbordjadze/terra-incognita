@@ -3,6 +3,8 @@
 //! it (`prims.wgsl`), and the projector showing the last exposure as a tinted print (`projector.wgsl`).
 
 use crate::puppet::Prim;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use toy_kit::later::Later;
 use toy_kit::Gpu;
 
@@ -11,8 +13,8 @@ const SET: &str = include_str!("set.wgsl");
 const PRIMS: &str = include_str!("prims.wgsl");
 const PROJECTOR: &str = include_str!("projector.wgsl");
 
-/// The most pieces one exposure lays (five puppets of about sixty, the froth, the threads).
-pub const MAX_PRIMS: usize = 480;
+/// The most pieces one exposure lays (five puppets of about ninety, the froth, the threads).
+pub const MAX_PRIMS: usize = 640;
 /// The set is built in this many bands, one a frame.
 const BANDS: u32 = 24;
 /// What the set and the exposures are kept in: light, and finer in the darks than linear bytes.
@@ -47,10 +49,12 @@ pub struct Camera {
     instances: wgpu::Buffer,
     pipes: Later<Pipes>,
     targets: Targets,
-    /// the next band of the set to build (BANDS once it's whole)
+    /// the next band of the set to build, after the first slice's single pixel (past BANDS once it's whole)
     band: u32,
     /// whether an exposure has been made since the set was finished
     exposed: bool,
+    /// whether the last band's work is done on the GPU (set from its completion callback)
+    idle: Arc<AtomicBool>,
 }
 
 fn texture(
@@ -361,6 +365,7 @@ impl Camera {
             pipes,
             targets,
             band: 0,
+            idle: Arc::new(AtomicBool::new(true)),
             exposed: false,
         }
     }
@@ -372,7 +377,7 @@ impl Camera {
 
     /// Whether the set is whole.
     pub fn built(&self) -> bool {
-        self.band >= BANDS
+        self.band > BANDS
     }
 
     pub fn resize(&mut self, gpu: &Gpu, size: [u32; 2]) {
@@ -395,8 +400,13 @@ impl Camera {
         }
         let pipes = self.pipes.wait();
         let [w, h] = self.targets.size;
+        // the first slice only clears and draws one pixel: a software rasteriser compiles the set's shader at
+        // its first draw, and that cost then stands alone; the bands follow
         let k = self.band;
-        let (y0, y1) = (h * k / BANDS, h * (k + 1) / BANDS);
+        let (x1, y0, y1) = match k {
+            0 => (1, 0, 1),
+            _ => (w.max(1), h * (k - 1) / BANDS, h * k / BANDS),
+        };
         let view = self.targets.set.create_view(&Default::default());
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
@@ -421,15 +431,29 @@ impl Camera {
                 multiview_mask: None,
             });
             if y1 > y0 {
-                pass.set_scissor_rect(0, y0, w.max(1), y1 - y0);
+                pass.set_scissor_rect(0, y0, x1, y1 - y0);
                 pass.set_pipeline(&pipes.set);
                 pass.set_bind_group(0, &self.targets.read_frame, &[]);
                 pass.draw(0..3, 0..1);
             }
         }
         gpu.queue.submit([enc.finish()]);
+        // the next band waits for this one, rather than a slice standing still while the GPU (or a software
+        // rasteriser compiling the shader at its first draw) catches up
+        self.idle.store(false, Ordering::Release);
+        let idle = self.idle.clone();
+        gpu.queue
+            .on_submitted_work_done(move || idle.store(true, Ordering::Release));
         self.band += 1;
         self.built()
+    }
+
+    /// Whether the last band is done on the GPU; asks the device without waiting.
+    pub fn idle(&self, gpu: &Gpu) -> bool {
+        if !self.idle.load(Ordering::Acquire) {
+            let _ = gpu.device.poll(wgpu::PollType::Poll);
+        }
+        self.idle.load(Ordering::Acquire)
     }
 
     /// Makes an exposure: the set, the puppets' shadows on it, the puppets.

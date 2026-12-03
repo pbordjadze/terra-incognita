@@ -231,7 +231,10 @@ impl Toy for StagBeetles {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        if !self.camera.ready() {
+        if self.camera.built() {
+            return true;
+        }
+        if !self.camera.ready() || !self.camera.idle(&ctx.gpu) {
             return false;
         }
         let u = self.uniforms();
