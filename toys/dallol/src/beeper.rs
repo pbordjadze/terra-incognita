@@ -4,14 +4,14 @@
 //! FOR loop of short BEEPs; noise is the bit flipped at random, as programs did by sending bytes of the
 //! ROM to the port.
 //!
-//! The same OUT that flips the speaker sets the border's colour (bits 0–2), so this program, like the
-//! ROM's tape loader, changes the border's colour on every edge: each note stripes the border as the
-//! beam passes, a thin stripe for a high note, a wide one for a low. The loader striped red and cyan,
-//! blue and yellow; this program stripes blue on black, two colours of nearly the same brightness, so
-//! the border shimmers and never flashes.
+//! The same OUT that flips the speaker sets the border's colour (bits 0–2), and the ROM's tape loader
+//! changes the border's colour on every edge: while the tape loads, each edge stripes the border as the
+//! beam passes. The loader striped red and cyan, blue and yellow; here blue on black, two colours of
+//! nearly the same brightness, so the border shimmers and never flashes. Between loads the program
+//! leaves the border black.
 //!
 //! The simulation schedules the notes (`Beeper`); the audio thread plays the same notes in order
-//! (`Speaker`); the border reads the schedule at each raster line's moment.
+//! (`Speaker`); while loading, the border reads the schedule at each raster line's moment.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};

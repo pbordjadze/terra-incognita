@@ -13,9 +13,9 @@
 use crate::vent::Vent;
 
 pub const W: usize = 256;
-pub const H: usize = 112;
+pub const H: usize = 136;
 /// The section's top row on the Spectrum's screen.
-pub const TOP: usize = 80;
+pub const TOP: usize = 56;
 
 pub const AIR: u8 = 0;
 pub const SALT: u8 = 1;
@@ -37,7 +37,7 @@ pub const STEP: f32 = 1.0 / 30.0;
 /// The most brine pixels the field holds before the springs ease off.
 const MOST_BRINE: usize = 7000;
 /// The most flying drops (a geyser's).
-const MOST_DROPS: usize = 260;
+const MOST_DROPS: usize = 400;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {

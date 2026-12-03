@@ -80,11 +80,12 @@ pub struct Place {
 }
 
 impl Place {
-    /// The picture as large as a whole number of pixels a pixel allows with a little border round it
-    /// (or smaller than one, in a small card).
+    /// The picture as wide as the glass (on a tall phone; as tall as it on a wide one), the border
+    /// filling the rest, as a television's did round the picture; a whole number of pixels a pixel
+    /// when that loses no more than a tenth of the width.
     pub fn of(w: f32, h: f32) -> Place {
-        let fit = (w / 264.0).min(h / 200.0);
-        let scale = if fit >= 1.0 {
+        let fit = (w / 256.0).min(h / 192.0);
+        let scale = if fit >= 1.0 && fit.floor() >= fit * 0.9 {
             fit.floor()
         } else {
             fit.max(0.05)

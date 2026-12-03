@@ -1,4 +1,4 @@
-{ "_": "A shake is LOAD \"\": the pilot tone stripes the border, then a new field's picture arrives byte by byte in the display file's own order over the old colours, then its attributes.", "size": [1179, 2556], "ppp": 3, "seconds": 6, "fps": 30,
+{ "_": "A shake is LOAD \"\": the screen cleared with the loader's messages, the pilot tone and data striping the border, the new field's bitmap arriving a third at a time in the display file's own order, then its colours.", "size": [1179, 2556], "ppp": 3, "seconds": 6, "fps": 30,
   "events": [ { "t": 1.0, "shake": true } ],
   "film": { "from": 0.5, "to": 6.0, "every": 0.05 },
   "shots": [0.9, 1.5, 2.3, 2.9, 3.6, 4.2, 5.5], "audio": true }

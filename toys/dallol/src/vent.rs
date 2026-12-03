@@ -267,9 +267,9 @@ fn jet(f: &mut Field, i: usize) {
     let from = level.min(f.vents[i].top).saturating_sub(2) as f32;
     let push = 0.55 + 0.45 * (f.vents[i].spout / 1.3).clamp(0.0, 1.0);
     let t = f.t;
-    for _ in 0..4 {
-        let a = (f.rand() - 0.5) * 0.3;
-        let s = (85.0 + 45.0 * f.rand()) * push;
+    for _ in 0..6 {
+        let a = (f.rand() - 0.5) * 0.35;
+        let s = (110.0 + 60.0 * f.rand()) * push;
         let jx = f.rand() - 0.5;
         f.throw(Drop {
             x: x as f32 + jx,

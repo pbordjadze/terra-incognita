@@ -65,8 +65,8 @@ const BRINE_FERROUS: [Stage; 2] = [
     st(f32::MAX, GREEN | B, GREEN | B, 0),
 ];
 
-/// The paper behind the section where there is nothing: the plain, in the blue before sunrise.
-pub const PLAIN: u8 = BLUE;
+/// The salt plain round the dome: pale, the white of salt a long while in the air.
+pub const PLAIN: u8 = WHITE;
 
 /// A dither's pattern: of four pixels in a 2×2, `mix` of them take the second colour (0 none, 1 one,
 /// 2 a checkerboard, 3 three, 4 all).

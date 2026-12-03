@@ -4,26 +4,23 @@
 //! the two colours most of its pixels want (`Screen::paint_cell`); then the moving figures drawn over
 //! in ink, which turns each cell they touch to their colour: the clash, kept.
 
-use crate::brine::{at, Field, TOP};
+use crate::brine::{at, Field, AIR, GAS, TOP};
 use crate::colour::{self, B, BLACK, BLUE, MAGENTA, PLAIN, RED, WHITE, YELLOW};
 use crate::guide::Guide;
 use crate::screen::{Screen, H, W};
 use crate::sprites::{Caravan, Sprite, GUIDE};
 
 /// The horizon (the Spectrum's pixel row) and the sun on it.
-pub const HORIZON: usize = 72;
-pub const SUN: [f32; 2] = [206.0, 72.0];
+pub const HORIZON: usize = 48;
+pub const SUN: [f32; 2] = [206.0, 48.0];
 const SUN_R: f32 = 11.0;
 
 /// The dawn: from black overhead through blue, magenta and red to yellow at the horizon, a pair of
 /// colours a character row and how far into the second it has come at its top and bottom.
-const SKY: [(u8, u8, f32, f32); 9] = [
-    (BLACK, BLUE, 0.0, 0.45),
-    (BLACK, BLUE, 0.55, 1.0),
-    (BLUE, MAGENTA, 0.0, 0.45),
-    (BLUE, MAGENTA, 0.55, 1.0),
-    (MAGENTA, RED, 0.0, 0.45),
-    (MAGENTA, RED, 0.55, 1.0),
+const SKY: [(u8, u8, f32, f32); 6] = [
+    (BLACK, BLUE, 0.1, 0.7),
+    (BLUE, MAGENTA, 0.1, 0.6),
+    (MAGENTA, RED, 0.1, 0.6),
     (RED | B, YELLOW | B, 0.1, 0.5),
     (RED | B, YELLOW | B, 0.6, 1.0),
     (YELLOW | B, YELLOW | B, 0.0, 0.0),
@@ -36,7 +33,7 @@ fn bayer(x: usize, y: usize) -> f32 {
 }
 
 fn sky(x: usize, y: usize) -> u8 {
-    let (a, b, t0, t1) = SKY[(y / 8).min(8)];
+    let (a, b, t0, t1) = SKY[(y / 8).min(5)];
     let k = (y % 8) as f32 / 7.0;
     let t = t0 + (t1 - t0) * k;
     let dx = x as f32 - SUN[0];
@@ -51,13 +48,15 @@ fn sky(x: usize, y: usize) -> u8 {
     }
 }
 
-/// The salt flat beyond the dome: blue before sunrise, its polygons' ridges in white dashes that close
-/// up toward you.
+/// The salt flat round the dome, pale, its polygons' ridges in dashed lines that open out toward you.
 fn plain(x: usize, y: usize) -> u8 {
-    let r = y - HORIZON;
-    let gap = [0, 11, 0, 8, 0, 6, 0, 4][r.min(7)];
-    if gap > 0 && (x + r * 5).is_multiple_of(gap) {
-        WHITE
+    let r = y.saturating_sub(HORIZON);
+    // the ridges' rows, closer together toward the horizon, their dashes longer toward you
+    let k = ((2.0 * r as f32 + 0.25).sqrt() - 0.5) as usize;
+    let ridge = r > 0 && k * (k + 1) / 2 == r;
+    let gap = 6 + 2 * k;
+    if ridge && (x + k * 7) % gap < gap / 2 + 1 {
+        YELLOW
     } else {
         PLAIN
     }
@@ -66,7 +65,10 @@ fn plain(x: usize, y: usize) -> u8 {
 /// What one pixel of the section wants.
 fn section(f: &Field, x: usize, y: usize) -> u8 {
     let i = at(x, y - TOP);
-    colour::wanted(f.cells[i], f.t - f.born[i], x, y, f.on[crate::brine::RUST])
+    match f.cells[i] {
+        AIR | GAS => plain(x, y),
+        c => colour::wanted(c, f.t - f.born[i], x, y, f.on[crate::brine::RUST]),
+    }
 }
 
 /// A bubble's burst, drawn for a moment: where, and how long it has left (s).
@@ -132,20 +134,19 @@ impl Program {
                 s.paint_cell(cx, cy, &self.wanted, flash);
             }
         }
-        // the geyser's drops in flight, plotted in green ink wherever they are
+        // the geyser's drops in flight, plotted in green ink wherever they are, two pixels long
         for d in &f.drops {
-            s.plot(
-                d.x.round() as i32,
-                TOP as i32 + d.y.round() as i32,
-                colour::GREEN,
-            );
+            let (x, y) = (d.x.round() as i32, TOP as i32 + d.y.round() as i32);
+            s.plot(x, y, colour::GREEN);
+            s.plot(x, y + d.vy.signum() as i32, colour::GREEN);
         }
         // bubbles bursting: a ring of white spray for a moment
         for p in splashes {
             let (x, y) = (p.x.round() as i32, TOP as i32 + p.y.round() as i32);
             let ring: &[(i32, i32)] = if p.big { &SPLASH_BIG } else { &SPLASH };
             for (dx, dy) in ring {
-                s.plot(x + dx, y + dy, WHITE);
+                let ink = spray(s, x + dx, y + dy);
+                s.plot(x + dx, y + dy, ink);
             }
         }
         for (x, sp) in caravan.figures() {
@@ -168,6 +169,19 @@ fn contrast(s: &Screen, x: i32, y: i32) -> u8 {
     let paper = (s.attr_at(cx, cy) >> 3) & 7;
     if matches!(paper, WHITE | YELLOW | colour::CYAN | colour::GREEN) {
         BLACK
+    } else {
+        WHITE
+    }
+}
+
+/// The spray's ink: white, or green over the pale plain where white would not show.
+fn spray(s: &Screen, x: i32, y: i32) -> u8 {
+    let (cx, cy) = (
+        (x.clamp(0, W as i32 - 1) / 8) as usize,
+        (y.clamp(0, H as i32 - 1) / 8) as usize,
+    );
+    if (s.attr_at(cx, cy) >> 3) & 7 == WHITE {
+        colour::GREEN
     } else {
         WHITE
     }

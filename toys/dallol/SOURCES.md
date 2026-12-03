@@ -74,8 +74,11 @@ the dawn, the dome's shape and its strata.
 
 **Invented:** the border's colour per raster line as a phone's tall glass shows it (a television showed
 about 48 lines above the picture; the phone shows several hundred, and the frame's 312 lines run on into the
-next); the scale (a whole number of glass pixels to a Spectrum pixel); the loading's length (three seconds,
-not twenty); the art.
+next); the picture as wide as the glass, at a whole number of glass pixels to a Spectrum pixel only when that
+loses little; the loading's length (under three seconds, not twenty) and its messages ("Program: dallol",
+"Bytes: dallol"), drawn in letters of the toy's own, not the ROM's font; the art: a dome whose buried
+terraces show in the section in layers of the colours they had (mostly yellow, green, each layer's top
+rusted), red-rimmed pools on its steps, and the pale salt plain round it.
 
 ## The sound: the beeper
 
@@ -100,8 +103,8 @@ not twenty); the art.
   heats, then noise at the boil; a geyser noise and a fall; a spring going dry two low notes; feet clicks; a
   crust breaking a burst of noise. A shake plays the tape: the pilot at 807 Hz, the sync, then the data.
 
-**Invented:** the border striped by every note, the program flipping the border's colour with the speaker as
-the loader does; and its colours, blue and black rather than the loader's red and cyan, blue and yellow, so
+**Invented:** the border striped only while the tape loads, black and still otherwise; and the stripes'
+colours, blue and black rather than the loader's red and cyan, blue and yellow, so
 that a large area of the glass never changes brightness fast (those pairs would flash, WCAG 2.3.1). The data's
 sound drawn as the bit flipped at random about 3000 times a second (the two pulse lengths' mean), not real
 bytes. Which sound goes with which event, and every pitch and length.

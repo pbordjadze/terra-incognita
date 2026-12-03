@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dallol's icon (toys/dallol/icon.png, 1024 px) cut from the toy's own screen: a 96-pixel square of the
-Spectrum's picture round the dome's top and the sun, scaled up by whole pixels (nearest), so the icon is the
-display file as the ULA shows it. The name and the final icon are the owner's.
+Spectrum's picture round the dome's top, each Spectrum pixel read at its middle and scaled up by whole pixels
+(nearest), so the icon is the display file as the ULA shows it. The name and the final icon are the owner's.
 
     cd toys && cargo run --release -p dallol --bin dallol-check -- play dallol/plans/start.json build/dallol/out
     python3 tools/toys/dallol/icon.py toys/build/dallol/out/006.00.png
@@ -18,12 +18,18 @@ def main(shot: str) -> None:
     im = Image.open(shot).convert('RGB')
     w, h = im.size
     # the picture's place on the glass, as ula.rs's Place::of lays it
-    scale = max(1, int(min(w / 264, h / 200)))
+    fit = min(w / 256, h / 192)
+    scale = float(int(fit)) if fit >= 1 and int(fit) >= fit * 0.9 else fit
     ox, oy = round((w - 256 * scale) / 2), round((h - 192 * scale) / 2)
-    # a square of the Spectrum's pixels: x 112..208, y 40..136 (the chimneys, the horizon, the sun)
-    x0, y0, side = 112, 40, 96
-    box = (ox + x0 * scale, oy + y0 * scale, ox + (x0 + side) * scale, oy + (y0 + side) * scale)
-    tile = im.crop(box).resize((side, side), Image.Resampling.NEAREST)
+    # a square of the Spectrum's pixels: x 80..176, y 48..144 (the chimneys, the terraces, the plain)
+    x0, y0, side = 80, 48, 96
+    xs = [int(ox + (x0 + x + 0.5) * scale) for x in range(side)]
+    ys = [int(oy + (y0 + y + 0.5) * scale) for y in range(side)]
+    rows = [im.crop((0, gy, w, gy + 1)) for gy in ys]
+    tile = Image.new('RGB', (side, side))
+    for y, row in enumerate(rows):
+        for x, gx in enumerate(xs):
+            tile.paste(row.crop((gx, 0, gx + 1, 1)), (x, y))
     tile.resize((1024, 1024), Image.Resampling.NEAREST).save(ROOT / 'toys' / 'dallol' / 'icon.png')
 
 

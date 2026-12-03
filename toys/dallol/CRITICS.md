@@ -28,3 +28,29 @@ Left open (for the critics):
   caravan, geyser and colour changes carry it;
 - "Salt falls out as it cools" off shows only slowly (the chimneys stop rising, brine runs off);
 - no one has heard the beeper on a phone.
+
+## Round 1 · 2026-12-03 05:43 ET · build 02f137fb · critic (fresh, from the thread)
+
+First: the Spectrum picture in the middle third of a black phone; the dithered dawn and the caravan read at
+once; solid blue below the horizon reads as sea; the dome a stepped brown dither pyramid, its colours thin
+strips on top that barely move; with almost every beep, blue/black stripes strobe across most of the phone.
+Sound reads authentic. | Weakest: the beeper-driven border on a tall phone reads as a glitch; the loading
+still (flat grey, faint shapes) reads as a crash; the phenomenon too small, the blue ground says ocean. |
+Change: the colour terraces as the picture, the ground pale salt; full-screen stripes for loading only, a
+quiet steady border between; loading as a Spectrum loading (stripes, the bitmap's thirds, then colours);
+consider using more of the tall phone. | Couldn't judge: touch feel; the geyser (a small green spray);
+clash/FLASH in motion; whether colours age. | Ship: no
+
+Maker's answer: taken.
+- Border: black and still except while the tape loads; the beeper no longer stripes it.
+- The picture fills the glass's width (a whole number of pixels a pixel only when that loses under a
+  tenth), so the border is the calm black above and below.
+- The section starts higher (horizon 48, sky six rows) so the dome is two thirds of the picture; its
+  buried terraces show in layers of the colours they had (mostly yellow, green bands, each layer's top
+  rusted orange), more even terrace steps holding pools 5 px deep, green near the top to yellow lower,
+  behind red rims; no brown core.
+- The ground round the dome is the pale salt plain (white paper, yellow ridge dashes), no blue anywhere
+  below the horizon; spray over it turns green so it still shows.
+- Loading: the cleared screen shows "Program: dallol" / "Bytes: dallol" in the toy's own letters, a shorter
+  pilot, the stripes, the bitmap arriving a third at a time, then the colours.
+- Geyser: half again as many drops, faster (it now climbs into the sky), drawn two pixels long.

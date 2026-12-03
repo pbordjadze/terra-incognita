@@ -1,17 +1,42 @@
-//! The field as the toy opens on it: a low dome of salt stepped in terraces with rims, pools held
-//! behind the rims, three springs running with their cones, and the pillars of springs long dry, the
-//! salt older (and rustier) the deeper it lies.
+//! The field as the toy opens on it: a dome of salt stepped in terraces with red rims, pools held
+//! behind the rims, three springs running with their cones, and the pillars of springs long dry; under
+//! the skin the terraces of springs long buried, layer on layer, each the colour it had when covered.
 
 use crate::brine::{at, Field, BRINE, H, SALT, W};
 use crate::vent::Vent;
 
 /// The terraces' step (pixels) and their rims' height.
-const STEP: usize = 9;
-const RIM: usize = 2;
+const STEP: usize = 11;
+const RIM: usize = 5;
+
+/// The buried terraces as they come, top down: each one's age (s, so its colour) and thickness (px).
+const STRATA: [(f32, f32); 8] = [
+    (70.0, 9.0),
+    (44.0, 4.0),
+    (80.0, 12.0),
+    (60.0, 6.0),
+    (80.0, 9.0),
+    (30.0, 3.0),
+    (75.0, 11.0),
+    (50.0, 5.0),
+];
+
+/// The layer `depth` pixels down falls in: its age, and how far into it (px).
+fn strata(depth: f32) -> (f32, f32) {
+    let whole: f32 = STRATA.iter().map(|l| l.1).sum();
+    let mut d = depth % whole;
+    for &(age, thick) in &STRATA {
+        if d < thick {
+            return (age, d);
+        }
+        d -= thick;
+    }
+    (STRATA[0].0, 0.0)
+}
 
 fn raw(x: usize) -> f32 {
     let u = (x as f32 - 128.0) / 128.0;
-    26.0 + 48.0 * u.abs().powf(2.0)
+    14.0 + 70.0 * u.abs().powf(1.3)
 }
 
 fn terrace(x: usize) -> usize {
@@ -44,18 +69,31 @@ pub fn field(seed: u32) -> Field {
     for x in 0..W {
         let s = surface(x);
         let young = 1.0 - ((x as f32 - 128.0).abs() / 128.0).powi(2);
+        let fx = x as f32;
+        let wave =
+            3.0 * (fx * 0.05).sin() + 2.0 * (fx * 0.013 + 1.0).sin() + 1.5 * (fx * 0.21).sin();
+        // the buried surfaces lie as the dome did, layer on layer
+        let lie = raw(x);
         for y in s..H {
             let d = (y - s) as f32;
-            // the strata: young at the top near the middle, older and rustier down and outward
-            let top = 10.0 + 110.0 * (1.0 - young);
-            // under the young skin, the buried terraces of older springs in bands, yellow to brown
-            let band = 0.5 + 0.5 * (d * 0.2 + x as f32 * 0.006).sin();
-            let deep = if d < 8.0 {
-                top + d * 9.0
+            let under = y as f32 - lie + wave;
+            // the skin: young near the middle, older outward; under it the terraces of springs long
+            // buried, each layer the colour it had when the next covered it, its top rusted while it
+            // lay open
+            let age = if d < 3.0 && rim(x) {
+                // a rim, iron-red where the brine spills over it
+                115.0 + 20.0 * (1.0 - young)
+            } else if d < 3.0 {
+                4.0 + 90.0 * (1.0 - young)
             } else {
-                200.0 + 130.0 * band * band * band
+                let (layer, into) = strata(under.max(0.0));
+                if into < 1.0 {
+                    110.0
+                } else {
+                    layer
+                }
             };
-            let born = -(deep + 6.0 * noise(&mut f));
+            let born = -(age + 4.0 * noise(&mut f));
             f.set(x, y, SALT, born);
         }
     }
@@ -94,7 +132,7 @@ fn pools(f: &mut Field) {
         let s = surface(x);
         let k = terrace(x) as f32;
         for y in s.saturating_sub(RIM)..s {
-            let born = -(8.0 + 14.0 * (k - 3.0).max(0.0) + 6.0 * noise(f));
+            let born = -(6.0 + 10.0 * (k - 2.0).max(0.0) + 6.0 * noise(f));
             f.set(x, y, BRINE, born);
         }
     }

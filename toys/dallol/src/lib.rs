@@ -6,7 +6,8 @@
 //!
 //! Drawn as a ZX Spectrum program would draw it (`scene.rs` into `screen.rs`'s display file, read out
 //! by `ula.rs` as the ULA did): 256×192 pixels, one ink and one paper to each 8×8 cell, BRIGHT and
-//! FLASH, the border striped by the beeper (`beeper.rs`), the only sound, one bit. A tap opens a
+//! FLASH, the border still and black but for the tape's stripes while it loads, the beeper (`beeper.rs`)
+//! the only sound, one bit. A tap opens a
 //! spring; a hold heats one until it boils and throws its brine up; a drag walks the guide along the
 //! rims; a shake loads the field again from tape (`tape.rs`).
 
@@ -144,14 +145,16 @@ impl Dallol {
         }
     }
 
-    /// The border's colour on each raster line down the glass, as the program writes port 254 with the
-    /// speaker's bit: the beeper's bit as the beam passed each line, blue when it was up, black when down.
+    /// The border's colour on each raster line down the glass. While the tape loads, the loader's
+    /// stripes: the speaker's bit as the beam passed each line, blue when it was up, black when down.
+    /// Otherwise the program leaves it black, still.
     fn stripe(&mut self) {
         let lines = self.lines();
+        let loading = self.tape.is_some() && !self.steady;
         let t0 = self.t - 0.02;
         for l in 0..lines {
             let t = t0 + l as f64 * beeper::LINE_S;
-            let up = !self.steady && self.beeper.level(t).unwrap_or(false);
+            let up = loading && self.beeper.level(t).unwrap_or(false);
             self.border[l] = if up { colour::BLUE } else { colour::BLACK };
         }
     }
