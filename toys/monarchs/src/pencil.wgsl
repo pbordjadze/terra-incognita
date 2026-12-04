@@ -40,10 +40,10 @@ fn vnoise(x: vec2f) -> f32 {
   let i = floor(x);
   let f = fract(x);
   let k = vec2u(vec2i(i) + vec2i(4096));
-  let a = h01(k.x * 73856093u ^ k.y * 19349663u);
-  let b = h01((k.x + 1u) * 73856093u ^ k.y * 19349663u);
-  let c = h01(k.x * 73856093u ^ (k.y + 1u) * 19349663u);
-  let d = h01((k.x + 1u) * 73856093u ^ (k.y + 1u) * 19349663u);
+  let a = h01((k.x * 73856093u) ^ (k.y * 19349663u));
+  let b = h01(((k.x + 1u) * 73856093u) ^ (k.y * 19349663u));
+  let c = h01((k.x * 73856093u) ^ ((k.y + 1u) * 19349663u));
+  let d = h01(((k.x + 1u) * 73856093u) ^ ((k.y + 1u) * 19349663u));
   let t = f * f * (3.0 - 2.0 * f);
   return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
 }
@@ -117,7 +117,7 @@ struct Mark {
 
 fn mark(vi: u32, m: Mark, drawing: u32) -> VOut {
   var o: VOut;
-  let seed = (m.tag >> 16u) * 2654435761u ^ (drawing * 0x9e3779b9u);
+  let seed = ((m.tag >> 16u) * 2654435761u) ^ (drawing * 0x9e3779b9u);
   let shade = unpack(m.shade);
   let lit = unpack(m.lit);
   let boil = lit.a * 255.0 / 40.0 * u.sun.w * 1.6;

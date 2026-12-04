@@ -26,7 +26,34 @@ pub struct Gpu {
     pub strict: bool,
 }
 
+/// A toy's own word that this GPU can't make it (a limit it needs that the device lacks, found before the
+/// work that would fail is left to a `Later`): Terra refuses the toy out loud for it, as for a validation
+/// error raised while the toy is made (`Gpu::checked`), instead of opening it black.
+#[derive(Debug)]
+pub struct CantMake(pub String);
+
+impl std::fmt::Display for CantMake {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for CantMake {}
+
 impl Gpu {
+    /// Ok if one uniform binding may hold `bytes` here; else a [`CantMake`] (WebGL2 and OpenGL ES allow
+    /// 16 KB, where Metal, Vulkan and WebGPU allow 64).
+    pub fn holds_uniform(&self, bytes: u64, what: &str) -> anyhow::Result<()> {
+        let most = self.device.limits().max_uniform_buffer_binding_size;
+        if bytes > most {
+            return Err(CantMake(format!(
+                "this GPU can't make it: {what} needs a {bytes}-byte uniform, and it binds {most}"
+            ))
+            .into());
+        }
+        Ok(())
+    }
+
     /// A device for a surface (or none: offscreen). Prefers the platform's own backend.
     pub async fn new(
         instance: &wgpu::Instance,
@@ -114,7 +141,7 @@ impl Gpu {
     /// Runs `f` (a toy being made), and gives back what it made with the first validation error it raised
     /// on the device, if any: a pipeline or binding this GPU can't make (compute or storage on OpenGL ES),
     /// so the caller can refuse the toy instead of showing it black. In the headless check such an error
-    /// stays fatal. On the web the error can't be waited for, so none is reported there.
+    /// stays fatal. On WebGPU the error can't be waited for, so none is reported there (WebGL2's is).
     pub fn checked<R>(&self, f: impl FnOnce() -> R) -> (R, Option<String>) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -131,7 +158,24 @@ impl Gpu {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            (f(), None)
+            // WebGL2 runs wgpu's own core in the page, so its scope's answer is there at once: a toy needing
+            // what WebGL2 lacks (compute, storage, a large uniform) is refused there as on OpenGL ES. WebGPU
+            // answers only between frames: no scope there, so its errors still reach the log.
+            if self.adapter_info.backend != wgpu::Backend::Gl {
+                return (f(), None);
+            }
+            let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let made = f();
+            let mut pop = std::pin::pin!(scope.pop());
+            let waker = std::task::Waker::noop();
+            let error = match std::future::Future::poll(
+                pop.as_mut(),
+                &mut std::task::Context::from_waker(waker),
+            ) {
+                std::task::Poll::Ready(e) => e.map(|e| e.to_string()),
+                std::task::Poll::Pending => None,
+            };
+            (made, error)
         }
     }
 

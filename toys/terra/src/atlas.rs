@@ -137,7 +137,12 @@ impl Terra {
         // rather than opened black)
         let gpu = ctx.gpu.clone();
         let (opened, refused) = gpu.checked(|| (self.life.doors[i].open)(ctx, &self.assets));
-        let gpu_refused = refused.is_some();
+        // (or the toy said so itself: a limit it needs, found before it left the work to a Later)
+        let gpu_refused = refused.is_some()
+            || opened
+                .as_ref()
+                .err()
+                .is_some_and(|e| e.downcast_ref::<toy_kit::gpu::CantMake>().is_some());
         let opened = match refused {
             Some(e) => Err(anyhow::anyhow!("this GPU can't make it: {e}")),
             None => opened,
