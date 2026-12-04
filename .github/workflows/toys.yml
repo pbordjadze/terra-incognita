@@ -235,6 +235,9 @@ jobs:
           xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES" || ok=false
           xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ --crates "$CRATES" --webgl || ok=false
           $ok
+      - name: The keyboard turns and zooms the Earth
+        # (tools/toys/web_keys_check.cjs: the arrows, + and -, a card up put away first)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_keys_check.cjs http://127.0.0.1:8765/
       - name: Push the web branch
         if: ${{ github.ref_name == 'main' }}
         env:
