@@ -14,6 +14,7 @@
 pub mod birds;
 pub mod encode;
 pub mod life;
+pub mod museum;
 pub mod page;
 pub mod scene;
 pub mod sound;
@@ -55,6 +56,10 @@ const STEP: f64 = 1.0 / 25.0;
 const PT_PER_YEAR: f64 = 34.0;
 /// Where the idle page rests in its winter (from October 1): mid-February.
 const REST: f64 = 0.38;
+/// How fast the scene's seasons may turn (years a second) while a drag runs the years faster: the snow
+/// comes and melts at most about once a second, so the page's big fills never strobe (WCAG 2.3.1), as a
+/// Ceefax editor could only update a page so fast; the chart, the year and the numbers keep the drag's pace.
+const SEASONS_HZ: f64 = 1.0;
 /// The flash: three parts shown to one hidden, about 0.78 times a second.
 const FLASH_PERIOD: f64 = 1.28;
 
@@ -121,6 +126,8 @@ pub struct Lemmings {
     life: Life,
     /// the page's time in years: the winter's autumn year and, in the fraction, the season from October 1
     t: f64,
+    /// the time the scene shows (years): `t`'s season, turned no faster than `SEASONS_HZ`
+    shown: f64,
     page: Page,
     cells: Vec<[Cell; COLS]>,
     texels: Vec<[f32; 4]>,
@@ -160,8 +167,25 @@ impl Lemmings {
         self.t - self.t.floor()
     }
 
+    /// The season the scene shows (0 = October 1).
+    fn scene_season(&self) -> f64 {
+        self.shown - self.shown.floor()
+    }
+
     fn depth(&self) -> f32 {
-        snow_depth(self.season() as f32)
+        snow_depth(self.scene_season() as f32)
+    }
+
+    /// Turns the scene's season toward the page's, keeping its direction and at most `SEASONS_HZ` years a
+    /// second; whole years skipped on the way are dropped, so it never trails by more than one.
+    fn turn_seasons(&mut self, dt: f64) {
+        let gap = self.t - self.shown;
+        if gap.abs() >= 1.0 {
+            self.shown += gap.trunc();
+        }
+        let gap = self.t - self.shown;
+        let most = SEASONS_HZ * dt;
+        self.shown += gap.clamp(-most, most);
     }
 
     /// A point (points) as blocks of the page (x 0..80, y 0..rows × 3).
@@ -270,7 +294,7 @@ impl Lemmings {
         let k = self.winter_index();
         let w = self.years.winters[k];
         let depth = self.depth();
-        let f = self.season() as f32;
+        let f = self.scene_season() as f32;
         let snow = depth > 0.05;
         if self.life.taken_in != k {
             self.life.taken = 0;
@@ -452,6 +476,7 @@ impl Toy for Lemmings {
             years,
             life: Life::new(SEED ^ 0x0BAD_5EED),
             t: start as f64 + REST - 0.05,
+            shown: start as f64 + REST - 0.05,
             page: Page::new(rows),
             cells: vec![[Cell::default(); COLS]; rows],
             texels: vec![[0.0; 4]; COLS * MAX_ROWS],
@@ -551,6 +576,7 @@ impl Toy for Lemmings {
         self.now = if t.is_finite() { t } else { self.now };
         let before = self.t.floor() as i32;
         self.run_time(dt);
+        self.turn_seasons(dt);
         self.rolling += dt;
         let after = self.t.floor() as i32;
         if after != before {
@@ -656,6 +682,7 @@ impl Toy for Lemmings {
         if let Some(t) = parts.next().and_then(|s| s.parse::<f64>().ok()) {
             if t.is_finite() {
                 self.t = t.clamp(FIRST as f64 + 0.05, LAST as f64 + 0.95);
+                self.shown = self.t;
             }
         }
         if let Some(on) = parts.next() {
@@ -730,7 +757,7 @@ impl Toy for Lemmings {
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        museum()
+        museum::museum()
     }
 
     fn switches(&self) -> Vec<Switch> {
@@ -743,48 +770,6 @@ impl Toy for Lemmings {
             self.years.run_from(self.winter_index());
         }
     }
-}
-
-fn museum() -> Vec<info::Exhibit> {
-    use info::Exhibit;
-    vec![
-        Exhibit::look(
-            "Ceefax",
-            "BBC, London, from 1974",
-            "Pages sent as codes between the frames of the picture; the set drew them in 40 columns and seven colours.",
-        )
-        .see(
-            "See a 1974 teletext set at the Science Museum",
-            "https://collection.sciencemuseumgroup.org.uk/objects/co8068339/gec-prototype-teletext-television-receiver-1974",
-        ),
-        Exhibit::sound(
-            "The BBC Radiophonic Workshop",
-            "BBC, London, from 1958",
-            "Oscillators and tape, played back at other speeds to change their pitch.",
-        )
-        .see(
-            "Read about the Workshop",
-            "https://blog.sciencemuseum.org.uk/bbc-radiophonic-workshop/",
-        ),
-        Exhibit::real(
-            "The lemming cycle",
-            "Kausrud and others, Nature, 2008",
-            "Loose snow leaves a warm space at the ground. Milder winters ice it, and at one site in Norway no peak had come since 1994.",
-        )
-        .see(
-            "Read about the study",
-            "https://www.sciencenews.org/article/climate-change-stifling-lemmings",
-        ),
-        Exhibit::place(
-            "Finse, Hardangervidda, Norway",
-            "1,222 m, on the Bergen Line",
-            "No road reaches it; the train stops all winter, beside a research station that studies the plateau.",
-        )
-        .see(
-            "Read about the research station",
-            "https://www.finse.uio.no/",
-        ),
-    ]
 }
 
 toy_kit::ios_shell!(Lemmings);
