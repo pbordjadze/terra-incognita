@@ -82,6 +82,28 @@ def size(props):
     return px, bold
 
 
+def ink(sel, props, base):
+    """The colour a rule gives its text (a colour of its own, or the glass's dimmed by its opacity), or None."""
+    text = colour(props.get('color', ''))
+    dim = float(props['opacity']) if 'opacity' in props and 'color' not in props and sel != '.glass' else None
+    if text is None and dim is None:
+        return None
+    text = text or base
+    return (*text[:3], text[3] * dim) if dim is not None else text
+
+
+def judge(sel, props, text, glass, bad):
+    """The rule's text over the glass over white and over black (or over its own opaque background)."""
+    own = colour(props.get('background', ''))
+    px, bold = size(props)
+    need = 3.0 if sel in GRAPHICS or px >= 24 or (bold and px >= 18.66) else 4.5
+    for name, behind in (('white', WHITE), ('black', BLACK)):
+        back = own if own and own[3] == 1.0 else over(glass, behind)
+        got = ratio(over(text, back), back)
+        if got < need:
+            bad.append(f'{sel}: {got:.2f}:1 over the glass over {name}, needs {need}:1 ({px:g}px)')
+
+
 def contrast(css, bad):
     every = list(rules(css))
     glass = colour(next(p['--glass'] for s, p in every if s == ':root' and '--glass' in p))
@@ -91,25 +113,10 @@ def contrast(css, bad):
         return
     checked = 0
     for sel, props in every:
-        if not sel.startswith(ON_GLASS):
-            continue
-        text = colour(props.get('color', ''))
-        dim = float(props['opacity']) if 'opacity' in props and 'color' not in props and sel != '.glass' else None
-        if text is None and dim is None:
-            continue
-        if text is None:
-            text = base
-        if dim is not None:
-            text = (*text[:3], text[3] * dim)
-        own = colour(props.get('background', ''))
-        px, bold = size(props)
-        need = 3.0 if sel in GRAPHICS or px >= 24 or (bold and px >= 18.66) else 4.5
-        for name, behind in (('white', WHITE), ('black', BLACK)):
-            back = own if own and own[3] == 1.0 else over(glass, behind)
-            got = ratio(over(text, back), back)
+        text = ink(sel, props, base) if sel.startswith(ON_GLASS) else None
+        if text is not None:
+            judge(sel, props, text, glass, bad)
             checked += 1
-            if got < need:
-                bad.append(f'{sel}: {got:.2f}:1 over the glass over {name}, needs {need}:1 ({px:g}px)')
     if not checked:
         bad.append('no text on the glass found: has the page\'s <style> moved?')
 
