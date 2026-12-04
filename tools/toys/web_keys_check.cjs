@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // The keyboard on the web's Earth (painting-company steam-press/LOG.md › Access 2): the arrow keys turn the Earth
-// and + and - zoom it, putting away a card that's up first. Fails if the picture after the keys moves no more than
-// the Earth's own idle turn does in the same time, or the page stops.
+// and + and - zoom it. A fresh page is a first launch, with a card up: the first arrow puts it away. The zoom in
+// follows an arrow at once (the keyboard's finger must be lifted first, or the pinch is a three-finger swipe).
+// Fails if a step moves less of the picture than three times the Earth's own idle turn, or less than a quarter of
+// it (a turn or a zoom moves about half; the lone arrow of a lost zoom an eighth), or if the page stops.
 //
 //     bash tools/toys/web_build.sh /tmp/web && python3 -m http.server -d /tmp/web 8765 &
 //     xvfb-run -a node tools/toys/web_keys_check.cjs http://127.0.0.1:8765/ [--out dir]
@@ -51,6 +53,7 @@ async function moved(page, a, b) {
   const idle = await moved(page, idle0, idle1);
   await press('ArrowLeft', 10);
   const turned = await shot();
+  await page.keyboard.press('ArrowUp');
   await press('+', 4);
   const zin = await shot();
   await press('-', 4);
@@ -59,7 +62,7 @@ async function moved(page, a, b) {
   console.log(`idle turn moved ${(100 * idle).toFixed(1)}% of the picture`);
   for (const [what, m] of steps) {
     console.log(`${what} moved ${(100 * m).toFixed(1)}%`);
-    if (m < Math.max(3 * idle, 0.05)) bad.push(`${what} didn't move the Earth (${(100 * m).toFixed(1)}%, idle ${(100 * idle).toFixed(1)}%)`);
+    if (m < Math.max(3 * idle, 0.25)) bad.push(`${what} didn't move the Earth (${(100 * m).toFixed(1)}%, idle ${(100 * idle).toFixed(1)}%)`);
   }
   if (await page.locator('#status').isVisible()) bad.push('the page stopped: ' + await page.locator('#status').textContent());
   await browser.close();

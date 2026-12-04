@@ -85,7 +85,7 @@ def size(props):
 def ink(sel, props, base):
     """The colour a rule gives its text (a colour of its own, or the glass's dimmed by its opacity), or None."""
     text = colour(props.get('color', ''))
-    dim = float(props['opacity']) if 'opacity' in props and 'color' not in props and sel != '.glass' else None
+    dim = float(props['opacity']) if 'opacity' in props and sel != '.glass' else None
     if text is None and dim is None:
         return None
     text = text or base
@@ -98,7 +98,9 @@ def judge(sel, props, text, glass, bad):
     px, bold = size(props)
     need = 3.0 if sel in GRAPHICS or px >= 24 or (bold and px >= 18.66) else 4.5
     for name, behind in (('white', WHITE), ('black', BLACK)):
-        back = own if own and own[3] == 1.0 else over(glass, behind)
+        back = over(glass, behind)
+        if own:
+            back = over(own, back)
         got = ratio(over(text, back), back)
         if got < need:
             bad.append(f'{sel}: {got:.2f}:1 over the glass over {name}, needs {need}:1 ({px:g}px)')
@@ -106,14 +108,18 @@ def judge(sel, props, text, glass, bad):
 
 def contrast(css, bad):
     every = list(rules(css))
-    glass = colour(next(p['--glass'] for s, p in every if s == ':root' and '--glass' in p))
-    base = next(colour(p['color']) for s, p in every if s == '.glass')
+    glass = colour(next((p['--glass'] for s, p in every if s == ':root' and '--glass' in p), ''))
+    base = colour(next((p['color'] for s, p in every if s == '.glass' and 'color' in p), ''))
     if glass is None or base is None:
         bad.append("the glass's colours aren't rgba(…) or #hex: has the page's <style> moved?")
         return
     checked = 0
     for sel, props in every:
+        # (a button given only a background, as a picked menu item: the glass's own ink over it; a switch's
+        # track and knob are no text)
         text = ink(sel, props, base) if sel.startswith(ON_GLASS) else None
+        if text is None and sel.startswith(ON_GLASS) and 'button' in sel and colour(props.get('background', '')):
+            text = base
         if text is not None:
             judge(sel, props, text, glass, bad)
             checked += 1

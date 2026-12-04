@@ -189,7 +189,11 @@ function wire() {
   // a mouse's wheel is a pinch about the pointer, as a trackpad's pinch (ctrlKey) is in every browser
   canvas.addEventListener('wheel', e => { e.preventDefault(); wheel(e); }, { passive: false });
   // (Safari's own pinch, kept from the canvas only: the page itself zooms for a reader who needs it larger)
-  for (const g of ['gesturestart', 'gesturechange', 'gestureend']) canvas.addEventListener(g, e => e.preventDefault());
+  // A page zoomed in can always be pinched back out, on the Earth too: while it's zoomed the canvas lets the
+  // browser have its pinch (most of the screen is the canvas, and no glass may be showing)
+  const zoomed = () => !!window.visualViewport && visualViewport.scale > 1.01;
+  for (const g of ['gesturestart', 'gesturechange', 'gestureend']) canvas.addEventListener(g, e => { if (!zoomed()) e.preventDefault(); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => { canvas.style.touchAction = zoomed() ? 'pinch-zoom' : 'none'; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   const keep = () => { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* no storage */ } };
   document.addEventListener('visibilitychange', () => {
@@ -211,6 +215,7 @@ function wheel(e) {
   const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = performance.now() / 1000;
   const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
   if (!pinch) {
+    liftKey();
     pinch = { x, y, d: 60 };
     shell.pointer(A, 0, x - 60, y, t); shell.pointer(B, 0, x + 60, y, t);
   }
@@ -238,7 +243,23 @@ function onEarth(e) {
   const f = document.activeElement;
   return !f || f === document.body || f === canvas || f.parentElement === $('marks');
 }
+// the keyboard's finger or the wheel's two lifted at once, so the other's never land on top of them (a third
+// finger on the Earth is a three-finger swipe, not a pinch: globe/mod.rs's Hand)
+function liftKey() {
+  if (!keyDrag) return;
+  clearTimeout(keyDrag.end);
+  if (!stopped) shell.pointer(C, 2, keyDrag.x, keyDrag.y, now());
+  keyDrag = null;
+}
+function endPinch() {
+  if (!pinch) return;
+  clearTimeout(pinch.end);
+  const t = now();
+  if (!stopped) { shell.pointer(A, 2, pinch.x - pinch.d, pinch.y, t); shell.pointer(B, 2, pinch.x + pinch.d, pinch.y, t); }
+  pinch = null;
+}
 function keyTurn(dx, dy) {
+  endPinch();
   const r = canvas.getBoundingClientRect(), t = now();
   if (!keyDrag) {
     keyDrag = { x: r.width / 2, y: r.height / 2 };
@@ -254,14 +275,15 @@ function keyTurn(dx, dy) {
 }
 addEventListener('keydown', e => {
   if (!onEarth(e)) return;
-  if (!ARROWS[e.key] && !'+=-_'.includes(e.key)) return;
+  if (!ARROWS[e.key] && !['+', '=', '-', '_'].includes(e.key)) return;
   // (a card up over the Earth is put away first, as a touch on the Earth puts it away: the pretend finger
   // would land on the card)
   if (chrome && chrome.back && !chrome.back_shown) send({ back: { t: now() } });
   const r = canvas.getBoundingClientRect(), mid = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, ctrlKey: false };
-  if (ARROWS[e.key]) { e.preventDefault(); keyTurn(...ARROWS[e.key]); }
-  else if (e.key === '+' || e.key === '=') { e.preventDefault(); wheel({ ...mid, deltaY: -60 }); }
-  else if (e.key === '-' || e.key === '_') { e.preventDefault(); wheel({ ...mid, deltaY: 60 }); }
+  e.preventDefault();
+  if (ARROWS[e.key]) { keyTurn(...ARROWS[e.key]); return; }
+  liftKey();
+  wheel({ ...mid, deltaY: e.key === '+' || e.key === '=' ? -60 : 60 });
 });
 
 // ---- shakes: the device's own acceleration, in g, to the library, which tells a shake from a few hard jolts
