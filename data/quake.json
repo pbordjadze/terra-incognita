@@ -1,0 +1,73 @@
+{
+ "_": "Built by tools/toys/quake/build.py; never hand-edit. Sources: SOURCES.md.",
+ "box": [
+  -119.4,
+  33.3,
+  -117.3,
+  34.6
+ ],
+ "size": [
+  1024,
+  768
+ ],
+ "origin": {
+  "lon": -118.45983,
+  "lat": 33.85717,
+  "depth_km": 12.82
+ },
+ "history": [
+  {
+   "id": "ci3144585",
+   "name": "Northridge",
+   "year": 1994,
+   "lon": -118.537,
+   "lat": 34.213,
+   "depth_km": 18.2,
+   "mag": 6.7,
+   "strike": 122.0
+  },
+  {
+   "id": "ci3359741",
+   "name": "Long Beach",
+   "year": 1933,
+   "lon": -117.9995,
+   "lat": 33.63083,
+   "depth_km": 6,
+   "mag": 6.4,
+   "strike": 320.0
+  },
+  {
+   "id": "ci731691",
+   "name": "Whittier Narrows",
+   "year": 1987,
+   "lon": -118.079,
+   "lat": 34.061,
+   "depth_km": 14.6,
+   "mag": 5.9,
+   "strike": 280.0
+  },
+  {
+   "id": "ci3347678",
+   "name": "San Fernando",
+   "year": 1971,
+   "lon": -118.37,
+   "lat": 34.416,
+   "depth_km": 8.95,
+   "mag": 6.6,
+   "strike": 290.0
+  },
+  {
+   "id": "ci41581136",
+   "name": "Santa Monica Bay",
+   "year": 2026,
+   "lon": -118.45983,
+   "lat": 33.85717,
+   "depth_km": 12.82,
+   "mag": 5.01,
+   "strike": 290.0
+  }
+ ],
+ "alert_s": 4.8,
+ "pgv_encoding": "log10(cm/s) = value * 3 - 1.5",
+ "felt_reports": 26916
+}
