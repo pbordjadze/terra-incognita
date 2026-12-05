@@ -56,6 +56,7 @@ impl Sound {
         Box::new(Hall {
             shared: self.0.clone(),
             keys: Vec::with_capacity(24),
+            pending: Vec::with_capacity(16),
             seed: 0x5EED_1902,
             time: 0.0,
             pedal: false,
@@ -97,11 +98,14 @@ impl Bandpass {
 struct Key {
     pan: f32,
     age: f32,
+    /// how many partials sound (at most 3 strings of `PARTIALS`); arrays, not Vecs: a key is struck on the
+    /// audio thread, which never allocates
+    n: usize,
     /// each string's partials: the phasor (cos, sin) and its turn a sample (cos, sin)
-    phasor: Vec<[f32; 4]>,
+    phasor: [[f32; 4]; 3 * PARTIALS],
     /// each partial's level now, and the share it keeps a sample (pedal down, pedal up)
-    level: Vec<f32>,
-    keep: Vec<[f32; 2]>,
+    level: [f32; 3 * PARTIALS],
+    keep: [[f32; 2]; 3 * PARTIALS],
 }
 
 const PARTIALS: usize = 6;
@@ -110,9 +114,14 @@ const STIFF: f32 = 0.0004;
 
 impl Key {
     fn new(freq: f32, amp: f32, pan: f32, detune: [f32; 3], rate: f32) -> Key {
-        let mut phasor = Vec::with_capacity(3 * PARTIALS);
-        let mut level = Vec::with_capacity(3 * PARTIALS);
-        let mut keep = Vec::with_capacity(3 * PARTIALS);
+        let mut k = Key {
+            pan,
+            age: 0.0,
+            n: 0,
+            phasor: [[0.0; 4]; 3 * PARTIALS],
+            level: [0.0; 3 * PARTIALS],
+            keep: [[0.0; 2]; 3 * PARTIALS],
+        };
         for d in detune {
             for n in 0..PARTIALS {
                 let nf = (n + 1) as f32;
@@ -121,31 +130,26 @@ impl Key {
                     break;
                 }
                 let w = std::f32::consts::TAU * f / rate;
-                phasor.push([1.0, 0.0, w.cos(), w.sin()]);
-                level.push(amp / 3.0 / nf.powf(1.1));
+                k.phasor[k.n] = [1.0, 0.0, w.cos(), w.sin()];
+                k.level[k.n] = amp / 3.0 / nf.powf(1.1);
                 // the high partials die first; the dampers stop a note in a quarter of a second
                 let tau = 3.2 / (1.0 + 0.5 * nf);
-                keep.push([(-1.0 / (tau * rate)).exp(), (-1.0 / (0.08 * rate)).exp()]);
+                k.keep[k.n] = [(-1.0 / (tau * rate)).exp(), (-1.0 / (0.08 * rate)).exp()];
+                k.n += 1;
             }
         }
-        Key {
-            pan,
-            age: 0.0,
-            phasor,
-            level,
-            keep,
-        }
+        k
     }
 
     fn sample(&mut self, rate: f32, pedal: bool) -> f32 {
         self.age += 1.0 / rate;
         let damper = if pedal { 0 } else { 1 };
         let mut s = 0.0;
-        for ((p, l), k) in self
-            .phasor
+        let n = self.n;
+        for ((p, l), k) in self.phasor[..n]
             .iter_mut()
-            .zip(self.level.iter_mut())
-            .zip(&self.keep)
+            .zip(self.level[..n].iter_mut())
+            .zip(&self.keep[..n])
         {
             let (c, sn) = (p[0] * p[2] - p[1] * p[3], p[0] * p[3] + p[1] * p[2]);
             p[0] = c;
@@ -159,12 +163,12 @@ impl Key {
     }
 
     fn done(&self) -> bool {
-        self.age > 9.0 || self.level.iter().all(|&l| l < 1e-4)
+        self.age > 9.0 || self.level[..self.n].iter().all(|&l| l < 1e-4)
     }
 
     /// Keeps the phasors on the unit circle (rounding drifts them over seconds).
     fn renormalise(&mut self) {
-        for p in self.phasor.iter_mut() {
+        for p in self.phasor[..self.n].iter_mut() {
             let m = (p[0] * p[0] + p[1] * p[1]).sqrt().max(1e-6);
             p[0] /= m;
             p[1] /= m;
@@ -175,6 +179,8 @@ impl Key {
 struct Hall {
     shared: Arc<Mutex<Shared>>,
     keys: Vec<Key>,
+    /// notes taken from the main thread, their room made once (the shared Vec keeps its own)
+    pending: Vec<(i32, f32, f32)>,
     seed: u32,
     time: f64,
     pedal: bool,
@@ -213,9 +219,11 @@ impl Hall {
             self.thump = s.thump;
             s.thump = 0.0;
         }
-        let notes = std::mem::take(&mut s.notes);
+        // (appended, not taken: a taken Vec would be freed here on the audio thread)
+        self.pending.append(&mut s.notes);
         drop(s);
-        for (degree, pan, amp) in notes {
+        let mut notes = std::mem::take(&mut self.pending);
+        for &(degree, pan, amp) in &notes {
             let freq = toy_kit::sound::pentatonic(ROOT, degree);
             // a hall upright: its three strings a few cents apart, each piano its own way
             let cents = |c: f32| 2f32.powf(c / 1200.0);
@@ -230,6 +238,8 @@ impl Hall {
             self.keys
                 .push(Key::new(freq, 0.3 * amp, pan, detune, self.rate));
         }
+        notes.clear();
+        self.pending = notes;
     }
 
     /// The bruiteur's falls: rain box and wind machine, mono.

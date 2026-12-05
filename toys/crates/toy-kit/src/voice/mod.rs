@@ -164,8 +164,9 @@ impl Svf {
 /// A sine read from a table, as the DX7 read its from ROM: `cycles` in turns (any real number).
 pub fn sine(cycles: f32) -> f32 {
     const N: usize = 4096;
-    static TABLE: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-    let t = TABLE.get_or_init(|| (0..=N).map(|i| (TAU * i as f32 / N as f32).sin()).collect());
+    // (in static storage, not the heap: the first call may come on an audio thread, which must never allocate)
+    static TABLE: std::sync::OnceLock<[f32; N + 1]> = std::sync::OnceLock::new();
+    let t = TABLE.get_or_init(|| std::array::from_fn(|i| (TAU * i as f32 / N as f32).sin()));
     let x = (cycles - cycles.floor()) * N as f32;
     let i = (x as usize).min(N - 1);
     let f = x - i as f32;
