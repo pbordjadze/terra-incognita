@@ -8,10 +8,12 @@
 //!
 //! It fails on: a NaN or infinity in the sound; a sample past full scale (clipping: the frames clamp what
 //! they hand the platform, but a clamp is a clip you hear); a block that took longer to make than it lasts;
-//! a quiet stuck in subnormal numbers (below). It reports each block's cost (typical, 1 in 1000, slowest) in
-//! microseconds of this thread's CPU time (so another thread's work, lavapipe's or a build's, doesn't
-//! count), while played and while quiet; subnormal samples; the blocks during which the heap was asked for
-//! memory (an audio thread should never allocate or free); the quiet tail's level and offset (DC).
+//! a quiet stuck in subnormal numbers (below); a block during which the sound asked the heap for memory on
+//! the thread that pulled it (an audio thread that allocates or frees can wait on the allocator's lock and
+//! drop out: make what a note needs in `synth()`, and reuse it). It reports each block's cost (typical, 1 in
+//! 1000, slowest) in microseconds of this thread's CPU time (so another thread's work, lavapipe's or a
+//! build's, doesn't count), while played and while quiet; subnormal samples; the blocks that asked the heap;
+//! the quiet tail's level and offset (DC).
 //!
 //! Subnormal numbers (below 1.2e-38) are many times slower on x86 (the web on a PC, Android's x86 emulators)
 //! than normal ones. A filter fed silence decays into them and, in f32, can stay there for good. So the quiet
@@ -36,8 +38,8 @@ pub struct Heard {
     pub flushed_us: [f64; 3],
     /// How long a block lasts, in microseconds.
     pub block_us: f64,
-    /// Blocks during which the heap was asked for memory (allocated, grown or freed): the sound should
-    /// never ask, but this counts every thread's asking, so a few may be another's.
+    /// Blocks during which the sound asked the heap for memory (allocated, grown or freed) on the thread
+    /// that pulled it: an audio thread should never ask.
     pub heap_blocks: usize,
     pub peak: f32,
     pub over: usize,
@@ -114,15 +116,15 @@ impl Ear {
         self.owed += dt * self.rate;
         while self.owed >= self.block as f64 {
             self.owed -= self.block as f64;
-            let calls = crate::heap::calls();
+            let calls = crate::heap::calls_here();
             let t = cpu_us();
             Host::<T>::audio(host.synth.as_ref(), &mut self.buf, 2, self.rate);
             let cost = cpu_us() - t;
-            let after = crate::heap::calls();
+            let after = crate::heap::calls_here();
             // (pushed after the count is read: the list growing is the check's asking, not the sound's)
             self.costs.push(cost);
             if let (Some(a), Some(b)) = (calls, after) {
-                // (counted across every thread: a block whose count moved, the sound or something beside it)
+                // (this thread's own asking: the sound's, as a phone's audio thread would ask)
                 self.heard.heap_blocks += usize::from(b != a);
             }
             let h = &mut self.heard;
@@ -264,6 +266,12 @@ fn judge(ear: &mut Ear) {
         h.failures.push(format!(
             "{} samples past full scale (peak {:.2}): clipped",
             h.over, h.peak
+        ));
+    }
+    if h.heap_blocks > 0 {
+        h.failures.push(format!(
+            "the sound asked the heap for memory in {} blocks: an audio thread that allocates or frees can wait on the allocator's lock and drop out (make what a note needs in synth(), and reuse it)",
+            h.heap_blocks
         ));
     }
     for (what, c) in [("played", h.play_us), ("quiet", h.quiet_us)] {

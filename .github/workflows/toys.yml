@@ -176,7 +176,8 @@ jobs:
         working-directory: toys
         shell: bash
         # the sound pulled as a phone's audio thread pulls it while the monkey plays, then left quiet; fails on a
-        # NaN, a sample past full scale, a block slower than it lasts, or a quiet stuck in subnormal numbers
+        # NaN, a sample past full scale, a block slower than it lasts, a quiet stuck in subnormal numbers, or the
+        # sound asking the heap on its own thread
         run: |
           T=${{ matrix.toy }}
           # (and once at 44.1 kHz, a browser's and many a headset's rate: Strokkur's sound read past its delay line

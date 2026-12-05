@@ -167,7 +167,8 @@ impl Biquad {
 struct Track {
     hp: [Biquad; 2],
     lp: [Biquad; 2],
-    delay: Vec<[f32; 2]>,
+    /// (an array, not a Vec: the track is made on the audio thread, which never allocates)
+    delay: [[f32; 2]; 1024],
     write: usize,
     wow: f32,
     crackle: f32,
@@ -374,7 +375,7 @@ impl Voice {
         let tr = self.track.get_or_insert_with(|| Track {
             hp: [Biquad::highpass(95.0, rate); 2],
             lp: [Biquad::lowpass(5200.0, rate); 2],
-            delay: vec![[0.0; 2]; 1024],
+            delay: [[0.0; 2]; 1024],
             write: 0,
             wow: 0.0,
             crackle: 0.0,
