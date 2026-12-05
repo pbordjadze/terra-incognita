@@ -1,0 +1,7 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). Its own data under toys/gores/data/, built by tools/toys/gores/build.py from Globe/; never hand-edit it.",
+  "files": {
+    "plate.png": "toys/gores/data/plate.png",
+    "countries.png": "toys/gores/data/countries.png"
+  }
+}
