@@ -35,7 +35,8 @@ const NARROWEST: f64 = 280.0;
 /// the card rising to hold it. Centred, its foot `FOOT` above the screen's, and never taller than the room
 /// under the marks less `OPEN` for the Earth above it; where that room is too short for a card `NARROWEST`
 /// wide and the screen is wide (a phone on its side), it stands at the right, from under the ⓘ mark to near
-/// the foot, and the Earth is open beside it.
+/// the foot, and the Earth is open beside it, its words given two rows more (they wrap more there) and its picture
+/// flatter to make room.
 pub fn shape(points: [f64; 2], text: f64) -> Shape {
     let [w, h] = points;
     let pad = 10.0;
@@ -51,7 +52,15 @@ pub fn shape(points: [f64; 2], text: f64) -> Shape {
         let cw = (w - 32.0).min(400.0).min(fits(TOP + OPEN, FOOT)).max(160.0);
         (cw, (w - cw) / 2.0, h - FOOT)
     };
-    let pic_h = (cw * 0.6).round();
+    // beside the Earth the card is narrower than its words were set for, so they wrap more: two rows more for them
+    // (the 50 doors' words need 108 points at 248 wide, 128 at 219: walkthrough 2), the picture flatter to make room
+    // (the picture gives up at most a third of its height, so the card's height is the same as without)
+    let (words_h, pic_h) = if beside {
+        let give = (40.0 * text.max(1.0)).min((cw * 0.2).floor());
+        (words_h + give, (cw * 0.6).round() - give)
+    } else {
+        (words_h, (cw * 0.6).round())
+    };
     let y0 = y1 - (pad + pic_h + words_h);
     Shape {
         card: [x0, y0, x0 + cw, y1],
@@ -168,6 +177,34 @@ mod tests {
         // risen from below the screen
         let below = lay(pts, 1.0, 3.0, [0.5, 0.5], 0.0, 0.0, 1.0);
         assert!(below.card[1] >= 2532.0);
+    }
+
+    #[test]
+    fn beside_the_earth_the_words_get_the_rows_they_wrap_to() {
+        // a phone on its side: the card stands at the right, narrower than its words were set for upright; the
+        // longest of the 50 doors' words (name, place, line) need 108 points at 248 wide and 128 at 219, measured
+        for pts in [[667.0, 375.0], [844.0, 390.0], [932.0, 430.0]] {
+            for text in [1.0, 1.7] {
+                let s = shape(pts, text);
+                assert!(s.pic[3] - s.pic[1] >= 0.39 * (s.pic[2] - s.pic[0]), "{pts:?} at {text}: {:?}", s.pic);
+                assert!(s.card[3] - s.card[1] <= shape_upright_total(pts, text) + 0.5, "{pts:?} at {text}");
+            }
+            let s = shape(pts, 1.0);
+            let (w, h) = (s.words[2] - s.words[0], s.words[3] - s.words[1]);
+            let need = if w >= 300.0 { 88.0 } else if w >= 248.0 { 108.0 } else { 128.0 };
+            assert!(h >= need, "{pts:?}: words {w} wide, {h} tall, need {need}");
+            assert!(s.card[1] >= TOP, "{pts:?}: {:?}", s.card);
+        }
+        // a small phone on its side at the largest text: still a picture, never an upside-down one
+        let s = shape([568.0, 320.0], 1.7);
+        assert!(s.pic[3] - s.pic[1] > 0.0 && s.pic[3] < s.words[1], "{:?}", s);
+    }
+
+    /// The card's height as it was before its words got their rows: picture three fifths of its width, the words'
+    /// default room.
+    fn shape_upright_total(pts: [f64; 2], text: f64) -> f64 {
+        let c = shape(pts, text).card;
+        10.0 + ((c[2] - c[0]) * 0.6).round() + 20.0 + 88.0 * text.max(1.0)
     }
 
     #[test]

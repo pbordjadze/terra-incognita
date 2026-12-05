@@ -9,6 +9,8 @@ ppp and `chrome`: toy-kit's chrome.rs as JSON). This draws them as the iPhone's 
 
     python3 tools/kit/shell_text.py <check out dir> [...]     # every shot with a .shell.json under it
 
+and fails (status 1, a CLASH line a shot) where the title would run under a corner button on the iPhone.
+
 Stand-ins, not the device: Inter for SF (close in width), the system's default text size (callout
 16 pt, footnote 13 pt), an iPhone's 34-point bottom safe area, and a blur with a dark tint for
 UIKit's ultra-thin dark material. The layout numbers are main.swift's: change both together.
@@ -226,20 +228,56 @@ def caption(img, text, k):
         d.text(((W * k - tw) / 2, (y0 + pad[0] + i * lh + lh * 0.12) * k), t, font=f, fill=(255, 255, 255, 242))
 
 
-def title(img, text, k):
-    """The toy's quiet title line (Toy::title): footnote, white at 0.55, centred at the top, between the buttons."""
-    W = img.size[0] / k
+def title_room(W, c):
+    """The title's width (points), as main.swift's `layoutTitle`: centred, as far from each side as the wider side's
+    corner buttons reach and 16 more (back or info 60 points in, the reaction 112), at most 420."""
+    left = 60 if c.get('back') and c.get('back_shown') else 0
+    right = 112 if c.get('reaction') is not None else 60 if c.get('mark', {}).get('what', 'none') != 'none' else 0
+    return max(min(W - 2 * (max(left, right) + 16), 420), 0)
+
+
+def title_lines(d, text, w, k):
+    """The title set in `w` points: (rows, font size); one row shrunk to 0.8 at most, else two rows at full size.
+    More than two rows is a title cut short (`title` draws two)."""
     f = ImageFont.truetype(FONT, round(13 * k))
-    d = ImageDraw.Draw(img, 'RGBA')
-    w = min(W - 248, 420) * k  # (main.swift's layoutTitle: clear of the buttons)
+    if d.textlength(text, font=f) * 0.8 > w * k:
+        return wrap(d, text, f, w * k), 13.0
     size = 13.0
-    while d.textlength(text, font=f) > w and size > 13 * 0.8:  # (adjustsFontSizeToFitWidth, down to 0.8)
+    while d.textlength(text, font=f) > w * k and size > 13 * 0.8:  # (adjustsFontSizeToFitWidth, down to 0.8)
         size -= 0.25
         f = ImageFont.truetype(FONT, round(size * k))
-    while d.textlength(text, font=f) > w and len(text) > 2:
-        text = text[:-2] + '…'
-    tw = d.textlength(text, font=f)
-    d.text(((W * k - tw) / 2, (SAFE_TOP + 14 + 4) * k), text, font=f, fill=(255, 255, 255, 140))
+    return [text], size
+
+
+def title(img, text, k, c):
+    """The toy's quiet title line (Toy::title, or a tagline on the Earth): footnote, white at 0.55, centred at the
+    top between the corner buttons that show; returns its box (points) and whether it was cut short."""
+    W = img.size[0] / k
+    d = ImageDraw.Draw(img, 'RGBA')
+    w = title_room(W, c)
+    rows, size = title_lines(d, text, w, k)
+    f = ImageFont.truetype(FONT, round(size * k))
+    x0, x1 = W, 0.0
+    for i, r in enumerate(rows[:2]):
+        tw = d.textlength(r, font=f) / k
+        x0, x1 = min(x0, (W - tw) / 2), max(x1, (W + tw) / 2)
+        d.text(((W - tw) / 2 * k, (SAFE_TOP + 14 + 4 + 16 * i) * k), r, font=f, fill=(255, 255, 255, 140))
+    return (x0, SAFE_TOP + 14, x1, SAFE_TOP + 14 + 4 + 16 * min(len(rows), 2)), len(rows) > 2
+
+
+def corners(W, c):
+    """The corner buttons' boxes (points) as `buttons` lays them out, by name: those the chrome shows."""
+    top = max(SAFE_TOP, 12) + 4
+    shown = {'back': bool(c.get('back') and c.get('back_shown')),
+             'info': c.get('mark', {}).get('what', 'none') != 'none',
+             'reaction': c.get('reaction') is not None}
+    at = {'back': 16, 'info': W - 60, 'reaction': W - 112}
+    return {n: (at[n], top, at[n] + 44, top + 44) for n, on in shown.items() if on}
+
+
+def meets(a, b):
+    """Whether two boxes (points) overlap."""
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 def sheet_text(sh):
@@ -289,7 +327,9 @@ def buttons(img, c, k):
 
 
 def draw(img, c, k, native=False):
-    """Everything the chrome `c` shows, over the shot (with `native`, the frame's own buttons too)."""
+    """Everything the chrome `c` shows, over the shot (with `native`, the frame's own buttons too); returns what of
+    it would overlap on a phone (the title under a corner button), in words, whether the buttons are drawn or not."""
+    clashes = []
     if c.get('label'):
         label(img, c['label'], k)
     sh = c.get('sheet')
@@ -302,23 +342,30 @@ def draw(img, c, k, native=False):
         tabs = (wings, sh.get('wing')) if not rules and len(wings) > 1 else None
         sheet(img, sheet_text(sh), k, sh['top'], switches, more, doors, tabs)
     if c.get('title'):
-        title(img, c['title'], k)
+        t, cut = title(img, c['title'], k, c)
+        clashes += ['the title is cut short'] if cut else []
+        clashes += [f'the title runs under the {n} button' for n, b in corners(img.size[0] / k, c).items() if meets(t, b)]
     if c.get('caption'):
         caption(img, c['caption'], k)
     if native:
         buttons(img, c, k)
+    return clashes
 
 
 def main():
+    clashed = False
     for root in sys.argv[1:] or ['.']:
         for j in sorted(Path(root).rglob('*.shell.json')):
             s = json.loads(j.read_text())
             shot = j.with_name(j.name[: -len('.shell.json')] + '.png')
             img = Image.open(shot).convert('RGB')
-            draw(img, s['chrome'], s['ppp'], s.get('native', False))
+            for clash in draw(img, s['chrome'], s['ppp'], s.get('native', False)):
+                print(f'CLASH {shot}: {clash}', file=sys.stderr)
+                clashed = True
             out = j.with_name(j.name[: -len('.shell.json')] + '.shell.png')
             img.save(out)
             print(out)
+    sys.exit(1 if clashed else 0)
 
 
 if __name__ == '__main__':
