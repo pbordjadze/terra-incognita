@@ -20,12 +20,12 @@ pub const TAGLINES: &[&str] = &[
     "Here be dragons",
     "Everything here happens somewhere",
     "Real places, drawn the old way",
-    "Touch anything and it answers",
+    "What happens if you touch it?",
     "Alive like old machines",
     "A toy box the shape of the Earth",
-    "Not a game, not homework",
+    "Nobody's in charge here",
     "The Earth, with the sound on",
-    "Go outside after",
+    "Go and see the real one",
     "You know you wanna be her",
 ];
 
