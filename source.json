@@ -1,0 +1,77 @@
+{
+  "name": "Terraforma (CI builds)",
+  "identifier": "com.pbordjadze.terraincognita.source",
+  "subtitle": "Automatic builds",
+  "iconURL": "https://raw.githubusercontent.com/pbordjadze/terra-incognita/sidestore/icon.png",
+  "website": "https://github.com/pbordjadze/terra-incognita",
+  "tintColor": "#C9A243",
+  "apps": [
+    {
+      "name": "Terraforma",
+      "bundleIdentifier": "com.pbordjadze.terraincognita",
+      "developerName": "pbordjadze",
+      "subtitle": "A simulation",
+      "localizedDescription": "The whole Earth as satellites saw it this month, and on it a living light for each of the toys, each where its thing really happens: starlings in Somerset, fireflies in the Smokies, a river on the Beni, frost on a window at Oymyakon. Touch one and fall into it. Offline; every dataset credited.",
+      "iconURL": "https://raw.githubusercontent.com/pbordjadze/terra-incognita/sidestore/icon.png",
+      "tintColor": "#C9A243",
+      "category": "education",
+      "versions": [
+        {
+          "version": "1.0.1882",
+          "buildVersion": "1882",
+          "date": "2026-12-05T12:14:24Z",
+          "localizedDescription": "Merge PR 118: audio sweep, the sound never asks the heap on its own thread",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-882/terra.ipa",
+          "size": 38967559,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1871",
+          "buildVersion": "1871",
+          "date": "2026-12-04T05:11:33Z",
+          "localizedDescription": "Merge PR 111: Schumann, the coverage check and register.py",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-871/terra.ipa",
+          "size": 38963283,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1841",
+          "buildVersion": "1841",
+          "date": "2026-12-03T22:51:07Z",
+          "localizedDescription": "Merge: App Store launch prep (store pages, acknowledgements, store screenshots)",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-841/terra.ipa",
+          "size": 38905265,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1817",
+          "buildVersion": "1817",
+          "date": "2026-12-03T18:43:34Z",
+          "localizedDescription": "Merge PR 104: one narrator's voice across the app, cut short",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-817/terra.ipa",
+          "size": 38888393,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1780",
+          "buildVersion": "1780",
+          "date": "2026-12-01T15:02:18Z",
+          "localizedDescription": "Name the app Terraforma, with its tagline (#97)",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-780/terra.ipa",
+          "size": 28720199,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "version": "1.0.1882",
+      "versionDate": "2026-12-05T12:14:24Z",
+      "versionDescription": "Merge PR 118: audio sweep, the sound never asks the heap on its own thread",
+      "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-882/terra.ipa",
+      "size": 38967559,
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
