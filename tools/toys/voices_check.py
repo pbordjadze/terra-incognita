@@ -11,11 +11,11 @@ import json
 import re
 import sys
 
-from switches_check import ROOT, TOYS, held_crates
+from switches_check import ROOT, doors_source, held_crates
 
 
 def problems() -> list[str]:
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = doors_source()
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)
     crates = held_crates()
     out = []
@@ -45,4 +45,4 @@ if __name__ == '__main__':
     if found:
         print('Every toy on Terra\'s globe has its own sound, voiced in its style\'s period means (docs/voices.md).')
         sys.exit(1)
-    print(f'voices: every toy on the globe has its sound ({len(re.findall("rooms::open::", (TOYS / "terra/src/doors/places.rs").read_text()))})')
+    print(f'voices: every toy on the globe has its sound ({len(re.findall("rooms::open::", doors_source()))})')

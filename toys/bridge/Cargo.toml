@@ -1,0 +1,23 @@
+[package]
+name = "bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Wobbly Bridge (a working title): the Millennium Bridge, London, on its opening day in June 2000; walkers fall into step with the deck's sideways sway and drive it harder, drawn by a harmonograph's two pendulums with a glass pen on card."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "bridge-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

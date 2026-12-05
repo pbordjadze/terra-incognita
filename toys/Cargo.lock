@@ -168,12 +168,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "boobies"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bore"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "bytemuck",
  "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "bridge"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -336,6 +356,18 @@ name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
+
+[[package]]
+name = "dallol"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
 
 [[package]]
 name = "delta"
@@ -675,6 +707,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jindo"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "jni"
 version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -747,6 +789,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
+name = "kungu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "lanterns"
 version = "0.1.0"
 dependencies = [
@@ -766,6 +818,16 @@ dependencies = [
  "bytemuck",
  "serde",
  "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "lemmings"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
  "toy-kit",
  "wgpu",
 ]
@@ -1554,6 +1616,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "stagbeetles"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1635,12 +1707,15 @@ dependencies = [
  "bats",
  "batumi",
  "biobay",
+ "boobies",
  "bore",
+ "bridge",
  "brocken",
  "bubblers",
  "bytemuck",
  "calving",
  "catatumbo",
+ "dallol",
  "delta",
  "elkmont",
  "flytrap",
@@ -1651,8 +1726,11 @@ dependencies = [
  "hoh",
  "huddle",
  "jellylake",
+ "jindo",
+ "kungu",
  "lanterns",
  "leafcutters",
+ "lemmings",
  "lokbatan",
  "maelstrom",
  "marsh",
@@ -1676,8 +1754,10 @@ dependencies = [
  "shimmering",
  "singingice",
  "skyglow",
+ "stagbeetles",
  "strokkur",
  "throats",
+ "tonlesap",
  "toy-kit",
  "uyuni",
  "victoria",
@@ -1799,6 +1879,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow",
+]
+
+[[package]]
+name = "tonlesap"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
