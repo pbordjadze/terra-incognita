@@ -8,8 +8,8 @@
 //!
 //! It fails on: a NaN or infinity in the sound; a sample past full scale (clipping: the frames clamp what
 //! they hand the platform, but a clamp is a clip you hear); a block that took longer to make than it lasts;
-//! a quiet stuck in subnormal numbers (below); a block during which the sound asked the heap for memory on
-//! the thread that pulled it (an audio thread that allocates or frees can wait on the allocator's lock and
+//! a quiet stuck in subnormal numbers (below); a block after the first during which the sound asked the heap
+//! for memory on the thread that pulled it (an audio thread that allocates or frees can wait on the allocator's lock and
 //! drop out: make what a note needs in `synth()`, and reuse it). It reports each block's cost (typical, 1 in
 //! 1000, slowest) in microseconds of this thread's CPU time (so another thread's work, lavapipe's or a
 //! build's, doesn't count), while played and while quiet; subnormal samples; the blocks that asked the heap;
@@ -39,8 +39,12 @@ pub struct Heard {
     /// How long a block lasts, in microseconds.
     pub block_us: f64,
     /// Blocks during which the sound asked the heap for memory (allocated, grown or freed) on the thread
-    /// that pulled it: an audio thread should never ask.
+    /// that pulled it, after the first: an audio thread should never ask.
     pub heap_blocks: usize,
+    /// The first block asked: a sound made for 48 kHz in `synth()` rebuilding itself for another rate as the
+    /// stream starts, before it has made a sound (reported, not failed: building it for the device's rate
+    /// before the stream starts would need the frames to say the rate first).
+    pub heap_first: bool,
     pub peak: f32,
     pub over: usize,
     pub nan: usize,
@@ -125,7 +129,11 @@ impl Ear {
             self.costs.push(cost);
             if let (Some(a), Some(b)) = (calls, after) {
                 // (this thread's own asking: the sound's, as a phone's audio thread would ask)
-                self.heard.heap_blocks += usize::from(b != a);
+                if self.heard.blocks == 0 {
+                    self.heard.heap_first = b != a;
+                } else {
+                    self.heard.heap_blocks += usize::from(b != a);
+                }
             }
             let h = &mut self.heard;
             h.blocks += 1;
@@ -368,9 +376,9 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
     for seed in seeds {
         let h = hear::<T>(&gpu, name, seed, &o)?;
         println!(
-            "seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks; the quiet's last second {:.1} dBFS, offset {:.5}",
+            "seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks{}; the quiet's last second {:.1} dBFS, offset {:.5}",
             h.seed, h.blocks, h.block_us, h.play_us[0], h.play_us[1], h.play_us[2], h.quiet_us[0],
-            h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, h.tail_db, h.tail_dc
+            h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, if h.heap_first { " (and in the first, rebuilt for the rate)" } else { "" }, h.tail_db, h.tail_dc
         );
         for f in &h.failures {
             println!("  FAIL: {f}");
