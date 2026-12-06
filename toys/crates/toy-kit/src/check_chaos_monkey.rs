@@ -470,8 +470,10 @@ impl<T: Toy> Monkey<T> {
             self.act("ten fingers".into());
         }
         // a clock that steps back (a frame's clock rebased, a save from a later moment: Frost's keys once
-        // beat wrong under one); the host hands the toy dt 0, and its own `t` goes back
+        // beat wrong under one); the host hands the toy dt 0, and its own `t` goes back. The fingers lift
+        // first: a platform never times a finger's move before its own down
         if r.every(0.03, dt) {
+            self.lift_all();
             let back = r.range(0.02, 3.0);
             self.t -= back;
             self.act(format!("the clock stepped back {back:.2}s"));

@@ -1,5 +1,5 @@
 //! The chrome's fixes, each held on a test toy (steam press regression 2, Dec 2026): every one of these was
-//! fixed once in `chrome.rs` or `info.rs` without a test, and each test fails on the code before its fix.
+//! fixed once in `chrome.rs` or `info.rs` without a test, and each test fails with its fix taken out.
 //! Needs a GPU (Mesa's lavapipe will do); without one they say so and pass, as the host's invariants do.
 
 use super::*;
@@ -143,7 +143,8 @@ fn the_buttons_are_in_the_chrome_only_with_a_reader() {
 }
 
 /// A toy with nothing for the sheet (Terra's bare Earth) has no mark and never a sheet, whatever a frame
-/// sends (ca5004c9: the sheet showed a toy's name over the Earth's own lines).
+/// sends (ca5004c9: the sheet showed a toy's name over the Earth's own lines; `In::Rules` still opened an
+/// empty one until regression 2).
 #[test]
 fn a_toy_with_nothing_for_the_sheet_never_shows_one() {
     let Some(mut host) = bench() else { return };
@@ -194,7 +195,8 @@ fn the_demo_line_gives_way_to_a_raised_card() {
 }
 
 /// The chrome asks for the museum's labels only while the sheet shows (0dba29ab: it read them every frame,
-/// a few allocations a frame for nothing).
+/// a few allocations a frame for nothing). (The mark still asks each frame whether there is a museum at all,
+/// `marks_step`, where a toy has no origins of its own: that is the host's, not the chrome's.)
 #[test]
 fn the_chrome_reads_the_museum_only_with_the_sheet_up() {
     let Some(mut host) = bench() else { return };
