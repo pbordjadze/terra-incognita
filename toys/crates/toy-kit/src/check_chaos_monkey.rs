@@ -424,7 +424,7 @@ impl<T: Toy> Monkey<T> {
     /// `--deep`'s extras, what a phone or a browser does more rarely (found by the steam press's chaos
     /// sweeps): a window of any size down to a point (a browser dragged small, an iPad's slide-over, a 1x1
     /// first layout), junk handed to `restore` (a save from another build, cut short or with wild numbers),
-    /// ten fingers at once, and (in `run`) frames at 120 Hz.
+    /// ten fingers at once, a clock stepped back, and (in `run`) frames at 120 Hz.
     pub(super) fn extras(&mut self, dt: f64) {
         let Some(mut r) = self.deep.take() else {
             return;
@@ -468,6 +468,15 @@ impl<T: Toy> Monkey<T> {
                 self.down(a, b, s, 3.0 + k as f64);
             }
             self.act("ten fingers".into());
+        }
+        // a clock that steps back (a frame's clock rebased, a save from a later moment: Frost's keys once
+        // beat wrong under one); the host hands the toy dt 0, and its own `t` goes back. The fingers lift
+        // first: a platform never times a finger's move before its own down
+        if r.every(0.03, dt) {
+            self.lift_all();
+            let back = r.range(0.02, 3.0);
+            self.t -= back;
+            self.act(format!("the clock stepped back {back:.2}s"));
         }
         self.deep = Some(r);
     }
