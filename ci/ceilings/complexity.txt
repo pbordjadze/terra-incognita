@@ -11,13 +11,13 @@ toys/carol/src/lib.rs::new 106 5
 toys/carol/src/lib.rs::pointer 79 26
 toys/crates/toy-kit/src/check.rs::main_with 89 21
 toys/crates/toy-kit/src/check.rs::play_with 284 69
-toys/crates/toy-kit/src/globe/mod.rs::pointer 162 41
+toys/crates/toy-kit/src/globe/mod.rs::pointer 160 40
 toys/crates/toy-kit/src/globe/rivers.rs::mask 123 14
 toys/crates/toy-kit/src/globe/rivers.rs::new 176 4
 toys/crates/toy-kit/src/web.rs::run 188 30
 toys/fireflies/src/look.rs::new 127 1
 toys/frost/src/lib.rs::new 123 2
-toys/frost/src/lib.rs::update 343 61
+toys/frost/src/lib.rs::update 342 61
 toys/frost/src/sound.rs::render 116 27
 toys/jam/src/lib.rs::draw 381 60
 toys/jam/src/lib.rs::pointer 128 29

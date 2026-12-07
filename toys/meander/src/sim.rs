@@ -154,6 +154,10 @@ impl River {
 
     fn step(&mut self, dt: f64) {
         let n = self.line.len();
+        // (spent kicks are let go of whether or not the river moves: a finger pushing a standing river kept
+        // adding them for good)
+        let year = self.year;
+        self.kicks.retain(|k| year - k.1 < KICK_LIFE * 4.0);
         if self.standing(n) {
             self.year += dt;
             return;
@@ -206,8 +210,6 @@ impl River {
             self.r1[i] = OMEGA * self.r0[i] + GAMMA * num / den.max(1e-9);
         }
         // move each node along its normal (the outer bank of a left turn is to the right)
-        let year = self.year;
-        self.kicks.retain(|k| year - k.1 < KICK_LIFE * 4.0);
         let kicks = &self.kicks;
         let boost = |q: [f64; 2]| -> f64 {
             let b: f64 = kicks
@@ -694,5 +696,20 @@ mod tests {
         let before = r.line.clone();
         r.advance(40.0);
         assert_ne!(r.line, before, "cutting back on, it moves again");
+    }
+
+    /// A finger pushing a river that stands still (its rule off) added a kick every place it went, and none
+    /// was let go of while the river stood (steam press: reading 2).
+    #[test]
+    fn a_standing_river_lets_go_of_its_spent_kicks() {
+        let mut r = river();
+        r.on[0] = false;
+        for i in 0..20_000 {
+            let a = i as f64 * 0.37;
+            r.kick([a.cos() * 9000.0, a.sin() * 9000.0], 0.5);
+            r.advance(0.05);
+        }
+        let live = (KICK_LIFE * 4.0 / 0.05) as usize;
+        assert!(r.kicks.len() <= live + 1, "{} kicks kept", r.kicks.len());
     }
 }

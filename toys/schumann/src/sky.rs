@@ -422,14 +422,19 @@ impl Sky {
         None
     }
 
-    /// A held finger brewing a storm cell at `p`, or feeding the one it holds.
+    /// A held finger brewing a storm cell at `p`, or feeding the one it holds. With the sky full, the oldest
+    /// loose cell gives way; one another finger holds never does (more fingers than cells took each other's
+    /// every frame, and none grew), so a finger past the cells brews nothing until one is free.
     pub fn brew(&mut self, p: [f32; 3], finger: u64, t: f64) {
         if let Some(c) = self.cells.iter_mut().find(|c| c.finger == Some(finger)) {
             c.p = p;
             return;
         }
         if self.cells.len() >= MAX_CELLS {
-            self.cells.remove(0);
+            let Some(i) = self.cells.iter().position(|c| c.finger.is_none()) else {
+                return;
+            };
+            self.cells.remove(i);
         }
         self.cells.push(Cell {
             p,
@@ -636,6 +641,40 @@ mod tests {
         sun: true,
         night: true,
     };
+
+    /// Ten fingers held on the Earth, more than the sky's cells: each frame the fingers past the sixth took
+    /// the oldest held cell, so every cell was reborn small each frame and none grew (steam press: reading 2).
+    #[test]
+    fn more_held_fingers_than_cells_still_grow_their_storms() {
+        let earth = Earth::load();
+        let mut sky = Sky::new(&earth);
+        let radio = Radio::default();
+        let mut t = 0.0;
+        for _ in 0..120 {
+            t += 1.0 / 60.0;
+            for f in 0..10u64 {
+                sky.brew(earth::unit(f as f64 * 20.0 - 90.0, 0.0), f, t);
+            }
+            sky.step(t, 1.0 / 60.0, 14.0, ON, [1.0, 0.0, 0.0], &radio);
+        }
+        assert!(sky.cells.len() <= MAX_CELLS);
+        assert!(
+            sky.cells.iter().all(|c| c.energy > 0.9),
+            "held cells: {:?}",
+            sky.cells.iter().map(|c| c.energy).collect::<Vec<_>>()
+        );
+        // let go, a held one's cell spends itself and a finger still waiting takes its place
+        sky.let_go(0);
+        for _ in 0..600 {
+            t += 1.0 / 60.0;
+            for f in 1..10u64 {
+                sky.brew(earth::unit(f as f64 * 20.0 - 90.0, 0.0), f, t);
+            }
+            sky.step(t, 1.0 / 60.0, 14.0, ON, [1.0, 0.0, 0.0], &radio);
+        }
+        assert!(sky.cells.iter().all(|c| c.finger.is_some_and(|f| f > 0)));
+        assert_eq!(sky.cells.len(), MAX_CELLS);
+    }
 
     #[test]
     fn the_storms_follow_the_afternoon() {
