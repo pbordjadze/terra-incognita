@@ -653,10 +653,35 @@ impl<T: Toy> Host<T> {
         self.ctx.sensors = s;
     }
 
-    /// Forgets the clock (after the app was away: the next frame's dt is 0, not the time away).
+    /// Forgets the clock (after the app was away: the next frame's dt is 0, not the time away), and cancels
+    /// every finger still down: a lift the platform lost as the app went away would otherwise leave the toy
+    /// holding that finger for good (Throats: every touch after it a pinch). The platform's own late lift
+    /// or cancel of such a finger, if it comes, is then nobody's.
     pub fn pause(&mut self) {
+        self.cancel_fingers();
         self.last_t = None;
         self.toy.paused();
+    }
+
+    fn cancel_fingers(&mut self) {
+        let mut held: Vec<(u64, [f64; 2])> = self
+            .fingers
+            .iter()
+            .filter_map(|(id, at)| at.map(|a| (*id, a)))
+            .collect();
+        held.sort_by_key(|(id, _)| *id);
+        let t = self.last_t.unwrap_or(0.0);
+        for (id, [x, y]) in held {
+            self.pointer(PointerEvent {
+                id,
+                phase: Phase::Cancel,
+                x,
+                y,
+                t,
+            });
+            // the rest of it, should the platform still send it, is nobody's
+            self.fingers.insert(id, None);
+        }
     }
 
     pub fn set_night(&mut self, on: bool) {
