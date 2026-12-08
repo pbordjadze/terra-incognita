@@ -144,9 +144,19 @@ impl Biquad {
     }
 }
 
+/// At most this many voices sound; a new one past it takes the oldest's place.
+const VOICES: usize = 28;
+/// The longest string's delay line: a period of its lowest note (30 Hz) at up to 120 kHz.
+const LINE: usize = 4096;
+
 struct Band {
     shared: Arc<Mutex<Shared>>,
     voices: Vec<Voice>,
+    /// The strings' delay lines not in use, each with room for `LINE`, made once: a string takes one and gives
+    /// it back when it ends, so the audio thread never allocates or frees.
+    lines: Vec<Vec<f32>>,
+    /// Cues taken from the main thread, their room made once (the shared Vec keeps its own).
+    cues: Vec<Cue>,
     rate: f32,
     note: usize,
     rng: u32,
@@ -174,7 +184,9 @@ impl Band {
     fn new(shared: Arc<Mutex<Shared>>) -> Band {
         Band {
             shared,
-            voices: Vec::new(),
+            voices: Vec::with_capacity(VOICES),
+            lines: (0..=VOICES).map(|_| Vec::with_capacity(LINE)).collect(),
+            cues: Vec::with_capacity(64),
             rate: 48000.0,
             note: 0,
             rng: 0x1932_0715,
@@ -210,8 +222,11 @@ impl Band {
     }
 
     fn string(&mut self, f: f32, amp: f32, keep: f32, bright: f32, delay: f32) {
-        let n = (self.rate / f.max(30.0)).round().max(2.0) as usize;
-        let mut line = Vec::with_capacity(n);
+        let n = ((self.rate / f.max(30.0)).round().max(2.0) as usize).min(LINE);
+        let Some(mut line) = self.lines.pop() else {
+            return;
+        };
+        line.clear();
         let mut prev = 0.0;
         for _ in 0..n {
             let x = self.rand();
@@ -244,10 +259,18 @@ impl Band {
     }
 
     fn push(&mut self, v: Voice) {
-        if self.voices.len() >= 28 {
-            self.voices.remove(0);
+        if self.voices.len() >= VOICES {
+            let old = self.voices.remove(0);
+            self.retire(old);
         }
         self.voices.push(v);
+    }
+
+    /// A voice ended: its string's line back with the others (its room kept, nothing freed).
+    fn retire(&mut self, v: Voice) {
+        if let Kind::String { line, .. } = v.kind {
+            self.lines.push(line);
+        }
     }
 
     fn take(&mut self, c: Cue) {
@@ -425,17 +448,19 @@ impl Synth for Band {
             self.buzz_bp = Biquad::bandpass(1300.0, 2.0, rate);
             self.horn_bp = Biquad::bandpass(1400.0, 1.6, rate);
         }
-        let got = self
-            .shared
-            .try_lock()
-            .ok()
-            .map(|mut s| (std::mem::take(&mut s.cues), s.flying, s.light));
-        if let Some((cues, flying, light)) = got {
+        // (appended, not taken: a taken Vec would be freed here on the audio thread)
+        let got = self.shared.try_lock().ok().map(|mut s| {
+            self.cues.append(&mut s.cues);
+            (s.flying, s.light)
+        });
+        if let Some((flying, light)) = got {
             self.flying += (flying - self.flying) * 0.2;
             self.light = light;
-            for c in cues {
+            let mut cues = std::mem::take(&mut self.cues);
+            for c in cues.drain(..) {
                 self.take(c);
             }
+            self.cues = cues;
         }
         let dt = 1.0 / rate;
         let ch = channels.max(1);
@@ -452,7 +477,8 @@ impl Synth for Band {
                 if alive {
                     k += 1;
                 } else {
-                    self.voices.swap_remove(k);
+                    let old = self.voices.swap_remove(k);
+                    self.retire(old);
                 }
             }
             mix += self.bed(dt, wow) + self.buzz(dt, wow);

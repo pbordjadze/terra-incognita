@@ -10,6 +10,7 @@
 
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::rest;
 use toy_kit::Synth;
 
 /// A struck thing: a santur note (freq, how hard, where), the bell, a creak of the timbers.
@@ -81,8 +82,9 @@ impl Partial {
     }
     #[inline]
     fn tick(&mut self) -> f32 {
-        let re = (self.re * self.cos - self.im * self.sin) * self.decay;
-        self.im = (self.re * self.sin + self.im * self.cos) * self.decay;
+        // (a partial rung down comes to rest at zero, never in slow subnormal numbers)
+        let re = rest((self.re * self.cos - self.im * self.sin) * self.decay);
+        self.im = rest((self.re * self.sin + self.im * self.cos) * self.decay);
         self.re = re;
         self.im
     }
@@ -165,7 +167,8 @@ impl Biquad {
 struct Track {
     hp: [Biquad; 2],
     lp: [Biquad; 2],
-    delay: Vec<[f32; 2]>,
+    /// (an array, not a Vec: the track is made on the audio thread, which never allocates)
+    delay: [[f32; 2]; 1024],
     write: usize,
     wow: f32,
     crackle: f32,
@@ -372,7 +375,7 @@ impl Voice {
         let tr = self.track.get_or_insert_with(|| Track {
             hp: [Biquad::highpass(95.0, rate); 2],
             lp: [Biquad::lowpass(5200.0, rate); 2],
-            delay: vec![[0.0; 2]; 1024],
+            delay: [[0.0; 2]; 1024],
             write: 0,
             wow: 0.0,
             crackle: 0.0,
@@ -389,7 +392,7 @@ impl Voice {
         let b = tr.delay[((i0 as isize) + 1).rem_euclid(len as isize) as usize];
         tr.write = (tr.write + 1) % len;
         // the track's ground noise: a soft hiss, and now and then a crackle of dirt in the slit
-        tr.crackle *= 0.9;
+        tr.crackle = rest(tr.crackle * 0.9);
         if n > 0.99985 {
             tr.crackle = 0.04;
         }
@@ -423,7 +426,7 @@ impl Synth for Voice {
                 let note = &mut self.notes[k];
                 let mut s: f32 = note.parts[..note.len].iter_mut().map(|p| p.tick()).sum();
                 s += n * note.click;
-                note.click *= 0.995;
+                note.click = rest(note.click * 0.995);
                 note.age += dt;
                 l += s * (0.5 - 0.35 * note.pan);
                 r += s * (0.5 + 0.35 * note.pan);

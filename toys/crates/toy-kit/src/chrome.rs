@@ -417,13 +417,7 @@ impl<T: Toy> Host<T> {
                 self.toy.settings(&mut self.ctx);
             }
             In::Mark { t } => self.open_mark(t),
-            In::Rules => {
-                if self.info.rules().is_none() {
-                    // (from the origins: closed first, so the rules open rather than toggle shut)
-                    self.info.close();
-                    self.open_rules();
-                }
-            }
+            In::Rules => self.rules_page(),
             In::Origins => {
                 if self.info.origins().is_none() && self.marks.origins {
                     self.wing = wings(&self.toy.museum())
@@ -461,6 +455,16 @@ impl<T: Toy> Host<T> {
         }
     }
 
+    /// The sheet on its rules page, opened outright (`In::Rules`).
+    fn rules_page(&mut self) {
+        // (only a toy with something for the sheet: a stale page's message over a bare Earth opens none)
+        if self.info.rules().is_none() && self.marks.sheet() {
+            // (from the origins: closed first, so the rules open rather than toggle shut)
+            self.info.close();
+            self.open_rules();
+        }
+    }
+
     /// The reader's text size, within what the card is laid out for (1 to 1.7, as the frames cap it).
     fn set_text_scale(&mut self, scale: f64) {
         let scale = if scale.is_finite() {
@@ -494,6 +498,10 @@ impl<T: Toy> Host<T> {
         out
     }
 }
+
+#[cfg(test)]
+#[path = "chrome_tests.rs"]
+mod fixes;
 
 #[cfg(test)]
 mod tests {

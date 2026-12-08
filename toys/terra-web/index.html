@@ -5,7 +5,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#000000">
@@ -16,7 +16,7 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
-  :root { --glass: rgba(15, 15, 15, 0.62); --font: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  :root { --glass: rgba(15, 15, 15, 0.78); --font: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; }
@@ -25,6 +25,8 @@
   .glass { position: fixed; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.4);
     backdrop-filter: blur(18px) saturate(1.4); opacity: 0; transition: opacity .25s; font-family: var(--font); color: rgba(255,255,255,.95); }
   .glass.on { opacity: 1; }
+  /* (the page zooms, for a reader who needs it larger; a double tap on the chrome is a tap, not a zoom) */
+  .glass, #marks button { touch-action: manipulation; }
   #caption { pointer-events: none; border-radius: 14px; padding: 8px 14px; font-size: 16px; line-height: 1.3;
     text-align: center; white-space: pre-line; transition-duration: .35s; max-width: min(calc(100vw - 48px), 560px); box-sizing: border-box; }
   #card { border-radius: 16px; padding: 14px 16px; box-sizing: border-box; overflow-y: auto; display: none; }
@@ -86,7 +88,7 @@
 </style>
 </head>
 <body>
-<canvas id="terra" role="img" aria-label="Terra: the Earth, with a light for each toy"></canvas>
+<canvas id="terra" role="img" aria-label="Terra: the Earth, with a light for each toy" aria-description="The arrow keys turn it; plus and minus zoom."></canvas>
 <div id="safe"></div>
 <div id="marks" role="group"></div>
 <div id="title" aria-live="polite"></div>
@@ -188,7 +190,12 @@ function wire() {
   }
   // a mouse's wheel is a pinch about the pointer, as a trackpad's pinch (ctrlKey) is in every browser
   canvas.addEventListener('wheel', e => { e.preventDefault(); wheel(e); }, { passive: false });
-  for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, e => e.preventDefault());
+  // (Safari's own pinch, kept from the canvas only: the page itself zooms for a reader who needs it larger)
+  // A page zoomed in can always be pinched back out, on the Earth too: while it's zoomed the canvas lets the
+  // browser have its pinch (most of the screen is the canvas, and no glass may be showing)
+  const zoomed = () => !!window.visualViewport && visualViewport.scale > 1.01;
+  for (const g of ['gesturestart', 'gesturechange', 'gestureend']) canvas.addEventListener(g, e => { if (!zoomed()) e.preventDefault(); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => { canvas.style.touchAction = zoomed() ? 'pinch-zoom' : 'none'; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   const keep = () => { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* no storage */ } };
   document.addEventListener('visibilitychange', () => {
@@ -210,6 +217,7 @@ function wheel(e) {
   const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = performance.now() / 1000;
   const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
   if (!pinch) {
+    liftKey();
     pinch = { x, y, d: 60 };
     shell.pointer(A, 0, x - 60, y, t); shell.pointer(B, 0, x + 60, y, t);
   }
@@ -223,6 +231,62 @@ function wheel(e) {
     pinch = null;
   }, 180);
 }
+
+// ---- the keyboard, on the Earth: the arrows turn it, as a finger's drag does, and + and - zoom, as the wheel does.
+// A pretend finger from the middle, moved 24 px a press (held: the key's own repeat), let go after a pause; not
+// inside a toy (a toy's touches are its own) nor while the sheet or the reaction menu is open, nor with a key that
+// a focused control uses itself.
+let keyDrag = null;
+const C = 4000000003, STEP = 24;
+const ARROWS = { ArrowLeft: [STEP, 0], ArrowRight: [-STEP, 0], ArrowUp: [0, STEP], ArrowDown: [0, -STEP] };
+function onEarth(e) {
+  if (!shell || stopped || inToy || card !== null || e.altKey || e.ctrlKey || e.metaKey) return false;
+  if ($('reacts').classList.contains('on')) return false;
+  const f = document.activeElement;
+  return !f || f === document.body || f === canvas || f.parentElement === $('marks');
+}
+// the keyboard's finger or the wheel's two lifted at once, so the other's never land on top of them (a third
+// finger on the Earth is a three-finger swipe, not a pinch: globe/mod.rs's Hand)
+function liftKey() {
+  if (!keyDrag) return;
+  clearTimeout(keyDrag.end);
+  if (!stopped) shell.pointer(C, 2, keyDrag.x, keyDrag.y, now());
+  keyDrag = null;
+}
+function endPinch() {
+  if (!pinch) return;
+  clearTimeout(pinch.end);
+  const t = now();
+  if (!stopped) { shell.pointer(A, 2, pinch.x - pinch.d, pinch.y, t); shell.pointer(B, 2, pinch.x + pinch.d, pinch.y, t); }
+  pinch = null;
+}
+function keyTurn(dx, dy) {
+  endPinch();
+  const r = canvas.getBoundingClientRect(), t = now();
+  if (!keyDrag) {
+    keyDrag = { x: r.width / 2, y: r.height / 2 };
+    shell.pointer(C, 0, keyDrag.x, keyDrag.y, t);
+  }
+  keyDrag.x += dx; keyDrag.y += dy;
+  shell.pointer(C, 1, keyDrag.x, keyDrag.y, t);
+  clearTimeout(keyDrag.end);
+  keyDrag.end = setTimeout(() => {
+    if (!stopped) shell.pointer(C, 2, keyDrag.x, keyDrag.y, now());
+    keyDrag = null;
+  }, 180);
+}
+addEventListener('keydown', e => {
+  if (!onEarth(e)) return;
+  if (!ARROWS[e.key] && !['+', '=', '-', '_'].includes(e.key)) return;
+  // (a card up over the Earth is put away first, as a touch on the Earth puts it away: the pretend finger
+  // would land on the card)
+  if (chrome && chrome.back && !chrome.back_shown) send({ back: { t: now() } });
+  const r = canvas.getBoundingClientRect(), mid = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, ctrlKey: false };
+  e.preventDefault();
+  if (ARROWS[e.key]) { keyTurn(...ARROWS[e.key]); return; }
+  liftKey();
+  wheel({ ...mid, deltaY: e.key === '+' || e.key === '=' ? -60 : 60 });
+});
 
 // ---- shakes: the device's own acceleration, in g, to the library, which tells a shake from a few hard jolts
 // (toy-kit's shake.rs), from the first touch's lift: iPhone Safari asks the reader then (it may ask only
@@ -293,6 +357,20 @@ function listenMotion() {
 
 // the library stopped (a panic: the page says so), after which nothing more is asked of it
 let stopped = false;
+// A lost GPU device (a phone browser's GPU reset, the tab put away for long, a driver's crash) can't be drawn on
+// again: the page keeps what it can and loads itself again, which restores the save. Twice inside a minute
+// means it's this page's GPU, not a passing loss: then it says so instead of reloading for ever.
+// (the library's log reaches the page as `terraLog`; a device destroyed as the page goes away is no loss)
+window.terraLog = line => { if (/the device was lost/.test(line) && !/Destroyed/.test(line)) setTimeout(deviceLost, 0); };
+function deviceLost() {
+  // (no storage to remember the last loss by: it says so at once, rather than chance reloading for ever)
+  let last = Date.now();
+  try { last = Number(sessionStorage.getItem('terra-lost')) || 0; sessionStorage.setItem('terra-lost', String(Date.now())); } catch (_) { /* no storage */ }
+  if (Date.now() - last < 60000) { stopped = true; say('The GPU stopped drawing for Terraforma here. Reloading the page may bring it back.'); return; }
+  if (!stopped) { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* the library stopped mid-save */ } }
+  stopped = true;
+  location.reload();
+}
 let audio = null;
 function startSound() {
   if (audio) { if (audio.state !== 'running') audio.resume(); return; }

@@ -62,7 +62,8 @@ impl Sound {
         Box::new(Voice {
             shared: self.0.clone(),
             seed: 0x2545_F491,
-            strings: Vec::with_capacity(12),
+            strings: Vec::with_capacity(STRINGS),
+            lines: (0..=STRINGS).map(|_| Vec::with_capacity(LINE)).collect(),
             brushes: Vec::with_capacity(8),
             tune: 0,
             lv: [0.0; 4],
@@ -74,6 +75,11 @@ impl Sound {
         })
     }
 }
+
+/// At most this many strings ring; a new one past it takes the oldest's place.
+const STRINGS: usize = 12;
+/// The longest delay line a string has.
+const LINE: usize = 2400;
 
 /// A plucked string (Karplus–Strong): a delay line of noise, averaged as it goes round.
 struct Pluck {
@@ -87,9 +93,18 @@ struct Pluck {
 }
 
 impl Pluck {
-    fn new(hz: f32, rate: f32, gain: f32, damp: f32, pan: f32, seed: &mut u32) -> Pluck {
-        let n = ((rate / hz) as usize).clamp(8, 2400);
-        let mut line = Vec::with_capacity(n);
+    /// A string plucked on `line`, a delay line with room for `LINE` (taken from the voice's, never made here:
+    /// a string is plucked on the audio thread).
+    fn new(
+        mut line: Vec<f32>,
+        hz: f32,
+        rate: f32,
+        (gain, damp): (f32, f32),
+        pan: f32,
+        seed: &mut u32,
+    ) -> Pluck {
+        let n = ((rate / hz) as usize).clamp(8, LINE);
+        line.clear();
         let mut lp = 0.0;
         for _ in 0..n {
             // a finger's pluck: noise, a little softened
@@ -139,6 +154,9 @@ struct Voice {
     shared: Arc<Mutex<Shared>>,
     seed: u32,
     strings: Vec<Pluck>,
+    /// The strings' delay lines not in use, each with room for `LINE`, made once: a string takes one and gives
+    /// it back when it ends, so the audio thread never allocates or frees.
+    lines: Vec<Vec<f32>>,
     brushes: Vec<Brush>,
     tune: usize,
     /// smoothed levels: swash, flips, scratch, rub
@@ -171,32 +189,42 @@ impl Voice {
         self.pending = pending;
     }
 
+    /// A string plucked on a line from the voice's own: none when every line rings.
+    fn pluck(&mut self, hz: f32, rate: f32, tone: (f32, f32), pan: f32) -> Option<Pluck> {
+        let line = self.lines.pop()?;
+        Some(Pluck::new(line, hz, rate, tone, pan, &mut self.seed))
+    }
+
     fn start(&mut self, n: Note, rate: f32) {
-        if self.strings.len() >= 12 {
-            self.strings.remove(0);
+        if self.strings.len() >= STRINGS {
+            let old = self.strings.remove(0);
+            self.lines.push(old.line);
         }
         match n {
             Note::Pluck(pan) => {
                 let hz = midi(TUNE[self.tune % TUNE.len()]);
                 self.tune += 1;
-                let p = Pluck::new(hz, rate, 0.6, 0.997, pan, &mut self.seed);
-                self.strings.push(p);
+                if let Some(p) = self.pluck(hz, rate, (0.6, 0.997), pan) {
+                    self.strings.push(p);
+                }
             }
             Note::Hatch(pan) => {
                 let root = midi(TUNE[self.tune % TUNE.len()]) * 2.0;
                 for (k, m) in [1.0f32, 1.5, 2.0, 3.0].iter().enumerate() {
-                    if self.strings.len() >= 12 {
+                    if self.strings.len() >= STRINGS {
                         break;
                     }
-                    let mut p = Pluck::new(root * m, rate, 0.22, 0.994, pan, &mut self.seed);
-                    p.delay = k as f32 * 0.11;
-                    self.strings.push(p);
+                    if let Some(mut p) = self.pluck(root * m, rate, (0.22, 0.994), pan) {
+                        p.delay = k as f32 * 0.11;
+                        self.strings.push(p);
+                    }
                 }
             }
             Note::Lost(pan) => {
-                let mut p = Pluck::new(midi(45), rate, 0.24, 0.975, pan, &mut self.seed);
-                p.life = 0.8;
-                self.strings.push(p);
+                if let Some(mut p) = self.pluck(midi(45), rate, (0.24, 0.975), pan) {
+                    p.life = 0.8;
+                    self.strings.push(p);
+                }
             }
             Note::Break(s) => {
                 if self.brushes.len() < 8 {
@@ -288,7 +316,16 @@ impl Voice {
             l += v * (1.0 - s.pan) * 0.5;
             r += v * (1.0 + s.pan) * 0.5;
         }
-        self.strings.retain(|s| s.life > 0.0);
+        // (the ended strings' lines back with the others, their room kept: nothing freed here)
+        let mut k = 0;
+        while k < self.strings.len() {
+            if self.strings[k].life > 0.0 {
+                k += 1;
+            } else {
+                let old = self.strings.remove(k);
+                self.lines.push(old.line);
+            }
+        }
         (l, r)
     }
 }

@@ -33,15 +33,15 @@ pub struct Android {
 }
 
 impl Android {
-    /// A new stream in place of the dead one (dropping the old one closes it).
-    fn reopen_sound(&mut self) {
+    /// A new stream in place of the dead one (dropping the old one closes it), or of none: `why` the log's.
+    fn reopen_sound(&mut self, why: &str) {
         self.audio = None;
         self.lost.store(false, Ordering::Relaxed);
         self.audio = sound(&self.frame, &self.lost);
-        toy_kit::log(if self.audio.is_some() {
-            "sound: the output changed, started again"
+        toy_kit::log(&if self.audio.is_some() {
+            format!("sound: {why}, started again")
         } else {
-            "sound: the output changed, and no new stream opened"
+            format!("sound: {why}, and no new stream opened")
         });
     }
 }
@@ -259,7 +259,7 @@ pub extern "system" fn Java_com_pbordjadze_terraincognita_TerraNative_frame(
     if let Some(a) = the(h) {
         a.frame.frame(t);
         if !a.away && a.lost.load(Ordering::Relaxed) {
-            a.reopen_sound();
+            a.reopen_sound("the output changed");
         }
     }
 }
@@ -353,7 +353,11 @@ pub extern "system" fn Java_com_pbordjadze_terraincognita_TerraNative_away(
             let _ = s.request_pause();
         }
     } else if a.lost.load(Ordering::Relaxed) {
-        a.reopen_sound();
+        a.reopen_sound("the output changed");
+    } else if a.audio.is_none() {
+        // (no stream opened at launch, or the last try failed: another try each time the app comes back,
+        // as after a disconnect, or Terra stayed silent until it was killed)
+        a.reopen_sound("no sound before");
     } else if let Some(s) = &a.audio {
         let _ = s.request_start();
     }

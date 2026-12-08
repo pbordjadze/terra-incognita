@@ -1,0 +1,4 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). Schumann loads none at run time: its coast and land map (data/coast.bin, built by tools/toys/schumann/coast.py from Globe/geo.png; never hand-edit it) are compiled in.",
+  "files": {}
+}

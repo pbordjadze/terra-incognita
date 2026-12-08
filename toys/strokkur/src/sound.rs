@@ -241,8 +241,10 @@ impl Track {
         self.wow[self.wow_at] = y;
         let lag = 300.0 + 22.0 * (self.t as f32 * std::f32::consts::TAU * 0.55).sin();
         let p = (self.wow_at as f32 - lag).rem_euclid(n as f32);
-        let i = p as usize;
-        let fr = p - i as f32;
+        // (a float's rem_euclid can round up to n itself: a lag a hair past the write point read past the end,
+        // a panic in the sound, seen on the web)
+        let i = p as usize % n;
+        let fr = p - p.floor();
         y = self.wow[i] * (1.0 - fr) + self.wow[(i + 1) % n] * fr;
         self.wow_at = (self.wow_at + 1) % n;
         // the emulsion's own sounds

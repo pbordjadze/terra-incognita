@@ -7,6 +7,7 @@
 //! All the simulation is GPU compute in `update`: up to twelve crystals grow at once, each in its own hex grid; the pane keeps who holds each patch of glass (the mask) and what the finished crystals
 //! left (the field), and how deep the glaze is (where a melt froze smooth), which `draw` (pane.wgsl) draws in line between two key drawings (keys.rs). painting-company row 218.
 
+mod edge;
 mod glass;
 mod keys;
 mod layout;
@@ -318,36 +319,9 @@ impl Frost {
         (f, (p[0] / self.pane[0].max(1.0) * 2.0 - 1.0) as f32 * 0.7)
     }
 
-    /// A point just inside a melt's edge (`inset` points in), at random: the print's edge wanders with
-    /// the angle as frost.wgsl's melt_radius has it, and a point deeper inside another part of the
-    /// stroke is not on its edge.
+    /// A point just inside a melt's edge (`inset` points in), at random (`edge::point`).
     fn edge_point(&mut self, path: &[[f64; 3]], inset: f64) -> Option<([f64; 2], usize)> {
-        let wob = |a: f64, r: f64| {
-            r * (1.0
-                + 0.16 * (3.0 * a + 1.7).sin()
-                + 0.10 * (5.0 * a + 3.4).sin()
-                + 0.07 * (8.0 * a + 5.27).sin())
-        };
-        for _ in 0..10 {
-            let k = ((self.rand() * path.len() as f64) as usize).min(path.len() - 1);
-            let a = self.rand() * std::f64::consts::TAU - std::f64::consts::PI;
-            let c = path[k];
-            let d = wob(a, c[2]) - inset;
-            if d < 3.0 {
-                continue;
-            }
-            let p = [c[0] + d * a.cos(), c[1] + d * a.sin()];
-            let deepest = path
-                .iter()
-                .map(|q| {
-                    wob((p[1] - q[1]).atan2(p[0] - q[0]), q[2]) - (p[0] - q[0]).hypot(p[1] - q[1])
-                })
-                .fold(f64::MIN, f64::max);
-            if deepest <= inset + 1.5 {
-                return Some((p, k));
-            }
-        }
-        None
+        edge::point(path, inset, || self.rand())
     }
 
     /// Lifted from ice: seeds along the melt's very edge, a beat later and one after another, each at
@@ -654,6 +628,7 @@ impl Toy for Frost {
                         let last = *f.path.last().unwrap();
                         if (f.at[0] - last[0]).hypot(f.at[1] - last[1]) > 8.0 {
                             f.path.push(f.at);
+                            edge::thin(&mut f.path, &mut f.radii);
                         }
                     }
                 }
