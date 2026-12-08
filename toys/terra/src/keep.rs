@@ -40,11 +40,15 @@ impl Terra {
             v.sort();
             v
         };
+        // (kept as `held` gives it back, so a save given back saves the same: the idle drift takes the
+        // longitude past -180 and doesn't wrap it)
+        let hand = &self.globe.hand;
+        let camera = Camera {
+            zoom: camera.zoom.min(2.5),
+            ..camera
+        };
         serde_json::to_string(&Saved {
-            camera: Camera {
-                zoom: camera.zoom.min(2.5),
-                ..camera
-            },
+            camera: held(camera, hand.min_zoom, hand.max_zoom).unwrap_or(camera),
             known: Some(self.life.known()),
             mapped: Some(self.life.mapped()),
             shown: ids(&self.seen),
@@ -79,7 +83,7 @@ impl Terra {
 /// A saved camera as one the hand could have left: every number a number, the zoom inside the hand's
 /// `min..max`; None (the Earth stays as it is) if any isn't. A zoom of 0 given back (a save cut or damaged)
 /// once became the Earth's: the next flight's zoom, eased in its logarithm, was `-inf * 0`, NaN, and every
-/// light's place with it (the monkey, seed 43, a junk save of zeros).
+/// light's place with it (the deep monkey, seed 43 on Dec 8, 2026, a junk save of zeros).
 fn held(c: Camera, min: f64, max: f64) -> Option<Camera> {
     [c.lon, c.lat, c.zoom, c.roll]
         .iter()
