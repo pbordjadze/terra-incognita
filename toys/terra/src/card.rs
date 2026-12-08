@@ -186,18 +186,35 @@ mod tests {
         for pts in [[667.0, 375.0], [844.0, 390.0], [932.0, 430.0]] {
             for text in [1.0, 1.7] {
                 let s = shape(pts, text);
-                assert!(s.pic[3] - s.pic[1] >= 0.39 * (s.pic[2] - s.pic[0]), "{pts:?} at {text}: {:?}", s.pic);
-                assert!(s.card[3] - s.card[1] <= shape_upright_total(pts, text) + 0.5, "{pts:?} at {text}");
+                assert!(
+                    s.pic[3] - s.pic[1] >= 0.39 * (s.pic[2] - s.pic[0]),
+                    "{pts:?} at {text}: {:?}",
+                    s.pic
+                );
+                assert!(
+                    s.card[3] - s.card[1] <= shape_upright_total(pts, text) + 0.5,
+                    "{pts:?} at {text}"
+                );
             }
             let s = shape(pts, 1.0);
             let (w, h) = (s.words[2] - s.words[0], s.words[3] - s.words[1]);
-            let need = if w >= 300.0 { 88.0 } else if w >= 248.0 { 108.0 } else { 128.0 };
+            let need = if w >= 300.0 {
+                88.0
+            } else if w >= 248.0 {
+                108.0
+            } else {
+                128.0
+            };
             assert!(h >= need, "{pts:?}: words {w} wide, {h} tall, need {need}");
             assert!(s.card[1] >= TOP, "{pts:?}: {:?}", s.card);
         }
         // a small phone on its side at the largest text: still a picture, never an upside-down one
         let s = shape([568.0, 320.0], 1.7);
-        assert!(s.pic[3] - s.pic[1] > 0.0 && s.pic[3] < s.words[1], "{:?}", s);
+        assert!(
+            s.pic[3] - s.pic[1] > 0.0 && s.pic[3] < s.words[1],
+            "{:?}",
+            s
+        );
     }
 
     /// The card's height as it was before its words got their rows: picture three fifths of its width, the words'
