@@ -96,7 +96,8 @@ mod tests {
         let lines: std::collections::HashSet<_> = TAGLINES.iter().collect();
         assert_eq!(lines.len(), TAGLINES.len());
         for l in TAGLINES {
-            // Android's title is one line at most 260 dp wide in labelMedium; the iPhone's and the web's are wider
+            // the frames shrink a long line a little, then wrap it to two (never cut short): `walk_sizes.py`'s
+            // tagline check sets each at every size; this cap keeps one well inside two lines on the narrowest
             assert!(
                 l.chars().count() <= 34,
                 "{l} is too long for the title's one line"
