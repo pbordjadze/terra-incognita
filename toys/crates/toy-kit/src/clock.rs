@@ -72,4 +72,10 @@ pub(crate) fn device() {
     HEADLESS.store(false, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether the process is the headless check (`headless`) and not the monkey's device (`device`).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn is_headless() -> bool {
+    HEADLESS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static HEADLESS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

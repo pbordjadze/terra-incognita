@@ -111,6 +111,30 @@ impl<T: MaybeSend + 'static> Later<T> {
     }
 }
 
+/// A value still being made when it is dropped (a toy closed, or a test ended, before its `warm` finished):
+/// on a device its thread is let go, to finish and drop the value by itself, so closing a toy never waits for
+/// a compile. In the headless check its thread is waited for, as the process may end next: a test that
+/// opens a toy and returns at once left Mesa's compiler running on a thread nobody waited for while the
+/// process exited, and lavapipe crashed in it (SIGSEGV after every test passed; Huddle's tests on CI).
+impl<T: MaybeSend + 'static> Drop for Later<T> {
+    fn drop(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.let_go(crate::clock::is_headless());
+    }
+}
+
+impl<T: MaybeSend + 'static> Later<T> {
+    /// Drop's work: waits for a running thread if `wait`, else lets it go.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn let_go(&mut self, wait: bool) {
+        if let State::Running(h) = std::mem::replace(&mut self.0, State::Taken) {
+            if wait {
+                let _ = h.join(); // (a panic there was the dropped work's, not the caller's)
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Later;
@@ -125,5 +149,33 @@ mod tests {
         assert_eq!(l.get(), Some(&42));
         assert_eq!(l.take(), Some(42));
         assert_eq!(l.take(), None);
+    }
+
+    #[test]
+    fn the_headless_check_waits_for_work_dropped_unmade() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Arc;
+        let done = Arc::new(AtomicBool::new(false));
+        let d = done.clone();
+        let mut l = Later::new(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            d.store(true, Ordering::SeqCst);
+        });
+        l.let_go(true);
+        assert!(
+            done.load(Ordering::SeqCst),
+            "dropped before its work was done"
+        );
+    }
+
+    #[test]
+    fn a_device_lets_work_dropped_unmade_go() {
+        let gate = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let g = gate.clone();
+        let mut l = Later::new(move || {
+            g.wait();
+        });
+        l.let_go(false); // returns at once: the thread is still waiting at the gate
+        gate.wait();
     }
 }
