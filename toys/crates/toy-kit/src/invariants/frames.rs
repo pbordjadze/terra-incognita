@@ -9,9 +9,10 @@
 //!   reads: a value the frame writes as a literal (`true`, `"look"`, a template's quotes) as written, any other
 //!   stood in by its key (`value_for`), so a key and its place are checked, and a type only where it is written;
 //! - every chrome the kit writes, with every part present and with none, and every event, decodes as the
-//!   iPhone's `Decodable` structs say: each key they require is there, not null, and of their type;
+//!   iPhone's `Decodable` structs say (from every file in `ios/Sources` that has one): each key they require
+//!   is there, not null, and of their type;
 //! - every key Android reads with a `get…` (which throws when it's missing) is one the kit writes, of that type
-//!   (anywhere in the chrome: where a key sits is checked on the iPhone's side only).
+//!   where it reads it (`kotlin.rs` places each read): a key of the same name elsewhere doesn't answer for it.
 
 use crate::chrome::{
     About, Button, Chrome, Credit, Feel, In, Mark, MarkKind, Out, Page, Reaction, Senses, Sheet,
@@ -371,7 +372,8 @@ fn swift_structs() -> HashMap<String, Vec<(String, String)>> {
     out
 }
 
-/// The `let` fields of a struct's body (its own, not a nested struct's).
+/// The decoded fields of a struct's body (its own, not a nested struct's): each `let` without a value, each stored
+/// `var`.
 fn swift_fields(body: &str) -> Vec<(String, String)> {
     let mut fields = Vec::new();
     let mut depth = 0;
@@ -381,13 +383,21 @@ fn swift_fields(body: &str) -> Vec<(String, String)> {
         match b[k] {
             b'{' => depth += 1,
             b'}' => depth -= 1,
-            b'l' if depth == 0
-                && body[k..].starts_with("let ")
-                && (k == 0 || !b[k - 1].is_ascii_alphanumeric()) =>
+            b'l' | b'v'
+                if depth == 0
+                    && (body[k..].starts_with("let ") || body[k..].starts_with("var "))
+                    && (k == 0 || !b[k - 1].is_ascii_alphanumeric()) =>
             {
                 let decl = &body[k + 4..];
                 let end = decl.find([';', '\n', '=', '{', '}']).unwrap_or(decl.len());
-                if let Some((name, ty)) = decl[..end].split_once(':') {
+                // (a `let` with a value isn't decoded; a `var` with one is; a `var` with a body is computed)
+                let given = decl[end..].starts_with('=');
+                let stored = match (b[k], given) {
+                    (b'l', true) => false,
+                    (b'v', _) => !decl[end..].starts_with('{'),
+                    _ => true,
+                };
+                if let Some((name, ty)) = decl[..end].split_once(':').filter(|_| stored) {
                     fields.push((name.trim().to_string(), ty.trim().to_string()));
                 }
             }
@@ -474,6 +484,23 @@ fn snake_case(name: &str) -> String {
 }
 
 #[test]
+fn every_decodable_struct_of_the_iphone_is_in_a_file_this_test_reads() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ios/Sources");
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if !name.ends_with(".swift") || SWIFT.iter().any(|(f, _)| *f == name) {
+            continue;
+        }
+        let src = uncommented(&std::fs::read_to_string(&path).unwrap());
+        assert!(
+            !src.contains("Decodable") && !src.contains("Codable"),
+            "{name} declares a Decodable struct: add it to frames.rs's SWIFT"
+        );
+    }
+}
+
+#[test]
 fn every_chrome_the_kit_writes_decodes_on_the_iphone() {
     let structs = swift_structs();
     for needed in [
@@ -504,52 +531,76 @@ fn every_chrome_the_kit_writes_decodes_on_the_iphone() {
     );
 }
 
-/// Every (key, kind of value) anywhere in `v`.
-fn keys(v: &Value, out: &mut Vec<(String, &'static str)>) {
-    match v {
-        Value::Object(o) => o.iter().for_each(|(k, x)| {
-            let kind = match x {
-                Value::String(_) => "String",
-                Value::Bool(_) => "Boolean",
-                Value::Number(n) if n.is_i64() || n.is_u64() => "Int",
-                Value::Number(_) => "Double",
-                Value::Array(_) => "JSONArray",
-                Value::Object(_) => "JSONObject",
-                Value::Null => "null",
-            };
-            out.push((k.clone(), kind));
-            keys(x, out);
-        }),
-        Value::Array(a) => a.iter().for_each(|x| keys(x, out)),
-        _ => {}
+/// The kind of value a `get…` of Android's `org.json` reads it as.
+fn kind(x: &Value) -> &'static str {
+    match x {
+        Value::String(_) => "String",
+        Value::Bool(_) => "Boolean",
+        Value::Number(n) if n.is_i64() || n.is_u64() => "Int",
+        Value::Number(_) => "Double",
+        Value::Array(_) => "JSONArray",
+        Value::Object(_) => "JSONObject",
+        Value::Null => "null",
+    }
+}
+
+/// Every object at `at` in `v` (a list's place is its key: each of its objects is there).
+fn objects_at<'a>(v: &'a Value, at: &[String]) -> Vec<&'a Value> {
+    match (v, at.split_first()) {
+        (Value::Array(a), _) => a.iter().flat_map(|x| objects_at(x, at)).collect(),
+        (Value::Object(_), None) => vec![v],
+        (Value::Object(o), Some((k, rest))) => o.get(k).map_or(vec![], |x| objects_at(x, rest)),
+        _ => vec![],
     }
 }
 
 #[test]
-fn every_key_android_requires_is_one_the_kit_writes() {
-    let mut written = Vec::new();
-    keys(&serde_json::to_value(full_chrome()).unwrap(), &mut written);
+fn every_key_android_requires_is_one_the_kit_writes_where_it_reads_it() {
+    let chrome = serde_json::to_value(full_chrome()).unwrap();
+    let reads = super::kotlin::reads(&uncommented(KOTLIN));
+    assert!(!reads.is_empty(), "no reads found in Chrome.kt");
+    for r in &reads {
+        let there = objects_at(&chrome, &r.at);
+        let place = format!("/{}", r.at.join("/"));
+        assert!(
+            !there.is_empty(),
+            "Android reads `{}` in {place}, where the kit writes no object",
+            r.key
+        );
+        // (an Int read where the kit writes a number with no fraction; a Double reads any number)
+        let fits = |w: &str| w == r.kind || (r.kind == "Double" && w == "Int");
+        for o in there {
+            let w = o.get(&r.key).map_or("missing", kind);
+            assert!(
+                fits(w),
+                "Android reads `{}` in {place} as a {}, which the kit writes there as {w}",
+                r.key,
+                r.kind
+            );
+        }
+    }
+    assert!(
+        reads.len() >= 30,
+        "only {} reads found in Chrome.kt",
+        reads.len()
+    );
+    // (each `get…` in the parser is placed: a read the reader skipped would pass unchecked)
     let src = uncommented(KOTLIN);
-    let mut read = 0;
-    for kind in [
+    let parser = &src[src.find("fun parse(").unwrap()..src.find("object Say").unwrap()];
+    let gets = [
         "String",
         "Boolean",
         "Double",
         "Int",
         "JSONArray",
         "JSONObject",
-    ] {
-        for (k, _) in src.match_indices(&format!(".get{kind}(\"")) {
-            let after = &src[k + kind.len() + 6..];
-            let key = &after[..after.find('"').unwrap()];
-            read += 1;
-            // (an Int read where the kit writes a number with no fraction; a Double reads any number)
-            let fits = |w: &str| w == kind || (kind == "Double" && w == "Int");
-            assert!(
-                written.iter().any(|(wk, w)| wk == key && fits(w)),
-                "Android reads `{key}` as a {kind}, which the kit never writes as one"
-            );
-        }
-    }
-    assert!(read >= 30, "only {read} reads found in Chrome.kt");
+    ]
+    .iter()
+    .map(|k| parser.matches(&format!(".get{k}(\"")).count())
+    .sum::<usize>();
+    assert_eq!(
+        reads.len(),
+        gets,
+        "Chrome.kt's reads placed, of its `get…(\"…\")`s"
+    );
 }
