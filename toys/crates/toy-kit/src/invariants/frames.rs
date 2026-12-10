@@ -392,12 +392,20 @@ fn swift_fields(body: &str) -> Vec<(String, String)> {
                 let end = decl.find([';', '\n', '=', '{', '}']).unwrap_or(decl.len());
                 // (a `let` with a value isn't decoded; a `var` with one is; a `var` with a body is computed)
                 let given = decl[end..].starts_with('=');
-                let stored = match (b[k], given) {
-                    (b'l', true) => false,
-                    (b'v', _) => !decl[end..].starts_with('{'),
-                    _ => true,
-                };
-                if let Some((name, ty)) = decl[..end].split_once(':').filter(|_| stored) {
+                // (a `static` or `class` one belongs to the type, not to what's decoded)
+                let from = body[..k].rfind(['\n', ';', '{']).map_or(0, |n| n + 1);
+                let of_type = body[from..k].contains("static") || body[from..k].contains("class ");
+                let stored = !of_type
+                    && match (b[k], given) {
+                        (b'l', true) => false,
+                        (b'v', _) => !decl[end..].starts_with('{'),
+                        _ => true,
+                    };
+                // (a `var` with no type written is decoded too: kept, its type left for the test to refuse)
+                let (name, ty) = decl[..end]
+                    .split_once(':')
+                    .unwrap_or((&decl[..end], "an inferred type"));
+                if stored && (b[k] == b'v' || ty != "an inferred type") {
                     fields.push((name.trim().to_string(), ty.trim().to_string()));
                 }
             }
@@ -584,9 +592,9 @@ fn every_key_android_requires_is_one_the_kit_writes_where_it_reads_it() {
         "only {} reads found in Chrome.kt",
         reads.len()
     );
-    // (each `get…` in the parser is placed: a read the reader skipped would pass unchecked)
+    // (each `get…("…")` in the file is placed, with a receiver or without, above `parse` or below: a read the
+    // reader skipped would pass unchecked)
     let src = uncommented(KOTLIN);
-    let parser = &src[src.find("fun parse(").unwrap()..src.find("object Say").unwrap()];
     let gets = [
         "String",
         "Boolean",
@@ -596,7 +604,7 @@ fn every_key_android_requires_is_one_the_kit_writes_where_it_reads_it() {
         "JSONObject",
     ]
     .iter()
-    .map(|k| parser.matches(&format!(".get{k}(\"")).count())
+    .map(|k| src.matches(&format!("get{k}(\"")).count())
     .sum::<usize>();
     assert_eq!(
         reads.len(),

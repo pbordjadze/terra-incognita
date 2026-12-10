@@ -43,10 +43,11 @@ fn quoted(s: &str) -> Option<&str> {
 
 struct Reader<'a> {
     src: &'a str,
-    /// Each open bracket's names (innermost last).
-    scopes: Vec<HashMap<String, Vec<String>>>,
+    /// Each open bracket's names (innermost last); `None`, a lambda's parameter this reader can't place (it
+    /// hides the outer one of that name, so a read from it stops the test instead of passing at the wrong place).
+    scopes: Vec<HashMap<String, Option<Vec<String>>>>,
     /// Names the next bracket to open will hold (a function's parameter, a lambda's).
-    pending: HashMap<String, Vec<String>>,
+    pending: HashMap<String, Option<Vec<String>>>,
     /// A function's parameter's place, from where it is passed (`?.let(::sheet)`).
     funs: HashMap<String, Vec<String>>,
     reads: Vec<Read>,
@@ -54,7 +55,11 @@ struct Reader<'a> {
 
 impl Reader<'_> {
     fn place(&self, name: &str) -> Option<Vec<String>> {
-        self.scopes.iter().rev().find_map(|s| s.get(name).cloned())
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|s| s.get(name).cloned())
+            .flatten()
     }
 
     /// The place `R.obj("k")` or `R.getJSON…("k")` ending at `end` names, if the text before `end` is one.
@@ -71,21 +76,24 @@ impl Reader<'_> {
         Some(at)
     }
 
-    /// At a `{` (or a function's `(` … `) =`): the lambda's parameter, from the text before it.
+    /// At a `{`: the lambda's parameters (`it`, or those before its `->` on its first line), placed from the
+    /// text before it where it is a shape this reader knows, and unplaceable otherwise.
     fn open_lambda(&mut self, k: usize) {
         let head = self.src[..k].trim_end();
         let over = head
             .strip_suffix("?.let")
             .or_else(|| head.strip_suffix(".objects().map"))
             .and_then(|h| self.child(h.len()));
-        if let Some(at) = over {
-            let after = &self.src[k + 1..];
-            let param = after
-                .split_once("->")
-                .map(|(p, _)| p.trim())
-                .filter(|p| p.chars().all(|c| c.is_alphanumeric() || c == '_') && !p.is_empty())
-                .unwrap_or("it");
-            self.pending.insert(param.to_string(), at);
+        let first = &self.src[k + 1..];
+        let first = &first[..first.find('\n').unwrap_or(first.len())];
+        let params: Vec<&str> = match first.split_once("->") {
+            Some((p, _)) => p.split(',').map(str::trim).collect(),
+            None => vec!["it"],
+        };
+        let one = params.len() == 1;
+        for p in params {
+            self.pending
+                .insert(p.to_string(), over.clone().filter(|_| one));
         }
     }
 
@@ -100,9 +108,13 @@ impl Reader<'_> {
             let line = &decl[..decl.find('\n').unwrap_or(decl.len())];
             if let Some(eq) = line.find(" = ") {
                 let value_end = k + 4 + eq + 3 + line[eq + 3..].trim_end().len();
-                if let Some(at) = self.child(value_end) {
-                    self.scopes.last_mut().unwrap().insert(name.to_string(), at);
-                }
+                // (parse's `val o = JSONObject(json)` is the chrome itself)
+                let value = line[eq + 3..].trim_end();
+                let at = match value {
+                    "JSONObject(json)" => Some(Vec::new()),
+                    _ => self.child(value_end),
+                };
+                self.scopes.last_mut().unwrap().insert(name.to_string(), at);
             }
         } else if let Some(decl) = rest.strip_prefix("fun ").filter(|_| word_start) {
             // (`fun sheet(o: JSONObject)`: `o` is where `::sheet` was passed from)
@@ -114,21 +126,32 @@ impl Reader<'_> {
                 params.split_once(':').map(|(p, t)| (p.trim(), t.trim())),
                 self.funs.get(&decl[..open]),
             ) {
-                self.pending.insert(p.to_string(), at.clone());
+                self.pending.insert(p.to_string(), Some(at.clone()));
             }
             return k + 4 + close;
         } else if let Some(f) = rest.strip_prefix("?.let(::") {
             let f = &f[..f.find(')').unwrap_or(0)];
             if let Some(at) = self.child(k) {
-                self.funs.insert(f.to_string(), at);
+                let was = self.funs.insert(f.to_string(), at);
+                assert!(
+                    was.is_none(),
+                    "Chrome.kt passes objects of two places to `{f}`: teach kotlin.rs"
+                );
             }
-        } else if let Some(kind) = rest.strip_prefix(".get").and_then(|r| {
-            KINDS
-                .iter()
-                .find(|kind| r.starts_with(&format!("{kind}(\"")))
-        }) {
-            let key = quoted(&rest[4 + kind.len() + 1..]).unwrap();
-            let recv = name_before(self.src, k);
+        } else if let Some(kind) = rest
+            .strip_prefix("get")
+            .filter(|_| word_start)
+            .and_then(|r| {
+                KINDS
+                    .iter()
+                    .find(|kind| r.starts_with(&format!("{kind}(\"")))
+            })
+        {
+            let key = quoted(&rest[3 + kind.len() + 1..]).unwrap();
+            // (`o.getString("k")`; a `get…` with no receiver, in an extension, is one this reader can't place)
+            let recv = self.src[..k]
+                .strip_suffix('.')
+                .map_or("", |h| name_before(h, h.len()));
             let at = self.place(recv).unwrap_or_else(|| {
                 panic!("Chrome.kt reads `{key}` from `{recv}`, which this test can't place: teach kotlin.rs its shape")
             });
@@ -155,8 +178,6 @@ pub(crate) fn reads(src: &str) -> Vec<Read> {
         funs: HashMap::new(),
         reads: Vec::new(),
     };
-    // (parse's `val o = JSONObject(json)`: the chrome itself, held by parse's body)
-    r.pending.insert("o".into(), Vec::new());
     let b = src.as_bytes();
     let mut k = start;
     while k < b.len() {
