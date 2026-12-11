@@ -302,6 +302,11 @@ impl Info {
         self.line.as_deref()
     }
 
+    /// A demo showing, no sheet, and a sheet the toy could show (the mark's tap goes there).
+    fn demo_alone(&self, m: Marks) -> bool {
+        self.open.is_some() && !self.sheet_open() && m.sheet()
+    }
+
     /// Routes a real finger: the mark's, the closing tap's, or the toy's. `m` says what the toy has.
     pub fn route(&mut self, e: &PointerEvent, points: [f64; 2], m: Marks) -> Route {
         let near =
@@ -310,15 +315,20 @@ impl Info {
             if matches!(e.phase, Phase::Up | Phase::Cancel) {
                 self.taken.retain(|&i| i != e.id);
                 let closed = self.closer.take_if(|&mut c| c == e.id).is_some();
-                // (lifted within reach of the mark, with nothing showing: a tap on it)
+                // (lifted within reach of the mark, with nothing showing, or only a demo with a sheet to
+                // show in its place: a tap on it)
                 if e.phase == Phase::Up
                     && !closed
-                    && !self.is_open()
+                    && (!self.is_open() || self.demo_alone(m))
                     && m.any()
                     && !self.native
                     && near(Self::spot(points))
                 {
                     return Route::Open;
+                }
+                // (a press on the mark during a demo, lifted away from it: a tap anywhere, which ends it)
+                if !closed && self.demo_alone(m) {
+                    self.close();
                 }
             }
             return Route::Taken;
@@ -327,10 +337,13 @@ impl Info {
             return Route::Toy;
         }
         if self.is_open() {
-            // a tap anywhere closes it, and is not the toy's
-            self.close();
             self.taken.push(e.id);
-            self.closer = Some(e.id);
+            // on the mark while a demo plays: the mark's tap, whose lift opens the sheet (`Host::open_mark`);
+            // anywhere else a tap closes what shows, and is not the toy's
+            if !(self.demo_alone(m) && !self.native && near(Self::spot(points))) {
+                self.close();
+                self.closer = Some(e.id);
+            }
             return Route::Taken;
         }
         if m.any() && !self.native && near(Self::spot(points)) {
