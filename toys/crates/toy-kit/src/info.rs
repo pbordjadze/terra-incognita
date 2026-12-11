@@ -433,10 +433,16 @@ impl<T: crate::Toy> crate::Host<T> {
     }
 
     /// The mark's tap (or VoiceOver's activation of it): the sheet, opened or closed; for a toy with a demo
-    /// alone, the demo.
+    /// alone, the demo. With a demo playing it ends the demo and, where the toy has a sheet, opens it: the
+    /// reader reached for "About this toy" (on a first visit the demo opened by itself, and the mark only
+    /// ended it: the bug hunt, Dec 3), and the mark's glint has nothing left to show.
     pub fn open_mark(&mut self, t: f64) {
         if self.info.open.is_some() {
             self.info.close();
+            if self.marks.sheet() {
+                self.first_info.showing = false;
+                self.open_rules();
+            }
         } else if self.marks.sheet() {
             self.open_rules();
         } else {

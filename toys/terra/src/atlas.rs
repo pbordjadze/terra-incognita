@@ -181,7 +181,7 @@ impl Terra {
     /// A toy that could not open, said for a few seconds where the info's caption goes (`Toy::notice`).
     pub(crate) fn refusal(&self) -> Option<String> {
         let (name, t0) = self.refused?;
-        (self.t - t0 < 4.0).then(|| format!("{name} can't run on this phone."))
+        (self.t - t0 < 4.0).then(|| format!("{name} can't run on this device."))
     }
 
     /// Turns the Earth so light `i` sits in the open part of the screen above the card, at the zoom it is at.

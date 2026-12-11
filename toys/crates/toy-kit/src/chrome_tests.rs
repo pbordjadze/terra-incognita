@@ -177,6 +177,27 @@ fn a_toy_with_nothing_for_the_sheet_never_shows_one() {
     assert!(host.info.is_open() && host.chrome().sheet.is_none());
 }
 
+/// The mark pressed while a demo plays opens the sheet, not only ends the demo: on a first visit the demo
+/// opens by itself, and the reader's first press of "About this toy" did nothing they could see but stop it
+/// (the bug hunt, Dec 3). No glint follows: the sheet it would point to is already up.
+#[test]
+fn the_mark_during_the_first_demo_opens_the_sheet() {
+    let Some(mut host) = bench() else { return };
+    host.first_info.on = true;
+    host.ctx.show_info();
+    host.update(1.1);
+    assert!(host.info.is_open(), "the first visit's demo didn't open");
+    host.send(In::Mark { t: 1.2 });
+    assert_eq!(page(&host), Some(Page::Rules), "the mark only ended the demo");
+    host.update(1.3);
+    assert!(host.info.line().is_none(), "the demo played on under the sheet");
+    assert!(host.info.glint.is_none(), "the mark glinted with its sheet up");
+    assert_eq!(page(&host), Some(Page::Rules), "the sheet closed as the demo ended");
+    // a second press closes the sheet, as ever
+    host.send(In::Mark { t: 1.4 });
+    assert!(page(&host).is_none());
+}
+
 /// The demo's line gives way to words the toy puts up over it (Terra's demo raises a card, whose name and
 /// place stand where the line would): the two never show at once (ad5add27).
 #[test]

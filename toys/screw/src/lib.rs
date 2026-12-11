@@ -689,6 +689,7 @@ impl Toy for Screw {
                 "Houston, the 1990s: DJ Screw slowed records on a turntable's pitch, so the voices came out low and thick. That is the screw; a record slowed this way drops in pitch as it slows, as here.",
                 "His chops were two copies of the same record a beat apart, the crossfader cut between them on the beat, so a line says itself again and the song never loses time.",
             ],
+            // phone-ok: Screw isn't held by Terra; its song is a file from the iPhone's Files picker (`Toy::wants_file`)
             "Your song plays as recorded, only slower or faster; nothing is time-stretched. It stays on this phone.",
         ))
     }
