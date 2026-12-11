@@ -441,6 +441,8 @@ impl<T: crate::Toy> crate::Host<T> {
         // (a toy with switches and no rules of its own: the sheet is its switches alone)
         // (the style's credit goes with it in the frame's sheet: `chrome::Sheet::style`)
         let r = self.toy.rules().unwrap_or_else(|| Rules::lines(&[]));
+        // (the glint points to the sheet: with it up, it has nothing left to show)
+        self.info.glint = None;
         self.sheet_top = self.toy.card_at_top(&self.ctx);
         self.info.show_rules(Some(r));
     }

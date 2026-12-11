@@ -210,6 +210,11 @@ fn the_mark_during_the_first_demo_opens_the_sheet() {
     // a second press closes the sheet, as ever
     host.send(In::Mark { t: 1.4 });
     assert!(page(&host).is_none());
+    // the first demo run out by itself, then the mark: the glint goes as the sheet comes (the second reviewer)
+    host.info.glint = Some(1.5);
+    host.send(In::Mark { t: 1.6 });
+    assert_eq!(page(&host), Some(Page::Rules));
+    assert!(host.info.glint.is_none(), "the mark glinted with its sheet up");
 }
 
 /// The same on the web, where the kit draws the mark and a finger presses it: the press on the mark during
