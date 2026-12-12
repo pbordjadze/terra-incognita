@@ -373,7 +373,11 @@ impl Toy for Elkmont {
     }
 
     fn save(&self) -> Option<String> {
-        serde_json::to_string(&Saved { t: self.t }).ok()
+        // (held to where `restore` holds it, so a save given back saves the same once the clock has run past)
+        serde_json::to_string(&Saved {
+            t: self.t.min(MOST_T),
+        })
+        .ok()
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
@@ -381,12 +385,15 @@ impl Toy for Elkmont {
             if s.t >= swarm::EMERGE_S {
                 // a save from far on (or a junk one) comes back at most 11 days in: past that, adding a
                 // frame's time would no longer move the clock, and the picture would stop
-                self.t = s.t.min(1.0e6);
+                self.t = s.t.min(MOST_T);
                 self.swarm.all_out();
             }
         }
     }
 }
+
+/// The latest a save comes back, seconds (about 11 days in).
+const MOST_T: f64 = 1.0e6;
 
 toy_kit::ios_shell!(Elkmont);
 
