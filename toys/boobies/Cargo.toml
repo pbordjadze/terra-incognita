@@ -1,0 +1,23 @@
+[package]
+name = "boobies"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Boobies (a working title): blue-footed boobies courting on North Seymour, Galápagos, seen through the slits of a Victorian zoetrope; spin the drum, tap for the next dance."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "boobies-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

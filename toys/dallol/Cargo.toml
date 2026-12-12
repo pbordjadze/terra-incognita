@@ -1,0 +1,25 @@
+[package]
+name = "dallol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Dallol (a working title): the hot acid brine springs of the Danakil, Ethiopia, building salt chimneys and terraces that turn from white to green, yellow and rust as their iron oxidises; drawn as a ZX Spectrum program would draw it, its sound the one-bit beeper."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "dallol-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

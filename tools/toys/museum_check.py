@@ -22,7 +22,13 @@ SEE = re.compile(r'\.see\(\s*"(?:[^"\\]|\\.)*"\s*,\s*"([^"]*)"')
 def held_crates() -> dict[str, Path]:
     """Each crate Terra links, by name, and its directory."""
     cargo = (TOYS / 'terra' / 'Cargo.toml').read_text()
-    return {name: (TOYS / 'terra' / path).resolve() for name, path in re.findall(r'^(\w+) = \{ path = "([^"]+)" \}', cargo, re.MULTILINE)}
+    return {name: (TOYS / 'terra' / path).resolve() for name, path in re.findall(r'^(\w+) = \{ path = "([^"]+)"(?:, optional = true)? \}', cargo, re.MULTILINE)}
+
+
+def doors_source() -> str:
+    """Terra's doors: places.rs, and the post-launch backlog's backlog.rs (toys/README.md, The backlog)."""
+    doors = TOYS / 'terra' / 'src' / 'doors'
+    return ''.join((doors / f).read_text() for f in ('places.rs', 'backlog.rs') if (doors / f).exists())
 
 
 def revoicing() -> set[str] | None:
@@ -40,7 +46,7 @@ def labels(source: str, kind: str) -> list[str]:
 
 
 def problems() -> list[str]:
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = doors_source()
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)
     crates = held_crates()
     unvoiced = revoicing()
@@ -81,4 +87,4 @@ if __name__ == '__main__':
     if found:
         print('Every toy on Terra\'s globe has its museum card: a label for its look, the real thing and its place, each with a link (toys/README.md).')
         sys.exit(1)
-    print(f'museum: every toy on the globe has its card ({len(re.findall("rooms::open::", (TOYS / "terra/src/doors/places.rs").read_text()))})')
+    print(f'museum: every toy on the globe has its card ({len(re.findall("rooms::open::", doors_source()))})')

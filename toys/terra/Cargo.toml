@@ -67,6 +67,20 @@ ararat = { path = "../ararat" }
 lokbatan = { path = "../lokbatan" }
 minarets = { path = "../minarets" }
 schumann = { path = "../schumann" }
+# The post-launch backlog (toys/README.md, The backlog): finished toys held back from 1.0, linked only with `--features backlog`
+# (src/doors/backlog.rs). Each is `optional = true` here and named in the feature below; releasing one moves it up.
+boobies = { path = "../boobies", optional = true }
+jindo = { path = "../jindo", optional = true }
+kungu = { path = "../kungu", optional = true }
+dallol = { path = "../dallol", optional = true }
+tonlesap = { path = "../tonlesap", optional = true }
+lemmings = { path = "../lemmings", optional = true }
+stagbeetles = { path = "../stagbeetles", optional = true }
+bridge = { path = "../bridge", optional = true }
+
+[features]
+# Off in every build that ships (the iPhone's, Android's, the web's); on in CI's check of Terra and in lint.
+backlog = ["dep:lemmings", "dep:boobies", "dep:kungu", "dep:bridge", "dep:dallol", "dep:jindo", "dep:tonlesap", "dep:stagbeetles"]
 
 [[bin]]
 name = "terra-check"

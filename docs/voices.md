@@ -103,4 +103,12 @@ sample-and-hold of uniform noise).
 | Jellyfish Lake | Muybridge, the zoopraxiscope (1880) | silent | a disc music box (Symphonion, 1885 on) and the projector's tick and whirr |
 | Naneghat | Norstein, Hedgehog in the Fog (1975) | Mikhail Meyerovich's orchestral score | Murzin's ANS (Moscow, 1937–57): each updraft a band of scratched lines on the glass score, 72 steps an octave |
 | Leafcutters | Wan Guchan, Pigsy Eats Watermelon (1958) | in Chinese opera's style, its effects on opera percussion | Chinese opera's percussion: the woodblock keeps the beat, the bangu for a fly driven off, a suona phrase |
+| Lemmings | BBC Ceefax teletext (1974) | Pages from Ceefax played records under the pages | the BBC Radiophonic Workshop's means: test oscillators, a ring modulator, noise and a tape loop's echo, the set's line whine (in the backlog) |
+| Boobies | the zoetrope (London Stereoscopic Company, 1860s) | none: a parlour toy, silent | the drum's turning and a music box whose pins are the drawings (in the backlog) |
+| Kungu | McCay, How a Mosquito Operates (1912) | silent, played to by the hall's pianist | a cinema pianist on an upright tuned to Buganda's five equal steps, the lake under it (in the backlog) |
+| The Wobbly Bridge | the harmonograph (Tisley and Spiller, 1874) | none: an instrument drawn in silence | the harmonograph's own analogy, tuning forks, with the pen and the crowd's steps (in the backlog) |
+| Dallol | the ZX Spectrum (Sinclair, 1982) | the one-bit beeper and the tape's screech | the beeper only, one bit, BEEP and the loading stripes (in the backlog) |
+| Jindo | the Paik–Abe Video Synthesizer (1969–70) | the studio's audio oscillators and Paik's prepared piano | the set and studio's sounds and a prepared piano (in the backlog) |
+| Tonlé Sap | Kahn's Autochromes, the Archives of the Planet (1909–31) | none: still plates | Khmer musicians off a 1931 disc: roneat ek, kong vong and chhing (in the backlog) |
+| Stag Beetles | Starewicz, Lucanus Cervus (Kaunas, 1910) | silent, played to in the hall | a pianist in the hall playing to the film (in the backlog) |
 | Schumann | Atari, Asteroids (1979): a vector monitor's beam | the arcade's discrete sound circuits | lightning's own radio: sferics' clicks and tweeks' falling whistles, as heard on natural-radio recordings, with the cavity's 7.8 Hz hum as a pulse |
