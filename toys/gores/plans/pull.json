@@ -1,0 +1,7 @@
+{ "_": "Fingers pulling the wet paper like taffy: two at once from the gores, one long pull past a hand's reach; let go, each eases back.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 30,
+  "events": [ { "t": 6.5, "down": "greenland", "id": 1 }, { "t": 6.6, "move": [140, 220], "id": 1 }, { "t": 7.0, "move": [60, 120], "id": 1 },
+              { "t": 6.8, "down": [250, 660], "id": 2 }, { "t": 7.2, "move": [330, 860], "id": 2 },
+              { "t": 8.5, "up": [60, 120], "id": 1 }, { "t": 9.0, "up": [330, 860], "id": 2 },
+              { "t": 10.5, "drag": ["hand-sw", [10, 820]], "for": 1.4 } ],
+  "film": { "from": 6.0, "to": 16.0, "every": 0.0333333, "fingers": true },
+  "shots": [7.4, 8.4, 9.6, 11.8, 13.0, 15.5], "audio": true }
