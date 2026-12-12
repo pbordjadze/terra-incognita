@@ -18,8 +18,9 @@ const FLAGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulk
 const SIZES = [16, 24, 40];
 const CAP = 1.7;
 
-async function open(browser, url, px) {
+async function open(browser, url, px, bad) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on('pageerror', e => bad.push(`${px}px: page error: ${e.message}`));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.enable');
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: px } });
@@ -39,10 +40,9 @@ async function open(browser, url, px) {
   if (out) fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ headless: false, args: FLAGS });
   const bad = [];
-  let base = null;
+  let base = null, baseTop = null;
   for (const px of SIZES) {
-    const page = await open(browser, url, px);
-    page.on('pageerror', e => bad.push(`${px}px: page error: ${e.message}`));
+    const page = await open(browser, url, px, bad);
     const m = await page.evaluate(() => {
       const el = document.getElementById('label'), r = el.getBoundingClientRect();
       const words = [...el.children].reduce((b, c) => Math.max(b, c.getBoundingClientRect().bottom), r.top);
@@ -56,9 +56,12 @@ async function open(browser, url, px) {
     const want = Math.min(px, 16 * CAP);
     console.log(`${px}px: root ${m.root}px, the card's heading ${m.heading}px, its words ${Math.round(m.top)} to ${Math.round(m.bottom)} of ${m.height}`);
     if (Math.abs(m.root - want) > 0.01) bad.push(`${px}px: the root is ${m.root}px, not ${want}px`);
-    if (base === null) base = m.heading;
-    else if (Math.abs(m.heading - base * want / 16) > 0.5) bad.push(`${px}px: the card's heading is ${m.heading}px, not ${base * want / 16}px`);
-    if (m.bottom > m.height - 8) bad.push(`${px}px: the card's words run off the screen (to ${Math.round(m.bottom)})`);
+    if (base === null) { base = m.heading; baseTop = m.top; }
+    // (the kit was told the size: Terra's card rose to make room, its words starting higher than at 16px)
+    else if (m.top > baseTop - 20) bad.push(`${px}px: the card didn't rise for the larger words (they start at ${Math.round(m.top)}, at 16px ${Math.round(baseTop)})`);
+    if (base !== null && px !== SIZES[0] && Math.abs(m.heading - base * want / 16) > 0.5) bad.push(`${px}px: the card's heading is ${m.heading}px, not ${base * want / 16}px`);
+    // (the card's words box ends 72 points above the screen's foot on a phone held upright: card.rs, FOOT and its pad)
+    if (m.bottom > m.height - 72) bad.push(`${px}px: the card's words run out of its box (to ${Math.round(m.bottom)}, the box ends at ${m.height - 72})`);
     if (await page.locator('#status').isVisible()) bad.push(`${px}px: the page stopped: ` + await page.locator('#status').textContent());
     await page.close();
   }

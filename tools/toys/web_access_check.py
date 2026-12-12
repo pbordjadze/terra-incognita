@@ -139,9 +139,14 @@ def text_size(css, html, bad):
     every = list(rules(css))
     for sel, props in every:
         for k in ('font-size', 'font'):
-            m = re.search(r'([\d.]+)(px|pt|em|%)(?![\w-])', props.get(k, ''))
-            if m and not (sel == 'html' and k == 'font-size') and sel not in FIXED:
-                bad.append(f"{sel}: {k} {m[0]}: a reader's larger text won't reach it (rem)")
+            # (a font's size is its first length, before any /line-height; a font-size is all of it)
+            v = props.get(k, '')
+            # (a bare number in a font is its weight, never its size)
+            sizes = re.finditer(r'(?:^|\s)([\d.]+[a-z%]+|calc\([^)]*\)|(?:xx?-)?(?:small|large)|medium|smaller|larger)(?=/|\s|$)', v)
+            m = next(sizes, None)
+            got = m[1] if m else (v if k == 'font-size' and v else None)
+            if got and not re.fullmatch(r'[\d.]+rem', got) and not (sel == 'html' and k == 'font-size') and sel not in FIXED:
+                bad.append(f"{sel}: {k} {got}: a reader's larger text won't reach it (rem)")
     # the kit's largest text scale (`set_text_scale`'s clamp) × the browser's default 16px is the root's cap
     m = re.search(r'scale\.clamp\(1\.0, ([\d.]+)\)', CHROME.read_text())
     if not m:
