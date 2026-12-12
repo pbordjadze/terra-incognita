@@ -10,6 +10,11 @@ steam-press/LOG.md › Access 1 and 2: the glass over a bright toy left the note
   saturation can't make white brighter), and over black. WCAG 1.4.3: 4.5:1, or 3:1 for large text (24px, or
   18.66px bold); a sign hidden from readers beside its name is a graphic (1.4.11, 3:1). A rule's own opaque
   background is the backdrop instead, and an `opacity` rule dims the text it holds.
+- **Text size**: every font size in the page's <style> is in rem (WCAG 1.4.4), so the browser's own text size
+  setting reaches the words as Dynamic Type and Android's font scale reach the phones' (access 3: every size was px,
+  and a reader's larger text changed nothing); the root caps it where the kit does (`min(100%, 27.2px)`: toy-kit
+  chrome.rs, 1.7), and the page tells the kit the size (`{ text: { scale } }`), so Terra's card makes room for it.
+  A glyph in a box of fixed size is the exception (`FIXED`).
 - **Zoom**: the viewport meta says neither `user-scalable=no` nor a `maximum-scale` (WCAG 1.4.4); the canvas keeps
   the page's pinches to itself with `touch-action: none`, so a pinch on the Earth still turns it.
 """
@@ -21,6 +26,9 @@ ROOT = Path(__file__).resolve().parents[2]
 ON_GLASS = ('#card', '#caption', '#reacts', '.glass')
 # rules whose text is a graphic beside its name, hidden from readers: 3:1 (WCAG 1.4.11)
 GRAPHICS = {'#card .doors b': "a museum wing's sign, aria-hidden beside the wing's name"}
+# rules whose font size is a glyph's in a box of fixed size, not words: px
+FIXED = {'#react': 'the reaction disc: one heart in a 36px disc'}
+CHROME = ROOT / 'toys/crates/toy-kit/src/chrome.rs'
 WHITE = (255.0, 255.0, 255.0, 1.0)
 BLACK = (0.0, 0.0, 0.0, 1.0)
 
@@ -73,9 +81,9 @@ def rules(css):
 def size(props):
     """The rule's font size (px) and whether it's bold, or (16, False) where it sets none."""
     px, bold = 16.0, False
-    m = re.search(r'([\d.]+)px', props.get('font-size', '') or props.get('font', ''))
+    m = re.search(r'([\d.]+)(px|rem)\b', props.get('font-size', '') or props.get('font', ''))
     if m:
-        px = float(m[1])
+        px = float(m[1]) * (16.0 if m[2] == 'rem' else 1.0)
     w = re.match(r'(\d{3}|bold)\b', props.get('font', '')) or re.match(r'(\d{3}|bold)', props.get('font-weight', ''))
     if w:
         bold = w[1] == 'bold' or int(w[1]) >= 700
@@ -127,6 +135,28 @@ def contrast(css, bad):
         bad.append('no text on the glass found: has the page\'s <style> moved?')
 
 
+def text_size(css, html, bad):
+    every = list(rules(css))
+    for sel, props in every:
+        for k in ('font-size', 'font'):
+            m = re.search(r'([\d.]+)(px|pt|em|%)(?![\w-])', props.get(k, ''))
+            if m and not (sel == 'html' and k == 'font-size') and sel not in FIXED:
+                bad.append(f"{sel}: {k} {m[0]}: a reader's larger text won't reach it (rem)")
+    # the kit's largest text scale (`set_text_scale`'s clamp) × the browser's default 16px is the root's cap
+    m = re.search(r'scale\.clamp\(1\.0, ([\d.]+)\)', CHROME.read_text())
+    if not m:
+        bad.append("no `scale.clamp(1.0, …)` in toy-kit chrome.rs: where does the kit cap the text size now?")
+        return
+    cap = f'min(100%, {float(m[1]) * 16:g}px)'
+    root = next((p['font-size'] for s, p in every if s == 'html' and 'font-size' in p), None)
+    if root != cap:
+        bad.append(f'the root font size is {root!r}, not {cap!r} (the reader\'s size, capped where the kit caps it)')
+    if f'Math.min({float(m[1]):g}, ' not in html:
+        bad.append(f'the page\'s textScale is not capped at the kit\'s {float(m[1]):g}')
+    if not re.search(r'send\(\{\s*text:\s*\{\s*scale\s*\}\s*\}\)', html):
+        bad.append("the page never tells the kit the reader's text size (send({ text: { scale } }))")
+
+
 def zoom(html, bad):
     m = re.search(r'<meta name="viewport" content="([^"]*)"', html)
     if not m:
@@ -145,6 +175,7 @@ def main():
     bad = []
     if style:
         contrast(style[1], bad)
+        text_size(style[1], html, bad)
     else:
         bad.append('no <style> in the page')
     zoom(html, bad)
