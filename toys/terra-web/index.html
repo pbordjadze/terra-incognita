@@ -17,6 +17,9 @@
 <link rel="apple-touch-icon" href="icon.png">
 <style>
   :root { --glass: rgba(15, 15, 15, 0.78); --font: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  /* the reader's own text size (the browser's setting), as the phones' frames follow theirs, capped where theirs are
+     (1.7: toy-kit chrome.rs, In::Text): the page's words are in rem; the size is told to the kit (`textScale`) */
+  html { font-size: min(100%, 27.2px); }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; }
@@ -27,12 +30,12 @@
   .glass.on { opacity: 1; }
   /* (the page zooms, for a reader who needs it larger; a double tap on the chrome is a tap, not a zoom) */
   .glass, #marks button { touch-action: manipulation; }
-  #caption { pointer-events: none; border-radius: 14px; padding: 8px 14px; font-size: 16px; line-height: 1.3;
+  #caption { pointer-events: none; border-radius: 14px; padding: 8px 14px; font-size: 1rem; line-height: 1.3;
     text-align: center; white-space: pre-line; transition-duration: .35s; max-width: min(calc(100vw - 48px), 560px); box-sizing: border-box; }
   #card { border-radius: 16px; padding: 14px 16px; box-sizing: border-box; overflow-y: auto; display: none; }
-  #card p { margin: 0 0 7px; font-size: 16px; line-height: 1.35; }
-  #card p.note { font-size: 13px; color: rgba(255,255,255,.64); margin: 6px 0 0; }
-  #card .sw { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; font-size: 16px; }
+  #card p { margin: 0 0 7px; font-size: 1rem; line-height: 1.35; }
+  #card p.note { font-size: .8125rem; color: rgba(255,255,255,.64); margin: 6px 0 0; }
+  #card .sw { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; font-size: 1rem; }
   #card .sw.off span { opacity: .72; }
   #card .sw input { appearance: none; -webkit-appearance: none; margin: 0; width: 51px; height: 31px; border-radius: 16px;
     background: rgba(120,120,128,.32); position: relative; transition: background .2s; cursor: pointer; flex: none; }
@@ -45,31 +48,31 @@
   #card .words { margin-top: 10px; }
   #card .ex { margin-top: 18px; }
   #card .ex p { margin: 0; }
-  #card .hall { font-size: 13px; color: rgba(255,255,255,.64); margin: 16px 0 8px; }
+  #card .hall { font-size: .8125rem; color: rgba(255,255,255,.64); margin: 16px 0 8px; }
   #card .doors { display: flex; gap: 8px; }
   #card .doors button { flex: 1; min-width: 0; border: 0; border-radius: 14px; padding: 10px 4px 9px; cursor: pointer;
-    background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(206,164,88,.35); color: #fff; font: 500 12px var(--font); }
-  #card .doors b { display: block; font: 400 22px/1.1 Georgia, serif; color: #cea458; margin-bottom: 3px; }
+    background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(206,164,88,.35); color: #fff; font: 500 .75rem var(--font); }
+  #card .doors b { display: block; font: 400 1.375rem/1.1 Georgia, serif; color: #cea458; margin-bottom: 3px; }
   #card .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 2px; }
   #card .tabs button { border: 0; border-radius: 12px; padding: 6px 10px; cursor: pointer; background: none;
-    font: 500 12px var(--font); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+    font: 500 .75rem var(--font); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); }
   #card .tabs button[aria-selected="true"] { background: #cea458; color: #120818; }
-  #card .ex .t { font: italic 20px/1.25 Georgia, 'Times New Roman', serif; }
-  #card .ex .by { font-size: 14px; color: rgba(255,255,255,.64); margin: 1px 0 3px; }
-  #card .ex a { display: inline-block; min-height: 34px; line-height: 34px; font-size: 16px; color: #7dbfff; text-decoration: none; }
-  #card .more button { background: none; border: 0; padding: 0; min-height: 34px; font: 16px var(--font); color: #7dbfff; cursor: pointer; }
+  #card .ex .t { font: italic 1.25rem/1.25 Georgia, 'Times New Roman', serif; }
+  #card .ex .by { font-size: .875rem; color: rgba(255,255,255,.64); margin: 1px 0 3px; }
+  #card .ex a { display: inline-block; min-height: 34px; line-height: 34px; font-size: 1rem; color: #7dbfff; text-decoration: none; }
+  #card .more button { background: none; border: 0; padding: 0; min-height: 34px; font: 1rem var(--font); color: #7dbfff; cursor: pointer; }
   #label { position: fixed; pointer-events: none; font-family: var(--font); opacity: 0; }
-  #label .h { font-size: 20px; font-weight: 600; line-height: 1.3; }
-  #label .s { font-size: 15px; line-height: 1.35; }
+  #label .h { font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
+  #label .s { font-size: .9375rem; line-height: 1.35; }
   /* (a line too long wraps to a second, never cut short before it, as the phones' frames) */
-  #title { position: fixed; left: 48px; right: 48px; text-align: center; font: 13px/1.35 var(--font); color: rgba(255,255,255,.55);
+  #title { position: fixed; left: 48px; right: 48px; text-align: center; font: .8125rem/1.35 var(--font); color: rgba(255,255,255,.55);
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
     text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .6s; }
   #loading { position: fixed; left: 50%; top: 50%; width: 120px; height: 2px; margin: -1px 0 0 -60px; background: rgba(255,255,255,.12);
     border-radius: 1px; overflow: hidden; transition: opacity .6s; }
   #loading div { height: 100%; width: 0; background: rgba(255,255,255,.7); transition: width .2s; }
   #status { position: fixed; left: 24px; right: 24px; top: 50%; transform: translateY(-50%); text-align: center;
-    font: 16px/1.45 var(--font); color: rgba(255,255,255,.75); display: none; }
+    font: 1rem/1.45 var(--font); color: rgba(255,255,255,.75); display: none; }
   #marks { position: fixed; inset: 0; pointer-events: none; }
   #marks button { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; pointer-events: none;
     border: 0; border-radius: 50%; background: none; }
@@ -81,7 +84,7 @@
   #react.on { pointer-events: auto; }
   #reacts { border-radius: 14px; padding: 4px; display: none; flex-direction: column; min-width: 150px; }
   #reacts.on { display: flex; }
-  #reacts button { background: none; border: 0; color: inherit; font: 16px var(--font); text-align: left; padding: 9px 12px;
+  #reacts button { background: none; border: 0; color: inherit; font: 1rem var(--font); text-align: left; padding: 9px 12px;
     border-radius: 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
   #reacts button[aria-checked="true"] { background: rgba(255,255,255,.14); }
   #reacts hr { border: 0; border-top: 1px solid rgba(255,255,255,.16); margin: 3px 6px; }
@@ -159,6 +162,7 @@ async function main() {
   let link = location.hash.slice(1);
   try { link = decodeURIComponent(link); } catch (_) { /* a malformed escape: the hash as it is */ }
   if (link && !shell.open_toy(link)) console.log(`no toy "${link}" in Terra`);
+  tellTextScale();
   dark.addEventListener('change', e => { if (!stopped) shell.set_night(e.matches); });
   still.addEventListener('change', e => { if (!stopped) shell.set_reduce_motion(e.matches); });
   $('loading').style.opacity = 0;
@@ -204,7 +208,11 @@ function wire() {
       // (paused first: the time in a toy ends, and its visit goes out before the page may be put away)
       shell.pause(); keep(); const ev = shell.events(); if (ev) events(ev);
       if (audio) audio.suspend();
-    } else if (audio) audio.resume();
+    } else {
+      // (the browser's text size may have changed in its settings while the page was away)
+      tellTextScale(); layout();
+      if (audio) audio.resume();
+    }
   });
   addEventListener('pagehide', keep);
 }
@@ -401,6 +409,14 @@ function tick() {
 }
 const now = () => performance.now() / 1000;
 const send = m => { if (!stopped) shell.send(JSON.stringify(m)); };
+// the reader's text size against the browser's default (16px), as the root's capped rem gives it: the kit gives
+// Terra's card the room for its words (Ctx::text_scale), as the phones' frames tell it theirs
+let textScale = 0;
+function tellTextScale() {
+  const px = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const scale = Math.min(1.7, Math.max(1, (px / 16) || 1));
+  if (scale !== textScale) { textScale = scale; send({ text: { scale } }); }
+}
 // a haptic intent as a buzz's length (ms), where the browser can buzz at all
 const BUZZ = { tick: 8, soft: 12, firm: 18, thud: 30 };
 let chrome = null;
