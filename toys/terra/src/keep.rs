@@ -40,11 +40,15 @@ impl Terra {
             v.sort();
             v
         };
+        // (kept as `held` gives it back, so a save given back saves the same: the idle drift takes the
+        // longitude past -180 and doesn't wrap it)
+        let hand = &self.globe.hand;
+        let camera = Camera {
+            zoom: camera.zoom.min(2.5),
+            ..camera
+        };
         serde_json::to_string(&Saved {
-            camera: Camera {
-                zoom: camera.zoom.min(2.5),
-                ..camera
-            },
+            camera: held(camera, hand.min_zoom, hand.max_zoom).unwrap_or(camera),
             known: Some(self.life.known()),
             mapped: Some(self.life.mapped()),
             shown: ids(&self.seen),
@@ -66,11 +70,39 @@ impl Terra {
             .iter()
             .filter_map(|id| self.life.doors.iter().position(|d| d.id == id))
             .collect();
-        if matches!(self.state, State::Atlas) {
+        let hand = &self.globe.hand;
+        if let (State::Atlas, Some(camera)) =
+            (&self.state, held(s.camera, hand.min_zoom, hand.max_zoom))
+        {
             // turned toward a toy an update brought, so its mark is in view
-            self.globe.camera = new.map_or(s.camera, |at| Camera::new(at[0], at[1], s.camera.zoom));
+            self.globe.camera = new.map_or(camera, |at| Camera::new(at[0], at[1], camera.zoom));
         }
     }
+}
+
+/// A saved camera as one the hand could have left: every number a number, the zoom inside the hand's
+/// `min..max`; None (the Earth stays as it is) if any isn't. A zoom of 0 given back (a save cut or damaged)
+/// once became the Earth's: the next flight's zoom, eased in its logarithm, was `-inf * 0`, NaN, and every
+/// light's place with it (the deep monkey, seed 43 on Dec 8, 2026, a junk save of zeros).
+fn held(c: Camera, min: f64, max: f64) -> Option<Camera> {
+    [c.lon, c.lat, c.zoom, c.roll]
+        .iter()
+        .all(|v| v.is_finite())
+        .then(|| Camera {
+            // (wrapped only when past a turn: a save given back must save the same, to the last bit)
+            lon: if c.lon.abs() > 180.0 {
+                (c.lon + 180.0).rem_euclid(360.0) - 180.0
+            } else {
+                c.lon
+            },
+            lat: c.lat.clamp(-90.0, 90.0),
+            zoom: c.zoom.clamp(min, max),
+            roll: if c.roll.abs() > 360.0 {
+                c.roll % 360.0
+            } else {
+                c.roll
+            },
+        })
 }
 
 #[cfg(test)]
@@ -98,6 +130,48 @@ mod tests {
         let mut first = Life::new();
         assert!(first.know(Some(old), None).is_some());
         assert!(brought.iter().all(|b| !first.known().contains(b)));
+    }
+
+    /// A save's camera is given back only as one the hand could have left (a junk save's zeros once made the
+    /// Earth's zoom 0, and the next flight NaN).
+    #[test]
+    fn a_saved_camera_is_held_to_the_hand() {
+        let c = |lon, lat, zoom, roll| Camera {
+            lon,
+            lat,
+            zoom,
+            roll,
+        };
+        let back = |json: &str| {
+            let s: Saved = serde_json::from_str(json).expect(json);
+            held(s.camera, 0.6, 40.0)
+        };
+        let zero =
+            back(r#"{"camera":{"lon":0.0,"lat":0.0,"zoom":0.0,"roll":0.0},"known":null}"#).unwrap();
+        assert_eq!(zero.zoom, 0.6);
+        let nines =
+            back(r#"{"camera":{"lon":99.99,"lat":99.99,"zoom":9999.9,"roll":9.9},"known":null}"#);
+        assert_eq!(nines, Some(c(99.99, 90.0, 40.0, 9.9)));
+        let huge =
+            back(r#"{"camera":{"lon":1e308,"lat":-1e308,"zoom":0,"roll":1e300},"known":null}"#)
+                .unwrap();
+        assert!(
+            huge.lon.abs() <= 180.0
+                && huge.lat == -90.0
+                && huge.zoom == 0.6
+                && huge.roll.abs() <= 360.0
+        );
+        assert_eq!(
+            held(c(1.0, 2.0, 1.2, 3.0), 0.6, 40.0),
+            Some(c(1.0, 2.0, 1.2, 3.0))
+        );
+        assert_eq!(
+            held(c(-190.0, 2.0, 1.2, -30.0), 0.6, 40.0),
+            Some(c(170.0, 2.0, 1.2, -30.0))
+        );
+        assert_eq!(held(c(f64::NAN, 2.0, 1.2, 3.0), 0.6, 40.0), None);
+        assert_eq!(held(c(1.0, 2.0, f64::INFINITY, 3.0), 0.6, 40.0), None);
+        assert_eq!(held(c(1.0, 2.0, -1.0, 3.0), 0.6, 40.0).unwrap().zoom, 0.6);
     }
 
     #[test]

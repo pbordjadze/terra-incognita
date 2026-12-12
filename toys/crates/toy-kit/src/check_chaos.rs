@@ -14,8 +14,9 @@
 //! the demo and the origins; the toy's own buttons and its way back; the app sent away and back (the clock
 //! jumps by seconds to hours); the phone turned and the iPad's size; night and Reduce Motion; the toy saved
 //! and given back what it saved; slow frames and hitches. With `--deep`, the rarer things too (the monkey's
-//! `extras`): windows of any size down to a point, junk handed to `restore`, ten fingers, a clock stepped
-//! back, 120 Hz frames; a deep run is judged on what must hold below, not on the budget (its windows and hands aren't a phone's). Between frames, the frame's own controls as a frame
+//! `extras`): windows of any size down to a point, junk handed to `restore`, ten fingers, the app away with
+//! fingers down, a clock stepped back, 120 Hz frames; a deep run is judged on what must hold below, not on the
+//! budget (its windows and hands aren't a phone's). Between frames, the frame's own controls as a frame
 //! sends them (`chrome::In`), and the toy's sound pulled as the audio thread pulls it.
 //!
 //! What must hold, or the check fails:
