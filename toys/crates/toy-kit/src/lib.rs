@@ -459,6 +459,8 @@ pub struct Host<T: Toy> {
     shake: shake::Shake,
     /// Each real finger down: where it was last (None: its down had no place, so the rest of it is nobody's).
     fingers: std::collections::HashMap<u64, Option<[f64; 2]>>,
+    /// The last finger's time (the platform's clock), for the cancels at a pause before any frame.
+    touched_t: Option<f64>,
 }
 
 impl<T: Toy> Host<T> {
@@ -485,6 +487,7 @@ impl<T: Toy> Host<T> {
             wing: museum::Kind::Look,
             shake: Default::default(),
             fingers: Default::default(),
+            touched_t: None,
         };
         host.marks_step();
         host
@@ -531,6 +534,7 @@ impl<T: Toy> Host<T> {
         if !e.t.is_finite() {
             e.t = self.last_t.unwrap_or(0.0);
         }
+        self.touched_t = Some(e.t);
         match e.phase {
             Phase::Down => {
                 self.fingers.insert(e.id, real.then_some([e.x, e.y]));
@@ -653,10 +657,35 @@ impl<T: Toy> Host<T> {
         self.ctx.sensors = s;
     }
 
-    /// Forgets the clock (after the app was away: the next frame's dt is 0, not the time away).
+    /// Forgets the clock (after the app was away: the next frame's dt is 0, not the time away), and cancels
+    /// every finger still down: a lift the platform lost as the app went away would otherwise leave the toy
+    /// holding that finger for good (Throats: every touch after it a pinch). The platform's own late lift
+    /// or cancel of such a finger, if it comes, is then nobody's.
     pub fn pause(&mut self) {
+        self.cancel_fingers();
         self.last_t = None;
         self.toy.paused();
+    }
+
+    fn cancel_fingers(&mut self) {
+        let mut held: Vec<(u64, [f64; 2])> = self
+            .fingers
+            .iter()
+            .filter_map(|(id, at)| at.map(|a| (*id, a)))
+            .collect();
+        held.sort_by_key(|(id, _)| *id);
+        let t = self.last_t.or(self.touched_t).unwrap_or(0.0);
+        for (id, [x, y]) in held {
+            self.pointer(PointerEvent {
+                id,
+                phase: Phase::Cancel,
+                x,
+                y,
+                t,
+            });
+            // the rest of it, should the platform still send it, is nobody's
+            self.fingers.insert(id, None);
+        }
     }
 
     pub fn set_night(&mut self, on: bool) {

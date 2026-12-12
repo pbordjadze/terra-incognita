@@ -5,7 +5,7 @@
 //!
 //! - the fingers the toy is handed are whole: each a down, moves, then one up or cancel (the demo's ghost
 //!   fingers too), and none is left down once the real ones have lifted and the demo is over; every place
-//!   a number, though a platform sends a NaN or an infinity;
+//!   a number, though a platform sends a NaN or an infinity; none is still down once the app has gone away;
 //! - the toy's clock is a clock: every `t` and `dt` a number, `dt` in 0..0.1;
 //! - the toy is asked only for the buttons and switches it has, at a size in points that is a number;
 //! - the chrome is always JSON every frame can read: no `null` where a number goes.
@@ -378,7 +378,20 @@ impl Drive {
             self.host.resize(w, h, r.wild(1.0, 3.0));
         }
         if r.chance(0.005) {
+            // the app away with fingers still down: the host cancels them, so a lift the platform lost then
+            // can't leave the toy holding a finger for good; the driver's fingers keep sending their moves
+            // and lifts, as a platform's late ones, which are nobody's
             self.host.pause();
+            self.log.push(format!("{}: away", self.step));
+            let held: Vec<u64> = (self.host.toy.down.iter())
+                .filter(|&(&id, &d)| d && id < 1 << 48)
+                .map(|(&id, _)| id)
+                .collect();
+            assert!(
+                held.is_empty(),
+                "fingers {held:?} still down in the toy after the app went away, step {}",
+                self.step
+            );
         }
     }
 
