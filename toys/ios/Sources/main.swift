@@ -97,7 +97,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         title.font = UIFont.preferredFont(forTextStyle: .footnote)
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 1
-        title.adjustsFontSizeToFitWidth = true // (a long title shrinks a little before it is cut, between the buttons)
+        title.adjustsFontSizeToFitWidth = true // (a long title shrinks a little before it wraps: layoutTitle)
         title.minimumScaleFactor = 0.8
         title.lineBreakMode = .byTruncatingTail
         title.textAlignment = .center
@@ -305,6 +305,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         showCaption(c.caption)
         showControls(c)
         showReaction(c.reaction)
+        layoutTitle() // (its room is what the corner buttons leave)
         showSheet(c.sheet, about: c.about)
         showLabel(c.label)
         if senses != c.senses { startMotion() }
@@ -380,10 +381,20 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         UIView.animate(withDuration: 0.6) { self.title.alpha = text == nil ? 0 : 1 }
     }
 
+    /// The quiet title line (a toy's, or a tagline on the Earth): centred, as far from each side as the wider side's
+    /// corner buttons reach and 16 points more (back or info 60 points in, the reaction 112), at most 420 wide. A line
+    /// too long shrinks a little (to 0.8); longer still, it wraps to a second line at its own size, never cut short.
     func layoutTitle() {
-        // (clear of the buttons: back at the left, the reaction and info at the right, 112 points with their margin)
-        let w = min(bounds.width - 248, 420)
-        title.frame = CGRect(x: (bounds.width - w) / 2, y: safeAreaInsets.top + 14, width: w, height: ceil(title.font.lineHeight) + 4)
+        let c = chrome
+        let left = safeAreaInsets.left + (c?.back != nil && c?.backShown == true ? 60 : 0)
+        let right = safeAreaInsets.right + (c?.reaction != nil ? 112 : c.map { $0.mark.what != "none" } == true ? 60 : 0)
+        let w = max(min(bounds.width - 2 * (max(left, right) + 16), 420), 0)
+        let need = ((title.text ?? "") as NSString).size(withAttributes: [.font: title.font as Any]).width
+        let two = need * title.minimumScaleFactor > w
+        title.numberOfLines = two ? 2 : 1
+        title.adjustsFontSizeToFitWidth = !two
+        let line = ceil(title.font.lineHeight)
+        title.frame = CGRect(x: (bounds.width - w) / 2, y: safeAreaInsets.top + 14, width: w, height: (two ? 2 * line : line) + 4)
     }
 
     /// Where the chosen file is kept: the app's own storage, not Documents (the Files app shows that).

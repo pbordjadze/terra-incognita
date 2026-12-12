@@ -10,11 +10,13 @@ each shot (`shell_text.py`), and lays each plan's shots out as one sheet, a row 
     python3 tools/toys/assets.py terra --link
     python3 tools/kit/walk_sizes.py <out-dir> [--sizes se,ipad] [--plans info,rules] [-j 2]
 
-Writes `<out-dir>/<size>/<plan>/...` and `<out-dir>/sheets/<plan>.png`. Lavapipe is slow at an iPad's pixels:
+Writes `<out-dir>/<size>/<plan>/...` and `<out-dir>/sheets/<plan>.png`, and fails if a plan fails at a size or the chrome
+overlaps itself on a shot (`shell_text.py`'s CLASH lines), or a tagline would be cut short at a size (`taglines`). Lavapipe is slow at an iPad's pixels:
 the default plans take about 15 minutes on four cores. The sizes are points and pixels a point, as the devices'.
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -41,17 +43,26 @@ ROW_H = 420
 
 def play(out, plans, sizes, jobs):
     tmp = out / 'plans'
+    failed = False
     tmp.mkdir(parents=True, exist_ok=True)
     for p in plans:
-        (tmp / f'{p}.json').write_text((ROOT / 'toys' / 'terra' / 'plans' / f'{p}.json').read_text())
+        plan = json.loads((ROOT / 'toys' / 'terra' / 'plans' / f'{p}.json').read_text())
+        # (a plan's taps are timed for its own size: at another the lights part sooner, so a strict tap that
+        # finds nothing new is the plan's, not the chrome's)
+        plan.pop('strict_taps', None)
+        (tmp / f'{p}.json').write_text(json.dumps(plan))
     for s in sizes:
         w, h, k = SIZES[s]
         r = subprocess.run([str(CHECK), 'play-all', str(tmp), str(out / s), '--size', f'{w * k}x{h * k}', '--ppp', str(k),
                             '-j', str(jobs)], capture_output=True, text=True, cwd=ROOT / 'toys', check=False)
         (out / f'{s}.log').write_text(r.stdout + r.stderr)
         print(f'{s}: {"ok" if r.returncode == 0 else "FAILED (see " + s + ".log)"}')
-        subprocess.run([sys.executable, str(ROOT / 'tools' / 'kit' / 'shell_text.py'), str(out / s)], check=True,
-                       stdout=subprocess.DEVNULL)
+        failed |= r.returncode != 0
+        r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'kit' / 'shell_text.py'), str(out / s)], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        print(r.stderr, end='')
+        failed |= r.returncode != 0
+    return failed
 
 
 def sheets(out, plans, sizes):
@@ -89,6 +100,33 @@ def sheets(out, plans, sizes):
         print(out / 'sheets' / f'{p}.png')
 
 
+def taglines(sizes):
+    """Every tagline (terra's words.rs `TAGLINES`) set as the iPhone's frame sets the Earth's title line
+    (`shell_text.py`), at each size, with the info mark up (the most a corner takes on the Earth): fails where one
+    would be cut short. Measured, not played: seconds."""
+    sys.path.insert(0, str(ROOT / 'tools' / 'kit'))
+    # (beside this file; imported here, once the path holds it)
+    import shell_text
+
+    src = (ROOT / 'toys' / 'terra' / 'src' / 'words.rs').read_text()
+    block = src[src.index('pub const TAGLINES'):]
+    lines = re.findall(r'"([^"]*)"', block[: block.index('];')])
+    d = ImageDraw.Draw(Image.new('RGB', (1, 1)))
+    failed = False
+    for s in sizes:
+        w, _, k = SIZES[s]
+        room = shell_text.title_room(w, {'mark': {'what': 'demo'}})
+        for t in lines:
+            rows, size = shell_text.title_lines(d, t, room, k)
+            if len(rows) > 2:
+                print(f'CUT {s}: the tagline "{t}" needs {len(rows)} lines in {room:.0f} points', file=sys.stderr)
+                failed = True
+            elif len(rows) == 2 or size < 13:
+                print(f'{s}: "{t}" {"in two lines" if len(rows) == 2 else f"at {size:.2f} points"}')
+    print(f'taglines: {len(lines)} at {len(sizes)} sizes, {"some cut" if failed else "none cut"}')
+    return failed
+
+
 def main():
     a = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     a.add_argument('out', type=Path)
@@ -98,9 +136,10 @@ def main():
     a.add_argument('--sheets-only', action='store_true', help='lay out what an earlier run played')
     o = a.parse_args()
     sizes, plans = o.sizes.split(','), o.plans.split(',')
-    if not o.sheets_only:
-        play(o.out, plans, sizes, o.j)
+    failed = taglines(sizes)
+    failed = (not o.sheets_only and play(o.out, plans, sizes, o.j)) or failed
     sheets(o.out, plans, sizes)
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == '__main__':
