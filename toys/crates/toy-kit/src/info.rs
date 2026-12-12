@@ -302,6 +302,11 @@ impl Info {
         self.line.as_deref()
     }
 
+    /// A demo showing, no sheet, and a sheet the toy could show (the mark's tap goes there).
+    fn demo_alone(&self, m: Marks) -> bool {
+        self.open.is_some() && !self.sheet_open() && m.sheet()
+    }
+
     /// Routes a real finger: the mark's, the closing tap's, or the toy's. `m` says what the toy has.
     pub fn route(&mut self, e: &PointerEvent, points: [f64; 2], m: Marks) -> Route {
         let near =
@@ -310,15 +315,20 @@ impl Info {
             if matches!(e.phase, Phase::Up | Phase::Cancel) {
                 self.taken.retain(|&i| i != e.id);
                 let closed = self.closer.take_if(|&mut c| c == e.id).is_some();
-                // (lifted within reach of the mark, with nothing showing: a tap on it)
+                // (lifted within reach of the mark, with nothing showing, or only a demo with a sheet to
+                // show in its place: a tap on it)
                 if e.phase == Phase::Up
                     && !closed
-                    && !self.is_open()
+                    && (!self.is_open() || self.demo_alone(m))
                     && m.any()
                     && !self.native
                     && near(Self::spot(points))
                 {
                     return Route::Open;
+                }
+                // (a press on the mark during a demo, lifted away from it: a tap anywhere, which ends it)
+                if !closed && self.demo_alone(m) {
+                    self.close();
                 }
             }
             return Route::Taken;
@@ -327,10 +337,13 @@ impl Info {
             return Route::Toy;
         }
         if self.is_open() {
-            // a tap anywhere closes it, and is not the toy's
-            self.close();
             self.taken.push(e.id);
-            self.closer = Some(e.id);
+            // on the mark while a demo plays: the mark's tap, whose lift opens the sheet (`Host::open_mark`);
+            // anywhere else a tap closes what shows, and is not the toy's
+            if !(self.demo_alone(m) && !self.native && near(Self::spot(points))) {
+                self.close();
+                self.closer = Some(e.id);
+            }
             return Route::Taken;
         }
         if m.any() && !self.native && near(Self::spot(points)) {
@@ -428,15 +441,23 @@ impl<T: crate::Toy> crate::Host<T> {
         // (a toy with switches and no rules of its own: the sheet is its switches alone)
         // (the style's credit goes with it in the frame's sheet: `chrome::Sheet::style`)
         let r = self.toy.rules().unwrap_or_else(|| Rules::lines(&[]));
+        // (the glint points to the sheet: with it up, it has nothing left to show)
+        self.info.glint = None;
         self.sheet_top = self.toy.card_at_top(&self.ctx);
         self.info.show_rules(Some(r));
     }
 
     /// The mark's tap (or VoiceOver's activation of it): the sheet, opened or closed; for a toy with a demo
-    /// alone, the demo.
+    /// alone, the demo. With a demo playing it ends the demo and, where the toy has a sheet, opens it: the
+    /// reader reached for "About this toy" (on a first visit the demo opened by itself, and the mark only
+    /// ended it: the bug hunt, Dec 3), and the mark's glint has nothing left to show.
     pub fn open_mark(&mut self, t: f64) {
         if self.info.open.is_some() {
             self.info.close();
+            if self.marks.sheet() {
+                self.first_info.showing = false;
+                self.open_rules();
+            }
         } else if self.marks.sheet() {
             self.open_rules();
         } else {

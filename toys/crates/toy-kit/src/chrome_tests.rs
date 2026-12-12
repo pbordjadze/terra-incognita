@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::info::{Demo, Exhibit, Kind, Stroke};
-use crate::{Ctx, MemoryAssets, PointerEvent};
+use crate::{Ctx, MemoryAssets, Phase, PointerEvent};
 use std::cell::Cell;
 use std::collections::HashMap;
 
@@ -175,6 +175,111 @@ fn a_toy_with_nothing_for_the_sheet_never_shows_one() {
     assert_eq!(host.chrome().mark.what, MarkKind::Demo);
     host.send(In::Mark { t: 1.6 });
     assert!(host.info.is_open() && host.chrome().sheet.is_none());
+}
+
+/// The mark pressed while a demo plays opens the sheet, not only ends the demo: on a first visit the demo
+/// opens by itself, and the reader's first press of "About this toy" did nothing they could see but stop it
+/// (the bug hunt, Dec 3). No glint follows: the sheet it would point to is already up.
+#[test]
+fn the_mark_during_the_first_demo_opens_the_sheet() {
+    let Some(mut host) = bench() else { return };
+    host.first_info.on = true;
+    host.ctx.show_info();
+    host.update(1.1);
+    assert!(host.info.is_open(), "the first visit's demo didn't open");
+    host.send(In::Mark { t: 1.2 });
+    assert_eq!(
+        page(&host),
+        Some(Page::Rules),
+        "the mark only ended the demo"
+    );
+    host.update(1.3);
+    assert!(
+        host.info.line().is_none(),
+        "the demo played on under the sheet"
+    );
+    assert!(
+        host.info.glint.is_none(),
+        "the mark glinted with its sheet up"
+    );
+    assert_eq!(
+        page(&host),
+        Some(Page::Rules),
+        "the sheet closed as the demo ended"
+    );
+    // a second press closes the sheet, as ever
+    host.send(In::Mark { t: 1.4 });
+    assert!(page(&host).is_none());
+    // the first demo run out by itself, then the mark: the glint goes as the sheet comes (the second reviewer)
+    host.info.glint = Some(1.5);
+    host.send(In::Mark { t: 1.6 });
+    assert_eq!(page(&host), Some(Page::Rules));
+    assert!(
+        host.info.glint.is_none(),
+        "the mark glinted with its sheet up"
+    );
+}
+
+/// The same on the web, where the kit draws the mark and a finger presses it: the press on the mark during
+/// the demo is the mark's (the reviewer's catch: it was taken as the demo's closing tap, so the sheet never
+/// came); a tap anywhere else still only ends the demo.
+#[test]
+fn a_finger_on_the_drawn_mark_during_the_demo_opens_the_sheet() {
+    let Some(mut host) = bench() else { return };
+    let spot = crate::info::Info::spot(host.ctx.points());
+    let finger = |id, phase, at: [f64; 2], t| PointerEvent {
+        id,
+        phase,
+        x: at[0],
+        y: at[1],
+        t,
+    };
+    // elsewhere: the demo ends and no sheet comes
+    host.send(In::Demo { t: 1.1 });
+    host.update(1.15);
+    host.pointer(finger(1, Phase::Down, [200.0, 400.0], 1.2));
+    host.update(1.25);
+    host.pointer(finger(1, Phase::Up, [200.0, 400.0], 1.3));
+    assert!(
+        page(&host).is_none(),
+        "a tap away from the mark opened the sheet"
+    );
+    assert!(
+        host.info.line().is_none(),
+        "a tap away from the mark left the demo playing"
+    );
+    // on the mark, lifted in the same frame or the next: the sheet
+    for (k, frame_between) in [false, true].into_iter().enumerate() {
+        let t = 2.0 + k as f64;
+        host.send(In::Demo { t });
+        host.update(t + 0.05);
+        host.pointer(finger(2, Phase::Down, spot, t + 0.1));
+        if frame_between {
+            host.update(t + 0.15);
+        }
+        host.pointer(finger(2, Phase::Up, spot, t + 0.2));
+        host.update(t + 0.25);
+        assert_eq!(
+            page(&host),
+            Some(Page::Rules),
+            "the drawn mark only ended the demo ({k})"
+        );
+        assert!(
+            host.info.line().is_none(),
+            "the demo played on under the sheet ({k})"
+        );
+        host.send(In::Close);
+    }
+    // pressed on the mark and slid away: a tap anywhere, which ends the demo
+    host.send(In::Demo { t: 4.0 });
+    host.update(4.05);
+    host.pointer(finger(3, Phase::Down, spot, 4.1));
+    host.pointer(finger(3, Phase::Up, [200.0, 400.0], 4.2));
+    host.update(4.25);
+    assert!(
+        page(&host).is_none() && host.info.line().is_none(),
+        "a press slid off the mark"
+    );
 }
 
 /// The demo's line gives way to words the toy puts up over it (Terra's demo raises a card, whose name and
