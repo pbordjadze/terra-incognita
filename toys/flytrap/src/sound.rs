@@ -215,6 +215,10 @@ impl Hall {
 }
 
 impl Synth for Hall {
+    fn prepare(&mut self, rate: f64) {
+        self.at_rate(rate as f32);
+    }
+
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         self.at_rate(rate as f32);
         let mut cues = std::mem::take(&mut self.cues);

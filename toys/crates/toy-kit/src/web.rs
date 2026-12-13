@@ -104,6 +104,7 @@ pub async fn run<T: Toy>(canvas_id: &str, key: &str) -> Result<(), JsValue> {
                 return;
             };
             let rate = ac.sample_rate() as f64;
+            Host::<T>::prepare_audio(Some(&synth), rate);
             let Ok(node) = ac.create_script_processor_with_buffer_size_and_number_of_input_channels_and_number_of_output_channels(2048, 0, 2) else { return };
             let mut buf = vec![0.0f32; 4096];
             let cb = Closure::<dyn FnMut(web_sys::AudioProcessingEvent)>::new(
