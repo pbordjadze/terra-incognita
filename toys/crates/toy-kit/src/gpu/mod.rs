@@ -458,3 +458,12 @@ fn required_limits(
         request(&adapter.limits())
     })
 }
+
+/// One device for a test binary's GPU tests, made once and shared: tests run in parallel, and each making its
+/// own Vulkan instance and device at once is a likely cause of the SIGSEGV CI's lavapipe gave mid-run in
+/// `toy-kit without the globe` (walkthrough 3, Dec 2026); a device is slow to make, too.
+#[cfg(test)]
+pub(crate) fn shared() -> Option<Gpu> {
+    static GPU: std::sync::OnceLock<Option<Gpu>> = std::sync::OnceLock::new();
+    GPU.get_or_init(|| crate::check::gpu().ok()).clone()
+}

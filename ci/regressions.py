@@ -33,6 +33,10 @@ steam-press/LOG.md › Regression 1). Each rule names the bug that taught it.
   read past the delay line): a value a toy's own code wraps with a float `rem_euclid(.. as f32/f64)` and then
   casts `as usize` within the next six lines is wrapped again there (`% n`) or clamped (`.min(n - 1)`), or the
   cast's line says `// wrap-ok: <reason>`.
+- **"this phone" is not every reader's** (Terra told a desktop browser a toy "can't run on this phone", the bug
+  hunt, Dec 3, 2026; fixed in walkthrough 3): Terra's toys run on phones, tablets and the web from one source, so
+  a toy's own words never say "this phone"; "this device" or "here" is true everywhere. A string that is a phone's
+  alone says why with `// phone-ok: <reason>` on its line or just above.
 """
 import re
 import subprocess
@@ -230,6 +234,19 @@ def float_wraps(bad):
                     bad.append(f'{rel}:{j + 1}: a float wrapped with rem_euclid can equal its divisor; wrap the index again: {lines[j].strip()}')
 
 
+THIS_PHONE = re.compile(r'"[^"]*\bthis phone\b[^"]*"', re.IGNORECASE)
+
+
+def this_phone(bad):
+    for path, rel, lines, tests_from in own_code():
+        for i, line in enumerate(lines[:tests_from]):
+            if line.lstrip().startswith('//') or not THIS_PHONE.search(line):
+                continue
+            if 'phone-ok' in line or (i > 0 and 'phone-ok' in lines[i - 1]):
+                continue
+            bad.append(f'{rel}:{i + 1}: words that say "this phone", shown on the web and a tablet too: {line.strip()}')
+
+
 def main():
     bad = []
     pipefail(bad)
@@ -238,6 +255,7 @@ def main():
     stopwatch(bad)
     wgsl(bad)
     float_wraps(bad)
+    this_phone(bad)
     for line in bad:
         print(line)
     if bad:

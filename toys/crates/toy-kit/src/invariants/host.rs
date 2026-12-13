@@ -16,7 +16,6 @@ use crate::info::{Demo, Rules, Stroke};
 use crate::switches::Switch;
 use crate::{Ctx, Gpu, Host, Label, MemoryAssets, Phase, PointerEvent, Toy};
 use std::collections::HashMap;
-use std::sync::OnceLock;
 
 /// What the probe was set up to be (each seed its own).
 #[derive(Clone, Default)]
@@ -168,10 +167,9 @@ impl Toy for Probe {
     }
 }
 
-/// The one device the cases share (made once: a GPU is slow to make).
+/// The one device the cases share (and the kit's other GPU tests: `gpu::shared`).
 fn gpu() -> Option<Gpu> {
-    static GPU: OnceLock<Option<Gpu>> = OnceLock::new();
-    GPU.get_or_init(|| crate::check::gpu().ok()).clone()
+    crate::gpu::shared()
 }
 
 fn setup(r: &mut Rng) -> Setup {
