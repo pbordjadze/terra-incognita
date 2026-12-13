@@ -7,7 +7,7 @@
 //! synth done with goes back through the mailbox to be dropped on Terra's thread, never freed on the audio
 //! thread.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use toy_kit::Synth;
 
@@ -35,6 +35,9 @@ pub struct Sound {
     mail: Arc<Mutex<Mail>>,
     /// The toy's level (f32 bits), eased toward on the audio thread.
     want: Arc<AtomicU32>,
+    /// The rate the device plays at (f64 bits; 0 until the frame tells or the first block), so each toy's
+    /// synth is prepared for it here (`Synth::prepare`), not rebuilt on the audio thread.
+    rate: Arc<AtomicU64>,
 }
 
 impl Default for Sound {
@@ -45,13 +48,18 @@ impl Default for Sound {
                 done: Vec::with_capacity(DONE),
             })),
             want: Arc::new(AtomicU32::new(0f32.to_bits())),
+            rate: Arc::new(AtomicU64::new(0)),
         }
     }
 }
 
 impl Sound {
     /// The toy's sound from now on (none: silence), and what the audio thread has let go of, dropped here.
-    pub fn play(&self, synth: Option<Box<dyn Synth>>) {
+    pub fn play(&self, mut synth: Option<Box<dyn Synth>>) {
+        let rate = f64::from_bits(self.rate.load(Ordering::Relaxed));
+        if let Some(s) = synth.as_mut().filter(|_| rate > 0.0) {
+            s.prepare(rate);
+        }
         let gone = {
             let mut m = self.mail.lock().unwrap_or_else(|e| e.into_inner());
             m.next = Some(synth);
@@ -82,6 +90,7 @@ impl Sound {
             bells,
             mail: self.mail.clone(),
             want: self.want.clone(),
+            rate: self.rate.clone(),
             now: None,
             level: 0.0,
             falling: Vec::with_capacity(FALLING),
@@ -96,6 +105,7 @@ pub struct Mixer {
     bells: Box<dyn Synth>,
     mail: Arc<Mutex<Mail>>,
     want: Arc<AtomicU32>,
+    rate: Arc<AtomicU64>,
     now: Option<Box<dyn Synth>>,
     level: f32,
     /// Synths falling away, each at its level.
@@ -155,11 +165,26 @@ impl Mixer {
 }
 
 impl Synth for Mixer {
+    fn prepare(&mut self, rate: f64) {
+        self.rate.store(rate.to_bits(), Ordering::Relaxed);
+        self.bells.prepare(rate);
+        if let Some(s) = self.now.as_mut() {
+            s.prepare(rate);
+        }
+        // (and one Terra posted before anyone knew the rate, not yet taken: this is a frame's thread)
+        let mut m = self.mail.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(Some(s)) = m.next.as_mut() {
+            s.prepare(rate);
+        }
+    }
+
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         self.bells.render(out, channels, rate);
         if channels == 0 || rate <= 0.0 {
             return;
         }
+        // (the rate as the device plays it, for the next toy's synth: a store, never a wait)
+        self.rate.store(rate.to_bits(), Ordering::Relaxed);
         self.collect();
         let want = f32::from_bits(self.want.load(Ordering::Relaxed));
         let want = if want.is_finite() {
@@ -344,5 +369,72 @@ mod tests {
         let mut heard = Vec::new();
         pull(&mut m, 10, &mut heard);
         assert!(heard.iter().all(|&x| x == 0.0));
+    }
+
+    /// What a synth was told: prepared or rendered, at what rate, and whether on Terra's thread.
+    type Told = Arc<Mutex<Vec<(&'static str, f64, bool)>>>;
+
+    /// A synth that keeps the rates it was prepared for and rendered at, and where it was prepared.
+    struct Picky {
+        log: Told,
+        made_on: std::thread::ThreadId,
+    }
+
+    impl Synth for Picky {
+        fn prepare(&mut self, rate: f64) {
+            let here = std::thread::current().id() == self.made_on;
+            self.log.lock().unwrap().push(("prepare", rate, here));
+        }
+        fn render(&mut self, out: &mut [f32], _: usize, rate: f64) {
+            out.fill(0.0);
+            let mut l = self.log.lock().unwrap();
+            if l.last().is_none_or(|e| e.0 != "render") {
+                l.push(("render", rate, false));
+            }
+        }
+    }
+
+    #[test]
+    fn a_toy_is_prepared_for_the_device_rate_on_terras_thread_before_it_plays() {
+        let sound = Sound::default();
+        let mut m = sound.mixer(Box::new(Quiet));
+        let log: Told = Arc::new(Mutex::new(Vec::new()));
+        let picky = || -> Option<Box<dyn Synth>> {
+            Some(Box::new(Picky {
+                log: log.clone(),
+                made_on: std::thread::current().id(),
+            }))
+        };
+        // before any block, nobody knows the rate: nothing to prepare for (it rebuilds in its first block)
+        sound.play(picky());
+        assert!(log.lock().unwrap().is_empty());
+        // the device plays at 44.1 kHz (a browser, many headsets)
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                for _ in 0..4 {
+                    m.render(&mut [0.0f32; 512], 2, 44_100.0);
+                }
+            });
+        });
+        log.lock().unwrap().clear();
+        sound.play(picky());
+        let l = log.lock().unwrap().clone();
+        assert_eq!(l, vec![("prepare", 44_100.0, true)], "told here, at once");
+        // a frame that says the rate before its stream starts reaches the toy playing then
+        // whether the toy's sound is playing or still in the mailbox
+        for taken in [true, false] {
+            let sound = Sound::default();
+            let mut m = sound.mixer(Box::new(Quiet));
+            sound.play(picky());
+            if taken {
+                m.collect();
+            }
+            log.lock().unwrap().clear();
+            m.prepare(22_050.0);
+            assert_eq!(
+                log.lock().unwrap().clone(),
+                vec![("prepare", 22_050.0, true)]
+            );
+        }
     }
 }

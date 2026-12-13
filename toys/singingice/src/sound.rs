@@ -303,15 +303,26 @@ impl Ice {
     }
 }
 
+impl Ice {
+    /// Built for 48 kHz in `synth()`; rebuilt only if the device runs at another rate.
+    fn at_rate(&mut self, rate: f64) {
+        if self.phono.as_ref().is_none_or(|p| p.rate() != rate as f32) {
+            self.phono = Some(Phono::new(rate as f32));
+        }
+    }
+}
+
 impl Synth for Ice {
+    fn prepare(&mut self, rate: f64) {
+        self.at_rate(rate);
+    }
+
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         self.take();
         let bare = self.shared.lock().map(|s| s.bare).unwrap_or(false);
         self.bare = bare;
-        if self.phono.as_ref().is_none_or(|p| p.rate() != rate as f32) {
-            // only if the device's rate is not the one it was built for
-            self.phono = Some(Phono::new(rate as f32));
-        }
+        // (told first by `prepare`, off the audio thread; here only if the rate moves mid-stream)
+        self.at_rate(rate);
         let dt = 1.0 / rate as f32;
         let ch = channels.max(1);
         for frame in out.chunks_mut(ch) {

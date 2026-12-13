@@ -434,6 +434,11 @@ impl Label {
 /// synth breaks it: check_chaos.rs).
 pub trait Synth: Send {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64);
+    /// The rate the device plays at, told off the audio thread before `render` whenever it is known (Terra
+    /// tells each toy's synth before handing it over, once its first block or a frame has said the rate). A
+    /// sound built for one rate rebuilds for another here, so it never allocates on the audio thread;
+    /// `render` must still take any rate it is given (a route change moves it mid-stream).
+    fn prepare(&mut self, _rate: f64) {}
 }
 
 pub type SharedSynth = Arc<Mutex<Box<dyn Synth>>>;
@@ -696,6 +701,16 @@ impl<T: Toy> Host<T> {
     pub fn set_reduce_motion(&mut self, on: bool) {
         self.ctx.reduce_motion = on;
         self.toy.settings(&mut self.ctx);
+    }
+
+    /// Tells the synth the device's rate before the stream starts (`Synth::prepare`), on the caller's thread.
+    pub fn prepare_audio(synth: Option<&SharedSynth>, rate: f64) {
+        if !(rate.is_finite() && rate >= 1000.0) {
+            return;
+        }
+        if let Some(s) = synth {
+            s.lock().unwrap_or_else(|e| e.into_inner()).prepare(rate);
+        }
     }
 
     /// Sound for the next `out.len() / channels` frames (silence without a synth or while locked). What
