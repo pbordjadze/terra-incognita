@@ -167,9 +167,9 @@ impl Toy for Probe {
     }
 }
 
-/// The one device the cases share (and the kit's other GPU tests: `check::shared_gpu`).
+/// The one device the cases share (and the kit's other GPU tests: `gpu::shared`).
 fn gpu() -> Option<Gpu> {
-    crate::check::shared_gpu()
+    crate::gpu::shared()
 }
 
 fn setup(r: &mut Rng) -> Setup {

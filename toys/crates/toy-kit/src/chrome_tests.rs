@@ -74,7 +74,7 @@ impl Toy for Bench {
 }
 
 fn bench() -> Option<Host<Bench>> {
-    let Some(gpu) = crate::check::shared_gpu() else {
+    let Some(gpu) = crate::gpu::shared() else {
         eprintln!("no GPU here: the chrome's fixes were not checked");
         return None;
     };
