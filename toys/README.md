@@ -78,9 +78,9 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
 
 - `crates/toy-kit`: what every toy stands on.
   - `Toy` (lib.rs): `new`, `pointer`, `update` (all simulation, GPU compute too), `draw` (every pixel of
-    the target), `synth` (sound: a `Synth` that runs on the audio thread), `save`/`restore`, `shaken`,
-    `settings` (dark appearance, Reduce Motion). `Ctx` carries the GPU, the data, the screen and
-    `ctx.haptic()`.
+    the target), `synth` (sound: a `Synth` that runs on the audio thread; what the rate decides is built in
+    its `prepare`, told the device's rate off that thread), `save`/`restore`, `shaken`, `settings` (dark
+    appearance, Reduce Motion). `Ctx` carries the GPU, the data, the screen and `ctx.haptic()`.
   - `Globe` (globe/): the real ground of a month (NASA's Blue Marble in Terra's light key, the sea by
     depth, the month's ice) or by night (`globe.night = 1.0`: the Black Marble's lights), a hand that
     turns and pinches it, `project`/`unproject` between places and points, and the `View` uniform

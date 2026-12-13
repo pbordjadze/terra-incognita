@@ -41,9 +41,9 @@ pub struct Heard {
     /// Blocks during which the sound asked the heap for memory (allocated, grown or freed) on the thread
     /// that pulled it, after the first: an audio thread should never ask.
     pub heap_blocks: usize,
-    /// The first block asked: a sound made for 48 kHz in `synth()` rebuilding itself for another rate as the
-    /// stream starts, before it has made a sound (reported, not failed: building it for the device's rate
-    /// before the stream starts would need the frames to say the rate first).
+    /// The first block asked too, though the sound was told the rate first (`Synth::prepare`): a sound made
+    /// for 48 kHz in `synth()` rebuilding itself in `render` for another rate, which Terra would do while
+    /// its own bells play.
     pub heap_first: bool,
     pub peak: f32,
     pub over: usize,
@@ -276,6 +276,9 @@ fn judge(ear: &mut Ear) {
             h.over, h.peak
         ));
     }
+    if h.heap_first {
+        h.failures.push("the sound asked the heap for memory in its first block, though it was told the rate first: rebuild what the rate decides in Synth::prepare (Terra tells it there, off the audio thread)".into());
+    }
     if h.heap_blocks > 0 {
         h.failures.push(format!(
             "the sound asked the heap for memory in {} blocks: an audio thread that allocates or frees can wait on the allocator's lock and drop out (make what a note needs in synth(), and reuse it)",
@@ -316,6 +319,8 @@ fn hear<T: Toy>(gpu: &Gpu, name: &str, seed: u64, o: &Opts) -> anyhow::Result<He
         },
         tail: VecDeque::new(),
     };
+    // (as a frame does before its stream starts: a sound built for another rate rebuilds here, not in its first block)
+    Host::<T>::prepare_audio(k.host.synth.as_ref(), o.rate);
     play(&mut k, &mut ear, gpu, o.seconds);
     ear.heard.play_us = ear.costs();
     back_to_start(&mut k, &mut ear);
@@ -378,7 +383,7 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
         println!(
             "seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks{}; the quiet's last second {:.1} dBFS, offset {:.5}",
             h.seed, h.blocks, h.block_us, h.play_us[0], h.play_us[1], h.play_us[2], h.quiet_us[0],
-            h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, if h.heap_first { " (and in the first, rebuilt for the rate)" } else { "" }, h.tail_db, h.tail_dc
+            h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, if h.heap_first { " (and in the first)" } else { "" }, h.tail_db, h.tail_dc
         );
         for f in &h.failures {
             println!("  FAIL: {f}");
