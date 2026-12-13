@@ -416,6 +416,15 @@ pub fn gpu() -> anyhow::Result<Gpu> {
     block_on(Gpu::new(&instance, None))
 }
 
+/// One device for a test binary's GPU tests, made once and shared: tests run in parallel, and each making its
+/// own Vulkan instance and device at once crashed lavapipe on CI (SIGSEGV mid-run in `toy-kit without the
+/// globe`, walkthrough 3, Dec 2026); a device is slow to make, too.
+#[cfg(test)]
+pub(crate) fn shared_gpu() -> Option<Gpu> {
+    static GPU: std::sync::OnceLock<Option<Gpu>> = std::sync::OnceLock::new();
+    GPU.get_or_init(|| gpu().ok()).clone()
+}
+
 /// The toy's data directory: `TOY_ASSETS`, or `toys/build/<toy>/assets` (tools/toys/assets.py).
 pub fn assets_dir(toy: &str) -> PathBuf {
     if let Ok(d) = std::env::var("TOY_ASSETS") {
