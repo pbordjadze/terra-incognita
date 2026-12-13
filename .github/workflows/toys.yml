@@ -239,6 +239,9 @@ jobs:
       - name: The keyboard turns and zooms the Earth
         # (tools/toys/web_keys_check.cjs: the arrows, + and -, a card up put away first)
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_keys_check.cjs http://127.0.0.1:8765/
+      - name: The reader's text size reaches the page and the card
+        # (tools/toys/web_text_check.cjs: the browser's text at 16, 24 and 40px, capped at the kit's 1.7)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" xvfb-run -a node tools/toys/web_text_check.cjs http://127.0.0.1:8765/
       - name: Push the web branch
         if: ${{ github.ref_name == 'main' }}
         env:
