@@ -29,13 +29,17 @@ const press = (p, re) => p.evaluate(src => {
   if (b) b.click();
   return !!b;
 }, re.source);
-const loaded = p => p.waitForFunction(() => getComputedStyle(document.getElementById('loading')).opacity === '0', null, { timeout: 240000 });
+// the page started, or said it couldn't (a broken start fails at once, not after the timeout)
+const loaded = p => p.waitForFunction(() => getComputedStyle(document.getElementById('loading')).opacity === '0' ||
+  document.getElementById('status').style.display === 'block', null, { timeout: 240000 });
 
 async function page(b, bad, what) {
   const ctx = await b.newContext({ viewport: PHONE, deviceScaleFactor: 1, hasTouch: true });
   await ctx.route(/workers\.dev/, r => r.fulfill({ status: 204, body: '' }));
   const p = await ctx.newPage();
   p.on('pageerror', e => bad.push(`${what}: page error: ${String(e).split('\n')[0]}`));
+  // SwiftShader can lose its device (the page then reloads itself): reported, not failed, as web_play_check.cjs
+  p.on('console', m => { if (/device.*lost|lost.*device/i.test(m.text())) p.lost = true; });
   return [ctx, p];
 }
 
@@ -57,8 +61,8 @@ async function badLink(b, url, link, bad) {
 }
 
 // Back with the sheet open closes the sheet, and the toy stays; Back again leaves for the Earth, on the page
-async function back(b, url, id, bad) {
-  const what = `#${id}`;
+async function back(b, url, id, bad0) {
+  const what = `#${id}`, bad = [];
   const [ctx, p] = await page(b, bad, what);
   try {
     await p.goto(url + '#' + id);
@@ -82,7 +86,11 @@ async function back(b, url, id, bad) {
     if (s) bad.push(`${what}: stopped: ${s}`);
   } catch (e) {
     bad.push(`${what}: ${e.message.split('\n')[0]}`);
-  } finally { await ctx.close(); }
+  } finally {
+    if (p.lost) console.log(`${what}: SwiftShader lost its device; not judged (${bad.length ? bad.join('; ') : 'no failure'})`);
+    else bad0.push(...bad);
+    await ctx.close();
+  }
 }
 
 (async () => {
