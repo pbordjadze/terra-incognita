@@ -267,7 +267,7 @@ jobs:
         run: bash ci/rust.sh aarch64-linux-android x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: toys, key: android }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - name: Build the APK
         run: |
