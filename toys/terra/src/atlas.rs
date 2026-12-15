@@ -136,7 +136,7 @@ impl Terra {
         // (a toy needing what this GPU lacks, compute or storage on OpenGL ES, is refused here, out loud,
         // rather than opened black)
         let gpu = ctx.gpu.clone();
-        let (opened, refused) = gpu.checked(|| (self.life.doors[i].open)(ctx, &self.assets));
+        let (opened, refused, late) = gpu.checked(|| (self.life.doors[i].open)(ctx, &self.assets));
         // (or the toy said so itself: a limit it needs, found before it left the work to a Later)
         let gpu_refused = refused.is_some()
             || opened
@@ -166,10 +166,12 @@ impl Terra {
         let risen = self.card.is_some_and(|c| c.gone.is_none());
         self.room = Some(room);
         self.warming = Default::default();
+        self.warming.late_error = late;
         self.warm_room(t, true);
-        if let Some(r) = self.room.as_mut() {
-            r.update(t);
-        }
+        let Some(r) = self.room.as_mut() else {
+            return; // (refused as it warmed: `refuse_late`)
+        };
+        r.update(t);
         self.door = i;
         self.card = Some(Up {
             t0: if risen { t - card::RISE * 0.5 } else { t },
