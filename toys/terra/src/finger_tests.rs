@@ -157,9 +157,12 @@ impl toy_kit::Toy for CantBuild {
 fn a_toy_whose_later_setup_cant_be_made_is_refused() {
     let (mut terra, mut ctx) = terra();
     ctx.gpu.strict = false; // a device's: the error refuses the toy rather than failing the check
-    terra.life.doors[0].open = rooms::open::<CantBuild>;
+                            // (not the light held last, 0 at the start: the refusal must name the toy touched)
+    let i = terra.life.doors.len() - 1;
+    assert_ne!(i, terra.door);
+    terra.life.doors[i].open = rooms::open::<CantBuild>;
     let mut t = frames(&mut terra, &mut ctx, 1.0, 0.5);
-    terra.raise_card(&mut ctx, 0, t);
+    terra.raise_card(&mut ctx, i, t);
     for _ in 0..200 {
         if terra.room.is_none() {
             break;
@@ -171,6 +174,6 @@ fn a_toy_whose_later_setup_cant_be_made_is_refused() {
     assert!(terra.card.is_none(), "its card stayed up");
     assert_eq!(
         terra.refusal().as_deref(),
-        Some(format!("{} can't run on this device.", terra.life.doors[0].name).as_str())
+        Some(format!("{} can't run on this device.", terra.life.doors[i].name).as_str())
     );
 }

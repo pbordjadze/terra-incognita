@@ -165,6 +165,7 @@ impl Terra {
         // (another card up gives way at once: one toy is held at a time)
         let risen = self.card.is_some_and(|c| c.gone.is_none());
         self.room = Some(room);
+        self.door = i; // (before its warming: a refusal there names this toy, `refuse_late`)
         self.warming = Default::default();
         self.warming.late_error = late;
         self.warm_room(t, true);
@@ -172,7 +173,6 @@ impl Terra {
             return; // (refused as it warmed: `refuse_late`)
         };
         r.update(t);
-        self.door = i;
         self.card = Some(Up {
             t0: if risen { t - card::RISE * 0.5 } else { t },
             gone: None,

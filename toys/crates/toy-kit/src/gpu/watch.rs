@@ -114,24 +114,29 @@ mod tests {
     /// toy's scope catches the Later's error as its own.
     #[test]
     fn a_later_threads_scope_is_its_own() {
-        use std::sync::{Arc, Barrier};
+        use std::sync::mpsc::channel;
+        use std::time::Duration;
         let Some(mut gpu) = super::super::shared() else {
             return;
         };
         gpu.strict = false;
-        let (pushed, popped) = (Arc::new(Barrier::new(2)), Arc::new(Barrier::new(2)));
-        let (p, q) = (pushed.clone(), popped.clone());
+        // (channels with a timeout, not barriers: a Later thread that panics fails the test, never hangs it)
+        let (pushed, opened) = channel();
+        let (popped, closed) = channel::<()>();
         let (mut work, error, late) = gpu.checked(|| {
             let gpu = gpu.clone();
             let work = Later::new(move || {
                 broken(&gpu);
-                p.wait();
-                q.wait();
+                let _ = pushed.send(());
+                let _ = closed.recv_timeout(Duration::from_secs(10));
             });
-            pushed.wait(); // the Later's scope is open and holds its error
+            // the Later's scope is open and holds its error
+            opened
+                .recv_timeout(Duration::from_secs(10))
+                .expect("the Later's work began");
             work
         });
-        popped.wait();
+        let _ = popped.send(());
         while !work.ready() {
             std::thread::yield_now();
         }

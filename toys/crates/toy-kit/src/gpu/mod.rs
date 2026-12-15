@@ -147,7 +147,8 @@ impl Gpu {
     ///
     /// Work `f` leaves to a [`Later`](crate::later::Later) (a pipeline compiled on a thread of its own, or at
     /// a browser's first poll) is watched the same way after `f` returns: its first error goes to the
-    /// [`Late`] given back, for the caller to read as the toy warms.
+    /// [`Late`] given back, for the caller to read as the toy warms (Terra reads it until the toy's `warm`
+    /// says ready: a `Later` a toy polls only after that, in `update` or `draw`, is still only logged).
     pub fn checked<R>(&self, f: impl FnOnce() -> R) -> (R, Option<String>, Late) {
         let late = Late::default();
         let watch = Some(watch::Watch {
