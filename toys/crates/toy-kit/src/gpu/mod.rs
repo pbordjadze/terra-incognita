@@ -3,6 +3,7 @@
 
 pub mod textures;
 pub mod view;
+pub(crate) mod watch;
 
 use std::sync::Arc;
 
@@ -10,6 +11,7 @@ use std::sync::Arc;
 pub use textures::Textures;
 pub use textures::{Loading, Texture};
 pub use view::{View, ViewUniform, VIEW_WGSL};
+pub use watch::Late;
 
 /// The device and its queue, shared by every pass.
 #[derive(Clone)]
@@ -142,7 +144,23 @@ impl Gpu {
     /// on the device, if any: a pipeline or binding this GPU can't make (compute or storage on OpenGL ES),
     /// so the caller can refuse the toy instead of showing it black. In the headless check such an error
     /// stays fatal. On WebGPU the error can't be waited for, so none is reported there (WebGL2's is).
-    pub fn checked<R>(&self, f: impl FnOnce() -> R) -> (R, Option<String>) {
+    ///
+    /// Work `f` leaves to a [`Later`](crate::later::Later) (a pipeline compiled on a thread of its own, or at
+    /// a browser's first poll) is watched the same way after `f` returns: its first error goes to the
+    /// [`Late`] given back, for the caller to read as the toy warms (Terra reads it until the toy's `warm`
+    /// says ready: a `Later` a toy polls only after that, in `update` or `draw`, is still only logged).
+    pub fn checked<R>(&self, f: impl FnOnce() -> R) -> (R, Option<String>, Late) {
+        let late = Late::default();
+        let watch = Some(watch::Watch {
+            gpu: self.clone(),
+            late: late.clone(),
+        });
+        let (made, error) = watch::within(&watch, || self.scoped(f));
+        (made, error, late)
+    }
+
+    /// `f` inside an error scope of this thread's: what it made, and the first validation error it raised.
+    fn scoped<R>(&self, f: impl FnOnce() -> R) -> (R, Option<String>) {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);

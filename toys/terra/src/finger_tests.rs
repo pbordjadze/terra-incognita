@@ -1,5 +1,6 @@
 //! Fingers Terra must not lose or mistake: a two-finger touch on the Earth is never a tap, and a toy without a
-//! globe is let go of every finger still on it when it goes back into its card. Needs a GPU (Mesa's lavapipe
+//! globe is let go of every finger still on it when it goes back into its card; and a touch on a toy this GPU
+//! can't make, its work left to a `Later`, raises no card that stays (reading 3). Needs a GPU (Mesa's lavapipe
 //! will do) and Terra's data (`python3 tools/toys/assets.py terra --link`).
 use super::*;
 
@@ -125,4 +126,54 @@ fn the_earth_left_alone_shows_a_tagline_a_touch_takes_it_down_and_the_next_comes
     frames(&mut terra, &mut ctx, t, 1.5);
     let next = terra.title().expect("a tagline again, left alone");
     assert_ne!(next, first, "the next one, not the same again");
+}
+
+/// A toy whose setup, left to a `Later`, raises what this GPU can't make (a shader that isn't WGSL).
+struct CantBuild(toy_kit::later::Later<()>);
+
+impl toy_kit::Toy for CantBuild {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let gpu = ctx.gpu.clone();
+        Ok(CantBuild(toy_kit::later::Later::new(move || {
+            let _ = gpu
+                .device
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("broken on purpose"),
+                    source: wgpu::ShaderSource::Wgsl("fn this is not wgsl".into()),
+                });
+        })))
+    }
+    fn warm(&mut self, _: &mut Ctx) -> bool {
+        self.0.ready()
+    }
+    fn pointer(&mut self, _: &mut Ctx, _: PointerEvent) {}
+    fn update(&mut self, _: &mut Ctx, _: f64, _: f64) {}
+    fn draw(&mut self, _: &mut Ctx, _: &wgpu::TextureView) {}
+}
+
+/// A pipeline a toy's `Later` thread can't make, after its touch has returned, is refused out loud as one
+/// the toy's own making can't (the card goes, "can't run on this device"), not opened black (reading 3).
+#[test]
+fn a_toy_whose_later_setup_cant_be_made_is_refused() {
+    let (mut terra, mut ctx) = terra();
+    ctx.gpu.strict = false; // a device's: the error refuses the toy rather than failing the check
+                            // (not the light held last, 0 at the start: the refusal must name the toy touched)
+    let i = terra.life.doors.len() - 1;
+    assert_ne!(i, terra.door);
+    terra.life.doors[i].open = rooms::open::<CantBuild>;
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 0.5);
+    terra.raise_card(&mut ctx, i, t);
+    for _ in 0..200 {
+        if terra.room.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        t = frames(&mut terra, &mut ctx, t, 1.0 / 30.0);
+    }
+    assert!(terra.room.is_none(), "the toy that can't be made was kept");
+    assert!(terra.card.is_none(), "its card stayed up");
+    assert_eq!(
+        terra.refusal().as_deref(),
+        Some(format!("{} can't run on this device.", terra.life.doors[i].name).as_str())
+    );
 }

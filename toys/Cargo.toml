@@ -15,7 +15,9 @@ needless_range_loop = "allow"
 
 [workspace.dependencies]
 toy-kit = { path = "crates/toy-kit" }
-wgpu = { version = "30", default-features = false, features = ["wgsl"] }
+# std: wgpu's error scopes belong to the thread that pushed them (without it one stack is shared by every thread,
+# and a `Later` thread's scope would catch the frame's errors, or pop out of order: `gpu::watch`)
+wgpu = { version = "30", default-features = false, features = ["wgsl", "std"] }
 bytemuck = { version = "1", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 png = "0.18"

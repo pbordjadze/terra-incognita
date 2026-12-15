@@ -30,20 +30,24 @@ enum State<T: MaybeSend + 'static> {
 }
 
 impl<T: MaybeSend + 'static> Later<T> {
-    /// Starts making the value.
+    /// Starts making the value. Made while a toy is being made under `Gpu::checked`, the work's GPU
+    /// validation errors are watched as the toy's own were (`gpu::watch`).
     pub fn new(make: impl FnOnce() -> T + MaybeSend + 'static) -> Later<T> {
+        let watch = crate::gpu::watch::watching();
         #[cfg(not(target_arch = "wasm32"))]
         {
             Later(State::Running(
                 std::thread::Builder::new()
                     .name("toy-later".into())
-                    .spawn(make)
+                    .spawn(move || crate::gpu::watch::later(watch, make))
                     .expect("a thread for the toy's setup"),
             ))
         }
         #[cfg(target_arch = "wasm32")]
         {
-            Later(State::Waiting(Box::new(make)))
+            Later(State::Waiting(Box::new(move || {
+                crate::gpu::watch::later(watch, make)
+            })))
         }
     }
 
