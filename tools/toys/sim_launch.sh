@@ -58,8 +58,15 @@ for tier in (D + r" \d+ Pro$", D + r" Pro\b", D + r" \d", D):
 ')"
 [ -n "$UDID" ] || { echo "no $DEVICE simulator"; exit 1; }
 xcrun simctl list devices | grep "$UDID" | sed 's/^ */simulator: /'
-xcrun simctl boot "$UDID" 2> /dev/null || true
-xcrun simctl bootstatus "$UDID" -b > /dev/null
+# (a boot that fails is tried again from shut down: on Dec 15 a hosted Mac's bootstatus waited five minutes,
+# then failed with the device still shut down, code 405; "already booted" from boot is fine)
+for attempt in 1 2 3; do
+  xcrun simctl boot "$UDID" 2> /dev/null || true
+  if xcrun simctl bootstatus "$UDID" -b > /dev/null; then break; fi
+  [ "$attempt" = 3 ] && { echo "simulator: $UDID didn't boot in 3 tries"; exit 1; }
+  echo "::warning::the simulator didn't boot (attempt $attempt); shut down and tried again"
+  xcrun simctl shutdown "$UDID" 2> /dev/null || true; sleep 10
+done
 xcrun simctl uninstall "$UDID" "$BUNDLE" 2> /dev/null || true
 xcrun simctl install "$UDID" "$APP"
 
