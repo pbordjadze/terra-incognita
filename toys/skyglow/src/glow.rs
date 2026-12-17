@@ -34,6 +34,8 @@ const OVER_TOWN_MU: f32 = 19.2;
 /// The cloud deck's base above the eye (m) and its reflectance.
 const DECK_M: f32 = 1100.0;
 const DECK_ALBEDO: f32 = 0.6;
+/// The deck is worked out over this many frames, a band of rows each (GH must divide by it).
+const DECK_BANDS: u32 = 4;
 
 pub struct Glow {
     pub az0: f32,
@@ -90,8 +92,20 @@ impl Glow {
     pub fn compute(&mut self, town: &Town, rule: bool, albedo: f32, weight: f32, deck: f32) {
         self.clear_sky(town, rule, albedo, weight);
         self.frame = self.frame.wrapping_add(1);
-        if deck > 0.0 && self.frame.is_multiple_of(4) {
-            self.deck(town, rule, albedo, weight);
+        // (past sky.wgsl's own line for drawing a deck: the eased cloud never reaches 0 once it has been up,
+        // and at `> 0` the deck was worked out for good after the first cloud, unseen)
+        if deck > 0.001 {
+            // (a quarter of the rows a frame, so each cell is new every fourth frame as before; all of them
+            // in one frame was every fourth frame 8 to 12 ms on CI's and a cloud machine's CPU once the deck was
+            // lit, against the kit's 8: steam press, perf 4)
+            let band = (self.frame % DECK_BANDS) as usize * GH / DECK_BANDS as usize;
+            self.deck(
+                town,
+                rule,
+                albedo,
+                weight,
+                band..band + GH / DECK_BANDS as usize,
+            );
         }
     }
 
@@ -132,8 +146,15 @@ impl Glow {
         }
     }
 
-    /// The deck's luminance where each ray meets it.
-    fn deck(&mut self, town: &Town, rule: bool, albedo: f32, weight: f32) {
+    /// The deck's luminance where each ray meets it, over `rows`.
+    fn deck(
+        &mut self,
+        town: &Town,
+        rule: bool,
+        albedo: f32,
+        weight: f32,
+        rows: std::ops::Range<usize>,
+    ) {
         let ups: Vec<(f32, [f32; 3])> = town
             .projectors
             .iter()
@@ -141,7 +162,7 @@ impl Glow {
             .map(|(i, p)| (town.sky_lumens(i, rule, albedo) * weight, p.at))
             .filter(|(u, _)| *u > 0.0)
             .collect();
-        for row in 0..GH {
+        for row in rows {
             for c in 0..GW {
                 let (alt, daz) = cell(c, row);
                 let alt = alt.max(1.0).to_radians();
