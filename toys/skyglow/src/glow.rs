@@ -92,7 +92,9 @@ impl Glow {
     pub fn compute(&mut self, town: &Town, rule: bool, albedo: f32, weight: f32, deck: f32) {
         self.clear_sky(town, rule, albedo, weight);
         self.frame = self.frame.wrapping_add(1);
-        if deck > 0.0 {
+        // (past sky.wgsl's own line for drawing a deck: the eased cloud never reaches 0 once it has been up,
+        // and at `> 0` the deck was worked out for good after the first cloud, unseen)
+        if deck > 0.001 {
             // (a quarter of the rows a frame, so each cell is new every fourth frame as before; all of them
             // in one frame was every fourth frame 8 to 12 ms on CI's and a cloud machine's CPU once the deck was
             // lit, against the kit's 8: steam press, perf 4)
