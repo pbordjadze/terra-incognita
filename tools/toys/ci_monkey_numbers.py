@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import statistics
 import subprocess
 import sys
 
@@ -79,8 +78,9 @@ def numbers(log: str) -> tuple[str, float, float, float, float] | None:
             break  # (a seed's indented lines, "the slowest frame came after", come between seeds)
     if toy is None or lines is None or not seeds:
         return None
-    p99 = statistics.median(s[0] for s in seeds)
-    slow = statistics.median(s[1] for s in seeds)
+    # (the gate's median: the upper middle, check_chaos.rs › judge)
+    p99 = sorted(s[0] for s in seeds)[len(seeds) // 2]
+    slow = sorted(s[1] for s in seeds)[len(seeds) // 2]
     return toy, lines[0], lines[1], p99, slow
 
 
@@ -103,13 +103,18 @@ def main() -> int:
             t = seen.setdefault(
                 toy, {"frame": frame, "spike": spike, "p99": [], "slow": []}
             )
-            t["frame"], t["spike"] = frame, spike
+            # (runs come newest first: the lines shown are the newest run's, kept by setdefault)
             t["p99"].append(p99)
             t["slow"].append(slow)
     print(
         f"{'toy':14} {'1 in 100 (each run)':28} {'worst/line':>14} {'slowest (each run)':28} {'worst/line':>14}"
     )
-    for toy in sorted(seen, key=lambda k: -max(seen[k]["p99"]) / seen[k]["frame"]):
+
+    def share(k: str) -> float:
+        t = seen[k]
+        return max(max(t["p99"]) / t["frame"], max(t["slow"]) / t["spike"])
+
+    for toy in sorted(seen, key=lambda k: -share(k)):
         t = seen[toy]
         p, s = max(t["p99"]), max(t["slow"])
         print(
