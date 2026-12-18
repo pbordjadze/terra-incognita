@@ -8,8 +8,8 @@
 //!
 //! It fails on: a NaN or infinity in the sound; a sample past full scale (clipping: the frames clamp what
 //! they hand the platform, but a clamp is a clip you hear); a block that took longer to make than it lasts,
-//! on a second hearing of the seed too (one late block alone is heard again: a loaded machine's hiccup, CPU time
-//! counted all the same, doesn't come back, where a sound too slow to make does);
+//! on a second hearing of the seed too (a seed whose only failures are late blocks is heard again: a loaded
+//! machine can slow even a block's own CPU time once, where a sound too slow to make is slow again);
 //! a quiet stuck in subnormal numbers (below); a block after the first during which the sound asked the heap
 //! for memory on the thread that pulled it (an audio thread that allocates or frees can wait on the allocator's lock and
 //! drop out: make what a note needs in `synth()`, and reuse it). It reports each block's cost (typical, 1 in
@@ -55,7 +55,8 @@ pub struct Heard {
     pub tail_db: f64,
     pub tail_dc: f64,
     pub failures: Vec<String>,
-    /// Blocks that took longer to make than they last: a failure once a second hearing has them too.
+    /// The slowest block, played or quiet, took longer to make than it lasts: a failure once a second
+    /// hearing of the seed is late too.
     pub late: Vec<String>,
 }
 
@@ -386,18 +387,13 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
         let (h, again) = settle(hear::<T>(&gpu, name, seed, &o)?, || {
             hear::<T>(&gpu, name, seed, &o)
         })?;
-        println!(
-            "seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks{}; the quiet's last second {:.1} dBFS, offset {:.5}",
-            h.seed, h.blocks, h.block_us, h.play_us[0], h.play_us[1], h.play_us[2], h.quiet_us[0],
-            h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, if h.heap_first { " (and in the first)" } else { "" }, h.tail_db, h.tail_dc
-        );
+        say(&h, "");
         if let Some(a) = &again {
-            println!(
-                "  a late block ({}); heard again: {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet, {}",
-                h.late.join("; "),
-                a.play_us[0], a.play_us[1], a.play_us[2], a.quiet_us[0], a.quiet_us[1], a.quiet_us[2],
-                if fails(&h, again.as_ref()).is_empty() { "none late: the machine's, not the sound's" } else { "late again" }
-            );
+            println!("  late ({}): heard again", h.late.join("; "));
+            say(a, "  again ");
+            if a.late.is_empty() {
+                println!("  no block late the second time: the machine's, not the sound's");
+            }
         }
         for f in fails(&h, again.as_ref()) {
             println!("  FAIL: {f}");
@@ -408,8 +404,18 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
     Ok(ok)
 }
 
-/// A seed whose only failure is a late block is heard once more (`hear`), as a phone's audio thread can be
-/// held up once by its own scheduler; a sound too slow to make is slow again.
+/// A hearing's numbers, on one line.
+fn say(h: &Heard, again: &str) {
+    println!(
+        "{again}seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks{}; the quiet's last second {:.1} dBFS, offset {:.5}",
+        h.seed, h.blocks, h.block_us, h.play_us[0], h.play_us[1], h.play_us[2], h.quiet_us[0],
+        h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, if h.heap_first { " (and in the first)" } else { "" }, h.tail_db, h.tail_dc
+    );
+}
+
+/// A seed whose only failures are late blocks is heard once more (`hear`): a loaded machine (a CI runner
+/// with dozens of jobs) can slow a block's own CPU time (caches, the clock's frequency), which doesn't come
+/// back at the same strength; a sound too slow to make is slow again.
 fn settle(
     h: Heard,
     hear: impl FnOnce() -> anyhow::Result<Heard>,
@@ -482,6 +488,31 @@ mod tests {
             fails(&h, None),
             vec!["clip".to_string(), "late".to_string()]
         );
+    }
+
+    #[test]
+    fn judge_puts_a_late_block_in_late_and_the_rest_in_failures() {
+        let mut ear = Ear {
+            rate: 48000.0,
+            block: 256,
+            owed: 0.0,
+            buf: Vec::new(),
+            costs: Vec::new(),
+            heard: Heard {
+                block_us: 5333.0,
+                play_us: [100.0, 200.0, 6000.0],
+                quiet_us: [10.0, 20.0, 5400.0],
+                nan: 1,
+                ..Heard::default()
+            },
+            tail: VecDeque::new(),
+        };
+        judge(&mut ear);
+        let h = &ear.heard;
+        assert_eq!(h.late.len(), 2, "{:?}", h.late);
+        assert!(h.late.iter().all(|l| l.contains("longer than it lasts")));
+        assert_eq!(h.failures.len(), 1, "{:?}", h.failures);
+        assert!(h.failures[0].contains("NaN"));
     }
 
     #[test]
