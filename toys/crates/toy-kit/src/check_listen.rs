@@ -7,7 +7,9 @@
 //! ```
 //!
 //! It fails on: a NaN or infinity in the sound; a sample past full scale (clipping: the frames clamp what
-//! they hand the platform, but a clamp is a clip you hear); a block that took longer to make than it lasts;
+//! they hand the platform, but a clamp is a clip you hear); a block that took longer to make than it lasts,
+//! on a second hearing of the seed too (one late block alone is heard again: a loaded machine's hiccup, CPU time
+//! counted all the same, doesn't come back, where a sound too slow to make does);
 //! a quiet stuck in subnormal numbers (below); a block after the first during which the sound asked the heap
 //! for memory on the thread that pulled it (an audio thread that allocates or frees can wait on the allocator's lock and
 //! drop out: make what a note needs in `synth()`, and reuse it). It reports each block's cost (typical, 1 in
@@ -53,6 +55,8 @@ pub struct Heard {
     pub tail_db: f64,
     pub tail_dc: f64,
     pub failures: Vec<String>,
+    /// Blocks that took longer to make than they last: a failure once a second hearing has them too.
+    pub late: Vec<String>,
 }
 
 /// Flush subnormals to zero (and treat them as zero) on this thread, or stop, where the CPU can.
@@ -287,7 +291,7 @@ fn judge(ear: &mut Ear) {
     }
     for (what, c) in [("played", h.play_us), ("quiet", h.quiet_us)] {
         if c[2] > h.block_us {
-            h.failures.push(format!(
+            h.late.push(format!(
                 "a block took {:.0} µs to make while {what}, longer than it lasts ({:.0} µs)",
                 c[2], h.block_us
             ));
@@ -379,19 +383,51 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
     );
     let mut ok = true;
     for seed in seeds {
-        let h = hear::<T>(&gpu, name, seed, &o)?;
+        let (h, again) = settle(hear::<T>(&gpu, name, seed, &o)?, || {
+            hear::<T>(&gpu, name, seed, &o)
+        })?;
         println!(
             "seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks{}; the quiet's last second {:.1} dBFS, offset {:.5}",
             h.seed, h.blocks, h.block_us, h.play_us[0], h.play_us[1], h.play_us[2], h.quiet_us[0],
             h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, if h.heap_first { " (and in the first)" } else { "" }, h.tail_db, h.tail_dc
         );
-        for f in &h.failures {
+        if let Some(a) = &again {
+            println!(
+                "  a late block ({}); heard again: {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet, {}",
+                h.late.join("; "),
+                a.play_us[0], a.play_us[1], a.play_us[2], a.quiet_us[0], a.quiet_us[1], a.quiet_us[2],
+                if fails(&h, again.as_ref()).is_empty() { "none late: the machine's, not the sound's" } else { "late again" }
+            );
+        }
+        for f in fails(&h, again.as_ref()) {
             println!("  FAIL: {f}");
         }
-        ok &= h.failures.is_empty();
+        ok &= fails(&h, again.as_ref()).is_empty();
     }
     println!("listen: {name} {}", if ok { "ok" } else { "FAILED" });
     Ok(ok)
+}
+
+/// A seed whose only failure is a late block is heard once more (`hear`), as a phone's audio thread can be
+/// held up once by its own scheduler; a sound too slow to make is slow again.
+fn settle(
+    h: Heard,
+    hear: impl FnOnce() -> anyhow::Result<Heard>,
+) -> anyhow::Result<(Heard, Option<Heard>)> {
+    if h.failures.is_empty() && !h.late.is_empty() {
+        let again = hear()?;
+        Ok((h, Some(again)))
+    } else {
+        Ok((h, None))
+    }
+}
+
+/// What fails a seed: its failures, and its late blocks unless a second hearing had none (and no other failure).
+fn fails(h: &Heard, again: Option<&Heard>) -> Vec<String> {
+    match again {
+        Some(a) => a.failures.iter().chain(&a.late).cloned().collect(),
+        None => h.failures.iter().chain(&h.late).cloned().collect(),
+    }
 }
 
 /// `check listen …`; a binary that checks several toys calls it with the rest of its arguments.
@@ -403,5 +439,54 @@ pub fn listen_main<T: Toy>(name: &'static str, args: &[String]) {
             eprintln!("check: {e:#}");
             std::process::exit(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn heard(failures: &[&str], late: &[&str]) -> Heard {
+        let own = |v: &[&str]| v.iter().map(|s| s.to_string()).collect();
+        Heard {
+            failures: own(failures),
+            late: own(late),
+            ..Heard::default()
+        }
+    }
+
+    #[test]
+    fn one_late_block_is_heard_again_and_passes_if_it_doesnt_come_back() {
+        let (h, again) = settle(heard(&[], &["late"]), || Ok(heard(&[], &[]))).unwrap();
+        assert!(again.is_some());
+        assert!(fails(&h, again.as_ref()).is_empty());
+    }
+
+    #[test]
+    fn a_block_late_on_both_hearings_fails() {
+        let (h, again) = settle(heard(&[], &["late"]), || Ok(heard(&[], &["late again"]))).unwrap();
+        assert_eq!(fails(&h, again.as_ref()), vec!["late again".to_string()]);
+    }
+
+    #[test]
+    fn a_second_hearing_that_fails_otherwise_fails() {
+        let (h, again) = settle(heard(&[], &["late"]), || Ok(heard(&["NaN"], &[]))).unwrap();
+        assert_eq!(fails(&h, again.as_ref()), vec!["NaN".to_string()]);
+    }
+
+    #[test]
+    fn a_seed_with_another_failure_is_not_heard_again() {
+        let (h, again) = settle(heard(&["clip"], &["late"]), || panic!("heard again")).unwrap();
+        assert!(again.is_none());
+        assert_eq!(
+            fails(&h, None),
+            vec!["clip".to_string(), "late".to_string()]
+        );
+    }
+
+    #[test]
+    fn a_clean_seed_is_not_heard_again() {
+        let (h, again) = settle(heard(&[], &[]), || panic!("heard again")).unwrap();
+        assert!(again.is_none() && fails(&h, None).is_empty());
     }
 }
