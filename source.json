@@ -1,0 +1,77 @@
+{
+  "name": "Terraforma (CI builds)",
+  "identifier": "com.pbordjadze.terraincognita.source",
+  "subtitle": "Automatic builds",
+  "iconURL": "https://raw.githubusercontent.com/pbordjadze/terra-incognita/sidestore/icon.png",
+  "website": "https://github.com/pbordjadze/terra-incognita",
+  "tintColor": "#C9A243",
+  "apps": [
+    {
+      "name": "Terraforma",
+      "bundleIdentifier": "com.pbordjadze.terraincognita",
+      "developerName": "pbordjadze",
+      "subtitle": "A simulation",
+      "localizedDescription": "The whole Earth as satellites saw it this month, and on it a living light for each of the toys, each where its thing really happens: starlings in Somerset, fireflies in the Smokies, a river on the Beni, frost on a window at Oymyakon. Touch one and fall into it. Offline; every dataset credited.",
+      "iconURL": "https://raw.githubusercontent.com/pbordjadze/terra-incognita/sidestore/icon.png",
+      "tintColor": "#C9A243",
+      "category": "education",
+      "versions": [
+        {
+          "version": "1.0.1940",
+          "buildVersion": "1940",
+          "date": "2026-12-19T11:11:47Z",
+          "localizedDescription": "Merge PR 134: steam press walkthrough 4, Acqua Alta's walker in view on wide screens; the size walk over every toy's plan",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-940/terra.ipa",
+          "size": 39004350,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1934",
+          "buildVersion": "1934",
+          "date": "2026-12-17T11:20:54Z",
+          "localizedDescription": "Merge PR 132: steam press perf 4, Skyglow's deck over frames; the monkey's CI numbers; Terra's and Delta's lines lowered, Frost's raised",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-934/terra.ipa",
+          "size": 39002900,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1915",
+          "buildVersion": "1915",
+          "date": "2026-12-13T12:48:34Z",
+          "localizedDescription": "Merge PR 125: steam press walkthrough 3, the mark during a demo opens the sheet",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-915/terra.ipa",
+          "size": 38988193,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1910",
+          "buildVersion": "1910",
+          "date": "2026-12-13T10:55:01Z",
+          "localizedDescription": "Merge PR 127: steam press audio 3, a toy's sound is told the device's rate off the audio thread",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-910/terra.ipa",
+          "size": 38982786,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1890",
+          "buildVersion": "1890",
+          "date": "2026-12-07T10:06:32Z",
+          "localizedDescription": "Merge PR 121: reading sweep, three toys' lists held to their size",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-890/terra.ipa",
+          "size": 38968909,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "version": "1.0.1940",
+      "versionDate": "2026-12-19T11:11:47Z",
+      "versionDescription": "Merge PR 134: steam press walkthrough 4, Acqua Alta's walker in view on wide screens; the size walk over every toy's plan",
+      "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-940/terra.ipa",
+      "size": 39004350,
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
