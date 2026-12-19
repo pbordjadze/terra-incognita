@@ -202,10 +202,62 @@ impl Projector {
     }
 }
 
-/// How the slide covers a screen of `size` pixels: its scale and offset (the slide's middle at the screen's,
-/// its foot at the screen's foot when the screen is taller than it).
+/// The slide's row the cover keeps in view on a screen wider than a phone held upright: the walker's middle,
+/// between her head (about 930) and her boots on the boards (about 1490), with the basilica's arcade above.
+pub const FOCUS: f32 = 1210.0;
+
+/// How the slide covers a screen of `size` pixels: its scale and offset (the slide's middle at the screen's).
+/// Its `FOCUS` row at the screen's middle, as near as the slide's edges allow: on an upright phone that is the
+/// slide's foot at the screen's foot, as painted; on an iPad a little sky more; on a phone on its side, an iPad on
+/// its side and a desktop window the walker, where the foot alone showed only the boards and the water.
 pub fn fit(size: [f32; 2]) -> (f32, [f32; 2]) {
     let s = (size[0] / view::SW).max(size[1] / view::SH);
-    let off = [(size[0] - view::SW * s) * 0.5, size[1] - view::SH * s];
+    let foot = size[1] - view::SH * s;
+    // (the slide covers the screen, so `foot` is never above 0)
+    let y = (size[1] * 0.5 - FOCUS * s).clamp(foot.min(0.0), 0.0);
+    let off = [(size[0] - view::SW * s) * 0.5, y];
     (s, off)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The slide's rows `fit` shows on a screen of `w` x `h` pixels.
+    fn rows(w: f32, h: f32) -> (f32, f32) {
+        let (s, off) = fit([w, h]);
+        (-off[1] / s, (h - off[1]) / s)
+    }
+
+    #[test]
+    fn the_walker_stays_in_view_at_every_size() {
+        // an iPhone SE, a Pro Max, a small Android, a phone on its side, an iPad both ways, a desktop window
+        for (w, h) in [
+            (750.0, 1334.0),
+            (1320.0, 2868.0),
+            (720.0, 1280.0),
+            (1334.0, 750.0),
+            (1640.0, 2360.0),
+            (2360.0, 1640.0),
+            (1440.0, 900.0),
+        ] {
+            let (top, foot) = rows(w, h);
+            assert!(
+                top >= -0.01 && foot <= view::SH + 0.01,
+                "{w}x{h}: rows {top}..{foot} past the slide"
+            );
+            assert!(
+                top < 1000.0 && foot > 1400.0,
+                "{w}x{h}: rows {top}..{foot} miss the walker"
+            );
+        }
+    }
+
+    #[test]
+    fn upright_phones_keep_the_slide_foot_at_the_screen_foot() {
+        for (w, h) in [(750.0, 1334.0), (720.0, 1280.0), (1320.0, 2868.0)] {
+            let (_, foot) = rows(w, h);
+            assert!((foot - view::SH).abs() < 0.01, "{w}x{h}: foot at {foot}");
+        }
+    }
 }
