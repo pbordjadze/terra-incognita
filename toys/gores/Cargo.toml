@@ -1,0 +1,25 @@
+[package]
+name = "gores"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Gores (a working title): the Earth's skin peeled off its ball as twelve engraved globe gores and pulled out flat into Mercator's map, after Mercator's own copper-engraved globe gores (Leuven, 1541)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "gores-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
