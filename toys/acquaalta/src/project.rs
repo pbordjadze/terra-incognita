@@ -254,6 +254,11 @@ mod tests {
     }
 
     #[test]
+    fn a_screen_with_no_size_yet_is_no_panic() {
+        assert_eq!(fit([0.0, 0.0]), (0.0, [0.0, 0.0]));
+    }
+
+    #[test]
     fn upright_phones_keep_the_slide_foot_at_the_screen_foot() {
         for (w, h) in [(750.0, 1334.0), (720.0, 1280.0), (1320.0, 2868.0)] {
             let (_, foot) = rows(w, h);
