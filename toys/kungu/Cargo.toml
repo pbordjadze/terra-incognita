@@ -1,0 +1,23 @@
+[package]
+name = "kungu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Kungu (a working title): lake flies rising in columns like smoke over Lake Victoria off Bukakata, Uganda, a few days after the new moon. Drawn in ink on rice paper, every drawing whole with its background, as Winsor McCay drew How a Mosquito Operates (1912)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "kungu-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

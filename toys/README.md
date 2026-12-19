@@ -62,6 +62,14 @@ the owner's to decide):
 | Ararat: Masis and Sis from the Cascade in Yerevan, drawn as Robert Sahakyants drew at Armenfilm; a west wind bounces on behind the mountain in standing waves, and lenticular clouds stand still in it while the wind blows through; drag the wind and the plates slide and restack, hold to add moisture and they thicken | `ararat/` | `com.pbordjadze.toy.ararat` | inside Terra |
 | Lökbatan: the mud volcanoes of the Absheron peninsula, Azerbaijan, in cut paper as Azfilm's technical animation of 1933 was made; methane gathers under the mud in domes that swell and tear; a tap bursts one, a finger held on a vent seals it, and held long on the cone it erupts and the gas burns | `lokbatan/` | `com.pbordjadze.toy.lokbatan` | inside Terra |
 | The Shaking Minarets: Monar Jonban in Isfahan, drawn in pencil as Iran's first animated film, *Molla Nasreddin* (1957), was made; rock one minaret and the other sways, the two coupled through the roof, and as they turn they strike a santur; tapped in time with its swing a tower builds up, out of time it calms | `minarets/` | `com.pbordjadze.toy.minarets` | inside Terra |
+| Lemmings: Norway lemmings living under the snow at Finse, on Norway's Hardangervidda, as a BBC Ceefax page written cell by cell under teletext's rules; stoats hunt them in their runs, a snowy owl drops on what it hears, and the years boom and crash every three or four; press the snow to make them bolt or the sky to drop the owl, drag to run the years (the backlog) | `lemmings/` | `com.pbordjadze.toy.lemmings` | in the backlog: not yet on the phone |
+| Boobies: blue-footed boobies courting on North Seymour, Galápagos, through the slits of a Victorian zoetrope; he dances to show his feet and she answers only if they are blue enough, and fishing makes them bluer; drag spins the drum, hold brakes it to a crawl (the backlog) | `boobies/` | `com.pbordjadze.toy.boobies` | in the backlog: not yet on the phone |
+| Kungu: lake flies rising in columns like smoke over Lake Victoria off Bukakata, Uganda, a few days after the new moon, inked whole on rice paper sheet after sheet as Winsor McCay drew *How a Mosquito Operates* (1912); a harvester sweeps them with a basket; hold to stir a column, drag to sweep, shake for a gust (the backlog) | `kungu/` | `com.pbordjadze.toy.kungu` | in the backlog: not yet on the phone |
+| The Wobbly Bridge: the Millennium Bridge in London on its opening day, June 10, 2000, when the crowd fell into step with its sway and drove it harder, drawn by a pen-and-card harmonograph of the 1870s whose pen the crowd's push swings; tap or hold to send more walkers, and a switch fits the dampers (the backlog) | `bridge/` | `com.pbordjadze.toy.bridge` | in the backlog: not yet on the phone |
+| Dallol: the acid hot springs of Dallol in Ethiopia's Danakil Depression, below sea level, drawn as a ZX Spectrum program would draw them (one ink and one paper per 8×8 cell, the beeper, the loading stripes); a spring's brine spreads in rings from green to yellow to rust as its iron oxidises, and a salt caravan walks the horizon; tap to open a spring, hold one until it boils, drag to walk the guide, shake to load the field again from tape (the backlog) | `dallol/` | `com.pbordjadze.toy.dallol` | in the backlog: not yet on the phone |
+| Jindo: the sea parting between Jindo and Modo, South Korea, at a spring low tide, through Nam June Paik and Shuya Abe's video synthesizer; a ridge of sand comes out of the sea and people walk out with torches, then turn back as it rises; drag the tide, hold a shore to send people out, and the finger bends the raster like Paik's Magnet TV (the backlog) | `jindo/` | `com.pbordjadze.toy.jindo` | in the backlog: not yet on the phone |
+| Tonlé Sap: the river that runs backward at Phnom Penh, Cambodia: in the monsoon the Mekong pushes the Tonlé Sap up into the Great Lake, which floods the forest round stilt villages like Kampong Phluk's, and in October it turns and drains; on Lumière Autochrome plates as Albert Kahn's operators exposed them, so what drifts smears and what stands stays sharp; drag runs the months, hold keeps the shutter open (the backlog) | `tonlesap/` | `com.pbordjadze.toy.tonlesap` | in the backlog: not yet on the phone |
+| Stag Beetles: male stag beetles at an oak's sap flow by Kaunas, Lithuania, on a June evening, wrestling until the winner lifts the loser off the bark, made as Władysław Starewicz made *Lucanus Cervus* there in 1910: real beetles on wire, a frame at a time, tinted film and a piano; a finger sets a beetle down, lifts one off, or flicks it away (the backlog) | `stagbeetles/` | `com.pbordjadze.toy.stagbeetles` | in the backlog: not yet on the phone |
 
 Rust on wgpu. Nothing is a web view; nothing is fetched at run time; no accounts, no analytics.
 One exception, by design: Screw plays a song that is the reader's own file, opened from Files (the kit's
@@ -73,6 +81,24 @@ Something happening that a finger can touch, beautiful at first sight. No words 
 for, no chrome, nothing pinned to the glass. Truth underneath (real data, real behaviour, credited in the
 toy's `SOURCES.md`), never printed on top. Emergent rather than over-designed: simple rules, a little
 randomness, and let it happen. Small and finished-feeling; safe to poke anywhere. One core thing, done well.
+
+## The backlog
+
+Toys finished before they are released: each built, checked and held to every rule a light on Terra's globe is
+held to, but in no build that ships. Terra links them only with its `backlog` feature (`toys/terra/Cargo.toml`,
+each crate `optional = true` and named in the feature), and their lights are in `toys/terra/src/doors/backlog.rs`,
+in the order they are to be released. No build that ships turns the feature on (the iPhone's, Android's, the
+web's), so they are on no phone and not on the web; CI checks each toy on its own, as every toy is checked, and
+Terra with them (`cargo test -p terra --features backlog`, and lint's clippy). The switches, sound and museum
+checks read `backlog.rs` with `places.rs`. CI never builds an IPA for a backlog toy (`tools/toys/ci_plan.py`
+counts only the crates Terra links outright).
+
+To release one, in one commit: move its `Door` from `backlog.rs` into `places.rs`; in Terra's `Cargo.toml`
+drop `, optional = true` from its line and its `"dep:<id>"` from the feature; add its id to
+`tools/toys/terra/manifest.py`'s `HELD` and run it (that brings its assets into Terra's, so until then a
+local `--features backlog` build opens a toy with files of its own, such as Stag Beetles' photograph, to an error); add its id to the `known` list of every plan in
+`toys/terra/plans/` that restores one; give it a plan of its own there if the others' have one (tap its light);
+and set its row in the table above to "inside Terra". Terra's `fresh` marks it new on the reader's next launch.
 
 ## The map
 

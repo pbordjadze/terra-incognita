@@ -1,0 +1,23 @@
+[package]
+name = "lemmings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Lemmings (a working title): Norway lemmings under the snow at Finse, Hardangervidda, as a BBC Ceefax page; press into the snow or the sky, drag to run the years."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "lemmings-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
