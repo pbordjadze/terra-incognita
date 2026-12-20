@@ -138,6 +138,9 @@ pub struct Terra {
     introduced: bool,
     state: State,
     card: Option<Up>,
+    /// When the last card rose, and a light touched since, sooner than `card::RAISE_GAP` after it, whose card
+    /// rises once that time is up.
+    raised: (f64, Option<usize>),
     flight: Option<Flight>,
     veil: Veil,
     t: f64,
@@ -370,6 +373,7 @@ impl Toy for Terra {
             introduced: false,
             state: State::Atlas,
             card: None,
+            raised: (f64::NEG_INFINITY, None),
             flight: None,
             veil: Veil::new(ctx),
             t: 0.0,
@@ -435,6 +439,7 @@ impl Toy for Terra {
         }
         self.life.update(t, dt);
         self.warm_room(t, false);
+        self.raise_held_card(ctx, t);
         if let Some(r) = self.room.as_mut() {
             r.sense(ctx.sensors);
             r.update(t);

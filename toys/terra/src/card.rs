@@ -10,6 +10,13 @@ use crate::veil::Lay;
 pub const RISE: f64 = 0.38;
 /// Seconds for a card to grow to the glass (or shrink back).
 pub const GROW: f64 = 0.55;
+/// The least time between two cards rising or changing toys (a new toy's, or one put away and touched again):
+/// a card is a large patch of the screen changing at once, its dark glass over the bright Earth and a dark
+/// toy's picture after a bright one's, so lights hopped faster than this flashed past WCAG 2.3.1's three a
+/// second (access 4: Marsh and Calving touched three times a second, four flashes a second, with the card
+/// falling halfway and rising again at each). A light touched sooner still rings at once; its card comes when
+/// the time is up (`Terra::raise_card`), the last one touched if several.
+pub const RAISE_GAP: f64 = 0.4;
 
 /// The card's shape at rest, in points (left, top, right, bottom): the card, its picture, and the box its
 /// words go in.

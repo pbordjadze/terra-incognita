@@ -1,7 +1,8 @@
 //! Fingers Terra must not lose or mistake: a two-finger touch on the Earth is never a tap, and a toy without a
-//! globe is let go of every finger still on it when it goes back into its card; and a touch on a toy this GPU
-//! can't make, its work left to a `Later`, raises no card that stays (reading 3). Needs a GPU (Mesa's lavapipe
-//! will do) and Terra's data (`python3 tools/toys/assets.py terra --link`).
+//! globe is let go of every finger still on it when it goes back into its card; a touch on a toy this GPU
+//! can't make, its work left to a `Later`, raises no card that stays (reading 3); lights hopped fast change the
+//! card in place, at most every `card::RAISE_GAP` (access 4). Needs a GPU (Mesa's lavapipe will do) and Terra's
+//! data (`python3 tools/toys/assets.py terra --link`).
 use super::*;
 
 fn terra() -> (Terra, Ctx) {
@@ -176,4 +177,41 @@ fn a_toy_whose_later_setup_cant_be_made_is_refused() {
         terra.refusal().as_deref(),
         Some(format!("{} can't run on this device.", terra.life.doors[i].name).as_str())
     );
+}
+
+/// Lights hopped faster than `card::RAISE_GAP` don't flash the screen (access 4: Marsh and Calving touched
+/// three times a second, the card falling halfway and rising at each, four flashes a second): a light touched
+/// too soon rings at once and its card comes once the time is up, the card staying where it is; the Earth
+/// touched meanwhile puts it away and the held card never comes. `terra/plans/hop.json` is the flash check's.
+#[test]
+fn lights_hopped_fast_change_the_card_in_place_at_most_every_raise_gap() {
+    let (mut terra, mut ctx) = terra();
+    let (a, b) = (0, terra.life.doors.len() - 1);
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 0.5);
+    terra.raise_card(&mut ctx, a, t);
+    let first = terra.card.expect("a's card").t0;
+    t = frames(&mut terra, &mut ctx, t, 0.1);
+    terra.raise_card(&mut ctx, b, t);
+    assert_eq!(terra.door, a, "b's card came sooner than the gap");
+    t = frames(&mut terra, &mut ctx, t, card::RAISE_GAP);
+    assert_eq!(terra.door, b, "b's card never came");
+    assert_eq!(
+        terra.card.map(|c| (c.t0, c.gone)),
+        Some((first, None)),
+        "the card fell and rose again to change toys"
+    );
+    // a touch held back, then the Earth touched: put away, and the held card doesn't come after
+    terra.raise_card(&mut ctx, a, t);
+    terra.put_card_away(t + 0.02);
+    t = frames(&mut terra, &mut ctx, t, card::RAISE_GAP + 0.2);
+    assert_eq!(terra.door, b);
+    assert!(
+        terra.card.is_none_or(|c| c.gone.is_some()),
+        "a card held back came after the Earth was touched"
+    );
+    // a clock gone back counts as the time being up
+    t = frames(&mut terra, &mut ctx, t, 1.0);
+    terra.raise_card(&mut ctx, a, t);
+    terra.raise_card(&mut ctx, b, t - 30.0);
+    assert_eq!(terra.door, b);
 }

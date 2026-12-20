@@ -121,8 +121,8 @@ impl Terra {
         }
     }
 
-    /// Light `i` was touched: it stirs and rings, its toy is made, its card rises with the toy going in it,
-    /// and the Earth turns so the light sits above the card.
+    /// Light `i` was touched: it stirs and rings, and its card rises (`show_card`), at once or, sooner than
+    /// `card::RAISE_GAP` after the last card rose, once that time is up.
     pub(crate) fn raise_card(&mut self, ctx: &mut Ctx, i: usize, t: f64) {
         self.life.stir(i, t);
         self.life.tried(i);
@@ -131,8 +131,35 @@ impl Terra {
         self.strike(self.life.doors[i].degree + 5, 0.12, pan * 0.6);
         ctx.haptic();
         if self.card.is_some_and(|c| c.gone.is_none()) && self.door == i {
+            self.raised.1 = None;
             return;
         }
+        // (cards rise at most every `card::RAISE_GAP`, so lights hopped fast don't flash the screen; a clock
+        // gone back counts as the time being up)
+        if (0.0..card::RAISE_GAP).contains(&(t - self.raised.0)) {
+            self.raised.1 = Some(i);
+            return;
+        }
+        self.show_card(ctx, i, t);
+    }
+
+    /// A card held back by `card::RAISE_GAP` rises once the time is up, if the Earth is still in front.
+    pub(crate) fn raise_held_card(&mut self, ctx: &mut Ctx, t: f64) {
+        let Some(i) = self.raised.1 else { return };
+        if !matches!(self.state, State::Atlas) {
+            self.raised.1 = None;
+        } else if !(0.0..card::RAISE_GAP).contains(&(t - self.raised.0)) {
+            self.raised.1 = None;
+            if !(self.card.is_some_and(|c| c.gone.is_none()) && self.door == i) {
+                self.show_card(ctx, i, t);
+            }
+        }
+    }
+
+    /// Light `i`'s toy is made and its card rises with the toy going in it; the Earth turns so the light sits
+    /// above the card.
+    fn show_card(&mut self, ctx: &mut Ctx, i: usize, t: f64) {
+        self.raised = (t, None);
         // (a toy needing what this GPU lacks, compute or storage on OpenGL ES, is refused here, out loud,
         // rather than opened black)
         let gpu = ctx.gpu.clone();
@@ -162,8 +189,9 @@ impl Terra {
         };
         room.settings(ctx.night, ctx.reduce_motion);
         self.room_sound.play(room.synth());
-        // (another card up gives way at once: one toy is held at a time)
-        let risen = self.card.is_some_and(|c| c.gone.is_none());
+        // (another card up gives way at once, one toy held at a time: the new toy takes its picture and words
+        // where it is, without the card falling and rising again, which flashed the screen: `card::RAISE_GAP`)
+        let up = self.card.filter(|c| c.gone.is_none());
         self.room = Some(room);
         self.door = i; // (before its warming: a refusal there names this toy, `refuse_late`)
         self.warming = Default::default();
@@ -173,10 +201,7 @@ impl Terra {
             return; // (refused as it warmed: `refuse_late`)
         };
         r.update(t);
-        self.card = Some(Up {
-            t0: if risen { t - card::RISE * 0.5 } else { t },
-            gone: None,
-        });
+        self.card = Some(up.unwrap_or(Up { t0: t, gone: None }));
         self.bring_above_card(ctx, i, t);
     }
 
@@ -252,8 +277,9 @@ impl Terra {
 
     /// The card falls away and its toy is let go.
     pub(crate) fn put_card_away(&mut self, t: f64) {
-        // (a touch that asked to go in while the toy warmed no longer does)
+        // (a touch that asked to go in while the toy warmed no longer does, nor a card held back rises)
         self.warming.go_in = false;
+        self.raised.1 = None;
         if let Some(c) = self.card.as_mut() {
             if c.gone.is_none() {
                 c.gone = Some(t);
