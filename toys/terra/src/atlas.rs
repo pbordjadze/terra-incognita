@@ -86,7 +86,9 @@ impl Terra {
             Some(Hit::Neighbours(all)) => {
                 // lights no nearness parts: the first's card, and each touch after it the next one's
                 let up = self.card.is_some_and(|c| c.gone.is_none());
-                let next = match all.iter().position(|&i| up && i == self.door) {
+                // (from the one held back by `card::RAISE_GAP`, if any, so fast touches still go round)
+                let now = self.raised.1.unwrap_or(self.door);
+                let next = match all.iter().position(|&i| up && i == now) {
                     Some(k) => all[(k + 1) % all.len()],
                     None => all[0],
                 };
@@ -159,7 +161,7 @@ impl Terra {
     /// Light `i`'s toy is made and its card rises with the toy going in it; the Earth turns so the light sits
     /// above the card.
     fn show_card(&mut self, ctx: &mut Ctx, i: usize, t: f64) {
-        self.raised = (t, None);
+        self.raised.1 = None;
         // (a toy needing what this GPU lacks, compute or storage on OpenGL ES, is refused here, out loud,
         // rather than opened black)
         let gpu = ctx.gpu.clone();
@@ -202,6 +204,7 @@ impl Terra {
         };
         r.update(t);
         self.card = Some(up.unwrap_or(Up { t0: t, gone: None }));
+        self.raised.0 = t; // (only a card that came: a toy refused uses up no time)
         self.bring_above_card(ctx, i, t);
     }
 
@@ -254,6 +257,8 @@ impl Terra {
         if self.room.is_none() || !matches!(self.state, State::Atlas) {
             return;
         }
+        // (the card shown is the reader's choice: a light touched just before doesn't take its place)
+        self.raised.1 = None;
         // (a toy still warming goes in once it is ready: `warm_room`)
         if self.room.as_ref().is_some_and(|r| !r.ready()) {
             self.warming.go_in = true;

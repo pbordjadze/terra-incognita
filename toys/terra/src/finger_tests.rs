@@ -209,6 +209,23 @@ fn lights_hopped_fast_change_the_card_in_place_at_most_every_raise_gap() {
         terra.card.is_none_or(|c| c.gone.is_some()),
         "a card held back came after the Earth was touched"
     );
+    // a touch on the card shown, with another light held back: the card shown is chosen, the held one dropped
+    t = frames(&mut terra, &mut ctx, t, 1.0);
+    terra.raise_card(&mut ctx, a, t);
+    terra.raise_card(&mut ctx, b, t + 0.05);
+    terra.open_card(t + 0.1);
+    assert_eq!(
+        terra.raised.1, None,
+        "a light held back outlived a touch on the card shown"
+    );
+    assert_eq!(terra.door, a);
+    t = frames(&mut terra, &mut ctx, t, 3.0);
+    if matches!(terra.state, State::Inside) {
+        terra.leave(&mut ctx, t);
+    }
+    t = frames(&mut terra, &mut ctx, t, 2.0);
+    terra.put_card_away(t);
+    t = frames(&mut terra, &mut ctx, t, 1.0);
     // a clock gone back counts as the time being up
     t = frames(&mut terra, &mut ctx, t, 1.0);
     terra.raise_card(&mut ctx, a, t);
