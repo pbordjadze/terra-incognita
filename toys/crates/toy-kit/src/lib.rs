@@ -436,8 +436,9 @@ pub trait Synth: Send {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64);
     /// The rate the device plays at, told off the audio thread before `render` whenever it is known (Terra
     /// tells each toy's synth before handing it over, once its first block or a frame has said the rate). A
-    /// sound built for one rate rebuilds for another here, so it never allocates on the audio thread;
-    /// `render` must still take any rate it is given (a route change moves it mid-stream).
+    /// sound built for one rate rebuilds for another here, so it never allocates on the audio thread. When a
+    /// route change moves the rate mid-stream, Terra takes the synth back and tells it here again before it
+    /// plays at the new rate (terra `mixer.rs`); `render` must still take any rate it is given (a toy alone).
     fn prepare(&mut self, _rate: f64) {}
 }
 

@@ -185,6 +185,11 @@ jobs:
           ok=true
           cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 1,2 --seconds 20 --quiet 10 | tee build/out/listen.log || ok=false
           cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 3 --seconds 20 --quiet 10 --rate 44100 | tee build/out/listen-44k.log || ok=false
+          # (and Terra with the device's rate moved mid-stream, as an iPhone's route change moves it: Terra prepares
+          # the open toy for the new rate on its own thread, never on the audio thread; terra mixer.rs)
+          if [ "$T" = terra ]; then
+            cargo run -q --release -p "$T" --bin "$T-check" -- listen --seeds 5 --seconds 20 --quiet 10 --move 44100 | tee build/out/listen-move.log || ok=false
+          fi
           if $ok; then exit 0; fi
           if [ "$T" = terra ] || grep -q "path = \"../$T\"" terra/Cargo.toml; then exit 1; fi
           echo "::warning::the listening monkey failed $T, which Terra doesn't hold (reported, not gated): build/out/listen.log, listen-44k.log"
