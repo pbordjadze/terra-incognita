@@ -90,6 +90,8 @@ impl Sound {
 
     /// Each frame: the synths the audio thread let go of, dropped here, and the toy's synth handed back for a
     /// new rate prepared for it here and posted again (never waiting on the audio thread).
+    /// (On the thread that calls `play`, as Terra's frame does both: a `play` between its two locks from
+    /// another thread could be overtaken by the older synth posted here.)
     pub fn tidy(&self) {
         let (gone, again) = match self.mail.try_lock() {
             Ok(mut m) if !m.done.is_empty() || m.again.is_some() => (
