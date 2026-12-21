@@ -14,7 +14,7 @@ crate-type = ["cdylib", "rlib"]
 terra = { path = "../terra" }
 toy-kit = { workspace = true, features = ["hosted"] }
 wgpu = { workspace = true, features = ["vulkan", "gles"] }
-jni = "0.21"
+jni = "0.22"
 ndk = { version = "0.9", features = ["audio", "api-level-26"] }
 
 [lints]
