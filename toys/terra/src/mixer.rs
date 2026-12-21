@@ -6,6 +6,12 @@
 //! nothing and the old one falls away in a few milliseconds instead of stopping mid-wave (a click); and a
 //! synth done with goes back through the mailbox to be dropped on Terra's thread, never freed on the audio
 //! thread.
+//!
+//! Each synth is played only at the rate it was prepared for (`Synth::prepare`). When the device's rate
+//! moves mid-stream (an iPhone's route change: AirPods in, a call's headset), the toy's synth goes back
+//! through the mailbox too, Terra prepares it for the new rate on its own thread at its next frame and posts
+//! it again, rising from nothing; one falling away at the old rate goes quiet at once. A sound that rebuilds
+//! for a rate (Acqua Alta's, Flytrap's, Singing Ice's) so never rebuilds on the audio thread.
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,8 +29,12 @@ const BUF: usize = 8192 * 2;
 /// The mailbox between Terra and its audio thread.
 #[derive(Default)]
 pub struct Mail {
-    /// A change Terra asked for (`Some(None)`: no toy's sound) that the audio thread hasn't taken yet.
-    next: Option<Option<Box<dyn Synth>>>,
+    /// A change Terra asked for (`Some(None)`: no toy's sound) that the audio thread hasn't taken yet, with
+    /// the rate it was prepared for (0: none known then).
+    next: Option<Option<(Box<dyn Synth>, f64)>>,
+    /// The toy's synth, handed back because the device's rate moved from the one it was prepared for: for
+    /// Terra to prepare again and post (`Sound::tidy`), unless a change has been posted meanwhile.
+    again: Option<Box<dyn Synth>>,
     /// Synths the audio thread is done with, for Terra to drop.
     done: Vec<Box<dyn Synth>>,
 }
@@ -45,6 +55,7 @@ impl Default for Sound {
         Sound {
             mail: Arc::new(Mutex::new(Mail {
                 next: None,
+                again: None,
                 done: Vec::with_capacity(DONE),
             })),
             want: Arc::new(AtomicU32::new(0f32.to_bits())),
@@ -62,8 +73,12 @@ impl Sound {
         }
         let gone = {
             let mut m = self.mail.lock().unwrap_or_else(|e| e.into_inner());
-            m.next = Some(synth);
-            std::mem::replace(&mut m.done, Vec::with_capacity(DONE))
+            m.next = Some(synth.map(|s| (s, rate)));
+            // (a change asked for since replaces one handed back for a new rate)
+            (
+                std::mem::replace(&mut m.done, Vec::with_capacity(DONE)),
+                m.again.take(),
+            )
         };
         drop(gone);
     }
@@ -73,15 +88,33 @@ impl Sound {
         self.want.store(v.to_bits(), Ordering::Relaxed);
     }
 
-    /// Each frame: the synths the audio thread let go of, dropped here (never waiting on it).
+    /// Each frame: the synths the audio thread let go of, dropped here, and the toy's synth handed back for a
+    /// new rate prepared for it here and posted again (never waiting on the audio thread).
+    /// (On the thread that calls `play`, as Terra's frame does both: a `play` between its two locks from
+    /// another thread could be overtaken by the older synth posted here.)
     pub fn tidy(&self) {
-        let gone = match self.mail.try_lock() {
-            Ok(mut m) if !m.done.is_empty() => {
-                std::mem::replace(&mut m.done, Vec::with_capacity(DONE))
-            }
+        let (gone, again) = match self.mail.try_lock() {
+            Ok(mut m) if !m.done.is_empty() || m.again.is_some() => (
+                std::mem::replace(&mut m.done, Vec::with_capacity(DONE)),
+                m.again.take(),
+            ),
             _ => return,
         };
         drop(gone);
+        let Some(mut s) = again else {
+            return;
+        };
+        // (the rebuild, which may allocate, here: the mailbox is free meanwhile)
+        let rate = f64::from_bits(self.rate.load(Ordering::Relaxed));
+        s.prepare(rate);
+        let mut m = self.mail.lock().unwrap_or_else(|e| e.into_inner());
+        if m.next.is_none() {
+            m.next = Some(Some((s, rate)));
+        } else {
+            // (a change was posted while it was prepared: that one wins, and this one is dropped here)
+            drop(m);
+            drop(s);
+        }
     }
 
     /// The audio thread's end.
@@ -106,41 +139,69 @@ pub struct Mixer {
     mail: Arc<Mutex<Mail>>,
     want: Arc<AtomicU32>,
     rate: Arc<AtomicU64>,
-    now: Option<Box<dyn Synth>>,
+    /// The toy's synth and the rate it was prepared for.
+    now: Option<(Box<dyn Synth>, f64)>,
     level: f32,
-    /// Synths falling away, each at its level.
-    falling: Vec<(Box<dyn Synth>, f32)>,
+    /// Synths falling away, each at its level and the rate it was prepared for.
+    falling: Vec<(Box<dyn Synth>, f32, f64)>,
     buf: Vec<f32>,
 }
 
 impl Mixer {
-    /// The mail, if Terra isn't holding it: a new synth taken (the old one set falling), and the fallen
-    /// handed back.
-    fn collect(&mut self) {
+    /// The mail, if Terra isn't holding it: a new synth taken (the old one set falling), the fallen handed
+    /// back, and any synth prepared for another rate than `rate` handed back (the toy's, to be prepared again)
+    /// or let go (one falling). A synth with no rate known yet takes this one (it rebuilds in its first block:
+    /// a toy opened before the device said its rate).
+    fn collect(&mut self, rate: f64) {
         let Ok(mut m) = self.mail.try_lock() else {
             return;
         };
+        let m = &mut *m;
         if let Some(next) = m.next.take() {
-            if let Some(old) = self.now.take() {
+            if let Some((old, at)) = self.now.take() {
                 if self.falling.len() < FALLING && self.level > 0.0 {
-                    self.falling.push((old, self.level));
-                } else if m.done.len() < m.done.capacity() {
-                    m.done.push(old);
+                    self.falling.push((old, self.level, at));
                 } else {
-                    // (Terra hasn't tidied for DONE changes: freed here rather than the list grown here)
-                    drop(old);
+                    Mixer::hand_back(&mut m.done, old);
                 }
             }
             self.now = next;
             self.level = 0.0;
         }
+        if let Some((_, at)) = self.now.as_mut() {
+            if *at <= 0.0 {
+                *at = rate;
+            }
+        }
+        if self.now.as_ref().is_some_and(|n| n.1 != rate) {
+            let (s, _) = self.now.take().expect("checked");
+            // (one handed back before and not yet prepared is older: done with)
+            if let Some(older) = m.again.replace(s) {
+                Mixer::hand_back(&mut m.done, older);
+            }
+            self.level = 0.0;
+        }
         let mut i = 0;
         while i < self.falling.len() {
-            if self.falling[i].1 <= 0.0 && m.done.len() < m.done.capacity() {
+            let (_, level, at) = &mut self.falling[i];
+            if *at <= 0.0 {
+                *at = rate;
+            }
+            if (*level <= 0.0 || *at != rate) && m.done.len() < m.done.capacity() {
                 m.done.push(self.falling.swap_remove(i).0);
             } else {
                 i += 1;
             }
+        }
+    }
+
+    /// A synth done with, to Terra to drop.
+    fn hand_back(done: &mut Vec<Box<dyn Synth>>, s: Box<dyn Synth>) {
+        if done.len() < done.capacity() {
+            done.push(s);
+        } else {
+            // (Terra hasn't tidied for DONE changes: freed here rather than the list grown here)
+            drop(s);
         }
     }
 
@@ -168,13 +229,15 @@ impl Synth for Mixer {
     fn prepare(&mut self, rate: f64) {
         self.rate.store(rate.to_bits(), Ordering::Relaxed);
         self.bells.prepare(rate);
-        if let Some(s) = self.now.as_mut() {
+        if let Some((s, at)) = self.now.as_mut() {
             s.prepare(rate);
+            *at = rate;
         }
         // (and one Terra posted before anyone knew the rate, not yet taken: this is a frame's thread)
         let mut m = self.mail.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(Some(s)) = m.next.as_mut() {
+        if let Some(Some((s, at))) = m.next.as_mut() {
             s.prepare(rate);
+            *at = rate;
         }
     }
 
@@ -185,14 +248,15 @@ impl Synth for Mixer {
         }
         // (the rate as the device plays it, for the next toy's synth: a store, never a wait)
         self.rate.store(rate.to_bits(), Ordering::Relaxed);
-        self.collect();
+        self.collect(rate);
         let want = f32::from_bits(self.want.load(Ordering::Relaxed));
         let want = if want.is_finite() {
             want.clamp(0.0, 1.0)
         } else {
             0.0
         };
-        if let Some(s) = self.now.as_mut() {
+        // (never played at a rate it wasn't prepared for: the mailbox held, it waits a block)
+        if let Some((s, _)) = self.now.as_mut().filter(|n| n.1 == rate) {
             let step = (1.0 / (0.4 * rate)) as f32;
             Mixer::add(
                 s.as_mut(),
@@ -205,8 +269,8 @@ impl Synth for Mixer {
             self.level = 0.0;
         }
         let step = (1.0 / (FADE * rate)) as f32;
-        for (s, level) in self.falling.iter_mut() {
-            if *level > 0.0 {
+        for (s, level, at) in self.falling.iter_mut() {
+            if *level > 0.0 && *at == rate {
                 Mixer::add(
                     s.as_mut(),
                     &mut self.buf,
@@ -427,7 +491,7 @@ mod tests {
             let mut m = sound.mixer(Box::new(Quiet));
             sound.play(picky());
             if taken {
-                m.collect();
+                m.collect(RATE);
             }
             log.lock().unwrap().clear();
             m.prepare(22_050.0);
@@ -436,5 +500,101 @@ mod tests {
                 vec![("prepare", 22_050.0, true)]
             );
         }
+    }
+
+    /// A synth built for one rate that would rebuild (and allocate) if played at another: counts each block
+    /// played at a rate it wasn't prepared for, and each preparing off the thread that made it.
+    struct Rated {
+        at: f64,
+        wrong: Arc<AtomicUsize>,
+        prepared_off: Arc<AtomicUsize>,
+        made_on: std::thread::ThreadId,
+    }
+
+    impl Synth for Rated {
+        fn prepare(&mut self, rate: f64) {
+            self.at = rate;
+            if std::thread::current().id() != self.made_on {
+                self.prepared_off.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        fn render(&mut self, out: &mut [f32], _: usize, rate: f64) {
+            if rate != self.at {
+                self.wrong.fetch_add(1, Ordering::Relaxed);
+                self.at = rate;
+            }
+            out.fill(0.5);
+        }
+    }
+
+    fn blocks(m: &mut Mixer, n: usize, rate: f64, heard: &mut Vec<f32>) {
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                for _ in 0..n {
+                    let mut b = [0.0f32; 512];
+                    m.render(&mut b, 2, rate);
+                    heard.extend_from_slice(&b);
+                }
+            });
+        });
+    }
+
+    #[test]
+    fn a_rate_moved_mid_stream_is_prepared_for_on_terras_thread_never_rebuilt_on_the_audio_thread()
+    {
+        let (wrong, off) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let rated = || -> Option<Box<dyn Synth>> {
+            Some(Box::new(Rated {
+                at: 48_000.0,
+                wrong: wrong.clone(),
+                prepared_off: off.clone(),
+                made_on: std::thread::current().id(),
+            }))
+        };
+        let sound = Sound::default();
+        let mut m = sound.mixer(Box::new(Quiet));
+        let mut heard = Vec::new();
+        blocks(&mut m, 2, 48_000.0, &mut heard);
+        sound.level(1.0);
+        sound.play(rated());
+        blocks(&mut m, 200, 48_000.0, &mut heard);
+        assert!((heard[heard.len() - 1] - 0.5).abs() < 1e-3, "playing");
+        // AirPods in: the device now plays at 44.1 kHz, the toy's synth playing (and another falling away)
+        sound.play(rated());
+        blocks(&mut m, 1, 48_000.0, &mut heard);
+        assert_eq!(m.falling.len(), 1);
+        heard.clear();
+        blocks(&mut m, 20, 44_100.0, &mut heard);
+        assert!(m.now.is_none() && m.falling.is_empty(), "handed back");
+        assert!(heard.iter().all(|&x| x == 0.0), "the toy quiet meanwhile");
+        // Terra's next frame prepares it for the new rate, here, and it rises again
+        sound.tidy();
+        blocks(&mut m, 200, 44_100.0, &mut heard);
+        assert!((heard[heard.len() - 1] - 0.5).abs() < 1e-3, "playing again");
+        // one posted just before a move, prepared for the old rate, goes back the same way
+        blocks(&mut m, 1, 48_000.0, &mut heard);
+        sound.tidy();
+        blocks(&mut m, 1, 48_000.0, &mut heard);
+        sound.play(rated());
+        blocks(&mut m, 4, 22_050.0, &mut heard);
+        sound.tidy();
+        blocks(&mut m, 4, 22_050.0, &mut heard);
+        assert!(m.now.as_ref().is_some_and(|n| n.1 == 22_050.0));
+        // the card put away while one waits to be prepared: none comes back
+        blocks(&mut m, 1, 48_000.0, &mut heard);
+        sound.play(None);
+        sound.tidy();
+        blocks(&mut m, 4, 48_000.0, &mut heard);
+        assert!(m.now.is_none());
+        assert_eq!(
+            wrong.load(Ordering::Relaxed),
+            0,
+            "played at a rate it wasn't prepared for"
+        );
+        assert_eq!(
+            off.load(Ordering::Relaxed),
+            0,
+            "prepared on the audio thread"
+        );
     }
 }

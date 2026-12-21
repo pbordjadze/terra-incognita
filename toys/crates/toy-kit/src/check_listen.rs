@@ -4,7 +4,13 @@
 //!
 //! ```text
 //! <toy>-check listen [--seeds 1,2,3] [--seconds 40] [--quiet 20] [--rate 48000] [--block 256] [--ftz]
+//!                     [--move 44100]
 //! ```
+//!
+//! `--move` moves the device's rate mid-stream while the monkey plays, to that rate and back every
+//! `MOVE_EVERY` seconds, as an iPhone's route change does (AirPods in and out): a sound that rebuilds for
+//! the new rate inside `render` asks the heap there and fails (Terra prepares its toy for the new rate on
+//! its own thread instead: terra `mixer.rs`).
 //!
 //! It fails on: a NaN or infinity in the sound; a sample past full scale (clipping: the frames clamp what
 //! they hand the platform, but a clamp is a clip you hear); a block that took longer to make than it lasts,
@@ -184,11 +190,22 @@ fn idle<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear, frames: usize, tail: bool) {
     }
 }
 
-/// The monkey's play for `seconds`, the sound pulled frame by frame.
-fn play<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear, gpu: &Gpu, seconds: f64) {
+/// Seconds of play between the device's rate moves under `--move`.
+const MOVE_EVERY: f64 = 3.7;
+
+/// The monkey's play for `seconds`, the sound pulled frame by frame (at `rates.0`, moved to `rates.1` and
+/// back every `MOVE_EVERY` seconds when that is a rate).
+fn play<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear, gpu: &Gpu, seconds: f64, rates: (f64, f64)) {
     k.host.update(0.0);
     let (mut sim, mut next_draw) = (0.0f64, 0.0f64);
     while sim < seconds {
+        if rates.1 > 0.0 {
+            ear.rate = if (sim / MOVE_EVERY) as u64 % 2 == 1 {
+                rates.1
+            } else {
+                rates.0
+            };
+        }
         let dt = match k.rng.below(100) {
             0 => k.rng.range(0.2, 1.5),
             1..=9 => 1.0 / 30.0,
@@ -319,14 +336,16 @@ fn hear<T: Toy>(gpu: &Gpu, name: &str, seed: u64, o: &Opts) -> anyhow::Result<He
         costs: Vec::new(),
         heard: Heard {
             seed,
-            block_us: o.block as f64 / o.rate * 1e6,
+            // (the shorter block's time, when the rate moves)
+            block_us: o.block as f64 / o.rate.max(o.move_to) * 1e6,
             ..Heard::default()
         },
         tail: VecDeque::new(),
     };
     // (as a frame does before its stream starts: a sound built for another rate rebuilds here, not in its first block)
     Host::<T>::prepare_audio(k.host.synth.as_ref(), o.rate);
-    play(&mut k, &mut ear, gpu, o.seconds);
+    play(&mut k, &mut ear, gpu, o.seconds, (o.rate, o.move_to));
+    ear.rate = o.rate;
     ear.heard.play_us = ear.costs();
     back_to_start(&mut k, &mut ear);
     let _ = ear.costs();
@@ -344,6 +363,8 @@ struct Opts {
     seconds: f64,
     quiet: f64,
     rate: f64,
+    /// The rate moved to and back while played (`--move`; 0: never moved).
+    move_to: f64,
     block: usize,
     size: [u32; 2],
     ppp: f64,
@@ -366,6 +387,7 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
         seconds: num("--seconds", 40.0),
         quiet: num("--quiet", 20.0).max(1.0),
         rate: num("--rate", 48000.0),
+        move_to: num("--move", 0.0).max(0.0),
         block: num("--block", 256.0).max(16.0) as usize,
         size: [1179, 2556],
         ppp: 3.0,
@@ -375,11 +397,16 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
     panic_hook(name);
     watchdog(name);
     println!(
-        "listen: {name}, seeds {seeds:?}, {} s played and {} s quiet, blocks of {} at {} Hz{}",
+        "listen: {name}, seeds {seeds:?}, {} s played and {} s quiet, blocks of {} at {} Hz{}{}",
         o.seconds,
         o.quiet,
         o.block,
         o.rate,
+        if o.move_to > 0.0 {
+            format!(", moved to {} Hz and back every {MOVE_EVERY} s", o.move_to)
+        } else {
+            String::new()
+        },
         if ftz { ", subnormals flushed" } else { "" }
     );
     let mut ok = true;
