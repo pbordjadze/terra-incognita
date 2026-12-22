@@ -378,8 +378,9 @@ mod tests {
         };
         assert!(count(1.0) > 2 * count(0.1), "{} {}", count(1.0), count(0.1));
     }
-    /// The lowest mode's pitch of each stroke struck over `frames` samples, in order, a few samples at a time.
-    fn struck(s: &mut Sound, frames: usize) -> Vec<f32> {
+    /// Each stroke struck over `frames` samples, in order, a few samples at a time, known by its lowest mode's
+    /// pitch and how fast it dies (na, tin and ti share a pitch; each bol has its own decay).
+    fn struck(s: &mut Sound, frames: usize) -> Vec<(f32, f32)> {
         let mut buf = vec![0.0f32; 2 * 16];
         let mut out = Vec::new();
         for _ in 0..frames / 16 {
@@ -387,17 +388,19 @@ mod tests {
             s.render(&mut buf, 2, 48_000.0);
             let mut k = before;
             while k != s.next {
-                out.push(s.strokes[k].modes[0].0);
+                let m = s.strokes[k].modes[0];
+                out.push((m.0, m.2));
                 k = (k + 1) % s.strokes.len();
             }
         }
         out
     }
 
-    fn hz(bol: Bol) -> f32 {
+    fn hz(bol: Bol) -> (f32, f32) {
         let mut s = Sound::new(Arc::new(Ears::default()));
         s.play(bol, 1.0, 0.0, 1.0, 48_000.0);
-        s.strokes[0].modes[0].0
+        let m = s.strokes[0].modes[0];
+        (m.0, m.2)
     }
 
     // Regression (8efbd7f4): a run's bols were picked by the quarter it fell on, so its "ti" could go unheard;
