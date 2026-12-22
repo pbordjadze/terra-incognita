@@ -198,4 +198,33 @@ mod tests {
         let cents = 1200.0 * (hz_of(1.0) / hz_of(0.0)).log2();
         assert!((cents - 16.667).abs() < 0.01);
     }
+    // Regression (283e85ac): the line come round from the right edge to the left glided back across the
+    // speakers; it starts again on the left at once.
+    #[test]
+    fn the_line_come_round_starts_again_on_the_left() {
+        let ears = Arc::new(Ears::default());
+        let mut s = Sound::new(ears.clone());
+        let mut buf = vec![0.0f32; 2 * 2048];
+        ears.wind.set(0.5);
+        ears.step[0].set(100.0);
+        ears.level[0].set(1.0);
+        ears.line.set(0.98);
+        for _ in 0..30 {
+            s.render(&mut buf, 2, 48_000.0);
+        }
+        let side = |buf: &[f32], c: usize| {
+            rms(&buf.iter().skip(c).step_by(2).copied().collect::<Vec<_>>())
+        };
+        assert!(
+            side(&buf, 1) > 2.0 * side(&buf, 0),
+            "the tone should be on the right"
+        );
+        ears.line.set(-0.98);
+        s.render(&mut buf, 2, 48_000.0);
+        let (l, r) = (side(&buf, 0), side(&buf, 1));
+        assert!(
+            l > 2.0 * r,
+            "the line swept back across the speakers: left {l}, right {r}"
+        );
+    }
 }

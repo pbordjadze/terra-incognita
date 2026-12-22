@@ -95,3 +95,45 @@ impl Plate {
         e.wind.set(wind);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Regression (283e85ac): a height was read between the plate's tracks, so a scratch sounded off its grid.
+    #[test]
+    fn a_height_is_read_on_one_of_the_plates_tracks() {
+        for i in 0..=1000 {
+            let s = step_of(i as f64 * 0.8443, 844.0);
+            assert_eq!(s.fract(), 0.0, "{s} is between the tracks");
+            assert!((0.0..=RANGE as f32).contains(&s));
+        }
+    }
+
+    // Regression (283e85ac): equal counts sorted by microtone, so a column of birds crowded past the slots
+    // was heard only at its top; it keeps its bottom as well.
+    #[test]
+    fn a_crowded_column_keeps_its_bottom_as_well_as_its_top() {
+        let mut plate = Plate::default();
+        let ears = Ears::default();
+        let h = 844.0;
+        // one bird on every microtone, at the line's first place
+        let birds: Vec<[f64; 2]> = (0..=RANGE)
+            .map(|k| [0.0, h * (1.0 - (k as f64 + 0.5) / RANGE as f64)])
+            .filter(|p| p[1] >= 0.0)
+            .collect();
+        assert!(birds.len() > SLOTS);
+        plate.read(birds.iter().copied(), [390.0, h], 0.0, 0.0, &ears);
+        let held: Vec<i32> = plate.slots.iter().copied().filter(|s| *s >= 0).collect();
+        assert_eq!(held.len(), SLOTS);
+        let (lo, hi) = (held.iter().min().unwrap(), held.iter().max().unwrap());
+        assert!(
+            *lo < (RANGE / 4) as i32,
+            "the column's bottom went unheard: lowest {lo}"
+        );
+        assert!(
+            *hi > (3 * RANGE / 4) as i32,
+            "the column's top went unheard: highest {hi}"
+        );
+    }
+}

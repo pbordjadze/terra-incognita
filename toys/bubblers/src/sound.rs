@@ -378,4 +378,68 @@ mod tests {
         };
         assert!(count(1.0) > 2 * count(0.1), "{} {}", count(1.0), count(0.1));
     }
+    /// The lowest mode's pitch of each stroke struck over `frames` samples, in order, a few samples at a time.
+    fn struck(s: &mut Sound, frames: usize) -> Vec<f32> {
+        let mut buf = vec![0.0f32; 2 * 16];
+        let mut out = Vec::new();
+        for _ in 0..frames / 16 {
+            let before = s.next;
+            s.render(&mut buf, 2, 48_000.0);
+            let mut k = before;
+            while k != s.next {
+                out.push(s.strokes[k].modes[0].0);
+                k = (k + 1) % s.strokes.len();
+            }
+        }
+        out
+    }
+
+    fn hz(bol: Bol) -> f32 {
+        let mut s = Sound::new(Arc::new(Ears::default()));
+        s.play(bol, 1.0, 0.0, 1.0, 48_000.0);
+        s.strokes[0].modes[0].0
+    }
+
+    // Regression (8efbd7f4): a run's bols were picked by the quarter it fell on, so its "ti" could go unheard;
+    // the crabs bolting now play ti re ki ta from its start.
+    #[test]
+    fn a_run_of_crabs_plays_ti_re_ki_ta_from_its_start() {
+        let want = [
+            hz(Bol::Ti),
+            hz(Bol::Re),
+            hz(Bol::Ke),
+            hz(Bol::Na),
+            hz(Bol::Ti),
+        ];
+        // the crabs bolt on each quarter of a beat in turn, and between them
+        for wait in 0..8 {
+            let ears = Arc::new(Ears::default());
+            let mut s = Sound::new(ears.clone());
+            struck(
+                &mut s,
+                48_000 * 3 + (48_000.0 * BEAT_S / 8.0) as usize * wait,
+            );
+            ears.bolted.add(1.0);
+            let run = struck(&mut s, (48_000.0 * BEAT_S * 2.0) as usize);
+            assert!(run.len() >= want.len(), "{run:?}");
+            assert_eq!(
+                run[..want.len()],
+                want,
+                "the run doesn't start on ti (wait {wait})"
+            );
+        }
+    }
+
+    // Regression (8efbd7f4): the tide's ghran struck its ghe and na on one sample; the na comes just after.
+    #[test]
+    fn the_tides_flam_strikes_its_na_just_after_its_ghe() {
+        let ears = Arc::new(Ears::default());
+        let mut s = Sound::new(ears.clone());
+        struck(&mut s, 48_000 * 3);
+        ears.wash.set(1.0);
+        let first = struck(&mut s, 16);
+        assert_eq!(first, [hz(Bol::Ghe)], "the ghe alone first");
+        let after = struck(&mut s, (48_000.0 * FLAM_S * 2.0) as usize);
+        assert_eq!(after, [hz(Bol::Na)], "then the na, just after");
+    }
 }
