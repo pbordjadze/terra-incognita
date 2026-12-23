@@ -12,7 +12,7 @@
 //
 //     bash tools/toys/web_build.sh /tmp/web && python3 -m http.server -d /tmp/web 8765 &
 //     xvfb-run -a node tools/toys/web_play_check.cjs http://127.0.0.1:8765/ [--out dir] [--webgl]
-//         [--minutes N] [--slow K] [--crates a,b,...] [toy id ...]
+//         [--minutes N] [--slow K] [--deadline M] [--crates a,b,...] [toy id ...]
 //
 // --out keeps a screenshot of each toy after play; --webgl takes the page's WebGL2 fallback (navigator.gpu
 // finds no adapter); --minutes keeps playing each toy N minutes (random touches, a switch now and then) and
@@ -22,6 +22,10 @@
 // device, as web_toys_check.cjs): software rendering, many times slower than a real GPU, so timings here are
 // only reported. A device lost on SwiftShader is reported, not failed, up to MAX_LOST toys. Exits 1 on any
 // failure. Needs the pre-installed Playwright.
+//
+// A toy whose page stops answering (a call into it waits for good: its main thread or its GPU process hung)
+// is given up after DEADLINE minutes (times --slow, plus --minutes; --deadline sets it), named with the step it hung in, and the next toy is played on a fresh
+// browser (a relaunch that fails ends the run, failed): on Dec 22 a hang in Huddle held CI's web job until its 90-minute limit, so main's web never went out.
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -30,6 +34,9 @@ const MAX_LOST = 2;
 const FLAGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader',
   '--autoplay-policy=no-user-gesture-required'];
 const PHONE = { width: 390, height: 844 };
+// minutes one toy may take at most and still pass: the page's loading (up to 2), two openings (up to 4 each), two
+// screenshots (up to 2 each) and its play (about 1); a toy plays in about one. Scaled by --slow, plus --minutes.
+const DEADLINE = 16;
 
 // each door of Terra's: its id and the crate it opens (its `open: rooms::open::<crate::Toy>`)
 function doors() {
@@ -50,17 +57,18 @@ function changed(crates) {
 }
 
 function args() {
-  const a = process.argv.slice(2), o = { out: null, webgl: false, minutes: 0, slow: 0, ids: [] };
+  const a = process.argv.slice(2), o = { out: null, webgl: false, minutes: 0, slow: 0, deadline: DEADLINE, ids: [] };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--out') o.out = a[++i];
     else if (a[i] === '--webgl') o.webgl = true;
     else if (a[i] === '--minutes') o.minutes = Number(a[++i]);
     else if (a[i] === '--slow') o.slow = Number(a[++i]);
+    else if (a[i] === '--deadline') o.deadline = Number(a[++i]);
     else if (a[i] === '--crates') o.crates = a[++i].split(',').filter(Boolean);
     else if (!o.url) o.url = a[i];
     else o.ids.push(a[i]);
   }
-  if (!o.url || !(o.minutes >= 0)) { console.error('usage: web_play_check.cjs <url> [--out dir] [--webgl] [--minutes N] [--slow K] [toy id ...]'); process.exit(2); }
+  if (!o.url || !(o.minutes >= 0) || !(o.deadline > 0)) { console.error('usage: web_play_check.cjs <url> [--out dir] [--webgl] [--minutes N] [--slow K] [--deadline M] [--crates a,b] [toy id ...]'); process.exit(2); }
   return o;
 }
 
@@ -161,35 +169,39 @@ async function sheet(p, note) {
   return { n, off };
 }
 
-async function play(b, o, id) {
+// `w` is what the watchdog reads if the page stops answering: the context, the step under way, and what was seen
+async function play(b, o, id, w) {
   const ctx = await b.newContext({ viewport: PHONE, deviceScaleFactor: 1, hasTouch: true });
+  w.ctx = ctx; w.at = 'its page';
   await ctx.route(/workers\.dev/, r => r.fulfill({ status: 204, body: '' }));
   await ctx.addInitScript(init, o.webgl);
   const p = await ctx.newPage();
-  const notes = [];
+  const notes = w.notes = [];
   // what went wrong, each once (a shader error logs every frame)
-  const bad = []; const seen = new Set();
+  const bad = w.bad = []; const seen = new Set();
   bad.push = (...xs) => { for (const x of xs) if (!seen.has(x)) { seen.add(x); Array.prototype.push.call(bad, x); } return bad.length; };
   let lost = false, refused = false;
   p.on('pageerror', e => bad.push('pageerror: ' + String(e).split('\n')[0]));
   p.on('console', m => {
     const t = m.text();
-    if (/device.*lost|lost.*device/i.test(t)) { lost = true; return; }
+    if (/device.*lost|lost.*device/i.test(t)) { lost = w.lost = true; return; }
     const gpu = /toy: gpu: /.test(t) && !/max buffer|no WebGPU/.test(t);
     if (/did not open: this GPU can't make it/.test(t)) { refused = true; return; }
     if ((gpu || /WGSL|Invalid|validation|panicked|NaN/i.test(t)) && !/previous error/.test(t)) bad.push(t.split('\n').slice(0, 2).join(' | ').slice(0, 240));
   });
   if (o.slow > 1) { const s = await ctx.newCDPSession(p); await s.send('Emulation.setCPUThrottlingRate', { rate: o.slow }); }
   const step = async (what, f) => {
+    w.at = what;
     try { await f(); } catch (e) { bad.push(`${what}: ${e.message.split('\n')[0]}`); }
     const s = await stoppedText(p).catch(() => '');
     if (s) { bad.push(`stopped after ${what}: ${s}`); throw new Error('stopped'); }
   };
-  const t0 = Date.now();
+  const t0 = w.t0 = Date.now();
   try {
     await p.goto(o.url + '#' + id);
     await p.waitForFunction(() => getComputedStyle(document.getElementById('loading')).opacity === '0', null, { timeout: 120000 });
     await step('start', async () => {});
+    w.at = 'opening';
     // (a toy this GPU can't make, compute on WebGL2, is refused out loud by Terra: that is right, not a failure)
     const opened = await until(p, async () => { if (refused) return true; await pressOpen(p); return inside(p); }, 240000);
     if (refused) { notes.push('refused by this GPU, out loud'); throw new Error('closed'); }
@@ -261,6 +273,7 @@ async function play(b, o, id) {
       if (last - half > 16 * 2 ** 20) bad.push(`wasm memory grew ${mb(last - half)} MB in the second half of ${o.minutes} min`);
       if (!await inside(p)) bad.push('left the toy during the long run');
     }
+    w.at = 'its screenshot';
     const look = await spread(p);
     if (o.out) await p.screenshot({ path: path.join(o.out, id + '.png'), timeout: 120000 });
     if (look < 6) bad.push(`draws nothing (one colour, spread ${look.toFixed(1)})`);
@@ -269,6 +282,7 @@ async function play(b, o, id) {
       if (!await until(p, async () => !await inside(p), 8000)) bad.push('Escape did not go back to the Earth');
     });
     await step('opened again', async () => { await p.waitForTimeout(1500); if (!await openToy(p, 240000)) bad.push('did not open a second time'); });
+    w.at = 'its frames';
     const gaps = await p.evaluate(() => window.__gaps.slice().sort((a, b) => a - b));
     if (gaps.length) notes.push(`frames: median ${gaps[gaps.length >> 1].toFixed(0)} ms, slowest ${gaps[gaps.length - 1].toFixed(0)} ms`);
   } catch (e) {
@@ -278,24 +292,45 @@ async function play(b, o, id) {
   return { bad, notes, lost, s: (Date.now() - t0) / 1000 };
 }
 
+const after = (ms, v) => new Promise(r => { const t = setTimeout(() => r(v), ms); t.unref(); });
+// one toy played, or given up on after `o.deadline` minutes; `hung` says the browser should be started afresh
+async function playWatched(b, o, id) {
+  const w = { bad: [], notes: [], lost: false, t0: Date.now(), at: 'its page' };
+  const going = play(b, o, id, w);
+  going.catch(() => {}); // (a toy given up on still finishes, or fails, on its own; nobody waits for it)
+  const limit = o.deadline * Math.max(1, o.slow) + o.minutes;
+  const r = await Promise.race([going, after(limit * 60000, null)]);
+  if (r) return r;
+  // (what was seen until now: the abandoned play's steps fail one by one once its page is closed)
+  const r2 = { bad: [...w.bad, `hung: no answer from its page in ${limit} min (in ${w.at})`], notes: [...w.notes],
+    lost: w.lost, hung: true, s: (Date.now() - w.t0) / 1000 };
+  // (closing a hung page can hang too)
+  if (w.ctx) await Promise.race([w.ctx.close().catch(() => {}), after(30000)]);
+  return r2;
+}
+
 (async () => {
   const o = args();
   if (o.out) fs.mkdirSync(o.out, { recursive: true });
-  const b = await chromium.launch({ args: FLAGS, headless: false });
+  const launch = () => chromium.launch({ args: FLAGS, headless: false });
+  let b = await launch();
   const failed = [], lost = [];
   const list = o.ids.length ? o.ids : o.crates ? changed(o.crates) : ids();
   console.log(`playing ${list.length} toys${o.webgl ? ' on WebGL2' : ''}: ${list.join(' ')}`);
   for (const id of list) {
-    const r = await play(b, o, id);
+    const r = await playWatched(b, o, id);
+    // (a hung toy's browser may be hung with it: the next toy gets a fresh one)
+    if (r.hung) { await Promise.race([b.close().catch(() => {}), after(30000)]); b = await launch(); }
     // a device lost on SwiftShader, with nothing else wrong, is the machine's (reported, not failed)
     // (the page reloads itself on a lost device: the steps after it find their page gone)
-    const lostOnly = r.lost && r.bad.every(x => /never opened|lost its device|draws nothing|did not open|stopped|Execution context was destroyed|navigat|Target .*closed/.test(x));
+    // (a hang after a lost device is the same machine's, and named so)
+    const lostOnly = r.lost && r.bad.every(x => /never opened|lost its device|draws nothing|did not open|stopped|Execution context was destroyed|navigat|Target .*closed|^hung: /.test(x));
     console.log(`${id}: ${r.bad.length ? (lostOnly ? 'LOST its device (SwiftShader)' : 'FAILED') : 'ok'} (${r.s.toFixed(0)} s; ${r.notes.join('; ')})`);
     for (const x of r.bad) console.log('    ' + x);
     if (r.bad.length) (lostOnly ? lost : failed).push(id);
   }
-  await b.close();
+  await Promise.race([b.close().catch(() => {}), after(30000)]);
   if (lost.length > MAX_LOST) { console.log(`lost the device in ${lost.length} toys (more than ${MAX_LOST}): ${lost.join(' ')}`); failed.push(...lost); }
   if (failed.length) console.log(`failed on the web: ${failed.join(' ')}`);
   process.exit(failed.length ? 1 : 0);
-})();
+})().catch(e => { console.log('failed: ' + e.message.split('\n')[0]); process.exit(1); });
