@@ -24,8 +24,8 @@
 // failure. Needs the pre-installed Playwright.
 //
 // A toy whose page stops answering (a call into it waits for good: its main thread or its GPU process hung)
-// is given up after DEADLINE minutes (plus --minutes; --deadline sets it), named with the step it hung in, and the next toy is played on a fresh
-// browser: on Dec 22 a hang in Huddle held CI's web job until its 90-minute limit, so main's web never went out.
+// is given up after DEADLINE minutes (times --slow, plus --minutes; --deadline sets it), named with the step it hung in, and the next toy is played on a fresh
+// browser (a relaunch that fails ends the run, failed): on Dec 22 a hang in Huddle held CI's web job until its 90-minute limit, so main's web never went out.
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -34,8 +34,9 @@ const MAX_LOST = 2;
 const FLAGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader',
   '--autoplay-policy=no-user-gesture-required'];
 const PHONE = { width: 390, height: 844 };
-// minutes one toy may take, its opening (up to 4) and screenshots (up to 2 each) included; a toy plays in about one
-const DEADLINE = 9;
+// minutes one toy may take at most and still pass: the page's loading (up to 2), two openings (up to 4 each), two
+// screenshots (up to 2 each) and its play (about 1); a toy plays in about one. Scaled by --slow, plus --minutes.
+const DEADLINE = 16;
 
 // each door of Terra's: its id and the crate it opens (its `open: rooms::open::<crate::Toy>`)
 function doors() {
@@ -297,10 +298,11 @@ async function playWatched(b, o, id) {
   const w = { bad: [], notes: [], lost: false, t0: Date.now(), at: 'its page' };
   const going = play(b, o, id, w);
   going.catch(() => {}); // (a toy given up on still finishes, or fails, on its own; nobody waits for it)
-  const r = await Promise.race([going, after((o.deadline + o.minutes) * 60000, null)]);
+  const limit = o.deadline * Math.max(1, o.slow) + o.minutes;
+  const r = await Promise.race([going, after(limit * 60000, null)]);
   if (r) return r;
   // (what was seen until now: the abandoned play's steps fail one by one once its page is closed)
-  const r2 = { bad: [...w.bad, `hung: no answer from its page in ${o.deadline + o.minutes} min (in ${w.at})`], notes: [...w.notes],
+  const r2 = { bad: [...w.bad, `hung: no answer from its page in ${limit} min (in ${w.at})`], notes: [...w.notes],
     lost: w.lost, hung: true, s: (Date.now() - w.t0) / 1000 };
   // (closing a hung page can hang too)
   if (w.ctx) await Promise.race([w.ctx.close().catch(() => {}), after(30000)]);
@@ -331,4 +333,4 @@ async function playWatched(b, o, id) {
   if (lost.length > MAX_LOST) { console.log(`lost the device in ${lost.length} toys (more than ${MAX_LOST}): ${lost.join(' ')}`); failed.push(...lost); }
   if (failed.length) console.log(`failed on the web: ${failed.join(' ')}`);
   process.exit(failed.length ? 1 : 0);
-})();
+})().catch(e => { console.log('failed: ' + e.message.split('\n')[0]); process.exit(1); });
