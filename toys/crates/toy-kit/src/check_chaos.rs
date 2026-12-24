@@ -546,6 +546,8 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
         print(&m);
         all.push(m);
     }
+    // a toy closed mid-warm at a seed's end: its compile waited for, before the process exits
+    crate::later::wait_for_let_go();
     // (the extras' windows, a point wide or a desktop's, and their fingers are not a phone's: with them the
     // run holds the toy to what must never happen, not to its budget)
     let over = if deep {

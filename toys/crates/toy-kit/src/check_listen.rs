@@ -427,6 +427,8 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
         }
         ok &= fails(&h, again.as_ref()).is_empty();
     }
+    // a toy closed mid-warm at a seed's end: its compile waited for, before the process exits
+    crate::later::wait_for_let_go();
     println!("listen: {name} {}", if ok { "ok" } else { "FAILED" });
     Ok(ok)
 }

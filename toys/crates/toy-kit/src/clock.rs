@@ -63,6 +63,7 @@ pub fn set_wall_clock(secs: f64) {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn headless() {
     HEADLESS.store(true, std::sync::atomic::Ordering::Relaxed);
+    CHECK.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// From here on the clock is the device's again (the monkey, `check chaos`: a host warms in slices as on the
@@ -78,4 +79,12 @@ pub(crate) fn is_headless() -> bool {
     HEADLESS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whether the process is a check at all (`headless` was called), the monkey's device mode included.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn is_check() -> bool {
+    CHECK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static HEADLESS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) static CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

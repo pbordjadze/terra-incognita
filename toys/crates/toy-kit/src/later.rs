@@ -119,7 +119,9 @@ impl<T: MaybeSend + 'static> Later<T> {
 /// on a device its thread is let go, to finish and drop the value by itself, so closing a toy never waits for
 /// a compile. In the headless check its thread is waited for, as the process may end next: a test that
 /// opens a toy and returns at once left Mesa's compiler running on a thread nobody waited for while the
-/// process exited, and lavapipe crashed in it (SIGSEGV after every test passed; Huddle's tests on CI).
+/// process exited, and lavapipe crashed in it (SIGSEGV after every test passed; Huddle's tests on CI). The
+/// monkey and the listening run on the device's clock, so they let it go too, but keep it, and wait for
+/// every kept thread before they return (`wait_for_let_go`).
 impl<T: MaybeSend + 'static> Drop for Later<T> {
     fn drop(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
@@ -134,8 +136,43 @@ impl<T: MaybeSend + 'static> Later<T> {
         if let State::Running(h) = std::mem::replace(&mut self.0, State::Taken) {
             if wait {
                 let _ = h.join(); // (a panic there was the dropped work's, not the caller's)
+            } else if crate::clock::is_check() {
+                let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+                kept.retain(|k| !k.done()); // (a long run lets many go: keep only what still runs)
+                kept.push(Box::new(h));
             }
         }
+    }
+}
+
+/// A thread let go in a check run on the device's clock, kept to be waited for (`wait_for_let_go`).
+#[cfg(not(target_arch = "wasm32"))]
+trait Kept: Send {
+    fn done(&self) -> bool;
+    fn wait(self: Box<Self>);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<T: Send> Kept for std::thread::JoinHandle<T> {
+    fn done(&self) -> bool {
+        self.is_finished()
+    }
+    fn wait(self: Box<Self>) {
+        let _ = self.join(); // (a panic there was the dropped work's, not the check's)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static KEPT: std::sync::Mutex<Vec<Box<dyn Kept>>> = std::sync::Mutex::new(Vec::new());
+
+/// Waits for every thread a check let go on the device's clock (a toy closed mid-warm near a run's end),
+/// so none is still in the driver's compiler as the process exits. The monkey and the listening call it
+/// before they return.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn wait_for_let_go() {
+    let kept = std::mem::take(&mut *KEPT.lock().unwrap_or_else(|e| e.into_inner()));
+    for k in kept {
+        k.wait();
     }
 }
 
@@ -169,6 +206,26 @@ mod tests {
         assert!(
             done.load(Ordering::SeqCst),
             "dropped before its work was done"
+        );
+    }
+
+    #[test]
+    fn the_monkey_waits_for_work_it_let_go_before_it_returns() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Arc;
+        // a check (as `check::gpu` makes it) whose clock is the device's, as the monkey's is
+        crate::clock::CHECK.store(true, Ordering::Relaxed);
+        let done = Arc::new(AtomicBool::new(false));
+        let d = done.clone();
+        let mut l = Later::new(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            d.store(true, Ordering::SeqCst);
+        });
+        l.let_go(false);
+        super::wait_for_let_go();
+        assert!(
+            done.load(Ordering::SeqCst),
+            "the check returned while work it let go still ran"
         );
     }
 
