@@ -394,6 +394,8 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
     };
     let gpu = gpu()?;
     crate::clock::device();
+    // a toy closed mid-warm at a seed's end: its compile waited for as this returns, before the process exits
+    let _waits = crate::later::WaitForLetGo;
     panic_hook(name);
     watchdog(name);
     println!(

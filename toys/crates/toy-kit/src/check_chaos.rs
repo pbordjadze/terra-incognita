@@ -530,6 +530,8 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
     let gpu = gpu()?;
     // the device's clock: a host warms its toys in slices that fit a frame, as on the phone
     crate::clock::device();
+    // a toy closed mid-warm at a seed's end: its compile waited for as this returns, before the process exits
+    let _waits = crate::later::WaitForLetGo;
     panic_hook(name);
     watchdog(name);
     println!(
