@@ -166,13 +166,24 @@ impl<T: Send> Kept for std::thread::JoinHandle<T> {
 static KEPT: std::sync::Mutex<Vec<Box<dyn Kept>>> = std::sync::Mutex::new(Vec::new());
 
 /// Waits for every thread a check let go on the device's clock (a toy closed mid-warm near a run's end),
-/// so none is still in the driver's compiler as the process exits. The monkey and the listening call it
-/// before they return.
+/// so none is still in the driver's compiler as the process exits. The monkey and the listening hold a
+/// `WaitForLetGo`, which calls it as they return, an error or a panic's unwinding included.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn wait_for_let_go() {
     let kept = std::mem::take(&mut *KEPT.lock().unwrap_or_else(|e| e.into_inner()));
     for k in kept {
         k.wait();
+    }
+}
+
+/// Held for a check's run: `wait_for_let_go` as it ends, however it ends.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) struct WaitForLetGo;
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for WaitForLetGo {
+    fn drop(&mut self) {
+        wait_for_let_go();
     }
 }
 

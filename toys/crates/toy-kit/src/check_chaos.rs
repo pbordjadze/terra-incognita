@@ -530,6 +530,8 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
     let gpu = gpu()?;
     // the device's clock: a host warms its toys in slices that fit a frame, as on the phone
     crate::clock::device();
+    // a toy closed mid-warm at a seed's end: its compile waited for as this returns, before the process exits
+    let _waits = crate::later::WaitForLetGo;
     panic_hook(name);
     watchdog(name);
     println!(
@@ -546,8 +548,6 @@ pub fn chaos<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<bool
         print(&m);
         all.push(m);
     }
-    // a toy closed mid-warm at a seed's end: its compile waited for, before the process exits
-    crate::later::wait_for_let_go();
     // (the extras' windows, a point wide or a desktop's, and their fingers are not a phone's: with them the
     // run holds the toy to what must never happen, not to its budget)
     let over = if deep {
