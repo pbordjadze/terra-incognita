@@ -46,7 +46,9 @@ pub struct JellyfishLake {
     /// The painted disc on its way to the GPU, a mip band a slice.
     disc_up: Option<mips::Mipping>,
     water: Option<slides::WaterPainting>,
-    rays_done: bool,
+    rays: Option<slides::RaysPainting>,
+    /// A slide painted, on its way to the GPU the same way, and which one.
+    slide_up: Option<(mips::Mipping, Slide)>,
     ahead_done: bool,
     /// the shutter's flashes so far, and how far into the next
     flash: u64,
@@ -170,6 +172,18 @@ impl JellyfishLake {
     }
 }
 
+/// Which slide a `Mipping` is carrying up.
+enum Slide {
+    Rays,
+    Water,
+}
+
+/// A painted slide's glass, read out and on its way up a mip band a slice (the kit's `from_pixels` boxes its
+/// mips down the same way, so the picture is the same).
+fn slide_up(gpu: &toy_kit::Gpu, label: &str, g: &trace::Glass) -> mips::Mipping {
+    mips::Mipping::new(gpu, label, g.w, g.h, disc::rgba(g))
+}
+
 /// The lantern, made by now (`warm` waits for it; anything before warm is done waits here).
 fn made(lantern: &mut Later<Lantern>) -> &mut Lantern {
     lantern.wait();
@@ -192,7 +206,8 @@ impl Toy for JellyfishLake {
             disc: Some(disc::Painting::default()),
             disc_up: None,
             water: Some(slides::WaterPainting::new(size_pt[1] / size_pt[0])),
-            rays_done: false,
+            rays: Some(slides::RaysPainting::new()),
+            slide_up: None,
             ahead_done: false,
             flash: 0,
             flash_part: 0.0,
@@ -212,21 +227,29 @@ impl Toy for JellyfishLake {
         if !self.lantern.ready() {
             return false;
         }
-        if !self.rays_done {
-            let g = slides::rays();
-            let t = picture(&ctx.gpu, "jellylake rays", g.w, g.h, disc::rgba(&g));
-            made(&mut self.lantern).set_rays(&ctx.gpu, t);
-            self.rays_done = true;
+        // each slide painted sixteen rows a slice, then sent to the GPU a mip band a slice
+        if let Some((up, which)) = self.slide_up.as_mut() {
+            if let Some(t) = up.step(&ctx.gpu) {
+                let lantern = made(&mut self.lantern);
+                match which {
+                    Slide::Rays => lantern.set_rays(&ctx.gpu, t),
+                    Slide::Water => lantern.set_water(&ctx.gpu, t),
+                }
+                self.slide_up = None;
+            }
+            return false;
+        }
+        if let Some(r) = self.rays.as_mut() {
+            if r.step(16) {
+                let g = self.rays.take().expect("the rays slide").glass;
+                self.slide_up = Some((slide_up(&ctx.gpu, "jellylake rays", &g), Slide::Rays));
+            }
             return false;
         }
         if let Some(w) = self.water.as_mut() {
-            // (painted sixteen rows a slice; sent to the GPU in a slice of its own once whole)
-            if !w.step(0) {
-                w.step(16);
-            } else {
-                let g = &self.water.take().expect("the water slide").glass;
-                let t = picture(&ctx.gpu, "jellylake water", g.w, g.h, disc::rgba(g));
-                made(&mut self.lantern).set_water(&ctx.gpu, t);
+            if w.step(16) {
+                let g = self.water.take().expect("the water slide").glass;
+                self.slide_up = Some((slide_up(&ctx.gpu, "jellylake water", &g), Slide::Water));
             }
             return false;
         }

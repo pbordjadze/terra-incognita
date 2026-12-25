@@ -4,13 +4,15 @@
     python3 tools/toys/ci_monkey_numbers.py              # main's last 4 green Toys runs
     python3 tools/toys/ci_monkey_numbers.py --runs 6
     python3 tools/toys/ci_monkey_numbers.py 49756807414  # given runs
+    python3 tools/toys/ci_monkey_numbers.py --warming    # the openings and warming slices instead
 
 Reads each run's `Check <toy> on Linux` job logs through `gh api` (the `chaos: <toy>, seeds ...; budget
 Budget { ... }` line and its `seed N: ... frames A ms typical, B ms 1 in 100, slowest C ms` lines), and
 prints, for each toy, the median seed's 1 in 100 and slowest frame on every run (what the gate judges,
 toy-kit `check_chaos.rs` › judge), the worst of them, its lines, and the share of the line the worst
 used. A line the worst reading never came near is one to lower; one past 90% is a coin toss on a busy
-runner. Terra's shards (`terra-1` ...) each run the monkey; only the one that does is counted.
+runner. `--warming` prints instead each toy's opening (`Toy::new`) and longest warming slice, which the gate
+judges on the worst seed, not the median, so they are the lines a busy runner trips most. Terra's shards (`terra-1` ...) each run the monkey; only the one that does is counted.
 """
 
 from __future__ import annotations
@@ -20,9 +22,15 @@ import json
 import re
 import subprocess
 import sys
+from typing import NamedTuple
 
 REPO = "pbordjadze/terra-incognita"
-BUDGET = re.compile(r"chaos: ([\w-]+), seeds .*frame_ms: ([\d.]+), spike_ms: ([\d.]+)")
+BUDGET = re.compile(
+    r"chaos: ([\w-]+), seeds .*open_ms: ([\d.]+), slice_ms: ([\d.]+), frame_ms: ([\d.]+), spike_ms: ([\d.]+)"
+)
+WARMING = re.compile(
+    r"^seed \d+: .*; open ([\d.]+) ms, \d+ warming slices \(longest ([\d.]+) ms\)"
+)
 SEED = re.compile(
     r"^seed \d+: \d+ frames, .* frames ([\d.]+) ms typical, ([\d.]+) ms 1 in 100, slowest ([\d.]+) ms"
 )
@@ -61,27 +69,79 @@ def jobs(run: int) -> list[tuple[int, str]]:
         page += 1
 
 
-def numbers(log: str) -> tuple[str, float, float, float, float] | None:
+class Numbers(NamedTuple):
+    """One job's gated monkey run: its lines, and what the gate judged against each."""
+
+    toy: str
+    open_line: float
+    slice_line: float
+    frame: float
+    spike: float
+    p99: float  # the median seed's 1 in 100
+    slow: float  # the median seed's slowest frame
+    open_ms: float  # the worst seed's opening
+    slice_ms: float  # the worst seed's longest warming slice
+
+
+def numbers(log: str) -> Numbers | None:
     """The first monkey run in a job's log (the gated one, before `--deep`): toy, lines, medians."""
-    toy, lines, seeds = None, None, []
+    toy, lines, seeds, warming = None, None, [], []
     for raw in log.splitlines():
         line = STAMP.sub("", raw)
         if toy is None:
             m = BUDGET.search(line)
             if m:
-                toy, lines = m.group(1), (float(m.group(2)), float(m.group(3)))
+                toy = m.group(1)
+                lines = [float(m.group(i)) for i in range(2, 6)]
             continue
         m = SEED.match(line)
         if m:
             seeds.append((float(m.group(2)), float(m.group(3))))
+            w = WARMING.match(line)
+            if w:
+                warming.append((float(w.group(1)), float(w.group(2))))
         elif seeds and not line.startswith("  "):
             break  # (a seed's indented lines, "the slowest frame came after", come between seeds)
     if toy is None or lines is None or not seeds:
         return None
-    # (the gate's median: the upper middle, check_chaos.rs › judge)
+    # (the gate's median: the upper middle, check_chaos.rs › judge; opening and slices on the worst seed)
     p99 = sorted(s[0] for s in seeds)[len(seeds) // 2]
     slow = sorted(s[1] for s in seeds)[len(seeds) // 2]
-    return toy, lines[0], lines[1], p99, slow
+    open_ms = max((w[0] for w in warming), default=0.0)
+    slice_ms = max((w[1] for w in warming), default=0.0)
+    open_line, slice_line, frame, spike = lines
+    return Numbers(
+        toy, open_line, slice_line, frame, spike, p99, slow, open_ms, slice_ms
+    )
+
+
+def table(seen: dict[str, dict], keys: tuple[str, str], lines: tuple[str, str]) -> None:
+    """Each toy's two readings on every run, the worst against its line, the toys nearest a line first."""
+    names = {
+        "p99": "1 in 100",
+        "slow": "slowest",
+        "open": "opening",
+        "slice": "longest slice",
+    }
+    print(
+        f"{'toy':14} {names[keys[0]] + ' (each run)':28} {'worst/line':>14} "
+        f"{names[keys[1]] + ' (each run)':28} {'worst/line':>14}"
+    )
+
+    def share(k: str) -> float:
+        t = seen[k]
+        return max(max(t[keys[i]]) / t[lines[i]] for i in (0, 1))
+
+    for toy in sorted(seen, key=lambda k: -share(k)):
+        t = seen[toy]
+        cells = []
+        for i, fmt in ((0, ".2f"), (1, ".0f")):
+            worst, line = max(t[keys[i]]), t[lines[i]]
+            cells.append(
+                f"{' '.join(format(x, fmt) for x in t[keys[i]]):28} "
+                f"{worst:6.{fmt[1]}f}/{line:<4g} {100 * worst / line:3.0f}%"
+            )
+        print(f"{toy:14} {cells[0]} {cells[1]}")
 
 
 def main() -> int:
@@ -90,6 +150,11 @@ def main() -> int:
         "run", nargs="*", type=int, help="run ids (default: main's last green)"
     )
     ap.add_argument("--runs", type=int, default=4)
+    ap.add_argument(
+        "--warming",
+        action="store_true",
+        help="the openings and longest warming slices (judged on the worst seed)",
+    )
     a = ap.parse_args()
     chosen = [(r, "") for r in a.run] or runs(a.runs)
     seen: dict[str, dict] = {}
@@ -99,30 +164,28 @@ def main() -> int:
             got = numbers(gh(f"repos/{REPO}/actions/jobs/{job}/logs"))
             if got is None:
                 continue
-            toy, frame, spike, p99, slow = got
-            t = seen.setdefault(
-                toy, {"frame": frame, "spike": spike, "p99": [], "slow": []}
-            )
             # (runs come newest first: the lines shown are the newest run's, kept by setdefault)
-            t["p99"].append(p99)
-            t["slow"].append(slow)
-    print(
-        f"{'toy':14} {'1 in 100 (each run)':28} {'worst/line':>14} {'slowest (each run)':28} {'worst/line':>14}"
-    )
-
-    def share(k: str) -> float:
-        t = seen[k]
-        return max(max(t["p99"]) / t["frame"], max(t["slow"]) / t["spike"])
-
-    for toy in sorted(seen, key=lambda k: -share(k)):
-        t = seen[toy]
-        p, s = max(t["p99"]), max(t["slow"])
-        print(
-            f"{toy:14} {' '.join(f'{x:.2f}' for x in t['p99']):28} "
-            f"{p:6.2f}/{t['frame']:<4g} {100 * p / t['frame']:3.0f}% "
-            f"{' '.join(f'{x:.0f}' for x in t['slow']):28} "
-            f"{s:6.0f}/{t['spike']:<4g} {100 * s / t['spike']:3.0f}%"
-        )
+            t = seen.setdefault(
+                got.toy,
+                {
+                    "frame": got.frame,
+                    "spike": got.spike,
+                    "open_line": got.open_line,
+                    "slice_line": got.slice_line,
+                    "p99": [],
+                    "slow": [],
+                    "open": [],
+                    "slice": [],
+                },
+            )
+            t["p99"].append(got.p99)
+            t["slow"].append(got.slow)
+            t["open"].append(got.open_ms)
+            t["slice"].append(got.slice_ms)
+    if a.warming:
+        table(seen, ("open", "slice"), ("open_line", "slice_line"))
+    else:
+        table(seen, ("p99", "slow"), ("frame", "spike"))
     return 0
 
 

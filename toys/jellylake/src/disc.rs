@@ -195,10 +195,23 @@ pub fn moon_at(p: f32, x: f32, y: f32) -> u8 {
 /// The photograph of ring `ring`'s figure at phase `p`: labels on a grid `unit` texels a unit, top row
 /// first, and its size.
 pub fn photo(ring: &Ring, p: f32) -> (Vec<u8>, usize, usize) {
+    let (gw, gh) = photo_size(ring);
+    let mut l = vec![WATER; gw * gh];
+    photo_rows(ring, p, &mut l, 0..gh);
+    (l, gw, gh)
+}
+
+/// The photograph's grid: its width and height.
+fn photo_size(ring: &Ring) -> (usize, usize) {
     let gw = (ring.half * 2.0 * ring.unit).ceil() as usize;
     let gh = ((ring.y1 - ring.y0) * ring.unit).ceil() as usize;
-    let mut l = vec![WATER; gw * gh];
-    for gy in 0..gh {
+    (gw, gh)
+}
+
+/// Rows `rows` of the photograph into `l` (`photo`'s grid).
+fn photo_rows(ring: &Ring, p: f32, l: &mut [u8], rows: std::ops::Range<usize>) {
+    let (gw, _) = photo_size(ring);
+    for gy in rows {
         let y = ring.y1 - (gy as f32 + 0.5) / ring.unit;
         for gx in 0..gw {
             let x = -ring.half + (gx as f32 + 0.5) / ring.unit;
@@ -208,7 +221,6 @@ pub fn photo(ring: &Ring, p: f32) -> (Vec<u8>, usize, usize) {
             };
         }
     }
-    (l, gw, gh)
 }
 
 /// Where a slot's figure lies on the disc: its angle (texture coordinates, y down), the direction out to
@@ -443,7 +455,7 @@ pub struct Painting {
     /// The finished glass as RGBA8, filled band by band once the painting is done.
     pub rgba: Vec<u8>,
     next: usize,
-    /// The slot being painted's photograph (its labels, width, height), kept between its two slices.
+    /// The slot being painted's photograph (its labels, width, height), kept between its slices.
     photo: Option<(Vec<u8>, usize, usize)>,
 }
 
@@ -458,29 +470,50 @@ impl Default for Painting {
     }
 }
 
+/// Slices a slot's figure is painted in (`Painting::step`).
+const PARTS: usize = 4;
+
 /// Bands the furniture and the read-out are each done in.
 const BANDS: usize = 32;
 
 impl Painting {
-    /// Total slices: every slot of every ring in two (photographed and coloured, then outlined), then the
-    /// furniture's bands, then the read-out's.
-    pub const SLICES: usize = 2 * RINGS.len() * SLOTS + 2 * BANDS;
+    /// Total slices: every slot of every ring in four (photographed in two halves, coloured, outlined: ring 0's
+    /// photograph and colouring in one slice were 11 ms here, the photograph alone 9, and a CI runner under
+    /// load takes about twice that), then the furniture's bands, then the read-out's.
+    pub const SLICES: usize = PARTS * RINGS.len() * SLOTS + 2 * BANDS;
 
     pub fn step(&mut self) -> bool {
-        let slots = 2 * RINGS.len() * SLOTS;
+        let slots = PARTS * RINGS.len() * SLOTS;
         let band = |i: usize| i * SIZE / BANDS..(i + 1) * SIZE / BANDS;
         if self.next < slots {
-            let k = self.next / 2;
+            let k = self.next / PARTS;
             let (ring_i, slot) = (k / SLOTS, k % SLOTS);
             let ring = &RINGS[ring_i];
             let seed = slot_seed(ring_i, slot);
-            if self.next.is_multiple_of(2) {
-                let p = (slot % ring.phases) as f32 / ring.phases as f32;
-                let (labels, gw, gh) = photo(ring, p);
-                colour(&mut self.glass, ring, slot, &labels, gw, gh, seed);
-                self.photo = Some((labels, gw, gh));
-            } else if let Some((labels, gw, gh)) = self.photo.take() {
-                outline(&mut self.glass, ring, slot, &labels, gw, gh, seed);
+            let p = (slot % ring.phases) as f32 / ring.phases as f32;
+            match self.next % PARTS {
+                0 => {
+                    let (gw, gh) = photo_size(ring);
+                    let mut l = vec![WATER; gw * gh];
+                    photo_rows(ring, p, &mut l, 0..gh / 2);
+                    self.photo = Some((l, gw, gh));
+                }
+                1 => {
+                    if let Some((labels, _, gh)) = self.photo.as_mut() {
+                        let gh = *gh;
+                        photo_rows(ring, p, labels, gh / 2..gh);
+                    }
+                }
+                2 => {
+                    if let Some((labels, gw, gh)) = self.photo.as_ref() {
+                        colour(&mut self.glass, ring, slot, labels, *gw, *gh, seed);
+                    }
+                }
+                _ => {
+                    if let Some((labels, gw, gh)) = self.photo.take() {
+                        outline(&mut self.glass, ring, slot, &labels, gw, gh, seed);
+                    }
+                }
             }
         } else if self.next < slots + BANDS {
             furnish(&mut self.glass, band(self.next - slots));
@@ -524,6 +557,22 @@ mod tests {
             );
             assert_eq!(SLOTS % r.phases, 0);
         }
+    }
+
+    /// The disc painted in its warm slices is the disc painted a figure at a time, whole: slicing moves
+    /// where the work falls, never the picture.
+    #[test]
+    fn the_disc_in_slices_is_the_disc_painted_whole() {
+        let mut sliced = Painting::default();
+        while !sliced.step() {}
+        let mut whole = Glass::clear(SIZE, SIZE);
+        for ring_i in 0..RINGS.len() {
+            for slot in 0..SLOTS {
+                paint_slot(&mut whole, ring_i, slot);
+            }
+        }
+        furnish(&mut whole, 0..SIZE);
+        assert_eq!(sliced.rgba, rgba(&whole));
     }
 
     #[test]
