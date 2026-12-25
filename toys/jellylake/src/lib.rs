@@ -307,8 +307,12 @@ impl Toy for JellyfishLake {
                 disc::rgba(&w.glass),
             );
             made(&mut self.lantern).set_water(&ctx.gpu, t);
-            // a warm-up painting still under way is for the old shape: it would overwrite this one
+            // a warm-up painting still under way, or still on its way up, is for the old shape: it would
+            // overwrite this one
             self.water = None;
+            if matches!(self.slide_up, Some((_, Slide::Water))) {
+                self.slide_up = None;
+            }
         }
         self.gate();
         made(&mut self.lantern).figures(&ctx.gpu, &self.figures);

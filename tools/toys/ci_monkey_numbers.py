@@ -115,7 +115,12 @@ def numbers(log: str) -> Numbers | None:
     )
 
 
-def table(seen: dict[str, dict], keys: tuple[str, str], lines: tuple[str, str]) -> None:
+def table(
+    seen: dict[str, dict],
+    keys: tuple[str, str],
+    lines: tuple[str, str],
+    fmts: tuple[str, str] = (".2f", ".0f"),
+) -> None:
     """Each toy's two readings on every run, the worst against its line, the toys nearest a line first."""
     names = {
         "p99": "1 in 100",
@@ -135,7 +140,7 @@ def table(seen: dict[str, dict], keys: tuple[str, str], lines: tuple[str, str]) 
     for toy in sorted(seen, key=lambda k: -share(k)):
         t = seen[toy]
         cells = []
-        for i, fmt in ((0, ".2f"), (1, ".0f")):
+        for i, fmt in enumerate(fmts):
             worst, line = max(t[keys[i]]), t[lines[i]]
             cells.append(
                 f"{' '.join(format(x, fmt) for x in t[keys[i]]):28} "
@@ -183,7 +188,7 @@ def main() -> int:
             t["open"].append(got.open_ms)
             t["slice"].append(got.slice_ms)
     if a.warming:
-        table(seen, ("open", "slice"), ("open_line", "slice_line"))
+        table(seen, ("open", "slice"), ("open_line", "slice_line"), (".1f", ".1f"))
     else:
         table(seen, ("p99", "slow"), ("frame", "spike"))
     return 0
