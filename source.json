@@ -1,0 +1,77 @@
+{
+  "name": "Terraforma (CI builds)",
+  "identifier": "com.pbordjadze.terraincognita.source",
+  "subtitle": "Automatic builds",
+  "iconURL": "https://raw.githubusercontent.com/pbordjadze/terra-incognita/sidestore/icon.png",
+  "website": "https://github.com/pbordjadze/terra-incognita",
+  "tintColor": "#C9A243",
+  "apps": [
+    {
+      "name": "Terraforma",
+      "bundleIdentifier": "com.pbordjadze.terraincognita",
+      "developerName": "pbordjadze",
+      "subtitle": "A simulation",
+      "localizedDescription": "The whole Earth as satellites saw it this month, and on it a living light for each of the toys, each where its thing really happens: starlings in Somerset, fireflies in the Smokies, a river on the Beni, frost on a window at Oymyakon. Touch one and fall into it. Offline; every dataset credited.",
+      "iconURL": "https://raw.githubusercontent.com/pbordjadze/terra-incognita/sidestore/icon.png",
+      "tintColor": "#C9A243",
+      "category": "education",
+      "versions": [
+        {
+          "version": "1.0.1964",
+          "buildVersion": "1964",
+          "date": "2026-12-26T09:22:05Z",
+          "localizedDescription": "Merge PR 143: steam press invariants 5, Terra's mixer held to its promises; a NaN rate is the bells' alone",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-964/terra.ipa",
+          "size": 39021539,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1948",
+          "buildVersion": "1948",
+          "date": "2026-12-21T10:56:29Z",
+          "localizedDescription": "Merge PR 138: steam press audio 4, a rate moved mid-stream is prepared for on Terra's thread, never rebuilt on the audio thread",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-948/terra.ipa",
+          "size": 39005940,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1943",
+          "buildVersion": "1943",
+          "date": "2026-12-20T09:55:06Z",
+          "localizedDescription": "Merge PR 135: steam press access 4, Terra's card changes toys in place, at most every 0.4 s (lights hopped fast flashed past WCAG's limit)",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-943/terra.ipa",
+          "size": 39005201,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1940",
+          "buildVersion": "1940",
+          "date": "2026-12-19T11:11:47Z",
+          "localizedDescription": "Merge PR 134: steam press walkthrough 4, Acqua Alta's walker in view on wide screens; the size walk over every toy's plan",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-940/terra.ipa",
+          "size": 39004350,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "1.0.1934",
+          "buildVersion": "1934",
+          "date": "2026-12-17T11:20:54Z",
+          "localizedDescription": "Merge PR 132: steam press perf 4, Skyglow's deck over frames; the monkey's CI numbers; Terra's and Delta's lines lowered, Frost's raised",
+          "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-934/terra.ipa",
+          "size": 39002900,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "version": "1.0.1964",
+      "versionDate": "2026-12-26T09:22:05Z",
+      "versionDescription": "Merge PR 143: steam press invariants 5, Terra's mixer held to its promises; a NaN rate is the bells' alone",
+      "downloadURL": "https://github.com/pbordjadze/terra-incognita/releases/download/terra-build-964/terra.ipa",
+      "size": 39021539,
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
