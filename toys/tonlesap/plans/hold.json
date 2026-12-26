@@ -1,0 +1,4 @@
+{"_": "In July, the river running hard backward: a finger held on the water keeps the shutter open longer and longer; the rafts and the sampan draw out into streaks along the current and the walker on the veranda fades, while the stilts and the sitting man stay sharp; lifted, the plate is quick again.", "size": [1179, 2556], "ppp": 3, "seconds": 11, "restore": "205", "fps": 30,
+ "events": [{"t": 1.5, "hold": [196, 600], "for": 6.0}],
+ "film": {"from": 0.0, "to": 11.0, "every": 0.0333, "fingers": true},
+ "shots": [1.4, 3.0, 5.0, 7.4, 10.5], "audio": true}

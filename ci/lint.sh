@@ -41,6 +41,7 @@ fi
 if want rust; then
   run "rustfmt (toys)" bash -c 'cd toys && cargo fmt --all -- --check'
   run "clippy (toys)" bash -c 'cd toys && cargo clippy --workspace --all-targets -- -D warnings'
+  run "clippy (Terra with its backlog)" bash -c 'cd toys && cargo clippy -p terra --features backlog --all-targets -- -D warnings'
   # the phone's shells and the web's build for iOS and wasm32 only (ci/rust.sh aarch64-apple-ios wasm32-unknown-unknown)
   run "clippy (ios)" bash -c 'cd toys && cargo clippy -p toy-kit --target aarch64-apple-ios -- -D warnings'
   run "clippy (web)" bash -c 'cd toys && cargo clippy -p toy-kit --no-default-features --features web --target wasm32-unknown-unknown -- -D warnings &&

@@ -1,0 +1,23 @@
+[package]
+name = "stagbeetles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Stag Beetles (a working title): males wrestling over an oak's sap flow on a June evening by Kaunas, 1910, made as Władysław Starewicz made Lucanus Cervus there that year: dried beetles on wire legs, posed a frame at a time under the lamps, on a tinted black-and-white print."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "stagbeetles-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
