@@ -227,8 +227,11 @@ impl Mixer {
 
 impl Synth for Mixer {
     fn prepare(&mut self, rate: f64) {
-        self.rate.store(rate.to_bits(), Ordering::Relaxed);
         self.bells.prepare(rate);
+        if !(rate.is_finite() && rate > 0.0) {
+            return;
+        }
+        self.rate.store(rate.to_bits(), Ordering::Relaxed);
         if let Some((s, at)) = self.now.as_mut() {
             s.prepare(rate);
             *at = rate;
@@ -243,7 +246,8 @@ impl Synth for Mixer {
 
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         self.bells.render(out, channels, rate);
-        if channels == 0 || rate <= 0.0 {
+        // (a rate no device plays, NaN too, is the bells' alone: never stored, never prepared for)
+        if channels == 0 || !(rate.is_finite() && rate > 0.0) {
             return;
         }
         // (the rate as the device plays it, for the next toy's synth: a store, never a wait)

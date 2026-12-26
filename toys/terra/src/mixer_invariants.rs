@@ -7,8 +7,14 @@
 //!   device's rate is known (one posted before that, only at the first rate it played at);
 //! - the audio thread never asks the heap, and never drops a synth (each goes back to Terra's thread);
 //! - every block is finite and no louder than every synth playing at full scale at once;
-//! - the toy posted last is heard again within a few frames, after a rate move too;
+//! - the toy posted last plays within a few frames, after a rate move too, and rises to its level;
+//! - a block at a rate no device plays (zero, NaN, infinite) is the bells' alone, and no synth is ever
+//!   prepared for such a rate;
 //! - once the card is put away and a few frames pass, every synth has been dropped (nothing kept).
+//!
+//! Two branches random play can't reach have a test each (the falling list full, a toy posted between
+//! `tidy`'s two locks). Not held here: that a handover never clicks (a rate move silences by design; the
+//! unit test in `mixer.rs` holds one handover to it).
 //!
 //! `cargo test -p terra --lib mixer::invariants` (no GPU); `INVARIANT_CASES=n` for a deeper sweep,
 //! `INVARIANT_SEED=n` replays the case a failure named.
@@ -53,6 +59,8 @@ struct Ledger {
     wrong_rate: AtomicUsize,
     /// Prepared on the audio thread.
     prepared_on_audio: AtomicUsize,
+    /// Prepared for a rate no device plays.
+    junk_rate: AtomicUsize,
     /// Played unprepared though posted once the device's rate was known.
     unprepared: AtomicUsize,
 }
@@ -77,6 +85,9 @@ impl Synth for Probe {
             self.ledger
                 .prepared_on_audio
                 .fetch_add(1, Ordering::Relaxed);
+        }
+        if !(rate.is_finite() && rate > 0.0) {
+            self.ledger.junk_rate.fetch_add(1, Ordering::Relaxed);
         }
         self.at = rate;
     }
@@ -157,8 +168,12 @@ impl Case {
     }
 
     fn post(&mut self) {
-        let id = self.ledger.made.fetch_add(1, Ordering::Relaxed) + 1;
         let v = (self.rng.f() * 2.0 - 1.0) as f32;
+        self.post_at(v);
+    }
+
+    fn post_at(&mut self, v: f32) {
+        let id = self.ledger.made.fetch_add(1, Ordering::Relaxed) + 1;
         self.sound.play(Some(Box::new(Probe {
             id,
             v,
@@ -172,11 +187,14 @@ impl Case {
 
     /// A block of `frames` frames at the device's rate, Terra perhaps holding the mailbox through it.
     fn block(&mut self, frames: usize, held: bool) {
+        self.block_at(frames, held, self.rate);
+    }
+
+    fn block_at(&mut self, frames: usize, held: bool, rate: f64) {
         let channels = 1 + self.rng.below(2);
         let n = (frames * channels).min(BUF);
         self.out.clear();
         self.out.resize(n, 0.0);
-        let rate = self.rate;
         let mail = self.sound.mail.clone();
         let guard = held.then(|| mail.lock().unwrap_or_else(|e| e.into_inner()));
         ON_AUDIO.set(true);
@@ -232,10 +250,23 @@ impl Case {
                 self.block(frames, held);
             }
             16 => self.rate = RATES[self.rng.below(RATES.len())],
+            // a platform's junk: a block at a rate no device plays
+            17 if self.rng.chance(0.3) => {
+                let junk = [0.0, -48_000.0, f64::NAN, f64::INFINITY][self.rng.below(4)];
+                self.block_at(256, false, junk);
+                if self.out.iter().any(|&x| x != 0.0) {
+                    self.failures
+                        .push(format!("a block at a rate of {junk} not the bells' alone"));
+                }
+            }
             17 => {
                 // the frame tells the device's rate (a platform's prepare, off the audio thread)
-                self.rate = RATES[self.rng.below(RATES.len())];
-                self.mixer.prepare(self.rate);
+                if self.rng.chance(0.1) {
+                    self.mixer.prepare([0.0, f64::NAN][self.rng.below(2)]);
+                } else {
+                    self.rate = RATES[self.rng.below(RATES.len())];
+                    self.mixer.prepare(self.rate);
+                }
             }
             _ => {
                 // a burst of touches: lights hopped faster than a block
@@ -260,17 +291,26 @@ impl Case {
         }
         // the toy posted last is heard within a few frames, after a rate move too
         self.sound.level(1.0);
-        self.post();
+        self.post_at(0.5);
         self.heard.0.store(self.posted, Ordering::Relaxed);
         if self.rng.chance(0.5) {
             self.steady(2);
             self.rate =
                 RATES[(RATES.iter().position(|&r| r == self.rate).unwrap_or(0) + 1) % RATES.len()];
+            // (played before the move doesn't count)
+            self.heard.1.store(false, Ordering::Relaxed);
         }
         self.steady(4);
         if !self.heard.1.load(Ordering::Relaxed) {
             self.failures
-                .push("the toy posted last not heard in four frames".into());
+                .push("the toy posted last not played in four frames".into());
+        }
+        // and it rises to its level: 0.5 at full, once its 0.4 s rise and the others' falls are done
+        self.steady((0.5 * self.rate / 256.0) as usize);
+        if let Some(x) = self.out.iter().find(|&&x| (x - 0.5).abs() > 1e-4) {
+            self.failures.push(format!(
+                "the toy posted last at {x} after half a second, not its level 0.5"
+            ));
         }
         // the card put away: every synth dropped once its fall is done (Terra's frames go on)
         self.sound.play(None);
@@ -290,6 +330,7 @@ impl Case {
             (&l.dropped_on_audio, "dropped on the audio thread"),
             (&l.wrong_rate, "played at a rate they weren't prepared for"),
             (&l.prepared_on_audio, "prepared on the audio thread"),
+            (&l.junk_rate, "prepared for a rate no device plays"),
             (
                 &l.unprepared,
                 "played unprepared though posted once the rate was known",
@@ -338,5 +379,99 @@ fn the_mailbox_keeps_its_promises_under_any_interleaving() {
             .cloned()
             .collect::<Vec<_>>()
             .join("\n")
+    );
+}
+
+// Two branches random play can't reach, each tested on its own below: rises are slow and falls fast, so no
+// more than three synths fall at once, and one thread never posts between `tidy`'s two locks.
+
+/// A probe made for one of those tests.
+fn probe(case: &Case, id: usize, v: f32) -> Box<dyn Synth> {
+    case.ledger.made.fetch_add(1, Ordering::Relaxed);
+    Box::new(Probe {
+        id,
+        v,
+        at: 0.0,
+        must_prepare: false,
+        heard: case.heard.clone(),
+        ledger: case.ledger.clone(),
+    })
+}
+
+#[test]
+fn past_falling_synths_one_goes_silent_and_the_audio_thread_still_asks_nothing_of_the_heap() {
+    let mut case = Case::new(1);
+    case.rate = 48_000.0;
+    case.sound.level(1.0);
+    case.post_at(0.5);
+    case.steady(200);
+    // four falling at once, at their full level (on Terra's thread: the list's room is the audio thread's)
+    for id in 0..FALLING {
+        let s = probe(&case, 100 + id, 0.1);
+        case.mixer.falling.push((s, 1.0, case.rate));
+    }
+    case.post_at(-0.5);
+    case.block(256, false);
+    assert!(case.mixer.falling.len() <= FALLING);
+    case.sound.play(None);
+    case.steady(40);
+    let failures = case.run(0);
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+/// A synth whose preparing stands in for another thread posting a toy between `tidy`'s two locks.
+struct Overtaken {
+    inner: Box<dyn Synth>,
+    sound: Option<Sound>,
+    newer: Option<Box<dyn Synth>>,
+    /// Prepared how many times: the post comes at the second (the first is `play`'s own).
+    prepared: usize,
+}
+
+impl Synth for Overtaken {
+    fn prepare(&mut self, rate: f64) {
+        self.inner.prepare(rate);
+        self.prepared += 1;
+        if self.prepared < 2 {
+            return;
+        }
+        if let (Some(sound), Some(newer)) = (self.sound.take(), self.newer.take()) {
+            sound.play(Some(newer));
+        }
+    }
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        self.inner.render(out, channels, rate);
+    }
+}
+
+#[test]
+fn a_toy_posted_while_tidy_prepares_the_old_one_for_a_new_rate_wins() {
+    let mut case = Case::new(2);
+    case.rate = 48_000.0;
+    case.sound.level(1.0);
+    case.steady(1);
+    let old = probe(&case, 1, -0.5);
+    let newer = probe(&case, 2, 0.5);
+    case.sound.play(Some(Box::new(Overtaken {
+        inner: old,
+        sound: Some(case.sound.clone()),
+        newer: Some(newer),
+        prepared: 0,
+    })));
+    case.steady(1);
+    // the device's rate moves: the old one goes back to be prepared, and is overtaken while it is
+    case.rate = 44_100.0;
+    case.steady((0.5 * 44_100.0 / 256.0) as usize);
+    assert!(
+        case.out.iter().all(|&x| (x - 0.5).abs() < 1e-4),
+        "the newer toy plays alone: {:?}",
+        &case.out[..2]
+    );
+    case.heard.0.store(1, Ordering::Relaxed);
+    case.heard.1.store(false, Ordering::Relaxed);
+    case.steady(4);
+    assert!(
+        !case.heard.1.load(Ordering::Relaxed),
+        "the overtaken one came back"
     );
 }
