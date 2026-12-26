@@ -284,6 +284,10 @@ impl Synth for Mixer {
 }
 
 #[cfg(test)]
+#[path = "mixer_invariants.rs"]
+mod invariants;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
