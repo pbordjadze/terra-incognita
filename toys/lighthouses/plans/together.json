@@ -1,0 +1,7 @@
+{"_": "Two phones: this one starts a room and keeps La Vieille; the friend joins and keeps Ar-Men (its keeper's window lights, a rising fifth on the cello). Each one's horn is seen and heard on both; the friend winds Ar-Men; then the friend's line drops and comes back, and at last the friend leaves, and Ar-Men keeps itself again.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 30, "lag": 0.12,
+ "events": [{"t": 0.5, "together": "start"}, {"t": 3.0, "tap": "la vieille"}, {"t": 12.5, "tap": "la vieille"}],
+ "shots": [{"t": 2.5, "name": "joined"}, {"t": 4.0, "name": "mine"}, {"t": 6.5, "name": "theirs"}, {"t": 15.5, "name": "left"}],
+ "film": {"from": 0, "to": 16, "every": 0.0333}, "audio": true,
+ "friend": {"events": [{"t": 1.0, "together": "join"}, {"t": 5.5, "tap": "ar-men"}, {"t": 8.0, "hold": "ar-men", "for": 2.0}, {"t": 10.5, "together": "drop"}, {"t": 14.0, "together": "leave"}],
+   "shots": [{"t": 2.5, "name": "joined"}, {"t": 4.0, "name": "heard"}, {"t": 6.5, "name": "mine"}, {"t": 15.5, "name": "left"}],
+   "film": {"from": 0, "to": 16, "every": 0.0333}}}

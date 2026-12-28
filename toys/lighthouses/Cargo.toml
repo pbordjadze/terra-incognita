@@ -1,0 +1,25 @@
+[package]
+name = "lighthouses"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Lighthouses (a working title): the Raz de Sein at night, Ar-Men and La Vieille keeping ships off the rocks through fog and the tide race; played alone or by two friends, one keeper a light; cut paper over gouache, as Jean-François Laguionie made his first films."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "lighthouses-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
