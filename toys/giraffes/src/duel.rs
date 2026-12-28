@@ -34,6 +34,8 @@ const GOOD_OMEGA: f64 = 2.3;
 pub const NECK: f64 = 0.95;
 /// Seconds without a finger in its half before a bull fights on its own.
 pub const ALONE_S: f64 = 2.0;
+/// How fast a bull walks off, or back in (units of its drawing a second).
+const WALK: f64 = 2.2;
 
 /// Where a bull stands in its own frame, from the size of its seat.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,6 +117,13 @@ pub struct Bull {
     pub stride: f64,
     /// a blow's or a clash's seconds of grace before its head can land again
     cool: f64,
+    /// the head knocked askew by a blow taken (radians, springing back) and its speed; seconds left dazed
+    /// (its eye shut)
+    pub jolt: f64,
+    jolt_v: f64,
+    pub daze: f64,
+    /// the round won: it stands tall, its neck upright
+    pub tall: bool,
     /// the last time a finger was in its half (its clock), and the finger steering it
     pub held_at: f64,
     pub finger: Option<u64>,
@@ -138,6 +147,10 @@ impl Bull {
             walk_to: 0.0,
             stride: 0.0,
             cool: 0.0,
+            jolt: 0.0,
+            jolt_v: 0.0,
+            daze: 0.0,
+            tall: false,
             held_at: f64::NEG_INFINITY,
             finger: None,
             plan: Plan::Watch,
@@ -244,6 +257,9 @@ pub struct Puff {
     pub at: [f64; 2],
     pub age: f64,
     pub size: f64,
+    /// the bull that struck (painted in its colours; 2 for two heads meeting), and whether the blow was good
+    pub by: usize,
+    pub good: bool,
 }
 
 pub struct Duel {
@@ -255,6 +271,9 @@ pub struct Duel {
     pub heard: Vec<Heard>,
     /// whether blows count (a round being played, or the bulls playing alone before the first touch)
     pub fighting: bool,
+    /// seconds since the last blow or clash, and its power (the birds start at it)
+    pub since_blow: f64,
+    pub blow_power: f64,
 }
 
 impl Duel {
@@ -269,6 +288,8 @@ impl Duel {
             puffs: Vec::with_capacity(8),
             heard: Vec::with_capacity(16),
             fighting: true,
+            since_blow: 9.0,
+            blow_power: 0.0,
         }
     }
 
@@ -292,6 +313,7 @@ impl Duel {
             b.hurt = 0.0;
             b.walk_to = 0.0;
             b.cool = 0.4;
+            b.tall = false;
         }
     }
 
@@ -328,7 +350,7 @@ impl Duel {
             let threat = self.threat(seats, i);
             let alone = !self.bulls[i].held(t);
             let dodge = self.on[DODGE];
-            if alone {
+            if alone && !self.bulls[i].tall {
                 self.bulls[i].think(dt, threat, dodge);
             }
             self.move_bull(i, dt);
@@ -339,6 +361,7 @@ impl Duel {
         for p in &mut self.puffs {
             p.age += dt;
         }
+        self.since_blow = (self.since_blow + dt).min(60.0);
         self.puffs.retain(|p| p.age < 1.4);
     }
 
@@ -350,13 +373,24 @@ impl Duel {
         let b = &mut self.bulls[i];
         b.cool = (b.cool - dt).max(0.0);
         let gone = b.gone();
-        let aim = if gone { 0.0 } else { b.aim };
+        // a bull walking off hangs its head; the round's winner stands tall
+        let aim = if gone {
+            -0.05
+        } else if b.tall {
+            -0.08
+        } else {
+            b.aim
+        };
         // a heavy skull answers slowly and swings far; a light one is quick and whippy
         let (k, c) = (
             58.0 / skull.max(0.3).sqrt(),
             7.5 / skull.max(0.3).powf(0.25),
         );
-        let droop = (b.hurt / ENOUGH).clamp(0.0, 1.0) * 0.12;
+        let droop = if b.tall {
+            0.0
+        } else {
+            (b.hurt / ENOUGH).clamp(0.0, 1.0) * 0.12
+        };
         let alpha = (k * (aim - droop - b.th) - c * b.om).clamp(-140.0, 140.0);
         b.om += alpha * dt;
         b.th += b.om * dt;
@@ -372,10 +406,14 @@ impl Duel {
         b.sway_v += (-ks * b.sway - cs * b.sway_v) * dt;
         b.sway += b.sway_v * dt;
         b.sway = b.sway.clamp(-0.4 * g.unit, 0.2 * g.unit);
+        // the knocked head springs back; the daze wears off
+        b.jolt_v += (-90.0 * b.jolt - 9.0 * b.jolt_v) * dt;
+        b.jolt = (b.jolt + b.jolt_v * dt).clamp(-0.9, 0.9);
+        b.daze = (b.daze - dt).max(0.0);
         // walking off, or back in
         let dw = b.walk_to - b.walk;
         if dw.abs() > 1e-3 {
-            let v = dw.signum() * (1.1 * dt).min(dw.abs());
+            let v = dw.signum() * (WALK * dt).min(dw.abs());
             b.walk += v;
             b.stride += v.abs() * 7.0;
         }
@@ -444,7 +482,8 @@ impl Duel {
             b.cool = 0.25;
         }
         let at = seats[0].to_screen(mid(head, other));
-        self.puff(at, 0.5 + power.min(1.5) * 0.3);
+        self.puff(at, 0.5 + power.min(1.5) * 0.3, 2, false);
+        self.startle(power * 0.6);
         self.heard.push(Heard::Clash { power });
         true
     }
@@ -502,22 +541,57 @@ impl Duel {
             let o = &mut self.bulls[j];
             // pushed away from the striker: toward the other bull's own -x (its back), the neck swung back
             o.sway_v -= power * g.unit * if brace { 1.1 } else { 2.6 };
-            o.om -= power * 2.2 * (0.5 + along);
+            o.om -= power * 2.8 * (0.5 + along);
             o.hurt += hurt_by;
             o.cool = o.cool.max(0.15);
+            // the struck head is knocked back on its neck, and its eye shut for a beat
+            o.jolt_v -= 6.0 + 10.0 * power.min(1.6);
+            o.daze = o.daze.max(0.35 + 0.45 * power.min(1.5));
         }
-        self.puff(seats[i].to_screen(head), 0.4 + power.min(1.5) * 0.5);
+        // the burst where the ossicones land on the other's neck
+        let a = seats[i].to_local(seats[j].to_screen(self.bulls[j].withers(&g)));
+        let b = self.head_in(seats, j, i);
+        let at = [a[0] + (b[0] - a[0]) * along, a[1] + (b[1] - a[1]) * along];
+        let at = mid(at, head);
+        self.puff(
+            seats[i].to_screen(at),
+            0.4 + power.min(1.5) * 0.5,
+            i,
+            power >= 1.0,
+        );
+        self.startle(power);
         self.heard.push(Heard::Blow { by: i, power });
     }
 
-    fn puff(&mut self, at: [f64; 2], size: f64) {
+    fn puff(&mut self, at: [f64; 2], size: f64, by: usize, good: bool) {
         if !(at[0].is_finite() && at[1].is_finite()) {
             return;
         }
         if self.puffs.len() >= 6 {
             self.puffs.remove(0);
         }
-        self.puffs.push(Puff { at, age: 0.0, size });
+        self.puffs.push(Puff {
+            at,
+            age: 0.0,
+            size,
+            by,
+            good,
+        });
+    }
+
+    /// The birds in the branches start at a blow.
+    fn startle(&mut self, power: f64) {
+        if power.is_finite() {
+            self.blow_power = power.clamp(0.0, 2.0);
+            self.since_blow = 0.0;
+        }
+    }
+
+    /// The round's winner stands tall (or none does).
+    pub fn crown(&mut self, winner: Option<usize>) {
+        for (i, b) in self.bulls.iter_mut().enumerate() {
+            b.tall = Some(i) == winner;
+        }
     }
 
     /// The bull that has had enough, if one has (the more hurt, if both).

@@ -3,7 +3,7 @@
 use crate::canvas::SLOTS;
 use crate::duel::{BRACE, ENOUGH, HEAVY};
 use crate::Giraffes;
-use toy_kit::rounds::{tally, Outcome, Stage};
+use toy_kit::rounds::{Outcome, Stage};
 use toy_kit::Ctx;
 
 fn f(x: f64) -> f32 {
@@ -27,7 +27,15 @@ pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
     };
     s[1] = [left as f32, code, winner, f(g.stood / 1.6)];
     let on = |i: usize| if g.duel.on[i] { 1.0 } else { 0.0 };
-    s[2] = [if g.motion { 1.0 } else { 0.0 }, on(HEAVY), on(BRACE), 0.0];
+    s[2] = [
+        if g.motion { 1.0 } else { 0.0 },
+        on(HEAVY),
+        on(BRACE),
+        f(g.duel.since_blow),
+    ];
+    // the cue in each half before a match (and while it counts in): your bull, your side
+    let cue = matches!(g.stage, Stage::Ready | Stage::Countdown { .. });
+    s[3] = [f(g.duel.blow_power), if cue { 1.0 } else { 0.0 }, 0.0, 0.0];
     let geom = g.duel.geom;
     for i in 0..2 {
         let seat = g.seats.seat(i);
@@ -60,27 +68,65 @@ pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
             f(spread),
         ];
         s[k + 4] = [f(geom.ground), f(geom.deep), f(geom.across), i as f32];
-        // the score's dots along this player's edge
-        let first = g.m.rules().first_to;
-        let score = g.m.scores().get(i).copied().unwrap_or(0);
-        let r = (geom.ground * 0.26).clamp(5.0, 12.0);
-        for (j, d) in tally(seat, score, first, geom.ground * 0.42, r * 3.2)
-            .iter()
-            .take(3)
-            .enumerate()
-        {
-            s[20 + i * 3 + j] = [
-                f(d.at[0] * ppp),
-                f(d.at[1] * ppp),
-                if d.won { 1.0 } else { 0.0 },
-                f(r * ppp),
-            ];
-        }
+        s[k + 5] = [
+            f(b.jolt),
+            if b.daze > 0.0 { 1.0 } else { 0.0 },
+            if b.tall { 1.0 } else { 0.0 },
+            0.0,
+        ];
+        let head = seat.to_screen(b.head(&geom));
+        let cue = g.anchors_named()[i * 3].1;
+        s[k + 6] = [
+            f(head[0] * ppp),
+            f(head[1] * ppp),
+            f(cue[0] * ppp),
+            f(cue[1] * ppp),
+        ];
+        marks(&mut s, g, i);
     }
     for (j, p) in g.duel.puffs.iter().take(6).enumerate() {
         s[26 + j] = [f(p.at[0] * ppp), f(p.at[1] * ppp), f(p.age), f(p.size)];
+        s[32 + j] = [p.by as f32, if p.good { 1.0 } else { 0.0 }, 0.0, 0.0];
     }
     s
+}
+
+/// The score's marks: a row of medallions on the grass in front of bull `i`'s front legs, one filled in its
+/// coat's colours for each round it has won; the newest swells as it fills.
+fn marks(s: &mut [[f32; 4]; SLOTS], g: &Giraffes, i: usize) {
+    let seat = g.seats.seat(i);
+    let geom = g.duel.geom;
+    let ppp = g.ppp;
+    let first = g.m.rules().first_to.clamp(1, 3) as usize;
+    let score = g.m.scores().get(i).copied().unwrap_or(0) as usize;
+    let r = (0.034 * geom.deep).clamp(8.0, 18.0).min(geom.across * 0.05);
+    let age = g.t - g.scored_at[i];
+    for j in 0..first {
+        let at = seat.to_screen([
+            geom.across * 0.5 + (j as f64) * r * 2.9,
+            (geom.ground * 0.58).max(r * 1.25),
+        ]);
+        let fill = if j + 1 < score || (j + 1 == score && !(0.0..0.7).contains(&age)) {
+            1.0
+        } else if j + 1 == score {
+            // swells past full and settles, with the beat
+            let a = age / 0.7;
+            (a * 1.6).min(1.0) + 0.3 * (a * std::f64::consts::PI).sin()
+        } else {
+            0.0
+        };
+        s[20 + i * 3 + j] = [f(at[0] * ppp), f(at[1] * ppp), f(fill), f(r * ppp)];
+        s[38 + i * 3 + j] = [
+            if j + 1 == score {
+                f(age.clamp(0.0, 9.0))
+            } else {
+                9.0
+            },
+            i as f32,
+            0.0,
+            0.0,
+        ];
+    }
 }
 
 fn seat_of(o: Outcome) -> f32 {

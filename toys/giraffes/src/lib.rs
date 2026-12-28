@@ -27,6 +27,14 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (35.1, -1.5);
 /// The longest a round goes before the less hurt bull takes it (seconds).
 const ROUND_MOST_S: f64 = 40.0;
+/// The match's rules: the kit's duel, with time for the round's loser to walk off.
+fn rules() -> Rules {
+    Rules {
+        point_pause: 2.4,
+        ..Rules::duel()
+    }
+}
+
 /// The quickest a bull's guitar plays its run (seconds a note).
 const STEP_S: f64 = 0.035;
 
@@ -42,6 +50,9 @@ pub struct Giraffes {
     stood: f64,
     /// each bull's last guitar note (its clock)
     noted: [f64; 2],
+    /// the scores as last seen, and when each last rose (the toy's clock): the new mark fills with a beat
+    scores: [u32; 2],
+    pub scored_at: [f64; 2],
     motion: bool,
     size: [u32; 2],
     ppp: f64,
@@ -137,6 +148,7 @@ impl Giraffes {
             Stage::Playing { for_s } => {
                 if let Some(l) = self.duel.beaten() {
                     self.duel.give_up(l);
+                    self.duel.crown(Some(1 - l));
                     self.m.point(Outcome::Seat(1 - l));
                 } else if for_s > ROUND_MOST_S {
                     // the low-intensity rule: the bull that stands straighter (less hurt) takes it
@@ -146,6 +158,7 @@ impl Giraffes {
                     } else {
                         let l = if a > b { 0 } else { 1 };
                         self.duel.give_up(l);
+                        self.duel.crown(Some(1 - l));
                         self.m.point(Outcome::Seat(1 - l));
                     }
                 }
@@ -154,6 +167,7 @@ impl Giraffes {
                 // alone before the first touch: a bull that has had enough walks off, and the two start again
                 if let Some(l) = self.duel.beaten() {
                     self.duel.give_up(l);
+                    self.duel.crown(Some(1 - l));
                 }
                 if self.duel.bulls.iter().any(|b| b.walk < -2.9) {
                     self.duel.new_round();
@@ -167,6 +181,14 @@ impl Giraffes {
             _ => 0.0,
         };
         self.stage = stage;
+        // a mark newly won fills with a beat
+        for i in 0..2 {
+            let now = self.m.scores().get(i).copied().unwrap_or(0);
+            if now > self.scores[i] {
+                self.scored_at[i] = self.t;
+            }
+            self.scores[i] = now;
+        }
     }
 }
 
@@ -177,13 +199,19 @@ impl Toy for Giraffes {
         Ok(Giraffes {
             duel,
             seats,
-            m: Match::new(Rules::duel()),
-            canvas: Canvas::new(&ctx.gpu, "giraffes-enamel", include_str!("enamel.wgsl")),
+            m: Match::new(rules()),
+            canvas: Canvas::new(
+                &ctx.gpu,
+                "giraffes-enamel",
+                concat!(include_str!("enamel.wgsl"), include_str!("board.wgsl")),
+            ),
             sound: Sound::default(),
             t: 0.0,
             stage: Stage::Ready,
             stood: 0.0,
             noted: [0.0; 2],
+            scores: [0; 2],
+            scored_at: [f64::NEG_INFINITY; 2],
             motion: !ctx.reduce_motion,
             size: [ctx.width, ctx.height],
             ppp: ctx.ppp,
@@ -287,6 +315,9 @@ impl Toy for Giraffes {
         if let Some(m) = parts.next().and_then(Match::restored) {
             if m.players() == 2 {
                 self.m = m;
+                for (i, sc) in self.scores.iter_mut().enumerate() {
+                    *sc = self.m.scores().get(i).copied().unwrap_or(0);
+                }
             }
         }
     }
