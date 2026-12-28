@@ -30,6 +30,11 @@ pub const RULES: [&str; 3] = [
     "One stone at a time",
 ];
 
+/// How much larger than a stone's size a figure's unit is.
+pub const FIGURE: f64 = 1.25;
+/// How far a standing figure's middle (its hip) is from its feet, in figure units.
+pub const HIP: f64 = 2.6;
+
 /// Where a stone kept off the table is.
 pub const OFF: [f64; 2] = [-1e4, -1e4];
 
@@ -98,6 +103,9 @@ pub struct Penguin {
     /// the computer's bird: watching or dozing on its nest, and when it next thinks
     pub alert: bool,
     pub think: f64,
+    /// driven off: the shove it took (pt a second, dying away) and when it began tumbling (s)
+    pub knock: [f64; 2],
+    pub tumble: f64,
 }
 
 impl Penguin {
@@ -159,8 +167,11 @@ pub struct Colony {
 
 /// A stone's size in pt for a screen.
 pub fn unit(size: [f64; 2]) -> f64 {
-    (size[0].min(size[1]) / 46.0).clamp(5.0, 26.0)
+    (size[0].min(size[1]) / 35.0).clamp(6.5, 34.0)
 }
+
+/// A tier's height, in stones' sizes: each ring laid on the one below.
+pub const STEP: f64 = 0.72;
 
 /// A nest's height (pt) for its count of stones: its full tiers, and the share of the one being laid.
 pub fn height(n: usize, u: f64) -> f64 {
@@ -173,7 +184,7 @@ pub fn height(n: usize, u: f64) -> f64 {
         tiers += (left / c as f64).min(1.0);
         left -= c as f64;
     }
-    (tiers + 1.0) * 0.62 * u
+    (tiers + 1.0) * STEP * u
 }
 
 /// Where the k-th stone of a nest lies, round its centre: (dx, dy, height), and its tier.
@@ -185,10 +196,10 @@ pub fn slot(k: usize, u: f64) -> ([f64; 3], usize) {
             let a =
                 std::f64::consts::TAU * (i as f64 + 0.5 * tier as f64) / *c as f64 + tier as f64;
             // the rings close in as they climb, a mound with a bowl in it
-            let r = u * (2.7 - 0.3 * tier as f64);
+            let r = u * (3.0 - 0.34 * tier as f64);
             let wob = ((k * 7919) % 13) as f64 / 13.0 - 0.5;
             let rr = r + wob * 0.35 * u;
-            return ([rr * a.cos(), rr * a.sin(), tier as f64 * 0.62 * u], tier);
+            return ([rr * a.cos(), rr * a.sin(), tier as f64 * STEP * u], tier);
         }
         first += c;
     }
@@ -224,12 +235,14 @@ impl Colony {
             .map(|i| Penguin {
                 p: c.centre[i],
                 doing: Doing::Sitting,
-                face: seats.seats[i].across(),
+                face: crate::game::frame(seats.seat(i)).1,
                 bill: [None; 3],
                 stride: 0.0,
                 struck: -10.0,
                 alert: false,
                 think: 0.5 + i as f64 * 0.4,
+                knock: [0.0, 0.0],
+                tumble: -10.0,
             })
             .collect();
         c.deal(true);
@@ -260,16 +273,13 @@ impl Colony {
         self.u = unit(self.size);
         let u = self.u;
         self.centre = seats
-            .seats
             .iter()
             .map(|s| {
-                let deep = match s.edge {
-                    crate::game::Edge::Bottom | crate::game::Edge::Top => self.size[1],
-                    _ => self.size[0],
-                };
-                // in from the edge: clear of the home bar, the corner buttons and the back swipe
-                let inset = (0.15 * deep).max(9.0 * u).min(0.3 * deep);
-                s.to_screen([0.0, inset])
+                let [across, deep] = s.size();
+                // near the player's edge, past their row of rounds won: clear of the home bar and the
+                // back swipe, and never more than halfway into the seat
+                let inset = (9.2 * u).min(0.55 * deep);
+                s.to_screen([across * 0.5, inset])
             })
             .collect();
     }
@@ -309,7 +319,7 @@ impl Colony {
                 w * 0.5 + a.cos() * r * (w * 0.5 - margin * u).max(u),
                 h * 0.5 + a.sin() * r * (h * 0.5 - margin * u).max(u),
             ];
-            if self.centre.iter().all(|c| dist(*c, p) > 6.5 * u) {
+            if self.centre.iter().all(|c| dist(*c, p) > 8.5 * u) {
                 return p;
             }
         }
@@ -335,7 +345,7 @@ impl Colony {
                 && p[1] > 2.0 * u
                 && p[0] < self.size[0] - 2.0 * u
                 && p[1] < self.size[1] - 2.0 * u;
-            if inside && self.centre.iter().all(|q| dist(*q, p) > 6.0 * u) {
+            if inside && self.centre.iter().all(|q| dist(*q, p) > 8.0 * u) {
                 return p;
             }
         }
@@ -373,6 +383,8 @@ impl Colony {
             b.p = self.centre[i];
             b.think = 0.3 + 0.5 * i as f64;
             b.struck = -10.0;
+            b.knock = [0.0, 0.0];
+            b.tumble = -10.0;
         }
         self.flooded = vec![false; n];
         self.clock = 0.0;
@@ -429,6 +441,17 @@ impl Colony {
         } else {
             0.0
         }
+    }
+
+    /// Where a bird's body is on the table: on its nest when home, else its hip above its feet.
+    pub fn body(&self, s: usize) -> [f64; 2] {
+        let b = &self.birds[s];
+        if matches!(b.doing, Doing::Sitting | Doing::Display) {
+            return self.centre[s];
+        }
+        let up = self.up(s);
+        let k = HIP * FIGURE * self.u;
+        [b.p[0] + up[0] * k, b.p[1] + up[1] * k]
     }
 
     pub fn watched(&self, s: usize) -> bool {

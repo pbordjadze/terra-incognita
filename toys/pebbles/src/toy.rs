@@ -1,8 +1,8 @@
 //! The toy: fingers to seats and orders, the rounds, the drawings and the camera.
 
 use crate::colony::{dist, Colony, Event, ROUND};
-use crate::game::{Match, MatchEvent, MatchPhase, Rules, Seats};
-use crate::scene::{self, Cast};
+use crate::game::{self, Match, MatchEvent, Seats, Stage, SEATS};
+use crate::scene::{self, Cast, Flag, Show, FLAG_LAY};
 use crate::set::{Set, Solid};
 use crate::sound::{Hit, Sound};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -14,16 +14,12 @@ const DRAWINGS: f64 = 12.0;
 const FRAMES: f64 = 24.0;
 /// The lamp over the table (toward it, from the table).
 const LAMP: [f32; 3] = [-0.5, -0.62, 0.45];
-/// The seats round the table.
-const SEATS: usize = 4;
 /// Seconds without a touch before a seat goes back to the colony.
 const IDLE: f64 = 35.0;
-const RULES: Rules = Rules {
-    players: SEATS,
-    first_to: 3,
-    countdown: 1.2,
-    point_pause: 6.0,
-};
+/// How long the colony's own round's result stands, with nobody playing (s).
+const REST: f64 = 4.5;
+/// How long a match's winner stands before the next match begins by itself (s).
+const WON_HOLD: f64 = 7.0;
 
 const CAMERA: &str = include_str!("camera.wgsl");
 const PRINT: &str = include_str!("print.wgsl");
@@ -48,6 +44,7 @@ pub struct Pebbles {
     camera: Backdrop,
     solids: Vec<Solid>,
     fingers: Vec<Finger>,
+    flags: Vec<Flag>,
     sound: Sound,
     drawn: Option<i64>,
     drawing: i64,
@@ -56,7 +53,9 @@ pub struct Pebbles {
     ppp: f64,
     still: bool,
     /// the colony's own round ended (nobody playing): when it ended
-    rested: Option<f64>,
+    rested: Option<(Option<usize>, f64)>,
+    /// the iris over the dry nest: where (pt) and how far closed (0 open .. 1)
+    iris: ([f64; 2], f64),
     /// the music box: where the cylinder is (notes) and how wound its spring is (0..1)
     cylinder: f64,
     spring: f64,
@@ -72,7 +71,10 @@ impl Pebbles {
 
     /// Whether the birds take orders: in a round, and while its stones are dealt.
     fn orders(&self) -> bool {
-        matches!(self.game.phase, MatchPhase::Playing | MatchPhase::Countdown)
+        matches!(
+            self.game.stage(),
+            Stage::Playing { .. } | Stage::Countdown { .. }
+        )
     }
 
     fn any_human(&self) -> bool {
@@ -88,10 +90,10 @@ impl Pebbles {
     fn down(&mut self, ctx: &mut Ctx, e: &PointerEvent, seat: usize) {
         let p = [e.x, e.y];
         let u = self.colony.u;
-        if self.game.touch(self.t) {
-            // a new match: the stones dealt out at once, so this touch already sends its bird
-            self.match_events();
-        }
+        // a new match (from Ready, or once the winner has stood): the stones dealt out at once, so this
+        // touch already sends its bird
+        self.game.touch(self.t);
+        self.match_events();
         let h = &mut self.colony.hands[seat];
         h.human = true;
         h.last = self.t;
@@ -106,6 +108,17 @@ impl Pebbles {
             on_nest,
             sent: p,
         });
+        // its seat's mark laid where it came down
+        self.flags.retain(|f| f.id != e.id);
+        if self.flags.len() < 24 {
+            self.flags.push(Flag {
+                id: e.id,
+                seat,
+                at: p,
+                born: self.t,
+                gone: None,
+            });
+        }
         if on_nest {
             self.reguard(seat);
         } else if self.orders() {
@@ -133,6 +146,18 @@ impl Pebbles {
             f.sent = p;
             self.colony.send(seat, p);
         }
+        // the mark follows the finger: taken up and laid again where it has gone
+        let t = self.t;
+        if let Some(fl) = self
+            .flags
+            .iter_mut()
+            .find(|f| f.id == e.id && f.gone.is_none())
+        {
+            if dist(fl.at, p) > 2.5 * u {
+                fl.at = p;
+                fl.born = t - FLAG_LAY * 0.5;
+            }
+        }
     }
 
     fn up(&mut self, e: &PointerEvent) {
@@ -143,13 +168,17 @@ impl Pebbles {
             }
             self.reguard(f.seat);
         }
+        let t = self.t;
+        for fl in self.flags.iter_mut().filter(|f| f.id == e.id) {
+            fl.gone.get_or_insert(t.max(fl.born + FLAG_LAY));
+        }
     }
 
     /// The match's moments: a new round deals the stones back out, and the spring is wound.
     fn match_events(&mut self) {
         for ev in self.game.take_events() {
             match ev {
-                MatchEvent::Started => {
+                MatchEvent::Started(_) => {
                     self.colony.deal(false);
                     self.spring = 1.0;
                     for k in 0..6 {
@@ -159,8 +188,7 @@ impl Pebbles {
                         });
                     }
                 }
-                MatchEvent::Go => {}
-                MatchEvent::Point(_) | MatchEvent::Won(_) => {}
+                _ => {}
             }
         }
     }
@@ -275,57 +303,99 @@ impl Pebbles {
         let t = self.t;
         self.game.update(t);
         self.match_events();
-        match self.game.phase {
-            MatchPhase::Ready => {
-                // nobody playing: the colony plays its own rounds, rests at the end of each, and deals again
-                if let Some(end) = self.rested {
-                    self.colony.step(dt, false);
-                    if t - end > RULES.point_pause {
-                        self.rested = None;
-                        self.colony.deal(false);
-                        self.spring = 1.0;
-                    }
-                } else {
-                    self.colony.step(dt, true);
-                    if self.colony.over() {
-                        self.finish();
-                        self.rested = Some(t);
-                    }
-                }
-            }
-            MatchPhase::Playing => {
+        match self.game.stage() {
+            Stage::Ready => self.own_round(dt),
+            Stage::Playing { .. } => {
                 self.rested = None;
                 self.colony.step(dt, true);
                 if self.colony.over() {
                     let who = self.finish();
-                    self.game.point(who, t);
+                    self.game.point(game::outcome(who));
+                    self.match_events();
                 }
             }
-            MatchPhase::Countdown => {
+            Stage::Countdown { .. } => {
                 self.colony.drain(dt);
                 self.colony.step(dt, false);
             }
-            MatchPhase::Point | MatchPhase::Won => self.colony.step(dt, false),
+            Stage::Point { .. } => self.colony.step(dt, false),
+            Stage::Won { for_s, .. } => {
+                self.colony.step(dt, false);
+                // the winner stands a while, then (with the players still there) the next match begins
+                if for_s > WON_HOLD && self.fingers.is_empty() {
+                    self.game.restart();
+                    self.game.touch(t);
+                    self.match_events();
+                }
+            }
         }
-        if matches!(self.game.phase, MatchPhase::Ready | MatchPhase::Playing) {
+        let resting = self.rested.is_some() || game::standing(&self.game).is_some();
+        if matches!(self.game.stage(), Stage::Ready | Stage::Playing { .. }) && !resting {
             let k = (self.colony.clock / ROUND).clamp(0.0, 1.0);
             self.spring = (1.0 - k * k * 0.8).min(self.spring);
-        } else if matches!(self.game.phase, MatchPhase::Point | MatchPhase::Won)
-            || self.rested.is_some()
-        {
+        } else if resting {
             self.spring = (self.spring - dt * 0.12).max(0.0);
         }
-        if self
-            .rested
-            .is_some_and(|end| t - end > RULES.point_pause * 0.5)
-        {
-            self.colony.drain(dt * 0.5);
+        self.close_iris(dt);
+    }
+
+    /// Nobody playing: the colony plays its own rounds, its result standing a while at the end of each.
+    fn own_round(&mut self, dt: f64) {
+        let t = self.t;
+        if let Some((_, end)) = self.rested {
+            self.colony.step(dt, false);
+            if t - end > REST * 0.6 {
+                self.colony.drain(dt * 0.5);
+            }
+            if t - end > REST {
+                self.rested = None;
+                self.colony.deal(false);
+                self.spring = 1.0;
+            }
+        } else {
+            self.colony.step(dt, true);
+            if self.colony.over() {
+                let who = self.finish();
+                self.rested = Some((who, t));
+            }
+        }
+    }
+
+    /// The iris: as a round's result stands the lamp closes in on the dry nest and the rest of the table
+    /// goes dark, then opens again for the next round.
+    fn close_iris(&mut self, dt: f64) {
+        let t = self.t;
+        let (who, age, hold) = match (game::standing(&self.game), self.rested) {
+            (Some((w, age)), _) => {
+                let hold = match self.game.stage() {
+                    Stage::Won { .. } => WON_HOLD + 60.0,
+                    _ => self.game.rules().point_pause,
+                };
+                (w, age, hold)
+            }
+            (None, Some((w, end))) => (w, t - end, REST),
+            _ => (None, 0.0, 0.0),
+        };
+        let want = match who {
+            // closing for 0.8 s, held, opening over the last 0.9 s
+            Some(_) if age < hold - 0.9 => (age / 0.8).clamp(0.0, 1.0),
+            Some(_) => ((hold - age) / 0.9).clamp(0.0, 1.0),
+            None => 0.0,
+        };
+        if let Some(w) = who {
+            self.iris.0 = self.nest(w);
+        }
+        // a drawing's step at a time, as an iris turned by hand between exposures
+        let k = (dt * 6.0).min(1.0);
+        self.iris.1 += (want - self.iris.1) * k;
+        if !self.iris.1.is_finite() {
+            self.iris.1 = 0.0;
         }
     }
 
     fn finish(&mut self) -> Option<usize> {
         let who = self.colony.finish();
-        if let Some(s) = who {
+        if who.is_some() {
             self.sound.hit(Hit::Call {
                 freq: 230.0,
                 long: 1.6,
@@ -339,12 +409,11 @@ impl Pebbles {
                     pan: 0.0,
                 });
             }
-            let _ = s;
         }
         who
     }
 
-    /// Seats nobody has touched for a while go back to the colony.
+    /// Seats nobody has touched for a while go back to the colony; flags taken up are forgotten.
     fn idle(&mut self) {
         let t = self.t;
         for (s, h) in self.colony.hands.iter_mut().enumerate() {
@@ -354,28 +423,28 @@ impl Pebbles {
                 h.guard = false;
             }
         }
-        if !self.any_human() && self.game.phase != MatchPhase::Ready {
-            self.game.idle(t);
+        if !self.any_human() && self.game.stage() != Stage::Ready {
+            self.game.restart();
             self.rested = None;
         }
+        self.flags
+            .retain(|f| f.gone.is_none_or(|g| t - g < FLAG_LAY + 0.2) && f.born <= t + 1.0);
     }
 
     fn draw_set(&mut self, ctx: &mut Ctx, d: i64) {
         let hand = if self.still { 0.0 } else { 1.0 };
-        scene::lay(
-            &self.colony,
-            &mut self.cast,
-            &self.seats,
-            self.game.scores(),
-            self.game.first_to(),
+        let show = Show {
+            seats: &self.seats,
+            game: &self.game,
+            flags: &self.flags,
             d,
-            self.t,
-            self.ppp,
+            t: self.t,
+            ppp: self.ppp,
             hand,
-            &mut self.solids,
-        );
+        };
+        scene::lay(&self.colony, &mut self.cast, &show, &mut self.solids);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        let lens = 1.5 * self.size[0].max(self.size[1]) as f32;
+        let lens = 1.1 * self.size[0].max(self.size[1]) as f32;
         let un = (self.colony.u * self.ppp) as f32;
         self.set
             .render(&ctx.gpu, &mut enc, &self.solids, LAMP, lens, un);
@@ -387,10 +456,10 @@ impl Pebbles {
                 (self.colony.water * self.ppp) as f32,
                 un,
                 (d.rem_euclid(10_000)) as f32,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
+                (self.iris.0[0] * self.ppp) as f32,
+                (self.iris.0[1] * self.ppp) as f32,
+                (10.5 * self.colony.u * self.ppp) as f32,
+                self.iris.1 as f32,
                 self.ppp as f32,
             ],
         };
@@ -417,7 +486,7 @@ impl Pebbles {
         Pebbles {
             seats,
             colony,
-            game: Match::new(RULES),
+            game: Match::new(game::rules()),
             cast: Cast::new(SEATS),
             set,
             plate,
@@ -425,6 +494,7 @@ impl Pebbles {
             camera,
             solids: Vec::with_capacity(1024),
             fingers: Vec::new(),
+            flags: Vec::new(),
             sound: Sound::default(),
             drawn: None,
             drawing: 0,
@@ -433,6 +503,7 @@ impl Pebbles {
             ppp,
             still: ctx.reduce_motion,
             rested: None,
+            iris: ([0.0, 0.0], 0.0),
             cylinder: 0.0,
             spring: 0.8,
         }
@@ -538,19 +609,24 @@ impl Toy for Pebbles {
 
     fn paused(&mut self) {
         self.fingers.clear();
-        self.seats.clear();
+        self.flags.clear();
+        self.seats.lift_all();
         for s in 0..self.colony.hands.len() {
             self.colony.guard(s, false);
         }
     }
 
     fn save(&self) -> Option<String> {
-        serde_json::to_string(self.game.scores()).ok()
+        Some(self.game.save())
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        if let Ok(v) = serde_json::from_str::<Vec<u32>>(saved) {
-            self.game.restore_scores(&v);
+        // a match given back whole and of this table's shape; the round in play starts again from its deal
+        if let Some(m) = Match::restored(saved).filter(|m| m.rules() == &game::rules()) {
+            self.game = m;
+            if !matches!(self.game.stage(), Stage::Ready | Stage::Won { .. }) {
+                self.colony.deal(true);
+            }
         }
     }
 

@@ -4,12 +4,11 @@
 
 use crate::colony::{dist, height, Colony, Doing, Where};
 use crate::figure::{self, Bit, Pose};
-use crate::game::{tally, Seats};
+use crate::game::{self, tally, Match, Seats};
 use crate::rng::Rng;
 use crate::set::Solid;
 
-/// How much larger than a stone's size a figure's unit is.
-pub const FIGURE: f64 = 1.4;
+pub use crate::colony::FIGURE;
 
 /// What the drawing remembers between drawings: each bird's figure and which way it last faced.
 pub struct Cast {
@@ -20,7 +19,9 @@ pub struct Cast {
 impl Cast {
     pub fn new(n: usize) -> Cast {
         Cast {
-            bits: (0..n).map(|i| figure::bits(17 + i as u64 * 101)).collect(),
+            bits: (0..n)
+                .map(|i| figure::bits(17 + i as u64 * 101, game::mark(i)))
+                .collect(),
             facing: (0..n)
                 .map(|i| if i % 2 == 0 { 1.0 } else { -1.0 })
                 .collect(),
@@ -112,24 +113,63 @@ fn solid(p: [f64; 2], z: f64, r: [f64; 3], turn: f64, look: Look, ppp: f64) -> S
     }
 }
 
+/// A finger's mark where it came down: its seat's mark laid in pale pebbles, one a drawing, and taken up
+/// again a moment after the finger lifts.
+#[derive(Clone, Copy, Debug)]
+pub struct Flag {
+    pub id: u64,
+    pub seat: usize,
+    pub at: [f64; 2],
+    pub born: f64,
+    pub gone: Option<f64>,
+}
+
+/// How long a flag takes to lay and to take up (s).
+pub const FLAG_LAY: f64 = 0.35;
+
+/// What else a drawing shows: the seats, the match (for the rows of rounds won), the fingers' flags.
+pub struct Show<'a> {
+    pub seats: &'a Seats,
+    pub game: &'a Match,
+    pub flags: &'a [Flag],
+    pub d: i64,
+    pub t: f64,
+    pub ppp: f64,
+    pub hand: f64,
+}
+
 /// Lays out drawing `d`: every stone, egg and figure, into `out` (px, `ppp` pixels a point).
-#[allow(clippy::too_many_arguments)] // the drawing's whole state, passed once a drawing
-pub fn lay(
-    c: &Colony,
-    cast: &mut Cast,
-    seats: &Seats,
-    scores: &[u32],
-    first_to: u32,
-    d: i64,
-    t: f64,
-    ppp: f64,
-    hand: f64,
-    out: &mut Vec<Solid>,
-) {
+pub fn lay(c: &Colony, cast: &mut Cast, show: &Show, out: &mut Vec<Solid>) {
     out.clear();
+    let (t, ppp, hand) = (show.t, show.ppp, show.hand);
     let u = c.u;
-    let mut rng = Rng::new(d as u64 ^ 0x5EED);
+    let mut rng = Rng::new(show.d as u64 ^ 0x5EED);
     let wet = |z: f64| if c.water > z { 1.0 } else { 0.0 };
+    let mut places = Vec::with_capacity(64);
+    // each nest's mark, laid flat in pale quartz in the grit round it
+    for s in 0..c.nests.len() {
+        let seat = show.seats.seat(s);
+        // each shape as large as it must be to show round the mound: the ring just outside it, the
+        // cross's arms and the triangle's and square's corners standing out past it
+        let m = game::mark(s);
+        let r = match m {
+            game::Mark::Ring => 5.2,
+            game::Mark::Cross => 6.4,
+            game::Mark::Triangle | game::Mark::Square => 7.4,
+        };
+        game::pebbles(m, r * u, 1.2 * u, &mut places);
+        for (k, q) in places.iter().enumerate() {
+            let p = local(seat, c.centre[s], *q);
+            out.push(solid(
+                p,
+                0.0,
+                [0.62 * u, 0.5 * u, 0.42 * u],
+                k as f64 * 1.3,
+                Look(0.84, 300.0 + (s * 40 + k) as f32, wet(0.0)),
+                ppp,
+            ));
+        }
+    }
     // the loose stones and the nests' stones (those in a bill go with the figure)
     for (i, st) in c.stones.iter().enumerate() {
         if matches!(st.at, Where::Bill(_)) || st.at == Where::Loose(crate::colony::OFF) {
@@ -162,21 +202,88 @@ pub fn lay(
     for s in 0..c.nests.len() {
         eggs(c, s, ppp, out);
         bird(c, cast, s, t, &mut rng, ppp, hand, out);
-        // the rounds this seat has won: white quartz along its edge
-        let seat = &seats.seats[s.min(seats.len() - 1)];
-        let inset = dist(c.centre[s], seat.at);
-        let score = scores.get(s).copied().unwrap_or(0);
-        for (k, q) in tally(score, first_to, u, inset).into_iter().enumerate() {
-            let p = seat.to_screen(q);
+        rounds_won(c, show, s, &mut places, out);
+    }
+    for f in show.flags {
+        flag(c, show, f, &mut places, out);
+    }
+}
+
+/// A point `q` (pt) in a seat's frame about `centre`, on the screen.
+fn local(seat: &crate::game::Seat, centre: [f64; 2], q: [f64; 2]) -> [f64; 2] {
+    let (up, right) = game::frame(seat);
+    [
+        centre[0] + q[0] * right[0] + q[1] * up[0],
+        centre[1] + q[0] * right[1] + q[1] * up[1],
+    ]
+}
+
+/// The rounds a seat has won: a row of its marks along its edge, laid in white quartz for each round
+/// won (the newest laid a pebble a drawing as its result stands), in dark basalt for the rounds to come.
+fn rounds_won(c: &Colony, show: &Show, s: usize, places: &mut Vec<[f64; 2]>, out: &mut Vec<Solid>) {
+    let u = c.u;
+    let seat = show.seats.seat(s);
+    let m = show.game;
+    let score = m.scores().get(s).copied().unwrap_or(0);
+    let first_to = m.rules().first_to;
+    // the newest round won is laid while its result stands
+    let laying = match game::standing(m) {
+        Some((Some(w), age)) if w == s && score > 0 => Some(((age - 0.6) / 1.2).clamp(0.0, 1.0)),
+        _ => None,
+    };
+    game::pebbles(game::mark(s), 1.2 * u, 0.78 * u, places);
+    let n = places.len();
+    for (j, mark) in tally(seat, score, first_to, 2.0 * u, 3.6 * u)
+        .into_iter()
+        .enumerate()
+    {
+        let newest = mark.won && j + 1 == score as usize;
+        let shown = match laying {
+            Some(k) if newest => (k * n as f64).ceil() as usize,
+            _ => n,
+        };
+        for (k, q) in places.iter().enumerate() {
+            let p = local(seat, mark.at, *q);
+            let white = mark.won && k < shown;
+            let (r, z, grey) = if white {
+                (0.48 * u, 0.0, 0.96)
+            } else {
+                (0.36 * u, -0.2 * u, 0.16)
+            };
             out.push(solid(
                 p,
-                0.0,
-                [0.95 * u, 0.8 * u, 0.6 * u],
-                k as f64 * 0.7,
-                Look(0.97, 400.0 + k as f32, 0.0),
-                ppp,
+                z,
+                [r * 1.1, r, r * 0.7],
+                (k + j) as f64 * 0.9,
+                Look(grey, 500.0 + (s * 60 + j * 12 + k) as f32, 0.0),
+                show.ppp,
             ));
         }
+    }
+}
+
+/// A finger's flag: its seat's mark in pale pebbles, laid one a drawing, taken up the same way.
+fn flag(c: &Colony, show: &Show, f: &Flag, places: &mut Vec<[f64; 2]>, out: &mut Vec<Solid>) {
+    let u = c.u;
+    let seat = show.seats.seat(f.seat);
+    game::pebbles(game::mark(f.seat), 1.5 * u, 0.85 * u, places);
+    let n = places.len() as f64;
+    let laid = ((show.t - f.born) / FLAG_LAY).clamp(0.0, 1.0);
+    let lifted = f
+        .gone
+        .map_or(0.0, |g| ((show.t - g) / FLAG_LAY).clamp(0.0, 1.0));
+    let from = (lifted * n).ceil() as usize;
+    let to = (laid * n).ceil() as usize;
+    for (k, q) in places.iter().enumerate().take(to).skip(from) {
+        let p = local(seat, f.at, *q);
+        out.push(solid(
+            p,
+            0.0,
+            [0.46 * u, 0.4 * u, 0.36 * u],
+            k as f64 * 0.8,
+            Look(0.95, 700.0 + k as f32, 0.0),
+            show.ppp,
+        ));
     }
 }
 
@@ -202,6 +309,35 @@ fn eggs(c: &Colony, s: usize, ppp: f64, out: &mut Vec<Solid>) {
     }
 }
 
+/// A bird's forward and up on the screen: a thief driven off goes head over heels, turning right over as
+/// it is shoved back.
+fn axes(c: &Colony, s: usize, fwd: [f64; 2], up: [f64; 2], facing: f64) -> ([f64; 2], [f64; 2]) {
+    let b = &c.birds[s];
+    if !matches!(b.doing, Doing::Beaten(_)) {
+        return (fwd, up);
+    }
+    let k = ((c.clock - b.tumble) / 0.9).clamp(0.0, 1.0);
+    let a = std::f64::consts::TAU * (1.0 - (1.0 - k) * (1.0 - k)) * -facing;
+    let (sn, cs) = a.sin_cos();
+    let turn = |v: [f64; 2]| [v[0] * cs - v[1] * sn, v[0] * sn + v[1] * cs];
+    (turn(fwd), turn(up))
+}
+
+/// An owner striking lunges off its nest at the thief, and settles back (pt).
+fn lunge(c: &Colony, s: usize) -> [f64; 2] {
+    let b = &c.birds[s];
+    let struck = c.clock - b.struck;
+    if (0.0..0.7).contains(&struck) && b.home() {
+        let k = (struck / 0.7 * std::f64::consts::PI).sin() * 2.2 * c.u;
+        let l = (b.face[0] * b.face[0] + b.face[1] * b.face[1])
+            .sqrt()
+            .max(1e-6);
+        [b.face[0] / l * k, b.face[1] / l * k]
+    } else {
+        [0.0, 0.0]
+    }
+}
+
 #[allow(clippy::too_many_arguments)] // one bird of the drawing
 fn bird(
     c: &Colony,
@@ -222,22 +358,35 @@ fn bird(
     if side.abs() > 0.3 && !b.home() {
         cast.facing[s] = side.signum();
     }
-    let fwd = [perp[0] * cast.facing[s], perp[1] * cast.facing[s]];
+    let (fwd, up) = axes(
+        c,
+        s,
+        [perp[0] * cast.facing[s], perp[1] * cast.facing[s]],
+        up,
+        cast.facing[s],
+    );
     let pose = pose(c, s, t);
     let f = figure::frames(&pose);
     let home = matches!(b.doing, Doing::Sitting | Doing::Wet | Doing::Display);
     // a flooded bird stands off its sunken nest, in the water beside it, so the nests show their heights
     let wet = b.doing == Doing::Wet;
     let aside = if wet { 5.6 * c.u } else { 0.0 };
+    let lunge = lunge(c, s);
     let origin = if home {
         // the bird over its eggs, its middle on the nest's
         let h = f.body.0;
         [
-            c.centre[s][0] - (h[0] * fwd[0] + h[1] * up[0]) * u - fwd[0] * aside,
-            c.centre[s][1] - (h[0] * fwd[1] + h[1] * up[1]) * u - fwd[1] * aside,
+            c.centre[s][0] - (h[0] * fwd[0] + h[1] * up[0]) * u - fwd[0] * aside + lunge[0],
+            c.centre[s][1] - (h[0] * fwd[1] + h[1] * up[1]) * u - fwd[1] * aside + lunge[1],
         ]
     } else {
-        b.p
+        // its feet where it stands; a tumbling bird turns about its middle
+        let h = f.body.0;
+        let m = c.body(s);
+        [
+            m[0] - (h[0] * fwd[0] + h[1] * up[0]) * u,
+            m[1] - (h[0] * fwd[1] + h[1] * up[1]) * u,
+        ]
     };
     let base = c.lift(s).max(if home && !wet {
         height(c.nests[s].len(), c.u)

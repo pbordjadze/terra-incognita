@@ -19,6 +19,8 @@ pub enum Part {
     Flipper,
     Foot(u8),
     Tail,
+    /// the seat's mark, laid in small dark pebbles on the white belly
+    Mark,
 }
 
 /// One stone of the figure: its part, where it sits in the part (the part's own frame), its size and grey.
@@ -75,8 +77,8 @@ fn pack(step: f64, lo: [f64; 2], hi: [f64; 2], inside: impl Fn([f64; 2]) -> bool
     out
 }
 
-/// The figure's stones: the same for a bird all its life (its seed).
-pub fn bits(seed: u64) -> Vec<Bit> {
+/// The figure's stones: the same for a bird all its life (its seed), its seat's mark on its belly.
+pub fn bits(seed: u64, mark: crate::game::Mark) -> Vec<Bit> {
     let mut r = Rng::new(seed);
     let mut out = Vec::new();
     let mut put = |part: Part, at: [f64; 2], rad: f64, grey: f64, r: &mut Rng| {
@@ -141,8 +143,24 @@ pub fn bits(seed: u64) -> Vec<Bit> {
         put(Part::Foot(f), [0.42, 0.02], 0.22, 0.7, &mut r);
     }
     put(Part::Tail, [0.0, 0.0], 0.3, 0.1, &mut r);
+    let mut places = Vec::new();
+    crate::game::pebbles(mark, 0.62, 0.3, &mut places);
+    for q in places {
+        // in the figure's frame the mark's "away" is the bird's head
+        out.push(Bit {
+            part: Part::Mark,
+            at: [BELLY[0] + q[0], BELLY[1] + q[1]],
+            r: 0.17,
+            grey: 0.05,
+            seed: (r.unit() * 1000.0) as f32,
+            long: 1.0,
+        });
+    }
     out
 }
+
+/// The belly's middle, from the hip.
+const BELLY: [f64; 2] = [0.66, 0.15];
 
 fn rot(p: [f64; 2], a: f64) -> [f64; 2] {
     let (s, c) = a.sin_cos();
@@ -198,7 +216,7 @@ pub fn frames(p: &Pose) -> Frames {
 /// Where a stone of the figure lies in a pose (figure units).
 pub fn place(b: &Bit, f: &Frames, p: &Pose) -> [f64; 2] {
     match b.part {
-        Part::Body => add(f.body.0, rot(b.at, f.body.1)),
+        Part::Body | Part::Mark => add(f.body.0, rot(b.at, f.body.1)),
         Part::Head | Part::Eye | Part::Pupil => add(f.head.0, rot(b.at, f.head.1)),
         Part::Bill => {
             // the lower stone drops as the bill opens
@@ -219,6 +237,7 @@ pub fn layer(b: &Bit) -> f64 {
         Part::Head | Part::Bill => 0.12,
         Part::Flipper => 0.45,
         Part::Eye => 0.35,
+        Part::Mark => 0.22,
         Part::Pupil => 0.55,
     }
 }

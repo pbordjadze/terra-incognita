@@ -8,6 +8,11 @@ const PACE: f64 = 25.0;
 const STRIDE: f64 = 1.5;
 /// The longest a level finish runs on, seconds.
 const EXTRA: f64 = 12.0;
+/// How far from a rival's nest's middle a thief stands to reach in (stones' sizes): its figure beside
+/// the owner's, not over it.
+const STANDOFF: f64 = 5.4;
+/// How long a beaten thief tumbles back (s).
+const BEATEN: f64 = 0.9;
 
 impl Colony {
     /// One step of `dt` seconds. `playing`: a round is on (the birds take orders and the melt comes).
@@ -23,6 +28,7 @@ impl Colony {
             }
             self.walk(s, dt);
         }
+        self.part(dt);
         self.ease(dt);
     }
 
@@ -91,12 +97,15 @@ impl Colony {
                 _ => None,
             },
             Doing::Raiding(r) => {
+                // its body beside the rival's nest, on the side it comes from: its feet below that
                 let c = self.centre[r];
-                let d = [b.p[0] - c[0], b.p[1] - c[1]];
+                let m = self.body(s);
+                let d = [m[0] - c[0], m[1] - c[1]];
                 let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
+                let off = [m[0] - b.p[0], m[1] - b.p[1]];
                 Some([
-                    c[0] + d[0] / l * 3.4 * self.u,
-                    c[1] + d[1] / l * 3.4 * self.u,
+                    c[0] + d[0] / l * STANDOFF * self.u - off[0],
+                    c[1] + d[1] / l * STANDOFF * self.u - off[1],
                 ])
             }
             Doing::Home | Doing::Beaten(_) => Some(self.centre[s]),
@@ -108,8 +117,13 @@ impl Colony {
         let u = self.u;
         let doing = self.birds[s].doing;
         if let Doing::Beaten(until) = doing {
-            // flinching under the blows a moment, then off home
+            // shoved back under the blows, tumbling over, then off home
             if self.clock < until && self.clock > 0.0 {
+                let b = &mut self.birds[s];
+                b.p = [b.p[0] + b.knock[0] * dt, b.p[1] + b.knock[1] * dt];
+                let k = (-4.5 * dt).exp();
+                b.knock = [b.knock[0] * k, b.knock[1] * k];
+                self.keep_on_table(s);
                 return;
             }
             self.birds[s].doing = Doing::Home;
@@ -194,9 +208,62 @@ impl Colony {
                 self.birds[s].p[0] - self.centre[r][0],
                 self.birds[s].p[1] - self.centre[r][1],
             ];
-            self.birds[s].doing = Doing::Beaten(self.clock + 0.75);
+            // the thief is shoved straight back from the nest and goes over
+            let c = self.centre[r];
+            let m = self.body(s);
+            let d = [m[0] - c[0], m[1] - c[1]];
+            let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
+            let shove = 14.0 * self.u;
+            self.birds[s].knock = [d[0] / l * shove, d[1] / l * shove];
+            self.birds[s].tumble = self.clock;
+            self.birds[s].doing = Doing::Beaten(self.clock + BEATEN);
             self.events.push(Event::Struck { seat: r });
         }
+    }
+
+    /// Birds out walking keep a body's width apart, so two never lie over each other as one shape.
+    fn part(&mut self, dt: f64) {
+        let u = self.u;
+        let room = 4.4 * u;
+        let n = self.birds.len();
+        for a in 0..n {
+            for b in (a + 1)..n {
+                let (pa, pb) = (self.body(a), self.body(b));
+                let d = [pb[0] - pa[0], pb[1] - pa[1]];
+                let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
+                if l >= room {
+                    continue;
+                }
+                let dir = if l > 1e-6 {
+                    [d[0] / l, d[1] / l]
+                } else {
+                    [1.0, 0.0]
+                };
+                let push = (room - l).min(12.0 * u * dt);
+                // a bird on its nest holds its ground; one walking gives way
+                let (ma, mb) = match (self.birds[a].home(), self.birds[b].home()) {
+                    (true, true) => continue,
+                    (true, false) => (0.0, 1.0),
+                    (false, true) => (1.0, 0.0),
+                    _ => (0.5, 0.5),
+                };
+                let ba = &mut self.birds[a].p;
+                *ba = [ba[0] - dir[0] * push * ma, ba[1] - dir[1] * push * ma];
+                let bb = &mut self.birds[b].p;
+                *bb = [bb[0] + dir[0] * push * mb, bb[1] + dir[1] * push * mb];
+            }
+        }
+        for s in 0..n {
+            self.keep_on_table(s);
+        }
+    }
+
+    fn keep_on_table(&mut self, s: usize) {
+        let m = 2.0 * self.u;
+        let [w, h] = self.size;
+        let p = &mut self.birds[s].p;
+        p[0] = p[0].clamp(m.min(w * 0.5), (w - m).max(w * 0.5));
+        p[1] = p[1].clamp(m.min(h * 0.5), (h - m).max(h * 0.5));
     }
 
     /// The bill closes on the stone (or stones).

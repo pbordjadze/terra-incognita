@@ -4,6 +4,8 @@
 //     (a stone standing higher shades what lies lower beside it), and the dark where stones crowd
 //   the melt: water standing at a level (p0.x, px), dark over what it covers, the farmhouse window over
 //     the table mirrored in it and broken by ripples new in every drawing; the edge wet
+//   the iris: as a round's result stands the lamp is drawn in to a pool over the dry nest (p0.w, p1.x its
+//     middle in px; p1.y its radius; p1.z how far closed), the rest of the table sinking into the dark
 // p0.y: a stone's size in px; p0.z: the drawing.
 
 const LAMP: vec3<f32> = vec3<f32>(-0.5, -0.62, 0.45);
@@ -36,12 +38,13 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let l2 = normalize(LAMP.xy);
   let climb = LAMP.z / length(LAMP.xy);
   var lit = 1.0;
-  let stepl = 0.32 * un;
-  for (var k = 1; k <= 10; k = k + 1) {
+  // (far enough that a tall nest's shadow is longer than a low one's, so its height reads from above)
+  let stepl = 0.44 * un;
+  for (var k = 1; k <= 14; k = k + 1) {
     let d = f32(k) * stepl;
     let hq = height_at(px + l2 * d);
     let over = hq - (h + d * climb);
-    lit = min(lit, 1.0 - 0.6 * smoothstep(0.0, 0.35 * un, over));
+    lit = min(lit, 1.0 - 0.68 * smoothstep(0.0, 0.35 * un, over));
   }
   // where stones crowd round a low place the lamp reaches less
   var ring = 0.0;
@@ -77,5 +80,13 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     lum = lum * 0.8;
   }
 
+  // the iris over the dry nest: a soft pool of the lamp's light, the rest of the table dark
+  let close = clamp(u.p1.z, 0.0, 1.0);
+  if (close > 0.0) {
+    let r = max(u.p1.y, 1.0);
+    let off = length(px - vec2<f32>(u.p0.w, u.p1.x)) / r;
+    let pool = 1.0 - smoothstep(0.75, 1.25, off);
+    lum = lum * mix(1.0, mix(0.16, 1.12, pool), close);
+  }
   return vec4<f32>(lum, lum, lum, 1.0);
 }

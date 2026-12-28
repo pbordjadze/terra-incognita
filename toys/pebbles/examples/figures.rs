@@ -68,7 +68,7 @@ fn main() {
             },
         ),
     ];
-    let b = bits(17);
+    let b = bits(17, pebbles::game::Mark::Triangle);
     let (w, h) = (1400usize, 260usize);
     let mut px = vec![136u8; w * h];
     for (k, (_, p)) in poses.iter().enumerate() {
