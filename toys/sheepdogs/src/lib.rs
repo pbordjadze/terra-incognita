@@ -392,7 +392,7 @@ impl Toy for Sheepdogs {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The first sheepdog trial in Britain was run here, by Bala, in 1873. Why do the sheep go where the dog sends them?",
+            "The first recorded sheepdog trial in Britain was run here, by Bala, in 1873. Why do the sheep go where the dog sends them?",
             "Each runs from a dog and keeps to its nearest few. Get behind them and the flock moves as one. The rules are above.",
             "One of you at each end. Your finger is your dog. Pen more than half the flock to win the round, three rounds the match.",
         ]))
