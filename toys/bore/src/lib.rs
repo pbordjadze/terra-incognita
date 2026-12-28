@@ -493,25 +493,25 @@ impl Toy for Bore {
             Exhibit::look(
                 "Little Tadpoles Looking for Mama",
                 "Te Wei, Shanghai Animation Film Studio, 1960",
-                "Qi Baishi's graded ink-and-water painting, made to move for the first time.",
+                "Qi Baishi's graded ink-and-water painting, moving for the first time.",
             )
             .see("Read about it at the BFI", "https://www.bfi.org.uk/sight-and-sound/features/te-wei-founding-father-chinese-animation"),
             Exhibit::sound(
                 "Dizi",
                 "Bamboo flute, China; in the Penn Museum, Philadelphia",
-                "A bamboo flute with a thin membrane over an extra hole, which buzzes as it is played.",
+                "A bamboo flute. A thin membrane over one extra hole buzzes as it plays.",
             )
             .see("Read about it at the Penn Museum", "https://collections.penn.museum/collections/object/290286"),
             Exhibit::real(
                 "The Qiantang tidal bore",
                 "Yanguan, Haining, Zhejiang, China",
-                "Hangzhou Bay funnels the tide into the river, where its front steepens into one breaking wave.",
+                "Hangzhou Bay funnels the tide into the river, and its front steepens into one breaking wave.",
             )
             .see("See the research", "https://staff.civil.uq.edu.au/h.chanson/tid_bore.html"),
             Exhibit::place(
                 "Yanguan, Haining, Zhejiang",
                 "Around the 18th of the eighth lunar month",
-                "Crowds watch from the seawall; stay behind the rail and heed local safety warnings.",
+                "Crowds watch from the seawall. Stay behind the rail; heed local safety warnings.",
             )
             .see("Read about watching it", "https://www.ehangzhou.gov.cn/2024-09/20/c_290958.htm"),
         ]
@@ -519,9 +519,9 @@ impl Toy for Bore {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "At Yanguan on China's Qiantang River the tide comes up the river as one wave: the bore.",
-            "The bay narrows like a funnel and piles the tide up; over the shallows its crest outruns its trough and stands up as a wall.",
-            "It is biggest just after a full or new moon. Drag the moon.",
+            "At Yanguan, on China's Qiantang River, the tide comes upriver as one wave: the bore.",
+            "The bay narrows like a funnel and piles the tide up. Over the shallows its crest outruns its trough and stands as a wall.",
+            "It is biggest just after a full or new moon. The rules are above. Drag the moon.",
         ]))
     }
 

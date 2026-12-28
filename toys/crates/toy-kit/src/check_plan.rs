@@ -19,6 +19,7 @@ pub struct Plan {
     pub restore: Option<String>, // handed to the toy's `restore` before the first frame
     pub strict_taps: bool,       // a touch that does nothing fails the check (else a warning)
     pub first_info: bool,        // the demo opens by itself as on a first visit (info::First)
+    pub native_chrome: bool, // the frame draws the marks itself, as the phones' do (`In::Frame`)
 }
 
 /// One event of a plan. The point fields hold the places given as points; `places` holds every
@@ -77,6 +78,18 @@ pub struct Places {
 }
 
 impl Places {
+    /// A tap on a mark the phones draw as their own button (a plan with `native_chrome`): the info mark's
+    /// names press the info button (`In::Mark`), Terra's `"earth"` the back button (`In::Back`).
+    pub(super) fn native_button(&self, t: f64) -> Option<crate::chrome::In> {
+        match self.tap.as_ref()? {
+            Place::Named(n) if matches!(n.as_str(), "info" | "rules" | "switches") => {
+                Some(crate::chrome::In::Mark { t })
+            }
+            Place::Named(n) if n == "earth" => Some(crate::chrome::In::Back { t }),
+            _ => None,
+        }
+    }
+
     pub(super) fn slots(&self) -> [Option<&Place>; 9] {
         fn two(p: &Option<[Place; 2]>, i: usize) -> Option<&Place> {
             p.as_ref().map(|p| &p[i])
@@ -206,4 +219,27 @@ pub(super) fn eased(from: crate::Sensors, e: &Event, k: f64) -> crate::Sensors {
         s.heading = Some((a + d * k).rem_euclid(360.0));
     }
     s
+}
+
+/// A place as a point now: a point is itself, a name is looked up in the toy's `anchors`, a
+/// longitude and latitude go through the toy's `project`.
+pub fn resolve(
+    place: &Place,
+    anchors: impl FnOnce() -> Vec<(String, [f64; 2])>,
+    project: impl FnOnce([f64; 2]) -> Option<[f64; 2]>,
+) -> anyhow::Result<[f64; 2]> {
+    match place {
+        Place::At(p) => Ok(*p),
+        Place::Named(n) => {
+            let all = anchors();
+            match all.iter().find(|(k, _)| k == n) {
+                Some((_, p)) => Ok(*p),
+                None => {
+                    let names: Vec<&str> = all.iter().map(|(k, _)| k.as_str()).collect();
+                    Err(anyhow::anyhow!("plan: no place named {n:?} (the toy names {})", if names.is_empty() { "none".to_string() } else { names.join(", ") }))
+                }
+            }
+        }
+        Place::LonLat { lonlat } => project(*lonlat).ok_or_else(|| anyhow::anyhow!("plan: {lonlat:?} has no point (the toy has no globe projection, or the place is behind the globe)")),
+    }
 }

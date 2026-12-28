@@ -661,21 +661,21 @@ impl Toy for Calving {
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
         use toy_kit::info::Exhibit;
         vec![
-            Exhibit::look("Vynález zkázy (The Fabulous World of Jules Verne)", "Karel Zeman, Gottwaldov, 1958", "Actors, cut-outs and painted glass, all lined like the wood engravings in Verne's first editions.")
+            Exhibit::look("Vynález zkázy (The Fabulous World of Jules Verne)", "Karel Zeman, Gottwaldov, 1958", "Actors, cut-outs and painted glass, every one lined like the wood engravings in Verne's first editions.")
                 .see("See it at the Karel Zeman Museum", "https://muzeumkarlazemana.cz/vynalez-zkazy/"),
-            Exhibit::sound("Zdeněk Liška's film music", "Zdeněk Liška, Prague, 1950s–60s", "Zeman's composer, who built his scores in the studio from instruments, tape and made sounds.")
+            Exhibit::sound("Zdeněk Liška's film music", "Zdeněk Liška, Prague, 1950s–60s", "Zeman's composer built his scores in the studio from instruments, tape and made sounds.")
                 .see("Hear him on Czech Radio", "https://english.radio.cz/zdenek-liska-genius-czech-film-music-8746366"),
-            Exhibit::real("Sermeq Kujalleq calving", "Ilulissat Icefjord, Greenland", "The fastest glacier on Earth breaks into the fjord; a slab taller than it is wide rolls over as it floats.")
+            Exhibit::real("Sermeq Kujalleq calving", "Ilulissat Icefjord, Greenland", "The fastest glacier on Earth breaks into the fjord. A slab taller than it is wide rolls over as it floats.")
                 .see("Read about it at Kangia", "https://kangia.gl/en/fakta-om-isfjorden/sermeq-kujalleq-verdens-hurtigste-gletsjer"),
-            Exhibit::place("Ilulissat Icefjord", "Western Greenland; bergs all year", "Walk out from the Icefjord Centre to see bergs stranded on the sill at the fjord's mouth.")
+            Exhibit::place("Ilulissat Icefjord", "Western Greenland; bergs all year", "Walk out from the Icefjord Centre. At the fjord's mouth, bergs lie stranded on the sill.")
                 .see("Visit the Icefjord Centre", "https://kangia.gl/en/besoeg-isfjorden/isfjordscenteret"),
         ]
     }
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
-            "Sermeq Kujalleq, Greenland's fastest glacier, pushes tens of metres a day into Ilulissat Icefjord. The sea eats away its foot.",
-            "Cracks run down until a slab breaks off, full height. Narrower than about three quarters of its height, it rolls over, and the wave rocks the other bergs.",
+            "Sermeq Kujalleq, Greenland's fastest glacier, pushes tens of metres a day into Ilulissat Icefjord. The sea eats its foot.",
+            "Cracks run down until a slab breaks off, full height. Narrower than about three quarters of its height, it rolls over. The rules are above.",
             "Tap the front to hasten a crack. Push a berg to rock it.",
         ]))
     }

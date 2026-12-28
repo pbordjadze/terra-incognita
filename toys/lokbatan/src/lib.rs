@@ -122,13 +122,13 @@ impl Toy for Lokbatan {
             Exhibit::look(
                 "Lökbatan and Oil Symphony",
                 "Azfilm, Baku, 1933",
-                "Technical animation for two oil documentaries, on a stand brought from Moscow: cut paper, shot in black and white.",
+                "Cut paper on a stand brought from Moscow, shot in black and white for two oil documentaries.",
             )
             .see("Read about it at Azerbaijan.az", "https://azerbaijan.az/en/information/505"),
             Exhibit::sound(
                 "The tar, kamancha and naghara",
                 "Azerbaijani mugham, on a sound-on-film track of the 1930s",
-                "Each bubble rings as its open cavity does, and a tar answers on the nearest note of Shur.",
+                "Each bubble rings as its open cavity does. A tar answers on the nearest note of Shur.",
             )
             .see("Read about the tar at UNESCO", "https://ich.unesco.org/en/RL/craftsmanship-and-performance-art-of-the-tar-a-long-necked-string-musical-instrument-00671"),
             Exhibit::real(
@@ -140,7 +140,7 @@ impl Toy for Lokbatan {
             Exhibit::place(
                 "The mud volcanoes of Absheron and Gobustan",
                 "Year round; Lökbatan erupts every few years",
-                "Lökbatan is 15 km south-west of Baku; the Ghilinj volcanoes have a visitor centre and walkways.",
+                "Lökbatan is 15 km south-west of Baku. For walkways and a visitor centre, go to the Ghilinj volcanoes.",
             )
             .see("Plan a visit with Azerbaijan's tourism agency", "https://tourism.gov.az/en/news/president-lham-aliyev-attended-inauguration-of-mud-volcanoes-tourism-complex"),
         ]
@@ -308,7 +308,7 @@ impl Toy for Lokbatan {
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "Methane from oil beds far below comes up a pipe of cold mud.",
-            "The mud is thick, so the gas gathers under it in a dome until the dome tears. Every few years Lökbatan erupts, and the gas can catch fire.",
+            "Thick mud traps the gas in a dome until it tears. Every few years Lökbatan erupts, and the gas can catch fire. The rules are above.",
             "Tap the pool to burst a bubble. Hold the cone to seal it; hold long and it erupts.",
         ]))
     }
