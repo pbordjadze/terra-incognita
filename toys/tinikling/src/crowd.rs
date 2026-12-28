@@ -51,31 +51,43 @@ impl Crowd {
                 });
             }
         }
-        // the sides, standing, down the length of the plaza
+        // the sides, standing two deep, down the length of the plaza
         for side in [-1.0, 1.0] {
-            for i in 0..5 {
-                let z = 2.6 - i as f64 * 1.25 + r.signed() * 0.2;
-                folk.push(Watcher {
-                    x: side * (2.05 + 0.25 * r.unit() + 0.1 * i as f64),
-                    z,
-                    tall: 1.4 + 0.3 * r.unit(),
-                    kind: (r.unit() * 4.0) as u8,
-                    seed: 100 + i as u64 + if side > 0.0 { 50 } else { 0 },
-                });
+            for row in 0..2 {
+                for i in 0..6 {
+                    let z = 2.7 - i as f64 * 1.05 - row as f64 * 0.5 + r.signed() * 0.15;
+                    folk.push(Watcher {
+                        x: side * (1.8 + 0.55 * row as f64 + 0.12 * r.unit() + 0.06 * i as f64),
+                        z,
+                        tall: 1.35 + 0.3 * r.unit(),
+                        kind: (r.unit() * 4.0) as u8,
+                        seed: 100 + (row * 10 + i) as u64 + if side > 0.0 { 50 } else { 0 },
+                    });
+                }
             }
         }
-        // children sitting in front, nearest us
-        for i in 0..6 {
-            let x = -2.1 + 4.2 * (i as f64 + 0.5) / 6.0 + r.signed() * 0.15;
-            if x.abs() < 0.45 {
+        // children sitting in front, and grown-ups standing behind them, nearest us, their backs to us
+        for i in 0..7 {
+            let x = -2.4 + 4.8 * (i as f64 + 0.5) / 7.0 + r.signed() * 0.12;
+            if x.abs() < 0.5 {
                 continue;
             }
             folk.push(Watcher {
                 x,
-                z: -3.35 - 0.2 * r.unit(),
+                z: -2.85 - 0.2 * r.unit(),
                 tall: 0.75,
                 kind: 9,
                 seed: 200 + i,
+            });
+        }
+        for i in 0..5 {
+            let x = -2.6 + 5.2 * (i as f64 + 0.5) / 5.0 + r.signed() * 0.2;
+            folk.push(Watcher {
+                x,
+                z: -3.9 - 0.2 * r.unit(),
+                tall: 1.5 + 0.2 * r.unit(),
+                kind: 8,
+                seed: 300 + i,
             });
         }
         folk.sort_by(|a, b| b.z.total_cmp(&a.z));
@@ -113,7 +125,7 @@ fn watcher(p: &mut Pencil, w: &Watcher, pose: &Pose, d: i64, hidden: bool, wave:
     let base = v(w.x, 0.0, w.z);
     let sitting = w.kind == 9;
     let tall = w.tall * s;
-    let front = !sitting;
+    let front = !(sitting || w.kind == 8);
     let r = 0.14 * s * if sitting { 1.15 } else { 1.0 };
     let sh = [
         base[0],
@@ -126,17 +138,8 @@ fn watcher(p: &mut Pencil, w: &Watcher, pose: &Pose, d: i64, hidden: bool, wave:
         base[0],
         base[1] + if sitting { 0.12 * s } else { tall * 0.42 } + bob,
     ];
-    if !sitting && w.z < 3.0 {
-        for side in [-1.0, 1.0] {
-            figure::leg(
-                p,
-                [hip[0] + side * 0.08 * s, hip[1] + 0.02],
-                [hip[0] + side * 0.1 * s, (hip[1] + base[1]) * 0.5],
-                [base[0] + side * 0.1 * s, base[1]],
-                side,
-                0.045 * s,
-            );
-        }
+    if !sitting && w.kind != 8 && w.z < 3.0 {
+        stand(p, hip, base, s);
     }
     let up = (pose.cheer * (0.6 + 0.4 * g.unit())).max(wave);
     let hands_up = up > 0.4 && (g.unit() > 0.35 || wave > 0.0);
@@ -144,18 +147,7 @@ fn watcher(p: &mut Pencil, w: &Watcher, pose: &Pose, d: i64, hidden: bool, wave:
     if front {
         arms(p, sh, bw, s, hands_up, w.z < 3.0, d as f64 * 1.7 + phase);
     }
-    let hair = match w.kind {
-        0 => Hair::Hat,
-        1 => Hair::Bun,
-        9 => {
-            if w.seed % 2 == 0 {
-                Hair::Tuft
-            } else {
-                Hair::Bun
-            }
-        }
-        _ => Hair::Short,
-    };
+    let hair = hair_of(w);
     let laugh = if pose.caught >= 0.0 && pose.caught < 1.6 {
         1.0
     } else {
@@ -176,6 +168,37 @@ fn watcher(p: &mut Pencil, w: &Watcher, pose: &Pose, d: i64, hidden: bool, wave:
     );
     if w.kind == 3 && front && !hidden {
         basket(p, head_c, r);
+    }
+}
+
+/// A standing watcher's legs.
+fn stand(p: &mut Pencil, hip: [f64; 2], base: [f64; 2], s: f64) {
+    for side in [-1.0, 1.0] {
+        figure::leg(
+            p,
+            [hip[0] + side * 0.08 * s, hip[1] + 0.02],
+            [hip[0] + side * 0.1 * s, (hip[1] + base[1]) * 0.5],
+            [base[0] + side * 0.1 * s, base[1]],
+            side,
+            0.045 * s,
+        );
+    }
+}
+
+/// What a watcher wears on the head.
+fn hair_of(w: &Watcher) -> Hair {
+    match w.kind {
+        0 => Hair::Hat,
+        1 => Hair::Bun,
+        8 => [Hair::Hat, Hair::Bun, Hair::Short][(w.seed % 3) as usize],
+        9 => {
+            if w.seed % 2 == 0 {
+                Hair::Tuft
+            } else {
+                Hair::Bun
+            }
+        }
+        _ => Hair::Short,
     }
 }
 
@@ -226,6 +249,25 @@ fn basket(p: &mut Pencil, head_c: [f64; 2], r: f64) {
         p.paper(c, 0.3 * r);
         p.ellipse(c, 0.34 * r, 0.26 * r, 1.0, 1.0);
     }
+}
+
+/// The plaza's packed earth: a few strokes of it and its pebbles, the same every drawing.
+pub fn ground(p: &mut Pencil) {
+    let mut g = Rng::new(0xEA27);
+    let touch = p.touch;
+    p.touch = 0.45;
+    for _ in 0..70 {
+        let (x, z) = (g.signed() * 2.4, g.signed() * 3.6);
+        let q = v(x, 0.0, z);
+        if g.unit() < 0.7 {
+            let l = (0.08 + 0.12 * g.unit()) * depth(z);
+            p.line(q, [q[0] + l, q[1] + 0.01 * g.signed()], 0.8, 0.8);
+        } else {
+            let rr = 0.025 * depth(z);
+            p.ellipse(q, rr * 1.4, rr, 0.8, 0.9);
+        }
+    }
+    p.touch = touch;
 }
 
 /// The town behind the crowd, drawn lighter: the church front, a house on stilts, the palms.

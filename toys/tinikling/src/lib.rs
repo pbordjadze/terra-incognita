@@ -66,7 +66,7 @@ impl Tinikling {
     /// Where the plaza sits on the sheet for this screen: the dancer's feet a little below the middle.
     fn layout(&self) -> Sheet {
         let (w, h) = (self.size[0] as f64, self.size[1] as f64);
-        let s = (w / 4.6).min(h / 9.5);
+        let s = (w / 4.2).min(h / 9.0);
         Sheet {
             s,
             origin: [w * 0.5, h * 0.55],
@@ -111,6 +111,7 @@ impl Tinikling {
         let top = sheet.world([0.0, 0.0])[1];
         let mut p = Pencil::new(&mut self.painter, sheet, seed);
         crowd::town(&mut p);
+        crowd::ground(&mut p);
         crowd::flags(&mut p, &self.flags, self.mark, top, d, self.still);
         p.touch = 0.85;
         self.crowd.draw(&mut p, &pose, d, true);
@@ -350,17 +351,16 @@ impl Toy for Tinikling {
             taps.push(info::Stroke::tap(at, if k % 2 == 0 { r } else { l }));
         }
         Some(info::Demo::new(
-            "Tap each step on the beat: in on two, out before the clap.",
+            "The poles close on three. Tap each step: in, in, out.",
             taps,
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In Leyte the tinikling's two bamboo poles are struck on the ground twice, then clapped together on the third beat, faster as the dance goes on.",
-            "The dancer hops in between them on the first two beats and out before they close.",
-            "The rules are above.",
-            "Tap each step on its beat, the left foot on the left, the right on the right. A clean bar hangs a flag; a late step is a caught ankle.",
+            "Palo, Leyte. Two bamboo poles strike the ground twice, then clap together on the third beat, faster every bar.",
+            "Where should your feet be on three? Outside. The rules are above.",
+            "Tap each step on its beat, left foot on the left. A clean bar hangs a flag.",
         ]))
     }
 

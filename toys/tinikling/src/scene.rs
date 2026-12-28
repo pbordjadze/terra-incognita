@@ -81,13 +81,16 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
         p.line(b0, b1, 1.5, 1.0);
         let mut z = -POLE + 0.16;
         while z < POLE {
-            p.line(
-                v(x - r, lift + 0.07, z),
-                v(x + r, lift + 0.02, z + 0.02),
-                1.3,
-                0.95,
-            );
-            z += 0.42;
+            // a node: the culm's ring, a short double tick across it
+            for dz in [0.0, 0.035] {
+                p.line(
+                    v(x - r * 0.9, lift + 0.07, z + dz),
+                    v(x + r * 0.9, lift + 0.02, z + dz),
+                    0.8,
+                    0.8,
+                );
+            }
+            z += 0.55;
         }
         let lo = v(x + r, lift + 0.02, -POLE);
         let hi = v(x + r * 0.2, lift + 0.07, POLE);
@@ -124,7 +127,7 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
 
 /// A clapper kneeling at one end of the poles (`far`: the end away from us, facing us), a hand on each.
 pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
-    let z = if far { POLE + 0.42 } else { -POLE - 0.42 };
+    let z = if far { POLE + 0.3 } else { -POLE - 0.3 };
     let end = if far { POLE - 0.08 } else { -POLE + 0.08 };
     let half = GAP * 0.5 * pose.open.clamp(0.0, 1.0) + 0.06;
     let lift = pose.lift * 0.09;
@@ -132,13 +135,14 @@ pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
     let s = depth(z);
     let laugh = if pose.caught >= 0.0 { 1.0 } else { 0.0 };
     // kneeling, sitting back on his heels, bent forward a little with each lift
-    let hip = [base[0], base[1] + 0.4 * s];
-    let sh = [base[0], base[1] + (0.92 - 0.05 * pose.lift) * s];
+    let hip = [base[0], base[1] + 0.36 * s];
+    let sh = [base[0], base[1] + (0.8 - 0.05 * pose.lift) * s];
     let head_c = [sh[0], sh[1] + 0.25 * s + 0.03 * laugh * s];
     let w = 0.22 * s;
     // his knees, spread on the ground toward the poles
     let toward = if far { -1.0 } else { 1.0 };
-    for side in [-1.0, 1.0] {
+    // (the far one's knees are hidden behind the poles' ends and his own body)
+    for side in [-1.0, 1.0].into_iter().filter(|_| !far) {
         let knee = [
             base[0] + side * 0.3 * s,
             base[1] + toward * 0.12 * s + 0.05 * s,

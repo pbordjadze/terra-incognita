@@ -124,6 +124,8 @@ impl Biquad {
     }
 }
 
+/// The whole band's level into the room (about −16 LUFS as the plans measure it).
+const GAIN: f32 = 3.2;
 const MAX_PARTS: usize = 16;
 const MAX_NOTES: usize = 24;
 const MAX_KNOCKS: usize = 24;
@@ -395,8 +397,8 @@ impl Synth for Voice {
             }
             let k = self.knocks(dt);
             let p = self.projector(dt);
-            let ol = self.room[1].run(l + k[0]) + p * 0.6;
-            let or = self.room[2].run(r + k[1]) + p * 0.4;
+            let ol = (self.room[1].run(l + k[0]) + p * 0.6) * GAIN;
+            let or = (self.room[2].run(r + k[1]) + p * 0.4) * GAIN;
             let ol = ol / (1.0 + ol.abs());
             let or = or / (1.0 + or.abs());
             if channels >= 2 {
