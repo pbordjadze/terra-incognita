@@ -93,6 +93,8 @@ impl Kecak {
             s.lift[i] = p.lift;
             s.kept[i] = p.true_;
             s.person[i] = matches!(p.keeper, Keeper::Person { .. });
+            s.answer[i] = p.answer;
+            s.quiet[i] = matches!(p.keeper, Keeper::Dropped { .. });
         }
         self.state = s;
     }

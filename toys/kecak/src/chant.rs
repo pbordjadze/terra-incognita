@@ -73,6 +73,8 @@ pub struct Part {
     pub lift: f64,
     /// how true the part has been kept lately (0..1)
     pub true_: f64,
+    /// the fire's answer to a true call: a tongue thrown toward the arc (0..1, fading)
+    pub answer: f64,
     /// the last of its pulses settled (called, or a gap)
     settled: i64,
     /// the last of its pulses a tap has taken
@@ -101,6 +103,7 @@ impl Chant {
             keeper: Keeper::Circle,
             lift: 0.0,
             true_: 0.0,
+            answer: 0.0,
             settled: -1,
             taken: -1,
         };
@@ -197,6 +200,7 @@ impl Chant {
             let q = 1.0 - (err / WINDOW) * 0.6;
             p.taken = n;
             p.lift = 1.0;
+            p.answer = q;
             p.true_ = (p.true_ * 0.7 + 0.3 * q).min(1.0);
             // parts locked together grow the fire faster
             let g = 0.0034 * q * (1.0 + 0.45 * locked);
@@ -245,6 +249,7 @@ impl Chant {
         self.fire = self.fire.clamp(0.0, 1.0);
         for p in &mut self.parts {
             p.lift *= (-dt / 0.3).exp();
+            p.answer *= (-dt / 0.22).exp();
             if matches!(p.keeper, Keeper::Circle) {
                 p.true_ *= (-dt / 2.0).exp();
             }

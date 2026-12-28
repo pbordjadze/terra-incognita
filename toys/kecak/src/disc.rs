@@ -28,6 +28,10 @@ pub struct State {
     pub lift: [f64; SEATS],
     pub kept: [f64; SEATS],
     pub person: [bool; SEATS],
+    /// the fire's answer toward each arc (0..1)
+    pub answer: [f64; SEATS],
+    /// arcs gone quiet (dropped, nobody chanting them)
+    pub quiet: [bool; SEATS],
     /// the fire (0..1)
     pub fire: f64,
     /// the circle's sway (radians of its slow cycle)
@@ -145,6 +149,25 @@ fn fire(h: &mut Hand, s: &State) {
             }
         }
     }
+    // a true call answered: a tongue thrown out toward the arc that made it
+    for seat in 0..SEATS {
+        let k = s.answer[seat];
+        if k < 0.05 {
+            continue;
+        }
+        let a0 = Seats::angle(seat) + 0.12 * h.rng.signed();
+        let len = (0.14 + 0.2 * heat) * k;
+        for (col, wide, reach) in [(VERMILION, 1.0, 1.0), (GAMBOGE, 0.55, 0.8)] {
+            let mut last = h.polar(a0, base * 0.6);
+            for j in 1..=4 {
+                let u = j as f64 / 4.0;
+                let wob = 0.1 * u * h.rng.signed();
+                let p = h.polar(a0 + wob, base + len * reach * u + 0.1 * u);
+                h.wash(last, p, h.px(0.03 * wide * (1.0 - 0.75 * u)), col, 0.85);
+                last = p;
+            }
+        }
+    }
     // the lamp itself: its stone base and the oil's dark pool, inked
     h.misregister(1.0);
     h.blot(c, h.px(0.045), UMBER, 0.95);
@@ -177,7 +200,8 @@ fn circle(h: &mut Hand, s: &State) {
             let who = (row * 100 + k) as u64;
             // the circle sways as one, each seat a little behind the last; a kept arc keeps its own time
             let lean = 0.22 * (s.sway + seat as f64 * 0.5).sin();
-            let light = (s.fire * (1.0 - r * 0.6)).clamp(0.0, 1.0);
+            let dim = if s.quiet[seat] { 0.45 } else { 1.0 };
+            let light = (s.fire * (1.0 - r * 0.6) * dim).clamp(0.0, 1.0);
             let lift = s.lift[seat].max(s.all_up);
             let pose = Pose {
                 lift: lift * (0.9 + 0.1 * h.rng.unit()),
