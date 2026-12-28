@@ -440,25 +440,25 @@ impl Toy for Pahoehoe {
             Exhibit::look(
                 "Early Abstractions",
                 "Harry Smith, 16mm film, 1937 to 1947",
-                "Nos. 2 and 3 were batiked on the film itself: dots masked the strip, colour was sprayed over, Vaseline sealed it, and the dots came off.",
+                "Nos. 2 and 3 were batiked on the film: dots masked the strip, colour was sprayed over, Vaseline sealed it, the dots came off.",
             )
             .see("See it at the Walker Art Center", "https://www.walkerart.org/collections/artwork/early-abstractions/"),
             Exhibit::sound(
                 "Manteca",
                 "Dizzy Gillespie's big band with Chano Pozo, New York, 1947",
-                "Pozo brought the Cuban conga drum into bebop; the tune was premiered at Carnegie Hall and recorded that December.",
+                "Pozo brought the Cuban conga drum into bebop. The tune premiered at Carnegie Hall; it was recorded that December.",
             )
             .see("Read about it at Carnegie Hall", "https://timeline.carnegiehall.org/stories/caribbean-and-latin-connections-in-jazz"),
             Exhibit::real(
                 "Pāhoehoe toes",
                 "U.S. Geological Survey, Kīlauea's coastal plain, July 2016",
-                "Molten toes break out of the flow's leading edge, the new lava shiny and silvery over the old.",
+                "Molten toes break out of the flow's leading edge, shiny and silvery over the old lava.",
             )
             .see("See the photograph at the USGS", "https://www.usgs.gov/media/images/kilaueas-puu-oo-lava-flow-advances-toward-ocean-0"),
             Exhibit::place(
                 "Hawaiʻi Volcanoes National Park",
                 "Open day and night, all year; $30 a car",
-                "Pāhoehoe and ʻaʻā flows can both be seen in the park; Kīlauea now erupts within Halemaʻumaʻu crater, seen from the rim.",
+                "Both pāhoehoe and ʻaʻā flows are in the park. Kīlauea now erupts inside Halemaʻumaʻu crater, seen from the rim.",
             )
             .see("Plan a visit at the National Park Service", "https://www.nps.gov/havo/learn/nature/lava.htm"),
         ]
@@ -466,9 +466,9 @@ impl Toy for Pahoehoe {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Pāhoehoe lava moves in toes: a glowing bud pushes out, and its skin chills from yellow to black (in about 90 s on a real toe; here eight times faster).",
+            "Pāhoehoe lava moves in toes. A glowing bud pushes out and its skin chills from yellow to black: about 90 s on a real toe, eight times faster here.",
             "Lava still coming in builds pressure until the crust breaks and a new toe buds. At the sea it bursts into steam and black sand.",
-            "Tap to crack the crust. Drag to drip water on it.",
+            "The rules are above. Tap to crack the crust. Drag to drip water on it.",
         ]))
     }
 

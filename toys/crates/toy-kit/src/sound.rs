@@ -66,7 +66,8 @@ impl Bells {
     pub fn synth(&self) -> Box<dyn Synth> {
         Box::new(BellSynth {
             shared: self.0.clone(),
-            voices: Vec::new(),
+            // (room for every voice made here: the audio thread never allocates)
+            voices: Vec::with_capacity(24),
             bed: 0.0,
             bed_phase: [0.0; 3],
             bed_freq: 55.0,

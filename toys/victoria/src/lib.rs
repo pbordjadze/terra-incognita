@@ -452,8 +452,8 @@ impl Toy for Victoria {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Near Manaus, a giant water lily opens at dusk, white, warm and smelling of pineapple. Beetles fly in; at dawn it closes on them.",
-            "The next dusk it opens pink and lets them go, dusted with pollen, to the new white flowers.",
+            "Near Manaus, a giant water lily opens at dusk: white, warm, smelling of pineapple. Beetles fly in; at dawn it closes on them.",
+            "The next dusk it opens pink and lets them go, dusted with pollen, to the new white flowers. The rules are above.",
             "Tap a flower to move it on.",
         ]))
     }
