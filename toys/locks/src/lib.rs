@@ -79,7 +79,18 @@ impl Locks {
             c[r] = [f.z[r] as f32, f.spill[r] as f32, 0.0, 0.0];
         }
         for (g, gate) in f.gates.iter().enumerate() {
-            c[16 + g] = [gate.rods as f32, gate.open as f32, gate.q as f32, 0.0];
+            // a boat resting at this gate, waiting for it: its beams are painted and nod
+            let waited = self.game.playing()
+                && self
+                    .boats
+                    .live()
+                    .any(|b| b.resting() && b.gate() == Some(g));
+            c[16 + g] = [
+                gate.rods as f32,
+                gate.open as f32,
+                gate.q as f32,
+                f32::from(u8::from(waited)),
+            ];
         }
         let end = match self.game.phase {
             Phase::Ending { end, t } => Some((end, t)),
@@ -237,10 +248,12 @@ impl Toy for Locks {
             self.game.wins,
             self.game.seed,
             self.game.t,
-            f.pound()
+            f.pound().clamp(flight::floor(REGIONS - 1), flight::RISE)
         );
+        // as the flight takes them back: a level running over its coping is kept at the brim
         for r in 1..REGIONS - 1 {
-            s.push_str(&format!(" {:.3}", f.z[r]));
+            let z = f.z[r].clamp(flight::floor(r) + 0.05, flight::coping(r));
+            s.push_str(&format!(" {z:.3}"));
         }
         for b in self.boats.live() {
             if !b.finished() {

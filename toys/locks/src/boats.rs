@@ -245,6 +245,10 @@ impl Boats {
                 }
             }
         }
+        if matches!(b.state, State::Resting | State::Moving { .. }) {
+            // a morning's boats come up out of the night wherever they lie
+            b.alpha = (b.alpha + dt * 0.8).min(1.0);
+        }
         if b.state == State::Leaving {
             let far = (b.s - target).abs();
             b.alpha = (far / 60.0).clamp(0.0, 1.0);

@@ -371,13 +371,13 @@ fn gate_face(h: ptr<function, Hit>, p: vec2<f32>, r: f32, zr: f32, zc: f32, ztop
   }
   // the balance beams on the gate's top, swung back as it opens, and the paddle racks
   for (var side = -1.0; side <= 1.0; side = side + 2.0) {
-    let a = vec2<f32>(side * 0.4 * XS, yof(s1, ztop + 0.25));
+    let a = vec2<f32>(side * 0.4 * XS, yof(s1, ztop + 0.25 + 0.12 * g.w * max(sin(t * 3.0 + side), 0.0)));
     let ang = mix(0.35, 1.3, open);
     let b = a + vec2<f32>(side * 5.2 * XS * cos(ang), -0.12 - 0.5 * sin(ang));
     let a2 = vec2<f32>(side * (0.4 + 2.6 * (1.0 - cos(open * PI * 0.5))) * XS, a.y);
     let b2 = a2 + (b - a);
     let d = segd(p, a2, b2);
-    if (d < 0.07) { put(h, WOOD, 0.95, 70.0 + r, band(d - 0.07, 0.025, px)); }
+    if (d < 0.07) { put(h, select(WOOD, HULL, g.w > 0.5), 0.95, 70.0 + r, band(d - 0.07, 0.025, px)); }
     // the rack rises as the paddle is wound up
     let rx = side * 1.5 * XS;
     let ry0 = yof(s1, ztop) + 0.02;
@@ -552,17 +552,18 @@ fn tally(h: ptr<function, Hit>, p: vec2<f32>, px: f32) {
   let wins = cell(1.0, 3.0).z;
   var ink = band(abs(q.x) - 0.36, 0.025, px) * step(q.y, top - 0.2);
   ink = max(ink, band(length(vec2<f32>(q.x, q.y - (top - 0.2))) - 0.36, 0.025, px) * step(top - 0.2, q.y));
-  ink = max(ink, band(q.y + 0.25, 0.02, px) * 0.6);
-  for (var i = 0; i < 20; i = i + 1) {
+  ink = max(ink, band(q.y + 0.47, 0.02, px) * 0.6);
+  for (var i = 0; i < 15; i = i + 1) {
     let fi = f32(i);
     if (fi >= wins) { break; }
     let grp = floor(fi / 5.0); let k = fi - grp * 5.0;
-    let x0 = -0.22 + k * 0.07 + 0.0 * grp;
-    let y0 = 0.25 - grp * 0.2;
+    let x0 = -0.2 + k * 0.11;
+    let y0 = 0.2 - grp * 0.26;
+    // cut deep enough to read across the canal: four strokes and a fifth across them
     if (k < 4.0) {
-      ink = max(ink, band(segd(q, vec2<f32>(x0, y0 - 0.07), vec2<f32>(x0 + 0.01, y0 + 0.07)), 0.012, px));
+      ink = max(ink, band(segd(q, vec2<f32>(x0, y0 - 0.1), vec2<f32>(x0 + 0.015, y0 + 0.1)), 0.03, px));
     } else {
-      ink = max(ink, band(segd(q, vec2<f32>(-0.25, y0 - 0.05), vec2<f32>(0.03, y0 + 0.06)), 0.012, px));
+      ink = max(ink, band(segd(q, vec2<f32>(-0.27, y0 - 0.07), vec2<f32>(0.17, y0 + 0.08)), 0.028, px));
     }
   }
   put(h, STONE, 0.55 - 0.25 * step(0.0, q.x), 150.0, ink);
