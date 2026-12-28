@@ -2,7 +2,7 @@
 //! the shared loop (`against::Run`). Headless, so a test can fly it.
 
 use crate::birds::{Heard, Life};
-use crate::fire::{Fire, Happened, KITE_UP, WIND};
+use crate::fire::{Fire, Happened, CARRY, KITE_UP, WIND};
 use against::{Event, Feel, Pilot, Run};
 
 /// The kite's wingspan (m) as the flames see it (a black kite's is about 1.3–1.5 m), and its reach for a
@@ -42,6 +42,13 @@ pub struct World {
     pub events: Vec<Event>,
     /// grasshoppers taken this run (for the sound and the tally)
     pub took: u32,
+    /// seconds until a kite is next sent back with a stick for the reader's line
+    pub aim: f64,
+    /// the line the kite now on its way back is aiming for
+    pub aim_x: f64,
+    /// whether the kite has been clear of tall flames since it came in (a new kite can't burn in the
+    /// fire it arrived in)
+    pub clear: bool,
 }
 
 impl World {
@@ -59,6 +66,9 @@ impl World {
             heard: Vec::new(),
             events: Vec::new(),
             took: 0,
+            aim: 1.0,
+            aim_x: 0.0,
+            clear: true,
         };
         // the fire has been going a while when it opens
         let mut scratch = Vec::new();
@@ -96,6 +106,8 @@ impl World {
                 self.fresh = 0.0;
                 self.fell = None;
                 self.took = 0;
+                self.aim = 1.0;
+                self.clear = false;
                 let x = self.pilot();
                 self.run.x = x;
                 self.run.target = x;
@@ -107,6 +119,7 @@ impl World {
         self.fire.follow(self.z);
         self.fire.run(dt, &mut self.caught);
         let me = [self.run.x, self.z];
+        self.send(dt);
         self.life.run(&mut self.fire, dt, me, self.wind);
         self.heard.extend(self.life.take_heard());
         if self.run.going() {
@@ -121,12 +134,37 @@ impl World {
                 }
             }
             let (tallest, _) = self.fire.under(me[0], me[1], SPAN);
-            if tallest > KITE_UP && self.fresh > GRACE {
+            self.clear |= tallest <= KITE_UP;
+            if tallest > KITE_UP && self.fresh > GRACE && self.clear {
                 self.run.hit();
                 self.fell = Some(me);
             }
         }
         self.events.extend(self.run.take_events());
+    }
+
+    /// The kites' answer to a reader that holds its line: every few seconds (fewer as the pace rises) one
+    /// is sent back with a burning stick to drop on the kite's line a couple of seconds ahead, as oncoming
+    /// traffic comes down your lane. It drops where the kite was when it was sent.
+    fn send(&mut self, dt: f64) {
+        // the line it is sent for is where the kite was when it was sent: move, and it misses
+        if !self.life.aiming() {
+            self.aim_x = self.run.x;
+        }
+        let lead = [self.aim_x, self.z + self.run.speed * 2.4 + 3.0];
+        self.life.follow_lead(lead);
+        if !self.run.going() || !self.fire.on[CARRY] {
+            return;
+        }
+        self.aim -= dt;
+        if self.aim <= 0.0 {
+            let sent = self.life.send(lead);
+            self.aim = if sent {
+                (5.0 - (self.run.speed - 9.0) * 0.2).max(2.4)
+            } else {
+                0.5
+            };
+        }
     }
 
     /// The toy's own kite's line: where across, a second or so ahead, is clearest of tall flames, with a
@@ -136,10 +174,15 @@ impl World {
         let speed = self.run.speed.max(1.0);
         let cap = 2.0 * hw / self.run.feel.cross;
         let mut best = (f64::INFINITY, self.run.x);
+        // a kite coming back with a stick will drop it on the line it is on now: leave that line
+        let aimed = self.life.aiming();
         let n = 25;
         for i in 0..=n {
             let x = -hw + 2.0 * hw * i as f64 / n as f64;
             let mut cost = (x - self.run.target).abs() * 0.06;
+            if aimed && (x - self.aim_x).abs() < 3.0 {
+                cost += 5.0;
+            }
             for k in 1..=12 {
                 let tau = k as f64 * 0.12;
                 // where it would be then, turning toward x as fast as it can

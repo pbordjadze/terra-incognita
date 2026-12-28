@@ -42,6 +42,8 @@ pub enum Doing {
     Wheel,
     /// carrying a burning stick to `to` (x, z)
     Carry { to: [f64; 2] },
+    /// carrying a burning stick back to drop it on the reader's line, just ahead of it
+    Aim,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -76,6 +78,8 @@ pub struct Life {
     pub kites: Vec<Kite>,
     rng: Rng,
     pub heard: Vec<Heard>,
+    /// where the aimed kites drop their sticks: on the reader's line, ahead of it
+    lead: [f64; 2],
 }
 
 impl Life {
@@ -104,6 +108,7 @@ impl Life {
             kites,
             rng,
             heard: Vec::new(),
+            lead: [0.0, kite_z],
         }
     }
 
@@ -114,6 +119,63 @@ impl Life {
         self.hop(fire, dt, me);
         self.smoke(fire, dt, me, wind);
         self.wheel(fire, dt, me);
+        self.aimed(fire, dt);
+    }
+
+    /// Sends the wheeling kite nearest ahead of `lead` (a point on the reader's line, a little ahead of it)
+    /// back with a burning stick to drop there. False if none is free.
+    pub fn send(&mut self, lead: [f64; 2]) -> bool {
+        self.lead = lead;
+        let free = self
+            .kites
+            .iter()
+            .enumerate()
+            .filter(|(_, k)| k.doing == Doing::Wheel && k.z > lead[1] + 6.0)
+            .min_by(|a, b| {
+                let da = (a.1.x - lead[0]).hypot(a.1.z - lead[1]);
+                let db = (b.1.x - lead[0]).hypot(b.1.z - lead[1]);
+                da.total_cmp(&db)
+            })
+            .map(|(i, _)| i);
+        if let Some(i) = free {
+            self.kites[i].doing = Doing::Aim;
+            return true;
+        }
+        false
+    }
+
+    /// Whether a kite is on its way back with a stick for the reader's line.
+    pub fn aiming(&self) -> bool {
+        self.kites.iter().any(|k| k.doing == Doing::Aim)
+    }
+
+    /// Moves the aimed kites' mark on with the reader.
+    pub fn follow_lead(&mut self, lead: [f64; 2]) {
+        self.lead = lead;
+    }
+
+    /// The aimed kites: flying back toward the reader, and dropping their sticks on its line where the grass
+    /// is thick enough to burn taller than a kite flies.
+    fn aimed(&mut self, fire: &mut Fire, dt: f64) {
+        let lead = self.lead;
+        for k in self.kites.iter_mut().filter(|k| k.doing == Doing::Aim) {
+            let d = [lead[0] - k.x, lead[1] - k.z];
+            let want = d[0].atan2(d[1]) - k.heading;
+            let turn = (want.sin()).atan2(want.cos());
+            k.bank = (turn * 1.5).clamp(-0.6, 0.6);
+            k.heading += turn.clamp(-1.0, 1.0) * dt * 3.0;
+            k.y += (3.0 - k.y) * dt * 1.2;
+            if d[0].hypot(d[1]) < 3.0 || k.z < lead[1] - 2.0 || !fire.on[CARRY] {
+                if fire.on[CARRY] && fire.drop(lead[0], lead[1]) {
+                    self.heard.push(Heard::Dropped {
+                        x: lead[0],
+                        z: lead[1],
+                    });
+                }
+                k.doing = Doing::Wheel;
+                k.mind = 4.0 + self.rng.unit() * 6.0;
+            }
+        }
     }
 
     /// The flames flush grasshoppers out of the grass just ahead of them, flying away from the heat.
@@ -285,6 +347,8 @@ impl Life {
                         }
                     }
                 }
+                // steered in `aimed`
+                Doing::Aim => {}
                 Doing::Carry { to } => {
                     let d = [to[0] - k.x, to[1] - k.z];
                     let want = d[0].atan2(d[1]) - k.heading;

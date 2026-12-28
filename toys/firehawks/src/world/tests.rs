@@ -30,7 +30,8 @@ fn the_fire_leaves_a_way_through() {
         "deaths in 12 min of flying: {deaths}, metres per death {}",
         metres / deaths.max(1) as f64
     );
-    assert!(deaths <= 16, "the pilot died {deaths} times in 12 minutes");
+    // the aimed sticks make it a game: even the pilot that sees every flame is burnt every 15-20 s
+    assert!(deaths <= 28, "the pilot died {deaths} times in 12 minutes");
 }
 
 #[test]
@@ -47,4 +48,38 @@ fn prey_is_flushed_and_caught() {
     }
     eprintln!("took {took}");
     assert!(took > 5, "the pilot caught {took} grasshoppers in a minute");
+}
+
+/// A thumb that never steers is burnt soon: kites drop fire on the line it holds.
+#[test]
+fn holding_one_line_is_burnt_soon() {
+    let mut runs = Vec::new();
+    for seed in 1..=4u64 {
+        let mut w = World::new(seed, 6.0);
+        w.run.thumb(0.0, true);
+        let mut since = 0.0;
+        for _ in 0..(60 * 120) {
+            w.step(1.0 / 60.0);
+            since += 1.0 / 60.0;
+            if !w.run.going() {
+                runs.push(since);
+                since = 0.0;
+                for _ in 0..40 {
+                    w.step(1.0 / 60.0);
+                }
+                w.run.thumb(0.0, true);
+            }
+        }
+    }
+    let mean = runs.iter().sum::<f64>() / runs.len().max(1) as f64;
+    let quick = runs.iter().filter(|s| **s < 1.5).count();
+    eprintln!(
+        "held still: {} runs, {mean:.1} s a run, {quick} under 1.5 s",
+        runs.len()
+    );
+    assert!(mean < 10.0, "a still thumb lasts {mean:.1} s a run");
+    assert!(
+        quick * 10 <= runs.len(),
+        "{quick} runs ended within 1.5 s of their start"
+    );
 }

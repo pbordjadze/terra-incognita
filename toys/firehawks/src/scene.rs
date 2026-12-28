@@ -184,8 +184,11 @@ fn dab_cell(
 ) {
     let [w, h] = size;
     let tone = cell.tone;
-    let a = [p[0] - w * 0.5, p[1]];
-    let e = [p[0] + w * 0.5, p[1] + b.rng.signed() * h * 0.3];
+    // a stroke longer than its cell and thinner than its row, so neighbours run together into the
+    // horizontal smears a fingertip leaves on glass, not a cell's rounded blob
+    let a = [p[0] - w * 0.8, p[1]];
+    let e = [p[0] + w * 0.8, p[1] + b.rng.signed() * h * 0.25];
+    let h = h * 0.7;
     match cell.state {
         State::Grass => {
             let mut g = mix(
@@ -250,12 +253,20 @@ fn dab_cell(
             let ash = (age / 30.0).clamp(0.0, 1.0);
             let g = mix(mix(CHAR, ASH, ash * 0.6), HAZE, haze * 0.8);
             b.dab(a, e, h, g, 0.45);
-            if age < 6.0 && b.rng.unit() < 0.5 {
+            // the last embers: rare short smears, dying in seconds
+            if age < 4.0 && b.rng.unit() < 0.15 {
                 let q = [
                     p[0] + b.rng.signed() * w * 0.4,
                     p[1] + b.rng.signed() * h * 0.3,
                 ];
-                b.wipe(q, q, (h * 0.35).max(0.6), EMBER, 0.6 * (1.0 - age / 6.0));
+                let l = w * 0.25;
+                b.dab(
+                    q,
+                    [q[0] + l, q[1]],
+                    (h * 0.2).max(0.5),
+                    EMBER,
+                    0.5 * (1.0 - age / 4.0),
+                );
             }
         }
     }
@@ -289,6 +300,27 @@ fn tongue(b: &mut Brush, foot: [f64; 2], top: f64, rw: f64, heat: f32, t: f64, s
     }
 }
 
+/// Smoke as a fingertip leaves it: three soft rising smears, leaning with the wind, never a hard-edged blob.
+fn smear(b: &mut Brush, q: [f64; 2], r: f64, c: [f32; 3], alpha: f32) {
+    let alpha = (alpha * b.rework).clamp(0.0, 1.0);
+    for k in 0..3 {
+        let u = k as f64 - 1.0;
+        let a = [
+            q[0] + u * r * 0.55 + b.rng.signed() * r * 0.2,
+            q[1] + u.abs() * r * 0.25 + b.rng.signed() * r * 0.15,
+        ];
+        let e = [a[0] + r * 0.5, a[1] - r * (0.35 + 0.2 * b.rng.unit())];
+        let w = r * (0.5 - 0.12 * u.abs());
+        b.p.line(
+            [a[0] as f32, a[1] as f32],
+            [e[0] as f32, e[1] as f32],
+            w as f32,
+            (w * 1.1) as f32,
+            [c[0], c[1], c[2], alpha * 0.8],
+        );
+    }
+}
+
 /// The upper glass: smoke, the other kites, grasshoppers, sticks, sparks; then the reader's kite and its
 /// shadow.
 pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
@@ -306,15 +338,8 @@ pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
             [0.85, 0.5, 0.3],
             lit * 0.5,
         );
-        let d = r * 0.5;
         let young = (p.age / 1.5).min(1.0) as f32;
-        b.dab(
-            [q[0] - d, q[1]],
-            [q[0] + d, q[1] - d * 0.5],
-            r,
-            c,
-            0.2 * fade * young,
-        );
+        smear(b, q, r, c, 0.2 * fade * young);
     }
     for h in &w.life.hoppers {
         let Some(q) = v.project(h.x, h.y + 0.15, h.z) else {
@@ -365,7 +390,7 @@ pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
         } else {
             kite(b, q, s, k.bank + flap * 0.3, k.whistler, flap, 0.8);
         }
-        if let Doing::Carry { .. } = k.doing {
+        if matches!(k.doing, Doing::Carry { .. } | Doing::Aim) {
             // the burning stick in its feet, trailing sparks
             let st = [q[0], q[1] + 0.25 * s];
             b.dab(

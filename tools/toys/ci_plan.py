@@ -6,7 +6,9 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
     python3 tools/toys/ci_plan.py <event> <ref-name> <before-sha> <sha> "<head commit message>" [<toy> <ipa>]
 
 - checked: every toy whose own directory (toys/<toy>/) changed (and Terra, which holds them); every toy when the shared parts did
-  (toys/crates, toys/ios, toys/Cargo.*, tools/toys, the workflow).
+  (toys/crates, toys/ios, toys/Cargo.*, tools/toys, the workflow); and every toy that names a shared crate beside
+  the toys (toys/<crate>/ with no toy.json, such as toys/against, the wrong-way loop) as a path dependency when
+  that crate did.
 - built: on main, every toy whose own directory changed (one IPA a toy a merge: a round's merge is one
   build), plus any named; on a branch only the toys named by `[toys-ipa <toy> ...]` (or `all`) in the
   commit's first line. A run started by hand checks its `toy` (or all) and builds it when `ipa`.
@@ -35,6 +37,13 @@ HELD = set(re.findall(r'path = "\.\./([a-z0-9_-]+)"', (ROOT / 'toys' / 'terra' /
 # toys whose plans are dealt across several check jobs (about a minute a plan; ~10 plans a job keeps one well
 # inside the hour with its flashes)
 SHARDS = {'terra': 6}
+# crates beside the toys that are not toys (toys/against): the toys whose Cargo.toml names each one
+USERS: dict[str, list[str]] = {}
+for _t in TOYS:
+    _cargo = ROOT / 'toys' / _t / 'Cargo.toml'
+    for _dep in re.findall(r'path = "\.\./([a-z0-9_-]+)"', _cargo.read_text() if _cargo.exists() else ''):
+        if _dep not in TOYS:
+            USERS.setdefault(_dep, []).append(_t)
 SHARED = ('toys/crates/', 'toys/ios/', 'toys/Cargo.', 'tools/toys/', 'tools/kit/', '.github/workflows/toys.yml')
 
 event, ref, before, sha, message = sys.argv[1:6]
@@ -58,6 +67,7 @@ else:
     except (subprocess.CalledProcessError, OSError):
         files = subprocess.run(['git', 'show', '--name-only', '--format=', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
     own = [t for t in TOYS if any(f.startswith(f'toys/{t}/') for f in files)]
+    own = sorted(set(own + [t for lib, users in USERS.items() if any(f.startswith(f'toys/{lib}/') for f in files) for t in users]))
     shared = any(f.startswith(SHARED) for f in files)
     check = TOYS if shared else own
     # Terra holds the other toys (toys/terra): a change to any of them is checked inside it too

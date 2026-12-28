@@ -80,4 +80,8 @@ fn main() {
             show(&w);
         }
     }
+    println!(
+        "near flames {:.0}% of the time",
+        100.0 * hot as f64 / frames as f64
+    );
 }

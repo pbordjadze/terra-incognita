@@ -213,6 +213,27 @@ impl Fire {
     }
 
     /// Sets a cell alight, if it has grass to burn.
+    /// A burning stick dropped at (x, z): it lands where the grass is thick (the kites choose such
+    /// places; how thick is drawn) and lights the cell and those either side of it.
+    pub fn drop(&mut self, x: f64, z: f64) -> bool {
+        let Some((r, c)) = self.at(x, z) else {
+            return false;
+        };
+        let mut took = false;
+        for dc in -1i64..=1 {
+            let cc = c as i64 + dc;
+            if cc < 0 || cc >= COLS as i64 || r < self.row0 || r >= self.row0 + ROWS as i64 {
+                continue;
+            }
+            let i = self.slot(r, cc as usize);
+            if self.cells[i].state == State::Grass {
+                self.cells[i].fuel = self.cells[i].fuel.max(0.75);
+            }
+            took |= self.light(r, cc as usize);
+        }
+        took
+    }
+
     pub fn light(&mut self, r: i64, c: usize) -> bool {
         if r < self.row0 || r >= self.row0 + ROWS as i64 || c >= COLS {
             return false;

@@ -142,6 +142,18 @@ impl Firehawks {
         self.count += 1;
     }
 
+    /// The painting the clock asks for, if it isn't made yet.
+    fn paint_due(&mut self, ctx: &mut Ctx) {
+        if self.made != Some(self.due) {
+            // a fresh glass is worked over a few times before it is first photographed
+            let n = if self.count == 0 { 4 } else { 1 };
+            for _ in 0..n {
+                self.paint(ctx);
+            }
+            self.made = Some(self.due);
+        }
+    }
+
     /// What the world did, heard and felt.
     fn hear(&mut self, ctx: &mut Ctx) {
         let w = &mut self.world;
@@ -275,17 +287,13 @@ impl Toy for Firehawks {
             PAINTINGS
         };
         self.due = (t * rate).floor() as i64;
+        // painted here, not in `draw`: the paintings build on each other, so they must happen at the
+        // world's pace whether or not each frame is shown
+        self.paint_due(ctx);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        if self.made != Some(self.due) {
-            // a fresh glass is worked over a few times before it is first photographed
-            let n = if self.count == 0 { 4 } else { 1 };
-            for _ in 0..n {
-                self.paint(ctx);
-            }
-            self.made = Some(self.due);
-        }
+        self.paint_due(ctx);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let params = BackdropParams {
             p: [
@@ -375,7 +383,7 @@ impl Toy for Firehawks {
             Exhibit::sound(
                 "The Old Man and the Sea",
                 "Normand Roger and Denis L. Chartrand, music; Marcel Pothier, sound",
-                "A score and a film's world of sound laid together, with no voices. Here a sound stage's fire and plucked strings.",
+                "A score and a world of sound effects laid together. Here, a sound stage's fire under plucked strings.",
             )
             .see(
                 "Read the credits",
@@ -393,9 +401,12 @@ impl Toy for Firehawks {
             Exhibit::place(
                 "Kakadu National Park, Northern Territory",
                 "The savanna of the Top End, early in the dry season",
-                "Rangers burn early in the dry season. Watch the sky over a burn: the kites come to the smoke.",
+                "Traditional Owners and rangers light small, cool, patchy grass fires early in the dry season. Watch the sky over one.",
             )
-            .see("Read about the park", "https://parksaustralia.gov.au/kakadu/"),
+            .see(
+                "Read about caring for country",
+                "https://kakadu.gov.au/discover/culture/caring-country/",
+            ),
         ]
     }
 
