@@ -1,0 +1,6 @@
+{ "_": "The rules switched off one at a time and back: without ice gripping ice the floes slide past one another and the jam unpicks; without the current the ice stops pushing and only coasts; without the water backing up the jam holds but the river stays at its level.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 20,
+  "events": [ {"t": 7.0, "tap": "rules"}, {"t": 7.3, "switch": [0, false]}, {"t": 7.8, "tap": [40, 120], "inert": true},
+              {"t": 12.5, "tap": "rules"}, {"t": 12.8, "switch": [0, true]}, {"t": 13.0, "switch": [1, false]}, {"t": 13.5, "tap": [40, 120], "inert": true},
+              {"t": 18.5, "tap": "rules"}, {"t": 18.8, "switch": [1, true]}, {"t": 19.0, "switch": [2, false]}, {"t": 19.5, "tap": [40, 120], "inert": true},
+              {"t": 24.5, "tap": "rules"}, {"t": 24.8, "switch": [2, true]}, {"t": 25.1, "tap": [40, 120], "inert": true} ],
+  "shots": [ {"t": 6.9, "name": "all-on"}, {"t": 12.3, "name": "no-grip"}, {"t": 18.3, "name": "no-current"}, {"t": 24.3, "name": "no-backwater"}, {"t": 25.9, "name": "back"} ], "audio": true }

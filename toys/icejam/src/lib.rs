@@ -1,0 +1,422 @@
+//! Ice Jam (a working title): the Lena's spring ice drift at Yakutsk, in May. The river flows north, so
+//! its ice breaks upstream first and comes down onto a river still colder below; floes lodge at a narrows
+//! between the village's bank and an island, the ice behind piles up against them, the push of it all
+//! carried floe to floe along a few force chains (`ice.rs`), and the water behind the jam rises up the bank
+//! toward the village (`go.rs`). The sappers have three charges a spring: tap the floe the chain runs
+//! through and the jam goes in a rush; tap another and the charge is spent. If the water tops the crest it
+//! spreads silver among the houses and leaves floes in the streets, the jam gives way of itself, and the
+//! next spring begins, a little harder (`river.rs`).
+//!
+//! Drawn as Mikhail Tsekhanovsky's Pochta (Leningrad, 1929; its sound version, 1930, coloured by hand):
+//! flat marionettes, paper cut out and laid on the stand under the camera, moved between exposures
+//! (`stand.rs`, `scene.rs`), shot in black and white and the positive coloured with brushed dyes
+//! (`camera.rs`, `print.wgsl`).
+
+pub mod camera;
+pub mod go;
+pub mod ice;
+pub mod river;
+pub mod scene;
+pub mod sound;
+pub mod stand;
+
+use camera::{Camera, Projector};
+use go::{Event, Go, Phase, IRIS_S};
+use sound::Sound;
+use stand::Stand;
+use toy_kit::chrome::Haptic;
+use toy_kit::switches::Switch;
+use toy_kit::{info, Ctx, Phase as Touch, PointerEvent, Synth, Toy};
+
+/// Where it is: the Lena at Yakutsk (lon, lat).
+pub const PLACE: (f64, f64) = (129.73, 62.03);
+
+/// Drawings a second (shot on twos at 24 frames), and with Reduce Motion.
+const DRAWINGS_HZ: f64 = 12.0;
+const STILL_HZ: f64 = 4.0;
+/// The physics' step and the most steps a frame.
+const STEP: f32 = 1.0 / 60.0;
+const MOST_STEPS: u32 = 4;
+
+/// The rules the switches turn off.
+pub const RULES: [&str; 3] = [
+    "Ice grips ice",
+    "The current drives the ice",
+    "Water backs up behind a jam",
+];
+
+pub struct IceJam {
+    go: Go,
+    stand: Stand,
+    camera: Camera,
+    scratch: scene::Scratch,
+    sound: Sound,
+    view: scene::View,
+    t: f64,
+    run: f32,
+    drawn: Option<i64>,
+    shot: bool,
+    motion: bool,
+    size: [u32; 2],
+    events: Vec<Event>,
+}
+
+/// Pixels a world unit: the screen's width on a phone, held so a wide screen keeps the river's scale.
+fn unit(ctx: &Ctx) -> f32 {
+    let (w, h) = (ctx.width.max(1) as f32, ctx.height.max(1) as f32);
+    w.min(h / 1.9).max(1.0)
+}
+
+fn world(ctx: &Ctx) -> [f32; 2] {
+    let u = unit(ctx);
+    [ctx.width.max(1) as f32 / u, ctx.height.max(1) as f32 / u]
+}
+
+impl IceJam {
+    fn view_of(ctx: &Ctx) -> scene::View {
+        scene::View {
+            u: unit(ctx),
+            ppp: ctx.ppp as f32,
+        }
+    }
+
+    fn at(&self, p: [f64; 2], ppp: f64) -> [f32; 2] {
+        let u = self.view.u;
+        [(p[0] * ppp) as f32 / u, (p[1] * ppp) as f32 / u]
+    }
+
+    fn point(&self, w: [f32; 2]) -> [f64; 2] {
+        let k = self.view.u / self.view.ppp;
+        [(w[0] * k) as f64, (w[1] * k) as f64]
+    }
+
+    /// The floe that holds the jam: the most loaded at the narrows' gap (or, drifting, the biggest near it).
+    fn keystone(&self) -> Option<[f32; 2]> {
+        let r = &self.go.river;
+        let (n, xi) = (r.narrows, r.islands[0].c[0]);
+        let gap = xi - r.islands[0].parts[0].r * 0.5;
+        self.go
+            .ice
+            .floes
+            .iter()
+            .filter(|f| !f.stranded && f.p[1] > n - 0.26 && f.p[1] < n + 0.08 && f.p[0] < gap)
+            .max_by(|a, b| (a.r * (1.0 + a.load)).total_cmp(&(b.r * (1.0 + b.load))))
+            .map(|f| f.p)
+    }
+
+    fn iris(&self) -> f32 {
+        match self.go.phase {
+            Phase::Iris { t } => {
+                let u = if t < IRIS_S {
+                    1.0 - t / IRIS_S
+                } else {
+                    (t - IRIS_S) / IRIS_S
+                };
+                1.06 * u.clamp(0.0, 1.0)
+            }
+            _ => 1.06,
+        }
+    }
+}
+
+impl Toy for IceJam {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let go = Go::new(world(ctx), 1);
+        Ok(IceJam {
+            go,
+            stand: Stand::new(ctx.ppp as f32),
+            camera: Camera::new(&ctx.gpu, [ctx.width.max(1), ctx.height.max(1)]),
+            scratch: scene::Scratch::default(),
+            sound: Sound::default(),
+            view: IceJam::view_of(ctx),
+            t: 0.0,
+            run: 0.0,
+            drawn: None,
+            shot: false,
+            motion: !ctx.reduce_motion,
+            size: [ctx.width.max(1), ctx.height.max(1)],
+            events: Vec::with_capacity(16),
+        })
+    }
+
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.camera.ready()
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = [ctx.width.max(1), ctx.height.max(1)];
+        self.view = IceJam::view_of(ctx);
+        self.stand.ppp = ctx.ppp as f32;
+        self.stand.shadow = [1.3 * self.stand.ppp, 1.8 * self.stand.ppp];
+        self.camera.resize(&ctx.gpu, self.size);
+        self.go.resize(world(ctx));
+        self.drawn = None;
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.motion = !ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        if e.phase != Touch::Down || !(e.x.is_finite() && e.y.is_finite()) {
+            return;
+        }
+        let p = self.at([e.x, e.y], ctx.ppp);
+        if self.go.tap(p) {
+            ctx.haptic();
+        }
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.t = t;
+        self.run += (dt as f32).clamp(0.0, 0.25);
+        let mut steps = 0;
+        while self.run >= STEP && steps < MOST_STEPS {
+            self.go.step(STEP);
+            self.run -= STEP;
+            steps += 1;
+        }
+        if steps == MOST_STEPS {
+            self.run = self.run.min(STEP);
+        }
+        self.events.clear();
+        self.events.append(&mut self.go.events);
+        for e in &self.events {
+            match e {
+                Event::Blast { .. } => ctx.feel(Haptic::Firm),
+                Event::Freed { .. } => ctx.feel(Haptic::Thud),
+                Event::Topped => ctx.feel(Haptic::Soft),
+                _ => {}
+            }
+        }
+        self.sound.tell(
+            self.go.level,
+            self.held(),
+            self.go.ice.grind,
+            self.go.ice.groan,
+            self.go.surge,
+            &self.events,
+        );
+        let hz = if self.motion { DRAWINGS_HZ } else { STILL_HZ };
+        let d = (t * hz).floor() as i64;
+        if self.drawn != Some(d) {
+            scene::lay(
+                &mut self.stand,
+                &self.go,
+                self.view,
+                t as f32,
+                &mut self.scratch,
+            );
+            self.drawn = Some(d);
+            self.shot = false;
+        }
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        if !self.shot {
+            let d = self.drawn.unwrap_or(0);
+            self.camera.shoot(&ctx.gpu, &mut enc, &self.stand, d);
+            self.shot = true;
+        }
+        let frame = (self.t * 24.0).floor() as i64;
+        let steady = !self.motion;
+        let (weave, flicker) = Projector::gate(frame, ctx.ppp as f32, steady);
+        let p = Projector {
+            time: (self.t % 10_000.0) as f32,
+            drawing: self.drawn.unwrap_or(0),
+            frame,
+            ppp: ctx.ppp as f32,
+            iris: self.iris(),
+            steady,
+            weave,
+            flicker,
+        };
+        self.camera.project(&ctx.gpu, &mut enc, target, p);
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn save(&self) -> Option<String> {
+        let g = &self.go;
+        let mut out = format!(
+            "{} {} {} {} {:.3} |",
+            g.saved, g.flooded, g.seed, g.charges, g.level
+        );
+        let h = g.river.size[1];
+        for f in g
+            .ice
+            .floes
+            .iter()
+            .filter(|f| !f.stranded && f.p[1] < h + 0.1 && f.p[1] > -0.5)
+        {
+            out.push_str(&format!(
+                " {:.3},{:.3},{:.4},{:.2}",
+                f.p[0], f.p[1], f.r, f.thick
+            ));
+        }
+        Some(out)
+    }
+
+    fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
+        let (head, ice) = saved.split_once('|').unwrap_or((saved, ""));
+        let n: Vec<f64> = head
+            .split_whitespace()
+            .filter_map(|s| s.parse::<f64>().ok())
+            .filter(|x| x.is_finite())
+            .collect();
+        if n.len() < 5 {
+            return;
+        }
+        let g = &mut self.go;
+        g.saved = n[0].clamp(0.0, 1000.0) as u32;
+        g.flooded = n[1].clamp(0.0, 1000.0) as u32;
+        // the same spring again: its reach cut from the same seed
+        let seed = n[2].clamp(0.0, u32::MAX as f64) as u32;
+        g.restart(seed);
+        g.charges = n[3].clamp(0.0, go::CHARGES as f64) as u32;
+        g.level = n[4].clamp(0.0, 0.95) as f32;
+        let floes: Vec<[f32; 4]> = ice
+            .split_whitespace()
+            .filter_map(|f| {
+                let v: Vec<f32> = f.split(',').filter_map(|x| x.parse().ok()).collect();
+                (v.len() == 4 && v.iter().all(|x| x.is_finite())).then(|| [v[0], v[1], v[2], v[3]])
+            })
+            .collect();
+        if floes.is_empty() {
+            g.grace = 12.0;
+        } else {
+            g.ice.place(&g.river, &floes);
+        }
+        self.drawn = None;
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        let r = &self.go.river;
+        let mut a = vec![
+            ("depot".into(), self.point(r.depot)),
+            (
+                "village".into(),
+                self.point(r.houses.first().map_or([0.2, 0.5], |h| h.at)),
+            ),
+            ("upstream".into(), self.point([r.center(0.4), 0.4])),
+        ];
+        if let Some(k) = self.keystone() {
+            a.push(("key".into(), self.point(k)));
+        }
+        // a floe well behind the jam: a charge spent on it frees nothing
+        let behind = self
+            .go
+            .ice
+            .floes
+            .iter()
+            .filter(|f| !f.stranded && f.p[1] < r.narrows - 0.25 && f.p[1] > 0.3)
+            .min_by(|a, b| a.load.total_cmp(&b.load));
+        if let Some(f) = behind {
+            a.push(("behind".into(), self.point(f.p)));
+        }
+        a
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        let key = self.keystone().map(|k| self.point(k)).unwrap_or_else(|| {
+            self.point([
+                self.go.river.center(self.go.river.narrows),
+                self.go.river.narrows - 0.05,
+            ])
+        });
+        Some(info::Demo::new(
+            "The Lena's ice jams in May. Tap the floe that holds it.",
+            vec![info::Stroke::tap(0.8, key)],
+        ))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "Pochta",
+            maker: "Mikhail Tsekhanovsky",
+            place: "Leningrad",
+            year: 1929,
+        })
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&[
+            "Each May the Lena's ice breaks upstream first and drifts north past Yakutsk, toward ice that still holds.",
+            "Floes lodge at a narrows. The push of all the ice behind runs through a few of them, along the dark ridges. The rules are above.",
+            "Which floe holds the jam? The one the ridges run through. Tap it before the water tops the bank. Three charges a spring.",
+        ]))
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        museum()
+    }
+
+    fn switches(&self) -> Vec<Switch> {
+        let on = [
+            self.go.rules.friction,
+            self.go.rules.current,
+            self.go.backwater,
+        ];
+        Switch::all(&RULES, &on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        match i {
+            0 => self.go.rules.friction = on,
+            1 => self.go.rules.current = on,
+            2 => self.go.backwater = on,
+            _ => {}
+        }
+    }
+}
+
+impl IceJam {
+    fn held(&self) -> f32 {
+        self.go.ice.held(&self.go.river)
+    }
+}
+
+fn museum() -> Vec<info::Exhibit> {
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Pochta",
+            "Mikhail Tsekhanovsky, Leningrad, 1929",
+            "Cut paper, called flat marionettes then, moved under the camera. For the sound version of 1930 the print was coloured by hand.",
+        )
+        .see(
+            "Read about Tsekhanovsky",
+            "https://en.wikipedia.org/wiki/Mikhail_Tsekhanovsky",
+        ),
+        Exhibit::sound(
+            "Rails",
+            "Vladimir Deshevov, 1926",
+            "Industrial music for the stage, by the composer who scored Pochta's sound version in 1930.",
+        )
+        .see(
+            "Read about Deshevov's piano works",
+            "https://compozitor.spb.ru/eng/catalog/piano/deshevov-v-sonata-allegro-meditations-etudes/",
+        ),
+        Exhibit::real(
+            "Floods on the Lena River",
+            "NASA Earth Observatory, May 2007",
+            "North-flowing rivers melt upstream first. Water builds behind the ice still frozen downstream.",
+        )
+        .see(
+            "Read NASA's page",
+            "https://science.nasa.gov/earth/earth-observatory/floods-on-the-lena-river-7736",
+        ),
+        Exhibit::place(
+            "The Lena at Yakutsk",
+            "Sakha Republic, in mid-May",
+            "The city stands on the western bank. In spring the river runs with loose ice and floods, and no boat can cross.",
+        )
+        .see("Read about Yakutsk", "https://en.wikipedia.org/wiki/Yakutsk"),
+    ]
+}
+
+toy_kit::ios_shell!(IceJam);
