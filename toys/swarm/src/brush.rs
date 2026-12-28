@@ -1,5 +1,5 @@
-//! The two hands on a sheet: the paraffin, rubbed where the paper should stay light, and the brush of
-//! watercolour ink washed over everything after. Each is laid with the kit's painter into its own texture
+//! The two hands on a sheet: the wax (a paraffin candle, or a wax crayon in a colour) rubbed where the
+//! paper should stay light, and the brush of watercolour ink washed over everything after. Each is laid with the kit's painter into its own texture
 //! (the wax's alpha, the ink's premultiplied colour), at half the screen's resolution; the print's shader
 //! (`ground.wgsl`, `compose.wgsl`) puts the paper's tooth under both and lets the wax resist the ink.
 //! Positions are in points; nothing is ruled: a stroke wanders a little, as a hand's does.
@@ -10,14 +10,15 @@ use toy_kit::paint::Painter;
 /// The sheets are drawn at this share of the screen's pixels.
 pub const SHEET: f64 = 0.5;
 
-/// Inks, as what each lets through of white light.
+/// Inks, as what each lets through of white light: dark, so the crayon shines out of them.
 pub mod ink {
-    pub const SEA: [f32; 3] = [0.1, 0.24, 0.42];
+    #![allow(dead_code)] // (a palette: not every ink is in every picture)
+    pub const SEA: [f32; 3] = [0.07, 0.13, 0.27];
     pub const DEEP: [f32; 3] = [0.07, 0.17, 0.34];
-    pub const GRASS: [f32; 3] = [0.34, 0.47, 0.17];
-    pub const BAYBERRY: [f32; 3] = [0.12, 0.23, 0.1];
-    pub const RUST: [f32; 3] = [0.62, 0.38, 0.13];
-    pub const ROCK: [f32; 3] = [0.5, 0.46, 0.43];
+    pub const GRASS: [f32; 3] = [0.1, 0.15, 0.07];
+    pub const BAYBERRY: [f32; 3] = [0.05, 0.09, 0.05];
+    pub const RUST: [f32; 3] = [0.22, 0.13, 0.05];
+    pub const ROCK: [f32; 3] = [0.17, 0.16, 0.16];
     pub const WOOD: [f32; 3] = [0.8, 0.62, 0.4];
     pub const SEPIA: [f32; 3] = [0.38, 0.25, 0.14];
     pub const BLACK: [f32; 3] = [0.05, 0.045, 0.05];
@@ -34,12 +35,34 @@ pub mod ink {
     ];
 }
 
+/// Crayons.
+pub mod crayon {
+    pub const PARAFFIN: [f32; 3] = [1.0, 0.98, 0.94];
+    pub const GREENS: [[f32; 3]; 4] = [
+        [0.42, 0.66, 0.24],
+        [0.62, 0.76, 0.3],
+        [0.3, 0.52, 0.22],
+        [0.5, 0.6, 0.2],
+    ];
+    pub const THICKET: [f32; 3] = [0.2, 0.4, 0.18];
+    pub const RUST: [f32; 3] = [0.85, 0.52, 0.2];
+    pub const SEA: [f32; 3] = [0.3, 0.52, 0.86];
+    pub const ROCK: [f32; 3] = [0.74, 0.7, 0.66];
+    pub const WOOD: [f32; 3] = [0.88, 0.7, 0.45];
+    pub const BROWN: [f32; 3] = [0.55, 0.36, 0.2];
+    pub const GOLD: [f32; 3] = [1.0, 0.76, 0.2];
+    pub const AMBER: [f32; 3] = [0.82, 0.5, 0.14];
+    pub const GULL: [f32; 3] = [0.7, 0.74, 0.8];
+}
+
 pub struct Brush<'a> {
     pub wax: &'a mut Painter,
     pub ink: &'a mut Painter,
     pub rng: Rng,
     /// sheet pixels a point
     pub k: f32,
+    /// the wax in hand: white for paraffin, else a crayon's colour
+    pub crayon: [f32; 3],
 }
 
 impl<'a> Brush<'a> {
@@ -49,6 +72,7 @@ impl<'a> Brush<'a> {
             ink,
             rng: Rng::new(seed),
             k: (ppp * SHEET) as f32,
+            crayon: [1.0, 1.0, 1.0],
         }
     }
 
@@ -90,7 +114,7 @@ impl<'a> Brush<'a> {
 
     /// Paraffin rubbed hard along a line: a light mark the ink will run off.
     pub fn rub(&mut self, a: [f64; 2], b: [f64; 2], r: f64, hard: f32) {
-        let w = 0.6;
+        let w = (r * 0.3).min(0.6);
         let mut j = || [self.rng.signed() * w, self.rng.signed() * w];
         let (ja, jb) = (j(), j());
         let a = [a[0] + ja[0], a[1] + ja[1]];
@@ -100,7 +124,7 @@ impl<'a> Brush<'a> {
             self.px(b),
             r as f32 * self.k,
             (0.7 * self.k).max(0.8),
-            [1.0, 1.0, 1.0, hard],
+            [self.crayon[0], self.crayon[1], self.crayon[2], hard],
         );
     }
 
@@ -110,7 +134,7 @@ impl<'a> Brush<'a> {
             self.px(c),
             r as f32 * self.k,
             (r * 0.25).max(0.8) as f32 * self.k,
-            [1.0, 1.0, 1.0, hard],
+            [self.crayon[0], self.crayon[1], self.crayon[2], hard],
         );
     }
 

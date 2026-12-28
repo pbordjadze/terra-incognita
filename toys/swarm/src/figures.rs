@@ -3,7 +3,7 @@
 //! head-butts, the piping, and at the end the swarm in the air pouring into its new home. Painted in the
 //! same way as the ground (paraffin where a figure is light, ink over all), then double-exposed over it.
 
-use crate::brush::{ink, Brush};
+use crate::brush::{crayon, ink, Brush};
 use crate::hive::{Hive, State, Swarm, CIRCUIT, QUORUM, SITES};
 use crate::layout::Layout;
 use std::f64::consts::{PI, TAU};
@@ -49,28 +49,24 @@ fn add(p: [f64; 2], d: [f64; 2], k: f64) -> [f64; 2] {
     [p[0] + d[0] * k, p[1] + d[1] * k]
 }
 
-/// A bee seen in the mass: her body only, the wings folded under the next bee's.
+/// A bee seen in the mass: her body only, gold crayon in two bands with the ink between, the wings folded
+/// under the next bee's.
 pub fn body(b: &mut Brush, p: [f64; 2], dir: [f64; 2], s: f64) {
-    let side = [-dir[1], dir[0]];
-    b.stroke(
-        add(p, dir, -s * 0.08),
-        add(p, dir, -s * 0.44),
-        s * 0.19,
-        [0.7, 0.45, 0.12],
-        1.0,
+    b.crayon = crayon::AMBER;
+    b.rub(add(p, dir, -s * 0.1), add(p, dir, -s * 0.2), s * 0.17, 0.85);
+    b.rub(
+        add(p, dir, -s * 0.32),
+        add(p, dir, -s * 0.4),
+        s * 0.14,
+        0.85,
     );
-    let m = add(p, dir, -s * 0.26);
-    b.stroke(
-        add(m, side, -s * 0.17),
-        add(m, side, s * 0.17),
-        s * 0.05,
-        ink::BEE_DARK,
-        1.0,
-    );
-    b.spot(add(p, dir, s * 0.1), s * 0.15, [0.55, 0.35, 0.1], 1.0);
+    b.crayon = crayon::BROWN;
+    b.rub_patch(add(p, dir, s * 0.08), s * 0.13, 0.7);
 }
 
-/// One bee, heading `dir`, `s` long: wings folded (`open` 0) to spread (1), or a blur in flight.
+/// One bee, heading `dir`, `s` long: wings folded (`open` 0) to spread (1), or a blur in flight. Her
+/// abdomen's gold bands are crayon and its dark bands the ink left between them; her paint dot (her box's
+/// colour) on the thorax.
 pub fn bee(
     b: &mut Brush,
     p: [f64; 2],
@@ -81,41 +77,57 @@ pub fn bee(
     dot: Option<usize>,
 ) {
     let side = [-dir[1], dir[0]];
-    // the wings first, in paraffin: they stay the lightest thing on her
+    // the wings in paraffin: they stay the lightest thing on her
+    b.crayon = crayon::PARAFFIN;
     if fly {
         for sgn in [-1.0, 1.0] {
-            let w = add(add(p, side, sgn * s * 0.32), dir, s * 0.02);
-            b.rub_patch(w, s * 0.22, 0.32);
+            let w = add(add(p, side, sgn * s * 0.3), dir, s * 0.02);
+            b.rub_patch(w, s * 0.2, 0.55);
         }
     } else {
         let spread = 0.35 + 0.9 * open;
         for sgn in [-1.0, 1.0] {
             let back = rot([-dir[0], -dir[1]], sgn * spread);
             let root = add(p, dir, s * 0.06);
-            b.rub(root, add(root, back, s * 0.42), s * 0.1, 0.6);
+            b.rub(root, add(root, back, s * 0.4), s * 0.1, 0.7);
         }
     }
-    // her body in ink: the gold abdomen with its dark bands, the thorax, the head
-    let tail = add(p, dir, -s * 0.44);
-    b.stroke(add(p, dir, -s * 0.08), tail, s * 0.19, ink::BEE, 1.0);
-    for k in [0.2, 0.33] {
-        let m = add(p, dir, -s * k);
-        b.stroke(
-            add(m, side, -s * 0.17),
-            add(m, side, s * 0.17),
-            s * 0.04,
-            ink::BEE_DARK,
-            1.0,
-        );
-    }
-    b.spot(add(p, dir, s * 0.08), s * 0.15, [0.62, 0.4, 0.12], 1.0);
-    b.spot(add(p, dir, s * 0.27), s * 0.1, ink::BEE_DARK, 1.0);
+    b.crayon = crayon::GOLD;
+    b.rub(add(p, dir, -s * 0.1), add(p, dir, -s * 0.17), s * 0.19, 1.0);
+    b.rub(
+        add(p, dir, -s * 0.27),
+        add(p, dir, -s * 0.31),
+        s * 0.17,
+        1.0,
+    );
+    b.rub(add(p, dir, -s * 0.41), add(p, dir, -s * 0.43), s * 0.1, 1.0);
+    b.crayon = crayon::AMBER;
+    b.rub_patch(add(p, dir, s * 0.08), s * 0.15, 1.0);
+    b.crayon = crayon::BROWN;
+    b.rub_patch(add(p, dir, s * 0.27), s * 0.09, 0.6);
     if let Some(site) = dot {
-        b.spot(
-            add(p, dir, s * 0.07),
-            s * 0.11,
-            ink::SITE[site % SITES],
-            1.0,
+        b.crayon = ink::SITE[site % SITES];
+        b.rub_patch(add(p, dir, s * 0.07), s * 0.1, 1.0);
+    }
+    let _ = side;
+}
+
+/// A loose crayon ring, as a hand circles something.
+fn circle(b: &mut Brush, c: [f64; 2], r: f64, w: f64, col: [f32; 3], hard: f32, turn: f64) {
+    b.crayon = col;
+    let n = 12;
+    for q in 0..n {
+        if q == 5 {
+            continue;
+        }
+        let a0 = q as f64 / n as f64 * TAU + turn;
+        let a1 = a0 + TAU / n as f64 * 1.05;
+        let r0 = r * (1.0 + 0.06 * (q as f64 * 1.7 + turn).sin());
+        b.rub(
+            add(c, [a0.cos(), a0.sin()], r0),
+            add(c, [a1.cos(), a1.sin()], r0),
+            w,
+            hard,
         );
     }
 }
@@ -149,9 +161,15 @@ fn cluster(b: &mut Brush, v: &View) {
     let r = l.r * f.sqrt();
     let mass = [0.34 + 0.25 * warm as f32, 0.2 + 0.04 * warm as f32, 0.09];
     b.wash(l.c, r * 0.95, mass, 0.9);
-    let n = (190.0 * f) as usize;
+    // the mass itself: the crayon's side rubbed round and round, amber over brown, densest in the middle
+    for k in 0..3 {
+        b.crayon = if k == 0 { crayon::BROWN } else { crayon::AMBER };
+        let rr = r * (0.9 - 0.25 * k as f64);
+        b.rub_patch(l.c, rr, 0.45 + 0.12 * k as f32 + 0.2 * warm as f32);
+    }
+    let n = (120.0 * f) as usize;
     let mut fix = crate::brush::Rng::new(77);
-    let s = l.bee * 0.62;
+    let s = l.bee * 0.78;
     let shake = 0.6 + 2.2 * warm;
     for _ in 0..n {
         let a = fix.unit() * TAU;
@@ -182,17 +200,8 @@ fn cluster(b: &mut Brush, v: &View) {
                 bee(b, p, dir, l.bee * 1.05, 0.0, false, Some(who));
                 if (v.drawing + j) % 3 == 0 {
                     for ring in 1..3 {
-                        let rr = l.bee * 0.35 * ring as f64;
-                        for q in 0..8 {
-                            let a0 = q as f64 / 8.0 * TAU;
-                            let a1 = a0 + 0.45;
-                            b.rub(
-                                add(p, [a0.cos(), a0.sin()], rr),
-                                add(p, [a1.cos(), a1.sin()], rr),
-                                0.6,
-                                0.8,
-                            );
-                        }
+                        let rr = l.bee * 0.4 * ring as f64;
+                        circle(b, p, rr, 0.7, crayon::PARAFFIN, 0.85, ph);
                     }
                 }
             }
@@ -203,6 +212,12 @@ fn cluster(b: &mut Brush, v: &View) {
 /// The scouts: dancing on the swarm, in the air, at the boxes.
 fn scouts(b: &mut Brush, v: &View) {
     let l = v.l;
+    // the bees round each dancer make room for her: dark crayon under them all first, so she shows on the
+    // gold and no dancer's clearing covers another dancer
+    b.crayon = [0.13, 0.08, 0.03];
+    for (_, _, at) in v.hive.dancers() {
+        b.rub_patch(l.on_swarm(at), l.bee * 0.75, 0.85);
+    }
     let mut at_box = [0usize; SITES];
     for s in v.hive.scouts.iter() {
         let site = s.site as usize % SITES;
@@ -216,7 +231,7 @@ fn scouts(b: &mut Brush, v: &View) {
                 } else {
                     [-t[0], -t[1]]
                 };
-                bee(b, p, dir, l.bee * 0.82, 1.0, true, Some(site));
+                bee(b, p, dir, l.bee * 0.95, 1.0, true, Some(site));
             }
             State::At => {
                 let j = at_box[site];
@@ -253,9 +268,9 @@ fn dancer(b: &mut Brush, v: &View, at: [f64; 2], site: usize, circuits: u8, left
     let side = [-dir[1], dir[0]];
     let u = (1.0 - left / CIRCUIT).clamp(0.0, 1.0);
     let run = s * 1.5;
-    let size = s * 1.12;
-    // her box's colour round her, so the table sees whose dancer she is
-    b.wash(c, s * 0.75, ink::SITE[site % SITES], 0.5);
+    let size = s * 1.3;
+    // a ring of her box's colour round her, so the table sees whose dancer she is
+    circle(b, c, s * 0.9, s * 0.07, ink::SITE[site % SITES], 0.8, at[0]);
     if u < 0.5 {
         let k = u / 0.5;
         let shake = if v.drawing % 2 == 0 { 1.0 } else { -1.0 } * s * 0.16;
@@ -263,6 +278,7 @@ fn dancer(b: &mut Brush, v: &View, at: [f64; 2], site: usize, circuits: u8, left
         let wob = rot(dir, shake.signum() * 0.25);
         bee(b, p, wob, size, 0.15, false, Some(site));
         // the buzz of the run, in paraffin: short dashes either side of her
+        b.crayon = crayon::PARAFFIN;
         for sgn in [-1.0, 1.0] {
             let q = add(p, side, sgn * s * 0.55);
             b.rub(add(q, dir, -s * 0.2), add(q, dir, s * 0.2), 0.7, 0.9);
@@ -294,7 +310,17 @@ fn fingers(b: &mut Brush, v: &View) {
         let k = age / 0.7;
         let shake = if v.drawing % 2 == 0 { 1.0 } else { -1.0 } * l.bee * 0.2;
         let p = add(add(d.at, dir, (k - 0.5) * l.bee * 1.8), side, shake);
-        b.wash(p, l.bee * 0.95, ink::SITE[d.site % SITES], 0.65);
+        b.crayon = [0.13, 0.08, 0.03];
+        b.rub_patch(d.at, l.bee * 1.0, 0.9);
+        circle(
+            b,
+            d.at,
+            l.bee * (1.1 + 0.5 * k),
+            l.bee * 0.1,
+            ink::SITE[d.site % SITES],
+            0.9,
+            k * 3.0,
+        );
         bee(
             b,
             p,
@@ -305,7 +331,8 @@ fn fingers(b: &mut Brush, v: &View) {
             Some(d.site),
         );
         // the dance's stir in the bees round her
-        let rr = l.bee * (0.9 + 1.6 * k);
+        let rr = l.bee * (1.4 + 1.6 * k);
+        b.crayon = crayon::PARAFFIN;
         for q in 0..10 {
             let a0 = q as f64 / 10.0 * TAU + k;
             b.rub(
@@ -355,6 +382,7 @@ fn butts(b: &mut Brush, v: &View) {
         if k < 0.6 {
             // the jolt: a little star of paraffin where they meet
             let m = add(h.at, from, l.bee * 0.3);
+            b.crayon = crayon::PARAFFIN;
             for q in 0..6 {
                 let a = q as f64 / 6.0 * TAU + 0.3;
                 let d = [a.cos(), a.sin()];

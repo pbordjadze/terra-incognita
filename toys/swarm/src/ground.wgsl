@@ -1,10 +1,11 @@
-// The background painting, printed once: a sheet of watercolour paper rubbed with paraffin where it should
-// stay light, then washed over with watercolour inks, the wax resisting them. What comes from the process:
+// The background painting, printed once: a sheet of watercolour paper drawn on in wax (paraffin, and wax
+// crayons in colours) where it should be light, then washed over with dark watercolour inks, the wax
+// resisting them. What comes from the process:
 //   the paper's tooth: wax catches on its peaks first, so a light rubbing leaves the hollows bare;
 //   the ink: soaks the bare paper, pools darker in the hollows (granulation), gathers in a dark rim at a
 //     wash's edge as it dries, and beads into the hollows inside the wax;
 //   the ink is transparent: a filter over the paper, never paint over it.
-// t0: the wax (alpha); t1: the inks (premultiplied colour: what each ink lets through of white light).
+// t0: the wax (premultiplied: its crayon's colour and how hard it was rubbed); t1: the inks (premultiplied colour: what each ink lets through of white light).
 // p0.x: pixels a point; p0.y: the paper's seed.
 
 fn tooth(q: vec2<f32>, sd: f32) -> f32 {
@@ -18,7 +19,9 @@ fn backdrop(px: vec2<f32>) -> vec4<f32> {
   let ppp = max(u.p0.x, 1.0);
   let q = px / ppp;
   let h = tooth(q, u.p0.y);
-  let wax = textureSample(t0, samp, uv).a;
+  let wx = textureSample(t0, samp, uv);
+  let wax = wx.a;
+  let crayon = wx.rgb / max(wax, 0.001);
   let ink = textureSample(t1, samp, uv);
   let o = vec2<f32>(3.5 * ppp) / u.size;
   let near = (textureSample(t1, samp, uv + vec2<f32>(o.x, 0.0)).a
@@ -38,5 +41,8 @@ fn backdrop(px: vec2<f32>) -> vec4<f32> {
   var c = paper * mix(vec3<f32>(1.0), col, clamp(take, 0.0, 1.0));
   // where it pooled past one layer, a second layer's darkness
   c = c * mix(vec3<f32>(1.0), col, clamp(take - 1.0, 0.0, 0.8));
+  // the wax where it took: the crayon's own colour on the paper's peaks, a waxy sheen
+  let waxed = paper * crayon * (0.88 + 0.12 * hn);
+  c = mix(c, waxed, dep);
   return vec4<f32>(c, 1.0);
 }

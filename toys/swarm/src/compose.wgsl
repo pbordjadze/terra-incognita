@@ -3,7 +3,7 @@
 // ink over the whole sheet, black where nothing is) and exposed at less than full strength, so the figures
 // are light laid over the background, semi-transparent where they are dark. Then the print: Eastmancolor's
 // warm contrast, its grain new each frame, the gate's slight weave and the lamp's slight flicker.
-// t1: the figures' wax (alpha); t2: their inks (premultiplied).
+// t1: the figures' wax (premultiplied crayon colour); t2: their inks (premultiplied).
 // p0.x: pixels a point; p0.y: the drawing's paper seed; p0.zw: the weave (px); p1.x: the frame number;
 // p1.y: the flicker (1 = none); p1.z: how hard the figures are exposed; p1.w: 1 for Reduce Motion.
 
@@ -22,7 +22,9 @@ fn backdrop(px: vec2<f32>) -> vec4<f32> {
 
   let q = p / ppp;
   let h = tooth(q, u.p0.y);
-  let wax = textureSample(t1, samp, uv).a;
+  let wx = textureSample(t1, samp, uv);
+  let wax = wx.a;
+  let crayon = wx.rgb / max(wax, 0.001);
   let ink = textureSample(t2, samp, uv);
   // the tooth's height spread to 0..1: a rubbing of strength w covers its highest w of it
   let hn = clamp((h - 0.5) * 3.2 + 0.5, 0.0, 1.0);
@@ -31,7 +33,8 @@ fn backdrop(px: vec2<f32>) -> vec4<f32> {
   let col = ink.rgb + (1.0 - ink.a) * vec3<f32>(0.035, 0.03, 0.035);
   let take = (1.0 - 0.93 * dep) * (0.8 + 0.35 * (1.0 - h));
   let paper = vec3<f32>(0.96, 0.93, 0.85);
-  let fig = paper * mix(vec3<f32>(1.0), col, clamp(take, 0.0, 1.0));
+  var fig = paper * mix(vec3<f32>(1.0), col, clamp(take, 0.0, 1.0));
+  fig = mix(fig, paper * crayon * (0.88 + 0.12 * hn), dep);
 
   // two exposures add their light
   var c = bg * 0.92 + fig * u.p1.z;

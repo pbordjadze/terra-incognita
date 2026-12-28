@@ -483,7 +483,7 @@ impl Toy for Swarm {
                 weave[1] as f32,
                 (e % 100_000.0) as f32,
                 flicker as f32,
-                0.85,
+                1.0,
                 if self.still { 1.0 } else { 0.0 },
             ],
         );
