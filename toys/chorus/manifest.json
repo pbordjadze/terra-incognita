@@ -1,0 +1,10 @@
+{
+  "_": "The files the toy loads, by the names the code uses, and where each is in this repository (tools/toys/assets.py assembles them; the IPA bundles them as data/). All are the toy's own, built by tools/toys/chorus/earth.py from the globe's data; never hand-edit them. sites.bin is compiled in.",
+  "files": {
+    "chorus-earth-01.jpg": "toys/chorus/data/earth-01.jpg",
+    "chorus-earth-04.jpg": "toys/chorus/data/earth-04.jpg",
+    "chorus-earth-07.jpg": "toys/chorus/data/earth-07.jpg",
+    "chorus-earth-10.jpg": "toys/chorus/data/earth-10.jpg",
+    "chorus-lights.png": "toys/chorus/data/lights.png"
+  }
+}

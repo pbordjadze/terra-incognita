@@ -1,0 +1,441 @@
+//! Kinemacolor, the long way: G. A. Smith's process (Southwick, Sussex, 1906; shown by Charles Urban from 1908)
+//! photographed black-and-white film through a turning wheel of a red and a green filter, 32 frames a second,
+//! so each colour was a separate exposure a thirty-second of a second after the other; the projector turned
+//! the same wheel before the same frames. So here: the scene is exposed 32 times a second, alternately into
+//! the red record and the green (`scene.wgsl`, the birds painted over each exposure as they are at that
+//! instant), and each frame the screen is the last red record through its filter plus the last green through
+//! its own (`print.wgsl`), each record with its own grain, weave and flicker. What moves between the two
+//! exposures (a bird's song flickering, a bird in flight) splits into red and green: the process's fringing.
+
+use crate::sky::View;
+use bytemuck::{Pod, Zeroable};
+use toy_kit::gpu::textures::{decode, Texture};
+use toy_kit::gpu::Gpu;
+use toy_kit::paint::Painter;
+use toy_kit::Assets;
+
+/// Exposures a second (16 colour pictures a second).
+pub const EXPOSURES: f64 = 32.0;
+/// The records' size against the screen's.
+pub const SCALE: f32 = 0.5;
+const RECORD: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct SceneU {
+    disc: [f32; 4],
+    e: [f32; 4],
+    n: [f32; 4],
+    f: [f32; 4],
+    sun: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct PrintU {
+    size: [f32; 4],
+    wr: [f32; 4],
+    wg: [f32; 4],
+    out: [f32; 4],
+}
+
+/// One record: its texture, what it was exposed with.
+struct Record {
+    view: wgpu::TextureView,
+    weave: [f32; 2],
+    flicker: f32,
+    seed: f32,
+}
+
+pub struct Film {
+    scene: wgpu::RenderPipeline,
+    print: wgpu::RenderPipeline,
+    print_layout: wgpu::BindGroupLayout,
+    scene_bind: wgpu::BindGroup,
+    print_bind: wgpu::BindGroup,
+    scene_buf: wgpu::Buffer,
+    print_buf: wgpu::Buffer,
+    sampler: wgpu::Sampler,
+    records: [Record; 2],
+    size: [u32; 2],
+    pub painter: Painter,
+    last: Option<i64>,
+    /// the gate's weave and the arc's flicker, from the exposure's number
+    rng: u32,
+}
+
+fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    }
+}
+
+fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
+fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+        count: None,
+    }
+}
+
+fn record_size(size: [u32; 2]) -> [u32; 2] {
+    [
+        ((size[0] as f32 * SCALE).round() as u32).clamp(1, 4096),
+        ((size[1] as f32 * SCALE).round() as u32).clamp(1, 4096),
+    ]
+}
+
+fn record_view(gpu: &Gpu, size: [u32; 2]) -> wgpu::TextureView {
+    let s = record_size(size);
+    gpu.texture(&wgpu::TextureDescriptor {
+        label: Some("chorus record"),
+        size: wgpu::Extent3d {
+            width: s[0],
+            height: s[1],
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: RECORD,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    })
+    .create_view(&Default::default())
+}
+
+fn pipeline(
+    gpu: &Gpu,
+    label: &str,
+    wgsl: &str,
+    layout: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let shader = gpu.shader(label, wgsl);
+    let pl = gpu
+        .device
+        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: &[Some(layout)],
+            immediate_size: 0,
+        });
+    gpu.device
+        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+}
+
+fn buffer(gpu: &Gpu, label: &str, size: usize) -> wgpu::Buffer {
+    gpu.buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size: size as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
+/// The Earth's picture for a month (one of the four the toy carries), the cities' lights in its alpha.
+fn earth(gpu: &Gpu, assets: &dyn Assets, month: u32) -> anyhow::Result<Texture> {
+    let m = [1, 4, 7, 10][(((month + 1) % 12) / 3) as usize % 4];
+    let mut day = decode(&assets.read(&format!("chorus-earth-{m:02}.jpg"))?, 4)?;
+    let lights = decode(&assets.read("chorus-lights.png")?, 1)?;
+    if lights.width == day.width && lights.height == day.height {
+        for (px, l) in day.data.chunks_exact_mut(4).zip(&lights.data) {
+            px[3] = *l;
+        }
+    }
+    Ok(Texture::from_pixels(gpu, "chorus earth", &day, false))
+}
+
+impl Film {
+    pub fn new(gpu: &Gpu, assets: &dyn Assets, month: u32, size: [u32; 2]) -> anyhow::Result<Film> {
+        let earth = earth(gpu, assets, month)?;
+        let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("chorus"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            ..Default::default()
+        });
+        let scene_layout = gpu
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("chorus scene"),
+                entries: &[uniform_entry(0), texture_entry(1), sampler_entry(2)],
+            });
+        let print_layout = gpu
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("chorus print"),
+                entries: &[
+                    uniform_entry(0),
+                    texture_entry(1),
+                    texture_entry(2),
+                    sampler_entry(3),
+                ],
+            });
+        let scene_buf = buffer(gpu, "chorus scene", std::mem::size_of::<SceneU>());
+        let print_buf = buffer(gpu, "chorus print", std::mem::size_of::<PrintU>());
+        // the picture is sampled at its own full level: the records are about as fine as it is
+        let earth_view = earth.texture.create_view(&wgpu::TextureViewDescriptor {
+            base_mip_level: 0,
+            mip_level_count: None,
+            ..Default::default()
+        });
+        let scene_bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("chorus scene"),
+            layout: &scene_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: scene_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&earth_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                },
+            ],
+        });
+        let scene = pipeline(gpu, "chorus scene", include_str!("scene.wgsl"), &scene_layout, RECORD);
+        let print = pipeline(gpu, "chorus print", include_str!("print.wgsl"), &print_layout, gpu.format);
+        let records = [0, 1].map(|i| Record {
+            view: record_view(gpu, size),
+            weave: [0.0; 2],
+            flicker: 1.0,
+            seed: i as f32,
+        });
+        let print_bind = Self::print_bind(gpu, &print_layout, &print_buf, &records, &sampler);
+        Ok(Film {
+            scene,
+            print,
+            print_layout,
+            scene_bind,
+            print_bind,
+            scene_buf,
+            print_buf,
+            sampler,
+            records,
+            size,
+            painter: Painter::with_format(gpu, RECORD),
+            last: None,
+            rng: 0x2B0B_1906,
+        })
+    }
+
+    fn print_bind(
+        gpu: &Gpu,
+        layout: &wgpu::BindGroupLayout,
+        buf: &wgpu::Buffer,
+        records: &[Record; 2],
+        sampler: &wgpu::Sampler,
+    ) -> wgpu::BindGroup {
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("chorus print"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&records[0].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&records[1].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
+    pub fn resize(&mut self, gpu: &Gpu, size: [u32; 2]) {
+        if size == self.size {
+            return;
+        }
+        for r in &mut self.records {
+            r.view = record_view(gpu, size);
+        }
+        self.print_bind = Self::print_bind(
+            gpu,
+            &self.print_layout,
+            &self.print_buf,
+            &self.records,
+            &self.sampler,
+        );
+        self.size = size;
+        self.last = None;
+    }
+
+    /// The exposures due by `t` (their numbers: even red, odd green), at most one of each colour.
+    pub fn due(&self, t: f64) -> Vec<i64> {
+        let k = (t * EXPOSURES).floor() as i64;
+        match self.last {
+            Some(l) if l >= k => Vec::new(),
+            Some(l) if l + 1 == k => vec![k],
+            _ => vec![k - 1, k],
+        }
+    }
+
+    fn next_rng(&mut self) -> f32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        (self.rng >> 8) as f32 / (1u32 << 24) as f32
+    }
+
+    /// Exposure `k` of the scene as it is now: the Earth (`view` in points, `ppp` pixels a point, `sun` its
+    /// direction), then whatever the toy has put in `painter` (in record pixels: points times
+    /// [`Film::px`]).
+    pub fn expose(&mut self, gpu: &Gpu, k: i64, view: &View, sun: [f64; 3], t: f64, ppp: f32) {
+        let px = ppp * SCALE;
+        let v = |a: [f64; 3]| [a[0] as f32, a[1] as f32, a[2] as f32, 0.0];
+        let u = SceneU {
+            disc: [
+                view.c[0] as f32 * px,
+                view.c[1] as f32 * px,
+                view.r as f32 * px,
+                0.0,
+            ],
+            e: v(view.e),
+            n: v(view.n),
+            f: v(view.f),
+            sun: [sun[0] as f32, sun[1] as f32, sun[2] as f32, t as f32],
+        };
+        gpu.queue
+            .write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&u));
+        let i = k.rem_euclid(2) as usize;
+        let (wx, wy, fl) = (self.next_rng(), self.next_rng(), self.next_rng());
+        let r = &mut self.records[i];
+        r.weave = [(wx - 0.5) * 0.9, (wy - 0.5) * 0.9];
+        r.flicker = 0.965 + 0.05 * fl;
+        r.seed = (k.rem_euclid(997)) as f32;
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("chorus exposure"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &r.view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.scene);
+            pass.set_bind_group(0, &self.scene_bind, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        let rs = record_size(self.size);
+        self.painter.render(gpu, &mut enc, &r.view, rs, None);
+        gpu.queue.submit([enc.finish()]);
+        self.last = Some(self.last.map_or(k, |l| l.max(k)));
+    }
+
+    /// Record pixels a point.
+    pub fn px(ppp: f32) -> f32 {
+        ppp * SCALE
+    }
+
+    /// The screen: the two last records each through its filter, added.
+    pub fn print(&mut self, gpu: &Gpu, out: &wgpu::TextureView, t: f64) {
+        let [r, g] = &self.records;
+        let srgb = gpu.format.is_srgb() as u32 as f32;
+        // the shutter's flicker, softened: the eye sees 16 colour pictures a second at a small fraction
+        let shutter = 1.0 - 0.012 * (0.5 + 0.5 * (t * 16.0 * std::f64::consts::TAU).sin() as f32);
+        let u = PrintU {
+            size: [
+                self.size[0] as f32,
+                self.size[1] as f32,
+                record_size(self.size)[0] as f32 / self.size[0].max(1) as f32,
+                t as f32,
+            ],
+            wr: [r.weave[0], r.weave[1], r.flicker, r.seed],
+            wg: [g.weave[0], g.weave[1], g.flicker, g.seed],
+            out: [srgb, shutter, 0.0, 0.0],
+        };
+        gpu.queue
+            .write_buffer(&self.print_buf, 0, bytemuck::bytes_of(&u));
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("chorus print"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: out,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.print);
+            pass.set_bind_group(0, &self.print_bind, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        gpu.queue.submit([enc.finish()]);
+    }
+}

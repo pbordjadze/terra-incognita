@@ -1,0 +1,1 @@
+{"_": "A drag turns the Earth under the dawn (the band of song stays with the light), and a fling keeps it turning a moment.", "size": [1179, 2556], "ppp": 3, "seconds": 7, "fps": 30, "events": [{"t": 1.0, "drag": [[300, 700], [110, 700]], "for": 0.4}, {"t": 3.5, "drag": [[200, 600], [200, 850]], "for": 0.6}], "shots": [1.0, 1.6, 3.0, 4.4, 6.5], "audio": true}
