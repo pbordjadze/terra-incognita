@@ -1,0 +1,358 @@
+//! La Quebrada (a working title): the cliff divers of Acapulco. The gulch under the cliff is only deep
+//! when a swell pours into it, and a dive from the platform at 35 m takes near three seconds, so a diver
+//! must go while the wave he wants is still out at sea (`sea.rs`, `show.rs`). A touch sends the diver;
+//! the deeper the water when he arrives, the better the dive, and a dive into the white water of a big
+//! set's surge is the swan dive the crowd's band plays the diana for. Left alone it plays itself.
+//!
+//! It is drawn as the Mexico City studios of the 1930s drew, and photographed and printed as AVA's
+//! *Los cinco cabritos* (Bismarck Mier, 1936), the first Mexican cartoon in colour, was, in two-colour
+//! Cinecolor: a background painted once in gouache (`bg.wgsl`), a foreground overlay cel (`cliff.wgsl`),
+//! the moving things inked and painted on cels twelve times a second (`cel.rs`, `scene.rs`), and the
+//! camera's bipack and the duplitized print's two toned sides (`print.wgsl`). The sound is the period's
+//! band on an optical track (`sound.rs`).
+
+pub mod cel;
+pub mod scene;
+pub mod sea;
+pub mod show;
+pub mod sound;
+
+use cel::{Ink, Layout};
+use sea::{Rng, Sea};
+use show::{Event, Grade, Phase, Show};
+use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::chrome::Haptic;
+use toy_kit::layer::Layer;
+use toy_kit::paint::Painter;
+use toy_kit::{info, Ctx, PointerEvent, Synth, Toy};
+
+/// Where it is: La Quebrada, Acapulco, Guerrero (lon, lat).
+pub const PLACE: (f64, f64) = (-99.9165, 16.8459);
+
+/// Drawings a second (on twos), and the projector's frames.
+const DRAWINGS: f64 = 12.0;
+const FRAMES: f64 = 24.0;
+
+const BG: &str = include_str!("bg.wgsl");
+const CLIFF: &str = include_str!("cliff.wgsl");
+const PRINT: &str = include_str!("print.wgsl");
+
+pub struct Quebrada {
+    sea: Sea,
+    show: Show,
+    sound: sound::Sound,
+    painter: Painter,
+    /// the painted background and the overlay, made once for the screen
+    board: Layer,
+    overlay: Layer,
+    painted: bool,
+    bg: Backdrop,
+    cliff: Backdrop,
+    /// the drawing the camera photographs: board, cels, overlay, cels
+    sheet: Layer,
+    print: Backdrop,
+    drawn: Option<i64>,
+    drawing: i64,
+    /// the moment the drawing shows (s)
+    at: f64,
+    t: f64,
+    size: [u32; 2],
+    ppp: f64,
+    still: bool,
+    entered: f64,
+    entry: Grade,
+    cheer: f64,
+}
+
+impl Quebrada {
+    fn layout(&self) -> Layout {
+        Layout::new(self.size, self.ppp)
+    }
+
+    fn make_layers(ctx: &Ctx, size: [u32; 2]) -> (Layer, Layer, Layer) {
+        (
+            Layer::new(&ctx.gpu, size),
+            Layer::new(&ctx.gpu, size),
+            Layer::new(&ctx.gpu, size),
+        )
+    }
+
+    fn params(&self) -> [f32; 8] {
+        let l = self.layout();
+        [
+            l.x0 as f32,
+            l.y0 as f32,
+            l.k as f32,
+            self.ppp as f32,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        ]
+    }
+
+    /// Paints the background board and the overlay for this screen.
+    fn paint_boards(&mut self, ctx: &mut Ctx) {
+        let params = BackdropParams {
+            p: self.params(),
+            ..Default::default()
+        };
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.bg
+            .render(&ctx.gpu, &mut enc, &self.board.view, self.size, &params);
+        self.cliff
+            .render(&ctx.gpu, &mut enc, &self.overlay.view, self.size, &params);
+        ctx.gpu.queue.submit([enc.finish()]);
+        self.painted = true;
+    }
+
+    /// Lays a drawing together under the camera: the board, the sea's cels, the overlay, the cels over it.
+    fn draw_sheet(&mut self, ctx: &mut Ctx, d: i64) {
+        let l = self.layout();
+        let seed = if self.still { 3 } else { d as u64 };
+        let m = scene::Moment {
+            t: self.at,
+            sea: &self.sea,
+            show: &self.show,
+            entered: self.entered,
+            entry: self.entry,
+            cheer: self.cheer,
+        };
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.board.composite(&mut enc, &self.sheet.view);
+        {
+            let mut ink = Ink::new(&mut self.painter, l, seed);
+            scene::back(&mut ink, &m);
+        }
+        self.painter
+            .render(&ctx.gpu, &mut enc, &self.sheet.view, self.size, None);
+        self.overlay.composite(&mut enc, &self.sheet.view);
+        {
+            let mut ink = Ink::new(&mut self.painter, l, seed ^ 0x55);
+            scene::front(&mut ink, &m);
+        }
+        self.painter
+            .render(&ctx.gpu, &mut enc, &self.sheet.view, self.size, None);
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    fn react(&mut self, ctx: &mut Ctx, t: f64) {
+        for i in 0..self.show.events.len() {
+            match self.show.events[i] {
+                Event::Push { fall, .. } => {
+                    self.sound.hit(sound::Hit::Push { fall: fall as f32 });
+                    ctx.feel(Haptic::Tick);
+                }
+                Event::Entry { grade, streak } => {
+                    self.entered = t;
+                    self.entry = grade;
+                    self.sound.hit(sound::Hit::Entry {
+                        grade: grade.code(),
+                        streak,
+                    });
+                    if self.show.playing {
+                        ctx.feel(match grade {
+                            Grade::White => Haptic::Thud,
+                            Grade::Clean => Haptic::Firm,
+                            Grade::Shallow => Haptic::Soft,
+                        });
+                    }
+                    if grade == Grade::White {
+                        self.cheer = 1.0;
+                    }
+                }
+                Event::Surface { .. } => {}
+                Event::Gust => self.sound.hit(sound::Hit::Gust),
+                Event::Best => self.sound.hit(sound::Hit::Best),
+            }
+        }
+        self.show.events.clear();
+    }
+
+    /// A point to touch, in points (for the plans and the demo): the sea, well clear of the marks.
+    fn sea_pt(&self) -> [f64; 2] {
+        let l = self.layout();
+        let p = l.px([9.0, 12.0]);
+        [p[0] as f64 / self.ppp, p[1] as f64 / self.ppp]
+    }
+}
+
+impl Toy for Quebrada {
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.bg.ready() && self.cliff.ready() && self.print.ready()
+    }
+
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let size = [ctx.width.max(1), ctx.height.max(1)];
+        let (board, overlay, sheet) = Quebrada::make_layers(ctx, size);
+        let bg = Backdrop::new(&ctx.gpu, "quebrada board", BG);
+        let cliff = Backdrop::new(&ctx.gpu, "quebrada overlay", CLIFF);
+        let print = Backdrop::textured(&ctx.gpu, "quebrada print", PRINT, &sheet.view);
+        let mut sea = Sea::new(1);
+        sea.run(0.0);
+        Ok(Quebrada {
+            sea,
+            show: Show::new(),
+            sound: sound::Sound::default(),
+            painter: Painter::new(&ctx.gpu),
+            board,
+            overlay,
+            painted: false,
+            bg,
+            cliff,
+            sheet,
+            print,
+            drawn: None,
+            drawing: 0,
+            at: 0.0,
+            t: 0.0,
+            size,
+            ppp: ctx.ppp,
+            still: ctx.reduce_motion,
+            entered: -100.0,
+            entry: Grade::Clean,
+            cheer: 0.0,
+        })
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = [ctx.width.max(1), ctx.height.max(1)];
+        self.ppp = ctx.ppp;
+        let (board, overlay, sheet) = Quebrada::make_layers(ctx, self.size);
+        self.board = board;
+        self.overlay = overlay;
+        self.print = Backdrop::textured(&ctx.gpu, "quebrada print", PRINT, &sheet.view);
+        self.sheet = sheet;
+        self.painted = false;
+        self.drawn = None;
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.still = ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        if e.phase != toy_kit::Phase::Down {
+            return;
+        }
+        let before = self.show.phase;
+        self.show.tap(e.t.max(self.t), &self.sea);
+        if self.show.events.is_empty() || before == self.show.phase {
+            // nothing to send yet: the band answers the touch all the same
+            self.sound.hit(sound::Hit::Touch);
+            ctx.feel(Haptic::Tick);
+        }
+        let t = self.t;
+        self.react(ctx, t);
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.t = t;
+        self.sea.run(t);
+        self.show.run(t, &self.sea);
+        self.react(ctx, t);
+        self.cheer = (self.cheer - dt * 0.25).max(0.0);
+        let s = &self.sound.0;
+        s.churn.set(self.sea.churn(t) as f32);
+        let ready = self.show.playing && matches!(self.show.phase, Phase::Ready { .. });
+        s.ready.set(if ready { 1.0 } else { 0.0 });
+        s.hush.set(if ready { 1.0 } else { 0.0 });
+        let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
+        let d = (t * rate).floor() as i64;
+        if d != self.drawing || self.drawn.is_none() {
+            self.drawing = d;
+            self.at = t;
+        }
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        if !self.painted {
+            self.paint_boards(ctx);
+        }
+        if self.drawn != Some(self.drawing) {
+            let d = self.drawing;
+            self.draw_sheet(ctx, d);
+            self.drawn = Some(d);
+        }
+        let e = (self.t * FRAMES).floor();
+        let k = if self.still { 0.0 } else { 1.0 };
+        let mut r = Rng::new(e as u64 ^ 0xCAB0);
+        let weave = [
+            (r.next() - 0.5) * 1.6 * self.ppp * k,
+            (r.next() - 0.5) * 1.2 * self.ppp * k,
+        ];
+        let flicker = 1.0 + 0.04 * (r.next() - 0.5) * k;
+        let params = BackdropParams {
+            time: self.t as f32,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                weave[0] as f32,
+                weave[1] as f32,
+                flicker as f32,
+                (e % 10_000.0) as f32,
+                self.ppp as f32,
+                if self.still { 1.0 } else { 0.0 },
+                (1.3 * self.ppp) as f32,
+                0.0,
+            ],
+        };
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.print
+            .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], &params);
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn save(&self) -> Option<String> {
+        Some(self.show.save())
+    }
+
+    fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
+        self.show.restore(saved);
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        vec![("sea".to_string(), self.sea_pt())]
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        Some(info::Demo::new(
+            "Cliff divers. Tap to dive as the big wave comes in.",
+            vec![info::Stroke::tap(1.0, self.sea_pt())],
+        ))
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&[
+            "At La Quebrada in Acapulco the gulch under the cliff is only deep while a swell pours in.",
+            "From the 35 m platform a dive takes near three seconds, so you go while your wave is still out at sea.",
+            "The rules are above.",
+            "Tap to dive. White water hangs a big flag, clean water a small one.",
+        ]))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "Los cinco cabritos",
+            maker: "Bismarck Mier, AVA",
+            place: "Mexico City",
+            year: 1936,
+        })
+    }
+
+    fn switches(&self) -> Vec<toy_kit::switches::Switch> {
+        toy_kit::switches::Switch::all(&sea::RULES, &self.sea.on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        if let Some(o) = self.sea.on.get_mut(i) {
+            *o = on;
+        }
+    }
+}
+
+toy_kit::ios_shell!(Quebrada);

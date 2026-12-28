@@ -1,0 +1,384 @@
+//! The evening's show: five divers in turn, from the low ledge (12 m) up to the platform at 35 m where the
+//! diver stands to watch the waves come in (Wikipedia, "La Quebrada (Acapulco)"). A diver pushed off is in
+//! the air as long as gravity says (1.6 s from 12 m, 2.7 s from 35 m), so you must go while the wave
+//! you want is still out at sea. Where the surge is in when he arrives he goes into deep white water;
+//! where it has drained he meets the floor (gently, here). Each dive hangs a paper flag on the string over
+//! the cove: a big one for white water, a small one for clean water, none for the shallows. The best show
+//! stays on the string above.
+//!
+//! Left alone the show plays itself (the divers choose their own waves, and not always well); a touch
+//! takes it over, and the next diver waits for you.
+
+use crate::sea::{self, Sea};
+
+/// The ledge each diver of the show goes from (m above the mean level).
+pub const LEDGES: [f64; 5] = [12.0, 24.0, 24.0, 35.0, 35.0];
+pub const DIVES: usize = LEDGES.len();
+/// The ledges' edge and where a diver comes into the water (m from the cliff's foot).
+pub const EDGE: f64 = -0.4;
+pub const LAND: f64 = 5.2;
+const G: f64 = 9.81;
+/// The little upward spring of the push (m/s).
+const SPRING: f64 = 1.6;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Grade {
+    White,
+    Clean,
+    Shallow,
+}
+
+impl Grade {
+    pub fn of(depth: f64) -> Grade {
+        if depth >= sea::WHITE {
+            Grade::White
+        } else if depth >= sea::CLEAN {
+            Grade::Clean
+        } else {
+            Grade::Shallow
+        }
+    }
+    pub fn points(self) -> u32 {
+        match self {
+            Grade::White => 2,
+            Grade::Clean => 1,
+            Grade::Shallow => 0,
+        }
+    }
+    pub fn code(self) -> u8 {
+        match self {
+            Grade::White => 2,
+            Grade::Clean => 1,
+            Grade::Shallow => 0,
+        }
+    }
+    pub fn from_code(c: u8) -> Grade {
+        match c {
+            2 => Grade::White,
+            1 => Grade::Clean,
+            _ => Grade::Shallow,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Phase {
+    /// walking out along the ledge to its edge
+    Walk { since: f64 },
+    /// at the edge, arms up, watching the sea
+    Ready { since: f64 },
+    /// in the air: pushed off at `from`, arriving at `until`
+    Air { from: f64, until: f64, grade: Grade },
+    /// under the water
+    Under { since: f64, grade: Grade },
+    /// back up, waving, swimming off
+    Up { since: f64, grade: Grade },
+    /// between shows
+    Rest { since: f64 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Event {
+    /// a diver pushed off from a ledge `h` high
+    Push {
+        h: f64,
+        fall: f64,
+    },
+    Entry {
+        grade: Grade,
+        streak: u32,
+    },
+    Surface {
+        grade: Grade,
+    },
+    /// the show's flags taken down, a new show begun
+    Gust,
+    /// the show beat the best
+    Best,
+}
+
+pub struct Show {
+    pub phase: Phase,
+    /// which diver of the show (0..DIVES)
+    pub diver: usize,
+    /// the flags hung so far this show, and the best show's
+    pub flags: [Option<Grade>; DIVES],
+    pub best: [Option<Grade>; DIVES],
+    pub best_points: u32,
+    /// white-water dives in a row
+    pub streak: u32,
+    /// whether the reader is playing (else it plays itself)
+    pub playing: bool,
+    /// the last touch (s)
+    pub touched: f64,
+    /// when the flags were last blown off (s), for the drawing
+    pub gust: f64,
+    /// the flags the gust is carrying away, and the old show's
+    pub blown: [Option<Grade>; DIVES],
+    /// the toy's own diver's choice: when it will go (s)
+    plan: Option<f64>,
+    choice: sea::Rng,
+    pub events: Vec<Event>,
+}
+
+/// How long a diver from `h` m is in the air (s), springing up a little as he pushes off.
+pub fn fall_time(h: f64) -> f64 {
+    (SPRING + (SPRING * SPRING + 2.0 * G * h).sqrt()) / G
+}
+
+/// Where a diver is `u` seconds into a dive of `fall` seconds from `h` (m from the cliff's foot, m up).
+pub fn arc(h: f64, fall: f64, u: f64) -> [f64; 2] {
+    // with the rule switched off he takes the same path in less time: the path's own clock runs faster
+    let real = fall_time(h);
+    let s = (u / fall.max(1e-3)).clamp(0.0, 1.0) * real;
+    let vx = (LAND - EDGE) / real;
+    [EDGE + vx * s, h + SPRING * s - 0.5 * G * s * s]
+}
+
+impl Show {
+    pub fn new() -> Show {
+        Show {
+            phase: Phase::Walk { since: 0.0 },
+            diver: 0,
+            flags: [None; DIVES],
+            best: [None; DIVES],
+            best_points: 0,
+            streak: 0,
+            playing: false,
+            touched: -100.0,
+            gust: -100.0,
+            blown: [None; DIVES],
+            plan: None,
+            choice: sea::Rng::new(77),
+            events: Vec::with_capacity(8),
+        }
+    }
+
+    pub fn ledge(&self) -> f64 {
+        LEDGES[self.diver.min(DIVES - 1)]
+    }
+
+    pub fn fall(&self, sea: &Sea) -> f64 {
+        if sea.on[sea::TAKES_TIME] {
+            fall_time(self.ledge())
+        } else {
+            0.25
+        }
+    }
+
+    fn points(flags: &[Option<Grade>; DIVES]) -> u32 {
+        flags.iter().flatten().map(|g| g.points()).sum()
+    }
+
+    /// Takes the flags down and starts a new show from the first diver.
+    fn new_show(&mut self, t: f64) {
+        self.blown = self.flags;
+        self.flags = [None; DIVES];
+        self.streak = 0;
+        self.gust = t;
+        self.events.push(Event::Gust);
+    }
+
+    /// A touch at `t`. The first touch takes the show over (a new show, the old flags blown off); a
+    /// touch while a diver stands ready sends him.
+    pub fn tap(&mut self, t: f64, sea: &Sea) {
+        self.touched = t;
+        if !self.playing {
+            self.playing = true;
+            self.plan = None;
+            self.new_show(t);
+            match self.phase {
+                // the diver standing there is the reader's now: this touch sends him
+                Phase::Walk { .. } | Phase::Ready { .. } => {
+                    self.diver = 0;
+                    self.phase = Phase::Ready { since: t };
+                }
+                _ => {
+                    // the toy's dive in the air finishes; the reader's show starts with the next diver
+                    self.diver = DIVES;
+                    return;
+                }
+            }
+        }
+        match self.phase {
+            Phase::Ready { .. } => self.push(t, sea),
+            Phase::Rest { .. } => {
+                self.new_show(t);
+                self.diver = 0;
+                self.phase = Phase::Ready { since: t };
+                self.push(t, sea);
+            }
+            // (a touch while one is walking out sends him the moment he is at the edge: no: it waits)
+            _ => {}
+        }
+    }
+
+    fn push(&mut self, t: f64, sea: &Sea) {
+        let fall = self.fall(sea);
+        let grade = Grade::of(sea.depth(t + fall));
+        self.phase = Phase::Air {
+            from: t,
+            until: t + fall,
+            grade,
+        };
+        self.events.push(Event::Push {
+            h: self.ledge(),
+            fall,
+        });
+    }
+
+    /// The show's clock: the divers come out, the toy plays itself when no one does.
+    pub fn run(&mut self, t: f64, sea: &Sea) {
+        if self.playing && t - self.touched > 16.0 {
+            if matches!(self.phase, Phase::Ready { .. } | Phase::Rest { .. }) {
+                // left alone: it plays itself again, and the reader's show stays up until the next
+                self.playing = false;
+                self.new_show(t);
+                self.next_diver(t, 0);
+            }
+        }
+        match self.phase {
+            Phase::Walk { since } if t - since > 1.1 => self.phase = Phase::Ready { since: t },
+            Phase::Ready { since } if !self.playing => self.play_itself(t, since, sea),
+            Phase::Air { until, grade, .. } if t >= until => {
+                self.streak = if grade == Grade::White {
+                    self.streak + 1
+                } else {
+                    0
+                };
+                if self.diver < DIVES {
+                    self.flags[self.diver] = Some(grade);
+                }
+                self.phase = Phase::Under { since: t, grade };
+                self.events.push(Event::Entry {
+                    grade,
+                    streak: self.streak,
+                });
+            }
+            Phase::Under { since, grade } if t - since > 1.3 => {
+                self.phase = Phase::Up { since: t, grade };
+                self.events.push(Event::Surface { grade });
+            }
+            Phase::Up { since, .. } if t - since > 2.2 => self.after_dive(t),
+            Phase::Rest { since } if !self.playing && t - since > 2.5 => {
+                self.new_show(t);
+                self.next_diver(t, 0);
+            }
+            _ => {}
+        }
+    }
+
+    fn after_dive(&mut self, t: f64) {
+        let next = self.diver + 1;
+        if next < DIVES {
+            self.next_diver(t, next);
+            return;
+        }
+        if next == DIVES && self.playing {
+            let p = Show::points(&self.flags);
+            if p > self.best_points {
+                self.best_points = p;
+                self.best = self.flags;
+                self.events.push(Event::Best);
+            }
+        }
+        if next > DIVES {
+            // the toy's own dive finished under a reader's touch: the reader's show begins
+            self.next_diver(t, 0);
+            return;
+        }
+        self.phase = Phase::Rest { since: t };
+        self.diver = DIVES - 1;
+    }
+
+    fn next_diver(&mut self, t: f64, i: usize) {
+        self.diver = i;
+        self.phase = Phase::Walk { since: t };
+        self.plan = None;
+    }
+
+    /// The toy's own diver: picks the deepest moment he can see coming, misjudging it now and then.
+    fn play_itself(&mut self, t: f64, since: f64, sea: &Sea) {
+        if self.plan.is_none() && t - since > 0.6 {
+            let fall = self.fall(sea);
+            let r = self.choice.next();
+            self.plan = Some(match sea.best_after(t, fall) {
+                // most go well; some early, some late
+                Some((go, _)) if r < 0.62 => go,
+                Some((go, _)) if r < 0.82 => go - 1.1,
+                Some((go, _)) => go + 1.0,
+                None => t + 2.0,
+            });
+        }
+        if let Some(go) = self.plan {
+            if t >= go.max(since + 0.6) {
+                self.plan = None;
+                self.push(t, sea);
+            }
+        }
+    }
+
+    /// The saved best: the best show's five flags.
+    pub fn save(&self) -> String {
+        self.best
+            .iter()
+            .map(|g| g.map_or('-', |g| char::from(b'0' + g.code())))
+            .collect()
+    }
+
+    pub fn restore(&mut self, s: &str) {
+        let b: Vec<Option<Grade>> = s
+            .trim()
+            .chars()
+            .take(DIVES)
+            .map(|c| match c {
+                '0'..='2' => Some(Grade::from_code(c as u8 - b'0')),
+                _ => None,
+            })
+            .collect();
+        if b.len() == DIVES {
+            for (i, g) in b.into_iter().enumerate() {
+                self.best[i] = g;
+            }
+            self.best_points = Show::points(&self.best);
+        }
+    }
+}
+
+impl Default for Show {
+    fn default() -> Show {
+        Show::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fall_from_the_platform_takes_near_three_seconds() {
+        let f = fall_time(35.0);
+        assert!((2.7..3.0).contains(&f), "{f}");
+        let end = arc(35.0, f, f);
+        assert!(end[1].abs() < 1e-6 && (end[0] - LAND).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_save_comes_back() {
+        let mut s = Show::new();
+        s.best = [
+            Some(Grade::White),
+            None,
+            Some(Grade::Clean),
+            Some(Grade::Shallow),
+            None,
+        ];
+        let saved = s.save();
+        let mut r = Show::new();
+        r.restore(&saved);
+        assert_eq!(r.best, s.best);
+        assert_eq!(r.best_points, 3);
+        r.restore("garbage that is long");
+        r.restore("");
+    }
+}
