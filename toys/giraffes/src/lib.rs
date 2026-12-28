@@ -95,6 +95,8 @@ impl Giraffes {
 
     /// The fight's news, heard and felt.
     fn hear_fight(&mut self, ctx: &mut Ctx) {
+        // the phone buzzes for a blow only while someone is playing, not for the bulls fighting alone
+        let felt = self.duel.bulls.iter().any(|b| b.held(self.t));
         let mut heard = std::mem::take(&mut self.duel.heard);
         for h in heard.drain(..) {
             match h {
@@ -107,15 +109,19 @@ impl Giraffes {
                 }
                 Heard::Blow { power, .. } => {
                     self.sound.cue(Cue::Blow(power as f32));
-                    ctx.feel(if power >= 1.0 {
-                        Haptic::Thud
-                    } else {
-                        Haptic::Firm
-                    });
+                    if felt {
+                        ctx.feel(if power >= 1.0 {
+                            Haptic::Thud
+                        } else {
+                            Haptic::Firm
+                        });
+                    }
                 }
                 Heard::Clash { power } => {
                     self.sound.cue(Cue::Clash(power as f32));
-                    ctx.feel(Haptic::Tick);
+                    if felt {
+                        ctx.feel(Haptic::Tick);
+                    }
                 }
                 Heard::Gives { .. } => {}
             }
