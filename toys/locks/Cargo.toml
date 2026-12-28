@@ -1,0 +1,23 @@
+[package]
+name = "locks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Fonserannes (a working title): the staircase of eight locks at Béziers on the Canal du Midi; fill and empty the chambers to lift boats up the hill and down it without wasting the water above. Printed as Épinal's imagerie printed: a woodblock's black line, then colour brushed through stencils."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "locks-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
