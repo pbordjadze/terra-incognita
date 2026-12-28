@@ -1,0 +1,23 @@
+[package]
+name = "beavers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Beavers (a working title): a beaver dam in the Biebrza valley, Poland, laid stick by stick until the pond stands over the lodge's door before the ice closes. Shot as photograms in motion on Franciszka and Stefan Themerson's trick table (Warsaw, 1930)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "beavers-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
