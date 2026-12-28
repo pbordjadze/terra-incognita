@@ -92,24 +92,31 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
     let wet = if lost { 0.0 } else { g.wet };
     let soil = mix(ink::SOIL, ink::WET, ((wet - 0.1) / 0.8).clamp(0.0, 1.0));
     b.fill(&rect(r[0], r[1], r[2], r[3]), soil, 1.0);
+    // the ground stippled with the pen, as the painters dotted bare earth
+    let mut st = Rng::new(i as u64 * 17 + 2);
+    for _ in 0..70 {
+        let p = [
+            st.range(r[0] + 3.0, r[2] - 3.0),
+            st.range(r[1] + 3.0, r[3] - 3.0),
+        ];
+        b.dab(p, st.range(0.5, 0.9), mix(soil, ink::UMBER, 0.55), 0.8);
+    }
     if wet < DRY + 0.08 {
         cracks(b, r, i, ((DRY + 0.08 - wet) / (DRY + 0.08)).clamp(0.0, 1.0));
     }
     // the ditch along the plot from the inlet, and a basin round each palm
     let (a, c) = branch(n, g);
-    let ditch_y = c[1];
     let feet = palms(r, i);
     let running = g.flow > 0.0;
-    let ditch0 = if g.side < 0.0 { r[0] + 8.0 } else { r[2] - 8.0 };
-    b.pen(
-        &[c, [ditch0, ditch_y]],
-        1.6,
-        mix(soil, ink::UMBER, 0.4),
-        0.9,
-    );
+    // the ditch runs down inside the wall from the inlet, then along the palms' feet
+    let foot_y = feet.iter().map(|f| f[1]).fold(f64::MIN, f64::max) - 1.0;
+    let corner = [c[0] - g.side * 6.0, foot_y];
+    let far = if g.side < 0.0 { r[0] + 8.0 } else { r[2] - 8.0 };
+    let ditch = [c, [corner[0], c[1]], corner, [far, foot_y]];
+    b.pen(&ditch, 1.6, mix(soil, ink::UMBER, 0.4), 0.9);
     for f in &feet {
         b.pen(
-            &[[f[0], ditch_y], [f[0], f[1] - 4.0]],
+            &[[f[0], foot_y], [f[0], f[1] - 4.0]],
             1.2,
             mix(soil, ink::UMBER, 0.4),
             0.9,
@@ -132,7 +139,9 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
         b.pen(&basin, 0.6, ink::UMBER, 0.8);
     }
     if running {
-        water(b, c, [ditch0, ditch_y], 3.0, 1.0, drawing);
+        water(b, c, [corner[0], c[1]], 3.0, 1.0, drawing);
+        water(b, [corner[0], c[1]], corner, 3.0, 1.0, drawing);
+        water(b, corner, [far, foot_y], 3.0, 1.0, drawing);
     }
     // the low crop under the palms: lucerne in tufts
     crop(b, r, g.palms, i);
@@ -205,19 +214,19 @@ fn frond_colour(health: f64) -> [f32; 3] {
 fn crop(b: &mut Brush, r: [f64; 4], health: f64, k: usize) {
     let mut rng = Rng::new(k as u64 * 53 + 1);
     let c = frond_colour(health * 0.9 + 0.1);
-    for _ in 0..14 {
-        let p = [
-            rng.range(r[0] + 6.0, r[2] - 6.0),
-            rng.range(r[1] + 30.0, r[3] - 4.0),
-        ];
-        for j in 0..3 {
-            let dx = (j as f64 - 1.0) * 1.8;
-            b.pen(
-                &[p, [p[0] + dx, p[1] - 4.0 * (0.4 + 0.6 * health)]],
-                0.7,
-                c,
-                0.9,
-            );
+    // in rows, as lucerne is sown between the palms
+    let rows = ((r[3] - r[1] - 50.0) / 18.0).max(1.0) as usize;
+    for row in 0..rows {
+        let y = r[1] + 40.0 + row as f64 * 18.0;
+        let mut x = r[0] + 8.0 + rng.range(0.0, 6.0);
+        while x < r[2] - 8.0 {
+            let p = [x, y + rng.range(-1.5, 1.5)];
+            for j in 0..3 {
+                let dx = (j as f64 - 1.0) * 2.4;
+                let tip = [p[0] + dx, p[1] - 5.5 * (0.4 + 0.6 * health)];
+                b.pen(&[p, tip], 0.9, c, 0.9);
+            }
+            x += rng.range(11.0, 17.0);
         }
     }
 }
@@ -281,7 +290,7 @@ fn crown(b: &mut Brush, top: [f64; 2], health: f64, rng: &mut Rng, k: usize, dra
         // a frond reaching out sideways droops more than one pointing up
         let side = (u - 0.5) * 2.0;
         let ang = base + side * droop + nod;
-        let len = rng.range(20.0, 28.0) * (0.75 + 0.25 * health);
+        let len = rng.range(30.0, 40.0) * (0.75 + 0.25 * health);
         let mid = [
             top[0] + ang.cos() * len * 0.55,
             top[1] + ang.sin() * len * 0.55 - 2.0 * health,
@@ -291,10 +300,10 @@ fn crown(b: &mut Brush, top: [f64; 2], health: f64, rng: &mut Rng, k: usize, dra
             mid[0] + tipa.cos() * len * 0.5,
             mid[1] + tipa.sin() * len * 0.5 + 3.0,
         ];
-        b.pen(&[top, mid, tip], 1.5, col, 1.0);
+        b.pen(&[top, mid, tip], 1.9, col, 1.0);
         // the leaflets, short ticks along it
-        for q in 1..5 {
-            let t = q as f64 / 5.0;
+        for q in 1..7 {
+            let t = q as f64 / 7.0;
             let p = if t < 0.55 {
                 let v = t / 0.55;
                 [
@@ -308,7 +317,7 @@ fn crown(b: &mut Brush, top: [f64; 2], health: f64, rng: &mut Rng, k: usize, dra
                     mid[1] + (tip[1] - mid[1]) * v,
                 ]
             };
-            let l = 4.5 * (1.0 - 0.5 * t);
+            let l = 6.0 * (1.0 - 0.5 * t);
             b.pen(
                 &[
                     p,

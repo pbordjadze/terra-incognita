@@ -566,47 +566,39 @@ pub fn wadi(b: &mut Brush, m: &Moment) {
     }
 }
 
-/// The page's rulings: a gold band between red and blue lines, as round the 1315 copy's pictures; and
-/// above the wadi the tally of the goes, a gold stroke for each won and an ink dot for each lost.
-pub fn border(b: &mut Brush, tally: &[bool]) {
-    let (x0, y0, x1, y1) = (10.0, 10.0, 380.0, 834.0);
-    b.outline(&rect(x0, y0, x1, y1), 0.8);
-    b.pen(
-        &[
-            [x0 + 2.0, y0 + 2.0],
-            [x1 - 2.0, y0 + 2.0],
-            [x1 - 2.0, y1 - 2.0],
-            [x0 + 2.0, y1 - 2.0],
-            [x0 + 2.0, y0 + 2.0],
-        ],
-        1.6,
-        ink::GOLD,
-        0.95,
-    );
-    b.pen(
-        &[
-            [x0 + 4.0, y0 + 4.0],
-            [x1 - 4.0, y0 + 4.0],
-            [x1 - 4.0, y1 - 4.0],
-            [x0 + 4.0, y1 - 4.0],
-            [x0 + 4.0, y0 + 4.0],
-        ],
-        0.6,
-        ink::VERMILION,
-        0.9,
-    );
-    b.pen(
-        &[
-            [x0 - 2.0, y0 - 2.0],
-            [x1 + 2.0, y0 - 2.0],
-            [x1 + 2.0, y1 + 2.0],
-            [x0 - 2.0, y1 + 2.0],
-            [x0 - 2.0, y0 - 2.0],
-        ],
-        0.6,
-        ink::LAPIS,
-        0.9,
-    );
+/// The verso's writing showing through the paper: lines of a scribe's hand, faint and backwards, as on
+/// every leaf of the 1315 copy, where the text of the other side shows through round the picture. Not
+/// words: the pen's rhythm of a line of naskh, its letters' heights and loops, made up.
+pub fn verso(b: &mut Brush) {
+    let mut r = Rng::new(715);
+    let tone = crate::brush::mix(ink::UMBER, ink::SOIL, 0.3);
+    for line in 0..30 {
+        let y = 40.0 + line as f64 * 27.0;
+        let mut x = 346.0 - r.range(0.0, 20.0);
+        let end = 40.0 + r.range(0.0, 30.0);
+        while x > end {
+            // a word: a run along the line with letters rising from it, then a gap
+            let w = r.range(14.0, 40.0);
+            let mut pts = Vec::with_capacity(12);
+            let mut u = 0.0;
+            while u < w {
+                let up = if r.f() < 0.3 {
+                    r.range(4.0, 9.0)
+                } else {
+                    r.range(0.0, 2.0)
+                };
+                pts.push([x - u, y - up]);
+                pts.push([x - u - 1.5, y + r.range(0.0, 1.5)]);
+                u += r.range(2.5, 5.0);
+            }
+            b.pen(&pts, 0.9, tone, 0.05);
+            x -= w + r.range(4.0, 9.0);
+        }
+    }
+}
+
+/// Above the wadi the tally of the goes: a gold stroke for each won and an ink dot for each lost.
+pub fn tally(b: &mut Brush, tally: &[bool]) {
     for (i, &won) in tally.iter().enumerate() {
         let x = 26.0 + i as f64 * 6.5;
         if won {

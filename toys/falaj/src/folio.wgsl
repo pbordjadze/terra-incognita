@@ -23,8 +23,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let fibre = noise2(pt * vec2<f32>(0.06, 0.7)) * 0.6 + noise2(pt * vec2<f32>(0.5, 0.11) + 7.0) * 0.4;
   let chain = 0.5 + 0.5 * cos(pt.x * 6.2831 / 26.0);
   let tooth = noise2(pt * 1.3);
-  var paper = vec3<f32>(0.935, 0.885, 0.775) * (0.975 + 0.035 * fibre - 0.012 * chain * chain * chain * chain);
+  var paper = vec3<f32>(0.875, 0.8, 0.66) * (0.975 + 0.035 * fibre - 0.012 * chain * chain * chain * chain);
   paper = paper * (0.985 + 0.015 * tooth);
+  // the leaf's old stains: broad, soft tide marks of a darker buff
+  let stain = noise2(pt * 0.012 + vec2<f32>(4.0, 1.0)) * 0.7 + noise2(pt * 0.035) * 0.3;
+  paper = paper * (1.0 - 0.09 * smoothstep(0.45, 0.85, stain));
   let edge = length((uv - 0.5) * vec2<f32>(1.0, 0.55)) * 1.6;
   paper = paper * (1.0 - 0.1 * edge * edge * edge);
   // foxing
@@ -46,9 +49,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     var s = straight * (1.0 - blue * 0.16 * (grain - 0.4));
     // a colour gathered at its edge where the brush stopped
     let rim = clamp((a - around) * 3.0, 0.0, 1.0) * clamp(a * 1.2, 0.0, 1.0);
-    s = s * (1.0 - 0.16 * rim);
-    // the surface of the paint: a little of the paper's tooth shows through
-    s = s * (0.97 + 0.05 * tooth);
+    s = s * (1.0 - 0.28 * rim);
+    // the surface of the paint: laid by hand, never quite even, a little of the paper's tooth showing
+    let mottle = noise2(pt * 0.09 + vec2<f32>(3.1, 7.7)) * 0.6 + noise2(pt * 0.31) * 0.4;
+    s = s * (0.93 + 0.12 * mottle) * (0.97 + 0.05 * tooth);
+    // where the brush ran thin, the paper's own cream comes through
+    let thin = clamp((noise2(pt * 0.6 + 11.0) - 0.78) * 4.0, 0.0, 1.0) * (1.0 - blue);
+    s = mix(s, paper, 0.3 * thin);
     // gold: a warm yellow, ochre-brown in the shadow of the lamp, bright where it faces it
     let gd = length(straight - vec3<f32>(0.79, 0.6, 0.24));
     let gold = clamp(1.0 - gd * 6.0, 0.0, 1.0);

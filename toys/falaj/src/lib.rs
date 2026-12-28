@@ -72,6 +72,7 @@ impl Falaj {
             spine_to: self.spine_to(),
         };
         let mut b = Brush::new(&mut self.painter, lay, 1315);
+        page::verso(&mut b);
         page::sky(&mut b, &m);
         page::ridge(&mut b, self.water.plan.night);
         page::village(&mut b, &m);
@@ -81,7 +82,7 @@ impl Falaj {
         for i in 0..self.water.gardens.len() {
             garden::draw(&mut b, &self.water, i, m.drawing);
         }
-        page::border(&mut b, &self.water.tally);
+        page::tally(&mut b, &self.water.tally);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -390,17 +391,17 @@ impl Toy for Falaj {
             .unwrap_or(0);
         let at = self.gate_pt(next)?;
         Some(info::Demo::new(
-            "Date gardens share a channel. Tap one to send it water.",
+            "Gardens share one channel. Tap one to water it.",
             vec![info::Stroke::tap(0.5, at), info::Stroke::tap(2.6, at)],
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Falaj Daris at Nizwa shares its water by time. An owner's turn, an athar, is half an hour on the sundial's shadow, or a star rising over the ridge at night.",
+            "Falaj Daris, at Nizwa, shares its water by time. An owner's turn, an athar, is half an hour, read from a sundial's shadow by day and rising stars by night.",
             "Drinking water is taken first, highest, then the mosque's, then the gardens'.",
             "The rules are above.",
-            "Tap a garden to open its gate. Its stones are the time its owner holds. Keep every palm green till sunset.",
+            "Tap a garden to open its gate. Its stones are its owner's time. Keep every garden green till sunset, or dawn.",
         ]))
     }
 
