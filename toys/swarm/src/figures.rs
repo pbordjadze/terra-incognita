@@ -138,6 +138,9 @@ pub fn paint(b: &mut Brush, v: &View) {
         scouts(b, v);
         fingers(b, v);
     }
+    if v.flying.is_some() {
+        rising(b, v);
+    }
     butts(b, v);
     if let Some((site, since)) = v.flying {
         cloud(b, v, site, since);
@@ -346,6 +349,32 @@ fn fingers(b: &mut Brush, v: &View) {
                 0.9 * (1.0 - k as f32),
             );
         }
+    }
+}
+
+/// A finger while the swarm is in the air: its player's scout lifts off from under it to join the cloud.
+fn rising(b: &mut Brush, v: &View) {
+    let l = v.l;
+    for d in v.dances {
+        let age = v.t - d.t0;
+        if !(0.0..0.7).contains(&age) {
+            continue;
+        }
+        let k = age / 0.7;
+        let to = [l.c[0] - d.at[0], l.c[1] - d.at[1]];
+        let len = to[0].hypot(to[1]).max(1e-6);
+        let dir = [to[0] / len, to[1] / len];
+        let p = add(d.at, dir, k * l.bee * 2.5);
+        circle(
+            b,
+            d.at,
+            l.bee * (0.9 + 0.8 * k),
+            l.bee * 0.1,
+            ink::SITE[d.site % SITES],
+            0.9 * (1.0 - k as f32 * 0.6),
+            k * 3.0,
+        );
+        bee(b, p, dir, l.bee * 1.2, 1.0, true, Some(d.site));
     }
 }
 
