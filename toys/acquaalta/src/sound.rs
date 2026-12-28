@@ -358,9 +358,10 @@ impl Voice {
     }
 }
 
-impl Synth for Voice {
-    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        // built for 48 kHz in `synth()`; rebuilt here only if the device runs at another rate
+impl Voice {
+    /// Built for 48 kHz in `synth()`; rebuilt for another rate, told first by `prepare` (off the audio
+    /// thread), or in `render` if the rate moves mid-stream.
+    fn at_rate(&mut self, rate: f64) {
         if self.piano.is_none() || (self.rate - rate as f32).abs() > 1.0 {
             self.rate = rate as f32;
             self.piano = Some(Piano::new(rate as f32));
@@ -369,6 +370,16 @@ impl Synth for Voice {
             // the write head belongs to the old line: past the new one's end after a drop in rate
             self.echo_at = 0;
         }
+    }
+}
+
+impl Synth for Voice {
+    fn prepare(&mut self, rate: f64) {
+        self.at_rate(rate);
+    }
+
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        self.at_rate(rate);
         self.events();
         self.mood();
         let frames = out.len() / channels.max(1);
