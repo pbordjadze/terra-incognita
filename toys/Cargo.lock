@@ -179,6 +179,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bottle"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "brocken"
 version = "0.1.0"
 dependencies = [
