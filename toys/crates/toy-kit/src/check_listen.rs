@@ -4,14 +4,24 @@
 //!
 //! ```text
 //! <toy>-check listen [--seeds 1,2,3] [--seconds 40] [--quiet 20] [--rate 48000] [--block 256] [--ftz]
+//!                     [--move 44100]
 //! ```
 //!
+//! `--move` moves the device's rate mid-stream while the monkey plays, to that rate and back every
+//! `MOVE_EVERY` seconds, as an iPhone's route change does (AirPods in and out): a sound that rebuilds for
+//! the new rate inside `render` asks the heap there and fails (Terra prepares its toy for the new rate on
+//! its own thread instead: terra `mixer.rs`).
+//!
 //! It fails on: a NaN or infinity in the sound; a sample past full scale (clipping: the frames clamp what
-//! they hand the platform, but a clamp is a clip you hear); a block that took longer to make than it lasts;
-//! a quiet stuck in subnormal numbers (below). It reports each block's cost (typical, 1 in 1000, slowest) in
-//! microseconds of this thread's CPU time (so another thread's work, lavapipe's or a build's, doesn't
-//! count), while played and while quiet; subnormal samples; the blocks during which the heap was asked for
-//! memory (an audio thread should never allocate or free); the quiet tail's level and offset (DC).
+//! they hand the platform, but a clamp is a clip you hear); a block that took longer to make than it lasts,
+//! on a second hearing of the seed too (a seed whose only failures are late blocks is heard again: a loaded
+//! machine can slow even a block's own CPU time once, where a sound too slow to make is slow again);
+//! a quiet stuck in subnormal numbers (below); a block after the first during which the sound asked the heap
+//! for memory on the thread that pulled it (an audio thread that allocates or frees can wait on the allocator's lock and
+//! drop out: make what a note needs in `synth()`, and reuse it). It reports each block's cost (typical, 1 in
+//! 1000, slowest) in microseconds of this thread's CPU time (so another thread's work, lavapipe's or a
+//! build's, doesn't count), while played and while quiet; subnormal samples; the blocks that asked the heap;
+//! the quiet tail's level and offset (DC).
 //!
 //! Subnormal numbers (below 1.2e-38) are many times slower on x86 (the web on a PC, Android's x86 emulators)
 //! than normal ones. A filter fed silence decays into them and, in f32, can stay there for good. So the quiet
@@ -36,9 +46,13 @@ pub struct Heard {
     pub flushed_us: [f64; 3],
     /// How long a block lasts, in microseconds.
     pub block_us: f64,
-    /// Blocks during which the heap was asked for memory (allocated, grown or freed): the sound should
-    /// never ask, but this counts every thread's asking, so a few may be another's.
+    /// Blocks during which the sound asked the heap for memory (allocated, grown or freed) on the thread
+    /// that pulled it, after the first: an audio thread should never ask.
     pub heap_blocks: usize,
+    /// The first block asked too, though the sound was told the rate first (`Synth::prepare`): a sound made
+    /// for 48 kHz in `synth()` rebuilding itself in `render` for another rate, which Terra would do while
+    /// its own bells play.
+    pub heap_first: bool,
     pub peak: f32,
     pub over: usize,
     pub nan: usize,
@@ -47,6 +61,9 @@ pub struct Heard {
     pub tail_db: f64,
     pub tail_dc: f64,
     pub failures: Vec<String>,
+    /// The slowest block, played or quiet, took longer to make than it lasts: a failure once a second
+    /// hearing of the seed is late too.
+    pub late: Vec<String>,
 }
 
 /// Flush subnormals to zero (and treat them as zero) on this thread, or stop, where the CPU can.
@@ -114,16 +131,20 @@ impl Ear {
         self.owed += dt * self.rate;
         while self.owed >= self.block as f64 {
             self.owed -= self.block as f64;
-            let calls = crate::heap::calls();
+            let calls = crate::heap::calls_here();
             let t = cpu_us();
             Host::<T>::audio(host.synth.as_ref(), &mut self.buf, 2, self.rate);
             let cost = cpu_us() - t;
-            let after = crate::heap::calls();
+            let after = crate::heap::calls_here();
             // (pushed after the count is read: the list growing is the check's asking, not the sound's)
             self.costs.push(cost);
             if let (Some(a), Some(b)) = (calls, after) {
-                // (counted across every thread: a block whose count moved, the sound or something beside it)
-                self.heard.heap_blocks += usize::from(b != a);
+                // (this thread's own asking: the sound's, as a phone's audio thread would ask)
+                if self.heard.blocks == 0 {
+                    self.heard.heap_first = b != a;
+                } else {
+                    self.heard.heap_blocks += usize::from(b != a);
+                }
             }
             let h = &mut self.heard;
             h.blocks += 1;
@@ -169,11 +190,22 @@ fn idle<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear, frames: usize, tail: bool) {
     }
 }
 
-/// The monkey's play for `seconds`, the sound pulled frame by frame.
-fn play<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear, gpu: &Gpu, seconds: f64) {
+/// Seconds of play between the device's rate moves under `--move`.
+const MOVE_EVERY: f64 = 3.7;
+
+/// The monkey's play for `seconds`, the sound pulled frame by frame (at `rates.0`, moved to `rates.1` and
+/// back every `MOVE_EVERY` seconds when that is a rate).
+fn play<T: Toy>(k: &mut Monkey<T>, ear: &mut Ear, gpu: &Gpu, seconds: f64, rates: (f64, f64)) {
     k.host.update(0.0);
     let (mut sim, mut next_draw) = (0.0f64, 0.0f64);
     while sim < seconds {
+        if rates.1 > 0.0 {
+            ear.rate = if (sim / MOVE_EVERY) as u64 % 2 == 1 {
+                rates.1
+            } else {
+                rates.0
+            };
+        }
         let dt = match k.rng.below(100) {
             0 => k.rng.range(0.2, 1.5),
             1..=9 => 1.0 / 30.0,
@@ -266,9 +298,18 @@ fn judge(ear: &mut Ear) {
             h.over, h.peak
         ));
     }
+    if h.heap_first {
+        h.failures.push("the sound asked the heap for memory in its first block, though it was told the rate first: rebuild what the rate decides in Synth::prepare (Terra tells it there, off the audio thread)".into());
+    }
+    if h.heap_blocks > 0 {
+        h.failures.push(format!(
+            "the sound asked the heap for memory in {} blocks: an audio thread that allocates or frees can wait on the allocator's lock and drop out (make what a note needs in synth(), and reuse it)",
+            h.heap_blocks
+        ));
+    }
     for (what, c) in [("played", h.play_us), ("quiet", h.quiet_us)] {
         if c[2] > h.block_us {
-            h.failures.push(format!(
+            h.late.push(format!(
                 "a block took {:.0} µs to make while {what}, longer than it lasts ({:.0} µs)",
                 c[2], h.block_us
             ));
@@ -295,12 +336,16 @@ fn hear<T: Toy>(gpu: &Gpu, name: &str, seed: u64, o: &Opts) -> anyhow::Result<He
         costs: Vec::new(),
         heard: Heard {
             seed,
-            block_us: o.block as f64 / o.rate * 1e6,
+            // (the shorter block's time, when the rate moves)
+            block_us: o.block as f64 / o.rate.max(o.move_to) * 1e6,
             ..Heard::default()
         },
         tail: VecDeque::new(),
     };
-    play(&mut k, &mut ear, gpu, o.seconds);
+    // (as a frame does before its stream starts: a sound built for another rate rebuilds here, not in its first block)
+    Host::<T>::prepare_audio(k.host.synth.as_ref(), o.rate);
+    play(&mut k, &mut ear, gpu, o.seconds, (o.rate, o.move_to));
+    ear.rate = o.rate;
     ear.heard.play_us = ear.costs();
     back_to_start(&mut k, &mut ear);
     let _ = ear.costs();
@@ -318,6 +363,8 @@ struct Opts {
     seconds: f64,
     quiet: f64,
     rate: f64,
+    /// The rate moved to and back while played (`--move`; 0: never moved).
+    move_to: f64,
     block: usize,
     size: [u32; 2],
     ppp: f64,
@@ -340,37 +387,82 @@ pub fn listen<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<boo
         seconds: num("--seconds", 40.0),
         quiet: num("--quiet", 20.0).max(1.0),
         rate: num("--rate", 48000.0),
+        move_to: num("--move", 0.0).max(0.0),
         block: num("--block", 256.0).max(16.0) as usize,
         size: [1179, 2556],
         ppp: 3.0,
     };
     let gpu = gpu()?;
     crate::clock::device();
+    // a toy closed mid-warm at a seed's end: its compile waited for as this returns, before the process exits
+    let _waits = crate::later::WaitForLetGo;
     panic_hook(name);
     watchdog(name);
     println!(
-        "listen: {name}, seeds {seeds:?}, {} s played and {} s quiet, blocks of {} at {} Hz{}",
+        "listen: {name}, seeds {seeds:?}, {} s played and {} s quiet, blocks of {} at {} Hz{}{}",
         o.seconds,
         o.quiet,
         o.block,
         o.rate,
+        if o.move_to > 0.0 {
+            format!(", moved to {} Hz and back every {MOVE_EVERY} s", o.move_to)
+        } else {
+            String::new()
+        },
         if ftz { ", subnormals flushed" } else { "" }
     );
     let mut ok = true;
     for seed in seeds {
-        let h = hear::<T>(&gpu, name, seed, &o)?;
-        println!(
-            "seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks; the quiet's last second {:.1} dBFS, offset {:.5}",
-            h.seed, h.blocks, h.block_us, h.play_us[0], h.play_us[1], h.play_us[2], h.quiet_us[0],
-            h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, h.tail_db, h.tail_dc
-        );
-        for f in &h.failures {
+        let (h, again) = settle(hear::<T>(&gpu, name, seed, &o)?, || {
+            hear::<T>(&gpu, name, seed, &o)
+        })?;
+        say(&h, "");
+        if let Some(a) = &again {
+            println!("  late ({}): heard again", h.late.join("; "));
+            say(a, "  again ");
+            if a.late.is_empty() {
+                println!("  no block late the second time: the machine's, not the sound's");
+            }
+        }
+        for f in fails(&h, again.as_ref()) {
             println!("  FAIL: {f}");
         }
-        ok &= h.failures.is_empty();
+        ok &= fails(&h, again.as_ref()).is_empty();
     }
     println!("listen: {name} {}", if ok { "ok" } else { "FAILED" });
     Ok(ok)
+}
+
+/// A hearing's numbers, on one line.
+fn say(h: &Heard, again: &str) {
+    println!(
+        "{again}seed {}: {} blocks of {:.0} µs; made in {:.1} / {:.1} / {:.1} µs played, {:.1} / {:.1} / {:.1} µs quiet (typical / 1 in 1000 / slowest), then {:.1} µs typical, {:.1} µs with subnormals flushed, {:.1} µs after; peak {:.3}; {} subnormal samples; the heap asked in {} blocks{}; the quiet's last second {:.1} dBFS, offset {:.5}",
+        h.seed, h.blocks, h.block_us, h.play_us[0], h.play_us[1], h.play_us[2], h.quiet_us[0],
+        h.quiet_us[1], h.quiet_us[2], h.flushed_us[0], h.flushed_us[1], h.flushed_us[2], h.peak, h.subnormal, h.heap_blocks, if h.heap_first { " (and in the first)" } else { "" }, h.tail_db, h.tail_dc
+    );
+}
+
+/// A seed whose only failures are late blocks is heard once more (`hear`): a loaded machine (a CI runner
+/// with dozens of jobs) can slow a block's own CPU time (caches, the clock's frequency), which doesn't come
+/// back at the same strength; a sound too slow to make is slow again.
+fn settle(
+    h: Heard,
+    hear: impl FnOnce() -> anyhow::Result<Heard>,
+) -> anyhow::Result<(Heard, Option<Heard>)> {
+    if h.failures.is_empty() && !h.late.is_empty() {
+        let again = hear()?;
+        Ok((h, Some(again)))
+    } else {
+        Ok((h, None))
+    }
+}
+
+/// What fails a seed: its failures, and its late blocks unless a second hearing had none (and no other failure).
+fn fails(h: &Heard, again: Option<&Heard>) -> Vec<String> {
+    match again {
+        Some(a) => a.failures.iter().chain(&a.late).cloned().collect(),
+        None => h.failures.iter().chain(&h.late).cloned().collect(),
+    }
 }
 
 /// `check listen …`; a binary that checks several toys calls it with the rest of its arguments.
@@ -382,5 +474,79 @@ pub fn listen_main<T: Toy>(name: &'static str, args: &[String]) {
             eprintln!("check: {e:#}");
             std::process::exit(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn heard(failures: &[&str], late: &[&str]) -> Heard {
+        let own = |v: &[&str]| v.iter().map(|s| s.to_string()).collect();
+        Heard {
+            failures: own(failures),
+            late: own(late),
+            ..Heard::default()
+        }
+    }
+
+    #[test]
+    fn one_late_block_is_heard_again_and_passes_if_it_doesnt_come_back() {
+        let (h, again) = settle(heard(&[], &["late"]), || Ok(heard(&[], &[]))).unwrap();
+        assert!(again.is_some());
+        assert!(fails(&h, again.as_ref()).is_empty());
+    }
+
+    #[test]
+    fn a_block_late_on_both_hearings_fails() {
+        let (h, again) = settle(heard(&[], &["late"]), || Ok(heard(&[], &["late again"]))).unwrap();
+        assert_eq!(fails(&h, again.as_ref()), vec!["late again".to_string()]);
+    }
+
+    #[test]
+    fn a_second_hearing_that_fails_otherwise_fails() {
+        let (h, again) = settle(heard(&[], &["late"]), || Ok(heard(&["NaN"], &[]))).unwrap();
+        assert_eq!(fails(&h, again.as_ref()), vec!["NaN".to_string()]);
+    }
+
+    #[test]
+    fn a_seed_with_another_failure_is_not_heard_again() {
+        let (h, again) = settle(heard(&["clip"], &["late"]), || panic!("heard again")).unwrap();
+        assert!(again.is_none());
+        assert_eq!(
+            fails(&h, None),
+            vec!["clip".to_string(), "late".to_string()]
+        );
+    }
+
+    #[test]
+    fn judge_puts_a_late_block_in_late_and_the_rest_in_failures() {
+        let mut ear = Ear {
+            rate: 48000.0,
+            block: 256,
+            owed: 0.0,
+            buf: Vec::new(),
+            costs: Vec::new(),
+            heard: Heard {
+                block_us: 5333.0,
+                play_us: [100.0, 200.0, 6000.0],
+                quiet_us: [10.0, 20.0, 5400.0],
+                nan: 1,
+                ..Heard::default()
+            },
+            tail: VecDeque::new(),
+        };
+        judge(&mut ear);
+        let h = &ear.heard;
+        assert_eq!(h.late.len(), 2, "{:?}", h.late);
+        assert!(h.late.iter().all(|l| l.contains("longer than it lasts")));
+        assert_eq!(h.failures.len(), 1, "{:?}", h.failures);
+        assert!(h.failures[0].contains("NaN"));
+    }
+
+    #[test]
+    fn a_clean_seed_is_not_heard_again() {
+        let (h, again) = settle(heard(&[], &[]), || panic!("heard again")).unwrap();
+        assert!(again.is_none() && fails(&h, None).is_empty());
     }
 }

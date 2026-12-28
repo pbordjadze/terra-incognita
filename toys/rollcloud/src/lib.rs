@@ -102,6 +102,16 @@ fn sun() -> [f32; 3] {
     [((e + n) * k) as f32, ((n - e) * k) as f32, el.sin() as f32]
 }
 
+/// How far the chase camera leans with the glider's bank (rad): a share of it, or none under Reduce Motion,
+/// where the horizon stays level as the glider banks.
+fn lean(bank: f64, reduce_motion: bool) -> f64 {
+    if reduce_motion {
+        0.0
+    } else {
+        bank * 0.35
+    }
+}
+
 /// Hermite step from 0 at `a` to 1 at `b`.
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -307,13 +317,15 @@ impl Toy for RollCloud {
         if self.on[2] {
             self.spin = (self.spin + wave::spin_rate() * dt) % std::f64::consts::TAU;
         }
-        // the camera swings round after the glider's path, and leans with its bank
+        // the camera swings round after the glider's path, and leans with its bank (not under Reduce
+        // Motion: a horizon that tilts is the motion it asks to spare)
         // between the glider's path through the wave and where its nose points
         let nose = self.glider.psi;
         let want = self.path_heading() + 0.5 * wave::wrap_angle(nose - self.path_heading());
         let turn = wave::wrap_angle(want - self.cam_heading);
         self.cam_heading = wave::wrap_angle(self.cam_heading + turn * (1.0 - (-dt / 0.9).exp()));
-        self.cam_roll += (self.glider.bank * 0.35 - self.cam_roll) * (1.0 - (-dt / 0.4).exp());
+        self.cam_roll +=
+            (lean(self.glider.bank, ctx.reduce_motion) - self.cam_roll) * (1.0 - (-dt / 0.4).exp());
         let depth = self.cloud_depth();
         if (depth > 0.05) != self.in_cloud {
             self.in_cloud = depth > 0.05;
@@ -451,3 +463,16 @@ impl Toy for RollCloud {
 const _: () = assert!(TRAIN.len() == 4);
 
 toy_kit::ios_shell!(RollCloud);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_horizon_stays_level_under_reduce_motion() {
+        for bank in [-wave::MAX_BANK, -0.3, 0.0, 0.3, wave::MAX_BANK] {
+            assert_eq!(lean(bank, true), 0.0);
+            assert!((lean(bank, false) - bank * 0.35).abs() < 1e-12);
+        }
+    }
+}
