@@ -250,7 +250,7 @@ fn bout<T: Toy>(
 
 fn count_notes(b: &mut Bout, notes: &[(f64, &'static str, f64)]) {
     let mut words: Vec<(String, usize)> = Vec::new();
-    let mut began = notes.first().map(|n| n.0).unwrap_or(0.0);
+    let mut began = 0.0;
     let mut nears = 0;
     for &(t, w, v) in notes {
         match words.iter_mut().find(|x| x.0 == w) {
