@@ -113,7 +113,7 @@ pub fn slab(pt: &mut Painter, at: Place) {
 fn scoop(pt: &mut Painter, at: Place) {
     let u = at.u();
     let f = at.scale();
-    let c = [f[0] - u * 24.0, f[1] + u * 3.0];
+    let c = [f[0] + u * 9.0, f[1] - u * 14.0];
     pt.line(
         [c[0] + u * 1.0, c[1] + u * 1.5],
         [c[0] + u * 8.0, c[1] + u * 2.5],
@@ -176,28 +176,30 @@ fn poke(pt: &mut Painter, p: [f32; 2], m: &Mark, grow: f32, u: f32) {
         u * 1.5,
         grey(0.08, 0.5),
     );
-    pt.disc(foot, r * 0.95, u * 0.4, hide(0.4, 1.0));
-    pt.line(foot, waist, r * 0.7, u * 0.4, hide(0.4, 1.0));
-    pt.line(waist, neck, r * 0.32, u * 0.3, hide(0.42, 1.0));
+    pt.disc(foot, r * 1.02, u * 0.3, hide(0.22, 1.0));
+    pt.line(foot, waist, r * 0.76, u * 0.3, hide(0.22, 1.0));
+    pt.disc(foot, r * 0.95, u * 0.4, hide(0.62, 1.0));
+    pt.line(foot, waist, r * 0.7, u * 0.4, hide(0.62, 1.0));
+    pt.line(waist, neck, r * 0.32, u * 0.3, hide(0.6, 1.0));
     // the sky on its shoulder
     pt.disc(
         [foot[0] - r * 0.35, foot[1] - r * 0.4],
         r * 0.45,
         r * 0.4,
-        hide(0.6, 0.7),
+        hide(0.82, 0.7),
     );
     pt.line(
         [waist[0] - r * 0.3, waist[1]],
         [foot[0] - r * 0.5, foot[1] - r * 0.2],
         r * 0.15,
         r * 0.2,
-        hide(0.58, 0.5),
+        hide(0.78, 0.5),
     );
     // creases gathered up to the neck
     for k in [-0.5f32, 0.0, 0.5] {
         let a = [neck[0] + k * r * 0.15, neck[1] + r * 0.2];
         let b = [foot[0] + k * r * 0.7, foot[1] - r * 0.1];
-        pt.line(a, b, u * 0.12, u * 0.3, hide(0.26, 0.45));
+        pt.line(a, b, u * 0.12, u * 0.3, hide(0.36, 0.6));
     }
     // the frill above the tie, and the thong hanging from it
     for k in [-1.0f32, 0.0, 1.0] {
@@ -205,7 +207,7 @@ fn poke(pt: &mut Painter, p: [f32; 2], m: &Mark, grow: f32, u: f32) {
             neck[0] + k * r * 0.3,
             neck[1] - r * 0.45 - (1.0 - k.abs()) * r * 0.1,
         ];
-        pt.line(neck, tip, r * 0.12, u * 0.25, hide(0.5 - 0.05 * k, 1.0));
+        pt.line(neck, tip, r * 0.12, u * 0.25, hide(0.66 - 0.06 * k, 1.0));
     }
     pt.line(
         [neck[0] - r * 0.36, neck[1]],

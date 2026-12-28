@@ -64,8 +64,8 @@ impl Place {
     /// Where the `i`th round's poke stands, in a row along the rock's front.
     pub fn poke(&self, i: usize) -> [f32; 2] {
         [
-            self.size[0] * (0.17 + 0.205 * i as f32),
-            self.size[1] * (0.905 + 0.006 * (i % 2) as f32),
+            self.size[0] * (0.2 + 0.195 * i as f32),
+            self.size[1] * (0.895 + 0.006 * (i % 2) as f32),
         ]
     }
 }
