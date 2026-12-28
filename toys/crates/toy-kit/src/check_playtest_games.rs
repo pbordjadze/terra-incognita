@@ -132,7 +132,7 @@ pub struct Bout {
     pub best_run: u32,
     /// The longest stretch of play with no round's result (seconds).
     pub longest_open: f64,
-    /// A game's own notes (`rounds::watch::note`): each word's count, and its runs (start to hit or end).
+    /// A game's own notes (`watch::note`): each word's count, and its runs (start to hit or end).
     pub notes: Vec<(String, usize)>,
     pub runs: Vec<Ran>,
 }
@@ -189,10 +189,20 @@ fn bout<T: Toy>(
     while r.t < seconds {
         r.step();
         seen.extend(watch::take());
-        // the match waiting (Ready, or a winner standing): the first seat's finger starts it, as a person's does
-        let waiting = seen
-            .last()
-            .is_none_or(|x| matches!(x.stage, Kind::Ready | Kind::Won(_)));
+        let fresh = crate::watch::take_notes();
+        let ended = fresh.iter().any(|n| matches!(n.0, "hit" | "end"));
+        notes.extend(fresh.into_iter().map(|(w, v)| (r.t, w, v)));
+        // the match waiting (Ready, or a winner standing): the first seat's finger starts it, as a person's
+        // does; a game of runs, once at the start and after each run ends (the toy's own pilot otherwise)
+        let waiting = if runs {
+            if ended {
+                start_tap = r.t + 0.6;
+            }
+            start_tap.is_finite()
+        } else {
+            seen.last()
+                .is_none_or(|x| matches!(x.stage, Kind::Ready | Kind::Won(_)))
+        };
         if waiting && r.t >= start_tap && players.iter().all(|p| p.down.is_none()) {
             let p = seats.seat(0).middle();
             r.finger(999, Phase::Down, p);
