@@ -67,8 +67,12 @@ pub struct Traira {
     pub jaw: f64,
 }
 
-/// Where the traíra sleeps: in the mud just under the hollow's floor.
-pub const BURROW: [f64; 2] = [0.35, -0.75];
+/// Where the traíra sleeps: in the clay's mud just under the hollow's floor.
+pub const BURROW: [f64; 2] = [0.35, -0.8];
+/// How deep the lagoon must stand before the traíra wakes (it sleeps through the first rains), and how
+/// shallow before it goes back down.
+pub const WAKES_AT: f64 = 3.0;
+pub const SLEEPS_AT: f64 = 0.85;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Life {
@@ -112,7 +116,7 @@ impl Lagoon {
         for i in 0..44 {
             // spread along the hollow, thickest on the floor, where the water stands longest
             let u = (i as f64 + rng.unit()) / 44.0;
-            let x = -2.7 + 5.2 * u;
+            let x = -1.7 + 3.6 * u;
             let wait = 0.6 + rng.unit() * 7.0;
             eggs.push(Egg {
                 p: lodged(x, &mut rng),
@@ -126,9 +130,9 @@ impl Lagoon {
             fleas: Vec::with_capacity(MAX_FLEAS),
             fish: Vec::with_capacity(MAX_FISH),
             wolf: Traira {
-                p: [-0.4, 0.8],
+                p: BURROW,
                 v: [0.3, 0.0],
-                state: Wolf::Awake,
+                state: Wolf::Asleep,
                 tail: 0.0,
                 lunge: 0.0,
                 jaw: 0.0,
@@ -136,15 +140,19 @@ impl Lagoon {
             events: Vec::with_capacity(64),
             rng,
             next_fish: 0.0,
-            deep: 2.0,
+            deep: 0.0,
         };
-        // the eggs under the water already have hatched: their fleas are swimming
-        l.eggs.retain(|e| ground(e.p[0]) > w.level - 0.6);
-        for k in 0..16 {
-            let x = -2.0 + 4.0 * (k as f64 + 0.5) / 16.0;
-            let y = ground(x) + 0.4 + l.rng.unit() * (w.level - ground(x) - 0.6).max(0.1);
-            let size = 0.8 + 0.3 * l.rng.unit();
-            l.add_flea([x, y], size);
+        // a year that opens with water in the hollow: the eggs under it have hatched already
+        if w.level > 0.6 {
+            l.eggs.retain(|e| ground(e.p[0]) > w.level - 0.6);
+            for k in 0..16 {
+                let x = -2.0 + 4.0 * (k as f64 + 0.5) / 16.0;
+                if ground(x) + 0.6 < w.level {
+                    let y = ground(x) + 0.4 + l.rng.unit() * (w.level - ground(x) - 0.6);
+                    let size = 0.8 + 0.3 * l.rng.unit();
+                    l.add_flea([x, y], size);
+                }
+            }
         }
         l
     }
@@ -276,7 +284,7 @@ impl Lagoon {
                 f.v[1] = f.v[1].min(0.0);
             }
             let (l, r) = crate::stage::shores(w.level.min(SILL - 0.01));
-            let right = if w.joined { CHANNEL_X + 2.0 } else { r };
+            let right = if w.joined { CHANNEL_X + 0.4 } else { r };
             f.p[0] = f.p[0].clamp(l + 0.1, right - 0.1);
             f.brood -= dt;
             if f.brood <= 0.0 && f.age > 3.0 {
@@ -322,7 +330,7 @@ impl Lagoon {
             let y = SILL + 0.15 + self.rng.unit() * (w.level - SILL - 0.2).max(0.05);
             let seed = (self.rng.unit() * 1e6) as u64;
             self.fish.push(Fish {
-                p: [CHANNEL_X + 0.8, y],
+                p: [CHANNEL_X + 0.3, y],
                 v: [-2.4, 0.0],
                 tail: self.rng.unit(),
                 stranded: 0.0,
@@ -388,7 +396,7 @@ impl Lagoon {
                     f.v[1] = f.v[1].abs() * 0.5;
                 }
                 let (l, r) = crate::stage::shores(w.level.min(SILL - 0.01));
-                let right = if w.joined { CHANNEL_X + 1.5 } else { r - 0.3 };
+                let right = if w.joined { CHANNEL_X + 0.3 } else { r - 0.3 };
                 if f.p[0] < l + 0.4 {
                     f.v[0] = f.v[0].abs();
                 }
@@ -442,7 +450,11 @@ impl Lagoon {
     }
 
     fn wolf_step(&mut self, dt: f64, w: &Weather) {
-        let deep_enough = w.level > 1.0;
+        let deep_enough = if self.wolf.state == Wolf::Asleep {
+            w.level > WAKES_AT
+        } else {
+            w.level > SLEEPS_AT
+        };
         self.deep = if deep_enough == (self.wolf.state != Wolf::Asleep) {
             0.0
         } else {
@@ -481,7 +493,7 @@ impl Lagoon {
     fn prowl(&mut self, dt: f64, w: &Weather) {
         let deep = self.deep;
         let t = &mut self.wolf;
-        if w.level < 0.85 && deep > 0.6 {
+        if w.level < SLEEPS_AT && deep > 0.6 {
             // back down: to the burrow and into the mud
             let d = [BURROW[0] - t.p[0], ground(BURROW[0]) + 0.3 - t.p[1]];
             let r = (d[0] * d[0] + d[1] * d[1]).sqrt();

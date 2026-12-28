@@ -42,28 +42,82 @@ impl<'a> Brush<'a> {
         self.ink_col(pts, weight, INK, 1.0);
     }
 
-    /// An ink line of another colour (a coloured line, as Disney's ink and paint used for soft edges).
+    /// An ink line of another colour (a coloured line, as Disney's ink and paint used for soft edges). A
+    /// long line is inked as a cel inker inks one, in several strokes of the pen that overlap a little,
+    /// each pressed harder in its middle and lifted at its ends; each drawing's strokes fall a little
+    /// differently (the line boils), and each its own weight.
     pub fn ink_col(&mut self, pts: &[[f64; 2]], weight: f64, col: [f32; 3], alpha: f32) {
         if pts.len() < 2 {
             return;
         }
-        let n = pts.len() - 1;
-        let w = self.wobble * 0.35 * self.st.ppp;
-        let bow = self.rng.signed() * w;
-        let mut last = self.st.px(pts[0]);
-        for (k, p) in pts.iter().enumerate().skip(1) {
-            let u = k as f64 / n as f64;
-            let q = self.st.px(*p);
-            let off = if k == n {
-                0.0
+        let mut acc = Vec::with_capacity(pts.len());
+        acc.push(0.0);
+        for w in pts.windows(2) {
+            let d = ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2)).sqrt();
+            acc.push(acc[acc.len() - 1] + d);
+        }
+        let total = acc[acc.len() - 1];
+        if total <= 1e-9 {
+            return;
+        }
+        let mut from = 0.0;
+        loop {
+            let len = 1.3 + 1.9 * self.rng.unit();
+            let to = if total - (from + len) < 0.7 {
+                total
             } else {
-                bow * (std::f64::consts::PI * u).sin() + self.rng.signed() * w * 0.3
+                from + len
             };
+            self.stroke(pts, &acc, from, to, weight, col, alpha);
+            if to >= total {
+                break;
+            }
+            from = to - 0.06 - 0.06 * self.rng.unit();
+        }
+    }
+
+    /// One stroke of the pen along `pts` from arc length `from` to `to` (world).
+    #[allow(clippy::too_many_arguments)] // the line, where along it, and the ink
+    fn stroke(
+        &mut self,
+        pts: &[[f64; 2]],
+        acc: &[f64],
+        from: f64,
+        to: f64,
+        weight: f64,
+        col: [f32; 3],
+        alpha: f32,
+    ) {
+        let at = |s: f64| -> [f64; 2] {
+            let i = acc.partition_point(|&a| a < s).clamp(1, acc.len() - 1);
+            let (a, b) = (acc[i - 1], acc[i]);
+            let t = if b > a { (s - a) / (b - a) } else { 0.0 };
+            let (p, q) = (pts[i - 1], pts[i]);
+            [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
+        };
+        let len = to - from;
+        // pieces small enough for the pen's pressure to show, never fewer than six
+        let n = ((len / 0.1).ceil() as usize).clamp(6, 64);
+        let w = self.wobble * 0.55 * self.st.ppp;
+        let bow = self.rng.signed() * w;
+        let press = 0.78 + 0.45 * self.rng.unit();
+        let phase = self.rng.unit() * std::f64::consts::TAU;
+        let waves = 0.6 + 1.2 * self.rng.unit();
+        let mut last = self.st.px(at(from));
+        for k in 1..=n {
+            let u = k as f64 / n as f64;
+            let q = self.st.px(at(from + len * u));
+            let off = bow * (std::f64::consts::PI * u).sin() + self.rng.signed() * w * 0.2;
             let q = [q[0] + off, q[1] - off * 0.5];
-            let swell = (std::f64::consts::PI * (u - 0.5 / n as f64))
-                .sin()
-                .max(0.25);
-            let r = self.pxw(weight * 0.5 * (0.45 + 0.55 * swell));
+            let um = (k as f64 - 0.5) / n as f64;
+            // the pen set down, pressed, and lifted off a little quicker than it went down
+            let taper = (um / 0.2)
+                .min(1.0)
+                .sqrt()
+                .min(((1.0 - um) / 0.28).min(1.0))
+                .max(0.18);
+            let swell = 1.0 + 0.22 * (um * waves * std::f64::consts::TAU + phase).sin();
+            let r = self.pxw(weight * 0.5 * press * taper * swell);
             self.painter.line(
                 [last[0] as f32, last[1] as f32],
                 [q[0] as f32, q[1] as f32],
@@ -88,6 +142,83 @@ impl<'a> Brush<'a> {
     pub fn fill(&mut self, poly: &[[f64; 2]], col: [f32; 3]) {
         let px: Vec<[f64; 2]> = poly.iter().map(|p| self.st.px(*p)).collect();
         fill_px(self.painter, &px, col, self.st.ppp);
+    }
+
+    /// Paint laid with a brush across a shape: a flat body first, then rows of loaded strokes over it, each
+    /// a little lighter or darker (`col` gives the paint at a place and a stroke's own nudge, -1..1). The
+    /// strokes are fixed in the world (`row` apart, `seed`ed), so the same paint stays where it was laid
+    /// while the shape's edge moves over it.
+    pub fn wash(
+        &mut self,
+        poly: &[[f64; 2]],
+        col: impl Fn([f64; 2], f64) -> [f32; 3],
+        row: f64,
+        seed: u64,
+    ) {
+        if poly.len() < 3 {
+            return;
+        }
+        let (mut y0, mut y1, mut cx, mut cy) = (f64::MAX, f64::MIN, 0.0, 0.0);
+        for p in poly {
+            y0 = y0.min(p[1]);
+            y1 = y1.max(p[1]);
+            cx += p[0];
+            cy += p[1];
+        }
+        let n = poly.len() as f64;
+        self.fill(poly, col([cx / n, cy / n], 0.0));
+        let r = (row * 0.72 * self.st.s) as f32;
+        let soft = (0.12 * r).max(1.0);
+        let inset = row * 0.45;
+        let mut xs: Vec<f64> = Vec::with_capacity(16);
+        let mut j = (y0 / row).floor() as i64;
+        while (j as f64) * row < y1 {
+            let jitter = hash(seed, j, 0) * 0.12 * row;
+            let y = j as f64 * row + jitter;
+            j += 1;
+            if y <= y0 || y >= y1 {
+                continue;
+            }
+            xs.clear();
+            for i in 0..poly.len() {
+                let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+                if (a[1] <= y) != (b[1] <= y) {
+                    let t = (y - a[1]) / (b[1] - a[1]);
+                    xs.push(a[0] + t * (b[0] - a[0]));
+                }
+            }
+            xs.sort_by(|a, b| a.total_cmp(b));
+            for pair in xs.chunks(2) {
+                let [a, b] = pair else { continue };
+                let (a, b) = (a + inset, b - inset);
+                if b <= a {
+                    continue;
+                }
+                // the strokes along this row, each from where the last ended, of its own length
+                let seg = 1.3;
+                let mut k = (a / seg).floor() as i64;
+                while (k as f64) * seg < b {
+                    let s0 = (k as f64 + 0.45 * hash(seed, j, k)) * seg;
+                    let s1 = ((k + 1) as f64 + 0.45 * hash(seed, j, k + 1)) * seg + 0.12;
+                    let nudge = hash(seed ^ 0x5A, j, k);
+                    k += 1;
+                    let (s0, s1) = (s0.max(a), s1.min(b));
+                    if s1 <= s0 {
+                        continue;
+                    }
+                    let tilt = hash(seed ^ 0x77, j, k) * 0.15 * row;
+                    let c = col([(s0 + s1) * 0.5, y], nudge);
+                    let (p, q) = (self.st.px([s0, y - tilt]), self.st.px([s1, y + tilt]));
+                    self.painter.line(
+                        [p[0] as f32, p[1] as f32],
+                        [q[0] as f32, q[1] as f32],
+                        r,
+                        soft,
+                        pm([c[0], c[1], c[2], 0.9]),
+                    );
+                }
+            }
+        }
     }
 
     /// The background painter's brush: a loaded stroke of gouache from `a` to `b` (world), `width` in
@@ -157,4 +288,16 @@ pub fn fill_px(painter: &mut Painter, px: &[[f64; 2]], col: [f32; 3], ppp: f64) 
         }
         y += step;
     }
+}
+
+/// A fixed number in -1..1 for a seed and two indices (where a stroke of a wash lies, and its paint).
+pub fn hash(seed: u64, a: i64, b: i64) -> f64 {
+    let mut h = seed
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        .wrapping_add((a as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F))
+        .wrapping_add((b as u64).wrapping_mul(0x1656_67B1_9E37_79F9));
+    h ^= h >> 31;
+    h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    h ^= h >> 29;
+    (h >> 11) as f64 / (1u64 << 52) as f64 - 1.0
 }

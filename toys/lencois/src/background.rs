@@ -3,17 +3,19 @@
 //! front the two dunes of our hollow cut through, the sand's bedding showing in the cut, the clay under the
 //! sand and the rock under the clay. Everything that moves is drawn on cels laid over it (`cels.rs`).
 
+use crate::brush::hash;
 use crate::brush::Brush;
-use crate::stage::{ground, Stage, CLAY_BOTTOM, CLAY_TOP, CREST};
+use crate::stage::{clay_top, ground, Stage, CREST};
 
-pub const SKY_TOP: [f32; 3] = [0.22, 0.40, 0.76];
-pub const SKY_LOW: [f32; 3] = [0.86, 0.91, 0.94];
-pub const SAND: [f32; 3] = [0.98, 0.96, 0.89];
-pub const SAND_SHADE: [f32; 3] = [0.64, 0.64, 0.74];
-pub const SAND_CUT: [f32; 3] = [0.93, 0.89, 0.78];
-pub const CLAY: [f32; 3] = [0.58, 0.30, 0.18];
-pub const ROCK: [f32; 3] = [0.47, 0.44, 0.40];
-pub const FAR_WATER: [f32; 3] = [0.06, 0.36, 0.56];
+// The paints, chosen for the grey each prints on the stock (`camera.wgsl`): the sky a middle grey (its blue
+// is deep), the dunes all but white, the lagoons all but black (a deep blue-green the stock barely sees).
+pub const SKY_TOP: [f32; 3] = [0.26, 0.38, 0.62];
+pub const SKY_LOW: [f32; 3] = [0.50, 0.60, 0.70];
+pub const SAND: [f32; 3] = [1.0, 0.99, 0.96];
+pub const SAND_SHADE: [f32; 3] = [0.74, 0.74, 0.80];
+pub const SAND_CUT: [f32; 3] = [0.92, 0.88, 0.78];
+pub const CLAY: [f32; 3] = [0.50, 0.30, 0.20];
+pub const FAR_WATER: [f32; 3] = [0.03, 0.12, 0.20];
 pub const SCRUB: [f32; 3] = [0.35, 0.45, 0.22];
 /// Where the far dune field meets the sky.
 pub const HORIZON: f64 = 9.3;
@@ -37,7 +39,7 @@ pub fn paint(b: &mut Brush, k: usize) {
         2..=8 => far_dunes(b, k - 2),
         9 => near_dunes(b),
         10 => near_detail(b),
-        _ => under(b),
+        _ => clay(b),
     }
 }
 
@@ -45,26 +47,32 @@ fn sky(b: &mut Brush, half: usize) {
     let (x0, x1) = b.st.x_range();
     let (_, y1) = b.st.y_range();
     let top = y1 + 0.5;
-    // washes laid across in long strokes, darker toward the top; the lower half of the sky, then the upper
-    let mid = HORIZON - 0.6 + ((top - HORIZON + 0.6) * 0.5 / 0.17).floor() * 0.17;
+    let mid = 0.5 * (HORIZON - 0.6 + top);
     let (from, to) = if half == 0 {
         (HORIZON - 0.6, mid)
     } else {
         (mid, top)
     };
-    let mut y = from;
-    while y < to {
-        let t = ((y - HORIZON) / (top - HORIZON).max(1.0)).clamp(0.0, 1.0);
-        let col = mix(SKY_LOW, SKY_TOP, t.powf(0.8));
-        let mut x = x0 - 0.5;
-        while x < x1 + 0.5 {
-            let len = 1.2 + b.rng.unit() * 1.4;
-            let tilt = b.rng.signed() * 0.05;
-            b.daub([x, y], [x + len, y + tilt], 14.0, col, 0.025);
-            x += len * 0.7;
-        }
-        y += 0.17;
-    }
+    // the sky in loaded strokes laid slanting across, wet into wet: darker toward the top, and in broad
+    // patches darker or lighter where the brush was reloaded
+    let poly = [
+        [x0 - 0.5, from],
+        [x1 + 0.5, from],
+        [x1 + 0.5, to],
+        [x0 - 0.5, to],
+    ];
+    let span = (top - HORIZON).max(1.0);
+    b.wash(
+        &poly,
+        |p, nudge| {
+            let t = ((p[1] - HORIZON) / span).clamp(0.0, 1.0);
+            let patch = 0.5 * (p[0] * 0.7 + p[1] * 0.9).sin()
+                + 0.5 * (p[0] * 0.31 - p[1] * 0.5 + 1.3).sin();
+            mix(SKY_LOW, SKY_TOP, t.powf(0.7) + 0.05 * patch + 0.035 * nudge)
+        },
+        0.11,
+        0x5C1 + half as u64,
+    );
 }
 
 /// The dune field behind: ridges running off to the horizon, each smaller and paler, lagoons lying in the
@@ -94,11 +102,24 @@ fn far_dunes(b: &mut Brush, r: usize) {
             poly.push([x, ridge(x)]);
             x += 0.15;
         }
-        poly.push([x1 + 0.5, base - 0.2]);
-        poly.push([x0 - 0.5, base - 0.2]);
-        let lit = mix(SAND, SKY_LOW, far * 0.5);
-        b.fill(&poly, lit);
-        let shade = mix(SAND_SHADE, SKY_LOW, far * 0.5);
+        // the nearest row runs down behind the near dunes, so nothing of the sky shows under it
+        let foot = if r == rows - 1 { -3.0 } else { base - 0.2 };
+        poly.push([x1 + 0.5, foot]);
+        poly.push([x0 - 0.5, foot]);
+        let lit = mix(SAND, SKY_LOW, 0.3 + far * 0.35);
+        b.wash(
+            &poly,
+            |p, nudge| {
+                mix(
+                    lit,
+                    SAND_SHADE,
+                    0.06 + 0.04 * nudge + 0.03 * (p[0] * 1.7).sin(),
+                )
+            },
+            0.14 + 0.1 * u,
+            0xF4 + r as u64,
+        );
+        let shade = mix(SAND_SHADE, SKY_LOW, 0.3 + far * 0.35);
         let mut x = x0 - 0.5;
         while x <= x1 + 0.5 {
             let y = ridge(x);
@@ -126,7 +147,7 @@ fn far_dunes(b: &mut Brush, r: usize) {
             if m < l && m <= r && b.rng.unit() < 0.85 {
                 let w = wave * (0.9 + 0.6 * b.rng.unit());
                 let h = 0.06 + 0.16 * u;
-                let col = mix(FAR_WATER, SKY_LOW, far * 0.35);
+                let col = mix(FAR_WATER, SKY_LOW, far * 0.3);
                 b.fill(&lens([x, m - h * 0.6], w, h), col);
                 b.ink_col(
                     &lens([x, m - h * 0.6], w, h),
@@ -175,10 +196,22 @@ fn near_dunes(b: &mut Brush) {
         top.push([x, ground(x)]);
         x += 0.08;
     }
+    let (y0, _) = b.st.y_range();
     let mut poly = top.clone();
-    poly.push([x1 + 0.3, CLAY_TOP]);
-    poly.push([x0 - 0.3, CLAY_TOP]);
-    b.fill(&poly, SAND_CUT);
+    poly.push([x1 + 0.3, y0 - 0.5]);
+    poly.push([x0 - 0.3, y0 - 0.5]);
+    b.wash(
+        &poly,
+        |p, nudge| {
+            mix(
+                SAND_CUT,
+                SAND,
+                0.6 + 0.15 * nudge + 0.15 * (p[1] * 2.1 + p[0] * 0.4).sin(),
+            )
+        },
+        0.12,
+        0xC07,
+    );
     // the dune's own face above the cut: a band of lit sand along its surface, shaded where it faces away
     for w in top.windows(2) {
         let (a, c) = (w[0], w[1]);
@@ -203,7 +236,7 @@ fn near_detail(b: &mut Brush) {
     }
     // the bedding: long, shallow curving laminae in the cut, as wind-laid sand shows
     for k in 0..26 {
-        let y = CLAY_TOP + 0.4 + k as f64 * 0.45 + b.rng.signed() * 0.15;
+        let y = -0.2 + k as f64 * 0.45 + b.rng.signed() * 0.15;
         let tilt = 0.12 + 0.2 * b.rng.unit();
         let mut x = x0 - 0.5 + b.rng.unit();
         while x < x1 {
@@ -217,7 +250,7 @@ fn near_detail(b: &mut Brush) {
                         y + tilt * u * len - 0.25 * (u * std::f64::consts::PI).sin(),
                     ]
                 })
-                .filter(|p| p[1] < ground(p[0]) - 0.35 && p[1] > CLAY_TOP + 0.15)
+                .filter(|p| p[1] < ground(p[0]) - 0.35 && p[1] > clay_top(p[0]) + 0.15)
                 .collect();
             if pts.len() > 2 {
                 b.ink_col(&pts, 0.7, [0.78, 0.70, 0.56], 0.6);
@@ -240,11 +273,13 @@ fn near_detail(b: &mut Brush) {
     }
     // the surface itself, inked
     b.ink(&top, 1.8);
-    // the cut's edge at the clay
-    b.ink(&[[x0 - 0.3, CLAY_TOP], [x1 + 0.3, CLAY_TOP]], 1.0);
-    // low tufts on the saddle and the right dune's back
+    // low tufts on the saddle and the right dune's flank
     for i in 0..7 {
-        let x = 3.0 + i as f64 * 0.42 + b.rng.signed() * 0.1;
+        let x = if i < 3 {
+            1.95 + i as f64 * 0.25
+        } else {
+            3.6 + (i - 3) as f64 * 0.22
+        } + b.rng.signed() * 0.06;
         let g = ground(x);
         for k in 0..5 {
             let a = -0.9 + k as f64 * 0.45 + b.rng.signed() * 0.15;
@@ -263,71 +298,60 @@ fn near_detail(b: &mut Brush) {
     );
 }
 
-/// Under the sand: the clay that holds the water up, and the rock.
-fn under(b: &mut Brush) {
+/// Under the sand: the clay that holds the water up, a bed under the dunes that dips under the hollow, laid
+/// in brown washes along its own layers, with the layers' lines and a pebble here and there.
+fn clay(b: &mut Brush) {
     let (x0, x1) = b.st.x_range();
     let (y0, _) = b.st.y_range();
-    b.fill(
-        &[
-            [x0 - 0.3, CLAY_TOP],
-            [x1 + 0.3, CLAY_TOP],
-            [x1 + 0.3, CLAY_BOTTOM],
-            [x0 - 0.3, CLAY_BOTTOM],
-        ],
-        CLAY,
-    );
-    // its layers, smeared
-    let mut y = CLAY_TOP - 0.15;
-    while y > CLAY_BOTTOM + 0.1 {
-        let mut x = x0 - 0.3;
-        while x < x1 {
-            let len = 0.8 + b.rng.unit() * 1.5;
-            let dy = b.rng.signed() * 0.04;
-            b.daub([x, y], [x + len, y + dy], 4.0, CLAY, 0.12);
-            x += len;
-        }
-        y -= 0.2;
+    let mut poly: Vec<[f64; 2]> = Vec::with_capacity(140);
+    let mut x = x0 - 0.3;
+    while x <= x1 + 0.3 {
+        poly.push([x, clay_top(x)]);
+        x += 0.08;
     }
-    b.fill(
-        &[
-            [x0 - 0.3, CLAY_BOTTOM],
-            [x1 + 0.3, CLAY_BOTTOM],
-            [x1 + 0.3, y0 - 0.5],
-            [x0 - 0.3, y0 - 0.5],
-        ],
-        ROCK,
+    let top = poly.clone();
+    poly.push([x1 + 0.3, y0 - 0.5]);
+    poly.push([x0 - 0.3, y0 - 0.5]);
+    b.wash(
+        &poly,
+        |p, nudge| {
+            let depth = (clay_top(p[0]) - p[1]).max(0.0);
+            mix(
+                CLAY,
+                [0.30, 0.18, 0.12],
+                0.2 * depth + 0.08 * nudge + 0.06 * (depth * 7.0).sin(),
+            )
+        },
+        0.09,
+        0xC1A,
     );
-    // the rock: sandstone in long, uneven beds, a crack here and there
-    let mut y = CLAY_BOTTOM - 0.45;
-    while y > y0 - 0.5 {
-        let mut x = x0 - 0.3;
+    // its layers, following the bed's dip
+    for k in 1..9 {
+        let d = k as f64 * 0.27 + 0.05 * hash(0xC1A, k, 0);
+        let mut x = x0 - 0.3 + 0.6 * hash(0xC1A, k, 1).abs();
         while x < x1 + 0.3 {
-            let len = 1.4 + b.rng.unit() * 2.2;
-            let (dy, dk) = (b.rng.signed() * 0.06, b.rng.signed() * 0.05);
-            b.ink_col(
-                &[
-                    [x, y + dy],
-                    [x + len * 0.5, y + dk],
-                    [x + len, y + dy * 0.5],
-                ],
-                0.7,
-                [0.32, 0.3, 0.28],
-                0.7,
-            );
-            if b.rng.unit() < 0.4 {
-                let cx = x + len * b.rng.unit();
-                b.ink_col(
-                    &[[cx, y], [cx + 0.05, y - 0.25]],
-                    0.6,
-                    [0.32, 0.3, 0.28],
-                    0.6,
-                );
+            let len = 0.9 + 1.4 * b.rng.unit();
+            let pts: Vec<[f64; 2]> = (0..=6)
+                .map(|i| {
+                    let xx = x + len * i as f64 / 6.0;
+                    [xx, clay_top(xx) - d]
+                })
+                .filter(|p| p[1] > y0 - 0.2)
+                .collect();
+            if pts.len() > 2 {
+                b.ink_col(&pts, 0.7, [0.24, 0.14, 0.09], 0.7);
             }
-            x += len + 0.3 * b.rng.unit();
+            x += len + 0.25 + 0.5 * b.rng.unit();
         }
-        y -= 0.5 + 0.2 * b.rng.unit();
     }
-    b.ink(&[[x0 - 0.3, CLAY_BOTTOM], [x1 + 0.3, CLAY_BOTTOM]], 1.2);
+    // pebbles and grit
+    for _ in 0..40 {
+        let x = x0 + (x1 - x0) * b.rng.unit();
+        let y = clay_top(x) - 0.15 - (clay_top(x) - y0) * b.rng.unit();
+        let r = 0.8 + 1.2 * b.rng.unit();
+        b.dot([x, y], r, [0.62, 0.48, 0.36], 0.9);
+    }
+    b.ink(&top, 1.5);
 }
 
 /// Where the painted ground meets the hollow, for the cels: the screen's x range in the world.

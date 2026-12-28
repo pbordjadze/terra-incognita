@@ -7,13 +7,15 @@ use crate::background::SAND_CUT;
 use crate::brush::{Brush, INK};
 use crate::life::{Lagoon, Wolf};
 use crate::sim::{Weather, CLAY};
-use crate::stage::{ground, shores, CHANNEL_X, CLAY_BOTTOM, CLAY_TOP, SILL, SILL_X};
+use crate::stage::{clay_top, ground, shores, CHANNEL_X, SILL, SILL_X};
 
-pub const WATER: [f32; 3] = [0.30, 0.68, 0.74];
-pub const WATER_DEEP: [f32; 3] = [0.17, 0.50, 0.64];
-pub const WET_SAND: [f32; 3] = [0.86, 0.80, 0.66];
+// The lagoon's paint a deep blue-green the stock barely sees, so the water prints all but black against the
+// white sand; the wet sand a middle grey.
+pub const WATER: [f32; 3] = [0.06, 0.18, 0.26];
+pub const WATER_DEEP: [f32; 3] = [0.02, 0.07, 0.13];
+pub const WET_SAND: [f32; 3] = [0.90, 0.86, 0.76];
 pub const SILVER: [f32; 3] = [0.80, 0.84, 0.86];
-pub const OLIVE: [f32; 3] = [0.42, 0.38, 0.22];
+pub const OLIVE: [f32; 3] = [0.54, 0.50, 0.30];
 pub const EGG: [f32; 3] = [0.30, 0.18, 0.10];
 pub const FLEA: [f32; 3] = [0.93, 0.82, 0.60];
 const CLOUD: [f32; 3] = [0.98, 0.98, 0.97];
@@ -32,10 +34,11 @@ pub fn draw(b: &mut Brush, d: &Drawing) {
     if !d.w.on[CLAY] {
         cracks(b, d.t);
     }
+    mud(b, d.w);
     river(b, d);
     lagoon(b, d);
     eggs(b, d.l);
-    wolf(b, d.l);
+    wolf(b, d);
     for f in &d.l.fish {
         fish(b, f.p, f.v, f.tail, f.stranded, 0.48);
     }
@@ -68,57 +71,43 @@ pub fn draw(b: &mut Brush, d: &Drawing) {
 /// The sand under the water table, darker for its water: from the clay up to the table, or the ground.
 fn wet_sand(b: &mut Brush, w: &Weather) {
     let (x0, x1) = crate::background::span(&b.st);
-    let mut poly = Vec::with_capacity(120);
+    // the soaked sand drawn as a halo round the lagoon's bed, fading off into the dunes either side
+    let (l, r) = if w.level > 0.05 {
+        shores(w.level.min(SILL - 0.01))
+    } else {
+        (-0.6, 0.6)
+    };
+    let mut top = Vec::with_capacity(120);
     let mut x = x0;
     while x <= x1 {
-        let top = (w.table + 0.045 * (x * 1.3).sin()).min(ground(x) - 0.04);
-        poly.push([x, top]);
+        let out = (l - x).max(x - r).max(0.0);
+        let t =
+            (w.table + 0.045 * (x * 1.3).sin()).min(ground(x) - 0.04) - 2.5 * out * out - 0.6 * out;
+        top.push([x, t.max(clay_top(x))]);
         x += 0.1;
     }
-    if poly.iter().all(|p| p[1] <= CLAY_TOP + 0.02) {
+    if top.iter().all(|p| p[1] <= clay_top(p[0]) + 0.02) {
         return;
     }
-    poly.push([x1, CLAY_TOP]);
-    poly.push([x0, CLAY_TOP]);
-    b.fill(&poly, WET_SAND);
-    // the water between the grains: a stipple of the water's colour, the same on every drawing (it is
-    // painted on the cel where the table stands, not drawn anew)
-    let mut r = crate::sim::Rng::new(77);
-    let top = poly
-        .iter()
-        .take(poly.len() - 2)
-        .fold(CLAY_TOP, |m, p| m.max(p[1]));
-    let n = (((top - CLAY_TOP) * (x1 - x0)) * 5.0).min(600.0) as usize;
-    for _ in 0..n {
-        let x = x0 + r.unit() * (x1 - x0);
-        let y = CLAY_TOP + r.unit() * (top - CLAY_TOP);
-        let lim = (w.table + 0.045 * (x * 1.3).sin()).min(ground(x) - 0.08);
-        if y < lim {
-            b.dot([x, y], 0.7 + 0.5 * r.unit(), WATER, 0.9);
-        }
+    let mut poly = top.clone();
+    for p in top.iter().rev() {
+        poly.push([p[0], clay_top(p[0]) - 0.03]);
     }
-    // its top, a soft edge in a coloured line
-    let line: Vec<[f64; 2]> = poly[..poly.len() - 2]
-        .iter()
-        .copied()
-        .filter(|p| p[1] < ground(p[0]) - 0.1)
-        .collect();
-    for run in split_runs(&line, 0.15) {
-        b.ink_col(&run, 0.9, [0.62, 0.55, 0.42], 0.8);
-    }
-}
-
-/// Splits points into runs wherever x jumps more than `gap`.
-fn split_runs(pts: &[[f64; 2]], gap: f64) -> Vec<Vec<[f64; 2]>> {
-    let mut out: Vec<Vec<[f64; 2]>> = Vec::new();
-    for p in pts {
-        match out.last_mut() {
-            Some(r) if r.last().is_some_and(|q| (p[0] - q[0]).abs() <= gap) => r.push(*p),
-            _ => out.push(vec![*p]),
-        }
-    }
-    out.retain(|r| r.len() > 1);
-    out
+    // painted on the cel in strokes that stay where they were laid as the table rises and falls
+    b.wash(
+        &poly,
+        |p, nudge| {
+            // darker the nearer the lagoon, where the sand is soaked
+            let near = (1.0 - (p[0].abs() - 1.0).max(0.0) / 2.5).clamp(0.0, 1.0) as f32;
+            mix3(
+                WET_SAND,
+                [0.74, 0.68, 0.56],
+                (0.15 + 0.6 * near + 0.1 * nudge as f32).clamp(0.0, 1.0),
+            )
+        },
+        0.1,
+        0x7E7,
+    );
 }
 
 /// With the clay switched off: it cracks, and the water runs down through it in streaks.
@@ -131,15 +120,72 @@ fn cracks(b: &mut Brush, t: f64) {
             .map(|i| {
                 let u = i as f64 / 4.0;
                 let zig = if i % 2 == 0 { -0.08 } else { 0.08 };
-                [x + zig, CLAY_TOP - u * (CLAY_TOP - CLAY_BOTTOM)]
+                [x + zig, clay_top(x) - u * 1.1]
             })
             .collect();
         b.ink(&pts, 1.4);
         // drips falling through the crack into the rock
-        let fall = ((t * 1.7 + k as f64 * 0.37).fract()) * 1.4;
-        b.dot([x, CLAY_BOTTOM - fall], 1.6, WATER, 1.0);
+        let fall = ((t * 1.7 + k as f64 * 0.37).fract()) * 1.0;
+        b.dot([x, clay_top(x) - 0.3 - fall], 1.6, [0.75, 0.85, 0.9], 1.0);
         x += 0.9;
         k += 1;
+    }
+}
+
+/// The lagoon's mud where the water has gone from it in the dry season: a skin of fine mud left on the sand,
+/// drying, shrinking and cracking into plates whose edges curl up.
+fn mud(b: &mut Brush, w: &Weather) {
+    let m = w.year * 12.0;
+    if w.high < 0.4 || m < 6.0 {
+        return;
+    }
+    let dry = ((m - 6.3) / 2.2).clamp(0.0, 1.0);
+    let (l, r) = shores(w.high.min(SILL - 0.01));
+    let mut x = l + 0.1;
+    let mut k = 0;
+    while x < r - 0.1 {
+        let step = 0.26 + 0.12 * crate::brush::hash(0x30D, k, 0).abs();
+        let x2 = (x + step).min(r - 0.1);
+        k += 1;
+        // only where the water has left it
+        let exposed = |q: f64| ground(q) > w.level + 0.04;
+        if !(exposed(x) && exposed(x2)) {
+            x = x2;
+            continue;
+        }
+        let gap = 0.035 * dry;
+        let (a, c) = (x + gap, x2 - gap);
+        let lift = 0.07 * dry;
+        let n = 6;
+        let mut plate: Vec<[f64; 2]> = (0..=n)
+            .map(|i| {
+                let u = i as f64 / n as f64;
+                let q = a + (c - a) * u;
+                let curl = lift * (2.0 * u - 1.0).powi(4);
+                [q, ground(q) + 0.015 + curl]
+            })
+            .collect();
+        for i in (0..=n).rev() {
+            let q = a + (c - a) * i as f64 / n as f64;
+            plate.push([q, ground(q) - 0.1]);
+        }
+        let col = mix3([0.55, 0.48, 0.38], [0.80, 0.74, 0.62], dry as f32);
+        b.fill(&plate, col);
+        b.ink_loop(&plate, 0.8);
+        if dry > 0.3 {
+            // the crack between this plate and the next, down into the sand
+            let mid = x2;
+            let depth = 0.12 + 0.22 * dry;
+            b.ink(
+                &[
+                    [mid - gap, ground(mid)],
+                    [mid, ground(mid) - depth],
+                    [mid + gap, ground(mid)],
+                ],
+                0.9,
+            );
+        }
+        x = x2;
     }
 }
 
@@ -171,21 +217,7 @@ fn lagoon(b: &mut Brush, d: &Drawing) {
         r = CHANNEL_X + 0.1;
     }
     let poly = water_poly(lvl, l, r);
-    b.fill(&poly, WATER);
-    // deeper water darker: a second, inner body a little below
-    if lvl > 1.2 {
-        let deep = lvl - 1.1;
-        let (dl, dr) = shores(deep.min(SILL - 0.01));
-        let mut inner = water_poly(deep, dl, dr);
-        // its upper edge softened into a wavy band
-        inner[0][1] = deep;
-        b.fill(&inner, mix3(WATER, WATER_DEEP, 0.5));
-        if lvl > 2.6 {
-            let deeper = lvl - 2.4;
-            let (el, er) = shores(deeper);
-            b.fill(&water_poly(deeper, el, er), WATER_DEEP);
-        }
-    }
+    water(b, &poly, lvl);
     // shafts of light from the surface, slanting with the sun and narrowing as they go down
     for k in 0..3 {
         let x = l + (r - l) * (0.22 + 0.27 * k as f64) + 0.12 * (d.t * 0.4 + k as f64).sin();
@@ -194,10 +226,27 @@ fn lagoon(b: &mut Brush, d: &Drawing) {
         let a = [x, lvl - 0.05];
         let c = [x - 0.35 * len, lvl - len];
         if ground(c[0]) < c[1] {
-            let col = mix3(WATER, [0.8, 0.93, 0.94], 0.22);
+            let col = mix3(WATER, [0.8, 0.93, 0.94], 0.12);
             b.fill(&[a, [a[0] + wid, a[1]], [c[0] + wid * 0.2, c[1]]], col);
         }
     }
+}
+
+/// Water painted on the cel: a brush's strokes, darker the deeper they lie under the surface at `lvl`.
+fn water(b: &mut Brush, poly: &[[f64; 2]], lvl: f64) {
+    b.wash(
+        poly,
+        |p, nudge| {
+            let deep = ((lvl - p[1]) / 3.2).clamp(0.0, 1.0) as f32;
+            mix3(
+                WATER,
+                WATER_DEEP,
+                (deep + 0.12 * nudge as f32).clamp(0.0, 1.0),
+            )
+        },
+        0.13,
+        0x3A7E,
+    );
 }
 
 fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
@@ -226,7 +275,7 @@ fn river(b: &mut Brush, d: &Drawing) {
         return;
     }
     let poly = water_poly(lvl, l, r);
-    b.fill(&poly, WATER);
+    water(b, &poly, lvl);
     // its current: little curls carried along
     for k in 0..5 {
         let u = ((d.t * 0.12 + k as f64 * 0.21).fract() * (r - l)) + l;
@@ -461,8 +510,8 @@ pub fn fish(b: &mut Brush, p: [f64; 2], v: [f64; 2], tail: f64, stranded: f64, l
 }
 
 /// The traíra: long, round-headed, olive with dark blotches, a big mouth; curled in its mud pocket asleep.
-fn wolf(b: &mut Brush, l: &Lagoon) {
-    let t = &l.wolf;
+fn wolf(b: &mut Brush, d: &Drawing) {
+    let t = &d.l.wolf;
     match t.state {
         Wolf::Asleep | Wolf::Digging(_) => {
             // its pocket in the damp mud: a darker hollow in the sand
@@ -470,10 +519,10 @@ fn wolf(b: &mut Brush, l: &Lagoon) {
             let pocket: Vec<[f64; 2]> = (0..18)
                 .map(|k| {
                     let a = k as f64 / 18.0 * std::f64::consts::TAU;
-                    [c[0] + 0.75 * a.cos(), c[1] + 0.38 * a.sin()]
+                    [c[0] + 0.1 + 0.88 * a.cos(), c[1] - 0.02 + 0.3 * a.sin()]
                 })
                 .collect();
-            b.fill(&pocket, mix3(SAND_CUT, [0.45, 0.38, 0.28], 0.6));
+            b.fill(&pocket, [0.27, 0.18, 0.12]);
             b.ink_loop(&pocket, 0.8);
             if let Wolf::Digging(u) = t.state {
                 // the sand it throws up as it digs
@@ -489,17 +538,40 @@ fn wolf(b: &mut Brush, l: &Lagoon) {
                         1.0,
                     );
                 }
-                traira(b, t.p, [1.0, 0.8], t.tail, 0.0, 0.0);
+                traira(b, t.p, [1.0, 0.8], t.tail, 0.0, 0.0, false);
             } else {
-                // curled, its head toward its tail
-                traira(b, [t.p[0] + 0.1, t.p[1] + 0.02], [1.0, 0.0], 0.0, 0.0, 0.8);
+                // curled, its head toward its tail, its eye shut, breathing slowly; under water its
+                // breath rises in a bubble now and then
+                let breath = 0.02 * (d.t * 1.3).sin();
+                traira(
+                    b,
+                    [t.p[0] + 0.1, t.p[1] - 0.08],
+                    [1.0, 0.0],
+                    0.0,
+                    0.0,
+                    0.1 + breath,
+                    true,
+                );
+                let floor = ground(c[0] + 0.5);
+                let top = d.w.water_at(c[0] + 0.5);
+                if top > floor + 0.4 {
+                    for i in 0..2 {
+                        let u = (d.t * 0.3 + i as f64 * 0.5).fract();
+                        let y = floor + (top - floor) * u;
+                        let x = c[0] + 0.5 + 0.08 * (d.t * 3.0 + i as f64).sin();
+                        let r = 1.6 + 2.2 * u;
+                        b.dot([x, y], r + 0.8, INK, 1.0);
+                        b.dot([x, y], r, [0.85, 0.92, 0.95], 1.0);
+                    }
+                }
             }
         }
-        Wolf::Awake => traira(b, t.p, t.v, t.tail, t.jaw, 0.0),
+        Wolf::Awake => traira(b, t.p, t.v, t.tail, t.jaw, 0.0, false),
     }
 }
 
-fn traira(b: &mut Brush, p: [f64; 2], v: [f64; 2], tail: f64, jaw: f64, curl: f64) {
+#[allow(clippy::too_many_arguments)] // where, which way, its tail, its jaw, its curl, its eye
+fn traira(b: &mut Brush, p: [f64; 2], v: [f64; 2], tail: f64, jaw: f64, curl: f64, shut: bool) {
     let len = 1.45;
     let dir = if v[0] < 0.0 { -1.0 } else { 1.0 };
     let wag = (tail * std::f64::consts::TAU * 0.6).sin() * 0.22;
@@ -591,11 +663,20 @@ fn traira(b: &mut Brush, p: [f64; 2], v: [f64; 2], tail: f64, jaw: f64, curl: f6
     b.fill(&pect, fin_col);
     b.ink_loop(&pect, 0.8);
     b.ink_loop(&body, 1.4);
-    // the mouth's line, the eye high on the head, the teeth when it gapes
+    face(b, &at, jaw, shut);
+}
+
+/// The traíra's face: the mouth's line, the eye high on the head (a lid's curve asleep), the teeth when it gapes.
+fn face(b: &mut Brush, at: &dyn Fn(f64, f64) -> [f64; 2], jaw: f64, shut: bool) {
     b.ink(&[at(0.5, -0.005), at(0.4, -0.02)], 1.0);
     let r = b.st.s / b.st.ppp;
-    b.dot(at(0.42, 0.04), r * 0.032, [0.92, 0.78, 0.32], 1.0);
-    b.dot(at(0.425, 0.04), r * 0.018, INK, 1.0);
+    if shut {
+        // a sleeper's eye: a lid's curve
+        b.ink(&[at(0.40, 0.045), at(0.42, 0.035), at(0.445, 0.045)], 1.1);
+    } else {
+        b.dot(at(0.42, 0.04), r * 0.032, [0.92, 0.78, 0.32], 1.0);
+        b.dot(at(0.425, 0.04), r * 0.018, INK, 1.0);
+    }
     if jaw > 0.2 {
         for k in 0..5 {
             let u = 0.36 + k as f64 * 0.028;
@@ -651,18 +732,25 @@ fn cloud(b: &mut Brush, x: f64, y: f64, size: f64, rain: f64, seed: u64) {
     if size <= 0.05 {
         return;
     }
+    // each cloud its own: how many puffs, how tall it heaps, how broad its belly, which side is higher
     let mut r = crate::sim::Rng::new(seed);
-    let n = 6;
+    let n = 4 + (r.unit() * 4.0) as usize;
+    let heap = 0.7 + 0.6 * r.unit();
+    let lean = r.signed() * 0.35;
+    let broad = 0.65 + 0.3 * r.unit();
     let mut puffs: Vec<([f64; 2], f64)> = Vec::with_capacity(n);
     for k in 0..n {
-        let u = k as f64 / (n - 1) as f64 - 0.5;
-        let rad = size * (0.26 + 0.12 * r.unit()) * (1.0 - u.abs() * 0.8);
+        let u = (k as f64 + 0.3 * r.signed()) / (n - 1) as f64 - 0.5;
+        let rad = size * (0.2 + 0.2 * r.unit()) * (1.0 - u.abs() * 0.9) * heap.sqrt();
         puffs.push((
             [
-                x + u * size * 1.4,
-                y + rad * 0.4 + 0.2 * size * (1.0 - 2.0 * u.abs()),
+                x + u * size * 1.5 * broad,
+                y + rad * 0.35
+                    + size
+                        * heap
+                        * (0.2 * (1.0 - 2.0 * u.abs()) + 0.08 * r.signed() + lean * u * 0.3),
             ],
-            rad,
+            rad.max(size * 0.08),
         ));
     }
     let dark = mix3(CLOUD, CLOUD_DARK, (0.3 + 0.7 * rain) as f32);
@@ -671,8 +759,8 @@ fn cloud(b: &mut Brush, x: f64, y: f64, size: f64, rain: f64, seed: u64) {
         .map(|k| {
             let a = k as f64 / 20.0 * std::f64::consts::TAU;
             [
-                x + size * 0.8 * a.cos(),
-                y + size * 0.05 + size * 0.2 * a.sin(),
+                x + size * 0.82 * broad * a.cos(),
+                y + size * 0.05 + size * (0.14 + 0.08 * heap) * a.sin(),
             ]
         })
         .collect();

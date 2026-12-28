@@ -3,48 +3,64 @@
 //! units (about a metre a unit across, the depth drawn three times larger, as a cutaway would be): x to
 //! the right from the hollow's lowest point, y up from its floor.
 //!
-//! On the left a tall dune; on the right a low saddle of sand and beyond it the channel of a river that
-//! runs between the dunes (`SILL`, `CHANNEL`): at the height of the rains the river and the lagoon both
-//! stand over the saddle and join.
+//! On the left a tall dune; on the right a low saddle of sand, beyond it the narrow channel of a river that
+//! runs between the dunes (`SILL`, `CHANNEL`), and another tall dune: at the height of the rains the river
+//! and the lagoon both stand over the saddle and join.
 
 /// The saddle between the lagoon and the river's channel (its top, world y).
 pub const SILL: f64 = 6.2;
 /// Where the saddle's top is across.
-pub const SILL_X: f64 = 3.6;
+pub const SILL_X: f64 = 2.2;
 /// The channel's bed beyond it, and the river's levels: high at the peak of the rains, low at the end of
 /// the dry season.
-pub const CHANNEL_X: f64 = 5.2;
+pub const CHANNEL_X: f64 = 2.95;
 pub const RIVER_HIGH: f64 = 6.75;
 pub const RIVER_LOW: f64 = 3.6;
-/// The top of the clay that holds the water up, and its bottom.
-pub const CLAY_TOP: f64 = -2.4;
-pub const CLAY_BOTTOM: f64 = -3.3;
+/// The clay's lowest top (under the hollow's floor), the floor of the water in the sand.
+pub const CLAY_TOP: f64 = -0.45;
+/// Where the clay's bed lies flat under the dunes.
+pub const CLAY_BED: f64 = 0.3;
 /// The left dune's crest.
-pub const CREST: [f64; 2] = [-4.2, 10.0];
-/// Where the cut-away world sits on a phone: x from `-HALF_W` to `HALF_W`, y from `BOTTOM` to `TOP`.
-pub const HALF_W: f64 = 5.0;
-pub const BOTTOM: f64 = -3.7;
-pub const TOP: f64 = 15.0;
+pub const CREST: [f64; 2] = [-3.0, 10.0];
+/// Where the cut-away world sits on a phone: x `HALF_W` either side of `MID_X`, y from `BOTTOM` (the
+/// screen's foot, in the clay) to `TOP`; a taller screen shows more sky.
+pub const HALF_W: f64 = 4.0;
+pub const MID_X: f64 = 0.6;
+pub const BOTTOM: f64 = -1.9;
+pub const TOP: f64 = 15.5;
+
+/// The clay's top at x: a bed lying flat under the dunes that dips under the hollow as a lining under its
+/// floor, the sand between them thin (the lagoons lie where the wind has dug the sand down near the clay).
+pub fn clay_top(x: f64) -> f64 {
+    let a = ground(x) - 0.45;
+    let b = CLAY_BED;
+    let k = 0.6;
+    let h = (0.5 + 0.5 * (b - a) / k).clamp(0.0, 1.0);
+    b + (a - b) * h - k * h * (1.0 - h)
+}
 
 /// The ground's profile: the sand's top at x (world). Smooth through the dunes' key points (a monotone
 /// cubic, so no overshoot makes a dimple), the slip face on the left dune's lagoon side steeper.
 pub fn ground(x: f64) -> f64 {
-    const K: [[f64; 2]; 15] = [
+    const K: [[f64; 2]; 18] = [
         [-12.0, 6.0],
-        [-8.5, 7.0],
-        [-6.4, 8.9],
-        [-4.2, 10.0],
-        [-3.3, 8.2],
-        [-2.6, 4.3],
-        [-1.7, 1.0],
+        [-6.0, 7.4],
+        [-4.2, 8.6],
+        [-3.0, 10.0],
+        [-2.5, 8.6],
+        [-1.9, 4.6],
+        [-1.15, 1.0],
         [0.0, 0.0],
-        [1.6, 0.5],
-        [2.75, 3.7],
-        [3.6, 6.2],
-        [4.4, 4.6],
-        [5.2, 2.7],
-        [6.3, 3.0],
-        [12.0, 9.5],
+        [1.0, 0.5],
+        [1.7, 3.6],
+        [2.2, 6.2],
+        [2.6, 4.4],
+        [2.95, 2.7],
+        [3.3, 3.4],
+        [3.85, 8.0],
+        [4.3, 9.6],
+        [5.0, 9.2],
+        [12.0, 8.0],
     ];
     if x <= K[0][0] {
         return K[0][1];
@@ -112,15 +128,14 @@ pub struct Stage {
 }
 
 impl Stage {
-    /// Fits the cut-away to a screen: the whole width of the hollow, the sky above and the clay below; a
-    /// wider screen shows more of the dunes either side, a taller one more sky and sand.
+    /// Fits the cut-away to a screen: the whole width of the hollow, the sky above and the clay at its foot;
+    /// a wider screen shows more of the dunes either side, a taller one more sky.
     pub fn fit(size: [u32; 2], ppp: f64) -> Stage {
         let (w, h) = (size[0].max(1) as f64, size[1].max(1) as f64);
         let s = (w / (2.0 * HALF_W)).min(h / (TOP - BOTTOM));
-        let mid = 0.5 * (TOP + BOTTOM);
         Stage {
             s,
-            origin: [w * 0.5 - 0.3 * s, h * 0.5 + mid * s],
+            origin: [w * 0.5 - MID_X * s, h + BOTTOM * s],
             size: [w, h],
             ppp,
         }

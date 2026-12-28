@@ -11,10 +11,11 @@ use crate::stage::{self, ground, CHANNEL_X, RIVER_HIGH, RIVER_LOW, SILL, SILL_X}
 
 /// Seconds a year takes.
 pub const YEAR: f64 = 80.0;
-/// Where the year starts when the toy opens (0 is the first of January): April, the rains still falling, the lagoon two-thirds full.
-pub const OPENS: f64 = 0.36;
-/// The lagoon's level when it opens.
-pub const OPENS_LEVEL: f64 = 4.5;
+/// Where the year starts when the toy opens (0 is the first of January): early January, the hollow dry, the
+/// first rains coming.
+pub const OPENS: f64 = 0.01;
+/// The lagoon's level when it opens: none.
+pub const OPENS_LEVEL: f64 = 0.0;
 
 /// The rules a switch can turn off.
 pub const RULES: [&str; 3] = [
@@ -111,6 +112,8 @@ pub struct Weather {
     pub table: f64,
     pub river: f64,
     pub joined: bool,
+    /// the highest the lagoon has stood this year (where its mud dries and cracks after)
+    pub high: f64,
     pub clouds: Vec<Cloud>,
     pub drops: Vec<Drop>,
     pub ripples: Vec<Ripple>,
@@ -153,9 +156,10 @@ impl Weather {
         let mut w = Weather {
             year: OPENS,
             level: OPENS_LEVEL,
-            table: OPENS_LEVEL + 0.3,
+            table: OPENS_LEVEL - 0.3,
             river: river(OPENS),
             joined: false,
+            high: OPENS_LEVEL,
             clouds: Vec::with_capacity(MAX_CLOUDS),
             drops: Vec::with_capacity(MAX_DROPS),
             ripples: Vec::with_capacity(MAX_RIPPLES),
@@ -243,7 +247,12 @@ impl Weather {
 
     pub fn run(&mut self, dt: f64) {
         let dt = dt.clamp(0.0, 0.1);
+        let was = self.year;
         self.year = (self.year + dt / YEAR).rem_euclid(1.0);
+        if self.year < was {
+            // a new year: last year's mud is buried by the sand
+            self.high = self.level;
+        }
         self.weather(dt);
         self.rain(dt);
         self.fall(dt);
@@ -417,6 +426,7 @@ impl Weather {
                 .push(if joined { Event::Joined } else { Event::Parted });
         }
         self.level = self.level.clamp(-0.4, stage::RIVER_HIGH + 0.4);
+        self.high = self.high.max(self.level);
     }
 
     /// The dry season's north-easterly takes sand off the crest and the saddle.
@@ -478,6 +488,7 @@ impl Weather {
         if v.len() >= 4 && v.iter().all(|x| x.is_finite()) {
             self.year = v[0].rem_euclid(1.0);
             self.level = v[1].clamp(-0.4, stage::RIVER_HIGH + 0.4);
+            self.high = self.level;
             self.table = v[2].clamp(stage::CLAY_TOP + 0.2, SILL + 1.2);
             self.river = v[3].clamp(RIVER_LOW - 1.0, RIVER_HIGH + 0.5);
         }
@@ -521,6 +532,7 @@ mod tests {
     fn without_clay_it_drains() {
         let mut w = Weather::new(2);
         w.on[CLAY] = false;
+        (w.level, w.table) = (4.0, 4.0);
         let start = w.level;
         for _ in 0..90 {
             w.run(1.0 / 30.0);
