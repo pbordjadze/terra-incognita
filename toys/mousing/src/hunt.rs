@@ -243,7 +243,14 @@ impl Hunt {
         let b = self.bounds;
         let mut p = self.fox.p;
         for _ in 0..12 {
-            let a = self.rng.unit() * std::f64::consts::TAU;
+            // a fox off to one side of the glass hears the next one toward the middle
+            let home = bearing(self.fox.p, [0.0, -0.3]);
+            let off = dist(self.fox.p, [0.0, -0.3]);
+            let a = if off > 0.9 {
+                home + self.rng.signed() * 1.3
+            } else {
+                self.rng.unit() * std::f64::consts::TAU
+            };
             let d = reach + self.rng.unit() * 0.9;
             let q = [self.fox.p[0] + a.sin() * d, self.fox.p[1] + a.cos() * d];
             p = q;
