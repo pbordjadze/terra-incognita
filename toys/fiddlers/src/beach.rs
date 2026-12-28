@@ -14,6 +14,9 @@
 
 use std::f32::consts::{PI, TAU};
 
+#[path = "lay.rs"]
+mod lay;
+
 /// The rules, as their switches name them.
 pub const RULES: [&str; 3] = [
     "She goes to the first wave",
@@ -43,7 +46,7 @@ const AMBLE: f32 = 0.7;
 
 /// The length everything is measured in: a male's carapace width, points.
 pub fn unit(short: f32) -> f32 {
-    (short / 390.0 * 30.0).clamp(22.0, 52.0)
+    (short / 390.0 * 30.0).clamp(22.0, 40.0)
 }
 
 /// How high a claw is (0 folded, 1 up) `s` seconds after it began to rise.
@@ -89,6 +92,10 @@ pub struct Male {
     hide_at: f32,
     /// Stepped aside from his burrow's mouth for a visiting female (0..1).
     pub aside: f32,
+    /// His player tapped while his claw was still up: it goes up again as soon as it can.
+    pub queued: bool,
+    /// His player's last touch, fading (1 at the touch): he stamps the mud, whether his claw can go up or not.
+    pub poke: f32,
     /// A female is in his burrow (he waves on, over her).
     pub visited: bool,
     /// Mud put back over his burrow (0..1): a pair sealed in.
@@ -226,94 +233,6 @@ impl Beach {
         (self.rng >> 8) as f32 / (1u32 << 24) as f32
     }
 
-    /// The males on a ring round the screen, each seat's in front of its player, the beach's own between;
-    /// the females inside; the feeding pellets by the burrows.
-    fn lay(&mut self, homes: &[([f32; 2], [f32; 2])], females: usize) {
-        let [w, h] = self.size;
-        let short = w.min(h);
-        let u = self.u;
-        let inset = (0.21 * short).clamp(2.4 * u, 4.2 * u);
-        let mid = [w * 0.5, h * 0.5];
-        // the males stand on a rounded ring round the middle, its long way at most a little longer than its
-        // short, so every seat's male is about as far from where the females walk
-        let rx = (w * 0.5 - inset).max(u);
-        let ry = (h * 0.5 - inset).max(u).min(rx * 1.15);
-        let rx = rx.min(ry * 1.15);
-        self.ring = [rx, ry];
-        let point = |s: f32| -> [f32; 2] {
-            let a = s * TAU;
-            let (c, si) = (a.cos(), a.sin());
-            [
-                mid[0] + rx * c.signum() * c.abs().sqrt(),
-                mid[1] + ry * si.signum() * si.abs().sqrt(),
-            ]
-        };
-        let perim = TAU * ((rx * rx + ry * ry) * 0.5).sqrt() * 1.08;
-        let n = (perim / (4.4 * u))
-            .round()
-            .clamp(homes.len().max(1) as f32 * 2.0, 26.0) as usize;
-        self.males.clear();
-        for i in 0..n {
-            let s = (i as f32 + (self.rand() - 0.5) * 0.35) / n as f32;
-            let p = point(s);
-            self.add_male(p, mid);
-        }
-        // the ends of a long screen beyond the ring: mangrove roots poking up through the mud
-        self.roots.clear();
-        let room = h * 0.5 - ry;
-        if room > 2.5 * u {
-            for end in [-1.0f32, 1.0] {
-                // in clusters, as they come up round a tree's buried roots
-                for _ in 0..3 {
-                    let cx = mid[0] + (self.rand() * 2.0 - 1.0) * (w * 0.45);
-                    let cy =
-                        mid[1] + end * (ry + 1.8 * u + self.rand() * (room - 1.4 * u).max(0.0));
-                    for _ in 0..(5 + (self.rand() * 9.0) as usize) {
-                        let (a, r) = (self.rand() * TAU, self.rand().sqrt() * 2.4 * u);
-                        let size = (0.07 + 0.08 * self.rand()) * u;
-                        self.roots
-                            .push(([cx + a.cos() * r, cy + a.sin() * r * 0.8], size));
-                    }
-                }
-            }
-        }
-        // each seat's male: on the ring straight in from its player, the nearest moved there
-        for (s, &(_, inward)) in homes.iter().enumerate() {
-            let (dx, dy) = (-inward[0], -inward[1]);
-            let t = ((dx / rx).abs().powi(4) + (dy / ry).abs().powi(4)).powf(-0.25);
-            let want = [mid[0] + dx * t, mid[1] + dy * t];
-            let d = |m: &Male| (m.pos[0] - want[0]).hypot(m.pos[1] - want[1]);
-            if let Some(i) = (0..self.males.len())
-                .filter(|&i| self.males[i].seat.is_none())
-                .min_by(|&a, &b| d(&self.males[a]).total_cmp(&d(&self.males[b])))
-            {
-                let m = &mut self.males[i];
-                m.seat = Some(s);
-                m.pos = want;
-                m.face = inward[1].atan2(inward[0]);
-            }
-        }
-        self.pellets.clear();
-        for i in 0..self.males.len() {
-            let (b, d) = (self.males[i].burrow(u), self.males[i].dir());
-            let k = 10 + (self.rand() * 14.0) as usize;
-            for _ in 0..k {
-                // in a fan round the burrow's mouth, away from where he stands
-                let a = d[1].atan2(d[0]) + PI + (self.rand() - 0.5) * 2.6;
-                let r = (0.5 + self.rand() * self.rand() * 2.2) * u;
-                let size = (0.045 + self.rand() * 0.045) * u;
-                self.pellets
-                    .push(([b[0] + a.cos() * r, b[1] + a.sin() * r], size));
-            }
-        }
-        self.females.clear();
-        for _ in 0..females {
-            let (a, b) = (self.rand(), self.rand());
-            let f = self.female_at([w * (0.3 + 0.4 * a), h * (0.3 + 0.4 * b)]);
-            self.females.push(f);
-        }
-    }
-
     fn add_male(&mut self, p: [f32; 2], mid: [f32; 2]) {
         let u = self.u;
         let jit = (self.rand() - 0.5) * 0.9 * u;
@@ -335,6 +254,8 @@ impl Beach {
             hiding: false,
             hide_at: 0.0,
             aside: 0.0,
+            queued: false,
+            poke: 0.0,
             visited: false,
             plug: 0.0,
             seed: self.rand() * 100.0,
@@ -360,12 +281,15 @@ impl Beach {
         }
     }
 
-    /// The seat's player waves their male's claw (if it is down to go up again). True if it went up.
+    /// The seat's player waves their male's claw: now if it is down, or as soon as it is (a tap while it is
+    /// still up is kept for then). True if it went up now.
     pub fn wave_seat(&mut self, seat: usize) -> bool {
         let Some(i) = self.males.iter().position(|m| m.seat == Some(seat)) else {
             return false;
         };
+        self.males[i].poke = 1.0;
         if !self.males[i].ready() {
+            self.males[i].queued = true;
             return false;
         }
         self.start_wave(i);
@@ -404,12 +328,14 @@ impl Beach {
             let follow = self.on[1] && first && self.rand() < 0.82;
             let r = self.rand();
             let m = &mut self.males[j];
+            // an empty seat's crab dares less than the beach's own, so the players race each other first
+            let shy = if m.seat.is_some() { 0.35 } else { 0.0 };
             m.next = if follow {
                 // he heard a neighbour go first: he joins in, as fast as his eye and claw allow
                 t + 0.1 + 0.2 * r
             } else {
                 // he waits out the quiet, and goes as soon after it as he dares
-                t + QUIET + 0.08 + 0.4 * r
+                t + QUIET + 0.22 + shy + 0.5 * r
             };
         }
     }
@@ -450,6 +376,7 @@ impl Beach {
         for i in 0..self.males.len() {
             let m = &mut self.males[i];
             m.since = (m.since + dt).min(100.0);
+            m.poke = (m.poke - dt * 2.2).max(0.0);
             let goal = if (m.hiding && t >= m.hide_at) || m.plug > 0.0 {
                 1.0
             } else {
@@ -463,7 +390,7 @@ impl Beach {
             }
             let mut wave = false;
             if m.ready() && !(m.hiding && t >= m.hide_at) {
-                if m.visited || self.chosen == Some(i) {
+                if m.visited || self.chosen == Some(i) || (m.human && m.queued) {
                     // a female at his burrow: he waves on, over and over
                     wave = true;
                 } else if !m.human {
@@ -478,6 +405,7 @@ impl Beach {
                 }
             }
             if wave {
+                self.males[i].queued = false;
                 let r = self.rand();
                 self.males[i].next = t + QUIET + 0.1 + 0.4 * r;
                 self.males[i].pace = 1.5 + 0.9 * self.rand();

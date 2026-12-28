@@ -3,9 +3,10 @@
 //! crabs in the rest; prints each seat's visits, the beach's own males' visits, and how much of the waving
 //! came in bursts. To tune the game's rules and the bots' chances against the beach.
 //!
-//!     cd toys && cargo run --release -p fiddlers --example round -- [rounds] [tablet|phone] [off0 off1 off2]
+//!     cd toys && cargo run --release -p fiddlers --example round -- [rounds] [tablet|phone] [nobots|listeners] [off0 off1 off2]
 //!
-//! `off<i>` turns rule i off.
+//! `off<i>` turns rule i off; `nobots` leaves every seat to the beach, `listeners` puts three listeners in
+//! seats 0, 2 and 4.
 use fiddlers::beach::{Beach, Said, QUIET};
 use fiddlers::game::Seats;
 
@@ -24,7 +25,14 @@ fn main() {
         .map(|i| (seats.seats[i].home, seats.inward(i)))
         .collect();
     // seat: (period, listens for the quiet)
-    let bots: Vec<(usize, f32, bool)> = vec![(0, 0.9, false), (1, 0.0, true), (2, 1.7, false)];
+    let bots: Vec<(usize, f32, bool)> = if args.iter().any(|a| a == "nobots") {
+        vec![]
+    } else if args.iter().any(|a| a == "listeners") {
+        // three who each listen for the quiet
+        vec![(0, 0.0, true), (2, 0.0, true), (4, 0.0, true)]
+    } else {
+        vec![(0, 0.9, false), (1, 0.0, true), (2, 1.7, false)]
+    };
     let mut total = vec![0u32; n];
     let mut beach_total = 0;
     for r in 0..rounds {

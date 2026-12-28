@@ -360,6 +360,17 @@ impl Picture {
         let scale = 1.0 - 0.35 * m.down;
         let f = Self::body_frame(m.at(u_pt), m.face, u_pt, ppp, scale);
         let w = f.len();
+        if m.poke > 0.0 {
+            // his player's touch: his legs stamp the wet mud, and the ring of it spreads
+            let k = 1.0 - m.poke;
+            self.ring(
+                f.o,
+                (0.95 + 0.7 * k) * w,
+                0.07 * w,
+                0.05 * w,
+                rgba([0.86, 0.82, 0.72], 0.45 * m.poke * a),
+            );
+        }
         let h = m.height();
         let s = if m.right { 1.0 } else { -1.0 };
         // shadows: the body's low, the claw's further off the higher it is

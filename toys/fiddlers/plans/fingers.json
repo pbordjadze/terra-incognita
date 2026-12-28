@@ -1,0 +1,6 @@
+{ "_": "Three people round an iPad flat on a table, each with a finger on the crab in front of them: the first touch starts the low tide, then each waves in turn and together, their claws flaring as they go up; the visits come to their edges.", "size": [2064, 2752], "ppp": 2, "seconds": 16, "fps": 24, "strict_taps": true,
+  "events": [ { "t": 1.0, "tap": "seat 0" }, { "t": 2.6, "tap": "seat 2" }, { "t": 3.9, "tap": "seat 4" },
+              { "t": 5.6, "hold": "seat 0", "for": 0.7 }, { "t": 5.64, "hold": "seat 2", "for": 0.7 }, { "t": 5.7, "hold": "seat 4", "for": 0.7 },
+              { "t": 8.4, "tap": "seat 2" }, { "t": 9.9, "tap": "seat 0" }, { "t": 10.1, "tap": "seat 4" }, { "t": 12.6, "tap": "seat 2" }, { "t": 13.9, "tap": "seat 0" } ],
+  "film": { "from": 5.0, "to": 7.5, "every": 0.0417, "fingers": true },
+  "shots": [ { "t": 1.2, "name": "one" }, { "t": 5.95, "name": "three fingers" }, { "t": 6.2, "name": "flare" }, { "t": 15.5, "name": "later" } ], "audio": true }

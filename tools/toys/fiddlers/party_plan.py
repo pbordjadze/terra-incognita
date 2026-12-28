@@ -20,7 +20,9 @@ def taps(seat: str, start: float, end: float, every: float, spread: float, rng: 
     out = []
     t = start
     while t < end:
-        out.append({'t': round(t, 3), 'tap': seat})
+        # (inert: the touch check plays a plan again without each touch, a whole round each, 141 times; the
+        # fingers plan holds Fiddlers' touches to doing something)
+        out.append({'t': round(t, 3), 'tap': seat, 'inert': True})
         t += every + rng.uniform(-spread, spread)
     return out
 
@@ -41,8 +43,8 @@ def main() -> None:
     events += taps('seat 4', 2.3, 62.0, 2.1, 0.5, rng)
     events += taps('seat 3', 30.0, 62.0, 1.4, 0.25, rng)
     # once the tide is in, a touch starts the next low tide
-    events.append({'t': 72.0, 'tap': 'seat 2'})
-    events.append({'t': 73.5, 'tap': 'seat 2'})
+    events.append({'t': 72.0, 'tap': 'seat 2', 'inert': True})
+    events.append({'t': 73.5, 'tap': 'seat 2', 'inert': True})
     events.sort(key=lambda e: e['t'])
     plan = {
         '_': 'Three players round an iPad flat on a table, then a fourth: each taps the crab in front of them through a '
