@@ -23,8 +23,22 @@ data class Chrome(
     /** Friends can play the open toy together, each on their own phone (Together.kt). */
     val together: Together?,
 ) {
-    /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. */
-    data class Together(val game: String, val most: Int, val state: String, val code: String?, val here: Int)
+    /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. Played round
+     *  one big screen (`screen`; together_screen.rs): `role` "alone", "screen" or "pad", and while this is the
+     *  screen, `join`: what it shows so a phone can join. */
+    data class Together(
+        val game: String,
+        val most: Int,
+        val state: String,
+        val code: String?,
+        val here: Int,
+        val screen: Boolean,
+        val role: String,
+        val join: Join?,
+    )
+
+    /** The link a phone opens, its code, and the link as a QR code: a row a string, `1` dark, without its quiet zone. */
+    data class Join(val url: String, val code: String, val qr: List<String>)
 
     /** `feel`: "love", "meh" or null; `laggy` apart from it. */
     data class Reaction(val feel: String?, val laggy: Boolean)
@@ -98,7 +112,11 @@ data class Chrome(
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
                 reaction = o.obj("reaction")?.let { Reaction(it.text("feel"), it.getBoolean("laggy")) },
                 together = o.obj("together")?.let {
-                    Together(it.getString("game"), it.getInt("most"), it.getString("state"), it.text("code"), it.getInt("here"))
+                    Together(
+                        it.getString("game"), it.getInt("most"), it.getString("state"), it.text("code"), it.getInt("here"),
+                        it.getBoolean("screen"), it.getString("role"),
+                        it.obj("join")?.let { j -> Join(j.getString("url"), j.getString("code"), j.getJSONArray("qr").strings()) },
+                    )
                 },
             )
         }
