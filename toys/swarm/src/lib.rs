@@ -41,8 +41,8 @@ const DRAWINGS: f64 = 12.0;
 const FRAMES: f64 = 24.0;
 /// Seconds from liftoff to the next swarm choosing: the flight, the pour, a new swarm settling.
 const POINT_PAUSE: f64 = 9.5;
-/// The most taps a second one player's side can make count (a circuit takes time).
-const TAP_GAP: f64 = 0.12;
+/// Two taps on one side closer than this are one touch reported twice; every other finger counts.
+const TAP_GAP: f64 = 0.04;
 /// How near a finger must come to a rival dancer to butt her (points).
 const REACH: f64 = 30.0;
 
