@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Ringing's played plans: fingers on the ropes at the moments the touch asks for them, as people round the
+table would pull (each a little early or late, the same way each time). The touch's timing mirrors
+toys/ringing/src/tower.rs (a beat of 0.25 s, a beat's gap before each handstroke row, four rows of rounds,
+the plain hunt on eight until it comes round, four rows of rounds to a backstroke, stand); the toy opens with
+its first blow at 0.3 s.
+
+    python3 tools/toys/ringing/plans.py      # writes toys/ringing/plans/party.json and alone.json
+
+Then play one: cd toys && cargo run --release -p ringing --bin ringing-check -- play ringing/plans/party.json out
+"""
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PLANS = ROOT / "toys" / "ringing" / "plans"
+N = 8
+BEAT = 0.25
+T0 = 0.3
+
+
+def touch_rows() -> list[list[int]]:
+    rows = [list(range(N)) for _ in range(4)]
+    r = list(range(N))
+    for step in range(1, 17):
+        start = 0 if step % 2 == 1 else 1
+        r = r[:]
+        for i in range(start, N - 1, 2):
+            r[i], r[i + 1] = r[i + 1], r[i]
+        rows.append(r)
+    came = len(rows) - 1
+    stand = came + 4
+    if stand % 2 == 1:
+        stand += 1
+    while len(rows) < stand:
+        rows.append(list(range(N)))
+    return rows
+
+
+def ideals(bell: int) -> list[float]:
+    """Each blow's moment for `bell`, in the toy's opening touch."""
+    out = []
+    start = T0
+    for i, row in enumerate(touch_rows()):
+        if i > 0:
+            start += (N + (1 if i % 2 == 0 else 0)) * BEAT
+        out.append(start + row.index(bell) * BEAT)
+    return out
+
+
+def taps(bell: int, lean: float, upto: float, every: int = 1) -> list[dict]:
+    anchor = f"bell-{bell + 1}"
+    return [
+        {"t": round(t + lean, 3), "tap": anchor}
+        for k, t in enumerate(ideals(bell))
+        if t < upto and k % every == 0
+    ]
+
+
+def main() -> None:
+    # three people round the table: the 2nd, the 5th and the 7th, from the fourth blow on, until 40 s
+    party = []
+    for bell, lean in [(1, -0.03), (4, 0.02), (6, 0.04)]:
+        party += [e for e in taps(bell, lean, 40.0) if e["t"] > 2.0]
+    party.sort(key=lambda e: e["t"])
+    plan = {
+        "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band and ring them through "
+        "the plain hunt, each a little early or late in their own way; the band rings the other five.",
+        "size": [2064, 2752],
+        "ppp": 2,
+        "seconds": 62,
+        "fps": 24,
+        "events": party,
+        "shots": [
+            {"t": 9.0, "name": "three"},
+            {"t": 24.0, "name": "hunting"},
+            {"t": 54.0, "name": "stood"},
+            {"t": 57.0, "name": "gilded"},
+        ],
+        "audio": True,
+    }
+    (PLANS / "party.json").write_text(json.dumps(plan, indent=1) + "\n")
+    # one person on the treble, then letting go (the band takes it back)
+    alone = [e for e in taps(0, 0.0, 14.0) if e["t"] > 1.0]
+    plan = {
+        "_": "One person takes the treble and rings it for a few rows, then lets go: after two blows dropped, "
+        "the band's ringer takes it back.",
+        "size": [1179, 2556],
+        "ppp": 3,
+        "seconds": 22,
+        "fps": 24,
+        "events": alone,
+        "shots": [
+            {"t": 4.0, "name": "taken"},
+            {"t": 12.0, "name": "ringing"},
+            {"t": 20.0, "name": "given-back"},
+        ],
+        "audio": True,
+    }
+    (PLANS / "alone.json").write_text(json.dumps(plan, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,247 @@
+{
+ "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band and ring them through the plain hunt, each a little early or late in their own way; the band rings the other five.",
+ "size": [
+  2064,
+  2752
+ ],
+ "ppp": 2,
+ "seconds": 62,
+ "fps": 24,
+ "events": [
+  {
+   "t": 2.52,
+   "tap": "bell-2"
+  },
+  {
+   "t": 3.32,
+   "tap": "bell-5"
+  },
+  {
+   "t": 3.84,
+   "tap": "bell-7"
+  },
+  {
+   "t": 4.77,
+   "tap": "bell-2"
+  },
+  {
+   "t": 5.57,
+   "tap": "bell-5"
+  },
+  {
+   "t": 6.09,
+   "tap": "bell-7"
+  },
+  {
+   "t": 6.77,
+   "tap": "bell-2"
+  },
+  {
+   "t": 7.57,
+   "tap": "bell-5"
+  },
+  {
+   "t": 8.09,
+   "tap": "bell-7"
+  },
+  {
+   "t": 8.77,
+   "tap": "bell-2"
+  },
+  {
+   "t": 10.07,
+   "tap": "bell-5"
+  },
+  {
+   "t": 10.59,
+   "tap": "bell-7"
+  },
+  {
+   "t": 10.77,
+   "tap": "bell-2"
+  },
+  {
+   "t": 12.32,
+   "tap": "bell-5"
+  },
+  {
+   "t": 12.59,
+   "tap": "bell-7"
+  },
+  {
+   "t": 13.27,
+   "tap": "bell-2"
+  },
+  {
+   "t": 14.59,
+   "tap": "bell-7"
+  },
+  {
+   "t": 14.82,
+   "tap": "bell-5"
+  },
+  {
+   "t": 15.52,
+   "tap": "bell-2"
+  },
+  {
+   "t": 16.34,
+   "tap": "bell-7"
+  },
+  {
+   "t": 16.82,
+   "tap": "bell-5"
+  },
+  {
+   "t": 18.02,
+   "tap": "bell-2"
+  },
+  {
+   "t": 18.34,
+   "tap": "bell-7"
+  },
+  {
+   "t": 18.82,
+   "tap": "bell-5"
+  },
+  {
+   "t": 20.09,
+   "tap": "bell-7"
+  },
+  {
+   "t": 20.27,
+   "tap": "bell-2"
+  },
+  {
+   "t": 20.57,
+   "tap": "bell-5"
+  },
+  {
+   "t": 22.09,
+   "tap": "bell-7"
+  },
+  {
+   "t": 22.57,
+   "tap": "bell-5"
+  },
+  {
+   "t": 22.77,
+   "tap": "bell-2"
+  },
+  {
+   "t": 23.84,
+   "tap": "bell-7"
+  },
+  {
+   "t": 24.32,
+   "tap": "bell-5"
+  },
+  {
+   "t": 25.02,
+   "tap": "bell-2"
+  },
+  {
+   "t": 25.84,
+   "tap": "bell-7"
+  },
+  {
+   "t": 26.32,
+   "tap": "bell-5"
+  },
+  {
+   "t": 27.52,
+   "tap": "bell-2"
+  },
+  {
+   "t": 27.84,
+   "tap": "bell-7"
+  },
+  {
+   "t": 28.07,
+   "tap": "bell-5"
+  },
+  {
+   "t": 29.52,
+   "tap": "bell-2"
+  },
+  {
+   "t": 30.07,
+   "tap": "bell-5"
+  },
+  {
+   "t": 30.34,
+   "tap": "bell-7"
+  },
+  {
+   "t": 31.52,
+   "tap": "bell-2"
+  },
+  {
+   "t": 32.07,
+   "tap": "bell-5"
+  },
+  {
+   "t": 32.59,
+   "tap": "bell-7"
+  },
+  {
+   "t": 33.27,
+   "tap": "bell-2"
+  },
+  {
+   "t": 34.57,
+   "tap": "bell-5"
+  },
+  {
+   "t": 35.09,
+   "tap": "bell-7"
+  },
+  {
+   "t": 35.27,
+   "tap": "bell-2"
+  },
+  {
+   "t": 36.82,
+   "tap": "bell-5"
+  },
+  {
+   "t": 37.02,
+   "tap": "bell-2"
+  },
+  {
+   "t": 37.34,
+   "tap": "bell-7"
+  },
+  {
+   "t": 39.02,
+   "tap": "bell-2"
+  },
+  {
+   "t": 39.32,
+   "tap": "bell-5"
+  },
+  {
+   "t": 39.84,
+   "tap": "bell-7"
+  }
+ ],
+ "shots": [
+  {
+   "t": 9.0,
+   "name": "three"
+  },
+  {
+   "t": 24.0,
+   "name": "hunting"
+  },
+  {
+   "t": 54.0,
+   "name": "stood"
+  },
+  {
+   "t": 57.0,
+   "name": "gilded"
+  }
+ ],
+ "audio": true
+}
