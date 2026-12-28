@@ -351,8 +351,8 @@ impl Synth for Track {
             for k in 0..2 {
                 let h = Track::horn(&mut self.horns[k], self.fog, HORN[k], sr, dt);
                 let (hl, hr) = pan(PANS[k]);
-                l += h * hl * 0.5;
-                r += h * hr * 0.5;
+                l += h * hl * 0.36;
+                r += h * hr * 0.36;
             }
             for k in 0..3 {
                 let s = Track::whistle(&mut self.whistles[k], white, sr, dt);

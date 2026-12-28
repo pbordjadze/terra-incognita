@@ -408,7 +408,7 @@ fn museum() -> Vec<Exhibit> {
         .see("Read about it at Premiers Plans", "https://www.premiersplans.org/en/film/la-demoiselle-et-le-violoncelliste"),
         Exhibit::sound(
             "Cello Concerto in D minor",
-            "Édouard Lalo, 1877; the music of Laguionie's first film",
+            "Édouard Lalo, 1876; the music of Laguionie's first film",
             "Here a cello plucks each light's flashes as you see them, and bows each ship home.",
         )
         .see("Read about the concerto", "https://en.wikipedia.org/wiki/Cello_Concerto_(Lalo)"),
