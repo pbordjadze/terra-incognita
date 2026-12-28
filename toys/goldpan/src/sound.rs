@@ -102,6 +102,10 @@ pub struct Sound {
     crank: f32,
     click_env: f32,
     low: OnePole,
+    /// the washes' and the grit's top, held under the hiss of static
+    top: OnePole,
+    /// bubbles a wash carries: age (s) and pitch
+    bubbles: [(f32, f32); 6],
     slosh: f32,
 }
 
@@ -133,6 +137,8 @@ impl Sound {
             crank: 0.0,
             click_env: 0.0,
             low: OnePole::default(),
+            top: OnePole::default(),
+            bubbles: [(1.0, 800.0); 6],
             slosh: 0.0,
         }
     }
@@ -191,11 +197,12 @@ impl Sound {
         if self.noise.uniform() < rate * dt {
             hit = self.noise.signed_unit() * (0.15 + 0.35 * self.noise.uniform());
         }
+        // the sand's grit under the shake: pink, not white, so it is sand in water and not static
         let grit = self
             .grit
-            .tick(w * shake * (0.3 + 0.7 * bed), 3200.0, 1.2, sr)
+            .tick(pk * shake * (0.3 + 0.7 * bed), 2300.0, 1.1, sr)
             .band
-            * 0.22;
+            * 0.3;
         // a nugget knocking the steel, once, as it shows
         if self.knock > 0.0 {
             hit += 1.6 * self.knock;
@@ -215,12 +222,29 @@ impl Sound {
         let water = self.water.tick(pk, 380.0 + 900.0 * run * wob, 0.9, sr).band
             * (0.02 + 0.22 * run)
             * wob;
-        // sand washing over: a hiss
+        // sand washing over the lip: a rush of water and grit, and the bubbles it carries down
         let mut wash = 0.0;
         if self.due(WASH, dt) {
-            wash = 0.6;
+            wash = 0.8;
+            if let Some(b) = self.bubbles.iter_mut().find(|b| b.0 > 0.05) {
+                *b = (0.0, 500.0 + 1100.0 * self.noise.uniform());
+            }
         }
-        let hiss = self.hiss.tick(w * (0.1 * run + wash), 5200.0, 1.0, sr).band * 0.4;
+        let hiss = self
+            .hiss
+            .tick(pk * (0.15 * run + wash), 1000.0 + 500.0 * wob, 0.8, sr)
+            .band
+            * 0.55;
+        let mut bubble = 0.0;
+        for b in self.bubbles.iter_mut() {
+            if b.0 < 0.05 {
+                // a bubble's ring rises as it shrinks toward the surface
+                let f = b.1 * (1.0 + 4.0 * b.0);
+                bubble += (TAU * f * b.0).sin() * (-b.0 / 0.012).exp() * 0.12;
+                b.0 += dt;
+            }
+        }
+        let hiss = self.top.low(hiss + grit + bubble, 6500.0, sr);
         // pebbles into the creek: a falling bloop
         if self.due(PEBBLE, dt) {
             if let Some(p) = self.plops.iter_mut().find(|p| p.0 > 0.08) {
@@ -269,7 +293,7 @@ impl Sound {
         self.click_env = rest(self.click_env * (-dt / 0.0025).exp());
         let tick = self.click.tick(w * self.click_env, 2400.0, 0.7, sr).band * 0.12;
         let gear = self.low.low(w * 0.5, 90.0, sr) * 0.04;
-        ring * 0.045 + grit + water + hiss + plop + clink * 0.1 + fill + tick + gear
+        ring * 0.045 + water + hiss + plop + clink * 0.1 + fill + tick + gear
     }
 }
 
@@ -285,6 +309,11 @@ impl Signed for Noise {
 impl toy_kit::Synth for Sound {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         if channels == 0 {
+            return;
+        }
+        // (a rate that isn't one would make every step infinite and every voice NaN, for good)
+        if !(rate.is_finite() && rate >= 1000.0) {
+            out.fill(0.0);
             return;
         }
         self.hear();

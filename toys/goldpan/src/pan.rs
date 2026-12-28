@@ -117,6 +117,8 @@ pub struct Pan {
     pub light_left: f32,
     light0: f32,
     pub on: [bool; 2],
+    /// The tail's swirl now (0 none, 1 the panner tailing the gold).
+    pub tailing: f32,
     pub heard: Heard,
     rng: Rng,
 }
@@ -134,6 +136,8 @@ struct Step {
     slump: f32,
     sinks: bool,
     lifts: bool,
+    /// the last of the water swirled gently over what is left (the tail): the black sand moves ahead
+    tailing: f32,
 }
 
 impl Step {
@@ -174,6 +178,11 @@ impl Step {
             // (and with the water taking heavy and light alike, the gold goes as soon as it is bare)
             push += self.run * g.bare * 0.6;
         }
+        // tailing: a little clear water swirled over the concentrate carries the black sand ahead, back
+        // across the bottom, and the gold stays behind in the crease
+        if self.tailing > 0.0 && g.kind == Kind::Black {
+            push -= self.tailing * 0.22 * (0.4 + 0.6 * g.bare);
+        }
         // too steep, and the loose bed slides over the lip as one, gold and all (not what lies on the steel)
         if g.key > 0.12 && !(g.kind.gold() && g.key < 0.2) {
             push += self.slump * 0.9 * (0.3 + 0.7 * g.key);
@@ -182,6 +191,28 @@ impl Step {
             push += self.slump * self.slump * 0.8 * g.bare;
         }
         push
+    }
+
+    /// Tipped, what lies heavy on the steel creeps down the bottom to the low side and gathers in the crease
+    /// where the bottom meets the side, along its arc; the side holds it while the water runs over.
+    fn creep(&self, g: &Grain) -> [f32; 2] {
+        let hold = match g.kind {
+            Kind::Flake | Kind::Nugget if g.key < 0.25 => 1.0,
+            Kind::Black if g.key < 0.3 && self.tailing <= 0.0 => 0.45,
+            _ => 0.0,
+        };
+        if hold <= 0.0 || self.steep < 0.1 {
+            return [0.0; 2];
+        }
+        let d = self.down;
+        let side = [-d[1], d[0]];
+        let along = g.p[0] * d[0] + g.p[1] * d[1];
+        let perp = g.p[0] * side[0] + g.p[1] * side[1];
+        let arc = (BOTTOM * BOTTOM - perp * perp).max(0.0).sqrt() * 0.94 - g.size;
+        let k = hold * (self.steep / 0.5).min(1.0);
+        let f = ((arc - along) * 1.6).clamp(-0.4, 0.4) * k;
+        let gather = -perp * 0.04 * k;
+        [d[0] * f + side[0] * gather, d[1] * f + side[1] * gather]
     }
 
     /// Moves the grain by its push (and, level and shaken, back down the pan's side onto the bottom); at
@@ -194,9 +225,10 @@ impl Step {
         } else {
             0.0
         };
+        let creep = self.creep(g);
         let want = [
-            down[0] * push + slide * g.p[0] / r.max(1e-3),
-            down[1] * push + slide * g.p[1] / r.max(1e-3),
+            down[0] * push + slide * g.p[0] / r.max(1e-3) + creep[0],
+            down[1] * push + slide * g.p[1] / r.max(1e-3) + creep[1],
         ];
         let k = 1.0 - (-dt * 6.0).exp();
         g.v[0] += (want[0] - g.v[0]) * k;
@@ -234,6 +266,7 @@ impl Pan {
             light_left: 1.0,
             light0: 1.0,
             on: [true; 2],
+            tailing: 0.0,
             heard: Heard::default(),
             rng: Rng::new(seed),
         };
@@ -359,6 +392,11 @@ impl Pan {
             slump,
             sinks,
             lifts,
+            tailing: if self.tailing.is_finite() {
+                self.tailing.clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
         };
         for i in 0..self.grains.len() {
             let n = (self.rng.signed(), self.rng.signed(), self.rng.signed());

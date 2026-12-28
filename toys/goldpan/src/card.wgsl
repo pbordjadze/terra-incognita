@@ -11,6 +11,8 @@
 //   the lamp and the hood: a pool of light on the card, dark round the edge of the lens's view
 // p0.w: the card's number; p1.z: pixels a point; p1.w: 1 for Reduce Motion (no flip, no shift).
 
+fn sq(x: f32) -> f32 { return x * x; }
+
 fn print_of(q: vec2<f32>, size: vec2<f32>, ppp: f32) -> f32 {
   let uv = q / size;
   let d = 0.9 * ppp / size;
@@ -46,8 +48,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var q = vec2<f32>(cs * q0.x + sn * q0.y, -sn * q0.x + cs * q0.y) + c - u.p0.xy * (1.0 - still);
 
   // the flip: the last card's top let go of the stop, sweeping down out of view; above its edge, the new card
-  let edge = smoothstep(0.0, 0.16, flip) * size.y * 1.05;
-  let old = select(0.0, 1.0, px.y > edge && flip < 0.16);
+  let edge = smoothstep(0.0, 0.22, flip) * size.y * 1.05;
+  let old = select(0.0, 1.0, px.y > edge && flip < 0.22);
   // the leaving card, bent away: what is left of it squeezed toward its foot
   let k = clamp((px.y - edge) / max(size.y - edge, 1.0), 0.0, 1.0);
   let q_old = vec2<f32>(q.x, mix(edge * 0.85, size.y, k));
@@ -60,10 +62,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let clump = noise2(q / (3.5 * ppp) + vec2<f32>(9.0, 2.0));
   lum = lum + (fine * 0.6 + clump * 0.4 - 0.5) * mat.g * 0.32;
   let tw = hash2(floor(q / (1.4 * ppp)) + vec2<f32>(card * 0.61, card * 1.27));
-  lum = lum + mat.b * smoothstep(0.93, 0.995, tw) * 0.9;
+  lum = lum + smoothstep(0.35, 1.0, mat.b) * smoothstep(0.93, 0.995, tw) * 0.9;
   // its back is dark and its edge throws a shadow on the new one
   let shade = select(1.0, 0.93 + 0.05 * k, old > 0.5);
-  let lip = 1.0 - 0.5 * exp(-abs(px.y - edge) / (2.0 * ppp)) * select(0.0, 1.0, flip < 0.16);
+  let lip = 1.0 - 0.5 * exp(-abs(px.y - edge) / (2.0 * ppp)) * select(0.0, 1.0, flip < 0.22);
   lum = lum * shade * lip;
 
   // the print's exposure and curve: blacks blocked a little, the middle opened
@@ -83,6 +85,21 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let bend = 1.06 - 0.12 * uv.y;
   let pool = length((uv - vec2<f32>(0.5, 0.42)) * vec2<f32>(1.0, 0.6));
   lum = lum * bend * (1.0 - 0.35 * pool * pool);
+
+  // above the card in view, the edges of the cards waiting behind it on the drum, fanned where it is bent
+  // away from them; and the brass stop that holds its top edge until the crank lets it go
+  let bow = 1.0 - sq((uv.x - 0.5) * 2.0);
+  let top = size.y * 0.052 + 5.0 * ppp * bow + u.p0.y * (1.0 - still);
+  let behind = (top - px.y) / (2.3 * ppp);
+  let edge_lit = select(0.1, 0.62 - 0.03 * behind, fract(behind + 0.15 * uv.x) < 0.45);
+  let stack = max(edge_lit, 0.06) * (0.85 + 0.15 * hash2(vec2<f32>(floor(behind), card)));
+  lum = select(lum, stack, px.y < top);
+  // the card's own top edge, cut and a little worn, catching the lamp
+  lum = lum + 0.25 * exp(-sq((px.y - top) / (0.8 * ppp)));
+  let stop_x = abs(px.x - size.x * 0.5) / (16.0 * ppp);
+  let in_stop = stop_x < 1.0 && px.y < top + 6.0 * ppp;
+  let stop_lum = 0.32 + 0.4 * exp(-sq((stop_x + 0.35) * 3.0)) - 0.15 * smoothstep(0.7, 1.0, stop_x);
+  lum = select(lum, stop_lum, in_stop);
 
   // the hood: the lens's view rounds off into the dark of the machine
   let e = abs(uv - 0.5) * 2.0;

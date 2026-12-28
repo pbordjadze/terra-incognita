@@ -10,9 +10,12 @@
 //! through a hood (`scene.rs` paints each card's photograph, `card.wgsl` prints it and flips it). The
 //! sound is the machine's own and the pan's (`sound.rs`).
 
+pub mod grains;
+mod hands;
 pub mod pan;
 pub mod rock;
 pub mod round;
+mod scale;
 pub mod scene;
 mod sound;
 
@@ -34,10 +37,23 @@ const DEAD: f64 = 0.035;
 /// How slowly the held position follows the phone during a round (s), and while no one pans (s).
 const NEUTRAL_EASE: f64 = 25.0;
 const IDLE_EASE: f64 = 0.8;
+/// For this long after a round starts the held position follows fast (s), as the phone comes up.
+const FRESH_S: f64 = 0.8;
+const FRESH_EASE: f64 = 0.3;
 /// A finger dragged this share of the screen's width tips the pan fully.
 const DRAG: f64 = 0.22;
 
 const CARD: &str = include_str!("card.wgsl");
+
+/// The screen's pixels a point, held to what a screen can be (a value that isn't would size everything
+/// by it).
+fn ppp_of(ctx: &Ctx) -> f64 {
+    if ctx.ppp.is_finite() {
+        ctx.ppp.clamp(0.5, 8.0)
+    } else {
+        1.0
+    }
+}
 
 struct Finger {
     id: u64,
@@ -69,6 +85,35 @@ pub struct Goldpan {
     hands: Hands,
     motion_last: Option<[f64; 3]>,
     motion_age: f64,
+    /// seconds left of a round's start, while the held position follows fast
+    fresh_s: f64,
+}
+
+/// A vector made a unit long (None if it isn't a number or is nothing).
+fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
+    let m = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    (m.is_finite() && m > 1e-3).then(|| [v[0] / m, v[1] / m, v[2] / m])
+}
+
+/// How far gravity `g` leans from the held position `n` (both unit), as the sine of the angle, along the
+/// screen's two directions as the phone is held: across (x) and away from you (up the screen, negative).
+/// Measured in the plane square to `n`, so a phone held nearly upright tips as easily as one held flat.
+fn lean(g: [f64; 3], n: [f64; 3]) -> [f64; 2] {
+    // the screen's across, as it lies square to the held position (or its up, for a phone on its side)
+    let mut ex = [1.0 - n[0] * n[0], -n[0] * n[1], -n[0] * n[2]];
+    let m = (ex[0] * ex[0] + ex[1] * ex[1] + ex[2] * ex[2]).sqrt();
+    if m < 0.2 {
+        ex = [-n[1] * n[0], 1.0 - n[1] * n[1], -n[1] * n[2]];
+    }
+    let ex = unit(ex).unwrap_or([1.0, 0.0, 0.0]);
+    // and the screen's up the same way: across × held
+    let ey = [
+        ex[1] * n[2] - ex[2] * n[1],
+        ex[2] * n[0] - ex[0] * n[2],
+        ex[0] * n[1] - ex[1] * n[0],
+    ];
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    [dot(g, ex), -dot(g, ey)]
 }
 
 impl Goldpan {
@@ -86,28 +131,36 @@ impl Goldpan {
     fn read_hands(&mut self, ctx: &Ctx, dt: f64) -> Hands {
         let mut tilt = [0.0f64; 2];
         let panning_person = matches!(self.round.stage, Stage::Panning { who: Some(_), .. });
-        if let Some(g) = ctx
-            .sensors
-            .gravity
-            .filter(|g| g.iter().all(|x| x.is_finite()))
-        {
+        // a round can start this frame (the old hand's pan, or a full one waiting)
+        let can_start = matches!(
+            self.round.stage,
+            Stage::Panning { who: None, .. } | Stage::Waiting { .. }
+        );
+        let g = ctx.sensors.gravity.and_then(unit);
+        if let Some(g) = g {
             let n = self.neutral.get_or_insert(g);
-            let ease = if panning_person {
-                NEUTRAL_EASE
-            } else {
+            // just after a round starts, the held position follows fast (the phone still coming up into
+            // the hands); then slowly
+            let ease = if !panning_person {
                 IDLE_EASE
+            } else if self.fresh_s > 0.0 {
+                FRESH_EASE
+            } else {
+                NEUTRAL_EASE
             };
             let k = 1.0 - (-dt / ease).exp();
             for i in 0..3 {
                 n[i] += (g[i] - n[i]) * k;
             }
-            let d = [g[0] - n[0], -(g[1] - n[1])];
+            *n = unit(*n).unwrap_or(g);
+            let d = lean(g, *n);
             let m = d[0].hypot(d[1]);
             if m > DEAD {
                 let s = (m - DEAD) / LEAN / m;
                 tilt = [d[0] * s, d[1] * s];
             }
         }
+        self.fresh_s = (self.fresh_s - dt).max(0.0);
         // (the shake's level is held between the motion's samples: when they stop coming, a platform that
         // stopped sending them, the hand has let go)
         let m = ctx.sensors.motion;
@@ -137,6 +190,20 @@ impl Goldpan {
             tilt = [tilt[0] / m, tilt[1] / m];
         }
         let busy = m > 0.12 || shake > 0.15 || self.finger.is_some();
+        if busy && can_start {
+            // the round starts now: how the phone is held now is level, so a lean that started it is
+            // no tip (only a finger's drag tips the pan in its first frame)
+            if let Some(g) = g {
+                self.neutral = Some(g);
+                self.fresh_s = FRESH_S;
+            }
+            tilt = self.finger.as_ref().map_or([0.0; 2], |f| {
+                [
+                    (f.held[0] - f.down[0]) / (DRAG * w),
+                    (f.held[1] - f.down[1]) / (DRAG * w),
+                ]
+            });
+        }
         Hands {
             tilt: [tilt[0] as f32, tilt[1] as f32],
             shake: shake as f32,
@@ -159,6 +226,9 @@ impl Goldpan {
         if told.nugget_seen {
             e.nugget.add(1.0);
             ctx.feel(Haptic::Firm);
+        }
+        if told.shown {
+            ctx.feel(Haptic::Soft);
         }
         if told.weight_dropped {
             e.clink.add(1.0);
@@ -257,7 +327,7 @@ impl Toy for Goldpan {
             t: 0.0,
             drawn: None,
             size,
-            ppp: ctx.ppp,
+            ppp: ppp_of(ctx),
             still: ctx.reduce_motion,
             neutral: None,
             finger: None,
@@ -266,12 +336,13 @@ impl Toy for Goldpan {
             hands: Hands::default(),
             motion_last: None,
             motion_age: 0.0,
+            fresh_s: 0.0,
         })
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
-        self.ppp = ctx.ppp;
+        self.ppp = ppp_of(ctx);
         self.sheet = Layer::new(&ctx.gpu, self.size);
         self.viewer = Backdrop::textured(&ctx.gpu, "goldpan card", CARD, &self.sheet.view);
         self.drawn = None;
@@ -357,9 +428,9 @@ impl Toy for Goldpan {
             scale: 1.0,
             center: [0.0, 0.0],
             p: [
-                r.signed() * 1.4 * ppp,
-                r.signed() * 1.8 * ppp,
-                r.signed() * 0.0015,
+                r.signed() * 2.0 * ppp,
+                r.signed() * 3.0 * ppp,
+                r.signed() * 0.002,
                 (card.rem_euclid(9973)) as f32,
                 flip as f32,
                 1.0 + 0.01 * r.signed(),
@@ -402,7 +473,7 @@ impl Toy for Goldpan {
             })
             .collect();
         Some(info::Demo::new(
-            "Shake to settle the gold, tip to wash. Or rub, then drag.",
+            "Shake to settle the gold, tip to wash. Or rub the pan, then drag it.",
             vec![
                 info::Stroke {
                     start: 0.3,
@@ -418,7 +489,7 @@ impl Toy for Goldpan {
         Some(info::Rules::lines(&[
             "Bonanza Creek, the Klondike, 1896. Why does the water take the gravel and leave the gold?",
             "Gold is seven times as heavy. Shaken, it sinks; tipped, the water carries the gravel over the lip. Tip too soon and the gold goes too.",
-            "The rules are above. Shake the phone, then tip it away from you. Or rub, then drag. Pass it on: each pan's gold fills a poke.",
+            "The rules are above. Shake the phone, then tip it away from you. Or rub the pan with a finger, then drag it. Pass it on: each pan's gold fills a poke.",
         ]))
     }
 
@@ -482,3 +553,35 @@ impl Toy for Goldpan {
 }
 
 toy_kit::ios_shell!(Goldpan);
+
+#[cfg(test)]
+mod tests {
+    use super::{lean, unit};
+
+    /// Gravity tipped `deg` degrees from `n` about the phone's across axis (the top going away).
+    fn tipped(n: [f64; 3], deg: f64) -> [f64; 3] {
+        let a = deg.to_radians();
+        // rotate about x: y and z turn together
+        unit([
+            n[0],
+            n[1] * a.cos() - n[2] * a.sin(),
+            n[1] * a.sin() + n[2] * a.cos(),
+        ])
+        .unwrap()
+    }
+
+    #[test]
+    fn a_tip_away_reads_the_same_held_flat_or_upright() {
+        for n in [[0.0, -0.57, -0.82], [0.0, -0.99, -0.14], [0.0, 0.0, -1.0]] {
+            let n = unit(n).unwrap();
+            let d = lean(tipped(n, 10.0), n);
+            let m = d[0].hypot(d[1]);
+            assert!((m - 10f64.to_radians().sin()).abs() < 0.01, "{n:?}: {d:?}");
+            assert!(d[0].abs() < 1e-6, "{n:?}: {d:?}");
+        }
+        // and held as on a sofa, the top going away is up the screen (the far lip)
+        let n = unit([0.0, -0.6, -0.8]).unwrap();
+        assert!(lean(unit([0.04, -0.4, -0.915]).unwrap(), n)[1] < -0.15);
+        assert!(lean(n, n)[0].abs() < 1e-9 && lean(n, n)[1].abs() < 1e-9);
+    }
+}

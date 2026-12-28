@@ -16,9 +16,22 @@ pub const ROUND_S: f64 = 50.0;
 /// The gold's weight each brass weight stands for (the pan's units).
 const UNIT: f32 = 10.0;
 /// How long the gold shows in the bottom (the tail), then the weighing, then the new scoop.
-pub const TAIL_S: f64 = 1.8;
-pub const WEIGH_S: f64 = 4.2;
+pub const TAIL_S: f64 = 3.2;
 pub const FILL_S: f64 = 1.3;
+/// The weighing: the gold's flight to the scale, a weight onto the other pan every `WEIGHT_S`, a look at
+/// the level beam, and the pour into the poke.
+pub const FLY_S: f64 = 0.9;
+pub const WEIGHT_S: f64 = 0.2;
+pub const POUR_S: f64 = 0.9;
+/// The most weights a pan's gold can take (the scale's box holds no more).
+pub const MOST_WEIGHTS: u32 = 24;
+
+/// The weighing's times for `weights` weights: when the pour into the poke begins, and when it is done.
+pub fn weigh_span(weights: u32) -> (f64, f64) {
+    let balanced = FLY_S + WEIGHT_S * weights.min(MOST_WEIGHTS) as f64 + 0.9;
+    let pour = balanced.max(2.6);
+    (pour, pour + POUR_S)
+}
 /// Left alone this long with a full pan, the old hand takes it up.
 const IDLE_S: f64 = 9.0;
 
@@ -71,6 +84,8 @@ pub struct Told {
     pub poured: bool,
     pub scooped: bool,
     pub started: bool,
+    /// the pan washed down: the gold shows in the bottom
+    pub shown: bool,
 }
 
 pub struct Round {
@@ -137,10 +152,11 @@ impl Round {
         match self.stage {
             Stage::Panning { t0, who } => self.panning(t, dt, t0, who, hands),
             Stage::Tail { t0, who } => {
-                self.settle(dt);
+                self.tail(t - t0, dt);
                 if t - t0 > TAIL_S {
+                    self.pan.tailing = 0.0;
                     let gold = self.pan.gold();
-                    let weights = (gold / UNIT).round() as u32;
+                    let weights = ((gold / UNIT).round() as u32).min(MOST_WEIGHTS);
                     self.weighing = Mark {
                         brand: who.unwrap_or(0),
                         gold,
@@ -156,7 +172,7 @@ impl Round {
                     self.last_weights = n;
                     self.told.weight_dropped = true;
                 }
-                if t - t0 > WEIGH_S {
+                if t - t0 > weigh_span(self.weighing.weights).1 {
                     if who.is_some() {
                         self.marks.push(self.weighing);
                         if self.marks.len() > MARKS {
@@ -190,7 +206,7 @@ impl Round {
 
     /// The weights on the scale's pan `s` seconds into the weighing: one by one, until it balances.
     pub fn weights_on(&self, s: f64) -> u32 {
-        let k = ((s - 0.9) / 0.22).floor().max(0.0) as u32;
+        let k = ((s - FLY_S) / WEIGHT_S).floor().max(0.0) as u32;
         k.min(self.weighing.weights)
     }
 
@@ -207,6 +223,18 @@ impl Round {
     /// The brand the next player's poke will carry.
     pub fn brand_next(&self) -> u8 {
         (self.played % MARKS as u32) as u8
+    }
+
+    /// The tail, `s` seconds in: the pan tipped a little to the far side and a last swirl of clear water
+    /// over the concentrate, so the black sand moves ahead and the gold shows behind it in the crease.
+    fn tail(&mut self, s: f64, dt: f64) {
+        let k = (s / 0.6).clamp(0.0, 1.0) as f32
+            * (1.0 - ((s - TAIL_S + 0.5) / 0.5).clamp(0.0, 1.0) as f32);
+        let sway = 0.08 * (s * 2.4).sin() as f32;
+        self.pan.tilt = [sway * k, -0.32 * k];
+        self.pan.shake = 0.0;
+        self.pan.tailing = k;
+        self.pan.run(dt as f32);
     }
 
     fn settle(&mut self, dt: f64) {
@@ -249,6 +277,7 @@ impl Round {
         self.still_s = if calm { self.still_s + dt } else { 0.0 };
         let done = self.pan.light_left < 0.06 && self.still_s > 0.8;
         if done || tau > ROUND_S {
+            self.told.shown = true;
             self.stage = Stage::Tail { t0: t, who };
         }
     }
@@ -283,7 +312,7 @@ impl Round {
                 marks.push(Mark {
                     brand: b % MARKS as u8,
                     gold: g,
-                    weights: w.min(40),
+                    weights: w.min(MOST_WEIGHTS),
                 });
             }
         }
@@ -318,7 +347,10 @@ mod tests {
         r.restore("x 1:2");
         r.restore("3 9:NaN:1 1:5:200 2:4:2 a:b:c 1:1:1 0:0:0 3:3:3");
         assert!(r.marks.len() <= MARKS);
-        assert!(r.marks.iter().all(|m| m.brand < 4 && m.weights <= 40));
+        assert!(r
+            .marks
+            .iter()
+            .all(|m| m.brand < 4 && m.weights <= MOST_WEIGHTS));
     }
 }
 
@@ -358,6 +390,15 @@ mod probe {
                     .map(|g| (g.p, g.v, g.key, g.bare))
                     .collect();
                 println!("   {top:?}");
+                let gp: Vec<_> = r
+                    .pan
+                    .grains
+                    .iter()
+                    .filter(|g| g.here() && g.kind.gold())
+                    .take(4)
+                    .map(|g| (g.p, g.key))
+                    .collect();
+                println!("   gold {gp:?}");
                 next += 1.0;
             }
             t += 1.0 / 30.0;
