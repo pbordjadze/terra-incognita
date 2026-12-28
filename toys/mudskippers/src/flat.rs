@@ -21,13 +21,19 @@ pub const TIDE: usize = 0;
 pub const TIRE: usize = 1;
 pub const HIGHER: usize = 2;
 
-/// Where each burrow is (|s|) and how close the wall may come to it before he is driven home.
-pub const BURROW: f64 = 0.74;
+/// Where each burrow is (|s|), and how far to the side of his patch it is dug (|x|, to its holder's left, so
+/// that he displays beside it and never over it); how close the wall may come to it before he is driven home.
+pub const BURROW: f64 = 0.62;
+pub const BURROW_X: f64 = 0.22;
 const HOME: f64 = 0.16;
 /// The wall's reach either side of the middle.
 pub const WALL_MAX: f64 = BURROW - HOME;
-/// How far behind the wall a fish sits to display at it.
+/// How far behind the wall a fish sits to display at it, and the farthest back he sits (|s|): pushed back to
+/// his burrow he is still on his own patch, his tail clear of his edge.
 pub const BEHIND: f64 = 0.24;
+const SIT_MAX: f64 = 0.6;
+/// Where a fish sits across his patch when he is out (x, to his own right of the middle).
+const REST_X: f64 = 0.06;
 /// A round's tide, from the last of the ebb to the flat covered (s).
 pub const TIDE_S: f64 = 19.0;
 /// A coil held this long gives the highest leap (s).
@@ -55,8 +61,10 @@ pub struct Fish {
     pub breath: f64,
     /// Where across the flat he sits (x), wandering a little.
     pub x: f64,
-    /// How far he has shrunk back after losing a stand-off (0..1, easing off).
+    /// How hard he was shoved back by the higher leap in a stand-off (1 the moment of it, easing off).
     pub cowed: f64,
+    /// Fins held up whatever he is doing: the round's winner, displaying.
+    pub proud: bool,
     /// Fins raised (0..1) and mouth agape (0..1), for the drawing and the sound.
     pub fin: f64,
     pub gape: f64,
@@ -71,6 +79,7 @@ impl Fish {
             breath: 1.0,
             x,
             cowed: 0.0,
+            proud: false,
             fin: 0.3,
             gape: 0.0,
             down: 0.0,
@@ -188,19 +197,19 @@ impl Flat {
             f.act = Act::Sit;
             f.breath = 1.0;
             f.cowed = 0.0;
+            f.proud = false;
         }
     }
 
-    /// Where fish `i` sits now (s): behind the wall on his side, pushed back the more he is cowed.
+    /// Where fish `i` sits now (s): behind the wall on his side, shoved back for a moment when he loses a
+    /// stand-off.
     pub fn place(&self, i: usize) -> f64 {
         let f = &self.fish[i];
         let home = side(i) * BURROW;
-        let sit = self.wall + side(i) * (BEHIND + 0.05 * f.cowed);
-        let sit = if side(i) < 0.0 {
-            sit.max(home + 0.02)
-        } else {
-            sit.min(home - 0.02)
-        };
+        let sit = (self.wall + side(i) * BEHIND).clamp(-SIT_MAX, SIT_MAX);
+        // shoved back by the higher leap: thrown toward his own edge, and brought back
+        let shove = 0.5 * f.cowed * (1.0 - f.cowed).max(0.0).sqrt();
+        let sit = (sit + side(i) * shove).clamp(-SIT_MAX - 0.08, SIT_MAX + 0.08);
         // (down the burrow, he is at it)
         sit + (home - sit) * f.down - side(i) * f.forward()
     }
@@ -321,15 +330,18 @@ impl Flat {
             }
         }
         let f = &mut self.fish[i];
-        let up = matches!(f.act, Act::Air { .. } | Act::Coil { .. });
+        let up = f.proud || matches!(f.act, Act::Air { .. } | Act::Coil { .. });
         f.fin += ((if up { 1.0 } else { 0.25 }) - f.fin) * (1.0 - (-dt / 0.12).exp());
         let gape = if f.z() > 0.25 { 1.0 } else { 0.0 };
         f.gape += (gape - f.gape) * (1.0 - (-dt / 0.08).exp());
-        f.cowed = (f.cowed - dt * 0.6).max(0.0);
-        // he shuffles along the wall a little on his fins
+        f.cowed = (f.cowed - dt * 1.4).max(0.0);
+        // he shuffles along the wall a little on his fins, and goes across to his burrow to go down it
         let w =
-            (self.t * 0.31 + i as f64 * 2.1).sin() * 0.05 + (self.t * 0.13 + i as f64).sin() * 0.04;
-        f.x += (side(i) * -0.06 + w - f.x) * (1.0 - (-dt / 1.5).exp());
+            (self.t * 0.31 + i as f64 * 2.1).sin() * 0.04 + (self.t * 0.13 + i as f64).sin() * 0.03;
+        let rest = -side(i) * REST_X + w;
+        let to = rest + (side(i) * BURROW_X - rest) * f.down.min(1.0).sqrt();
+        let tau = if f.act == Act::Home { 0.25 } else { 1.5 };
+        f.x += (to - f.x) * (1.0 - (-dt / tau).exp());
     }
 
     /// A stand-off: the moment both are up, the higher keeps the ground. A leap that comes down unanswered
@@ -383,7 +395,14 @@ impl Flat {
                     0.12
                 };
                 self.push(w, step);
-                self.fish[1 - w].cowed = 1.0;
+                // the lower is shoved back out of the air: he falls from where he was
+                let l = &mut self.fish[1 - w];
+                l.cowed = 1.0;
+                if let Act::Air { t, dur, .. } = &mut l.act {
+                    if *t < 0.5 * *dur {
+                        *t = *dur - *t;
+                    }
+                }
             }
             self.events.push(Event::Clash(winner, diff.abs()));
         }

@@ -18,7 +18,7 @@ pub mod screen;
 pub mod sound;
 
 use flat::{Act, End, Event as FlatEvent, Flat};
-use toy_kit::rounds::{self, Event, Match, Outcome, Rules, Stage};
+use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
 use toy_kit::seats::Seats;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
@@ -58,6 +58,12 @@ pub struct Mudskippers {
     rested: Option<f64>,
     /// the round's winner while it stands (Point, Won), who keeps displaying
     winner: Option<usize>,
+    /// when each seat last won a round (its newest mark is pressed onto the cloth from the lamp)
+    scored_at: [f64; 2],
+    /// the coil cue under each untouched fish before a round (0..1), and the match winner's parade
+    cue: [f64; 2],
+    parade: f64,
+    parade_done: bool,
 }
 
 /// The duel's frame on the screen: the middle, seat 0's "toward the middle" and its right hand (screen
@@ -108,6 +114,7 @@ impl Mudskippers {
                     self.flat.running = false;
                     self.winner = None;
                     self.rested = None;
+                    self.parade_done = false;
                     self.tree.shown_to = 1.0;
                     self.tree.lift_to = 0.0;
                 }
@@ -133,13 +140,15 @@ impl Mudskippers {
                         vel: 0.9,
                     });
                     self.winner = seat_of(o);
+                    if let Some(w) = self.winner {
+                        self.scored_at[w] = self.t;
+                        self.flat.fish[w].proud = true;
+                    }
                     ctx.haptic();
                 }
                 Event::Won(o) => {
                     self.winner = seat_of(o);
                     self.sound.hit(sound::Hit::Cadence);
-                    self.tree.shown_to = 1.0;
-                    self.tree.lift_to = 0.08;
                 }
                 _ => {}
             }
@@ -155,8 +164,12 @@ impl Mudskippers {
                 Outcome::Seat(1 - i)
             }
             End::Tide(lead) => {
-                self.flat.go_home(0);
-                self.flat.go_home(1);
+                // the one who held more stays out on the flat, fins up; the other goes down
+                for i in 0..2 {
+                    if lead != Some(i) {
+                        self.flat.go_home(i);
+                    }
+                }
                 lead.map_or(Outcome::Draw, Outcome::Seat)
             }
         };
@@ -196,7 +209,9 @@ impl Mudskippers {
             let run = match stage {
                 Stage::Ready => self.rested.is_none(),
                 Stage::Playing { .. } => !self.human(i),
-                Stage::Point { .. } | Stage::Won { .. } => self.winner == Some(i),
+                Stage::Point { .. } => self.winner == Some(i),
+                // (the match's winner is held up to the lamp instead)
+                Stage::Won { .. } => false,
                 Stage::Countdown { .. } => false,
             };
             if run && self.flat.fish[i].act != Act::Home {
@@ -205,6 +220,55 @@ impl Mudskippers {
                 self.ai[i] = a;
             }
         }
+    }
+
+    /// Before a round, a coil pulses under each fish no finger is on (your side: hold here); the match's
+    /// winner is lifted to the lamp.
+    fn ease_cues(&mut self, dt: f64) {
+        let before = matches!(self.m.stage(), Stage::Ready | Stage::Countdown { .. });
+        for i in 0..2 {
+            let out = self.flat.fish[i].down < 0.3;
+            let to = if before && out && !self.human(i) {
+                1.0
+            } else {
+                0.0
+            };
+            ease(&mut self.cue[i], to, dt, 0.3);
+        }
+        let won = matches!(self.m.stage(), Stage::Won { .. });
+        let to = if won && self.winner.is_some() && !self.parade_done {
+            1.0
+        } else {
+            0.0
+        };
+        ease(&mut self.parade, to, dt, 0.6);
+    }
+
+    /// Where fish `i`'s figure is drawn (s, and its lift): a leap carries the figure up off the cloth toward
+    /// the lamp and out over the wall toward the middle, as high as he is, while his sharp shadow stays on
+    /// the mud beneath; the match's winner is held up to the lamp in his half.
+    fn figure(&self, i: usize) -> (f64, f64) {
+        let f = &self.flat.fish[i];
+        let side = flat::side(i);
+        let z = f.z();
+        let s = self.flat.place(i) - side * 0.3 * z;
+        // his shadow, swollen about the lamp's foot, reaches over the wall but never far into the other's
+        // half however far the wall has gone
+        let k = 1.0 - 0.3 * z.clamp(0.0, 1.0);
+        let reach = self.flat.wall - side * 0.2;
+        let shadow = if side < 0.0 {
+            (s / k).min(reach)
+        } else {
+            (s / k).max(reach)
+        };
+        let s = shadow * k;
+        let p = if self.winner == Some(i) {
+            self.parade
+        } else {
+            0.0
+        };
+        let hold = 0.55 + 0.06 * (self.t * 1.3).sin();
+        (s + (side * 0.32 - s) * p, z + (hold - z) * p)
     }
 
     fn scene(&self) -> screen::Scene {
@@ -251,33 +315,29 @@ impl Mudskippers {
         v[5] = [
             ((g.c[0] + sway) * self.ppp) as f32,
             (g.c[1] * self.ppp) as f32,
-            30.0 * p,
             7.0 * p,
+            14.0 * p,
         ];
         for i in 0..2 {
             let f = &self.flat.fish[i];
-            v[6 + 2 * i] = [
-                self.flat.place(i) as f32,
-                f.x as f32,
-                f.z() as f32,
-                f.coil() as f32,
-            ];
-            v[7 + 2 * i] = [f.fin as f32, f.gape as f32, f.cowed as f32, f.down as f32];
+            let (s, z) = self.figure(i);
+            let fin = f.fin.max(if self.winner == Some(i) { 1.0 } else { 0.0 });
+            v[6 + 2 * i] = [s as f32, f.x as f32, z as f32, f.coil() as f32];
+            v[7 + 2 * i] = [fin as f32, f.gape as f32, f.cowed as f32, f.down as f32];
+            // his shadow on the mud, pressed sharp, under where he left it
+            v[13 + i] = [self.flat.place(i) as f32, f.x as f32, f.z() as f32, 0.0];
         }
-        let first = self.m.rules().first_to;
-        let mut slot = 10;
-        for (i, seat) in self.seats.iter().enumerate().take(2) {
-            let score = self.m.scores().get(i).copied().unwrap_or(0);
-            for mark in rounds::tally(seat, score, first, 15.0, 28.0).iter().take(3) {
-                v[slot] = [
-                    (mark.at[0] * self.ppp) as f32,
-                    (mark.at[1] * self.ppp) as f32,
-                    if mark.won { 1.0 } else { 0.0 },
-                    6.5 * p,
-                ];
-                slot += 1;
-            }
-        }
+        let first = self.m.rules().first_to.min(3);
+        let score = |i: usize| self.m.scores().get(i).copied().unwrap_or(0).min(first);
+        let age = |i: usize| (self.t - self.scored_at[i]).clamp(0.0, 9.0);
+        v[10] = [
+            score(0) as f32,
+            age(0) as f32,
+            score(1) as f32,
+            age(1) as f32,
+        ];
+        v[11] = [first as f32, 0.0, 0.0, 0.0];
+        v[12] = [self.cue[0] as f32, self.cue[1] as f32, 0.0, 0.0];
         v[17] = [(self.t * k).rem_euclid(1000.0) as f32, 1.0, 0.0, 0.0];
         v
     }
@@ -331,6 +391,10 @@ impl Toy for Mudskippers {
             tree: Beringin::default(),
             rested: None,
             winner: None,
+            scored_at: [f64::NEG_INFINITY; 2],
+            cue: [1.0; 2],
+            parade: 0.0,
+            parade_done: false,
         })
     }
 
@@ -407,6 +471,15 @@ impl Toy for Mudskippers {
             self.ended(end);
         }
         self.flat_events(ctx);
+        self.ease_cues(dt);
+        // the match won: its winner is held up to the lamp, then the tree of life closes the play
+        if let Stage::Won { for_s, .. } = self.m.stage() {
+            if for_s > 3.0 {
+                self.tree.shown_to = 1.0;
+                self.tree.lift_to = 0.08;
+                self.parade_done = true;
+            }
+        }
         let b = &mut self.tree;
         ease(&mut b.lift, b.lift_to, dt, 0.18);
         let tau = if b.shown_to > b.shown { 0.35 } else { 0.25 };
@@ -460,8 +533,8 @@ impl Toy for Mudskippers {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let g = self.geo();
         vec![
-            ("seat0".into(), g.pt(0.25, -0.55)),
-            ("seat1".into(), g.pt(-0.25, 0.55)),
+            ("seat0".into(), g.pt(0.25, -0.5)),
+            ("seat1".into(), g.pt(-0.25, 0.5)),
             (
                 "fish0".into(),
                 g.pt(self.flat.fish[0].x, self.flat.place(0)),

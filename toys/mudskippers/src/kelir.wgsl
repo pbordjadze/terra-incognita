@@ -49,14 +49,14 @@ fn lamp() -> vec2<f32> { return u.v[5].xy; }
 // A screen pixel as the point on a figure `z` of the way to the lamp whose shadow falls there (duel units:
 // x across, s along). The shadow of a figure at z is the figure scaled 1 / (1 - k z) about the lamp's foot.
 fn at_lift(px: vec2<f32>, z: f32) -> vec2<f32> {
-  let k = 1.0 - 0.38 * clamp(z, 0.0, 1.0);
+  let k = 1.0 - 0.3 * clamp(z, 0.0, 1.0);
   let q = lamp() + (px - lamp()) * k;
   let d = q - center();
   return vec2<f32>(dot(d, across()), dot(d, axis())) / unit();
 }
 // The soft edge of a figure's shadow at z (duel units): the mantle's size seen from the cloth.
 fn penumbra(z: f32) -> f32 {
-  let k = 0.38 * clamp(z, 0.0, 1.0);
+  let k = 0.3 * clamp(z, 0.0, 1.0);
   return 0.0035 + 0.045 * k / (1.0 - k) + 0.8 / unit();
 }
 fn cover(d: f32, pen: f32) -> f32 { return 1.0 - smoothstep(-pen, pen, d); }
@@ -67,11 +67,11 @@ fn cover(d: f32, pen: f32) -> f32 { return 1.0 - smoothstep(-pen, pen, d); }
 // set on top, the pectoral fins it props itself on, the body tapering to the round tail, and its dorsal fins
 // (the figure's one moving part, on a rod of its own) fanned out when raised. Rows of punched holes for the
 // blue spots along its flanks. Returns the shape's distance (negative inside, holes cut out).
-fn fish_shape(q0: vec2<f32>, coil: f32, fin: f32, gape: f32, bend: f32, walk: f32, pen: f32) -> f32 {
+fn fish_shape(q0: vec2<f32>, coil: f32, fin: f32, gape: f32, bend: f32, walk: f32, pen: f32, lace: f32) -> f32 {
   var q = q0;
   // coiled to spring: the body bent sideways into a C, the tail swung round
   let b = bend * coil * 1.3;
-  q.x = q.x - b * sq(min(q.y - 0.18, 0.0)) * 2.2;
+  q.x = q.x - b * sq(min(q.y - 0.18, 0.0)) * 1.3;
   let y = q.y;
   // body: deep at the shoulders, a long taper to the tail
   let w = mix(0.028, 0.1, smoothstep(-0.46, 0.14, y));
@@ -128,7 +128,7 @@ fn fish_shape(q0: vec2<f32>, coil: f32, fin: f32, gape: f32, bend: f32, walk: f3
   let tr = atan2(tq.y, tq.x);
   holes = min(holes, max(abs(fract(tr * 7.0 / 6.2832) - 0.5) * length(tq) * 0.6 - 0.004, max(0.02 - length(tq), length(tq) - 0.075)));
   // (holes smaller than the soft edge close up: a lifted figure's shadow loses its lace)
-  let h = holes + max(0.0, pen - 0.012) * 0.9;
+  let h = holes + max(0.0, pen - 0.012) * 0.9 + (1.0 - lace) * 1e3;
   return max(d, -h);
 }
 
@@ -140,16 +140,96 @@ fn fish(px: vec2<f32>, i: i32) -> f32 {
   let side = select(1.0, -1.0, i == 0); // the way to his own edge, in s
   let p = at_lift(px, z);
   // smaller as he goes down his burrow
-  let len = 0.4 * (1.0 + 0.04 * b.z) * (1.0 - 0.75 * b.w);
-  // his own frame: facing the wall, away from his own edge
-  var q = vec2<f32>(p.x - a.y, p.y - a.x) * (-side) / len;
+  let len = 0.4 * (1.0 - 0.75 * b.w);
+  // his own frame: facing the wall, away from his own edge; knocked askew when he is shoved back
+  let q = rot(vec2<f32>(p.x - a.y, p.y - a.x) * (-side) / len, 0.55 * sin(3.1416 * b.z));
   let pen = penumbra(z) / len;
   // (outside his reach, nothing to work out)
   if (length(q) > 1.1) { return 0.0; }
   let walk = u.v[0].z * 3.0 + f32(i) * 1.7;
   let bend = select(1.0, -1.0, i == 1) * u.v[17].y;
-  let d = fish_shape(q, a.w, b.x, b.y, bend, walk, pen);
+  let d = fish_shape(q, a.w, b.x, b.y, bend, walk, pen, 1.0);
   return cover(d, pen) * (1.0 - 0.85 * smoothstep(0.75, 1.0, b.w));
+}
+
+// While he is up, his shadow on the mud where he left it: a plain piece pressed to the cloth, sharp, and
+// smaller the higher he goes, beside the big soft figure held up toward the lamp. The gap between the two is
+// his height, as the dalang shows near and far.
+fn mud_shadow(px: vec2<f32>, i: i32) -> f32 {
+  let g = u.v[13 + i];
+  let z = g.z;
+  if (z < 0.015) { return 0.0; }
+  let side = select(1.0, -1.0, i == 0);
+  let p = at_lift(px, 0.0);
+  let len = 0.4 * (1.0 - 0.45 * clamp(z, 0.0, 1.0));
+  let q = vec2<f32>(p.x - g.y, p.y - g.x) * (-side) / len;
+  if (length(q) > 1.1) { return 0.0; }
+  let pen = penumbra(0.0) / len;
+  let d = fish_shape(q, 0.0, 0.35, 0.0, 0.0, 0.0, pen, 0.0);
+  return cover(d, pen) * 0.92 * smoothstep(0.015, 0.1, z);
+}
+
+// Before a round, under each fish no one is holding yet: a ring of cut dashes pressed to the cloth that
+// tightens as a coil does and springs open, again and again. Your side: hold here.
+fn cues(px: vec2<f32>) -> f32 {
+  let p = at_lift(px, 0.0);
+  let t = u.v[17].x;
+  var c = 0.0;
+  for (var i = 0; i < 2; i = i + 1) {
+    let w = u.v[12][i];
+    if (w < 0.01) { continue; }
+    let g = u.v[13 + i];
+    let side = select(1.0, -1.0, i == 0);
+    let q = (p - vec2<f32>(g.y, g.x)) * (-side);
+    let ph = fract(t / 1.6 + f32(i) * 0.5);
+    // drawn in over most of the beat, let go at its end
+    let tight = smoothstep(0.0, 0.75, ph) * (1.0 - smoothstep(0.82, 1.0, ph));
+    let r = 0.3 - 0.08 * tight;
+    let rr = length(q);
+    let a = atan2(q.y, q.x) + 1.2 * tight;
+    let ring = abs(rr - r) - 0.008;
+    let dash = 0.022 - abs(fract(a * 14.0 / 6.2832) - 0.5) * rr * 0.449;
+    c = max(c, cover(max(ring, dash), penumbra(0.0)) * w * 0.85);
+  }
+  return c;
+}
+
+// The score: each player's cut leaves on his own patch behind his burrow, one for each round of the match.
+// One still to win is only its outline pressed to the cloth; one won is a whole leaf, punched, and comes in
+// from the lamp (big and soft) to press flat (sharp) the moment it is won.
+fn marks(px: vec2<f32>) -> f32 {
+  let n = i32(u.v[11].x);
+  var c = 0.0;
+  for (var i = 0; i < 2; i = i + 1) {
+    let side = select(1.0, -1.0, i == 0);
+    let won = i32(u.v[10][2 * i]);
+    let age = u.v[10][2 * i + 1];
+    for (var k = 0; k < 3; k = k + 1) {
+      if (k >= n) { break; }
+      let fresh = k == won - 1;
+      let z = select(0.0, 1.0 - smoothstep(0.0, 0.7, age), fresh);
+      let p = at_lift(px, z);
+      let at = vec2<f32>(-side * (-0.27 + 0.115 * f32(k)), side * 0.86);
+      let q = (p - at) * (-side);
+      if (length(q) > 0.12) { continue; }
+      let l = vec2<f32>(abs(q.x), abs(q.y));
+      let d = length(l + vec2<f32>(0.026, 0.0)) - 0.066;
+      let pen = penumbra(z);
+      var m = 0.0;
+      if (k < won) {
+        // a whole leaf: its stem cut through, three holes punched each side
+        var holes = max(abs(q.x) - 0.004, l.y - 0.04);
+        let hy = (fract(l.y / 0.026) - 0.5) * 0.026;
+        holes = min(holes, max(length(vec2<f32>(l.x - 0.016, hy)) - 0.0055, l.y - 0.045));
+        let h = holes + max(0.0, pen - 0.006);
+        m = cover(max(d, -h), pen);
+      } else {
+        m = cover(abs(d + 0.006) - 0.0045, pen) * 0.8;
+      }
+      c = max(c, m);
+    }
+  }
+  return c;
 }
 
 // The rod each fish is held by, from below his middle to the dalang's hand at the player's own edge.
@@ -162,7 +242,8 @@ fn rods(px: vec2<f32>) -> f32 {
     // the rod slants back from the cloth toward the hand, so its shadow is soft and grows toward the edge
     let p = at_lift(px, 0.18 + 0.5 * a.z);
     let top = vec2<f32>(a.y, a.x + side * 0.05);
-    let hand = vec2<f32>(a.y * 0.4 + side * 0.08, side * 1.3);
+    // (the hand off to his right, clear of the score behind his burrow)
+    let hand = vec2<f32>(a.y * 0.4 - side * 0.3, side * 1.3);
     let d = sd_seg(p, top, hand) - 0.006;
     c = max(c, cover(d, penumbra(0.3 + 0.4 * a.z)) * 0.9 * (1.0 - b.w));
   }
@@ -204,7 +285,7 @@ fn burrows(px: vec2<f32>) -> f32 {
   var c = 0.0;
   for (var i = 0; i < 2; i = i + 1) {
     let side = select(1.0, -1.0, i == 0);
-    let q = p - vec2<f32>(0.0, side * 0.74);
+    let q = p - vec2<f32>(side * 0.22, side * 0.62);
     let r = length(q);
     let a = atan2(q.y, q.x);
     let ring = abs(r - 0.062 - 0.006 * sin(a * 11.0)) - 0.022;
@@ -289,7 +370,11 @@ fn beringin(px: vec2<f32>) -> f32 {
   shade = max(shade, walls(px));
   shade = max(shade, burrows(px));
   shade = max(shade, tide(px));
+  shade = max(shade, marks(px));
+  shade = max(shade, cues(px));
   shade = max(shade, rods(px));
+  shade = max(shade, mud_shadow(px, 0));
+  shade = max(shade, mud_shadow(px, 1));
   shade = max(shade, fish(px, 0));
   shade = max(shade, fish(px, 1));
   shade = max(shade, beringin(px));
@@ -299,7 +384,7 @@ fn beringin(px: vec2<f32>) -> f32 {
   // a shadow is never quite black: the cloth carries light sideways
   let dark = cloth * 0.07 + vec3<f32>(0.035, 0.018, 0.01);
   var col = mix(cloth, dark, shade);
-  // the panggung's frame round the cloth: its wood in the dark, the seat edges deeper for the score
+  // the panggung's frame round the cloth: its wood in the dark
   let be = u.v[5].z;
   let bs = u.v[5].w;
   let ax = abs(axis());
@@ -309,18 +394,5 @@ fn beringin(px: vec2<f32>) -> f32 {
   let frame = smoothstep(-1.5 * ppp, 1.5 * ppp, max(o.x, o.y));
   let wood = vec3<f32>(0.075, 0.045, 0.028) * (0.8 + 0.4 * noise2(vec2<f32>(wv.x * 0.04, wv.y * 0.6)));
   col = mix(col, wood, frame);
-  // the score: punched holes in the frame's own leather border, lit from behind when won
-  for (var k = 0; k < 6; k = k + 1) {
-    let m = u.v[10 + k];
-    if (m.w <= 0.0) { continue; }
-    let q = px - m.xy;
-    let rr = length(q);
-    let a = atan2(q.y, q.x);
-    let star = rr - m.w * (0.72 + 0.28 * cos(a * 8.0));
-    let ring = abs(rr - m.w * 0.62) - 0.9 * ppp;
-    let lit = 1.0 - smoothstep(-ppp, ppp, select(ring, star, m.z > 0.5));
-    let glow = select(0.22, 1.0, m.z > 0.5);
-    col = mix(col, hot * glow * flick, lit * glow);
-  }
   return vec4<f32>(col, 1.0);
 }
