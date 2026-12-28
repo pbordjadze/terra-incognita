@@ -209,6 +209,12 @@ fn legs(c: &mut Chalk, sk: &Sk, s: &Stance, side: f64) {
         let sw = (TAU * (s.gait + ph)).sin() * run;
         let lift = (TAU * (s.gait + ph)).cos().max(0.0) * run * 0.25;
         let x = side * 0.15;
+        // the far legs stand a little apart from the near ones, so all four show
+        let y = y + if side * sk.b.right_v() > 0.0 {
+            0.12
+        } else {
+            0.0
+        };
         let top = [x, y, hb - 0.2];
         let knee = [
             x,

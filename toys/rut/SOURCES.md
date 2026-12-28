@@ -79,8 +79,11 @@ once, the old one fading out over exactly the time the new one fades in, so ever
 next as McLaren's chain was; the pastel catches on the card's fixed tooth and every edge is broken by it,
 under two lamps, on a colour stock's grain. **What differs, and why:** McLaren's mixes were 40 to 48 frames
 (nearly two seconds); a duel's stags have to answer a thumb at once, so here a state lasts an eighth of a
-second (three frames) and its mix the same. The card's colour (near black) is our choice: the notes don't
-say what the card was.
+second (three frames) and its mix the same. The card's colour is our choice (the notes don't say what the
+card was): a mid-tone dusk violet-grey, as a pastel is usually drawn on toned paper, so the chalk's lights
+glow off it and its darks sink in. The deer are drawn as seen from the hill beside the glen, a little from
+the side, so each shows its legs, flank, mane and head, with its long shadow on the ground; that view, each
+player's chalk glowing round their stag and hinds, and the turf flung up in the lock are ours.
 
 ## The sound
 
@@ -90,7 +93,7 @@ as an ordinary score, the animated sound being considered as an instrument of th
 difference being that in their length and placing the synthetic notes were thought of in units of 1/24 of a
 second, or, in other words, framefuls of film." "The other instruments were 3 saxophones (soprano, alto and
 tenor). They were each recorded in turn by the same instrumentalist to this click-track". And McLaren's notes
-on animated sound (in the same book, on *Synchromy*): "For pitch control we used a set of 72 cards, each
+on animated sound (in the same book, on *Synchromy*, 1971, a separate and later film; the cards are its method, borrowed here): "For pitch control we used a set of 72 cards, each
 having stripes or striations, and each representing a semi-tone in a chromatic scale of six octaves." "Our
 first set of cards ... had soft-edge undulating stripes, corresponding roughly sine-wave sound. A later set of
 cards had simple hard-edge black-and-white stripes, corresponding acoustically to square-wave sound." "The

@@ -436,11 +436,12 @@ pub fn puff(c: &mut Chalk, p: &Puff) {
 /// or walking to it (a round won).
 pub fn hind(c: &mut Chalk, bed: [f64; 2], mine: Rgb, hind: Option<&deer::Stance>) {
     let b = Body::new(bed, std::f64::consts::FRAC_PI_2);
-    c.rub(bed, 0.55, PEAT, 0.5);
+    c.rub([bed[0], bed[1] - 0.25], 0.4, PEAT, 0.5);
+    c.rub([bed[0], bed[1] + 0.25], 0.4, PEAT, 0.5);
     for k in 0..10 {
         let t = k as f64 / 10.0 * std::f64::consts::TAU;
-        let p = b.at(t.cos() * 0.4, t.sin() * 0.56);
-        let q = b.at((t + 0.66).cos() * 0.4, (t + 0.66).sin() * 0.56);
+        let p = b.at(t.cos() * 0.64, t.sin() * 0.36);
+        let q = b.at((t + 0.66).cos() * 0.64, (t + 0.66).sin() * 0.36);
         c.stroke(p, q, 0.09, mine, 1.4);
     }
     if let Some(s) = hind {

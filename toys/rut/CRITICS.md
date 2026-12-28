@@ -23,3 +23,28 @@ is vague. The museum: A Phantasy's score is Maurice Blackburn's and Synchromy is
 wrong claim. pitch.png and roar.png were the same file.
 
 **What the maker changed (round 2):**
+
+1. *Too dark, blurred, murk.* Two causes in the code, not the style: every chalk mark was premultiplied
+   twice (its colour multiplied by its strength squared), and the camera averaged three samples displaced by
+   several pixels (a blur). Both fixed; the card is now a mid-tone dusk violet-grey (pastel on toned paper),
+   the palette lifted, the heather a glowing magenta, the far side of the glen cool rather than black, the
+   grain halved. Mean brightness went from 36 to about 118 of 255.
+2. *Stags with a body.* The deer are now drawn as seen from the hill beside the glen, a little from the
+   side (`deer.rs`, one skeleton for stag and hind): four legs that walk, the barrel lit along the back and
+   dark at the belly, the swollen neck with its mane hanging, the head with ears, eye, dark muzzle and an
+   open mouth in a roar, and a long violet shadow in profile on the ground. Antlers about twice as thick,
+   six tines each, the far antler in shade; they lie back in a roar and swing forward to lock.
+3. *Hinds.* A won round's hind walks in from the side of the glen to the winner's bed and lies down, head
+   up, big ears; the beds are ringed in the player's chalk; the match's winner's hinds stand and face it.
+4. *A louder win.* The winner roars at once with a great breath cloud (bigger still for the match's
+   winner, again and again); the loser turns tail and trots, then gallops off at a slant so it is seen
+   going, and the result stands 2.8 s; the stags walk back to their stands during the count-in.
+5. *The push.* Every tap or slide in the lock shoves at once (the lock gives toward the rival), turf flies
+   from the shover's hind hooves, and the pushed stag's hooves plough two furrows as it goes back.
+- *Which one is mine / your side:* each player has one chalk (gold at the bottom, sky blue at the top)
+  glowing round their stag, ringing their hinds' beds, and as a ring under their thumb while their stag
+  still plays itself.
+- *Words:* the rules' last line now says how to shove ("tap fast or slide toward the other stag").
+- *Museum:* the Synchromy label claimed it was A Phantasy's score; it is a separate, later film (1971).
+  The label now says so, as do the toy's header and SOURCES.md (A Phantasy's score is Maurice Blackburn's).
+- *pitch.png and roar.png* are now different stills.

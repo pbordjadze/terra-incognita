@@ -10,8 +10,9 @@
 //! changed a little between exposures and joined state to state by a chain of mixes, the old state fading
 //! out over the frames the new one fades in. Here the glen floor is drawn once and kept, the stags and
 //! their breath drawn again in pastel for every state (`pastel.rs`), and the rostrum camera mixes each
-//! state into the next (`camera.rs`). The sound is Maurice Blackburn's score for it: saxophones and
-//! animated sound shot from cards (`sound.rs`).
+//! state into the next (`camera.rs`). The sound follows Maurice Blackburn's score for it, saxophones and
+//! synthetic sound, its synthetic notes shot from striped cards as McLaren later did for *Synchromy*
+//! (`sound.rs`).
 
 pub mod camera;
 pub mod deer;
@@ -357,9 +358,13 @@ fn paint_hinds(c: &mut Chalk, seats: &Seats, m: &Match, duel: &Duel, hind_t: [f6
                 pastel::hind(c, bed, pastel::MINE[i], None);
                 continue;
             }
-            let lying = std::f64::consts::FRAC_PI_2 * if k % 2 == 0 { 1.0 } else { -1.0 };
+            let lying = if k % 2 == 0 {
+                0.0
+            } else {
+                std::f64::consts::PI
+            };
             let mut st = deer::Stance {
-                at: bed,
+                at: [bed[0] - 0.05, bed[1]],
                 heading: lying,
                 lie: 1.0,
                 alpha: 1.0,
@@ -368,7 +373,7 @@ fn paint_hinds(c: &mut Chalk, seats: &Seats, m: &Match, duel: &Duel, hind_t: [f6
             };
             let age = t - hind_t[i];
             if k + 1 == score as usize && (0.0..HIND_WALK).contains(&age) {
-                hind_walk(&mut st, bed, [rv + 1.2, 0.0], age);
+                hind_walk(&mut st, [bed[0] - 0.05, bed[1]], [rv + 1.2, 0.0], age);
             } else if crowned == Some(i) {
                 st.lie = 0.0;
                 st.heading = (stag[0] - bed[0]).atan2(stag[1] - bed[1]);
@@ -663,7 +668,7 @@ impl Toy for Rut {
             "Two red deer stags in the October rut on Rùm. Which one gives way?",
             "The one that can't keep roaring as fast. If neither, they walk side by side, then lock antlers and push. Roaring tires a stag.",
             "The rules are above.",
-            "A half each. Tap to roar. Locked, push toward the middle.",
+            "Your stag glows in your colour, its hinds' beds by your edge. Tap to roar. Locked, tap fast or slide toward the other stag to shove.",
         ]))
     }
 
@@ -709,7 +714,7 @@ impl Toy for Rut {
             Exhibit::sound(
                 "Synchromy",
                 "Norman McLaren, NFB, 1971",
-                "The animated sound of A Phantasy's score: notes shot a frame at a time from striped cards.",
+                "A later McLaren film of the same craft: every note a striped card shot a frame at a time, and you see the cards as you hear them.",
             )
             .see("Watch it at the NFB", "https://www.nfb.ca/film/synchromy/"),
             Exhibit::real(
