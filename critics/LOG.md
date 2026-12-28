@@ -300,3 +300,11 @@ Maker's answer: taken, by eye after the round: the band comes in on a soft knee 
 
 Three critic rounds each, every round a fresh critic from stills, sheets and spectrograms only; the full verdicts and the makers' answers are in each toy's `CRITICS.md` (`toys/singingice/`, `toys/brocken/`, `toys/calving/`, `toys/uyuni/`). Called after round 3 (the cap). After the cap, Singing Ice's and Calving's openings were filled and recomposed (both judged too empty on the start sheet), and Uyuni's dry crust drawn in flat fills as round 3 asked; no critic has seen those. Left open: no critic could hear the sound; Brocken's walker read as a mannequin at phone scale; Singing Ice's bubbles soft; Uyuni's forward walk hard to read.
 
+
+## Meander, Leaf's sand the long way (Dec 28): grains on the glass
+
+Every round a fresh critic from the stills and films in the project's `polish/meander/` (before: main; after: the branch), no code.
+
+## Round 1 · 2026-12-28 · build 1st sand commit · critic subagent
+First: a bright stippled ribbon on black, loud; loops at the top as bright as the live river; old channels' grey scars the best part | Weakest: single-pixel salt-and-pepper grains over a near-binary picture, reads as dither | Change: bring back the grey range (water white, banks thin grey, ground black) | Couldn't judge: feel, frame rate on a phone, the tap | Ship: no
+Maker's answer: taken: lakes swept to a mid grey, banks given a shoulder of thin sand, deep sand black, grains in clumps 4 px across seen a little soft; the torn furrow kept (the critic's "better" point). Sound: it does follow the furrow's grains (measured); scaled so this plan's push is half its loudest, as before. Conductor: continue.
