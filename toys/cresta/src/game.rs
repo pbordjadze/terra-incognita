@@ -4,13 +4,15 @@
 //! run rides (`run::pilot`), and leaves no mark.
 //!
 //! The phone is the rider's body: rolled to a side it leans that way; its top pulled back toward you it
-//! drags the rakes. Both are measured from how the phone is held as the rider dives on (people hold a
-//! phone tipped well back, not flat): until then, on the board and while the toy rides itself, the rest
-//! follows the phone within a second or two, so only a plain lean starts a round; after, it eases slowly,
-//! so a long hold doesn't drift.
+//! drags the rakes. Both are measured from how the phone was held just before the move that started the
+//! round (people hold a phone tipped well back, not flat): on the board and while the toy rides itself
+//! the rest follows the phone within a second or two, so only a plain lean starts a round; from then on
+//! it eases slowly, so a long hold doesn't drift.
 //! A finger does the same: dragged sideways it leans, pulled down it rakes.
 
-use crate::run::{pilot, Course, Events, Hands, Ride, LENGTH, RUNUP};
+use crate::run::{
+    pilot, Course, Events, Hands, Ride, CORNERS, LENGTH, SHUTTLECOCK, SHUTTLECOCK_HOLDS,
+};
 use serde::{Deserialize, Serialize};
 
 /// The players' sands, as the light comes through them (rust, ultramarine, ochre, green).
@@ -32,7 +34,7 @@ const PULL_REST: f64 = 0.06;
 const PULL: f64 = 0.2;
 /// How long after the round is over before the board (s): a finish, a flight into the hay.
 const AFTER_FINISH: f64 = 1.2;
-pub const AFTER_OUT: f64 = 4.2;
+pub const AFTER_OUT: f64 = 5.0;
 /// The board left alone this long, and the toy rides a round of its own (s).
 const IDLE: f64 = 10.0;
 /// How quickly the rest follows the phone before the dive (on the board, the toy's own ride, the run-up)
@@ -80,11 +82,13 @@ pub struct Game {
     pub marks: Vec<Mark>,
     /// this round's line so far
     pub line: Vec<f32>,
-    /// the phone at rest: as held at the dive, eased slowly after (quickly before)
+    /// the phone at rest: followed quickly until a round of ours starts, slowly after
     rest: Option<[f64; 3]>,
     pub hands: Hands,
     /// a round's mark just made (for the board to write)
     pub fresh: Option<usize>,
+    /// the watchers at Shuttlecock waving the rider down: coming in faster than it holds (0..1, eased)
+    pub warn: f32,
     acc: f64,
 }
 
@@ -116,6 +120,7 @@ impl Game {
             rest: None,
             hands: Hands::default(),
             fresh: None,
+            warn: 0.0,
             acc: 0.0,
         }
     }
@@ -143,8 +148,7 @@ impl Game {
         i.touched || i.drag.is_some() || h.lean.abs() > 0.4 || h.rake > 0.4
     }
 
-    /// A new round from Top: `player`'s, or the toy's own. The rest goes on following the phone until the
-    /// dive.
+    /// A new round from Top: `player`'s, or the toy's own. The rest is as the phone was held before.
     pub fn start(&mut self, player: Option<u8>) {
         self.ride = Ride::new();
         self.stage = Stage::Ride;
@@ -176,14 +180,10 @@ impl Game {
         let h = self.read(i);
         let acting = self.acting(i, h);
         if let Some(g) = i.gravity {
-            // before the dive (and whenever the toy rides itself) the rest follows the phone within a
-            // second or so; after it, over about twenty
+            // on the board and whenever the toy rides itself the rest follows the phone within a second
+            // or so; from the move that starts a round, over about twenty
             let ours = self.player.is_some() && matches!(self.stage, Stage::Ride);
-            let tau = if ours && self.ride.age >= RUNUP {
-                REST_SLOW
-            } else {
-                REST_QUICK
-            };
+            let tau = if ours { REST_SLOW } else { REST_QUICK };
             ease(&mut self.rest, g, 1.0 - (-dt / tau).exp());
         }
         let mut ev = Events::default();
@@ -203,8 +203,15 @@ impl Game {
                     pilot(c, &self.ride)
                 };
                 ev = self.ride_on(c, dt);
+                let r = &self.ride;
+                let before = CORNERS[SHUTTLECOCK].1 + 12.0 - r.s;
+                let fast =
+                    r.out.is_none() && (0.0..170.0).contains(&before) && r.v > SHUTTLECOCK_HOLDS;
+                let k = (1.0 - (-dt / 0.35).exp()) as f32;
+                self.warn += (f32::from(u8::from(fast)) - self.warn) * k;
             }
             Stage::After(a) => {
+                self.warn *= 0.9;
                 self.ride.step(c, dt, Hands::default());
                 let wait = if self.ride.out.is_some() {
                     AFTER_OUT
@@ -219,6 +226,9 @@ impl Game {
                 };
             }
             Stage::Board(b) => {
+                // the next rider at the top answers the phone (or the finger) before setting off
+                self.hands = h;
+                self.warn = 0.0;
                 self.stage = Stage::Board(b + dt);
                 if b > 1.2 && acting {
                     self.start(Some(self.next));

@@ -14,9 +14,11 @@
 //! the run, on tape (`sound.rs`).
 
 pub mod board;
+mod crowd;
 pub mod eye;
 pub mod figure;
 pub mod game;
+pub mod places;
 pub mod run;
 pub mod scene;
 pub mod sound;
@@ -59,8 +61,12 @@ pub struct Cresta {
     /// a finger: its id, where it came down and where it is (points)
     finger: Option<(u64, [f64; 2], [f64; 2])>,
     touched: bool,
-    /// the camera as the rider flew out (it stays there)
+    /// the camera as the rider flew out, and where it turns to (it stays there)
+    out_from: Option<eye::Eye>,
     out_eye: Option<eye::Eye>,
+    /// the eye of the exposure before (the brush's trails), and the pole passed last
+    was: Option<eye::Eye>,
+    poles: i64,
     /// the figures of the newest mark written so far, and the run-up's footsteps
     written: usize,
     steps: i64,
@@ -69,6 +75,9 @@ pub struct Cresta {
     last_stage: Stage,
     /// the frame's step, for the spray thrown as the rider is drawn
     dt: f64,
+    /// the watchers' waving felt once; the board's best chord struck once
+    warned: bool,
+    chorded: bool,
 }
 
 impl Cresta {
@@ -95,19 +104,51 @@ impl Cresta {
             .collect()
     }
 
+    /// How the watchers stand and what the finish's board shows, from this frame's ride.
+    fn mood(&self) -> places::Mood {
+        let r = &self.game.ride;
+        let cock = r.out.map_or(0.0, |o| {
+            ((figure::slowed(o.0) - 2.4) / 0.4).clamp(0.0, 1.0) as f32
+        });
+        places::Mood {
+            warn: self.game.warn,
+            cock,
+            finish: if r.time.is_some() {
+                (r.after / 0.4).clamp(0.0, 1.0) as f32
+            } else {
+                0.0
+            },
+            rider: r.s,
+            t: self.t,
+            time: r
+                .time
+                .map(|t| (t, ((r.after - 0.3) / 1.4).clamp(0.0, 1.0) as f32)),
+        }
+    }
+
     /// Paints the ride (or the flight out) onto the sheet; the eye it drew from.
     fn paint_ride(&mut self) -> eye::Eye {
         let size = self.sheet_size();
         let r = &self.game.ride;
-        let eye = match (r.out, self.out_eye) {
-            (Some(_), Some(e)) => e,
+        let eye = match (r.out, self.out_from, self.out_eye) {
+            (Some(o), Some(a), Some(b)) => {
+                // the camera turns from the run to the hay as the rider flies
+                let k = (o.0 / 1.4).clamp(0.0, 1.0);
+                eye::Eye::between(&a, &b, k * k * (3.0 - 2.0 * k))
+            }
             _ => scene::ride_eye(&self.course, r, size),
         };
         let lines = Self::lines(&self.game);
         let from = scene::from(r);
         let sz = [size[0] as f32, size[1] as f32];
+        let was = self.was.take();
+        let view = places::View {
+            eye: &eye,
+            was: was.as_ref(),
+            mood: self.mood(),
+        };
         self.scenery
-            .draw(&mut self.painter, &self.course, &eye, from, &lines, sz);
+            .draw(&mut self.painter, &self.course, &view, from, &lines, sz);
         let tint = self.tint();
         let r = &self.game.ride;
         match r.out {
@@ -131,6 +172,7 @@ impl Cresta {
             ),
         }
         self.spray.draw(&mut self.painter, &eye);
+        self.was = Some(eye);
         eye
     }
 
@@ -167,14 +209,12 @@ impl Cresta {
                 .fresh
                 .and_then(|i| self.game.marks.get(i))
                 .map(|m| m.player as usize);
-            board::draw(
-                &mut self.painter,
-                sz,
-                &rows,
-                fresh,
-                self.game.next as usize,
-                b,
-            );
+            let head = self.fresh_mark();
+            let waiting = board::Waiting {
+                player: self.game.next as usize,
+                hands: self.game.hands,
+            };
+            board::draw(&mut self.painter, sz, &rows, head, fresh, waiting, b);
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
@@ -190,6 +230,18 @@ impl Cresta {
         } else {
             1.0 + 0.03 * ((e as f32 * 12.9898).sin() * 43758.547).fract() - 0.015
         };
+        // CRESTA_RAW=1: the drawing as laid on the table, before the camera (to check the drawing alone)
+        let raw = if std::env::var("CRESTA_RAW").is_ok() {
+            2.0
+        } else {
+            0.0
+        };
+        let r = &self.game.ride;
+        let speed = if board.is_none() && r.out.is_none() {
+            (r.v / 32.0).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        };
         let params = BackdropParams {
             time: self.t as f32,
             scale: 1.0,
@@ -199,20 +251,33 @@ impl Cresta {
                 vp[1] * k,
                 (e % 9973) as f32,
                 self.ppp as f32,
-                if self.still { 1.0 } else { 0.0 },
+                if self.still { 1.0 } else { 0.0 } + raw,
                 horizon * k,
                 flicker,
-                // CRESTA_RAW=1: the drawing as laid on the table, before the camera (to check the drawing alone)
-                if std::env::var("CRESTA_RAW").is_ok() {
-                    1.0
-                } else {
-                    0.0
-                },
+                speed,
             ],
         };
         self.camera
             .render(&ctx.gpu, &mut enc, &self.print.view, self.size, &params);
         ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    /// The round just kept, for the board's head: its time (None: out at Shuttlecock) and whether it is
+    /// the best on the board.
+    fn fresh_mark(&self) -> Option<board::Fresh> {
+        let m = self.game.fresh.and_then(|i| self.game.marks.get(i))?;
+        let best = m.time.is_some_and(|t| {
+            self.game
+                .marks
+                .iter()
+                .filter_map(|o| o.time)
+                .all(|o| t <= o)
+        });
+        Some(board::Fresh {
+            player: m.player as usize,
+            time: m.time,
+            best: best && self.game.marks.len() > 1,
+        })
     }
 
     /// The sound's ears and the phone's haptics, from this frame's ride.
@@ -229,6 +294,9 @@ impl Cresta {
         e.wall.set(r.tilt.abs() as f32);
         e.air.set(if r.air > 0.0 { 1.0 } else { 0.0 });
         e.lean.set(r.hands.lean as f32);
+        self.hear_watchers(ctx, riding);
+        let r = &self.game.ride;
+        let e = &self.ears;
         if ev.bang > 0.0 {
             e.bang.add(ev.bang as f32);
             ctx.feel(if ev.bang > 1.5 {
@@ -243,18 +311,65 @@ impl Cresta {
         }
         if ev.out {
             e.out.add(1.0);
-            self.out_eye = Some(scene::out_eye(&self.course, r.s, self.sheet_size()));
+            let size = self.sheet_size();
+            self.out_from = Some(scene::ride_eye(&self.course, r, size));
+            self.out_eye = Some(scene::out_eye(&self.course, r.s, size));
         }
         if ev.finished {
             ctx.feel(Haptic::Firm);
         }
         if let Some(o) = r.out {
-            if o.0 >= 0.8 && o.0 - self.dt < 0.8 {
+            if o.0 >= figure::LANDS && o.0 - self.dt < figure::LANDS {
                 e.hay.add(1.0);
                 ctx.feel(Haptic::Thud);
             }
         }
-        // the run-up: footsteps, then the dive
+        self.hear_runup();
+        self.write_sounds();
+    }
+
+    /// The watchers: near a crowd, the run's watchers murmur; waving the rider down, they call out (and
+    /// the phone ticks once); cheering, they clap. And each pole passed close by, the air it cuts.
+    fn hear_watchers(&mut self, ctx: &mut Ctx, riding: bool) {
+        let r = &self.game.ride;
+        let e = &self.ears;
+        let crowd = [
+            run::JUNCTION,
+            run::CORNERS[run::SHUTTLECOCK].1 + 40.0,
+            run::CORNERS[6].1,
+            run::LENGTH + 4.0,
+        ]
+        .iter()
+        .map(|c| 1.0 - ((r.s - c).abs() / 90.0).min(1.0))
+        .fold(0.0f64, f64::max);
+        let mood = self.mood();
+        e.crowd
+            .set(if riding || r.out.is_some() || r.time.is_some() {
+                crowd as f32
+            } else {
+                0.0
+            });
+        e.warn.set(mood.warn);
+        e.cheer
+            .set(mood.cock.max(mood.finish) * (1.0 - (r.after as f32 - 4.0).max(0.0)));
+        if mood.warn > 0.5 && !self.warned {
+            self.warned = true;
+            ctx.feel(Haptic::Tick);
+        } else if mood.warn < 0.1 {
+            self.warned = false;
+        }
+        // a pole passed, close by on either side: the air it cuts
+        let pole = (r.s / places::POLES).floor() as i64;
+        if riding && pole != self.poles && r.v > 6.0 && r.age > RUNUP {
+            e.pass.add((r.v / 30.0) as f32);
+        }
+        self.poles = pole;
+    }
+
+    /// The run-up: footsteps, then the dive.
+    fn hear_runup(&mut self) {
+        let r = &self.game.ride;
+        let e = &self.ears;
         if matches!(self.game.stage, Stage::Ride) && r.age < RUNUP + 0.1 {
             let step = (r.age * 5.5) as i64;
             if r.age < RUNUP - 0.3 && step != self.steps {
@@ -267,7 +382,6 @@ impl Cresta {
                 self.steps = step;
             }
         }
-        self.write_sounds();
     }
 
     /// The board's brush: a glass struck for each figure as it's written, a knock for a shuttlecock.
@@ -275,8 +389,13 @@ impl Cresta {
         let Stage::Board(b) = self.game.stage else {
             self.ears.brush.set(0.0);
             self.written = 0;
+            self.chorded = false;
             return;
         };
+        if !self.chorded && b >= 2.1 && self.fresh_mark().is_some_and(|f| f.best) {
+            self.chorded = true;
+            self.ears.chord.add(1.0);
+        }
         let Some(m) = self.game.fresh.and_then(|i| self.game.marks.get(i)) else {
             self.ears.brush.set(0.0);
             return;
@@ -335,12 +454,17 @@ impl Toy for Cresta {
             still: ctx.reduce_motion,
             finger: None,
             touched: false,
+            out_from: None,
             out_eye: None,
+            was: None,
+            poles: 0,
             written: 0,
             steps: -1,
             from_board: false,
             last_stage: Stage::Ride,
             dt: 0.0,
+            warned: false,
+            chorded: false,
         })
     }
 
@@ -380,6 +504,8 @@ impl Toy for Cresta {
             &self.sheet.view,
         );
         self.out_eye = None;
+        self.out_from = None;
+        self.was = None;
         self.drawn = None;
     }
 
@@ -426,12 +552,16 @@ impl Toy for Cresta {
         if matches!(now, Stage::Ride) && !matches!(was, Stage::Ride) {
             self.from_board = matches!(was, Stage::Board(_));
             self.out_eye = None;
+            self.out_from = None;
+            self.was = None;
             self.spray.clear();
             self.steps = -1;
         }
         if matches!(now, Stage::Ride) && self.game.ride.age < self.dt * 1.5 {
             // a round begun over the toy's own (a lean in the attract ride)
             self.out_eye = None;
+            self.out_from = None;
+            self.was = None;
             self.steps = -1;
         }
         self.last_stage = now;

@@ -49,11 +49,17 @@ gradient's shape between its real extremes (gentlest 1 in 8.7, the leaps 1 in 2.
 bridges' and Junction's places; which way Curzon, Brabazon, Rise, Battledore, Stream, Scylla and Charybdis
 turn (Shuttlecock's and Bulpetts' are sourced). The physics is a sketch: steel on ice (μ 0.0075), a prone
 rider's air drag, a bank as a quarter circle as high as it is wide, a lean pushing the toboggan across at
-up to 8.5 m/s², the rakes slowing it at up to 2.6 m/s² (they slow, weakly; the sources say no more), and
+up to 8.5 m/s², the rakes slowing it at up to 2.6 m/s² and less below 22 m/s (they slow, weakly; the
+sources say no more), and
 only Shuttlecock open to fly out of. It is tuned so that a rider who knows the run takes about 51 s from
 Top and is through Junction at about 19 s, as the Bott Cup's riders were; a rider who neither leans nor
-rakes reaches Shuttlecock at about 62 mph and flies out. The valley's trees and mountains are drawn, not
-mapped.
+rakes reaches Shuttlecock at about 62 mph and flies out (on a good line it holds up to about 25 m/s, 56
+mph: `examples/tune.rs cock`). The valley's trees and mountains are drawn, not mapped; so are the poles at
+the run's lips, the start huts at Top and Junction, the chalets on the open slope under the village, the
+larch wood close round the long straight to Scylla, where the watchers stand (Junction, behind
+Shuttlecock's hay, Bulpetts, the finish) and the board at the run's end. Invented for the game: the
+watchers at Shuttlecock waving a rider down who comes in faster than it holds, and the flight out shown
+at half speed.
 
 ## The look
 
@@ -80,8 +86,13 @@ hairs leave fine ridges, along the run toward its vanishing point and level acro
 grains on the swept glass; the lamp brightest under the middle of the table; a colour stock's curve and
 grain. Twenty-four exposures a second, each a new arrangement, as hers were shot one by one. The board's
 figures are brushed stroke by stroke. Tinted sand marks the players (rust, ultramarine, ochre, green) and
-the hay. Invented: the hairs' direction, the scene's perspective drawing (theirs were drawn by eye), the
-board, and the sweep of the brush that clears the table between the run and the board.
+the hay. Speed is shown as the table would show it: anything close by is drawn with the trail the brush leaves
+moving it from where it lay the exposure before (the sand dragged thin between the two places), and the
+faster the ride the longer the hairs' strokes along the run toward its vanishing point; the camera rides
+lower, sees wider and chatters as the speed grows, and pitches down into a leap. Invented: the hairs'
+direction, the scene's perspective drawing (theirs were drawn by eye), the board, each player's mark (a
+ring, a cross, a bar, two dots), and the sweep of the brush that clears the table between the run and
+the board.
 
 ## The sound
 
@@ -94,10 +105,12 @@ board, and the sweep of the brush that clears the table between the run and the 
   Kudelski's recorders, first in 1951, made near Lausanne.
 
 As built (`sound.rs`): a sound illustration in that manner, the run's own noises made live from the ride:
-the runners' hiss rising in pitch with the speed and a steel ring in it, the ice rumbling, the air
-growing as the square of the speed, the rakes' scratch and the crackle of chipped ice, a thud at a bank's
+the runners' hiss rising in pitch and loudness with the speed, the ice rumbling harder up a bank, the
+air growing as the square of the speed and cut by each pole flicking past, the rakes' scratch and the crackle of chipped ice, a thud at a bank's
 lip, a clack landing after a leap, footsteps in the snow and the dive at Top, the whoosh over
-Shuttlecock's lip and the crump into the hay; at the board, the brush's swish, a struck glass for each
-figure written (A pentatonic) and a wood knock for a shuttlecock. All through a tape stage after a Nagra
+Shuttlecock's lip and the crump into the hay; the watchers (`crowd.rs`): their murmur, their call as a
+rider comes into Shuttlecock too fast, their clapping for a faller who waves and at the finish; at the
+board, the brush's swish, a struck glass for each figure written (A pentatonic), three for the board's
+best, and a wood knock for a shuttlecock. All through a tape stage after a Nagra
 of the period (wow, flutter, soft saturation, the top rolled off, hiss). Invented: that Pichon used a
 Nagra (the sources don't say what he recorded on), and every sound's making.

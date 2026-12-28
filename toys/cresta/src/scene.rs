@@ -5,6 +5,7 @@
 //! sand; the rider a black figure, the toboggan in its player's tinted sand.
 
 use crate::eye::{frame, ice, lip, on_run, Eye};
+use crate::places::{View, Watcher};
 use crate::run::{Course, BRIDGES, CORNERS, END, FLOOR, LENGTH, SHUTTLECOCK};
 use toy_kit::paint::Painter;
 
@@ -50,9 +51,9 @@ struct Tree {
 /// What stands beside the run, placed once.
 pub struct Scenery {
     trees: Vec<Tree>,
-    /// the hay heaped outside Shuttlecock and the people watching behind it (m along, m across)
+    /// the hay heaped outside Shuttlecock (m along, m out from the lip), and the people watching
     hay: Vec<[f64; 2]>,
-    people: Vec<[f64; 2]>,
+    people: Vec<Watcher>,
     /// one slice of the run: each of its points on the sheet, and how far ahead
     slices: Vec<(f64, [Option<[f32; 2]>; NP])>,
 }
@@ -83,9 +84,17 @@ impl Scenery {
         let mut trees = Vec::new();
         let mut s = -20.0;
         while s < END + 200.0 {
+            // the open slope under the village, the larch wood close round the long straight to Scylla
+            let (odds, close) = if s < 190.0 {
+                (0.22, 14.0)
+            } else if (850.0..1070.0).contains(&s) {
+                (0.95, 3.2)
+            } else {
+                (0.5, 5.0)
+            };
             for side in [-1.0, 1.0] {
-                if r.unit() < 0.5 {
-                    let near = 5.0 + r.unit() * r.unit() * 34.0;
+                if r.unit() < odds {
+                    let near = close + r.unit() * r.unit() * 34.0;
                     trees.push(Tree {
                         s: s + r.unit() * 6.0,
                         u: side * near,
@@ -99,15 +108,12 @@ impl Scenery {
         trees.sort_by(|a, b| a.s.total_cmp(&b.s));
         let cock = CORNERS[SHUTTLECOCK];
         let mut hay = Vec::new();
-        let mut people = Vec::new();
-        let mut s = cock.1 + 6.0;
+        let mut s = cock.1 - 2.0;
         while s < cock.1 + cock.2 + 4.0 {
-            hay.push([s, 0.9 + r.unit() * 1.4]);
-            if r.unit() < 0.45 {
-                people.push([s + r.unit() * 2.0, 4.0 + r.unit() * 3.0]);
-            }
-            s += 1.6;
+            hay.push([s, 0.7 + r.unit() * 0.5]);
+            s += 1.4;
         }
+        let people = crate::places::watchers(|| r.unit());
         Scenery {
             trees,
             hay,
@@ -123,14 +129,14 @@ impl Scenery {
         &mut self,
         p: &mut Painter,
         c: &Course,
-        eye: &Eye,
+        v: &View,
         from: f64,
         lines: &[(&[f32], [f32; 3])],
         size: [f32; 2],
     ) {
-        sky(p, eye, size);
-        self.slice(c, eye, from);
-        self.ground(p, c, eye, lines);
+        sky(p, v.eye, size);
+        self.slice(c, v.eye, from);
+        self.ground(p, c, v, lines);
     }
 
     fn slice(&mut self, c: &Course, eye: &Eye, from: f64) {
@@ -152,12 +158,13 @@ impl Scenery {
         }
     }
 
-    fn ground(&self, p: &mut Painter, c: &Course, eye: &Eye, lines: &[(&[f32], [f32; 3])]) {
+    fn ground(&self, p: &mut Painter, c: &Course, v: &View, lines: &[(&[f32], [f32; 3])]) {
+        let eye = v.eye;
         let n = self.slices.len();
         for k in (0..n.saturating_sub(1)).rev() {
             let (sa, a) = &self.slices[k];
             let (sb, b) = &self.slices[k + 1];
-            self.standing(p, c, eye, *sa, *sb, true);
+            self.standing(p, c, v, *sa, *sb);
             let fog = ((*sb - self.slices[0].0) / FAR) as f32;
             for j in 0..NP - 1 {
                 let (Some(a0), Some(a1), Some(b0), Some(b1)) = (a[j], a[j + 1], b[j], b[j + 1])
@@ -185,36 +192,35 @@ impl Scenery {
                 stroke_line(p, c, eye, line, *col, *sa, *sb);
             }
             marks_across(p, c, eye, *sa, *sb);
-            self.standing(p, c, eye, *sa, *sb, false);
+            crate::places::poles(p, c, v, *sa, *sb);
         }
     }
 
-    /// Trees, hay and people between `sa` and `sb` (m along) on the far side (`far`: those beyond the
-    /// run's slice, drawn before it) or near.
-    fn standing(&self, p: &mut Painter, c: &Course, eye: &Eye, sa: f64, sb: f64, far: bool) {
-        if !far {
-            return;
-        }
+    /// Trees, houses, hay and people between `sa` and `sb` (m along), beyond the run's slice there (drawn
+    /// before it).
+    fn standing(&self, p: &mut Painter, c: &Course, v: &View, sa: f64, sb: f64) {
         let i0 = self.trees.partition_point(|t| t.s < sa);
         let i1 = self.trees.partition_point(|t| t.s < sb);
         for t in &self.trees[i0..i1] {
-            tree(p, c, eye, t);
+            tree(p, c, v.eye, t);
+        }
+        crate::places::houses(p, c, v, sa, sb);
+        let i0 = self.people.partition_point(|w| w.s < sa);
+        let i1 = self.people.partition_point(|w| w.s < sb);
+        for w in &self.people[i0..i1] {
+            crate::places::watcher(p, c, v, w);
         }
         for h in &self.hay {
             if h[0] >= sa && h[0] < sb {
-                heap(p, c, eye, h[0], h[1]);
-            }
-        }
-        for q in &self.people {
-            if q[0] >= sa && q[0] < sb {
-                watcher(p, c, eye, q[0], q[1]);
+                crate::places::hay(p, c, v, h[0], h[1]);
             }
         }
         for b in BRIDGES {
             if b >= sa && b < sb {
-                bridge(p, c, eye, b);
+                bridge(p, c, v.eye, b);
             }
         }
+        crate::places::finish(p, c, v, sa, sb);
     }
 }
 
@@ -226,7 +232,7 @@ impl Default for Scenery {
 
 /// A four-sided patch of the drawing (near edge a0-a1, far edge b0-b1), filled with overlapping strokes
 /// laid along its longer way.
-fn quad(p: &mut Painter, q: [[f32; 2]; 4], col: [f32; 4]) {
+pub fn quad(p: &mut Painter, q: [[f32; 2]; 4], col: [f32; 4]) {
     let [a0, a1, b0, b1] = q;
     let across = dist(a0, a1).max(dist(b0, b1));
     let along = dist(a0, b0).min(dist(a1, b1));
@@ -386,8 +392,11 @@ fn tree(p: &mut Painter, c: &Course, eye: &Eye, t: &Tree) {
     ) else {
         return;
     };
-    // a tree close by the camera is let go gently, so none blinks out as it passes
-    let near = ((z as f32 - 12.0) / 14.0).clamp(0.0, 1.0);
+    // a tree close by the camera is let go gently, so none blinks out as it passes, nor sweeps dark
+    // across the sheet as it goes by
+    let sheet = (eye.centre[1] / 0.42) as f32;
+    let big = ((0.55 * sheet - (b[1] - top[1])) / (0.3 * sheet)).clamp(0.0, 1.0);
+    let near = ((z as f32 - 14.0) / 16.0).clamp(0.0, 1.0).min(big);
     if near <= 0.02 {
         return;
     }
@@ -412,44 +421,6 @@ fn tree(p: &mut Painter, c: &Course, eye: &Eye, t: &Tree) {
     }
 }
 
-fn heap(p: &mut Painter, c: &Course, eye: &Eye, s: f64, out: f64) {
-    let side = 1;
-    let h = c.banks(s)[side];
-    let u = lip(c, s, side) + out;
-    if let Some((q, z)) = eye.see(on_run(c, s, u, h + 0.15)) {
-        let m = eye.px(z);
-        p.line(
-            [q[0] - m * 0.55, q[1]],
-            [q[0] + m * 0.55, q[1]],
-            m * 0.4,
-            1.5,
-            tint(HAY, 0.8),
-        );
-        p.line(
-            [q[0] - m * 0.4, q[1] - m * 0.25],
-            [q[0] + m * 0.3, q[1] - m * 0.3],
-            m * 0.18,
-            1.0,
-            tint(HAY, 0.62),
-        );
-    }
-}
-
-/// Someone watching from behind the hay.
-fn watcher(p: &mut Painter, c: &Course, eye: &Eye, s: f64, out: f64) {
-    let h = c.banks(s)[1] + 0.4;
-    let u = lip(c, s, 1) + out;
-    let (Some((feet, z)), Some((head, _))) = (
-        eye.see(on_run(c, s, u, h)),
-        eye.see(on_run(c, s, u, h + 1.6)),
-    ) else {
-        return;
-    };
-    let m = eye.px(z);
-    p.line(feet, head, m * 0.2, 1.0, grey(0.18));
-    p.disc([head[0], head[1] - m * 0.12], m * 0.13, 1.0, grey(0.14));
-}
-
 /// A bridge over the run: its deck and its piers.
 fn bridge(p: &mut Painter, c: &Course, eye: &Eye, s: f64) {
     let deck = 5.2;
@@ -461,27 +432,41 @@ fn bridge(p: &mut Painter, c: &Course, eye: &Eye, s: f64) {
         }
     }
     for w in pts.windows(2) {
-        p.line(w[0].0, w[1].0, eye.px(w[0].1) * 0.45, 1.2, grey(0.16));
+        p.line(w[0].0, w[1].0, eye.px(w[0].1) * 0.9, 1.2, grey(0.12));
     }
     for u in [-4.6, 4.6] {
         if let (Some((a, z)), Some((b, _))) = (
             eye.see(on_run(c, s, u, 0.6)),
             eye.see(on_run(c, s, u, deck)),
         ) {
-            p.line(a, b, eye.px(z) * 0.35, 1.2, grey(0.2));
+            p.line(a, b, eye.px(z) * 0.6, 1.2, grey(0.16));
         }
     }
 }
 
 /// The camera for a ride: behind the rider and a little above, looking down the run past them, leaning
-/// a little with the bank they are on.
+/// a little with the bank they are on. The faster, the lower it rides (the rider's nose six inches off the
+/// ice) and the wider it sees, the more the ice chatters under it; where the run drops away ahead it
+/// pitches down into the drop.
 pub fn ride_eye(c: &Course, r: &crate::run::Ride, size: [f64; 2]) -> Eye {
-    let back = 3.8;
+    let k = (r.v / 30.0).clamp(0.0, 1.3);
+    let back = 3.8 - 0.9 * k;
     let sc = r.s - back;
     let uc = r.u * 0.8;
-    let pos = on_run(c, sc, uc, ice(c, sc, uc) + 1.6 + r.air * 0.6);
-    let at = on_run(c, r.s + 7.5, r.u * 0.7, ice(c, r.s, r.u) * 0.7 + 0.1);
-    Eye::look(pos, at, -r.tilt * 0.2, size)
+    // the knives' chatter on the ice, quicker and harder with the speed (a few cm at most)
+    let chatter = 0.025 * k * k * ((r.s * 5.3).sin() * 0.6 + (r.s * 13.1 + 1.0).sin() * 0.4);
+    let lift = 1.6 - 0.55 * k + r.air * 0.6 + chatter;
+    let pos = on_run(c, sc, uc, ice(c, sc, uc) + lift);
+    // the drop ahead: how much steeper the ice falls 14 m on than here
+    let drop = (c.fall(r.s + 14.0) - c.fall(r.s)).max(0.0);
+    let ahead = 7.5 + 3.0 * k;
+    let at = on_run(
+        c,
+        r.s + ahead,
+        r.u * 0.7,
+        ice(c, r.s, r.u) * 0.7 + 0.1 - drop * 9.0,
+    );
+    Eye::look(pos, at, -r.tilt * 0.2 + chatter * 0.6, size).lens(1.0 / (1.0 + 0.32 * k))
 }
 
 /// The camera once a rider has flown out at `s` (m from Top): stopped, turned to the hay they land in.

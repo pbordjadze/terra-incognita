@@ -10,23 +10,28 @@
 //   strays: a few grains always left on the swept glass
 //   the lamp: brightest under the middle of the table
 //   the film: the stock's curve, its grain new each frame, the light's flicker (p1.z)
-// p0.w: pixels a point; p1.x: 1 for Reduce Motion (the sand holds still between exposures).
+//   speed (p1.w, 0..1): the faster the ride, the longer the brush's strokes along the run, as she would
+//     drag the sand out toward the vanishing point to make it rush
+// p0.w: pixels a point; p1.x: 1 for Reduce Motion (the sand holds still between exposures), plus 2 for
+// the drawing alone, before the camera (CRESTA_RAW).
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let ppp = max(u.p0.w, 1.0);
-  let still = u.p1.x;
+  let raw = step(1.5, u.p1.x);
+  let still = u.p1.x - 2.0 * raw;
+  let speed = clamp(u.p1.w, 0.0, 1.0);
   let e = u.p0.z * (1.0 - still);
   // the sand never lies quite where it lay the exposure before: edges pushed again by the brush
   let boil = (vec2<f32>(noise2(px / (38.0 * ppp) + e * 1.7), noise2(px / (38.0 * ppp) + e * 2.3 + 9.0)) - 0.5)
     * 4.0 * ppp * (1.0 - still);
   let q = px + boil;
   let t = textureSampleLevel(tex, samp, q / u.size, 0.0).rgb;
-  if (u.p1.w > 0.5) { return vec4<f32>(t, 1.0); }
+  if (raw > 0.5) { return vec4<f32>(t, 1.0); }
   let depth = -log(max(t, vec3<f32>(0.025)));
   // the brush's hairs: along the run below the horizon, level across the sky above it
   let v = q - u.p0.xy;
   let a = atan2(v.x, max(v.y, 1.0));
-  let along = noise2(vec2<f32>(a * 340.0, length(v) / (26.0 * ppp)) + e * 0.31);
+  let along = noise2(vec2<f32>(a * (340.0 + 260.0 * speed), length(v) / ((26.0 + 90.0 * speed) * ppp)) + e * 0.31);
   let level = noise2(vec2<f32>(q.x / (70.0 * ppp), q.y / (1.7 * ppp)) + e * 0.27);
   let below = smoothstep(u.p1.y - 6.0 * ppp, u.p1.y + 6.0 * ppp, q.y);
   let hairs = mix(level, along, below);
@@ -38,7 +43,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let sid = floor(sc);
   let sr = length(fract(sc) - vec2<f32>(0.5)) * 2.0;
   let clump = noise2(q / (12.0 * ppp) + e * 0.5) * 0.5 + noise2(q / (46.0 * ppp)) * 0.5;
-  let m = (0.62 + 0.76 * clump) * (0.7 + 0.6 * grain) * (0.7 + 0.6 * hairs);
+  let deep = 0.6 + 0.5 * speed * below;
+  let m = (0.62 + 0.76 * clump) * (0.7 + 0.6 * grain) * (1.0 - deep * 0.5 + deep * hairs);
   // a film of sand the sweep left on the bare glass, thicker in the hairs' ridges, and its strays
   let swept = 0.035 * hairs * hairs + 0.02 * clump;
   let stray = step(0.994, hash2(sid * 1.37 + vec2<f32>(e * 0.7, 5.0))) * (1.0 - smoothstep(0.5, 0.9, sr)) * 1.6;

@@ -48,8 +48,10 @@ pub const CORNERS: [(&str, f64, f64, f64, f64); 9] = [
 ];
 /// How many of `CORNERS` are bends.
 pub const BENDS: usize = 9;
-/// The bend riders fly out of.
+/// The bend riders fly out of, and about the fastest it holds on a good line (m/s, `examples/tune.rs cock`:
+/// 26 flies out).
 pub const SHUTTLECOCK: usize = 4;
+pub const SHUTTLECOCK_HOLDS: f64 = 25.0;
 /// The leaps: where the ice drops away steeply (m from Top, length).
 pub const LEAPS: [(f64, f64); 2] = [(138.0, 22.0), (1128.0, 26.0)];
 /// The two bridges over the run near the bottom, and Junction, the lower start (m from Top).
@@ -268,8 +270,9 @@ pub struct Ride {
     /// height in the air over a leap (m) and its upward speed
     pub air: f64,
     pub dair: f64,
-    /// the finish time, once over the line
+    /// the finish time, once over the line, and seconds since
     pub time: Option<f64>,
+    pub after: f64,
     /// out at Shuttlecock: seconds since, and where (m from Top, m/s along and across as it left)
     pub out: Option<(f64, f64, f64, f64)>,
     /// the controls as last given, eased
@@ -293,6 +296,7 @@ impl Ride {
             air: 0.0,
             dair: 0.0,
             time: None,
+            after: 0.0,
             out: None,
             hands: Hands::default(),
             tilt: 0.0,
@@ -323,6 +327,9 @@ impl Ride {
         self.hands.rake += (hands.rake.clamp(0.0, 1.0) - self.hands.rake) * k;
         if self.s >= 0.0 && self.time.is_none() {
             self.clock += dt;
+        }
+        if self.time.is_some() {
+            self.after += dt;
         }
         let fall = c.fall(self.s);
         let kappa = c.kappa(self.s);

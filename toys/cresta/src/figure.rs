@@ -22,7 +22,18 @@ pub struct Spray {
     rng: Rng,
 }
 
-const GRAINS: usize = 120;
+const GRAINS: usize = 320;
+/// The flight out is shown at half speed until the rider lands in the hay, this long after the lip (s).
+pub const LANDS: f64 = 1.6;
+
+/// The flight's own time at `t` s after the lip: half speed until the landing.
+pub fn slowed(t: f64) -> f64 {
+    if t < LANDS {
+        t * 0.5
+    } else {
+        t - LANDS * 0.5
+    }
+}
 
 impl Spray {
     pub fn new() -> Spray {
@@ -176,11 +187,23 @@ pub fn rider(
         b.blob([sh[0] + 0.2, 0.0, sh[2] + 0.12], 0.13, ink);
         return;
     }
-    let lean = r.hands.lean * 0.1;
+    // a lean throws the shoulders and head over to that side, and the inside boot trails
+    let lean = r.hands.lean * 0.24;
     let rake = r.hands.rake;
     let foot = 0.14 - 0.13 * rake;
-    b.limb([-0.25, 0.0, 0.24], [-1.02, -0.12, foot], 0.075, ink);
-    b.limb([-0.25, 0.0, 0.24], [-1.02, 0.12, foot], 0.075, ink);
+    let trail = |side: f64| (r.hands.lean * side).max(0.0) * 0.16;
+    b.limb(
+        [-0.25, 0.0, 0.24],
+        [-1.02, -0.12 - trail(-1.0), foot],
+        0.075,
+        ink,
+    );
+    b.limb(
+        [-0.25, 0.0, 0.24],
+        [-1.02, 0.12 + trail(1.0), foot],
+        0.075,
+        ink,
+    );
     b.limb([-0.25, lean * 0.3, 0.26], [0.38, lean, 0.27], 0.14, ink);
     b.limb([0.32, lean - 0.2, 0.2], [-0.05, -0.22, 0.14], 0.05, ink);
     b.limb([0.32, lean + 0.2, 0.2], [-0.05, 0.22, 0.14], 0.05, ink);
@@ -189,9 +212,9 @@ pub fn rider(
         b.blob([-1.06, y, foot], 0.065, ink);
     }
     if rake > 0.15 && r.v > 2.0 && r.air <= 0.0 {
-        let n = (rake * 40.0 * dt).ceil() as usize;
-        let up = mul(normal, 1.0);
-        let back = mul(along, -r.v * 0.25);
+        let n = (rake * 110.0 * dt).ceil() as usize;
+        let up = mul(normal, 1.0 + 1.2 * rake);
+        let back = mul(along, r.v * (0.75 - 0.25 * rake));
         for y in [-0.12, 0.12] {
             spray.throw(b.at([-1.1, y, 0.0]), add(back, up), n, false);
         }
@@ -209,6 +232,7 @@ pub fn flown(
     spray: &mut Spray,
 ) {
     let (t, s, v, _) = out;
+    let t = slowed(t);
     let fly = 1.0 - (-t * 2.6).exp();
     let lipu = crate::eye::lip(c, s, 1);
     let bank = c.banks(s)[1];
@@ -234,7 +258,7 @@ pub fn flown(
     let rs = s + (v * 0.3).min(8.0) * fly;
     let ru = lipu + 2.2 * fly;
     let arc = if t < 0.8 {
-        (t / 0.8 * std::f64::consts::PI).sin() * 1.3
+        (t / 0.8 * std::f64::consts::PI).sin() * 2.4
     } else {
         0.0
     };
@@ -297,7 +321,7 @@ pub fn flown(
         0.13,
         tint(col, 0.55),
     );
-    if (0.75..0.82).contains(&t) {
-        spray.throw(base, [0.0, 0.0, 2.5], 30, true);
+    if (0.76..0.84).contains(&t) {
+        spray.throw(base, [0.0, 0.0, 3.2], 40, true);
     }
 }
