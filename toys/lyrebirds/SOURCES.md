@@ -27,6 +27,11 @@ Behaviour* 188 (2022) 181–196 (the author's copy at https://par.nsf.gov/servle
   thornbill, eastern whipbird, eastern yellow robin ... and red wattlebird ...)"; "lyrebirds regularly imitated
   the songs of eastern yellow robins, eastern whipbirds and red wattlebirds in recital displays", and the
   recital's models include "laughing kookaburras" and the "grey shrike-thrush".
+- The players' colours: "The Sherbrooke lyrebird population has been studied for more than 60 years by the
+  Sherbrooke Lyrebird Survey Group ... and many males are colour-banded (Maisey et al., 2016)"; "Thirteen of
+  these males were colour-banded and three others were distinguishable by plumage." So each bird wears his
+  player's colour as two leg bands (red near, yellow far), and that colour is his cards' ribbon, his half of
+  the roll, his thread and his score.
 - The order: males "appear to order their songs such that each new song type is different from the previous one
   ('singing with immediate variety')"; and "how is mimetic accuracy maintained" is asked of "Accurate vocal
   mimicry in lyrebird recital song".
@@ -40,7 +45,7 @@ copying a camera shutter and a chainsaw, two of the three were captive, so those
 
 **The rules as played.** The game is the two displays' rules made a contest: each bird copies the whole song
 so far and adds one call (`song.rs`); a wrong copy loses (accurate mimicry); with *A new call each time* on, the
-call added may not be the one just sung (immediate variety; its button folds away); *Songs for far away* on,
+call added may not be the one just sung (immediate variety; its button folds away); *Sing from the log* on,
 the birds sing from a perch, tails folded, the songs of four birds (eastern whipbird, laughing kookaburra, grey
 shrike-thrush, pilotbird); off, they come down to their mounds and dance with the tail over the head, and the
 calls are the alarm calls of the white-browed scrubwren, brown thornbill, eastern whipbird and eastern yellow
@@ -99,9 +104,16 @@ machine's two graphs: a pink tone-strength graph and, above it, a pitch graph wh
 curve, from the same functions the sound reads (`calls.rs`). As a bird sings, the call's two graphs are sewn onto
 his side of the main roll (a running stitch), and the roll carries them under a tone arm whose blue-and-white
 disc rides the pitch edge. The four buttons are the four calls' graphs on cards. Invented: the forest, the birds
-and the buttons in the same paper (Grainger cut graphs, not pictures); the blue and ochre papers for the third and
+and the buttons in the same paper (Grainger cut graphs, not pictures); the blue and black papers for the third and
 fourth calls (the machine's pitch graphs were mauve and green); the two halves of the roll running opposite ways,
-one for each player; the score as blue-and-white discs and thread rings; the count-in as three discs punched out.
+one for each player; each player's cards standing on a ribbon of his colour, each on a tab, raised off the paper when it is his turn,
+the card to copy next rising and ringed with his thread while the song is short (and the card of each call the
+other bird sings bobbing as it is heard); a stitched tether from his ribbon to his half of the roll, tinted and
+edged in his colour; the score as three rings of his thread beside his bird, each filled when he wins a round with
+a disc of his colour and a lyrebird's tail feather cut and laid on it; a wrong copy torn open across the piece
+and the roll, the fibres pale on its lips and a corner folded back, and the loser's tail hanging limp; at the
+match's end the winner dancing on his mound, the loser turning away and walking off into the trees; the count-in
+as three discs punched out.
 
 ## The sound
 

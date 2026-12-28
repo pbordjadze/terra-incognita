@@ -40,6 +40,10 @@ pub struct Pose {
     pub sway: f32,
     /// The tail's shiver (the filamentaries quivering as he sings), 0..1.
     pub shiver: f32,
+    /// The tail hanging limp, closed and down (he lost), 0..1.
+    pub droop: f32,
+    /// His leg bands' colour (his player's).
+    pub band: [f32; 4],
     pub seed: f32,
 }
 
@@ -110,6 +114,17 @@ fn legs(t: &mut Table, b: &Body) {
             LEG,
             b.p.seed + foot[0],
             0.6,
+        );
+        // his colour bands, two rings of coloured plastic on the shank
+        let shank = [b.px(mix2(foot, knee, 0.35)), b.px(mix2(foot, knee, 0.75))];
+        t.strip(
+            &shank,
+            5.6 * s,
+            5.6 * s,
+            Sheet::Paper,
+            b.p.band,
+            b.p.seed + 8.0 + foot[0],
+            0.5,
         );
         let toes = [b.px([foot[0] - 5.0, 0.0]), b.px([foot[0] + 7.0, 0.0])];
         t.strip(
@@ -229,8 +244,12 @@ fn feather(b: &Body, j: f32, len: f32, path: &mut [[f32; 2]; 14]) {
         rump[0] + 0.75 * len * (phi + 0.75).cos(),
         rump[1] + 0.75 * len * (phi + 0.75).sin(),
     ];
-    let c = mix2(c0, c1, f);
-    let e = mix2(e0, e1, f);
+    // limp: closed up and hanging down behind him
+    let c2 = [rump[0] - 0.22 * len, rump[1] - 0.2 * len + 3.0 * j];
+    let e2 = [rump[0] - 0.5 * len + 4.0 * j, rump[1] - 0.48 * len];
+    let d = p.droop.clamp(0.0, 1.0);
+    let c = mix2(mix2(c0, c1, f), c2, d);
+    let e = mix2(mix2(e0, e1, f), e2, d);
     for (i, q) in path.iter_mut().enumerate() {
         let s = i as f32 / 13.0;
         let mut pt = bez(rump, c, e, s);

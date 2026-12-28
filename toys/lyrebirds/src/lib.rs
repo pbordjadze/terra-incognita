@@ -1,7 +1,7 @@
 //! Lyrebirds (a working title): two superb lyrebirds in Sherbrooke Forest, in the Dandenong Ranges east of
 //! Melbourne, a duel for two people on one phone. Most of a male's song is other birds' calls, copied
 //! exactly. Here the two take turns: each sings the song so far, call for call, then adds one; a wrong copy,
-//! or too long a silence, loses the round (`song.rs`). Singing to be heard far off (a recital, from a perch),
+//! or too long a silence, loses the round (`song.rs`). Singing from a log (a recital),
 //! they copy other birds' songs, each call unlike the one before; dancing on the mound, the tail thrown over
 //! the head, only their alarm calls (Dalziell, Welbergen & Magrath 2022; the switches).
 //!
@@ -13,6 +13,7 @@
 
 pub mod bird;
 pub mod calls;
+mod look;
 pub mod paper;
 pub mod scene;
 pub mod song;
@@ -24,7 +25,7 @@ use paper::{Press, Table};
 use scene::{Lay, Sewn};
 use song::{Contest, Sung};
 use sound::{Cmd, Sound};
-use toy_kit::rounds::{self, Event, Match, Outcome, Rules, Stage};
+use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
 use toy_kit::seats::Seats;
 use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 
@@ -32,12 +33,14 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (145.36, -37.885);
 
 /// The rules as switches.
-pub const RULES: [&str; 2] = ["A new call each time", "Songs for far away"];
+pub const RULES: [&str; 2] = ["A new call each time", "Sing from the log"];
 
 /// A seat no finger has touched for this long sings by itself again (seconds).
 const LET_GO: f64 = 14.0;
 /// How many pieces each side of the roll keeps.
 const SEWN: usize = 10;
+/// The most calls an encore sings back.
+const ENCORE: usize = 12;
 
 /// One bird and the seat it sings for.
 #[derive(Clone, Debug)]
@@ -55,7 +58,13 @@ struct Bird {
     at: f32,
     speed: f32,
     /// An encore still to sing: the calls, how many sung, when the next.
-    encore: ([u8; 8], usize, usize, f64),
+    encore: ([u8; ENCORE], usize, usize, f64),
+    /// His cards: 0 lying flat (waiting) to 1 standing off the paper (his turn).
+    cards: f32,
+    /// 0 here to 1 turned and walked off into the forest (he lost the match).
+    away: f32,
+    /// The score his marks show, and when it last went up (for the beat a feather lands with).
+    scored: (u32, f64),
 }
 
 impl Bird {
@@ -74,8 +83,70 @@ impl Bird {
             seq: 0,
             at: 0.0,
             speed: 1.0,
-            encore: ([0; 8], 0, 0, 0.0),
+            encore: ([0; ENCORE], 0, 0, 0.0),
+            cards: 0.0,
+            away: 0.0,
+            scored: (0, -10.0),
         }
+    }
+
+    /// A frame of his pose: his cards, his tail, his head, where he stands.
+    fn step(&mut self, now: &Now, lay: &Lay) {
+        let k = |tau: f32| 1.0 - (-now.dt / tau).exp();
+        if now.score != self.scored.0 {
+            let up = now.score > self.scored.0;
+            self.scored = (now.score, if up { now.t } else { -10.0 });
+        }
+        let on = |c: bool| if c { 1.0 } else { 0.0 };
+        self.cards += (on(now.cards) - self.cards) * k(0.12);
+        self.away += (on(now.out) - self.away) * k(0.7);
+        let showing = (now.dance || now.won) && !now.lost;
+        self.on_mound += (on(showing) - self.on_mound) * k(0.25);
+        self.pose.fan += (on(showing) - self.pose.fan) * k(0.3);
+        self.pose.droop += (on(now.lost) - self.pose.droop) * k(0.35);
+        let since = (now.t - self.sang.1) as f32;
+        let beak = on(since < calls::call(now.mode, self.sang.0).seconds * 0.9);
+        self.pose.beak += (beak - self.pose.beak) * k(0.04);
+        let head = if now.lost { -1.0 } else { on(now.turn) };
+        self.pose.head += (head - self.pose.head) * k(0.2);
+        self.place(now, lay, showing);
+        // the roll runs on until the piece under the arm has passed
+        self.at = (self.at + self.speed * now.dt).min(self.seq as f32);
+        if self.held.is_some_and(|h| now.t - h > LET_GO) {
+            self.held = None;
+        }
+    }
+
+    /// His dance and where his feet are: the log or the mound, a match's winner stepping on the beat, its
+    /// loser turned and walking off, smaller, into the trees toward his left.
+    fn place(&mut self, now: &Now, lay: &Lay, showing: bool) {
+        let moving = !now.still;
+        let tempo = if now.big { 5.2 } else { 3.4 };
+        let tf = now.t as f32;
+        self.pose.shiver = match (moving, now.big) {
+            (false, _) => 0.0,
+            (true, true) => 1.0,
+            (true, false) => self.pose.beak * self.pose.fan,
+        };
+        self.pose.sway = if showing && moving {
+            (tf * tempo + now.s as f32).sin() * if now.big { 1.8 } else { 1.0 }
+        } else {
+            0.0
+        };
+        self.pose.face = if now.lost { -1.0 } else { 1.0 };
+        self.pose.scale = 1.8 * lay.scale() * (1.0 - 0.3 * self.away);
+        let (p, m) = (lay.perch(), lay.mound());
+        let u = self.on_mound;
+        let mut hop = 26.0 * lay.scale() * (std::f32::consts::PI * u).sin();
+        if now.big && moving {
+            hop += 9.0 * lay.scale() * (tf * tempo * 0.5).sin().abs();
+        }
+        let at = [p[0] + (m[0] - p[0]) * u, p[1] + (m[1] - p[1]) * u + hop];
+        let w = self.away;
+        self.pose.at = [
+            at[0] - w * lay.across * 0.3,
+            at[1] + w * (lay.horizon() - at[1]) * 0.45,
+        ];
     }
 
     fn sew(&mut self, k: usize, mode: Mode, wrong: bool, secs: f32) {
@@ -91,6 +162,25 @@ impl Bird {
         self.speed = 1.0 / secs.max(0.1);
         self.seq = self.seq.wrapping_add(1);
     }
+}
+
+/// What a bird's frame needs to know of the contest.
+struct Now {
+    t: f64,
+    dt: f32,
+    still: bool,
+    dance: bool,
+    mode: Mode,
+    /// He won the round standing (or the birds' last alone), lost it; won or lost the match.
+    won: bool,
+    lost: bool,
+    big: bool,
+    out: bool,
+    /// His turn to sing; his cards up.
+    turn: bool,
+    cards: bool,
+    score: u32,
+    s: usize,
 }
 
 pub struct Lyrebirds {
@@ -200,13 +290,18 @@ impl Lyrebirds {
         self.birds[s].sang = (k, self.t);
     }
 
-    /// The winner sings the round's song back, quickly.
-    fn encore(&mut self, s: usize) {
+    /// The winner sings the round's song back, quickly; how long that takes (seconds).
+    fn encore(&mut self, s: usize) -> f64 {
         let song = self.contest.song();
-        let n = song.len().min(8);
-        let mut calls = [0u8; 8];
+        let n = song.len().min(ENCORE);
+        let mut calls = [0u8; ENCORE];
         calls[..n].copy_from_slice(&song[song.len() - n..]);
         self.birds[s].encore = (calls, n, 0, self.t + 0.35);
+        let secs: f32 = calls[..n]
+            .iter()
+            .map(|&k| calls::call(self.mode, k as usize).seconds)
+            .sum();
+        0.35 + secs as f64 / 2.2
     }
 
     fn run_encores(&mut self) {
@@ -235,7 +330,7 @@ impl Lyrebirds {
                 Event::Go => self.sound.send(Cmd::Go),
                 Event::Point(Outcome::Seat(w)) | Event::Won(Outcome::Seat(w)) => {
                     if self.birds[w].encore.1 == 0 {
-                        self.encore(w);
+                        let _ = self.encore(w);
                     }
                     ctx.feel(Haptic::Soft);
                 }
@@ -266,10 +361,9 @@ impl Lyrebirds {
         if let Some(end) = self.contest.end {
             if alone {
                 self.alone_won = end.loser().map(|l| 1 - l);
-                if let Some(w) = self.alone_won {
-                    self.encore(w);
-                }
-                self.rest_until = self.t + 3.2;
+                // they begin again as soon as the winner has sung the song back: no long silence
+                let sung = self.alone_won.map_or(0.0, |w| self.encore(w));
+                self.rest_until = self.t + (sung + 0.7).clamp(1.6, 4.0);
                 let first = end.loser().map_or(0, |l| 1 - l);
                 self.new_contest(first);
             } else {
@@ -297,151 +391,41 @@ impl Lyrebirds {
         }
     }
 
+    /// The match's winner while he stands (the whole dance is his).
+    fn champion(&self) -> Option<usize> {
+        match self.game.stage() {
+            Stage::Won {
+                outcome: Outcome::Seat(w),
+                ..
+            } => Some(w),
+            _ => None,
+        }
+    }
+
     fn animate(&mut self, dt: f64) {
-        let k = |tau: f32| 1.0 - (-(dt as f32) / tau).exp();
         let winner = self.standing();
-        let turn = self.contest.turn;
-        let dance = self.mode == Mode::Dance;
+        let champion = self.champion();
+        let open = self.contest.end.is_none()
+            && (self.game.playing() || matches!(self.game.stage(), Stage::Ready));
         for s in 0..2 {
-            let lay = self.lay(s);
-            let b = &mut self.birds[s];
             let won = winner == Some(s);
-            let lost = winner.is_some() && !won;
-            let mound = if dance || won { 1.0 } else { 0.0 };
-            b.on_mound += (mound - b.on_mound) * k(0.25);
-            let fan = if dance || won { 1.0 } else { 0.0 };
-            b.pose.fan += (fan - b.pose.fan) * k(0.3);
-            let since = (self.t - b.sang.1) as f32;
-            let beak = if since < calls::call(self.mode, b.sang.0).seconds * 0.9 {
-                1.0
-            } else {
-                0.0
-            };
-            b.pose.beak += (beak - b.pose.beak) * k(0.04);
-            let head = if lost {
-                -1.0
-            } else if turn == s && self.contest.end.is_none() {
-                1.0
-            } else {
-                0.0
-            };
-            b.pose.head += (head - b.pose.head) * k(0.2);
-            b.pose.shiver = if self.still {
-                0.0
-            } else {
-                b.pose.beak * b.pose.fan
-            };
-            b.pose.sway = if (dance || won) && !self.still {
-                (self.t as f32 * 3.4 + s as f32).sin()
-            } else {
-                0.0
-            };
-            b.pose.face = if lost { -1.0 } else { 1.0 };
-            b.pose.scale = 1.8 * lay.scale();
-            let (p, m) = (lay.perch(), lay.mound());
-            let u = b.on_mound;
-            let hop = 26.0 * lay.scale() * (std::f32::consts::PI * u).sin();
-            b.pose.at = [p[0] + (m[0] - p[0]) * u, p[1] + (m[1] - p[1]) * u + hop];
-            // the roll runs on until the piece under the arm has passed
-            let end = b.seq as f32;
-            b.at = (b.at + b.speed * dt as f32).min(end);
-            if let Some(h) = b.held {
-                if self.t - h > LET_GO {
-                    b.held = None;
-                }
-            }
-        }
-    }
-
-    fn draw_seat(&mut self, s: usize) {
-        let xf = self.xf(s);
-        let lay = self.lay(s);
-        let mut o = std::mem::take(&mut self.outline);
-        let t = &mut self.table;
-        let b = &self.birds[s];
-        bird::draw(t, &xf, &b.pose, &mut o);
-        let playing = self.game.playing() || matches!(self.game.stage(), Stage::Ready);
-        let turn = playing && self.contest.turn == s && self.contest.end.is_none();
-        let folded = if turn { self.contest.folded() } else { None };
-        for k in 0..CALLS {
-            let lift = if b.sang.0 == k {
-                (1.0 - (self.t - b.sang.1) as f32 / 0.3).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let btn = scene::Button {
-                k,
+            let now = Now {
+                t: self.t,
+                dt: dt as f32,
+                still: self.still,
+                dance: self.mode == Mode::Dance,
                 mode: self.mode,
-                tone: if turn { 1.0 } else { 0.5 },
-                fold: if folded == Some(k) { 1.0 } else { 0.0 },
-                lift,
+                won,
+                lost: winner.is_some() && !won,
+                big: champion == Some(s),
+                out: champion.is_some() && champion != Some(s),
+                turn: self.contest.turn == s && self.contest.end.is_none(),
+                cards: open && self.contest.turn == s,
+                score: self.game.scores().get(s).copied().unwrap_or(0),
+                s,
             };
-            scene::button(t, &xf, &lay, &btn, &mut o);
-        }
-        let mut pieces = [None; SEWN];
-        pieces.copy_from_slice(&b.pieces);
-        let list: [Sewn; SEWN] = std::array::from_fn(|i| {
-            pieces[i].unwrap_or(Sewn {
-                k: 0,
-                mode: Mode::Recital,
-                wrong: false,
-                seq: u32::MAX / 2,
-            })
-        });
-        scene::roll(t, &xf, &lay, &list, b.at, &mut o);
-        if turn && self.game.playing() {
-            scene::patience(t, &xf, &lay, self.contest.patience_left() as f32);
-        }
-        self.marks(s, &xf, &lay, &mut o);
-        self.outline = o;
-    }
-
-    /// The paper, the forest and both floors: everything that stays put.
-    fn lay_back(&mut self) {
-        let size = [self.size[0] as f32, self.size[1] as f32];
-        let mut o = std::mem::take(&mut self.outline);
-        self.back.clear();
-        scene::sheet(&mut self.back, size);
-        for s in 0..2 {
-            let (xf, lay) = (self.xf(s), self.lay(s));
-            scene::far(&mut self.back, &xf, &lay, 400.0 + 9.0 * s as f32, &mut o);
-        }
-        scene::trunks(&mut self.back, size, &mut o);
-        for s in 0..2 {
-            let (xf, lay) = (self.xf(s), self.lay(s));
-            scene::ground(&mut self.back, &xf, &lay, 200.0 + 50.0 * s as f32, &mut o);
-        }
-        self.outline = o;
-        self.back_for = Some(self.size);
-    }
-
-    /// The score as discs along the roll, and the count-in's discs punched out one a beat.
-    fn marks(&mut self, s: usize, xf: &Xf, lay: &Lay, o: &mut Vec<[f32; 2]>) {
-        let seat = *self.seats.seat(s);
-        let first = self.game.rules().first_to;
-        let score = self.game.scores().get(s).copied().unwrap_or(0);
-        let inset = (lay.deep - scene::BAND - 16.0) as f64;
-        let t = &mut self.table;
-        for m in rounds::tally(&seat, score, first, inset, 26.0) {
-            let q = seat.to_local(m.at);
-            let c = [q[0] as f32, q[1] as f32];
-            if m.won {
-                scene::disc_at(t, xf, c, 7.0, 300.0 + c[0], o);
-            } else {
-                scene::ring_at(t, xf, c, 7.0, o);
-            }
-        }
-        if let Stage::Countdown { left } = self.game.stage() {
-            let n = left.ceil().clamp(0.0, 3.0) as usize;
-            let y = lay.deep - scene::BAND * 0.5;
-            for i in 0..3 {
-                let c = [lay.arm_x() + 70.0 + 30.0 * i as f32, y];
-                if i < n {
-                    scene::disc_at(t, xf, c, 9.0, 310.0 + i as f32, o);
-                } else {
-                    scene::hole_at(t, xf, c, 9.0, o);
-                }
-            }
+            let lay = self.lay(s);
+            self.birds[s].step(&now, &lay);
         }
     }
 }
@@ -627,9 +611,9 @@ impl Toy for Lyrebirds {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Two superb lyrebirds in Sherbrooke Forest, Victoria. Most of a male's song is other birds' calls, copied exactly.",
-            "Sung to be heard far off, they are those birds' songs, each unlike the last. Dancing on his mound, tail over his head, only their alarm calls.",
+            "From a log he sings other birds' songs, each unlike the last. Dancing on his mound, tail over his head, he copies only their alarm calls.",
             "The rules are above.",
-            "Take your half. Copy the other bird's song call for call, then add one. A wrong copy, or a long silence, loses.",
+            "Take your half: your bird wears your colour. Press his cards to copy the other's song call for call, then add one. A wrong copy, or a long silence, loses.",
         ]))
     }
 

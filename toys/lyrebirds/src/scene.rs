@@ -21,19 +21,32 @@ const BARK: [f32; 4] = [0.50, 0.40, 0.31, 1.0];
 const CARD: [f32; 4] = [0.92, 0.88, 0.78, 1.0];
 pub const PINK: [f32; 4] = [0.90, 0.62, 0.64, 1.0];
 const THREAD: [f32; 4] = [0.93, 0.92, 0.86, 0.95];
-const RED_THREAD: [f32; 4] = [0.72, 0.18, 0.14, 1.0];
 const DISC_BLUE: [f32; 4] = [0.34, 0.47, 0.70, 1.0];
 const DISC_WHITE: [f32; 4] = [0.95, 0.95, 0.92, 1.0];
 const HOLE: [f32; 4] = [0.20, 0.14, 0.09, 1.0];
 
 /// The papers the four calls' pitch graphs are cut from: mauve and green as on the machine (its pitch
-/// graphs were "mauve and greenish paper"), and a blue and an ochre for the other two.
+/// graphs were "mauve and greenish paper"), and a blue and a black for the other two.
 pub const CALL_PAPER: [[f32; 4]; CALLS] = [
     [0.47, 0.64, 0.42, 1.0],
     [0.63, 0.48, 0.68, 1.0],
     [0.45, 0.60, 0.80, 1.0],
-    [0.86, 0.68, 0.30, 1.0],
+    [0.24, 0.23, 0.25, 1.0],
 ];
+
+/// Each player's colour: his leg bands' (Sherbrooke's males are colour-banded, Dalziell et al. 2022), and
+/// so his cards' ribbon, his half of the roll, his thread and his score: red for the near bird, yellow for
+/// the far.
+pub const BANDS: [[f32; 4]; 2] = [[0.80, 0.20, 0.15, 1.0], [0.96, 0.78, 0.16, 1.0]];
+
+fn mix(a: [f32; 4], b: [f32; 4], k: f32) -> [f32; 4] {
+    [
+        a[0] + (b[0] - a[0]) * k,
+        a[1] + (b[1] - a[1]) * k,
+        a[2] + (b[2] - a[2]) * k,
+        a[3] + (b[3] - a[3]) * k,
+    ]
+}
 
 /// One seat's layout, in its own frame (points: x across from the player's left, y from their edge in).
 #[derive(Clone, Copy, Debug)]
@@ -46,6 +59,8 @@ pub struct Lay {
 pub const BAND: f32 = 58.0;
 /// A call's piece on the roll, its width.
 pub const PIECE: f32 = 52.0;
+/// A score mark's radius (points).
+pub const MARK: f32 = 16.0;
 
 impl Lay {
     /// Button `k`'s rectangle: x, y, w, h.
@@ -88,6 +103,14 @@ impl Lay {
     }
     pub fn mound(&self) -> [f32; 2] {
         [self.across * 0.58, self.stage(0.28)]
+    }
+    /// Score mark `i`'s middle: a row beside the bird's head, under the roll.
+    pub fn mark(&self, i: usize) -> [f32; 2] {
+        let gap = 2.0 * MARK + 10.0;
+        [
+            self.across * 0.86 - gap * (2 - i.min(2)) as f32,
+            self.deep - BAND - MARK - 14.0,
+        ]
     }
     /// The tone arm's place along the roll.
     pub fn arm_x(&self) -> f32 {
@@ -331,32 +354,50 @@ pub fn graphs(
     let _ = pts;
 }
 
-/// A button: a card with the call's graphs sewn on. `tone` 1 bright (his turn) to 0.4 (waiting); `fold`
-/// 0 standing to 1 folded flat away (the call he may not add); `lift` 0..1 as it is pressed.
+/// A button: a card of stiff paper with the call's graphs sewn on, standing on a tab of its player's
+/// colour. `tone` 1 bright (his turn) to 0.5 (waiting); `stand` 0 lying flat to 1 raised off the paper
+/// (his turn: press me); `fold` 0 standing to 1 folded flat away (the call he may not add); `press` 0..1
+/// as it is pushed down; `hint` 0..1 how far it rises to say "this one next", `bob` -1..1 its pulse.
 pub struct Button {
     pub k: usize,
     pub mode: Mode,
     pub tone: f32,
+    pub stand: f32,
     pub fold: f32,
-    pub lift: f32,
+    pub press: f32,
+    pub hint: f32,
+    pub bob: f32,
+    pub band: [f32; 4],
 }
 
 pub fn button(t: &mut Table, xf: &Xf, lay: &Lay, b: &Button, o: &mut Vec<[f32; 2]>) {
     let [x, y, w, h] = lay.button(b.k);
     let h = h * (1.0 - 0.72 * b.fold);
-    let up = 3.0 * b.lift;
+    let stand = (b.stand * (1.0 - b.press) * (1.0 - b.fold)).clamp(0.0, 1.0);
+    let rise = b.hint * (5.0 + 2.5 * b.bob);
+    // how far the card is off the paper: its edge shows below it, its shadow falls longer
+    let up = 3.0 * stand + rise;
+    let lift = 0.5 + 3.0 * stand + 0.8 * rise;
     let tone = b.tone * (1.0 - 0.45 * b.fold);
-    let card = rect(xf, x, y + up, w, h);
+    // the tab it stands on: a tongue of the player's colour showing below the card, toward him
+    let tab = [
+        xf.px([x + w * 0.3, y + 4.0]),
+        xf.px([x + w * 0.36, y - 9.0]),
+        xf.px([x + w * 0.64, y - 9.0]),
+        xf.px([x + w * 0.7, y + 4.0]),
+    ];
+    let band = mix(KRAFT, b.band, 0.45 + 0.55 * tone);
+    t.piece(&tab, Sheet::Paper, band, 50.0 + b.k as f32, 0.7, 0.4);
     let shade = 0.55 + 0.45 * tone;
     let c = [CARD[0] * shade, CARD[1] * shade, CARD[2] * shade, 1.0];
-    t.piece(
-        &card,
-        Sheet::Paper,
-        c,
-        60.0 + b.k as f32,
-        1.0 + 2.0 * b.lift,
-        0.4,
-    );
+    if up > 0.3 {
+        // the card's thickness, seen as it stands off the paper
+        let edge = rect(xf, x, y, w, up + 1.0);
+        let e = [c[0] * 0.62, c[1] * 0.6, c[2] * 0.56, 1.0];
+        t.piece(&edge, Sheet::Paper, e, 64.0 + b.k as f32, 0.6, 0.3);
+    }
+    let card = rect(xf, x, y + up, w, h);
+    t.piece(&card, Sheet::Paper, c, 60.0 + b.k as f32, lift, 0.4);
     let pad = w * 0.08;
     graphs(
         t,
@@ -369,15 +410,71 @@ pub fn button(t: &mut Table, xf: &Xf, lay: &Lay, b: &Button, o: &mut Vec<[f32; 2
         70.0 + b.k as f32,
         o,
     );
-    // the stitch that holds them to the card
+    // the stitch that holds them to the card, in his colour while it is his turn
     let sy = y + up + pad * 0.35;
+    let thread = mix(THREAD, b.band, stand);
     t.stitch(
         xf.px([x + pad, sy]),
         xf.px([x + w - pad, sy]),
-        1.0,
-        THREAD,
+        1.0 + 0.8 * stand,
+        thread,
         b.k as f32,
     );
+    if b.hint > 0.05 {
+        // "this one": a running stitch of his thread round the card
+        let a = 0.4 + 0.6 * b.hint;
+        let th = [b.band[0], b.band[1], b.band[2], a];
+        let (x0, y0, x1, y1) = (x - 4.0, y + up - 4.0, x + w + 4.0, y + up + h + 4.0);
+        for (p, q) in [
+            ([x0, y0], [x1, y0]),
+            ([x1, y0], [x1, y1]),
+            ([x1, y1], [x0, y1]),
+            ([x0, y1], [x0, y0]),
+        ] {
+            t.stitch(xf.px(p), xf.px(q), 2.4, th, 80.0 + b.k as f32);
+        }
+    }
+}
+
+/// The player's ribbon the cards stand on, and a stitched thread from it, up his side, to his half of the
+/// roll: what is his, tied together.
+pub fn ribbon(t: &mut Table, xf: &Xf, lay: &Lay, band: [f32; 4], seed: f32) {
+    let [x0, y, _, h] = lay.button(0);
+    let [x3, _, w, _] = lay.button(CALLS - 1);
+    let (a, b) = (x0 - 14.0, x3 + w + 14.0);
+    let r = [
+        xf.px([a, y + h * 0.3]),
+        xf.px([b, y + h * 0.3]),
+        xf.px([b + 6.0, y + h * 0.5]),
+        xf.px([b, y + h * 0.7]),
+        xf.px([a, y + h * 0.7]),
+        xf.px([a - 6.0, y + h * 0.5]),
+    ];
+    t.piece(&r, Sheet::Paper, band, seed, 0.8, 0.3);
+    t.stitch(
+        xf.px([a + 2.0, y + h * 0.5]),
+        xf.px([b - 2.0, y + h * 0.5]),
+        1.0,
+        THREAD,
+        seed + 1.0,
+    );
+    // the tether: from the ribbon's end, up beside the floor, to the roll
+    let tx = (b + 4.0).min(lay.across - 8.0);
+    let path = [
+        [tx, y + h * 0.5],
+        [tx + 3.0, lay.horizon() * 0.6 + y * 0.4],
+        [tx - 2.0, lay.deep - BAND - 40.0],
+        [tx, lay.deep - BAND + 2.0],
+    ];
+    for i in 0..path.len() - 1 {
+        t.stitch(
+            xf.px(path[i]),
+            xf.px(path[i + 1]),
+            2.4,
+            band,
+            seed + 2.0 + i as f32,
+        );
+    }
 }
 
 /// A piece of a call sewn on the roll: which, how far along the roll (0 at the tone arm), and whether it
@@ -391,13 +488,23 @@ pub struct Sewn {
 }
 
 /// The roll's half on this side, its pieces, and the tone arm reading the one under it.
-pub fn roll(t: &mut Table, xf: &Xf, lay: &Lay, pieces: &[Sewn], at: f32, o: &mut Vec<[f32; 2]>) {
+/// His half is tinted toward his colour and edged on his side with a selvage of it.
+pub fn roll(
+    t: &mut Table,
+    xf: &Xf,
+    lay: &Lay,
+    (pieces, at): (&[Sewn], f32),
+    color: [f32; 4],
+    o: &mut Vec<[f32; 2]>,
+) {
     let y0 = lay.deep - BAND;
     let band = rect(xf, -20.0, y0, lay.across + 40.0, BAND + 2.0);
-    t.piece(&band, Sheet::Kraft, ROLL, 90.0, 1.4, 0.3);
+    t.piece(&band, Sheet::Kraft, mix(ROLL, color, 0.16), 90.0, 1.4, 0.3);
+    let edge = rect(xf, -20.0, y0 - 1.0, lay.across + 40.0, 7.0);
+    t.piece(&edge, Sheet::Paper, color, 92.0, 0.8, 0.4);
     t.stitch(
-        xf.px([0.0, y0 + 3.0]),
-        xf.px([lay.across, y0 + 3.0]),
+        xf.px([0.0, y0 + 2.5]),
+        xf.px([lay.across, y0 + 2.5]),
         1.0,
         THREAD,
         91.0,
@@ -423,7 +530,7 @@ pub fn roll(t: &mut Table, xf: &Xf, lay: &Lay, pieces: &[Sewn], at: f32, o: &mut
             o,
         );
         if p.wrong {
-            tear(t, xf, x, y0, p.seq as f32);
+            tear(t, xf, x, y0, p.seq as f32, o);
         }
         if (0.0..1.0).contains(&-off) {
             let u = -off;
@@ -446,16 +553,52 @@ pub fn roll(t: &mut Table, xf: &Xf, lay: &Lay, pieces: &[Sewn], at: f32, o: &mut
     disc_at(t, xf, disc, 6.5, 96.0, o);
 }
 
-/// A tear across a wrong piece: a dark jagged gap.
-fn tear(t: &mut Table, xf: &Xf, x: f32, y0: f32, seed: f32) {
-    let mut q = [[0.0f32; 2]; 12];
-    for i in 0..6 {
-        let y = y0 + 4.0 + (BAND - 10.0) * i as f32 / 5.0;
-        let j = (hash(seed, i as f32) - 0.5) * 10.0;
-        q[i] = xf.px([x + PIECE * 0.5 + j - 1.5, y]);
-        q[11 - i] = xf.px([x + PIECE * 0.5 + j + 1.5, y]);
+/// A tear across a wrong piece and the roll under it: a ragged gap down to the dark below, the paper's
+/// torn fibres pale along both its lips, and a corner of the piece folded back.
+fn tear(t: &mut Table, xf: &Xf, x: f32, y0: f32, seed: f32, o: &mut Vec<[f32; 2]>) {
+    const N: usize = 9;
+    let mut left = [[0.0f32; 2]; N];
+    let mut right = [[0.0f32; 2]; N];
+    let mid = x + PIECE * 0.5;
+    for i in 0..N {
+        let y = y0 - 3.0 + (BAND + 6.0) * i as f32 / (N - 1) as f32;
+        let j = (hash(seed, i as f32) - 0.5) * 16.0;
+        let open = 4.0 + 3.0 * (std::f32::consts::PI * i as f32 / (N - 1) as f32).sin();
+        left[i] = [mid + j - open - 2.0 * hash(seed + 1.0, i as f32), y];
+        right[i] = [mid + j + open + 2.0 * hash(seed + 2.0, i as f32), y];
     }
-    t.piece(&q, Sheet::Paper, HOLE, seed, 0.0, 0.0);
+    o.clear();
+    o.extend(left.iter().map(|&p| xf.px(p)));
+    o.extend(right.iter().rev().map(|&p| xf.px(p)));
+    t.piece(o, Sheet::Paper, HOLE, seed, 0.0, 0.0);
+    let fibre = [0.97, 0.95, 0.89, 0.95];
+    for (k, lip) in [left, right].iter().enumerate() {
+        let path: [[f32; 2]; N] = std::array::from_fn(|i| xf.px(lip[i]));
+        t.strip(
+            &path,
+            2.6,
+            1.8,
+            Sheet::Tissue,
+            fibre,
+            seed + 3.0 + k as f32,
+            0.0,
+        );
+    }
+    // the corner of the right half, folded back on itself: the paper's pale back showing
+    let c = right[N - 3];
+    let flap = [
+        xf.px(c),
+        xf.px([c[0] + 15.0, c[1] + 5.0]),
+        xf.px([c[0] + 5.0, c[1] + 15.0]),
+    ];
+    t.piece(
+        &flap,
+        Sheet::Paper,
+        [0.88, 0.82, 0.70, 1.0],
+        seed + 6.0,
+        1.6,
+        0.3,
+    );
 }
 
 /// A blue-and-white disc (the machine's tone-strength discs were blue and white).
@@ -472,28 +615,83 @@ pub fn hole_at(t: &mut Table, xf: &Xf, c: [f32; 2], r: f32, o: &mut Vec<[f32; 2]
     t.piece(o, Sheet::Paper, HOLE, 7.0, 0.0, 0.0);
 }
 
-/// The patience left to the bird whose turn it is: a red running stitch along his edge of the roll,
-/// shortening as he waits.
-pub fn patience(t: &mut Table, xf: &Xf, lay: &Lay, left: f32) {
+/// The patience left to the bird whose turn it is: a running stitch of his thread along his edge of the
+/// roll, shortening as he waits.
+pub fn patience(t: &mut Table, xf: &Xf, lay: &Lay, left: f32, color: [f32; 4]) {
     if left <= 0.0 {
         return;
     }
-    let y = lay.deep - BAND + 5.0;
+    let y = lay.deep - BAND + 9.0;
     let x0 = 16.0;
     let x1 = x0 + (lay.across - 32.0) * left.clamp(0.0, 1.0);
-    t.stitch(xf.px([x0, y]), xf.px([x1, y]), 3.2, RED_THREAD, 5.0);
+    let dark = [color[0] * 0.7, color[1] * 0.7, color[2] * 0.7, 1.0];
+    t.stitch(xf.px([x0, y]), xf.px([x1, y]), 3.2, dark, 5.0);
 }
 
-/// A disc's place not yet won: a ring of thread, sewn round where the disc will go.
-pub fn ring_at(t: &mut Table, xf: &Xf, c: [f32; 2], r: f32, _o: &mut [[f32; 2]]) {
-    let n = 10;
+/// One of a player's score marks beside his bird: a ring of his thread, round where a feather will go;
+/// won, a disc of his colour with a lyrebird's tail feather cut and laid on it. `fill` 0 (not won) to 1,
+/// `pop` 0..1 the beat it lands with (it arrives large and settles), `bob` a winner's nod.
+pub fn mark(t: &mut Table, xf: &Xf, c: [f32; 2], color: [f32; 4], m: Mark, o: &mut Vec<[f32; 2]>) {
+    let r = MARK;
+    let n = 14;
     for i in 0..n {
         let a0 = std::f32::consts::TAU * i as f32 / n as f32;
-        let a1 = std::f32::consts::TAU * (i as f32 + 0.6) / n as f32;
+        let a1 = std::f32::consts::TAU * (i as f32 + 0.55) / n as f32;
         let p = |a: f32| xf.px([c[0] + r * a.cos(), c[1] + r * a.sin()]);
-        t.stitch(p(a0), p(a1), 1.3, THREAD, 40.0 + i as f32);
+        t.stitch(p(a0), p(a1), 2.4, color, 40.0 + i as f32);
+    }
+    if m.fill <= 0.0 {
+        return;
+    }
+    let s = 1.0 + 0.45 * m.pop;
+    let c = [c[0], c[1] + m.bob];
+    ellipse_in(xf, c, [r * 0.92 * s, r * 0.92 * s], o);
+    t.piece(o, Sheet::Paper, color, 300.0 + c[0], 1.2 + 2.0 * m.pop, 0.3);
+    // the feather: a lyrate's broad curve with its pale windows, a fan of filaments beside it
+    let lean = 0.5 + 0.6 * m.pop;
+    let f = |u: f32, v: f32| {
+        let (sn, cs) = lean.sin_cos();
+        let (x, y) = (v * r * s, (u - 0.5) * 1.7 * r * s);
+        xf.px([c[0] + x * cs - y * sn, c[1] + x * sn + y * cs])
+    };
+    for k in 0..4 {
+        let v = -0.28 + 0.14 * k as f32;
+        let path = [f(0.0, 0.0), f(0.45, v * 0.6), f(1.0, v + 0.05)];
+        t.strip(
+            &path,
+            1.1,
+            0.6,
+            Sheet::Tissue,
+            FILAMENT,
+            320.0 + k as f32,
+            0.2,
+        );
+    }
+    let shaft = [f(0.0, 0.0), f(0.3, 0.12), f(0.65, 0.22), f(1.0, 0.1)];
+    t.strip(&shaft, 2.0, 5.5, Sheet::Paper, LYRATE, 330.0 + c[0], 0.5);
+    for w in 0..3 {
+        let u = 0.42 + 0.2 * w as f32;
+        let q = f(u, 0.18 + 0.03 * w as f32);
+        ellipse_in(xf, [0.0, 0.0], [1.3, 1.3], o);
+        let base = xf.px([0.0, 0.0]);
+        for p in o.iter_mut() {
+            *p = [p[0] - base[0] + q[0], p[1] - base[1] + q[1]];
+        }
+        t.piece(o, Sheet::Paper, WINDOW, 340.0 + w as f32, 0.0, 0.0);
     }
 }
+
+/// How a score mark stands now.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Mark {
+    pub fill: f32,
+    pub pop: f32,
+    pub bob: f32,
+}
+
+const FILAMENT: [f32; 4] = [0.95, 0.94, 0.89, 1.0];
+const LYRATE: [f32; 4] = [0.30, 0.22, 0.16, 1.0];
+const WINDOW: [f32; 4] = [0.90, 0.80, 0.62, 1.0];
 
 const FAR: [f32; 4] = [0.47, 0.36, 0.25, 1.0];
 const FARTHER: [f32; 4] = [0.51, 0.40, 0.28, 1.0];
