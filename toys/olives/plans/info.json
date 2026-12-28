@@ -1,0 +1,3 @@
+{ "_": "The demo (toy-kit info.rs): its ghost finger rubs the tree back and forth, the olives come down, then drags the net to the right and they roll into the crate; a tap closes it.", "size": [1170, 2532], "ppp": 3, "seconds": 9, "fps": 20,
+  "events": [ { "t": 1.5, "show": "demo" }, { "t": 8.4, "tap": [195, 60], "inert": true } ],
+  "shots": [ { "t": 1.4, "name": "mark" }, { "t": 3.0, "name": "rub" }, { "t": 6.2, "name": "tip" }, { "t": 8.8, "name": "closed" } ] }

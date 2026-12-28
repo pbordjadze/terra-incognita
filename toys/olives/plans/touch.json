@@ -1,0 +1,6 @@
+{ "audio": true, "_": "By touch, as on a desktop: two taps on the crown beat it with the pole there, a rub shakes the whole tree, then a drag on the net to the right tips it and the olives roll into the crate.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 30,
+  "events": [ { "t": 0.8, "tap": "crown" }, { "t": 1.6, "tap": "crown-right" },
+    { "t": 2.6, "down": [120, 300], "id": 3 }, { "t": 2.8, "move": [280, 320], "id": 3 }, { "t": 3.0, "move": [120, 300], "id": 3 }, { "t": 3.2, "move": [280, 320], "id": 3 }, { "t": 3.4, "move": [120, 300], "id": 3 }, { "t": 3.6, "move": [280, 320], "id": 3 }, { "t": 3.8, "move": [120, 300], "id": 3 }, { "t": 4.0, "up": [120, 300], "id": 3 },
+    { "t": 6.0, "down": "net", "id": 4 }, { "t": 6.6, "move": "net-right", "id": 4 }, { "t": 11.0, "up": "net-right", "id": 4 } ],
+  "film": { "from": 0, "to": 16, "every": 0.1, "fingers": true },
+  "shots": [ { "t": 0.9, "name": "struck" }, { "t": 3.5, "name": "rubbed" }, { "t": 8.0, "name": "tipped" }, { "t": 15.5, "name": "after" } ] }
