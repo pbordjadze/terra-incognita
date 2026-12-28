@@ -1,0 +1,396 @@
+//! Where everything sits on the table, in screen points: the four seats (`toy_kit::seats`, a phone flat
+//! on a table), each seat's tiles along its edge, the board in the middle, and the line of play snaking
+//! across it. The line grows from the middle both ways along the board's long rows and turns at its
+//! edges, one arm toward each end of the board, the doubles laid across as they are on a real table.
+
+use crate::game::{End, Laid, SEATS};
+use toy_kit::seats::{Edge, Seat, Seats};
+
+/// A tile's place: its middle, the unit axis from its first half to its second, its short side (points),
+/// and the numbers on its halves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub c: [f64; 2],
+    pub axis: [f64; 2],
+    pub w: f64,
+    pub first: u8,
+    pub second: u8,
+}
+
+impl Place {
+    /// The corners' box (min x, min y, max x, max y).
+    fn bounds(&self) -> [f64; 4] {
+        let (hx, hy) = (
+            (self.axis[0] * self.w).abs() + (self.axis[1] * self.w * 0.5).abs(),
+            (self.axis[1] * self.w).abs() + (self.axis[0] * self.w * 0.5).abs(),
+        );
+        [
+            self.c[0] - hx,
+            self.c[1] - hy,
+            self.c[0] + hx,
+            self.c[1] + hy,
+        ]
+    }
+    pub fn contains(&self, p: [f64; 2], pad: f64) -> bool {
+        let d = [p[0] - self.c[0], p[1] - self.c[1]];
+        let along = d[0] * self.axis[0] + d[1] * self.axis[1];
+        let across = -d[0] * self.axis[1] + d[1] * self.axis[0];
+        along.abs() <= self.w + pad && across.abs() <= self.w * 0.5 + pad
+    }
+}
+
+/// The table laid out for a screen.
+#[derive(Clone, Debug)]
+pub struct Table {
+    pub size: [f64; 2],
+    pub seats: Seats,
+    /// each seat's tile short side, and how deep its strip along the edge is
+    pub tile: [f64; SEATS],
+    pub depth: [f64; SEATS],
+    /// how far in from its edge a seat's tiles stand
+    pub inset: [f64; SEATS],
+    /// the board: x, y, w, h
+    pub board: [f64; 4],
+}
+
+impl Table {
+    pub fn new(size: [f64; 2]) -> Table {
+        let size = [size[0].max(40.0), size[1].max(40.0)];
+        let seats = Seats::facing(SEATS, size);
+        let short = size[0].min(size[1]);
+        let hw = (short * 0.082).clamp(8.0, 46.0);
+        let upright = size[1] >= size[0];
+        let mut tile = [hw; SEATS];
+        let mut depth = [0.0; SEATS];
+        let mut inset = [0.0; SEATS];
+        for (i, s) in seats.iter().enumerate() {
+            let along_long = matches!(s.edge, Edge::Left | Edge::Right) == upright;
+            if along_long {
+                tile[i] = hw * 0.8;
+            }
+            // the bottom seat stands clear of the home bar; every seat clear of the rounded corners
+            inset[i] = if s.edge == Edge::Bottom && upright {
+                hw * 0.62
+            } else {
+                hw * 0.3
+            };
+            depth[i] = inset[i] + tile[i] * 2.0 + hw * 0.75;
+        }
+        let mut edges = [0.0f64; 4]; // left, top, right, bottom
+        for (i, s) in seats.iter().enumerate() {
+            let k = match s.edge {
+                Edge::Left => 0,
+                Edge::Top => 1,
+                Edge::Right => 2,
+                Edge::Bottom => 3,
+            };
+            edges[k] = edges[k].max(depth[i]);
+        }
+        let board = [
+            edges[0],
+            edges[1],
+            (size[0] - edges[0] - edges[2]).max(10.0),
+            (size[1] - edges[1] - edges[3]).max(10.0),
+        ];
+        Table {
+            size,
+            seats,
+            tile,
+            depth,
+            inset,
+            board,
+        }
+    }
+
+    pub fn seat(&self, i: usize) -> &Seat {
+        self.seats.seat(i)
+    }
+
+    /// The seat whose strip along its edge holds a screen point.
+    pub fn strip_at(&self, p: [f64; 2]) -> Option<usize> {
+        (0..SEATS).find(|&i| {
+            let s = self.seat(i);
+            let q = s.to_local(p);
+            let across = s.size()[0];
+            q[1] >= -1.0 && q[1] <= self.depth[i] && q[0] >= 0.0 && q[0] <= across
+        })
+    }
+
+    /// The seat nearest a screen point (its edge the closest).
+    pub fn nearest(&self, p: [f64; 2]) -> usize {
+        let d = |i: usize| {
+            let s = self.seat(i);
+            let q = s.to_local(p);
+            let across = s.size()[0];
+            let off = if q[0] < 0.0 {
+                -q[0]
+            } else if q[0] > across {
+                q[0] - across
+            } else {
+                0.0
+            };
+            q[1].max(0.0) + off
+        };
+        (0..SEATS)
+            .min_by(|&a, &b| d(a).total_cmp(&d(b)))
+            .unwrap_or(0)
+    }
+
+    /// Where tile `k` of `n` in seat `i`'s hand stands (its long side toward the middle, its first half
+    /// nearer the player), lifted by `lift` points.
+    pub fn in_hand(&self, i: usize, k: usize, n: usize, lift: f64) -> Place {
+        let s = self.seat(i);
+        let w = self.tile[i];
+        let gap = w * 0.1;
+        let across = s.size()[0];
+        let pitch = (w + gap).min(across * 0.92 / n.max(1) as f64);
+        let x = across * 0.5 + (k as f64 - (n as f64 - 1.0) * 0.5) * pitch;
+        let y = self.inset[i] + w + lift;
+        let c = s.to_screen([x, y]);
+        let up = s.edge.up();
+        Place {
+            c,
+            // the first half is the one nearer the player's edge
+            axis: up,
+            w,
+            first: 0,
+            second: 0,
+        }
+    }
+
+    /// Where a seat's chalk marks go: `n` places along its edge, past its tiles.
+    pub fn marks(&self, i: usize, n: u32) -> Vec<toy_kit::rounds::Tally> {
+        let s = self.seat(i);
+        let inset = self.inset[i] + self.tile[i] * 2.0 + self.tile[i] * 0.42;
+        toy_kit::rounds::tally(s, 0, n, inset, self.tile[i] * 0.55)
+    }
+
+    /// The board's tile short side, before a long line makes it smaller.
+    fn board_tile(&self) -> f64 {
+        let [_, _, w, h] = self.board;
+        (w / 9.5).min(h / 9.5).min(self.tile[0] * 0.8)
+    }
+
+    /// The line of play's places, the first tile in the board's middle.
+    pub fn line(&self, line: &[Laid]) -> Vec<Place> {
+        let mut w = self.board_tile();
+        for _ in 0..12 {
+            if let Some(v) = snake(line, self.board, w) {
+                return v;
+            }
+            w *= 0.9;
+        }
+        snake_unbounded(line, self.board, w)
+    }
+
+    /// Where a tile would go if laid on `end` now.
+    pub fn ghost(&self, line: &[Laid], laid: Laid) -> Place {
+        let mut l: Vec<Laid> = line.to_vec();
+        l.push(laid);
+        let v = self.line(&l);
+        v[v.len() - 1]
+    }
+}
+
+/// One arm of the line: where its open end is (on the line's centre), which way it goes, and which way
+/// it turns at the board's edge (+1 down the board, -1 up).
+#[derive(Clone, Copy)]
+struct Arm {
+    c: [f64; 2],
+    d: [f64; 2],
+    turn: f64,
+    /// the arm's last tile is a double laid across (it reaches out a whole tile either side)
+    across: bool,
+}
+
+fn add(a: [f64; 2], b: [f64; 2], k: f64) -> [f64; 2] {
+    [a[0] + b[0] * k, a[1] + b[1] * k]
+}
+
+/// The line laid in a board (None if it doesn't fit at this size).
+fn snake(line: &[Laid], board: [f64; 4], w: f64) -> Option<Vec<Place>> {
+    let v = snake_unbounded(line, board, w);
+    let pad = w * 0.05;
+    let [x, y, bw, bh] = board;
+    let fits = v.iter().all(|p| {
+        let b = p.bounds();
+        b[0] >= x - pad && b[1] >= y - pad && b[2] <= x + bw + pad && b[3] <= y + bh + pad
+    });
+    fits.then_some(v)
+}
+
+fn snake_unbounded(line: &[Laid], board: [f64; 4], w: f64) -> Vec<Place> {
+    let [bx, by, bw, bh] = board;
+    // rows run across the screen, one under another, as a page is read
+    let along = [1.0, 0.0];
+    let rows = [0.0, 1.0];
+    let mid = [bx + bw * 0.5, by + bh * 0.5];
+    let lo = bx;
+    let hi = bx + bw;
+    let mut out = Vec::with_capacity(line.len());
+    let Some(first) = line.first() else {
+        return out;
+    };
+    let fd = first.tile.double();
+    let half = if fd { w * 0.5 } else { w };
+    out.push(Place {
+        c: mid,
+        axis: if fd { rows } else { along },
+        w,
+        first: first.inner,
+        second: first.outer,
+    });
+    let mut arms = [
+        Arm {
+            c: add(mid, along, -half),
+            d: [-along[0], -along[1]],
+            turn: -1.0,
+            across: fd,
+        },
+        Arm {
+            c: add(mid, along, half),
+            d: along,
+            turn: 1.0,
+            across: fd,
+        },
+    ];
+    for l in &line[1..] {
+        let a = &mut arms[if l.arm == End::A { 0 } else { 1 }];
+        let cross = l.tile.double();
+        let len = if cross { w } else { w * 2.0 };
+        // past the board's edge along the row: turn the corner (one tile across the rows), then come back
+        let tip = add(a.c, a.d, len + w * 0.1);
+        let horizontal = a.d[1].abs() < 0.5;
+        if horizontal && (tip[0] > hi || tip[0] < lo) {
+            let back = [-a.d[0], -a.d[1]];
+            let down = [rows[0] * a.turn, rows[1] * a.turn];
+            // (round a double laid across, which reaches a whole tile out from the row)
+            let off = if a.across { w } else { w * 0.5 };
+            let c = add(add(a.c, a.d, -w * 0.5), down, off);
+            out.push(Place {
+                c: add(c, down, w),
+                axis: down,
+                w,
+                first: l.inner,
+                second: l.outer,
+            });
+            let end = add(c, down, w * 2.0);
+            a.c = add(add(end, down, -w * 0.5), back, w * 0.5);
+            a.d = back;
+            a.across = false;
+            continue;
+        }
+        if cross {
+            let c = add(a.c, a.d, w * 0.5);
+            out.push(Place {
+                c,
+                axis: [-a.d[1], a.d[0]],
+                w,
+                first: l.inner,
+                second: l.outer,
+            });
+            a.c = add(a.c, a.d, w);
+            a.across = true;
+        } else {
+            out.push(Place {
+                c: add(a.c, a.d, w),
+                axis: a.d,
+                w,
+                first: l.inner,
+                second: l.outer,
+            });
+            a.c = add(a.c, a.d, w * 2.0);
+            a.across = false;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::{Game, Rng, Variant};
+
+    fn overlap(a: &Place, b: &Place) -> bool {
+        // separating axis on the two rectangles, shrunk a hair
+        let corners = |p: &Place| {
+            let n = [-p.axis[1], p.axis[0]];
+            let (l, s) = (p.w * 0.98, p.w * 0.49);
+            [
+                add(add(p.c, p.axis, l), n, s),
+                add(add(p.c, p.axis, l), n, -s),
+                add(add(p.c, p.axis, -l), n, s),
+                add(add(p.c, p.axis, -l), n, -s),
+            ]
+        };
+        let (ca, cb) = (corners(a), corners(b));
+        for p in [a, b] {
+            for ax in [p.axis, [-p.axis[1], p.axis[0]]] {
+                let pr = |c: &[[f64; 2]; 4]| {
+                    let v: Vec<f64> = c.iter().map(|q| q[0] * ax[0] + q[1] * ax[1]).collect();
+                    (
+                        v.iter().cloned().fold(f64::MAX, f64::min),
+                        v.iter().cloned().fold(f64::MIN, f64::max),
+                    )
+                };
+                let (a0, a1) = pr(&ca);
+                let (b0, b1) = pr(&cb);
+                if a1 <= b0 || b1 <= a0 {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    #[test]
+    fn long_lines_stay_on_the_board_without_overlapping() {
+        for size in [
+            [390.0, 844.0],
+            [844.0, 390.0],
+            [1024.0, 1366.0],
+            [320.0, 568.0],
+        ] {
+            let t = Table::new(size);
+            for seed in 0..40 {
+                let mut g = Game::new(Variant::default(), seed);
+                let mut r = Rng(seed);
+                while !g.hand.over() {
+                    let m = g.hand.moves();
+                    g.hand.play(m[r.below(m.len())]);
+                }
+                let v = t.line(&g.hand.line);
+                assert_eq!(v.len(), g.hand.line.len());
+                let [x, y, w, h] = t.board;
+                for p in &v {
+                    let b = p.bounds();
+                    assert!(b[0] >= x - 2.0 && b[2] <= x + w + 2.0, "{size:?} {b:?}");
+                    assert!(b[1] >= y - 2.0 && b[3] <= y + h + 2.0, "{size:?} {b:?}");
+                }
+                for i in 0..v.len() {
+                    for j in i + 1..v.len() {
+                        assert!(
+                            !overlap(&v[i], &v[j]),
+                            "{size:?} seed {seed}: {i} and {j}: {:?} {:?} {:?} {:?}",
+                            v[i],
+                            v[j],
+                            g.hand.line[i],
+                            g.hand.line[j]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_point_has_a_nearest_seat_and_strips_are_at_the_edges() {
+        let t = Table::new([390.0, 844.0]);
+        assert_eq!(t.nearest([195.0, 830.0]), 0);
+        assert_eq!(t.nearest([380.0, 420.0]), 1);
+        assert_eq!(t.nearest([195.0, 10.0]), 2);
+        assert_eq!(t.nearest([10.0, 420.0]), 3);
+        assert_eq!(t.strip_at([195.0, 800.0]), Some(0));
+        assert_eq!(t.strip_at([195.0, 420.0]), None);
+    }
+}
