@@ -52,17 +52,21 @@ impl Pilot {
             }
             if t > self.next_choice {
                 self.next_choice = t + 0.6 + self.rng.next() * 1.0;
-                if self.rng.next() < 0.45 {
+                if self.rng.next() < 0.35 {
+                    // a hold, then a good spell of sawing before it may hold again
                     self.hold_until = t + 0.6 + self.rng.next() * 0.9;
+                    self.next_choice = self.hold_until + 1.2;
                 }
             }
-            let d = [me.p[0] - hand[0], me.p[1] - hand[1]];
+            // let out: the kite away from the hook; pull in: back toward it, never through it
+            let hook = sky.crossing.unwrap_or(hand);
+            let d = [me.p[0] - hook[0], me.p[1] - hook[1]];
             let r = d[0].hypot(d[1]).max(1.0);
             let speed = me.v[0].hypot(me.v[1]);
-            if r > sky.w.deep * 0.6 || (speed < 20.0 && self.dir > 0.0 && t > self.hold_until + 0.4)
-            {
+            let blocked = speed < 20.0 && self.dir > 0.0 && t > self.hold_until + 0.4;
+            if r > sky.w.deep * 0.3 || blocked {
                 self.dir = -1.0;
-            } else if r < sky.w.deep * 0.3 {
+            } else if r < 45.0 {
                 self.dir = 1.0;
             }
             let k = self.pace * self.dir / r;
@@ -71,20 +75,57 @@ impl Pilot {
         if them.free.is_some() {
             return Some(sky.w.home(i));
         }
-        // across their line: a point on it a little past the middle, then beyond it from our side
+        // sweep the kite across their line, between their kite and their roof: the lines catch there.
+        // Aim past their line from whichever side our kite is on now.
         let line = &them.line.pts;
         let q = line[line.len() * 6 / 10];
         let a = line[line.len() / 3];
         let b = line[line.len() * 9 / 10];
-        let t_ = [b[0] - a[0], b[1] - a[1]];
-        let l = t_[0].hypot(t_[1]).max(1.0);
-        let mut n = [-t_[1] / l, t_[0] / l];
-        if n[0] * (q[0] - hand[0]) + n[1] * (q[1] - hand[1]) < 0.0 {
+        let dir = [b[0] - a[0], b[1] - a[1]];
+        let l = dir[0].hypot(dir[1]).max(1.0);
+        let mut n = [-dir[1] / l, dir[0] / l];
+        let side = dir[0] * (me.p[1] - a[1]) - dir[1] * (me.p[0] - a[0]);
+        // (n is on the side where that cross product is positive: go to the other)
+        if side > 0.0 {
             n = [-n[0], -n[1]];
         }
+        let _ = hand;
         Some([
-            q[0] + n[0] * 60.0 + self.err[0],
-            q[1] + n[1] * 60.0 + self.err[1],
+            q[0] + n[0] * 50.0 + self.err[0],
+            q[1] + n[1] * 50.0 + self.err[1],
         ])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sky::World;
+
+    /// A kite held still in the middle: the pilot gets its line across it and saws it through.
+    #[test]
+    fn it_crosses_a_held_line() {
+        let w = World {
+            across: 393.0,
+            deep: 852.0,
+        };
+        let mut s = Sky::new(w);
+        let mut p = Pilot::new(2);
+        let hold = [w.across * 0.5, w.deep * 0.45];
+        let mut cut = None;
+        for n in 0..1500 {
+            let t = n as f64 / 60.0;
+            s.k[0].want = Some(hold);
+            s.k[1].want = p.aim(&s, 1, t);
+            s.run(1.0 / 60.0, true);
+            if s.events
+                .iter()
+                .any(|e| matches!(e, crate::sky::Event::Cut(_)))
+            {
+                cut = Some(t);
+                break;
+            }
+        }
+        assert!(cut.is_some_and(|t| t < 12.0), "{cut:?}");
     }
 }

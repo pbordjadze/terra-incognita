@@ -50,6 +50,10 @@ pub struct Drawing {
     pub tally: [[([f64; 2], bool); 3]; 2],
     /// The film's clock at this drawing (for the far kites and birds).
     pub t: f64,
+    /// The lines cut, falling from the hands, and how long they've fallen.
+    pub dropped: [Option<([[f64; 2]; SEG + 1], f64)>; 2],
+    /// How long the wind has been gone (0 blowing .. 1 calm a while).
+    pub calm: f64,
 }
 
 impl Default for Drawing {
@@ -62,6 +66,8 @@ impl Default for Drawing {
             worn: [0.0; 2],
             tally: [[([0.0; 2], false); 3]; 2],
             t: 0.0,
+            calm: 0.0,
+            dropped: [None; 2],
         }
     }
 }
@@ -115,7 +121,7 @@ pub fn patang(
 }
 
 /// The far level: other people's kites over the city on both sides, and black kites circling.
-pub fn far(p: &mut Pen, w: &World, t: f64) {
+pub fn far(p: &mut Pen, w: &World, t: f64, calm: f64) {
     p.boil = 0.25;
     let colours = [
         (rgb(236, 120, 150), rgb(250, 230, 200)),
@@ -129,8 +135,8 @@ pub fn far(p: &mut Pen, w: &World, t: f64) {
             let ph = k as f64 * 1.7 + seat as f64 * 0.9;
             let x = w.across
                 * (0.1 + 0.8 * ((k as f64 * 0.23 + t * 0.012 + seat as f64 * 0.37).fract()));
-            let y =
-                w.deep * (0.215 + 0.06 * ((k * 7 % 5) as f64 / 5.0)) + 4.0 * (t * 0.8 + ph).sin();
+            let y = w.deep * (0.215 + 0.06 * ((k * 7 % 5) as f64 / 5.0) - 0.09 * calm)
+                + 4.0 * (t * 0.8 + ph).sin();
             let at = w.of_seat(seat, [x, y]);
             let nose =
                 if seat == 0 { 0.0 } else { std::f64::consts::PI } + 0.35 * (t * 1.3 + ph).sin();
@@ -330,6 +336,17 @@ pub fn fight(p: &mut Pen, d: &Drawing) {
         }
         for j in 0..SEG {
             p.line_c(pts[j], pts[j + 1], 1.4, c);
+        }
+    }
+    for i in 0..2 {
+        if let Some((pts, age)) = &d.dropped[i] {
+            let mut c = MANJA[i];
+            c[3] = (1.0 - (age - 1.2) / 0.8).clamp(0.0, 1.0) as f32;
+            if c[3] > 0.0 {
+                for j in 0..SEG {
+                    p.line_c(pts[j], pts[j + 1], 1.2, c);
+                }
+            }
         }
     }
     if let Some(x) = d.crossing {

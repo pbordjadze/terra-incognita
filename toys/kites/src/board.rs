@@ -71,6 +71,9 @@ pub fn paint(p: &mut Pen, w: &World) {
             strips(p, &pts, through(SKY[k + 1]));
         }
         brush_marks(p, w, seat, &mut rng);
+        for (x, y, r) in [(0.2, 0.30, 1.0), (0.78, 0.37, 0.75), (0.45, 0.45, 0.6)] {
+            cloud(p, w, seat, [w.across * x, deep * y], r * w.across * 0.055);
+        }
         roofline(
             p,
             w,
@@ -352,5 +355,35 @@ fn terrace(p: &mut Pen, w: &World, seat: usize, rng: &mut Rng) {
             JAALI,
         );
         x += 17.0;
+    }
+}
+
+/// A winter cloud, in two flats: cream on top, a grey-violet underside, the edge left by the brush.
+fn cloud(p: &mut Pen, w: &World, seat: usize, c: [f64; 2], r: f64) {
+    let lobes = [
+        (-1.5, 0.0, 0.55),
+        (-0.7, 0.35, 0.8),
+        (0.2, 0.5, 0.95),
+        (1.1, 0.25, 0.7),
+        (1.8, -0.05, 0.45),
+    ];
+    let shade = through(rgb(170, 184, 204));
+    let top = through(rgb(232, 232, 222));
+    for (k, col) in [(0.0, shade), (0.22, top)] {
+        for &(u, v, s) in &lobes {
+            let at = w.of_seat(seat, [c[0] + u * r, c[1] + (v + k) * r]);
+            p.disc(at, s * r, col, 0.0);
+        }
+        // a flat foot
+        let q = |u: f64, v: f64| w.of_seat(seat, [c[0] + u * r, c[1] + v * r]);
+        p.paint(
+            &[
+                q(-1.9, -0.25 + k),
+                q(2.1, -0.25 + k),
+                q(2.1, 0.1 + k),
+                q(-1.9, 0.1 + k),
+            ],
+            col,
+        );
     }
 }

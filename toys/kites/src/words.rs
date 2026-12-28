@@ -39,13 +39,13 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::real(
             "Fighter kites",
             "Manja: cotton line coated with crushed glass and rice glue",
-            "In a release fight both fliers let out line until one is cut. The line that moves spreads its wear; the held one is worn at one spot.",
+            "In a release fight both fliers let out line until one is cut. The winner calls out kai po chhe.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Fighter_kite"),
         Exhibit::place(
             "Uttarayan, Ahmedabad, Gujarat",
-            "January 14, on the roofs of the old city's pols",
-            "Climb onto a roof in the pols at sunrise and stay until the lanterns go up at night.",
+            "January 14 and 15, on the terraces of the old city's pols",
+            "The fighting heats up after lunch. Stay on the roof into the night, when kites lit with candles go up.",
         )
         .see(
             "Read about it",

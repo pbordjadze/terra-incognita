@@ -62,6 +62,7 @@ pub struct Kites {
     cheer: [f64; 2],
     lengths: [f64; 2],
     spool: [f64; 2],
+    calm: f64,
     sound: sound::Sound,
     painter: Painter,
     fill: Fill,
@@ -255,6 +256,7 @@ impl Kites {
         let mut d = Drawing {
             t: self.t,
             crossing: self.sky.crossing,
+            calm: self.calm,
             ..Default::default()
         };
         for i in 0..2 {
@@ -265,6 +267,7 @@ impl Kites {
                 free: k.free.is_some(),
             };
             d.lines[i] = k.line.pts;
+            d.dropped[i] = k.dropped;
             d.worn[i] = k.line.here();
             d.fliers[i] = Flier {
                 hand: w.hand(i),
@@ -330,7 +333,7 @@ impl Kites {
                 ink_c: cel::INK,
             };
             match level {
-                0 => cel::far(&mut p, &w, self.pose.t),
+                0 => cel::far(&mut p, &w, self.pose.t, self.pose.calm),
                 1 => cel::fliers(&mut p, &w, &self.pose),
                 _ => cel::fight(&mut p, &self.pose),
             }
@@ -379,6 +382,7 @@ impl Toy for Kites {
             cheer: [0.0; 2],
             lengths: [0.0; 2],
             spool: [0.0; 2],
+            calm: 0.0,
             sound: sound::Sound::default(),
             painter: Painter::new(&ctx.gpu),
             fill: Fill::new(&ctx.gpu),
@@ -454,6 +458,8 @@ impl Toy for Kites {
         for i in 0..2 {
             self.tug[i] = (self.tug[i] - dt * 4.0).max(0.0);
         }
+        let still = if self.sky.on[2] { -1.0 } else { 1.0 };
+        self.calm = (self.calm + still * dt / 3.0).clamp(0.0, 1.0);
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         let d = (t * rate).floor() as i64;
         if d != self.drawing || self.drawn.is_none() {
