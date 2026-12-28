@@ -1,0 +1,11 @@
+{ "_": "Two players: a touch in each half takes both birds; bottom sings, top copies and adds, and so on; top tries to repeat the last call (its button is folded and nothing happens), adds another; bottom then slips on the second call, the paper tears and top wins the round, singing the song back from its mound.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 24,
+  "events": [
+    {"t": 1.0, "tap": "bottom"}, {"t": 1.5, "tap": "top"},
+    {"t": 4.3, "tap": "bottom2"},
+    {"t": 5.4, "tap": "top2"}, {"t": 6.1, "tap": "top0"},
+    {"t": 7.2, "tap": "bottom2"}, {"t": 7.8, "tap": "bottom0"}, {"t": 8.5, "tap": "bottom3"},
+    {"t": 9.6, "tap": "top2"}, {"t": 10.2, "tap": "top0"}, {"t": 10.8, "tap": "top3"}, {"t": 11.4, "tap": "top3", "inert": true}, {"t": 12.0, "tap": "top1"},
+    {"t": 13.0, "tap": "bottom2"}, {"t": 13.6, "tap": "bottom1"}
+  ],
+  "shots": [{"t": 2.2, "name": "countdown"}, {"t": 6.3, "name": "copied"}, {"t": 11.5, "name": "folded"}, {"t": 13.9, "name": "torn"}, {"t": 15.5, "name": "encore"}],
+  "audio": true }

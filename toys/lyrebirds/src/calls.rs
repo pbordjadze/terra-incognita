@@ -116,7 +116,7 @@ const CHOP: [Note; 3] = [
 
 /// A strength's rise and fall inside a note, `w` the share it takes to rise.
 fn swell(u: f32, a: f32, b: f32) -> f32 {
-    let w = ((b - a) * 0.25).min(0.03).max(1e-4);
+    let w = ((b - a) * 0.25).clamp(1e-4, 0.03);
     ((u - a) / w).min((b - u) / w).clamp(0.0, 1.0)
 }
 

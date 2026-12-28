@@ -56,14 +56,14 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
-    pub fn next(&mut self) -> f64 {
+    pub fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn below(&mut self, n: usize) -> usize {
-        ((self.next() * n as f64) as usize).min(n.saturating_sub(1))
+        ((self.unit() * n as f64) as usize).min(n.saturating_sub(1))
     }
 }
 
@@ -87,7 +87,7 @@ pub struct Contest {
 impl Contest {
     pub fn new(first: usize, variety: bool, seed: u64) -> Contest {
         let mut rng = Rng::new(seed);
-        let wait = 0.9 + 0.5 * rng.next();
+        let wait = 0.9 + 0.5 * rng.unit();
         Contest {
             song: [0; LONGEST],
             len: 0,
@@ -165,7 +165,7 @@ impl Contest {
             self.turn = 1 - self.turn;
             self.pos = 0;
             self.quiet = 0.0;
-            self.wait = 0.8 + 0.6 * self.rng.next();
+            self.wait = 0.8 + 0.6 * self.rng.unit();
             Sung::Added
         }
     }
@@ -183,7 +183,7 @@ impl Contest {
 
     /// A self-singing bird's gap between calls of a copy (seconds).
     fn pace(&mut self) -> f64 {
-        0.42 + 0.22 * self.rng.next()
+        0.42 + 0.22 * self.rng.unit()
     }
 
     /// The call a bird singing by itself sings now, if it is time (its seat's turn and its wait over).
@@ -196,15 +196,14 @@ impl Contest {
             let right = self.song[self.pos] as usize;
             // each call of a song of n is misremembered about once in (60 / n) tries
             let slip = 0.012 * self.len as f64;
-            if self.rng.next() < slip {
+            if self.rng.unit() < slip {
                 return Some((right + 1 + self.rng.below(CALLS - 1)) % CALLS);
             }
             Some(right)
         } else {
             let last = self.len.checked_sub(1).map(|i| self.song[i] as usize);
             let mut k = self.rng.below(CALLS);
-            // (it keeps to immediate variety on its own, whatever the switch says)
-            if Some(k) == last {
+            if self.variety && Some(k) == last {
                 k = (k + 1 + self.rng.below(CALLS - 1)) % CALLS;
             }
             Some(k)
@@ -269,6 +268,28 @@ mod tests {
         c.sing(1, 1);
         assert_eq!(c.folded(), None);
         assert_eq!(c.sing(1, 1), Sung::Added);
+    }
+
+    #[test]
+    fn a_bird_alone_keeps_to_variety_only_while_the_rule_is_on() {
+        for variety in [true, false] {
+            let mut repeats = 0;
+            for seed in 0..200 {
+                let mut c = Contest::new(0, variety, seed);
+                c.sing(0, 2);
+                c.sing(1, 2);
+                // past its wait, at the add
+                c.quiet = 2.0;
+                if c.bird(1) == Some(2) {
+                    repeats += 1;
+                }
+            }
+            assert_eq!(
+                repeats == 0,
+                variety,
+                "{repeats} repeats with variety {variety}"
+            );
+        }
     }
 
     #[test]

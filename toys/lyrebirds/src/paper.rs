@@ -121,7 +121,7 @@ impl Table {
         lift: f32,
     ) {
         let n = path.len();
-        if n < 2 || n > MAX_CORNERS / 2 {
+        if !(2..=MAX_CORNERS / 2).contains(&n) {
             return;
         }
         let mut out = std::mem::take(&mut self.outline);
@@ -196,7 +196,7 @@ impl Table {
 fn cut(outline: &[[f32; 2]], seed: f32, step: f32, wobble: f32, out: &mut Vec<[f32; 2]>) {
     out.clear();
     let n = outline.len();
-    if n < 3 || n > MAX_CORNERS {
+    if !(3..=MAX_CORNERS).contains(&n) {
         return;
     }
     let mut perim = 0.0;

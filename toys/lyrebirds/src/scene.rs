@@ -478,10 +478,10 @@ pub fn patience(t: &mut Table, xf: &Xf, lay: &Lay, left: f32) {
     if left <= 0.0 {
         return;
     }
-    let y = lay.deep - BAND + 1.5;
+    let y = lay.deep - BAND + 5.0;
     let x0 = 16.0;
     let x1 = x0 + (lay.across - 32.0) * left.clamp(0.0, 1.0);
-    t.stitch(xf.px([x0, y]), xf.px([x1, y]), 2.2, RED_THREAD, 5.0);
+    t.stitch(xf.px([x0, y]), xf.px([x1, y]), 3.2, RED_THREAD, 5.0);
 }
 
 /// A disc's place not yet won: a ring of thread, sewn round where the disc will go.

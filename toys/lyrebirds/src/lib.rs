@@ -166,7 +166,6 @@ impl Lyrebirds {
                 if human {
                     self.sound.send(Cmd::Rustle { seat: s });
                 }
-                return;
             }
             Sung::Wrong => {
                 self.voice(s, k, 1.0, true);
@@ -415,7 +414,7 @@ impl Lyrebirds {
             let n = left.ceil().clamp(0.0, 3.0) as usize;
             let y = lay.deep - scene::BAND * 0.5;
             for i in 0..3 {
-                let c = [lay.arm_x() - 60.0 + 30.0 * i as f32 - 40.0, y];
+                let c = [lay.arm_x() + 70.0 + 30.0 * i as f32, y];
                 if i < n {
                     scene::disc_at(t, xf, c, 9.0, 310.0 + i as f32, o);
                 } else {
@@ -660,6 +659,33 @@ impl Toy for Lyrebirds {
                 "https://www.parks.vic.gov.au/places-to-see/parks/dandenong-ranges-national-park",
             ),
         ]
+    }
+
+    fn buttons(&self, _ctx: &Ctx) -> Vec<(String, [f64; 2])> {
+        let score = self.game.say();
+        let mut out = Vec::new();
+        for (s, side) in ["Near", "Far"].iter().enumerate() {
+            for k in 0..CALLS {
+                let name = calls::call(self.mode, k).name;
+                out.push((
+                    format!("{side} bird sings the {name}. {score}"),
+                    self.button_pt(s, k),
+                ));
+            }
+        }
+        out
+    }
+
+    fn press(&mut self, ctx: &mut Ctx, i: usize, t: f64) {
+        let (s, k) = (i / CALLS, i % CALLS);
+        if s > 1 {
+            return;
+        }
+        self.birds[s].held = Some(self.t);
+        if !self.game.touch(t) {
+            self.sing(Some(ctx), s, k);
+        }
+        self.match_events(ctx);
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
