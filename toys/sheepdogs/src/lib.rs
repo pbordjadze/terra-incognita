@@ -15,8 +15,10 @@ pub mod field;
 pub mod flock;
 pub mod game;
 pub mod ink;
+pub mod marks;
 pub mod scene;
 pub mod sound;
+pub mod stone;
 
 use flock::{Rng, RULES};
 use game::{Cue, Game};
@@ -48,8 +50,16 @@ struct Pose {
     middle: ([f64; 2], f64),
     /// a pen's gate shut (its round won)
     shut: [bool; 2],
+    /// how high each handler has thrown his cap
     cheer: [f64; 2],
     scores: [u32; 2],
+    /// seconds since each seat's last point (its newest rosette being pinned)
+    pinned: [f64; 2],
+    /// the match's winner, standing
+    champion: Option<usize>,
+    /// before a match or counting in: the drawn hands point each player to their half
+    cue: bool,
+    t: f64,
 }
 
 pub struct Sheepdogs {
@@ -60,6 +70,11 @@ pub struct Sheepdogs {
     camera: Backdrop,
     drawn: Option<i64>,
     drawing: i64,
+    /// the still field traced on three sheets, which come round in turn (`stone.rs`)
+    ground: [Vec<toy_kit::paint::Shape>; 3],
+    /// each seat's score as last seen, and when it last went up
+    seen: [u32; 2],
+    pinned_at: [f64; 2],
     pose: Pose,
     t: f64,
     size: [u32; 2],
@@ -127,25 +142,63 @@ impl Sheepdogs {
             beats,
             middle: f.middle().unwrap_or(([0.0, 0.0], 3.0)),
             shut: [0, 1].map(|k| winner == Some(k)),
-            cheer: [0, 1].map(|k| if winner == Some(k) { 1.0 } else { 0.0 }),
+            cheer: [0, 1].map(|k| match winner {
+                Some(w) if w == k && lost => 1.6 * (self.t * 3.0).sin().abs(),
+                Some(w) if w == k => 0.9 * (self.t * 4.0).sin().abs(),
+                _ => 0.0,
+            }),
             scores: [
                 sc.first().copied().unwrap_or(0),
                 sc.get(1).copied().unwrap_or(0),
             ],
+            pinned: [0, 1].map(|k| self.t - self.pinned_at[k]),
+            champion: if lost { winner } else { None },
+            cue: matches!(g.m.stage(), Stage::Ready | Stage::Countdown { .. }),
+            t: self.t,
         }
     }
 
-    /// Draws drawing number `d` on the sheet: every mark in pen and ink.
+    /// Traces the still field on its three sheets (on a new screen).
+    fn trace_ground(&mut self) {
+        let map = self.sheet_map();
+        let field = self.game.place.field();
+        for (v, g) in self.ground.iter_mut().enumerate() {
+            let mut pen = Pen::new(&mut self.painter, map, 31 + v as u64);
+            stone::ground(&mut pen, field);
+            *g = std::mem::take(&mut self.painter.shapes_over);
+        }
+    }
+
+    /// Draws drawing number `d` on the sheet: the field's tracing for this sheet, then every figure drawn
+    /// anew in pen and ink.
     fn draw_sheet(&mut self, ctx: &mut Ctx, d: i64) {
         let map = self.sheet_map();
         let seed = if self.still { 7 } else { d as u64 };
+        let traced = if self.still {
+            0
+        } else {
+            d.rem_euclid(3) as usize
+        };
+        self.painter
+            .shapes_over
+            .extend_from_slice(&self.ground[traced]);
         let field = self.game.place.field();
         let pose = &self.pose;
+        let first = self.game.m.rules().first_to;
+        let pl = self.game.place;
         let mut pen = Pen::new(&mut self.painter, map, seed);
-        scene::ground(&mut pen, field);
         for k in 0..2 {
-            scene::pen(&mut pen, field, k, pose.shut[k]);
-            scene::handler(&mut pen, field, k, pose.cheer[k]);
+            stone::pen_gate(&mut pen, field, k, pose.shut[k]);
+            marks::handler(&mut pen, field, k, pose.cheer[k]);
+        }
+        if pose.cue {
+            // a drawn hand in each half, pointing up the field from the player's own gate
+            for k in 0..2 {
+                let (front, face) = field.front(k);
+                let bob = 0.35 * (pose.t * 4.0).sin();
+                let c = [0.0, front + face * (4.6 + bob)];
+                marks::hand(&mut pen, c, marks::up(k));
+            }
         }
         if pose.beats > 0 {
             scene::rings(&mut pen, pose.middle.0, pose.middle.1, pose.beats);
@@ -156,19 +209,27 @@ impl Sheepdogs {
         for k in 0..2 {
             scene::dog(&mut pen, k, &pose.dogs[k]);
         }
-        // the score: a rosette for each round to win, pinned up beside each pen on its player's right
-        let first = self.game.m.rules().first_to;
-        let pl = self.game.place;
+        if let Some(k) = pose.champion {
+            let ([x0, y0, x1, y1], _) = field.pen(k);
+            let c = [(x0 + x1) * 0.5, (y0 + y1) * 0.5];
+            marks::burst(&mut pen, c, 3.6, 6.0, 18, pose.t);
+        }
+        // the score: a rosette for each round to win, pinned up beyond each player's right-hand wing
         for k in 0..2 {
             let seat = self.game.seats.seat(k);
-            let [across, _] = seat.size();
-            let deep = (flock::PEN_BACK + flock::PEN_D + 1.2) * pl.s;
-            let gap = 30.0;
-            let x0 = across * 0.5 + (flock::PEN_W * 0.5 + 1.4) * pl.s;
+            let o = seat.to_screen([0.0, 0.0]);
+            let i = seat.to_screen([0.0, 1.0]);
+            let l = (o[0] - i[0]).hypot(o[1] - i[1]).max(1e-6);
+            let down = [(o[0] - i[0]) / l, (o[1] - i[1]) / l];
             for i in 0..first {
-                let q = seat.to_screen([x0 + gap * i as f64, deep]);
-                let at = [q[0] * self.ppp, q[1] * self.ppp];
-                scene::rosette(&mut pen, at, 17.0 * self.ppp, i < pose.scores[k]);
+                let at = pen.sheet.px(marks::rosette_at(field, k, i));
+                let won = i < pose.scores[k];
+                let age = if i + 1 == pose.scores[k] {
+                    pose.pinned[k]
+                } else {
+                    9.0
+                };
+                marks::rosette(&mut pen, k, at, 0.55 * pl.s * self.ppp, down, won, age);
             }
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -227,7 +288,7 @@ impl Toy for Sheepdogs {
         game.cues.clear();
         game.t = 0.0;
         game.m = Match::new(toy_kit::rounds::Rules::duel());
-        Ok(Sheepdogs {
+        let mut toy = Sheepdogs {
             game,
             sound: sound::Sound::default(),
             painter: Painter::new(&ctx.gpu),
@@ -235,12 +296,17 @@ impl Toy for Sheepdogs {
             camera,
             drawn: None,
             drawing: 0,
+            ground: Default::default(),
+            seen: [0, 0],
+            pinned_at: [f64::NEG_INFINITY; 2],
             pose: Pose::default(),
             t: 0.0,
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
-        })
+        };
+        toy.trace_ground();
+        Ok(toy)
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
@@ -254,6 +320,7 @@ impl Toy for Sheepdogs {
         self.sheet = Layer::new(&ctx.gpu, self.size);
         self.camera = Backdrop::textured(&ctx.gpu, "sheepdogs print", PRINT, &self.sheet.view);
         self.drawn = None;
+        self.trace_ground();
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -273,6 +340,14 @@ impl Toy for Sheepdogs {
         self.t = t;
         self.game.update(t, dt);
         self.hear(ctx);
+        let sc = self.game.m.scores();
+        for k in 0..2 {
+            let now = sc.get(k).copied().unwrap_or(0);
+            if now > self.seen[k] {
+                self.pinned_at[k] = t;
+            }
+            self.seen[k] = now;
+        }
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         let d = (t * rate).floor() as i64;
         if d != self.drawing || self.drawn.is_none() {

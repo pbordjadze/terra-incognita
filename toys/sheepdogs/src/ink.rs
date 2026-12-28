@@ -66,7 +66,7 @@ impl<'a> Pen<'a> {
             painter,
             rng: Rng::new(seed),
             sheet,
-            wobble: 0.5,
+            wobble: 1.1,
         }
     }
 
@@ -75,40 +75,80 @@ impl<'a> Pen<'a> {
     }
 
     /// One pen stroke in pixels from `a` to `b`, `weight` points thick, of `tone` (0 ink .. 1 paper) and
-    /// opacity `alpha`: pieces that drift off the true line, the nib swelling and thinning along it.
+    /// opacity `alpha`.
     pub fn stroke_px(&mut self, a: [f64; 2], b: [f64; 2], weight: f64, tone: f32, alpha: f32) {
-        let d = [b[0] - a[0], b[1] - a[1]];
-        let len = d[0].hypot(d[1]);
-        if len < 0.3 || !len.is_finite() {
+        self.stroke_poly_px(&[a, b], weight, tone, alpha);
+    }
+
+    /// One stroke of a dip pen through the pixel points `pts`, as a hand lays it: the nib touches down with a
+    /// bead of ink and lifts thinning; a flexible steel nib spreads on a pull stroke (down the sheet toward
+    /// the hand) and closes to a hairline pushing up or sideways; and the hand never lands the line quite
+    /// where the last drawing had it, a slow wander along it and a tremor, new on every sheet.
+    pub fn stroke_poly_px(&mut self, pts: &[[f64; 2]], weight: f64, tone: f32, alpha: f32) {
+        let mut total = 0.0;
+        for w in pts.windows(2) {
+            total += (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+        }
+        if !(total > 0.3 && total.is_finite()) {
             return;
         }
         let ppp = self.ppp();
-        let n = [-d[1] / len, d[0] / len];
         let w = self.wobble * ppp;
-        let pieces = (len / (14.0 * ppp)).ceil().clamp(1.0, 24.0) as usize;
-        let bow = self.rng.signed() * w * (len / (40.0 * ppp)).min(2.0);
-        let mut last = a;
-        let mut nib = 0.85 + 0.3 * self.rng.unit();
         let c = INK[0] + (PAPER[0] - INK[0]) * tone;
         let col = pm([c, c, c, alpha]);
-        for k in 1..=pieces {
-            let u = k as f64 / pieces as f64;
-            let off = if k == pieces {
-                0.0
-            } else {
-                bow * (std::f64::consts::PI * u).sin() + self.rng.signed() * w * 0.25
-            };
-            let p = [a[0] + d[0] * u + n[0] * off, a[1] + d[1] * u + n[1] * off];
-            nib = (nib + self.rng.signed() * 0.15).clamp(0.7, 1.25);
-            let r = (0.5 * weight * ppp * nib).max(0.5);
-            self.painter.line(
-                [last[0] as f32, last[1] as f32],
-                [p[0] as f32, p[1] as f32],
-                r as f32,
-                (0.6 * ppp.sqrt()) as f32,
-                col,
-            );
-            last = p;
+        // the hand's wander: two slow waves along the stroke, their phases new each drawing
+        let (p1, p2) = (self.rng.unit() * 6.283, self.rng.unit() * 6.283);
+        let (l1, l2) = (70.0 * ppp, 26.0 * ppp);
+        let amp = (total / (30.0 * ppp)).clamp(0.35, 1.0);
+        // where the whole stroke lands this time
+        let land = [self.rng.signed() * w * 0.7, self.rng.signed() * w * 0.7];
+        // the pull stroke's way on the sheet (down and a little left, a right hand's)
+        let pull = [-0.33, 0.944];
+        let piece = 6.0 * ppp;
+        let mut walked = 0.0;
+        let mut last: Option<[f64; 2]> = None;
+        for seg in pts.windows(2) {
+            let (a, b) = (seg[0], seg[1]);
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let len = d[0].hypot(d[1]);
+            if !(len > 1e-6 && len.is_finite()) {
+                continue;
+            }
+            let t = [d[0] / len, d[1] / len];
+            let n = [-t[1], t[0]];
+            let flex = 0.55 + 0.7 * (t[0] * pull[0] + t[1] * pull[1]).abs().powf(1.5);
+            let steps = (len / piece).ceil().clamp(1.0, 40.0) as usize;
+            for k in 0..=steps {
+                if k == 0 && last.is_some() {
+                    continue;
+                }
+                let s = walked + len * k as f64 / steps as f64;
+                let off = w
+                    * amp
+                    * (0.9 * (s / l1 * 6.283 + p1).sin() + 0.45 * (s / l2 * 6.283 + p2).sin())
+                    + self.rng.signed() * w * 0.12;
+                let u = k as f64 / steps as f64;
+                let p = [
+                    a[0] + d[0] * u + n[0] * off + land[0],
+                    a[1] + d[1] * u + n[1] * off + land[1],
+                ];
+                if let Some(q) = last {
+                    // pressure along the stroke: a bead at the touch, full in the body, thinning to the lift
+                    let v = s / total;
+                    let press = 1.0 + 0.35 * (1.0 - v / 0.08).max(0.0)
+                        - 0.55 * ((v - 0.72) / 0.28).clamp(0.0, 1.0);
+                    let r = (0.5 * weight * 1.12 * ppp * flex * press).max(0.45);
+                    self.painter.line(
+                        [q[0] as f32, q[1] as f32],
+                        [p[0] as f32, p[1] as f32],
+                        r as f32,
+                        (0.6 * ppp.sqrt()) as f32,
+                        col,
+                    );
+                }
+                last = Some(p);
+            }
+            walked += len;
         }
     }
 
@@ -126,9 +166,12 @@ impl<'a> Pen<'a> {
 
     /// A pen line through field points.
     pub fn path(&mut self, pts: &[[f64; 2]], weight: f64) {
-        for w in pts.windows(2) {
-            self.line(w[0], w[1], weight);
+        let mut px = [[0.0; 2]; 72];
+        let n = pts.len().min(px.len());
+        for (q, p) in px.iter_mut().zip(pts.iter()) {
+            *q = self.sheet.px(*p);
         }
+        self.stroke_poly_px(&px[..n], weight, 0.0, 1.0);
     }
 
     /// A filled ellipse on the field, centre `c`, its axis along unit `f`, half-lengths `a` (along) and `b`
@@ -158,6 +201,25 @@ impl<'a> Pen<'a> {
         }
     }
 
+    /// A broad stroke of the brush from `a` to `b` (field metres), `r` metres either side, in `tone` (0 ink,
+    /// 1 the paper's white): a filled band with round ends.
+    pub fn dab(&mut self, a: [f64; 2], b: [f64; 2], r: f64, tone: f32) {
+        let (p, q) = (self.sheet.px(a), self.sheet.px(b));
+        let v = if tone > 0.5 { 1.0 } else { INK[0] };
+        self.painter.line(
+            [p[0] as f32, p[1] as f32],
+            [q[0] as f32, q[1] as f32],
+            (r * self.sheet.s).max(0.5) as f32,
+            (0.6 * self.ppp()) as f32,
+            pm([v, v, v, 1.0]),
+        );
+    }
+
+    /// The brush's ink along a wall: [`Pen::dab`] in ink.
+    pub fn brush(&mut self, a: [f64; 2], b: [f64; 2], r: f64) {
+        self.dab(a, b, r, 0.0);
+    }
+
     /// A round dab of ink (or of the paper's white), radius `r` metres.
     pub fn dot(&mut self, c: [f64; 2], r: f64, tone: f32) {
         let p = self.sheet.px(c);
@@ -185,6 +247,9 @@ impl<'a> Pen<'a> {
         let round = ((a.max(b) * self.sheet.s) / (2.5 * self.ppp())).clamp(16.0, 60.0) as usize;
         let n = if bumps > 0 { bumps * 6 } else { round }.min(60);
         let start = self.rng.unit() * std::f64::consts::TAU;
+        // (no two drawings of a figure the same size and round: the outline boils)
+        let a = a * (1.0 + 0.035 * self.rng.signed());
+        let b = b * (1.0 + 0.035 * self.rng.signed());
         let mut pts = [[0.0; 2]; 65];
         for (k, q) in pts.iter_mut().enumerate().take(n + 2) {
             let th = start + k as f64 / n as f64 * std::f64::consts::TAU;
@@ -195,8 +260,10 @@ impl<'a> Pen<'a> {
             };
             *q = at(c, f, a * wool * th.cos(), b * wool * th.sin());
         }
-        // (a hand closes the loop by running a little past where it began)
-        self.path(&pts[..n + 2], weight);
+        // a hand draws a round in two strokes, the second running a little past where the first began
+        let half = n / 2 + 1;
+        self.path(&pts[..=half], weight);
+        self.path(&pts[half - 1..n + 2], weight);
     }
 
     /// A freehand circle (a ring of pen strokes), radius `r` metres.
