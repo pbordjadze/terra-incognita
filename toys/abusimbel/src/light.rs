@@ -12,7 +12,7 @@ use crate::sun::{self, Ball, Beam};
 use crate::view::{View, EYE};
 
 /// The grid the matte is cut on (points).
-const CELL: f64 = 3.0;
+const CELL: f64 = 4.0;
 
 /// Cuts the sunlight's matte for the beam now, the balls in its way casting shadows: a soft dab (x, y px,
 /// light 0..1) wherever the sun reaches, into `out`; returns how much of the sanctuary's back wall is lit

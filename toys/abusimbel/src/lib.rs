@@ -145,13 +145,19 @@ impl AbuSimbel {
     /// The eyes, the crowd's mood and the sound, once a drawing.
     fn step_drawing(&mut self) {
         crowd::balls(self.t, &mut self.balls);
-        (self.bounce, self.patch) = light::cut(
-            &self.view,
-            &self.beam,
-            &self.balls,
-            self.on[0],
-            &mut self.dabs,
-        );
+        if self.tau < OUT {
+            // looking out of the temple: no matte on the sanctuary to cut
+            self.dabs.clear();
+            (self.bounce, self.patch) = (0.0, None);
+        } else {
+            (self.bounce, self.patch) = light::cut(
+                &self.view,
+                &self.beam,
+                &self.balls,
+                self.on[0],
+                &mut self.dabs,
+            );
+        }
         let faces = self.faces();
         let mut lit_most = 0.0f64;
         for (g, f) in faces.iter().enumerate() {
