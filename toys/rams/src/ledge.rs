@@ -422,7 +422,7 @@ impl Ledge {
         if !d.iter().all(|v| v.is_finite()) {
             return;
         }
-        let far = 2.0 * BRINK - BODY;
+        let far = 2.0 * BRINK;
         let d = [d[0].clamp(0.0, far), d[1].clamp(0.0, far)];
         for (r, d) in self.rams.iter_mut().zip(d) {
             *r = Ram::new();

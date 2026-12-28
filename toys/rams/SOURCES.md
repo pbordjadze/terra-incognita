@@ -101,7 +101,7 @@ Built in `sound.rs` on `toy_kit::voice`, all from the simulation and played at o
 - **hooves**: a padded coconut half on a gravel pit (a hollow knock of two modes about 430 and 1020 Hz and a
   crunch of tiny clicks through a band-pass), a hoof down every half stride, harder and quicker in a charge;
 - **the clash**: two blocks of hardwood struck (five modes from 190 to 3650 Hz, each a little off each time, a
-  burst of noise and a falling thud of body), as hard as the closing speed;
+  burst of noise and a thud of body dropping in pitch), as hard as the closing speed;
 - **the valley**: what is loud comes back off the near wall about a second later and the far slope about three
   and four seconds later, each return smeared over a few metres of rock and duller, as a crack carries across a
   mile (the sources' "heard more than a mile away"; the walls' distances are invented); the echo switch
