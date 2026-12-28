@@ -81,7 +81,7 @@ pub fn mesh(dry: f32, verts: &mut Vec<GV>, idx: &mut Vec<u32>) {
                     (n[0] / l) as f32,
                     (n[1] / l) as f32,
                     (n[2] / l) as f32,
-                    (r.next() * 50.0) as f32,
+                    (r.unit() * 50.0) as f32,
                 ],
                 c: [c[0], c[1], c[2], 0.0],
             });
@@ -120,7 +120,7 @@ fn colour(y: f64, steep: f64, dry: f32, r: &mut Rng) -> ([f32; 3], f32) {
     if steep > 0.9 && y < -0.6 || y < crate::set::RIVER_Y + 1.2 {
         // the walls' rock, banded as it was laid down, browner high up where soil washes over it
         let band = ((y * 0.7).sin() * 0.5 + 0.5) as f32;
-        let v = 0.38 + 0.08 * band + 0.06 * r.next() as f32;
+        let v = 0.38 + 0.08 * band + 0.06 * r.unit() as f32;
         let soil = smooth((y + 6.0) / 6.0) as f32;
         let h = hill(dry, r);
         let rock = [v * 1.06, v * 0.95, v * 0.84];

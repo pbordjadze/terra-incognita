@@ -107,9 +107,9 @@ fn hairs(out: &mut Vec<Blob>, p: [f64; 3], q: [f64; 3], fray: f64, c: [f32; 3], 
     let mut r = Rng::new(s as u64 + 3);
     let n = ((fray - 0.7) * 20.0).clamp(1.0, 6.0) as usize;
     for _ in 0..n {
-        let t = r.next();
+        let t = r.unit();
         let a = add(p, scale(sub(q, p), t));
-        let d = [r.signed() * 0.08, r.next() * 0.12, r.signed() * 0.08];
+        let d = [r.signed() * 0.08, r.unit() * 0.12, r.signed() * 0.08];
         out.push(Blob::new(a, 0.01, add(a, d), 0.006, c, Mat::Cord, s).moved());
     }
 }
@@ -201,8 +201,7 @@ fn arms(out: &mut Vec<Blob>, w: &Walker, b: &Bridge, chest: [f64; 3], side: [f64
     let poncho = [0.62, 0.16, 0.14];
     let skin = [0.56, 0.38, 0.27];
     for (rail, sgn) in [(4usize, -1.0), (5, 1.0)] {
-        let sh = add(chest, scale(side, 0.2 * -sgn * -1.0));
-        let sh = add(sh, scale(side, 0.0));
+        let sh = add(chest, scale(side, 0.2 * sgn));
         let want = if w.on_bridge() {
             b.at(rail, (w.x - 0.25).clamp(0.0, SPAN))
         } else {
@@ -395,10 +394,10 @@ pub fn grass(out: &mut Vec<Blob>, go: &Go, t: f64, dry: f32, rules_wind: bool) {
         };
         for side in [-1.0, 1.0] {
             for k in 0..3 {
-                let s = w - 0.5 + k as f64 * 1.6 + r.next();
+                let s = w - 0.5 + k as f64 * 1.6 + r.unit();
                 let p = [xr + side * s, ground(s, w, z) - 0.1, z + r.signed() * 0.5];
-                let tall = 0.55 + 0.3 * r.next();
-                let v = 0.85 + 0.3 * r.next() as f32;
+                let tall = 0.55 + 0.3 * r.unit();
+                let v = 0.85 + 0.3 * r.unit() as f32;
                 let c = [c0[0] * v, c0[1] * v, c0[2] * v];
                 for _ in 0..4 {
                     let bend = (wind * 0.045).clamp(-0.9, 0.9)

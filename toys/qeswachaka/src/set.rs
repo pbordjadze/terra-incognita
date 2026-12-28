@@ -18,14 +18,15 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
-    pub fn next(&mut self) -> f64 {
+    /// A number in [0, 1).
+    pub fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn signed(&mut self) -> f64 {
-        self.next() * 2.0 - 1.0
+        self.unit() * 2.0 - 1.0
     }
 }
 
@@ -91,7 +92,7 @@ pub fn smooth(x: f64) -> f64 {
 pub fn hill(dry: f32, r: &mut Rng) -> [f32; 3] {
     let wet = [0.36, 0.47, 0.22];
     let dryc = [0.66, 0.55, 0.36];
-    let v = 0.9 + 0.2 * r.next() as f32;
+    let v = 0.9 + 0.2 * r.unit() as f32;
     let mut c = [0.0; 3];
     for k in 0..3 {
         c[k] = (wet[k] + (dryc[k] - wet[k]) * dry) * v;
@@ -101,7 +102,7 @@ pub fn hill(dry: f32, r: &mut Rng) -> [f32; 3] {
 
 /// The ichu's tufts: straw in the dry months, a greener straw in the rains.
 pub fn straw(dry: f32, r: &mut Rng) -> [f32; 3] {
-    let v = 0.85 + 0.3 * r.next() as f32;
+    let v = 0.85 + 0.3 * r.unit() as f32;
     let g = [0.62, 0.62, 0.32];
     let s = [0.86, 0.72, 0.42];
     let mut c = [0.0; 3];
@@ -113,7 +114,7 @@ pub fn straw(dry: f32, r: &mut Rng) -> [f32; 3] {
 
 /// Builds the set's pieces for a season into `out` (the ground itself is ground.rs's mesh).
 pub fn build(out: &mut Vec<Blob>, dry: f32) {
-    let mut r = Rng::new(0x0e5c_a4a);
+    let mut r = Rng::new(0x00e5_ca4a);
     rocks(out, &mut r);
     slopes(out, dry, &mut r);
     river(out, &mut r);
@@ -124,21 +125,21 @@ pub fn build(out: &mut Vec<Blob>, dry: f32) {
 /// Boulders fallen from the walls: grey pebbles at their foot and in the river.
 fn rocks(out: &mut Vec<Blob>, r: &mut Rng) {
     for _ in 0..60 {
-        let z = -30.0 + r.next() * 90.0;
+        let z = -30.0 + r.unit() * 90.0;
         let w = lip(z);
         // fallen to the walls' foot, where the river rolls them
-        let s = 4.4 + r.next() * r.next() * (w - 5.0) * 0.4;
-        let side = if r.next() < 0.5 { -1.0 } else { 1.0 };
+        let s = 4.4 + r.unit() * r.unit() * (w - 5.0) * 0.4;
+        let side = if r.unit() < 0.5 { -1.0 } else { 1.0 };
         let y = ground(s, w, z);
-        let rad = 0.3 + r.next() * 0.6;
-        let v = 0.4 + 0.15 * r.next() as f32;
+        let rad = 0.3 + r.unit() * 0.6;
+        let v = 0.4 + 0.15 * r.unit() as f32;
         let p = [river_x(z) + side * (s + rad * 0.3), y - rad * 0.2, z];
         out.push(Blob::ball(
             p,
             rad,
             [v * 1.04, v * 0.96, v * 0.88],
             Mat::Stone,
-            r.next() as f32 * 70.0,
+            r.unit() as f32 * 70.0,
         ));
     }
 }
@@ -146,13 +147,13 @@ fn rocks(out: &mut Vec<Blob>, r: &mut Rng) {
 /// The ichu stuck into the slopes above the walls.
 fn slopes(out: &mut Vec<Blob>, dry: f32, r: &mut Rng) {
     for _ in 0..900 {
-        let z = -25.0 + r.next() * 85.0;
+        let z = -25.0 + r.unit() * 85.0;
         let w = lip(z);
-        let s = w - 3.0 + r.next() * 30.0;
-        let side = if r.next() < 0.5 { -1.0 } else { 1.0 };
+        let s = w - 3.0 + r.unit() * 30.0;
+        let side = if r.unit() < 0.5 { -1.0 } else { 1.0 };
         let y = ground(s, w, z);
         let p = [river_x(z) + side * s, y - 0.05, z];
-        tuft(out, p, 0.45 + 0.35 * r.next(), dry, r);
+        tuft(out, p, 0.45 + 0.35 * r.unit(), dry, r);
     }
 }
 
@@ -170,7 +171,7 @@ pub fn tuft(out: &mut Vec<Blob>, p: [f64; 3], tall: f64, dry: f32, r: &mut Rng) 
             tall * 0.008,
             c,
             Mat::Clay,
-            r.next() as f32 * 50.0,
+            r.unit() as f32 * 50.0,
         ));
     }
 }
@@ -182,9 +183,9 @@ fn river(out: &mut Vec<Blob>, r: &mut Rng) {
     while z < 70.0 {
         let xr = river_x(z);
         // stones in the stream, white where the water breaks on them
-        if r.next() < 0.45 {
+        if r.unit() < 0.45 {
             let p = [xr + r.signed() * 3.2, RIVER_Y - 0.25, z];
-            let rad = 0.35 + r.next() * 0.45;
+            let rad = 0.35 + r.unit() * 0.45;
             out.push(Blob::ball(p, rad, [0.42, 0.4, 0.37], Mat::Stone, 3.0));
             for k in 0..3 {
                 let foam = [
@@ -215,8 +216,8 @@ fn banks(out: &mut Vec<Blob>, r: &mut Rng) {
             let mut z = -2.2;
             while z <= 2.2 {
                 let x = x0 + dir * (0.4 + row as f64 * 0.25);
-                let v = 0.5 + 0.12 * r.next() as f32;
-                let rr = 0.3 + 0.06 * r.next();
+                let v = 0.5 + 0.12 * r.unit() as f32;
+                let rr = 0.3 + 0.06 * r.unit();
                 out.push(Blob::new(
                     [x, y, z],
                     rr,
@@ -224,7 +225,7 @@ fn banks(out: &mut Vec<Blob>, r: &mut Rng) {
                     rr * 0.95,
                     [v, v * 0.94, v * 0.86],
                     Mat::Stone,
-                    r.next() as f32 * 40.0,
+                    r.unit() as f32 * 40.0,
                 ));
                 z += 0.62;
             }
@@ -234,23 +235,23 @@ fn banks(out: &mut Vec<Blob>, r: &mut Rng) {
         while x < 4.2 {
             let mut z = -3.2 + if row % 2 == 1 { 0.3 } else { 0.0 };
             while z < 4.2 {
-                let rr = 0.3 + 0.08 * r.next();
+                let rr = 0.3 + 0.08 * r.unit();
                 let (px, pz) = (x0 + dir * (x + 0.08 * r.signed()), z + 0.08 * r.signed());
                 let g = ground((px - river_x(pz)).abs(), lip(pz), pz);
-                let v = 0.52 + 0.1 * r.next() as f32;
-                let warm = 0.9 + 0.08 * r.next() as f32;
-                let th = r.next() * std::f64::consts::TAU;
+                let v = 0.52 + 0.1 * r.unit() as f32;
+                let warm = 0.9 + 0.08 * r.unit() as f32;
+                let th = r.unit() * std::f64::consts::TAU;
                 let (dx, dz) = (0.1 * th.cos(), 0.1 * th.sin());
                 out.push(Blob::new(
                     [px - dx, g - rr * 0.55, pz - dz],
                     rr,
                     [px + dx, g - rr * 0.55, pz + dz],
-                    rr * (0.85 + 0.15 * r.next()),
+                    rr * (0.85 + 0.15 * r.unit()),
                     [v, v * warm, v * warm * 0.92],
                     Mat::Stone,
-                    r.next() as f32 * 40.0,
+                    r.unit() as f32 * 40.0,
                 ));
-                z += 0.5 + 0.12 * r.next();
+                z += 0.5 + 0.12 * r.unit();
             }
             x += 0.48;
             row += 1;
@@ -283,9 +284,9 @@ fn banks(out: &mut Vec<Blob>, r: &mut Rng) {
 /// Cotton-wool clouds hung on wires against the sky board.
 fn clouds(out: &mut Vec<Blob>, r: &mut Rng) {
     for k in 0..7 {
-        let x = 230.0 + 40.0 * r.next();
-        let y = 70.0 + 60.0 * r.next();
-        let z = -120.0 + k as f64 * 55.0 + 20.0 * r.next();
+        let x = 230.0 + 40.0 * r.unit();
+        let y = 70.0 + 60.0 * r.unit();
+        let z = -120.0 + k as f64 * 55.0 + 20.0 * r.unit();
         for _ in 0..6 {
             let p = [
                 x + r.signed() * 6.0,
@@ -294,7 +295,7 @@ fn clouds(out: &mut Vec<Blob>, r: &mut Rng) {
             ];
             out.push(Blob::ball(
                 p,
-                7.0 + 6.0 * r.next(),
+                7.0 + 6.0 * r.unit(),
                 [0.97, 0.96, 0.94],
                 Mat::Cotton,
                 k as f32 * 7.0,

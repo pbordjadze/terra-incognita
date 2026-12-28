@@ -72,22 +72,22 @@ impl Go {
         let mut r = Rng::new(0x9e5 ^ (n as u64).wrapping_mul(7919) ^ ((wins as u64) << 20));
         let level = wins.min(9) as f64;
         let afternoon = level >= 2.0 && n % 2 == 1;
-        let load_kg = 14.0 + 3.5 * level + 3.0 * r.next();
-        let base = 1.5 + if afternoon { 3.0 } else { 0.0 } + r.next();
+        let load_kg = 14.0 + 3.5 * level + 3.0 * r.unit();
+        let base = 1.5 + if afternoon { 3.0 } else { 0.0 } + r.unit();
         let strong = 8.0 + 1.25 * level + if afternoon { 2.0 } else { 0.0 };
         let gap = (14.0 - level).max(6.0) - if afternoon { 2.0 } else { 0.0 };
         let mut gusts = [Gust::default(); MAX_GUSTS];
         // the first gust lets a newcomer see one coming before it matters
-        let mut at = 9.0 + 3.0 * r.next();
+        let mut at = 9.0 + 3.0 * r.unit();
         for g in gusts.iter_mut() {
             *g = Gust {
                 at,
-                peak: strong * (0.75 + 0.4 * r.next()),
-                rise: 1.2 + 1.2 * r.next(),
-                hold: 0.8 + 2.0 * r.next(),
-                fall: 1.8 + 1.5 * r.next(),
+                peak: strong * (0.75 + 0.4 * r.unit()),
+                rise: 1.2 + 1.2 * r.unit(),
+                hold: 0.8 + 2.0 * r.unit(),
+                fall: 1.8 + 1.5 * r.unit(),
             };
-            at += gap * (0.6 + 0.8 * r.next()) + g.rise + g.hold;
+            at += gap * (0.6 + 0.8 * r.unit()) + g.rise + g.hold;
         }
         Go {
             n,
@@ -96,7 +96,7 @@ impl Go {
             load_kg,
             afternoon,
             base,
-            dir: if r.next() < 0.5 { -1.0 } else { 1.0 },
+            dir: if r.unit() < 0.5 { -1.0 } else { 1.0 },
             gusts,
             t: 0.0,
             over: None,
