@@ -499,7 +499,7 @@ impl Toy for Tigerfish {
             Exhibit::real(
                 "Tigerfish predating on barn swallows in flight",
                 "O'Brien, Jacobs, Evans and Smit, Journal of Fish Biology, 2014",
-                "Found while radio-tracking the fish. Up to twenty strikes a day, and about 300 swallows taken in 15 days.",
+                "Found while radio-tracking the fish. About twenty leaps a day, and some 300 swallows taken in fifteen days.",
             )
             .see(
                 "Read about the study",

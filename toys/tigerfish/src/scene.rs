@@ -90,7 +90,8 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
 }
 
 fn sun(pen: &mut Pen, sun: f64, half: f64) {
-    let c = [half * 0.5, 0.25 + sun * 2.0];
+    // (setting between the koppie and the baobab, behind neither)
+    let c = [half * 0.18, 0.25 + sun * 2.0];
     let r = 0.2;
     pen.arc(c, [r, r], 0.3, 1.04, 1.2);
     // rays, the cartoonist's dashes
