@@ -14,6 +14,7 @@ pub const FLY: f64 = 0.8;
 pub const FRESH: f64 = 0.35;
 
 impl Barrel {
+    #[allow(clippy::too_many_arguments)] // (one press's every particular, named where it is laid)
     fn job(
         &self,
         on: On,
@@ -24,6 +25,7 @@ impl Barrel {
         seed: u64,
         shown: bool,
     ) -> Job {
+        let shown = shown && !self.still;
         let steady = !self.rules[HAND];
         let (tilt, turn, slip) = crate::press::hand(seed, weight, steady);
         let w = if steady { 0.6 } else { weight };

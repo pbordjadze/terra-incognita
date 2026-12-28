@@ -56,7 +56,8 @@ fn tooth(p: vec2<f32>) -> f32 {
   let laid = sin(p.y * 6.2831853 / LAID);
   let wander = value(vec2(p.y * 0.02, 0.0), 5u) * 3.0;
   let c = fract((p.x + wander) / CHAIN) - 0.5;
-  let chain = max(1.0 - pow(c * CHAIN / 1.6, 2.0), 0.0);
+  let k = c * CHAIN / 1.6;
+  let chain = max(1.0 - k * k, 0.0);
   return clamp(0.55 * fibre + 0.32 * laid - 0.55 * chain, -1.0, 1.0);
 }
 

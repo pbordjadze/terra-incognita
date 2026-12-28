@@ -257,12 +257,12 @@ pub fn card_rows(j: &Journey, now: f64) -> Vec<Row> {
         };
         let before = |hr: f64| d < today || hr <= hour;
         let mut remarks = Vec::new();
-        if place == Kind::Barrel || aboard.is_some_and(|c| c.day == d) {
-            if call(d)
+        let here = place == Kind::Barrel || aboard.is_some_and(|c| c.day == d);
+        if here
+            && call(d)
                 .is_some_and(|c| before(c.hour) && (d > j.left_day || c.hour > hour_of(j.left)))
-            {
-                remarks.push(Kind::Bark);
-            }
+        {
+            remarks.push(Kind::Bark);
         }
         if place != Kind::Schooner {
             let (s, n) = seen(d, aboard.map(|c| c.day));

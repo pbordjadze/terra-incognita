@@ -84,7 +84,7 @@ impl Card {
             return None;
         }
         let left = r.u32()? as f64 * 60.0;
-        if !(left >= EPOCH) {
+        if left < EPOCH {
             return None;
         }
         let left = left.min(now.max(EPOCH));
