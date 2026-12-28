@@ -401,7 +401,7 @@ fn butts(b: &mut Brush, v: &View) {
 /// milling over the mount, unable to go.
 fn cloud(b: &mut Brush, v: &View, site: Option<usize>, since: f64) {
     let l = v.l;
-    let n = 260;
+    let n = 420;
     let up = (since / 1.4).clamp(0.0, 1.0);
     let (centre, spread, pour) = match site {
         Some(s) => {

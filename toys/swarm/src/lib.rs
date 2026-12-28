@@ -220,7 +220,7 @@ impl Swarm {
         for e in self.game.take_events() {
             match e {
                 game::Event::Go => {
-                    self.new_swarm(6.0);
+                    self.new_swarm(14.0);
                     self.ground_dirty = true;
                 }
                 game::Event::Point(_) | game::Event::Started | game::Event::Won(_) => {
@@ -520,9 +520,9 @@ impl Toy for Swarm {
         for (i, name) in SEAT_NAMES.iter().enumerate() {
             out.push((name.to_string(), self.side_pt(i)));
             out.push((format!("{name}-box"), self.layout.nests[i].at));
-            if let Some(p) = self.rival_pt(i) {
-                out.push((format!("{name}-rival"), p));
-            }
+            // (with no rival dancing, a dance on that side)
+            let p = self.rival_pt(i).unwrap_or_else(|| self.side_pt(i));
+            out.push((format!("{name}-rival"), p));
         }
         out
     }
@@ -548,11 +548,50 @@ impl Toy for Swarm {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "A swarm on Appledore Island, Maine, choosing a home. Each box at the table's edge is a player's.",
-            "Scouts dance for their box, and the dances send more scouts. Rivals head-butt each other's dancers. When 15 scouts are at one box at once, the swarm flies there.",
+            "A honeybee swarm on Appledore Island, Maine, choosing a new home. Each box at the table's edge is a player's.",
+            "Scouts dance for their box, and dances send more scouts. Rivals head-butt each other's dancers. When 15 scouts are at one box at once, the swarm flies there.",
             "The rules are above.",
             "Tap your side to dance. Tap a rival's dancer to stop her. Three combs win.",
         ]))
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        use info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Moonbird",
+                "John and Faith Hubley, New York, 1959",
+                "Paraffin rubbed hard on paper, watercolour ink washed over it, the wax resisting. Figures double-exposed over backgrounds made the same way.",
+            )
+            .see(
+                "Read about it at Animation Obsessive",
+                "https://animationobsessive.substack.com/p/truth-and-the-budget-have-the-last",
+            ),
+            Exhibit::sound(
+                "Moonbird's soundtrack",
+                "Mark and Ray Hubley, recorded by their parents",
+                "Two boys' own play at bedtime, taped and edited into the film. Here the swarm itself is the recording, on the same kind of tape.",
+            )
+            .see(
+                "Read about it at Skwigly",
+                "https://www.skwigly.co.uk/100-greatest-animated-shorts-moonbird-john-faith-hubley/",
+            ),
+            Exhibit::real(
+                "Group Decision Making in Honey Bee Swarms",
+                "Seeley, Visscher and Passino, American Scientist, 2006",
+                "They gave swarms nest boxes on a treeless island and counted the scouts. Fifteen at one box at once, and the swarm gets ready to fly.",
+            )
+            .see("Read the article", "https://bees.ucr.edu/media/156/download"),
+            Exhibit::place(
+                "Appledore Island, Isles of Shoals, Maine",
+                "The Shoals Marine Laboratory, Cornell and the University of New Hampshire",
+                "In summer, docents take day trips out by research boat from New Castle, New Hampshire. The rocks are rough; mind the nesting gulls.",
+            )
+            .see(
+                "See the walking tours",
+                "https://www.shoalsmarinelaboratory.org/public-programs/appledore-island-walking-tours",
+            ),
+        ]
     }
 
     fn style(&self) -> Option<info::Style> {

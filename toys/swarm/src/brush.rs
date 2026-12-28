@@ -26,11 +26,11 @@ pub mod ink {
     pub const BEE_DARK: [f32; 3] = [0.16, 0.1, 0.05];
     pub const UMBER: [f32; 3] = [0.34, 0.2, 0.09];
     pub const HONEY: [f32; 3] = [0.98, 0.72, 0.2];
-    /// the paint dots the scouts of each box carry (Seeley's team marked theirs pink and blue)
+    /// the paint dots the scouts of each box carry (Seeley's team marked theirs pink and blue; the table's four are rose, blue, white and violet)
     pub const SITE: [[f32; 3]; 4] = [
         [0.96, 0.32, 0.55],
         [0.25, 0.5, 0.98],
-        [0.98, 0.93, 0.35],
+        [0.97, 0.96, 0.9],
         [0.7, 0.42, 0.98],
     ];
 }

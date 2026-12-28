@@ -368,7 +368,7 @@ impl Synth for Tape {
             for c in 0..2 {
                 let x = self.line[i0][c] * (1.0 - fr) + self.line[i1][c] * fr;
                 // saturation, the top end rolled off, the rumble cut
-                let x = (x * 1.6).tanh() * 0.7;
+                let x = (x * 1.9).tanh() * 0.78;
                 let x = self.top[c].low(x, 8500.0, sr);
                 let lo = self.low[c].low(x, 70.0, sr);
                 o[c] = rest(x - lo);
