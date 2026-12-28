@@ -17,6 +17,8 @@ pub struct View {
     pub s: f32,
     pub y0: f32,
     pub horizon: f32,
+    /// where the deep water's darker paint begins, pixels
+    pub deep: f32,
     pub w: f32,
     pub h: f32,
     pub ppp: f32,
@@ -102,6 +104,7 @@ pub fn draw(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     let surf = surface(p);
     sea_body(s, p, &surf);
     weed(s, p, buf);
+    school(s, p, buf);
     let c = &p.cast;
     let mf = p.view.frame(c.mahi[0], c.mahi[1], c.mahi_pitch, 1.3);
     figures::mahi(s, mf, c.mahi_open, c.mahi_beat, buf);
@@ -302,7 +305,7 @@ fn sea_body(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]]) {
     let band = 0.55 * v.s.max(6.0 * v.ppp);
     let low: Vec<[f32; 2]> = surf.iter().map(|q| [q[0], q[1] + band]).collect();
     let bottom: Vec<[f32; 2]> = surf.iter().map(|q| [q[0], v.h + 4.0]).collect();
-    let deep_y = v.y0 + 5.0 * v.s;
+    let deep_y = v.deep;
     let deep: Vec<[f32; 2]> = surf
         .iter()
         .map(|q| [q[0], deep_y.max(q[1] + band)])
@@ -332,6 +335,37 @@ fn sea_body(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]]) {
             SHAFT,
             0.55,
         );
+    }
+}
+
+/// A shoal of small fish far down, darker for the depth, drifting the other way: something always under
+/// the surface besides the hunter.
+fn school(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
+    let v = &p.view;
+    if v.s < 4.0 * v.ppp {
+        return;
+    }
+    // they lie deep, so slide at half the pan, and swim slowly back against it
+    let span = 2.0 * v.w;
+    let shift = ((v.cam - p.start) as f32 * v.s * 0.5 + p.t as f32 * 0.6 * v.s).rem_euclid(span);
+    for i in 0..14u64 {
+        let x = (v.w * 1.6 * hash(i * 13 + 5) - shift).rem_euclid(span) - 0.3 * v.w;
+        let y = v.y0
+            + v.s * (3.4 + 1.6 * hash(i * 17 + 2))
+            + 0.25 * v.s * ((p.t as f32 * 0.9 + i as f32).sin());
+        let k = 0.32 * v.s * (0.8 + 0.4 * hash(i * 3));
+        buf.clear();
+        buf.extend_from_slice(&[
+            [x - k, y],
+            [x - 0.2 * k, y - 0.28 * k],
+            [x + 0.5 * k, y - 0.08 * k],
+            [x + 0.85 * k, y - 0.3 * k],
+            [x + 0.75 * k, y],
+            [x + 0.85 * k, y + 0.3 * k],
+            [x + 0.5 * k, y + 0.08 * k],
+            [x - 0.2 * k, y + 0.28 * k],
+        ]);
+        s.fill(buf, FAR_SEA, 0.5);
     }
 }
 

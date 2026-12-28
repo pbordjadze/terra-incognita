@@ -16,7 +16,7 @@ pub fn demo(at: [f64; 2]) -> Option<info::Demo> {
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "Off Speightstown, Barbados, a flying fish beats its tail on the surface fifty times a second, then glides on its fins.",
+        "Off Speightstown, Barbados, a flying fish skims on its tail to take off, then glides on its fins, about 50 m at a time.",
         "Why fly? A dolphinfish hunts it from below, a frigatebird from above, and the bird will not wet its wings.",
         "The rules are above.",
         "Hold to skim, let go to glide. Hold as it comes down and it flies on, further from a crest.",
@@ -37,7 +37,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::look(
             "El Maná",
             "Jesús de Armas, ICAIC, Havana, 1960",
-            "The first film of Cuba's new animation department, drawn in UPA's flat manner. Flat paint on cels, the colour off the line.",
+            "Begun in Havana in 1959 by a few animators with little equipment, drawing on Cuba's posters and political cartoons.",
         )
         .see(
             "Read about Cuban animation",
@@ -45,14 +45,14 @@ pub fn museum() -> Vec<Exhibit> {
         ),
         Exhibit::sound(
             "Son cubano",
-            "Havana, from the 1920s",
+            "Havana, early 20th century",
             "Claves on the clave, bongos, a tres, a güiro. Here the güiro's ridges are the tail's beats.",
         )
         .see("Read about son", "https://en.wikipedia.org/wiki/Son_cubano"),
         Exhibit::real(
             "Flying fish",
             "Exocoetidae, the warm oceans",
-            "Glides of about 50 m, and up to 400 m by dropping the tail in to taxi again. Frigatebirds take them in the air.",
+            "Glides of about 50 m, up to 400 m on the lift at the waves' edges. Frigatebirds hunt them in the air.",
         )
         .see("Read about them", "https://en.wikipedia.org/wiki/Flying_fish"),
         Exhibit::place(

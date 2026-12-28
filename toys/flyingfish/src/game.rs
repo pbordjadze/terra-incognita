@@ -453,7 +453,7 @@ impl Game {
         let m = &mut self.mahi;
         let gap = fish.x - m.x;
         // its cruising chase quickens as the round goes on, and it closes harder when far behind
-        let want = 12.0 + d / 100.0 + 0.22 * (gap - 8.0).max(0.0);
+        let want = 12.0 + d / 100.0 + 0.45 * (gap - 5.5).max(0.0);
         m.v += (want.min(24.0) - m.v) * dt * 1.2;
         let under = self.sea.height(m.x, self.t) - 1.3;
         m.y += (under - m.y) * dt * 3.0;
@@ -464,7 +464,12 @@ impl Game {
             m.lunge = None;
             return;
         }
-        let in_water = matches!(fish.state, State::Swim | State::Taxi { .. });
+        // it takes the fish in the water, or skimming slowly before it is away
+        let in_water = match fish.state {
+            State::Swim => true,
+            State::Taxi { .. } => fish.vx < 12.0,
+            _ => false,
+        };
         match m.lunge {
             Some(t) => {
                 let t = t + dt;

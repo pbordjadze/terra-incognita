@@ -63,8 +63,10 @@ pub struct FlyingFish {
     buf: Vec<[f32; 2]>,
     wake: Vec<(f64, f64)>,
     cast: Cast,
-    /// the camera's x (m) and how far it has pulled back (1: in close)
+    /// the camera's x (m), where across the picture the fish sits (0..1), and how far it has pulled back
+    /// (1: in close)
     cam: f64,
+    anchor: f64,
     zoom: f64,
     /// the frame and drawing on the sheet now
     frame: i64,
@@ -92,10 +94,11 @@ impl FlyingFish {
         let y0 = h * 0.62;
         View {
             cam: self.cam,
-            anchor: w * 0.64,
+            anchor: w * self.anchor as f32,
             s: s0 * self.zoom as f32,
             y0,
             horizon: y0 - 3.2 * s0,
+            deep: y0 + 5.0 * s0,
             w,
             h,
             ppp: self.ppp as f32,
@@ -114,10 +117,15 @@ impl FlyingFish {
         let run = (g.fish.x - g.start).max(1.0) + 16.0;
         let zoom_end = (w_m / run).min(1.0);
         self.zoom = 1.0 + (zoom_end - 1.0) * u;
+        // the fish sits further right while the dolphinfish is close behind it, so both are in the picture
+        let gap = (g.fish.x - g.mahi.x).max(0.0);
+        let room = (0.1 + (gap + 1.0) * w_m.recip()).clamp(0.55, 0.8);
+        let room = if g.on[game::MAHI] { room } else { 0.55 };
+        self.anchor += (room - self.anchor) * (dt * 1.5).min(1.0);
         // pulled back, the run's middle sits in the picture's middle
         let mid = g.start - 6.0 + run * 0.5;
         let s = self.base_scale() * self.zoom;
-        let anchor = self.size[0] as f64 * 0.64;
+        let anchor = self.size[0] as f64 * self.anchor;
         let far = mid - (self.size[0] as f64 * 0.5 - anchor) / s;
         let want = near + (far - near) * u;
         if g.over.is_some() && u <= 0.0 {
@@ -335,6 +343,7 @@ impl Toy for FlyingFish {
             wake: Vec::with_capacity(MAX_WAKE),
             cast: Cast::default(),
             cam,
+            anchor: 0.62,
             zoom: 1.0,
             frame: -1,
             drawn: None,
