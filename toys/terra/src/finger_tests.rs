@@ -277,3 +277,49 @@ fn the_earth_left_alone_is_calm_and_a_touch_is_not() {
     assert!(terra.card.is_some(), "the tap raised no card");
     assert!(!terra.calm(), "the Earth with a card up is calm");
 }
+
+/// On the web, Terra starts once the globe's data has come and the rest follows (`toy_kit::Arriving`): the
+/// Earth needs only `first_land`'s months of land, and a light whose toy's own data is still on its way raises
+/// its card once that data has come, not never (or as a toy that can't run).
+#[test]
+fn a_toy_whose_data_is_still_coming_opens_once_it_has_come() {
+    let dir = toy_kit::check::assets_dir("terra");
+    let first = first_land();
+    let skyglow = ["skyglow.json", "skyglow-land.png", "skyglow-sky.png"];
+    let later =
+        |n: &str| (n.starts_with("land-") && !first.iter().any(|f| f == n)) || skyglow.contains(&n);
+    let mut have = std::collections::HashMap::new();
+    let mut coming = Vec::new();
+    for e in std::fs::read_dir(&dir).expect("Terra's data") {
+        let n = e.expect("a file").file_name().to_string_lossy().to_string();
+        if later(&n) {
+            coming.push(n);
+        } else {
+            have.insert(n.clone(), std::fs::read(dir.join(&n)).expect("a file"));
+        }
+    }
+    let data = toy_kit::Arriving::new(have, coming.clone());
+    let gpu = toy_kit::check::gpu().expect("a GPU");
+    let mut ctx = Ctx::new(gpu, Box::new(data.clone()), 390 * 2, 844 * 2, 2.0);
+    let mut terra =
+        Terra::new(&mut ctx).expect("Terra starts without the other months and Skyglow's data");
+    while !terra.warm(&mut ctx) {}
+    terra.introduced = true;
+    let i = rooms::life_index("skyglow").expect("Skyglow's light");
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 1.0);
+    terra.raise_card(&mut ctx, i, t);
+    t = frames(&mut terra, &mut ctx, t, 1.0);
+    assert!(
+        terra.card.is_none(),
+        "a card rose for a toy whose data hasn't come"
+    );
+    for n in coming {
+        let b = std::fs::read(dir.join(&n)).expect("a file");
+        data.add(n, b);
+    }
+    frames(&mut terra, &mut ctx, t, 1.0);
+    assert!(
+        terra.card.is_some() && terra.door == i,
+        "Skyglow's card never rose once its data came"
+    );
+}
