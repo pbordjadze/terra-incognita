@@ -264,7 +264,7 @@ impl Rut {
         for i in 0..2 {
             let seat = self.seats.seat(i);
             let score = self.m.scores().get(i).copied().unwrap_or(0);
-            for (k, mark) in rounds::tally(seat, score, first, 40.0, 70.0)
+            for (k, mark) in rounds::tally(seat, score, first, 44.0, 74.0)
                 .iter()
                 .enumerate()
             {

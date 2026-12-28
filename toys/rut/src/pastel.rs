@@ -79,7 +79,7 @@ const ANTLER: Rgb = [0.88, 0.82, 0.68];
 const ANTLER_DARK: Rgb = [0.33, 0.24, 0.17];
 const SHADOW: Rgb = [0.05, 0.045, 0.06];
 const BREATH: Rgb = [0.93, 0.94, 0.98];
-const HIND: Rgb = [0.56, 0.40, 0.28];
+const HIND: Rgb = [0.72, 0.52, 0.36];
 
 /// Which way the sun's shadows fall (v, u per metre of height): low in the west across the glen.
 const SHADOW_DIR: [f64; 2] = [1.1, 0.2];
@@ -583,33 +583,29 @@ pub fn puff(c: &mut Chalk, p: &Puff) {
 pub fn hind(c: &mut Chalk, at: [f64; 2], heading: f64, won: f64) {
     let b = Body::new(at, heading);
     if won < 0.99 {
-        c.rub(b.at(0.0, 0.0), 0.42, PEAT, 0.5 * (1.0 - won) as f32);
-        c.stroke(
-            b.at(0.0, -0.4),
-            b.at(0.0, 0.35),
-            0.35,
-            HEATHER,
-            0.35 * (1.0 - won) as f32,
-        );
+        // the bed: a pale oval of flattened grass where a hind will lie
+        let a = (1.0 - won) as f32;
+        c.rub(b.at(0.0, 0.0), 0.5, PEAT, 0.6 * a);
+        for k in 0..8 {
+            let t = k as f64 / 8.0 * std::f64::consts::TAU;
+            let p = b.at(t.cos() * 0.32, t.sin() * 0.58);
+            let q = b.at((t + 0.7).cos() * 0.32, (t + 0.7).sin() * 0.58);
+            c.stroke(p, q, 0.06, LAWN_LIT, 0.7 * a);
+        }
     }
     if won <= 0.01 {
         return;
     }
     let a = won as f32;
-    c.rub(b.at(0.45, 0.1), 0.38, SHADOW, 0.8 * a);
-    c.stroke(b.at(0.0, -0.45), b.at(0.05, 0.3), 0.5, HIND, 1.2 * a);
-    c.stroke(
-        b.at(-0.16, -0.35),
-        b.at(-0.14, 0.25),
-        0.12,
-        COAT_LIT,
-        0.6 * a,
-    );
-    c.rub(b.at(0.0, -0.5), 0.12, RUMP, 0.9 * a);
+    c.rub(b.at(0.45, 0.1), 0.42, SHADOW, 0.8 * a);
+    c.rub(b.at(0.0, -0.2), 0.34, HIND, 1.4 * a);
+    c.rub(b.at(0.0, 0.15), 0.3, HIND, 1.4 * a);
+    c.stroke(b.at(-0.2, -0.4), b.at(-0.18, 0.25), 0.12, COAT_LIT, 1.0 * a);
+    c.rub(b.at(0.0, -0.5), 0.13, RUMP, 1.1 * a);
     // the head up and turned to watch, the long ears
-    c.stroke(b.at(0.05, 0.3), b.at(-0.12, 0.62), 0.16, HIND, 1.2 * a);
-    c.stroke(b.at(-0.12, 0.6), b.at(-0.3, 0.55), 0.05, HIND, 1.0 * a);
-    c.stroke(b.at(-0.12, 0.6), b.at(0.02, 0.72), 0.05, HIND, 1.0 * a);
+    c.stroke(b.at(0.05, 0.3), b.at(-0.14, 0.7), 0.17, HIND, 1.5 * a);
+    c.stroke(b.at(-0.14, 0.68), b.at(-0.34, 0.62), 0.06, HIND, 1.3 * a);
+    c.stroke(b.at(-0.14, 0.68), b.at(0.02, 0.82), 0.06, HIND, 1.3 * a);
 }
 
 /// One of the count-in's three marks between the stags: a stone chalked pale as its beat sounds.
