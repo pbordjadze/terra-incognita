@@ -8,12 +8,12 @@
 // narrow to slivers; all of it under French polish, which the lamp shines on. Round it, the games table's
 // baize, and the board's edge strung in boxwood and ebony.
 
-const HOLLY = 0xeee3c8u;      // the ice: holly, the whitest wood
+const HOLLY = 0xeef0ebu;      // the ice: holly, the whitest wood, a cool grey-white
 const BOX = 0xd9b77au;        // the sea's light squares: boxwood
 const ROSE = 0x5a2a1cu;       // its dark squares: rosewood
 const HARE = 0x5f7448u;       // green ground: harewood (sycamore dyed with iron, a silvered green)
 const SATIN = 0xd9a441u;      // dry ground: satinwood
-const BURR = 0x6b3f22u;       // high ground: walnut burr
+const BURR = 0x3f2a1du;       // high ground: walnut burr
 const EBONY = 0x17110eu;
 const KERF = 0x2a1a10u;       // the saw's kerf, filled with glue and the wood's own dust
 const BAIZE = 0x1f4a32u;
@@ -121,7 +121,7 @@ fn kerf(d: f32, w: f32) -> f32 {
     let tb = textureSampleLevel(terrainTex, linearS, G.uv, 3.0).g * 255.0 - 128.0;
     let hd = tb * 50.0 - 1700.0;
     let high = smoothstep(-0.5, 0.5, hd / max(fwidth(hd), 1e-3)) * land;
-    wood = mix(wood, hex(BURR) * (0.7 + 0.6 * burr(lp * 1.6, fwl * 1.6)), high);
+    wood = mix(wood, hex(BURR) * (0.6 + 0.9 * burr(lp * 0.45, fwl * 0.45)), high);
     // (the ice a piece of its own, cut clean, its join a kerf like every other)
     let snd = F.snow - 0.5;
     let fwsn = max(fwidth(snd), 1e-4);
@@ -133,11 +133,11 @@ fn kerf(d: f32, w: f32) -> f32 {
     wood = mix(wood, wood * vec3f(0.5, 0.36, 0.26), scorch * 0.8);
     var col = mix(sea, wood, land);
     let in_medal_l = in_medal;
-    col = mix(col, hex(KERF), kerf(dpx, 1.3) * 0.9);
+    col = mix(col, hex(KERF), kerf(dpx, 0.8 * k) * 0.95);
     col = mix(col, hex(KERF), kerf(snd / fwsn, 1.0) * 0.7 * land);
     // the medallion is one piece over everything: land and ice stop at its border
     col = mix(col, medal, in_medal_l);
-    col = mix(col, hex(KERF), kerf(hd / max(fwidth(hd), 1e-3), 1.0) * 0.6 * land);
+    col = mix(col, hex(KERF), kerf(hd / max(fwidth(hd), 1e-3), 0.6 * k) * 0.9 * land);
 
     // ---- French polish: shellac rubbed on in many thin coats, a warm depth, and the lamp's gloss on the curve
     let n = G.v;
