@@ -238,7 +238,8 @@ impl Flock {
     }
 
     fn keep_all_on_field(&mut self) {
-        let (hw, hl) = (self.field.hw - 0.6, self.field.hl - 0.6);
+        // clear of the walls' feet, as the drawing has them
+        let (hw, hl) = (self.field.hw - 1.25, self.field.hl - 1.25);
         for s in &mut self.sheep {
             if !(s.p[0].is_finite() && s.p[1].is_finite()) {
                 s.p = [0.0, 0.0];
@@ -253,7 +254,8 @@ impl Flock {
                 d.p = [0.0, 0.0];
                 d.v = [0.0, 0.0];
             }
-            d.p = [d.p[0].clamp(-hw, hw), d.p[1].clamp(-hl, hl)];
+            let (dw, dl) = (hw + 0.35, hl + 0.35);
+            d.p = [d.p[0].clamp(-dw, dw), d.p[1].clamp(-dl, dl)];
             d.p = self.field.onto(d.p, 0.5);
         }
     }
@@ -279,7 +281,7 @@ impl Flock {
 
     /// Seat k's dog makes its own plan (Strömbom's shepherd): drive the gathered flock to its gate, or
     /// collect the sheep furthest from the rest.
-    fn plan(&mut self, k: usize) -> [f64; 2] {
+    pub fn plan(&self, k: usize) -> [f64; 2] {
         let gate = self.field.gate(k);
         let mut m = [0.0, 0.0];
         let mut n = 0.0;
@@ -459,6 +461,12 @@ impl Flock {
     fn out_of_hurdles(&self, mut p: [f64; 2], r: f64) -> [f64; 2] {
         for (i, h) in self.field.barriers().into_iter().enumerate() {
             let k = i / 7;
+            // (a wing is a stone wall, thicker than a hurdle)
+            let r = if i % 7 >= 5 {
+                r + crate::field::WALL
+            } else {
+                r
+            };
             {
                 let q = on_segment(p, h);
                 let off = sub(p, q);
@@ -635,8 +643,9 @@ impl Flock {
             for s in self.field.wings(k) {
                 let off = sub(p, on_segment(p, s));
                 let l = len(off);
-                if l < 1.5 {
-                    w = add(w, mul(unit(off), (1.5 - l) / 1.5));
+                let reach = 1.5 + crate::field::WALL;
+                if l < reach {
+                    w = add(w, mul(unit(off), ((reach - l) / 1.5).min(1.0)));
                 }
             }
         }

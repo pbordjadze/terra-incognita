@@ -287,7 +287,7 @@ impl Toy for Sheepdogs {
         }
         game.cues.clear();
         game.t = 0.0;
-        game.m = Match::new(toy_kit::rounds::Rules::duel());
+        game.m = Match::new(game::rules());
         let mut toy = Sheepdogs {
             game,
             sound: sound::Sound::default(),
@@ -430,6 +430,15 @@ impl Toy for Sheepdogs {
             };
             out.push(("behind0".to_string(), behind(0)));
             out.push(("behind1".to_string(), behind(1)));
+            // where a trial dog would go now, for each seat (the plans' fingers follow it)
+            let (hw, hl) = (g.flock.field.hw - 0.8, g.flock.field.hl - 0.8);
+            for k in 0..2 {
+                let a = g.flock.plan(k);
+                out.push((
+                    format!("aim{k}"),
+                    g.place.pt([a[0].clamp(-hw, hw), a[1].clamp(-hl, hl)]),
+                ));
+            }
         }
         out
     }

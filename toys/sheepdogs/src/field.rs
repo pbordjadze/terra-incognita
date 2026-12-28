@@ -9,6 +9,8 @@ pub const PEN_W: f64 = 6.0;
 pub const PEN_D: f64 = 3.6;
 pub const GATE: f64 = 3.8;
 pub const PEN_BACK: f64 = 0.5;
+/// Half a stone wall's width at its foot (m): what a sheep or a dog keeps off its middle line.
+pub const WALL: f64 = 0.62;
 /// How far a wing runs along the field for each metre it runs across (from the pen's corner to the side).
 const WING_SLOPE: f64 = 0.75;
 
@@ -65,6 +67,8 @@ impl Field {
             [g, front, x1, front],
         ]
     }
+    /// Half a stone wall's width at its foot (m): what a sheep or a dog keeps off its middle line.
+    pub const WALL: f64 = 0.62;
     /// How far a wing runs along the field (m): never past a few metres short of the middle.
     fn rise(&self, k: usize) -> f64 {
         let (front, _) = self.front(k);
@@ -106,6 +110,7 @@ impl Field {
     /// `p` brought back onto the field from behind a wing (the corners beyond them are no one's), `margin`
     /// metres clear of it.
     pub fn onto(&self, p: [f64; 2], margin: f64) -> [f64; 2] {
+        let margin = margin + WALL;
         let mut q = p;
         for k in 0..2 {
             let (_, face) = self.front(k);

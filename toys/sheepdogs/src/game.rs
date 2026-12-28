@@ -13,6 +13,15 @@ const QUIET: f64 = 9.0;
 /// Before a match, how long a decided round stands before the flock is let out again (s).
 const READY_PAUSE: f64 = 2.5;
 
+/// The kit's duel, its round's result standing a little longer: the pen's gate shut, the handler's cap in
+/// the air, the rosette pinned.
+pub fn rules() -> Rules {
+    Rules {
+        point_pause: 2.8,
+        ..Rules::duel()
+    }
+}
+
 /// The field on the screen: seat 0's frame carries it, metres to points.
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
@@ -93,7 +102,7 @@ impl Game {
         Game {
             flock: Flock::new(place.field(), 1925),
             seats,
-            m: Match::new(Rules::duel()),
+            m: Match::new(rules()),
             place,
             finger: [None, None],
             touched: [f64::NEG_INFINITY; 2],

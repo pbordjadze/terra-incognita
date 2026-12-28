@@ -14,7 +14,7 @@ use crate::flock::Rng;
 use crate::ink::{at, Pen};
 
 /// Half a wall's width at its foot (m).
-const FOOT: f64 = 0.62;
+const FOOT: f64 = crate::field::WALL;
 /// The copes' half-length across the wall (m).
 const COPE: f64 = 0.24;
 
