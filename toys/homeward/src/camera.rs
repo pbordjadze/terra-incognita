@@ -11,6 +11,8 @@ use toy_kit::Gpu;
 
 /// Frames a second: amateur film's silent speed, every frame its own setting-up.
 pub const FRAMES_HZ: f64 = 18.0;
+/// Frames each setting-up is photographed for: on twos, as hand animation mostly was.
+pub const ON_TWOS: i64 = 2;
 /// The sheet against the screen.
 pub const SHEET: f64 = 0.5;
 
@@ -31,7 +33,9 @@ pub struct Camera {
     /// The sheet's size and the screen's, pixels.
     pub size: [u32; 2],
     pub screen: [u32; 2],
+    /// The setup last photographed, and the projector frame last exposed.
     pub shot: Option<i64>,
+    pub exposed: Option<i64>,
     pub exposure: Exposure,
 }
 
@@ -56,6 +60,7 @@ impl Camera {
             size,
             screen,
             shot: None,
+            exposed: None,
             exposure: Exposure {
                 exposure: 1.0,
                 weave: [0.0, 0.0],
