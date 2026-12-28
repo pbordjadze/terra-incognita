@@ -76,7 +76,7 @@ impl Sound {
     pub fn new(ears: Arc<Ears>) -> Sound {
         Sound {
             ears,
-            noise: Noise::new(0xba11_00f),
+            noise: Noise::new(0x0ba1_100f),
             roar: Svf::default(),
             rumble: OnePole::default(),
             flicker: OnePole::default(),
@@ -155,7 +155,7 @@ impl Sound {
         self.bass_hz = semis(ROOT * 2.0, SCALE[d % 7] + 12.0 * (d / 7) as f32);
         self.bass_env.start(0.006, 0.55);
         // brushes on two and four
-        if self.step % 2 == 0 {
+        if self.step.is_multiple_of(2) {
             self.brush_env.start(0.01, 0.16);
         }
     }
@@ -196,7 +196,7 @@ impl Synth for Sound {
             // the walk
             self.beat += dt;
             // (a swing: the off-beats come late)
-            let len = if self.step % 2 == 0 {
+            let len = if self.step.is_multiple_of(2) {
                 beat_s * 1.1
             } else {
                 beat_s * 0.9

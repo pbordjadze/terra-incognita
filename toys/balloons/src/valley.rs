@@ -60,7 +60,7 @@ impl Valley {
                     d,
                     look: look(seed, i),
                     keep,
-                    phase: 6.28 * r(i, 4),
+                    phase: std::f64::consts::TAU * r(i, 4),
                     burn: 0.0,
                     next: 8.0 * r(i, 5),
                     tethered: false,
@@ -347,15 +347,19 @@ fn pennants_and_key(
     let ppp = v.ppp;
     // the pennants of those who took the key, each in its colour, one under another
     for (i, c) in pennants.iter().enumerate() {
-        let y = top[1] + (1.4 + 2.0 * i as f32) * v.s;
+        let y = top[1] + (1.2 + 2.6 * i as f32) * v.s;
         let x = top[0];
-        let tip = [x + 3.2 * v.s, y + 0.6 * v.s];
-        wash.line([x, y], tip, 0.6 * v.s, [c[0], c[1], c[2], 1.0]);
+        let (h, l) = (2.0 * v.s, 4.2 * v.s);
+        let tip = [x + l, y + h * 0.5];
+        for k in 0..6 {
+            let at = [x, y + h * k as f32 / 5.0];
+            wash.line(at, tip, 0.22 * v.s, [c[0], c[1], c[2], 1.0]);
+        }
         wax.crayon(
-            &[[x, y - 0.5 * v.s], tip, [x, y + 0.6 * v.s]],
-            ppp,
+            &[[x, y], tip, [x, y + h]],
+            0.9 * ppp,
             INK,
-            0.7,
+            0.75,
             120 + i as u32,
             boil,
         );

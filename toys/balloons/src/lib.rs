@@ -269,7 +269,7 @@ impl Balloons {
                 let top = v.at(flight::POLE_X, flight::POLE_TOP, 1.0);
                 let grow = 1.0 - (1.0 - since / 2.5).powi(3);
                 for i in 0..12 {
-                    let a = i as f32 * 0.5236 + 0.2;
+                    let a = i as f32 * std::f32::consts::FRAC_PI_6 + 0.2;
                     let (s, c) = a.sin_cos();
                     let r0 = (1.5 + 3.0 * grow) * v.s;
                     let r1 = r0 + (1.0 + 2.0 * grow) * v.s;
@@ -317,7 +317,7 @@ impl Toy for Balloons {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let mut b = Balloons {
             paper: paper::Paper::new(&ctx.gpu, [ctx.width, ctx.height]),
-            valley: valley::Valley::new(0xA1B0_0C0),
+            valley: valley::Valley::new(0x0A1B_00C0),
             round: Round::new(3.0),
             marks: Default::default(),
             next: 0,

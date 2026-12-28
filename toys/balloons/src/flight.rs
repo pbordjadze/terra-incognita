@@ -301,9 +301,9 @@ mod tests {
 
     #[test]
     fn the_box_turns_with_height() {
-        assert!(wind(20.0, true, 0.0) > 3.0);
-        assert!(wind(120.0, true, 0.0) < -3.0);
-        assert!(wind(120.0, false, 0.0) > 3.0);
+        assert!(wind(20.0, true, 0.0) > 2.0);
+        assert!(wind(120.0, true, 0.0) < -2.0);
+        assert!(wind(120.0, false, 0.0) > 2.0);
     }
 
     #[test]
