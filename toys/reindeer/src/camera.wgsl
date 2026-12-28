@@ -61,7 +61,7 @@ fn noise2(p: vec2<f32>) -> f32 {
   let sk = floor(e / 7.0);
   let sx = hash2(vec2<f32>(sk, 2.7)) * size.x;
   let scratch = select(0.0, 1.0, hash2(vec2<f32>(sk, 9.1)) > 0.86) * (1.0 - still);
-  lum = lum + scratch * 0.16 * clamp(1.0 - abs(px.x - sx) / (0.6 * ppp), 0.0, 1.0);
+  lum = lum + scratch * 0.09 * clamp(1.0 - abs(px.x - sx) / (0.6 * ppp), 0.0, 1.0);
   let at = vec2<f32>(hash2(vec2<f32>(e, 2.0)), hash2(vec2<f32>(4.0, e))) * size;
   let speck = select(0.0, 1.0, hash2(vec2<f32>(e * 0.37, 1.0)) > 0.8) * (1.0 - still);
   lum = mix(lum, 0.9, speck * clamp(1.5 - length(px - at) / (2.0 * ppp), 0.0, 1.0));

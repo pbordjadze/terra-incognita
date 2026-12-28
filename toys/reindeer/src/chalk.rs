@@ -158,11 +158,24 @@ pub fn deer(h: &mut Hand, v: &View, d: &Deer, wake: bool) {
 }
 
 /// The antlers: a spring doe still carries hers (the bulls have cast theirs): two curved beams, a tine.
+/// Seen end on (`spread` 1) the beams part sideways into a lyre; side on they lie one over the other.
 fn antlers(h: &mut Hand, poll: [f64; 2], u: [f64; 2], k: f64, w: f64) {
+    let spread = 1.0 - u[0].abs();
     for side in [-1.0, 1.0] {
-        let b0 = at(poll, u, -0.2 * k + side * 0.4 * k, 0.4 * k);
-        let b1 = at(b0, u, -1.2 * k + side * 0.6 * k, 2.6 * k);
-        let b2 = at(b1, u, 0.6 * k, 1.6 * k);
+        let x = side * spread * k;
+        let b0 = at(
+            [poll[0] + 0.5 * x, poll[1]],
+            u,
+            -0.2 * k + side * 0.4 * k,
+            0.4 * k,
+        );
+        let b1 = at(
+            [b0[0] + 1.3 * x, b0[1]],
+            u,
+            -1.2 * k + side * 0.6 * k,
+            2.4 * k,
+        );
+        let b2 = at([b1[0] - 0.3 * x, b1[1]], u, 0.6 * k, 1.6 * k);
         h.poly(&[b0, b1, b2], w * 0.7, 0.85);
         h.line(
             at(b0, u, 0.0, 1.1 * k),
@@ -184,13 +197,27 @@ fn swimmer(
     d: &Deer,
     wake: bool,
 ) {
-    // only its back shows: a short low line, the neck up out of the water, the head and antlers
+    // only its back shows, floating high on its hollow coat: a low hump (wide when seen from behind),
+    // the neck stretched forward, the head and antlers
     let back = at(s, u, -long * 0.6, 0.2 * k);
     let withers = at(s, u, long * 0.3, 0.4 * k);
     h.line(back, withers, w * 1.1, 0.85);
-    let poll = at(withers, u, 0.8 * k, 2.4 * k);
+    let broad = 1.8 * k * (1.0 - u[0].abs());
+    if broad > 0.4 * k {
+        h.poly(
+            &[
+                [s[0] - broad, s[1] + 0.3 * k],
+                [s[0] - 0.4 * broad, s[1] - 0.5 * k],
+                [s[0] + 0.4 * broad, s[1] - 0.5 * k],
+                [s[0] + broad, s[1] + 0.3 * k],
+            ],
+            w,
+            0.8,
+        );
+    }
+    let poll = at(withers, u, 1.4 * k, 1.5 * k);
     h.line(withers, poll, w, 0.95);
-    h.line(poll, at(poll, u, 1.8 * k, -0.9 * k), w * 0.9, 0.9);
+    h.line(poll, at(poll, u, 1.8 * k, -0.7 * k), w * 0.9, 0.9);
     antlers(h, poll, u, k, w);
     // the water it pushes: a ripple either side, and the V of its wake behind
     let ripple = 2.0 * k;
@@ -220,23 +247,34 @@ fn swimmer(
 /// The boat: a small open boat, its herder at the outboard, and the rope to the lead.
 pub fn boat(h: &mut Hand, v: &View, p: [f64; 2], face: f64, lead: Option<[f64; 2]>, bell: f64) {
     let s = v.px(p);
-    let k = v.scale(p[1]) * FIG * 1.35;
+    let k = v.scale(p[1]) * FIG * 1.8;
     let u = way(face);
     let w = 0.8 * (k / (v.scale(0.0) * FIG)).sqrt();
     let long = 5.5 * k + 1.0 * k;
     let bow = at(s, u, long, 0.6 * k);
     let stern = at(s, u, -long, 0.4 * k);
-    let n = [-u[1], u[0]];
-    let beam = 2.0 * k * (0.4 + 0.6 * u[1].abs());
+    // across it, foreshortened as the heading is
+    let n = [-face.sin(), -face.cos() * 0.3];
+    // its beam, seen whole from astern
+    let beam = 2.2 * k;
     let side = |sgn: f64| [s[0] + n[0] * beam * sgn, s[1] + n[1] * beam * sgn + 0.6 * k];
-    h.poly(&[stern, side(1.0), bow, side(-1.0), stern], w * 1.1, 0.95);
+    h.poly(&[stern, side(1.0), bow, side(-1.0), stern], w * 0.9, 0.95);
+    // the water at its sides, and the thwart across
+    h.line(side(-1.15), side(-0.6), w * 0.45, 0.4);
+    h.line(side(0.6), side(1.15), w * 0.45, 0.4);
+    h.line(
+        at(side(-0.8), u, 0.0, 0.3 * k),
+        at(side(0.8), u, 0.0, 0.3 * k),
+        w * 0.6,
+        0.7,
+    );
     // the herder, sitting at the stern with a hand on the tiller
     let seat = at(stern, u, 1.5 * k, 0.6 * k);
-    let head = at(seat, u, 0.0, 4.2 * k);
-    h.line(seat, at(head, u, 0.0, -1.1 * k), w * 1.3, 0.95);
-    h.ring(head, 0.9 * k, w * 0.8, 0.9);
+    let head = at(seat, u, 0.0, 3.0 * k);
+    h.line(seat, at(head, u, 0.0, -0.8 * k), w * 1.0, 0.95);
+    h.ring(head, 0.65 * k, w * 0.6, 0.9);
     h.line(
-        at(seat, u, 0.0, 2.6 * k),
+        at(seat, u, 0.0, 1.9 * k),
         at(stern, u, -0.8 * k, 0.8 * k),
         w * 0.7,
         0.8,

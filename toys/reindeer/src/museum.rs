@@ -8,7 +8,7 @@ pub fn labels() -> Vec<Exhibit> {
         Exhibit::look(
             "Roald Amundsen på sydpolen",
             "Sverre Halvorsen, Fram Film, Kristiania, 1913",
-            "Norway's oldest surviving animation: a lightning sketch in chalk on a blackboard, filmed as it grew.",
+            "Norway's first animated film, by his own account: a lightning sketch in chalk on a blackboard, filmed as it grew.",
         )
         .see(
             "Read about him",
@@ -16,8 +16,8 @@ pub fn labels() -> Vec<Exhibit> {
         ),
         Exhibit::sound(
             "Karl Tirén's phonograph",
-            "Swedish Sápmi, 1913–15",
-            "A phonograph and wax cylinders bought in Berlin, the first recordings made in Sápmi. Here the horn hears only the herd.",
+            "Sápmi, 1913–15",
+            "He recorded over a hundred joikers on a phonograph's wax cylinders. Here the horn hears only the herd and the water.",
         )
         .see(
             "Read about the collection",

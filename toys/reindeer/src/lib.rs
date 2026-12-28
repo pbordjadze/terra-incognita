@@ -1,11 +1,11 @@
-//! Reindeer (a working title): each spring the Sámi herders of Fála swim their reindeer across
+//! Reindeer (a working title): each spring Sámi herders swim their reindeer across
 //! Kvalsundet, the sound between Finnmark's mainland and Kvaløya, to calve and summer on the island. One
 //! lead animal is roped behind a boat; the rest follow it in, one after another, and the tide carries
 //! them. A finger drags the boat: lead the herd in together and across, up into the current, so the last
 //! of them still land on the beach and not far down the coast; lead too fast and the herd balks at the
 //! edge and turns back. A tap rings the boat's bell. Each go is a new herd, a little harder.
 //!
-//! It is drawn as Sverre Halvorsen drew Norway's oldest surviving animation, *Roald Amundsen på
+//! It is drawn as Sverre Halvorsen drew what he called Norway's first animated film, *Roald Amundsen på
 //! sydpolen* (Fram Film, Kristiania, 1913): a lightning sketch in chalk on a blackboard, the camera
 //! cranked as the drawing grew. Each go is chalked in stroke by stroke (`scene.rs`); what moves is wiped
 //! with a cloth and drawn again twelve times a second, each wiping leaving its ghost (`chalk.rs`); the

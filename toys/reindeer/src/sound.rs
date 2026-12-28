@@ -98,7 +98,6 @@ struct Horn {
     bell: [Partial; 5],
     /// the knees' clicks and the hooves: an impulse into two ringing bands
     click: [Svf; 2],
-    hoof: Svf,
     water: [Svf; 2],
     motor: f32,
     motor_f: Svf,
@@ -127,7 +126,6 @@ impl Horn {
             grunts: [Grunt::default(); GRUNTS],
             bell: [Partial::default(); 5],
             click: [Svf::default(); 2],
-            hoof: Svf::default(),
             water: [Svf::default(); 2],
             motor: 0.0,
             motor_f: Svf::default(),
@@ -232,8 +230,7 @@ impl Horn {
         }
         let c0 = self.click[0].tick(x, 2900.0, 0.12, self.rate).band;
         let c1 = self.click[1].tick(x, 1700.0, 0.2, self.rate).band;
-        let hoof = self.hoof.tick(0.0, 650.0, 0.5, self.rate).band;
-        let mut s = (c0 + 0.6 * c1) * 0.55 + hoof * 0.5;
+        let mut s = (c0 + 0.6 * c1) * 0.55;
         // grunts, more the more of them move; snorts from the swimmers
         if self.n.uniform() < (0.12 * (walking + milling) + 0.3 * swimming).powf(0.8) * dt {
             let a = 0.35 + 0.35 * self.n.uniform();
@@ -350,7 +347,7 @@ impl Horn {
         let r2 = self.horn[3].tick(lp, 2250.0, 0.6, self.rate).band;
         let shaped = lp + 0.5 * r1 + 0.35 * r2;
         // the stylus gives up on loud sounds
-        let cut = soft(shaped * 1.6) * 0.7;
+        let cut = soft(shaped * 1.9) * 0.72;
         // the wax: hiss, crackle, and a soft thump once a turn
         let w = self.n.white();
         self.crackle = rest(self.crackle * 0.85);
