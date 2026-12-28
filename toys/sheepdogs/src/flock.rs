@@ -19,7 +19,7 @@ pub const MAJORITY: usize = SHEEP / 2 + 1;
 pub const RULES: [&str; 2] = ["Keep together", "Dog keeps off"];
 
 /// A sheep's room: closer than this, two sheep push apart (Strömbom's r_a, scaled to our field).
-const ROOM: f64 = 1.25;
+const ROOM: f64 = 1.45;
 /// A sheep's flight distance from a dog (r_s).
 const FLIGHT: f64 = 9.5;
 /// The neighbours a sheep keeps to (n).
@@ -48,6 +48,15 @@ pub const PEN_BACK: f64 = 0.5;
 const BODY: f64 = 0.45;
 /// The longest round (s): then the whistle goes and the pen with more wins.
 pub const WHISTLE: f64 = 45.0;
+
+/// Which way along x is seat k's left hand (its handler stands there).
+pub fn left(k: usize) -> f64 {
+    if k == 0 {
+        -1.0
+    } else {
+        1.0
+    }
+}
 
 /// The field this screen holds: half its width and half its length (m).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -117,7 +126,8 @@ impl Field {
     /// Where seat `k`'s dog waits at the start: beside its pen's gate.
     pub fn post(&self, k: usize) -> [f64; 2] {
         let g = self.gate(k);
-        [PEN_W * 0.5 + 2.2, g[1]]
+        let (_, face) = self.pen(k);
+        [left(k) * (PEN_W * 0.5 + 1.0), g[1] + face * 0.6]
     }
 }
 
@@ -203,6 +213,10 @@ fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
 }
 fn mul(a: [f64; 2], k: f64) -> [f64; 2] {
     [a[0] * k, a[1] * k]
+}
+/// A vector's length (a dog's speed, for the drawing and the sound).
+pub fn len_of(a: [f64; 2]) -> f64 {
+    len(a)
 }
 fn len(a: [f64; 2]) -> f64 {
     a[0].hypot(a[1])

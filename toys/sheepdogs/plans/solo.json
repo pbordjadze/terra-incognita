@@ -1,0 +1,6 @@
+{ "_": "One player alone: the bottom player takes their dog and fetches; the top dog works by itself against them.", "size": [1179, 2556], "ppp": 3, "seconds": 22, "fps": 20,
+  "events": [
+    { "t": 0.5, "tap": [196, 760] },
+    { "t": 3.4, "down": [300, 760], "id": 1 }, { "t": 4.2, "move": [370, 470], "id": 1 }, { "t": 5.0, "move": [300, 250], "id": 1 }, { "t": 5.8, "move": [196, 230], "id": 1 }, { "t": 7.5, "move": [196, 380], "id": 1 }, { "t": 10.0, "move": [196, 560], "id": 1 }, { "t": 13.0, "move": [200, 680], "id": 1 }, { "t": 15.0, "move": [215, 700], "id": 1 }, { "t": 16.0, "up": [215, 700], "id": 1 }
+  ],
+  "shots": [{ "t": 3.0, "name": "count" }, { "t": 6.0, "name": "behind" }, { "t": 11.0, "name": "fetch" }, { "t": 16.0, "name": "penning" }, { "t": 21.0, "name": "later" }], "audio": true }

@@ -1,0 +1,8 @@
+{ "_": "Two players at once: a tap starts the match and the count-in rings close round the flock; then each holds their dog and runs it out behind the flock and fetches toward their own pen, both fingers moving together.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24, "strict_taps": false,
+  "events": [
+    { "t": 0.5, "tap": [196, 760] },
+    { "t": 4.0, "down": [300, 760], "id": 1 }, { "t": 4.6, "move": [360, 520], "id": 1 }, { "t": 5.2, "move": [330, 300], "id": 1 }, { "t": 5.8, "move": [220, 240], "id": 1 }, { "t": 6.6, "move": [200, 330], "id": 1 }, { "t": 8.0, "move": [196, 470], "id": 1 }, { "t": 10.0, "move": [190, 600], "id": 1 }, { "t": 12.0, "move": [200, 690], "id": 1 }, { "t": 13.5, "up": [200, 690], "id": 1 },
+    { "t": 4.0, "down": [90, 100], "id": 2 }, { "t": 4.6, "move": [40, 330], "id": 2 }, { "t": 5.2, "move": [60, 560], "id": 2 }, { "t": 5.8, "move": [170, 620], "id": 2 }, { "t": 6.6, "move": [190, 540], "id": 2 }, { "t": 8.0, "move": [196, 400], "id": 2 }, { "t": 10.0, "move": [200, 260], "id": 2 }, { "t": 12.0, "move": [196, 170], "id": 2 }, { "t": 13.5, "up": [196, 170], "id": 2 }
+  ],
+  "film": { "from": 0.0, "to": 16.0, "every": 0.041666667, "fingers": true },
+  "shots": [{ "t": 0.4, "name": "ready" }, { "t": 1.5, "name": "count" }, { "t": 5.6, "name": "outrun" }, { "t": 9.0, "name": "fetch" }, { "t": 13.0, "name": "pens" }, { "t": 15.5, "name": "end" }], "audio": true }
