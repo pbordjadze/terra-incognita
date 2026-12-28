@@ -33,6 +33,11 @@ pub enum Hit {
 
 const MAX_HITS: usize = 48;
 
+/// One turn of a 78 rpm disc, in samples.
+fn groove_len(rate: f32) -> usize {
+    ((rate.min(MOST_RATE) * 60.0 / 78.0) as usize).max(16)
+}
+
 /// The turntable's fixed speeds a knock is played at: the ring's scale.
 pub const RATIOS: [f32; 6] = [1.0, 1.125, 1.25, 1.5, 1.6875, 2.0];
 
@@ -135,19 +140,41 @@ struct Dome {
     passes: Vec<(Vec<f32>, usize)>,
 }
 
+const COMBS: [f32; 4] = [1687.0, 1931.0, 2251.0, 2617.0];
+const PASSES: [f32; 2] = [347.0, 113.0];
+
+/// The fastest rate the sound makes room for in `new` (a faster one is played with the room it has).
+const MOST_RATE: f32 = 192_000.0;
+
+fn delay(n: f32, rate: f32) -> usize {
+    ((n * rate.min(MOST_RATE) / 44100.0) as usize).max(8)
+}
+
 impl Dome {
-    fn new(rate: f32) -> Dome {
-        let s = rate / 44100.0;
-        let len = |n: f32| ((n * s) as usize).max(8);
+    /// Room for the fastest rate, so a rate moved later never asks the heap.
+    fn new() -> Dome {
         Dome {
-            combs: [1687.0, 1931.0, 2251.0, 2617.0]
+            combs: COMBS
                 .iter()
-                .map(|&n| (vec![0.0; len(n)], 0, 0.0))
+                .map(|&n| (Vec::with_capacity(delay(n, MOST_RATE)), 0, 0.0))
                 .collect(),
-            passes: [347.0, 113.0]
+            passes: PASSES
                 .iter()
-                .map(|&n| (vec![0.0; len(n)], 0))
+                .map(|&n| (Vec::with_capacity(delay(n, MOST_RATE)), 0))
                 .collect(),
+        }
+    }
+    /// Silenced and sized for `rate`, in the room made in `new`.
+    fn tune(&mut self, rate: f32) {
+        for ((buf, i, lp), n) in self.combs.iter_mut().zip(COMBS) {
+            buf.clear();
+            buf.resize(delay(n, rate), 0.0);
+            (*i, *lp) = (0, 0.0);
+        }
+        for ((buf, i), n) in self.passes.iter_mut().zip(PASSES) {
+            buf.clear();
+            buf.resize(delay(n, rate), 0.0);
+            *i = 0;
         }
     }
     #[inline]
@@ -180,7 +207,7 @@ impl Dome {
     }
 }
 
-/// Everything the rate decides, made in `prepare` (never on the audio thread when it is told first).
+/// Everything the rate decides: its room made once in `new`, for the fastest rate, and sized in `tune`.
 struct Built {
     rate: f32,
     /// the closed groove: one turn of a 78 rpm disc
@@ -195,7 +222,7 @@ pub struct Sound {
     ears: Arc<Ears>,
     pending: Vec<Hit>,
     wood: Vec<Wood>,
-    built: Option<Built>,
+    built: Built,
     noise: Noise,
     air: Svf,
     grind: Svf,
@@ -213,7 +240,14 @@ impl Sound {
             ears,
             pending: Vec::with_capacity(MAX_HITS),
             wood: Vec::with_capacity(MAX_WOOD),
-            built: None,
+            built: Built {
+                rate: 0.0,
+                groove: Vec::with_capacity(groove_len(MOST_RATE)),
+                at: 0,
+                dull: [0.0; 2],
+                dome: Dome::new(),
+                band: [[Biquad::default(); 2]; 2],
+            },
             noise: Noise::new(0xF0CA_017),
             air: Svf::default(),
             grind: Svf::default(),
@@ -225,9 +259,29 @@ impl Sound {
         }
     }
 
+    /// Everything the rate decides, sized for `rate` in the room made in `new`.
+    fn tune(&mut self, rate: f32) {
+        let b = &mut self.built;
+        if b.rate == rate {
+            return;
+        }
+        b.rate = rate;
+        b.groove.clear();
+        b.groove.resize(groove_len(rate), [0.0; 2]);
+        (b.at, b.dull) = (0, [0.0; 2]);
+        b.dome.tune(rate);
+        b.band = [[
+            Biquad::new(110.0, rate, true),
+            Biquad::new(4200.0, rate, false),
+        ]; 2];
+        self.wood.clear();
+    }
+
     fn wood(&mut self, f: f32, vel: f32, pan: f32, land: bool) {
-        let Some(b) = &self.built else { return };
-        let rate = b.rate;
+        let rate = self.built.rate;
+        if rate <= 0.0 {
+            return;
+        }
         let vel = vel.clamp(0.05, 1.0);
         // a small block of beech: its modes, short and dry; on the stone, lower and with more thud
         let modes: [(f32, f32, f32); 4] = if land {
@@ -288,10 +342,7 @@ impl Sound {
         let speed = self.ears.speed.get().clamp(-1.0, 1.0);
         let pan = self.ears.pan.get().clamp(-1.0, 1.0);
         let turn = self.ears.turn.get().abs().min(4.0);
-        let Some(b) = &self.built else {
-            return [0.0; 2];
-        };
-        let rate = b.rate;
+        let rate = self.built.rate;
         // levels glide, so nothing steps
         let g = 1.0 - (-1.0 / (0.03 * rate)).exp();
         let want = [
@@ -300,7 +351,7 @@ impl Sound {
             if self.lifted { 0.0 } else { 1.0 },
         ];
         for (l, w) in self.level.iter_mut().zip(want) {
-            *l += (w - *l) * g;
+            *l = rest(*l + (w - *l) * g);
         }
         let n = self.noise.white();
         // the bob's rush of air, higher as it goes faster
@@ -331,9 +382,7 @@ impl Sound {
         }
         self.wood.retain(|w| w.age < 1.2);
         let needle = self.level[2];
-        let Some(b) = self.built.as_mut() else {
-            return [0.0; 2];
-        };
+        let b = &mut self.built;
         // the closed groove: what was cut a turn ago comes round again, duller, while the needle is down
         let hold = 0.80 * needle;
         let len = b.groove.len();
@@ -371,23 +420,7 @@ impl Sound {
 
 impl Synth for Sound {
     fn prepare(&mut self, rate: f64) {
-        let rate = rate as f32;
-        if self.built.as_ref().is_some_and(|b| b.rate == rate) {
-            return;
-        }
-        let turn = ((rate * 60.0 / 78.0) as usize).max(16);
-        self.built = Some(Built {
-            rate,
-            groove: vec![[0.0; 2]; turn],
-            at: 0,
-            dull: [0.0; 2],
-            dome: Dome::new(rate),
-            band: [[
-                Biquad::new(110.0, rate, true),
-                Biquad::new(4200.0, rate, false),
-            ]; 2],
-        });
-        self.wood.clear();
+        self.tune(rate as f32);
     }
 
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
@@ -395,9 +428,9 @@ impl Synth for Sound {
             out.fill(0.0);
             return;
         }
-        if self.built.as_ref().is_none_or(|b| b.rate != rate as f32) {
-            // a toy played alone may be told its rate only here
-            self.prepare(rate);
+        if self.built.rate != rate as f32 {
+            // a toy played alone may be told its rate only here: retuned in the room made in `new`
+            self.tune(rate as f32);
         }
         self.take();
         let ch = channels.max(1);

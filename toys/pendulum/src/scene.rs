@@ -296,21 +296,16 @@ fn sail(p: &mut Painter, s: &Swing, l: &Look, light: [f32; 3]) {
         let z = BOB + 0.05 + WIRE - (WIRE * WIRE - r * r).max(0.0).sqrt();
         let b = [x * a.cos(), x * a.sin(), z];
         let at = cam.project(b);
-        // the wire, lit by the gallery's lamps most near its foot: through the exposure a translucent sheet
-        let mut low = at;
-        for (j, h) in [3.0f32, 9.0, 20.0, 45.0].iter().enumerate() {
+        // the wire, lit along its length (through the exposure a translucent sheet), and lit again near
+        // its foot by the gallery's lamps, to a height that wanders so the sheet has no seam
+        let wide = w0.max(0.7 * l.ppp);
+        let up = |h: f32| {
             let u = h / WIRE;
-            let up = cam.project([b[0] * (1.0 - u), b[1] * (1.0 - u), z + h]);
-            let lit = [2.6, 2.0, 1.5, 1.1][j];
-            p.glow(
-                up,
-                low,
-                w0.max(0.7 * l.ppp),
-                1.2 * l.ppp,
-                gel(light, lit * k),
-            );
-            low = up;
-        }
+            cam.project([b[0] * (1.0 - u), b[1] * (1.0 - u), z + h])
+        };
+        p.glow(up(60.0), at, wide, 1.2 * l.ppp, gel(light, 1.4 * k));
+        let foot = 1.5 + 3.0 * (((i * 7919) % 97) as f32 / 97.0);
+        p.glow(up(foot), at, wide, 1.2 * l.ppp, gel(light, 1.6 * k));
         let br = BOB * cam.scale(b);
         // the bob's lamp: a band of light along its path, brightest where it lingers
         if let Some(prev) = last {

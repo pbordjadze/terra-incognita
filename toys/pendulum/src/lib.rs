@@ -319,8 +319,8 @@ impl Toy for Pendulum {
         Some(info::Rules::new(
             &[
                 "The Panthéon, Paris, 1851: a 28 kg bob on a 67 m wire. Why does its swing turn?",
-                "It doesn't. The floor turns under it with the Earth, 11° an hour at Paris; here an hour is six seconds. The rules are above.",
-                "Turn the phone, or drag round the ring, to turn the floor faster. Knock the pegs down, then pass it on.",
+                "It doesn't: the Earth turns the floor under it, 11° an hour at Paris. Here an hour takes six seconds. The rules are above.",
+                "Turn the phone, or drag round the ring, and the floor turns faster. Clear the pegs, then pass it on.",
             ],
             "",
         ))
