@@ -49,16 +49,40 @@ What is measured, what is modelled, what is drawn (painting-company row 218).
 - The flecks of light riding the current, the ring where a neck breaks, the sound (below, *The sound*)
   and the haptic tap at a cutoff: a way to see and feel the event, not measured things.
 
-## The look: sand on a lightbox (after the real method; the details drawn)
+## The look: sand on a lightbox, grain by grain (after the real method; the details drawn)
 
 - **Caroline Leaf, *Sand, or Peter and the Wolf*** (Harvard, 1969): "made by pouring sand on a light box
   and manipulating the shapes frame-by-frame", beach sand spread on a lightbox
   (https://en.wikipedia.org/wiki/Caroline_Leaf; 1969 per Annecy's archive).
-- Here (`src/sand.rs`, `src/sand.wgsl`): the floodplain drawn as before and read as the depth of sand,
-  the river cleared to the glass, the lakes swept thin, the forest deep; the lamp let through grain by
-  grain, a rim of heaped sand along each cleared edge; twelve frames a second, each photographed twice.
-- **Drawn, not sourced:** the depths, the grain's size, the rim, the lamp's falloff, the print's tone
-  (black and white, as her film was).
+- **How she worked** (R. H. Blumer, "Caroline Leaf: smiles in the sand", *Cinema Canada*, 1977,
+  https://cinemacanada.athabascau.ca/index.php/cinema/article/download/648/720.pdf): "A small square box
+  with a one-inch layer of sand is lit from below and filmed from above. When a drawing is made in the
+  sand, it shows up as white but by varying the thickness of the sand, all shades of grey are possible.
+  At work, Caroline makes her marks on the surface with either her hands or a small tool, photographs two
+  frames and then changes the configuration of the sand slightly and takes two more frames … sand
+  animation is a question of displacing masses." And Leaf: "In my films the camera is completely static
+  and I provide the movement in my drawings"; "I like to work under the camera because accidents happen
+  … I stick to my storyboard but go off in all sorts of little directions." From the Harvard Film Archive
+  (https://harvardfilmarchive.org/conversations/330): "when I wanted to get rid of something, I just made
+  it go back into a pile of sand."
+- **Here, the same way** (`src/glass.rs`, `src/board.rs`, `src/sand.rs`, `src/sand.wgsl`): the glass holds
+  a count of grains in every cell and no grain is ever made or lost: the picture changes only as grains
+  are moved. Each drawing (twelve a second, each shown for two of the film's frames) the storyboard says
+  how deep the sand should lie for the floodplain as the river now leaves it (the forest deep, deeper
+  where the photograph is darker; lakes swept thin; the channel cleared to a film of grains; a new point
+  bar thin; the lines of old banks scratched in, as with a small tool), and the hand moves the sand
+  toward it: sand where the river is cutting is carried in a stroke to the nearest place that wants more
+  (so a cut bank builds the bar across the channel), else heaped on the bank; a course given up is filled
+  from the heaps beside it; and a slope steeper than sand stands at slides. Where the sand is already
+  deep enough to stop the lamp, a little more or less is left as it lies, as the camera can't see it.
+  A finger on the screen ploughs a furrow through the sand, heaped ahead of it, which the hand smooths
+  back over the drawings after. The lamp's light through each grain-sized spot of the glass is dimmed by
+  the grains that came to rest there; the lamp is hot in the middle of the box; the print is black and
+  white, as her film was. The camera never moves.
+- **Drawn, not sourced:** the grains' size and how much light each lets through, the depths, how far a
+  stroke reaches and how much it carries, the angle the sand stands at, the pinch sprinkled from (or
+  brushed off to) a pile beside the glass where a stretch has nothing beside it to work with, the lamp's
+  falloff, the print's tone.
 
 ## The sound: the sand, and a voice for each thing
 
@@ -68,7 +92,7 @@ What is measured, what is modelled, what is drawn (painting-company row 218).
   something, I just made it go back into a pile of sand") but nothing of its soundtrack; no fetched page
   names music, narration or Prokofiev.
 - So (`src/sound.rs`) the sound is the material's and the fable's convention: the grains ticking and
-  hissing on the glass as a finger pushes them, as many as it moves; and, as the fable gives each
+  hissing on the glass as a finger pushes them, as loud as the grains its furrow moves; and, as the fable gives each
   character an instrument, one voice for each thing here (never Prokofiev's music): the river a reed, each
   stretch under the finger a note rising, a touch by the river a low one; a bend cut off into a lake the
   horns, low, swelling and falling away, while the neck's sand runs back into a pile.

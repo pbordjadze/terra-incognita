@@ -1,11 +1,12 @@
 //! The toy: the Rio Beni's floodplain (Sentinel-2, today's river taken out), a river on it that wanders
-//! by `sim`, the sand it leaves on the inside of its bends greening over, and the lakes it cuts off.
-//! One gesture: a finger draws the river's new course; the old one is left to silt up.
+//! by `sim`, the sand it leaves on the inside of its bends greening over, and the lakes it cuts off,
+//! all of it shown as sand on a lightbox (`glass`, `board`, `sand`). One gesture: a finger pushes the
+//! river, ploughing the sand as it goes; the old course is left to fill in.
 
+use crate::glass::Glass;
 use crate::sim::{dist, River, W};
 use crate::{extend, opening_course, seed_wobble, YEARS_A_SECOND};
-use toy_kit::gpu::textures::Loading;
-use toy_kit::paint::Painter;
+use toy_kit::gpu::textures::Pixels;
 use toy_kit::{Ctx, PointerEvent, Toy};
 
 /// The sheet: metres a side (plain.json), and the deposit grid's cells a side.
@@ -15,9 +16,6 @@ const SIDE: f64 = 22000.0;
 const SHEET_LONLAT: (f64, f64) = (-67.0475, -12.9631);
 const TURN: f64 = 29.0;
 const NG: usize = 880;
-/// The deposit grid's upload tiles: TILE cells square, TILES a side.
-const TILE: usize = 40;
-const TILES: usize = NG / TILE;
 const NEVER: f32 = -1.0e9;
 /// How long a lake lives on screen, years: dark water, then a marsh, then forest.
 /// The clock while nothing on screen is about to happen, years a second.
@@ -28,31 +26,21 @@ const VIEW_M: f64 = 13000.0;
 /// The finger's brush: points across (a fingertip, a little more), and metres of river gained a tick.
 const BRUSH_PT: f64 = 38.0;
 const TICK_M: f64 = 450.0;
+/// The fingertip in the sand: the furrow it ploughs, points across its half.
+const FINGER_PT: f64 = 9.0;
+/// Grains a second a hard push ploughs (the sound's loudest).
+const GRAINS_HARD: f64 = 120_000.0;
 /// With other fingers down, how far a finger carries its reach before letting it go: about a bend's width, points.
 const LET_GO_PT: f64 = 90.0;
 /// The same for a bend pushed in toward its middle, which would flatten it.
 const LET_GO_IN_PT: f64 = 35.0;
 const COURSE_LIFE: f64 = 28.0; // an abandoned course silts and greens over in under three seconds
 
-/// The floodplain: the photograph, the deposits the river leaves, the old lakes.
-const WGSL: &str = include_str!("plain.wgsl");
-
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct Uni {
-    size: [f32; 2],
-    centre: [f32; 2],
-    scale: f32,
-    now: f32,
-    side: f32,
-    ppp: f32,
-    river: f32,
-    pad: [f32; 3],
-}
-
 struct Hand {
     id: u64,
     at: [f64; 2],
+    /// Where it was on the screen (points), for the furrow.
+    pt: [f64; 2],
     travel: f64,
     gained: f64,
     ticks: i32,
@@ -71,36 +59,39 @@ struct Ripple {
     strong: bool,
 }
 
-mod mask;
+mod story;
 mod warm;
 
 pub struct Meander {
-    /// the film the floodplain is shown in, sand on a lightbox (`sand`)
-    film: toy_kit::film::Film,
+    /// the lamp and the camera over the sand (`sand`)
+    light: crate::sand::Lightbox,
     river: River,
     /// The year each cell last had the river in it (NEVER if it never has).
     dep: Vec<f32>,
-    /// The same as the texture's half floats (year, 1), and the tiles (TILE cells square) whose half
-    /// floats changed since the last upload: the river covers a sliver of each row, and a half float
-    /// holds a year to a year or so, so most frames change a few tiles, not the 3 MB grid.
-    half: Vec<u16>,
-    dirty: Vec<bool>,
     epoch: f64,
-    dep_tex: wgpu::Texture,
-    /// The floodplain's photograph, made in `warm`.
-    plain: Loading,
+    /// The floodplain's photograph, decoded off the frame (`warm`), then kept to read the ground from.
+    photo: toy_kit::later::Later<anyhow::Result<Pixels>>,
+    pixels: Option<Pixels>,
     /// Years of the opening's run-ahead still to run (`warm`).
     run_ahead: u32,
-    pipeline: wgpu::RenderPipeline,
-    /// The water mask (half the screen's pixels), its size and the bind group that reads it; made
-    /// again when the screen's size changes.
-    mask: Option<(wgpu::Texture, [u32; 2], wgpu::BindGroup)>,
-    mask_painter: Painter,
-    bgl: wgpu::BindGroupLayout,
-    smp: wgpu::Sampler,
-    dep_view: wgpu::TextureView,
-    uni: wgpu::Buffer,
-    painter: Painter,
+    /// The glass in the world, the photograph's ground on it (grains), the board this drawing wants,
+    /// and the sand.
+    view: Option<crate::board::View>,
+    ground: Vec<f32>,
+    board: Vec<f32>,
+    /// For each cell of the glass: its deposit grid cell (u32::MAX off the sheet), the year the river
+    /// was last there, its unevenness.
+    dep_cell: Vec<u32>,
+    years: Vec<f32>,
+    noise: Vec<f32>,
+    /// The board is made; the hand works the sand next frame.
+    hand_due: bool,
+    glass: Option<Glass>,
+    /// The drawing last made, and whether the glass changed since it was sent.
+    drawn: Option<i64>,
+    sent: bool,
+    /// The cell each fleck's pellet lay in last drawing.
+    pellets: Vec<Option<usize>>,
     /// The fingers in the river, each a push of its own: its id, where it was last (m), how far it has
     /// gone (points), the river's length gained since it touched, and the ticks struck for that.
     hands: Vec<Hand>,
@@ -123,24 +114,6 @@ pub struct Meander {
     heard: crate::sound::Heard,
     reduce_motion: bool,
     frame: u64,
-}
-
-fn f16(v: f32) -> u16 {
-    // f32 to IEEE half (the values here are years, finite, |v| < 65504 or NEVER)
-    if v < -60000.0 {
-        return 0xfbff; // -65504
-    }
-    let b = v.to_bits();
-    let sign = ((b >> 16) & 0x8000) as u16;
-    let exp = ((b >> 23) & 0xff) as i32 - 127 + 15;
-    let man = b & 0x7f_ffff;
-    if exp <= 0 {
-        return sign;
-    }
-    if exp >= 31 {
-        return sign | 0x7bff;
-    }
-    sign | ((exp as u16) << 10) | ((man >> 13) as u16)
 }
 
 impl Meander {
@@ -167,14 +140,82 @@ impl Meander {
         [a[0], a[1], b[0], b[1]]
     }
 
+    /// Points a cell of sand.
+    fn cell_pt(ctx: &Ctx) -> f64 {
+        let [wp, hp] = ctx.points();
+        wp.min(hp).max(1.0) / crate::sand::CELLS
+    }
+
+    /// The glass laid over the screen: cells across and down, and where it lies in the world.
+    fn glass_view(&self, ctx: &Ctx) -> crate::board::View {
+        let [wp, hp] = ctx.points();
+        let cp = Self::cell_pt(ctx);
+        let (s, _) = self.view(ctx);
+        crate::board::View {
+            w: (wp / cp).ceil().max(1.0) as usize,
+            h: (hp / cp).ceil().max(1.0) as usize,
+            cell_m: cp / s,
+            origin: self.to_world(ctx, [0.0, 0.0]),
+        }
+    }
+
+    /// The deposit grid's cell at a world point (None off the sheet).
+    fn dep_index(&self, p: [f64; 2]) -> Option<usize> {
+        let cell = SIDE / NG as f64;
+        let gx = ((p[0] + SIDE * 0.5) / cell).floor();
+        let gy = ((p[1] + SIDE * 0.5) / cell).floor();
+        if gx < 0.0 || gy < 0.0 || gx >= NG as f64 || gy >= NG as f64 {
+            return None;
+        }
+        Some(gy as usize * NG + gx as usize)
+    }
+
+    /// The fingertip's furrow through the sand from `from` to `to` (points), the sand heaped ahead of it.
+    fn furrow(&mut self, ctx: &Ctx, from: [f64; 2], to: [f64; 2]) {
+        let cp = Self::cell_pt(ctx);
+        if let Some(g) = &mut self.glass {
+            g.plough(
+                [(to[0] / cp) as f32, (to[1] / cp) as f32],
+                [
+                    ((to[0] - from[0]) / cp) as f32,
+                    ((to[1] - from[1]) / cp) as f32,
+                ],
+                (FINGER_PT / cp) as f32,
+            );
+            self.sent = false;
+        }
+    }
+
+    /// The river stretching: a rising tick every few hundred metres finger `k` gains it, heard where
+    /// the finger is (`x`, points); with several fingers, a note at most every 70 ms, so they don't
+    /// stutter.
+    fn strike(&mut self, ctx: &mut Ctx, k: usize, x: f64) {
+        let h = &mut self.hands[k];
+        let mut strike = None;
+        while h.gained > (h.ticks + 1) as f64 * TICK_M && h.ticks < 24 {
+            h.ticks += 1;
+            strike = Some(h.ticks);
+        }
+        if let Some(n) = strike {
+            if self.t - self.ticked > 0.07 {
+                self.ticked = self.t;
+                let pan =
+                    ((x / ctx.points()[0].max(1.0)) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32 * 0.5;
+                self.heard.ears.stretch_step.set((n - 1) as f32);
+                self.heard.ears.stretch_pan.set(pan);
+                self.heard.ears.stretches.add(1.0);
+                ctx.haptic();
+            }
+        }
+    }
+
     /// Marks the cells under the channel with this year.
     fn stamp(&mut self) {
         let cell = SIDE / NG as f64;
         let r = W * 0.5 / cell;
         let y = (self.river.year - self.epoch) as f32;
-        let line = &self.river.line;
         let mut last: Option<[f64; 2]> = None;
-        for &p in line {
+        for &p in &self.river.line {
             if let Some(q) = last {
                 if dist(p, q) < cell * 0.8 {
                     continue;
@@ -190,14 +231,7 @@ impl Meander {
                     let dx = xx as f64 + 0.5 - gx;
                     let dy = yy as f64 + 0.5 - gy;
                     if dx * dx + dy * dy <= r * r {
-                        let c = yy as usize * NG + xx as usize;
-                        self.dep[c] = y;
-                        let h = f16(y);
-                        if self.half[c * 2] != h || self.half[c * 2 + 1] != 0x3c00 {
-                            self.half[c * 2] = h;
-                            self.half[c * 2 + 1] = 0x3c00;
-                            self.dirty[(yy as usize / TILE) * TILES + xx as usize / TILE] = true;
-                        }
+                        self.dep[yy as usize * NG + xx as usize] = y;
                     }
                 }
             }
@@ -210,99 +244,31 @@ fn smooth01(e0: f64, e1: f64, x: f64) -> f32 {
     (t * t * (3.0 - 2.0 * t)) as f32
 }
 
-// the water's colours are in the shader (the Beni's café-au-lait: white water, full of the Andes;
-// the lakes the photograph's own oxbows' tone, sampled)
-
 impl Toy for Meander {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let gpu = &ctx.gpu;
         toy_kit::step("the floodplain");
-        // (decoded and mipped in `warm`, a piece a slice: some 60 ms in one go)
-        let plain = Loading::new("plain", ctx.assets.read("plain.jpg")?, 4, false);
-        let dep_tex = gpu.texture(&wgpu::TextureDescriptor {
-            label: Some("deposits"),
-            size: wgpu::Extent3d {
-                width: NG as u32,
-                height: NG as u32,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rg16Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-        let uni = gpu.buffer(&wgpu::BufferDescriptor {
-            label: Some("meander"),
-            size: std::mem::size_of::<Uni>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let smp = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            ..Default::default()
-        });
-        let tex = |b: u32| wgpu::BindGroupLayoutEntry {
-            binding: b,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
-        let bgl = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("meander"),
-                entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    tex(1),
-                    tex(2),
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        count: None,
-                    },
-                    tex(4),
-                ],
-            });
-        let dep_view = dep_tex.create_view(&Default::default());
-        let shader = gpu.shader("meander-plain", WGSL);
-        let pipeline = gpu.fullscreen_pipeline("meander-plain", &shader, &[&bgl], None);
+        // (decoded off the frame: some 60 ms in one go)
+        let bytes = ctx.assets.read("plain.jpg")?;
+        let photo = toy_kit::later::Later::new(move || toy_kit::gpu::textures::decode(&bytes, 4));
         let mut toy = Meander {
+            light: crate::sand::Lightbox::new(&ctx.gpu),
             river: River::new(Vec::new(), 7),
             dep: vec![NEVER; NG * NG],
-            half: vec![0; NG * NG * 2],
-            dirty: vec![true; TILES * TILES],
             epoch: 0.0,
-            dep_tex,
-            plain,
+            photo,
+            pixels: None,
             run_ahead: warm::RUN_AHEAD,
-            pipeline,
-            mask: None,
-            mask_painter: Painter::with_format(gpu, wgpu::TextureFormat::Rgba8Unorm),
-            bgl,
-            smp,
-            dep_view,
-            uni,
-            painter: Painter::new(gpu),
+            view: None,
+            ground: Vec::new(),
+            board: Vec::new(),
+            dep_cell: Vec::new(),
+            years: Vec::new(),
+            noise: Vec::new(),
+            hand_due: false,
+            glass: None,
+            drawn: None,
+            sent: false,
+            pellets: Vec::new(),
             hands: Vec::new(),
             ticked: -100.0,
             pushed: -100.0,
@@ -315,7 +281,6 @@ impl Toy for Meander {
             flecks: Vec::new(),
             heard: Default::default(),
             reduce_motion: ctx.reduce_motion,
-            film: crate::sand::new(&ctx.gpu, [ctx.width, ctx.height]),
             frame: 0,
         };
         let b = toy.view_bounds(ctx);
@@ -324,6 +289,7 @@ impl Toy for Meander {
         toy.flecks = (0..90)
             .map(|_| (crate::sim::rand(&mut s), crate::sim::rand(&mut s)))
             .collect();
+        toy.pellets = vec![None; toy.flecks.len()];
         Ok(toy)
     }
 
@@ -349,6 +315,7 @@ impl Toy for Meander {
                 self.hands.push(Hand {
                     id: e.id,
                     at: w,
+                    pt: [e.x, e.y],
                     travel: 0.0,
                     gained: 0.0,
                     ticks: 0,
@@ -364,7 +331,9 @@ impl Toy for Meander {
                 let h = &mut self.hands[k];
                 let d = [w[0] - h.at[0], w[1] - h.at[1]];
                 h.travel += dist(w, h.at) * s;
-                self.heard.moved += dist(w, h.at) * s;
+                let from = std::mem::replace(&mut h.pt, [e.x, e.y]);
+                self.furrow(ctx, from, [e.x, e.y]);
+                let h = &mut self.hands[k];
                 self.heard.pan =
                     ((e.x / ctx.points()[0].max(1.0)) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32;
                 h.at = w;
@@ -413,25 +382,7 @@ impl Toy for Meander {
                 }
                 let h = &mut self.hands[k];
                 h.gained += gained.max(0.0);
-                // the river stretching: a rising tick every few hundred metres this finger gains it, heard
-                // where the finger is; with several fingers, a note at most every 70 ms, so they don't stutter
-                let mut strike = None;
-                while h.gained > (h.ticks + 1) as f64 * TICK_M && h.ticks < 24 {
-                    h.ticks += 1;
-                    strike = Some(h.ticks);
-                }
-                if let Some(n) = strike {
-                    if self.t - self.ticked > 0.07 {
-                        self.ticked = self.t;
-                        let pan = ((e.x / ctx.points()[0].max(1.0)) * 2.0 - 1.0).clamp(-1.0, 1.0)
-                            as f32
-                            * 0.5;
-                        self.heard.ears.stretch_step.set((n - 1) as f32);
-                        self.heard.ears.stretch_pan.set(pan);
-                        self.heard.ears.stretches.add(1.0);
-                        ctx.haptic();
-                    }
-                }
+                self.strike(ctx, k, e.x);
             }
             toy_kit::Phase::Up | toy_kit::Phase::Cancel => {
                 let Some(k) = self.hands.iter().position(|h| h.id == e.id) else {
@@ -458,12 +409,16 @@ impl Toy for Meander {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         self.frame += 1;
-        // the sand the fingers moved since the last step, for the grains (a hard push, ~800 pt a second)
+        // the grains the fingers moved since the last step, heard as they tick and hiss on the glass
+        // (a hard push moves some GRAINS_HARD a second)
         if dt > 0.0 {
-            let rate = self.heard.moved / dt / 800.0;
+            let moved = self
+                .glass
+                .as_mut()
+                .map_or(0, |g| std::mem::take(&mut g.by_finger));
+            let rate = moved as f64 / dt / GRAINS_HARD;
             self.heard.ears.sand.set(rate.min(1.0) as f32);
             self.heard.ears.sand_pan.set(self.heard.pan);
-            self.heard.moved = 0.0;
         }
         // the river doesn't move while a new course is being drawn over it
         // the clock runs fast while bends grow and slows as a neck on screen closes, so each cut is
@@ -493,13 +448,11 @@ impl Toy for Meander {
         if self.river.year - self.epoch > 30000.0 {
             let shift = 20000.0;
             self.epoch += shift;
-            for (c, d) in self.dep.iter_mut().enumerate() {
+            for d in self.dep.iter_mut() {
                 if *d > NEVER {
                     *d = (*d - shift as f32).max(-60000.0);
-                    self.half[c * 2] = f16(*d);
                 }
             }
-            self.dirty.fill(true);
         }
         self.stamp();
         // a neck cut: a flash where it broke, a soft low note, a tap in the hand
@@ -533,283 +486,25 @@ impl Toy for Meander {
         for f in self.flecks.iter_mut() {
             f.0 = (f.0 + speed * dt / len) % 1.0;
         }
+        // a new drawing twelve times a second: the hand at the sand
+        self.drawing_due(ctx);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
-        self.film.resize(&ctx.gpu, [ctx.width, ctx.height]);
-        // a new frame twelve times a second, the sand pushed again under the camera
-        let Some(drawing) = self.film.next(&ctx.gpu, out, self.t) else {
-            return;
-        };
-        let target = &self.film.scene.clone();
         let gpu = &ctx.gpu;
-        let (s, c) = self.view(ctx);
-        let ppp = ctx.ppp;
-        // the deposits, as half floats: only the rows the river touched since the last frame
-        // ((year, 1) where the river has been, (0, 0) where it never has: filtered, r/g is the year
-        // nearby and g a soft edge)
-        // each run of changed tiles along a band of tiles is one copy, read in place from the grid
-        let mut sent = 0usize;
-        for ty in 0..TILES {
-            let mut tx = 0;
-            while tx < TILES {
-                if !self.dirty[ty * TILES + tx] {
-                    tx += 1;
-                    continue;
-                }
-                let t0 = tx;
-                while tx < TILES && self.dirty[ty * TILES + tx] {
-                    self.dirty[ty * TILES + tx] = false;
-                    tx += 1;
-                }
-                let (x0, y0, w, h) = (t0 * TILE, ty * TILE, (tx - t0) * TILE, TILE);
-                let start = (y0 * NG + x0) * 2;
-                let end = ((y0 + h - 1) * NG + x0 + w) * 2;
-                gpu.queue.write_texture(
-                    wgpu::TexelCopyTextureInfo {
-                        texture: &self.dep_tex,
-                        mip_level: 0,
-                        origin: wgpu::Origin3d {
-                            x: x0 as u32,
-                            y: y0 as u32,
-                            z: 0,
-                        },
-                        aspect: wgpu::TextureAspect::All,
-                    },
-                    bytemuck::cast_slice(&self.half[start..end]),
-                    wgpu::TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(NG as u32 * 4),
-                        rows_per_image: Some(h as u32),
-                    },
-                    wgpu::Extent3d {
-                        width: w as u32,
-                        height: h as u32,
-                        depth_or_array_layers: 1,
-                    },
-                );
-                sent += w * h * 4;
-            }
+        if let (false, Some(glass)) = (self.sent, &self.glass) {
+            self.light.send(gpu, glass);
+            self.sent = true;
         }
-        if sent > 0 && std::env::var("MEANDER_UPLOAD").is_ok() {
-            eprintln!("upload {sent} t {:.2}", self.t);
-        }
-        let wpx = (W * s * ppp) as f32; // the channel's width in pixels
-        let u = Uni {
-            size: [ctx.width as f32, ctx.height as f32],
-            centre: [c[0] as f32, c[1] as f32],
-            scale: (s * ppp) as f32,
-            now: (self.river.year - self.epoch) as f32,
-            side: SIDE as f32,
-            ppp: ppp as f32,
-            river: wpx,
-            pad: [0.0; 3],
+        let cell = (Self::cell_pt(ctx) * ctx.ppp) as f32;
+        let drawing = if self.reduce_motion {
+            0.0
+        } else {
+            self.drawn.unwrap_or(0) as f32 % 997.0
         };
-        gpu.queue.write_buffer(&self.uni, 0, bytemuck::bytes_of(&u));
-
-        let [wp, hp] = ctx.points();
-        let px = move |w: [f64; 2]| -> [f32; 2] {
-            [
-                (((w[0] - c[0]) * s + wp * 0.5) * ppp) as f32,
-                (((w[1] - c[1]) * s + hp * 0.5) * ppp) as f32,
-            ]
-        };
-        let year = self.river.year;
-        // the mask, half the screen's pixels
-        let msize = [(ctx.width / 2).max(1), (ctx.height / 2).max(1)];
-        self.make_mask(gpu, msize);
-        let mk = 0.5f32; // mask pixels a screen pixel
-        let mp = move |q: [f32; 2]| [q[0] * mk, q[1] * mk];
-        let p = &mut self.mask_painter;
-        // the lakes: the loop's water clears to black over a few decades, its ends silt shut, then
-        // it narrows to a marsh and the forest closes over it
-        for o in &self.river.oxbows {
-            let age = year - o.born;
-            let life = if o.course { COURSE_LIFE } else { LAKE_LIFE };
-            let n = o.line.len();
-            if n < 5 {
-                continue;
-            }
-            // the ends silt first (the plugs), then the lake shrinks toward its middle as it fills
-            let silt = (0.08 + 0.37 * smooth01(0.0, life, age) as f64).min(0.45);
-            let cut = ((n as f64) * silt) as usize;
-            let (a, b) = (cut.min(n / 2 - 1), (n - cut).max(n / 2 + 1));
-            let clear = smooth01(0.0, if o.course { 6.0 } else { 1.5 }, age);
-            let marsh = if o.course {
-                smooth01(4.0, 18.0, age)
-            } else {
-                smooth01(life * 0.45, life * 0.9, age)
-            };
-            let fade = 1.0
-                - if o.course {
-                    smooth01(8.0, life, age)
-                } else {
-                    smooth01(life * 0.55, life, age)
-                };
-            let thin = if o.course {
-                (smooth01(0.0, 14.0, age) * 1.6).min(0.92)
-            } else {
-                0.15 * smooth01(0.0, 30.0, age) + 0.3 * smooth01(life * 0.3, life, age)
-            };
-            let width = wpx * 0.5 * (1.0 - thin);
-            let span = (b - a).max(2) as f32;
-            for i in a..b - 1 {
-                // tapering to points at both ends, like the real crescents
-                let e = ((i - a) as f32).min((b - 1 - i) as f32) / (span * 0.22);
-                let taper = e.clamp(0.0, 1.0).sqrt();
-                // opaque in the mask (no seams where pieces overlap): r the river's water still in
-                // it, b the lake's darkness, both fading as it silts
-                let f = fade * (1.0 - 0.55 * marsh);
-                p.line(
-                    mp(px(o.line[i])),
-                    mp(px(o.line[i + 1])),
-                    (width * taper * mk).max(0.5),
-                    1.6 * ppp as f32 * mk,
-                    [(1.0 - clear) * f, 0.0, clear * f, 1.0],
-                );
-            }
-        }
-        // the river: a pale bank of wet sand, then the water; a new course swells from a thread
-        let swell = smooth01(0.0, 0.7, self.t - self.laid) * 0.75 + 0.25;
-        let r = wpx * 0.5 * swell;
-        let line = &self.river.line;
-        let step = ((wpx * 0.25 / (130.0 * s * ppp) as f32).floor() as usize).max(1);
-        let pts: Vec<[f32; 2]> = line.iter().step_by(step).map(|&q| px(q)).collect();
-        // wider at a bend's apex, where the point bar shoals it, and paler there; a soft wet-sand edge
-        let bend: Vec<f32> = (0..pts.len())
-            .map(|i| {
-                let (a, b, c) = (
-                    pts[i.saturating_sub(2)],
-                    pts[i],
-                    pts[(i + 2).min(pts.len() - 1)],
-                );
-                let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]);
-                let (lu, lv) = (
-                    (u[0] * u[0] + u[1] * u[1]).sqrt(),
-                    (v[0] * v[0] + v[1] * v[1]).sqrt(),
-                );
-                if lu < 1e-3 || lv < 1e-3 {
-                    return 0.0;
-                }
-                let turn = ((u[0] * v[1] - u[1] * v[0]) / (lu * lv)).abs().asin().abs();
-                // radians over the two steps' length, against a channel width: 0 straight, 1 a tight bend
-                (turn / ((lu + lv) * 0.5) * wpx * 1.6).min(1.0)
-            })
-            .collect();
-        let rw = |i: usize| r * (0.85 + 0.5 * bend[i]);
-        for (i, w) in pts.windows(2).enumerate() {
-            let k = (bend[i] + bend[i + 1]) * 0.5;
-            p.line(
-                mp(w[0]),
-                mp(w[1]),
-                (rw(i) + rw(i + 1)) * 0.5 * mk + 2.0 * ppp as f32 * mk,
-                wpx * 0.3 * mk,
-                [1.0, k * 0.55, 0.0, 1.0],
-            );
-        }
-        let p = &mut self.mask_painter;
-        // a cut: the new short channel through the neck flashes as the river takes it
-        for &(t0, at) in &self.flashes {
-            let k = (1.0 - (self.t - t0) / 0.9).clamp(0.0, 1.0) as f32;
-            let k = k * k;
-            // a pulse of light running out along the river both ways from the break
-            let front = (self.t - t0) * 2600.0;
-            for w in line.windows(2) {
-                let d = dist(w[0], at);
-                let f = (1.0 - ((d - front) / 500.0).powi(2)).max(0.0) as f32
-                    + if d < 300.0 { 0.6 } else { 0.0 };
-                if f > 0.0 {
-                    // into the mask's g, as light in the water itself (opaque there: no seams)
-                    p.line(
-                        mp(px(w[0])),
-                        mp(px(w[1])),
-                        r * 0.5 * mk,
-                        wpx * 0.25 * mk,
-                        [1.0, 0.6 + 0.4 * k * f.min(1.0), 0.0, 1.0],
-                    );
-                }
-            }
-        }
-        let p = &mut self.painter;
-        // the current: faint light flecks drifting down the middle
-        let len = self.river.length();
-        if len > 0.0 {
-            let mut acc = vec![0.0; line.len()];
-            for i in 1..line.len() {
-                acc[i] = acc[i - 1] + dist(line[i], line[i - 1]);
-            }
-            for &(f, k) in &self.flecks {
-                let at = f * len;
-                let i = acc.partition_point(|&a| a < at).clamp(1, line.len() - 1);
-                let t0 = ((at - acc[i - 1]) / (acc[i] - acc[i - 1]).max(1e-6)).clamp(0.0, 1.0);
-                let q = [
-                    line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t0,
-                    line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t0,
-                ];
-                let d = [line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]];
-                let dl = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
-                let off = (k - 0.5) * W * 0.5;
-                let q = [q[0] - d[1] / dl * off, q[1] + d[0] / dl * off];
-                let tail = [q[0] - d[0] / dl * W * 0.6, q[1] - d[1] / dl * W * 0.6];
-                p.glow(
-                    px(tail),
-                    px(q),
-                    0.6 * ppp as f32,
-                    1.0,
-                    [0.22, 0.20, 0.16, 0.0],
-                );
-            }
-        }
-        // rings: where a neck broke (bright, wide), or where a finger touched
-        for rp in &self.ripples {
-            let a = ((self.t - rp.t) / 2.0).clamp(0.0, 1.0) as f32;
-            let c = px(rp.at);
-            let (r0, r1, i) = if rp.strong {
-                (0.5, 7.0, 0.7)
-            } else {
-                (0.3, 2.5, 0.45)
-            };
-            let rad = wpx * (r0 + (r1 - r0) * (1.0 - (1.0 - a) * (1.0 - a)));
-            p.glow_ring(
-                c,
-                rad,
-                (1.5 * ppp) as f32,
-                2.0 * ppp as f32,
-                [1.0, 0.95, 0.85, i * (1.0 - a)],
-            );
-        }
-
         let mut enc = gpu.device.create_command_encoder(&Default::default());
-        let (mtex, msize, _) = self.mask.as_ref().unwrap();
-        let mview = mtex.create_view(&Default::default());
-        self.mask_painter
-            .render(gpu, &mut enc, &mview, *msize, Some([0.0, 0.0, 0.0, 0.0]));
-        {
-            let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("meander"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            rp.set_pipeline(&self.pipeline);
-            rp.set_bind_group(0, &self.mask.as_ref().unwrap().2, &[]);
-            rp.draw(0..3, 0..1);
-        }
-        self.painter
-            .render(gpu, &mut enc, target, [ctx.width, ctx.height], None);
-        let values = crate::sand::values(self.reduce_motion);
-        self.film.read(gpu, &mut enc, drawing, values);
-        self.film.film(&mut enc, out);
+        self.light
+            .film(gpu, &mut enc, out, [ctx.width, ctx.height], cell, drawing);
         gpu.queue.submit([enc.finish()]);
     }
 

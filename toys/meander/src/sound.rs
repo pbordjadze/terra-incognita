@@ -38,12 +38,10 @@ pub struct Ears {
     pub cut_chord: Ear,
 }
 
-/// What the toy keeps for the sound: its ears, and the points the fingers pushed sand since the last
-/// step and where the last was (-1..1).
+/// What the toy keeps for the sound: its ears, and where the finger last pushed sand (-1..1).
 #[derive(Default)]
 pub struct Heard {
     pub ears: Arc<Ears>,
-    pub moved: f64,
     pub pan: f32,
 }
 

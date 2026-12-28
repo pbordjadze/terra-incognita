@@ -1,5 +1,5 @@
 //! The toy's opening, a slice a frame (`Toy::warm`): the floodplain's photograph decoded and sent, then
-//! the river run on a while.
+//! the river run on a while, then the sand poured on the glass.
 
 use toy_kit::Ctx;
 
@@ -10,10 +10,15 @@ const RUN_AHEAD_SLICE: u32 = 10;
 impl super::Meander {
     /// One slice of the opening; true once it is done.
     pub(super) fn warm_some(&mut self, ctx: &mut Ctx) -> bool {
-        if self.plain.texture().is_none() {
-            if let Err(e) = self.plain.step(&ctx.gpu) {
+        if self.pixels.is_none() {
+            if !self.photo.ready() {
+                return false;
+            }
+            match self.photo.take() {
+                Some(Ok(p)) => self.pixels = Some(p),
                 // (the picture is the toy's own, checked by its plans: a broken one is a broken build)
-                panic!("meander: plain.jpg: {e}");
+                Some(Err(e)) => panic!("meander: plain.jpg: {e}"),
+                None => return false,
             }
             return false;
         }
@@ -24,10 +29,12 @@ impl super::Meander {
             self.stamp();
             self.run_ahead -= 1;
         }
-        if self.run_ahead > 0 || !self.film.ready() {
+        if self.run_ahead > 0 {
             return false;
         }
         self.cuts_seen = self.river.cuts.len();
+        // the sand poured before the camera rolls (the first drawing)
+        self.drawing_due(ctx);
         true
     }
 }
