@@ -1,0 +1,516 @@
+//! One drawing of the dam, in ink: the panel's ruled border, the far bank's sandstone koppies and a baobab,
+//! the evening sun, the lake hatched darker with depth, the swallows, the tigerfish, its splashes, and the
+//! tally of the round in the sky's corner. What the hand draws for each is here; `pen.rs` is the hand.
+
+use crate::game::{Drop, Ripple, LENGTH};
+use crate::pen::Pen;
+use std::f64::consts::TAU;
+
+/// A swallow as the drawing shows it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Bird {
+    pub p: [f64; 2],
+    pub dir: f64,
+    /// wingbeat phase (turns), and how steeply it is climbing (-1..1)
+    pub beat: f64,
+    pub climb: f64,
+}
+
+/// Everything a drawing needs, taken from the hunt when the drawing is due.
+#[derive(Clone, Default)]
+pub struct Pose {
+    pub birds: Vec<Bird>,
+    pub fish: [f64; 2],
+    pub angle: f64,
+    pub airborne: bool,
+    pub caught: bool,
+    /// the fish's mouth open (0..1)
+    pub gape: f64,
+    pub drops: Vec<Drop>,
+    pub ripples: Vec<Ripple>,
+    /// this round's marks, the best's, and whether a round is being played
+    pub score: u32,
+    pub best: u32,
+    /// the sun's height (0 on the hills, 1 high)
+    pub sun: f64,
+    /// a catch's burst: where, and how long ago (s)
+    pub burst: Option<([f64; 2], f64)>,
+    pub streak: u32,
+    /// the fish's speed, for its speed lines (m/s)
+    pub speed: f64,
+}
+
+/// The far bank's line: low bush-covered rises and a flat-topped sandstone koppie (m, x along the shore).
+fn bank(x: f64) -> f64 {
+    let rise = 0.16 + 0.06 * (x * 1.7 + 0.7).sin() + 0.03 * (x * 4.3 + 1.9).sin();
+    // the koppie: a mesa with a cliff on each side, its top a little uneven
+    let d = (x + 0.75).abs();
+    let mesa = if d < 0.42 {
+        0.52 + 0.02 * (x * 9.0).sin()
+    } else if d < 0.5 {
+        0.52 * (0.5 - d) / 0.08 + rise * (d - 0.42) / 0.08
+    } else {
+        0.0
+    };
+    rise.max(mesa)
+}
+
+pub fn draw(pen: &mut Pen, pose: &Pose) {
+    let sh = pen.sheet;
+    let m = sh.margin();
+    // what lies inside the panel's border, in metres either side of the middle
+    let half = sh.inner();
+    let (w, h) = (sh.size[0], sh.size[1]);
+    pen.rule_px([m, m], [w - m, m], 1.4);
+    pen.rule_px([w - m, m], [w - m, h - m], 1.4);
+    pen.rule_px([w - m, h - m], [m, h - m], 1.4);
+    pen.rule_px([m, h - m], [m, m], 1.4);
+    sun(pen, pose.sun, half);
+    clouds(pen, half);
+    far_bank(pen, half);
+    water(pen, pose, half, sh.world([0.0, h - m])[1]);
+    for r in &pose.ripples {
+        ripple(pen, r);
+    }
+    for b in &pose.birds {
+        if b.p[0].abs() < half - 0.1 {
+            swallow(pen, b);
+        }
+    }
+    fish(pen, pose);
+    for d in &pose.drops {
+        if d.p[0].abs() < half {
+            drop(pen, d);
+        }
+    }
+    if let Some((at, age)) = pose.burst {
+        burst(pen, at, age, pose.streak);
+    }
+    tally(pen, pose.score, pose.best, m);
+}
+
+fn sun(pen: &mut Pen, sun: f64, half: f64) {
+    let c = [half * 0.5, 0.25 + sun * 2.0];
+    let r = 0.2;
+    pen.arc(c, [r, r], 0.3, 1.04, 1.2);
+    // rays, the cartoonist's dashes
+    let n = 14;
+    for k in 0..n {
+        let a = k as f64 / n as f64 * TAU + 0.13;
+        let (r0, r1) = (r + 0.06, r + 0.14 + 0.07 * ((k % 2) as f64));
+        let p0 = [c[0] + a.cos() * r0, c[1] + a.sin() * r0];
+        let p1 = [c[0] + a.cos() * r1, c[1] + a.sin() * r1];
+        if p0[1] > bank(p0[0]) + 0.04 {
+            pen.line(p0, p1, 0.9);
+        }
+    }
+}
+
+/// Two fair-weather clouds, scalloped as a cartoonist draws them, flat underneath.
+fn clouds(pen: &mut Pen, half: f64) {
+    for (cx, cy, wd) in [(-half * 0.45, 2.45, 0.55), (half * 0.15, 3.05, 0.4)] {
+        let n = 5;
+        for k in 0..n {
+            let u = k as f64 / (n - 1) as f64;
+            let x = cx - wd + 2.0 * wd * u;
+            let r = wd * (0.22 + 0.16 * (u * std::f64::consts::PI).sin());
+            pen.arc([x, cy + r * 0.3], [r, r * 0.85], 0.1, 0.4, 0.8);
+        }
+        pen.line([cx - wd - 0.05, cy], [cx + wd + 0.08, cy], 0.6);
+    }
+}
+
+fn far_bank(pen: &mut Pen, half: f64) {
+    let n = 70;
+    let pts: Vec<[f64; 2]> = (0..=n)
+        .map(|k| {
+            let x = -half + 2.0 * half * k as f64 / n as f64;
+            [x, bank(x)]
+        })
+        .collect();
+    pen.nib(&pts, 1.0);
+    // the koppie's face: hatched on the side away from the sun, its ledges ruled across
+    pen.hatch([-1.3, 0.0], [-0.3, 0.6], 1.15, 4.5, 0.6, &|p| {
+        p[1] < bank(p[0]) - 0.02 && p[1] > 0.03 && p[0] < -0.62
+    });
+    for y in [0.22, 0.38] {
+        pen.line([-1.2, y], [-0.36, y + 0.01], 0.5);
+    }
+    // the bush along the foot of the bank: a scalloped dark line
+    let mut x = -half;
+    let mut k = 0;
+    while x < half {
+        let w = 0.05 + 0.03 * ((k * 7) % 3) as f64;
+        let y = 0.0;
+        pen.arc(
+            [x + w, y + 0.02],
+            [w, 0.035 + 0.02 * ((k % 2) as f64)],
+            0.0,
+            0.5,
+            0.8,
+        );
+        x += 2.0 * w;
+        k += 1;
+    }
+    baobab(pen, [half * 0.55, bank(half * 0.55) - 0.03]);
+}
+
+/// A baobab on the bank: the great swollen trunk and its crown of bare, root-like branches.
+fn baobab(pen: &mut Pen, foot: [f64; 2]) {
+    let (x, y) = (foot[0], foot[1]);
+    let (wb, wt, ht) = (0.11, 0.07, 0.34);
+    let trunk = [
+        [x - wb, y],
+        [x - wb * 1.05, y + ht * 0.3],
+        [x - wt, y + ht],
+        [x + wt, y + ht],
+        [x + wb * 1.08, y + ht * 0.35],
+        [x + wb, y],
+    ];
+    pen.nib(
+        &[trunk[0], trunk[1], trunk[2], trunk[3], trunk[4], trunk[5]],
+        1.2,
+    );
+    // its bark's folds, and the shade on the side away from the sun
+    pen.hatch([x - wb, y], [x + wb, y + ht], 1.45, 3.0, 0.5, &|p| {
+        p[0] < x - 0.02 && (p[0] - x).abs() < wb - 0.01 - (p[1] - y) * 0.1 && p[1] < y + ht
+    });
+    let top = [x, y + ht];
+    for (a, l) in [
+        (0.5, 0.26),
+        (0.95, 0.3),
+        (1.45, 0.28),
+        (1.95, 0.3),
+        (2.5, 0.25),
+    ] {
+        let e = [top[0] + f64::cos(a) * l, top[1] + f64::sin(a) * l * 0.7];
+        let mid = [
+            top[0] + f64::cos(a) * l * 0.5,
+            top[1] + f64::sin(a) * l * 0.3 + 0.03,
+        ];
+        pen.nib(&[[top[0] + f64::cos(a) * 0.04, top[1]], mid, e], 1.6);
+        for s in [-0.6, 0.5] {
+            let f = [e[0] + f64::cos(a + s) * 0.08, e[1] + f64::sin(a + s) * 0.08];
+            pen.line(e, f, 0.8);
+        }
+    }
+}
+
+/// The lake: its surface a line, broken where the light lies on it, and below it rows of short freehand
+/// strokes, closer as it deepens; nothing over the fish, so it stands white in the dark water.
+fn water(pen: &mut Pen, pose: &Pose, half: f64, bottom: f64) {
+    let n = 40;
+    let mut pts = Vec::with_capacity(n + 1);
+    for k in 0..=n {
+        let x = -half + 2.0 * half * k as f64 / n as f64;
+        pts.push([x, 0.01 * (x * 11.0).sin()]);
+        if k % 9 == 8 {
+            pen.nib(&pts, 1.3);
+            pts.clear();
+        }
+    }
+    pen.nib(&pts, 1.3);
+    let fish = pose.fish;
+    let a = pose.angle;
+    let clear = |p: [f64; 2]| {
+        let d = [p[0] - fish[0], p[1] - fish[1]];
+        let u = d[0] * a.cos() + d[1] * a.sin();
+        let v = -d[0] * a.sin() + d[1] * a.cos();
+        (u / (LENGTH * 0.7)).powi(2) + (v / (LENGTH * 0.24)).powi(2) > 1.0
+    };
+    let ppp = pen.sheet.ppp;
+    let s = pen.sheet.s;
+    let mut y = -0.06;
+    let mut row = 0u32;
+    while y > bottom + 0.02 {
+        // the rows close up with depth: the gaps are the light
+        let depth = -y;
+        let gap = (11.0 - 5.0 * (depth / 1.6).min(1.0)) * ppp / s;
+        let mut x = -half + pen.rng.unit() * 0.1;
+        while x < half {
+            let len = (0.06 + 0.3 * pen.rng.unit()) * (1.0 + depth);
+            let e = (x + len).min(half);
+            let skip = 0.03 + 0.12 * pen.rng.unit() * (1.0 - (depth / 1.4).min(0.9));
+            // a stroke broken where it would cross the fish
+            let mut start: Option<f64> = None;
+            let mut u = x;
+            while u <= e {
+                let ok = clear([u, y]);
+                match (start, ok) {
+                    (None, true) => start = Some(u),
+                    (Some(s0), false) => {
+                        pen.line([s0, y], [u, y], 0.55);
+                        start = None;
+                    }
+                    _ => {}
+                }
+                u += 0.02;
+            }
+            if let Some(s0) = start {
+                let tilt = 0.004 * pen.rng.signed();
+                pen.line([s0, y], [e, y + tilt], 0.55);
+            }
+            x = e + skip;
+        }
+        y -= gap;
+        row += 1;
+        if row > 400 {
+            break;
+        }
+    }
+}
+
+fn ripple(pen: &mut Pen, r: &Ripple) {
+    let k = r.age / 1.6;
+    let w = (0.08 + 0.5 * k) * r.size;
+    let hgt = 0.04 * r.size * (1.0 - k);
+    for j in 0..2 {
+        let o = j as f64 * 0.12 * r.size;
+        let ww = w + o;
+        pen.nib(
+            &[
+                [r.x - ww - 0.05, 0.0],
+                [r.x - ww * 0.5, hgt * 0.6],
+                [r.x - ww * 0.15, 0.0],
+            ],
+            0.7,
+        );
+        pen.nib(
+            &[
+                [r.x + ww * 0.15, 0.0],
+                [r.x + ww * 0.5, hgt * 0.6],
+                [r.x + ww + 0.05, 0.0],
+            ],
+            0.7,
+        );
+    }
+}
+
+fn drop(pen: &mut Pen, d: &Drop) {
+    if d.age < 0.0 {
+        // a feather, drifting: a little curl
+        let p = d.p;
+        pen.nib(
+            &[
+                [p[0] - 0.03, p[1] + 0.01],
+                [p[0], p[1] - 0.01],
+                [p[0] + 0.03, p[1] + 0.015],
+            ],
+            0.8,
+        );
+        return;
+    }
+    let v = d.v;
+    let sp = (v[0] * v[0] + v[1] * v[1]).sqrt().max(1e-3);
+    let l = (0.02 + 0.02 * sp).min(0.09);
+    let b = [d.p[0] - v[0] / sp * l, d.p[1] - v[1] / sp * l];
+    pen.line(b, d.p, 1.6);
+}
+
+/// A barn swallow from the side: the steel-blue back and wings inked solid, the white belly left as paper,
+/// the rufous throat dark (the period's film saw red as black), the long forked tail.
+fn swallow(pen: &mut Pen, b: &Bird) {
+    let s = 0.11;
+    let d = b.dir;
+    let tilt = b.climb * 0.45;
+    let at = |u: f64, v: f64| {
+        let (c, sn) = (tilt.cos(), tilt.sin());
+        let x = u * c - v * sn;
+        let y = u * sn + v * c;
+        [b.p[0] + d * x * s, b.p[1] + y * s]
+    };
+    // the back and crown, solid; the belly an outline
+    pen.fill(&[
+        at(1.0, 0.02),
+        at(0.8, 0.2),
+        at(0.3, 0.24),
+        at(-0.5, 0.14),
+        at(-0.8, 0.04),
+        at(0.2, 0.02),
+    ]);
+    pen.nib(
+        &[
+            at(1.02, 0.0),
+            at(0.7, -0.2),
+            at(0.0, -0.24),
+            at(-0.6, -0.1),
+            at(-0.85, 0.02),
+        ],
+        0.9,
+    );
+    pen.fill(&[at(0.98, -0.02), at(0.62, -0.17), at(0.55, -0.02)]);
+    // the tail's streamers, forked
+    pen.nib(&[at(-0.8, 0.05), at(-1.5, 0.12), at(-2.3, 0.22)], 0.9);
+    pen.nib(&[at(-0.8, 0.0), at(-1.5, -0.08), at(-2.2, -0.16)], 0.9);
+    // the wing: a long swept crescent, four drawings a beat (up, back, down, through)
+    let tip = match (b.beat.fract() * 4.0).floor() as i32 {
+        0 => [-0.5, 1.9],
+        1 => [-1.6, 0.5],
+        2 => [-0.6, -1.5],
+        _ => [-1.5, -0.2],
+    };
+    let mid = [0.15 + tip[0] * 0.35, 0.12 + tip[1] * 0.5];
+    let back = [-0.2 + tip[0] * 0.45, 0.06 + tip[1] * 0.38];
+    pen.fill(&[
+        at(0.4, 0.12),
+        at(mid[0] + 0.1, mid[1]),
+        at(tip[0], tip[1]),
+        at(back[0], back[1]),
+        at(-0.15, 0.08),
+    ]);
+}
+
+/// The tigerfish: long and silver, its thin black stripes, the red forked tail (red is black on the
+/// period's film), and its teeth.
+fn fish(pen: &mut Pen, pose: &Pose) {
+    let p = pose.fish;
+    let a = pose.angle;
+    let mirror = if a.cos() < 0.0 { -1.0 } else { 1.0 };
+    let l = LENGTH;
+    let at = move |u: f64, v: f64| {
+        let v = v * mirror;
+        [
+            p[0] + (u * a.cos() - v * a.sin()) * l,
+            p[1] + (u * a.sin() + v * a.cos()) * l,
+        ]
+    };
+    let gape = pose.gape;
+    // the outline: the back, the head, the jaw open as it strikes, the belly
+    let top: Vec<[f64; 2]> = (0..=10)
+        .map(|k| {
+            let u = -0.42 + 0.84 * k as f64 / 10.0;
+            let t = (1.0 - (u / 0.46).powi(2)).max(0.0).sqrt();
+            at(u, 0.12 * t + 0.01)
+        })
+        .collect();
+    pen.nib(&top, 1.3);
+    let snout = at(0.44, 0.02 + 0.03 * gape);
+    let jaw = at(0.42, -0.03 - 0.07 * gape);
+    let corner = at(0.3, -0.01);
+    pen.nib(&[top[top.len() - 1], snout, corner], 1.2);
+    pen.nib(&[corner, jaw], 1.2);
+    let belly: Vec<[f64; 2]> = (0..=10)
+        .map(|k| {
+            let u = 0.36 - 0.78 * k as f64 / 10.0;
+            let t = (1.0 - (u / 0.46).powi(2)).max(0.0).sqrt();
+            at(u, -0.1 * t - 0.01)
+        })
+        .collect();
+    pen.nib(&[jaw, belly[0]], 1.1);
+    pen.nib(&belly, 1.2);
+    // the teeth: conical, a row on each jaw
+    for k in 0..4 {
+        let u = 0.33 + k as f64 * 0.028;
+        pen.line(
+            at(u, 0.0 + 0.03 * gape * (u - 0.3) / 0.14),
+            at(u + 0.008, -0.025),
+            0.7,
+        );
+        pen.line(
+            at(u, -0.02 - 0.06 * gape * (u - 0.3) / 0.14),
+            at(u + 0.008, 0.005),
+            0.7,
+        );
+    }
+    pen.fill(&[
+        at(0.27, 0.045),
+        at(0.29, 0.06),
+        at(0.31, 0.045),
+        at(0.29, 0.03),
+    ]);
+    // the stripes: thin, black, along the flank
+    for (k, v) in [0.065, 0.035, 0.005, -0.025, -0.055].iter().enumerate() {
+        let u0 = -0.34 + 0.02 * k as f64;
+        let u1 = 0.2 - 0.03 * (k as f64 - 2.0).abs();
+        pen.nib(
+            &[at(u0, v * 0.9), at((u0 + u1) * 0.5, *v), at(u1, v * 0.95)],
+            0.6,
+        );
+    }
+    // the gill's arc, the dorsal and the adipose fin
+    pen.nib(&[at(0.22, 0.08), at(0.2, 0.0), at(0.22, -0.07)], 0.9);
+    pen.fill(&[at(0.02, 0.12), at(-0.04, 0.24), at(-0.12, 0.11)]);
+    pen.fill(&[at(-0.26, 0.08), at(-0.3, 0.12), at(-0.33, 0.065)]);
+    // the forked tail, solid
+    let sw = if pose.airborne {
+        0.0
+    } else {
+        0.04 * (pose.fish[0] * 6.0).sin()
+    };
+    pen.fill(&[
+        at(-0.42, 0.02),
+        at(-0.62, 0.2 + sw),
+        at(-0.55, 0.02),
+        at(-0.62, -0.17 + sw),
+        at(-0.42, -0.02),
+    ]);
+    if pose.caught {
+        // the swallow's wing and streamers out of the mouth
+        let m = at(0.42, -0.01);
+        pen.line(m, at(0.6, 0.12), 1.4);
+        pen.line(m, at(0.56, -0.1), 0.7);
+        pen.line(m, at(0.62, -0.05), 0.7);
+    }
+    if pose.airborne && pose.speed > 1.5 {
+        // speed lines behind it, the cartoonist's
+        for k in 0..3 {
+            let v = (k as f64 - 1.0) * 0.08;
+            let n = 0.15 + 0.08 * pose.speed.min(5.0);
+            pen.line(at(-0.65, v), at(-0.65 - n, v), 0.6);
+        }
+    }
+}
+
+/// A catch: a star of strokes round where the swallow was taken, larger on a streak.
+fn burst(pen: &mut Pen, at: [f64; 2], age: f64, streak: u32) {
+    if age > 0.45 {
+        return;
+    }
+    let k = age / 0.45;
+    let n = 9 + 2 * streak.min(5) as usize;
+    let r0 = 0.12 + 0.2 * k;
+    let r1 = r0 + 0.12 + 0.03 * streak.min(5) as f64;
+    for i in 0..n {
+        let a = i as f64 / n as f64 * TAU + 0.3;
+        pen.line(
+            [at[0] + a.cos() * r0, at[1] + a.sin() * r0],
+            [at[0] + a.cos() * r1, at[1] + a.sin() * r1],
+            1.2,
+        );
+    }
+}
+
+/// The tally in the corner of the sky: the round's catches in ink, five to a gate, and the best ever in
+/// pencil underneath, to beat.
+fn tally(pen: &mut Pen, score: u32, best: u32, m: f64) {
+    let ppp = pen.sheet.ppp;
+    let (x0, y0) = (m + 22.0 * ppp, m + 26.0 * ppp);
+    let row = |pen: &mut Pen, n: u32, y: f64, w: f64| {
+        let tall = 26.0 * ppp;
+        let gap = 8.0 * ppp;
+        for i in 0..n.min(40) {
+            let g = (i / 5) as f64;
+            let j = (i % 5) as f64;
+            let gx = x0 + g * (4.0 * gap + 10.0 * ppp);
+            if j < 4.0 {
+                let x = gx + j * gap;
+                pen.nib_px(&[[x, y], [x + 0.6 * ppp, y + tall]], w);
+            } else {
+                pen.nib_px(
+                    &[
+                        [gx - 2.0 * ppp, y + tall * 0.75],
+                        [gx + 3.0 * gap + 2.0 * ppp, y + tall * 0.2],
+                    ],
+                    w,
+                );
+            }
+        }
+    };
+    row(pen, score, y0, 1.6);
+    if best > 0 {
+        // (a soft pencil: grey, and thinner than the pen)
+        pen.tone = 0.42;
+        row(pen, best, y0 + 38.0 * ppp, 0.9);
+        pen.tone = 0.97;
+    }
+}
