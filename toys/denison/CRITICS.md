@@ -109,7 +109,15 @@ with its gust (and can knock a man over). The click was every piano key's start:
 of its swing, a step; now it starts from zero and the felt comes on over 4 ms (the return's low chord at 14.4 s
 was the loudest of them). The rules read "Air chilled on the ice sheet is heavier than the air around it, so it
 slides downhill. / At Cape Denison it blows down to the sea, day after day. / Hold to dam it. Let go and it
-pours down. The rules are above." The pitch still is a new frame (below).
+pours down. The rules are above." The pitch still is a new frame: a tap's puff of cotton running down past the men (taps, 2.6 s).
 
 **The call:** the last round, by the loop's rule of three fresh rounds (4 to 6); closed by the maker after
 looking at the re-filmed frames at full size (below).
+
+**Re-filmed** (the maker's look at full size): in the blizzard the drift streams as wisps along the wind, none
+with legs, and the bay below the shore is nearly clear; both men stand on the crest in every frame of the
+opening and the hold, and lie along it when down (13.5 s); each tap's puff is plain in the taps film, and the
+second knocks the leader over. In the opening's sound the largest sample step at 14.4 s is gone (it was 0.46
+of full scale; the loudest left anywhere in it is 0.22, the wind machine's noise). Still open: under the
+surge, a man getting up crosses the crest's hatched face for a few frames; the fibres read straight, like
+straw, at a squint. Evidence: `toy-batch-ten/denison/final/`.
