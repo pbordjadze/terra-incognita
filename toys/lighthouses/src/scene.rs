@@ -27,13 +27,13 @@ const DEPTH: f32 = 5.0;
 
 impl Layout {
     pub fn of(w: f32, h: f32, ppp: f32) -> Layout {
-        let hy = h * 0.42;
+        let hy = h * 0.41;
         Layout {
             w,
             h,
             ppp,
             hy,
-            base: h * 1.0,
+            base: h * 1.16,
             xs: 1.8 * w.min(0.62 * h),
         }
     }
@@ -218,38 +218,36 @@ impl<'a> Shot<'a> {
             &ellipse(m, [r * 3.0, r * 3.0], 20, 0.0),
             Look::of(Kind::Glow, [0.5, 0.55, 0.7], 0.25 * night, 2.0),
         );
-        let disc = ellipse(m, [r, r], 28, 0.0);
-        st.piece(&disc, m, Look::paper(moon, 7.0));
-        let bite = ellipse(
-            [m[0] - r * 0.45, m[1] - r * 0.15],
-            [r * 0.9, r * 0.9],
-            28,
-            0.0,
-        );
-        st.flat(
-            &bite,
-            m,
-            Look::paper(p.at([0.06, 0.08, 0.18], [0.55, 0.62, 0.8]), 8.0),
-        );
-        // long clouds, cut strips of a paler blue, drifting
+        // a crescent cut in one piece: the outer edge a half circle, the inner a half ellipse
+        let mut cres = Vec::with_capacity(34);
+        for k in 0..=16 {
+            let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * k as f32 / 16.0;
+            cres.push([m[0] + r * a.cos(), m[1] + r * a.sin()]);
+        }
+        for k in 1..16 {
+            let a = std::f32::consts::FRAC_PI_2 - std::f32::consts::PI * k as f32 / 16.0;
+            cres.push([m[0] + r * 0.35 * a.cos(), m[1] + r * a.sin()]);
+        }
+        st.piece(&cres, m, Look::paper(moon, 7.0));
+        // long clouds, cut from a paler paper, lumpy along the top, flat below, drifting
         for k in 0..4 {
             let kf = k as f32;
             let y = at.hy * (0.3 + 0.17 * kf) + at.pt(6.0) * hash(kf, 9.0);
-            let len = at.w * (0.5 + 0.4 * hash(kf, 5.0));
-            let x0 = ((hash(kf, 6.0) * 1.6 + self.clock() * 0.004 * (1.0 + kf * 0.3)).fract()
-                * 1.6
-                - 0.5)
-                * at.w;
-            let th = at.pt(10.0 + 9.0 * hash(kf, 7.0));
-            let cloud = p.at([0.1, 0.13, 0.25], [0.98, 0.86, 0.8]);
-            let pts = [
-                [x0, y],
-                [x0 + len * 0.2, y - th],
-                [x0 + len * 0.7, y - th * 1.3],
-                [x0 + len, y - th * 0.2],
-                [x0 + len * 0.9, y + th * 0.3],
-                [x0 + len * 0.1, y + th * 0.4],
-            ];
+            let len = at.w * (0.45 + 0.35 * hash(kf, 5.0));
+            let drift = self.clock() * 0.004 * (1.0 + kf * 0.3);
+            let x0 = ((hash(kf, 6.0) * 1.6 + drift).fract() * 1.6 - 0.5) * at.w;
+            let th = at.pt(9.0 + 8.0 * hash(kf, 7.0));
+            let cloud = p.at([0.11, 0.14, 0.27], [0.84, 0.74, 0.76]);
+            let n = 12;
+            let mut pts = Vec::with_capacity(n + 3);
+            for j in 0..=n {
+                let f = j as f32 / n as f32;
+                let hump = (f * std::f32::consts::PI).sin().max(0.0).powf(0.7);
+                let lump = 0.65 + 0.35 * (f * 9.0 + kf * 2.0).sin().abs();
+                pts.push([x0 + len * f, y - th * hump * lump]);
+            }
+            pts.push([x0 + len * 0.85, y + th * 0.25]);
+            pts.push([x0 + len * 0.15, y + th * 0.25]);
             st.piece(&pts, [x0, y], Look::paper(cloud, 20.0 + kf));
         }
     }
@@ -319,13 +317,13 @@ impl<'a> Shot<'a> {
         }
         let at = &self.at;
         let flow = self.w.current(0.24, 0.5);
-        let strength = (flow.abs() / 0.058).min(1.0);
+        let strength = (flow.abs() / 0.04).min(1.0);
         if strength < 0.05 {
             return;
         }
-        let white = self.p.at([0.36, 0.42, 0.5], [0.92, 0.94, 0.96]);
+        let white = self.p.at([0.5, 0.56, 0.64], [0.92, 0.94, 0.96]);
         let t = self.w.t;
-        for k in 0..18 {
+        for k in 0..28 {
             let kf = k as f32;
             let d = 0.34 + 0.32 * hash(kf, 1.0);
             let run = (hash(kf, 2.0) + t * flow * 1.8).rem_euclid(1.0);
@@ -333,8 +331,8 @@ impl<'a> Shot<'a> {
             let fade = (run * (1.0 - run) * 4.0).min(1.0) * strength;
             let c = at.px(x, d, 0.0);
             let u = at.unit(d);
-            let len = u * (0.16 + 0.12 * hash(kf, 3.0));
-            let th = (u * 0.012).max(at.pt(0.7));
+            let len = u * (0.22 + 0.2 * hash(kf, 3.0));
+            let th = (u * 0.016).max(at.pt(0.9));
             let pts = [
                 [c[0] - len * 0.5, c[1]],
                 [c[0], c[1] - th],
@@ -438,24 +436,13 @@ impl<'a> Shot<'a> {
         pts.push([edge, pts[pts.len() - 1][1]]);
         pts.push([edge, foot[1] + at.pt(4.0)]);
         st.piece(&pts, o, Look::paper(face, 81.0));
-        // the moonlit facets: the cliff's edge catching the light, a gully in shadow
+        // the moonlit facet: the cliff's edge catching the light
         let mut facet: Vec<[f32; 2]> = vec![at.px(0.6, 0.46, 0.08)];
         facet.extend(ridge[..3].iter().map(|&(x, d, up)| at.px(x, d, up)));
         facet.push(at.px(0.83, 0.6, 0.4));
         facet.push(at.px(0.72, 0.54, 0.22));
         facet.push(at.px(0.64, 0.48, 0.02));
         st.flat(&facet, o, Look::paper(lit, 84.0));
-        let gully = [
-            at.px(0.9, 0.62, 0.62),
-            at.px(1.0, 0.64, 0.66),
-            at.px(0.92, 0.56, 0.1),
-            at.px(0.84, 0.54, 0.05),
-        ];
-        st.flat(
-            &gully,
-            o,
-            Look::paper(mix(face, [0.0, 0.0, 0.02], 0.35), 85.0),
-        );
         let mut top = Vec::with_capacity(16);
         for &(x, d, up) in &ridge {
             top.push(at.px(x, d, up + 0.02));
@@ -569,7 +556,7 @@ impl<'a> Shot<'a> {
             let glow = self.w.bright(l) * near * 0.35;
             tint = mix(tint, [0.95, 0.88, 0.7], glow);
         }
-        let alpha = (0.32 + 0.3 * b.thick).min(0.85) * (1.0 - day * 0.6);
+        let alpha = (0.24 + 0.24 * b.thick).min(0.68) * (1.0 - day * 0.6);
         st.fan(c, &rim, Look::of(Kind::Tissue, tint, alpha, b.seed));
     }
 

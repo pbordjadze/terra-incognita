@@ -7,6 +7,7 @@
 //!   the thicker the fog;
 //! - a ship through is a phrase rising up D minor's triad; a wreck a low falling semitone; a ship turned
 //!   by the red a plucked grace note; the dawn an open fifth, held;
+//! - a ship unsure of itself in the dark sounds its whistle, a call to the keepers;
 //! - the clockwork's ratchet as it is wound, and the sea under all.
 //!
 //! Drawn, not recorded; the cello is a sawtooth through a body's three resonances, not a model of one.
@@ -81,6 +82,17 @@ struct Note {
     live: bool,
 }
 
+/// A ship's whistle: two pipes a little apart, breathy.
+#[derive(Clone, Copy, Default)]
+struct Whistle {
+    t: f32,
+    on: bool,
+    pan: f32,
+    amp: f32,
+    phase: [f32; 2],
+    breath: OnePole,
+}
+
 #[derive(Clone, Copy, Default)]
 struct Horn {
     t: f32,
@@ -97,6 +109,7 @@ struct Track {
     events: Vec<Event>,
     notes: [Note; NOTES],
     horns: [Horn; 2],
+    whistles: [Whistle; 3],
     body: [Svf; 3],
     noise: Noise,
     pink: Pink,
@@ -117,6 +130,7 @@ impl Track {
             events: Vec::with_capacity(MAX_EVENTS),
             notes: [Note::default(); NOTES],
             horns: [Horn::default(); 2],
+            whistles: [Whistle::default(); 3],
             body: [Svf::default(); 3],
             noise: Noise::new(0x1a9e),
             pink: Pink::default(),
@@ -176,6 +190,16 @@ impl Track {
                 }
             }
             Event::Click { .. } => self.click = 1.0,
+            Event::Whistle { x, d } => {
+                let k = self.whistles.iter().position(|w| !w.on).unwrap_or(0);
+                self.whistles[k] = Whistle {
+                    t: 0.0,
+                    on: true,
+                    pan: x.clamp(-1.0, 1.0) * 0.6,
+                    amp: 0.16 / (1.0 + 2.5 * d.max(0.0)),
+                    ..self.whistles[k]
+                };
+            }
             Event::Through { x } => {
                 let p = x.clamp(-1.0, 1.0) * 0.5;
                 self.note(0.0, D3, 0.3, 0.3, p);
@@ -236,6 +260,22 @@ impl Track {
                 + 0.3 * sine(n.phase * 3.0) * (-t / 0.07).exp();
             s * e * (t / 0.003).min(1.0) * n.amp * 1.4
         }
+    }
+
+    fn whistle(w: &mut Whistle, noise: f32, sr: f32, dt: f32) -> f32 {
+        if !w.on {
+            return 0.0;
+        }
+        w.t += dt;
+        if w.t > 0.95 {
+            w.on = false;
+            return 0.0;
+        }
+        let env = (w.t / 0.05).min(1.0) * ((0.95 - w.t) / 0.25).clamp(0.0, 1.0);
+        w.phase[0] = (w.phase[0] + 523.0 * dt).fract();
+        w.phase[1] = (w.phase[1] + 587.0 * dt).fract();
+        let air = w.breath.low(noise, 1800.0, sr) * 0.6;
+        (sine(w.phase[0]) + 0.7 * sine(w.phase[1]) + air) * env * w.amp
     }
 
     fn horn(h: &mut Horn, fog: f32, f0: f32, sr: f32, dt: f32) -> f32 {
@@ -314,6 +354,12 @@ impl Synth for Track {
                 l += h * hl * 0.5;
                 r += h * hr * 0.5;
             }
+            for k in 0..3 {
+                let s = Track::whistle(&mut self.whistles[k], white, sr, dt);
+                let (wl, wr) = pan(self.whistles[k].pan);
+                l += s * wl;
+                r += s * wr;
+            }
             // the ratchet
             if self.click > 0.001 {
                 let c = self.click_f.tick(white * self.click, 2600.0, 0.4, sr).band;
@@ -331,7 +377,7 @@ impl Synth for Track {
                 * swell;
             let surf = self.surf.tick(white, 3000.0, 1.2, sr).band
                 * (0.5 + 0.5 * sine(self.t * 0.13 + 0.3));
-            let bed = sea * 0.55 + surf * 0.025;
+            let bed = sea * 0.75 + surf * 0.035;
             l += bed;
             r += bed * 0.95 + surf * 0.01;
             put(frame, soft(l * 0.9), soft(r * 0.9));

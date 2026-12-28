@@ -194,6 +194,18 @@ impl Shot<'_> {
             let r = (u * 0.025).max(self.at.pt(1.2));
             let halo = ellipse(top, [r * 3.0, r * 3.0], 10, 0.0);
             st.fan(top, &halo, Look::of(Kind::Glow, WARM, 0.9 * lamp, 9.0));
+            if s.called > 0.02 {
+                // its whistle's breath: a puff of tissue over it
+                let up = 1.0 - s.called;
+                let c = [top[0], top[1] - u * (0.04 + 0.1 * up)];
+                let r = u * (0.03 + 0.06 * up);
+                let tone = p.at([0.8, 0.82, 0.88], [0.97, 0.97, 0.97]);
+                st.fan(
+                    c,
+                    &ellipse(c, [r * 1.4, r], 12, 0.0),
+                    Look::of(Kind::Tissue, tone, 0.7 * s.called, s.seed + 5.0),
+                );
+            }
             if s.heard > 0.02 {
                 let rr = u * (0.3 + 0.35 * (1.0 - s.heard));
                 let ring = ellipse(pose.o, [rr, rr * 0.3], 18, 0.0);
@@ -215,10 +227,13 @@ impl Shot<'_> {
     pub fn tally(&self, st: &mut Stand) {
         let at = &self.at;
         let k = at.ppp;
-        let size = if self.w.dark() { 1.0 } else { 1.25 };
-        let x0 = 22.0 * k;
-        let y = (at.h * 0.07).max(64.0 * k);
+        // at dawn the count comes down into the middle of the sky, larger: the night's catch
+        let dawn = self.p.day;
+        let size = 1.0 + 1.2 * dawn;
+        let shown = (self.w.through + self.w.lost).min(TALLY) as f32;
         let step = 13.0 * k * size;
+        let x0 = 22.0 * k + (at.w * 0.5 - shown * step * 0.5 - 22.0 * k) * dawn;
+        let y = (at.h * 0.07).max(64.0 * k) * (1.0 - dawn) + at.hy * 0.5 * dawn;
         let boat = |st: &mut Stand, x: f32, y: f32, rgb: [f32; 3], heel: f32, seed: f32| {
             let s = 5.0 * k * size;
             let (sn, cs) = heel.sin_cos();

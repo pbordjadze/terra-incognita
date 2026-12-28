@@ -141,6 +141,11 @@ pub enum Event {
     Turned {
         x: f32,
     },
+    /// A ship unsure of itself sounded its whistle.
+    Whistle {
+        x: f32,
+        d: f32,
+    },
     /// A friend came to keep a light, or left it.
     Came {
         light: usize,
@@ -633,9 +638,12 @@ impl World {
         let mut ships = std::mem::take(&mut self.ships);
         for s in &mut ships {
             let before = s.fate;
-            let turned = s.step(self, dt);
-            if turned {
+            let did = s.step(self, dt);
+            if did.turned {
                 self.event(Event::Turned { x: s.x });
+            }
+            if did.whistled {
+                self.event(Event::Whistle { x: s.x, d: s.d });
             }
             if before == Fate::Sailing && s.fate == Fate::Through {
                 self.through = self.through.saturating_add(1);
@@ -689,18 +697,29 @@ mod tests {
 
     #[test]
     fn a_kept_night_brings_more_through_than_a_neglected_one() {
-        let mut kept = 0;
-        let mut left = 0;
+        let through = |w: &mut World| {
+            let n = w
+                .events
+                .iter()
+                .filter(|e| matches!(e, Event::Through { .. }))
+                .count();
+            w.events.clear();
+            n
+        };
+        let (mut kept, mut left) = (0, 0);
         for seed in 1..6 {
             let mut a = World::new(seed);
             let mut b = World::new(seed);
-            b.lights[VIEILLE].kept = Keep::Me;
-            b.lights[AR_MEN].kept = Keep::Me;
-            a.lights[VIEILLE].kept = Keep::Me;
-            for _ in 0..(NIGHT as usize) {
+            for w in [&mut a, &mut b] {
+                w.keep(VIEILLE, Keep::Me);
+                w.keep(AR_MEN, Keep::Me);
+            }
+            for _ in 0..(2 * NIGHT as usize) {
                 for _ in 0..30 {
                     a.step(1.0 / 30.0);
                     b.step(1.0 / 30.0);
+                    kept += through(&mut a);
+                    left += through(&mut b);
                 }
                 for i in 0..LIGHTS {
                     a.wind(i, a.lights[i].wound < 0.5);
@@ -709,10 +728,8 @@ mod tests {
                     }
                 }
             }
-            kept += a.through;
-            left += b.through;
         }
-        assert!(kept > left, "kept {kept}, left {left}");
+        assert!(kept > left + left / 5, "kept {kept}, left {left}");
     }
 
     #[test]

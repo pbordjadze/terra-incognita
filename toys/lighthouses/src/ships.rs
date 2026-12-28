@@ -43,6 +43,17 @@ pub struct Ship {
     pub heard: f32,
     pub seed: f32,
     pub kind: u8,
+    /// Seconds to its next whistle while it is unsure (a ship in fog sounds its own).
+    pub toot: f32,
+    /// How lately it whistled (1 just now).
+    pub called: f32,
+}
+
+/// What a ship did this step that is heard.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Did {
+    pub turned: bool,
+    pub whistled: bool,
 }
 
 /// The shortest turn from `a` to `b` (radians).
@@ -72,6 +83,8 @@ impl Ship {
             heard: 0.0,
             seed,
             kind: kind % 3,
+            toot: 1.0,
+            called: 0.0,
         }
     }
 
@@ -85,13 +98,14 @@ impl Ship {
         self.heard = 1.0;
     }
 
-    /// One step; true when it saw red or green and turned this step.
-    pub fn step(&mut self, w: &World, dt: f32) -> bool {
+    /// One step: whether it saw red or green and turned, and whether it sounded its whistle.
+    pub fn step(&mut self, w: &World, dt: f32) -> Did {
         self.warned = (self.warned - dt * 0.8).max(0.0);
         self.heard = (self.heard - dt * 0.7).max(0.0);
+        self.called = (self.called - dt).max(0.0);
         if self.fate != Fate::Sailing {
             self.age += dt;
-            return false;
+            return Did::default();
         }
         self.age += dt;
         let to = self.target();
@@ -137,6 +151,18 @@ impl Ship {
             self.fate = Fate::Through;
             self.age = 0.0;
         }
-        turned
+        // unsure in the dark, it sounds its whistle now and then
+        let mut whistled = false;
+        if self.fix < 0.3 && w.dark() {
+            self.toot -= dt;
+            if self.toot <= 0.0 {
+                self.toot = 5.0 + 3.0 * crate::cut::hash(self.seed, self.age);
+                whistled = true;
+                self.called = 1.0;
+            }
+        } else {
+            self.toot = self.toot.max(0.6);
+        }
+        Did { turned, whistled }
     }
 }

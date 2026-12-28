@@ -295,7 +295,7 @@ impl Shot<'_> {
         };
         if b > 0.01 {
             let [e0, e1] = SECTOR_EDGES;
-            let a = 0.07 * b;
+            let a = 0.11 * b;
             if self.w.on[SECTORS] {
                 wedge(st, -1.45, e0, RED, a * 1.3);
                 wedge(st, e0, e1, WARM, a);
