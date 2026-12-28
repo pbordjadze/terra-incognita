@@ -70,41 +70,13 @@ fn main() {
             wait = 0.0;
         }
         if wait > 6.0 && who != "none" && go.charges > 0 && go.throws.is_empty() {
-            let pick = if who == "player" {
-                let (n, xi) = (go.river.narrows, go.river.islands[0].c[0]);
-                go.ice
-                    .floes
-                    .iter()
-                    .filter(|f| !f.stranded && (f.p[1] - n).abs() < 0.1 && f.p[0] < xi)
-                    .max_by(|a, b| a.load.total_cmp(&b.load))
-            } else {
-                go.ice
-                    .floes
-                    .iter()
-                    .filter(|f| !f.stranded && f.still > 1.0 && f.p[1] < go.river.narrows - 0.25)
-                    .min_by(|a, b| a.load.total_cmp(&b.load))
-            };
-            if let Some(f) = pick.copied() {
-                println!(
-                    "  {:.1}s tap floe at {:.2},{:.2} r {:.3} load {:.1}",
-                    go.t, f.p[0], f.p[1], f.r, f.load
-                );
-                go.tap(f.p);
-            }
+            play(&mut go, &who);
             wait = 0.0;
         }
         for e in go.events.drain(..) {
             println!("  {:.1}s {:?}", go.t, e);
         }
-        if let Ok(at) = std::env::var("SNAP") {
-            for (n, t) in at.split(',').enumerate() {
-                if let Ok(t) = t.parse::<f32>() {
-                    if ((k as f32) * dt - t).abs() < dt * 0.5 {
-                        snap(&go, &format!("/tmp/icejam-snap-{n}.ppm"));
-                    }
-                }
-            }
-        }
+        snaps(&go, k as f32 * dt, dt);
         if k % 60 == 0 {
             let most = go.ice.floes.iter().map(|f| f.load).fold(0.0, f32::max);
             println!("{:5.0} {:?} level {:.2} held {:.2} afloat {} to come {} most {:.1} saved {} flooded {}",
@@ -114,64 +86,71 @@ fn main() {
 }
 
 /// The river and the ice from above, as a picture (banks grey, islands brown, floes white to red by load).
+/// Taps as a player would ("player": the big loaded floe in the gap, as the "key" anchor finds it) or a wrong one ("wrong": a floe
+/// well behind the jam, the least loaded).
+fn play(go: &mut Go, who: &str) {
+    let pick = if who == "player" {
+        let (n, xi) = (go.river.narrows, go.river.islands[0].c[0]);
+        let key = |f: &&icejam::ice::Floe| f.r * (1.0 + f.load);
+        go.ice
+            .floes
+            .iter()
+            .filter(|f| !f.stranded && f.p[1] > n - 0.26 && f.p[1] < n + 0.08 && f.p[0] < xi)
+            .max_by(|a, b| key(a).total_cmp(&key(b)))
+    } else {
+        go.ice
+            .floes
+            .iter()
+            .filter(|f| !f.stranded && f.still > 1.0 && f.p[1] < go.river.narrows - 0.25)
+            .min_by(|a, b| a.load.total_cmp(&b.load))
+    };
+    if let Some(f) = pick.copied() {
+        println!(
+            "  {:.1}s tap floe at {:.2},{:.2} r {:.3} load {:.1}",
+            go.t, f.p[0], f.p[1], f.r, f.load
+        );
+        go.tap(f.p);
+    }
+}
+
+/// Writes the pictures SNAP asks for at time `now`.
+fn snaps(go: &Go, now: f32, dt: f32) {
+    let Ok(at) = std::env::var("SNAP") else {
+        return;
+    };
+    for (n, t) in at.split(',').enumerate() {
+        if t.parse::<f32>().is_ok_and(|t| (now - t).abs() < dt * 0.5) {
+            snap(go, &format!("/tmp/icejam-snap-{n}.ppm"));
+        }
+    }
+}
+
 fn snap(go: &Go, path: &str) {
     let (w, h) = (300usize, 651usize);
     let k = w as f32 / go.river.size[0];
     let mut px = vec![[40u8, 40, 40]; w * h];
-    for y in 0..h {
-        for x in 0..w {
-            let p = [x as f32 / k, y as f32 / k];
-            if go.river.in_channel(p) {
-                px[y * w + x] = [40, 60, 110];
-            } else if p[0] < go.river.left_at(p[1]) && p[0] > go.river.crest_at(p[1]) {
-                px[y * w + x] = [90, 90, 80];
-            } else {
-                px[y * w + x] = [120, 110, 80];
-            }
-        }
-    }
+    land(go, k, w, &mut px);
     for f in &go.ice.floes {
-        let l = 0.0f32 * f.load;
-        let c = [255, (255.0 * (1.0 - l)) as u8, (255.0 * (1.0 - l)) as u8];
-        let (cx, cy, r) = (f.p[0] * k, f.p[1] * k, f.r * k);
-        for y in (cy - r) as i32..=(cy + r) as i32 {
-            for x in (cx - r) as i32..=(cx + r) as i32 {
-                if x >= 0
-                    && y >= 0
-                    && (x as usize) < w
-                    && (y as usize) < h
-                    && ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)) < r * r
-                {
-                    px[y as usize * w + x as usize] = c;
-                }
-            }
-        }
+        disc(
+            &mut px,
+            w,
+            h,
+            [f.p[0] * k, f.p[1] * k],
+            f.r * k,
+            [255, 255, 255],
+        );
     }
-    for c in &go.ice.contacts {
-        if c.force < 3.0 {
-            continue;
-        }
+    for c in go.ice.contacts.iter().filter(|c| c.force >= 3.0) {
         let a = go.ice.floes[c.a].p;
-        let b = match c.b {
-            Some(b) => go.ice.floes[b].p,
-            None => c.at,
-        };
-        let n = 40;
+        let b = c.b.map_or(c.at, |b| go.ice.floes[b].p);
         let wdt = (c.force / 15.0).clamp(0.5, 3.0);
-        for s in 0..=n {
-            let t = s as f32 / n as f32;
-            let (x, y) = (
+        for s in 0..=40 {
+            let t = s as f32 / 40.0;
+            let at = [
                 (a[0] + (b[0] - a[0]) * t) * k,
                 (a[1] + (b[1] - a[1]) * t) * k,
-            );
-            for dy in -(wdt as i32)..=(wdt as i32) {
-                for dx in -(wdt as i32)..=(wdt as i32) {
-                    let (xx, yy) = (x as i32 + dx, y as i32 + dy);
-                    if xx >= 0 && yy >= 0 && (xx as usize) < w && (yy as usize) < h {
-                        px[yy as usize * w + xx as usize] = [220, 0, 0];
-                    }
-                }
-            }
+            ];
+            disc(&mut px, w, h, at, wdt, [220, 0, 0]);
         }
     }
     let mut out = format!("P6 {w} {h} 255\n").into_bytes();
@@ -179,4 +158,31 @@ fn snap(go: &Go, path: &str) {
         out.extend_from_slice(&p);
     }
     std::fs::write(path, out).ok();
+}
+
+/// The channel blue, the bank grey, the terrace brown.
+fn land(go: &Go, k: f32, w: usize, px: &mut [[u8; 3]]) {
+    for (i, c) in px.iter_mut().enumerate() {
+        let p = [(i % w) as f32 / k, (i / w) as f32 / k];
+        *c = if go.river.in_channel(p) {
+            [40, 60, 110]
+        } else if p[0] < go.river.left_at(p[1]) && p[0] > go.river.crest_at(p[1]) {
+            [90, 90, 80]
+        } else {
+            [120, 110, 80]
+        };
+    }
+}
+
+/// A filled disc of colour `c`, clipped to the picture.
+fn disc(px: &mut [[u8; 3]], w: usize, h: usize, at: [f32; 2], r: f32, c: [u8; 3]) {
+    let r = r.max(0.5);
+    for y in (at[1] - r) as i32..=(at[1] + r) as i32 {
+        for x in (at[0] - r) as i32..=(at[0] + r) as i32 {
+            let inside = (x as f32 - at[0]).powi(2) + (y as f32 - at[1]).powi(2) <= r * r;
+            if inside && x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h {
+                px[y as usize * w + x as usize] = c;
+            }
+        }
+    }
 }
