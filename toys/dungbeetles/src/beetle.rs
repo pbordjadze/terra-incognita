@@ -88,6 +88,8 @@ pub struct Beetle {
     pub think: f64,
     /// The veld's player's next tap in a wrestle (seconds).
     pub next_tap: f64,
+    /// The veld's player goes for the other's ball this round whenever it is near.
+    pub raider: bool,
 }
 
 impl Default for Beetle {
@@ -108,6 +110,7 @@ impl Default for Beetle {
             aim: None,
             think: 0.0,
             next_tap: 0.2,
+            raider: false,
         }
     }
 }
@@ -234,8 +237,11 @@ impl Game {
         let b = &mut self.beetles[i];
         b.gait += dt * 10.0;
         b.place_behind(&ball, self.u);
-        // lost its line (the compass drifted far, or the ball met the screen's side): it stops to dance
-        if hit || b.err.abs() > LOST {
+        // lost its line (it sees it has drifted far, which it can only under the stars, or the ball met the
+        // screen's side): it stops to dance
+        let sees = self.sky_readable();
+        let b = &mut self.beetles[i];
+        if hit || (sees && b.err.abs() > LOST) {
             if hit {
                 // it turns along the side it met
                 b.err = 0.0;
@@ -407,7 +413,7 @@ impl Game {
     fn settle(&mut self, k: usize, w: usize) {
         let l = 1 - w;
         self.wrestle = None;
-        self.cooldown = 1.2;
+        self.cooldown = 2.5;
         self.heard.flung += 1;
         let u = self.u;
         if self.beetles[w].ball.is_none() {

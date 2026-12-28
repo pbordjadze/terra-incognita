@@ -34,7 +34,7 @@ pub const TURN: f64 = 2.8;
 /// The compass's drift (radians a √second) under the Milky Way and under cloud: under cloud a crossing
 /// takes about three times as long (SOURCES.md).
 pub const DRIFT_CLEAR: f64 = 0.16;
-pub const DRIFT_CLOUD: f64 = 1.5;
+pub const DRIFT_CLOUD: f64 = 1.25;
 /// A drift past this sets a beetle dancing again (radians).
 pub const LOST: f64 = 0.55;
 /// A dance (seconds): the real ones at the pile last about 5.7 s, here shortened for a game.
@@ -146,7 +146,7 @@ impl Game {
             on: [true; 3],
             heard: Heard::default(),
             trails: Vec::with_capacity(TRAILS),
-            next_cloud: 4.0,
+            next_cloud: 0.5,
             rng: seed | 1,
         };
         g.reset();
@@ -216,7 +216,10 @@ impl Game {
                 .push(Ball::new(p, BALL_R * self.u * 0.35, Some(i)));
             let b = &mut self.beetles[i];
             let human = b.human;
+            let raider = self.rand() < 0.2;
+            let b = &mut self.beetles[i];
             *b = Beetle {
+                raider,
                 ball: Some(i),
                 bearing: away,
                 heading: away,
@@ -262,11 +265,14 @@ impl Game {
     }
 
     pub fn start_dance(&mut self, i: usize) {
-        let b = &mut self.beetles[i];
         if self.on[DANCE] {
-            b.doing = Doing::Dancing { left: DANCE_S };
+            self.beetles[i].doing = Doing::Dancing { left: DANCE_S };
             self.heard.dance[i] += 1;
         } else {
+            // no dance, no bearing taken from the sky: it sets off a little off its line and stays off
+            let e = self.gauss() * 0.9;
+            let b = &mut self.beetles[i];
+            b.err = turn(0.0, b.err + e);
             b.doing = if b.ball.is_some() {
                 Doing::Rolling
             } else {
@@ -367,14 +373,14 @@ impl Game {
             diag * (0.2 + 0.06 * self.rand()),
         ];
         let d = dir(across);
-        let start = diag * 0.5 + half[0];
+        let start = diag * 0.5 + half[0] * 0.5;
         self.cloud = Cloud {
             at: [
                 m[0] - d[0] * start * side + band[0] * along,
                 m[1] - d[1] * start * side + band[1] * along,
             ],
             half,
-            v: [d[0] * side * 34.0 * self.u, d[1] * side * 34.0 * self.u],
+            v: [d[0] * side * 60.0 * self.u, d[1] * side * 60.0 * self.u],
             up: true,
         };
     }

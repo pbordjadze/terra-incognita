@@ -34,9 +34,13 @@ pub struct Score {
 }
 
 pub struct Plate {
+    /// the sky's exposure, made once for the screen (it is the same sky every round)
+    sky_tex: wgpu::TextureView,
+    sky_done: bool,
     plate: wgpu::TextureView,
     frame: wgpu::TextureView,
     sky: Backdrop,
+    lay_sky: Backdrop,
     copy: Backdrop,
     develop: Backdrop,
     painter: Painter,
@@ -81,8 +85,12 @@ impl Plate {
     pub fn new(ctx: &Ctx) -> Plate {
         let plate = texture(ctx, "dungbeetles-plate");
         let frame = texture(ctx, "dungbeetles-frame");
+        let sky_tex = texture(ctx, "dungbeetles-sky");
         Plate {
             sky: Backdrop::new(&ctx.gpu, "dungbeetles-sky", include_str!("sky.wgsl")),
+            lay_sky: Backdrop::textured(&ctx.gpu, "dungbeetles-lay-sky", COPY, &sky_tex),
+            sky_tex,
+            sky_done: false,
             copy: Backdrop::textured(&ctx.gpu, "dungbeetles-copy", COPY, &plate),
             develop: Backdrop::textured(
                 &ctx.gpu,
@@ -101,10 +109,13 @@ impl Plate {
     }
 
     pub fn ready(&mut self) -> bool {
-        self.sky.ready() & self.copy.ready() & self.develop.ready()
+        self.sky.ready() & self.lay_sky.ready() & self.copy.ready() & self.develop.ready()
     }
 
     pub fn resize(&mut self, ctx: &Ctx) {
+        self.sky_tex = texture(ctx, "dungbeetles-sky");
+        self.lay_sky = Backdrop::textured(&ctx.gpu, "dungbeetles-lay-sky", COPY, &self.sky_tex);
+        self.sky_done = false;
         self.plate = texture(ctx, "dungbeetles-plate");
         self.frame = texture(ctx, "dungbeetles-frame");
         self.copy = Backdrop::textured(&ctx.gpu, "dungbeetles-copy", COPY, &self.plate);
@@ -129,8 +140,9 @@ impl Plate {
     ) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let k = self.ppp as f32;
-        if self.fresh {
-            self.fresh = false;
+        if !self.sky_done {
+            self.sky_done = true;
+            self.fresh = true;
             let params = BackdropParams {
                 time: 0.0,
                 scale: 1.0,
@@ -140,14 +152,20 @@ impl Plate {
                     (DEG * g.u) as f32 * k,
                     (NORTH * g.u) as f32 * k,
                     k,
-                    (self.seed % 997) as f32 * 1.37,
+                    7.0,
                     0.0,
                     0.0,
                     0.0,
                 ],
             };
             self.sky
-                .render(&ctx.gpu, &mut enc, &self.plate, self.size, &params);
+                .render(&ctx.gpu, &mut enc, &self.sky_tex, self.size, &params);
+        }
+        if self.fresh {
+            self.fresh = false;
+            let none = BackdropParams::default();
+            self.lay_sky
+                .render(&ctx.gpu, &mut enc, &self.plate, self.size, &none);
             self.veld(g);
         }
         for &(a, b, r) in &g.trails {
@@ -156,8 +174,8 @@ impl Plate {
             self.painter.glow(
                 px(a, k),
                 px(b, k),
-                r as f32 * k,
-                1.5 * k,
+                r as f32 * k * 0.6,
+                r as f32 * k * 0.9,
                 [0.0, 1.0, 0.0, s],
             );
         }
@@ -210,10 +228,11 @@ impl Plate {
                 let y = h(n + 1).powf(1.6) * HOME * u * 0.95;
                 let base = seat.to_screen([x, y]);
                 // a tuft seen from above: blades leaning every way, each bending as it goes
-                for blade in 0..7u32 {
-                    let a = h(n + 2 + blade) * std::f64::consts::TAU;
+                let lean = h(n + 30) * std::f64::consts::TAU;
+                for blade in 0..4u32 {
+                    let a = lean + (h(n + 2 + blade) - 0.5) * 2.0;
                     let bend = (h(n + 17 + blade) - 0.5) * 1.2;
-                    let l = (4.0 + 9.0 * h(n + 9 + blade)) * u;
+                    let l = (3.0 + 7.0 * h(n + 9 + blade)) * u;
                     let mid = [base[0] + a.cos() * l * 0.5, base[1] + a.sin() * l * 0.5];
                     let tip = [
                         mid[0] + (a + bend).cos() * l * 0.5,
@@ -221,9 +240,9 @@ impl Plate {
                     ];
                     let w = 0.4 * u as f32 * k;
                     self.painter
-                        .glow(px(base, k), px(mid, k), w, k, [0.0, 1.0, 0.0, 0.11]);
+                        .glow(px(base, k), px(mid, k), w, k, [0.0, 1.0, 0.0, 0.08]);
                     self.painter
-                        .glow(px(mid, k), px(tip, k), w * 0.7, k, [0.0, 1.0, 0.0, 0.08]);
+                        .glow(px(mid, k), px(tip, k), w * 0.7, k, [0.0, 1.0, 0.0, 0.06]);
                 }
             }
         }
@@ -281,33 +300,35 @@ impl Plate {
         let k = self.ppp as f32;
         let m = g.middle();
         let u = g.u;
-        for t in 0..14u32 {
+        // a low mound of clods, thickest in the middle
+        for t in 0..44u32 {
             let a = h(t * 13 + 1) * std::f64::consts::TAU;
-            let r = h(t * 13 + 2).sqrt() * PILE_R * 0.62 * u;
+            let r = h(t * 13 + 2).sqrt() * PILE_R * 0.9 * u;
             let p = [m[0] + a.cos() * r, m[1] + a.sin() * r];
-            let rr = (0.34 + 0.2 * h(t * 13 + 3)) * PILE_R * u;
+            let rr = (2.5 + 5.0 * h(t * 13 + 3)) * u * (1.2 - r / (PILE_R * u) * 0.5);
+            let ink = 0.035 + 0.06 * h(t * 13 + 4) as f32;
             self.painter.glow(
                 px(p, k),
                 px(p, k),
                 rr as f32 * k,
-                2.5 * k,
-                [0.0, 0.0, 1.0, 0.045],
+                1.2 * k,
+                [0.0, 0.0, 1.0, ink],
             );
         }
         // straw and husk in the dung
-        for t in 0..26u32 {
+        for t in 0..30u32 {
             let a = h(t * 17 + 5) * std::f64::consts::TAU;
-            let r = h(t * 17 + 6).sqrt() * PILE_R * 0.9 * u;
+            let r = h(t * 17 + 6).sqrt() * PILE_R * 0.95 * u;
             let p = [m[0] + a.cos() * r, m[1] + a.sin() * r];
             let b = h(t * 17 + 7) * std::f64::consts::TAU;
-            let l = (2.0 + 4.0 * h(t * 17 + 8)) * u;
+            let l = (2.5 + 5.0 * h(t * 17 + 8)) * u;
             let q = [p[0] + b.cos() * l, p[1] + b.sin() * l];
             self.painter.glow(
                 px(p, k),
                 px(q, k),
-                0.5 * u as f32 * k,
-                0.8 * k,
-                [0.0, 0.0, 1.0, 0.1],
+                0.45 * u as f32 * k,
+                0.6 * k,
+                [0.0, 0.0, 1.0, 0.16],
             );
         }
     }

@@ -57,7 +57,11 @@ impl Game {
         if self.on[STEAL] {
             if let Some(rb) = self.rival_ball(i) {
                 let behind = self.to_go(i) - self.to_go(1 - i);
-                if behind > 60.0 * self.u && dist(p, rb) < 170.0 * self.u {
+                let near = dist(p, rb) < 160.0 * self.u;
+                if near
+                    && ((self.beetles[i].raider && behind > -20.0 * self.u)
+                        || behind > 40.0 * self.u)
+                {
                     return Some(rb);
                 }
             }

@@ -59,8 +59,9 @@ impl DungBeetles {
         self.plate.fresh = true;
         self.dancer = None;
         // a cloud comes over at some point in about half the rounds
-        self.game.cloud.up = false;
-        self.game.next_cloud = 2.0 + 12.0 * self.game.rand();
+        if !self.game.cloud.up {
+            self.game.next_cloud = 2.0 + 12.0 * self.game.rand();
+        }
     }
 
     fn events(&mut self, ctx: &mut Ctx) {
@@ -341,7 +342,7 @@ impl Toy for DungBeetles {
                 "The Royal Observatory, Cape of Good Hope",
                 "A clockwork drive turned the telescope with the sky while a plate was exposed. Its log notes when the clock drove badly.",
             )
-            .see("Read about the Cape's astrographic telescope", "https://arxiv.org/abs/2401.13456"),
+            .see("Read how the telescope was driven", "https://archive.org/details/capeastrographic07capeuoft"),
             Exhibit::real(
                 "Dung beetles steer by the Milky Way",
                 "Dacke and others, Current Biology, 2013",
@@ -351,7 +352,7 @@ impl Toy for DungBeetles {
             Exhibit::place(
                 "Near Vryburg, North West, South Africa",
                 "A clear night with no moon",
-                "Find dung on a summer night, far from town lights. The beetles come after dark. Look up, then down.",
+                "Go out on a clear night with no moon, far from town lights. Find the dung first, then look up.",
             )
             .see("Read about Vryburg", "https://en.wikipedia.org/wiki/Vryburg"),
         ]

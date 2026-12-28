@@ -11,7 +11,7 @@
 
 use std::f32::consts::TAU;
 use std::sync::Arc;
-use toy_kit::voice::{fall, rest, Ear, Glide, Noise, OnePole, Svf};
+use toy_kit::voice::{fall, rest, soft, Ear, Glide, Noise, OnePole, Svf};
 use toy_kit::Synth;
 
 /// What the game tells the sound.
@@ -170,7 +170,7 @@ impl Voice {
         let wood = self.wood.tick(white * b * 0.5, 820.0, 0.05, sr).band;
         // the governor's vanes: a whirr whose pitch sags a little as the weight's pull wavers
         let wob = 1.0 + 0.02 * (TAU * 0.7 * self.t as f32).sin();
-        let whirr = self.whirr.tick(white, 160.0 * wob, 0.12, sr).band * running * 0.5;
+        let whirr = self.whirr.tick(white, 160.0 * wob, 0.12, sr).band * running * 0.3;
         // the train's ticking, eight a second
         self.train = (self.train + dt * 8.0 * wob).fract();
         let tr = if self.train < dt * 8.0 { 1.0 } else { 0.0 };
@@ -195,7 +195,7 @@ impl Voice {
                 0.0
             };
             self.crph[c] = (self.crph[c] + dt * (4600.0 + 260.0 * c as f32)).fract();
-            s += (TAU * self.crph[c]).sin() * pulse * 0.035;
+            s += (TAU * self.crph[c]).sin() * pulse * 0.02;
         }
         let low = self.breeze.low(white, 300.0, sr);
         let br = self.breeze2.low(low, 900.0, sr) * (0.08 + 0.5 * cover);
@@ -257,9 +257,9 @@ impl Synth for Voice {
                 (TAU * 55.0 * self.home.age).sin() * hm * 0.8 + self.noise.white() * hm * 0.05;
             let tk = self.took.env(0.03, dt);
             let took = (TAU * 140.0 * self.took.age).sin() * tk * 0.5;
-            let mix = (m + v + b0 + b1 + thump + home + took) * 0.9;
-            let l = (mix + b0 * 0.15 - b1 * 0.15).clamp(-1.0, 1.0);
-            let r = (mix - b0 * 0.15 + b1 * 0.15).clamp(-1.0, 1.0);
+            let mix = (m + v + b0 + b1 + thump + home + took) * 0.62;
+            let l = soft(mix + b0 * 0.08 - b1 * 0.08);
+            let r = soft(mix - b0 * 0.08 + b1 * 0.08);
             // (no DC kept: a slow high-pass)
             self.dc[0] = rest(self.dc[0] + (l - self.dc[0]) * 0.0008);
             self.dc[1] = rest(self.dc[1] + (r - self.dc[1]) * 0.0008);
