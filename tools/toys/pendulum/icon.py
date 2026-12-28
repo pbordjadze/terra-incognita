@@ -3,7 +3,7 @@
 of pegs and the swing's long exposure over it. The name and the final icon are the owner's.
 
     cd toys && cargo run --release -p pendulum --bin pendulum-check -- play pendulum/plans/turn.json build/pendulum/out
-    python3 tools/toys/pendulum/icon.py toys/build/pendulum/out/turning.png
+    python3 tools/toys/pendulum/icon.py toys/build/pendulum/out/aiming.png
 """
 import sys
 from pathlib import Path

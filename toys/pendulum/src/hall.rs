@@ -215,10 +215,11 @@ pub fn pegs(p: &mut Painter, s: &Swing, l: &Look, rot: f32) {
             (peg.fall.abs(), peg.fall.abs(), 1)
         };
         // standing, in the spot's full light; lying, down in the shadow of the ring
-        let lit = if peg.fall < 0.0 || !peg.hit {
+        // (a rising peg comes up out of the shadow into the light)
+        let lit = if !peg.hit && peg.fall >= 0.0 {
             1.0
         } else {
-            1.0 - 0.84 * (peg.fall / FRAC_PI_2).powi(2)
+            1.0 - 0.84 * (peg.fall.abs() / FRAC_PI_2).powi(2)
         };
         for k in 0..n {
             let f = if n == 1 {

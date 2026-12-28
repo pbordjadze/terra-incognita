@@ -359,7 +359,7 @@ impl Sound {
             .air
             .tick(n, 180.0 + 520.0 * speed.abs(), 0.9, rate)
             .band;
-        let air = air * self.level[0] * 0.5;
+        let air = air * self.level[0] * 0.3;
         // the floor turned: stone grinding on its bearing
         let grind = self
             .grind
@@ -409,7 +409,7 @@ impl Sound {
         let click = self.drop_click * self.noise.white();
         let mut out = [0.0; 2];
         for c in 0..2 {
-            let x = (lp[c] + wet[c] * 0.22) * 2.4 + surface + click;
+            let x = (lp[c] + wet[c] * 0.22) * 4.4 + surface + click;
             let hp = b.band[c][0].run(x);
             let y = b.band[c][1].run(hp);
             out[c] = y / (1.0 + y.abs());
