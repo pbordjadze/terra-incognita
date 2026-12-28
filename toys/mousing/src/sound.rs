@@ -165,7 +165,7 @@ impl Voice {
             shared,
             pending: Vec::with_capacity(MAX_HITS),
             rate: 48_000.0,
-            noise: Noise::new(0x0D0D_1E5),
+            noise: Noise::new(0x00D0_D1E5),
             drone: Reed::default(),
             drone_on: 0.0,
             drone_want: 1.0,

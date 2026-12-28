@@ -54,7 +54,7 @@ impl Body {
 /// The meadow's sheet: laid again only when the snow or the holes change.
 pub fn ground(w: &mut Wool, h: &Hunt, snow: bool) {
     let half = w.view.half();
-    let mut rng = Rng::new(0x5_1E0A);
+    let mut rng = Rng::new(0x0005_1E0A);
     if snow {
         // the drifts' crests, wind-laid from the west: a lee washed blue on the card to the north of each,
         // and the crest itself in teased white wool

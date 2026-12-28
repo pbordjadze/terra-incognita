@@ -94,9 +94,16 @@ impl Mousing {
                 self.t, self.hunt.events, f.p, f.heading, f.want, v.p
             );
         }
+        // (the fox hunting by itself buzzes no one's phone)
+        let feel = !self.hunt.attract;
+        let buzz = |ctx: &mut Ctx, h: Haptic| {
+            if feel {
+                ctx.feel(h);
+            }
+        };
         for i in 0..self.hunt.events.len() {
             match self.hunt.events[i] {
-                Event::Crouch => ctx.feel(Haptic::Tick),
+                Event::Crouch => buzz(ctx, Haptic::Tick),
                 Event::Leap { len, .. } => {
                     let top = ((len - hunt::LMIN) / (hunt::LMAX - hunt::LMIN) * 6.0) as i8;
                     self.sound.hit(Hit::Phrase {
@@ -110,11 +117,11 @@ impl Mousing {
                         vel: 0.9,
                         pan: pan_of(pan),
                     });
-                    ctx.feel(Haptic::Soft);
+                    buzz(ctx, Haptic::Soft);
                 }
                 Event::Catch { knots } => {
                     self.flash = 0.0;
-                    ctx.feel(Haptic::Firm);
+                    buzz(ctx, Haptic::Firm);
                     // a cadence home, longer the more knots there are
                     let run: [i8; 8] = [4, 3, 2, 1, 4, 2, 1, 0];
                     let n = (3 + knots.min(5)) as usize;
