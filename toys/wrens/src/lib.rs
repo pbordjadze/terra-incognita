@@ -368,7 +368,7 @@ impl Toy for Wrens {
             .map(|i| info::Stroke::tap(plan.at(i) - st, at))
             .collect();
         Some(info::Demo::new(
-            "Two wrens, one song. Tap in the gaps your partner leaves.",
+            "Two wrens, one song. Tap in your partner's gaps.",
             taps,
         ))
     }
@@ -378,7 +378,7 @@ impl Toy for Wrens {
             "Plain-tailed wrens in the bamboo at Yanayacu, in Ecuador's cloud forest, sing in pairs. Which one is singing?",
             "Both. She sings two phrases of each cycle and he the two between, so close it sounds like one bird. The song ends when he stops.",
             "The rules are above.",
-            "Tap as the light reaches your line: hers alone, or his when a friend plays together. Each whole song, the next is longer.",
+            "Alone you sing hers: tap as the light reaches your line. Play together and a friend sings his. Each whole song, the next is longer.",
         ]))
     }
 
@@ -406,7 +406,7 @@ impl Toy for Wrens {
             Exhibit::sound(
                 "The theremin",
                 "Lev Termen, Petrograd, 1920",
-                "Played without a touch: one hand near an antenna sets the pitch, the other the loudness. Here two sing the parts.",
+                "Played without a touch: one hand near an antenna sets the pitch, the other the loudness. Here two of them sing the wrens.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Theremin"),
             Exhibit::real(

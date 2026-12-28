@@ -184,19 +184,25 @@ impl View {
                 facet,
                 up,
             });
-            // leaves: long and narrow, drooping from the branch's end, widest a third of the way
-            for _ in 0..3 {
-                let la = std::f64::consts::FRAC_PI_2 * 0.55 + lean * (rng(seed) - 0.2) * 1.3;
-                let ll = self.w * (0.06 + 0.04 * rng(seed));
-                let at = |f: f64| [tip[0] + la.cos() * ll * f, tip[1] + la.sin() * ll * f];
-                for (f0, f1, w) in [(0.0, 0.3, 0.0035), (0.3, 0.65, 0.0042), (0.65, 1.0, 0.0018)] {
+            // leaves: long, narrow blades arching out and down from the branch's end, widest a third along
+            for _ in 0..2 {
+                let mut ang = -0.3 * lean + lean * (rng(seed) - 0.5) * 1.2;
+                let ll = self.w * (0.07 + 0.05 * rng(seed)) / 4.0;
+                let mut at = tip;
+                for (j, w) in [0.0026, 0.0045, 0.0038, 0.0016].iter().enumerate() {
+                    // each piece bends further toward the ground, as a blade's weight bends it
+                    ang += lean * 0.22 + 0.0;
+                    let dir = [ang.cos() * lean, ang.sin().abs() * 0.35 + 0.25 * j as f64];
+                    let n = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-6);
+                    let next = [at[0] + dir[0] / n * ll, at[1] + dir[1] / n * ll];
                     out.push(Piece {
-                        a: at(f0),
-                        b: at(f1),
+                        a: at,
+                        b: next,
                         r: self.w * w,
                         facet,
-                        up: up + 0.05 + 0.05 * f1,
+                        up: up + 0.04 * (j + 1) as f64,
                     });
+                    at = next;
                 }
             }
         }
@@ -447,7 +453,7 @@ pub fn wren(p: &mut Painter, q: &Perch, pose: &Pose) {
         // tail, short and cocked up, flicking
         (
             at(-0.6, -0.8),
-            at(-0.88 - 0.08 * pose.tail, -1.42 - 0.2 * pose.tail),
+            at(-1.0 - 0.08 * pose.tail, -1.3 - 0.2 * pose.tail),
             0.1,
             0.62,
         ),
