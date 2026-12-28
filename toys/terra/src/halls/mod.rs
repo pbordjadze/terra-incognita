@@ -22,6 +22,24 @@ const STAGGER: f64 = 0.45;
 
 /// Where a toy's light stands in a wing: the place its label there names (the first, if it has two), or its
 /// own place if the label names none, or if it has no label in that wing.
+/// How many wings the museum has (`Kind::ALL`).
+pub const WINGS: usize = Kind::ALL.len();
+
+/// Wing `kind`'s place in `Kind::ALL`.
+pub fn wing(kind: Kind) -> usize {
+    Kind::ALL
+        .iter()
+        .position(|&w| w == kind)
+        .unwrap_or(WINGS - 1)
+}
+
+/// Whether a toy has a light in wing `kind`: in every wing but Games, always (where a label names nowhere, at
+/// its own place); in Games only a game: one played with someone else (`together`, from `play::company`), at its
+/// own place, or a traditional game, which has a label there naming where it began.
+pub fn present(museum: &[Exhibit], kind: Kind, together: bool) -> bool {
+    kind != Kind::Game || together || museum.iter().any(|e| e.kind == Kind::Game)
+}
+
 pub fn spot(door: &Door, museum: &[Exhibit], kind: Kind) -> [f64; 2] {
     if kind == Kind::Place {
         return door.at;
@@ -153,10 +171,16 @@ impl Halls {
 
     /// Where light `i` is now, between its place in the wing it left and in the one shown: along the great
     /// circle between them, so it travels over the Earth's face.
-    pub fn now(&self, t: f64, i: usize, n: usize, spots: &[[f64; 2]; 4]) -> [f64; 2] {
-        let at = |k: Kind| spots[Kind::ALL.iter().position(|&w| w == k).unwrap_or(3)];
-        let (a, b) = (at(self.from), at(self.kind));
+    pub fn now(&self, t: f64, i: usize, n: usize, spots: &[[f64; 2]; WINGS]) -> [f64; 2] {
+        let (a, b) = (spots[wing(self.from)], spots[wing(self.kind)]);
         slerp(a, b, self.along(t, i, n))
+    }
+
+    /// How far light `i` shows now (1 in a wing it has a place in, 0 in one it hasn't), fading as it goes.
+    pub fn seen(&self, t: f64, i: usize, n: usize, present: &[bool; WINGS]) -> f64 {
+        let (a, b) = (present[wing(self.from)], present[wing(self.kind)]);
+        let (a, b) = (a as u8 as f64, b as u8 as f64);
+        a + (b - a) * self.along(t, i, n)
     }
 
     /// The wing's Earth over the kit's (which is the Place wing's), dissolving from the wing left.
@@ -271,6 +295,26 @@ mod tests {
             "Edo, from the early 1800s"
         );
         assert_eq!(where_and_when("Pando"), "Pando");
+    }
+
+    #[test]
+    fn only_a_game_has_a_light_in_games() {
+        let chess = [
+            Exhibit::game("Chaturanga", "Gupta India, about 600", "It became chess.")
+                .at(80.0, 25.0),
+        ];
+        assert!(present(&chess, Kind::Game, false) && !present(&[], Kind::Game, false));
+        assert!(
+            present(&[], Kind::Game, true),
+            "a toy played with someone is a game"
+        );
+        assert!(present(&[], Kind::Look, false) && present(&[], Kind::Place, false));
+        let mut h = Halls::default();
+        let p = [true, true, true, false, true];
+        assert_eq!(h.seen(0.0, 0, 1, &p), 1.0);
+        h.go(Kind::Game, 0.0, false);
+        assert_eq!(h.seen(CHANGE + 0.1, 0, 1, &p), 0.0);
+        assert!(h.seen(CHANGE * 0.5, 0, 1, &p) > 0.0);
     }
 
     #[test]

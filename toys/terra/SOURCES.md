@@ -67,3 +67,13 @@ the Earth above, unchanged. City precision; the places are the labels' own words
   developed"; Anna Atkins, "born in Tonbridge on 16 March 1799", made her book of British algae the same way.
   Liberties: the Earth is laid on the paper as Atkins laid her algae, land as a frond and the sea a thinner
   film; the brush marks, tide lines and bronzing are a print's, drawn.
+- **Games: a marquetry games board** (`src/halls/games.wgsl`). Marquetry is "the art and craft of applying
+  pieces of veneer to a structure to form decorative patterns or designs"; two sheets are "temporarily glued
+  together and cut with a fine saw", so the pieces fit (Wikipedia, "Marquetry",
+  <https://en.wikipedia.org/wiki/Marquetry>). Sand shading, from Paul N. Hasluck's *Cassell's Cyclopaedia of
+  Mechanics* (<https://www.chestofbooks.com/crafts/mechanics/Cyclopaedia/Shading-Marqueterie-Inlays.html>):
+  "very fine sand is heated in an iron pan placed upon the top of a stove", "the heat being slightly greater
+  than can be borne by the fingers, but not so hot as to char the veneers", and "the dark or nearly black tones
+  are gained by placing the veneer in the sand at that point." Liberties: the woods are chosen for the ground
+  they stand for; the sea is laid as a chessboard of fifteen-degree squares, and the poles as medallions; the
+  lights are only the games, at the places their labels say they began.

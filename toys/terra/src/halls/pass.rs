@@ -25,7 +25,7 @@ pub struct Frame {
 
 pub struct Passes {
     /// Animation, Sound, Science, in that order.
-    pipes: [wgpu::RenderPipeline; 3],
+    pipes: [wgpu::RenderPipeline; 4],
     tex_layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
     hall_bind: wgpu::BindGroup,
@@ -131,6 +131,7 @@ impl Passes {
             ("animation", include_str!("animation.wgsl")),
             ("sound", include_str!("sound.wgsl")),
             ("science", include_str!("science.wgsl")),
+            ("games", include_str!("games.wgsl")),
         ]
         .map(|(name, src)| pipeline(gpu, name, &format!("{head}\n{src}"), &layouts));
         Passes {
@@ -190,6 +191,7 @@ impl Passes {
             Kind::Look => 0,
             Kind::Sound => 1,
             Kind::Real => 2,
+            Kind::Game => 3,
             Kind::Place => return,
         };
         if f.alpha <= 0.0 {
