@@ -173,74 +173,67 @@ fn make_hill() -> Vec<(Body, Meta)> {
     out
 }
 
-/// The core, laid as walkers lay stones: each set down where the heap is furthest below the cairn's outline,
-/// lowered until it touches what is there, and left (bigger stones low, smaller toward the top).
+/// The core, laid as walkers lay stones: each carried to where the heap is furthest below the cairn's
+/// outline, then set into the lowest hollow near there that will take it (lowered until it touches, then
+/// slid downhill while that takes it lower, as a stone settles under a hand). Bigger stones low, smaller
+/// toward the top.
 fn core(r: &mut Rng, old: &dyn Fn(&mut Rng) -> Meta) -> Vec<(Body, Meta)> {
-    const BINS: usize = 48;
+    const BINS: usize = 40;
     let bin_x = |k: usize| -CORE_HALF + (k as f64 + 0.5) * 2.0 * CORE_HALF / BINS as f64;
     let mut surface = [0.0f64; BINS];
+    let mut full = [0.0f64; BINS];
     let mut laid = World::default();
     let mut out = Vec::new();
-    for _ in 0..500 {
+    for _ in 0..400 {
         // the place most short of the outline, give or take
         let mut best = (0, f64::NEG_INFINITY);
-        for (k, &h) in surface.iter().enumerate() {
-            let short = core_top(bin_x(k)) - h + 0.04 * r.f();
+        for k in 0..BINS {
+            let short = core_top(bin_x(k)) - surface[k] - full[k] + 0.03 * r.f();
             if short > best.1 {
                 best = (k, short);
             }
         }
-        if best.1 < 0.07 {
+        if best.1 < 0.05 {
             break;
         }
-        let x = bin_x(best.0) + r.range(-0.03, 0.03);
-        let y0 = surface[best.0];
+        let x0 = bin_x(best.0);
         let m = old(r);
-        let size = 0.14 - 0.06 * (y0 / CORE_TALL).min(1.0);
-        let (w, h) = (size * r.range(0.75, 1.5), size * r.range(0.5, 0.95));
+        let size = 0.15 - 0.065 * (surface[best.0] / CORE_TALL).min(1.0);
+        let (w, h) = (size * r.range(0.9, 1.6), size * r.range(0.5, 0.85));
         let Some((shape, _)) = outline(&mut Rng::new(m.seed as u64 ^ 7), w, h, 0.18) else {
             continue;
         };
-        let a = r.range(-0.4, 0.4);
-        // lowered until it rests: the lowest height clear of everything laid, by halves
-        let free = |y: f64| {
-            let b = Body::fixed(shape, [x, y], a);
-            b.bottom() >= ground(x) - 0.02 && !laid.overlaps(&b)
-        };
-        let over = laid
-            .bodies
-            .iter()
-            .filter(|o| (o.p[0] - x).abs() < o.shape.r + shape.r)
-            .map(|o| o.top())
-            .fold(y0, f64::max);
-        let (mut lo, mut hi) = (ground(x) - 0.2, over + shape.r + 0.05);
-        if !free(hi) {
-            continue;
-        }
-        for _ in 0..14 {
-            let mid = 0.5 * (lo + hi);
-            if free(mid) {
-                hi = mid;
-            } else {
-                lo = mid;
+        let a0 = r.range(-0.15, 0.15);
+        let mut pick: Option<Body> = None;
+        for c in 0..4 {
+            let x = x0 + (c as f64 - 1.5) * 0.025;
+            let a = a0
+                + if c % 2 == 0 {
+                    0.0
+                } else {
+                    0.12 * (r.f() - 0.5)
+                };
+            if let Some(b) = settle(&laid, shape, x, a) {
+                if pick.is_none_or(|p| b.p[1] < p.p[1]) {
+                    pick = Some(b);
+                }
             }
         }
-        let b = Body::fixed(shape, [x, hi], a);
-        if b.p[1] > core_top(x) + 0.03 {
-            // too high for the heap here: count the place as full
-            surface[best.0] += 0.06;
+        let Some(b) = pick.filter(|b| b.top() < core_top(b.p[0]) + 0.05) else {
+            // too high for the heap here: count the place as fuller
+            full[best.0] += 0.12;
             continue;
-        }
+        };
         for (k, s) in surface.iter_mut().enumerate() {
-            if (bin_x(k) - x).abs() < w * 0.6 {
-                *s = s.max(b.top() - 0.5 * h);
+            if (bin_x(k) - b.p[0]).abs() < w * 0.55 {
+                *s = s.max(b.top() - 0.25 * h);
             }
         }
         laid.add(b);
         out.push((b, m));
     }
     // the hearting: small stones wedged into the gaps the big ones leave
-    for _ in 0..500 {
+    for _ in 0..900 {
         let x = r.range(-CORE_HALF, CORE_HALF);
         let y = r.range(0.0, core_top(x) - 0.03);
         let m = old(r);
@@ -260,6 +253,60 @@ fn core(r: &mut Rng, old: &dyn Fn(&mut Rng) -> Meta) -> Vec<(Body, Meta)> {
         }
     }
     out
+}
+
+/// A stone lowered at x until it touches, then moved a centimetre at a time either way while that lets it
+/// sink lower: where it would come to lie. None if it can't be put there at all.
+fn settle(all: &World, shape: Shape, x: f64, a: f64) -> Option<Body> {
+    // only what it could touch on its way (a slide goes at most 15 cm)
+    let mut laid = World::default();
+    for o in &all.bodies {
+        if (o.p[0] - x).abs() < o.shape.r + shape.r + 0.16 {
+            laid.add(*o);
+        }
+    }
+    let laid = &laid;
+    let fits = |x: f64, y: f64| {
+        let b = Body::fixed(shape, [x, y], a);
+        b.bottom() >= ground(x) - 0.03 && !laid.overlaps(&b)
+    };
+    let lower = |x: f64| -> Option<f64> {
+        let over = laid
+            .bodies
+            .iter()
+            .filter(|o| (o.p[0] - x).abs() < o.shape.r + shape.r)
+            .map(|o| o.top())
+            .fold(ground(x), f64::max);
+        let (mut lo, mut hi) = (ground(x) - 0.1, over + shape.r + 0.02);
+        if !fits(x, hi) {
+            return None;
+        }
+        for _ in 0..12 {
+            let mid = 0.5 * (lo + hi);
+            if fits(x, mid) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        Some(hi)
+    };
+    let (mut x, mut y) = (x, lower(x)?);
+    for _ in 0..12 {
+        let mut moved = false;
+        for dx in [-0.012, 0.012] {
+            if let Some(y2) = lower(x + dx) {
+                if y2 < y - 0.002 {
+                    (x, y, moved) = (x + dx, y2, true);
+                    break;
+                }
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    Some(Body::fixed(shape, [x, y], a))
 }
 
 /// A walker's stone as a loose body at a pose.

@@ -146,7 +146,11 @@ impl Cairn {
             who: Who::Mine,
         };
         let i = self.heap.put(m, h.at, h.a);
-        let v = [h.v[0].clamp(-1.2, 1.2), h.v[1].clamp(-1.2, 0.6)];
+        // a stone is set down, not thrown: most of the hand's speed stays with the hand
+        let v = [
+            (h.v[0] * 0.3).clamp(-0.5, 0.5),
+            (h.v[1] * 0.3).clamp(-0.5, 0.2),
+        ];
         self.heap.world.bodies[i].v = v;
         self.next = (self.rng.next() & 0xffff) as u16;
         self.left_for_you = None;
@@ -481,10 +485,13 @@ impl Toy for Cairn {
                 if self.heap.metas[i].who == Who::Mine {
                     let b = &self.heap.world.bodies[i];
                     eprintln!(
-                        "t {t:.2} mine at {:?} asleep {} n {}",
+                        "t {t:.2} mine at {:?} asleep {} n {} v {:?} w {:.4} wind {:.1}",
                         b.p,
                         b.asleep,
-                        self.heap.count()
+                        self.heap.count(),
+                        b.v,
+                        b.w,
+                        self.wind_now()
                     );
                 }
             }

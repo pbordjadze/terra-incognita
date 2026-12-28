@@ -154,8 +154,10 @@ impl Heap {
             // the weight that holds it, and the push that would tip it
             let w = b.mass() * crate::physics::G;
             let could = f * tall * 0.5 > w * 0.25 * b.shape.r || f > 0.6 * w;
-            if !b.asleep || (wake && could) {
+            if b.asleep && wake && could {
                 b.wake();
+            }
+            if !b.asleep {
                 // (the camera looks east: a south-westerly pushes across the picture to the left)
                 b.force[0] -= f;
                 b.torque += f * tall * 0.25;
@@ -304,5 +306,57 @@ mod tests {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod dbg {
+    use super::*;
+    #[test]
+    fn show_walkers() {
+        let mut c = Heap::bare();
+        for k in 0..16 {
+            c.walker(k);
+            for _ in 0..260 {
+                c.step();
+            }
+        }
+        for _ in 0..600 {
+            c.step();
+        }
+        for i in c.loose() {
+            let b = &c.world.bodies[i];
+            let mut gap = f64::INFINITY;
+            for (j, o) in c.world.bodies.iter().enumerate() {
+                if j == i {
+                    continue;
+                }
+                let mut t = *b;
+                t.p[1] -= 0.012;
+                if c.world.overlaps_except(&t, i) && o.p[0].is_finite() {
+                    gap = 0.0;
+                }
+            }
+            println!(
+                "{:?} p {:.3?} v {:.3?} asleep {} touching_below {}",
+                c.metas[i].who,
+                b.p,
+                b.v,
+                b.asleep,
+                gap == 0.0
+            );
+        }
+        println!("count {}", c.count());
+        let mut out = String::new();
+        for (i, b) in c.world.bodies.iter().enumerate() {
+            let pts: Vec<String> = (0..b.shape.n)
+                .map(|k| {
+                    let q = b.corner(k);
+                    format!("[{:.4},{:.4}]", q[0], q[1])
+                })
+                .collect();
+            out += &format!("{} {:?} [{}]\n", i, c.metas[i].who, pts.join(","));
+        }
+        std::fs::write("/tmp/cairn-bodies.txt", out).unwrap();
     }
 }

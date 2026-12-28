@@ -69,13 +69,13 @@ fn arrow(px: vec2<f32>) -> vec2<f32> {
   let c = (i.uv - 0.5) * vec2<f32>(1.0, u.full.y / u.full.x);
   let off = dot(c, c);
   var light = textureSample(neg, samp, i.uv).r;
-  let blur = 0.0012 + 0.006 * off;
+  let blur = 0.0022 + 0.007 * off;
   light = mix(light, 0.25 * (textureSample(neg, samp, i.uv + vec2(blur, 0.0)).r + textureSample(neg, samp, i.uv - vec2(blur, 0.0)).r
     + textureSample(neg, samp, i.uv + vec2(0.0, blur)).r + textureSample(neg, samp, i.uv - vec2(0.0, blur)).r), 0.7);
   let raw = light;
   light *= 1.0 - 0.28 * smoothstep(0.08, 0.6, off);
   // the negative's density: silver iodide developed toward its shoulder
-  var dn = 1.75 * (1.0 - exp(-1.35 * max(light, 0.0)));
+  var dn = 2.25 * (1.0 - exp(-1.6 * max(light, 0.0)));
   // its paper: the sheet's uneven thickness and its fibres hold back light of their own
   let mottle = fbm(mm * 0.28 + seed) - 0.5;
   dn += 0.2 + 0.22 * mottle + 0.09 * (fibres(mm * 1.3, seed) - 0.5) + 0.08 * (fbm(mm * 0.07 + seed * 3.0) - 0.5);

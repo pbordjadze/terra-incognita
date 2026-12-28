@@ -4,18 +4,23 @@
 @group(0) @binding(2) var mask: texture_2d<f32>;
 
 // whether something of the mask lies toward the sun from this pass pixel, other than stone `own`: 0 lit, 1 dark
-fn shade(px: vec2<f32>, own: f32) -> f32 {
+// (`reach`: how far toward the sun it looks, in metres of the picture: a stone's own neighbours, or the
+// whole cairn's long shadow over the snow)
+fn shade_over(px: vec2<f32>, own: f32, reach: f32) -> f32 {
   let l = normalize(vec2<f32>(u.sun.x, -u.sun.y) + vec2<f32>(0.0, -1e-4));
   let size = vec2<i32>(u.res);
-  let step = u.view.z * (u.res.x / u.full.x) * 0.022;
+  let step = u.view.z * (u.res.x / u.full.x) * reach / 10.0;
   var s = 0.0;
-  for (var k = 1; k <= 7; k++) {
+  for (var k = 1; k <= 10; k++) {
     let q = vec2<i32>(px + l * step * f32(k));
     if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) { continue; }
     let id = textureLoad(mask, q, 0).r;
-    if (id > 0.5 && abs(id - own) > 0.25) { s = max(s, 1.0 - f32(k) * 0.09); }
+    if (id > 0.5 && abs(id - own) > 0.25) { s = max(s, 1.0 - f32(k) * 0.06); }
   }
   return s;
+}
+fn shade(px: vec2<f32>, own: f32) -> f32 {
+  return shade_over(px, own, 0.16);
 }
 
 // the land beyond the summit: the far hills pale with distance, the nearer slopes and corries darker
@@ -40,7 +45,8 @@ fn far_land(w: vec2<f32>) -> f32 {
     v = mix(0.86, 0.55, deep) - 0.14 * smoothstep(0.5, 0.75, fbm(w * vec2(2.5, 7.0)));
     v = mix(v, 1.15, gully * clamp(u.weather.x * 14.0 + 0.15, 0.0, 1.0));
   }
-  return v + fog * 0.5;
+  // cloud on the hill: a veil, lighter and flatter, the far hills going first
+  return mix(v, 1.02, fog * (0.3 + 0.25 * clamp((w.y - mid) / 0.3, 0.0, 1.0)));
 }
 
 // the summit's own ground, a plane going away from the camera: granite slabs and blocks, nearer ones larger,
@@ -63,11 +69,15 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   let s = u.weather.x;
   if (s > 0.002) {
     let lee = 1.0 + 1.4 * smoothstep(0.0, -1.0, w.x) * smoothstep(-3.2, -1.2, w.x);
-    let cover = s * lee * 5.0 - rim * c.y * 0.35 + 0.3 * fbm(p * 0.7) - 0.15;
+    let cover = s * lee * 12.0 - rim * c.y * 0.3 + 0.3 * fbm(p * 0.7) - 0.2;
     let white = smoothstep(0.0, 0.1, cover);
-    tone = mix(tone, (1.05 + 0.12 * noise(p * 3.0)) * (0.8 + 0.25 * cloud(w)), white);
+    // the snow wind-carved into ridges across the wind, each lit on its sunward side
+    let sg = vec2<f32>(g.x * 2.2 + 0.4 * fbm(g * 0.8), g.y * 7.0);
+    let ridge = noise(vec2<f32>(sg.x * 0.6 + sg.y * 0.15, sg.y)) - 0.5;
+    let snowlit = 0.84 + 0.22 * ridge + 0.08 * noise(p * 3.0);
+    tone = mix(tone, snowlit * (0.8 + 0.25 * cloud(w)), white);
   }
-  return tone * (1.0 - 0.55 * shade(px, -9.0));
+  return tone * (1.0 - 0.5 * shade_over(px, -9.0, 0.9 + 1.4 * (1.0 - u.sun.y)));
 }
 
 @fragment fn fs_back(i: VO) -> @location(0) vec4<f32> {
@@ -102,25 +112,17 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   let depth = max(-d, 0.0);
   let grain = q * 55.0 + s.b.y * 91.0;
   let dark = shade(i.pos.xy, f32(i.k) + 1.0);
-  // a block of granite: a flat front turned its own way, and round it the faces where its edges broke off,
-  // each flat, each of its own width and tilt
-  let turn = vec2<f32>(fract(s.b.y * 13.7) - 0.5, fract(s.b.y * 29.3) - 0.5) * 1.0;
-  let h = hash2(vec2<f32>(f32(o.edge) * 3.1, s.b.y * 71.0));
-  let width = r * (0.16 + 0.22 * h);
-  let rough = vec2<f32>(noise(grain * 0.35) - 0.5, noise(grain * 0.35 + 7.0) - 0.5);
-  var nrm: vec3<f32>;
-  var bevel = 1.0;
-  if (depth < width) {
-    bevel = 0.0;
-    let lean = 0.55 + 0.6 * fract(h * 7.7);
-    nrm = normalize(vec3<f32>(fw * lean + 0.25 * (vec2<f32>(fract(h * 3.3), fract(h * 5.9)) - 0.5) + 0.08 * rough, 0.5));
-  } else {
-    let facet = cells(q * 6.0 + s.b.y * 17.0);
-    let chip = vec2<f32>(facet.y - 0.5, fract(facet.y * 7.3) - 0.5) * 0.25;
-    nrm = normalize(vec3<f32>(turn + chip + 0.1 * rough, 1.0));
-  }
+  // a block of Cairngorm granite, weathered round as the plateau's blocks are: its face turned its own way,
+  // rounding over toward its outline, knobbled where the crystals stand proud, a crack or two
+  let turn = vec2<f32>(fract(s.b.y * 13.7) - 0.5, fract(s.b.y * 29.3) - 0.5) * 0.7;
+  let round = 1.0 - clamp(depth / (r * 0.6), 0.0, 1.0);
+  let bump = vec2<f32>(fbm(q * 11.0 + s.b.y * 40.0), fbm(q * 11.0 + s.b.y * 40.0 + 5.3)) - 0.5;
+  let knob = vec2<f32>(noise(grain * 0.5) - 0.5, noise(grain * 0.5 + 7.0) - 0.5);
+  let nrm = normalize(vec3<f32>(fw * (1.7 * round * round + 0.1) + turn + 0.7 * bump + 0.15 * knob, 1.0));
+  let bevel = 1.0 - round;
+  let crack = cells2(q * 4.0 + s.b.y * 23.0);
   // granite, coarse: pink feldspar (dark to the silver), grey quartz, a speck of mica
-  var alb = 0.46 + 0.14 * s.b.y + 0.06 * (fbm(q * 9.0 + s.b.y * 30.0) - 0.5);
+  var alb = 0.36 + 0.12 * s.b.y + 0.06 * (fbm(q * 9.0 + s.b.y * 30.0) - 0.5);
   alb += 0.07 * smoothstep(0.6, 0.85, noise(grain * 1.4)) - 0.08 * smoothstep(0.82, 0.95, noise(grain * 2.9 + 4.0));
   // lichen with the years: grey crust pale, the map lichen's yellow dark, ringed black
   let age = s.b.z;
@@ -138,7 +140,8 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   }
   let lit = max(dot(nrm, normalize(u.sun.xyz)), 0.0) * (1.0 - 0.85 * dark) * cloud(i.w);
   let sky = 0.2 + 0.28 * max(nrm.y, 0.0) + 0.06 * nrm.z;
-  var e = alb * (sky + 1.6 * lit * u.sun.w);
+  var e = alb * (sky + 1.1 * lit * u.sun.w);
+  e *= 1.0 - 0.5 * smoothstep(0.05, 0.0, crack.y - crack.x) * step(0.7, crack.z);
   // where it meets what it rests on, and its underside
   e *= 0.3 + 0.7 * smoothstep(0.0, 0.028, depth);
   e *= 1.0 - 0.5 * max(-fw.y, 0.0) * (1.0 - bevel);
