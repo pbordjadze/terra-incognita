@@ -34,7 +34,7 @@ const PULL_REST: f64 = 0.06;
 const PULL: f64 = 0.2;
 /// How long after the round is over before the board (s): a finish, a flight into the hay.
 const AFTER_FINISH: f64 = 1.2;
-pub const AFTER_OUT: f64 = 5.0;
+pub const AFTER_OUT: f64 = 6.0;
 /// The board left alone this long, and the toy rides a round of its own (s).
 const IDLE: f64 = 10.0;
 /// How quickly the rest follows the phone before the dive (on the board, the toy's own ride, the run-up)
