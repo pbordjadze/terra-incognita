@@ -22,8 +22,8 @@ const CATCH: f64 = 0.6;
 /// Leaning further than the wind holds by this much, he goes over; caught this far short, he is blown back.
 const OVER: f64 = 0.22;
 const BLOWN: f64 = 0.4;
-/// Lying flat on the snow (rad from upright).
-const FLAT: f64 = 1.42;
+/// Lying flat on his face on the crest, which rises into the wind at about 32 degrees (rad from upright).
+const FLAT: f64 = 1.02;
 /// The fall in three steps of the camera's crank, the getting up in five.
 const FALL_STEP: f64 = 0.07;
 const RISE_STEP: f64 = 0.22;

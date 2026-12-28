@@ -117,8 +117,9 @@ impl Partial {
     fn new(freq: f32, amp: f32, tau: f32, rate: f32) -> Partial {
         let w = TAU * freq / rate;
         Partial {
-            re: 0.0,
-            im: amp,
+            // from a sine's zero, so a key's start is no step
+            re: amp,
+            im: 0.0,
             cos: w.cos(),
             sin: w.sin(),
             decay: (-1.0 / (tau * rate)).exp(),
@@ -451,7 +452,10 @@ impl Synth for Hall {
                     continue;
                 }
                 let s: f32 = note.parts.iter_mut().map(|p| p.tick()).sum();
-                piano += s + note.hammer * (note.age * 9000.0).sin() * (-note.age * 400.0).exp();
+                // the felt meets the string over a few milliseconds, not in a click
+                let felt = (note.age / 0.004).min(1.0);
+                piano +=
+                    s * felt + note.hammer * (note.age * 9000.0).sin() * (-note.age * 400.0).exp();
                 note.age += dt;
             }
             let wind_s = self.drum(wind, dt);

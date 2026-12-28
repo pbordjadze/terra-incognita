@@ -7,10 +7,10 @@
 use crate::chalk::Board;
 use crate::scene::{self, Ground, FALL};
 use crate::wind::{Rng, Wind, CARRY, LIFTS};
-use toy_kit::paint::{pm, Painter};
+use toy_kit::paint::Painter;
 
 /// The most tufts on the board, and the most piled against a dam.
-const MAX: usize = 300;
+const MAX: usize = 220;
 const MAX_POOLED: usize = 150;
 /// The wind that lifts snow off the slope and the spume off the chop (m/s).
 pub const LIFT: f64 = 7.0;
@@ -101,6 +101,34 @@ impl Drift {
         }
     }
 
+    /// A tap lets a small gust go: a handful of cotton torn up where the finger was, to run down with it.
+    pub fn gust(&mut self, at: [f64; 2]) {
+        for _ in 0..22 {
+            if self.t.len() >= MAX {
+                self.t.remove(0);
+            }
+            let a = self.rng.signed() * 0.7;
+            let s = self.rng.signed() * 0.25;
+            let p = [
+                at[0] + FALL[0] * s - FALL[1] * a,
+                at[1] + FALL[1] * s + FALL[0] * a,
+            ];
+            if scene::ground(p) == Ground::Sea {
+                continue;
+            }
+            self.t.push(Tuft {
+                p,
+                v: [FALL[0] * 4.0, FALL[1] * 4.0],
+                r: 0.3 + 0.2 * self.rng.unit(),
+                seed: (self.rng.unit() * 1e9) as u64,
+                fade: 1.0,
+                age: 0.1,
+                state: State::Fly,
+                long: 2.0,
+            });
+        }
+    }
+
     /// Lifts new tufts where the wind can; `half` is the board's half size on this screen.
     fn lift(&mut self, w: &Wind, half: [f64; 2], dt: f64) {
         if !w.on[LIFTS] {
@@ -124,7 +152,7 @@ impl Drift {
             }
             let ok = match scene::ground(p) {
                 Ground::Ice => here > LIFT,
-                Ground::Sea => here > SPUME && self.rng.unit() < 0.5,
+                Ground::Sea => here > SPUME && self.rng.unit() < 0.12,
                 Ground::Sky => p[1] - scene::skyline(p[0]) < 1.6 && here > LIFT,
             };
             if !ok {
@@ -280,6 +308,9 @@ fn step(
     t.long += (target - t.long) * (dt * 3.0).min(1.0);
     if t.state == State::Settle {
         t.fade -= dt / 1.3;
+    } else if scene::ground(t.p) == Ground::Sea {
+        // out over the bay the drift thins away into the spray
+        t.fade -= dt / 1.6;
     }
 }
 
@@ -291,9 +322,10 @@ fn hash(seed: u64) -> f64 {
 /// Past this speed (world units a second) a tuft is moving too fast for the shutter, and blurs.
 const FAST: f64 = 6.0;
 
-/// A tuft of cotton wool on the board: a ragged knot pulled off the roll, its own shape every time (from its
-/// seed), lumps of it bunched together with torn fibres sticking out round the edge, tumbling a step each
-/// exposure as it is moved on. Only the fastest blur into a thin streak behind.
+/// A tuft of cotton wool on the board: a wisp pulled off the roll, its own shape every time (from its seed):
+/// a few soft strands teased out along the wind from a loose, off-centre knot, thick where they part from it
+/// and thinning to nothing, with a kink or two. Nothing sticks out sideways. It rolls a little each exposure
+/// as it is moved on; only the fastest blur into a thin streak behind.
 fn tuft(painter: &mut Painter, board: &Board, t: &Tuft) {
     let c = board.px(t.p);
     let grow = (t.age / 0.25).min(1.0);
@@ -309,68 +341,81 @@ fn tuft(painter: &mut Painter, board: &Board, t: &Tuft) {
     };
     let mut rng = Rng::new(t.seed);
     let ppp = board.ppp;
-    let white = |al: f64| pm([1.0, 1.0, 1.0, (al as f32) * a]);
-    // it tumbles as it goes: the knot's frame turns with its age, faster in a faster wind
-    let spin = rng.signed() * (1.0 + 0.3 * sp) * t.age;
-    let (cs, sn) = (spin.cos(), spin.sin());
-    let stretch = 1.0 + 0.2 * (t.long - 1.0);
-    let place = |ox: f64, oy: f64| {
-        let (x, y) = (ox * stretch * cs - oy * sn, ox * stretch * sn + oy * cs);
-        [c[0] + x * r, c[1] + y * r]
+    let white = |al: f64| [1.0, 1.0, 1.0, (al as f32) * a];
+    // the wisp lies along its way, rocking a little as it is moved on (never spun round)
+    let rock = rng.signed() * 0.35 + 0.25 * (t.age * (1.5 + rng.unit()) + 6.0 * rng.unit()).sin();
+    let (cs, sn) = (rock.cos(), rock.sin());
+    let (ax, ay) = (dx * cs - dy * sn, dx * sn + dy * cs);
+    let (nx, ny) = (-ay, ax);
+    let stretch = 1.0 + 0.35 * (t.long - 1.0);
+    // `u` along the wisp (back is +, trailing), `v` across it, in tuft radii
+    let place = |u: f64, v: f64| {
+        [
+            c[0] - ax * u * r + nx * v * r,
+            c[1] - ay * u * r + ny * v * r,
+        ]
     };
-    // the body: a few lumps of different sizes bunched off-centre
-    let lumps = 3 + (rng.unit() * 4.0) as usize;
-    for _ in 0..lumps {
-        let q = place(rng.signed() * 0.45, rng.signed() * 0.35);
-        let rr = r * (0.18 + 0.28 * rng.unit());
-        painter.disc(
-            [q[0] as f32, q[1] as f32],
-            rr as f32,
-            0.7,
-            white(0.6 + 0.35 * rng.unit()),
+    // the body: soft, dim smudges strung out along the wisp, thickest a third of the way back, each a
+    // little off the line, so no two tufts have the same outline
+    let body = (1.1 + 0.9 * rng.unit()) * stretch;
+    let lumps = 3 + (rng.unit() * 3.0) as usize;
+    for i in 0..lumps {
+        let f = (i as f64 + 0.5 * rng.unit()) / lumps as f64;
+        let u0 = -0.35 + body * f;
+        let thick = 1.0 - 1.6 * (f - 0.3).abs();
+        let wide = r * (0.1 + 0.16 * thick.max(0.15) * (0.6 + 0.8 * rng.unit()));
+        let half = r * (0.15 + 0.25 * rng.unit());
+        let v0 = rng.signed() * 0.14;
+        let p0 = place(u0 - half / r, v0);
+        let p1 = place(u0 + half / r, v0 + rng.signed() * 0.08);
+        painter.line(
+            [p0[0] as f32, p0[1] as f32],
+            [p1[0] as f32, p1[1] as f32],
+            wide as f32,
+            (wide * 0.9 + ppp) as f32,
+            white((0.18 + 0.2 * rng.unit()) * thick.max(0.3)),
         );
     }
-    // the torn edge: short fibres poking out every way, each with a kink
-    for _ in 0..8 {
-        let ang = rng.unit() * std::f64::consts::TAU;
-        let (ux, uy) = (ang.cos(), ang.sin());
-        let d0 = 0.3 + 0.2 * rng.unit();
-        let l = 0.25 + 0.45 * rng.unit();
-        let kink = rng.signed() * 0.5;
-        let p0 = place(ux * d0, uy * d0);
-        let p1 = place(
-            ux * (d0 + l * 0.5) - uy * kink * l * 0.3,
-            uy * (d0 + l * 0.5) + ux * kink * l * 0.3,
-        );
-        let p2 = place(ux * (d0 + l), uy * (d0 + l));
-        let wide = ((0.35 + 0.4 * rng.unit()) * ppp) as f32;
-        let al = 0.45 + 0.35 * rng.unit();
-        for (u, v) in [(p0, p1), (p1, p2)] {
-            painter.line(
-                [u[0] as f32, u[1] as f32],
-                [v[0] as f32, v[1] as f32],
-                wide,
-                0.7,
-                white(al),
+    // the fibres: hairlines running the wisp's length, bowed a little, ragged at both ends
+    let strands = 4 + (rng.unit() * 4.0) as usize;
+    for _ in 0..strands {
+        let u0 = -0.5 + 0.5 * rng.unit();
+        let len = body * (0.6 + 0.8 * rng.unit());
+        let v0 = rng.signed() * 0.2;
+        let fan = rng.signed() * 0.2;
+        let bow = rng.signed() * 0.2;
+        let al = 0.22 + 0.3 * rng.unit();
+        let wide = (0.32 + 0.3 * rng.unit()) * ppp;
+        let mut prev = place(u0, v0);
+        let segs = 4;
+        for k in 1..=segs {
+            let f = k as f64 / segs as f64;
+            let next = place(
+                u0 + len * f,
+                v0 + fan * f + bow * (f * std::f64::consts::PI).sin(),
             );
+            painter.line(
+                [prev[0] as f32, prev[1] as f32],
+                [next[0] as f32, next[1] as f32],
+                wide as f32,
+                (0.7 * ppp) as f32,
+                white(al * (1.0 - 0.5 * f)),
+            );
+            prev = next;
         }
     }
     // a thin blur behind only the fastest
     let k = ((sp - FAST) / FAST).clamp(0.0, 1.0);
     if k > 0.0 {
-        for j in 0..2 {
-            let off = (j as f64 - 0.5) * 0.3 * r;
-            let len = r * (1.2 + 2.0 * k);
-            let (nx, ny) = (-dy, dx);
-            let p0 = [c[0] + nx * off, c[1] + ny * off];
-            let p1 = [p0[0] - dx * len, p0[1] - dy * len];
-            painter.line(
-                [p0[0] as f32, p0[1] as f32],
-                [p1[0] as f32, p1[1] as f32],
-                (0.45 * ppp) as f32,
-                0.7,
-                white(0.35 * k),
-            );
-        }
+        let len = r * (1.5 + 2.0 * k);
+        let p0 = place(0.3, 0.0);
+        let p1 = [p0[0] - dx * len, p0[1] - dy * len];
+        painter.line(
+            [p0[0] as f32, p0[1] as f32],
+            [p1[0] as f32, p1[1] as f32],
+            (0.45 * ppp) as f32,
+            0.7,
+            white(0.3 * k),
+        );
     }
 }

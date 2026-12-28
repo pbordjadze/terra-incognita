@@ -85,3 +85,31 @@ print's dirt is a ragged speck of grit for one frame, no longer a soft ball of l
 **Re-filmed** (the maker's look): in the opening's calm both men lie on their faces at 13.5 s and are up by
 15 s, apart on their traces the whole way; under the hold's dam they go down within a second and stay clear of
 each other through the surge. Evidence for the third and last round: `toy-batch-ten/denison/r3/`.
+
+## Round 6: a fresh critic (run by the thread), the last round
+
+- **Ship as is:** no. It reads as period chalk-and-card work.
+- **At a glance:** the men hang in mid-air above the hut with no ground under their feet (Santa's sleigh on a
+  flight path).
+- **Weakest:** the cotton tufts: at full size each is a round blob with three to six stiff white legs, reading
+  as spiders or dandelion clocks; at peak blizzard hundreds bury the bay.
+- **Fixes, ranked:** (1) tufts less bug-like: no radial legs, irregular pulled wisps, fewer over the sea; (2)
+  give the men footing: a chalked surface under their boots, or put them on the slope's edge; (3) a single tap
+  should visibly do something (no response seen in the taps film); (4) a broadband click at about 14.4 s where
+  the wind cuts out: soften it unless meant; (5) words: "Where does it go?" is teacherly, "at about 19 metres a
+  second through Mawson's year" a fact-sheet line. The pitch still duplicates the surge still.
+
+**Maker:** a tuft is a wisp now: a few dim smudges strung out along the wind and hairline fibres running its
+length, bowed and ragged at the ends, rocking a little but never spun, so nothing sticks out sideways; the
+board holds fewer (220), the chop throws a quarter of the spume it did, and drift carried out over the bay
+thins away within a couple of seconds. The men haul along a chalked drift crest, a firm line under their boots
+with its face hatched below, running the whole length of their way; going over, a man now lies on his face
+along it rather than through it. A tap tears up a puff of cotton where the finger was, which runs down the slope
+with its gust (and can knock a man over). The click was every piano key's start: each string began at the top
+of its swing, a step; now it starts from zero and the felt comes on over 4 ms (the return's low chord at 14.4 s
+was the loudest of them). The rules read "Air chilled on the ice sheet is heavier than the air around it, so it
+slides downhill. / At Cape Denison it blows down to the sea, day after day. / Hold to dam it. Let go and it
+pours down. The rules are above." The pitch still is a new frame (below).
+
+**The call:** the last round, by the loop's rule of three fresh rounds (4 to 6); closed by the maker after
+looking at the re-filmed frames at full size (below).

@@ -226,6 +226,8 @@ impl Toy for Denison {
                     self.wind.release();
                     if held > 0.4 {
                         ctx.haptic();
+                    } else {
+                        self.drift.gust(w);
                     }
                 }
             }
@@ -311,8 +313,8 @@ impl Toy for Denison {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Air chilled on the ice sheet is heavier than the air around it. Where does it go?",
-            "Downhill to the sea, at about 19 metres a second through Mawson's year at Cape Denison.",
+            "Air chilled on the ice sheet is heavier than the air around it, so it slides downhill.",
+            "At Cape Denison it blows down to the sea, day after day.",
             "Hold to dam it. Let go and it pours down. The rules are above.",
         ]))
     }

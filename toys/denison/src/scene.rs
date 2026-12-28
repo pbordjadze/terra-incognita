@@ -115,6 +115,7 @@ pub fn draw_board(c: &mut Chalk) {
     let (x0, x1) = (-half[0] - 1.0, half[0] + 1.0);
     sky(c, x0, x1);
     ice(c, x0, x1);
+    footing(c);
     rocks(c);
     hut(c);
     sea(c, x0, x1, -half[1] - 0.5);
@@ -173,6 +174,46 @@ fn ice(c: &mut Chalk, x0: f64, x1: f64) {
         let q = [p[0] + FALL[0] * len, p[1] + FALL[1] * len];
         c.line(p, q, 1.3 + 0.6 * near);
     }
+}
+
+/// The drift crest the men haul along: a firm chalk line of packed snow under their boots, running up into
+/// the wind along their whole way, its face shaded below.
+fn footing(c: &mut Chalk) {
+    let [a, b] = crate::men::PATH;
+    let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+    let up = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    let down = [up[1], -up[0]];
+    let at = |k: f64, drop: f64| {
+        [
+            a[0] + up[0] * k + down[0] * drop,
+            a[1] + up[1] * k + down[1] * drop,
+        ]
+    };
+    // from below the sledge's last place to past the leader's first
+    let (k0, k1) = (-4.1, len + 2.0);
+    let n = 40;
+    let crest: Vec<[f64; 2]> = (0..=n)
+        .map(|i| {
+            let k = k0 + (k1 - k0) * i as f64 / n as f64;
+            // a firm line under the boots, a little lumpy, dropping away at both ends
+            let ends = ((k - k0) / 0.9).min((k1 - k) / 0.9).min(1.0);
+            at(k, 0.03 * (3.1 * k).sin() + 0.12 * (1.0 - ends))
+        })
+        .collect();
+    c.press = 1.0;
+    c.stroke(&crest, 3.0);
+    let face: Vec<[f64; 2]> = (0..=n)
+        .rev()
+        .map(|i| {
+            let k = k0 + (k1 - k0) * i as f64 / n as f64;
+            let ends = ((k - k0) / 1.4).min((k1 - k) / 1.4).min(1.0);
+            at(k, 0.08 + 0.5 * ends + 0.08 * (1.7 * k + 1.0).sin())
+        })
+        .collect();
+    let mut shade = crest.clone();
+    shade.extend(face);
+    c.press = 0.7;
+    c.hatch(&shade, 1.15, 0.08, 1.3);
 }
 
 fn rocks(c: &mut Chalk) {
