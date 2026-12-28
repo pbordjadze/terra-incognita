@@ -116,7 +116,7 @@ impl Map {
     }
 
     fn lay_floor(&mut self, r: &mut Rng) {
-        let a = r.in_(0.0, 6.28);
+        let a = r.in_(0.0, std::f32::consts::TAU);
         for y in 0..GY {
             for x in 0..GX {
                 let fx = x as f32;
@@ -300,7 +300,7 @@ impl Map {
 
     /// The forest on the floor: sundari inland, golpata at the creeks' edges, goran between.
     fn plant(&mut self, r: &mut Rng) {
-        let gap = 4.0;
+        let gap = 4.8;
         let mut y = 1.5;
         while y < RIVER_ROW + 1.0 {
             let mut x = 1.0 + r.u() * gap;

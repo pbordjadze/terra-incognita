@@ -219,7 +219,7 @@ impl Sundarbans {
         for hv in g.hives.iter().filter(|h| !h.taken) {
             let d = (hv.p[0] - b[0]).hypot(hv.p[1] - b[1]);
             bees =
-                bees.max((1.0 - d / 14.0).clamp(0.0, 1.0) * 0.6 + (hv.smoke / 1.8).min(1.0) * 0.4);
+                bees.max((1.0 - d / 14.0).clamp(0.0, 1.0) * 0.6 + (hv.smoke / 2.4).min(1.0) * 0.4);
         }
         let full = g.amp * std::f32::consts::TAU / go::PERIOD;
         let r = (g.rate / full.max(1e-3)).clamp(-1.0, 1.0);
@@ -249,12 +249,12 @@ fn paint_go(p: &mut Painter, g: &Go, pl: &Place, band: f32, t: f32, settled: boo
         }
         for h in &g.hives {
             figures::hive(p, pl, h, t);
-            if !h.taken && h.smoke > 0.05 {
-                figures::smoke(p, pl, g.boat.p, h.p, h.smoke / 1.8, t);
-            }
         }
         figures::fish(p, pl, t, g.n);
         figures::boat(p, pl, g, t);
+        for h in g.hives.iter().filter(|h| !h.taken && h.smoke > 0.05) {
+            figures::smoke(p, pl, g.boat.p, h.p, h.smoke / 2.4, t);
+        }
         figures::band_above(p, pl, g, band, t);
         if settled {
             // the tally so far in the band above, and below with today's honey once it is home
@@ -265,6 +265,7 @@ fn paint_go(p: &mut Painter, g: &Go, pl: &Place, band: f32, t: f32, settled: boo
             };
             figures::tally(p, pl, pl.o[1] - band, band, g.tally);
             figures::tally(p, pl, pl.o[1] + GY as f32 * pl.s, band, g.tally + home);
+            figures::far_tiger(p, pl, g, band, t);
         }
     }
 }

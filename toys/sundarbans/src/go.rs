@@ -29,7 +29,7 @@ const NEAP: f32 = 1.2;
 const DAYS_A_GO: f32 = 3.7;
 const MONTH: f32 = 29.53;
 /// How long the smoke must be held at a comb before it can be cut (s).
-const SMOKING: f32 = 1.8;
+const SMOKING: f32 = 2.4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
@@ -160,7 +160,7 @@ impl Go {
         go.place_hives(&mut rng);
         go.place_critters();
         // the go opens on the young flood, the creeks' lower reaches already filling
-        let open = ((-0.55 * amp).max(-2.4 + DRAFT + 0.3) / -amp).clamp(-1.0, 1.0);
+        let open = ((-0.35 * amp).max(-2.4 + DRAFT + 0.3) / -amp).clamp(-1.0, 1.0);
         go.phi = (open.acos() / std::f32::consts::TAU).max(0.05);
         go.level = go.tide_at(go.phi);
         go.start_boat();
@@ -386,8 +386,8 @@ impl Go {
     fn step_tide(&mut self, dt: f32) {
         // stranded, the hours on the mud pass quickly, as a story's do
         let speed = match self.phase {
-            Phase::Stranded { low: None, .. } => 3.0,
-            Phase::Stranded { low: Some(l), .. } if self.t - l > 4.0 => 3.0,
+            Phase::Stranded { low: None, .. } => 2.5,
+            Phase::Stranded { low: Some(l), .. } if self.t - l > 7.0 => 4.0,
             Phase::Stranded { .. } => 0.0,
             _ => 1.0,
         };
@@ -505,7 +505,7 @@ impl Go {
 
     fn smoke(&mut self, dt: f32, heard: &mut Heard) {
         let b = self.boat;
-        let slow = b.speed < 3.5;
+        let slow = b.speed < 6.0;
         for h in &mut self.hives {
             if h.taken {
                 continue;

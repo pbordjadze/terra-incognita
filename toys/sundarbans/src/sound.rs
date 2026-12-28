@@ -268,8 +268,9 @@ impl Voice {
         }
         let vib = 1.0 + 0.012 * (self.t * 5.6).sin() * self.sing;
         let src = self.saw(0, self.pitch * vib, rate);
-        self.lp[0] += 0.35 * (src - self.lp[0]);
-        let g = self.lp[0];
+        self.lp[0] += 0.2 * (src - self.lp[0]);
+        let breath = self.noise.white() * 0.08;
+        let g = self.lp[0] + breath;
         // the vowel, open "a" turning to "o" through each held note
         let o = 0.5 + 0.5 * (self.at * 1.7).sin();
         let f1 = 730.0 - 160.0 * o;
@@ -389,8 +390,8 @@ impl Synth for Voice {
             let j = self.judi(r, dt);
             let w = self.water(r, dt);
             self.lp[3] = rest(self.lp[3] + 0.5 * (v - self.lp[3]));
-            let l = soft((v * 0.9 + d * 1.0 + j * 0.6 + w * 0.8) * 0.6);
-            let rr = soft((v * 0.9 + d * 0.7 + j * 1.0 + w * 0.9) * 0.6);
+            let l = soft((v * 0.9 + d * 1.0 + j * 0.6 + w * 0.8) * 0.38);
+            let rr = soft((v * 0.9 + d * 0.7 + j * 1.0 + w * 0.9) * 0.38);
             if channels >= 2 {
                 out[fr * channels] = l;
                 out[fr * channels + 1] = rr;

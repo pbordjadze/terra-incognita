@@ -4,7 +4,7 @@
 //! wider) and then its colours over it, so the black shows only at the edges, as the patua's line does.
 
 use crate::creeks::{Tree, TreeKind};
-use crate::go::{Critter, Go, Hive, Phase};
+use crate::go::{Critter, Go, Hive};
 use toy_kit::paint::Painter;
 
 pub const INK: [f32; 4] = [0.085, 0.07, 0.065, 1.0];
@@ -75,15 +75,34 @@ pub fn tree(p: &mut Painter, pl: &Place, t: &Tree) {
     let f = pl.px(t.p);
     match t.kind {
         TreeKind::Sundari => {
-            let h = s * (2.0 + 0.8 * t.shape);
+            let h = s * (2.2 + 1.0 * t.shape);
+            // three greens, as a patua mixes indigo into turmeric more or less
+            let leaf = match (t.shape * 3.0) as u32 {
+                0 => GREEN,
+                1 => [0.36, 0.52, 0.22, 1.0],
+                _ => [0.22, 0.40, 0.26, 1.0],
+            };
             figure(p, s, |p, b| {
-                b.line(p, f, [f[0], f[1] - h], s * 0.16, WOOD);
+                b.line(p, f, [f[0], f[1] - h], s * 0.18, WOOD);
                 let c = [f[0], f[1] - h - s * 0.3];
-                let r = s * (0.75 + 0.25 * t.shape);
-                b.disc(p, [c[0] - r * 0.8, c[1] + r * 0.2], r, GREEN);
-                b.disc(p, [c[0] + r * 0.8, c[1] + r * 0.2], r, GREEN);
-                b.disc(p, [c[0], c[1] - r * 0.55], r * 1.05, GREEN);
+                let r = s * (0.9 + 0.3 * t.shape);
+                b.disc(p, [c[0] - r * 0.8, c[1] + r * 0.2], r, leaf);
+                b.disc(p, [c[0] + r * 0.8, c[1] + r * 0.2], r, leaf);
+                b.disc(p, [c[0], c[1] - r * 0.55], r * 1.05, leaf);
             });
+            // now and then a crown in flower, dotted vermilion
+            if (t.shape * 97.0).fract() < 0.18 {
+                let c = [f[0], f[1] - h - s * 0.3];
+                for k in 0..6 {
+                    let a = k as f32 * 1.05 + t.shape * 5.0;
+                    p.disc(
+                        [c[0] + a.cos() * s * 0.75, c[1] + a.sin() * s * 0.5],
+                        s * 0.12,
+                        0.6,
+                        VERMILION,
+                    );
+                }
+            }
             // the leaves drawn in, as the patua dots and dashes a crown
             let c = [f[0], f[1] - h - s * 0.3];
             for k in 0..5 {
@@ -139,7 +158,7 @@ pub fn tree(p: &mut Painter, pl: &Place, t: &Tree) {
 pub fn hive(p: &mut Painter, pl: &Place, h: &Hive, t: f32) {
     let s = pl.s;
     let c = pl.px(h.p);
-    let r = s * 1.1 * h.size;
+    let r = s * 1.45 * h.size;
     figure(p, s, |p, b| {
         b.line(
             p,
@@ -181,15 +200,15 @@ pub fn hive(p: &mut Painter, pl: &Place, h: &Hive, t: f32) {
         ];
         p.ring(q, r * 0.12, r * 0.06, 0.6, [0.62, 0.38, 0.08, 1.0]);
     }
-    let scatter = (h.smoke / 1.8).min(1.0);
+    let scatter = (h.smoke / 2.4).min(1.0);
     for k in 0..14 {
         let kf = k as f32;
         let a = t * (1.4 + 0.15 * kf) + kf * 0.9;
         let rad =
             r * (1.3 + 0.35 * (kf * 1.7).sin()) + scatter * s * 3.0 * (0.5 + (kf * 0.37).fract());
         let q = [c[0] + a.cos() * rad, c[1] + a.sin() * rad * 0.7];
-        p.disc(q, s * 0.11, 0.6, INK);
-        p.disc([q[0] + s * 0.08, q[1] - s * 0.1], s * 0.07, 0.6, CHALK);
+        p.disc(q, s * 0.16, 0.6, INK);
+        p.disc([q[0] + s * 0.1, q[1] - s * 0.14], s * 0.1, 0.6, CHALK);
     }
 }
 
@@ -199,12 +218,12 @@ pub fn smoke(p: &mut Painter, pl: &Place, from: [f32; 2], to: [f32; 2], amount: 
     let a = pl.px(from);
     let b = pl.px(to);
     for k in 0..7 {
-        let u = ((t * 0.7 + k as f32 / 7.0) % 1.0) * amount.min(1.0);
+        let u = ((t * 0.7 + k as f32 / 7.0) % 1.0) * (0.3 + 0.7 * amount.min(1.0));
         let q = [
-            a[0] + (b[0] - a[0]) * u + (t * 2.0 + k as f32).sin() * s * 0.4,
-            a[1] + (b[1] - a[1]) * u - u * s * 1.5,
+            a[0] + (b[0] - a[0]) * u + (t * 2.0 + k as f32).sin() * s * 0.5,
+            a[1] - s * 1.8 + (b[1] - a[1]) * u - u * s * 3.0,
         ];
-        let r = s * (0.3 + 0.7 * u);
+        let r = s * (0.5 + 1.1 * u);
         p.ring(
             q,
             r,
@@ -385,7 +404,7 @@ pub fn fish(p: &mut Painter, pl: &Place, t: f32, n: u32) {
     for k in 0..3 {
         let kf = k as f32;
         let speed = 1.2 + 0.4 * kf;
-        let dir = if (k + n) % 2 == 0 { 1.0 } else { -1.0 };
+        let dir = if (k + n).is_multiple_of(2) { 1.0 } else { -1.0 };
         let span = 72.0;
         let x = ((t * speed * dir + kf * 23.0 + n as f32 * 7.0).rem_euclid(span)) - 4.0;
         let y = crate::creeks::RIVER_ROW + 6.5 + kf * 3.2;
@@ -439,7 +458,7 @@ pub fn band_above(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
     let x = pl.o[0] + w * (0.08 + 0.84 * go.phi.clamp(0.0, 1.0));
     let r = (band * 0.17).min(s * 1.7);
     for k in 0..12 {
-        let a = k as f32 * 0.5236 + t * 0.1;
+        let a = k as f32 * std::f32::consts::FRAC_PI_6 + t * 0.1;
         let q0 = [x + a.cos() * r * 1.2, mid + a.sin() * r * 1.2];
         let q1 = [x + a.cos() * r * 1.55, mid + a.sin() * r * 1.55];
         p.line(q0, q1, s * 0.09, 0.7, VERMILION);
@@ -453,12 +472,16 @@ pub fn band_above(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
         pl.o[0] + w * 0.14
     };
     moon(p, [mx, mid], r * 0.8, go.moon, s);
-    // a tiger, far off across the forest, walking
-    if go.n % 3 == 1 || matches!(go.phase, Phase::Stranded { .. }) {
-        let walk = (t * 0.03 + go.n as f32 * 0.37).fract();
-        let tx = pl.o[0] + w * (0.25 + 0.5 * walk);
-        tiger(p, [tx, mid + r * 0.6], s * 0.55, t);
-    }
+}
+
+/// A tiger, far off, walking along the band below the panel, as the scroll's tigers walk.
+pub fn far_tiger(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
+    let s = pl.s;
+    let w = crate::creeks::GX as f32 * s;
+    let top = pl.o[1] + crate::creeks::GY as f32 * s;
+    let walk = (t * 0.012 + go.n as f32 * 0.37).fract();
+    let tx = pl.o[0] + w * (0.15 + 0.7 * walk);
+    tiger(p, [tx, top + band * 0.6], (band * 0.07).min(s * 1.3), t);
 }
 
 fn moon(p: &mut Painter, c: [f32; 2], r: f32, age: f32, s: f32) {
@@ -540,7 +563,7 @@ pub fn tally(p: &mut Painter, pl: &Place, band_top: f32, band: f32, combs: u32) 
         let row = (k / per) as f32;
         let x = pl.o[0] + w * 0.08 + gap * ((k % per) as f32 + 0.5);
         let y = band_top + band * (0.27 + 0.11 * row);
-        let r = (gap * 0.32).min(band * 0.08);
+        let r = (gap * 0.36).min(band * 0.1);
         figure(p, s, |p, b| {
             b.line(p, [x, y - r * 0.6], [x, y + r * 0.4], r, TURMERIC)
         });
