@@ -144,11 +144,11 @@ impl Kecak {
                     person,
                 } => sound::Hit::Cak {
                     pan: pan_of(seat),
-                    strength: strength as f32 * if person { 1.0 } else { 0.7 },
+                    strength: strength as f32 * if person { 0.85 } else { 0.62 },
                     men: if person {
-                        3 + (fire * 5.0) as u8
+                        3 + (fire * 4.0) as u8
                     } else {
-                        2 + (fire * 3.0) as u8
+                        2 + (fire * 2.0) as u8
                     },
                     clash: false,
                 },

@@ -358,7 +358,7 @@ impl Synth for Voice {
             let v = self.vowel;
             let (f1, f2) = vowel(v);
             let phrase = 0.5 - 0.5 * (std::f32::consts::TAU * v / 2.0).cos();
-            let want = self.chanting * (0.12 + 0.2 * self.fire) * (0.35 + 0.65 * phrase);
+            let want = self.chanting * (0.12 + 0.1 * self.fire) * (0.35 + 0.65 * phrase);
             self.sing_amp += (want - self.sing_amp) * 0.0004;
             let wob = 1.0 + 0.006 * (self.pump * std::f32::consts::TAU).sin();
             let src = self.singer.tick(self.sing_hz * wob, sr);
@@ -382,7 +382,7 @@ impl Synth for Voice {
             self.pump -= self.pump.floor();
             let breath = self.bellows.low(n, 520.0, sr)
                 * (0.012 + 0.009 * (std::f32::consts::TAU * self.pump).sin());
-            let roar = self.roar.low(n, 140.0, sr) * (0.025 + 0.1 * self.fire);
+            let roar = self.roar.low(n, 140.0, sr) * (0.02 + 0.05 * self.fire);
             if self.rng.uniform() < (2.0 + 40.0 * self.fire * self.fire) / sr {
                 self.crack_env = 0.4 + 0.6 * self.rng.uniform();
             }
