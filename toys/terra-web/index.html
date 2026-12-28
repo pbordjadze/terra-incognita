@@ -402,8 +402,13 @@ function startSound() {
 }
 
 // ---- each frame: the picture, what Terra asks (haptics), then the chrome when it changed (toy-kit's chrome.rs)
-function tick() {
+// while the toy is calm (toy-kit's Toy::calm: the bare Earth's slow turn), at most 60 frames a second on a faster
+// screen (a 120 Hz laptop or monitor): a callback sooner than that since the last frame drawn is let go
+let lastDrawn = -1;
+function tick(at) {
   if (stopped) return;
+  if (chrome && chrome.calm && at - lastDrawn < 1000 / 60 - 2) { requestAnimationFrame(tick); return; }
+  lastDrawn = at;
   try { frame(); } catch (e) { stopped = true; console.error(e); say('Terraforma stopped here. ' + (e && e.message ? e.message : e)); return; }
   requestAnimationFrame(tick);
 }
