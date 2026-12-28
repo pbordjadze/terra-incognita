@@ -248,7 +248,7 @@ impl Sound {
                 dome: Dome::new(),
                 band: [[Biquad::default(); 2]; 2],
             },
-            noise: Noise::new(0xF0CA_017),
+            noise: Noise::new(0x0F0C_A017),
             air: Svf::default(),
             grind: Svf::default(),
             crackle: 0.0,

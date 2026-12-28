@@ -279,7 +279,7 @@ impl Swing {
                         self.events.push(Event::Land(i, (p.spin / 6.0).min(1.0)));
                     }
                     p.landed = true;
-                    p.spin = -0.22 * p.spin; // a small bounce
+                    p.spin *= -0.22; // a small bounce
                 } else {
                     p.spin = 0.0;
                 }
