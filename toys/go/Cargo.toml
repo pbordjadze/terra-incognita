@@ -1,0 +1,25 @@
+[package]
+name = "go"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Go (a working title): the game of go by the Japanese rules at Jakkō-ji, Kyoto, the Honinbo house's first temple; two players facing across a phone or one against a Monte Carlo tree search; drawn as Yasuji Murata's kirigami cut-outs were shot."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "go-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
