@@ -1,0 +1,25 @@
+[package]
+name = "cresta"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Cresta Run (a working title): head first down St Moritz's natural ice run on a skeleton toboggan, leaning to steer and raking to slow; too fast into Shuttlecock and you fly out into the straw. In black quartz sand brushed on a light table, as Gisèle and Nag Ansorge made their films near Lausanne."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "cresta-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
