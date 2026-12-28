@@ -1,0 +1,25 @@
+[package]
+name = "otters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Otters (a working title): a duel for two on one phone, two sea otters on their backs in Elkhorn Slough cracking clams on the stones on their chests, each ready to snatch the other's opened clam before the tide turns; drawn as Ub Iwerks' ComiColor cartoons were, inked and painted cels printed in two-colour Cinecolor."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "otters-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
