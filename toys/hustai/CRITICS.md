@@ -35,3 +35,19 @@ batch's thread runs them and their verdicts are logged here.
   100; GPU memory flat at 14.9 MB); it does not time the exposure. On this machine's software GPU, 24 exposures
   at an iPhone's size took 24.5 s against 20–23.5 s for round 0's figures, with the same frame writing in both:
   the sculpting costs a few tenths more, not a multiple. No phone was measured.
+
+## Round 2 (a fresh critic): not yet
+
+- What read: the dusk light, now the best of it; the takhi read right.
+- What didn't: you couldn't really see the fight (the clash happened small and soft near the horizon while the
+  sharp ring stood still); a tap barely changed the herd; the clay still read as smooth vinyl with creases;
+  the hill flats' seams read as felt, and the cypress-like trees and greenish sun as Tuscany; the bottom 40%
+  was empty. Also: takhi legs a touch long and heads light, a wolf standing up like a bear, wolves too dark
+  near the lens; hooves thin clicks, half the sound's energy below 200 Hz.
+- Fixed: when the stallion breaks out the camera pushes in on its stand toward the clash and the focus racks
+  to it, then draws back; the depth of field is deeper; the wolves circle and feint nearer the ring. A tap
+  startles the herd: the ring closes at once, the foals tuck in, the stallion rears and wheels round to face
+  it. The clay is lumpier in its silhouette, with lumps pressed on and thumb dents big enough to read at a
+  phone's size, the dents darker. Low rounded hills without cut edges, three small round-crowned birch clumps,
+  an orange sun. Big tussocks and rocks in the foreground. Takhi legs shorter, heads heavier; wolves lower and
+  longer, lighter. Hooves are hollow thuds at 300–800 Hz; the whole track is rolled off below about 190 Hz.

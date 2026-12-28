@@ -15,7 +15,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let uv = q / size;
   let c0 = textureSampleLevel(tex, samp, uv, 0.0);
   // depth of field: the blur grows with the distance from the focus (alpha holds depth / 100 m)
-  let coc = clamp(abs(c0.a - u.p1.w) * 22.0 - 0.12, 0.0, 3.0) * u.p1.y / size.x * 2.0;
+  let coc = clamp(abs(c0.a - u.p1.w) * 12.0 - 0.25, 0.0, 2.5) * u.p1.y / size.x * 2.0;
   var acc = c0.rgb;
   var wsum = 1.0;
   for (var k = 0; k < 8; k++) {

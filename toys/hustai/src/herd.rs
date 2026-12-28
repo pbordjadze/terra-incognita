@@ -174,6 +174,8 @@ pub struct Herd {
     pub alarm: f64,
     /// seconds the herd has seen no wolf near
     quiet: f64,
+    /// where something startled the herd, and until when the stallion runs at it
+    alert: Option<(V, f64)>,
     pub t: f64,
     pub rng: Rng,
     pub events: Vec<Event>,
@@ -221,6 +223,7 @@ impl Herd {
             c: [0.0, 0.0],
             alarm: 0.0,
             quiet: 0.0,
+            alert: None,
             t: 0.0,
             rng,
             events: Vec::new(),
@@ -278,6 +281,25 @@ impl Herd {
         }
         self.births(dt);
         self.talk(dt);
+    }
+
+    /// Something startles the herd at `at` (a touch): the mares close the ring round the foals at once
+    /// and hold it a while, and the stallion rears and wheels round to face it.
+    pub fn startle(&mut self, at: V) {
+        self.alarm = 1.0;
+        self.quiet = -3.0;
+        let m = self.middle();
+        self.events.push(Event::Snort { pan: self.pan(m) });
+        let d = sub(at, self.c);
+        let l = len(d).max(1e-6);
+        let reach = l.min(PATROL_R + 2.5);
+        self.alert = Some((add(self.c, mul(d, reach / l)), self.t + 2.2));
+        let s = &mut self.horses[0];
+        if s.here() {
+            s.rear = 0.0;
+            let d = sub(at, s.p);
+            s.head = d[1].atan2(d[0]);
+        }
     }
 
     /// The mares call to their foals now and then, more often while the wolves are about.
@@ -468,6 +490,13 @@ impl Herd {
 
     /// The stallion: round the ring at a trot, or charging the nearest wolf that comes close.
     fn patrol(&mut self, i: usize) -> (V, f64, Option<f64>) {
+        // startled: he runs out at whatever it was
+        if let Some((at, until)) = self.alert {
+            if self.t < until {
+                return (at, 7.0, None);
+            }
+            self.alert = None;
+        }
         if !self.on[CHARGE] {
             // he stands with the mares, head up, and lets the wolves be
             let h = &self.horses[i];
@@ -496,7 +525,7 @@ impl Herd {
         // the nearest hunting wolf inside his reach: he goes for it
         if let Some((w, wd)) = self.pack.nearest_hunter(self.c) {
             // (not one between the herd and the lens: he runs at the wolves where he is seen)
-            let seen = self.pack.wolves[w].p[1] > self.c[1] - 5.5;
+            let seen = self.pack.wolves[w].p[1] > self.c[1] - 8.0;
             if wd < PATROL_R + 5.0 && h.rear > 1.2 && seen {
                 self.horses[i].charge = Some(w);
                 return (self.pack.wolves[w].p, 9.0, None);

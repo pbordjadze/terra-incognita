@@ -66,6 +66,8 @@ pub struct Hustai {
     still: bool,
     /// where the lens is focused: the ring, or the stallion while he runs at a wolf (followed smoothly)
     focus_at: Option<[f64; 2]>,
+    /// how far the camera is pushed in toward the focus (0..1)
+    push: f64,
 }
 
 fn picture_size(size: [u32; 2]) -> [u32; 2] {
@@ -102,9 +104,17 @@ impl Hustai {
             }
             _ => self.herd.c,
         };
+        // (pushed in once he has broken out of the ring, not while he turns to go)
+        let charging =
+            s.charge.is_some() && s.here() && herd::dist(s.p, self.herd.c) > herd::RING_R + 1.5;
         let k = 1.0 - (-dt * 2.5).exp();
         let at = self.focus_at.unwrap_or(to);
-        self.focus_at = Some([at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k]);
+        let at = [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k];
+        self.focus_at = Some(at);
+        // the camera pushed in on the clash, and drawn back more slowly once it is over
+        let (goal, rate) = if charging { (1.0, 1.6) } else { (0.0, 0.7) };
+        self.push += (goal - self.push) * (1.0 - (-dt * rate).exp());
+        self.view = View::framed([self.size[0] as f64, self.size[1] as f64], self.push, at);
     }
 
     /// How far the lens is focused (m).
@@ -181,6 +191,7 @@ impl Toy for Hustai {
             hold: None,
             exposed: None,
             focus_at: None,
+            push: 0.0,
             drawing: 0,
             t: 0.0,
             size,
@@ -192,7 +203,8 @@ impl Toy for Hustai {
     fn resize(&mut self, ctx: &mut Ctx) {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp;
-        self.view = View::new([self.size[0] as f64, self.size[1] as f64]);
+        let at = self.focus_at.unwrap_or(self.herd.c);
+        self.view = View::framed([self.size[0] as f64, self.size[1] as f64], self.push, at);
         self.picture = Layer::new(&ctx.gpu, picture_size(self.size));
         self.camera = Backdrop::textured(
             &ctx.gpu,
@@ -247,6 +259,8 @@ impl Toy for Hustai {
                         .herd
                         .pack
                         .raid(self.herd.t, 2, g[0], &mut self.herd.rng);
+                    // the herd hears it: the ring closes, the stallion wheels round
+                    self.herd.startle(g);
                     if sent > 0 {
                         self.herd.events.push(herd::Event::Howl { voices: sent });
                         ctx.haptic();

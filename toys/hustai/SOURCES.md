@@ -46,7 +46,8 @@ circle out of his reach, feint in, and rush any foal outside the ring with no ad
 driven away out of sight and is gone; after the herd has been quiet a while a new foal is born beside its
 mother. Two charges, or 22 s, and a wolf goes back to the woods; the next raid comes 9 to 14 s after the last
 wolf leaves. All the distances, speeds and timings are invented, set by eye; so is the mares' side-on
-stance (no source says which way they face). Switches: the ring (off: mares run from the nearest wolf and a
+stance (no source says which way they face). A tap sends the pack and startles the herd: the ring closes at once and the stallion rears and wheels
+round to face it. Switches: the ring (off: mares run from the nearest wolf and a
 foal falls behind), the charge (off: the stallion stands by the mares and the wolves keep circling), foals
 staying close (off: grazing foals wander up to 11 m and play, which is when the wolves take one).
 
@@ -93,15 +94,17 @@ together; the takhi stout, round in the barrel and belly, short and thick in the
 head, a stiff upright mane combed with a tool, a dun coat, pale belly and mealy muzzle, dark legs and dorsal
 stripe; the wolves deep-chested with a ruff, grey-brown with a dark saddle). Every surface is lumpy in its
 shape, not its paint: pressed-on lumps, thumb dents and tool scrapes, and each figure a little lopsided in its
-own way. The set is a tabletop: modelled clay ground with pinched-up tufts of grass and stones pressed in, three
-hill flats cut from board and painted, one behind another, a clump of clay birches in the fold of the nearest,
+own way. The set is a tabletop: modelled clay ground with pinched-up tufts of grass and stones pressed in (big
+tussocks and rocks nearest the lens), three hill flats cut from board to the line of low rounded hills and
+painted, one behind another, three small clumps of clay birches in the fold of the nearest,
 and a backcloth painted with the evening sky, the farthest range and the sun about to go behind it. The animator's hand (`pose.rs`) sets every figure's pose
 twelve times a second, each pose held two frames (on twos), and leaves each pose a little off where it was
 meant; the clay's lumps and dents shift a little between exposures, and its shape is never quite the same
 twice (the "boil" of clay handled between frames). There is no motion blur: each exposure is of figures standing still. The studio's
 lamps: one low warm key raking in from the left and behind as the setting sun, throwing long shadows, a dim
 cool fill, the sun catching the figures' edges and the wolves' backs; the set darker toward its edges. The camera
-(`film.wgsl`): a lens focused on the herd (on the stallion while he runs at a wolf), so near and far ground fall soft as on any tabletop set; the
+(`film.wgsl`): a lens focused on the herd; while the stallion runs at a wolf the camera is pushed in on its
+stand toward them and focused on the clash, then drawn back, so near and far ground fall soft as on any tabletop set; the
 exposure differing a little from frame to frame (stop motion's flicker); the picture shifting a hair in the
 gate each drawing; grain and dust; a print's lifted blacks and soft colour. Invented: the set, the colours,
 the figures' design, the print's look (no source names the stock), the half-resolution exposure.
@@ -123,10 +126,10 @@ each a rounded sawtooth with the hair's rasp through two body resonances; the lo
 stallion's, the high "female" string the mares'. Grazing, the high string plays a slow line of held notes on a
 pentatonic scale over the low drone (invented, in the manner of a long song; no melody is quoted). Alarmed, both
 strings take up a gallop of three strokes a stride (long, short, short) set on the stallion's own stride: the
-tatlaga's horse imitation as we read it, invented in detail. Hooves are thumps on turf with the clod's click from each
-stride; the mares nicker to their foals now and then, more often while wolves are about; they snort as
+tatlaga's horse imitation as we read it, invented in detail. Hooves are hollow thuds on turf (pitched in the middle of the
+range, where a phone's speaker carries them) with the clod's click from each stride; the mares nicker to their foals now and then, more often while wolves are about; they snort as
 the ring closes; the stallion squeals and strikes as he reaches a wolf, and the wolf yelps; a foal calls when it is cut out or born; the wolves howl from
 the woods as a raid starts and yip as they dart in at the ring; a finger's wolf growls. A steppe wind under it all.
-Everything passes through an optical track's band (cut above 6.5 kHz) and its grain's hiss. The calls are
+Everything passes through an optical track's band (the low end rolled off below about 190 Hz, cut above 6.5 kHz) and its grain's hiss. The calls are
 synthesised, not recordings; their shapes are invented. Mongol Kino's own sound of the 1960s (G. Birvaa's score
 for Two Friends, per the unfetched page) was not heard.

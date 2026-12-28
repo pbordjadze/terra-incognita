@@ -1,5 +1,10 @@
-//! The camera on its stand over the set: a fixed eye looking down across the steppe toward the
-//! backcloth, framed so the harem and the wolves round it fit the screen's width whatever its shape.
+//! The camera on its stand over the set: an eye looking down across the steppe toward the backcloth,
+//! framed so the harem and the wolves round it fit the screen's width whatever its shape. When the
+//! stallion runs at a wolf the camera is pushed in on its stand toward them, and drawn back after.
+
+/// Where the camera stands and looks from when it is not pushed in.
+const EYE: V3 = [0.0, 7.6, -10.0];
+const LOOK: V3 = [0.0, 0.0, 4.0];
 
 pub type V3 = [f64; 3];
 
@@ -33,11 +38,29 @@ pub struct View {
 
 impl View {
     pub fn new(size: [f64; 2]) -> View {
+        View::framed(size, 0.0, [0.0, 0.0])
+    }
+
+    /// The view pushed in by `push` (0 not at all .. 1 fully) toward a point on the ground.
+    pub fn framed(size: [f64; 2], push: f64, at: [f64; 2]) -> View {
         let aspect = (size[0] / size[1].max(1.0)).clamp(0.2, 5.0);
         // the herd's ground ~17 m off: at least ~17 m of it across the screen
         let tanv = (0.36 / aspect).clamp(0.5, 1.1);
-        let eye = [0.0, 7.8, -10.5];
-        let look = [0.0, 0.0, 3.5];
+        let k = push.clamp(0.0, 1.0);
+        let k = k * k * (3.0 - 2.0 * k);
+        let to = [at[0], 0.4, at[1] + 1.0];
+        let look = [
+            LOOK[0] + (to[0] - LOOK[0]) * k * 0.9,
+            LOOK[1] + (to[1] - LOOK[1]) * k * 0.9,
+            LOOK[2] + (to[2] - LOOK[2]) * k * 0.9,
+        ];
+        // nearer, and looking down more steeply, over the herd to the clash
+        let (back, high) = (1.0 - 0.5 * k, 1.0 - 0.15 * k);
+        let eye = [
+            look[0] + (EYE[0] - LOOK[0]) * back,
+            look[1] + (EYE[1] - LOOK[1]) * high,
+            look[2] + (EYE[2] - LOOK[2]) * back,
+        ];
         let fwd = unit(sub3(look, eye));
         let right = unit(cross([0.0, 1.0, 0.0], fwd));
         let up = cross(fwd, right);

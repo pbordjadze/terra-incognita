@@ -1,4 +1,4 @@
-{ "_": "A tap sends more of the pack out of the woods above where it falls; they circle the ring.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24,
-  "events": [{"t": 1.0, "tap": "woods"}],
+{ "_": "A tap in front of the herd startles it: the ring closes, the stallion rears and runs out at it, and more of the pack comes out of the woods.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24,
+  "events": [{"t": 1.5, "tap": "near"}],
   "film": { "from": 0.0, "to": 12.0, "every": 0.041666667, "fingers": true },
   "shots": [0.9, 2.5, 5.0, 8.0, 11.0], "audio": true }

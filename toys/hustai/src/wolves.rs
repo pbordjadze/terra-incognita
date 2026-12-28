@@ -162,7 +162,7 @@ impl Pack {
             w.t = 0.0;
             w.fear = 0;
             w.turn = if rng.unit() < 0.5 { -1.0 } else { 1.0 };
-            w.orbit = rng.range(PATROL_R + 1.5, PATROL_R + 2.8);
+            w.orbit = rng.range(PATROL_R + 0.9, PATROL_R + 1.9);
             sent += 1;
         }
         if sent > 0 && self.raid <= 0.0 {
@@ -258,7 +258,7 @@ impl Pack {
                 let d = sub(w.p, c);
                 let a = d[1].atan2(d[0]) + w.turn * 0.35;
                 // round them, but kept toward the camera's long axis (the screen is tall)
-                let aim = add(c, [a.cos() * w.orbit * 0.72, a.sin() * w.orbit * 1.15]);
+                let aim = add(c, [a.cos() * w.orbit * 0.72, a.sin() * w.orbit * 0.95]);
                 if let Some(f) = lone {
                     w.state = WState::Rush(f);
                     w.t = 0.0;

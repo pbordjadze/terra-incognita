@@ -98,7 +98,8 @@ impl Bowed {
     }
 }
 
-/// A hoof (or paw) on turf: a dull thump, high enough to carry on a small speaker, and the clod's click.
+/// A hoof (or paw) on turf: a hollow thud in the middle of the range, where a small speaker carries it,
+/// and the clod's click.
 #[derive(Default, Clone, Copy)]
 struct Thud {
     left: f32,
@@ -242,6 +243,8 @@ struct Voice {
     wind: Pink,
     wind_f: Svf,
     track: [Track; 2],
+    /// the track's low end rolled off, as a small print's sound was, and a phone's speaker would anyway
+    low_cut: [Svf; 2],
     /// the long line: its note, how long it is held, and where it is in it
     note: usize,
     held: f32,
@@ -264,6 +267,7 @@ impl Voice {
             wind: Pink::default(),
             wind_f: Svf::default(),
             track: [Track::new(6500.0, 0.004), Track::new(6500.0, 0.004)],
+            low_cut: [Svf::default(), Svf::default()],
             note: 2,
             held: 3.0,
             left: 0.0,
@@ -388,13 +392,13 @@ impl Voice {
             let age = 0.14 - t.left;
             t.left -= 1.0 / sr;
             let env = (-age * 34.0).exp();
-            let cut = if t.hi { 900.0 } else { 380.0 };
+            let cut = if t.hi { 1400.0 } else { 520.0 };
             let w = self.noise.white();
-            let x = t.lp.tick(w, cut, 0.9, sr).low;
-            let hz = 150.0 - 300.0 * age;
-            let thump = (age * hz * TAU).sin() * (-age * 45.0).exp();
+            let x = t.lp.tick(w, cut, 0.7, sr).band;
+            let hz = if t.hi { 520.0 } else { 380.0 } - 500.0 * age;
+            let thump = (age * hz * TAU).sin() * (-age * 40.0).exp();
             let clod = t.clod.tick(w, 2300.0, 1.4, sr).band * (-age * 160.0).exp();
-            let s = (x * 2.2 + thump * 0.9 + clod * 0.8) * env * t.vel;
+            let s = (x * 2.6 + thump * 1.1 + clod * 0.6) * env * t.vel;
             let (gl, gr) = pan(t.pan);
             l += s * gl;
             r += s * gr;
@@ -425,8 +429,14 @@ impl Synth for Voice {
             // the steppe's wind, low and always
             let w = self.wind.tick(self.noise.white());
             let wind = self.wind_f.tick(w, 420.0, 1.2, sr).band * 0.05;
-            let l = self.track[0].tick(kl * 0.5 + hl + wind, sr);
-            let r = self.track[1].tick(kr * 0.5 + hr + wind, sr);
+            let l = self.low_cut[0]
+                .tick(kl * 0.5 + hl + wind, 190.0, 1.2, sr)
+                .high;
+            let r = self.low_cut[1]
+                .tick(kr * 0.5 + hr + wind, 190.0, 1.2, sr)
+                .high;
+            let l = self.track[0].tick(l, sr);
+            let r = self.track[1].tick(r, sr);
             put(frame, soft(l * 1.6), soft(r * 1.6));
         }
     }
