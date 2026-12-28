@@ -117,10 +117,11 @@ impl Tinikling {
         let mut p = Pencil::new(&mut self.painter, sheet, seed);
         crowd::town(&mut p);
         crowd::ground(&mut p);
-        crowd::flags(&mut p, &self.flags, self.mark, top, d, self.still);
         p.touch = 0.85;
         self.crowd.draw(&mut p, &pose, d, true);
         p.touch = 1.0;
+        // the strings hang over the plaza, nearer than the far bank of the crowd
+        crowd::flags(&mut p, &self.flags, self.mark, top, d, self.still);
         scene::clapper(&mut p, &pose, true, 11);
         scene::poles(&mut p, &pose);
         // the dancer a size up, as a cartoonist draws the one the panel is about

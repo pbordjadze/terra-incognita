@@ -335,9 +335,9 @@ fn palm(p: &mut Pencil, foot: [f64; 2], tall: f64, lean: f64) {
 pub fn flags(p: &mut Pencil, flags: &[bool], mark: usize, top: f64, d: i64, still: bool) {
     let per = FLAGS_MAX / 2;
     for row in 0..2 {
-        let y = top - 0.55 - row as f64 * 1.0;
+        let y = top - 0.4 - row as f64 * 0.62;
         let (x0, x1) = (-2.6, 2.6);
-        let sag = 0.55;
+        let sag = 0.28;
         let at = |u: f64| [x0 + (x1 - x0) * u, y - sag * 4.0 * u * (1.0 - u)];
         // the string itself
         let pts: Vec<[f64; 2]> = (0..=16).map(|k| at(k as f64 / 16.0)).collect();
@@ -355,6 +355,8 @@ pub fn flags(p: &mut Pencil, flags: &[bool], mark: usize, top: f64, d: i64, stil
                     [q[0] + 0.1, q[1]],
                     [q[0] + sw, q[1] - 0.3],
                 );
+                p.paper([q[0] + sw * 0.3, q[1] - 0.08], 0.075);
+                p.paper([q[0] + sw * 0.7, q[1] - 0.19], 0.04);
                 p.path(&[a, c, b], 1.1, 1.0);
                 if perfect {
                     p.hatch(
@@ -390,13 +392,14 @@ fn lantern(p: &mut Pencil, at: [f64; 2], d: i64, still: bool) {
     } else {
         (d as f64 * 0.35).sin() * 0.04
     };
-    let c = [at[0] + sw, at[1] - 0.32];
+    let c = [at[0] + sw, at[1] - 0.12];
     p.line(at, c, 0.8, 0.9);
+    p.paper([c[0], c[1] - 0.16], 0.15);
     let pts: Vec<[f64; 2]> = (0..=10)
         .map(|k| {
             let a = PI * 0.5 + k as f64 * PI / 5.0;
-            let r = if k % 2 == 0 { 0.2 } else { 0.085 };
-            [c[0] + r * a.cos(), c[1] - 0.2 + r * a.sin()]
+            let r = if k % 2 == 0 { 0.16 } else { 0.07 };
+            [c[0] + r * a.cos(), c[1] - 0.16 + r * a.sin()]
         })
         .collect();
     p.path(&pts, 1.2, 1.0);
