@@ -604,7 +604,9 @@ fn judge(p: &Played, play: Play) -> Vec<String> {
         let (lo, hi) = shares
             .iter()
             .fold((1.0f64, 0.0f64), |(l, h), x| (l.min(x.1), h.max(x.1)));
-        if hi - lo < 0.15 {
+        if hi == 0.0 {
+            f.push("no bot thumb ever beat the toy's side: winning needs aim (fine for a game of skill; a person should check the first win comes soon enough)".into());
+        } else if hi - lo < 0.15 {
             f.push(format!(
                 "every thumb wins about as often ({:.0}-{:.0}%): what you do barely changes who wins",
                 lo * 100.0,
