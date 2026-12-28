@@ -98,10 +98,11 @@ impl Qeswachaka {
 
     /// An anchor's place on the screen (pt): the floor's beam or the handrails' posts on the near bank.
     fn anchor_pt(&self, group: usize) -> [f64; 2] {
+        // where the hauled rope winds on: the floor's beam, left of the path, and the right-hand post
         let p = if group == 0 {
-            [0.15, -0.05, 0.0]
+            [-1.6, -0.15, -0.5]
         } else {
-            [0.15, 0.95, 0.0]
+            [-1.9, 0.7, 0.9]
         };
         let (q, _) = self.cam.px(p);
         [q[0] / self.ppp, q[1] / self.ppp]
