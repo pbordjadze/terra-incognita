@@ -56,8 +56,13 @@ impl Friend {
             }
         }
         if self.line.state() == State::Open && r.every(0.05, dt) {
-            k.act("together: the friend's line drops".into());
-            self.relay.drop_phone(1, t);
+            if r.every(0.5, 1.0) {
+                k.act("together: the friend's line drops".into());
+                self.relay.drop_phone(1, t);
+            } else {
+                k.act("together: the friend's socket dies without a close".into());
+                self.relay.vanish(1, t);
+            }
         }
         if r.every(0.08, dt) {
             let junk = [

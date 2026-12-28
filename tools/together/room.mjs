@@ -7,6 +7,9 @@ export const MOST = 8;
 export const MOST_TEXT = 1024;
 /** A socket that sends more than this many texts a second has the rest of that second dropped. */
 export const PER_SECOND = 40;
+/** A phone pings this often (toy-kit's together.rs, PING); one not heard from for STALE ms has gone without a
+ * close (a tunnel, a phone asleep) and gives up its seat to a newcomer the room has no other seat for. */
+export const STALE = 30000;
 const GAME = /^[a-z0-9-]{1,32}$/;
 const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
 
@@ -24,32 +27,51 @@ export function address(pathname, search) {
  * text)` sends one text. The caller tells it each arrival, text and departure.
  */
 export class Room {
-  constructor(send) {
+  constructor(send, drop = () => {}) {
     this.send = send;
+    this.drop = drop;
     this.most = 2;
     this.seats = new Map();
     this.rate = new Map();
+    /** Each seat's last word (ms): a text, a ping or its arrival. */
+    this.heard = new Map();
   }
 
-  /** A socket arrives; its seat, or null (the room is full: it was told so and should be closed). */
-  arrive(socket, most) {
+  /** A socket arrives at `now` (ms); its seat, or null (the room is full: it was told so and should be closed). */
+  arrive(socket, most, now) {
     if (this.seats.size === 0) this.most = most;
-    let seat = 0;
-    while (this.seats.has(seat)) seat++;
+    let seat = this.free();
+    if (seat >= this.most) {
+      for (const [s, ws] of this.seats) {
+        if (now - (this.heard.get(s) ?? now) > STALE) {
+          this.seats.delete(s);
+          this.rate.delete(s);
+          this.heard.delete(s);
+          this.drop(ws);
+        }
+      }
+      seat = this.free();
+    }
     if (seat >= this.most) {
       this.send(socket, JSON.stringify({ full: true }));
       return null;
     }
     this.seats.set(seat, socket);
+    this.heard.set(seat, now);
     const here = this.here();
     this.send(socket, JSON.stringify({ you: seat, here }));
     this.tell(seat, JSON.stringify({ here }));
     return seat;
   }
 
-  /** A text from `seat`, at `now` (ms), to the others. */
-  text(seat, text, now) {
-    if (!this.seats.has(seat) || typeof text !== 'string' || text.length === 0 || text.length > MOST_TEXT) return;
+  /** A text from `seat` (its socket `socket`), at `now` (ms), to the others. */
+  text(seat, socket, text, now) {
+    if (this.seats.get(seat) !== socket || typeof text !== 'string' || text.length === 0 || text.length > MOST_TEXT) return;
+    this.heard.set(seat, now);
+    if (text === 'ping') {
+      this.send(this.seats.get(seat), 'pong');
+      return;
+    }
     const r = this.rate.get(seat);
     const second = Math.floor(now / 1000);
     if (!r || r.second !== second) this.rate.set(seat, { second, n: 1 });
@@ -57,11 +79,19 @@ export class Room {
     this.tell(seat, JSON.stringify({ from: seat, m: text }));
   }
 
-  /** `seat` left (its socket closed). */
-  leave(seat) {
-    if (!this.seats.delete(seat)) return;
+  /** `seat` left (its socket `socket` closed; a socket that lost its seat for going quiet leaves nothing). */
+  leave(seat, socket) {
+    if (this.seats.get(seat) !== socket) return;
+    this.seats.delete(seat);
     this.rate.delete(seat);
+    this.heard.delete(seat);
     if (this.seats.size) this.tell(null, JSON.stringify({ here: this.here() }));
+  }
+
+  free() {
+    let seat = 0;
+    while (this.seats.has(seat)) seat++;
+    return seat;
   }
 
   here() {
