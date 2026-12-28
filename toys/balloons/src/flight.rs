@@ -12,19 +12,26 @@
 /// The pole, and the key on its top (m).
 pub const POLE_X: f64 = 12.0;
 pub const POLE_TOP: f64 = 14.0;
+/// The key hangs on a cord from an arm off the pole's top, to the north (m; drawn large, so that it can
+/// be seen from here): the arm's length, the cord's, the key's, and so where its middle is.
+pub const ARM: f64 = 2.2;
+pub const CORD: f64 = 0.9;
+pub const KEY_LEN: f64 = 5.5;
+pub const KEY_X: f64 = POLE_X - ARM;
+pub const KEY_H: f64 = POLE_TOP - CORD - KEY_LEN * 0.5;
 /// The top of the cold layer (the inversion), drawn.
 pub const INVERSION: f64 = 36.0;
 /// The drainage wind toward the south under it, and the wind toward the north above it (m/s, drawn).
-pub const LOW_WIND: f64 = 2.8;
-pub const HIGH_WIND: f64 = 3.0;
+pub const LOW_WIND: f64 = 3.5;
+pub const HIGH_WIND: f64 = 3.8;
 /// A round: the sun clears the crest at `SUNUP`, and by `ROUND` the box is gone.
 pub const SUNUP: f64 = 46.0;
 pub const ROUND: f64 = 56.0;
 /// The basket's rim above its floor, and how far a hand reaches from it for the key.
 pub const RIM: f64 = 1.1;
-pub const REACH: f64 = 1.5;
+pub const REACH: f64 = 2.4;
 /// Where each morning's flight starts: north of the pole, low, drifting south toward it.
-pub const START: [f64; 2] = [-31.0, 16.0];
+pub const START: [f64; 2] = [-31.0, 22.0];
 /// Past these the balloon has left the field (m).
 pub const AWAY: f64 = 40.0;
 /// The highest it goes (the picture's top).
@@ -121,6 +128,8 @@ pub enum Event {
     Grab,
     /// The basket brushed past the pole below its top.
     Brush,
+    /// Crossed the inversion into the other wind: up (true) or down.
+    Layer(bool),
     /// Passed the pole: how far the rim was from the key (m).
     Pass(f64),
     /// The basket set down on the field.
@@ -148,6 +157,8 @@ pub struct Round {
     /// The nearest the rim came to the key on a pass (m), and where.
     pub best: f64,
     pub best_at: [f64; 2],
+    /// Where in the trail that was.
+    pub best_i: usize,
     pub end: Option<(f64, End)>,
     /// The round's own aim when it flies itself (m above the key: a little off, so it sometimes misses).
     pub aim: f64,
@@ -168,7 +179,8 @@ impl Round {
             owner: None,
             trail: Vec::with_capacity(TRAIL_MAX),
             best: f64::INFINITY,
-            best_at: [POLE_X, POLE_TOP],
+            best_at: [KEY_X, KEY_H],
+            best_i: 0,
             end: None,
             aim,
             trail_acc: TRAIL_EVERY,
@@ -195,10 +207,15 @@ impl Round {
         let dt = dt.clamp(0.0, 0.1);
         self.t += dt;
         if self.end.is_some() {
-            // after the end the balloon drifts on, cooling, while the next morning waits
+            // after the end the balloon drifts on, cooling, while the next morning waits; with the key
+            // the pilot gives the crowd three long blasts of the burner and climbs away
             let w = wind(self.b.h, on[0], 1.0);
             let was = self.b.h;
-            self.b.step(dt, 0.0, 0.0, w, on[1]);
+            let since = self.end.map_or(0.0, |e| self.t - e.0);
+            let won = self.end.is_some_and(|e| e.1 == End::Grabbed);
+            let blast = won && since < 3.0 && (since / 1.0).fract() < 0.6;
+            self.b
+                .step(dt, if blast { 1.0 } else { 0.0 }, 0.0, w, on[1]);
             if was > 0.0 && self.b.h == 0.0 {
                 out.push(Event::Down);
             }
@@ -232,33 +249,39 @@ impl Round {
         }
     }
 
-    /// The pole: a hand over the rim takes the key; a pass is measured from the rim to the key.
+    /// The pole: a hand over the rim takes the key; a pass is measured from the rim to the key's middle;
+    /// a basket under the pole's top as it goes by brushes it.
     fn judge(&mut self, was: &Balloon, out: &mut Vec<Event>) {
         let b = &self.b;
-        let gap = b.h + RIM - POLE_TOP;
-        let near = (b.x - POLE_X).abs() < 1.0;
-        let crossed = (was.x - POLE_X) * (b.x - POLE_X) <= 0.0;
+        let gap = b.h + RIM - KEY_H;
+        let near = (b.x - KEY_X).abs() < 1.0;
+        let crossed = (was.x - KEY_X) * (b.x - KEY_X) <= 0.0;
         if near || crossed {
             if gap.abs() < REACH {
                 self.best = 0.0;
-                self.best_at = [POLE_X, POLE_TOP];
+                self.best_at = [KEY_X, KEY_H];
+                self.best_i = self.trail.len();
                 self.end = Some((self.t, End::Grabbed));
                 out.push(Event::Grab);
                 return;
             }
             if gap.abs() < self.best {
                 self.best = gap.abs();
-                self.best_at = [POLE_X, b.h + RIM];
+                self.best_at = [KEY_X, b.h + RIM];
+                self.best_i = self.trail.len();
             }
             if !self.near {
-                out.push(if gap < 0.0 && b.h < POLE_TOP {
-                    Event::Brush
-                } else {
-                    Event::Pass(gap.abs())
-                });
+                out.push(Event::Pass(gap.abs()));
             }
         }
         self.near = near || crossed;
+        let at_pole = (was.x - POLE_X) * (b.x - POLE_X) <= 0.0;
+        if at_pole && b.h + RIM < POLE_TOP {
+            out.push(Event::Brush);
+        }
+        if (was.h - INVERSION) * (b.h - INVERSION) < 0.0 {
+            out.push(Event::Layer(b.h > was.h));
+        }
     }
 
     /// The toy flying itself: as a pilot would, it reads where it will be in a few seconds, not where it
@@ -266,15 +289,15 @@ impl Round {
     /// north wind and round again.
     pub fn autopilot(&mut self, on: &[bool; 2]) -> (f64, f64) {
         let b = self.b;
-        if b.x > POLE_X + 1.5 {
+        if b.x > KEY_X + 1.5 {
             self.round_again = true;
-        } else if b.x < POLE_X - 24.0 && b.h > INVERSION {
+        } else if b.x < KEY_X - 24.0 && b.h > INVERSION {
             self.round_again = false;
         }
         let target = if self.round_again {
             INVERSION + 16.0
         } else {
-            POLE_TOP - RIM + self.aim
+            KEY_H - RIM + self.aim
         };
         let mut ahead = b;
         let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -324,6 +347,23 @@ mod tests {
     }
 
     #[test]
+    fn a_flight_left_alone_misses_the_key() {
+        let mut r = Round::new(0.0);
+        let mut ev = Vec::new();
+        while r.flying() {
+            r.step(1.0 / 30.0, 0.0, 0.0, &[true, true], &mut ev);
+        }
+        assert_ne!(
+            r.end.map(|e| e.1),
+            Some(End::Grabbed),
+            "{:?} at {:?}",
+            r.end,
+            r.b
+        );
+        assert!(r.best.is_finite() && r.best > REACH, "{}", r.best);
+    }
+
+    #[test]
     fn left_alone_it_flies_a_morning_and_ends() {
         let mut r = Round::new(0.5);
         let mut ev = Vec::new();
@@ -334,5 +374,69 @@ mod tests {
         assert!(r.end.is_some());
         assert!(r.best.is_finite(), "it never reached the pole");
         assert!(r.trail.iter().all(|p| p[0].is_finite() && p[1].is_finite()));
+    }
+}
+
+/// A search for a film's round (`cargo test --release -p balloons plan_a_loop -- --ignored --nocapture`):
+/// a burn, a vent and a last burn whose flight climbs into the north wind, comes back down into the
+/// south one and takes the key; prints the schedules that do, as a plan's times.
+#[cfg(test)]
+mod search {
+    use super::*;
+
+    fn fly(s: &[(f64, f64, f64)]) -> (Option<f64>, f64, f64) {
+        // as the toy opens: its own flight, the burner alight, until the player takes it over
+        let mut r = Round::new(3.0);
+        r.b.heat = 0.05;
+        r.b.burn = 1.0;
+        let mut ev = Vec::new();
+        let (mut top, mut west) = (0.0f64, f64::INFINITY);
+        let dt = 1.0 / 24.0;
+        while r.flying() && r.t < ROUND {
+            let t = r.t;
+            let mut c = if t < s[0].0 {
+                r.autopilot(&[true, true])
+            } else {
+                (0.0, 0.0)
+            };
+            for &(a, d, k) in s {
+                if t >= a && t < a + d {
+                    c = if k > 0.0 { (1.0, 0.0) } else { (0.0, 1.0) };
+                }
+            }
+            r.step(dt, c.0, c.1, &[true, true], &mut ev);
+            top = top.max(r.b.h);
+            if top > 55.0 {
+                west = west.min(r.b.x);
+            }
+        }
+        let grab = r.end.filter(|e| e.1 == End::Grabbed).map(|e| e.0);
+        (grab, top, west)
+    }
+
+    #[test]
+    #[ignore]
+    fn plan_a_loop() {
+        let mut n = 0;
+        for a in [0.5, 1.0, 2.0] {
+            for da in [3.0, 4.0, 5.0, 6.0, 7.0, 8.0] {
+                for b in [8.0, 10.0, 12.0, 14.0, 16.0] {
+                    for db in [1.0, 2.0, 3.0, 4.0] {
+                        for c in [16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0] {
+                            for dc in [0.5, 1.0, 1.5, 2.0] {
+                                let s = [(a, da, 1.0), (b, db, -1.0), (c, dc, 1.0)];
+                                let (g, top, west) = fly(&s);
+                                if let Some(g) = g {
+                                    if top > 45.0 && west < 0.0 && west > -33.0 && n < 400 {
+                                        n += 1;
+                                        println!("{s:?} grab {g:.1} top {top:.0} west {west:.0}");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

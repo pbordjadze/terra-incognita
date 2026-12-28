@@ -60,8 +60,12 @@ fn sky(px: vec2<f32>) -> vec3<f32> {
   var c = mix(top, low, pow(y, 1.7));
   let d = length((px - u.sun) / u.size.x);
   c = mix(c, vec3<f32>(1.0, 0.80, 0.45), exp(-d * 3.2) * (0.35 + 0.4 * u.dawn));
-  let haze = smoothstep(u.inversion - 30.0 * u.ppp, u.inversion + 30.0 * u.ppp, px.y);
-  c = mix(c, c * 0.55 + vec3<f32>(0.40, 0.36, 0.38), haze * 0.28);
+  // the cold air under the inversion holds the valley's haze: a cooler, bluer wash with a darker lid
+  // where the haze flattens against the warm air above
+  let haze = smoothstep(u.inversion - 8.0 * u.ppp, u.inversion + 8.0 * u.ppp, px.y);
+  let lid = exp(-abs(px.y - u.inversion - 6.0 * u.ppp) / (7.0 * u.ppp));
+  c = mix(c, c * 0.5 + vec3<f32>(0.30, 0.40, 0.52), haze * 0.42);
+  c = c * (1.0 - 0.12 * lid);
   return c;
 }
 

@@ -1,7 +1,8 @@
-{ "_": "Played by touch: a hold burns. Red holds once, early enough for the late lift to bring the basket up to the key as it passes, and takes it: a red pennant on the pole. A tap starts the next player's morning, in blue; blue does nothing, sinks under the key and lands, and a blue cross stays where it came nearest.", "size": [1179, 2556], "ppp": 3, "seconds": 42, "fps": 24,
+{ "_": "Played by touch: a hold burns, a finger dragged down vents. Red holds, climbs late into the north wind and comes round; dragged down, it sinks into the south wind again, and a short hold brings the basket up to the key. A tap gives the next morning to blue, who does nothing and passes over the key: a blue cross stays where it came nearest.", "size": [1179, 2556], "ppp": 3, "seconds": 56, "fps": 24,
   "events": [
-    { "t": 0.3, "tap": [196, 420] },
-    { "t": 7.0, "hold": [196, 420], "for": 0.5 },
-    { "t": 18.5, "tap": [196, 420] }
+    { "t": 2.0, "hold": [196, 420], "for": 8.0 },
+    { "t": 13.4, "drag": [[196, 400], [196, 640]], "for": 4.6 },
+    { "t": 26.0, "hold": [196, 420], "for": 1.5 },
+    { "t": 41.5, "tap": [196, 420] }
   ],
-  "shots": [{ "t": 7.3, "name": "burn" }, { "t": 12.0, "name": "lift" }, { "t": 16.0, "name": "grab" }, { "t": 24.0, "name": "blue" }, { "t": 41.5, "name": "marks" }], "audio": true }
+  "shots": [{ "t": 5.0, "name": "burn" }, { "t": 17.0, "name": "north" }, { "t": 39.0, "name": "grab" }, { "t": 55.5, "name": "marks" }], "audio": true }

@@ -28,6 +28,11 @@ pub struct Ears {
     pub miss: Ear,
     pub brush: Ear,
     pub start: Ear,
+    /// The basket crossing the inversion into the other wind (`layer` 1 up, -1 down), and the crowd's
+    /// cheer for a key taken.
+    pub turn: Ear,
+    pub layer: Ear,
+    pub cheer: Ear,
 }
 
 /// F, as the bass's root (F1), and the walk's scale (F mixolydian, the blues' flat seventh).
@@ -65,10 +70,14 @@ pub struct Sound {
     brush: Svf,
     brush_env: Strike,
     // the vibraphone, and the notes waiting to be struck (seconds to wait, semitones)
-    bells: [Bell; 4],
+    bells: [Bell; 6],
     next_bell: usize,
-    queue: [(f32, f32); 6],
+    queue: [(f32, f32); 8],
     trem: f32,
+    // the crowd: voices as noise in two bands, their syllables a flutter on each
+    crowd: [Svf; 2],
+    syllables: [OnePole; 2],
+    cheer: Strike,
     tape: [OnePole; 2],
 }
 
@@ -93,10 +102,13 @@ impl Sound {
             bass_lp: OnePole::default(),
             brush: Svf::default(),
             brush_env: Strike::default(),
-            bells: [Bell::default(); 4],
+            bells: [Bell::default(); 6],
             next_bell: 0,
-            queue: [(f32::INFINITY, 0.0); 6],
+            queue: [(f32::INFINITY, 0.0); 8],
             trem: 0.0,
+            crowd: [Svf::default(); 2],
+            syllables: [OnePole::default(); 2],
+            cheer: Strike::default(),
             tape: [OnePole::default(); 2],
         }
     }
@@ -131,6 +143,15 @@ impl Sound {
         }
         if e.brush.take() > 0.0 {
             self.strike(-12.0, 0.6);
+        }
+        if e.turn.take() > 0.0 {
+            // into the other wind: a fifth, then up or down to the octave
+            let up = e.layer.get() > 0.0;
+            self.later(0.0, 7.0);
+            self.later(0.14, if up { 12.0 } else { 0.0 });
+        }
+        if e.cheer.take() > 0.0 {
+            self.cheer.start(0.25, 2.6);
         }
         if e.start.take() > 0.0 {
             self.later(0.0, 7.0);
@@ -236,11 +257,26 @@ impl Synth for Sound {
                 vib += bl.car.tick(bl.hz, m, 0.0, sr) * env;
             }
             let vib = vib * trem * 0.22;
+            // the crowd's cheer for the key, far off across the field
+            let crowd = if self.cheer.sounding() {
+                let env = self.cheer.tick(sr);
+                let mut v = 0.0;
+                for (k, (f, hz)) in self.crowd.iter_mut().zip([700.0, 1500.0]).enumerate() {
+                    let syl =
+                        self.syllables[k].low(self.noise.white().abs(), 7.0 + 5.0 * k as f32, sr);
+                    v += f.tick(self.noise.white(), hz, 1.3, sr).band * (syl * 6.0).min(1.5);
+                }
+                rest(v) * env * 0.5
+            } else {
+                0.0
+            };
             // the tape: a little hiss, the top rolled off
             let hiss = self.noise.white() * 0.003;
             let (pl, pr) = pan(side * 0.7);
-            let l = burner * pl + far + vent_s * pl + bass + brushes * 0.8 + vib * 0.9 + hiss;
-            let rr = burner * pr + far + vent_s * pr + bass + brushes * 1.1 + vib * 1.1 + hiss;
+            let l =
+                burner * pl + far + vent_s * pl + bass + brushes * 0.8 + vib * 0.9 + hiss + crowd;
+            let rr =
+                burner * pr + far + vent_s * pr + bass + brushes * 1.1 + vib * 1.1 + hiss + crowd;
             let l = self.tape[0].low(soft(l * 2.6), 7500.0, sr);
             let rr = self.tape[1].low(soft(rr * 2.6), 7500.0, sr);
             put(frame, l, rr);
