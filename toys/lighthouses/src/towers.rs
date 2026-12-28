@@ -139,11 +139,14 @@ impl Shot<'_> {
                 Look::of(Kind::Glow, [1.0, 0.7, 0.35], 0.35 * (1.0 - p.day), 3.0),
             );
         }
-        // the slit, and the weight in it
-        let (sx, sw) = (foot[0] + wt * 0.42, (wt * 0.2).max(self.at.pt(1.5)));
+        // the slit, and the weight in it (on a light this phone may wind)
+        if self.view.mine != Some(i) && l.kept != Keep::Itself {
+            return;
+        }
+        let (sx, sw) = (foot[0] - wt * 0.45, (wt * 0.09).max(self.at.pt(1.0)));
         let (s0, s1) = (top_y + height * 0.38, top_y + height * 0.92);
         let slit = [[sx - sw, s1], [sx - sw, s0], [sx + sw, s0], [sx + sw, s1]];
-        st.flat(&slit, foot, Look::paper(p.lit([0.05, 0.05, 0.07]), 260.0));
+        st.flat(&slit, foot, Look::paper(p.lit([0.16, 0.15, 0.17]), 260.0));
         let wy = s1 - (s1 - s0) * l.wound.clamp(0.0, 1.0);
         let low = l.wound < 0.2;
         let lead = if low && (self.drawing / 4) % 2 == 0 {
@@ -202,29 +205,29 @@ impl Shot<'_> {
         let at = &self.at;
         for i in 0..LIGHTS {
             let b = self.w.bright(i);
-            if b < 0.01 {
-                continue;
-            }
             let c = self.lantern(i);
             let [x, d] = AT[i];
             let u = at.unit(d);
             let fog = self.w.fog(x, d - 0.04).min(2.0);
+            if i == AR_MEN {
+                self.beam(st, c, u, fog);
+            }
+            if b < 0.01 {
+                continue;
+            }
             let core = u * 0.06;
             st.fan(
                 c,
                 &ellipse(c, [core, core], 14, 0.0),
                 Look::of(Kind::Glow, [1.0, 0.97, 0.88], 1.2 * b, 1.0),
             );
-            let halo = u * (0.28 + 0.55 * fog);
+            let halo = u * (0.45 + 0.6 * fog);
             let a = b * (0.45 + 0.25 * fog);
             st.fan(
                 c,
                 &ellipse(c, [halo, halo], 22, 0.0),
                 Look::of(Kind::Glow, WARM, a, 2.0),
             );
-            if i == AR_MEN {
-                self.beam(st, c, u, fog);
-            }
         }
         let tb = self.w.bright(2);
         if tb > 0.01 {
@@ -250,7 +253,7 @@ impl Shot<'_> {
         let p = self.w.t.rem_euclid(20.0);
         let near = [0.5f32, 2.8, 5.1]
             .iter()
-            .map(|&f| p - f)
+            .map(|&f| (p - f + 10.0).rem_euclid(20.0) - 10.0)
             .min_by(|a, b| a.abs().total_cmp(&b.abs()))
             .unwrap_or(9.0);
         if near.abs() > 1.6 {
@@ -258,10 +261,10 @@ impl Shot<'_> {
         }
         let swing = (near / 1.6).clamp(-1.0, 1.0);
         let side = swing * std::f32::consts::FRAC_PI_2;
-        let len = self.at.w * (0.08 + 0.9 * side.sin().abs());
+        let len = self.at.w * (0.15 + 0.85 * side.sin().abs());
         let dir = [side.sin(), -0.06];
         let tip = [c[0] + dir[0] * len, c[1] + dir[1] * len];
-        let half = u * (0.05 + 0.25 * side.cos());
+        let half = u * (0.1 + 0.3 * side.cos());
         let rim = [
             [tip[0], tip[1] - half],
             [tip[0] + dir[0] * half * 0.3, tip[1]],
@@ -269,7 +272,7 @@ impl Shot<'_> {
             [c[0], c[1] + u * 0.02],
             [c[0], c[1] - u * 0.02],
         ];
-        let a = (0.3 + 0.35 * fog.min(1.0)) * night * (1.0 - swing.abs()).powf(0.4);
+        let a = (0.75 + 0.5 * fog.min(1.0)) * night * (1.0 - swing.abs()).powf(0.3);
         st.fan(c, &rim, Look::of(Kind::Glow, WARM, a, 5.0));
     }
 

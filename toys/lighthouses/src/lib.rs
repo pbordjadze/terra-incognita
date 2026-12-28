@@ -365,9 +365,9 @@ impl Toy for Lighthouses {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Ships pass the Raz de Sein at night by Ar-Men and La Vieille. La Vieille shows white over the passage, red or green over the rocks.",
-            "In fog, what reaches a ship when the light can't? The horn, each in its own pattern. The rules are above.",
-            "Tap to sound your horn. Hold to wind the clockwork that turns your light. A friend can keep the other.",
+            "Ships cross the Raz de Sein at night by two lights. La Vieille shows white over the passage, red or green over the rocks.",
+            "In fog, what reaches a ship when the light can't? The horn, each sounding its own pattern. The rules are above.",
+            "Tap for your horn; hold to wind the clockwork that turns your light. A friend can keep Ar-Men.",
         ]))
     }
 
@@ -403,7 +403,7 @@ fn museum() -> Vec<Exhibit> {
         Exhibit::look(
             "La Demoiselle et le violoncelliste",
             "Jean-François Laguionie, 1965",
-            "His first film, in Paul Grimault's studio: cut-out figures over painted seascapes. A cellist's music raises a storm.",
+            "His first film, made in Paul Grimault's studio: cut-out figures over painted seascapes. A cellist by the sea sets off a storm.",
         )
         .see("Read about it at Premiers Plans", "https://www.premiersplans.org/en/film/la-demoiselle-et-le-violoncelliste"),
         Exhibit::sound(
@@ -420,10 +420,10 @@ fn museum() -> Vec<Exhibit> {
         .see("Read about La Vieille", "https://en.wikipedia.org/wiki/La_Vieille"),
         Exhibit::place(
             "The Pointe du Raz",
-            "Plogoff, Finistère; year round",
-            "Walk out to the point and La Vieille is just offshore. Ar-Men is on the horizon beyond the Île de Sein.",
+            "Plogoff, Finistère; a Grand Site de France",
+            "A headland more than 70 m high over the Raz, with La Vieille just off it. Walkers come in free.",
         )
-        .see("Plan a visit to the Grand Site", "https://www.pointeduraz.com/en/"),
+        .see("Read Le Routard's guide to Plogoff", "https://www.routard.com/fr/guide/france/bretagne/finistere/pointe-du-raz/plogoff-plougon"),
     ]
 }
 

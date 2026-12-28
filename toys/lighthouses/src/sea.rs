@@ -182,7 +182,7 @@ pub fn on_rock(x: f32, d: f32) -> bool {
 pub struct Rng(pub u32);
 
 impl Rng {
-    pub fn next(&mut self) -> f32 {
+    pub fn unit(&mut self) -> f32 {
         let mut x = self.0.max(1);
         x ^= x << 13;
         x ^= x >> 17;
@@ -191,7 +191,7 @@ impl Rng {
         (x >> 8) as f32 / (1u32 << 24) as f32
     }
     pub fn range(&mut self, a: f32, b: f32) -> f32 {
-        a + (b - a) * self.next()
+        a + (b - a) * self.unit()
     }
 }
 
@@ -414,7 +414,7 @@ impl World {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1).max(1);
         let seed = self.rng.range(0.0, 1000.0);
-        let kind = (self.rng.next() * 3.0) as u8;
+        let kind = (self.rng.unit() * 3.0) as u8;
         self.ships.push(Ship::new(id, x, d, route, seed, kind));
     }
 
@@ -489,7 +489,7 @@ impl World {
         self.lost = 0;
         self.ships.retain(|s| s.fate == Fate::Sailing);
         self.next_ship = 2.0;
-        self.wind = if self.rng.next() < 0.7 { 1.0 } else { -1.0 } * self.rng.range(0.022, 0.034);
+        self.wind = if self.rng.unit() < 0.7 { 1.0 } else { -1.0 } * self.rng.range(0.022, 0.034);
         for l in &mut self.lights {
             l.wound = l.wound.max(0.6);
         }
@@ -619,7 +619,7 @@ impl World {
             return;
         }
         self.next_ship = self.t + self.rng.range(8.0, 12.0);
-        let raz = self.rng.next() < 0.6;
+        let raz = self.rng.unit() < 0.6;
         // (they come into sight low on the screen, near the middle, and part for their passages)
         let x = if raz {
             self.rng.range(-0.02, 0.2)

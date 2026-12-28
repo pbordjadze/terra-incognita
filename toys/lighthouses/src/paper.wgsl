@@ -56,14 +56,14 @@ fn brushed(q: vec2<f32>, seed: f32, along: f32, across: f32) -> f32 {
 // the paper's tooth, the same under every paint
 fn tooth(q: vec2<f32>) -> f32 { return (vnoise(q * 1.3) - 0.5) * 0.035 + (h2(floor(q * 1.7)) - 0.5) * 0.02; }
 
-// courses of cut stone: a row a few points high, joints staggered row by row
+// dressed stone in courses, painted rather than drawn: a faint line between rows a few points high,
+// each block a shade off its neighbours
 fn stone(q: vec2<f32>, seed: f32) -> f32 {
-  let row = floor(q.y / 5.0);
-  let yy = abs(fract(q.y / 5.0) - 0.5) * 5.0;
-  let xx = abs(fract((q.x + row * 3.7 + seed) / 8.5) - 0.5) * 8.5;
-  let joint = max(1.0 - smoothstep(0.25, 0.75, 2.5 - yy), 1.0 - smoothstep(0.25, 0.75, 4.25 - xx));
-  let block = (h2(vec2<f32>(row, floor((q.x + row * 3.7 + seed) / 8.5))) - 0.5) * 0.08;
-  return block - joint * 0.12;
+  let row = floor(q.y / 7.0);
+  let yy = abs(fract(q.y / 7.0) - 0.5) * 7.0;
+  let course = 1.0 - smoothstep(0.2, 0.9, 3.5 - yy);
+  let block = (h2(vec2<f32>(row, floor((q.x + row * 5.3 + seed) / 13.0))) - 0.5) * 0.06;
+  return block - course * 0.05;
 }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
@@ -89,7 +89,7 @@ fn stone(q: vec2<f32>, seed: f32) -> f32 {
     let e = clamp(i.edge, 0.0, 1.0);
     let tear = 0.1 + 0.3 * fbm(q * 0.045 + seed);
     let torn = smoothstep(tear, tear + 0.05, e);
-    let fibre = vnoise(vec2<f32>(q.x * 0.6, q.y * 0.08) + seed) * vnoise(q * 0.21 + seed * 2.0);
+    let fibre = vnoise(vec2<f32>(q.x * 0.05, q.y * 0.3) + seed) * vnoise(q * 0.09 + seed * 2.0);
     let thin = 0.75 + 0.35 * fbm(q * 0.02 + seed * 1.7) + 0.25 * fibre;
     let k = a * torn * thin;
     return vec4<f32>((rgb + grain) * k, k);

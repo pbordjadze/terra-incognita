@@ -148,6 +148,7 @@ impl<'a> Shot<'a> {
         st.clear();
         self.sky(st);
         self.sea(st);
+        self.moon_road(st);
         self.glows_on_water(st);
         self.race(st);
         let mut items: Vec<(f32, Item)> = Vec::with_capacity(48);
@@ -397,47 +398,97 @@ impl<'a> Shot<'a> {
     fn point(&self, st: &mut Stand) {
         let at = &self.at;
         let p = &self.p;
-        let cliff = p.lit(p.at([0.3, 0.29, 0.33], [0.58, 0.52, 0.46]));
-        let grass = p.lit(p.at([0.17, 0.24, 0.21], [0.46, 0.54, 0.36]));
-        // the Pointe du Raz: cliffs from the right edge, out towards La Vieille
-        let mut pts = Vec::with_capacity(20);
-        let ridge = [
-            (0.6, 0.46, 0.06),
-            (0.63, 0.5, 0.32),
-            (0.69, 0.56, 0.5),
-            (0.78, 0.62, 0.62),
-            (0.92, 0.68, 0.74),
-            (1.12, 0.72, 0.8),
-            (1.4, 0.74, 0.84),
-        ];
-        for (x, d, up) in ridge {
-            pts.push(at.px(x, d, up));
-        }
-        pts.push([at.w * 1.05, at.px(1.4, 0.72, 1.72)[1]]);
-        pts.push([at.w * 1.05, at.px(0.6, 0.42, -0.05)[1]]);
-        pts.push(at.px(0.56, 0.44, -0.03));
-        let o = at.px(0.6, 0.46, 0.0);
-        st.piece(&pts, o, Look::paper(cliff, 81.0));
-        // the turf on top
-        let mut top = Vec::with_capacity(20);
-        for &(x, d, up) in &ridge[1..] {
-            top.push(at.px(x, d, up + 0.02));
-        }
-        for &(x, d, up) in ridge[1..].iter().rev() {
-            top.push(at.px(x + 0.02, d, up - 0.07));
-        }
-        st.flat(&top, o, Look::paper(grass, 82.0));
         // the Pointe du Van, far to the north, low on the horizon
-        let van = p.lit(p.at([0.08, 0.1, 0.16], [0.5, 0.52, 0.56]));
+        let van = p.lit(p.at([0.1, 0.12, 0.19], [0.55, 0.56, 0.6]));
         let a = at.hy;
         let pts = [
-            [at.w * 0.6, a + 1.0],
-            [at.w * 0.7, a - at.pt(7.0)],
-            [at.w * 0.82, a - at.pt(11.0)],
+            [at.w * 0.55, a + 1.0],
+            [at.w * 0.66, a - at.pt(6.0)],
+            [at.w * 0.8, a - at.pt(10.0)],
             [at.w * 1.02, a - at.pt(12.0)],
             [at.w * 1.02, a + 1.0],
         ];
         st.piece(&pts, [at.w * 0.6, a], Look::paper(van, 83.0));
+        // the Pointe du Raz: a ridge behind, the cliff's face in front, cut in three papers
+        let back = p.lit(p.at([0.2, 0.21, 0.28], [0.6, 0.56, 0.52]));
+        let face = p.lit(p.at([0.28, 0.27, 0.31], [0.55, 0.49, 0.43]));
+        let lit = p.lit(p.at([0.42, 0.42, 0.48], [0.8, 0.72, 0.6]));
+        let grass = p.lit(p.at([0.16, 0.23, 0.2], [0.46, 0.54, 0.36]));
+        let ridge = [
+            (0.64, 0.5, 0.3),
+            (0.7, 0.56, 0.52),
+            (0.8, 0.62, 0.64),
+            (0.95, 0.68, 0.74),
+            (1.15, 0.72, 0.8),
+            (1.45, 0.74, 0.84),
+        ];
+        let o = at.px(0.66, 0.5, 0.0);
+        let edge = at.w * 1.05;
+        let mut far: Vec<[f32; 2]> = ridge
+            .iter()
+            .map(|&(x, d, up)| at.px(x - 0.02, d + 0.1, up + 0.16))
+            .collect();
+        far.push([edge, far[far.len() - 1][1]]);
+        far.push([edge, at.px(1.0, 0.6, 0.0)[1]]);
+        far.push(at.px(0.6, 0.6, 0.0));
+        st.piece(&far, o, Look::paper(back, 80.0));
+        let foot = at.px(0.58, 0.44, -0.03);
+        let mut pts: Vec<[f32; 2]> = vec![foot, at.px(0.6, 0.46, 0.08)];
+        pts.extend(ridge.iter().map(|&(x, d, up)| at.px(x, d, up)));
+        pts.push([edge, pts[pts.len() - 1][1]]);
+        pts.push([edge, foot[1] + at.pt(4.0)]);
+        st.piece(&pts, o, Look::paper(face, 81.0));
+        // the moonlit facets: the cliff's edge catching the light, a gully in shadow
+        let mut facet: Vec<[f32; 2]> = vec![at.px(0.6, 0.46, 0.08)];
+        facet.extend(ridge[..3].iter().map(|&(x, d, up)| at.px(x, d, up)));
+        facet.push(at.px(0.83, 0.6, 0.4));
+        facet.push(at.px(0.72, 0.54, 0.22));
+        facet.push(at.px(0.64, 0.48, 0.02));
+        st.flat(&facet, o, Look::paper(lit, 84.0));
+        let gully = [
+            at.px(0.9, 0.62, 0.62),
+            at.px(1.0, 0.64, 0.66),
+            at.px(0.92, 0.56, 0.1),
+            at.px(0.84, 0.54, 0.05),
+        ];
+        st.flat(
+            &gully,
+            o,
+            Look::paper(mix(face, [0.0, 0.0, 0.02], 0.35), 85.0),
+        );
+        let mut top = Vec::with_capacity(16);
+        for &(x, d, up) in &ridge {
+            top.push(at.px(x, d, up + 0.02));
+        }
+        for &(x, d, up) in ridge.iter().rev() {
+            top.push(at.px(x + 0.03, d, up - 0.06));
+        }
+        st.flat(&top, o, Look::paper(grass, 82.0));
+    }
+
+    /// The moon's road on the sea: glints of pale cut paper under it, more and longer towards the eye,
+    /// changing from drawing to drawing.
+    fn moon_road(&self, st: &mut Stand) {
+        let at = &self.at;
+        let night = 1.0 - self.p.day;
+        if night < 0.05 {
+            return;
+        }
+        let mx = at.w * 0.78;
+        let glint = mix([0.6, 0.6, 0.55], [0.95, 0.9, 0.7], 0.5);
+        let beat = (self.drawing / 2) as f32;
+        for k in 0..34 {
+            let kf = k as f32;
+            let f = (kf + hash(kf, beat) * 0.8) / 34.0;
+            let y = at.hy + (at.h - at.hy) * f * f;
+            let spread = at.pt(6.0) + (at.h - at.hy) * f * f * 0.12;
+            let x = mx + (hash(kf, beat + 3.0) - 0.5) * 2.0 * spread;
+            let len = at.pt(3.0) + at.pt(26.0) * f * f * (0.4 + hash(kf, beat + 5.0));
+            let th = at.pt(0.8) + at.pt(2.2) * f;
+            let pts = [[x - len, y], [x, y - th], [x + len, y], [x, y + th * 0.6]];
+            let a = 0.55 * night * (0.5 + 0.5 * hash(kf, beat + 7.0));
+            st.flat(&pts, [x, y], Look::of(Kind::Gouache, glint, a, 120.0 + kf));
+        }
     }
 
     fn rock(&self, st: &mut Stand, i: usize) {
