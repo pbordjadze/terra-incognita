@@ -242,7 +242,7 @@ pub fn ground(st: &mut Stand, at: Layout, soft_south: bool) {
                 wedge[0],
                 0.0,
                 Look::inked(SOFT, Ink::Clay, 0.0, 0.0, 47.0),
-                [-1.2 * at.ppp, -1.0 * at.ppp],
+                [-1.2 * at.ppp, -at.ppp],
             );
         }
     }
