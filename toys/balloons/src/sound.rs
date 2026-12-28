@@ -241,8 +241,8 @@ impl Synth for Sound {
             let (pl, pr) = pan(side * 0.7);
             let l = burner * pl + far + vent_s * pl + bass + brushes * 0.8 + vib * 0.9 + hiss;
             let rr = burner * pr + far + vent_s * pr + bass + brushes * 1.1 + vib * 1.1 + hiss;
-            let l = self.tape[0].low(soft(l * 1.6), 7500.0, sr);
-            let rr = self.tape[1].low(soft(rr * 1.6), 7500.0, sr);
+            let l = self.tape[0].low(soft(l * 2.6), 7500.0, sr);
+            let rr = self.tape[1].low(soft(rr * 2.6), 7500.0, sr);
             put(frame, l, rr);
         }
     }

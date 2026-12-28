@@ -8,9 +8,9 @@ pub const DEMO: &str = "Grab the key: tilt forward to burn, or hold.";
 pub fn rules() -> info::Rules {
     info::Rules::new(
         &[
-            "October dawns at Albuquerque: cold air drains south down the valley, and above it the wind blows north. Pilots call it the box.",
-            "How does a balloon steer? By height alone. Hot air takes seconds to lift it, so burn early. The rules are above.",
-            "Tilt the phone forward to burn, back to vent. Or hold to burn, and drag down to vent. Then pass the phone: each colour's flight stays.",
+            "October dawns at Albuquerque: cold air drains south down the valley while the wind above it blows north.",
+            "How does a balloon steer? By height alone. Hot air lifts late, so burn early. The rules are above.",
+            "Tilt forward to burn, back to vent; or hold to burn. Then pass the phone: each colour's flight stays.",
         ],
         "",
     )
@@ -57,7 +57,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::place(
             "Balloon Fiesta Park, Albuquerque",
             "Nine days in early October, at dawn",
-            "Hundreds of balloons go up in two waves from about 7 am; the key grab has run since 1978.",
+            "Hundreds of balloons go up in two waves from about 7 am; the first key grab was in 1978.",
         )
         .see("Plan a visit with the Balloon Fiesta", "https://www.balloonfiesta.com/"),
     ]

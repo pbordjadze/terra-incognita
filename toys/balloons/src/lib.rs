@@ -40,6 +40,8 @@ const VENT_DRAG: f64 = 36.0;
 /// starts by itself.
 const SHOWN: f64 = 1.8;
 const ALONE: f64 = 7.0;
+/// The demo's ghost finger's ids (toy-kit info.rs): it burns as a finger does, but flies no one's turn.
+const GHOST: u64 = 1 << 48;
 
 pub struct Balloons {
     paper: paper::Paper,
@@ -83,9 +85,10 @@ impl Balloons {
         self.ears.start.add(1.0);
     }
 
-    /// The burner and the vent from the phone's tilt and the fingers, and whether anyone is flying.
-    fn controls(&mut self, dt: f64) -> (f64, f64, bool) {
-        let (mut burn, mut vent, mut human) = (0.0, 0.0, false);
+    /// The burner and the vent from the phone's tilt and the fingers, whether anyone is flying, and
+    /// whether the demo's ghost finger is.
+    fn controls(&mut self, dt: f64) -> (f64, f64, bool, bool) {
+        let (mut burn, mut vent, mut human, mut ghost) = (0.0, 0.0, false, false);
         if let Some(p) = self.pitch {
             let n = *self.neutral.get_or_insert(p);
             // tilting forward lays the phone flatter
@@ -100,7 +103,11 @@ impl Balloons {
             self.neutral = Some(n + (p - n) * (dt / NEUTRAL_EASE).min(1.0));
         }
         for f in &self.fingers {
-            human = true;
+            if f.0 >= GHOST {
+                ghost = true;
+            } else {
+                human = true;
+            }
             if f.2[1] - f.1[1] > VENT_DRAG {
                 vent = 1.0;
                 burn = 0.0;
@@ -108,16 +115,16 @@ impl Balloons {
                 burn = 1.0;
             }
         }
-        (burn, vent, human)
+        (burn, vent, human, ghost)
     }
 
     fn fly(&mut self, ctx: &mut Ctx, dt: f64) {
-        let (burn, vent, human) = self.controls(dt);
+        let (burn, vent, human, ghost) = self.controls(dt);
         if self.round.flying() {
             if self.round.owner.is_none() && human {
                 self.round.owner = Some(self.next);
             }
-            let (b, v) = if self.round.owner.is_some() {
+            let (b, v) = if self.round.owner.is_some() || ghost {
                 (burn, vent)
             } else {
                 self.round.autopilot(&self.on)
@@ -135,7 +142,8 @@ impl Balloons {
                 (Some(p), Some(e)) => (p - e).abs() > TILT_STARTS,
                 _ => false,
             };
-            if since > SHOWN && (self.poked || tilted || !self.fingers.is_empty()) {
+            let finger = self.fingers.iter().any(|f| f.0 < GHOST);
+            if since > SHOWN && (self.poked || tilted || finger) {
                 self.new_round(true);
             } else if since > ALONE {
                 self.new_round(false);
@@ -220,9 +228,7 @@ impl Balloons {
     /// The near cel: the field, the marks, this morning's track and the balloon.
     fn paint_near(&mut self, v: &View, boil: u32) {
         let (look, p) = self.player_look();
-        let paper::Paper {
-            wash, wax, light, ..
-        } = &mut self.paper;
+        let (wash, wax, light) = self.paper.painters();
         let k = 1.0 / paper::SHEET as f32;
         let mut wash = Brush { p: wash, k };
         let mut wax = Brush { p: wax, k };
@@ -336,6 +342,7 @@ impl Toy for Balloons {
         Ok(b)
     }
 
+    // (its painters' and its paper pass's pipelines are made on threads of their own: paper.rs)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         self.paper.ready()
     }
@@ -351,7 +358,7 @@ impl Toy for Balloons {
                 if self.fingers.len() < 10 {
                     self.fingers.push((e.id, p, p));
                 }
-                self.poked = true;
+                self.poked |= e.id < GHOST;
             }
             Phase::Move => {
                 if let Some(f) = self.fingers.iter_mut().find(|f| f.0 == e.id) {
@@ -396,9 +403,7 @@ impl Toy for Balloons {
         let sun = [v.w * 0.3, v.horizon - v.h * (0.09 + 0.105 * dawn)];
         let k = 1.0 / paper::SHEET as f32;
         {
-            let paper::Paper {
-                wash, wax, light, ..
-            } = &mut self.paper;
+            let (wash, wax, light) = self.paper.painters();
             let mut wash = Brush { p: wash, k };
             let mut wax = Brush { p: wax, k };
             valley::plate(

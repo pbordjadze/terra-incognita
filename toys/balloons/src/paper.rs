@@ -10,7 +10,6 @@
 
 use toy_kit::gpu::Gpu;
 use toy_kit::later::Later;
-use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
 
 /// The sheets are painted at half the screen's pixels; the paper's tooth and grain are the screen's own.
@@ -32,20 +31,48 @@ pub struct Light {
     pub boil: f32,
 }
 
+/// A sheet: a texture the painters paint into and the paper pass reads.
+pub struct Leaf {
+    pub view: wgpu::TextureView,
+    pub size: [u32; 2],
+}
+
+impl Leaf {
+    fn new(gpu: &Gpu, size: [u32; 2]) -> Leaf {
+        let texture = gpu.texture(&wgpu::TextureDescriptor {
+            label: Some("paper sheet"),
+            size: wgpu::Extent3d {
+                width: size[0].max(1),
+                height: size[1].max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: gpu.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        Leaf {
+            view: texture.create_view(&Default::default()),
+            size,
+        }
+    }
+}
+
 /// One exposure: its wash and wax sheets, and what lays them on the frame.
 pub struct Sheet {
-    pub wash: Layer,
-    pub wax: Layer,
+    pub wash: Leaf,
+    pub wax: Leaf,
     bind: wgpu::BindGroup,
 }
 
 pub struct Paper {
     pub far: Sheet,
     pub near: Sheet,
-    pub wash: Painter,
-    pub wax: Painter,
-    /// The burners' light, added on the frame last (the cels lit from beneath).
-    pub light: Painter,
+    /// The painters (the wash's, the wax's and the burners' light, added on the frame last, as the cels
+    /// were lit from beneath), each made on a thread of its own (`Later`; in a browser at the first poll).
+    painters: [Later<Painter>; 3],
     bgl: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     uniform: wgpu::Buffer,
@@ -122,9 +149,10 @@ impl Paper {
         Paper {
             far,
             near,
-            wash: Painter::new(gpu),
-            wax: Painter::new(gpu),
-            light: Painter::new(gpu),
+            painters: std::array::from_fn(|_| {
+                let gpu = gpu.clone();
+                Later::new(move || Painter::new(&gpu))
+            }),
             bgl,
             sampler,
             uniform,
@@ -141,8 +169,8 @@ impl Paper {
         offset: u64,
         size: [u32; 2],
     ) -> Sheet {
-        let wash = Layer::new(gpu, size);
-        let wax = Layer::new(gpu, size);
+        let wash = Leaf::new(gpu, size);
+        let wax = Leaf::new(gpu, size);
         let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("paper"),
             layout: bgl,
@@ -172,8 +200,25 @@ impl Paper {
         Sheet { wash, wax, bind }
     }
 
+    /// Whether the painters and the pass are made (for the toy's `warm`).
     pub fn ready(&mut self) -> bool {
-        self.pipes.ready()
+        let mut all = self.pipes.ready();
+        for p in self.painters.iter_mut() {
+            all &= p.ready();
+        }
+        all
+    }
+
+    /// The wash's, the wax's and the light's painters (waited for if warming hasn't made them).
+    pub fn painters(&mut self) -> (&mut Painter, &mut Painter, &mut Painter) {
+        for p in self.painters.iter_mut() {
+            p.wait();
+        }
+        let [a, b, c] = &mut self.painters;
+        match (a.get_mut(), b.get_mut(), c.get_mut()) {
+            (Some(a), Some(b), Some(c)) => (a, b, c),
+            _ => unreachable!("every painter was waited for above"),
+        }
     }
 
     /// The sheets made again for a new screen size.
@@ -196,8 +241,12 @@ impl Paper {
         };
         let s = wash.size;
         let clear = Some([0.0, 0.0, 0.0, 0.0]);
-        self.wash.render(gpu, enc, &wash.view, s, clear);
-        self.wax.render(gpu, enc, &wax.view, s, clear);
+        let [pw, px, _] = &mut self.painters;
+        let (Some(pw), Some(px)) = (pw.get_mut(), px.get_mut()) else {
+            return;
+        };
+        pw.render(gpu, enc, &wash.view, s, clear);
+        px.render(gpu, enc, &wax.view, s, clear);
     }
 
     /// Both exposures on the frame, then the light.
@@ -254,6 +303,8 @@ impl Paper {
             pass.set_bind_group(0, &sheet.bind, &[]);
             pass.draw(0..3, 0..1);
         }
-        self.light.render(gpu, enc, target, size, None);
+        if let Some(l) = self.painters[2].get_mut() {
+            l.render(gpu, enc, target, size, None);
+        }
     }
 }
