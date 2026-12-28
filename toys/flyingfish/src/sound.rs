@@ -443,7 +443,7 @@ impl Band {
             // the bass anticipates: on the and of two, and on four
             self.strike(&MARIMBULA, note(root - 24.0), 0.55 * amp, -0.15, 0.0);
         }
-        if chain >= 4.0 && in_bar % 2 == 0 {
+        if chain >= 4.0 && in_bar.is_multiple_of(2) {
             let hz = if in_bar == 0 { 900.0 } else { 1020.0 };
             self.strike(&BELL, hz, 0.22 * amp, 0.45, 0.0);
         }
