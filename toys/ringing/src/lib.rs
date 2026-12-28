@@ -161,9 +161,9 @@ impl Ringing {
         if (0.0..1.0).contains(&fall) {
             pose.flecks = fall.max(1e-3) as f32;
             pose.fleck_n = if self.round.phase() == Round::Won {
-                60
+                64
             } else {
-                24
+                40
             };
         }
         for b in 0..N {
