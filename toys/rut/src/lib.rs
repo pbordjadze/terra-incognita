@@ -34,6 +34,8 @@ pub const PLACE: (f64, f64) = (-6.355, 57.05);
 const STATE: f64 = 0.125;
 /// The same under Reduce Motion: fewer, slower changes.
 const STATE_STILL: f64 = 0.4;
+/// A player whose half has had no finger for this long (s) hands their stag back to itself.
+const IDLE: f64 = 6.0;
 
 /// A finger down: its seat and how far toward the middle it was (points, the seat's own frame).
 #[derive(Clone, Copy)]
@@ -50,6 +52,8 @@ pub struct Rut {
     duel: Duel,
     /// a seat a finger has landed in this match: its stag is the player's, not self-played
     human: [bool; 2],
+    /// when a finger last came down in each seat (a player who has gone hands it back to its stag)
+    touched: [f64; 2],
     fingers: Vec<Finger>,
     /// whether the round being played has been scored
     scored: bool,
@@ -324,6 +328,7 @@ impl Toy for Rut {
             m: Match::new(Rules::duel()),
             duel,
             human: [false; 2],
+            touched: [0.0; 2],
             fingers: Vec::with_capacity(16),
             scored: false,
             sound: sound::Sound::new(),
@@ -365,6 +370,7 @@ impl Toy for Rut {
                     return;
                 };
                 let took = self.m.touch(e.t);
+                self.touched[s] = e.t;
                 if !matches!(self.m.stage(), Stage::Ready | Stage::Won { .. }) {
                     if !self.human[s] {
                         self.human[s] = true;
@@ -409,6 +415,10 @@ impl Toy for Rut {
             self.self_play(t);
         } else {
             for i in 0..2 {
+                let held = self.fingers.iter().any(|f| f.seat == i);
+                if self.human[i] && !held && t - self.touched[i] > IDLE {
+                    self.human[i] = false;
+                }
                 self.duel.own[i] = !self.human[i];
                 if self.human[i] {
                     self.duel.stags[i].braced = self.fingers.iter().any(|f| f.seat == i);
