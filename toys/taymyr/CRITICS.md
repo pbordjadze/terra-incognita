@@ -46,3 +46,9 @@ Maker's answer: taken, all of it.
 - The front cow: head raised highest, wake 1.6 times as long, a bow wave. No outline.
 - Each follower keeps its own gap and a wider side offset; groups spawn at uneven spacing.
 - Sound: river 6 dB lower, lapping lower; clicks about 4 dB up; grunts louder and brighter (second formant raised).
+- On the far slope, where depth closes up on the glass, each follower keeps a side offset 2.4 times wider, so
+  a group coming down spreads across the hill instead of standing in a column.
+- `start` and `lead` give their drags in points, so the films draw the finger's ring (a named place is only
+  resolved as the toy plays, after the ring's track is made).
+
+## Round 3 · evidence at build 4f8a18c6 (2026-12-28 ET)
