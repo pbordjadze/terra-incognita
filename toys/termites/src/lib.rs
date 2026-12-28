@@ -165,7 +165,10 @@ impl Termites {
         let m = &self.mound;
         ears.flow.set(m.q as f32);
         ears.wind.set(m.wind as f32);
-        ears.alarm.set(m.alarm() as f32);
+        ears.alarm.set(
+            m.alarm()
+                .max(if self.counters.knock > 0.0 { 0.6 } else { 0.0 }) as f32,
+        );
         ears.hour.set(m.clock() as f32);
         let work = m.doors.iter().filter(|d| d.work > 0.0).count();
         ears.work.set(work as f32);
@@ -239,11 +242,16 @@ impl Toy for Termites {
                 }
                 let moved = ((p[0] - d.at[0]).powi(2) + (p[1] - d.at[1]).powi(2)).sqrt();
                 if e.phase == Touch::Up && moved < 8.0 && e.t - d.t < 0.8 {
-                    if let Some(i) = self.door_at(d.at) {
-                        if self.mound.phase == Phase::Play {
+                    match self.door_at(d.at) {
+                        Some(i) if self.mound.phase == Phase::Play => {
                             self.mound.toggle(i);
                             self.sound.0.taps.add(1.0);
                             ctx.haptic();
+                        }
+                        // a knock anywhere else is a disturbance: the soldiers drum the alarm a moment
+                        _ => {
+                            self.counters.knock = 1.2;
+                            ctx.feel(toy_kit::chrome::Haptic::Soft);
                         }
                     }
                 }

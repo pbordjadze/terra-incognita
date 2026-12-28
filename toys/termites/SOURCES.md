@@ -74,8 +74,11 @@ located in Otjiwarongo, Namibia." "We encourage visitors to see our facilities i
   (*Pseudoxylaria*, which takes over combs in failing colonies) furr it and send up its dark stalks. Both are
   drawn, not measured in a timescale of hours. A day survived ends with *Termitomyces* mushrooms, which really
   fruit from *Macrotermes* mounds (after rain, not every dawn: the mushroom is a tally, not a forecast).
-- The seasons: a hotter one, a gustier one, a bigger colony; each round of four a little harder. Weather is
-  seeded each go (a noon cloud or none, the gusts' times).
+- The seasons: a hotter one (whose colony also breathes harder, so a mound kept sealed goes stale by dusk), a
+  gustier one, a bigger colony; each round of four a little harder. Weather is seeded each go (a noon cloud or
+  none, the gusts' times).
+- A knock on the mound away from a tunnel sets the soldiers drumming for a moment: they drum at a disturbance,
+  as Hager and Kirchner recorded; the knock changes nothing else.
 
 ## The look
 

@@ -123,8 +123,10 @@ impl Season {
             0 => s.mean += 2.5,
             _ => match won % 4 {
                 1 => {
+                    // a hot season's colony breathes harder too: sealed up all day, its air goes stale by dusk
                     s.mean += 6.0 + step;
                     s.swing += 2.5;
+                    s.colony += 0.3;
                 }
                 2 => s.gusts += 0.55 + 0.2 * step,
                 3 => s.colony += 0.2 + 0.1 * step,
@@ -269,7 +271,7 @@ impl Mound {
         self.ta = self.air(DAWN);
         // the mound as a night leaves it: the skin cold, the core and nest still warm from the day
         self.tf = self.ta + 1.0;
-        self.tc = self.season.mean + 5.5;
+        self.tc = self.season.mean + 3.5;
         self.tn = 28.0;
         self.cn = 2.5;
         self.cm = 1.2;

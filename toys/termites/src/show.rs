@@ -31,6 +31,8 @@ pub struct Counters {
     pub march: [f64; 3],
     /// the gust's streaks
     pub gust: f64,
+    /// seconds left of the soldiers' drumming at a finger's knock on the nest
+    pub knock: f64,
 }
 
 impl Counters {
@@ -42,6 +44,7 @@ impl Counters {
         self.march[2] += rate * dt;
         self.march[1] += rate * (0.4 + 0.6 * m.through_nest) * dt;
         self.gust += (2.0 + 9.0 * m.wind) * dt;
+        self.knock = (self.knock - dt).max(0.0);
         for c in &mut self.march {
             *c %= 3000.0;
         }
@@ -63,7 +66,7 @@ pub fn lit(m: &Mound, c: &Counters, t: f64, p: &Panel, out: &mut [bool]) {
     airflow(m, c, ids, out);
     tunnels(m, t, ids, out);
     garden(m, t, ids, out);
-    colony(m, t, ids, out);
+    colony(m, c, t, ids, out);
     tally(m, ids, out);
 }
 
@@ -144,6 +147,15 @@ fn tunnels(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
 }
 
 fn garden(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
+    lobes(m, ids, out);
+    if m.phase == Phase::Play {
+        cues(m, t, ids, out);
+    }
+    ending(m, ids, out);
+}
+
+/// The comb's fifteen lobes: sound, browned or furred, as hurt as the garden is (or carried away).
+fn lobes(m: &Mound, ids: &Ids, out: &mut [bool]) {
     let total = m.brown + m.weed;
     let hurt = ((1.0 - m.health) * 15.0).round() as usize;
     let brown_share = if total > 0.0 { m.brown / total } else { 0.5 };
@@ -158,37 +170,38 @@ fn garden(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
         if 14usize.saturating_sub(k) < gone {
             continue;
         }
-        let state = match all {
-            Some(s) => s,
-            None if k < hurt => {
-                if k < browns {
-                    1
-                } else {
-                    2
-                }
-            }
-            None => 0,
-        };
+        let state = all.unwrap_or(match (k < hurt, k < browns) {
+            (false, _) => 0,
+            (true, true) => 1,
+            (true, false) => 2,
+        });
         on(out, ids.lobe(cb, lb, state));
     }
-    if m.phase == Phase::Play {
-        let blink = (t * 3.0).floor() as usize % 2;
-        let haze = ((m.cn - 2.6) / 0.28).clamp(0.0, ids.haze.len() as f64) as usize;
-        for &h in ids.haze.iter().take(haze) {
-            on(out, h);
+}
+
+/// What the garden's air is doing wrong, shown in it: stale mist, heat's shimmer, chill's frost, flakes.
+fn cues(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
+    let blink = (t * 3.0).floor() as usize % 2;
+    let haze = ((m.cn - 2.6) / 0.28).clamp(0.0, ids.haze.len() as f64) as usize;
+    for &h in ids.haze.iter().take(haze) {
+        on(out, h);
+    }
+    for k in 0..ids.heat.len() {
+        let even = (k + blink).is_multiple_of(2);
+        if m.heat > 0.0 && even {
+            on(out, ids.heat[k]);
         }
-        for k in 0..ids.heat.len() {
-            if m.heat > 0.0 && (k + blink).is_multiple_of(2) {
-                on(out, ids.heat[k]);
-            }
-            if m.chill > 0.0 && (k + blink) % 2 == 1 {
-                on(out, ids.cold[k]);
-            }
-            if m.dry > 0.0 && (k + blink).is_multiple_of(2) {
-                on(out, ids.drops[k]);
-            }
+        if m.chill > 0.0 && !even {
+            on(out, ids.cold[k]);
+        }
+        if m.dry > 0.0 && even {
+            on(out, ids.drops[k]);
         }
     }
+}
+
+/// A lost garden's last scene: the comb carried out, or the weed's stalks rising.
+fn ending(m: &Mound, ids: &Ids, out: &mut [bool]) {
     match m.phase {
         Phase::Lost(Loss::Brown, s) => {
             let i = ((s - 0.8) / 0.33).max(0.0) as usize % CARRY;
@@ -209,8 +222,8 @@ fn garden(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
     }
 }
 
-fn colony(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
-    let alarm = m.alarm();
+fn colony(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
+    let alarm = m.alarm().max(if c.knock > 0.0 { 0.6 } else { 0.0 });
     let alarmed = alarm > 0.15;
     let lost = matches!(m.phase, Phase::Lost(..));
     let n = ids.worker.len() / 2;
