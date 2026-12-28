@@ -119,17 +119,17 @@ fn strips(p: &mut Pen, pts: &[[f64; 2]], c: [f32; 4]) {
 /// The dry brush's streaks across the sky, a shade off the band they're on.
 fn brush_marks(p: &mut Pen, w: &World, seat: usize, rng: &mut Rng) {
     for _ in 0..34 {
-        let y = w.deep * (0.2 + rng.next() * 0.3);
-        let x = w.across * rng.next();
-        let len = 30.0 + rng.next() * 90.0;
+        let y = w.deep * (0.2 + rng.uniform() * 0.3);
+        let x = w.across * rng.uniform();
+        let len = 30.0 + rng.uniform() * 90.0;
         let t = ((y / w.deep - 0.2) / 0.3).clamp(0.0, 1.0);
         let k = (4.0 - t * 4.0).round() as usize;
         let mut c = SKY[k.min(4)];
-        let lift = if rng.next() > 0.5 { 1.05 } else { 0.95 };
+        let lift = if rng.uniform() > 0.5 { 1.05 } else { 0.95 };
         c = [c[0] * lift, c[1] * lift, c[2] * lift, 0.35];
         let a = w.of_seat(seat, [x, y]);
         let b = w.of_seat(seat, [x + len, y + rng.signed() * 2.0]);
-        p.line_c(a, b, 1.5 + rng.next() * 2.5, c);
+        p.line_c(a, b, 1.5 + rng.uniform() * 2.5, c);
     }
 }
 
@@ -150,8 +150,8 @@ fn roofline(
     let c = through(c);
     let shade = through(shade);
     while x < w.across + 10.0 {
-        let wd = 16.0 + rng.next() * 30.0;
-        let h = top * (0.35 + rng.next() * 0.65);
+        let wd = 16.0 + rng.uniform() * 30.0;
+        let h = top * (0.35 + rng.uniform() * 0.65);
         let q = |u: f64, v: f64| w.of_seat(seat, [x + u, base + v]);
         p.paint(&[q(0.0, -40.0), q(wd, -40.0), q(wd, h), q(0.0, h)], c);
         // the side away from the afternoon sun, a darker flat
@@ -160,7 +160,7 @@ fn roofline(
             shade,
         );
         // a parapet's lip, a water tank or a little chhatri on some roofs
-        let r = rng.next();
+        let r = rng.uniform();
         if r < 0.25 {
             p.paint(
                 &[
@@ -193,7 +193,7 @@ fn roofline(
                 }
                 let mut u = 3.0;
                 while u + 4.0 < wd * 0.75 {
-                    if rng.next() < 0.7 {
+                    if rng.uniform() < 0.7 {
                         p.paint(
                             &[q(u, v - 4.0), q(u + 3.5, v - 4.0), q(u + 3.5, v), q(u, v)],
                             WINDOW,

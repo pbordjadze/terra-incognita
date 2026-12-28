@@ -2,14 +2,14 @@
 
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str = "Two of you, a half each. Cross their line and keep yours moving.";
+pub const DEMO: &str = "Two of you, a half each. Catch their line and keep yours moving.";
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
         "Uttarayan, January 14, over Ahmedabad's old city: every roof flies kites, on lines coated with glass.",
-        "Where two lines cross, they saw at each other. Which one parts? The one held still. Line let out or pulled in slides fresh glass through the crossing.",
+        "Where two lines catch, they saw at each other. Which one parts? The one held still: line let out or pulled in slides fresh glass through the catch.",
         "The rules are above.",
-        "Two of you, a half each: your thumb flies your kite. Cross their line, keep yours moving. First to three.",
+        "Two of you, a half each: your thumb flies your kite. Sweep it across their line, then keep yours moving. First to three.",
     ])
 }
 

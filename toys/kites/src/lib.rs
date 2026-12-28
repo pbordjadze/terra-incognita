@@ -121,7 +121,7 @@ impl Kites {
         let w = self.world();
         let f = (q[1] / deep.max(1.0)).clamp(0.0, 1.0);
         let x = q[0].clamp(0.0, across);
-        w.of_seat(i, [x, w.deep * (0.2 + 0.62 * f)])
+        w.of_seat(i, [x, w.deep * (0.24 + 0.52 * f)])
     }
 
     fn rebuild(&mut self, ctx: &mut Ctx) {

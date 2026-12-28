@@ -5,7 +5,7 @@ once, each in its own half, on an upright phone (393 x 852 points, the check's 1
     python3 tools/toys/kites/plans.py
 
 The toy maps a finger in a half to its kite's place in the whole sky (toys/kites/src/lib.rs `aim_of`): across
-is across, and the finger's depth from its own edge to the middle runs the kite from 0.2 to 0.82 of the way
+is across, and the finger's depth from its own edge to the middle runs the kite from 0.24 to 0.76 of the way
 to the far roof. `kite_finger` is that map turned round.
 """
 import json
@@ -19,7 +19,7 @@ PLANS = Path(__file__).resolve().parents[3] / 'toys' / 'kites' / 'plans'
 def kite_finger(seat: int, x: float, y: float) -> list[float]:
     """The screen point (points) of a finger in `seat` that flies its kite to its own local place (x across
     from its player's left, y from its edge, as fractions of the width and of the whole depth)."""
-    f = (y - 0.2) / 0.62
+    f = (y - 0.24) / 0.52
     local = [x * W, f * H / 2]
     if seat == 0:
         return [round(local[0], 1), round(H - local[1], 1)]

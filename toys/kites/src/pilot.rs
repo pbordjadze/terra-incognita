@@ -42,7 +42,7 @@ impl Pilot {
             return None;
         }
         if t > self.next_err {
-            self.next_err = t + 0.35 + self.rng.next() * 0.4;
+            self.next_err = t + 0.35 + self.rng.uniform() * 0.4;
             self.err = [self.rng.signed() * 18.0, self.rng.signed() * 18.0];
         }
         let hand = sky.w.hand(i);
@@ -51,10 +51,10 @@ impl Pilot {
                 return Some(me.p);
             }
             if t > self.next_choice {
-                self.next_choice = t + 0.6 + self.rng.next() * 1.0;
-                if self.rng.next() < 0.35 {
+                self.next_choice = t + 0.6 + self.rng.uniform() * 1.0;
+                if self.rng.uniform() < 0.35 {
                     // a hold, then a good spell of sawing before it may hold again
-                    self.hold_until = t + 0.6 + self.rng.next() * 0.9;
+                    self.hold_until = t + 0.6 + self.rng.uniform() * 0.9;
                     self.next_choice = self.hold_until + 1.2;
                 }
             }
@@ -64,7 +64,7 @@ impl Pilot {
             let r = d[0].hypot(d[1]).max(1.0);
             let speed = me.v[0].hypot(me.v[1]);
             let blocked = speed < 20.0 && self.dir > 0.0 && t > self.hold_until + 0.4;
-            if r > sky.w.deep * 0.3 || blocked {
+            if r > sky.w.deep * 0.24 || blocked {
                 self.dir = -1.0;
             } else if r < 45.0 {
                 self.dir = 1.0;

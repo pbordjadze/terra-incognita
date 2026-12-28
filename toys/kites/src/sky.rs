@@ -40,7 +40,7 @@ impl World {
     /// The sky a kite may fly in (x0, y0, x1, y1).
     pub fn sky(&self) -> [f64; 4] {
         let m = self.across * 0.07;
-        [m, self.deep * 0.2, self.across - m, self.deep * 0.8]
+        [m, self.deep * 0.24, self.across - m, self.deep * 0.76]
     }
 }
 
