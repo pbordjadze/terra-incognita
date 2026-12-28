@@ -36,6 +36,10 @@ bay, its channels, the Mount, the walkers and the sound are all made in code.
   "jusqu'au pied du mont".
 - **NOAA, the lunar day**, https://oceanservice.noaa.gov/education/tutorial_tides/tides05_lunarday.html: "a
   lunar day is 24 hours and 50 minutes"; "High tides occur 12 hours and 25 minutes apart".
+- **NOAA, what causes tides**, https://oceanservice.noaa.gov/education/tutorial_tides/tides02_cause.html: "the
+  sun's tide-generating force is about half that of the moon". The switch "The moon pulls the tide", off,
+  leaves the sun's tide alone (4.2 m here: the springs are the moon's 10 m and the sun's 4.2 added, the neaps
+  the one less the other).
 - **NOAA, spring and neap tides**, https://oceanservice.noaa.gov/facts/springtide.html: spring tides at the
   full and new moons, "Neap tides occur during the first and third quarter moon", the sun and moon at right
   angles "seven days after a spring tide".

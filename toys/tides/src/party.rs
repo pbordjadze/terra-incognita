@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 pub const WALKERS: usize = 6;
 pub const GAP: f32 = 0.032;
 /// How far each walker keeps to the side of the guide's line (km): a loose group, not a single file.
-const SIDE: f32 = 0.022;
+const SIDE: f32 = 0.04;
 const STEP: f32 = 0.012;
 const TRAIL_MOST: usize = 1400;
 /// A party's walking pace (km/h, slowed by children and the sand), and the guide's.

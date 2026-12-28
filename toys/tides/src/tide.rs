@@ -9,7 +9,7 @@ pub const TIDE_DAYS: f64 = 12.0 / 24.0 + 25.0 / 1440.0;
 pub const FLOOD_S: f32 = 6.2 * 3600.0 / crate::bay::SCALE;
 /// Where a round starts in the flood (0 low water, 1 high water): the walkers set out on the turning tide.
 pub const START: f32 = 0.34;
-/// The range (m): at the mean tide, and how much the moon adds at springs or takes at neaps.
+/// The range (m): the moon's tide, and the sun's, which adds to it at springs and takes from it at neaps.
 const RANGE_MEAN: f32 = 10.0;
 const RANGE_MOON: f32 = 4.2;
 /// The mean level the tide swings about (m).
@@ -30,12 +30,14 @@ pub fn spring(age: f64) -> f32 {
     (age / MONTH * std::f64::consts::TAU * 2.0).cos() as f32
 }
 
-/// The tide's range (m) at this moon age (the mean tide with the moon's rule off).
+/// The tide's range (m) at this moon age. The springs are the moon's tide and the sun's together, the neaps
+/// the moon's less the sun's (whose pull on the tide is about half the moon's); with the moon's rule off,
+/// only the sun's is left.
 pub fn range(age: f64, moon_rules: bool) -> f32 {
     if moon_rules {
         RANGE_MEAN + RANGE_MOON * spring(age)
     } else {
-        RANGE_MEAN
+        RANGE_MOON
     }
 }
 

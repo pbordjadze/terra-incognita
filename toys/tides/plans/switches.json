@@ -1,6 +1,6 @@
-{ "_": "The rules switched off one at a time and back, as the flood comes in: with every depth of water running alike, the channels no longer fill first and the sea comes over the sand as one sheet; with the moon's rule off every tide is the mean one; without moved channels leaving quicksand, the soaked patches go.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 20,
+{ "_": "The rules switched off one at a time and back, as the flood comes in: with every depth of water running alike, the channels no longer fill first and the sea comes over the sand as one sheet; with the moon's pull off only the sun's small tide is left, and the sea falls back off the sand; without moved channels leaving quicksand, the soaked patches go.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 20,
   "events": [ {"t": 14.0, "tap": "rules"}, {"t": 14.3, "switch": [0, false]}, {"t": 15.0, "tap": [195, 253], "inert": true},
               {"t": 24.0, "tap": "rules"}, {"t": 24.3, "switch": [0, true]}, {"t": 24.5, "switch": [2, false]}, {"t": 25.0, "tap": [195, 253], "inert": true},
               {"t": 29.0, "tap": "rules"}, {"t": 29.3, "switch": [2, true]}, {"t": 29.5, "switch": [1, false]}, {"t": 30.0, "tap": [195, 253], "inert": true},
               {"t": 37.0, "tap": "rules"}, {"t": 37.3, "switch": [1, true]}, {"t": 37.6, "tap": [195, 253], "inert": true} ],
-  "shots": [ {"t": 13.9, "name": "all-on"}, {"t": 23.5, "name": "no-deeper-faster"}, {"t": 28.5, "name": "no-quicksand"}, {"t": 36.5, "name": "mean-tide"}, {"t": 39.9, "name": "back"} ], "audio": true }
+  "shots": [ {"t": 13.9, "name": "all-on"}, {"t": 23.5, "name": "no-deeper-faster"}, {"t": 28.5, "name": "no-quicksand"}, {"t": 36.5, "name": "sun-alone"}, {"t": 39.9, "name": "back"} ], "audio": true }

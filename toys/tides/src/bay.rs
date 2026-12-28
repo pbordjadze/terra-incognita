@@ -32,7 +32,7 @@ const RIVER: f32 = 0.45;
 /// The rules, as the sheet's switches name them.
 pub const RULES: [&str; 3] = [
     "Deeper water runs faster",
-    "The moon sets the tide's size",
+    "The moon pulls the tide",
     "A moved channel leaves quicksand",
 ];
 
@@ -133,10 +133,15 @@ impl Channels {
 
     /// How much channel a point lies in (0 to 1), and how deep its bed is cut there (m).
     pub fn cut(&self, p: [f32; 2]) -> (f32, f32) {
+        self.cut_by(p, 1.0)
+    }
+
+    /// As `cut`, the channels taken `wide` times as wide (the sand a channel worked over).
+    pub fn cut_by(&self, p: [f32; 2], wide: f32) -> (f32, f32) {
         let mut best: (f32, f32) = (0.0, 0.0);
         for (line, w, depth) in &self.lines {
             let d = dist(line, p);
-            let c = (-(d / w).powi(2)).exp();
+            let c = (-(d / (w * wide)).powi(2)).exp();
             if c > best.0 {
                 best = (c, c * depth);
             }
@@ -234,11 +239,11 @@ impl Bay {
             } else {
                 0.0
             };
-            let (old, _) = before.cut(p);
-            let soaked = (old - inside * 1.6).max(0.0);
+            let (old, _) = before.cut_by(p, 2.2);
+            let soaked = (old * 1.3 - inside * 2.0).clamp(0.0, 1.0);
             // in patches, with firm sand between
-            let patch = smooth(p[0] * 4.0, p[1] * 7.0, seed);
-            let patch = ((patch - 0.1) / 0.5).clamp(0.0, 1.0);
+            let patch = smooth(p[0] * 3.0, p[1] * 5.0, seed);
+            let patch = ((patch + 0.05) / 0.45).clamp(0.0, 1.0);
             let q = soaked * patch * (0.55 + 0.45 * spring);
             self.quick[c] = if q > 0.18 && flat < 7.0 {
                 q.min(1.0)

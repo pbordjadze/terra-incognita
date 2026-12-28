@@ -421,9 +421,9 @@ impl Toy for Tides {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The tide comes into the bay of Mont-Saint-Michel at about walking pace. The rules are above.",
+            "The tide fills the bay of Mont-Saint-Michel at about walking pace. The rules are above.",
             "Why do the river channels fill first? Deeper water runs faster.",
-            "Where a channel has moved, the sand stays soaked: quicksand. Stand beside a stuck walker to pull them out.",
+            "A channel that moves leaves quicksand. Stand beside a stuck walker to pull them out.",
             "Drag to lead your walkers to the Mount. Drag the moon: full and new bring the big tides.",
         ]))
     }
