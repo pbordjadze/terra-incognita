@@ -131,6 +131,12 @@ impl Kecak {
     fn voice(&mut self) {
         let fire = self.chant.fire;
         for c in self.chant.calls.drain(..) {
+            if let Call::Cak {
+                seat, person: true, ..
+            } = c
+            {
+                self.game.point(seat);
+            }
             let hit = match c {
                 Call::Cak {
                     seat,
@@ -308,14 +314,6 @@ impl Toy for Kecak {
         let into = self.game.elapsed(t);
         let playing = self.game.playing();
         self.chant.run(dt, into, playing);
-        for c in &self.chant.calls {
-            if let Call::Cak {
-                seat, person: true, ..
-            } = *c
-            {
-                self.game.point(seat);
-            }
-        }
         if playing && self.chant.topped {
             self.game.won(t, true);
         }
