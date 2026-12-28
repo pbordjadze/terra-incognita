@@ -1,0 +1,317 @@
+//! One round of the contest: two males on neighbouring territories, singing in turn. The one whose turn it
+//! is sings the song so far, call for call, then adds one; then it is the other's. A wrong copy, or too long
+//! a silence, loses the round. With the rule of immediate variety on, a call added may not be the one just
+//! sung (males sing "with immediate variety", Dalziell et al. 2022): its button folds away for the add.
+//!
+//! A bird no finger has taken sings by itself ([`Contest::bird`]), remembering less well as the song grows.
+
+use crate::calls::CALLS;
+
+/// The longest song a round can reach (then it is drawn).
+pub const LONGEST: usize = 24;
+
+/// How long a bird may stay silent: before the first call of its turn, and between calls (seconds).
+pub const PATIENCE_FIRST: f64 = 4.5;
+pub const PATIENCE: f64 = 3.0;
+
+/// Why a round ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum End {
+    /// This seat sang the wrong call.
+    Wrong(usize),
+    /// This seat was silent too long.
+    Silent(usize),
+    /// The song reached [`LONGEST`].
+    Full,
+}
+
+impl End {
+    /// The seat that lost, if one did.
+    pub fn loser(self) -> Option<usize> {
+        match self {
+            End::Wrong(s) | End::Silent(s) => Some(s),
+            End::Full => None,
+        }
+    }
+}
+
+/// What a call sung did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sung {
+    /// The right next call of the copy.
+    Copied,
+    /// The new call at the end: the turn passes.
+    Added,
+    /// The wrong call: the round is lost.
+    Wrong,
+    /// Not this bird's turn, or the round is over, or the add would repeat the last call: nothing.
+    Ignored,
+}
+
+/// A tiny deterministic random source.
+#[derive(Clone, Debug)]
+pub struct Rng(u64);
+
+impl Rng {
+    pub fn new(seed: u64) -> Rng {
+        Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+    pub fn next(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+    pub fn below(&mut self, n: usize) -> usize {
+        ((self.next() * n as f64) as usize).min(n.saturating_sub(1))
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Contest {
+    song: [u8; LONGEST],
+    len: usize,
+    /// Whose turn, and how far into the copy (== len: the add is next).
+    pub turn: usize,
+    pub pos: usize,
+    /// Seconds since the turn's last call (or its start).
+    pub quiet: f64,
+    pub end: Option<End>,
+    /// Immediate variety: the add may not repeat the last call.
+    pub variety: bool,
+    /// When each self-singing bird sings next (seconds of quiet), and how it remembers.
+    wait: f64,
+    rng: Rng,
+}
+
+impl Contest {
+    pub fn new(first: usize, variety: bool, seed: u64) -> Contest {
+        let mut rng = Rng::new(seed);
+        let wait = 0.9 + 0.5 * rng.next();
+        Contest {
+            song: [0; LONGEST],
+            len: 0,
+            turn: first % 2,
+            pos: 0,
+            quiet: 0.0,
+            end: None,
+            variety,
+            wait,
+            rng,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// The song so far.
+    pub fn song(&self) -> &[u8] {
+        &self.song[..self.len]
+    }
+
+    /// Whether the turn's bird is at the add (it has copied the whole song).
+    pub fn adding(&self) -> bool {
+        self.end.is_none() && self.pos >= self.len
+    }
+
+    /// The call the add may not be (immediate variety), if any.
+    pub fn folded(&self) -> Option<usize> {
+        if self.variety && self.adding() && self.len > 0 {
+            Some(self.song[self.len - 1] as usize)
+        } else {
+            None
+        }
+    }
+
+    /// How long the turn's bird may still stay silent, as a share of its patience (1 fresh, 0 out).
+    pub fn patience_left(&self) -> f64 {
+        let p = if self.pos == 0 {
+            PATIENCE_FIRST
+        } else {
+            PATIENCE
+        };
+        (1.0 - self.quiet / p).clamp(0.0, 1.0)
+    }
+
+    /// Seat `seat` sings call `k`.
+    pub fn sing(&mut self, seat: usize, k: usize) -> Sung {
+        if self.end.is_some() || seat != self.turn || k >= CALLS {
+            return Sung::Ignored;
+        }
+        if self.pos < self.len {
+            if self.song[self.pos] as usize == k {
+                self.pos += 1;
+                self.quiet = 0.0;
+                self.wait = self.pace();
+                Sung::Copied
+            } else {
+                self.end = Some(End::Wrong(seat));
+                Sung::Wrong
+            }
+        } else {
+            if self.folded() == Some(k) {
+                return Sung::Ignored;
+            }
+            self.song[self.len] = k as u8;
+            self.len += 1;
+            if self.len >= LONGEST {
+                self.end = Some(End::Full);
+            }
+            self.turn = 1 - self.turn;
+            self.pos = 0;
+            self.quiet = 0.0;
+            self.wait = 0.8 + 0.6 * self.rng.next();
+            Sung::Added
+        }
+    }
+
+    /// The clock moves on: a bird silent past its patience loses.
+    pub fn run(&mut self, dt: f64) {
+        if self.end.is_some() || !dt.is_finite() {
+            return;
+        }
+        self.quiet += dt.clamp(0.0, 10.0);
+        if self.patience_left() <= 0.0 {
+            self.end = Some(End::Silent(self.turn));
+        }
+    }
+
+    /// A self-singing bird's gap between calls of a copy (seconds).
+    fn pace(&mut self) -> f64 {
+        0.42 + 0.22 * self.rng.next()
+    }
+
+    /// The call a bird singing by itself sings now, if it is time (its seat's turn and its wait over).
+    /// It copies well, though less surely as the song grows, and adds a call unlike the last.
+    pub fn bird(&mut self, seat: usize) -> Option<usize> {
+        if self.end.is_some() || seat != self.turn || self.quiet < self.wait {
+            return None;
+        }
+        if self.pos < self.len {
+            let right = self.song[self.pos] as usize;
+            // each call of a song of n is misremembered about once in (60 / n) tries
+            let slip = 0.012 * self.len as f64;
+            if self.rng.next() < slip {
+                return Some((right + 1 + self.rng.below(CALLS - 1)) % CALLS);
+            }
+            Some(right)
+        } else {
+            let last = self.len.checked_sub(1).map(|i| self.song[i] as usize);
+            let mut k = self.rng.below(CALLS);
+            // (it keeps to immediate variety on its own, whatever the switch says)
+            if Some(k) == last {
+                k = (k + 1 + self.rng.below(CALLS - 1)) % CALLS;
+            }
+            Some(k)
+        }
+    }
+
+    /// The contest as a save: the song, whose turn, how far.
+    pub fn save(&self) -> String {
+        let song: String = self.song().iter().map(|&k| char::from(b'0' + k)).collect();
+        format!("{} {} {} {}", self.turn, self.pos, self.quiet, song)
+    }
+
+    /// A contest given back (None for one that isn't whole).
+    pub fn restored(s: &str, variety: bool, seed: u64) -> Option<Contest> {
+        let mut it = s.split_whitespace();
+        let turn: usize = it.next()?.parse().ok()?;
+        let pos: usize = it.next()?.parse().ok()?;
+        let quiet: f64 = it.next()?.parse().ok()?;
+        let song = it.next().unwrap_or("");
+        if turn > 1 || !quiet.is_finite() || song.len() >= LONGEST || pos > song.len() {
+            return None;
+        }
+        let mut c = Contest::new(turn, variety, seed);
+        for b in song.bytes() {
+            let k = b.checked_sub(b'0')? as usize;
+            if k >= CALLS {
+                return None;
+            }
+            c.song[c.len] = k as u8;
+            c.len += 1;
+        }
+        c.pos = pos;
+        c.quiet = quiet.clamp(0.0, PATIENCE * 0.5);
+        Some(c)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copy_then_add_passes_the_turn() {
+        let mut c = Contest::new(0, true, 1);
+        assert_eq!(c.sing(0, 2), Sung::Added);
+        assert_eq!(c.turn, 1);
+        assert_eq!(c.sing(0, 1), Sung::Ignored);
+        assert_eq!(c.sing(1, 2), Sung::Copied);
+        // the add may not repeat the call just sung
+        assert_eq!(c.folded(), Some(2));
+        assert_eq!(c.sing(1, 2), Sung::Ignored);
+        assert_eq!(c.sing(1, 3), Sung::Added);
+        assert_eq!(c.song(), &[2, 3]);
+        assert_eq!(c.sing(0, 3), Sung::Wrong);
+        assert_eq!(c.end, Some(End::Wrong(0)));
+    }
+
+    #[test]
+    fn without_variety_a_call_may_repeat() {
+        let mut c = Contest::new(0, false, 1);
+        c.sing(0, 1);
+        c.sing(1, 1);
+        assert_eq!(c.folded(), None);
+        assert_eq!(c.sing(1, 1), Sung::Added);
+    }
+
+    #[test]
+    fn silence_loses() {
+        let mut c = Contest::new(1, true, 1);
+        for _ in 0..100 {
+            c.run(0.05);
+        }
+        assert_eq!(c.end, Some(End::Silent(1)));
+    }
+
+    #[test]
+    fn two_birds_alone_sing_a_while_then_one_slips() {
+        let mut lens = Vec::new();
+        for seed in 0..40 {
+            let mut c = Contest::new(0, true, seed);
+            let mut t = 0.0;
+            while c.end.is_none() && t < 400.0 {
+                for s in 0..2 {
+                    if let Some(k) = c.bird(s) {
+                        c.sing(s, k);
+                    }
+                }
+                c.run(0.02);
+                t += 0.02;
+            }
+            assert!(matches!(c.end, Some(End::Wrong(_)) | Some(End::Full)));
+            lens.push(c.len());
+        }
+        let mean = lens.iter().sum::<usize>() as f64 / lens.len() as f64;
+        assert!((4.0..14.0).contains(&mean), "mean song {mean}");
+    }
+
+    #[test]
+    fn a_save_comes_back_and_junk_does_not() {
+        let mut c = Contest::new(0, true, 3);
+        c.sing(0, 1);
+        c.sing(1, 1);
+        let back = Contest::restored(&c.save(), true, 3).unwrap();
+        assert_eq!(back.song(), c.song());
+        assert_eq!((back.turn, back.pos), (1, 1));
+        for junk in ["", "x", "2 0 0 1", "0 5 0 12", "0 0 NaN 1", "0 0 0 19"] {
+            assert!(Contest::restored(junk, true, 1).is_none(), "{junk}");
+        }
+    }
+}
