@@ -13,3 +13,35 @@ pressed bull parts); the head was a flat paddle (skull, muzzle, ossicone stalks 
 swung the head off the board (held to it); braced and unbraced legs looked alike (wide and together).
 
 Ready for critic round 1.
+
+## Round 1 (Dec 28, 2026): ship no
+
+Reads as two-player at once and is pretty, but more children's book than Tingatinga: real Tingatinga is crowded
+and flat (dense patterns, leaves, birds, animals filling the frame), here a big empty blue gradient. The clash is
+a tangle where it matters: the heads overlap at the sun, and it can't be told whose is whose or who hit whom; the
+heads look like boomerangs (no ossicones, no ears). Fixes ranked: (1) each hit reads: the struck head recoils
+clearly, a squash or burst, each bull's colour and outline distinct where the necks cross; (2) the heads redrawn as
+giraffe heads with ossicones, ears, a heavy skull; (3) the middle band filled with Tingatinga's layered pattern;
+(4) the round's win reads: the losing bull walks away as the rules promise, the score's rings bigger and nearer;
+(5) a strong end-of-match moment. Words: the card says 1968, the museum 1968–72.
+
+What the maker did for round 2:
+
+1. Two coats: the near bull yellow with brown patches, the far one cream with indigo, so the necks can be told
+   apart where they cross. A blow knocks the struck head back on its neck (a spring) and swings the neck back
+   harder, and shuts its eye (a black lid's line) for a beat; a good blow opens a star of eight petals in the
+   striker's coat at the neck it lands on, behind the heads so both stay clear; the birds on the boughs jump.
+2. The head redrawn: a heavy round skull, a narrower muzzle tapering to the nose, the jaw's line, the brow's
+   middle lump (larger on a heavy skull), two thick ossicone stalks with black knobs standing up from the crown,
+   a long ear laid back behind them (pink inside), an outlined eye, nostril and mouth.
+3. The sky one flat tin with sparse dots, crowded: boughs from each acacia and from the board's sides carrying
+   leaves laid one by one (black line, green or teal, lime vein), two birds perched in each half, the bush along
+   the horizon, black grass blades; the sun smaller and the window's reflection fainter.
+4. The round's loser turns and walks off at twice the pace, its head hung, and the round's pause is longer
+   (2.4 s) so it is seen going; the winner stands tall, neck upright, and its grass flowers. The score is three
+   medallions on the grass in front of each bull's front legs, about 29 pt across, filled in that bull's coat;
+   the new one swells past full and settles and throws a ring of dots.
+5. The match won: the loser walks off and stays gone, the birds of both halves fly up and circle the winner's
+   head, two rows of flowers open in its grass, the sun's ring of dots turns to its coat, the horns' cadence.
+6. Before a match and while it counts in, each half shows a ring of its bull's coloured dots where the thumb
+   goes, turning slowly. Words: the museum now says 1968, as the card does.

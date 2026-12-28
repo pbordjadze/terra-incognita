@@ -257,6 +257,28 @@ fn giraffe(p0: Paint, b: Bull, q0: vec2<f32>, px: f32) -> Paint {
   return p;
 }
 
+// A good blow's burst, laid behind the bulls so both heads stay clear over it: a star of eight petals in
+// the striker's coat, opening and closing in a moment.
+fn bursts(p0: Paint, px: vec2<f32>) -> Paint {
+  var p = p0;
+  let ppp = u.s[0].z;
+  for (var i = 26; i < 32; i++) {
+    let s = u.s[i];
+    if (s.w <= 0.0 || u.s[i + 6].y < 0.5 || s.z >= 0.8) { continue; }
+    let rel = px - s.xy;
+    let open = min(s.z / 0.1, 1.0) * (1.0 - smoothstep(0.3, 0.8, s.z));
+    let rs = s.w * 62.0 * ppp * open;
+    if (length(rel) > rs + 4.0 * ppp) { continue; }
+    let a = atan2(rel.y, rel.x);
+    let ds = length(rel) - rs * (0.55 + 0.45 * abs(cos(a * 4.0)));
+    let cc = coat(u.s[i + 6].x);
+    p = lay(p, ds - 2.5 * ppp, TIN_BLACK, 0.8);
+    p = lay(p, ds, cc.fill, 0.8);
+    p = lay(p, length(rel) - rs * 0.34, cc.spot, 0.6);
+  }
+  return p;
+}
+
 // The score's medallions, the blows' bursts and dust, the count-in's suns: the dots, laid last.
 fn dots(p0: Paint, px: vec2<f32>) -> Paint {
   var p = p0;
@@ -294,19 +316,8 @@ fn dots(p0: Paint, px: vec2<f32>) -> Paint {
     let s = u.s[i];
     if (s.w <= 0.0) { continue; }
     let by = u.s[i + 6].x;
-    let good = u.s[i + 6].y > 0.5;
     let rel = px - s.xy;
     let a = atan2(rel.y, rel.x);
-    if (good && s.z < 0.8) {
-      let open = min(s.z / 0.1, 1.0) * (1.0 - smoothstep(0.3, 0.8, s.z));
-      let rs = s.w * 56.0 * ppp * open;
-      let petal = rs * (0.55 + 0.45 * abs(cos(a * 4.0)));
-      let ds = length(rel) - petal;
-      let cc = coat(by);
-      p = lay(p, ds - 2.5 * ppp, TIN_BLACK, 0.8);
-      p = lay(p, ds, cc.fill, 0.8);
-      p = lay(p, length(rel) - rs * 0.34, cc.spot, 0.6);
-    }
     let r = s.w * (28.0 + 70.0 * sqrt(s.z)) * ppp;
     let dr = max(0.0, 1.0 - s.z / 1.4) * s.w * 7.0 * ppp;
     let k = round(a / 0.6981) * 0.6981;
@@ -350,6 +361,7 @@ fn paint(px: vec2<f32>) -> Paint {
   }
   // the bull whose head is over the pixel's half goes on last, so a neck reaching across lies over the
   // other's ground
+  p = bursts(p, px);
   p = giraffe(p, bo, qo, ppp);
   p = giraffe(p, bm, qm, ppp);
   p = dots(p, px);

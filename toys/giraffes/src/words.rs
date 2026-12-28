@@ -44,7 +44,7 @@ pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
             "Tingatinga painting",
-            "Edward Saidi Tingatinga, Dar es Salaam, 1968–72",
+            "Edward Saidi Tingatinga, Dar es Salaam, 1968",
             "Bicycle enamel on hardboard, cheap and glossy, laid on in layers of unmixed colour.",
         )
         .see(

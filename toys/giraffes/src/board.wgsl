@@ -234,10 +234,10 @@ fn sun(p0: Paint, px: vec2<f32>, ppp: f32) -> Paint {
 fn flowers(p0: Paint, b: Bull, q: vec2<f32>, px: f32, grown: f32, rows: f32) -> Paint {
   var p = p0;
   let gap = 0.075 * b.across;
-  let k = floor(q.x / gap);
   for (var row = 0; row < 2; row++) {
     let fr = f32(row);
     if (fr >= rows) { break; }
+    let k = floor(q.x / gap - fr * 0.5);
     let order = hash2(vec2<f32>(k, 2.0 + fr));
     let r = (0.022 + 0.008 * fr) * b.deep * clamp(grown * 1.5 - order - fr * 0.3, 0.0, 1.0);
     if (r <= 0.0) { continue; }
@@ -288,13 +288,14 @@ fn halo(p0: Paint, px: vec2<f32>) -> Paint {
   let t = u.s[0].w;
   let e = smoothstep(0.2, 1.4, u.s[1].w);
   if (e <= 0.0) { return p; }
-  let size = 0.075 * min(b.deep, b.across) * ppp;
+  let size = 0.09 * min(b.deep, b.across) * ppp;
   let up = normalize(b.ay);
   let right = normalize(b.ax);
-  let rr = 0.17 * min(b.deep, b.across) * ppp * (1.0 + 3.0 * (1.0 - e));
-  for (var k = 0; k < 4; k++) {
+  let rr = 0.24 * min(b.deep, b.across) * ppp * (1.0 + 3.0 * (1.0 - e));
+  if (length(px - b.head) > rr * 1.5 + size * 2.0) { return p; }
+  for (var k = 0; k < 6; k++) {
     let fk = f32(k);
-    let ang = t * 1.4 + fk * 1.5708;
+    let ang = t * 1.2 + fk * 1.0472;
     let c = b.head + (right * cos(ang) + up * sin(ang) * 0.6) * rr;
     // facing the way it flies round
     let face = select(-1.0, 1.0, sin(ang) < 0.0);

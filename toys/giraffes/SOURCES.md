@@ -82,17 +82,25 @@ not a scholarly source: "Traditional Tingatinga paintings are composed in a squa
 unmixed enamel and high-gloss paints", "The design is then outlined using black paint", "starting with the
 background and then moving on to the foreground".
 
-How the toy follows them (`src/enamel.wgsl`): every pixel is painted layer by layer in the painter's order, each
-layer one flat unmixed tin (thirteen, the `TIN_*` constants; no gradient anywhere in the colour): the ground's tins,
-the dotted row, the sun, the acacias, then each bull (its black outline laid wider than the fill, the yellow
-fill, the brown patches, the mane, the ossicones and hooves, the eye), the score and dust dots last. Each layer
-adds to the enamel's thickness, and because enamel levels itself each layer's edge is a rounded lip about three
-pixels wide; the board's gloss is computed from that thickness: lips facing the window (up and to the left)
-catch a bright line, those away from it darken a little, a soft band of the window's reflection lies across the
-board and bends where the paint rises, and the flat fields carry a faint orange peel. The board's own cut edge
-shows brown round the screen. Invented: the square board is cut to the phone's shape and rotated like a playing
-card so each player has a bull upright; Tingatinga's boards were painted once, not animated, so the toy paints
-each frame afresh in the same order.
+How the toy follows them (`src/enamel.wgsl`, `src/board.wgsl`): every pixel is painted layer by layer in the
+painter's order, each layer one flat unmixed tin (eighteen, the `TIN_*` constants; no gradient anywhere in the
+colour), the background first and the foreground after it: the sky's one tin and its sparse dots, the bush along
+the horizon (round shrubs shoulder to shoulder, dotted), the grass and its rows of dots and black blades, the
+acacia's trunk, the boughs that crowd the sky between the bulls (each leaf laid on its own over a black line, a
+lime vein down it, alternating sides along the bough, dots along the bark), the birds on the boughs (a teal and
+lilac one and a red one in each half), the acacia's flat crown, the sun, then each bull (its black outline laid
+wider than the fill, the fill, the patches, the mane, the ossicones and hooves, the eye), the score's medallions
+and the dust last. The two bulls wear two coats, the near one yellow with brown patches and the far one cream with
+indigo, and each player's medallions, cue and the burst of a good blow they land are painted in their bull's
+coat. Each layer adds to the enamel's thickness, and because enamel levels itself each layer's edge is a rounded
+lip about three pixels wide; the board's gloss is computed from that thickness: lips facing the window (up and to
+the left) catch a bright line, those away from it darken a little, a faint band of the window's reflection lies
+across the board and bends where the paint rises, and the flat fields carry a faint orange peel. The board's own
+cut edge shows brown round the screen. Invented: the square board is cut to the phone's shape and rotated like a
+playing card so each player has a bull upright; Tingatinga's boards were painted once, not animated, so the toy
+paints each frame afresh in the same order; the leaves, birds and bush are decoration in the school's crowded
+manner, not a survey of the Mara's plants or birds, and the far bull's cream and indigo coat is a painter's
+colour, not a real giraffe's.
 
 ## The sound
 
