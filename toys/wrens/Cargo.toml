@@ -1,0 +1,24 @@
+[package]
+name = "wrens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Wrens (a working title): plain-tailed wrens in the bamboo at Yanayacu, Ecuador, singing one song in two parts; friends sing the parts on their own phones. Cut in black paper and tin foil as Viking Eggeling and Erna Niemeyer made Symphonie Diagonale (Berlin, 1924)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "wrens-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
