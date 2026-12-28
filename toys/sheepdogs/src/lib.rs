@@ -11,6 +11,7 @@
 //! printed (`print.wgsl`). The sound is the cinema's organ (`sound.rs`): the projectionists worked at the
 //! Capitol in Cardiff, whose organ was built by S. Dalladay of Hastings.
 
+pub mod field;
 pub mod flock;
 pub mod game;
 pub mod ink;

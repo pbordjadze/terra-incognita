@@ -29,7 +29,7 @@ impl Place {
         let seat0 = *seats.seat(0);
         let [across, half] = seat0.size();
         let (across, deep) = (across.max(1.0), (half * 2.0).max(1.0));
-        let s = (across / 18.0).min(deep / 40.0).max(1e-3);
+        let s = (across / 16.0).min(deep / 34.0).max(1e-3);
         Place {
             across,
             deep,

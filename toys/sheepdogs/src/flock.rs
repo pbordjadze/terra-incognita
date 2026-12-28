@@ -39,97 +39,12 @@ const DOG_RUN: f64 = 12.0;
 const DOG_SELF: f64 = 7.8;
 /// How near a dog comes to a sheep when it keeps off (3 r_a in the paper).
 const KEEP: f64 = 2.8;
-/// The pen: its inside, across and deep (m), its gate across, and how far its back is from the field's end.
-pub const PEN_W: f64 = 5.4;
-pub const PEN_D: f64 = 3.6;
-pub const GATE: f64 = 3.2;
-pub const PEN_BACK: f64 = 0.5;
 /// A sheep's body radius for walls (m).
 const BODY: f64 = 0.45;
 /// The longest round (s): then the whistle goes and the pen with more wins.
-pub const WHISTLE: f64 = 45.0;
+pub const WHISTLE: f64 = 30.0;
 
-/// Which way along x is seat k's left hand (its handler stands there).
-pub fn left(k: usize) -> f64 {
-    if k == 0 {
-        -1.0
-    } else {
-        1.0
-    }
-}
-
-/// The field this screen holds: half its width and half its length (m).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Field {
-    pub hw: f64,
-    pub hl: f64,
-}
-
-impl Field {
-    /// The pen of seat `k` (0 bottom at -y, 1 top at +y): its inside as x0, y0, x1, y1, and which way its gate
-    /// faces along y (+1 or -1, toward the middle).
-    pub fn pen(&self, k: usize) -> ([f64; 4], f64) {
-        let s = if k == 0 { -1.0 } else { 1.0 };
-        let back = s * (self.hl - PEN_BACK);
-        let front = back - s * PEN_D;
-        let (y0, y1) = if s < 0.0 {
-            (back, front)
-        } else {
-            (front, back)
-        };
-        ([-PEN_W * 0.5, y0, PEN_W * 0.5, y1], -s)
-    }
-    /// Just outside seat `k`'s gate, where a sheep is driven to.
-    pub fn gate(&self, k: usize) -> [f64; 2] {
-        let (r, face) = self.pen(k);
-        let front = if face > 0.0 { r[3] } else { r[1] };
-        [0.0, front + face * 1.2]
-    }
-    /// The pen's hurdles: wall segments (the front has the gate's gap in it).
-    pub fn hurdles(&self, k: usize) -> [[f64; 4]; 5] {
-        let ([x0, y0, x1, y1], face) = self.pen(k);
-        let (back, front) = if face > 0.0 { (y0, y1) } else { (y1, y0) };
-        let g = GATE * 0.5;
-        [
-            [x0, back, x1, back],
-            [x0, back, x0, front],
-            [x1, back, x1, front],
-            [x0, front, -g, front],
-            [g, front, x1, front],
-        ]
-    }
-    fn inside(&self, k: usize, p: [f64; 2], margin: f64) -> bool {
-        let ([x0, y0, x1, y1], _) = self.pen(k);
-        p[0] > x0 + margin && p[0] < x1 - margin && p[1] > y0 + margin && p[1] < y1 - margin
-    }
-    /// Where a sheep at `from` should be sent next on its way to `to`: straight there, unless a pen stands
-    /// between them (the sheep beside or behind it), when it goes round the pen's front corner first.
-    pub fn route(&self, from: [f64; 2], to: [f64; 2]) -> [f64; 2] {
-        for k in 0..2 {
-            let ([x0, y0, x1, y1], face) = self.pen(k);
-            let front = if face > 0.0 { y1 } else { y0 };
-            // behind the front line (toward this pen's end of the field)
-            let behind = (from[1] - front) * face < 0.6;
-            let beside = from[0] > x0 - 2.5 && from[0] < x1 + 2.5;
-            let to_front = (to[1] - front) * face > -0.5;
-            if behind && beside && to_front && (from[1] - (y0 + y1) * 0.5).abs() < PEN_D + 3.0 {
-                let side = if from[0] >= 0.0 { 1.0 } else { -1.0 };
-                let corner = [side * (PEN_W * 0.5 + 1.6), front + face * 1.6];
-                if (from[1] - front) * face < 0.0 || from[0].abs() > PEN_W * 0.5 {
-                    return corner;
-                }
-            }
-        }
-        to
-    }
-
-    /// Where seat `k`'s dog waits at the start: beside its pen's gate.
-    pub fn post(&self, k: usize) -> [f64; 2] {
-        let g = self.gate(k);
-        let (_, face) = self.pen(k);
-        [left(k) * (PEN_W * 0.5 + 1.0), g[1] + face * 0.6]
-    }
-}
+pub use crate::field::{left, Field, GATE, PEN_BACK, PEN_D, PEN_W};
 
 /// A small, fast, seeded random source.
 #[derive(Clone, Debug)]
@@ -329,6 +244,9 @@ impl Flock {
                 s.p = [0.0, 0.0];
             }
             s.p = [s.p[0].clamp(-hw, hw), s.p[1].clamp(-hl, hl)];
+            if s.penned.is_none() {
+                s.p = self.field.onto(s.p, BODY);
+            }
         }
         for d in &mut self.dogs {
             if !(d.p[0].is_finite() && d.p[1].is_finite()) {
@@ -336,6 +254,7 @@ impl Flock {
                 d.v = [0.0, 0.0];
             }
             d.p = [d.p[0].clamp(-hw, hw), d.p[1].clamp(-hl, hl)];
+            d.p = self.field.onto(d.p, 0.5);
         }
     }
 
@@ -538,8 +457,9 @@ impl Flock {
 
     /// `p` moved out of any hurdle it is closer to than `r`.
     fn out_of_hurdles(&self, mut p: [f64; 2], r: f64) -> [f64; 2] {
-        for k in 0..2 {
-            for h in self.field.hurdles(k) {
+        for (i, h) in self.field.barriers().into_iter().enumerate() {
+            let k = i / 7;
+            {
                 let q = on_segment(p, h);
                 let off = sub(p, q);
                 let l = len(off);
@@ -693,23 +613,34 @@ impl Flock {
             let ([x0, y0, x1, y1], face) = self.field.pen(k);
             let front = if face > 0.0 { y1 } else { y0 };
             let out = (p[1] - front) * face;
-            if p[0].abs() < GATE * 0.5 + 0.6 && out > -0.2 && out < 2.2 {
+            if p[0].abs() < GATE * 0.5 + 1.2 && out > -0.2 && out < 3.2 {
                 let inside = [(x0 + x1) * 0.5, (y0 + y1) * 0.5];
-                return mul(unit(sub(inside, p)), 1.2);
+                return mul(unit(sub(inside, p)), 1.6);
             }
         }
         [0.0, 0.0]
     }
 
-    /// The field's stone walls push a sheep in.
+    /// The field's stone walls push a sheep in: the side walls from a few metres off, the wings (which turn
+    /// it toward the gate) only close to.
     fn walls(&self, p: [f64; 2]) -> [f64; 2] {
         let reach = 3.0;
         let (hw, hl) = (self.field.hw, self.field.hl);
         let push = |d: f64| ((reach - d) / reach).max(0.0);
-        [
+        let mut w = [
             push(p[0] + hw) - push(hw - p[0]),
             push(p[1] + hl) - push(hl - p[1]),
-        ]
+        ];
+        for k in 0..2 {
+            for s in self.field.wings(k) {
+                let off = sub(p, on_segment(p, s));
+                let l = len(off);
+                if l < 1.5 {
+                    w = add(w, mul(unit(off), (1.5 - l) / 1.5));
+                }
+            }
+        }
+        w
     }
 
     /// A sheep shut in a pen mills about in it.

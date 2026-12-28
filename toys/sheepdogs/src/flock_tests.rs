@@ -3,7 +3,7 @@
 use super::*;
 
 fn field() -> Field {
-    Field { hw: 9.0, hl: 19.5 }
+    Field { hw: 8.0, hl: 17.35 }
 }
 
 #[test]
@@ -130,4 +130,82 @@ fn a_player_who_works_like_a_trial_dog_beats_the_dog_left_to_itself() {
         eprintln!("seed {seed}: {t:.1} s, pens {p:?}");
     }
     assert!(wins[0] > wins[1], "{wins:?}");
+}
+
+/// One round on `field` from `seed`: `player` plays seat 0 as the paper's shepherd at a finger's speed (else
+/// both dogs are their own). When the first sheep was penned, when the round ended, and the pens.
+fn a_round(field: Field, seed: u64, player: bool, whistle: f64) -> (f64, f64, [usize; 2]) {
+    let mut f = Flock::new(field, seed);
+    let (mut t, mut first, mut i) = (0.0, f64::NAN, 0);
+    let mut aim = f.field.post(0);
+    while t < whistle && f.penned(0) < MAJORITY && f.penned(1) < MAJORITY {
+        if i % 18 == 0 {
+            aim = f.plan(0);
+        }
+        let fing = [player.then_some(aim), None];
+        f.step(1.0 / 60.0, fing, [player, false], true);
+        if first.is_nan() && f.penned(0) + f.penned(1) > 0 {
+            first = t;
+        }
+        t += 1.0 / 60.0;
+        i += 1;
+    }
+    (first, t, [f.penned(0), f.penned(1)])
+}
+
+#[test]
+#[ignore = "the rounds' pace to read: cargo test -p sheepdogs --lib pace -- --ignored --nocapture"]
+fn pace() {
+    for (name, field) in [
+        ("phone", Field { hw: 8.0, hl: 17.35 }),
+        ("ipad", Field { hw: 12.7, hl: 17.0 }),
+        ("ipad side", Field { hw: 10.3, hl: 17.0 }),
+    ] {
+        for player in [false, true] {
+            let rs: Vec<_> = (1..=24)
+                .map(|s| a_round(field, s, player, WHISTLE))
+                .collect();
+            let mut firsts: Vec<f64> = rs
+                .iter()
+                .map(|r| if r.0.is_nan() { 99.0 } else { r.0 })
+                .collect();
+            firsts.sort_by(f64::total_cmp);
+            let decided = rs.iter().filter(|r| r.2[0] != r.2[1]).count();
+            let early = rs.iter().filter(|r| r.1 < WHISTLE).count();
+            let wins0 = rs.iter().filter(|r| r.2[0] > r.2[1]).count();
+            let none = rs.iter().filter(|r| r.2 == [0, 0]).count();
+            eprintln!(
+                "{name:9} player {player:5}: first pen median {:.1} s (q3 {:.1}), majority before whistle {early}/24, decided {decided}/24, seat0 wins {wins0}, empty {none}",
+                firsts[12], firsts[18]
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "the toy's own game left alone, as the card shows it"]
+fn game_alone() {
+    let mut g = crate::game::Game::new([393.0, 852.0]);
+    eprintln!("field {:?}", g.place.field());
+    let mut t = 0.0;
+    for i in 0..(60 * 40) {
+        t += 1.0 / 60.0;
+        g.update(t, 1.0 / 60.0);
+        if i % 120 == 0 {
+            let (m, r) = g.flock.middle().unwrap_or(([0.0, 0.0], 0.0));
+            eprintln!(
+                "t {:.0} mid {:.1},{:.1} r {:.1} pens {} {} dogs {:.1},{:.1} {:.1},{:.1}",
+                t,
+                m[0],
+                m[1],
+                r,
+                g.flock.penned(0),
+                g.flock.penned(1),
+                g.flock.dogs[0].p[0],
+                g.flock.dogs[0].p[1],
+                g.flock.dogs[1].p[0],
+                g.flock.dogs[1].p[1]
+            );
+        }
+    }
 }
