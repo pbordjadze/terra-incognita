@@ -13,7 +13,8 @@ pub struct Texture {
 }
 
 /// An image's pixels as RGBA8 (grey and RGB widened; a one-channel image stays one channel when
-/// asked).
+/// asked, and two channels are its red and green alone: a data sheet whose shaders read only those, held in
+/// half the memory of RGBA).
 pub struct Pixels {
     pub width: u32,
     pub height: u32,
@@ -240,12 +241,21 @@ fn widen(img: image::DynamicImage, channels: u32) -> Pixels {
     let (width, height) = (img.width(), img.height());
     let data = match channels {
         1 => img.to_luma8().into_raw(),
+        2 => img
+            .to_rgba8()
+            .into_raw()
+            .chunks_exact(4)
+            .flat_map(|t| [t[0], t[1]])
+            .collect(),
         _ => img.to_rgba8().into_raw(),
     };
     Pixels {
         width,
         height,
-        channels: if channels == 1 { 1 } else { 4 },
+        channels: match channels {
+            1 | 2 => channels,
+            _ => 4,
+        },
         data,
     }
 }
@@ -276,6 +286,7 @@ impl Texture {
     fn blank_mipped(gpu: &Gpu, label: &str, p: &Pixels, srgb: bool) -> (wgpu::Texture, u32) {
         let format = match (p.channels, srgb) {
             (1, _) => wgpu::TextureFormat::R8Unorm,
+            (2, _) => wgpu::TextureFormat::Rg8Unorm,
             (_, true) => wgpu::TextureFormat::Rgba8UnormSrgb,
             _ => wgpu::TextureFormat::Rgba8Unorm,
         };
@@ -299,10 +310,10 @@ impl Texture {
 
     /// A texture without mips (a data sheet read texel by texel).
     pub fn flat(gpu: &Gpu, label: &str, p: &Pixels) -> Texture {
-        let format = if p.channels == 1 {
-            wgpu::TextureFormat::R8Unorm
-        } else {
-            wgpu::TextureFormat::Rgba8Unorm
+        let format = match p.channels {
+            1 => wgpu::TextureFormat::R8Unorm,
+            2 => wgpu::TextureFormat::Rg8Unorm,
+            _ => wgpu::TextureFormat::Rgba8Unorm,
         };
         let texture = gpu.texture(&wgpu::TextureDescriptor {
             label: Some(label),
@@ -533,11 +544,14 @@ pub struct Textures {
 #[cfg(feature = "globe")]
 impl Textures {
     pub fn load(gpu: &Gpu, assets: &dyn Assets, month: u32) -> anyhow::Result<Textures> {
-        let geo = Texture::from_pixels(gpu, "geo", &decode(&assets.read("geo.png")?, 4)?, false);
+        // (red and green only: every shader reads the coast's fine and coarse fields from geo, and the hills'
+        // shade and the height from terrain; their blue (borders, rivers) and alpha go unread, so the two
+        // textures take half what RGBA did, 45 MB of the Earth's 199, Dec 2026)
+        let geo = Texture::from_pixels(gpu, "geo", &decode(&assets.read("geo.png")?, 2)?, false);
         let terrain = Texture::from_pixels(
             gpu,
             "terrain",
-            &decode(&assets.read("terrain.png")?, 4)?,
+            &decode(&assets.read("terrain.png")?, 2)?,
             false,
         );
         let floor =
@@ -654,7 +668,7 @@ mod tests {
     fn half_makes_the_same_bytes() {
         let mut seed = 0x9e37_79b9u32;
         for (width, height) in [(1, 1), (1, 7), (6, 1), (2, 2), (5, 3), (64, 33), (17, 128)] {
-            for channels in [1, 4] {
+            for channels in [1, 2, 4] {
                 let data = (0..width * height * channels)
                     .map(|_| {
                         seed ^= seed << 13;
