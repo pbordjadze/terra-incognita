@@ -1,0 +1,3 @@
+{"_": "Opening: a barque half way up the stairs, its chamber already filling from the one above with a roar; a finger taps each next gate as it rests, and it climbs.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 24, "events": [{"t": 8.2, "tap": "gate4"}, {"t": 16.4, "tap": "gate5"}, {"t": 24.5, "tap": "gate6"}],
+  "film": {"from": 0.0, "to": 26.0, "every": 0.041666667, "fingers": true},
+  "shots": [0.1, 1.0, 4.0, 8.4, 12.0, 17.0, 22.0], "audio": true}
