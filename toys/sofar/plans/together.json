@@ -1,0 +1,7 @@
+{"_": "Two phones in one sea: this one starts a room, the friend joins by its code and takes over the sea's whale where it was; each calls and the other's whale answers, so each draws a ring of the other's distance; the friend swims, then its line drops for a while (its whale goes on as the sea's) and it comes back.", "size": [1179, 2556], "ppp": 3, "seconds": 22, "fps": 30, "lag": 0.12,
+ "events": [{"t": 0.5, "together": "start"}, {"t": 3.0, "tap": "sea"}, {"t": 9.0, "hold": "whale", "for": 4.0}, {"t": 16.0, "tap": "sea"}],
+ "shots": [{"t": 2.0, "name": "room"}, {"t": 7.0, "name": "answered"}, {"t": 12.0, "name": "swimming"}, {"t": 19.0, "name": "dropped"}],
+ "film": {"from": 0, "to": 22, "every": 0.0333333, "fingers": true}, "audio": true,
+ "friend": {"events": [{"t": 1.0, "together": "join"}, {"t": 5.0, "tap": "sea"}, {"t": 8.0, "drag": ["whale", [300, 470]], "for": 3.0}, {"t": 14.0, "together": "drop"}],
+   "shots": [{"t": 2.0, "name": "joined"}, {"t": 7.5, "name": "answered"}, {"t": 12.0, "name": "swimming"}, {"t": 19.0, "name": "back"}],
+   "film": {"from": 0, "to": 22, "every": 0.0333333, "fingers": true}}}

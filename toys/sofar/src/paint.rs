@@ -1,0 +1,134 @@
+//! What one exposure lays on the table (scene.wgsl's `U`): the camera over the plates, this whale and the
+//! others, the rings, the calls' fronts, the ships, the winter.
+
+use crate::look::UNIFORM_VEC4S;
+use crate::season::{Phase, Season};
+use crate::ships;
+use crate::world::{dist, Who, World, SEE_KM, WHALES};
+
+/// The camera (km): behind the whale, above the sea, looking down at `PITCH`; the face's depths drawn
+/// `EXAGGERATE` times deeper than they are.
+pub const BACK_KM: f32 = 650.0;
+pub const HIGH_KM: f32 = 600.0;
+pub const PITCH: f32 = 0.576; // 33°
+pub const EXAGGERATE: f32 = 225.0;
+/// The focal length as a share of the screen's height.
+pub const FOCAL: f32 = 0.563;
+const HAZE_KM: f32 = 2600.0;
+/// The standing plate shows the water under the whale this many times closer than the chart's edge, so a
+/// convergence zone's 50 to 60 km is a wide arch, not a stitch.
+pub const FACE_ZOOM: f32 = 3.5;
+
+/// A call's front shown: its source (km from this whale, east and north), how far out, how bright.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Front {
+    pub at: [f64; 2],
+    pub km: f64,
+    pub strength: f64,
+}
+
+/// The table for an exposure.
+pub struct Lay<'a> {
+    pub world: &'a World,
+    pub season: &'a Season,
+    /// Scene pixels and scene pixels a point.
+    pub size: [f32; 2],
+    pub k: f32,
+    pub t: f64,
+    pub cam_heading: f64,
+    /// This whale's glow after a call (0..1).
+    pub called: f64,
+    pub fronts: [Front; 4],
+    pub reduce: bool,
+}
+
+fn rel(world: &World, p: [f64; 2]) -> [f32; 2] {
+    let me = world.mine().pos;
+    [(p[0] - me[0]) as f32, (p[1] - me[1]) as f32]
+}
+
+/// Where a point (km from this whale, east and north) lies on the screen (points), if on the chart.
+pub fn screen_of(rel: [f64; 2], heading: f64, size: [f64; 2]) -> Option<[f64; 2]> {
+    let (x, y) = (
+        rel[0] * heading.cos() - rel[1] * heading.sin(),
+        rel[0] * heading.sin() + rel[1] * heading.cos(),
+    );
+    if y < 0.0 {
+        return None;
+    }
+    let (phi, d, h) = (PITCH as f64, BACK_KM as f64, HIGH_KM as f64);
+    let f = FOCAL as f64 * size[1];
+    let (py, pz) = (y + d, -h);
+    let fw = py * phi.cos() - pz * phi.sin();
+    let up = py * phi.sin() + pz * phi.cos();
+    Some([size[0] * 0.5 + f * x / fw, size[1] * 0.5 - f * up / fw])
+}
+
+impl Lay<'_> {
+    pub fn uniforms(&self) -> Vec<[f32; 4]> {
+        let w = self.world;
+        let mut u = vec![[0f32; 4]; UNIFORM_VEC4S];
+        let (sx, sy) = (self.size[0], self.size[1]);
+        u[0] = [sx, sy, (self.t % 1000.0) as f32, self.k];
+        u[1] = [BACK_KM, HIGH_KM, PITCH, FOCAL * sy];
+        u[2] = [sy * 0.5, EXAGGERATE, self.cam_heading as f32, HAZE_KM];
+        let me = w.mine();
+        u[3] = [
+            me.pos[0] as f32,
+            me.pos[1] as f32,
+            me.beat as f32,
+            (me.heading - self.cam_heading) as f32,
+        ];
+        let s = self.season;
+        let phase = s.phase.code() as f32;
+        u[4] = [s.gone(w.now) as f32, s.met.min(12) as f32, phase, 0.0];
+        let on = |b: bool| if b { 1.0 } else { 0.0 };
+        u[5] = [
+            on(w.water.cold),
+            on(w.water.pressure),
+            on(w.ships_on),
+            on(self.reduce),
+        ];
+        let reveal = s.phase == Phase::Missed;
+        for i in 0..WHALES {
+            let o = w.whales[i];
+            if i == w.me || !o.here() || o.pos[0] > 9e4 {
+                continue;
+            }
+            let d = dist(o.pos, me.pos);
+            let near = (1.0 - (d - SEE_KM * 0.6) / (SEE_KM * 0.4)).clamp(0.0, 1.0);
+            let vis = if reveal { 1.0 } else { near };
+            let r = rel(w, o.pos);
+            u[6 + i] = [r[0], r[1], o.heading as f32, vis as f32];
+            u[10][i] = o.beat as f32;
+        }
+        u[11] = [self.called as f32, FACE_ZOOM, 0.0, 0.0];
+        for (i, r) in w.rings.iter().take(12).enumerate() {
+            let age = w.now - r.born;
+            let fade = (1.0 - age / crate::world::RING_S).clamp(0.0, 1.0);
+            let grow = (age / 0.6).clamp(0.0, 1.0);
+            let c = rel(w, r.at);
+            u[12 + i] = [
+                c[0],
+                c[1],
+                (r.r * (0.7 + 0.3 * grow)) as f32,
+                (fade.sqrt() * grow) as f32,
+            ];
+            u[24 + i / 4][i % 4] = ((r.who + WHALES - w.me) % WHALES).saturating_sub(1) as f32;
+        }
+        for (i, f) in self.fronts.iter().enumerate() {
+            let c = rel(w, f.at);
+            u[27 + i] = [c[0], c[1], f.km as f32, f.strength as f32];
+        }
+        if w.ships_on {
+            for i in 0..ships::SHIPS.min(12) {
+                let (p, h) = ships::ship(i, w.now);
+                let c = rel(w, p);
+                u[31 + i] = [c[0], c[1], h as f32, 0.0];
+            }
+        }
+        // (friends here, for nothing yet but the record)
+        u[43][0] = w.whales.iter().filter(|x| x.who == Who::Friend).count() as f32;
+        u
+    }
+}
