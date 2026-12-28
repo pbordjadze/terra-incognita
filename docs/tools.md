@@ -56,6 +56,13 @@ Rebuild, never hand-edit.
 | Skyglow's night | Flagstaff from Mount Elden's lookout: the ground seen from the eye (AWS Terrain Tiles), the town's lamps and main roads (OpenStreetMap), the stars (Hipparcos) and the Milky Way (NASA's Deep Star Maps), the night's sidereal time | `python3 tools/toys/skyglow/build.py [--cache <dir>] [--skip-sky]` | Skyglow's `data/` |
 | Skyglow's plans | every Skyglow plan played, each filmed one made an MP4 and a contact sheet | `bash tools/toys/skyglow/play_all.sh [plan ...]` | by hand, for critics |
 | Skyglow's icon | `toys/skyglow/icon.png`, a cone of lamplight over a town | `python3 tools/toys/skyglow/icon.py` | Skyglow |
+| Foucault's Pendulum's icon | `toys/pendulum/icon.png`, the toy's mark | `python3 tools/toys/pendulum/icon.py` | Foucault's Pendulum |
+| Gold Pan's icon | `toys/goldpan/icon.png`, the toy's mark | `python3 tools/toys/goldpan/icon.py` | Gold Pan |
+| The Albuquerque Box's icon | `toys/balloons/icon.png`, the toy's mark | `python3 tools/toys/balloons/icon.py` | The Albuquerque Box |
+| The Cresta Run's icon | `toys/cresta/icon.png`, the toy's mark | `bash tools/toys/cresta/icon.sh` | The Cresta Run |
+| Pisa's icon | `toys/pisa/icon.png`, the toy's mark | `python3 tools/toys/pisa/icon.py` | Pisa |
+| Homeward's icon | `toys/homeward/icon.png`, the toy's mark | `python3 tools/toys/homeward/icon.py` | Homeward |
+| Hail's icon | `toys/hail/icon.png`, the toy's mark | `python3 tools/toys/hail/icon.py` | Hail |
 
 ## Delivery
 

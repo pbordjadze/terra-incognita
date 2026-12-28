@@ -21,6 +21,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(caucasus_and_iran());
     all.extend(tropics());
     all.extend(africa_and_the_hum());
+    all.extend(motion_games());
     all
 }
 
@@ -601,4 +602,90 @@ fn africa_and_the_hum() -> Vec<Door> {
         degree: 2,
         open: rooms::open::<schumann::Schumann>,
     }]
+}
+
+/// Games played by moving the phone itself.
+fn motion_games() -> Vec<Door> {
+    vec![
+        Door {
+            id: "pendulum",
+            name: "Foucault's Pendulum",
+            place: "The Panthéon, Paris",
+            line: "The Earth turns under a swinging wire.",
+            at: [pendulum::PLACE.0, pendulum::PLACE.1],
+            tint: [0.95, 0.78, 0.42],
+            degree: 3,
+            open: rooms::open::<pendulum::Pendulum>,
+        },
+        Door {
+            id: "goldpan",
+            name: "Gold Pan",
+            place: "Bonanza Creek, Yukon",
+            line: "Pan for gold where the rush began.",
+            at: [goldpan::PLACE.0, goldpan::PLACE.1],
+            tint: [0.92, 0.72, 0.30],
+            degree: 5,
+            open: rooms::open::<goldpan::Goldpan>,
+        },
+        Door {
+            id: "balloons",
+            name: "The Albuquerque Box",
+            place: "Albuquerque, New Mexico",
+            line: "Steer a balloon by height alone.",
+            at: [balloons::PLACE.0, balloons::PLACE.1],
+            tint: [0.95, 0.45, 0.35],
+            degree: 1,
+            open: rooms::open::<balloons::Balloons>,
+        },
+        Door {
+            id: "cresta",
+            name: "The Cresta Run",
+            place: "St Moritz, Switzerland",
+            line: "Head first down the ice. Mind Shuttlecock.",
+            at: [cresta::PLACE.0, cresta::PLACE.1],
+            tint: [0.80, 0.88, 0.96],
+            degree: 6,
+            open: rooms::open::<cresta::Cresta>,
+        },
+        Door {
+            id: "pisa",
+            name: "Pisa",
+            place: "Pisa, Italy",
+            line: "Build it storey by storey on soft clay.",
+            at: [pisa::PLACE.0, pisa::PLACE.1],
+            tint: [0.94, 0.88, 0.74],
+            degree: 2,
+            open: rooms::open::<pisa::Pisa>,
+        },
+        Door {
+            id: "olives",
+            name: "Olives",
+            place: "Jaén, Andalusia",
+            line: "Shake the tree: ripe olives let go first.",
+            at: [olives::PLACE.0, olives::PLACE.1],
+            tint: [0.55, 0.62, 0.30],
+            degree: 4,
+            open: rooms::open::<olives::Olives>,
+        },
+        Door {
+            id: "homeward",
+            name: "Homeward",
+            place: "Maharès, Tunisia",
+            line: "Point home before the ant runs.",
+            at: [homeward::PLACE.0, homeward::PLACE.1],
+            tint: [0.96, 0.90, 0.80],
+            degree: 7,
+            open: rooms::open::<homeward::Homeward>,
+        },
+        Door {
+            id: "hail",
+            name: "Hail",
+            place: "Kericho, Kenya",
+            line: "Keep your hailstone up. It grows.",
+            at: [hail::PLACE.0, hail::PLACE.1],
+            tint: [0.70, 0.82, 0.95],
+            degree: 0,
+            open: rooms::open::<hail::Hail>,
+        },
+    ]
 }
