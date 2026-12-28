@@ -46,11 +46,17 @@ fn main() {
     let mut w = World::new(seed, 6.0);
     w.run.thumb(0.0, true);
     let mut shown = 0.0;
+    let (mut hot, mut frames) = (0, 0);
     for i in 0..(60 * 90) {
         let x = w.pilot();
         w.run.thumb(x, false);
         w.step(1.0 / 60.0);
         let t = i as f64 / 60.0;
+        frames += 1;
+        let (_, near) = w.fire.under(w.run.x, w.z + 15.0, 14.0);
+        if near < 1.0 {
+            hot += 1;
+        }
         if !w.run.going() {
             println!(
                 "DIED at t {t:.1} dist {:.0} hoppers {}",

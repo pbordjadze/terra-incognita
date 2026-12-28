@@ -207,7 +207,12 @@ impl Run {
             }
             Stage::Over { .. } => {
                 self.vx *= (-dt * 3.0).exp();
-                if self.pilot == Pilot::Thumb && self.since_over() > self.feel.idle {
+                // the reader's run waits for a touch a while; the toy's own kite comes again soon
+                let wait = match self.pilot {
+                    Pilot::Thumb => self.feel.idle,
+                    Pilot::Own => self.feel.settle * 3.0,
+                };
+                if self.since_over() > wait {
                     self.begin(Pilot::Own);
                 }
                 0.0

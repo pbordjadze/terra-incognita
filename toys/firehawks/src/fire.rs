@@ -179,11 +179,9 @@ impl Fire {
             }
             // thin grass in winding strips along the way (sandy drainage lines, animal pads): the low
             // flames there leave a way through any front, a different way every stretch
-            for lane in corridors(z, s) {
-                let d = (x - lane).abs();
-                if d < 2.6 {
-                    fuel = fuel.min((0.12 + d * 0.07) as f64);
-                }
+            let d = (x - corridor(z, s)).abs();
+            if d < 1.5 {
+                fuel = fuel.min(0.3 + d * 0.1);
             }
             let i = self.slot(r, c);
             self.cells[i] = Cell {
@@ -195,9 +193,9 @@ impl Fire {
         if r >= self.next_front {
             self.light_front(r);
             // fronts come closer together the further the run goes
-            let gap = (70.0 - self.far / 60.0).max(34.0) + 40.0 * self.rng.unit();
+            let gap = (46.0 - self.far / 80.0).max(24.0) + 26.0 * self.rng.unit();
             self.next_front = r + (gap / CELL) as i64;
-        } else if self.rng.unit() < 0.05 + (self.far / 20000.0).min(0.05) {
+        } else if self.rng.unit() < 0.08 + (self.far / 20000.0).min(0.06) {
             let c = self.rng.below(COLS);
             self.light(r, c);
         }
@@ -311,7 +309,7 @@ impl Fire {
         } else {
             (0.2, 0.2, 0.2)
         };
-        let h = (heat * fuel.max(0.3)) as f64;
+        let h = (heat * (0.55 + 0.45 * fuel)) as f64;
         for (dr, dc) in NEIGHBOURS {
             let rate = match dr {
                 -1 => down,
@@ -385,20 +383,16 @@ impl Fire {
     }
 }
 
-/// Where across the thin strips run at `z` (m): two, each wandering a few metres, re-placed every 110 m.
-pub fn corridors(z: f64, seed: u64) -> [f64; 2] {
+/// Where across the thin strip runs at `z` (m): wandering a little, re-placed every 110 m.
+pub fn corridor(z: f64, seed: u64) -> f64 {
     let band = (z / 110.0).floor() as i64;
     let u = z / 110.0 - band as f64;
-    let mut out = [0.0; 2];
-    for (k, o) in out.iter_mut().enumerate() {
-        // each band's strip eases from the last band's place to its own over the first third
-        let here = (hash(band, 31 + k as i64, seed) - 0.5) * 9.0;
-        let before = (hash(band - 1, 31 + k as i64, seed) - 0.5) * 9.0;
-        let w = (u / 0.33).min(1.0);
-        let w = w * w * (3.0 - 2.0 * w);
-        *o = before + (here - before) * w + (z / 13.0 + k as f64 * 2.0).sin() * 0.8;
-    }
-    out
+    // each band's strip eases from the last band's place to its own over the first third
+    let here = (hash(band, 31, seed) - 0.5) * 8.0;
+    let before = (hash(band - 1, 31, seed) - 0.5) * 8.0;
+    let w = (u / 0.33).min(1.0);
+    let w = w * w * (3.0 - 2.0 * w);
+    before + (here - before) * w + (z / 13.0).sin() * 0.6
 }
 
 const NEIGHBOURS: [(i64, i64); 8] = [

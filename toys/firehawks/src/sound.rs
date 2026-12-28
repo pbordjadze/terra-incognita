@@ -363,7 +363,7 @@ impl Voice {
             l += s * pl;
             r += s * pr;
         }
-        (soft(l), soft(r))
+        (soft(l * 3.2), soft(r * 3.2))
     }
 }
 

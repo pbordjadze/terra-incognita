@@ -271,14 +271,14 @@ fn tongue(b: &mut Brush, foot: [f64; 2], top: f64, rw: f64, heat: f32, t: f64, s
         let wave = (t * 7.0 + seed - u * 4.0).sin() * top * 0.12 * u;
         let p = [foot[0] + wave + top * 0.06 * u, foot[1] - top * u];
         let r = rw * (1.0 - 0.75 * u);
-        let c = if u < 0.45 {
-            mix(FLAME_CORE, FLAME, (u / 0.45) as f32)
+        let c = if u < 0.35 {
+            mix(FLAME_CORE, FLAME, (u / 0.35) as f32)
         } else {
-            mix(FLAME, FLAME_TIP, ((u - 0.45) / 0.55) as f32)
+            mix(FLAME, FLAME_TIP, ((u - 0.35) / 0.65) as f32)
         };
-        b.dab(last, p, r, c, 0.75);
-        if u < 0.5 {
-            b.wipe(last, p, r * 0.7, FLAME_CORE, 0.6 * heat);
+        b.dab(last, p, r, c, 0.6 - 0.25 * u as f32);
+        if u < 0.4 {
+            b.wipe(last, p, r * 0.55, FLAME, 0.45 * heat);
         }
         last = p;
     }
@@ -298,7 +298,7 @@ pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
         };
         let r = p.r * v.scale(p.z);
         // smoke nearing the camera goes over it, thinning
-        let near = ((p.z - v.z - 8.0) / 25.0).clamp(0.0, 1.0) as f32;
+        let near = ((p.z - v.z - 14.0) / 40.0).clamp(0.0, 1.0) as f32;
         let fade = (1.0 - p.age / 18.0).clamp(0.0, 1.0) as f32 * near;
         let lit = (1.0 - p.y / 12.0).clamp(0.0, 1.0) as f32;
         let c = mix(
@@ -443,7 +443,7 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
     for side in [-1.0, 1.0] {
         // the wing as a painter lays it: strokes from the leading edge back to the trailing edge, broad at
         // the shoulder and narrowing to the fingered tip, the hand swept back a little in a glide
-        let n = 7;
+        let n = 12;
         for k in 0..n {
             let u = k as f64 / (n - 1) as f64;
             let x = side * (0.06 + 0.66 * u);
