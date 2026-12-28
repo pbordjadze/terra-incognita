@@ -39,7 +39,7 @@ pub const DEEP: [f32; 3] = [0.05, 0.17, 0.19];
 pub const ROCK: [f32; 3] = [0.24, 0.21, 0.18];
 
 /// The far ridge's top (Dumpling Mountain's shoulder, drawn by eye), in cells.
-fn ridge(x: f32) -> f32 {
+pub fn ridge(x: f32) -> f32 {
     RIDGE
         - 18.0 * (-(x - 70.0).powi(2) / 5000.0).exp()
         - 10.0 * (x * 0.031).sin()
@@ -161,36 +161,78 @@ fn spruce(c: &mut Canvas, rng: &mut Rng, half: usize) {
     level(c, rng, y0, y1, &[SPRUCE], [36.0, 10.0], 60);
 }
 
-/// The trees: each a stem with tiers of downswept presses, darker behind, lit in front (`row` 0 the back).
-fn trees(c: &mut Canvas, rng: &mut Rng, row: usize) {
-    {
-        let n = 26 + row * 6;
-        for _ in 0..n {
+/// One spruce of the far bank: where it stands, how tall, and each of its tiers' two presses' colour and
+/// skin.
+#[derive(Clone)]
+pub struct Tree {
+    pub x: f32,
+    pub base: f32,
+    pub h: f32,
+    presses: [([f32; 3], f32); 20],
+}
+
+/// The spruce of row `row` (0 the back), drawn from the stream that paints them.
+fn row_of_trees(rng: &mut Rng, row: usize) -> Vec<Tree> {
+    let n = 26 + row * 6;
+    (0..n)
+        .map(|_| {
             let x = rng.range(-6.0, NX as f32 + 6.0);
             let base = TREES + 14.0 + row as f32 * 10.0 + rng.range(-4.0, 4.0);
             let h = rng.range(40.0, 70.0) - row as f32 * 6.0;
             let lit = row as f32 * 0.25 + rng.range(0.0, 0.3);
-            for k in 0..10 {
-                let f = k as f32 / 10.0;
-                let y = base - h * (1.0 - f);
-                let w = 2.0 + 11.0 * f;
-                for side in [-1.0f32, 1.0] {
-                    let col = if rng.unit() < lit * 0.5 {
-                        NEEDLE
-                    } else {
-                        SPRUCE
-                    };
-                    let d = Dab::new(
-                        [x + side * w * 0.5, y + 2.0],
-                        [w * 0.6 + 1.0, 1.6],
-                        side * 0.45,
-                        col,
-                    )
-                    .seed(rng.unit() * 9.0);
-                    c.dab(&d);
-                }
+            let mut presses = [(SPRUCE, 0.0); 20];
+            for p in presses.iter_mut() {
+                let col = if rng.unit() < lit * 0.5 {
+                    NEEDLE
+                } else {
+                    SPRUCE
+                };
+                *p = (col, rng.unit() * 9.0);
             }
+            Tree {
+                x,
+                base,
+                h,
+                presses,
+            }
+        })
+        .collect()
+}
+
+/// Every spruce of the far bank, back row first (as `trees` paints them).
+pub fn all_trees() -> Vec<Tree> {
+    (0..3)
+        .flat_map(|row| row_of_trees(&mut Rng::new(1979 + 5 + row as u64), row))
+        .collect()
+}
+
+/// Presses a spruce: a stem with tiers of downswept presses, its top `sway` cells over (the tiers below
+/// less, the foot not at all), `cover` how much it hides.
+pub fn press_tree(c: &mut Canvas, t: &Tree, sway: f32, cover: f32) {
+    for k in 0..10 {
+        let f = k as f32 / 10.0;
+        let y = t.base - t.h * (1.0 - f);
+        let w = 2.0 + 11.0 * f;
+        let lean = sway * (1.0 - f) * (1.0 - f);
+        for (j, side) in [-1.0f32, 1.0].into_iter().enumerate() {
+            let (col, seed) = t.presses[k * 2 + j];
+            let d = Dab::new(
+                [t.x + lean + side * w * 0.5, y + 2.0],
+                [w * 0.6 + 1.0, 1.6],
+                side * 0.45 + lean * 0.04,
+                col,
+            )
+            .cover(cover)
+            .seed(seed);
+            c.dab(&d);
         }
+    }
+}
+
+/// The trees: each a stem with tiers of downswept presses, darker behind, lit in front (`row` 0 the back).
+fn trees(c: &mut Canvas, rng: &mut Rng, row: usize) {
+    for t in row_of_trees(rng, row) {
+        press_tree(c, &t, 0.0, 1.0);
     }
 }
 

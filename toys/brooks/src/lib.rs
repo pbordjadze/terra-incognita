@@ -16,6 +16,7 @@ pub mod canvas;
 pub mod falls;
 pub mod figures;
 pub mod painter;
+pub mod rework;
 pub mod sockeye;
 pub mod sound;
 pub mod surface;
@@ -438,7 +439,7 @@ impl Toy for Brooks {
                 "Six sine oscillators a note, each able to bend another's frequency: here a log drum, a bell and a knock.",
             )
             .see(
-                "Read about it at the Deutsches Museum",
+                "See it on Google Arts & Culture",
                 "https://artsandculture.google.com/asset/synthesizer-dx7-yamaha/ygGQHBnhsh0yaA",
             ),
             Exhibit::real(
@@ -453,7 +454,7 @@ impl Toy for Brooks {
             Exhibit::place(
                 "Brooks Falls, Katmai, Alaska",
                 "July, from the falls platform",
-                "Visitors first sit a short bear safety talk, and keep 50 yards from every bear.",
+                "Bears fish the falls all through July. A big male may catch and eat more than 30 fish in a day.",
             )
             .see(
                 "Watch the park's bearcam",

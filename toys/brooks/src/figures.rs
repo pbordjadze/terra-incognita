@@ -6,7 +6,7 @@
 
 use crate::board::{CHURN, LIP};
 use crate::canvas::{Canvas, Dab};
-use crate::falls::{Bear, Doing, Falls, Fish, Flight, Where, CHEWS, G};
+use crate::falls::{Bear, Doing, Falls, Fish, Flight, Where, CHEWS, FALL_G, OVER, RISE_G};
 use crate::sockeye::{sockeye, Pose};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
@@ -228,15 +228,15 @@ fn profile_head(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
     );
 }
 
-fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
+fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, t: f32, seed: f32) {
     let s = b.size;
     let w = CHURN - 6.0;
     // sitting chest-deep facing the falls and us: the back's hump, the two shoulders, the forepaws
-    // braced at the waterline, the fur slicked dark; ducking, the whole bear tips forward under, the
-    // hump the last of it showing
+    // braced at the waterline, the fur slicked dark; ducking, the whole bear goes under fast, and
+    // where it went the water boils white until it comes up
     let duck = (b.dip / 26.0).clamp(0.0, 1.0);
-    let sink = duck * 12.0 * s;
-    if duck < 0.9 {
+    let sink = duck * 18.0 * s;
+    if duck < 0.6 {
         fur(
             c,
             [b.x + b.look * 0.3, w - 14.0 * s + sink],
@@ -254,7 +254,7 @@ fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
             );
         }
     }
-    if duck < 0.4 {
+    if duck < 0.3 {
         for side in [-1.0f32, 1.0] {
             press(
                 c,
@@ -266,20 +266,10 @@ fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
             );
         }
     }
-    // its head, low on the shoulders, unless it is under
-    if duck < 0.5 {
+    // its head, low on the shoulders, unless it is going under
+    if duck < 0.45 {
         let at = [b.x + b.look, w - 16.0 * s + b.dip];
         head(c, at, s, open, true, seed + 7.0);
-    } else {
-        // the back rolling over as it goes under, wet and shining
-        press(
-            c,
-            [b.x, w - 3.0 * s],
-            [15.0 * s, 4.0 * s * (1.2 - duck)],
-            0.0,
-            WET,
-            seed + 9.0,
-        );
     }
     // the water closing over its waist: dark folds, not a ring
     for k in 0..5 {
@@ -291,9 +281,66 @@ fn pool_bear(c: &mut Canvas, b: &Bear, open: f32, seed: f32) {
                 .seed(seed + k as f32),
         );
     }
+    if let Doing::Dunking(d) = b.doing {
+        // the boil: rising as it goes under, held while it is down, bursting as it comes up
+        let k = (d / 0.2).clamp(0.0, 1.0) * (1.0 + 0.5 * ((d - 0.95) / 0.2).clamp(0.0, 1.0));
+        boil(c, [b.x + b.look * 0.5, w], s, k, t, seed);
+    }
 }
 
-fn bear(c: &mut Canvas, b: &Bear, seed: f32) {
+/// Water boiling white over a body under it: presses of foam turning over each other, heaped in the
+/// middle, with the dark of the pool opening between them.
+fn boil(c: &mut Canvas, at: [f32; 2], s: f32, k: f32, t: f32, seed: f32) {
+    use crate::board::{FOAM, GLINT, POOLC, SHADOW, WHITE};
+    let r = 22.0 * s * (0.55 + 0.3 * k);
+    // the heaped water's shadowed foot, spread out over the pool
+    c.dab(
+        &Dab::new(
+            [at[0], at[1] + 2.0],
+            [r * 1.05, r * 0.3],
+            0.0,
+            [0.30, 0.42, 0.48],
+        )
+        .cover((0.8 * k).min(0.85))
+        .seed(seed + 30.0),
+    );
+    for j in 0..16 {
+        let jf = j as f32;
+        let a = jf * 2.4 + t * (4.0 + jf * 0.3);
+        let rr = r * ((jf + 0.5) / 16.0).sqrt();
+        let heap = (1.0 - rr / r) * 7.0 * k;
+        let p = [at[0] + a.cos() * rr, at[1] + a.sin() * rr * 0.38 - heap];
+        let col = if rr > r * 0.75 {
+            SHADOW
+        } else {
+            [WHITE, FOAM, WHITE][j % 3]
+        };
+        let size = 0.75 + 0.35 * (t * 9.0 + jf * 1.3).sin();
+        c.dab(
+            &Dab::new(p, [r * 0.22 * size, r * 0.14 * size], a * 0.35, col)
+                .cover((0.9 * k).min(0.95))
+                .thick(1.4 + 0.8 * k)
+                .seed(seed + jf),
+        );
+    }
+    // the pool showing dark where the boil breaks open, and its glints
+    for j in 0..3 {
+        let a = j as f32 * 2.1 + t * 6.0;
+        let p = [at[0] + a.cos() * r * 0.55, at[1] + a.sin() * r * 0.2];
+        c.dab(
+            &Dab::new(p, [r * 0.12, r * 0.05], 0.0, POOLC)
+                .cover(0.7 * k.min(1.0))
+                .seed(seed + 20.0 + j as f32),
+        );
+        c.dab(
+            &Dab::new([p[0] + 3.0, p[1] - 2.0], [r * 0.08, 1.0], 0.0, GLINT)
+                .cover(0.6 * k.min(1.0))
+                .seed(seed + 24.0 + j as f32),
+        );
+    }
+}
+
+fn bear(c: &mut Canvas, b: &Bear, t: f32, seed: f32) {
     let open = match b.doing {
         Doing::Waiting => 0.2,
         Doing::Snap(s, _) => (1.0 - (s / 0.15 - 1.0).abs()).max(0.3),
@@ -305,7 +352,7 @@ fn bear(c: &mut Canvas, b: &Bear, seed: f32) {
     };
     match b.place {
         Where::Lip => lip_bear(c, b, open, seed),
-        Where::Pool => pool_bear(c, b, open, seed),
+        Where::Pool => pool_bear(c, b, open, t, seed),
     }
 }
 
@@ -315,31 +362,39 @@ fn salmon(c: &mut Canvas, f: &Fish, t: f32, seed: f32) {
     let beat = |rate: f32, k: f32| k * (t * rate + seed).sin();
     let pose = match f.flight {
         Flight::Air => {
-            // the arc's own curve (gravity turning the heading), shown three times over, as a leaping
-            // fish bends harder than its path
+            // climbing, head up into the falling sheet, leaning a little the way it drifts; past the top
+            // it keels over sideways as it drops back, never head first (u: its speed down, -1 climbing
+            // hard, 0 at the top, +1 falling)
+            let side = if f.v[0] < 0.0 { -1.0 } else { 1.0 };
+            let u = f.v[1] / 150.0;
+            let lean = (0.3 + 0.6 * (u + 1.0)).clamp(0.3, 1.45);
+            // the arc's own curve shown harder than the path's, as a leaping fish bends
             let v2 = f.v[0] * f.v[0] + f.v[1] * f.v[1];
-            let turn = (f.v[0].abs() * G / (v2 * v2.sqrt()).max(1.0)) * len * 3.0;
+            let g = if f.v[1] < 0.0 { RISE_G } else { FALL_G };
+            let turn = (f.v[0].abs() * g / (v2 * v2.sqrt()).max(1.0)) * len * 3.0;
             Pose {
                 at: f.at,
-                heading: f.v[1].atan2(f.v[0] + 1e-3),
-                bend: turn.clamp(0.0, 0.6),
-                beat: beat(24.0, 0.25),
+                heading: -FRAC_PI_2 + side * lean,
+                bend: turn.clamp(0.0, 0.6) + 0.12,
+                beat: beat(24.0, if u < 0.0 { 0.3 } else { 0.12 }),
                 len,
                 fade: 1.0,
-                belly: if f.v[0] < 0.0 { -1.0 } else { 1.0 },
+                belly: side,
+                murk: 0.0,
             }
         }
         Flight::Over(s) => {
-            // over the lip and swimming on upstream, sinking out of sight
-            let k = 1.0 - s / 1.4;
+            // over the lip and swimming on upstream, going down into the slack water and away
+            let k = 1.0 - s / OVER;
             Pose {
                 at: f.at,
-                heading: -FRAC_PI_2 + 0.15 * (t * 7.0).sin(),
+                heading: -FRAC_PI_2 + 0.2 * (t * 7.0 + seed).sin(),
                 bend: 0.0,
                 beat: beat(14.0, 0.35),
-                len: len * (0.6 + 0.4 * k),
-                fade: k * 0.8,
+                len: len * (0.55 + 0.35 * k),
+                fade: (k * 1.6).min(1.0),
                 belly: 1.0,
+                murk: (1.0 - k) * 0.6 + 0.05,
             }
         }
         Flight::Held => Pose {
@@ -351,6 +406,7 @@ fn salmon(c: &mut Canvas, f: &Fish, t: f32, seed: f32) {
             len,
             fade: 1.0,
             belly: -1.0,
+            murk: 0.0,
         },
         Flight::Gone => return,
     };
@@ -435,35 +491,61 @@ pub fn press_all(c: &mut Canvas, falls: &Falls, hand: &mut Hand, frame: i64) {
     press_front(c, falls, &falls.pushes, frame);
 }
 
-/// The fish waiting in the pool and the bears.
+/// Sockeye holding in the pool under the water, nosing up toward the falls against the current: each
+/// swims, its tail working, slips back a little and drives up again, now and then darting across.
+fn waiting(c: &mut Canvas, t: f32, seed: f32) {
+    for k in 0..9 {
+        let kf = k as f32;
+        let home = [(kf * 61.3) % 228.0 + 6.0, CHURN + 40.0 + (kf * 37.0) % 96.0];
+        // holding station: a slow surge up and slip back, and a dart now and then
+        let surge = (t * (0.5 + 0.07 * kf) + kf * 1.9).sin();
+        let d = (t * 0.23 + kf * 0.77).fract();
+        let dart = if d > 0.86 {
+            ((d - 0.86) / 0.14 * PI).sin()
+        } else {
+            0.0
+        };
+        let drift = 14.0 * (t * 0.13 + kf * 2.3).sin();
+        let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+        let at = [
+            home[0] + drift + side * 16.0 * dart,
+            home[1] - 7.0 * surge - 10.0 * dart,
+        ];
+        let lean = 0.6 * (kf * 1.7).sin() + 0.15 * (t * 0.9 + kf).sin() + side * 0.8 * dart;
+        // deeper toward us, dimmer
+        let deep = ((at[1] - CHURN) / 140.0).clamp(0.0, 1.0);
+        sockeye(
+            c,
+            &Pose {
+                at,
+                heading: -FRAC_PI_2 + lean,
+                bend: 0.25 * (t * 2.1 + kf).sin() + side * 0.4 * dart,
+                beat: 0.3 * (t * (8.0 + 6.0 * dart + kf % 3.0) + kf).sin(),
+                len: 25.0 + 3.0 * (kf * 2.1).sin(),
+                fade: 0.8,
+                belly: side,
+                murk: 0.7 + 0.15 * deep,
+            },
+            seed + kf * 3.1,
+        );
+    }
+}
+
+/// The fish waiting in the pool, those that cleared, and the bears.
 pub fn press_back(c: &mut Canvas, falls: &Falls, frame: i64) {
     let seed = (frame % 97) as f32 * 0.37;
     let t = falls.t;
-    // sockeye waiting in the pool, dim shapes under the water, nosing up toward the falls
-    for k in 0..9 {
-        let kf = k as f32;
-        let x = (kf * 61.3 + 9.0 * (t * 0.4 + kf).sin()) % 228.0 + 6.0;
-        let y = CHURN + 26.0 + ((kf * 37.0 - t * (5.0 + kf % 3.0)).rem_euclid(110.0));
-        let a = -FRAC_PI_2 + 0.5 * (kf * 1.7).sin() + 0.25 * (t * 1.3 + kf * 2.0).sin();
-        let (sn, cs) = a.sin_cos();
-        let dim = [0.40, 0.17, 0.15];
-        c.dab(
-            &Dab::new([x, y], [10.0, 5.5], a, dim)
-                .cover(0.75)
-                .thick(0.7)
-                .seed(seed + kf),
-        );
-        c.dab(
-            &Dab::new([x - cs * 11.0, y - sn * 11.0], [2.4, 4.0], a, dim)
-                .cover(0.75)
-                .thick(0.7)
-                .seed(kf),
-        );
+    waiting(c, t, seed);
+    // fish that cleared, swimming on into the slack water behind the lip bear's legs
+    for (k, f) in falls.fish.iter().enumerate() {
+        if matches!(f.flight, Flight::Over(_)) {
+            salmon(c, f, t, seed + k as f32);
+        }
     }
     // the bears first: a fish in the air passes in front of them
     for b in &falls.bears {
         if b.x > -50.0 && b.x < 290.0 {
-            bear(c, b, seed);
+            bear(c, b, t, seed);
         }
     }
 }
@@ -476,6 +558,9 @@ pub fn press_front(c: &mut Canvas, falls: &Falls, pushes: &[[f32; 2]], frame: i6
         push(c, at, seed);
     }
     for (k, f) in falls.fish.iter().enumerate() {
+        if matches!(f.flight, Flight::Over(_)) {
+            continue;
+        }
         // the water's clay dragged up after a fish in the air, then the fish pressed at its head
         if f.flight == Flight::Air {
             let back = [f.at[0] - f.v[0] / 12.0, f.at[1] - f.v[1] / 12.0];
@@ -484,12 +569,19 @@ pub fn press_front(c: &mut Canvas, falls: &Falls, pushes: &[[f32; 2]], frame: i6
         salmon(c, f, t, seed + k as f32);
     }
     for d in &falls.drops {
+        // each drop drawn out along its flight
         let r = 1.2 + d.life * 2.5;
+        let speed = d.v[0].hypot(d.v[1]);
         c.dab(
-            &Dab::new(d.at, [r, r], 0.0, SPRAY)
-                .cover(0.9)
-                .thick(1.2)
-                .seed(seed),
+            &Dab::new(
+                d.at,
+                [r + speed * 0.025, r * 0.75],
+                d.v[1].atan2(d.v[0]),
+                SPRAY,
+            )
+            .cover(0.9)
+            .thick(1.2)
+            .seed(seed),
         );
     }
 }

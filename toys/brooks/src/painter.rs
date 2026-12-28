@@ -7,6 +7,7 @@
 use crate::canvas::{Canvas, NX, NY};
 use crate::falls::Falls;
 use crate::figures::{self, Hand};
+use crate::rework::Rework;
 use crate::water::Water;
 use toy_kit::field::half;
 
@@ -20,6 +21,7 @@ pub struct Studio {
     pub canvas: Canvas,
     water: Water,
     hand: Hand,
+    still: Rework,
 }
 
 impl Default for Studio {
@@ -34,17 +36,20 @@ impl Studio {
             canvas: Canvas::new(),
             water: Water::new(),
             hand: Hand::default(),
+            still: Rework::new(),
         }
     }
 
-    /// One of a frame's steps: the scene laid back where figures were and the face's streaks pressed on;
-    /// the water laid back and the pool's pressed; the figures behind pressed anew; those in front.
+    /// One of a frame's steps: the scene laid back where figures were, the still parts worked over and the
+    /// face's streaks pressed on; the water laid back and the pool's pressed; the figures behind pressed
+    /// anew; those in front.
     pub fn step(&mut self, k: u8, falls: &Falls, frame: i64) {
         let c = &mut self.canvas;
         let t = falls.t;
         match k {
             0 => {
                 c.lift_figures(LAY_BACK);
+                self.still.frame(c, t);
                 self.water.face(c, t);
             }
             1 => {

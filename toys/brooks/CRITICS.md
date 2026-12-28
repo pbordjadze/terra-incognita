@@ -75,3 +75,38 @@ a time), so the chaos check's 1-in-100 frame is 0.14 ms at a load of 18 on four 
 **Dec 28, before the next round:** the round 3 fixes above are all in the build (checked against fresh
 renders of every plan); merged main; the rules page points up to its switches. Evidence for the next
 fresh critic is a fresh render of the same plans.
+
+## Round 4 · 2026-12-28 · build 8ee3665 · a fresh critic (stills and film only), the maker answering
+
+- **First:** the place reads in a second; pretty, busy, a hand-made-tapestry palette.
+- **Weakest:** the sockeye hang head-down in the air (green head at the bottom), so they look like they
+  are falling, or like chili peppers; at a phone's glance the leap doesn't read as upward.
+- **Fixes, ranked:** (1) the climbing half of the arc head-up, and lasting longer than the fall back;
+  (2) the pool bear's dive: half under it is a brown dome with white dots (a cookie), then only a thin dark
+  line for a second: a visible splash or boil where it went; (3) the Gratz process still reads as an even
+  embossed relief; trees and ridge hardly change frame to frame; you never see clay smeared or colours
+  bleeding: show the repainting; (4) with every leap clearing, fish pile up on and behind the lip bear's
+  legs: it looks like a glitch; (5) the pool's fish are flat inert leaf shapes.
+- **Words:** the place card's bear safety talk is brochure-like and off subject; the DX7 card says "at the
+  Deutsches Museum" but links to Google Arts & Culture. "The rules are above." stays.
+- **Ship:** no, close.
+
+**Maker (the last round):** (1) a leap climbs on half gravity and falls back on 1.7 times it
+(`falls::RISE_G`, `FALL_G`: the climb about twice as long as the fall, the eye holding on the fish going
+up), and the fish is posed head up all the way up, leaning the way it drifts; past the top it keels over
+sideways as it drops, never head first (`figures::salmon`). (2) The pool bear goes under fast (its head
+gone by half under, the shoulders soon after, no back left showing), and where it went the water boils:
+a heap of foam presses turning over each other on a shadowed foot spread over the pool, the dark of the
+pool opening between them, spray spurting up while it is down and bursting as it comes up; spray is drawn
+out along its flight and is gone once it falls back into the pool. (3) The still parts are worked over
+every frame (`rework.rs`): short strokes drag the sky along with the wind, pull the ridge's violet into
+the sky and the sky into it, push the forest's dark up into the ridge; one place at a time is worked
+harder, a finger circling there for one to two seconds; a gust crosses the far bank every five seconds and
+each spruce it reaches is pressed again bent over; the painter lays it all back a little each frame, so
+it stays the place but no two frames are alike. (4) A fish over the lip swims on into the slack water
+behind the lip bear (pressed before the bears), fanning out, shrinking and going down out of sight in 1.2
+s. (5) The pool's fish are sockeye pressed as fish under water (the leaping fish's own shapes, the
+river's colour over them), nosing up toward the falls, tails working, surging and slipping back, now and
+then darting aside. Words: the place card is now the bears' July at the falls (the park's FAQ: a big male
+"will sometimes catch and eat more than 30 fish per day"); the DX7's link reads "See it on Google Arts &
+Culture". Checked in full-size frames of every plan. Four rounds: the loop is closed here.

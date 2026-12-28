@@ -9,6 +9,12 @@ use crate::canvas::{Rng, NX};
 
 /// Gravity, in cells a second squared.
 pub const G: f32 = 9.81 * M;
+/// A leap as the eye reads it, not as a stopwatch would: the climb, the fish driving up through the
+/// falling sheet with its tail, eased (the eye holds on a fish going up), and the fall back quick.
+pub const RISE_G: f32 = 0.5 * G;
+pub const FALL_G: f32 = 1.7 * G;
+/// How long a fish that cleared is seen swimming on upstream (seconds).
+pub const OVER: f32 = 1.2;
 /// The share of leaps that clear the falls (Brooks River ranger's estimate: 6 to 7 in a hundred).
 pub const CLEARS: f32 = 0.065;
 /// Leaps a second across the view at the run's height (the ranger counted up to 300 a minute).
@@ -211,7 +217,7 @@ impl Falls {
         } else {
             h
         };
-        let vy = -(2.0 * G * h * M).sqrt();
+        let vy = -(2.0 * RISE_G * h * M).sqrt();
         self.fish.push(Fish {
             at: [x, from],
             v: [self.rng.range(-20.0, 20.0), vy],
@@ -273,7 +279,9 @@ impl Falls {
             d.at[1] += d.v[1] * dt;
             d.life -= dt;
         }
-        self.drops.retain(|d| d.life > 0.0);
+        // a drop is gone once it falls back into the pool
+        self.drops
+            .retain(|d| d.life > 0.0 && !(d.v[1] > 0.0 && d.at[1] > CHURN + 2.0));
         self.fish.retain(|f| f.flight != Flight::Gone);
     }
 
@@ -283,7 +291,7 @@ impl Falls {
             let f = &mut self.fish[i];
             match f.flight {
                 Flight::Air => {
-                    f.v[1] += G * dt;
+                    f.v[1] += if f.v[1] < 0.0 { RISE_G } else { FALL_G } * dt;
                     f.at[0] += f.v[0] * dt;
                     f.at[1] += f.v[1] * dt;
                     if f.clears && f.at[1] < LIP - 2.0 && f.v[1] > -60.0 {
@@ -300,8 +308,10 @@ impl Falls {
                 }
                 Flight::Over(s) => {
                     let s = s + dt;
-                    f.at[1] -= 32.0 * dt;
-                    f.flight = if s > 1.4 {
+                    // on up into the slack water, fanning out as each finds its own way
+                    f.at[1] -= 38.0 * dt;
+                    f.at[0] += f.v[0].signum() * 14.0 * dt;
+                    f.flight = if s > OVER {
                         Flight::Gone
                     } else {
                         Flight::Over(s)
@@ -435,10 +445,14 @@ impl Falls {
     /// The pool bear under the water a moment, coming up with a fish about half the time.
     fn dunk(&mut self, i: usize, b: &mut Bear, s: f32, dt: f32) -> Doing {
         b.dip = 26.0 * (s / 0.3).min(1.0) * (1.0 - ((s - 1.0) / 0.3).clamp(0.0, 1.0));
-        // the water thrown up as it goes under and as it comes up
+        // the water thrown up as it goes under and as it comes up, and boiling up while it is down
+        let at = [b.x + b.look, CHURN - 8.0];
+        if s > 0.15 && s < 1.0 && self.rng.unit() < dt * 9.0 {
+            let to = [at[0] + self.rng.range(-18.0, 18.0), at[1]];
+            self.splash(to, 3, 0.55);
+        }
         if (s < 0.12 && s + dt >= 0.12) || (s < 1.05 && s + dt >= 1.05) {
-            let at = [b.x + b.look, CHURN - 8.0];
-            self.splash(at, 10, 1.1);
+            self.splash(at, 16, 1.2);
             if self.pushes.len() < 16 {
                 self.pushes.push(at);
             }

@@ -26,9 +26,7 @@ invents is said so.
 - **Seeing it.** *Brooks Falls Bearcam*
   (https://home.nps.gov/katm/learn/photosmultimedia/brown-bear-salmon-cam-brooks-falls.htm): "Brooks Falls
   Wildlife Viewing Platform at Brooks Camp"; "Live streams are also only available from mid June to mid
-  October." *Bear Safety at Brooks Camp* (https://home.nps.gov/katm/planyourvisit/bear-safety-brooks-camp.htm):
-  "you must attend a brief bear safety orientation at the visitor center"; "Remain at least 50 yards (46
-  meters) from any bear at all times."
+  October."
 
 **Invented:** the half chance a lip bear's lunge gets its fish (and the opening's first, always caught);
 the pool bear's 55 % when it ducks and how often it ducks; the leaps' heights and their spread; the times

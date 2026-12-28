@@ -12,6 +12,8 @@ const OLIVE: [f32; 3] = [0.24, 0.33, 0.14];
 const GILL: [f32; 3] = [0.13, 0.17, 0.08];
 const JAW: [f32; 3] = [0.88, 0.84, 0.72];
 const EYE: [f32; 3] = [0.03, 0.03, 0.02];
+/// The river a fish under the surface is seen through.
+const RIVER: [f32; 3] = [0.07, 0.24, 0.24];
 
 /// How a fish lies: where its middle is, the way its head points, how its spine bends (radians over a
 /// body length, + toward its belly side), its tail's beat, its length and how much of it shows.
@@ -24,6 +26,8 @@ pub struct Pose {
     pub fade: f32,
     /// +1 when the belly is on the heading's right hand (+ across), -1 on its left
     pub belly: f32,
+    /// how deep under the water it is seen (0 in the air; toward 1 the river's own colour)
+    pub murk: f32,
 }
 
 struct Spine {
@@ -71,8 +75,14 @@ pub fn sockeye(c: &mut Canvas, p: &Pose, seed: f32) {
     };
     let len = p.len;
     let cover = p.fade.clamp(0.0, 1.0);
+    let murk = p.murk.clamp(0.0, 1.0);
     let mut put = |t: f32, off: f32, r: [f32; 2], turn: f32, col: [f32; 3], k: f32| {
         let (at, a) = spine.point(t, off);
+        let col = [
+            col[0] + (RIVER[0] - col[0]) * murk,
+            col[1] + (RIVER[1] - col[1]) * murk,
+            col[2] + (RIVER[2] - col[2]) * murk,
+        ];
         c.dab(
             &Dab::new(at, r, p.heading + (a + turn) * b, col)
                 .cover(cover)
