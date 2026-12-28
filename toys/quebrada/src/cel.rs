@@ -168,7 +168,7 @@ pub struct Pose {
 
 /// The figure's size against the cliff: a cartoon's exaggeration (a man at true size is a speck on a
 /// 35 m cliff on a phone).
-pub const FIG: f64 = 3.6;
+pub const FIG: f64 = 4.4;
 
 fn rot(v: [f64; 2], a: f64) -> [f64; 2] {
     let (s, c) = a.sin_cos();

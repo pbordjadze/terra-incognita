@@ -72,46 +72,46 @@ fn crests(ink: &mut Ink, m: &Moment) {
         let s = PERSPECTIVE / (PERSPECTIVE + d.max(0.0));
         let y = HORIZON - (HORIZON - MOUTH) * s;
         let tall = (0.35 + 0.55 * lift) * s;
-        let n = 10;
         let bow = |x: f64| 0.3 * s * (x * 0.25 + d * 0.04).sin();
+        let rad = tall * 0.7;
+        let white = if lift > 2.4 {
+            ((90.0 - d) / 90.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        if rad * ink.l.k > 2.5 {
+            // the swell's top as the cartoons drew water: a row of inked scallops, light on the lit side
+            let step = rad * 1.5;
+            let mut x = l;
+            let mut rr = Rng::new((lift * 1e4) as u64 ^ 0xA5);
+            while x < r {
+                let c = if rr.next() < white * 0.8 {
+                    WHITE
+                } else {
+                    SEA_LIGHT
+                };
+                ink.blob([x, y + bow(x) + tall * 0.1], rad, c);
+                x += step * rr.range(0.8, 1.2);
+            }
+        }
+        let n = 10;
         for i in 0..n {
             let x0 = l + (r - l) * i as f64 / n as f64;
             let x1 = l + (r - l) * (i + 1) as f64 / n as f64;
             let (a, b) = ([x0, y + bow(x0)], [x1, y + bow(x1)]);
-            // the back of the swell in shadow, its face catching the sky, the top's ink line
+            // the back of the swell in shadow, under the scallops' feet
             ink.wash(
-                [a[0], a[1] - tall * 0.15],
-                [b[0], b[1] - tall * 0.15],
+                [a[0], a[1] - tall * 0.35],
+                [b[0], b[1] - tall * 0.35],
                 tall * 0.55,
                 SEA_DARK,
-                0.9,
+                1.0,
             );
-            ink.wash(
-                [a[0], a[1] + tall * 0.25],
-                [b[0], b[1] + tall * 0.25],
-                tall * 0.3,
-                SEA_LIGHT,
-                0.95,
-            );
-            ink.stroke(
-                [a[0], a[1] + tall * 0.55],
-                [b[0], b[1] + tall * 0.55],
-                ink.line * (0.5 + s as f32),
-            );
-        }
-        if lift > 2.4 && d < 140.0 {
-            // white caps along the big ones, a breaking band as they come near
-            let mut rr = Rng::new((lift * 1000.0) as u64);
-            let k = ((140.0 - d) / 140.0).min(1.0);
-            for _ in 0..(12.0 + 30.0 * k) as usize {
-                let x = l + (r - l) * rr.next();
-                let w = (0.3 + 1.2 * rr.next()) * s * 2.0;
-                let yy = y + tall * 0.55 + bow(x);
-                ink.limb(
-                    [x, yy],
-                    [x + w, yy + 0.1 * s],
-                    tall * (0.05 + 0.09 * k * k),
-                    WHITE,
+            if rad * ink.l.k <= 2.5 {
+                ink.stroke(
+                    [a[0], a[1] + tall * 0.4],
+                    [b[0], b[1] + tall * 0.4],
+                    ink.line * (0.4 + s as f32),
                 );
             }
         }
@@ -178,7 +178,7 @@ fn pose(m: &Moment) -> Option<(Pose, f32, bool)> {
     };
     match s.phase {
         Phase::Walk { since } => {
-            let u = ((t - since) / 1.1).clamp(0.0, 1.0);
+            let u = ((t - since) / show::WALK).clamp(0.0, 1.0);
             p.at = [EDGE - 3.0 + 2.7 * u, stand];
             p.step = (u * PI * 5.0).sin() * 0.6 * (1.0 - u);
             p.arms = 0.15;
@@ -257,7 +257,8 @@ fn pose(m: &Moment) -> Option<(Pose, f32, bool)> {
                 Grade::Clean => PI * 0.55,
                 Grade::Shallow => PI * 0.8,
             };
-            Some((p, 0.0, false))
+            p.torches = false;
+            Some((p, 0.2, true))
         }
         Phase::Rest { .. } => None,
     }
@@ -495,28 +496,43 @@ fn crowd(ink: &mut Ink, m: &Moment) {
 
 fn sombrero(ink: &mut Ink, c: [f64; 2], s: f64, light: bool) {
     let col: Rgb = if light {
-        [0.95, 0.78, 0.45]
+        [0.97, 0.82, 0.50]
     } else {
-        [0.40, 0.24, 0.14]
+        [0.62, 0.36, 0.20]
     };
-    // the crown, a rounded cone, then the wide brim curling up at its edge
+    let (x, y) = (c[0], c[1]);
+    // the crown, a rounded cone with its band, then the wide brim, its edges turned up
+    ink.limb([x, y + 0.2 * s], [x, y + 0.48 * s], 0.15 * s, col);
     ink.limb(
-        [c[0], c[1] + 0.12 * s],
-        [c[0], c[1] + 0.42 * s],
-        0.2 * s,
+        [x - 0.75 * s, y + 0.1 * s],
+        [x + 0.75 * s, y + 0.1 * s],
+        0.09 * s,
         col,
     );
     ink.limb(
-        [c[0] - 0.8 * s, c[1] + 0.08 * s],
-        [c[0] + 0.8 * s, c[1] + 0.08 * s],
+        [x - 0.75 * s, y + 0.12 * s],
+        [x - 0.85 * s, y + 0.26 * s],
+        0.06 * s,
+        col,
+    );
+    ink.limb(
+        [x + 0.75 * s, y + 0.12 * s],
+        [x + 0.85 * s, y + 0.26 * s],
         0.06 * s,
         col,
     );
     ink.paint(
-        [c[0], c[1] + 0.14 * s],
-        [c[0], c[1] + 0.4 * s],
-        0.2 * s,
+        [x - 0.75 * s, y + 0.1 * s],
+        [x + 0.75 * s, y + 0.1 * s],
+        0.09 * s,
         col,
+    );
+    ink.paint([x, y + 0.2 * s], [x, y + 0.46 * s], 0.15 * s, col);
+    ink.paint(
+        [x, y + 0.22 * s],
+        [x, y + 0.24 * s],
+        0.15 * s,
+        [0.80, 0.25, 0.18],
     );
 }
 
@@ -527,8 +543,16 @@ pub fn back(ink: &mut Ink, m: &Moment) {
     bubbles(ink, m);
     if let Some((p, tint, true)) = pose(m) {
         cel::diver(ink, &p, tint);
-        if m.entry == Grade::Shallow && matches!(m.show.phase, Phase::Under { .. }) {
-            cel::stars(ink, [LAND, surface(m, LAND) + 0.2], m.t);
+        match m.show.phase {
+            Phase::Under {
+                grade: Grade::Shallow,
+                ..
+            } => cel::stars(ink, [LAND, surface(m, LAND) + 0.2], m.t),
+            Phase::Up {
+                grade: Grade::Shallow,
+                ..
+            } => cel::stars(ink, [p.at[0], p.at[1] + 0.75 * FIG], m.t),
+            _ => {}
         }
     }
 }
@@ -540,13 +564,6 @@ pub fn front(ink: &mut Ink, m: &Moment) {
     blown(ink, m);
     if let Some((p, tint, false)) = pose(m) {
         cel::diver(ink, &p, tint);
-        if let Phase::Up {
-            grade: Grade::Shallow,
-            ..
-        } = m.show.phase
-        {
-            cel::stars(ink, [p.at[0], p.at[1] + 0.9 * FIG], m.t);
-        }
     }
     splash(ink, m);
     crowd(ink, m);

@@ -96,9 +96,9 @@ impl Sea {
         let mut s = Sea {
             waves: VecDeque::with_capacity(KEEP + 2),
             rng: Rng::new(seed),
-            next: 2.5,
-            // it opens on a set coming in, so the first dive left alone can be a good one
-            left_in_set: 4,
+            next: 3.0,
+            // it opens in the middle of a set coming in, so the first dive left alone can be a good one
+            left_in_set: 3,
             set_size: 4,
             lull: 0,
             on: [true; 3],
@@ -197,7 +197,8 @@ impl Sea {
     }
 
     /// The time of the best entry for a dive pushed off at `from` lasting `fall`, looking ahead: the
-    /// deepest moment the diver could land in among the next waves (for the toy playing itself).
+    /// first moment deep enough for white water among the next waves, or else the deepest (for the toy
+    /// playing itself).
     pub fn best_after(&self, from: f64, fall: f64) -> Option<(f64, f64)> {
         let mut best: Option<(f64, f64)> = None;
         for w in &self.waves {
@@ -206,6 +207,10 @@ impl Sea {
                 continue;
             }
             let d = self.depth(land);
+            if d >= WHITE {
+                // the first wave deep enough: no need to wait for a bigger one
+                return Some((land - fall, d));
+            }
             if best.is_none_or(|b| d > b.1 + 0.3) {
                 best = Some((land - fall, d));
             }

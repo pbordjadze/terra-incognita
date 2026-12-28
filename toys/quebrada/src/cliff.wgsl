@@ -42,8 +42,14 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(vec3<f32>(0.25, 0.16, 0.10) * pole, pole);
   }
   // the rock: ochre and brown in slanting strata, lit warm at its edge by the low sun on the right
-  let strata = noise2(vec2<f32>(w.x * 0.5 + w.y * 0.8, w.y * 2.2)) * 0.6 + noise2(w * 1.7) * 0.4;
-  var c = mix(vec3<f32>(0.62, 0.34, 0.20), vec3<f32>(0.92, 0.58, 0.34), strata);
+  // dry-brush strokes slanting down the strata, a smaller brush over them, and the cracks between
+  let n1 = noise2(vec2<f32>(w.x * 0.7 + w.y * 0.9, w.y * 3.2));
+  let n2 = noise2(vec2<f32>(w.x * 2.1 - w.y * 1.3, w.y * 6.0) + 11.0);
+  let b1 = smoothstep(0.42, 0.5, n1);
+  let b2 = smoothstep(0.5, 0.58, n2);
+  var c = mix(vec3<f32>(0.62, 0.34, 0.20), vec3<f32>(0.92, 0.58, 0.34), 0.25 + 0.45 * b1 + 0.3 * b2);
+  let crack = 1.0 - smoothstep(0.0, 0.025, abs(noise2(vec2<f32>(w.x * 0.9, w.y * 0.35) + 3.0) - 0.5));
+  c = mix(c, vec3<f32>(0.30, 0.16, 0.10), crack * 0.8);
   let rim = smoothstep(f - 0.9, f - 0.05, w.x);
   c = mix(c, vec3<f32>(1.0, 0.78, 0.50), rim * 0.65);
   c = c * mix(0.72, 1.0, smoothstep(-2.0, 30.0, w.y));

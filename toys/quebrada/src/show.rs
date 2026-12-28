@@ -18,6 +18,10 @@ pub const DIVES: usize = LEDGES.len();
 pub const EDGE: f64 = -0.4;
 pub const LAND: f64 = 5.2;
 const G: f64 = 9.81;
+/// How long a diver takes to walk out to the edge, how long he is under, and back up waving (s).
+pub const WALK: f64 = 0.9;
+pub const UNDER: f64 = 1.0;
+pub const UP: f64 = 1.6;
 /// The little upward spring of the push (m/s).
 const SPRING: f64 = 1.6;
 
@@ -138,7 +142,8 @@ pub fn arc(h: f64, fall: f64, u: f64) -> [f64; 2] {
 impl Show {
     pub fn new() -> Show {
         Show {
-            phase: Phase::Walk { since: 0.0 },
+            // it opens with the first diver already at the edge, the first wave of a set coming in
+            phase: Phase::Ready { since: -1.0 },
             diver: 0,
             flags: [None; DIVES],
             best: [None; DIVES],
@@ -184,21 +189,20 @@ impl Show {
     pub fn tap(&mut self, t: f64, sea: &Sea) {
         self.touched = t;
         if !self.playing {
+            // the first touch takes the show over: the old flags blown off, and the first diver of the
+            // reader's show walks out on the low ledge (one already in the air finishes his dive first)
             self.playing = true;
             self.plan = None;
             self.new_show(t);
-            match self.phase {
-                // the diver standing there is the reader's now: this touch sends him
-                Phase::Walk { .. } | Phase::Ready { .. } => {
-                    self.diver = 0;
-                    self.phase = Phase::Ready { since: t };
-                }
-                _ => {
-                    // the toy's dive in the air finishes; the reader's show starts with the next diver
-                    self.diver = DIVES;
-                    return;
-                }
+            if matches!(
+                self.phase,
+                Phase::Walk { .. } | Phase::Ready { .. } | Phase::Rest { .. }
+            ) {
+                self.next_diver(t, 0);
+            } else {
+                self.diver = DIVES;
             }
+            return;
         }
         match self.phase {
             Phase::Ready { .. } => self.push(t, sea),
@@ -238,7 +242,7 @@ impl Show {
             }
         }
         match self.phase {
-            Phase::Walk { since } if t - since > 1.1 => self.phase = Phase::Ready { since: t },
+            Phase::Walk { since } if t - since > WALK => self.phase = Phase::Ready { since: t },
             Phase::Ready { since } if !self.playing => self.play_itself(t, since, sea),
             Phase::Air { until, grade, .. } if t >= until => {
                 self.streak = if grade == Grade::White {
@@ -255,11 +259,11 @@ impl Show {
                     streak: self.streak,
                 });
             }
-            Phase::Under { since, grade } if t - since > 1.3 => {
+            Phase::Under { since, grade } if t - since > UNDER => {
                 self.phase = Phase::Up { since: t, grade };
                 self.events.push(Event::Surface { grade });
             }
-            Phase::Up { since, .. } if t - since > 2.2 => self.after_dive(t),
+            Phase::Up { since, .. } if t - since > UP => self.after_dive(t),
             Phase::Rest { since } if !self.playing && t - since > 2.5 => {
                 self.new_show(t);
                 self.next_diver(t, 0);
