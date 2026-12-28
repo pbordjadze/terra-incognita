@@ -11,6 +11,7 @@
 
 mod atlas;
 pub mod card;
+mod card_words;
 mod clock;
 pub mod doors;
 mod earth;
