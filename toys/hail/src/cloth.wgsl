@@ -68,9 +68,20 @@ fn vnoise(q: vec2<f32>) -> f32 {
   let next = bath(darker);
   // the crackle: dye in the broken wax, most where the wax lay longest (the light baths)
   let lightness = 1.0 - f32(n % 6) / 5.0;
-  let k = crackle(fc.xy / (p.cell * 16.0));
-  let crack = 1.0 - smoothstep(0.0, 0.03, k);
-  c = mix(c, next, clamp(crack * (0.1 + 0.8 * lightness), 0.0, 0.85));
+  // (the network bent and broken: its cells warped, its lines thick and thin, some fading out)
+  let q = fc.xy / (p.cell * 15.0);
+  let warp = (vec2<f32>(vnoise(q * 0.8), vnoise(q * 0.8 + 4.3)) - 0.5) * 1.3;
+  let k = crackle(q + warp + (vnoise(q * 4.0) - 0.5) * 0.12);
+  let thick = 0.012 + 0.03 * vnoise(q * 1.7 + 2.0);
+  let shows = smoothstep(0.3, 0.6, vnoise(q * 0.6 + 8.0));
+  var crack = (1.0 - smoothstep(0.0, thick, k)) * shows;
+  // a finer crackle where the wax lay thickest, on the first-waxed cotton
+  if (n == 0 || n == 6) {
+    let q2 = fc.xy / (p.cell * 5.0);
+    let k2 = crackle(q2 + (vnoise(q2 * 1.1) - 0.5) * 1.0);
+    crack = max(crack, (1.0 - smoothstep(0.0, 0.025, k2)) * 0.5 * smoothstep(0.4, 0.7, vnoise(q2 * 0.4)));
+  }
+  c = mix(c, next, clamp(crack * (0.15 + 0.85 * lightness), 0.0, 0.85));
   // bleed: the next bath creeping a thread's width under a wax edge
   let edge = fract(v * 12.0);
   c = mix(c, next, smoothstep(0.80, 1.0, edge) * 0.45);

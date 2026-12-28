@@ -9,7 +9,7 @@ use toy_kit::paint::Painter;
 
 /// A stone's radius on screen, points for each cm of its radius (the same for the stone in the storm and
 /// the stones kept, so they can be compared).
-pub const PT_PER_CM: f64 = 20.0;
+pub const PT_PER_CM: f64 = 28.0;
 /// Where the tea's far ridge is, and the kept stones' row, as shares of the screen's height (scene.wgsl).
 pub const Y_GROUND: f64 = 0.80;
 const Y_TOP: f64 = 0.03;

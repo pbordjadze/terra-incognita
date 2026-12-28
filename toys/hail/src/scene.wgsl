@@ -50,11 +50,6 @@ fn cloud(x: f32, z: f32, core: f32, top: f32, grown: f32) -> i32 {
   if (side < -0.55 || z > roof - 0.35 || dome) {
     return 0;
   }
-  // the billows' inner rims, wax-drawn as arcs across the tower
-  let rim = scallop(z + 0.25 * sin(dx * 2.0), 0.8, 0.55);
-  if (rim < 0.18) {
-    return 0;
-  }
   return 1;
 }
 
