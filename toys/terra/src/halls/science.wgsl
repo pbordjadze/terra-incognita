@@ -46,12 +46,14 @@ fn ex(e: f32, coat: f32) -> vec3f {
     let lift = smoothstep(0.35, 0.8, vnoise3(G.g * 11.0)) * 2.6 + 0.5;
     let dpx = F.d / F.fwD;
     let land = smoothstep(-lift, lift, dpx);
-    let thick = 0.62 + 0.30 * smoothstep(200.0, 2500.0, F.height) + 0.18 * F.hill * 0.5;
+    // (a pressed frond has no relief: only its thickness, which here is the ground's height, broadly)
+    let thick = 0.72 + 0.16 * smoothstep(200.0, 3000.0, F.height);
     let vein = (1.0 - smoothstep(0.4, 1.4, abs(F.river) / F.fwR)) * smoothstep(0.6, 2.0, zoom * 1.3);
     var through_land = clamp(1.0 - thick, 0.02, 0.6);
     through_land = mix(through_land, 0.55, vein * 0.8);
     // the frond's own cells: the light comes through unevenly
-    through_land *= 0.7 + 0.6 * vnoise3(G.g * 90.0);
+    let cells = vnoise3(G.g * vec3f(28.0, 70.0, 28.0)) * 0.6 + vnoise3(G.g * 60.0 + 3.0) * 0.4;
+    through_land *= 0.85 + 0.3 * cells;
     // the ice: opaque, the whitest
     // the ice: the thickest of the specimen, but not uniform: pressed unevenly, its crevassed surface lets a
     // little light by in a mottle, as a frond's thickest rib does
@@ -63,9 +65,9 @@ fn ex(e: f32, coat: f32) -> vec3f {
     // the sphere is not flat on the paper: toward the limb it stood off the glass, and the light
     // reached under it (a soft paler-blue rim), and its edge cast a hard white line where it touched
     let rim = 1.0 - G.v.z;
-    e = mix(e, 0.95, smoothstep(0.55, 1.0, rim) * 0.35);
+    e = mix(e, 0.9, smoothstep(0.6, 1.0, rim) * 0.18);
     // where it touched the glass at its edge, a soft paler shadow rather than a drawn line
-    let edge_line = 0.35 * (1.0 - smoothstep(0.0, 9.0 * k, abs(rim_px(G) + 2.0 * k)));
+    let edge_line = 0.12 * (1.0 - smoothstep(0.0, 9.0 * k, abs(rim_px(G) + 2.0 * k)));
     // the washing: the water ran off downward, carrying a little loose blue in long tide marks
     let wash = smoothstep(0.62, 0.9, vnoise(vec2f(ps.x / 60.0, ps.y / 400.0))) * 0.12;
     var col = ex(e * (0.95 + 0.1 * fibre), coat);
@@ -74,7 +76,12 @@ fn ex(e: f32, coat: f32) -> vec3f {
 
     // ---- round the Earth: the paper's full exposure, with the sensitiser's ragged brushed edge
     // showing white paper at the screen's margin, and the bronzing of the heaviest coat
-    let margin = min(min(ps.x, sz.x - ps.x), min(ps.y, sz.y - ps.y));
+    // (the sheet is cut big enough for the Earth: no margin on a side the Earth runs past, so nothing of the
+    // print lies beyond its paper)
+    let R = U.disc.z;
+    let mx = select(1e4, min(ps.x, sz.x - ps.x), U.disc.x - R > 40.0 && U.disc.x + R < sz.x - 40.0);
+    let my = select(1e4, min(ps.y, sz.y - ps.y), U.disc.y - R > 40.0 && U.disc.y + R < sz.y - 40.0);
+    let margin = min(mx, my);
     // (a brush's edge, not a pattern: a broad wander, the bristles' fine splay, and here and there a dry skip)
     let m = vec2f(ps.x + ps.y, ps.y - ps.x);
     let ragged = 8.0 + 14.0 * vnoise(m / 90.0) + 6.0 * vnoise(m / 17.0) + 3.0 * vnoise(m / 4.0)

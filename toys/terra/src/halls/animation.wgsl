@@ -10,9 +10,9 @@
 // sequence (warm ground against an ultramarine sea, every shadow a cooler mix of its own pot)
 const INK = 0x24161au;          // the outline: a warm aubergine black, never pure
 const SEA = 0x2e46a0u;          // the sea: ultramarine
-const SEA_SH = 0x1d2763u;       // its shadow mix
+const SEA_SH = 0x171d55u;       // its shadow mix
 const LEAF = 0x3e9a7eu;         // forest and field: viridian
-const LEAF_SH = 0x245a5au;
+const LEAF_SH = 0x1b4651u;
 const SAND = 0xe8a547u;         // desert: gamboge orange
 const SAND_SH = 0xa4553cu;
 const ROCK = 0xc0583fu;         // a touch of vermilion warmed into high ground's mix
@@ -73,12 +73,16 @@ fn pen(d: f32, fw: f32, width: f32) -> f32 {
 // on from a loaded brush (white gouache spatter)
 fn background(ps: vec2f, sz: vec2f) -> vec3f {
     let uv = ps / max(sz.y, 1.0);
-    let wash = vnoise(uv * 2.2) * 0.6 + vnoise(uv * 5.1 + 3.0) * 0.4;
+    let wash = vnoise(uv * 1.7) * 0.65 + vnoise(uv * 4.3 + 3.0) * 0.35;
     var c = mix(hex(0x101a44u), hex(0x2a1a4cu), smoothstep(0.15, 0.95, wash + uv.y * 0.35));
     // a third wash, dropped in wet: a teal that ran into the violet and dried with a hard, dark edge
     let w3 = vnoise(uv * 1.6 + 21.0) + 0.25 * (vnoise(uv * 7.0) - 0.5);
-    c = mix(c, hex(0x14465au), smoothstep(0.58, 0.66, w3) * 0.55);
-    c *= 1.0 - 0.22 * exp(-sq((w3 - 0.62) / 0.012));
+    c = mix(c, hex(0x175266u), smoothstep(0.52, 0.6, w3) * 0.7);
+    c *= 1.0 - 0.3 * exp(-sq((w3 - 0.56) / 0.012));
+    // and a warm rose bloom, dropped in last, its edge a darker cauliflower where the water crept back
+    let w4 = vnoise(uv * 1.3 + 47.0) + 0.3 * (vnoise(uv * 9.0 + 2.0) - 0.5);
+    c = mix(c, hex(0x4a2550u), smoothstep(0.6, 0.66, w4) * 0.6);
+    c *= 1.0 - 0.25 * exp(-sq((w4 - 0.62) / 0.01));
     // the second wash, warmer, toward the foot, with its tide-line where it dried
     let w2 = smoothstep(0.55, 0.95, uv.y + 0.18 * (vnoise(uv * 3.0 + 9.0) - 0.5));
     c = mix(c, hex(0x2c1c3fu), w2 * 0.7);
@@ -184,10 +188,9 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
     col *= 1.0 + 0.035 * mottle * (0.6 + land);
     // the tone line between light and shadow, in the shadow's own colour, and the ink over everything
     col = mix(col, hex(SHADE_LINE), tone_line * 0.55);
-    col = mix(col, hex(INK), max(coast, snow_line * 0.85));
-    // the cel itself: the acetate catches the camera's lamps in a broad, faint sheen across the frame
-    let sheen = exp(-sq((dot(ps / max(U.frame.y / k, 1.0), vec2f(0.8, 0.6)) - 0.55) / 0.09));
-    col += vec3f(0.06, 0.07, 0.08) * sheen;
+    // (under the ice no coast is traced: the ice is one painted shape, its own outline all the ink it has)
+    let under_ice = smoothstep(1.0, 3.0, sd / fwsn);
+    col = mix(col, hex(INK), max(coast * (1.0 - under_ice), snow_line * 0.85));
 
     // ---- the silhouette: the outline round the whole Earth, thicker, as a character's outside line is
     let rp = rim_px(G) + boil * 0.6;

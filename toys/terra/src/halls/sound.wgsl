@@ -1,13 +1,15 @@
 // The Sound wing's Earth: a gramophone record (SOURCES.md › The wings' globes › Sound). One groove,
-// cut by a stylus swinging side to side as the sound drives it (a lateral cut), wound from the north
-// pole's label to the south pole's as a disc's spiral runs from its edge to its label. Where the
+// cut by a stylus swinging side to side as the sound drives it (a lateral cut), wound round the face the
+// reader sees, from the label at its middle out to its rim, and turning slowly as a record on its
+// platter does, while the Earth stands still under it as the music pressed in it. Where the
 // Earth is sea the cutter was silent and the groove runs straight; where it is land it swings, more
 // for higher ground. Nothing is printed: the continents show only as a record's loud passages do, by
 // how its walls throw back the lamp. Between the grooves is the flat surface the trade calls the land.
 
-const GROOVES = 190.0;        // turns of the spiral from pole to pole
-const LABEL = 0.205;          // the labels' radius, radians from each pole
-const RUN = 0.04;             // the run-in and run-out: wider turns just outside each label
+const GROOVES = 110.0;        // turns of the spiral from the label to the rim
+const LABEL = 0.15;           // the label's radius, radians from the face's middle
+const RUN = 0.04;             // the run-out: wider turns just outside the label
+const SPIN = 0.05;            // its turns a second (far slower than 78 a minute, so the eye can follow)
 
 @fragment fn fs_main(in: FsIn) -> @location(0) vec4f {
     let pix = in.position.xy;
@@ -19,11 +21,13 @@ const RUN = 0.04;             // the run-in and run-out: wider turns just outsid
     let inside = 1.0 - smoothstep(-0.5, 0.5, rim_px(G));
 
     // ---- the face: the spiral's grooves, and closer in, more of them (a finer cut, an octave at a time)
-    let colat = PI * 0.5 - G.lat;                       // 0 at the north pole
-    let phi = G.lon / (2.0 * PI) + 0.5;                 // 0..1 round the turn
-    let x = (colat - LABEL) / (PI - 2.0 * LABEL);       // 0 at the north label's edge, 1 at the south's
-    let land = smoothstep(-2.0, 6.0, F.d);
-    let loud = land * (0.45 + 0.55 * smoothstep(0.0, 2500.0, F.height)) * (1.0 - 0.6 * F.snow) * (0.6 + 0.4 * vnoise3(G.g * 14.0));
+    let colat = acos(clamp(G.v.z, -1.0, 1.0));          // 0 at the face's middle, a right angle at its rim
+    let spin = (1.0 - H.a.z) * fract(H.a.x * SPIN);
+    let phi = fract(atan2(G.v.y, G.v.x) / (2.0 * PI) + 0.5 - spin);   // 0..1 round the turn, as the record turns
+    let x = (colat - LABEL) / (PI * 0.5 - LABEL);       // 0 at the label's edge, 1 at the rim
+    // (a lake too small to hear is left in: the music doesn't fall silent for a pond)
+    let land = smoothstep(-8.0, 10.0, F.d);
+    let loud = land * (0.5 + 0.5 * smoothstep(0.0, 2500.0, F.height)) * (1.0 - 0.6 * F.snow);
     let oct = max(log2(max(U.disc.w, 1.0)) - 1.0, 0.0);
     let o0 = floor(oct);
     let w1 = smoothstep(0.2, 0.8, oct - o0);
@@ -37,17 +41,14 @@ const RUN = 0.04;             // the run-in and run-out: wider turns just outsid
 
     // ---- the run-in and run-out: the spiral's turns spaced wide where it leaves and meets each label
     let dn = colat - LABEL;
-    let dsn = (PI - colat) - LABEL;
-    let runz = max(1.0 - smoothstep(0.0, RUN, dn), 1.0 - smoothstep(0.0, RUN, dsn)) * step(0.0, min(dn, dsn));
-    let rr = fract(min(dn, dsn) / RUN * 4.0 - phi);
+    let runz = (1.0 - smoothstep(0.0, RUN, dn)) * step(0.0, dn);
+    let rr = fract(dn / RUN * 4.0 - phi);
     let run = (1.0 - smoothstep(0.0, 0.12, rr)) * runz;
     col = mix(col, black * 0.4, run * 0.8);
 
-    // ---- the labels: paper, printed in gold on red (north) and on black (south: the other side)
-    let toN = colat;
-    let toS = PI - colat;
-    let lab = min(toN, toS);
-    let north = step(toN, toS);
+    // ---- the label: paper, printed in gold on red
+    let lab = colat;
+    let north = 1.0;
     let lfw = max(fwidth(lab), 1e-5);
     let on_label = 1.0 - smoothstep(-0.5, 0.5, (lab - LABEL) / lfw);
     let paper = mix(hex(0x161212u), hex(0x7a1820u), north);
@@ -88,7 +89,7 @@ const RUN = 0.04;             // the run-in and run-out: wider turns just outsid
     for (var row = 0; row < 3; row++) {
         let r0 = 7.0 + f32(row) * 6.0;
         let count = 180.0 + f32(row) * 12.0;
-        let ph = fract(ang / (2.0 * PI) * count + H.b.x / 360.0 * count * (1.0 + 0.013 * f32(row)));
+        let ph = fract(ang / (2.0 * PI) * count + spin * count * (1.0 + 0.013 * f32(row)));
         let dotm = (1.0 - smoothstep(0.32, 0.42, abs(ph - 0.5))) * (1.0 - smoothstep(1.4, 2.0, abs(rp - r0)));
         strobe = max(strobe, dotm);
     }
@@ -113,8 +114,13 @@ const RUN = 0.04;             // the run-in and run-out: wider turns just outsid
 fn face(G: Ground, x: f32, phi: f32, loud: f32, N: f32) -> vec3f {
     let s0 = x * N - phi;                               // across the grooves (each turn one further down)
     // the cutter's swing: two partials under a slow envelope, as an instrument's sound (in groove widths)
-    let a1 = G.lon * 520.0;
-    let a2 = G.lon * 1310.0 + 1.7;
+    // (the swing's phase runs along the groove: this turn's index and how far round it, at the turn's own
+    // radius, so a wiggle is as long in the middle as at the rim)
+    let s_turn = floor(x * N - phi);
+    let r_turn = sin(LABEL + (s_turn + 0.5 + phi) / N * (PI * 0.5 - LABEL));
+    let theta = (s_turn + phi) * 2.0 * PI * r_turn;
+    let a1 = theta * 520.0;
+    let a2 = theta * 1310.0 + 1.7;
     let sw = 0.42 * loud * (sin(a1) * 0.65 + sin(a2) * 0.35);
     let s = s0 + sw;
     let fs = max(fwidth(s0), 1e-5);                     // grooves a pixel
@@ -125,7 +131,7 @@ fn face(G: Ground, x: f32, phi: f32, loud: f32, N: f32) -> vec3f {
     let in_groove = step(0.0, across) * step(across, 1.0);
     let side = select(-1.0, 1.0, across > 0.5);
     let n = G.v;
-    let tdir = east_v(G);
+    let tdir = normalize(cross(vec3f(0.0, 0.0, 1.0), n) + vec3f(1e-5, 0.0, 0.0));   // along the groove
     let b = normalize(cross(n, tdir));                  // across the groove, in the surface
     // the swing tilts the flanks along the run: its own slope, which is what scatters a loud passage
     let slope = 0.42 * loud * (cos(a1) * 520.0 * 0.65 + cos(a2) * 1310.0 * 0.35) / (N * 2.0 * PI);
@@ -151,7 +157,7 @@ fn face(G: Ground, x: f32, phi: f32, loud: f32, N: f32) -> vec3f {
         // the grooves are a grating: the bulb's glint splits a little into colours along them
         let hue = fract(dot(Hh, bw) * 3.0 + 0.5 * side);
         let rainbow = 0.5 + 0.5 * cos(2.0 * PI * (hue + vec3f(0.0, 0.33, 0.67)));
-        let tint = select(vec3f(0.16, 0.16, 0.18), mix(vec3f(1.0, 0.96, 0.9), rainbow, 0.25 * resolve * in_groove), j == 0);
+        let tint = select(vec3f(0.16, 0.16, 0.18), mix(vec3f(1.0, 0.96, 0.9), rainbow, 0.25 * resolve * in_groove) * (1.0 - 0.45 * loud), j == 0);
         light += tint * sp;
     }
     // the groove's floor in shadow, deepest at its bottom
@@ -160,7 +166,7 @@ fn face(G: Ground, x: f32, phi: f32, loud: f32, N: f32) -> vec3f {
     let diff = max(dot(n, normalize(vec3f(-0.62, 0.58, 0.53))), 0.0);
     var c = hex(0x0d0b0au) * (0.7 + 0.5 * diff) * shade + light;
     // a loud passage, from arm's length, reads paler: its swinging walls catch the light at every angle
-    c += vec3f(0.46, 0.43, 0.40) * loud * (0.45 + 0.55 * diff) * (1.0 - 0.15 * resolve);
+    c += vec3f(0.26, 0.245, 0.23) * loud * (0.45 + 0.55 * diff) * (1.0 - 0.15 * resolve);
     // the limb: the lacquer glosses toward the edge
     c *= 0.6 + 0.4 * pow(G.v.z, 0.35);
     return c;
