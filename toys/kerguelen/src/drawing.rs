@@ -10,14 +10,13 @@ use toy_kit::field::Field;
 use toy_kit::paint::Painter;
 use toy_kit::Gpu;
 
-/// The current's inked arrows: how many, their most segments, each segment's length (km), and the
-/// slowest water (km a day) that gets one.
-const FLOATERS: usize = 44;
-const TAIL: usize = 20;
+/// The current's inked arrows, only on the jets: how many, their fewest and most segments, each segment's
+/// length (km), and the slowest jet (km a day, eddies left out) that gets one.
+const FLOATERS: usize = 16;
+const SHORT: usize = 9;
+const TAIL: usize = 22;
 const SEG_KM: f32 = 8.0;
-const SLOW: f32 = 9.0;
-/// The most segments an arrow on a straight run gets.
-const STRAIGHT: usize = 5;
+const JET: f32 = 17.0;
 /// Where on the map the islands are (km), which the view keeps in sight.
 const ISLANDS_Y: f32 = 330.0;
 /// How much of the map (km, down) a tall screen shows.
@@ -305,13 +304,12 @@ impl Drawing {
             }
         }
         let mut tries = 0;
-        while self.floaters.len() < FLOATERS && tries < 12 {
+        while self.floaters.len() < FLOATERS && tries < 24 {
             tries += 1;
             let px = [self.rand() * view.size[0], self.rand() * view.size[1]];
             let p = view.km(px);
-            let v = sea.flow(p);
-            // more of them where the water runs fast, so the jets show
-            if sea.land(p) || v[0].hypot(v[1]) < SLOW + 14.0 * self.rand() {
+            // only on the jets, and more where they run fastest
+            if sea.land(p) || sea.jet(p) < JET + 14.0 * self.rand() {
                 continue;
             }
             let life = 6.0 + 8.0 * self.rand();
@@ -327,23 +325,15 @@ impl Drawing {
         let seed = d as f32 * 0.37;
         for (i, f) in self.floaters.iter().enumerate() {
             let fade = (f.age / 2.0).min(1.0) * ((f.life - f.age) / 2.0).clamp(0.0, 1.0);
-            let v0 = sea.flow(f.p);
-            let speed = v0[0].hypot(v0[1]);
-            let n = (((speed - SLOW * 0.5) / 1.6) as usize).clamp(0, TAIL);
-            if fade <= 0.0 || n < 4 {
+            let jet = sea.jet(f.p);
+            // long, and longer where the jet runs faster: a few long lines down the jets, not rain
+            let n = (SHORT + ((jet - JET) / 1.5).max(0.0) as usize).min(TAIL);
+            if fade <= 0.0 || jet < JET * 0.8 {
                 continue;
             }
             let jitter = |q: f32| ((q + seed + i as f32 * 1.7).sin() * 43758.545).fract() - 0.5;
             let mut p = f.p;
             let mut a = view.px(p);
-            // a straight run is cut short, so the open water's arrows don't fall like rain
-            let v_end = sea.flow([
-                f.p[0] + v0[0] / speed * SEG_KM * n as f32,
-                f.p[1] + v0[1] / speed * SEG_KM * n as f32,
-            ]);
-            let turn = (v0[0] * v_end[1] - v0[1] * v_end[0]).abs()
-                / (speed * v_end[0].hypot(v_end[1]).max(1e-3));
-            let n = if turn < 0.2 { n.min(STRAIGHT) } else { n };
             let mut dir = [0.0, 1.0];
             for s in 0..n {
                 let v = sea.flow(p);

@@ -66,7 +66,9 @@ seconds rather than weeks. The Polar Front's path past the islands is drawn with
 eddies are shed along it from just upstream of them: the paths are drawn from the published circulation,
 not traced. A tap is a small iron-fertilisation experiment (a held finger
 drips iron in drop by drop, which the current draws out into a thread), which the real ocean has
-seen (SOIREE, EisenEx), but not here.
+seen (SOIREE, EisenEx), but not here. A tap also sets a pair of eddies turning either side of it, so its
+patch is carried off downstream and torn into ribbons even in the slow water between the jets: the toy's
+choice, so a tap never sits still as a round target.
 
 **A fact in the brief, checked**: "the summer phytoplankton bloom fed by the islands' iron, swirling
 downstream in the current" holds, with one addition: the largest bloom, over the plateau south-east of the
@@ -96,9 +98,9 @@ Drawn as the first season of *Les Shadoks* (Jacques Rouxel, ORTF Service de la R
 **As built** (`src/drawing.rs`, `src/sheet.wgsl`, `src/camera.wgsl`): six drawings a second (one with Reduce
 Motion). Each is drawn anew from the sea as it is: flat washes of colour as if laid on the gelatine (the
 sea in a pale blue with the plateau a shade paler, the bloom green and, where thickest, yellow, the land
-orange: few colours, flat and strong, on much paper, after the look of the series), each wash a little uneven, a little out of
-register with the ink, and only faintly darker in a rim inside its edge where the dye ran and pooled as it dried; lines in ink only at edges (the coast and the bloom's edges alike in black), the
-pen's line wandering differently each drawing; iron stippled in rust; the current's arrows (cut short on a straight run), a tap's ring, a drop's bead and a compass rose (its
+orange: few colours, flat and strong, on much paper, after the look of the series), each wash a little uneven, its edge read through a
+smooth spline of the 8 km cells so it runs round as a brush's does, the ink laid on that same edge, and only faintly darker in a rim inside its edge where the dye ran and pooled as it dried; lines in ink only at edges (the coast and the bloom's edges alike in black), the
+pen's line wandering differently each drawing; iron stippled in rust; the current's arrows (a few long ones, on the jets only), a tap's ring, a drop's bead and a compass rose (its
 north point filled) inked over. The drawing is lit from behind (the colours act as filters on a warm lamp). Every frame shows the
 last two drawings through the turning polariser, the older at cos² of its angle and the newer at sin²
 (Malus's law), so the sea melts from one drawing to the next, never cutting. Then the 35 mm print: grain, a

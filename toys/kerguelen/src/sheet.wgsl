@@ -12,9 +12,36 @@
 const LOW: f32 = 1.8;
 const HIGH: f32 = 2.9;
 
+fn tap(c: vec2<f32>) -> vec4<f32> {
+  return fld(clamp(c, vec2<f32>(0.5), u.grid - vec2<f32>(0.5)));
+}
+
+// the field at a cell position through a cubic B-spline (four of the sampler's blends), so a level of it
+// runs round, as a brush's edge does, not along the cells' facets
+fn spline(c: vec2<f32>) -> vec4<f32> {
+  let t = c - vec2<f32>(0.5);
+  let i = floor(t);
+  let f = t - i;
+  let f2 = f * f;
+  let f3 = f2 * f;
+  let w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+  let w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+  let w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+  let w3 = f3 / 6.0;
+  let g0 = w0 + w1;
+  let g1 = w2 + w3;
+  let a = i + vec2<f32>(0.5) - vec2<f32>(1.0) + w1 / g0;
+  let b = i + vec2<f32>(0.5) + vec2<f32>(1.0) + w3 / g1;
+  return (tap(a) * g0.x + tap(vec2<f32>(b.x, a.y)) * g1.x) * g0.y
+    + (tap(vec2<f32>(a.x, b.y)) * g0.x + tap(b) * g1.x) * g1.y;
+}
+
+// the field at a point (km), the spline's blend widened by half a cell more, so a corner the water left in
+// the cells is drawn as a curve
 fn cell_at(km: vec2<f32>) -> vec4<f32> {
-  let c = clamp(km / 8.0, vec2<f32>(0.5), u.grid - vec2<f32>(0.5));
-  return fld(c);
+  let c = km / 8.0;
+  let o = 0.45;
+  return 0.25 * (spline(c + vec2<f32>(o, o)) + spline(c + vec2<f32>(-o, o)) + spline(c + vec2<f32>(o, -o)) + spline(c - vec2<f32>(o, o)));
 }
 
 // the drawing's strength of bloom, as stops above the open sea's 0.25 mg/m³
@@ -38,11 +65,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let d = u.p0.x;
   let k = u.p0.y;
   let s1 = vec2<f32>(fract(d * 0.6180339) * 97.0, fract(d * 0.4142135) * 89.0);
-  // the pen's hand, and the brush's, each its own wander, new each drawing
-  let pen = vec2<f32>(noise2(world / 45.0 + s1) - 0.5, noise2(world / 45.0 + s1 + vec2<f32>(31.0, 7.0)) - 0.5) * 7.0;
-  let brush = vec2<f32>(noise2(world / 70.0 - s1) - 0.5, noise2(world / 70.0 - s1 + vec2<f32>(13.0, 3.0)) - 0.5) * 9.0;
-  let fl = cell_at(world + pen);
-  let fc = cell_at(world + brush);
+  // the hand's wander, new each drawing; the pen follows the brush's edge, as one hand laid both
+  let hand = vec2<f32>(noise2(world / 60.0 + s1) - 0.5, noise2(world / 60.0 + s1 + vec2<f32>(31.0, 7.0)) - 0.5) * 6.0;
+  let fc = cell_at(world + hand);
+  let fl = fc;
   let l_line = stops(fl.x);
   let coast_line = fl.w;
   // (derivatives before any branch, as the browser's compiler asks)

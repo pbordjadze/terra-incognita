@@ -73,3 +73,26 @@ straight runs are cut short. The no-iron still looked like the opening for a sec
 was drawn for a while (the check draws only its shots), a drawing went out on a map readied seconds before;
 a skipped drawing now starts its map over. The hold is filmed in open water, where its thread shows. ·
 Conductor: round 6 is the last.
+
+## Round 6 · 2026-12-28 ET · build 9bc2da3e · critic: a fresh critic (via the conductor)
+First: bold, flat and alive; reads as a cartoon, not a filter. | Weakest: the big green masses (the left
+most) have sawtooth polygonal edges, like a coarse grid traced into outlines. | Change, ranked: (1) give the
+bloom's outer edges the same smooth rounded ink as the island's coast; (2) a tap's disc (yellow in a green
+ring, a bullseye) sits nearly still near the compass about 10 s into the hands film and reads as a button:
+let the current carry it and tear it into ribbons; (3) the yellow core's left edge beside the island is still
+a straight vertical with a near-square corner; (4) little straight down-arrows in open water read like rain:
+fewer, longer, only on the jets; (5) the ink outlines are offset from the fills like misregistration: keep
+only if meant. Words: the rules and the museum disagree on the iron's source; two question-and-answer pairs,
+keep at most one; the critic disliked "The rules are above." | Ship: no, close.
+Maker's answer: taken, all five. (1) and (3): the washes and their ink are read from the 8 km cells through
+a cubic B-spline, widened by half a cell, so every level runs round, the corners the water left in the cells
+drawn as curves; the core beside the island now curves round it. (5) was not meant: the pen and the brush
+had each their own wander (up to 8 km apart); now one hand lays both, the ink on the wash's own edge, the
+two wandering together from drawing to drawing. (2): a tap sets a pair of eddies turning either side of its
+patch, which carry it off downstream at some 15 km a day and draw its edges out into a ribbon behind it; by
+12 s it has left the phone. (4): arrows only where the jets themselves (eddies left out) run faster than
+17 km a day, 16 of them, each 9 to 22 segments long, none cut short. Words: the rules and the museum now say
+the same, from SOURCES.md (Quéguiner, Van der Merwe): over the plateau the tides stir iron up from the floor,
+downstream of the islands their rivers and glaciers bring it; the museum's question is gone, so the rules'
+"Where does it go?" is the one pair. "The rules are above." stays: it is a hard rule of the app's voice.
+Checked in full-size frames by the maker. · Conductor: done after six rounds (round 6 the last, as set).

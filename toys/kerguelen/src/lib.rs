@@ -342,7 +342,7 @@ impl Toy for Kerguelen {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Most of the Southern Ocean has nitrate to spare and almost no iron, so it stays blue.",
-            "Kerguelen's meltwater and shallow plateau add iron, and each summer the water blooms. Where does it go?",
+            "The islands' rivers and glaciers wash iron into the sea, and over the plateau the tides stir it up from the floor. Each summer the water blooms. Where does it go?",
             "Downstream, with the current, wound into ribbons by eddies.",
             "Tap to add iron, or hold to drip it in. Drag to stir. The rules are above.",
         ]))

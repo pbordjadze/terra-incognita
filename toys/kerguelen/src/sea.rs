@@ -383,6 +383,17 @@ impl Sea {
         cl(x, y)
     }
 
+    /// How fast the jets alone run at a point (km a day; 0 with the current off), eddies left out.
+    pub fn jet(&self, p: [f32; 2]) -> f32 {
+        if !self.on[CURRENT] {
+            return 0.0;
+        }
+        let i = (p[0] / CELL_KM - 0.5).round().clamp(0.0, (SX - 1) as f32) as usize;
+        let j = (p[1] / CELL_KM - 0.5).round().clamp(0.0, (SY - 1) as f32) as usize;
+        let b = self.base[j * SX + i];
+        b[0].hypot(b[1])
+    }
+
     /// The front an eddy is shed from now: a place downstream of the plateau, on one of the fronts.
     fn shed_eddy(&mut self) {
         if self.eddies.len() >= MAX_EDDIES - 4 {
@@ -431,9 +442,41 @@ impl Sea {
         }
     }
 
-    /// A finger's tap: iron put into the water round a point (km), as a fertilisation experiment does.
+    /// A finger's tap: iron put into the water round a point (km), as a fertilisation experiment does,
+    /// and the water it fell in set moving: a pair of eddies either side of it, turning opposite ways, so
+    /// even in the slow water between the jets the patch is carried off downstream on the jet between
+    /// them and its edges are torn into ribbons round them.
     pub fn seed(&mut self, p: [f32; 2], amount: f32) {
         self.seed_r(p, amount, 34.0);
+        while self.eddies.len() + 2 > MAX_EDDIES {
+            self.eddies.remove(0);
+        }
+        // downstream, a little either way
+        let b = {
+            let i = (p[0] / CELL_KM - 0.5).round().clamp(0.0, (SX - 1) as f32) as usize;
+            let j = (p[1] / CELL_KM - 0.5).round().clamp(0.0, (SY - 1) as f32) as usize;
+            self.base[j * SX + i]
+        };
+        let along = b[1].atan2(b[0]);
+        let along = if b[0].hypot(b[1]) > 1.0 {
+            along
+        } else {
+            std::f32::consts::FRAC_PI_2
+        };
+        let turn = along + (self.rand() - 0.5) * 1.2;
+        let (sn, cs) = turn.sin_cos();
+        let n = [-sn, cs];
+        // close enough that each carries the other along at some 15 km a day
+        let a = 24.0;
+        for (side, sign) in [(1.0f32, 1.0f32), (-1.0, -1.0)] {
+            self.eddies.push(Eddy {
+                p: [p[0] + n[0] * a * 0.85 * side, p[1] + n[1] * a * 0.85 * side],
+                a,
+                s: 42.0 * sign,
+                age: 1.5,
+                life: 26.0,
+            });
+        }
     }
 
     /// Iron put in at `p` (km), spread over about `r` km.

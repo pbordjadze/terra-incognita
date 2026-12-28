@@ -25,7 +25,7 @@ pub fn labels() -> Vec<Exhibit> {
         Exhibit::real(
             "The Kerguelen bloom",
             "KEOPS, Kerguelen Plateau, 2005",
-            "Where does the iron come from? From below: tides stir the plateau, and it blooms in November.",
+            "Over the plateau the tides stir iron up from the sea floor; downstream of the islands, their rivers and glaciers bring it. It blooms in November.",
         )
         .see(
             "Read the satellite study",
