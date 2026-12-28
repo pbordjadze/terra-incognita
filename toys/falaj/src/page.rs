@@ -137,7 +137,7 @@ pub fn sky(b: &mut Brush, m: &Moment) {
             }
             let y = ridge_y(x) - 4.0 - (since * 2.2).min(90.0);
             let fresh = (1.0 - since / 2.0).max(0.0);
-            star(b, [x, y], 3.0 + 2.0 * fresh, 1.0);
+            star(b, [x, y], 4.2 + 2.0 * fresh, 1.0);
             if fresh > 0.0 {
                 b.glint([x, y], 9.0, 0.6 * fresh as f32);
             }

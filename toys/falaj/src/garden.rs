@@ -144,9 +144,16 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
         water(b, corner, [far, foot_y], 3.0, 1.0, drawing);
     }
     // the low crop under the palms: lucerne in tufts
-    crop(b, r, g.palms, i);
+    // a thirsty garden's green goes pale before its palms are hurt: the warning comes early
+    let look = if lost {
+        0.0
+    } else {
+        g.palms
+            .min(0.55 + ((g.wet - DRY) / 0.12).clamp(0.0, 1.0) * 0.45)
+    };
+    crop(b, r, look, i);
     for (k, f) in feet.iter().enumerate() {
-        palm(b, *f, r[3] - r[1], g.palms, i * 7 + k, drawing);
+        palm(b, *f, r[3] - r[1], look, i * 7 + k, drawing);
     }
     // the wall round it, mud brick
     b.outline(&rect(r[0], r[1], r[2], r[3]), 1.3);
@@ -175,10 +182,24 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
         }
     }
     if let Phase::Won(at) = w.phase {
-        let k = w.t - at;
-        for (j, f) in feet.iter().enumerate() {
-            let pulse = ((k * 3.0 - j as f64 * 0.7).sin() * 0.5 + 0.5) as f32;
-            b.glint([f[0], f[1] - (r[3] - r[1]) * 0.62], 16.0, 0.5 * pulse);
+        sparks(b, &feet, r, w.t - at, i);
+    }
+}
+
+/// The won go: gold sparks over a garden's palms, coming and going.
+fn sparks(b: &mut Brush, feet: &[[f64; 2]], r: [f64; 4], k: f64, i: usize) {
+    let mut rng = Rng::new(i as u64 * 41 + 6);
+    for f in feet.iter() {
+        for _ in 0..4 {
+            let c = [
+                f[0] + rng.range(-18.0, 18.0),
+                f[1] - (r[3] - r[1]) * rng.range(0.5, 0.75),
+            ];
+            let ph = rng.range(0.0, std::f64::consts::TAU);
+            let pulse = ((k * 4.0 + ph).sin()).max(0.0);
+            if pulse > 0.05 {
+                spark(b, c, 2.5 + 2.5 * pulse, pulse as f32);
+            }
         }
     }
 }
@@ -289,13 +310,13 @@ fn crown(b: &mut Brush, top: [f64; 2], health: f64, rng: &mut Rng, k: usize, dra
         let base = -std::f64::consts::PI * (0.08 + 0.84 * u);
         // a frond reaching out sideways droops more than one pointing up
         let side = (u - 0.5) * 2.0;
-        let ang = base + side * droop + nod;
+        let ang = base - side * droop + nod;
         let len = rng.range(30.0, 40.0) * (0.75 + 0.25 * health);
         let mid = [
             top[0] + ang.cos() * len * 0.55,
             top[1] + ang.sin() * len * 0.55 - 2.0 * health,
         ];
-        let tipa = ang + side * 0.45 + droop * side.signum() * 0.4;
+        let tipa = ang - side * 0.45 - droop * side.signum() * 0.4;
         let tip = [
             mid[0] + tipa.cos() * len * 0.5,
             mid[1] + tipa.sin() * len * 0.5 + 3.0,
@@ -387,12 +408,12 @@ fn stones(b: &mut Brush, w: &Water, i: usize, r: [f64; 4]) {
     let x0 = if g.side < 0.0 { r[2] - 8.0 } else { r[0] + 8.0 };
     let y = r[1] + 8.0;
     for k in 0..n {
-        let c = [x0 + dir * k as f64 * 11.0, y];
+        let c = [x0 + dir * k as f64 * 12.5, y];
         let used = (g.spent - k as f64).clamp(0.0, 1.0);
-        b.oval(c, [4.4, 3.8], ink::WHITE, 0.7);
+        b.oval(c, [5.2, 4.4], ink::WHITE, 0.7);
         // the stone being spent now is ringed in red while the gate is open
         if g.open && used < 1.0 && (k == 0 || g.spent >= k as f64) {
-            b.ring(c, 6.6, 1.0, ink::VERMILION, 0.95);
+            b.ring(c, 7.6, 1.1, ink::VERMILION, 0.95);
         }
         if used > 0.0 {
             // spent from the edge in, as the half hour runs
@@ -400,7 +421,7 @@ fn stones(b: &mut Brush, w: &Water, i: usize, r: [f64; 4]) {
             let mut pie = vec![c];
             pie.extend(oval(
                 c,
-                [4.4, 3.8],
+                [5.2, 4.4],
                 -std::f64::consts::FRAC_PI_2,
                 -std::f64::consts::FRAC_PI_2 + a,
                 12,
@@ -410,8 +431,8 @@ fn stones(b: &mut Brush, w: &Water, i: usize, r: [f64; 4]) {
     }
     let rented = g.rented.ceil() as usize;
     for k in 0..rented {
-        let c = [x0 + dir * (n + k) as f64 * 11.0, y];
-        b.oval(c, [4.4, 3.8], ink::GOLD, 0.7);
+        let c = [x0 + dir * (n + k) as f64 * 12.5, y];
+        b.oval(c, [5.2, 4.4], ink::GOLD, 0.7);
     }
 }
 
@@ -422,11 +443,11 @@ pub fn gold(b: &mut Brush, w: &Water) {
     }
     let total = w.plan.gold.ceil() as usize;
     for k in 0..total {
-        let c = [SPINE_X + 16.0 + k as f64 * 11.0, 178.0];
+        let c = [SPINE_X + 16.0 + k as f64 * 12.5, 178.0];
         let left = (w.gold - k as f64).clamp(0.0, 1.0);
         b.oval(
             c,
-            [4.4, 3.8],
+            [5.2, 4.4],
             if left > 0.0 { ink::GOLD } else { ink::STONE },
             0.7,
         );
@@ -434,6 +455,14 @@ pub fn gold(b: &mut Brush, w: &Water) {
             b.glint(c, 7.0, 0.35 * left as f32);
         }
     }
+}
+
+/// A gold spark: four rays and a bead.
+fn spark(b: &mut Brush, c: [f64; 2], r: f64, a: f32) {
+    b.pen(&[[c[0] - r, c[1]], [c[0] + r, c[1]]], 0.8, ink::GOLD, a);
+    b.pen(&[[c[0], c[1] - r], [c[0], c[1] + r]], 0.8, ink::GOLD, a);
+    b.dab(c, r * 0.3, ink::ORPIMENT, a);
+    b.glint(c, r * 1.6, 0.3 * a);
 }
 
 /// Gold dust blowing off a garden that has gone dry.

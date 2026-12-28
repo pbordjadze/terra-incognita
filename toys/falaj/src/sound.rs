@@ -494,8 +494,8 @@ impl Synth for Voice {
         for f in 0..frames {
             let a = self.stream();
             let b = self.ring();
-            let l = (a[0] + b[0]) * 3.2;
-            let r = (a[1] + b[1]) * 3.2;
+            let l = (a[0] + b[0]) * 4.0;
+            let r = (a[1] + b[1]) * 4.0;
             let l = l / (1.0 + l.abs());
             let r = r / (1.0 + r.abs());
             if channels >= 2 {
