@@ -2,9 +2,15 @@
 """Terra's manifest is every file the toys it holds load (toys/terra/manifest.json): their manifests
 merged. This writes it from them, or with --check fails when it is out of step (a toy that gained a file,
 or two toys naming one file differently). The check also holds the data to a size: all of it ships in the app, and
-the web page fetches all of it before Terra's first frame, so what one toy brings is every reader's wait.
+the web page fetches it all (the globe's before Terra's first frame, each toy's before its card), so what one toy
+brings is every reader's wait.
 
     python3 tools/toys/terra/manifest.py [--check]
+    python3 tools/toys/terra/manifest.py --later <file>
+
+--later writes the web page's list of what may come after the first frame (tools/toys/web_build.sh): each held
+toy's own files (those not the globe's) as one group, which the page hands Terra together once the whole group
+has come, so a toy finds all its data or none (toy_kit::Arriving; Lanterns reads its plates as it warms).
 """
 import json
 import sys
@@ -53,10 +59,14 @@ if '--check' in sys.argv:
     big = max(own, key=lambda t: own[t])
     print(f'terra data: {total:.1f} MB (at most {MOST_MB}); the most one toy brings, {big}\'s {own[big]:.1f} MB (at most {ONE_TOY_MB})')
     if total > MOST_MB or own[big] > ONE_TOY_MB:
-        sys.exit('terra data: past its size (tools/toys/terra/manifest.py MOST_MB, ONE_TOY_MB): every reader waits for it')
+        sys.exit('terra data: past its size (tools/toys/terra/manifest.py MOST_MB, ONE_TOY_MB): every reader fetches it')
     if out.read_text() != text:
         sys.exit('toys/terra/manifest.json is out of step with the toys: run python3 tools/toys/terra/manifest.py')
     print(f'terra manifest: {len(files)} files, in step')
+elif '--later' in sys.argv:
+    groups = [sorted(n for n in json.loads((ROOT / 'toys' / t / 'manifest.json').read_text())['files'] if n not in OWN)
+              for t in HELD]
+    Path(sys.argv[sys.argv.index('--later') + 1]).write_text(json.dumps([g for g in groups if g], indent=1) + '\n')
 else:
     out.write_text(text)
     print(f'terra manifest: {len(files)} files written')

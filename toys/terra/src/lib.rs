@@ -37,6 +37,8 @@ use doors::Life;
 use rooms::{Room, Shared};
 use veil::Veil;
 
+pub use clock::first_land;
+
 /// The Earth mark: bottom left, as the toy's own mark is bottom right (toy-kit info.rs).
 fn earth_spot(points: [f64; 2]) -> [f64; 2] {
     let m = toy_kit::info::Info::mark_scale(points);

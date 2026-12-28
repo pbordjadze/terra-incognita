@@ -51,7 +51,7 @@ pub mod voice;
 pub mod web;
 
 pub use above::{Above, Sheet};
-pub use assets::{Assets, DirAssets, MemoryAssets};
+pub use assets::{not_yet, Arriving, Assets, DirAssets, MemoryAssets, NotYet};
 pub use audio_file::AudioFile;
 pub use chrome::{About, Feel, Haptic, Reaction, Senses};
 #[cfg(target_arch = "wasm32")]

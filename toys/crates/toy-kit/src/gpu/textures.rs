@@ -244,7 +244,9 @@ fn widen(img: image::DynamicImage, channels: u32) -> Pixels {
         2 => img
             .to_rgba8()
             .into_raw()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|t| [t[0], t[1]])
             .collect(),
         _ => img.to_rgba8().into_raw(),
