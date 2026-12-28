@@ -1,0 +1,25 @@
+[package]
+name = "xiangqi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Xiangqi (a working title): Chinese chess as it is played in the Long Corridor of the Temple of Heaven park, Beijing, by the Asian Xiangqi Federation's laws, for two facing across a phone or one against the toy. Its discs are carved and dyed hide figures behind a lamp-lit screen, as the shadow troupes of Hua County, Shaanxi, carve them."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "xiangqi-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
