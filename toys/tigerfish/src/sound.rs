@@ -297,7 +297,8 @@ impl Voice {
         match i % 4 {
             0 => self.press(root - 24.0, a * 0.8, len * 0.9, -0.2),
             2 => {
-                let third = if root == 0.0 { 4.0 } else { 3.0 + 1.0 };
+                // (both chords major: G and D)
+                let third = 4.0;
                 for s in [root - 12.0, root - 12.0 + third, root - 5.0] {
                     self.press(s, a * 0.42, len * 0.55, -0.15);
                 }

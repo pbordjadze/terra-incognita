@@ -25,7 +25,7 @@ pub const BITE: f64 = 0.2;
 /// How far from a swallow's path a touch may land and still be steered onto it (m).
 pub const ASSIST: f64 = 0.65;
 /// A round: from the sun high to the sun on the hills (s).
-pub const ROUND: f64 = 45.0;
+pub const ROUND: f64 = 40.0;
 /// The most swallows at once.
 pub const MOST: usize = 6;
 
@@ -85,6 +85,8 @@ pub struct Swallow {
     pub last: [f64; 2],
     /// it touched the water on this dip already (one ripple a dip)
     pub wet: bool,
+    /// a loop the loop over a fish that missed it: how far round (0..1), or none
+    pub looping: Option<f64>,
 }
 
 impl Swallow {
@@ -258,6 +260,7 @@ impl Hunt {
             p,
             last: p,
             wet: false,
+            looping: None,
         });
     }
 
@@ -361,6 +364,15 @@ impl Hunt {
             }
             s.last = s.p;
             s.p = s.where_at(s.s, drink);
+            if let Some(k) = s.looping {
+                // round it goes, and on along its line, as the cartoon has it
+                let a = k * std::f64::consts::TAU;
+                let r = 0.16;
+                s.p[0] += s.pass.dir * r * a.sin();
+                s.p[1] += r * (1.0 - a.cos());
+                let k = k + dt / 0.7;
+                s.looping = (k < 1.0).then_some(k);
+            }
             if s.p[1] < 0.06 && !s.wet {
                 s.wet = true;
                 self.events.push(Event::Sip { x: s.p[0] });
@@ -457,6 +469,7 @@ impl Hunt {
                     } else {
                         self.streak = 0;
                         self.events.push(Event::Miss { x });
+                        self.tease(x);
                     }
                     self.splash(x, if caught { 1.0 } else { 1.3 }, 16);
                     self.fish = Fish::Sink;
@@ -520,6 +533,18 @@ impl Hunt {
                     });
                 }
             }
+        }
+    }
+
+    /// A missed swallow nearby loops the loop over the fish.
+    fn tease(&mut self, x: f64) {
+        let near = self
+            .swallows
+            .iter_mut()
+            .filter(|s| s.looping.is_none() && (s.p[0] - x).abs() < 0.9 && s.p[1] < 1.2)
+            .min_by(|a, b| (a.p[0] - x).abs().total_cmp(&(b.p[0] - x).abs()));
+        if let Some(s) = near {
+            s.looping = Some(0.0);
         }
     }
 

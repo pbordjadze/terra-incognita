@@ -219,6 +219,9 @@ fn water(pen: &mut Pen, pose: &Pose, half: f64, bottom: f64) {
         (u / (LENGTH * 0.7)).powi(2) + (v / (LENGTH * 0.24)).powi(2) > 1.0
     };
     let ppp = pen.sheet.ppp;
+    // the rows' breaks traced from the same master each drawing (only the hand's wobble is new), so the
+    // lake's texture shimmers rather than jumps
+    let mut lay = crate::rng::Rng::new(0x5C40DA);
     let s = pen.sheet.s;
     let mut y = -0.06;
     let mut row = 0u32;
@@ -226,11 +229,11 @@ fn water(pen: &mut Pen, pose: &Pose, half: f64, bottom: f64) {
         // the rows close up with depth: the gaps are the light
         let depth = -y;
         let gap = (11.0 - 5.0 * (depth / 1.6).min(1.0)) * ppp / s;
-        let mut x = -half + pen.rng.unit() * 0.1;
+        let mut x = -half + lay.unit() * 0.1;
         while x < half {
-            let len = (0.06 + 0.3 * pen.rng.unit()) * (1.0 + depth);
+            let len = (0.06 + 0.3 * lay.unit()) * (1.0 + depth);
             let e = (x + len).min(half);
-            let skip = 0.03 + 0.12 * pen.rng.unit() * (1.0 - (depth / 1.4).min(0.9));
+            let skip = 0.03 + 0.12 * lay.unit() * (1.0 - (depth / 1.4).min(0.9));
             // a stroke broken where it would cross the fish
             let mut start: Option<f64> = None;
             let mut u = x;
@@ -247,7 +250,7 @@ fn water(pen: &mut Pen, pose: &Pose, half: f64, bottom: f64) {
                 u += 0.02;
             }
             if let Some(s0) = start {
-                let tilt = 0.004 * pen.rng.signed();
+                let tilt = 0.004 * lay.signed();
                 pen.line([s0, y], [e, y + tilt], 0.55);
             }
             x = e + skip;

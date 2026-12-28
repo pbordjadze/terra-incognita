@@ -432,6 +432,22 @@ impl Toy for Tigerfish {
             Some(s.ahead(0.5, drink))
         });
         out.push(("lead".to_string(), self.pt(lead.unwrap_or([0.0, 0.6]))));
+        // and somewhere no swallow will be: a sure miss
+        let edge = self.hunt.half * 0.8;
+        let wide = (0..=8)
+            .map(|k| -edge + 2.0 * edge * k as f64 / 8.0)
+            .max_by(|&a, &b| {
+                let far = |x: f64| {
+                    self.hunt
+                        .swallows
+                        .iter()
+                        .map(|s| (s.ahead(0.45, drink)[0] - x).abs())
+                        .fold(9.0, f64::min)
+                };
+                far(a).total_cmp(&far(b))
+            })
+            .unwrap_or(0.0);
+        out.push(("wide".to_string(), self.pt([wide, 0.5])));
         out
     }
 
