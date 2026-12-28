@@ -442,7 +442,7 @@ impl Toy for Hatchlings {
             self.sea.cam.h as f64 / self.ppp as f64,
         );
         Some(info::Demo::new(
-            "Hatchlings head for the brightest sky. Hold a torch.",
+            "Turtle hatchlings at night. Hold to shine a torch.",
             vec![info::Stroke::hold(0.4, 3.0, [w * 0.78, h * 0.66])],
         ))
     }
@@ -462,13 +462,13 @@ impl Toy for Hatchlings {
             Exhibit::look(
                 "Jeu",
                 "Georges Schwizgebel, Geneva, 2006",
-                "Each frame a whole painting in acrylic on cel, the camera never cutting.",
+                "Every frame a whole painting, acrylic on cel. The camera never cuts.",
             )
             .see("Watch it at the National Film Board of Canada", "https://www.nfb.ca/film/jeu/"),
             Exhibit::sound(
                 "His films' piano and string quartet",
                 "Louis Schwizgebel, piano; Quatuor Ortys",
-                "His films are cut to music chosen first: a piano, a string quartet, a few weighty sounds.",
+                "The music is chosen first, the film cut to it: piano, string quartet, a few weighty sounds.",
             )
             .see(
                 "Read the director's portrait at Swiss Films",
@@ -477,7 +477,7 @@ impl Toy for Hatchlings {
             Exhibit::real(
                 "Hatchlings finding the sea",
                 "Kenneth and Catherine Lohmann, Journal of Experimental Biology, 1996",
-                "Hatchlings crawl to the lower, brighter seaward horizon, away from dark dunes and trees.",
+                "They crawl toward the lower, brighter horizon, away from dark dunes and trees.",
             )
             .see("Read the review", "https://doi.org/10.1242/jeb.199.1.73"),
             Exhibit::place(
@@ -494,9 +494,9 @@ impl Toy for Hatchlings {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "At Tortuguero, Costa Rica, green turtle hatchlings dig out of their nest together at night and crawl straight to the sea.",
-            "They head for the lowest, brightest horizon: the open sea under moon and stars, away from the dark dune.",
-            "A nearer light pulls them astray. Hold a finger on the sand to shine a torch.",
+            "Green turtle hatchlings dig out at Tortuguero, Costa Rica, at night. Which way is the sea?",
+            "Toward the lowest, brightest horizon, away from the dark dune. A nearer light pulls them astray.",
+            "Hold a finger down to shine a torch. The rules are above.",
         ]))
     }
 

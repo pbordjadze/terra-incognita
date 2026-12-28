@@ -486,7 +486,7 @@ impl Toy for Maelstrom {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let s = self.size_pt;
         Some(info::Demo::new(
-            "Saltstraumen's tide races under the bridge. Touch it.",
+            "The tide races through Saltstraumen. Touch the water.",
             vec![info::Stroke::drag(
                 0.3,
                 1.5,
@@ -498,9 +498,9 @@ impl Toy for Maelstrom {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Saltstraumen, Norway: every six hours the tide forces 400 million m³ of sea through a strait 150 m wide, at up to 20 knots.",
-            "Where the race shears past still water it rolls up into whirlpools up to 10 m across, which drift, merge and fade.",
-            "Hold a finger in the water: it's a rock the race tears whirlpools off. Tap the water for eiders. Drag the moon to turn the tide.",
+            "At Saltstraumen, every six hours the tide forces 400 million m³ of sea through a strait 150 m wide.",
+            "Where the race shears past still water it rolls up into whirlpools up to 10 m across. The rules are above.",
+            "Hold a finger in the water to set a rock in the race. Tap for eiders. Drag the moon to turn the tide.",
         ]))
     }
 
@@ -522,13 +522,13 @@ impl Toy for Maelstrom {
             Exhibit::real(
                 "Saltstraumen",
                 "Skjerstad Fjord, Nordland, Norway",
-                "Every six hours the tide forces a whole fjord through a strait 150 m wide, and the race rolls up into whirlpools.",
+                "Every six hours the tide forces a whole fjord through a strait 150 m wide. The race rolls up into whirlpools.",
             )
             .see("Read about Saltstraumen", "https://en.wikipedia.org/wiki/Saltstraumen"),
             Exhibit::place(
                 "Saltstraumen, near Bodø",
                 "At high or low tide, from the bridge or the shore",
-                "About 10 km southeast of Bodø; the race turns and runs again every six hours.",
+                "About 10 km southeast of Bodø. Every six hours the race turns and runs again.",
             )
             .see("Plan a visit", "https://www.visitnorway.com/listings/saltstraumen/502043/"),
         ]

@@ -511,20 +511,21 @@ impl Toy for Throats {
         vec![
             Exhibit::look("Permutations", "John Whitney, UCLA, Los Angeles, 1968", "Dots of light computed on an IBM 360's screen, coloured afterwards on an optical printer.")
                 .see("Watch it at the Computer History Museum", "https://www.youtube.com/watch?v=igmr67t8x4A"),
-            Exhibit::sound("Five Film Exercises", "John and James Whitney, California, 1943–44", "Swinging pendulums wrote the sound straight onto the film's soundtrack, as a variable-area track.")
+            Exhibit::sound("Five Film Exercises", "John and James Whitney, California, 1943–44", "Swinging pendulums wrote the sound straight onto the film, as a variable-area track.")
                 .see("Read about it at Canyon Cinema", "https://canyoncinema.com/catalog/film/?i=5672"),
-            Exhibit::real("Rock, paper, scissors", "Barry Sinervo and Curt Lively, California, 1996", "Orange-throated males beat blue, blue beat yellow, yellow beat orange: no colour wins for long.")
+            Exhibit::real("Rock, paper, scissors", "Barry Sinervo and Curt Lively, California, 1996", "Orange-throated males beat blue, blue beat yellow, yellow beat orange. No colour wins for long.")
                 .see("Read about it at UC Santa Cruz", "https://news.ucsc.edu/2010/02/evolutionary-game-of-rock-paper-scissors-may-lead-to-new-species/"),
-            Exhibit::place("Rocky California hillsides", "April and May, on a sunny morning", "Watch sunny rocks for males doing push-ups; in the park they live on Anacapa and Santa Cruz.")
+            Exhibit::place("Rocky California hillsides", "April and May, on a sunny morning", "Watch sunny rocks for males doing push-ups. In the park they live on Anacapa and Santa Cruz.")
                 .see("Meet them at Channel Islands National Park", "https://www.nps.gov/chis/learn/nature/side-blotched-lizard.htm"),
         ]
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "On California hillsides, male side-blotched lizards have orange, blue or yellow throats. Each dot is one lizard guarding its patch.",
-            "Orange beats blue, blue beats yellow, yellow beats orange, like rock, paper, scissors. Nothing wins for long: the colours chase each other in spirals. The rules are above: switch one off to see what it does.",
-            "Each stroke you draw pours in the next colour.",
+            "Each dot is a male side-blotched lizard on a California hillside. Its throat is orange, blue or yellow.",
+            "Orange beats blue, blue beats yellow, yellow beats orange. Which colour wins?",
+            "None for long: the colours chase each other in spirals. The rules are above.",
+            "Draw to pour in the next colour.",
         ]))
     }
 

@@ -10,6 +10,13 @@ use crate::veil::Lay;
 pub const RISE: f64 = 0.38;
 /// Seconds for a card to grow to the glass (or shrink back).
 pub const GROW: f64 = 0.55;
+/// The least time between two cards rising or changing toys (a new toy's, or one put away and touched again):
+/// a card is a large patch of the screen changing at once, its dark glass over the bright Earth and a dark
+/// toy's picture after a bright one's, so lights hopped faster than this flashed past WCAG 2.3.1's three a
+/// second (access 4: Marsh and Calving touched three times a second, four flashes a second, with the card
+/// falling halfway and rising again at each). A light touched sooner still rings at once; its card comes when
+/// the time is up (`Terra::raise_card`), the last one touched if several.
+pub const RAISE_GAP: f64 = 0.4;
 
 /// The card's shape at rest, in points (left, top, right, bottom): the card, its picture, and the box its
 /// words go in.
@@ -36,29 +43,72 @@ const NARROWEST: f64 = 280.0;
 /// under the marks less `OPEN` for the Earth above it; where that room is too short for a card `NARROWEST`
 /// wide and the screen is wide (a phone on its side), it stands at the right, from under the ⓘ mark to near
 /// the foot, and the Earth is open beside it.
+///
+/// The words get the rows they wrap to (`card_words`: the longest of every toy's, at that width and size), and the
+/// picture gives up height to them: over the Earth, down to what keeps `OPEN_PART` of it open above the card and the
+/// chosen light clear of it; beside it, once the card has widened (to `BESIDE_MOST` of the screen), down to what keeps
+/// the card under the marks; never past a `STRIP` (steam press access 5: at the largest text the words of most toys
+/// ran past the card's foot on every phone).
 pub fn shape(points: [f64; 2], text: f64) -> Shape {
     let [w, h] = points;
     let pad = 10.0;
-    let words_h = 20.0 + 88.0 * text.max(1.0);
+    // the words' room before they wrap, which sets the card as it always was
+    let base = 20.0 + 88.0 * text.max(1.0);
     // the widest card whose height fits between `top` and `foot`
-    let fits = |top: f64, foot: f64| ((h - top - foot - pad - words_h) / 0.6).floor();
+    let fits = |top: f64, foot: f64| ((h - top - foot - pad - base) / 0.6).floor();
     let beside = w > h && fits(TOP + OPEN, FOOT) < NARROWEST;
-    let (cw, x0, y1) = if beside {
-        let cw = fits(TOP, 16.0).min(w * 0.45 - 16.0).clamp(160.0, 400.0);
+    let words_h = |cw: f64| base.max(20.0 + crate::card_words::need(cw - 36.0, text));
+    let (cw, x0, y1, top) = if beside {
+        let mut cw = fits(TOP, 16.0).min(w * 0.45 - 16.0).clamp(160.0, 400.0);
+        // wider until the words and a picture three tenths of it fit, as far as the Earth beside it allows
+        let most = (w * BESIDE_MOST - 60.0).clamp(cw, 400.0);
+        let room = h - 16.0 - TOP - pad;
+        while cw < most && words_h(cw) + (cw * 0.3).round() > room {
+            cw = (cw + 8.0).min(most);
+        }
         // (60: clear of a notch or island on that side)
-        (cw, w - 60.0 - cw, h - 16.0)
+        (cw, w - 60.0 - cw, h - 16.0, TOP)
     } else {
         let cw = (w - 32.0).min(400.0).min(fits(TOP + OPEN, FOOT)).max(160.0);
-        (cw, (w - cw) / 2.0, h - FOOT)
+        // (a short screen narrows the card for its words' room: where they need more, the picture gives way instead,
+        // so the card is never narrowed past a postcard's width for them)
+        let cw = if words_h(cw) > base {
+            cw.max((w - 32.0).min(NARROWEST))
+        } else {
+            cw
+        };
+        // (`open` leaves 60 points at the top and 40 above the card; and the chosen light, brought up as far as the
+        // whole Earth lets it, 0.85 of its radius from the middle (`atlas::within`, the kit's `View::layout`), stays
+        // clear above it: 36 points, as Waitomo's, at 38° S, comes up only to 18 short of that)
+        let reach = h / 2.0 - 0.85 * (w.min(h) / 2.0 - 14.0).max(40.0) + 36.0;
+        (cw, (w - cw) / 2.0, h - FOOT, (100.0 + OPEN_PART).max(reach))
     };
-    let pic_h = (cw * 0.6).round();
-    let y0 = y1 - (pad + pic_h + words_h);
+    let words_h = words_h(cw);
+    // the card as it would be with its words' old room: what they need more takes the room above it, down to `top`
+    // over the Earth (never lower than it was) or to the marks beside it, then the picture's height
+    let pic0 = (cw * 0.6).round();
+    let was = y1 - (pad + pic0 + base);
+    let limit = if beside { TOP } else { top.min(was) };
+    let pic_h = pic0
+        .min((y1 - limit - pad - words_h).floor())
+        .max(STRIP.min(pic0));
+    // never above the marks: on a short screen at the largest text the words are given what is left (and on a
+    // screen too small for a card under them, the card keeps the right way up)
+    let y0 = (y1 - (pad + pic_h + words_h)).max(TOP.min(y1 - (pad + pic_h + 20.0)));
+    let foot = (y1 - 8.0).max(y0 + pad + pic_h + 12.0);
     Shape {
-        card: [x0, y0, x0 + cw, y1],
+        card: [x0, y0, x0 + cw, y1.max(foot + 8.0)],
         pic: [x0 + pad, y0 + pad, x0 + cw - pad, y0 + pad + pic_h],
-        words: [x0 + 18.0, y0 + pad + pic_h + 12.0, x0 + cw - 18.0, y1 - 8.0],
+        words: [x0 + 18.0, y0 + pad + pic_h + 12.0, x0 + cw - 18.0, foot],
     }
 }
+
+/// The least open part of the Earth (`open`) kept over a card whose words have taken room from its picture.
+const OPEN_PART: f64 = 100.0;
+/// The widest a card beside the Earth grows for its words, a share of the screen less its 60-point edge.
+const BESIDE_MOST: f64 = 0.55;
+/// The least picture: a strip of the toy (a short screen at the largest text).
+const STRIP: f64 = 36.0;
 
 /// The open part of the Earth while a card is up (left, top, right, bottom, in points): above the card, or
 /// beside it on a phone on its side; and the spot in it where the chosen light is brought.
@@ -170,17 +220,112 @@ mod tests {
         assert!(below.card[1] >= 2532.0);
     }
 
+    /// Phones upright and on their side, small and large, an iPad both ways, a laptop's window.
+    const SCREENS: [[f64; 2]; 17] = [
+        [375.0, 667.0],
+        [360.0, 640.0],
+        [390.0, 844.0],
+        [440.0, 956.0],
+        [667.0, 375.0],
+        [640.0, 360.0],
+        [844.0, 390.0],
+        [932.0, 430.0],
+        [1024.0, 1366.0],
+        [1366.0, 1024.0],
+        [1440.0, 900.0],
+        // short windows (a browser's, an old SE), upright and on their side (the fresh reviewer's)
+        [320.0, 568.0],
+        [390.0, 500.0],
+        [412.0, 450.0],
+        [450.0, 412.0],
+        [1280.0, 600.0],
+        [800.0, 600.0],
+    ];
+
     #[test]
-    fn larger_text_raises_the_card_and_keeps_the_picture() {
+    fn every_toys_words_fit_its_card_at_every_text_size() {
+        // (steam press access 5: at the largest text the words of 31 of the 50 toys ran past the card's foot on an
+        // iPhone SE, all 50 on a phone on its side; measured in Inter at the frames' sizes, tools/kit/shell_text.py)
+        for pts in SCREENS {
+            for text in [1.0, 1.2, 1.4, 1.7] {
+                let s = shape(pts, text);
+                let what = format!("{pts:?} at {text}: {s:?}");
+                let (w, h) = (s.words[2] - s.words[0], s.words[3] - s.words[1]);
+                let need = crate::card_words::need(w, text);
+                // on the screen, under the marks, the right way up, a picture and words in order
+                assert!(
+                    s.card[1] >= TOP - 1e-9 && s.card[3] <= pts[1] - 16.0,
+                    "{what}"
+                );
+                assert!(s.card[0] >= 16.0 && s.card[2] <= pts[0] - 16.0, "{what}");
+                assert!(
+                    s.pic[3] - s.pic[1] >= STRIP && s.pic[3] < s.words[1],
+                    "{what}"
+                );
+                // (a screen 450 points tall or less, past the default size, can't hold the longest words under the
+                // marks: filed for Paul, steam press LOG; there the card reaches the marks with a strip of picture)
+                if pts[1] <= 450.0 && text > 1.1 && h < need - 1e-9 {
+                    assert!(s.card[1] <= TOP + 1.0, "{what}");
+                    assert_eq!(s.pic[3] - s.pic[1], STRIP, "{what}");
+                    continue;
+                }
+                assert!(
+                    h >= need - 1e-9,
+                    "{what}: words {w} wide, {h} tall, need {need}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn at_the_default_size_an_upright_card_is_as_it_was() {
+        // (its words had room for every toy's at the default size, so nothing gives way: main's shape before
+        // access 5, its upright branch)
+        for pts in SCREENS.into_iter().chain([[300.0, 410.0], [500.0, 600.0]]) {
+            let [w, h] = pts;
+            let fits = ((h - TOP - OPEN - FOOT - 10.0 - 108.0) / 0.6).floor();
+            if w > h && fits < NARROWEST {
+                continue;
+            }
+            let cw = (w - 32.0).min(400.0).min(fits).max(160.0);
+            let pic = (cw * 0.6).round();
+            let y0 = h - FOOT - (10.0 + pic + 108.0);
+            // (where the words wrap past the old room even at the default size, a narrow card, they get it)
+            if crate::card_words::need(cw - 36.0, 1.0) > 88.0 {
+                continue;
+            }
+            let s = shape(pts, 1.0);
+            assert_eq!(
+                s.card,
+                [(w - cw) / 2.0, y0, (w + cw) / 2.0, h - FOOT],
+                "{pts:?}"
+            );
+            assert_eq!(s.pic[3] - s.pic[1], pic, "{pts:?}");
+        }
+    }
+
+    #[test]
+    fn larger_text_raises_the_card_and_the_picture_gives_way_last() {
         let pts = [393.0, 852.0];
         let (a, b) = (shape(pts, 1.0), shape(pts, 1.7));
-        // the foot stays, the card rises, the picture keeps its size, the words get the room
+        // the foot stays, the card rises, the words get the room
         assert_eq!(a.card[3], b.card[3]);
         assert!(b.card[1] < a.card[1]);
-        assert_eq!(a.pic[3] - a.pic[1], b.pic[3] - b.pic[1]);
-        assert!((b.words[3] - b.words[1]) - (a.words[3] - a.words[1]) > 60.0);
-        // and still leaves the top of the Earth open
-        assert!(b.card[1] > 852.0 * 0.4);
+        assert!((b.words[3] - b.words[1]) - (a.words[3] - a.words[1]) > 100.0);
+        // the picture gives up height only where the Earth above would be lost: on a tall phone a little, on an SE
+        // more, never past a strip, and never the card's width
+        let tall = b.pic[3] - b.pic[1];
+        assert!(tall >= 0.5 * (b.pic[2] - b.pic[0]), "{b:?}");
+        let se = shape([375.0, 667.0], 1.7);
+        assert!(se.pic[3] - se.pic[1] < tall && se.pic[3] - se.pic[1] >= STRIP);
+        assert_eq!(
+            se.card[2] - se.card[0],
+            shape([375.0, 667.0], 1.0).card[2] - shape([375.0, 667.0], 1.0).card[0]
+        );
+        // on its side the card widens for its words instead, the Earth still beside it
+        let (a, b) = (shape([844.0, 390.0], 1.0), shape([844.0, 390.0], 1.7));
+        assert!(b.card[2] - b.card[0] > a.card[2] - a.card[0]);
+        assert!(b.card[0] >= 844.0 * (1.0 - BESIDE_MOST));
     }
 
     #[test]
