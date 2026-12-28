@@ -1,6 +1,6 @@
 //! The fiesta round the dance: the crowd packed on every side as the cartoonist packed his weekend
-//! panels, one face among them his own kind of joke (it waves when a round beats the best), the town
-//! behind (the church front, coconut palms, a house on stilts), and over it all the strings of paper
+//! panels, one face among them his own kind of joke (it waves when a round beats the best), the palms
+//! behind, and over it all the strings of paper
 //! flags a round hangs, a bar a flag, with a star lantern where the best round reached.
 
 use crate::dance::FLAGS_MAX;
@@ -126,7 +126,7 @@ fn watcher(p: &mut Pencil, w: &Watcher, pose: &Pose, d: i64, hidden: bool, wave:
     let sitting = w.kind == 9;
     let tall = w.tall * s;
     let front = !(sitting || w.kind == 8);
-    let r = 0.14 * s * if sitting { 1.15 } else { 1.0 };
+    let r = 0.17 * s * if sitting { 1.1 } else { 1.0 };
     let sh = [
         base[0],
         base[1] + tall * if sitting { 0.62 } else { 0.82 } + bob,
@@ -270,99 +270,19 @@ pub fn ground(p: &mut Pencil) {
     p.touch = touch;
 }
 
-/// The town behind the crowd, drawn lighter: the church front, a house on stilts, the palms.
+/// Behind the crowd, coconut palms, drawn lighter, their crowns over the heads among the flags.
 pub fn town(p: &mut Pencil) {
     let touch = p.touch;
     p.touch = 0.5;
-    let z = 7.5;
+    let z = 5.6;
     let s = depth(z);
-    let g = v(0.0, 0.0, z);
-    // the church front: a gable, a door, a bell tower to one side
-    let (w, h) = (2.2 * s, 3.4 * s);
-    let l = g[0] - 0.4 * s;
-    p.path(
-        &[
-            [l - w, g[1]],
-            [l - w, g[1] + h],
-            [l, g[1] + h + 1.1 * s],
-            [l + w, g[1] + h],
-            [l + w, g[1]],
-        ],
-        1.3,
-        1.0,
-    );
-    p.path(
-        &[
-            [l - 0.45 * s, g[1]],
-            [l - 0.45 * s, g[1] + 1.4 * s],
-            [l, g[1] + 1.75 * s],
-            [l + 0.45 * s, g[1] + 1.4 * s],
-            [l + 0.45 * s, g[1]],
-        ],
-        1.2,
-        1.0,
-    );
-    p.circle([l, g[1] + h - 0.1 * s], 0.32 * s, 1.1, 1.0);
-    let tx = l + w + 0.1 * s;
-    p.path(
-        &[
-            [tx, g[1]],
-            [tx, g[1] + h + 1.6 * s],
-            [tx + 1.1 * s, g[1] + h + 1.6 * s],
-            [tx + 1.1 * s, g[1]],
-        ],
-        1.2,
-        1.0,
-    );
-    p.path(
-        &[
-            [tx - 0.1 * s, g[1] + h + 1.6 * s],
-            [tx + 0.55 * s, g[1] + h + 2.5 * s],
-            [tx + 1.2 * s, g[1] + h + 1.6 * s],
-        ],
-        1.2,
-        1.0,
-    );
-    p.circle([tx + 0.55 * s, g[1] + h + 0.9 * s], 0.22 * s, 1.0, 1.0);
-    // a house of bamboo and nipa on its stilts, to the left
-    let hx = g[0] - 3.9 * s;
-    let floor = g[1] + 1.0 * s;
-    for k in 0..4 {
-        let x = hx - 0.9 * s + k as f64 * 0.6 * s;
-        p.line([x, g[1]], [x, floor], 1.0, 1.0);
-    }
-    p.path(
-        &[
-            [hx - 1.0 * s, floor],
-            [hx - 1.0 * s, floor + 1.0 * s],
-            [hx + 1.0 * s, floor + 1.0 * s],
-            [hx + 1.0 * s, floor],
-            [hx - 1.0 * s, floor],
-        ],
-        1.1,
-        1.0,
-    );
-    p.path(
-        &[
-            [hx - 1.4 * s, floor + 0.9 * s],
-            [hx, floor + 2.1 * s],
-            [hx + 1.4 * s, floor + 0.9 * s],
-        ],
-        1.2,
-        1.0,
-    );
-    let roof = [hx, floor + 1.5 * s];
-    p.hatch(
-        [hx - 1.4 * s, floor + 0.9 * s],
-        [hx + 1.4 * s, floor + 2.1 * s],
-        -1.4,
-        6.0,
-        0.8,
-        &|q| q[1] - (floor + 0.9 * s) < (1.2 * s) * (1.0 - (q[0] - roof[0]).abs() / (1.4 * s)),
-        &|_| 0.7,
-    );
-    for (x, tall, lean) in [(-5.6, 6.2, -0.25), (4.6, 7.0, 0.3), (-2.6, 5.4, 0.12)] {
-        palm(p, v(x, 0.0, z + 0.5), tall * s, lean);
+    for (x, tall, lean) in [
+        (-1.95, 1.9, -0.18),
+        (-0.55, 1.6, 0.1),
+        (1.0, 1.75, -0.08),
+        (2.1, 2.0, 0.2),
+    ] {
+        palm(p, v(x, 0.0, z), tall * s, lean);
     }
     p.touch = touch;
 }
@@ -377,21 +297,25 @@ fn palm(p: &mut Pencil, foot: [f64; 2], tall: f64, lean: f64) {
         })
         .collect();
     let off = |q: [f64; 2], d: f64| [q[0] + d, q[1]];
-    let left: Vec<[f64; 2]> = pts.iter().map(|&q| off(q, -0.09)).collect();
-    let right: Vec<[f64; 2]> = pts.iter().map(|&q| off(q, 0.09)).collect();
+    let left: Vec<[f64; 2]> = pts.iter().map(|&q| off(q, -0.05)).collect();
+    let right: Vec<[f64; 2]> = pts.iter().map(|&q| off(q, 0.05)).collect();
     p.path(&left, 1.1, 1.0);
     p.path(&right, 1.1, 1.0);
     for q in pts.iter().skip(1).step_by(1) {
-        p.line(off(*q, -0.09), off(*q, 0.09), 0.8, 0.8);
+        p.line(off(*q, -0.05), off(*q, 0.05), 0.8, 0.8);
     }
     let top = pts[n];
+    let crown = 1.0;
     for k in 0..8 {
         let a = k as f64 / 8.0 * TAU + 0.3;
-        let len = 1.1 + 0.3 * (k as f64 * 1.3).sin();
-        let tip = [top[0] + len * a.cos(), top[1] + 0.6 * len * a.sin() - 0.35];
+        let len = (0.55 + 0.15 * (k as f64 * 1.3).sin()) * crown;
+        let tip = [
+            top[0] + len * a.cos(),
+            top[1] + 0.6 * len * a.sin() - 0.3 * crown,
+        ];
         let mid = [
             top[0] + 0.55 * len * a.cos(),
-            top[1] + 0.35 * len * a.sin() + 0.15,
+            top[1] + 0.35 * len * a.sin() + 0.12 * crown,
         ];
         p.path(&[top, mid, tip], 1.1, 1.0);
         // the leaflets along it
@@ -401,7 +325,7 @@ fn palm(p: &mut Pencil, foot: [f64; 2], tall: f64, lean: f64) {
                 top[0] + (tip[0] - top[0]) * u,
                 mid[1] + (tip[1] - mid[1]) * u * u,
             ];
-            p.line(q, [q[0] + 0.05 * a.cos(), q[1] - 0.22], 0.7, 0.8);
+            p.line(q, [q[0] + 0.05 * a.cos(), q[1] - 0.15 * crown], 0.7, 0.8);
         }
     }
 }

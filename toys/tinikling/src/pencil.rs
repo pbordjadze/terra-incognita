@@ -295,4 +295,20 @@ impl<'a> Pencil<'a> {
             PAPER,
         );
     }
+
+    /// Draws larger about the world point `b` by `k` from now (a cartoonist's hero a size up); gives
+    /// back the sheet as it was, for `unzoom`.
+    pub fn zoom(&mut self, b: [f64; 2], k: f64) -> Sheet {
+        let old = self.sheet;
+        self.sheet.origin = [
+            old.origin[0] + b[0] * old.s * old.k * (1.0 - k),
+            old.origin[1] - b[1] * old.s * (1.0 - k),
+        ];
+        self.sheet.s = old.s * k;
+        old
+    }
+
+    pub fn unzoom(&mut self, old: Sheet) {
+        self.sheet = old;
+    }
 }

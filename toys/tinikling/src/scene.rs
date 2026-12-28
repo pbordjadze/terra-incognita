@@ -48,6 +48,8 @@ pub struct Pose {
     pub resting: bool,
     /// a perfect step's landing marks (1 just landed, fading to 0)
     pub spark: f64,
+    /// any step's dust (1 just landed, fading to 0)
+    pub dust: f64,
 }
 
 /// The two bamboo poles and their blocks.
@@ -208,7 +210,7 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
     );
     let waist = [base[0], base[1] + 0.9];
     let sh = [base[0], base[1] + 1.2];
-    let head_c = [base[0], base[1] + 1.4];
+    let head_c = [base[0], base[1] + 1.43];
     let hem = base[1] + 0.4 + 0.04 * pose.up;
     let down = if pose.left_foot { -1.0 } else { 1.0 };
     let lift = 0.12 + 0.22 * pose.up + if caught { 0.3 } else { 0.0 };
@@ -336,7 +338,7 @@ fn face_and_marks(p: &mut Pencil, b: &Body, pose: &Pose, head_c: [f64; 2], x: f6
     figure::head(
         p,
         head_c,
-        0.14,
+        0.19,
         figure::Head {
             hair: Hair::Bun,
             front: true,
@@ -349,29 +351,66 @@ fn face_and_marks(p: &mut Pencil, b: &Body, pose: &Pose, head_c: [f64; 2], x: f6
         // her yelp: three little strokes over her head
         for k in 0..3 {
             let a = PI * 0.5 + (k as f64 - 1.0) * 0.5;
-            let c = [head_c[0], head_c[1] + 0.12];
+            let c = [head_c[0], head_c[1] + 0.2];
             p.line(
                 [c[0] + 0.14 * a.cos(), c[1] + 0.14 * a.sin()],
-                [c[0] + 0.28 * a.cos(), c[1] + 0.28 * a.sin()],
-                1.3,
+                [c[0] + 0.3 * a.cos(), c[1] + 0.3 * a.sin()],
+                1.4,
                 1.0,
             );
         }
+        if pose.caught < 0.6 {
+            // where the poles met her ankle: the cartoonist's star of a knock
+            star(
+                p,
+                v(0.0, 0.08, -0.15),
+                0.12 + 0.1 * (1.0 - pose.caught / 0.6),
+            );
+        }
     }
-    if pose.spark > 0.0 {
-        // a perfect step: the cartoonist's landing marks round the foot
+    if pose.dust > 0.0 {
+        // the plaza's dust puffing up round the foot that landed: more on a perfect step
         let f = v(x + down * 0.1 * OUT, 0.0, 0.0);
-        for k in 0..5 {
-            let a = PI * (0.1 + 0.2 * k as f64);
-            let (r0, r1) = (0.14, 0.14 + 0.16 * pose.spark);
-            p.line(
-                [f[0] + r0 * a.cos(), f[1] + r0 * a.sin() * 0.6],
-                [f[0] + r1 * a.cos(), f[1] + r1 * a.sin() * 0.6],
-                1.2,
-                1.0,
-            );
+        let k = pose.dust;
+        let n = if pose.spark > 0.0 { 5 } else { 3 };
+        for i in 0..n {
+            let side = if i % 2 == 0 { -1.0 } else { 1.0 };
+            let u = (i / 2) as f64;
+            let c = [
+                f[0] + side * (0.12 + 0.1 * u) * (1.4 - 0.4 * k),
+                f[1] + 0.04 + 0.05 * u + 0.08 * (1.0 - k),
+            ];
+            p.circle(c, 0.035 + 0.02 * u + 0.03 * (1.0 - k), 1.0, k);
+        }
+        if pose.spark > 0.0 {
+            for i in 0..5 {
+                let a = PI * (0.1 + 0.2 * i as f64);
+                let (r0, r1) = (0.2, 0.2 + 0.18 * pose.spark);
+                p.line(
+                    [f[0] + r0 * a.cos(), f[1] + r0 * a.sin() * 0.7],
+                    [f[0] + r1 * a.cos(), f[1] + r1 * a.sin() * 0.7],
+                    1.3,
+                    1.0,
+                );
+            }
         }
     }
+}
+
+/// A star of a knock: points out from `c`, `r` across.
+fn star(p: &mut Pencil, c: [f64; 2], r: f64) {
+    let pts: Vec<[f64; 2]> = (0..=14)
+        .map(|k| {
+            let a = k as f64 / 14.0 * TAU + 0.2;
+            let rr = if k % 2 == 0 { r } else { r * 0.45 };
+            [c[0] + rr * a.cos(), c[1] + rr * a.sin()]
+        })
+        .collect();
+    for q in &pts {
+        p.paper(*q, r * 0.2);
+    }
+    p.paper(c, r * 0.6);
+    p.path(&pts, 1.5, 1.0);
 }
 
 /// Which way a foot is: the dancer's `Side` as the pose's flag.

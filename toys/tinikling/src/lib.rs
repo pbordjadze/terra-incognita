@@ -100,7 +100,12 @@ impl Tinikling {
             pulse,
             wave,
             resting: d.mode == Mode::Rest,
-            spark: (1.0 - (t - self.sparked) / 0.3).clamp(0.0, 1.0),
+            spark: (1.0 - (t - self.sparked) / 0.6).clamp(0.0, 1.0),
+            dust: if t >= d.hop.at + d.hop.air {
+                (1.0 - (t - d.hop.at - d.hop.air) / 0.3).clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
         }
     }
 
@@ -118,7 +123,10 @@ impl Tinikling {
         p.touch = 1.0;
         scene::clapper(&mut p, &pose, true, 11);
         scene::poles(&mut p, &pose);
+        // the dancer a size up, as a cartoonist draws the one the panel is about
+        let old = p.zoom(scene::v(pose.x * scene::OUT, 0.0, 0.0), 1.2);
         scene::dancer(&mut p, &pose);
+        p.unzoom(old);
         scene::clapper(&mut p, &pose, false, 12);
         self.crowd.draw(&mut p, &pose, d, false);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
