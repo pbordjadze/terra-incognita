@@ -8,7 +8,7 @@ pub const DEMO: &str = "Birds wake with the dawn. Tap the land to set yours.";
 pub const RULES_TEXT: [&str; 3] = [
     "Birds sing as first light reaches them, so a band of song runs west round the Earth with the dawn.",
     "Who starts it? The birds with the biggest eyes, who see in the least light.",
-    "Tap the land to set your bird. It sings when the dawn reaches it, beside everyone else's. Drag to turn. The rules are above.",
+    "Tap the land to set your bird; it sings when the dawn reaches it. Everyone with this open shares one Earth. Drag to turn it. The rules are above.",
 ];
 
 pub fn style() -> info::Style {

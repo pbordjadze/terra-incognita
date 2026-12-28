@@ -63,9 +63,13 @@ fn record(tex: texture_2d<f32>, at: vec2f, w: vec4f, filt: vec3f) -> f32 {
     let uv = (at + w.xy) / dim;
     let c = textureSampleLevel(tex, samp, uv, 0.0).rgb;
     // the positive print's own contrast over the negative's
-    var v = pow(silver(dot(c, filt)), 1.4) * w.z;
-    v *= 1.0 + 0.16 * grain(at, w.w) * (0.4 + v);
+    var v = pow(silver(dot(c, filt)), 1.4);
+    // the print's base never quite clear: a little light even through the blackest silver, grain and all
+    v = (0.035 + 0.965 * v) * w.z;
+    v *= 1.0 + 0.2 * grain(at, w.w) * (0.6 + v);
+    // dust on the print stops light; a fleck of dirt on the negative lets it through
     v *= 1.0 - 0.85 * dust(at, w.w);
+    v += 0.7 * dust(at + vec2f(311.0, 97.0), w.w + 0.5);
     return clamp(v, 0.0, 1.2);
 }
 

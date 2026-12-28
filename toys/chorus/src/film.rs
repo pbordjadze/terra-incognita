@@ -60,8 +60,6 @@ pub struct Film {
     size: [u32; 2],
     pub painter: Painter,
     last: Option<i64>,
-    /// the gate's weave and the arc's flicker, from the exposure's number
-    rng: u32,
 }
 
 fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
@@ -278,7 +276,6 @@ impl Film {
             size,
             painter: Painter::with_format(gpu, RECORD),
             last: None,
-            rng: 0x2B0B_1906,
         })
     }
 
@@ -341,11 +338,15 @@ impl Film {
         }
     }
 
-    fn next_rng(&mut self) -> f32 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 17;
-        self.rng ^= self.rng << 5;
-        (self.rng >> 8) as f32 / (1u32 << 24) as f32
+    /// A number 0..1 for exposure `k`'s `what`: the same for the same exposure however many frames were drawn.
+    fn roll(k: i64, what: u32) -> f32 {
+        let mut h = (k as u32) ^ what.wrapping_mul(0x9E37_79B9) ^ 0x2B0B_1906;
+        h ^= h >> 16;
+        h = h.wrapping_mul(0x7FEB_352D);
+        h ^= h >> 15;
+        h = h.wrapping_mul(0x846C_A68B);
+        h ^= h >> 16;
+        (h >> 8) as f32 / (1u32 << 24) as f32
     }
 
     /// Exposure `k` of the scene as it is now: the Earth (`view` in points, `ppp` pixels a point, `sun` its
@@ -369,7 +370,7 @@ impl Film {
         gpu.queue
             .write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&u));
         let i = k.rem_euclid(2) as usize;
-        let (wx, wy, fl) = (self.next_rng(), self.next_rng(), self.next_rng());
+        let (wx, wy, fl) = (Self::roll(k, 1), Self::roll(k, 2), Self::roll(k, 3));
         let r = &mut self.records[i];
         r.weave = [(wx - 0.5) * 0.9, (wy - 0.5) * 0.9];
         r.flicker = 0.965 + 0.05 * fl;

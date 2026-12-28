@@ -68,7 +68,7 @@ impl Gramophone {
             voices: [Whistle::default(); VOICES],
             noise: Noise::new(0x5E1B_0221),
             hp: OnePole(0.0),
-            lp: [OnePole(0.0), OnePole(0.0)],
+            lp: [OnePole(0.0), OnePole(0.0), OnePole(0.0)],
             res: [Svf::default(), Svf::default()],
             hiss: OnePole(0.0),
             crack: 0.0,
@@ -153,7 +153,7 @@ struct Horn {
     voices: [Whistle; VOICES],
     noise: Noise,
     hp: OnePole,
-    lp: [OnePole; 2],
+    lp: [OnePole; 3],
     res: [Svf; 2],
     hiss: OnePole,
     crack: f32,
@@ -220,9 +220,7 @@ impl Synth for Horn {
             let band = x - low;
             let a = self.res[0].tick(band, 1100.0, 1.6, sr).band;
             let b = self.res[1].tick(band, 2700.0, 2.2, sr).band;
-            let mut y = band * 0.55 + a * 0.5 + b * 0.45;
-            y = self.lp[0].low(y, 4300.0, sr);
-            y = self.lp[1].low(y, 5200.0, sr);
+            let y = band * 0.55 + a * 0.5 + b * 0.45;
             // the wax: hiss, a crackle now and then, a soft thump as the cylinder comes round
             let hiss = self.hiss.low(self.noise.white(), 2800.0, sr) * 0.03;
             if self.noise.uniform() < 7.0 / sr {
@@ -234,7 +232,12 @@ impl Synth for Horn {
                 .low(self.crack * self.noise.white(), 3500.0, sr);
             let thump =
                 0.012 * voice::sine(self.rev * 2.0) * (-12.0 * (self.rev * 2.0).fract()).exp();
-            let s = voice::soft(y * 1.4 + hiss + crack * 0.6 + thump);
+            // the reproducer plays the wax's noise through the same horn as the song
+            let mut z = y * 1.4 + hiss + crack * 0.6 + thump;
+            z = self.lp[0].low(z, 4000.0, sr);
+            z = self.lp[1].low(z, 4600.0, sr);
+            z = self.lp[2].low(z, 5200.0, sr);
+            let s = voice::soft(z * 1.25);
             let s = voice::settled(s.clamp(-0.98, 0.98));
             voice::put(frame, s, s);
         }
