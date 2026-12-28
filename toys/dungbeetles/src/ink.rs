@@ -173,19 +173,20 @@ fn marks(pen: &mut Pen, g: &Game, s: &Score) {
         for (j, m) in marks.into_iter().enumerate() {
             pen.ring(m.at, 11.0 * u, 2.0 * u, ink(i, 0.9));
             let cheer = s.cheer.filter(|c| c.seat == i);
-            // the newest won ring, and in a match's win each ring in turn, again and again
+            // the newest won ring fills with a beat; in a match's win each ring then swells in turn, again
+            // and again
+            let newest = j + 1 == s.scores[i] as usize;
+            let filling = cheer.filter(|_| newest).map(|c| c.age);
             let age = cheer.and_then(|c| {
                 if c.big {
                     let a = (c.age - j as f64 * 0.18).max(0.0);
                     Some(if c.age > 1.0 { a % 1.8 } else { a })
-                } else if j + 1 == s.scores[i] as usize {
-                    Some(c.age)
                 } else {
-                    None
+                    filling
                 }
             });
             if m.won {
-                let fill = age.map_or(1.0, |a| ease(a / 0.3));
+                let fill = filling.map_or(1.0, |a| ease(a / 0.3));
                 let swell = age.map_or(0.0, |a| (std::f64::consts::PI * (a / 0.5).min(1.0)).sin());
                 pen.disc(m.at, 8.5 * u * fill * (1.0 + 0.35 * swell), ink(i, 0.95));
             }
