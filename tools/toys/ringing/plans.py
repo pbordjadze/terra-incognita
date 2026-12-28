@@ -11,6 +11,7 @@ Then play one: cd toys && cargo run --release -p ringing --bin ringing-check -- 
 """
 
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -49,11 +50,25 @@ def ideals(bell: int) -> list[float]:
     return out
 
 
-def taps(bell: int, lean: float, upto: float, every: int = 1) -> list[dict]:
-    """A finger down on the rope at each blow (a pull), held a little as a hand stays on the sally."""
-    anchor = f"bell-{bell + 1}"
+def grip(bell: int, size: list[int]) -> list[float]:
+    """Where a bell's ringer's hands are, in points (toys/ringing/src/scene.rs: View::grip): the ropes round
+    the circle from the treble at the bottom left, the hands at 0.8 / 1.06 of the half screen out."""
+    a = math.pi * 0.5 + math.pi / 8 + bell * 2 * math.pi / N
+    k = 0.8 / 1.06
     return [
-        {"t": round(t + lean, 3), "hold": anchor, "dur": 0.7}
+        round(size[0] / 2 + math.cos(a) * k * size[0] / 2, 1),
+        round(size[1] / 2 + math.sin(a) * k * size[1] / 2, 1),
+    ]
+
+
+def taps(
+    bell: int, lean: float, upto: float, every: int = 1, size: list[int] | None = None
+) -> list[dict]:
+    """A finger down on the rope at each blow (a pull), held a little as a hand stays on the sally."""
+    # a point where one is given (the film draws a finger only at a point), else the toy's own name for it
+    anchor = grip(bell, size) if size else f"bell-{bell + 1}"
+    return [
+        {"t": round(t + lean, 3), "hold": anchor, "dur": 1.2}
         for k, t in enumerate(ideals(bell))
         if t < upto and k % every == 0
     ]
@@ -63,7 +78,7 @@ def main() -> None:
     # three people round the table: the 2nd, the 5th and the 7th, from the fourth blow on, until 40 s
     party = []
     for bell, lean in [(1, -0.03), (4, 0.02), (6, 0.04)]:
-        party += [e for e in taps(bell, lean, 40.0) if e["t"] > 2.0]
+        party += [e for e in taps(bell, lean, 40.0, size=[1032, 1376]) if e["t"] > 2.0]
     party.sort(key=lambda e: e["t"])
     plan = {
         "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band and ring them through "

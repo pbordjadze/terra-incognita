@@ -30,9 +30,9 @@ pub const GIVE_UP: u32 = 2;
 
 /// The switches.
 pub const RULES: [&str; 3] = [
-    "Each row, bells swap with a neighbour",
-    "A beat's gap before each handstroke",
-    "The band rings the ropes no one holds",
+    "Neighbours swap places",
+    "A gap before handstrokes",
+    "The band rings the rest",
 ];
 pub const CHANGES: usize = 0;
 pub const GAP: usize = 1;

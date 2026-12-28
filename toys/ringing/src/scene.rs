@@ -487,7 +487,7 @@ fn flecks(st: &mut Stand, v: &View, pose: &Pose) {
         let drift = 0.35 * fall * (h(kf, 4.0) - 0.5);
         let p = [r0 * a.cos() + drift, r0 * a.sin() - drift, z];
         let c = v.at(p);
-        let s = v.width(0.035, z);
+        let s = v.width(0.06, z);
         let spin = TAU * (u * (1.5 + h(kf, 5.0)) + h(kf, 6.0));
         let w = s * spin.cos().abs().max(0.15);
         let o = [
