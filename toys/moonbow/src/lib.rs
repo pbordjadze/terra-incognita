@@ -274,33 +274,7 @@ impl Toy for Moonbow {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Le Voyage dans la Lune, hand-coloured",
-                "Élisabeth Thuillier's workshop, Paris, 1902",
-                "Every frame of the print painted by hand in aniline dyes, each colourist laying one colour.",
-            )
-            .see("Read about the workshop at ACMI", "https://www.acmi.net.au/stories-and-ideas/mother-and-daughter-duo-who-coloured-first-films/"),
-            Exhibit::sound(
-                "A theatre's rain box",
-                "About 1900, Victoria and Albert Museum, London",
-                "Dried peas in a canvas-covered box, rocked to sound like rain; a piano played under the screen.",
-            )
-            .see("See it at the V&A", "https://collections.vam.ac.uk/item/O74191/sound-machine"),
-            Exhibit::real(
-                "The moonbow",
-                "A rainbow made by moonlight",
-                "Too faint for the eye's colour, so it looks white; a long exposure shows its colours.",
-            )
-            .see("Read about moonbows", "https://en.wikipedia.org/wiki/Moonbow"),
-            Exhibit::place(
-                "Victoria Falls, Zambia",
-                "The nights round the full moon, about June to August",
-                "From the Zambian side, soon after moonrise, with the moon behind you and the spray ahead.",
-            )
-            .see("Plan a visit with Zambia Tourism", "https://www.zambiatourism.com/destinations/waterfalls/victoria-falls/"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -327,3 +301,34 @@ impl Toy for Moonbow {
 }
 
 toy_kit::ios_shell!(Moonbow);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Le Voyage dans la Lune, hand-coloured",
+            "Élisabeth Thuillier's workshop, Paris, 1902",
+            "Every frame of the print painted by hand in aniline dyes, each colourist laying one colour.",
+        ).at(2.35, 48.86)
+        .see("Read about the workshop at ACMI", "https://www.acmi.net.au/stories-and-ideas/mother-and-daughter-duo-who-coloured-first-films/"),
+        Exhibit::sound(
+            "A theatre's rain box",
+            "About 1900, Victoria and Albert Museum, London",
+            "Dried peas in a canvas-covered box, rocked to sound like rain; a piano played under the screen.",
+        ).at(-0.13, 51.51)
+        .see("See it at the V&A", "https://collections.vam.ac.uk/item/O74191/sound-machine"),
+        Exhibit::real(
+            "The moonbow",
+            "A rainbow made by moonlight",
+            "Too faint for the eye's colour, so it looks white; a long exposure shows its colours.",
+        ).here()
+        .see("Read about moonbows", "https://en.wikipedia.org/wiki/Moonbow"),
+        Exhibit::place(
+            "Victoria Falls, Zambia",
+            "The nights round the full moon, about June to August",
+            "From the Zambian side, soon after moonrise, with the moon behind you and the spray ahead.",
+        )
+        .see("Plan a visit with Zambia Tourism", "https://www.zambiatourism.com/destinations/waterfalls/victoria-falls/"),
+    ]
+}

@@ -296,33 +296,7 @@ impl Toy for Strokkur {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Kujira and Yūreisen",
-                "Noburō Ōfuji, Tokyo, 1952 and 1956",
-                "Coloured cellophane, cut and layered on glass lit from below, shot a frame at a time.",
-            )
-            .see("See his cellophane films at the National Film Archive of Japan", "https://animation.filmarchives.jp/oofuji2_02.html"),
-            Exhibit::sound(
-                "The optical soundtrack",
-                "Japanese films of the early 1950s",
-                "Sound printed as a band of light beside the pictures and read through a slit. Narrow, hissing, mono.",
-            )
-            .see("Read about optical sound", "https://en.wikipedia.org/wiki/Optical_sound"),
-            Exhibit::real(
-                "A water bulge bursting at Strokkur",
-                "Eibl, Karmacharya, Shevchenko, Walter and Hersir, Volcanica, 2024",
-                "A bubble reaching the surface whole lifts the pool into a blue dome; the water above flashes to steam.",
-            )
-            .see("Read the study", "https://www.jvolcanica.org/ojs/index.php/volcanica/article/view/234"),
-            Exhibit::place(
-                "Strokkur, Haukadalur, Iceland",
-                "Any day of the year, beside the road from Reykjavík",
-                "It erupts every 6 to 10 minutes, usually 15 to 20 metres high. Stand upwind.",
-            )
-            .see("Read about Strokkur", "https://en.wikipedia.org/wiki/Strokkur"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<info::Rules> {
@@ -362,6 +336,37 @@ toy_kit::ios_shell!(Strokkur);
 /// The CPU's cost of a minute of the toy at 60 Hz, a fountain in it: the simulation's step and the laying
 /// of the cuts (the GPU's is the table's: see SOURCES.md). Run with
 /// `cargo test --release -p strokkur --lib cost -- --ignored --nocapture`.
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Kujira and Yūreisen",
+            "Noburō Ōfuji, Tokyo, 1952 and 1956",
+            "Coloured cellophane, cut and layered on glass lit from below, shot a frame at a time.",
+        ).at(139.69, 35.69)
+        .see("See his cellophane films at the National Film Archive of Japan", "https://animation.filmarchives.jp/oofuji2_02.html"),
+        Exhibit::sound(
+            "The optical soundtrack",
+            "Japanese films of the early 1950s",
+            "Sound printed as a band of light beside the pictures and read through a slit. Narrow, hissing, mono.",
+        ).at(139.69, 35.69)
+        .see("Read about optical sound", "https://en.wikipedia.org/wiki/Optical_sound"),
+        Exhibit::real(
+            "A water bulge bursting at Strokkur",
+            "Eibl, Karmacharya, Shevchenko, Walter and Hersir, Volcanica, 2024",
+            "A bubble reaching the surface whole lifts the pool into a blue dome; the water above flashes to steam.",
+        ).at(13.06, 52.38)
+        .see("Read the study", "https://www.jvolcanica.org/ojs/index.php/volcanica/article/view/234"),
+        Exhibit::place(
+            "Strokkur, Haukadalur, Iceland",
+            "Any day of the year, beside the road from Reykjavík",
+            "It erupts every 6 to 10 minutes, usually 15 to 20 metres high. Stand upwind.",
+        )
+        .see("Read about Strokkur", "https://en.wikipedia.org/wiki/Strokkur"),
+    ]
+}
+
 #[cfg(test)]
 mod cost {
     use super::*;
