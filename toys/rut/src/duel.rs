@@ -176,14 +176,14 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
-    pub fn next(&mut self) -> f64 {
+    pub fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn signed(&mut self) -> f64 {
-        self.next() * 2.0 - 1.0
+        self.unit() * 2.0 - 1.0
     }
 }
 
@@ -227,7 +227,7 @@ impl Duel {
         self.stags = [Stag::new(0), Stag::new(1)];
         self.stags[0].puffs = puffs[0];
         self.stags[1].puffs = puffs[1];
-        self.stags[1].wait += self.rng.next() * 0.4;
+        self.stags[1].wait += self.rng.unit() * 0.4;
         self.phase = Phase::Wait;
         self.phase_t = 0.0;
         self.bluff = 0.0;
@@ -330,7 +330,7 @@ impl Duel {
             return;
         }
         let phase = self.phase;
-        let r = self.rng.next();
+        let r = self.rng.unit();
         let s = &mut self.stags[i];
         match phase {
             Phase::Roar | Phase::Walk => {
@@ -489,7 +489,7 @@ impl Duel {
             let v = (force[0] - force[1]) * 1.25;
             self.lock = (self.lock + v * dt).clamp(-BREAK, BREAK);
             for i in 0..2 {
-                if force[i] > 0.25 && self.rng.next() < dt * 3.0 * force[i] {
+                if force[i] > 0.25 && self.rng.unit() < dt * 3.0 * force[i] {
                     self.events.push(Ev::Shove { i, hard: force[i] });
                 }
             }

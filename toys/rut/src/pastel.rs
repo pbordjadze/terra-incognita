@@ -138,7 +138,7 @@ impl Chalk<'_> {
             let j = self.rng.signed() as f32 * 0.3 * wpx;
             let k = self.rng.signed() as f32 * 0.15 * wpx;
             let off = [nrm[0] * j + d[0] / n * k, nrm[1] * j + d[1] / n * k];
-            let thin = 0.12 + 0.12 * self.rng.next() as f32;
+            let thin = 0.12 + 0.12 * self.rng.unit() as f32;
             self.p.line(
                 [pa[0] + off[0], pa[1] + off[1]],
                 [pb[0] + off[0] * 0.6, pb[1] + off[1] * 0.6],
@@ -215,7 +215,7 @@ pub fn ground(c: &mut Chalk) {
                 let jv = v + c.rng.signed() * step * 0.5;
                 let ju = u + c.rng.signed() * step * 0.5;
                 let sun = (-(ju * ju) / 30.0 - (jv * jv) / 26.0).exp() as f32;
-                let skip = c.rng.next() as f32;
+                let skip = c.rng.unit() as f32;
                 v += step;
                 if skip > keep * if n == 2 { sun } else { 1.0 } {
                     continue;
@@ -225,7 +225,7 @@ pub fn ground(c: &mut Chalk) {
                 let lit = mixc(HEATHER_LIT, LAWN_LIT, g);
                 let mut col = match n {
                     0 => mixc(PEAT, base, 0.6),
-                    1 => mixc(base, lit, c.rng.next() as f32 * 0.35 * sun),
+                    1 => mixc(base, lit, c.rng.unit() as f32 * 0.35 * sun),
                     _ => lit,
                 };
                 col = [
@@ -234,7 +234,7 @@ pub fn ground(c: &mut Chalk) {
                     col[2] * tone.min(1.0),
                 ];
                 let a = 0.42 + c.rng.signed() * 0.55;
-                let l = len * (0.7 + c.rng.next() * 0.6) * 0.5;
+                let l = len * (0.7 + c.rng.unit() * 0.6) * 0.5;
                 let d = [a.cos() * l, a.sin() * l];
                 for m in [1.0, -1.0] {
                     if n == 0 {
@@ -261,18 +261,18 @@ pub fn ground(c: &mut Chalk) {
 fn tufts(c: &mut Chalk, rv: f64, ru: f64) {
     for _ in 0..130 {
         let v = c.rng.signed() * rv;
-        let u = -c.rng.next() * ru;
+        let u = -c.rng.unit() * ru;
         let g = lawn(v, u);
-        if g > 0.7 && c.rng.next() < 0.8 {
+        if g > 0.7 && c.rng.unit() < 0.8 {
             continue;
         }
-        let bracken = c.rng.next() < 0.08;
+        let bracken = c.rng.unit() < 0.08;
         let (col, lit) = if bracken {
             (BRACKEN, COAT_LIT)
         } else {
             (HEATHER, HEATHER_LIT)
         };
-        let r = 0.16 + c.rng.next() * 0.22;
+        let r = 0.16 + c.rng.unit() * 0.22;
         for m in [1.0, -1.0] {
             let at = [m * v, m * u];
             c.rub(
@@ -420,7 +420,7 @@ fn body(c: &mut Chalk, b: &Body, pose: Pose) {
     }
     for (y, r) in profile {
         for _ in 0..2 {
-            let x = -r * (0.35 + 0.45 * c.rng.next());
+            let x = -r * (0.35 + 0.45 * c.rng.unit());
             let jy = y + c.rng.signed() * 0.08;
             let lean = c.rng.signed() * 0.05;
             c.stroke(
@@ -448,8 +448,8 @@ fn neck(c: &mut Chalk, b: &Body, pose: Pose) -> f64 {
     for k in 0..6 {
         let y = 0.5 + (end - 0.5) * k as f64 / 6.0;
         for side in [-1.0, 1.0] {
-            let x = side * (0.22 + c.rng.next() * 0.06);
-            let hair = [x + side * (0.1 + c.rng.next() * 0.06), y - 0.08];
+            let x = side * (0.22 + c.rng.unit() * 0.06);
+            let hair = [x + side * (0.1 + c.rng.unit() * 0.06), y - 0.08];
             c.stroke(b.at(x, y), b.at(hair[0], hair[1]), 0.05, MANE, 1.2);
         }
     }

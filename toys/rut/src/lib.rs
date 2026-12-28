@@ -518,17 +518,17 @@ impl Toy for Rut {
             strokes.push(info::Stroke::tap(0.6 + k as f64 * 0.7, b));
         }
         Some(info::Demo::new(
-            "Two of you. Tap your half to roar; outroar the other stag.",
+            "Two of you, a half each. Tap to roar faster than the other.",
             strokes,
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In the October rut on Rùm, rival stags roar at each other, and the one that can keep roaring faster is believed.",
-            "If neither gives way they walk side by side, then lock antlers and push. But roaring tires a stag.",
+            "Two red deer stags in the October rut on Rùm. Which one gives way?",
+            "The one that can't keep roaring as fast. If neither, they walk side by side, then lock antlers and push. Roaring tires a stag.",
             "The rules are above.",
-            "Two of you, a half each: tap to roar. Locked, hold and push toward the middle. Push the other back and it runs.",
+            "A half each. Tap to roar. Locked, push toward the middle.",
         ]))
     }
 
@@ -580,7 +580,7 @@ impl Toy for Rut {
             Exhibit::real(
                 "Red deer stags use formants as assessment cues",
                 "Reby, McComb, Cargnelutti, Darwin, Fitch and Clutton-Brock, 2005",
-                "Stags on Rùm answered recorded roars: a deeper-sounding rival, a bigger stag, got more roars back.",
+                "They played the stags of Rùm roars with only the formants changed, and the stags judged a rival's size by them.",
             )
             .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1564087/"),
             Exhibit::place(
