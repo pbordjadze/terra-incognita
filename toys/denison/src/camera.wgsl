@@ -49,10 +49,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let h = hash2(vec2<f32>(e * 0.37, f32(i) * 13.1));
     let at = vec2<f32>(hash2(vec2<f32>(e, f32(i) + 2.0)), hash2(vec2<f32>(f32(i) + 4.0, e))) * size;
     let rad = (1.0 + 2.6 * hash2(vec2<f32>(e, f32(i) * 7.0))) * ppp;
-    let d = length(px - at) / rad;
+    // a speck of grit, not a ball of light: a ragged rim (noise round it), and a hard edge
+    let rag = 0.55 + 0.9 * noise2((px - at) / rad * 1.4 + vec2<f32>(e * 3.1, f32(i) * 9.7));
+    let d = length(px - at) / (rad * rag);
     let on = select(0.0, 1.0, h > 0.8) * (1.0 - still);
-    let white = select(0.15, 0.92, hash2(vec2<f32>(e, f32(i) * 3.3)) > 0.5);
-    lum = mix(lum, white, on * clamp(1.5 - d, 0.0, 1.0));
+    let white = select(0.15, 0.85, hash2(vec2<f32>(e, f32(i) * 3.3)) > 0.5);
+    lum = mix(lum, white, on * clamp((1.0 - d) * 2.5 * ppp, 0.0, 1.0));
   }
   // the projector
   let vig = length((uv - 0.5) * vec2<f32>(1.0, 0.7)) * 1.3;
