@@ -42,7 +42,18 @@ fn put(h: ptr<function, Hit>, m: f32, sh: f32, pc: f32, ink: f32) {
   (*h).mat = m; (*h).shade = sh; (*h).piece = pc; (*h).ink = ink;
 }
 
-fn cell(c: f32, r: f32) -> vec4<f32> { return fld(vec2<f32>(c + 0.5, r + 0.5)); }
+// the state, read once a pixel into private memory (rows: regions, gates, boats, the day)
+var<private> C: array<vec4<f32>, 64>;
+fn load() {
+  for (var i = 0; i < 10; i = i + 1) { C[i] = fld(vec2<f32>(f32(i) + 0.5, 0.5)); }
+  for (var i = 0; i < 9; i = i + 1) { C[16 + i] = fld(vec2<f32>(f32(i) + 0.5, 1.5)); }
+  for (var i = 0; i < 16; i = i + 1) { C[32 + i] = fld(vec2<f32>(f32(i) + 0.5, 2.5)); }
+  for (var i = 0; i < 3; i = i + 1) { C[48 + i] = fld(vec2<f32>(f32(i) + 0.5, 3.5)); }
+}
+fn cell(c: f32, r: f32) -> vec4<f32> {
+  let i = clamp(i32(r) * 16 + i32(c), 0, 63);
+  return C[i];
+}
 fn hstep(k: f32) -> f32 { return k * STEP; }
 fn yof(s: f32, z: f32) -> f32 { return Y0 + s * KA + z * KZ; }
 // a line `w` wide at distance d: 1 on it, 0 off, a pixel's softness
@@ -559,6 +570,7 @@ fn tally(h: ptr<function, Hit>, p: vec2<f32>, px: f32) {
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let p = vec2<f32>(world.x, -world.y);
+  load();
   let t = cell(1.0, 3.0).w;
   let pxu = 1.0 / u.scale;
   var h: Hit;
