@@ -334,6 +334,19 @@ impl Roost {
             slots,
         };
         roost.settle_for(OPEN_AT);
+        // it opens on something happening: the nearest of the roost's own about to dance, and catching
+        let me = roost.cranes[0].home;
+        let near = (1..roost.cranes.len()).min_by(|&a, &b| {
+            let d = |i: usize| {
+                let c = &roost.cranes[i];
+                (c.x - me[0] - 1.2).abs() + (c.z - me[1]).abs()
+            };
+            d(a).total_cmp(&d(b))
+        });
+        if let Some(i) = near {
+            roost.cranes[i].catch_in = 0.9;
+            roost.cranes[i].cool = 1.0;
+        }
         roost
     }
 
@@ -758,64 +771,6 @@ pub fn landing_due(seed: u32, me: bool) -> f32 {
         2.0 + (seed % 1601) as f32 / 1600.0 * 16.0
     }
 }
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_call_runs_through_the_roost() {
-        let mut r = Roost::new(3);
-        r.t = 50.0;
-        for _ in 0..60 {
-            r.step(1.0 / 60.0);
-        }
-        r.events.clear();
-        let me = r.me_index();
-        r.act(me, Move::Call);
-        let mut calls = 0;
-        for _ in 0..240 {
-            r.step(1.0 / 60.0);
-            calls += r
-                .events
-                .iter()
-                .filter(|e| matches!(e, Ev::Call { .. }))
-                .count();
-            r.events.clear();
-        }
-        assert!(calls >= 3, "only {calls} calls followed");
-    }
-
-    #[test]
-    fn the_night_comes_round() {
-        let mut r = Roost::new(5);
-        for _ in 0..(160 * 30) {
-            r.step(1.0 / 30.0);
-            r.events.clear();
-        }
-        assert!(r.t < 50.0, "{}", r.t);
-        assert!(r.night == 2);
-        assert!(r.fliers.len() < 600);
-    }
-}
-
-#[cfg(test)]
-mod dawn_tests {
-    use super::*;
-
-    #[test]
-    fn all_are_gone_by_the_iris() {
-        let mut r = Roost::new(11);
-        while r.t < OUT_AT + 0.5 {
-            r.step(1.0 / 24.0);
-            r.events.clear();
-        }
-        let left: Vec<_> = r
-            .cranes
-            .iter()
-            .filter(|c| c.here())
-            .map(|c| (c.who, c.air))
-            .collect();
-        assert!(left.is_empty(), "{left:?}");
-    }
-}
+#[path = "roost_tests.rs"]
+mod tests;

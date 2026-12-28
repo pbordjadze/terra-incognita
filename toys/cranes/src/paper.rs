@@ -134,7 +134,7 @@ fn water(p: &mut Painter, v: &View, scene: Scene, r: &mut Rng) {
     let (m, _) = light(scene);
     let mx = m[0] * v.w;
     let bright = if scene == Scene::Dawn { 1.6 } else { 1.0 };
-    for i in 0..((900.0 * bright) as usize) {
+    for i in 0..((700.0 * bright) as usize) {
         let k = r.f();
         let y = v.horizon + (v.h - v.horizon) * k * k * 0.97 + 1.0;
         let z = v.depth_at(y);

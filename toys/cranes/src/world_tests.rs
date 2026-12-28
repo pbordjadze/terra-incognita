@@ -152,102 +152,115 @@ fn the_world_holds_together() {
             leave(&hub, 0);
             players.retain(|p| p.seat != 0);
         }
-        if r.chance(dt as f32 * 0.2) && players.len() > 5 {
-            let i = 1 + (r.bits() as usize) % (players.len() - 1);
-            let s = players[i].seat;
-            leave(&hub, s);
-            players.remove(i);
-        }
-        if r.chance(dt as f32 * 0.2) && players.len() < 60 {
-            players.push(join(&hub, next_seat));
-            next_seat += 1;
-        }
-        // junk and replays, from a seat that is here
+        churn(&hub, &mut players, &mut r, &mut next_seat, dt);
         if r.chance(dt as f32 * 3.0) {
-            let from = players[(r.bits() as usize) % players.len()].seat;
-            let text = if r.chance(0.5) && !replay.is_empty() {
-                replay[(r.bits() as usize) % replay.len()].1.clone()
-            } else {
-                JUNK[(r.bits() as usize) % JUNK.len()].to_string()
-            };
-            let mut h = hub.borrow_mut();
-            for (s, b) in h.boxes.iter_mut() {
-                if *s != from {
-                    b.push((from, text.clone()));
-                }
-            }
+            junk(&hub, &players, &replay, &mut r);
         }
         for p in players.iter_mut() {
-            // a person taps in bursts: sometimes five times in a second
-            if r.chance(dt as f32 * 0.5) {
-                let me = p.roost.me_index();
-                let m = match r.bits() % 4 {
-                    0 => Move::Call,
-                    1 => Move::Bow,
-                    2 => Move::Leap,
-                    _ => Move::Lift,
-                };
-                for _ in 0..(1 + r.bits() % 5) {
-                    p.roost.act(me, m);
-                    p.link.say(m, now);
-                }
-            }
-            run(&mut p.roost, &mut p.link, now);
-            p.roost.step(dt as f32);
-            p.roost.events.clear();
+            play(p, &mut r, now, dt);
         }
         if replay.len() < 50 {
             if let Some(b) = hub.borrow().boxes.first() {
                 replay.extend(b.1.iter().take(2).cloned());
             }
         }
-        // memory stays bounded however many come and go
-        for p in &players {
-            assert!(
-                p.roost.cranes.len() <= NEAR + 1 + MOST,
-                "{}",
-                p.roost.cranes.len()
-            );
-            assert!(p.roost.fliers.len() <= crate::dawn::FLIERS);
-            assert!(p.link.present.len() <= MOST);
+        bounded(&players);
+    }
+    converged(&players);
+    rates(&hub.borrow());
+}
+
+/// Strangers come and go, about one in five seconds each way.
+fn churn(hub: &Rc<RefCell<Hub>>, players: &mut Vec<Player>, r: &mut Rng, next: &mut u32, dt: f64) {
+    if r.chance(dt as f32 * 0.2) && players.len() > 5 {
+        let i = 1 + (r.bits() as usize) % (players.len() - 1);
+        let s = players[i].seat;
+        leave(hub, s);
+        players.remove(i);
+    }
+    if r.chance(dt as f32 * 0.2) && players.len() < 60 {
+        players.push(join(hub, *next));
+        *next += 1;
+    }
+}
+
+/// Junk and replays, from a seat that is here.
+fn junk(hub: &Rc<RefCell<Hub>>, players: &[Player], replay: &[(u32, String)], r: &mut Rng) {
+    let from = players[(r.bits() as usize) % players.len()].seat;
+    let text = if r.chance(0.5) && !replay.is_empty() {
+        replay[(r.bits() as usize) % replay.len()].1.clone()
+    } else {
+        JUNK[(r.bits() as usize) % JUNK.len()].to_string()
+    };
+    let mut h = hub.borrow_mut();
+    for (s, b) in h.boxes.iter_mut() {
+        if *s != from {
+            b.push((from, text.clone()));
         }
     }
-    // everyone is on the keeper's night, within a second of its clock
+}
+
+/// A person taps in bursts: sometimes five times in a second.
+fn play(p: &mut Player, r: &mut Rng, now: f64, dt: f64) {
+    if r.chance(dt as f32 * 0.5) {
+        let me = p.roost.me_index();
+        let m = match r.bits() % 4 {
+            0 => Move::Call,
+            1 => Move::Bow,
+            2 => Move::Leap,
+            _ => Move::Lift,
+        };
+        for _ in 0..(1 + r.bits() % 5) {
+            p.roost.act(me, m);
+            p.link.say(m, now);
+        }
+    }
+    run(&mut p.roost, &mut p.link, now);
+    p.roost.step(dt as f32);
+    p.roost.events.clear();
+}
+
+/// Memory stays bounded however many come and go.
+fn bounded(players: &[Player]) {
+    for p in players {
+        assert!(
+            p.roost.cranes.len() <= NEAR + 1 + MOST,
+            "{}",
+            p.roost.cranes.len()
+        );
+        assert!(p.roost.fliers.len() <= crate::dawn::FLIERS);
+        assert!(p.link.present.len() <= MOST);
+    }
+}
+
+/// Everyone is on the keeper's night, within a second and a half of its clock.
+fn converged(players: &[Player]) {
     let keeper = players.iter().min_by_key(|p| p.seat).unwrap();
     let (kt, kn) = (keeper.roost.t, keeper.roost.night);
-    for p in &players {
+    for p in players {
         let mut d = (p.roost.t - kt).abs();
         d = d.min(CYCLE - d);
         assert!(d < 1.5, "seat {} is {d} s off the keeper", p.seat);
         assert_eq!(p.roost.night, kn, "seat {}", p.seat);
     }
-    // the rates: a person at most two messages in any second and under 0.3 a second on average; the
-    // keeper's word at most two a second and under a kilobyte
-    let h = hub.borrow();
-    let mut by: std::collections::BTreeMap<u32, Vec<f64>> = Default::default();
+}
+
+/// A person at most two messages in any second and under 0.3 a second on average; the keeper's
+/// word at most two a second and under a kilobyte.
+fn rates(h: &Hub) {
+    let mut by: std::collections::BTreeMap<(bool, u32), Vec<f64>> = Default::default();
     for &(t, s, len, w) in &h.log {
         assert!(len <= 1024);
+        by.entry((w, s)).or_default().push(t);
+    }
+    for (&(w, s), ts) in &by {
+        for win in ts.windows(3) {
+            assert!(win[2] - win[0] >= 1.0 - 1e-9, "seat {s}: three in a second");
+        }
         if !w {
-            by.entry(s).or_default().push(t);
-        }
-    }
-    for (s, ts) in &by {
-        for w in ts.windows(3) {
-            assert!(w[2] - w[0] >= 1.0 - 1e-9, "seat {s}: three in a second");
-        }
-        let span = (ts.last().unwrap() - ts.first().unwrap()).max(60.0);
-        let avg = ts.len() as f64 / span;
-        assert!(avg <= 0.3, "seat {s}: {avg} a second");
-    }
-    let mut words: std::collections::BTreeMap<u32, Vec<f64>> = Default::default();
-    for &(t, s, _, w) in &h.log {
-        if w {
-            words.entry(s).or_default().push(t);
-        }
-    }
-    for ts in words.values() {
-        for w in ts.windows(3) {
-            assert!(w[2] - w[0] >= 1.0 - 1e-9);
+            let span = (ts.last().unwrap() - ts.first().unwrap()).max(60.0);
+            let avg = ts.len() as f64 / span;
+            assert!(avg <= 0.3, "seat {s}: {avg} a second");
         }
     }
 }

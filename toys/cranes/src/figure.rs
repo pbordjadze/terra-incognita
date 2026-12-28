@@ -106,8 +106,6 @@ fn pose(c: &Crane, t: f32) -> Pose {
             p.head = mix2(STAND.head, [0.09 + shake, 1.25], env);
             p.mid = mix2(STAND.mid, [0.2, 1.02], env);
             p.bill = STAND.bill + (1.45 - STAND.bill) * env;
-            p.wings = 0.3 * env;
-            p.raise = -1.9;
         }
         Act::Bow => {
             let k = (PI * u).sin();
@@ -225,9 +223,9 @@ fn wing(shoulder: [f32; 2], a: f32, w: f32, c: [f32; 4], out: &mut Vec<Part>) {
     let k = 0.4 + 0.6 * w;
     let back = PI * 0.95;
     let arm_a = back + (a - back) * w;
-    let wrist = add(shoulder, dir(arm_a, 0.36 * k));
-    let hand_a = arm_a + 0.18 * w;
-    let tip = add(wrist, dir(hand_a, 0.3 * k));
+    let wrist = add(shoulder, dir(arm_a, 0.4 * k));
+    let hand_a = arm_a + 0.15 * w;
+    let tip = add(wrist, dir(hand_a, 0.34 * k));
     // the trailing side: toward the tail
     let mut n = dir(hand_a + PI / 2.0, 1.0);
     if n[0] > 0.0 {
@@ -235,10 +233,10 @@ fn wing(shoulder: [f32; 2], a: f32, w: f32, c: [f32; 4], out: &mut Vec<Part>) {
     }
     for i in 0..4 {
         let f = (i as f32 + 0.5) / 4.0;
-        let at = add(mix2(shoulder, wrist, f), [n[0] * 0.07 * k, n[1] * 0.07 * k]);
-        out.push(part(at, at, 0.05 * k, c));
+        let at = add(mix2(shoulder, wrist, f), [n[0] * 0.1 * k, n[1] * 0.1 * k]);
+        out.push(part(at, at, 0.06 * k, c));
     }
-    out.push(part(shoulder, wrist, 0.075 * k, c));
+    out.push(part(shoulder, wrist, 0.09 * k, c));
     for i in 0..5 {
         let f = i as f32 / 4.0;
         let from = add(
@@ -251,11 +249,9 @@ fn wing(shoulder: [f32; 2], a: f32, w: f32, c: [f32; 4], out: &mut Vec<Part>) {
         } else {
             -1.0
         };
-        let fa = hand_a + side * (0.08 + 0.32 * f);
-        let to = add(from, dir(fa, (0.3 - 0.03 * f) * k));
-        out.push(part(from, to, 0.02 * k, c));
-        let end = mix2(from, to, 0.72);
-        out.push(part(end, to, 0.019 * k, INK));
+        let fa = hand_a + side * (0.04 + 0.22 * f);
+        let to = add(from, dir(fa, (0.32 - 0.05 * f) * k));
+        out.push(part(from, to, 0.02 * k, DARK));
     }
     out.push(part(wrist, tip, 0.05 * k, c));
 }

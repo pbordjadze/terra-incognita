@@ -435,7 +435,7 @@ impl Synth for Voice {
             }
             let fx = self.effects();
             let pn = self.piano.tick(scene, stir, self.open > 0.2);
-            let g = 0.62;
+            let g = 0.42;
             let lo = (l * 0.55 + fx[0] + pn[0] * 0.8) * g;
             let ro = (r * 0.55 + fx[1] + pn[1] * 0.8) * g;
             let lo = lo / (1.0 + lo.abs());
