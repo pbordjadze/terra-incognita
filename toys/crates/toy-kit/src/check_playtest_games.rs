@@ -243,6 +243,11 @@ fn bout<T: Toy>(
             .into_iter()
             .map(|(w, v)| (r.t, w, v)),
     );
+    if std::env::var_os("PLAYTEST_SEEN").is_some() {
+        for w in &seen {
+            eprintln!("{:8.2} {:?} {:?} round {}", w.t, w.stage, w.scores, w.round);
+        }
+    }
     let mut b = tally(thumbs, seed, &seen, r.t);
     count_notes(&mut b, &notes);
     Ok(b)
