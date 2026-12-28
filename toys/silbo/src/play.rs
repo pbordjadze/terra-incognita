@@ -1,0 +1,401 @@
+//! One phone's side of the game: its own whistle (the finger's line, recorded and sent), the whistle it
+//! hears (the shepherd's, made here from the word; a friend's, as it arrives), its guess, and the line to the
+//! friends (`toy_kit::together::Line`). The keeper runs the game (game.rs); the others follow its word.
+
+use crate::game::{Game, Phase, SHEPHERD};
+use crate::net::{self, Msg};
+use crate::words::{self, Rules, MAX, RATE, SILENT, WORDS};
+use toy_kit::together::{Line, News};
+
+/// How far behind its arrival a friend's whistle is played (s): the time the sound takes to cross the
+/// ravine, much shortened (a real two kilometres takes about six seconds), and a cushion for the line's lag.
+pub const ACROSS: f64 = 0.45;
+/// The words' seed: every phone deals the same, from the turn's number (a saved game goes on from its own).
+pub const SEED: u64 = 0x5115_0601;
+/// How often the keeper sends the game, and a phone its whistle and its unanswered words (s).
+const STATE_EVERY: f64 = 0.33;
+const POINTS_EVERY: f64 = 0.2;
+const AGAIN_EVERY: f64 = 0.5;
+
+/// What happened this update, for the pictures and the sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ev {
+    /// a friend came into the room, or went
+    Came(u8),
+    Went(u8),
+    /// we are alone again, or in a room
+    Alone,
+    Joined,
+}
+
+pub struct Play {
+    pub game: Game,
+    seed: u64,
+    pub rules: Rules,
+    /// my seat (0 alone)
+    pub me: u8,
+    /// the seats here, mine too
+    pub here: Vec<u8>,
+    // my whistle this turn
+    pub mine: Vec<f32>,
+    pub mine_n: usize,
+    mine_t0: Option<f64>,
+    mine_turn: u32,
+    mine_sent: usize,
+    pub mine_done: bool,
+    pub mine_len: f64,
+    /// the finger's height while it whistles (0..1)
+    pub finger: Option<f32>,
+    // the whistle I hear from a friend
+    pub heard: Vec<f32>,
+    heard_turn: u32,
+    pub heard_t0: Option<f64>,
+    // the book's line and the shepherd's, for this turn's word
+    pub book: Vec<f32>,
+    pub shep: Vec<f32>,
+    made_for: Option<(u32, u16, bool, bool)>,
+    /// my guess this turn, and when I last sent it
+    pub guess: Option<(u32, u8)>,
+    guess_sent: f64,
+    done_sent: f64,
+    state_sent: f64,
+    points_sent: f64,
+    /// a room just joined: take the keeper's game when it comes
+    adopt: bool,
+    last: Option<(u32, Phase)>,
+    pub t: f64,
+}
+
+impl Play {
+    pub fn new(seed: u64) -> Play {
+        Play {
+            game: Game::new(seed),
+            seed,
+            rules: Rules::default(),
+            me: 0,
+            here: vec![0],
+            mine: vec![SILENT; MAX],
+            mine_n: 0,
+            mine_t0: None,
+            mine_turn: u32::MAX,
+            mine_sent: 0,
+            mine_done: false,
+            mine_len: 0.0,
+            finger: None,
+            heard: vec![SILENT; MAX],
+            heard_turn: u32::MAX,
+            heard_t0: None,
+            book: Vec::new(),
+            shep: Vec::new(),
+            made_for: None,
+            guess: None,
+            guess_sent: -10.0,
+            done_sent: -10.0,
+            state_sent: -10.0,
+            points_sent: -10.0,
+            adopt: false,
+            last: None,
+            t: 0.0,
+        }
+    }
+
+    /// The whistle's window, the word's book length and a little more (s).
+    pub fn span(&self) -> f64 {
+        (words::seconds(&self.book) as f64 + 0.7).clamp(1.6, crate::game::LONGEST)
+    }
+
+    pub fn my_turn(&self) -> bool {
+        self.game.who == self.me && self.game.phase == Phase::Listen
+    }
+
+    /// Whether I'm to pick a card now.
+    pub fn picking(&self) -> bool {
+        self.game.phase == Phase::Listen
+            && self.game.who != self.me
+            && self.game.began.is_some()
+            && self.guess.is_none_or(|(n, _)| n != self.game.turn)
+    }
+
+    /// The line I'm hearing from across the ravine this turn, and how far into it (samples).
+    pub fn hearing(&self) -> Option<(&[f32], usize)> {
+        let g = &self.game;
+        if g.who == self.me || g.phase == Phase::Dusk {
+            return None;
+        }
+        if g.who == SHEPHERD {
+            let b = g.began?;
+            let i = ((g.clock - b).max(0.0) * RATE as f64) as usize;
+            let i = if g.phase == Phase::Listen {
+                i
+            } else {
+                self.shep.len()
+            };
+            return Some((&self.shep, i.min(self.shep.len())));
+        }
+        let t0 = self.heard_t0?;
+        let i = ((self.t - t0 - ACROSS).max(0.0) * RATE as f64) as usize;
+        let i = if g.phase == Phase::Listen { i } else { MAX };
+        Some((&self.heard, i.min(MAX)))
+    }
+
+    /// The turn's lines, made again when the turn, its word or the rules change.
+    fn make_lines(&mut self) {
+        let key = (
+            self.game.turn,
+            self.game.word,
+            self.rules.vowels,
+            self.rules.consonants,
+        );
+        if self.made_for == Some(key) {
+            return;
+        }
+        self.made_for = Some(key);
+        let w = WORDS[usize::from(self.game.word).min(WORDS.len() - 1)];
+        self.book = words::line(w.es, self.rules);
+        self.shep = self.game.shepherd_track(self.rules);
+    }
+
+    /// A card tapped.
+    pub fn pick(&mut self, line: &mut Line, c: u8) -> bool {
+        if !self.picking() || c > 2 {
+            return false;
+        }
+        self.guess = Some((self.game.turn, c));
+        if line.keeper() {
+            self.game.guess(self.me, c);
+        } else {
+            line.send(
+                Msg::Guess {
+                    n: self.game.turn,
+                    c,
+                }
+                .text(),
+            );
+            self.guess_sent = self.t;
+        }
+        true
+    }
+
+    /// The finger, as a height (or lifted).
+    pub fn set_finger(&mut self, h: Option<f32>) {
+        self.finger = h.map(|h| h.clamp(0.0, 1.0));
+    }
+
+    pub fn update(&mut self, line: &mut Line, t: f64, dt: f64) -> Vec<Ev> {
+        self.t = t;
+        let ev = self.news(line);
+        for m in line.take() {
+            if let Some(msg) = Msg::read(&m.text) {
+                self.got(line, m.from, msg);
+            }
+        }
+        let keeper = line.keeper();
+        if keeper {
+            self.game.step(dt, &self.here, self.seed, self.rules);
+        } else {
+            // a follower's clock runs on between the keeper's words
+            self.game.clock += dt.clamp(0.0, 0.5);
+        }
+        let now = (self.game.turn, self.game.phase);
+        if self.last != Some(now) {
+            self.last = Some(now);
+            self.state_sent = -10.0;
+        }
+        self.make_lines();
+        self.whistle(line);
+        self.shepherd_hears();
+        self.say(line);
+        ev
+    }
+
+    fn news(&mut self, line: &mut Line) -> Vec<Ev> {
+        let mut ev = Vec::new();
+        for n in line.take_news() {
+            match n {
+                News::Joined(seat) => {
+                    let old = self.me;
+                    self.me = seat;
+                    self.game.reseat(old, seat, line.here());
+                    self.adopt = !line.keeper();
+                    ev.push(Ev::Joined);
+                }
+                News::Came(s) => ev.push(Ev::Came(s)),
+                News::Went(s) => ev.push(Ev::Went(s)),
+                News::Parted => {
+                    let old = self.me;
+                    self.me = 0;
+                    self.game.reseat(old, 0, &[0]);
+                    self.adopt = false;
+                    ev.push(Ev::Alone);
+                }
+            }
+        }
+        self.here = if line.with_friends() {
+            line.here().to_vec()
+        } else {
+            vec![self.me]
+        };
+        if let Some(me) = line.me() {
+            self.me = me;
+        }
+        ev
+    }
+
+    fn got(&mut self, line: &Line, from: u8, m: Msg) {
+        let g = &mut self.game;
+        match m {
+            Msg::State { g: theirs } => {
+                // only a lower seat keeps the game; a phone just in takes it whole
+                if self.adopt || (from < self.me && !line.keeper()) {
+                    self.adopt = false;
+                    *g = theirs;
+                }
+            }
+            Msg::Points { n, i, v } => {
+                if n == g.turn && from == g.who {
+                    if self.heard_turn != n {
+                        self.heard_turn = n;
+                        self.heard.fill(SILENT);
+                        self.heard_t0 = None;
+                    }
+                    self.heard_t0.get_or_insert(self.t);
+                    net::put(&mut self.heard, usize::from(i), &v);
+                }
+            }
+            Msg::Begin { n } if line.keeper() && n == g.turn && from == g.who => g.begin(),
+            Msg::Done { n, len } if line.keeper() && n == g.turn && from == g.who => g.finish(len),
+            Msg::Guess { n, c } if line.keeper() && n == g.turn => {
+                g.guess(from, c);
+            }
+            _ => {}
+        }
+    }
+
+    /// My whistle: the finger's height recorded `RATE` times a second, from its first touch through the window.
+    fn whistle(&mut self, line: &mut Line) {
+        if self.mine_turn != self.game.turn {
+            self.mine_turn = self.game.turn;
+            self.mine.fill(SILENT);
+            self.mine_n = 0;
+            self.mine_t0 = None;
+            self.mine_sent = 0;
+            self.mine_done = false;
+            self.mine_len = 0.0;
+        }
+        if !self.my_turn() || self.mine_done {
+            return;
+        }
+        if self.mine_t0.is_none() && self.finger.is_some() {
+            self.mine_t0 = Some(self.t);
+            if line.keeper() {
+                self.game.begin();
+            } else {
+                line.send(Msg::Begin { n: self.game.turn }.text());
+            }
+        }
+        let Some(t0) = self.mine_t0 else { return };
+        let span = self.span();
+        let to = (((self.t - t0).min(span)) * RATE as f64) as usize;
+        let h = self.finger.unwrap_or(SILENT);
+        for k in self.mine_n..to.min(MAX) {
+            self.mine[k] = h;
+        }
+        self.mine_n = to.min(MAX);
+        if self.t - t0 >= span {
+            self.mine_done = true;
+            self.mine_len = span;
+            if line.keeper() {
+                self.game.finish(span);
+            }
+            self.done_sent = -10.0;
+        }
+    }
+
+    /// Alone, the shepherd listens to my whistle and picks the card it sounds most like.
+    fn shepherd_hears(&mut self) {
+        let g = &self.game;
+        let Some(b) = g.began else { return };
+        let waiting = g.phase == Phase::Listen
+            && g.who == self.me
+            && g.done
+            && g.guessers(&self.here).contains(&SHEPHERD)
+            && !g.guesses.iter().any(|(s, _)| *s == SHEPHERD)
+            && g.clock > b + g.len + 0.9;
+        if !waiting {
+            return;
+        }
+        let said = &self.mine[..self.mine_n];
+        if !said.iter().any(|x| *x >= 0.0) {
+            return;
+        }
+        let c = (0..3u8)
+            .min_by(|&a, &b| {
+                let w = |k: u8| words::book(usize::from(g.ch[usize::from(k)]));
+                words::unlike(said, w(a)).total_cmp(&words::unlike(said, w(b)))
+            })
+            .unwrap_or(0);
+        self.game.guess(SHEPHERD, c);
+    }
+
+    /// What this phone sends now: the game (keeper), the whistle's new points, and unanswered words again.
+    fn say(&mut self, line: &mut Line) {
+        if !line.with_friends() {
+            return;
+        }
+        let turn = self.game.turn;
+        if line.keeper() && self.t - self.state_sent > STATE_EVERY {
+            self.state_sent = self.t;
+            line.send(
+                Msg::State {
+                    g: self.game.clone(),
+                }
+                .text(),
+            );
+        }
+        if self.game.who == self.me
+            && self.mine_t0.is_some()
+            && self.t - self.points_sent > POINTS_EVERY
+        {
+            self.points_sent = self.t;
+            while self.mine_sent + 1 < self.mine_n {
+                let to = (self.mine_sent + net::MOST_POINTS * 2).min(self.mine_n & !1);
+                if to <= self.mine_sent {
+                    break;
+                }
+                let v = net::points(&self.mine, self.mine_sent, to);
+                line.send(
+                    Msg::Points {
+                        n: turn,
+                        i: (self.mine_sent / 2) as u16,
+                        v,
+                    }
+                    .text(),
+                );
+                self.mine_sent = to;
+            }
+        }
+        if !line.keeper() {
+            if self.mine_done && !self.game.done && self.t - self.done_sent > AGAIN_EVERY {
+                self.done_sent = self.t;
+                line.send(
+                    Msg::Done {
+                        n: turn,
+                        len: self.mine_len,
+                    }
+                    .text(),
+                );
+            }
+            if let Some((n, c)) = self.guess {
+                let shown = self.game.guesses.iter().any(|(s, _)| *s == self.me);
+                if n == turn
+                    && !shown
+                    && self.game.phase == Phase::Listen
+                    && self.t - self.guess_sent > AGAIN_EVERY
+                {
+                    self.guess_sent = self.t;
+                    line.send(Msg::Guess { n, c }.text());
+                }
+            }
+        }
+    }
+}
