@@ -53,6 +53,7 @@ pub struct Camera {
     pub size: [u32; 2],
     ppp: f32,
     drawn: Option<i64>,
+    taken: Option<i64>,
     /// Reduce Motion: no weave or flicker.
     pub steady: bool,
 }
@@ -168,6 +169,7 @@ impl Camera {
             size,
             ppp,
             drawn: None,
+            taken: None,
             steady: false,
         }
     }
@@ -190,25 +192,34 @@ impl Camera {
         // pictures drawn for the old screen would print in the wrong places
         self.held = 0;
         self.drawn = None;
+        self.taken = None;
     }
 
     /// The drawing due at `t`, if it is a new one.
     pub fn due(&self, t: f64) -> Option<i64> {
         let d = (t.max(0.0) * HZ).floor() as i64;
-        (self.drawn != Some(d)).then_some(d)
+        (self.taken != Some(d)).then_some(d)
     }
 
-    /// The ring's slot to draw the next picture into (`Picture::take`), then `expose` it.
-    pub fn slot(&mut self) -> &mut Picture {
+    /// The ring's slot for drawing `d`'s picture (`Picture::take`), taken as the scene runs, every
+    /// drawing, whether or not a frame is drawn (the exposures are moments of the scene, not of the screen).
+    pub fn slot(&mut self, d: i64) -> &mut Picture {
+        self.next = (self.next + 1) % RING;
+        self.held = (self.held + 1).min(RING);
+        self.taken = Some(d);
         &mut self.ring[self.next]
     }
 
-    /// The picture taken into `slot` is the blue exposure of drawing `d`; the green and red are the pictures
-    /// taken `LAG` and `2 LAG` drawings before (or the oldest the ring holds).
-    pub fn expose(&mut self, gpu: &Gpu, d: i64) {
+    /// The latest picture is the blue exposure of its drawing; the green and red are the pictures taken
+    /// `LAG` and `2 LAG` drawings before (or the oldest the ring holds). Nothing new taken: nothing to do.
+    pub fn expose(&mut self, gpu: &Gpu) {
+        let Some(d) = self.taken else {
+            return;
+        };
+        if self.drawn == Some(d) || self.held == 0 {
+            return;
+        }
         let now = self.next;
-        self.next = (self.next + 1) % RING;
-        self.held = (self.held + 1).min(RING);
         let back = |k: usize| (now + RING - k.min(self.held - 1)) % RING;
         let which = [back(2 * LAG), back(LAG), now];
         let mut enc = gpu.device.create_command_encoder(&Default::default());
@@ -325,7 +336,8 @@ impl Camera {
         gpu.queue.submit([enc.finish()]);
     }
 
-    pub fn has_drawn(&self) -> bool {
-        self.drawn.is_some()
+    /// The drawing last exposed, to print.
+    pub fn drawing(&self) -> i64 {
+        self.drawn.unwrap_or(0)
     }
 }

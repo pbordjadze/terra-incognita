@@ -60,12 +60,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   if (depth > 0.0) {
     let rip = noise2(world / (0.9 * k) + vec2<f32>(time * 0.5, time * 0.31)) - noise2(world / (0.6 * k) - vec2<f32>(time * 0.4, -time * 0.2));
     let sky = mix(vec3<f32>(0.78, 0.82, 0.86), vec3<f32>(0.55, 0.64, 0.72), clamp(0.5 + rip * 0.8, 0.0, 1.0));
-    let clear = smoothstep(0.0, 0.08, depth);
+    let clear = smoothstep(0.0, 0.12, depth);
     let murk = mix(col * 0.75, vec3<f32>(0.42, 0.4, 0.34), 0.4);
-    let water = mix(murk, sky, 0.55 + 0.3 * tide);
+    let water = mix(murk, sky, 0.35 + 0.4 * tide);
     col = mix(col, water, clear * 0.85);
     // the edge of the water, a thin bright line
-    col = col + vec3<f32>(0.25) * smoothstep(0.02, 0.0, abs(depth - 0.01)) * (1.0 - tide);
+    col = col + vec3<f32>(0.1) * smoothstep(0.015, 0.0, abs(depth - 0.006)) * (1.0 - tide);
   }
   return vec4<f32>(col, 1.0);
 }

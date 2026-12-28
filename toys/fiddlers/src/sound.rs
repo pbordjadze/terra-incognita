@@ -290,7 +290,7 @@ impl Sound {
         }
         // the tape: its hiss and its soft top
         let hiss = self.hiss.low(self.noise.white(), 7000.0, sr) * 0.006;
-        (soft(l * 1.1) * 0.82 + hiss, soft(r * 1.1) * 0.82 + hiss)
+        (soft(l * 2.8) * 0.9 + hiss, soft(r * 2.8) * 0.9 + hiss)
     }
 }
 

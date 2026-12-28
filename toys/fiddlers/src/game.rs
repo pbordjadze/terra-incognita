@@ -214,6 +214,9 @@ pub fn tally(score: u32, most: u32, width: f32, inset: f32) -> impl Iterator<Ite
     })
 }
 
+/// After a round is won, touches start the next only after this long (seconds).
+pub const WATCH_S: f64 = 7.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     /// The beach plays itself until a touch starts a round.
@@ -279,6 +282,10 @@ impl Match {
     /// A touch in `seat` at `t`: starts a round from Ready, or the next after one is won (true then: the touch
     /// did that and nothing else). In a round it claims the seat for a finger.
     pub fn touch(&mut self, seat: usize, t: f64) -> bool {
+        // the end of a round is a moment to watch: fingers still tapping as it ends don't cut it short
+        if self.phase == Phase::Won && t - self.since < WATCH_S {
+            return false;
+        }
         let started = matches!(self.phase, Phase::Ready | Phase::Won);
         if started {
             self.phase = if self.rules.countdown > 0.0 {
@@ -426,7 +433,11 @@ mod tests {
         m.update(63.0);
         assert_eq!(m.phase, Phase::Won);
         assert_eq!(m.winner, Some(0));
-        assert!(m.touch(2, 64.0), "a touch after the round starts the next");
+        assert!(
+            !m.touch(2, 64.0),
+            "a touch as the round ends is not the next round"
+        );
+        assert!(m.touch(2, 71.0), "a touch after the round starts the next");
         assert_eq!(m.scores(), &[0, 0, 0]);
     }
 

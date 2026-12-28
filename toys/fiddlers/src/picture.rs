@@ -161,6 +161,15 @@ impl Picture {
                 rgba(MUD_DARK, a),
             );
         }
+        // mangrove roots, each with its long shadow
+        for &(p, r) in &beach.roots {
+            let c = px(p);
+            let r = r * ppp;
+            let tip = [c[0] + SUN[0] * r * 9.0, c[1] + SUN[1] * r * 9.0];
+            self.line(c, tip, r * 0.45, r * 0.5, rgba(MUD_DARK, 0.3 * dry));
+            self.disc(c, r * 0.9, r * 0.5, rgba([0.27, 0.23, 0.19], 0.7));
+            self.disc(c, r * 0.55, r * 0.25, rgba([0.46, 0.4, 0.33], 1.0));
+        }
         for m in &beach.males {
             let b = px(m.burrow(beach.u));
             // the mouth: a lip of worked mud, then dark going down
@@ -242,21 +251,30 @@ impl Picture {
     }
 
     /// The legs, one side (`s` +1 right, -1 left), walking at `gait` (0..1) as much as `moving`.
-    fn legs(&mut self, f: &Frame, s: f32, gait: f32, moving: f32, a: f32) {
+    fn legs(&mut self, f: &Frame, s: f32, gait: f32, moving: f32, alpha: f32) {
         let w = f.len();
-        for i in 0..4 {
-            let fi = i as f32;
-            let y = 0.12 - fi * 0.14;
-            let swing = (std::f32::consts::TAU
-                * (gait + fi * 0.25 + if s > 0.0 { 0.5 } else { 0.0 }))
-            .sin()
-                * 0.1
-                * moving;
-            let root = f.at([s * 0.4, y]);
-            let knee = f.at([s * 0.74, y + 0.1 - fi * 0.05 + swing]);
-            let tip = f.at([s * 0.95, y - 0.06 - fi * 0.1 + swing * 1.5]);
-            self.line(root, knee, 0.07 * w, 0.025 * w, rgba(LEG, a));
-            self.line(knee, tip, 0.045 * w, 0.025 * w, rgba([0.33, 0.26, 0.19], a));
+        // splayed from the body's side, the front pair reaching forward, the back pair back
+        const ANGLES: [f32; 4] = [0.5, 0.15, -0.2, -0.55];
+        for (i, &ang) in ANGLES.iter().enumerate() {
+            let phase = gait + i as f32 * 0.25 + if s > 0.0 { 0.5 } else { 0.0 };
+            let swing = (std::f32::consts::TAU * phase).sin() * 0.12 * moving;
+            let a = ang + swing;
+            let (c, si) = (a.cos(), a.sin());
+            let rootl = [s * 0.36, 0.1 - i as f32 * 0.1];
+            let kneel = [rootl[0] + s * c * 0.3, rootl[1] + si * 0.3];
+            // the lower leg bends down to the mud, back from the knee
+            let b2 = a - 0.5;
+            let tipl = [kneel[0] + s * b2.cos() * 0.26, kneel[1] + b2.sin() * 0.26];
+            let (root, knee, tip) = (f.at(rootl), f.at(kneel), f.at(tipl));
+            self.line(root, knee, 0.085 * w, 0.025 * w, rgba(LEG, alpha));
+            self.line(
+                knee,
+                tip,
+                0.055 * w,
+                0.025 * w,
+                rgba([0.33, 0.26, 0.19], alpha),
+            );
+            self.disc(tip, 0.022 * w, 0.015 * w, rgba([0.2, 0.15, 0.11], alpha));
         }
     }
 

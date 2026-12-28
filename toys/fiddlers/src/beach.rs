@@ -32,7 +32,11 @@ pub const AGAIN: f32 = CYCLE + 0.06;
 /// so a male waving as fast as he can never leads himself (seconds).
 pub const QUIET: f32 = 1.05;
 /// How long a female walks toward a male she answered before stopping to look again (seconds).
-const PULL_S: f32 = 1.35;
+const PULL_S: f32 = 2.4;
+/// Once she has turned to a male she walks on that long before another's lead can turn her (seconds), and
+/// once this near his burrow (carapace widths) she goes on to it.
+const COMMIT_S: f32 = 1.6;
+const NEAR_U: f32 = 2.6;
 /// A female's walk, in carapace widths a second: toward a male, and wandering.
 const WALK: f32 = 2.1;
 const AMBLE: f32 = 0.7;
@@ -175,6 +179,10 @@ pub struct Beach {
     pub u: f32,
     pub said: Vec<Said>,
     rng: u32,
+    /// Mangrove roots (pneumatophores) standing up out of the mud: where and how thick (points).
+    pub roots: Vec<([f32; 2], f32)>,
+    /// The ring the males stand on (its half-widths, points): the females keep inside it.
+    pub ring: [f32; 2],
     /// The male the last female stays with at the end, once chosen.
     pub chosen: Option<usize>,
 }
@@ -198,6 +206,8 @@ impl Beach {
             said: Vec::with_capacity(64),
             rng: seed | 1,
             chosen: None,
+            ring: [1.0, 1.0],
+            roots: Vec::new(),
         };
         b.lay(homes, females);
         b
@@ -217,60 +227,55 @@ impl Beach {
         let short = w.min(h);
         let u = self.u;
         let inset = (0.21 * short).clamp(2.4 * u, 4.2 * u);
-        let (x0, y0, x1, y1) = (inset, inset, (w - inset).max(inset), (h - inset).max(inset));
-        let perim = 2.0 * ((x1 - x0) + (y1 - y0)).max(1.0);
+        let mid = [w * 0.5, h * 0.5];
+        // the males stand on a rounded ring round the middle, its long way at most a little longer than its
+        // short, so every seat's male is about as far from where the females walk
+        let rx = (w * 0.5 - inset).max(u);
+        let ry = (h * 0.5 - inset).max(u).min(rx * 1.15);
+        let rx = rx.min(ry * 1.15);
+        self.ring = [rx, ry];
         let point = |s: f32| -> [f32; 2] {
-            let mut d = s.rem_euclid(1.0) * perim;
-            let (a, b) = (x1 - x0, y1 - y0);
-            if d < a {
-                return [x0 + d, y1];
-            }
-            d -= a;
-            if d < b {
-                return [x1, y1 - d];
-            }
-            d -= b;
-            if d < a {
-                return [x1 - d, y0];
-            }
-            d -= a;
-            [x0, y0 + d.min(b)]
+            let a = s * TAU;
+            let (c, si) = (a.cos(), a.sin());
+            [
+                mid[0] + rx * c.signum() * c.abs().sqrt(),
+                mid[1] + ry * si.signum() * si.abs().sqrt(),
+            ]
         };
-        let n = (perim / (4.6 * u))
+        let perim = TAU * ((rx * rx + ry * ry) * 0.5).sqrt() * 1.08;
+        let n = (perim / (4.4 * u))
             .round()
             .clamp(homes.len().max(1) as f32 * 2.0, 26.0) as usize;
-        let mid = [w * 0.5, h * 0.5];
         self.males.clear();
         for i in 0..n {
             let s = (i as f32 + (self.rand() - 0.5) * 0.35) / n as f32;
-            let mut p = point(s);
-            let jit = (self.rand() - 0.5) * 0.9 * u;
-            let to = [mid[0] - p[0], mid[1] - p[1]];
-            let l = to[0].hypot(to[1]).max(1.0);
-            p = [p[0] + to[0] / l * jit, p[1] + to[1] / l * jit];
-            let face = to[1].atan2(to[0]) + (self.rand() - 0.5) * 0.7;
-            let m = Male {
-                pos: p,
-                face,
-                right: self.rand() < 0.5,
-                seat: None,
-                human: false,
-                since: self.rand() * 3.0,
-                next: self.rand() * 1.5,
-                heard: -10.0,
-                pace: 1.5 + self.rand() * 0.9,
-                down: 0.0,
-                hiding: false,
-                aside: 0.0,
-                visited: false,
-                plug: 0.0,
-                seed: self.rand() * 100.0,
-            };
-            self.males.push(m);
+            let p = point(s);
+            self.add_male(p, mid);
         }
-        // each seat's male: the nearest to the point in front of its player, set right there
-        for (s, &(home, inward)) in homes.iter().enumerate() {
-            let want = [home[0] + inward[0] * inset, home[1] + inward[1] * inset];
+        // the ends of a long screen beyond the ring: mangrove roots poking up through the mud
+        self.roots.clear();
+        let room = h * 0.5 - ry;
+        if room > 2.5 * u {
+            for end in [-1.0f32, 1.0] {
+                // in clusters, as they come up round a tree's buried roots
+                for _ in 0..3 {
+                    let cx = mid[0] + (self.rand() * 2.0 - 1.0) * (w * 0.45);
+                    let cy =
+                        mid[1] + end * (ry + 1.8 * u + self.rand() * (room - 1.4 * u).max(0.0));
+                    for _ in 0..(5 + (self.rand() * 9.0) as usize) {
+                        let (a, r) = (self.rand() * TAU, self.rand().sqrt() * 2.4 * u);
+                        let size = (0.07 + 0.08 * self.rand()) * u;
+                        self.roots
+                            .push(([cx + a.cos() * r, cy + a.sin() * r * 0.8], size));
+                    }
+                }
+            }
+        }
+        // each seat's male: on the ring straight in from its player, the nearest moved there
+        for (s, &(_, inward)) in homes.iter().enumerate() {
+            let (dx, dy) = (-inward[0], -inward[1]);
+            let t = ((dx / rx).abs().powi(4) + (dy / ry).abs().powi(4)).powf(-0.25);
+            let want = [mid[0] + dx * t, mid[1] + dy * t];
             let d = |m: &Male| (m.pos[0] - want[0]).hypot(m.pos[1] - want[1]);
             if let Some(i) = (0..self.males.len())
                 .filter(|&i| self.males[i].seat.is_none())
@@ -301,6 +306,33 @@ impl Beach {
             let f = self.female_at([w * (0.3 + 0.4 * a), h * (0.3 + 0.4 * b)]);
             self.females.push(f);
         }
+    }
+
+    fn add_male(&mut self, p: [f32; 2], mid: [f32; 2]) {
+        let u = self.u;
+        let jit = (self.rand() - 0.5) * 0.9 * u;
+        let to = [mid[0] - p[0], mid[1] - p[1]];
+        let l = to[0].hypot(to[1]).max(1.0);
+        let p = [p[0] + to[0] / l * jit, p[1] + to[1] / l * jit];
+        let face = to[1].atan2(to[0]) + (self.rand() - 0.5) * 0.7;
+        let m = Male {
+            pos: p,
+            face,
+            right: self.rand() < 0.5,
+            seat: None,
+            human: false,
+            since: self.rand() * 3.0,
+            next: self.rand() * 1.5,
+            heard: -10.0,
+            pace: 1.5 + self.rand() * 0.9,
+            down: 0.0,
+            hiding: false,
+            aside: 0.0,
+            visited: false,
+            plug: 0.0,
+            seed: self.rand() * 100.0,
+        };
+        self.males.push(m);
     }
 
     fn female_at(&mut self, pos: [f32; 2]) -> Female {
@@ -340,24 +372,10 @@ impl Beach {
     fn start_wave(&mut self, i: usize) {
         let t = self.t;
         let short = self.size[0].min(self.size[1]);
-        let (view, near) = (0.62 * short, 0.5 * short);
+        let (view, near) = (0.36 * short, 0.5 * short);
         self.males[i].since = 0.0;
         let p = self.males[i].pos;
-        let mut lead = false;
-        for f in 0..self.females.len() {
-            let fe = &mut self.females[f];
-            if (fe.pos[0] - p[0]).hypot(fe.pos[1] - p[1]) > view || fe.doing != Doing::Walk {
-                continue;
-            }
-            let first = !self.on[0] || t - fe.heard >= QUIET;
-            fe.heard = t;
-            let passed = fe.passed.0 == i && t < fe.passed.1;
-            if first && !passed {
-                fe.target = i;
-                fe.pull = PULL_S * if self.on[2] { 1.0 } else { 0.4 };
-                lead = true;
-            }
-        }
+        let lead = self.seen_by_females(i, view);
         self.said.push(Said::Wave { male: i, lead });
         if self.said.len() > 60 {
             self.said.drain(..30);
@@ -383,9 +401,37 @@ impl Beach {
                 t + 0.1 + 0.2 * r
             } else {
                 // he waits out the quiet, and goes as soon after it as he dares
-                t + QUIET + 0.04 + 0.3 * r * r
+                t + QUIET + 0.08 + 0.4 * r
             };
         }
+    }
+
+    /// Male i's wave as each female near enough sees it: she answers it if it is the first after a quiet
+    /// moment (and she isn't already set on another, nor just come from him). Whether any answered.
+    fn seen_by_females(&mut self, i: usize, view: f32) -> bool {
+        let (t, u) = (self.t, self.u);
+        let p = self.males[i].pos;
+        let mut lead = false;
+        for f in 0..self.females.len() {
+            let fe = self.females[f];
+            if (fe.pos[0] - p[0]).hypot(fe.pos[1] - p[1]) > view || fe.doing != Doing::Walk {
+                continue;
+            }
+            let first = !self.on[0] || t - fe.heard >= QUIET;
+            let passed = fe.passed.0 == i && t < fe.passed.1;
+            let near = self.males.get(fe.target).is_some_and(|m| {
+                fe.pull > 0.0 && (m.pos[0] - fe.pos[0]).hypot(m.pos[1] - fe.pos[1]) < NEAR_U * u
+            });
+            let committed = fe.pull > PULL_S - COMMIT_S || near;
+            let fe = &mut self.females[f];
+            fe.heard = t;
+            if first && !passed && (!committed || fe.target == i) {
+                fe.target = i;
+                fe.pull = PULL_S * if self.on[2] { 1.0 } else { 0.4 };
+                lead = true;
+            }
+        }
+        lead
     }
 
     pub fn step(&mut self, dt: f32) {
@@ -479,11 +525,12 @@ impl Beach {
     fn keep_off(&self, fe: &Female) -> [f32; 2] {
         let [w, h] = self.size;
         let u = self.u;
-        let margin = 1.6 * u;
-        let mut push = [
-            (fe.pos[0] < margin) as i32 as f32 - (fe.pos[0] > w - margin) as i32 as f32,
-            (fe.pos[1] < margin) as i32 as f32 - (fe.pos[1] > h - margin) as i32 as f32,
-        ];
+        let mut push = [0.0f32; 2];
+        let d = [fe.pos[0] - w * 0.5, fe.pos[1] - h * 0.5];
+        let r = ((d[0] / self.ring[0]).powi(4) + (d[1] / self.ring[1]).powi(4)).sqrt();
+        if r > 0.55 && fe.pull <= 0.0 {
+            push = [-d[0], -d[1]];
+        }
         for (j, m) in self.males.iter().enumerate() {
             if fe.pull > 0.0 && j == fe.target {
                 continue;
@@ -553,7 +600,7 @@ impl Beach {
         fe.pos[0] = (fe.pos[0] + fe.heading.cos() * speed * dt).clamp(0.0, w);
         fe.pos[1] = (fe.pos[1] + fe.heading.sin() * speed * dt).clamp(0.0, h);
         fe.moving += ((speed / (WALK * u)).min(1.0) - fe.moving) * (dt * 6.0).min(1.0);
-        fe.gait = (fe.gait + dt * speed / (0.9 * u)).fract();
+        fe.gait = (fe.gait + dt * speed / (1.6 * u)).fract();
         fe.step += speed * dt;
         if fe.step <= 0.28 * u || fe.down >= 0.5 {
             return;

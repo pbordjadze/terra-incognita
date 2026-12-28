@@ -52,7 +52,6 @@ pub struct Fiddlers {
     ppp: f32,
     t: f64,
     tide: f32,
-    last_drawing: i64,
     phase: Phase,
     shown: f32,
 }
@@ -167,6 +166,27 @@ impl Fiddlers {
     }
 }
 
+impl Fiddlers {
+    /// The scene's picture for the camera's next drawing, when one is due.
+    fn take(&mut self) {
+        let Some(d) = self.cam.due(self.t) else {
+            return;
+        };
+        let tally = Tally {
+            seats: &self.seats,
+            scores: self.game.scores(),
+            shown: self.shown,
+            winner: if self.game.phase == Phase::Won {
+                self.game.winner
+            } else {
+                None
+            },
+        };
+        let (beach, ppp, tide) = (&self.beach, self.ppp, self.tide);
+        self.cam.slot(d).take(beach, &tally, ppp, tide);
+    }
+}
+
 impl Toy for Fiddlers {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let ears = Arc::new(Ears::default());
@@ -187,7 +207,6 @@ impl Toy for Fiddlers {
             ppp: 1.0,
             t: 0.0,
             tide: 0.0,
-            last_drawing: 0,
             phase: Phase::Ready,
             shown: 0.0,
         };
@@ -220,6 +239,9 @@ impl Toy for Fiddlers {
         }
         let was = self.game.phase;
         let restarted = self.game.touch(seat, self.t);
+        if was == Phase::Won && !restarted {
+            return;
+        }
         self.beach.set_humans(&self.game.human);
         if restarted && was == Phase::Won {
             // the next low tide: the water goes out, everyone comes up
@@ -264,26 +286,13 @@ impl Toy for Fiddlers {
             1.0
         };
         self.shown += (show - self.shown) * (dt as f32 * 3.0).min(1.0);
+        self.take();
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        if let Some(d) = self.cam.due(self.t) {
-            let tally = Tally {
-                seats: &self.seats,
-                scores: self.game.scores(),
-                shown: self.shown,
-                winner: if self.game.phase == Phase::Won {
-                    self.game.winner
-                } else {
-                    None
-                },
-            };
-            let (beach, ppp, tide) = (&self.beach, self.ppp, self.tide);
-            self.cam.slot().take(beach, &tally, ppp, tide);
-            self.cam.expose(&ctx.gpu, d);
-            self.last_drawing = d;
-        }
-        self.cam.print(&ctx.gpu, target, self.last_drawing);
+        self.cam.expose(&ctx.gpu);
+        let d = self.cam.drawing();
+        self.cam.print(&ctx.gpu, target, d);
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
