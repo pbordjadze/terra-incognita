@@ -1,0 +1,8 @@
+{ "_": "The shared roost with forty strangers (cranes-crowd): their cranes glide in and land in the shallows near the blind, then call and dance at a person's pace, some leaving and others coming; the reader taps and swipes.", "size": [1179, 2556], "ppp": 3, "seconds": 24, "fps": 24,
+  "events": [
+    { "t": 8.0, "tap": "crane" },
+    { "t": 12.0, "drag": [[220, 720], [220, 560]], "for": 0.3 },
+    { "t": 16.0, "tap": "crane" }
+  ],
+  "film": { "from": 0.0, "to": 24.0, "every": 0.041666667, "fingers": true },
+  "shots": [1.5, 3.5, 6.0, 9.0, 12.6, 18.0, 23.0], "audio": true }

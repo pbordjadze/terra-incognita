@@ -1,0 +1,9 @@
+{ "_": "A tap calls (its mate joins, the neighbours answer), a swipe up leaps, a held finger keeps it bowing.", "size": [1179, 2556], "ppp": 3, "seconds": 15, "fps": 24,
+  "events": [
+    { "t": 1.5, "tap": "crane" },
+    { "t": 4.5, "tap": "crane" },
+    { "t": 7.0, "drag": [[220, 720], [220, 560]], "for": 0.3 },
+    { "t": 10.0, "hold": [220, 700], "for": 3.0 }
+  ],
+  "film": { "from": 0.0, "to": 15.0, "every": 0.041666667, "fingers": true },
+  "shots": [1.4, 2.0, 3.0, 7.4, 7.8, 11.0, 12.5], "audio": true }

@@ -1,0 +1,29 @@
+[package]
+name = "cranes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Cranes (a working title): sandhill cranes on their night roost in the Platte River at Rowe Sanctuary, Nebraska, from dusk to the dawn lift-off; each person with it open is one crane in the one roost everyone shares. Drawn as Earl Hurd's 1914 cel process made Bobby Bumps: a background painted on grey paper, the moving cranes on celluloid over it, photographed and tinted."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "cranes-check"
+path = "src/bin/check.rs"
+
+[[bin]]
+name = "cranes-crowd"
+path = "src/bin/crowd.rs"
+
+[lints]
+workspace = true
