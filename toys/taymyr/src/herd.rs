@@ -368,7 +368,10 @@ impl Herd {
             Some(l) => {
                 // a little to one side of the one in front, so the line is a ragged file, not a rope
                 // and each keeps a gap of its own, so the file is not spaced like a stair
-                let side = (d.seed - 0.5) * 4.5;
+                // and on the slope, where depth closes up on the glass, wider still, so a group
+                // coming down spreads across the hill rather than standing in a column
+                let wide = if d.state == State::Bank { 2.4 } else { 1.0 };
+                let side = (d.seed - 0.5) * 4.5 * wide;
                 let gap = GAP * (0.35 + 0.6 * (d.seed * 13.7).fract());
                 let dist = (l.x + side - d.x).hypot(l.z - d.z);
                 (l.x + side, l.z, ((dist - gap) / 1.5).clamp(0.0, 1.3))
