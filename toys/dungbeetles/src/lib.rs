@@ -295,17 +295,19 @@ impl Toy for DungBeetles {
         Some(info::Demo::new(
             "Two of you, a half each. Steer your beetle's ball home.",
             vec![
+                // a touch starts the match; after the count-in both steer at once
+                info::Stroke::tap(0.2, s0.to_screen([w * 0.55, d * 0.6])),
                 info::Stroke::drag(
-                    0.3,
+                    3.5,
                     2.6,
                     s0.to_screen([w * 0.55, d * 0.6]),
-                    s0.to_screen([w * 0.4, d * 0.15]),
+                    s0.to_screen([w * 0.35, d * 0.12]),
                 ),
                 info::Stroke::drag(
-                    0.3,
+                    3.5,
                     2.6,
                     s1.to_screen([w * 0.55, d * 0.6]),
-                    s1.to_screen([w * 0.4, d * 0.15]),
+                    s1.to_screen([w * 0.35, d * 0.12]),
                 ),
             ],
         ))

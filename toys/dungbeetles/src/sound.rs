@@ -233,7 +233,7 @@ impl Voice {
             .band;
         let c = self.clack[i].env(0.018, dt);
         let chit = self.chit[i].tick(w * c, 2100.0 * p, 0.03, sr).band;
-        scrape * 0.9 + legs * 0.7 + chit * 1.4
+        scrape * 0.9 + legs * 0.5 + chit * 0.3
     }
 }
 
@@ -257,7 +257,7 @@ impl Synth for Voice {
                 (TAU * 55.0 * self.home.age).sin() * hm * 0.8 + self.noise.white() * hm * 0.05;
             let tk = self.took.env(0.03, dt);
             let took = (TAU * 140.0 * self.took.age).sin() * tk * 0.5;
-            let mix = (m + v + b0 + b1 + thump + home + took) * 0.62;
+            let mix = (m + v + b0 + b1 + thump + home + took) * 0.8;
             let l = soft(mix + b0 * 0.08 - b1 * 0.08);
             let r = soft(mix - b0 * 0.08 + b1 * 0.08);
             // (no DC kept: a slow high-pass)
