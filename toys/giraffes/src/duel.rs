@@ -147,6 +147,17 @@ impl Bull {
         }
     }
 
+    /// A bull as the toy opens, already fighting: one leaning back to wind up, the other's swing coming in.
+    fn opening(seed: u32, swinging: bool) -> Bull {
+        let mut b = Bull::new(seed);
+        if swinging {
+            (b.th, b.om, b.plan, b.plan_left) = (-0.2, 2.5, Plan::Swing, 0.3);
+        } else {
+            (b.th, b.plan, b.plan_left) = (-0.3, Plan::Lean, 0.5);
+        }
+        b
+    }
+
     fn rand(&mut self) -> f64 {
         self.seed ^= self.seed << 13;
         self.seed ^= self.seed >> 17;
@@ -174,6 +185,14 @@ impl Bull {
     /// Whether it is out of the fight (walking off, or away).
     pub fn gone(&self) -> bool {
         self.walk_to < -0.01 || self.walk < -0.05
+    }
+
+    /// Pressed against the other's neck: when it next thinks, it leans away to part.
+    fn part(&mut self) {
+        if self.plan != Plan::Lean {
+            self.plan = Plan::Lean;
+            self.plan_left = 0.3 + self.rand() * 0.35;
+        }
     }
 
     /// Its own aim when no one holds its half: lean away and wind up, swing, watch; and dodge a swing it
@@ -241,7 +260,10 @@ pub struct Duel {
 impl Duel {
     pub fn new(size: [f64; 2]) -> Duel {
         Duel {
-            bulls: [Bull::new(0x9E37_79B9), Bull::new(0x85EB_CA6B)],
+            bulls: [
+                Bull::opening(0x9E37_79B9, false),
+                Bull::opening(0x85EB_CA6B, true),
+            ],
             geom: Geom::new(size),
             on: [true; 3],
             puffs: Vec::with_capacity(8),
@@ -446,8 +468,11 @@ impl Duel {
         if self.bulls[i].cool <= 0.0 && om > 0.9 {
             self.blow(seats, i, om, head, along);
         } else if om > 0.0 {
-            // pressing, not striking: the necks lean on each other
-            self.bulls[i].om = -0.3 * om;
+            // pressing, not striking: the necks lean on each other, and a bull left to itself parts to
+            // wind up again ("slamming, parting, clinging, pushing")
+            let b = &mut self.bulls[i];
+            b.om = -0.3 * om;
+            b.part();
         }
         // back to this bull's side of the other's neck
         for _ in 0..24 {
