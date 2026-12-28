@@ -38,6 +38,9 @@ const SWIPE_S: f64 = 0.6;
 /// A half nobody has touched for this long during a match goes back to playing itself.
 const IDLE_S: f64 = 12.0;
 const FINGERS: usize = 12;
+/// The demo's ghost fingers come with ids from here (toy-kit info.rs's own, which it keeps private): they
+/// play the otters without starting a match or taking a half from the otter playing itself.
+const GHOST_ID: u64 = 1 << 48;
 
 struct Finger {
     id: u64,
@@ -180,9 +183,14 @@ impl Otters {
                 let Some(s) = seat.filter(|&s| s < 2) else {
                     return;
                 };
-                self.touched[s] = e.t;
-                self.game.otters[s].alone = false;
-                let took = self.m.touch(e.t);
+                let ghost = e.id >= GHOST_ID;
+                let took = if ghost {
+                    false
+                } else {
+                    self.touched[s] = e.t;
+                    self.game.otters[s].alone = false;
+                    self.m.touch(e.t)
+                };
                 if self.fingers.len() < FINGERS && !self.fingers.iter().any(|f| f.id == e.id) {
                     let local = self.seats.seat(s).to_local([e.x, e.y]);
                     self.fingers.push(Finger {

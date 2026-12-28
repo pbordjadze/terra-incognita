@@ -96,9 +96,9 @@ impl Toy for Otters {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Sea otters in Elkhorn Slough float on their backs and knock shells open on a stone held on the chest. They steal from each other all the time.",
-            "How fast should you knock? About two blows a second, so the paws come all the way up. The rules are above.",
-            "Tap your half to knock, then to eat. Swipe toward the middle to take an opened shell. When the tide turns, more shells wins the round.",
+            "Sea otters in Elkhorn Slough crack shells on a stone held on the chest, and steal from each other all the time.",
+            "How fast should you knock? Two blows a second, so the paws come all the way up. The rules are above.",
+            "Tap your half to knock, then to eat. Swipe to the middle to take an opened shell. More shells when the tide turns wins.",
         ]))
     }
 

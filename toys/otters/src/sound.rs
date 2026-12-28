@@ -206,7 +206,7 @@ impl Band {
             tag: None,
             crackle: 0.3,
             sr: 48_000.0,
-            level: 0.5,
+            level: 1.0,
         }
     }
 
@@ -352,7 +352,7 @@ impl Band {
         self.beat_t -= BEAT_S;
         self.beats = self.beats.wrapping_add(1);
         let chord = self.bar_now();
-        if self.beats % 2 == 0 {
+        if self.beats.is_multiple_of(2) {
             let hz = note(chord[0], F3 * 0.5);
             self.toot(0, hz, hz, 0.32, 0.32, 0.0);
         } else {

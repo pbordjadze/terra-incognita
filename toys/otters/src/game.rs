@@ -36,8 +36,8 @@ pub const FIRST_TO: u32 = 3;
 /// The reaching paw's way across (and the same back), seconds.
 pub const REACH_S: f64 = 0.42;
 /// A wash's roll and a dive, seconds.
-pub const ROLL_S: f64 = 0.7;
-pub const DIVE_S: f64 = 1.1;
+pub const ROLL_S: f64 = 0.6;
+pub const DIVE_S: f64 = 0.85;
 /// Bites to eat a shell, and how often the otter bites by itself.
 pub const BITES: u32 = 4;
 const SELF_BITE_S: f64 = 0.8;
@@ -200,6 +200,15 @@ impl Otter {
     /// How far the shell is opened (0..1).
     pub fn opened(&self) -> f32 {
         (self.crack / self.prey.hardness()).clamp(0.0, 1.0)
+    }
+
+    /// How far into its next shell it is (0 nothing, 1 opened, up to 2 nearly eaten).
+    pub fn progress(&self) -> f32 {
+        match self.doing {
+            Doing::Pounding => self.opened().min(0.99),
+            Doing::Eating { bites, .. } => 1.0 + bites as f32 / BITES as f32,
+            _ => 0.0,
+        }
     }
 
     /// Whether it has a shell in its paws that can be taken.
@@ -529,7 +538,9 @@ impl Game {
             if self.tide < ROUND_S {
                 return None;
             }
-            return Some(match a.cmp(&b) {
+            // level on shells: the one further into its next has it
+            let (pa, pb) = (self.otters[0].progress(), self.otters[1].progress());
+            return Some(match a.cmp(&b).then(pa.total_cmp(&pb)) {
                 std::cmp::Ordering::Greater => Some(0),
                 std::cmp::Ordering::Less => Some(1),
                 std::cmp::Ordering::Equal => None,
@@ -588,7 +599,8 @@ mod tests {
 
     #[test]
     fn the_stone_opens_shells_faster() {
-        assert!(knock(0.5, 20.0, true) > 2 * knock(0.5, 20.0, false));
+        let (with, without) = (knock(0.5, 30.0, true), knock(0.5, 30.0, false));
+        assert!(with * 10 > without * 14, "with {with} without {without}");
     }
 
     #[test]

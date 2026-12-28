@@ -170,10 +170,19 @@ impl Shot<'_> {
             let along = (hash(kf, 2.0) as f64 + (drift + self.t as f64 * 8.0 * flow as f64) / len)
                 .rem_euclid(1.0);
             let p = self.at.chan(along, across);
-            let l = (10.0 + 18.0 * hash(kf, 3.0)) * px * (0.4 + 0.6 * flow.abs());
-            let a = [p[0] - up[0] * l * 0.5, p[1] - up[1] * l * 0.5];
-            let b = [p[0] + up[0] * l * 0.5, p[1] + up[1] * l * 0.5];
-            c.line(&[a, b], false, 1.6, [0.85, 0.9, 0.95], 0.55);
+            let l = (22.0 + 26.0 * hash(kf, 3.0)) * px * (0.4 + 0.6 * flow.abs());
+            // a painted water line: a long shallow wave, as cartoon water's highlights are
+            let side = [-up[1], up[0]];
+            let amp = 2.0 * px;
+            let wave: [[f32; 2]; 9] = std::array::from_fn(|i| {
+                let u = i as f32 / 8.0 - 0.5;
+                let w = amp * (u * 4.0 * std::f32::consts::PI).sin();
+                [
+                    p[0] + up[0] * l * u + side[0] * w,
+                    p[1] + up[1] * l * u + side[1] * w,
+                ]
+            });
+            c.line(&wave, false, 1.6, [0.88, 0.92, 0.96], 0.6);
         }
     }
 
@@ -212,11 +221,16 @@ impl Shot<'_> {
         let flow = self.game.flow();
         let up = self.at.up();
         let px = self.at.ppp;
-        let r = (11.0 * self.at.k / 110.0).clamp(7.0, 16.0) as f32 * px;
+        let r = (15.0 * self.at.k / 110.0).clamp(9.0, 22.0) as f32 * px;
         let bob = if self.bell < 0.35 {
             1.0 - self.bell / 0.35
         } else {
             0.0
+        };
+        // the count-in, standing: as many rings round each buoy as beats to come
+        let count = match self.m.stage() {
+            Stage::Countdown { left } => left.ceil().clamp(0.0, 5.0) as usize,
+            _ => 0,
         };
         for (j, p) in self.at.buoys().into_iter().enumerate() {
             let col: Rgb = if j == 0 {
@@ -241,9 +255,9 @@ impl Shot<'_> {
             let base = ellipse(p, [r * 1.15, r * 1.15], 18, 0.0);
             c.paint(&base, [0.08, 0.18, 0.38], 0.4);
             // leaning downstream: the top stands off the waterline
-            let lean = flow * r * 0.7;
+            let lean = flow * r * 1.1;
             let top = [p[0] - up[0] * lean, p[1] - up[1] * lean];
-            let s = 1.0 + 0.15 * bob;
+            let s = 1.0 + 0.25 * bob;
             let body = ellipse(top, [r * s, r * s], 18, 0.0);
             c.shape(&body, col);
             let cap = ellipse(top, [r * 0.45 * s, r * 0.45 * s], 12, 0.0);
@@ -255,12 +269,17 @@ impl Shot<'_> {
                     [0.15, 0.25, 0.15]
                 },
             );
+            for k in 0..count {
+                let rr = r * (1.5 + 0.55 * k as f32);
+                let ring = ellipse(top, [rr, rr], 24, 0.0);
+                c.line(&ring, true, 2.4, [0.96, 0.93, 0.85], 0.9);
+            }
             if bob > 0.0 {
                 // the bell's ring, out from the buoy
                 for k in 1..3 {
-                    let rr = r * (1.4 + 0.5 * k as f32 + 0.8 * (1.0 - bob));
+                    let rr = r * (1.4 + 0.7 * k as f32 + 1.6 * (1.0 - bob));
                     let ring = ellipse(top, [rr, rr], 24, 0.0);
-                    c.line(&ring, true, 1.6, INK, bob * 0.9);
+                    c.line(&ring, true, 2.2, INK, bob * 0.9);
                 }
             }
         }

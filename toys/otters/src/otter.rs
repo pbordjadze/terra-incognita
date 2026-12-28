@@ -125,7 +125,7 @@ pub fn wake(c: &mut Cels, pen: Pen, o: &Otter, t: f32) {
             let arc: Vec<[f32; 2]> = (0..5)
                 .map(|i| {
                     let a = (i as f32 / 4.0 - 0.5) * 1.6;
-                    pen.p(x + s * 0.08 * (1.0 - a.cos()) * -1.0, y0 + 0.3 * a)
+                    pen.p(x - s * 0.08 * (1.0 - a.cos()), y0 + 0.3 * a)
                 })
                 .collect();
             c.line(&arc, false, 1.6, [0.85, 0.9, 0.95], 0.75 * (1.0 - v));
@@ -366,6 +366,22 @@ fn grip(c: &mut Cels, pen: Pen, coat: &Coat, at: [f32; 2], scale: f32) {
     }
 }
 
+/// A clam's outline about `c`: an oval drawn to a beak at the hinge (toward +y, the otter's head), turned.
+fn clam(pen: Pen, c: [f32; 2], r: [f32; 2], turn: f32, beak: f32) -> Vec<[f32; 2]> {
+    let (sn, co) = turn.sin_cos();
+    (0..20)
+        .map(|i| {
+            let a = TAU * i as f32 / 20.0;
+            let (mut x, y) = (a.cos(), a.sin());
+            if y > 0.0 {
+                x *= 1.0 - beak * y * y;
+            }
+            let (x, y) = (x * r[0], y * r[1] * (1.0 + 0.25 * beak * y.max(0.0)));
+            pen.p(c[0] + co * x - sn * y, c[1] + sn * x + co * y)
+        })
+        .collect()
+}
+
 /// A shell at `at` (units), `gape` 0 shut to 1 split open (above 1: open and full), `cracked` how far its
 /// blows have got (lines across it).
 pub fn shell_at(
@@ -388,7 +404,7 @@ pub fn shell_at(
         let full = (gape - 1.0).clamp(0.0, 1.0);
         for s in [-1.0f32, 1.0] {
             let cx = at[0] + s * r[0] * 0.75;
-            let v = pen.oval([cx, at[1]], [r[0] * 0.8, r[1]], 16, s * 0.35);
+            let v = clam(pen, [cx, at[1]], [r[0] * 0.8, r[1]], s * 0.5, 0.5);
             c.shape(&v, col);
             if full > 0.0 {
                 let m = pen.oval(
@@ -402,7 +418,8 @@ pub fn shell_at(
         }
         return;
     }
-    let s = pen.oval(at, r, 18, 0.0);
+    let beak = if prey == Prey::Mussel { 0.85 } else { 0.5 };
+    let s = clam(pen, at, r, 0.0, beak);
     c.shape(&s, col);
     // growth lines
     let line = if prey == Prey::Mussel {
@@ -462,9 +479,17 @@ fn under(c: &mut Cels, pen: Pen, coat: &Coat, u: f32) {
         let ring = crate::cel::ellipse(q, [r, r], 10, 0.0);
         c.line(&ring, true, 1.1, [0.85, 0.9, 0.86], 0.8 * (1.0 - ph));
     }
-    if u > 0.85 {
-        let v = (u - 0.85) / 0.15;
-        let ring = pen.oval([0.0, 1.6], [0.5 + 0.3 * v, 1.2 + 0.4 * v], 28, 0.0);
-        c.line(&ring, true, 2.0, WHITE, 0.8);
+    if u > 0.8 {
+        // coming up: a splash of strokes out from where it breaks the surface
+        let v = (u - 0.8) / 0.2;
+        for k in 0..9 {
+            let a = TAU * k as f32 / 9.0 + 0.3;
+            let (x, y) = (a.cos(), a.sin());
+            let r0 = 0.35 + 0.25 * v;
+            let r1 = r0 + 0.18;
+            let a0 = pen.p(x * r0, 1.8 + y * r0 * 1.3);
+            let b = pen.p(x * r1, 1.8 + y * r1 * 1.3);
+            c.line(&[a0, b], false, 2.0, WHITE, 0.9 * (1.0 - v * 0.5));
+        }
     }
 }
