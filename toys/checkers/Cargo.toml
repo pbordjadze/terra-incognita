@@ -1,0 +1,25 @@
+[package]
+name = "checkers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Checkers (a working title): pool checkers as Vine City, Atlanta plays it, by the American Pool Checkers Association's rules, two across a phone on a table or one against the toy. Cut and printed as Hale Woodruff's Atlanta linocuts were (1931–46)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "checkers-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
