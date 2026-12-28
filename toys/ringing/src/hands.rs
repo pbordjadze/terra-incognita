@@ -83,13 +83,12 @@ pub fn hands(st: &mut Stand, v: &View, b: usize, bp: &BellPose) {
         let hr = v.width(0.055 * BIG, zh);
         let ang = dy.atan2(dx);
         let skin = SKIN[b % SKIN.len()];
-        let fist = ellipse(
+        let fist = knuckled(
             hand_c,
             [hr * (1.15 + 0.35 * open), hr * (0.95 + 0.25 * open)],
-            14,
-            0.0,
+            ang,
+            side,
         );
-        let fist: Vec<[f32; 2]> = fist.iter().map(|p| rotate(*p, hand_c, ang)).collect();
         st.piece(
             &fist,
             hand_c,
@@ -115,6 +114,25 @@ pub fn hands(st: &mut Stand, v: &View, b: usize, bp: &BellPose) {
         );
         st.pin([0.5 * (p1[0] + hand_c[0]), 0.5 * (p1[1] + hand_c[1])], 1.3);
     }
+}
+
+/// A fist's outline round `c`, radii `r`, turned to `ang`: four knuckles along its far edge.
+fn knuckled(c: [f32; 2], r: [f32; 2], ang: f32, side: f32) -> Vec<[f32; 2]> {
+    let n = 32;
+    (0..n)
+        .map(|i| {
+            let th = std::f32::consts::TAU * i as f32 / n as f32;
+            // the half of the outline facing along the sleeve, scalloped into knuckles
+            let front = th.cos();
+            let k = if front > 0.0 {
+                1.0 + 0.14 * (8.0 * th + side).cos().max(0.0) * front
+            } else {
+                1.0
+            };
+            let p = [c[0] + r[0] * k * th.cos(), c[1] + r[1] * k * th.sin()];
+            rotate(p, c, ang)
+        })
+        .collect()
 }
 
 fn rotate(p: [f32; 2], c: [f32; 2], a: f32) -> [f32; 2] {

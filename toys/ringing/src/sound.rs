@@ -334,7 +334,7 @@ impl Voice {
         let vel = vel.clamp(0.0, 1.2);
         for (k, &(r, a, tau)) in table.iter().enumerate() {
             // brighter when struck harder: the upper partials grow with the blow
-            let a = a * if k >= 5 { vel } else { 1.0 } * vel * 0.17;
+            let a = a * if k >= 5 { vel } else { 1.0 } * vel * 0.23;
             let f = nominal * r;
             let tau = tau * (0.55 + 0.65 * size);
             // each partial a near pair, beating slowly
