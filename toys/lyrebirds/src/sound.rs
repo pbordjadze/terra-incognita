@@ -207,7 +207,7 @@ impl Voice {
         let p = self.pink.tick(w);
         let running = self.osc.iter().any(|o| o.call.is_some());
         let target = if running { 1.0 } else { 0.0 };
-        self.roll += (target - self.roll) * (dt / 0.08).min(1.0);
+        self.roll = rest(self.roll + (target - self.roll) * (dt / 0.08).min(1.0));
         let rip = self.tear_f.tick(w, 2600.0, 0.7, sr).band;
         let mut out = [0.0; 2];
         for s in 0..2 {
