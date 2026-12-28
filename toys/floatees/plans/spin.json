@@ -1,0 +1,2 @@
+{ "_": "A drag turns the globe west to Japan, the Kuroshio running past it; a pinch comes nearer to the toys.", "size": [1179, 2556], "ppp": 3, "seconds": 9, "fps": 24, "events": [{"t": 1.0, "drag": [[150, 500], [330, 520]], "for": 0.8}, {"t": 4.0, "pinch": [[150, 420], [240, 420]], "to": 2.0, "for": 0.9}],
+  "shots": [{"t": 0.9, "name": "home"}, {"t": 2.5, "name": "turned"}, {"t": 5.5, "name": "near"}, {"t": 8.5, "name": "later"}], "audio": true }
