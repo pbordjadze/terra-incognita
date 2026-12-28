@@ -215,6 +215,7 @@ pub fn creek(h: &mut Hand) {
         -bottom * 0.25 + 0.01,
         card::DEEP,
     );
+    bed(h, left, right);
     // the surface, a pale strip
     let skin = 0.006;
     h.piece([left, -0.002], [right, -0.002], skin, card::SKIN);
@@ -223,7 +224,7 @@ pub fn creek(h: &mut Hand) {
     for (edge, flip) in [(-0.08, 1.0), (CREEK + 0.08, -1.0)] {
         let far = edge - flip * 40.0;
         h.piece([far, -0.02], [edge, -0.02], 0.05, card::EARTH);
-        h.piece([far, -1.6], [edge - flip * 0.2, -1.6], 1.5, card::EARTH);
+        h.piece([far, -1.6], [edge - flip * 1.62, -1.6], 1.5, card::EARTH);
         h.piece(
             [edge - flip * 0.02, -0.05],
             [edge - flip * 0.2, -0.4],
@@ -295,11 +296,45 @@ pub fn flag(h: &mut Hand, at: f64, k: f64) {
     if at < 0.2 {
         return;
     }
+    // never smaller than a finger's width on the glass, however far the camera pulls back
+    let k = k.max(((44.0 * h.v.ppp) / (0.16 * h.v.s)).powi(2));
     let tall = 0.16 * k.sqrt();
     h.piece([at, -0.03], [at, tall], 0.0025 * k.sqrt(), card::STICK);
     for j in 0..4 {
         let y = tall - 0.008 * k.sqrt() * j as f64;
         let len = 0.06 * k.sqrt() * (1.0 - j as f64 / 4.5);
         h.piece([at, y], [at + len, y - 0.004], 0.006 * k.sqrt(), card::FLAG);
+    }
+}
+
+/// The creek's bed, seen through the glass: pebbles of card and a few weeds, so the run is seen to move.
+fn bed(h: &mut Hand, left: f64, right: f64) {
+    let floor = -0.34;
+    let step = 0.06;
+    let first = (left / step).floor() as i64;
+    let last = ((right / step).ceil() as i64).min(first + 4000);
+    for i in first..last {
+        let hk = |k: f64| {
+            ((i as f64 * 12.9898 + k * 78.233).sin() * 43758.5453)
+                .fract()
+                .abs()
+        };
+        let x = i as f64 * step + step * hk(1.0);
+        if !(0.0..CREEK).contains(&x) {
+            continue;
+        }
+        let r = 0.008 + 0.016 * hk(2.0);
+        let tone = 0.75 + 0.3 * hk(3.0) as f32;
+        let col = if hk(4.0) > 0.6 {
+            card::EARTH2
+        } else {
+            [0.55, 0.56, 0.5]
+        };
+        h.disc([x, floor + r * 0.6], r, shade(col, tone));
+        if hk(5.0) > 0.82 {
+            // a weed leaning with the current
+            let tall = 0.06 + 0.1 * hk(6.0);
+            h.piece([x, floor], [x + 0.03, floor + tall], 0.0035, card::LEAF);
+        }
     }
 }
