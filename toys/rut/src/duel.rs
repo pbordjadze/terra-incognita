@@ -450,13 +450,13 @@ impl Duel {
         for i in 0..2 {
             let side = -dir(i) * 1.5;
             let (to, h, speed) = if t < 0.18 {
-                ([-1.2, side], std::f64::consts::FRAC_PI_2, 2.4)
+                ([-1.5, side], std::f64::consts::FRAC_PI_2, 2.4)
             } else if t < 0.82 {
-                let v = -1.2 + 2.6 * (t - 0.18) / 0.64;
-                ([v + 0.4, side], std::f64::consts::FRAC_PI_2, 1.25)
+                let v = -1.5 + 2.0 * (t - 0.18) / 0.64;
+                ([v + 0.3, side], std::f64::consts::FRAC_PI_2, 1.1)
             } else {
                 let h = if i == 0 { 0.0 } else { std::f64::consts::PI };
-                ([1.3, side * 1.2], h, 1.0)
+                ([0.4, side * 1.2], h, 1.0)
             };
             self.go(i, to, h, speed, dt);
         }

@@ -204,6 +204,7 @@ impl Rut {
                 view: self.view,
                 rng: Rng::new(17),
                 strength: 1.0,
+                lit: true,
             };
             pastel::ground(&mut c);
             let card = pastel::CARD;
@@ -252,6 +253,7 @@ impl Rut {
             view: self.view,
             rng: Rng::new(self.state_n.wrapping_mul(7919)),
             strength: 1.0,
+            lit: false,
         };
         pastel::mist(&mut c, self.t);
         let first = self.m.rules().first_to;

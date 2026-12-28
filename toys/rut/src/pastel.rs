@@ -25,7 +25,7 @@ impl View {
     pub fn new(seats: &Seats, ppp: f64) -> View {
         let seat = *seats.seat(0);
         let [across, depth] = seat.size();
-        let s = (across / 6.4).min(depth / 6.9).max(1.0);
+        let s = (across / 5.6).min(depth / 6.6).max(1.0);
         View {
             seat,
             s,
@@ -116,6 +116,22 @@ pub struct Chalk<'a> {
     pub rng: Rng,
     /// a share of every mark's strength (a mix of the rubbed-out state under the new one)
     pub strength: f32,
+    /// whether each mark takes the evening's light where it lies (the glen floor's do)
+    pub lit: bool,
+}
+
+/// The low October sun raking across the glen from −v: warm gold on the sunward side, the far side cool
+/// and blue in the dusk.
+fn evening(c: Rgb, at: [f64; 2]) -> Rgb {
+    let k = (((-at[0] + 4.5) / 9.0).clamp(0.0, 1.0)) as f32;
+    let k = k * k * (3.0 - 2.0 * k);
+    let warm = [1.3, 1.1, 0.8];
+    let cool = [0.55, 0.62, 0.95];
+    [
+        c[0] * (cool[0] + (warm[0] - cool[0]) * k),
+        c[1] * (cool[1] + (warm[1] - cool[1]) * k),
+        c[2] * (cool[2] + (warm[2] - cool[2]) * k),
+    ]
 }
 
 impl Chalk<'_> {
@@ -125,6 +141,7 @@ impl Chalk<'_> {
 
     /// A stroke from `a` to `b` (m), `w` wide (m): a few rough lines laid over each other.
     pub fn stroke(&mut self, a: [f64; 2], b: [f64; 2], w: f64, c: Rgb, alpha: f32) {
+        let c = if self.lit { evening(c, a) } else { c };
         let (pa, pb) = (self.view.px(a), self.view.px(b));
         let wpx = (w as f32 * self.px_m()).max(0.8);
         let d = [pb[0] - pa[0], pb[1] - pa[1]];
@@ -151,6 +168,7 @@ impl Chalk<'_> {
 
     /// A soft patch rubbed in with the side of the stick (m).
     pub fn rub(&mut self, at: [f64; 2], r: f64, c: Rgb, alpha: f32) {
+        let c = if self.lit { evening(c, at) } else { c };
         let p = self.view.px(at);
         let rpx = (r as f32 * self.px_m()).max(0.8);
         let col = pm([c[0], c[1], c[2], (alpha * 0.5 * self.strength).min(1.0)]);
@@ -259,7 +277,7 @@ pub fn ground(c: &mut Chalk) {
 
 /// Heather and bracken in tufts, each lit on its western side with its shadow to the east.
 fn tufts(c: &mut Chalk, rv: f64, ru: f64) {
-    for _ in 0..130 {
+    for _ in 0..60 {
         let v = c.rng.signed() * rv;
         let u = -c.rng.unit() * ru;
         let g = lawn(v, u);
