@@ -244,7 +244,7 @@ impl Chant {
         self.fire += (rest - self.fire) * pull * dt;
         self.fire = self.fire.clamp(0.0, 1.0);
         for p in &mut self.parts {
-            p.lift *= (-dt / 0.16).exp();
+            p.lift *= (-dt / 0.3).exp();
             if matches!(p.keeper, Keeper::Circle) {
                 p.true_ *= (-dt / 2.0).exp();
             }
@@ -256,7 +256,7 @@ impl Chant {
         for s in 0..SEATS {
             if self.parts[s].keeper == Keeper::Circle && self.calls_on(s, n) {
                 let strength = 0.45 + 0.15 * self.unit();
-                self.parts[s].lift = self.parts[s].lift.max(0.6);
+                self.parts[s].lift = self.parts[s].lift.max(0.8);
                 if self.fire < CHORUS_FIRE + 0.04 {
                     self.fire += 0.0016;
                 }

@@ -24,7 +24,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let still = u.p1.w;
   let d = px - c;
   let r = length(d) / rad;
-  let ang = atan2(d.y, d.x);
 
   // the mirror's glass round the disc: dark, the silvering clouded
   let mq = px / ppp;
@@ -33,6 +32,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var room = vec3<f32>(0.035, 0.03, 0.028) * (0.7 + 0.6 * cloud) + vec3<f32>(0.02, 0.014, 0.008) * fox;
   // the disc's black back close to the eye, a soft shadow just outside the card's edge
   room = room * (0.55 + 0.45 * smoothstep(1.0, 1.08, r));
+  // the lamp the disc is spun by, behind you, faint in the old glass round the disc
+  let halo = exp(-max(r - 1.0, 0.0) * 1.6);
+  room = room + vec3<f32>(0.075, 0.042, 0.018) * halo * (0.7 + 0.3 * cloud);
 
   // the card, turned one picture on since the last look
   let t = u.p1.x;
@@ -42,10 +44,15 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let g = card(qd + vec2<f32>(500.0, 300.0), ppp);
   var paper = vec3<f32>(0.9, 0.84, 0.71) * (0.93 + 0.1 * g);
 
-  // the picture on it
+  // the picture on it (its edges found here, before any branch: derivatives need uniform control flow)
   let p = textureSample(tex, samp, px / size);
-  // washes sink into the card unevenly: a little lighter where the card's fibres stand up
-  let sink = 0.92 + 0.12 * g;
+  let edge = clamp(fwidth(p.a) * 2.2, 0.0, 1.0);
+  // watercolour on card: the pigment settles in the card's tooth (granulation), dries unevenly in
+  // blooms, and pools darker at the edge of each wash where it dried last
+  let qc = qd / ppp;
+  let gran = noise2(qc * 0.9 + vec2<f32>(31.0, 17.0));
+  let bloom = noise2(qc * 0.045 + vec2<f32>(u.p0.w * 0.37, 5.0)) * 0.6 + noise2(qc * 0.12) * 0.4;
+  let sink = (0.86 + 0.12 * g + 0.1 * gran) * (0.9 + 0.2 * bloom) * (1.0 - 0.3 * edge);
   var col = paper * (1.0 - p.a) + p.rgb * sink;
 
   // the slits' band, spinning: a smear of card and dark

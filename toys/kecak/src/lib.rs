@@ -320,6 +320,7 @@ impl Toy for Kecak {
         if let Phase::Won { .. } = self.game.phase {
             self.ending(ctx, dt);
         }
+        // (KECAK_LOG=1 prints the chant each second: how tools/toys/kecak/plans.py's TOP is found)
         if std::env::var_os("KECAK_LOG").is_some() && (t - dt).floor() != t.floor() {
             eprintln!(
                 "t {t:.1} fire {:.2} people {} phase {:?} pos {:.1}",
@@ -338,7 +339,7 @@ impl Toy for Kecak {
         let pictures = if playing { PICTURES * rate } else { RESTING };
         let pictures = if self.still { pictures * 0.5 } else { pictures };
         self.clock += dt * pictures;
-        if self.clock >= 1.0 || self.drawn.is_none() {
+        if self.clock >= 1.0 || self.picture == 0 {
             self.clock = self.clock.fract().clamp(0.0, 1.0);
             self.picture = self.picture.wrapping_add(1);
             self.snapshot();
@@ -439,13 +440,13 @@ impl Toy for Kecak {
     }
 }
 
-const DEMO: &str = "The kecak. Tap your arc of the circle on its counts.";
+const DEMO: &str = "The kecak at Uluwatu. Tap your arc on its counts.";
 
 const RULES_TEXT: [&str; 4] = [
-    "The kecak at Uluwatu, in Bali: men in a circle round a lamp, chanting cak.",
-    "Three parts, each on its own counts, fill each other's gaps. Together the cak never stops.",
+    "The kecak at Uluwatu, in Bali: a circle of men round a lamp, chanting cak.",
+    "Who keeps the sound going? No one part. Three parts call on different counts, each filling the others' gaps.",
     "The rules are above.",
-    "Each of you taps one arc of the circle in time. Kept together, the fire grows.",
+    "Each of you taps the arc nearest you, on its counts. Keep together and the fire climbs.",
 ];
 
 /// The demo's ghost fingers: three neighbouring arcs, each tapping its own counts for a few seconds,
@@ -499,15 +500,18 @@ fn museum() -> Vec<info::Exhibit> {
             "https://en.wikipedia.org/wiki/Wolfgang_von_Kempelen%27s_speaking_machine",
         ),
         Exhibit::real(
-            "Kecak",
-            "Bali, from the 1930s",
-            "Most singers know cak telu: three calls over two beats, in three voices, polos, sangsih and sanglot.",
+            "Kecak: The Music",
+            "Kendra Stepputat, Kecak and Cultural Tourism on Bali",
+            "Thirty to 150 singers, the pengecak. Their interlocking cak calls are the base of the whole performance.",
         )
-        .see("Read about it", "https://en.wikipedia.org/wiki/Kecak"),
+        .see(
+            "Read the chapter",
+            "https://www.cambridge.org/core/books/kecak-and-cultural-tourism-on-bali/kecak-the-music/EDEE184D225FBCCCEAA4FF44A724B858",
+        ),
         Exhibit::place(
             "Uluwatu, Bali, Indonesia",
-            "The open-air stage on the cliff by Pura Luhur Uluwatu",
-            "The kecak is danced there every evening as the sun goes down over the Indian Ocean.",
+            "The open-air stage beside the temple on the cliff",
+            "Danced every day at six in the evening on the cliff's edge, 70 metres over the sea, with the sunset behind.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Uluwatu_Temple"),
     ]

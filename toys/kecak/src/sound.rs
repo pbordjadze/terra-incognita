@@ -289,7 +289,7 @@ impl Voice {
                             self.rng.uniform() * scatter
                         },
                         hz: 112.0 * (1.0 + 0.09 * (self.rng.uniform() - 0.5)),
-                        amp: strength.clamp(0.0, 1.0) * (0.75 + 0.25 * self.rng.uniform()) * 0.5,
+                        amp: strength.clamp(0.0, 1.0) * (0.75 + 0.25 * self.rng.uniform()) * 0.4,
                         gl,
                         gr,
                         clash,
@@ -387,7 +387,7 @@ impl Synth for Voice {
             self.hush = rest(self.hush * (1.0 - 1.6 / sr));
             let hush = n * 0.04 * self.hush * self.hush;
             let mid = pung + sing + cry + breath + roar + crack + hush;
-            let gain = 0.85;
+            let gain = 0.78;
             put(frame, soft((l + mid) * gain), soft((r + mid) * gain));
         }
     }

@@ -137,68 +137,67 @@ fn line(h: &mut Hand, f: Figure, b: &Body, w: &dyn Fn(f64) -> f32) {
 }
 
 /// The colour, laid by hand a little off the line: the back in shadow (the fire is in front of him),
-/// the firelight catching his edges, his hair and the flower some wear behind the ear.
+/// the firelight catching his edges, his hair and the flower some wear behind the ear. Arms at rest hang
+/// behind his back as you see him, so they are coloured first and the back over them.
 fn colour(h: &mut Hand, f: Figure, b: &Body, w: &dyn Fn(f64) -> f32, tint: Tint, who: u64) {
     h.misregister(1.4);
+    let behind = b.lift < 0.45 && b.back < 0.5;
+    let arms = |h: &mut Hand| {
+        for side in [-1.0, 1.0] {
+            let (e, hd) = b.arm(side);
+            let s0 = b.sh(side);
+            let (p0, p1, p2) = (
+                h.at(f, s0[0], s0[1]),
+                h.at(f, e[0], e[1]),
+                h.at(f, hd[0], hd[1]),
+            );
+            h.wash(p0, p1, w(0.052), tint.skin, 0.92);
+            h.wash(p1, p2, w(0.046), tint.skin, 0.92);
+        }
+    };
     let (s, l, r) = (b.shoulder, b.sh(-1.0), b.sh(1.0));
-    h.wash(
-        h.at(f, 0.0, 0.1),
-        h.at(f, s[0], s[1]),
-        w(0.14 * b.build),
-        tint.skin,
-        0.92,
-    );
-    h.wash(
-        h.at(f, l[0], l[1]),
-        h.at(f, r[0], r[1]),
-        w(0.07),
-        tint.skin,
-        0.92,
-    );
-    for side in [-1.0, 1.0] {
-        let (e, hd) = b.arm(side);
-        let s0 = b.sh(side);
-        h.wash(
-            h.at(f, s0[0], s0[1]),
-            h.at(f, e[0], e[1]),
-            w(0.052),
-            tint.skin,
-            0.92,
-        );
-        h.wash(
-            h.at(f, e[0], e[1]),
-            h.at(f, hd[0], hd[1]),
-            w(0.046),
-            tint.skin,
-            0.92,
-        );
+    if behind {
+        arms(h);
+    }
+    let (hip, top) = (h.at(f, 0.0, 0.1), h.at(f, s[0], s[1]));
+    h.wash(hip, top, w(0.14 * b.build), tint.skin, 0.92);
+    let (pl, pr) = (h.at(f, l[0], l[1]), h.at(f, r[0], r[1]));
+    h.wash(pl, pr, w(0.07), tint.skin, 0.92);
+    if !behind {
+        arms(h);
     }
     h.misregister(1.0);
     for side in [-1.0, 1.0] {
-        let a = h.at(f, side * 0.11 * b.build + s[0] * 0.3, 0.2);
-        let c = h.at(f, side * 0.12 * b.build + s[0], s[1] - 0.02);
-        h.wash(a, c, w(0.018), tint.rim, 0.55 * tint.lit);
+        // the light only at the very edge of his back, toward the top
+        let a = h.at(f, side * 0.135 * b.build + s[0] * 0.4, 0.26);
+        let c = h.at(f, side * 0.15 * b.build + s[0], s[1] - 0.01);
+        h.wash(a, c, w(0.012), tint.rim, 0.6 * tint.lit);
+        if behind {
+            continue;
+        }
         let (e, hd) = b.arm(side);
         let s0 = b.sh(side);
         let inner = [e[0] - side * 0.025, e[1]];
-        h.wash(
+        let (p0, p1, p2) = (
             h.at(f, s0[0], s0[1] + 0.02),
             h.at(f, inner[0], inner[1]),
-            w(0.014),
-            tint.rim,
-            0.6 * tint.lit,
-        );
-        h.wash(
-            h.at(f, inner[0], inner[1]),
             h.at(f, hd[0], hd[1]),
-            w(0.014),
-            tint.rim,
-            0.7 * tint.lit,
         );
+        h.wash(p0, p1, w(0.014), tint.rim, 0.6 * tint.lit);
+        h.wash(p1, p2, w(0.014), tint.rim, 0.7 * tint.lit);
     }
+    let (l2, r2) = (
+        h.at(f, l[0] * 0.8, l[1] + 0.03),
+        h.at(f, r[0] * 0.8, r[1] + 0.03),
+    );
+    h.wash(l2, r2, w(0.03), tint.rim, 0.28 * tint.lit);
+    // the head: the fire's light round its far side, the hair over it
     h.misregister(1.0);
-    let hp = h.at(f, b.head[0], b.head[1]);
-    h.blot(hp, w(0.088), INK, 0.95);
+    let toward = if b.back > 0.5 { -1.0 } else { 1.0 };
+    let glow = h.at(f, b.head[0], b.head[1] + 0.014 * toward);
+    h.blot(glow, w(0.09), tint.rim, 0.55 * tint.lit);
+    let hp = h.at(f, b.head[0], b.head[1] - 0.008 * toward);
+    h.blot(hp, w(0.084), INK, 0.95);
     if who % 3 == 0 {
         let side = if who % 2 == 0 { 1.0 } else { -1.0 };
         let fl = h.at(f, b.head[0] + side * 0.1, b.head[1] - 0.03);
