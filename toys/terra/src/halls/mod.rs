@@ -1,5 +1,5 @@
-//! The museum's wings as globes (Paul, Dec 28 2026: "make new globe views for each museum, so we can see
-//! like, where the styles or whatever originated"). The sheet's wings (Animation, Sound, Science, Place;
+//! The museum's wings as globes, so a reader can see where each toy's style, voice and science came
+//! from. The sheet's wings (Animation, Sound, Science, Place;
 //! toy-kit museum.rs) each get an Earth of their own: Place is Terra's Earth as it always was, the lights
 //! where the toys are real; in Animation each light stands where the film its look follows was made, in
 //! Sound where its voice's instrument or machine came from, in Science where its study was done
@@ -65,6 +65,8 @@ pub struct Halls {
     passes: Option<pass::Passes>,
     /// The lights that have landed since the change began (each rings once as it lands: `terra.rs`).
     landed: Vec<bool>,
+    /// A wing picked while a change was still running: it begins when that one ends (`step`), so no light jumps.
+    next: Option<Kind>,
 }
 
 impl Default for Halls {
@@ -80,6 +82,7 @@ impl Default for Halls {
             t0: -100.0,
             passes: None,
             landed: Vec::new(),
+            next: None,
         }
     }
 }
@@ -92,6 +95,11 @@ fn ease(u: f64) -> f64 {
 impl Halls {
     /// Into wing `kind` from the one shown (at once under Reduce Motion: the lights and the Earth are there).
     pub fn go(&mut self, kind: Kind, t: f64, reduce_motion: bool) {
+        if self.changing(t) && !reduce_motion {
+            self.next = (kind != self.kind).then_some(kind);
+            return;
+        }
+        self.next = None;
         if kind == self.kind {
             return;
         }
@@ -114,6 +122,23 @@ impl Halls {
             }
         }
         out
+    }
+
+    /// The wing the switch shows: the one picked last, even while the change before it finishes.
+    pub fn picked(&self) -> Kind {
+        self.next.unwrap_or(self.kind)
+    }
+
+    /// Begins a wing picked during the last change, once that change has ended.
+    pub fn step(&mut self, t: f64, reduce_motion: bool) {
+        if let Some(k) = self.next.filter(|_| !self.changing(t)) {
+            self.go(k, t, reduce_motion);
+        }
+    }
+
+    /// Whether the wing's Earth is all that shows (opaque, every pixel), so the kit's beneath needn't be drawn.
+    pub fn covers(&self, t: f64) -> bool {
+        self.kind != Kind::Place && !self.changing(t)
     }
 
     pub fn changing(&self, t: f64) -> bool {
@@ -189,6 +214,11 @@ fn slerp(a: [f64; 2], b: [f64; 2], u: f64) -> [f64; 2] {
     if w < 1e-6 {
         return b;
     }
+    if w > std::f64::consts::PI - 1e-4 {
+        // the far side of the Earth: every great circle goes there, so take one a hair to the north (or south)
+        let tilt = if b[1] > 89.0 { -0.5 } else { 0.5 };
+        return slerp(a, [b[0], b[1] + tilt], u);
+    }
     let (s0, s1) = (((1.0 - u) * w).sin() / w.sin(), (u * w).sin() / w.sin());
     let r = [0, 1, 2].map(|j| p[j] * s0 + q[j] * s1);
     [
@@ -241,6 +271,20 @@ mod tests {
             "Edo, from the early 1800s"
         );
         assert_eq!(where_and_when("Pando"), "Pando");
+    }
+
+    #[test]
+    fn a_wing_picked_mid_change_waits_its_turn() {
+        let mut h = Halls::default();
+        h.go(Kind::Look, 0.0, false);
+        h.go(Kind::Sound, 0.5, false);
+        assert_eq!((h.kind, h.picked()), (Kind::Look, Kind::Sound));
+        h.step(0.6, false);
+        assert_eq!(h.kind, Kind::Look);
+        h.step(CHANGE + 0.1, false);
+        assert_eq!((h.kind, h.from, h.picked()), (Kind::Sound, Kind::Look, Kind::Sound));
+        let far = slerp([0.0, 0.0], [180.0, 0.0], 0.5);
+        assert!(far.iter().all(|v| v.is_finite()) && far[1].abs() > 80.0);
     }
 
     #[test]

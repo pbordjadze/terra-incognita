@@ -11,15 +11,11 @@
 const INK = 0x24161au;          // the outline: a warm aubergine black, never pure
 const SEA = 0x2e46a0u;          // the sea: ultramarine
 const SEA_SH = 0x1d2763u;       // its shadow mix
-const DEEP = 0x263a8cu;         // the deep sea, a shade under it
-const DEEP_SH = 0x181f52u;
-const SEA_LINE = 0x5f78d8u;     // the self-coloured line round the shelf, lighter, as water catching light
 const LEAF = 0x3e9a7eu;         // forest and field: viridian
 const LEAF_SH = 0x245a5au;
 const SAND = 0xe8a547u;         // desert: gamboge orange
 const SAND_SH = 0xa4553cu;
-const ROCK = 0xc0583fu;         // high ground: vermilion earth
-const ROCK_SH = 0x7a2f3du;
+const ROCK = 0xc0583fu;         // a touch of vermilion warmed into high ground's mix
 const SNOW = 0xf1eaf7u;         // ice: a lilac white
 const SNOW_SH = 0x9a93c9u;
 const SHADE_LINE = 0x2a1f4au;   // the tone line between lit and shadow paint
@@ -45,6 +41,27 @@ fn drawn(G: Ground, r: f32) -> f32 {
     return acc / 22.0;
 }
 
+// the ice and snow as the layout blocks them in: the ground's snow read over a circle `r` map pixels
+// round, so its edge is one clean shape a painter can fill and an inker trace, not the survey's ragged one
+fn snow_at(uv: vec2f) -> f32 {
+    let broad = mix(textureSampleLevel(landA, linearS, uv, 5.0).rgb, textureSampleLevel(landB, linearS, uv, 5.0).rgb, U.time.w);
+    let lightness = dot(broad, vec3f(0.33));
+    let capped = smoothstep(0.86, 0.93, lightness) * smoothstep(-0.06, 0.0, broad.b - broad.r);
+    let pack = mix(textureSampleLevel(iceTex, linearS, uv, i32(U.time.y), 0.0).r,
+                   textureSampleLevel(iceTex, linearS, uv, i32(U.time.z), 0.0).r, U.time.w);
+    return max(capped, smoothstep(0.35, 0.6, pack));
+}
+fn snow_drawn(G: Ground, r: f32) -> f32 {
+    let px = 1.0 / vec2f(textureDimensions(geoTex));
+    let sx = 1.0 / max(cos(G.lat), 0.15);
+    var acc = snow_at(G.uv) * 2.0;
+    for (var i = 0; i < 6; i++) {
+        let a = f32(i) * 1.0471976 + 0.3;
+        acc += snow_at(G.uv + vec2f(cos(a) * sx, sin(a)) * r * px);
+    }
+    return max(acc / 8.0, smoothstep(-1.10, -1.18, G.lat));
+}
+
 // one hand-traced line: the coverage of a pen stroke along a signed distance `d` (units of fw a
 // pixel), its width swelling and thinning with the nib's pressure, and wandering by the drawing
 fn pen(d: f32, fw: f32, width: f32) -> f32 {
@@ -57,15 +74,17 @@ fn pen(d: f32, fw: f32, width: f32) -> f32 {
 fn background(ps: vec2f, sz: vec2f) -> vec3f {
     let uv = ps / max(sz.y, 1.0);
     let wash = vnoise(uv * 2.2) * 0.6 + vnoise(uv * 5.1 + 3.0) * 0.4;
-    var c = mix(hex(0x131a3au), hex(0x241a43u), smoothstep(0.25, 0.85, wash + uv.y * 0.35));
+    var c = mix(hex(0x101a44u), hex(0x2a1a4cu), smoothstep(0.15, 0.95, wash + uv.y * 0.35));
+    // a third wash, dropped in wet: a teal that ran into the violet and dried with a hard, dark edge
+    let w3 = vnoise(uv * 1.6 + 21.0) + 0.25 * (vnoise(uv * 7.0) - 0.5);
+    c = mix(c, hex(0x14465au), smoothstep(0.58, 0.66, w3) * 0.55);
+    c *= 1.0 - 0.22 * exp(-sq((w3 - 0.62) / 0.012));
     // the second wash, warmer, toward the foot, with its tide-line where it dried
     let w2 = smoothstep(0.55, 0.95, uv.y + 0.18 * (vnoise(uv * 3.0 + 9.0) - 0.5));
     c = mix(c, hex(0x2c1c3fu), w2 * 0.7);
-    let tide = exp(-sq((uv.y + 0.18 * (vnoise(uv * 3.0 + 9.0) - 0.5) - 0.6) / 0.012));
-    let _tide = tide;
     // granulation: the pigment settled in the paper's hollows
     let tooth = vnoise(ps * 0.9) * 0.5 + vnoise(ps * 2.3 + 7.0) * 0.5;
-    c *= 0.88 + 0.22 * tooth;
+    c *= 0.8 + 0.36 * tooth;
     // a bloom: a pale cauliflower ring where water crept back
     let bc = vec2f(0.72, 0.22) * vec2f(sz.x / sz.y, 1.0);
     let br = length(uv - bc) + 0.05 * (vnoise(uv * 14.0) - 0.5);
@@ -76,7 +95,7 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
         let cell = select(select(9.0, 23.0, lvl == 1), 61.0, lvl == 2);
         let cp = ps / cell;
         let id = floor(cp);
-        let keep = select(select(0.18, 0.4, lvl == 1), 0.55, lvl == 2);
+        let keep = select(select(0.03, 0.09, lvl == 1), 0.22, lvl == 2);
         if (hash2(id + f32(lvl) * 13.1) < keep) {
             let at = id + vec2f(hash2(id + 1.7), hash2(id + 4.3)) * 0.8 + 0.1;
             let rad = select(select(0.35, 0.7, lvl == 1), 1.3, lvl == 2) * (0.6 + 0.8 * hash2(id + 8.8));
@@ -109,13 +128,15 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
     // ---- the layout: an animator draws the Earth, not a survey: the coast simplified to what a pen
     // says in one stroke (the map read smoothed, the smaller islands and lakes left out), and more of it
     // drawn as the camera comes closer
-    let ds = drawn(G, 11.0 / pow(max(zoom, 1.0), 0.85));    // map pixels, land positive
+    // (the Arctic's thousand islands drawn broader still: an animator blocks an archipelago in as a few shapes)
+    let arctic = 1.0 + 1.2 * smoothstep(1.05, 1.22, abs(G.lat));
+    let ds = drawn(G, 11.0 * arctic / pow(max(zoom, 1.0), 0.85));    // map pixels, land positive
     let fwds = max(fwidth(ds), 1e-4);
     // ---- the trace: each drawing's line wanders off the drawn coast by up to a pixel, its own way
     let boil = (1.0 - still) * (vnoise3(G.g * 60.0 + vec3f(n * 7.31, n * 3.17, 0.0)) - 0.5) * 1.6;
     let dpx = ds / fwds + boil;                  // the coast, in screen pixels, as this drawing has it
     let nib = 0.75 + 0.5 * vnoise3(G.g * 25.0 + vec3f(0.0, n * 1.3, 0.0));     // pressure along the line
-    let lw = (1.5 + 0.9 * nib) * k / 3.0 * clamp(sqrt(zoom), 1.0, 1.8);
+    let lw = (2.4 + 1.8 * nib) * k / 3.0 * clamp(sqrt(zoom), 1.0, 1.6);
     let coast = pen(dpx, 1.0, lw);
     // the painter fills to the line from behind: the paint's edge is under the ink, a hair inside it
     let land = smoothstep(-0.5, 0.5, dpx);
@@ -135,23 +156,27 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
     let shine = smoothstep(-0.5, 0.5, hl_d / fwH) * smoothstep(0.35, 0.6, ndl);
 
     // ---- the pots: which one each area takes (the ground's broad colour chooses, as a colour model does)
-    // the sea round each coast in a lighter band, ended by a self-coloured line drawn parallel to the
-    // shore, as cartoon water is: the shallows as a drawing says them, not as a chart sounds them
-    let off = 13.0 / clamp(zoom, 1.0, 3.0);                   // map pixels out from the coast
-    let shelf_d = (ds + off) / fwds + boil * 0.7;
-    let deep = 1.0 - smoothstep(-0.5, 0.5, shelf_d);
-    let shelf = pen(shelf_d, 1.0, lw * 0.55) * (1.0 - land);
-    var sea = mix(mix(hex(SEA_SH), hex(SEA), lit) * 1.12, mix(hex(DEEP_SH), hex(DEEP), lit), deep);
+    // the sea one pot, as a cel's is: the shallows aren't a chart's to show
+    var sea = mix(hex(SEA_SH), hex(SEA), lit);
     // (high ground as the layout blocks it in: the terrain read broad, so its shapes are a few large ones)
     let tb = textureSampleLevel(terrainTex, linearS, G.uv, 4.0).g * 255.0 - 128.0;
-    let high = smoothstep(1500.0, 1700.0, tb * 50.0);
+    let hd = tb * 50.0 - 1600.0;
+    let fwh = max(fwidth(hd), 1e-3);
+    let high = smoothstep(-0.5, 0.5, hd / fwh);
+    let high_line = pen(hd / fwh, 1.0, lw * 0.45);
     var ground = mix(mix(hex(LEAF_SH), hex(LEAF), lit), mix(hex(SAND_SH), hex(SAND), lit), step(0.5, F.dry));
-    ground = mix(ground, mix(hex(ROCK_SH), hex(ROCK), lit), high * (1.0 - step(0.5, F.green)));
-    let snow = step(0.5, F.snow);
+    // high ground in the same pot as the ground round it, mixed darker and warmer, as a colour model gives
+    // a character's second tone, its edge traced in that tone's own line
+    let tone = ground * vec3f(0.78, 0.7, 0.74) + hex(ROCK) * 0.08;
+    ground = mix(ground, tone, high);
+    ground = mix(ground, ground * 0.62, high_line * 0.8);
+    let sd = snow_drawn(G, 9.0 / pow(max(zoom, 1.0), 0.85)) - 0.5;
+    let fwsn = max(fwidth(sd), 1e-4);
+    let snow = smoothstep(-0.5, 0.5, sd / fwsn);
+    let snow_line = pen(sd / fwsn + boil, 1.0, lw * 0.7);
     ground = mix(ground, mix(hex(SNOW_SH), hex(SNOW), lit), snow);
     sea = mix(sea, mix(hex(SNOW_SH), hex(SNOW), lit), snow);
     var col = mix(sea, ground, land);
-    col = mix(col, hex(SEA_LINE), shelf * 0.9);
     col = mix(col, mix(col, hex(SHINE), 0.45), shine * (1.0 - land * 0.5));
 
     // the paint itself: a heavy, even coat, but a mixed colour mottles a little, and each pot a shade apart
@@ -159,7 +184,10 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
     col *= 1.0 + 0.035 * mottle * (0.6 + land);
     // the tone line between light and shadow, in the shadow's own colour, and the ink over everything
     col = mix(col, hex(SHADE_LINE), tone_line * 0.55);
-    col = mix(col, hex(INK), coast);
+    col = mix(col, hex(INK), max(coast, snow_line * 0.85));
+    // the cel itself: the acetate catches the camera's lamps in a broad, faint sheen across the frame
+    let sheen = exp(-sq((dot(ps / max(U.frame.y / k, 1.0), vec2f(0.8, 0.6)) - 0.55) / 0.09));
+    col += vec3f(0.06, 0.07, 0.08) * sheen;
 
     // ---- the silhouette: the outline round the whole Earth, thicker, as a character's outside line is
     let rp = rim_px(G) + boil * 0.6;
@@ -179,7 +207,7 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
         outc *= 1.0 - 0.5 * (1.0 - smoothstep(0.3, 0.9, dd));
     }
     // ---- the print: grain that is new each frame, and the lens's fall-off toward the corners
-    let grain = (hash2(pix + vec2f(n0 * 17.0, n0 * 5.0)) - 0.5) * 0.05 * (1.0 - H.a.z * 0.5);
+    let grain = (hash2(pix + vec2f(n0 * 17.0, n0 * 5.0)) - 0.5) * 0.1 * (1.0 - H.a.z * 0.5);
     let vig = length((pix / U.frame.xy - 0.5) * vec2f(1.0, U.frame.y / U.frame.x * 0.6));
     outc = outc * (1.0 + grain) * (1.0 - 0.35 * smoothstep(0.35, 0.95, vig));
     let _cover = cover;

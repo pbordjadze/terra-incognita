@@ -11,7 +11,7 @@ impl Terra {
     /// The switch, while the Earth is bare: no toy open, no card up.
     pub(crate) fn halls_offer(&self) -> Option<Halls> {
         let bare = matches!(self.state, State::Atlas) && self.card.is_none_or(|c| c.gone.is_some());
-        bare.then(|| Halls::all(self.life.halls.kind))
+        bare.then(|| Halls::all(self.life.halls.picked()))
     }
 
     /// Into wing `kind`'s Earth: it dissolves in as every light travels to its place there.
@@ -27,6 +27,7 @@ impl Terra {
     /// cartoon's xylophone), Sound a bell, Science a pure glass tone, Place the Earth's own; only lights in view,
     /// quietly, panned where they are.
     pub(crate) fn halls_step(&mut self, t: f64) {
+        self.life.halls.step(t, self.reduce_motion);
         let n = self.life.doors.len();
         let landed = self.life.halls.landing(t, n);
         let w = self.globe.view().width as f64 / self.globe.view().ppp;

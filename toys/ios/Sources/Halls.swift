@@ -9,7 +9,7 @@ extension ToyView {
     func makeHalls() {
         hallsSwitch.overrideUserInterfaceStyle = .dark
         hallsSwitch.selectedSegmentTintColor = UIColor(white: 1, alpha: 0.22)
-        hallsSwitch.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .normal)
+        hallsSwitch.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: UIFont.preferredFont(forTextStyle: .subheadline)], for: .normal)
         hallsSwitch.accessibilityLabel = "Museum"
         hallsSwitch.alpha = 0
         hallsSwitch.isHidden = true
@@ -41,9 +41,15 @@ extension ToyView {
 
     /// At the foot of the safe area, in the middle, as wide as its words want and never past the screen's margins.
     func layoutHalls() {
+        // the reader's text size: titles in the size they chose, and the control as tall as they need
+        let font = UIFont.preferredFont(forTextStyle: .subheadline)
+        if (hallsSwitch.titleTextAttributes(for: .normal)?[.font] as? UIFont)?.pointSize != font.pointSize {
+            hallsSwitch.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: font], for: .normal)
+        }
         let size = hallsSwitch.sizeThatFits(CGSize(width: bounds.width - 32, height: 40))
+        let h = max(36, size.height)
         let w = min(max(size.width, 280), bounds.width - safeAreaInsets.left - safeAreaInsets.right - 32)
         let bottom = bounds.height - max(safeAreaInsets.bottom, 12) - 12
-        hallsSwitch.frame = CGRect(x: (bounds.width - w) / 2, y: bottom - 36, width: w, height: 36)
+        hallsSwitch.frame = CGRect(x: (bounds.width - w) / 2, y: bottom - h, width: w, height: h)
     }
 }

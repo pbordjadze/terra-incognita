@@ -257,7 +257,10 @@ impl Terra {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            self.globe.draw(&mut rp);
+            // a wing's Earth covers the kit's whole screen once it has dissolved in: no need to draw beneath it
+            if !self.life.halls.covers(self.t) {
+                self.globe.draw(&mut rp);
+            }
         }
         let (g, t, rm) = (&self.globe, self.t, self.reduce_motion);
         self.life.halls.draw(&ctx.gpu, &mut enc, g, t, rm, target);
