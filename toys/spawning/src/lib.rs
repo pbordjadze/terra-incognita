@@ -541,6 +541,10 @@ impl Toy for Spawning {
             Some(_) => self.sun(),
             None => self.night.light(),
         };
+        self.water.settling = self.dawn.is_some();
+        if self.water.settling {
+            self.water.dawn(dt);
+        }
         let heard = self.water.step(dt, light, pts[1] / pts[0].max(1.0));
         for x in self.water.broke_at.drain(..) {
             self.dye.stain(x, water::SURFACE + 0.006, 3, 0.06, 1.2);

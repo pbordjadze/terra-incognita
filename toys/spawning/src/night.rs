@@ -11,7 +11,7 @@ pub const DUSK_S: f32 = 7.0;
 /// Moonrise to the moon well up and bright (seconds).
 pub const MOON_UP_S: f32 = 5.0;
 /// The dawn between nights (seconds).
-pub const DAWN_S: f32 = 8.0;
+pub const DAWN_S: f32 = 10.0;
 /// How long the bundles' night goes on after the last colony spawned: the rise, the slick, fertilising.
 pub const AFTER_S: f32 = 22.0;
 /// The longest night (seconds), however late the moon.
@@ -40,7 +40,7 @@ impl Night {
         // (the toy's first night is the reef's surest: five nights after)
         let after_full = if round == 0 { 5 } else { 4 + r.below(4) as u32 };
         // (the first night's reef sets soon after the toy opens)
-        let spawn_at = if round == 0 { 9.5 } else { r.range(11.5, 14.0) };
+        let spawn_at = if round == 0 { 8.0 } else { r.range(11.5, 14.0) };
         Night {
             round,
             seed,

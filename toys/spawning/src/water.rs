@@ -93,6 +93,8 @@ pub struct Water {
     /// The rules: the reef's own fish fill up; an egg needs another colony's sperm.
     pub fill_up: bool,
     pub cross: bool,
+    /// the dawn: the larvae leave the surface (`dawn`)
+    pub settling: bool,
     /// Where bundles opened this step (across), at most `BROKE` of them, for the dye's milk.
     pub broke_at: Vec<f32>,
 }
@@ -126,6 +128,7 @@ impl Water {
             rng,
             fill_up: true,
             cross: true,
+            settling: false,
             broke_at: Vec::with_capacity(BROKE),
         }
     }
@@ -203,6 +206,7 @@ impl Water {
                         self.sperm[row][b] += 1.0;
                     }
                 }
+                Kind::Embryo if self.settling => {}
                 Kind::Egg | Kind::Embryo => {
                     d.x += (drift
                         + (d.age * 0.5 + d.phase).sin()
@@ -386,6 +390,27 @@ impl Water {
             }
         }
         n
+    }
+
+    /// The dawn: the larvae swim down toward the reef to settle, and the eggs no sperm found thin away.
+    pub fn dawn(&mut self, dt: f32) {
+        for d in self.drops.iter_mut() {
+            match d.kind {
+                Kind::Embryo => {
+                    let h = (d.phase * 7.13).sin() * 0.5 + 0.5;
+                    d.y += dt * (0.03 + 0.1 * h * h);
+                    d.x += (d.age * 1.1 + d.phase * 3.0).sin() * 0.03 * dt;
+                    d.age += dt;
+                    if d.y > bed(d.x.clamp(0.0, 1.0)) - 0.1 {
+                        d.r -= dt * 1.5;
+                    }
+                }
+                _ => d.r -= dt * 0.6,
+            }
+            if d.r < 0.2 {
+                d.gone = 1.0;
+            }
+        }
     }
 
     /// How many bundles are rising now.

@@ -8,7 +8,7 @@ pub const DEMO: &str = "Corals spawning at Heron Island. Hold, then let go.";
 pub const RULES: [&str; 3] = [
     "Heron Island's corals, a few nights after the November full moon. The rules are above.",
     "Why all in the same hour? An egg needs another colony's sperm, and the fish can't eat it all.",
-    "Hold to set your colony. Let go with the reef. Drag to blow the slick.",
+    "Hold until your colony's bundles show. Let go when the reef does. Drag to blow the slick.",
 ];
 
 /// The rules as switches: the reef spawns together; it waits for the dark; an egg needs another colony's

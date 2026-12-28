@@ -253,7 +253,7 @@ impl Voice {
         let _ = block;
         // (a blocker for what the strings' pull leaves off centre)
         let (dl, dr) = (self.dc[0].low(l, 18.0, sr), self.dc[1].low(r, 18.0, sr));
-        (soft((l - dl) * 1.4) * 0.8, soft((r - dr) * 1.4) * 0.8)
+        (soft((l - dl) * 2.1) * 0.85, soft((r - dr) * 2.1) * 0.85)
     }
 }
 
