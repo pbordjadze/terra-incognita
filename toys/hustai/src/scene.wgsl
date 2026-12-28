@@ -96,8 +96,8 @@ fn horse(q: vec3<f32>, i: i32) -> D {
   let p = rotz(q - piv, -e.z) + piv;
   var b = ell(p - vec3(0.0, h + 0.14, s.y * 0.04), vec3(0.7 + s.x * 0.06 + s.z * 0.03, 0.36, 0.33 + s.y * 0.03));
   b = smin(b, ell(p - vec3(0.02, h - 0.02 + s.z * 0.02, 0.0), vec3(0.5, 0.3, 0.34 + s.x * 0.03)), 0.16);
-  b = smin(b, ell(p - vec3(0.44, h + 0.18, 0.0), vec3(0.34, 0.37, 0.3)), 0.14);
-  b = smin(b, ell(p - vec3(-0.46, h + 0.21, s.x * 0.03), vec3(0.37, 0.36, 0.34)), 0.14);
+  b = smin(b, ell(p - vec3(0.44, h + 0.18, 0.0), vec3(0.34, 0.37, 0.3)), 0.24);
+  b = smin(b, ell(p - vec3(-0.46, h + 0.21, s.x * 0.03), vec3(0.37, 0.36, 0.34)), 0.24);
   // the neck and the heavy head, turned to look
   let nb = vec3<f32>(0.6, h + 0.3, 0.0);
   let pn = roty(p - nb, e.y) + nb;
@@ -166,26 +166,65 @@ fn wolf(p: vec3<f32>, i: i32) -> D {
   return o;
 }
 
-// the fingers' marks, in the clay's shape and not painted on: the lumpy mass, lumps pressed on, thumb
-// dents and the scrape of a tool, and a surface no two exposures find quite the same. marks() is where the
-// lumps (x) and the dents (y) are, for the shading too.
-fn marks(lp: vec3<f32>, seed: f32) -> vec2<f32> {
-  let s = vec3<f32>(seed * 1.7, seed * 0.3, seed * 2.9);
-  let boil = vec3<f32>(fract(u.h[0].z * 0.137) * 3.0, 0.0, 0.0) * (1.0 - u.h[0].w);
-  let lump = smoothstep(0.55, 0.85, noise3(lp * 3.4 + s.yzx + boil * 0.3));
-  let dent = smoothstep(0.55, 0.8, noise3(lp * 4.0 + s.zxy + boil * 0.2));
-  return vec2<f32>(lump, dent);
+// the hand's error this exposure: the clay re-handled between every two, never quite where it was (none
+// under Reduce Motion)
+fn boil() -> vec3<f32> {
+  let d = u.h[0].z;
+  return (vec3<f32>(hash2(vec2(d, 1.0)), hash2(vec2(d, 2.0)), hash2(vec2(d, 3.0))) - 0.5) * (1.0 - u.h[0].w);
 }
+
+// the lumpy mass of a figure, in its shape: clay squeezed on in handfuls, a little off each exposure
 fn clay(lp: vec3<f32>, seed: f32) -> f32 {
   let s = vec3<f32>(seed * 1.7, seed * 0.3, seed * 2.9);
-  var b = (noise3(lp * 2.2 + s) - 0.5) * 0.08;
-  let m = marks(lp, seed);
-  b += m.y * 0.04 - m.x * 0.04;
-  let boil = vec3<f32>(fract(u.h[0].z * 0.137) * 40.0, 0.0, 0.0) * (1.0 - u.h[0].w);
-  b += (mix(noise3(lp * 5.5 + s + vec3(5.0)), noise3(lp * 5.5 + s + boil), 0.5) - 0.5) * 0.03;
-  let sc = sin(dot(lp, vec3(12.0, 4.0, 7.0)) + noise3(lp * 2.0 + s) * 6.0);
-  b += smoothstep(0.7, 1.0, sc) * 0.014;
+  let bz = boil();
+  var b = (noise3(lp * 2.2 + s + bz * 0.25) - 0.5) * 0.07;
+  b += (noise3(lp * 5.5 + s + vec3(5.0) + bz * 0.9) - 0.5) * 0.035;
   return b;
+}
+
+// the surface the fingers and tools left, as a height in the figure's own frame (for the light only, so
+// it costs no steps of the march): the clay's matte grit; pads of clay pressed on, their edges hard where
+// the thumb stopped; crumbs stuck on; thumbprints' whorls; a modelling tool's scores; on a wolf, the coat
+// combed in with a tool's teeth, roughest in the ruff. All of it shifts a little every exposure.
+fn surf(lp: vec3<f32>, seed: f32, wolfy: bool, fine: f32) -> f32 {
+  let s = vec3<f32>(seed * 1.7, seed * 0.3, seed * 2.9);
+  let bz = boil();
+  // the hand's wobble: no surface quite smooth
+  var h = (noise3(lp * 9.0 + s + bz * 0.3) - 0.5) * 0.008;
+  // pads pressed on: a hard edge where the thumb stopped, domed where it pressed
+  let pn = noise3(lp * 3.1 + s.zxy + bz * 0.22);
+  h += smoothstep(0.6, 0.62, pn) * 0.006 + max(pn - 0.6, 0.0) * 0.07;
+  // a thumb's smear along the body: a shallow trough, sharp on the side it was pushed from
+  let q = vec3<f32>(lp.x * 2.2, lp.y * 6.5, lp.z * 6.5);
+  let dn = noise3(q + s + vec3(7.0) + bz * 0.25);
+  h -= smoothstep(0.64, 0.67, dn) * 0.004 + max(dn - 0.64, 0.0) * 0.06;
+  // thumbprints: the ridges of a print, in a few places
+  let fp = smoothstep(0.64, 0.7, noise3(lp * 2.6 + s.zyx + vec3(11.0) + bz * 0.2));
+  h += sin(noise3(lp * 7.0 + s + vec3(3.0)) * 110.0 + bz.x * 3.0) * 0.0016 * fp * fine;
+  // a tool's scores, raked one way in a patch or two
+  let tm = smoothstep(0.6, 0.68, noise3(lp * 1.4 + s.yxz + vec3(13.0)));
+  let sc = abs(fract(dot(lp, vec3(3.0, 11.0, 6.0)) + noise3(lp * 2.5 + s) * 1.2) - 0.5);
+  h -= (1.0 - smoothstep(0.03, 0.09, sc)) * 0.005 * tm;
+  // the grit, and crumbs stuck on
+  h += (noise3(lp * 34.0 + s + bz * 0.6) - 0.5) * 0.004 * fine;
+  h += smoothstep(0.78, 0.8, noise3(lp * 15.0 + s.zxy + bz * 0.4)) * 0.004 * fine;
+  if (wolfy) {
+    // the coat combed in: grooves along the body, short and broken, deep in the ruff over the shoulders
+    let ruff = smoothstep(-0.05, 0.25, lp.x) * smoothstep(0.62, 0.78, lp.y);
+    let comb = abs(fract(lp.y * 11.0 + lp.z * 5.0 + noise3(lp * 4.0 + s) * 2.0 + lp.x * 2.0 * ruff) - 0.5);
+    let broken = smoothstep(0.45, 0.6, noise3(lp * vec3(5.0, 9.0, 9.0) + s.yzx + bz * 0.3));
+    h -= (1.0 - smoothstep(0.04, 0.14, comb)) * (0.002 + 0.006 * ruff) * broken;
+  }
+  return h;
+}
+
+// where the pads (x) and the dents (y) are, for their colour
+fn marks(lp: vec3<f32>, seed: f32) -> vec2<f32> {
+  let s = vec3<f32>(seed * 1.7, seed * 0.3, seed * 2.9);
+  let bz = boil();
+  let pad = smoothstep(0.6, 0.625, noise3(lp * 3.1 + s.zxy + bz * 0.22));
+  let dent = smoothstep(0.64, 0.72, noise3(vec3(lp.x * 2.2, lp.y * 6.5, lp.z * 6.5) + s + vec3(7.0) + bz * 0.25));
+  return vec2<f32>(pad, dent);
 }
 
 fn local(p: vec3<f32>, i: i32) -> vec3<f32> {
@@ -199,7 +238,14 @@ fn figd(p: vec3<f32>, i: i32) -> D {
   let a = fig(i, 1);
   var o: D;
   if (a.x > 2.5) { o = wolf(lp, i); } else { o = horse(lp, i); }
-  if (o.d < 0.16) { o.d += clay(lp, a.w); }
+  if (o.d < 0.16) {
+    o.d += clay(lp, a.w);
+    // a wolf's ruff and coat stand up in tufts pinched out with the fingers
+    if (a.x > 2.5) {
+      let ruff = smoothstep(-0.1, 0.2, lp.x) * smoothstep(0.55, 0.75, lp.y) * step(lp.x, 0.5);
+      o.d -= (noise3(lp * 14.0 + vec3(a.w) + boil() * 0.5) - 0.35) * (0.012 + 0.03 * ruff);
+    }
+  }
   o.d *= a.y;
   return o;
 }
@@ -258,17 +304,19 @@ fn albedo(lp: vec3<f32>, i: i32, m: f32) -> vec3<f32> {
   let mott = 0.88 + 0.22 * noise3(lp * 2.6 + vec3(a.w * 1.7, a.w * 0.3, a.w * 2.9));
   if (a.x > 2.5) {
     // grey-brown, a dark saddle down the back, the throat and belly pale
-    var c = vec3<f32>(0.48, 0.43, 0.36);
-    c = mix(c, vec3(0.72, 0.65, 0.52), smoothstep(0.62, 0.5, lp.y) * step(-0.5, lp.x));
-    c = mix(c, vec3(0.2, 0.18, 0.16), smoothstep(0.72, 0.8, lp.y) * step(lp.x, 0.4));
-    if (m > 0.5) { c = mix(vec3(0.3, 0.27, 0.23), vec3(0.08, 0.07, 0.07), smoothstep(-0.7, -0.9, lp.x)); }
+    var c = vec3<f32>(0.6, 0.55, 0.47);
+    c = mix(c, vec3(0.84, 0.78, 0.66), smoothstep(0.62, 0.5, lp.y) * step(-0.5, lp.x));
+    // the saddle and the ruff's dark tips, broken where the comb went through
+    let tips = smoothstep(0.4, 0.6, noise3(lp * 8.0 + vec3(a.w)));
+    c = mix(c, vec3(0.32, 0.28, 0.23), smoothstep(0.72, 0.8, lp.y) * step(lp.x, 0.4) * (0.6 + 0.4 * tips));
+    if (m > 0.5) { c = mix(vec3(0.42, 0.37, 0.3), vec3(0.12, 0.1, 0.08), smoothstep(-0.7, -0.9, lp.x)); }
     return c * mott;
   }
   if (m > 2.5) { return vec3<f32>(0.17, 0.11, 0.08) * mott; }
   if (m > 1.5) { return vec3<f32>(0.08, 0.07, 0.06); }
   if (m > 0.5) { return vec3<f32>(0.11, 0.08, 0.06) * mott; }
-  var coat = vec3<f32>(0.74, 0.52, 0.3);
-  if (a.x < 0.5) { coat = vec3<f32>(0.62, 0.4, 0.22); }
+  var coat = vec3<f32>(0.78, 0.58, 0.33);
+  if (a.x < 0.5) { coat = vec3<f32>(0.64, 0.44, 0.24); }
   if (a.x > 1.5) { coat = vec3<f32>(0.8, 0.6, 0.38); }
   let h = 0.72 * lift(a.x);
   // pale belly, the dark stripe down the back
@@ -558,32 +606,50 @@ fn shadeTree(p: vec3<f32>, rd: vec3<f32>, k: i32) -> vec3<f32> {
   return alb * (keycol() * wrap(n, l) * 0.9 + sky * 0.8);
 }
 
-fn shadeFigure(p: vec3<f32>, rd: vec3<f32>, i: i32) -> vec3<f32> {
+fn shadeFigure(p: vec3<f32>, rd: vec3<f32>, i: i32, t: f32) -> vec3<f32> {
   let d = figd(p, i);
-  let n = normal(p, i);
+  var n = normal(p, i);
   let lp = local(p, i);
+  let a = fig(i, 1);
+  let wolfy = a.x > 2.5;
+  // the finest marks only where a pixel is small enough to hold them
+  let fine = 1.0 - smoothstep(22.0, 36.0, t);
+  // the fingers' and tools' surface tips the light: its slope, from four heights round the point
+  let e = 0.006;
+  let k = vec2<f32>(1.0, -1.0);
+  let g = k.xyy * surf(lp + k.xyy * e, a.w, wolfy, fine) + k.yyx * surf(lp + k.yyx * e, a.w, wolfy, fine)
+    + k.yxy * surf(lp + k.yxy * e, a.w, wolfy, fine) + k.xxx * surf(lp + k.xxx * e, a.w, wolfy, fine);
+  let gw = roty(g / (4.0 * e), -fig(i, 0).w);
+  n = normalize(n - (gw - n * dot(gw, n)) * 1.6);
   var alb = albedo(lp, i, d.m);
-  // the clay darker down in the dents, a little lighter on the lumps pressed on
-  let mk = marks(lp, fig(i, 1).w);
-  alb *= (1.0 - 0.32 * mk.y) * (1.0 + 0.14 * mk.x);
+  // each pad a little lighter or darker than the clay it was pressed on (another lump of the same), the
+  // dents a touch darker where the light doesn't reach the bottom
+  let mk = marks(lp, a.w);
+  let tint = hash2(vec2(floor(noise3(lp * 3.1 + vec3(a.w)) * 6.0), a.w)) - 0.5;
+  alb *= (1.0 + mk.x * tint * 0.16) * (1.0 - 0.08 * mk.y);
+  // the clay's grit in its colour too, and a crumb of another colour here and there
+  alb *= 0.94 + 0.12 * noise3(lp * 30.0 + vec3(a.w)) * fine + 0.06 * (1.0 - fine);
   alb = mix(alb, vec3(0.86, 0.78, 0.64), muzzle(lp, i));
   let l = normalize(KEY);
-  // clay: a dull sheen where fingers left it smooth
-  let diff = wrap(n, l);
+  // the creases between the handfuls: a step out along the normal finds the clay close by
+  let cav = clamp(0.45 + 0.55 * figd(p + n * 0.05 * a.y, i).d / (0.05 * a.y), 0.4, 1.0);
+  // plasticine: dull, the light falling hard across its form, hardly a sheen
+  let diff = max(dot(n, l), 0.0) * 0.92 + 0.08;
   let hv = normalize(l - rd);
-  let spec = pow(max(dot(n, hv), 0.0), 18.0) * 0.1;
-  let sky = FILL * (0.55 + 0.45 * n.y);
+  let spec = pow(max(dot(n, hv), 0.0), 10.0) * 0.035;
+  // (a wolf's grey takes the warm light off the ground more than the sky's blue)
+  var sky = FILL * (0.5 + 0.5 * n.y);
+  if (wolfy) { sky = mix(sky, vec3<f32>(0.36, 0.28, 0.19) * (0.6 + 0.4 * n.y), 0.6); }
   let bounce = vec3<f32>(0.34, 0.24, 0.12) * max(-n.y, 0.0) * 0.5;
-  let a = fig(i, 1);
-  let ao = mix(0.5, 1.0, smoothstep(0.0, 0.72 * lift(a.x), lp.y));
+  let ao = mix(0.55, 1.0, smoothstep(0.0, 0.72 * lift(a.x), lp.y));
   // the sun skimming the edges turned toward it, along the backs
   let e1 = 1.0 - max(dot(n, -rd), 0.0);
   let edge = e1 * e1;
-  var rimk = 0.45;
+  var rimk = 0.4;
   var fillk = 0.8;
-  if (a.x > 2.5) { rimk = 1.1; fillk = 1.3; }
+  if (wolfy) { rimk = 0.8; fillk = 0.75; }
   let rim = edge * rimk * smoothstep(-0.2, 0.6, dot(n, l)) * smoothstep(-0.2, 0.5, n.y);
-  return alb * (keycol() * diff + sky * fillk + bounce) * ao * (1.0 - 0.25 * mk.y) + keycol() * (spec + rim * 0.5);
+  return alb * (keycol() * diff + sky * fillk + bounce) * ao * cav + keycol() * (spec + rim * 0.5) * cav;
 }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
@@ -615,7 +681,7 @@ fn shadeFigure(p: vec3<f32>, rd: vec3<f32>, i: i32) -> vec3<f32> {
     col = mix(col, flat(1, 0.0, 2.0), smoothstep(22.0, 70.0, t) * 0.45);
   } else if (hit.y >= 0.0) {
     t = hit.x;
-    col = shadeFigure(eye + rd * t, rd, i32(hit.y));
+    col = shadeFigure(eye + rd * t, rd, i32(hit.y), t);
     // far figures sink into the evening haze too
     col = mix(col, flat(1, 0.0, 2.0), smoothstep(22.0, 60.0, t) * 0.5);
   } else if (tg <= tmax) {

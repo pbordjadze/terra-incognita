@@ -3,8 +3,8 @@
 //! stallion runs at a wolf the camera is pushed in on its stand toward them, and drawn back after.
 
 /// Where the camera stands and looks from when it is not pushed in.
-const EYE: V3 = [0.0, 7.6, -10.0];
-const LOOK: V3 = [0.0, 0.0, 4.0];
+const EYE: V3 = [0.0, 7.5, -8.5];
+const LOOK: V3 = [0.0, 0.0, 10.0];
 
 pub type V3 = [f64; 3];
 
@@ -48,14 +48,15 @@ impl View {
         let tanv = (0.36 / aspect).clamp(0.5, 1.1);
         let k = push.clamp(0.0, 1.0);
         let k = k * k * (3.0 - 2.0 * k);
-        let to = [at[0], 0.4, at[1] + 1.0];
+        let to = [at[0], 0.4, at[1] + 5.5];
         let look = [
             LOOK[0] + (to[0] - LOOK[0]) * k * 0.9,
             LOOK[1] + (to[1] - LOOK[1]) * k * 0.9,
             LOOK[2] + (to[2] - LOOK[2]) * k * 0.9,
         ];
-        // nearer, and looking down more steeply, over the herd to the clash
-        let (back, high) = (1.0 - 0.5 * k, 1.0 - 0.15 * k);
+        // nearer, and looking down more steeply over the herd to the clash, never so near that a horse
+        // between passes under the lens
+        let (back, high) = (1.0 - 0.3 * k, 1.0 - 0.05 * k);
         let eye = [
             look[0] + (EYE[0] - LOOK[0]) * back,
             look[1] + (EYE[1] - LOOK[1]) * high,

@@ -72,7 +72,7 @@ struct Bowed {
     ph: f32,
     hz: Glide,
     amp: Glide,
-    body: [Svf; 2],
+    body: [Svf; 3],
     vib: f32,
 }
 
@@ -84,17 +84,19 @@ impl Bowed {
         if self.vib > 1.0 {
             self.vib -= 1.0;
         }
-        let f = f * (1.0 + 0.004 * (self.vib * TAU).sin() * a.min(1.0));
+        let f = f * (1.0 + 0.007 * (self.vib * TAU).sin() * a.min(1.0));
         self.ph += f / sr;
         if self.ph >= 1.0 {
             self.ph -= 1.0;
         }
-        // a softened saw: the string's corner rounded, the hair's grit riding on it
+        // the bow's saw, its corner only a little rounded (the overtones are what a phone's speaker
+        // carries of so low a string), the hair's grit riding on it
         let saw = 2.0 * self.ph - 1.0;
-        let x = saw - saw * saw * saw / 3.0 + n.white() * rasp;
+        let x = saw * 0.75 + (saw - saw * saw * saw / 3.0) * 0.25 + n.white() * rasp;
         let b1 = self.body[0].tick(x, 300.0, 0.6, sr).band;
-        let b2 = self.body[1].tick(x, 1150.0, 0.9, sr).band;
-        settled((b1 * 0.9 + b2 * 0.5 + x * 0.12) * a)
+        let b2 = self.body[1].tick(x, 700.0, 0.8, sr).band;
+        let b3 = self.body[2].tick(x, 1500.0, 1.2, sr).band;
+        settled((b1 * 0.6 + b2 * 0.8 + b3 * 0.55 + x * 0.15) * a)
     }
 }
 
@@ -430,14 +432,14 @@ impl Synth for Voice {
             let w = self.wind.tick(self.noise.white());
             let wind = self.wind_f.tick(w, 420.0, 1.2, sr).band * 0.05;
             let l = self.low_cut[0]
-                .tick(kl * 0.5 + hl + wind, 190.0, 1.2, sr)
+                .tick(kl * 1.2 + hl + wind, 190.0, 1.2, sr)
                 .high;
             let r = self.low_cut[1]
-                .tick(kr * 0.5 + hr + wind, 190.0, 1.2, sr)
+                .tick(kr * 1.2 + hr + wind, 190.0, 1.2, sr)
                 .high;
             let l = self.track[0].tick(l, sr);
             let r = self.track[1].tick(r, sr);
-            put(frame, soft(l * 1.6), soft(r * 1.6));
+            put(frame, soft(l * 0.95), soft(r * 0.95));
         }
     }
 }

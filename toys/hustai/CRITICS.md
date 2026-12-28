@@ -51,3 +51,28 @@ batch's thread runs them and their verdicts are logged here.
   phone's size, the dents darker. Low rounded hills without cut edges, three small round-crowned birch clumps,
   an orange sun. Big tussocks and rocks in the foreground. Takhi legs shorter, heads heavier; wolves lower and
   longer, lighter. Hooves are hollow thuds at 300–800 Hz; the whole track is rolled off below about 190 Hz.
+
+## Round 3 (a fresh critic, the last round): not yet
+
+- What read: a warm dusk tabletop, at once a miniature set, and the action easy to follow.
+- What didn't: the figures were smooth vinyl toys with painted stripes, not clay (soft even shading, dents like
+  airbrushed dark patches, no fingerprints, nothing stuck on, no change between exposures); dark bands across
+  backs and legs read like harness straps; the charge's push-in ended with a blurred horse filling the bottom of
+  the screen; the wolves grey-violet and smooth up close, like a dog toy; the bottom 30% empty when the camera
+  was drawn back. No morin khuur could be picked out, though the museum said it plays the gallop; "Tap to send
+  the pack" was unclear.
+- Fixed: the clay's surface is modelled into the light (a height the shading reads, so it costs no steps of the
+  march): a matte grit, pads of clay pressed on with a hard edge where the thumb stopped and domed where it
+  pressed, each a shade off the clay under it; thumb smears along the body; thumbprints' ridges in a few places;
+  a tool's scores in a patch or two; crumbs stuck on; the creases between handfuls darker, the light falling
+  hard across the form with hardly a sheen. All of it, and the silhouette's lumps, shift a little every exposure
+  (stilled under Reduce Motion). The dents are no longer painted dark and the body's seams are blended, so only
+  the dorsal stripe and the dark legs are left of the bands. The wolves are a warmer grey, lit by the ground's
+  warm light more than the sky's blue, their coats combed in with a tool's teeth and their ruffs pinched up in
+  tufts. The camera stands nearer and looks farther, so the herd sits lower on the screen; pushed in, it frames
+  the clash low and comes no nearer than seven tenths of the way, so no horse passes under the lens, and the
+  depth of field is gentler; it holds the strike 0.9 s and draws back about twice as fast. The khuur is bowed
+  brighter and through three of the box's resonances, louder in the mix: in the start plan the share of the
+  track's 200 Hz–4 kHz energy on the two strings' overtones went from 0.44 to 0.74 (0.30 is chance), the whole
+  at -15.1 LUFS. "Tap to send the pack" is now "tap and more wolves come out of the woods".
+- The maker closes the loop here: three critic rounds.

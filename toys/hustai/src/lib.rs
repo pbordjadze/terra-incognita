@@ -114,14 +114,14 @@ impl Hustai {
         let charging =
             s.charge.is_some() && s.here() && herd::dist(s.p, self.herd.c) > herd::RING_R + 1.5;
         if charging {
-            self.clash = Some((to, self.herd.t + 1.6));
+            self.clash = Some((to, self.herd.t + 0.9));
         }
         let k = 1.0 - (-dt * 2.5).exp();
         let at = self.focus_at.unwrap_or(to);
         let at = [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k];
         self.focus_at = Some(at);
         // the camera pushed in on the clash, and drawn back more slowly once it is over
-        let (goal, rate) = if charging { (1.0, 1.6) } else { (0.0, 0.7) };
+        let (goal, rate) = if charging { (1.0, 1.6) } else { (0.0, 1.3) };
         self.push += (goal - self.push) * (1.0 - (-dt * rate).exp());
         self.view = View::framed([self.size[0] as f64, self.size[1] as f64], self.push, at);
     }
@@ -407,7 +407,7 @@ impl Toy for Hustai {
         Some(info::Rules::lines(&[
             "Takhi, the last wild horses, on the steppe at Hustai at dusk. Wolves come out of the birch woods.",
             "What are they after? The foals. The mares ring them, and the stallion runs at any wolf that comes near.",
-            "The rules are above. Hold and drag to be a wolf; tap to send the pack.",
+            "The rules are above. Hold and drag to be a wolf; tap and more wolves come out of the woods.",
         ]))
     }
 
