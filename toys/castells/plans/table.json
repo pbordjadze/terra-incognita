@@ -1,0 +1,13 @@
+{"_": "Three people round an iPad flat on the table, each with fingers in the pinya near them: seven fingers held, so the colla dares nine with a folre; a lurch to the right, and the right-hand player presses down there to push it back.", "size": [2064, 2752], "ppp": 2, "seconds": 40, "fps": 20,
+  "events": [
+    {"t": 0.5, "hold": "left", "for": 39},
+    {"t": 0.6, "hold": [180, 2350], "for": 39},
+    {"t": 0.7, "hold": "middle-left", "for": 39},
+    {"t": 0.8, "hold": "middle", "for": 39},
+    {"t": 0.9, "hold": "middle-right", "for": 39},
+    {"t": 1.0, "hold": "right", "for": 39},
+    {"t": 1.1, "hold": [880, 2380], "for": 39},
+    {"t": 18.0, "tap": "right"},
+    {"t": 24.0, "tap": "left"}
+  ],
+  "shots": [{"t": 1.5, "name": "joined"}, {"t": 12.0, "name": "climbing"}, {"t": 26.0, "name": "high"}, {"t": 39.0, "name": "late"}], "audio": true}
