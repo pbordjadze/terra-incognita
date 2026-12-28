@@ -109,12 +109,33 @@ pub fn draw(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     let mf = p.view.frame(c.mahi[0], c.mahi[1], c.mahi_pitch, 1.3);
     figures::mahi(s, mf, c.mahi_open, c.mahi_beat, buf);
     if c.fish_shown {
+        shadow(s, p);
         let ff = p.view.frame(c.fish[0], c.fish[1], c.fish_pitch, 1.7);
         figures::fish(s, ff, c.fish_pose, buf);
     }
     foam(s, p, &surf, buf);
     wake(s, p);
     floats(s, p);
+}
+
+/// The fish's shadow on the water under it, smaller and fainter the higher it flies: where it will come down
+/// can be read from it.
+fn shadow(s: &mut Sheet, p: &Picture) {
+    let v = &p.view;
+    let [x, y] = p.cast.fish;
+    let h = (y - p.sea.height(x, p.t)) as f32;
+    if !(0.15..7.0).contains(&h) {
+        return;
+    }
+    let q = v.px(x, p.sea.height(x, p.t));
+    let k = (1.0 - h / 8.0).max(0.2);
+    let (rx, ry) = (0.95 * v.s * k, (0.16 * v.s * k).max(2.0 * v.ppp));
+    let mut pts = [[0.0f32; 2]; 16];
+    for (i, pt) in pts.iter_mut().enumerate() {
+        let a = i as f32 / 16.0 * std::f32::consts::TAU;
+        *pt = [q[0] + rx * a.cos(), q[1] + 0.3 * ry + ry * a.sin()];
+    }
+    s.fill(&pts, INK, 0.45 * (1.0 - h / 7.5));
 }
 
 fn sky(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
@@ -225,27 +246,40 @@ fn coast(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     buf.clear();
     buf.extend_from_slice(&[[tx, ty], [tx, ty - 0.04 * v.h], [tx + tw, ty - 0.04 * v.h]]);
     s.ink(buf, false, INK, &|_| 0.6 * v.ppp);
-    for k in 0..6 {
-        let px = x0 + len * (0.08 + 0.13 * k as f32 + 0.03 * hash(k as u64));
-        let ph = 0.025 * v.h * (0.8 + 0.4 * hash(k as u64 + 9));
-        let top = [px + 0.004 * v.w, hz - ph];
-        s.ink(&[[px, hz], top], false, INK, &|i| {
-            v.ppp * if i == 0 { 0.9 } else { 0.5 }
-        });
-        let r = 0.026 * v.w;
-        for a in 0..6 {
-            // fronds arch out and droop
-            let dir = if a % 2 == 0 { 1.0 } else { -1.0 };
-            let spread = 0.35 + 0.3 * (a / 2) as f32;
-            let mut fr = [[0.0f32; 2]; 5];
-            for (i, q) in fr.iter_mut().enumerate() {
+    for k in 0..4 {
+        let px = x0 + len * (0.1 + 0.2 * k as f32 + 0.05 * hash(k as u64));
+        let ph = 0.034 * v.h * (0.8 + 0.4 * hash(k as u64 + 9));
+        // a trunk leaning a little, curved
+        let lean = 0.012 * v.w * if k % 2 == 0 { 1.0 } else { -0.7 };
+        let trunk: Vec<[f32; 2]> = (0..5)
+            .map(|i| {
                 let u = i as f32 / 4.0;
-                *q = [
-                    top[0] + dir * r * u * (0.5 + spread),
-                    top[1] - r * (0.35 * u - (0.4 + spread) * u * u),
-                ];
-            }
-            s.ink(&fr, false, INK, &|i| v.ppp * (0.9 - 0.15 * i as f32));
+                [px + lean * u * u, hz - ph * u]
+            })
+            .collect();
+        s.ink(&trunk, false, INK, &|i| v.ppp * (1.1 - 0.15 * i as f32));
+        let top = trunk[4];
+        let r = 0.03 * v.w;
+        // fronds: narrow leaves arching out and drooping, cut as flat shapes
+        for a in 0..5 {
+            let ang = -2.9 + a as f32 * 0.68;
+            let tip = [
+                top[0] + r * ang.cos() * 1.2,
+                top[1] + r * (ang.sin() * 0.45 + 0.55),
+            ];
+            let mid = [
+                top[0] + r * 0.6 * ang.cos(),
+                top[1] - r * 0.25 + r * 0.25 * ang.sin(),
+            ];
+            let wdt = 0.14 * r;
+            s.fill(
+                &[top, [mid[0], mid[1] - wdt], tip, [mid[0], mid[1] + wdt]],
+                COAST,
+                1.0,
+            );
+            s.ink(&[top, mid, tip], false, INK, &|i| {
+                v.ppp * if i == 0 { 0.6 } else { 0.3 }
+            });
         }
     }
 }
