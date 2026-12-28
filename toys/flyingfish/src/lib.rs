@@ -76,6 +76,7 @@ pub struct FlyingFish {
     still: bool,
     /// the catch's moment, for the mouth's snap
     took: f64,
+    log_events: bool,
 }
 
 impl FlyingFish {
@@ -239,6 +240,12 @@ impl FlyingFish {
     fn events(&mut self, ctx: &mut Ctx) {
         let play = self.mode == Mode::Play;
         let events = std::mem::take(&mut self.game.events);
+        if self.log_events {
+            // (for timing a plan's touches: FLYINGFISH_EVENTS=1 prints each event with its time)
+            for e in &events {
+                eprintln!("{:7.2} {:?} {e:?}", self.t, self.mode);
+            }
+        }
         for e in &events {
             let (hit, feel) = match *e {
                 Event::Again { crest, .. } => (
@@ -337,6 +344,8 @@ impl Toy for FlyingFish {
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
             took: -10.0,
+            log_events: cfg!(not(target_arch = "wasm32"))
+                && std::env::var_os("FLYINGFISH_EVENTS").is_some(),
         })
     }
 

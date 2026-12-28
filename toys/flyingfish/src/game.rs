@@ -162,6 +162,8 @@ pub struct Splash {
     pub x: f64,
     pub age: f64,
     pub big: bool,
+    /// a tail dropped in on a crest: the spray bursts like a star
+    pub star: bool,
 }
 
 pub struct Game {
@@ -310,6 +312,10 @@ impl Game {
     }
 
     fn splash(&mut self, big: bool) {
+        self.splash_at(big, false);
+    }
+
+    fn splash_at(&mut self, big: bool, star: bool) {
         if self.splashes.len() >= MAX_SPLASHES {
             self.splashes.remove(0);
         }
@@ -317,6 +323,7 @@ impl Game {
             x: self.fish.x,
             age: 0.0,
             big,
+            star,
         });
     }
 
@@ -352,7 +359,7 @@ impl Game {
             State::Taxi { t, most } => {
                 // the tail's lower lobe sculls 50 to 70 times a second, faster as it goes
                 f.beat += dt * (50.0 + f.vx);
-                f.vx += 13.0 * dt * (1.0 - f.vx / 21.0).max(0.0);
+                f.vx += 22.0 * dt * (1.0 - f.vx / 22.0).max(0.0);
                 f.y = surf + 0.1;
                 f.vy = 0.0;
                 let t = t + dt;
@@ -426,7 +433,7 @@ impl Game {
                 self.chain += 1;
                 let chain = self.chain;
                 self.events.push(Event::Again { crest, chain });
-                self.splash(false);
+                self.splash_at(false, crest);
             } else {
                 let v = f.vx;
                 f.state = State::Swim;

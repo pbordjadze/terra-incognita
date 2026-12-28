@@ -1,11 +1,1 @@
-{ "_": "Left alone the fish plays by itself, some flights chained, a fall, a catch; then a finger plays a round: holds to skim and lets go to fly, holds as it comes down to fly on, misses one and goes in, and the dolphinfish or the bird takes it; the camera pulls back over the floats.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24,
-  "events": [
-    { "t": 12.0, "hold": "sea", "for": 0.9 },
-    { "t": 14.15, "hold": "sea", "for": 0.6 },
-    { "t": 16.0, "hold": "sea", "for": 0.6 },
-    { "t": 17.9, "hold": "sea", "for": 0.6 },
-    { "t": 20.4, "hold": "sea", "for": 0.6 },
-    { "t": 23.5, "hold": "sea", "for": 0.5 }
-  ],
-  "film": { "from": 0.0, "to": 30.0, "every": 0.041666667, "fingers": true },
-  "shots": [0.5, 3.0, 6.0, 9.0, 12.5, 14.5, 16.5, 19.0, 22.0, 25.0, 28.0], "audio": true }
+{"_": "Left alone the fish plays by itself: flights chained, a fall, a catch. Then a finger plays a round: holds to skim and lets go to fly, holds as it comes down to fly on, ducks the frigatebird's stoop onto a crest, comes down once without a hold and goes in, skims off again before the dolphinfish reaches it, and the bird takes it in the air; the camera pulls back over the floats.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24, "events": [{"t": 10.0, "hold": "sea", "for": 0.9}, {"t": 14.4, "hold": "sea", "for": 0.8}, {"t": 16.2, "hold": "sea", "for": 0.9}, {"t": 21.0, "hold": "sea", "for": 0.8}], "film": {"from": 0.0, "to": 30.0, "every": 0.041666667, "fingers": true}, "shots": [0.5, 3.0, 6.0, 9.0, 11.5, 14.8, 16.5, 17.0, 19.0, 20.8, 22.8, 23.9, 24.6, 26.0, 29.5], "audio": true}

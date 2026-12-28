@@ -419,6 +419,24 @@ fn wake(s: &mut Sheet, p: &Picture) {
     for sp in p.splashes {
         let q = v.px(sp.x, p.sea.height(sp.x, p.t));
         let age = sp.age as f32;
+        if sp.star && age < 0.3 {
+            // the poster's starburst: spokes of spray thrown out from where the tail went in
+            let r0 = (0.25 + 1.6 * age) * v.s;
+            let r1 = r0 + (0.5 - 1.2 * age).max(0.1) * v.s;
+            for i in 0..9 {
+                let a = std::f32::consts::PI * (1.05 + i as f32 / 8.0 * 0.9);
+                let (c, sn) = (a.cos(), a.sin());
+                s.ink(
+                    &[
+                        [q[0] + r0 * c, q[1] + r0 * sn],
+                        [q[0] + r1 * c, q[1] + r1 * sn],
+                    ],
+                    false,
+                    FOAM,
+                    &|j| v.ppp * if j == 0 { 2.2 } else { 0.8 },
+                );
+            }
+        }
         let n = if sp.big { 9 } else { 5 };
         // drops thrown up and falling back
         for i in 0..n {

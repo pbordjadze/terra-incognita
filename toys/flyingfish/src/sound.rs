@@ -570,7 +570,7 @@ impl Synth for Band {
         let per_eighth = 60.0 / TEMPO / 2.0;
         let playing = self.sound.ears.playing.get();
         for f in 0..frames {
-            self.band_amp.to(playing, 0.00005);
+            self.band_amp.to(0.3 + 0.7 * playing, 0.00005);
             self.frac += 1.0 / (sr * per_eighth);
             if self.frac >= 1.0 {
                 self.frac -= 1.0;
