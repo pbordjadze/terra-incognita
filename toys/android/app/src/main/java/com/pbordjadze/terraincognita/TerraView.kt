@@ -68,6 +68,8 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         size = width to height
+        // (a new surface asks the screen's own rate until told: tell it again)
+        chrome?.let { pace(it.calm) }
         when {
             handle == 0L -> {
                 start(holder, width, height)

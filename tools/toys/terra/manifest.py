@@ -10,7 +10,7 @@ brings is every reader's wait.
 
 --later writes the web page's list of what may come after the first frame (tools/toys/web_build.sh): each held
 toy's own files (those not the globe's) as one group, which the page hands Terra together once the whole group
-has come, so a toy finds all its data or none (toy_kit::Arriving; Lanterns reads its plates as it warms).
+has come, so a toy finds all its data or none (toy_kit::Arriving: a toy reads all its files in Toy::new).
 """
 import json
 import sys
@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 HELD = ['murmuration', 'elkmont', 'meander', 'frost', 'throats', 'bats', 'huddle', 'wave', 'catatumbo', 'bubblers', 'bore', 'pando', 'biobay', 'hoh', 'shimmering', 'marsh', 'delta', 'quake', 'moonbow', 'victoria', 'grunion', 'hatchlings', 'strokkur', 'flytrap', 'lanterns', 'acquaalta', 'scramble', 'monarchs', 'sardines', 'aurora', 'maelstrom', 'mayflies', 'rollcloud', 'waterbears', 'glowworms', 'pillars', 'skyglow', 'singingice', 'brocken', 'uyuni', 'calving', 'batumi', 'ararat', 'lokbatan', 'minarets', 'pahoehoe', 'jellylake', 'naneghat', 'leafcutters', 'schumann', 'gates', 'atacama', 'aral', 'uluru', 'floods', 'ijen', 'paradise', 'fakarava']
-NOTE = ("Terra's own data (the globe's, and the ground round its scenes) and every file the toys Terra holds load (their manifests merged: no name differs), by the names their code "
+NOTE = ("Terra's own data (the globe's) and every file the toys Terra holds load (their manifests merged: no name differs), by the names their code "
         "uses (tools/toys/assets.py assembles them; the IPA bundles them as data/). Written by "
         "tools/toys/terra/manifest.py; never hand-edit.")
 
