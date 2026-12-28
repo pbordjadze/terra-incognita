@@ -96,6 +96,9 @@ impl Bird {
 pub struct Lyrebirds {
     press: Press,
     table: Table,
+    /// What doesn't move (the paper, the forest, the floors), laid once for a size and copied each frame.
+    back: Table,
+    back_for: Option<[u32; 2]>,
     outline: Vec<[f32; 2]>,
     seats: Seats,
     game: Match,
@@ -355,7 +358,6 @@ impl Lyrebirds {
         let lay = self.lay(s);
         let mut o = std::mem::take(&mut self.outline);
         let t = &mut self.table;
-        scene::ground(t, &xf, &lay, 200.0 + 50.0 * s as f32, &mut o);
         let b = &self.birds[s];
         bird::draw(t, &xf, &b.pose, &mut o);
         let playing = self.game.playing() || matches!(self.game.stage(), Stage::Ready);
@@ -392,6 +394,25 @@ impl Lyrebirds {
         }
         self.marks(s, &xf, &lay, &mut o);
         self.outline = o;
+    }
+
+    /// The paper, the forest and both floors: everything that stays put.
+    fn lay_back(&mut self) {
+        let size = [self.size[0] as f32, self.size[1] as f32];
+        let mut o = std::mem::take(&mut self.outline);
+        self.back.clear();
+        scene::sheet(&mut self.back, size);
+        for s in 0..2 {
+            let (xf, lay) = (self.xf(s), self.lay(s));
+            scene::far(&mut self.back, &xf, &lay, 400.0 + 9.0 * s as f32, &mut o);
+        }
+        scene::trunks(&mut self.back, size, &mut o);
+        for s in 0..2 {
+            let (xf, lay) = (self.xf(s), self.lay(s));
+            scene::ground(&mut self.back, &xf, &lay, 200.0 + 50.0 * s as f32, &mut o);
+        }
+        self.outline = o;
+        self.back_for = Some(self.size);
     }
 
     /// The score as discs along the roll, and the count-in's discs punched out one a beat.
@@ -438,6 +459,8 @@ impl Toy for Lyrebirds {
         let mut toy = Lyrebirds {
             press: Press::new(&ctx.gpu),
             table: Table::new(ctx.ppp as f32),
+            back: Table::new(ctx.ppp as f32),
+            back_for: None,
             outline: Vec::with_capacity(256),
             seats: Seats::facing(2, pts),
             game: Match::new(Rules {
@@ -474,6 +497,8 @@ impl Toy for Lyrebirds {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp;
         self.table.ppp = ctx.ppp as f32;
+        self.back.ppp = ctx.ppp as f32;
+        self.back_for = None;
         self.seats.resize(self.points());
     }
 
@@ -521,16 +546,11 @@ impl Toy for Lyrebirds {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        let size = [self.size[0] as f32, self.size[1] as f32];
-        self.table.clear();
-        scene::sheet(&mut self.table, size);
-        let mut o = std::mem::take(&mut self.outline);
-        for s in 0..2 {
-            let (xf, lay) = (self.xf(s), self.lay(s));
-            scene::far(&mut self.table, &xf, &lay, 400.0 + 9.0 * s as f32, &mut o);
+        if self.back_for != Some(self.size) {
+            self.lay_back();
         }
-        scene::trunks(&mut self.table, size, &mut o);
-        self.outline = o;
+        self.table.clear();
+        self.table.extend_from(&self.back);
         for s in 0..2 {
             self.draw_seat(s);
         }

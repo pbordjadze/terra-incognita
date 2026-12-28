@@ -141,8 +141,64 @@ impl Table {
         for i in (0..n).rev() {
             out.push(back[i]);
         }
-        self.piece(&out, sheet, color, seed, lift, 0.25);
+        if self.room(4 * n) {
+            if lift > 0.0 {
+                let d = lift * self.ppp;
+                let a = (0.10 + 0.05 * lift.min(3.0)) * color[3];
+                self.ladder(
+                    &out,
+                    [0.6 * d, d],
+                    [0.08, 0.05, 0.02, a],
+                    Sheet::Paper,
+                    seed,
+                );
+            }
+            self.ladder(&out, [0.0, 0.0], color, sheet, seed);
+        }
         self.outline = out;
+    }
+
+    /// A strip's outline (one side, then the other back) laid as the ladder of quads between its sides:
+    /// no clipping needed, a strip being two rows of points.
+    fn ladder(
+        &mut self,
+        pts: &[[f32; 2]],
+        off: [f32; 2],
+        color: [f32; 4],
+        sheet: Sheet,
+        seed: f32,
+    ) {
+        let m = pts.len();
+        let n = m / 2;
+        let base = self.verts.len() as u32;
+        let o = pts[0];
+        for p in pts {
+            let q = [p[0] + off[0], p[1] + off[1]];
+            self.verts.push(Vert {
+                pos: q,
+                sheet: [q[0] - o[0] + seed * 97.0, q[1] - o[1] + seed * 53.0],
+                color,
+                look: [sheet as u32 as f32, seed],
+            });
+        }
+        for i in 0..n.saturating_sub(1) {
+            let (a, b) = (i as u32, i as u32 + 1);
+            let (c, d) = ((m - 1 - i) as u32, (m - 2 - i) as u32);
+            self.idx
+                .extend([base + a, base + b, base + c, base + b, base + d, base + c]);
+        }
+    }
+
+    /// Copies what another table holds onto this one (a layer laid once and kept).
+    pub fn extend_from(&mut self, other: &Table) {
+        let base = self.verts.len() as u32;
+        if self.verts.len() + other.verts.len() > MAX_VERTS
+            || self.idx.len() + other.idx.len() > MAX_IDX
+        {
+            return;
+        }
+        self.verts.extend_from_slice(&other.verts);
+        self.idx.extend(other.idx.iter().map(|i| i + base));
     }
 
     /// A running stitch of thread from `a` to `b` (pixels), `w` points thick.
