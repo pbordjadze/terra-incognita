@@ -1,0 +1,4 @@
+{ "_": "Left alone from the opening: the engraved ball turns, comes round to the prime meridian and its skin peels off gore by gore, onto the table; then a hand drags the north-east corner out (Mercator's map), and a finger pulls the paper over Greenland like wet paper.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 24,
+  "events": [ { "t": 7.0, "drag": ["hand-ne", [380, 140]], "for": 1.6 },
+              { "t": 10.0, "drag": ["greenland", [120, 150]], "for": 1.2 } ],
+  "film": { "from": 0, "to": 14, "every": 0.041667 }, "shots": [0.1, 1.5, 3.4, 4.2, 5.5, 6.8, 8.9, 11.0, 13.5], "audio": true }

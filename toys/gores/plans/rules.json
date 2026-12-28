@@ -1,0 +1,3 @@
+{ "_": "The one mark (toy-kit info.rs): tapped, the sheet shows over the live table; a tap anywhere closes it.", "size": [1170, 2532], "ppp": 3, "seconds": 9, "fps": 20,
+  "events": [ { "t": 6.0, "tap": "rules" }, { "t": 8.0, "tap": [195.0, 253.2], "inert": true } ],
+  "shots": [ { "t": 5.9, "name": "marks" }, { "t": 6.6, "name": "rules" }, { "t": 8.6, "name": "closed" } ] }

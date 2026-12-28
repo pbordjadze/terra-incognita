@@ -300,3 +300,15 @@ Maker's answer: taken, by eye after the round: the band comes in on a soft knee 
 
 Three critic rounds each, every round a fresh critic from stills, sheets and spectrograms only; the full verdicts and the makers' answers are in each toy's `CRITICS.md` (`toys/singingice/`, `toys/brocken/`, `toys/calving/`, `toys/uyuni/`). Called after round 3 (the cap). After the cap, Singing Ice's and Calving's openings were filled and recomposed (both judged too empty on the start sheet), and Uyuni's dry crust drawn in flat fills as round 3 asked; no critic has seen those. Left open: no critic could hear the sound; Brocken's walker read as a mannequin at phone scale; Singing Ice's bubbles soft; Uyuni's forward walk hard to read.
 
+
+## Gores · Round 1 · 2026-12-03 ET · build 307e2d89 · critic fresh
+First: the petal peel and Greenland's swell land; it reads clean and digital | Weakest: heavy equal circles; nothing happens in the first second | Change: lighter circles, quicker first peel, engraved paper texture, sheet and arms in frame, a clearer paste-back | Couldn't judge: feel under a finger, device frame rate | Ship: no
+Maker's answer: taken: lighter circles, the first peel at 0.9 s, laid paper and press noise, a smaller sheet, the paste sound as it lands · Conductor: continue
+
+## Gores · Round 2 · 2026-12-03 ET · build after review fixes · critic fresh
+First: the opening peel is good; up close it reads as a modern school atlas (country colours, borders) | Weakest: not his world | Change: regions not countries, arms and pivots on screen, circles off by default, a paste that reads as paste, fill 3–7 s | Couldn't judge: feel, timbre | Ship: no
+Maker's answer: taken in part: the colourist washes whole regions and leaves the far south unwashed, no modern borders, circles start off, arms stand on the table in frame, a held stretch keeps the bass viol sounding, louder lute. Declined: redrawing his 1541 coastlines (the toy is the geometry of today's Earth, engraved in his manner; his world's coasts would make Greenland's swell a lie about a wrong Greenland) · Conductor: continue
+
+## Gores · Round 3 · 2026-12-03 ET · build after round 2 fixes · critic fresh
+First: the opening globe and its petals are beautiful and properly antique | Weakest: 2.5–6.5 s still and silent while the gores hang; the flat map small with a blank south | Change: the arms take the gores and stretch at once with the viol under it; clip near 80°; the cup's empty inside on paste-back; the finger's pull tears one gore into a ribbon; fainter circles | Couldn't judge: feel, device frame rate, phone speaker | Ship: no
+Maker's answer: taken: untouched, the arms draw the sheet out to Mercator's by themselves as soon as it is in their clips, the peel moves the bass viol's bow (no silence now), the map stops at 80° as his did and fills more of the width. Declined: one gore pulled out alone is the point of the cut switch (with it off the whole sheet gives); circles start off already · Conductor: done, three rounds; the cup's inside on paste-back left as polish
