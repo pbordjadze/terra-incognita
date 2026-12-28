@@ -213,7 +213,13 @@ impl Contest {
     /// The contest as a save: the song, whose turn, how far.
     pub fn save(&self) -> String {
         let song: String = self.song().iter().map(|&k| char::from(b'0' + k)).collect();
-        format!("{} {} {} {}", self.turn, self.pos, self.quiet, song)
+        let end = match self.end {
+            None => "-".to_string(),
+            Some(End::Wrong(s)) => format!("w{s}"),
+            Some(End::Silent(s)) => format!("s{s}"),
+            Some(End::Full) => "f".to_string(),
+        };
+        format!("{} {} {} {} {}", self.turn, self.pos, self.quiet, end, song)
     }
 
     /// A contest given back (None for one that isn't whole).
@@ -222,8 +228,13 @@ impl Contest {
         let turn: usize = it.next()?.parse().ok()?;
         let pos: usize = it.next()?.parse().ok()?;
         let quiet: f64 = it.next()?.parse().ok()?;
+        let end = end_of(it.next()?)?;
         let song = it.next().unwrap_or("");
-        if turn > 1 || !quiet.is_finite() || song.len() >= LONGEST || pos > song.len() {
+        if turn > 1
+            || !(0.0..=PATIENCE_FIRST + 1.0).contains(&quiet)
+            || song.len() > LONGEST
+            || pos > song.len()
+        {
             return None;
         }
         let mut c = Contest::new(turn, variety, seed);
@@ -236,9 +247,23 @@ impl Contest {
             c.len += 1;
         }
         c.pos = pos;
-        c.quiet = quiet.clamp(0.0, PATIENCE * 0.5);
+        c.quiet = quiet;
+        c.end = end;
         Some(c)
     }
+}
+
+/// How a saved round ended: "-" not yet, or the end's letter and seat (None for junk).
+fn end_of(s: &str) -> Option<Option<End>> {
+    Some(match s {
+        "-" => None,
+        "f" => Some(End::Full),
+        "w0" => Some(End::Wrong(0)),
+        "w1" => Some(End::Wrong(1)),
+        "s0" => Some(End::Silent(0)),
+        "s1" => Some(End::Silent(1)),
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
@@ -328,10 +353,27 @@ mod tests {
         let mut c = Contest::new(0, true, 3);
         c.sing(0, 1);
         c.sing(1, 1);
+        c.quiet = 2.666666666666572;
         let back = Contest::restored(&c.save(), true, 3).unwrap();
+        assert_eq!(back.save(), c.save());
         assert_eq!(back.song(), c.song());
         assert_eq!((back.turn, back.pos), (1, 1));
-        for junk in ["", "x", "2 0 0 1", "0 5 0 12", "0 0 NaN 1", "0 0 0 19"] {
+        c.sing(1, 0);
+        c.sing(0, 3);
+        assert!(c.end.is_some());
+        assert_eq!(
+            Contest::restored(&c.save(), true, 3).unwrap().save(),
+            c.save()
+        );
+        for junk in [
+            "",
+            "x",
+            "2 0 0 - 1",
+            "0 5 0 - 12",
+            "0 0 NaN - 1",
+            "0 0 0 - 19",
+            "0 0 0 q 1",
+        ] {
             assert!(Contest::restored(junk, true, 1).is_none(), "{junk}");
         }
     }
