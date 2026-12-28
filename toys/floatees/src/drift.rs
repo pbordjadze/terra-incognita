@@ -230,7 +230,12 @@ impl Spill {
             }
             State::Raft { with, until } => {
                 let w = with as usize;
-                if p.rules.rafts && w < p.near.toys.len() && p.today < until {
+                // (a raft holds while its person's toy is near: one dropped again elsewhere leaves it behind)
+                let held = p.near.toys.get(w).is_some_and(|&(ol, oa)| {
+                    let dl = (((ol - lon + 540.0) % 360.0) - 180.0) * lat.to_radians().cos();
+                    dl * dl + (oa - lat) * (oa - lat) < (3.0 * RAFT_KM / 111.2).powi(2)
+                });
+                if p.rules.rafts && held && p.today < until {
                     let (ol, oa) = p.near.toys[w];
                     // round the toy it sits with, a few kilometres off, turning slowly
                     let a = unit(i as u32, 9) * std::f32::consts::PI

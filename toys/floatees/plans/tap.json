@@ -1,3 +1,3 @@
-{ "_": "A tap on the open sea south of the Aleutians drops my toy there with a splash; it bobs and drifts east with the 1992 toys, a few of them gathering round it. A second tap moves it again.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24, "events": [{"t": 1.5, "tap": {"lonlat": [-170.0, 47.0]}}, {"t": 9.0, "tap": {"lonlat": [-150.0, 40.0]}}],
+{ "_": "A tap on the open sea south of the Aleutians drops my toy there with a splash; it bobs and drifts east with the 1992 toys, a few of them gathering round it. A second tap moves it again.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24, "events": [{"t": 1.5, "tap": {"lonlat": [-160.0, 46.0]}}, {"t": 9.0, "tap": {"lonlat": [-146.0, 44.0]}}],
   "film": { "from": 0.0, "to": 16.0, "every": 0.041666667 },
   "shots": [{"t": 1.4, "name": "before"}, {"t": 1.9, "name": "splash"}, {"t": 5.0, "name": "drifting"}, {"t": 9.4, "name": "again"}, {"t": 15.5, "name": "later"}], "audio": true }
