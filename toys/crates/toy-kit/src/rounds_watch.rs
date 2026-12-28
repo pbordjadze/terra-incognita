@@ -47,12 +47,15 @@ impl Kind {
 
 thread_local! {
     static LOG: RefCell<Vec<Seen>> = const { RefCell::new(Vec::new()) };
+    /// The last kept (the log is taken as the check goes, so a change is told from this, not the log).
+    static LAST: RefCell<Option<Seen>> = const { RefCell::new(None) };
 }
 
 /// Start watching (the log emptied).
 pub fn start() {
     crate::watch::set(true);
     LOG.with_borrow_mut(|l| l.clear());
+    LAST.set(None);
 }
 
 /// What was seen since the last call (watching goes on).
@@ -82,18 +85,19 @@ pub(super) fn saw(m: &Match) {
         round: m.round,
         held: (m.held, m.best),
     };
-    LOG.with_borrow_mut(|l| {
-        let same = l.last().is_some_and(|p| {
+    let same = LAST.with_borrow(|last| {
+        last.as_ref().is_some_and(|p| {
             p.stage == s.stage
                 && p.scores == s.scores
                 && p.out == s.out
                 && p.round == s.round
                 && p.held == s.held
-        });
-        if !same {
-            l.push(s);
-        }
+        })
     });
+    if !same {
+        LAST.set(Some(s.clone()));
+        LOG.with_borrow_mut(|l| l.push(s));
+    }
 }
 
 #[cfg(test)]
@@ -108,9 +112,11 @@ mod tests {
         m.update(0.0);
         assert!(m.touch(0.1));
         m.update(4.0);
+        let mut seen = take();
+        m.update(4.05);
         m.point(Outcome::Seat(1));
         m.update(4.1);
-        let seen = stop();
+        seen.extend(stop());
         let kinds: Vec<Kind> = seen.iter().map(|s| s.stage).collect();
         assert_eq!(
             kinds,
