@@ -1,0 +1,23 @@
+[package]
+name = "termites"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Termites (a working title): a Macrotermes mound near Otjiwarongo, Namibia, cut away, breathing with the day's sun; plug and open its tunnels to keep the fungus garden in its band from cold dawn to cold night. Shown on a vacuum fluorescent tabletop game's display, as Bandai's FL games were made (Tokyo, 1982)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "termites-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
