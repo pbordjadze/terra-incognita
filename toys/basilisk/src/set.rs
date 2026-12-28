@@ -271,7 +271,12 @@ pub fn marks(h: &mut Hand, marks: &[Mark], t: f64, k: f64) {
             3 | 4 => 0.009,
             _ => 0.0045,
         };
-        let col = if m.kind >= 3 { card::SKIN } else { card::FOAM };
+        // a sweet step leaves a yellow petal of card, so a streak is a yellow chain along the water
+        let col = match m.kind {
+            2 => card::SUN,
+            3 | 4 => card::SKIN,
+            _ => card::FOAM,
+        };
         h.dot(
             [m.x, -0.003],
             r * k.sqrt(),

@@ -303,7 +303,7 @@ impl Synth for Voice {
             let pk = self.pink.tick(w);
             let creek = self.creek.low(pk, 700.0, self.rate) * 0.05;
             // a 35 mm print's optical track is one channel: the two players and the water meet on it
-            let mix = 0.5 * (b[0] + s[0] + b[1] + s[1]) * self.level + creek;
+            let mix = 0.42 * (b[0] + s[0] + b[1] + s[1]) * self.level + creek;
             let m = self.track.tick(mix, self.rate).clamp(-1.0, 1.0);
             let (l, r) = (m, m);
             if ch >= 2 {
