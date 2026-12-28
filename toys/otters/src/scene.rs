@@ -351,7 +351,7 @@ impl Shot<'_> {
     /// Each player's score: clam shells along their edge, open and painted once won.
     fn tally(&self, c: &mut Cels) {
         let px = self.at.ppp;
-        let r = (9.0 * self.at.k / 110.0).clamp(6.0, 13.0);
+        let r = (12.0 * self.at.k / 110.0).clamp(8.0, 16.0);
         for i in 0..2 {
             let seat = self.seats.seat(i);
             let score = self.m.scores().get(i).copied().unwrap_or(0);
