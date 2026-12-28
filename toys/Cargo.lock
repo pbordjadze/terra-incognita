@@ -462,6 +462,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "floods"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "flytrap"
 version = "0.1.0"
 dependencies = [
