@@ -7,7 +7,7 @@ import UIKit
 
 extension ToyView {
     static let relay = "wss://terra-together.paul-bordjadze.workers.dev"
-    static let webLink = "https://paulbordjadze.com/here-be-dragons/"
+    static let webLink = "https://paulbordjadze.com/terraforma/"
 
     /// What the kit asks of the socket.
     func together(_ op: TogetherOp) {

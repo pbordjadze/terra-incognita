@@ -213,9 +213,9 @@ fn watchdog(name: &'static str) {
 }
 
 #[path = "check_chaos_friend.rs"]
-mod friend;
+mod friend; // (a friend on a second phone, for a toy played together)
 #[path = "check_chaos_monkey.rs"]
-mod monkey; // (what the monkey does, and what it holds the toy to) // (a friend on a second phone, for a toy played together)
+mod monkey; // (what the monkey does, and what it holds the toy to)
 use monkey::Monkey;
 #[cfg(test)]
 use monkey::{not_a_number, Rng};

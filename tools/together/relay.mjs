@@ -60,24 +60,24 @@ server.on('upgrade', (req, sock) => {
   if (!at || !key) { sock.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
   const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  if (!rooms.has(at.room)) rooms.set(at.room, new Room(send));
+  if (!rooms.has(at.room)) rooms.set(at.room, new Room(send, (sock) => sock.destroy()));
   const room = rooms.get(at.room);
   let seat = null;
   later(() => {
     if (sock.destroyed) return;
-    seat = room.arrive(sock, at.most);
+    seat = room.arrive(sock, at.most, Date.now());
     console.log(`${at.room}: ${seat === null ? 'full, refused' : `seat ${seat} in`}; here ${JSON.stringify(room.here())}`);
     if (seat === null) later(() => sock.end(frame('', 8)));
   });
   const gone = () => {
     if (seat === null) return;
-    room.leave(seat);
+    room.leave(seat, sock);
     console.log(`${at.room}: seat ${seat} out; here ${JSON.stringify(room.here())}`);
     seat = null;
     if (!room.seats.size) rooms.delete(at.room);
   };
   sock.on('data', reader((op, body) => {
-    if (op === 1 && seat !== null) { const s = seat; later(() => room.text(s, body.toString('utf8'), Date.now())); }
+    if (op === 1 && seat !== null) { const s = seat; later(() => room.text(s, sock, body.toString('utf8'), Date.now())); }
     else if (op === 9) sock.write(frame(body.toString(), 10));
     else if (op === 8) { gone(); sock.end(frame('', 8)); }
   }));
