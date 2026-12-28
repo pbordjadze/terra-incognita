@@ -310,7 +310,7 @@ fn rays(
             [c[0] + cs * r0, c[1] + s * r0],
             [c[0] + cs * r1, c[1] + s * r1],
         ];
-        wax.crayon(&pts, 0.3 * v.s, col, 0.95 * (1.0 - life), 900 + i, boil);
+        wax.crayon(&pts, 0.45 * v.s, col, 1.0 - 0.6 * life, 900 + i, boil);
     }
     light.glow(c, c, v.s, 10.0 * v.s, [1.0, 0.8, 0.4, 0.5 * (1.0 - life)]);
 }
