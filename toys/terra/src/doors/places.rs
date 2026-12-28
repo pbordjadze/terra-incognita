@@ -21,6 +21,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(caucasus_and_iran());
     all.extend(tropics());
     all.extend(africa_and_the_hum());
+    all.extend(puzzles());
+    all.extend(puzzles_more());
     all
 }
 
@@ -601,4 +603,116 @@ fn africa_and_the_hum() -> Vec<Door> {
         degree: 2,
         open: rooms::open::<schumann::Schumann>,
     }]
+}
+
+/// The puzzles (Dec 28): one-player games played on a real place's own rules.
+fn puzzles() -> Vec<Door> {
+    vec![
+        Door {
+            id: "falaj",
+            name: "Falaj",
+            place: "Nizwa, Oman",
+            line: "Water shared out by the half hour.",
+            at: [falaj::PLACE.0, falaj::PLACE.1],
+            tint: [0.86, 0.66, 0.30],
+            degree: 2,
+            open: rooms::open::<falaj::Falaj>,
+        },
+        Door {
+            id: "subak",
+            name: "Subak",
+            place: "Jatiluwih, Bali",
+            line: "Plant together, and the pests go hungry.",
+            at: [subak::PLACE.0, subak::PLACE.1],
+            tint: [0.88, 0.74, 0.36],
+            degree: 10,
+            open: rooms::open::<subak::Subak>,
+        },
+        Door {
+            id: "beavers",
+            name: "Beavers",
+            place: "Biebrza valley, Poland",
+            line: "Find the leak the beavers can't hear.",
+            at: [beavers::PLACE.0, beavers::PLACE.1],
+            tint: [0.80, 0.76, 0.62],
+            degree: 4,
+            open: rooms::open::<beavers::Beavers>,
+        },
+        Door {
+            id: "qeswachaka",
+            name: "Q'eswachaka",
+            place: "Apurímac gorge, Quehue, Peru",
+            line: "A grass bridge to haul tight against the wind.",
+            at: [qeswachaka::PLACE.0, qeswachaka::PLACE.1],
+            tint: [0.86, 0.72, 0.42],
+            degree: 7,
+            open: rooms::open::<qeswachaka::Qeswachaka>,
+        },
+        Door {
+            id: "reindeer",
+            name: "Reindeer",
+            place: "Kvalsundet, Finnmark, Norway",
+            line: "Lead the herd across the sound.",
+            at: [reindeer::PLACE.0, reindeer::PLACE.1],
+            tint: [0.86, 0.88, 0.84],
+            degree: 3,
+            open: rooms::open::<reindeer::Reindeer>,
+        },
+    ]
+}
+
+/// The puzzles, continued: the second five.
+fn puzzles_more() -> Vec<Door> {
+    vec![
+        Door {
+            id: "locks",
+            name: "Fonserannes",
+            place: "Béziers, France",
+            line: "Boats up a staircase of locks.",
+            at: [locks::PLACE.0, locks::PLACE.1],
+            tint: [0.30, 0.55, 0.80],
+            degree: 5,
+            open: rooms::open::<locks::Locks>,
+        },
+        Door {
+            id: "barkspider",
+            name: "Bark Spider",
+            place: "Andasibe-Mantadia, Madagascar",
+            line: "Let silk out on the wind until it catches.",
+            at: [barkspider::PLACE.0, barkspider::PLACE.1],
+            tint: [0.96, 0.80, 0.46],
+            degree: 8,
+            open: rooms::open::<barkspider::BarkSpider>,
+        },
+        Door {
+            id: "termites",
+            name: "Termites",
+            place: "Otjiwarongo, Namibia",
+            line: "A mound that breathes with the sun.",
+            at: [termites::PLACE.0, termites::PLACE.1],
+            tint: [0.98, 0.62, 0.22],
+            degree: 6,
+            open: rooms::open::<termites::Termites>,
+        },
+        Door {
+            id: "sundarbans",
+            name: "The Sundarbans",
+            place: "The Sundarbans, Khulna, Bangladesh",
+            line: "Honey in the mangroves, before the tide drains.",
+            at: [sundarbans::PLACE.0, sundarbans::PLACE.1],
+            tint: [0.93, 0.70, 0.15],
+            degree: 9,
+            open: rooms::open::<sundarbans::Sundarbans>,
+        },
+        Door {
+            id: "icejam",
+            name: "Ice Jam",
+            place: "The Lena at Yakutsk, Siberia",
+            line: "Spring ice jams the Lena. One floe holds it all.",
+            at: [icejam::PLACE.0, icejam::PLACE.1],
+            tint: [0.80, 0.88, 0.96],
+            degree: 1,
+            open: rooms::open::<icejam::IceJam>,
+        },
+    ]
 }

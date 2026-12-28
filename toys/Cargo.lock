@@ -1650,6 +1650,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sundarbans"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "swell"
 version = "0.1.0"
 dependencies = [
@@ -1722,8 +1733,10 @@ dependencies = [
  "anyhow",
  "ararat",
  "aurora",
+ "barkspider",
  "bats",
  "batumi",
+ "beavers",
  "biobay",
  "bore",
  "brocken",
@@ -1733,6 +1746,7 @@ dependencies = [
  "catatumbo",
  "delta",
  "elkmont",
+ "falaj",
  "flytrap",
  "frost",
  "glowworms",
@@ -1740,9 +1754,11 @@ dependencies = [
  "hatchlings",
  "hoh",
  "huddle",
+ "icejam",
  "jellylake",
  "lanterns",
  "leafcutters",
+ "locks",
  "lokbatan",
  "maelstrom",
  "marsh",
@@ -1756,7 +1772,9 @@ dependencies = [
  "pahoehoe",
  "pando",
  "pillars",
+ "qeswachaka",
  "quake",
+ "reindeer",
  "rollcloud",
  "sardines",
  "schumann",
@@ -1767,6 +1785,9 @@ dependencies = [
  "singingice",
  "skyglow",
  "strokkur",
+ "subak",
+ "sundarbans",
+ "termites",
  "throats",
  "toy-kit",
  "uyuni",

@@ -67,6 +67,16 @@ ararat = { path = "../ararat" }
 lokbatan = { path = "../lokbatan" }
 minarets = { path = "../minarets" }
 schumann = { path = "../schumann" }
+falaj = { path = "../falaj" }
+subak = { path = "../subak" }
+beavers = { path = "../beavers" }
+qeswachaka = { path = "../qeswachaka" }
+reindeer = { path = "../reindeer" }
+locks = { path = "../locks" }
+barkspider = { path = "../barkspider" }
+termites = { path = "../termites" }
+sundarbans = { path = "../sundarbans" }
+icejam = { path = "../icejam" }
 
 [[bin]]
 name = "terra-check"
