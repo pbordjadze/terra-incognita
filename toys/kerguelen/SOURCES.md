@@ -9,7 +9,8 @@ while it was built (December 3, 2026). What is drawn rather than measured is sai
   the toy's 4 km map by `tools/toys/kerguelen/build.py`.
 - **The main island's coast**, drawn finer (half a km a cell, `data/island.bin`) so its fjords and the Golfe du
   Morbihan are there: land wherever the same Terrarium tiles at zoom 9 (about 0.2 km a pixel; SRTM on land)
-  stand above sea level, by the same tool.
+  stand above sea level, by the same tool, with land and lakes under 4 km² left out; its coast is traced
+  round that as closed lines (marching squares, rounded) and inked as one line.
 - **The sea floor**: Mapzen's Terrarium elevation tiles on the AWS Open Data registry (zoom 6), whose depths
   here come from SRTM15+ / GEBCO. Built into `data/sea.bin` by the same tool. The light and dark blue of the
   drawing is the plateau shallower than 1000 m and the deep sea.
@@ -57,10 +58,14 @@ while it was built (December 3, 2026). What is drawn rather than measured is sai
 circulation described above, not altimetry; the jets' speeds (16 to 38 km a day) and widths are typical of
 the ACC, not measured here. Eddies are drifting vortices of a drawn size and life. The phytoplankton's
 growth, death and iron use are a three-number model tuned so a season's shape plays out in minutes; a toy
-second is a day and a half. The chlorophyll's bands (0.6, 1.2, 2.2 mg/m³ against an open sea of 0.25) are
-chosen for the drawing; Mongin et al. report a model's peak of 2.5 mg/m³ on the plateau. The plateau's iron
-and the shore's are each one rate. With the iron switched off, what is left in the water is used and sinks ten
-times faster than with it on, so the switch shows in seconds rather than weeks. A tap is a small iron-fertilisation experiment, which the real ocean has
+second is a day and a half. The chlorophyll's two bands (green from 0.87 mg/m³, yellow from 1.9, against an open sea of 0.25)
+are chosen for the drawing; Mongin et al. report a model's peak of 2.5 mg/m³ on the plateau. The plateau's iron
+and the shore's are each one rate. With the iron switched off, what is left in the water is used and sinks some thirty
+times faster than with it on, and the bloom is grazed down five times faster, so the switch shows in
+seconds rather than weeks. The Polar Front's path past the islands is drawn with a gentle meander, and
+eddies are shed along it from just upstream of them: the paths are drawn from the published circulation,
+not traced. A tap is a small iron-fertilisation experiment (a held finger
+drips iron in drop by drop, which the current draws out into a thread), which the real ocean has
 seen (SOIREE, EisenEx), but not here.
 
 **A fact in the brief, checked**: "the summer phytoplankton bloom fed by the islands' iron, swirling
@@ -90,10 +95,11 @@ Drawn as the first season of *Les Shadoks* (Jacques Rouxel, ORTF Service de la R
 
 **As built** (`src/drawing.rs`, `src/sheet.wgsl`, `src/camera.wgsl`): six drawings a second (one with Reduce
 Motion). Each is drawn anew from the sea as it is: flat washes of colour as if laid on the gelatine (the
-deep sea, the plateau, the bloom's three strengths, the land), each wash a little uneven, a little out of
+sea in a pale blue with the plateau a shade paler, the bloom green and, where thickest, yellow, the land
+orange: few colours, flat and strong, on much paper, after the look of the series), each wash a little uneven, a little out of
 register with the ink, and only faintly darker in a rim inside its edge where the dye ran and pooled as it dried; lines in ink only at edges (the coast and the bloom's edges alike in black), the
-pen's line wandering differently each drawing; iron stippled in rust; the current's lines and a tap's ring
-inked over. The drawing is lit from behind (the colours act as filters on a warm lamp). Every frame shows the
+pen's line wandering differently each drawing; iron stippled in rust; the current's arrows (cut short on a straight run), a tap's ring, a drop's bead and a compass rose (its
+north point filled) inked over. The drawing is lit from behind (the colours act as filters on a warm lamp). Every frame shows the
 last two drawings through the turning polariser, the older at cos² of its angle and the newer at sin²
 (Malus's law), so the sea melts from one drawing to the next, never cutting. Then the 35 mm print: grain, a
 little weave and lamp flicker, light falling off to the corners. Invented: the palette (no source describes

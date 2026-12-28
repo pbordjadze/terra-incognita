@@ -1,15 +1,19 @@
 // One drawing on its frame of the Animographe's 70 mm strip, as the light table shows it from behind: colour
-// laid on the gelatine in flat washes (the deep sea, the shallow plateau barely paler, the bloom's three
+// laid on the gelatine in flat washes (the deep sea, the shallow plateau barely paler, the bloom's two
 // strengths, the land), and black ink only at the edges ("au trait"). The main island is left to
 // `island.wgsl`, which draws it finer over this. Each drawing is drawn anew, so the hand's line
 // and the washes' unevenness wander a little from one drawing to the next.
 //
-// world: km on the map. The field (4 km a cell): x chlorophyll (mg/m³), y iron, z depth (km), w signed
+// world: km on the map. The field (the simulation's 8 km cells, blended): x chlorophyll (mg/m³), y iron, z depth (km), w signed
 // distance to the coast (tens of km, land positive).
 // p0: the drawing's number, pixels a point. p1: the main island's box (km: x0, y0, x1, y1), drawn over this.
 
+// the bloom's two washes, in stops above the open sea: green from 0.87 mg/m³, yellow from 1.9
+const LOW: f32 = 1.8;
+const HIGH: f32 = 2.9;
+
 fn cell_at(km: vec2<f32>) -> vec4<f32> {
-  let c = clamp(km / 4.0, vec2<f32>(0.5), u.grid - vec2<f32>(0.5));
+  let c = clamp(km / 8.0, vec2<f32>(0.5), u.grid - vec2<f32>(0.5));
   return fld(c);
 }
 
@@ -49,24 +53,24 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let w_d = fwidth(fc.z);
 
   let light = vec3<f32>(1.0, 0.975, 0.92);
+  // few colours, flat and strong, on much paper: the sea a pale blue wash (the plateau a shade paler), the
+  // bloom green, and yellow where it is thickest
   let deep = step(1.0, fc.z);
-  var dye = mix(vec3<f32>(0.43, 0.62, 0.85), vec3<f32>(0.36, 0.55, 0.82), deep);
-  dye = mix(dye, vec3<f32>(0.16, 0.55, 0.56), step(1.25, l));
-  dye = mix(dye, vec3<f32>(0.33, 0.70, 0.38), step(2.25, l));
-  dye = mix(dye, vec3<f32>(0.80, 0.86, 0.34), step(3.15, l));
+  var dye = mix(vec3<f32>(0.78, 0.89, 0.95), vec3<f32>(0.72, 0.85, 0.94), deep);
+  dye = mix(dye, vec3<f32>(0.20, 0.64, 0.32), step(LOW, l));
+  dye = mix(dye, vec3<f32>(0.99, 0.80, 0.10), step(HIGH, l));
   // the land (but the main island, drawn finer over this): moor and rock in ochre
   let boxed = step(u.p1.x, world.x) * step(world.x, u.p1.z) * step(u.p1.y, world.y) * step(world.y, u.p1.w);
   let land = step(0.0, fc.w) * (1.0 - boxed);
-  dye = mix(dye, vec3<f32>(0.80, 0.60, 0.33), land);
+  dye = mix(dye, vec3<f32>(0.92, 0.42, 0.16), land);
   // a wash is nearly flat, only a little thicker where the brush paused
   let wash = 1.0 + (noise2(world / 110.0 + s1 * 0.5) - 0.5) * 0.05 + (noise2(vec2<f32>(dot(world, vec2<f32>(0.6, 0.8)) / 9.0, dot(world, vec2<f32>(-0.8, 0.6)) / 160.0) + s1) - 0.5) * 0.025;
   // where a wash dried, its dye ran to the edge and pooled there in a darker rim, inside the stronger one
   let rim_w = 5.0 * k;
   var pool = 0.0;
-  pool = max(pool, rim(l, 1.25, w_b, rim_w));
-  pool = max(pool, rim(l, 2.25, w_b, rim_w));
-  pool = max(pool, rim(l, 3.15, w_b, rim_w));
-  pool = max(pool, 0.5 * rim(fc.z, 1.0, w_d, rim_w) * (1.0 - step(1.25, l)));
+  pool = max(pool, rim(l, LOW, w_b, rim_w));
+  pool = max(pool, rim(l, HIGH, w_b, rim_w));
+  pool = max(pool, 0.5 * rim(fc.z, 1.0, w_d, rim_w) * (1.0 - step(LOW, l)));
   let dyed = dye * wash * (1.0 - 0.08 * pool * (1.0 - land));
   var c = light * clamp(dyed, vec3<f32>(0.0), vec3<f32>(1.0));
 
@@ -80,8 +84,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
 
   // the ink, all of it black: the coast and the bloom's edges, each line's weight changing with the hand
   let weight = (0.85 + 0.5 * noise2(world / 30.0 + s1.yx)) * k;
-  let coast = ink(coast_line, 0.0, w_c, 0.9 * weight) * (1.0 - boxed);
-  let edge = max(max(ink(l_line, 1.25, w_l, 0.75 * weight), ink(l_line, 2.25, w_l, 0.7 * weight)), ink(l_line, 3.15, w_l, 0.6 * weight)) * (1.0 - step(0.0, fl.w) * (1.0 - boxed));
-  c = mix(c, vec3<f32>(0.07, 0.06, 0.07), max(edge * 0.92, coast));
+  let coast = ink(coast_line, 0.0, w_c, 1.05 * weight) * (1.0 - boxed);
+  let edge = max(ink(l_line, LOW, w_l, 1.05 * weight), ink(l_line, HIGH, w_l, 0.95 * weight)) * (1.0 - step(0.0, fl.w) * (1.0 - boxed));
+  c = mix(c, vec3<f32>(0.07, 0.06, 0.07), max(edge, coast));
   return vec4<f32>(c, 1.0);
 }

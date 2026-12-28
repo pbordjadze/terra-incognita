@@ -29,6 +29,8 @@ pub struct Ears {
     pub swirl: Ear,
     /// taps not yet heard, and where the last one fell (0..1 across, 0..1 down)
     pub taps: Ear,
+    /// a held finger's drops not yet heard
+    pub drops: Ear,
     pub tap_x: Ear,
     pub tap_y: Ear,
     /// a stroke's speed now (0..1)
@@ -263,6 +265,10 @@ impl Synth for Voice {
         let sr = rate as f32;
         if self.ears.taps.take() > 0.0 {
             self.tap();
+        } else if self.ears.drops.take() > 0.0 {
+            // a drop: the plop alone, smaller
+            self.plop.start(0.002, 0.2);
+            self.plop_ph = 0.0;
         }
         let rates = (Glide::rate(0.6, sr), Glide::rate(0.05, sr));
         for frame in out.chunks_mut(channels.max(1)) {

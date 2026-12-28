@@ -29,7 +29,7 @@ pub const H_KM: f32 = 2004.0;
 pub const DAYS_PER_S: f32 = 2.5;
 /// Simulation steps a toy second, and the parts a step is done in.
 pub const STEPS_HZ: f64 = 10.0;
-pub const PARTS: u32 = 3;
+pub const PARTS: u32 = 4;
 
 /// The sea's rules, as switches.
 pub const RULES: [&str; 3] = [
@@ -54,7 +54,9 @@ const LOSS: f32 = 0.025;
 const FE0: f32 = 0.02;
 /// With no iron coming in, what is left is used and sinks out this much faster (per day): drawn, so the
 /// switch shows within seconds.
-const LOSS_OFF: f32 = 0.25;
+const LOSS_OFF: f32 = 0.8;
+/// And with none coming in, the bloom is grazed and sinks faster too (per day): it fades in a few seconds.
+const MORT_OFF: f32 = 0.3;
 /// Iron from the shore (rate per day, within this many km) and from the plateau (above this depth, m).
 const SHORE_RATE: f32 = 0.7;
 const SHORE_KM: f32 = 22.0;
@@ -112,6 +114,8 @@ pub struct Sea {
     pub chl: Vec<f32>,
     tmp: [Vec<f32>; 4],
     pub eddies: Vec<Eddy>,
+    /// how freely the water moves by the coast (0 on land, 1 offshore)
+    wet: Vec<f32>,
     /// the land's cells, from the coast inwards, each with the cells nearer the sea it takes its water's
     /// colour from: so the drawing's finer coast finds the bloom right up to it
     inland: Vec<(usize, Vec<usize>)>,
@@ -153,10 +157,12 @@ const SAF: [(f32, f32); 6] = [
     (86.0, -46.8),
     (93.0, -46.4),
 ];
-const PF: [(f32, f32); 8] = [
-    (65.0, -50.4),
-    (68.5, -50.0),
-    (70.8, -49.9),
+const PF: [(f32, f32); 10] = [
+    (65.0, -50.6),
+    (67.0, -50.15),
+    (68.3, -50.45),
+    (69.5, -50.2),
+    (70.8, -49.95),
     (72.6, -49.0),
     (75.0, -48.3),
     (79.0, -49.2),
@@ -204,37 +210,33 @@ fn bilinear(f: &[f32], x: f32, y: f32) -> f32 {
 /// The land's cells in rings from the coast inwards, each with its neighbours in earlier rings (or the sea).
 fn inland(coast: &[f32]) -> Vec<(usize, Vec<usize>)> {
     let mut done: Vec<bool> = coast.iter().map(|&c| c <= 0.0).collect();
+    let mut left: Vec<usize> = (0..SX * SY).filter(|&k| !done[k]).collect();
     let mut out = Vec::new();
     loop {
         let mut ring = Vec::new();
-        for j in 0..SY {
-            for i in 0..SX {
-                let k = j * SX + i;
-                if done[k] {
-                    continue;
-                }
-                let mut from = Vec::new();
-                for (dj, di) in [
-                    (-1, 0),
-                    (1, 0),
-                    (0, -1),
-                    (0, 1),
-                    (-1, -1),
-                    (-1, 1),
-                    (1, -1),
-                    (1, 1),
-                ] {
-                    let (a, b) = (i as i32 + di, j as i32 + dj);
-                    if a >= 0 && b >= 0 && (a as usize) < SX && (b as usize) < SY {
-                        let q = b as usize * SX + a as usize;
-                        if done[q] {
-                            from.push(q);
-                        }
+        for &k in &left {
+            let (j, i) = (k / SX, k % SX);
+            let mut from = Vec::new();
+            for (dj, di) in [
+                (-1, 0),
+                (1, 0),
+                (0, -1),
+                (0, 1),
+                (-1, -1),
+                (-1, 1),
+                (1, -1),
+                (1, 1),
+            ] {
+                let (a, b) = (i as i32 + di, j as i32 + dj);
+                if a >= 0 && b >= 0 && (a as usize) < SX && (b as usize) < SY {
+                    let q = b as usize * SX + a as usize;
+                    if done[q] {
+                        from.push(q);
                     }
                 }
-                if !from.is_empty() {
-                    ring.push((k, from));
-                }
+            }
+            if !from.is_empty() {
+                ring.push((k, from));
             }
         }
         if ring.is_empty() {
@@ -243,6 +245,7 @@ fn inland(coast: &[f32]) -> Vec<(usize, Vec<usize>)> {
         for (k, _) in &ring {
             done[*k] = true;
         }
+        left.retain(|&k| !done[k]);
         out.extend(ring);
     }
 }
@@ -293,6 +296,7 @@ impl Sea {
             tmp: [vec![0.0; m], vec![0.0; m], vec![0.0; m], vec![0.0; m]],
             eddies: Vec::with_capacity(MAX_EDDIES + 2),
             inland: Vec::new(),
+            wet: Vec::new(),
             on: [true; 3],
             rng: 0x9E37_79B9_7F4A_7C15,
             days: 0.0,
@@ -302,6 +306,7 @@ impl Sea {
         };
         sea.lay();
         sea.inland = inland(&sea.coast);
+        sea.wet = sea.coast.iter().map(|&c| smooth(-c / 14.0)).collect();
         sea
     }
 
@@ -384,7 +389,7 @@ impl Sea {
             return;
         }
         let r = self.rand();
-        let lon = 70.8 + r * r * 20.0;
+        let lon = 68.0 + r * r * 22.0;
         let r = self.rand();
         let (pts, a): (&[(f32, f32)], f32) = if r < 0.55 {
             (&PF, 30.0)
@@ -428,7 +433,11 @@ impl Sea {
 
     /// A finger's tap: iron put into the water round a point (km), as a fertilisation experiment does.
     pub fn seed(&mut self, p: [f32; 2], amount: f32) {
-        let r = 34.0;
+        self.seed_r(p, amount, 34.0);
+    }
+
+    /// Iron put in at `p` (km), spread over about `r` km.
+    pub fn seed_r(&mut self, p: [f32; 2], amount: f32, r: f32) {
         let ci = p[0] / CELL_KM - 0.5;
         let cj = p[1] / CELL_KM - 0.5;
         let reach = (2.2 * r / CELL_KM).ceil() as i32;
@@ -468,18 +477,24 @@ impl Sea {
                 continue;
             }
             self.swirl += k * e.s.abs() * e.a;
-            let reach = (5.0 * e.a / CELL_KM).ceil() as i32;
+            // out to 3.5 core radii (beyond, under a twentieth of its top swirl), eased off over the last one
+            let far = 3.5 * e.a;
+            let reach = (far / CELL_KM).ceil() as i32;
             let ci = (e.p[0] / CELL_KM - 0.5).round() as i32;
             let cj = (e.p[1] / CELL_KM - 0.5).round() as i32;
             for j in (cj - reach).max(0)..(cj + reach + 1).min(SY as i32) {
                 let y = (j as f32 + 0.5) * CELL_KM - e.p[1];
                 for i in (ci - reach).max(0)..(ci + reach + 1).min(SX as i32) {
                     let x = (i as f32 + 0.5) * CELL_KM - e.p[0];
+                    let r2 = x * x + y * y;
+                    if r2 >= far * far {
+                        continue;
+                    }
                     let c = j as usize * SX + i as usize;
-                    let land = smooth(-self.coast[c] / 14.0);
-                    let w = e.at([x, y], k);
-                    self.vel[c][0] += w[0] * land;
-                    self.vel[c][1] += w[1] * land;
+                    let ease = smooth((far - r2.sqrt()) / e.a);
+                    let w = e.at([x, y], k * ease * self.wet[c]);
+                    self.vel[c][0] += w[0];
+                    self.vel[c][1] += w[1];
                 }
             }
         }
@@ -593,7 +608,8 @@ impl Sea {
                 fe += dt * SHELF_RATE * self.shelf[k] * (0.4 - fe).max(0.0);
             }
             let g = MU * fe / (fe + KF) * c * (1.0 - c / CHL_MAX).max(0.0);
-            c += dt * (g - MORT * (c - CHL0));
+            let mort = if iron { MORT } else { MORT_OFF };
+            c += dt * (g - mort * (c - CHL0));
             let loss = if iron { LOSS } else { LOSS_OFF };
             fe -= dt * (USE * g + loss * (fe - FE0));
             grown += g;
@@ -616,7 +632,7 @@ impl Sea {
     }
 
     /// One of a step's `PARTS` (a frame's share of it: the eddies and the current, the iron carried, the
-    /// plankton carried and grown), so no one frame carries a whole step.
+    /// plankton carried, then grown), so no one frame carries a whole step.
     pub fn step_part(&mut self, part: u32, dt: f32) {
         match part {
             0 => {
@@ -629,8 +645,8 @@ impl Sea {
                 self.velocity();
             }
             1 => self.carry(0, dt, FE0),
+            2 => self.carry(1, dt, CHL0),
             _ => {
-                self.carry(1, dt, CHL0);
                 self.live(dt);
                 self.days += dt as f64;
             }
@@ -649,23 +665,21 @@ impl Sea {
         self.fine_coast[j * FX + i] > 0.0
     }
 
-    /// The fine map's four numbers a cell for the drawing: chlorophyll, iron (bilinear from the
-    /// simulation), depth (km) and signed distance to the coast (tens of km). `rows` of them only, so the
-    /// work can be spread over the frames between drawings; `out` holds the whole map.
+    /// The simulation's four numbers a cell for the drawing (the sampler blends between them): chlorophyll,
+    /// iron, depth (km) and signed distance to the coast (tens of km). `rows` of them only, so the work can
+    /// be spread over the frames between drawings; `out` holds the whole map.
     pub fn texels(&self, out: &mut [[f32; 4]], rows: std::ops::Range<usize>) {
-        if out.len() < FX * FY {
+        if out.len() < SX * SY {
             return;
         }
-        for j in rows.start.min(FY)..rows.end.min(FY) {
-            let y = (j as f32 + 0.5) * 0.5 - 0.5;
-            for i in 0..FX {
-                let x = (i as f32 + 0.5) * 0.5 - 0.5;
-                let k = j * FX + i;
+        for j in rows.start.min(SY)..rows.end.min(SY) {
+            for i in 0..SX {
+                let k = j * SX + i;
                 out[k] = [
-                    bilinear(&self.chl, x, y),
-                    bilinear(&self.fe, x, y),
-                    self.fine_depth[k] / 1000.0,
-                    self.fine_coast[k] / 10.0,
+                    self.chl[k],
+                    self.fe[k],
+                    self.depth[k] / 1000.0,
+                    self.coast[k] / 10.0,
                 ];
             }
         }

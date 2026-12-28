@@ -32,6 +32,8 @@ const WARM_STEP: f32 = 0.5;
 /// A finger that moves less than this (points) is a tap; a stroke stirs a pair of eddies every so far.
 const STILL_PT: f64 = 10.0;
 const STIR_PT: f64 = 46.0;
+/// A held finger's drops come so often (seconds).
+const DRIP_S: f64 = 0.25;
 
 struct Finger {
     id: u64,
@@ -41,6 +43,8 @@ struct Finger {
     t: f64,
     speed: f64,
     moved: bool,
+    /// seconds held still, toward the next drop
+    drip: f64,
 }
 
 pub struct Kerguelen {
@@ -159,12 +163,12 @@ impl Toy for Kerguelen {
 
     // the summer run ahead, a few steps a slice, so it opens in bloom; and the two pipelines
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        // a few steps a slice, or as many as fit in 8 ms where there is a clock to tell
+        // a few steps a slice, or as many as fit in 5 ms where there is a clock to tell
         let start = toy_kit::work_clock();
         let mut n = 0;
         while self.warmed < WARM_DAYS
             && match (start, toy_kit::work_clock()) {
-                (Some(a), Some(b)) => n == 0 || b - a < 0.008,
+                (Some(a), Some(b)) => n == 0 || b - a < 0.005,
                 _ => n < 3,
             }
         {
@@ -208,6 +212,7 @@ impl Toy for Kerguelen {
                     t: e.t,
                     speed: 0.0,
                     moved: false,
+                    drip: 0.0,
                 });
                 self.tap(ctx, p);
             }
@@ -237,23 +242,30 @@ impl Toy for Kerguelen {
                 self.drawing.drift(&self.sea, day, (1.0 / STEPS_HZ) as f32);
             }
         }
-        // a finger held still drips a little more iron in
+        // a finger held still drips iron in, a drop at a time, close and strong, so the current draws it
+        // out downstream into a thread where a tap leaves a round patch
         let ppp = ctx.ppp;
-        let held: Vec<[f32; 2]> = self
-            .fingers
-            .iter()
-            .filter(|f| !f.moved)
-            .map(|f| self.km(f.at, ppp))
-            .collect();
-        for k in held {
+        let mut drops = Vec::new();
+        for f in self.fingers.iter_mut().filter(|f| !f.moved) {
+            f.drip += dt;
+            if f.drip >= DRIP_S {
+                f.drip -= DRIP_S;
+                drops.push(f.at);
+            }
+        }
+        for p in drops {
+            let k = self.km(p, ppp);
             if !self.sea.land(k) {
-                self.sea.seed(k, 0.5 * dt as f32);
+                self.sea.seed_r(k, 0.45, 15.0);
+                self.drawing.drop(k);
+                self.sound.0.drops.add(1.0);
             }
         }
         self.due = (t * self.hz()).floor() as i64;
         // the next drawing's map, readied as the time to it passes
         let along = (t * self.hz() - self.due as f64) as f32;
-        self.drawing.prepare(&self.sea, (along * 1.25).min(1.0));
+        self.drawing
+            .prepare(&self.sea, self.due + 1, (along * 1.25).min(1.0));
         self.listen();
     }
 

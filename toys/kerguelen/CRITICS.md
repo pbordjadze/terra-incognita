@@ -55,3 +55,21 @@ every second or two instead of held (its partials 311 and 858 Hz, the third gone
 standing peak now. Heard Island is off the edge on a phone and its ice tint is gone. The rules now say
 "The rules are above." A new plan, `hands`, films a tap, a stroke and a hold. · Conductor: for a fresh
 critic's next round.
+
+## Round 5 · 2026-12-03 14:30 ET · build 7e0d2748 · critic: a fresh critic (via the conductor)
+First: alive and joinable. | Weakest: a ruler-straight wall with a square corner at the bloom's top left, the
+island flush against it like a clipping; the island's coast pixel-speckled with stray dots; a palette that
+reads as a heat map; no-iron looking like the opening; a hold leaving only a faint ring; the "→N" label, and
+long thin marks at the top still reading as rain. | Change: a natural edge there; one clean closed coast line;
+few flat saturated colours, more paper, bolder black; the bloom fading within seconds without iron; a
+distinct hold; a drawn compass rose. | Ship: not yet.
+Maker's answer: taken: the wall was the Polar Front's path drawn straight past the islands; it now meanders
+and eddies are shed along it from upstream. The island's coast is traced (marching squares, rounded) round its
+land with specks and small lakes under 4 km² left out, and inked as one line. The palette is now a pale blue
+sea, one green and one yellow, an orange island and black ink. Without iron the bloom is grazed down five
+times faster and is gone within about five seconds of the switch. A held finger drips iron in drop by drop, each a rust bead with a ring and a
+small plop, drawn out by the current into a thread. The compass is a rose, its north point filled; arrows on
+straight runs are cut short. The no-iron still looked like the opening for a second reason too: where no frame
+was drawn for a while (the check draws only its shots), a drawing went out on a map readied seconds before;
+a skipped drawing now starts its map over. The hold is filmed in open water, where its thread shows. ·
+Conductor: round 6 is the last.

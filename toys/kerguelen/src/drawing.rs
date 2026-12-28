@@ -4,7 +4,7 @@
 //! hand), and put beside the last one; every frame the Animographe's turning
 //! polariser shows the two dissolving one into the other (`camera.wgsl`).
 
-use crate::sea::{Sea, FX, FY, H_KM, W_KM};
+use crate::sea::{Sea, H_KM, SX, SY, W_KM};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::field::Field;
 use toy_kit::paint::Painter;
@@ -16,6 +16,8 @@ const FLOATERS: usize = 44;
 const TAIL: usize = 20;
 const SEG_KM: f32 = 8.0;
 const SLOW: f32 = 9.0;
+/// The most segments an arrow on a straight run gets.
+const STRAIGHT: usize = 5;
 /// Where on the map the islands are (km), which the view keeps in sight.
 const ISLANDS_Y: f32 = 330.0;
 /// How much of the map (km, down) a tall screen shows.
@@ -81,10 +83,34 @@ struct Floater {
     life: f32,
 }
 
-/// A tap's ring, inked round where the iron went in.
+/// A tap's ring, inked round where the iron went in, or a held finger's drop (smaller).
 struct Mark {
     p: [f32; 2],
     age: f32,
+    drop: bool,
+}
+
+/// The island's coast rings (km), after its land shares in `island.bin` (tools/toys/kerguelen/build.py).
+fn coast_rings(data: &[u8]) -> Vec<Vec<[f32; 2]>> {
+    let word = |o: usize| -> Option<[u8; 4]> { data.get(o..o + 4)?.try_into().ok() };
+    let mut o = IX * IY;
+    let mut out = Vec::new();
+    let Some(n) = word(o) else { return out };
+    o += 4;
+    for _ in 0..u32::from_le_bytes(n) {
+        let Some(k) = word(o) else { break };
+        o += 4;
+        let mut ring = Vec::new();
+        for _ in 0..u32::from_le_bytes(k) {
+            let (Some(x), Some(y)) = (word(o), word(o + 4)) else {
+                return out;
+            };
+            ring.push([f32::from_le_bytes(x), f32::from_le_bytes(y)]);
+            o += 8;
+        }
+        out.push(ring);
+    }
+    out
 }
 
 fn texture(gpu: &Gpu, label: &str, w: u32, h: u32, usage: wgpu::TextureUsages) -> wgpu::Texture {
@@ -117,8 +143,14 @@ pub struct Drawing {
     texels: Vec<[f32; 4]>,
     /// how many of the map's rows are ready for the next drawing
     row: usize,
+    /// which drawing those rows are for: a drawing skipped (no frame drawn in its time) starts the map over,
+    /// so a stale map is never shown
+    row_for: i64,
     floaters: Vec<Floater>,
     marks: Vec<Mark>,
+    coast: Vec<Vec<[f32; 2]>>,
+    /// whether the island's map is on the GPU (sent with the first drawing, not while the toy opens)
+    island_sent: bool,
     rng: u32,
     /// which half of the pair holds the newer drawing
     newer: u32,
@@ -153,11 +185,11 @@ impl Drawing {
         let field = Field::new(
             gpu,
             "kerguelen-sheet",
-            [FX as u32, FY as u32],
+            [SX as u32, SY as u32],
             include_str!("sheet.wgsl"),
             None,
         );
-        let mut island = Field::new(
+        let island = Field::new(
             gpu,
             "kerguelen-island",
             [IX as u32, IY as u32],
@@ -165,17 +197,6 @@ impl Drawing {
             Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         );
         let land = include_bytes!("../data/island.bin");
-        let cells: Vec<[f32; 4]> = (0..IX * IY)
-            .map(|k| {
-                [
-                    land.get(k).map_or(0.0, |&b| b as f32 / 255.0),
-                    0.0,
-                    0.0,
-                    0.0,
-                ]
-            })
-            .collect();
-        island.upload(gpu, &cells);
         let (sheet, pair, camera) = pair_and_camera(gpu, w, h);
         let sheet_view = sheet.create_view(&Default::default());
         Drawing {
@@ -188,10 +209,13 @@ impl Drawing {
             pair,
             view: View::new(w, h),
             size: [w.max(1), h.max(1)],
-            texels: vec![[0.0; 4]; FX * FY],
+            texels: vec![[0.0; 4]; SX * SY],
             row: 0,
+            row_for: i64::MIN,
             floaters: Vec::with_capacity(FLOATERS),
             marks: Vec::new(),
+            coast: coast_rings(land),
+            island_sent: false,
             rng: 0x1968_0429,
             newer: 0,
         }
@@ -219,9 +243,13 @@ impl Drawing {
         self.rng as f32 / u32::MAX as f32
     }
 
-    /// Readies the next drawing's map a share at a time: by `part` (0..1) of the way to it, that much.
-    pub fn prepare(&mut self, sea: &Sea, part: f32) {
-        let to = ((part.clamp(0.0, 1.0) * FY as f32) as usize).min(FY);
+    /// Readies drawing `d`'s map a share at a time: by `part` (0..1) of the way to it, that much.
+    pub fn prepare(&mut self, sea: &Sea, d: i64, part: f32) {
+        if d != self.row_for {
+            self.row_for = d;
+            self.row = 0;
+        }
+        let to = ((part.clamp(0.0, 1.0) * SY as f32) as usize).min(SY);
         if to > self.row {
             sea.texels(&mut self.texels, self.row..to);
             self.row = to;
@@ -232,7 +260,23 @@ impl Drawing {
         if self.marks.len() > 12 {
             self.marks.remove(0);
         }
-        self.marks.push(Mark { p, age: 0.0 });
+        self.marks.push(Mark {
+            p,
+            age: 0.0,
+            drop: false,
+        });
+    }
+
+    /// A held finger's drop of iron.
+    pub fn drop(&mut self, p: [f32; 2]) {
+        if self.marks.len() > 12 {
+            self.marks.remove(0);
+        }
+        self.marks.push(Mark {
+            p,
+            age: 0.0,
+            drop: true,
+        });
     }
 
     /// The current's lines drift with the water (`dt` days; `secs` toy seconds), and new ones are
@@ -292,6 +336,14 @@ impl Drawing {
             let jitter = |q: f32| ((q + seed + i as f32 * 1.7).sin() * 43758.545).fract() - 0.5;
             let mut p = f.p;
             let mut a = view.px(p);
+            // a straight run is cut short, so the open water's arrows don't fall like rain
+            let v_end = sea.flow([
+                f.p[0] + v0[0] / speed * SEG_KM * n as f32,
+                f.p[1] + v0[1] / speed * SEG_KM * n as f32,
+            ]);
+            let turn = (v0[0] * v_end[1] - v0[1] * v_end[0]).abs()
+                / (speed * v_end[0].hypot(v_end[1]).max(1e-3));
+            let n = if turn < 0.2 { n.min(STRAIGHT) } else { n };
             let mut dir = [0.0, 1.0];
             for s in 0..n {
                 let v = sea.flow(p);
@@ -316,19 +368,29 @@ impl Drawing {
                 a = b;
             }
             // the head: two barbs back from the point
-            let barb = 5.0 * k;
+            let barb = 6.5 * k;
             for side in [-1.0f32, 1.0] {
                 let (c, s) = (0.866f32, 0.5 * side);
                 let back = [-(dir[0] * c - dir[1] * s), -(dir[0] * s + dir[1] * c)];
                 let e = [a[0] + back[0] * barb, a[1] + back[1] * barb];
                 self.painter
-                    .line(a, e, 0.7 * k, 0.7, [INK[0], INK[1], INK[2], 0.62 * fade]);
+                    .line(a, e, 0.8 * k, 0.7, [INK[0], INK[1], INK[2], 0.75 * fade]);
             }
         }
+        self.coastline(d, k);
         self.compass(k);
         for m in &self.marks {
             let c = view.px(m.p);
             let t = m.age / 1.2;
+            if m.drop {
+                // a drop: a rust bead, and a small ring spreading from it
+                let r = (3.0 + 14.0 * t.sqrt()) * k;
+                self.painter
+                    .ring(c, r, 0.9 * k, 0.8, [0.62, 0.16, 0.05, 0.85 * (1.0 - t)]);
+                self.painter
+                    .disc(c, 3.2 * k, 0.8, [0.62, 0.16, 0.05, 0.9 * (1.0 - t * t)]);
+                continue;
+            }
             let r = (10.0 + 34.0 * t.sqrt()) * k;
             self.painter
                 .ring(c, r, 1.1 * k, 0.8, [0.45, 0.17, 0.06, 0.9 * (1.0 - t)]);
@@ -341,35 +403,84 @@ impl Drawing {
         }
     }
 
-    /// The compass, inked in a corner as a chart has it: an arrow to the north (to the right; the map is
-    /// turned so the current runs down the phone) with its N.
-    fn compass(&mut self, k: f32) {
-        let c = [30.0 * k, self.view.size[1] - 64.0 * k];
-        let col = [INK[0], INK[1], INK[2], 0.85];
-        let l = 26.0 * k;
-        let tip = [c[0] + l, c[1]];
-        self.painter.line(c, tip, 0.8 * k, 0.7, col);
-        for s in [-1.0f32, 1.0] {
-            self.painter.line(
-                tip,
-                [tip[0] - 7.0 * k, tip[1] + s * 4.5 * k],
-                0.8 * k,
-                0.7,
-                col,
-            );
+    /// The coast of the main island, one closed ink line round it and each of its islands, the pen's
+    /// hand wandering a little, new each drawing.
+    fn coastline(&mut self, d: i64, k: f32) {
+        let view = self.view;
+        let seed = (d % 9973) as f32 * 0.731;
+        let wob = |p: [f32; 2]| {
+            let q = p[0] * 0.21 + p[1] * 0.17 + seed;
+            [
+                (q.sin() + (q * 2.3).cos()) * 0.25,
+                ((q * 1.3).cos() + (q * 1.7).sin()) * 0.25,
+            ]
+        };
+        for ring in &self.coast {
+            if !ring.iter().any(|p| view.visible(*p, 20.0)) {
+                continue;
+            }
+            let mut a = view.px(ring[ring.len() - 1]);
+            for (i, p) in ring.iter().enumerate() {
+                let w = wob(*p);
+                let b = view.px([p[0] + w[0], p[1] + w[1]]);
+                let weight = 1.0 + 0.25 * ((i as f32 * 0.13 + seed).sin());
+                self.painter
+                    .line(a, b, 0.55 * weight * k, 0.7, [INK[0], INK[1], INK[2], 1.0]);
+                a = b;
+            }
         }
-        // the N, after the arrow
-        let (x, y, h, w) = (tip[0] + 6.0 * k, c[1] - 5.0 * k, 10.0 * k, 7.0 * k);
-        self.painter.line([x, y + h], [x, y], 0.75 * k, 0.7, col);
-        self.painter
-            .line([x, y], [x + w, y + h], 0.75 * k, 0.7, col);
-        self.painter
-            .line([x + w, y + h], [x + w, y], 0.75 * k, 0.7, col);
+    }
+
+    /// The compass rose, inked in a corner as a chart has it: four points, the north's long and filled
+    /// (to the right: the map is turned so the current runs down the phone), the others open.
+    fn compass(&mut self, k: f32) {
+        let c = [34.0 * k, self.view.size[1] - 70.0 * k];
+        let col = [INK[0], INK[1], INK[2], 0.9];
+        // north, east (down), south, west: each a point's direction on the screen and its length
+        let points = [
+            ([1.0f32, 0.0f32], 22.0f32),
+            ([0.0, 1.0], 13.0),
+            ([-1.0, 0.0], 13.0),
+            ([0.0, -1.0], 13.0),
+        ];
+        for (i, (d, l)) in points.iter().enumerate() {
+            let tip = [c[0] + d[0] * l * k, c[1] + d[1] * l * k];
+            let side = [-d[1], d[0]];
+            let half = 4.0 * k;
+            let l1 = [c[0] + side[0] * half, c[1] + side[1] * half];
+            let l2 = [c[0] - side[0] * half, c[1] - side[1] * half];
+            self.painter.line(l1, tip, 0.6 * k, 0.6, col);
+            self.painter.line(l2, tip, 0.6 * k, 0.6, col);
+            if i == 0 {
+                // the north point filled, stroke by stroke
+                for s in 0..7 {
+                    let t = s as f32 / 6.0;
+                    let b = [l1[0] + (l2[0] - l1[0]) * t, l1[1] + (l2[1] - l1[1]) * t];
+                    self.painter.line(b, tip, 0.9 * k, 0.6, col);
+                }
+            }
+        }
+        self.painter.ring(c, 7.5 * k, 0.5 * k, 0.6, col);
     }
 
     /// Makes drawing `d` of the sea as it is now and lays it beside the last.
     pub fn make(&mut self, gpu: &Gpu, sea: &Sea, d: i64, ppp: f32) {
-        sea.texels(&mut self.texels, self.row..FY);
+        if !self.island_sent {
+            let land = include_bytes!("../data/island.bin");
+            let cells: Vec<[f32; 4]> = (0..IX * IY)
+                .map(|k| {
+                    [
+                        land.get(k).map_or(0.0, |&b| b as f32 / 255.0),
+                        0.0,
+                        0.0,
+                        0.0,
+                    ]
+                })
+                .collect();
+            self.island.upload(gpu, &cells);
+            self.island_sent = true;
+        }
+        sea.texels(&mut self.texels, self.row..SY);
         self.row = 0;
         self.field.upload(gpu, &self.texels);
         let v = self.view;
