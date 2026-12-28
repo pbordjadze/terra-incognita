@@ -1,0 +1,695 @@
+//! Spawning (a working title): the reef flat at Heron Island, on the southern Great Barrier Reef, on a night a
+//! few nights after the November full moon, seen from under the water. At dusk the corals' polyps set (their
+//! bundles of eggs and sperm show in their mouths), and in the dark, before the late moon rises, every colony
+//! lets go at once: the bundles float up, open at the surface, and an egg is fertilised only where it meets
+//! another colony's sperm; the fish eat what they can see until they are full. A held finger sets the
+//! reader's own colony and letting go releases it: with the reef, the bundles meet; alone, the fish have
+//! them. A round is a night, its larvae counted at dawn. Friends play by link, a colony each (`friends.rs`).
+//!
+//! Shown as Bill Ham's light paintings were made (San Francisco, 1965–67): coloured liquids in a dish on an
+//! overhead projector, thrown onto a wall (`dye.rs`, `water.wgsl`, `projector.wgsl`), the reef's ink, the
+//! oil-drop bundles and the cut-out fish laid on the stage glass (`draw.rs`).
+
+pub mod draw;
+pub mod dye;
+pub mod friends;
+mod linked;
+pub mod night;
+pub mod reef;
+pub mod rng;
+pub mod sound;
+pub mod water;
+pub mod words;
+
+use dye::{Dye, NX, NY};
+use friends::Word;
+use night::Night;
+use reef::{Colony, SEATS};
+use sound::Sound;
+use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::field::Field;
+use toy_kit::paint::Painter;
+use toy_kit::switches::Switch;
+use toy_kit::together::Together;
+use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
+use water::Water;
+
+/// Heron Island (lon, lat).
+pub const PLACE: (f64, f64) = (151.914, -23.443);
+/// The most who can play together: a colony each.
+pub const MOST: u8 = 4;
+/// A touch held less than this (seconds) is a tap: the dish ripples, nothing is let go.
+const TAP_S: f32 = 0.35;
+/// A finger that moves more than this (points) blows the slick.
+const DRAG_PT: f64 = 12.0;
+/// How often the keeper sends the night (seconds), and a holder their setting.
+const SEND_NIGHT_S: f32 = 0.33;
+const SEND_HOLD_S: f32 = 0.5;
+
+/// A number, or 0 if it stopped being one.
+pub fn fin(x: f32) -> f32 {
+    if x.is_finite() {
+        x
+    } else {
+        0.0
+    }
+}
+
+struct Finger {
+    id: u64,
+    start: [f64; 2],
+    at: [f64; 2],
+    held: f32,
+    moved: bool,
+    /// whether this touch sets the colony (it came down before the colony spawned)
+    sets: bool,
+}
+
+/// The rules (`words::SWITCHES`), in order.
+#[derive(Clone, Copy)]
+struct Rules {
+    together: bool,
+    dark: bool,
+    cross: bool,
+    fill: bool,
+}
+
+pub struct Spawning {
+    night: Night,
+    reef: Vec<Colony>,
+    water: Water,
+    dye: Dye,
+    field: Field,
+    stack: wgpu::TextureView,
+    projector: Backdrop,
+    painter: Painter,
+    sound: Sound,
+    fingers: Vec<Finger>,
+    presses: Vec<([f32; 2], f32, u8)>,
+    rules: Rules,
+    /// seconds into the dawn, while it lasts
+    dawn: Option<f32>,
+    /// the dawn's line, the best night's larvae, and the keeper's count for this round (with friends)
+    line: Option<String>,
+    best: u32,
+    heard_larvae: Option<(u32, Vec<u32>)>,
+    /// my seat (0 alone)
+    seat: u8,
+    since_night: f32,
+    since_hold: f32,
+    /// the wind my finger gave since the last word of it
+    blown: f32,
+    since_blow: f32,
+    /// the next drop of colour the hand adds to the dish, and the hand's own random stream
+    next_drop: f32,
+    hand: rng::Rng,
+    motion: bool,
+    size: [u32; 2],
+    ppp: f64,
+    t: f32,
+}
+
+fn stack_texture(ctx: &Ctx) -> wgpu::TextureView {
+    ctx.gpu
+        .texture(&wgpu::TextureDescriptor {
+            label: Some("spawning-stage"),
+            size: wgpu::Extent3d {
+                width: ctx.width.max(1),
+                height: ctx.height.max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: ctx.gpu.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&Default::default())
+}
+
+impl Spawning {
+    fn points(&self) -> [f32; 2] {
+        [
+            (self.size[0] as f64 / self.ppp) as f32,
+            (self.size[1] as f64 / self.ppp) as f32,
+        ]
+    }
+
+    /// The colony I keep.
+    fn mine(&self) -> usize {
+        SEATS[self.seat as usize % SEATS.len()]
+    }
+
+    /// The reef's own colonies' times tonight, for those not yet spawned.
+    fn retime(&mut self) {
+        let latest = (self.night.moonrise() - 2.0).max(self.night.t + 3.0);
+        let mut fresh: Vec<Colony> = Vec::new();
+        std::mem::swap(&mut fresh, &mut self.reef);
+        let mut reef = fresh;
+        let old: Vec<f32> = reef.iter().map(|c| c.due).collect();
+        reef::times(
+            &mut reef,
+            self.night.seed,
+            self.night.spawn_at,
+            self.rules.together,
+            self.rules.dark,
+            latest,
+        );
+        for (c, was) in reef.iter_mut().zip(old) {
+            if c.spawned {
+                c.due = was;
+            }
+        }
+        self.reef = reef;
+    }
+
+    /// A new night: the reef unset, the water cleared, the reef's times drawn.
+    fn begin(&mut self, night: Night) {
+        self.night = night;
+        for c in self.reef.iter_mut() {
+            c.set = 0.0;
+            c.spawned = false;
+            c.to_emit = 0.0;
+            c.emitting = 0.0;
+            c.holding = false;
+        }
+        self.water.clear();
+        self.dawn = None;
+        self.line = None;
+        self.heard_larvae = None;
+        for f in self.fingers.iter_mut() {
+            f.sets = false;
+        }
+        self.retime();
+    }
+
+    /// When tonight ends: the slick's time after the last colony, or the moon well up, whichever is later.
+    fn ends(&self) -> f32 {
+        let last = self
+            .reef
+            .iter()
+            .filter(|c| c.seat.is_none() || c.spawned)
+            .map(|c| c.due)
+            .fold(0.0f32, f32::max);
+        (last + night::AFTER_S)
+            .max(self.night.moonrise() + 6.0)
+            .min(night::LONGEST_S)
+    }
+
+    /// The reef's own colonies set and spawn on their time; the readers' as they hold and let go.
+    fn tend(&mut self, dt: f32) {
+        let t = self.night.t;
+        let moonlit = self.rules.dark && self.night.moon() > 0.3;
+        for (i, c) in self.reef.iter_mut().enumerate() {
+            c.glow = (c.glow - dt * 0.6).max(0.0);
+            if c.spawned {
+                if c.to_emit <= 0.0 {
+                    c.set = (c.set - dt * 0.8).max(0.0);
+                }
+                continue;
+            }
+            if c.seat.is_some() {
+                if c.holding {
+                    c.set = (c.set + dt / reef::HOLD_S).min(1.0);
+                } else {
+                    c.set = (c.set - dt * 0.5).max(0.0);
+                }
+                continue;
+            }
+            c.set = ((t - (c.due - reef::SET_S)) / reef::SET_S).clamp(0.0, 1.0);
+            if t >= c.due && !moonlit {
+                c.spawn(1.0);
+                self.sound.pluck(i);
+            }
+        }
+    }
+
+    fn let_go(&mut self, ctx: &mut Ctx) {
+        let i = self.mine();
+        let c = &mut self.reef[i];
+        if c.spawned || self.dawn.is_some() {
+            c.holding = false;
+            return;
+        }
+        let amount = c.set.clamp(0.0, 1.0);
+        c.holding = false;
+        c.spawn(amount);
+        self.sound.pluck(i);
+        ctx.feel(toy_kit::Haptic::Thud);
+        ctx.together.send(
+            Word {
+                g: Some(amount),
+                ..Word::default()
+            }
+            .text(),
+        );
+    }
+
+    fn dawn_line(&mut self, ctx: &Ctx) {
+        let larvae: Vec<u32> = match &self.heard_larvae {
+            Some((z, l)) if *z == self.night.round => l.clone(),
+            _ => self.water.larvae.to_vec(),
+        };
+        let reef: u32 = larvae.iter().sum();
+        let together = ctx.together.with_friends();
+        let mine = self.reef[self.mine()].spawned.then(|| {
+            if together {
+                self.reef
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| c.seat.is_some())
+                    .map(|(i, _)| larvae[i])
+                    .sum()
+            } else {
+                larvae[self.mine()]
+            }
+        });
+        if let Some(n) = mine {
+            if !together {
+                self.best = self.best.max(n);
+            }
+        }
+        self.line = Some(words::dawn(mine, together, reef, self.best));
+    }
+
+    fn update_night(&mut self, ctx: &mut Ctx, dt: f32) {
+        match self.dawn {
+            None => {
+                self.night.t += dt;
+                if self.night.t >= self.ends() {
+                    if ctx.together.keeper() && ctx.together.with_friends() {
+                        let w = Word {
+                            l: Some(self.water.larvae.to_vec()),
+                            z: Some(self.night.round),
+                            ..Word::default()
+                        };
+                        ctx.together.send(w.text());
+                    }
+                    self.dawn = Some(0.0);
+                }
+            }
+            Some(d) => {
+                let d = d + dt;
+                self.dawn = Some(d);
+                if d > 0.6 && self.line.is_none() {
+                    self.dawn_line(ctx);
+                }
+                if d >= night::DAWN_S {
+                    let next = self.night.next();
+                    self.begin(next);
+                }
+            }
+        }
+    }
+
+    /// The light the scene is lit by: the twilight, or at dawn the day coming back.
+    fn sun(&self) -> f32 {
+        match self.dawn {
+            Some(d) => (d / night::DAWN_S).clamp(0.0, 1.0) * 0.7,
+            None => self.night.sun(),
+        }
+    }
+
+    fn moon(&self) -> f32 {
+        match self.dawn {
+            Some(d) => self.night.moon() * (1.0 - d / night::DAWN_S).clamp(0.0, 1.0),
+            None => self.night.moon(),
+        }
+    }
+
+    fn listen(&self, mine_set: f32, heard: &water::Heard) {
+        let e = &self.sound.0;
+        e.mine.set(mine_set);
+        let reef = self
+            .reef
+            .iter()
+            .filter(|c| !c.spawned)
+            .map(|c| c.set)
+            .fold(0.0f32, f32::max);
+        e.reef.set(reef);
+        e.dark.set(1.0 - self.sun());
+        e.moon.set(self.moon());
+        e.rising.set((self.water.rising() as f32 / 200.0).min(1.0));
+        if heard.fertilised > 0 {
+            e.pings.add(heard.fertilised as f32);
+            e.ping_at.set(heard.at);
+        }
+        if heard.bites > 0 {
+            e.bites.add(heard.bites as f32);
+        }
+    }
+
+    fn anchor(&self, name: &str) -> [f64; 2] {
+        let p = self.points();
+        let c = &self.reef[self.mine()];
+        let foot = c.foot(p);
+        let u = c.unit(p[0]);
+        match name {
+            "surface" => [p[0] as f64 * 0.3, (p[1] * water::SURFACE) as f64 + 20.0],
+            "water" => [p[0] as f64 * 0.5, p[1] as f64 * 0.45],
+            _ => [foot[0] as f64, (foot[1] + c.top() * u * 0.6) as f64],
+        }
+    }
+}
+
+impl Toy for Spawning {
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.field.ready() & self.projector.ready()
+    }
+
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let field = Field::new(
+            &ctx.gpu,
+            "spawning-water",
+            [NX as u32, NY as u32],
+            include_str!("water.wgsl"),
+            None,
+        );
+        let stack = stack_texture(ctx);
+        let projector = Backdrop::textured(
+            &ctx.gpu,
+            "spawning-projector",
+            include_str!("projector.wgsl"),
+            &stack,
+        );
+        let night = Night::new(0, 0x0C0_FA1);
+        let mut toy = Spawning {
+            night,
+            reef: reef::grow(),
+            water: Water::new(0x4E20),
+            dye: Dye::new(),
+            field,
+            stack,
+            projector,
+            painter: Painter::new(&ctx.gpu),
+            sound: Sound::default(),
+            fingers: Vec::new(),
+            presses: Vec::new(),
+            rules: Rules {
+                together: true,
+                dark: true,
+                cross: true,
+                fill: true,
+            },
+            dawn: None,
+            line: None,
+            best: 0,
+            heard_larvae: None,
+            seat: 0,
+            since_night: 0.0,
+            since_hold: 0.0,
+            blown: 0.0,
+            since_blow: 0.0,
+            next_drop: 3.0,
+            hand: rng::Rng::new(0x4A4D),
+            motion: !ctx.reduce_motion,
+            size: [ctx.width, ctx.height],
+            ppp: ctx.ppp,
+            t: 0.0,
+        };
+        toy.begin(night);
+        // (the opening's dye already stirred, as if the show had been running)
+        for _ in 0..30 {
+            toy.dye.step(0.2, toy.night.sun(), 0.0, true);
+        }
+        Ok(toy)
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = [ctx.width, ctx.height];
+        self.ppp = ctx.ppp;
+        self.stack = stack_texture(ctx);
+        self.projector = Backdrop::textured(
+            &ctx.gpu,
+            "spawning-projector",
+            include_str!("projector.wgsl"),
+            &self.stack,
+        );
+        self.fingers.clear();
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.motion = !ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        let p = [e.x, e.y];
+        match e.phase {
+            Phase::Down => {
+                self.fingers.retain(|f| f.id != e.id);
+                if self.fingers.len() >= 5 {
+                    return;
+                }
+                let i = self.mine();
+                let sets = self.dawn.is_none()
+                    && !self.reef[i].spawned
+                    && !self.fingers.iter().any(|f| f.sets);
+                if sets {
+                    self.reef[i].holding = true;
+                    ctx.together.send(
+                        Word {
+                            h: Some(self.reef[i].set),
+                            ..Word::default()
+                        }
+                        .text(),
+                    );
+                    self.since_hold = 0.0;
+                }
+                self.fingers.push(Finger {
+                    id: e.id,
+                    start: p,
+                    at: p,
+                    held: 0.0,
+                    moved: false,
+                    sets,
+                });
+                let k = self.ppp as f32;
+                self.presses
+                    .push(([p[0] as f32 * k, p[1] as f32 * k], 0.0, self.seat));
+                if self.presses.len() > 12 {
+                    self.presses.remove(0);
+                }
+                ctx.haptic();
+            }
+            Phase::Move => {
+                let w = self.points()[0] as f64;
+                if let Some(f) = self.fingers.iter_mut().find(|f| f.id == e.id) {
+                    let dx = p[0] - f.at[0];
+                    f.at = p;
+                    if (p[0] - f.start[0]).hypot(p[1] - f.start[1]) > DRAG_PT {
+                        f.moved = true;
+                    }
+                    if f.moved && !f.sets && dx.is_finite() && w > 0.0 {
+                        let v = (dx / w) as f32 * 0.9;
+                        self.water.blow(v);
+                        self.blown += v;
+                    }
+                }
+            }
+            _ => {
+                let Some(at) = self.fingers.iter().position(|f| f.id == e.id) else {
+                    return;
+                };
+                let f = self.fingers.remove(at);
+                if f.sets {
+                    if f.held >= TAP_S && e.phase == Phase::Up {
+                        self.let_go(ctx);
+                    } else {
+                        let i = self.mine();
+                        self.reef[i].holding = false;
+                        ctx.together.send(
+                            Word {
+                                h: Some(0.0),
+                                ..Word::default()
+                            }
+                            .text(),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        let dt = (dt as f32).clamp(0.0, 0.1);
+        self.t = (t % 10_000.0) as f32;
+        self.seat_colonies(ctx);
+        self.hear(ctx);
+        for f in self.fingers.iter_mut() {
+            f.held += dt;
+        }
+        self.update_night(ctx, dt);
+        self.tend(dt);
+        self.water.fill_up = self.rules.fill;
+        self.water.cross = self.rules.cross;
+        let pts = self.points();
+        let before = self
+            .reef
+            .iter()
+            .map(|c| c.emitting > 0.0)
+            .collect::<Vec<_>>();
+        let emitted = self.water.emit(&mut self.reef, dt, pts);
+        for (i, c) in self.reef.iter().enumerate() {
+            if emitted[i] > 0 || (before[i] && c.emitting > 0.0) {
+                let foot = c.foot(pts);
+                self.dye
+                    .stain(c.x, (foot[1] - 25.0) / pts[1], 1, 2.0 * dt, 2.5);
+            }
+        }
+        let light = match self.dawn {
+            Some(_) => self.sun(),
+            None => self.night.light(),
+        };
+        let heard = self.water.step(dt, light, pts[1] / pts[0].max(1.0));
+        for x in self.water.broke_at.drain(..) {
+            self.dye.stain(x, water::SURFACE + 0.006, 3, 0.06, 1.2);
+        }
+        // the hand at the projector adds a drop of colour now and then, which spreads and is swirled away
+        self.next_drop -= dt;
+        if self.next_drop <= 0.0 {
+            let h = &mut self.hand;
+            self.next_drop = h.range(4.0, 8.0);
+            let (x, y, k) = (h.range(0.1, 0.9), h.range(0.22, 0.62), 1 + h.below(2));
+            self.dye
+                .stain(x, y, k, h.range(0.8, 1.4), h.range(2.5, 4.5));
+        }
+        self.dye.step(
+            dt,
+            self.sun(),
+            self.water.current + self.water.wind,
+            self.motion,
+        );
+        for p in self.presses.iter_mut() {
+            p.1 += dt;
+        }
+        self.presses.retain(|p| p.1 < 1.2);
+        self.tell(ctx, dt);
+        let mine = self.reef[self.mine()].set;
+        let holding = self.reef[self.mine()].holding;
+        self.listen(if holding { mine } else { 0.0 }, &heard);
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.field.upload(&ctx.gpu, &self.dye.cells);
+        let m = if self.motion { 1.0 } else { 0.0 };
+        let moon_x = 0.82 - 0.25 * ((self.night.t - self.night.moonrise()) / 30.0).clamp(0.0, 1.0);
+        let params = BackdropParams {
+            time: self.t,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                self.sun(),
+                self.moon(),
+                moon_x,
+                self.ppp as f32,
+                self.t * m,
+                m,
+                water::SURFACE,
+                0.0,
+            ],
+        };
+        self.field
+            .render(&ctx.gpu, &mut enc, &self.stack, self.size, &params, true);
+        let stage = draw::Stage {
+            ppp: self.ppp as f32,
+            size: [self.size[0] as f32, self.size[1] as f32],
+            t: self.t,
+        };
+        let mine = self.mine();
+        for f in &self.water.fish {
+            stage.fish(&mut self.painter, f);
+        }
+        // (the back row first, the front row over it)
+        for back in [true, false] {
+            for (i, c) in self.reef.iter().enumerate().filter(|(_, c)| c.back == back) {
+                stage.colony(&mut self.painter, c, i == mine);
+            }
+        }
+        stage.drops(&mut self.painter, &self.water);
+        for p in &self.presses {
+            stage.press(&mut self.painter, p.0, p.1, p.2);
+        }
+        self.painter
+            .render(&ctx.gpu, &mut enc, &self.stack, self.size, None);
+        let params = BackdropParams {
+            time: self.t,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [self.ppp as f32, m, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        };
+        self.projector
+            .render(&ctx.gpu, &mut enc, target, self.size, &params);
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn save(&self) -> Option<String> {
+        Some(format!("{}", self.best))
+    }
+
+    fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
+        if let Ok(b) = saved.trim().parse::<u32>() {
+            self.best = b.min(1_000_000);
+        }
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        ["mine", "surface", "water"]
+            .iter()
+            .map(|n| (n.to_string(), self.anchor(n)))
+            .collect()
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        let at = self.anchor("mine");
+        Some(info::Demo::new(
+            words::DEMO,
+            vec![info::Stroke::hold(0.4, 3.2, at)],
+        ))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(words::STYLE)
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&words::RULES))
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        words::museum()
+    }
+
+    fn switches(&self) -> Vec<Switch> {
+        let r = self.rules;
+        Switch::all(&words::SWITCHES, &[r.together, r.dark, r.cross, r.fill])
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        match i {
+            0 => self.rules.together = on,
+            1 => self.rules.dark = on,
+            2 => self.rules.cross = on,
+            3 => self.rules.fill = on,
+            _ => return,
+        }
+        if i < 2 {
+            self.retime();
+        }
+    }
+
+    fn title(&self) -> Option<String> {
+        self.line.clone()
+    }
+
+    fn together(&self) -> Option<Together> {
+        Some(Together::new("spawning", MOST))
+    }
+}
+
+toy_kit::ios_shell!(Spawning);

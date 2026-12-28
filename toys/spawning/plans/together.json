@@ -1,0 +1,5 @@
+{ "_": "Two friends, each on their own phone: this one starts a room, the friend joins with its code and takes the colony on the left. Both hold and let go as the reef sets, together with it, and the slick glitters where the two colonies' eggs meet; then the friend leaves and the reef takes its colony back, and this phone plays on alone.", "size": [1179, 2556], "ppp": 3, "seconds": 34, "fps": 24, "lag": 0.12,
+  "events": [ {"t": 0.5, "together": "start"}, {"t": 5.0, "hold": "mine", "for": 2.2} ],
+  "friend": { "events": [ {"t": 1.0, "together": "join"}, {"t": 4.6, "hold": "mine", "for": 2.4}, {"t": 15.0, "drag": [[320, 230], [120, 240]], "for": 0.8}, {"t": 26.0, "together": "leave"} ],
+              "shots": [2.0, 6.0, 10.0, 18.0, 33.0], "film": {"from": 0.0, "to": 34.0, "every": 0.0417} },
+  "shots": [2.0, 6.0, 10.0, 18.0, 27.0, 33.0], "film": {"from": 0.0, "to": 34.0, "every": 0.0417}, "audio": true }
