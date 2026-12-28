@@ -406,7 +406,7 @@ impl Toy for Brooks {
         Some(info::Rules::lines(&[
             "Sockeye climb Brooks Falls in July. How many leaps get over?",
             "Six or seven in a hundred. The biggest bears hold the lip and the pool below, where the fish come.",
-            "Tap the water to send a fish up. Drag a bear to move it.",
+            "Tap the water to send a fish up. Drag a bear to move it. The rules are above.",
         ]))
     }
 
