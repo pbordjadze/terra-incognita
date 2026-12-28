@@ -6,7 +6,7 @@
 //! and it comes round; make the whole river one before dawn and the night is won, a star for it. Friends
 //! on their own phones are fireflies on the same river (`net.rs`): what you can't cover alone, together.
 //!
-//! Drawn as Payut Ngaokrachang drew Thailand's first animated film, *Amazing Incidents* (Bangkok, 1955):
+//! Drawn as Payut Ngaokrachang, the father of Thai animation, drew *Amazing Incidents* (Bangkok, 1955):
 //! by hand, every drawing new, 24 a second, on discarded hospital X-ray film for cels, shot on 16 mm
 //! (`cel.rs`, `board.wgsl`, `camera.wgsl`); sounded as a piphat ensemble (`sound.rs`).
 
@@ -81,13 +81,22 @@ fn view_of(ctx: &Ctx) -> View {
 }
 
 /// The next night's seed (kept under 2^32: it crosses the line as a JSON number).
-/// The river the toy opens on: the first night, already flashing.
+/// The river the toy opens on: the first night, already flashing (run ahead in `warm`'s slices).
 pub fn opening() -> River {
     let mut river = River::new(0, 0x5e1a_0001);
-    for _ in 0..(AHEAD_S * 60.0) as usize {
+    while run_ahead(&mut river) {}
+    river
+}
+
+/// A slice of the opening's run ahead (half a second of night): whether there is more to run.
+fn run_ahead(river: &mut River) -> bool {
+    for _ in 0..30 {
+        if river.age >= AHEAD_S {
+            return false;
+        }
         river.step(1.0 / 60.0);
     }
-    river
+    river.age < AHEAD_S
 }
 
 fn next_seed(seed: u64) -> u64 {
@@ -190,11 +199,12 @@ impl Pteroptyx {
 impl Toy for Pteroptyx {
     // (both pipelines made on threads of their own; `&`, not `&&`, so both are polled)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.board.ready() & self.camera.ready()
+        let ahead = self.river.age < AHEAD_S && run_ahead(&mut self.river);
+        !ahead & self.board.ready() & self.camera.ready()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let river = opening();
+        let river = River::new(0, 0x5e1a_0001);
         let stack = stack_texture(ctx);
         let ears = Arc::new(Ears::default());
         Ok(Pteroptyx {
@@ -399,7 +409,7 @@ impl Toy for Pteroptyx {
         Some(info::Rules::lines(&[
             "Fireflies on the berembang trees of the Selangor River, at Kampung Kuantan. The rules are above.",
             "How does a whole tree flash at once? Each firefly nudges its own clock toward the flashes it sees. Trees too far apart keep rhythms of their own.",
-            "Tap to fly there and flash. Tap one tree on another's beat and it comes round. Make the river one before dawn.",
+            "Tap a tree to fly there and flash. Tap one tree on another's beat and it comes round. Make the river one before dawn.",
             "Play together, and each of you is a firefly on the same river.",
         ]))
     }
@@ -425,7 +435,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::look(
             "Amazing Incidents",
             "Payut Ngaokrachang, Bangkok, 1955",
-            "Thailand's first animated film, a silent 16 mm short, drawn by hand on old X-ray film from hospitals.",
+            "A silent 16 mm short of a Bangkok street, drawn by hand, 24 cels a second. For cels, Payut tried discarded hospital X-ray film.",
         )
         .see(
             "Read about Payut Ngaokrachang",

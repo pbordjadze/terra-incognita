@@ -1,15 +1,13 @@
-{"_": "A steady tapper (examples/tapper.rs) taps the trees that disagree on the leftmost tree's beat until the river flashes as one: the ching keeps its time, a run on the ranat for the night won, dawn comes, a star stays in the sky, and the next night has one more tree.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 24, "events": [
-  {"t": 1.25, "tap": [202.3, 444.8]}, 
+{"_": "A steady tapper (examples/tapper.rs) taps the trees that disagree on the leftmost tree's beat until the river flashes as one: the ching keeps its time, a run on the ranat for the night won, dawn comes, a star stays in the sky, and the next night has one more tree.", "size": [1179, 2556], "ppp": 3, "seconds": 39, "fps": 24, "events": [
+  {"t": 1.2499, "tap": [202.3, 444.8]}, 
   {"t": 1.8333, "tap": [222.8, 411.8]}, 
-  {"t": 2.4583, "tap": [233.4, 438.9]}, 
-  {"t": 3.0417, "tap": [186.6, 405.8]}, 
+  {"t": 2.4166, "tap": [233.4, 438.9]}, 
+  {"t": 3.0416, "tap": [186.6, 405.8]}, 
   {"t": 3.625, "tap": [172.6, 417.1]}, 
-  {"t": 4.25, "tap": [220.4, 426.4]}, 
+  {"t": 4.2083, "tap": [220.4, 426.4]}, 
   {"t": 4.8333, "tap": [177.8, 417.9]}, 
-  {"t": 5.4583, "tap": [194.2, 419.5]}, 
-  {"t": 6.0417, "tap": [220, 409.8]}, 
+  {"t": 5.4166, "tap": [194.2, 419.5]}, 
+  {"t": 6.0416, "tap": [287.5, 397.4]}, 
   {"t": 6.625, "tap": [195.7, 429.5]}, 
-  {"t": 7.25, "tap": [284.1, 433]}, 
-  {"t": 7.8333, "tap": [339.5, 426.2]}, 
-  {"t": 8.4583, "tap": [286.3, 455.3]}, 
-  {"t": 9.0417, "tap": [343.8, 438.3]}], "film": {"from": 0.0, "to": 40, "every": 0.0833, "fingers": true}, "shots": [1.0, 10.04, 11.54, 23.04, 30.04, 38.04], "audio": true}
+  {"t": 7.2083, "tap": [284.1, 433]}, 
+  {"t": 7.8333, "tap": [339.5, 426.2]}], "film": {"from": 0.0, "to": 39, "every": 0.0833, "fingers": true}, "shots": [1.0, 8.83, 10.33, 21.83, 28.83, 36.83], "audio": true}

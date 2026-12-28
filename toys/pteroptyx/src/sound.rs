@@ -196,8 +196,8 @@ impl Sound {
             if taps > 0.0 {
                 // the ranat ek in octaves, as it is played
                 let hz = step(RANAT_EK, DEGREES[t]);
-                self.strike(&BAR, hz, false, 0.38, 1.0, p, 0.0, sr);
-                self.strike(&BAR, hz * 2.0, false, 0.15, 0.8, p, 0.0, sr);
+                self.strike(&BAR, hz, false, 0.3, 1.0, p, 0.0, sr);
+                self.strike(&BAR, hz * 2.0, false, 0.12, 0.8, p, 0.0, sr);
             }
             if self.ears.friend[t].take() > 0.0 {
                 let hz = step(KHONG, DEGREES[t]);
@@ -263,7 +263,7 @@ impl Synth for Sound {
                     .low(self.pink.tick(self.noise.white()), 380.0, sr),
             ) * 0.05
                 * swell;
-            let (yl, yr) = (soft((l + w) * 0.9), soft((r + w * 0.8) * 0.9));
+            let (yl, yr) = (soft((l + w) * 0.62), soft((r + w * 0.8) * 0.62));
             put(frame, yl, yr);
         }
     }

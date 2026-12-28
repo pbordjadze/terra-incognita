@@ -16,7 +16,7 @@ pub const PERIOD: f32 = 0.36;
 /// just flashed, slow the whole tree to `PERIOD` (river_tests.rs holds it there).
 const FREE_PERIOD: f32 = 0.3;
 /// How long a flash stays lit (s).
-pub const FLASH_S: f32 = 0.1;
+pub const FLASH_S: f32 = 0.12;
 /// How far a firefly sees another's flash among the leaves (world units: the river's width is 1).
 pub const SEE: f32 = 0.032;
 /// How far a player's flash is seen (a firefly in the open, flashing on the leaves' edge), and how many
@@ -411,6 +411,7 @@ impl River {
         }
         self.tree_flashes = all;
         self.flashes = flashes;
+        self.measure(dt);
     }
 
     fn step_once(&mut self, dt: f32) {
@@ -446,7 +447,6 @@ impl River {
         if self.on[0] {
             self.nudge();
         }
-        self.measure(dt);
     }
 
     /// Every flash seen nudges its watchers' clocks.

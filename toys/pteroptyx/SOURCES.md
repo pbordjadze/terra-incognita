@@ -45,7 +45,7 @@ toy loads no files, and the river, the trees, the fireflies, the film and the so
 
 How the toy follows these (`river.rs`):
 
-- Each male is a clock; when it runs out it flashes (lit for a tenth of a second, our figure). A flash
+- Each male is a clock; when it runs out it flashes (lit for an eighth of a second, our figure). A flash
   seen nudges a watcher's clock by a phase response: one that has just flashed waits a little, one about to
   flash goes a little sooner (`river::prc`, a sine; the shape is the textbook one for pulse-coupled
   oscillators, our choice). Each watches its nearest neighbours and, more faintly, its whole crown.
@@ -70,7 +70,7 @@ The brief suggested Filem Negara Malaysia's *Hikayat Sang Kancil* (Anandam Xavie
 animated film. Its process isn't described in any page we could fetch (Malaysian animation, Wikipedia,
 https://en.wikipedia.org/wiki/Malaysian_animation: "A set designer working for the Unit named Anandam
 Xavier was asked to handle an animation project in 1961", the short finished in 1978 and released in 1983;
-nothing on how it was made), so we chose the nearest documented one: Thailand's first animated film, from
+nothing on how it was made), so we chose the nearest documented one: Payut Ngaokrachang's 1955 short, from
 the country of the first report of synchronous fireflies.
 
 - Payut Ngao-krachang, Father of Thai Animation, Google Arts & Culture
@@ -91,8 +91,9 @@ How the toy follows these:
   lines boil a little as a traced drawing does (`cel.rs`). With Reduce Motion they hold still.
 - The cel is a sheet of X-ray film cleaned of its picture (`board.wgsl`): a blue-grey base, its density
   uneven, faint pale stains where the emulsion didn't wash off, and fine scratches, different on every
-  sheet because every drawing is on a new one. How the sheets were cleaned, and what tint they had, the
-  sources don't say: the blue-grey is that of the film base hospitals used, our choice.
+  sheet because every drawing is on a new one. The pages say Payut experimented with discarded X-ray
+  film; whether every cel of the 1955 short was one, how the sheets were cleaned and what tint they had, they
+  don't say: the blue-grey is our choice.
 - Under it, the board, painted once in gouache: the night sky, the far bank's line of mangroves, the river
   in long flat strokes. Over it on the cel, the trees inked and the fireflies painted as dabs of
   yellow-green with a soft ring of the same paint, the way a light is painted on a cel. Gouache and the

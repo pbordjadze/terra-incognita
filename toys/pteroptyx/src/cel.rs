@@ -1,4 +1,4 @@
-//! One drawing on its cel, made as Payut Ngaokrachang made his first film's (Bangkok, 1955): every drawing
+//! One drawing on its cel, made as Payut Ngaokrachang made his short of 1955 (Bangkok): every drawing
 //! new, 24 to the second, on a sheet of discarded hospital X-ray film cleaned of its picture. Here the
 //! cel is inked with the berembang trees, their reflections and the boat's bow, and painted with every
 //! firefly lit at that instant: a dab of yellow-green and a thin, soft-edged ring of the same paint round

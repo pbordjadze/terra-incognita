@@ -40,27 +40,13 @@ fn main() {
                     (q[1] / 3.0 * 10.0).round() / 10.0,
                 ];
                 // (the toy's own tap: the same place, back from its point)
-                let before: f32 = r.flies.iter().map(|f| f.phase).sum();
                 r.pulse(view.world([pt[0] * 3.0, pt[1] * 3.0]), 0.0);
-                let after: f32 = r.flies.iter().map(|f| f.phase).sum();
-                let p2 = r.patches();
-                if taps.len() > 20 && taps.len() < 26 {
-                    eprintln!(
-                        "  rel before {:.3} after {:.3}",
-                        toward(p[0].0, p[tree * PATCHES_A_TREE].0),
-                        toward(p2[0].0, p2[tree * PATCHES_A_TREE].0)
-                    );
-                }
-                if taps.len() < 3 {
-                    eprintln!(
-                        "tap at {t:.2} on tree {tree}: {at:?} -> {:?}, moved {}",
-                        view.world([pt[0] * 3.0, pt[1] * 3.0]),
-                        after - before
-                    );
-                }
+                // (a hair before the frame's time, so the check plays it on that frame)
                 taps.push(format!(
-                    "{{\"t\": {t:.4}, \"tap\": [{}, {}]}}",
-                    pt[0], pt[1]
+                    "{{\"t\": {:.4}, \"tap\": [{}, {}]}}",
+                    t - 0.00005,
+                    pt[0],
+                    pt[1]
                 ));
                 last = Some(t);
             }
