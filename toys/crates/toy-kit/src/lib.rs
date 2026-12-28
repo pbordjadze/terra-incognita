@@ -631,7 +631,7 @@ impl<T: Toy> Host<T> {
         };
         self.last_t = Some(t);
         if self.ctx.sensors.shaking.is_some() {
-            self.ctx.sensors.shaking = Some(self.level.at(t)); // (let go even while no motion comes)
+            self.ctx.sensors.shaking = Some(self.level.frame(dt)); // (let go even while no motion comes)
         }
         // what the mark holds may come and go with what a host holds (Terra: a held toy's, while it is open)
         self.marks_step();

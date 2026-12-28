@@ -72,19 +72,28 @@ impl Shake {
 const LET_GO: f64 = 0.3;
 
 /// How hard the device is shaking (`Sensors::shaking`): the size of its acceleration, held at each peak and
-/// let go exponentially, so one read a frame catches a stroke that peaked between frames.
+/// let go exponentially, so one read a frame catches a stroke that peaked between frames. Samples are timed
+/// on the motion's own clock and frames on the frame's (Android's differ), so each only measures its own gaps.
 #[derive(Debug, Default)]
 pub struct Level {
     level: f64,
     at: Option<f64>,
+    /// Frame time since the last sample (seconds).
+    idle: f64,
 }
 
 impl Level {
-    /// One sample (g, gravity out) at `t` seconds; the level after it, in g.
+    /// One sample (g, gravity out) at `t` seconds on the motion's clock; the level after it, in g.
     pub fn sample(&mut self, a: [f64; 3], t: f64) -> f64 {
         let m = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
-        let dt = self.at.map_or(0.0, |at| (t - at).max(0.0));
-        self.at = Some(t);
+        let dt = match self.at {
+            Some(at) if t.is_finite() => (t - at).max(0.0),
+            _ => 0.0,
+        };
+        if t.is_finite() {
+            self.at = Some(t);
+        }
+        self.idle = 0.0;
         let held = self.level * (-dt / LET_GO).exp();
         self.level = if m.is_finite() { held.max(m) } else { held };
         if !self.level.is_finite() || self.level < 1e-6 {
@@ -93,10 +102,12 @@ impl Level {
         self.level
     }
 
-    /// The level at `t` with no new sample: let go since the last one (a clock stepped back holds it).
-    pub fn at(&self, t: f64) -> f64 {
-        let dt = self.at.map_or(0.0, |at| (t - at).max(0.0));
-        let l = self.level * (-dt / LET_GO).exp();
+    /// A frame of `dt` seconds with or without samples: the level let go over the frames since the last one.
+    pub fn frame(&mut self, dt: f64) -> f64 {
+        if dt.is_finite() && dt > 0.0 {
+            self.idle += dt;
+        }
+        let l = self.level * (-self.idle / LET_GO).exp();
         if l.is_finite() && l >= 1e-6 {
             l
         } else {
@@ -135,8 +146,16 @@ mod tests {
             }
         }
         assert!(top > 2.3, "{top}");
-        // with no sample, the frame's own read lets go too
-        assert!(l.at(3.0) < 0.05 && l.at(0.5) > 1.0);
+        // with no sample, the frame's own read lets go too, on the frame's clock
+        assert!(l.frame(0.05) > 1.0);
+        for _ in 0..60 {
+            l.frame(1.0 / 60.0);
+        }
+        assert!(l.frame(0.0) < 0.1);
+        // a NaN time never pins the level
+        let mut n = Level::default();
+        n.sample([2.0, 0.0, 0.0], f64::NAN);
+        assert!(n.sample([0.0; 3], 5.0) < 2.0 + 1e-9);
         assert!(l.sample([0.0; 3], 3.0) < 0.05);
         assert!(l.sample([f64::NAN; 3], 3.1).is_finite());
         // a clock that steps back holds, never grows
