@@ -59,6 +59,8 @@ struct Shared {
     hits: Vec<Hit>,
     /// the plaza's murmur, 0 hushed .. 1 talking
     murmur: f32,
+    /// the plaza's groan as a tower goes over, 0 none .. 1 about to fall
+    tension: f32,
 }
 
 #[derive(Clone, Default)]
@@ -75,6 +77,16 @@ impl Sound {
     pub fn murmur(&self, m: f32) {
         if let Ok(mut s) = self.0.lock() {
             s.murmur = m.clamp(0.0, 1.0);
+        }
+    }
+    /// How near a fall the tower is (0 none): the plaza's rising groan.
+    pub fn tension(&self, x: f32) {
+        if let Ok(mut s) = self.0.lock() {
+            s.tension = if x.is_finite() {
+                x.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
         }
     }
     pub fn synth(&self) -> Box<dyn Synth> {
@@ -139,6 +151,8 @@ struct Filters {
     crowd: [Biquad; 2],
     oh: [Biquad; 2],
     ah: [Biquad; 2],
+    cry: [Biquad; 2],
+    moan: [Biquad; 2],
     clap: Biquad,
     slap: Biquad,
     scuff: Biquad,
@@ -169,6 +183,15 @@ impl Filters {
             ah: [
                 Biquad::bandpass(720.0, 4.0, rate),
                 Biquad::bandpass(1220.0, 4.0, rate),
+            ],
+            // a scream's formants: high, narrow, nothing like the roar's open "ah"
+            cry: [
+                Biquad::bandpass(1050.0, 7.0, rate),
+                Biquad::bandpass(2900.0, 6.0, rate),
+            ],
+            moan: [
+                Biquad::bandpass(400.0, 4.0, rate),
+                Biquad::bandpass(780.0, 4.0, rate),
             ],
             clap: Biquad::bandpass(1600.0, 1.1, rate),
             slap: Biquad::bandpass(900.0, 1.4, rate),
@@ -217,6 +240,12 @@ struct Voice {
     murmur_to: f32,
     babble: [f32; 3],
     voice: [f32; 3],
+    /// the groan: its level now and wanted, and the voices' phases
+    groan: f32,
+    groan_to: f32,
+    groan_ph: [f32; 4],
+    /// the cry's age (s), gliding down
+    cry_t: f32,
     clap_left: f32,
     claps: [f32; 4],
     // the disc
@@ -253,6 +282,10 @@ impl Voice {
             murmur_to: 0.6,
             babble: [0.0; 3],
             voice: [0.0; 3],
+            groan: 0.0,
+            groan_to: 0.0,
+            groan_ph: [0.0, 0.27, 0.51, 0.78],
+            cry_t: 10.0,
             clap_left: 0.0,
             claps: [0.0; 4],
             delay: Box::new([0.0; DELAY]),
@@ -267,6 +300,7 @@ impl Voice {
             Ok(mut s) => {
                 self.pending.append(&mut s.hits);
                 self.murmur_to = s.murmur;
+                self.groan_to = s.tension;
             }
             Err(_) => return,
         }
@@ -300,6 +334,11 @@ impl Voice {
                 Hit::Voice { kind, vel } => {
                     let k = (kind as usize).min(2);
                     self.voice[k] = self.voice[k].max(vel.clamp(0.0, 1.0));
+                    if k == 2 {
+                        self.cry_t = 0.0;
+                        // the groan breaks off into the cry
+                        self.groan = 0.0;
+                    }
                 }
                 Hit::Clap { secs } => self.clap_left = self.clap_left.max(secs.clamp(0.0, 8.0)),
             }
@@ -403,11 +442,20 @@ impl Voice {
             out += (self.f.oh[0].run(v) + self.f.oh[1].run(v) * 0.6) * self.voice[0] * 2.2;
             self.voice[0] = rest(self.voice[0] * (-dt / 0.7).exp());
         }
-        if self.voice[1] > 0.0 || self.voice[2] > 0.0 {
-            let loud = self.voice[1] + self.voice[2] * 1.2;
-            out += (self.f.ah[0].run(v) + self.f.ah[1].run(v) * 0.8) * loud * 2.0;
+        if self.voice[1] > 0.0 {
+            out += (self.f.ah[0].run(v) + self.f.ah[1].run(v) * 0.8) * self.voice[1] * 2.0;
             self.voice[1] = rest(self.voice[1] * (-dt / 1.4).exp());
-            self.voice[2] = rest(self.voice[2] * (-dt / 0.9).exp());
+        }
+        out += self.groan(dt);
+        if self.voice[2] > 0.0 {
+            // the cry: a shriek that slides down and stops short, over before the bodies land
+            self.cry_t += dt;
+            let hz = 620.0 * (1.0 - 0.35 * (self.cry_t / 0.6).min(1.0));
+            self.groan_ph[0] = (self.groan_ph[0] + hz * dt).fract();
+            let buzz = 2.0 * self.groan_ph[0] - 1.0;
+            let x = buzz * 0.6 + v * 0.5;
+            out += (self.f.cry[0].run(x) + self.f.cry[1].run(x) * 0.7) * self.voice[2] * 2.4;
+            self.voice[2] = rest(self.voice[2] * (-dt / 0.35).exp());
         }
         if self.clap_left > 0.0 {
             self.clap_left -= dt;
@@ -426,6 +474,25 @@ impl Voice {
             }
         }
         out + self.f.clap.run(self.noise.white() * cl) * 1.6
+    }
+
+    /// The plaza's groan as the tower goes over: a few thousand voices on one rising "oooh", louder and
+    /// higher the nearer the fall, so the ear hears what the eye sees.
+    fn groan(&mut self, dt: f32) -> f32 {
+        self.groan = rest(self.groan + (self.groan_to - self.groan) * (1.0 - (-dt / 0.25).exp()));
+        if self.groan <= 0.0005 {
+            return 0.0;
+        }
+        let g = self.groan;
+        let mut s = 0.0;
+        for (k, p) in self.groan_ph.iter_mut().enumerate() {
+            let hz = (170.0 + 33.0 * k as f32) * (1.0 + 0.45 * g);
+            *p = (*p + hz * dt).fract();
+            s += 2.0 * *p - 1.0;
+        }
+        let breath = self.noise.white() * 0.6;
+        let x = s * 0.25 + breath;
+        (self.f.moan[0].run(x) + self.f.moan[1].run(x) * 0.6) * g * g * 1.8
     }
 
     /// The record: horn, stylus, disc.

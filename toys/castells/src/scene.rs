@@ -5,7 +5,7 @@
 //! de dalt are children in helmets. A finger brings a doll of its own to the pinya's edge at its side, in
 //! ordinary clothes, as anyone may join.
 
-use crate::dolls::{Doll, Pen, SHIRT, WHITE};
+use crate::dolls::{Doll, Pen, FOLRE_SHIRT, SHIRT, WHITE};
 use crate::game::{Outcome, Rng};
 use crate::tower::{Castell, Stage, FOLRE, LEVEL};
 use toy_kit::paint::pm;
@@ -103,7 +103,14 @@ fn shoulder(c: &Castell, l: u8) -> f64 {
 fn bend(c: &Castell, y: f64) -> (f64, f64) {
     let h = feet(c, c.plan.levels).max(4.0);
     let u = (y / h).clamp(0.0, 1.3);
-    (c.lean * y * (0.7 + 0.3 * u), c.lean * (0.7 + 0.6 * u))
+    // in danger it trembles as well, a new shiver each pose
+    let shiver = if c.warn > 0.0 {
+        0.012 * c.over_by() * ((c.t * 16.0).floor() * 2.39).sin()
+    } else {
+        0.0
+    };
+    let lean = c.shown_lean() + shiver;
+    (lean * y * (0.7 + 0.3 * u), lean * (0.7 + 0.6 * u))
 }
 
 /// The people of level `l` in place, before any climbing: their hips (x, y) and size.
@@ -206,6 +213,8 @@ pub fn tower(c: &Castell, out: &mut Vec<Doll>) {
                 continue;
             }
             if g < 1.0 {
+                // set by hand a few poses a climb, each held: a climber jumps from pose to pose
+                let g = ((g * 7.0).floor() / 7.0).max(0.05);
                 out.push(climbing(c, l, i, g, s, *at));
                 continue;
             }
@@ -273,7 +282,8 @@ pub fn rings(c: &Castell, out: &mut Vec<Doll>) {
             let y = (l as f64 - 1.0) * 1.3 * up;
             let (dx, tilt) = bend(c, y + 0.8);
             let hip = [x + dx * 0.8, y + 0.84];
-            let mut d = Doll::standing(hip, z, 1.0, SHIRT);
+            // standing up in the studio's light above the pinya's shade: a full tone lighter
+            let mut d = Doll::standing(hip, z, 1.0, FOLRE_SHIRT);
             let inward = -x.signum() * (x.abs() / r) * 0.35;
             d.tilt = tilt * 0.8 + inward;
             let sh = d.shoulders();
@@ -296,7 +306,8 @@ pub fn rings(c: &Castell, out: &mut Vec<Doll>) {
 }
 
 /// A member of the pinya in its pose: leaning in, hands on the back ahead, head down; on the side the
-/// tower leans to, pushing harder; arms up to catch when it comes apart, and to cheer when it's down.
+/// tower leans to, pushing harder, and heaving in and out together when it is in danger; arms up to catch
+/// when it comes apart, and to cheer when it's down.
 pub fn member(c: &Castell, m: &Member, t: f64) -> Doll {
     let r = (m.x * m.x + m.z * m.z).sqrt().max(0.3);
     let inx = -m.x / r;
@@ -306,8 +317,18 @@ pub fn member(c: &Castell, m: &Member, t: f64) -> Doll {
     } else {
         0.0
     };
-    let mut d = Doll::standing([m.x, 0.84 * m.size], m.z, m.size, m.shirt);
-    d.tilt = inx * (0.32 + push.min(0.3));
+    // in danger, the side it leans to heaves: in, out, in, twice a second, all together
+    let heave = if c.warn > 0.0 && m.x * c.lean > 0.0 && c.standing() {
+        let beat = (c.t * 4.0).floor() as i64 % 2 == 0;
+        (m.x.abs() / 3.0).min(1.0) * if beat { 1.0 } else { 0.2 }
+    } else {
+        0.0
+    };
+    // the pinya's packed shirts in each other's shade, a tone under the folre standing above them
+    let shade = 0.8 - 0.1 * (r / OUTER).min(1.0) as f32;
+    let shirt = [m.shirt[0] * shade, m.shirt[1] * shade, m.shirt[2] * shade];
+    let mut d = Doll::standing([m.x, 0.84 * m.size + 0.08 * heave], m.z, m.size, shirt);
+    d.tilt = inx * (0.32 + push.min(0.3) + 0.35 * heave);
     d.bow = 0.85;
     let sh = d.shoulders();
     d.hands = [
@@ -328,6 +349,13 @@ pub fn member(c: &Castell, m: &Member, t: f64) -> Doll {
             let sh = d.shoulders();
             d.hands = [[sh[0] - 0.15, sh[1] + 0.5], [sh[0] + 0.15, sh[1] + 0.55]];
         }
+        Stage::Aleta if c.carregat && m.seed < 0.25 && m.z < 0.0 => {
+            // the hand is up: the far side of the plaza's people throw theirs up too
+            d.tilt = 0.0;
+            d.bow = 0.0;
+            let sh = d.shoulders();
+            d.hands = [[sh[0] - 0.2, sh[1] + 0.5], [sh[0] + 0.2, sh[1] + 0.52]];
+        }
         Stage::Done if c.age < 3.0 && m.seed < 0.6 => {
             // cheering: arms up, waving at their own pace
             let w = (t * (5.0 + 3.0 * m.seed) + m.seed * 9.0).sin() * 0.15;
@@ -345,7 +373,15 @@ pub fn member(c: &Castell, m: &Member, t: f64) -> Doll {
     d.lite = m.z < -0.4;
     // packed in, their legs are in the crowd's shade; the outer ones least
     d.legs = (0.36 + 0.045 * (m.x * m.x + m.z * m.z).sqrt()).min(0.62) as f32;
-    d.moved = 0.12 + push.min(0.5);
+    d.moved = 0.12 + push.min(0.5) + heave * 0.5;
+    if heave > 0.5 {
+        // arms up against the backs in front, shoving
+        let sh = d.shoulders();
+        d.hands = [
+            [sh[0] + inx * 0.45 - 0.08, sh[1] + 0.1],
+            [sh[0] + inx * 0.45 + 0.08, sh[1] + 0.14],
+        ];
+    }
     d
 }
 
@@ -382,6 +418,8 @@ pub fn joiner(c: &Castell, j: &crate::tower::Joiner) -> Doll {
     }
     d.far = 0.0;
     d.moved = 1.0;
+    d.dye = Some(j.seat);
+    d.shirt = shirt;
     d
 }
 
@@ -413,7 +451,7 @@ pub fn bodies(c: &Castell, out: &mut Vec<Doll>) {
 
 /// The towers made, chalked along the barrera: each a little castell of its height, three dots a level,
 /// the pom de dalt narrowing; one only loaded (carregat) is chalked without the ground line under it.
-pub fn tally(pen: &mut Pen, made: &[Outcome]) {
+pub fn tally(pen: &mut Pen, made: &[Outcome], record: u8) {
     let v = pen.v;
     let chalk = pm([0.95, 0.93, 0.86, 0.9]);
     let dot = (0.035 * v.s) as f32;
@@ -441,6 +479,17 @@ pub fn tally(pen: &mut Pen, made: &[Outcome]) {
                 pen.p
                     .disc([q[0] as f32, q[1] as f32], dot, 0.8 * v.ppp as f32, chalk);
             }
+        }
+        if matches!(o, Outcome::Descarregat(_)) && levels == record {
+            // tonight's record, ringed
+            let q = v.px([x0, 2.0 + levels as f64 * 0.045], 0.0);
+            pen.p.ring(
+                [q[0] as f32, q[1] as f32],
+                (0.5 * levels as f64 * 0.085 * v.s) as f32 + dot * 2.0,
+                dot * 0.5,
+                0.8 * v.ppp as f32,
+                chalk,
+            );
         }
         if matches!(o, Outcome::Descarregat(_)) {
             let a = v.px([x0 - 0.17, 2.0], 0.0);

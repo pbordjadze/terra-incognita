@@ -33,6 +33,14 @@ pub const REACH: f64 = 4.5;
 pub const FALL: f64 = 0.13;
 /// The most fingers the pinya keeps track of (any more are still welcome, and count as the last).
 pub const MAX_HANDS: usize = 16;
+/// Past this share of a fall the tower is in danger: it shows its lean, the pinya on that side heaves, and
+/// the plaza groans.
+pub const WARN: f64 = 0.55;
+/// However fast it goes over, a tower in danger hangs at its worst this long before it can come apart (s),
+/// so the table always sees which way it is going and can put hands down there.
+pub const HANG: f64 = 1.3;
+/// How long the pinya takes to form round the baixos (s): the time fingers have to gather before the climb.
+pub const FORMING: f64 = 2.2;
 
 /// What the colla's own pinya holds, the instability a level adds, and what each finger brings.
 const K0: f64 = 8.4;
@@ -102,6 +110,8 @@ pub struct Hand {
     pub id: u64,
     pub x: f64,
     pub since: f64,
+    /// whose: the seat the finger came down in
+    pub seat: u8,
 }
 
 /// A doll the finger brought: it runs in, braces, and steps back when the finger lifts.
@@ -113,6 +123,7 @@ pub struct Joiner {
     pub in_: f64,
     pub leaving: bool,
     pub seed: u32,
+    pub seat: u8,
 }
 
 /// One person thrown off a tower that came apart.
@@ -146,6 +157,7 @@ pub enum Event {
     Leave(f64),
 }
 
+#[derive(Clone)]
 pub struct Castell {
     pub on: [bool; 3],
     pub plan: Plan,
@@ -176,6 +188,8 @@ pub struct Castell {
     bold: bool,
     /// the pinya's half-width on the screen (m): a finger there holds from the edge
     pub reach: f64,
+    /// how long the tower has been in danger (s; 0 when it isn't)
+    pub warn: f64,
 }
 
 impl Castell {
@@ -201,6 +215,7 @@ impl Castell {
             t: 0.0,
             bold: false,
             reach: REACH,
+            warn: 0.0,
         }
     }
 
@@ -211,6 +226,7 @@ impl Castell {
         self.built = 1.0;
         self.lean = 0.0;
         self.turn = 0.0;
+        self.warn = 0.0;
         self.bodies.clear();
         self.carregat = false;
         self.gathered = self.hands.len();
@@ -268,8 +284,20 @@ impl Castell {
         KG * self.built * self.built
     }
 
-    /// A finger came down at `x` (m from the axis).
-    pub fn down(&mut self, id: u64, x: f64) {
+    /// How far over the tower is, as a share of a fall (0 upright .. 1 about to go).
+    pub fn over_by(&self) -> f64 {
+        (self.lean.abs() / FALL).min(1.0)
+    }
+
+    /// The lean as drawn: small sways as they are, a lean toward a fall shown more than twice as far, so a
+    /// table can see from across the room which way it is going.
+    pub fn shown_lean(&self) -> f64 {
+        let o = self.over_by();
+        self.lean * (1.0 + 1.6 * o * o)
+    }
+
+    /// A finger came down at `x` (m from the axis), in seat `seat`.
+    pub fn down(&mut self, id: u64, x: f64, seat: u8) {
         if self.hands.iter().any(|h| h.id == id) {
             return;
         }
@@ -280,6 +308,7 @@ impl Castell {
             id,
             x,
             since: self.t,
+            seat,
         });
         self.gathered = self.gathered.max(self.hands.len());
         let more = Plan::for_hands(self.gathered, self.bold);
@@ -297,6 +326,7 @@ impl Castell {
         let seed = (id as u32).wrapping_mul(2_654_435_761) ^ (self.t * 1000.0) as u32;
         if let Some(j) = self.joiners.iter_mut().find(|j| j.id == id) {
             j.leaving = false;
+            j.seat = seat;
         } else if self.joiners.len() < MAX_HANDS + 4 {
             self.joiners.push(Joiner {
                 id,
@@ -304,6 +334,7 @@ impl Castell {
                 in_: 0.0,
                 leaving: false,
                 seed,
+                seat,
             });
         }
         self.events.push(Event::Join(x));
@@ -385,7 +416,7 @@ impl Castell {
         self.run_joiners(dt);
         match self.stage {
             Stage::Forming => {
-                if self.age > 3.2 {
+                if self.age > FORMING {
                     self.plan = Plan::for_hands(self.gathered.max(self.hands.len()), self.bold);
                     self.stage = Stage::Climbing;
                     self.age = 0.0;
@@ -486,17 +517,33 @@ impl Castell {
             self.turn += (-k * self.lean - damp * self.turn) * h + kick;
             self.lean += self.turn * h;
         }
-        let over = self.lean.abs() / FALL;
-        if over > 0.55 && self.gasp > 1.5 {
-            self.gasp = 0.0;
-            self.events.push(Event::Wobble(over.min(1.0)));
-        }
         if !self.lean.is_finite() || !self.turn.is_finite() {
             self.lean = 0.0;
             self.turn = 0.0;
         }
+        let over = self.lean.abs() / FALL;
+        if over > WARN {
+            if self.warn == 0.0 && self.gasp > 1.0 {
+                self.gasp = 0.0;
+                self.events.push(Event::Wobble(over.min(1.0)));
+            }
+            self.warn += dt;
+        } else {
+            self.warn = (self.warn - 2.0 * dt).max(0.0);
+            if self.warn < 0.2 {
+                self.warn = 0.0;
+            }
+        }
         if self.lean.abs() > FALL {
-            self.collapse();
+            if self.warn >= HANG {
+                self.collapse();
+            } else {
+                // hanging at its worst, trembling: the pinya holds it a moment longer
+                self.lean = FALL * self.lean.signum();
+                if self.turn * self.lean > 0.0 {
+                    self.turn = -0.15 * self.turn;
+                }
+            }
         }
     }
 
@@ -572,7 +619,7 @@ mod tests {
         let mut c = Castell::new(seed);
         for i in 0..hands {
             let x = -3.0 + 6.0 * (i as f64 + 0.5) / hands as f64;
-            c.down(i as u64, x);
+            c.down(i as u64, x, 0);
         }
         c.form();
         for _ in 0..(90 * 60) {
@@ -606,7 +653,7 @@ mod grow {
             c.run(1.0 / 60.0);
         }
         for i in 0..7 {
-            c.down(i, i as f64 - 3.0);
+            c.down(i, i as f64 - 3.0, 0);
         }
         assert_eq!(c.plan.levels, 9, "{:?} built {}", c.plan, c.built);
     }

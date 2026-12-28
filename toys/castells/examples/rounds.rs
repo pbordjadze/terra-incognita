@@ -16,7 +16,7 @@ fn main() {
             let mut t = Castell::new(seed * 7 + 1);
             for i in 0..hands {
                 let x = -3.5 + 7.0 * (i as f64 + 0.5) / hands as f64;
-                t.down(i as u64, x);
+                t.down(i as u64, x, 0);
             }
             t.form();
             let mut s = 0.0;

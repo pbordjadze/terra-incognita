@@ -15,13 +15,15 @@
 
 pub mod dolls;
 pub mod game;
+pub mod marks;
 pub mod music;
 pub mod scene;
 pub mod sound;
 pub mod tower;
 
 use dolls::{Doll, Pen, View};
-use game::{Match, MatchPhase, Rng};
+use game::{Game, Rng};
+use marks::Finger;
 use music::{Part, Toc};
 use sound::{Hit, Sound};
 use tower::{Castell, Event, Stage};
@@ -29,6 +31,7 @@ use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::chrome::Haptic;
 use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
+use toy_kit::rounds::Event as RoundEvent;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
 /// Where it is: the Tarraco Arena Plaça, Tarragona (lon, lat).
@@ -36,12 +39,18 @@ pub const PLACE: (f64, f64) = (1.2453, 41.1144);
 
 /// Exposures a second: the crank turned for each (and the frame held between them).
 const EXPOSURES: f64 = 16.0;
-/// How long the end of a round is left to watch before the pinya forms again (s).
-const REST: f64 = 6.5;
+/// Exposures a pose is held: the animator moves the dolls on every second turn of the crank.
+const HOLD: f64 = 2.0;
 
 pub struct Castells {
     tower: Castell,
-    game: Match,
+    /// the tower as last posed: what the camera sees, changed only every `HOLD` exposures
+    posed: Castell,
+    pose: i64,
+    game: Game,
+    fingers: Vec<Finger>,
+    /// the iris: its radius and its centre's height (px)
+    iris: [f64; 2],
     toc: Toc,
     sound: Sound,
     crowd: Vec<scene::Member>,
@@ -102,7 +111,7 @@ impl Castells {
         let v = self.view();
         let mut dolls = std::mem::take(&mut self.dolls);
         dolls.clear();
-        let c = &self.tower;
+        let c = &self.posed;
         let split = self.crowd.partition_point(|m| m.z < 0.0);
         let half = v.size[0] * 0.5 / v.s + 0.6;
         for m in self.crowd[..split].iter().filter(|m| m.x.abs() < half) {
@@ -122,18 +131,29 @@ impl Castells {
         dolls.extend(near);
         scene::bodies(c, &mut dolls);
         let seed = if self.still { 7 } else { d as u64 };
+        let mut reg = [[0.0; 2]; 6];
+        let mut r = Rng::new(seed ^ 0x57E2);
+        let off = if self.still { 0.0 } else { 1.6 * self.ppp };
+        for o in reg.iter_mut() {
+            *o = [off * r.signed(), off * r.signed()];
+        }
         let mut pen = Pen {
             p: &mut self.painter,
             v,
             rng: Rng::new(seed ^ 0xC457),
             miss: if self.still { 0.0 } else { 0.012 },
+            strip: v.size[1],
+            reg,
         };
-        scene::tally(&mut pen, &self.game.made);
+        scene::tally(&mut pen, &self.game.made, self.game.record);
         scene::shadow(&mut pen, scene::OUTER);
         for doll in &dolls {
             pen.doll(doll);
         }
         self.dolls = dolls;
+        let big = v.size[0].min(v.size[1]) / self.ppp >= 700.0;
+        marks::rows(&mut pen, &self.game, &self.posed, self.t, self.ppp, big);
+        marks::rings(&mut pen, &self.fingers, self.t, self.ppp);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -151,7 +171,6 @@ impl Castells {
         for e in &events {
             match *e {
                 Event::Formed(_) => {
-                    self.game.go(t);
                     self.toc.set(Part::Loading, t, &self.sound);
                 }
                 Event::Climbed(l) if l + 1 == self.tower.plan.levels => {
@@ -178,8 +197,9 @@ impl Castells {
                 }
                 Event::Fell { .. } => {
                     self.toc.set(Part::Quiet, t, &self.sound);
-                    self.sound.hit(Hit::Thud { vel: 1.0 });
+                    // the cry as it goes, then the bodies landing: no cheering, a hush after
                     self.sound.hit(Hit::Voice { kind: 2, vel: 1.0 });
+                    self.sound.hit(Hit::Thud { vel: 1.0 });
                     if let Some(o) = self.tower.over() {
                         self.game.point(o, t);
                     }
@@ -199,8 +219,43 @@ impl Castells {
 
     fn new_round(&mut self, t: f64) {
         self.tower.form();
-        self.game.start(t);
+        self.posed = self.tower.clone();
         self.toc.set(Part::Quiet, t, &self.sound);
+    }
+
+    fn size_pt(&self) -> [f64; 2] {
+        [
+            self.size[0] as f64 / self.ppp.max(0.1),
+            self.size[1] as f64 / self.ppp.max(0.1),
+        ]
+    }
+
+    /// The iris: open while the tower climbs; closing a little round the raised hand at the top; closing
+    /// on the pile when it falls, and opening on the next pinya.
+    fn run_iris(&mut self, dt: f64) {
+        let v = self.view();
+        let (w, h) = (v.size[0], v.size[1]);
+        let open = (w * w + h * h).sqrt() * 1.3;
+        let c = &self.tower;
+        let target = match c.stage {
+            Stage::Aleta | Stage::Descending
+                if c.carregat && c.built >= c.plan.levels as f64 - 0.5 =>
+            {
+                let top = v.px([0.0, scene::feet(c, c.plan.levels) + 0.5], 0.0);
+                [0.72 * h.max(w), top[1]]
+            }
+            Stage::Fallen if c.age < AFTER_IRIS => {
+                let pile = v.px([0.0, 1.4], 0.0);
+                [0.36 * h.max(w), pile[1]]
+            }
+            _ => [open, self.iris[1]],
+        };
+        let k = 1.0 - (-dt.clamp(0.0, 0.1) / 0.35).exp();
+        if !(self.iris[0].is_finite() && self.iris[0] > 0.0) {
+            self.iris = [open, h * 0.5];
+        }
+        self.iris[0] += (target[0] - self.iris[0]) * k;
+        self.iris[1] += (target[1] - self.iris[1]) * k;
     }
 }
 
@@ -211,7 +266,7 @@ impl Toy for Castells {
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
-        let sheet = Layer::new(&ctx.gpu, size);
+        let sheet = Layer::new(&ctx.gpu, sheet_size(size));
         let camera = Backdrop::textured(&ctx.gpu, "castells camera", CAMERA, &sheet.view);
         let mut tower = Castell::new(5);
         // it opens with the tower already going up: the pinya formed, the third level climbing (early
@@ -227,13 +282,18 @@ impl Toy for Castells {
         let sound = Sound::default();
         let mut toc = Toc::default();
         toc.set(Part::Loading, 0.0, &sound);
-        let mut game = Match::new();
-        game.go(0.0);
+        let ppp = ctx.ppp.max(0.1);
+        let mut game = Game::new([size[0] as f64 / ppp, size[1] as f64 / ppp]);
+        game.m.touch(0.0);
         let _ = game.take_events();
         Ok(Castells {
             stage: tower.stage,
+            posed: tower.clone(),
+            pose: -1,
             tower,
             game,
+            fingers: Vec::with_capacity(marks::RINGS),
+            iris: [0.0, 0.0],
             toc,
             sound,
             crowd: scene::pinya(11),
@@ -254,10 +314,13 @@ impl Toy for Castells {
     fn resize(&mut self, ctx: &mut Ctx) {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp;
-        self.sheet = Layer::new(&ctx.gpu, self.size);
+        self.sheet = Layer::new(&ctx.gpu, sheet_size(self.size));
         self.camera = Backdrop::textured(&ctx.gpu, "castells camera", CAMERA, &self.sheet.view);
         self.drawn = None;
         self.zoom = 0.0;
+        self.iris = [0.0, 0.0];
+        let pt = self.size_pt();
+        self.game.resize(pt);
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -266,19 +329,36 @@ impl Toy for Castells {
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let x = self.x_of(&e);
-        if !x.is_finite() {
+        if !x.is_finite() || !e.x.is_finite() || !e.y.is_finite() {
             return;
         }
+        let seat = self.game.seats.finger(&e).unwrap_or(0).min(5) as u8;
         match e.phase {
             Phase::Down => {
-                if self.game.phase == MatchPhase::Point && self.game.touch(e.t) {
-                    self.new_round(e.t);
+                // after a fall, a touch starts the next run at once
+                self.game.touch(e.t);
+                self.tower.down(e.id, x, seat);
+                self.fingers.retain(|f| f.id != e.id);
+                if self.fingers.len() < marks::RINGS {
+                    self.fingers.push(Finger {
+                        id: e.id,
+                        at: [e.x, e.y],
+                        seat,
+                        since: e.t,
+                    });
                 }
-                self.tower.down(e.id, x);
                 ctx.feel(Haptic::Soft);
             }
-            Phase::Move => self.tower.moved(e.id, x),
-            Phase::Up | Phase::Cancel => self.tower.up(e.id),
+            Phase::Move => {
+                self.tower.moved(e.id, x);
+                if let Some(f) = self.fingers.iter_mut().find(|f| f.id == e.id) {
+                    f.at = [e.x, e.y];
+                }
+            }
+            Phase::Up | Phase::Cancel => {
+                self.tower.up(e.id);
+                self.fingers.retain(|f| f.id != e.id);
+            }
         }
     }
 
@@ -301,10 +381,13 @@ impl Toy for Castells {
             }
             self.stage = self.tower.stage;
         }
-        if matches!(self.tower.stage, Stage::Done | Stage::Fallen) && self.tower.age > REST {
-            self.new_round(t);
+        self.game.update(t);
+        for e in self.game.take_events() {
+            if e == RoundEvent::Go {
+                self.new_round(t);
+            }
         }
-        let _ = self.game.take_events();
+        self.run_iris(dt);
         let pace = if self.tower.on[tower::GRALLA] {
             1.0
         } else {
@@ -316,17 +399,30 @@ impl Toy for Castells {
             self.toc.set(Part::Quiet, t, &self.sound);
         }
         let murmur = match self.tower.stage {
-            Stage::Forming => 0.75,
-            Stage::Done | Stage::Fallen => 0.9,
-            _ => 0.15 + 0.4 * (self.tower.lean.abs() / tower::FALL) as f32,
+            Stage::Forming => 0.7,
+            Stage::Done => 0.9,
+            // after a fall the plaza goes quiet, then talks low
+            Stage::Fallen => (0.1 + 0.12 * self.tower.age) as f32,
+            _ => 0.15 + 0.2 * self.tower.over_by() as f32,
         };
-        self.sound.murmur(murmur);
+        self.sound.murmur(murmur.min(0.9));
+        let danger = if self.tower.warn > 0.0 && self.tower.standing() {
+            self.tower.over_by() as f32
+        } else {
+            0.0
+        };
+        self.sound.tension(danger);
         let rate = if self.still {
             EXPOSURES / 2.0
         } else {
             EXPOSURES
         };
         self.exposure = (t * rate).floor() as i64;
+        let pose = (self.exposure as f64 / HOLD).floor() as i64;
+        if pose != self.pose {
+            self.pose = pose;
+            self.posed.clone_from(&self.tower);
+        }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -345,6 +441,12 @@ impl Toy for Castells {
         let turn = r.signed() * 0.0008 * k;
         // a hand-cranked camera: each exposure a little more or less than the last
         let flicker = 1.0 + 0.05 * r.signed() * k;
+        let diag = (v.size[0] * v.size[0] + v.size[1] * v.size[1]).sqrt();
+        let iris = if self.iris[0] < diag * 1.1 {
+            self.iris[0]
+        } else {
+            0.0
+        };
         let params = BackdropParams {
             time: self.t as f32,
             scale: v.s as f32,
@@ -354,10 +456,14 @@ impl Toy for Castells {
                 weave[1] as f32,
                 turn as f32,
                 (self.exposure.rem_euclid(100_000)) as f32,
-                flicker as f32,
+                if self.still {
+                    -flicker as f32
+                } else {
+                    flicker as f32
+                },
                 self.ppp as f32,
-                if self.still { 1.0 } else { 0.0 },
-                0.85,
+                iris as f32,
+                self.iris[1] as f32,
             ],
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -377,12 +483,13 @@ impl Toy for Castells {
             .iter()
             .map(|&o| if o { '1' } else { '0' })
             .collect();
-        Some(format!("v1 {on} {}", self.game.save()))
+        Some(format!("v2 {on} {}", self.game.save()))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
         let mut it = saved.split_whitespace();
-        if it.next() != Some("v1") {
+        let v = it.next();
+        if v != Some("v1") && v != Some("v2") {
             return;
         }
         if let Some(on) = it.next() {
@@ -391,7 +498,7 @@ impl Toy for Castells {
             }
         }
         if let Some(made) = it.next() {
-            self.game.restore(made);
+            self.game.restore(made, it.next().unwrap_or("0"));
         }
     }
 
@@ -489,5 +596,13 @@ impl Toy for Castells {
         }
     }
 }
+
+/// The sheet the dolls are set on: the picture, and the stencil's quarter-size sheet below it.
+fn sheet_size(size: [u32; 2]) -> [u32; 2] {
+    [size[0], size[1] + size[1].div_ceil(4)]
+}
+
+/// How long a fall's iris stays closed on the pile (s).
+const AFTER_IRIS: f64 = 1.8;
 
 toy_kit::ios_shell!(Castells);

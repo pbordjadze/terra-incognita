@@ -7,8 +7,13 @@
 // blind to red and quick to blue, so the red boards and shirts go dark and the sky burns white; the
 // print's grain new every frame (p0.w), dust and a scratch; the print dyed in a bath of amber tint
 // (p1.w: the tint's strength), and the projector's fall-off.
+// The stencil colour: below the dolls in the same sheet, at a quarter of the picture's size, each seat's dye
+// as a Pathé colourist brushed it through a stencil cut for the frame; it takes the place of the amber bath
+// where it lies, strongly on the light parts of the print and hardly on the dark.
+// The iris: an early camera's iris closing round the thing to watch (p1.z: its radius, px, 0 open; p1.w:
+// its centre's height, px, on the tower's axis).
 // u.scale: pixels a metre; u.center: the axis's foot on the screen (px); p1.y: pixels a point;
-// p1.z: 1 for Reduce Motion (the camera holds still).
+// p1.x: the exposure, negative for Reduce Motion (the camera holds still).
 
 fn sq(x: f32) -> f32 { return x * x; }
 
@@ -47,29 +52,56 @@ fn flat(m: vec2<f32>, ppp: f32, s: f32) -> vec3<f32> {
   if (m.y >= s0 && m.y < s1) {
     let up = (m.y - s0) / (s1 - s0);
     let row_h = mix(0.46, 0.26, up);
-    let row = (m.y - s0) / row_h;
+    let stone = vec3<f32>(0.7, 0.67, 0.6);
+    // the stands are cut into sections by stairways, at uneven spacing; each section has its own crowd: a
+    // colla's supporters sitting together in their shirts, a full block or a thin one, some seats empty
+    let sw = 6.5;
+    let sx = m.x / sw + 0.37;
+    let sec = floor(sx + 0.25 * sin(floor(sx) * 1.7));
+    let in_sec = fract(sx + 0.25 * sin(floor(sx) * 1.7)) * sw;
+    let hs = hash2(vec2<f32>(sec, 11.0));
+    let hs2 = hash2(vec2<f32>(sec, 17.0));
+    let kinds = array<vec3<f32>, 6>(
+      vec3<f32>(0.25, 0.22, 0.2), vec3<f32>(0.75, 0.3, 0.26), vec3<f32>(0.86, 0.83, 0.75),
+      vec3<f32>(0.34, 0.42, 0.66), vec3<f32>(0.5, 0.42, 0.32), vec3<f32>(0.3, 0.55, 0.42));
+    let colla = kinds[u32(hs * 5.99)];
+    // the block's rows: where the colla sits within its section
+    let b_lo = floor(hs2 * 4.0);
+    let b_hi = b_lo + 3.0 + floor(hash2(vec2<f32>(sec, 23.0)) * 6.0);
+    let full = 0.55 + 0.4 * hash2(vec2<f32>(sec, 29.0));
+    var paint = stone * (0.55 + 0.1 * noise2(m * 2.0));
+    // rows not all one height: the painter's lines wander
+    let wob = 0.04 * sin(m.x * 0.9 + sec * 2.1);
+    let row = (m.y - s0 + wob) / row_h;
     let ri = floor(row);
     let fr = fract(row);
-    let stone = vec3<f32>(0.7, 0.67, 0.6);
-    // each row the painter dabbed in people: a body, a head, never evenly spaced
     let seat_w = mix(0.4, 0.24, up);
-    let jx = m.x / seat_w + hash2(vec2<f32>(ri, 3.0)) * 7.0;
-    var paint = stone * (0.55 + 0.1 * noise2(m * 2.0));
+    let jx = m.x / seat_w + hash2(vec2<f32>(ri, 3.0 + sec)) * 7.0;
     for (var k = -1; k <= 1; k = k + 1) {
       let si = floor(jx) + f32(k);
       let h = hash2(vec2<f32>(si, ri));
       let h2 = hash2(vec2<f32>(si + 0.5, ri * 1.3));
-      if (h < 0.1) { continue; }
-      let cx = si + 0.5 + (h2 - 0.5) * 0.5;
+      let h3 = hash2(vec2<f32>(si * 0.7, ri + 5.0));
+      if (h > full) { continue; }
+      let cx = si + 0.5 + (h2 - 0.5) * 0.7;
       let dx = jx - cx;
-      let kinds = array<vec3<f32>, 5>(
-        vec3<f32>(0.25, 0.22, 0.2), vec3<f32>(0.75, 0.3, 0.26), vec3<f32>(0.86, 0.83, 0.75),
-        vec3<f32>(0.34, 0.42, 0.66), vec3<f32>(0.5, 0.42, 0.32));
-      let cloth = kinds[u32(h * 4.99)];
-      let body = length(vec2<f32>(dx * 1.25, (fr - 0.12) * 1.2 / 0.75));
-      let head = length(vec2<f32>(dx * 1.1, (fr - 0.68 - 0.08 * h2) * 1.25));
-      paint = mix(paint, cloth * (0.8 + 0.25 * h2), smoothstep(0.7, 0.4, body));
-      paint = mix(paint, vec3<f32>(0.78, 0.6, 0.5) * (0.85 + 0.2 * h), smoothstep(0.3, 0.16, head));
+      var cloth = kinds[u32(h3 * 5.99)];
+      if (ri >= b_lo && ri <= b_hi && h3 < 0.8) { cloth = colla; }
+      // build: broad or narrow shoulders, sitting low or sitting up, some leaning to talk
+      let wide = 0.75 + 0.6 * h2;
+      let tall = 0.85 + 0.35 * h3;
+      let lean = (h - 0.5) * 0.5;
+      let bx = (dx - lean * (fr - 0.1)) / wide;
+      let by = (fr - 0.1) / (0.62 * tall);
+      // shoulders: squarer than a dome, narrowing to the neck
+      let body = max(abs(bx) * 1.3 + max(by - 0.55, 0.0) * 0.9, abs(by - 0.2) * 1.15);
+      let head = length(vec2<f32>((dx - lean * 0.6) * 1.15, (fr - 0.62 * tall - 0.12) * 1.3));
+      paint = mix(paint, cloth * (0.78 + 0.3 * h2), smoothstep(0.62, 0.5, body));
+      paint = mix(paint, vec3<f32>(0.78, 0.6, 0.5) * (0.8 + 0.25 * h), smoothstep(0.27, 0.17, head));
+    }
+    // the stairway between sections: bare stone steps
+    if (in_sec < 0.55) {
+      paint = stone * (0.82 + 0.12 * select(0.0, 1.0, fract(row * 2.0) < 0.5));
     }
     // the painter kept the stands quiet behind the players: the crowd's colours pulled together
     c = mix(paint, vec3<f32>(0.42, 0.37, 0.33), 0.62) * 0.74;
@@ -102,7 +134,8 @@ fn flat(m: vec2<f32>, ppp: f32, s: f32) -> vec3<f32> {
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let size = u.size;
   let ppp = max(u.p1.y, 1.0);
-  let still = u.p1.z;
+  let still = select(0.0, 1.0, u.p1.x < 0.0);
+  let expo = abs(u.p1.x);
   let e = u.p0.w;
   let s = max(u.scale, 1.0);
   // the film in the gate: a little shift and turn this frame
@@ -111,14 +144,16 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let r = u.p0.z;
   let qs = vec2<f32>(cos(r) * q.x + sin(r) * q.y, -sin(r) * q.x + cos(r) * q.y) + c0 - u.p0.xy;
   let m = vec2<f32>((qs.x - u.center.x) / s, (u.center.y - qs.y) / s);
-  let doll = textureSample(tex, samp, qs / size);
+  let full = vec2<f32>(size.x, size.y + ceil(size.y * 0.25));
+  let doll = textureSample(tex, samp, qs / full);
+  let dye = textureSample(tex, samp, (qs * 0.25 + vec2<f32>(0.0, size.y)) / full);
   var col = flat(m, ppp, s) * (1.0 - doll.a) + doll.rgb;
   // the studio's light: brighter high and to the left, where the glass roof lets in most
   let uv = px / size;
   let lamp = 1.04 - 0.16 * length((uv - vec2<f32>(0.32, 0.25)) * vec2<f32>(0.9, 0.6));
   var lum = ortho(col) * lamp;
   // the exposure, and the stock's curve: a toe in the shadows, the highlights soon blocked
-  lum = clamp(lum * u.p1.x * 1.12, 0.0, 1.0);
+  lum = clamp(lum * expo * 1.12, 0.0, 1.0);
   lum = mix(lum, lum * lum * (3.0 - 2.0 * lum), 0.9);
   // the grain: silver clumps, new each frame
   let cell = floor(px / (1.3 * ppp));
@@ -142,8 +177,19 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the projector's fall-off at the corners
   let vig = length((uv - 0.5) * vec2<f32>(1.0, 0.8)) * 1.35;
   lum = lum * (1.0 - 0.38 * vig * vig * vig);
-  // the tint bath: the dye takes in the clear parts of the print, so the lights go amber, the blacks stay
-  let tint = mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(1.0, 0.78, 0.42), u.p1.w);
+  // the iris, closing round the thing to watch: a soft black edge
+  let ir = u.p1.z;
+  if (ir > 0.5) {
+    let d = length(px - vec2<f32>(u.center.x, u.p1.w));
+    lum = lum * smoothstep(ir, ir * 0.82, d);
+  }
+  // the tint bath: the dye takes in the clear parts of the print, so the lights go amber, the blacks stay;
+  // where a stencil's dye was brushed on, it takes the bath's place
+  var tint = vec3<f32>(1.0, 0.8, 0.47);
+  if (dye.a > 0.002) {
+    let c = clamp(dye.rgb / dye.a, vec3<f32>(0.0), vec3<f32>(1.0));
+    tint = mix(tint, c, clamp(dye.a, 0.0, 1.0));
+  }
   let deep = vec3<f32>(0.05, 0.035, 0.025);
   let out = deep + (tint - deep) * lum;
   return vec4<f32>(out, 1.0);

@@ -46,6 +46,23 @@ pub const SKIN: [f32; 3] = [0.86, 0.64, 0.52];
 pub const HAIR: [f32; 3] = [0.16, 0.11, 0.08];
 /// the colla's shirt: a deep red, which the film sees nearly black
 pub const SHIRT: [f32; 3] = [0.76, 0.24, 0.24];
+/// the same shirt on the folre, standing up out of the pinya's shade into the light: a tone lighter on film
+pub const FOLRE_SHIRT: [f32; 3] = [0.95, 0.52, 0.5];
+
+/// The stencil dyes, one a seat, brushed through a stencil onto each print as Pathé's colourists did: on the
+/// light parts of the picture they show, on the dark ones hardly at all. Chosen to stay apart from each
+/// other and from the amber bath.
+pub const DYES: [[f32; 3]; 6] = [
+    [1.0, 0.34, 0.2],
+    [0.2, 0.78, 0.42],
+    [0.32, 0.5, 1.0],
+    [0.86, 0.36, 0.9],
+    [0.2, 0.86, 0.96],
+    [0.96, 0.94, 0.3],
+];
+
+/// The stencil's sheet is a quarter the picture's size, below it in the same layer (`camera.wgsl`).
+pub const STRIP: f64 = 0.25;
 
 /// The hand that sets the dolls for one exposure.
 pub struct Pen<'a> {
@@ -54,6 +71,10 @@ pub struct Pen<'a> {
     pub rng: Rng,
     /// how far the animator's hand misses a pose this exposure (m)
     pub miss: f64,
+    /// where the stencil's sheet starts (px, the picture's height)
+    pub strip: f64,
+    /// each dye's stencil laid a little off the picture this print (px)
+    pub reg: [[f64; 2]; 6],
 }
 
 /// A doll's pose, all in world metres.
@@ -79,6 +100,8 @@ pub struct Doll {
     pub moved: f64,
     /// shade: further dolls are a little greyer in the haze of the plaza
     pub far: f32,
+    /// a seat's dye brushed on the shirt (a finger's doll)
+    pub dye: Option<u8>,
     /// hidden below the waist by the people in front: only the trunk, arms and head are set
     pub lite: bool,
     /// how much light reaches the legs: inside the pinya they are in the crowd's shadow
@@ -107,6 +130,7 @@ impl Doll {
             turn: 0.0,
             moved: 0.0,
             far: 0.0,
+            dye: None,
             lite: false,
             legs: 1.0,
         }
@@ -169,6 +193,46 @@ fn joint(a: [f64; 2], b: [f64; 2], l1: f64, l2: f64, side: f64) -> ([f64; 2], [f
 }
 
 impl Pen<'_> {
+    /// A stroke of dye through the stencil, from `a` to `b` on the picture (px), `r` its half-width there.
+    pub fn stencil(&mut self, a: [f64; 2], b: [f64; 2], r: f64, dye: u8) {
+        let k = (dye as usize).min(DYES.len() - 1);
+        let o = self.reg[k];
+        let q = |p: [f64; 2]| {
+            [
+                ((p[0] + o[0]) * STRIP) as f32,
+                (self.strip + (p[1] + o[1]) * STRIP) as f32,
+            ]
+        };
+        let c = DYES[k];
+        // the dye spreads a little past the stencil's edge
+        let r = (r * STRIP + 0.5) as f32;
+        self.p.line(q(a), q(b), r, 0.9, [c[0], c[1], c[2], 0.92]);
+    }
+
+    /// A ring of dye, centre `c` and radius `r` on the picture (px).
+    pub fn stencil_ring(&mut self, c: [f64; 2], r: f64, w: f64, dye: u8) {
+        let k = (dye as usize).min(DYES.len() - 1);
+        let o = self.reg[k];
+        let q = [
+            ((c[0] + o[0]) * STRIP) as f32,
+            (self.strip + (c[1] + o[1]) * STRIP) as f32,
+        ];
+        let col = DYES[k];
+        self.p.ring(
+            q,
+            (r * STRIP) as f32,
+            (w * STRIP + 0.6) as f32,
+            0.9,
+            [col[0], col[1], col[2], 0.92],
+        );
+    }
+
+    fn dye_piece(&mut self, a: [f64; 2], b: [f64; 2], z: f64, r: f64, dye: u8) {
+        let pa = self.v.px(a, z);
+        let pb = self.v.px(b, z);
+        self.stencil(pa, pb, r * self.v.s, dye);
+    }
+
     fn nudge(&mut self, p: [f64; 2], k: f64) -> [f64; 2] {
         let m = self.miss * k;
         if m <= 0.0 {
@@ -247,6 +311,10 @@ impl Pen<'_> {
         ];
         self.piece(t(wl), t(wr), z, 0.07 * s, BLACK, far);
         self.piece(t(sh[0]), t(sh[1]), z, 0.075 * s, d.shirt, far);
+        if let Some(k) = d.dye {
+            self.dye_piece(t(belly), t(neck), z, 0.15 * s, k);
+            self.dye_piece(t(sh[0]), t(sh[1]), z, 0.075 * s, k);
+        }
         // arms: upper and fore, elbows down
         for i in 0..2 {
             let hand = self.nudge(d.hands[i], miss);
@@ -255,6 +323,10 @@ impl Pen<'_> {
             self.piece(t(sh[i]), t(elbow), z, 0.055 * s, d.shirt, far);
             self.piece(t(elbow), t(end), z, 0.048 * s, d.shirt, far);
             self.piece(t(end), t(end), z, 0.045 * s, SKIN, far);
+            if let Some(k) = d.dye {
+                self.dye_piece(t(sh[i]), t(elbow), z, 0.055 * s, k);
+                self.dye_piece(t(elbow), t(end), z, 0.048 * s, k);
+            }
         }
         // the head, bowed or up
         let bow = d.bow.clamp(0.0, 1.0);
