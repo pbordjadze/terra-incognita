@@ -278,10 +278,10 @@ impl Toy for Quebrada {
         let k = if self.still { 0.0 } else { 1.0 };
         let mut r = Rng::new(e as u64 ^ 0xCAB0);
         let weave = [
-            (r.next() - 0.5) * 1.6 * self.ppp * k,
-            (r.next() - 0.5) * 1.2 * self.ppp * k,
+            (r.unit() - 0.5) * 1.6 * self.ppp * k,
+            (r.unit() - 0.5) * 1.2 * self.ppp * k,
         ];
-        let flicker = 1.0 + 0.04 * (r.next() - 0.5) * k;
+        let flicker = 1.0 + 0.04 * (r.unit() - 0.5) * k;
         // a dive into white water: the picture blooms for a moment, as an overexposed frame does
         let since = self.t - self.entered;
         let bloom = if self.entry == Grade::White && (0.0..0.4).contains(&since) && !self.still {

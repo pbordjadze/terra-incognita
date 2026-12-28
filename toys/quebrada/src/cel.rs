@@ -140,7 +140,7 @@ impl<'a> Ink<'a> {
     }
     /// A hand-traced wobble of `m` metres, new each drawing.
     pub fn wob(&mut self, m: f64) -> f64 {
-        (self.rng.next() - 0.5) * 2.0 * m
+        (self.rng.unit() - 0.5) * 2.0 * m
     }
 }
 
@@ -230,7 +230,7 @@ pub fn diver(ink: &mut Ink, p: &Pose, tint: f32) {
             let tip = add(hand, fore, 0.16 * f);
             ink.limb(hand, tip, 0.02 * f, mix([0.35, 0.22, 0.12]));
             if tint < 0.5 {
-                let flick = 0.8 + 0.2 * ink.rng.next();
+                let flick = 0.8 + 0.2 * ink.rng.unit();
                 ink.light(tip, 0.22 * f * flick, [1.0, 0.62, 0.22], 0.6);
                 ink.blob(tip, 0.06 * f * flick, [1.0, 0.86, 0.45]);
             }

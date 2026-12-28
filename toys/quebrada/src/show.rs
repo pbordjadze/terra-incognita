@@ -233,13 +233,12 @@ impl Show {
 
     /// The show's clock: the divers come out, the toy plays itself when no one does.
     pub fn run(&mut self, t: f64, sea: &Sea) {
-        if self.playing && t - self.touched > 16.0 {
-            if matches!(self.phase, Phase::Ready { .. } | Phase::Rest { .. }) {
-                // left alone: it plays itself again, and the reader's show stays up until the next
-                self.playing = false;
-                self.new_show(t);
-                self.next_diver(t, 0);
-            }
+        let idle = matches!(self.phase, Phase::Ready { .. } | Phase::Rest { .. });
+        if self.playing && t - self.touched > 16.0 && idle {
+            // left alone: it plays itself again, from a new show
+            self.playing = false;
+            self.new_show(t);
+            self.next_diver(t, 0);
         }
         match self.phase {
             Phase::Walk { since } if t - since > WALK => self.phase = Phase::Ready { since: t },
@@ -305,7 +304,7 @@ impl Show {
     fn play_itself(&mut self, t: f64, since: f64, sea: &Sea) {
         if self.plan.is_none() && t - since > 0.6 {
             let fall = self.fall(sea);
-            let r = self.choice.next();
+            let r = self.choice.unit();
             self.plan = Some(match sea.best_after(t, fall) {
                 // most go well; some early, some late
                 Some((go, _)) if r < 0.62 => go,

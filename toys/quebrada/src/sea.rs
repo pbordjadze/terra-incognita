@@ -52,14 +52,14 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
-    pub fn next(&mut self) -> f64 {
+    pub fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn range(&mut self, a: f64, b: f64) -> f64 {
-        a + (b - a) * self.next()
+        a + (b - a) * self.unit()
     }
 }
 
@@ -134,7 +134,7 @@ impl Sea {
             self.left_in_set -= 1;
             self.next += r.range(4.6, 5.6);
             if self.left_in_set == 0 {
-                self.lull = 1 + (r.next() * 2.0) as u32;
+                self.lull = 1 + (r.unit() * 2.0) as u32;
             }
             r.range(2.6, 3.1) + 1.2 * near
         } else {
@@ -142,9 +142,9 @@ impl Sea {
             self.lull = self.lull.saturating_sub(1);
             r.range(0.4, 1.7)
         };
-        if self.left_in_set == 0 && self.lull == 0 && r.next() < 0.75 {
+        if self.left_in_set == 0 && self.lull == 0 && r.unit() < 0.75 {
             // a set comes after this wave
-            self.set_size = 3 + (r.next() * 2.2) as u32;
+            self.set_size = 3 + (r.unit() * 2.2) as u32;
             self.left_in_set = self.set_size;
         }
         Wave { at, lift }

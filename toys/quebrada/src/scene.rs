@@ -85,7 +85,7 @@ fn crests(ink: &mut Ink, m: &Moment) {
             let mut x = l;
             let mut rr = Rng::new((lift * 1e4) as u64 ^ 0xA5);
             while x < r {
-                let c = if rr.next() < white * 0.8 {
+                let c = if rr.unit() < white * 0.8 {
                     WHITE
                 } else {
                     SEA_LIGHT
@@ -148,12 +148,12 @@ fn gulch(ink: &mut Ink, m: &Moment) {
     if churn > 0.08 {
         let mut rr = Rng::new((m.t * 12.0) as u64);
         for _ in 0..(40.0 * churn) as usize {
-            let x = rr.next().powi(2) * 9.0 - 0.5;
+            let x = rr.unit().powi(2) * 9.0 - 0.5;
             let y = surface(m, x) + rr.range(-0.2, 0.25);
             ink.blob([x, y], rr.range(0.15, 0.45) * churn, WHITE);
         }
         for _ in 0..(26.0 * churn) as usize {
-            let up = rr.next() * 6.0 * churn;
+            let up = rr.unit() * 6.0 * churn;
             ink.wash(
                 [1.4 + rr.range(-0.6, 1.4), m.sea.level(m.t) + up],
                 [1.4 + rr.range(-0.6, 1.4), m.sea.level(m.t) + up],
@@ -351,7 +351,7 @@ fn bubbles(ink: &mut Ink, m: &Moment) {
         let x = LAND + 0.6 * born + rr.range(-0.4, 0.4) + 0.1 * (age * 8.0).sin();
         let y = m.sea.level(m.entered) - 2.6 * smooth(0.0, 0.7, born) + 1.6 * age;
         if y < surface(m, x) - 0.1 {
-            ink.limb([x, y], [x, y], 0.06 + 0.04 * rr.next(), WHITE);
+            ink.limb([x, y], [x, y], 0.06 + 0.04 * rr.unit(), WHITE);
         }
     }
 }
@@ -480,7 +480,7 @@ fn crowd(ink: &mut Ink, m: &Moment) {
     let mut rr = Rng::new(5);
     for i in 0..n {
         let x = l + 1.0 + (r - l - 1.0) * i as f64 / n as f64 + rr.range(-0.4, 0.4);
-        let near = rr.next();
+        let near = rr.unit();
         let bounce = (roar * (m.t * 9.0 + i as f64).sin().abs() * 0.4)
             + m.cheer * 0.05 * (m.t * 3.0 + i as f64).sin();
         let y = CROWD - 0.6 * near + bounce;
@@ -516,7 +516,7 @@ fn crowd(ink: &mut Ink, m: &Moment) {
         ink.blob([x + 0.38 * s, y - 0.05 * s], 0.08 * s, cel::SKIN);
         let thrown = roar > 0.0 && i % 3 == 1;
         if !thrown {
-            sombrero(ink, [x, y + 0.18 * s], s, rr.next() > 0.4);
+            sombrero(ink, [x, y + 0.18 * s], s, rr.unit() > 0.4);
         }
         ink.rigid = None;
     }
