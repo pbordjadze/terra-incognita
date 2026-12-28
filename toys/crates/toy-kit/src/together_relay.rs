@@ -1,8 +1,9 @@
 //! The relay in memory, for the checks: several hosts in one process (a plan's `friend`, the monkey's), as
 //! if each were on its own phone, their sockets to one relay that does what `tools/together/room.mjs` does,
-//! each word arriving `lag` seconds after it was sent.
+//! each word arriving `lag` seconds after it was sent. Round a big screen (`together_screen.rs`) as the relay
+//! does: the screen's seat told to all, a pad's words to the screen only, the screen's to every pad.
 
-use super::{Ask, Op, MOST, MOST_TEXT};
+use super::{Ask, Op, MOST_ROOM, MOST_TEXT};
 use std::collections::BTreeMap;
 
 /// One phone's socket.
@@ -12,6 +13,9 @@ pub type Phone = usize;
 struct Room {
     most: u8,
     seats: BTreeMap<u8, Phone>,
+    /// A screen has been in this room (it is played round one), and its seat while it is here.
+    screened: bool,
+    screen: Option<u8>,
 }
 
 /// A relay and the words on their way.
@@ -79,10 +83,17 @@ impl Relay {
     }
 
     fn arrive(&mut self, p: Phone, path: &str, now: f64, out: &mut Vec<(Phone, Ask)>) {
-        let (room, most) = match path.split_once("?most=") {
-            Some((r, m)) => (r.to_string(), m.parse::<u8>().unwrap_or(2).clamp(2, MOST)),
-            None => (path.to_string(), 2),
-        };
+        let (room, query) = path.split_once('?').unwrap_or((path, ""));
+        let room = room.to_string();
+        let mut most = 2;
+        let mut screen = false;
+        for kv in query.split('&') {
+            match kv.split_once('=') {
+                Some(("most", m)) => most = m.parse::<u8>().unwrap_or(2).clamp(2, MOST_ROOM),
+                Some(("screen", "1")) => screen = true,
+                _ => {}
+            }
+        }
         out.push((p, Ask::Opened));
         let r = self.rooms.entry(room.clone()).or_insert_with(|| Room {
             most,
@@ -94,10 +105,14 @@ impl Relay {
             return;
         };
         r.seats.insert(seat, p);
+        if screen && r.screen.is_none() {
+            r.screen = Some(seat);
+            r.screened = true;
+        }
         self.on.insert(p, (room.clone(), Some(seat)));
         let here = self.here(&room);
-        out.push((p, Ask::Got(format!(r#"{{"you":{seat},"here":{here}}}"#))));
-        self.tell_others(&room, p, format!(r#"{{"here":{here}}}"#), now);
+        out.push((p, Ask::Got(format!(r#"{{"you":{seat},{here}}}"#))));
+        self.tell_others(&room, p, format!("{{{here}}}"), now, None);
     }
 
     fn pass(&mut self, p: Phone, text: String, now: f64) {
@@ -108,7 +123,17 @@ impl Relay {
             return;
         }
         let m = serde_json::json!({ "from": seat, "m": text }).to_string();
-        self.tell_others(&room, p, m, now);
+        // (round a big screen a pad speaks to the screen only; the screen to every pad)
+        let only = self
+            .rooms
+            .get(&room)
+            .filter(|r| r.screened && r.screen != Some(seat))
+            .map(|r| r.screen);
+        match only {
+            Some(None) => {}
+            Some(Some(s)) => self.tell_others(&room, p, m, now, Some(s)),
+            None => self.tell_others(&room, p, m, now, None),
+        }
     }
 
     fn leave(&mut self, p: Phone, now: f64) {
@@ -121,6 +146,9 @@ impl Relay {
         if let Some(r) = self.rooms.get_mut(&room) {
             if let Some(s) = seat {
                 r.seats.remove(&s);
+                if r.screen == Some(s) {
+                    r.screen = None;
+                }
             }
             if r.seats.is_empty() {
                 self.rooms.remove(&room);
@@ -128,23 +156,35 @@ impl Relay {
             }
         }
         let here = self.here(&room);
-        self.tell_others(&room, p, format!(r#"{{"here":{here}}}"#), now);
+        self.tell_others(&room, p, format!("{{{here}}}"), now, None);
     }
 
+    /// `"here":[..]`, and round a big screen `,"screen":<seat or -1>`.
     fn here(&self, room: &str) -> String {
-        let seats: Vec<u8> = self
-            .rooms
-            .get(room)
-            .map(|r| r.seats.keys().copied().collect())
-            .unwrap_or_default();
-        serde_json::to_string(&seats).unwrap_or_else(|_| "[]".into())
+        let Some(r) = self.rooms.get(room) else {
+            return r#""here":[]"#.into();
+        };
+        let seats: Vec<u8> = r.seats.keys().copied().collect();
+        let here = serde_json::to_string(&seats).unwrap_or_else(|_| "[]".into());
+        if r.screened {
+            let s = r.screen.map_or(-1, i16::from);
+            format!(r#""here":{here},"screen":{s}"#)
+        } else {
+            format!(r#""here":{here}"#)
+        }
     }
 
-    fn tell_others(&mut self, room: &str, p: Phone, text: String, now: f64) {
+    /// Tells everyone in `room` but phone `p` (or only `seat`).
+    fn tell_others(&mut self, room: &str, p: Phone, text: String, now: f64, seat: Option<u8>) {
         let Some(r) = self.rooms.get(room) else {
             return;
         };
-        for q in r.seats.values().copied().filter(|q| *q != p) {
+        let to = r
+            .seats
+            .iter()
+            .filter(|(s, _)| seat.is_none_or(|only| **s == only))
+            .map(|(_, q)| *q);
+        for q in to.filter(|q| *q != p) {
             self.going
                 .push((now + self.lag, Going::To(q, Ask::Got(text.clone()))));
         }

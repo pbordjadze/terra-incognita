@@ -1,6 +1,6 @@
 // The relay's rules, checked against a running relay (relay.mjs here, or the Worker once deployed): three sockets
 // in one room of two (the third refused), texts passed with their seat and never back to the sender, junk and long
-// texts dropped, a departure told, a free seat taken again. Node 22's own WebSocket; no packages.
+// texts dropped, a departure told, a free seat taken again; and round a big screen, who hears whom. Node 22's own WebSocket; no packages.
 //
 //   node tools/together/relay.mjs & node tools/together/relay_check.mjs [ws://127.0.0.1:8787]
 
@@ -43,5 +43,23 @@ expect(JSON.stringify(d.got[0]) === '{"you":0,"here":[0,1]}', `the free seat is 
 const bad = open('/v1/relaycheck/AEIO'); const r = await Promise.race([bad.opened.then(() => 'open', () => 'refused'), bad.closed.then(() => 'refused')]);
 expect(r === 'refused', 'a code that is no code is refused');
 b.ws.close(); d.ws.close();
+
+// round a big screen: the screen's seat told to all, a pad heard by the screen only, the screen by every pad
+const big = `/v1/relaycheck/${code()}?most=12`;
+const s = open(big + '&screen=1'); await s.opened; await wait(150);
+const p = open(big); await p.opened; await wait(150);
+const q = open(big); await q.opened; await wait(150);
+expect(JSON.stringify(s.got[0]) === '{"you":0,"here":[0],"screen":0}', `the screen is told it is: ${JSON.stringify(s.got[0])}`);
+expect(JSON.stringify(q.got[0]) === '{"you":2,"here":[0,1,2],"screen":0}', `a pad is told where the screen is: ${JSON.stringify(q.got[0])}`);
+p.ws.send('"pad"'); s.ws.send('"screen"');
+await wait(250);
+const heard = x => x.got.filter(m => 'from' in m).map(m => m.m);
+expect(JSON.stringify(heard(s)) === '["\\"pad\\""]', `the screen hears the pad: ${JSON.stringify(heard(s))}`);
+expect(JSON.stringify(heard(q)) === '["\\"screen\\""]', `a pad hears the screen, not the other pad: ${JSON.stringify(heard(q))}`);
+s.ws.close(); await s.closed; await wait(200);
+expect(p.got.some(m => JSON.stringify(m) === '{"here":[1,2],"screen":-1}'), 'the pads are told the screen is away');
+const s2 = open(big + '&screen=1'); await s2.opened; await wait(150);
+expect(JSON.stringify(s2.got[0]) === '{"you":0,"here":[0,1,2],"screen":0}', `the screen comes back as the screen: ${JSON.stringify(s2.got[0])}`);
+p.ws.close(); q.ws.close(); s2.ws.close();
 console.log(failed ? `${failed} failed` : 'all ok');
 process.exit(failed ? 1 : 0);

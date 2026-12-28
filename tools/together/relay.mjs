@@ -65,7 +65,7 @@ server.on('upgrade', (req, sock) => {
   let seat = null;
   later(() => {
     if (sock.destroyed) return;
-    seat = room.arrive(sock, at.most);
+    seat = room.arrive(sock, at.most, at.screen);
     console.log(`${at.room}: ${seat === null ? 'full, refused' : `seat ${seat} in`}; here ${JSON.stringify(room.here())}`);
     if (seat === null) later(() => sock.end(frame('', 8)));
   });

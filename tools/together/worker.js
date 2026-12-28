@@ -35,6 +35,8 @@ export class Rooms {
       if (a && Number.isInteger(a.seat)) {
         room.seats.set(a.seat, ws);
         room.most = a.most;
+        if (a.screen) room.screen = a.seat;
+        if (a.screened) room.screened = true;
       }
     }
     return room;
@@ -46,9 +48,18 @@ export class Rooms {
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server);
     const room = this.room();
-    const seat = room.arrive(server, at.most);
+    const seat = room.arrive(server, at.most, at.screen);
     if (seat === null) server.close(1008, 'full');
-    else server.serializeAttachment({ seat, most: room.most, second: 0, n: 0 });
+    else {
+      server.serializeAttachment({ seat, most: room.most, screen: room.screen === seat, screened: room.screened, second: 0, n: 0 });
+      // (the others' sockets learn the room is a screen's, so a woken room still knows when its screen is away)
+      if (room.screened) {
+        for (const ws of this.state.getWebSockets()) {
+          const b = ws.deserializeAttachment();
+          if (b && !b.screened) ws.serializeAttachment({ ...b, screened: true });
+        }
+      }
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -76,8 +87,7 @@ export class Rooms {
     const room = this.room();
     if (a && Number.isInteger(a.seat)) {
       // (the closing socket may still be listed)
-      room.seats.delete(a.seat);
-      if (room.seats.size) room.tell(null, JSON.stringify({ here: room.here() }));
+      room.leave(a.seat);
     }
     try { ws.close(1000, 'bye'); } catch { /* closed */ }
   }

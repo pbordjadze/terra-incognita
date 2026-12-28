@@ -332,6 +332,9 @@ fn full_chrome() -> Chrome {
             state: crate::together::State::Open,
             code: Some("BKTW".into()),
             here: 2,
+            screen: true,
+            role: crate::together::Role::Screen,
+            join: crate::together::screen::Join::new("howl", "BKTW"),
         }),
     }
 }

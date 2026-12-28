@@ -37,22 +37,39 @@ const RETRY: f64 = 2.0;
 const TRIES: u32 = 5;
 /// How long a join from a link waits for its toy to open (seconds).
 const PENDING: f64 = 30.0;
-/// The most a toy can be played by at once.
+/// The most a toy played by friends can be played by at once.
 pub const MOST: u8 = 8;
+/// The most in a room around one big screen (`Together::room`): the screen and its phones.
+pub const MOST_ROOM: u8 = 16;
 
 /// What a toy that can be played together says (`Toy::together`): its id (the room's first half, so a
-/// code is one toy's) and how many may play at once (2 to `MOST`).
+/// code is one toy's) and how many may play at once (2 to `MOST`; to `MOST_ROOM` round a big screen).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Together {
     pub game: String,
     pub most: u8,
+    /// Played round one big screen (`room` below): the device that starts the game shows it to the room,
+    /// and everyone else's phone, joined by its code, is a pad in their hand (`Line::role`).
+    #[serde(default)]
+    pub screen: bool,
 }
 
 impl Together {
+    /// Friends, each on their own phone, all seeing the game.
     pub fn new(game: &str, most: u8) -> Together {
         Together {
             game: game.to_string(),
             most: most.clamp(2, MOST),
+            screen: false,
+        }
+    }
+
+    /// A room round one big screen (a TV, a laptop, an iPad): the screen and up to `most - 1` phones.
+    pub fn room(game: &str, most: u8) -> Together {
+        Together {
+            game: game.to_string(),
+            most: most.clamp(2, MOST_ROOM),
+            screen: true,
         }
     }
 }
@@ -135,6 +152,8 @@ pub struct Wire {
     pub from: Option<u8>,
     pub m: Option<String>,
     pub full: bool,
+    /// In a room round a big screen: the screen's seat, or -1 while it is away (`room.mjs`).
+    pub screen: Option<i16>,
 }
 
 /// What the frame shows of it (`chrome::Chrome::together`): the toy can be played by `most`; the line's
@@ -146,6 +165,24 @@ pub struct Shown {
     pub state: State,
     pub code: Option<String>,
     pub here: usize,
+    /// Played round a big screen (`Together::room`): this device's part, and what the screen shows the room
+    /// so phones can join (`screen::Join`), while it is the screen.
+    pub screen: bool,
+    pub role: Role,
+    pub join: Option<screen::Join>,
+}
+
+/// A device's part in a room round a big screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    /// No room, or friends each on their own phone (`Together::new`).
+    #[default]
+    Alone,
+    /// The big screen everyone looks at: it keeps the game.
+    Screen,
+    /// A phone in someone's hand, a controller for the screen.
+    Pad,
 }
 
 /// The line to the others (`Ctx::together`).
@@ -171,6 +208,10 @@ pub struct Line {
     most: u8,
     /// Codes made here: a seed for the next (the host's clock mixes in).
     made: u64,
+    /// Round a big screen: whether this device asked to be it, and the screen's seat while it is here.
+    as_screen: bool,
+    room_toy: bool,
+    screen_at: Option<u8>,
 }
 
 impl Line {
@@ -205,13 +246,48 @@ impl Line {
         self.here().iter().copied().filter(move |s| Some(*s) != me)
     }
 
-    /// Whether you keep the shared world: alone, or the lowest seat here. One keeper at a time sends what
-    /// everyone should agree on (where the ship is, the round's score); when they leave, the next is.
+    /// Whether you keep the shared world: alone, or the lowest seat here (round a big screen, the screen;
+    /// a pad never does). One keeper at a time sends what everyone should agree on (where the ship is, the
+    /// round's score); when they leave, the next is.
     pub fn keeper(&self) -> bool {
-        match self.me() {
-            Some(me) => self.here.first().is_none_or(|lo| *lo >= me),
-            None => true,
+        match (self.me(), self.role()) {
+            (_, Role::Pad) => false,
+            (Some(me), _) => self.here.first().is_none_or(|lo| *lo >= me),
+            (None, _) => true,
         }
+    }
+
+    /// This device's part round a big screen: `Screen`, a `Pad`, or `Alone` (no room, or a friends' game).
+    /// A device that asked to be the screen is it from the moment it asks, so it can show the code.
+    pub fn role(&self) -> Role {
+        match self.state {
+            State::Alone | State::Full => Role::Alone,
+            _ if !self.room_toy => Role::Alone,
+            _ if self.as_screen => Role::Screen,
+            _ => Role::Pad,
+        }
+    }
+
+    /// The screen's seat while it is in the room (a pad sends to it, and hears only it).
+    pub fn screen(&self) -> Option<u8> {
+        (self.state == State::Open)
+            .then_some(self.screen_at)
+            .flatten()
+    }
+
+    /// The phones in the room now, the screen left out (round a big screen; else everyone here).
+    pub fn pads(&self) -> impl Iterator<Item = u8> + '_ {
+        let s = self.screen();
+        self.here().iter().copied().filter(move |p| Some(*p) != s)
+    }
+
+    /// What the screen shows the room so a phone can join: the link and its QR code, while this is the
+    /// screen and has a code.
+    pub fn join(&self) -> Option<screen::Join> {
+        (self.role() == Role::Screen)
+            .then(|| self.game.as_deref().zip(self.code.as_deref()))
+            .flatten()
+            .and_then(|(g, c)| screen::Join::new(g, c))
     }
 
     /// The room's code, while there is one.
@@ -251,6 +327,9 @@ impl Line {
             state: self.state,
             code: self.code.clone(),
             here: self.here().len().max(1),
+            screen: t.screen,
+            role: self.role(),
+            join: self.join(),
         }
     }
 
@@ -260,12 +339,12 @@ impl Line {
         match (a, t) {
             (Ask::Start, Some(t)) => {
                 let code = self.make_code();
-                self.open(t, code);
+                self.open(t, code, t.screen);
             }
             (Ask::Join(code), t) => {
                 let Some(code) = clean(&code) else { return };
                 match t {
-                    Some(t) => self.open(t, code),
+                    Some(t) => self.open(t, code, false),
                     None => self.pending = Some((code, self.now)),
                 }
             }
@@ -295,7 +374,7 @@ impl Line {
                     self.leave();
                 }
                 if let Some((code, _)) = self.pending.take() {
-                    self.open(t, code);
+                    self.open(t, code, false);
                 }
                 self.most = t.most;
             }
@@ -316,7 +395,7 @@ impl Line {
                     self.state = State::Opening;
                     self.lost_at = None;
                     self.ops.push(Op::Open {
-                        path: path(&g, &c, self.most),
+                        path: screen::path(&g, &c, self.most, self.as_screen),
                     });
                 }
             }
@@ -345,6 +424,9 @@ impl Line {
         inner.game.clone_from(&self.game);
         inner.me = self.me;
         inner.here.clone_from(&self.here);
+        inner.as_screen = self.as_screen;
+        inner.room_toy = self.room_toy;
+        inner.screen_at = self.screen_at;
         inner.inbox.extend(self.inbox.drain(..));
         while inner.inbox.len() > INBOX {
             inner.inbox.pop_front();
@@ -352,13 +434,15 @@ impl Line {
         inner.news.append(&mut self.news);
     }
 
-    fn open(&mut self, t: &Together, code: String) {
+    fn open(&mut self, t: &Together, code: String, as_screen: bool) {
         if self.state != State::Alone {
             self.leave();
         }
         self.most = t.most;
+        self.room_toy = t.screen;
+        self.as_screen = as_screen && t.screen;
         self.ops.push(Op::Open {
-            path: path(&t.game, &code, t.most),
+            path: screen::path(&t.game, &code, t.most, self.as_screen),
         });
         self.game = Some(t.game.clone());
         self.code = Some(code);
@@ -377,12 +461,15 @@ impl Line {
         self.state = State::Alone;
         self.code = None;
         self.game = None;
+        self.as_screen = false;
+        self.room_toy = false;
         self.part();
     }
 
     /// Everyone else gone from your side (a leave, a drop, a refusal).
     fn part(&mut self) {
         self.me = None;
+        self.screen_at = None;
         self.here.clear();
         self.inbox.clear();
         self.sent.clear();
@@ -416,7 +503,9 @@ impl Line {
             self.state = State::Full;
             return;
         }
-        if let Some(you) = w.you.filter(|s| *s < MOST) {
+        // (seats past the room's own `most` are junk)
+        let cap = self.most.clamp(2, MOST_ROOM);
+        if let Some(you) = w.you.filter(|s| *s < cap) {
             let was = self.state == State::Open;
             self.me = Some(you);
             self.state = State::Open;
@@ -425,27 +514,11 @@ impl Line {
                 self.news.push(News::Joined(you));
             }
         }
-        if let Some(mut here) = w.here.filter(|_| self.state == State::Open) {
-            here.retain(|s| *s < MOST);
-            here.sort_unstable();
-            here.dedup();
-            if let Some(me) = self.me {
-                if !here.contains(&me) {
-                    here.push(me);
-                    here.sort_unstable();
-                }
-            }
-            for s in &here {
-                if !self.here.contains(s) && Some(*s) != self.me {
-                    self.news.push(News::Came(*s));
-                }
-            }
-            for s in &self.here {
-                if !here.contains(s) {
-                    self.news.push(News::Went(*s));
-                }
-            }
-            self.here = here;
+        if let Some(here) = w.here.filter(|_| self.state == State::Open) {
+            self.got_here(here, cap);
+        }
+        if let Some(at) = w.screen.filter(|_| self.state == State::Open) {
+            self.got_screen(at, cap);
         }
         if let (Some(from), Some(text)) = (w.from, w.m) {
             if self.state == State::Open && Some(from) != self.me && text.len() <= MOST_TEXT {
@@ -457,6 +530,41 @@ impl Line {
         }
         if self.news.len() > INBOX {
             self.news.drain(..self.news.len() - INBOX);
+        }
+    }
+
+    /// Who is here now, as the relay says (`Came`, `Went` for the difference).
+    fn got_here(&mut self, mut here: Vec<u8>, cap: u8) {
+        here.retain(|s| *s < cap);
+        here.sort_unstable();
+        here.dedup();
+        if let Some(me) = self.me {
+            if !here.contains(&me) {
+                here.push(me);
+                here.sort_unstable();
+            }
+        }
+        for s in &here {
+            if !self.here.contains(s) && Some(*s) != self.me {
+                self.news.push(News::Came(*s));
+            }
+        }
+        for s in &self.here {
+            if !here.contains(s) {
+                self.news.push(News::Went(*s));
+            }
+        }
+        self.here = here;
+    }
+
+    /// Where the room's big screen is, as the relay says (-1: away).
+    fn got_screen(&mut self, at: i16, cap: u8) {
+        self.screen_at = u8::try_from(at)
+            .ok()
+            .filter(|s| *s < cap && self.here.contains(s));
+        // (another device is the screen already: this one plays as a pad)
+        if self.screen_at.is_some() && self.screen_at != self.me {
+            self.as_screen = false;
         }
     }
 
@@ -491,13 +599,11 @@ pub fn clean(code: &str) -> Option<String> {
 
 /// The relay's path for a room, with how many it takes (the first in sets it; 2 to `MOST`).
 pub fn path(game: &str, code: &str, most: u8) -> String {
-    let game: String = game
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
-        .take(32)
-        .collect();
-    format!("/v1/{game}/{code}?most={}", most.clamp(2, MOST))
+    screen::path(game, code, most.min(MOST), false)
 }
+
+#[path = "together_screen.rs"]
+pub mod screen;
 
 #[path = "together_relay.rs"]
 pub mod relay;
