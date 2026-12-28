@@ -9,15 +9,29 @@
 
 fn sq(x: f32) -> f32 { return x * x; }
 
-fn cloud(px: vec2<f32>) -> f32 {
-  if (u.p1.w < 0.5) { return 0.0; }
+// a cumulus seen from below: lobes heaped along its path, billowed at the edge (in its own units, its
+// half-sizes 1); x the signed distance to its edge (negative inside), y how deep inside
+const LOBES = array<vec3<f32>, 7>(
+  vec3<f32>(-0.58, 0.08, 0.40), vec3<f32>(-0.22, -0.12, 0.50), vec3<f32>(0.18, 0.04, 0.55),
+  vec3<f32>(0.56, -0.10, 0.40), vec3<f32>(0.02, 0.30, 0.36), vec3<f32>(-0.36, -0.34, 0.28),
+  vec3<f32>(0.40, 0.30, 0.30));
+
+fn cloud(px: vec2<f32>) -> vec2<f32> {
+  if (u.p1.w < 0.5) { return vec2<f32>(1.0, 0.0); }
   let a = u.p1.x;
   let q = px - u.p0.xy;
-  let x = (q.x * cos(a) + q.y * sin(a)) / u.p0.z;
-  let y = (-q.x * sin(a) + q.y * cos(a)) / u.p0.w;
-  let wob = (noise2(px / (60.0 * u.p1.y)) - 0.5) * 0.35 + (noise2(px / (17.0 * u.p1.y)) - 0.5) * 0.12;
-  let r = length(vec2<f32>(x, y)) + wob;
-  return clamp(1.0 - (r - 0.55) / 0.45, 0.0, 1.0);
+  let n = vec2<f32>((q.x * cos(a) + q.y * sin(a)) / u.p0.z, (-q.x * sin(a) + q.y * cos(a)) / u.p0.w);
+  var d = 10.0;
+  for (var i = 0; i < 7; i = i + 1) {
+    let l = LOBES[i];
+    let e = length(n - l.xy) - l.z;
+    // a smooth union, so the lobes heap rather than overlap
+    let h = clamp(0.5 + 0.5 * (d - e) / 0.12, 0.0, 1.0);
+    d = mix(d, e, h) - 0.12 * h * (1.0 - h);
+  }
+  let k = 1.0 / (40.0 * u.p1.y);
+  d = d + (noise2(px * k) - 0.5) * 0.10 + (noise2(px * k * 3.1 + 5.0) - 0.5) * 0.04;
+  return vec2<f32>(d, clamp(-d / 0.35, 0.0, 1.0));
 }
 
 // density from exposure: a logistic in log10 E (fog 0.08, most 2.6)
@@ -38,10 +52,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let t = textureSampleLevel(tex, samp, px / u.size, 0.0);
   let packed = min(t.r, 0.995);
   var sky = packed / (1.0 - packed);
-  let c = cloud(px);
-  // the cloud hid the sky's light; its underside caught a little of the town's
-  let lit = 0.04 + 0.16 * (0.65 * noise2(px / (46.0 * u.p1.y)) + 0.35 * noise2(px / (19.0 * u.p1.y) + 7.0));
-  sky = sky * (1.0 - c * 0.93) + c * lit;
+  let cl = cloud(px);
+  let c = smoothstep(0.025, -0.025, cl.x);
+  // the cloud hid the sky's light; its underside caught the town's, most where it is thick, in billows,
+  // and its thin edge caught a little more where the light came through
+  let billow = 0.6 * noise2(px / (34.0 * u.p1.y)) + 0.4 * noise2(px / (13.0 * u.p1.y) + 7.0);
+  let lit = 0.10 + 0.55 * cl.y * billow + 0.12 * exp(-sq(cl.x / 0.05));
+  sky = sky * (1.0 - c * 0.96) + c * lit;
   let e = sky + t.g * 1.6 + t.b * 7.0 + reseau(px) * 0.8;
   var d = density(e);
   // the silver's grain: finer on the Special Rapid plates, clumping most in the middle tones

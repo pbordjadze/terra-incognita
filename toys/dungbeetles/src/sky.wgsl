@@ -5,7 +5,9 @@
 // star is three images (the Cape's 6 minutes, 3 minutes and 20 seconds), shifted north between them
 // (u.p0.z pixels). Written as exposure E packed into the red channel as E / (1 + E), for develop.wgsl.
 
-const L0: f32 = 306.0;
+// the galactic longitude at the screen's middle: Crux and the Coalsack off to one side of the pile, the
+// Pointers (α and β Centauri) nearer it
+const L0: f32 = 311.0;
 
 fn fbm(p: vec2<f32>) -> f32 {
   var s = 0.0;
@@ -46,7 +48,7 @@ fn band(lb: vec2<f32>) -> f32 {
   let mottle = 0.45 + 0.75 * fbm(lb * vec2<f32>(0.55, 0.8) + vec2<f32>(3.0, 1.0));
   let lanes = smoothstep(0.42, 0.68, fbm(lb * vec2<f32>(0.35, 1.1) + vec2<f32>(11.0, 4.0)));
   let rift = 1.0 - 0.75 * lanes * exp(-sq((b + 1.2) / 3.0));
-  let coal = 1.0 - 0.9 * smoothstep(1.0, 0.45, length((lb - vec2<f32>(302.8, 0.4)) / vec2<f32>(3.4, 2.7)));
+  let coal = 1.0 - 0.6 * smoothstep(1.0, 0.35, length((lb - vec2<f32>(302.8, 0.4)) / vec2<f32>(3.4, 2.7)) + 0.25 * fbm(lb * 0.9));
   // the Carina nebula's glow at the edge
   let carina = 1.6 * exp(-sq(length(lb - vec2<f32>(287.6, -0.6)) / 1.6));
   return core * mottle * rift * coal + carina;

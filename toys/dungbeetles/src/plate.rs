@@ -11,9 +11,9 @@
 
 use crate::beetle::{Ball, Beetle, Doing};
 use crate::game::{dir, Game, BALL_R, HOME, PILE_R};
+use crate::ink::{self, Score};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::paint::Painter;
-use toy_kit::rounds::tally;
 use toy_kit::Ctx;
 
 const COPY: &str = "fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> { return textureSampleLevel(tex, samp, px / u.size, 0.0); }";
@@ -27,12 +27,6 @@ const RESEAU: f64 = 78.0;
 /// The beetles drawn this much larger than the units.
 const BODY: f64 = 1.25;
 
-/// What the frame draws, beyond the game: which seats' marks, the rounds each has, the first-to.
-pub struct Score {
-    pub scores: [u32; 2],
-    pub first_to: u32,
-}
-
 pub struct Plate {
     /// the sky's exposure, made once for the screen (it is the same sky every round)
     sky_tex: wgpu::TextureView,
@@ -44,6 +38,8 @@ pub struct Plate {
     copy: Backdrop,
     develop: Backdrop,
     painter: Painter,
+    /// the measurers' ink, over the developed plate
+    ink: Painter,
     pub size: [u32; 2],
     pub ppp: f64,
     /// A new plate is due (a round began, the screen changed).
@@ -101,6 +97,7 @@ impl Plate {
             plate,
             frame,
             painter: Painter::new(&ctx.gpu),
+            ink: Painter::new(&ctx.gpu),
             size: [ctx.width.max(1), ctx.height.max(1)],
             ppp: ctx.ppp,
             fresh: true,
@@ -190,7 +187,7 @@ impl Plate {
             self.size,
             &BackdropParams::default(),
         );
-        self.now(g, score, dancer);
+        self.now(g, dancer);
         self.painter
             .render(&ctx.gpu, &mut enc, &self.frame, self.size, None);
         let c = &g.cloud;
@@ -211,6 +208,8 @@ impl Plate {
         };
         self.develop
             .render(&ctx.gpu, &mut enc, target, self.size, &params);
+        ink::draw(&mut self.ink, k, g, score);
+        self.ink.render(&ctx.gpu, &mut enc, target, self.size, None);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -255,9 +254,8 @@ impl Plate {
         }
     }
 
-    /// What is drawn now: the pile, balls, beetles and the ink marks of the score.
-    fn now(&mut self, g: &Game, score: &Score, dancer: Option<usize>) {
-        let k = self.ppp as f32;
+    /// What is drawn now: the pile, balls and beetles.
+    fn now(&mut self, g: &Game, dancer: Option<usize>) {
         let u = g.u;
         self.pile(g);
         for b in &g.balls {
@@ -270,29 +268,6 @@ impl Plate {
                 0.0
             };
             self.beetle(b, u, jig, Some(i) == dancer);
-        }
-        for i in 0..2 {
-            let marks = tally(
-                g.seats.seat(i),
-                score.scores[i],
-                score.first_to,
-                30.0 * u,
-                24.0 * u,
-            );
-            for m in marks {
-                let at = px(m.at, k);
-                self.painter.glow_ring(
-                    at,
-                    7.5 * u as f32 * k,
-                    1.1 * u as f32 * k,
-                    0.8 * k,
-                    [0.0, 0.0, 1.0, 0.8],
-                );
-                if m.won {
-                    self.painter
-                        .glow(at, at, 4.6 * u as f32 * k, k, [0.0, 0.0, 1.0, 0.5]);
-                }
-            }
         }
     }
 

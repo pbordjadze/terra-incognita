@@ -54,7 +54,7 @@ impl Game {
     fn roll_aim(&mut self, i: usize) -> Option<[f64; 2]> {
         let k = self.beetles[i].ball?;
         let p = self.balls.get(k)?.p;
-        if self.on[STEAL] {
+        if self.on[STEAL] && self.cooldown <= 0.0 {
             if let Some(rb) = self.rival_ball(i) {
                 let behind = self.to_go(i) - self.to_go(1 - i);
                 let near = dist(p, rb) < 160.0 * self.u;
@@ -76,7 +76,7 @@ impl Game {
     fn run_aim(&mut self, i: usize) -> [f64; 2] {
         let p = self.beetles[i].p;
         let fetch = self.fetch(i);
-        if self.on[STEAL] && self.beetles[i].raids > 0 {
+        if self.on[STEAL] && self.cooldown <= 0.0 && self.beetles[i].raids > 0 {
             if let Some(rb) = self.rival_ball(i) {
                 if dist(p, rb) < dist(p, fetch) * 0.6 {
                     self.beetles[i].raids -= 1;

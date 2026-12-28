@@ -198,6 +198,12 @@ impl Game {
             b.bearing = angle_to(from, t);
         }
         b.heading = b.bearing + b.err;
+        self.bearings[i] = crate::game::Bearing {
+            p: ball.map(|x| x.p).unwrap_or(b.p),
+            angle: b.heading,
+            age: 0.0,
+        };
+        let b = &mut self.beetles[i];
         b.doing = if ball.is_some() {
             Doing::Rolling
         } else {
@@ -254,6 +260,7 @@ impl Game {
         if self.trails.len() < crate::game::TRAILS {
             self.trails.push((from, ball.p, ball.r * 0.24));
         }
+        self.record(i, ball.p);
         let b = &mut self.beetles[i];
         b.gait += dt * 10.0;
         b.place_behind(&ball, self.u);

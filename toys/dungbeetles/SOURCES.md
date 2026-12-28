@@ -34,7 +34,7 @@ steering by the Milky Way. Everything is made by code; nothing is bundled or fet
 ### What is the toy's, not the beetles'
 
 - Two players and the score. A finger chooses a beetle's bearing; real beetles choose their own.
-- The numbers: rolling speed (64 points a second), the compass's drift (0.16 rad/√s under the stars, 1.5
+- The numbers: no meeting at the pile for the round's first 2.2 s, the first dance 1.1 s, rolling speed (64 points a second), the compass's drift (0.16 rad/√s under the stars, 1.5
   under full cloud, set so a crossing under cloud takes about three times as long), the drift at which a beetle
   stops to dance again (0.55 rad), and a dance of 0.55 s (the real ones at the pile last 5.7 s on average).
 - A dance under the Milky Way sets the bearing right; under cloud it guesses (the study shows the result, a
@@ -86,6 +86,18 @@ How it is made here (`plate.rs`, `sky.wgsl`, `develop.wgsl`):
   1' a millimetre) and the réseau's squares (78 points). The beetles and balls are exposed as if lit; under
   starlight a black beetle would barely register.
 - The score is ink on the glass, as measurers marked plates: a ring for each round, filled when won.
+- The ink is drawn on the glass over the developed negative (`ink.rs`), in two inks, one a player: red for the
+  near half, blue for the far (ours; the volume's introduction doesn't say what ink the measurers used).
+  Everything a player's: a ring round the ball their beetle rolls (a stolen ball changes ink), a spot on
+  their beetle's back, a turning arrow round it while it dances and the bearing its dance took, ruled out
+  ahead of the ball; while two wrestle, the ball's ring split between the two inks as the tug goes. A round
+  won: the ring fills with a blot that swells and settles, the winning track is inked over from the pile,
+  the winner's half ruled round; the match won: a double rule, the half hatched, the rings swelling in turn.
+- The cloud as a negative shows it: a heaped cumulus of lobes, starless where it hid the sky, grey where its
+  underside caught the town's light (thicker, greyer), its thin edge a little darker (ours).
+- The sky's middle is at galactic longitude 311°, so the Pointers lie near the pile and Crux and the Coalsack
+  off to one side (the Coalsack, clear glass on a negative, drawn shallower than it is so it doesn't read
+  as a moon).
 
 ## The sound
 
@@ -95,11 +107,12 @@ and the beetles over it (`sound.rs`, live from the game, nothing recorded):
 - Attested: the telescope was turned with the sky by its driving clock during an exposure ("This coincidence
   is maintained during exposure either by the clock movement or, if necessary, by slight hand corrections …
   a differential gearing operating in the clock movement", vol. IV; "Clock driving badly" in its log).
-- Ours: the clock's sound (a governor's whirr at about 160 Hz, wavering, and its train's ticks eight times a
+- Ours: the clock's sound (a governor's hum at about 160 Hz, wavering, kept low, and its train's ticks eight times a
   second), running while a round's exposure runs and stopping when it is won; a seconds pendulum ticking, its
   count-in beats struck on a wooden case; the lens cap off and on as a felt thump.
 - The veld: two crickets chirping near 4.6 kHz at their own rates (ours, not a recorded species), and a
-  breeze that rises as the cloud comes over.
+  breeze, faint under the stars, that rises as the cloud comes over.
+- A match won: the pendulum's case struck three times.
 - The beetles, the bottom's lower and the top's higher: a ball's crumbling scrape (grains cracking as many
   as it turns over), the legs clicking as one dances, a chitin clack for each tap in a wrestle (heard at
   once), a thump as the loser is thrown, a soft fall as a ball goes home.

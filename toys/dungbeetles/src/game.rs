@@ -41,6 +41,12 @@ pub const HAZY: f64 = 0.35;
 pub const LOST: f64 = 0.55;
 /// A dance (seconds): the real ones at the pile last about 5.7 s, here shortened for a game.
 pub const DANCE_S: f64 = 0.55;
+/// The round's first dance, on top of the fresh ball at the pile, is shown longer (seconds).
+pub const DANCE_FIRST: f64 = 1.1;
+/// No one meets at the pile for this long after the go: the round opens with both rolling (seconds).
+pub const OPENING_S: f64 = 2.2;
+/// Points kept of each seat's rolled path, for the measurer's inking of the winning track.
+pub const PATH: usize = 400;
 /// A wrestle: a tap's push (a full push wins), the longest it lasts, the loser's daze (seconds).
 pub const TAP_PUSH: f64 = 0.15;
 pub const WRESTLE_S: f64 = 4.0;
@@ -73,6 +79,14 @@ pub struct Cloud {
     pub up: bool,
 }
 
+/// The bearing a dance took: where, which way, and how long ago (seconds).
+#[derive(Clone, Copy, Debug)]
+pub struct Bearing {
+    pub p: [f64; 2],
+    pub angle: f64,
+    pub age: f64,
+}
+
 /// A wrestle over a ball.
 #[derive(Clone, Copy, Debug)]
 pub struct Wrestle {
@@ -100,6 +114,9 @@ pub struct Game {
     pub trails: Vec<([f64; 2], [f64; 2], f64)>,
     /// Seconds since the clouds last cleared, and until the next.
     pub next_cloud: f64,
+    /// Each seat's rolled path this round (points), and the bearing its last dance took.
+    pub paths: [Vec<[f64; 2]>; 2],
+    pub bearings: [Bearing; 2],
     rng: u64,
 }
 
@@ -149,6 +166,12 @@ impl Game {
             heard: Heard::default(),
             trails: Vec::with_capacity(TRAILS),
             next_cloud: 0.5,
+            paths: [Vec::with_capacity(PATH), Vec::with_capacity(PATH)],
+            bearings: [Bearing {
+                p: [0.0, 0.0],
+                angle: 0.0,
+                age: 1e3,
+            }; 2],
             rng: seed | 1,
         };
         g.reset();
@@ -234,6 +257,19 @@ impl Game {
             b.place_behind(&self.balls[i], self.u);
         }
         self.trails.clear();
+        for (path, b) in self.paths.iter_mut().zip(self.bearings.iter_mut()) {
+            path.clear();
+            b.age = 1e3;
+        }
+    }
+
+    /// Seat `i`'s ball is at `p`: a point on its path every few points.
+    pub fn record(&mut self, i: usize, p: [f64; 2]) {
+        let path = &mut self.paths[i];
+        let far = path.last().is_none_or(|q| dist(*q, p) > 5.0 * self.u);
+        if far && path.len() < PATH {
+            path.push(p);
+        }
     }
 
     /// The count-in: the balls patted into shape a beat at a time (`grown` 0..1).
@@ -259,12 +295,16 @@ impl Game {
 
     /// The round is on: each beetle climbs its ball and dances first.
     pub fn go(&mut self) {
-        for i in 0..2 {
-            for b in self.balls.iter_mut() {
-                b.r = BALL_R * self.u;
-            }
-            self.start_dance(i);
+        for b in self.balls.iter_mut() {
+            b.r = BALL_R * self.u;
         }
+        for i in 0..2 {
+            self.start_dance(i);
+            if let Doing::Dancing { .. } = self.beetles[i].doing {
+                self.beetles[i].doing = Doing::Dancing { left: DANCE_FIRST };
+            }
+        }
+        self.cooldown = OPENING_S;
     }
 
     pub fn start_dance(&mut self, i: usize) {
@@ -307,6 +347,7 @@ impl Game {
     pub fn step(&mut self, dt: f64) -> Option<usize> {
         let dt = dt.clamp(0.0, 0.05);
         self.cooldown = (self.cooldown - dt).max(0.0);
+        self.age_bearings(dt);
         self.sky(dt);
         for i in 0..2 {
             self.step_beetle(i, dt);
@@ -323,6 +364,7 @@ impl Game {
     /// The beetles at rest after a round (a result or the match's end): the winner dances on.
     pub fn idle(&mut self, dt: f64, dancer: Option<usize>) {
         let dt = dt.clamp(0.0, 0.05);
+        self.age_bearings(dt);
         self.sky(dt);
         self.loose(dt);
         for (i, b) in self.beetles.iter_mut().enumerate() {
@@ -342,6 +384,12 @@ impl Game {
             if b.home {
                 b.r = (b.r - dt * 6.0 * self.u).max(BALL_R * self.u * 0.45);
             }
+        }
+    }
+
+    fn age_bearings(&mut self, dt: f64) {
+        for b in self.bearings.iter_mut() {
+            b.age = (b.age + dt).min(1e3);
         }
     }
 
@@ -377,8 +425,8 @@ impl Game {
         let along = (self.rand() - 0.5) * 0.5 * diag;
         let band = dir(self.band_angle());
         let half = [
-            diag * (0.32 + 0.12 * self.rand()),
-            diag * (0.2 + 0.06 * self.rand()),
+            diag * (0.26 + 0.08 * self.rand()),
+            diag * (0.15 + 0.05 * self.rand()),
         ];
         let d = dir(across);
         let start = diag * 0.5 + half[0] * 0.5;

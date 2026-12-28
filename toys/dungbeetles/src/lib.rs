@@ -13,12 +13,14 @@
 pub mod ai;
 pub mod beetle;
 pub mod game;
+pub mod ink;
 pub mod plate;
 pub mod sound;
 
 use beetle::Doing;
 use game::Game;
-use plate::{Plate, Score};
+use ink::{Cheer, Score};
+use plate::Plate;
 use sound::Sound;
 use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
 use toy_kit::switches::Switch;
@@ -38,7 +40,15 @@ pub struct DungBeetles {
     /// the last round's winner, dancing on
     dancer: Option<usize>,
     round_no: u32,
+    /// the round or match just won, for the ink's beat
+    cheer: Option<Cheer>,
+    /// Ready: the veld's own match, kept in the rings as a real one is
+    veld_score: [u32; 2],
 }
+
+/// How long the veld's own game rests after a round, and after its match (seconds).
+const REST_S: f64 = 2.4;
+const REST_WON_S: f64 = 4.5;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Saved {
@@ -58,6 +68,7 @@ impl DungBeetles {
         self.plate.seed = self.round_no.wrapping_mul(2654435761) ^ 0x5eed;
         self.plate.fresh = true;
         self.dancer = None;
+        self.cheer = None;
         // a cloud comes over at some point in about half the rounds
         if !self.game.cloud.up {
             self.game.next_cloud = 2.0 + 12.0 * self.game.rand();
@@ -67,7 +78,10 @@ impl DungBeetles {
     fn events(&mut self, ctx: &mut Ctx) {
         for ev in self.m.take_events() {
             match ev {
-                Event::Started(_) => self.fresh_round(),
+                Event::Started(_) => {
+                    self.veld_score = [0, 0];
+                    self.fresh_round();
+                }
                 Event::Beat(_) => {
                     self.sound.0.beat.add(1.0);
                     self.sound.0.pat.add(1.0);
@@ -78,9 +92,18 @@ impl DungBeetles {
                     ctx.feel(Haptic::Tick);
                 }
                 Event::Point(o) | Event::Won(o) => {
+                    let big = matches!(ev, Event::Won(_));
                     self.sound.0.cap.add(1.0);
+                    if big {
+                        self.sound.0.won.add(1.0);
+                    }
                     if let Outcome::Seat(i) = o {
                         self.dancer = Some(i);
+                        self.cheer = Some(Cheer {
+                            seat: i,
+                            age: 0.0,
+                            big,
+                        });
                     }
                     ctx.feel(Haptic::Firm);
                 }
@@ -118,7 +141,14 @@ impl DungBeetles {
             *r += dt;
             let left = *r;
             self.game.idle(dt, self.dancer);
-            if left > 1.8 {
+            let won = self
+                .veld_score
+                .iter()
+                .any(|&s| s >= self.m.rules().first_to);
+            if left > if won { REST_WON_S } else { REST_S } {
+                if won {
+                    self.veld_score = [0, 0];
+                }
                 self.rest = None;
                 self.fresh_round();
                 self.game.go();
@@ -128,6 +158,17 @@ impl DungBeetles {
         if let Some(i) = self.game.step(dt) {
             self.rest = Some(0.0);
             self.dancer = Some(i);
+            self.veld_score[i] = (self.veld_score[i] + 1).min(self.m.rules().first_to);
+            let big = self.veld_score[i] >= self.m.rules().first_to;
+            self.cheer = Some(Cheer {
+                seat: i,
+                age: 0.0,
+                big,
+            });
+            self.sound.0.cap.add(1.0);
+            if big {
+                self.sound.0.won.add(1.0);
+            }
         }
     }
 }
@@ -145,6 +186,8 @@ impl Toy for DungBeetles {
             rest: None,
             dancer: None,
             round_no: 0,
+            cheer: None,
+            veld_score: [0, 0],
         })
     }
 
@@ -206,6 +249,9 @@ impl Toy for DungBeetles {
             0.0
         };
         self.m.update(t);
+        if let Some(c) = self.cheer.as_mut() {
+            c.age = (c.age + dt).min(1e4);
+        }
         self.events(ctx);
         match self.m.stage() {
             Stage::Ready => self.attract(dt),
@@ -232,12 +278,18 @@ impl Toy for DungBeetles {
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let s = self.m.scores();
-        let score = Score {
-            scores: [
+        let scores = if matches!(self.m.stage(), Stage::Ready) {
+            self.veld_score
+        } else {
+            [
                 s.first().copied().unwrap_or(0),
                 s.get(1).copied().unwrap_or(0),
-            ],
+            ]
+        };
+        let score = Score {
+            scores,
             first_to: self.m.rules().first_to,
+            cheer: self.cheer,
         };
         self.plate
             .draw(ctx, &self.game, &score, self.dancer, target);

@@ -26,6 +26,8 @@ pub struct Ears {
     /// events (counts)
     pub beat: Ear,
     pub cap: Ear,
+    /// a match won: the pendulum's case struck three times
+    pub won: Ear,
     pub clack: [Ear; 2],
     pub flung: Ear,
     pub knock: Ear,
@@ -46,6 +48,9 @@ impl Sound {
             pend: 0.5,
             beat: Hit::default(),
             cap: Hit::default(),
+            knocks: 0,
+            knock_t: 0.0,
+            hum: 0.0,
             clack: [Hit::default(), Hit::default()],
             flung: Hit::default(),
             home: Hit::default(),
@@ -105,6 +110,11 @@ struct Voice {
     pend: f32,
     beat: Hit,
     cap: Hit,
+    /// the won knocks still to strike, and seconds to the next
+    knocks: u8,
+    knock_t: f32,
+    /// the governor's phase
+    hum: f32,
     clack: [Hit; 2],
     flung: Hit,
     home: Hit,
@@ -142,6 +152,10 @@ impl Voice {
         let fl = e.flung.take() + e.knock.take() * 0.5;
         let home = e.home.take();
         let took = e.took.take() + e.pat.take();
+        if e.won.take() > 0.0 {
+            self.knocks = 3;
+            self.knock_t = 0.25;
+        }
         self.beat.strike(beat, 1.0);
         self.cap.strike(cap, 1.0);
         for i in 0..2 {
@@ -166,11 +180,23 @@ impl Voice {
             tick = 1.0;
         }
         let swing = self.tick.tick(white * tick * 0.9, 2300.0, 0.08, sr).band;
+        if self.knocks > 0 {
+            self.knock_t -= dt;
+            if self.knock_t <= 0.0 {
+                self.knocks -= 1;
+                self.knock_t = 0.2;
+                self.beat.strike(1.0, 1.0);
+            }
+        }
         let b = self.beat.env(0.09, dt);
         let wood = self.wood.tick(white * b * 0.5, 820.0, 0.05, sr).band;
         // the governor's vanes: a whirr whose pitch sags a little as the weight's pull wavers
         let wob = 1.0 + 0.02 * (TAU * 0.7 * self.t as f32).sin();
-        let whirr = self.whirr.tick(white, 160.0 * wob, 0.12, sr).band * running * 0.3;
+        // (a hum more than a hiss: the vanes' tone, a little of their air)
+        self.hum = (self.hum + dt * 160.0 * wob).fract();
+        let air = self.whirr.tick(white, 160.0 * wob, 0.12, sr).band;
+        let tone = (TAU * self.hum).sin() + 0.3 * (TAU * 2.0 * self.hum).sin();
+        let whirr = (tone * 0.05 + air * 0.08) * running;
         // the train's ticking, eight a second
         self.train = (self.train + dt * 8.0 * wob).fract();
         let tr = if self.train < dt * 8.0 { 1.0 } else { 0.0 };
@@ -198,7 +224,7 @@ impl Voice {
             s += (TAU * self.crph[c]).sin() * pulse * 0.02;
         }
         let low = self.breeze.low(white, 300.0, sr);
-        let br = self.breeze2.low(low, 900.0, sr) * (0.08 + 0.5 * cover);
+        let br = self.breeze2.low(low, 900.0, sr) * (0.02 + 0.3 * cover);
         s * (1.0 - 0.4 * cover) + br
     }
 
@@ -215,13 +241,13 @@ impl Voice {
         );
         // crumbs: a grain's crack at random, as many as the ball turns over
         let u = self.noise.uniform();
-        if u < roll * 260.0 * dt {
+        if u < roll * 70.0 * dt {
             self.crumb[i] = 0.6 + 0.4 * self.noise.uniform();
         }
         self.crumb[i] = rest(self.crumb[i] * (-dt / 0.004).exp());
         let w = self.noise.white();
         let scrape = self.grit[i]
-            .tick(w * (self.crumb[i] + roll * 0.08), 900.0 * p, 0.6, sr)
+            .tick(w * (self.crumb[i] + roll * 0.03), 900.0 * p, 0.6, sr)
             .band;
         // the dance's legs clicking
         if self.noise.uniform() < dance * 34.0 * dt {
@@ -257,7 +283,7 @@ impl Synth for Voice {
                 (TAU * 55.0 * self.home.age).sin() * hm * 0.8 + self.noise.white() * hm * 0.05;
             let tk = self.took.env(0.03, dt);
             let took = (TAU * 140.0 * self.took.age).sin() * tk * 0.5;
-            let mix = (m + v + b0 + b1 + thump + home + took) * 0.8;
+            let mix = m + v + b0 + b1 + thump + home + took;
             let l = soft(mix + b0 * 0.08 - b1 * 0.08);
             let r = soft(mix - b0 * 0.08 + b1 * 0.08);
             // (no DC kept: a slow high-pass)
