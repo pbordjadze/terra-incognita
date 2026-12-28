@@ -22,9 +22,7 @@ page below was fetched on December 28, 2026; quotations are from those pages. Wh
   (https://travelyukon.com/en/see-and-do/experience-providers/free-claim-6): "When you come out to Free Claim
   #6, you'll be getting the authentic panning experience." "With no pans and no teaching on site, you'll
   need to come prepared and find your own perfect spot in Bonanza Creek"; "at Free Claim #6 you get to keep
-  everything you find"; "You can borrow pans from the Dawson City Visitor Information Centre." Its season,
-  May to September, is from the search's summary of the Klondike Visitors Association's page (which refused
-  the fetch).
+  everything you find"; "You can borrow pans from the Dawson City Visitor Information Centre."
 
 ## The real thing: why a pan sorts gold
 

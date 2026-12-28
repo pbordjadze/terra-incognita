@@ -436,7 +436,7 @@ impl Toy for Goldpan {
         vec![
             Exhibit::look(
                 "The Mutoscope",
-                "Herman Casler, patented 1895; the American Mutoscope Company",
+                "Herman Casler, patented 1895; American Mutoscope and Biograph",
                 "Photographs printed on cards round a drum, flipped by a hand crank. A reel of about 850 ran a minute.",
             )
             .see(
@@ -445,7 +445,7 @@ impl Toy for Goldpan {
             ),
             Exhibit::sound(
                 "The Mutoscope's own sound",
-                "Penny arcades, from 1895",
+                "The arcade parlours, 1890s",
                 "The machine had no sound but its works: the crank, and the cards snapping past. Here, those and the pan.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Mutoscope"),
@@ -460,7 +460,7 @@ impl Toy for Goldpan {
             ),
             Exhibit::place(
                 "Bonanza Creek, near Dawson City, Yukon",
-                "Free Claim #6, May to September",
+                "Free Claim #6, on Bonanza Creek",
                 "Anyone may pan here and keep what they find. Bring a pan, or borrow one at Dawson's visitor centre.",
             )
             .see(
