@@ -19,6 +19,7 @@ mod earth;
 mod finger_tests;
 mod keep;
 mod mixer;
+pub mod notes;
 mod passage;
 pub mod rooms;
 pub mod tally;
@@ -420,6 +421,7 @@ impl Toy for Terra {
                     r.pointer(e);
                 }
                 if out {
+                    self.tally.left = Some(toy_kit::play::Left::Pinch);
                     self.leave(ctx, e.t);
                 }
             }
@@ -432,6 +434,9 @@ impl Toy for Terra {
         if ctx.take_first_shown() && self.inside() {
             self.seen.insert(self.door);
         }
+        self.tally
+            .notes
+            .step(toy_kit::wall_clock(), self.introduced);
         self.auto_step(ctx, t);
         let held = self.globe.camera;
         self.globe.update(&ctx.gpu, self.assets.as_ref(), t, dt);
@@ -477,6 +482,9 @@ impl Toy for Terra {
         if let Some(r) = self.room.as_mut() {
             for h in r.take_haptics() {
                 ctx.feel(h);
+            }
+            for m in r.take_moments() {
+                ctx.moment(m);
             }
         }
     }
@@ -635,7 +643,10 @@ impl Toy for Terra {
         if let Some((_, _, what)) = self.button_list(ctx).get(i).cloned() {
             match what {
                 None => self.open_card(t),
-                Some(d) => self.raise_card(ctx, d, t),
+                Some(d) => {
+                    self.tally.notes.found = toy_kit::play::Found::Reader;
+                    self.raise_card(ctx, d, t)
+                }
             }
         }
     }
@@ -704,8 +715,16 @@ impl Toy for Terra {
         v
     }
 
+    fn take_notes(&mut self) -> Vec<toy_kit::play::Note> {
+        let n = self.tally.take_notes();
+        if std::env::var_os("TERRA_PASSAGE").is_some() {
+            return Vec::new();
+        }
+        n
+    }
+
     fn paused(&mut self) {
-        self.tally.end();
+        self.tally.away(toy_kit::wall_clock());
     }
 
     fn senses(&self) -> toy_kit::Senses {

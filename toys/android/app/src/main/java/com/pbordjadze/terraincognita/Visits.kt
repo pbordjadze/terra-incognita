@@ -1,9 +1,11 @@
 // Each time in a toy that ends (toy-kit's chrome.rs `Visit`; painting-company, Nov 30 2026: the signal for deciding
-// which toys stay), sent to Terra's visits endpoint (tools/visits/worker.js): the toy, the seconds, whether it was
-// opened on an earlier day too, the reader's reaction, the platform and the build. No id of anyone or of the device.
+// which toys stay), and what Terra notes besides (a card raised, a time in front, a toy that couldn't open:
+// toy-kit's play.rs), sent to Terra's visits endpoint (tools/visits/worker.js) as the kit wrote it, with the
+// platform, the build and the system's API level. No id of anyone or of the device.
 package com.pbordjadze.terraincognita
 
 import android.content.Context
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -18,14 +20,10 @@ object Visits {
 
     fun send(context: Context, visit: JSONObject) {
         val build = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
-        val v = JSONObject()
-            .put("toy", visit.optString("toy"))
-            .put("seconds", visit.optInt("seconds"))
-            .put("returning", visit.optBoolean("returning"))
-            .put("feel", if (visit.isNull("feel")) JSONObject.NULL else visit.optString("feel"))
-            .put("laggy", visit.optBoolean("laggy"))
+        val v = JSONObject(visit.toString())
             .put("platform", "android")
             .put("build", build)
+            .put("os", Build.VERSION.SDK_INT.toString())
         one.execute {
             waiting.add(v)
             while (waiting.size > 16) waiting.removeAt(0)

@@ -332,6 +332,14 @@ fn events() -> Vec<Out> {
         seconds: 42,
         returning: true,
         reaction: Reaction { feel, laggy: false },
+        left: Some(crate::play::Left::Back),
+        wait_ms: Some(400),
+        screen: Some("large".into()),
+        play: crate::play::Play {
+            touches: 3,
+            rounds: 2,
+            ..Default::default()
+        },
     };
     let mut out: Vec<Out> = [Haptic::Tick, Haptic::Soft, Haptic::Firm, Haptic::Thud]
         .into_iter()
@@ -339,7 +347,7 @@ fn events() -> Vec<Out> {
         .collect();
     // (each kind of event: a new one must be added here, or this stops compiling)
     let _every = |o: &Out| match o {
-        Out::Haptic { .. } | Out::File | Out::Visit { .. } => (),
+        Out::Haptic { .. } | Out::File | Out::Visit { .. } | Out::Note { .. } => (),
     };
     out.extend([
         Out::File,
@@ -347,6 +355,12 @@ fn events() -> Vec<Out> {
             visit: visit(Some(Feel::Love)),
         },
         Out::Visit { visit: visit(None) },
+        Out::Note {
+            note: crate::play::Note::Trouble {
+                toy: "monarchs".into(),
+                what: "gpu".into(),
+            },
+        },
     ]);
     out
 }
@@ -511,9 +525,7 @@ fn every_decodable_struct_of_the_iphone_is_in_a_file_this_test_reads() {
 #[test]
 fn every_chrome_the_kit_writes_decodes_on_the_iphone() {
     let structs = swift_structs();
-    for needed in [
-        "Chrome", "Mark", "Sheet", "Exhibit", "Label", "ToyEvent", "Visit",
-    ] {
+    for needed in ["Chrome", "Mark", "Sheet", "Exhibit", "Label", "ToyEvent"] {
         assert!(
             structs.contains_key(needed),
             "no Decodable struct {needed} in ios/Sources"

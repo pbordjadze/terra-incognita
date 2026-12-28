@@ -8,6 +8,7 @@ a patch never changes a public signature; a minor may, and its lines say how to 
 A minor: every toy builds unchanged (`Toy::demo` has a default), but the hand moves differently, and a
 shell must move to the one frame core.
 
+- **How toys are played** (Dec 28, 2026): `play` measures every held toy at the `Host` (touches, the sheet and demo, switches, frame rate) onto `chrome::Visit`, which gains `left`, `wait_ms`, `screen` and a flattened `play::Play`; `Ctx::round_over` and `Ctx::linked` for games; `Toy::take_notes` and `Out::Note` (a host's cards, sessions, troubles: `play::Note`). A frame sends a visit's or a note's object on as the kit wrote it. `Host::send` measures and then applies (`apply`).
 - **The kit's invariants** (Nov 30, 2026: steam press 3). The frame core gives a toy the platform's clock from its
   first reading (`frame::Origin`: 1 s, then counting), so a phone up for weeks no longer hands shaders an f32 time
   that steps in sixteenths of a second; `In::time` and the new `Frame::shaken` are rebased the same way (the
