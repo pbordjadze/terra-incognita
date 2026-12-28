@@ -1,0 +1,132 @@
+# Reindeer: sources
+
+Reindeer (a working title) shows the spring swim across Kvalsundet in Finnmark. Sámi herders take their
+reindeer over the sound from the mainland to summer pasture on Kvaløya, the island Hammerfest stands on. The
+view is from the mainland shore, looking north across the sound to the island's fells.
+
+The toy is drawn the way Sverre Halvorsen drew *Roald Amundsen på sydpolen* (1913): a lightning sketch in chalk
+on a blackboard. It is heard through a field phonograph of the kind Karl Tirén carried in Sápmi in 1913–15.
+
+The pages below were fetched on 27–28 December 2026. Words in quotation marks are the page's own. The rest is
+a close paraphrase, with the Norwegian translated. Nothing is loaded at run time and nothing is bundled: the
+toy chalks everything from code.
+
+## The real thing
+
+**The swim.** NRK Troms og Finnmark (2009), "Det store vårtegnet" ("the great sign of spring"),
+https://www.nrk.no/tromsogfinnmark/det-store-vartegnet-1.6588355:
+- each spring, herders from Kvaløya swim their reindeer across Kvalsundet, which is about 600 metres wide;
+- the herd is gathered on the mainland between Kvalsund and Neverfjord;
+- one lead reindeer is caught and led into the water on a rope behind a boat, and the herders push the rest
+  after it as one group;
+- the swim took just under ten minutes, from the first animal into the water to the first one ashore;
+- since about 1970 most herds have been carried over by boat, so a swim is now rare.
+
+**What can go wrong.** NRK Sápmi (2017), "Det umulige prosjektet" ("the impossible project"),
+https://www.nrk.no/sapmi/xl/det-umulige-prosjektet-1.13437955. This is the herders' own account of a swim
+planned for live television. The photo caption calls the sound "strømfulle Kvalsundet" ("the current-filled
+Kvalsundet"). The article says:
+- the herder Aslak Ante Sara calls the swim a critical point: a herd that is startled can turn back;
+- *verdde*, helpers from outside the family, come to help with the gathering;
+- a veterinarian explains that the coat works like a life vest and that reindeer can swim about 2 km;
+- startled reindeer swim in circles, lose their direction and can drown;
+- that year the swim was called off for the cold, and the herd went over on a barge, because cold, wet does
+  can lose their calves.
+
+**Single file and the bell.** AFP's 2023 report on the Kvalsundet swim, as carried by The Local Norway (thelocal.no):
+- the herd forms single file before going into the water;
+- a herder in a small motorboat rings a bell to show the herd the way;
+- the animals grunt as they swim.
+
+**The current.** MIT Technology Review (2003) reported the tidal turbine set in Kvalsundet that year. It gives
+the tidal current there as about 2.5 m/s, with the turbine at 50 m depth.
+
+**The place.** The sound lies at about 70°30′29″N 23°55′37″E. The Kvalsund Bridge over it opened in 1977, with a
+525 m main span.
+
+**The animals.**
+- The click of a walking reindeer's knees comes from tendons slipping over the bones of the foot (the
+  University of Alaska Fairbanks and Oregon State University's reindeer pages).
+- The coat's hairs are hollow and hold air, which keeps a reindeer afloat (the Cairngorm Reindeer Centre).
+- Swimming speeds are given as anything from 6.5 to 10 km/h, but only by secondary sources. The toy uses about
+  1 m/s, scaled up (below).
+
+### What is real and what is drawn
+
+These are the real rules, and they are the game's rules:
+- one lead animal is roped behind the boat;
+- the rest follow the one ahead of them, keep near the others, and balk at the water's edge;
+- animals already in the water draw the ones beside them in, so a herd goes in together;
+- the current carries the swimmers;
+- a startled swimmer circles;
+- the bell gives the swimmers a way to go;
+- the ones carried past the landing come ashore down the coast and walk back.
+
+These things are simplified or invented:
+- **The clock.** It runs twelve times faster than life, so a ten-minute swim takes under a minute.
+- **The figures.** They are drawn 1.6 times larger than the sound's scale, so you can read them. The herd is
+  18 to 38 animals, not the hundreds or thousands of a real herd.
+- **The tide.** It is fixed for each go: one direction and one strength, with gentle eddies. A real tide
+  barely changes during a ten-minute swim. No source says the herders time the swim to slack water, so the
+  toy doesn't claim it.
+- **The current's strength.** It grows with the goes up to about 0.6 of the swimmers' speed. It starts gentle,
+  where the real 2.5 m/s would be stronger than the swimmers.
+- **The landing.** The beach is a stretch of about 160 to 240 m. The first animals ashore stand there, and
+  the swimmers behind make for them once they can see them.
+- **The herders.** The two herders behind the herd, and the boat's own course when no finger has it, are
+  drawn. So are the rules for when the herd turns back: no one going in for about 11 seconds of the toy's
+  time, or a boat run fast through the swimmers.
+
+## The look: *Roald Amundsen på sydpolen*
+
+- Store norske leksikon, "Sverre Halvorsen",
+  https://snl.no/Sverre_Halvorsen_-_norsk_tegner_og_tegnefilmskaper: Halvorsen (1892–1936) was a Norwegian
+  draughtsman and maker of animated films. His *Roald Amundsen på sydpolen* was made for Fram Film in Kristiania
+  in 1913, drawn in chalk on a blackboard, and shown at Circus Tivoli.
+- Wikipedia (Norwegian Bokmål), "Roald Amundsen på Sydpolen", says the same. Both say the claim that it was the
+  first Norwegian animated film rests on Halvorsen's own interview of 1918.
+- The Norwegian Film Institute's database lists the film under Fram Film, 1913.
+- One catalogue synopsis (Mubi) calls the board a "whiteboard". The toy follows SNL's chalk and blackboard.
+- No legitimate copy of the film could be found to watch, so the museum card links to SNL only.
+
+The toy draws the way a lightning sketch is drawn and filmed:
+- **The board.** Each go's scenery is chalked onto the board stroke by stroke as the go begins: the sky, the
+  fells, Kvaløya's shore and beach, the sound, the mainland shore. Then come the tally strokes, five-bar gates
+  at the top left, one stroke for each herd brought over.
+- **What moves.** The herd, the herders, the boat and the water's dashes are rubbed out with a cloth and
+  chalked again twelve times a second. Each rubbing leaves about an eighth of the last drawing behind as a ghost.
+- **The camera.** It photographs the board at a hand-cranked sixteen frames a second, adding:
+  - the board's grit, which holds the chalk unevenly;
+  - the slate's mottling;
+  - chalk dust round the strokes;
+  - the exposure flickering from frame to frame, and the gate weaving;
+  - the print's grain, an occasional scratch and specks of dirt;
+  - the projector's hot middle.
+- **The end of a go.** The cloth wipes the whole board in zigzag rows, all but the tally, and the next go is
+  chalked in.
+
+## The sound
+
+The film was silent, and was shown at Circus Tivoli in 1913. The toy's sound is that year's field recording
+machine: a phonograph cutting wax cylinders. That is what Karl Tirén carried in Sápmi from 1913 to 1915.
+
+- Statens musikverk, "World memory: Karl Tirén's collection",
+  https://statensmusikverk.se/en/world-memory-karl-tirens-collection/: Tirén recorded more than a hundred
+  joikers on phonograph wax cylinders in 1913–15. The collection joined UNESCO's Memory of the World in April
+  2025.
+- WOMEX's note on the collection says the phonograph was bought in Berlin.
+
+The toy's horn hears only the herd and the water. There is no joik in it: joik is personal and is not
+decoration. It is mono, as a cylinder is:
+- **The herd.** Knee clicks while walking, faster when the herd mills. Hoof knocks on stones, grunts and snorts,
+  a splash as each animal goes in and as each comes out.
+- **The sound.** The tide, as pink noise that rises with the current.
+- **The boat.** Its outboard's two-stroke, which rises with its speed. Its bell, five inharmonic partials,
+  sounds on a tap at once.
+- **The board.** Chalk tapping and squeaking while a go is chalked in. The cloth rubbing during the wipe.
+- **The machine's own marks.** The cylinder's speed wobbles at 2.67 Hz (160 rpm), played through a short delay
+  line. The horn's band runs from about 260 Hz to 3.3 kHz, with resonances at 880 Hz and 2.25 kHz. The cutter
+  clips softly. There is hiss, crackle, and a soft thump once a turn.
+
+Everything is synthesised live from the simulation, with no recordings. `plans/start.json` records it, near
+-16 LUFS integrated.

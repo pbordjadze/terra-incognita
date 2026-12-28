@@ -1,0 +1,23 @@
+[package]
+name = "reindeer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Reindeer (a working title): a Sámi herd swum across Kvalsundet to Kvaløya behind the lead's boat, steered against the tide; drawn as Norway's oldest surviving animation was, in chalk on a blackboard."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "reindeer-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
