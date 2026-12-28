@@ -306,7 +306,7 @@ impl Toy for Moonbow {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "On nights round the full moon, Victoria Falls' spray makes a rainbow by moonlight, 42° round the point opposite the moon.",
-            "Moonlight is too faint for the eye's colour, so the bow looks white. A long exposure shows its colours.",
+            "Why does it look white? Moonlight is too faint for the eye to see colour; a long exposure shows the colours. The rules are above.",
             "Hold a finger to open the shutter.",
         ]))
     }

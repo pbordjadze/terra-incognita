@@ -11,6 +11,7 @@
 
 mod atlas;
 pub mod card;
+mod card_words;
 mod clock;
 pub mod doors;
 mod earth;
@@ -138,6 +139,9 @@ pub struct Terra {
     introduced: bool,
     state: State,
     card: Option<Up>,
+    /// When the last card rose, and a light touched since, sooner than `card::RAISE_GAP` after it, whose card
+    /// rises once that time is up.
+    raised: (f64, Option<usize>),
     flight: Option<Flight>,
     veil: Veil,
     t: f64,
@@ -164,6 +168,8 @@ pub struct Terra {
     refused: Option<(&'static str, f64)>,
     /// The reader's reactions and times in each toy.
     tally: tally::Tallies,
+    /// The tagline at the top of the Earth while it is left alone (`words::Taglines`).
+    tagline: words::Taglines,
 }
 
 fn ease(u: f64) -> f64 {
@@ -368,6 +374,7 @@ impl Toy for Terra {
             introduced: false,
             state: State::Atlas,
             card: None,
+            raised: (f64::NEG_INFINITY, None),
             flight: None,
             veil: Veil::new(ctx),
             t: 0.0,
@@ -385,6 +392,7 @@ impl Toy for Terra {
                 .map(|i| (i, f64::NAN, 0)),
             drift: 1.6,
             tally: Default::default(),
+            tagline: Default::default(),
         })
     }
 
@@ -432,6 +440,7 @@ impl Toy for Terra {
         }
         self.life.update(t, dt);
         self.warm_room(t, false);
+        self.raise_held_card(ctx, t);
         if let Some(r) = self.room.as_mut() {
             r.sense(ctx.sensors);
             r.update(t);
@@ -722,7 +731,10 @@ impl Toy for Terra {
     }
 
     fn title(&self) -> Option<String> {
-        // the open toy's quiet line (The Quake's quake, Screw's song)
+        // the open toy's quiet line (The Quake's quake, Screw's song); on the Earth left alone, a tagline
+        if matches!(self.state, State::Atlas) {
+            return self.tagline.now().map(str::to_owned);
+        }
         self.inside()
             .then(|| self.room.as_ref().and_then(|r| r.title()))
             .flatten()

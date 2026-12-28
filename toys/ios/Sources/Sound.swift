@@ -13,7 +13,8 @@ import AVFoundation
 
 extension ToyView {
     func startSound() {
-        guard let shell, let s = toy_synth(shell) else { return }
+        // (once: the observers below are added each time this runs, and each would rebuild the engine again)
+        guard synth == nil, let shell, let s = toy_synth(shell) else { return }
         synth = s
         let session = AVAudioSession.sharedInstance()
         setCategory()

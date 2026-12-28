@@ -1,7 +1,8 @@
 {
- "_": "Sky Lanterns, its light on the Earth: touched, it comes nearer if lights gather; touched again, its card comes up; the card touched, it opens; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":121.0,\"lat\":22.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"flytrap\",\"strokkur\",\"acquaalta\",\"lanterns\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\"]}",
- "seconds": 22,
+ "strict_taps": true,
+ "_": "Sky Lanterns, its light on the Earth kept near enough to stand alone at every screen size (steam press walkthrough 5; the gathering's taps are other plans'): touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":121.7752,\"lat\":25.042,\"zoom\":12.0,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"flytrap\",\"strokkur\",\"acquaalta\",\"lanterns\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\"]}",
+ "seconds": 16,
  "fps": 20,
  "events": [
   {
@@ -9,19 +10,11 @@
    "tap": "lanterns"
   },
   {
-   "t": 5.0,
-   "tap": "lanterns"
-  },
-  {
-   "t": 7.0,
-   "tap": "lanterns"
-  },
-  {
-   "t": 9.0,
+   "t": 4.1,
    "tap": "card"
   },
   {
-   "t": 17.0,
+   "t": 11.0,
    "tap": "earth"
   }
  ],
@@ -31,33 +24,29 @@
    "name": "the-light"
   },
   {
-   "t": 6.9,
-   "name": "nearer"
-  },
-  {
-   "t": 8.8,
+   "t": 3.7,
    "name": "card"
   },
   {
-   "t": 9.6,
+   "t": 4.5,
    "name": "opening"
   },
   {
-   "t": 15.5,
+   "t": 9.5,
    "name": "inside"
   },
   {
-   "t": 18.0,
+   "t": 12.0,
    "name": "back-to-card"
   },
   {
-   "t": 21.8,
+   "t": 15.8,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 22,
+  "to": 16,
   "every": 0.1
  }
 }

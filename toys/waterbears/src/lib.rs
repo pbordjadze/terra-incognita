@@ -458,7 +458,7 @@ impl Toy for WaterBears {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let s = self.size_pt;
         Some(info::Demo::new(
-            "Drag dries the moss; a tap waters it.",
+            "Water bears in moss. Drag to dry it; tap to water it.",
             vec![
                 info::Stroke::drag(
                     0.4,
@@ -492,19 +492,19 @@ impl Toy for WaterBears {
             Exhibit::sound(
                 "Jack Ellitt's score for Tusalava",
                 "Jack Ellitt, London, 1929",
-                "Written for the film's first showing and since lost; with no score found, the film is shown silent.",
+                "Written for the film's first showing, and since lost. The film is shown silent.",
             )
             .see("Read about the film at ACMI", "https://www.acmi.net.au/works/116609--tusalava/"),
             Exhibit::real(
                 "A water bear that dries and comes back",
                 "Hashimoto, Horikawa and others, Japan, 2016",
-                "Ramazzottius varieornatus, the moss's plant eater here, dries to a tun and revives; its genome shows some of how.",
+                "Ramazzottius varieornatus, the moss eater here, dries to a tun and revives. Its genome shows some of how.",
             )
             .see("Read the study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5034306/"),
             Exhibit::place(
                 "Moss on a wall or pavement, anywhere",
                 "Whenever you find moss, dry or wet",
-                "Soak a clump of moss in rainwater for a few hours, squeeze it over a dish and look under a microscope.",
+                "Soak a clump of moss in rainwater a few hours, squeeze it over a dish, and look under a microscope.",
             )
             .see("Read how to find them", "https://serc.carleton.edu/microbelife/topics/tardigrade/index.html"),
         ]
@@ -512,8 +512,8 @@ impl Toy for WaterBears {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In moss on a Sapporo pavement, water bears walk the thin film of water on the leaves and suck out moss cells.",
-            "When the moss dries they curl into tuns, ringed barrels that can wait for years. Water wakes them.",
+            "On a Sapporo pavement, water bears walk the film of water on moss and suck out its cells.",
+            "When the moss dries they curl into tuns, ringed barrels that can wait years. Water wakes them. The rules are above.",
             "Drag to dry the moss, tap to drop water, touch a bear to nudge it. Shake for rain.",
         ]))
     }

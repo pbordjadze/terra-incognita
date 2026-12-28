@@ -317,19 +317,19 @@ impl Toy for MosquitoBay {
             Exhibit::sound(
                 "Ornament Sound",
                 "Oskar Fischinger, Berlin, 1932",
-                "Ornaments cut out and filmed frame by frame along the soundtrack's edge, played by the projector's light.",
+                "Ornaments cut out and filmed frame by frame along the soundtrack's edge. The projector's light plays them.",
             )
             .see("Read about it at the Center for Visual Music", "https://www.centerforvisualmusic.org/Fischinger/SoundOrnaments.htm"),
             Exhibit::real(
                 "Bioluminescent dinoflagellates",
                 "Puerto Mosquito, Vieques, Puerto Rico",
-                "Pyrodinium bahamense flashes blue when the water is stirred; it shows best on moonless nights.",
+                "Pyrodinium bahamense flashes blue when the water is stirred. It shows best on moonless nights.",
             )
             .see("Read about the bay", "https://en.wikipedia.org/wiki/Puerto_Mosquito"),
             Exhibit::place(
                 "Mosquito Bay, Vieques, Puerto Rico",
                 "Dark, moonless nights",
-                "A protected reserve whose glow nearly vanished in October 2026; check with its keepers before going.",
+                "A protected reserve. Its glow nearly vanished in October 2026, so ask its keepers before you go.",
             )
             .see("Read the Trust's latest news", "https://www.vcht.org/single-post/when-the-bioluminescent-bay-goes-dark"),
         ]
@@ -337,8 +337,8 @@ impl Toy for MosquitoBay {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Mosquito Bay in Puerto Rico is full of tiny plankton that flash blue whenever the water around them is stirred.",
-            "Each flash spends some of their light, which comes back slowly. A bright moon drowns the glow out.",
+            "Tiny plankton in Puerto Rico's Mosquito Bay flash blue whenever the water around them is stirred.",
+            "Each flash spends light that comes back slowly. A bright moon drowns the glow. The rules are above.",
             "Drag to stir. Fish dart from your finger. Shake for rain.",
         ]))
     }
