@@ -483,7 +483,7 @@ impl Synth for Voice {
         for fi in 0..frames {
             let x =
                 self.gralles(dt) * 0.42 + self.drums(dt) * 0.5 + self.pinya(dt) + self.crowd(dt);
-            let y = self.disc(x, dt) * 1.15;
+            let y = self.disc(x, dt) * 0.9;
             let y = if y.is_finite() {
                 y.clamp(-1.0, 1.0)
             } else {

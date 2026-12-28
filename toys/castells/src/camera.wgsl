@@ -72,7 +72,7 @@ fn flat(m: vec2<f32>, ppp: f32, s: f32) -> vec3<f32> {
       paint = mix(paint, vec3<f32>(0.78, 0.6, 0.5) * (0.85 + 0.2 * h), smoothstep(0.3, 0.16, head));
     }
     // the painter kept the stands quiet behind the players: the crowd's colours pulled together
-    c = mix(paint, vec3<f32>(0.42, 0.37, 0.33), 0.5) * 0.78;
+    c = mix(paint, vec3<f32>(0.42, 0.37, 0.33), 0.62) * 0.74;
     // the roof's shadow over the upper stands, and the painter's haze
     c = c * mix(1.0, 0.72, smoothstep(0.55, 1.0, up));
     c = mix(c, vec3<f32>(0.7, 0.7, 0.72), up * 0.2);
@@ -118,9 +118,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let lamp = 1.04 - 0.16 * length((uv - vec2<f32>(0.32, 0.25)) * vec2<f32>(0.9, 0.6));
   var lum = ortho(col) * lamp;
   // the exposure, and the stock's curve: a toe in the shadows, the highlights soon blocked
-  lum = clamp(lum * u.p1.x * 1.1, 0.0, 1.0);
-  lum = 1.0 - sq(1.0 - lum);
-  lum = mix(lum, lum * lum * (3.0 - 2.0 * lum), 0.6);
+  lum = clamp(lum * u.p1.x * 1.12, 0.0, 1.0);
+  lum = mix(lum, lum * lum * (3.0 - 2.0 * lum), 0.9);
   // the grain: silver clumps, new each frame
   let cell = floor(px / (1.3 * ppp));
   let gr = hash2(cell + vec2<f32>(e * 7.13, e * 3.31)) + hash2(cell * 1.7 + vec2<f32>(e * 1.9, 0.0)) - 1.0;

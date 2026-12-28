@@ -343,6 +343,8 @@ pub fn member(c: &Castell, m: &Member, t: f64) -> Doll {
     }
     d.far = ((-m.z - 1.0) / 6.0).clamp(0.0, 0.25) as f32;
     d.lite = m.z < -0.4;
+    // packed in, their legs are in the crowd's shade; the outer ones least
+    d.legs = (0.36 + 0.045 * (m.x * m.x + m.z * m.z).sqrt()).min(0.62) as f32;
     d.moved = 0.12 + push.min(0.5);
     d
 }

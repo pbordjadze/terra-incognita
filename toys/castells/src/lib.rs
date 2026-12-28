@@ -425,10 +425,9 @@ impl Toy for Castells {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In Tarragona's old bullring, castellers stand on each other's shoulders up to ten high. A child climbs to the top and raises a hand.",
-            "Then the tower has to come down whole. At its foot is the pinya, a crowd anyone may join, holding it up.",
+            "In Tarragona's old bullring, castellers stand on each other's shoulders, up to ten high. The child on top raises a hand, then all must come down whole.",
             "The rules are above.",
-            "Each finger is a pair of hands in the pinya. More hands, a taller tower. Press down where it leans.",
+            "Every finger is a pair of hands in the pinya at the foot. More hands, a taller tower. Where it leans, put a finger down.",
         ]))
     }
 

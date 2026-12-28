@@ -45,7 +45,7 @@ pub const BLACK: [f32; 3] = [0.07, 0.06, 0.06];
 pub const SKIN: [f32; 3] = [0.86, 0.64, 0.52];
 pub const HAIR: [f32; 3] = [0.16, 0.11, 0.08];
 /// the colla's shirt: a deep red, which the film sees nearly black
-pub const SHIRT: [f32; 3] = [0.8, 0.36, 0.34];
+pub const SHIRT: [f32; 3] = [0.76, 0.24, 0.24];
 
 /// The hand that sets the dolls for one exposure.
 pub struct Pen<'a> {
@@ -81,6 +81,8 @@ pub struct Doll {
     pub far: f32,
     /// hidden below the waist by the people in front: only the trunk, arms and head are set
     pub lite: bool,
+    /// how much light reaches the legs: inside the pinya they are in the crowd's shadow
+    pub legs: f32,
 }
 
 impl Doll {
@@ -106,6 +108,7 @@ impl Doll {
             moved: 0.0,
             far: 0.0,
             lite: false,
+            legs: 1.0,
         }
     }
     /// The shoulders' midpoint for this pose.
@@ -224,8 +227,9 @@ impl Pen<'_> {
             let foot = self.nudge(d.feet[i], miss * 0.5);
             let side = if i == 0 { -1.0 } else { 1.0 };
             let (knee, end) = joint(hips[i], foot, 0.45 * s, 0.44 * s, side);
-            self.piece(t(hips[i]), t(knee), z, 0.07 * s, WHITE, far);
-            self.piece(t(knee), t(end), z, 0.06 * s, WHITE, far);
+            let cloth = [WHITE[0] * d.legs, WHITE[1] * d.legs, WHITE[2] * d.legs];
+            self.piece(t(hips[i]), t(knee), z, 0.07 * s, cloth, far);
+            self.piece(t(knee), t(end), z, 0.06 * s, cloth, far);
             // espadenyes: the rope-soled shoes, dark
             self.piece(t(end), t(end), z, 0.055 * s, BLACK, far);
         }
