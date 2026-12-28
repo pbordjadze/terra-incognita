@@ -543,7 +543,8 @@ pub struct Textures {
 
 #[cfg(feature = "globe")]
 impl Textures {
-    pub fn load(gpu: &Gpu, assets: &dyn Assets, month: u32) -> anyhow::Result<Textures> {
+    /// The globe's textures, its land on months `ma` and `mb` (0 = January: the two the date blends between).
+    pub fn load(gpu: &Gpu, assets: &dyn Assets, ma: u32, mb: u32) -> anyhow::Result<Textures> {
         // (red and green only: every shader reads the coast's fine and coarse fields from geo, and the hills'
         // shade and the height from terrain; their blue (borders, rivers) and alpha go unread, so the two
         // textures take half what RGBA did, 45 MB of the Earth's 199, Dec 2026)
@@ -561,7 +562,7 @@ impl Textures {
             ice_sheets.push(decode(&assets.read(&format!("ice-{m:02}.png"))?, 1)?);
         }
         let ice = Texture::months(gpu, "ice", &ice_sheets);
-        let (ma, mb) = (month % 12, (month + 1) % 12);
+        let (ma, mb) = (ma % 12, mb % 12);
         let land_a = Self::land(gpu, assets, ma)?;
         let land_b = Self::land(gpu, assets, mb)?;
         let lights = Texture::from_pixels(
