@@ -48,8 +48,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let b1 = smoothstep(0.42, 0.5, n1);
   let b2 = smoothstep(0.5, 0.58, n2);
   var c = mix(vec3<f32>(0.62, 0.34, 0.20), vec3<f32>(0.92, 0.58, 0.34), 0.25 + 0.45 * b1 + 0.3 * b2);
-  let crack = 1.0 - smoothstep(0.0, 0.025, abs(noise2(vec2<f32>(w.x * 0.9, w.y * 0.35) + 3.0) - 0.5));
-  c = mix(c, vec3<f32>(0.30, 0.16, 0.10), crack * 0.8);
+  let crack = 1.0 - smoothstep(0.0, 0.015, abs(noise2(vec2<f32>(w.x * 0.9, w.y * 0.35) + 3.0) - 0.5));
+  c = mix(c, vec3<f32>(0.42, 0.22, 0.13), crack * 0.45);
   let rim = smoothstep(f - 0.9, f - 0.05, w.x);
   c = mix(c, vec3<f32>(1.0, 0.78, 0.50), rim * 0.65);
   c = c * mix(0.72, 1.0, smoothstep(-2.0, 30.0, w.y));

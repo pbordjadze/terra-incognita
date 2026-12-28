@@ -338,13 +338,20 @@ fn bubbles(ink: &mut Ink, m: &Moment) {
 }
 
 /// One string of flags: from the cliff's top to the pole at the right, sagging, a flag at each place.
-fn string(ink: &mut Ink, flags: &[Option<Grade>; DIVES], up: f64, faded: bool, t: f64) {
+fn string(ink: &mut Ink, flags: &[Option<Grade>; DIVES], up: f64, faded: bool, t: f64, gust: f64) {
     let a = [STRING_L[0], STRING_L[1] + up];
     let b = [ink.l.right() - 0.8, STRING_L[1] + up - 1.0];
+    // the gust that clears the flags swings the string up and back, dying away
+    let g = t - gust;
+    let swing = if (0.0..2.5).contains(&g) {
+        1.6 * (g * 7.0).sin() * (-g * 1.6).exp()
+    } else {
+        0.0
+    };
     let at = |u: f64| -> [f64; 2] {
         [
             a[0] + (b[0] - a[0]) * u,
-            a[1] + (b[1] - a[1]) * u - 2.2 * 4.0 * u * (1.0 - u),
+            a[1] + (b[1] - a[1]) * u - (2.2 + swing) * 4.0 * u * (1.0 - u),
         ]
     };
     for i in 0..16 {
@@ -450,7 +457,7 @@ fn crowd(ink: &mut Ink, m: &Moment) {
     } else {
         0.0
     };
-    let dark: Rgb = [0.10, 0.07, 0.06];
+    let dark: Rgb = [0.28, 0.16, 0.10];
     let mut rr = Rng::new(5);
     for i in 0..n {
         let x = l + 1.0 + (r - l - 1.0) * i as f64 / n as f64 + rr.range(-0.4, 0.4);
@@ -460,21 +467,30 @@ fn crowd(ink: &mut Ink, m: &Moment) {
         let y = CROWD - 0.6 * near + bounce;
         let s = 2.3 + 0.6 * near;
         ink.rigid = Some([x, y]);
-        // shoulders down off the bottom
-        ink.limb([x, y - 1.0 * s], [x, y - 4.0], 0.75 * s, dark);
+        // a shirt to the bottom of the picture, the neck, the head from behind (they face the cove)
+        let shirt: Rgb = [
+            [0.95, 0.92, 0.84],
+            [0.85, 0.28, 0.20],
+            [0.95, 0.92, 0.84],
+            [0.45, 0.50, 0.70],
+            [0.93, 0.70, 0.35],
+        ][i % 5];
+        ink.limb([x - 0.1 * s, y - 1.05 * s], [x, y - 5.0], 0.58 * s, shirt);
         if roar > 0.05 && i % 2 == 0 {
             let side = if i % 4 == 0 { 1.0 } else { -1.0 };
             ink.limb(
-                [x + 0.5 * side * s, y - 0.9 * s],
-                [x + 0.9 * side * s, y + 0.8 * s],
+                [x + 0.5 * side * s, y - 1.0 * s],
+                [x + 0.85 * side * s, y + 0.7 * s],
                 0.13 * s,
-                dark,
+                shirt,
             );
+            ink.blob([x + 0.85 * side * s, y + 0.75 * s], 0.12 * s, cel::SKIN);
         }
-        ink.blob([x, y], 0.42 * s, dark);
+        ink.blob([x, y], 0.4 * s, dark);
+        ink.blob([x + 0.38 * s, y - 0.05 * s], 0.08 * s, cel::SKIN);
         let thrown = roar > 0.0 && i % 3 == 1;
         if !thrown {
-            sombrero(ink, [x, y + 0.3 * s], s, rr.next() > 0.5);
+            sombrero(ink, [x, y + 0.18 * s], s, rr.next() > 0.4);
         }
         ink.rigid = None;
     }
@@ -559,8 +575,8 @@ pub fn back(ink: &mut Ink, m: &Moment) {
 
 /// The cels over it: the diver on the ledge or in the air, the splash, the flags, the crowd.
 pub fn front(ink: &mut Ink, m: &Moment) {
-    string(ink, &m.show.best, BEST_UP, true, m.t);
-    string(ink, &m.show.flags, 0.0, false, m.t);
+    string(ink, &m.show.best, BEST_UP, true, m.t, m.show.gust);
+    string(ink, &m.show.flags, 0.0, false, m.t, m.show.gust);
     blown(ink, m);
     if let Some((p, tint, false)) = pose(m) {
         cel::diver(ink, &p, tint);

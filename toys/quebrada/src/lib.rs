@@ -322,17 +322,57 @@ impl Toy for Quebrada {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         Some(info::Demo::new(
             "Cliff divers. Tap to dive as the big wave comes in.",
-            vec![info::Stroke::tap(1.0, self.sea_pt())],
+            // the first touch takes the show over and a diver walks out; the second sends him
+            vec![
+                info::Stroke::tap(0.5, self.sea_pt()),
+                info::Stroke::tap(2.0, self.sea_pt()),
+            ],
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "At La Quebrada in Acapulco the gulch under the cliff is only deep while a swell pours in.",
-            "From the 35 m platform a dive takes near three seconds, so you go while your wave is still out at sea.",
+            "At La Quebrada in Acapulco the gulch under the cliff is only deep while a swell pours into it.",
+            "From the 35 m platform a dive lasts near three seconds. So when does the diver go? While his wave is still out at sea.",
             "The rules are above.",
-            "Tap to dive. White water hangs a big flag, clean water a small one.",
+            "Tap to dive. White water hangs a big flag, clean water a small one. The best show stays on the string above.",
         ]))
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Los cinco cabritos",
+                "Bismarck Mier, AVA studio, Mexico City, 1936",
+                "The first Mexican cartoon in colour: cels over painted backgrounds, printed in two-colour Cinecolor.",
+            )
+            .see("Read about Mexican animation", "https://en.wikipedia.org/wiki/Mexican_animation"),
+            Exhibit::look(
+                "Cinecolor",
+                "William Crespinel, Hollywood, 1932",
+                "Two films in the camera, one behind the other, printed on both sides of one strip: one side blue-green, the other red-orange.",
+            )
+            .see("Read how it worked", "https://en.wikipedia.org/wiki/Cinecolor"),
+            Exhibit::sound(
+                "Allá en el Rancho Grande",
+                "Fernando de Fuentes, Mexico City, 1936",
+                "The film that began Mexican cinema's golden age, with its song. Here, a small band of that year on an optical track.",
+            )
+            .see("Read about the film", "https://en.wikipedia.org/wiki/All%C3%A1_en_el_Rancho_Grande"),
+            Exhibit::real(
+                "La Quebrada Cliff Divers",
+                "Acapulco, since 1934",
+                "The gulch is 4.8 to 5.8 m deep as the waves come and go. Timing is everything.",
+            )
+            .see("Read about the divers", "https://en.wikipedia.org/wiki/La_Quebrada_Cliff_Divers"),
+            Exhibit::place(
+                "La Quebrada, Acapulco, Guerrero",
+                "Acapulco, on the Pacific",
+                "Watch from the path and the restaurant in the cliff wall. They dive in daily shows, and at night often with torches.",
+            )
+            .see("Read about the cliffs", "https://en.wikipedia.org/wiki/La_Quebrada_(Acapulco)"),
+        ]
     }
 
     fn style(&self) -> Option<info::Style> {
