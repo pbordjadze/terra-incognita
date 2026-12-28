@@ -33,8 +33,11 @@ fn cellv(i: vec2<i32>) -> vec4<f32> {
 }
 
 // the bend a cell gives a ray: the water's height, and the domes of glass (1 - depth) more weakly
+// (the water heaped up against a shell, twice the swell's height and more, bends a little less than its
+// height would: a lens that overfocused there folded the light into flat slabs with hard edges)
 fn lens(c: vec4<f32>) -> f32 {
-  return c.x * u.fall + (1.0 - c.z) * u.glass;
+  let h = c.x / sqrt(1.0 + c.x * c.x * 0.3);
+  return h * u.fall + (1.0 - c.z) * u.glass;
 }
 
 // a neighbour's bend, or this cell's own where the neighbour is shell (no water there to bend by)
@@ -74,8 +77,8 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VO {
   let shade = 1.0 - c.y;
   var o: VO;
   o.pos = vec4<f32>(at.x / u.size.x * 2.0 - 1.0, 1.0 - at.y / u.size.y * 2.0, 0.0, 1.0);
-  // (a fold's light held to a few times the even light: a line, never a blinding point)
-  o.light = u.bright * fall * shade / max(abs(det), 0.22);
+  // (a fold's light held to some nine times the even light, smoothly: a thin line, never a point)
+  o.light = u.bright * fall * shade / sqrt(det * det + 0.012);
   return o;
 }
 

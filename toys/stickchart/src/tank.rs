@@ -21,8 +21,10 @@ pub const MARGIN: usize = 22;
 pub const DT: f32 = 1.0 / 60.0;
 /// The water over the top of a shoal, as a share of the deep water's depth.
 const SHALLOW: f32 = 0.5;
-/// How much the reef's rim takes from the water there each step.
-const RIM: f32 = 0.16;
+/// How hard the open water is drawn back to the bare swell each step, away from the shoals: what the
+/// islands throw out fades within a few swells' run, as a real tank's shallow water damps its short waves.
+const CALM: f32 = 0.008;
+const CALM_BLOCK: usize = 4;
 /// The most shells in the tank; another set down lifts the oldest.
 pub const MAX_SHELLS: usize = 6;
 
@@ -82,6 +84,12 @@ pub struct Tank {
     phase_for: f32,
     /// how hard a cell is drawn to still water (an island that swallows, not throws back)
     sink: Vec<f32>,
+    /// how hard a cell is drawn back to the bare swell (none on a shoal), and the swell's turn along each
+    /// column and down each row (a sine and cosine), so its height anywhere is two products
+    calm: Vec<f32>,
+    calm_blocks: Vec<f32>,
+    along_x: Vec<[f32; 2]>,
+    along_y: Vec<[f32; 2]>,
     pub shells: Vec<Shell>,
     /// where the trade swell runs (radians, screen axes, y down)
     pub angle: f32,
@@ -110,6 +118,10 @@ impl Tank {
             phase: Vec::new(),
             phase_for: f32::NAN,
             sink: vec![0.0; n],
+            calm: vec![0.0; n],
+            calm_blocks: Vec::new(),
+            along_x: vec![[0.0; 2]; nx],
+            along_y: vec![[0.0; 2]; ny],
             shells: Vec::new(),
             angle,
             on: [true; 2],
@@ -191,6 +203,14 @@ impl Tank {
             let a = kg * ((x as f32 + 0.5 - mid[0]) * cs + (y as f32 + 0.5 - mid[1]) * sn);
             self.phase[k] = [a.sin(), a.cos()];
         }
+        for (x, v) in self.along_x.iter_mut().enumerate() {
+            let a = kg * (x as f32 + 0.5 - mid[0]) * cs;
+            *v = [a.sin(), a.cos()];
+        }
+        for (y, v) in self.along_y.iter_mut().enumerate() {
+            let a = kg * (y as f32 + 0.5 - mid[1]) * sn;
+            *v = [a.sin(), a.cos()];
+        }
     }
 
     /// Rebuilds the depth, the walls and the faces from the shells and the switches.
@@ -200,6 +220,7 @@ impl Tank {
         self.depth.fill(1.0);
         self.wall.fill(0.0);
         self.sink.fill(0.0);
+        self.calm_round_shells();
         // each shell touches only the cells within its shoal's reach
         for s in &self.shells {
             let r = s.reach().max(s.size * 1.7) + 1.0;
@@ -222,11 +243,6 @@ impl Tank {
                         // an island that swallows the swell: drawn gently to still water, deeper inside
                         let u = ((1.6 - e) / 0.6).clamp(0.0, 1.0);
                         self.sink[i] = self.sink[i].max(0.12 * u * u);
-                    } else if (1.0..2.2).contains(&e) {
-                        // the reef breaks most of what the island throws back: a lossy rim, gentle at its
-                        // edge so it throws nothing back itself
-                        let u = 1.0 - (e - 1.0) / 1.2;
-                        self.sink[i] = self.sink[i].max(RIM * u * u);
                     }
                 }
             }
@@ -265,6 +281,60 @@ impl Tank {
         self.dirty = false;
     }
 
+    /// The open water's calm: none on a shoal, rising just beyond it, and little in a wedge behind each
+    /// island, where the swell's two bent arms cross, so the crossing runs on in the lee and nowhere else.
+    /// (Worked out on a grid of blocks `CALM_BLOCK` cells a side and spread smoothly over the cells: it
+    /// changes only over a shoal's reach, and a shell dragged makes it again every frame.)
+    fn calm_round_shells(&mut self) {
+        let (nx, ny) = (self.nx, self.ny);
+        let b = CALM_BLOCK;
+        let (bx, by) = (nx / b + 2, ny / b + 2);
+        self.calm_blocks.clear();
+        self.calm_blocks.resize(bx * by, CALM);
+        let (sn, cs) = self.angle.sin_cos();
+        let smooth = |u: f32| {
+            let u = u.clamp(0.0, 1.0);
+            u * u * (3.0 - 2.0 * u)
+        };
+        for s in &self.shells {
+            let reach = s.reach();
+            let (inv, near) = (1.0 / reach, (1.6 * reach) * (1.6 * reach));
+            for (k, c) in self.calm_blocks.iter_mut().enumerate() {
+                let dx = ((k % bx) * b) as f32 - s.at[0];
+                let dy = ((k / bx) * b) as f32 - s.at[1];
+                let along = (dx * cs + dy * sn) * inv;
+                let across = (dy * cs - dx * sn).abs() * inv;
+                let d2 = dx * dx + dy * dy;
+                let in_lee = along > 0.0 && along < 3.5 && across < 1.6;
+                if d2 >= near && !in_lee {
+                    continue;
+                }
+                let round = smooth((d2.sqrt() * inv - 1.0) / 0.6);
+                let lee = if in_lee {
+                    (1.0 - smooth((across - 1.0) / 0.6)) * (1.0 - along / 3.5)
+                } else {
+                    0.0
+                };
+                *c = c.min(CALM * round * (1.0 - 0.85 * lee));
+            }
+        }
+        // each cell: between the four blocks round it
+        let f = 1.0 / b as f32;
+        for y in 0..ny {
+            let (j, v) = (y / b, (y % b) as f32 * f);
+            let (r0, r1) = (
+                &self.calm_blocks[j * bx..],
+                &self.calm_blocks[(j + 1) * bx..],
+            );
+            for (x, c) in self.calm[y * nx..(y + 1) * nx].iter_mut().enumerate() {
+                let (i, u) = (x / b, (x % b) as f32 * f);
+                let top = r0[i] + (r0[i + 1] - r0[i]) * u;
+                let bottom = r1[i] + (r1[i + 1] - r1[i]) * u;
+                *c = top + (bottom - top) * v;
+            }
+        }
+    }
+
     /// Asks for the depth and walls to be made again (a shell moved, a switch turned).
     pub fn touch(&mut self) {
         self.dirty = true;
@@ -289,6 +359,9 @@ impl Tank {
         // the water: leapfrog, the faces' speeds carrying each cell's lean toward its neighbours
         // (a row at a time, in slices of one length, so the loop runs without bounds checks)
         let h = &self.h;
+        // the bare swell's turn at the step's end: e^{i(a_y - wt)} down each row, times e^{i a_x} along it
+        let t1 = ((self.t + DT as f64) % (PERIOD as f64 * 80_000.0)) as f32;
+        let (s1, c1) = (OMEGA * t1).sin_cos();
         for y in 1..ny - 1 {
             let r = y * nx;
             let (up, mid, down) = (&h[r - nx..r], &h[r..r + nx], &h[r + nx..r + 2 * nx]);
@@ -298,6 +371,11 @@ impl Tank {
                 &self.ey[r - nx..r],
             );
             let sink = &self.sink[r..r + nx];
+            let calm = &self.calm[r..r + nx];
+            let ax = &self.along_x[..nx];
+            // e^{i(a_y - wt)}
+            let ay = self.along_y[y];
+            let (yr, yi) = (ay[1] * c1 + ay[0] * s1, ay[0] * c1 - ay[1] * s1);
             let hp = &mut self.hp[r..r + nx];
             for x in 1..nx - 1 {
                 let c = mid[x];
@@ -305,7 +383,9 @@ impl Tank {
                     + ex[x - 1] * (mid[x - 1] - c)
                     + ey[x] * (down[x] - c)
                     + eu[x] * (up[x] - c);
-                let next = (2.0 - damp) * c - (1.0 - damp) * hp[x] + lap;
+                let mut next = (2.0 - damp) * c - (1.0 - damp) * hp[x] + lap;
+                let bare = ax[x][1] * yi + ax[x][0] * yr;
+                next += (bare - next) * calm[x];
                 // (a shell's own cells are wholly sunk: no water in them)
                 hp[x] = next * (1.0 - sink[x]);
             }

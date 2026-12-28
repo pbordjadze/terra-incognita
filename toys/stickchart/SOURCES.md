@@ -96,19 +96,22 @@ ripple wave leaving a shadow directly above on the viewing screen."
 Done the long way:
 - The water is a wave simulation (`tank.rs`): the linear shallow-water wave equation on a grid, its speed
   from its depth; a shell is a wall the faces pass nothing through; the swell is made, and scattered waves
-  swallowed, in a relaxation zone outside the picture.
+  swallowed, in a relaxation zone outside the picture. Away from the shoals the water is drawn gently
+  back toward the bare swell, so what an island throws out fades within a few swells' run (in a real
+  tank the water's own drag damps short waves so; here the swell itself is kept up), least in the wedge
+  behind each island, where the crossing runs on.
 - The light is the lamp's, refracted (`lamp.wgsl`): one ray through every cell of the surface, landing on
   the paper shifted by the surface's slope, its light spread over the area its cell now covers (the
   Jacobian of where the rays land) and summed where rays overlap, so crests focus bright lines and caustic
-  folds as a real tank's do. Glass domes under the water bend the light a little too. The lamp is a point:
-  the paper falls off away from under it.
+  folds as a real tank's do. Glass domes under the water bend the light a little too. The lamp is a small
+  bulb: the paper falls off away from under it, and each edge of light is a pixel or two soft.
 - The camera (`screen.wgsl`): the paper printed in neutral black-and-white, never quite black or white;
   grain new every frame; the frame weaving in the gate and the shutter flickering; 24 frames a second (12
   with Reduce Motion).
 - The rays (`chart.rs`) are traced through the same depth by Snell's law and drawn in white dots that
   run out with a chevron at their head, as the film's were. They stand in for the curved sticks.
 
-Invented: the cowrie shells (the PSSC tanks held blocks and barriers; a shell on a glass dome is ours), the
+Invented: the open water's drawing back to the bare swell (above), the cowrie shells (the PSSC tanks held blocks and barriers; a shell on a glass dome is ours), the
 shells' gloss and mottle, the exact grey of the paper and the grain.
 
 ## The sound
@@ -123,7 +126,9 @@ is the C of scientific pitch, chosen as a school lab's tuning fork; no fetched s
 
 Drawn (ours):
 - the generator: a mains motor's hum, straining higher when the finger turns it, and its bar's slap on
-  the water once a swell (the swell's rhythm);
+  the water once a swell (the swell's rhythm), harder and lower when the sea running out of the far side
+  of the tank stands high, softer where an island's lee has calmed it;
+- a shell dragged through the water: a wash of noise rising with its speed;
 - the probes: each shell has an oscillator at 256 Hz or a just ratio above it (320, 384, 512, 640, 768)
   that sounds while the water stands high just behind the shell, so the swell is heard pulsing past each
   island and stuttering in a crossing lee;

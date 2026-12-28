@@ -179,3 +179,84 @@ fn edges_take_a_ring_in() {
         );
     }
 }
+
+/// What one shell scatters, against a bare tank: the rms of the difference upstream of its shoal, beside it
+/// and in its lee, with each rule on and off. `-- --ignored --nocapture`
+#[test]
+#[ignore]
+fn what_a_shell_scatters() {
+    let a = std::f32::consts::FRAC_PI_2 + 0.2;
+    let at = [100.5f32, 150.0];
+    for (name, on) in [
+        ("both", [true, true]),
+        ("no shoal", [false, true]),
+        ("swallow", [true, false]),
+    ] {
+        let mut bare = Tank::new(201, 385, a);
+        let mut t = Tank::new(201, 385, a);
+        t.set_down(at, LAMBDA * 0.65, 0.5, 0.0);
+        t.on = on;
+        t.settle();
+        t.run(25.0, 1500);
+        bare.run(25.0, 1500);
+        let (sn, cs) = a.sin_cos();
+        let reach = t.shells[0].reach();
+        let mut acc = [(0.0f64, 0u32); 3];
+        for y in 22..t.ny - 22 {
+            for x in 22..t.nx - 22 {
+                let d = [x as f32 + 0.5 - at[0], y as f32 + 0.5 - at[1]];
+                if d[0].hypot(d[1]) < reach * 1.05 {
+                    continue;
+                }
+                let along = d[0] * cs + d[1] * sn;
+                let across = (-d[0] * sn + d[1] * cs).abs();
+                let k = if along < -reach * 0.5 {
+                    0
+                } else if across > reach + along * 0.6 {
+                    1
+                } else {
+                    2
+                };
+                let i = y * t.nx + x;
+                let e = t.h[i] - bare.h[i];
+                acc[k].0 += (e * e) as f64;
+                acc[k].1 += 1;
+            }
+        }
+        let r: Vec<String> = ["upstream", "beside", "lee"]
+            .iter()
+            .zip(acc)
+            .map(|(n, (s, c))| format!("{n} {:.3}", (s / c.max(1) as f64).sqrt()))
+            .collect();
+        println!("{name:>9}: {}", r.join("  "));
+    }
+}
+
+/// How long the tank takes to make its depth, walls and calm again with six shells in it, and a step.
+/// `-- --ignored --nocapture`
+#[test]
+#[ignore]
+fn rebuild_cost() {
+    let mut t = Tank::new(201, 385, std::f32::consts::FRAC_PI_2 + 0.2);
+    for k in 0..6 {
+        t.set_down(
+            [40.0 + 25.0 * k as f32, 60.0 + 50.0 * k as f32],
+            LAMBDA * 0.7,
+            0.4,
+            0.0,
+        );
+    }
+    let n = 50;
+    let a = std::time::Instant::now();
+    for _ in 0..n {
+        t.rebuild();
+    }
+    let b = std::time::Instant::now();
+    t.run(n as f32 * stickchart::tank::DT, n);
+    let c = std::time::Instant::now();
+    println!(
+        "rebuild {:.3} ms, step {:.3} ms",
+        (b - a).as_secs_f64() * 1e3 / n as f64,
+        (c - b).as_secs_f64() * 1e3 / n as f64
+    );
+}

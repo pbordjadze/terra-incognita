@@ -92,7 +92,14 @@ fn cowrie(px: vec2<f32>, sh: vec4<f32>, age: f32) -> vec2<f32> {
 @fragment fn fs_main(v: VO) -> @location(0) vec4<f32> {
   let px = v.uv * s.size + s.weave;
   let uv = px / s.size;
-  let e = textureSampleLevel(light, light_s, uv, 0.0).x;
+  // (the lamp is a small bulb, not a point: each edge of light a pixel or two soft, as on the paper)
+  let o = vec2<f32>(1.3, 1.3) / s.size;
+  let p = vec2<f32>(o.x, -o.y);
+  let e = 0.4 * textureSampleLevel(light, light_s, uv, 0.0).x
+    + 0.15 * (textureSampleLevel(light, light_s, uv + o, 0.0).x
+    + textureSampleLevel(light, light_s, uv - o, 0.0).x
+    + textureSampleLevel(light, light_s, uv + p, 0.0).x
+    + textureSampleLevel(light, light_s, uv - p, 0.0).x);
   // the paper: dark where the light falls evenly (a projected tank's field), the crests' gathered light
   // standing out bright and thin, never quite black or white on the print
   var g = 0.05 + 0.88 * (1.0 - exp(-0.32 * e * e));

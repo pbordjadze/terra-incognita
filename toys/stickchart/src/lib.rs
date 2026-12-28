@@ -35,7 +35,7 @@ const SLICE: u32 = 18;
 /// The share of a frame's update (s) a turn's new swell may be run in for, the tank's own steps counted.
 const TURN_SPEND: f64 = 0.0015;
 /// How far under the water the paper lies, in the lamp's bend (cells).
-const FALL: f32 = 4.0;
+const FALL: f32 = 4.2;
 
 /// A finger: where it came down (points), when, on which shell if any, and whether it has moved.
 struct Hold {
