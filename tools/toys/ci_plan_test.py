@@ -52,6 +52,45 @@ SHARD_CASES = [
 ]
 
 
+# a toy, Owl, joining Terra as tools/toys/terra/register.py does it: the files before and after
+LOCK = '# lock\nversion = 4\n\n[[package]]\nname = "terra"\nversion = "0.1.0"\ndependencies = [\n "bats",\n "frost",\n%s]\n\n' \
+       '[[package]]\nname = "wgpu"\nversion = "%s"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n%s'
+OWL_LOCK = '\n[[package]]\nname = "owl"\nversion = "0.1.0"\n'
+PLAN_START = '{"restore": "{\\"camera\\":{\\"lon\\":1},\\"known\\":[%s]}", "seconds": %s}\n'
+JOIN_BASE = {
+    'toys/Cargo.toml': '[workspace]\nmembers = ["terra", "frost", "bats", "swell"]\n\n[profile.release]\nopt-level = 3\n',
+    'toys/Cargo.lock': LOCK % ('', '29.0.0', ''),
+    'toys/terra/manifest.json': '{\n "_": "note",\n "files": {\n  "geo.png": "Globe/geo.png"\n }\n}\n',
+    'toys/terra/src/doors/places.rs': 'fn doors() {\n    all.extend(a());\n    all\n}\n',
+    'tools/toys/terra/manifest.py': "OWN = {}\nHELD = ['frost', 'bats']\nprint(1)\n",
+    'toys/terra/plans/start.json': PLAN_START % ('\\"frost\\",\\"bats\\"', 10),
+}
+JOIN = {
+    'toys/owl/toy.json': '{}\n',
+    'toys/owl/plans/a.json': '{}\n',
+    'toys/Cargo.toml': '[workspace]\nmembers = ["terra", "frost", "bats", "swell", "owl"]\n\n[profile.release]\nopt-level = 3\n',
+    'toys/Cargo.lock': LOCK % (' "owl",\n', '29.0.0', OWL_LOCK),
+    'toys/terra/Cargo.toml': '[dependencies]\nfrost = { path = "../frost" }\nbats = { path = "../bats" }\nowl = { path = "../owl" }\n',
+    'toys/terra/manifest.json': '{\n "_": "note",\n "files": {\n  "geo.png": "Globe/geo.png",\n  "owl.png": "toys/owl/data/owl.png"\n }\n}\n',
+    'toys/terra/src/doors/places.rs': 'fn doors() {\n    all.extend(a());\n    all.extend(owls());\n    all\n}\nfn owls() {}\n',
+    'tools/toys/terra/manifest.py': "OWN = {}\nHELD = ['frost', 'bats', 'owl']\nprint(1)\n",
+    'toys/terra/plans/start.json': PLAN_START % ('\\"frost\\",\\"bats\\",\\"owl\\"', 10),
+    'toys/terra/plans/owl.json': '{}\n',
+}
+# (what more the joining changes, beside JOIN) -> what is checked (None: every toy), and Terra's plans (None: all)
+OWL = ['owl', 'terra']
+JOIN_CASES = [
+    ({}, OWL, ['owl', 'start']),
+    ({'toys/Cargo.toml': JOIN['toys/Cargo.toml'].replace('opt-level = 3', 'opt-level = 2')}, None, None),
+    ({'toys/Cargo.lock': LOCK % (' "owl",\n', '29.0.1', OWL_LOCK)}, None, None),
+    ({'tools/toys/terra/manifest.py': JOIN['tools/toys/terra/manifest.py'].replace('print(1)', 'print(2)')}, None, None),
+    # (Terra itself changed: Terra checked whole)
+    ({'toys/terra/src/doors/places.rs': JOIN['toys/terra/src/doors/places.rs'].replace('a()', 'b()')}, OWL, None),
+    # (a plan changed past its known list: played, as any changed plan)
+    ({'toys/terra/plans/start.json': PLAN_START % ('\\"frost\\",\\"bats\\",\\"owl\\"', 11)}, OWL, ['owl', 'start']),
+]
+
+
 def git(repo, *args):
     return subprocess.run(['git', *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -71,6 +110,8 @@ def repo_at(root):
     for plan in TERRA_PLANS:
         write(root / 'toys' / 'terra' / 'plans' / f'{plan}.json', '{}\n')
     write(root / 'toys' / 'terra' / 'Cargo.toml', '[dependencies]\nfrost = { path = "../frost" }\nbats = { path = "../bats" }\n')
+    for path, text in JOIN_BASE.items():
+        write(root / path, text)
     git(root, 'init', '-q', '-b', 'main')
     git(root, 'add', '-A')
     git(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base')
@@ -88,6 +129,35 @@ def decide(root, paths, ref, message):
                          cwd=root, check=True, capture_output=True, text=True).stdout
     got = dict(line.split('=', 1) for line in out.splitlines())
     return json.loads(got['check']), json.loads(got['ipa']), json.loads(got['kit']), json.loads(got['apk']), json.loads(got['shards'])
+
+
+def join(root, more):
+    """Owl joins Terra on a branch (and `more`): what is checked, and the plans Terra plays."""
+    git(root, 'checkout', '-q', '-B', 'case', 'origin/main')
+    before = git(root, 'rev-parse', 'HEAD')
+    for path, text in {**JOIN, **more}.items():
+        write(root / path, text)
+    git(root, 'add', '-A')
+    git(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'Owl joins')
+    sha = git(root, 'rev-parse', 'HEAD')
+    out = subprocess.run([sys.executable, str(root / 'tools' / 'toys' / 'ci_plan.py'), 'push', 'claude/x', before, sha, 'Owl'],
+                         cwd=root, check=True, capture_output=True, text=True).stdout
+    got = dict(line.split('=', 1) for line in out.splitlines())
+    plans = sorted(p for j in json.loads(got['shards']) if j['toy'] == 'terra' for p in j['plans'].split())
+    return json.loads(got['check']), plans
+
+
+def joins(root):
+    """The joining cases' wrong decisions."""
+    bad = []
+    # a toy joining Terra checks that toy and Terra (its plans not any one toy's, and the new toy's), not every
+    # toy; anything more than joining is a change as before
+    for more, check, plans in JOIN_CASES:
+        got = join(root, more)
+        want = (check or ['bats', 'frost', 'owl', 'swell', 'terra'], plans or sorted(ALL + ['owl']))
+        if got != want:
+            bad.append(f'Owl joining Terra (and {list(more)}): checked {got[0]}, Terra played {got[1]}; want {want}')
+    return bad
 
 
 def main():
@@ -115,9 +185,10 @@ def main():
         terra = [j for j in decide(root, ['toys/frost/src/lib.rs'], 'claude/x', 'Frost')[4] if j['toy'] == 'terra']
         if sorted(p for j in terra for p in j['plans'].split()) != ALL:
             bad.append('a branch that changed Terra in an earlier push played only some of its plans')
+        bad += joins(root)
     for line in bad:
         print(line)
-    n = len(CASES) + len(SHARD_CASES) + 1
+    n = len(CASES) + len(SHARD_CASES) + 1 + len(JOIN_CASES)
     print(f'ci_plan: {n - len(bad)} of {n} decisions right')
     return 1 if bad else 0
 
