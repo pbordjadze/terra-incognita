@@ -110,7 +110,7 @@ pub struct Female {
 pub struct Rosella {
     pub p: [f64; 2],
     pub v: [f64; 2],
-    /// where it lets its feather go (x)
+    /// where it lets its feather go (along its way across)
     pub drop_x: f64,
     pub dropped: bool,
     pub flap: f64,
@@ -154,7 +154,7 @@ impl Bower {
             seat,
             bower: [w * 0.5, d * 0.22],
             court: [w * 0.5, d * 0.50],
-            reach: [(w * 0.32).min(d * 0.45), d * 0.13],
+            reach: [(w * 0.27).min(d * 0.4), d * 0.12],
         }
     }
     /// How far into the court a screen point is (1 at its rim).
@@ -494,10 +494,12 @@ impl Game {
         let q = b.seat.to_local(self.items[i].p);
         let dx = (q[0] - b.court[0]) / (b.reach[0] * 0.85);
         let dy = (q[1] - b.court[1]) / (b.reach[1] * 0.8);
-        let r = dx.hypot(dy).max(1.0);
+        // laid a little in from where he came onto the court, so the hoard spreads over it
+        let r = dx.hypot(dy).max(1e-6);
+        let k = 0.25 + 0.5 * self.rng.unit();
         b.on_court(
-            dx / r + 0.05 * self.rng.signed(),
-            dy / r + 0.1 * self.rng.signed(),
+            dx / r * k + 0.15 * self.rng.signed(),
+            dy / r * k + 0.25 * self.rng.signed(),
         )
     }
 
@@ -551,15 +553,23 @@ impl Game {
 
     /// Rosellas cross the middle now and then; one lets a blue tail feather go.
     fn rosellas(&mut self, dt: f64) {
+        // they cross along the line where the halves meet: across an upright phone, down one on its side
+        let [w, h] = self.size;
+        let (along, across) = if h >= w { (0, 1) } else { (1, 0) };
+        let span = self.size[along];
         if self.on[ROSELLAS] && self.t >= self.next_rosella && self.rosellas.len() < 3 {
-            let left = self.rng.unit() < 0.5;
-            let [w, h] = self.size;
-            let y = h * (0.5 + 0.18 * self.rng.signed());
+            let from_start = self.rng.unit() < 0.5;
             let speed = 230.0 + 60.0 * self.rng.unit();
+            let mut p = [0.0; 2];
+            let mut v = [0.0; 2];
+            p[along] = if from_start { -30.0 } else { span + 30.0 };
+            p[across] = self.size[across] * (0.5 + 0.18 * self.rng.signed());
+            v[along] = if from_start { speed } else { -speed };
+            v[across] = -12.0 * self.rng.signed();
             self.rosellas.push(Rosella {
-                p: [if left { -30.0 } else { w + 30.0 }, y],
-                v: [if left { speed } else { -speed }, -12.0 * self.rng.signed()],
-                drop_x: w * (0.25 + 0.5 * self.rng.unit()),
+                p,
+                v,
+                drop_x: span * (0.25 + 0.5 * self.rng.unit()),
                 dropped: false,
                 flap: self.rng.unit(),
             });
@@ -568,12 +578,12 @@ impl Game {
         if self.next_rosella > self.t + 10.0 || !self.next_rosella.is_finite() {
             self.next_rosella = self.t + 3.0;
         }
-        let w = self.size[0];
         let mut drops = [None; 3];
         for (k, r) in self.rosellas.iter_mut().enumerate() {
             r.p = [r.p[0] + r.v[0] * dt, r.p[1] + r.v[1] * dt];
             r.flap += dt * 7.0;
-            let past = (r.v[0] > 0.0 && r.p[0] > r.drop_x) || (r.v[0] < 0.0 && r.p[0] < r.drop_x);
+            let (x, vx) = (r.p[along], r.v[along]);
+            let past = (vx > 0.0 && x > r.drop_x) || (vx < 0.0 && x < r.drop_x);
             if !r.dropped && past {
                 r.dropped = true;
                 drops[k] = Some(r.p);
@@ -636,8 +646,17 @@ impl Game {
         };
         if let Some(f) = self.female.as_mut() {
             f.visiting = w;
-            if let Some(s) = w {
-                f.to = self.bowers[s].on_court(0.0, -0.9);
+            match w {
+                Some(s) => f.to = self.bowers[s].on_court(0.0, -0.9),
+                // neither court has more: she leaves the way she was going
+                None => {
+                    let [sw, sh] = self.size;
+                    f.to = if sh >= sw {
+                        [if f.face > 0.0 { sw + 40.0 } else { -40.0 }, f.p[1]]
+                    } else {
+                        [f.p[0], sh + 40.0]
+                    };
+                }
             }
         }
         for s in 0..2 {
@@ -653,7 +672,7 @@ impl Game {
             Some(f) => {
                 let d = [f.to[0] - f.p[0], f.to[1] - f.p[1]];
                 let l = d[0].hypot(d[1]);
-                let step = (l * (1.0 - (-dt * 3.0).exp())).min(260.0 * dt);
+                let step = (l * (1.0 - (-dt * 3.0).exp())).min(420.0 * dt);
                 if l > 1e-6 {
                     f.p = [f.p[0] + d[0] / l * step, f.p[1] + d[1] / l * step];
                     if d[0].abs() > 2.0 {
@@ -665,8 +684,14 @@ impl Game {
             None => None,
         };
         // the chosen male displays to her: puffed, wings flicking, a decoration held up
-        if let Some(s) = visiting {
-            self.birds[s].dance = 1.0;
+        if let (Some(s), Some(f)) = (visiting, self.female) {
+            let seat = self.bowers[s].seat;
+            let across = seat.to_local(f.p)[0] - seat.to_local(self.birds[s].p)[0];
+            let b = &mut self.birds[s];
+            b.dance = 1.0;
+            if across.abs() > 3.0 {
+                b.face = across.signum();
+            }
         }
     }
 

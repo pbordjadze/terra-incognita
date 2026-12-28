@@ -184,9 +184,10 @@ impl Bowers {
                 cels::item(p, it, ppp);
             }
         }
-        let mid = g.seats.seat(0);
         for r in &g.rosellas {
-            cels::rosella(p, r, mid, ppp, ink);
+            // upright for whoever's half it is over
+            let seat = g.bowers[usize::from(g.bowers[1].seat.contains(r.p))].seat;
+            cels::rosella(p, r, &seat, ppp, ink);
         }
         let first_to = self.m.rules().first_to;
         if self.m.stage() != Stage::Ready {
@@ -257,7 +258,7 @@ impl Toy for Bowers {
         let t0 = game.t;
         Ok(Bowers {
             game,
-            m: Match::new(Rules::duel()),
+            m: Match::new(rules()),
             sound: Sound::default(),
             painter: Painter::new(&ctx.gpu),
             cels,
@@ -508,6 +509,14 @@ impl Toy for Bowers {
         if let Some(o) = self.game.on.get_mut(i) {
             *o = on;
         }
+    }
+}
+
+/// A duel, first to three, each round's result standing long enough for her visit to be seen.
+fn rules() -> Rules {
+    Rules {
+        point_pause: 3.2,
+        ..Rules::duel()
     }
 }
 
