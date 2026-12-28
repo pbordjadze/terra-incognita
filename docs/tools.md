@@ -55,6 +55,7 @@ Rebuild, never hand-edit.
 | The Monarchs' long run | the Monarchs' simulation for many minutes on the CPU, no drawing, with switches cycled and shakes: each minute its states, any monarch stuck climbing or off the frame, and slots that disagree with the boughs | `cargo run --release -p monarchs --example long_sim -- <seconds> [c0\|c1\|c2\|g\|t]` (in `toys/`) | by hand, after a change to how they move or settle |
 | Skyglow's night | Flagstaff from Mount Elden's lookout: the ground seen from the eye (AWS Terrain Tiles), the town's lamps and main roads (OpenStreetMap), the stars (Hipparcos) and the Milky Way (NASA's Deep Star Maps), the night's sidereal time | `python3 tools/toys/skyglow/build.py [--cache <dir>] [--skip-sky]` | Skyglow's `data/` |
 | Skyglow's plans | every Skyglow plan played, each filmed one made an MP4 and a contact sheet | `bash tools/toys/skyglow/play_all.sh [plan ...]` | by hand, for critics |
+| Film crops | one region of a check's film frames cut out and laid six to a row on one sheet, to watch a moment at full size | `python3 tools/toys/brooks/crops.py <film dir> <out.png> x0 y0 x1 y1 first last step` | by hand; Brooks Falls' round 4 |
 | Skyglow's icon | `toys/skyglow/icon.png`, a cone of lamplight over a town | `python3 tools/toys/skyglow/icon.py` | Skyglow |
 
 ## Delivery
