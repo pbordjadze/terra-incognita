@@ -91,13 +91,13 @@ pub fn bits(seed: u64) -> Vec<Bit> {
         });
     };
     // the body round the hip: white quartz down the front from the throat, basalt down the back
-    let body = pack(0.64, [-1.4, -2.5], [1.4, 2.4], |q| {
+    let body = pack(0.76, [-1.4, -2.5], [1.4, 2.4], |q| {
         (q[0] / BODY[0]).powi(2) + (q[1] / BODY[1]).powi(2) < 0.9
     });
     for q in body {
         let edge = -0.15 + 0.75 * ((q[1] - 0.2) / BODY[1]).powi(2);
         let white = q[0] > edge && q[1] < 1.9;
-        put(Part::Body, q, 0.4, if white { 0.92 } else { 0.1 }, &mut r);
+        put(Part::Body, q, 0.47, if white { 0.92 } else { 0.1 }, &mut r);
     }
     // the head, all dark, round on the neck
     for q in pack(0.62, [-0.9, -0.9], [0.9, 0.9], |q| {

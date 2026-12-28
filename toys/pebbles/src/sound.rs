@@ -138,7 +138,7 @@ impl Voice {
             struck: [Struck::default(); STRUCK],
             calls: [Call::default(); CALLS],
             next: 0,
-            noise: Noise::new(0x5703_e5),
+            noise: Noise::new(0x0057_03e5),
             track: [Track::new(6500.0, 0.0015); 2],
             rate: 48000.0,
             hits: Vec::with_capacity(MAX_HITS),

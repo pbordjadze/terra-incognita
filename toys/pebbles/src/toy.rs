@@ -6,11 +6,14 @@ use crate::scene::{self, Cast};
 use crate::set::{Set, Solid};
 use crate::sound::{Hit, Sound};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::layer::Layer;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
 /// Drawings a second, each photographed for two frames of 24 (on twos).
 const DRAWINGS: f64 = 12.0;
 const FRAMES: f64 = 24.0;
+/// The lamp over the table (toward it, from the table).
+const LAMP: [f32; 3] = [-0.5, -0.62, 0.45];
 /// The seats round the table.
 const SEATS: usize = 4;
 /// Seconds without a touch before a seat goes back to the colony.
@@ -23,6 +26,7 @@ const RULES: Rules = Rules {
 };
 
 const CAMERA: &str = include_str!("camera.wgsl");
+const PRINT: &str = include_str!("print.wgsl");
 
 /// A finger down: its id, its seat, whether it is holding the seat's nest, and where it last sent the bird.
 struct Finger {
@@ -38,6 +42,9 @@ pub struct Pebbles {
     game: Match,
     cast: Cast,
     set: Set,
+    /// the print of the drawing (the lamp's shadows, the water), made once a drawing, and the camera
+    plate: Layer,
+    print: Backdrop,
     camera: Backdrop,
     solids: Vec<Solid>,
     fingers: Vec<Finger>,
@@ -242,7 +249,7 @@ impl Pebbles {
             let i = (self.cylinder.floor() as i64).rem_euclid(TUNE.len() as i64) as usize;
             let f = 392.0 * 2f32.powf(TUNE[i] as f32 / 12.0);
             self.sound.hit(Hit::Tine { freq: f, vel: 0.45 });
-            if i % 3 == 0 {
+            if i.is_multiple_of(3) {
                 self.sound.hit(Hit::Tine {
                     freq: f * 0.5,
                     vel: 0.3,
@@ -366,8 +373,26 @@ impl Pebbles {
         );
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let lens = 1.5 * self.size[0].max(self.size[1]) as f32;
+        let un = (self.colony.u * self.ppp) as f32;
         self.set
-            .render(&ctx.gpu, &mut enc, &self.solids, [-0.5, -0.62, 0.45], lens);
+            .render(&ctx.gpu, &mut enc, &self.solids, LAMP, lens, un);
+        let params = BackdropParams {
+            time: self.t as f32,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                (self.colony.water * self.ppp) as f32,
+                un,
+                (d.rem_euclid(10_000)) as f32,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                self.ppp as f32,
+            ],
+        };
+        self.print
+            .render(&ctx.gpu, &mut enc, &self.plate.view, self.size, &params);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -383,13 +408,17 @@ impl Pebbles {
         }
         colony.events.clear();
         let set = Set::new(&ctx.gpu, size);
-        let camera = Backdrop::textured(&ctx.gpu, "pebbles camera", CAMERA, &set.view);
+        let plate = Layer::new(&ctx.gpu, size);
+        let print = Backdrop::textured(&ctx.gpu, "pebbles print", PRINT, &set.view);
+        let camera = Backdrop::textured(&ctx.gpu, "pebbles camera", CAMERA, &plate.view);
         Pebbles {
             seats,
             colony,
             game: Match::new(RULES),
             cast: Cast::new(SEATS),
             set,
+            plate,
+            print,
             camera,
             solids: Vec::with_capacity(1024),
             fingers: Vec::new(),
@@ -418,7 +447,7 @@ impl Toy for Pebbles {
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.set.ready() & self.camera.ready()
+        self.set.ready() & self.print.ready() & self.camera.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -428,7 +457,9 @@ impl Toy for Pebbles {
         self.seats.resize(pts);
         self.colony.resize(&self.seats, pts);
         self.set = Set::new(&ctx.gpu, self.size);
-        self.camera = Backdrop::textured(&ctx.gpu, "pebbles camera", CAMERA, &self.set.view);
+        self.plate = Layer::new(&ctx.gpu, self.size);
+        self.print = Backdrop::textured(&ctx.gpu, "pebbles print", PRINT, &self.set.view);
+        self.camera = Backdrop::textured(&ctx.gpu, "pebbles camera", CAMERA, &self.plate.view);
         self.drawn = None;
     }
 
@@ -482,8 +513,8 @@ impl Toy for Pebbles {
             scale: 1.0,
             center: [0.0, 0.0],
             p: [
-                (self.colony.water * self.ppp) as f32,
-                (self.colony.u * self.ppp) as f32,
+                0.0,
+                0.0,
                 (e % 10_000.0) as f32,
                 flicker as f32,
                 (w.signed() * 0.8 * self.ppp) as f32,

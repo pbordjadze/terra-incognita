@@ -92,16 +92,11 @@ pub fn pose(c: &Colony, s: usize, t: f64) -> Pose {
     }
 }
 
-fn solid(
-    p: [f64; 2],
-    z: f64,
-    r: [f64; 3],
-    turn: f64,
-    grey: f32,
-    seed: f32,
-    gloss: f32,
-    ppp: f64,
-) -> Solid {
+/// A stone's look: its grey, its own pattern, how wet it shines.
+#[derive(Clone, Copy)]
+struct Look(f32, f32, f32);
+
+fn solid(p: [f64; 2], z: f64, r: [f64; 3], turn: f64, look: Look, ppp: f64) -> Solid {
     Solid {
         at: [(p[0] * ppp) as f32, (p[1] * ppp) as f32, (z * ppp) as f32],
         turn: turn as f32,
@@ -110,9 +105,9 @@ fn solid(
             (r[1] * ppp) as f32,
             (r[2] * ppp) as f32,
         ],
-        grey,
-        seed,
-        gloss,
+        grey: look.0,
+        seed: look.1,
+        gloss: look.2,
         _p: [0.0; 2],
     }
 }
@@ -160,9 +155,7 @@ pub fn lay(
             st.drawn[2],
             [r * st.long, r, r * 0.62],
             turn,
-            st.grey,
-            st.seed,
-            wet(st.drawn[2]),
+            Look(st.grey, st.seed, wet(st.drawn[2])),
             ppp,
         ));
     }
@@ -180,9 +173,7 @@ pub fn lay(
                 0.0,
                 [0.95 * u, 0.8 * u, 0.6 * u],
                 k as f64 * 0.7,
-                0.97,
-                400.0 + k as f32,
-                0.0,
+                Look(0.97, 400.0 + k as f32, 0.0),
                 ppp,
             ));
         }
@@ -205,9 +196,7 @@ fn eggs(c: &Colony, s: usize, ppp: f64, out: &mut Vec<Solid>) {
             z,
             [0.62 * u, 0.82 * u, 0.6 * u],
             0.3 * k,
-            0.94,
-            900.0 + k as f32,
-            wet,
+            Look(0.94, 900.0 + k as f32, wet),
             ppp,
         ));
     }
@@ -273,9 +262,7 @@ fn bird(
             z,
             [r * bit.long, r, r * 0.5],
             turn0 + bit.seed as f64,
-            bit.grey,
-            bit.seed,
-            wet,
+            Look(bit.grey, bit.seed, wet),
             ppp,
         ));
     }
@@ -289,9 +276,7 @@ fn bird(
             base + 0.5 * u,
             [r * st.long, r, r * 0.62],
             st.turn,
-            st.grey,
-            st.seed,
-            0.0,
+            Look(st.grey, st.seed, 0.0),
             ppp,
         ));
     }

@@ -268,9 +268,9 @@ impl Colony {
             self.birds[s].think = self.clock + 0.6;
             return;
         }
-        self.birds[s].think = self.clock + 0.5 + 1.0 * self.rng.unit();
+        self.birds[s].think = self.clock + 0.25 + 0.6 * self.rng.unit();
         self.birds[s].alert = r < 0.35;
-        if self.rng.unit() > 0.75 {
+        if self.rng.unit() > 0.85 {
             return;
         }
         let loose = self.nearest_loose(c, 1e9);

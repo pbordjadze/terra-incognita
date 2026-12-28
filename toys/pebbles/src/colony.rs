@@ -14,8 +14,8 @@ pub const ROUND: f64 = 58.0;
 pub const MELT: f64 = 40.0;
 pub const RISEN: f64 = 55.0;
 /// Stones each nest starts a round with, and loose on the moraine for each seat.
-pub const START: usize = 7;
-pub const LOOSE_EACH: usize = 19;
+pub const START: usize = 10;
+pub const LOOSE_EACH: usize = 20;
 /// A nest's tiers: how many stones each ring holds as the nest climbs.
 const TIER: [usize; 9] = [12, 11, 10, 9, 8, 7, 6, 5, 4];
 /// The most stones a nest can hold (past it, a stone brought rolls off: it goes back to the moraine).
@@ -320,8 +320,8 @@ impl Colony {
     fn moraine_spot(&mut self) -> [f64; 2] {
         let u = self.u;
         if self.drifts.is_empty() {
-            for _ in 0..6 {
-                let p = self.open_spot(9.0);
+            for _ in 0..8 {
+                let p = self.open_spot(8.0);
                 self.drifts.push(p);
             }
         }
@@ -329,7 +329,7 @@ impl Colony {
         let c = self.drifts[k.min(self.drifts.len() - 1)];
         for _ in 0..12 {
             let a = self.rng.unit() * std::f64::consts::TAU;
-            let r = 3.2 * u * self.rng.unit().sqrt();
+            let r = 5.5 * u * self.rng.unit().sqrt();
             let p = [c[0] + a.cos() * r, c[1] + a.sin() * r];
             let inside = p[0] > 2.0 * u
                 && p[1] > 2.0 * u
