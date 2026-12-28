@@ -287,6 +287,22 @@ fn ripple(pen: &mut Pen, r: &Ripple) {
             0.7,
         );
     }
+    // a big one throws up a crown of water first: a fan of sheets curling outward, then falling
+    if r.size > 0.55 && r.age < 0.5 {
+        let u = r.age / 0.5;
+        let up = (u * std::f64::consts::PI).sin() * 0.32 * r.size;
+        for i in 0..7 {
+            let f = (i as f64 - 3.0) / 3.0;
+            let base = [r.x + f * 0.09 * r.size, 0.0];
+            let lean = f * (0.12 + 0.2 * u) * r.size;
+            let tip = [base[0] + lean, up * (1.0 - 0.35 * f.abs())];
+            let mid = [base[0] + lean * 0.3, tip[1] * 0.6];
+            pen.nib(
+                &[base, mid, tip, [tip[0] + lean * 0.25, tip[1] - 0.03]],
+                1.1,
+            );
+        }
+    }
 }
 
 fn drop(pen: &mut Pen, d: &Drop) {
@@ -305,9 +321,17 @@ fn drop(pen: &mut Pen, d: &Drop) {
     }
     let v = d.v;
     let sp = (v[0] * v[0] + v[1] * v[1]).sqrt().max(1e-3);
-    let l = (0.02 + 0.02 * sp).min(0.09);
-    let b = [d.p[0] - v[0] / sp * l, d.p[1] - v[1] / sp * l];
-    pen.line(b, d.p, 1.6);
+    // a drop of water: a teardrop, its round head leading
+    let l = (0.03 + 0.02 * sp).min(0.1);
+    let (ux, uy) = (v[0] / sp, v[1] / sp);
+    let r = 0.012;
+    let tail = [d.p[0] - ux * l, d.p[1] - uy * l];
+    pen.fill(&[
+        tail,
+        [d.p[0] - uy * r, d.p[1] + ux * r],
+        [d.p[0] + ux * r, d.p[1] + uy * r],
+        [d.p[0] + uy * r, d.p[1] - ux * r],
+    ]);
 }
 
 /// A barn swallow from the side: the steel-blue back and wings inked solid, the white belly left as paper,
