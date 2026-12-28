@@ -55,6 +55,10 @@ pub trait Room {
     fn anchors(&self) -> Vec<(String, [f64; 2])>;
     /// Where the toy lies, when its picture is the ground seen from above (`Toy::seen_from_above`).
     fn seen_from_above(&self) -> Option<toy_kit::Above>;
+    /// A gift the toy asks to share (`Toy::take_share`).
+    fn take_share(&mut self) -> Option<toy_kit::gift::Share>;
+    /// A friend's gift for the toy (`Toy::received`), once it is ready.
+    fn received(&mut self, gift: toy_kit::gift::Gift) -> bool;
 }
 
 pub struct Inside<T: Toy> {
@@ -201,6 +205,12 @@ impl<T: Toy> Room for Inside<T> {
     }
     fn take_haptics(&mut self) -> Vec<toy_kit::Haptic> {
         self.ctx.take_haptics()
+    }
+    fn take_share(&mut self) -> Option<toy_kit::gift::Share> {
+        self.toy.take_share()
+    }
+    fn received(&mut self, gift: toy_kit::gift::Gift) -> bool {
+        self.ready && self.toy.received(&mut self.ctx, gift)
     }
     fn senses(&self) -> toy_kit::Senses {
         self.toy.senses()

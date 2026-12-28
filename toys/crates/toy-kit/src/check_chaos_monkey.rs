@@ -76,6 +76,8 @@ pub(super) struct Monkey<T: Toy> {
     numbers: HashSet<String>,
     /// The frame's side (`listen`, `chrome`): its own stream, so the stream above plays as it always did.
     frame_rng: Rng,
+    /// Friends' links (`gifts`): their own stream too.
+    gift_rng: Rng,
     /// The sound as the audio thread pulls it, and the loudest sample heard.
     sound: Vec<f32>,
     pub(super) loudest: f32,
@@ -90,6 +92,7 @@ impl<T: Toy> Monkey<T> {
         size: ([u32; 2], f64),
         seed: u64,
     ) -> Monkey<T> {
+        crate::check::forget_gifts();
         Monkey {
             host,
             target,
@@ -103,6 +106,7 @@ impl<T: Toy> Monkey<T> {
             failures: Vec::new(),
             numbers: HashSet::new(),
             frame_rng: Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xF4A3E),
+            gift_rng: Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) ^ 0x61F7),
             sound: Vec::new(),
             loudest: 0.0,
             deep: None,
@@ -290,6 +294,47 @@ impl<T: Toy> Monkey<T> {
             self.host.sense(s);
             self.act(format!("senses {s:?}"));
         }
+    }
+
+    /// Friends' links (`gift.rs`), now and then: the last gift the toy shared, whole, with its bytes changed or cut
+    /// (packed again, so the toy itself must refuse them), cut on the way, or junk; and the day moving on.
+    pub(super) fn gifts(&mut self, dt: f64) {
+        if crate::check::last_share().is_none() {
+            return;
+        }
+        if self.gift_rng.every(0.02, dt) {
+            let days = self.gift_rng.range(0.0, 400.0);
+            crate::gift::set_days_later(days);
+            self.act(format!("{days:.0} days later"));
+        }
+        if !self.gift_rng.every(0.06, dt) {
+            return;
+        }
+        // (only a toy that has shared a gift: the others take none, and play as they always did)
+        let Some(last) = crate::check::last_share().and_then(|l| crate::gift::open(&l)) else {
+            return;
+        };
+        let toy = last.toy;
+        let mut bytes = last.bytes;
+        let how = self.gift_rng.below(5);
+        match how {
+            0 => {}
+            1 if !bytes.is_empty() => {
+                for _ in 0..1 + self.gift_rng.below(4) {
+                    let i = self.gift_rng.below(bytes.len());
+                    bytes[i] = self.gift_rng.next() as u8;
+                }
+            }
+            2 => bytes.truncate(self.gift_rng.below(bytes.len() + 1)),
+            _ => bytes = (0..self.gift_rng.below(300)).map(|_| self.gift_rng.next() as u8).collect(),
+        }
+        let mut link = format!("{toy}/~{}", crate::gift::pack(&bytes));
+        if how == 4 {
+            // (cut on the way: the kit refuses it before the toy sees it)
+            link.truncate(self.gift_rng.below(link.len() + 1));
+        }
+        self.host.gift(&link);
+        self.act(format!("a friend's link ({} bytes, {how})", bytes.len()));
     }
 
     /// The sheet and its switches, the demo, the origins, the toy's buttons and its way back.

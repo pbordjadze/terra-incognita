@@ -170,6 +170,8 @@ pub struct Terra {
     tally: tally::Tallies,
     /// The tagline at the top of the Earth while it is left alone (`words::Taglines`).
     tagline: words::Taglines,
+    /// A friend's gift from a link, for its toy once that is open and ready (passage.rs).
+    gift: Option<toy_kit::gift::Gift>,
 }
 
 fn ease(u: f64) -> f64 {
@@ -393,6 +395,7 @@ impl Toy for Terra {
             drift: 1.6,
             tally: Default::default(),
             tagline: Default::default(),
+            gift: None,
         })
     }
 
@@ -706,6 +709,14 @@ impl Toy for Terra {
 
     fn paused(&mut self) {
         self.tally.end();
+    }
+
+    fn take_share(&mut self) -> Option<toy_kit::gift::Share> {
+        self.inside().then(|| self.room.as_mut()?.take_share()).flatten()
+    }
+
+    fn received(&mut self, _ctx: &mut Ctx, gift: toy_kit::gift::Gift) -> bool {
+        self.open_gift(gift)
     }
 
     fn senses(&self) -> toy_kit::Senses {

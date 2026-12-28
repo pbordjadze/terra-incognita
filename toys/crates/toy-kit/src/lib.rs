@@ -27,6 +27,7 @@ mod first;
 pub mod frame;
 #[cfg(feature = "globe")]
 pub mod globe;
+pub mod gift;
 pub mod gpu;
 pub mod heap;
 pub mod info;
@@ -395,6 +396,17 @@ pub trait Toy: 'static {
     }
     /// The app went away (its clock is forgotten: `Host::pause`).
     fn paused(&mut self) {}
+    /// A gift the toy asks the frame to share now (`gift::Share`: the reader made one for a friend), asked once
+    /// a frame: return it once per ask. None (the default): nothing to share.
+    fn take_share(&mut self) -> Option<gift::Share> {
+        None
+    }
+    /// A friend's gift, opened from a link (`gift::Gift`: the toy's id and its bytes, unchecked: anyone can
+    /// write a link). False if the toy can't read it (the kit says so in the caption's place). The default: no
+    /// gifts.
+    fn received(&mut self, _ctx: &mut Ctx, _gift: gift::Gift) -> bool {
+        false
+    }
 }
 
 /// Words a toy places (`Toy::label`): a box in points (left, top, width, height), how shown it is (0..1),

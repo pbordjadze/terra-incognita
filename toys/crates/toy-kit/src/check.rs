@@ -28,7 +28,8 @@
 //!     { "t": 6.5, "gravity": [0.3, 0, -0.95], "for": 2.0 }, { "t": 6.5, "field": [0, 20, -40] }, { "t": 7, "heading": 90 },
 //!     { "t": 0.2, "open": "build/screw/song.wav" },
 //!     { "t": 7.0, "tap": "switches" }, { "t": 7.5, "switch": [1, false] },
-//!     { "t": 9.0, "show": "demo" }
+//!     { "t": 9.0, "show": "demo" },
+//!     { "t": 10.0, "days_later": 30 }, { "t": 10.5, "gift": "last" }
 //!   ],
 //!   "shots": [0.5, { "t": 3.5, "name": "pinched" }],
 //!   "film": { "from": 0, "to": 8, "every": 0.1, "fingers": true },
@@ -51,7 +52,10 @@
 //! must be open). `gravity`, `field` and `heading` are what the phone feels from then on (`Ctx::sensors`:
 //! gravity in g and the magnetic field in µT in the device's frame, the heading in degrees from magnetic
 //! north), with `for` eased there over that long from what it felt; until a plan gives one, the toy has
-//! no such sense, as in a desktop browser.
+//! no such sense, as in a desktop browser. `days_later` moves the day a gift reads (`gift::now`) on to that
+//! many days after the check's own (2026-12-28); `gift` opens a friend's link (`In::Gift`: its part after `#`,
+//! or `"last"`, the last the toy shared this run). Each plan starts on the check's day; what the toy shares is
+//! written to `<out>/shares.txt`.
 //!
 //! **Places.** Wherever a plan gives a point (`tap`, `hold`, `drag`'s ends, `pinch`'s fingers,
 //! `down`/`move`/`up`) it may instead name a place, resolved at the moment the event starts: a name
@@ -282,6 +286,10 @@ enum What {
     Switch(usize, bool),
     /// The event's `show`: one of the sheet's buttons.
     Show,
+    /// The event's `gift`: a friend's link opened.
+    Gift,
+    /// The event's `days_later`: the day moved on.
+    Later(f64),
     /// The event's senses (`gravity`, `field`, `heading`), `k` of the way there from what the phone felt.
     Sense(f64),
 }
@@ -373,6 +381,8 @@ fn schedule(events: &[Event]) -> Vec<Item> {
             e.open.as_ref().map(|_| What::Open),
             e.switch.map(|(i, on)| What::Switch(i, on)),
             e.show.as_ref().map(|_| What::Show),
+            e.days_later.map(What::Later),
+            e.gift.as_ref().map(|_| What::Gift),
         ];
         out.extend(
             others
@@ -573,6 +583,18 @@ impl<T: Toy> Run<T> {
                     self.host.set_switch(i, on);
                 }
                 What::Show => self.show(&events[it.ev], it.t)?,
+                What::Later(days) => crate::gift::set_days_later(days),
+                What::Gift => {
+                    let link = events[it.ev].gift.clone().unwrap_or_default();
+                    let link = if link == "last" {
+                        last_share().ok_or_else(|| {
+                            anyhow::anyhow!("event at t={}: gift \"last\": the toy shared nothing yet", events[it.ev].t)
+                        })?
+                    } else {
+                        link
+                    };
+                    self.host.gift(&link);
+                }
             }
             self.next += 1;
         }
@@ -593,6 +615,33 @@ impl<T: Toy> Run<T> {
         }
         Ok(())
     }
+}
+
+/// Every gift's link the toy shared this run (`Toy::take_share`), for a plan's `"gift": "last"` and `shares.txt`.
+static SHARES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// A gift was shared (`chrome::Host::take_events`).
+pub(crate) fn shared(link: &str) {
+    if let Ok(mut s) = SHARES.lock() {
+        s.push(link.to_owned());
+        // (a monkey shares as often as it likes: keep the last few)
+        if s.len() > 64 {
+            s.remove(0);
+        }
+    }
+}
+
+/// A run's start: the check's own day, nothing shared.
+pub(crate) fn forget_gifts() {
+    crate::gift::set_days_later(0.0);
+    if let Ok(mut s) = SHARES.lock() {
+        s.clear();
+    }
+}
+
+/// The last gift's link shared this run.
+pub fn last_share() -> Option<String> {
+    SHARES.lock().ok()?.last().cloned()
 }
 
 /// A frame made small for comparing: the mean of every 4×4 pixels' RGB.
@@ -737,6 +786,8 @@ pub fn play_with<T: Toy>(
     log: &mut dyn Write,
 ) -> anyhow::Result<Report> {
     std::fs::create_dir_all(out)?;
+    // (each plan starts on the check's own day, having shared nothing)
+    forget_gifts();
     let [w, h] = opts.size.or(plan.size).unwrap_or([1179, 2556]);
     let ppp = opts.ppp.or(plan.ppp).unwrap_or(3.0);
     let target = Offscreen::new(gpu, w, h);
@@ -848,6 +899,12 @@ pub fn play_with<T: Toy>(
                 film_next = film_next.map(|n| n + every);
             }
         }
+    }
+    let shares = SHARES.lock().map(|s| s.clone()).unwrap_or_default();
+    if !shares.is_empty() {
+        let p = out.join("shares.txt");
+        std::fs::write(&p, shares.iter().map(|l| format!("{}#{l}\n", crate::gift::BASE)).collect::<String>())?;
+        writeln!(log, "shares {} ({})", p.display(), shares.len())?;
     }
     if plan.audio {
         let p = out.join("audio.wav");

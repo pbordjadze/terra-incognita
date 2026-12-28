@@ -75,12 +75,15 @@ struct Chrome: Decodable, Equatable {
 
 /// What the toy asks of the frame, once.
 struct ToyEvent: Decodable {
-    /// "haptic", "file" or "visit"
+    /// "haptic", "file", "visit" or "share"
     let event: String
     /// "tick", "soft", "firm" or "thud", for a haptic
     let haptic: String?
     /// A time in a toy that ended (Reactions.swift sends it on)
     let visit: Visit?
+    /// A gift's link and its few words, to share (Gift.swift)
+    let url: String?
+    let words: String?
 }
 
 extension ToyView {
@@ -106,6 +109,7 @@ extension ToyView {
             case "haptic": feel(e.haptic ?? "tick")
             case "file": pickFile()
             case "visit": if let v = e.visit { Visits.send(v) }
+            case "share": if let u = e.url { share(u, words: e.words ?? "") }
             default: break
             }
         }

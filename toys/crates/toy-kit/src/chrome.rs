@@ -229,6 +229,13 @@ pub enum Out {
     File,
     /// A time in a toy ended (`Toy::take_visits`).
     Visit { visit: Visit },
+    /// Share a gift (`Toy::take_share`): the platform's share sheet with `url` (`gift::BASE` and `link`; the web
+    /// puts its own address before `link`) and `words`.
+    Share {
+        url: String,
+        link: String,
+        words: String,
+    },
 }
 
 /// The wings a museum has labels in, in `Kind::ALL`'s order.
@@ -273,6 +280,8 @@ pub enum In {
     Reader { on: bool },
     /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
     React(Reaction),
+    /// The app was opened by a link with a gift in it (`gift`): the link, or its part after `#`.
+    Gift { link: String },
 }
 
 impl In {
@@ -288,7 +297,8 @@ impl In {
             | In::Reader { .. }
             | In::Text { .. }
             | In::Wing { .. }
-            | In::React(_) => None,
+            | In::React(_)
+            | In::Gift { .. } => None,
         }
     }
 }
@@ -452,6 +462,7 @@ impl<T: Toy> Host<T> {
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
             In::React(r) => self.toy.react(r),
+            In::Gift { link } => self.gift(&link),
         }
     }
 
@@ -495,7 +506,32 @@ impl<T: Toy> Host<T> {
                 .into_iter()
                 .map(|visit| Out::Visit { visit }),
         );
+        if let Some(share) = self.toy.take_share() {
+            match share.link() {
+                Some(link) => {
+                    crate::check::shared(&link);
+                    out.push(Out::Share {
+                        url: format!("{}#{link}", crate::gift::BASE),
+                        link,
+                        words: share.words,
+                    })
+                }
+                None => crate::log(&format!(
+                    "{}: a gift of {} bytes: too big to share",
+                    share.toy,
+                    share.bytes.len()
+                )),
+            }
+        }
         out
+    }
+
+    /// A gift opened from a link (`In::Gift`): the toy gets it if the link is whole, and says if it can't read it.
+    pub fn gift(&mut self, link: &str) {
+        let taken = crate::gift::open(link).is_some_and(|g| self.toy.received(&mut self.ctx, g));
+        if !taken {
+            crate::log(&format!("a gift's link that couldn't be read ({} characters)", link.len()));
+        }
     }
 }
 
