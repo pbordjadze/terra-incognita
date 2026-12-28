@@ -14,7 +14,7 @@ use toy_kit::gpu::textures::Pixels;
 /// Grains a unit of the old depth scale (1: the lamp let through as exp(-4.5)).
 const G: f32 = 54.0;
 /// The channel's film of grains, a new point bar's sand, a clear lake's.
-pub const FILM: f32 = 1.5;
+pub const FILM: f32 = 0.3;
 /// The thin sand a finger leaves along a cleared edge (the channel's shoulders), grains.
 pub const SHOULDER: f32 = 13.0;
 const BAR: f32 = 7.0;

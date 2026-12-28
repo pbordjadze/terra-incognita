@@ -16,9 +16,20 @@ struct U { size: vec2<f32>, grid: vec2<f32>, cell: f32, drawing: f32, px: f32, p
 
 fn hash(q: vec2<f32>) -> f32 { return fract(sin(dot(q, vec2<f32>(127.1, 311.7))) * 43758.5453); }
 
-// grains over a pixel (the cells' counts, filtered between their centres)
+fn vnoise(q: vec2<f32>) -> f32 {
+  let i = floor(q);
+  let f = q - i;
+  let w = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), w.x),
+             mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), w.x), w.y);
+}
+
+// grains over a pixel: the cells' counts, filtered between their centres, read a little off where the
+// pixel is (the grains of a cell don't lie on its square: the edges of a heap wander as sand's do)
 fn count(q: vec2<f32>) -> f32 {
-  return textureSampleLevel(grains, lin, q / (u.grid * u.cell), 0.0).r * 255.0;
+  let s = q / (u.cell * 1.7);
+  let off = (vec2<f32>(vnoise(s), vnoise(s + vec2<f32>(17.0, 3.0))) - 0.5) * u.cell * 1.2;
+  return textureSampleLevel(grains, lin, (q + off) / (u.grid * u.cell), 0.0).r * 255.0;
 }
 
 // the lamp let through the grains over a spot of glass: a grain is about a point and a half across; each
@@ -29,7 +40,7 @@ fn count(q: vec2<f32>) -> f32 {
 fn lamp_through(q: vec2<f32>, n: f32) -> f32 {
   let px = u.px;
   let size = 4.0 * px;
-  let clump = 0.65 + 0.7 * hash(floor(q / (11.0 * px)));
+  let clump = 0.6 + 0.8 * vnoise(q / (9.0 * px));
   var kk = 0.0;
   for (var l = 0; l < 2; l++) {
     let o = vec2<f32>(f32(l) * 0.5, f32(l) * 0.37) * size;

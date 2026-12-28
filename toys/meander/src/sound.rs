@@ -257,7 +257,7 @@ impl Synth for Sound {
             let mut grains = 0.0;
             if self.grain > 0.0 {
                 self.grain -= 1.0;
-                grains = self.grain_ring.tick(imp, 4200.0, 0.5, sr).band * 0.5;
+                grains = self.grain_ring.tick(imp, 4200.0, 0.5, sr).band * 0.9;
                 if self.grain <= 0.0 {
                     self.grain_ring = Svf::default();
                 }
@@ -265,7 +265,7 @@ impl Synth for Sound {
             // the sliding sand's hiss under the ticks
             if moving > 1e-3 {
                 self.hiss_live = true;
-                grains += self.hiss.tick(self.noise.white(), 2600.0, 1.2, sr).band * moving * 0.05;
+                grains += self.hiss.tick(self.noise.white(), 2600.0, 1.2, sr).band * moving * 0.14;
             } else if self.hiss_live {
                 self.hiss = Svf::default();
                 self.hiss_live = false;

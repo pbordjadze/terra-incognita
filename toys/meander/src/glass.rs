@@ -25,7 +25,7 @@ const PASSES: usize = 2;
 const STROKE: u16 = 14;
 const LOAD: u16 = 24;
 /// The chance a push, finding no neighbour to work with, sprinkles or sweeps instead.
-const STUCK: f32 = 0.2;
+const STUCK: f32 = 0.45;
 /// The steepest step from a cell to its neighbour that sand stands at, grains.
 pub const REPOSE: u16 = 14;
 /// The most grains a cell holds (the texture's byte).
