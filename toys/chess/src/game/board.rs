@@ -567,6 +567,33 @@ impl Board {
         u
     }
 
+    /// Passes: the other side to move, nothing moved (the engine's null move; never a move of the game).
+    pub fn make_null(&mut self) -> Undo {
+        let u = Undo {
+            captured: 0,
+            castle: self.castle,
+            ep: self.ep,
+            ep_hashed: self.ep_hashed,
+            halfmove: self.halfmove,
+            hash: self.hash,
+        };
+        self.hash ^= KEYS.side;
+        if self.ep_hashed {
+            self.hash ^= KEYS.ep[file(self.ep) as usize];
+        }
+        self.ep = NO_SQ;
+        self.ep_hashed = false;
+        self.side ^= 8;
+        u
+    }
+
+    pub fn unmake_null(&mut self, u: &Undo) {
+        self.side ^= 8;
+        self.ep = u.ep;
+        self.ep_hashed = u.ep_hashed;
+        self.hash = u.hash;
+    }
+
     /// Takes back the move `m` that `make` gave `u` for.
     pub fn unmake(&mut self, m: Move, u: &Undo) {
         self.side ^= 8;

@@ -47,6 +47,8 @@ pub struct Game {
     pub moves: Vec<Move>,
     /// Each position since the start (the start's included), as 9.2.3 counts positions the same.
     keys: Vec<u64>,
+    /// The board's hashes over the same positions (the engine's repetitions).
+    hashes: Vec<u64>,
     outcome: Option<Outcome>,
 }
 
@@ -69,10 +71,12 @@ impl Game {
             board: b,
             moves: Vec::new(),
             keys: Vec::new(),
+            hashes: Vec::new(),
             outcome: None,
         };
         let k = g.position_key();
         g.keys.push(k);
+        g.hashes.push(g.board.hash);
         g.outcome = g.judge();
         g
     }
@@ -137,9 +141,11 @@ impl Game {
         if self.board.halfmove == 0 {
             // a capture or a pawn move: no earlier position can come again (9.2 counts from here)
             self.keys.clear();
+            self.hashes.clear();
         }
         let k = self.position_key();
         self.keys.push(k);
+        self.hashes.push(self.board.hash);
         self.outcome = self.judge();
         true
     }
@@ -197,6 +203,11 @@ impl Game {
             return Some(Outcome::Fifty);
         }
         None
+    }
+
+    /// The board's hashes since the last capture or pawn move, the position now last.
+    pub fn hashes(&self) -> &[u64] {
+        &self.hashes
     }
 
     /// The game's start position (the board before the first move).
