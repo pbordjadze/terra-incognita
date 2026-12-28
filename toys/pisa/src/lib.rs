@@ -161,6 +161,11 @@ impl Toy for Pisa {
         }
     }
 
+    // (the camera's pipelines are made on a thread of their own: toy_kit::later)
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.camera.ready()
+    }
+
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         Ok(Pisa {
             game: Game::new(SEED),
@@ -300,7 +305,7 @@ impl Toy for Pisa {
         let get = |n: &str| a.iter().find(|(k, _)| k == n).map(|(_, p)| *p);
         let (sky, north) = (get("sky")?, get("north")?);
         Some(Demo::new(
-            "The Leaning Tower of Pisa. Tilt to bend it back. Or drag.",
+            "The Leaning Tower of Pisa. Tilt to lay each storey back. Or drag.",
             vec![
                 Stroke::drag(0.4, 1.6, sky, [sky[0] - 90.0, sky[1]]),
                 Stroke::tap(2.8, north),

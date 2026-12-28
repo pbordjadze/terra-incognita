@@ -18,9 +18,14 @@ struct Print {
     gate: [f32; 4],
 }
 
-pub struct Camera {
+/// The camera's two pipelines, made on a thread of their own (`toy_kit::later`): the paper and the print.
+struct Pipes {
     paper: wgpu::RenderPipeline,
     print: wgpu::RenderPipeline,
+}
+
+pub struct Camera {
+    pipes: toy_kit::later::Later<Pipes>,
     paper_u: wgpu::Buffer,
     paper_bind: wgpu::BindGroup,
     print_u: wgpu::Buffer,
@@ -169,6 +174,11 @@ fn uniform(gpu: &Gpu, label: &str, size: u64) -> wgpu::Buffer {
 }
 
 impl Camera {
+    /// Whether the pipelines are made (for the toy's `warm`).
+    pub fn ready(&mut self) -> bool {
+        self.pipes.ready()
+    }
+
     pub fn new(gpu: &Gpu, size: [u32; 2], ppp: f32) -> Camera {
         let dev = &gpu.device;
         let paper_u = uniform(gpu, "pisa paper u", 16);
@@ -182,8 +192,16 @@ impl Camera {
             }],
         });
         let print_layout = uniform_layout(dev, "pisa print", true);
-        let shader = gpu.shader("pisa print", include_str!("print.wgsl"));
-        let print = gpu.fullscreen_pipeline("pisa print", &shader, &[&print_layout], None);
+        let pipes = {
+            let (gpu, bgl, pl) = (gpu.clone(), bgl.clone(), print_layout.clone());
+            toy_kit::later::Later::new(move || {
+                let shader = gpu.shader("pisa print", include_str!("print.wgsl"));
+                Pipes {
+                    paper: paper_pipeline(&gpu, &bgl),
+                    print: gpu.fullscreen_pipeline("pisa print", &shader, &[&pl], None),
+                }
+            })
+        };
         let print_u = uniform(gpu, "pisa print u", std::mem::size_of::<Print>() as u64);
         let sampler = dev.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
@@ -193,8 +211,7 @@ impl Camera {
         let view = scene(gpu, size);
         let print_bind = print_bind(gpu, &print_layout, &print_u, &view, &sampler);
         Camera {
-            paper: paper_pipeline(gpu, &bgl),
-            print,
+            pipes,
             paper_u,
             paper_bind,
             print_u,
@@ -277,12 +294,13 @@ impl Camera {
             0,
             bytemuck::cast_slice(&[size[0], size[1], self.ppp, 0.0]),
         );
+        let paper = &self.pipes.wait().paper;
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
             let mut rp = pass(&mut enc, &self.scene, "pisa stand", [0.06, 0.05, 0.08]);
             if let (Some((v, _)), Some((i, _))) = (&self.verts, &self.idx) {
                 if self.count > 0 {
-                    rp.set_pipeline(&self.paper);
+                    rp.set_pipeline(paper);
                     rp.set_bind_group(0, &self.paper_bind, &[]);
                     rp.set_vertex_buffer(0, v.slice(..));
                     rp.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
@@ -318,10 +336,11 @@ impl Camera {
         };
         gpu.queue
             .write_buffer(&self.print_u, 0, bytemuck::bytes_of(&u));
+        let print = &self.pipes.wait().print;
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
             let mut rp = pass(&mut enc, out, "pisa print", [0.0, 0.0, 0.0]);
-            rp.set_pipeline(&self.print);
+            rp.set_pipeline(print);
             rp.set_bind_group(0, &self.print_bind, &[]);
             rp.draw(0..3, 0..1);
         }

@@ -105,6 +105,7 @@ impl Shot<'_> {
         self.heavens(stand, night);
         self.dish(stand);
         self.drills(stand);
+        self.crowd(stand);
         self.tower(stand);
         self.falling(stand);
         self.marks(stand);
@@ -227,9 +228,76 @@ impl Shot<'_> {
             &q,
             at.px([0.0, -9.0]),
             0.0,
-            Look::inked([0.83, 0.66, 0.4], Ink::Sand, 0.0, 0.0, 41.0),
+            Look::inked([0.9, 0.64, 0.32], Ink::Sand, 0.0, 0.0, 41.0),
             1.0,
         );
+    }
+
+    /// Townsfolk on the lawn watching it go up, in Luzzati's commedia colours: their arms go up as it
+    /// nears falling, and they hop back when it falls.
+    fn crowd(&self, st: &mut Stand) {
+        let at = self.at;
+        let tw = &self.game.tower;
+        let fright = if tw.fall.is_some() {
+            1.0
+        } else {
+            ((tw.danger() - 0.35) / 0.4).clamp(0.0, 1.0)
+        };
+        let p = at.ppp * 1.15;
+        let folk: [(f32, [f32; 3], [f32; 3]); 4] = [
+            (0.1, [0.85, 0.3, 0.45], [0.95, 0.85, 0.3]),
+            (0.17, [0.2, 0.45, 0.8], [0.9, 0.4, 0.2]),
+            (0.25, [0.95, 0.75, 0.2], [0.25, 0.55, 0.35]),
+            (0.86, [0.3, 0.6, 0.4], [0.85, 0.25, 0.2]),
+        ];
+        let hop = ((self.drawing / 2) % 2) as f32;
+        for (k, (u, coat, hat)) in folk.into_iter().enumerate() {
+            let kf = k as f32;
+            let jig = if fright > 0.5 { hop * 3.0 * p } else { 0.0 };
+            let (x, y) = (at.w * u, at.lawn + (6.0 + 2.0 * (kf % 2.0)) * p - jig);
+            let seed = 160.0 + 5.0 * kf;
+            let body = [
+                [x - 5.0 * p, y],
+                [x - 3.0 * p, y - 15.0 * p],
+                [x + 3.0 * p, y - 15.0 * p],
+                [x + 5.0 * p, y],
+            ];
+            st.piece(
+                &body,
+                body[0],
+                0.0,
+                Look::inked(coat, Ink::Dots, 2.6, 0.0, seed),
+            );
+            let head = [x, y - 19.0 * p];
+            st.piece(
+                &ellipse(head, [3.3 * p, 3.7 * p], 10, 0.0),
+                head,
+                0.0,
+                Look::plain([0.95, 0.76, 0.62], seed + 1.0),
+            );
+            let brim = [
+                [x - 5.0 * p, y - 21.0 * p],
+                [x + 5.0 * p, y - 21.0 * p],
+                [x + 2.5 * p, y - 25.0 * p],
+                [x - 2.5 * p, y - 25.0 * p],
+            ];
+            st.piece(&brim, brim[0], 0.0, Look::plain(hat, seed + 2.0));
+            for side in [-1.0f32, 1.0] {
+                let sh = [x + side * 3.0 * p, y - 13.0 * p];
+                let rest = [sh[0] + side * 2.5 * p, sh[1] + 9.0 * p];
+                let up = [sh[0] + side * 4.0 * p, sh[1] - 9.0 * p];
+                let hand = [
+                    rest[0] + (up[0] - rest[0]) * fright,
+                    rest[1] + (up[1] - rest[1]) * fright,
+                ];
+                st.piece(
+                    &bar(sh, hand, 2.0 * p),
+                    sh,
+                    0.0,
+                    Look::plain(coat, seed + 3.0),
+                );
+            }
+        }
     }
 
     /// The drills going in under a side, and the soil they drew out heaped beside it.

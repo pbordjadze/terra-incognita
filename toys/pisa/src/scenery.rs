@@ -208,7 +208,7 @@ pub fn ground(st: &mut Stand, at: Layout, soft_south: bool) {
         &clay,
         [0.0, silt_foot],
         0.0,
-        Look::inked([0.46, 0.52, 0.6], Ink::Clay, 0.0, 0.0, 40.0),
+        Look::inked([0.3, 0.34, 0.6], Ink::Clay, 0.0, 0.0, 40.0),
     );
     let mut silt = torn(at.lawn, 2.0);
     silt.extend([
@@ -219,7 +219,7 @@ pub fn ground(st: &mut Stand, at: Layout, soft_south: bool) {
         &silt,
         [0.0, at.lawn],
         0.0,
-        Look::inked([0.83, 0.66, 0.4], Ink::Sand, 0.0, 0.0, 41.0),
+        Look::inked([0.9, 0.64, 0.32], Ink::Sand, 0.0, 0.0, 41.0),
     );
     if soft_south {
         // to the south the sand gives out: a wedge of softer, clayey silt under the low side
@@ -234,7 +234,7 @@ pub fn ground(st: &mut Stand, at: Layout, soft_south: bool) {
             &wedge,
             wedge[0],
             0.0,
-            Look::inked([0.6, 0.5, 0.42], Ink::Clay, 0.0, 0.0, 42.0),
+            Look::inked([0.66, 0.42, 0.3], Ink::Clay, 0.0, 0.0, 42.0),
         );
     }
     let mut lawn = torn(at.lawn - 3.0 * at.ppp, 1.0);

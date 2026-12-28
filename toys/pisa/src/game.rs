@@ -174,8 +174,9 @@ impl Game {
         let k = 1.0 - (-dt / 0.25).exp();
         self.bend += (self.aim() - self.bend) * k;
         let paused = matches!(self.phase, Phase::Pause { .. });
-        // six days and nights through the century's pause, so the sky comes back to the same hour
-        self.days += dt * if paused { 6.0 / PAUSE_S } else { 0.006 };
+        // two days and nights through the century's pause, so the sky comes back to the same hour (no faster:
+        // the whole sky darkening and lightening more often reads as flashing)
+        self.days += dt * if paused { 2.0 / PAUSE_S } else { 0.006 };
         self.phase = match self.phase {
             Phase::Lay { t } => self.lay(t + dt),
             Phase::Pause { t } if t + dt >= PAUSE_S => {
