@@ -1,0 +1,5 @@
+{ "_": "Passed between three players: each round's stone lands on the tea, is cut open and kept in its player's colour (madder, saffron, turquoise); the next round is the next player's, started by a touch.", "size": [590, 1278], "ppp": 1.5, "seconds": 110, "fps": 20,
+  "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] }, { "t": 1.0, "gravity": [-0.12, -0.6, -0.79], "for": 0.5 }, { "t": 6.0, "gravity": [0.05, -0.6, -0.8], "for": 0.5 },
+    { "t": 34.0, "tap": [200, 300] }, { "t": 35.0, "drag": [[200, 300], [150, 280]], "for": 2.0 }, { "t": 45.0, "drag": [[150, 280], [260, 260]], "for": 2.0 },
+    { "t": 75.0, "tap": [300, 300] }, { "t": 76.0, "gravity": [0.15, -0.6, -0.78], "for": 0.5 }, { "t": 80.0, "gravity": [-0.1, -0.6, -0.79], "for": 0.5 } ],
+  "shots": [{ "t": 33.5, "name": "one" }, { "t": 74.5, "name": "two" }, { "t": 109.5, "name": "three" }] }
