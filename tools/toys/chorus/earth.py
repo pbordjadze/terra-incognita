@@ -56,7 +56,9 @@ def main() -> None:
     depth = np.clip((127.0 - terrain[..., 1] * 255.0) * 87.0 / 4000.0, 0.0, 1.0)
     sea = sea_colour(depth)
     # hillshade (terrain R, 128 flat, lit from the north-west), softened
-    shade = np.clip(1.0 + (terrain[..., 0] * 255.0 - 128.0) / 128.0 * 0.7, 0.4, 1.6)[..., None]
+    shade = np.clip(1.0 + (terrain[..., 0] * 255.0 - 128.0) / 128.0 * 0.7, 0.4, 1.6)[
+        ..., None
+    ]
     for m in MONTHS:
         ground = load(GLOBE / "ground" / f"{m:02d}.jpg", "RGB")
         # the key's pastel land given back its depth (the forests dark, the deserts tan) and its relief
@@ -65,9 +67,13 @@ def main() -> None:
         ground = np.clip(grey + (ground - grey) * 1.5, 0.0, 1.0)
         ground = np.clip(ground * shade, 0.0, 1.0)
         rgb = ground * land + sea * (1.0 - land)
-        Image.fromarray((rgb * 255.0 + 0.5).astype(np.uint8)).save(OUT / f"earth-{m:02d}.jpg", quality=90)
+        Image.fromarray((rgb * 255.0 + 0.5).astype(np.uint8)).save(
+            OUT / f"earth-{m:02d}.jpg", quality=90
+        )
     lights = load(GLOBE / "ground" / "night.jpg", "L")
-    Image.fromarray((lights * 255.0 + 0.5).astype(np.uint8)).save(OUT / "lights.png", optimize=True)
+    Image.fromarray((lights * 255.0 + 0.5).astype(np.uint8)).save(
+        OUT / "lights.png", optimize=True
+    )
 
     july = load(GLOBE / "ground" / "07.jpg", "RGB")
     sites = []

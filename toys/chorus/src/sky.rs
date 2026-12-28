@@ -75,7 +75,10 @@ impl View {
     pub fn project(&self, p: [f64; 3]) -> ([f64; 2], f64) {
         let x = dot(p, self.e);
         let y = dot(p, self.n);
-        ([self.c[0] + x * self.r, self.c[1] - y * self.r], dot(p, self.f))
+        (
+            [self.c[0] + x * self.r, self.c[1] - y * self.r],
+            dot(p, self.f),
+        )
     }
 
     /// The point of the Earth under a screen point, if it is on the disc.
@@ -83,7 +86,7 @@ impl View {
         let x = (s[0] - self.c[0]) / self.r;
         let y = (self.c[1] - s[1]) / self.r;
         let d = x * x + y * y;
-        if !(d <= 1.0) {
+        if d.is_nan() || d > 1.0 {
             return None;
         }
         let z = (1.0 - d).sqrt();

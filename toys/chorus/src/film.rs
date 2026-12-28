@@ -183,7 +183,7 @@ fn earth(gpu: &Gpu, assets: &dyn Assets, month: u32) -> anyhow::Result<Texture> 
     let mut day = decode(&assets.read(&format!("chorus-earth-{m:02}.jpg"))?, 4)?;
     let lights = decode(&assets.read("chorus-lights.png")?, 1)?;
     if lights.width == day.width && lights.height == day.height {
-        for (px, l) in day.data.chunks_exact_mut(4).zip(&lights.data) {
+        for (px, l) in day.data.as_chunks_mut::<4>().0.iter_mut().zip(&lights.data) {
             px[3] = *l;
         }
     }
@@ -244,8 +244,20 @@ impl Film {
                 },
             ],
         });
-        let scene = pipeline(gpu, "chorus scene", include_str!("scene.wgsl"), &scene_layout, RECORD);
-        let print = pipeline(gpu, "chorus print", include_str!("print.wgsl"), &print_layout, gpu.format);
+        let scene = pipeline(
+            gpu,
+            "chorus scene",
+            include_str!("scene.wgsl"),
+            &scene_layout,
+            RECORD,
+        );
+        let print = pipeline(
+            gpu,
+            "chorus print",
+            include_str!("print.wgsl"),
+            &print_layout,
+            gpu.format,
+        );
         let records = [0, 1].map(|i| Record {
             view: record_view(gpu, size),
             weave: [0.0; 2],

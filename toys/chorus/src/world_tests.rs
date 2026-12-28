@@ -125,6 +125,80 @@ fn act(p: &mut Person, d: &mut Dice) {
     }
 }
 
+fn step_all(people: &mut HashMap<u32, Person>, d: &mut Dice, t: f64, dt: f64, acting: bool) {
+    let mut seats: Vec<u32> = people.keys().copied().collect();
+    seats.sort();
+    for s in seats {
+        let p = people.get_mut(&s).unwrap();
+        if acting {
+            act(p, d);
+        }
+        p.clock.advance(dt, 0.0);
+        let news = p.world.step(t, p.clock.days, true);
+        assert!(news.calls.len() <= CALLS_A_SECOND);
+        if let Some((k, h)) = news.clock {
+            p.clock.follow(k, h, dt);
+        }
+        assert!(p.world.peers.len() <= PEERS);
+        for q in &p.world.peers {
+            assert!(q.lon.abs() <= 180.0 && q.lat.abs() <= 90.0 && q.song < KINDS);
+            assert!(q.seat < 9_000, "a seat not in the world kept");
+        }
+    }
+}
+
+fn converged(hub: &Rc<RefCell<Hub>>, people: &HashMap<u32, Person>) {
+    // converged: every person sees every other's bird where it is, and the same dawn
+    let here = hub.borrow().here.clone();
+    let keeper = *here.iter().min().unwrap();
+    let kd = people[&keeper].clock.days;
+    for (s, p) in people {
+        assert!((p.clock.days - kd).abs() < 0.002, "seat {s} clock off");
+        for (o, q) in people {
+            if o == s {
+                continue;
+            }
+            let Some((lon, lat)) = q.got else { continue };
+            let seen = p.world.peers.iter().find(|x| x.seat == *o);
+            let seen = seen.unwrap_or_else(|| panic!("{s} doesn't see {o}"));
+            assert!((seen.lon - lon).abs() < 0.006 && (seen.lat - lat).abs() < 0.006);
+        }
+        assert!(p.world.peers.iter().all(|x| here.contains(&x.seat)));
+    }
+}
+
+fn within_budget(hub: &Rc<RefCell<Hub>>, end: f64) {
+    // within the budget: bursts of at most 2 a second, 0.3 a second on average, and the keeper's clock 1 a second
+    let h = hub.borrow();
+    for (seat, sent) in &h.sent {
+        let own: Vec<f64> = sent
+            .iter()
+            .filter(|(_, s)| !s.contains("\"k\":\"w\""))
+            .map(|(t, _)| *t)
+            .collect();
+        for (i, &a) in own.iter().enumerate() {
+            let in_a_second = own[i..].iter().take_while(|&&b| b - a < 1.0).count();
+            assert!(in_a_second <= 2, "seat {seat}: {in_a_second} in a second");
+        }
+        let first = own.first().copied().unwrap_or(0.0);
+        let span = (end - first).max(10.0);
+        assert!(
+            own.len() as f64 <= 2.0 + 0.3 * span,
+            "seat {seat}: {} in {span} s",
+            own.len()
+        );
+        let clocks: Vec<f64> = sent
+            .iter()
+            .filter(|(_, s)| s.contains("\"k\":\"w\""))
+            .map(|(t, _)| *t)
+            .collect();
+        for w in clocks.windows(2) {
+            assert!(w[1] - w[0] >= 0.999, "seat {seat}: clocks too fast");
+        }
+        assert!(sent.iter().all(|(_, s)| s.len() <= LONGEST));
+    }
+}
+
 #[test]
 fn forty_strangers_share_one_world() {
     let hub = Rc::new(RefCell::new(Hub::default()));
@@ -161,73 +235,11 @@ fn forty_strangers_share_one_world() {
                 junk(&hub, &mut d, from);
             }
         }
-        let mut seats: Vec<u32> = people.keys().copied().collect();
-        seats.sort();
-        for s in seats {
-            let p = people.get_mut(&s).unwrap();
-            if t < busy {
-                act(p, &mut d);
-            }
-            p.clock.advance(dt, 0.0);
-            let news = p.world.step(t, p.clock.days, true);
-            assert!(news.calls.len() <= CALLS_A_SECOND);
-            if let Some((k, h)) = news.clock {
-                p.clock.follow(k, h, dt);
-            }
-            assert!(p.world.peers.len() <= PEERS);
-            for q in &p.world.peers {
-                assert!(q.lon.abs() <= 180.0 && q.lat.abs() <= 90.0 && q.song < KINDS);
-                assert!(q.seat < 9_000, "a seat not in the world kept");
-            }
-        }
+        step_all(&mut people, &mut d, t, dt, t < busy);
         t += dt;
     }
-    // converged: every person sees every other's bird where it is, and the same dawn
-    let here = hub.borrow().here.clone();
-    let keeper = *here.iter().min().unwrap();
-    let kd = people[&keeper].clock.days;
-    for (s, p) in &people {
-        assert!((p.clock.days - kd).abs() < 0.002, "seat {s} clock off");
-        for (o, q) in &people {
-            if o == s {
-                continue;
-            }
-            let Some((lon, lat)) = q.got else { continue };
-            let seen = p.world.peers.iter().find(|x| x.seat == *o);
-            let seen = seen.unwrap_or_else(|| panic!("{s} doesn't see {o}"));
-            assert!((seen.lon - lon).abs() < 0.006 && (seen.lat - lat).abs() < 0.006);
-        }
-        assert!(p.world.peers.iter().all(|x| here.contains(&x.seat)));
-    }
-    // within the budget: bursts of at most 2 a second, 0.3 a second on average, and the keeper's clock 1 a second
-    let h = hub.borrow();
-    for (seat, sent) in &h.sent {
-        let own: Vec<f64> = sent
-            .iter()
-            .filter(|(_, s)| !s.contains("\"k\":\"w\""))
-            .map(|(t, _)| *t)
-            .collect();
-        for (i, &a) in own.iter().enumerate() {
-            let in_a_second = own[i..].iter().take_while(|&&b| b - a < 1.0).count();
-            assert!(in_a_second <= 2, "seat {seat}: {in_a_second} in a second");
-        }
-        let first = own.first().copied().unwrap_or(0.0);
-        let span = (busy + 30.0 - first).max(10.0);
-        assert!(
-            own.len() as f64 <= 2.0 + 0.3 * span,
-            "seat {seat}: {} in {span} s",
-            own.len()
-        );
-        let clocks: Vec<f64> = sent
-            .iter()
-            .filter(|(_, s)| s.contains("\"k\":\"w\""))
-            .map(|(t, _)| *t)
-            .collect();
-        for w in clocks.windows(2) {
-            assert!(w[1] - w[0] >= 0.999, "seat {seat}: clocks too fast");
-        }
-        assert!(sent.iter().all(|(_, s)| s.len() <= LONGEST));
-    }
+    converged(&hub, &people);
+    within_budget(&hub, busy + 30.0);
 }
 
 #[test]
@@ -236,7 +248,11 @@ fn junk_is_dropped_and_good_messages_kept() {
         assert_eq!(decode(j), None, "{j}");
     }
     assert_eq!(decode(&"a".repeat(1_000_000)), None);
-    let m = Msg::Bird { x: -94, y: 5110, s: 0 };
+    let m = Msg::Bird {
+        x: -94,
+        y: 5110,
+        s: 0,
+    };
     assert_eq!(decode(&encode(&m)), Some(m));
     let w = Msg::World {
         u: 851_644_800_000,
@@ -266,7 +282,11 @@ fn alone_sends_nothing_and_a_leaver_falls_quiet() {
             people.get_mut(&s).unwrap().world.step(t, 0.0, true);
         }
     }
-    assert_eq!(people[&7].world.others(), 1, "the newcomer hears the bird within seconds");
+    assert_eq!(
+        people[&7].world.others(),
+        1,
+        "the newcomer hears the bird within seconds"
+    );
     leave(&hub, &mut people, 3);
     let w = &mut people.get_mut(&7).unwrap().world;
     w.step(14.0, 0.0, true);

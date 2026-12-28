@@ -179,129 +179,156 @@ pub fn phrase(song: Song, seed: u32, pitch: f32) -> Phrase {
     match song {
         Robin => warble(&mut p, &mut r, k, (2600.0, 6800.0), 0.09, 10, 0.4),
         MagpieRobin => warble(&mut p, &mut r, k, (1500.0, 4200.0), 0.16, 8, 0.25),
-        Blackbird => {
-            let mut t = 0.0;
-            for _ in 0..(4 + (r.uniform() * 3.0) as usize) {
-                let d = u(&mut r, 0.16, 0.32);
-                let f = u(&mut r, 1500.0, 2700.0) * k;
-                p.push(whistle(t, d, f, f * u(&mut r, 0.85, 1.2), u(&mut r, 0.7, 1.0)));
-                t += d + u(&mut r, 0.03, 0.09);
-            }
-            // the squeaky flourish it ends on
-            for _ in 0..3 {
-                let f = u(&mut r, 4500.0, 6500.0) * k;
-                p.push(whistle(t, 0.05, f, f * 0.8, 0.35));
-                t += 0.06;
-            }
-        }
-        Thrush => {
-            let mut t = 0.0;
-            for _ in 0..3 {
-                let reps = 2 + (r.uniform() * 2.0) as usize;
-                let (f, d) = (u(&mut r, 2000.0, 5000.0) * k, u(&mut r, 0.07, 0.15));
-                let g = f * u(&mut r, 0.7, 1.3);
-                for _ in 0..reps {
-                    p.push(whistle(t, d, f, g, 0.8));
-                    t += d + 0.05;
-                }
-                t += 0.22;
-            }
-        }
-        Wren => {
-            let mut t = 0.0;
-            for i in 0..NOTES {
-                let f = u(&mut r, 4000.0, 7000.0) * k;
-                let mut n = whistle(t, 0.035, f, f * u(&mut r, 0.8, 1.15), 0.9);
-                if i % 7 == 6 {
-                    n.dur = 0.22;
-                    n.wob = 38.0;
-                    n.depth = 0.08;
-                }
-                p.push(n);
-                t += n.dur + 0.012;
-            }
-        }
+        Blackbird => blackbird(&mut p, &mut r, k),
+        Thrush => thrush(&mut p, &mut r, k),
+        Wren => wren(&mut p, &mut r, k),
         AmRobin => carol(&mut p, &mut r, k, 2000.0, 3000.0),
-        Magpie => {
-            let mut t = 0.0;
-            for _ in 0..9 {
-                let f = u(&mut r, 700.0, 2400.0) * k;
-                let mut n = whistle(t, u(&mut r, 0.08, 0.26), f, f * u(&mut r, 0.6, 1.6), 0.8);
-                n.wob = u(&mut r, 0.0, 24.0);
-                n.depth = 0.04;
-                n.harsh = 0.12;
-                p.push(n);
-                t += n.dur + u(&mut r, 0.0, 0.06);
-            }
-        }
-        Cardinal => {
-            let mut t = 0.0;
-            let f = u(&mut r, 3600.0, 4300.0) * k;
-            for _ in 0..(4 + (r.uniform() * 3.0) as usize) {
-                p.push(whistle(t, 0.22, f, f * 0.45, 0.9));
-                t += 0.3;
-            }
-        }
-        Sparrow => {
-            p.push(whistle(0.0, 0.3, 3200.0 * k, 4200.0 * k, 0.8));
-            p.push(whistle(0.36, 0.3, 4400.0 * k, 3000.0 * k, 0.8));
-            let mut n = whistle(0.74, 0.7, 5200.0 * k, 4200.0 * k, 0.6);
-            n.wob = 22.0;
-            n.depth = 0.12;
-            p.push(n);
-        }
-        RobinChat => {
-            let mut t = 0.0;
-            let base = u(&mut r, 1500.0, 2200.0) * k;
-            for rep in 0..4 {
-                let a = 0.4 + 0.2 * rep as f32;
-                p.push(whistle(t, 0.14, base, base * 1.25, a));
-                p.push(whistle(t + 0.18, 0.12, base * 1.5, base * 1.3, a));
-                p.push(whistle(t + 0.34, 0.2, base * 1.2, base * 0.9, a));
-                t += 0.75;
-            }
-        }
-        Dove => {
-            let f = u(&mut r, 480.0, 560.0) * k;
-            let shape = [(0.35, 1.0, 1.15), (0.55, 1.15, 0.9), (0.4, 0.95, 0.9), (0.4, 0.95, 0.88)];
-            let mut t = 0.0;
-            for (d, a, b) in shape {
-                p.push(whistle(t, d, f * a, f * b, 0.85));
-                t += d + 0.12;
-            }
-        }
-        BushWarbler => {
-            let mut n = whistle(0.0, 1.0, 900.0 * k, 1050.0 * k, 0.8);
-            n.wob = 5.0;
-            n.depth = 0.01;
-            p.push(n);
-            p.push(whistle(1.15, 0.12, 2600.0 * k, 1900.0 * k, 0.9));
-            p.push(whistle(1.32, 0.12, 1700.0 * k, 1500.0 * k, 0.9));
-            p.push(whistle(1.5, 0.3, 1500.0 * k, 2600.0 * k, 1.0));
-        }
-        Koel => {
-            let mut t = 0.0;
-            for rep in 0..5 {
-                let up = 1.0 + 0.06 * rep as f32;
-                p.push(whistle(t, 0.15, 650.0 * k * up, 700.0 * k * up, 0.7));
-                p.push(whistle(t + 0.2, 0.32, 700.0 * k * up, 1050.0 * k * up, 0.8));
-                t += 0.75 - 0.05 * rep as f32;
-            }
-        }
-        Kookaburra => {
-            let mut t = 0.0;
-            for i in 0..NOTES {
-                let x = i as f32 / NOTES as f32;
-                let f = (650.0 + 900.0 * (std::f32::consts::PI * x).sin()) * k;
-                let d = 0.09 - 0.03 * (std::f32::consts::PI * x).sin();
-                let mut n = whistle(t, d, f * 1.1, f * 0.8, 0.6 + 0.4 * x.min(0.7));
-                n.harsh = 0.8;
-                p.push(n);
-                t += d + 0.03;
-            }
-        }
+        Magpie => magpie(&mut p, &mut r, k),
+        Cardinal => cardinal(&mut p, &mut r, k),
+        Sparrow => sparrow(&mut p, k),
+        RobinChat => robin_chat(&mut p, &mut r, k),
+        Dove => dove(&mut p, &mut r, k),
+        BushWarbler => bush_warbler(&mut p, k),
+        Koel => koel(&mut p, k),
+        Kookaburra => kookaburra(&mut p, k),
     }
     p
+}
+
+fn blackbird(p: &mut Phrase, r: &mut Noise, k: f32) {
+    let mut t = 0.0;
+    for _ in 0..(4 + (r.uniform() * 3.0) as usize) {
+        let d = u(r, 0.16, 0.32);
+        let f = u(r, 1500.0, 2700.0) * k;
+        p.push(whistle(t, d, f, f * u(r, 0.85, 1.2), u(r, 0.7, 1.0)));
+        t += d + u(r, 0.03, 0.09);
+    }
+    // the squeaky flourish it ends on
+    for _ in 0..3 {
+        let f = u(r, 4500.0, 6500.0) * k;
+        p.push(whistle(t, 0.05, f, f * 0.8, 0.35));
+        t += 0.06;
+    }
+}
+
+fn thrush(p: &mut Phrase, r: &mut Noise, k: f32) {
+    let mut t = 0.0;
+    for _ in 0..3 {
+        let reps = 2 + (r.uniform() * 2.0) as usize;
+        let (f, d) = (u(r, 2000.0, 5000.0) * k, u(r, 0.07, 0.15));
+        let g = f * u(r, 0.7, 1.3);
+        for _ in 0..reps {
+            p.push(whistle(t, d, f, g, 0.8));
+            t += d + 0.05;
+        }
+        t += 0.22;
+    }
+}
+
+fn wren(p: &mut Phrase, r: &mut Noise, k: f32) {
+    let mut t = 0.0;
+    for i in 0..NOTES {
+        let f = u(r, 4000.0, 7000.0) * k;
+        let mut n = whistle(t, 0.035, f, f * u(r, 0.8, 1.15), 0.9);
+        if i % 7 == 6 {
+            n.dur = 0.22;
+            n.wob = 38.0;
+            n.depth = 0.08;
+        }
+        p.push(n);
+        t += n.dur + 0.012;
+    }
+}
+
+fn magpie(p: &mut Phrase, r: &mut Noise, k: f32) {
+    let mut t = 0.0;
+    for _ in 0..9 {
+        let f = u(r, 700.0, 2400.0) * k;
+        let mut n = whistle(t, u(r, 0.08, 0.26), f, f * u(r, 0.6, 1.6), 0.8);
+        n.wob = u(r, 0.0, 24.0);
+        n.depth = 0.04;
+        n.harsh = 0.12;
+        p.push(n);
+        t += n.dur + u(r, 0.0, 0.06);
+    }
+}
+
+fn cardinal(p: &mut Phrase, r: &mut Noise, k: f32) {
+    let mut t = 0.0;
+    let f = u(r, 3600.0, 4300.0) * k;
+    for _ in 0..(4 + (r.uniform() * 3.0) as usize) {
+        p.push(whistle(t, 0.22, f, f * 0.45, 0.9));
+        t += 0.3;
+    }
+}
+
+fn sparrow(p: &mut Phrase, k: f32) {
+    p.push(whistle(0.0, 0.3, 3200.0 * k, 4200.0 * k, 0.8));
+    p.push(whistle(0.36, 0.3, 4400.0 * k, 3000.0 * k, 0.8));
+    let mut n = whistle(0.74, 0.7, 5200.0 * k, 4200.0 * k, 0.6);
+    n.wob = 22.0;
+    n.depth = 0.12;
+    p.push(n);
+}
+
+fn robin_chat(p: &mut Phrase, r: &mut Noise, k: f32) {
+    let mut t = 0.0;
+    let base = u(r, 1500.0, 2200.0) * k;
+    for rep in 0..4 {
+        let a = 0.4 + 0.2 * rep as f32;
+        p.push(whistle(t, 0.14, base, base * 1.25, a));
+        p.push(whistle(t + 0.18, 0.12, base * 1.5, base * 1.3, a));
+        p.push(whistle(t + 0.34, 0.2, base * 1.2, base * 0.9, a));
+        t += 0.75;
+    }
+}
+
+fn dove(p: &mut Phrase, r: &mut Noise, k: f32) {
+    let f = u(r, 480.0, 560.0) * k;
+    let shape = [
+        (0.35, 1.0, 1.15),
+        (0.55, 1.15, 0.9),
+        (0.4, 0.95, 0.9),
+        (0.4, 0.95, 0.88),
+    ];
+    let mut t = 0.0;
+    for (d, a, b) in shape {
+        p.push(whistle(t, d, f * a, f * b, 0.85));
+        t += d + 0.12;
+    }
+}
+
+fn bush_warbler(p: &mut Phrase, k: f32) {
+    let mut n = whistle(0.0, 1.0, 900.0 * k, 1050.0 * k, 0.8);
+    n.wob = 5.0;
+    n.depth = 0.01;
+    p.push(n);
+    p.push(whistle(1.15, 0.12, 2600.0 * k, 1900.0 * k, 0.9));
+    p.push(whistle(1.32, 0.12, 1700.0 * k, 1500.0 * k, 0.9));
+    p.push(whistle(1.5, 0.3, 1500.0 * k, 2600.0 * k, 1.0));
+}
+
+fn koel(p: &mut Phrase, k: f32) {
+    let mut t = 0.0;
+    for rep in 0..5 {
+        let up = 1.0 + 0.06 * rep as f32;
+        p.push(whistle(t, 0.15, 650.0 * k * up, 700.0 * k * up, 0.7));
+        p.push(whistle(t + 0.2, 0.32, 700.0 * k * up, 1050.0 * k * up, 0.8));
+        t += 0.75 - 0.05 * rep as f32;
+    }
+}
+
+fn kookaburra(p: &mut Phrase, k: f32) {
+    let mut t = 0.0;
+    for i in 0..NOTES {
+        let x = i as f32 / NOTES as f32;
+        let f = (650.0 + 900.0 * (std::f32::consts::PI * x).sin()) * k;
+        let d = 0.09 - 0.03 * (std::f32::consts::PI * x).sin();
+        let mut n = whistle(t, d, f * 1.1, f * 0.8, 0.6 + 0.4 * x.min(0.7));
+        n.harsh = 0.8;
+        p.push(n);
+        t += d + 0.03;
+    }
 }
 
 /// A short contact call, the "tsip" a bird gives as it arrives.
@@ -317,7 +344,15 @@ pub fn tsip(pitch: f32) -> Phrase {
 }
 
 /// A run of varied high notes, glides and short trills (the robin's, the magpie-robin's).
-fn warble(p: &mut Phrase, r: &mut Noise, k: f32, range: (f32, f32), long: f32, n: usize, trills: f32) {
+fn warble(
+    p: &mut Phrase,
+    r: &mut Noise,
+    k: f32,
+    range: (f32, f32),
+    long: f32,
+    n: usize,
+    trills: f32,
+) {
     let mut t = 0.0;
     for _ in 0..n + (r.uniform() * 5.0) as usize {
         let d = u(r, 0.04, long);

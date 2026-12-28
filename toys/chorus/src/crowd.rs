@@ -51,7 +51,11 @@ impl Crowd {
                 Stranger {
                     seat: 1 + i,
                     arrive: 0.3 + next() * 5.0,
-                    leave: if i % 9 == 4 { 8.0 + next() * 6.0 } else { f64::INFINITY },
+                    leave: if i % 9 == 4 {
+                        8.0 + next() * 6.0
+                    } else {
+                        f64::INFINITY
+                    },
                     lon,
                     lat,
                     next_call: 2.0 + next() * 12.0,
@@ -102,7 +106,12 @@ impl Crowd {
                 s.next_still = t + 5.0;
             }
             if t >= s.next_call {
-                out.push((s.seat, encode(&Msg::Call { n: (rolls[2 * i] * 1e9) as u32 })));
+                out.push((
+                    s.seat,
+                    encode(&Msg::Call {
+                        n: (rolls[2 * i] * 1e9) as u32,
+                    }),
+                ));
                 s.next_call = t + 6.0 + rolls[2 * i + 1] * 14.0;
             }
         }
@@ -129,7 +138,10 @@ impl Net for CrowdNet {
     }
     fn send(&mut self, _text: String) {}
     fn take(&mut self) -> Vec<(u32, String)> {
-        self.0.lock().map(|mut c| std::mem::take(&mut c.inbox)).unwrap_or_default()
+        self.0
+            .lock()
+            .map(|mut c| std::mem::take(&mut c.inbox))
+            .unwrap_or_default()
     }
 }
 

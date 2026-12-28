@@ -3,8 +3,8 @@
 //! birds as small perched figures, mine ringed. All drawn as they are at the instant of the exposure.
 
 use crate::birds::{Bird, Voice, Wild};
-use crate::songs::Song;
 use crate::sky::{self, View};
+use crate::songs::Song;
 use toy_kit::paint::{pm, Painter};
 
 /// A person's bird to draw: where, how it is (singing, flying), how shown (fading in or out), whether mine.
@@ -32,7 +32,13 @@ pub fn wild(p: &mut Painter, w: &Wild, view: &View, t: f64, px: f32) {
         }
         let c = [q[0] as f32 * px, q[1] as f32 * px];
         let edge = (facing as f32 / 0.3).min(1.0);
-        p.glow(c, c, 10.0 * px, 7.0 * px, pm([1.0, 0.72, 0.42, 0.045 * edge]));
+        p.glow(
+            c,
+            c,
+            10.0 * px,
+            7.0 * px,
+            pm([1.0, 0.72, 0.42, 0.045 * edge]),
+        );
         // a site stands for several birds: each its own spark, a few points apart
         for who in 0..3u32 {
             let a = s.voice.glint_of(t, who) * edge;
@@ -66,12 +72,23 @@ pub fn figure(p: &mut Painter, f: &Figure, view: &View, px: f32) {
     let breast = pm([f.breast[0], f.breast[1], f.breast[2], a]);
     if f.mine {
         let pulse = 1.0 + 0.2 * f.singing;
-        p.ring(o(-1.0, 0.5), 15.0 * s * pulse, 1.2 * s, 0.8 * s, pm([1.0, 0.9, 0.7, 0.6 * a]));
+        p.ring(
+            o(-1.0, 0.5),
+            15.0 * s * pulse,
+            1.2 * s,
+            0.8 * s,
+            pm([1.0, 0.9, 0.7, 0.6 * a]),
+        );
     }
     // its shadow on the ground under it while it flies
     if f.lift > 0.0 {
         let g = [q[0] as f32 * px, q[1] as f32 * px];
-        p.disc(g, 4.0 * s, 2.5 * s, pm([0.0, 0.0, 0.0, 0.35 * a * f.lift as f32]));
+        p.disc(
+            g,
+            4.0 * s,
+            2.5 * s,
+            pm([0.0, 0.0, 0.0, 0.35 * a * f.lift as f32]),
+        );
     } else {
         p.line(o(-5.0, 6.2), o(7.0, 6.0), 0.8 * s, 0.5 * s, ink);
         p.line(o(-0.5, 3.0), o(-0.8, 6.0), 0.45 * s, 0.4 * s, ink);
@@ -91,8 +108,20 @@ pub fn figure(p: &mut Painter, f: &Figure, view: &View, px: f32) {
     p.line(o(-4.0, -0.6), o(1.4, -1.4), 1.5 * s, 0.5 * s, wing);
     p.disc(hd(6.0, -4.7), 0.65 * s, 0.3 * s, ink);
     let gape = 1.1 * f.singing;
-    p.line(hd(7.4, -4.4), hd(10.2, -4.4 - gape), 0.55 * s, 0.35 * s, ink);
-    p.line(hd(7.4, -3.8), hd(10.0, -3.6 + gape), 0.55 * s, 0.35 * s, ink);
+    p.line(
+        hd(7.4, -4.4),
+        hd(10.2, -4.4 - gape),
+        0.55 * s,
+        0.35 * s,
+        ink,
+    );
+    p.line(
+        hd(7.4, -3.8),
+        hd(10.0, -3.6 + gape),
+        0.55 * s,
+        0.35 * s,
+        ink,
+    );
     if f.lift > 0.0 {
         let beat = (f.t * 15.0 + f.seed as f64).sin() as f32;
         for side in [-1.0f32, 1.0] {

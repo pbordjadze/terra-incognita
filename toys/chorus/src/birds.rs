@@ -70,7 +70,9 @@ impl Voice {
             return 0.0;
         }
         let k = ((t - self.t0) * (7.0 + 3.0 * who as f64)).floor() as u32;
-        let h = (self.seed ^ who.wrapping_mul(0x27D4_EB2F) ^ k.wrapping_mul(0x9E37_79B9)).wrapping_mul(0x85EB_CA6B) >> 16;
+        let h = (self.seed ^ who.wrapping_mul(0x27D4_EB2F) ^ k.wrapping_mul(0x9E37_79B9))
+            .wrapping_mul(0x85EB_CA6B)
+            >> 16;
         let edge = ((t - self.t0) / 0.15)
             .min((self.t0 + self.len - t) / 0.3)
             .clamp(0.0, 1.0) as f32;
@@ -101,7 +103,9 @@ fn read_sites() -> Vec<(f64, f64)> {
         .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
         .unwrap_or(0);
     SITES[4..]
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .take(n)
         .map(|c| {
             let lon = i16::from_le_bytes([c[0], c[1]]) as f64 / 100.0;
@@ -172,7 +176,11 @@ impl Wild {
                 continue;
             }
             let song = if rules.regions { s.song } else { Song::Robin };
-            s.voice.seed = s.voice.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            s.voice.seed = s
+                .voice
+                .seed
+                .wrapping_mul(1_664_525)
+                .wrapping_add(1_013_904_223);
             let facing = sky::dot(s.p, ear.f);
             let p = songs::phrase(song, s.voice.seed, s.pitch);
             s.voice.t0 = t;
@@ -237,12 +245,19 @@ impl Bird {
             a[2] + (b[2] - a[2]) * e,
         ];
         let l = sky::dot(p, p).sqrt().max(1e-6);
-        ([p[0] / l, p[1] / l, p[2] / l], (std::f64::consts::PI * u).sin())
+        (
+            [p[0] / l, p[1] / l, p[2] / l],
+            (std::f64::consts::PI * u).sin(),
+        )
     }
 
     /// Sings now (a tap, or someone's call), whatever the hour.
     pub fn sing_now(&mut self, t: f64, seed: u32, rules: Rules) -> Phrase {
-        let song = if rules.regions { self.song } else { Song::Robin };
+        let song = if rules.regions {
+            self.song
+        } else {
+            Song::Robin
+        };
         let p = songs::phrase(song, seed, self.pitch);
         self.voice.seed = seed;
         self.voice.t0 = t;
@@ -262,7 +277,11 @@ impl Bird {
             self.voice.next = t + 0.3;
             return None;
         }
-        let seed = self.voice.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let seed = self
+            .voice
+            .seed
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
         let p = self.sing_now(t, seed, rules);
         self.voice.next = t + self.voice.len + 0.8 + rng.uniform() as f64 * 2.0;
         Some(p)
@@ -289,10 +308,17 @@ mod tests {
     #[test]
     fn a_robin_sings_in_the_dawn_and_not_at_midnight_or_noon() {
         assert!(eagerness(Song::Robin, -5.0, true, true) > 0.5);
-        assert_eq!(eagerness(Song::Robin, -5.0, false, true), 0.0, "not at dusk");
+        assert_eq!(
+            eagerness(Song::Robin, -5.0, false, true),
+            0.0,
+            "not at dusk"
+        );
         assert_eq!(eagerness(Song::Robin, -20.0, true, true), 0.0);
         assert_eq!(eagerness(Song::Robin, 40.0, true, true), 0.0);
-        assert!(eagerness(Song::Dove, -5.0, true, true) == 0.0, "the dove wakes later");
+        assert!(
+            eagerness(Song::Dove, -5.0, true, true) == 0.0,
+            "the dove wakes later"
+        );
         // with the sun over lon 0, a place at lon -90 is at dawn, lon 90 at dusk
         let sun = sky::unit(0.0, 0.0);
         assert!(morning(sky::unit(-90.0, 10.0), sun));

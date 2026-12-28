@@ -260,7 +260,12 @@ impl Chorus {
             }
         }
         for i in 0..self.others.len() {
-            let gone = self.others[i].alpha < 1.0 && self.world.peers.iter().any(|p| p.seat == self.others[i].seat && p.gone.is_some());
+            let gone = self.others[i].alpha < 1.0
+                && self
+                    .world
+                    .peers
+                    .iter()
+                    .any(|p| p.seat == self.others[i].seat && p.gone.is_some());
             if gone {
                 continue;
             }
@@ -279,7 +284,12 @@ impl Toy for Chorus {
         let days = opening(now);
         let doy = day_of_year(days);
         let month = ((doy / 30.44) as u32).min(11);
-        let film = Film::new(&ctx.gpu, ctx.assets.as_ref(), month, [ctx.width, ctx.height])?;
+        let film = Film::new(
+            &ctx.gpu,
+            ctx.assets.as_ref(),
+            month,
+            [ctx.width, ctx.height],
+        )?;
         let size = ctx.points();
         let mut toy = Chorus {
             film,
@@ -363,7 +373,10 @@ impl Toy for Chorus {
                     let f = self.fingers.remove(i);
                     if !f.moved && matches!(e.phase, Phase::Up) {
                         self.tap(ctx, p);
-                    } else if f.moved && e.t - f.last_t < 0.08 && f.vel.iter().all(|v| v.is_finite()) {
+                    } else if f.moved
+                        && e.t - f.last_t < 0.08
+                        && f.vel.iter().all(|v| v.is_finite())
+                    {
                         self.spin = [f.vel[0].clamp(-120.0, 120.0), f.vel[1].clamp(-90.0, 90.0)];
                     }
                 }
@@ -372,7 +385,11 @@ impl Toy for Chorus {
     }
 
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
-        let dt = if dt.is_finite() { dt.clamp(0.0, 0.1) } else { 0.0 };
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
         self.t = t;
         let pace = if self.reduce { 0.5 } else { 1.0 };
         self.clock.advance(dt * pace, now_days());
@@ -410,7 +427,12 @@ impl Toy for Chorus {
                 marks::figure(&mut self.film.painter, &f, &view, px);
             }
             if let Some(b) = &self.me {
-                marks::figure(&mut self.film.painter, &marks::of(b, t, 1.0, true), &view, px);
+                marks::figure(
+                    &mut self.film.painter,
+                    &marks::of(b, t, 1.0, true),
+                    &view,
+                    px,
+                );
             }
             self.film.expose(&ctx.gpu, k, &view, sun, t, self.ppp);
         }
@@ -448,7 +470,10 @@ impl Toy for Chorus {
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let (c, r) = layout(self.size);
-        let mut a = vec![("globe".to_string(), c), ("space".to_string(), [c[0], c[1] + r * 1.2])];
+        let mut a = vec![
+            ("globe".to_string(), c),
+            ("space".to_string(), [c[0], c[1] + r * 1.2]),
+        ];
         if let Some(s) = self.at(SELBORNE.0, SELBORNE.1) {
             a.push(("selborne".to_string(), s));
         }

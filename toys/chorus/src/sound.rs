@@ -45,7 +45,11 @@ impl Default for Gramophone {
 impl Gramophone {
     /// A phrase to whistle now, at `gain` (0..1); mine is loudest.
     pub fn sing(&self, phrase: Phrase, gain: f32, mine: bool) {
-        let gain = if gain.is_finite() { gain.clamp(0.0, 1.0) } else { 0.0 };
+        let gain = if gain.is_finite() {
+            gain.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let gain = if mine { gain.max(0.9) } else { gain.min(0.75) };
         if let Ok(mut b) = self.0.lock() {
             let n = b.n;
@@ -225,8 +229,11 @@ impl Synth for Horn {
                 self.crack = 0.25 + 0.5 * self.noise.uniform();
             }
             self.crack *= 0.985;
-            let crack = self.crack_lp.low(self.crack * self.noise.white(), 3500.0, sr);
-            let thump = 0.012 * voice::sine(self.rev * 2.0) * (-12.0 * (self.rev * 2.0).fract()).exp();
+            let crack = self
+                .crack_lp
+                .low(self.crack * self.noise.white(), 3500.0, sr);
+            let thump =
+                0.012 * voice::sine(self.rev * 2.0) * (-12.0 * (self.rev * 2.0).fract()).exp();
             let s = voice::soft(y * 1.4 + hiss + crack * 0.6 + thump);
             let s = voice::settled(s.clamp(-0.98, 0.98));
             voice::put(frame, s, s);
