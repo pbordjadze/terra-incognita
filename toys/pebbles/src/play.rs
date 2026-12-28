@@ -4,7 +4,7 @@
 use crate::colony::{dist, height, Colony, Doing, Event, Prize, Where, MELT, MOST, RISEN, ROUND};
 
 /// A penguin's walk (pt a second, in stones' sizes) and its stride.
-const PACE: f64 = 17.0;
+const PACE: f64 = 25.0;
 const STRIDE: f64 = 1.5;
 
 impl Colony {
@@ -154,7 +154,7 @@ impl Colony {
     fn arrive(&mut self, s: usize) {
         match self.birds[s].doing {
             Doing::Fetching(i) => {
-                self.birds[s].doing = Doing::Taking(Prize::Loose(i), self.clock + 0.35);
+                self.birds[s].doing = Doing::Taking(Prize::Loose(i), self.clock + 0.25);
             }
             Doing::Raiding(r) => self.raid(s, r),
             Doing::Home | Doing::Beaten(_) => {
@@ -213,6 +213,7 @@ impl Colony {
                     };
                     if near.is_some() {
                         self.events.push(Event::Picked { seat: s });
+                        self.replenish();
                     }
                     near
                 }
@@ -267,9 +268,9 @@ impl Colony {
             self.birds[s].think = self.clock + 0.6;
             return;
         }
-        self.birds[s].think = self.clock + 0.7 + 1.4 * self.rng.unit();
+        self.birds[s].think = self.clock + 0.5 + 1.0 * self.rng.unit();
         self.birds[s].alert = r < 0.35;
-        if self.rng.unit() > 0.5 {
+        if self.rng.unit() > 0.75 {
             return;
         }
         let loose = self.nearest_loose(c, 1e9);

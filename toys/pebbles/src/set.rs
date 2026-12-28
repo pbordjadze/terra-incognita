@@ -31,7 +31,11 @@ struct U { size: vec2<f32>, lens: f32, _p: f32, lamp: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
 struct I { @location(0) at: vec4<f32>, @location(1) radii: vec4<f32>, @location(2) more: vec4<f32> };
 struct O { @builtin(position) pos: vec4<f32>, @location(0) q: vec2<f32>, @location(1) at: vec4<f32>, @location(2) radii: vec4<f32>, @location(3) more: vec4<f32> };
-fn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }
+fn hash2(p: vec2<f32>) -> f32 {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+  p3 = p3 + dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
 fn noise2(p: vec2<f32>) -> f32 {
   let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), w.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), w.x), w.y);
@@ -74,7 +78,9 @@ struct F { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
   let pit = step(0.86, noise2(g * 9.0)) * step(i.radii.w, 0.35);
   grey = grey * (1.0 - 0.6 * pit);
   let gloss = i.more.y;
-  let lum = grey * (0.3 + 0.18 * n.z + 0.85 * diff) + spec * (0.1 + 0.75 * gloss);
+  // the lamp is near: what stands higher is lit a little more
+  let near = 1.0 + 0.5 * h / (u.lens * 0.05);
+  let lum = (grey * (0.3 + 0.18 * n.z + 0.85 * diff) + spec * (0.1 + 0.75 * gloss)) * near;
   var o: F;
   o.c = vec4<f32>(lum, h, 0.0, 1.0);
   o.depth = clamp(1.0 - h / 8192.0, 0.0, 1.0);

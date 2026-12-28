@@ -18,7 +18,7 @@ const IDLE: f64 = 35.0;
 const RULES: Rules = Rules {
     players: SEATS,
     first_to: 3,
-    countdown: 2.0,
+    countdown: 1.2,
     point_pause: 6.0,
 };
 
@@ -63,6 +63,11 @@ impl Pebbles {
         ]
     }
 
+    /// Whether the birds take orders: in a round, and while its stones are dealt.
+    fn orders(&self) -> bool {
+        matches!(self.game.phase, MatchPhase::Playing | MatchPhase::Countdown)
+    }
+
     fn any_human(&self) -> bool {
         self.colony.hands.iter().any(|h| h.human)
     }
@@ -76,8 +81,9 @@ impl Pebbles {
     fn down(&mut self, ctx: &mut Ctx, e: &PointerEvent, seat: usize) {
         let p = [e.x, e.y];
         let u = self.colony.u;
-        if !self.game.playing() && matches!(self.game.phase, MatchPhase::Ready | MatchPhase::Won) {
-            self.game.touch(self.t);
+        if self.game.touch(self.t) {
+            // a new match: the stones dealt out at once, so this touch already sends its bird
+            self.match_events();
         }
         let h = &mut self.colony.hands[seat];
         h.human = true;
@@ -95,7 +101,7 @@ impl Pebbles {
         });
         if on_nest {
             self.reguard(seat);
-        } else if self.game.playing() {
+        } else if self.orders() {
             self.colony.send(seat, p);
         }
         ctx.haptic();
@@ -104,7 +110,7 @@ impl Pebbles {
     fn moved(&mut self, e: &PointerEvent) {
         let p = [e.x, e.y];
         let u = self.colony.u;
-        let playing = self.game.playing();
+        let playing = self.orders();
         let Some(k) = self.fingers.iter().position(|f| f.id == e.id) else {
             return;
         };
@@ -125,7 +131,7 @@ impl Pebbles {
     fn up(&mut self, e: &PointerEvent) {
         if let Some(k) = self.fingers.iter().position(|f| f.id == e.id) {
             let f = self.fingers.swap_remove(k);
-            if !f.on_nest && self.game.playing() && e.phase == Phase::Up {
+            if !f.on_nest && self.orders() && e.phase == Phase::Up {
                 self.colony.send(f.seat, [e.x, e.y]);
             }
             self.reguard(f.seat);
@@ -359,9 +365,9 @@ impl Pebbles {
             &mut self.solids,
         );
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        let lens = 2.2 * self.size[0].max(self.size[1]) as f32;
+        let lens = 1.5 * self.size[0].max(self.size[1]) as f32;
         self.set
-            .render(&ctx.gpu, &mut enc, &self.solids, [-0.5, -0.62, 0.6], lens);
+            .render(&ctx.gpu, &mut enc, &self.solids, [-0.5, -0.62, 0.45], lens);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -532,7 +538,7 @@ impl Toy for Pebbles {
         let [w, h] = self.points();
         let to = [w * 0.5 + 0.12 * w, h * 0.58];
         Some(info::Demo::new(
-            "Drag from your nest to a stone; hold your nest to guard it.",
+            "Penguins building nests. Drag to a stone; hold your nest to guard.",
             vec![
                 info::Stroke::drag(0.4, 0.9, c, to),
                 info::Stroke::hold(4.2, 2.0, c),
@@ -542,11 +548,40 @@ impl Toy for Pebbles {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "At Cape Royds each Adélie builds its nest of stones, one at a time, and steals from its neighbours when they look away.",
-            "A nest left alone gives up a stone every time; a bird on watch fights the thief off with its bill and flippers.",
-            "The rules are above.",
-            "Everyone takes an edge. Drag from yours to a stone or a nest; hold your nest to guard it. When the snow melts, the highest nest stays dry.",
+            "Adélies at Cape Royds build nests of stones, one at a time. Where do they get them?",
+            "From each other. A nest left alone gives up a stone; a watching bird fights back. The rules are above.",
+            "Take an edge each. Drag from yours to a stone or a nest; hold your nest to guard it. When the snow melts, the highest nest stays dry.",
         ]))
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "A Game with Stones",
+                "Jan Švankmajer, Studio A, Linz, 1965",
+                "Real stones moved by hand a frame at a time, black and white ones, laid into patterns, figures and faces.",
+            )
+            .see("Read about it", "https://en.wikipedia.org/wiki/A_Game_with_Stones"),
+            Exhibit::sound(
+                "A xylophone and a music box",
+                "The film's score",
+                "A pinned cylinder plucks a steel comb as the spring runs down. Here each stone laid on a nest strikes a bar.",
+            )
+            .see("Read about the music box", "https://en.wikipedia.org/wiki/Music_box"),
+            Exhibit::real(
+                "Maintenance of nest quality in Adélie penguins",
+                "Morandini, Dugger, Lescroël, Schmidt and Ballard, Polar Biology, 2021",
+                "They watched thieves at Cape Royds and Cape Crozier. Unattended nests lost a stone every time; edge nests most.",
+            )
+            .see("Read the paper", "https://par.nsf.gov/servlets/purl/10278376"),
+            Exhibit::place(
+                "Cape Royds, Ross Island, Antarctica",
+                "The southernmost Adélie colony known",
+                "About 3,000 pairs nest beside the hut Shackleton's party wintered in, in 1908. The cape is a protected area.",
+            )
+            .see("Read about it", "https://en.wikipedia.org/wiki/Cape_Royds"),
+        ]
     }
 
     fn style(&self) -> Option<info::Style> {

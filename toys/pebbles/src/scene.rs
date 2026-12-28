@@ -9,7 +9,7 @@ use crate::rng::Rng;
 use crate::set::Solid;
 
 /// How much larger than a stone's size a figure's unit is.
-pub const FIGURE: f64 = 1.2;
+pub const FIGURE: f64 = 1.4;
 
 /// What the drawing remembers between drawings: each bird's figure and which way it last faced.
 pub struct Cast {
@@ -137,7 +137,7 @@ pub fn lay(
     let wet = |z: f64| if c.water > z { 1.0 } else { 0.0 };
     // the loose stones and the nests' stones (those in a bill go with the figure)
     for (i, st) in c.stones.iter().enumerate() {
-        if matches!(st.at, Where::Bill(_)) || st.drawn[0] < -1e3 {
+        if matches!(st.at, Where::Bill(_)) || st.at == Where::Loose(crate::colony::OFF) {
             continue;
         }
         let to = c.target(i);

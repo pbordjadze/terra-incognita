@@ -14,12 +14,14 @@ pub const ROUND: f64 = 58.0;
 pub const MELT: f64 = 40.0;
 pub const RISEN: f64 = 55.0;
 /// Stones each nest starts a round with, and loose on the moraine for each seat.
-pub const START: usize = 6;
-pub const LOOSE_EACH: usize = 11;
+pub const START: usize = 7;
+pub const LOOSE_EACH: usize = 19;
 /// A nest's tiers: how many stones each ring holds as the nest climbs.
-const TIER: [usize; 9] = [11, 10, 9, 9, 8, 7, 6, 6, 5];
+const TIER: [usize; 9] = [12, 11, 10, 9, 8, 7, 6, 5, 4];
 /// The most stones a nest can hold (past it, a stone brought rolls off: it goes back to the moraine).
-pub const MOST: usize = 71;
+pub const MOST: usize = 72;
+/// Stones kept off the table, brought on while "Stones run short" is off.
+pub const RESERVE: usize = 60;
 
 /// The real rules, each a switch.
 pub const RULES: [&str; 3] = [
@@ -27,6 +29,9 @@ pub const RULES: [&str; 3] = [
     "Stones run short",
     "One stone at a time",
 ];
+
+/// Where a stone kept off the table is.
+pub const OFF: [f64; 2] = [-1e4, -1e4];
 
 /// Where a stone is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -148,6 +153,8 @@ pub struct Colony {
     pub rng: Rng,
     /// the round's clock (s since it began)
     pub clock: f64,
+    /// where the moraine's stones lie in drifts this round
+    drifts: Vec<[f64; 2]>,
 }
 
 /// A stone's size in pt for a screen.
@@ -178,7 +185,7 @@ pub fn slot(k: usize, u: f64) -> ([f64; 3], usize) {
             let a =
                 std::f64::consts::TAU * (i as f64 + 0.5 * tier as f64) / *c as f64 + tier as f64;
             // the rings close in as they climb, a mound with a bowl in it
-            let r = u * (2.55 - 0.2 * tier as f64);
+            let r = u * (2.7 - 0.3 * tier as f64);
             let wob = ((k * 7919) % 13) as f64 / 13.0 - 0.5;
             let rr = r + wob * 0.35 * u;
             return ([rr * a.cos(), rr * a.sin(), tier as f64 * 0.62 * u], tier);
@@ -205,9 +212,10 @@ impl Colony {
             events: Vec::new(),
             rng: Rng::new(seed),
             clock: 0.0,
+            drifts: Vec::new(),
         };
         c.lay_out(seats);
-        let total = n * (START + LOOSE_EACH) + 8;
+        let total = n * (START + LOOSE_EACH) + RESERVE;
         for _ in 0..total {
             let s = c.new_stone();
             c.stones.push(s);
@@ -275,6 +283,9 @@ impl Colony {
         let ku = unit(size) / self.u.max(1e-6);
         self.size = size;
         self.lay_out(seats);
+        for d in &mut self.drifts {
+            *d = [d[0] * k[0], d[1] * k[1]];
+        }
         for s in &mut self.stones {
             if let Where::Loose(p) = &mut s.at {
                 *p = [p[0] * k[0], p[1] * k[1]];
@@ -287,16 +298,16 @@ impl Colony {
         self.water *= ku;
     }
 
-    /// A loose place on the moraine, away from the nests.
-    fn moraine_spot(&mut self) -> [f64; 2] {
+    /// A place in the open, away from the nests.
+    fn open_spot(&mut self, margin: f64) -> [f64; 2] {
         let [w, h] = self.size;
         let u = self.u;
         for _ in 0..24 {
             let a = self.rng.unit() * std::f64::consts::TAU;
             let r = self.rng.unit().sqrt();
             let p = [
-                w * 0.5 + a.cos() * r * (w * 0.5 - 7.0 * u).max(u),
-                h * 0.5 + a.sin() * r * (h * 0.5 - 7.0 * u).max(u),
+                w * 0.5 + a.cos() * r * (w * 0.5 - margin * u).max(u),
+                h * 0.5 + a.sin() * r * (h * 0.5 - margin * u).max(u),
             ];
             if self.centre.iter().all(|c| dist(*c, p) > 6.5 * u) {
                 return p;
@@ -305,10 +316,37 @@ impl Colony {
         [w * 0.5, h * 0.5]
     }
 
+    /// A loose place on the moraine: the stones lie in drifts, as the ice left them.
+    fn moraine_spot(&mut self) -> [f64; 2] {
+        let u = self.u;
+        if self.drifts.is_empty() {
+            for _ in 0..6 {
+                let p = self.open_spot(9.0);
+                self.drifts.push(p);
+            }
+        }
+        let k = (self.rng.unit() * self.drifts.len() as f64) as usize;
+        let c = self.drifts[k.min(self.drifts.len() - 1)];
+        for _ in 0..12 {
+            let a = self.rng.unit() * std::f64::consts::TAU;
+            let r = 3.2 * u * self.rng.unit().sqrt();
+            let p = [c[0] + a.cos() * r, c[1] + a.sin() * r];
+            let inside = p[0] > 2.0 * u
+                && p[1] > 2.0 * u
+                && p[0] < self.size[0] - 2.0 * u
+                && p[1] < self.size[1] - 2.0 * u;
+            if inside && self.centre.iter().all(|q| dist(*q, p) > 6.0 * u) {
+                return p;
+            }
+        }
+        self.open_spot(7.0)
+    }
+
     /// A new round's stones: each nest its few, the rest strewn on the moraine. `now`: put them there at
     /// once (the opening), or let them travel there (a new round).
     pub fn deal(&mut self, now: bool) {
         let n = self.nests.len();
+        self.drifts.clear();
         for nest in &mut self.nests {
             nest.clear();
         }
@@ -324,8 +362,8 @@ impl Colony {
             } else if i < START * n + loose {
                 Where::Loose(self.moraine_spot())
             } else {
-                // kept back: the moraine holds only so many (more with "Stones run short" off)
-                Where::Loose([-1e4, -1e4])
+                // kept back: the moraine holds only so many
+                Where::Loose(OFF)
             };
             self.stones[i].at = at;
         }
@@ -333,6 +371,8 @@ impl Colony {
             b.doing = Doing::Sitting;
             b.bill = [None; 3];
             b.p = self.centre[i];
+            b.think = 0.3 + 0.5 * i as f64;
+            b.struck = -10.0;
         }
         self.flooded = vec![false; n];
         self.clock = 0.0;
@@ -394,6 +434,28 @@ impl Colony {
     pub fn watched(&self, s: usize) -> bool {
         let b = &self.birds[s];
         b.home() && (self.hands[s].guard || (!self.hands[s].human && b.alert))
+    }
+
+    /// With "Stones run short" off, a stone taken from the moraine is replaced: one more slides in from
+    /// the table's edge.
+    pub fn replenish(&mut self) {
+        if self.on[1] {
+            return;
+        }
+        let Some(i) = self.stones.iter().position(|s| s.at == Where::Loose(OFF)) else {
+            return;
+        };
+        let p = self.moraine_spot();
+        let [w, h] = self.size;
+        // in from the nearer side
+        let from = if p[0] < w * 0.5 {
+            [-2.0 * self.u, p[1]]
+        } else {
+            [w + 2.0 * self.u, p[1]]
+        };
+        let _ = h;
+        self.stones[i].at = Where::Loose(p);
+        self.stones[i].drawn = [from[0], from[1], 0.0];
     }
 
     /// The highest nest now and how high the next is.
