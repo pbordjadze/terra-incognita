@@ -225,7 +225,7 @@ impl Valley {
 /// How many knocks sound at once.
 const VOICES: usize = 16;
 /// The whole mix, into the limiter, to about -16 LUFS.
-const GAIN: f32 = 5.0;
+const GAIN: f32 = 8.6;
 /// The limiter's ceiling (about -1 dBFS) and how fast it lets go (s).
 const CEILING: f32 = 0.89;
 const RELEASE: f32 = 0.12;

@@ -7,9 +7,11 @@
 //! It is painted as Amanda Forbis and Wendy Tilby made *Wild Life* (NFB, Calgary, 2011): every frame
 //! animated on the computer, printed on paper, painted over by hand in gouache and scanned back in. Here
 //! each frame's rams are posed (`ram.rs`), printed as a thin line and painted in strokes of gouache
-//! (`brush.rs`, `brush.wgsl`) twelve times a second, each sheet a new painting, laid over one held
-//! painting of the ledge and the valley (`ground.rs`), and the scanner reads it (`scan.wgsl`). The sound is
-//! a Foley stage's and the valley's echo (`sound.rs`).
+//! (`brush.rs`, `brush.wgsl`: flat washes, as the film's large areas sit) twelve times a second, each sheet
+//! a new painting, over two held paintings, the valley far below and the bench on clear paper (`ground.rs`),
+//! with the clouds passing between them (`clouds.rs`, `layer.rs`); each player's score and thumb's ring are
+//! in their ram's own colours (`marks.rs`); and the scanner reads it (`scan.wgsl`). The sound is a Foley
+//! stage's and the valley's echo, through a limiter (`sound.rs`).
 
 pub mod brush;
 pub mod clouds;

@@ -308,49 +308,6 @@ impl Hand {
         self.rag = rag;
         self.dry = dry;
     }
-
-    /// An ellipse (`c`, half-axes `r` along `dir` and across) filled in rows along `dir`.
-    #[allow(clippy::too_many_arguments)] // an ellipse and the brush that fills it
-    pub fn ellipse(
-        &mut self,
-        c: [f64; 2],
-        r: [f64; 2],
-        dir: [f64; 2],
-        w: f64,
-        col: impl FnMut(&mut Rng, [f64; 2]) -> [f32; 3],
-        cover: f64,
-    ) {
-        let n = [-dir[1], dir[0]];
-        let pts: Vec<[f64; 2]> = (0..18)
-            .map(|k| {
-                let a = k as f64 / 18.0 * std::f64::consts::TAU;
-                let (x, y) = (a.cos() * r[0], a.sin() * r[1]);
-                [c[0] + dir[0] * x + n[0] * y, c[1] + dir[1] * x + n[1] * y]
-            })
-            .collect();
-        self.fill(&pts, dir, w, col, cover);
-    }
-
-    /// A capsule from `a` to `b` of radius `r` (px), filled in rows along its length.
-    pub fn capsule(
-        &mut self,
-        a: [f64; 2],
-        b: [f64; 2],
-        r: f64,
-        w: f64,
-        col: impl FnMut(&mut Rng, [f64; 2]) -> [f32; 3],
-        cover: f64,
-    ) {
-        let d = [b[0] - a[0], b[1] - a[1]];
-        let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
-        let dir = if l > 1e-6 {
-            [d[0] / l, d[1] / l]
-        } else {
-            [1.0, 0.0]
-        };
-        let c = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-        self.ellipse(c, [l * 0.5 + r, r], dir, w.min(r * 0.9), col, cover);
-    }
 }
 
 /// The polygon `pts` moved in by `d` (px) at every corner, along the mean of its two sides' inward normals

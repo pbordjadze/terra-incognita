@@ -72,20 +72,32 @@ prairie, the pang of being homesick", a young Englishman sent to ranch in Albert
 - Wikipedia, "Wild Life (2011 film)" (https://en.wikipedia.org/wiki/Wild_Life_(2011_film)): they "drew and
   painted every animation frame".
 
-How it is done here, the long way. The figures are posed on the computer each frame (`ram.rs`: a few solid
-parts, tilted back for the rear, the head dropped for the blow), as the film's were animated in Flash. Each
-frame is then printed: a thin, crisp dark line round every part (`ram.rs`, the printer's line). Then it is
-painted over by hand: every mark is a stroke of gouache from a flat brush (`brush.wgsl`): opaque and matte,
-the colour not quite mixed through, ragged where the bristles splay, dry and streaked as the brush runs out,
-filled in rows that follow each part's length (`brush.rs`), and lit from the sun's side; no two sheets are
-painted alike, so the rams boil, twelve paintings a second, each shown for two frames. The painted ground (the
-ledge and the valley, `ground.rs`) is painted once and held under every sheet, as a film's background is
-composited under its animation; each painted sheet goes onto the scanner a little off the last (up to a point
-either way), and the scanner (`scan.wgsl`) reads the paper's tooth in the paint and the cream paper where the
-paint missed. **Invented:** the film's sheets were painted whole; here only the animation is repainted each
-frame and the background is held, which is how the compositing would have worked but not something the sources
-say. The palette is ours, warm and earthy for the rock, deep for the valley. Reduce Motion paints six sheets a
-second, each the same painting.
+How it is done here, the long way. What the film's paint looks like was studied from two of its stills
+the NFB and Short of the Week publish (the key art, https://assets.nfbcdn.ca/medias/norman/thumbs_xlarge/2024/wildlife_en_keyart_16x9.jpg,
+a town seen from above on the prairie; and the hero under a blue sky,
+https://www.shortoftheweek.com/wp-content/uploads/2015/12/Wild-life-wendy-tilby-amanda-forbis.jpg): large
+areas are flat, opaque washes, a shape at a time with a clean edge, the only texture the brush's fine marks
+along the pull; modelling is a gentle change of colour across a shape; the printed drawing shows only as
+thin dark lines where the paint stops short of it; the palette is khaki, olive and cream haze under a pale sky.
+
+So the figures are posed on the computer each frame (`ram.rs`: a few solid parts, tilted back for the rear,
+the head dropped for the blow, rolled over in a tumble), as the film's were animated in Flash. Each frame is
+then printed (the thin dark line under every part, `ram.rs`) and painted over: every mark is a stroke of
+gouache (`brush.wgsl`), opaque and matte; a large area is laid as a wash (`Hand::shape` in `brush.rs`): the
+edge cut in along the outline with a smaller brush, the inside filled in wide strokes along one direction,
+each a hair off the last in colour, keeping only the bristles' fine streaks; a part of a ram is a stroke of
+its shade the part's width and narrower strokes of its lit colour toward the sun, its torso one shape. Dust
+alone is scumbled with a dry, broken brush. No two sheets are painted alike, so the rams and clouds boil,
+twelve paintings a second, each shown for two frames. The ground is two paintings made once and held
+(`ground.rs`), as a film's background is composited under its animation: the valley far below, and the bench
+with the mountain's flanks and broken ends on clear paper, laid over the valley and the clouds that pass
+between (`layer.rs`, `clouds.rs`). Each painted sheet goes onto the scanner a little off the last, and the
+scanner (`scan.wgsl`) reads the paper's tooth in the paint and the cream paper where the paint missed.
+**Invented:** the film's sheets were painted whole; here only the animation is repainted each frame and the
+backgrounds are held, which is how the compositing would have worked but not something the sources say. The
+two rams' colours (a cinnamon ram with amber horns for the near player, an ash-grey ram with pale horns for
+the far), its score marks and its thumb's ring in the same, are ours, inside the real range of bighorn coats.
+Reduce Motion paints six sheets a second, each the same painting.
 
 ## The sound
 
@@ -110,5 +122,7 @@ Built in `sound.rs` on `toy_kit::voice`, all from the simulation and played at o
   a rate set by how hard the shove;
 - **a snort** as a ram rears: a breath through cupped hands, noise through a narrow band-pass, fluttering;
 - **the count-in**: both rams stamp on each beat, the last harder with a snort;
-- under it, the wind over the ledge (pink noise in a slowly gusting band) and the river far below.
+- under it, the wind over the ledge (pink noise in a slowly gusting band) and the river far below;
+- the mix goes through a peak limiter, as a mix goes to tape: the gain drops at once to keep a crack under
+  about -1 dBFS and comes back over a tenth of a second, so the whole sits near -16 LUFS.
 Invented: every number above; Foley artists' own recipes for a clash of horns aren't in the sources.

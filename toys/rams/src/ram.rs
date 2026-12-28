@@ -503,8 +503,9 @@ fn hull(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
 fn shadow(h: &mut Hand, v: &View, p: &Pose, parts: &[Part]) {
     if p.down < 1.0 {
         let shade = hex(SHADE);
-        h.rag = 0.45;
-        h.dry = 0.15;
+        h.wash = 1.0;
+        h.rag = 0.12;
+        h.dry = 0.0;
         for part in parts {
             let a = world(p, part.a);
             let b = world(p, part.b);
@@ -519,8 +520,8 @@ fn shadow(h: &mut Hand, v: &View, p: &Pose, parts: &[Part]) {
             };
             let pa = lay(a);
             let pb = lay(b);
-            let r = v.len(part.r) * 0.85;
-            h.capsule(pa, pb, r, v.len(0.07), |_, _| shade, 1.0);
+            // a flat wash, a stroke of the part's width laid where its shadow falls
+            h.stroke(pa, pb, v.len(part.r) * 0.85, shade, 1.0);
         }
     }
 }
