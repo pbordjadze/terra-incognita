@@ -413,25 +413,25 @@ impl Toy for Sardines {
             Exhibit::look(
                 "The Adventures of Prince Achmed",
                 "Lotte Reiniger, Berlin, 1926",
-                "Figures cut from black card with hinged limbs, moved a frame at a time on a glass table lit from below.",
+                "Black card figures with hinged limbs, moved a frame at a time on glass lit from below.",
             )
             .see("See it at ACMI", "https://www.acmi.net.au/works/100855--die-abenteuer-des-prinzen-achmed-the-adventures-of-prince-achmed/"),
             Exhibit::sound(
                 "Zeller's score, played in the hall",
                 "Wolfgang Zeller and his orchestra, Volksbühne, Berlin, 1926",
-                "The film was silent: an orchestra played its score live as it ran, the conductor placing each effect by pictures of the film pasted into his score.",
+                "The film was silent. An orchestra played the score live, the conductor placing each effect by pictures of the film pasted into it.",
             )
             .see("Read about it at the DFF", "https://f-films.deutsches-filminstitut.de/film/f001556.htm"),
             Exhibit::real(
                 "Collective memory and spatial sorting in animal groups",
                 "Iain Couzin and others, 2002",
-                "Animals that only keep apart, line up and stay close, each at its own range, swarm, mill or stream together.",
+                "Let animals only keep apart, line up and stay close, each at its own range, and they swarm, mill or stream.",
             )
             .see("Read the study", "https://doi.org/10.1006/jtbi.2002.3065"),
             Exhibit::place(
                 "The Sardine Run",
                 "Port St Johns, the Wild Coast, South Africa",
-                "From May to July the shoals pass Coffee Bay, Port St Johns and Mboyti, and boats go out to the bait balls.",
+                "From May to July the shoals pass Coffee Bay, Port St Johns and Mboyti. Boats go out to the bait balls.",
             )
             .see("Plan a visit with Visit Eastern Cape", "https://visiteasterncape.co.za/?p=17503"),
         ]
@@ -442,7 +442,7 @@ impl Toy for Sardines {
             &[
                 "Each winter, sardines run up South Africa's Wild Coast.",
                 "Each fish keeps off its nearest, turns with its neighbours and closes on the rest, so the ball mills. Dolphins drive it up; gannets dive in.",
-                "Draw down from the sky to dive (your gannet dives even with the gannets' switch off), hold in the water to swim, shake for a shark.",
+                "The rules are above. Draw down from the sky to dive with them. Hold in the water to swim; shake for a shark.",
             ],
             "",
         ))
@@ -451,7 +451,7 @@ impl Toy for Sardines {
     fn origins(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[
-                "The three zones are Iain Couzin's model of a school (2002): keep apart, align, come together. With a narrow zone for aligning and a wide one for coming together, the school mills in a ring.",
+                "The three zones are Iain Couzin's model of a school (2002): keep apart, align, come together. Make the zone for aligning narrow and the one for coming together wide, and the school mills in a ring.",
                 "The sizes, speeds and season are from SANBI, African Birdlife and the run's observers.",
             ],
             "",

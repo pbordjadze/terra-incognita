@@ -26,7 +26,7 @@ flock are worked out from the constants and rules below (src/sun.rs, src/sky.rs,
 
 - Each bird heeds its seven nearest neighbours by rank, not distance: M. Ballerini et al., "Interaction
   ruling animal collective behavior depends on topological rather than metric distance", *PNAS* 105
-  (2008) 1232–1237.
+  (2008) 1232–1237. They photographed the flocks in stereo from the roof of Palazzo Massimo, in Rome.
 - Cruise speed about 10 m/s, turning by banking, stronger cohesion at the flock's edge, and attraction
   to the roost: the StarDisplay model, H. Hildenbrandt, C. Carere & C. K. Hemelrijk, "Self-organized
   aerial displays of thousands of starlings: a model", *Behavioral Ecology* 21 (2010) 1349–1359.

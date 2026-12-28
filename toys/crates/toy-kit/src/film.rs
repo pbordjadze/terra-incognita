@@ -92,7 +92,11 @@ fn target(
 }
 
 fn grid(size: [u32; 2], cells: f32) -> ([u32; 2], f32) {
-    let cell = size[0].min(size[1]) as f32 / cells;
+    // (a window far longer than it is wide, a sliver of a browser's, would ask for more cells along it than a
+    // texture may hold: there the cells grow to fit 2048 along the long side)
+    let cell = (size[0].min(size[1]) as f32 / cells)
+        .max(size[0].max(size[1]) as f32 / 2048.0)
+        .max(1e-3);
     let g = [
         (size[0] as f32 / cell).ceil() as u32,
         (size[1] as f32 / cell).ceil() as u32,
@@ -376,4 +380,23 @@ fn pipeline(
             multiview_mask: None,
             cache: None,
         })
+}
+
+#[cfg(test)]
+mod tests {
+    /// The cells' texture fits any window, a sliver one too (a 1 x 1080 window asked for 21,600 cells
+    /// along it in the monkey's deep run, past a texture's 16,384: a validation error, Dec 2026).
+    #[test]
+    fn the_grid_fits_a_sliver() {
+        for size in [[1, 1080], [1920, 1], [1, 1], [390, 844], [3, 4000]] {
+            for cells in [8.0, 20.0, 90.0] {
+                let (g, cell) = super::grid(size, cells);
+                assert!(
+                    g[0] >= 1 && g[1] >= 1 && g[0] <= 2048 && g[1] <= 2048,
+                    "{size:?} {cells}: {g:?}"
+                );
+                assert!(cell.is_finite() && cell > 0.0);
+            }
+        }
+    }
 }

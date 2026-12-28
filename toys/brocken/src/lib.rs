@@ -326,20 +326,20 @@ impl Toy for Brocken {
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
         use toy_kit::info::Exhibit;
         vec![
-            Exhibit::look("A phantasmagoria slide: a skull", "Étienne-Gaspard Robertson, Paris, early 1800s", "Painted on glass with the ground blacked out, thrown from a lantern rolling on rails onto a screen or smoke, so ghosts grew and shrank.")
+            Exhibit::look("A phantasmagoria slide: a skull", "Étienne-Gaspard Robertson, Paris, early 1800s", "Painted on glass, the ground blacked out. The lantern rolled on rails, so the ghost it threw on a screen or smoke grew and shrank.")
                 .see("See it at the Musée des arts et métiers", "https://artsandculture.google.com/asset/translucent-mask-for-phantasmagoria-skull-%C3%89tienne-gaspard-robert-known-as-robertson/XgF3PzZkVxz_Bw"),
-            Exhibit::sound("The glass armonica", "Benjamin Franklin, London, 1761", "Nested glass bowls turned on a spindle and played with wet fingers; Robertson's shows used its eerie tone.")
+            Exhibit::sound("The glass armonica", "Benjamin Franklin, London, 1761", "Nested glass bowls turned on a spindle, played with wet fingers. Robertson's shows used its eerie tone.")
                 .see("See Franklin's own at the Franklin Institute", "https://fi.edu/en/science-and-education/collection/benjamin-franklins-glass-armonica"),
-            Exhibit::real("The Brocken spectre and glory", "Low sun behind you, mist below", "Your shadow falls deep into the mist and looks giant; droplets bend the light back into rings round its head.")
+            Exhibit::real("The Brocken spectre and glory", "Low sun behind you, mist below", "Your shadow falls deep into the mist and looks giant. Droplets bend the light back into rings round its head.")
                 .see("Read how at Atmospheric Optics", "https://atoptics.co.uk/blog/brocken-glory/"),
-            Exhibit::place("The Brocken", "Harz, Germany; fog about 300 days a year", "Walk or take the steam railway up; the spectre shows in the morning or evening with mist below.")
+            Exhibit::place("The Brocken", "Harz, Germany; fog about 300 days a year", "Walk or take the steam railway up. Look for your spectre in the morning or evening, with mist below.")
                 .see("Visit the Brockenhaus, Harz National Park", "https://www.nationalpark-harz.de/de/besucherzentren/brockenhaus/"),
         ]
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "With the low sun behind you and mist below, your shadow falls deep into the mist and looks like a giant.",
+            "Whose is the giant in the mist? Yours, cast by the low sun behind you. The rules are above.",
             "Round its head shines a glory, each ring red outside. The smaller the droplets, the wider the rings.",
             "Drag to walk the ridge. Hold a finger above him and he reaches for it; tap and he waves.",
         ]))

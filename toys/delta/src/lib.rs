@@ -288,7 +288,7 @@ impl Toy for Delta {
             Exhibit::place(
                 "Okavango Delta, Botswana",
                 "June to August, in the dry season",
-                "Seen from its safari camps; a mokoro, a dug-out canoe, glides the flooded channels.",
+                "See it from a safari camp, or glide its flooded channels in a mokoro, a dug-out canoe.",
             )
             .see("Plan a visit with Botswana Tourism", "https://botswanatourism.co.bw/explore/okavango-delta"),
         ]
@@ -297,9 +297,9 @@ impl Toy for Delta {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[
-                "Rain from Angola reaches Botswana months later and fans out over land that falls 1 m in 3,400.",
-                "So flat that islands a metre high, many begun as termite mounds, steer it. It never reaches the sea: it sinks into the sand.",
-                "Hold the phone flat and tilt it: the flood follows. Or press a side down.",
+                "Angola's rain reaches Botswana months later as a flood, onto land that falls 1 m in 3,400.",
+                "Islands a metre high, many begun as termite mounds, steer it. It never reaches the sea; it sinks into the sand.",
+                "The rules are above. Hold the phone flat and tilt it: the flood follows. Or press a side down.",
             ],
             "",
         ))

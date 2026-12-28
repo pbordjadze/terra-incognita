@@ -390,7 +390,7 @@ impl Toy for Grunion {
             Exhibit::place(
                 "Cabrillo Beach, San Pedro",
                 "March to August, nights after a full or new moon",
-                "Cabrillo Marine Aquarium leads grunion nights on the beach; check its predicted runs.",
+                "Cabrillo Marine Aquarium leads grunion nights on the beach. Check its predicted runs first.",
             )
             .see(
                 "Meet the grunion at Cabrillo Marine Aquarium",
@@ -402,8 +402,9 @@ impl Toy for Grunion {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "A few nights after each full or new moon, March to August, grunion ride waves up California beaches just after high tide.",
-            "A female drills into the wet sand and lays; males curl round her; the next wave takes them back.",
-            "The tide falls, so the eggs stay dry until the next big tides wash them out to hatch.",
+            "A female drills into the wet sand and lays as males curl round her. The next wave takes them back.",
+            "The tide falls, so the eggs lie dry until the next big tides wash them out to hatch.",
+            "The rules are above. Tap the sand: a wave runs up to your finger.",
         ]))
     }
 
