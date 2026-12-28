@@ -17,13 +17,21 @@ pub const VOICES: usize = 30;
 const TABLE: usize = 2048;
 const NOTES: usize = 24;
 const QUEUE: usize = 32;
-const GAIN: f32 = 0.82;
+const GAIN: f32 = 1.5;
 
 /// Something struck: a note (Hz, how loud, where left to right), a splash, the storm.
 #[derive(Clone, Copy, Debug)]
 pub enum Hit {
-    Note { hz: f32, vel: f32, pan: f32, bright: f32 },
-    Splash { vel: f32, pan: f32 },
+    Note {
+        hz: f32,
+        vel: f32,
+        pan: f32,
+        bright: f32,
+    },
+    Splash {
+        vel: f32,
+        pan: f32,
+    },
     Storm,
 }
 
@@ -163,7 +171,12 @@ impl Voice {
     fn strike(&mut self, h: Hit) {
         let sr = self.rate;
         match h {
-            Hit::Note { hz, vel, pan, bright } => {
+            Hit::Note {
+                hz,
+                vel,
+                pan,
+                bright,
+            } => {
                 let n = &mut self.notes[self.next];
                 self.next = (self.next + 1) % NOTES;
                 // a soft mallet on something hollow: the harmonics a little stretched, the high ones short

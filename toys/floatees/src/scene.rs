@@ -26,8 +26,12 @@ pub fn spill_colour(spill: &Spill, i: usize, fade: f32, bleach: f32) -> [f32; 3]
     if kind == 0 || kind == 3 {
         c = white(c, bleach);
     }
-    let ashore = if spill.state[i] == State::Ashore { 0.8 } else { 1.0 };
-    let k = 0.075 * spill.glow[i] * fade * ashore;
+    let ashore = if spill.state[i] == State::Ashore {
+        0.45
+    } else {
+        1.0
+    };
+    let k = 0.1 * spill.glow[i] * fade * ashore;
     c.map(|x| x * k)
 }
 
@@ -84,11 +88,28 @@ pub fn parts(
         let phase = (crate::drift::hash(t.lead, 3) % 1000) as f64 / 1000.0 * BOB;
         let bob = (((now - phase) / BOB).fract() as f32 * std::f32::consts::TAU).cos() * 0.5 + 0.5;
         let swell = 1.0 + 0.35 * bob * bob * bob * bob;
-        out.push(Part::new(p, p, s * swell * zoom.sqrt(), c.map(|x| x * k * shown)));
-        out.push(Part::new(p, p, s * 1.2 * zoom.sqrt(), [0.5, 0.5, 0.5].map(|x| x * k * shown)));
-        out.push(Part::new(p, p, (s * 4.0 * swell) * zoom.sqrt(), c.map(|x| x * 0.05 * k * shown)));
+        out.push(Part::new(
+            p,
+            p,
+            s * swell * zoom.sqrt(),
+            c.map(|x| x * k * shown),
+        ));
+        out.push(Part::new(
+            p,
+            p,
+            s * 1.2 * zoom.sqrt(),
+            [0.5, 0.5, 0.5].map(|x| x * k * shown),
+        ));
+        out.push(Part::new(
+            p,
+            p,
+            (s * 4.0 * swell) * zoom.sqrt(),
+            c.map(|x| x * 0.05 * k * shown),
+        ));
         if t.lead != t.seat {
-            if let Some(o) = toys.iter().find(|o| o.seat == t.lead) {
+            if let Some(o) = toys.iter().find(|o| {
+                o.seat == t.lead && crate::sea::km((o.lon, o.lat), (t.lon, t.lat)) < 120.0
+            }) {
                 let q = unit3(o.lon, o.lat);
                 out.push(Part::new(p, q, 0.6, c.map(|x| x * 0.25 * shown)));
             }
@@ -103,7 +124,11 @@ pub fn lights(toys: &[Floater], me: u32, view: &View, now: f64) -> Vec<Light> {
         .filter_map(|t| {
             let p = unit3(t.lon, t.lat);
             view.project(p)?;
-            let d = if t.seat == me { -1.0 } else { -(p[0] * view.eye[0] + p[1] * view.eye[1] + p[2] * view.eye[2]) };
+            let d = if t.seat == me {
+                -1.0
+            } else {
+                -(p[0] * view.eye[0] + p[1] * view.eye[1] + p[2] * view.eye[2])
+            };
             let k = if t.seat == me { 1.0 } else { 0.6 };
             Some((d, (p, k * t.shown(now), KINDS[t.kind() as usize])))
         })
@@ -158,8 +183,17 @@ pub fn voices(sound: &Sound, spill: &Spill, view: &View, quiet: f32) {
         let settle = share.sqrt();
         let hz = free * (1.0 - settle) + rest * settle;
         let vis = (seen[v] as f32 * 7.0 / n).clamp(0.0, 1.0);
-        let pan = if seen[v] > 0 { (x[v] / seen[v] as f32 / w * 2.0 - 1.0) * 0.7 } else { 0.0 };
-        sound.voice(v, hz, 0.011 * (0.25 + 0.75 * vis.sqrt()) * fade * quiet, pan);
+        let pan = if seen[v] > 0 {
+            (x[v] / seen[v] as f32 / w * 2.0 - 1.0) * 0.7
+        } else {
+            0.0
+        };
+        sound.voice(
+            v,
+            hz,
+            0.014 * (0.25 + 0.75 * vis.sqrt()) * fade * quiet,
+            pan,
+        );
     }
 }
 
@@ -188,7 +222,12 @@ impl Ears {
                 self.landed_at = now;
                 let n = 15 + (drift::hash(lon.to_bits(), lat.to_bits()) % 8) as i32;
                 let pan = (s[0] / (view.centre[0] * 2.0) * 2.0 - 1.0).clamp(-1.0, 1.0);
-                sound.hit(Hit::Note { hz: degree(n), vel: 0.09, pan, bright: 0.5 });
+                sound.hit(Hit::Note {
+                    hz: degree(n),
+                    vel: 0.09,
+                    pan,
+                    bright: 0.5,
+                });
             }
         }
     }
@@ -225,7 +264,12 @@ impl Ears {
             let hz = degree(CHIME[t.kind() as usize] + up);
             let vel = if t.seat == me { 0.16 } else { 0.07 };
             let pan = (s[0] / (view.centre[0] * 2.0) * 2.0 - 1.0).clamp(-1.0, 1.0);
-            sound.hit(Hit::Note { hz, vel, pan, bright: 0.8 });
+            sound.hit(Hit::Note {
+                hz,
+                vel,
+                pan,
+                bright: 0.8,
+            });
         }
     }
 
@@ -239,7 +283,12 @@ impl Ears {
         };
         for e in events.iter().take(16) {
             match *e {
-                Event::Splash { lon, lat, kind, mine } => {
+                Event::Splash {
+                    lon,
+                    lat,
+                    kind,
+                    mine,
+                } => {
                     let c = KINDS[kind as usize];
                     let mut b = Burst::splash(c);
                     if !mine {
@@ -249,7 +298,12 @@ impl Ears {
                     if let Some(p) = pan(lon, lat) {
                         let vel = if mine { 0.9 } else { 0.35 };
                         sound.hit(Hit::Splash { vel, pan: p });
-                        sound.hit(Hit::Note { hz: degree(CHIME[kind as usize]), vel: vel * 0.25, pan: p, bright: 1.0 });
+                        sound.hit(Hit::Note {
+                            hz: degree(CHIME[kind as usize]),
+                            vel: vel * 0.25,
+                            pan: p,
+                            bright: 1.0,
+                        });
                     }
                 }
                 Event::Meet { lon, lat, mine } => {
@@ -259,13 +313,28 @@ impl Ears {
                     sparks.burst(lon, lat, b);
                     if let Some(p) = pan(lon, lat) {
                         let vel = if mine { 0.2 } else { 0.08 };
-                        sound.hit(Hit::Note { hz: degree(10), vel, pan: p, bright: 1.0 });
-                        sound.hit(Hit::Note { hz: degree(13), vel, pan: p, bright: 1.0 });
+                        sound.hit(Hit::Note {
+                            hz: degree(10),
+                            vel,
+                            pan: p,
+                            bright: 1.0,
+                        });
+                        sound.hit(Hit::Note {
+                            hz: degree(13),
+                            vel,
+                            pan: p,
+                            bright: 1.0,
+                        });
                     }
                 }
                 Event::Leave { lon, lat } => {
                     if let Some(p) = pan(lon, lat) {
-                        sound.hit(Hit::Note { hz: degree(5), vel: 0.06, pan: p, bright: 0.3 });
+                        sound.hit(Hit::Note {
+                            hz: degree(5),
+                            vel: 0.06,
+                            pan: p,
+                            bright: 0.3,
+                        });
                     }
                 }
             }

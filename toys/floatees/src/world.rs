@@ -147,7 +147,12 @@ impl Pacer {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
     /// a toy went into the sea here (dropped, or its person arrived)
-    Splash { lon: f32, lat: f32, kind: u8, mine: bool },
+    Splash {
+        lon: f32,
+        lat: f32,
+        kind: u8,
+        mine: bool,
+    },
     /// two toys came together here
     Meet { lon: f32, lat: f32, mine: bool },
     /// a person left: their toy lets go
@@ -180,7 +185,9 @@ impl Floater {
     /// How strongly it shows: in over a second as it comes, out as its person leaves.
     pub fn shown(&self, now: f64) -> f32 {
         let inn = ((now - self.born) / 1.0).clamp(0.0, 1.0);
-        let out = self.gone.map_or(1.0, |g| 1.0 - ((now - g) / LEAVE_S).clamp(0.0, 1.0));
+        let out = self
+            .gone
+            .map_or(1.0, |g| 1.0 - ((now - g) / LEAVE_S).clamp(0.0, 1.0));
         (inn * out) as f32
     }
 }
@@ -280,7 +287,12 @@ impl World {
                 t.dirty = true;
             }
         }
-        self.event(Event::Splash { lon, lat, kind, mine });
+        self.event(Event::Splash {
+            lon,
+            lat,
+            kind,
+            mine,
+        });
     }
 
     /// My finger dropped my toy here (already checked to be sea).
@@ -383,18 +395,29 @@ impl World {
         self.heard_from = Some(from);
         self.sync = Some((c, t));
         for e in p {
-            let (seat, lon, lat, lead) = (e[0] as u32, e[1] as f32 / 20.0, e[2] as f32 / 20.0, e[3] as u32);
+            let (seat, lon, lat, lead) = (
+                e[0] as u32,
+                e[1] as f32 / 20.0,
+                e[2] as f32 / 20.0,
+                e[3] as u32,
+            );
             if !sea.is_sea(lon, lat) && sea.shore(lon, lat) > 40.0 {
                 continue;
             }
             match self.find(seat) {
                 Some(i) => {
-                    let jumped = sea::km((lon, lat), (self.toys[i].tlon, self.toys[i].tlat)) > 150.0;
+                    let jumped =
+                        sea::km((lon, lat), (self.toys[i].tlon, self.toys[i].tlat)) > 150.0;
                     let t = &mut self.toys[i];
                     if jumped && !first {
                         let kind = t.kind();
                         (t.lon, t.lat) = (lon, lat);
-                        self.event(Event::Splash { lon, lat, kind, mine: false });
+                        self.event(Event::Splash {
+                            lon,
+                            lat,
+                            kind,
+                            mine: false,
+                        });
                     }
                     let t = &mut self.toys[i];
                     let met = t.lead == t.seat && lead != seat;
@@ -403,7 +426,11 @@ impl World {
                         t.gone = None;
                     }
                     if met {
-                        self.event(Event::Meet { lon, lat, mine: false });
+                        self.event(Event::Meet {
+                            lon,
+                            lat,
+                            mine: false,
+                        });
                     }
                 }
                 None if self.toys.len() <= MOST => {
@@ -420,7 +447,12 @@ impl World {
                     });
                     if !first {
                         let kind = (seat % 4) as u8;
-                        self.event(Event::Splash { lon, lat, kind, mine: false });
+                        self.event(Event::Splash {
+                            lon,
+                            lat,
+                            kind,
+                            mine: false,
+                        });
                     }
                 }
                 None => {}
@@ -442,7 +474,12 @@ impl World {
         }
         self.toys
             .retain(|t| t.gone.is_none_or(|g| now - g < LEAVE_S));
-        let gone: Vec<u32> = self.toys.iter().filter(|t| t.gone.is_some()).map(|t| t.seat).collect();
+        let gone: Vec<u32> = self
+            .toys
+            .iter()
+            .filter(|t| t.gone.is_some())
+            .map(|t| t.seat)
+            .collect();
         for t in &mut self.toys {
             if gone.contains(&t.lead) {
                 t.lead = t.seat;
@@ -484,7 +521,11 @@ impl World {
                     let (ol, oa) = (self.toys[j].lon, self.toys[j].lat);
                     let t = &mut self.toys[i];
                     let d = sea::km((t.lon, t.lat), (ol, oa));
-                    if d > 8.0 {
+                    if d > 200.0 {
+                        // too far to be together: it goes on alone
+                        t.lead = t.seat;
+                        t.dirty = true;
+                    } else if d > 8.0 {
                         let k = (1.0 - 8.0 / d) * 0.2;
                         let dl = ((ol - t.lon + 540.0).rem_euclid(360.0)) - 180.0;
                         t.lon = ((t.lon + dl * k) + 540.0).rem_euclid(360.0) - 180.0;
@@ -511,15 +552,23 @@ impl World {
                 }
                 let (a, b) = (&self.toys[i], &self.toys[j]);
                 // a leader of others doesn't follow; only a toy alone joins another
-                if self.toys.iter().any(|t| t.lead == a.seat && t.seat != a.seat) {
+                if self
+                    .toys
+                    .iter()
+                    .any(|t| t.lead == a.seat && t.seat != a.seat)
+                {
                     break;
                 }
                 if b.lead != b.seat && b.lead == a.seat {
                     continue;
                 }
-                if sea::km((a.lon, a.lat), (b.lon, b.lat)) < MEET_KM {
-                    let lead = b.lead;
-                    let (lon, lat, mine) = (b.lon, b.lat, a.seat == me || b.seat == me || lead == me);
+                let lead = b.lead;
+                let near_lead = self.find(lead).is_some_and(|k| {
+                    sea::km((a.lon, a.lat), (self.toys[k].lon, self.toys[k].lat)) < 2.0 * MEET_KM
+                });
+                if near_lead && sea::km((a.lon, a.lat), (b.lon, b.lat)) < MEET_KM {
+                    let (lon, lat, mine) =
+                        (b.lon, b.lat, a.seat == me || b.seat == me || lead == me);
                     self.toys[i].lead = lead;
                     self.toys[i].dirty = true;
                     self.event(Event::Meet { lon, lat, mine });
@@ -531,8 +580,14 @@ impl World {
 
     /// The keeper's world as text: changed toys first, then the rest in turn, cut to fit.
     fn snapshot(&mut self, spill: (u32, f64)) -> String {
-        let live: Vec<usize> = (0..self.toys.len()).filter(|&i| self.toys[i].gone.is_none()).collect();
-        let mut order: Vec<usize> = live.iter().copied().filter(|&i| self.toys[i].dirty).collect();
+        let live: Vec<usize> = (0..self.toys.len())
+            .filter(|&i| self.toys[i].gone.is_none())
+            .collect();
+        let mut order: Vec<usize> = live
+            .iter()
+            .copied()
+            .filter(|&i| self.toys[i].dirty)
+            .collect();
         if !live.is_empty() {
             for k in 0..live.len() {
                 let i = live[(self.turn + k) % live.len()];
@@ -556,7 +611,11 @@ impl World {
             })
             .collect();
         loop {
-            let text = encode(&Msg::World { t, c: spill.0, p: p.clone() });
+            let text = encode(&Msg::World {
+                t,
+                c: spill.0,
+                p: p.clone(),
+            });
             if text.len() <= SNAP_BYTES || p.is_empty() {
                 let sent = p.len();
                 for &i in order.iter().take(sent) {

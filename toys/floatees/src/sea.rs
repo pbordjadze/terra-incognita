@@ -40,8 +40,17 @@ fn lut() -> [f32; 256] {
 
 impl Sea {
     /// From OceanCurrents.png's RGBA pixels (2888 x 1086), wind.bin and sea.png's RGBA pixels (2048 x 1024).
-    pub fn new(currents: &[u8], cw: usize, wind: &[u8], sea: &[u8], sw: usize) -> anyhow::Result<Sea> {
-        anyhow::ensure!(cw == CW * 4 && currents.len() >= cw * CH * 3 * 4, "currents' size");
+    pub fn new(
+        currents: &[u8],
+        cw: usize,
+        wind: &[u8],
+        sea: &[u8],
+        sw: usize,
+    ) -> anyhow::Result<Sea> {
+        anyhow::ensure!(
+            cw == CW * 4 && currents.len() >= cw * CH * 3 * 4,
+            "currents' size"
+        );
         anyhow::ensure!(wind.len() == 12 * WW * WH * 2, "wind's size");
         anyhow::ensure!(sw == KW * 2 && sea.len() >= sw * KH * 2 * 4, "sea's size");
         let mut cur = Vec::with_capacity(12 * CW * CH);
@@ -94,7 +103,12 @@ impl Sea {
         let y = ((90.0 - lat) * 2.0 + 0.5).clamp(0.0, (CH - 1) as f32 - 0.001);
         let (xi, yi) = (x as usize, y as usize);
         let (fx, fy) = (x - xi as f32, y - yi as f32);
-        let w = [(1.0 - fx) * (1.0 - fy), fx * (1.0 - fy), (1.0 - fx) * fy, fx * fy];
+        let w = [
+            (1.0 - fx) * (1.0 - fy),
+            fx * (1.0 - fy),
+            (1.0 - fx) * fy,
+            fx * fy,
+        ];
         let i = yi * CW + xi;
         let cells = [i, i + 1, i + CW, i + CW + 1];
         let (a, b) = (&self.cur[m0 * CW * CH..], &self.cur[m1 * CW * CH..]);
@@ -120,7 +134,12 @@ impl Sea {
         let xb = if xa + 1 == WW { 0 } else { xa + 1 };
         let ya = y as usize;
         let yb = (ya + 1).min(WH - 1);
-        let w = [(1.0 - fx) * (1.0 - fy), fx * (1.0 - fy), (1.0 - fx) * fy, fx * fy];
+        let w = [
+            (1.0 - fx) * (1.0 - fy),
+            fx * (1.0 - fy),
+            (1.0 - fx) * fy,
+            fx * fy,
+        ];
         let cells = [ya * WW + xa, ya * WW + xb, yb * WW + xa, yb * WW + xb];
         let (a, b) = (&self.wind[m0 * WW * WH..], &self.wind[m1 * WW * WH..]);
         let mut out = [0.0f32; 2];
@@ -157,6 +176,24 @@ impl Sea {
         let y = y.clamp(0, KH as isize - 1) as usize;
         // sea.png's texel is 360 / 2048 degrees, about 19.5 km
         (self.coast[y * KW + x] as f32 - 128.0) / 4.0 * 19.5
+    }
+
+    /// (lon, lat) carried `km` further out to sea, down the coast's distance; itself where that isn't sea.
+    pub fn offshore(&self, lon: f32, lat: f32, km: f32) -> (f32, f32) {
+        let d = 0.25;
+        let c = lat.to_radians().cos().max(0.1);
+        let gx = (self.shore(lon + d / c, lat) - self.shore(lon - d / c, lat)) / (2.0 * d * 111.0);
+        let gy = (self.shore(lon, lat + d) - self.shore(lon, lat - d)) / (2.0 * d * 111.0);
+        let g = (gx * gx + gy * gy).sqrt();
+        if g < 1e-3 {
+            return (lon, lat);
+        }
+        let to = (lon - gx / g * km / 111.0 / c, lat - gy / g * km / 111.0);
+        if self.is_sea(to.0, to.1) {
+            to
+        } else {
+            (lon, lat)
+        }
     }
 
     pub fn is_sea(&self, lon: f32, lat: f32) -> bool {

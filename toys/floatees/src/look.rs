@@ -95,7 +95,10 @@ impl View {
 
     /// The place on the globe under a screen point (points), if there is one: (lon, lat).
     pub fn unproject(&self, s: [f32; 2]) -> Option<(f32, f32)> {
-        let (dx, dy) = ((s[0] - self.centre[0]) / self.focal, (s[1] - self.centre[1]) / self.focal);
+        let (dx, dy) = (
+            (s[0] - self.centre[0]) / self.focal,
+            (s[1] - self.centre[1]) / self.focal,
+        );
         let d = norm([0, 1, 2].map(|k| self.fwd[k] + dx * self.right[k] - dy * self.up[k]));
         let b = dot(self.eye, d);
         let disc = b * b - (dot(self.eye, self.eye) - 1.0);
@@ -104,7 +107,10 @@ impl View {
         }
         let t = -b - disc.sqrt();
         let p = [0, 1, 2].map(|k| self.eye[k] + d[k] * t);
-        Some((p[1].atan2(p[0]).to_degrees(), p[2].clamp(-1.0, 1.0).asin().to_degrees()))
+        Some((
+            p[1].atan2(p[0]).to_degrees(),
+            p[2].clamp(-1.0, 1.0).asin().to_degrees(),
+        ))
     }
 
     /// The globe's apparent radius on the screen (points), roughly.
@@ -234,7 +240,10 @@ impl Look {
                         multisampled: false,
                     },
                 ),
-                entry(2, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
+                entry(
+                    2,
+                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                ),
             ],
         });
         let bind = dev.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -289,7 +298,12 @@ impl Look {
         let s = ppp;
         let mut u = U {
             eye: [view.eye[0], view.eye[1], view.eye[2], view.focal * s],
-            right: [view.right[0], view.right[1], view.right[2], view.centre[0] * s],
+            right: [
+                view.right[0],
+                view.right[1],
+                view.right[2],
+                view.centre[0] * s,
+            ],
             up: [view.up[0], view.up[1], view.up[2], view.centre[1] * s],
             fwd: [view.fwd[0], view.fwd[1], view.fwd[2], t],
             screen: [px[0] as f32, px[1] as f32, s, lights.len().min(16) as f32],
@@ -308,7 +322,8 @@ impl Look {
             view.eye[2] - 1.2 * view.right[2] + 1.3 * view.up[2],
         ]);
         u.key = [k[0], k[1], k[2], 1.0];
-        gpu.queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
+        gpu.queue
+            .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
         let n = parts.len().min(MOST);
         if n > 0 {
             gpu.queue
@@ -345,7 +360,11 @@ impl Look {
     }
 }
 
-fn parts_pipeline(gpu: &Gpu, shader: &wgpu::ShaderModule, bgl: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
+fn parts_pipeline(
+    gpu: &Gpu,
+    shader: &wgpu::ShaderModule,
+    bgl: &wgpu::BindGroupLayout,
+) -> wgpu::RenderPipeline {
     let layout = gpu
         .device
         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

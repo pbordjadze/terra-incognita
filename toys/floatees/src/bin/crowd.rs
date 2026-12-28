@@ -13,7 +13,10 @@ impl Toy for Crowded {
             .and_then(|s| s.parse().ok())
             .unwrap_or(40usize)
             .min(200);
-        Ok(Crowded(Floatees::open(ctx, Box::new(floatees::crowd::Crowd::new(n)))?))
+        Ok(Crowded(Floatees::open(
+            ctx,
+            Box::new(floatees::crowd::Crowd::new(n)),
+        )?))
     }
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
         self.0.warm(ctx)

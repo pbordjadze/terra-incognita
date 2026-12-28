@@ -38,8 +38,10 @@ pub const SITKA: (f32, f32) = (-135.33, 57.05);
 pub const DAYS_PER_S: f64 = 30.44 / 4.0;
 /// The toy opens this many days after the spill: the toys are nearing the coast of Alaska.
 pub const OPEN_DAY: f64 = 272.0;
-/// The home view: over the North Pacific between Japan and Alaska.
-const HOME_AT: (f32, f32) = (-162.0, 33.0);
+/// The opening eye: over the Gulf of Alaska, near enough to see the toys.
+const OPEN_DIST: f32 = 1.9;
+/// The opening view: over the North Pacific, the Gulf of Alaska and the Aleutians.
+const HOME_AT: (f32, f32) = (-152.0, 52.0);
 
 pub const RULES: [&str; 3] = [
     "The wind pushes them too",
@@ -98,7 +100,7 @@ impl Floatees {
             cam: Camera {
                 lon: HOME_AT.0,
                 lat: HOME_AT.1,
-                dist: HOME,
+                dist: OPEN_DIST,
                 size: [size[0] as f32, size[1] as f32],
             },
             hand: Hand::default(),
@@ -142,7 +144,9 @@ impl Floatees {
     /// The keeper's calendar, for a phone that isn't the keeper: run to it (from the start again if it is
     /// behind), or nudge the pace when it is near.
     fn follow(&mut self) -> f64 {
-        let Some((c, t)) = self.world.sync else { return 1.0 };
+        let Some((c, t)) = self.world.sync else {
+            return 1.0;
+        };
         if self.net.keeper() {
             return 1.0;
         }
@@ -159,7 +163,9 @@ impl Floatees {
 
     fn drop_at(&mut self, ctx: &mut Ctx, s: [f32; 2]) {
         let view = self.cam.view();
-        let (Some((lon, lat)), Some(sea)) = (view.unproject(s), &self.sea) else { return };
+        let (Some((lon, lat)), Some(sea)) = (view.unproject(s), &self.sea) else {
+            return;
+        };
         if sea.is_sea(lon, lat) {
             self.world.drop_mine(self.net.as_ref(), lon, lat, self.t);
             ctx.haptic();
@@ -171,7 +177,12 @@ impl Floatees {
             self.sparks.burst(lon, lat, b);
             if let Some(p) = view.point(lon, lat) {
                 let pan = (p[0] / self.cam.size[0] * 2.0 - 1.0).clamp(-1.0, 1.0);
-                self.sound.hit(Hit::Note { hz: scene::degree(0), vel: 0.05, pan, bright: 0.2 });
+                self.sound.hit(Hit::Note {
+                    hz: scene::degree(0),
+                    vel: 0.05,
+                    pan,
+                    bright: 0.2,
+                });
             }
         }
     }
@@ -207,7 +218,13 @@ impl Floatees {
         }
         self.wake_at = self.t + 0.25;
         let me = self.net.me();
-        for t in self.world.toys.iter().filter(|t| t.gone.is_none()).take(world::MOST + 1) {
+        for t in self
+            .world
+            .toys
+            .iter()
+            .filter(|t| t.gone.is_none())
+            .take(world::MOST + 1)
+        {
             if t.seat == me || drift::hash(t.seat, (self.t * 4.0) as u32) % 3 == 0 {
                 self.sparks
                     .burst(t.lon, t.lat, Burst::wake(drift::KINDS[t.kind() as usize]));
@@ -265,7 +282,11 @@ impl Toy for Floatees {
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
-        let dt = if dt.is_finite() { dt.clamp(0.0, 0.1) } else { 0.0 };
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
         self.t = t;
         self.hand.coast(&mut self.cam, dt as f32);
         if self.sea.is_none() {
@@ -283,7 +304,8 @@ impl Toy for Floatees {
             let sea = self.sea.as_ref().expect("sea");
             if self.spill.step(sea, drift::STEP, self.rules(), &toys) {
                 self.sound.hit(Hit::Storm);
-                self.sparks.burst(drift::SPILL.0, drift::SPILL.1, Burst::storm());
+                self.sparks
+                    .burst(drift::SPILL.0, drift::SPILL.1, Burst::storm());
             }
             let view = self.cam.view();
             self.ears.landed(&self.sound, &self.spill, &view, t);
@@ -296,7 +318,8 @@ impl Toy for Floatees {
         let events = std::mem::take(&mut self.world.events);
         scene::Ears::events(&self.sound, &mut self.sparks, &events, &view);
         let me = self.net.me();
-        self.ears.chimes(&self.sound, &self.world.toys, me, &view, t);
+        self.ears
+            .chimes(&self.sound, &self.world.toys, me, &view, t);
         if t - self.voiced_at > 0.1 {
             self.voiced_at = t;
             scene::voices(&self.sound, &self.spill, &view, 1.0);
@@ -358,11 +381,17 @@ impl Toy for Floatees {
     }
 
     fn save(&self) -> Option<String> {
-        Some(format!("{:.3} {:.3} {:.3}", self.cam.lon, self.cam.lat, self.cam.dist))
+        Some(format!(
+            "{:.3} {:.3} {:.3}",
+            self.cam.lon, self.cam.lat, self.cam.dist
+        ))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        let v: Vec<f32> = saved.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+        let v: Vec<f32> = saved
+            .split_whitespace()
+            .filter_map(|s| s.parse().ok())
+            .collect();
         if let [lon, lat, dist] = v[..] {
             if lon.is_finite() && lat.is_finite() && dist.is_finite() {
                 self.cam.lon = (lon + 540.0).rem_euclid(360.0) - 180.0;

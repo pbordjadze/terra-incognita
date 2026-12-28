@@ -32,7 +32,11 @@ impl Net for Seat {
     }
     fn send(&mut self, text: String) {
         let mut h = self.hub.borrow_mut();
-        let kind = text.split("\"k\":\"").nth(1).and_then(|s| s.chars().next()).unwrap_or('?');
+        let kind = text
+            .split("\"k\":\"")
+            .nth(1)
+            .and_then(|s| s.chars().next())
+            .unwrap_or('?');
         let now = h.now;
         h.log.push((self.me, now, text.len(), kind));
         let others: Vec<u32> = h.here.iter().copied().filter(|&s| s != self.me).collect();
@@ -79,7 +83,11 @@ fn decode_rejects_junk_and_keeps_what_it_should() {
     }
     let long = format!("{{\"k\":\"h\",\"pad\":\"{}\"}}", "x".repeat(2000));
     assert_eq!(decode(&long), None);
-    let w = Msg::World { t: 12.5, c: 3, p: vec![[7, -3562, 894, 7]] };
+    let w = Msg::World {
+        t: 12.5,
+        c: 3,
+        p: vec![[7, -3562, 894, 7]],
+    };
     assert_eq!(decode(&encode(&w)), Some(w));
     assert_eq!(decode("{\"k\":\"h\"}"), Some(Msg::Hi));
 }
@@ -111,7 +119,10 @@ fn forty_strangers_share_one_sea() {
     let join = |players: &mut Vec<Player>, seat: u32, hub: &Rc<RefCell<Hub>>| {
         hub.borrow_mut().here.push(seat);
         players.push(Player {
-            net: Seat { hub: hub.clone(), me: seat },
+            net: Seat {
+                hub: hub.clone(),
+                me: seat,
+            },
             world: World::new(),
             spill: drift::Spill::new(),
             day: 0.0,
@@ -130,7 +141,8 @@ fn forty_strangers_share_one_sea() {
         // random joins and leaves; at 150 s the keeper itself leaves
         if step % 90 == 45 {
             if rng(&mut seed) < 0.5 && players.len() > 2 {
-                let i = 1 + (rng(&mut seed) * (players.len() - 1) as f32) as usize % (players.len() - 1);
+                let i = 1
+                    + (rng(&mut seed) * (players.len() - 1) as f32) as usize % (players.len() - 1);
                 let s = players.remove(i).net.me;
                 hub.borrow_mut().here.retain(|&h| h != s);
             } else if players.len() < 60 {
@@ -161,7 +173,10 @@ fn forty_strangers_share_one_sea() {
             // people tap now and then: a few tap far too fast
             let eager = i % 10 == 3;
             if (eager && step % 3 == 0) || rng(&mut seed) < 0.002 {
-                let (lon, lat) = (-170.0 + 40.0 * rng(&mut seed), -40.0 + 80.0 * rng(&mut seed));
+                let (lon, lat) = (
+                    -170.0 + 40.0 * rng(&mut seed),
+                    -40.0 + 80.0 * rng(&mut seed),
+                );
                 p.world.drop_mine(&p.net, lon, lat, now);
             }
             let days = (dt * 7.6) as f32;
@@ -169,7 +184,15 @@ fn forty_strangers_share_one_sea() {
             let spill = &p.spill;
             let mut among = |_s: u32| (-150.0, 10.0);
             let _ = spill;
-            p.world.tick(&mut p.net, &sea, now, days, 1.0, (0, p.day % drift::CYCLE), &mut among);
+            p.world.tick(
+                &mut p.net,
+                &sea,
+                now,
+                days,
+                1.0,
+                (0, p.day % drift::CYCLE),
+                &mut among,
+            );
             assert!(p.world.toys.len() <= MOST + 1);
             assert!(p.world.events.len() <= 64);
             p.world.events.clear();
@@ -200,18 +223,35 @@ fn forty_strangers_share_one_sea() {
         }
         if own.len() > 4 {
             let span = (own[own.len() - 1] - own[0]).max(1.0);
-            assert!((own.len() - 1) as f64 / span <= 0.32, "seat {s}: {} in {span:.0} s", own.len());
+            assert!(
+                (own.len() - 1) as f64 / span <= 0.32,
+                "seat {s}: {} in {span:.0} s",
+                own.len()
+            );
         }
         let snaps: Vec<&(f64, usize, char)> = msgs.iter().filter(|m| m.2 == 'w').collect();
         for w in snaps.windows(5) {
             assert!(w[4].0 - w[0].0 >= 1.9, "seat {s}: snapshots too fast");
         }
-        assert!(snaps.iter().all(|m| m.1 <= SNAP_BYTES), "seat {s}: a snapshot too big");
+        assert!(
+            snaps.iter().all(|m| m.1 <= SNAP_BYTES),
+            "seat {s}: a snapshot too big"
+        );
     }
     // everyone sees the same toys where the keeper has them
     let keeper = players.iter().min_by_key(|p| p.net.me).expect("someone");
-    let live: Vec<&Floater> = keeper.world.toys.iter().filter(|t| t.gone.is_none()).collect();
-    assert!(live.len() >= players.len().min(MOST + 1) - 1, "{} toys, {} people", live.len(), players.len());
+    let live: Vec<&Floater> = keeper
+        .world
+        .toys
+        .iter()
+        .filter(|t| t.gone.is_none())
+        .collect();
+    assert!(
+        live.len() >= players.len().min(MOST + 1) - 1,
+        "{} toys, {} people",
+        live.len(),
+        players.len()
+    );
     for p in &players {
         let mut near = 0;
         for k in &live {
@@ -221,6 +261,11 @@ fn forty_strangers_share_one_sea() {
                 }
             }
         }
-        assert!(near * 10 >= live.len() * 9, "seat {}: {near} of {} agree", p.net.me, live.len());
+        assert!(
+            near * 10 >= live.len() * 9,
+            "seat {}: {near} of {} agree",
+            p.net.me,
+            live.len()
+        );
     }
 }

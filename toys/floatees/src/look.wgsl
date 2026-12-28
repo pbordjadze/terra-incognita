@@ -71,11 +71,10 @@ fn sea_colour(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
     let height = max((s.g * 255.0 - 128.0) * 50.0, 0.0);
     let shade = (s.b * 255.0 - 128.0) / 128.0;
     let shelf = exp(-depth / 900.0);
-    let ocean = mix(vec3<f32>(0.010, 0.026, 0.070), vec3<f32>(0.030, 0.095, 0.150), shelf)
-        + vec3<f32>(0.0, 0.010, 0.020) * (1.0 - clamp(depth / 6000.0, 0.0, 1.0));
+    let ocean = mix(vec3<f32>(0.014, 0.034, 0.085), vec3<f32>(0.035, 0.105, 0.160), shelf);
     let green = mix(vec3<f32>(0.075, 0.085, 0.050), vec3<f32>(0.120, 0.095, 0.070), clamp(height / 1500.0, 0.0, 1.0));
     let snow = smoothstep(62.0, 72.0, abs(lat * 180.0 / PI)) * 0.5 + smoothstep(2500.0, 4500.0, height) * 0.4;
-    let ground = mix(green * (1.0 + 0.9 * shade), vec3<f32>(0.32, 0.33, 0.36), clamp(snow, 0.0, 1.0));
+    let ground = mix(green * (1.0 + 0.5 * shade), vec3<f32>(0.32, 0.33, 0.36), clamp(snow, 0.0, 1.0));
     let lit = max(dot(n, u.key.xyz), 0.0);
     let half_v = normalize(u.key.xyz + v);
     let glint = pow(max(dot(n, half_v), 0.0), 40.0) * 0.06 * (1.0 - land);

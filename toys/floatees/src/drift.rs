@@ -11,7 +11,6 @@
 
 use crate::sea::{self, Sea};
 
-
 /// The spill: 44.7 N, 178.1 E (Ebbesmeyer and Ingraham 1994).
 pub const SPILL: (f32, f32) = (178.1, 44.7);
 /// The toys in the container: 7,200 each of yellow ducks, blue turtles, green frogs and red beavers.
@@ -34,10 +33,10 @@ pub const RAFT_KM: f32 = 22.0;
 
 /// The kinds, in the container's order.
 pub const KINDS: [[f32; 3]; 4] = [
-    [1.0, 0.78, 0.08], // duck
-    [0.12, 0.38, 1.0], // turtle
+    [1.0, 0.78, 0.08],  // duck
+    [0.12, 0.38, 1.0],  // turtle
     [0.16, 0.95, 0.22], // frog
-    [1.0, 0.16, 0.06], // beaver
+    [1.0, 0.16, 0.06],  // beaver
 ];
 
 pub fn hash(a: u32, b: u32) -> u32 {
@@ -177,7 +176,11 @@ impl Spill {
         let part = (n == 1).then_some((self.steps % PARTS as u64) as usize);
         let key = self.steps as u32;
         self.steps += n;
-        let days = if part.is_some() { PARTS as f64 * STEP } else { days };
+        let days = if part.is_some() {
+            PARTS as f64 * STEP
+        } else {
+            days
+        };
         let sigma = (2.0 * DIFFUSE * days as f32 * 86_400.0).sqrt();
         let d = days as f32;
         let near = Near::new(toys);
@@ -203,7 +206,11 @@ impl Spill {
                     if rules.shores {
                         continue;
                     }
+                    // let go, the surf carries it back out past the breakers
+                    let out = 25.0 + 70.0 * (0.5 + 0.5 * unit(i as u32, 12));
+                    (self.lon[i], self.lat[i]) = sea.offshore(lon, lat, out);
                     self.state[i] = State::Afloat;
+                    continue;
                 }
                 State::Raft { with, until } => {
                     let w = with as usize;
@@ -227,17 +234,27 @@ impl Spill {
                 sigma * (unit(k, key ^ 0xA5) + unit(k, key ^ 0x5A)) * 0.87,
                 sigma * (unit(k, key ^ 0x3C) + unit(k, key ^ 0xC3)) * 0.87,
             ];
-            let step = [v[0] * p + eddy[0] / (d * 86_400.0), v[1] * p + eddy[1] / (d * 86_400.0)];
+            let step = [
+                v[0] * p + eddy[0] / (d * 86_400.0),
+                v[1] * p + eddy[1] / (d * 86_400.0),
+            ];
             let (nl, na) = sea::moved(lon, lat, step, d);
             if !sea.is_sea(nl, na) {
+                // (it stays at the water's edge, where it was, so that let go it floats off from there)
                 if rules.shores && hash(k, key) % 100 < STRAND {
-                    self.lon[i] = nl;
-                    self.lat[i] = na;
                     self.state[i] = State::Ashore;
                     if self.landed.len() < 64 {
                         self.landed.push((nl, na));
                     }
+                    continue;
                 }
+                // turned back: it goes the other way, off the shore
+                let (bl, ba) = sea::moved(lon, lat, [-step[0], -step[1]], d);
+                (self.lon[i], self.lat[i]) = if sea.is_sea(bl, ba) {
+                    (bl, ba)
+                } else {
+                    sea.offshore(lon, lat, 15.0)
+                };
                 continue;
             }
             self.lon[i] = nl;
@@ -346,16 +363,32 @@ mod tests {
     #[ignore = "a timing, by hand: cargo test --release -p floatees -- --ignored step_cost --nocapture"]
     fn step_cost() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../build/floatees/assets");
-        let c = toy_kit::gpu::textures::decode(&std::fs::read(dir.join("ocean-currents.png")).unwrap(), 4).unwrap();
+        let c = toy_kit::gpu::textures::decode(
+            &std::fs::read(dir.join("ocean-currents.png")).unwrap(),
+            4,
+        )
+        .unwrap();
         let w = std::fs::read(dir.join("floatees-wind.bin")).unwrap();
-        let m = toy_kit::gpu::textures::decode(&std::fs::read(dir.join("floatees-sea.png")).unwrap(), 4).unwrap();
+        let m = toy_kit::gpu::textures::decode(
+            &std::fs::read(dir.join("floatees-sea.png")).unwrap(),
+            4,
+        )
+        .unwrap();
         let sea = Sea::new(&c.data, c.width as usize, &w, &m.data, m.width as usize).unwrap();
         let mut s = Spill::new();
-        let r0 = Rules { wind: true, shores: true, rafts: true };
+        let r0 = Rules {
+            wind: true,
+            shores: true,
+            rafts: true,
+        };
         for _ in 0..272 {
             s.step(&sea, 1.0, r0, &[]);
         }
-        let r = Rules { wind: true, shores: true, rafts: true };
+        let r = Rules {
+            wind: true,
+            shores: true,
+            rafts: true,
+        };
         let toys = vec![(178.0, 44.0); 40];
         let t0 = std::time::Instant::now();
         for _ in 0..40 {
@@ -363,6 +396,10 @@ mod tests {
             s.step(&sea, STEP, r, &toys);
             print!("{:.1} ", t1.elapsed().as_secs_f64() * 1000.0);
         }
-        println!("step: {:.2} ms {:?}", t0.elapsed().as_secs_f64() * 1000.0 / 40.0, s.census());
+        println!(
+            "step: {:.2} ms {:?}",
+            t0.elapsed().as_secs_f64() * 1000.0 / 40.0,
+            s.census()
+        );
     }
 }

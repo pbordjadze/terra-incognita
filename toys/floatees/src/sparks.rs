@@ -121,7 +121,11 @@ impl Sparks {
         }
         let up = unit3(lon, lat);
         let east = norm(cross([0.0, 0.0, 1.0], up));
-        let east = if east[0].is_finite() { east } else { [1.0, 0.0, 0.0] };
+        let east = if east[0].is_finite() {
+            east
+        } else {
+            [1.0, 0.0, 0.0]
+        };
         let north = cross(up, east);
         for _ in 0..b.n {
             if self.all.len() >= MOST {
@@ -130,7 +134,10 @@ impl Sparks {
             }
             self.seed = self.seed.wrapping_add(1);
             let s = self.seed;
-            let (a, r) = (std::f32::consts::PI * unit(s, 1), b.radius * (0.5 + 0.5 * unit(s, 2)).sqrt());
+            let (a, r) = (
+                std::f32::consts::PI * unit(s, 1),
+                b.radius * (0.5 + 0.5 * unit(s, 2)).sqrt(),
+            );
             let p0 = [
                 up[0] + r * (a.cos() * east[0] + a.sin() * north[0]),
                 up[1] + r * (a.cos() * east[1] + a.sin() * north[1]),
@@ -166,7 +173,11 @@ impl Sparks {
                 s.v[k] += down[k] * G * dt;
                 s.p[k] += s.v[k] * dt;
             }
-            let k = if s.cool { [0.5, 1.2, 1.6] } else { [0.9, 0.9, 0.9] };
+            let k = if s.cool {
+                [0.5, 1.2, 1.6]
+            } else {
+                [0.9, 0.9, 0.9]
+            };
             for (c, k) in s.c.iter_mut().zip(k) {
                 *c *= (-dt * k).exp();
             }
