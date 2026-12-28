@@ -21,7 +21,7 @@ pub const AXIS: f64 = 20.0 * std::f64::consts::PI / 180.0;
 /// How near the line a leap must face to see the shade.
 pub const ON_AXIS: f64 = 16.0 * std::f64::consts::PI / 180.0;
 /// The shortest and longest leap (m), and how long a crouch takes to reach the longest (s).
-pub const LMIN: f64 = 0.8;
+pub const LMIN: f64 = 0.6;
 pub const LMAX: f64 = 3.6;
 pub const RAMP: f64 = 1.25;
 /// A crouch held this long springs by itself.
@@ -29,7 +29,7 @@ pub const HOLD_MAX: f64 = 3.0;
 /// A touch let go sooner than this is a step, not a leap.
 pub const TAP: f64 = 0.18;
 /// How near the vole the nose must land (m): by ear alone, and with the shade.
-pub const R_EAR: f64 = 0.26;
+pub const R_EAR: f64 = 0.3;
 pub const R_SHADE: f64 = 0.46;
 /// Misses before the light goes.
 pub const MISSES: u32 = 3;
@@ -151,6 +151,7 @@ pub struct Hole {
 /// The fox's own player in the attract mode: listens, turns, crouches as long as it guesses, leaps.
 struct Ai {
     wait: f64,
+    /// how far out its guess at the distance is this time (m)
     hold: f64,
 }
 
@@ -242,7 +243,7 @@ impl Hunt {
         let mut p = self.fox.p;
         for _ in 0..12 {
             let a = self.rng.unit() * std::f64::consts::TAU;
-            let d = reach + self.rng.unit() * 1.0;
+            let d = reach + self.rng.unit() * 0.9;
             let q = [self.fox.p[0] + a.sin() * d, self.fox.p[1] + a.cos() * d];
             p = q;
             if q[0].abs() < b[0] && q[1].abs() < b[1] {
@@ -545,7 +546,10 @@ impl Hunt {
                 self.events.push(Event::Best { knots: self.knots });
             }
         } else {
-            self.misses += 1;
+            // (left to itself the fox never loses the light: the attract mode shows the hunt, not its end)
+            if !self.attract || self.misses + 1 < MISSES {
+                self.misses += 1;
+            }
             self.events.push(Event::Miss { pan });
             // a near miss: it heard that, and runs
             if dist(nose, self.vole.p) < 1.0 {
@@ -558,30 +562,66 @@ impl Hunt {
         self.fox.pose = Pose::Dive { t: 0.0, caught };
     }
 
+    /// Where the vole will be `dt` seconds on, if it keeps going.
+    fn vole_in(&self, dt: f64) -> [f64; 2] {
+        let v = &self.vole;
+        let speed = if v.bolt > 0.0 {
+            0.9
+        } else if v.moving {
+            0.16
+        } else {
+            0.0
+        };
+        clamp_in(
+            add(v.p, scale(ahead(v.dir), speed * dt.min(v.left.max(0.0)))),
+            self.bounds,
+        )
+    }
+
     fn run_ai(&mut self, dt: f64) {
         match self.fox.pose {
             Pose::Idle if self.night.is_none() && !self.vole.taken => {
                 self.ai.wait -= dt;
-                if self.ai.wait <= 0.0 && self.vole.twitch > 0.5 {
-                    // where the vole will be when it lands, as the fox guesses it
-                    let guess = dist(self.fox.p, self.vole.p) + 0.2 * self.vole.dir.cos();
-                    let miss = if self.rng.unit() < 0.35 {
-                        0.7 * self.rng.signed().signum()
-                    } else {
-                        0.0
-                    };
-                    let len = (guess - 0.15 + miss + 0.12 * self.rng.signed()).clamp(LMIN, LMAX);
+                let d = dist(self.fox.p, self.vole.p);
+                if self.ai.wait <= 0.0
+                    && self.vole.twitch > 0.5
+                    && !(LMIN + 0.5..LMAX - 0.3).contains(&d)
+                {
+                    // too near to leap, or too far: a few steps to a good distance
+                    let away = if d < LMIN + 0.5 { -1.0 } else { 1.0 };
+                    let to = add(
+                        self.fox.p,
+                        scale(ahead(bearing(self.fox.p, self.vole.p)), 0.9 * away),
+                    );
+                    let to = clamp_in(to, self.bounds);
                     self.fox.want = bearing(self.fox.p, self.vole.p);
-                    self.ai.hold = hold_for(len).max(TAP + 0.05);
+                    self.fox.pose = Pose::Step {
+                        from: self.fox.p,
+                        to,
+                        t: 0.0,
+                    };
+                    self.events.push(Event::Step { pan: self.pan(to) });
+                    self.ai.wait = 0.3;
+                } else if self.ai.wait <= 0.0 && self.vole.twitch > 0.5 {
+                    // its guess at the distance: mostly good, sometimes well out
+                    self.ai.hold = if self.rng.unit() < 0.3 {
+                        0.75 * self.rng.signed().signum()
+                    } else {
+                        0.08 * self.rng.signed()
+                    };
                     self.fox.pose = Pose::Crouch { held: 0.0 };
                     self.events.push(Event::Crouch);
                 }
             }
             Pose::Crouch { held } if self.finger.is_none() => {
-                self.fox.want = bearing(self.fox.p, self.vole.p);
-                if held >= self.ai.hold {
+                let len = leap_len(held);
+                let there = self.vole_in(flight(len) + 0.05);
+                self.fox.want = bearing(self.fox.p, there);
+                let need = (dist(self.fox.p, there) - 0.2 + self.ai.hold).clamp(LMIN, LMAX - 0.05);
+                let facing = turn(self.fox.heading, self.fox.want).abs() < 0.08;
+                if held > 0.25 && facing && len >= need {
                     self.leap(held);
-                    self.ai.wait = 0.6 + self.rng.unit() * 1.2;
+                    self.ai.wait = 0.3 + self.rng.unit() * 0.8;
                 }
             }
             _ => {}

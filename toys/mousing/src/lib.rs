@@ -28,7 +28,7 @@ pub const PLACE: (f64, f64) = (14.47, 48.97);
 /// Frames a second: on ones, every frame a new arrangement of the wool.
 const FRAMES: f64 = 24.0;
 /// The meadow's width across the glass (m).
-const ACROSS: f64 = 4.2;
+const ACROSS: f64 = 3.8;
 
 const GLASS: &str = include_str!("glass.wgsl");
 
@@ -73,7 +73,7 @@ impl Mousing {
 
     /// The light on the table: lower as the misses mount, almost out in the night between rounds.
     fn light(&self) -> f64 {
-        let mut l = 1.0 - 0.12 * self.hunt.misses.min(hunt::MISSES) as f64;
+        let mut l = 1.0 - 0.08 * self.hunt.misses.min(hunt::MISSES) as f64;
         if let Some(n) = self.hunt.night {
             let k = (n / 0.5).min(1.0) * (1.0 - ((n - 1.6) / 0.6).clamp(0.0, 1.0));
             l = l * (1.0 - k) + 0.32 * k;

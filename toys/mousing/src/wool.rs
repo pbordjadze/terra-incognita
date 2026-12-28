@@ -171,7 +171,7 @@ impl<'a> Wool<'a> {
         let mut jig = Rng::new(seed ^ self.frame.wrapping_mul(0x51_7C_C1B7));
         let plies = ((wpx / (1.5 * ppp)).round() as usize).clamp(2, 6);
         let twist = wpx.max(2.0 * ppp) * (2.4 + 0.8 * rng.unit());
-        let fibre_r = (0.5 * ppp).max(wpx / plies as f64 * 0.42);
+        let fibre_r = (0.5 * ppp).max(wpx / plies as f64 * 0.62);
         for k in 0..plies {
             let phase = k as f64 / plies as f64 * std::f64::consts::TAU + rng.signed() * 0.4;
             let shade = 0.8 + 0.3 * rng.unit() as f32;

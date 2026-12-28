@@ -66,7 +66,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   col = col * light * (1.0 - 0.28 * pool * pool);
   // as the light goes, the picture goes blue
   let dusk = clamp(1.0 - u.p0.w, 0.0, 1.0);
-  col = col * mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(0.62, 0.72, 1.0), dusk * 1.2);
+  col = col * mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(0.62, 0.72, 1.0), dusk * 0.7);
 
   // colour negative printed: a soft shoulder, warm highlights, a little cyan in the shadows
   col = col / (1.0 + 0.35 * col);
