@@ -446,7 +446,7 @@ impl Toy for Castells {
             Exhibit::look(
                 "Le Théâtre électrique de Bob",
                 "Segundo de Chomón, Pathé, 1909",
-                "Dolls brought to life one frame at a time. Chomón began in Barcelona, in its first workshop for colouring films.",
+                "Dolls brought to life one frame at a time. Chomón started out in Barcelona, in a small workshop colouring films.",
             )
             .see(
                 "Read about Chomón",
@@ -473,7 +473,7 @@ impl Toy for Castells {
             Exhibit::place(
                 "Tarraco Arena Plaça, Tarragona",
                 "The Concurs de castells, every two years",
-                "The old bullring holds the contest in early October of even years. Come early for a seat.",
+                "The old bullring holds the contest every two years, on the first weekend of October.",
             )
             .see("Visit the Concurs", "https://www.concursdecastells.cat/"),
         ]

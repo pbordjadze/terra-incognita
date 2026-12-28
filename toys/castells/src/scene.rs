@@ -354,9 +354,10 @@ pub fn joiner(c: &Castell, j: &crate::tower::Joiner) -> Doll {
     let x = j.x;
     let edge = (OUTER * OUTER - x * x).max(0.0).sqrt();
     let u = ease(j.in_);
-    let z = (edge * 0.85 + 0.4).min(3.2) + (1.0 - u) * 2.6;
+    let z = edge + 0.35 + (1.0 - u) * 2.6;
     let k = (j.seed % 997) as f64 / 997.0;
-    let shirt = CLOTHES[(j.seed as usize / 7) % 3];
+    // the newcomers in white shirts, which the film shows brightest of all: your hands in the crowd
+    let shirt = [0.96, 0.95, 0.98];
     let m = Member {
         x,
         z,
