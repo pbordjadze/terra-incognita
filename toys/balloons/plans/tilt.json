@@ -1,0 +1,9 @@
+{ "_": "Played by tilt, from how the phone is held (50 degrees back): tilted forward it burns and the balloon climbs, late, up out of the low wind into the wind above, which carries it back north; tilted back it vents and sinks into the low wind again, south toward the pole.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24,
+  "events": [
+    { "t": 0.1, "gravity": [0, -0.766, -0.643] },
+    { "t": 1.0, "gravity": [0, -0.616, -0.788], "for": 0.4 },
+    { "t": 5.0, "gravity": [0, -0.766, -0.643], "for": 0.4 },
+    { "t": 15.0, "gravity": [0, -0.883, -0.469], "for": 0.4 },
+    { "t": 17.0, "gravity": [0, -0.766, -0.643], "for": 0.4 }
+  ],
+  "shots": [{ "t": 3.0, "name": "burn" }, { "t": 9.0, "name": "climb" }, { "t": 14.0, "name": "north" }, { "t": 19.0, "name": "vent" }, { "t": 27.0, "name": "south" }], "audio": true }
