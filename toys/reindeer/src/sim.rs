@@ -75,15 +75,15 @@ pub fn hard(go: u32, wins: u32, rng: &mut Rng) -> Hard {
     let level = (f64::from(wins) + f64::from(go) * 0.35).min(9.0);
     let jitter = 1.0 + 0.15 * rng.signed();
     Hard {
-        herd: (18.0 + 3.0 * level).round().min(40.0) as usize,
-        tide: ((0.2 + 0.1 * level) * jitter).min(1.05),
+        herd: (18.0 + 2.5 * level).round().min(38.0) as usize,
+        tide: ((0.16 + 0.045 * level) * jitter).min(0.6),
         nervous: (0.1 + 0.08 * level).min(0.75),
         wind: if level >= 2.5 {
             (level - 2.0) * 0.35
         } else {
             0.0
         },
-        half: (70.0 - 4.0 * level).max(40.0),
+        half: (120.0 - 5.0 * level).max(80.0),
     }
 }
 
@@ -119,6 +119,8 @@ pub struct Sim {
     pub turned: bool,
     /// where the herd has been going in
     pub gate: [f64; 2],
+    /// where the first ones home came out on Kvaløya: those still swimming make for them
+    pub landing: Option<[f64; 2]>,
     pub rules: Rules,
     pub tide_on: bool,
     pub heard: Heard,
@@ -161,6 +163,7 @@ impl Sim {
             bell: 99.0,
             turned: false,
             gate: [0.0, -4.0],
+            landing: None,
             rules: Rules {
                 follow: true,
                 together: true,
@@ -233,6 +236,7 @@ impl Sim {
         self.bell = 99.0;
         self.turned = false;
         self.gate = [start, self.water.near(start) + 6.0];
+        self.landing = None;
         self.rng = rng;
     }
 
@@ -256,6 +260,7 @@ impl Sim {
         for d in &mut self.herd {
             if d.at == At::Water && (d.p[0] - b[0]).hypot(d.p[1] - b[1]) < 260.0 {
                 d.circling = 0.0;
+                d.heed = 4.0;
                 d.face = (b[1] - d.p[1]).atan2(b[0] - d.p[0]);
             }
         }
@@ -348,7 +353,7 @@ impl Sim {
             .any(|d| d.at == At::Water && (d.p[0] - lead[0]).hypot(d.p[1] - lead[1]) < 45.0);
         let pace = if self.turned {
             0.85 * SWIM
-        } else if !followed {
+        } else if !followed && lead[1] < 90.0 {
             0.05 * SWIM
         } else {
             SWIM * (0.3 + 0.55 * (1.0 - ashore * 1.3).clamp(0.0, 1.0))
@@ -393,11 +398,12 @@ impl Sim {
 
     fn run_herd(&mut self, dt: f64) {
         let lead = self.herd[0].p;
-        let pull = Pull {
+        let mut pull = Pull {
             lead,
             boat: self.boat.p,
             bell: self.bell,
             nervous: self.hard.nervous,
+            wet: 0.0,
         };
         let centre = self.land_centre();
         let boat_fast = self.boat.v[0].hypot(self.boat.v[1]) > 0.6 * BOAT;
@@ -408,6 +414,13 @@ impl Sim {
             match d.at {
                 At::Land if self.turned => herd::mill(&mut d, centre, dt),
                 At::Land => {
+                    pull.wet = self
+                        .herd
+                        .iter()
+                        .filter(|o| {
+                            o.at == At::Water && (o.p[0] - d.p[0]).hypot(o.p[1] - d.p[1]) < 40.0
+                        })
+                        .count() as f64;
                     if herd::on_land(
                         &mut d,
                         want,
@@ -424,11 +437,7 @@ impl Sim {
                 }
                 At::Water if i == 0 => self.lead_swims(&mut d, dt),
                 At::Water => {
-                    let want = if self.rules.follow {
-                        want
-                    } else {
-                        [want[0], want[1] + 0.7]
-                    };
+                    let want = self.swim_for(&mut d, want, dt);
                     let drift = self.drift(d.p);
                     if boat_fast && d.circling == 0.0 {
                         let r = (d.p[0] - self.boat.p[0]).hypot(d.p[1] - self.boat.p[1]);
@@ -437,7 +446,25 @@ impl Sim {
                             self.heard.startled += 1;
                         }
                     }
-                    herd::swim(&mut d, want, drift, dt);
+                    let gap = (d.p[0] - lead[0]).hypot(d.p[1] - lead[1]);
+                    let alone = !self.herd.iter().any(|o| {
+                        o.at == At::Water
+                            && o.p[1] > d.p[1]
+                            && (o.p[0] - d.p[0]).hypot(o.p[1] - d.p[1]) < 45.0
+                    });
+                    let lost = if alone {
+                        ((gap - 60.0) / 150.0).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    };
+                    let ahead = self
+                        .herd
+                        .iter()
+                        .filter(|o| o.at == At::Water && o.p[1] > d.p[1] + 3.0)
+                        .map(|o| (o.p[0] - d.p[0]).hypot(o.p[1] - d.p[1]))
+                        .fold(f64::INFINITY, f64::min);
+                    let hurry = ((ahead - 22.0) / 30.0).clamp(0.0, 1.0);
+                    herd::swim(&mut d, want, lost, hurry, drift, dt);
                     self.land_if_ashore(&mut d);
                 }
                 At::Ashore => herd::walk_back(&mut d, &self.water, dt),
@@ -446,6 +473,39 @@ impl Sim {
             self.herd[i] = d;
         }
         self.spread_fright(dt);
+    }
+
+    /// Where a swimmer makes for: the one ahead of it, or the bell, or those already standing on
+    /// Kvaløya once it is near enough to see them.
+    fn swim_for(&self, d: &mut Deer, want: [f64; 2], dt: f64) -> [f64; 2] {
+        if !self.rules.follow {
+            return [want[0], want[1] + 0.7];
+        }
+        if d.heed > 0.0 {
+            d.heed = (d.heed - dt).max(0.0);
+            let to = [self.boat.p[0] - d.p[0], self.boat.p[1] - d.p[1]];
+            let l = to[0].hypot(to[1]).max(1e-6);
+            return [to[0] / l, to[1] / l];
+        }
+        let Some(home) = self.landing else {
+            return want;
+        };
+        let to = [home[0] - d.p[0], home[1] - d.p[1]];
+        let l = to[0].hypot(to[1]).max(1e-6);
+        // one carried well past them gives up the struggle and lands where it can, and one close
+        // under the shore climbs straight out
+        let past = (d.p[0] - home[0]) * self.water.tide.signum();
+        let under = self.water.far(d.p[0]) - d.p[1];
+        let k = (1.0 - (l - 120.0) / 260.0).clamp(0.0, 0.85)
+            * (1.0 - (past - 70.0) / 110.0).clamp(0.0, 1.0)
+            * (under / 30.0).clamp(0.0, 1.0);
+        if under < 30.0 && k < 0.3 {
+            return [want[0] * 0.3, want[1] * 0.3 + 0.8];
+        }
+        [
+            want[0] * (1.0 - k) + to[0] / l * k,
+            want[1] * (1.0 - k) + to[1] / l * k,
+        ]
     }
 
     /// The lead, roped behind the boat: it swims after it, towed when the boat goes faster than it can.
@@ -489,6 +549,7 @@ impl Sim {
             self.heard.landings += 1;
             if self.water.on_beach(d.p[0]) {
                 d.at = At::Home;
+                self.landing.get_or_insert(d.p);
             } else {
                 d.at = At::Ashore;
                 d.swept = true;
@@ -585,7 +646,7 @@ impl Sim {
             return (self.turned).then_some(End::Milled);
         }
         let swept = self.herd.iter().filter(|d| d.swept).count();
-        Some(if swept * 5 <= self.herd.len() {
+        Some(if swept * 4 <= self.herd.len() {
             End::Across
         } else {
             End::Swept
