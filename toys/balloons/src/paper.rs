@@ -202,11 +202,8 @@ impl Paper {
 
     /// Whether the painters and the pass are made (for the toy's `warm`).
     pub fn ready(&mut self) -> bool {
-        let mut all = self.pipes.ready();
-        for p in self.painters.iter_mut() {
-            all &= p.ready();
-        }
-        all
+        // (one poll a slice: each poll still making gives its thread the core)
+        self.painters.iter_mut().all(|p| p.ready()) && self.pipes.ready()
     }
 
     /// The wash's, the wax's and the light's painters (waited for if warming hasn't made them).

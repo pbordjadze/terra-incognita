@@ -191,32 +191,8 @@ pub fn balloon(
         let m = mix3(c, air, veil);
         [m[0], m[1], m[2], 1.0]
     };
-    let rows = 24;
+    envelope(wash, p, look, &col);
     let top = p.c[1] - p.r;
-    let dy = (p.mouth - top) / rows as f32;
-    let gores = 8;
-    for i in 0..=rows {
-        let y = top + dy * i as f32;
-        let hw = p.half(y - p.c[1]);
-        for g in 0..gores {
-            let a0 = -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * g as f32 / gores as f32;
-            let a1 = a0 + std::f32::consts::PI / gores as f32;
-            let band = (i * 3 / (rows + 1)) as u8;
-            let k = match look.pattern {
-                0 => g % 2,
-                1 => band as usize % 2 + (band == 0) as usize,
-                _ => (g + band as usize) % 2,
-            };
-            let x0 = p.c[0] + hw * a0.sin();
-            let x1 = p.c[0] + hw * a1.sin();
-            wash.line(
-                [x0 + dy * 0.3, y],
-                [x1 - dy * 0.3, y],
-                dy * 0.8,
-                col(look.c[k.min(2)]),
-            );
-        }
-    }
     // the basket
     let bw = 0.17 * p.r;
     let brown = col([0.52, 0.34, 0.20]);
@@ -275,6 +251,49 @@ pub fn balloon(
         [p.c[0] - bw, p.rim],
     ];
     wax.crayon(&bx, lw * 0.7, ink, press, seed + 55, boil);
+}
+
+/// The envelope in rows of wash, a gore's colour at a time.
+fn envelope(wash: &mut Brush, p: &Parts, look: &Look, col: &dyn Fn([f32; 3]) -> [f32; 4]) {
+    let rows = 24;
+    let top = p.c[1] - p.r;
+    let dy = (p.mouth - top) / rows as f32;
+    let gores = 8;
+    for i in 0..=rows {
+        let y = top + dy * i as f32;
+        let hw = p.half(y - p.c[1]);
+        let band = (i * 3 / (rows + 1)) as u8;
+        let gore_colour = |g: usize| match look.pattern {
+            0 => g % 2,
+            1 => band as usize % 2 + (band == 0) as usize,
+            _ => (g + band as usize) % 2,
+        };
+        // the row in its first gore's colour across, then the gores of another colour over it
+        let base = gore_colour(0);
+        wash.line(
+            [p.c[0] - hw + dy * 0.3, y],
+            [p.c[0] + hw - dy * 0.3, y],
+            dy * 0.8,
+            col(look.c[base.min(2)]),
+        );
+        for g in 0..gores {
+            let k = gore_colour(g);
+            if k == base {
+                continue;
+            }
+            let a0 = -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * g as f32 / gores as f32;
+            let a1 = a0 + std::f32::consts::PI / gores as f32;
+            let x0 = p.c[0] + hw * a0.sin();
+            let x1 = p.c[0] + hw * a1.sin();
+            let r = (dy * 0.8).min((x1 - x0).abs() * 0.5);
+            wash.line(
+                [x0 + r * 0.6, y],
+                [x1 - r * 0.6, y],
+                r,
+                col(look.c[k.min(2)]),
+            );
+        }
+    }
 }
 
 /// A burner alight: the flame in crayon up into the mouth, and its light through the envelope from
