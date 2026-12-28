@@ -50,6 +50,8 @@ const TAP_PT: f64 = 10.0;
 /// How near a bottle a tap must be to find it (points).
 const FIND_PT: f64 = 28.0;
 /// Drift steps a frame once open, and while a switched rule runs the years again.
+/// Drift steps a slice of the warm-up works (a few milliseconds).
+const WARM_STEPS: u32 = 2_500;
 const STEPS: u32 = 4_000;
 const RERUN: u32 = 9_000;
 /// The uncorked note's marks draw themselves this fast (points a second).
@@ -81,7 +83,8 @@ pub struct Bottle {
     near: f64,
     card: Card,
     stage: Stage,
-    loading: Option<Later<anyhow::Result<Sea>>>,
+    /// the sea, and its coast encoded for the shaders
+    loading: Option<Later<anyhow::Result<(Sea, Vec<u8>)>>>,
     sea: Option<Sea>,
     fleet: Fleet,
     sound: Sound,
@@ -107,7 +110,7 @@ pub struct Bottle {
     paused: bool,
 }
 
-fn load(ctx: &Ctx) -> Later<anyhow::Result<Sea>> {
+fn load(ctx: &Ctx) -> Later<anyhow::Result<(Sea, Vec<u8>)>> {
     let currents = ctx.assets.read("OceanCurrents.png");
     let geo = ctx.assets.read("geo.png");
     Later::new(move || {
@@ -121,6 +124,10 @@ fn load(ctx: &Ctx) -> Later<anyhow::Result<Sea>> {
             g.width as usize,
             g.channels as usize,
         )
+        .map(|sea| {
+            let px = stage::coast_pixels(sea.coast().0);
+            (sea, px)
+        })
     })
 }
 
@@ -158,6 +165,20 @@ impl Bottle {
             }
         }
         best.map(|(i, _)| i)
+    }
+
+    /// A point of open sea near (lon, lat) that no bottle answers a tap at, on a widening ring.
+    fn open_sea(&self, lon: f64, lat: f64) -> Option<[f64; 2]> {
+        for k in 0..24 {
+            let (r, a) = (0.5 * (k / 6) as f64, k as f64 * 1.047 + 0.5);
+            let (x, y) = (lon + r * a.cos(), lat + r * a.sin());
+            let land = self.sea.as_ref().is_some_and(|s| s.is_land(x, y));
+            match self.view.px(x, y) {
+                Some(p) if !land && self.find(p).is_none() => return Some(p),
+                _ => {}
+            }
+        }
+        self.view.px(lon, lat)
     }
 
     fn tap(&mut self, ctx: &mut Ctx, px: [f64; 2]) {
@@ -272,43 +293,8 @@ impl Toy for Bottle {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        if self.sea.is_none() {
-            let Some(l) = self.loading.as_mut() else {
-                return true;
-            };
-            if !l.ready() {
-                return false;
-            }
-            match l.take() {
-                Some(Ok(sea)) => {
-                    let (d, size, _) = sea.coast();
-                    self.stage.set_coast(&ctx.gpu, d, size);
-                    self.now = toy_kit::gift::now();
-                    self.fleet.lay(&sea, self.now);
-                    self.sea = Some(sea);
-                    for (k, n) in std::mem::take(&mut self.waiting) {
-                        self.launch(k, n);
-                    }
-                }
-                Some(Err(e)) => {
-                    toy_kit::log(&format!("bottle: the sea didn't load: {e}"));
-                    self.loading = None;
-                    return true;
-                }
-                None => return false,
-            }
-            return false;
-        }
-        if !self.stage.painted() {
-            let u = self.uniform(0.0);
-            self.stage.paint_one(&ctx.gpu, &u);
-            return false;
-        }
-        let sea = self.sea.as_ref().expect("loaded");
-        // the sea's bottles drifted to now before the toy opens: it opens already going
-        self.fleet.work(sea, self.now, 30_000)
+        self.warm_slice(ctx)
     }
-
     fn resize(&mut self, ctx: &mut Ctx) {
         self.view = View::new(ctx.width, ctx.height, ctx.ppp);
         self.near = self.view.depth(OFF_HATTERAS.0, OFF_HATTERAS.1);
@@ -501,11 +487,13 @@ impl Toy for Bottle {
         let k = self.view.ppp;
         let pt = |p: [f64; 2]| [p[0] / k, p[1] / k];
         let mut a = Vec::new();
-        if let Some(p) = self.view.px(OFF_HATTERAS.0 + 0.3, OFF_HATTERAS.1 - 0.4) {
-            a.push(("hatteras".to_string(), pt(p)));
-        }
-        if let Some(p) = self.view.px(-62.0, 31.0) {
-            a.push(("sea".to_string(), pt(p)));
+        for (name, lon, lat) in [
+            ("hatteras", OFF_HATTERAS.0 + 0.3, OFF_HATTERAS.1 - 0.4),
+            ("sea", -62.0, 31.0),
+        ] {
+            if let Some(p) = self.open_sea(lon, lat) {
+                a.push((name.to_string(), pt(p)));
+            }
         }
         let c = &self.card;
         a.push((
@@ -596,3 +584,44 @@ impl Toy for Bottle {
 }
 
 toy_kit::ios_shell!(Bottle);
+
+impl Bottle {
+    /// One slice of the warm-up: the sea loaded (off the frame), then the background and the waves' sheets
+    /// painted a band at a time, then the sea's bottles drifted to now.
+    fn warm_slice(&mut self, ctx: &mut Ctx) -> bool {
+        if self.sea.is_none() {
+            let Some(l) = self.loading.as_mut() else {
+                return true;
+            };
+            if !l.ready() {
+                return false;
+            }
+            match l.take() {
+                Some(Ok((sea, px))) => {
+                    self.stage.set_coast(&ctx.gpu, &px, sea.coast().1);
+                    self.now = toy_kit::gift::now();
+                    self.fleet.lay(&sea, self.now);
+                    self.sea = Some(sea);
+                    for (k, n) in std::mem::take(&mut self.waiting) {
+                        self.launch(k, n);
+                    }
+                }
+                Some(Err(e)) => {
+                    toy_kit::log(&format!("bottle: the sea didn't load: {e}"));
+                    self.loading = None;
+                    return true;
+                }
+                None => return false,
+            }
+            return false;
+        }
+        if !self.stage.painted() {
+            let u = self.uniform(0.0);
+            self.stage.paint_one(&ctx.gpu, &u);
+            return false;
+        }
+        let sea = self.sea.as_ref().expect("loaded");
+        // the sea's bottles drifted to now before the toy opens: it opens already going
+        self.fleet.work(sea, self.now, WARM_STEPS)
+    }
+}

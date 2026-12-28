@@ -359,22 +359,71 @@ pub fn note(
 /// The card's own drawing: the bottle at its foot (to be tapped to throw), in white ink as the film's titles
 /// drew their pictures, leaning and rocking a little.
 pub fn cork(pt: &mut Painter, card: &Card, open: f32, t: f64) {
-    let len = card.cork[2] * 1.1;
+    let len = card.cork[2] * 1.25;
     let a = 1.15 + 0.08 * (t as f32 * 2.2).sin();
-    let w = [WHITE[0], WHITE[1], WHITE[2], open];
-    bottle(pt, [card.cork[0], card.cork[1]], len, a, w, 0.0);
-    // the paper rolled up inside it, seen through the glass, and the cork
     let (s, c) = a.sin_cos();
-    let at = |along: f32| [card.cork[0] + s * along, card.cork[1] - c * along];
-    let dark = [0.07, 0.07, 0.07, open];
-    pt.line(at(-0.2 * len), at(0.05 * len), len * 0.07, 0.8, dark);
+    let at = |along: f32, side: f32| {
+        let (u, v) = (along * len, side * len);
+        [card.cork[0] + s * u + c * v, card.cork[1] - c * u + s * v]
+    };
+    let w = [WHITE[0], WHITE[1], WHITE[2], open];
+    let pen = (len * 0.018).max(1.0);
+    // the glass in outline, as the pen draws it: the body, round shoulders, the neck and its lip
+    const SIDE: [(f32, f32); 9] = [
+        (-0.40, 0.16),
+        (0.02, 0.165),
+        (0.10, 0.15),
+        (0.16, 0.10),
+        (0.20, 0.065),
+        (0.40, 0.06),
+        (0.41, 0.08),
+        (0.45, 0.08),
+        (0.46, 0.06),
+    ];
+    for side in [-1.0, 1.0] {
+        for k in 1..SIDE.len() {
+            let (a0, w0) = SIDE[k - 1];
+            let (a1, w1) = SIDE[k];
+            pt.line(at(a0, side * w0), at(a1, side * w1), pen, 0.8, w);
+        }
+    }
+    // the base, a little rounded
+    for k in 0..6 {
+        let f = |k: f32| {
+            let q = (k / 6.0 - 0.5) * std::f32::consts::PI;
+            at(-0.40 - 0.03 * q.cos(), 0.16 * q.sin() * 1.0)
+        };
+        pt.line(f(k as f32), f(k as f32 + 1.0), pen, 0.8, w);
+    }
+    // the note rolled inside, tied, and a glint down the glass
+    let paper = [0.82, 0.82, 0.82, open];
+    pt.line(at(-0.30, 0.0), at(0.10, 0.0), len * 0.075, 0.8, paper);
     pt.line(
-        at(0.47 * len),
-        at(0.53 * len),
-        len * 0.1,
+        at(-0.06, -0.085),
+        at(-0.06, 0.085),
+        pen * 0.8,
         0.8,
-        [0.45, 0.45, 0.45, open],
+        [0.0, 0.0, 0.0, open],
     );
+    pt.line(at(-0.33, -0.115), at(-0.02, -0.12), pen * 0.8, 0.8, w);
+    // the cork, hatched
+    pt.line(
+        at(0.46, 0.0),
+        at(0.56, 0.0),
+        len * 0.055,
+        0.8,
+        [0.5, 0.5, 0.5, open],
+    );
+    for k in 0..3 {
+        let u = 0.48 + 0.03 * k as f32;
+        pt.line(
+            at(u, -0.05),
+            at(u + 0.015, 0.05),
+            pen * 0.6,
+            0.8,
+            [0.15, 0.15, 0.15, open],
+        );
+    }
 }
 
 /// The marks' whole length on the card (pixels), as `note` counts it.

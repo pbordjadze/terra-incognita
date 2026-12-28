@@ -13,6 +13,9 @@ pub const TWOS: i64 = 2;
 /// Drawings in the waves' cycle.
 pub const CYCLE: i64 = 16;
 
+/// The bands each picture painted once is painted in, one a slice of the warm-up.
+const BANDS: usize = 48;
+
 const STILL: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 pub struct Stage {
@@ -26,7 +29,7 @@ pub struct Stage {
     /// the note's cel, laid over the card (which lies over the sea's cel)
     pub note: wgpu::TextureView,
     pub painter: Painter,
-    /// what is painted: the background, then each of the waves' four sheets
+    /// what is painted, in bands: the background's, then each of the waves' four sheets'
     painted: usize,
     size: [u32; 2],
 }
@@ -87,15 +90,8 @@ impl Stage {
     }
 
     /// The coast's cut as a picture (R the fine distance, G the coarse, as geo.png has them).
-    pub fn set_coast(&mut self, gpu: &Gpu, d: &[i16], size: [usize; 2]) {
-        let mut px = Vec::with_capacity(size[0] * size[1] * 4);
-        for &v in d {
-            let d = v as f32 / 8.0;
-            px.push((128.0 + d * 8.0).round().clamp(0.0, 255.0) as u8);
-            px.push((128.0 + d * 0.5).round().clamp(0.0, 255.0) as u8);
-            px.push(0);
-            px.push(255);
-        }
+    /// The coast for the shaders, from `coast_pixels` (worked out off the frame, with the sea).
+    pub fn set_coast(&mut self, gpu: &Gpu, px: &[u8], size: [usize; 2]) {
         let ext = wgpu::Extent3d {
             width: size[0] as u32,
             height: size[1] as u32,
@@ -118,7 +114,7 @@ impl Stage {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            &px,
+            px,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(size[0] as u32 * 4),
@@ -154,7 +150,7 @@ impl Stage {
     }
 
     pub fn painted(&self) -> bool {
-        self.painted >= 5
+        self.painted >= 5 * BANDS
     }
 
     /// Paints one more of the held pictures (the background, then the waves' sheets): true once all are.
@@ -167,12 +163,16 @@ impl Stage {
         }
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         let mut u = *u;
-        if self.painted == 0 {
-            self.paint.render(gpu, &mut enc, &self.bg, &u);
+        let (picture, k) = (self.painted / BANDS, (self.painted % BANDS) as u32);
+        let rows = self.size[1].div_ceil(BANDS as u32);
+        let band = Some((self.size, [k * rows, rows]));
+        if picture == 0 {
+            self.paint.render_band(gpu, &mut enc, &self.bg, &u, band);
         } else {
-            let sheet = self.painted - 1;
+            let sheet = picture - 1;
             u[26] = sheet as f32;
-            self.waves.render(gpu, &mut enc, &self.cycle[sheet], &u);
+            self.waves
+                .render_band(gpu, &mut enc, &self.cycle[sheet], &u, band);
         }
         gpu.queue.submit([enc.finish()]);
         self.painted += 1;
@@ -196,4 +196,18 @@ impl Stage {
     ) {
         self.camera.render(gpu, enc, target, u);
     }
+}
+
+/// The coast's distances (eighths of a geo.png pixel, land positive) as geo.png's own encoding, RGBA: fine in red,
+/// coarse in green.
+pub fn coast_pixels(d: &[i16]) -> Vec<u8> {
+    let mut px = Vec::with_capacity(d.len() * 4);
+    for &v in d {
+        let d = v as f32 / 8.0;
+        px.push((128.0 + d * 8.0).round().clamp(0.0, 255.0) as u8);
+        px.push((128.0 + d * 0.5).round().clamp(0.0, 255.0) as u8);
+        px.push(0);
+        px.push(255);
+    }
+    px
 }

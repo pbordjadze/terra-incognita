@@ -104,9 +104,14 @@ impl Bottle {
         if let Some(o) = &mut self.out {
             if open > 0.01 {
                 let ppp = self.view.ppp as f32;
-                if let Some(p) = self.view.px(o.at.0, o.at.1) {
+                // where on the sea it is, when the card leaves that in sight
+                let spot = self
+                    .view
+                    .px(o.at.0, o.at.1)
+                    .map(|p| [p[0] as f32, p[1] as f32]);
+                if let Some(p) = spot.filter(|p| !self.card.inside(*p)) {
                     let w = [ink::WHITE[0], ink::WHITE[1], ink::WHITE[2], 0.8 * open];
-                    pt.ring([p[0] as f32, p[1] as f32], 5.0 * ppp, 1.2 * ppp, 0.8, w);
+                    pt.ring(p, 5.0 * ppp, 1.2 * ppp, 0.8, w);
                 }
                 let fade = ((open - 0.6) / 0.4).clamp(0.0, 1.0);
                 let legs = o.note.legs.len() + 1;

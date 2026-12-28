@@ -133,6 +133,19 @@ impl Pass {
         view: &wgpu::TextureView,
         u: &[f32; FLOATS],
     ) {
+        self.render_band(gpu, enc, view, u, None);
+    }
+
+    /// Renders only the rows `band` (top, height) of `view` when given, keeping the rest: a picture painted once
+    /// is painted a band at a time, so no slice of the warm-up takes long.
+    pub fn render_band(
+        &mut self,
+        gpu: &Gpu,
+        enc: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        u: &[f32; FLOATS],
+        band: Option<([u32; 2], [u32; 2])>,
+    ) {
         let Some(bind) = self.bind.as_ref() else {
             return;
         };
@@ -145,7 +158,11 @@ impl Pass {
                 resolve_target: None,
                 depth_slice: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    load: if band.is_some() {
+                        wgpu::LoadOp::Load
+                    } else {
+                        wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                    },
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -156,6 +173,10 @@ impl Pass {
         });
         pass.set_pipeline(self.pipeline.wait());
         pass.set_bind_group(0, bind, &[]);
+        if let Some(([w, h], [top, rows])) = band {
+            let top = top.min(h);
+            pass.set_scissor_rect(0, top, w, rows.min(h - top));
+        }
         pass.draw(0..3, 0..1);
     }
 }
