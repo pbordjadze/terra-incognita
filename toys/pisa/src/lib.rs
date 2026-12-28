@@ -9,10 +9,13 @@
 //! films (`cut.rs`, `stage.rs`, `camera.rs`), to an overture's orchestra and the tower's bells
 //! (`sound.rs`).
 
+pub mod build;
+pub mod call;
 pub mod camera;
 pub mod cut;
 pub mod game;
 pub mod scenery;
+pub mod section;
 pub mod sound;
 pub mod stage;
 pub mod tower;
@@ -22,7 +25,7 @@ use cut::Stand;
 use game::{Game, Happened, Phase};
 use sound::{Hit, Sound};
 use stage::{Layout, Shot};
-use tower::{Event, Kind, Placed, REAL};
+use tower::{Event, Kind, REAL};
 use toy_kit::chrome::Haptic;
 use toy_kit::info::{Demo, Rules, Stroke, Style};
 use toy_kit::switches::Switch;
@@ -47,7 +50,6 @@ pub struct Pisa {
     stand: Stand,
     sound: Sound,
     at: Layout,
-    placed: Vec<Placed>,
     ppp: f64,
     t: f64,
     steady: bool,
@@ -113,6 +115,10 @@ impl Pisa {
                 }
                 Happened::Tap => self.sound.hit(Hit::Mallet),
                 Happened::Curtain { .. } => self.sound.hit(Hit::Curtain),
+                Happened::Bow { n } => {
+                    self.sound.hit(Hit::Bow { n: n as u8 });
+                    feel(Haptic::Firm);
+                }
                 Happened::Ground(Event::Drill { side }) => {
                     self.sound.hit(Hit::Drill { side });
                     feel(Haptic::Soft);
@@ -145,6 +151,7 @@ impl Pisa {
         ears.danger.set(tw.danger());
         ears.groan
             .set(if tw.fall.is_some() { 0.0 } else { tw.rate });
+        ears.topple.set(tw.toppling());
         let standing = matches!(self.game.phase, Phase::Lay { .. } | Phase::Pause { .. });
         ears.playing.set(if standing { 1.0 } else { 0.0 });
     }
@@ -173,7 +180,6 @@ impl Toy for Pisa {
             stand: Stand::new(ctx.ppp as f32),
             sound: Sound::default(),
             at: Self::layout(ctx),
-            placed: Vec::with_capacity(tower::MAX_STOREYS),
             ppp: ctx.ppp,
             t: 0.0,
             steady: ctx.reduce_motion,
@@ -257,12 +263,12 @@ impl Toy for Pisa {
         let d = (self.t * camera::HZ).floor() as i64;
         // the animator moves the pieces every second exposure
         if self.laid.is_none_or(|l| d / 2 != l / 2) {
-            self.game.tower.placed(&mut self.placed);
+            let chain = self.game.tower.drawn();
             let shot = Shot {
                 game: &self.game,
                 at: self.at,
                 drawing: d,
-                placed: &self.placed,
+                chain: &chain,
                 t: self.t as f32,
             };
             shot.lay(&mut self.stand);

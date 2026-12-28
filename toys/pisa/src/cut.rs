@@ -5,6 +5,10 @@
 //! on the rostrum stand's glass, jointed like flat puppets, each a hair above the one under it, throwing
 //! a small shadow from the stand's lamps; they are moved by hand between exposures.
 //!
+//! What is cut by hand is architecture and people; what is torn is nature: the sky's bands, the clouds,
+//! the ground's beds and the heaps of soil are torn from their sheets (`Stand::torn`), a ragged edge
+//! and the sheet's white core showing along it.
+//!
 //! This file makes the pieces' triangles; `paper.wgsl` paints them. (The cutting and the triangles are
 //! Lökbatan's, `toys/lokbatan/src/cut.rs`; the paint is this toy's own.)
 
@@ -62,6 +66,10 @@ pub enum Ink {
     Grain = 10,
     /// The bell chamber: big arches `a` apart, a bell in each, the storey `b` tall.
     Belfry = 11,
+    /// Printed from an inked plate (a monotype): the ink rolled thin and uneven on the glass, pressed
+    /// onto the sheet by hand and peeled off, so it lies mottled, pulled into veins, the paper showing
+    /// through where the press was light (the sky).
+    Print = 12,
 }
 
 impl Look {
@@ -100,6 +108,7 @@ pub struct Stand {
     /// The shadow's offset, in pixels (the lamps are above and to the left).
     pub shadow: [f32; 2],
     work: Vec<[f32; 2]>,
+    moved: Vec<[f32; 2]>,
     /// The pieces that don't move between drawings (the card, the hill, the section's beds), kept
     /// triangulated, and what they were laid for.
     base: (Vec<Vert>, Vec<u32>),
@@ -119,6 +128,7 @@ impl Stand {
             ppp,
             shadow: [1.6 * ppp, 2.2 * ppp],
             work: Vec::with_capacity(MAX_CORNERS),
+            moved: Vec::with_capacity(MAX_CORNERS),
             base: (Vec::new(), Vec::new()),
             key: None,
         }
@@ -147,17 +157,45 @@ impl Stand {
     /// `origin` is where the sheet's own coordinates start (its ink moves with it); `turn` the sheet's
     /// angle.
     pub fn piece(&mut self, outline: &[[f32; 2]], origin: [f32; 2], turn: f32, look: Look) {
-        self.cut(outline, look.seed);
-        if self.work.len() < 3 || self.verts.len() + 2 * self.work.len() > MAX_VERTS {
+        self.cut(outline, look.seed, false);
+        self.lay_cut(origin, turn, look, None);
+    }
+
+    /// Lays a piece torn from its sheet rather than cut: a ragged edge, and the white core of the paper
+    /// showing in a thin rim along it on the side `rim` points to (pixels), where the tear ran at a slant
+    /// through the sheet's thickness.
+    pub fn torn(
+        &mut self,
+        outline: &[[f32; 2]],
+        origin: [f32; 2],
+        turn: f32,
+        look: Look,
+        rim: [f32; 2],
+    ) {
+        self.cut(outline, look.seed, true);
+        self.lay_cut(origin, turn, look, Some(rim));
+    }
+
+    fn lay_cut(&mut self, origin: [f32; 2], turn: f32, look: Look, rim: Option<[f32; 2]>) {
+        if self.work.len() < 3 || self.verts.len() + 3 * self.work.len() > MAX_VERTS {
             return;
         }
         let shadow = Look::plain([0.04, 0.03, 0.06], look.seed);
         let pts = std::mem::take(&mut self.work);
+        let mut moved = std::mem::take(&mut self.moved);
         let off = self.shadow;
-        let moved: Vec<[f32; 2]> = pts.iter().map(|p| [p[0] + off[0], p[1] + off[1]]).collect();
+        moved.clear();
+        moved.extend(pts.iter().map(|p| [p[0] + off[0], p[1] + off[1]]));
         self.lay(&moved, origin, turn, shadow, 0.3);
+        if let Some(r) = rim {
+            moved.clear();
+            moved.extend(pts.iter().map(|p| [p[0] + r[0], p[1] + r[1]]));
+            let core = Look::inked([0.97, 0.95, 0.88], Ink::None, 0.0, 0.0, look.seed + 0.5);
+            self.lay(&moved, origin, turn, core, 1.0);
+        }
         self.lay(&pts, origin, turn, look, 1.0);
         self.work = pts;
+        self.moved = moved;
     }
 
     /// Lays a piece with no shadow (one drawn on the sheet below rather than cut: a stain, a ring of ink).
@@ -169,7 +207,7 @@ impl Stand {
         look: Look,
         alpha: f32,
     ) {
-        self.cut(outline, look.seed);
+        self.cut(outline, look.seed, false);
         if self.work.len() < 3 || self.verts.len() + self.work.len() > MAX_VERTS {
             return;
         }
@@ -178,9 +216,28 @@ impl Stand {
         self.work = pts;
     }
 
+    /// Lays a torn piece with no shadow: a bed of the ground pressed down into the one under it (it lies
+    /// in the same sheet as the bed it belongs to, so only its tear and the white core along it show).
+    pub fn torn_flat(&mut self, outline: &[[f32; 2]], origin: [f32; 2], look: Look, rim: [f32; 2]) {
+        self.cut(outline, look.seed, true);
+        if self.work.len() < 3 || self.verts.len() + 2 * self.work.len() > MAX_VERTS {
+            return;
+        }
+        let pts = std::mem::take(&mut self.work);
+        let mut moved = std::mem::take(&mut self.moved);
+        moved.clear();
+        moved.extend(pts.iter().map(|p| [p[0] + rim[0], p[1] + rim[1]]));
+        let core = Look::inked([0.97, 0.95, 0.88], Ink::None, 0.0, 0.0, look.seed + 0.5);
+        self.lay(&moved, origin, 0.0, core, 1.0);
+        self.lay(&pts, origin, 0.0, look, 1.0);
+        self.work = pts;
+        self.moved = moved;
+    }
+
     /// The outline as the scissors cut it: resampled into straight cuts a few points long, each corner
-    /// nudged a little off the line the way a hand cuts, the same way every time for the same seed.
-    fn cut(&mut self, outline: &[[f32; 2]], seed: f32) {
+    /// nudged a little off the line the way a hand cuts, the same way every time for the same seed. Torn,
+    /// the steps are shorter and the edge wanders more, in runs (a tear drifts, then catches on a fibre).
+    fn cut(&mut self, outline: &[[f32; 2]], seed: f32, torn: bool) {
         self.work.clear();
         let n = outline.len();
         if n < 3 {
@@ -194,8 +251,8 @@ impl Stand {
         if !perim.is_finite() || perim < 1.0 {
             return;
         }
-        let step = (4.5 * self.ppp).max(perim / MAX_CORNERS as f32);
-        let wobble = 0.45 * self.ppp;
+        let step = (if torn { 3.0 } else { 4.5 } * self.ppp).max(perim / MAX_CORNERS as f32);
+        let wobble = if torn { 1.5 } else { 0.7 } * self.ppp;
         let mut k = 0usize;
         for i in 0..n {
             let (a, b) = (outline[i], outline[(i + 1) % n]);
@@ -210,7 +267,17 @@ impl Stand {
                     break;
                 }
                 let s = len * c as f32 / cuts as f32;
-                let j = (hash(seed, k as f32) - 0.5) * 2.0 * wobble;
+                let fine = hash(seed, k as f32) - 0.5;
+                let drift = if torn {
+                    // the tear's slow wander: a value noise along the edge
+                    let u = k as f32 / 5.0;
+                    let (i, f) = (u.floor(), u.fract());
+                    let (a0, a1) = (hash(seed + 9.0, i), hash(seed + 9.0, i + 1.0));
+                    (a0 + (a1 - a0) * f - 0.5) * 2.2
+                } else {
+                    0.0
+                };
+                let j = (fine + drift) * 2.0 * wobble;
                 k += 1;
                 self.work
                     .push([a[0] + ux * s - uy * j, a[1] + uy * s + ux * j]);

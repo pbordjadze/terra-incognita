@@ -23,6 +23,9 @@ pub const DROP: f32 = 0.7;
 pub const PAUSE_S: f32 = 2.8;
 /// The curtain closing and opening, seconds each.
 pub const CURTAIN_S: f32 = 0.9;
+/// The curtain call: how long the curtain stays down with the round's tower taking its bow on it (a
+/// round no one played has none).
+pub const CALL_S: f32 = 2.6;
 /// Players' marks kept (each a colour).
 pub const PLAYERS: usize = 4;
 
@@ -48,6 +51,10 @@ pub enum Happened {
     Resumed,
     Curtain {
         closing: bool,
+    },
+    /// The curtain call: the round's tower takes its bow, its `n` storeys rung.
+    Bow {
+        n: usize,
     },
     Ground(Event),
 }
@@ -81,6 +88,8 @@ pub struct Game {
     pub days: f32,
     pub happened: Vec<Happened>,
     tapped: u32,
+    /// This curtain has a call: the round just played left its mark.
+    pub called: bool,
 }
 
 impl Game {
@@ -98,6 +107,7 @@ impl Game {
             days: 0.3,
             happened: Vec::with_capacity(32),
             tapped: 0,
+            called: false,
         };
         g.open();
         g
@@ -146,8 +156,30 @@ impl Game {
     pub fn curtain(&self) -> f32 {
         match self.phase {
             Phase::Curtain { t } if t < CURTAIN_S => smooth(t / CURTAIN_S),
-            Phase::Curtain { t } => smooth(2.0 - t / CURTAIN_S),
+            Phase::Curtain { t } if t < CURTAIN_S + self.hold() => 1.0,
+            Phase::Curtain { t } => smooth(2.0 - (t - self.hold()) / CURTAIN_S),
             _ => 0.0,
+        }
+    }
+
+    /// How long the curtain stays down: the curtain call's, or a breath.
+    fn hold(&self) -> f32 {
+        if self.called {
+            CALL_S
+        } else {
+            0.2
+        }
+    }
+
+    /// The curtain call, while it lasts: the round's mark and how far through (0 to 1).
+    pub fn call(&self) -> Option<(&Mark, f32)> {
+        match self.phase {
+            Phase::Curtain { t } if self.called && t >= CURTAIN_S * 0.6 => {
+                // over before the curtain begins to open
+                let u = (t - CURTAIN_S * 0.6) / (CALL_S + CURTAIN_S * 0.4 + 0.1);
+                self.marks.last().filter(|_| u < 1.0).map(|m| (m, u))
+            }
+            _ => None,
         }
     }
 
@@ -234,6 +266,7 @@ impl Game {
         if !(rested || t > 7.0) {
             return Phase::Fall { t };
         }
+        self.called = self.played;
         if self.played {
             self.keep();
         }
@@ -262,7 +295,12 @@ impl Game {
     }
 
     fn drawing(&mut self, was: f32, t: f32) -> Phase {
-        if was < CURTAIN_S && t >= CURTAIN_S {
+        let hold = self.hold();
+        if self.called && was < CURTAIN_S && t >= CURTAIN_S {
+            let n = self.marks.last().map_or(0, |m| m.storeys.len());
+            self.happened.push(Happened::Bow { n });
+        }
+        if was < CURTAIN_S + hold && t >= CURTAIN_S + hold {
             // behind the curtain: bare ground for the next round
             let seed = 0x9157_0000 ^ self.round.wrapping_mul(2_654_435_761);
             self.tower.clear(seed | 1);
@@ -273,7 +311,8 @@ impl Game {
             self.tapped = 0;
             self.happened.push(Happened::Curtain { closing: false });
         }
-        if t >= 2.0 * CURTAIN_S {
+        if t >= 2.0 * CURTAIN_S + hold {
+            self.called = false;
             return Phase::Lay { t: 0.0 };
         }
         Phase::Curtain { t }

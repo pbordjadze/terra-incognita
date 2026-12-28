@@ -30,6 +30,9 @@ pub enum Hit {
     Lands { vel: f32, bells: bool, pan: f32 },
     /// The curtain's cloth running on its rail.
     Curtain,
+    /// The curtain call: a bell for each of the round's `n` storeys, rung as they are counted, then the
+    /// bass drum and the cymbal.
+    Bow { n: u8 },
 }
 
 /// What the simulation says the music should be, written each frame (lock-free).
@@ -43,6 +46,9 @@ pub struct Ears {
     pub groan: Ear,
     /// 1 while the orchestra plays (a round standing), 0 once it fell
     pub playing: Ear,
+    /// how fast the whole tower turns over on its low edge as it goes (radians a second): its stones'
+    /// groan and creak, and the side drum's roll
+    pub topple: Ear,
 }
 
 const MAX_HITS: usize = 48;
@@ -181,6 +187,10 @@ struct Kit {
     drill: [Biquad; 2],
     clay: [Biquad; 2],
     cloth: Biquad,
+    /// the stones grinding on one another as the tower goes over: two hollow resonances of the masonry
+    creak: [Biquad; 2],
+    /// the deep groan of the whole: a low band swept down as it turns
+    groan: Biquad,
     band: [[Biquad; 2]; 2],
 }
 
@@ -217,8 +227,11 @@ struct Voice {
     cloth: f32,
     drum: (f32, f32),
     mallet: f32,
-    /// the clay's stick-slip: time to the next slip
+    /// the clay's stick-slip: time to the next slip; the masonry's, as it topples
     slip: f32,
+    crack: f32,
+    /// the curtain call's drum and cymbal: samples until they strike
+    finale: u32,
     loud: f32,
 }
 
@@ -243,6 +256,8 @@ impl Voice {
             drum: (0.0, 0.0),
             mallet: 0.0,
             slip: 0.0,
+            crack: 0.0,
+            finale: 0,
             loud: 0.0,
         }
     }
@@ -269,6 +284,11 @@ impl Voice {
                 Biquad::band(230.0, 7.0, rate),
             ],
             cloth: Biquad::band(2400.0, 0.7, rate),
+            creak: [
+                Biquad::band(540.0, 14.0, rate),
+                Biquad::band(910.0, 11.0, rate),
+            ],
+            groan: Biquad::band(70.0, 5.0, rate),
             band: [[
                 Biquad::pass(70.0, rate, true),
                 Biquad::pass(7500.0, rate, false),
@@ -337,7 +357,8 @@ impl Voice {
     }
 
     fn take_hits(&mut self) {
-        match self.shared.lock() {
+        // never wait on the game's thread here: if it holds the list, its hits come next block
+        match self.shared.try_lock() {
             Ok(mut s) => self.pending.append(&mut s.hits),
             Err(_) => return,
         }
@@ -374,6 +395,22 @@ impl Voice {
                     }
                 }
                 Hit::Curtain => self.cloth = 1.0,
+                Hit::Bow { n } => {
+                    // timed to the numerals as they are cut out (`call.rs`): the first after 0.13 s,
+                    // the count over 1.4 s; past seven the bells come round an octave up
+                    let n = n.max(1) as usize;
+                    for k in 0..n {
+                        let at = 0.13 + 1.38 * k as f32 / n as f32;
+                        let f = BELLS[k % 7] * if k >= 7 { 2.0 } else { 1.0 };
+                        self.bell(
+                            f,
+                            0.8,
+                            -0.2 + 0.4 * k as f32 / n as f32,
+                            (at * self.rate) as u32,
+                        );
+                    }
+                    self.finale = (1.65 * self.rate) as u32;
+                }
             }
         }
         self.pending.clear();
@@ -413,15 +450,30 @@ impl Voice {
     }
 
     /// The drums, the cymbal, the drill, the cloth, the mallet and the clay: one sample of each.
-    fn noises(&mut self, danger: f32, groan: f32) -> [f32; 2] {
+    fn noises(&mut self, danger: f32, groan: f32, topple: f32) -> [f32; 2] {
         let sr = self.rate;
         let w = self.noise();
-        // the snare roll: strokes ever closer and louder as it nears falling
-        let roll_rate = 10.0 + 18.0 * danger;
+        // the snare roll: strokes ever closer and louder as it nears falling, and through its going over
+        // a roll swelling to the crash, as an overture's drums carry a crescendo to its last chord
+        let going = (topple * 1.2).min(1.0);
+        let roll_rate = 10.0 + 18.0 * danger + 14.0 * going;
         self.roll = (self.roll - roll_rate / sr).max(0.0);
-        if self.roll <= 0.0 && danger > 0.25 && self.ears.playing.get() > 0.5 {
+        let standing = danger > 0.25 && self.ears.playing.get() > 0.5;
+        if self.roll <= 0.0 && (standing || topple > 0.0) {
             self.roll = 1.0;
-            self.snare = self.snare.max((danger - 0.2) * 0.9);
+            let v = if topple > 0.0 {
+                0.35 + 0.5 * going
+            } else {
+                (danger - 0.2) * 0.9
+            };
+            self.snare = self.snare.max(v);
+        }
+        if self.finale > 0 {
+            self.finale -= 1;
+            if self.finale == 0 {
+                self.drum = (0.9, 0.0);
+                self.cymbal = 0.8;
+            }
         }
         self.snare = rest(self.snare * (1.0 - 28.0 / sr));
         let wires = self.kit.wires.run(w) * self.snare * 0.55;
@@ -450,10 +502,31 @@ impl Voice {
             self.slip = 0.02 + 0.06 * (1.0 - g) * (0.5 + 0.5 * w.abs());
         }
         let clay = self.kit.clay[0].run(pulse) * 0.9 + self.kit.clay[1].run(pulse) * 0.4;
-        let mid = wires + shell + drum + knock + clay;
+        let mid = wires + shell + drum + knock + clay + self.going_over(topple, w);
         let l = mid + cym * 0.9 + dr * (0.5 - self.drill_pan) + cloth;
         let r = mid + cym * 1.1 + dr * (0.5 + self.drill_pan) + cloth;
         [l, r]
+    }
+
+    /// The tower going over: its masonry creaking, joint by joint, faster as it turns, and the whole
+    /// groaning low.
+    fn going_over(&mut self, topple: f32, w: f32) -> f32 {
+        if topple <= 0.0 {
+            return rest(
+                self.kit.creak[0].run(0.0) + self.kit.creak[1].run(0.0) + self.kit.groan.run(0.0),
+            );
+        }
+        let sr = self.rate;
+        let g = (0.35 + topple).min(1.4);
+        self.crack -= 1.0 / sr;
+        let mut pulse = 0.0;
+        if self.crack <= 0.0 {
+            pulse = (0.5 + 0.5 * w.abs()) * g;
+            self.crack = (0.09 - 0.05 * g.min(1.0)) * (0.4 + 0.9 * w.abs());
+        }
+        let creak = self.kit.creak[0].run(pulse) * 1.6 + self.kit.creak[1].run(pulse) * 0.9;
+        let groan = self.kit.groan.run(w) * 0.9 * g;
+        creak + groan
     }
 
     fn notes(&mut self) -> [f32; 2] {
@@ -508,12 +581,13 @@ impl Synth for Voice {
         self.take_hits();
         let danger = self.ears.danger.get().clamp(0.0, 1.0);
         let groan = self.ears.groan.get();
+        let topple = self.ears.topple.get().max(0.0);
         let ch = channels.max(1);
         let dt = 1.0 / rate;
         for frame in out.chunks_mut(ch) {
             self.figure(dt);
             let a = self.notes();
-            let b = self.noises(danger, groan);
+            let b = self.noises(danger, groan, topple);
             // the 35 mm optical track: its band and its faint ground noise
             let hiss = self.noise() * 0.002;
             let mut lr = [a[0] + b[0] + hiss, a[1] + b[1] + hiss];
