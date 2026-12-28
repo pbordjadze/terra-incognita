@@ -207,7 +207,7 @@ impl Picture {
         if t.shown <= 0.01 {
             return;
         }
-        let inset = 0.8 * u / ppp;
+        let inset = 0.95 * u / ppp;
         for (s, &score) in t.scores.iter().enumerate().take(t.seats.len()) {
             let seat = t.seats.seats[s];
             let width = match seat.edge {
@@ -217,13 +217,14 @@ impl Picture {
             for q in crate::game::tally(score, 14, width * 0.8, inset) {
                 let c = t.seats.to_screen(s, q);
                 let c = [c[0] * ppp, c[1] * ppp];
-                // a female's eight feet pressed into the mud
+                // a female's eight feet pressed into the mud, on a patch she smoothed as she went in
+                self.disc(c, 0.4 * u, 0.12 * u, rgba([0.8, 0.74, 0.62], 0.4 * t.shown));
                 for k in 0..8 {
                     let a = (k as f32 + 0.5) / 8.0 * std::f32::consts::TAU;
-                    let (sx, sy) = (a.cos() * 0.26 * u, a.sin() * 0.2 * u);
+                    let (sx, sy) = (a.cos() * 0.3 * u, a.sin() * 0.24 * u);
                     self.disc(
                         [c[0] + sx, c[1] + sy],
-                        0.045 * u,
+                        0.058 * u,
                         0.03 * u,
                         rgba(MUD_DARK, 0.75 * t.shown),
                     );
