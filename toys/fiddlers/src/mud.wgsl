@@ -58,12 +58,18 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let level = mix(0.3, 1.05, tide);
   let depth = level - r0.x;
   if (depth > 0.0) {
-    let rip = noise2(world / (0.9 * k) + vec2<f32>(time * 0.5, time * 0.31)) - noise2(world / (0.6 * k) - vec2<f32>(time * 0.4, -time * 0.2));
-    let sky = mix(vec3<f32>(0.78, 0.82, 0.86), vec3<f32>(0.55, 0.64, 0.72), clamp(0.5 + rip * 0.8, 0.0, 1.0));
+    // wavelets running before the breeze, their crests catching the sky
+    let q = world / (0.1 * k);
+    let ph = dot(q, vec2<f32>(0.8, 0.6)) + noise2(q * 0.3) * 3.0 - time * 2.4;
+    let ph2 = dot(q, vec2<f32>(-0.45, 0.89)) * 1.3 + noise2(q * 0.4 + vec2<f32>(5.0, 1.0)) * 2.5 - time * 1.8;
+    let rip = (sin(ph) + sin(ph2)) * 0.5;
+    let sky = vec3<f32>(0.72, 0.78, 0.84);
     let clear = smoothstep(0.0, 0.12, depth);
-    let murk = mix(col * 0.75, vec3<f32>(0.42, 0.4, 0.34), 0.4);
-    let water = mix(murk, sky, 0.35 + 0.4 * tide);
-    col = mix(col, water, clear * 0.85);
+    // shallow and clear: the mud seen through it, darker, with the sky on its ripples
+    let under = col * vec3<f32>(0.62, 0.66, 0.66);
+    let glint = smoothstep(0.6, 1.0, rip);
+    let water = mix(under, sky, 0.22 + 0.3 * glint);
+    col = mix(col, water, clear);
     // the edge of the water, a thin bright line
     col = col + vec3<f32>(0.1) * smoothstep(0.015, 0.0, abs(depth - 0.006)) * (1.0 - tide);
   }

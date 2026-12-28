@@ -166,9 +166,9 @@ impl Picture {
             let c = px(p);
             let r = r * ppp;
             let tip = [c[0] + SUN[0] * r * 9.0, c[1] + SUN[1] * r * 9.0];
-            self.line(c, tip, r * 0.45, r * 0.5, rgba(MUD_DARK, 0.3 * dry));
-            self.disc(c, r * 0.9, r * 0.5, rgba([0.27, 0.23, 0.19], 0.7));
-            self.disc(c, r * 0.55, r * 0.25, rgba([0.46, 0.4, 0.33], 1.0));
+            self.line(c, tip, r * 0.4, r * 0.5, rgba(MUD_DARK, 0.2 * dry));
+            self.disc(c, r * 0.7, r * 0.4, rgba([0.3, 0.26, 0.21], 0.8));
+            self.disc(c, r * 0.35, r * 0.25, rgba([0.4, 0.35, 0.29], 1.0));
         }
         for m in &beach.males {
             let b = px(m.burrow(beach.u));

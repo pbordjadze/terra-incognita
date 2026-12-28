@@ -40,7 +40,9 @@ struct Print {
 pub struct Camera {
     /// The three negatives, red, green, blue.
     negs: [wgpu::TextureView; 3],
-    backdrops: [Backdrop; 3],
+    /// The mud, drawn into each negative in turn (one pipeline: its uniform written and the exposure
+    /// submitted before the next, so each keeps its own moment).
+    mud: Backdrop,
     painter: Painter,
     print: Later<Print>,
     bind: Option<wgpu::BindGroup>,
@@ -128,12 +130,7 @@ fn hash(x: f64) -> f32 {
 
 impl Camera {
     pub fn new(gpu: &Gpu, size: [u32; 2], ppp: f32) -> Camera {
-        let mud = include_str!("mud.wgsl");
-        let backdrops = [
-            Backdrop::new(gpu, "fiddlers mud red", mud),
-            Backdrop::new(gpu, "fiddlers mud green", mud),
-            Backdrop::new(gpu, "fiddlers mud blue", mud),
-        ];
+        let mud = Backdrop::new(gpu, "fiddlers mud", include_str!("mud.wgsl"));
         let print = {
             let gpu = gpu.clone();
             Later::new(move || {
@@ -157,7 +154,7 @@ impl Camera {
         });
         Camera {
             negs: negs(gpu, size),
-            backdrops,
+            mud,
             painter: Painter::new(gpu),
             print,
             bind: None,
@@ -175,11 +172,8 @@ impl Camera {
     }
 
     pub fn ready(&mut self) -> bool {
-        let mut all = self.print.ready();
-        for b in &mut self.backdrops {
-            all &= b.ready();
-        }
-        all
+        // (one at a time: each poll of one still being made gives its thread the core)
+        self.mud.ready() && self.print.ready()
     }
 
     pub fn resize(&mut self, gpu: &Gpu, size: [u32; 2], ppp: f32) {
@@ -222,8 +216,8 @@ impl Camera {
         let now = self.next;
         let back = |k: usize| (now + RING - k.min(self.held - 1)) % RING;
         let which = [back(2 * LAG), back(LAG), now];
-        let mut enc = gpu.device.create_command_encoder(&Default::default());
         for (c, &i) in which.iter().enumerate() {
+            let mut enc = gpu.device.create_command_encoder(&Default::default());
             let pic = &self.ring[i];
             let params = BackdropParams {
                 time: pic.time,
@@ -236,15 +230,14 @@ impl Camera {
                     pic.tide, pic.unit, pic.seed, pic.time, c as f32, 0.0, 0.0, 0.0,
                 ],
             };
-            self.backdrops[c].render(gpu, &mut enc, &self.negs[c], self.size, &params);
+            self.mud
+                .render(gpu, &mut enc, &self.negs[c], self.size, &params);
             self.painter.shapes_over.extend_from_slice(&pic.over);
             self.painter.shapes_add.extend_from_slice(&pic.add);
             self.painter
                 .render(gpu, &mut enc, &self.negs[c], self.size, None);
-            // (a backdrop's uniform is written when it renders: each filter has its own, so the three
-            // exposures in one encoder keep their own moments)
+            gpu.queue.submit([enc.finish()]);
         }
-        gpu.queue.submit([enc.finish()]);
         self.drawn = Some(d);
     }
 

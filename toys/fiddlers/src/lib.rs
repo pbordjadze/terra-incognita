@@ -158,9 +158,12 @@ impl Fiddlers {
             Phase::Playing | Phase::Countdown => {
                 let e = self.game.elapsed(self.t) as f32;
                 let s = ((e - 42.0) / 18.0).clamp(0.0, 1.0);
-                0.5 * s * s * (3.0 - 2.0 * s)
+                0.32 * s * s * (3.0 - 2.0 * s)
             }
-            Phase::Won => 1.0,
+            Phase::Won => {
+                let s = (self.game.elapsed(self.t) as f32 / 8.0).clamp(0.0, 1.0);
+                0.32 + 0.68 * s * s * (3.0 - 2.0 * s)
+            }
             Phase::Ready => 0.0,
         }
     }
@@ -277,7 +280,7 @@ impl Toy for Fiddlers {
         self.phase = self.game.phase;
         self.hear(ctx);
         let goal = self.tide_goal();
-        let rate = if goal < self.tide { 1.2 } else { 0.6 };
+        let rate = if goal < self.tide { 1.2 } else { 4.0 };
         self.tide += (goal - self.tide) * (dt as f32 * rate).min(1.0);
         self.ears.tide.set(self.tide);
         let show = if self.game.phase == Phase::Ready {
@@ -334,9 +337,9 @@ impl Toy for Fiddlers {
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
-            "Fiddler crabs at East Point, Darwin, at low tide. A female walks to the male who waves first after a quiet moment.",
-            "So each male tries to lead, his neighbours join in, and the beach waves together. The rules are above.",
-            "Each player has the crab in front of them. Tap to wave. Her visits are pressed into the mud by you; most when the tide comes back wins.",
+            "Fiddler crabs on the mud at East Point, Darwin, at low tide. Why do they wave together?",
+            "Each wants to be first. A female walks to the male who waves first after a quiet moment, and his neighbours join in. The rules are above.",
+            "The crab in front of you is yours. Tap to wave. Her visits are marked at your edge; most when the tide comes back wins.",
         ]))
     }
 
@@ -360,19 +363,19 @@ impl Toy for Fiddlers {
             Exhibit::sound(
                 "Arthur Cantrill's soundtracks",
                 "Chromatic Mysteries: soundtracks 1963 to 2009",
-                "Sound recorded where the film was shot, bird calls and bowed glass, laid on tape to fit the pictures.",
+                "Environmental sound, bird calls and bowed glass, made to fit the finished pictures.",
             )
             .see("Read a review", "https://www.cyclicdefrost.com/2010/10/arthur-cantrill-%e2%80%93-chromatic-mysteries-soundtracks-1963-2009-shame-file-music/"),
             Exhibit::real(
                 "Experiments with robots explain synchronized courtship in fiddler crabs",
                 "Reaney, Sims, Sims, Jennions and Backwell, Current Biology, 2008",
-                "Robot crabs on the mud. Females did not choose males waving together. They chose the one who waved first.",
+                "Females did not choose the males waving together. They chose the one who waved first.",
             )
             .see("Read the paper's record", "https://openresearch-repository.anu.edu.au/items/adc91790-2bfc-42cf-9b4d-93f8f6567c41"),
             Exhibit::place(
                 "East Point Reserve, Darwin",
                 "On the mudflat at low tide, best at the neap tides",
-                "The crabs court on the open mud between the mangroves. Watch from the edge and keep still.",
+                "The studies were done here at low tide, during the neap tides.",
             )
             .see("Read a study from the reserve", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4909207"),
         ]

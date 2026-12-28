@@ -84,8 +84,9 @@ pub struct Male {
     pace: f32,
     /// How far down his burrow (0 out, 1 gone).
     pub down: f32,
-    /// Going down (the tide) or not.
+    /// Going down (the tide) or not, and from when.
     pub hiding: bool,
+    hide_at: f32,
     /// Stepped aside from his burrow's mouth for a visiting female (0..1).
     pub aside: f32,
     /// A female is in his burrow (he waves on, over her).
@@ -145,6 +146,8 @@ pub struct Female {
     /// Her legs' cycle.
     pub gait: f32,
     pub moving: f32,
+    /// How long she has been down the chosen male's burrow at the end.
+    inside: f32,
     step: f32,
     left_foot: bool,
 }
@@ -179,6 +182,8 @@ pub struct Beach {
     pub u: f32,
     pub said: Vec<Said>,
     rng: u32,
+    /// When the tide came.
+    flood_t: f32,
     /// Mangrove roots (pneumatophores) standing up out of the mud: where and how thick (points).
     pub roots: Vec<([f32; 2], f32)>,
     /// The ring the males stand on (its half-widths, points): the females keep inside it.
@@ -208,6 +213,7 @@ impl Beach {
             chosen: None,
             ring: [1.0, 1.0],
             roots: Vec::new(),
+            flood_t: 0.0,
         };
         b.lay(homes, females);
         b
@@ -327,6 +333,7 @@ impl Beach {
             pace: 1.5 + self.rand() * 0.9,
             down: 0.0,
             hiding: false,
+            hide_at: 0.0,
             aside: 0.0,
             visited: false,
             plug: 0.0,
@@ -347,6 +354,7 @@ impl Beach {
             down: 0.0,
             gait: self.rand(),
             moving: 0.0,
+            inside: 0.0,
             step: 0.0,
             left_foot: false,
         }
@@ -442,7 +450,11 @@ impl Beach {
         for i in 0..self.males.len() {
             let m = &mut self.males[i];
             m.since = (m.since + dt).min(100.0);
-            let goal = if m.hiding || m.plug > 0.0 { 1.0 } else { 0.0 };
+            let goal = if (m.hiding && t >= m.hide_at) || m.plug > 0.0 {
+                1.0
+            } else {
+                0.0
+            };
             m.down += (goal - m.down) * (dt * 3.0).min(1.0);
             let aside = if m.visited { 1.0 } else { 0.0 };
             m.aside += (aside - m.aside) * (dt * 5.0).min(1.0);
@@ -450,7 +462,7 @@ impl Beach {
                 m.plug = (m.plug + dt * 0.8).min(1.0);
             }
             let mut wave = false;
-            if m.ready() && !m.hiding {
+            if m.ready() && !(m.hiding && t >= m.hide_at) {
                 if m.visited || self.chosen == Some(i) {
                     // a female at his burrow: he waves on, over and over
                     wave = true;
@@ -576,12 +588,21 @@ impl Beach {
         };
         let b = m.burrow(u);
         let to = [b[0] - fe.pos[0], b[1] - fe.pos[1]];
+        let stay = matches!(fe.doing, Doing::Stay(_));
         if to[0].hypot(to[1]) > 0.4 * u {
+            // the one who stays waits a moment as the others go down, then walks to him as he waves
+            if stay && self.t < self.flood_t + 1.2 {
+                return 0.0;
+            }
             turn_to(&mut fe.heading, to[1].atan2(to[0]), dt * 8.0);
-            return WALK * 1.5 * u;
+            return WALK * if stay { 1.0 } else { 1.5 } * u;
         }
         fe.down = (fe.down + dt * 1.6).min(1.0);
-        if fe.down >= 1.0 && matches!(fe.doing, Doing::Stay(_)) && m.plug == 0.0 {
+        if fe.down >= 1.0 {
+            fe.inside += dt;
+        }
+        // he waves on over her a moment, then goes down after her
+        if fe.inside > 1.6 && stay && m.plug == 0.0 {
             // he goes down after her and closes the burrow over them
             self.males[i].plug = 0.01;
             self.males[i].visited = false;
@@ -628,6 +649,7 @@ impl Beach {
     /// `chosen`'s, where he waits for her, waving.
     pub fn flood(&mut self, chosen: Option<usize>) {
         self.chosen = chosen.filter(|&c| c < self.males.len());
+        self.flood_t = self.t;
         let u = self.u;
         let mut stayer = None;
         if let Some(c) = self.chosen {
@@ -655,6 +677,11 @@ impl Beach {
                 m.hiding = true;
             }
         }
+        // one by one as the water reaches them
+        for i in 0..self.males.len() {
+            let r = self.rand();
+            self.males[i].hide_at = self.t + 0.6 + 3.2 * r;
+        }
     }
 
     /// The tide goes out: everyone comes up again, the footprints washed away.
@@ -671,6 +698,7 @@ impl Beach {
             fe.doing = Doing::Walk;
             fe.pull = 0.0;
             fe.passed = (usize::MAX, 0.0);
+            fe.inside = 0.0;
         }
         self.prints.clear();
         self.next_print = 0;
