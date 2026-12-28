@@ -14,6 +14,7 @@
 //! animated sound shot from cards (`sound.rs`).
 
 pub mod camera;
+pub mod deer;
 pub mod duel;
 pub mod pastel;
 pub mod sound;
@@ -36,6 +37,17 @@ const STATE: f64 = 0.125;
 const STATE_STILL: f64 = 0.4;
 /// A player whose half has had no finger for this long (s) hands their stag back to itself.
 const IDLE: f64 = 6.0;
+/// How long a won hind takes to walk to its bed and lie down (s).
+const HIND_WALK: f64 = 2.4;
+
+/// The match: the kit's duel, with a round's result standing long enough to see the loser go and the
+/// hind walk over.
+fn rules() -> Rules {
+    Rules {
+        point_pause: 2.8,
+        ..Rules::duel()
+    }
+}
 
 /// A finger down: its seat and how far toward the middle it was (points, the seat's own frame).
 #[derive(Clone, Copy)]
@@ -74,6 +86,8 @@ pub struct Rut {
     still: bool,
     /// the clock when a self-played contest ended (for the next)
     rest_t: f64,
+    /// when each seat last won a hind (it walks over to its bed)
+    hind_t: [f64; 2],
 }
 
 impl Rut {
@@ -131,6 +145,7 @@ impl Rut {
                 Event::Started(_) => {
                     self.duel.reset();
                     self.scored = false;
+                    self.hind_t = [-100.0; 2];
                 }
                 Event::Beat(_) => self.sound.hit(sound::Hit::Beat { last: false }),
                 Event::Go => {
@@ -140,9 +155,15 @@ impl Rut {
                 }
                 Event::Point(Outcome::Seat(i)) => {
                     self.sound.hit(sound::Hit::Point { i });
+                    self.hind_t[i.min(1)] = self.t;
                     ctx.haptic();
                 }
-                Event::Won(_) => ctx.haptic(),
+                Event::Won(o) => {
+                    if let Outcome::Seat(i) = o {
+                        self.duel.crown = Some(i.min(1));
+                    }
+                    ctx.haptic();
+                }
                 _ => {}
             }
         }
@@ -260,20 +281,10 @@ impl Rut {
             lit: false,
         };
         pastel::mist(&mut c, self.t);
-        let first = self.m.rules().first_to;
-        for i in 0..2 {
-            let seat = self.seats.seat(i);
-            let score = self.m.scores().get(i).copied().unwrap_or(0);
-            for (k, mark) in rounds::tally(seat, score, first, 44.0, 74.0)
-                .iter()
-                .enumerate()
-            {
-                let at = c.view.world(mark.at);
-                let h = std::f64::consts::FRAC_PI_2 * if k % 2 == 0 { 1.0 } else { -1.0 }
-                    + duel::dir(i) * 0.2;
-                pastel::hind(&mut c, at, h, if mark.won { 1.0 } else { 0.0 });
-            }
-        }
+        let (seats, duel) = (&self.seats, &self.duel);
+        paint_cues(&mut c, seats, self.human, duel);
+        paint_hinds(&mut c, seats, &self.m, duel, self.hind_t, self.t);
+        paint_ground_work(&mut c, &self.duel);
         if let Stage::Countdown { left } = self.m.stage() {
             let gone = (self.m.rules().countdown - left).max(0.0);
             for k in 0..3 {
@@ -287,7 +298,7 @@ impl Rut {
         }
         for i in 0..2 {
             let s = self.duel.stags[i];
-            pastel::stag(&mut c, &s, poses[i]);
+            pastel::stag(&mut c, &s, poses[i], pastel::MINE[i]);
         }
         for i in 0..2 {
             for p in &self.duel.stags[i].puffs {
@@ -298,6 +309,117 @@ impl Rut {
 
     fn mid(&self, i: usize) -> [f64; 2] {
         self.seats.seat(i).middle()
+    }
+}
+
+/// A ring of each player's chalk where their thumb goes, while their stag still plays itself: their
+/// half, waiting for them. It swells as their stag roars.
+fn paint_cues(c: &mut Chalk, seats: &Seats, human: [bool; 2], duel: &Duel) {
+    for i in 0..2 {
+        if human[i] {
+            continue;
+        }
+        let at = c.view.world(seats.seat(i).middle());
+        let at = [at[0], at[1] - duel::dir(i) * 0.6];
+        let r = 0.5 + 0.12 * duel.stags[i].lift();
+        for k in 0..12 {
+            let t = k as f64 / 12.0 * std::f64::consts::TAU;
+            let p = [at[0] + t.cos() * r, at[1] + t.sin() * r];
+            let q = [at[0] + (t + 0.5).cos() * r, at[1] + (t + 0.5).sin() * r];
+            c.stroke(p, q, 0.08, pastel::MINE[i], 1.1);
+        }
+        c.rub(at, 0.12, pastel::MINE[i], 0.9);
+    }
+}
+
+/// The score: each player's hinds in their beds along their edge. A hind just won walks in from the
+/// side of the glen and lies down; the match's winner's hinds stand and watch it.
+fn paint_hinds(c: &mut Chalk, seats: &Seats, m: &Match, duel: &Duel, hind_t: [f64; 2], t: f64) {
+    let first = m.rules().first_to;
+    let crowned = match m.stage() {
+        Stage::Won {
+            outcome: Outcome::Seat(w),
+            ..
+        } => Some(w),
+        _ => None,
+    };
+    let [rv, _] = c.view.reach();
+    for i in 0..2 {
+        let seat = seats.seat(i);
+        let score = m.scores().get(i).copied().unwrap_or(0);
+        let stag = duel.stags[i].at;
+        for (k, mark) in rounds::tally(seat, score, first, 50.0, 84.0)
+            .iter()
+            .enumerate()
+        {
+            let bed = c.view.world(mark.at);
+            if !mark.won {
+                pastel::hind(c, bed, pastel::MINE[i], None);
+                continue;
+            }
+            let lying = std::f64::consts::FRAC_PI_2 * if k % 2 == 0 { 1.0 } else { -1.0 };
+            let mut st = deer::Stance {
+                at: bed,
+                heading: lying,
+                lie: 1.0,
+                alpha: 1.0,
+                mine: Some(pastel::MINE[i]),
+                ..Default::default()
+            };
+            let age = t - hind_t[i];
+            if k + 1 == score as usize && (0.0..HIND_WALK).contains(&age) {
+                hind_walk(&mut st, bed, [rv + 1.2, 0.0], age);
+            } else if crowned == Some(i) {
+                st.lie = 0.0;
+                st.heading = (stag[0] - bed[0]).atan2(stag[1] - bed[1]);
+                st.lift = 0.4;
+            }
+            pastel::hind(c, bed, pastel::MINE[i], Some(&st));
+        }
+    }
+}
+
+/// A hind `age` seconds into her walk from `from` to her bed: walking, then lying down.
+fn hind_walk(st: &mut deer::Stance, bed: [f64; 2], from: [f64; 2], age: f64) {
+    let walk = HIND_WALK - 0.5;
+    let u = (age / walk).clamp(0.0, 1.0);
+    let e = u * u * (3.0 - 2.0 * u);
+    st.at = [
+        from[0] + (bed[0] - from[0]) * e,
+        from[1] + (bed[1] - from[1]) * e,
+    ];
+    let d = (bed[0] - from[0]).hypot(bed[1] - from[1]);
+    st.gait = d * e / 1.0;
+    st.speed = if u < 1.0 { 2.2 } else { 0.0 };
+    st.heading = if u < 0.9 {
+        (bed[0] - from[0]).atan2(bed[1] - from[1])
+    } else {
+        st.heading
+    };
+    st.lie = ((age - walk) / 0.5).clamp(0.0, 1.0);
+    st.alpha = (age / 0.3).clamp(0.0, 1.0) as f32;
+}
+
+/// What the lock does to the ground: the furrows the hooves plough as a stag is pushed back, the turf
+/// flung up as they dig in.
+fn paint_ground_work(c: &mut Chalk, d: &Duel) {
+    for (i, &dug) in d.dug.iter().enumerate() {
+        // stag 0 is pushed back as the lock goes −, stag 1 as it goes +
+        let back = if i == 0 { -dug } else { dug };
+        if back < 0.05 {
+            continue;
+        }
+        let from = -duel::dir(i) * (duel::REACH + 0.6);
+        let to = from - duel::dir(i) * back;
+        for x in [deer::SHIFT - 0.12, deer::SHIFT + 0.12] {
+            c.stroke([x, from], [x, to], 0.1, pastel::FURROW, 1.4);
+        }
+    }
+    for ch in d.chips.iter().filter(|ch| ch.live) {
+        let k = (1.0 - ch.age / 1.6).clamp(0.0, 1.0) as f32;
+        let at = [ch.at[0] + deer::SHIFT + deer::OBL * ch.h, ch.at[1]];
+        c.rub(at, 0.07, pastel::FURROW, 1.4 * k);
+        c.rub([at[0] + 0.02, at[1]], 0.04, pastel::TURF, 1.2 * k);
     }
 }
 
@@ -325,7 +447,7 @@ impl Toy for Rut {
         let mut r = Rut {
             seats,
             view,
-            m: Match::new(Rules::duel()),
+            m: Match::new(rules()),
             duel,
             human: [false; 2],
             touched: [0.0; 2],
@@ -346,6 +468,7 @@ impl Toy for Rut {
             ppp,
             still: ctx.reduce_motion,
             rest_t: -10.0,
+            hind_t: [-100.0; 2],
         };
         r.make_sheets(ctx);
         Ok(r)

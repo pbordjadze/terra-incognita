@@ -8,8 +8,9 @@
 //! The light is the October sun low over the glen, from across the line between the players (−v), so the
 //! long shadows fall the same way for both and show the legs at work.
 
+use crate::deer;
 use crate::duel::{Puff, Rng, Stag};
-use toy_kit::paint::{pm, Painter};
+use toy_kit::paint::Painter;
 use toy_kit::seats::{Seat, Seats};
 
 /// Where the glen floor (m) is on the screen.
@@ -61,28 +62,35 @@ impl View {
 
 pub type Rgb = [f32; 3];
 
-pub const CARD: Rgb = [0.045, 0.04, 0.05];
-const LAWN: Rgb = [0.46, 0.50, 0.22];
-const LAWN_LIT: Rgb = [0.82, 0.74, 0.34];
-const HEATHER: Rgb = [0.40, 0.22, 0.30];
-const HEATHER_LIT: Rgb = [0.70, 0.42, 0.50];
-const BRACKEN: Rgb = [0.55, 0.30, 0.14];
-const PEAT: Rgb = [0.13, 0.085, 0.07];
-const SKY_WATER: Rgb = [0.60, 0.64, 0.80];
-const STONE: Rgb = [0.52, 0.50, 0.50];
-const COAT: Rgb = [0.52, 0.25, 0.13];
-const HEAD: Rgb = [0.52, 0.40, 0.30];
-const COAT_LIT: Rgb = [0.92, 0.58, 0.32];
-const MANE: Rgb = [0.20, 0.11, 0.08];
-const RUMP: Rgb = [0.86, 0.74, 0.52];
-const ANTLER: Rgb = [0.88, 0.82, 0.68];
-const ANTLER_DARK: Rgb = [0.33, 0.24, 0.17];
-const SHADOW: Rgb = [0.05, 0.045, 0.06];
-const BREATH: Rgb = [0.93, 0.94, 0.98];
-const HIND: Rgb = [0.72, 0.52, 0.36];
+/// The card: a toned pastel card, a dusk violet-grey (as `camera.wgsl` has it).
+pub const CARD: Rgb = [0.40, 0.35, 0.47];
+const LAWN: Rgb = [0.58, 0.64, 0.30];
+const LAWN_LIT: Rgb = [0.98, 0.90, 0.50];
+const HEATHER: Rgb = [0.70, 0.26, 0.56];
+const HEATHER_LIT: Rgb = [1.0, 0.56, 0.84];
+const BRACKEN: Rgb = [0.80, 0.44, 0.18];
+const PEAT: Rgb = [0.24, 0.16, 0.24];
+const SKY_WATER: Rgb = [0.86, 0.90, 1.0];
+const STONE: Rgb = [0.70, 0.68, 0.72];
+pub(crate) const COAT: Rgb = [0.50, 0.22, 0.12];
+pub(crate) const HEAD: Rgb = [0.74, 0.58, 0.44];
+pub(crate) const COAT_LIT: Rgb = [0.98, 0.62, 0.32];
+pub(crate) const MANE: Rgb = [0.17, 0.09, 0.08];
+pub(crate) const RUMP: Rgb = [0.96, 0.86, 0.64];
+pub(crate) const ANTLER: Rgb = [0.98, 0.94, 0.80];
+pub(crate) const ANTLER_DARK: Rgb = [0.36, 0.25, 0.17];
+/// The long shadows: a cool deep violet pastel, not black (the dusk's sky is in them).
+pub(crate) const SHADOW: Rgb = [0.16, 0.12, 0.30];
+const BREATH: Rgb = [1.0, 1.0, 1.0];
+pub(crate) const HIND: Rgb = [0.80, 0.56, 0.38];
+/// Turned peat where hooves dig, and the grass on a clod.
+pub const FURROW: Rgb = [0.20, 0.12, 0.14];
+pub const TURF: Rgb = [0.70, 0.74, 0.34];
+/// Each player's chalk: the glow round their stag, their hinds' beds and the ring under their thumb.
+pub const MINE: [Rgb; 2] = [[1.0, 0.80, 0.28], [0.45, 0.92, 1.0]];
 
-/// Which way the sun's shadows fall (v, u per metre of height): low in the west across the glen.
-const SHADOW_DIR: [f64; 2] = [1.1, 0.2];
+/// Which way a tuft's or a stone's shadow falls (v, u per metre): from the low sun across the glen.
+const SHADOW_DIR: [f64; 2] = [deer::SUN[0] * 0.5, deer::SUN[1] * 0.5];
 
 /// A frame on the floor: an origin and a heading, x to the right, y forward (m).
 #[derive(Clone, Copy, Debug)]
@@ -100,6 +108,13 @@ impl Body {
             f: [s, c],
             r: [c, -s],
         }
+    }
+    /// How far its right side lies toward +v (which flank the hill sees).
+    pub fn right_v(&self) -> f64 {
+        self.r[0]
+    }
+    pub fn origin(&self) -> [f64; 2] {
+        self.o
     }
     pub fn at(&self, x: f64, y: f64) -> [f64; 2] {
         [
@@ -123,10 +138,10 @@ pub struct Chalk<'a> {
 /// The low October sun raking across the glen from −v: warm gold on the sunward side, the far side cool
 /// and blue in the dusk.
 fn evening(c: Rgb, at: [f64; 2]) -> Rgb {
-    let k = (((-at[0] + 4.5) / 9.0).clamp(0.0, 1.0)) as f32;
+    let k = (((at[0] + 4.5) / 9.0).clamp(0.0, 1.0)) as f32;
     let k = k * k * (3.0 - 2.0 * k);
-    let warm = [1.3, 1.1, 0.8];
-    let cool = [0.55, 0.62, 0.95];
+    let warm = [1.15, 1.04, 0.86];
+    let cool = [0.86, 0.84, 1.08];
     [
         c[0] * (cool[0] + (warm[0] - cool[0]) * k),
         c[1] * (cool[1] + (warm[1] - cool[1]) * k),
@@ -148,20 +163,20 @@ impl Chalk<'_> {
         let n = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
         let nrm = [-d[1] / n, d[0] / n];
         // a broad soft pass, then thinner, harder lines where the stick's edge bit
-        let col = |a: f32| pm([c[0], c[1], c[2], (alpha * a * self.strength).min(1.0)]);
-        self.p
-            .line(pa, pb, wpx * 0.2, (wpx * 0.45).max(1.0), col(0.3));
+        let col = |a: f32| [c[0], c[1], c[2], (alpha * a * self.strength).min(1.0)];
+        let soft = (self.view.ppp as f32 * 0.9).max(0.8);
+        self.p.line(pa, pb, wpx * 0.3, soft + wpx * 0.12, col(0.45));
         for _ in 0..3 {
             let j = self.rng.signed() as f32 * 0.3 * wpx;
             let k = self.rng.signed() as f32 * 0.15 * wpx;
             let off = [nrm[0] * j + d[0] / n * k, nrm[1] * j + d[1] / n * k];
-            let thin = 0.12 + 0.12 * self.rng.unit() as f32;
+            let thin = 0.14 + 0.12 * self.rng.unit() as f32;
             self.p.line(
                 [pa[0] + off[0], pa[1] + off[1]],
                 [pb[0] + off[0] * 0.6, pb[1] + off[1] * 0.6],
                 wpx * thin,
-                (wpx * 0.12).max(0.8),
-                col(0.32),
+                soft,
+                col(0.55),
             );
         }
     }
@@ -171,14 +186,14 @@ impl Chalk<'_> {
         let c = if self.lit { evening(c, at) } else { c };
         let p = self.view.px(at);
         let rpx = (r as f32 * self.px_m()).max(0.8);
-        let col = pm([c[0], c[1], c[2], (alpha * 0.5 * self.strength).min(1.0)]);
+        let col = [c[0], c[1], c[2], (alpha * 0.6 * self.strength).min(1.0)];
         for _ in 0..2 {
             let j = [
                 self.rng.signed() as f32 * 0.25 * rpx,
                 self.rng.signed() as f32 * 0.25 * rpx,
             ];
             self.p
-                .disc([p[0] + j[0], p[1] + j[1]], rpx * 0.75, rpx * 0.4, col);
+                .disc([p[0] + j[0], p[1] + j[1]], rpx * 0.8, rpx * 0.25, col);
         }
     }
 }
@@ -221,9 +236,9 @@ pub fn ground(c: &mut Chalk) {
     // three layers of hatching, as a pastel is built up: a dark wash with the stick's side, the colour
     // over it, then the lights where the evening sun falls on the middle of the glen
     let layers: [(f64, f64, f64, f32, f32); 3] = [
-        (0.55, 1.1, 0.5, 0.75, 1.0),
-        (0.36, 0.6, 0.22, 1.12, 0.7),
-        (0.3, 0.3, 0.09, 1.3, 0.3),
+        (0.55, 1.1, 0.5, 0.8, 1.0),
+        (0.34, 0.95, 0.3, 1.0, 0.75),
+        (0.3, 0.55, 0.07, 1.3, 0.22),
     ];
     for (n, &(step, len, w, tone, keep)) in layers.iter().enumerate() {
         let mut u = -ru;
@@ -251,7 +266,7 @@ pub fn ground(c: &mut Chalk) {
                     col[1] * tone.min(1.0),
                     col[2] * tone.min(1.0),
                 ];
-                let a = 0.42 + c.rng.signed() * 0.55;
+                let a = 0.42 + c.rng.signed() * if n == 2 { 0.2 } else { 0.4 };
                 let l = len * (0.7 + c.rng.unit() * 0.6) * 0.5;
                 let d = [a.cos() * l, a.sin() * l];
                 for m in [1.0, -1.0] {
@@ -264,7 +279,7 @@ pub fn ground(c: &mut Chalk) {
                         [m * (jv + d[0]), m * (ju + d[1])],
                         w,
                         col,
-                        if n == 2 { 0.8 * (tone - 0.3) } else { 1.0 },
+                        if n == 2 { 0.7 * (tone - 0.3) } else { 0.75 },
                     );
                 }
             }
@@ -370,189 +385,21 @@ pub struct Pose {
     pub tired: f64,
 }
 
-/// A stag from above, in the low sun: its long shadow (the legs walking in it), the body, the dark
-/// swollen neck of the rut, the head, and the antlers, laid back over its shoulders as it roars and swung
-/// forward to fight.
-pub fn stag(c: &mut Chalk, s: &Stag, pose: Pose) {
-    let b = Body::new(s.at, s.heading);
-    let swing = |ph: f64| (std::f64::consts::TAU * (s.gait + ph)).sin() * (s.speed / 3.0).min(1.0);
-    let legs = [
-        (-0.22, 0.5, 0.0),
-        (0.22, 0.5, 0.5),
-        (-0.22, -0.65, 0.5),
-        (0.22, -0.65, 0.0),
-    ];
-    // the long shadow first: the legs walking in it between the hooves and the belly's shadow
-    let sh = |p: [f64; 2], h: f64| [p[0] + SHADOW_DIR[0] * h, p[1] + SHADOW_DIR[1] * h];
-    for (x, y, ph) in legs {
-        let hoof = b.at(x, y + swing(ph) * 0.45);
-        c.stroke(hoof, sh(b.at(x, y), 1.0), 0.12, SHADOW, 0.7);
-    }
-    c.stroke(
-        sh(b.at(0.0, -0.8), 1.15),
-        sh(b.at(0.0, 0.6), 1.25),
-        0.65,
-        SHADOW,
-        0.7,
-    );
-    let head_y = 1.3 - 0.25 * pose.lower;
-    c.stroke(
-        sh(b.at(0.0, 0.6), 1.3),
-        sh(b.at(0.0, head_y), 1.6 + 0.4 * pose.lift),
-        0.4,
-        SHADOW,
-        0.6,
-    );
-    // legs that show beyond the body as it walks and runs
-    if s.speed > 0.3 {
-        for (x, y, ph) in legs {
-            let k = swing(ph) * 0.5;
-            c.stroke(b.at(x, y), b.at(x * 1.3, y + k), 0.1, MANE, 1.0);
-        }
-    }
-    body(c, &b, pose);
-    let neck_end = neck(c, &b, pose);
-    head(c, &b, neck_end, pose);
-    antlers(c, &b, neck_end + 0.01, pose);
-}
-
-/// The body, rubbed in as a mass along the spine (narrow rump, round haunch, deep chest), dark on its
-/// shadowed side, the hair laid along it and lit on its sunward side; the pale rump and the tail.
-fn body(c: &mut Chalk, b: &Body, pose: Pose) {
-    let coat = mixc(COAT, MANE, pose.tired as f32 * 0.35);
-    let profile = [
-        (-0.95, 0.2),
-        (-0.78, 0.29),
-        (-0.55, 0.32),
-        (-0.3, 0.27),
-        (-0.05, 0.26),
-        (0.22, 0.3),
-        (0.42, 0.31),
-    ];
-    for (y, r) in profile {
-        c.rub(b.at(0.0, y), r * 1.12, MANE, 0.8);
-    }
-    for (y, r) in profile {
-        c.rub(b.at(-0.02, y), r * 0.92, coat, 1.4);
-        c.rub(b.at(r * 0.55, y), r * 0.5, MANE, 0.5);
-    }
-    for (y, r) in profile {
-        for _ in 0..2 {
-            let x = -r * (0.35 + 0.45 * c.rng.unit());
-            let jy = y + c.rng.signed() * 0.08;
-            let lean = c.rng.signed() * 0.05;
-            c.stroke(
-                b.at(x, jy - 0.08),
-                b.at(x + lean, jy + 0.08),
-                0.06,
-                COAT_LIT,
-                1.0,
-            );
-        }
-    }
-    c.rub(b.at(0.0, -0.9), 0.13, RUMP, 1.2);
-    c.rub(b.at(0.0, -0.97), 0.1, RUMP, 1.0);
-    c.stroke(b.at(0.0, -1.0), b.at(0.0, -1.12), 0.07, MANE, 1.0);
-}
-
-/// The neck, swollen in the rut and shaggy with its dark mane; where it ends (y).
-fn neck(c: &mut Chalk, b: &Body, pose: Pose) -> f64 {
-    let end = 1.0 + 0.1 * pose.lift - 0.12 * pose.lower;
-    for k in 0..5 {
-        let u = k as f64 / 4.0;
-        let y = 0.45 + (end - 0.45) * u;
-        c.rub(b.at(0.0, y), 0.3 - 0.1 * u, MANE, 1.4);
-    }
-    for k in 0..6 {
-        let y = 0.5 + (end - 0.5) * k as f64 / 6.0;
-        for side in [-1.0, 1.0] {
-            let x = side * (0.22 + c.rng.unit() * 0.06);
-            let hair = [x + side * (0.1 + c.rng.unit() * 0.06), y - 0.08];
-            c.stroke(b.at(x, y), b.at(hair[0], hair[1]), 0.05, MANE, 1.2);
-        }
-    }
-    c.stroke(
-        b.at(-0.15, 0.5),
-        b.at(-0.11, end - 0.05),
-        0.06,
-        [0.62, 0.38, 0.24],
-        0.7,
-    );
-    end
-}
-
-/// The head: grey-brown, tapering to the dark nose, the ears out to the sides; raised in a roar it is
-/// foreshortened from above and its mouth open to the sky.
-fn head(c: &mut Chalk, b: &Body, base: f64, pose: Pose) {
-    let len = 0.5 * (1.0 - 0.55 * pose.lift) + 0.08 * pose.lower;
-    let tip = base + len;
-    c.rub(b.at(0.0, base + 0.06), 0.17, HEAD, 1.4);
-    c.stroke(
-        b.at(0.0, base + 0.06),
-        b.at(0.0, tip - 0.05),
-        0.2,
-        HEAD,
-        1.4,
-    );
-    c.stroke(b.at(0.0, tip - 0.12), b.at(0.0, tip), 0.12, HEAD, 1.2);
-    c.stroke(
-        b.at(-0.06, base + 0.05),
-        b.at(-0.04, tip - 0.06),
-        0.06,
-        COAT_LIT,
-        0.7,
-    );
-    c.rub(b.at(0.0, tip), 0.06, MANE, 1.2);
-    if pose.lift > 0.2 {
-        c.rub(b.at(0.0, tip - 0.02), 0.08 * pose.lift, CARD, 1.6);
-    }
-    for side in [-1.0, 1.0] {
-        let ear = b.at(side * 0.3, base - 0.02);
-        c.stroke(b.at(side * 0.09, base + 0.04), ear, 0.09, HEAD, 1.2);
-        c.stroke(b.at(side * 0.12, base + 0.03), ear, 0.03, RUMP, 0.6);
-    }
-}
-
-/// A royal's antlers seen from above: two beams sweeping out from the head with their brow tines
-/// forward and a cup of tines at the top. Upright they rise and spread; laid back in a roar they lie
-/// over the shoulders; lowered to fight they point forward.
-fn antlers(c: &mut Chalk, b: &Body, base: f64, pose: Pose) {
-    let back = pose.lift * 0.6;
-    let fwd = pose.lower;
-    // a point of the antler (x out to the side, y forward of the burr), as the head is held
-    let at = |side: f64, x: f64, y: f64| b.at(side * x, base + y);
-    for side in [-1.0, 1.0] {
-        let mid = (0.55 - 0.12 * fwd, 0.2 - 0.45 * back + 0.45 * fwd);
-        let top = (0.78 - 0.25 * fwd, -0.15 - 0.7 * back + 1.0 * fwd);
-        let w = at(side, 0.1, 0.0);
-        let m = at(side, mid.0, mid.1);
-        let t = at(side, top.0, top.1);
-        // its shadow first, then the beam: dark at the burr, pale bone toward the tips
-        let sh = |p: [f64; 2]| [p[0] + SHADOW_DIR[0] * 1.6, p[1] + SHADOW_DIR[1] * 1.6];
-        c.stroke(sh(w), sh(m), 0.06, SHADOW, 0.35);
-        c.stroke(sh(m), sh(t), 0.05, SHADOW, 0.3);
-        c.stroke(w, m, 0.16, ANTLER_DARK, 1.8);
-        c.stroke(w, m, 0.09, mixc(ANTLER_DARK, ANTLER, 0.6), 1.4);
-        c.stroke(m, t, 0.13, mixc(ANTLER_DARK, ANTLER, 0.8), 1.8);
-        // brow and bez tines, forward
-        let brow = at(side, 0.3, 0.38 + 0.15 * fwd);
-        c.stroke(at(side, 0.16, 0.06), brow, 0.09, ANTLER, 1.6);
-        let bez = at(side, 0.48, 0.45 + 0.3 * fwd - 0.25 * back);
-        c.stroke(at(side, 0.3, 0.1), bez, 0.08, ANTLER, 1.5);
-        let trez = at(side, 0.75, 0.3 + 0.35 * fwd - 0.4 * back);
-        c.stroke(m, trez, 0.07, ANTLER, 1.4);
-        // the cup at the top: three tines
-        for k in 0..3 {
-            let a = -0.5 + k as f64 * 0.5;
-            let tip = at(
-                side,
-                top.0 + 0.16 * (1.0 + a * 0.5),
-                top.1 + 0.2 * (a + 0.4) + 0.12 * fwd,
-            );
-            c.stroke(t, tip, 0.065, ANTLER, 1.6);
-            c.rub(tip, 0.03, [1.0, 0.97, 0.9], 0.8);
-        }
-    }
+/// A stag in the low sun, with its long shadow and its player's glow (`deer.rs`).
+pub fn stag(c: &mut Chalk, s: &Stag, pose: Pose, mine: Rgb) {
+    let st = deer::Stance {
+        at: [s.at[0] + deer::SHIFT, s.at[1]],
+        heading: s.heading,
+        gait: s.gait,
+        speed: s.speed,
+        lift: pose.lift,
+        lower: pose.lower,
+        tired: pose.tired,
+        lie: 0.0,
+        alpha: 1.0,
+        mine: Some(mine),
+    };
+    deer::deer(c, &deer::STAG, &st);
 }
 
 /// A puff of breath on the cold air.
@@ -563,6 +410,12 @@ pub fn puff(c: &mut Chalk, p: &Puff) {
     let k = (p.age / 2.4).clamp(0.0, 1.0);
     let r = p.size * (0.16 + 0.45 * k.sqrt());
     let a = ((1.0 - k) * (1.0 - k) * 1.1) as f32;
+    // breathed out at the mouth's height, it rises as it drifts (the hill's view leans it toward +v)
+    let lean = deer::SHIFT + deer::OBL * (1.45 + 0.6 * k);
+    let p = &Puff {
+        at: [p.at[0] + lean, p.at[1]],
+        ..*p
+    };
     // a breath is a few wisps, curling apart as they rise and thin
     let n = [p.vel[1], -p.vel[0]];
     let len = n[0].hypot(n[1]).max(1e-6);
@@ -579,33 +432,20 @@ pub fn puff(c: &mut Chalk, p: &Puff) {
     }
 }
 
-/// A hind lying in the heather (a won round), or the flattened bed of one not yet won.
-pub fn hind(c: &mut Chalk, at: [f64; 2], heading: f64, won: f64) {
-    let b = Body::new(at, heading);
-    if won < 0.99 {
-        // the bed: a pale oval of flattened grass where a hind will lie
-        let a = (1.0 - won) as f32;
-        c.rub(b.at(0.0, 0.0), 0.5, PEAT, 0.6 * a);
-        for k in 0..8 {
-            let t = k as f64 / 8.0 * std::f64::consts::TAU;
-            let p = b.at(t.cos() * 0.32, t.sin() * 0.58);
-            let q = b.at((t + 0.7).cos() * 0.32, (t + 0.7).sin() * 0.58);
-            c.stroke(p, q, 0.06, LAWN_LIT, 0.7 * a);
-        }
+/// A hind's bed in the heather, ringed in its player's chalk (a round still to win), and the hind on it
+/// or walking to it (a round won).
+pub fn hind(c: &mut Chalk, bed: [f64; 2], mine: Rgb, hind: Option<&deer::Stance>) {
+    let b = Body::new(bed, std::f64::consts::FRAC_PI_2);
+    c.rub(bed, 0.55, PEAT, 0.5);
+    for k in 0..10 {
+        let t = k as f64 / 10.0 * std::f64::consts::TAU;
+        let p = b.at(t.cos() * 0.4, t.sin() * 0.56);
+        let q = b.at((t + 0.66).cos() * 0.4, (t + 0.66).sin() * 0.56);
+        c.stroke(p, q, 0.09, mine, 1.4);
     }
-    if won <= 0.01 {
-        return;
+    if let Some(s) = hind {
+        deer::deer(c, &deer::HINDK, s);
     }
-    let a = won as f32;
-    c.rub(b.at(0.45, 0.1), 0.42, SHADOW, 0.8 * a);
-    c.rub(b.at(0.0, -0.2), 0.34, HIND, 1.4 * a);
-    c.rub(b.at(0.0, 0.15), 0.3, HIND, 1.4 * a);
-    c.stroke(b.at(-0.2, -0.4), b.at(-0.18, 0.25), 0.12, COAT_LIT, 1.0 * a);
-    c.rub(b.at(0.0, -0.5), 0.13, RUMP, 1.1 * a);
-    // the head up and turned to watch, the long ears
-    c.stroke(b.at(0.05, 0.3), b.at(-0.14, 0.7), 0.17, HIND, 1.5 * a);
-    c.stroke(b.at(-0.14, 0.68), b.at(-0.34, 0.62), 0.06, HIND, 1.3 * a);
-    c.stroke(b.at(-0.14, 0.68), b.at(0.02, 0.82), 0.06, HIND, 1.3 * a);
 }
 
 /// One of the count-in's three marks between the stags: a stone chalked pale as its beat sounds.

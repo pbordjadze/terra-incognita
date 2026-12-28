@@ -70,6 +70,20 @@ pub struct Puff {
 
 pub const PUFFS: usize = 10;
 
+/// A clod of turf flung back from a hoof as a stag digs in to push.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Chip {
+    pub at: [f64; 2],
+    pub vel: [f64; 2],
+    /// height above the ground (m) and its speed up
+    pub h: f64,
+    pub vh: f64,
+    pub age: f64,
+    pub live: bool,
+}
+
+pub const CHIPS: usize = 40;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Stag {
     /// The body's middle (v, u), m.
@@ -200,6 +214,13 @@ pub struct Duel {
     pub own: [bool; 2],
     pub on: [bool; 3],
     pub events: Vec<Ev>,
+    /// Turf flung from the hooves in the lock.
+    pub chips: [Chip; CHIPS],
+    next_chip: usize,
+    /// How far the lock has gone each way this round (m, − and +): the hooves' furrows.
+    pub dug: [f64; 2],
+    /// The match's winner, once it is won: it roars its biggest.
+    pub crown: Option<usize>,
     rng: Rng,
     /// Seconds since the last step was heard, each stag.
     step_t: [f64; 2],
@@ -216,6 +237,10 @@ impl Duel {
             own: [true, true],
             on: [true; 3],
             events: Vec::with_capacity(16),
+            chips: [Chip::default(); CHIPS],
+            next_chip: 0,
+            dug: [0.0; 2],
+            crown: None,
             rng: Rng::new(seed),
             step_t: [0.0; 2],
         }
@@ -223,10 +248,18 @@ impl Duel {
 
     /// Both stags back at their places, fresh, waiting (a new round's count-in).
     pub fn reset(&mut self) {
-        let puffs = [self.stags[0].puffs, self.stags[1].puffs];
+        let was = self.stags;
         self.stags = [Stag::new(0), Stag::new(1)];
-        self.stags[0].puffs = puffs[0];
-        self.stags[1].puffs = puffs[1];
+        for (s, w) in self.stags.iter_mut().zip(was.iter()) {
+            // the puffs still drifting, and where each stands: they walk back to their places
+            s.puffs = w.puffs;
+            if w.at[0].is_finite() && w.at[1].is_finite() && w.heading.is_finite() {
+                s.at = [w.at[0].clamp(-30.0, 30.0), w.at[1].clamp(-30.0, 30.0)];
+                s.heading = w.heading;
+            }
+        }
+        self.dug = [0.0; 2];
+        self.crown = None;
         self.stags[1].wait += self.rng.unit() * 0.4;
         self.phase = Phase::Wait;
         self.phase_t = 0.0;
@@ -256,7 +289,10 @@ impl Duel {
     pub fn tap(&mut self, i: usize) {
         let i = i.min(1);
         match self.phase {
-            Phase::Lock => self.stags[i].drive += 0.32,
+            Phase::Lock => {
+                self.stags[i].drive += 0.32;
+                self.shove(i, 0.5);
+            }
             Phase::Run { .. } => {}
             _ => self.roar(i),
         }
@@ -265,7 +301,72 @@ impl Duel {
     /// Stag `i`'s player's finger moved `toward` points toward the middle (negative: away), in the lock.
     pub fn stroke(&mut self, i: usize, toward: f64) {
         if self.phase == Phase::Lock && toward.is_finite() && toward > 0.0 {
-            self.stags[i.min(1)].drive += (toward / 60.0).min(0.5);
+            let k = (toward / 60.0).min(0.5);
+            self.stags[i.min(1)].drive += k;
+            self.shove(i.min(1), k);
+        }
+    }
+
+    /// A shove in the lock: the antlers give a little toward the rival at once, and turf flies back from
+    /// the shover's hind hooves as it digs in.
+    fn shove(&mut self, i: usize, k: f64) {
+        if self.phase != Phase::Lock || self.phase_t < 0.45 {
+            return;
+        }
+        let heart = if self.on[TIRES] {
+            0.45 + 0.55 * self.stags[i].stamina
+        } else {
+            1.0
+        };
+        self.lock = (self.lock + dir(i) * 0.1 * k * heart).clamp(-BREAK, BREAK);
+        self.fling(i, 2 + (k * 4.0) as usize);
+    }
+
+    /// `n` clods of turf from stag `i`'s hind hooves, flung back.
+    fn fling(&mut self, i: usize, n: usize) {
+        let s = &self.stags[i];
+        let (fs, fc) = s.heading.sin_cos();
+        for _ in 0..n.min(8) {
+            let side = self.rng.signed() * 0.18;
+            let at = [
+                s.at[0] - fs * 0.6 + fc * side,
+                s.at[1] - fc * 0.6 - fs * side,
+            ];
+            let back = 1.6 + self.rng.unit() * 1.8;
+            let k = self.next_chip % CHIPS;
+            self.next_chip = (self.next_chip + 1) % CHIPS;
+            self.chips[k] = Chip {
+                at,
+                vel: [
+                    -fs * back + self.rng.signed() * 0.8,
+                    -fc * back + self.rng.signed() * 0.8,
+                ],
+                h: 0.05,
+                vh: 1.5 + self.rng.unit() * 1.5,
+                age: 0.0,
+                live: true,
+            };
+        }
+    }
+
+    fn fly(&mut self, dt: f64) {
+        for c in &mut self.chips {
+            if !c.live {
+                continue;
+            }
+            c.age += dt;
+            c.vh -= 9.8 * dt;
+            c.h += c.vh * dt;
+            if c.h <= 0.0 {
+                // it lands and lies a moment
+                c.h = 0.0;
+                c.vh = 0.0;
+                c.vel = [0.0; 2];
+            }
+            c.at = [c.at[0] + c.vel[0] * dt, c.at[1] + c.vel[1] * dt];
+            if c.age > 1.6 {
+                c.live = false;
+            }
         }
     }
 
@@ -322,6 +423,7 @@ impl Duel {
         for i in 0..2 {
             self.feet(i, dt);
         }
+        self.fly(dt);
     }
 
     /// A stag no finger plays: it roars at a steady, not quite tireless rate, and pushes hard enough.
@@ -412,8 +514,18 @@ impl Duel {
 
     fn stand(&mut self, dt: f64) {
         for i in 0..2 {
-            let h = if i == 0 { 0.0 } else { std::f64::consts::PI };
-            self.go(i, [0.0, -dir(i) * ROAR_AT], h, 1.6, dt);
+            let to = [0.0, -dir(i) * ROAR_AT];
+            let s = &self.stags[i];
+            let far = (to[0] - s.at[0]).hypot(to[1] - s.at[1]);
+            // walking back to its stand, facing where it goes, then turning to face the rival
+            let h = if far > 0.4 {
+                (to[0] - s.at[0]).atan2(to[1] - s.at[1])
+            } else if i == 0 {
+                0.0
+            } else {
+                std::f64::consts::PI
+            };
+            self.go(i, to, h, 1.4 + far * 0.5, dt);
         }
     }
 
@@ -488,9 +600,11 @@ impl Duel {
         if closing >= 1.0 {
             let v = (force[0] - force[1]) * 1.25;
             self.lock = (self.lock + v * dt).clamp(-BREAK, BREAK);
+            self.dug = [self.dug[0].min(self.lock), self.dug[1].max(self.lock)];
             for i in 0..2 {
                 if force[i] > 0.25 && self.rng.unit() < dt * 3.0 * force[i] {
                     self.events.push(Ev::Shove { i, hard: force[i] });
+                    self.fling(i, 2);
                 }
             }
         }
@@ -527,21 +641,45 @@ impl Duel {
         let t = self.phase_t;
         for i in 0..2 {
             if Some(i) == loser {
-                // it turns away and runs for its own edge
-                let h = if i == 0 { std::f64::consts::PI } else { 0.0 };
+                // it turns tail and trots, then gallops off toward its own side of the glen, slanting
+                // away so it is seen going
+                let h = if i == 0 {
+                    std::f64::consts::PI - 0.35
+                } else {
+                    -0.35
+                };
                 let at = self.stags[i].at;
-                let sp = (t * 6.0).min(7.5);
-                let to = [at[0] + 0.3, -dir(i) * 30.0];
+                let sp = (0.8 + t * 2.2).min(4.6);
+                let to = [at[0] + h.sin() * 4.0, at[1] + h.cos() * 4.0];
                 self.go(i, to, h, sp, dt);
             } else {
                 let at = self.stags[i].at;
                 let h = if i == 0 { 0.0 } else { std::f64::consts::PI };
                 self.go(i, at, h, 0.0, dt);
-                // the winner roars after it (and two that parted roar at each other's backs)
-                if self.stags[i].roaring.is_none() && t > 0.5 && (t - 0.5) % 1.6 < dt {
-                    self.roar(i);
-                }
+                self.boast(i, t, loser.is_none(), dt);
             }
+        }
+    }
+
+    /// The winner roars after the one it beat: at once, its breath a great cloud; the match's winner
+    /// roars its biggest, again and again.
+    fn boast(&mut self, i: usize, t: f64, parted: bool, dt: f64) {
+        let crowned = self.crown == Some(i);
+        let every = if crowned { 1.15 } else { 1.6 };
+        let first = if parted { 0.5 } else { 0.12 };
+        if self.stags[i].roaring.is_some() || t < first || (t - first) % every >= dt {
+            return;
+        }
+        let stamina = self.stags[i].stamina;
+        self.stags[i].stamina = 1.0;
+        self.roar(i);
+        self.stags[i].stamina = stamina;
+        if !parted {
+            // a winner's roar is a full one, whatever it cost
+            let s = &mut self.stags[i];
+            let big = if crowned { 3.6 } else { 2.8 };
+            let k = (s.next_puff + PUFFS - 1) % PUFFS;
+            s.puffs[k].size = big;
         }
     }
 }
