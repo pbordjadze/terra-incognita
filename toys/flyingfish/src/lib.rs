@@ -85,20 +85,20 @@ impl FlyingFish {
     /// Pixels a metre in close, for this screen.
     fn base_scale(&self) -> f64 {
         let (w, h) = (self.size[0] as f64, self.size[1] as f64);
-        (w / 11.0).min(h / 20.0)
+        (w / 9.5).min(h / 19.0)
     }
 
     fn view(&self) -> View {
         let (w, h) = (self.size[0] as f32, self.size[1] as f32);
         let s0 = self.base_scale() as f32;
-        let y0 = h * 0.62;
+        let y0 = h * 0.67;
         View {
             cam: self.cam,
             anchor: w * self.anchor as f32,
             s: s0 * self.zoom as f32,
             y0,
             horizon: y0 - 3.2 * s0,
-            deep: y0 + 5.0 * s0,
+            deep: y0 + 4.2 * s0,
             w,
             h,
             ppp: self.ppp as f32,
