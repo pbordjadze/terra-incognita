@@ -1,0 +1,23 @@
+[package]
+name = "mousing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Mousing (a working title): a red fox hunting voles under the snow of a South Bohemian meadow, leaping high and diving nose first; leaps aimed along the magnetic north-north-east line land far more often. Laid in strands of wool on glass and shot a frame at a time, as Hermína Týrlová made Sněhulák (Gottwaldov, 1966)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "mousing-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

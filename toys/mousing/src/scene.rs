@@ -1,0 +1,502 @@
+//! What is laid on the glass: the meadow (its drifts, dry grass through the snow, two bare oaks on the
+//! line the fox leaps best along, the holes old dives left) on one sheet that is laid again only when
+//! something on it changes, and the moving pieces (the fox, the vole's trembling, the snow thrown up, the
+//! yarn with a knot for each vole) laid anew every frame. The meadow is seen from above, north up, as the
+//! camera looks down on the glass; the winter sun is low in the south, so every shadow lies to the north.
+
+use crate::hunt::{self, ahead, Hunt, Pose};
+use crate::wool::{Rng, View, Wool, Yarn};
+
+pub const FOX: Yarn = Yarn::new([0.86, 0.38, 0.11]).fuzz(0.8);
+const FOX_DEEP: Yarn = Yarn::new([0.62, 0.22, 0.07]).fuzz(0.5);
+const WHITE: Yarn = Yarn::new([0.98, 0.97, 0.93]).fuzz(0.9);
+const BLACK: Yarn = Yarn::new([0.13, 0.1, 0.1]).fuzz(0.3);
+const VOLE: Yarn = Yarn::new([0.46, 0.37, 0.3]).fuzz(0.7);
+const SNOW: Yarn = Yarn::new([1.0, 1.0, 1.0]).fuzz(1.0).alpha(0.8);
+const DRIFT: Yarn = Yarn::new([0.66, 0.74, 0.88]).fuzz(0.6).alpha(0.75);
+/// The lee and the shadows, washed on the card under the glass.
+const LEE: [f32; 3] = [0.4, 0.5, 0.82];
+const GRASS: Yarn = Yarn::new([0.7, 0.58, 0.34]).fuzz(0.2);
+const BARK: Yarn = Yarn::new([0.28, 0.2, 0.16]).fuzz(0.3);
+const RED: Yarn = Yarn::new([0.74, 0.1, 0.1]).fuzz(0.4);
+const BUTTON: Yarn = Yarn::new([0.2, 0.34, 0.72]).fuzz(0.1);
+const SHADE: Yarn = Yarn::new([0.36, 0.3, 0.62]).fuzz(0.2).alpha(0.5);
+
+/// The fox's frame: where it stands, the way it faces, how big it looks (nearer the camera in a leap).
+#[derive(Clone, Copy)]
+struct Body {
+    p: [f64; 2],
+    f: [f64; 2],
+    r: [f64; 2],
+    k: f64,
+}
+
+impl Body {
+    fn new(p: [f64; 2], heading: f64, k: f64) -> Body {
+        let f = ahead(heading);
+        Body {
+            p,
+            f,
+            r: [f[1], -f[0]],
+            k,
+        }
+    }
+    /// A point `a` metres ahead and `b` to the right, in the meadow.
+    fn at(&self, a: f64, b: f64) -> [f64; 2] {
+        [
+            self.p[0] + (self.f[0] * a + self.r[0] * b) * self.k,
+            self.p[1] + (self.f[1] * a + self.r[1] * b) * self.k,
+        ]
+    }
+}
+
+/// The meadow's sheet: laid again only when the snow or the holes change.
+pub fn ground(w: &mut Wool, h: &Hunt, snow: bool) {
+    let half = w.view.half();
+    let mut rng = Rng::new(0x5_1E0A);
+    if snow {
+        // the drifts' crests, wind-laid from the west: a lee washed blue on the card to the north of each,
+        // and the crest itself in teased white wool
+        let mut y = -half[1] - 0.2;
+        let mut i = 0u64;
+        while y < half[1] {
+            let mut pts = [[0.0; 2]; 16];
+            let ph = rng.unit() * 6.0;
+            let amp = 0.1 + 0.16 * rng.unit();
+            let x0 = -half[0] - 0.4 + rng.unit() * 1.2;
+            let len = 1.6 + rng.unit() * 2.6;
+            for (k, p) in pts.iter_mut().enumerate() {
+                let u = k as f64 / 15.0;
+                let x = x0 + len * u;
+                // a crescent: the ends bend back downwind
+                *p = [
+                    x,
+                    y + amp * (x * 1.6 + ph).sin() - 0.25 * (2.0 * u - 1.0).powi(2),
+                ];
+            }
+            for k in (0..15).step_by(3) {
+                let (a, b) = (pts[k], pts[k + 3]);
+                w.wash([a[0], a[1] + 0.16], [b[0], b[1] + 0.16], 0.34, LEE, 0.09);
+            }
+            w.strand(&pts, 0.025, DRIFT, 100 + i);
+            for (k, p) in pts.iter().enumerate().skip(1).step_by(2).take(7) {
+                w.tuft([p[0], p[1] - 0.03], 0.06, SNOW, 9, 300 + i * 20 + k as u64);
+            }
+            y += 0.9 + rng.unit() * 0.6;
+            i += 1;
+        }
+        // loose snow teased into tufts
+        for k in 0..18 {
+            let c = [rng.signed() * half[0], rng.signed() * half[1]];
+            w.tuft(c, 0.05 + 0.05 * rng.unit(), SNOW, 12, 500 + k);
+        }
+    }
+    // dry grass through the snow, in clumps (thicker where there is no snow)
+    let clumps = if snow { 20 } else { 60 };
+    for k in 0..clumps {
+        let c = [rng.signed() * half[0], rng.signed() * half[1]];
+        let n = 3 + (rng.unit() * 4.0) as usize;
+        for j in 0..n {
+            let a = rng.unit() * std::f64::consts::TAU;
+            let l = 0.08 + 0.14 * rng.unit();
+            let tip = [c[0] + a.sin() * l, c[1] + a.cos() * l];
+            w.strand(&[c, tip], 0.012, GRASS, 700 + k * 10 + j as u64);
+        }
+        if snow {
+            // its shadow, to the north, washed on the card
+            w.wash(c, [c[0] + 0.02, c[1] + 0.3], 0.05, LEE, 0.12);
+        }
+    }
+    // two bare oaks on the line the fox leaps best along, one low on the glass, one high
+    for (n, &u) in [-0.88, 0.6].iter().enumerate() {
+        let c = [
+            -0.15 * half[0] + u * half[1] * hunt::AXIS.tan(),
+            u * half[1],
+        ];
+        oak(w, c, 3000 + n as u64 * 50);
+    }
+    for hole in &h.holes {
+        let b = Body::new(hole.p, hole.turn, 1.0);
+        let c = b.at(0.2, 0.0);
+        if snow {
+            w.ring(
+                c,
+                [0.12, 0.09],
+                -hole.turn + std::f64::consts::FRAC_PI_2,
+                0.04,
+                DRIFT,
+                hole.seed,
+            );
+            w.tuft(c, 0.16, SNOW, 10, hole.seed + 1);
+        } else {
+            w.ring(c, [0.1, 0.08], -hole.turn, 0.03, VOLE, hole.seed);
+        }
+    }
+}
+
+/// A bare oak from above: its limbs spreading from the trunk in brown wool, and its long shadow north.
+fn oak(w: &mut Wool, c: [f64; 2], seed: u64) {
+    let mut rng = Rng::new(seed);
+    w.wash(c, [c[0] + 0.1, c[1] + 2.0], 0.14, LEE, 0.14);
+    for k in 0..5 {
+        let a = (k as f64 - 2.0) * 0.35;
+        w.wash(
+            [c[0] + 0.1, c[1] + 2.0],
+            [c[0] + 0.1 + a.sin() * 0.8, c[1] + 2.0 + a.cos() * 0.8],
+            0.05,
+            LEE,
+            0.1,
+        );
+    }
+    for k in 0..9 {
+        let a = k as f64 / 9.0 * std::f64::consts::TAU + rng.signed() * 0.3;
+        let l = 0.6 + 0.5 * rng.unit();
+        let mid = [c[0] + a.sin() * l * 0.5, c[1] + a.cos() * l * 0.5];
+        let tip = [
+            c[0] + (a + 0.3 * rng.signed()).sin() * l,
+            c[1] + (a + 0.3 * rng.signed()).cos() * l,
+        ];
+        w.strand(&[c, mid, tip], 0.035, BARK, seed + k);
+        for j in 0..2 {
+            let b = a + if j == 0 { 0.6 } else { -0.6 };
+            let twig = [mid[0] + b.sin() * 0.28, mid[1] + b.cos() * 0.28];
+            w.strand(&[mid, twig], 0.014, BARK, seed + 20 + k * 2 + j);
+        }
+    }
+    w.tuft(c, 0.08, BARK, 16, seed + 45);
+}
+
+/// The yarn along the top of the glass: a knot for each vole this round, the best round's button.
+pub fn yarn(w: &mut Wool, knots: u32, best: u32, night: Option<f64>) {
+    let half = w.view.half();
+    let y = half[1] - 0.55;
+    let x0 = -half[0] + 0.25;
+    let x1 = half[0] - 0.25;
+    let mut pts = [[0.0; 2]; 12];
+    for (k, p) in pts.iter_mut().enumerate() {
+        let u = k as f64 / 11.0;
+        *p = [
+            x0 + (x1 - x0) * u,
+            y - 0.08 * (std::f64::consts::PI * u).sin(),
+        ];
+    }
+    w.strand(&pts, 0.035, RED, 9000);
+    let at = |i: u32| {
+        let x = x0 + 0.3 + i as f64 * 0.26;
+        let u = (x - x0) / (x1 - x0);
+        [x, y - 0.08 * (std::f64::consts::PI * u).sin()]
+    };
+    let mut shown = knots;
+    if let Some(n) = night {
+        // in the dark the knots are picked out, last first
+        shown = (knots as f64 * (1.0 - n / 1.4)).max(0.0).ceil() as u32;
+    }
+    let room = ((x1 - x0 - 0.4) / 0.26) as u32;
+    for i in 0..shown.min(room) {
+        w.tuft(at(i), 0.05, RED, 22, 9100 + i as u64);
+    }
+    if best > 0 {
+        let c = at((best - 1).min(room));
+        let c = [c[0], c[1] - 0.13];
+        w.ring(c, [0.065, 0.065], 0.0, 0.03, BUTTON, 9500);
+        w.tuft([c[0] - 0.02, c[1]], 0.012, BLACK, 4, 9501);
+        w.tuft([c[0] + 0.02, c[1]], 0.012, BLACK, 4, 9502);
+        // sewn on with a turn of the red yarn
+        w.strand(
+            &[[c[0] - 0.03, c[1]], [c[0] + 0.03, c[1]]],
+            0.015,
+            RED,
+            9503,
+        );
+    }
+}
+
+/// The moving pieces, laid anew this frame.
+pub fn live(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
+    vole(w, h, t, snow);
+    fox(w, h, t, snow);
+    yarn(w, h.knots, h.best, h.night);
+}
+
+fn vole(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
+    let v = &h.vole;
+    if v.taken {
+        return;
+    }
+    if snow {
+        // under the snow: only the snow over it trembles while it moves
+        if v.twitch > 0.02 {
+            w.boil = 2.0 * v.twitch;
+            let n = (14.0 * v.twitch) as usize + 2;
+            w.tuft(v.p, 0.07 + 0.03 * v.twitch, SNOW, n, 77);
+            w.tuft(v.p, 0.05, DRIFT, (5.0 * v.twitch) as usize, 78);
+            w.boil = 0.0;
+        }
+    } else {
+        let b = Body::new(v.p, v.dir, 1.0);
+        w.boil = if v.twitch > 0.1 { 0.6 } else { 0.0 };
+        w.strand(&[b.at(-0.06, 0.0), b.at(0.07, 0.0)], 0.06, VOLE, 80);
+        w.strand(
+            &[b.at(-0.06, 0.0), b.at(-0.11, 0.02 * (t * 9.0).sin())],
+            0.012,
+            VOLE,
+            81,
+        );
+        w.tuft(b.at(0.075, 0.0), 0.012, BLACK, 4, 82);
+        w.boil = 0.0;
+    }
+}
+
+/// The fox's body in rows of wool. `front` cuts it off ahead of that line (in the snow), `crouch` 0..1.
+#[allow(clippy::too_many_arguments)] // the fox's pose has this many parts; a struct for one call says no more
+fn lay_fox(
+    w: &mut Wool,
+    b: Body,
+    crouch: f64,
+    ears: f64,
+    tail: f64,
+    front: f64,
+    paws: f64,
+    t: f64,
+) {
+    let long = 1.0 - 0.14 * crouch;
+    // the tail behind: bushy, its white tip
+    let sway = tail;
+    let tail_pts = [
+        b.at(-0.26 * long, 0.0),
+        b.at(-0.48, 0.05 * sway),
+        b.at(-0.7, 0.13 * sway),
+    ];
+    w.strand(&tail_pts, 0.16, FOX, 40);
+    w.strand(&tail_pts[1..], 0.08, FOX_DEEP, 41);
+    w.tuft(b.at(-0.73, 0.14 * sway), 0.08, WHITE, 24, 42);
+    // the body: rows laid nose to tail, shorter at the flanks
+    for (i, &(off, len)) in [
+        (-0.13, 0.15),
+        (-0.085, 0.24),
+        (-0.04, 0.29),
+        (0.0, 0.3),
+        (0.04, 0.29),
+        (0.085, 0.24),
+        (0.13, 0.15),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let a1 = (len * long).min(front);
+        let a0 = -len * long;
+        if a1 > a0 {
+            let y = if i == 3 { FOX_DEEP } else { FOX };
+            let mid = b.at((a0 + a1) * 0.5, off * 1.08);
+            w.strand(
+                &[b.at(a0, off * (1.0 - 0.15 * crouch)), mid, b.at(a1, off)],
+                0.07,
+                y,
+                50 + i as u64,
+            );
+        }
+    }
+    if front < 0.25 {
+        return;
+    }
+    // the paws, dark, tucked in a leap
+    if paws > 0.0 {
+        let step = (t * 9.0).sin() * 0.03 * paws.min(1.0);
+        for (k, &(a, s)) in [(0.2, -1.0), (0.2, 1.0), (-0.2, -1.0), (-0.2, 1.0)]
+            .iter()
+            .enumerate()
+        {
+            let da = if k % 3 == 0 { step } else { -step };
+            w.tuft(
+                b.at(a * long + da, s * 0.115),
+                0.025,
+                BLACK,
+                6,
+                60 + k as u64,
+            );
+        }
+    }
+    lay_head(w, b, long, crouch, ears);
+}
+
+/// The head: rows running to the snout, white cheeks, black nose, ears turned to the sound.
+fn lay_head(w: &mut Wool, b: Body, long: f64, crouch: f64, ears: f64) {
+    let head = 0.24 * long;
+    for (i, &off) in [-0.09, -0.03, 0.03, 0.09].iter().enumerate() {
+        w.strand(
+            &[b.at(head, off), b.at(0.47 * long, off * 0.15)],
+            0.06,
+            FOX,
+            70 + i as u64,
+        );
+    }
+    w.strand(
+        &[b.at(head + 0.05, -0.055), b.at(0.42 * long, -0.02)],
+        0.03,
+        WHITE,
+        74,
+    );
+    w.strand(
+        &[b.at(head + 0.05, 0.055), b.at(0.42 * long, 0.02)],
+        0.03,
+        WHITE,
+        75,
+    );
+    w.tuft(b.at(0.48 * long, 0.0), 0.02, BLACK, 8, 76);
+    for (k, s) in [-1.0f64, 1.0].iter().enumerate() {
+        let base = b.at(head + 0.04, s * 0.085);
+        let lean = ears * 0.1 * s + 0.05 + 0.05 * crouch;
+        let tip = b.at(head - 0.04 + 0.1 * crouch, s * (0.15 + lean));
+        w.strand(
+            &[
+                b.at(head + 0.07, s * 0.06),
+                tip,
+                b.at(head - 0.01, s * 0.1),
+                base,
+            ],
+            0.035,
+            FOX_DEEP,
+            78 + k as u64,
+        );
+        w.tuft(tip, 0.025, BLACK, 7, 80 + k as u64);
+    }
+}
+
+/// The fox's long shadow on the snow, lying north; `lift` metres above the snow in a leap.
+fn shadow(w: &mut Wool, p: [f64; 2], lift: f64, k: f64) {
+    let reach = 0.6;
+    let base = [p[0], p[1] + 0.2 + 2.6 * lift];
+    let sharp = 1.0 / (1.0 + 1.5 * lift);
+    w.wash(
+        base,
+        [base[0] + 0.04, base[1] + reach * k],
+        0.3 * k,
+        LEE,
+        (0.22 * sharp) as f32,
+    );
+}
+
+fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
+    let f = &h.fox;
+    let wag = (t * 2.3).sin() * 0.5;
+    match f.pose {
+        Pose::Idle => {
+            shadow(w, f.p, 0.0, 1.0);
+            lay_fox(
+                w,
+                Body::new(f.p, f.heading, 1.0),
+                0.0,
+                f.ears,
+                wag,
+                1.0,
+                1.0,
+                0.0,
+            );
+        }
+        Pose::Step { t: s, .. } => {
+            w.boil = 0.5;
+            shadow(w, f.p, 0.0, 1.0);
+            lay_fox(
+                w,
+                Body::new(f.p, f.heading, 1.0),
+                0.0,
+                f.ears,
+                wag,
+                1.0,
+                1.0,
+                s,
+            );
+            w.boil = 0.0;
+        }
+        Pose::Crouch { held } => {
+            let c = (held / 0.35).min(1.0);
+            shadow(w, f.p, 0.0, 0.85);
+            if let Some(len) = h.crouch_len() {
+                if h.shade(f.heading) {
+                    // the shade the fox is thought to see along this line: where its leap will come down
+                    let mut pts = [[0.0; 2]; 9];
+                    for (k, p) in pts.iter_mut().enumerate() {
+                        let a = f.heading + (k as f64 / 8.0 - 0.5) * 0.36;
+                        *p = hunt::add(f.p, hunt::scale(ahead(a), len + 0.2));
+                    }
+                    w.strand(&pts, 0.06, SHADE, 95);
+                }
+            }
+            // the tail lies flat and still, the hindquarters quiver
+            w.boil = 0.35 * c;
+            lay_fox(
+                w,
+                Body::new(f.p, f.heading, 1.0),
+                c,
+                f.ears * 0.3,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+            );
+            w.boil = 0.0;
+        }
+        Pose::Air { from, to, u, .. } => {
+            let len = hunt::dist(from, to);
+            let lift = 4.0 * u * (1.0 - u) * (0.3 + 0.22 * len);
+            shadow(w, f.p, lift, 1.0);
+            // nearer the camera at the top of the arc; nose up rising, nose down coming in
+            let k = 1.0 + 0.45 * lift;
+            let pitch = -0.4 + 1.9 * u;
+            let front = 0.5 * pitch.cos().max(0.15) + 0.0 * k;
+            let b = Body::new(f.p, f.heading, k);
+            lay_fox(w, b, 0.0, 0.0, 0.0, front.max(0.3), 0.0, 0.0);
+        }
+        Pose::Dive { t: d, caught } => {
+            // nose deep in: only the hindquarters and the tail stand out of the snow, kicking
+            let b = Body::new(f.p, f.heading, 1.0);
+            w.boil = 1.0;
+            lay_fox(w, b, 0.0, 0.0, (d * 30.0).sin() * 0.6, -0.02, 0.0, 0.0);
+            w.boil = 0.0;
+            spray(w, b.at(0.2, 0.0), d, snow, caught);
+        }
+        Pose::Up { t: u, caught } => {
+            // a miss shakes the snow off its face
+            let shake = if caught {
+                0.0
+            } else {
+                (u * 26.0).sin() * 0.35 * (1.0 - u).max(0.0)
+            };
+            let b = Body::new(f.p, f.heading + shake, 1.0);
+            shadow(w, f.p, 0.0, 1.0);
+            lay_fox(w, b, 0.0, 0.0, wag, 1.0, 1.0, 0.0);
+            let nose = b.at(0.5, 0.0);
+            if caught {
+                w.boil = 0.4;
+                w.strand(&[b.at(0.47, -0.08), b.at(0.5, 0.06)], 0.06, VOLE, 85);
+                w.strand(&[b.at(0.5, 0.06), b.at(0.53, 0.13)], 0.012, VOLE, 86);
+                w.boil = 0.0;
+            } else if snow && u < 0.7 {
+                w.tuft(nose, 0.05, SNOW, 14, 87);
+            }
+            if u < 0.35 {
+                spray(w, b.at(0.2, 0.0), 0.55 + u, snow, caught);
+            }
+        }
+    }
+}
+
+/// Snow thrown up round the dive: tufts flung out and settling.
+fn spray(w: &mut Wool, c: [f64; 2], d: f64, snow: bool, caught: bool) {
+    let y = if snow { SNOW } else { GRASS };
+    let n = if caught { 10 } else { 7 };
+    let mut rng = Rng::new(0x5_9A);
+    for k in 0..n {
+        let a = k as f64 / n as f64 * std::f64::consts::TAU + rng.signed() * 0.3;
+        let r = 0.12 + (0.5 + 0.3 * rng.unit()) * (1.0 - (-d * 5.0).exp());
+        let p = [c[0] + a.sin() * r, c[1] + a.cos() * r];
+        let size = 0.05 * (1.0 - d / 1.0).max(0.2);
+        w.tuft(p, size, y, 9, 120 + k);
+    }
+}
+
+/// Where a point of the meadow is on the screen, in points (for the demo and the plans).
+pub fn point(view: &View, p: [f64; 2]) -> [f64; 2] {
+    let q = view.px(p);
+    [q[0] / view.ppp, q[1] / view.ppp]
+}

@@ -1,0 +1,633 @@
+//! The hunt: a red fox on a snowy meadow in South Bohemia and the vole moving about under the snow.
+//!
+//! What the fox does, after Červený et al. (*Biology Letters*, 2011): it hears the vole under the snow,
+//! crouches, leaps high and dives nose first. Of 592 leaps watched, those aimed about 20° east of magnetic
+//! north caught 73% of the time, those aimed the opposite way 60%, and the rest 18%. The authors' guess
+//! (not proven) is a rangefinder: the field seen as a shade that sits at a fixed place ahead when the fox
+//! faces that line, so that where the sound and the shade meet the fox knows the distance. Here, facing
+//! that line, the fox gets that shade: a faint ring on the snow where the leap will land (switch 0), and
+//! its catch reaches further. Snow hides the vole (switch 1): off, the vole runs on bare ground in sight.
+//!
+//! The game: a touch turns the fox toward it; held, the fox crouches deeper and the leap grows; let go and
+//! it leaps. A quick tap is a step instead. Each vole caught is a knot in the yarn; three misses and the
+//! light goes, the knots come out, and the next touch hunts again.
+
+use crate::wool::Rng;
+
+pub const RULES: [&str; 2] = ["The fox feels north", "Snow hides the vole"];
+
+/// The line the leaps succeed along: about 20° east of magnetic north (radians, a bearing).
+pub const AXIS: f64 = 20.0 * std::f64::consts::PI / 180.0;
+/// How near the line a leap must face to see the shade.
+pub const ON_AXIS: f64 = 16.0 * std::f64::consts::PI / 180.0;
+/// The shortest and longest leap (m), and how long a crouch takes to reach the longest (s).
+pub const LMIN: f64 = 0.8;
+pub const LMAX: f64 = 3.6;
+pub const RAMP: f64 = 1.25;
+/// A crouch held this long springs by itself.
+pub const HOLD_MAX: f64 = 3.0;
+/// A touch let go sooner than this is a step, not a leap.
+pub const TAP: f64 = 0.18;
+/// How near the vole the nose must land (m): by ear alone, and with the shade.
+pub const R_EAR: f64 = 0.26;
+pub const R_SHADE: f64 = 0.46;
+/// Misses before the light goes.
+pub const MISSES: u32 = 3;
+
+/// The leap's length after a crouch held `h` seconds.
+pub fn leap_len(h: f64) -> f64 {
+    let u = (h / RAMP).clamp(0.0, 1.0);
+    LMIN + (LMAX - LMIN) * (u * (2.0 - u))
+}
+
+/// The crouch that gives a leap of `len` (inverse of `leap_len`).
+pub fn hold_for(len: f64) -> f64 {
+    let v = ((len - LMIN) / (LMAX - LMIN)).clamp(0.0, 1.0);
+    RAMP * (1.0 - (1.0 - v).sqrt())
+}
+
+/// The flight's time for a leap of `len` m (s).
+pub fn flight(len: f64) -> f64 {
+    0.42 + 0.11 * len
+}
+
+/// The angle from `a` to `b`, −π..π.
+pub fn turn(a: f64, b: f64) -> f64 {
+    let d = (b - a).rem_euclid(std::f64::consts::TAU);
+    if d > std::f64::consts::PI {
+        d - std::f64::consts::TAU
+    } else {
+        d
+    }
+}
+
+/// The bearing (0 north, clockwise) from `a` to `b`.
+pub fn bearing(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (b[0] - a[0]).atan2(b[1] - a[1])
+}
+
+/// The unit step along a bearing.
+pub fn ahead(h: f64) -> [f64; 2] {
+    [h.sin(), h.cos()]
+}
+
+pub fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Pose {
+    /// standing, listening
+    Idle,
+    /// a short trot toward a tap
+    Step {
+        from: [f64; 2],
+        to: [f64; 2],
+        t: f64,
+    },
+    /// crouched, for `held` seconds
+    Crouch { held: f64 },
+    /// in the air: from, to, how far through (0..1), the whole flight (s)
+    Air {
+        from: [f64; 2],
+        to: [f64; 2],
+        u: f64,
+        time: f64,
+    },
+    /// nose in the snow
+    Dive { t: f64, caught: bool },
+    /// up again, with the vole or a nose of snow
+    Up { t: f64, caught: bool },
+}
+
+pub struct Fox {
+    pub p: [f64; 2],
+    /// the way it faces (a bearing), and the way it is turning to
+    pub heading: f64,
+    pub want: f64,
+    pub pose: Pose,
+    /// where the ears point, relative to the head (radians)
+    pub ears: f64,
+}
+
+pub struct Vole {
+    pub p: [f64; 2],
+    /// its way under the snow (a bearing) and how long this run or this stillness lasts
+    pub dir: f64,
+    pub left: f64,
+    pub moving: bool,
+    /// it bolts after a near miss
+    pub bolt: f64,
+    /// how much the snow above it trembles now (0..1)
+    pub twitch: f64,
+    /// in the fox's mouth
+    pub taken: bool,
+    /// a new vole comes after a catch (s to wait)
+    pub wait: f64,
+}
+
+/// What the hunt says to the sound and the picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Event {
+    Crouch,
+    Leap { len: f64, shade: bool },
+    Land { pan: f64 },
+    Catch { knots: u32 },
+    Miss { pan: f64 },
+    Step { pan: f64 },
+    Best { knots: u32 },
+    Dusk,
+    Dawn,
+}
+
+/// A hole a dive left in the snow.
+#[derive(Clone, Copy)]
+pub struct Hole {
+    pub p: [f64; 2],
+    pub turn: f64,
+    pub seed: u64,
+}
+
+/// The fox's own player in the attract mode: listens, turns, crouches as long as it guesses, leaps.
+struct Ai {
+    wait: f64,
+    hold: f64,
+}
+
+pub struct Hunt {
+    pub fox: Fox,
+    pub vole: Vole,
+    pub on: [bool; 2],
+    /// voles caught this round (knots in the yarn), the most ever (the button), misses this round
+    pub knots: u32,
+    pub best: u32,
+    pub misses: u32,
+    pub holes: Vec<Hole>,
+    pub events: Vec<Event>,
+    /// the fox hunts by itself until a finger joins in, and again once left alone a while
+    pub attract: bool,
+    pub idle: f64,
+    /// the light going down and coming up between rounds (s since it began)
+    pub night: Option<f64>,
+    /// the meadow's half extent (m) the fox and vole keep inside
+    pub bounds: [f64; 2],
+    rng: Rng,
+    ai: Ai,
+    /// a held finger: the point it is at (m)
+    pub finger: Option<[f64; 2]>,
+    holes_made: u64,
+}
+
+/// Seconds left alone before the fox hunts by itself again.
+const ATTRACT_AFTER: f64 = 14.0;
+/// The night between rounds (s).
+const NIGHT: f64 = 2.2;
+/// The most holes kept in the snow.
+const MAX_HOLES: usize = 14;
+
+impl Hunt {
+    pub fn new(seed: u64) -> Hunt {
+        let mut h = Hunt {
+            fox: Fox {
+                p: [-0.4, -1.6],
+                heading: AXIS,
+                want: AXIS,
+                pose: Pose::Idle,
+                ears: 0.0,
+            },
+            vole: Vole {
+                p: [0.6, 0.6],
+                dir: 0.0,
+                left: 1.0,
+                moving: true,
+                bolt: 0.0,
+                twitch: 0.0,
+                taken: false,
+                wait: 0.0,
+            },
+            on: [true, true],
+            knots: 0,
+            best: 0,
+            misses: 0,
+            holes: Vec::with_capacity(MAX_HOLES),
+            events: Vec::with_capacity(16),
+            attract: true,
+            idle: 0.0,
+            night: None,
+            bounds: [2.6, 6.0],
+            rng: Rng::new(seed),
+            ai: Ai {
+                wait: 0.8,
+                hold: 0.0,
+            },
+            finger: None,
+            holes_made: 0,
+        };
+        h.spawn();
+        h.vole.p = [0.5, 0.7];
+        h
+    }
+
+    /// The meadow the glass shows: the fox and the vole keep a margin inside it, below the yarn.
+    pub fn set_bounds(&mut self, half: [f64; 2]) {
+        self.bounds = [(half[0] - 0.55).max(1.0), (half[1] - 1.4).max(1.5)];
+        let b = self.bounds;
+        self.fox.p = clamp_in(self.fox.p, b);
+        self.vole.p = clamp_in(self.vole.p, b);
+    }
+
+    fn spawn(&mut self) {
+        let reach = 1.3 + (0.12 * self.knots as f64).min(1.4);
+        let b = self.bounds;
+        let mut p = self.fox.p;
+        for _ in 0..12 {
+            let a = self.rng.unit() * std::f64::consts::TAU;
+            let d = reach + self.rng.unit() * 1.0;
+            let q = [self.fox.p[0] + a.sin() * d, self.fox.p[1] + a.cos() * d];
+            p = q;
+            if q[0].abs() < b[0] && q[1].abs() < b[1] {
+                break;
+            }
+        }
+        self.vole = Vole {
+            p: clamp_in(p, b),
+            dir: self.rng.unit() * std::f64::consts::TAU,
+            left: 0.6 + self.rng.unit(),
+            moving: true,
+            bolt: 0.0,
+            twitch: 0.0,
+            taken: false,
+            wait: 0.0,
+        };
+    }
+
+    /// Whether a leap facing `h` is along the line (and the switch lets the fox feel it).
+    pub fn shade(&self, h: f64) -> bool {
+        self.on[0]
+            && (turn(h, AXIS).abs() < ON_AXIS
+                || turn(h, AXIS + std::f64::consts::PI).abs() < ON_AXIS)
+    }
+
+    /// The leap's length now, if crouched.
+    pub fn crouch_len(&self) -> Option<f64> {
+        match self.fox.pose {
+            Pose::Crouch { held } => Some(leap_len(held)),
+            _ => None,
+        }
+    }
+
+    /// Whether the fox can be told what to do (not in the air or the snow, not in the night).
+    fn ready(&self) -> bool {
+        self.night.is_none() && matches!(self.fox.pose, Pose::Idle | Pose::Step { .. })
+    }
+
+    /// A finger came down at `w` (m).
+    pub fn down(&mut self, w: [f64; 2]) {
+        self.idle = 0.0;
+        if self.attract {
+            self.attract = false;
+            self.new_round();
+            self.fox.pose = Pose::Idle;
+        }
+        if self.night.is_some() {
+            // a touch in the night brings the morning at once
+            self.dawn();
+        }
+        if !self.ready() {
+            return;
+        }
+        self.finger = Some(w);
+        self.aim(w);
+        self.fox.pose = Pose::Crouch { held: 0.0 };
+        self.events.push(Event::Crouch);
+    }
+
+    /// The finger moved: the fox turns after it.
+    pub fn moved(&mut self, w: [f64; 2]) {
+        if self.finger.is_some() {
+            self.finger = Some(w);
+            self.idle = 0.0;
+            self.aim(w);
+        }
+    }
+
+    /// The finger lifted.
+    pub fn up(&mut self, w: [f64; 2]) {
+        if self.finger.take().is_none() {
+            return;
+        }
+        if let Pose::Crouch { held } = self.fox.pose {
+            if held < TAP {
+                // a tap: a few steps toward it
+                let d = dist(self.fox.p, w).min(1.1);
+                let to = clamp_in(add(self.fox.p, scale(ahead(self.fox.want), d)), self.bounds);
+                self.fox.pose = Pose::Step {
+                    from: self.fox.p,
+                    to,
+                    t: 0.0,
+                };
+                self.events.push(Event::Step { pan: self.pan(to) });
+            } else {
+                self.leap(held);
+            }
+        }
+    }
+
+    /// The fox turns to `w`; near enough the vole's rustle, its ears put it right on.
+    fn aim(&mut self, w: [f64; 2]) {
+        let mut b = bearing(self.fox.p, w);
+        if dist(self.fox.p, w) < 0.15 {
+            return;
+        }
+        let v = bearing(self.fox.p, self.vole.p);
+        let heard = self.vole.twitch > 0.05 || !self.on[1];
+        if heard && turn(b, v).abs() < 0.22 {
+            b = v;
+        }
+        self.fox.want = b;
+    }
+
+    fn leap(&mut self, held: f64) {
+        let len = leap_len(held);
+        let shade = self.shade(self.fox.heading);
+        let to = clamp_in(
+            add(self.fox.p, scale(ahead(self.fox.heading), len)),
+            [self.bounds[0] + 0.3, self.bounds[1] + 0.3],
+        );
+        self.fox.pose = Pose::Air {
+            from: self.fox.p,
+            to,
+            u: 0.0,
+            time: flight(len),
+        };
+        self.events.push(Event::Leap { len, shade });
+    }
+
+    fn new_round(&mut self) {
+        self.knots = 0;
+        self.misses = 0;
+        self.night = None;
+        self.spawn();
+    }
+
+    fn dawn(&mut self) {
+        self.night = None;
+        self.new_round();
+        self.events.push(Event::Dawn);
+    }
+
+    /// Where on the stereo stage a point is, −1 west to 1 east of the fox's ears... or of the glass.
+    pub fn pan(&self, p: [f64; 2]) -> f64 {
+        (p[0] / self.bounds[0].max(1.0)).clamp(-1.0, 1.0)
+    }
+
+    pub fn run(&mut self, dt: f64) {
+        self.idle += dt;
+        if !self.attract && self.idle > ATTRACT_AFTER && self.finger.is_none() && self.ready() {
+            self.attract = true;
+            self.new_round();
+        }
+        if let Some(n) = self.night.as_mut() {
+            *n += dt;
+            if *n > NIGHT {
+                self.dawn();
+            }
+        }
+        self.run_vole(dt);
+        self.run_fox(dt);
+        if self.attract {
+            self.run_ai(dt);
+        }
+    }
+
+    fn run_vole(&mut self, dt: f64) {
+        let b = self.bounds;
+        let v = &mut self.vole;
+        if v.taken {
+            v.wait -= dt;
+            if v.wait <= 0.0 && matches!(self.fox.pose, Pose::Idle) {
+                self.spawn();
+            }
+            return;
+        }
+        v.left -= dt;
+        let hurry = 1.0 + 0.09 * self.knots as f64;
+        if v.left <= 0.0 {
+            v.moving = !v.moving;
+            v.left = if v.moving {
+                (0.7 + self.rng.unit() * 0.9) * hurry.sqrt()
+            } else {
+                (0.5 + self.rng.unit() * 1.4) * hurry.sqrt()
+            };
+            v.dir += self.rng.signed() * 1.4;
+        }
+        let speed = if v.bolt > 0.0 {
+            0.9
+        } else if v.moving {
+            (0.16 * hurry).min(0.5)
+        } else {
+            0.0
+        };
+        v.bolt = (v.bolt - dt).max(0.0);
+        let step = scale(ahead(v.dir), speed * dt);
+        let q = add(v.p, step);
+        if q[0].abs() > b[0] || q[1].abs() > b[1] {
+            // the edge of the meadow: it turns back in
+            v.dir += std::f64::consts::PI * 0.7;
+        }
+        v.p = clamp_in(q, b);
+        let target = if speed > 0.0 { 1.0 } else { 0.0 };
+        v.twitch += (target - v.twitch) * (dt * 10.0).min(1.0);
+    }
+
+    fn run_fox(&mut self, dt: f64) {
+        // the head turns quickly toward where it's wanted
+        let d = turn(self.fox.heading, self.fox.want);
+        let rate = if matches!(self.fox.pose, Pose::Air { .. }) {
+            0.0
+        } else {
+            9.0
+        };
+        self.fox.heading += d * (dt * rate).min(1.0);
+        // the ears follow the rustle
+        let v = bearing(self.fox.p, self.vole.p);
+        let ear = if self.vole.twitch > 0.1 {
+            turn(self.fox.heading, v).clamp(-0.6, 0.6)
+        } else {
+            0.0
+        };
+        self.fox.ears += (ear - self.fox.ears) * (dt * 6.0).min(1.0);
+        match self.fox.pose {
+            Pose::Idle => {}
+            Pose::Step { from, to, t } => {
+                let t = t + dt;
+                let u = (t / 0.45).min(1.0);
+                self.fox.p = [
+                    from[0] + (to[0] - from[0]) * u,
+                    from[1] + (to[1] - from[1]) * u,
+                ];
+                self.fox.pose = if u >= 1.0 {
+                    Pose::Idle
+                } else {
+                    Pose::Step { from, to, t }
+                };
+            }
+            Pose::Crouch { held } => {
+                let held = held + dt;
+                self.fox.pose = Pose::Crouch { held };
+                if held > HOLD_MAX {
+                    self.finger = None;
+                    self.leap(held);
+                }
+            }
+            Pose::Air { from, to, u, time } => {
+                let u = u + dt / time;
+                if u >= 1.0 {
+                    self.fox.p = to;
+                    self.land();
+                } else {
+                    self.fox.p = [
+                        from[0] + (to[0] - from[0]) * u,
+                        from[1] + (to[1] - from[1]) * u,
+                    ];
+                    self.fox.pose = Pose::Air { from, to, u, time };
+                }
+            }
+            Pose::Dive { t, caught } => {
+                let t = t + dt;
+                self.fox.pose = if t > 0.55 {
+                    Pose::Up { t: 0.0, caught }
+                } else {
+                    Pose::Dive { t, caught }
+                };
+            }
+            Pose::Up { t, caught } => {
+                let t = t + dt;
+                self.fox.pose = if t > 1.0 {
+                    Pose::Idle
+                } else {
+                    Pose::Up { t, caught }
+                };
+                if t > 1.0 && !caught && self.misses >= MISSES {
+                    self.night = Some(0.0);
+                    self.events.push(Event::Dusk);
+                }
+            }
+        }
+    }
+
+    fn land(&mut self) {
+        let nose = add(self.fox.p, scale(ahead(self.fox.heading), 0.2));
+        let reach = if self.shade(self.fox.heading) {
+            R_SHADE
+        } else {
+            R_EAR
+        };
+        let caught = !self.vole.taken && dist(nose, self.vole.p) < reach;
+        self.holes_made += 1;
+        if self.holes.len() >= MAX_HOLES {
+            self.holes.remove(0);
+        }
+        self.holes.push(Hole {
+            p: self.fox.p,
+            turn: self.fox.heading,
+            seed: self.holes_made.wrapping_mul(7919),
+        });
+        let pan = self.pan(self.fox.p);
+        self.events.push(Event::Land { pan });
+        if caught {
+            self.vole.taken = true;
+            self.vole.wait = 0.4;
+            self.knots += 1;
+            self.events.push(Event::Catch { knots: self.knots });
+            if !self.attract && self.knots > self.best {
+                self.best = self.knots;
+                self.events.push(Event::Best { knots: self.knots });
+            }
+        } else {
+            self.misses += 1;
+            self.events.push(Event::Miss { pan });
+            // a near miss: it heard that, and runs
+            if dist(nose, self.vole.p) < 1.0 {
+                self.vole.bolt = 0.7;
+                self.vole.moving = true;
+                self.vole.left = 0.9;
+                self.vole.dir = bearing(self.fox.p, self.vole.p);
+            }
+        }
+        self.fox.pose = Pose::Dive { t: 0.0, caught };
+    }
+
+    fn run_ai(&mut self, dt: f64) {
+        match self.fox.pose {
+            Pose::Idle if self.night.is_none() && !self.vole.taken => {
+                self.ai.wait -= dt;
+                if self.ai.wait <= 0.0 && self.vole.twitch > 0.5 {
+                    // where the vole will be when it lands, as the fox guesses it
+                    let guess = dist(self.fox.p, self.vole.p) + 0.2 * self.vole.dir.cos();
+                    let miss = if self.rng.unit() < 0.35 {
+                        0.7 * self.rng.signed().signum()
+                    } else {
+                        0.0
+                    };
+                    let len = (guess - 0.15 + miss + 0.12 * self.rng.signed()).clamp(LMIN, LMAX);
+                    self.fox.want = bearing(self.fox.p, self.vole.p);
+                    self.ai.hold = hold_for(len).max(TAP + 0.05);
+                    self.fox.pose = Pose::Crouch { held: 0.0 };
+                    self.events.push(Event::Crouch);
+                }
+            }
+            Pose::Crouch { held } if self.finger.is_none() => {
+                self.fox.want = bearing(self.fox.p, self.vole.p);
+                if held >= self.ai.hold {
+                    self.leap(held);
+                    self.ai.wait = 0.6 + self.rng.unit() * 1.2;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+pub fn add(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    [a[0] + b[0], a[1] + b[1]]
+}
+
+pub fn scale(a: [f64; 2], k: f64) -> [f64; 2] {
+    [a[0] * k, a[1] * k]
+}
+
+pub fn clamp_in(p: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    let x = if p[0].is_finite() { p[0] } else { 0.0 };
+    let y = if p[1].is_finite() { p[1] } else { 0.0 };
+    [x.clamp(-b[0], b[0]), y.clamp(-b[1], b[1])]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leap_and_hold_invert() {
+        for k in 0..20 {
+            let len = LMIN + (LMAX - LMIN) * k as f64 / 19.0;
+            assert!((leap_len(hold_for(len)) - len).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn the_attract_mode_catches_some() {
+        let mut h = Hunt::new(3);
+        let mut caught = 0;
+        for _ in 0..(60.0 / 0.02) as usize {
+            h.run(0.02);
+            caught += h
+                .events
+                .iter()
+                .filter(|e| matches!(e, Event::Catch { .. }))
+                .count();
+            h.events.clear();
+        }
+        assert!(caught >= 3, "caught {caught}");
+    }
+}
