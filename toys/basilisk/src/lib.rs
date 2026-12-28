@@ -198,6 +198,7 @@ impl Toy for Basilisk {
         run.events.clear();
         // its clock begins at zero with the shell's
         run.last_t += shift;
+        run.started += shift;
         for f in run.feet.iter_mut() {
             f.slap += shift;
         }

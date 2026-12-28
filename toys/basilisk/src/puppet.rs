@@ -329,7 +329,7 @@ pub fn bubbles(h: &mut Hand, p: &Pose) {
 /// Where the camera looks and how close: on the lizard while it runs, pulling back over the whole creek
 /// once a go has ended (as Laverde's crane did), so the run's marks and the flag can be read.
 pub fn camera(p: &Pose, size: [f64; 2], best: f64) -> (f64, [f64; 2]) {
-    let close_w = 0.46 * p.k().sqrt();
+    let close_w = 0.4 * p.k().sqrt();
     let s_close = size[0] / close_w;
     // the wide shot takes in the bank, the run and the flag, with room
     let reach = p.x.max(best).clamp(1.0, CREEK) + 0.9;
@@ -348,7 +348,7 @@ pub fn camera(p: &Pose, size: [f64; 2], best: f64) -> (f64, [f64; 2]) {
     };
     let cx = follow * (1.0 - e) + (reach - 0.9) * 0.5 * e;
     // the surface sits a little below the middle
-    let cy = 0.08 * size[1] / s;
+    let cy = 0.11 * size[1] / s;
     (s, [cx, cy])
 }
 
