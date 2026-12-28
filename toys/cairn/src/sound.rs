@@ -1,0 +1,251 @@
+//! The sound: the summit's wind playing an Aeolian harp, the household instrument of the Romantic years, a
+//! wooden box of gut strings all tuned to one note and set in an opened window, which the wind sounds in its
+//! overtones only, never the note itself, climbing to higher ones as it blows harder (the strings shed
+//! eddies, a von Kármán street, faster in a faster wind). Under it the wind's own rush, and the stones: each
+//! hit the physics reports is a clack of granite, higher for a smaller stone; a stone lifted from the
+//! ground grates.
+//!
+//! What the simulation tells it: the wind now (`Ear`s), and the knocks and grates (a short queue).
+
+use std::f32::consts::TAU;
+use std::sync::{Arc, Mutex};
+use toy_kit::voice::{fall, rest, Ear, Glide, Noise, Pink, Svf};
+use toy_kit::Synth;
+
+/// A hit to sound: how hard (0..1), the stone's size (m) and where across the picture (-1..1).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Hit {
+    pub vel: f32,
+    pub size: f32,
+    pub pan: f32,
+    /// a grate (a stone dragged up off the ground), not a clack
+    pub grate: bool,
+}
+
+const QUEUE: usize = 24;
+
+#[derive(Default)]
+struct Shared {
+    hits: [Hit; QUEUE],
+    len: usize,
+}
+
+#[derive(Clone, Default)]
+pub struct Sound {
+    shared: Arc<Mutex<Shared>>,
+    /// the wind on the summit, 0..1 (gentle to a storm), and its gusting
+    pub wind: Arc<Ear>,
+    /// the wind switched off: 0
+    pub on: Arc<Ear>,
+}
+
+impl Sound {
+    pub fn hit(&self, h: Hit) {
+        if let Ok(mut s) = self.shared.lock() {
+            if s.len < QUEUE {
+                let n = s.len;
+                s.hits[n] = h;
+                s.len += 1;
+            }
+        }
+    }
+    pub fn synth(&self) -> Box<dyn Synth> {
+        Box::new(Voice::new(self.clone()))
+    }
+}
+
+/// The harp's strings, all on one note, a little out with each other as gut is.
+const STRINGS: usize = 10;
+/// The overtones the wind can find (2nd to 13th).
+const OVERTONES: usize = 12;
+const NOTE: f32 = 98.0;
+
+/// A partial: a phasor turned each sample, whose level glides.
+#[derive(Clone, Copy, Default)]
+struct Partial {
+    re: f32,
+    im: f32,
+    c: f32,
+    s: f32,
+    level: Glide,
+}
+
+impl Partial {
+    fn tune(&mut self, hz: f32, rate: f32) {
+        let w = TAU * hz / rate;
+        (self.c, self.s) = (w.cos(), w.sin());
+        if self.re == 0.0 && self.im == 0.0 {
+            self.re = 1.0;
+        }
+    }
+    #[inline]
+    fn tick(&mut self) -> f32 {
+        let re = self.re * self.c - self.im * self.s;
+        let im = self.re * self.s + self.im * self.c;
+        // (kept on the unit circle: a phasor turned for hours drifts off it otherwise)
+        let k = 1.5 - 0.5 * (re * re + im * im);
+        self.re = re * k;
+        self.im = im * k;
+        self.im
+    }
+}
+
+/// A clack: a little noise through three of the stone's ringing modes.
+#[derive(Clone, Copy, Default)]
+struct Clack {
+    age: f32,
+    vel: f32,
+    hz: f32,
+    pan: f32,
+    grate: bool,
+    modes: [Svf; 3],
+}
+
+struct Voice {
+    sound: Sound,
+    rate: f32,
+    harp: [[Partial; OVERTONES]; STRINGS],
+    /// each string's breath in the wind: its own slow wander
+    breath: [f32; STRINGS],
+    wander: [Glide; STRINGS],
+    wind: Glide,
+    rush: Svf,
+    pink: Pink,
+    noise: Noise,
+    clacks: [Clack; 8],
+    next: usize,
+    n: u32,
+}
+
+impl Voice {
+    fn new(sound: Sound) -> Voice {
+        Voice {
+            sound,
+            rate: 0.0,
+            harp: [[Partial::default(); OVERTONES]; STRINGS],
+            breath: [0.0; STRINGS],
+            wander: [Glide::default(); STRINGS],
+            wind: Glide::default(),
+            rush: Svf::default(),
+            pink: Pink::default(),
+            noise: Noise::new(0xCA12),
+            clacks: [Clack::default(); 8],
+            next: 0,
+            n: 0,
+        }
+    }
+
+    fn take_hits(&mut self) {
+        let Ok(mut s) = self.sound.shared.try_lock() else {
+            return;
+        };
+        for k in 0..s.len {
+            let h = s.hits[k];
+            let n = self.clacks.len();
+            let c = &mut self.clacks[self.next];
+            self.next = (self.next + 1) % n;
+            *c = Clack {
+                age: 0.0,
+                vel: h.vel.clamp(0.0, 1.0),
+                // a stone's ring: a fist-sized granite lump clacks near 2 kHz, a small one higher
+                hz: (220.0 / h.size.max(0.04)).clamp(700.0, 4200.0),
+                pan: h.pan.clamp(-1.0, 1.0),
+                grate: h.grate,
+                modes: [Svf::default(); 3],
+            };
+        }
+        s.len = 0;
+    }
+
+    /// Every 64 samples: where each string's overtones sit in this wind.
+    fn retune(&mut self) {
+        let wind = self.wind.v;
+        for (i, string) in self.harp.iter_mut().enumerate() {
+            // a string's own share of the gust: the wind never reaches all of them alike
+            self.breath[i] = (self.breath[i]
+                + 0.002 * (self.noise.white() - 0.004 * self.breath[i]))
+                .clamp(-1.0, 1.0);
+            let b = self.wander[i].to(self.breath[i], 0.02);
+            let reach = 1.0 + wind * (8.0 + 2.5 * b);
+            for (k, p) in string.iter_mut().enumerate() {
+                let n = k as f32 + 2.0;
+                let d = (n - reach - 1.0) / 1.3;
+                let level = (-d * d).exp() * (0.4 + 0.6 * (b * 0.5 + 0.5)) / n.sqrt();
+                p.level.to(level * wind.sqrt(), 0.05);
+            }
+        }
+    }
+}
+
+impl Synth for Voice {
+    fn prepare(&mut self, rate: f64) {
+        self.rate = rate as f32;
+        for (i, string) in self.harp.iter_mut().enumerate() {
+            let out = 1.0 + 0.0035 * (i as f32 - 4.5);
+            for (k, p) in string.iter_mut().enumerate() {
+                p.tune(NOTE * out * (k as f32 + 2.0), self.rate);
+            }
+        }
+    }
+
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        if (rate as f32 - self.rate).abs() > 0.5 || self.rate == 0.0 {
+            self.prepare(rate);
+        }
+        let sr = self.rate;
+        self.take_hits();
+        let on = self.sound.on.get().clamp(0.0, 1.0);
+        let target = self.sound.wind.get().clamp(0.0, 1.0) * on;
+        let wrate = Glide::rate(0.4, sr);
+        for frame in out.chunks_mut(channels.max(1)) {
+            if self.n % 64 == 0 {
+                self.retune();
+            }
+            self.n = self.n.wrapping_add(1);
+            let wind = self.wind.to(target, wrate);
+            // the harp, its strings spread a little across the window
+            let (mut l, mut r) = (0.0f32, 0.0f32);
+            for (i, string) in self.harp.iter_mut().enumerate() {
+                let mut s = 0.0;
+                for p in string.iter_mut() {
+                    s += p.tick() * p.level.v;
+                }
+                let pan = i as f32 / (STRINGS - 1) as f32;
+                l += s * (1.0 - 0.5 * pan);
+                r += s * (0.5 + 0.5 * pan);
+            }
+            let harp = 0.06;
+            // the wind's rush, brighter as it rises
+            let white = self.noise.white();
+            let pink = self.pink.tick(white);
+            let rush = self.rush.tick(pink, 250.0 + 900.0 * wind, 1.2, sr).band * wind * 0.22;
+            l = l * harp + rush;
+            r = r * harp + rush * 0.9;
+            for c in self.clacks.iter_mut() {
+                if c.vel <= 0.0 {
+                    continue;
+                }
+                c.age += 1.0 / sr;
+                let (exc, tau) = if c.grate {
+                    (
+                        white * fall(c.age, 0.05) * (0.6 + 0.4 * self.noise.white()),
+                        0.02,
+                    )
+                } else {
+                    (white * fall(c.age, 0.0015), 0.035)
+                };
+                let mut v = 0.0;
+                for (m, f) in c.modes.iter_mut().zip([1.0, 1.63, 2.41]) {
+                    v += m.tick(exc, c.hz * f, 0.06, sr).band;
+                }
+                let v = rest(v * c.vel * fall(c.age, tau) * 1.4);
+                l += v * (0.5 - 0.5 * c.pan);
+                r += v * (0.5 + 0.5 * c.pan);
+                if c.age > 0.6 {
+                    c.vel = 0.0;
+                }
+            }
+            toy_kit::voice::put(frame, l, r);
+        }
+    }
+}

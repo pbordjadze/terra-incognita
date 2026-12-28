@@ -1,0 +1,112 @@
+//! Where the camera stands and where the sun is: the picture's layout on the screen (metres to pixels and
+//! back), and the sun over Cairn Gorm at a moment, from its date and hour.
+
+use crate::physics::V2;
+
+/// Cairn Gorm's summit (lon, lat).
+pub const PLACE: (f64, f64) = (-3.6423, 57.1171);
+/// The camera's eye height, where the horizon falls (m).
+pub const HORIZON: f64 = 0.95;
+
+/// The picture on a screen: pixels a metre, and the world point at its middle.
+#[derive(Clone, Copy, Debug)]
+pub struct Layout {
+    pub size: [f64; 2],
+    pub ppp: f64,
+    pub scale: f64,
+    pub center: V2,
+}
+
+impl Layout {
+    pub fn new(size: [u32; 2], ppp: f64) -> Layout {
+        let (w, h) = (size[0].max(1) as f64, size[1].max(1) as f64);
+        // the cairn and its hill across the width, the sky's height above it, on any screen
+        let scale = (w / 2.25).min(h / 4.0).max(1e-3);
+        // the summit's ground under the cairn sits low in the picture
+        let center = [0.0, (h * 0.77 - h * 0.5) / scale];
+        Layout {
+            size: [w, h],
+            ppp: if ppp.is_finite() && ppp > 0.0 {
+                ppp
+            } else {
+                1.0
+            },
+            scale,
+            center,
+        }
+    }
+    /// The world (m) under a point (in points from the top left).
+    pub fn world(&self, pt: [f64; 2]) -> V2 {
+        let px = [pt[0] * self.ppp, pt[1] * self.ppp];
+        [
+            self.center[0] + (px[0] - 0.5 * self.size[0]) / self.scale,
+            self.center[1] - (px[1] - 0.5 * self.size[1]) / self.scale,
+        ]
+    }
+    /// A world point (m) on the screen, in points.
+    pub fn point(&self, w: V2) -> [f64; 2] {
+        let px = [
+            (w[0] - self.center[0]) * self.scale + 0.5 * self.size[0],
+            0.5 * self.size[1] - (w[1] - self.center[1]) * self.scale,
+        ];
+        [px[0] / self.ppp, px[1] / self.ppp]
+    }
+    /// The screen in points.
+    pub fn points(&self) -> [f64; 2] {
+        [self.size[0] / self.ppp, self.size[1] / self.ppp]
+    }
+}
+
+/// The sun at `secs` (since 1970): its elevation and azimuth (radians, azimuth from north through east).
+pub fn sun_at(secs: f64) -> (f64, f64) {
+    let days = secs / 86_400.0;
+    let doy = (days + 0.5).rem_euclid(365.2425);
+    let decl = (23.44f64).to_radians() * (std::f64::consts::TAU * (doy - 81.0) / 365.2425).sin();
+    let hours = (days.rem_euclid(1.0)) * 24.0 + PLACE.0 / 15.0;
+    let h = (hours - 12.0) * 15f64.to_radians();
+    let lat = PLACE.1.to_radians();
+    let el = (lat.sin() * decl.sin() + lat.cos() * decl.cos() * h.cos()).asin();
+    let az = (-h.sin()).atan2(decl.tan() * lat.cos() - lat.sin() * h.cos());
+    (el, az.rem_euclid(std::f64::consts::TAU))
+}
+
+/// The light a calotype is made by: the sun now if it is up, or else the day's noon sun (a paper negative
+/// needs daylight). As the shader takes it (the camera looks east, along the plateau: x is south across the
+/// picture, y up, z west toward the camera), and how strong.
+pub fn light(secs: f64) -> ([f64; 3], f64) {
+    let (mut el, mut az) = sun_at(secs);
+    if el < 0.07 {
+        let noon = (secs / 86_400.0).floor() * 86_400.0 + (12.0 - PLACE.0 / 15.0) * 3600.0;
+        (el, az) = sun_at(noon);
+    }
+    let el = el.max(0.05);
+    let v = [-az.cos() * el.cos(), el.sin(), -az.sin() * el.cos()];
+    (v, (0.55 + 1.6 * el.sin()).min(1.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sun_is_low_at_midwinter_noon_and_high_at_midsummer() {
+        // 2026-12-21 and 2027-06-21, 12:15 UTC
+        let (w, _) = sun_at(1_797_855_300.0);
+        let (s, az) = sun_at(1_813_580_100.0);
+        assert!((w.to_degrees() - 9.5).abs() < 1.5, "{}", w.to_degrees());
+        assert!((s.to_degrees() - 56.3).abs() < 1.5, "{}", s.to_degrees());
+        assert!(
+            (az.to_degrees() - 180.0).abs() < 10.0,
+            "{}",
+            az.to_degrees()
+        );
+    }
+
+    #[test]
+    fn points_and_metres_go_both_ways() {
+        let l = Layout::new([1179, 2556], 3.0);
+        let w = l.world([100.0, 700.0]);
+        let p = l.point(w);
+        assert!((p[0] - 100.0).abs() < 1e-9 && (p[1] - 700.0).abs() < 1e-9);
+    }
+}
