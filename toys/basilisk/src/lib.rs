@@ -1,0 +1,433 @@
+//! Basilisk (a working title): a young common basilisk running across a creek mouth at Corcovado, on the
+//! Osa Peninsula of Costa Rica, on the water. Each foot slaps the surface, strokes down to open a pocket
+//! of air and must come out before the pocket closes (`run.rs`, after Glasheen and McMahon, 1996, and
+//! Hsieh and Lauder, 2004). A tap on the left of the screen is its left foot, on the right its right:
+//! in turn, and in time, and it runs; too slow and the pocket closes on a foot, too fast and a foot only
+//! slaps; out of support, it sinks and swims. The marks of the run stay on the water, and a red flag stands
+//! at the furthest it has got. Left alone it runs by itself.
+//!
+//! It is animated as Fernando Laverde animated his puppets in Bogotá: a figure of his own making moved a
+//! hair between exposures on a set of few things, colours on white paper (`Pepitas Rojas`, `Un planeta
+//! llamado Tierra`, 1979). Every exposure is posed anew (`puppet.rs`), the set laid in card (`set.rs`),
+//! and the camera photographs it under the lamps (`camera.wgsl`). The sound is a marimba the feet play
+//! (`music.rs`, `sound.rs`).
+
+pub mod music;
+pub mod puppet;
+pub mod run;
+pub mod set;
+pub mod sound;
+
+use puppet::Pose;
+use run::{closes, Event, Quality, Run, Stage};
+use set::{Hand, Rng, View};
+use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::layer::Layer;
+use toy_kit::paint::Painter;
+use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
+
+/// Where it is: the mouth of the Río Sirena, Corcovado National Park (lon, lat).
+pub const PLACE: (f64, f64) = (-83.595, 8.479);
+
+/// Exposures a second: action shot on ones, every frame a new exposure.
+const EXPOSURES: f64 = 24.0;
+/// Seconds without a touch before it runs by itself again.
+const IDLE: f64 = 9.0;
+
+const CAMERA: &str = include_str!("camera.wgsl");
+
+/// The lizard running by itself: a fair runner who keeps a rhythm, loses it now and then, and sinks
+/// somewhere along the creek.
+struct Auto {
+    rng: Rng,
+    next: f64,
+    foot: usize,
+    /// where this go loses its rhythm for good (m)
+    tire: f64,
+}
+
+impl Auto {
+    fn new(seed: u64) -> Auto {
+        let mut a = Auto {
+            rng: Rng::new(seed),
+            next: 1.0,
+            foot: 0,
+            tire: 4.0,
+        };
+        a.plan(0.0);
+        a
+    }
+    fn plan(&mut self, t: f64) {
+        self.tire = 2.5 + 6.5 * self.rng.unit();
+        self.next = t + 0.9;
+        self.foot = 0;
+    }
+    /// Plays the run's next step if it is due.
+    fn play(&mut self, run: &mut Run, t: f64) -> bool {
+        if t < self.next || run.ended().is_some() {
+            return false;
+        }
+        let close = closes(run.x);
+        let mut gap = close * (0.58 + 0.16 * self.rng.unit());
+        if run.x > self.tire {
+            // lost the rhythm: a step too late now and then, until it goes under
+            if self.rng.unit() < 0.35 {
+                gap = close * 1.1;
+            }
+        } else if self.rng.unit() < 0.04 {
+            gap = close * 1.08;
+        }
+        let stepped = run.step(self.foot, t);
+        self.foot = 1 - self.foot;
+        self.next = t + gap;
+        stepped
+    }
+}
+
+pub struct Basilisk {
+    run: Run,
+    auto: Option<Auto>,
+    /// when a finger last touched (s)
+    touched: f64,
+    music: music::Music,
+    sound: sound::Sound,
+    painter: Painter,
+    sheet: Layer,
+    camera: Backdrop,
+    pose: Pose,
+    drawn: Option<i64>,
+    exposure: i64,
+    t: f64,
+    size: [u32; 2],
+    ppp: f64,
+    still: bool,
+}
+
+impl Basilisk {
+    fn view(&self) -> View {
+        let size = [self.size[0] as f64, self.size[1] as f64];
+        let (s, c) = puppet::camera(&self.pose, size, self.run.best);
+        View {
+            s,
+            c,
+            size,
+            ppp: self.ppp,
+        }
+    }
+
+    fn draw_sheet(&mut self, ctx: &mut Ctx, e: i64) {
+        let v = self.view();
+        let nudge = if self.still { 0.0 } else { 0.55 * self.ppp };
+        let pose = self.pose;
+        let k = pose.k();
+        let best = self.run.best;
+        let follow = v.c[0];
+        {
+            let mut h = Hand::new(&mut self.painter, v, e as u64, nudge);
+            set::far(&mut h, follow);
+            set::creek(&mut h);
+            set::flag(&mut h, best, 1.0);
+            set::marks(&mut h, &self.run.marks, pose.t, k);
+            puppet::pockets(&mut h, &pose);
+            puppet::bubbles(&mut h, &pose);
+            puppet::lizard(&mut h, &pose);
+        }
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.painter.render(
+            &ctx.gpu,
+            &mut enc,
+            &self.sheet.view,
+            self.sheet.size,
+            Some([0.0, 0.0, 0.0, 0.0]),
+        );
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    /// Answers what the run did: the marimba, the hand's feel.
+    fn answer(&mut self, ctx: &mut Ctx) {
+        self.music.play(&self.sound, &self.run.events);
+        let mine = self.auto.is_none();
+        for e in &self.run.events {
+            if !mine {
+                break;
+            }
+            match e {
+                Event::Step {
+                    q: Quality::Sweet, ..
+                } => ctx.feel(Haptic::Firm),
+                Event::Step { .. } => ctx.feel(Haptic::Tick),
+                Event::Stumble { .. } | Event::Caught { .. } => ctx.feel(Haptic::Soft),
+                Event::Sink { .. } | Event::Home => ctx.feel(Haptic::Thud),
+            }
+        }
+        self.run.events.clear();
+    }
+
+    /// A new go from the near bank.
+    fn again(&mut self) {
+        self.run.reset();
+        self.music.reset();
+    }
+
+    fn foot_at(&self, x_pt: f64) -> usize {
+        usize::from(x_pt * self.ppp >= self.size[0] as f64 * 0.5)
+    }
+}
+
+impl Toy for Basilisk {
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.camera.ready()
+    }
+
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let size = [ctx.width.max(1), ctx.height.max(1)];
+        let sheet = Layer::new(&ctx.gpu, size);
+        let camera = Backdrop::textured(&ctx.gpu, "basilisk camera", CAMERA, &sheet.view);
+        let mut run = Run::new();
+        let mut auto = Auto::new(0xC0C0);
+        // it opens mid-run: the lizard already out on the water
+        let mut t = 0.0;
+        auto.tire = 6.0;
+        while t < 2.0 {
+            auto.play(&mut run, t);
+            run.tick(t, 1.0 / 60.0);
+            t += 1.0 / 60.0;
+        }
+        let shift = -t;
+        run.events.clear();
+        // its clock begins at zero with the shell's
+        run.last_t += shift;
+        for f in run.feet.iter_mut() {
+            f.slap += shift;
+        }
+        for m in run.marks.iter_mut() {
+            m.t += shift;
+        }
+        auto.next += shift;
+        run.t = 0.0;
+        let pose = Pose::of(&run);
+        Ok(Basilisk {
+            run,
+            auto: Some(auto),
+            touched: -100.0,
+            music: music::Music::default(),
+            sound: sound::Sound::default(),
+            painter: Painter::new(&ctx.gpu),
+            sheet,
+            camera,
+            pose,
+            drawn: None,
+            exposure: 0,
+            t: 0.0,
+            size,
+            ppp: ctx.ppp,
+            still: ctx.reduce_motion,
+        })
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = [ctx.width.max(1), ctx.height.max(1)];
+        self.ppp = ctx.ppp;
+        self.sheet = Layer::new(&ctx.gpu, self.size);
+        self.camera = Backdrop::textured(&ctx.gpu, "basilisk camera", CAMERA, &self.sheet.view);
+        self.drawn = None;
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.still = ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        if e.phase != Phase::Down {
+            return;
+        }
+        let t = self.t.max(e.t.min(self.t + 0.1));
+        self.touched = t;
+        let foot = self.foot_at(e.x);
+        if self.auto.take().is_some() {
+            self.again();
+            self.sound.level(1.0);
+        }
+        if let Some(over) = self.run.ended() {
+            if over < 0.6 {
+                return;
+            }
+            self.again();
+        }
+        self.run.step(foot, t);
+        self.answer(ctx);
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.t = t;
+        if self.auto.is_none() && t - self.touched > IDLE {
+            let quiet = match self.run.stage {
+                Stage::Bank => true,
+                _ => self.run.ended().is_some(),
+            };
+            if quiet {
+                self.auto = Some(Auto::new(t.to_bits()));
+                self.sound.level(0.7);
+            }
+        }
+        if let Some(a) = self.auto.as_mut() {
+            if self.run.ended().is_some_and(|o| o > 4.0) {
+                self.run.reset();
+                self.music.reset();
+                a.plan(t);
+            }
+            a.play(&mut self.run, t);
+        }
+        self.run.tick(t, dt);
+        self.answer(ctx);
+        let rate = if self.still { 6.0 } else { EXPOSURES };
+        let e = (t * rate).floor() as i64;
+        if e != self.exposure || self.drawn.is_none() {
+            self.exposure = e;
+            self.pose = Pose::of(&self.run);
+        }
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        if self.drawn != Some(self.exposure) {
+            let e = self.exposure;
+            self.draw_sheet(ctx, e);
+            self.drawn = Some(e);
+        }
+        let mut r = Rng::new(self.exposure as u64 ^ 0xF11C);
+        let k = if self.still { 0.0 } else { 1.0 };
+        let params = BackdropParams {
+            time: self.t as f32,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                (r.signed() * 0.8 * self.ppp * k) as f32,
+                (r.signed() * 0.6 * self.ppp * k) as f32,
+                0.0,
+                (self.exposure.rem_euclid(100_000)) as f32,
+                3.7,
+                (1.0 + 0.03 * r.signed() * k) as f32,
+                self.ppp as f32,
+                if self.still { 1.0 } else { 0.0 },
+            ],
+        };
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.camera
+            .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], &params);
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn save(&self) -> Option<String> {
+        Some(format!("{} {}", self.run.best, self.run.best_streak))
+    }
+
+    fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
+        let v: Vec<f64> = saved
+            .split_whitespace()
+            .filter_map(|s| s.parse().ok())
+            .filter(|x: &f64| x.is_finite())
+            .collect();
+        if let [best, streak, ..] = v[..] {
+            self.run.best = best.clamp(0.0, run::CREEK);
+            self.run.best_streak = streak.clamp(0.0, 10_000.0) as u32;
+        }
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        let w = self.size[0] as f64 / self.ppp;
+        let h = self.size[1] as f64 / self.ppp;
+        vec![
+            ("left".into(), [w * 0.25, h * 0.72]),
+            ("right".into(), [w * 0.75, h * 0.72]),
+        ]
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        let w = self.size[0] as f64 / self.ppp;
+        let h = self.size[1] as f64 / self.ppp;
+        let taps = (0..10)
+            .map(|i| {
+                let x = if i % 2 == 0 { 0.25 } else { 0.75 };
+                info::Stroke::tap(0.4 + i as f64 * 0.3, [w * x, h * 0.72])
+            })
+            .collect();
+        Some(info::Demo::new(
+            "A lizard running on water. Tap left, right, in time.",
+            taps,
+        ))
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&[
+            "A young basilisk crosses a creek at Corcovado, in Costa Rica, on the water. How does it stay up?",
+            "Each foot slaps the surface, strokes down to open a pocket of air, and comes out before the pocket closes on it.",
+            "The rules are above.",
+            "Tap left and right in turn, in time. The red flag is your furthest.",
+        ]))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "Pepitas Rojas",
+            maker: "Fernando Laverde",
+            place: "Bogotá",
+            year: 1979,
+        })
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        museum()
+    }
+
+    fn switches(&self) -> Vec<toy_kit::switches::Switch> {
+        toy_kit::switches::Switch::all(&run::RULES, &self.run.on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        if let Some(o) = self.run.on.get_mut(i) {
+            *o = on;
+        }
+    }
+}
+
+fn museum() -> Vec<info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Pepitas Rojas",
+            "Fernando Laverde, Bogotá, 1979",
+            "Puppets he made himself, moved a frame at a time at home, his son on the camera. Colours on white paper, few things on the set.",
+        )
+        .see(
+            "Read the Cinemateca issue on him",
+            "https://idartesencasa.gov.co/sites/default/files/libros_pdf/No.%2015%20-%20Febrero%20-%201985%20-%20Fernado%20Laverde.pdf",
+        ),
+        Exhibit::sound(
+            "The marimba",
+            "Costa Rica's national instrument, by decree, 1996",
+            "Wooden bars over resonators, each with a hole covered in pig's intestine that buzzes when the bar is struck.",
+        )
+        .see("Read about the marimba", "https://en.wikipedia.org/wiki/Marimba"),
+        Exhibit::real(
+            "Running on water",
+            "S. Tonia Hsieh and George Lauder, Harvard, 2004",
+            "They filmed young basilisks on a water track. Each step is a slap, a stroke and a recovery, the foot out before its air pocket collapses.",
+        )
+        .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC534722"),
+        Exhibit::place(
+            "Corcovado National Park, Osa Peninsula, Costa Rica",
+            "Sirena ranger station, on the Pacific",
+            "Common basilisks live along its rivers and streams. Walk a creek bank quietly and watch one run.",
+        )
+        .see(
+            "Read about the park",
+            "https://en.wikipedia.org/wiki/Corcovado_National_Park",
+        ),
+    ]
+}
+
+toy_kit::ios_shell!(Basilisk);
