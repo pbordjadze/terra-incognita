@@ -1,0 +1,3 @@
+{ "_": "The rules' switches: with bigger stones no longer falling faster, the updraft holds the stone however big it grows; with wet growth off, every new ring freezes white.", "size": [1170, 2532], "ppp": 3, "seconds": 30, "fps": 20,
+  "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] }, { "t": 1.5, "tap": "switches" }, { "t": 1.8, "switch": [0, false] }, { "t": 2.0, "switch": [1, false] } ],
+  "shots": [{ "t": 1.7, "name": "open" }, { "t": 10, "name": "held-up" }, { "t": 29.5, "name": "all-white" }] }
