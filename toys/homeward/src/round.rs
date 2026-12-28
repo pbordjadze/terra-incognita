@@ -1,0 +1,542 @@
+//! One forager's round on the salt pan, with no pictures: the ant comes out of the nest, wanders out in
+//! loops until it comes on a dead insect, waits while the reader points the way home, then runs its own home
+//! vector straight back and, where that vector ends, searches in widening loops for the hole (`walk.rs`).
+//! The reader's guess is drawn as a pencil line the length of the true way home; where it ends is the
+//! reader's mark, kept beside the nest for up to four players.
+//!
+//! The world is in metres: x east (right on the screen), y south (down), the nest at the origin. Angles are
+//! the screen's: 0 east, growing clockwise.
+
+use crate::walk::{self, Rng, Spiral};
+
+/// How fast the ant walks out, runs home and searches, metres a second of the toy's time (the real ant's
+/// walk is slower: SOURCES.md).
+pub const OUT_SPEED: f64 = 1.5;
+pub const RUN_SPEED: f64 = 2.8;
+pub const SEARCH_SPEED: f64 = 1.3;
+/// The distance a stride covers, metres of the toy's world: each is a step the ant counts.
+pub const STRIDE: f64 = 0.5;
+/// How long the reader has to point before the ant goes anyway, seconds.
+pub const AIM_MOST: f64 = 10.0;
+/// The ghost hand's guess, when no one points: this long into the aim it turns, this long it commits.
+pub const GHOST_TURN: f64 = 3.0;
+pub const GHOST_GO: f64 = 5.4;
+/// How long the round's end rests on the marks before the next ant comes out by itself.
+pub const REST: f64 = 6.0;
+/// Players told apart by their mark.
+pub const PLAYERS: usize = 4;
+
+/// The rules, as switches: the step count (off, the ant misjudges how far it walked, as on stilts or
+/// stumps), the sun compass (off, it runs home the wrong way), the search in loops (off, an ant that
+/// misses the nest wanders at random).
+pub const RULES: [&str; 3] = [
+    "Count the steps",
+    "Keep the sun's bearing",
+    "Search in loops",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    /// Out of the hole.
+    Emerge,
+    /// Wandering out for food.
+    Out,
+    /// Biting the dead insect.
+    Find,
+    /// Waiting while the reader points.
+    Aim,
+    /// Running the home vector, the pencil drawing beside it.
+    Run,
+    /// Searching where the vector ran out.
+    Search,
+    /// Down the hole.
+    Home,
+    /// The marks shown.
+    Rest,
+}
+
+/// What a frame did, for the sound and the haptics.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Happened {
+    pub strides: u32,
+    pub found: bool,
+    pub committed: bool,
+    pub home: bool,
+    pub marked: bool,
+    pub began: bool,
+    /// The pencil turned this frame by so much (radians).
+    pub turned: f64,
+    /// The pencil is drawing its line.
+    pub drawing: bool,
+}
+
+/// What the reader does to the round this frame.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Hands {
+    /// A lean the ant's wandering follows (world direction, length 0..1).
+    pub steer: [f64; 2],
+    /// Where the reader points the pencil (an angle), when they do.
+    pub aim: Option<f64>,
+    /// The reader let go: the pencil's way is chosen.
+    pub commit: bool,
+    /// A touch, shake or turn at the end: the next ant now.
+    pub next: bool,
+}
+
+pub struct Ant {
+    pub p: [f64; 2],
+    pub dir: f64,
+    /// Strides walked (the legs' phase).
+    pub stride: f64,
+    pub carrying: bool,
+    /// 0 down the hole .. 1 on the salt.
+    pub up: f64,
+}
+
+pub struct Round {
+    pub stage: Stage,
+    pub age: f64,
+    pub ant: Ant,
+    pub trace: Vec<[f64; 2]>,
+    pub walked: f64,
+    pub prey: Option<[f64; 2]>,
+    pub pickup: [f64; 2],
+    /// Where the ant thinks the nest is (its home vector's end).
+    pub est: [f64; 2],
+    pub aim: f64,
+    /// Whether anyone pointed this round (or the ghost hand did).
+    pub touched: bool,
+    pub ghost: bool,
+    /// How far the pencil's line has been drawn, and how long it will be.
+    pub drawn: f64,
+    pub home_len: f64,
+    pub search: Spiral,
+    pub search_path: Vec<[f64; 2]>,
+    /// Whose round: 0..PLAYERS.
+    pub player: usize,
+    /// Each player's latest mark, where their line ended (the nest at the origin).
+    pub marks: [Option<[f64; 2]>; PLAYERS],
+    /// The ants' own: where each of the last few home vectors ended.
+    pub ants: [Option<[f64; 2]>; PLAYERS],
+    pub on: [bool; 3],
+    pub rounds: u64,
+    wander: walk::Wander,
+    rng: Rng,
+    next_step: f64,
+}
+
+impl Round {
+    pub fn new(seed: u64) -> Round {
+        let mut r = Round {
+            stage: Stage::Emerge,
+            age: 0.0,
+            ant: Ant {
+                p: [0.0, 0.0],
+                dir: 0.0,
+                stride: 0.0,
+                carrying: false,
+                up: 0.0,
+            },
+            trace: Vec::with_capacity(512),
+            walked: 0.0,
+            prey: None,
+            pickup: [0.0, 0.0],
+            est: [0.0, 0.0],
+            aim: 0.0,
+            touched: false,
+            ghost: false,
+            drawn: 0.0,
+            home_len: 0.0,
+            search: Spiral::default(),
+            search_path: Vec::with_capacity(256),
+            player: 0,
+            marks: [None; PLAYERS],
+            ants: [None; PLAYERS],
+            on: [true; 3],
+            rounds: 0,
+            wander: walk::Wander::default(),
+            rng: Rng::new(seed),
+            next_step: STRIDE,
+        };
+        r.begin();
+        r
+    }
+
+    /// A new ant comes out of the hole.
+    pub fn begin(&mut self) {
+        self.stage = Stage::Emerge;
+        self.age = 0.0;
+        let dir = self.rng.range(-std::f64::consts::PI, std::f64::consts::PI);
+        self.ant = Ant {
+            p: [0.0, 0.0],
+            dir,
+            stride: 0.0,
+            carrying: false,
+            up: 0.0,
+        };
+        self.trace.clear();
+        self.trace.push([0.0, 0.0]);
+        self.search_path.clear();
+        self.walked = 0.0;
+        self.prey = None;
+        self.touched = false;
+        self.ghost = false;
+        self.drawn = 0.0;
+        self.home_len = 0.0;
+        self.next_step = STRIDE;
+        self.wander = walk::Wander::new(dir, &mut self.rng);
+    }
+
+    /// Runs the round `dt` seconds.
+    pub fn step(&mut self, dt: f64, hands: &Hands) -> Happened {
+        let mut h = Happened::default();
+        let dt = dt.clamp(0.0, 0.1);
+        self.age += dt;
+        match self.stage {
+            Stage::Emerge => self.emerge(dt),
+            Stage::Out => self.out(dt, hands, &mut h),
+            Stage::Find => self.find(dt, &mut h),
+            Stage::Aim => self.aiming(hands, &mut h),
+            Stage::Run => self.run(dt, &mut h),
+            Stage::Search => self.searching(dt, &mut h),
+            Stage::Home => self.home(dt, &mut h),
+            Stage::Rest => {
+                if hands.next || self.age > REST {
+                    self.rounds += 1;
+                    self.begin();
+                    h.began = true;
+                }
+            }
+        }
+        h
+    }
+
+    fn to(&mut self, s: Stage) {
+        self.stage = s;
+        self.age = 0.0;
+    }
+
+    fn emerge(&mut self, dt: f64) {
+        self.ant.up = (self.ant.up + dt / 0.9).min(1.0);
+        if self.age > 1.0 {
+            self.to(Stage::Out);
+        }
+    }
+
+    /// Moves the ant `d` metres along its heading, counting strides.
+    fn walk(&mut self, d: f64, h: &mut Happened) {
+        let (s, c) = self.ant.dir.sin_cos();
+        self.ant.p = [self.ant.p[0] + c * d, self.ant.p[1] + s * d];
+        self.ant.stride += d / STRIDE;
+        self.walked += d;
+        while self.walked >= self.next_step {
+            self.next_step += STRIDE;
+            h.strides += 1;
+        }
+    }
+
+    fn out(&mut self, dt: f64, hands: &Hands, h: &mut Happened) {
+        let far = len(self.ant.p);
+        self.ant.dir = self
+            .wander
+            .turn(self.ant.dir, self.ant.p, hands.steer, dt, &mut self.rng);
+        self.walk(OUT_SPEED * dt, h);
+        if dist(*self.trace.last().unwrap_or(&[0.0, 0.0]), self.ant.p) > 0.2
+            && self.trace.len() < 600
+        {
+            self.trace.push(self.ant.p);
+        }
+        // the dead insect lies ahead once it has come far enough (and always, given long enough)
+        let ready = (self.walked > 17.0 && far > 8.0) || self.age > 22.0;
+        if ready && self.prey.is_none() {
+            let (s, c) = self.ant.dir.sin_cos();
+            self.prey = Some([self.ant.p[0] + c * 0.9, self.ant.p[1] + s * 0.9]);
+        }
+        if let Some(q) = self.prey {
+            // it walks to it
+            let want = (q[1] - self.ant.p[1]).atan2(q[0] - self.ant.p[0]);
+            self.ant.dir += wrap(want - self.ant.dir) * (dt * 6.0).min(1.0);
+            if dist(q, self.ant.p) < 0.2 {
+                self.pickup = self.ant.p;
+                self.ant.carrying = true;
+                h.found = true;
+                self.to(Stage::Find);
+            }
+        }
+    }
+
+    fn find(&mut self, _dt: f64, h: &mut Happened) {
+        let _ = h;
+        if self.age > 0.9 {
+            self.aim = self.ant.dir;
+            self.prey = None;
+            self.to(Stage::Aim);
+        }
+    }
+
+    fn aiming(&mut self, hands: &Hands, h: &mut Happened) {
+        let want = if let Some(a) = hands.aim {
+            self.touched = true;
+            self.ghost = false;
+            Some(a)
+        } else if !self.touched && self.age > GHOST_TURN {
+            // no one is pointing: the ghost hand has a go, close but not exact
+            self.ghost = true;
+            let home = (-self.pickup[1]).atan2(-self.pickup[0]);
+            let guess = home + 0.38 * (self.rounds as f64 * 2.4).sin();
+            let k = ((self.age - GHOST_TURN) / 1.6).min(1.0);
+            Some(self.aim + wrap(guess - self.aim) * k * 0.25)
+        } else {
+            None
+        };
+        if let Some(a) = want {
+            let d = wrap(a - self.aim);
+            h.turned = d;
+            self.aim = wrap(self.aim + d);
+        }
+        let go = (hands.commit && self.touched)
+            || (self.ghost && self.age > GHOST_GO)
+            || self.age > AIM_MOST;
+        if go {
+            self.commit(h);
+        }
+    }
+
+    /// The pencil's way is chosen: the ant reckons its own way home, and both set off.
+    fn commit(&mut self, h: &mut Happened) {
+        h.committed = true;
+        let home = [-self.pickup[0], -self.pickup[1]];
+        self.home_len = len(home);
+        let true_dir = home[1].atan2(home[0]);
+        // the ant's own small errors (SOURCES.md), and what a rule switched off does to them
+        let mut a = true_dir + self.rng.gauss() * 0.045;
+        let mut l = self.home_len * (1.0 + self.rng.gauss() * 0.04);
+        if !self.on[0] {
+            let k = if self.rng.next() < 0.5 { 0.55 } else { 1.5 };
+            l = self.home_len * k;
+        }
+        if !self.on[1] {
+            a = true_dir
+                + self.rng.range(1.2, 2.6) * if self.rng.next() < 0.5 { 1.0 } else { -1.0 };
+        }
+        let (s, c) = a.sin_cos();
+        self.est = [self.pickup[0] + c * l, self.pickup[1] + s * l];
+        self.ant.dir = a;
+        self.to(Stage::Run);
+    }
+
+    fn run(&mut self, dt: f64, h: &mut Happened) {
+        let d = RUN_SPEED * dt;
+        if self.drawn < self.home_len {
+            self.drawn = (self.drawn + d).min(self.home_len);
+            h.drawing = true;
+        }
+        let left = dist(self.ant.p, self.est);
+        self.walk(d.min(left), h);
+        if left <= d && self.drawn >= self.home_len {
+            self.ants[(self.rounds as usize) % PLAYERS] = Some(self.est);
+            self.search = Spiral::new(self.est, self.ant.dir, &mut self.rng);
+            self.search_path.push(self.ant.p);
+            if !self.ghost {
+                self.marks[self.player] = Some(self.line_end());
+                h.marked = true;
+            }
+            self.to(Stage::Search);
+        }
+    }
+
+    fn searching(&mut self, dt: f64, h: &mut Happened) {
+        let nest_near = len(self.ant.p) < 0.25;
+        if nest_near {
+            h.home = true;
+            self.to(Stage::Home);
+            return;
+        }
+        let looping = self.on[2];
+        self.ant.dir = self.search.turn(
+            self.ant.p,
+            self.ant.dir,
+            looping,
+            self.age,
+            dt,
+            &mut self.rng,
+        );
+        self.walk(SEARCH_SPEED * dt, h);
+        if dist(*self.search_path.last().unwrap_or(&self.est), self.ant.p) > 0.15
+            && self.search_path.len() < 600
+        {
+            self.search_path.push(self.ant.p);
+        }
+        // without its loops the ant may never find it: the round ends with it still looking
+        if !looping && self.age > 9.0 {
+            self.end_round();
+        }
+    }
+
+    fn home(&mut self, dt: f64, h: &mut Happened) {
+        let _ = h;
+        self.ant.up = (self.ant.up - dt / 0.5).max(0.0);
+        self.ant.p = [self.ant.p[0] * 0.9, self.ant.p[1] * 0.9];
+        if self.age > 0.6 {
+            self.end_round();
+        }
+    }
+
+    fn end_round(&mut self) {
+        if !self.ghost {
+            self.player = (self.player + 1) % PLAYERS;
+        }
+        self.to(Stage::Rest);
+    }
+
+    /// Where the pencil's line ends now (or will, once drawn).
+    pub fn line_end(&self) -> [f64; 2] {
+        let (s, c) = self.aim.sin_cos();
+        [
+            self.pickup[0] + c * self.drawn,
+            self.pickup[1] + s * self.drawn,
+        ]
+    }
+
+    /// Every number finite and in reach (a restore of garbage, a long hitch).
+    pub fn sane(&self) -> bool {
+        let ok = |p: [f64; 2]| {
+            p[0].is_finite() && p[1].is_finite() && p[0].abs() < 1e4 && p[1].abs() < 1e4
+        };
+        ok(self.ant.p) && self.aim.is_finite() && self.ant.dir.is_finite()
+    }
+
+    /// The marks and whose turn it is, as text to keep (the rest begins afresh).
+    pub fn save(&self) -> String {
+        let mut s = format!("homeward 1 {} {}", self.player, self.rounds);
+        for m in self.marks.iter().chain(self.ants.iter()) {
+            match m {
+                Some(p) => s.push_str(&format!(" {:.3} {:.3}", p[0], p[1])),
+                None => s.push_str(" - -"),
+            }
+        }
+        s
+    }
+
+    pub fn restore(&mut self, saved: &str) {
+        let w: Vec<&str> = saved.split_whitespace().collect();
+        if w.len() != 4 + 4 * PLAYERS || w[0] != "homeward" || w[1] != "1" {
+            return;
+        }
+        let Ok(player) = w[2].parse::<usize>() else {
+            return;
+        };
+        let Ok(rounds) = w[3].parse::<u64>() else {
+            return;
+        };
+        let mut got = [None; 2 * PLAYERS];
+        for (i, g) in got.iter_mut().enumerate() {
+            let (x, y) = (w[4 + 2 * i].parse::<f64>(), w[5 + 2 * i].parse::<f64>());
+            if let (Ok(x), Ok(y)) = (x, y) {
+                if x.is_finite() && y.is_finite() && x.abs() < 500.0 && y.abs() < 500.0 {
+                    *g = Some([x, y]);
+                }
+            }
+        }
+        self.player = player % PLAYERS;
+        self.rounds = rounds % 1_000_000;
+        self.marks.copy_from_slice(&got[..PLAYERS]);
+        self.ants.copy_from_slice(&got[PLAYERS..]);
+    }
+}
+
+pub fn len(v: [f64; 2]) -> f64 {
+    (v[0] * v[0] + v[1] * v[1]).sqrt()
+}
+
+pub fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+    len([a[0] - b[0], a[1] - b[1]])
+}
+
+/// An angle into -π..π.
+pub fn wrap(a: f64) -> f64 {
+    if !a.is_finite() {
+        return 0.0;
+    }
+    let t = std::f64::consts::TAU;
+    (a + std::f64::consts::PI).rem_euclid(t) - std::f64::consts::PI
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn play(r: &mut Round, secs: f64, hands: &Hands) -> Vec<Happened> {
+        let mut out = Vec::new();
+        let mut t = 0.0;
+        while t < secs {
+            out.push(r.step(1.0 / 60.0, hands));
+            t += 1.0 / 60.0;
+        }
+        out
+    }
+
+    #[test]
+    fn left_alone_a_round_runs_out_and_home_and_begins_again() {
+        for seed in 1..12 {
+            let mut r = Round::new(seed);
+            let h = play(&mut r, 80.0, &Hands::default());
+            assert!(h.iter().any(|h| h.found), "seed {seed} never found food");
+            assert!(h.iter().any(|h| h.home), "seed {seed} never got home");
+            assert!(h.iter().any(|h| h.began), "seed {seed} never began again");
+            assert!(r.sane());
+        }
+    }
+
+    #[test]
+    fn the_food_is_out_of_sight_of_the_nest() {
+        for seed in 1..20 {
+            let mut r = Round::new(seed);
+            play(&mut r, 30.0, &Hands::default());
+            assert!(len(r.pickup) > 6.0, "seed {seed}: {:?}", r.pickup);
+        }
+    }
+
+    #[test]
+    fn a_reader_pointing_home_marks_close_to_the_nest() {
+        let mut r = Round::new(3);
+        while r.stage != Stage::Aim {
+            r.step(1.0 / 60.0, &Hands::default());
+        }
+        let home = (-r.pickup[1]).atan2(-r.pickup[0]);
+        let hands = Hands {
+            aim: Some(home),
+            commit: true,
+            ..Default::default()
+        };
+        r.step(1.0 / 60.0, &hands);
+        r.step(1.0 / 60.0, &hands);
+        play(&mut r, 20.0, &Hands::default());
+        let m = r.marks[0].expect("a mark");
+        assert!(len(m) < 0.1, "{m:?}");
+        assert_eq!(r.player, 1);
+    }
+
+    #[test]
+    fn restore_takes_its_own_and_refuses_garbage() {
+        let mut r = Round::new(5);
+        r.marks[2] = Some([1.5, -2.0]);
+        r.player = 3;
+        let s = r.save();
+        let mut q = Round::new(9);
+        q.restore(&s);
+        assert_eq!(q.player, 3);
+        assert_eq!(q.marks[2], Some([1.5, -2.0]));
+        for junk in [
+            "",
+            "homeward",
+            "homeward 1 x y",
+            "nan nan nan",
+            &"9 ".repeat(40),
+        ] {
+            let mut q = Round::new(9);
+            q.restore(junk);
+            assert!(q.sane());
+        }
+    }
+}

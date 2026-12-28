@@ -1,0 +1,6 @@
+{"audio": true, "_": "The phone's compass points the pencil: the ant finds its fly, then the reader turns, the pencil swings with them and plucks the 'ud as it goes; held still a moment, the way is chosen and the ant and the line set off. Passed on, the next player's ant comes out.", "size": [1179, 2556],
+  "ppp": 3, "seconds": 34, "fps": 18, 
+  "events": [{"t": 0.0, "gravity": [0, -0.6, -0.8],
+  "heading": 10}, {"t": 14.8, "heading": 100, "for": 2.0}, {"t": 17.0, "heading": 160, "for": 1.5}],
+  "shots": [{"t": 14.5, "name": "found"}, {"t": 16.0, "name": "turning"}, {"t": 18.6, "name": "pointed"}, {"t": 21.5, "name": "running"}, {"t": 27, "name": "marked"}],
+  "film": {"from": 13, "to": 30, "every": 0.0556}}

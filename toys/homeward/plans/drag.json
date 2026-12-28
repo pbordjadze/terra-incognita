@@ -1,0 +1,7 @@
+{"audio": true, "_": "No compass (a desktop browser): a finger drags the pencil round to point, and lets go; the line is drawn and the mark set. Then a tap starts the next player's round, and their finger held beside the ant draws its walk out that way.", "size": [1179, 2556],
+  "ppp": 3, "seconds": 34, "fps": 18, 
+  "events": [{"t": 15.0, "drag": [[300, 640], [80, 300]],
+  "for": 1.5}, {"t": 24.0, "tap": [195, 400]}, {"t": 26.5, "hold": [360, 300],
+  "for": 6.0}],
+  "shots": [{"t": 15.8, "name": "dragging"}, {"t": 19, "name": "drawn"}, {"t": 23, "name": "marks"}, {"t": 31, "name": "steered"}],
+  "film": {"from": 14, "to": 34, "every": 0.0556, "fingers": true}}
