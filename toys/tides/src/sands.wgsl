@@ -51,13 +51,15 @@ fn mount_church(y: f32) -> f32 {
 fn mount_shape(q: vec2<f32>) -> f32 {
   let x = q.x + 0.02;
   let y = q.y;
-  if (y < -0.01 || y > 1.0) { return 0.0; }
+  if (y < -0.05 || y > 1.0) { return 0.0; }
   let west = x > 0.0;
   let jag = 0.008 * sin(x * 37.0) + 0.006 * sin(x * 91.0 + 1.0);
   var e = max(mount_rock(y - jag, west), mount_abbey(y, west));
   if (y > 0.5) { e = max(e, mount_church(y)); }
-  if (y < 0.035) { e = max(e, mount_rock(0.0, west) * 1.04 + 0.015 * sin(x * 40.0)); }
-  return smoothstep(-0.006, 0.006, e - abs(x));
+  if (y < 0.035) { e = max(e, mount_rock(0.0, west) * 1.04 + 0.015 * sin(x * 40.0) - y * 1.6); }
+  // its foot rubbed into the sand, unevenly, not cut along a line
+  let foot = smoothstep(-0.045, 0.03, y + 0.012 * sin(x * 29.0) + 0.008 * sin(x * 71.0 + 2.0));
+  return smoothstep(-0.006, 0.006, e - abs(x)) * foot;
 }
 
 fn sky(px: vec2<f32>, y: f32, k: f32) -> vec3<f32> {
