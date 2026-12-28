@@ -250,14 +250,3 @@ mod tests {
         assert!(e.len() <= 30 && !e.is_empty());
     }
 }
-
-#[cfg(test)]
-mod show {
-    #[test]
-    fn print_the_check_day() {
-        let d = super::day_of(toy_kit::gift::CHECK_DAY) as i64;
-        for k in [0, 1, 2, 3, 10, 30, 60, 120, 200] {
-            println!("+{k}: {:?} {:?}", super::day(d + k), super::lying(d + k));
-        }
-    }
-}

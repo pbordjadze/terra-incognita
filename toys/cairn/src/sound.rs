@@ -214,11 +214,11 @@ impl Synth for Voice {
                 l += s * (1.0 - 0.5 * pan);
                 r += s * (0.5 + 0.5 * pan);
             }
-            let harp = 0.06;
+            let harp = 0.3;
             // the wind's rush, brighter as it rises
             let white = self.noise.white();
             let pink = self.pink.tick(white);
-            let rush = self.rush.tick(pink, 250.0 + 900.0 * wind, 1.2, sr).band * wind * 0.22;
+            let rush = self.rush.tick(pink, 250.0 + 900.0 * wind, 1.2, sr).band * wind * 0.8;
             l = l * harp + rush;
             r = r * harp + rush * 0.9;
             for c in self.clacks.iter_mut() {
@@ -238,14 +238,30 @@ impl Synth for Voice {
                 for (m, f) in c.modes.iter_mut().zip([1.0, 1.63, 2.41]) {
                     v += m.tick(exc, c.hz * f, 0.06, sr).band;
                 }
-                let v = rest(v * c.vel * fall(c.age, tau) * 1.4);
+                // (the modes ring at about 1/q: a twelfth keeps a hard knock under the harp's own peak)
+                let v = rest(v * c.vel * fall(c.age, tau) * 0.08);
                 l += v * (0.5 - 0.5 * c.pan);
                 r += v * (0.5 + 0.5 * c.pan);
                 if c.age > 0.6 {
                     c.vel = 0.0;
                 }
             }
-            toy_kit::voice::put(frame, l, r);
+            toy_kit::voice::put(frame, limit(l), limit(r));
         }
+    }
+}
+
+/// The bus's last guard: untouched below 0.8, then bent so nothing passes full scale (many stones knocking
+/// at once can sum past it).
+fn limit(x: f32) -> f32 {
+    let a = x.abs();
+    if a < 0.8 || !a.is_finite() {
+        if a.is_finite() {
+            x
+        } else {
+            0.0
+        }
+    } else {
+        x.signum() * (0.8 + 0.2 * ((a - 0.8) / 0.2).tanh())
     }
 }

@@ -122,7 +122,7 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   let bevel = 1.0 - round;
   let crack = cells2(q * 4.0 + s.b.y * 23.0);
   // granite, coarse: pink feldspar (dark to the silver), grey quartz, a speck of mica
-  var alb = 0.36 + 0.12 * s.b.y + 0.06 * (fbm(q * 9.0 + s.b.y * 30.0) - 0.5);
+  var alb = 0.26 + 0.24 * fract(s.b.y * 7.31) + 0.06 * (fbm(q * 9.0 + s.b.y * 30.0) - 0.5);
   alb += 0.07 * smoothstep(0.6, 0.85, noise(grain * 1.4)) - 0.08 * smoothstep(0.82, 0.95, noise(grain * 2.9 + 4.0));
   // lichen with the years: grey crust pale, the map lichen's yellow dark, ringed black
   let age = s.b.z;
@@ -139,11 +139,11 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
     alb = mix(alb, 0.08, ring * 0.4);
   }
   let lit = max(dot(nrm, normalize(u.sun.xyz)), 0.0) * (1.0 - 0.85 * dark) * cloud(i.w);
-  let sky = 0.2 + 0.28 * max(nrm.y, 0.0) + 0.06 * nrm.z;
+  let sky = 0.1 + 0.5 * max(nrm.y, 0.0) + 0.12 * nrm.z;
   var e = alb * (sky + 1.1 * lit * u.sun.w);
   e *= 1.0 - 0.5 * smoothstep(0.05, 0.0, crack.y - crack.x) * step(0.7, crack.z);
   // where it meets what it rests on, and its underside
-  e *= 0.3 + 0.7 * smoothstep(0.0, 0.028, depth);
+  e *= mix(1.0, 0.3 + 0.7 * smoothstep(0.0, 0.03, depth), smoothstep(0.2, -0.4, fw.y));
   e *= 1.0 - 0.5 * max(-fw.y, 0.0) * (1.0 - bevel);
   // snow lying along its upper faces, rime grown on its windward ones
   let wind = 0.6 + 0.4 * noise(vec2<f32>(q.x * 30.0, q.y * 30.0) + s.b.y * 40.0);

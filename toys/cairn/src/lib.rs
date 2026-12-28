@@ -480,22 +480,6 @@ impl Toy for Cairn {
             }
         }
         self.physics(dt);
-        if std::env::var("CAIRN_DBG").is_ok() && (t * 4.0).fract() < dt * 4.0 {
-            for i in self.heap.loose() {
-                if self.heap.metas[i].who == Who::Mine {
-                    let b = &self.heap.world.bodies[i];
-                    eprintln!(
-                        "t {t:.2} mine at {:?} asleep {} n {} v {:?} w {:.4} wind {:.1}",
-                        b.p,
-                        b.asleep,
-                        self.heap.count(),
-                        b.v,
-                        b.w,
-                        self.wind_now()
-                    );
-                }
-            }
-        }
         let want = if self.hand.is_none() && self.passage.is_none() && self.mine_rests() {
             1.0
         } else {

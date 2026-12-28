@@ -69,7 +69,7 @@ fn arrow(px: vec2<f32>) -> vec2<f32> {
   let c = (i.uv - 0.5) * vec2<f32>(1.0, u.full.y / u.full.x);
   let off = dot(c, c);
   var light = textureSample(neg, samp, i.uv).r;
-  let blur = 0.0022 + 0.007 * off;
+  let blur = 0.0014 + 0.008 * off;
   light = mix(light, 0.25 * (textureSample(neg, samp, i.uv + vec2(blur, 0.0)).r + textureSample(neg, samp, i.uv - vec2(blur, 0.0)).r
     + textureSample(neg, samp, i.uv + vec2(0.0, blur)).r + textureSample(neg, samp, i.uv - vec2(0.0, blur)).r), 0.7);
   let raw = light;
