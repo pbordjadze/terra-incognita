@@ -2,7 +2,12 @@
 // paint wasn't mixed through, its edges ragged where the bristles splay, and, as the brush runs out toward
 // the stroke's end, dry: the bristles leave streaks with the paper between them. Each stroke is one
 // instance: from `a` to `b` (px), half as wide as `w`, its own seed, how dry it runs (`dry`), how ragged its
-// edges are (`rag`), its colour (straight, alpha its cover).
+// edges are (`rag`), its colour (straight, alpha its cover), and how it was laid (`look`: x 1 for a flat wash,
+// y the strength of the fine bristle marks a wash keeps).
+//
+// A wash is how the film's large areas sit (its sky, its ground, a coat): a loaded brush pulled across in
+// one go, the paint opaque and even, keeping only fine low streaks of the bristles along the pull, no dry
+// gaps, a clean edge. The broken, dry stroke is for dust and scumble.
 
 struct U { size: vec2<f32>, ppp: f32, _p: f32 };
 @group(0) @binding(0) var<uniform> u: U;
@@ -12,6 +17,7 @@ struct S {
   @location(1) b: vec2<f32>,
   @location(2) wsdr: vec4<f32>,
   @location(3) color: vec4<f32>,
+  @location(4) look: vec4<f32>,
 };
 struct O {
   @builtin(position) pos: vec4<f32>,
@@ -19,6 +25,7 @@ struct O {
   @location(1) wsdr: vec4<f32>,
   @location(2) color: vec4<f32>,
   @location(3) len: f32,
+  @location(4) look: vec4<f32>,
 };
 
 @vertex fn vs_main(@builtin(vertex_index) vi: u32, s: S) -> O {
@@ -39,6 +46,7 @@ struct O {
   o.wsdr = s.wsdr;
   o.color = s.color;
   o.len = len;
+  o.look = s.look;
   return o;
 }
 
@@ -69,7 +77,7 @@ fn n2(p: vec2<f32>) -> f32 {
   let t = x / len;
 
   // the brush's width: full where it went down, lifting off toward the end
-  let lift = mix(1.0, 0.6, smoothstep(0.72, 1.08, t));
+  let lift = mix(mix(1.0, 0.6, smoothstep(0.72, 1.08, t)), 1.0, clamp(i.look.x, 0.0, 1.0));
   // the edges, ragged where the bristles splay (in px along, so a long stroke is no smoother)
   let wob = (n1(x / (w * 2.2) + seed * 17.0) - 0.5) * 0.35 + (n1(x / max(w * 0.35, 1.5 * ppp) + seed * 5.0) - 0.5) * 0.3 + (n1(x / (1.2 * ppp) + seed * 3.0) - 0.5) * 0.12;
   let edge = lift * (1.0 - rag * (0.18 + wob));
@@ -92,12 +100,17 @@ fn n2(p: vec2<f32>) -> f32 {
   // at the ragged edge the bristles also part a little
   let side = smoothstep(0.55, 1.0, abs(v)) * rag * 0.5;
   let gap = select(streak, 1.0, out <= 0.0) * (1.0 - side * (1.0 - bristle));
-  let a = cover * gap * i.color.a;
+  let wash = clamp(i.look.x, 0.0, 1.0);
+  let a = cover * mix(gap, 1.0, wash) * i.color.a;
 
   // the colour: not mixed quite through (lighter and darker runs of pigment along the bristles), a
   // touch more pigment where the brush first pressed down
-  let runs = (clump - 0.5) * 0.1 + (bristle - 0.5) * 0.05;
-  let press = 1.0 - 0.06 * (1.0 - smoothstep(0.0, 0.25, t));
+  // a wash keeps only the bristles' fine marks along the pull, and the brush's gentle fading as it goes
+  let fine = n2(vec2<f32>(i.q.y / (0.7 * ppp) + seed * 13.0, x / (w * 14.0) + seed));
+  let runs_dry = (clump - 0.5) * 0.1 + (bristle - 0.5) * 0.05;
+  let runs_wash = ((fine - 0.5) * 0.7 + (clump - 0.5) * 0.3) * i.look.y + (t - 0.5) * 0.02;
+  let runs = mix(runs_dry, runs_wash, wash);
+  let press = 1.0 - 0.06 * (1.0 - wash) * (1.0 - smoothstep(0.0, 0.25, t));
   let rgb = clamp(i.color.rgb * (1.0 + runs) * press, vec3<f32>(0.0), vec3<f32>(1.0));
   return vec4<f32>(rgb * a, a);
 }

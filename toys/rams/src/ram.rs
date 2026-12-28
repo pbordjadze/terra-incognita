@@ -24,10 +24,13 @@ pub struct Pose {
     pub down: f64,
     /// Its head turned to show its horns (−1..1).
     pub turn: f64,
-    /// Its coat: 0 or 1 (one a little greyer than the other).
+    /// Its coat: 0 (the near player's: cinnamon, amber horns) or 1 (the far player's: ash, pale horns).
     pub coat: u8,
     /// How fast it goes (m/s): the gait's reach.
     pub speed: f64,
+    /// Tumbling over: rolled about its length (radians), and turned as it goes.
+    pub roll: f64,
+    pub spin: f64,
 }
 
 /// A part: a capsule from `a` to `b` (ram's frame: f forward, y right, z up; m), radius `r`.
@@ -41,8 +44,9 @@ struct Part {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
+    /// The torso, painted as one shape
+    Body,
     Coat,
-    Belly,
     Rump,
     Leg,
     Muzzle,
@@ -76,10 +80,10 @@ fn figure(p: &Pose) -> Vec<Part> {
     legs(p, &mut parts, hip, rear);
     // the body: haunch, barrel and chest, the barrel widest, as a sheep is from above
     for (a, b, r, kind) in [
-        ([-1.2, 0.0, 0.74], [-0.62, 0.0, 0.76], 0.22, Kind::Belly),
-        ([-1.25, 0.0, 0.83], [-1.05, 0.0, 0.84], 0.2, Kind::Coat),
-        ([-1.02, 0.0, 0.86], [-0.82, 0.0, 0.87], 0.25, Kind::Coat),
-        ([-0.78, 0.0, 0.88], [-0.56, 0.0, 0.9], 0.2, Kind::Coat),
+        ([-1.2, 0.0, 0.74], [-0.62, 0.0, 0.76], 0.22, Kind::Body),
+        ([-1.25, 0.0, 0.83], [-1.05, 0.0, 0.84], 0.2, Kind::Body),
+        ([-1.02, 0.0, 0.86], [-0.82, 0.0, 0.87], 0.25, Kind::Body),
+        ([-0.78, 0.0, 0.88], [-0.56, 0.0, 0.9], 0.2, Kind::Body),
     ] {
         parts.push(Part {
             a: up(a),
@@ -216,23 +220,31 @@ struct Coat {
     muzzle: [f32; 3],
 }
 
+/// Each player's ram's own colours (sRGB hex): its coat lit and in shade, its horns lit and in shade.
+/// The near player's is a cinnamon ram with amber horns; the far player's an ash-grey ram with pale
+/// horns; real bighorns run from dark brown to pale grey-brown. Its score and its thumb's mark are the same.
+pub const TEAM: [[u32; 4]; 2] = [
+    [0xb8703a, 0x55301a, 0xe9a640, 0x9a6422],
+    [0x9d958c, 0x3c3838, 0xf1ead8, 0xa69e8c],
+];
+
 fn coat(which: u8) -> Coat {
-    let (lit, shade) = if which == 0 {
-        (hex(0xb88a5c), hex(0x4f3627))
-    } else {
-        (hex(0xab8d6c), hex(0x4a3c33))
-    };
+    let t = TEAM[(which as usize).min(1)];
     Coat {
-        lit,
-        shade,
+        lit: hex(t[0]),
+        shade: hex(t[1]),
         belly: hex(0xd9cbb0),
         rump: hex(0xefe6d3),
-        leg: hex(0x4c3a2e),
-        horn: hex(0xd2b787),
-        horn_shade: hex(0x8a6e4c),
-        ring: hex(0x6e5640),
+        leg: scale3(hex(t[1]), 0.95),
+        horn: hex(t[2]),
+        horn_shade: hex(t[3]),
+        ring: scale3(hex(t[3]), 0.7),
         muzzle: hex(0xe6dcc6),
     }
+}
+
+fn scale3(c: [f32; 3], k: f32) -> [f32; 3] {
+    [c[0] * k, c[1] * k, c[2] * k]
 }
 
 /// The shadow on the stone: a cool violet grey, as a painter mixes it.
@@ -240,9 +252,29 @@ pub const SHADE: u32 = 0x857a80;
 /// The printer's line under the paint.
 const PRINT: u32 = 0x33261d;
 
-/// Paints the ram: its shadow on the rock, the printed line, the parts in gouache from the lowest up.
+/// Turns the figure as it tumbles: rolled about its length through its middle, then turned.
+fn tumble(parts: &mut [Part], p: &Pose) {
+    if p.roll == 0.0 && p.spin == 0.0 {
+        return;
+    }
+    let c = [-0.75, 0.0, 0.6];
+    let (cr, sr) = (p.roll.cos(), p.roll.sin());
+    let turn = |q: [f64; 3]| {
+        let (y, z) = (q[1] - c[1], q[2] - c[2]);
+        let q = [q[0], c[1] + y * cr - z * sr, c[2] + y * sr + z * cr];
+        yaw(q, c, p.spin)
+    };
+    for part in parts {
+        part.a = turn(part.a);
+        part.b = turn(part.b);
+    }
+}
+
+/// Paints the ram: its shadow on the rock, then the parts in gouache from the lowest up, each a wash
+/// modelled from its shade into the sun's side, the torso as one shape, the printed line under it.
 pub fn paint(h: &mut Hand, v: &View, p: &Pose) {
-    let parts = figure(p);
+    let mut parts = figure(p);
+    tumble(&mut parts, p);
     let shrink = 1.0 / (1.0 + p.down * 0.12);
     shadow(h, v, p, &parts);
     // the parts, lowest first, so the higher cover the lower as the camera above sees
@@ -261,73 +293,210 @@ pub fn paint(h: &mut Hand, v: &View, p: &Pose) {
         let w = world(p, q);
         v.up(w[0], w[1], w[2].max(0.0) * shrink)
     };
-    // the printed line: thin, black, crisp, the computer's drawing under the paint
-    h.rag = 0.05;
+    let c = coat(p.coat);
+    let sun = [-v.across[0], -v.across[1]];
+    // upside down, the camera sees its pale belly
+    let belly_up = p.roll.cos() < -0.2;
+    let mut body_done = false;
+    // the printed line first, round every part but the legs, the paint laid over it
+    h.wash = 0.0;
+    h.rag = 0.08;
     h.dry = 0.0;
-    let print = hex(PRINT);
     for &(_, i) in &order {
         let q = &parts[i];
-        if q.kind == Kind::Leg {
+        if q.kind == Kind::Leg || q.kind == Kind::Body {
+            continue;
+        }
+        let r = v.len(q.r) * shrink;
+        h.stroke(screen(q.a), screen(q.b), r + v.ppp * 0.6, hex(PRINT), 0.9);
+    }
+    h.wash = 1.0;
+    h.grain = 0.07;
+    h.mixing = 0.02;
+    h.dry = 0.0;
+    for &(_, i) in &order {
+        let q = &parts[i];
+        if q.kind == Kind::Body {
+            if !body_done {
+                body_done = true;
+                let (lit, shade) = if belly_up {
+                    (c.belly, mix(c.belly, c.shade, 0.5))
+                } else {
+                    (c.lit, c.shade)
+                };
+                torso(h, v, &parts, &screen, shrink, lit, shade, sun);
+            }
             continue;
         }
         let (a, b) = (screen(q.a), screen(q.b));
         let r = v.len(q.r) * shrink;
-        outline(h, a, b, r * 0.97, v.ppp * 0.4, print);
-    }
-    let c = coat(p.coat);
-    let sun = [-v.across[0], -v.across[1]];
-    for &(_, i) in &order {
-        let q = &parts[i];
-        let (a, b) = (screen(q.a), screen(q.b));
-        let r = v.len(q.r) * shrink;
         let (lit, shade) = match q.kind {
-            Kind::Coat => (c.lit, c.shade),
-            Kind::Belly => (mix(c.shade, c.belly, 0.4), c.shade),
+            Kind::Body | Kind::Coat => (c.lit, c.shade),
             Kind::Rump => (c.rump, mix(c.rump, c.shade, 0.35)),
-            Kind::Leg => (mix(c.leg, c.lit, 0.3), c.leg),
+            Kind::Leg => (mix(c.leg, c.lit, 0.35), c.leg),
             Kind::Muzzle => (c.muzzle, mix(c.muzzle, c.shade, 0.4)),
             Kind::Horn => (c.horn, c.horn_shade),
         };
-        h.rag = if q.kind == Kind::Horn { 0.3 } else { 0.55 };
-        h.dry = 0.3;
-        let brush = (r * 0.24).max(v.ppp * 1.1);
-        h.capsule(
-            a,
-            b,
-            r,
-            brush,
-            |rng, at| {
-                let lit_k = sunward(a, b, r, at, sun);
-                mix(shade, lit, lit_k + rng.signed() * 0.08)
-            },
-            1.0,
-        );
+        part(h, a, b, r, lit, shade, sun);
         if q.kind == Kind::Horn {
             // the horn's yearly rings, a dark line across it
             let m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
             let d = [b[0] - a[0], b[1] - a[1]];
             let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
             let n = [-d[1] / l * r, d[0] / l * r];
-            h.rag = 0.2;
+            h.wash = 0.0;
+            h.rag = 0.1;
             h.stroke(
-                [m[0] - n[0] * 0.8, m[1] - n[1] * 0.8],
-                [m[0] + n[0] * 0.8, m[1] + n[1] * 0.8],
-                v.ppp * 0.6,
+                [m[0] - n[0] * 0.75, m[1] - n[1] * 0.75],
+                [m[0] + n[0] * 0.75, m[1] + n[1] * 0.75],
+                v.ppp * 0.5,
                 c.ring,
-                0.7,
+                0.65,
             );
+            h.wash = 1.0;
         }
     }
     // the eye and the dark of the nostrils, touched in last with a small brush
-    let skull = parts
+    let tip = parts
         .iter()
         .find(|q| q.kind == Kind::Muzzle)
         .map(|q| q.b)
         .unwrap_or([0.0; 3]);
-    let tip = screen(skull);
-    h.rag = 0.2;
-    h.dry = 0.0;
-    h.dab(tip, v.ppp * 1.6, v.along, hex(0x2b2420), 0.9);
+    h.rag = 0.1;
+    h.dab(screen(tip), v.ppp * 1.5, v.along, hex(0x2b2420), 0.9);
+    h.wash = 0.0;
+}
+
+/// One part as a painter lays it: a stroke of its shade the part's width, then a narrower stroke of its
+/// lit colour along the sun's side, and a thin highlight.
+#[allow(clippy::too_many_arguments)] // a part's ends and size, its two colours and the sun
+fn part(
+    h: &mut Hand,
+    a: [f64; 2],
+    b: [f64; 2],
+    r: f64,
+    lit: [f32; 3],
+    shade: [f32; 3],
+    sun: [f64; 2],
+) {
+    h.rag = 0.12;
+    h.stroke(a, b, r, shade, 1.0);
+    let o = [sun[0] * r * 0.3, sun[1] * r * 0.3];
+    let mid = mix(shade, lit, 0.75);
+    h.stroke(
+        [a[0] + o[0], a[1] + o[1]],
+        [b[0] + o[0], b[1] + o[1]],
+        r * 0.68,
+        mid,
+        1.0,
+    );
+    let o = [sun[0] * r * 0.48, sun[1] * r * 0.48];
+    h.stroke(
+        [a[0] + o[0], a[1] + o[1]],
+        [b[0] + o[0], b[1] + o[1]],
+        r * 0.36,
+        lit,
+        1.0,
+    );
+}
+
+/// The torso: the convex outline round its pieces, the printed line round it, then one wash modelled
+/// across it from the shade into the sun.
+#[allow(clippy::too_many_arguments)] // the figure, how it is seen, its two colours and the sun
+fn torso(
+    h: &mut Hand,
+    v: &View,
+    parts: &[Part],
+    screen: &dyn Fn([f64; 3]) -> [f64; 2],
+    shrink: f64,
+    lit: [f32; 3],
+    shade: [f32; 3],
+    sun: [f64; 2],
+) {
+    let mut pts = Vec::with_capacity(96);
+    let (mut head, mut tail) = ([0.0; 2], [0.0; 2]);
+    let mut first = true;
+    for q in parts.iter().filter(|q| q.kind == Kind::Body) {
+        let r = v.len(q.r) * shrink;
+        for e in [q.a, q.b] {
+            let c = screen(e);
+            if first {
+                tail = c;
+                first = false;
+            }
+            head = c;
+            for k in 0..12 {
+                let t = k as f64 / 12.0 * std::f64::consts::TAU;
+                pts.push([c[0] + t.cos() * r, c[1] + t.sin() * r]);
+            }
+        }
+    }
+    let hull = hull(&pts);
+    if hull.len() < 3 {
+        return;
+    }
+    // the printed line just outside it
+    h.wash = 0.0;
+    h.rag = 0.08;
+    let print = hex(PRINT);
+    let n = hull.len();
+    for k in 0..n {
+        h.stroke(hull[k], hull[(k + 1) % n], v.ppp * 0.6, print, 0.85);
+    }
+    h.wash = 1.0;
+    let d = [head[0] - tail[0], head[1] - tail[1]];
+    let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
+    let dir = if l > 1e-6 {
+        [d[0] / l, d[1] / l]
+    } else {
+        v.along
+    };
+    let rad = v.len(0.25) * shrink;
+    let (ta, tb) = (tail, head);
+    h.shape(
+        &hull,
+        dir,
+        (rad * 0.28).max(v.ppp),
+        |rng, at| {
+            let k = sunward(ta, tb, rad, at, sun);
+            mix(shade, lit, k * k * (3.0 - 2.0 * k) + rng.signed() * 0.03)
+        },
+        1.0,
+    );
+}
+
+/// The convex hull of `pts` (a monotone chain).
+fn hull(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let mut p: Vec<[f64; 2]> = pts
+        .iter()
+        .copied()
+        .filter(|q| q[0].is_finite() && q[1].is_finite())
+        .collect();
+    if p.len() < 3 {
+        return p;
+    }
+    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    let cross = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
+    let mut out: Vec<[f64; 2]> = Vec::with_capacity(p.len() + 1);
+    for pass in 0..2 {
+        let start = out.len();
+        let iter: Box<dyn Iterator<Item = &[f64; 2]>> = if pass == 0 {
+            Box::new(p.iter())
+        } else {
+            Box::new(p.iter().rev())
+        };
+        for &q in iter {
+            while out.len() >= start + 2 && cross(out[out.len() - 2], out[out.len() - 1], q) <= 0.0
+            {
+                out.pop();
+            }
+            out.push(q);
+        }
+        out.pop();
+    }
+    out
 }
 
 /// The shadow: every part laid flat across the rock, toward the east.
@@ -365,26 +534,4 @@ fn sunward(a: [f64; 2], b: [f64; 2], r: f64, at: [f64; 2], sun: [f64; 2]) -> f64
     let o = [(at[0] - c[0]) / r.max(1e-3), (at[1] - c[1]) / r.max(1e-3)];
     let k = o[0] * sun[0] + o[1] * sun[1];
     (0.5 + 0.75 * k).clamp(0.0, 1.0)
-}
-
-/// A capsule's outline as the printer's thin line.
-fn outline(h: &mut Hand, a: [f64; 2], b: [f64; 2], r: f64, w: f64, c: [f32; 3]) {
-    let d = [b[0] - a[0], b[1] - a[1]];
-    let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
-    let dir = if l > 1e-6 {
-        [d[0] / l, d[1] / l]
-    } else {
-        [1.0, 0.0]
-    };
-    let n = [-dir[1], dir[0]];
-    let hl = l * 0.5 + r;
-    let m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-    let pts: Vec<[f64; 2]> = (0..=16)
-        .map(|k| {
-            let t = k as f64 / 16.0 * std::f64::consts::TAU;
-            let (x, y) = (t.cos() * hl, t.sin() * r);
-            [m[0] + dir[0] * x + n[0] * y, m[1] + dir[1] * x + n[1] * y]
-        })
-        .collect();
-    h.line(&pts, w, c, 0.85);
 }

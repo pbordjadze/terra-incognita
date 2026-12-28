@@ -16,6 +16,8 @@ pub struct Stroke {
     pub wsdr: [f32; 4],
     /// straight linear colour, alpha its cover
     pub color: [f32; 4],
+    /// how it was laid: x 1 a flat wash (0 a dry stroke), y the wash's fine bristle marks
+    pub look: [f32; 4],
 }
 
 impl Stroke {
@@ -25,6 +27,7 @@ impl Stroke {
             .chain(&self.b)
             .chain(&self.wsdr)
             .chain(&self.color)
+            .chain(&self.look)
             .all(|v| v.is_finite())
     }
 }
@@ -95,6 +98,10 @@ pub struct Hand {
     pub rag: f64,
     /// shifts every stroke (px): the sheet's place on the scanner
     pub shift: [f64; 2],
+    /// 1 to lay flat washes (the film's large areas), 0 for dry broken strokes
+    pub wash: f64,
+    /// how much of the bristles' fine marks a wash keeps
+    pub grain: f64,
 }
 
 impl Hand {
@@ -108,6 +115,8 @@ impl Hand {
             dry: 0.35,
             rag: 0.5,
             shift: [0.0, 0.0],
+            wash: 0.0,
+            grain: 0.06,
         }
     }
 
@@ -137,6 +146,7 @@ impl Hand {
             b: [(b[0] + self.shift[0]) as f32, (b[1] + self.shift[1]) as f32],
             wsdr: [w.max(0.3) as f32, seed as f32, dry as f32, self.rag as f32],
             color: [col[0], col[1], col[2], cover.clamp(0.0, 1.0) as f32],
+            look: [self.wash as f32, self.grain as f32, 0.0, 0.0],
         };
         if s.finite() {
             self.strokes.push(s);
@@ -260,6 +270,45 @@ impl Hand {
         }
     }
 
+    /// A shape painted flat, as the film's large areas are: the edge cut in first along the outline with a
+    /// small brush, then the inside laid in wide wash strokes along `dir` that stop short of it, so the
+    /// edge is clean and the inside even. `col` gives each stroke's colour at its middle.
+    pub fn shape(
+        &mut self,
+        pts: &[[f64; 2]],
+        dir: [f64; 2],
+        w: f64,
+        mut col: impl FnMut(&mut Rng, [f64; 2]) -> [f32; 3],
+        cover: f64,
+    ) {
+        if pts.len() < 3 || !(w > 0.2) {
+            return;
+        }
+        let (wash, rag, dry, row) = (self.wash, self.rag, self.dry, self.row);
+        self.wash = 1.0;
+        self.dry = 0.0;
+        self.row = 0.55;
+        let inner = inset(pts, w);
+        self.rag = rag.min(0.2);
+        self.fill(&inner, dir, w, &mut col, cover);
+        self.row = row;
+        // the edge: a smaller brush drawn along the outline, just inside it
+        let e = (w * 0.55).max(0.8 * self.ppp);
+        let edge = inset(pts, e * 0.85);
+        self.rag = rag.min(0.12);
+        let n = edge.len();
+        for k in 0..n {
+            let (a, b) = (edge[k], edge[(k + 1) % n]);
+            let m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+            let c = col(&mut self.rng, m);
+            let d = [b[0] - a[0], b[1] - a[1]];
+            self.stroke(a, [b[0] + d[0] * 0.2, b[1] + d[1] * 0.2], e, c, cover);
+        }
+        self.wash = wash;
+        self.rag = rag;
+        self.dry = dry;
+    }
+
     /// An ellipse (`c`, half-axes `r` along `dir` and across) filled in rows along `dir`.
     #[allow(clippy::too_many_arguments)] // an ellipse and the brush that fills it
     pub fn ellipse(
@@ -302,6 +351,42 @@ impl Hand {
         let c = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
         self.ellipse(c, [l * 0.5 + r, r], dir, w.min(r * 0.9), col, cover);
     }
+}
+
+/// The polygon `pts` moved in by `d` (px) at every corner, along the mean of its two sides' inward normals
+/// (for the smooth outlines here; a sharp corner moves in a little more).
+pub fn inset(pts: &[[f64; 2]], d: f64) -> Vec<[f64; 2]> {
+    let n = pts.len();
+    if n < 3 {
+        return pts.to_vec();
+    }
+    let area: f64 = (0..n)
+        .map(|k| {
+            let (p, q) = (pts[k], pts[(k + 1) % n]);
+            p[0] * q[1] - q[0] * p[1]
+        })
+        .sum();
+    // the inward side of a direction: left of it for a clockwise outline (y down), right for the other
+    let sgn = if area > 0.0 { 1.0 } else { -1.0 };
+    let normal = |p: [f64; 2], q: [f64; 2]| {
+        let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+        let l = (dx * dx + dy * dy).sqrt().max(1e-9);
+        [-dy / l * sgn, dx / l * sgn]
+    };
+    (0..n)
+        .map(|k| {
+            let (a, p, b) = (pts[(k + n - 1) % n], pts[k], pts[(k + 1) % n]);
+            let (n0, n1) = (normal(a, p), normal(p, b));
+            let m = [n0[0] + n1[0], n0[1] + n1[1]];
+            let l = (m[0] * m[0] + m[1] * m[1]).sqrt();
+            if l < 1e-6 {
+                return p;
+            }
+            // as far in as `d` from both sides, held so a sharp corner doesn't fly off
+            let k = (2.0 * d / l).min(2.5 * d);
+            [p[0] + m[0] / l * k, p[1] + m[1] / l * k]
+        })
+        .collect()
 }
 
 const WGSL: &str = include_str!("brush.wgsl");
@@ -351,7 +436,7 @@ impl Brushes {
             bind_group_layouts: &[Some(&bgl)],
             immediate_size: 0,
         });
-        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4];
+        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
         let pipeline = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("rams brush"),
             layout: Some(&layout),
@@ -402,6 +487,12 @@ impl Brushes {
         strokes: &[Stroke],
         clear: Option<[f64; 4]>,
     ) {
+        self.upload(gpu, size, ppp, strokes);
+        self.draw(enc, view, 0..strokes.len() as u32, clear);
+    }
+
+    /// Puts `strokes` on the GPU, for one or more `draw`s of parts of them in the passes that follow.
+    pub fn upload(&mut self, gpu: &Gpu, size: [u32; 2], ppp: f64, strokes: &[Stroke]) {
         gpu.queue.write_buffer(
             &self.uniform,
             0,
@@ -417,11 +508,23 @@ impl Brushes {
             }));
             self.cap = cap;
         }
-        let Some(buf) = &self.buf else { return };
-        if !strokes.is_empty() {
-            gpu.queue
-                .write_buffer(buf, 0, bytemuck::cast_slice(strokes));
+        if let Some(buf) = &self.buf {
+            if !strokes.is_empty() {
+                gpu.queue
+                    .write_buffer(buf, 0, bytemuck::cast_slice(strokes));
+            }
         }
+    }
+
+    /// Lays the uploaded strokes `range` on `view`, clearing it to `clear` first if asked.
+    pub fn draw(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        range: std::ops::Range<u32>,
+        clear: Option<[f64; 4]>,
+    ) {
+        let Some(buf) = &self.buf else { return };
         let load = match clear {
             Some(c) => wgpu::LoadOp::Clear(wgpu::Color {
                 r: c[0],
@@ -447,11 +550,30 @@ impl Brushes {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        if !strokes.is_empty() {
+        let range = range.start.min(self.cap as u32)..range.end.min(self.cap as u32);
+        if range.end > range.start {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.bind, &[]);
             pass.set_vertex_buffer(0, buf.slice(..));
-            pass.draw(0..6, 0..strokes.len() as u32);
+            pass.draw(0..6, range);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inset_moves_in_either_winding() {
+        let sq = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        for pts in [sq.clone(), sq.iter().rev().copied().collect()] {
+            for p in inset(&pts, 1.0) {
+                assert!(
+                    p[0] > 0.5 && p[0] < 9.5 && p[1] > 0.5 && p[1] < 9.5,
+                    "{p:?}"
+                );
+            }
         }
     }
 }

@@ -88,6 +88,10 @@ pub struct Ram {
     pub down: f64,
     /// The speed it hit at last (m/s), for the drawing's dust and the sound.
     pub hit: f64,
+    /// Rolled over as it tumbles down the scree (radians).
+    pub roll: f64,
+    /// Standing proud, reared at the brink, after shoving the other off (s left).
+    pub proud: f64,
 }
 
 impl Ram {
@@ -104,6 +108,8 @@ impl Ram {
             to: START,
             down: 0.0,
             hit: 0.0,
+            roll: 0.0,
+            proud: 0.0,
         }
     }
 
@@ -120,7 +126,9 @@ impl Ram {
             Act::Stand | Act::Reel => {
                 self.v *= (-dt / 0.15).exp();
                 self.d += self.v * dt;
-                self.rear = ease_to(self.rear, 0.0, dt, 0.2);
+                self.proud = (self.proud - dt).max(0.0);
+                let up = if self.proud > 0.0 { 1.0 } else { 0.0 };
+                self.rear = ease_to(self.rear, up, dt, 0.2);
                 self.duck = ease_to(self.duck, 0.0, dt, 0.25);
                 if self.act == Act::Reel && self.since > REEL {
                     self.set(Act::Stand);
@@ -165,11 +173,15 @@ impl Ram {
             }
             Act::Fall => {
                 // down the scree, then back up it (only out of play: see `places`)
+                // tumbling over and over, slowing as the scree takes it
                 if self.since < DOWN * 0.5 {
-                    self.down += 4.0 * dt;
-                    self.d -= 0.8 * dt;
+                    let k = 1.0 - self.since / (DOWN * 0.5);
+                    self.down += 2.6 * dt;
+                    self.d -= 0.6 * dt;
+                    self.roll += 11.0 * k * dt;
                 } else {
                     self.down = (self.down - 4.0 * dt).max(0.0);
+                    self.roll = 0.0;
                 }
                 self.rear = 0.0;
                 self.duck = 0.0;
@@ -304,6 +316,8 @@ impl Ledge {
                         o.v = 0.0;
                         o.set(Act::Reel);
                     }
+                    // the winner of the shove rears up where it stands
+                    o.proud = 1.6;
                     self.slide = 0.0;
                 } else {
                     r.d = BODY - 0.1;
@@ -336,6 +350,7 @@ impl Ledge {
         for r in &mut self.rams {
             if r.act == Act::Fall && r.since > DOWN {
                 r.down = 0.0;
+                r.roll = 0.0;
                 r.d = r.d.max(BODY);
                 r.to = START;
                 r.set(Act::Walk);

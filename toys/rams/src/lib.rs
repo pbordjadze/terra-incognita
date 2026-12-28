@@ -12,17 +12,20 @@
 //! a Foley stage's and the valley's echo (`sound.rs`).
 
 pub mod brush;
+pub mod clouds;
 pub mod duel;
 pub mod eagle;
 pub mod fx;
 pub mod ground;
+pub mod layer;
 pub mod ledge;
+pub mod marks;
 pub mod museum;
 pub mod ram;
 pub mod sound;
 pub mod view;
 
-use brush::{hex, Brushes, Hand};
+use brush::{Brushes, Hand};
 use duel::Duel;
 use ledge::{Act, Ev};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -75,8 +78,13 @@ pub struct Rams {
     sound: sound::Sound,
     brushes: Brushes,
     hand: Hand,
-    ground: Sheet,
+    /// the held paintings: the valley far below (opaque) and the bench on clear paper
+    valley: Sheet,
+    bench: Sheet,
+    lay: layer::Layer,
     sheet: Sheet,
+    /// strokes painted under the bench (clouds, the eagle) before those over it
+    below: usize,
     scan: Backdrop,
     ground_painted: bool,
     drawn: Option<i64>,
@@ -90,6 +98,13 @@ pub struct Rams {
     /// how far each ram's head is turned to show its horns, and when it last clashed
     turn: [f64; 2],
     clashed: f64,
+    /// each seat's score as last seen, and when it last went up (for the mark's painting in)
+    scored: [u32; 2],
+    scored_at: [f64; 2],
+    /// the moment held still when a ram goes over (s left)
+    freeze: f64,
+    /// the last time a tumbling ram threw up dust
+    dusted: f64,
 }
 
 impl Rams {
@@ -118,6 +133,8 @@ impl Rams {
             turn: self.turn[i],
             coat: i as u8,
             speed: r.v.abs(),
+            roll: r.roll,
+            spin: 0.35 * (r.roll * 0.37).sin(),
         }
     }
 
@@ -125,7 +142,9 @@ impl Rams {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp.max(0.1);
         self.duel.resize(self.points());
-        self.ground = Sheet::new(ctx, "rams ground", self.size);
+        self.valley = Sheet::new(ctx, "rams valley", self.size);
+        self.bench = Sheet::new(ctx, "rams bench", self.size);
+        self.lay.set(&ctx.gpu, &self.bench.view);
         self.sheet = Sheet::new(ctx, "rams sheet", self.size);
         self.scan = Backdrop::textured(&ctx.gpu, "rams scan", SCAN, &self.sheet.view);
         self.ground_painted = false;
@@ -140,50 +159,72 @@ impl Rams {
         [p[0] / self.ppp, p[1] / self.ppp]
     }
 
-    /// Paints the held ground, once for a screen.
+    /// Paints the held ground, once for a screen: the valley, and the bench on clear paper.
     fn paint_ground(&mut self, ctx: &mut Ctx) {
         let v = self.view();
         self.hand.reseed(1979);
         self.hand.shift = [0.0, 0.0];
         self.hand.strokes.clear();
-        ground::paint(&mut self.hand, &v);
+        ground::valley(&mut self.hand, &v);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.brushes.render(
             &ctx.gpu,
             &mut enc,
-            &self.ground.view,
+            &self.valley.view,
             self.size,
             self.ppp,
             &self.hand.strokes,
-            // the board under the paint: the valley's dark green laid first
-            Some([0.035, 0.07, 0.05, 1.0]),
+            Some([0.36, 0.33, 0.2, 1.0]),
         );
         ctx.gpu.queue.submit([enc.finish()]);
         self.hand.strokes.clear();
+        ground::bench(&mut self.hand, &v);
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.brushes.render(
+            &ctx.gpu,
+            &mut enc,
+            &self.bench.view,
+            self.size,
+            self.ppp,
+            &self.hand.strokes,
+            Some([0.0, 0.0, 0.0, 0.0]),
+        );
+        ctx.gpu.queue.submit([enc.finish()]);
+        self.hand.strokes.clear();
+        self.hand.wash = 0.0;
         self.ground_painted = true;
     }
 
-    /// Paints this drawing's sheet: the ground under it, the rams, what flies, the score.
+    /// Paints this drawing's sheet: what passes below the bench, the bench laid over it, then the marks,
+    /// what flies and the rams.
     fn paint_sheet(&mut self, ctx: &mut Ctx, d: i64) {
         let v = self.view();
         let seed = if self.still { 7 } else { d as u64 };
         self.hand.reseed(seed.wrapping_mul(31) ^ 0x5EED);
         // each painted sheet goes onto the scanner a little differently from the last
-        let k = if self.still { 0.0 } else { 0.7 * self.ppp };
+        let k = if self.still { 0.0 } else { 0.5 * self.ppp };
         self.hand.shift = [self.hand.rng.signed() * k, self.hand.rng.signed() * k];
         self.hand.strokes.clear();
-        self.paint_tally(&v);
-        eagle::paint(&mut self.hand, &v, self.t, |s, x| {
-            s.abs() < ledge::BRINK + 0.45 && x > ground::west(s) - 0.1 && x < ground::east(s) + 0.1
-        });
+        let t = if self.still {
+            (self.t / 4.0).floor() * 4.0
+        } else {
+            self.t
+        };
+        clouds::paint(&mut self.hand, &v, t);
+        self.hand.wash = 0.0;
+        eagle::paint(&mut self.hand, &v, self.t, |_, _| false);
+        self.below = self.hand.strokes.len();
+        self.paint_thumbs(false);
         // what flies is painted first, so the rams stand in their dust
         self.fx.paint(&mut self.hand, &v);
         for i in 0..2 {
             ram::paint(&mut self.hand, &v, &self.poses[i]);
         }
+        self.paint_tally();
+        self.paint_thumbs(true);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         enc.copy_texture_to_texture(
-            self.ground.tex.as_image_copy(),
+            self.valley.tex.as_image_copy(),
             self.sheet.tex.as_image_copy(),
             wgpu::Extent3d {
                 width: self.size[0],
@@ -191,35 +232,108 @@ impl Rams {
                 depth_or_array_layers: 1,
             },
         );
-        self.brushes.render(
-            &ctx.gpu,
-            &mut enc,
-            &self.sheet.view,
-            self.size,
-            self.ppp,
-            &self.hand.strokes,
-            None,
-        );
+        let n = self.hand.strokes.len() as u32;
+        self.brushes
+            .upload(&ctx.gpu, self.size, self.ppp, &self.hand.strokes);
+        self.brushes
+            .draw(&mut enc, &self.sheet.view, 0..self.below as u32, None);
+        self.lay.lay(&mut enc, &self.sheet.view);
+        self.brushes
+            .draw(&mut enc, &self.sheet.view, self.below as u32..n, None);
         ctx.gpu.queue.submit([enc.finish()]);
         self.hand.strokes.clear();
     }
 
-    /// Each player's score along their edge: a ram's horn for each round to win, painted in gold as it's
-    /// won, a pale ghost of one until then.
-    fn paint_tally(&mut self, v: &View) {
+    /// Each player's score along their edge, in their ram's colours.
+    fn paint_tally(&mut self) {
         let first = self.duel.m.rules().first_to;
+        let winner = self.duel.winner();
         for i in 0..2 {
             let seat = *self.duel.seats.seat(i);
             let score = self.duel.m.scores().get(i).copied().unwrap_or(0);
-            for t in rounds::tally(&seat, score, first, 34.0, 44.0) {
+            let beat = if winner == Some(i) {
+                (0.5 + 0.5 * (self.t * 4.0).sin()).powi(2)
+            } else {
+                0.0
+            };
+            for (k, t) in rounds::tally(&seat, score, first, 40.0, 52.0)
+                .iter()
+                .enumerate()
+            {
                 let c = [t.at[0] * self.ppp, t.at[1] * self.ppp];
-                // won: a horn's gold; to come: a ghost of one, the paint thinned
-                let col = if t.won { hex(0xd8b273) } else { hex(0xe6dcc4) };
-                let cover = if t.won { 1.0 } else { 0.3 };
-                curl(&mut self.hand, c, 12.0 * self.ppp, t.angle, col, cover);
+                // the newest won is the one being painted in
+                let since = if k + 1 == score as usize {
+                    self.t - self.scored_at[i]
+                } else {
+                    10.0
+                };
+                marks::score(
+                    &mut self.hand,
+                    c,
+                    13.0 * self.ppp,
+                    t.angle,
+                    ram::TEAM[i],
+                    t.won,
+                    since,
+                    beat,
+                    self.ppp,
+                );
             }
         }
-        let _ = v;
+    }
+
+    /// The mark under each thumb (`held`: over the rams, where a finger is down), or waiting pale at its
+    /// half's middle under the rams.
+    fn paint_thumbs(&mut self, held: bool) {
+        let l = &self.duel.ledge;
+        let full =
+            ((l.gap() - 0.8) / (2.0 * ledge::BRINK - 2.0 * ledge::NEAREST - 0.8)).clamp(0.0, 1.0);
+        for i in 0..2 {
+            let r = &l.rams[i];
+            let backing = r.act == Act::Back;
+            let k = if backing { full } else { 0.0 };
+            match (held, self.duel.thumb(i)) {
+                (true, Some(p)) => {
+                    let c = [p[0] * self.ppp, p[1] * self.ppp];
+                    marks::thumb(
+                        &mut self.hand,
+                        c,
+                        46.0 * self.ppp,
+                        ram::TEAM[i],
+                        k,
+                        1.0,
+                        self.t,
+                        self.ppp,
+                    );
+                }
+                (false, None) => {
+                    let m = self.duel.seats.seat(i).middle();
+                    let c = [m[0] * self.ppp, m[1] * self.ppp];
+                    marks::thumb(
+                        &mut self.hand,
+                        c,
+                        46.0 * self.ppp,
+                        ram::TEAM[i],
+                        k,
+                        0.55,
+                        self.t,
+                        self.ppp,
+                    );
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Notes when a seat's score goes up, so its mark is painted in from then.
+    fn track_score(&mut self, t: f64) {
+        for i in 0..2 {
+            let now = self.duel.m.scores().get(i).copied().unwrap_or(0);
+            if now > self.scored[i] {
+                self.scored_at[i] = t;
+            }
+            self.scored[i] = now;
+        }
     }
 
     /// Sounds and feels what happened.
@@ -270,7 +384,9 @@ impl Rams {
                     } else {
                         ledge::BRINK
                     };
-                    self.fx.stones(s, ground::LANE, 8);
+                    self.fx.stones(s, ground::LANE, 14);
+                    self.fx.clash(s, ground::LANE, 1.0);
+                    self.freeze = 0.35;
                     self.sound.hit(sound::Hit::Fall {
                         pan: if ram == 0 { -0.4 } else { 0.4 },
                     });
@@ -314,29 +430,14 @@ fn pan_of(v: &View, s: f64) -> f32 {
     ((p[0] / v.size[0].max(1.0)) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32
 }
 
-/// A horn's curl (a score mark): a spiral of strokes thinning as it winds in.
-fn curl(h: &mut Hand, c: [f64; 2], r: f64, angle: f64, col: [f32; 3], cover: f64) {
-    h.rag = 0.3;
-    h.dry = 0.2;
-    let mut prev = None;
-    let n = 12;
-    for k in 0..=n {
-        let u = k as f64 / n as f64;
-        let a = angle + 0.6 + u * 1.7 * std::f64::consts::PI;
-        let rr = r * (1.0 - 0.55 * u);
-        let p = [c[0] + a.cos() * rr, c[1] + a.sin() * rr];
-        if let Some(q) = prev {
-            h.stroke(q, p, r * 0.32 * (1.0 - 0.6 * u) + 1.0, col, cover);
-        }
-        prev = Some(p);
-    }
-}
-
 impl Toy for Rams {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let ppp = ctx.ppp.max(0.1);
-        let ground = Sheet::new(ctx, "rams ground", size);
+        let valley = Sheet::new(ctx, "rams valley", size);
+        let bench = Sheet::new(ctx, "rams bench", size);
+        let mut lay = layer::Layer::new(&ctx.gpu);
+        lay.set(&ctx.gpu, &bench.view);
         let sheet = Sheet::new(ctx, "rams sheet", size);
         let scan = Backdrop::textured(&ctx.gpu, "rams scan", SCAN, &sheet.view);
         let duel = Duel::new([size[0] as f64 / ppp, size[1] as f64 / ppp]);
@@ -346,8 +447,11 @@ impl Toy for Rams {
             sound: sound::Sound::default(),
             brushes: Brushes::new(&ctx.gpu, ctx.gpu.format),
             hand: Hand::new(1, ppp),
-            ground,
+            valley,
+            bench,
+            lay,
             sheet,
+            below: 0,
             scan,
             ground_painted: false,
             drawn: None,
@@ -359,6 +463,10 @@ impl Toy for Rams {
             t: 0.0,
             turn: [0.0; 2],
             clashed: -10.0,
+            scored: [0; 2],
+            scored_at: [-10.0; 2],
+            freeze: 0.0,
+            dusted: 0.0,
         };
         toy.poses = [toy.pose(0), toy.pose(1)];
         Ok(toy)
@@ -390,18 +498,32 @@ impl Toy for Rams {
         } else {
             0.0
         };
+        // the moment a ram goes over is held still a beat, then it tumbles
+        let sim = if self.freeze > 0.0 {
+            self.freeze -= dt;
+            0.0
+        } else {
+            dt
+        };
         // in small steps, so a hard charge can't pass through the other ram
-        let n = ((dt / 0.01).ceil() as usize).clamp(1, 10);
+        let n = ((sim / 0.01).ceil() as usize).clamp(1, 10);
         for k in 0..n {
             let told = self
                 .duel
-                .step(t - dt + dt * (k + 1) as f64 / n as f64, dt / n as f64);
+                .step(t - dt + dt * (k + 1) as f64 / n as f64, sim / n as f64);
             self.tell(ctx, &told);
         }
-        let v = self.view();
-        let wide = [ground::west(0.0), ground::east(0.0)];
-        let _ = (v, wide);
-        self.fx.step(dt, |s, x| {
+        self.track_score(t);
+        // a tumbling ram throws up dust as it goes
+        for i in 0..2 {
+            let r = &self.duel.ledge.rams[i];
+            if r.act == Act::Fall && r.roll > 0.0 && t - self.dusted > 0.07 {
+                self.dusted = t;
+                let s = self.duel.ledge.s(i) - if i == 0 { 0.7 } else { -0.7 };
+                self.fx.puff(s, ground::LANE, 1.0);
+            }
+        }
+        self.fx.step(sim, |s, x| {
             s.abs() < ledge::BRINK + 0.2 && x > ground::west(s) && x < ground::east(s)
         });
         // after a clash each turns its head side to side, showing its horns

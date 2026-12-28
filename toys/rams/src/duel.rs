@@ -87,6 +87,8 @@ pub struct Duel {
     touched: [f64; 2],
     rng: Rng,
     pub t: f64,
+    /// the fingers down (id, seat, where in points), for the mark under each thumb
+    fingers: Vec<(u64, usize, [f64; 2])>,
 }
 
 impl Duel {
@@ -108,6 +110,7 @@ impl Duel {
             touched: [-100.0; 2],
             rng: Rng::new(3),
             t: 0.0,
+            fingers: Vec::new(),
         }
     }
 
@@ -118,12 +121,33 @@ impl Duel {
     /// A finger: the match takes it (to start, or while a result stands), or it holds its seat's ram.
     pub fn pointer(&mut self, e: &PointerEvent) {
         let seat = self.seats.finger(e);
+        let at = [e.x, e.y];
+        match e.phase {
+            Phase::Down | Phase::Move => {
+                if let Some(f) = self.fingers.iter_mut().find(|f| f.0 == e.id) {
+                    f.2 = at;
+                } else if let (Phase::Down, Some(s)) = (e.phase, seat) {
+                    if self.fingers.len() < 16 {
+                        self.fingers.push((e.id, s, at));
+                    }
+                }
+            }
+            Phase::Up | Phase::Cancel => self.fingers.retain(|f| f.0 != e.id),
+        }
         if e.phase == Phase::Down {
             if let Some(s) = seat {
                 self.touched[s] = e.t;
             }
             self.m.touch(e.t);
         }
+    }
+
+    /// Where the latest finger held in seat `i` is (points), while one is.
+    pub fn thumb(&self, i: usize) -> Option<[f64; 2]> {
+        if self.seats.down_in(i) == 0 {
+            return None;
+        }
+        self.fingers.iter().rev().find(|f| f.1 == i).map(|f| f.2)
     }
 
     /// Whether a person plays seat `i` now.
@@ -165,6 +189,7 @@ impl Duel {
         if matches!(stage, Stage::Countdown { .. }) || attract {
             self.ledge.climb(dt);
         }
+        self.winner_rears(stage);
         self.ledge.step(dt, falls);
         told.ledge = std::mem::take(&mut self.ledge.events);
         if let Stage::Playing { for_s } = stage {
@@ -179,6 +204,25 @@ impl Duel {
             told.rounds.extend(self.m.take_events());
         }
         told
+    }
+
+    /// The match's winner rears again and again, standing over the valley.
+    fn winner_rears(&mut self, stage: Stage) {
+        if let Stage::Won {
+            outcome: Outcome::Seat(w),
+            for_s,
+        } = stage
+        {
+            let r = &mut self.ledge.rams[w.min(1)];
+            if for_s < ATTRACT
+                && r.proud <= 0.0
+                && r.rear < 0.15
+                && matches!(r.act, Act::Stand | Act::Reel)
+            {
+                r.proud = 0.8;
+                r.held = false;
+            }
+        }
     }
 
     /// The match's winner, while it stands.

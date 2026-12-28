@@ -224,8 +224,36 @@ impl Valley {
 
 /// How many knocks sound at once.
 const VOICES: usize = 16;
-/// The whole mix, to about -16 LUFS.
+/// The whole mix, into the limiter, to about -16 LUFS.
 const GAIN: f32 = 5.0;
+/// The limiter's ceiling (about -1 dBFS) and how fast it lets go (s).
+const CEILING: f32 = 0.89;
+const RELEASE: f32 = 0.12;
+
+/// A peak limiter, as the mix goes to tape: the gain drops at once to keep a peak under the ceiling, and
+/// comes back slowly, so a crack is as loud as the tape allows and never clips.
+#[derive(Clone, Copy)]
+struct Limiter {
+    gain: f32,
+}
+
+impl Limiter {
+    #[inline]
+    fn tick(&mut self, l: f32, r: f32, rate: f32) -> (f32, f32) {
+        let (l, r) = (toy_kit::voice::settled(l), toy_kit::voice::settled(r));
+        let peak = l.abs().max(r.abs());
+        let back = 1.0 - (-1.0 / (RELEASE * rate.max(1000.0))).exp();
+        self.gain = rest(self.gain + (1.0 - self.gain) * back).min(1.0);
+        if peak * self.gain > CEILING {
+            self.gain = CEILING / peak;
+        }
+        let g = self.gain;
+        (
+            (l * g).clamp(-CEILING, CEILING),
+            (r * g).clamp(-CEILING, CEILING),
+        )
+    }
+}
 
 struct Voice {
     shared: Arc<Mutex<Shared>>,
@@ -238,6 +266,7 @@ struct Voice {
     wind: Svf,
     river: OnePole,
     gust: f32,
+    limit: Limiter,
     t: f32,
     pending: [Option<Hit>; MAX_HITS],
 }
@@ -255,6 +284,7 @@ impl Voice {
             wind: Svf::default(),
             river: OnePole::default(),
             gust: 0.0,
+            limit: Limiter { gain: 1.0 },
             t: 0.0,
             pending: [None; MAX_HITS],
         }
@@ -461,7 +491,7 @@ impl Synth for Voice {
             let river = self.river.low(self.noise.white(), 900.0, self.rate) * 0.018;
             l += wind + river;
             r += wind * 0.8 + river * 1.1;
-            let (l, r) = (soft(l * GAIN), soft(r * GAIN));
+            let (l, r) = self.limit.tick(l * GAIN, r * GAIN, self.rate);
             if ch >= 2 {
                 frame[0] = l;
                 frame[1] = r;
@@ -473,9 +503,4 @@ impl Synth for Voice {
             }
         }
     }
-}
-
-/// A gentle limit, so a storm of clashes never clips (and a NaN is silence).
-fn soft(x: f32) -> f32 {
-    toy_kit::voice::soft(toy_kit::voice::settled(x))
 }
