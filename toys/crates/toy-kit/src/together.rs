@@ -458,7 +458,12 @@ impl Line {
             self.seen(here);
         }
         if let (Some(from), Some(text)) = (w.from, w.m) {
-            if self.state == State::Open && Some(from) != self.me && text.len() <= MOST_TEXT {
+            // (a relay from before pings passes them on: they are no one's text)
+            if self.state == State::Open
+                && Some(from) != self.me
+                && text.len() <= MOST_TEXT
+                && text != PING_TEXT
+            {
                 if self.inbox.len() >= INBOX {
                     self.inbox.pop_front();
                 }
