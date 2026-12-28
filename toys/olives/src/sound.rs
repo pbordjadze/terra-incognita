@@ -306,7 +306,7 @@ impl Synth for Sound {
         self.rate = rate as f32;
         for g in self.guts.iter_mut() {
             g.line.iter_mut().for_each(|v| *v = 0.0);
-            g.len = g.len.min(LINE - 1).max(8);
+            g.len = g.len.clamp(8, LINE - 1);
             g.at = 0;
         }
     }
@@ -331,7 +331,7 @@ impl Synth for Sound {
             let (nl, nr) = self.noises(sr);
             let l = self.track[0].tick(sl * 0.9 + nl * 0.5, sr);
             let r = self.track[1].tick(sr2 * 0.9 + nr * 0.5, sr);
-            put(frame, soft(l * 0.9), soft(r * 0.9));
+            put(frame, soft(l * 2.4), soft(r * 2.4));
         }
     }
 }

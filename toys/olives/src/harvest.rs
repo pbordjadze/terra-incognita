@@ -192,7 +192,7 @@ impl Harvest {
                 r.range(0.1, 0.9),
             ],
             v: [r.range(-0.4, 0.4), r.range(-0.3, 0.2)],
-            turn: r.range(0.0, 6.28),
+            turn: r.range(0.0, std::f32::consts::TAU),
             down: false,
         });
     }
@@ -374,7 +374,7 @@ impl Harvest {
     fn leaves_fall(&mut self, level: f32, dt: f32) {
         // only a hard shake strips leaves
         if level > 2.0 {
-            let n = ((level - 2.0) * 6.0 * dt + self.rng.next()) as usize;
+            let n = ((level - 2.0) * 6.0 * dt + self.rng.unit()) as usize;
             for _ in 0..n {
                 let at = [self.rng.range(-2.0, 2.0), self.rng.range(2.0, 4.8)];
                 self.leaf_off(at);

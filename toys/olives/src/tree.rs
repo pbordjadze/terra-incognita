@@ -37,7 +37,7 @@ pub const HOLD_SAME: f32 = 0.75;
 pub struct Rng(pub u64);
 
 impl Rng {
-    pub fn next(&mut self) -> f32 {
+    pub fn unit(&mut self) -> f32 {
         let mut x = self.0;
         x ^= x << 13;
         x ^= x >> 7;
@@ -46,7 +46,7 @@ impl Rng {
         (x >> 40) as f32 / (1u64 << 24) as f32
     }
     pub fn range(&mut self, a: f32, b: f32) -> f32 {
-        a + (b - a) * self.next()
+        a + (b - a) * self.unit()
     }
 }
 
@@ -117,16 +117,16 @@ impl Tree {
         let mut olives = Vec::with_capacity(OLIVES);
         // in clusters along the shoots: a handful at a time, on the outside of the masses
         while olives.len() < OLIVES {
-            let m = (r.next() * masses.len() as f32) as usize % masses.len();
+            let m = (r.unit() * masses.len() as f32) as usize % masses.len();
             let mass = masses[m];
             let a = r.range(0.0, std::f32::consts::TAU);
             let d = mass.r * r.range(0.55, 1.0);
             let c = [mass.c[0] + d * a.cos(), mass.c[1] + d * a.sin() * 0.8];
-            let n = 2 + (r.next() * 4.0) as usize;
+            let n = 2 + (r.unit() * 4.0) as usize;
             // the sunny outside of the crown ripens first
             let sun = ((c[1] - CROWN_LOW) / (CROWN_TOP - CROWN_LOW)).clamp(0.0, 1.0);
             for _ in 0..n.min(OLIVES - olives.len()) {
-                let u = r.next() + 0.25 * sun - 0.1;
+                let u = r.unit() + 0.25 * sun - 0.1;
                 let ripe = if u > 0.58 {
                     Ripe::Black
                 } else if u > 0.3 {
@@ -216,7 +216,7 @@ fn limbs(r: &mut Rng) -> Vec<Limb> {
         p = q;
         w *= 0.92;
     }
-    let arms = 2 + usize::from(r.next() > 0.45);
+    let arms = 2 + usize::from(r.unit() > 0.45);
     for f in 0..arms {
         let u = f as f32 / (arms - 1) as f32 - 0.5;
         let mut a = [p[0] + u * 0.2, p[1]];
@@ -267,7 +267,7 @@ fn crown(r: &mut Rng) -> Vec<Mass> {
             c: [x, y],
             r: rad,
             reach: 0.35 + 0.65 * h + 0.3 * u.abs(),
-            phase: r.range(0.0, 6.28),
+            phase: r.range(0.0, std::f32::consts::TAU),
             shade: (1.0 - h) * 0.6 + r.range(0.0, 0.3),
         });
     }

@@ -13,7 +13,7 @@ use toy_kit::paint::{pm, Painter};
 pub const INK: [f32; 3] = [0.10, 0.07, 0.05];
 const BARK: [f32; 3] = [0.47, 0.40, 0.32];
 const BARK_LIT: [f32; 3] = [0.62, 0.55, 0.44];
-const LEAF: [[f32; 3]; 3] = [[0.22, 0.28, 0.19], [0.38, 0.45, 0.31], [0.60, 0.65, 0.50]];
+const LEAF: [[f32; 3]; 3] = [[0.16, 0.30, 0.15], [0.32, 0.50, 0.25], [0.60, 0.72, 0.50]];
 const JUTE: [f32; 3] = [0.80, 0.71, 0.52];
 const JUTE_DARK: [f32; 3] = [0.64, 0.55, 0.38];
 const WOOD: [f32; 3] = [0.70, 0.50, 0.29];
@@ -175,7 +175,7 @@ impl Cel<'_> {
                 hi,
                 m.r * v.s * 0.45,
                 m.r * v.s * 0.25,
-                pm([LEAF[2][0], LEAF[2][1], LEAF[2][2], 0.55]),
+                pm([LEAF[2][0], LEAF[2][1], LEAF[2][2], 0.3]),
             );
         }
         // the leaves drawn in on each mass: dark dashes in its shade, silver ones on its lit side
