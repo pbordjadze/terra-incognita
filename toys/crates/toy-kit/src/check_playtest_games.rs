@@ -132,6 +132,18 @@ pub struct Bout {
     pub best_run: u32,
     /// The longest stretch of play with no round's result (seconds).
     pub longest_open: f64,
+    /// A game's own notes (`rounds::watch::note`): each word's count, and its runs (start to hit or end).
+    pub notes: Vec<(String, usize)>,
+    pub runs: Vec<Ran>,
+}
+
+/// One run of a game that notes its runs: how long, and how many of each other note came in it.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Ran {
+    pub seconds: f64,
+    /// The ending note's value (a distance, a score).
+    pub value: f64,
+    pub nears: usize,
 }
 
 /// What the bots found of a game.
@@ -148,7 +160,7 @@ fn bout<T: Toy>(
     gpu: &Gpu,
     name: &str,
     s: ([u32; 2], f64),
-    thumbs: &[Option<Thumb>],
+    (thumbs, runs): (&[Option<Thumb>], bool),
     seed: u64,
     seconds: f64,
 ) -> anyhow::Result<Bout> {
@@ -171,6 +183,7 @@ fn bout<T: Toy>(
         })
         .collect();
     let mut seen: Vec<Seen> = Vec::new();
+    let mut notes: Vec<(f64, &'static str, f64)> = Vec::new();
     let mut start_tap = 0.3;
     let mut next_draw = 0.0;
     while r.t < seconds {
@@ -186,7 +199,7 @@ fn bout<T: Toy>(
             r.step();
             r.step();
             r.finger(999, Phase::Up, p);
-            start_tap = r.t + 1.5;
+            start_tap = if runs { f64::INFINITY } else { r.t + 1.5 };
         }
         for p in players.iter_mut() {
             if let Some(d) = &p.down {
@@ -215,7 +228,40 @@ fn bout<T: Toy>(
         }
     }
     seen.extend(watch::stop());
-    Ok(tally(thumbs, seed, &seen, r.t))
+    notes.extend(watch::take_notes().into_iter().map(|(w, v)| (r.t, w, v)));
+    let mut b = tally(thumbs, seed, &seen, r.t);
+    count_notes(&mut b, &notes);
+    Ok(b)
+}
+
+fn count_notes(b: &mut Bout, notes: &[(f64, &'static str, f64)]) {
+    let mut words: Vec<(String, usize)> = Vec::new();
+    let mut began = notes.first().map(|n| n.0).unwrap_or(0.0);
+    let mut nears = 0;
+    for &(t, w, v) in notes {
+        match words.iter_mut().find(|x| x.0 == w) {
+            Some(x) => x.1 += 1,
+            None => words.push((w.to_string(), 1)),
+        }
+        match w {
+            "start" => {
+                began = t;
+                nears = 0;
+            }
+            "near" => nears += 1,
+            "hit" | "end" => {
+                b.runs.push(Ran {
+                    seconds: t - began,
+                    value: v,
+                    nears,
+                });
+                began = t;
+                nears = 0;
+            }
+            _ => {}
+        }
+    }
+    b.notes = words;
 }
 
 fn tally(thumbs: &[Option<Thumb>], seed: u64, seen: &[Seen], end: f64) -> Bout {
@@ -329,6 +375,43 @@ pub(super) fn play<T: Toy>(
     }
     p.flags = judge(&p, first.play);
     Ok(Some(p))
+}
+
+/// A game of runs: how long a run lasts by thumb, and whether steering matters.
+fn judge_runs(p: &Played) -> Vec<String> {
+    let mut f = Vec::new();
+    let mean = |t: Thumb| -> Option<(f64, usize)> {
+        let r: Vec<f64> = p
+            .bouts
+            .iter()
+            .filter(|b| b.thumbs[0] == Some(t))
+            .flat_map(|b| b.runs.iter().map(|r| r.seconds))
+            .collect();
+        (!r.is_empty()).then(|| (r.iter().sum::<f64>() / r.len() as f64, r.len()))
+    };
+    let all: Vec<String> = THUMBS
+        .iter()
+        .map(|&t| match mean(t) {
+            Some((m, n)) => format!("{t:?} {m:.0} s ({n} runs)"),
+            None => format!("{t:?} never ended a run"),
+        })
+        .collect();
+    f.push(format!("run length by thumb: {}", all.join(", ")));
+    let lens: Vec<f64> = THUMBS[1..]
+        .iter()
+        .filter_map(|&t| mean(t).map(|m| m.0))
+        .collect();
+    if let Some(lo) = lens.iter().cloned().reduce(f64::min) {
+        if lo < 3.0 {
+            f.push(format!(
+                "some thumb's runs end in {lo:.1} s on average: over before it's read"
+            ));
+        }
+    }
+    if mean(Thumb::Idle).is_none() && lens.is_empty() {
+        f.push("no run ended in any bout: nothing here can lose".into());
+    }
+    f
 }
 
 fn label(t: &[Option<Thumb>]) -> String {
@@ -490,5 +573,14 @@ pub(super) fn say(p: &Played) {
             median(&mut l).map(|m| format!("{m:.1}s")).unwrap_or("-".into()),
             b.best_run
         );
+        if !b.notes.is_empty() {
+            let r: Vec<String> = b
+                .runs
+                .iter()
+                .take(8)
+                .map(|r| format!("{:.0}s/{}", r.seconds, r.nears))
+                .collect();
+            println!("      notes {:?} runs (s/nears) {}", b.notes, r.join(" "));
+        }
     }
 }
