@@ -1,0 +1,90 @@
+//! A flier of its own, for a half no one is holding: it puts its kite across the other's line and saws,
+//! letting out and pulling in, and now and then it holds still, as people do, which is when a line goes.
+//! A little slower and less sure than a hand, so a person who keeps their line moving beats it.
+
+use crate::pen::Rng;
+use crate::sky::Sky;
+
+#[derive(Clone, Copy)]
+pub struct Pilot {
+    rng: Rng,
+    /// let out (+1) or pull in (-1)
+    dir: f64,
+    /// held still until then (s)
+    hold_until: f64,
+    /// the next time it may choose to hold
+    next_choice: f64,
+    /// its aim's error, chosen now and then
+    err: [f64; 2],
+    next_err: f64,
+    /// how fast it saws (points ahead of its kite)
+    pub pace: f64,
+}
+
+impl Pilot {
+    pub fn new(seed: u64) -> Pilot {
+        Pilot {
+            rng: Rng::new(seed),
+            dir: 1.0,
+            hold_until: 0.0,
+            next_choice: 1.0,
+            err: [0.0; 2],
+            next_err: 0.0,
+            pace: 34.0,
+        }
+    }
+
+    /// Where seat `i`'s flier wants its kite at `t`.
+    pub fn aim(&mut self, sky: &Sky, i: usize, t: f64) -> Option<[f64; 2]> {
+        let me = &sky.k[i];
+        let them = &sky.k[1 - i];
+        if me.free.is_some() || me.up < 1.0 {
+            return None;
+        }
+        if t > self.next_err {
+            self.next_err = t + 0.35 + self.rng.next() * 0.4;
+            self.err = [self.rng.signed() * 18.0, self.rng.signed() * 18.0];
+        }
+        let hand = sky.w.hand(i);
+        if sky.crossed() {
+            if t < self.hold_until {
+                return Some(me.p);
+            }
+            if t > self.next_choice {
+                self.next_choice = t + 0.6 + self.rng.next() * 1.0;
+                if self.rng.next() < 0.45 {
+                    self.hold_until = t + 0.6 + self.rng.next() * 0.9;
+                }
+            }
+            let d = [me.p[0] - hand[0], me.p[1] - hand[1]];
+            let r = d[0].hypot(d[1]).max(1.0);
+            let speed = me.v[0].hypot(me.v[1]);
+            if r > sky.w.deep * 0.6 || (speed < 20.0 && self.dir > 0.0 && t > self.hold_until + 0.4)
+            {
+                self.dir = -1.0;
+            } else if r < sky.w.deep * 0.3 {
+                self.dir = 1.0;
+            }
+            let k = self.pace * self.dir / r;
+            return Some([me.p[0] + d[0] * k + self.err[0] * 0.2, me.p[1] + d[1] * k]);
+        }
+        if them.free.is_some() {
+            return Some(sky.w.home(i));
+        }
+        // across their line: a point on it a little past the middle, then beyond it from our side
+        let line = &them.line.pts;
+        let q = line[line.len() * 6 / 10];
+        let a = line[line.len() / 3];
+        let b = line[line.len() * 9 / 10];
+        let t_ = [b[0] - a[0], b[1] - a[1]];
+        let l = t_[0].hypot(t_[1]).max(1.0);
+        let mut n = [-t_[1] / l, t_[0] / l];
+        if n[0] * (q[0] - hand[0]) + n[1] * (q[1] - hand[1]) < 0.0 {
+            n = [-n[0], -n[1]];
+        }
+        Some([
+            q[0] + n[0] * 60.0 + self.err[0],
+            q[1] + n[1] * 60.0 + self.err[1],
+        ])
+    }
+}

@@ -1,0 +1,55 @@
+//! The toy's words: its demo line, rules, style credit and museum card.
+
+use toy_kit::info::{self, Exhibit};
+
+pub const DEMO: &str = "Two of you, a half each. Cross their line and keep yours moving.";
+
+pub fn rules() -> info::Rules {
+    info::Rules::lines(&[
+        "Uttarayan, January 14, over Ahmedabad's old city: every roof flies kites, on lines coated with glass.",
+        "Where two lines cross, they saw at each other. Which one parts? The one held still. Line let out or pulled in slides fresh glass through the crossing.",
+        "The rules are above.",
+        "Two of you, a half each: your thumb flies your kite. Cross their line, keep yours moving. First to three.",
+    ])
+}
+
+pub fn style() -> info::Style {
+    info::Style {
+        name: "Ek Anek Aur Ekta",
+        maker: "Bhimsain, the Films Division",
+        place: "Bombay",
+        year: 1974,
+    }
+}
+
+pub fn museum() -> Vec<Exhibit> {
+    vec![
+        Exhibit::look(
+            "Ek Anek Aur Ekta",
+            "Bhimsain and Vijaya Mulay, Films Division, Bombay, 1974",
+            "Drawn, inked and painted on cels over painted backgrounds, a cartoon unit a Disney animator trained, shot a frame at a time.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Ek_Anek_Aur_Ekta"),
+        Exhibit::sound(
+            "The film's score",
+            "Vasant Desai, Bombay, 1974",
+            "Its music was Vasant Desai's. Here, a dholak's keherwa, the spools and the glass, and the roofs' shout, on one optical track.",
+        )
+        .see("Read about him", "https://en.wikipedia.org/wiki/Vasant_Desai"),
+        Exhibit::real(
+            "Fighter kites",
+            "Manja: cotton line coated with crushed glass and rice glue",
+            "In a release fight both fliers let out line until one is cut. The line that moves spreads its wear; the held one is worn at one spot.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Fighter_kite"),
+        Exhibit::place(
+            "Uttarayan, Ahmedabad, Gujarat",
+            "January 14, on the roofs of the old city's pols",
+            "Climb onto a roof in the pols at sunrise and stay until the lanterns go up at night.",
+        )
+        .see(
+            "Read about it",
+            "https://en.wikipedia.org/wiki/International_Kite_Festival_in_Gujarat_%E2%80%93_Uttarayan",
+        ),
+    ]
+}

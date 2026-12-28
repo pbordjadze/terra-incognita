@@ -1,0 +1,23 @@
+[package]
+name = "kites"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Kites (a working title): two fighting kites over Ahmedabad's old city at Uttarayan, a duel for two people on one screen; the line let out through the crossing saws through the one held. Painted on cels as the Films Division Cartoon Unit made its films in Bombay (Bhimsain, Ek Anek Aur Ekta, 1974)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "kites-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
