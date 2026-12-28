@@ -192,7 +192,7 @@ fn hair_of(w: &Watcher) -> Hair {
         1 => Hair::Bun,
         8 => [Hair::Hat, Hair::Bun, Hair::Short][(w.seed % 3) as usize],
         9 => {
-            if w.seed % 2 == 0 {
+            if w.seed.is_multiple_of(2) {
                 Hair::Tuft
             } else {
                 Hair::Bun

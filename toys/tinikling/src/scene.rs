@@ -127,7 +127,7 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
 
 /// A clapper kneeling at one end of the poles (`far`: the end away from us, facing us), a hand on each.
 pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
-    let z = if far { POLE + 0.3 } else { -POLE - 0.3 };
+    let z = if far { POLE + 0.16 } else { -POLE - 0.3 };
     let end = if far { POLE - 0.08 } else { -POLE + 0.08 };
     let half = GAP * 0.5 * pose.open.clamp(0.0, 1.0) + 0.06;
     let lift = pose.lift * 0.09;
@@ -136,7 +136,10 @@ pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
     let laugh = if pose.caught >= 0.0 { 1.0 } else { 0.0 };
     // kneeling, sitting back on his heels, bent forward a little with each lift
     let hip = [base[0], base[1] + 0.36 * s];
-    let sh = [base[0], base[1] + (0.8 - 0.05 * pose.lift) * s];
+    let sh = [
+        base[0],
+        base[1] + (if far { 0.62 } else { 0.8 } - 0.05 * pose.lift) * s,
+    ];
     let head_c = [sh[0], sh[1] + 0.25 * s + 0.03 * laugh * s];
     let w = 0.22 * s;
     // his knees, spread on the ground toward the poles
