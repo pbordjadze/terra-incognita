@@ -77,18 +77,24 @@ pattern "was still visible on the screen due to the high degree of magnification
 recorded only the amount of light of that primary colour", and "the réseau serves to filter the white projection
 light".
 
-How it is done here, the long way (`cels.rs`, `camera.wgsl`): every moving thing is a cel, an ink line round the
-figure with flat paint inside it (laid as the ink's shape a line wider under the paint, which is how a traced
-line over gouache on the back of the sheet looks from the front), a new set for every one of the film's 24
-frames a second; under them a painted background (sky, the Sierra Mágina, hills of olive groves, the ploughed
-earth and the cart track) in the camera's shader, as gouache on paper. The camera shoots it through a réseau
-ruled at 23° (a thinner red line, then a row of green and blue squares, about 3 px a line on a phone), each
-point exposing only its own filter's share on a black-and-white reversal stock with grain new each frame; the
-projector shines back through the same filter. Seen from a seat, part of each point's colour comes from its
-neighbours through the other filters (the shader mixes a third of the mosaic with the merged colour), so up close
-the picture is a mosaic and from arm's length a soft, muted colour. Invented: the cels' faint scratches, the
-filters' exact colours (flat, overlapping), the gate's weave and the lamp's flicker. The figures'
-design (round, inked, glossy, after the Disney features the film followed) is drawn, not copied from any frame.
+How it is done here, the long way (`cels.rs`, `cart.rs`, `camera.wgsl`): every moving thing is a cel, an ink
+line traced round the figure on the front with a pen, flat gouache on the back, a new set for every one of the
+film's 24 frames a second. The pen's line is laid as the figure's shape a line wider under its paint, twice,
+the second pushed toward the lower right, so the line is thin where the light falls and pressed heavier on the
+shadow side, as inkers of the Disney-school features did; its weight changes a little from line to line and
+sheet to sheet, as a tracer's hand does. The paint is flat: a few colours a figure (three greens for the
+crown, two for the bark), its light and shade painted as hard-edged shapes of their own, never blended; a
+shadow on the earth (under the lifted net, under the cart) is a cel of its own in the earth's shade. Under
+them a painted background (sky, the Sierra Mágina, hills of olive groves dabbed in rows with a round brush, the
+ploughed earth and the cart track) in the camera's shader, as gouache on paper. The camera shoots it through a
+réseau ruled at 23° (a thinner red line, then a row of green and blue squares, about 3 px a line on a phone),
+each point exposing only its own filter's share on a black-and-white reversal stock with grain new each frame;
+the projector shines back through the same filter. Seen from a seat, part of each point's colour comes from
+its neighbours through the other filters (the shader keeps a sixth of the mosaic, the rest merged), so up
+close the picture is a mosaic and from arm's length a soft, muted colour. Invented: the cels' faint
+scratches, the filters' exact colours (flat, overlapping), the gate's weave and the lamp's flicker. The
+figures' design (round, inked, glossy, after the Disney features the film followed) is drawn, not copied
+from any frame.
 
 ## The sound
 
@@ -97,9 +103,11 @@ Jacinto Guerrero (1895-1951), creador de piezas tan célebres y populares como L
 discutible pertinencia de envolver abundantemente los avatares del facundo Garbancito con melodías folclóricas
 tomadas del acervo español"; and Joaquín Bisbe's lighter songs, "el fox trot de los gusanitos". Here (`sound.rs`)
 a nylon-strung guitar (a plucked string, Karplus and Strong's way) plays on the chords of the descending
-Andalusian cadence, A minor, G, F, E, round once in about seven seconds; every olive that lands on the net plucks
+Andalusian cadence, A minor, G, F, E, round once in about seven seconds, picked softly by the guitarist under everything (bass, then the chord's
+notes) so the grove is never silent; every olive that lands on the net plucks
 a string, the black ones low and the green high, one at a time a little apart, so a shower of olives is a run; a
-player's crate set down at the end of the row is a strum down six strings on E. The crown rustles as hard as it is
+player's crate set down on the cart is a strum down six strings on E, each kilo chalked on it a dry scratch,
+and the sprig laid on the fullest crate a rasgueado on E, the cadence come home. The crown rustles as hard as it is
 shaken (filtered noise), the cloth takes each olive with a soft thump and bare earth with a duller one, the
 pole clacks on the branches (two wooden resonances), the tipped net's olives rumble down it and clatter into the
 crate. All of it passes through a film's optical track (its highs gone above about 6.5 kHz, its hiss).
@@ -108,7 +116,13 @@ tune of Guerrero's.
 
 ## The players
 
-Pass the phone: each round is one tree and one player; their crate, painted red, blue, green or yellow on its
-front board, goes to the end of the row, the newest on the right, up to four kept while the toy is open (and in
-its saved state). Left alone for 18 seconds, an unseen picker beats the tree with his pole and tips the net, and
-his crate goes off along the row with no colour: the toy plays itself.
+Pass the phone: each round is one tree and one player. When the net is empty the crate at its end is
+carried down to the mule cart on the cart track and set on its bed, painted red, blue, green or yellow, up to
+four kept while the toy is open (and in its saved state; a fifth pushes the oldest off the back). The olives
+show heaped over its rim as high as it is full (one drawn for four of the tree's), and its kilos are chalked
+on its boards a stroke each, in fives, as tallies are kept; the fullest crate on the cart gets an olive sprig
+laid on its heap (invented: the sprig, and chalking a crate's kilos, are ours, not a custom of Jaén's
+groves). When the crew walks on to the next tree the cart rolls on with them: the next player's turn. The
+basket and the sieve on the near earth are El Salto's canasta and criba. Left alone for 12 seconds, an unseen
+picker beats the tree with his pole and tips the net, and his crate goes off along the row with no colour:
+the toy plays itself.
