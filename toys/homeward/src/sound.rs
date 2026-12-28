@@ -262,10 +262,10 @@ impl Synth for Sound {
             let proj = 0.008 * (self.hum * std::f32::consts::TAU).sin()
                 + 0.03 * n * self.gate_env.tick(sr);
             self.run_lv.to(running, g);
-            let drums = naq * (0.22 + 0.1 * self.run_lv.v) + tar_skin * 0.25 + jingles * 0.35;
-            let l = ud * 0.55 + drums + scratch * 0.3 + proj;
-            let r = ud * 0.45 + drums * 0.9 + scratch * 0.3 + proj;
-            put(frame, soft(l * 1.6), soft(r * 1.6));
+            let drums = naq * (0.3 - 0.1 * self.run_lv.v) + tar_skin * 0.3 + jingles * 0.35;
+            let l = ud * 0.7 + drums + scratch * 0.07 + proj;
+            let r = ud * 0.6 + drums * 0.9 + scratch * 0.07 + proj;
+            put(frame, soft(l * 2.6), soft(r * 2.6));
         }
     }
 }
