@@ -17,6 +17,7 @@
 pub mod crowd;
 pub mod dance;
 pub mod figure;
+pub mod marks;
 pub mod music;
 pub mod pencil;
 pub mod scene;
@@ -60,6 +61,18 @@ pub struct Tinikling {
     /// the flags as the sheet shows them, and the lantern's place
     flags: Vec<bool>,
     mark: usize,
+    /// the last step: when, where she pushed off, on which foot, how well
+    took_at: f64,
+    took_a: f64,
+    took_side: f64,
+    took_q: marks::Took,
+    /// when the last clean bar was cut in the dust (s)
+    cut_at: f64,
+    /// a hit is held: no new drawing until then (s); and a new drawing is wanted at once
+    hold_until: f64,
+    fresh: bool,
+    /// the sixteenth of a second the last drawing was made in
+    tick: i64,
 }
 
 impl Tinikling {
@@ -107,6 +120,19 @@ impl Tinikling {
             } else {
                 0.0
             },
+            took: (1.0 - (t - self.took_at) / 0.75).clamp(0.0, 1.0),
+            took_a: self.took_a,
+            took_side: self.took_side,
+            took_q: self.took_q,
+            next: d.next_step(t),
+            tally: d.flags.len(),
+            best: d.mark,
+            fresh: (1.0 - (t - self.cut_at) / 0.6).clamp(0.0, 1.0),
+            beckon: if d.mode == Mode::Rest {
+                t - d.since
+            } else {
+                -1.0
+            },
         }
     }
 
@@ -123,12 +149,17 @@ impl Tinikling {
         p.touch = 1.0;
         // the strings hang over the plaza, nearer than the far bank of the crowd
         crowd::flags(&mut p, &self.flags, self.mark, top, d, self.still);
+        marks::tally(&mut p, pose.tally, pose.best, pose.fresh);
         scene::clapper(&mut p, &pose, true, 11);
         scene::poles(&mut p, &pose);
+        if let Some((a, k)) = pose.next {
+            marks::footprints(&mut p, a, k);
+        }
         // the dancer a size up, as a cartoonist draws the one the panel is about
-        let old = p.zoom(scene::v(pose.x * scene::OUT, 0.0, 0.0), 1.2);
+        let old = p.zoom(scene::g(pose.x * scene::OUT, 0.0, 0.0), 1.2);
         scene::dancer(&mut p, &pose);
         p.unzoom(old);
+        marks::step(&mut p, pose.took, pose.took_a, pose.took_side, pose.took_q);
         scene::clapper(&mut p, &pose, false, 12);
         self.crowd.draw(&mut p, &pose, d, false);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -160,14 +191,37 @@ impl Tinikling {
     fn take_events(&mut self, ctx: &mut Ctx) {
         let reader = self.dance.reading() || self.dance.mode == Mode::Caught;
         let streak = self.dance.streak;
+        let from = self.dance.hop.from;
         for e in self.dance.events.drain(..) {
             music::play(&self.sound, &e, streak);
-            if let Event::Step {
-                quality: Quality::Perfect,
-                ..
-            } = e
-            {
-                self.sparked = self.t;
+            if let Event::Step { quality, foot, .. } = e {
+                if quality == Quality::Perfect {
+                    self.sparked = self.t;
+                }
+                // the step's mark, at once in a new drawing, and held a moment as a cartoonist holds a blow
+                self.took_at = self.t;
+                self.took_a = match from {
+                    dance::Place::In => 0.0,
+                    dance::Place::Out(s) => s.sign(),
+                };
+                self.took_side = foot.sign();
+                self.took_q = match quality {
+                    Quality::Perfect => marks::Took::Perfect,
+                    Quality::Good => marks::Took::Good,
+                    Quality::Rough => marks::Took::Rough,
+                };
+                self.fresh = true;
+                if reader && quality != Quality::Rough {
+                    let hold = if quality == Quality::Perfect {
+                        0.13
+                    } else {
+                        0.09
+                    };
+                    self.hold_until = self.t + hold;
+                }
+            }
+            if let Event::Clean { .. } = e {
+                self.cut_at = self.t;
             }
             match e {
                 Event::Strike { .. } => self.struck = self.t,
@@ -216,7 +270,7 @@ impl Toy for Tinikling {
             Exhibit::place(
                 "Palo, Leyte, Philippines",
                 "Eight miles south of Tacloban",
-                "Where the dance is said to have begun. Its cathedral stands across from the municipal hall.",
+                "Where the dance is said to have begun. The dance is named for a bird there, the tikling.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Palo,_Leyte"),
         ]
@@ -245,6 +299,14 @@ impl Toy for Tinikling {
             sparked: -10.0,
             flags: Vec::with_capacity(dance::FLAGS_MAX),
             mark: 0,
+            took_at: -10.0,
+            took_a: 0.0,
+            took_side: 1.0,
+            took_q: marks::Took::Perfect,
+            cut_at: -10.0,
+            hold_until: -10.0,
+            fresh: false,
+            tick: -1,
         })
     }
 
@@ -264,6 +326,7 @@ impl Toy for Tinikling {
         if e.phase == Phase::Down {
             let side = self.side_of(&e);
             self.dance.touch(e.t, side);
+            self.t = self.t.max(e.t);
             self.take_events(ctx);
         }
     }
@@ -274,8 +337,11 @@ impl Toy for Tinikling {
         self.take_events(ctx);
         let rate = if self.still { FRAMES / 2.0 } else { FRAMES };
         let d = (t * rate).floor() as i64;
-        if d != self.drawing || self.drawn.is_none() {
-            self.drawing = d;
+        let due = d != self.tick && t >= self.hold_until;
+        if due || self.fresh || self.drawn.is_none() {
+            self.tick = d;
+            self.fresh = false;
+            self.drawing += 1;
             self.pose = self.pose_now();
             self.flags.clone_from(&self.dance.flags);
             self.mark = self.dance.mark;
@@ -290,9 +356,11 @@ impl Toy for Tinikling {
         }
         let mut r = Rng::new(self.drawing as u64 ^ 0xA1CA1A);
         let k = if self.still { 0.0 } else { 1.0 };
+        // a held hit jolts the frame in the gate, once
+        let jolt = if self.t < self.hold_until { 1.6 } else { 0.0 };
         let reg = [
             r.signed() * 1.2 * self.ppp * k,
-            r.signed() * 0.9 * self.ppp * k,
+            (r.signed() * 0.9 + jolt) * self.ppp * k,
         ];
         let turn = r.signed() * 0.001 * k;
         let flicker = 1.0 + 0.05 * r.signed() * k;
@@ -361,7 +429,7 @@ impl Toy for Tinikling {
             taps.push(info::Stroke::tap(at, if k % 2 == 0 { r } else { l }));
         }
         Some(info::Demo::new(
-            "The poles close on three. Tap each step: in, in, out.",
+            "Tap each step: in, in, out. On three your feet had better be outside.",
             taps,
         ))
     }
@@ -369,8 +437,9 @@ impl Toy for Tinikling {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Palo, Leyte. Two bamboo poles strike the ground twice, then clap together on the third beat, faster every bar.",
-            "Where should your feet be on three? Outside. The rules are above.",
-            "Tap each step on its beat, left foot on the left. A clean bar hangs a flag.",
+            "Tap each step on its beat, left foot on the left: in on one, in on two, out on three. A clean bar is a tally in the dust.",
+            "Still between them on three, and the bamboo has an ankle.",
+            "The rules are above.",
         ]))
     }
 

@@ -36,14 +36,14 @@ pub fn play(sound: &Sound, e: &Event, streak: u32) {
         Event::Strike { clap, idx, bar } => {
             sound.hit(Hit::Bamboo {
                 clap,
-                vel: if clap { 0.9 } else { 0.7 },
+                vel: if clap { 1.0 } else { 0.55 },
                 muffled: false,
             });
             let (root, minor) = CHORDS[bar.rem_euclid(8) as usize];
             if idx == 0 {
                 sound.hit(Hit::Guitar {
                     freq: semis(D3, root - 12),
-                    vel: 0.9,
+                    vel: 0.7,
                     wait: 0.0,
                 });
             } else {
@@ -52,7 +52,7 @@ pub fn play(sound: &Sound, e: &Event, streak: u32) {
                 for (k, s) in [0, third, 7].iter().enumerate() {
                     sound.hit(Hit::Guitar {
                         freq: semis(D3, root + s),
-                        vel: 0.42,
+                        vel: 0.28,
                         wait: 0.012 * k as f32,
                     });
                 }
@@ -81,10 +81,18 @@ pub fn play(sound: &Sound, e: &Event, streak: u32) {
 /// A step: her foot on the plaza, and the tune's note for that beat on the bandurria.
 fn step(sound: &Sound, foot: Side, quality: Quality, note: usize) {
     let pan = if foot == Side::Left { -0.4 } else { 0.4 };
-    sound.hit(Hit::Foot { vel: 0.8, pan });
+    sound.hit(Hit::Foot { vel: 1.0, pan });
     let freq = semis(D4, TUNE[note % TUNE.len()]);
     match quality {
         Quality::Perfect => {
+            // and the note an octave up rings over it, so a perfect step is heard over the band
+            sound.hit(Hit::Pluck {
+                freq: freq * 2.0,
+                vel: 0.7,
+                pan,
+                wait: 0.0,
+                sour: false,
+            });
             // a perfect step rings out with the bandurria's tremolo: the plectrum back and forth
             for k in 0..3 {
                 sound.hit(Hit::Pluck {
@@ -98,18 +106,23 @@ fn step(sound: &Sound, foot: Side, quality: Quality, note: usize) {
         }
         Quality::Good => sound.hit(Hit::Pluck {
             freq,
-            vel: 0.8,
+            vel: 1.0,
             pan,
             wait: 0.0,
             sour: false,
         }),
-        Quality::Rough => sound.hit(Hit::Pluck {
-            freq,
-            vel: 0.6,
-            pan,
-            wait: 0.0,
-            sour: true,
-        }),
+        Quality::Rough => {
+            // a rough step slips: the note sour, and a semitone under it a beat of a moment late
+            for (k, f) in [(0.0, freq), (0.07, freq * 0.944)] {
+                sound.hit(Hit::Pluck {
+                    freq: f,
+                    vel: 0.7,
+                    pan,
+                    wait: k,
+                    sour: true,
+                });
+            }
+        }
     }
 }
 

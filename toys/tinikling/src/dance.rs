@@ -30,7 +30,7 @@ pub const MAX_BPM: f64 = 236.0;
 pub const FLAGS_MAX: usize = 40;
 /// How long a caught ankle is nursed before the plaza rests (s), and how long it rests before the
 /// dancer dances by herself again.
-pub const NURSE: f64 = 1.7;
+pub const NURSE: f64 = 2.4;
 pub const REST: f64 = 5.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -666,6 +666,31 @@ impl Dance {
             .filter(|b| !b.count && b.t >= t)
             .map(|b| (b.t, b.idx, b.beats))
             .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// Where the next step should land (across the poles, −1..1) and how near its beat is (0 a beat
+    /// off, 1 on it), while the poles are dancing.
+    pub fn next_step(&self, t: f64) -> Option<(f64, f64)> {
+        if !matches!(self.mode, Mode::Play | Mode::Attract) {
+            return None;
+        }
+        let b = self
+            .beats
+            .iter()
+            .filter(|b| !b.count && !b.done && b.tapped.is_none() && b.t + GOOD >= t)
+            .min_by(|a, b| a.t.total_cmp(&b.t))?;
+        let closing = b.idx + 1 == b.beats;
+        let to = match (self.place, closing) {
+            (Place::In, true) => Place::Out(self.entered.other()),
+            (Place::Out(_), false) => Place::In,
+            (p, _) => p,
+        };
+        let a = match to {
+            Place::In => 0.0,
+            Place::Out(s) => s.sign(),
+        };
+        let k = (1.0 - (b.t - t).abs() / self.bar.beat).clamp(0.0, 1.0);
+        Some((a, k))
     }
 
     /// Restores the best from what was kept.

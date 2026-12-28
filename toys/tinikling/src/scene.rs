@@ -22,6 +22,54 @@ pub fn v(x: f64, y: f64, z: f64) -> [f64; 2] {
     [x * p, (z * K + y) * p]
 }
 
+/// The dance lies turned on the plaza, its far end off to the right, so that the far clapper kneels
+/// clear of the dancer and the poles read as lying on the ground (radians).
+pub const YAW: f64 = 0.75;
+/// and is seen lower than the plaza round it, so its ground foreshortens more (a cartoonist's cheat:
+/// the dance drawn from the eye of a child at the front, the crowd from over their heads)
+pub const LOW: f64 = 0.45;
+
+/// A point of the dance's own ground (`a` across the poles, `b` along them, y up) on the sheet.
+pub fn g(a: f64, y: f64, b: f64) -> [f64; 2] {
+    let (sn, cs) = YAW.sin_cos();
+    v(a * cs + b * sn, y, (-a * sn + b * cs) * LOW)
+}
+
+/// How far away (world z) a point of the dance's ground is.
+pub fn gz(a: f64, b: f64) -> f64 {
+    let (sn, cs) = YAW.sin_cos();
+    (-a * sn + b * cs) * LOW
+}
+
+/// Whether `q` is inside the convex quad `c` (its corners in order round it).
+fn in_quad(c: &[[f64; 2]; 4], q: [f64; 2]) -> bool {
+    let mut sign = 0.0;
+    for i in 0..4 {
+        let (a, b) = (c[i], c[(i + 1) % 4]);
+        let x = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+        if x * sign < 0.0 {
+            return false;
+        }
+        if x != 0.0 {
+            sign = x;
+        }
+    }
+    true
+}
+
+/// Hatches the convex quad `c`.
+fn hatch_quad(p: &mut Pencil, c: [[f64; 2]; 4], angle: f64, gap: f64, dark: f64) {
+    let lo = [
+        c.iter().map(|q| q[0]).fold(f64::MAX, f64::min),
+        c.iter().map(|q| q[1]).fold(f64::MAX, f64::min),
+    ];
+    let hi = [
+        c.iter().map(|q| q[0]).fold(f64::MIN, f64::max),
+        c.iter().map(|q| q[1]).fold(f64::MIN, f64::max),
+    ];
+    p.hatch(lo, hi, angle, gap, 0.6, &|q| in_quad(&c, q), &|_| dark);
+}
+
 /// How much nearer things are drawn larger.
 pub fn depth(z: f64) -> f64 {
     1.0 / (1.0 + 0.075 * z)
@@ -52,79 +100,115 @@ pub struct Pose {
     pub travel: f64,
     /// any step's dust (1 just landed, fading to 0)
     pub dust: f64,
+    /// the last step's mark (1 just taken, fading to 0), where she pushed off (−1..1), on which foot
+    /// (−1 left), and how well
+    pub took: f64,
+    pub took_a: f64,
+    pub took_side: f64,
+    pub took_q: crate::marks::Took,
+    /// where the next step should land and how near its beat is
+    pub next: Option<(f64, f64)>,
+    /// the round's clean bars, the best's, and how fresh the newest is (1 → 0)
+    pub tally: usize,
+    pub best: usize,
+    pub fresh: f64,
+    /// how long the poles have rested (s), or negative: she beckons the next round in
+    pub beckon: f64,
 }
 
-/// The two bamboo poles and their blocks.
+/// The two bamboo poles and their blocks, lying along the dance's ground at the dancer's ankles.
 pub fn poles(p: &mut Pencil, pose: &Pose) {
     let half = GAP * 0.5 * pose.open.clamp(0.0, 1.0) + 0.06;
     let lift = pose.lift * 0.09;
     // the blocks of wood they're struck on, under each end
     for z in [-POLE + 0.12, POLE - 0.12] {
-        let (a, b) = (v(-0.62, 0.0, z - 0.09), v(0.62, 0.0, z + 0.09));
-        p.line([a[0], a[1]], [b[0], a[1]], 1.0, 0.8);
-        p.line([a[0], b[1]], [b[0], b[1]], 1.0, 0.8);
-        p.line([a[0], a[1]], [a[0], b[1] + 0.04], 1.0, 0.8);
-        p.line([b[0], a[1]], [b[0], b[1] + 0.04], 1.0, 0.8);
-        p.hatch(
-            [a[0], a[1]],
-            [b[0], b[1]],
-            0.9,
-            5.0,
-            0.6,
-            &|_| true,
-            &|_| 0.45,
-        );
+        let c = [
+            g(-0.62, 0.0, z - 0.09),
+            g(0.62, 0.0, z - 0.09),
+            g(0.62, 0.0, z + 0.09),
+            g(-0.62, 0.0, z + 0.09),
+        ];
+        // the block's top and the face toward us
+        let drop = 0.05 * depth(gz(0.0, z));
+        let f = [
+            c[0],
+            c[1],
+            [c[1][0], c[1][1] - drop],
+            [c[0][0], c[0][1] - drop],
+        ];
+        p.path(&[c[0], c[1], c[2], c[3], c[0]], 1.0, 0.8);
+        p.path(&[f[1], f[2], f[3], f[0]], 1.0, 0.8);
+        hatch_quad(p, c, -0.2, 4.0, 0.35);
+        hatch_quad(p, f, 1.3, 2.5, 0.7);
     }
+    // on the clap the bamboo bows a little where the poles meet, as a cartoonist squashes a blow
+    let clap = if pose.open < 0.2 { pose.pulse } else { 0.0 };
+    let bow = |b: f64| -0.05 * clap * (1.0 - (b / POLE).powi(2));
     for s in [-1.0, 1.0] {
         let x = s * half;
         let r = 0.06;
         // the pole: a tube, its two edges, its nodes a hand's span apart, its shade underneath
-        let (a0, a1) = (v(x - r, lift + 0.07, -POLE), v(x - r, lift + 0.07, POLE));
-        let (b0, b1) = (v(x + r, lift + 0.02, -POLE), v(x + r, lift + 0.02, POLE));
-        p.line(a0, a1, 1.5, 1.0);
-        p.line(b0, b1, 1.5, 1.0);
+        let n = 8;
+        let edge = |k: f64, y: f64| -> Vec<[f64; 2]> {
+            (0..=n)
+                .map(|i| {
+                    let b = -POLE + 2.0 * POLE * i as f64 / n as f64;
+                    g(x + k, lift + y + bow(b), b)
+                })
+                .collect()
+        };
+        let (top, bot) = (edge(-r, 0.07), edge(r, 0.02));
+        p.path(&top, 1.6, 1.0);
+        p.path(&bot, 1.6, 1.0);
         let mut z = -POLE + 0.16;
         while z < POLE {
-            // a node: the culm's ring, a short double tick across it
-            for dz in [0.0, 0.035] {
-                p.line(
-                    v(x - r * 0.9, lift + 0.07, z + dz),
-                    v(x + r * 0.9, lift + 0.02, z + dz),
-                    0.8,
-                    0.8,
-                );
-            }
+            // a node: the culm's ring, a short tick across it
+            p.line(
+                g(x - r * 0.9, lift + 0.07 + bow(z), z),
+                g(x + r * 0.9, lift + 0.02 + bow(z), z),
+                1.0,
+                0.9,
+            );
             z += 0.55;
         }
-        let lo = v(x + r, lift + 0.02, -POLE);
-        let hi = v(x + r * 0.2, lift + 0.07, POLE);
-        p.hatch(
-            [lo[0].min(hi[0]), lo[1]],
-            [lo[0].max(hi[0]) + 0.01, hi[1]],
-            -1.2,
-            3.5,
-            0.6,
-            &|_| true,
-            &|_| 0.5,
-        );
-        // its shadow on the ground when it's lifted
-        if lift > 0.01 {
-            p.line(v(x + 0.06, 0.0, -POLE), v(x + 0.06, 0.0, POLE), 0.8, 0.25);
-        }
+        let shade = [
+            g(x, lift + 0.045, -POLE),
+            g(x, lift + 0.045, POLE),
+            g(x + r, lift + 0.02, POLE),
+            g(x + r, lift + 0.02, -POLE),
+        ];
+        // shaded along its length, as a tube is, never across it (that reads as a ruler's ticks)
+        let (e0, e1) = (g(0.0, 0.0, -1.0), g(0.0, 0.0, 1.0));
+        let along = (e1[1] - e0[1]).atan2(e1[0] - e0[0]);
+        hatch_quad(p, shade, along + 0.06, 1.8, 0.6);
+        // its shadow on the ground, under it, further from it the higher it's lifted
+        let off = 0.07 + lift * 0.6;
+        p.line(g(x + off, 0.0, -POLE), g(x + off, 0.0, POLE), 1.0, 0.3);
     }
-    // on the clap: the strike's lines, as a cartoonist marks one
-    if pose.pulse > 0.3 && pose.open < 0.2 {
-        for k in 0..4 {
-            let a = 0.5 + k as f64 * 0.7;
-            let c = v(0.0, 0.1, POLE - 0.25 - k as f64 * 0.9);
-            let r0 = 0.12;
-            let r1 = 0.12 + 0.14 * pose.pulse;
+    if clap > 0.0 {
+        smack(p, clap);
+    }
+}
+
+/// The clap: a big pencil smack where the poles meet (its lines thrown out each side, the dust jumping
+/// off the plaza), and a crack at each end where they're held.
+fn smack(p: &mut Pencil, k: f64) {
+    for b in [-0.9, 0.0, 0.9] {
+        let c = g(0.0, 0.05, b);
+        let big = if b == 0.0 { 1.0 } else { 0.6 };
+        for i in 0..7 {
+            let a = PI * (0.05 + 0.15 * i as f64);
+            let (r0, r1) = (0.14 * big, (0.14 + 0.34 * k) * big);
             p.line(
                 [c[0] + r0 * a.cos(), c[1] + r0 * a.sin()],
                 [c[0] + r1 * a.cos(), c[1] + r1 * a.sin()],
+                1.6,
                 1.0,
-                0.8,
             );
+        }
+        for side in [-1.0, 1.0] {
+            let q = [c[0] + side * (0.2 + 0.15 * (1.0 - k)) * big, c[1] + 0.03];
+            p.circle(q, (0.04 + 0.05 * (1.0 - k)) * big, 1.0, k);
         }
     }
 }
@@ -135,8 +219,8 @@ pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
     let end = if far { POLE - 0.08 } else { -POLE + 0.08 };
     let half = GAP * 0.5 * pose.open.clamp(0.0, 1.0) + 0.06;
     let lift = pose.lift * 0.09;
-    let base = v(0.0, 0.0, z);
-    let s = depth(z);
+    let base = g(0.0, 0.0, z);
+    let s = depth(gz(0.0, z));
     let laugh = if pose.caught >= 0.0 { 1.0 } else { 0.0 };
     // kneeling, sitting back on his heels, bent forward a little with each lift
     let hip = [base[0], base[1] + 0.36 * s];
@@ -165,7 +249,7 @@ pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
     }
     figure::torso(p, sh, hip, w, if far { 1 } else { 2 }, seed, far);
     for side in [-1.0, 1.0] {
-        let hand = v(side * half, lift + 0.08, end);
+        let hand = g(side * half, lift + 0.08, end);
         let a = [sh[0] + side * w * 0.9, sh[1] - 0.05 * s];
         let e = [
             (a[0] + hand[0]) * 0.5 + side * 0.1 * s,
@@ -197,8 +281,8 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
     } else {
         pose.up * (0.22 + 0.12 * pose.travel.abs().min(1.0) / pose.up.max(0.05))
     };
-    let base = v(x, bounce, 0.0);
-    let ground = v(x, 0.0, 0.0);
+    let base = g(x, bounce, 0.0);
+    let ground = g(x, 0.0, 0.0);
     // her shadow on the ground, smaller the higher she is
     let sh_r = 0.26 * (1.0 - 0.35 * pose.up);
     p.hatch(
@@ -333,8 +417,9 @@ fn top(p: &mut Pencil, b: &Body, pose: &Pose) {
                 [a[0] + side * 0.12, a[1] - 0.25],
                 [base[0] - down * 0.14, base[1] + lift + 0.08],
             )
-        } else if caught {
-            let w = (pose.caught * TAU * 3.0).sin() * 0.1;
+        } else if caught || (pose.beckon >= 0.0 && side > 0.0) {
+            let k = if caught { pose.caught } else { pose.beckon };
+            let w = (k * TAU * if caught { 3.0 } else { 1.2 }).sin() * 0.1;
             (
                 [a[0] + side * 0.22, a[1] + 0.08],
                 [a[0] + side * 0.3 + w, a[1] + 0.36],
@@ -383,14 +468,14 @@ fn face_and_marks(p: &mut Pencil, b: &Body, pose: &Pose, head_c: [f64; 2], x: f6
             // where the poles met her ankle: the cartoonist's star of a knock
             star(
                 p,
-                v(0.0, 0.08, -0.15),
+                g(0.32, 0.12, -0.3),
                 0.12 + 0.1 * (1.0 - pose.caught / 0.6),
             );
         }
     }
     if pose.dust > 0.0 {
         // the plaza's dust puffing up round the foot that landed: more on a perfect step
-        let f = v(x + down * 0.1 * OUT, 0.0, 0.0);
+        let f = g(x + down * 0.1 * OUT, 0.0, 0.0);
         let k = pose.dust;
         let n = if pose.spark > 0.0 { 5 } else { 3 };
         for i in 0..n {
