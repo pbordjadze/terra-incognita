@@ -1,0 +1,7 @@
+{
+  "_": "Alone: the keeper writes up the barrel's log for the last eight real days (the bay, then a row a day), the card lies blank, the stamps in their box.",
+  "size": [1179, 2556], "ppp": 3, "seconds": 10, "fps": 30,
+  "events": [],
+  "shots": [1.0, 4.0, { "t": 9.5, "name": "written" }],
+  "audio": true
+}
