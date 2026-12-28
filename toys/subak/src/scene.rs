@@ -211,8 +211,12 @@ fn subak(k: &mut Knife, l: &Leaf, i: usize, f: &crate::sim::Field, flow: f64, y:
     // the terraces: two contours of fields each side of the middle hole
     rice::edges(k, l, i);
     let plots = rice::plots(i);
+    let burns = rice::patches(i, f.harm);
     for (n, p) in plots.iter().enumerate() {
-        rice::plot(k, l, p, f, y.t, n, t);
+        let c = (p.u[0] + p.u[1]) * 0.5;
+        let v = (rice::lip(p.band, c, p.phase) + rice::lip(p.band + 1, c, p.phase)) * 0.5;
+        let burned = rice::burnt_at(&burns, c, v);
+        rice::plot(k, l, p, f, n, [y.t, t], burned);
     }
     rice::burn(k, l, f.harm, i);
     rice::rats(k, l, f, y, t, i);

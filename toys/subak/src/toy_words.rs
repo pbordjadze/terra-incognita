@@ -2,7 +2,7 @@
 
 use toy_kit::info::{Exhibit, Style};
 
-pub const DEMO: &str = "Bali's rice terraces. Drag down the leaves to plant together.";
+pub const DEMO: &str = "Bali's rice terraces. Drag down to plant them together.";
 
 pub const RULES: [&str; 4] = [
     "The terraces of Jatiluwih, in Bali, drink from one canal, and the fields upstream drink first.",

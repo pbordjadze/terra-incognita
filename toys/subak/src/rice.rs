@@ -166,9 +166,64 @@ fn hash(n: usize, salt: u64) -> f64 {
     Rng::new(n as u64 * 7919 + salt).unit()
 }
 
+/// A field in rice: standing water while it's wet, then tufts, wilting, stunted or burnt.
+fn growing(
+    k: &mut Knife,
+    at: &dyn Fn(f64, f64) -> P,
+    f: &Field,
+    stage: Stage,
+    // how far into its stage, the rice's height, and the clock the water moves by
+    [into, h, clock]: [f64; 3],
+    n: usize,
+    burned: bool,
+) {
+    let grown = if stage == Stage::Grow {
+        0.3 + 0.7 * into
+    } else {
+        1.0
+    };
+    let dry = f.dry > 0.25;
+    if f.wet > 0.35 && !dry {
+        water(k, at, 0.35, h, clock, n);
+    }
+    let wilt = ((f.dry - 0.15) * 2.0).clamp(0.0, 0.7);
+    let head = if stage == Stage::Ripe {
+        0.5 + 0.5 * into
+    } else {
+        0.0
+    };
+    if burned {
+        burnt(k, at, h, n);
+    } else if dry {
+        // a field gone dry: a few stunted hills in the cracked mud, or none
+        if f.dry < 0.55 {
+            tufts(k, at, h, grown * 0.45, head * 0.5, true, true);
+        }
+    } else {
+        tufts(
+            k,
+            at,
+            h,
+            grown * (1.0 - 0.4 * wilt),
+            head,
+            wilt > 0.2,
+            false,
+        );
+    }
+}
+
 /// Cuts one plot as it is now.
-pub fn plot(k: &mut Knife, l: &Leaf, p: &Plot, f: &Field, t: f64, n: usize, clock: f64) {
-    let at = |a: f64, b: f64| p.at(l, a, b);
+pub fn plot(
+    k: &mut Knife,
+    l: &Leaf,
+    p: &Plot,
+    f: &Field,
+    n: usize,
+    // the year's time and the clock the water and the pests move by
+    [t, clock]: [f64; 2],
+    burned: bool,
+) {
+    let at = &|a: f64, b: f64| p.at(l, a, b);
     let h = l.h * 0.19;
     // the bund on its right side
     k.cut(at(1.0, 0.05), at(1.0, 0.98), 0.6);
@@ -182,48 +237,18 @@ pub fn plot(k: &mut Knife, l: &Leaf, p: &Plot, f: &Field, t: f64, n: usize, cloc
                 k.cut(b, [b[0] - h * 0.12, b[1] - h * 0.25], 0.55);
                 k.cut(b, [b[0] + h * 0.1, b[1] - h * 0.22], 0.55);
             }
-            pests(k, &at, f.pests, h, n, clock);
+            pests(k, at, f.pests, h, n, clock);
         }
         Stage::Flood => {
-            water(k, &at, f.wet * (0.4 + 0.6 * into), h, clock, n);
+            water(k, at, f.wet * (0.4 + 0.6 * into), h, clock, n);
             // the nursery's seedlings set out as the flood ends
             if into > 0.6 {
-                tufts(k, &at, h, 0.15 + 0.2 * (into - 0.6), 0.0, false, false);
+                tufts(k, at, h, 0.15 + 0.2 * (into - 0.6), 0.0, false, false);
             }
         }
         Stage::Grow | Stage::Ripe => {
-            let grown = if stage == Stage::Grow {
-                0.3 + 0.7 * into
-            } else {
-                1.0
-            };
-            let dry = f.dry > 0.25;
-            if f.wet > 0.35 && !dry {
-                water(k, &at, 0.35, h, clock, n);
-            }
-            let wilt = ((f.dry - 0.15) * 2.0).clamp(0.0, 0.7);
-            let head = if stage == Stage::Ripe {
-                0.5 + 0.5 * into
-            } else {
-                0.0
-            };
-            if dry {
-                // a field gone dry: a few stunted hills in the cracked mud, or none
-                if f.dry < 0.55 {
-                    tufts(k, &at, h, grown * 0.45, head * 0.5, true, true);
-                }
-            } else {
-                tufts(
-                    k,
-                    &at,
-                    h,
-                    grown * (1.0 - 0.4 * wilt),
-                    head,
-                    wilt > 0.2,
-                    false,
-                );
-            }
-            pests(k, &at, f.pests, h, n, clock);
+            growing(k, at, f, stage, [into, h, clock], n, burned);
+            pests(k, at, f.pests, h, n, clock);
         }
         Stage::Cut => {
             let good = f.harvest() >= GOOD;
@@ -244,12 +269,12 @@ pub fn plot(k: &mut Knife, l: &Leaf, p: &Plot, f: &Field, t: f64, n: usize, cloc
                 k.cut(b, [b[0] + h * 0.04, b[1] - h * 0.14], 0.5);
             }
             if !good && f.harm > f.dry && hash(n, 5) < 0.7 {
-                burnt(k, &at, h, n);
+                burnt(k, at, h, n);
             }
         }
     }
     if cracks > 0 && stage != Stage::Fallow {
-        crack(k, &at, cracks, n);
+        crack(k, at, cracks, n);
     }
 }
 
@@ -437,27 +462,48 @@ fn rat(k: &mut Knife, _l: &Leaf, c: P, dir: f64, h: f64) {
     }
 }
 
-/// Hopperburn: where the pests have eaten the rice down, patches cut dark with cross-hatching, growing as
-/// the harm grows until they run together across the terraces.
-pub fn burn(k: &mut Knife, l: &Leaf, harm: f64, i: usize) {
+/// Hopperburn's patches on leaf `i` at this much harm: centre (u, v) and half-sizes (u, v), growing as the
+/// harm grows until they run together across the terraces.
+pub fn patches(i: usize, harm: f64) -> [[f64; 4]; 5] {
     let harm = harm.clamp(0.0, 1.2);
-    if harm < 0.12 {
-        return;
-    }
     let mut r = Rng::new(i as u64 * 977 + 13);
-    let len = l.len();
-    for p in 0..5 {
+    let mut out = [[0.0; 4]; 5];
+    for (p, o) in out.iter_mut().enumerate() {
         let cu = [0.24, 0.42, 0.66, 0.79, 0.33][p] + 0.05 * r.signed();
-        let cv = 0.6 + 0.12 * r.signed();
-        let grow = (harm * 1.5 - 0.15 - 0.12 * p as f64).clamp(0.0, 1.0);
-        if grow <= 0.0 {
+        let cv = 0.6 + 0.1 * r.signed();
+        // nothing shows while the harvest would still be good; the patches open as it is lost
+        let grow = if harm < 0.3 {
+            0.0
+        } else {
+            (harm * 1.6 - 0.45 - 0.12 * p as f64).clamp(0.0, 1.0)
+        };
+        *o = [cu, cv, 0.11 * grow, 0.3 * grow.sqrt()];
+    }
+    out
+}
+
+/// Whether (u, v) on the leaf lies in a patch.
+pub fn burnt_at(p: &[[f64; 4]; 5], u: f64, v: f64) -> bool {
+    p.iter().any(|e| {
+        e[2] > 0.0 && {
+            let x = (u - e[0]) / e[2];
+            let y = (v - e[1]) / e[3];
+            x * x + y * y < 1.0
+        }
+    })
+}
+
+/// Hopperburn: the patches cut dark with close cross-hatching, the rice in them fallen.
+pub fn burn(k: &mut Knife, l: &Leaf, harm: f64, i: usize) {
+    let len = l.len();
+    for e in patches(i, harm) {
+        if e[2] <= 0.0 {
             continue;
         }
-        let rx = len * 0.11 * grow;
-        let ry = l.h * 0.27 * grow.sqrt();
-        let c = l.at(cu, cv);
-        // two directions of chords through the ellipse
-        for (dir, step) in [(0.6f64, 0.16), (-0.7f64, 0.19)] {
+        let rx = len * e[2];
+        let ry = l.h * e[3];
+        let c = l.at(e[0], e[1]);
+        for (dir, step) in [(0.5f64, 0.11), (-0.6f64, 0.13)] {
             let (s, co) = dir.sin_cos();
             let n = (1.0 / step) as i64;
             for j in -n..=n {
@@ -465,13 +511,15 @@ pub fn burn(k: &mut Knife, l: &Leaf, harm: f64, i: usize) {
                 if d.abs() >= 1.0 {
                     continue;
                 }
-                let half = (1.0 - d * d).sqrt();
-                // a chord of the unit circle at offset d, along direction (co, s), scaled into the ellipse
+                // a chord a little short of the edge, so the patch's rim frays
+                let half = (1.0 - d * d).sqrt() * (0.85 + 0.15 * ((j * 7) % 3) as f64 / 2.0);
                 let a = [-co * half - s * d, -s * half + co * d];
                 let b = [co * half - s * d, s * half + co * d];
-                let pa = [c[0] + a[0] * rx, c[1] + a[1] * ry];
-                let pb = [c[0] + b[0] * rx, c[1] + b[1] * ry];
-                k.cut(pa, pb, 0.75);
+                k.cut(
+                    [c[0] + a[0] * rx, c[1] + a[1] * ry],
+                    [c[0] + b[0] * rx, c[1] + b[1] * ry],
+                    0.8,
+                );
             }
         }
     }
