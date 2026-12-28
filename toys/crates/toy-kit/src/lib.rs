@@ -377,6 +377,13 @@ pub trait Toy: 'static {
     fn senses(&self) -> Senses {
         Senses::default()
     }
+    /// Whether what moves now moves slowly enough to be drawn at 60 frames a second where the screen could
+    /// give 120 (a ProMotion iPhone, a fast Android or monitor): the frame asks for fewer frames while it is,
+    /// for the battery and the phone's warmth (`chrome::Chrome::calm`). Every frame drawn is the same picture
+    /// at its own time; only how many. The default: never (a sim, a finger's trail, a fling want every frame).
+    fn calm(&self) -> bool {
+        false
+    }
     /// A toy whose picture is the ground seen from straight above, at a true scale, says where it lies
     /// ([`Above`]), so a globe holding it (Terra) can come down onto it under the fingers and hand over
     /// exactly: the last frame of the Earth and the toy's first are the same place at the same scale

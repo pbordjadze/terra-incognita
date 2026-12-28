@@ -232,3 +232,48 @@ fn lights_hopped_fast_change_the_card_in_place_at_most_every_raise_gap() {
     terra.raise_card(&mut ctx, b, t - 30.0);
     assert_eq!(terra.door, b);
 }
+
+/// The bare Earth left alone is calm (the frames draw it at 60 frames where the screen could do 120); a finger
+/// on it, the coast after it and a card up are not, and it is calm again once they are over.
+#[test]
+fn the_earth_left_alone_is_calm_and_a_touch_is_not() {
+    let (mut terra, mut ctx) = terra();
+    terra.introduced = true;
+    let mut t = frames(&mut terra, &mut ctx, 1.0, CALM_AFTER + 0.5);
+    assert!(terra.calm(), "the bare Earth, left alone, isn't calm");
+    let [w, h] = ctx.points();
+    finger(&mut terra, &mut ctx, 1, Phase::Down, [w * 0.3, h * 0.5], t);
+    assert!(!terra.calm(), "a finger on the Earth is calm");
+    finger(
+        &mut terra,
+        &mut ctx,
+        1,
+        Phase::Move,
+        [w * 0.6, h * 0.5],
+        t + 0.05,
+    );
+    finger(
+        &mut terra,
+        &mut ctx,
+        1,
+        Phase::Up,
+        [w * 0.7, h * 0.5],
+        t + 0.08,
+    );
+    t = frames(&mut terra, &mut ctx, t + 0.08, 0.2);
+    assert!(!terra.calm(), "the Earth just flung is calm");
+    t = frames(&mut terra, &mut ctx, t, CALM_AFTER + 3.0);
+    assert!(terra.calm(), "the Earth isn't calm again after a fling");
+    let p = (0..terra.life.doors.len())
+        .map(|i| terra.life.spot(&terra.globe, i))
+        .find(|(p, f)| {
+            *f > 0.5 && matches!(terra.life.hit(&terra.globe, *p), Some(doors::Hit::Door(_)))
+        })
+        .map(|(p, _)| p)
+        .expect("a light in view");
+    finger(&mut terra, &mut ctx, 2, Phase::Down, p, t);
+    finger(&mut terra, &mut ctx, 2, Phase::Up, p, t + 0.1);
+    frames(&mut terra, &mut ctx, t + 0.1, CALM_AFTER + 1.0);
+    assert!(terra.card.is_some(), "the tap raised no card");
+    assert!(!terra.calm(), "the Earth with a card up is calm");
+}
