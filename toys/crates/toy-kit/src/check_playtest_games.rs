@@ -228,7 +228,11 @@ fn bout<T: Toy>(
         }
     }
     seen.extend(watch::stop());
-    notes.extend(watch::take_notes().into_iter().map(|(w, v)| (r.t, w, v)));
+    notes.extend(
+        crate::watch::take_notes()
+            .into_iter()
+            .map(|(w, v)| (r.t, w, v)),
+    );
     let mut b = tally(thumbs, seed, &seen, r.t);
     count_notes(&mut b, &notes);
     Ok(b)
@@ -358,22 +362,37 @@ pub(super) fn play<T: Toy>(
         }
     }
     drop(r);
-    let Some(first) = watch::stop().into_iter().next() else {
+    let noted = !crate::watch::take_notes().is_empty();
+    let first = watch::stop().into_iter().next();
+    if first.is_none() && !noted {
         return Ok(None);
-    };
+    }
+    let runs = first.is_none();
+    let (players, play) = first
+        .as_ref()
+        .map(|f| (f.players, f.play))
+        .unwrap_or((1, Play::Together));
     let mut p = Played {
-        players: first.players,
-        play: format!("{:?}", first.play),
-        first_to: first.first_to,
+        players,
+        play: if runs {
+            "runs (notes)".into()
+        } else {
+            format!("{play:?}")
+        },
+        first_to: first.map(|f| f.first_to).unwrap_or(0),
         ..Played::default()
     };
-    for thumbs in plan(first.players, first.play) {
+    for thumbs in plan(players, play) {
         for &seed in seeds {
             p.bouts
-                .push(bout::<T>(gpu, name, s, &thumbs, seed, seconds)?);
+                .push(bout::<T>(gpu, name, s, (&thumbs, runs), seed, seconds)?);
         }
     }
-    p.flags = judge(&p, first.play);
+    p.flags = if runs {
+        judge_runs(&p)
+    } else {
+        judge(&p, play)
+    };
     Ok(Some(p))
 }
 

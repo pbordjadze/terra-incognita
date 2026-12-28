@@ -2,12 +2,10 @@
 //! stage, scores or seats, with the toy's clock. Off unless a check turns it on, and on its own thread only, so
 //! a toy on a phone pays one flag read for it. A toy needs nothing for it: playing on [`Match`] is enough.
 //!
-//! A game whose play isn't a [`Match`] (a run that ends at one hit, a puzzle solved) says what happened with
-//! [`note`]: `watch::note("hit", distance)`, `watch::note("near", 1.0)`, `watch::note("solved", moves)`. The
-//! playtest counts and times them (a run's length is the time between its `"start"` and its `"hit"` or `"end"`).
+//! A game whose play isn't a [`Match`] notes what happened instead ([`crate::watch::note`]).
 
 use super::{Match, Outcome, Play, Stage};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 
 /// A match as it was at one moment.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,29 +46,13 @@ impl Kind {
 }
 
 thread_local! {
-    static ON: Cell<bool> = const { Cell::new(false) };
     static LOG: RefCell<Vec<Seen>> = const { RefCell::new(Vec::new()) };
-    static NOTES: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
-}
-
-/// Something a game did that a check may count (nothing happens unless one is watching): a short word for
-/// what, and a number for how much. Timed by the check, as it arrives.
-pub fn note(what: &'static str, value: f64) {
-    if ON.get() {
-        NOTES.with_borrow_mut(|n| n.push((what, value)));
-    }
-}
-
-/// The notes since the last call.
-pub fn take_notes() -> Vec<(&'static str, f64)> {
-    NOTES.with_borrow_mut(std::mem::take)
 }
 
 /// Start watching (the log emptied).
 pub fn start() {
-    ON.set(true);
+    crate::watch::set(true);
     LOG.with_borrow_mut(|l| l.clear());
-    NOTES.with_borrow_mut(|n| n.clear());
 }
 
 /// What was seen since the last call (watching goes on).
@@ -80,13 +62,13 @@ pub fn take() -> Vec<Seen> {
 
 /// Stop watching; what was seen and not yet taken.
 pub fn stop() -> Vec<Seen> {
-    ON.set(false);
+    crate::watch::set(false);
     take()
 }
 
 /// The match now, kept if it changed (its clock alone moving is no change).
 pub(super) fn saw(m: &Match) {
-    if !ON.get() {
+    if !crate::watch::on() {
         return;
     }
     let s = Seen {
@@ -142,8 +124,6 @@ mod tests {
         assert_eq!(seen.last().map(|s| s.scores.clone()), Some(vec![0, 1]));
         // and nothing once it stops
         m.update(9.0);
-        note("hit", 3.0);
         assert!(take().is_empty());
-        assert!(take_notes().is_empty());
     }
 }
