@@ -1,0 +1,14 @@
+{"audio": true, "_": "Passed between people: three players' towers already on the ledge (vermilion, ochre, viridian), each standing as it was when its ground gave way; the fourth player, in ultramarine, tilts the phone to lay the storeys back and taps the north ground, and when the tower falls the curtain comes down and their tower joins the others.", "restore": "pisa1;3;0,0.12,g0,l-0.02,l-0.03,l0,l0.01,l-0.04,l-0.04,c0.02;1,0.15,g0,l0,l0,l0,l0,l0,l0,l0,l0,c0;2,0.1,g0,l-0.05,l-0.03,l-0.02,l-0.04,l-0.05,l-0.06,l-0.02,l-0.03,l-0.04,c-0.01", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 30,
+  "events": [
+    {"t": 0.0, "gravity": [0, -0.6, -0.8]}, 
+    {"t": 0.6, "gravity": [-0.09, -0.6, -0.795], "for": 1.0}, 
+    {"t": 12.0, "tap": "north"}, 
+    {"t": 13.0, "tap": "north"}, 
+    {"t": 14.0, "tap": "north"}, 
+    {"t": 15.0, "tap": "north"}, 
+    {"t": 16.0, "tap": "north"}], "shots": [
+    {"t": 1.0, "name": "three"}, 
+    {"t": 9.0, "name": "leaning-back"}, 
+    {"t": 14.5, "name": "drill"}, 
+    {"t": 19.0, "name": "falls"}, 
+    {"t": 39.5, "name": "four"}], "film": {"from": 0, "to": 40, "every": 0.1}}

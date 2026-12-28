@@ -1,0 +1,16 @@
+{"audio": true, "film": {"from": 0, "to": 30, "every": 0.1, "fingers": true}, "_": "No sense of tilt (a desktop browser): a drag to the left in the sky leans each storey coming down back to the north; taps on the ground to the north draw soil out from under the high side, and the drill goes in.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 30, "events": [
+    {"t": 0.6, "drag": ["sky", [170, 272]], "for": 1.2}, 
+    {"t": 3.6, "drag": ["sky", [170, 272]], "for": 1.0}, 
+    {"t": 6.6, "drag": ["sky", [170, 272]], "for": 1.0}, 
+    {"t": 9.6, "drag": ["sky", [170, 272]], "for": 1.0}, 
+    {"t": 12.6, "drag": ["sky", [170, 272]], "for": 1.0}, 
+    {"t": 14.0, "tap": "north"}, 
+    {"t": 15.0, "tap": "north"}, 
+    {"t": 16.0, "tap": "north"}, 
+    {"t": 17.0, "tap": "north"}, 
+    {"t": 18.0, "tap": "north"}], "shots": [
+    {"t": 0.5, "name": "before"}, 
+    {"t": 1.6, "name": "dragged"}, 
+    {"t": 14.4, "name": "drill"}, 
+    {"t": 22.0, "name": "held"}, 
+    {"t": 29.5, "name": "after"}]}

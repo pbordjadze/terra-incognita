@@ -1,0 +1,2 @@
+{ "audio": true, "film": {"from": 0, "to": 14, "every": 0.1}, "_": "Left alone, the phone held as it was: the masons lay storey after storey plumb, the tower leaning more as the clay gives under its south side; the bell chamber goes on and the bells peal.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 30,
+  "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] } ], "shots": [0.1, 5.0, 10.0, 14.0] }
