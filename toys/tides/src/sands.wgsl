@@ -1,0 +1,223 @@
+// The bay painted onto the glass, one drawing at a time, over what was there: the last drawing is wiped
+// only in part (`a`, patchy as a rag or a brush leaves it) and painted again where it was wiped, so every
+// drawing still holds traces of the ones before, as Miailhe's plates do.
+// p0: the drawing's number, pixels a point, the moon's age (0 to 1 of its month), the lights in the Mount.
+// p1: how much of the last drawing a stroke wipes, the sea's level (m), motion (0 with Reduce Motion),
+//     the night (0 to 1).
+// The field, a cell each: the ground (m), the water over it (m), its quicksand (0 to 1), the water's edge
+// creeping in (0 to 1). The view's numbers are view.rs's.
+
+const YH: f32 = 0.2;
+const VN: f32 = 0.3;
+const VF: f32 = 8.0;
+const P: f32 = 1.3;
+const SX: f32 = 0.16;
+const SXV: f32 = 0.22;
+const UC: f32 = 0.55;
+const U0: f32 = -9.0;
+const U1: f32 = 9.0;
+const V0: f32 = -0.6;
+const V1: f32 = 8.0;
+const MU: f32 = 0.35;
+const MV: f32 = 5.8;
+
+fn fbm(p: vec2<f32>) -> f32 {
+  return noise2(p) * 0.55 + noise2(p * 2.1 + 3.1) * 0.3 + noise2(p * 4.3 + 7.7) * 0.15;
+}
+
+// the Mount against the sky, from the north-east: the granite rising out of the sand, the town's houses and
+// walls up its eastern slope (left), the abbey on the summit with the Merveille's tall walls on the north
+// face, the church's tower and its spire; in its own frame (x across from the spire, y up from its foot, in
+// shares of its height). 1 inside, and which part (0 rock, 1 town, 2 abbey, 3 spire)
+fn mount_shape(q: vec2<f32>) -> vec2<f32> {
+  let x = q.x + 0.02;
+  let y = q.y;
+  if (y < 0.0 || y > 1.0) { return vec2<f32>(0.0, 0.0); }
+  let west = x > 0.0;
+  let jag = 0.01 * sin(x * 31.0) + 0.006 * sin(x * 83.0 + 1.0);
+  // the rock and the town on it, a long slope to the east, steeper to the west
+  let rock = 0.66 * pow(max(1.0 - (y - jag) / 0.52, 0.0), 1.1) * select(1.0, 0.78, west);
+  // the abbey's walls, tapering a little as they rise, the Merveille's to the north a little higher
+  var abbey = 0.0;
+  if (y > 0.22 && y < 0.6) { abbey = 0.27 - 0.07 * (y - 0.22) / 0.38; }
+  if (west && y > 0.22 && y < 0.64) { abbey = max(abbey, 0.22 - 0.03 * (y - 0.22) / 0.42); }
+  // the church on top, its tower, the spire to the archangel at its point
+  var church = 0.0;
+  if (y < 0.7) { church = 0.13 - 0.04 * smoothstep(0.64, 0.7, y); }
+  if (y < 0.78) { church = max(church, 0.04); }
+  if (y >= 0.78) { church = 0.028 * (1.0 - (y - 0.78) / 0.22); }
+  let ax = abs(x);
+  if (ax < 0.72 && y < 0.055) { return vec2<f32>(1.0, 1.0); }
+  if (ax < church && y > 0.55) { return vec2<f32>(1.0, 3.0); }
+  if (ax < abbey) { return vec2<f32>(1.0, 2.0); }
+  if (ax < rock) {
+    if (!west && y > 0.04 && y < 0.36) { return vec2<f32>(1.0, 1.0); }
+    return vec2<f32>(1.0, 0.0);
+  }
+  return vec2<f32>(0.0, 0.0);
+}
+
+fn sky(px: vec2<f32>, y: f32, k: f32) -> vec3<f32> {
+  let t = clamp(y / YH, 0.0, 1.0);
+  var c = mix(vec3<f32>(0.56, 0.58, 0.66), vec3<f32>(0.97, 0.84, 0.62), pow(t, 1.2));
+  c = mix(c, vec3<f32>(0.93, 0.70, 0.58), smoothstep(0.55, 1.0, t) * 0.25);
+  // long pastel strokes of cloud
+  let s = fbm(vec2<f32>(px.x / (220.0 * k), px.y / (26.0 * k)));
+  c = mix(c, vec3<f32>(0.99, 0.91, 0.78), smoothstep(0.5, 0.8, s) * 0.6 * (1.0 - t * 0.4));
+  c = mix(c, vec3<f32>(0.42, 0.45, 0.55), smoothstep(0.62, 0.85, fbm(px / (90.0 * k) + 11.0)) * 0.25);
+  return c;
+}
+
+fn moon(px: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
+  let o = vec2<f32>(u.size.x * 0.2, u.size.y * 0.085);
+  let r = u.size.y * 0.024;
+  let q = (px - o) / r;
+  let d = length(q);
+  // its halo
+  var out = c + vec3<f32>(0.10, 0.09, 0.07) * exp(-d * d * 0.35) * 0.8;
+  if (d > 1.0) { return out; }
+  let th = u.p0.z * 6.2831853;
+  let edge = cos(th) * sqrt(max(1.0 - q.y * q.y, 0.0));
+  var lit = 0.0;
+  if (th < 3.14159265) { lit = smoothstep(-0.06, 0.06, q.x - edge); } else { lit = smoothstep(-0.06, 0.06, -edge - q.x); }
+  let mare = fbm(q * 2.2 + 5.0);
+  let bright = mix(vec3<f32>(0.99, 0.96, 0.86), vec3<f32>(0.86, 0.84, 0.76), smoothstep(0.5, 0.7, mare));
+  let dark = mix(c, vec3<f32>(0.35, 0.38, 0.46), 0.6);
+  return mix(out, mix(dark, bright, lit), smoothstep(1.0, 0.92, d));
+}
+
+fn ground(px: vec2<f32>, k: f32) -> vec4<f32> {
+  let h = u.size.y;
+  let y = px.y / h;
+  let v = VF - pow(max((y - YH) / (1.0 - YH), 0.0), 1.0 / P) * (VF - VN);
+  let kx = h * SX / (1.0 + SXV * v);
+  let uu = (px.x - u.size.x * 0.5) / kx + UC;
+  // the cell read a little off where it lies, as a hand paints an edge, never on the grid's lines
+  let wob = vec2<f32>(fbm(vec2<f32>(uu * 6.0, v * 9.0)) - 0.5, fbm(vec2<f32>(uu * 6.0 + 17.0, v * 9.0)) - 0.5) * 1.3;
+  let cell = vec2<f32>((uu - U0) / (U1 - U0) * u.grid.x, (v - V0) / (V1 - V0) * u.grid.y) + wob;
+  let f = fld(cell);
+  let z = f.x;
+  let depth = f.y;
+  let quick = f.z;
+  let edge = f.w;
+  let sea = u.p1.y;
+  // the pastel's strokes, laid across the bay, and the hand's darker ones over them
+  let st = fbm(vec2<f32>(uu * 9.0, v * 30.0));
+  let fine = noise2(vec2<f32>(px.x / (5.0 * k), px.y / (1.6 * k)));
+  let dash = smoothstep(0.62, 0.8, noise2(vec2<f32>(uu * 40.0, v * 160.0)));
+  // dry sand: ochre to a pinkish grey; damp sand lower down darker and violet
+  let dry = mix(vec3<f32>(0.80, 0.62, 0.40), vec3<f32>(0.86, 0.74, 0.58), st);
+  let damp_amt = clamp(1.0 - (z - sea - 0.1) / 1.4, 0.0, 1.0) * 0.8 + clamp((3.6 - z) / 3.0, 0.0, 1.0) * 0.35;
+  var c = mix(dry, vec3<f32>(0.52, 0.47, 0.50), damp_amt * (0.55 + 0.45 * st));
+  c = mix(c, c * vec3<f32>(0.72, 0.64, 0.6), dash * 0.5);
+  // the salt meadows on the shores, grazed green
+  let meadow = smoothstep(6.0, 6.8, z) * select(1.0, 0.0, z > 40.0);
+  c = mix(c, mix(vec3<f32>(0.36, 0.42, 0.22), vec3<f32>(0.52, 0.55, 0.30), st), meadow);
+  // the sky caught in the wet sand, in streaks
+  let gloss = damp_amt * smoothstep(0.55, 0.75, fbm(vec2<f32>(uu * 3.0, v * 70.0)));
+  c = mix(c, vec3<f32>(0.90, 0.86, 0.76), gloss * 0.4);
+  // near water the sand is soaked and dark: a painted rim along every channel and the sea's edge
+  let near = max(max(fld(cell + vec2<f32>(2.2, 0.0)).y, fld(cell - vec2<f32>(2.2, 0.0)).y), max(fld(cell + vec2<f32>(0.0, 2.2)).y, fld(cell - vec2<f32>(0.0, 2.2)).y));
+  c = mix(c, vec3<f32>(0.38, 0.34, 0.36), smoothstep(0.03, 0.4, near) * smoothstep(0.1, 0.0, depth) * 0.3);
+  // quicksand: soaked sand that shines under a darker skin
+  let qk = smoothstep(0.25, 0.6, quick);
+  c = mix(c, vec3<f32>(0.40, 0.36, 0.38), qk * 0.7);
+  c = mix(c, vec3<f32>(0.80, 0.80, 0.78), qk * smoothstep(0.6, 0.8, fbm(vec2<f32>(uu * 14.0, v * 50.0))) * 0.35);
+  // the water: river and sea, deep blue-green, the sky's light running in strokes along it
+  if (depth > 0.02) {
+    let deep = clamp(depth / 3.0, 0.0, 1.0);
+    var w = mix(vec3<f32>(0.42, 0.52, 0.54), vec3<f32>(0.12, 0.26, 0.34), deep);
+    let flow = fbm(vec2<f32>(uu * 2.5 + u.p0.x * 0.03, v * 45.0));
+    w = mix(w, vec3<f32>(0.88, 0.86, 0.78), smoothstep(0.6, 0.85, flow) * 0.4);
+    w = mix(w, w * 0.7, dash * 0.6);
+    c = mix(c, w, smoothstep(0.02, 0.12, depth));
+  }
+  // the sea's edge: a line of foam, broken
+  let foam = smoothstep(0.0, 0.4, edge) * smoothstep(1.0, 0.7, edge) + select(0.0, 1.0, edge > 0.99 && depth < 0.15 && depth > 0.02) * 0.5;
+  c = mix(c, vec3<f32>(0.97, 0.95, 0.88), clamp(foam * (0.5 + 0.5 * st), 0.0, 1.0) * 0.8);
+  // the far shore past the bay, its polders and hedges
+  if (v > VF - 0.35) {
+    let hedge = smoothstep(0.45, 0.7, fbm(vec2<f32>(px.x / (30.0 * k), px.y / (6.0 * k))));
+    c = mix(vec3<f32>(0.52, 0.56, 0.50), vec3<f32>(0.32, 0.36, 0.36), hedge);
+    // poplars, dark dabs along the polders
+    let tree = smoothstep(0.7, 0.85, noise2(vec2<f32>(px.x / (7.0 * k), 3.0)));
+    c = mix(c, vec3<f32>(0.22, 0.26, 0.26), tree * smoothstep(VF - 0.35, VF - 0.2, v));
+  }
+  // the wet flats mirror the sky, the more the wetter
+  let sky_low = mix(vec3<f32>(0.95, 0.86, 0.66), vec3<f32>(0.62, 0.66, 0.72), clamp((y - YH) * 2.2, 0.0, 1.0));
+  c = mix(c, sky_low, (damp_amt * 0.22 + select(0.0, 0.25, depth > 0.05)));
+  // the far bay pales into the haze
+  c = mix(c, vec3<f32>(0.86, 0.80, 0.70), pow(clamp(v / VF, 0.0, 1.0), 1.6) * 0.4);
+  return vec4<f32>(c * (0.94 + 0.12 * fine), clamp(damp_amt + select(0.0, 1.0, depth > 0.05), 0.0, 1.0));
+}
+
+fn lights(px: vec2<f32>, b: vec2<f32>, s: f32, c: vec3<f32>) -> vec3<f32> {
+  let n = i32(u.p0.w);
+  var out = c;
+  for (var i = 0; i < 60; i = i + 1) {
+    if (i >= n) { break; }
+    let fi = f32(i);
+    // windows up the town and the abbey's walls, in turn
+    let ly = 0.08 + 0.52 * hash2(vec2<f32>(fi, 4.1));
+    let lx = (hash2(vec2<f32>(fi, 1.7)) - 0.6) * 0.9 * (1.0 - ly / 0.6);
+    let o = b + vec2<f32>(lx, -ly) * s;
+    let d = length(px - o) / (0.012 * s);
+    out = out + vec3<f32>(1.0, 0.78, 0.38) * exp(-d * d) * 0.9;
+  }
+  return out;
+}
+
+fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
+  let k = u.p0.y;
+  let h = u.size.y;
+  let y = px.y / h;
+  var c: vec3<f32>;
+  if (y < YH) {
+    c = moon(px, sky(px, y, k));
+  } else {
+    c = ground(px, k).rgb;
+  }
+  // the Mount
+  let gm = pow((VF - MV) / (VF - VN), P);
+  let km = h * SX / (1.0 + SXV * MV);
+  let b = vec2<f32>(u.size.x * 0.5 + (MU - UC) * km, h * (YH + (1.0 - YH) * gm));
+  let s = h * 0.2;
+  let q = vec2<f32>((px.x - b.x) / s, (b.y - px.y) / s);
+  let wob = (fbm(px / (8.0 * k) + u.p0.x * 0.0) - 0.5) * 0.02;
+  let ms = mount_shape(q + vec2<f32>(wob, wob * 0.5));
+  if (ms.x > 0.5) {
+    // lit from the east, the left: the western side in shadow
+    let side = smoothstep(-0.12, 0.2, q.x);
+    var mc = mix(vec3<f32>(0.50, 0.44, 0.42), vec3<f32>(0.27, 0.26, 0.32), side);
+    if (ms.y > 0.5 && ms.y < 1.5) {
+      // the town's slate roofs and walls, in small strokes
+      let roofs = smoothstep(0.4, 0.65, fbm(vec2<f32>(q.x * 26.0, q.y * 18.0)));
+      mc = mix(vec3<f32>(0.60, 0.50, 0.44), vec3<f32>(0.42, 0.42, 0.48), roofs) * (1.0 - side * 0.35);
+    } else if (ms.y > 1.5) {
+      // the abbey's granite walls in the light, their buttresses in upright strokes
+      let butt = smoothstep(0.45, 0.55, fract(q.x * 11.0 + 0.3)) * smoothstep(0.25, 0.4, q.y) * smoothstep(0.62, 0.5, q.y);
+      mc = mix(vec3<f32>(0.74, 0.66, 0.56), vec3<f32>(0.36, 0.34, 0.40), side * 0.9) * (1.0 - butt * 0.05);
+      if (ms.y > 2.5) { mc = mc * 0.92; }
+    } else if (q.x > 0.08 && q.y < 0.3) {
+      // the woods low on the north-west side
+      mc = mix(mc, vec3<f32>(0.22, 0.30, 0.22), 0.65);
+    }
+    mc = mc * (0.94 + 0.1 * fbm(vec2<f32>(q.x * 24.0, q.y * 40.0)));
+    c = lights(px, b, s, mc);
+  }
+  // the Mount's reflection in the water at its foot
+  let rq = vec2<f32>(q.x, -q.y * 1.6);
+  if (q.y < 0.0 && mount_shape(rq + vec2<f32>(wob * 3.0, 0.0)).x > 0.5) {
+    let wet = ground(px, k).a;
+    c = mix(c, vec3<f32>(0.34, 0.32, 0.38), 0.4 * smoothstep(0.3, 0.9, wet));
+  }
+  // the pastel's tooth: where the stick skipped, the glass shows through, lighter
+  let tooth = smoothstep(0.78, 0.92, noise2(vec2<f32>(px.x / (2.4 * k) + px.y / (9.0 * k), px.y / (1.3 * k))));
+  c = mix(c, c * 1.12 + vec3<f32>(0.05, 0.045, 0.035), tooth * 0.45);
+  // the night, when the tide comes in the dark
+  c = mix(c, c * vec3<f32>(0.32, 0.36, 0.55), u.p1.w * 0.85);
+  // the wipe: patchy, as a rag leaves it, different each drawing
+  let rag = fbm(px / (55.0 * k) + vec2<f32>(fract(u.p0.x * 0.618) * 97.0, fract(u.p0.x * 0.377) * 89.0));
+  let a = clamp(u.p1.x + (rag - 0.5) * 1.1, 0.24, 1.0);
+  return vec4<f32>(c * a, a);
+}

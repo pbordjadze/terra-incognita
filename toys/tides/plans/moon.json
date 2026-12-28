@@ -1,0 +1,3 @@
+{ "_": "The moon dragged through its month: toward full or new the tide grows and the flood comes faster and higher; toward a quarter it shrinks.", "size": [1179, 2556], "ppp": 3, "seconds": 24, "fps": 20,
+  "events": [ { "t": 1.0, "drag": ["moon", [330, 220]], "for": 2.0 }, { "t": 12.0, "drag": ["moon", [20, 220]], "for": 2.0 } ],
+  "shots": [0.9, 3.5, 11.5, 14.5, 23.5], "audio": true }

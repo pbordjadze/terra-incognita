@@ -1,0 +1,3 @@
+{ "_": "A finger leads the guide: down to the Sée's ford, across, then on toward the Mount; the party follows in the guide's footprints, the clarinet answering each lead.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24,
+  "events": [ { "t": 1.0, "drag": ["guide", "ford"], "for": 3.0 }, { "t": 5.0, "drag": ["ford", "beyond"], "for": 3.0 }, { "t": 10.0, "drag": ["beyond", "mount"], "for": 6.0 } ],
+  "film": {"from": 0.0, "to": 30.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 4.5, 9.0, 16.0, 29.0], "audio": true }

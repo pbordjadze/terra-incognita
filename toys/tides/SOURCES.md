@@ -1,0 +1,121 @@
+# Tides: sources
+
+Every page below was fetched on December 28, 2026; quotations are as fetched (French where the page is
+French, with an English gloss). Nothing is bundled from any of them: no data file, picture or sound. The
+bay, its channels, the Mount, the walkers and the sound are all made in code.
+
+## The place and the tide
+
+- **The bay of Mont-Saint-Michel**, French Wikipedia, https://fr.wikipedia.org/wiki/Baie_du_Mont-Saint-Michel
+  - The range: "Le marnage très important dans la région (jusqu'à 15 mètres)"; "d'une amplitude moyenne de
+    10 mètres, il atteint 12 mètres en vive-eau moyenne".
+  - The speed of the flood: "le flux de la marée montante est de 3,6 km/h, soit 1 m/s (proche de la vitesse
+    d'un homme qui marche)"; "Sur l'estran, ce flux diminue autour de 0,6 m/s, excepté dans les chenaux
+    estuariens où il dépasse 2 m/s" (on the flats about 0.6 m/s, in the estuary channels over 2 m/s).
+  - The rivers: "Trois cours d'eau se jettent dans la partie orientale de cette baie"; "le Couesnon,
+    maintenant endigué à l'ouest du mont Saint-Michel, la Sée et la Sélune"; "La traversée de la Sée et de la
+    Sélune n'oppose qu'une maigre difficulté".
+  - Quicksand: "Les sables mouvants se rencontrent surtout en période de vive eau dans les zones estuariennes
+    sédimentologiquement instables", "là où les courants viennent de combler brusquement un chenal
+    abandonné", "Ils correspondent à des sablons déposés en masse, encore gorgés d'eau en profondeur" (mostly at
+    spring tides, where the currents have just filled an abandoned channel: sand laid down at once, still
+    soaked underneath). And the romantic legend: "Les auteurs romantiques ont joué un rôle important dans la
+    légende de l'enlisement total".
+  - The crossing: "Groupe de randonneurs effectuant la traversée de la baie du Mont-Saint-Michel à pied
+    depuis Vains ou Genêts"; "depuis une vingtaine d'années la traversée des grèves avec un guide est devenue
+    une approche du Mont".
+- **Mont-Saint-Michel Bay**, English Wikipedia, https://en.wikipedia.org/wiki/Mont_Saint-Michel_Bay: Victor Hugo's
+  tide "à la vitesse d'un cheval au galop", and that "its actual speed is closer to a walking human, the
+  fastest observed being around 6.1 km/h".
+- **Routard, La marée du siècle**, https://www.routard.com/fr/mag/dossier/a/la-maree-du-siecle-au-mont-saint-michel:
+  the sea comes in "à 6 km/h"; "Le marnage atteint jusqu'à 14 m … en 6 h"; at spring tides "le
+  Mont-Saint-Michel redevient une île"; "Il est extrêmement dangereux de s'aventurer seul dans la baie".
+- **Tourisme Bretagne, Découverte de la baie (Genêts)**,
+  https://www.tourismebretagne.com/preparer-mon-sejour/bouger-visiter/toutes-les-activites/decouverte-de-la-baie-du-mont-saint-michel-genets-fr-2315779/:
+  "Les plus courageux parcourront 13 km"; "La Maison du guide des Genêts connaît le chemin"; the guides lead
+  "jusqu'au pied du mont".
+- **NOAA, the lunar day**, https://oceanservice.noaa.gov/education/tutorial_tides/tides05_lunarday.html: "a
+  lunar day is 24 hours and 50 minutes"; "High tides occur 12 hours and 25 minutes apart".
+- **NOAA, spring and neap tides**, https://oceanservice.noaa.gov/facts/springtide.html: spring tides at the
+  full and new moons, "Neap tides occur during the first and third quarter moon", the sun and moon at right
+  angles "seven days after a spring tide".
+
+### What is real, what is drawn
+
+- Real: the flood at walking pace, slower on the sand and faster in the channels (the edge creeps on at
+  1.1 √depth m/s, which gives the page's 0.6 m/s in 0.3 m of water and about 2 m/s in 3 m); the channels
+  filling first; quicksand where a channel has just been abandoned and filled, more of it at the big tides;
+  the range from neaps to springs (about 6 to 14 m here, 10 at the mean); the moon's age from the mean
+  synodic month (29.53 days) counted from the new moon of 6 January 2000, so the toy opens on today's moon;
+  each round moving the moon on by one tide (12 h 25 min); the Mount an island only at the big tides; the
+  crossing from Genêts with a guide.
+- Drawn: the ground's heights (the flats, the salt meadows, the slope toward the open bay), the channels'
+  shapes and how far they move from one tide to the next (the real ones wander; these follow sine curves);
+  the depth of river water at low tide; the positions are approximate (the Mount about 5.8 km from Genêts,
+  as the crow flies); the time is 240 times the real one (a six-hour flood in about 93 seconds); a walker
+  sinks only to the knees and is pulled out by a guide standing beside them; a walker in water past the
+  waist turns back to Genêts rather than drowning; the springs fall exactly at new and full moon (the real
+  bay's lag of a day or two is left out). The walking pace (3 km/h with the party) is ours.
+
+## The look: Florence Miailhe
+
+- **CNC, Découvrez « Au premier dimanche d'août »**,
+  https://www.cnc.fr/cinema/actualites/decouvrez-au-premier-dimanche-daout--le-bal-des-sons-et-des-couleurs_1343258:
+  "Au premier dimanche d'août est peint au pastel gras"; "Florence Miailhe a dessiné ses personnages sur
+  une planche de verre éclairée par en dessous" (on a sheet of glass lit from below); "Pour les faire bouger à
+  24 images par seconde, elle a effacé à chaque fois une partie du dessin" (to move them, she wiped part of
+  the drawing each time); "son animation à base de peinture, de pastel ou de sable".
+- **CNC, Florence Miailhe, l'art et les matières**,
+  https://www.cnc.fr/cinema/actualites/florence-miailhe-lart-et-les-matieres_1349326: "Certains films ont été
+  faits avec du pastel sec, d'autres avec du sable"; "l'animation directe sous la caméra"; she "modèle
+  artisanalement ses figures sur une plaque de verre placée devant l'objectif de la caméra".
+- **CNC, « La Traversée », une aventure de seize ans**,
+  https://www.cnc.fr/cinema/actualites/la-traversee--une-aventure-de-seize-ans_1550843: the sets on a rostrum
+  stand, lit from behind; "Trois plaques de verre sont disposées entre ces décors et la caméra"; "je peins
+  moi-même les personnages à l'huile sur la dernière plaque"; "C'est cette création qui est filmée image par
+  image".
+- **Dossier pédagogique, La Traversée (Séances spéciales)**,
+  https://seances-speciales.fr/wp-content/uploads/2023/09/DM_La_Traversee_web.pdf: her first short,
+  "Hammam (1991), créé au pastel sec animé"; the oil paint "permet de poursuivre une peinture d'un jour à
+  l'autre, en effaçant, en estompant la peinture, en ajoutant de nouvelles traces … procédant par
+  recouvrement. Chaque image d'un plan recèle l'histoire de tous les mouvements du personnage que l'on ne voit
+  plus, puisqu'ils ont été recouverts" (each image of a shot holds the history of all the movements no longer
+  seen, because they were covered); the glass "disposées sous une caméra fixée au-dessus, en plongée
+  verticale, un dispositif appelé « banc-titre »"; "Une photo est prise après chaque transformation".
+- **delpire&co, Florence Miailhe**, https://www.delpireandco.com/en/author/florence-miailhe/: "She creates her
+  films using paint, pastel or sand, directly under the camera, in a process of overlapping."
+
+### As built
+
+One plate (a texture never cleared) under a camera. Twelve times a second the bay is painted onto it again
+over the last drawing, but wiped only in part, in patches as a rag leaves it (`sands.wgsl`: each pixel keeps
+between a quarter and most of what was there), and the walkers are painted on in pastel where they now
+stand; so whatever moves leaves its smear and each image holds a little of the ones before. The camera then
+shoots the plate twenty-four times a second, lit from below: thin paint glows, the pastel's grain lets the
+lamp through, the glass keeps its dust (`camera.wgsl`). The colours are ours, chosen for the bay; the
+figures (dark coats, a coloured scarf, legs in stride, the guide's staff) are ours too. What is invented: the
+patch pattern of the wiping, the exact palette, and that the bay itself is repainted at each drawing (in her
+films the sets often stay while the figures change).
+
+## The sound
+
+- **CNC, Au premier dimanche d'août** (above): the film "s'écoute (à partir de sons d'ambiance et de dialogues
+  issus directement des bals de village"; it moves into dream "porté par les créations musicales du
+  compositeur et clarinettiste Denis Colin", "d'une ambiance musette à des rythmes africains".
+
+Attested: the place's own sounds under a clarinettist's music, in Miailhe's own film. Drawn: everything here
+is made in code from the bay as it plays (`sound.rs`): the wind over the flats and the sea's edge as filtered
+noise, louder as more water moves; each walker's footfalls, a soft thud on dry sand and a slap in water; a low
+gulp when the sand takes someone; the Mount's bell (a church bell's partials, struck) for each walker who
+reaches it, lower and three times when the sea closes round the Mount; a clarinet (a reed tone of odd
+harmonics with breath and vibrato) answering each lead of a finger, higher the further out it leads, in D
+dorian; a friend's lead as a lower clarinet on the other side. Nothing from Denis Colin's music is used or
+imitated beyond the instrument.
+
+## Together
+
+Friends on their own phones each lead a party across the same tide. The keeper (toy-kit `together`) keeps the
+round, the tide's progress, the moon and the bay's seed; everyone sends their guide and walkers five times a
+second. A guide standing beside anyone's stuck walker pulls them out (two guides twice as fast). Alone, the
+bay's own guide crosses beside you with a party in undyed wool. That this is how the real guides work
+together is not claimed: the pulling rule is ours.
