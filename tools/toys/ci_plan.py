@@ -26,12 +26,20 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
   light, the museum, hops and pinches) and the changed toys' own (`<toy>.json`, `<toy>-*.json`), not every toy's; its
   tests, launch check and monkeys run whole. On main, and when the branch changed anything else (Terra itself, the kit,
   the tools, the globe's data, Rust's version), it plays every plan. A toy's change can't reach another toy's plan, which opens only that toy.
+- a toy joining Terra (tools/toys/terra/register.py): what it adds to the workspace's members, Cargo.lock (the new
+  crates, and Terra's needing them), Terra's dependencies and manifest, a door in places.rs (lines added, none
+  changed), manifest.py's HELD and every Terra plan's `known` list is not a change to the shared parts or to Terra:
+  the new toy is checked, and Terra, playing its plans that aren't any one toy's and the new toy's own, as for a
+  change to a toy (on main, all of Terra's). It once checked every toy (each one's own, unchanged, alone), past
+  600 job-minutes a toy at 50 toys, and so on for each of the ~110 coming. Anything more than adding is a change.
 - kit: whether toy-kit changed (or a run started by hand): its library forms are built (no globe; web).
 """
+import ast
 import json
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,18 +53,105 @@ SHARED = ('toys/crates/', 'toys/ios/', 'toys/Cargo.', 'tools/toys/', 'tools/kit/
 
 
 
+def show(rev, path):
+    """The file at `rev`, or None where it isn't."""
+    r = subprocess.run(['git', 'show', f'{rev}:{path}'], check=False, capture_output=True, text=True, cwd=ROOT)
+    return r.stdout if r.returncode == 0 else None
+
+
+def grown(old, new, key):
+    """Whether `new` is `old` with only entries added under `key` (a dict's keys, or a list's items)."""
+    a, b = old.get(key), new.get(key)
+    rest = {k: v for k, v in old.items() if k != key} == {k: v for k, v in new.items() if k != key}
+    if isinstance(a, dict) and isinstance(b, dict):
+        return rest and all(b.get(k) == v for k, v in a.items())
+    return rest and isinstance(a, list) and isinstance(b, list) and all(x in b for x in a)
+
+
+def lock_grown(old, new):
+    """Cargo.lock: every package as it was but Terra's dependencies, which may grow; the new ones the workspace's
+    own (no source: a new crate from outside, or a version moved, may reach every toy)."""
+    key = lambda p: (p['name'], p['version'])
+    was = {key(p): p for p in old.get('package', [])}
+    now = {key(p): p for p in new.get('package', [])}
+    if {k: v for k, v in old.items() if k != 'package'} != {k: v for k, v in new.items() if k != 'package'} or not was.keys() <= now.keys():
+        return False
+    same = all(now[k] == p or (k[0] == 'terra' and grown(p, now[k], 'dependencies')) for k, p in was.items())
+    return same and all('source' not in now[k] for k in now.keys() - was.keys())
+
+
+def held_grown(old, new):
+    """manifest.py: HELD's line alone changed, and only grew."""
+    line = lambda t: next((ln for ln in t.splitlines() if ln.startswith('HELD = [')), None)
+    a, b = line(old), line(new)
+    if a is None or b is None or old.replace(a, '') != new.replace(b, ''):
+        return False
+    was, now = ast.literal_eval(a.split('=', 1)[1].strip()), ast.literal_eval(b.split('=', 1)[1].strip())
+    return set(was) <= set(now)
+
+
+def lines_added(old, new):
+    """Only lines added (a new door), none taken away or changed."""
+    a, b = old.splitlines(), new.splitlines()
+    i = 0
+    for ln in b:
+        if i < len(a) and ln == a[i]:
+            i += 1
+    return i == len(a)
+
+
+def known_grown(old, new):
+    """A Terra plan whose only change is its restore's `known` list growing (the new toy's light known)."""
+    try:
+        a, b = json.loads(old), json.loads(new)
+        ra, rb = json.loads(a.pop('restore', 'null') or 'null'), json.loads(b.pop('restore', 'null') or 'null')
+        return a == b and isinstance(ra, dict) and isinstance(rb, dict) and grown(ra, rb, 'known')
+    except (ValueError, TypeError):
+        return False
+
+
+# a toy joining Terra: the file, and how it may change and still be only that
+JOINING = {
+    'toys/Cargo.toml': lambda a, b: grown(tomllib.loads(a).get('workspace', {}), tomllib.loads(b).get('workspace', {}), 'members')
+    and {k: v for k, v in tomllib.loads(a).items() if k != 'workspace'} == {k: v for k, v in tomllib.loads(b).items() if k != 'workspace'},
+    'toys/Cargo.lock': lambda a, b: lock_grown(tomllib.loads(a), tomllib.loads(b)),
+    'toys/terra/Cargo.toml': lambda a, b: grown(tomllib.loads(a), tomllib.loads(b), 'dependencies'),
+    'toys/terra/manifest.json': lambda a, b: grown(json.loads(a), json.loads(b), 'files'),
+    'toys/terra/src/doors/places.rs': lines_added,
+    'tools/toys/terra/manifest.py': held_grown,
+}
+
+
+def joining(files, a, b):
+    """Those of `files` that between commits `a` and `b` only took in a new toy (JOINING; a Terra plan's `known`)."""
+    out = set()
+    for f in files:
+        test = JOINING.get(f) or (known_grown if f.startswith('toys/terra/plans/') and f.endswith('.json') else None)
+        old, new = show(a, f), show(b, f)
+        try:
+            if test and old is not None and new is not None and test(old, new):
+                out.add(f)
+        except (ValueError, TypeError, SyntaxError, KeyError):
+            pass
+    return out
+
+
 def owner(plan):
     """The held toy a Terra plan is about (`<toy>.json`, `<toy>-*.json`), or None for one about Terra itself."""
     return next((t for t in HELD if plan == t or plan.startswith(t + '-')), None)
 
 
 def branch_files(files, sha):
-    """This push's files and all the branch changed since it left main; None when git can't say."""
+    """This push's files and all the branch changed since it left main, less what only took in a new toy (judged
+    against main); None when git can't say."""
     try:
         base = subprocess.run(['git', 'merge-base', 'origin/main', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.strip()
-        return files + subprocess.run(['git', 'diff', '--name-only', base, sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
+        since = subprocess.run(['git', 'diff', '--name-only', base, sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
     except (subprocess.CalledProcessError, OSError):
         return None
+    every = sorted(set(files + since))
+    plain = joining(every, base, sha)
+    return [f for f in every if f not in plain]
 
 
 def only_toys(files):
@@ -113,7 +208,8 @@ else:
     except (subprocess.CalledProcessError, OSError):
         files = subprocess.run(['git', 'show', '--name-only', '--format=', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
     own = [t for t in TOYS if any(f.startswith(f'toys/{t}/') for f in files)]
-    shared = any(f.startswith(SHARED) for f in files)
+    plain = joining(files, before, sha)
+    shared = any(f.startswith(SHARED) for f in files if f not in plain)
     check = TOYS if shared else own
     # Terra holds the other toys (toys/terra): a change to any of them is checked inside it too
     if own and 'terra' in TOYS and 'terra' not in check:
