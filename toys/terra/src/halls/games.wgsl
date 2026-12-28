@@ -8,7 +8,7 @@
 // narrow to slivers; all of it under French polish, which the lamp shines on. Round it, the games table's
 // baize, and the board's edge strung in boxwood and ebony.
 
-const HOLLY = 0xeef0ebu;      // the ice: holly, the whitest wood, a cool grey-white
+const HOLLY = 0xeeeadfu;      // the ice: holly, the whitest wood, a cool grey-white
 const BOX = 0xd9b77au;        // the sea's light squares: boxwood
 const ROSE = 0x5a2a1cu;       // its dark squares: rosewood
 const HARE = 0x5f7448u;       // green ground: harewood (sycamore dyed with iron, a silvered green)
@@ -50,6 +50,25 @@ fn coast_cut(G: Ground, r: f32) -> f32 {
         let fine = (g.r * 255.0 - 128.0) / 8.0;
         let coarse = (g.g * 255.0 - 128.0) * 2.0;
         acc += select(fine, coarse, abs(coarse) > 14.0);
+    }
+    return acc / 8.0;
+}
+
+// the ice as a piece the saw can cut: the ground's snow read over a circle `r` map pixels round
+fn snow_at(uv: vec2f) -> f32 {
+    let broad = mix(textureSampleLevel(landA, linearS, uv, 5.0).rgb, textureSampleLevel(landB, linearS, uv, 5.0).rgb, U.time.w);
+    let capped = smoothstep(0.86, 0.93, dot(broad, vec3f(0.33))) * smoothstep(-0.06, 0.0, broad.b - broad.r);
+    let pack = mix(textureSampleLevel(iceTex, linearS, uv, i32(U.time.y), 0.0).r,
+                   textureSampleLevel(iceTex, linearS, uv, i32(U.time.z), 0.0).r, U.time.w);
+    return max(capped, smoothstep(0.35, 0.6, pack));
+}
+fn snow_cut(G: Ground, r: f32) -> f32 {
+    let px = 1.0 / vec2f(textureDimensions(geoTex));
+    let sx = 1.0 / max(cos(G.lat), 0.15);
+    var acc = snow_at(G.uv) * 2.0;
+    for (var i = 0; i < 6; i++) {
+        let a = f32(i) * 1.0471976 + 0.3;
+        acc += snow_at(G.uv + vec2f(cos(a) * sx, sin(a)) * r * px);
     }
     return acc / 8.0;
 }
@@ -112,24 +131,24 @@ fn kerf(d: f32, w: f32) -> f32 {
     let dpx = dc / fwc;                                   // the coast as cut, in screen pixels, land positive
     let land = smoothstep(-0.5, 0.5, dpx);
     // each land piece's leaf laid its own way: the grain's direction turns slowly across a continent
-    let turn = (vnoise(vec2f(lon, lat) * 0.025 + 11.0) - 0.5) * 2.2;
+    let turn = (vnoise(vec2f(lon, lat) * 0.02 + 11.0) - 0.5) * 1.2;
     let lp = mat2x2f(cos(turn), sin(turn), -sin(turn), cos(turn)) * (vec2f(lon, lat) * 0.9);
     let fwl = fwu * 15.0 * 0.9;
-    let lg = grain(lp.x, lp.y * (1.0 + 0.5 * vnoise(lp * 0.05)), 7.0, fwl * 1.5);
+    let lg = grain(lp.x, lp.y * (1.0 + 0.2 * vnoise(lp * 0.05)), 7.0, fwl * 1.5);
     var wood = mix(hex(HARE) * (0.85 + 0.25 * lg), hex(SATIN) * (0.85 + 0.25 * lg), smoothstep(0.35, 0.65, F.dry));
     // (the high ground cut as a piece of its own: the terrain read broadly, so its shape is one the saw can follow)
-    let tb = textureSampleLevel(terrainTex, linearS, G.uv, 3.0).g * 255.0 - 128.0;
+    let tb = textureSampleLevel(terrainTex, linearS, G.uv, 4.5).g * 255.0 - 128.0;
     let hd = tb * 50.0 - 1700.0;
     let high = smoothstep(-0.5, 0.5, hd / max(fwidth(hd), 1e-3)) * land;
-    wood = mix(wood, hex(BURR) * (0.6 + 0.9 * burr(lp * 0.45, fwl * 0.45)), high);
+    wood = mix(wood, hex(BURR) * (0.6 + 0.9 * burr(lp * 0.3, fwl * 0.3)), high);
     // (the ice a piece of its own, cut clean, its join a kerf like every other)
-    let snd = F.snow - 0.5;
+    let snd = snow_cut(G, 12.0 / pow(max(zoom, 1.0), 0.8)) - 0.5;
     let fwsn = max(fwidth(snd), 1e-4);
     let ice = smoothstep(-0.5, 0.5, snd / fwsn);
     wood = mix(wood, hex(HOLLY) * (0.94 + 0.08 * lg), ice);
     // the sand's shading: darkest at the edge that sat deepest in the pan, fading inward over a few map pixels
     // (only along the cut edge itself: a few map pixels in, fading fast)
-    let scorch = (1.0 - smoothstep(0.0, 2.6, dc)) * (1.0 - ice) * land;
+    let scorch = (1.0 - smoothstep(0.0, 3.5, dc)) * (1.0 - ice) * land;
     wood = mix(wood, wood * vec3f(0.5, 0.36, 0.26), scorch * 0.8);
     var col = mix(sea, wood, land);
     let in_medal_l = in_medal;
