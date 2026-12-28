@@ -121,17 +121,18 @@ pub fn build(out: &mut Vec<Blob>, dry: f32) {
     clouds(out, &mut r);
 }
 
-/// Boulders pressed into the walls: grey pebbles half sunk in the clay.
+/// Boulders fallen from the walls: grey pebbles at their foot and in the river.
 fn rocks(out: &mut Vec<Blob>, r: &mut Rng) {
     for _ in 0..60 {
         let z = -30.0 + r.next() * 90.0;
         let w = lip(z);
-        let s = 5.0 + r.next() * (w - 5.5);
+        // fallen to the walls' foot, where the river rolls them
+        let s = 4.4 + r.next() * r.next() * (w - 5.0) * 0.4;
         let side = if r.next() < 0.5 { -1.0 } else { 1.0 };
         let y = ground(s, w, z);
         let rad = 0.3 + r.next() * 0.6;
         let v = 0.4 + 0.15 * r.next() as f32;
-        let p = [river_x(z) + side * (s + rad * 0.3), y - rad * 0.45, z];
+        let p = [river_x(z) + side * (s + rad * 0.3), y - rad * 0.2, z];
         out.push(Blob::ball(
             p,
             rad,

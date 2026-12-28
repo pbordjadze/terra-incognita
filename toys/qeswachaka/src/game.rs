@@ -159,6 +159,9 @@ impl Game {
     /// What's kept when the app goes away: the go, the crossings, the hauls, where he is.
     pub fn save(&self) -> String {
         let w = &self.walker;
+        let crossing = w.state == State::Crossing;
+        // only a carrier on the span is kept where he is; otherwise the go starts again from the far bank
+        let x = if crossing { w.x } else { SPAN + 1.0 };
         format!(
             "{} {} {} {} {} {} {}",
             self.go.n,
@@ -166,8 +169,8 @@ impl Game {
             self.pile,
             self.bridge.slack[0],
             self.bridge.slack[1],
-            w.x,
-            u8::from(w.state == State::Crossing),
+            x,
+            u8::from(crossing),
         )
     }
 
@@ -191,7 +194,7 @@ impl Game {
         ];
         self.bridge.hang();
         if v[6] > 0.5 {
-            self.walker.x = v[5].clamp(0.5, SPAN - 0.5);
+            self.walker.x = v[5].clamp(-1.0, SPAN + 3.0);
             self.walker.state = State::Crossing;
         }
     }
@@ -206,6 +209,21 @@ impl Default for Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What is saved comes back the same, at any moment of a go (on the span, before, after).
+    #[test]
+    fn a_save_given_back_saves_the_same() {
+        let mut g = Game::new();
+        for k in 0..900 {
+            g.step(1.0 / 10.0);
+            if k % 37 == 0 {
+                let s = g.save();
+                let mut h = Game::new();
+                h.restore(&s);
+                assert_eq!(h.save(), s);
+            }
+        }
+    }
 
     /// Plays goes with no finger at all: each still ends, and the next begins.
     #[test]

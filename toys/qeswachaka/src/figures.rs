@@ -3,7 +3,7 @@
 //! his bundle, the bundles already carried across, and the ichu on the slopes nearest the bridge, which the
 //! animator bends as a gust passes. Every one is a moved piece: it boils, and the key lamp throws its shadow.
 
-use crate::bridge::{add, norm, scale, sub, Bridge, CABLES, FLOOR, N, SPAN};
+use crate::bridge::{add, norm, scale, sub, Bridge, CABLES, FLOOR, N, SLACK_MAX, SPAN};
 use crate::clay::{Blob, Mat};
 use crate::go::{Go, FRONT};
 use crate::set::{ground, lip, river_x, Rng};
@@ -60,6 +60,9 @@ pub fn bridge(out: &mut Vec<Blob>, b: &Bridge, month: u32) {
                 [p[0] + dir * 1.6, -0.05, p[2] * 1.6]
             };
             out.push(Blob::new(p, 0.075, q, 0.08, c, Mat::Cord, k as f32).moved());
+            if i == 0 {
+                wraps(out, b, k, q, c);
+            }
         }
     }
     let tie = [c[0] * 0.92, c[1] * 0.9, c[2] * 0.85];
@@ -305,6 +308,48 @@ pub fn fall(out: &mut Vec<Blob>, f: &Fall, kg: f64) {
                     [0.88, 0.92, 0.9],
                     Mat::Cellophane,
                     i as f32,
+                )
+                .moved(),
+            );
+        }
+    }
+}
+
+/// The rope hauled in, wound round the near anchors: a turn more on the beam or the post for every 40 cm
+/// hauled, so a haul shows where the finger is.
+fn wraps(out: &mut Vec<Blob>, b: &Bridge, k: usize, end: [f64; 3], c: [f32; 3]) {
+    let rail = k >= 4;
+    let n = ((SLACK_MAX - b.slack[usize::from(rail)]) * 2.5)
+        .round()
+        .clamp(1.0, 12.0) as usize;
+    const SIDES: usize = 8;
+    for j in 0..n {
+        let off = (j as f64 - (n - 1) as f64 * 0.5) * 0.075;
+        let ring = |a: f64| {
+            if rail {
+                let r = 0.2;
+                [
+                    -1.9 + r * a.cos(),
+                    1.0 - j as f64 * 0.075,
+                    end[2].signum() * 0.9 + r * a.sin(),
+                ]
+            } else {
+                let r = 0.35;
+                [-1.6 + r * a.cos(), -0.15 + r * a.sin(), end[2] + off]
+            }
+        };
+        for e in 0..SIDES {
+            let a0 = e as f64 / SIDES as f64 * std::f64::consts::TAU;
+            let a1 = (e + 1) as f64 / SIDES as f64 * std::f64::consts::TAU;
+            out.push(
+                Blob::new(
+                    ring(a0),
+                    0.05,
+                    ring(a1),
+                    0.05,
+                    c,
+                    Mat::Cord,
+                    (j * 9 + e) as f32,
                 )
                 .moved(),
             );
