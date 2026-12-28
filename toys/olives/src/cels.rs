@@ -1,39 +1,36 @@
 //! The cels: every moving thing inked and painted on celluloid, as the Balet y Blay studio in Barcelona
 //! made Garbancito de la Mancha's (1943–45): an ink line traced round each figure on the front of the
-//! sheet, flat gouache filled in on the back, so the line always sits over the paint and the paint never
-//! crosses it. Here a figure's ink is laid as a slightly larger shape under its paint (`Cel::ink` then
-//! `Cel::paint`), which is how a line traced round a painted shape looks from the front. A new set of cels
-//! for every frame of film; the painted background behind them is the camera's (`camera.wgsl`).
+//! sheet with a pen, flat gouache filled in on the back, so the line always sits over the paint and the
+//! paint never crosses it. The tracer's pen line is not even: thin where the light falls (the upper left),
+//! pressed heavier on the shadow side, and a little different on every sheet. Here a figure's ink is laid
+//! as its shape a line wider, twice (the second pushed toward the lower right), under its paint, which is
+//! how a traced line over gouache on the back looks from the front; the paint is flat, a few numbered
+//! colours a figure, its light and shade painted as hard-edged shapes of their own. A shadow on the
+//! ground is a cel of its own, painted in the earth's shade. A new set of cels for every frame of film;
+//! the painted background behind them is the camera's (`camera.wgsl`); the crates and the cart are in
+//! `cart.rs`.
 
-use crate::harvest::{Harvest, Mark, Phase, CRATE_HALF, CRATE_X, MARKS, NET_HALF};
-use crate::tree::{At, Ripe, Tree, OLIVES};
-use toy_kit::paint::{pm, Painter};
+use crate::harvest::{Harvest, NET_HALF};
+use crate::tree::{At, Ripe, Tree};
+use toy_kit::paint::Painter;
 
 /// The ink, a warm black, and the paints.
 pub const INK: [f32; 3] = [0.10, 0.07, 0.05];
 const BARK: [f32; 3] = [0.47, 0.40, 0.32];
-const BARK_LIT: [f32; 3] = [0.62, 0.55, 0.44];
-const LEAF: [[f32; 3]; 3] = [[0.16, 0.30, 0.15], [0.32, 0.50, 0.25], [0.60, 0.72, 0.50]];
-const JUTE: [f32; 3] = [0.80, 0.71, 0.52];
-const JUTE_DARK: [f32; 3] = [0.64, 0.55, 0.38];
-const WOOD: [f32; 3] = [0.70, 0.50, 0.29];
-const WOOD_DARK: [f32; 3] = [0.50, 0.33, 0.18];
+const BARK_LIT: [f32; 3] = [0.64, 0.57, 0.46];
+pub const LEAF: [[f32; 3]; 3] = [[0.17, 0.30, 0.16], [0.32, 0.45, 0.24], [0.52, 0.62, 0.43]];
+const JUTE: [f32; 3] = [0.82, 0.73, 0.54];
+const JUTE_DARK: [f32; 3] = [0.62, 0.52, 0.36];
+/// The earth's shade, as the shadow cels are painted.
+pub const EARTH_SHADE: [f32; 3] = [0.50, 0.32, 0.19];
 const POLE: [f32; 3] = [0.84, 0.72, 0.48];
-/// How much bigger a player's crate is drawn at the end of the row, near the camera.
-pub const MARK_SIZE: f32 = 1.9;
-/// Each player's colour, painted on their crate: red, blue, green, yellow.
-pub const PLAYERS: [[f32; 3]; MARKS] = [
-    [0.80, 0.20, 0.14],
-    [0.18, 0.34, 0.72],
-    [0.22, 0.56, 0.28],
-    [0.93, 0.74, 0.18],
-];
+const GLOSS: [f32; 3] = [0.97, 0.94, 0.86];
 
 pub fn olive_paint(r: Ripe) -> [f32; 3] {
     match r {
-        Ripe::Black => [0.14, 0.09, 0.14],
-        Ripe::Turning => [0.48, 0.17, 0.32],
-        Ripe::Green => [0.44, 0.58, 0.14],
+        Ripe::Black => [0.15, 0.09, 0.15],
+        Ripe::Turning => [0.50, 0.17, 0.33],
+        Ripe::Green => [0.47, 0.60, 0.15],
     }
 }
 
@@ -44,42 +41,33 @@ pub struct View {
     pub cx: f32,
     pub ground: f32,
     pub size: [f32; 2],
-    /// how far the row has walked on (m)
-    pub pan: f32,
 }
 
 impl View {
     pub fn new(size: [f32; 2]) -> View {
-        // the net and the crate at its end across the width; the tree's foot a little over a third up
+        // the net and the crate at its end across the width; the tree's foot about half way down, the
+        // cart with the players' crates on the track below
         let s = (size[0] / 6.2).min(size[1] / 11.5);
         View {
             s,
-            cx: size[0] * 0.5,
+            cx: size[0] * 0.44,
             ground: size[1] * 0.6,
             size,
-            pan: 0.0,
         }
     }
     /// A point `x` along the row, `h` up, `z` across the ground (0 the net's back edge, 1 its front).
     pub fn px(&self, x: f32, h: f32, z: f32) -> [f32; 2] {
         [
-            self.cx + (x - self.pan) * self.s,
+            self.cx + x * self.s,
             self.ground + (z * 1.25 - 0.25) * self.s - h * self.s,
         ]
     }
     /// A point on the screen (px) back to the row (m, on the tree's plane, z = 0.35).
     pub fn world(&self, p: [f32; 2]) -> [f32; 2] {
         [
-            (p[0] - self.cx) / self.s + self.pan,
+            (p[0] - self.cx) / self.s,
             (self.ground + (0.35 * 1.25 - 0.25) * self.s - p[1]) / self.s,
         ]
-    }
-    /// Where the row of players' crates sits, and slot `i`'s middle (m along, px down).
-    pub fn mark_y(&self) -> f32 {
-        self.ground + 2.45 * self.s
-    }
-    pub fn slot(&self, i: usize) -> f32 {
-        (i as f32 - (MARKS as f32 - 1.0) * 0.5) * 1.5
     }
 }
 
@@ -89,42 +77,65 @@ pub struct Cel<'a> {
     pub v: View,
     /// the ink line's width (px)
     pub line: f32,
+    /// the tracer's hand: each line a little different on each sheet
+    pub hand: u64,
 }
 
 impl Cel<'_> {
-    fn ink_disc(&mut self, c: [f32; 2], r: f32) {
-        let l = self.line;
-        self.p
-            .disc(c, r + l, 0.9, pm([INK[0], INK[1], INK[2], 1.0]));
+    /// The pen's weight for the next line traced: 0.75 to 1.25 of the line.
+    pub fn weight(&mut self) -> f32 {
+        let mut x = self.hand;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.hand = x;
+        self.line * (0.75 + 0.5 * ((x >> 40) as f32 / (1u64 << 24) as f32))
     }
-    fn paint_disc(&mut self, c: [f32; 2], r: f32, col: [f32; 3]) {
-        self.p.disc(c, r, 0.8, pm([col[0], col[1], col[2], 1.0]));
+    fn ink(alpha: f32) -> [f32; 4] {
+        [INK[0], INK[1], INK[2], alpha]
     }
-    fn ink_line(&mut self, a: [f32; 2], b: [f32; 2], r: f32) {
-        let l = self.line;
-        self.p
-            .line(a, b, r + l, 0.9, pm([INK[0], INK[1], INK[2], 1.0]));
+    /// The ink round a disc: thin on the lit side, pressed on the shadow side.
+    pub fn ink_disc(&mut self, c: [f32; 2], r: f32) {
+        let l = self.weight();
+        self.p.disc(c, r + l * 0.5, 0.7, Self::ink(1.0));
+        let o = [c[0] + l * 0.55, c[1] + l * 0.8];
+        self.p.disc(o, r + l * 0.5, 0.7, Self::ink(1.0));
     }
-    fn paint_line(&mut self, a: [f32; 2], b: [f32; 2], r: f32, col: [f32; 3]) {
-        self.p.line(a, b, r, 0.8, pm([col[0], col[1], col[2], 1.0]));
+    pub fn paint_disc(&mut self, c: [f32; 2], r: f32, col: [f32; 3]) {
+        self.p.disc(c, r, 0.7, [col[0], col[1], col[2], 1.0]);
     }
-    /// A plain inked stroke: a line of ink alone, as the net's cords and the crate's nails.
-    fn stroke(&mut self, a: [f32; 2], b: [f32; 2], r: f32, col: [f32; 3], alpha: f32) {
-        self.p
-            .line(a, b, r, 0.8, pm([col[0], col[1], col[2], alpha]));
+    /// The ink round a stroke, heavier on its lower right as on a disc.
+    pub fn ink_line(&mut self, a: [f32; 2], b: [f32; 2], r: f32) {
+        let l = self.weight();
+        self.p.line(a, b, r + l * 0.5, 0.7, Self::ink(1.0));
+        let d = [l * 0.55, l * 0.8];
+        self.p.line(
+            [a[0] + d[0], a[1] + d[1]],
+            [b[0] + d[0], b[1] + d[1]],
+            r + l * 0.5,
+            0.7,
+            Self::ink(1.0),
+        );
+    }
+    pub fn paint_line(&mut self, a: [f32; 2], b: [f32; 2], r: f32, col: [f32; 3]) {
+        self.p.line(a, b, r, 0.7, [col[0], col[1], col[2], 1.0]);
+    }
+    /// A line of the pen alone, as the net's cords and a leaf's vein.
+    pub fn pen(&mut self, a: [f32; 2], b: [f32; 2], scale: f32, col: [f32; 3]) {
+        let r = self.weight() * scale;
+        self.p.line(a, b, r, 0.7, [col[0], col[1], col[2], 1.0]);
     }
 
-    /// An olive: an oval, inked, painted, with the gloss the painters put on everything round.
+    /// An olive: an oval, inked, painted flat, with the white spot of gloss the painters put on
+    /// everything round.
     pub fn olive(&mut self, c: [f32; 2], ripe: Ripe, size: f32, turn: f32) {
         let s = self.v.s * 0.036 * size;
         let d = [turn.cos() * s * 0.45, turn.sin() * s * 0.45];
         let (a, b) = ([c[0] - d[0], c[1] - d[1]], [c[0] + d[0], c[1] + d[1]]);
         self.ink_line(a, b, s);
         self.paint_line(a, b, s, olive_paint(ripe));
-        let g = [c[0] - s * 0.35, c[1] - s * 0.4];
-        let gloss = if ripe == Ripe::Green { 0.35 } else { 0.55 };
-        self.p
-            .disc(g, s * 0.28, s * 0.15, pm([1.0, 0.97, 0.9, gloss]));
+        let g = [c[0] - s * 0.4, c[1] - s * 0.45];
+        self.paint_disc(g, s * 0.26, GLOSS);
     }
 
     /// The tree: trunk and limbs, the crown's masses over them, the olives still on it.
@@ -147,12 +158,12 @@ impl Cel<'_> {
         for l in &t.limbs {
             let (a, b) = (at(l.a, l.give[0]), at(l.b, l.give[1]));
             self.paint_line(a, b, l.w * v.s * 0.5, BARK);
-            // the light down one side of the bark
-            let off = l.w * v.s * 0.18;
+            // the light down one side of the bark, a flat stripe of a lighter paint
+            let off = l.w * v.s * 0.2;
             self.paint_line(
                 [a[0] - off, a[1]],
                 [b[0] - off, b[1]],
-                l.w * v.s * 0.16,
+                l.w * v.s * 0.14,
                 BARK_LIT,
             );
         }
@@ -165,37 +176,33 @@ impl Cel<'_> {
         for (i, m) in t.masses.iter().enumerate() {
             let d = t.offset(i);
             let c = v.px(x0 + m.c[0] + d[0], m.c[1] + d[1], 0.35);
-            // the shaded masses darker, the sunny ones silvery
-            let k = ((1.0 - m.shade) * 2.0).clamp(0.0, 1.99);
-            let col = mix(LEAF[k as usize], LEAF[k as usize + 1], k.fract());
-            self.paint_disc(c, m.r * v.s, col);
-            // the silver undersides catching the light on the upper edge of each mass
-            let hi = [c[0] - m.r * v.s * 0.25, c[1] - m.r * v.s * 0.35];
-            self.p.disc(
-                hi,
-                m.r * v.s * 0.45,
-                m.r * v.s * 0.25,
-                pm([LEAF[2][0], LEAF[2][1], LEAF[2][2], 0.3]),
-            );
+            let r = m.r * v.s;
+            // three paints: the shaded masses dark, the middle ones olive, the sunny ones silvery
+            let k = (((1.0 - m.shade) * 2.0) as usize).min(2);
+            self.paint_disc(c, r, LEAF[k.min(1)]);
+            // the lit side, a hard-edged shape of the next paint up
+            if k > 0 {
+                let hi = [c[0] - r * 0.26, c[1] - r * 0.32];
+                self.paint_disc(hi, r * 0.48, LEAF[(k + 1).min(2)]);
+            }
         }
-        // the leaves drawn in on each mass: dark dashes in its shade, silver ones on its lit side
+        // the leaves drawn in on each mass with the pen: dark in its shade, silver on its lit side
         for (i, m) in t.masses.iter().enumerate() {
             let d = t.offset(i);
             let c = v.px(x0 + m.c[0] + d[0], m.c[1] + d[1], 0.35);
             let r = m.r * v.s;
-            for k in 0..5 {
-                let a = m.phase * 3.0 + k as f32 * 1.9;
+            for k in 0..3 {
+                let a = m.phase * 3.0 + k as f32 * 2.3;
                 let q = [c[0] + a.cos() * r * 0.6, c[1] + a.sin() * r * 0.55];
                 let lit = a.sin() < -0.2;
                 let tilt = a * 1.7;
-                let e = [tilt.cos() * r * 0.16, tilt.sin() * r * 0.08];
-                let col = if lit { LEAF[2] } else { LEAF[0] };
-                self.stroke(
+                let e = [tilt.cos() * r * 0.13, tilt.sin() * r * 0.06];
+                let col = if lit { LEAF[2] } else { INK };
+                self.pen(
                     [q[0] - e[0], q[1] - e[1]],
                     [q[0] + e[0], q[1] + e[1]],
-                    self.line * 0.7,
+                    0.6,
                     col,
-                    0.85,
                 );
             }
         }
@@ -208,45 +215,59 @@ impl Cel<'_> {
         }
     }
 
-    /// The net on the ground: a jute cloth round the tree's foot, its high end lifted by the hands. Laid
-    /// as rows of cloth across its depth, inked round the whole, its cords painted over.
+    /// The net under the tree: a jute cloth round the tree's foot, its high end lifted by the hands and
+    /// held taut, so it inclines straight down to the crate, its shadow on the earth showing how high.
+    /// Laid as strips of cloth across its depth, inked round, its cords drawn over with the pen, the
+    /// rolled hem at the lifted end.
     pub fn net(&mut self, h: &Harvest, x0: f32) {
         let v = self.v;
-        let (nx, nz) = (14, 10);
-        let lift = |x: f32| h.net_height(x);
+        let (nx, nz) = (8, 8);
+        let x_of = |i: usize| -NET_HALF + 2.0 * NET_HALF * i as f32 / nx as f32;
         let at = |i: usize, j: usize| {
-            let x = -NET_HALF + 2.0 * NET_HALF * i as f32 / nx as f32;
-            let z = j as f32 / nz as f32;
-            v.px(x0 + x, lift(x), z)
+            let x = x_of(i);
+            v.px(x0 + x, h.net_height(x), j as f32 / nz as f32)
         };
         let r = v.s * 1.25 / nz as f32 * 0.62;
-        for pass in 0..2 {
+        // the shadow cel: the cloth's outline on the earth, cast down and to the right of the lifted part
+        if h.slope.abs() > 0.01 {
             for j in 0..=nz {
-                for i in 0..nx {
-                    let (a, b) = (at(i, j), at(i + 1, j));
-                    if pass == 0 {
-                        self.ink_line(a, b, r);
-                    } else {
-                        let shade = if (i + j) % 3 == 0 {
-                            mix(JUTE, JUTE_DARK, 0.2)
-                        } else {
-                            JUTE
-                        };
-                        self.paint_line(a, b, r, shade);
-                    }
-                }
+                let z = j as f32 / nz as f32;
+                let sh = |x: f32| {
+                    let lift = h.net_height(x);
+                    v.px(x0 + x + lift * 0.45, 0.0, (z + lift * 0.12).min(1.15))
+                };
+                self.paint_line(sh(-NET_HALF), sh(NET_HALF), r, EARTH_SHADE);
             }
+        }
+        for j in 0..=nz {
+            let (a, b) = (at(0, j), at(nx, j));
+            self.ink_line(a, b, r);
+        }
+        for j in 0..=nz {
+            let (a, b) = (at(0, j), at(nx, j));
+            let shade = if j % 3 == 1 { JUTE_DARK } else { JUTE };
+            let shade = if j % 3 == 1 {
+                mix(JUTE, shade, 0.25)
+            } else {
+                shade
+            };
+            self.paint_line(a, b, r, shade);
         }
         // its weave: cords along and across
         for j in 0..=nz {
-            for i in 0..nx {
-                self.stroke(at(i, j), at(i + 1, j), self.line * 0.3, JUTE_DARK, 0.6);
-            }
+            self.pen(at(0, j), at(nx, j), 0.35, JUTE_DARK);
         }
         for i in 0..=nx {
-            for j in 0..nz {
-                self.stroke(at(i, j), at(i, j + 1), self.line * 0.3, JUTE_DARK, 0.6);
-            }
+            self.pen(at(i, 0), at(i, nz), 0.35, JUTE_DARK);
+        }
+        // the hem rolled up in the hands at the high end
+        if h.slope.abs() > 0.02 {
+            let i = if h.slope > 0.0 { 0 } else { nx };
+            let (a, b) = (at(i, 0), at(i, nz));
+            let rr = v.s * 0.07;
+            self.ink_line(a, b, rr);
+            self.paint_line(a, b, rr, JUTE_DARK);
+            self.pen(a, b, 0.5, JUTE);
         }
     }
 
@@ -279,74 +300,6 @@ impl Cel<'_> {
         }
     }
 
-    /// A crate at `c` (px, its bottom middle), `k` times its size, `held` olives heaped in it, a player's
-    /// colour painted on it.
-    pub fn crate_at(&mut self, c: [f32; 2], k: f32, held: [u16; 3], colour: Option<u8>) {
-        let s = self.v.s * k;
-        let (w, hgt) = (CRATE_HALF * s, 0.34 * s);
-        let slat = hgt / 7.0;
-        // the inside, seen over the front: its back boards in shadow
-        let mid = c[1] - hgt * 0.5;
-        let inner = [c[0] - w + hgt * 0.5, c[0] + w - hgt * 0.5];
-        self.ink_line([inner[0], mid], [inner[1], mid], hgt * 0.5);
-        self.paint_line([inner[0], mid], [inner[1], mid], hgt * 0.5, WOOD_DARK);
-        self.heap(c, w, hgt, held, k);
-        // the front: two boards, the posts at the corners, a nail head at each end
-        for b in 0..2 {
-            let y = c[1] - slat * 1.2 - b as f32 * hgt * 0.4;
-            self.ink_line([c[0] - w, y], [c[0] + w, y], slat);
-            self.paint_line([c[0] - w, y], [c[0] + w, y], slat, WOOD);
-            for sx in [-0.85, 0.85] {
-                let n = [c[0] + sx * w, y];
-                self.p
-                    .disc(n, slat * 0.3, 0.6, pm([INK[0], INK[1], INK[2], 0.9]));
-            }
-        }
-        for sx in [-1.0, 1.0] {
-            let x = c[0] + sx * w;
-            self.ink_line([x, c[1]], [x, c[1] - hgt], slat * 0.8);
-            self.paint_line([x, c[1]], [x, c[1] - hgt], slat * 0.8, WOOD_DARK);
-        }
-        if let Some(n) = colour {
-            // the player's colour, stencilled on the lower board
-            let col = PLAYERS[n as usize % MARKS];
-            let y = c[1] - slat * 1.2;
-            self.paint_line([c[0] - w * 0.55, y], [c[0] + w * 0.55, y], slat * 0.6, col);
-        }
-    }
-
-    /// The olives heaped in a crate, as many as it holds (a heap's olive stands for about eight of the
-    /// tree's), mounded over its rim when it is full.
-    fn heap(&mut self, c: [f32; 2], w: f32, hgt: f32, held: [u16; 3], k: f32) {
-        let total: u16 = held.iter().sum();
-        let dots = ((total as f32 / OLIVES as f32) * 30.0).round() as usize;
-        if dots == 0 {
-            return;
-        }
-        // black at the bottom (they came first), green on top
-        let mut left = [held[2], held[1], held[0]];
-        let ripe = [Ripe::Black, Ripe::Turning, Ripe::Green];
-        let per = total as f32 / dots as f32;
-        let step = 2.0 * w / 7.0;
-        let mut kind = 0;
-        for i in 0..dots {
-            while kind < 2 && (left[kind] as f32) < per * 0.5 {
-                kind += 1;
-            }
-            left[kind] = left[kind].saturating_sub(per.ceil() as u16);
-            let row = i / 7;
-            let col = i % 7;
-            // each row a little narrower: a mound
-            let narrow = 1.0 - row as f32 * 0.12;
-            let x = c[0]
-                + (col as f32 - 3.0) * step * narrow
-                + if row % 2 == 1 { step * 0.3 } else { 0.0 };
-            let y = c[1] - hgt * 0.62 - row as f32 * step * 0.5;
-            let turn = (i as f32 * 2.3).sin();
-            self.olive([x, y], ripe[kind], 0.9 * k, turn);
-        }
-    }
-
     /// The pole beating the crown: swung in from an unseen picker's hands, below and to the left.
     pub fn pole(&mut self, h: &Harvest, x0: f32) {
         let v = self.v;
@@ -372,53 +325,6 @@ impl Cel<'_> {
         self.ink_line(hands, tip, v.s * 0.035);
         self.paint_line(hands, tip, v.s * 0.035, POLE);
     }
-
-    /// The row of players' crates at the end of the row, the newest on the right.
-    pub fn marks(&mut self, marks: &[Mark], skip_last: bool) {
-        let v = self.v;
-        let n = if skip_last {
-            marks.len().saturating_sub(1)
-        } else {
-            marks.len()
-        };
-        for (i, m) in marks.iter().take(n).enumerate() {
-            let x = v.cx + v.slot(i) * v.s;
-            self.crate_at([x, v.mark_y()], MARK_SIZE, m.held, Some(m.colour));
-        }
-    }
-
-    /// The crate being filled at the net's end, or carried off.
-    pub fn working_crate(&mut self, h: &Harvest, x0: f32) {
-        let v = self.v;
-        let at_net = v.px(x0 + CRATE_X, 0.0, 0.55);
-        let k = h.carry();
-        let colour = h.playing.then_some((h.rounds % MARKS as u32) as u8);
-        let to = if h.playing {
-            let slot = h.marks.len().min(MARKS - 1);
-            // (a full row moves along as this one comes)
-            [v.cx + v.slot(slot) * v.s, v.mark_y()]
-        } else {
-            [v.size[0] + v.s, at_net[1]]
-        };
-        if matches!(h.phase, Phase::Walking { .. }) {
-            // the next tree's empty crate, waiting at the end of its net
-            let c = v.px(x0 + crate::ROW + CRATE_X, 0.0, 0.55);
-            self.crate_at(c, 1.0, [0; 3], None);
-            return;
-        }
-        let e = k * k * (3.0 - 2.0 * k);
-        let hop = (k * std::f32::consts::PI).sin() * v.s * 0.6;
-        let c = [
-            at_net[0] + (to[0] - at_net[0]) * e,
-            at_net[1] + (to[1] - at_net[1]) * e - hop,
-        ];
-        let size = if h.playing {
-            1.0 + (MARK_SIZE - 1.0) * e
-        } else {
-            1.0
-        };
-        self.crate_at(c, size, h.crate_held, colour);
-    }
 }
 
 pub fn mix(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
@@ -429,14 +335,18 @@ pub fn mix(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
     ]
 }
 
-/// The whole frame's cels for the harvest now.
-pub fn paint(p: &mut Painter, v: View, h: &Harvest, line: f32) {
-    let mut c = Cel { p, v, line };
+/// The whole frame's cels for the harvest now; `frame` the film's frame (each sheet traced anew).
+pub fn paint(p: &mut Painter, v: View, h: &Harvest, line: f32, frame: i64) {
+    let mut c = Cel {
+        p,
+        v,
+        line,
+        hand: (frame as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+    };
     // walking on: this tree goes off to the left as the next comes in from the right
     let walk = h.walk();
     let e = walk * walk * (3.0 - 2.0 * walk);
     let x0 = -e * crate::ROW;
-    c.v.pan = 0.0;
     if h.on[1] {
         c.net(h, x0);
     }
@@ -448,7 +358,13 @@ pub fn paint(p: &mut Painter, v: View, h: &Harvest, line: f32) {
     }
     c.tree(&h.tree, x0);
     c.fallen(h, x0);
-    c.working_crate(h, x0);
+    crate::cart::working_crate(&mut c, h, x0);
     c.pole(h, x0);
-    c.marks(&h.marks, false);
+    // the cart on the track, with the players' crates on it, rolling on with the crew
+    let rolled = (e + h.trees as f32) * crate::ROW;
+    crate::cart::cart(&mut c, h, rolled);
+    crate::cart::props(&mut c, x0);
+    if walk > 0.0 {
+        crate::cart::props(&mut c, x0 + crate::ROW);
+    }
 }

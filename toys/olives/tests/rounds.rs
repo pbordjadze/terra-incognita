@@ -47,3 +47,50 @@ fn left_alone_it_plays_itself() {
     assert!(h.marks.is_empty());
     assert!(h.trees > 3);
 }
+
+#[test]
+fn with_no_net_the_round_still_ends_soon() {
+    let mut h = Harvest::new(2);
+    h.on[1] = false;
+    run(&mut h, 3.0, 0.0, 0.0, false);
+    run(&mut h, 4.0, 2.0, 0.0, false);
+    assert!(h.playing);
+    // the olives lie in the earth: the crate goes off empty well before the round's longest
+    run(&mut h, 12.0, 0.0, 0.0, false);
+    assert_eq!(h.marks.len(), 1, "{:?}", h.phase);
+    assert_eq!(h.marks[0].tally(), 0);
+}
+
+#[test]
+fn a_lean_alone_keeps_the_round_the_players() {
+    let mut h = Harvest::new(1);
+    run(&mut h, 1.0, 0.0, 0.0, false);
+    run(&mut h, 3.0, 1.2, 0.0, false);
+    // tipped by a lean that only just starts the olives rolling, for longer than the crew waits
+    for _ in 0..(16.0 * 120.0) as usize {
+        h.lean();
+        h.step(1.0 / 120.0, 0.0, 0.1);
+    }
+    assert!(h.playing);
+    assert!(!matches!(h.phase, Phase::Tipping { .. }), "{:?}", h.phase);
+}
+
+#[test]
+fn a_crate_is_tallied_then_the_cart_rolls_on() {
+    let mut h = Harvest::new(1);
+    run(&mut h, 1.0, 0.0, 0.0, false);
+    run(&mut h, 5.0, 2.6, 0.0, false);
+    run(&mut h, 2.0, 0.0, 0.0, false);
+    let mut chalk = 0;
+    let mut best = false;
+    for k in 0..(20.0 * 120.0) as usize {
+        let slope = if k < 6 * 120 { 0.45 } else { 0.0 };
+        h.step(1.0 / 120.0, 0.0, slope);
+        chalk += h.heard.chalk;
+        best |= h.heard.best;
+    }
+    assert_eq!(h.marks.len(), 1);
+    assert_eq!(chalk, h.marks[0].tally());
+    assert!(best);
+    assert!(matches!(h.phase, Phase::Ready), "{:?}", h.phase);
+}

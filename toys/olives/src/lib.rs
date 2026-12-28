@@ -9,6 +9,7 @@
 //! (`cels.rs`) over a painted background, shot on Dufaycolor (`camera.wgsl`); the sound is a guitar the
 //! olives pluck as they land, on the film's optical track (`sound.rs`).
 
+pub mod cart;
 pub mod cels;
 pub mod harvest;
 mod sound;
@@ -64,6 +65,7 @@ pub struct Olives {
     touch_slope: f64,
     lean: Option<f64>,
     neutral: f64,
+    was_round: bool,
     t: f64,
     frame: i64,
     drawn: Option<i64>,
@@ -129,6 +131,7 @@ impl Olives {
     }
 
     /// The slope the player asks of the net: the phone's lean from where it was held, and a finger's drag.
+    /// A lean past a fifth of the full tip counts as playing.
     fn slope(&mut self, dt: f64, round_began: bool) -> f64 {
         let Some(l) = self.lean else {
             return self.touch_slope;
@@ -141,8 +144,11 @@ impl Olives {
         if on_net == 0 {
             self.neutral += (l - self.neutral) * (1.0 - (-dt / RELEARN).exp());
         }
-        let phone = ((l - self.neutral) / TILT_FULL).clamp(-1.0, 1.0) * 0.45;
-        (phone + self.touch_slope).clamp(-0.5, 0.5)
+        let lean = ((l - self.neutral) / TILT_FULL).clamp(-1.0, 1.0);
+        if lean.abs() > 0.2 {
+            self.harvest.lean();
+        }
+        (lean * 0.45 + self.touch_slope).clamp(-0.5, 0.5)
     }
 
     fn listen(&mut self, ctx: &mut Ctx, level: f64) {
@@ -173,6 +179,14 @@ impl Olives {
             ears.send(sound::Ev::Strum);
             ctx.feel(Haptic::Thud);
         }
+        for _ in 0..h.chalk.min(3) {
+            ears.send(sound::Ev::Chalk);
+        }
+        if h.best {
+            // the sprig laid on the fullest crate: the cadence comes home, strummed
+            ears.send(sound::Ev::Best);
+            ctx.feel(Haptic::Firm);
+        }
         // the olives' landing felt in the hand, now and then
         if self.harvest.playing && n > 0 && self.t - self.felt > 0.3 {
             self.felt = self.t;
@@ -182,8 +196,10 @@ impl Olives {
 
     fn paint(&mut self, ctx: &mut Ctx) {
         let v = self.view();
-        let line = (1.1 * self.ppp) as f32;
-        cels::paint(&mut self.painter, v, &self.harvest, line);
+        let line = (1.25 * self.ppp) as f32;
+        // each sheet traced anew, unless motion is to be kept still
+        let sheet = if self.still { 0 } else { self.frame };
+        cels::paint(&mut self.painter, v, &self.harvest, line, sheet);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -222,8 +238,8 @@ impl Toy for Olives {
         let sheet = Layer::new(&ctx.gpu, size);
         let camera = Backdrop::textured(&ctx.gpu, "olives camera", CAMERA, &sheet.view);
         let mut harvest = Harvest::new(1);
-        // it opens with the picker already beating the tree, olives coming down onto the net
-        for _ in 0..(2.2 * 120.0) as usize {
+        // it opens with the picker's pole just striking the laden tree, the first olives in the air
+        for _ in 0..(0.45 * 120.0) as usize {
             harvest.step(1.0 / 120.0, 0.0, 0.0);
         }
         Ok(Olives {
@@ -240,6 +256,7 @@ impl Toy for Olives {
             touch_slope: 0.0,
             lean: None,
             neutral: 0.0,
+            was_round: false,
             t: 0.0,
             frame: 0,
             drawn: None,
@@ -308,12 +325,14 @@ impl Toy for Olives {
         self.sense_lean(ctx, dt);
         self.rub *= (-dt / 0.3).exp();
         let level = self.shake_level(ctx, t, dt).max(self.rub);
-        let was = self.harvest.players_round();
         let steps = (dt * 120.0).ceil().max(1.0) as usize;
         let h = (dt / steps as f64) as f32;
         let mut heard = harvest::Heard::default();
-        for k in 0..steps {
-            let began = !was && self.harvest.players_round() && k == 0;
+        for _ in 0..steps {
+            // a round begun by a shake, a touch or a tip takes the phone's level as it is held now
+            let round = self.harvest.players_round();
+            let began = round && !self.was_round;
+            self.was_round = round;
             let slope = self.slope(h as f64, began) as f32;
             self.harvest.step(h, level as f32, slope);
             let s = &self.harvest.heard;
@@ -326,11 +345,8 @@ impl Toy for Olives {
             heard.struck |= s.struck;
             heard.marked |= s.marked;
             heard.new_tree |= s.new_tree;
-        }
-        if !was && self.harvest.players_round() {
-            if let Some(l) = self.lean {
-                self.neutral = l;
-            }
+            heard.chalk += s.chalk;
+            heard.best |= s.best;
         }
         self.harvest.heard = heard;
         self.listen(ctx, level);
@@ -415,7 +431,7 @@ impl Toy for Olives {
             "An olive tree in the groves round Jaén, in Andalusia. Which olives let go first?",
             "The black ones: as an olive ripens, its stalk holds it less. Green ones take a harder shake.",
             "The rules are above. Shake the phone to shake the tree; tip it to roll the olives into the crate. Or rub the tree and drag the net.",
-            "Pass the phone: each crate is one player's tree.",
+            "Pass the phone: each crate on the cart is one player's tree, its kilos chalked on it. The fullest gets a sprig.",
         ]))
     }
 
