@@ -1,0 +1,29 @@
+[package]
+name = "crossing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Crossing (a working title): wildebeest massing on the high bank of the Mara River at the Lookout crossings, Maasai Mara, Kenya, until one jumps and the herd pours in after it; everyone who has it open is one wildebeest in the same herd. Painted in acrylic on one canvas, each frame over the last, as Ezra Wube paints his stop-action films."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "crossing-check"
+path = "src/bin/check.rs"
+
+[[bin]]
+name = "crossing-crowd"
+path = "src/bin/crowd.rs"
+
+[lints]
+workspace = true
