@@ -65,8 +65,8 @@ const BANK_STEPS: [f64; 4] = [90.0, 62.0, 34.0, 0.0];
 fn across(c: &Course, s: f64) -> [(f64, f64); NP] {
     let b = c.banks(s);
     let mut out = [(0.0, 0.0); NP];
-    out[0] = (-(FLOOR + b[0]) - 9.0, b[0] + 0.6);
-    out[NP - 1] = (FLOOR + b[1] + 9.0, b[1] + 0.6);
+    out[0] = (-(FLOOR + b[0]) - 9.0, b[0] + 0.1);
+    out[NP - 1] = (FLOOR + b[1] + 9.0, b[1] + 0.1);
     out[1] = (-(FLOOR + b[0]) - 0.35, b[0] + 0.05);
     out[NP - 2] = (FLOOR + b[1] + 0.35, b[1] + 0.05);
     for (k, a) in BANK_STEPS.iter().enumerate() {
@@ -489,7 +489,7 @@ pub fn out_eye(c: &Course, s: f64, size: [f64; 2]) -> Eye {
     let lip = crate::eye::lip(c, s, 1);
     let bank = c.banks(s)[1];
     let sc = s - 2.0;
-    let pos = on_run(c, sc, 0.2, ice(c, sc, 0.2) + 2.1);
+    let pos = on_run(c, sc, 0.2, bank + 1.3);
     let at = on_run(c, s + 4.5, lip + 1.2, bank * 0.7);
     Eye::look(pos, at, 0.0, size)
 }
@@ -536,6 +536,24 @@ mod tests {
             .expect("the rider is in view");
         assert!(
             (q[0] - 295.0).abs() < 5.0 && q[1] > 500.0 && q[1] < 1100.0,
+            "{q:?}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod out_tests {
+    use super::*;
+
+    #[test]
+    fn the_hay_is_in_view_after_a_flight_out() {
+        let c = Course::new();
+        let s = 640.0;
+        let eye = out_eye(&c, s, [590.0, 1278.0]);
+        let hay = on_run(&c, s + 5.0, crate::eye::lip(&c, s, 1) + 2.0, c.banks(s)[1]);
+        let (q, _) = eye.see(hay).expect("the hay is ahead");
+        assert!(
+            q[0] > 0.0 && q[0] < 590.0 && q[1] > 0.0 && q[1] < 1278.0,
             "{q:?}"
         );
     }
