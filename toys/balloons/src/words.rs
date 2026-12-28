@@ -8,9 +8,9 @@ pub const DEMO: &str = "Grab the key: tilt forward to burn, or hold.";
 pub fn rules() -> info::Rules {
     info::Rules::new(
         &[
-            "October dawns at Albuquerque: cold air drains south down the valley while the wind above it blows north.",
-            "How does a balloon steer? By height alone. Hot air lifts late, so burn early. The rules are above.",
-            "Tilt forward to burn, back to vent; or hold to burn. Then pass the phone: each colour's flight stays.",
+            "October dawns here: cold air drains south down the valley, the wind above it north.",
+            "So a balloon steers by height, and hot air lifts late. The rules are above.",
+            "Grab the key off the pole: tilt forward to burn, back to vent, or hold. Pass the phone.",
         ],
         "",
     )

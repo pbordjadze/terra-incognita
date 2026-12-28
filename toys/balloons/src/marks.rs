@@ -1,9 +1,13 @@
-//! Pass the phone: each colour's last flight stays while the toy is open, a crayon track across the sky
-//! with a cross where it came nearest the key (or a pennant on the pole when it took it). Kept through
-//! save and restore; up to four colours.
+//! Pass the phone: each colour's last flight stays while the toy is open: the crayon track of its last
+//! approach, ending at the key, with a big cross where its rim came nearest and a crayon bracket from
+//! there to the key (or a pennant on the pole when it took it), so who came closest is seen at the pole.
+//! Kept through save and restore; up to four colours.
 
 use crate::draw::{Brush, View, PLAYERS};
-use crate::flight::{Round, POLE_TOP, POLE_X, RIM, TRAIL_MAX};
+use crate::flight::{Round, KEY_H, KEY_X, POLE_TOP, POLE_X, RIM, TRAIL_MAX};
+
+/// How much of a flight a mark keeps: its last approach to the key (points of the trail, 12 s).
+const APPROACH: usize = 60;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mark {
@@ -18,7 +22,14 @@ impl Mark {
     pub fn of(player: usize, r: &Round) -> Mark {
         Mark {
             player,
-            trail: r.trail.clone(),
+            trail: {
+                let end = r.best_i.min(r.trail.len());
+                let mut t = r.trail[end.saturating_sub(APPROACH)..end].to_vec();
+                if r.best.is_finite() {
+                    t.push([r.best_at[0] as f32, (r.best_at[1] - RIM) as f32]);
+                }
+                t
+            },
             best: r.best,
             best_at: r.best_at,
             grabbed: r.end.is_some_and(|e| e.1 == crate::flight::End::Grabbed),
@@ -28,30 +39,48 @@ impl Mark {
     pub fn draw(&self, wax: &mut Brush, v: &View, press: f32, boil: u32) {
         let c = PLAYERS[self.player % PLAYERS.len()];
         track(wax, v, &self.trail, c, press * 0.8, boil);
-        if !self.grabbed && self.best < 30.0 {
-            // a cross where the rim came nearest the key
-            let p = v.at(self.best_at[0], self.best_at[1], 1.0);
-            let a = 0.9 * v.s;
-            let seed = 300 + self.player as u32 * 11;
-            let r = 1.6 * v.ppp;
-            wax.crayon(
-                &[[p[0] - a, p[1] - a], [p[0] + a, p[1] + a]],
-                r,
-                c,
-                0.95,
-                seed,
-                boil,
-            );
-            wax.crayon(
-                &[[p[0] + a, p[1] - a], [p[0] - a, p[1] + a]],
-                r,
-                c,
-                0.95,
-                seed + 1,
-                boil,
-            );
+        if self.grabbed || self.best >= 30.0 {
+            return;
         }
+        cross(wax, v, self.player, self.best_at[1], boil);
     }
+}
+
+/// A bracket from the key to where a colour's rim came nearest, and a big cross there, set off to the
+/// side by colour so that four can be told apart.
+pub fn cross(wax: &mut Brush, v: &View, player: usize, rim: f64, boil: u32) {
+    let c = PLAYERS[player % PLAYERS.len()];
+    let seed = 300 + player as u32 * 11;
+    let r = 1.8 * v.ppp;
+    let dx = (1.6 + 1.3 * player as f64) * if player.is_multiple_of(2) { -1.0 } else { 1.0 };
+    let key = v.at(KEY_X + dx, KEY_H, 1.0);
+    let p = v.at(KEY_X + dx, rim, 1.0);
+    let tick = 0.5 * v.s;
+    wax.crayon(
+        &[[key[0] - tick, key[1]], key, p, [p[0] - tick, p[1]]],
+        r * 0.6,
+        c,
+        0.8,
+        seed + 2,
+        boil,
+    );
+    let a = 1.4 * v.s;
+    wax.crayon(
+        &[[p[0] - a, p[1] - a], [p[0] + a, p[1] + a]],
+        r,
+        c,
+        0.95,
+        seed,
+        boil,
+    );
+    wax.crayon(
+        &[[p[0] + a, p[1] - a], [p[0] - a, p[1] + a]],
+        r,
+        c,
+        0.95,
+        seed + 1,
+        boil,
+    );
 }
 
 /// A flight's track in crayon, at the basket.
@@ -133,7 +162,7 @@ pub fn restore(s: &str) -> Option<([Option<Mark>; 4], usize)> {
             trail,
             best: best.clamp(0.0, 999.0),
             best_at: [
-                bx.clamp(POLE_X - 5.0, POLE_X + 5.0),
+                bx.clamp(POLE_X - 8.0, POLE_X + 5.0),
                 bh.clamp(0.0, POLE_TOP + 200.0),
             ],
             grabbed: g == 1,

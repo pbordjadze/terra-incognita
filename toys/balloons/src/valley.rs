@@ -41,14 +41,16 @@ pub struct Valley {
 }
 
 const OTHERS: usize = 20;
-const STREAKS: usize = 26;
+/// The air's streaks, half of them in the cold air under the inversion and half in the wind above.
+const STREAKS: usize = 36;
 
 impl Valley {
     pub fn new(seed: u32) -> Valley {
         let r = |i: usize, k: u32| hash(seed.wrapping_add(i as u32 * 31), k) as f64;
         let mut others: Vec<Other> = (0..OTHERS)
             .map(|i| {
-                let d = 0.3 + 0.45 * r(i, 1) as f32;
+                // all of them farther than the near cel's balloon, and smaller
+                let d = 0.28 + 0.32 * r(i, 1) as f32;
                 let keep = if i % 3 == 0 {
                     6.0 + 26.0 * r(i, 2)
                 } else {
@@ -72,7 +74,7 @@ impl Valley {
             others.push(Other {
                 x: *x,
                 h: 0.0,
-                d: 0.5 + 0.08 * k as f32,
+                d: 0.45 + 0.06 * k as f32,
                 look: look(seed ^ 0xbeef, k),
                 keep: 0.0,
                 phase: k as f64,
@@ -85,8 +87,12 @@ impl Valley {
         let streaks = (0..STREAKS)
             .map(|i| Streak {
                 x: -100.0 + 200.0 * r(i, 11),
-                h: 4.0 + 150.0 * r(i, 12),
-                d: 0.5 + 0.5 * r(i, 13) as f32,
+                h: if i % 2 == 0 {
+                    3.0 + (flight::INVERSION - 9.0) * r(i, 12)
+                } else {
+                    flight::INVERSION + 8.0 + 120.0 * r(i, 12)
+                },
+                d: 0.55 + 0.45 * r(i, 13) as f32,
             })
             .collect();
         Valley {
@@ -121,7 +127,8 @@ impl Valley {
             }
         }
         for s in self.streaks.iter_mut() {
-            s.x += wind(s.h, two_winds, broken) * 1.3 * dt;
+            // (the air itself: a balloon in it goes as fast as its streaks)
+            s.x += wind(s.h, two_winds, broken) * dt;
             let reach = view.reach(s.d);
             if s.x > reach {
                 s.x -= 2.0 * reach;
@@ -169,6 +176,7 @@ pub fn plate(
     valley: &Valley,
     dawn: f32,
     sun: [f32; 2],
+    two_winds: bool,
     boil: u32,
 ) {
     let ppp = v.ppp;
@@ -217,24 +225,11 @@ pub fn plate(
         9,
         boil,
     );
-    // the air moving
-    for (i, s) in valley.streaks.iter().enumerate() {
-        let a = v.at(s.x, s.h, s.d);
-        let b = v.at(s.x + 5.0, s.h + 0.2, s.d);
-        wax.crayon(
-            &[a, b],
-            1.1 * ppp * s.d,
-            [0.98, 0.95, 0.9],
-            0.6,
-            i as u32 * 3,
-            boil,
-        );
-    }
     let air = air(dawn);
     for (i, o) in valley.others.iter().enumerate() {
         let f = v.at(o.x, o.h, o.d);
         let parts = Parts::new(f, ENVELOPE as f32 * v.s * o.d);
-        let veil = 0.7 * (1.0 - o.d) + 0.1;
+        let veil = 0.8 * (1.0 - o.d) + 0.1;
         balloon(
             wash,
             wax,
@@ -248,18 +243,68 @@ pub fn plate(
         let flick = hash(i as u32, boil);
         flame(wax, light, &parts, o.burn, flick, o.d);
     }
+    winds(wax, v, valley, two_winds, dawn, boil);
 }
 
-/// The near cel's field: the crowd along the front and the pole with its key (or the pennants of those who
-/// took it).
+/// The air moving, in white crayon: streaks that ride the wind of their height, each with its head the
+/// way it goes, cold blue-white in the drainage wind under the inversion, warm in the wind above.
+fn winds(wax: &mut Brush, v: &View, valley: &Valley, two_winds: bool, dawn: f32, boil: u32) {
+    let ppp = v.ppp;
+    for (i, s) in valley.streaks.iter().enumerate() {
+        let w = wind(s.h, two_winds, 0.0);
+        let dir = if w >= 0.0 { 1.0 } else { -1.0 };
+        let low = s.h < flight::INVERSION;
+        let col = if low {
+            [0.80, 0.90, 1.0]
+        } else {
+            [1.0, 0.86, 0.66]
+        };
+        let len = 9.0;
+        let pts: [[f32; 2]; 4] = std::array::from_fn(|k| {
+            let u = k as f64 / 3.0;
+            let bow = 0.6 * (u * std::f64::consts::PI).sin();
+            v.at(s.x + dir * (u - 1.0) * len, s.h + bow, s.d)
+        });
+        let r = 1.25 * ppp * s.d;
+        let press = 0.7 + 0.2 * (1.0 - dawn);
+        wax.crayon(&pts, r, col, press, i as u32 * 3, boil);
+        // the head: two short strokes back from the front
+        let tip = pts[3];
+        let a = 1.8 * v.s * s.d;
+        for (k, up) in [-1.0f32, 1.0].iter().enumerate() {
+            let back = [tip[0] - dir as f32 * a, tip[1] + up * a * 0.6];
+            wax.crayon(
+                &[back, tip],
+                r,
+                col,
+                press,
+                i as u32 * 3 + 1 + k as u32,
+                boil,
+            );
+        }
+    }
+}
+
+/// What the field shows this frame: the pennants of those who took the key, whether the key still hangs,
+/// how the pole sways and the key swings, and how loud the crowd is cheering (0..1).
+pub struct Field<'a> {
+    pub pennants: &'a [[f32; 3]],
+    pub key: bool,
+    pub sway: f32,
+    pub swing: f32,
+    pub cheer: f32,
+    pub t: f32,
+}
+
+/// The near cel's field: the grass, the flags, the crowd along the front and the pole with its key (or the
+/// pennants of those who took it).
 pub fn field(
     wash: &mut Brush,
     wax: &mut Brush,
+    light: &mut Painter,
     v: &View,
-    pennants: &[[f32; 3]],
-    key: bool,
+    f: &Field,
     boil: u32,
-    sway: f32,
 ) {
     let ppp = v.ppp;
     // the field's grass, hatched in crayon
@@ -277,27 +322,69 @@ pub fn field(
             boil,
         );
     }
-    // the crowd: crayon heads and coats along the front of the field
+    flags(wash, wax, v, f.t, boil);
+    crowd(wax, v, f.cheer, f.t, boil);
+    let top = pole(wash, wax, v, boil, f.sway);
+    pennants_and_key(wash, wax, light, v, top, f, boil);
+}
+
+/// The field's flags, streaming south in the drainage wind at the ground (the pilots' first look at the
+/// box), fluttering.
+fn flags(wash: &mut Brush, wax: &mut Brush, v: &View, t: f32, boil: u32) {
+    let ppp = v.ppp;
+    for (i, x) in [-27.0f64, -9.0, 27.0].iter().enumerate() {
+        let base = v.at(*x, 0.0, 1.0);
+        let top = v.at(*x, 6.0, 1.0);
+        wax.crayon(&[base, top], 0.9 * ppp, INK, 0.9, 160 + i as u32, boil);
+        // (none in a player's colour)
+        let c = PAINTS[[1, 4, 5][i]];
+        let (l, h) = (3.2 * v.s, 1.6 * v.s);
+        for k in 0..5 {
+            let u = k as f32 / 4.0;
+            let wave = (t * 7.0 + u * 4.0 + i as f32).sin() * 0.25 * v.s * u;
+            let a = [top[0], top[1] + h * u];
+            let b = [top[0] + l, top[1] + h * 0.5 + wave];
+            wash.line(a, b, 0.25 * v.s, [c[0], c[1], c[2], 1.0]);
+        }
+    }
+}
+
+/// The crowd: crayon heads and coats along the front of the field; cheering, they jump and throw up their
+/// arms.
+fn crowd(wax: &mut Brush, v: &View, cheer: f32, t: f32, boil: u32) {
+    let ppp = v.ppp;
     for i in 0..70u32 {
         let x = hash(i, 31) * v.w;
-        let y = v.ground + (0.03 + 0.12 * hash(i, 32)) * v.h;
+        let y0 = v.ground + (0.03 + 0.12 * hash(i, 32)) * v.h;
         let c = PAINTS[(hash(i, 33) * 9.0) as usize % 9];
-        let s = ppp * (1.6 + 1.6 * (y - v.ground) / (0.15 * v.h));
+        let s = ppp * (1.6 + 1.6 * (y0 - v.ground) / (0.15 * v.h));
+        let jump = cheer * (t * 9.0 + 6.0 * hash(i, 34)).sin().max(0.0) * 2.2 * s;
+        let y = y0 - jump;
         wax.crayon(&[[x, y], [x, y + 3.0 * s]], s * 0.9, c, 0.8, i * 5, boil);
         wax.disc([x, y - s * 0.6], s * 0.7, [0.3, 0.22, 0.2, 0.9]);
+        if cheer > 0.15 {
+            for side in [-1.0f32, 1.0] {
+                wax.crayon(
+                    &[[x, y + 0.6 * s], [x + side * 1.2 * s, y - 1.6 * s]],
+                    s * 0.45,
+                    c,
+                    0.8,
+                    i * 5 + 2,
+                    boil,
+                );
+            }
+        }
     }
-    let top = pole(wash, wax, v, boil, sway);
-    pennants_and_key(wash, wax, v, top, pennants, key, boil);
 }
 
 /// The pole: red and white bands, swaying a little when brushed. Its top, pixels.
 fn pole(wash: &mut Brush, wax: &mut Brush, v: &View, boil: u32, sway: f32) -> [f32; 2] {
     let ppp = v.ppp;
-    // the pole: red and white bands, swaying a little when brushed
     let base = v.at(POLE_X, 0.0, 1.0);
     let top = v.at(POLE_X, POLE_TOP, 1.0);
     let top = [top[0] + sway * v.s, top[1]];
     let bands = 9;
+    let w = 0.45 * v.s;
     for b in 0..bands {
         let k0 = b as f32 / bands as f32;
         let k1 = (b + 1) as f32 / bands as f32;
@@ -312,48 +399,45 @@ fn pole(wash: &mut Brush, wax: &mut Brush, v: &View, boil: u32, sway: f32) -> [f
         } else {
             [0.97, 0.94, 0.88, 1.0]
         };
-        wash.line(at(k0), at(k1), 0.4 * v.s, c);
+        wash.line(at(k0), at(k1), w, c);
     }
-    let w = 0.4 * v.s;
-    wax.crayon(
-        &[[base[0] - w, base[1]], [top[0] - w, top[1]]],
-        ppp,
-        INK,
-        0.9,
-        91,
-        boil,
-    );
-    wax.crayon(
-        &[[base[0] + w, base[1]], [top[0] + w, top[1]]],
-        ppp,
-        INK,
-        0.9,
-        92,
-        boil,
-    );
-    top
+    for (side, seed) in [(-1.0f32, 91), (1.0, 92)] {
+        wax.crayon(
+            &[[base[0] + side * w, base[1]], [top[0] + side * w, top[1]]],
+            ppp,
+            INK,
+            0.9,
+            seed,
+            boil,
+        );
+    }
+    // the arm the key hangs from
+    let arm = [top[0] - flight::ARM as f32 * v.s, top[1]];
+    wax.crayon(&[[top[0] + w, top[1]], arm], 1.6 * ppp, INK, 0.95, 93, boil);
+    arm
 }
 
-/// The pennants of those who took the key, and the key itself while it hangs there.
+/// The pennants of those who took the key, and the key itself while it hangs there, swinging on the arm.
 fn pennants_and_key(
     wash: &mut Brush,
     wax: &mut Brush,
+    light: &mut Painter,
     v: &View,
-    top: [f32; 2],
-    pennants: &[[f32; 3]],
-    key: bool,
+    arm: [f32; 2],
+    f: &Field,
     boil: u32,
 ) {
     let ppp = v.ppp;
-    // the pennants of those who took the key, each in its colour, one under another
-    for (i, c) in pennants.iter().enumerate() {
-        let y = top[1] + (1.2 + 2.6 * i as f32) * v.s;
-        let x = top[0];
-        let (h, l) = (2.0 * v.s, 4.2 * v.s);
-        let tip = [x + l, y + h * 0.5];
+    let x = arm[0] + flight::ARM as f32 * v.s;
+    // the pennants of those who took the key, each in its colour, one under another down the pole
+    for (i, c) in f.pennants.iter().enumerate() {
+        let y = arm[1] + (1.0 + 2.8 * i as f32) * v.s;
+        let (h, l) = (2.2 * v.s, 4.8 * v.s);
+        let flut = (f.t * 5.0 + i as f32).sin() * 0.3 * v.s;
+        let tip = [x + l, y + h * 0.5 + flut];
         for k in 0..6 {
             let at = [x, y + h * k as f32 / 5.0];
-            wash.line(at, tip, 0.22 * v.s, [c[0], c[1], c[2], 1.0]);
+            wash.line(at, tip, 0.24 * v.s, [c[0], c[1], c[2], 1.0]);
         }
         wax.crayon(
             &[[x, y], tip, [x, y + h]],
@@ -364,37 +448,21 @@ fn pennants_and_key(
             boil,
         );
     }
-    if key {
-        // the keys, hung from the top on a ring, with their tag
-        let k = [top[0], top[1] - 0.1 * v.s];
-        wax.crayon(
-            &[k, [k[0], k[1] + 0.7 * v.s]],
-            0.8 * ppp,
-            INK,
-            0.9,
-            140,
+    if f.key {
+        // the key on a short cord from the arm's end, swinging
+        let (sn, cs) = f.swing.sin_cos();
+        let cord = flight::CORD as f32 * v.s;
+        let ring = [arm[0] - sn * cord, arm[1] + cs * cord];
+        wax.crayon(&[arm, ring], 0.8 * ppp, INK, 0.9, 140, boil);
+        crate::draw::key(
+            wash,
+            wax,
+            light,
+            ring,
+            flight::KEY_LEN as f32 * v.s,
+            f.swing,
             boil,
         );
-        let ring = [k[0], k[1] + 1.1 * v.s];
-        wax.disc(ring, 0.75 * v.s, [0.92, 0.72, 0.2, 1.0]);
-        wax.disc(ring, 0.35 * v.s, [0.97, 0.93, 0.85, 1.0]);
-        let shaft = [ring[0] + 0.2 * v.s, ring[1] + 0.6 * v.s];
-        wax.crayon(
-            &[shaft, [shaft[0] + 0.3 * v.s, shaft[1] + 2.2 * v.s]],
-            0.25 * v.s,
-            [0.9, 0.68, 0.16],
-            0.95,
-            141,
-            boil,
-        );
-        let tag = [ring[0] - 0.6 * v.s, ring[1] + 0.9 * v.s];
-        wash.line(
-            tag,
-            [tag[0] - 0.3 * v.s, tag[1] + 1.0 * v.s],
-            0.45 * v.s,
-            [0.98, 0.93, 0.74, 1.0],
-        );
-        wax.crayon(&[ring, tag], 0.6 * ppp, INK, 0.8, 142, boil);
     }
 }
 

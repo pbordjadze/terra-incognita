@@ -322,3 +322,77 @@ pub fn flame(wax: &mut Brush, light: &mut Painter, p: &Parts, burn: f32, flick: 
     );
     light.glow(p.c, p.c, p.r * 0.55, p.r * 0.7, [1.0, 0.55, 0.2, 0.22 * g]);
 }
+
+/// The key, hung by its ring at `at` (pixels) and swung `angle` (radians from hanging straight down),
+/// `size` pixels from ring to tip: a gold wash with a crayon outline, lit, and a glint that comes and
+/// goes with the drawing.
+pub fn key(
+    wash: &mut Brush,
+    wax: &mut Brush,
+    light: &mut Painter,
+    at: [f32; 2],
+    size: f32,
+    angle: f32,
+    boil: u32,
+) {
+    let (sn, cs) = angle.sin_cos();
+    // along the key (down when it hangs straight) and across it
+    let along = |d: f32, x: f32| [at[0] - sn * d + cs * x, at[1] + cs * d + sn * x];
+    let gold = [0.96, 0.74, 0.18, 1.0];
+    let lw = (0.9 * wax.k.recip()).max(size * 0.03);
+    // the bow: a ring of gold with the sky through it
+    let bow = along(size * 0.2, 0.0);
+    let br = size * 0.2;
+    wash.disc(bow, br, gold);
+    wash.disc(bow, br * 0.45, [0.98, 0.95, 0.86, 1.0]);
+    // the shank and the bit's teeth
+    let tip = along(size, 0.0);
+    wash.line(along(size * 0.38, 0.0), tip, size * 0.06, gold);
+    for (d, w) in [(0.80f32, 0.17f32), (0.92, 0.12)] {
+        wash.line(
+            along(size * d, 0.0),
+            along(size * d, size * w),
+            size * 0.045,
+            gold,
+        );
+    }
+    let ink = [0.38, 0.22, 0.06];
+    let mut rim = [[0.0f32; 2]; 11];
+    for (i, q) in rim.iter_mut().enumerate() {
+        let a = i as f32 / 10.0 * std::f32::consts::TAU;
+        *q = [bow[0] + br * a.cos(), bow[1] + br * a.sin()];
+    }
+    wax.crayon(&rim, lw, ink, 0.85, 1500, boil);
+    wax.crayon(
+        &[
+            along(size * 0.4, size * 0.06),
+            tip,
+            along(size, size * 0.17),
+        ],
+        lw,
+        ink,
+        0.8,
+        1520,
+        boil,
+    );
+    // lit from beneath, as the cels glowed, and a glint
+    light.glow(bow, tip, size * 0.1, size * 0.5, [1.0, 0.82, 0.35, 0.45]);
+    let g = hash(boil / 3, 1531);
+    if g > 0.35 {
+        let c = along(size * 0.55, -size * 0.12);
+        let r = size * (0.12 + 0.1 * g);
+        for (dx, dy) in [(1.0f32, 0.0f32), (0.0, 1.0)] {
+            wax.crayon(
+                &[
+                    [c[0] - dx * r, c[1] - dy * r],
+                    [c[0] + dx * r, c[1] + dy * r],
+                ],
+                lw * 0.8,
+                [1.0, 0.98, 0.85],
+                0.95,
+                1540 + (dx as u32),
+                boil,
+            );
+        }
+    }
+}

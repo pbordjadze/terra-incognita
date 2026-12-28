@@ -38,11 +38,16 @@ week of October"; it began in 1972. The Fiesta's own site (https://www.balloonfi
 dates, October 2 to 10.
 
 **What is drawn, not measured.** The box is drawn smaller and faster so a morning fits in under a minute:
-the inversion at 36 m, the low wind 2.8 m/s and the upper 3.0 m/s, the balloon answering a burn in about
-three seconds rather than the real tens (the lag kept, shortened). The pole's height (14 m), the key's tag,
-the reach of a hand over the basket's rim (1.5 m) and the haze that sits a little thicker under the
-inversion are drawn. Each round's flight starts in the air, north of the pole, as a flight that launched
-outside the field (the rules today ask pilots to launch a mile or more away). The sun coming up over the
+the inversion at 36 m, the low wind 3.5 m/s and the upper 3.8 m/s (both under the 16 km/h the sources give),
+the balloon answering a burn in about three seconds rather than the real tens (the lag kept, shortened).
+The pole's height (14 m), the arm the key hangs from, the key itself (drawn 5.5 m long, so it can be seen
+from across the field), the reach of a hand over the basket's rim and the haze that sits under the
+inversion with a darker lid where it flattens are drawn. The air's streaks, each with a head the way it goes,
+are a drawing of the wind, not something seen in the sky; the flags on the field stream south in the
+drainage wind at the ground, as the Fox Weather page's "north wind at the surface" has it. Each round's
+flight starts in the air, north of the pole and above the key, as a flight that launched outside the field
+(the rules today ask pilots to launch a mile or more away): left alone it passes over the key. A pilot who
+takes the key gives three blasts of the burner and the crowd cheers (drawn). The sun coming up over the
 Sandias ends the round: after it, the box's two winds are mixed away (the real box lasts hours).
 
 ## The look: John and Faith Hubley's Moonbird (1959)
@@ -82,7 +87,8 @@ As built (`sound.rs`): a small group on tape of the late 1950s, made live from t
 F mixolydian scale on a swung 116 to the minute, up while the balloon climbs, down while it sinks, round
 about while it holds level; brushes on two and four; a vibraphone (two FM operators, its motor's
 tremolo) strikes a note as the basket passes the pole, the higher the nearer the key, a run up when the
-key is taken, two notes as a morning begins. Over it the toy's own instrument, the burner: noise through a
+key is taken, a fifth and an octave as the basket crosses the inversion into the other wind, two notes
+as a morning begins; the crowd's cheer for a key taken is noise in two voice bands with a syllable's flutter. Over it the toy's own instrument, the burner: noise through a
 band-pass and a low rumble, flickering, which comes at once with a touch or a tilt and dies in a fifth of
 a second; the others' burners far off and low; the vent a soft hiss. The tape: a little hiss, the top rolled
 off at 7.5 kHz, a soft saturation. Attested: the jazz and the instruments of the Hubleys' scores; drawn:

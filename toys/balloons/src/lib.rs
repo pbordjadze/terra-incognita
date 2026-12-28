@@ -2,8 +2,9 @@
 //! the side looking east to the Sandias. The cold air low in the valley drains south while the wind above
 //! it blows north, so a balloon steers by height alone (`flight.rs`). A round is one morning's approach to
 //! the key on top of a pole: the phone tilted forward burns, tilted back vents, and the envelope answers
-//! late, as hot air does. Passed between people, each round's flight stays in its colour: a crayon track
-//! across the sky, a cross where it came nearest the key, a pennant on the pole for whoever took it.
+//! late, as hot air does (`tilt.rs` measures it from how the phone is held). Passed between people, each
+//! round's result stays at the pole in its colour: its last approach in crayon, a cross and a bracket where
+//! it came nearest the key, a pennant on the pole for whoever took it.
 //! Drawn as the Hubleys drew Moonbird (`paper.rs`); its sound a taped jazz group and the burner
 //! (`sound.rs`).
 
@@ -12,6 +13,7 @@ pub mod flight;
 mod marks;
 pub mod paper;
 mod sound;
+pub mod tilt;
 pub mod valley;
 mod words;
 
@@ -25,14 +27,7 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Toy};
 /// Where it is: Balloon Fiesta Park, Albuquerque, New Mexico (lon, lat).
 pub const PLACE: (f64, f64) = (-106.594, 35.196);
 
-/// How far the phone tilts from where it was held for the burner or the vent to be full (degrees), and
-/// how much is a hand's tremble.
-const TILT_FULL: f64 = 10.0;
-const TILT_DEAD: f64 = 2.5;
-/// How slowly the held angle follows the phone (seconds).
-const NEUTRAL_EASE: f64 = 40.0;
-/// A tilt this far is someone flying; this far from where it ended starts the next morning.
-const TILT_PLAYS: f64 = 5.0;
+/// A tilt this far from where the last morning ended starts the next.
 const TILT_STARTS: f64 = 8.0;
 /// A finger dragged this far down pulls the vent instead of the burner (points).
 const VENT_DRAG: f64 = 36.0;
@@ -52,8 +47,7 @@ pub struct Balloons {
     next: usize,
     on: [bool; 2],
     fingers: Vec<(u64, [f64; 2], [f64; 2])>,
-    neutral: Option<f64>,
-    pitch: Option<f64>,
+    tilt: tilt::Tilt,
     end_pitch: Option<f64>,
     poked: bool,
     mornings: u32,
@@ -66,12 +60,6 @@ pub struct Balloons {
     ears: Arc<sound::Ears>,
 }
 
-/// The phone's tilt toward or away from the reader (degrees): 0 flat on its back, 90 upright.
-fn pitch(g: [f64; 3]) -> Option<f64> {
-    let p = (-g[1]).atan2(-g[2]).to_degrees();
-    p.is_finite().then_some(p)
-}
-
 impl Balloons {
     fn new_round(&mut self, human: bool) {
         self.mornings = self.mornings.wrapping_add(1);
@@ -80,28 +68,17 @@ impl Balloons {
         if human {
             self.round.owner = Some(self.next);
         }
-        self.neutral = self.pitch;
+        self.tilt.start();
         self.end_pitch = None;
         self.ears.start.add(1.0);
     }
 
     /// The burner and the vent from the phone's tilt and the fingers, whether anyone is flying, and
     /// whether the demo's ghost finger is.
-    fn controls(&mut self, dt: f64) -> (f64, f64, bool, bool) {
-        let (mut burn, mut vent, mut human, mut ghost) = (0.0, 0.0, false, false);
-        if let Some(p) = self.pitch {
-            let n = *self.neutral.get_or_insert(p);
-            // tilting forward lays the phone flatter
-            let d = n - p;
-            let u = ((d.abs() - TILT_DEAD).max(0.0) / TILT_FULL).min(1.0) * d.signum();
-            if u > 0.0 {
-                burn = u;
-            } else {
-                vent = -u;
-            }
-            human |= d.abs() > TILT_PLAYS;
-            self.neutral = Some(n + (p - n) * (dt / NEUTRAL_EASE).min(1.0));
-        }
+    fn controls(&mut self, gravity: Option<[f64; 3]>, dt: f64) -> (f64, f64, bool, bool) {
+        let mut ghost = false;
+        let ask = self.tilt.step(gravity, dt, self.round.owner.is_none());
+        let (mut burn, mut vent, mut human) = (ask.burn, ask.vent, ask.flying);
         for f in &self.fingers {
             if f.0 >= GHOST {
                 ghost = true;
@@ -119,7 +96,7 @@ impl Balloons {
     }
 
     fn fly(&mut self, ctx: &mut Ctx, dt: f64) {
-        let (burn, vent, human, ghost) = self.controls(dt);
+        let (burn, vent, human, ghost) = self.controls(ctx.sensors.gravity, dt);
         if self.round.flying() {
             if self.round.owner.is_none() && human {
                 self.round.owner = Some(self.next);
@@ -138,8 +115,8 @@ impl Balloons {
             self.events.clear();
             self.round.step(dt, 0.0, 0.0, &self.on, &mut self.events);
             let since = self.round.t - self.round.end.map_or(0.0, |e| e.0);
-            let tilted = match (self.pitch, self.end_pitch) {
-                (Some(p), Some(e)) => (p - e).abs() > TILT_STARTS,
+            let tilted = match (self.tilt.pitch, self.end_pitch) {
+                (Some(p), Some(e)) => tilt::turn(p - e).abs() > TILT_STARTS,
                 _ => false,
             };
             let finger = self.fingers.iter().any(|f| f.0 < GHOST);
@@ -155,7 +132,7 @@ impl Balloons {
 
     /// A round over: its flight kept as its colour's mark, the turn passed on.
     fn ended(&mut self) {
-        self.end_pitch = self.pitch;
+        self.end_pitch = self.tilt.pitch;
         if let Some(p) = self.round.owner {
             self.marks[p] = Some(Mark::of(p, &self.round));
             self.next = (p + 1) % PLAYERS.len();
@@ -168,6 +145,7 @@ impl Balloons {
             match e {
                 Event::Grab => {
                     self.ears.grab.add(1.0);
+                    self.ears.cheer.add(1.0);
                     if ours {
                         ctx.feel(Haptic::Firm);
                     }
@@ -182,6 +160,10 @@ impl Balloons {
                 Event::Pass(m) => {
                     self.ears.miss.set(*m as f32);
                     self.ears.pass.add(1.0);
+                }
+                Event::Layer(up) => {
+                    self.ears.layer.set(if *up { 1.0 } else { -1.0 });
+                    self.ears.turn.add(1.0);
                 }
                 Event::Down => {
                     if ours {
@@ -240,8 +222,22 @@ impl Balloons {
             .map(|m| PLAYERS[m.player])
             .collect();
         let taken = self.round.end.is_some_and(|e| e.1 == flight::End::Grabbed);
-        let sway = (0.5 * self.sway * (self.t * 9.0).sin()) as f32;
-        valley::field(&mut wash, &mut wax, v, &pennants, !taken, boil, sway);
+        let since = (self.round.t - self.round.end.map_or(0.0, |e| e.0)) as f32;
+        let t = self.t as f32;
+        let field = valley::Field {
+            pennants: &pennants,
+            key: !taken,
+            sway: (0.5 * self.sway * (self.t * 9.0).sin()) as f32,
+            // a key on a cord moves in the air: a slow swing, wider when the pole is brushed
+            swing: (0.16 + 0.5 * self.sway as f32) * (t * 1.9).sin(),
+            cheer: if taken {
+                (1.0 - since / CHEER).max(0.0)
+            } else {
+                0.0
+            },
+            t,
+        };
+        valley::field(&mut wash, &mut wax, light, v, &field, boil);
         for m in self.marks.iter().flatten() {
             m.draw(&mut wax, v, 0.8, boil);
         }
@@ -251,6 +247,10 @@ impl Balloons {
             0.35
         };
         marks::track(&mut wax, v, &self.round.trail, PLAYERS[p], press, boil);
+        if self.round.owner.is_some() && !taken && self.round.best < 30.0 {
+            // this morning's nearest pass so far, at once
+            marks::cross(&mut wax, v, p, self.round.best_at[1], boil);
+        }
         let b = &self.round.b;
         let f = v.at(b.x, b.h, 1.0);
         let parts = Parts::new(f, valley::ENVELOPE as f32 * v.s);
@@ -258,49 +258,61 @@ impl Balloons {
         let flick = draw::hash(boil, 99);
         draw::flame(&mut wax, light, &parts, b.burn as f32, flick, 1.0);
         if taken {
-            // the key in the basket, and for a moment crayon rays round the top of the pole
-            wax.disc(
-                [f[0] + 0.1 * v.s, parts.rim - 0.4 * v.s],
-                0.5 * v.s,
-                [0.9, 0.7, 0.2, 1.0],
+            // the key held up out of the basket, and for a moment crayon rays round it
+            let hand = [f[0] - 0.2 * parts.r, parts.rim - 0.15 * parts.r];
+            let wave = 0.5 + 0.35 * (t * 6.0).sin();
+            draw::key(
+                &mut wash,
+                &mut wax,
+                light,
+                hand,
+                3.2 * v.s,
+                2.6 + wave,
+                boil,
             );
-            let since = (self.round.t - self.round.end.map_or(0.0, |e| e.0)) as f32;
-            if since < 2.5 {
-                let top = v.at(flight::POLE_X, flight::POLE_TOP, 1.0);
-                let grow = 1.0 - (1.0 - since / 2.5).powi(3);
-                for i in 0..12 {
-                    let a = i as f32 * std::f32::consts::FRAC_PI_6 + 0.2;
-                    let (s, c) = a.sin_cos();
-                    let r0 = (1.5 + 3.0 * grow) * v.s;
-                    let r1 = r0 + (1.0 + 2.0 * grow) * v.s;
-                    let col = if i % 2 == 0 {
-                        [1.0, 0.84, 0.3]
-                    } else {
-                        PLAYERS[p]
-                    };
-                    let pts = [
-                        [top[0] + c * r0, top[1] + s * r0],
-                        [top[0] + c * r1, top[1] + s * r1],
-                    ];
-                    wax.crayon(
-                        &pts,
-                        0.2 * v.s,
-                        col,
-                        0.95 * (1.0 - since / 2.5),
-                        900 + i,
-                        boil,
-                    );
-                }
-                light.glow(
-                    top,
-                    top,
-                    v.s,
-                    6.0 * v.s,
-                    [1.0, 0.8, 0.4, 0.4 * (1.0 - since / 2.5)],
+            if since < CHEER {
+                rays(
+                    &mut wax,
+                    light,
+                    v,
+                    [hand[0], hand[1] - 1.2 * v.s],
+                    since,
+                    PLAYERS[p],
+                    boil,
                 );
             }
         }
     }
+}
+
+/// How long the crowd cheers a key taken (seconds).
+const CHEER: f32 = 3.5;
+
+/// Crayon rays round the key just taken, in gold and the player's colour, growing as they fade.
+fn rays(
+    wax: &mut Brush,
+    light: &mut toy_kit::paint::Painter,
+    v: &View,
+    c: [f32; 2],
+    since: f32,
+    col: [f32; 3],
+    boil: u32,
+) {
+    let life = since / CHEER;
+    let grow = 1.0 - (1.0 - life).powi(3);
+    for i in 0..16u32 {
+        let a = i as f32 * std::f32::consts::TAU / 16.0 + 0.2;
+        let (s, cs) = a.sin_cos();
+        let r0 = (2.0 + 5.0 * grow) * v.s;
+        let r1 = r0 + (2.0 + 3.0 * grow) * v.s * if i % 2 == 0 { 1.0 } else { 0.6 };
+        let col = if i % 2 == 0 { [1.0, 0.84, 0.3] } else { col };
+        let pts = [
+            [c[0] + cs * r0, c[1] + s * r0],
+            [c[0] + cs * r1, c[1] + s * r1],
+        ];
+        wax.crayon(&pts, 0.3 * v.s, col, 0.95 * (1.0 - life), 900 + i, boil);
+    }
+    light.glow(c, c, v.s, 10.0 * v.s, [1.0, 0.8, 0.4, 0.5 * (1.0 - life)]);
 }
 
 impl Toy for Balloons {
@@ -323,8 +335,7 @@ impl Toy for Balloons {
             next: 0,
             on: [true, true],
             fingers: Vec::new(),
-            neutral: None,
-            pitch: None,
+            tilt: Default::default(),
             end_pitch: None,
             poked: false,
             mornings: 0,
@@ -339,6 +350,7 @@ impl Toy for Balloons {
         // it opens already flying, the burner alight, a few seconds into the morning
         b.round.b.heat = 0.05;
         b.round.b.burn = 1.0;
+        b.tilt.start();
         Ok(b)
     }
 
@@ -380,7 +392,6 @@ impl Toy for Balloons {
         } else {
             0.0
         };
-        self.pitch = ctx.sensors.gravity.and_then(pitch);
         self.fly(ctx, dt);
         let v = self.view(ctx);
         self.valley.step(dt, &v, self.on[0], self.round.broken());
@@ -414,6 +425,7 @@ impl Toy for Balloons {
                 &self.valley,
                 dawn,
                 sun,
+                self.on[0],
                 boil,
             );
         }
