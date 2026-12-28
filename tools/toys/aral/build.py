@@ -262,7 +262,7 @@ def main() -> None:
     e = floors(ground, box)
     h, w = e.shape
     seeds = {b: tuple(round(v) for v in cell_of(box, *ll)) for b, ll in SEEDS.items()}
-    label = grow(e, seeds)  # type: ignore[arg-type]
+    label = grow(e, seeds)  # type: ignore[arg-type] -- seeds are rounded ints; pyright reads round() over a tuple as floats
     km = cell_km(box, h)
     area = (km ** 2)[:, None] * np.ones((1, w))
     tables = {}
