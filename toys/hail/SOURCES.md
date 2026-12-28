@@ -51,7 +51,7 @@ Every quotation below is from the page named, fetched on December 28, 2026.
 - **Growth.** The stone sweeps up the cloud's supercooled water as it falls through it: its mass grows by
   the water in the volume it sweeps (collection efficiency 0.8), so its diameter grows by E·L·v/(2ρ), ρ the
   ice's density (900 kg/m³ clear, 700 white). The water (`storm::water`) lies between the freezing level and
-  about -40 °C, thickest (2.75 g/m³) in the core: drawn, not measured.
+  about -40 °C, thickest in the core (2.75 g/m³, in drifting pockets of half to half again as much): drawn, not measured.
 - **The updraft** (`storm::updraft`) is a core about 1.7 km wide, up to 26 m/s, strongest in the cloud's
   middle, the air sinking slowly round it, blown out sideways under the anvil; it builds, holds and dies
   over the round, as a cell's life does. Its numbers are drawn to be typical of a vigorous cell, not

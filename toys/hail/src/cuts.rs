@@ -152,7 +152,7 @@ fn drops(p: &mut Painter, v: &View, s: &Storm, jitter: f64) {
         let c = v.px(at);
         p.disc(
             [c[0] + j as f32, c[1]],
-            (d.s as f64 * 1.5 * v.ppp) as f32,
+            (d.s as f64 * 1.9 * v.ppp) as f32,
             0.7,
             [0.96, 0.95, 0.90, 0.85],
         );

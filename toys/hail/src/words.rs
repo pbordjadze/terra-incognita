@@ -85,8 +85,10 @@ pub fn restore(s: &mut Storm, saved: &str) {
         if player >= PLAYERS || rings.is_empty() {
             continue;
         }
-        let mut r = Rings::default();
-        r.n = 0;
+        let mut r = Rings {
+            n: 0,
+            ..Default::default()
+        };
         let mut last = 0.0f32;
         for ring in rings.into_iter().take(RINGS) {
             if !(ring.r.is_finite() && ring.r > last && ring.r < 50.0) {

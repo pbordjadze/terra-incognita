@@ -190,7 +190,7 @@ impl Sound {
             self.strum(c, if up { 0.45 } else { 0.7 }, up);
         } else if growth > 0.5 {
             self.strum([false; 6], if up { 0.35 } else { 0.55 }, up);
-        } else if !up && e % 4 == 0 {
+        } else if !up && e.is_multiple_of(4) {
             let c = self.chord(height);
             self.strum(c, 0.3, false);
         }

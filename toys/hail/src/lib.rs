@@ -92,6 +92,9 @@ impl Hail {
         }
         if s.landed != self.landed {
             self.landed = s.landed;
+            // a lean held from the round just played is not a new player's: what moves from here is
+            self.neutral = ctx.sensors.downhill().map(|g| g[0]);
+            self.lean = 0.0;
             ctx.feel(Haptic::Thud);
         }
     }

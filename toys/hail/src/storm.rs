@@ -39,7 +39,7 @@ pub const RINGS: usize = 24;
 /// Players whose stones are kept.
 pub const PLAYERS: usize = 4;
 /// A ring thinner than this (cm) changes its kind rather than starting another.
-const THIN: f64 = 0.035;
+const THIN: f64 = 0.05;
 
 pub const RULES: [&str; 3] = [
     "Bigger stones fall faster",
@@ -146,7 +146,7 @@ pub enum Phase {
 pub struct Rng(pub u64);
 
 impl Rng {
-    pub fn next(&mut self) -> f64 {
+    pub fn uniform(&mut self) -> f64 {
         let mut x = self.0;
         x ^= x >> 12;
         x ^= x << 25;
@@ -233,7 +233,7 @@ impl Storm {
             landed: 0,
             rng: Rng(seed | 1),
         };
-        s.wander = [s.rng.next() * 6.3, s.rng.next() * 6.3];
+        s.wander = [s.rng.uniform() * 6.3, s.rng.uniform() * 6.3];
         for i in 0..DROPS {
             s.drops[i] = s.new_drop(true);
         }
@@ -242,16 +242,16 @@ impl Storm {
     }
 
     fn new_drop(&mut self, anywhere: bool) -> Drop {
-        let x = self.core + (self.rng.next() - 0.5) * 2.0 * SIGMA * 1.6;
+        let x = self.core + (self.rng.uniform() - 0.5) * 2.0 * SIGMA * 1.6;
         let z = if anywhere {
-            BASE + self.rng.next() * (TOP - BASE)
+            BASE + self.rng.uniform() * (TOP - BASE)
         } else {
-            BASE + self.rng.next() * 0.6
+            BASE + self.rng.uniform() * 0.6
         };
         Drop {
             x,
             z,
-            s: 0.6 + 0.4 * self.rng.next() as f32,
+            s: 0.6 + 0.4 * self.rng.uniform() as f32,
         }
     }
 
@@ -259,8 +259,8 @@ impl Storm {
     pub fn begin(&mut self) {
         self.t = 0.0;
         self.round = self.round.wrapping_add(1);
-        self.x = self.core + (self.rng.next() - 0.5) * 0.4;
-        self.z = 5.6 + self.rng.next() * 0.4;
+        self.x = self.core + (self.rng.uniform() - 0.5) * 0.4;
+        self.z = 5.6 + self.rng.uniform() * 0.4;
         self.d = EMBRYO;
         self.rings = Rings::default();
         self.phase = Phase::Flying;
@@ -293,7 +293,10 @@ impl Storm {
         let band = smooth(0.0, -6.0, t)
             * (1.0 - smooth(-28.0, -40.0, t))
             * smooth(BASE - 0.3, BASE + 0.3, z);
-        (0.25 + 2.5 * g.powf(0.6)) * band * (self.strength() / W_MAX).sqrt()
+        // pockets richer and poorer in water, drifting through the cloud
+        let a = (3.1 * z + 1.7 * x + 0.9 * self.t).sin() * (2.3 * z - 2.9 * x + 0.4 * self.t).sin();
+        let pockets = 0.55 + 0.9 * (0.5 + 0.5 * a);
+        (0.25 + 2.5 * g.powf(0.6)) * pockets * band * (self.strength() / W_MAX).sqrt()
     }
 
     /// The air blown out sideways at the top, under the anvil (m/s, outward from the core).
@@ -397,7 +400,11 @@ impl Storm {
     /// edge to sink when it rides too high.
     pub fn pilot(&self) -> f64 {
         let high = smooth(9.0, 10.5, self.z);
-        let side = if (self.round % 2) == 0 { 1.0 } else { -1.0 };
+        let side = if self.round.is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
         let aim = self.core + side * (0.9 * (self.t * 0.55).sin().max(0.0) + 1.6 * high);
         ((aim - self.x) * 1.6).clamp(-0.8, 0.8)
     }
