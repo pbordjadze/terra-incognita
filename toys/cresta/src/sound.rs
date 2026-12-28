@@ -83,6 +83,8 @@ pub struct Sound {
     wow: f32,
     flutter: f32,
     hf: [OnePole; 2],
+    /// the output's last sample in and out, to keep its centre at zero
+    dc: [[f32; 2]; 2],
     gust: f32,
     rate: f32,
 }
@@ -127,6 +129,7 @@ impl Sound {
             wow: 0.0,
             flutter: 0.0,
             hf: [OnePole::default(); 2],
+            dc: [[0.0; 2]; 2],
             gust: 0.0,
             rate: 48_000.0,
         }
@@ -314,7 +317,14 @@ impl Synth for Sound {
             let (l, r) = self.ride(sr);
             let s = self.struck(sr);
             let y = self.tape([l + s, r + s], sr);
-            put(frame, soft(y[0] * 1.3), soft(y[1] * 1.3));
+            let mut o = [0.0; 2];
+            for c in 0..2 {
+                // a gentle high-pass at about 5 Hz: the rumble's drift kept off the centre
+                let v = rest(y[c] - self.dc[c][0] + 0.9993 * self.dc[c][1]);
+                self.dc[c] = [y[c], v];
+                o[c] = soft(v * 1.3);
+            }
+            put(frame, o[0], o[1]);
         }
     }
 }

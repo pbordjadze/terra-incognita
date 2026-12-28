@@ -140,15 +140,13 @@ impl Scenery {
         while d < FAR && self.slices.len() < 150 {
             let s = from + d;
             let mut pts = [None; NP];
-            let mut z = 0.0;
             for (k, (u, h)) in across(c, s).iter().enumerate() {
-                if let Some((q, zz)) = eye.see(on_run(c, s, *u, *h)) {
+                // (a point all but beside the camera would throw a patch across the whole sheet)
+                if let Some((q, _)) = eye.see(on_run(c, s, *u, *h)).filter(|(_, zz)| *zz > 1.5) {
                     pts[k] = Some(q);
-                    z = zz;
                 }
             }
             self.slices.push((s, pts));
-            let _ = z;
             d += step;
             step = (step * 1.06).min(4.0);
         }
@@ -166,6 +164,11 @@ impl Scenery {
                 else {
                     continue;
                 };
+                // far off, the snow beside the run is the snow under it all (drawn with the sky): its
+                // patches there, turned edge on round a bend, would only flicker
+                if (j == 0 || j == NP - 2) && fog > 0.12 {
+                    continue;
+                }
                 let tone = band_tone(j, c, *sa);
                 let tone = tone + (SNOW - tone) * fog * 0.55;
                 quad(p, [a0, a1, b0, b1], grey(tone));
@@ -383,10 +386,13 @@ fn tree(p: &mut Painter, c: &Course, eye: &Eye, t: &Tree) {
     ) else {
         return;
     };
-    if z < 14.0 {
+    // a tree close by the camera is let go gently, so none blinks out as it passes
+    let near = ((z as f32 - 12.0) / 14.0).clamp(0.0, 1.0);
+    if near <= 0.02 {
         return;
     }
     let fog = (z / 260.0).clamp(0.0, 0.7) as f32;
+    let fog = 1.0 - (1.0 - fog) * near * near * (3.0 - 2.0 * near);
     let tone = grey(DARK + (SNOW - DARK) * fog);
     let m = eye.px(z);
     let tall = (b[1] - top[1]).max(1.0);
@@ -472,10 +478,10 @@ fn bridge(p: &mut Painter, c: &Course, eye: &Eye, s: f64) {
 pub fn ride_eye(c: &Course, r: &crate::run::Ride, size: [f64; 2]) -> Eye {
     let back = 3.8;
     let sc = r.s - back;
-    let uc = r.u * 0.6;
+    let uc = r.u * 0.8;
     let pos = on_run(c, sc, uc, ice(c, sc, uc) + 1.6 + r.air * 0.6);
-    let at = on_run(c, r.s + 7.5, r.u * 0.35, ice(c, r.s, r.u) * 0.6 + 0.1);
-    Eye::look(pos, at, -r.tilt * 0.3, size)
+    let at = on_run(c, r.s + 7.5, r.u * 0.7, ice(c, r.s, r.u) * 0.7 + 0.1);
+    Eye::look(pos, at, -r.tilt * 0.2, size)
 }
 
 /// The camera once a rider has flown out at `s` (m from Top): stopped, turned to the hay they land in.
