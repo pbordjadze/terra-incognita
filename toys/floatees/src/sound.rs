@@ -245,14 +245,17 @@ impl Voice {
             if !n.on {
                 continue;
             }
-            let mut s = 0.0;
+            let (mut s, mut left) = (0.0, false);
             for k in 0..6 {
-                let re = rest((n.re[k] * n.cos[k] - n.im[k] * n.sin[k]) * n.decay[k]);
-                n.im[k] = rest((n.re[k] * n.sin[k] + n.im[k] * n.cos[k]) * n.decay[k]);
-                n.re[k] = re;
+                let re = (n.re[k] * n.cos[k] - n.im[k] * n.sin[k]) * n.decay[k];
+                let im = (n.re[k] * n.sin[k] + n.im[k] * n.cos[k]) * n.decay[k];
+                // (a partial gone below hearing, -180 dB, is let go whole, before its products go subnormal)
+                let gone = re.abs() + im.abs() < 1e-9;
+                (n.re[k], n.im[k]) = if gone { (0.0, 0.0) } else { (re, im) };
+                left |= !gone;
                 s += n.im[k];
             }
-            if n.im[0] == 0.0 && n.re[0] == 0.0 {
+            if !left {
                 n.on = false;
             }
             l += s * (0.5 - 0.5 * n.pan);
@@ -265,7 +268,7 @@ impl Voice {
                 let w = self.noise.white();
                 let band = s.f.tick(w, 900.0 + 2600.0 * env, 1.4, sr).band;
                 s.plop = rest(s.plop * (-1.0 / (0.09 * sr)).exp());
-                s.plop_hz *= (-1.0 / (0.12 * sr)).exp();
+                s.plop_hz = rest(s.plop_hz * (-1.0 / (0.12 * sr)).exp());
                 let plop = (TAU * s.plop_hz * (0.5 - s.left)).sin() * s.plop * 0.5;
                 let v = (band * env * env * 0.6 + plop) * s.vel;
                 l += v * (0.5 - 0.5 * s.pan);
@@ -311,7 +314,7 @@ impl Synth for Voice {
             }
             d.hz += (hz - d.hz) * 0.02;
             d.amp = rest(d.amp + (amp - d.amp) * 0.02);
-            d.pan += (pan - d.pan) * 0.02;
+            d.pan = rest(d.pan + (pan - d.pan) * 0.02);
         }
         let ch = channels.max(1);
         for f in out.chunks_mut(ch) {
