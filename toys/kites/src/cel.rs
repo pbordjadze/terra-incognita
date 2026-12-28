@@ -273,7 +273,7 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
 /// The helper who holds the spool (the charkhi) beside the flier: a small child, the spool on its two
 /// handles turning as line runs off it or back.
 fn helper(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
-    let x0 = w.across * 0.85;
+    let x0 = w.across * 0.75;
     let q = |x: f64, y: f64| w.of_seat(seat, [x, y]);
     let sh = w.deep * 0.05;
     let body = [

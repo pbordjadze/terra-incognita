@@ -46,7 +46,12 @@ const CAMERA: &str = include_str!("camera.wgsl");
 struct Finger {
     id: u64,
     at: [f64; 2],
+    /// the demo's ghost thumb: it flies the kite without starting a match
+    ghost: bool,
 }
+
+/// The kit's demo plays its ghost fingers as touches with ids from here up (toy-kit info.rs).
+const GHOST: u64 = 1 << 48;
 
 pub struct Kites {
     sky: Sky,
@@ -174,7 +179,7 @@ impl Kites {
         for i in 0..2 {
             let want = if counting {
                 None
-            } else if let (Some(f), true) = (self.fingers[i], self.m.playing()) {
+            } else if let Some(f) = self.fingers[i].filter(|f| f.ghost || self.m.playing()) {
                 Some(self.aim_of(i, f.at))
             } else if t - self.touched[i] > LEFT_ALONE || !self.m.playing() {
                 self.pilots[i].aim(&self.sky, i, t)
@@ -285,7 +290,7 @@ impl Kites {
                 30.0,
             );
             // along the parapet to the player's left, clear of the flier and the spool
-            let shift = if i == 0 { -0.3 } else { 0.3 } * w.across;
+            let shift = if i == 0 { -0.22 } else { 0.22 } * w.across;
             let s0 = self.seats.seat(0);
             for (j, mk) in marks.iter().take(3).enumerate() {
                 let at = s0.to_local(mk.at);
@@ -415,13 +420,17 @@ impl Toy for Kites {
         let seat = self.seats.finger(&e).map(|s| s.min(1));
         match e.phase {
             Phase::Down => {
-                self.m.touch(e.t);
+                let ghost = e.id >= GHOST;
+                if !ghost {
+                    self.m.touch(e.t);
+                }
                 if let Some(s) = seat {
                     self.touched[s] = e.t;
                     if self.fingers[s].is_none() {
                         self.fingers[s] = Some(Finger {
                             id: e.id,
                             at: [e.x, e.y],
+                            ghost,
                         });
                     }
                 }
