@@ -32,7 +32,15 @@ pub async fn start(
     reduce_motion: bool,
 ) -> Result<Shell, JsValue> {
     console_error_panic_hook::set_once();
-    toy_kit::set_log_sink(|line| web_sys::console::log_1(&format!("toy: {line}").into()));
+    toy_kit::set_log_sink(|line| {
+        web_sys::console::log_1(&format!("toy: {line}").into());
+        // the page hears it too, where it listens (`terraLog`: a lost GPU device, which it answers)
+        if let Ok(f) = js_sys::Reflect::get(&js_sys::global(), &"terraLog".into()) {
+            if let Some(f) = f.dyn_ref::<js_sys::Function>() {
+                let _ = f.call1(&JsValue::NULL, &line.into());
+            }
+        }
+    });
     toy_kit::set_wall_clock(now);
     // (a toy's warming stops each frame's share of their work by it)
     toy_kit::set_work_clock(|| js_sys::Date::now() / 1000.0);

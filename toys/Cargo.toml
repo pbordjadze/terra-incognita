@@ -1,7 +1,7 @@
 # The toys: each its own app (toys/README.md). toy-kit is what they share; each toy is one crate.
 [workspace]
 resolver = "2"
-members = ["crates/toy-kit", "whales", "murmuration", "fireflies", "bell", "swell", "carol", "terra", "jam", "meander", "frost", "taste", "walk", "screw", "throats", "bats", "huddle", "wave", "elkmont", "pando", "catatumbo", "bubblers", "barchans", "bore", "moonroad", "biobay", "hoh", "terra-web", "terra-android", "shimmering", "redcrabs", "fairy", "marsh", "delta", "quake", "victoria", "grunion", "hatchlings", "moonbow", "flytrap", "strokkur", "lanterns", "acquaalta", "scramble", "monarchs", "sardines", "aurora", "maelstrom", "mayflies", "rollcloud", "waterbears", "glowworms", "pillars", "skyglow", "singingice", "brocken", "uyuni", "calving", "ararat", "minarets", "lokbatan", "batumi", "pahoehoe", "jellylake", "naneghat", "leafcutters", "iguacu"]
+members = ["crates/toy-kit", "whales", "murmuration", "fireflies", "bell", "swell", "carol", "terra", "jam", "meander", "frost", "taste", "walk", "screw", "throats", "bats", "huddle", "wave", "elkmont", "pando", "catatumbo", "bubblers", "barchans", "bore", "moonroad", "biobay", "hoh", "terra-web", "terra-android", "shimmering", "fairy", "marsh", "delta", "quake", "victoria", "grunion", "hatchlings", "moonbow", "flytrap", "strokkur", "lanterns", "acquaalta", "scramble", "monarchs", "sardines", "aurora", "maelstrom", "mayflies", "rollcloud", "waterbears", "glowworms", "pillars", "skyglow", "singingice", "brocken", "uyuni", "calving", "ararat", "minarets", "lokbatan", "batumi", "pahoehoe", "jellylake", "naneghat", "leafcutters", "schumann", "iguacu"]
 
 [workspace.package]
 version = "0.1.0"
@@ -15,7 +15,9 @@ needless_range_loop = "allow"
 
 [workspace.dependencies]
 toy-kit = { path = "crates/toy-kit" }
-wgpu = { version = "30", default-features = false, features = ["wgsl"] }
+# std: wgpu's error scopes belong to the thread that pushed them (without it one stack is shared by every thread,
+# and a `Later` thread's scope would catch the frame's errors, or pop out of order: `gpu::watch`)
+wgpu = { version = "30", default-features = false, features = ["wgsl", "std"] }
 bytemuck = { version = "1", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 png = "0.18"

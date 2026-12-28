@@ -153,13 +153,20 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = c.back ?: "Back")
             }
         }
+        // the quiet title (a toy's, or a tagline on the Earth) as a centre-aligned top app bar's: centred, as far from
+        // each side as the wider side's buttons reach and 8 dp more (back or info 60 dp in, the reaction 120), at most
+        // 260 dp; a line too long wraps to a second, never cut short before it
         c.title?.let {
+            val left = if (c.back != null && c.backShown) 60 else 0
+            val right = if (c.reaction != null) 120 else if (c.mark.what != "none") 60 else 0
+            val side = (maxOf(left, right) + 8).dp
             Text(
                 it,
-                Modifier.align(Alignment.TopCenter).padding(top = 22.dp).widthIn(max = 260.dp),
+                Modifier.align(Alignment.TopCenter).padding(start = side, top = 22.dp, end = side).widthIn(max = 260.dp),
                 color = Color.White.copy(alpha = 0.55f),
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
