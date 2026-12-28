@@ -354,10 +354,10 @@ fn butts(b: &mut Brush, v: &View) {
     let l = v.l;
     for h in v.butts {
         let age = v.t - h.t0;
-        if !(0.0..0.5).contains(&age) {
+        if !(0.0..0.8).contains(&age) {
             continue;
         }
-        let k = age / 0.5;
+        let k = age / 0.8;
         let from = l.toward(h.by);
         let lunge = if k < 0.4 {
             1.0 - k / 0.4

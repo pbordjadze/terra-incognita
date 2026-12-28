@@ -144,6 +144,16 @@ impl Swarm {
                 site: seat,
                 player: true,
             });
+            // her scout rises with the rest, where the finger came down
+            push(
+                &mut self.dances,
+                Shown {
+                    site: seat,
+                    at: p,
+                    t0: t,
+                },
+            );
+            ctx.haptic();
             return;
         }
         // a rival's dancer within reach: butt her
