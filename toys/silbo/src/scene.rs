@@ -277,9 +277,9 @@ pub fn card(p: &mut Painter, c: Card, word: &str, gloss: &str, ppp: f32) {
         p.line(
             a,
             b,
-            r + 4.0 * ppp,
-            10.0 * ppp,
-            pm([1.0, 0.86, 0.45, 0.55 * c.glow * c.alpha]),
+            r + 6.0 * ppp,
+            12.0 * ppp,
+            pm([1.0, 0.86, 0.45, 0.8 * c.glow * c.alpha]),
         );
     }
     // the shadow it casts on the rock, the ink, the paper
@@ -303,6 +303,22 @@ pub fn card(p: &mut Painter, c: Card, word: &str, gloss: &str, ppp: f32) {
         0.8 - 0.16 * c.fade,
     ];
     p.line(a, b, r, 0.8, pm([paper[0], paper[1], paper[2], c.alpha]));
+    if c.glow > 0.0 {
+        p.line(
+            a,
+            b,
+            r - 2.0 * ppp,
+            0.8,
+            pm([0.88, 0.66, 0.2, c.glow * c.alpha]),
+        );
+        p.line(
+            a,
+            b,
+            r - 4.0 * ppp,
+            0.8,
+            pm([paper[0], paper[1], paper[2], c.alpha]),
+        );
+    }
     if c.lift > 0.0 {
         p.line(
             a,
@@ -366,12 +382,12 @@ impl Staff {
     }
 }
 
-/// The two bands of the staff, faintly ruled, with their vowels lettered at the left.
+/// The two bands of the staff, faintly ruled, with their vowels lettered in the margin.
 pub fn staff(p: &mut Painter, s: Staff, ppp: f32, alpha: f32) {
     let rule = pm([0.98, 0.96, 0.9, 0.32 * alpha]);
     for (lv, label) in [(0.78, "i e"), (0.31, "a o u")] {
         let y = s.y(lv);
-        let mut x = s.x0 + 26.0 * ppp;
+        let mut x = s.x0;
         while x < s.x1 {
             p.line([x, y], [(x + 9.0 * ppp).min(s.x1), y], 0.7 * ppp, 0.8, rule);
             x += 15.0 * ppp;
@@ -379,11 +395,22 @@ pub fn staff(p: &mut Painter, s: Staff, ppp: f32, alpha: f32) {
         letters::centred(
             p,
             label,
-            [s.x0 + 12.0 * ppp, y + 5.0 * ppp],
+            [s.x0 - 26.0 * ppp, y + 6.0 * ppp],
             Pen {
-                size: 10.0 * ppp,
-                brush: 1.1 * ppp,
-                ink: pm([0.99, 0.97, 0.9, 0.7 * alpha]),
+                size: 12.0 * ppp,
+                brush: 2.4 * ppp,
+                ink: pm([INK[0], INK[1], INK[2], 0.5 * alpha]),
+                lean: 0.1,
+            },
+        );
+        letters::centred(
+            p,
+            label,
+            [s.x0 - 26.0 * ppp, y + 6.0 * ppp],
+            Pen {
+                size: 12.0 * ppp,
+                brush: 1.3 * ppp,
+                ink: pm([0.99, 0.97, 0.9, 0.9 * alpha]),
                 lean: 0.1,
             },
         );
@@ -424,13 +451,27 @@ pub fn line(
 
 /// The word's line as the book has it, dotted, for the whistler to follow.
 pub fn guide(p: &mut Painter, s: Staff, track: &[f32], span: f32, ppp: f32, alpha: f32) {
-    let c = pm([0.99, 0.97, 0.9, 0.75 * alpha]);
-    let edge = pm([INK[0], INK[1], INK[2], 0.35 * alpha]);
-    for (i, v) in track.iter().enumerate().step_by(2) {
-        if *v >= 0.0 {
-            let q = [s.x(i as f32 / span.max(1.0)), s.y(*v)];
-            p.disc(q, 2.6 * ppp, 0.8, edge);
-            p.disc(q, 1.7 * ppp, 0.8, c);
+    let c = pm([0.99, 0.97, 0.9, 0.8 * alpha]);
+    let edge = pm([INK[0], INK[1], INK[2], 0.45 * alpha]);
+    let pt = |i: usize| [s.x(i as f32 / span.max(1.0)), s.y(track[i])];
+    // dashes along the line: three samples drawn, two left out; a run too short to read is left out
+    for pass in 0..2 {
+        let (r, col) = if pass == 0 {
+            (2.6 * ppp, edge)
+        } else {
+            (1.6 * ppp, c)
+        };
+        let mut i = 0;
+        while i + 1 < track.len() {
+            let run = track[i..].iter().take_while(|v| **v >= 0.0).count();
+            if run >= 4 {
+                for k in i..i + run - 1 {
+                    if (k / 3) % 2 == 0 {
+                        p.line(pt(k), pt(k + 1), r, 0.8, col);
+                    }
+                }
+            }
+            i += run.max(1);
         }
     }
 }

@@ -71,7 +71,9 @@ Every page below was fetched on December 28, 2026; quotations are as fetched.
   blue squares between red lines", "roughly one million colour filter elements per square inch", the red lines
   at right angles to the blue and green; light reached the emulsion through the base and the mosaic, and it
   was "normally a reversal film"; the réseau "absorbs most of the viewing or projection light"; magnified too
-  much, "the individual colour filter elements become disruptively visible".
+  much, "the individual colour filter elements become disruptively visible". (The pages call Garbancito's
+  print "DufayChrome" and its reels "dufay reels"; that it carried Dufaycolor's réseau is our reading of the
+  name, not stated in them.)
 
 ### What is built, and what is ours
 

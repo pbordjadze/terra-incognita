@@ -28,7 +28,7 @@ pub fn far_top(x: f32) -> f32 {
 impl Lay {
     pub fn staff(&self) -> Staff {
         Staff {
-            x0: 0.07 * self.w,
+            x0: 0.15 * self.w,
             x1: 0.93 * self.w,
             top: 0.13 * self.h,
             bottom: 0.37 * self.h,
@@ -278,8 +278,13 @@ fn mine(p: &mut Painter, f: &Frame, s: Staff, span: f32) {
     );
     // the pen: waiting at the line's start, pulsing, then wherever the finger holds it
     let waiting = f.play.mine_n == 0;
+    let at = if waiting {
+        f.play.lead()
+    } else {
+        f.play.mine_n
+    };
     if g.phase == Phase::Listen && !f.play.mine_done && (waiting || f.play.finger.is_some()) {
-        let x = s.x(f.play.mine_n as f32 / span);
+        let x = s.x(at as f32 / span);
         let y = s.y(f.play.finger.unwrap_or(0.55));
         let pulse = if waiting {
             0.5 + 0.5 * (f.t as f32 * 3.0).sin()
@@ -375,13 +380,23 @@ fn cards(p: &mut Painter, f: &Frame) {
                 alpha: rise,
             };
             scene::card(p, card, w0.es, w0.en, ppp);
-            // a whistle's mark beside it: your turn
-            let m = [lay.w * 0.56 - w * 0.78 - 12.0 * ppp, c[1] - h * 0.1];
-            let a = rise * (0.6 + 0.4 * (f.t as f32 * 2.5).sin().abs());
-            for k in 0..3 {
-                let r = (5.0 + 5.0 * k as f32) * ppp;
-                let col = toy_kit::paint::pm([1.0, 0.96, 0.86, a * (1.0 - k as f32 * 0.25)]);
-                p.ring(m, r, 1.3 * ppp, 1.0, col);
+            // over it, lettered: it's yours to whistle
+            let size = h * 0.17;
+            let at = [lay.w * 0.56, c[1] - h * 0.78];
+            for (brush, ink) in [
+                (
+                    size * 0.2,
+                    [scene::INK[0], scene::INK[1], scene::INK[2], 0.6 * rise],
+                ),
+                (size * 0.09, [1.0, 0.96, 0.86, rise]),
+            ] {
+                let pen = crate::letters::Pen {
+                    size,
+                    brush,
+                    ink: toy_kit::paint::pm(ink),
+                    lean: 0.1,
+                };
+                crate::letters::centred(p, "your word", at, pen);
             }
         }
         Phase::Listen | Phase::Reveal => {

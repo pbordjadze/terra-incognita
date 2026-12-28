@@ -28,6 +28,11 @@ pub enum Ev {
     Joined,
 }
 
+/// A whistle's window for a word whose book line lasts `secs`: room to begin late and run slow.
+pub fn span_of(secs: f64) -> f64 {
+    (secs * 1.3 + 0.4).clamp(1.4, crate::game::LONGEST)
+}
+
 pub struct Play {
     pub game: Game,
     seed: u64,
@@ -44,6 +49,8 @@ pub struct Play {
     mine_sent: usize,
     pub mine_done: bool,
     pub mine_len: f64,
+    /// the finger's height at the last update (None: lifted)
+    mine_last: Option<f32>,
     /// the finger's height while it whistles (0..1)
     pub finger: Option<f32>,
     // the whistle I hear from a friend
@@ -81,6 +88,7 @@ impl Play {
             mine_sent: 0,
             mine_done: false,
             mine_len: 0.0,
+            mine_last: None,
             finger: None,
             heard: vec![SILENT; MAX],
             heard_turn: u32::MAX,
@@ -99,9 +107,14 @@ impl Play {
         }
     }
 
+    /// Where the word's book line starts (samples): its leading silence.
+    pub fn lead(&self) -> usize {
+        self.book.iter().position(|v| *v >= 0.0).unwrap_or(0)
+    }
+
     /// The whistle's window, the word's book length and a little more (s).
     pub fn span(&self) -> f64 {
-        (words::seconds(&self.book) as f64 + 0.7).clamp(1.6, crate::game::LONGEST)
+        span_of(words::seconds(&self.book) as f64)
     }
 
     pub fn my_turn(&self) -> bool {
@@ -286,7 +299,11 @@ impl Play {
             return;
         }
         if self.mine_t0.is_none() && self.finger.is_some() {
-            self.mine_t0 = Some(self.t);
+            // the whistle is timed from where the book's line starts, so the two lie together
+            let lead = self.lead();
+            self.mine_t0 = Some(self.t - lead as f64 / RATE as f64);
+            self.mine_n = lead;
+            self.mine_last = None;
             if line.keeper() {
                 self.game.begin();
             } else {
@@ -296,11 +313,20 @@ impl Play {
         let Some(t0) = self.mine_t0 else { return };
         let span = self.span();
         let to = (((self.t - t0).min(span)) * RATE as f64) as usize;
-        let h = self.finger.unwrap_or(SILENT);
-        for k in self.mine_n..to.min(MAX) {
-            self.mine[k] = h;
+        // the finger since the last update, slid between where it was and where it is
+        let (from, to) = (self.mine_n, to.min(MAX));
+        for k in from..to {
+            let u = (k + 1 - from) as f32 / (to - from) as f32;
+            self.mine[k] = match (self.mine_last, self.finger) {
+                (Some(a), Some(b)) => a + (b - a) * u,
+                (_, Some(b)) => b,
+                (_, None) => SILENT,
+            };
         }
-        self.mine_n = to.min(MAX);
+        if to > from {
+            self.mine_last = self.finger;
+        }
+        self.mine_n = to.max(from);
         if self.t - t0 >= span {
             self.mine_done = true;
             self.mine_len = span;

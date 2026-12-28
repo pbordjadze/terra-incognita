@@ -12,7 +12,7 @@
 //! It is painted as Arturo Moreno and José María Blay's studio painted *Garbancito de la Mancha*
 //! (Barcelona, 1945), Europe's first cel-animated feature: a background painted once on board
 //! (`land.wgsl`), the figures, goats, cards and the whistle's line inked and painted flat on cels over it,
-//! twelve drawings a second (`scene.rs`, `view.rs`), and the whole photographed on Dufaycolor, a film whose
+//! twelve drawings a second (`scene.rs`, `view.rs`), and the whole photographed on Dufay's colour film, whose
 //! colour is made through a fine mosaic of red, green and blue filters (`camera.wgsl`). The sound is the
 //! period's optical track (`sound.rs`).
 
@@ -567,7 +567,7 @@ impl Toy for Silbo {
             Exhibit::look(
                 "Garbancito de la Mancha",
                 "Arturo Moreno and José María Blay, Balet y Blay, Barcelona, 1945",
-                "Europe's first cel-animated feature, and the first in colour made outside the United States, on Dufaycolor's mosaic.",
+                "Europe's first cel-animated feature, and the first in colour made outside the United States, on Dufay's colour film.",
             )
             .see("Read about it", "https://es.wikipedia.org/wiki/Garbancito_de_la_Mancha"),
             Exhibit::sound(
