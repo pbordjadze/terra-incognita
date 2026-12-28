@@ -377,7 +377,7 @@ impl Toy for Mousing {
             Exhibit::sound(
                 "The dudy",
                 "The bagpipe of South Bohemia, played at Strakonice",
-                "A bag, a chanter and one long drone two octaves under it. It cannot stop between notes.",
+                "Bellows-blown, a single chanter and one long drone two octaves under it, both on single reeds.",
             )
             .see("Read about the dudy", "https://en.wikipedia.org/wiki/Bock_(bagpipe)"),
             Exhibit::real(
@@ -389,7 +389,7 @@ impl Toy for Mousing {
             Exhibit::place(
                 "South Bohemia, Czech Republic",
                 "Meadows and fishponds round České Budějovice and Třeboň",
-                "Walk the field edges after fresh snow, early, and keep still. A fox listening has its head cocked.",
+                "Walk the field edges after fresh snow, early, and keep still. Which way is the fox facing when it jumps?",
             )
             .see("Read about the region", "https://en.wikipedia.org/wiki/South_Bohemian_Region"),
         ]

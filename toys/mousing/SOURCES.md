@@ -89,7 +89,7 @@ mono optical track would carry it.
 
 As built (`sound.rs`): two single reeds on cylindrical bores (odd harmonics: a sine pushed into a rounded
 square, brighter the harder it is blown), the drone two octaves under the chanter's keynote. The chanter
-never stops between notes while it plays; it slides from note to note. A held crouch climbs the scale as
+slides from note to note without a break (ours: a bagpipe's way, not from a fetched page on the dudy). A held crouch climbs the scale as
 the leap grows, so the leap's length can be heard; a leap is a quick run up; a catch a cadence home,
 longer the more knots there are; the best round an octave leap; a miss the bag's falling groan. The drone
 sags and dies as the light goes and starts again with a squawk at dawn. The meadow's own sounds: the vole
