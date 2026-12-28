@@ -70,3 +70,18 @@ rules end "The rules are above."
 faces and are up by 15 s; under the hold's dam they go down within a second of the wind dropping. The pins and
 torn edges read at phone scale; the two men overlap as they rise (left for the next round). Start plays at
 −18.5 LUFS, the hold at −13.7. The pitch still is now the surge, not the blizzard.
+
+## Round 5: the fresh critic's second round (run by the thread)
+
+The verdict is the thread's; what it asked for is in the maker's changes below.
+
+**Maker:** the two men are larger and nearer the middle, one behind the other a fixed way apart on their
+traces to a laden sledge, so they never overlap; the pins are tiny and dark. A fall is moved in three exposures
+with a puff of snow, the getting up in five. Each cotton tuft is a ragged knot of its own shape, tumbling, and
+only the fastest blur into a thin streak. The bergs are tabular, with a fluted cliff, a waterline and a broken
+reflection. The wind machine gusts harder and a whistle howls over it, its note climbing with the wind. The
+print's dirt is a ragged speck of grit for one frame, no longer a soft ball of light.
+
+**Re-filmed** (the maker's look): in the opening's calm both men lie on their faces at 13.5 s and are up by
+15 s, apart on their traces the whole way; under the hold's dam they go down within a second and stay clear of
+each other through the surge. Evidence for the third and last round: `toy-batch-ten/denison/r3/`.
