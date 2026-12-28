@@ -1,0 +1,5 @@
+{
+  "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. It is played together by link (Toy::together); it is not yet in Terra, so it has no SideStore entry.",
+  "name": "Pteroptyx",
+  "bundleIdentifier": "com.pbordjadze.toy.pteroptyx"
+}
