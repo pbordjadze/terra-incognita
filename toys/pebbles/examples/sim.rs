@@ -1,6 +1,6 @@
 //! The colony run headless with every seat the computer's, printing each second where the stones are
 //! (in each nest, loose, in bills) and what each bird is doing; to tune the game without pictures:
-//! `cd toys && cargo run --release -p pebbles --example sim -- [seconds] [width height]`
+//! `cd toys && cargo run --release -p pebbles --example sim -- [seconds] [width height] [seed]`
 use pebbles::colony::{Colony, Where};
 use pebbles::game::Seats;
 
@@ -9,13 +9,13 @@ fn main() {
         .skip(1)
         .filter_map(|s| s.parse().ok())
         .collect();
-    let secs = a.first().copied().unwrap_or(60.0);
+    let secs = a.first().copied().unwrap_or(80.0);
     let size = [
         a.get(1).copied().unwrap_or(393.0),
         a.get(2).copied().unwrap_or(852.0),
     ];
     let seats = Seats::facing(4, size);
-    let mut c = Colony::new(&seats, size, 7);
+    let mut c = Colony::new(&seats, size, a.get(3).copied().unwrap_or(7.0) as u64);
     let steps = (secs * 30.0) as usize;
     for k in 0..steps {
         c.step(1.0 / 30.0, true);

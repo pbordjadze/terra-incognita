@@ -6,6 +6,8 @@ use crate::colony::{dist, height, Colony, Doing, Event, Prize, Where, MELT, MOST
 /// A penguin's walk (pt a second, in stones' sizes) and its stride.
 const PACE: f64 = 25.0;
 const STRIDE: f64 = 1.5;
+/// The longest a level finish runs on, seconds.
+const EXTRA: f64 = 12.0;
 
 impl Colony {
     /// One step of `dt` seconds. `playing`: a round is on (the birds take orders and the melt comes).
@@ -345,16 +347,17 @@ impl Colony {
             if Some(s) == who {
                 b.p = self.centre[s];
                 b.doing = Doing::Display;
-            } else if self.flooded[s] {
+            } else {
                 b.doing = Doing::Wet;
             }
         }
         who
     }
 
-    /// Whether the round's time is up.
+    /// Whether the round's time is up: at `ROUND` with one nest highest, or, while two stand level, as
+    /// soon as a stone parts them (the water still rising), and at `ROUND + EXTRA` whatever stands.
     pub fn over(&self) -> bool {
-        self.clock >= ROUND
+        self.clock >= ROUND + EXTRA || (self.clock >= ROUND && self.leaders().0.is_some())
     }
 
     /// The water draining away for the next round.

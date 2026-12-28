@@ -226,17 +226,20 @@ fn bird(
     let pose = pose(c, s, t);
     let f = figure::frames(&pose);
     let home = matches!(b.doing, Doing::Sitting | Doing::Wet | Doing::Display);
+    // a flooded bird stands off its sunken nest, in the water beside it, so the nests show their heights
+    let wet = b.doing == Doing::Wet;
+    let aside = if wet { 5.6 * c.u } else { 0.0 };
     let origin = if home {
         // the bird over its eggs, its middle on the nest's
         let h = f.body.0;
         [
-            c.centre[s][0] - (h[0] * fwd[0] + h[1] * up[0]) * u,
-            c.centre[s][1] - (h[0] * fwd[1] + h[1] * up[1]) * u,
+            c.centre[s][0] - (h[0] * fwd[0] + h[1] * up[0]) * u - fwd[0] * aside,
+            c.centre[s][1] - (h[0] * fwd[1] + h[1] * up[1]) * u - fwd[1] * aside,
         ]
     } else {
         b.p
     };
-    let base = c.lift(s).max(if home {
+    let base = c.lift(s).max(if home && !wet {
         height(c.nests[s].len(), c.u)
     } else {
         0.0

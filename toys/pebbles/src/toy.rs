@@ -315,8 +315,11 @@ impl Pebbles {
         {
             self.spring = (self.spring - dt * 0.12).max(0.0);
         }
-        if self.rested.is_some() {
-            self.colony.drain(dt * 0.3);
+        if self
+            .rested
+            .is_some_and(|end| t - end > RULES.point_pause * 0.5)
+        {
+            self.colony.drain(dt * 0.5);
         }
     }
 
