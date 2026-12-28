@@ -259,7 +259,7 @@ impl Toy for Bruny {
         })
     }
 
-    // the opening's run-ahead, a second at a time, and the screen's pipeline made off the frame
+    // the opening's run-ahead, a fifth of a second at a time, and the screen's pipeline made off the frame
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         if self.ahead < AHEAD {
             // a fifth of a second of the evening each slice, well inside a frame's budget

@@ -23,8 +23,12 @@ pub const TORCH: usize = 4;
 /// One channel is all a shadow picture needs: how much of its lamp's light gets through.
 const SHADOW: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 /// The shadow pictures' size, at most this on their long side: near the screen's own, so a card's edge is
-/// crisp, and five of them still small on the GPU (R8, about 1.5 MB each on a phone).
+/// crisp, and still small on the GPU (R8, about 1.5 MB each on a phone, four of them).
 const SHADOW_MAX: f64 = 1800.0;
+/// Which shadow picture each lamp reads: the band's and the sea's lamps cast nothing aside, so their
+/// pictures (the cards alone) are the same one.
+const SLOT: [usize; LAMPS] = [0, 1, 1, 2, 3];
+const PICTURES: usize = 4;
 
 /// One lamp as the frame has it: where its foot is on the screen (px), how large its bulb (the shadows'
 /// softness a unit of `k`, px), how bright, and its gel's colour.
@@ -164,7 +168,7 @@ impl Lamps {
                 ((size[0] as f64 * sc).round() as u32).max(1),
                 ((size[1] as f64 * sc).round() as u32).max(1),
             ];
-            let views: Vec<wgpu::TextureView> = (0..LAMPS)
+            let views: Vec<wgpu::TextureView> = (0..PICTURES)
                 .map(|_| {
                     gpu.texture(&wgpu::TextureDescriptor {
                         label: Some("bruny shadows"),
@@ -194,10 +198,10 @@ impl Lamps {
                     resource: wgpu::BindingResource::Sampler(&self.sampler),
                 },
             ];
-            for (i, v) in views.iter().enumerate() {
+            for (i, slot) in SLOT.iter().enumerate() {
                 entries.push(wgpu::BindGroupEntry {
                     binding: 2 + i as u32,
-                    resource: wgpu::BindingResource::TextureView(v),
+                    resource: wgpu::BindingResource::TextureView(&views[*slot]),
                 });
             }
             let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -231,6 +235,10 @@ impl Lamps {
         };
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         for (i, lamp) in f.lamps.iter().enumerate() {
+            if i == SEA {
+                // the same picture as the band's: both stand square behind, so neither casts aside
+                continue;
+            }
             let busy = i != TORCH || f.torch[2] > 0.0;
             if busy {
                 shadows(&mut self.painter, lamp, i, pieces, sc);
@@ -239,7 +247,7 @@ impl Lamps {
                     shadows(&mut self.painter, lamp, BAND, mouths, sc);
                 }
             }
-            let view = &self.sized.as_ref().expect("sized").views[i];
+            let view = &self.sized.as_ref().expect("sized").views[SLOT[i]];
             self.painter
                 .render(gpu, &mut enc, view, small, Some([1.0, 1.0, 1.0, 1.0]));
         }
