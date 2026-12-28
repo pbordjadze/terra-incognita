@@ -26,3 +26,8 @@ the builder could not start one. Before it, the maker's own passes on the render
   opens out to it.
 - A quick tap pushed the tower and its lift pushed it straight back: only hands that were holding lurch it
   when they leave.
+
+The round's evidence (in the project's files, `party-toys/castells/`): `start.mp4` (the opening 30 s with sound,
+at half size), `opening.png` and `aleta.png` from it, `table-three-players.png` (an iPad flat on the table, seven
+fingers of three players held in the pinya, their white-shirted dolls at its front), `switch-pinya-off.png`
+("The pinya braces" off: the tower coming apart into the crowd within seconds), and `pitch.png`.
