@@ -14,6 +14,8 @@ use toy_kit::{DirAssets, Host, Offscreen};
 /// What 300 lights may add to the CPU's share of the Earth's frame over the lights Terra holds now, at most (ms,
 /// the median frame: the update, the draw encoded, the anchors and buttons asked); a phone's frame is 16.7 ms.
 const MORE_MS_AT_300: f64 = 1.5;
+/// A touch's search for its light among 300, at most (ms; about 0.1 on a 4-core cloud machine, Dec 28, 2026).
+const TOUCH_MS_AT_300: f64 = 2.0;
 
 /// The lights Terra holds, then copies of them, each the `k`-th copy moved round its original by a few degrees,
 /// until there are `n`.
@@ -100,24 +102,32 @@ fn timed(lights: usize, zoom: f64) -> Timed {
 fn the_earth_stays_quick_with_300_lights() {
     let held = Life::new().doors.len();
     let mut more = 0.0f64;
+    let mut touch = 0.0f64;
     for zoom in [1.0, 3.0] {
-        let mut base = 0.0;
-        for n in [held, 150, 300] {
-            let t = timed(n, zoom);
-            println!(
-                "{n:4} lights, zoom {zoom}: the Earth's frame {:.2} ms (worst {:.2}), a touch found in {:.3} ms",
-                t.frame, t.worst, t.touch
-            );
-            if n == held {
-                base = t.frame;
-            }
-            if n == 300 {
-                more = more.max(t.frame - base);
+        // each count three times, interleaved, and its quickest median kept: other tests share the machine (CI runs
+        // them side by side), and a busy moment would land on one count only
+        let mut best = [f64::INFINITY; 3];
+        for _ in 0..3 {
+            for (k, n) in [held, 150, 300].into_iter().enumerate() {
+                let t = timed(n, zoom);
+                println!(
+                    "{n:4} lights, zoom {zoom}: the Earth's frame {:.2} ms (worst {:.2}), a touch found in {:.3} ms",
+                    t.frame, t.worst, t.touch
+                );
+                best[k] = best[k].min(t.frame);
+                if n == 300 {
+                    touch = touch.max(t.touch);
+                }
             }
         }
+        more = more.max(best[2] - best[0]);
     }
     assert!(
         more < MORE_MS_AT_300,
         "300 lights add {more:.2} ms to the Earth's frame (at most {MORE_MS_AT_300})"
+    );
+    assert!(
+        touch < TOUCH_MS_AT_300,
+        "a touch takes {touch:.3} ms to find its light among 300 (at most {TOUCH_MS_AT_300})"
     );
 }

@@ -253,6 +253,8 @@ fn args() -> Args {
 /// The memory the app holds now, MB: the GPU's live buffers and textures (wgpu's own counters) and the Rust
 /// heap's live bytes (toy-kit's counting allocator, `heap.rs`).
 fn memory(gpu: &Gpu) -> [f64; 2] {
+    // (what a toy let go is destroyed once the device is polled: an undrawn frame polls nothing)
+    let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
     let c = gpu.device.get_internal_counters();
     let g = (c.hal.buffer_memory.read() + c.hal.texture_memory.read()) as f64;
     let h = toy_kit::heap::live_bytes().unwrap_or(0) as f64;
@@ -261,8 +263,9 @@ fn memory(gpu: &Gpu) -> [f64; 2] {
 
 /// What a lap round every toy may leave behind it, MB (GPU, heap), the second lap's end against the first's:
 /// a toy keeps nothing once it is left (Terra lets the room go), so this is a leak's growth, with room for a
-/// cache's high-water (the painter's buffers, the mixer's pools) and the counters' noise.
-const LAP_GROWTH_MB: [f64; 2] = [16.0, 16.0];
+/// cache's high-water and the counters' noise (every toy's second lap left exactly what its first did, Dec 28,
+/// 2026: 0.0 and 0.0).
+const LAP_GROWTH_MB: [f64; 2] = [4.0, 4.0];
 
 /// What every toy visited once may keep between them for the rest of the session, MB (GPU, heap), over the
 /// Earth's: a toy may keep what makes its next opening quick (Throats keeps its hill run ahead, 6.7 MB of
@@ -270,8 +273,9 @@ const LAP_GROWTH_MB: [f64; 2] = [16.0, 16.0];
 const KEPT_MB: [f64; 2] = [16.0, 32.0];
 
 /// Every toy's light, in turn: its card raised and the toy opened, played, and left; a row each. Returns the
-/// memory after the lap.
-fn lap(run: &mut Run, a: &Args, base: [f64; 2]) -> [f64; 2] {
+/// memory after the lap, and the toys that never opened.
+fn lap(run: &mut Run, a: &Args, base: [f64; 2]) -> ([f64; 2], Vec<&'static str>) {
+    let mut never = Vec::new();
     for door in terra::doors::doors() {
         if !a.ids.is_empty() && !a.ids.iter().any(|w| w == door.id) {
             continue;
@@ -281,6 +285,7 @@ fn lap(run: &mut Run, a: &Args, base: [f64; 2]) -> [f64; 2] {
         }
         let Some((open, inside, leave)) = run.visit(door.id, a.seconds) else {
             println!("{:<12} never opened", door.id);
+            never.push(door.id);
             continue;
         };
         let m = memory(&run.host.ctx.gpu);
@@ -295,7 +300,7 @@ fn lap(run: &mut Run, a: &Args, base: [f64; 2]) -> [f64; 2] {
             m[1] - base[1],
         );
     }
-    memory(&run.host.ctx.gpu)
+    (memory(&run.host.ctx.gpu), never)
 }
 
 fn main() -> anyhow::Result<()> {
@@ -355,7 +360,11 @@ fn main() -> anyhow::Result<()> {
         if a.laps > 1 {
             println!("lap {n}:");
         }
-        ends.push(lap(&mut run, &a, base));
+        let (end, never) = lap(&mut run, &a, base);
+        if !never.is_empty() {
+            anyhow::bail!("never opened, so never measured: {}", never.join(", "));
+        }
+        ends.push(end);
     }
     judge(base, &ends, a.ids.is_empty())
 }

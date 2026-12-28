@@ -20,12 +20,12 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
 - shards: one check job a toy, except a toy with more plans than one job plays well inside GitHub's hour (Terra, which
   holds every toy and has a plan for each): its plans are dealt round one job for every PLANS_A_JOB of them, so the
   jobs grow with the toys instead of each job growing past the hour, each playing and flash-checking its own, with the
-  tests, launch check and monkeys in the first. Nothing is skipped; it is the same check, side by side.
-- Terra's plans on a branch: when Terra is checked only because toys it holds changed (their own directories, and
+  tests, launch check and monkeys in the first: the same check, side by side.
+- Terra's plans on a branch: when all the branch changed since main is toys Terra holds (their own directories, and
   perhaps Terra's plans for them), it plays its plans that aren't any one toy's (the first launch, the info, every
   light, the museum, hops and pinches) and the changed toys' own (`<toy>.json`, `<toy>-*.json`), not every toy's; its
-  tests, launch check and monkeys run whole. On main, and for any change to Terra itself, the kit or the tools, it
-  plays every plan. A toy's change can't reach another toy's plan, which opens only that toy.
+  tests, launch check and monkeys run whole. On main, and when the branch changed anything else (Terra itself, the kit,
+  the tools, the globe's data, Rust's version), it plays every plan. A toy's change can't reach another toy's plan, which opens only that toy.
 - kit: whether toy-kit changed (or a run started by hand): its library forms are built (no globe; web).
 """
 import json
@@ -50,18 +50,39 @@ def owner(plan):
     return next((t for t in HELD if plan == t or plan.startswith(t + '-')), None)
 
 
-def terra_focus(files, own, shared, ref):
-    """Terra's plans for this push: None for all of them, or the names of those it plays (see the docstring)."""
+def branch_files(files, sha):
+    """This push's files and all the branch changed since it left main; None when git can't say."""
+    try:
+        base = subprocess.run(['git', 'merge-base', 'origin/main', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.strip()
+        return files + subprocess.run(['git', 'diff', '--name-only', base, sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
+    except (subprocess.CalledProcessError, OSError):
+        return None
+
+
+def only_toys(files):
+    """Whether every file is in a toy's own directory or is one of Terra's plans: anything else (Terra, the globe's
+    data, Rust's version, the tools, the frames) may move every toy's pictures."""
+    toys = set(TOYS) - {'terra'}
+    plan = lambda f: f.startswith('toys/terra/plans/') and f.endswith('.json')
+    return all(plan(f) or any(f.startswith(f'toys/{t}/') for t in toys) for f in files)
+
+
+def terra_focus(files, own, shared, ref, sha):
+    """Terra's plans for this push: None for all of them, or the names of those it plays (see the docstring). Judged
+    on everything the branch changed since it left main, not this push alone: a run cancelled by the next push would
+    otherwise leave a change to Terra itself never played whole."""
     if ref == 'main' or shared or 'terra' not in TOYS:
         return None
-    for f in files:
-        if f.startswith(('toys/terra-web/', 'toys/android/', 'toys/terra-android/')):
-            return None
-        if f.startswith('toys/terra/') and not (f.startswith('toys/terra/plans/') and f.endswith('.json')):
-            return None
+    files = branch_files(files, sha)
+    if files is None:
+        return None
+    if not only_toys(files):
+        return None
+    held = HELD - {'terra'}
     changed = {Path(f).stem for f in files if f.startswith('toys/terra/plans/')}
+    touched = {t for t in held if any(f.startswith(f'toys/{t}/') for f in files)}
     plans = sorted(p.stem for p in (ROOT / 'toys' / 'terra' / 'plans').glob('*.json'))
-    mine = [p for p in plans if owner(p) is None or owner(p) in own or p in changed]
+    mine = [p for p in plans if owner(p) is None or owner(p) in touched or p in changed]
     return mine if len(mine) < len(plans) else None
 
 
@@ -103,7 +124,7 @@ else:
     build = sorted(set((own if ref == 'main' else []) + named))
     check = sorted(set(check + build))
     kit = any(f.startswith('toys/crates/toy-kit/') for f in files)
-    focus = terra_focus(files, own, shared, ref)
+    focus = terra_focus(files, own, shared, ref, sha)
 # Terra is the only toy app: a held toy is built as Terra, any other toy not at all
 build = ['terra'] if any(t == 'terra' or t in HELD for t in build) else []
 check = sorted(set(check + build))

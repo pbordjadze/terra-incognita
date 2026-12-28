@@ -3,7 +3,7 @@ name: Toys
 # The toys (toys/README.md). Terra is the only toy app: a toy it holds is built as Terra (ci_plan.py), and a toy
 # it doesn't hold is checked on Linux but never built for the phone.
 #   plan    which toys this push touches (tools/toys/ci_plan.py).
-#   check   Linux, a toy at a time: built, tested, every plan in toys/<toy>/plans played headless on Mesa's
+#   check   Linux, a toy at a time: built, tested, its plans in toys/<toy>/plans played headless on Mesa's
 #           software Vulkan; the shots, films (MP4 and contact sheet) and sound are the `<toy>-check`
 #           artifact: look at them. Terra's plans (one a toy, and more) are dealt across a job for every ten
 #           (ci_plan.py PLANS_A_JOB), each playing and flash-checking its share, the first also testing and running

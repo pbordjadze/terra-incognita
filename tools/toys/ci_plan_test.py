@@ -47,6 +47,8 @@ SHARD_CASES = [
     (['toys/frost/src/lib.rs', 'toys/crates/toy-kit/src/lib.rs'], 'claude/x', 2, ALL),
     (['toys/frost/src/lib.rs', 'toys/terra-web/index.html'], 'claude/x', 2, ALL),
     (['toys/swell/src/lib.rs'], 'claude/x', 1, ['start']),
+    (['toys/frost/src/lib.rs', 'Globe/geo.png'], 'claude/x', 2, ALL),
+    (['toys/frost/src/lib.rs', 'rust-toolchain.toml'], 'claude/x', 2, ALL),
 ]
 
 
@@ -72,6 +74,7 @@ def repo_at(root):
     git(root, 'init', '-q', '-b', 'main')
     git(root, 'add', '-A')
     git(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base')
+    git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
 
 
 def decide(root, paths, ref, message):
@@ -98,14 +101,23 @@ def main():
                 bad.append(f'{paths} on {ref} ({message!r}): got check={got[0]} ipa={got[1]} kit={got[2]} apk={got[3]}, '
                            f'want check={check} ipa={ipa} kit={kit} apk={apk}')
         for paths, ref, jobs, plans in SHARD_CASES:
+            # (each from main: Terra's plans are judged on all the branch changed since it left main)
+            git(root, 'checkout', '-q', '-B', 'case', 'origin/main')
             terra = [j for j in decide(root, paths, ref, 'Plans')[4] if j['toy'] == 'terra']
             dealt = [p for j in terra for p in j['plans'].split()]
             got = (len(terra), sorted(dealt), all(j['of'] == len(terra) for j in terra))
             if got != (jobs, plans, True) or len(dealt) != len(set(dealt)):
                 bad.append(f'{paths} on {ref}: Terra got {len(terra)} jobs playing {dealt}, want {jobs} playing {plans}')
+        # a branch whose first push changed Terra and whose next changed only Frost (the first's run cancelled by the
+        # second's) still plays every Terra plan
+        git(root, 'checkout', '-q', '-B', 'case', 'origin/main')
+        decide(root, ['toys/terra/src/doors.rs'], 'claude/x', 'Terra')
+        terra = [j for j in decide(root, ['toys/frost/src/lib.rs'], 'claude/x', 'Frost')[4] if j['toy'] == 'terra']
+        if sorted(p for j in terra for p in j['plans'].split()) != ALL:
+            bad.append('a branch that changed Terra in an earlier push played only some of its plans')
     for line in bad:
         print(line)
-    n = len(CASES) + len(SHARD_CASES)
+    n = len(CASES) + len(SHARD_CASES) + 1
     print(f'ci_plan: {n - len(bad)} of {n} decisions right')
     return 1 if bad else 0
 
