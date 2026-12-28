@@ -20,8 +20,10 @@ pub struct Ears {
     /// the water at each shell's probe (crest positive), and how many shells there are
     pub probe: [toy_kit::voice::Ear; 6],
     pub shells: toy_kit::voice::Ear,
-    /// strokes of the generator's bar (a count)
+    /// a stroke of the generator's bar, as hard as the sea it meets (its strength, added)
     pub stroke: toy_kit::voice::Ear,
+    /// a shell being dragged through the water: how fast (0..1)
+    pub wash: toy_kit::voice::Ear,
     /// a shell set down, a shell lifted (counts); the generator being turned (0..1)
     pub set: toy_kit::voice::Ear,
     pub lift: toy_kit::voice::Ear,
@@ -44,6 +46,9 @@ impl Sound {
             slap: Strike::default(),
             slap_f: Svf::default(),
             thump: 0.0,
+            stroke: 1.0,
+            wash: Glide::default(),
+            wash_f: Svf::default(),
             click: Strike::default(),
             click_f: Svf::default(),
             plop: Strike::default(),
@@ -66,6 +71,9 @@ struct Voice {
     slap: Strike,
     slap_f: Svf,
     thump: f32,
+    stroke: f32,
+    wash: Glide,
+    wash_f: Svf,
     click: Strike,
     click_f: Svf,
     plop: Strike,
@@ -79,8 +87,11 @@ impl Voice {
     /// What the tank asked for since the last buffer.
     fn take_events(&mut self) {
         let e = &self.ears;
-        if e.stroke.take() > 0.0 {
-            self.slap.start(0.003, 0.32);
+        let k = e.stroke.take();
+        if k > 0.0 {
+            // the bar meets a different sea each stroke: harder and longer where the water runs high
+            self.stroke = k.clamp(0.15, 1.4);
+            self.slap.start(0.003, 0.18 + 0.2 * self.stroke);
         }
         if e.set.take() > 0.0 {
             self.click.start(0.0005, 0.06);
@@ -107,10 +118,19 @@ impl Voice {
         // a stroke: the bar's slap on the water (a burst of noise, band-limited) and its dull thump
         let s = self.slap.tick(sr);
         let n = self.noise.white();
-        let slap = self.slap_f.tick(n * s, 520.0, 0.9, sr).band;
-        self.thump = (self.thump + 62.0 / sr).fract();
+        let k = self.stroke;
+        let slap = self.slap_f.tick(n * s, 380.0 + 300.0 * k, 0.9, sr).band;
+        self.thump = (self.thump + (48.0 + 22.0 * k) / sr).fract();
         let thump = sine(self.thump) * s * s * 0.5;
-        motor + slap * 0.9 + thump * 1.4
+        // a shell dragged through the water: its wash, rising with its speed
+        let w = self
+            .wash
+            .to(self.ears.wash.get().clamp(0.0, 1.0), Glide::rate(0.06, sr));
+        let wash = self
+            .wash_f
+            .tick(self.noise.white() * w, 700.0 + 900.0 * w, 0.6, sr)
+            .band;
+        motor + (slap * 0.8 + thump * 0.7) * k + wash * 1.6
     }
 
     /// The probes' oscillators, each sounding while the water at its probe stands high.

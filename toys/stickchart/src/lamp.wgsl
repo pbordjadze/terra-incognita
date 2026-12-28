@@ -74,7 +74,8 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VO {
   let shade = 1.0 - c.y;
   var o: VO;
   o.pos = vec4<f32>(at.x / u.size.x * 2.0 - 1.0, 1.0 - at.y / u.size.y * 2.0, 0.0, 1.0);
-  o.light = u.bright * fall * shade / max(abs(det), 0.06);
+  // (a fold's light held to a few times the even light: a line, never a blinding point)
+  o.light = u.bright * fall * shade / max(abs(det), 0.22);
   return o;
 }
 

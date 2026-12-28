@@ -64,10 +64,20 @@ impl Chart {
         }
         for side in [-1.0, 1.0] {
             let off = side * reach * 0.72;
-            let from = [
+            let mut from = [
                 s.at[0] - cs * back - sn * off,
                 s.at[1] - sn * back + cs * off,
             ];
+            // a ray whose start falls outside the picture starts where its line comes into it
+            let inside = |p: [f32; 2]| {
+                p[0] > bounds[0] && p[1] > bounds[1] && p[0] < bounds[2] && p[1] < bounds[3]
+            };
+            for _ in 0..40 {
+                if inside(from) {
+                    break;
+                }
+                from = [from[0] + cs * reach * 0.1, from[1] + sn * reach * 0.1];
+            }
             ray(tank, from, a, bounds, 2.0, &mut self.scratch);
             if self.scratch.len() > 2 {
                 self.traces.push(Trace {
@@ -76,6 +86,11 @@ impl Chart {
                 });
             }
         }
+    }
+
+    /// Whether any ray is still on the film.
+    pub fn showing(&self) -> bool {
+        !self.traces.is_empty()
     }
 
     pub fn forget(&mut self, t: f64) {

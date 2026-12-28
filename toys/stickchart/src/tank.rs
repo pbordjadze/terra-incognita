@@ -22,7 +22,7 @@ pub const DT: f32 = 1.0 / 60.0;
 /// The water over the top of a shoal, as a share of the deep water's depth.
 const SHALLOW: f32 = 0.5;
 /// How much the reef's rim takes from the water there each step.
-const RIM: f32 = 0.07;
+const RIM: f32 = 0.16;
 /// The most shells in the tank; another set down lifts the oldest.
 pub const MAX_SHELLS: usize = 6;
 
@@ -68,7 +68,7 @@ pub struct Tank {
     pub nx: usize,
     pub ny: usize,
     pub h: Vec<f32>,
-    hp: Vec<f32>,
+    pub hp: Vec<f32>,
     /// the faces' (c dt)²: to the east of each cell and to the south
     ex: Vec<f32>,
     ey: Vec<f32>,
@@ -172,7 +172,8 @@ impl Tank {
 
     fn incident(&self, p: [f32; 2], t: f32) -> f32 {
         let (sn, cs) = self.angle.sin_cos();
-        (K * (p[0] * cs + p[1] * sn) - OMEGA * t).sin()
+        let k = grid_k(self.angle);
+        (k * (p[0] * cs + p[1] * sn) - OMEGA * t).sin()
     }
 
     /// Each held cell's place along the swell, kept as a sine and cosine, again when the swell turns.
@@ -184,9 +185,10 @@ impl Tank {
         let mid = self.middle();
         let nx = self.nx;
         let (sn, cs) = self.angle.sin_cos();
+        let kg = grid_k(self.angle);
         for (k, &(i, _)) in self.zone.iter().enumerate() {
             let (x, y) = (i as usize % nx, i as usize / nx);
-            let a = K * ((x as f32 + 0.5 - mid[0]) * cs + (y as f32 + 0.5 - mid[1]) * sn);
+            let a = kg * ((x as f32 + 0.5 - mid[0]) * cs + (y as f32 + 0.5 - mid[1]) * sn);
             self.phase[k] = [a.sin(), a.cos()];
         }
     }
@@ -220,10 +222,11 @@ impl Tank {
                         // an island that swallows the swell: drawn gently to still water, deeper inside
                         let u = ((1.6 - e) / 0.6).clamp(0.0, 1.0);
                         self.sink[i] = self.sink[i].max(0.12 * u * u);
-                    } else if (1.0..1.5).contains(&e) {
-                        // the reef breaks some of what the island throws back: a thin lossy rim
-                        let u = 1.0 - (e - 1.0) / 0.5;
-                        self.sink[i] = self.sink[i].max(RIM * u);
+                    } else if (1.0..2.2).contains(&e) {
+                        // the reef breaks most of what the island throws back: a lossy rim, gentle at its
+                        // edge so it throws nothing back itself
+                        let u = 1.0 - (e - 1.0) / 1.2;
+                        self.sink[i] = self.sink[i].max(RIM * u * u);
                     }
                 }
             }
@@ -282,7 +285,7 @@ impl Tank {
 
     fn step(&mut self) {
         let (nx, ny) = (self.nx, self.ny);
-        let damp = 0.0004;
+        let damp = 0.00004;
         // the water: leapfrog, the faces' speeds carrying each cell's lean toward its neighbours
         // (a row at a time, in slices of one length, so the loop runs without bounds checks)
         let h = &self.h;
@@ -388,6 +391,25 @@ impl Tank {
         self.rebuild();
         self.fill();
     }
+}
+
+/// The swell's wavenumber on the grid (radians a cell) running at `angle`: the leapfrog's own, a shade
+/// longer than the sea's `K`, so the swell the edges make is the swell the water carries and the far
+/// edges take it in without throwing any back.
+fn grid_k(angle: f32) -> f32 {
+    let (sn, cs) = angle.sin_cos();
+    let want = ((OMEGA * DT * 0.5).sin() / (C0 * DT)).powi(2);
+    let have = |k: f32| (k * cs * 0.5).sin().powi(2) + (k * sn * 0.5).sin().powi(2);
+    let (mut lo, mut hi) = (K * 0.8, K * 1.2);
+    for _ in 0..40 {
+        let mid = 0.5 * (lo + hi);
+        if have(mid) < want {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
 }
 
 /// One pass of 1-4-1 smoothing over the cells within `r` of `at`, stronger nearer the middle.

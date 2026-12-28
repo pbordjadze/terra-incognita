@@ -35,7 +35,7 @@ const SLICE: u32 = 18;
 /// The share of a frame's update (s) a turn's new swell may be run in for, the tank's own steps counted.
 const TURN_SPEND: f64 = 0.0015;
 /// How far under the water the paper lies, in the lamp's bend (cells).
-const FALL: f32 = 3.2;
+const FALL: f32 = 4.0;
 
 /// A finger: where it came down (points), when, on which shell if any, and whether it has moved.
 struct Hold {
@@ -67,8 +67,11 @@ pub struct StickChart {
     warm_left: u32,
     stroke: i64,
     rng: u64,
-    /// whether the opening's rays have been drawn
-    opened_rays: bool,
+    /// when the rays next run round a shell of their own accord (s; once the last have gone), and which
+    rays_at: Option<f64>,
+    rays_turn: usize,
+    /// the wash of a shell dragged through the water (0..1, dying away)
+    wash: f32,
 }
 
 /// The grid for a screen of `pts` points: about 2.5 points a cell, at most some 80,000 cells.
@@ -172,12 +175,13 @@ impl StickChart {
             let p = self.probe(i);
             e.probe[i].set(self.tank.at(p));
         }
-        // the generator's bar strikes once a period
+        // the generator's bar strikes once a period, as hard as the sea running out of the tank's far side
         let n = (self.tank.t / tank::PERIOD as f64).floor() as i64;
         if n != self.stroke {
             self.stroke = n;
-            e.stroke.add(1.0);
+            e.stroke.add(self.far_sea());
         }
+        e.wash.set(self.wash);
         let dragging = self
             .hold
             .as_ref()
@@ -187,6 +191,24 @@ impl StickChart {
         } else {
             0.0
         });
+    }
+
+    /// The sea where the swell leaves the picture: its height's spread over a line across the far side.
+    fn far_sea(&self) -> f32 {
+        let b = self.bounds();
+        let m = self.tank.middle();
+        let (sn, cs) = self.tank.angle.sin_cos();
+        let half = [(b[2] - b[0]) * 0.5, (b[3] - b[1]) * 0.5];
+        // how far along the swell to the picture's far edge, from the middle
+        let along = (half[0] / cs.abs().max(1e-3)).min(half[1] / sn.abs().max(1e-3)) * 0.85;
+        let mut sum = 0.0;
+        for k in -4..=4 {
+            let off = k as f32 * along * 0.15;
+            let p = [m[0] + cs * along - sn * off, m[1] + sn * along + cs * off];
+            let h = self.tank.at(p);
+            sum += h * h;
+        }
+        (sum / 9.0).sqrt()
     }
 
     fn set_down_at(&mut self, ctx: &mut Ctx, p: [f64; 2]) {
@@ -201,6 +223,24 @@ impl StickChart {
         self.chart.sticks(&self.tank, i, a, self.t + 0.25, b);
         self.sound.0.set.add(1.0);
         ctx.haptic();
+    }
+
+    /// The rays run round each shell in turn while the water is left alone: first at the opening, then a
+    /// little after the last rays have faded, so the chart is drawn again and again as a teacher would.
+    fn rays_again(&mut self, t: f64) {
+        if self.chart.showing() || self.hold.is_some() || self.turn.busy() {
+            self.rays_at = None;
+            return;
+        }
+        let at = *self.rays_at.get_or_insert(t + 2.5);
+        let n = self.tank.shells.len();
+        if t < at || n == 0 {
+            return;
+        }
+        self.rays_at = None;
+        let (b, a) = (self.bounds(), self.tank.angle);
+        self.chart.sticks(&self.tank, self.rays_turn % n, a, t, b);
+        self.rays_turn += 1;
     }
 
     /// The shell nearest the middle of the tank.
@@ -256,10 +296,14 @@ impl StickChart {
         match h.shell {
             Some(i) if i < self.tank.shells.len() => {
                 let s = &mut self.tank.shells[i];
+                let was = s.at;
                 s.at = [
                     (h.grab[0] + d[0] as f32 / cell_pt).clamp(b[0], b[2]),
                     (h.grab[1] + d[1] as f32 / cell_pt).clamp(b[1], b[3]),
                 ];
+                let now = self.tank.shells[i].at;
+                let went = (now[0] - was[0]).hypot(now[1] - was[1]);
+                self.wash = (self.wash + went * 0.12).min(1.0);
                 self.tank.touch();
                 self.turn.follow(&self.tank);
             }
@@ -348,7 +392,9 @@ impl Toy for StickChart {
             warm_left: (AHEAD / tank::DT) as u32,
             stroke: 0,
             rng: 0x005E_EDCA_110F_F5E7_u64,
-            opened_rays: false,
+            rays_at: Some(0.5),
+            rays_turn: 0,
+            wash: 0.0,
         })
     }
 
@@ -395,16 +441,9 @@ impl Toy for StickChart {
 
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
-        if !self.opened_rays && t > 0.5 {
-            // it opens with the rays running round the first island
-            self.opened_rays = true;
-            if !self.tank.shells.is_empty() {
-                let b = self.bounds();
-                let a = self.tank.angle;
-                self.chart.sticks(&self.tank, 0, a, t, b);
-            }
-        }
+        self.rays_again(t);
         let dt = dt.clamp(0.0, 0.1) as f32;
+        self.wash *= (-dt * 5.0).exp();
         let start = toy_kit::wall_clock();
         // (a long frame's water runs on a few steps only, and catches up never: no one sees it lag)
         self.tank.run(dt, 4);

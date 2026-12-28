@@ -93,9 +93,9 @@ fn cowrie(px: vec2<f32>, sh: vec4<f32>, age: f32) -> vec2<f32> {
   let px = v.uv * s.size + s.weave;
   let uv = px / s.size;
   let e = textureSampleLevel(light, light_s, uv, 0.0).x;
-  // the paper: its grey where the light falls evenly, lighter where the lines gather it, never quite
-  // black or white on the print
-  var g = 0.08 + 0.74 * (1.0 - exp(-1.1 * e)) / (1.0 - exp(-1.1));
+  // the paper: dark where the light falls evenly (a projected tank's field), the crests' gathered light
+  // standing out bright and thin, never quite black or white on the print
+  var g = 0.05 + 0.88 * (1.0 - exp(-0.32 * e * e));
   // the shells, in the water over the paper: their shadow just beyond them, away from the lamp, then the
   // shell; and the bright line of the meniscus round each
   for (var i = 0u; i < 6u; i++) {
