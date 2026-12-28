@@ -95,11 +95,6 @@ pub fn slab(pt: &mut Painter, at: Place) {
         let s = (0.008 + 0.03 * r.unit()) * w;
         pt.disc(p, s, s * 0.8, ink(0.45 + 0.25 * r.unit(), 0.8, 0.0, 0.3));
     }
-    for _ in 0..4 {
-        let a = [r.unit() * w, y + h * (-0.06 + 0.1 * r.unit())];
-        let b = [a[0] + r.signed() * w * 0.18, a[1] + r.unit() * h * 0.03];
-        pt.line(a, b, 0.0012 * w, 0.0012 * w, grey(0.2, 0.7));
-    }
 }
 
 /// The scale, the gold in flight to it, and the pokes.
@@ -312,61 +307,77 @@ fn weight(pt: &mut Painter, p: [f32; 2], u: f32) {
     );
 }
 
-/// A buckskin poke: plumper the more gold in it, creased, its neck tied with a thong, its round's tally
-/// burnt into it (one stroke to four), and the weights it balanced stacked beside it.
+/// A buckskin poke: a drawstring bag, plumper the more gold in it, slumped on the rock, gathered at the
+/// neck by a thong with the hide's frill above it, its round's tally burnt into it (one stroke to four),
+/// and the weights it balanced stacked beside it.
 fn poke(pt: &mut Painter, p: [f32; 2], m: &Mark, grow: f32, u: f32) {
     let full = (m.gold / 60.0).sqrt().clamp(0.2, 1.6);
-    let r = u * (2.8 + 2.0 * full) * (0.4 + 0.6 * grow);
-    let body = [p[0], p[1] - r * 0.9];
+    let r = u * (2.4 + 1.6 * full) * (0.4 + 0.6 * grow);
     let hide = |v: f32, a: f32| ink(v, 0.55, 0.0, a);
-    pt.disc(
-        [p[0] + u * 1.5, p[1] + u * 0.1],
-        r * 1.05,
-        u * 1.6,
-        grey(0.08, 0.55),
+    // slumped: wider at the foot, narrowing to the neck
+    let foot = [p[0], p[1] - r * 0.75];
+    let waist = [p[0] - r * 0.05, p[1] - r * 1.5];
+    let neck = [p[0] - r * 0.1, p[1] - r * 2.15];
+    pt.line(
+        [p[0] - r, p[1] + u * 0.2],
+        [p[0] + r * 1.6, p[1] + u * 0.4],
+        r * 0.35,
+        u * 1.5,
+        grey(0.08, 0.5),
     );
-    pt.disc(body, r, u * 0.4, hide(0.42, 1.0));
+    pt.disc(foot, r * 0.95, u * 0.4, hide(0.4, 1.0));
+    pt.line(foot, waist, r * 0.7, u * 0.4, hide(0.4, 1.0));
+    pt.line(waist, neck, r * 0.32, u * 0.3, hide(0.42, 1.0));
+    // the sky on its shoulder
     pt.disc(
-        [body[0] - r * 0.25, body[1] - r * 0.28],
-        r * 0.62,
-        r * 0.5,
-        hide(0.62, 0.7),
+        [foot[0] - r * 0.35, foot[1] - r * 0.4],
+        r * 0.45,
+        r * 0.4,
+        hide(0.6, 0.7),
     );
-    // creases where the hide gathers to the neck
-    for k in [-0.45f32, 0.0, 0.45] {
-        let a = [body[0] + k * r * 0.5, body[1] - r * 0.85];
-        let b = [body[0] + k * r * 0.9, body[1] - r * 0.1];
-        pt.line(a, b, u * 0.12, u * 0.25, hide(0.28, 0.5));
+    pt.line(
+        [waist[0] - r * 0.3, waist[1]],
+        [foot[0] - r * 0.5, foot[1] - r * 0.2],
+        r * 0.15,
+        r * 0.2,
+        hide(0.58, 0.5),
+    );
+    // creases gathered up to the neck
+    for k in [-0.5f32, 0.0, 0.5] {
+        let a = [neck[0] + k * r * 0.15, neck[1] + r * 0.2];
+        let b = [foot[0] + k * r * 0.7, foot[1] - r * 0.1];
+        pt.line(a, b, u * 0.12, u * 0.3, hide(0.26, 0.45));
     }
-    let neck = [body[0], body[1] - r * 1.0];
+    // the frill above the tie, and the thong hanging from it
+    for k in [-1.0f32, 0.0, 1.0] {
+        let tip = [
+            neck[0] + k * r * 0.3,
+            neck[1] - r * 0.45 - (1.0 - k.abs()) * r * 0.1,
+        ];
+        pt.line(neck, tip, r * 0.12, u * 0.25, hide(0.5 - 0.05 * k, 1.0));
+    }
     pt.line(
-        [neck[0], neck[1] + r * 0.3],
-        [neck[0], neck[1] - u * 2.0],
-        u * 1.1,
-        u * 0.3,
-        hide(0.4, 1.0),
-    );
-    pt.line(
-        [neck[0] - u * 0.4, neck[1] - u * 2.0],
-        [neck[0] + u * 0.5, neck[1] - u * 2.4],
-        u * 0.7,
-        u * 0.3,
-        hide(0.5, 1.0),
-    );
-    pt.line(
-        [neck[0] - u * 1.3, neck[1]],
-        [neck[0] + u * 1.3, neck[1]],
+        [neck[0] - r * 0.36, neck[1]],
+        [neck[0] + r * 0.36, neck[1]],
         u * 0.3,
         u * 0.15,
         grey(0.15, 1.0),
     );
     pt.line(
-        [neck[0] + u * 1.2, neck[1]],
-        [neck[0] + u * 2.6, neck[1] + u * 1.8],
-        u * 0.2,
+        [neck[0] + r * 0.33, neck[1]],
+        [neck[0] + r * 0.55, neck[1] + r * 0.9],
+        u * 0.18,
         u * 0.12,
         grey(0.15, 1.0),
     );
+    pt.line(
+        [neck[0] + r * 0.3, neck[1]],
+        [neck[0] + r * 0.8, neck[1] + r * 0.6],
+        u * 0.16,
+        u * 0.12,
+        grey(0.17, 1.0),
+    );
+    let body = [foot[0], foot[1] - r * 0.1];
     // the tally, burnt into the hide
     let n = m.brand as usize + 1;
     for k in 0..n {

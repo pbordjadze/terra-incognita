@@ -59,7 +59,7 @@ impl Place {
     }
     /// The scale's foot on the rock.
     pub fn scale(&self) -> [f32; 2] {
-        [self.size[0] * 0.25, self.size[1] * 0.915]
+        [self.size[0] * 0.3, self.size[1] * 0.915]
     }
     pub fn poke(&self, i: usize) -> [f32; 2] {
         [
@@ -98,23 +98,31 @@ fn creek(pt: &mut Painter, at: Place, card: i64) {
     let [w, _] = at.size;
     let bottom = at.rock_top();
     let mut r = Rng::new(17);
-    // the stones of the bed, fixed, rounded by the water: a dark foot, a lit top
-    for _ in 0..110 {
+    // the stones of the bed under the moving water, fixed: flat cobbles, softened by the water over them
+    for _ in 0..120 {
         let p = [r.unit() * w, r.unit() * bottom];
-        let s = (0.012 + 0.045 * r.unit() * r.unit()) * w;
-        let v = 0.2 + 0.2 * r.unit();
+        let s = (0.01 + 0.04 * r.unit() * r.unit()) * w;
+        let v = 0.27 + 0.16 * r.unit();
+        let t = r.unit() * std::f32::consts::TAU;
+        let o = [t.cos() * s * 0.45, t.sin() * s * 0.3];
         pt.disc(
-            [p[0] + s * 0.15, p[1] + s * 0.2],
-            s * 1.05,
-            s * 0.3,
-            ink(0.1, 0.2, 0.0, 0.5),
-        );
-        pt.disc(p, s, s * 0.25, ink(v, 0.25, 0.0, 0.9));
-        pt.disc(
-            [p[0] - s * 0.3, p[1] - s * 0.3],
+            [p[0] + s * 0.1, p[1] + s * 0.15],
+            s * 1.1,
             s * 0.5,
+            ink(0.16, 0.2, 0.0, 0.45),
+        );
+        pt.line(
+            [p[0] - o[0], p[1] - o[1]],
+            [p[0] + o[0], p[1] + o[1]],
+            s * 0.75,
             s * 0.4,
-            ink(v + 0.12, 0.2, 0.1, 0.6),
+            ink(v, 0.3, 0.0, 0.85),
+        );
+        pt.disc(
+            [p[0] - s * 0.25, p[1] - s * 0.25],
+            s * 0.45,
+            s * 0.45,
+            ink(v + 0.06, 0.2, 0.05, 0.45),
         );
     }
     // the current: bright streaks of the sky on the water, drifting downstream (to the lower right)
@@ -154,9 +162,9 @@ fn vessel(pt: &mut Painter, at: Place, look: &Look) {
         grey(0.05, 0.65),
     );
     pt.disc(c, r * 1.04, r * 0.01, ink(0.42, 0.1, 0.0, 1.0));
-    pt.ring(c, r * 1.02, r * 0.05, r * 0.012, ink(0.76, 0.05, 0.5, 1.0));
+    pt.ring(c, r * 1.02, r * 0.05, r * 0.012, ink(0.76, 0.05, 0.15, 1.0));
     let hi = [c[0] - r * 0.01, c[1] - r * 0.012];
-    pt.ring(hi, r * 1.025, r * 0.012, r * 0.01, ink(0.95, 0.0, 0.8, 0.8));
+    pt.ring(hi, r * 1.025, r * 0.012, r * 0.01, ink(0.95, 0.0, 0.2, 0.8));
     pt.ring(c, r * 0.995, r * 0.012, r * 0.006, grey(0.22, 1.0));
     // the side, lighter on the far side where the sky falls on it
     pt.disc(c, r * 0.98, r * 0.03, ink(0.34, 0.15, 0.05, 1.0));
@@ -165,6 +173,23 @@ fn vessel(pt: &mut Painter, at: Place, look: &Look) {
         r * 0.86,
         r * 0.2,
         ink(0.46, 0.1, 0.1, 0.55),
+    );
+    // the rings the spinning left in the pressed steel, faint, and a patch of wear
+    for k in 0..9 {
+        let rr = r * (BOTTOM + 0.04 * k as f32);
+        pt.ring(
+            c,
+            rr,
+            0.6,
+            1.2,
+            ink(0.5, 0.0, 0.0, 0.05 + 0.02 * (k % 3) as f32),
+        );
+    }
+    pt.disc(
+        [c[0] + r * 0.55, c[1] + r * 0.5],
+        r * 0.12,
+        r * 0.12,
+        ink(0.25, 0.8, 0.0, 0.25),
     );
     let b = [c[0] + off[0], c[1] + off[1]];
     pt.disc(b, r * BOTTOM, r * 0.1, ink(0.2, 0.15, 0.05, 1.0));
@@ -264,10 +289,10 @@ fn grain(pt: &mut Painter, at: Place, g: &Grain, p: [f32; 2], a: f32, tcard: f32
         }
         Kind::Sand => {
             let v = 0.48 + 0.12 * (g.turn * 5.3).sin();
-            pt.disc(q, s * 2.3, s * 1.4 + soft, ink(v, 1.0, 0.05, a * 0.8));
+            pt.disc(q, s * 2.6, s * 2.0 + soft, ink(v, 1.0, 0.05, a * 0.7));
         }
         Kind::Black => {
-            pt.disc(q, s * 2.2, s * 1.0 + soft, ink(0.07, 0.9, 0.35, a * 0.9));
+            pt.disc(q, s * 3.0, s * 2.4 + soft, ink(0.07, 0.9, 0.3, a * 0.75));
         }
         Kind::Flake | Kind::Nugget => gold(pt, at, g, q, a, tcard, tail),
     }
@@ -354,8 +379,21 @@ fn water(pt: &mut Painter, at: Place, look: &Look) {
         let side = [-d[1] * half, d[0] * half];
         let a = at.px([mid[0] - side[0], mid[1] - side[1]]);
         let b = at.px([mid[0] + side[0], mid[1] + side[1]]);
-        let alpha = 0.35 * (m / 0.15).min(1.0);
-        pt.line(a, b, 0.9 * at.ppp, 1.6 * at.ppp, ink(0.95, 0.0, 0.7, alpha));
+        let alpha = 0.22 * (m / 0.15).min(1.0);
+        pt.line(a, b, 1.2 * at.ppp, 3.0 * at.ppp, ink(0.9, 0.0, 0.5, alpha));
+        // and just behind it the wet bed shines where the water has left it
+        let back = [-d[0] * 0.04, -d[1] * 0.04];
+        let (a2, b2) = (
+            at.px([
+                mid[0] - side[0] * 0.9 + back[0],
+                mid[1] - side[1] * 0.9 + back[1],
+            ]),
+            at.px([
+                mid[0] + side[0] * 0.9 + back[0],
+                mid[1] + side[1] * 0.9 + back[1],
+            ]),
+        );
+        pt.line(a2, b2, r * 0.03, r * 0.04, ink(0.7, 0.0, 0.6, alpha * 0.3));
     }
     // the sky's reflection, a soft band across the water
     let sky = at.px([-0.4 + w[0] * 0.5, -0.45 + w[1] * 0.5]);
@@ -376,43 +414,67 @@ fn water(pt: &mut Painter, at: Place, look: &Look) {
     }
 }
 
-/// The panner's hands on the rim at either side, thumbs over it, cuffs of a wool shirt running off
-/// toward the bank.
+/// The panner's hands on the rim at either side, near the lens and so a little out of focus: the back of
+/// each hand outside the rim, its thumb lying over it, the cuff of a wool shirt running off the card.
 fn hands(pt: &mut Painter, at: Place) {
     let r = at.r;
+    let blur = r * 0.05;
     for side in [-1.0f32, 1.0] {
         let x = |v: f32| side * v;
-        // the back of the hand, outside the rim, fingers curled under it
-        let knuck = at.px([x(1.06), 0.3]);
-        let wrist = at.px([x(1.2), 0.62]);
-        let cuff = at.px([x(1.28), 0.78]);
-        let elbow = [cuff[0] + x(r * 0.2), at.rock_top() + r * 0.1];
-        pt.line(cuff, elbow, r * 0.17, r * 0.05, ink(0.1, 0.6, 0.0, 1.0));
-        let turn = [cuff[0] + x(r * 0.02), cuff[1] - r * 0.05];
-        pt.line(cuff, turn, r * 0.16, r * 0.03, ink(0.17, 0.7, 0.0, 1.0));
-        pt.line(wrist, knuck, r * 0.11, r * 0.04, ink(0.45, 0.25, 0.0, 1.0));
-        let lit = |p: [f32; 2]| [p[0] - x(r * 0.03), p[1]];
+        let cuff = at.px([x(1.3), 0.95]);
+        let wrist = at.px([x(1.17), 0.62]);
+        let knuck = at.px([x(1.07), 0.34]);
+        // the sleeve, and the cuff turned back
+        pt.line(
+            cuff,
+            [cuff[0] + x(r * 0.3), cuff[1] + r * 0.6],
+            r * 0.2,
+            blur * 1.5,
+            ink(0.09, 0.6, 0.0, 1.0),
+        );
+        pt.line(
+            cuff,
+            [cuff[0] - x(r * 0.02), cuff[1] - r * 0.06],
+            r * 0.17,
+            blur,
+            ink(0.16, 0.7, 0.0, 1.0),
+        );
+        // the back of the hand: shaded away from the sky, its knuckles catching it
+        pt.line(wrist, knuck, r * 0.115, blur, ink(0.34, 0.15, 0.0, 1.0));
+        let lit = |p: [f32; 2]| [p[0] - x(r * 0.035), p[1] - r * 0.01];
         pt.line(
             lit(wrist),
             lit(knuck),
-            r * 0.05,
             r * 0.06,
-            ink(0.58, 0.2, 0.0, 0.7),
+            blur * 1.2,
+            ink(0.5, 0.1, 0.0, 0.8),
         );
         for k in 0..4 {
-            let y = 0.18 + 0.075 * k as f32;
-            let a = at.px([x(1.04), y]);
+            let p = at.px([x(1.05 - 0.01 * k as f32), 0.22 + 0.07 * k as f32]);
             pt.disc(
-                a,
-                r * 0.04,
-                r * 0.015,
-                ink(0.5 - 0.03 * k as f32, 0.2, 0.0, 1.0),
+                p,
+                r * 0.042,
+                blur * 0.6,
+                ink(0.42 - 0.03 * k as f32, 0.15, 0.0, 1.0),
+            );
+            pt.disc(
+                [p[0] - x(r * 0.012), p[1] - r * 0.012],
+                r * 0.02,
+                blur * 0.4,
+                ink(0.58, 0.0, 0.05, 0.6),
             );
         }
         // the thumb over the rim, its nail catching the light
-        let base = at.px([x(1.03), 0.46]);
-        let tip = at.px([x(0.9), 0.34]);
-        pt.line(base, tip, r * 0.045, r * 0.015, ink(0.56, 0.2, 0.0, 1.0));
-        pt.disc(tip, r * 0.028, r * 0.01, ink(0.72, 0.0, 0.2, 0.8));
+        let base = at.px([x(1.04), 0.48]);
+        let tip = at.px([x(0.91), 0.36]);
+        pt.line(base, tip, r * 0.046, blur * 0.5, ink(0.46, 0.15, 0.0, 1.0));
+        pt.line(
+            lit(base),
+            lit(tip),
+            r * 0.02,
+            blur * 0.4,
+            ink(0.6, 0.0, 0.05, 0.7),
+        );
+        pt.disc(tip, r * 0.026, blur * 0.3, ink(0.66, 0.0, 0.15, 0.8));
     }
 }

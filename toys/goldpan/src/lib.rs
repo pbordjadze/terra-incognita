@@ -204,7 +204,7 @@ impl Goldpan {
             &mut enc,
             &self.sheet.view,
             self.sheet.size,
-            Some([0.33, 0.33, 0.33, 1.0]),
+            Some([0.36, 0.08, 0.04, 1.0]),
         );
         ctx.gpu.queue.submit([enc.finish()]);
     }

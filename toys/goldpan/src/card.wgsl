@@ -50,7 +50,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let old = select(0.0, 1.0, px.y > edge && flip < 0.16);
   // the leaving card, bent away: what is left of it squeezed toward its foot
   let k = clamp((px.y - edge) / max(size.y - edge, 1.0), 0.0, 1.0);
-  let q_old = vec2<f32>(q.x, mix(size.y * 0.1, size.y, k));
+  let q_old = vec2<f32>(q.x, mix(edge * 0.4, size.y, k));
   q = mix(q, q_old, old);
   var lum = print_of(q, size, ppp);
   // what the scene says of the surface here: its grit (sand, rock, wool) and its sparkle (gold, wet steel,
@@ -67,7 +67,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   lum = lum * shade * lip;
 
   // the print's exposure and curve: blacks blocked a little, the middle opened
-  lum = clamp(lum * u.p1.y, 0.0, 1.2);
+  lum = clamp(lum * u.p1.y * 1.1, 0.0, 1.2);
   lum = smoothstep(0.03, 1.02, lum);
   lum = pow(lum, 0.9);
 

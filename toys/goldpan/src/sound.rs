@@ -213,7 +213,7 @@ impl Sound {
         self.slosh = (self.slosh + dt * (1.7 + 2.0 * run)).fract();
         let wob = 0.75 + 0.25 * (self.slosh * TAU).sin();
         let water = self.water.tick(pk, 380.0 + 900.0 * run * wob, 0.9, sr).band
-            * (0.05 + 0.55 * run)
+            * (0.02 + 0.22 * run)
             * wob;
         // sand washing over: a hiss
         let mut wash = 0.0;
@@ -269,7 +269,7 @@ impl Sound {
         self.click_env = rest(self.click_env * (-dt / 0.0025).exp());
         let tick = self.click.tick(w * self.click_env, 2400.0, 0.7, sr).band * 0.12;
         let gear = self.low.low(w * 0.5, 90.0, sr) * 0.04;
-        ring * 0.12 + grit + water + hiss + plop + clink * 0.1 + fill + tick + gear
+        ring * 0.045 + grit + water + hiss + plop + clink * 0.1 + fill + tick + gear
     }
 }
 
@@ -290,8 +290,41 @@ impl toy_kit::Synth for Sound {
         self.hear();
         let sr = rate as f32;
         for f in out.chunks_mut(channels) {
-            let s = toy_kit::voice::soft(self.sample(sr) * 1.4) * 0.9;
+            let s = toy_kit::voice::soft(self.sample(sr) * 0.42) * 0.9;
             toy_kit::voice::put(f, s, s);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use toy_kit::Synth;
+
+    fn rms(shake: f32, run: f32) -> f32 {
+        let ears = Arc::new(Ears::default());
+        ears.shake.set(shake);
+        ears.run.set(run);
+        ears.bed.set(1.0);
+        ears.cards.set(14.0);
+        let mut s = Sound::new(ears);
+        let mut out = vec![0.0; 2 * 48000];
+        s.render(&mut out, 2, 48000.0);
+        s.render(&mut out, 2, 48000.0);
+        (out.iter().map(|x| x * x).sum::<f32>() / out.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn a_shake_is_louder_than_the_water_and_stillness_is_quiet() {
+        let db = |x: f32| 20.0 * x.max(1e-9).log10();
+        let (still, shaken, washed) = (rms(0.0, 0.0), rms(1.0, 0.0), rms(0.0, 0.7));
+        println!(
+            "still {:.1} dB, shaken {:.1} dB, washed {:.1} dB",
+            db(still),
+            db(shaken),
+            db(washed)
+        );
+        assert!(db(still) < -30.0);
+        assert!(shaken > washed);
     }
 }
