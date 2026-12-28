@@ -17,13 +17,14 @@ NOTE = ("Terra's own data (the globe's, and the ground round its scenes) and eve
         "tools/toys/terra/manifest.py; never hand-edit.")
 
 # Terra's own data, beside the toys': the kit's globe (Globe/: the coast, terrain, the months' ground and ice,
-# the sea floor, the night), and the ground round the scenes it holds (tools/toys/terra/region.py); row 258.
+# the sea floor, the night); row 258.
 # (The world's rivers, toys/terra/data/rivers.bin from tools/toys/terra/rivers.py, are off the globe for now.)
 OWN = {'geo.png': 'Globe/geo.png', 'terrain.png': 'Globe/terrain.png',
        'floor.png': 'Globe/ground/floor.png', 'night.jpg': 'Globe/ground/night.jpg'}
 OWN.update({f'land-{m:02}.jpg': f'Globe/ground/{m:02}.jpg' for m in range(1, 13)})
 OWN.update({f'ice-{m:02}.png': f'Globe/ground/ice-{m:02}.png' for m in range(1, 13)})
-OWN.update({f'{n}.jpg': f'toys/terra/data/{n}.jpg' for n in ['beni', 'hamwall', 'hamwall-near']})
+# (the ground round the scenes, toys/terra/data/beni.jpg and hamwall*.jpg from tools/toys/terra/region.py, is read by
+# nothing since the descent into the toys went, Dec 2026: kept in the repository, no longer shipped, 3.4 MB)
 files = dict(OWN)
 for toy in HELD:
     for name, src in json.loads((ROOT / 'toys' / toy / 'manifest.json').read_text())['files'].items():
