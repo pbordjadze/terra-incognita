@@ -165,7 +165,7 @@ impl Toy for Ararat {
             Exhibit::look(
                 "Wow, a Talking Fish!",
                 "Robert Sahakyants, Armenfilm, Yerevan, 1983",
-                "Drawn on cels, every drawing new, so one shape keeps turning into the next.",
+                "Every cel drawn new, so one shape keeps turning into the next.",
             )
             .see(
                 "Read about Sahakyants",
@@ -183,7 +183,7 @@ impl Toy for Ararat {
             Exhibit::real(
                 "Lee waves and lenticular clouds",
                 "Ararat, seen from Yerevan, Armenia",
-                "Stable air bounces at 2πU/N behind a peak; clouds stand at the crests as the wind blows through.",
+                "Stable air bounces behind a peak in waves that stay in place. Clouds stand at the crests while the wind blows through.",
             )
             .see(
                 "Read Stull's chapter on mountain waves",
@@ -192,7 +192,7 @@ impl Toy for Ararat {
             Exhibit::place(
                 "The Cascade, Yerevan, Armenia",
                 "A clear day, when Ararat shows",
-                "From the top of its 572 steps Ararat stands 65 km south, across the border in Türkiye.",
+                "Climb its 572 steps on a clear day. Ararat stands 65 km south, across the border in Türkiye.",
             )
             .see(
                 "Read about the Cascade",
@@ -437,8 +437,8 @@ impl Toy for Ararat {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Wind crossing Ararat ripples up and down behind it in waves that stay in place.",
-            "Where a ripple lifts air enough, it cools into cloud and clears as it sinks: the cloud stays put while the wind blows through it.",
+            "Wind over Ararat ripples behind it in waves that stay in place. The rules are above.",
+            "Why does a cloud stay put while the wind blows through it? Air a ripple lifts cools into cloud, and clears as it sinks.",
             "Moist layers stack the clouds like plates.",
             "Drag left for more wind, right for less. Hold in the sky to add moisture.",
         ]))

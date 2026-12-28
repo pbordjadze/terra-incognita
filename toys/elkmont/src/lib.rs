@@ -324,7 +324,7 @@ impl Toy for Elkmont {
             Exhibit::look(
                 "Blinkity Blank",
                 "Norman McLaren, National Film Board of Canada, Montreal, 1955",
-                "Cut by hand into black film, frame by frame, with many frames left blank.",
+                "Cut by hand into black film, a frame at a time; many frames left blank.",
             )
             .see(
                 "Watch it at the NFB",
@@ -333,13 +333,13 @@ impl Toy for Elkmont {
             Exhibit::sound(
                 "Dots",
                 "Norman McLaren, National Film Board of Canada, 1940",
-                "Sound drawn with pen and ink straight onto the film's soundtrack, read by light as it runs.",
+                "Pen and ink drawn straight onto the soundtrack. Light reads it as the film runs.",
             )
             .see("Hear it at the NFB", "https://www.nfb.ca/film/dots/"),
             Exhibit::real(
                 "Synchronous fireflies",
                 "Photinus carolinus, Elkmont, Great Smoky Mountains",
-                "Each June the males flash in bursts together, then all go dark at once.",
+                "Each June the males flash together in bursts, then all go dark at once.",
             )
             .see(
                 "See it in the park",
@@ -348,7 +348,7 @@ impl Toy for Elkmont {
             Exhibit::place(
                 "Elkmont, Great Smoky Mountains",
                 "Late May or early June, after dark",
-                "In those weeks Elkmont is open at night only to lottery winners; red light only, stay on the trail.",
+                "In those weeks, night visits are by lottery. Use red light only, and stay on the trail.",
             )
             .see("Plan a visit at the National Park Service", "https://www.nps.gov/grsm/learn/nature/fireflies.htm"),
         ]
@@ -356,8 +356,8 @@ impl Toy for Elkmont {
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
         Some(toy_kit::info::Rules::lines(&[
-            "On June nights at Elkmont, in the Great Smoky Mountains, the fireflies flash together in waves.",
-            "Each male flashes a few times, rests until the woods go dark, then starts on the first flash he sees. The switch above is his rest: turn it off to see what it does.",
+            "June nights at Elkmont, in the Great Smoky Mountains. The fireflies flash together, in waves.",
+            "Each male flashes a few times, rests until the woods go dark, then starts on the first flash he sees. The switch above is his rest.",
             "Hold your light low: a female may answer.",
         ]))
     }
@@ -373,7 +373,11 @@ impl Toy for Elkmont {
     }
 
     fn save(&self) -> Option<String> {
-        serde_json::to_string(&Saved { t: self.t }).ok()
+        // (held to where `restore` holds it, so a save given back saves the same once the clock has run past)
+        serde_json::to_string(&Saved {
+            t: self.t.min(MOST_T),
+        })
+        .ok()
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
@@ -381,12 +385,15 @@ impl Toy for Elkmont {
             if s.t >= swarm::EMERGE_S {
                 // a save from far on (or a junk one) comes back at most 11 days in: past that, adding a
                 // frame's time would no longer move the clock, and the picture would stop
-                self.t = s.t.min(1.0e6);
+                self.t = s.t.min(MOST_T);
                 self.swarm.all_out();
             }
         }
     }
 }
+
+/// The latest a save comes back, seconds (about 11 days in).
+const MOST_T: f64 = 1.0e6;
 
 toy_kit::ios_shell!(Elkmont);
 

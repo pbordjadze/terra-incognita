@@ -626,7 +626,7 @@ impl Toy for Pando {
             Exhibit::look(
                 "Hummingbird",
                 "Charles Csuri and James Shaffer, Ohio State University, Columbus, 1967",
-                "A line drawing transformed by program on an IBM 7094, plotted straight to film.",
+                "A line drawing changed by a program on an IBM 7094, plotted straight to film.",
             )
             .see(
                 "Watch it at the Computer History Museum",
@@ -635,7 +635,7 @@ impl Toy for Pando {
             Exhibit::sound(
                 "CalComp Model 835",
                 "California Computer Products, Anaheim, California, by 1967",
-                "A plotter that draws each line with a cathode-ray tube's beam, recorded onto microfilm.",
+                "A plotter drawing each line with a cathode-ray tube's beam, recorded onto microfilm.",
             )
             .see(
                 "Read about it at the TIB library",
@@ -644,7 +644,7 @@ impl Toy for Pando {
             Exhibit::real(
                 "Pando",
                 "Fishlake National Forest, Utah",
-                "One quaking aspen: over 40,000 stems on 106 acres, all from one root system.",
+                "One quaking aspen. Over 40,000 stems on 106 acres, all from one root system.",
             )
             .see(
                 "See it at the Forest Service",
@@ -653,7 +653,7 @@ impl Toy for Pando {
             Exhibit::place(
                 "Pando, Fishlake National Forest",
                 "Autumn, when the leaves turn yellow",
-                "It lies on Highway 25 by Fish Lake; walk in from Doctor Creek Campground, where a sign stands.",
+                "On Highway 25, by Fish Lake. Walk in from Doctor Creek Campground, where a sign stands.",
             )
             .see(
                 "Plan a visit with the Forest Service",
@@ -664,9 +664,9 @@ impl Toy for Pando {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Pando, in Utah, looks like a forest but is one aspen: over 40,000 stems from one root.",
-            "Each leaf hangs on a stalk flattened side to side, so the faintest air flips it, and a gust runs over the grove as a pale wave.",
-            "Drag to blow. Tap a tree, then a leaf, then closer: the pores on its underside open in light and close in your shade.",
+            "Pando, in Utah, looks like a forest. How many trees? One: over 40,000 stems, one root.",
+            "Each leaf's stalk is flattened side to side, so the faintest air flips it, and a gust crosses the grove as a pale wave.",
+            "Drag to blow. Tap a tree, then a leaf, then closer: the pores beneath open in light and close in your shade.",
         ]))
     }
 
