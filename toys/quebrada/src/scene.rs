@@ -187,9 +187,12 @@ fn pose(m: &Moment) -> Option<(Pose, f32, bool)> {
         Phase::Ready { since } => {
             let u = ((t - since) / 0.5).clamp(0.0, 1.0);
             let bob = 0.5 + 0.5 * (t * 2.2).sin();
-            p.at = [EDGE - 0.3, stand - 0.03 * bob];
-            p.arms = 0.15 + (PI * 0.9 - 0.15) * u;
-            p.bend = 0.12 * bob;
+            // he reads the swell as the divers do: as the moment comes when going now would meet a
+            // surge in, he coils, knees bent and arms up, and straightens as it passes
+            let coil = smooth(4.3, 5.3, m.sea.depth(t + s.fall(m.sea)));
+            p.at = [EDGE - 0.3, stand - 0.03 * bob - 0.07 * FIG * coil];
+            p.arms = 0.15 + (PI * (0.82 + 0.14 * coil) - 0.15) * u;
+            p.bend = 0.12 * bob + 0.7 * coil;
             Some((p, 0.0, false))
         }
         Phase::Air { from, until, grade } => {
@@ -525,7 +528,7 @@ fn crowd(ink: &mut Ink, m: &Moment) {
         let k = (m.show.streak as usize).min(4);
         for i in (1..n).step_by(3).take(2 + k) {
             let x = l + 1.0 + (r - l - 1.0) * i as f64 / n as f64;
-            let v = 6.0 + 1.5 * (i % 4) as f64;
+            let v = 10.0 + 1.5 * (i % 4) as f64;
             let y = CROWD + v * a - 4.9 * a * a + 0.3;
             if y > CROWD {
                 ink.rigid = Some([x + 0.6 * a, y]);

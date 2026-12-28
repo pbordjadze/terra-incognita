@@ -202,9 +202,10 @@ pub fn diver(ink: &mut Ink, p: &Pose, tint: f32) {
     // legs: thigh and shin, together when in the air, stepping when walking
     for s in [-1.0, 1.0] {
         let swing = p.step * s;
-        let thigh = rot(up, std::f64::consts::PI + swing * 0.5);
+        // a bend takes the knees forward and the feet back under him
+        let thigh = rot(up, std::f64::consts::PI + swing * 0.5 - 0.6 * p.bend);
         let knee = add(hips, thigh, 0.27 * f);
-        let shin = rot(thigh, -p.bend * (0.5 + 0.5 * s.max(0.0)) + swing * 0.2);
+        let shin = rot(thigh, 1.2 * p.bend + swing * 0.2);
         let foot = add(knee, shin, 0.27 * f);
         ink.limb(hips, knee, 0.055 * f, mix(SKIN));
         ink.limb(knee, foot, 0.048 * f, mix(SKIN));
