@@ -630,6 +630,9 @@ impl<T: Toy> Host<T> {
             None => 0.0,
         };
         self.last_t = Some(t);
+        if self.ctx.sensors.shaking.is_some() {
+            self.ctx.sensors.shaking = Some(self.level.at(t)); // (let go even while no motion comes)
+        }
         // what the mark holds may come and go with what a host holds (Terra: a held toy's, while it is open)
         self.marks_step();
         // the demo's ghost finger: real touches, before the toy's step
@@ -674,12 +677,8 @@ impl<T: Toy> Host<T> {
     /// What the phone feels now (the shells call it at 60 Hz while a sense is on): the open toy reads
     /// `ctx.sensors`. The motion is `motion`'s, kept where `s` has none.
     pub fn sense(&mut self, mut s: Sensors) {
-        if s.motion.is_none() {
-            s.motion = self.ctx.sensors.motion;
-        }
-        if s.shaking.is_none() {
-            s.shaking = self.ctx.sensors.shaking;
-        }
+        s.motion = s.motion.or(self.ctx.sensors.motion);
+        s.shaking = s.shaking.or(self.ctx.sensors.shaking);
         self.ctx.sensors = s;
     }
 

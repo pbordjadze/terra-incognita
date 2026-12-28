@@ -92,6 +92,17 @@ impl Level {
         }
         self.level
     }
+
+    /// The level at `t` with no new sample: let go since the last one (a clock stepped back holds it).
+    pub fn at(&self, t: f64) -> f64 {
+        let dt = self.at.map_or(0.0, |at| (t - at).max(0.0));
+        let l = self.level * (-dt / LET_GO).exp();
+        if l.is_finite() && l >= 1e-6 {
+            l
+        } else {
+            0.0
+        }
+    }
 }
 
 #[cfg(test)]
@@ -124,6 +135,8 @@ mod tests {
             }
         }
         assert!(top > 2.3, "{top}");
+        // with no sample, the frame's own read lets go too
+        assert!(l.at(3.0) < 0.05 && l.at(0.5) > 1.0);
         assert!(l.sample([0.0; 3], 3.0) < 0.05);
         assert!(l.sample([f64::NAN; 3], 3.1).is_finite());
         // a clock that steps back holds, never grows
