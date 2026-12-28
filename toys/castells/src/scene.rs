@@ -132,7 +132,7 @@ fn ease(t: f64) -> f64 {
 
 /// A climber's place on the way up level `l` (or down it): `g` 0 on the pinya's backs, 1 in place.
 fn climbing(c: &Castell, l: u8, i: usize, g: f64, s: f64, at: [f64; 2]) -> Doll {
-    let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+    let side = if i.is_multiple_of(2) { 1.0 } else { -1.0 };
     let start = [side * (0.7 + 0.12 * i as f64), 1.55];
     let u = ease(g);
     let out = (1.0 - u) * (1.0 - u);
@@ -458,13 +458,13 @@ pub fn tally(pen: &mut Pen, made: &[Outcome]) {
 /// The dolls' shadows on the sand: the low sun from the left throws them to the right.
 pub fn shadow(pen: &mut Pen, reach: f64) {
     let v = pen.v;
-    let a = v.px([-reach * 0.9 + 0.8, -0.05], 4.0);
-    let b = v.px([reach * 0.9 + 1.2, -0.05], 4.0);
+    let a = v.px([-reach * 0.85 + 0.5, 0.05], reach * 0.75);
+    let b = v.px([reach * 0.85 + 0.7, 0.05], reach * 0.75);
     pen.p.line(
         [a[0] as f32, a[1] as f32],
         [b[0] as f32, b[1] as f32],
-        (0.3 * v.s) as f32,
-        (0.4 * v.s) as f32,
-        pm([0.1, 0.08, 0.06, 0.45]),
+        (0.25 * v.s) as f32,
+        (0.7 * v.s) as f32,
+        pm([0.1, 0.08, 0.06, 0.4]),
     );
 }

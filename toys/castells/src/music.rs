@@ -220,9 +220,9 @@ impl Toc {
             // the timbal on the bar's two strong beats
             for k in 0..len {
                 let e = self.eighths + k as u32;
-                if e % 5 == 0 || e % 5 == 2 {
+                if e.is_multiple_of(5) || e % 5 == 2 {
                     sound.hit(Hit::Timbal {
-                        vel: if e % 5 == 0 { 0.8 } else { 0.5 },
+                        vel: if e.is_multiple_of(5) { 0.8 } else { 0.5 },
                     });
                     break;
                 }

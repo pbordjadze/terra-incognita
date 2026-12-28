@@ -285,7 +285,7 @@ impl Castell {
         let more = Plan::for_hands(self.gathered, self.bold);
         // more hands, a taller tower: the colla raises its sights while the tronc is still going up
         let early = self.stage == Stage::Forming
-            || (self.stage == Stage::Climbing && self.built + 3.0 < self.plan.levels as f64);
+            || (self.stage == Stage::Climbing && self.built + 2.5 < self.plan.levels as f64);
         if early && more.levels > self.plan.levels {
             self.plan = more;
         }
@@ -332,8 +332,9 @@ impl Castell {
             return;
         };
         let h = self.hands.swap_remove(i);
-        if self.standing() {
-            // the hands go, and the tower lurches into the gap they leave
+        if self.standing() && self.t - h.since > 0.4 {
+            // hands that were holding go, and the tower lurches into the gap they leave (a quick tap
+            // is only a push)
             let reach = (self.built / 10.0).min(1.0);
             self.turn += 0.02 * self.side(h.x) * reach;
         }
@@ -590,5 +591,23 @@ mod tests {
                 assert!(round(hands, seed).is_some(), "{hands} hands, seed {seed}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod grow {
+    use super::*;
+
+    #[test]
+    fn hands_raise_the_tower_while_it_climbs() {
+        let mut c = Castell::new(5);
+        c.form();
+        while c.built < 3.0 {
+            c.run(1.0 / 60.0);
+        }
+        for i in 0..7 {
+            c.down(i, i as f64 - 3.0);
+        }
+        assert_eq!(c.plan.levels, 9, "{:?} built {}", c.plan, c.built);
     }
 }

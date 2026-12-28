@@ -214,12 +214,12 @@ impl Toy for Castells {
         let sheet = Layer::new(&ctx.gpu, size);
         let camera = Backdrop::textured(&ctx.gpu, "castells camera", CAMERA, &sheet.view);
         let mut tower = Castell::new(5);
-        // it opens with the tower already going up: the pinya formed, the fourth level climbing
+        // it opens with the tower already going up: the pinya formed, the third level climbing (early
+        // enough that hands joining now still raise it)
         tower.form();
-        tower.plan = tower::Plan::for_hands(0, true);
         for _ in 0..(60 * 10) {
             tower.run(1.0 / 60.0);
-            if tower.built >= 3.4 {
+            if tower.built >= 2.9 {
                 break;
             }
         }
