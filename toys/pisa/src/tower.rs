@@ -87,7 +87,7 @@ const ETA: f32 = 150.0;
 const SOUTH: f32 = 0.5;
 /// The lean at which the ground under the low side gives way (radians, about 9.5°).
 pub const GIVES: f32 = 0.165;
-/// How much one drill's worth of soil turns the tower toward its side (radians, about 0.55°), over
+/// How much one drill's worth of soil turns the tower toward its side (radians, about 0.7°), over
 /// `DRILL_S` seconds; on the soft south side half as much again.
 const DRILL: f32 = 0.0125;
 pub const DRILL_S: f32 = 1.2;

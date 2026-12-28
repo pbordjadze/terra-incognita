@@ -396,11 +396,11 @@ impl Voice {
                 }
                 Hit::Curtain => self.cloth = 1.0,
                 Hit::Bow { n } => {
-                    // timed to the numerals as they are cut out (`call.rs`): the first after 0.19 s,
-                    // the count over 1.5 s; past seven the bells come round an octave up
+                    // timed to the numerals as they are cut out (`call.rs`): the first after 0.13 s,
+                    // the count over 1.4 s; past seven the bells come round an octave up
                     let n = n.max(1) as usize;
                     for k in 0..n {
-                        let at = 0.19 + 1.53 * k as f32 / n as f32;
+                        let at = 0.13 + 1.38 * k as f32 / n as f32;
                         let f = BELLS[k % 7] * if k >= 7 { 2.0 } else { 1.0 };
                         self.bell(
                             f,
@@ -409,7 +409,7 @@ impl Voice {
                             (at * self.rate) as u32,
                         );
                     }
-                    self.finale = (1.85 * self.rate) as u32;
+                    self.finale = (1.65 * self.rate) as u32;
                 }
             }
         }

@@ -175,7 +175,8 @@ impl Game {
     pub fn call(&self) -> Option<(&Mark, f32)> {
         match self.phase {
             Phase::Curtain { t } if self.called && t >= CURTAIN_S * 0.6 => {
-                let u = (t - CURTAIN_S * 0.6) / (CALL_S + CURTAIN_S * 0.9);
+                // over before the curtain begins to open
+                let u = (t - CURTAIN_S * 0.6) / (CALL_S + CURTAIN_S * 0.4 + 0.1);
                 self.marks.last().filter(|_| u < 1.0).map(|m| (m, u))
             }
             _ => None,
