@@ -167,9 +167,10 @@ impl Hall {
             bowls: [Bowl::default(); 3],
             tick: 0.0,
             tick_ph: 0.0,
-            gong: Vec::new(),
+            // (their room made here: the audio thread never allocates)
+            gong: Vec::with_capacity(14),
             gong_t: 99.0,
-            steps: Vec::new(),
+            steps: Vec::with_capacity(8),
             peas: 0.0,
             pea_lp: 0.0,
             pea_hp: 0.0,

@@ -1,9 +1,5 @@
 {
   "_": "The toy's app (toys/ios/build.sh): its display name (a working title; the final name is the owner's) and bundle id. Its SideStore entry is in ci/sidestore_apps.json (tag throats-build).",
   "name": "Throats",
-  "bundleIdentifier": "com.pbordjadze.toy.throats",
-  "perf": {
-    "frame_ms": 10,
-    "why": "measured Dec 1, 2026 by the monkey (seeds 1 to 3, 30 s): 2.5 to 4.7 ms 1 in 100 on CI's Linux runner, 4.4 to 7.6 ms on a 4-core cloud machine, near the kit's 8. A ceiling against regressions, brought down from 14 (steam press, chaos 2)."
-  }
+  "bundleIdentifier": "com.pbordjadze.toy.throats"
 }

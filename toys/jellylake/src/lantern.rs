@@ -169,6 +169,12 @@ impl Lantern {
         }
     }
 
+    /// The water slide's height in texels, once it's set (its width is `slides::WATER_W`).
+    #[cfg(test)]
+    pub fn water_height(&self) -> Option<u32> {
+        self.water.as_ref().map(|t| t.height)
+    }
+
     pub fn set_water(&mut self, gpu: &Gpu, t: Texture) {
         self.water = Some(t);
         self.rebind(gpu);

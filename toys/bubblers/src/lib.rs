@@ -293,13 +293,13 @@ impl Toy for Bubblers {
             Exhibit::sound(
                 "The tabla",
                 "Jnan Prakash Ghosh, Bead Game, National Film Board of Canada, 1977",
-                "A pair of hand drums struck by the fingers; the heel of the hand presses a head to bend its pitch.",
+                "Two hand drums, struck with the fingers. The heel of the hand presses a head to bend its pitch.",
             )
             .see("Hear it at the NFB", "https://blog.nfb.ca/blog/2016/01/28/watch-5-free-ishu-patel-animation-short-films/"),
             Exhibit::real(
                 "Sand-bubbler crabs",
                 "Indo-Pacific beaches, at low tide",
-                "They sift the sand for food outward from the burrow, leaving the rest as balls.",
+                "They sift the sand for food outward from the burrow and leave the rest as balls.",
             )
             .see(
                 "Read about them",
@@ -308,7 +308,7 @@ impl Toy for Bubblers {
             Exhibit::place(
                 "Andaman beaches near Phuket",
                 "At low tide, as the water drops",
-                "Common on sandy Andaman shores; Khao Lak-Lam Ru National Park, north of Phuket, is known for them.",
+                "Common on sandy Andaman shores. Khao Lak-Lam Ru National Park, north of Phuket, is known for them.",
             )
             .see("Read about the crabs there", "https://nationthailand.com/thailand/general/40034573"),
         ]
@@ -316,9 +316,9 @@ impl Toy for Bubblers {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "On the beaches of Phuket at low tide, sand-bubbler crabs feed outward from their burrows, leaving the sifted sand behind in little balls.",
+            "On Phuket's beaches at low tide, sand-bubbler crabs feed outward from their burrows and leave the sifted sand in little balls.",
             "Each run starts beside the last, on unsifted sand, so the balls spread into starbursts.",
-            "A crab that sees a neighbour bolt bolts too. Your tap is a footstep; drag to draw in the sand; shake, and the tide comes in.",
+            "A crab that sees a neighbour bolt bolts too. Tap for a footstep. Drag to draw in the sand. Shake, and the tide comes in.",
         ]))
     }
 
