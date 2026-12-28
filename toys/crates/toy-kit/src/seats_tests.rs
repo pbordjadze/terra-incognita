@@ -100,3 +100,19 @@ fn a_finger_keeps_its_seat_until_it_lifts() {
     s.set_count(1);
     assert_eq!(s.down_in(1), 0, "a seat that went lets its fingers go");
 }
+
+#[test]
+fn the_screens_far_edges_are_someones() {
+    for n in 1..=MOST {
+        let s = Seats::facing(n, [331.0, 977.0]);
+        for p in [
+            [331.0, 977.0],
+            [0.0, 976.99999999999],
+            [165.0, 977.0],
+            [331.0, 0.0],
+        ] {
+            assert!(s.at(p).is_some(), "{n} seats at {p:?}");
+        }
+        assert!(s.at([332.0, 10.0]).is_none());
+    }
+}

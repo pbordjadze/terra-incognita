@@ -27,7 +27,7 @@ pub enum Play {
 /// The shape of a match.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Rules {
-    /// How many seats play (1 to 8).
+    /// How many seats play (1 to [`MOST`]).
     pub players: usize,
     pub play: Play,
     /// Rounds a seat must win to win the match (Against, Turns), or the table must hold in a row (Together).
@@ -114,7 +114,7 @@ pub enum Event {
 }
 
 /// The most seats a match keeps.
-pub const MOST: usize = 8;
+pub const MOST: usize = crate::seats::MOST;
 
 /// A match: its rules, the scores and where it is.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -263,7 +263,8 @@ impl Match {
             return;
         }
         let dt = match self.now {
-            Some(n) => (t - n).max(0.0),
+            // (a jump of the clock is a long wait, not forever)
+            Some(n) => (t - n).clamp(0.0, 1e6),
             None => 0.0,
         };
         self.now = Some(t);
@@ -281,7 +282,7 @@ impl Match {
                 let next = left - dt;
                 // a beat each whole second crossed, the last at 1 s ("go" at 0)
                 let beats = |x: f64| x.max(0.0).ceil() as u32;
-                for b in (beats(next)..beats(left)).rev() {
+                for b in (beats(next)..beats(left).min(11)).rev() {
                     if b > 0 {
                         self.events.push(Event::Beat(b));
                     }
@@ -314,7 +315,7 @@ impl Match {
 
     /// The next round's count-in (or the round at once with no count-in).
     fn begin(&mut self) {
-        self.round += 1;
+        self.round = self.round.saturating_add(1);
         self.events.push(Event::Started(self.round));
         if self.rules.countdown > 0.0 {
             self.stage = Stage::Countdown {
@@ -354,15 +355,15 @@ impl Match {
             return;
         }
         let over = match outcome {
-            Outcome::Seat(i) if i >= self.rules.players => return,
+            Outcome::Seat(i) if !self.is_in(i) => return,
             Outcome::Seat(i) => {
-                self.scores[i] += 1;
+                self.scores[i] = self.scores[i].saturating_add(1);
                 self.scores[i] >= self.rules.first_to
             }
             Outcome::Draw => false,
             Outcome::Table { held } => {
                 if held {
-                    self.held += 1;
+                    self.held = self.held.saturating_add(1);
                     self.best = self.best.max(self.held);
                 }
                 !held || self.held >= self.rules.first_to
@@ -406,13 +407,20 @@ impl Match {
         self.out[i] = true;
         self.events.push(Event::Out(i));
         let left: Vec<usize> = (0..self.rules.players).filter(|&s| !self.out[s]).collect();
-        if let [last] = left[..] {
+        if self.rules.play == Play::Together {
+            // the table plays together to the last of them
+            if left.is_empty() {
+                self.win(Outcome::Table { held: false });
+            }
+        } else if let [last] = left[..] {
             self.win(Outcome::Seat(last));
         } else if left.is_empty() {
             self.win(Outcome::Draw);
         } else if self.rules.play == Play::Turns && self.turn == i {
             self.turn = self.next_in(i, false);
-            self.events.push(Event::Turn(self.turn));
+            if self.playing() {
+                self.events.push(Event::Turn(self.turn));
+            }
         }
     }
 
@@ -458,7 +466,10 @@ impl Match {
             && [m.rules.countdown, m.rules.point_pause, m.rules.won_pause]
                 .iter()
                 .all(|x| x.is_finite() && (0.0..=10.0).contains(x))
-            && stage_whole(&m.stage, n);
+            && m.scores.iter().all(|&s| s <= m.rules.first_to)
+            && m.held <= m.rules.first_to
+            && m.round < 1_000_000
+            && stage_whole(&m.stage, &m.rules);
         whole.then_some(m)
     }
 
@@ -468,15 +479,15 @@ impl Match {
     }
 }
 
-fn stage_whole(s: &Stage, n: usize) -> bool {
-    let ok = |x: f64| x.is_finite() && (0.0..=1e7).contains(&x);
-    let seat = |o: &Outcome| !matches!(o, Outcome::Seat(i) if *i >= n);
+fn stage_whole(s: &Stage, r: &Rules) -> bool {
+    let ok = |x: f64, most: f64| x.is_finite() && (0.0..=most).contains(&x);
+    let seat = |o: &Outcome| !matches!(o, Outcome::Seat(i) if *i >= r.players);
     match s {
         Stage::Ready => true,
-        Stage::Countdown { left } => ok(*left),
-        Stage::Playing { for_s } => ok(*for_s),
-        Stage::Point { outcome, left } => ok(*left) && seat(outcome),
-        Stage::Won { outcome, for_s } => ok(*for_s) && seat(outcome),
+        Stage::Countdown { left } => ok(*left, r.countdown),
+        Stage::Playing { for_s } => ok(*for_s, 1e7),
+        Stage::Point { outcome, left } => ok(*left, r.point_pause) && seat(outcome),
+        Stage::Won { outcome, for_s } => ok(*for_s, 1e7) && seat(outcome),
     }
 }
 

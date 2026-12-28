@@ -158,9 +158,27 @@ impl Seats {
         self.fingers.retain(|_, s| *s < n);
     }
 
-    /// The seat under a screen point, if any (none for a point off the screen or not a number).
+    /// The seat under a screen point, if any (none for a point off the screen or not a number). The screen's
+    /// own far edges are in, as is the rounding where seats meet.
     pub fn at(&self, p: [f64; 2]) -> Option<usize> {
-        self.seats.iter().position(|s| s.contains(p))
+        if !(p[0].is_finite() && p[1].is_finite()) {
+            return None;
+        }
+        let [w, h] = [self.size[0].max(1.0), self.size[1].max(1.0)];
+        if p[0] < 0.0 || p[1] < 0.0 || p[0] > w || p[1] > h {
+            return None;
+        }
+        let q = [p[0].min(w - 1e-6), p[1].min(h - 1e-6)];
+        self.seats.iter().position(|s| s.contains(q)).or_else(|| {
+            // a hair between two seats' rounded edges: the nearest middle's
+            (0..self.seats.len()).min_by(|&a, &b| {
+                let d = |i: usize| {
+                    let m = self.seats[i].middle();
+                    (m[0] - q[0]).hypot(m[1] - q[1])
+                };
+                d(a).total_cmp(&d(b))
+            })
+        })
     }
 
     /// The seat a finger belongs to: the one it came down in, for as long as it is down, wherever it goes.
@@ -171,8 +189,11 @@ impl Seats {
             Phase::Down => {
                 let s = self.at([e.x, e.y]);
                 match s {
-                    Some(s) => self.fingers.insert(e.id, s),
-                    None => self.fingers.remove(&e.id),
+                    // (fingers never lifted, past any hand's, are forgotten)
+                    Some(s) if self.fingers.len() < 32 || self.fingers.contains_key(&e.id) => {
+                        self.fingers.insert(e.id, s)
+                    }
+                    _ => self.fingers.remove(&e.id),
                 };
                 s
             }

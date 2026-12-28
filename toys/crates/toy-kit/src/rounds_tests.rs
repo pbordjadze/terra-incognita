@@ -185,3 +185,45 @@ fn tallies_sit_along_the_players_edge() {
         .iter()
         .all(|x| (x.at[1] - 780.0).abs() < 1e-9 && !x.won));
 }
+
+#[test]
+fn junk_numbers_in_a_save_are_refused_and_an_out_seat_cannot_score() {
+    let mut m = Match::new(Rules {
+        players: 3,
+        countdown: 0.0,
+        ..Rules::duel()
+    });
+    m.touch(0.0);
+    let mut big: serde_json::Value = serde_json::from_str(&m.save()).unwrap();
+    big["scores"] = serde_json::json!([4294967295u32, 0, 0]);
+    assert!(Match::restored(&big.to_string()).is_none());
+    let mut long: serde_json::Value =
+        serde_json::from_str(&Match::new(Rules::duel()).save()).unwrap();
+    long["stage"] = serde_json::json!({"Countdown": {"left": 1e7}});
+    assert!(Match::restored(&long.to_string()).is_none());
+    m.out(2);
+    m.point(Outcome::Seat(2));
+    assert_eq!(m.scores(), &[0, 0, 0]);
+    m.update(1e300);
+    assert!(m.round_time().is_finite());
+}
+
+#[test]
+fn together_ends_for_the_table_only_when_everyone_is_out() {
+    let mut m = Match::new(Rules {
+        countdown: 0.0,
+        ..Rules::together(3, 5)
+    });
+    m.touch(0.0);
+    m.out(0);
+    m.out(1);
+    assert!(m.playing());
+    m.out(2);
+    assert!(matches!(
+        m.stage(),
+        Stage::Won {
+            outcome: Outcome::Table { held: false },
+            ..
+        }
+    ));
+}
