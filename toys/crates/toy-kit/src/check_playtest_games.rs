@@ -144,6 +144,8 @@ pub struct Ran {
     /// The ending note's value (a distance, a score).
     pub value: f64,
     pub nears: usize,
+    /// A go that was won or lost (`"won"`, `"lost"`), None for a run that just ended.
+    pub won: Option<bool>,
 }
 
 /// What the bots found of a game.
@@ -190,7 +192,9 @@ fn bout<T: Toy>(
         r.step();
         seen.extend(watch::take());
         let fresh = crate::watch::take_notes();
-        let ended = fresh.iter().any(|n| matches!(n.0, "hit" | "end"));
+        let ended = fresh
+            .iter()
+            .any(|n| matches!(n.0, "hit" | "end" | "won" | "lost"));
         notes.extend(fresh.into_iter().map(|(w, v)| (r.t, w, v)));
         // the match waiting (Ready, or a winner standing): the first seat's finger starts it, as a person's
         // does; a game of runs, once at the start and after each run ends (the toy's own pilot otherwise)
@@ -268,11 +272,16 @@ fn count_notes(b: &mut Bout, notes: &[(f64, &'static str, f64)]) {
                 nears = 0;
             }
             "near" => nears += 1,
-            "hit" | "end" => {
+            "hit" | "end" | "won" | "lost" => {
                 b.runs.push(Ran {
                     seconds: t - began,
                     value: v,
                     nears,
+                    won: match w {
+                        "won" => Some(true),
+                        "lost" => Some(false),
+                        _ => None,
+                    },
                 });
                 began = t;
                 nears = 0;
@@ -431,6 +440,44 @@ fn judge_runs(p: &Played) -> Vec<String> {
         })
         .collect();
     f.push(format!("run length by thumb: {}", all.join(", ")));
+    let wins = |t: Thumb| -> Option<(f64, usize)> {
+        let w: Vec<bool> = p
+            .bouts
+            .iter()
+            .filter(|b| b.thumbs[0] == Some(t))
+            .flat_map(|b| b.runs.iter().filter_map(|r| r.won))
+            .collect();
+        (!w.is_empty()).then(|| {
+            (
+                w.iter().filter(|x| **x).count() as f64 / w.len() as f64,
+                w.len(),
+            )
+        })
+    };
+    let shares: Vec<(Thumb, f64, usize)> = THUMBS
+        .iter()
+        .filter_map(|&t| wins(t).map(|(s, n)| (t, s, n)))
+        .collect();
+    if !shares.is_empty() {
+        let l: Vec<String> = shares
+            .iter()
+            .map(|(t, s, n)| format!("{t:?} {:.0}% of {n}", s * 100.0))
+            .collect();
+        f.push(format!("goes won by thumb: {}", l.join(", ")));
+        for (t, s, _) in &shares {
+            if *t == Thumb::Idle && *s >= 0.25 {
+                f.push(format!(
+                    "an idle thumb wins {:.0}% of its goes: it solves itself",
+                    s * 100.0
+                ));
+            } else if *t != Thumb::Idle && *s >= 0.6 {
+                f.push(format!(
+                    "random {t:?} wins {:.0}% of its goes: too easy, or no thought needed",
+                    s * 100.0
+                ));
+            }
+        }
+    }
     let lens: Vec<f64> = THUMBS[1..]
         .iter()
         .filter_map(|&t| mean(t).map(|m| m.0))
