@@ -41,7 +41,7 @@ impl Layout {
     /// `sizes`: each block's texels, in the order of `KINDS`.
     pub fn new(size: [f32; 2], ppp: f32, sizes: &[(usize, usize)]) -> Layout {
         let [w, h] = size;
-        let col_w = w.min(h * 0.56).min(560.0);
+        let col_w = w.min(h * 0.6).min(760.0);
         let x0 = (w - col_w) * 0.5;
         let s = col_w / 393.0;
         // the box must hold its seven blocks and the pad across the column
@@ -53,7 +53,7 @@ impl Layout {
             + 6.0 * (IN_BOX as f32 + 1.0)
             + 34.0
             + 14.0;
-        let fit = s.clamp(0.7, 1.3).min(col_w * 0.97 / natural);
+        let fit = s.clamp(0.7, 1.6).min(col_w * 0.97 / natural);
         let v = |f: f32| h * f;
         let bp = |k: Kind| {
             let (bw, bh) = sizes[k as usize];

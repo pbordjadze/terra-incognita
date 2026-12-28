@@ -3,7 +3,7 @@
 //! a few; the keeper's own presses (writing up the log, pressing a friend's card again) come one after
 //! another, each with its block coming down and lifting.
 
-use crate::carve::{carve, Block};
+use crate::carve::{Block, Carver};
 use crate::designs::{Kind, KINDS};
 use crate::press::{self, Press, Sheet};
 use std::collections::VecDeque;
@@ -59,6 +59,7 @@ pub struct Hand {
 
 pub struct Keeper {
     pub blocks: Vec<Block>,
+    carving: Option<Carver>,
     /// which blocks' ink changed since the atlas was sent (a bit each)
     pub inked: u16,
     pub page: Sheet,
@@ -86,6 +87,7 @@ impl Keeper {
     pub fn new(page: [usize; 2], card: [usize; 2], ppp: f32) -> Keeper {
         Keeper {
             blocks: Vec::new(),
+            carving: None,
             inked: 0,
             page: Sheet::new(page[0], page[1], 1.0 / ppp, [0.0, 0.0]),
             card: Sheet::new(card[0], card[1], 1.0 / ppp, [811.0, 377.0]),
@@ -105,12 +107,18 @@ impl Keeper {
         }
     }
 
-    /// Carves the next block; true when all are carved.
+    /// A step of carving the next block; true when all are carved.
     pub fn carve_next(&mut self) -> bool {
         let i = self.blocks.len();
         if let Some(&k) = KINDS.get(i) {
-            self.blocks.push(carve(k, 101 + i as u64 * 7));
-            self.inked |= 1 << i;
+            let c = self
+                .carving
+                .get_or_insert_with(|| Carver::new(k, 101 + i as u64 * 7));
+            if let Some(b) = c.step() {
+                self.blocks.push(b);
+                self.carving = None;
+                self.inked |= 1 << i;
+            }
         }
         self.blocks.len() >= KINDS.len()
     }

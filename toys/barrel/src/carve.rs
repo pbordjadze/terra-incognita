@@ -99,15 +99,20 @@ fn mask(d: &Design, w: usize, h: usize, to_tex: &dyn Fn([f32; 2]) -> [f32; 2]) -
     m
 }
 
-/// Each cell's distance to the nearest cell not like it (two-pass chamfer, 1 and √2).
-fn chamfer(m: &[bool], w: usize, h: usize, inside: bool) -> Vec<f32> {
-    const BIG: f32 = 1e6;
-    let mut d: Vec<f32> = m
-        .iter()
+const BIG: f32 = 1e6;
+
+/// The start of a distance field: 0 on the cells not like `inside`, far on the others.
+fn chamfer_start(m: &[bool], inside: bool) -> Vec<f32> {
+    m.iter()
         .map(|&v| if v == inside { BIG } else { 0.0 })
-        .collect();
+        .collect()
+}
+
+/// The chamfer's forward pass (1 and √2) over rows `y0..y1`, each cell's distance to the nearest cell not
+/// like it so far: from above and the left.
+fn chamfer_down(d: &mut [f32], w: usize, y0: usize, y1: usize) {
     let s2 = std::f32::consts::SQRT_2;
-    for y in 0..h {
+    for y in y0..y1 {
         for x in 0..w {
             let i = y * w + x;
             let mut v = d[i];
@@ -126,7 +131,12 @@ fn chamfer(m: &[bool], w: usize, h: usize, inside: bool) -> Vec<f32> {
             d[i] = v;
         }
     }
-    for y in (0..h).rev() {
+}
+
+/// The backward pass over rows `y1..y0` (from below and the right), `h` rows in all.
+fn chamfer_up(d: &mut [f32], w: usize, h: usize, y0: usize, y1: usize) {
+    let s2 = std::f32::consts::SQRT_2;
+    for y in (y0..y1).rev() {
         for x in (0..w).rev() {
             let i = y * w + x;
             let mut v = d[i];
@@ -145,14 +155,12 @@ fn chamfer(m: &[bool], w: usize, h: usize, inside: bool) -> Vec<f32> {
             d[i] = v;
         }
     }
-    d
 }
 
-/// The signed distance to the outline a texel (negative on the face), from the supersampled mask.
-fn signed(m: &[bool], w: usize, h: usize) -> Vec<f32> {
-    let (w2, h2) = (w * 2, h * 2);
-    let out = chamfer(m, w2, h2, false);
-    let inn = chamfer(m, w2, h2, true);
+/// The signed distance to the outline a texel (negative on the face), from the supersampled mask and its
+/// two distance fields.
+fn signed(m: &[bool], out: &[f32], inn: &[f32], w: usize, h: usize) -> Vec<f32> {
+    let w2 = w * 2;
     let mut sd = vec![0.0; w * h];
     for y in 0..h {
         for x in 0..w {
@@ -192,62 +200,176 @@ fn figure(stuff: Stuff, x: f32, y: f32, seed: u32) -> (f32, f32) {
     }
 }
 
-/// Carves the block for `kind`.
+/// Carves the block for `kind`, all at once (a proof's, a test's).
 pub fn carve(kind: Kind, seed: u64) -> Block {
-    let d = crate::designs::design(kind);
-    let wd = d.width_pt * TEX;
-    let w = (wd + 2.0 * MARGIN).ceil() as usize + 2;
-    let h = (wd * d.aspect + 2.0 * MARGIN).ceil() as usize + 2;
-    let a = d.aspect;
-    let to_tex = move |q: [f32; 2]| [MARGIN + 1.0 + q[0] * wd, MARGIN + 1.0 + (a - q[1]) * wd];
-    let m = mask(&d, w, h, &to_tex);
-    let mut sd = signed(&m, w, h);
-    let s = seed as u32;
-    // the knife's hand: the outline wanders a little, as a cut by eye does
-    for y in 0..h {
-        for x in 0..w {
-            let (fx, fy) = (x as f32, y as f32);
-            sd[y * w + x] += (value(fx / 7.0, fy / 7.0, s + 1) - 0.5) * 0.7
-                + (value(fx / 2.5, fy / 2.5, s + 2) - 0.5) * 0.25;
+    let mut c = Carver::new(kind, seed);
+    loop {
+        if let Some(b) = c.step() {
+            return b;
         }
     }
-    let mut height = vec![0.0; w * h];
-    let mut grain = vec![0.0; w * h];
-    for y in 0..h {
-        for x in 0..w {
-            let i = y * w + x;
-            let (fx, fy) = (x as f32, y as f32);
-            let (g, dh) = figure(d.stuff, fx, fy, s + 5);
-            grain[i] = g;
-            let dd = sd[i];
-            // the saw's line round the block, smoother than the knife's
-            let saw = MARGIN + (value(fx / 13.0, fy / 13.0, s + 3) - 0.5) * 2.0;
-            if dd > saw {
-                continue;
+}
+
+/// A carving under way, a step at a time (each a few milliseconds, so a browser's one thread never waits
+/// long): the design laid on the block, the distances from its outline worked out each way, the face and
+/// its bevel cut a band of rows at a time, the gouge, the knife.
+pub struct Carver {
+    kind: Kind,
+    seed: u64,
+    d: Design,
+    w: usize,
+    h: usize,
+    stage: u8,
+    row: usize,
+    mask: Vec<bool>,
+    out: Vec<f32>,
+    inn: Vec<f32>,
+    sd: Vec<f32>,
+    height: Vec<f32>,
+    grain: Vec<f32>,
+}
+
+impl Carver {
+    pub fn new(kind: Kind, seed: u64) -> Carver {
+        let d = crate::designs::design(kind);
+        let wd = d.width_pt * TEX;
+        let w = (wd + 2.0 * MARGIN).ceil() as usize + 2;
+        let h = (wd * d.aspect + 2.0 * MARGIN).ceil() as usize + 2;
+        Carver {
+            kind,
+            seed,
+            d,
+            w,
+            h,
+            stage: 0,
+            row: 0,
+            mask: Vec::new(),
+            out: Vec::new(),
+            inn: Vec::new(),
+            sd: Vec::new(),
+            height: Vec::new(),
+            grain: Vec::new(),
+        }
+    }
+
+    fn to_tex(&self) -> impl Fn([f32; 2]) -> [f32; 2] {
+        let wd = self.d.width_pt * TEX;
+        let a = self.d.aspect;
+        move |q: [f32; 2]| [MARGIN + 1.0 + q[0] * wd, MARGIN + 1.0 + (a - q[1]) * wd]
+    }
+
+    /// One step of the carving; the block once it is done.
+    pub fn step(&mut self) -> Option<Block> {
+        let (w, h) = (self.w, self.h);
+        match self.stage {
+            0 => {
+                let t = self.to_tex();
+                self.mask = mask(&self.d, w, h, &t);
+                self.out = chamfer_start(&self.mask, false);
+                self.inn = chamfer_start(&self.mask, true);
             }
-            let uneven = 0.012 * fbm(fx / 40.0, fy / 40.0, s + 4, 2);
-            height[i] = if dd <= 0.0 {
-                // the face, its edge a little worn
-                1.0 + dh + uneven - 0.03 * (1.0 + dd / 1.8).max(0.0)
-            } else if dd < BEVEL {
-                let k = dd / BEVEL;
-                1.0 - 0.30 * k * k * (3.0 - 2.0 * k) + dh * (1.0 - k)
-            } else {
-                // roughly cleared, then gouged below
-                0.70 + 0.5 * dh
-            };
+            1..=4 => {
+                // the four passes, a band of rows at a time: outside down and up, inside down and up
+                let (w2, h2) = (w * 2, h * 2);
+                let band = (120_000 / w2).max(1);
+                let field = if self.stage <= 2 {
+                    &mut self.out
+                } else {
+                    &mut self.inn
+                };
+                let done = if self.stage % 2 == 1 {
+                    let end = (self.row + band).min(h2);
+                    chamfer_down(field, w2, self.row, end);
+                    self.row = end;
+                    end >= h2
+                } else {
+                    let start = (h2 - self.row).saturating_sub(band);
+                    chamfer_up(field, w2, h2, start, h2 - self.row);
+                    self.row = h2 - start;
+                    start == 0
+                };
+                if !done {
+                    return None;
+                }
+                self.row = 0;
+                if self.stage == 4 {
+                    self.sd = signed(&self.mask, &self.out, &self.inn, w, h);
+                    self.out = Vec::new();
+                    self.inn = Vec::new();
+                    self.mask = Vec::new();
+                    self.wander();
+                    self.height = vec![0.0; w * h];
+                    self.grain = vec![0.0; w * h];
+                }
+            }
+            5 => {
+                let end = (self.row + (40_000 / w).max(1)).min(h);
+                self.face(self.row, end);
+                self.row = end;
+                if end < h {
+                    return None;
+                }
+            }
+            6 => gouge(&mut self.height, &self.sd, w, h, self.seed),
+            _ => {
+                let t = self.to_tex();
+                knife(&mut self.height, &self.d, w, h, &t, self.seed);
+                return Some(Block {
+                    kind: self.kind,
+                    stuff: self.d.stuff,
+                    w,
+                    h,
+                    ink: vec![0.0; w * h],
+                    height: std::mem::take(&mut self.height),
+                    grain: std::mem::take(&mut self.grain),
+                });
+            }
+        }
+        self.stage += 1;
+        None
+    }
+
+    /// The knife's hand: the outline wanders a little, as a cut by eye does.
+    fn wander(&mut self) {
+        let s = self.seed as u32;
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let (fx, fy) = (x as f32, y as f32);
+                self.sd[y * self.w + x] += (value(fx / 7.0, fy / 7.0, s + 1) - 0.5) * 0.7
+                    + (value(fx / 2.5, fy / 2.5, s + 2) - 0.5) * 0.25;
+            }
         }
     }
-    gouge(&mut height, &sd, w, h, seed);
-    knife(&mut height, &d, w, h, &to_tex, seed);
-    Block {
-        kind,
-        stuff: d.stuff,
-        w,
-        h,
-        ink: vec![0.0; w * h],
-        height,
-        grain,
+
+    /// The face, its bevel and the rough ground, for rows `y0..y1`.
+    fn face(&mut self, y0: usize, y1: usize) {
+        let w = self.w;
+        let s = self.seed as u32;
+        for y in y0..y1 {
+            for x in 0..w {
+                let i = y * w + x;
+                let (fx, fy) = (x as f32, y as f32);
+                let (g, dh) = figure(self.d.stuff, fx, fy, s + 5);
+                self.grain[i] = g;
+                let dd = self.sd[i];
+                // the saw's line round the block, smoother than the knife's
+                let saw = MARGIN + (value(fx / 13.0, fy / 13.0, s + 3) - 0.5) * 2.0;
+                if dd > saw {
+                    continue;
+                }
+                let uneven = 0.012 * fbm(fx / 40.0, fy / 40.0, s + 4, 2);
+                self.height[i] = if dd <= 0.0 {
+                    // the face, its edge a little worn
+                    1.0 + dh + uneven - 0.03 * (1.0 + dd / 1.8).max(0.0)
+                } else if dd < BEVEL {
+                    let k = dd / BEVEL;
+                    1.0 - 0.30 * k * k * (3.0 - 2.0 * k) + dh * (1.0 - k)
+                } else {
+                    // roughly cleared, then gouged below
+                    0.70 + 0.5 * dh
+                };
+            }
+        }
     }
 }
 

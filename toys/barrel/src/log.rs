@@ -264,9 +264,7 @@ pub fn card_rows(j: &Journey, now: f64) -> Vec<Row> {
                 remarks.push(Kind::Bark);
             }
         }
-        if place == Kind::Schooner {
-            remarks.push(Kind::Schooner);
-        } else {
+        if place != Kind::Schooner {
             let (s, n) = seen(d, aboard.map(|c| c.day));
             remarks.extend(
                 s[..n]

@@ -95,6 +95,8 @@ pub struct Barrel {
     shown_rows: Vec<log::Row>,
     sound: Sound,
     laid: bool,
+    /// Reduce Motion: the keeper's hand isn't shown, the presses simply appear
+    still: bool,
     thud_for: Option<f64>,
     bell_half: i64,
     size: [u32; 2],
@@ -440,6 +442,7 @@ impl Toy for Barrel {
             shown_rows: Vec::new(),
             sound: Sound::default(),
             laid: false,
+            still: ctx.reduce_motion,
             thud_for: None,
             bell_half: 0,
             size,
@@ -467,6 +470,10 @@ impl Toy for Barrel {
         }
         let _ = ctx;
         self.gpu.ready()
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.still = ctx.reduce_motion;
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {

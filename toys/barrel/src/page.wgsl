@@ -169,7 +169,8 @@ fn block_at(i: i32, p: vec2<f32>) -> Hit {
   var h: Hit; h.c = vec3(0.0); h.a = 0.0;
   if (c.w <= 0.0) { return h; }
   let lift = c.y;
-  let half = a.zw;
+  // a block held up toward the eye looks a little larger
+  let half = a.zw * (1.0 + 0.10 * lift);
   let local = rot(p - a.xy, -c.x);
   let reach = half + vec2(2.0 + lift * 6.0);
   if (abs(local.x) > reach.x + 4.0 || abs(local.y) > reach.y + 4.0) { return h; }

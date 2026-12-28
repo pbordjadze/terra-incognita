@@ -30,6 +30,8 @@ pub enum Hit {
 }
 
 const QUEUE: usize = 32;
+/// The whole sound's level, before the soft limit (near -16 LUFS in a plan's play).
+const GAIN: f32 = 2.8;
 
 struct Shared {
     hits: [Option<Hit>; QUEUE],
@@ -313,7 +315,7 @@ impl Voice {
         let p = self.pink.tick(self.noise.white());
         let low = self.surf_lp.low(p, 300.0 + 900.0 * env, self.rate);
         let fizz = self.surf_lp2.low(p, 3000.0, self.rate) - low;
-        (low * 0.60 * env + fizz * 0.35 * hiss) * self.size * 0.5
+        (low * 0.60 * env + fizz * 0.35 * hiss) * self.size * 0.2
     }
 }
 
@@ -391,19 +393,48 @@ impl Synth for Voice {
                 l += v * gl;
                 r += v * gr;
             }
-            let (l, r) = (toy_kit::voice::soft(l), toy_kit::voice::soft(r));
+            let (l, r) = (
+                toy_kit::voice::soft(l * GAIN),
+                toy_kit::voice::soft(r * GAIN),
+            );
             toy_kit::voice::put(frame, l, r);
         }
     }
 }
 
-/// The watch's strokes for a time of the bay's day: every half hour one more, eight at the watch's end.
+/// The watch's strokes for a time of the bay's day: every half hour one more, eight at the watch's end; the
+/// last dog watch (18:00 to 20:00) counts one, two, three again before its eight, as the classical system
+/// struck them.
 pub fn bells(hour: f64) -> u8 {
     let half = (hour * 2.0).floor() as i64;
-    let n = half.rem_euclid(8);
-    if n == 0 {
-        8
-    } else {
-        n as u8
+    if (37..=39).contains(&half) {
+        return (half - 36) as u8;
+    }
+    match half.rem_euclid(8) {
+        0 => 8,
+        n => n as u8,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bells;
+
+    #[test]
+    fn the_watch_is_struck_as_the_table_has_it() {
+        for (h, n) in [
+            (0.5, 1),
+            (4.0, 8),
+            (6.0, 4),
+            (12.0, 8),
+            (16.5, 1),
+            (18.0, 4),
+            (18.5, 1),
+            (19.5, 3),
+            (20.0, 8),
+            (23.5, 7),
+        ] {
+            assert_eq!(bells(h), n, "{h}");
+        }
     }
 }
