@@ -22,7 +22,7 @@ impl Ai {
             hold: 0.5,
             react: 0.0,
         };
-        a.wait = 0.6 + 1.6 * a.next();
+        a.wait = 0.2 + 0.8 * a.next();
         a
     }
 

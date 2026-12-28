@@ -263,7 +263,8 @@ impl Flat {
             self.tide = (self.tide - dt / 2.5).max(0.0);
         } else {
             // with the tide held, it laps at the flat's edges and never comes over
-            self.tide += (0.16 - self.tide) * (1.0 - (-dt / 2.0).exp());
+            let lap = 0.3 + 0.07 * (self.t * 0.9).sin();
+            self.tide += (lap - self.tide) * (1.0 - (-dt / 1.2).exp());
         }
         if !self.running {
             return None;

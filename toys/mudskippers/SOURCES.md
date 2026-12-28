@@ -8,6 +8,10 @@ December 28, 2026; quotations are as fetched.
 
 Kuala Selangor Nature Park, at the mouth of the Selangor river, Malaysia (about 3.34° N, 101.24° E).
 
+- Wikipedia, *Kuala Selangor Nature Park* (https://en.wikipedia.org/wiki/Kuala_Selangor_Nature_Park): set up by
+  the Selangor state government in 1987, managed by the Malaysian Nature Society, the first park in Malaysia
+  run by an NGO; its mangrove forest is reached by the Mangrove Walkway, 1.5 km long; mudskippers are among
+  the fish that can be seen there.
 - Junglewalla, "Kuala Selangor Nature Park — Taman Alam" (https://junglewalla.com/?p=52): "Kuala Selangor
   Nature Park (KSNP) is a premier wetland sanctuary located at the estuary of the Selangor River."
   "Managed by the Malaysian Nature Society (MNS)". "The boardwalks provide an unobtrusive vantage point to

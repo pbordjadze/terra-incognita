@@ -276,8 +276,8 @@ impl Panjak {
         self.part(f, 0.22 * vel, 0.5);
         self.part(f * 2.71, 0.07 * vel, 0.25);
         let tau = if anak { 0.35 } else { 0.05 };
-        self.burst(6500.0, 0.6, 0.22 * vel, tau);
-        self.burst(9000.0, 0.8, 0.12 * vel, tau * 0.7);
+        self.burst(6500.0, 0.6, 0.14 * vel, tau);
+        self.burst(9000.0, 0.8, 0.07 * vel, tau * 0.7);
     }
 
     fn take(&mut self) {
@@ -314,7 +314,7 @@ impl Panjak {
                 self.part(70.0, 0.25 * (0.4 + height), 0.07);
             }
             Hit::Clap(vel) => {
-                self.burst(950.0, 0.25, 1.4 * vel, 0.03);
+                self.burst(950.0, 0.25, 1.1 * vel, 0.03);
                 self.burst(2300.0, 0.35, 0.9 * vel, 0.02);
                 self.part(950.0, 0.15 * vel, 0.04);
             }

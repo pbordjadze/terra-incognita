@@ -49,15 +49,15 @@ fn lamp() -> vec2<f32> { return u.v[5].xy; }
 // A screen pixel as the point on a figure `z` of the way to the lamp whose shadow falls there (duel units:
 // x across, s along). The shadow of a figure at z is the figure scaled 1 / (1 - k z) about the lamp's foot.
 fn at_lift(px: vec2<f32>, z: f32) -> vec2<f32> {
-  let k = 1.0 - 0.5 * clamp(z, 0.0, 1.0);
+  let k = 1.0 - 0.38 * clamp(z, 0.0, 1.0);
   let q = lamp() + (px - lamp()) * k;
   let d = q - center();
   return vec2<f32>(dot(d, across()), dot(d, axis())) / unit();
 }
 // The soft edge of a figure's shadow at z (duel units): the mantle's size seen from the cloth.
 fn penumbra(z: f32) -> f32 {
-  let k = 0.5 * clamp(z, 0.0, 1.0);
-  return 0.0035 + 0.075 * k / (1.0 - k) + 0.8 / unit();
+  let k = 0.38 * clamp(z, 0.0, 1.0);
+  return 0.0035 + 0.045 * k / (1.0 - k) + 0.8 / unit();
 }
 fn cover(d: f32, pen: f32) -> f32 { return 1.0 - smoothstep(-pen, pen, d); }
 

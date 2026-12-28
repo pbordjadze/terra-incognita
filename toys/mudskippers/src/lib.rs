@@ -169,8 +169,8 @@ impl Mudskippers {
 
     /// The flat's events, for the sound.
     fn flat_events(&mut self, ctx: &mut Ctx) {
-        let evs: Vec<FlatEvent> = self.flat.events.drain(..).collect();
-        for e in evs {
+        for k in 0..self.flat.events.len() {
+            let e = self.flat.events[k];
             match e {
                 FlatEvent::Leap(i, h) => self.sound.hit(sound::Hit::Leap(i, h as f32)),
                 FlatEvent::Land(_, h) => self.sound.hit(sound::Hit::Land(h as f32)),
@@ -186,6 +186,7 @@ impl Mudskippers {
                 FlatEvent::Coil(_) | FlatEvent::Home(_) => {}
             }
         }
+        self.flat.events.clear();
     }
 
     /// Who plays which side this step.
@@ -299,11 +300,19 @@ impl Toy for Mudskippers {
         let mut flat = Flat::new();
         let mut ai = [ai::Ai::new(3), ai::Ai::new(11)];
         // it opens a few seconds into the two sides' stand-off: already at it
-        for _ in 0..240 {
+        // (and caught with one of them already coiled to spring)
+        for k in 0..900 {
             for (i, a) in ai.iter_mut().enumerate() {
                 a.step(&mut flat, i, 1.0 / 60.0);
             }
             flat.step(1.0 / 60.0);
+            let coiled = flat
+                .fish
+                .iter()
+                .any(|f| f.coil() > 0.3 && matches!(f.act, Act::Coil { .. }));
+            if k > 180 && coiled {
+                break;
+            }
         }
         flat.events.clear();
         Ok(Mudskippers {
@@ -482,18 +491,18 @@ impl Toy for Mudskippers {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Low tide on the mudflat at Kuala Selangor. Each male mudskipper holds his walled patch by leaping, fins up.",
-            "When neighbours leap at once, the higher keeps the ground. A leap dries him, so the next is lower. When the tide comes back, whoever holds more wins.",
+            "Low tide on the Kuala Selangor mudflat. Each male mudskipper holds his walled patch by leaping, fins up.",
+            "When neighbours leap at once, who keeps the ground? The higher. Each leap dries him a little, and the tide ends the round.",
             "The rules are above.",
-            "Two of you, one half each: hold to coil, let go to leap. First to three.",
+            "One half each: hold to coil, let go to leap. First to three.",
         ]))
     }
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
             name: "Wayang Kulit Siam",
-            maker: "the dalang of Kelantan",
-            place: "Kelantan",
+            maker: "the shadow play's dalang",
+            place: "Kelantan, Malaysia",
             year: 1982,
         })
     }
@@ -543,9 +552,12 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::place(
             "Kuala Selangor Nature Park, Malaysia",
             "Where the Selangor river meets the Straits of Malacca",
-            "Its boardwalks run out over the mangrove mud. Come when the tide is out and stand still.",
+            "Its mangrove walkway runs 1.5 km through the mud. Come when the tide is out, and stand still.",
         )
-        .see("Read about it", "https://junglewalla.com/?p=52"),
+        .see(
+            "Read about it",
+            "https://en.wikipedia.org/wiki/Kuala_Selangor_Nature_Park",
+        ),
     ]
 }
 
