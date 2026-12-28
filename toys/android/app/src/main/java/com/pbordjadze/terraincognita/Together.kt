@@ -51,11 +51,14 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 const val RELAY = "wss://terra-together.paul-bordjadze.workers.dev"
-const val WEB_LINK = "https://paulbordjadze.com/here-be-dragons/"
+const val WEB_LINK = "https://paulbordjadze.com/terraforma/"
 
 /** The one socket to the relay, as the kit asks (`together` events): open a path, send a text, close. */
 class Socket(private val view: TerraView) {
-    private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
+    companion object {
+        /** One client for every view (its threads and pool are shared, never one per view). */
+        private val client: OkHttpClient by lazy { OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build() }
+    }
     private val main = Handler(Looper.getMainLooper())
     private var ws: WebSocket? = null
 
@@ -84,6 +87,11 @@ class Socket(private val view: TerraView) {
         mine = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { later { view.tell(Say.OPENED) } }
             override fun onMessage(webSocket: WebSocket, text: String) { later { view.tell(Say.got(text)) } }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                // (the relay closed it: answer, so OkHttp finishes the close, and tell the kit now)
+                webSocket.close(1000, null)
+                later { ws = null; view.tell(Say.CLOSED) }
+            }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { later { ws = null; view.tell(Say.CLOSED) } }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { later { ws = null; view.tell(Say.CLOSED) } }
         })
