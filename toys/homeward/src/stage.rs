@@ -92,6 +92,22 @@ pub fn nest(p: &mut Painter, v: &View) {
 /// A path walked, as the experimenters traced it: dotted out, a thin line home.
 pub fn trace(p: &mut Painter, v: &View, pts: &[[f64; 2]], dotted: bool, alpha: f32) {
     let r = 0.7 * v.pt;
+    if dotted && pts.len() == 2 {
+        // a straight run: dots along it
+        let (a, b) = (v.px(pts[0]), v.px(pts[1]));
+        let l = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+        let n = ((l / (3.5 * v.pt)) as u32).min(600);
+        for i in 1..=n {
+            let u = i as f32 / n as f32;
+            p.disc(
+                [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u],
+                r,
+                0.7,
+                shade(GRAPHITE, alpha * 0.8),
+            );
+        }
+        return;
+    }
     let mut last: Option<[f32; 2]> = None;
     let mut gap = 0.0;
     for w in pts {

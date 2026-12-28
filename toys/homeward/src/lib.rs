@@ -69,7 +69,11 @@ pub struct Homeward {
     held: f64,
     rest_heading: Option<f64>,
     still: bool,
+    acc: f64,
 }
+
+/// The round's step, seconds.
+const STEP: f64 = 1.0 / 120.0;
 
 impl Homeward {
     fn px_a_metre(&self) -> f64 {
@@ -140,7 +144,8 @@ impl Homeward {
             .heading_last
             .map_or(0.0, |l| wrap((h - l).to_radians()).abs());
         self.heading_last = Some(h);
-        self.held = if moved < 0.02 * dt.max(1e-3) * 60.0 {
+        // (still: turning slower than about 6° a second)
+        self.held = if moved < 0.1 * dt {
             self.held + dt
         } else {
             0.0
@@ -173,7 +178,6 @@ impl Homeward {
             }
             _ => {}
         }
-        self.let_go = false;
         hands
     }
 
@@ -342,20 +346,25 @@ fn set_table(p: &mut toy_kit::paint::Painter, v: &View, r: &Round) {
             stage::sign(p, k, v.px(*m), mark, [0.2, 0.2, 0.21, 0.9]);
         }
     }
-    stage::trace(p, v, &r.trace, true, 1.0);
     let after = matches!(
         r.stage,
         Stage::Run | Stage::Search | Stage::Home | Stage::Rest
     );
     if after {
+        // the way out, traced whole once the ant has set off home
+        stage::trace(p, v, &r.trace, true, 1.0);
         let end = if r.stage == Stage::Run {
             r.ant.p
         } else {
             r.est
         };
-        stage::trace(p, v, &[r.pickup, end], false, 1.0);
-        stage::trace(p, v, &r.search_path, false, 0.8);
+        stage::trace(p, v, &[r.pickup, end], true, 1.0);
+        stage::trace(p, v, &r.search_path, true, 0.8);
         stage::pencil_line(p, v, r.pickup, r.line_end(), r.rounds as u32);
+    } else {
+        // on the way out only its last steps are seen: the rest is the reader's to remember
+        let n = r.trace.len();
+        stage::trace(p, v, &r.trace[n.saturating_sub(14)..], true, 1.0);
     }
     if let Some(q) = r.prey {
         stage::fly(p, v, v.px(q), 0.7, (ANT * v.scale) as f32 * 0.62);
@@ -431,6 +440,7 @@ impl Toy for Homeward {
             held: 0.0,
             rest_heading: None,
             still: ctx.reduce_motion,
+            acc: 0.0,
         })
     }
 
@@ -494,7 +504,21 @@ impl Toy for Homeward {
             0.0
         };
         let hands = self.hands(ctx, dt);
-        let h = self.round.step(dt, &hands);
+        // the round runs in fixed steps, so it plays the same at any frame rate
+        self.acc = (self.acc + dt).min(0.2);
+        let mut h = Happened::default();
+        let mut first = true;
+        while self.acc >= STEP {
+            self.acc -= STEP;
+            let mut hs = hands;
+            if !first {
+                hs.commit = false;
+                hs.next = false;
+            }
+            first = false;
+            h.merge(&self.round.step(STEP, &hs));
+            self.let_go = false;
+        }
         if !self.round.sane() {
             let (marks, ants, player) = (self.round.marks, self.round.ants, self.round.player);
             self.round = Round::new(SEED ^ self.round.rounds);

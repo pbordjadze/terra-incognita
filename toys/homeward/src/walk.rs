@@ -12,7 +12,7 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed ^ 0x9E37_79B9_7F4A_7C15)
     }
-    pub fn next(&mut self) -> f64 {
+    pub fn unit(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -21,12 +21,12 @@ impl Rng {
         (z >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn range(&mut self, a: f64, b: f64) -> f64 {
-        a + (b - a) * self.next()
+        a + (b - a) * self.unit()
     }
     /// A normal deviate (Box–Muller).
     pub fn gauss(&mut self) -> f64 {
-        let u = self.next().max(1e-12);
-        let v = self.next();
+        let u = self.unit().max(1e-12);
+        let v = self.unit();
         (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos()
     }
 }
@@ -59,17 +59,18 @@ impl Wander {
         self.pref = wrap(self.pref + self.drift * dt);
         // it doesn't go back over the nest's own ground
         let far = len(p);
-        if far < 5.0 && far > 0.01 {
+        if far < 8.0 && far > 0.01 {
             let away = p[1].atan2(p[0]);
-            self.pref = wrap(self.pref + wrap(away - self.pref) * (dt * 0.6));
+            let k = if far < 5.0 { 0.6 } else { 0.25 };
+            self.pref = wrap(self.pref + wrap(away - self.pref) * (dt * k));
         }
         if self.loop_left > 0.0 {
             self.loop_left -= dt;
             return wrap(dir + self.loop_rate * dt);
         }
-        if far > 4.0 && rng.next() < 0.16 * dt {
+        if far > 4.0 && rng.unit() < 0.16 * dt {
             // a loop: one turn round, either way
-            self.loop_rate = if rng.next() < 0.5 { 2.3 } else { -2.3 };
+            self.loop_rate = if rng.unit() < 0.5 { 2.3 } else { -2.3 };
             self.loop_left = std::f64::consts::TAU / 2.3 * rng.range(0.7, 1.05);
         }
         let mut want = self.pref;
@@ -103,7 +104,7 @@ impl Spiral {
             centre,
             phi: dir,
             r: 0.25,
-            sense: if rng.next() < 0.5 { 1.0 } else { -1.0 },
+            sense: if rng.unit() < 0.5 { 1.0 } else { -1.0 },
             next_flip: rng.range(2.5, 4.5),
         }
     }

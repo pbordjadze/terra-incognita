@@ -5,9 +5,9 @@ use toy_kit::info::{self, Exhibit};
 pub fn rules() -> info::Rules {
     info::Rules::new(
         &[
-            "On the salt pan by Maharès, in Tunisia, a desert ant wanders far from its nest for food. Nothing on the salt marks the way.",
-            "How does it get home? It counts its steps and keeps its bearing by the sky, then runs straight back and searches in loops where it ends.",
-            "The rules are above. Before it runs, point the way home: turn the phone, or drag. Then pass the phone; each sign is a player's guess.",
+            "On the salt pan by Maharès, in Tunisia, a desert ant wanders far for food. Nothing on the salt marks the way home.",
+            "How does it find the way? It counts its steps and keeps its bearing by the sky, then runs straight back.",
+            "The rules are above. Before it runs, point home: turn the phone, or drag. Then pass the phone; each sign is a player's guess.",
         ],
         "",
     )
@@ -27,7 +27,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::sound(
             "The 'ud 'arbi and the naqqarat",
             "The Tunisian ensemble at the Cairo congress, 1932",
-            "A four-stringed Tunisian lute and a pair of small kettledrums, both in the ensemble that played malouf.",
+            "A four-stringed lute and a pair of small kettledrums. Here the ant's steps are the drums, the pencil the lute.",
         )
         .see(
             "Read about it",
@@ -42,7 +42,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::place(
             "Maharès, Tunisia",
             "The salt flats near the coast, south of Sfax",
-            "The ants hunt alone in the summer heat, when the salt is up to 60°C, for insects the heat has killed.",
+            "The ants hunt alone in the summer heat, when the salt is up to 60°C, for insects lying dead.",
         )
         .see("Read about Maharès", "https://en.wikipedia.org/wiki/Mahares"),
     ]

@@ -70,6 +70,20 @@ pub struct Happened {
     pub drawing: bool,
 }
 
+impl Happened {
+    /// Two steps' happenings as one frame's.
+    pub fn merge(&mut self, o: &Happened) {
+        self.strides += o.strides;
+        self.found |= o.found;
+        self.committed |= o.committed;
+        self.home |= o.home;
+        self.marked |= o.marked;
+        self.began |= o.began;
+        self.turned += o.turned;
+        self.drawing |= o.drawing;
+    }
+}
+
 /// What the reader does to the round this frame.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Hands {
@@ -159,6 +173,8 @@ impl Round {
             next_step: STRIDE,
         };
         r.begin();
+        // the first ant is already climbing out
+        r.ant.up = 0.6;
         r
     }
 
@@ -247,7 +263,8 @@ impl Round {
             self.trace.push(self.ant.p);
         }
         // the dead insect lies ahead once it has come far enough (and always, given long enough)
-        let ready = (self.walked > 17.0 && far > 8.0) || self.age > 22.0;
+        let ready =
+            (self.walked > 15.0 && far > 7.0) || (self.age > 15.0 && far > 5.0) || self.age > 20.0;
         if ready && self.prey.is_none() {
             let (s, c) = self.ant.dir.sin_cos();
             self.prey = Some([self.ant.p[0] + c * 0.9, self.ant.p[1] + s * 0.9]);
@@ -312,12 +329,12 @@ impl Round {
         let mut a = true_dir + self.rng.gauss() * 0.045;
         let mut l = self.home_len * (1.0 + self.rng.gauss() * 0.04);
         if !self.on[0] {
-            let k = if self.rng.next() < 0.5 { 0.55 } else { 1.5 };
+            let k = if self.rng.unit() < 0.5 { 0.55 } else { 1.5 };
             l = self.home_len * k;
         }
         if !self.on[1] {
             a = true_dir
-                + self.rng.range(1.2, 2.6) * if self.rng.next() < 0.5 { 1.0 } else { -1.0 };
+                + self.rng.range(1.2, 2.6) * if self.rng.unit() < 0.5 { 1.0 } else { -1.0 };
         }
         let (s, c) = a.sin_cos();
         self.est = [self.pickup[0] + c * l, self.pickup[1] + s * l];
@@ -367,8 +384,9 @@ impl Round {
         {
             self.search_path.push(self.ant.p);
         }
-        // without its loops the ant may never find it: the round ends with it still looking
-        if !looping && self.age > 9.0 {
+        // without its loops the ant may never find it, and far off it takes long: the round ends with it
+        // still looking
+        if (!looping && self.age > 9.0) || self.age > 12.0 {
             self.end_round();
         }
     }
