@@ -81,7 +81,7 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
     c *= 1.0 - 0.3 * exp(-sq((w3 - 0.56) / 0.012));
     // and a warm rose bloom, dropped in last, its edge a darker cauliflower where the water crept back
     let w4 = vnoise(uv * 1.3 + 47.0) + 0.3 * (vnoise(uv * 9.0 + 2.0) - 0.5);
-    c = mix(c, hex(0x4a2550u), smoothstep(0.6, 0.66, w4) * 0.6);
+    c = mix(c, hex(0x4a2550u), smoothstep(0.6, 0.63, w4) * 0.45);
     c *= 1.0 - 0.25 * exp(-sq((w4 - 0.62) / 0.01));
     // the second wash, warmer, toward the foot, with its tide-line where it dried
     let w2 = smoothstep(0.55, 0.95, uv.y + 0.18 * (vnoise(uv * 3.0 + 9.0) - 0.5));
@@ -174,10 +174,10 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
     let tone = ground * vec3f(0.78, 0.7, 0.74) + hex(ROCK) * 0.08;
     ground = mix(ground, tone, high);
     ground = mix(ground, ground * 0.62, high_line * 0.8);
-    let sd = snow_drawn(G, 9.0 / pow(max(zoom, 1.0), 0.85)) - 0.5;
+    let sd = snow_drawn(G, 14.0 / pow(max(zoom, 1.0), 0.85)) - 0.5;
     let fwsn = max(fwidth(sd), 1e-4);
     let snow = smoothstep(-0.5, 0.5, sd / fwsn);
-    let snow_line = pen(sd / fwsn + boil, 1.0, lw * 0.7);
+    let snow_line = pen(sd / fwsn + boil, 1.0, lw * 0.9);
     ground = mix(ground, mix(hex(SNOW_SH), hex(SNOW), lit), snow);
     sea = mix(sea, mix(hex(SNOW_SH), hex(SNOW), lit), snow);
     var col = mix(sea, ground, land);
@@ -189,7 +189,7 @@ fn background(ps: vec2f, sz: vec2f) -> vec3f {
     // the tone line between light and shadow, in the shadow's own colour, and the ink over everything
     col = mix(col, hex(SHADE_LINE), tone_line * 0.55);
     // (under the ice no coast is traced: the ice is one painted shape, its own outline all the ink it has)
-    let under_ice = smoothstep(1.0, 3.0, sd / fwsn);
+    let under_ice = smoothstep(-1.5, 1.0, sd / fwsn);
     col = mix(col, hex(INK), max(coast * (1.0 - under_ice), snow_line * 0.85));
 
     // ---- the silhouette: the outline round the whole Earth, thicker, as a character's outside line is

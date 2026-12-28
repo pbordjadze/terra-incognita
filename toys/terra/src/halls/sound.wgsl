@@ -7,7 +7,10 @@
 // how its walls throw back the lamp. Between the grooves is the flat surface the trade calls the land.
 
 const GROOVES = 110.0;        // turns of the spiral from the label to the rim
-const LABEL = 0.15;           // the label's radius, radians from the face's middle
+const LABEL0 = 0.15;          // the label's radius at the Earth's own size, radians from the face's middle
+// the label's radius as drawn: the same on the screen however close the camera comes, so it never hides
+// the land and lights it would cover if it grew with the Earth (set at the top of fs_main)
+var<private> LABEL: f32 = 0.15;
 const RUN = 0.04;             // the run-out: wider turns just outside the label
 const SPIN = 0.05;            // its turns a second (far slower than 78 a minute, so the eye can follow)
 
@@ -21,6 +24,7 @@ const SPIN = 0.05;            // its turns a second (far slower than 78 a minute
     let inside = 1.0 - smoothstep(-0.5, 0.5, rim_px(G));
 
     // ---- the face: the spiral's grooves, and closer in, more of them (a finer cut, an octave at a time)
+    LABEL = LABEL0 / max(U.disc.w, 1.0);
     let colat = acos(clamp(G.v.z, -1.0, 1.0));          // 0 at the face's middle, a right angle at its rim
     let spin = (1.0 - H.a.z) * fract(H.a.x * SPIN);
     let phi = fract(atan2(G.v.y, G.v.x) / (2.0 * PI) + 0.5 - spin);   // 0..1 round the turn, as the record turns
@@ -79,14 +83,14 @@ const SPIN = 0.05;            // its turns a second (far slower than 78 a minute
     // the plinth past the platter: a walnut case, its grain run lengthwise, dim beyond the lamp's reach
     let wq = ps * vec2f(0.012, 0.15) + vec2f(0.0, 3.0 * vnoise(ps * vec2f(0.004, 0.02)));
     let grain = 0.5 + 0.5 * sin(wq.y * 6.0 + 4.0 * vnoise(wq * vec2f(1.0, 0.3)));
-    let walnut = mix(hex(0x1a0f09u), hex(0x2e1b10u), grain * 0.7 + 0.3 * vnoise(ps * 0.08));
+    let walnut = mix(hex(0x2a160bu), hex(0x4a2814u), grain * 0.7 + 0.3 * vnoise(ps * 0.08));
     var bg = felt * (1.0 - 0.3 * smoothstep(0.9, 2.2, rad));
     let ang = atan2(cpt.y, cpt.x);
     // the dots: four rows, each for a speed; the lamp flickers at the mains' rate and only the row that
     // matches the turn stands still (the Earth's turn matches none: they drift with the camera)
     let rp = (rad - 1.0) * R;                          // points out from the rim
     var strobe = 0.0;
-    for (var row = 0; row < 3; row++) {
+    for (var row = 0; row < 2; row++) {
         let r0 = 7.0 + f32(row) * 6.0;
         let count = 180.0 + f32(row) * 12.0;
         let ph = fract(ang / (2.0 * PI) * count + spin * count * (1.0 + 0.013 * f32(row)));
@@ -95,7 +99,8 @@ const SPIN = 0.05;            // its turns a second (far slower than 78 a minute
     }
     // the neon lamp sits at the platter's upper left, as on a DJ's deck: brightest beside it, never dark
     let neon = exp(-sq((ang - 2.36) / 1.3)) * 0.5 + 0.5;
-    bg = mix(bg, hex(0xffa25au) * neon, strobe * smoothstep(-0.5, 0.5, rp - 3.0));
+    // (the dots are the platter's own, pressed in its rim: lit by the lamp, quieter than the record)
+    bg = mix(bg, hex(0xd9824au) * neon * 0.55, strobe * 0.8 * smoothstep(-0.5, 0.5, rp - 3.0));
     // the platter's chrome edge, catching the same lamp
     let chrome = pen(rp - 2.0, 1.0, 1.6 * k / 3.0 * 3.0);
     bg = mix(bg, vec3f(0.55, 0.56, 0.58) * (0.4 + 0.6 * max(dot(normalize(vec2f(cpt.x, -cpt.y)), normalize(vec2f(-0.62, 0.58))), 0.0)), chrome * 0.6);

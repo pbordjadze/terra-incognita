@@ -282,7 +282,10 @@ mod tests {
         h.step(0.6, false);
         assert_eq!(h.kind, Kind::Look);
         h.step(CHANGE + 0.1, false);
-        assert_eq!((h.kind, h.from, h.picked()), (Kind::Sound, Kind::Look, Kind::Sound));
+        assert_eq!(
+            (h.kind, h.from, h.picked()),
+            (Kind::Sound, Kind::Look, Kind::Sound)
+        );
         let far = slerp([0.0, 0.0], [180.0, 0.0], 0.5);
         assert!(far.iter().all(|v| v.is_finite()) && far[1].abs() > 80.0);
     }
