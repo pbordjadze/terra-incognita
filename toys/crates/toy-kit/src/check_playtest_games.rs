@@ -372,6 +372,7 @@ pub(super) fn play<T: Toy>(
     s: ([u32; 2], f64),
     seeds: &[u64],
     seconds: f64,
+    force_runs: bool,
 ) -> anyhow::Result<Option<Played>> {
     // is it a game? a match seen within a few seconds and a touch
     watch::start();
@@ -388,7 +389,7 @@ pub(super) fn play<T: Toy>(
     drop(r);
     let noted = !crate::watch::take_notes().is_empty();
     let first = watch::stop().into_iter().next();
-    if first.is_none() && !noted {
+    if first.is_none() && !noted && !force_runs {
         return Ok(None);
     }
     let runs = first.is_none();

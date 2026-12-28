@@ -2,7 +2,7 @@
 //! has it, as it has the monkey, so a new toy or game gets the same test the day it lands.
 //!
 //! ```text
-//! <toy>-check playtest [--out <dir>] [--size WxH] [--ppp n] [--seconds 120] [--seeds 1,2] [--feel-only] [--games-only]
+//! <toy>-check playtest [--out <dir>] [--size WxH] [--ppp n] [--seconds 120] [--seeds 1,2] [--feel-only] [--games-only] [--runs]
 //! ```
 //!
 //! **Feel** (every toy). Three questions a reader's thumb asks, each answered from the pixels and the sound:
@@ -23,6 +23,9 @@
 //! What it can't tell, and says so in its report: whether it's beautiful, whether the answer *feels* good,
 //! whether a win feels earned, whether anyone would come back tomorrow. It finds what is plainly missing (no
 //! answer, a dead start, a game a mashing thumb wins) so a person's thumb is spent on what can't be measured.
+//!
+//! `--runs`: play it as a game of runs even if no note comes in its first seconds (a go that ends
+//! only after a minute: watch.rs).
 //!
 //! `--out` writes `playtest.json` (every measure) and `first-seconds.png` there.
 
@@ -504,7 +507,7 @@ fn playtest<T: Toy>(name: &'static str, args: &[String]) -> anyhow::Result<Repor
         feel_flags(&mut r);
     }
     if !has("--feel-only") {
-        r.game = games::play::<T>(&gpu, name, s, &seeds, seconds)?;
+        r.game = games::play::<T>(&gpu, name, s, &seeds, seconds, has("--runs"))?;
         if let Some(g) = &r.game {
             r.flags.extend(g.flags.iter().cloned());
         }
