@@ -89,6 +89,12 @@ pub struct Sensors {
     /// Where the top of the phone points, in degrees clockwise from magnetic north (the browser's compass,
     /// where it gives no field).
     pub heading: Option<f64>,
+    /// The phone's own last acceleration, gravity out, in g (the shells' 60 Hz motion: `Host::motion`).
+    pub motion: Option<[f64; 3]>,
+    /// How hard the phone is being shaken now, in g: the motion's size held at its peaks and let go over
+    /// about a third of a second (`shake::Level`), so a toy read once a frame sees every stroke. 0 when
+    /// still, about 1 to 3 for a hand's shake; None before any motion.
+    pub shaking: Option<f64>,
 }
 
 impl Sensors {
@@ -463,6 +469,8 @@ pub struct Host<T: Toy> {
     wing: museum::Kind,
     /// Shakes told from the device's motion, and the rest after one (`shake`).
     shake: shake::Shake,
+    /// How hard the device shakes (`Sensors::shaking`).
+    level: shake::Level,
     /// Each real finger down: where it was last (None: its down had no place, so the rest of it is nobody's).
     fingers: std::collections::HashMap<u64, Option<[f64; 2]>>,
     /// The last finger's time (the platform's clock), for the cancels at a pause before any frame.
@@ -492,6 +500,7 @@ impl<T: Toy> Host<T> {
             reader: false,
             wing: museum::Kind::Look,
             shake: Default::default(),
+            level: Default::default(),
             fingers: Default::default(),
             touched_t: None,
         };
@@ -650,16 +659,27 @@ impl<T: Toy> Host<T> {
         }
     }
 
-    /// The device's own acceleration `a` (g, gravity out) at `t` (seconds); a shake is the toy's.
+    /// The device's own acceleration `a` (g, gravity out) at `t` (seconds); a shake is the toy's, and
+    /// the toy reads it and how hard it shakes in `ctx.sensors` (`motion`, `shaking`).
     pub fn motion(&mut self, a: [f64; 3], t: f64) {
+        if a.iter().all(|x| x.is_finite()) {
+            self.ctx.sensors.motion = Some(a);
+            self.ctx.sensors.shaking = Some(self.level.sample(a, t));
+        }
         if self.shake.sample(a, t) {
             self.toy.shaken(&mut self.ctx);
         }
     }
 
     /// What the phone feels now (the shells call it at 60 Hz while a sense is on): the open toy reads
-    /// `ctx.sensors`.
-    pub fn sense(&mut self, s: Sensors) {
+    /// `ctx.sensors`. The motion is `motion`'s, kept where `s` has none.
+    pub fn sense(&mut self, mut s: Sensors) {
+        if s.motion.is_none() {
+            s.motion = self.ctx.sensors.motion;
+        }
+        if s.shaking.is_none() {
+            s.shaking = self.ctx.sensors.shaking;
+        }
         self.ctx.sensors = s;
     }
 
@@ -669,6 +689,9 @@ impl<T: Toy> Host<T> {
     /// or cancel of such a finger, if it comes, is then nobody's.
     pub fn pause(&mut self) {
         self.cancel_fingers();
+        if self.ctx.sensors.shaking.is_some() {
+            self.ctx.sensors.shaking = Some(0.0); // (no motion came while away: the hand let go)
+        }
         self.last_t = None;
         self.toy.paused();
     }

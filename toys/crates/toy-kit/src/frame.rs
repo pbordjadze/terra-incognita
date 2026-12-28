@@ -224,6 +224,7 @@ impl<T: Toy> Frame<T> {
             gravity: v(g),
             field: v(b),
             heading: heading.is_finite().then_some(heading),
+            ..Sensors::default()
         });
     }
 

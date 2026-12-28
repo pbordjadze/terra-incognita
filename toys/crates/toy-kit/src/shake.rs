@@ -68,6 +68,32 @@ impl Shake {
     }
 }
 
+/// How long a shake's level takes to fall to a third (seconds) once the strokes stop.
+const LET_GO: f64 = 0.3;
+
+/// How hard the device is shaking (`Sensors::shaking`): the size of its acceleration, held at each peak and
+/// let go exponentially, so one read a frame catches a stroke that peaked between frames.
+#[derive(Debug, Default)]
+pub struct Level {
+    level: f64,
+    at: Option<f64>,
+}
+
+impl Level {
+    /// One sample (g, gravity out) at `t` seconds; the level after it, in g.
+    pub fn sample(&mut self, a: [f64; 3], t: f64) -> f64 {
+        let m = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+        let dt = self.at.map_or(0.0, |at| (t - at).max(0.0));
+        self.at = Some(t);
+        let held = self.level * (-dt / LET_GO).exp();
+        self.level = if m.is_finite() { held.max(m) } else { held };
+        if !self.level.is_finite() || self.level < 1e-6 {
+            self.level = 0.0;
+        }
+        self.level
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +111,23 @@ mod tests {
 
     fn count(s: &mut Shake, samples: &[(f64, [f64; 3])]) -> usize {
         samples.iter().filter(|(t, a)| s.sample(*a, *t)).count()
+    }
+
+    #[test]
+    fn the_level_holds_a_stroke_and_lets_go() {
+        let mut l = Level::default();
+        let mut top: f64 = 0.0;
+        for (t, a) in shake(2.5, 4.0, 1.0, 0.0) {
+            top = top.max(l.sample(a, t));
+            if t > 0.3 {
+                assert!(l.level > 1.0, "{t}: {}", l.level);
+            }
+        }
+        assert!(top > 2.3, "{top}");
+        assert!(l.sample([0.0; 3], 3.0) < 0.05);
+        assert!(l.sample([f64::NAN; 3], 3.1).is_finite());
+        // a clock that steps back holds, never grows
+        assert!(l.sample([0.0; 3], 2.0) < 0.05);
     }
 
     #[test]
