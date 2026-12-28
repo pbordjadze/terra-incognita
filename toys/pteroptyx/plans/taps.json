@@ -8,4 +8,4 @@
   {"t": 5.32, "tap": [214, 420]}, 
   {"t": 6.04, "tap": [196, 436]}, 
   {"t": 7.0, "tap": "left"}, 
-  {"t": 7.72, "tap": "left"}], "film": {"from": 0.0, "to": 10.0, "every": 0.0417, "fingers": true}, "shots": [0.9, 1.02, 4.62, 7.02, 9.5], "audio": true}
+  {"t": 7.72, "tap": [92, 432]}], "film": {"from": 0.0, "to": 10.0, "every": 0.0417, "fingers": true}, "shots": [0.9, 1.02, 4.62, 7.02, 9.5], "audio": true}
