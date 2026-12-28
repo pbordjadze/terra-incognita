@@ -1,0 +1,366 @@
+//! The rounds: one pan of pay dirt a round, shaken and washed down until only the black sand and the
+//! gold are left in the bottom, then the gold weighed on the scale on the rock and poured into a poke,
+//! the buckskin bag gold dust was carried and spent in. Each round's poke stays on the rock beside its
+//! weights, up to four, so a phone passed round the fire keeps every player's; each poke is branded with
+//! its own tally (one stroke to four), so players are told apart without names.
+//!
+//! Left alone, an old hand pans by himself (`auto`), so the toy is never still; a shake, a tip or a touch
+//! takes the pan from him at once.
+
+use crate::pan::Pan;
+
+/// Marks kept on the rock.
+pub const MARKS: usize = 4;
+/// A round's longest: a Mutoscope reel's minute, less the weighing.
+pub const ROUND_S: f64 = 50.0;
+/// The gold's weight each brass weight stands for (the pan's units).
+const UNIT: f32 = 10.0;
+/// How long the gold shows in the bottom (the tail), then the weighing, then the new scoop.
+pub const TAIL_S: f64 = 1.8;
+pub const WEIGH_S: f64 = 4.2;
+pub const FILL_S: f64 = 1.3;
+/// Left alone this long with a full pan, the old hand takes it up.
+const IDLE_S: f64 = 9.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stage {
+    /// Panning since `t0`: by a player (`Some(brand)`) or the old hand (None).
+    Panning {
+        t0: f64,
+        who: Option<u8>,
+    },
+    /// The gold showing in the bottom, then flying to the scale and weighed, then the new scoop going in.
+    Tail {
+        t0: f64,
+        who: Option<u8>,
+    },
+    Weigh {
+        t0: f64,
+        who: Option<u8>,
+    },
+    Fill {
+        t0: f64,
+    },
+    /// A full pan, waiting for its player.
+    Waiting {
+        t0: f64,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mark {
+    pub brand: u8,
+    pub gold: f32,
+    pub weights: u32,
+}
+
+/// What the person does to the pan this frame.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Hands {
+    pub tilt: [f32; 2],
+    pub shake: f32,
+    /// They are moving it (a tip past the dead zone, a shake, a finger down).
+    pub busy: bool,
+}
+
+/// What a frame of the round did, for the sound and the haptics.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Told {
+    pub nugget_seen: bool,
+    pub weight_dropped: bool,
+    pub poured: bool,
+    pub scooped: bool,
+    pub started: bool,
+}
+
+pub struct Round {
+    pub pan: Pan,
+    pub stage: Stage,
+    pub marks: Vec<Mark>,
+    /// Rounds played by people (the next brand is this, mod 4).
+    pub played: u32,
+    /// The gold being weighed now, and its weights.
+    pub weighing: Mark,
+    /// The scoops shovelled so far (each a new pan's seed).
+    scoops: u64,
+    still_s: f64,
+    nugget_seen: bool,
+    last_weights: u32,
+    pub told: Told,
+}
+
+impl Round {
+    pub fn new(seed: u64) -> Round {
+        Round {
+            pan: Pan::new(seed),
+            stage: Stage::Panning { t0: 0.0, who: None },
+            marks: Vec::new(),
+            played: 0,
+            weighing: Mark {
+                brand: 0,
+                gold: 0.0,
+                weights: 0,
+            },
+            scoops: seed,
+            still_s: 0.0,
+            nugget_seen: false,
+            last_weights: 0,
+            told: Told::default(),
+        }
+    }
+
+    /// The old hand's own panning, `tau` seconds into his pan: a long shake to settle it, then tip and
+    /// wash, shake again, until it is down to the black sand.
+    fn auto(tau: f64, left: f32) -> ([f32; 2], f32) {
+        if left < 0.05 {
+            // down to the black sand: he holds it still to look
+            return ([0.0, 0.0], 0.0);
+        }
+        if tau < 3.0 {
+            return ([0.0, 0.0], 1.0);
+        }
+        let c = (tau - 3.0) % 4.2;
+        if c < 3.2 {
+            // tipped away toward the far lip, with the swirl of a hand
+            let s = (c / 3.2) as f32;
+            let lean = 0.72 * (std::f32::consts::PI * s).sin().max(0.0).powf(0.4);
+            let sway = 0.16 * ((tau * 1.7).sin() as f32);
+            ([sway * lean, -lean], 0.0)
+        } else {
+            ([0.0, 0.0], 0.85)
+        }
+    }
+
+    /// Time to `t`, the person's hands as given.
+    pub fn step(&mut self, t: f64, dt: f64, hands: Hands) {
+        self.told = Told::default();
+        match self.stage {
+            Stage::Panning { t0, who } => self.panning(t, dt, t0, who, hands),
+            Stage::Tail { t0, who } => {
+                self.settle(dt);
+                if t - t0 > TAIL_S {
+                    let gold = self.pan.gold();
+                    let weights = (gold / UNIT).round() as u32;
+                    self.weighing = Mark {
+                        brand: who.unwrap_or(0),
+                        gold,
+                        weights,
+                    };
+                    self.last_weights = 0;
+                    self.stage = Stage::Weigh { t0: t, who };
+                }
+            }
+            Stage::Weigh { t0, who } => {
+                let n = self.weights_on(t - t0);
+                if n > self.last_weights {
+                    self.last_weights = n;
+                    self.told.weight_dropped = true;
+                }
+                if t - t0 > WEIGH_S {
+                    if who.is_some() {
+                        self.marks.push(self.weighing);
+                        if self.marks.len() > MARKS {
+                            self.marks.remove(0);
+                        }
+                    }
+                    self.told.poured = true;
+                    self.scoops = self.scoops.wrapping_add(1);
+                    self.pan.fill(self.scoops);
+                    self.told.scooped = true;
+                    self.nugget_seen = false;
+                    self.stage = Stage::Fill { t0: t };
+                }
+            }
+            Stage::Fill { t0 } => {
+                self.settle(dt);
+                if t - t0 > FILL_S {
+                    self.stage = Stage::Waiting { t0: t };
+                }
+            }
+            Stage::Waiting { t0 } => {
+                self.settle(dt);
+                if hands.busy {
+                    self.begin(t, true);
+                } else if t - t0 > IDLE_S {
+                    self.begin(t, false);
+                }
+            }
+        }
+    }
+
+    /// The weights on the scale's pan `s` seconds into the weighing: one by one, until it balances.
+    pub fn weights_on(&self, s: f64) -> u32 {
+        let k = ((s - 0.9) / 0.22).floor().max(0.0) as u32;
+        k.min(self.weighing.weights)
+    }
+
+    fn begin(&mut self, t: f64, person: bool) {
+        let who = person.then(|| self.brand_next());
+        if person {
+            self.played += 1;
+            self.told.started = true;
+        }
+        self.still_s = 0.0;
+        self.stage = Stage::Panning { t0: t, who };
+    }
+
+    /// The brand the next player's poke will carry.
+    pub fn brand_next(&self) -> u8 {
+        (self.played % MARKS as u32) as u8
+    }
+
+    fn settle(&mut self, dt: f64) {
+        self.pan.tilt = [0.0, 0.0];
+        self.pan.shake = 0.0;
+        self.pan.run(dt as f32);
+    }
+
+    fn panning(&mut self, t: f64, dt: f64, t0: f64, who: Option<u8>, hands: Hands) {
+        let mut who = who;
+        let mut t0 = t0;
+        if who.is_none() && hands.busy {
+            // the person takes the pan from the old hand, as it is
+            who = Some(self.brand_next());
+            self.played += 1;
+            self.told.started = true;
+            t0 = t;
+            self.stage = Stage::Panning { t0, who };
+        }
+        let tau = t - t0;
+        let (tilt, shake) = match who {
+            Some(_) => (hands.tilt, hands.shake),
+            None => Self::auto(tau, self.pan.light_left),
+        };
+        self.pan.tilt = tilt;
+        self.pan.shake = shake;
+        self.pan.run(dt as f32);
+        if !self.nugget_seen
+            && self
+                .pan
+                .grains
+                .iter()
+                .any(|g| g.here() && g.kind == crate::pan::Kind::Nugget && g.bare > 0.55)
+        {
+            self.nugget_seen = true;
+            self.told.nugget_seen = true;
+        }
+        let steep = (tilt[0] * tilt[0] + tilt[1] * tilt[1]).sqrt();
+        let calm = steep < 0.35 && shake < 0.3;
+        self.still_s = if calm { self.still_s + dt } else { 0.0 };
+        let done = self.pan.light_left < 0.06 && self.still_s > 0.8;
+        if done || tau > ROUND_S {
+            self.stage = Stage::Tail { t0: t, who };
+        }
+    }
+
+    /// The marks as text, to keep while the app is away.
+    pub fn save(&self) -> String {
+        let mut s = format!("{}", self.played);
+        for m in &self.marks {
+            s.push_str(&format!(" {}:{}:{}", m.brand, m.gold, m.weights));
+        }
+        s
+    }
+
+    /// Takes the marks back (whatever the text is: what doesn't read is left out).
+    pub fn restore(&mut self, saved: &str) {
+        let mut parts = saved.split_whitespace();
+        let Some(played) = parts.next().and_then(|p| p.parse::<u32>().ok()) else {
+            return;
+        };
+        let mut marks = Vec::new();
+        for p in parts.take(MARKS) {
+            let f: Vec<&str> = p.split(':').collect();
+            if f.len() != 3 {
+                continue;
+            }
+            let (Ok(b), Ok(g), Ok(w)) =
+                (f[0].parse::<u8>(), f[1].parse::<f32>(), f[2].parse::<u32>())
+            else {
+                continue;
+            };
+            if g.is_finite() && (0.0..1e4).contains(&g) {
+                marks.push(Mark {
+                    brand: b % MARKS as u8,
+                    gold: g,
+                    weights: w.min(40),
+                });
+            }
+        }
+        self.played = played % 1_000_000;
+        self.marks = marks;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_old_hand_finishes_a_pan_and_keeps_gold() {
+        let mut r = Round::new(5);
+        let mut t = 0.0;
+        while t < 70.0 && matches!(r.stage, Stage::Panning { .. }) {
+            r.step(t, 1.0 / 60.0, Hands::default());
+            t += 1.0 / 60.0;
+        }
+        assert!(
+            t < ROUND_S + 1.0,
+            "never finished: light left {}",
+            r.pan.light_left
+        );
+        assert!(r.pan.gold() > 20.0, "gold {}", r.pan.gold());
+    }
+
+    #[test]
+    fn a_restore_of_garbage_is_harmless() {
+        let mut r = Round::new(1);
+        r.restore("x 1:2");
+        r.restore("3 9:NaN:1 1:5:200 2:4:2 a:b:c 1:1:1 0:0:0 3:3:3");
+        assert!(r.marks.len() <= MARKS);
+        assert!(r.marks.iter().all(|m| m.brand < 4 && m.weights <= 40));
+    }
+}
+
+#[cfg(test)]
+mod probe {
+    use super::*;
+
+    #[test]
+    #[ignore = "a probe for tuning: prints the old hand's pan as it goes"]
+    fn old_hand() {
+        let mut r = Round::new(0x1896);
+        let mut t = 0.0;
+        let mut next = 0.0;
+        while t < 60.0 {
+            r.step(t, 1.0 / 30.0, Hands::default());
+            if t >= next {
+                let gold = r
+                    .pan
+                    .grains
+                    .iter()
+                    .filter(|g| g.here() && g.kind.gold())
+                    .count();
+                println!(
+                    "{t:5.1} {:?} light {:.2} gold {gold} w {:.0} tilt {:?} shake {:.2}",
+                    r.stage,
+                    r.pan.light_left,
+                    r.pan.gold(),
+                    r.pan.tilt,
+                    r.pan.shake
+                );
+                let top: Vec<_> = r
+                    .pan
+                    .grains
+                    .iter()
+                    .filter(|g| g.here() && g.kind == crate::pan::Kind::Sand)
+                    .take(3)
+                    .map(|g| (g.p, g.v, g.key, g.bare))
+                    .collect();
+                println!("   {top:?}");
+                next += 1.0;
+            }
+            t += 1.0 / 30.0;
+        }
+    }
+}
