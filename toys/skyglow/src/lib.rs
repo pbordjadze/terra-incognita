@@ -561,7 +561,7 @@ impl Toy for Skyglow {
         Some(info::Rules::lines(&[
             "A bare lamp throws light up into the haze; a shielded one lights only the ground.",
             "The air turns it into a glow that hides the faint stars. White glows more than amber; cloud and snow throw it back.",
-            "Drag along the town to put its lights out or on. Tap a lamp to switch it, hold to shield it. Shake for snow.",
+            "Drag along the town to put its lights out or on. Tap to switch the blocks below your finger, hold to shield them. Shake for snow.",
             "The rules are above. Wait in the dark: as your eyes adapt, the Milky Way comes back.",
         ]))
     }
