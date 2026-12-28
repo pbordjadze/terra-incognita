@@ -1,0 +1,23 @@
+[package]
+name = "balloons"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Albuquerque Box (a working title): Balloon Fiesta Park on an October dawn; the cold air low in the valley drains south while the wind above blows north, so a balloon steers by height alone, to the key on top of a pole. Drawn in wax crayon under watercolour and ink, as John and Faith Hubley made Moonbird (1959)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "balloons-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
