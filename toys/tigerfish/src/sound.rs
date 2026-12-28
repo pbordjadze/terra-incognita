@@ -4,8 +4,11 @@
 //! and its bellows breathe. Here the hunt plays it:
 //!   the tune keeps going, oom-pa under the melody, quicker as the sun goes down and the swallows speed up,
 //!   lifted to its upper octave while the fish is on a streak;
-//!   a leap is the player's run up the buttons; a catch a full chord squeezed hard and held;
-//!   a miss a reed starved of air, sagging flat, and a wheeze of the bellows;
+//!   a leap is the player's run up the buttons and a swish from the effects man; a catch his slapstick's
+//!   crack and a full chord squeezed hard and held, the tune holding its breath under it;
+//!   a miss his woodblock's empty "tok" as the jaws shut on air, his swanee whistle sliding down as the fish
+//!   falls, then a reed starved of air, sagging flat;
+//!   a mark landing on the board a scratch of the nib and a plink; the count under the iris plinks up the row;
 //!   a swallow drinking is two grace notes at the top ("witt-witt"), one pulling up a "splee-plink";
 //!   the water's splashes are the hall's effects man with his tray of gravel and his bucket.
 //! All through the hall: its walls' short echo and the dull top of a room full of people.
@@ -37,6 +40,16 @@ pub enum Hit {
     },
     /// the round's last chord
     Cadence,
+    /// the jaws shut on nothing
+    Snap,
+    /// a mark lands on the board
+    Mark,
+    /// the n-th mark counted out under the iris
+    Count {
+        n: f32,
+    },
+    /// a new best
+    Best,
     /// the first note of a round
     Start,
 }
@@ -133,6 +146,14 @@ struct Voice {
     breath: OnePole,
     level: f32,
     clack: f32,
+    /// the slapstick's crack and the woodblock's tok: how much is left, and the tok's phase
+    crack: f32,
+    tok: f32,
+    tok_ph: f32,
+    /// the swanee whistle: its pitch (Hz), how long it has left (s), and its phase
+    whistle: [f32; 3],
+    /// the tune holding its breath (0..1 of its level taken away)
+    duck: f32,
 }
 
 impl Voice {
@@ -153,6 +174,11 @@ impl Voice {
             breath: OnePole::default(),
             level: 0.0,
             clack: 0.0,
+            crack: 0.0,
+            tok: 0.0,
+            tok_ph: 0.0,
+            whistle: [0.0; 3],
+            duck: 0.0,
         }
     }
 
@@ -198,59 +224,97 @@ impl Voice {
             0.0
         };
         for k in 0..self.pending.len() {
-            match self.pending[k] {
-                Hit::Leap { high } => {
-                    let n = 3 + (high * 3.0) as usize;
-                    for j in 0..n {
-                        self.press_at(SCALE[3 + j.min(10)] + lift, 0.4, 0.06, j as f32 * 0.035);
-                    }
-                }
-                Hit::Catch { streak } => {
-                    let up = (streak.min(5.0) - 1.0).max(0.0);
-                    let root = [0.0, 2.0, 4.0, 5.0, 7.0][up as usize % 5];
-                    for s in [-12.0, 0.0, 4.0, 7.0, 12.0] {
-                        self.press(s + root, 0.62, 0.55, s / 30.0);
-                    }
-                    self.press(-24.0 + root, 0.5, 0.6, 0.0);
-                }
-                Hit::Miss => {
-                    self.press(-1.0, 0.5, 0.5, 0.1);
-                    if let Some(r) = self.last_pressed() {
-                        r.sag = 6.0;
-                    }
-                    self.press(5.0, 0.3, 0.4, -0.1);
-                    if let Some(r) = self.last_pressed() {
-                        r.sag = 4.0;
-                    }
-                    self.splash(0.4, 0.0, false);
-                }
-                Hit::Splash { big, pan } => self.splash(big, pan, big < 0.7),
-                Hit::Sip { pan } => {
-                    self.press_at(24.0, 0.2, 0.035, 0.0);
-                    self.press_at(24.0, 0.18, 0.035, 0.09);
-                    let _ = pan;
-                }
-                Hit::Flare { pan } => {
-                    self.press_at(26.0, 0.22, 0.05, 0.0);
-                    self.press_at(31.0, 0.2, 0.08, 0.07);
-                    let _ = pan;
-                }
-                Hit::Cadence => {
-                    for s in [-5.0, -1.0, 2.0, 7.0] {
-                        self.press(s, 0.45, 0.4, 0.0);
-                    }
-                    for s in [-12.0, 0.0, 4.0, 7.0, 12.0] {
-                        self.press_at(s, 0.5, 1.4, 0.45);
-                    }
-                }
-                Hit::Start => {
-                    self.eighth = -1;
-                    self.beat = -0.5;
-                    self.press(-5.0, 0.4, 0.15, 0.0);
-                }
-            }
+            let h = self.pending[k];
+            self.play(h, lift);
         }
         self.pending.clear();
+    }
+
+    /// The hunt's hits: the fish's and the swallows'.
+    fn play(&mut self, h: Hit, lift: f32) {
+        match h {
+            Hit::Leap { high } => {
+                let n = 3 + (high * 3.0) as usize;
+                for j in 0..n {
+                    self.press_at(SCALE[3 + j.min(10)] + lift, 0.55, 0.06, j as f32 * 0.03);
+                }
+                self.clack = 1.0;
+                self.splash(0.35, 0.0, false);
+            }
+            Hit::Catch { streak } => {
+                let up = (streak.min(5.0) - 1.0).max(0.0);
+                let root = [0.0, 2.0, 4.0, 5.0, 7.0][up as usize % 5];
+                for s in [-12.0, 0.0, 4.0, 7.0, 12.0] {
+                    self.press(s + root, 0.78, 0.6, s / 30.0);
+                }
+                self.press(-24.0 + root, 0.6, 0.65, 0.0);
+                self.crack = 1.0;
+                self.whistle[1] = 0.0;
+                self.duck = 1.0;
+            }
+            Hit::Miss => {
+                self.press(-1.0, 0.5, 0.5, 0.1);
+                if let Some(r) = self.last_pressed() {
+                    r.sag = 6.0;
+                }
+                self.press(5.0, 0.3, 0.4, -0.1);
+                if let Some(r) = self.last_pressed() {
+                    r.sag = 4.0;
+                }
+                self.splash(0.4, 0.0, false);
+            }
+            Hit::Splash { big, pan } => self.splash(big, pan, big < 0.7),
+            Hit::Sip { pan } => {
+                self.press_at(24.0, 0.2, 0.035, 0.0);
+                self.press_at(24.0, 0.18, 0.035, 0.09);
+                let _ = pan;
+            }
+            Hit::Flare { pan } => {
+                self.press_at(26.0, 0.22, 0.05, 0.0);
+                self.press_at(31.0, 0.2, 0.08, 0.07);
+                let _ = pan;
+            }
+            _ => self.play_marks(h, lift),
+        }
+    }
+
+    /// The marks' and the round's hits.
+    fn play_marks(&mut self, h: Hit, lift: f32) {
+        match h {
+            Hit::Snap => {
+                self.tok = 1.0;
+                self.tok_ph = 0.0;
+                self.whistle = [1500.0, 0.5, 0.0];
+                self.duck = self.duck.max(0.6);
+            }
+            Hit::Mark => {
+                self.splash(0.12, -0.6, true);
+                self.press_at(19.0 + lift, 0.4, 0.06, 0.04);
+            }
+            Hit::Count { n } => {
+                let i = (n as usize).min(SCALE.len() - 1);
+                self.press(SCALE[i] + 12.0, 0.4, 0.07, -0.5);
+            }
+            Hit::Best => {
+                for s in [7.0, 11.0, 14.0, 19.0] {
+                    self.press(s, 0.5, 0.7, 0.0);
+                }
+            }
+            Hit::Cadence => {
+                for s in [-5.0, -1.0, 2.0, 7.0] {
+                    self.press(s, 0.45, 0.4, 0.0);
+                }
+                for s in [-12.0, 0.0, 4.0, 7.0, 12.0] {
+                    self.press_at(s, 0.5, 1.4, 0.45);
+                }
+            }
+            Hit::Start => {
+                self.eighth = -1;
+                self.beat = -0.5;
+                self.press(-5.0, 0.4, 0.15, 0.0);
+            }
+            _ => {}
+        }
     }
 
     fn last_pressed(&mut self) -> Option<&mut Reed> {
@@ -287,7 +351,7 @@ impl Voice {
         };
         let i = e.rem_euclid(64) as usize;
         let len = 60.0 / bpm * 0.5;
-        let a = 0.3 * self.level;
+        let a = 0.3 * self.level * (1.0 - 0.85 * self.duck);
         if TUNE[i] >= 0 {
             self.press(SCALE[TUNE[i] as usize] + lift, a, len * 0.8, 0.15);
         }
@@ -374,6 +438,41 @@ impl Voice {
     }
 }
 
+impl Voice {
+    /// The effects man's slapstick, woodblock and swanee whistle, in the middle of the hall.
+    fn effects(&mut self, dt: f32) -> f32 {
+        self.duck = rest(self.duck - dt * 1.6).max(0.0);
+        let mut out = 0.0;
+        self.tok_ph -= self.tok_ph.floor();
+        if self.crack > 0.0 {
+            // two boards slapped together: a hard click, then a short woody ring
+            let w = self.noise.white();
+            out += w * self.crack * self.crack * 0.9;
+            self.tok_ph += 380.0 * dt;
+            out += sine(self.tok_ph) * self.crack * 0.35;
+            self.crack = rest(self.crack * fall(dt, 0.012));
+        }
+        if self.tok > 0.0 {
+            // a hollow block, struck once
+            self.tok_ph += 820.0 * dt;
+            out += sine(self.tok_ph) * self.tok * 0.5;
+            self.tok = rest(self.tok * fall(dt, 0.02));
+        }
+        if self.whistle[1] > 0.0 {
+            // a slide pulled down: the pitch falling, a wobble of the player's breath on it
+            let [f, left, ph] = self.whistle;
+            let k = (left / 0.5).clamp(0.0, 1.0);
+            let f = f * 2f32.powf(-2.2 * dt / 0.5);
+            let vib = 1.0 + 0.012 * sine(left * 6.0);
+            let ph = ph + f * vib * dt;
+            let env = (1.0 - k).min(0.04) / 0.04 * k.sqrt();
+            out += (sine(ph) + 0.08 * self.noise.white()) * env * 0.22;
+            self.whistle = [f, left - dt, ph - ph.floor()];
+        }
+        out
+    }
+}
+
 impl Synth for Voice {
     fn prepare(&mut self, rate: f64) {
         self.rate = rate as f32;
@@ -399,8 +498,9 @@ impl Synth for Voice {
             } else {
                 0.0
             };
-            let mut l = a[0] + b[0] + br + ck;
-            let mut r = a[1] + b[1] + br + ck;
+            let fx = self.effects(dt);
+            let mut l = a[0] + b[0] + br + ck + fx;
+            let mut r = a[1] + b[1] + br + ck + fx;
             // the hall: a short echo off its back wall, and its dull top
             let j = (self.at + self.echo.len() - delay) % self.echo.len();
             let e = self.echo[j];
