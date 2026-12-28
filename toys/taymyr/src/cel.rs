@@ -2,9 +2,10 @@
 //! (`pose`), each figure a black silhouette known by the white line cut round it, and the water's marks
 //! round a swimmer (its wake, cut in white lines, and the ripple where the water closes).
 //!
-//! The front cow is marked in the world, not on the glass: her head is up and her wake the widest.
+//! The front cow is marked in the world, not on the glass: she is the group's one pale cow, her head is
+//! up and her wake the widest.
 
-use crate::herd::{Deer, State, CLIMB};
+use crate::herd::{Deer, State, CLIMB, SHALLOWS};
 use crate::pose::{
     self, Fig, Look, Part, CLIMB_DRAWINGS, SHAKE_DRAWINGS, SWIM_DRAWINGS, WALK_DRAWINGS,
 };
@@ -14,8 +15,6 @@ use toy_kit::paint::Painter;
 /// The ink and the white of the drawing.
 pub const INK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 pub const WHITE: [f32; 4] = [0.97, 0.97, 0.97, 1.0];
-/// How far out from the near bank the river shallows enough to stand in (m).
-const SHALLOWS: f32 = 6.0;
 
 /// A figure placed on the glass: its ground point (px), pixels a metre, which way it faces, and the
 /// white contour's width (px).
@@ -26,6 +25,7 @@ pub struct Place {
     pub face: f32,
     pub ink: f32,
     min: f32,
+    pale: bool,
 }
 
 impl Place {
@@ -41,21 +41,36 @@ impl Place {
     }
 }
 
-/// A silhouette: the white contour round the union of its strokes, then the black over it.
-fn silhouette(p: &mut Painter, pl: &Place, parts: &[Part]) {
+/// A silhouette: the white contour round the union of its strokes, then its coat over it.
+fn silhouette(p: &mut Painter, pl: &Place, parts: &[Part], coat: [f32; 4]) {
     for q in parts {
         p.line(pl.pt(q.a), pl.pt(q.b), q.r * pl.s + pl.ink, 0.6, WHITE);
     }
     for q in parts {
-        p.line(pl.pt(q.a), pl.pt(q.b), q.r * pl.s, 0.6, INK);
+        p.line(pl.pt(q.a), pl.pt(q.b), q.r * pl.s, 0.6, coat);
     }
 }
 
-/// The figure: the far legs, the body over them, the white cuts over both.
+/// The figure: the far legs, the body over them, the cuts over both, then what is cut off the body. The
+/// front cow of a group is the pale one, a white figure cut in black, the rest black cut in white.
 fn lay(p: &mut Painter, pl: &Place, f: &Fig) {
-    silhouette(p, pl, &f.far);
-    silhouette(p, pl, &f.body);
+    let (coat, cut) = if pl.pale { (WHITE, INK) } else { (INK, WHITE) };
+    silhouette(p, pl, &f.far, coat);
+    if pl.pale {
+        // a black line round her body, so the white figure keeps its shape over her far legs
+        for q in &f.body {
+            p.line(pl.pt(q.a), pl.pt(q.b), q.r * pl.s + pl.ink, 0.6, INK);
+        }
+        for q in &f.body {
+            p.line(pl.pt(q.a), pl.pt(q.b), q.r * pl.s, 0.6, WHITE);
+        }
+    } else {
+        silhouette(p, pl, &f.body, coat);
+    }
     for q in &f.cuts {
+        pl.line(p, q.a, q.b, q.r, cut);
+    }
+    for q in &f.free {
         pl.line(p, q.a, q.b, q.r, WHITE);
     }
 }
@@ -76,6 +91,7 @@ pub fn place(view: &View, deer: &Deer) -> Place {
         face: deer.face,
         ink: (s * 0.028).clamp(0.6 * view.ppp, 2.2 * view.ppp),
         min: 0.45 * view.ppp,
+        pale: deer.pale,
     }
 }
 

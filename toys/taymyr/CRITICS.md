@@ -52,3 +52,38 @@ Maker's answer: taken, all of it.
   resolved as the toy plays, after the ring's track is made).
 
 ## Round 3 · evidence at build 4f8a18c6 (2026-12-28 ET)
+A strong white-on-black engraved plate; reads as a crossing within a second; closer to bone engraving than before.
+Weakest: the landing. In ashore-detail two climbers overlap on the bank with doubled antlers; the big deer trotting
+away bottom right is a box torso on peg legs, cropped by the frame; the shake is a radiating sunburst, a cartoon pop,
+not water. Ranked: (1) the shake as falling drops or spray that follows the body; (2) climbers spaced so they don't
+sit on each other's backs; (3) the big near deer with real legs and its head in view; (4) the far slope still piles
+into a dense stack on the right of the hill; (5) the shingle is tidy ovals with highlight dashes, like a vector tool.
+Still not visible which deer is the front cow, though the rules say "Drag a leader". Words: "Who chooses where they
+cross?" slightly brochure-like; the museum's "Here the track carries the herd" coy, "Whatever waits on the far side"
+a little dramatic, "The herd's path south passes Khatanga" a filler fact. A tap on the far bank isn't in any film.
+Ship: no, close.
+
+Maker's answer: taken, all of it; the loop closes here (three rounds).
+- The shake: no rays. A spray of short drops hangs over the back and is flung off past the chest and rump, each cut
+  along its fall and lower in each drawing; the belly drips. All of it moves with the body.
+- The landing: those standing in the shallows or ashore keep room from each other (no longer only from those on land),
+  with more room under the camera, depth counting for less there and a harder push; each makes for its own place on
+  the bank. Measured by `examples/herd.rs -- 300 crowd` (box overlaps over a third, summed): the near bank 60 to 22.
+- The near deer go down the bank toward the camera and then out at the side, across the glass's foot in full view,
+  and leave once past the edge; none goes down past the camera's feet. Legs are jointed now: forearm or gaskin
+  tapering to the knee or the backward hock, a thin cannon, the fetlock, a sloping pastern, the broad hoof and dew
+  claw. The torso tucks up at the flank and deepens to the girth; the rump's bar and the tail's stub are gone.
+- The far slope: those coming down keep the room of their drawn size, and each keeps a lane of its own beside the
+  front cow's, so the file's sideways offsets no longer add up and carry its tail off the right of the hill; a group
+  comes over the ridge on a wider front, and the opening's second group comes down the middle. The slope's heaping
+  by the same measure, 1923 to 970.
+- The shingle: no stone drawn round; each a black lump known by two to four broken cuts across its lit top,
+  curved to its roundness, laid far to near.
+- The front cow is the group's one pale cow: a white figure cut in black, the only one, and she keeps her coat when
+  the lead passes on. The rules say so: "A cow goes in first, drawn pale here."
+- Words: the museum now reads "Here its sound is the herd's own: knee clicks, grunts and the river"; "the rest
+  follow it, even into danger" (Baskin's "in spite of danger"); "A crossing 8 km from the village, said to have
+  been used for 3,200 years."
+- `far.json` films a tap on the empty left of the slope, with the finger shown; a new group comes over there.
+- Found on the way: the glass-to-ground search swung on the steep slope and gave the ridge for any point high on
+  it (the view's own test failed); it halves now.

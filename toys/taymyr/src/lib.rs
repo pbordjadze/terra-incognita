@@ -430,7 +430,7 @@ impl Toy for Taymyr {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Wild reindeer of the Taymyr herd swim the Kheta, going south for the winter.",
-            "Who chooses where they cross? The cow in front. Once she starts, each follows the one ahead. The rules are above.",
+            "A cow goes in first, drawn pale here. Once she starts, each follows the one ahead. The rules are above.",
             "Drag a leader to steer them. Tap the far bank to bring more.",
         ]))
     }

@@ -204,34 +204,61 @@ fn near_bank(p: &mut Painter, v: &View) {
     }
 }
 
-/// The shingle the river leaves along its edge: each stone cut round in white, a nick of light on it.
+/// The shingle the river leaves along its edge, engraved as the slope's tussocks are: no stone drawn
+/// round, each known by the cuts across its lit top, curved to its roundness and broken, and by the black
+/// gap under it; the stones lie each at its own tilt and size, crowded at the water and thinning up the bank.
 fn shingle(p: &mut Painter, v: &View) {
     let k = v.ppp;
-    for i in 0..420u32 {
-        let z = NEAR_EDGE - 0.2 - 5.5 * h(i, 61).powf(1.6);
+    let depth = |i: u32| NEAR_EDGE - 0.2 - 5.5 * h(i, 61).powf(1.6);
+    // far to near, so a nearer stone lies over the one behind it
+    let mut stones: Vec<u32> = (0..360).collect();
+    stones.sort_by(|a, b| depth(*b).total_cmp(&depth(*a)));
+    for i in stones {
+        let z = depth(i);
         let hw = v.half_width(z) * 1.1;
         let x = (h(i, 62) * 2.0 - 1.0) * hw;
         let s = v.scale(z);
         let c = v.px(x, z, elevation(z));
-        let r = (0.05 + 0.1 * h(i, 63) * h(i, 63)) * s;
+        let r = (0.06 + 0.13 * h(i, 63) * h(i, 63)) * s;
         if r < 0.8 * k {
             continue;
         }
-        let long = r * (0.6 + 1.2 * h(i, 64));
-        let tilt = (h(i, 65) - 0.5) * 0.3 * long;
-        let (a, b) = ([c[0] - long, c[1] + tilt], [c[0] + long, c[1] - tilt]);
-        let w = (0.012 * s).clamp(0.5 * k, 1.6 * k);
-        p.line(a, b, r + w, 0.6, WHITE);
-        p.line(a, b, r, 0.6, INK);
-        if h(i, 66) < 0.6 {
-            let y = c[1] - r * 0.45;
-            p.line(
-                [c[0] - long * 0.4, y],
-                [c[0] + long * 0.1, y - r * 0.1],
-                w * 0.8,
-                0.6,
-                WHITE,
-            );
+        let long = r * (0.5 + 1.1 * h(i, 64));
+        let tilt = (h(i, 65) - 0.5) * 0.5;
+        let (ct, st) = (tilt.cos(), tilt.sin());
+        let at = |u: f32, w: f32| [c[0] + u * ct - w * st, c[1] + u * st + w * ct];
+        // the stone's body, black, a little lumpy: two strokes, so it hides the stones behind it
+        p.line(at(-long, 0.0), at(long * 0.6, -0.1 * r), r, 0.6, INK);
+        p.line(
+            at(-long * 0.3, 0.05 * r),
+            at(long, 0.15 * r),
+            r * 0.85,
+            0.6,
+            INK,
+        );
+        let w = (0.014 * s).clamp(0.5 * k, 1.5 * k);
+        // the cuts across its lit top: two to four, shorter toward the crown, each broken in places
+        let n = 2 + (h(i, 66) * 2.99) as u32;
+        for j in 0..n {
+            let f = j as f32 / n as f32;
+            let y = -r * (0.75 - 0.55 * f);
+            let half = long * (0.55 + 0.4 * f) * (0.8 + 0.3 * h(i * 5 + j, 67));
+            let lean = (h(i * 5 + j, 68) - 0.5) * 0.3 * long;
+            let a = at(-half + lean, y);
+            let b = at(half + lean, y + 0.1 * r);
+            if h(i * 5 + j, 69) < 0.3 {
+                // a break in the cut
+                let m = 0.35 + 0.3 * h(i * 5 + j, 70);
+                let ma = [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m];
+                let mb = [
+                    a[0] + (b[0] - a[0]) * (m + 0.12),
+                    a[1] + (b[1] - a[1]) * (m + 0.12),
+                ];
+                cut(p, a, ma, -0.08, w, 3, WHITE);
+                cut(p, mb, b, -0.08, w, 3, WHITE);
+            } else {
+                cut(p, a, b, -0.1, w, 4, WHITE);
+            }
         }
     }
 }

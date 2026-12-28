@@ -28,12 +28,14 @@ const fn part(a: [f32; 2], b: [f32; 2], r: f32) -> Part {
     Part { a, b, r }
 }
 
-/// A figure: the far legs, the body (one silhouette with the near legs), and the white cuts over it.
+/// A figure: the far legs, the body (one silhouette with the near legs), the cuts over it, and what is
+/// cut off the body (the antlers, the water thrown off), white whatever the coat.
 #[derive(Default)]
 pub struct Fig {
     pub far: Vec<Part>,
     pub body: Vec<Part>,
     pub cuts: Vec<Part>,
+    pub free: Vec<Part>,
 }
 
 impl Fig {
@@ -44,6 +46,7 @@ impl Fig {
             .iter_mut()
             .chain(&mut self.body)
             .chain(&mut self.cuts)
+            .chain(&mut self.free)
         {
             q.a[1] -= dy;
             q.b[1] -= dy;
@@ -52,6 +55,10 @@ impl Fig {
 
     fn cut(&mut self, a: [f32; 2], b: [f32; 2], r: f32) {
         self.cuts.push(part(a, b, r));
+    }
+
+    fn off(&mut self, a: [f32; 2], b: [f32; 2], r: f32) {
+        self.free.push(part(a, b, r));
     }
 }
 
@@ -106,30 +113,55 @@ fn rot(p: [f32; 2], c: [f32; 2], t: f32) -> [f32; 2] {
     [c[0] + x * co - y * s, c[1] + x * s + y * co]
 }
 
-/// A leg from `top`, swung by `swing` (radians, forward +), its lower half bent back by `bend`; `len` its
-/// whole length (m). Its knee and hoof.
-fn leg(top: [f32; 2], swing: f32, bend: f32, len: f32) -> ([f32; 2], [f32; 2]) {
-    let h = len * 0.5;
-    let knee = [top[0] + swing.sin() * h, top[1] - swing.cos() * h];
-    let low = swing - bend;
-    let hoof = [knee[0] + low.sin() * h, knee[1] - low.cos() * h];
-    (knee, hoof)
+/// A leg from `top`, swung by `swing` (radians, forward +), folded by `bend`; `len` its whole length
+/// (m). A foreleg's knee bends forward and its cannon swings back under it; a hind leg's hock points
+/// back and its cannon swings forward. Then the short pastern sloping forward to the hoof. Its joint
+/// (knee or hock), fetlock and hoof.
+fn leg(top: [f32; 2], swing: f32, bend: f32, len: f32, hind: bool) -> [[f32; 2]; 3] {
+    let down = |o: [f32; 2], a: f32, l: f32| [o[0] + a.sin() * l, o[1] - a.cos() * l];
+    let (upper, lower) = if hind {
+        (swing - 0.32, swing + 0.18 - bend * 0.7)
+    } else {
+        (swing + 0.05, swing - bend)
+    };
+    let joint = down(top, upper, len * 0.5);
+    let fet = down(joint, lower, len * 0.38);
+    let hoof = down(fet, lower + 0.75, len * 0.13);
+    [joint, fet, hoof]
 }
 
-/// A leg into the figure: far legs behind the body, near ones in its silhouette; a hind leg (`hind`)
-/// heavier in the haunch; the broad hoof, and its cut.
+/// A leg into the figure: far legs behind the body, near ones in its silhouette; the forearm or gaskin
+/// heavy and tapering to the joint, the thin cannon, the fetlock's knob and the broad hoof; on a near
+/// leg the cannon's cut and the dew claw.
 fn put_leg(f: &mut Fig, l: &Look, top: [f32; 2], swing: f32, bend: f32, far: bool, hind: bool) {
-    let (knee, hoof) = leg(top, swing, bend, l.legl * l.k);
+    let [joint, fet, hoof] = leg(top, swing, bend, l.legl * l.k, hind);
     let k = l.k;
     let list = if far { &mut f.far } else { &mut f.body };
-    let (ham, upper) = if hind { (0.13, 0.08) } else { (0.1, 0.065) };
-    list.push(part(top, lerp(top, knee, 0.55), ham * k));
-    list.push(part(top, knee, upper * k));
-    list.push(part(knee, hoof, 0.034 * k));
-    let toe = [hoof[0] + 0.07 * k, hoof[1] - 0.01 * k];
-    list.push(part(hoof, toe, 0.045 * k));
-    if !far {
-        f.cut(lerp(knee, hoof, 0.2), lerp(knee, hoof, 0.75), 0.01 * k);
+    let (ham, upper) = if hind { (0.14, 0.075) } else { (0.1, 0.06) };
+    list.push(part(top, lerp(top, joint, 0.45), ham * k));
+    list.push(part(
+        lerp(top, joint, 0.4),
+        lerp(top, joint, 0.75),
+        (ham + upper) * 0.5 * k,
+    ));
+    list.push(part(lerp(top, joint, 0.7), joint, upper * k));
+    list.push(part(joint, joint, 0.045 * k));
+    list.push(part(joint, fet, 0.03 * k));
+    list.push(part(fet, fet, 0.038 * k));
+    list.push(part(fet, hoof, 0.03 * k));
+    // the broad, spreading hoof, flat on the ground
+    let toe = [hoof[0] + 0.09 * k, hoof[1] - 0.012 * k];
+    list.push(part([hoof[0] - 0.02 * k, hoof[1]], toe, 0.04 * k));
+    if !far && l.fine {
+        f.cut(lerp(joint, fet, 0.15), lerp(joint, fet, 0.8), 0.009 * k);
+        // the dew claw behind the fetlock
+        f.cut(
+            [fet[0] - 0.05 * k, fet[1] - 0.04 * k],
+            [fet[0] - 0.08 * k, fet[1] - 0.09 * k],
+            0.012 * k,
+        );
+    } else if !far {
+        f.cut(lerp(joint, fet, 0.2), lerp(joint, fet, 0.75), 0.01 * k);
     }
 }
 
@@ -150,16 +182,16 @@ fn antler(f: &mut Fig, l: &Look, base: [f32; 2], lean: f32) {
     ]
     .map(|p| rot([base[0] + p[0] * k, base[1] + p[1] * k], base, lean));
     for s in pts.windows(2) {
-        f.cut(s[0], s[1], w);
+        f.off(s[0], s[1], w);
     }
     for (n, &i) in [3usize, 2, 4, 1].iter().take(l.tines).enumerate() {
         let len = (0.22 - 0.035 * n as f32) * k;
-        f.cut(pts[i], at(pts[i], lean + 0.55, len), w * 0.8);
+        f.off(pts[i], at(pts[i], lean + 0.55, len), w * 0.8);
     }
     let brow = at(pts[0], lean + 1.2, 0.06 * k);
     let tip = at(brow, lean + 0.2, 0.24 * l.ant);
-    f.cut(brow, tip, w * 0.9);
-    f.cut(tip, at(tip, lean - 1.3, 0.08 * l.ant), w * 0.8);
+    f.off(brow, tip, w * 0.9);
+    f.off(tip, at(tip, lean - 1.3, 0.08 * l.ant), w * 0.8);
 }
 
 /// Neck from `n0` at `a` (rad above the horizontal), the head, the ear and the antler. The eye's point.
@@ -214,11 +246,18 @@ fn torso(f: &mut Fig, l: &Look, hip: [f32; 2], sh: [f32; 2], a: f32) {
         |p: [f32; 2], s: f32, t: f32| [p[0] + up[0] * s + u[0] * t, p[1] + up[1] * s + u[1] * t];
     let rump = off(hip, -0.2 * k, 0.04 * k);
     let chest = off(sh, -0.24 * k, -0.06 * k);
+    // the round rump and croup, the flank tucked up before the hind leg, the barrel deepening to the
+    // girth behind the forelegs: not one even depth from end to end
     f.body
-        .push(part(rump, off(rump, -0.02 * k, 0.25 * k), 0.24 * k));
+        .push(part(rump, off(rump, 0.02 * k, 0.2 * k), 0.22 * k));
     f.body.push(part(
-        off(lerp(hip, sh, 0.3), -0.24 * k, 0.0),
-        off(lerp(hip, sh, 0.7), -0.26 * k, 0.0),
+        off(lerp(hip, sh, 0.22), -0.17 * k, 0.0),
+        off(lerp(hip, sh, 0.45), -0.2 * k, 0.0),
+        0.17 * k,
+    ));
+    f.body.push(part(
+        off(lerp(hip, sh, 0.45), -0.22 * k, 0.0),
+        off(lerp(hip, sh, 0.72), -0.27 * k, 0.0),
         0.22 * k,
     ));
     f.body
@@ -226,19 +265,23 @@ fn torso(f: &mut Fig, l: &Look, hip: [f32; 2], sh: [f32; 2], a: f32) {
     let hump = off(lerp(hip, sh, 0.8), -0.12 * k, 0.0);
     f.body
         .push(part(hump, off(hump, 0.0, 0.16 * k), l.hump * k));
-    let tail = off(hip, -0.08 * k, -0.24 * k);
+    // the short tail, tucked against the rump so its line runs on round the haunch
+    let tail = off(hip, -0.04 * k, -0.18 * k);
     f.body
-        .push(part(tail, off(tail, -0.1 * k, -0.04 * k), 0.045 * k));
+        .push(part(tail, off(tail, -0.09 * k, -0.04 * k), 0.035 * k));
     // the neck, thick at its root
     let n0 = off(sh, -0.12 * k, 0.04 * k);
     f.body.push(part(n0, at(n0, a, 0.22 * k), 0.17 * k));
     neck_head(f, l, at(n0, a, 0.1 * k), a);
-    // the pale rump under the tail
-    f.cut(
-        off(tail, -0.06 * k, 0.03 * k),
-        off(tail, -0.2 * k, 0.05 * k),
-        0.035 * k,
-    );
+    // the pale rump under the tail, in three short cuts following the haunch's round
+    for j in 0..3 {
+        let o = 0.04 * j as f32 * k;
+        f.cut(
+            off(tail, -0.05 * k - o, 0.06 * k + o * 0.6),
+            off(tail, -0.12 * k - o, 0.08 * k + o * 0.9),
+            (0.016 - 0.003 * j as f32) * k,
+        );
+    }
     if !l.fine {
         return;
     }
@@ -340,16 +383,41 @@ pub fn shake(l: &Look, d: usize) -> Fig {
         spine(sh),
         0.95 + l.neck + [0.0, 0.35, -0.25][d % 3],
     );
-    // the water thrown off, in flying cuts and drops
-    let c = [0.0, body_y + 0.2 * k];
+    // the river shaken off: a spray of drops hanging over the back and flung off past the chest and the
+    // rump, each a short cut along its fall, lower in each drawing, so the water falls with the body
+    // under it; none of it radiates from a point
+    let back = 0.2 * k;
     for i in 0..11 {
-        let a = 0.2 + i as f32 * 0.27 + d as f32 * 0.41 + l.hatch;
-        let r0 = (0.55 + 0.12 * (i % 3) as f32) * k;
-        let r1 = r0 + (0.15 + 0.1 * ((i + d) % 4) as f32) * k;
-        let p0 = at(c, a, r0);
-        f.cut(p0, at(c, a, r1), 0.014 * k);
-        let drop = at(c, a + 0.12, r1 + 0.12 * k);
-        f.cut(drop, drop, 0.022 * k);
+        let r = |m: f32| (l.hatch * m + i as f32 * 0.618).fract();
+        let t = -0.2 + 1.4 * (i as f32 + 0.6 * r(3.3)) / 11.0;
+        let o = lerp(hip, sh, t.clamp(0.0, 1.0));
+        let dir = if t < 0.5 { -1.0 } else { 1.0 };
+        // past an end it is out beyond the body, over it it hangs higher
+        let past = (t - t.clamp(0.0, 1.0)).abs() * (sh[0] - hip[0]).abs();
+        let fall = ((d as f32 + r(7.7) * 3.0) % 3.0) / 3.0 * 0.22 * k;
+        let up = if past > 0.0 {
+            0.05 * k
+        } else {
+            (0.1 + 0.22 * r(4.1)) * k
+        };
+        let x = o[0] + dir * (past + 0.05 * k * r(5.9));
+        let y = o[1] + back + up - fall;
+        let dx = dir * 0.35 * (0.6 + 0.4 * r(6.7));
+        let len = (0.05 + 0.04 * r(8.3)) * k;
+        let w = (0.011 + 0.005 * r(9.1)) * k;
+        f.off([x, y], [x + dx * len, y - len], w);
+        if r(10.3) < 0.5 {
+            // and a drop below it
+            let yy = y - len - (0.06 + 0.05 * r(11.9)) * k;
+            f.off([x + dx * len * 1.6, yy], [x + dx * len * 1.6, yy], w * 1.1);
+        }
+    }
+    // the belly still dripping
+    for i in 0..4 {
+        let r = |m: f32| (l.hatch * m + i as f32 * 0.41 + d as f32 * 0.53).fract();
+        let b = lerp(hip, sh, 0.2 + 0.6 * r(2.3));
+        let y = b[1] - 0.12 * k - (0.12 + 0.25 * r(3.7)) * k;
+        f.off([b[0], y], [b[0], y - 0.06 * k], 0.01 * k);
     }
     f
 }
@@ -381,12 +449,12 @@ pub fn climb(l: &Look, d: usize) -> Fig {
         let mut n = 0;
         while y > end && n < 3 {
             let len = (0.05 + 0.08 * r(11.0 + n as f32)) * k;
-            f.cut([x, y], [x + 0.015 * k, y - len], 0.009 * k);
+            f.off([x, y], [x + 0.015 * k, y - len], 0.009 * k);
             y -= len + (0.04 + 0.06 * r(13.0 + n as f32)) * k;
             n += 1;
         }
         // and a drop below
-        f.cut([x, y - 0.05 * k], [x, y - 0.05 * k], 0.014 * k);
+        f.off([x, y - 0.05 * k], [x, y - 0.05 * k], 0.014 * k);
     }
     f
 }

@@ -29,6 +29,8 @@ const ROOM: f32 = 1.6;
 const DEPTH: f32 = 0.4;
 /// How far up the near bank a reindeer climbs out (m), and how fast (m/s), before it shakes.
 pub const CLIMB: f32 = 2.5;
+/// How far out from the near bank the river shallows enough to stand in (m).
+pub const SHALLOWS: f32 = 6.0;
 const CLIMBING: f32 = 0.9;
 
 /// The rules, as the sheet's switches.
@@ -72,6 +74,8 @@ pub struct Deer {
     pub lead: Option<u16>,
     pub group: u16,
     pub leader: bool,
+    /// the group's pale cow, the one who led it in (she keeps her coat when the lead passes on)
+    pub pale: bool,
     /// where on the near bank it makes for (x), and the shake left after climbing out (s)
     pub land: f32,
     pub shake: f32,
@@ -91,6 +95,7 @@ impl Deer {
         lead: None,
         group: 0,
         leader: false,
+        pale: false,
         land: 0.0,
         shake: 0.0,
     };
@@ -128,6 +133,12 @@ pub struct Herd {
     next: f32,
     pub heard: Heard,
     view: View,
+}
+
+/// Afloat: swimming out in the river, not standing in the shallows or on land. Those afloat keep their
+/// room from each other, those standing from each other.
+fn afloat(d: &Deer) -> bool {
+    d.state == State::Swim && d.z >= NEAR_EDGE + SHALLOWS
 }
 
 impl Herd {
@@ -191,7 +202,7 @@ impl Herd {
             self.groups[g].entry = -0.3 * hw;
         }
         // the next group already partway down the slope, coming on
-        self.spawn_from(0.45 * hw, RIDGE - 30.0, 26, 0.0);
+        self.spawn_from(-0.08 * hw, RIDGE - 30.0, 26, 0.0);
         self.next = 30.0;
         self.run_in(seconds);
     }
@@ -241,11 +252,11 @@ impl Herd {
             } else {
                 2.2 * (0.5 + self.rand())
             };
-            let jx = (self.rand() - 0.5) * 5.0;
+            let jx = (self.rand() - 0.5) * 9.0;
             let seed = self.rand();
-            let ldx = (self.rand() - 0.5) * 7.0;
+            let ldx = (self.rand() - 0.5) * 11.0;
             self.deer[slot] = Deer {
-                x: x + jx + (k as f32 * 0.37).sin() * 3.5,
+                x: x + jx + (k as f32 * 0.37).sin() * 5.0,
                 z: z0 + back,
                 vx: 0.0,
                 vz: -WALK,
@@ -257,6 +268,7 @@ impl Herd {
                 lead: prev,
                 group: g as u16,
                 leader: k == 0,
+                pale: k == 0,
                 land: land + ldx,
                 shake: 0.0,
             };
@@ -331,8 +343,15 @@ impl Herd {
         let d = &self.deer[i];
         let gr = &self.groups[d.group as usize];
         if d.state == State::Ashore {
+            // off along the bank under the camera and out at the side, across the glass's foot in
+            // full view, not down past the camera's feet
             let out = if d.land >= 0.0 { 1.0 } else { -1.0 };
-            return (d.land * 1.5 + out * 4.0, Z_BOTTOM - 30.0);
+            let z = Z_BOTTOM + 2.0 + 3.0 * d.seed;
+            if d.z > z + 2.5 {
+                // first down the bank toward the camera, bearing a little out
+                return (d.land + out * 2.0, z - 1.0);
+            }
+            return (out * (self.view.half_width(z) + 9.0), z);
         }
         if d.leader {
             if let Some(f) = gr.finger {
@@ -369,12 +388,23 @@ impl Herd {
                 // a little to one side of the one in front, so the line is a ragged file, not a rope
                 // and each keeps a gap of its own, so the file is not spaced like a stair
                 // and on the slope, where depth closes up on the glass, wider still, so a group
-                // coming down spreads across the hill rather than standing in a column
-                let wide = if d.state == State::Bank { 2.4 } else { 1.0 };
+                // coming down spreads across the hill rather than standing in a column;
+                // and there, each also keeps to a lane of its own beside the front cow's, so
+                // the offsets down the file don't add up and carry the tail off the hill
+                let (wide, lane) = if d.state == State::Bank {
+                    let front = &self.deer[self.groups[d.group as usize].leader as usize];
+                    (3.0, Some(front.x + ((d.seed * 5.3).fract() - 0.5) * 36.0))
+                } else {
+                    (1.0, None)
+                };
                 let side = (d.seed - 0.5) * 4.5 * wide;
+                let tx = match lane {
+                    Some(x) => 0.35 * (l.x + side) + 0.65 * x,
+                    None => l.x + side,
+                };
                 let gap = GAP * (0.35 + 0.6 * (d.seed * 13.7).fract());
-                let dist = (l.x + side - d.x).hypot(l.z - d.z);
-                (l.x + side, l.z, ((dist - gap) / 1.5).clamp(0.0, 1.3))
+                let dist = (tx - d.x).hypot(l.z - d.z);
+                (tx, l.z, ((dist - gap) / 1.5).clamp(0.0, 1.3))
             }
             None => {
                 let (tx, tz) = self.own_target(i);
@@ -393,18 +423,33 @@ impl Herd {
         let (mut px, mut pz) = (0.0, 0.0);
         // drawn larger the farther off they are, so each keeps more room there; and a gap in depth
         // hardly parts two figures on the glass, so it counts for less than a gap across
-        let room = ROOM * crate::view::exag(d.z) * 1.2;
+        // and under the camera, where the figures are biggest and those landing together climb out
+        // side by side, more room still, so none stands on another's back
+        let landing = d.z < NEAR_EDGE + SHALLOWS;
+        // and on the far slope, where a figure is drawn three times its true size, the room of its drawing
+        let room = ROOM
+            * crate::view::exag(d.z)
+            * if landing {
+                2.1
+            } else if d.z > FAR_EDGE {
+                1.9
+            } else {
+                1.2
+            };
         let near = |j: usize| {
             let o = &self.deer[self.order[j] as usize];
-            (o.z - d.z).abs() < room / DEPTH
+            (o.z - d.z).abs() < room / (DEPTH * 0.75)
         };
         let mut j = at + 1;
         let look = |j: usize, px: &mut f32, pz: &mut f32| {
             let o = &self.deer[self.order[j] as usize];
-            if o.state == State::Gone || (o.state == State::Swim) != (d.state == State::Swim) {
+            if o.state == State::Gone || afloat(o) != afloat(d) {
                 return;
             }
-            let (dx, dz) = (d.x - o.x, (d.z - o.z) * DEPTH);
+            let (dx, dz) = (
+                d.x - o.x,
+                (d.z - o.z) * if landing { DEPTH * 0.75 } else { DEPTH },
+            );
             let r = dx.hypot(dz);
             if r < room {
                 // stacked exactly: part them by their seeds
@@ -413,7 +458,7 @@ impl Herd {
                 } else {
                     (if d.seed > o.seed { 1.0 } else { -1.0 }, 0.0)
                 };
-                let push = (room - r) / room * 3.4;
+                let push = (room - r) / room * if landing { 8.0 } else { 3.4 };
                 *px += ux * push;
                 *pz += uz * push * 0.5;
             }
@@ -574,7 +619,14 @@ impl Herd {
             }
             let wide = self.view.half_width(d.z.max(Z_BOTTOM)) + 6.0;
             let bad = !(d.x.is_finite() && d.z.is_finite());
-            if bad || d.z < Z_BOTTOM - 6.0 || d.x.abs() > wide.max(140.0) || d.z > RIDGE + 400.0 {
+            let out = d.state == State::Ashore
+                && d.x.abs() > self.view.half_width(d.z.max(Z_BOTTOM)) + 4.0;
+            if bad
+                || out
+                || d.z < Z_BOTTOM - 6.0
+                || d.x.abs() > wide.max(140.0)
+                || d.z > RIDGE + 400.0
+            {
                 self.remove(i);
             }
         }

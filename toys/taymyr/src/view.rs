@@ -84,22 +84,20 @@ impl View {
 
     /// The ground under a point of the glass (px): its `(x, z)`, the far slope's height allowed for.
     pub fn ground(&self, p: [f32; 2]) -> (f32, f32) {
-        let below = p[1] - self.yh;
-        let mut z = if below > 1.0 {
-            self.f * CAM_H / below
-        } else {
-            RIDGE
-        };
-        for _ in 0..6 {
-            let b = below.max(1.0);
-            z = (self.f * (CAM_H - elevation(z)) / b).clamp(Z_BOTTOM, RIDGE);
-            if below <= 1.0 {
-                z = RIDGE;
+        // the glass's height of the ground falls steadily with distance, the slope's rise and all, so
+        // halving finds it (a fixed point of the height swings on the steep slope and never settles)
+        let y = |z: f32| self.yh + self.f * (CAM_H - elevation(z)) / z;
+        let (mut lo, mut hi) = (Z_BOTTOM, RIDGE);
+        let py = if p[1].is_finite() { p[1] } else { 0.0 };
+        for _ in 0..32 {
+            let mid = 0.5 * (lo + hi);
+            if y(mid) > py {
+                lo = mid;
+            } else {
+                hi = mid;
             }
         }
-        if !z.is_finite() {
-            z = RIDGE;
-        }
+        let z = 0.5 * (lo + hi);
         let x = (p[0] - self.w * 0.5) * z / self.f;
         (if x.is_finite() { x } else { 0.0 }, z)
     }

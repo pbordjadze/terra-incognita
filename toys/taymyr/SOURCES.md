@@ -37,7 +37,7 @@ fetches. What is ours (invented, or a choice where the sources are silent) is sa
 larches, group sizes (18 to 52), how long a group mills at the water before its cow steps in (6 to 18 s),
 the gap a follower keeps (2.3 m), the speeds on land, and time run three times faster than the real
 crossing so a crossing lasts under a minute. With the hollow hair switched off the swimmers ride low and
-slow to 1 m/s: the sources say the hair holds them up, not by how much. The low sun over the ridge is ours. Nothing of the hunts at the crossings is shown.
+slow to 1 m/s: the sources say the hair holds them up, not by how much. The low sun over the ridge is ours, and so is the front cow drawn pale: the sources say a cow leads, not how she looks; she is drawn so you can find her, and keeps her coat when the lead passes on. Nothing of the hunts at the crossings is shown.
 
 ## The look: The Samoyed Boy (Самоедский мальчик, 1928)
 

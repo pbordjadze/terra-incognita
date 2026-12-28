@@ -16,7 +16,7 @@ pub fn exhibits() -> Vec<Exhibit> {
         Exhibit::sound(
             "The film's sound version",
             "Leonid Polovinkin, 1931",
-            "Silent in 1928, given a score on its optical track in 1931. Here the track carries the herd.",
+            "Silent in 1928, given a score on its optical track in 1931. Here its sound is the herd's own: knee clicks, grunts and the river.",
         )
         .see(
             "Read about the film",
@@ -25,7 +25,7 @@ pub fn exhibits() -> Vec<Exhibit> {
         Exhibit::real(
             "Reindeer at the river crossings",
             "Leonid Baskin, Rangifer, 2003",
-            "Once a leader starts across, the rest follow it, whatever waits on the far side.",
+            "Once a leader starts across, the rest follow it, even into danger.",
         )
         .see(
             "Read Baskin's paper",
@@ -34,7 +34,7 @@ pub fn exhibits() -> Vec<Exhibit> {
         Exhibit::place(
             "The Kheta near Katyryk, Taymyr, Russia",
             "August and September",
-            "A crossing said to be 3,200 years old. The herd's path south passes Khatanga.",
+            "A crossing 8 km from the village, said to have been used for 3,200 years.",
         )
         .see(
             "Read WWF on the Taymyr herd",
