@@ -428,7 +428,7 @@ impl Toy for Sheepdogs {
             Exhibit::place(
                 "Bala, Gwynedd, Wales",
                 "Garth Coch, about a mile from the town, 1873",
-                "A Scot, James Thomson, won the first trial with his dog Tweed. Sheepdog trials are still run round Bala every summer.",
+                "Ten dogs ran, each on three Welsh mountain sheep. A Scot, Jamie Thomson, won with Tweed, a small black and tan dog.",
             )
             .see("Read about trials", "https://en.wikipedia.org/wiki/Sheepdog_trial"),
         ]

@@ -4,7 +4,7 @@
 //! says what is attested and what is ours): an underscore of hymn-tune chords on the flutes that hurries
 //! when the dogs run, the handlers' whistles played on the piccolo (each its own, the commands real ones:
 //! a rise for "walk up", a falling note "lie down", the two flanks' calls), every frightened sheep a bleat
-//! on the vox humana with the tremulant on (the stop famous for sounding like one), a soft note on the
+//! on the vox humana with the tremulant on and shaken, a soft note on the
 //! diapason for every sheep penned, climbing; the count-in on the pedal, a cadence for a round, a fanfare
 //! for the match. Under it the hall's air and the projector running.
 //!
@@ -100,7 +100,8 @@ impl Sound {
         for k in 0..2 {
             self.last[k] = (self.last[k] - 1.0 / 60.0).max(0.0);
             if mine[k] && on && flank[k].abs() > 0.8 && run[k] > 6.0 && self.last[k] <= 0.0 {
-                self.push(Hit::Whistle(k, if flank[k] > 0.0 { 2 } else { 3 }));
+                // (a swing counter-clockwise round the flock is "away", clockwise "come bye")
+                self.push(Hit::Whistle(k, if flank[k] > 0.0 { 3 } else { 2 }));
                 self.last[k] = 1.6;
             }
         }

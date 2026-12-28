@@ -182,10 +182,10 @@ impl<'a> Pen<'a> {
         bumps: usize,
         bump: f64,
     ) {
-        let n = if bumps > 0 { bumps * 4 } else { 20 };
+        let round = ((a.max(b) * self.sheet.s) / (2.5 * self.ppp())).clamp(16.0, 60.0) as usize;
+        let n = if bumps > 0 { bumps * 6 } else { round }.min(60);
         let start = self.rng.unit() * std::f64::consts::TAU;
         let mut pts = [[0.0; 2]; 65];
-        let n = n.min(60);
         for (k, q) in pts.iter_mut().enumerate().take(n + 2) {
             let th = start + k as f64 / n as f64 * std::f64::consts::TAU;
             let wool = if bumps > 0 {
@@ -196,7 +196,6 @@ impl<'a> Pen<'a> {
             *q = at(c, f, a * wool * th.cos(), b * wool * th.sin());
         }
         // (a hand closes the loop by running a little past where it began)
-        let pts = pts;
         self.path(&pts[..n + 2], weight);
     }
 

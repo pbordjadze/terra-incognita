@@ -178,7 +178,8 @@ pub struct Dog {
     /// lying down (the handler's "lie down": the finger lifted)
     pub down: bool,
     pub stride: f64,
-    /// which way it last swung round the flock (+1 clockwise on the field, -1 the other way), and how hard
+    /// which way it last swung round the flock (+1 counter-clockwise, "away"; -1 clockwise, "come bye"),
+    /// fading after the swing
     pub flank: f64,
 }
 

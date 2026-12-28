@@ -189,7 +189,7 @@ pub fn sheep(pen: &mut Pen, s: &SheepPose) {
     }
     let tone = if s.black { 0.0 } else { 1.0 };
     pen.fill(c, f, (0.62) * Z, (0.42) * Z, tone);
-    pen.outline(c, f, (0.6) * Z, (0.4) * Z, 1.2, 7, 0.1);
+    pen.outline(c, f, (0.6) * Z, (0.4) * Z, 1.2, 8, 0.17);
     // the head, out in front; its ears either side
     let h = atz(c, f, 0.68, 0.0);
     pen.fill(h, f, (0.2) * Z, (0.15) * Z, if s.black { 0.0 } else { 1.0 });
