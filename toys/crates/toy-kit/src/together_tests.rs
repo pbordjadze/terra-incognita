@@ -186,3 +186,64 @@ fn asks_read_as_json() {
         r#"{"op":"close"}"#
     );
 }
+
+#[test]
+fn a_phone_whose_socket_died_quietly_gets_its_seat_back() {
+    let (mut a, mut b) = (Line::default(), Line::default());
+    let mut relay = Relay::new(0.05);
+    a.ask(Ask::Start, Some(&game()));
+    b.ask(Ask::Join(a.code().unwrap().into()), Some(&game()));
+    run(&mut relay, &mut [&mut a, &mut b], 0.0, 1.0);
+    // b's socket dies with no close reaching the relay: the room of two still holds its seat
+    relay.vanish(1, 1.0);
+    run(&mut relay, &mut [&mut a, &mut b], 1.0, 8.0);
+    assert_ne!(
+        b.state(),
+        State::Full,
+        "a refusal while coming back is tried again"
+    );
+    assert_eq!(a.here(), &[0, 1], "the relay doesn't know yet");
+    // a pings; the dead seat goes quiet, and b's next try takes it
+    run(&mut relay, &mut [&mut a, &mut b], 8.0, 70.0);
+    assert_eq!(b.state(), State::Open);
+    assert_eq!(b.me(), Some(1));
+    assert_eq!(a.here(), &[0, 1]);
+    assert!(a.take().is_empty(), "pings and pongs are no one's text");
+}
+
+#[test]
+fn an_open_line_pings_and_the_pong_is_nothing() {
+    let mut a = Line::default();
+    a.tick(0.0, Some(&game()));
+    a.ask(Ask::Start, Some(&game()));
+    a.ask(Ask::Got(r#"{"you":0,"here":[0]}"#.into()), Some(&game()));
+    let _ = a.take_ops();
+    a.tick(PING + 0.5, Some(&game()));
+    let ops = a.take_ops();
+    assert!(ops.contains(&Op::Send {
+        text: PING_TEXT.into()
+    }));
+    a.ask(Ask::Got("pong".into()), Some(&game()));
+    assert!(a.take().is_empty() && a.take_news().iter().all(|n| *n == News::Joined(0)));
+}
+
+#[test]
+fn a_mistyped_code_says_so_and_an_open_game_ignores_it() {
+    let mut a = Line::default();
+    a.ask(Ask::Join("AEIO".into()), Some(&game()));
+    assert_eq!(
+        a.state(),
+        State::Full,
+        "the frames say: full, or its code is wrong"
+    );
+    a.ask(Ask::Start, Some(&game()));
+    a.ask(Ask::Got(r#"{"you":0,"here":[0]}"#.into()), Some(&game()));
+    a.ask(Ask::Join("XX".into()), Some(&game()));
+    assert_eq!(a.state(), State::Open);
+}
+
+#[test]
+fn game_ids_are_the_relays_lowercase() {
+    assert_eq!(Together::new("Tides", 2).game, "tides");
+    assert_eq!(path("Tides_x", "BKTW", 9), "/v1/tidesx/BKTW?most=8");
+}
