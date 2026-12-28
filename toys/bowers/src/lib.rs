@@ -10,19 +10,26 @@
 //! laid over live-action film of the bush on an aerial-image stand. The forest floor is a photographed
 //! plate projected from beneath (`plate.wgsl` makes it, `camera.wgsl` projects it: weave, grain, the sun's
 //! flecks, the field lens's hot spot), and every animal is a cel, inked and painted (`cels.rs`), drawn
-//! twelve times a second and shot on twos over a plate that runs at twenty-four. The sound is a small
-//! studio band and the birds' own calls on a mono optical track (`sound.rs`).
+//! twelve times a second and shot on twos over a plate that runs at twenty-four; the camera photographs
+//! the two together (`stand.rs`), through one negative and print, and closes its iris on the court she
+//! chooses. Each player's colour is the field's: their male's leg bands, and the flagging tape on the stake
+//! by their bower where her choices are tied (`marks.rs`). The sound is a small studio band and the birds'
+//! own calls on a mono optical track (`sound.rs`).
 
+pub mod birds;
 pub mod cels;
 pub mod game;
+pub mod marks;
 pub mod sound;
+pub mod stand;
 
-use cels::{Pen, Pose};
+use birds::Pose;
+use cels::Pen;
 use game::{At, Ev, Game, FEMALE_IN, ROUND};
 use sound::{Hit, Sound};
+use stand::Stand;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::chrome::Haptic;
-use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
 use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
@@ -45,8 +52,7 @@ pub struct Bowers {
     m: Match,
     sound: Sound,
     painter: Painter,
-    cels: Layer,
-    plate: Layer,
+    stand: Stand,
     plate_shader: Backdrop,
     camera: Backdrop,
     plate_made: bool,
@@ -55,6 +61,11 @@ pub struct Bowers {
     fingers: [Option<(u64, [f64; 2])>; 2],
     /// before anyone plays: the birds' own round's clock
     self_t: f64,
+    /// each seat's score as last seen, and when its newest round was won (for its tape's unrolling)
+    seen: [u32; 2],
+    won_at: [f64; 2],
+    /// the camera's iris: its middle (points), its radius (points) and how far it is closed
+    iris: ([f64; 2], f64, f64),
     t: f64,
     size: [u32; 2],
     ppp: f64,
@@ -69,15 +80,68 @@ impl Bowers {
         ]
     }
 
-    fn plate_size(size: [u32; 2]) -> [u32; 2] {
-        [(size[0] / 2).max(1), (size[1] / 2).max(1)]
+    fn layers(ctx: &Ctx, size: [u32; 2]) -> (Stand, Backdrop) {
+        let stand = Stand::new(&ctx.gpu, size);
+        let camera = Backdrop::textured(&ctx.gpu, "bowers camera", CAMERA, &stand.view);
+        (stand, camera)
     }
 
-    fn layers(ctx: &Ctx, size: [u32; 2]) -> (Layer, Layer, Backdrop) {
-        let cels = Layer::new(&ctx.gpu, size);
-        let plate = Layer::new(&ctx.gpu, Self::plate_size(size));
-        let camera = Backdrop::textured(&ctx.gpu, "bowers camera", CAMERA, &plate.view);
-        (cels, plate, camera)
+    /// Each seat's newest won round noted (its tape unrolls from then).
+    fn note_scores(&mut self) {
+        for s in 0..2 {
+            let now = self.m.scores().get(s).copied().unwrap_or(0);
+            if now > self.seen[s] {
+                self.won_at[s] = self.t;
+            }
+            self.seen[s] = now;
+        }
+    }
+
+    /// Where the camera's iris should be: closed down round the court the female chose while her choice
+    /// stands, further for the match's winner, open otherwise.
+    fn iris_to(&self) -> Option<(usize, f64, f64)> {
+        match self.m.stage() {
+            Stage::Point {
+                outcome: Outcome::Seat(s),
+                ..
+            } => Some((s, 0.9, 0.62)),
+            Stage::Won {
+                outcome: Outcome::Seat(s),
+                ..
+            } => Some((s, 0.75, 0.78)),
+            Stage::Ready => self
+                .game
+                .female
+                .and_then(|f| f.visiting)
+                .map(|s| (s, 1.0, 0.4)),
+            _ => None,
+        }
+    }
+
+    fn iris_step(&mut self, dt: f64) {
+        let k = 1.0 - (-dt * 3.0).exp();
+        let to = self.iris_to();
+        let (c, r, a) = &mut self.iris;
+        match to {
+            Some((s, wide, shut)) => {
+                let b = &self.game.bowers[s];
+                let [w, h] = b.seat.size();
+                // round the court and the bird on it, the stake's tapes inside
+                let to = b
+                    .seat
+                    .to_screen([b.court[0] - 20.0, (b.court[1] + b.bower[1]) * 0.5]);
+                let rr = w.min(h) * 0.5 * wide;
+                if *a < 0.02 {
+                    *c = to;
+                    *r = rr * 1.6;
+                }
+                c[0] += (to[0] - c[0]) * k;
+                c[1] += (to[1] - c[1]) * k;
+                *r += (rr - *r) * k;
+                *a += (shut - *a) * k;
+            }
+            None => *a += (0.0 - *a) * k,
+        }
     }
 
     /// The match's events, sounded and felt.
@@ -153,11 +217,11 @@ impl Bowers {
         self.game.run(dt, self.t, playing);
     }
 
-    fn paint_cels(&mut self, ctx: &mut Ctx) {
+    fn paint_cels(&mut self, ctx: &mut Ctx, drawing: u32) {
         let ppp = self.ppp;
         let g = &self.game;
         let p = &mut self.painter;
-        let ink = 0.9;
+        let stage = self.m.stage();
         for s in 0..2 {
             cels::court(p, g, s, ppp);
         }
@@ -167,17 +231,35 @@ impl Bowers {
             }
         }
         for s in 0..2 {
-            cels::walls(p, g, s, ppp, ink);
+            cels::walls(p, g, s, ppp, 0.7);
+        }
+        let first_to = self.m.rules().first_to;
+        let shown = |s: usize| {
+            if stage == Stage::Ready {
+                0
+            } else {
+                self.m.scores().get(s).copied().unwrap_or(0)
+            }
+        };
+        for s in 0..2 {
+            // her choice's tape unrolls once she is on his court
+            let unroll = (self.t - self.won_at[s] - 0.5) / 0.7;
+            marks::stake(p, g, s, (shown(s), first_to), unroll, self.t, ppp);
+        }
+        let waiting = matches!(stage, Stage::Ready | Stage::Countdown { .. });
+        for s in 0..2 {
+            marks::ring(p, g, s, waiting, self.t, ppp);
         }
         for s in 0..2 {
             let b = &g.birds[s];
             let seat = g.bowers[s].seat;
-            let pen = Pen::new(b.p, &seat, ppp, 1.5, b.face);
+            let pen = Pen::new(b.p, &seat, ppp, 1.6, b.face).drawing(drawing);
             let holding = b.carrying.and_then(|i| g.items.get(i)).map(|i| i.kind);
-            cels::male(p, &pen, Pose::of(b, self.t), holding, ink);
+            let pose = Pose::of(b, self.t, drawing);
+            birds::male(p, &pen, pose, holding, marks::TAPE[s]);
         }
         if let Some(f) = &g.female {
-            cels::female_at(p, f, g, self.t, ppp, ink);
+            birds::female_at(p, f, g, ppp, drawing);
         }
         for it in &g.items {
             if matches!(it.at, At::Falling(_)) {
@@ -187,23 +269,24 @@ impl Bowers {
         for r in &g.rosellas {
             // upright for whoever's half it is over
             let seat = g.bowers[usize::from(g.bowers[1].seat.contains(r.p))].seat;
-            cels::rosella(p, r, &seat, ppp, ink);
+            birds::rosella(p, r, &seat, ppp, drawing);
         }
-        let first_to = self.m.rules().first_to;
-        if self.m.stage() != Stage::Ready {
-            cels::tallies(p, g, self.m.scores(), first_to, ppp);
-        }
-        if let Stage::Countdown { left } = self.m.stage() {
+        if let Stage::Countdown { left } = stage {
             cels::count_in(p, g.size, left.ceil().max(0.0) as u32, ppp);
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        let size = [
+            self.stand.cels[0],
+            self.stand.cels[1] + self.stand.plate_size[1],
+        ];
         self.painter.render(
             &ctx.gpu,
             &mut enc,
-            &self.cels.view,
-            self.cels.size,
+            &self.stand.view,
+            size,
             Some([0.0, 0.0, 0.0, 0.0]),
         );
+        self.stand.lay_plate(&mut enc);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -218,8 +301,8 @@ impl Bowers {
         self.plate_shader.render(
             &ctx.gpu,
             &mut enc,
-            &self.plate.view,
-            self.plate.size,
+            &self.stand.plate_view,
+            self.stand.plate_size,
             &params,
         );
         ctx.gpu.queue.submit([enc.finish()]);
@@ -248,7 +331,7 @@ impl Toy for Bowers {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let ppp = ctx.ppp.max(0.1);
         let points = [size[0] as f64 / ppp, size[1] as f64 / ppp];
-        let (cels, plate, camera) = Self::layers(ctx, size);
+        let (stand, camera) = Self::layers(ctx, size);
         let mut game = Game::new(points);
         // it opens a few seconds into the birds' own round: both already out fetching
         for k in 0..240 {
@@ -261,14 +344,16 @@ impl Toy for Bowers {
             m: Match::new(rules()),
             sound: Sound::default(),
             painter: Painter::new(&ctx.gpu),
-            cels,
-            plate,
+            stand,
             plate_shader: Backdrop::new(&ctx.gpu, "bowers plate", PLATE),
             camera,
             plate_made: false,
             drawn: None,
             fingers: [None; 2],
             self_t: t0,
+            seen: [0; 2],
+            won_at: [-10.0; 2],
+            iris: ([points[0] * 0.5, points[1] * 0.5], 100.0, 0.0),
             t: t0,
             size,
             ppp,
@@ -283,8 +368,8 @@ impl Toy for Bowers {
     fn resize(&mut self, ctx: &mut Ctx) {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp.max(0.1);
-        let (cels, plate, camera) = Self::layers(ctx, self.size);
-        (self.cels, self.plate, self.camera) = (cels, plate, camera);
+        let (stand, camera) = Self::layers(ctx, self.size);
+        (self.stand, self.camera) = (stand, camera);
         self.plate_made = false;
         self.drawn = None;
         self.game.resize(self.points());
@@ -370,6 +455,8 @@ impl Toy for Bowers {
         }
         self.game.sane();
         self.floor_events(ctx);
+        self.note_scores();
+        self.iris_step(dt);
         let ears = &self.sound.ears;
         for s in 0..2 {
             let b = &self.game.birds[s];
@@ -395,31 +482,32 @@ impl Toy for Bowers {
         }
         let d = (self.t * DRAWINGS).floor() as i64;
         if self.drawn != Some(d) {
-            self.paint_cels(ctx);
+            self.paint_cels(ctx, d as u32);
             self.drawn = Some(d);
         }
         let e = (self.t * FRAMES).floor();
         let mut r = game::Rng::new(e as u64 ^ 0x5EED);
         let k = if self.still { 0.0 } else { self.ppp * 0.5 };
+        let (c, ir, shut) = self.iris;
+        let px = |v: f64| (v * self.ppp) as f32;
         let params = BackdropParams {
             time: (self.t % 10_000.0) as f32,
             scale: 1.0,
-            center: [0.0, 0.0],
+            center: [px(c[0]), px(c[1])],
             p: [
                 (r.signed() * k) as f32,
                 (r.signed() * k * 0.7) as f32,
-                0.0,
+                px(ir),
                 (e % 100_000.0) as f32,
                 self.ppp as f32,
                 if self.still { 1.0 } else { 0.0 },
-                0.0,
-                0.0,
+                shut as f32,
+                px(60.0),
             ],
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.camera
             .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], &params);
-        self.cels.composite(&mut enc, target);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -484,7 +572,7 @@ impl Toy for Bowers {
             "Satin bowerbirds in the Bunya Mountains lay blue things on the court of their bower, and steal them from each other's.",
             "A male at home flies at a thief, who drops what he holds. Which court does the female visit? The one with the most blue.",
             "The rules are above.",
-            "Hold your half and drag: your bird follows. Lift, and he flies home to guard.",
+            "Hold your half and drag: your bird, banded in your colour, follows. Lift, and he flies home to guard. Each round she chooses you is tied on your stake.",
         ]))
     }
 
@@ -515,7 +603,7 @@ impl Toy for Bowers {
 /// A duel, first to three, each round's result standing long enough for her visit to be seen.
 fn rules() -> Rules {
     Rules {
-        point_pause: 3.2,
+        point_pause: 4.4,
         ..Rules::duel()
     }
 }

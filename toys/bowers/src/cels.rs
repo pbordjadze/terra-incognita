@@ -1,42 +1,41 @@
-//! The cels: everything that moves, hand-painted in flat colour inside an ink line, as Gross's studio
-//! painted Dot and the Kangaroo's animals on cels to lay over the photographed bush. Each figure is
-//! painted the studio's way round: the ink line traced first, then the colours filled inside it from the
-//! back of the cel, so a line shows only where a figure meets the plate behind it. A figure is drawn
-//! upright for the player it belongs to (its seat's own up), so each player's bird stands the right way up
-//! in their own half and stands on its head when it raids the other's.
+//! The cels: everything that moves, hand-painted in flat colour inside an inked line, as Gross's studio
+//! (its tracers and painters) put Dot and the Kangaroo's animals on cels to lay over the photographed bush.
+//! Each figure is painted the studio's way round: the line traced first, then the colours filled inside
+//! it from the back of the cel, so a line shows only where a figure meets the plate behind it. The line is
+//! traced in a dark of the figure's own colour (a "self-coloured" line, as soft characters were inked),
+//! thin where the light falls on a figure and heavier under it, and it is traced again for each drawing,
+//! so it shimmers a hair between drawings as a hand-traced line does. The colours are cel paint's: a body
+//! colour, its shadow tone and its highlight, each a flat shape.
+//! A figure is drawn upright for the player it belongs to (its seat's own up), so each player's bird stands
+//! the right way up in their own half and stands on its head when it raids the other's.
 
-use crate::game::{At, Bird, Female, Game, Item, Kind, Rosella};
+use crate::game::{At, Game, Item, Kind};
 use toy_kit::paint::Painter;
 use toy_kit::seats::Seat;
 
 pub type Rgba = [f32; 4];
 
 pub const INK: Rgba = [0.07, 0.05, 0.07, 1.0];
-const SHADOW: Rgba = [0.05, 0.04, 0.02, 0.28];
-const BODY: Rgba = [0.10, 0.09, 0.21, 1.0];
-const SHEEN: Rgba = [0.25, 0.24, 0.52, 1.0];
-const IRIS: Rgba = [0.58, 0.58, 1.0, 1.0];
-const BILL: Rgba = [0.90, 0.85, 0.56, 1.0];
-const LEGS: Rgba = [0.82, 0.76, 0.58, 1.0];
-const OLIVE: Rgba = [0.44, 0.50, 0.25, 1.0];
-const CREAM: Rgba = [0.90, 0.88, 0.74, 1.0];
-const SCALLOP: Rgba = [0.46, 0.42, 0.30, 1.0];
-const RUFOUS: Rgba = [0.55, 0.42, 0.22, 1.0];
+pub const SHADOW: Rgba = [0.05, 0.04, 0.02, 0.30];
 const STICK: Rgba = [0.64, 0.54, 0.35, 1.0];
 const STICK_DARK: Rgba = [0.38, 0.31, 0.20, 1.0];
+const STICK_LINE: Rgba = [0.22, 0.15, 0.08, 1.0];
 const STRAW: Rgba = [0.86, 0.79, 0.50, 1.0];
 const STRAW_DARK: Rgba = [0.70, 0.60, 0.33, 1.0];
-const BLUE: Rgba = [0.17, 0.43, 0.88, 1.0];
-const NAVY: Rgba = [0.08, 0.20, 0.52, 1.0];
-const PALE_BLUE: Rgba = [0.58, 0.75, 0.99, 1.0];
-const BERRY: Rgba = [0.20, 0.24, 0.64, 1.0];
-const PETAL: Rgba = [0.42, 0.47, 0.96, 1.0];
-const YOLK: Rgba = [0.96, 0.90, 0.58, 1.0];
-const LEAF: Rgba = [0.93, 0.73, 0.19, 1.0];
-const SHELL: Rgba = [0.93, 0.89, 0.79, 1.0];
-const SHELL_LINE: Rgba = [0.58, 0.48, 0.38, 1.0];
-const CRIMSON: Rgba = [0.82, 0.11, 0.13, 1.0];
-const CHEEK: Rgba = [0.38, 0.58, 0.96, 1.0];
+const STRAW_LINE: Rgba = [0.40, 0.31, 0.14, 1.0];
+// the blue things: one cel blue with its shadow tone, its highlight and its dark line
+const BLUE: Rgba = [0.13, 0.42, 0.95, 1.0];
+const BLUE_TONE: Rgba = [0.07, 0.25, 0.70, 1.0];
+const BLUE_LIGHT: Rgba = [0.62, 0.84, 1.0, 1.0];
+const BLUE_LINE: Rgba = [0.03, 0.08, 0.30, 1.0];
+const PETAL: Rgba = [0.40, 0.48, 1.0, 1.0];
+const YOLK: Rgba = [0.98, 0.92, 0.60, 1.0];
+const LEAF: Rgba = [0.80, 0.66, 0.20, 1.0];
+const LEAF_TONE: Rgba = [0.62, 0.48, 0.14, 1.0];
+const LEAF_LINE: Rgba = [0.30, 0.20, 0.06, 1.0];
+const SHELL: Rgba = [0.86, 0.76, 0.56, 1.0];
+const SHELL_BAND: Rgba = [0.48, 0.30, 0.16, 1.0];
+const SHELL_LINE: Rgba = [0.24, 0.14, 0.07, 1.0];
 
 /// One shape of a figure, in its own units (x forward, y up).
 #[derive(Clone, Copy)]
@@ -53,7 +52,9 @@ pub struct Pen {
     right: [f32; 2],
     up: [f32; 2],
     /// pixels a unit
-    s: f32,
+    pub s: f32,
+    /// which drawing this is (the line is traced anew for each)
+    boil: u32,
 }
 
 impl Pen {
@@ -67,30 +68,51 @@ impl Pen {
             right: [-up[1] * f, up[0] * f],
             up,
             s: (s * ppp) as f32,
+            boil: 0,
         }
     }
-    fn at(&self, q: [f32; 2]) -> [f32; 2] {
+    /// For drawing number `d`: its line traced anew.
+    pub fn drawing(mut self, d: u32) -> Pen {
+        self.boil = d;
+        self
+    }
+    pub fn at(&self, q: [f32; 2]) -> [f32; 2] {
         [
             self.o[0] + (self.right[0] * q[0] + self.up[0] * q[1]) * self.s,
             self.o[1] + (self.right[1] * q[0] + self.up[1] * q[1]) * self.s,
         ]
     }
+    /// A hand's wobble for shape `k` of this drawing (units, about a fifth of one).
+    fn wobble(&self, k: usize) -> [f32; 2] {
+        let mut h = (self.boil as u64)
+            .wrapping_mul(0x9E37_79B9)
+            .wrapping_add(k as u64 * 0x85EB_CA6B);
+        h ^= h >> 15;
+        h = h.wrapping_mul(0x2C1B_3C6D);
+        h ^= h >> 12;
+        let a = (h & 0xFFFF) as f32 / 65535.0 - 0.5;
+        let b = ((h >> 16) & 0xFFFF) as f32 / 65535.0 - 0.5;
+        [a * 0.4, b * 0.4]
+    }
 }
 
-/// A figure being painted: its shapes, inked and filled together.
-struct Fig {
-    shapes: [Sh; 48],
+/// A figure being painted: its shapes, traced and filled together.
+pub struct Fig {
+    shapes: [Sh; 64],
     n: usize,
-    /// shapes from here on are painted lines inside the figure, not inked round
+    /// shapes from here on are painted inside the figure, not traced round
     inner: usize,
+    /// the line's colour: a dark of the figure's own
+    line: Rgba,
 }
 
 impl Fig {
-    fn new() -> Fig {
+    pub fn new(line: Rgba) -> Fig {
         Fig {
-            shapes: [Sh::Disc([0.0; 2], 0.0, INK); 48],
+            shapes: [Sh::Disc([0.0; 2], 0.0, INK); 64],
             n: 0,
-            inner: 48,
+            inner: 64,
+            line,
         }
     }
     fn push(&mut self, s: Sh) {
@@ -99,24 +121,42 @@ impl Fig {
             self.n += 1;
         }
     }
-    fn disc(&mut self, c: [f32; 2], r: f32, col: Rgba) {
+    pub fn disc(&mut self, c: [f32; 2], r: f32, col: Rgba) {
         self.push(Sh::Disc(c, r, col));
     }
-    fn line(&mut self, a: [f32; 2], b: [f32; 2], r: f32, col: Rgba) {
+    pub fn line(&mut self, a: [f32; 2], b: [f32; 2], r: f32, col: Rgba) {
         self.push(Sh::Line(a, b, r, col));
     }
-    /// From here, the painted details inside the line.
-    fn details(&mut self) {
+    /// From here, the painted tones inside the line.
+    pub fn details(&mut self) {
         self.inner = self.n;
     }
-    /// The ink line traced round, then the colours filled inside it.
-    fn paint(&self, p: &mut Painter, pen: &Pen, ink: f32) {
+    /// The line traced round (`w` units at its heaviest, under the figure; about half that where the
+    /// light falls on it), then the colours filled inside it.
+    pub fn paint(&self, p: &mut Painter, pen: &Pen, w: f32) {
         let edge = 0.9;
-        let lw = ink * pen.s.max(1.0);
-        for s in &self.shapes[..self.n.min(self.inner)] {
+        let traced = self.n.min(self.inner);
+        let lit = 0.5 * w * pen.s;
+        let under = 0.55 * w * pen.s;
+        let sink = [0.15 * w, -0.5 * w];
+        for (k, s) in self.shapes[..traced].iter().enumerate() {
+            let j = pen.wobble(k);
+            let o = |q: [f32; 2], d: [f32; 2]| pen.at([q[0] + j[0] + d[0], q[1] + j[1] + d[1]]);
             match *s {
-                Sh::Disc(c, r, _) => p.disc(pen.at(c), r * pen.s + lw, edge, INK),
-                Sh::Line(a, b, r, _) => p.line(pen.at(a), pen.at(b), r * pen.s + lw, edge, INK),
+                Sh::Disc(c, r, _) => {
+                    p.disc(o(c, [0.0; 2]), r * pen.s + lit, edge, self.line);
+                    p.disc(o(c, sink), r * pen.s + under, edge, self.line);
+                }
+                Sh::Line(a, b, r, _) => {
+                    p.line(
+                        o(a, [0.0; 2]),
+                        o(b, [0.0; 2]),
+                        r * pen.s + lit,
+                        edge,
+                        self.line,
+                    );
+                    p.line(o(a, sink), o(b, sink), r * pen.s + under, edge, self.line);
+                }
             }
         }
         for s in &self.shapes[..self.n] {
@@ -129,7 +169,7 @@ impl Fig {
 }
 
 /// A painted shadow under a figure: a translucent pool on its own cel.
-fn shadow(p: &mut Painter, pen: &Pen, w: f32, lift: f32) {
+pub fn shadow(p: &mut Painter, pen: &Pen, w: f32, lift: f32) {
     let k = 1.0 / (1.0 + lift * 0.04);
     let a = pen.at([-w * 0.5 * k, 0.0]);
     let b = pen.at([w * 0.5 * k, 0.0]);
@@ -138,216 +178,102 @@ fn shadow(p: &mut Painter, pen: &Pen, w: f32, lift: f32) {
     p.line(a, b, 3.5 * pen.s * k, 2.0 * pen.s, c);
 }
 
-/// How a male is posed in this drawing.
-#[derive(Clone, Copy)]
-pub struct Pose {
-    /// 0..1 of a wingbeat
-    pub flap: f32,
-    /// up off the floor (units)
-    pub lift: f32,
-    /// a hop's bob (units)
-    pub bob: f32,
-    /// display: puffed, wings flicking (0..1), and the flick's phase
-    pub dance: f32,
-    pub flick: f32,
-    pub stunned: bool,
-}
-
-impl Pose {
-    pub fn of(b: &Bird, t: f64) -> Pose {
-        let flying = b.speed > 90.0 || b.lunge > 0.0;
-        let hopping = b.speed > 8.0 && !flying;
-        Pose {
-            flap: ((t * 7.5) % 1.0) as f32,
-            lift: if flying {
-                (10.0 + b.speed.min(700.0) * 0.012) as f32
-            } else {
-                0.0
-            },
-            bob: if hopping {
-                ((t * 11.0).sin().abs() * 3.0) as f32
-            } else {
-                0.0
-            },
-            dance: b.dance.clamp(0.0, 1.0) as f32,
-            flick: ((t * 9.0).sin()) as f32,
-            stunned: b.stun > 0.0,
-        }
-    }
-}
-
-/// A male satin bowerbird: glossy blue-black, violet eye, pale bill. `holding` is what's in his bill.
-pub fn male(p: &mut Painter, pen: &Pen, pose: Pose, holding: Option<Kind>, ink: f32) {
-    shadow(p, pen, 26.0, pose.lift);
-    let y = pose.lift + pose.bob;
-    let puff = 2.2 * pose.dance;
-    let mut f = Fig::new();
-    let flying = pose.lift > 0.0;
-    if !flying {
-        f.line([-2.0, y + 8.0], [-3.0, y], 1.3, LEGS);
-        f.line([3.0, y + 8.0], [4.0, y], 1.3, LEGS);
-    }
-    let tail_up = if pose.stunned { 6.0 } else { 0.0 };
-    f.line([-7.0, y + 13.0], [-17.0, y + 8.0 + tail_up], 3.8, BODY);
-    f.line([-6.0, y + 13.0], [6.0, y + 17.0], 8.0 + puff, BODY);
-    let head = if pose.dance > 0.3 {
-        [9.0, y + 27.0]
-    } else {
-        [10.0, y + 25.0]
-    };
-    f.disc(head, 6.2 + puff * 0.3, BODY);
-    f.line(
-        [head[0] + 4.0, head[1] - 0.5],
-        [head[0] + 10.0, head[1] - 2.5],
-        2.1,
-        BILL,
-    );
-    // the wings, folded, or beating in flight
-    let (wing_a, wing_b) = if flying {
-        let a = (pose.flap * std::f32::consts::TAU).sin();
-        ([-1.0, y + 20.0], [-12.0, y + 22.0 + 15.0 * a])
-    } else {
-        let k = pose.dance * (0.5 + 0.5 * pose.flick);
-        ([-3.0, y + 18.0], [-15.0, y + 12.0 + 8.0 * k])
-    };
-    f.line(wing_a, wing_b, 4.2, BODY);
-    f.details();
-    f.line(wing_a, wing_b, 2.4, SHEEN);
-    f.line([-4.0, y + 17.0], [5.0, y + 20.0], 2.0, SHEEN);
-    f.disc([head[0] + 1.5, head[1] + 1.0], 2.3, IRIS);
-    f.disc([head[0] + 2.0, head[1] + 1.0], 1.0, INK);
-    f.paint(p, pen, ink);
-    if let Some(k) = holding {
-        let tip = pen.at([head[0] + 11.0, head[1] - 3.0]);
-        item_at(p, tip, k, 0.6, pen.s * 0.85);
-    }
-}
-
-/// The female, a "green bird": olive above, cream scalloped below, blue-eyed.
-pub fn female(p: &mut Painter, pen: &Pen, t: f64, flying: bool, ink: f32) {
-    let lift = if flying { 14.0 } else { 0.0 };
-    shadow(p, pen, 24.0, lift);
-    let y = lift;
-    let mut f = Fig::new();
-    if !flying {
-        f.line([-2.0, y + 8.0], [-3.0, y], 1.2, LEGS);
-        f.line([3.0, y + 8.0], [4.0, y], 1.2, LEGS);
-    }
-    f.line([-7.0, y + 13.0], [-19.0, y + 8.0], 3.3, RUFOUS);
-    f.line([-5.0, y + 13.0], [6.0, y + 16.0], 7.5, CREAM);
-    f.disc([9.5, y + 24.0], 5.8, OLIVE);
-    f.line([13.0, y + 23.5], [18.0, y + 22.0], 1.8, SCALLOP);
-    let (wa, wb) = if flying {
-        let a = ((t * 7.0 % 1.0) as f32 * std::f32::consts::TAU).sin();
-        ([0.0, y + 19.0], [-11.0, y + 21.0 + 14.0 * a])
-    } else {
-        ([-2.0, y + 18.0], [-14.0, y + 12.0])
-    };
-    f.line(wa, wb, 4.0, RUFOUS);
-    f.details();
-    f.line([-4.0, y + 19.0], [7.0, y + 20.5], 3.0, OLIVE);
-    for k in 0..4 {
-        let x = -3.0 + 2.8 * k as f32;
-        f.line([x, y + 9.0], [x + 1.6, y + 10.0], 0.7, SCALLOP);
-        f.line([x + 1.0, y + 12.5], [x + 2.6, y + 13.5], 0.7, SCALLOP);
-    }
-    f.disc([11.0, y + 25.0], 2.0, [0.36, 0.46, 0.96, 1.0]);
-    f.disc([11.4, y + 25.0], 0.9, INK);
-    f.paint(p, pen, ink);
-}
-
-/// A crimson rosella crossing overhead, its shadow on the floor far below.
-pub fn rosella(p: &mut Painter, r: &Rosella, seat: &Seat, ppp: f64, ink: f32) {
-    let ahead = seat.to_local([r.p[0] + r.v[0], r.p[1] + r.v[1]])[0] - seat.to_local(r.p)[0];
-    let face = if ahead >= 0.0 { 1.0 } else { -1.0 };
-    let pen = Pen::new(r.p, seat, ppp, 1.15, face);
-    // its shadow, cast well down the floor (toward the seat's own edge)
-    let q = seat.to_local(r.p);
-    let sh = Pen::new(
-        seat.to_screen([q[0] - 20.0 * face, q[1] - 46.0]),
-        seat,
-        ppp,
-        1.0,
-        face,
-    );
-    shadow(p, &sh, 30.0, 30.0);
-    let a = ((r.flap % 1.0) as f32 * std::f32::consts::TAU).sin();
-    let mut f = Fig::new();
-    f.line([-6.0, 0.0], [-24.0, -3.0], 2.6, NAVY);
-    f.line([-6.0, 0.0], [7.0, 2.0], 6.0, CRIMSON);
-    f.disc([10.0, 4.0], 4.8, CRIMSON);
-    f.line([-1.0, 3.0], [-10.0, 6.0 + 16.0 * a], 3.8, BLUE);
-    f.details();
-    f.line([-2.0, 3.0], [-8.0, 5.0 + 12.0 * a], 1.6, NAVY);
-    f.disc([10.0, 1.8], 2.0, CHEEK);
-    f.disc([12.0, 5.0], 1.0, INK);
-    f.line([14.0, 4.0], [16.0, 2.5], 1.2, CREAM);
-    f.paint(p, &pen, ink);
-}
-
-/// One thing on the floor, at `c` (pixels), `s` pixels a unit.
+/// One thing on the floor, at `c` (pixels), `s` pixels a unit, turned `turn`: each painted as a figure,
+/// its dark line round it, its tone and its highlight.
 pub fn item_at(p: &mut Painter, c: [f32; 2], kind: Kind, turn: f32, s: f32) {
-    let (cs, sn) = (turn.cos(), turn.sin());
-    let at = |x: f32, y: f32| [c[0] + (cs * x - sn * y) * s, c[1] + (sn * x + cs * y) * s];
-    let ink = 0.9 * s;
-    let e = 0.8;
+    let pen = Pen {
+        o: c,
+        right: [turn.cos(), turn.sin()],
+        up: [turn.sin(), -turn.cos()],
+        s,
+        boil: 0,
+    };
+    let mut f = match kind {
+        Kind::Leaf => Fig::new(LEAF_LINE),
+        Kind::Shell => Fig::new(SHELL_LINE),
+        _ => Fig::new(BLUE_LINE),
+    };
     match kind {
         Kind::Feather => {
-            // a rosella's tail feather: broad, tapering to the quill, its tip paler
-            let vane = [(-7.0, 1.4), (-2.0, 2.3), (3.0, 2.9), (7.5, 2.6)];
-            for &(x, r) in &vane {
-                p.disc(at(x, 0.0), r * s + ink, e, INK);
+            // a rosella's tail feather: long, broad, tapering to the quill, its tip paler
+            f.line([-12.0, 0.0], [-8.0, 0.0], 0.6, BLUE_TONE);
+            for (x, r) in [
+                (-7.5, 1.6),
+                (-3.0, 2.6),
+                (2.0, 3.2),
+                (6.5, 3.2),
+                (10.0, 2.4),
+            ] {
+                f.disc([x, 0.0], r, BLUE);
             }
-            p.line(at(-11.0, 0.0), at(-7.0, 0.0), 0.6 * s + ink, e, INK);
-            for &(x, r) in &vane {
-                p.disc(at(x, 0.0), r * s, e, BLUE);
-            }
-            p.line(at(-7.0, 0.0), at(7.5, 0.0), 1.4 * s, e, BLUE);
-            p.disc(at(8.2, 0.0), 1.6 * s, e, PALE_BLUE);
-            p.line(at(-11.0, 0.0), at(8.0, 0.0), 0.5 * s, e, NAVY);
+            f.details();
+            f.line([-7.0, -1.0], [10.0, -1.6], 1.3, BLUE_TONE);
+            f.disc([10.8, 0.2], 1.5, BLUE_LIGHT);
+            f.line([-12.0, 0.0], [11.0, 0.2], 0.35, BLUE_LIGHT);
         }
         Kind::Cap => {
-            p.disc(c, 5.0 * s + ink, e, INK);
-            p.disc(c, 5.0 * s, e, BLUE);
-            p.ring(c, 3.8 * s, 1.1 * s, e, PALE_BLUE);
+            // a blue plastic bottle top, seen from above: its rim, its ribbed skirt, the light on its top
+            f.disc([0.0, 0.0], 6.0, BLUE);
+            f.details();
+            f.disc([0.4, -0.6], 4.6, BLUE_TONE);
+            f.disc([-0.3, 0.3], 4.0, BLUE);
+            f.line([-2.6, 1.8], [0.2, 2.9], 0.9, BLUE_LIGHT);
         }
         Kind::Berry => {
-            for (x, y) in [(-2.2, 0.0), (2.2, 0.6), (0.0, -2.6)] {
-                p.disc(at(x, y), 2.6 * s + ink, e, INK);
+            for (x, y, r) in [(-2.6, -0.4, 3.1), (2.6, -0.8, 3.1), (0.0, 2.6, 3.0)] {
+                f.disc([x, y], r, BLUE);
             }
-            for (x, y) in [(-2.2, 0.0), (2.2, 0.6), (0.0, -2.6)] {
-                p.disc(at(x, y), 2.6 * s, e, BERRY);
-                p.disc(at(x - 0.8, y - 0.8), 0.7 * s, e, PALE_BLUE);
+            f.details();
+            for (x, y) in [(-2.6, -0.4), (2.6, -0.8), (0.0, 2.6)] {
+                f.disc([x + 0.6, y - 0.8], 1.6, BLUE_TONE);
+                f.disc([x - 1.0, y + 1.0], 0.8, BLUE_LIGHT);
             }
         }
         Kind::Flower => {
             for k in 0..5 {
                 let a = k as f32 * 1.2566;
-                p.disc(at(3.0 * a.cos(), 3.0 * a.sin()), 2.4 * s + ink, e, INK);
+                f.disc([3.6 * a.cos(), 3.6 * a.sin()], 2.9, PETAL);
             }
+            f.details();
             for k in 0..5 {
                 let a = k as f32 * 1.2566;
-                p.disc(at(3.0 * a.cos(), 3.0 * a.sin()), 2.4 * s, e, PETAL);
+                f.line(
+                    [1.0 * a.cos(), 1.0 * a.sin()],
+                    [3.8 * a.cos(), 3.8 * a.sin()],
+                    0.5,
+                    BLUE,
+                );
             }
-            p.disc(c, 1.4 * s, e, YOLK);
+            f.disc([0.0, 0.0], 1.6, YOLK);
         }
         Kind::Leaf => {
-            p.line(at(-6.0, 0.0), at(6.0, 0.0), 3.4 * s + ink, e, INK);
-            p.line(at(-6.0, 0.0), at(6.0, 0.0), 3.4 * s, e, LEAF);
-            p.line(at(-8.0, 0.0), at(5.0, 0.0), 0.5 * s, e, STICK_DARK);
+            // a fallen yellow leaf: a pointed blade and its stalk, the midrib and the shade of one half
+            f.line([-12.0, 0.0], [-8.0, 0.0], 0.5, LEAF_TONE);
+            for (x, r) in [(-6.5, 1.6), (-3.0, 2.9), (1.0, 3.2), (5.0, 2.4), (8.0, 1.2)] {
+                f.disc([x, 0.0], r, LEAF);
+            }
+            f.details();
+            f.line([-5.0, -1.4], [6.0, -1.0], 1.2, LEAF_TONE);
+            f.line([-9.0, 0.0], [9.0, 0.2], 0.3, LEAF_LINE);
         }
         Kind::Shell => {
-            p.disc(c, 4.4 * s + ink, e, INK);
-            p.disc(c, 4.4 * s, e, SHELL);
-            p.ring(at(0.6, 0.3), 2.4 * s, 0.6 * s, e, SHELL_LINE);
-            p.disc(at(1.0, 0.5), 0.8 * s, e, SHELL_LINE);
+            // a land snail's shell, side on: the body whorl, the spire, its brown bands and the aperture
+            f.disc([0.0, 0.0], 4.6, SHELL);
+            f.disc([-3.6, 2.4], 2.8, SHELL);
+            f.disc([-6.0, 3.8], 1.4, SHELL);
+            f.details();
+            f.line([-6.0, 3.8], [3.8, -1.2], 0.6, SHELL_BAND);
+            f.line([-4.4, 0.6], [2.2, -3.0], 0.6, SHELL_BAND);
+            f.disc([2.8, -1.6], 1.8, SHELL_LINE);
+            f.disc([-0.8, 1.6], 0.9, [0.97, 0.92, 0.80, 1.0]);
         }
     }
+    f.paint(p, &pen, 1.0);
 }
 
 /// A thing as it lies (or falls), with its painted shadow.
 pub fn item(p: &mut Painter, it: &Item, ppp: f64) {
-    let s = (ppp * 1.35) as f32;
+    let s = (ppp * 1.7) as f32;
     let c = [(it.p[0] * ppp) as f32, (it.p[1] * ppp) as f32];
     let lift = match it.at {
         At::Falling(h) => h as f32,
@@ -356,9 +282,9 @@ pub fn item(p: &mut Painter, it: &Item, ppp: f64) {
     let k = 1.0 / (1.0 + lift * 0.05);
     p.disc(
         [c[0] + 1.5 * s, c[1] + 2.0 * s],
-        5.0 * s * k,
-        2.5 * s,
-        [0.0, 0.0, 0.0, 0.22 * k],
+        5.5 * s * k,
+        2.0 * s,
+        [0.03, 0.02, 0.0, 0.34 * k],
     );
     item_at(p, [c[0], c[1] - lift * s], it.kind, it.turn as f32, s);
 }
@@ -388,9 +314,9 @@ pub fn court(p: &mut Painter, g: &Game, s: usize, ppp: f64) {
         .collect();
     let body = (ry * 0.84) as f32 * k;
     let (l, rr) = (px([cx - rx + ry, cy]), px([cx + rx - ry, cy]));
-    p.line(l, rr, body + 1.0 * k, 0.8, INK);
+    p.line(l, rr, body + 0.7 * k, 0.8, STRAW_LINE);
     for &(c, w) in &rim {
-        p.disc(c, w + 1.0 * k, 0.8, INK);
+        p.disc(c, w + 0.7 * k, 0.8, STRAW_LINE);
     }
     let base = [0.74, 0.64, 0.39, 1.0];
     p.line(l, rr, body, 0.8, base);
@@ -476,8 +402,8 @@ pub fn walls(p: &mut Painter, g: &Game, s: usize, ppp: f64, ink: f32) {
                 };
                 let col = [c[0] * shade, c[1] * shade, c[2] * shade, 1.0];
                 let wide = (1.0 + 0.6 * r.unit()) as f32 * k;
-                p.line(a, m, wide + ink * k, 0.8, INK);
-                p.line(m, top, wide * 0.85 + ink * k, 0.8, INK);
+                p.line(a, m, wide + ink * k, 0.8, STICK_LINE);
+                p.line(m, top, wide * 0.85 + ink * k, 0.8, STICK_LINE);
                 p.line(a, m, wide, 0.8, col);
                 p.line(m, top, wide * 0.85, 0.8, col);
                 if u < 0.3 {
@@ -489,56 +415,13 @@ pub fn walls(p: &mut Painter, g: &Game, s: usize, ppp: f64, ink: f32) {
     }
 }
 
-/// Each player's score along their edge: a green bird's feather for each round she chose them.
-pub fn tallies(p: &mut Painter, g: &Game, scores: &[u32], first_to: u32, ppp: f64) {
-    let k = ppp as f32;
-    for s in 0..2 {
-        let seat = g.bowers[s].seat;
-        let score = scores.get(s).copied().unwrap_or(0);
-        for m in toy_kit::rounds::tally(&seat, score, first_to, 30.0, 40.0) {
-            let pen = Pen::new(m.at, &seat, ppp, 1.7, 1.0);
-            let vane = [(-5.0, 1.5), (-1.0, 2.6), (3.0, 3.0), (6.5, 2.4)];
-            if m.won {
-                for &(x, r) in &vane {
-                    p.disc(pen.at([x, 0.3 * x]), r * pen.s + 0.9 * k, 0.8, INK);
-                }
-                for &(x, r) in &vane {
-                    p.disc(pen.at([x, 0.3 * x]), r * pen.s, 0.8, OLIVE);
-                }
-                p.line(
-                    pen.at([-9.0, -2.7]),
-                    pen.at([7.0, 2.1]),
-                    0.5 * k,
-                    0.6,
-                    SCALLOP,
-                );
-            } else {
-                for &(x, r) in &vane {
-                    p.disc(pen.at([x, 0.3 * x]), r * pen.s, 0.8, [0.9, 0.84, 0.6, 0.4]);
-                }
-            }
-        }
-    }
-}
-
 /// The count-in: three blue berries at the middle, one taken away each beat.
 pub fn count_in(p: &mut Painter, size: [f64; 2], left: u32, ppp: f64) {
-    let s = (ppp * 1.5) as f32;
+    let s = (ppp * 2.2) as f32;
     let c = [size[0] * 0.5, size[1] * 0.5];
     for k in 0..left.min(3) {
-        let x = (k as f64 - 1.0) * 26.0;
+        let x = (k as f64 - 1.0) * 34.0;
         let q = [((c[0] + x) * ppp) as f32, (c[1] * ppp) as f32];
         item_at(p, q, Kind::Berry, 0.3 * k as f32, s);
     }
-}
-
-/// The female at her place: flying while far from where she's going.
-pub fn female_at(p: &mut Painter, f: &Female, g: &Game, t: f64, ppp: f64, ink: f32) {
-    // she's upright for whoever's half she is in
-    let s = usize::from(g.bowers[1].seat.contains(f.p));
-    let seat = g.bowers[s].seat;
-    let d = (f.to[0] - f.p[0]).hypot(f.to[1] - f.p[1]);
-    let face = f.face * if s == 1 { -1.0 } else { 1.0 };
-    let pen = Pen::new(f.p, &seat, ppp, 1.4, face);
-    female(p, &pen, t, d > 12.0, ink);
 }

@@ -647,7 +647,7 @@ impl Game {
         if let Some(f) = self.female.as_mut() {
             f.visiting = w;
             match w {
-                Some(s) => f.to = self.bowers[s].on_court(0.0, -0.9),
+                Some(s) => f.to = self.bowers[s].on_court(-0.45, -0.35),
                 // neither court has more: she leaves the way she was going
                 None => {
                     let [sw, sh] = self.size;
@@ -660,7 +660,12 @@ impl Game {
             }
         }
         for s in 0..2 {
-            self.birds[s].to = self.bowers[s].court_pt();
+            // home; the chosen one to his court's side, to dance to her
+            self.birds[s].to = if w == Some(s) {
+                self.bowers[s].on_court(0.35, -0.1)
+            } else {
+                self.bowers[s].court_pt()
+            };
             self.birds[s].lunge = 0.0;
         }
         self.events.push(Ev::Chose(w));

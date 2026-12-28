@@ -2,8 +2,8 @@
 // the bush for Dot's backgrounds, a camera on location looking down at leaf litter. Made once a screen
 // (into its own layer, at half the screen's pixels, as a projected print is softer than the cels laid
 // on it): three depths of fallen leaves, each leaf a pointed blade with its midrib, the deeper ones in
-// the shade of the ones above, twigs across them, a cushion of moss where the floor meets the log at
-// each end. What moves in the shot (the sun's flecks through the canopy, the grain) is the camera's.
+// the shade of the ones above, twigs across them. What moves in the shot (the sun's flecks through
+// the canopy, the grain) is the camera's.
 // p0.x: plate pixels a point.
 
 fn rot(v: vec2<f32>, a: f32) -> vec2<f32> {
@@ -103,11 +103,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // a little contact shade where an upper leaf lies on another
   let lift = leaves(q + vec2<f32>(2.0, 3.0), 36.0, 3.0).a;
   col = col * (1.0 - 0.18 * lift * (1.0 - near.a));
-  // moss on the logs at each end of the floor
-  let along = px.y / u.size.y;
-  let edge = 1.0 - smoothstep(0.0, 0.06, min(along, 1.0 - along));
-  let moss = edge * smoothstep(0.35, 0.7, noise2(q * 0.11) * 0.6 + noise2(q * 0.5) * 0.4 + edge * 0.3);
-  col = mix(col, vec3<f32>(0.28, 0.36, 0.12) * (0.7 + 0.5 * noise2(q * 0.9)), moss);
   // the canopy's open sky, broad and soft, as the location's light was
   let sky = 0.82 + 0.3 * noise2(q * 0.006 + vec2<f32>(3.0, 1.0));
   return vec4<f32>(col * sky, 1.0);

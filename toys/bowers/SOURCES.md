@@ -81,17 +81,42 @@ hand-painted animals laid over live-action film of the Australian bush.
   on it, and the camera above photographs both at once.
 
 **As built.** The plate is the location film: a forest floor of leaf litter made once a screen
-(`plate.wgsl`: three depths of pointed leaves with their midribs, twigs, moss at the ends), at half the
-screen's pixels, because a projected print is softer than the cels on the lens. Each frame it is projected
-(`camera.wgsl`) as a print running at 24 frames a second: it weaves a little in the projector's gate, its
-grain is new each frame, a speck of dust crosses it now and then, the sun's flecks through the canopy drift
-across the floor (the location's own movement), the field lens is brighter at its middle than its rim, and
-the colour is a 1970s print's, warm in the lights and greenish in the shadows. The animals are cels
-(`cels.rs`), painted as an ink-and-paint department painted them: the ink line traced first, the flat
-colours filled inside it, so the line shows only at a figure's edge; a painted translucent shadow under each.
-They are drawn twelve times a second and each is shot on twos, so the animals step at 12 while the plate runs
-at 24. Invented: the colours (no frame of the film was studied), the litter's species, and the camera's look
-straight down on the floor (the film's bush was shot at eye level).
+(`plate.wgsl`: three depths of pointed leaves with their midribs, twigs), at half the screen's pixels,
+because a projected print is softer than the cels on the lens. The animals are cels (`cels.rs`,
+`birds.rs`), painted as an ink-and-paint department's tracers and painters painted them: the line traced
+first, the flat colours filled inside it from the back, so the line shows only at a figure's edge. Each
+bird is built from one model sheet (`Plumage`, its colour model): its masses painted first in the shadow
+tone, then the body colour over them a little higher, then the gloss higher again, so what shows of each
+is the shade under the bird and the light along its back, as cel painters laid a tone and a highlight in
+flat shapes. The line is traced in a dark of the figure's own colour (a "self-coloured" line, our reading
+of how soft characters were inked, not seen on a Gross cel), heavier under a figure than on top, and
+traced anew for each drawing, so it shimmers a hair as a hand-traced line does. A flying bird is a cycle
+of four key drawings (wings up, passing, down, passing), not a wing swung smoothly. The cels are drawn
+twelve times a second and shot on twos, so the animals step at 12 while the plate runs at 24.
+
+The stand's camera photographs plate and cels together (`stand.rs`, `camera.wgsl`): the plate as projected,
+weaving a little in the projector's gate, its print's grain new each frame, a speck of dust now and then,
+the sun's flecks through the canopy drifting over the floor (the location's own movement), the field
+lens brighter at its middle than its rim; then both, plate and cels, through the same negative and print,
+a 1970s print's colour (warm in the lights, greenish in the shadows) and the negative's finer grain, so
+the cels sit in the same photograph as the bush. When the female chooses, the camera's iris closes down
+round the chosen court (the iris-in, a period film's way of holding a moment), and further for the
+match's winner. Invented: the colours (no frame of the film was studied), the litter's species, and the
+camera's look straight down on the floor (the film's bush was shot at eye level).
+
+**The male, painted.** BirdLife Australia (as above), fetched December 28, 2026: "Adult males are wholly
+glossy blue-black with a pale creamy-yellow bill and violet/mauve iris", and "The adult male has
+striking glossy blue-black plumage, a pale bluish-white bill and a violet-blue iris". Wikipedia (as
+above): "Mature males have violet-blue eyes", and the feathers' surface gives the plumage a metallic, deep
+shiny blue (summarised).
+
+**Whose is whose.** Wild satin bowerbirds are banded: Wikipedia (as above) gives the species' "record
+longevity in the wild of twenty-six years" as "the greatest for any banded passerine". Each player's male
+wears their colour as leg bands, drawn far larger than real bands so they read; a ring of the same colour
+round him says which is yours. Each bower has a stake with flagging tape of that colour, where every round
+the female chooses you is tied as a streamer. That field workers mark watched bowers with coloured tape on
+a stake is our reading of common practice, not from a fetched page; the two colours and the ring are
+invented, for the game.
 
 ## The sound
 

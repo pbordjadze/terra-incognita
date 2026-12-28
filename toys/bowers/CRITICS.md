@@ -8,3 +8,30 @@ the earlier verdicts, judges what it sees (painting-company `process/critic.md`)
 The maker's own evidence only (no critic could be run from the builder's session): `start.mp4` with sound,
 stills of a raid, a theft and the female's visit, and the switch "Only blue counts" turned off. Ready for
 critic round 1.
+
+## Round 1 (critic, December 28, 2026): ship no
+
+Lovely dappled ground and clear two halves, but the birds and objects are flat, thick-outlined clip-art
+over a photo-like ground: stickers on a photo, not Gross's painted cel over live bush. The males are dark
+blobs whose pose falls apart in flight; the score marks aren't visible. Fixes, ranked: 1, readable score
+marks in style by each court, always visible, and the female's choice a larger, held moment; 2, paint the
+birds properly: satin-blue sheen, lilac eye, pale bill, a readable flying shape, a painterly cel edge; 3,
+objects easier to tell apart (blue items lost in the leaf noise; the yellow straws and white shells read
+as stray UI); 4, "your bird" obvious in each half (a tint, the bird at its bower at rest); 5, the moss and
+grass tufts at both edges look like loading artefacts: remove them or give them meaning. pitch.png and
+raid.png look almost the same.
+
+What round 2 changed:
+1. The score is flagging tape on a stake beside each bower, in the player's colour: a loop for each
+   round still to win, a long streamer tied for each won, unrolling on the beat she lands. Her choice
+   holds 4.4 s: she flies onto the chosen court beside him, he displays with a blue feather held up, and
+   the camera's iris closes down round that court (further, and darker, for the match's winner).
+2. The birds are rebuilt from a model sheet: masses painted in shadow tone, body colour and gloss, a catch
+   of light, the field guide's violet eye and pale bill; a self-coloured line, thin on top and heavier
+   under, traced anew each drawing; flight as four key drawings with fanned primaries. The camera now
+   photographs plate and cels together, so both share the print's colour and grain.
+3. The blue things are larger and painted with tone and highlight in one cel blue; the yellow leaf is a
+   leaf and the shell a banded snail shell.
+4. Each male wears his player's colour as big leg bands, with a ring of it round him; before anyone plays a
+   second ring spreads from each, saying hold here.
+5. The moss at the ends is gone (and the faint tallies along the edges with it).
