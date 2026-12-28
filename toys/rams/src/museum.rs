@@ -32,7 +32,7 @@ pub fn labels() -> Vec<Exhibit> {
         Exhibit::place(
             "Ram Mountain, Alberta",
             "About 30 km east of the Rockies, near Nordegg",
-            "Its bighorns have been caught, measured and let go every summer for decades. The clashes come in late autumn.",
+            "Its rams are studied, not shown. Bighorns clash in late autumn across Alberta's mountains: listen for the crack.",
         )
         .see(
             "Read about it",

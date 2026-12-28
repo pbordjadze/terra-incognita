@@ -224,6 +224,8 @@ impl Valley {
 
 /// How many knocks sound at once.
 const VOICES: usize = 16;
+/// The whole mix, to about -16 LUFS.
+const GAIN: f32 = 5.0;
 
 struct Voice {
     shared: Arc<Mutex<Shared>>,
@@ -333,8 +335,8 @@ impl Voice {
                 let k = self.knock();
                 // a coconut half on the gravel tray: a hollow knock and a crunch
                 let f = 0.9 + 0.25 * jit;
-                k.modes[0].strike(430.0 * f, 0.16 * hard, 0.022, rate);
-                k.modes[1].strike(1020.0 * f, 0.08 * hard, 0.012, rate);
+                k.modes[0].strike(430.0 * f, 0.3 * hard, 0.022, rate);
+                k.modes[1].strike(1020.0 * f, 0.15 * hard, 0.012, rate);
                 k.noise = 0.12 * hard;
                 k.noise_decay = (-1.0 / (0.004 * rate)).exp();
                 k.centre = 3800.0;
@@ -455,11 +457,11 @@ impl Synth for Voice {
                 .wind
                 .tick(w, 420.0 + 200.0 * g + 40.0 * speed, 0.9, self.rate)
                 .band
-                * (0.05 + 0.04 * g + 0.08 * self.gust);
-            let river = self.river.low(self.noise.white(), 900.0, self.rate) * 0.035;
+                * (0.025 + 0.02 * g + 0.06 * self.gust);
+            let river = self.river.low(self.noise.white(), 900.0, self.rate) * 0.018;
             l += wind + river;
             r += wind * 0.8 + river * 1.1;
-            let (l, r) = (soft(l), soft(r));
+            let (l, r) = (soft(l * GAIN), soft(r * GAIN));
             if ch >= 2 {
                 frame[0] = l;
                 frame[1] = r;
@@ -473,8 +475,7 @@ impl Synth for Voice {
     }
 }
 
-/// A gentle limit, so a storm of clashes never clips.
+/// A gentle limit, so a storm of clashes never clips (and a NaN is silence).
 fn soft(x: f32) -> f32 {
-    let x = if x.is_finite() { x } else { 0.0 };
-    x / (1.0 + x.abs() * 0.6)
+    toy_kit::voice::soft(toy_kit::voice::settled(x))
 }

@@ -8,7 +8,7 @@
 /// A shadow's length for each metre of height (the sun about 36° up: higher than November's, so the profile stays on the rock).
 pub const SHADOW: f64 = 1.35;
 /// The ledge's length on the screen's long side (m, edge to edge).
-pub const LONG: f64 = 11.0;
+pub const LONG: f64 = 9.8;
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {

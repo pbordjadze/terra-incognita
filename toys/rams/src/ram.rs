@@ -195,7 +195,7 @@ fn horns(parts: &mut Vec<Part>, skull: [f64; 3], head_pitch: f64, turn: f64) {
 /// The world point (s, x, z) of a figure point.
 fn world(p: &Pose, q: [f64; 3]) -> [f64; 3] {
     // fallen: gone back over the brink and down, smaller with the drop
-    let back = p.down * 0.45;
+    let back = (p.down * 0.3).min(0.7);
     [
         p.s + p.facing * (q[0] - back),
         LANE + p.facing * q[1],
@@ -244,20 +244,7 @@ const PRINT: u32 = 0x33261d;
 pub fn paint(h: &mut Hand, v: &View, p: &Pose) {
     let parts = figure(p);
     let shrink = 1.0 / (1.0 + p.down * 0.12);
-    // the shadow: every part laid flat across the rock, toward the east
-    if p.down < 1.0 {
-        let shade = hex(SHADE);
-        h.rag = 0.45;
-        h.dry = 0.15;
-        for part in &parts {
-            let a = world(p, part.a);
-            let b = world(p, part.b);
-            let pa = v.shadow(a[0], a[1], a[2].max(0.0));
-            let pb = v.shadow(b[0], b[1], b[2].max(0.0));
-            let r = v.len(part.r) * 0.85;
-            h.capsule(pa, pb, r, v.len(0.07), |_, _| shade, 1.0);
-        }
-    }
+    shadow(h, v, p, &parts);
     // the parts, lowest first, so the higher cover the lower as the camera above sees
     let mut order: Vec<(f64, usize)> = parts
         .iter()
@@ -341,6 +328,32 @@ pub fn paint(h: &mut Hand, v: &View, p: &Pose) {
     h.rag = 0.2;
     h.dry = 0.0;
     h.dab(tip, v.ppp * 1.6, v.along, hex(0x2b2420), 0.9);
+}
+
+/// The shadow: every part laid flat across the rock, toward the east.
+fn shadow(h: &mut Hand, v: &View, p: &Pose, parts: &[Part]) {
+    if p.down < 1.0 {
+        let shade = hex(SHADE);
+        h.rag = 0.45;
+        h.dry = 0.15;
+        for part in parts {
+            let a = world(p, part.a);
+            let b = world(p, part.b);
+            // past the bench's east edge a shadow goes down the cliff, seen edge on from above: it
+            // is lost in the cliff's own shade
+            let lay = |q: [f64; 3]| {
+                let edge = crate::ground::east(q[0]) - 0.06;
+                let x = q[1] + q[2].max(0.0) * crate::view::SHADOW;
+                // (the east cliff is in shade already: a shadow on it can't be seen)
+                let x = x.min(edge);
+                v.px(q[0], x)
+            };
+            let pa = lay(a);
+            let pb = lay(b);
+            let r = v.len(part.r) * 0.85;
+            h.capsule(pa, pb, r, v.len(0.07), |_, _| shade, 1.0);
+        }
+    }
 }
 
 /// How much a point `at` of the capsule a–b (radius r) faces the sun (0..1).

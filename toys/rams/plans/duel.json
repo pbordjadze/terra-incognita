@@ -1,0 +1,10 @@
+{ "_": "Two of you: a tap starts the match; after the count-in both thumbs go down at once, one in each half; the far one lets go first and charges into a ram still backing, then a hammering thumb.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "events": [
+    { "t": 1.0, "tap": "near-half" },
+    { "t": 4.6, "down": "near-half", "id": 1 }, { "t": 4.6, "down": "far-half", "id": 2 },
+    { "t": 5.2, "up": "far-half", "id": 2 }, { "t": 6.4, "up": "near-half", "id": 1 },
+    { "t": 8.5, "down": "far-half", "id": 3 }, { "t": 9.9, "up": "far-half", "id": 3 },
+    { "t": 9.0, "tap": "near-half" }, { "t": 9.3, "tap": "near-half" }, { "t": 9.6, "tap": "near-half" }, { "t": 9.9, "tap": "near-half" },
+    { "t": 12.0, "hold": "near-half", "for": 1.2 }, { "t": 12.4, "hold": "far-half", "for": 0.6 }
+  ],
+  "shots": [{ "t": 2.0, "name": "count" }, { "t": 5.1, "name": "both-back" }, { "t": 5.6, "name": "charge" }, { "t": 7.0, "name": "after" }, { "t": 10.4, "name": "hammer" }, { "t": 13.5, "name": "again" }], "audio": true }

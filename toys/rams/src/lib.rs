@@ -206,11 +206,12 @@ impl Rams {
         for i in 0..2 {
             let seat = *self.duel.seats.seat(i);
             let score = self.duel.m.scores().get(i).copied().unwrap_or(0);
-            for t in rounds::tally(&seat, score, first, 30.0, 34.0) {
+            for t in rounds::tally(&seat, score, first, 34.0, 44.0) {
                 let c = [t.at[0] * self.ppp, t.at[1] * self.ppp];
-                let col = if t.won { hex(0xd9b46a) } else { hex(0xe8dcc0) };
-                let cover = if t.won { 1.0 } else { 0.55 };
-                curl(&mut self.hand, c, 9.0 * self.ppp, t.angle, col, cover);
+                // won: a horn's gold; to come: a ghost of one, the paint thinned
+                let col = if t.won { hex(0xd8b273) } else { hex(0xe6dcc4) };
+                let cover = if t.won { 1.0 } else { 0.3 };
+                curl(&mut self.hand, c, 12.0 * self.ppp, t.angle, col, cover);
             }
         }
         let _ = v;
@@ -488,10 +489,9 @@ impl Toy for Rams {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In the rut, bighorn rams rear, run at each other at up to 20 mph and meet head on with a crack heard a mile off.",
-            "The one carrying more momentum, its mass times its speed, shoves the other back.",
-            "The rules are above.",
-            "Hold your half and your ram backs up and rears: the longer the run, the harder it hits. Let go to charge. Shove the other off its end three times.",
+            "Bighorn rams in the rut on Ram Mountain, Alberta. They rear, run and meet head on at about 20 mph.",
+            "Which one gives way? The one with less momentum: its mass times its speed. The rules are above.",
+            "Hold your half to back up; the longer the run, the harder the blow. Let go to charge. Shove the other off its end three times.",
         ]))
     }
 

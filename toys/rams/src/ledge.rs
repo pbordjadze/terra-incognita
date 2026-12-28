@@ -10,13 +10,13 @@
 //! 1's, +`BRINK`) ram 0's horns are at `−BRINK + d` and ram 1's at `BRINK − d`.
 
 /// From the ledge's middle to either brink (m).
-pub const BRINK: f64 = 4.0;
+pub const BRINK: f64 = 3.8;
 /// From the horns' front to the hind feet (m): a ram whose `d` falls below this has its hind feet over.
 pub const BODY: f64 = 1.3;
 /// How near its brink a ram will back (m from the brink to its horns): a body and a little.
 pub const NEAREST: f64 = BODY + 0.3;
 /// Where each ram stands when a round is counted in.
-pub const START: f64 = 2.6;
+pub const START: f64 = 2.55;
 /// Backing up, a walk (m/s).
 const BACK_SPEED: f64 = 1.25;
 /// A charge's acceleration (m/s²) and its top speed: about 20 mph.
@@ -28,7 +28,7 @@ const FLAT: f64 = 4.2;
 pub const MASS: f64 = 110.0;
 const G: f64 = 9.81;
 /// The hooves' grip on the rock: the friction that stops a shove. Off, they slide as on ice.
-const MU: f64 = 0.42;
+const MU: f64 = 0.6;
 const MU_ICE: f64 = 0.07;
 /// After a clash both stand, heads up, turning them to show their horns (s).
 const REEL: f64 = 0.75;
@@ -419,14 +419,17 @@ impl Ledge {
 
     /// Takes a saved ledge's numbers (the rams' places), never anything outside the ledge.
     pub fn restore(&mut self, d: [f64; 2]) {
+        if !d.iter().all(|v| v.is_finite()) {
+            return;
+        }
+        let far = 2.0 * BRINK - BODY;
+        let d = [d[0].clamp(0.0, far), d[1].clamp(0.0, far)];
         for (r, d) in self.rams.iter_mut().zip(d) {
-            if d.is_finite() {
-                *r = Ram::new();
-                r.d = d.clamp(NEAREST, START + 1.0);
-            }
+            *r = Ram::new();
+            r.d = d;
         }
         // two placed horn to horn or past each other are put back in their places
-        if self.gap() < 0.2 {
+        if self.gap() < 0.0 {
             for r in &mut self.rams {
                 r.d = START;
             }
@@ -515,7 +518,7 @@ mod tests {
     fn garbage_restores_to_places() {
         let mut l = Ledge::new();
         l.restore([f64::NAN, 1e9]);
-        assert!(l.rams.iter().all(|r| r.d.is_finite() && r.d <= START + 1.0));
+        assert!(l.rams.iter().all(|r| r.d.is_finite() && r.d <= 2.0 * BRINK));
         assert!(l.gap() > 0.0);
     }
 }

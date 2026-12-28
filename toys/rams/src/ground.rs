@@ -10,15 +10,15 @@ use crate::ledge::BRINK;
 use crate::view::View;
 
 /// The rams' lane across the bench (m): west of its middle, so their shadows fall on the rock.
-pub const LANE: f64 = -0.4;
+pub const LANE: f64 = -0.42;
 
 /// The bench's east and west edges at `s` (m); the same at both ends, so neither player has the better
 /// ground.
 pub fn east(s: f64) -> f64 {
-    1.55 + 0.16 * (1.6 * s).cos() + 0.08 * (3.9 * s).cos() + 0.04 * (8.7 * s).cos()
+    1.0 + 0.13 * (1.6 * s).cos() + 0.07 * (3.9 * s).cos() + 0.04 * (8.7 * s).cos()
 }
 pub fn west(s: f64) -> f64 {
-    -1.4 - 0.14 * (2.1 * s).cos() - 0.07 * (5.2 * s).cos() - 0.04 * (10.3 * s).cos()
+    -1.0 - 0.12 * (2.1 * s).cos() - 0.06 * (5.2 * s).cos() - 0.04 * (10.3 * s).cos()
 }
 /// The bench's end on the +s side at `x` (its brink is near `BRINK` on the lane).
 fn end(x: f64) -> f64 {
@@ -85,7 +85,7 @@ fn valley(h: &mut Hand, v: &View, long: f64, wide: f64) {
         1.0,
     );
     // the river: a winding band of pale water down the valley's west side, gravel bars beside it
-    let river = |s: f64| -2.15 + 0.3 * (0.55 * s).sin() + 0.1 * (1.3 * s + 0.4).sin();
+    let river = |s: f64| -1.75 + 0.22 * (0.55 * s).sin() + 0.08 * (1.3 * s + 0.4).sin();
     let mut s = -long;
     while s < long {
         let x = river(s);
@@ -165,10 +165,10 @@ fn cliffs(h: &mut Hand, v: &View) {
         let e = east(s);
         let a = v.px(s, e - 0.05);
         let b = v.px(s + ds * 0.4, e + 0.75 + 0.15 * (s * 2.3).sin());
-        let c = mix(hex(0x3e4058), hex(0x52516b), h.rng.unit());
+        let c = mix(hex(0x515468), hex(0x63627a), h.rng.unit());
         h.stroke(a, b, v.len(0.09), c, 1.0);
         let b2 = v.px(s, e + 1.4);
-        h.stroke(b, b2, v.len(0.12), hex(0x2c3a40), 0.5);
+        h.stroke(b, b2, v.len(0.12), hex(0x34434a), 0.5);
         // the west: lit, rose and ochre rock
         let w = west(s);
         let a = v.px(s, w + 0.05);
@@ -247,21 +247,6 @@ fn bench(h: &mut Hand, v: &View) {
         },
         1.0,
     );
-    // slabs: here and there a long, thin glaze of a slightly different stone, along the bench
-    let mut r = Rng::new(11);
-    h.rag = 0.7;
-    h.dry = 0.6;
-    for _ in 0..26 {
-        let s = r.range(-BRINK, BRINK);
-        let x = r.range(west(s) + 0.2, east(s) - 0.2);
-        let a = v.px(s, x);
-        let b = v.px(
-            s + r.range(0.5, 1.2) * r.signed().signum(),
-            x + r.signed() * 0.25,
-        );
-        let c = mix(hex(0xb0a084), hex(0xd2c19f), r.unit());
-        h.stroke(a, b, v.len(r.range(0.05, 0.09)), c, 0.6);
-    }
 }
 
 /// What lies on the bench: cracks, lichen, grass and stones.
