@@ -270,6 +270,13 @@ impl SingingIce {
                 self.exposures = 0;
                 self.plate_no += 1;
                 self.next_exposure = self.t;
+                // the still ice and the far shore laid at once as the few seconds' exposures they would
+                // have had (the slide is drawn while the lens stays open on the field), so the fresh plate
+                // is the lake, clear of what crossed it before
+                let w = PRIMED as f32 * 1.12;
+                self.waiting.push((self.t, w));
+                self.lay_still();
+                self.exposures = PRIMED;
             }
             return;
         }
@@ -385,7 +392,9 @@ impl SingingIce {
     }
 
     fn throw(&mut self, ctx: &mut Ctx, pt: [f64; 2]) {
-        if self.exposures > PLATE_TAP {
+        // a full plate, or the opening's (the walker's crossing would hide your stone): a fresh one, as
+        // Marey loaded a fresh plate for each subject
+        if self.exposures > PLATE_TAP || self.plate_no == 0 {
             self.change_plate();
         }
         let to = self.ice_at(pt);
@@ -393,8 +402,15 @@ impl SingingIce {
         if self.stones.len() >= 5 {
             self.stones.remove(0);
         }
-        let edge = self.edge(to[1]);
-        self.stones.push(Stone::thrown(to, edge));
+        // from you: where you stand on the ice, or else just under the camera, at the picture's foot
+        let from = if self.figure.here && !self.passing {
+            self.figure.at
+        } else {
+            let foot = self.ice_at([0.5 * pt[0] + 0.25 * self.view.w as f64 / self.view.ppp as f64,
+                self.view.hgt as f64 / self.view.ppp as f64]);
+            [foot[0], foot[1] + 1.5]
+        };
+        self.stones.push(Stone::skimmed(from, to));
         self.ears.throw();
         ctx.haptic();
     }
@@ -455,6 +471,8 @@ impl Toy for SingingIce {
             Phase::Down => {
                 if self.finger.is_none() {
                     self.finger = Some((e.id, at, self.t, at, false));
+                    // a touch throws at once: the stone is in the picture on the next exposure
+                    self.throw(ctx, at);
                 }
             }
             Phase::Move => {
@@ -469,9 +487,7 @@ impl Toy for SingingIce {
             Phase::Up | Phase::Cancel => {
                 if let Some(f) = self.finger.filter(|f| f.0 == e.id) {
                     self.finger = None;
-                    if !f.4 && self.t - f.2 < TAP_S && e.phase == Phase::Up {
-                        self.throw(ctx, f.1);
-                    } else if self.figure.here {
+                    if f.4 && self.figure.here {
                         self.left_at = Some(self.t);
                     }
                 }

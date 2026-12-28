@@ -14,6 +14,8 @@ const BOUNCE: f32 = 0.42;
 const KEEP: f32 = 0.9;
 /// Sliding friction of stone on clear lake ice (a guess; low: stones go hundreds of metres).
 const MU: f32 = 0.04;
+/// How far out a skimmed stone first touches the ice (m).
+const FIRST_TOUCH: f32 = 4.0;
 
 pub struct Stone {
     pub p: [f32; 3],
@@ -26,12 +28,23 @@ pub struct Stone {
 }
 
 impl Stone {
-    /// Thrown across the field, as Marey's subjects crossed in front of his camera: by someone standing
-    /// just out of the picture at the side nearer (x, z), low and hard, so its first touch is there and it
-    /// skips on across the view. `edge` is how far out the picture's side is at that distance (m).
-    pub fn thrown(to: [f32; 2], edge: f32) -> Stone {
-        let side = if to[0] >= 0.0 { 1.0 } else { -1.0 };
-        Stone::from_to([side * (edge + 1.5), 1.3, to[1] + 0.12 * edge], to)
+    /// Skimmed by you, from where you stand at `from` (x, z) toward `to` (x, z), low and hard the way a
+    /// skimming stone is thrown: its first touch is a few metres out, and it skips and slides on that
+    /// way, past `to` if it carries.
+    pub fn skimmed(from: [f32; 2], to: [f32; 2]) -> Stone {
+        let (dx, dz) = (to[0] - from[0], to[1] - from[1]);
+        let d = (dx * dx + dz * dz).sqrt();
+        let (ux, uz) = if d > 1.0 { (dx / d, dz / d) } else { (0.0, 1.0) };
+        let first = d.clamp(1.0, FIRST_TOUCH);
+        let mut s = Stone::from_to([from[0], 1.0, from[1]], [from[0] + ux * first, from[1] + uz * first]);
+        // as hard as it needs to carry out to `to` (sliding, it goes v^2 / 2 mu g)
+        let vh = (2.0 * MU * G * d.max(20.0)).sqrt().clamp(9.0, 24.0);
+        let k = vh / (s.v[0] * s.v[0] + s.v[2] * s.v[2]).sqrt().max(1e-3);
+        let tf = first / vh;
+        s.v[0] *= k;
+        s.v[2] *= k;
+        s.v[1] = (0.5 * G * tf * tf - 1.0) / tf;
+        s
     }
 
     /// Thrown from `from` (x, y, z) to touch first at `to` (x, z), and on the same way after.
