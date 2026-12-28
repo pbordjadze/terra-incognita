@@ -189,6 +189,10 @@ impl Boats {
                 0.16 * (0.5 + b.look)
             };
             b.tilt += (lean - b.tilt) * (1.0 - (-dt / 0.8).exp());
+            if matches!(b.state, State::Resting | State::Moving { .. }) {
+                // a morning's boats come up out of the night wherever they lie
+                b.alpha = (b.alpha + dt * 0.8).min(1.0);
+            }
         }
         self.queue(dt);
     }
@@ -244,10 +248,6 @@ impl Boats {
                     flight.events.push(Event::Stepped { dir, region });
                 }
             }
-        }
-        if matches!(b.state, State::Resting | State::Moving { .. }) {
-            // a morning's boats come up out of the night wherever they lie
-            b.alpha = (b.alpha + dt * 0.8).min(1.0);
         }
         if b.state == State::Leaving {
             let far = (b.s - target).abs();

@@ -500,3 +500,38 @@ mod play {
         assert!(matches!(g.phase, Phase::Ending { end: End::Won, .. }));
     }
 }
+
+#[cfg(test)]
+mod morning {
+    use super::*;
+
+    /// The next go's boats are all to be seen once the morning has come, wherever they lie.
+    #[test]
+    fn the_next_goes_boats_show() {
+        let mut g = Game::new(3);
+        let mut f = Flight::new();
+        let mut b = Boats::default();
+        g.begin(Plan::first(), &mut f, &mut b);
+        let mut m = Maker::new(77, 1);
+        while m.made.is_none() {
+            m.step(700);
+        }
+        let mut plan = m.made.unwrap();
+        plan.boats[0] = (1, 1);
+        plan.levels[0] = 0.0;
+        plan.n = 1;
+        plan.running = None;
+        g.begin(plan, &mut f, &mut b);
+        for _ in 0..120 {
+            f.run(&mut b, 1.0 / 30.0);
+            g.run(&mut f, &mut b, 1.0 / 30.0);
+        }
+        for x in b.live() {
+            eprintln!(
+                "{} {} {:?} {:.2} {:.1}",
+                x.dir, x.region, x.state, x.alpha, x.s
+            );
+            assert!(x.finished() || x.alpha > 0.9);
+        }
+    }
+}
