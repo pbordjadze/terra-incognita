@@ -82,6 +82,8 @@ pub struct Tank {
     zone: Vec<(u32, f32)>,
     phase: Vec<[f32; 2]>,
     phase_for: f32,
+    /// the swell's wavenumber on the grid at `phase_for` (`grid_k`, worked out once a heading)
+    kg: f32,
     /// how hard a cell is drawn to still water (an island that swallows, not throws back)
     sink: Vec<f32>,
     /// how hard a cell is drawn back to the bare swell (none on a shoal), and the swell's turn along each
@@ -117,6 +119,7 @@ impl Tank {
             zone: Vec::new(),
             phase: Vec::new(),
             phase_for: f32::NAN,
+            kg: K,
             sink: vec![0.0; n],
             calm: vec![0.0; n],
             calm_blocks: Vec::new(),
@@ -184,7 +187,7 @@ impl Tank {
 
     fn incident(&self, p: [f32; 2], t: f32) -> f32 {
         let (sn, cs) = self.angle.sin_cos();
-        let k = grid_k(self.angle);
+        let k = self.kg;
         (k * (p[0] * cs + p[1] * sn) - OMEGA * t).sin()
     }
 
@@ -194,10 +197,11 @@ impl Tank {
             return;
         }
         self.phase_for = self.angle;
+        self.kg = grid_k(self.angle);
         let mid = self.middle();
         let nx = self.nx;
         let (sn, cs) = self.angle.sin_cos();
-        let kg = grid_k(self.angle);
+        let kg = self.kg;
         for (k, &(i, _)) in self.zone.iter().enumerate() {
             let (x, y) = (i as usize % nx, i as usize / nx);
             let a = kg * ((x as f32 + 0.5 - mid[0]) * cs + (y as f32 + 0.5 - mid[1]) * sn);
