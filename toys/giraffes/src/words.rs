@@ -54,7 +54,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::sound(
             "Muziki wa dansi",
             "The dance bands of Dar es Salaam, 1960s–70s",
-            "Electric guitars answering each other over the bass, each band with a dance of its own.",
+            "Electric guitars and electric bass, each band with a style named after a dance of its own.",
         )
         .see(
             "Read about muziki wa dansi",
@@ -71,8 +71,8 @@ pub fn museum() -> Vec<Exhibit> {
         ),
         Exhibit::place(
             "Maasai Mara National Reserve, Kenya",
-            "Masai giraffes among the acacias",
-            "Bulls neck at any time of year. Look for two standing close, side by side, heads swinging low.",
+            "Narok County, beside Tanzania's Serengeti",
+            "Acacias stand in clumps in its south-east. Look for two bulls with their front legs spread, swinging their necks.",
         )
         .see(
             "Read about the Maasai Mara",

@@ -62,7 +62,7 @@ pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
         // the score's dots along this player's edge
         let first = g.m.rules().first_to;
         let score = g.m.scores().get(i).copied().unwrap_or(0);
-        let r = (geom.ground * 0.2).clamp(4.0, 11.0);
+        let r = (geom.ground * 0.26).clamp(5.0, 12.0);
         for (j, d) in tally(seat, score, first, geom.ground * 0.42, r * 3.2)
             .iter()
             .take(3)

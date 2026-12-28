@@ -392,46 +392,72 @@ impl Duel {
 
     /// The heads and necks meeting: blows, clashes, and necks kept from passing through each other.
     fn contact(&mut self, seats: [&Seat; 2]) {
-        let g = self.geom;
-        let heads: [[f64; 2]; 2] = [0, 1].map(|i| self.bulls[i].head(&g));
-        let other: [[f64; 2]; 2] = [self.head_in(seats, 1, 0), self.head_in(seats, 0, 1)];
-        // the heads meeting
-        let d = (heads[0][0] - other[0][0]).hypot(heads[0][1] - other[0][1]);
-        if d < 2.0 * g.head_r && self.bulls.iter().all(|b| b.cool <= 0.0 && !b.gone()) {
-            let closing = self.bulls[0].om.max(0.0) + self.bulls[1].om.max(0.0);
-            if closing > 1.2 {
-                let power = self.power(closing * 0.5);
-                for b in &mut self.bulls {
-                    b.om = -b.om.abs() * 0.55 - 0.8;
-                    b.cool = 0.25;
-                }
-                let at = seats[0].to_screen(mid(heads[0], other[0]));
-                self.puff(at, 0.5 + power.min(1.5) * 0.3);
-                self.heard.push(Heard::Clash { power });
-                return;
-            }
+        if self.clash(seats) {
+            return;
         }
         for i in 0..2 {
-            let j = 1 - i;
-            if self.bulls[i].gone() || self.bulls[j].gone() {
-                continue;
+            if !(self.bulls[i].gone() || self.bulls[1 - i].gone()) {
+                self.against(seats, i);
             }
-            // the other bull's neck, from its withers to its head, in this bull's frame
-            let a = seats[i].to_local(seats[j].to_screen(self.bulls[j].withers(&g)));
-            let b = other[i];
-            let (dist, along) = to_segment(heads[i], a, b);
-            if dist > g.neck_r + g.head_r || along < 0.25 {
-                continue;
+        }
+    }
+
+    /// The two heads meeting, both swinging in: a crack, and both bounce. Whether they did.
+    fn clash(&mut self, seats: [&Seat; 2]) -> bool {
+        let g = self.geom;
+        let head = self.bulls[0].head(&g);
+        let other = self.head_in(seats, 1, 0);
+        let d = (head[0] - other[0]).hypot(head[1] - other[1]);
+        let ready = self
+            .bulls
+            .iter()
+            .all(|b| b.cool <= 0.0 && !b.gone() && b.om > 0.5);
+        let closing = self.bulls[0].om.max(0.0) + self.bulls[1].om.max(0.0);
+        if d >= 1.3 * g.head_r || !ready || closing <= 1.6 {
+            return false;
+        }
+        let power = self.power(closing * 0.5);
+        for b in &mut self.bulls {
+            b.om = -b.om.abs() * 0.55 - 0.8;
+            b.cool = 0.25;
+        }
+        let at = seats[0].to_screen(mid(head, other));
+        self.puff(at, 0.5 + power.min(1.5) * 0.3);
+        self.heard.push(Heard::Clash { power });
+        true
+    }
+
+    /// Bull `i`'s head against the other's neck: a blow if it swings in fast enough, a lean if not, and
+    /// never through it.
+    fn against(&mut self, seats: [&Seat; 2], i: usize) {
+        let g = self.geom;
+        let j = 1 - i;
+        // the other bull's neck, from its withers to its head, in this bull's frame
+        let a = seats[i].to_local(seats[j].to_screen(self.bulls[j].withers(&g)));
+        let b = self.head_in(seats, j, i);
+        let head = self.bulls[i].head(&g);
+        let mine = side(a, b, self.bulls[i].withers(&g));
+        let (dist, along) = to_segment(head, a, b);
+        let crossed = along > 0.0 && along < 1.0 && side(a, b, head) != mine;
+        if (dist > g.neck_r + g.head_r && !crossed) || along < 0.2 {
+            return;
+        }
+        let om = self.bulls[i].om;
+        if self.bulls[i].cool <= 0.0 && om > 0.9 {
+            self.blow(seats, i, om, head, along);
+        } else if om > 0.0 {
+            // pressing, not striking: the necks lean on each other
+            self.bulls[i].om = -0.3 * om;
+        }
+        // back to this bull's side of the other's neck
+        for _ in 0..24 {
+            let h = self.bulls[i].head(&g);
+            let (d, u) = to_segment(h, a, b);
+            let over = u > 0.0 && u < 1.0 && side(a, b, h) != mine;
+            if !over && d >= 0.9 * (g.neck_r + g.head_r) {
+                break;
             }
-            let om = self.bulls[i].om;
-            if self.bulls[i].cool <= 0.0 && om > 0.9 {
-                self.blow(seats, i, om, heads[i], along);
-            } else if om > 0.0 {
-                // pressing, not striking: the necks lean on each other
-                let bi = &mut self.bulls[i];
-                bi.om = -0.3 * om;
-                bi.th -= 0.01;
-            }
+            self.bulls[i].th -= 0.015;
         }
     }
 
@@ -480,6 +506,11 @@ impl Duel {
             Some(1)
         }
     }
+}
+
+/// Which side of the line `a`–`b` the point `p` is on.
+fn side(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> bool {
+    (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0.0
 }
 
 fn mid(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {

@@ -1,0 +1,6 @@
+{ "_": "The rules switched off one at a time and back, the bulls fighting alone: light skulls swing quick and whippy and land no good blows (thin tufted ossicones); unbraced, the front legs stand together and a blow shoves a bull far; without leaning away the necks stay upright or forward, so neither dodges or winds up.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 20,
+  "events": [ {"t": 1.0, "tap": "rules"}, {"t": 1.3, "switch": [0, false]}, {"t": 2.0, "tap": [195, 600], "inert": true},
+              {"t": 8.0, "tap": "rules"}, {"t": 8.3, "switch": [0, true]}, {"t": 8.5, "switch": [1, false]}, {"t": 9.0, "tap": [195, 600], "inert": true},
+              {"t": 15.0, "tap": "rules"}, {"t": 15.3, "switch": [1, true]}, {"t": 15.5, "switch": [2, false]}, {"t": 16.0, "tap": [195, 600], "inert": true},
+              {"t": 22.0, "tap": "rules"}, {"t": 22.3, "switch": [2, true]}, {"t": 22.6, "tap": [195, 600], "inert": true} ],
+  "shots": [ {"t": 0.9, "name": "all-on"}, {"t": 5.0, "name": "light-skulls"}, {"t": 12.0, "name": "unbraced"}, {"t": 19.0, "name": "no-dodging"}, {"t": 25.5, "name": "back"} ], "audio": true }

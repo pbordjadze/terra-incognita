@@ -371,7 +371,7 @@ impl Band {
         let x = mix + hiss;
         let lowcut = x - self.hp.low(x, 90.0, sr);
         let band = self.lp2.low(self.lp.low(lowcut, 6500.0, sr), 7000.0, sr);
-        soft(band * 1.1) * 0.9
+        soft(band * 2.0) * 0.95
     }
 }
 

@@ -95,8 +95,8 @@ impl Giraffes {
 
     /// The fight's news, heard and felt.
     fn hear_fight(&mut self, ctx: &mut Ctx) {
-        let heard: Vec<Heard> = self.duel.heard.drain(..).collect();
-        for h in heard {
+        let mut heard = std::mem::take(&mut self.duel.heard);
+        for h in heard.drain(..) {
             match h {
                 Heard::Step { by, step } => {
                     let by = by.min(1);

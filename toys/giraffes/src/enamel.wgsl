@@ -107,6 +107,10 @@ fn ground(p0: Paint, b: Bull, q: vec2<f32>, px: f32) -> Paint {
   // the sky: two tins, the lower lighter one laid over toward the horizon
   let horizon = b.ground + 0.11 * b.deep + 0.018 * b.deep * sin(q.x / b.across * 9.0 + b.dark * 3.0);
   p = lay(p, (q.y - b.deep * 0.55) * px, TIN_SKY_LOW, 1.0);
+  // a row of white dots along where the two sky tins meet
+  let rowk = floor(q.x / (0.03 * b.deep));
+  let rowc = vec2<f32>((rowk + 0.5) * 0.03 * b.deep, b.deep * 0.55);
+  p = lay(p, (length(q - rowc) - 0.006 * b.deep) * px, TIN_WHITE, 0.5);
   p = lay(p, (q.y - horizon) * px, TIN_GRASS, 1.0);
   // the lime band at the hooves
   let band = b.ground + 0.012 * b.deep * sin(q.x * 0.09 + 1.0);
@@ -122,7 +126,7 @@ fn ground(p0: Paint, b: Bull, q: vec2<f32>, px: f32) -> Paint {
   }
   // an acacia, flat-topped, on the side of the board the bull's neck leaves open
   let tx = b.across * 0.8;
-  let trunk = cone(q, vec2<f32>(tx, horizon - 0.02 * b.deep), vec2<f32>(tx - 0.03 * b.deep, horizon + 0.26 * b.deep), 0.012 * b.deep, 0.006 * b.deep);
+  let trunk = cone(q, vec2<f32>(tx, horizon - 0.02 * b.deep), vec2<f32>(tx - 0.02 * b.deep, horizon + 0.3 * b.deep), 0.012 * b.deep, 0.006 * b.deep);
   let bough = cone(q, vec2<f32>(tx - 0.01 * b.deep, horizon + 0.17 * b.deep), vec2<f32>(tx + 0.07 * b.deep, horizon + 0.29 * b.deep), 0.006 * b.deep, 0.004 * b.deep);
   p = lay(p, min(trunk, bough) * px, TIN_BLACK, 1.0);
   let cr = (q - vec2<f32>(tx - 0.01 * b.deep, horizon + 0.31 * b.deep)) / vec2<f32>(0.14 * b.deep, 0.04 * b.deep);
@@ -258,13 +262,34 @@ fn dots(p0: Paint, px: vec2<f32>) -> Paint {
     let r = 13.0 * u.s[0].z;
     for (var i = 0; i < 3; i++) {
       if (f32(i) >= left) { continue; }
-      let c = ctr + vec2<f32>((f32(i) - 1.0) * 3.4 * r, 0.0);
+      let c = ctr + vec2<f32>((f32(i) - 1.0) * 2.8 * r, 0.0);
       let d = length(px - c);
       p = lay(p, d - r - 2.5, TIN_BLACK, 0.8);
       p = lay(p, d - r, TIN_ORANGE, 0.8);
       p = lay(p, d - r * 0.45, TIN_YELLOW, 0.6);
     }
   }
+  return p;
+}
+
+// The sun in the middle of the board, where the necks meet: a flat disc, a ring of red dots round it.
+fn sun(p0: Paint, px: vec2<f32>, ppp: f32) -> Paint {
+  var p = p0;
+  let size = u.s[0].xy;
+  let ctr = size * 0.5;
+  let r = 0.2 * min(size.x, size.y);
+  let rel = px - ctr;
+  let d = length(rel);
+  p = lay(p, d - r * 1.04, TIN_ORANGE, 1.0);
+  p = lay(p, d - r, TIN_YELLOW, 0.8);
+  let a = atan2(rel.y, rel.x);
+  let step_a = 6.2831853 / 28.0;
+  let k = round(a / step_a) * step_a;
+  let c = ctr + vec2<f32>(cos(k), sin(k)) * r * 1.2;
+  p = lay(p, length(px - c) - r * 0.05, TIN_RED, 0.6);
+  let k2 = round((a - step_a * 0.5) / step_a) * step_a + step_a * 0.5;
+  let c2 = ctr + vec2<f32>(cos(k2), sin(k2)) * r * 1.36;
+  p = lay(p, length(px - c2) - r * 0.028, TIN_WHITE, 0.5);
   return p;
 }
 
@@ -297,6 +322,7 @@ fn paint(px: vec2<f32>) -> Paint {
   var bm = b1; var qm = q1; var bo = b0; var qo = q0;
   if (q0.y < b0.deep) { mine = 0; bm = b0; qm = q0; bo = b1; qo = q1; }
   p = ground(p, bm, qm, ppp);
+  p = sun(p, px, ppp);
   let winner = i32(u.s[1].z);
   if (winner == mine && u.s[1].y >= 3.0) {
     p = flowers(p, bm, qm, ppp, u.s[1].w);
