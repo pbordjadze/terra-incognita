@@ -18,6 +18,7 @@ pub mod cels;
 pub mod life;
 pub mod score;
 pub mod sim;
+pub mod soil;
 pub mod sound;
 pub mod stage;
 
