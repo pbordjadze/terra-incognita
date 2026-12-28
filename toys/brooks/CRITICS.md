@@ -71,3 +71,7 @@ waterline under a head set low; ducking, it tips forward until only its wet back
 spray and the clay pushed out; the ring is gone. Also: the frame's painting moved to a thread of its own
 natively (the update hands it a copy of the falls and sends the finished picture to the GPU a quarter at
 a time), so the chaos check's 1-in-100 frame is 0.14 ms at a load of 18 on four cores (budget 8).
+
+**Dec 28, before the next round:** the round 3 fixes above are all in the build (checked against fresh
+renders of every plan); merged main; the rules page points up to its switches. Evidence for the next
+fresh critic is a fresh render of the same plans.
