@@ -22,7 +22,10 @@ pub struct Plan {
     pub native_chrome: bool, // the frame draws the marks itself, as the phones' do (`In::Frame`)
     /// A friend on a second phone, playing its own plan in the same room (check_together.rs).
     pub friend: Option<Box<Plan>>,
-    /// The seconds each word takes through the relay, between the phones (`friend`).
+    /// Phones round a big screen (`Together::room`), each playing its own plan in the room (its own `size`
+    /// and `ppp`, a phone's by default): their shots and films go in `<out>/pad1/`, `<out>/pad2/`, ...
+    pub pads: Vec<Plan>,
+    /// The seconds each word takes through the relay, between the phones (`friend`, `pads`).
     pub lag: Option<f64>,
 }
 

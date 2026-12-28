@@ -2,8 +2,13 @@
 // free one), up to its `most`; each text one of them sends goes to the others with its sender's seat. Nothing is
 // kept: a room is its sockets while they are open. Shared by the Cloudflare Worker (worker.js, a Durable Object a
 // room) and the local relay the checks use (relay.mjs), so the two can't differ.
+//
+// Round one big screen (toy-kit's together_screen.rs): a socket that asks with `&screen=1` is the room's screen
+// while it is in it (the first to ask). From then on the room is a screen's: everyone is told its seat with
+// `"screen": <seat>` (-1 while it is away) beside `here`, a pad's texts go to the screen only and the screen's to
+// every pad. A room no screen has been in is exactly a friends' room.
 
-export const MOST = 8;
+export const MOST = 16;
 export const MOST_TEXT = 1024;
 /** A socket that sends more than this many texts a second has the rest of that second dropped. */
 export const PER_SECOND = 40;
@@ -13,13 +18,14 @@ export const STALE = 30000;
 const GAME = /^[a-z0-9-]{1,32}$/;
 const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
 
-/** A room's address from a request's path and query: `/v1/<game>/<code>?most=<n>`; null if it isn't one. */
+/** A room's address from a request's path and query: `/v1/<game>/<code>?most=<n>[&screen=1]`; null if it isn't one. */
 export function address(pathname, search) {
   const m = /^\/v1\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (!m || !GAME.test(m[1]) || !CODE.test(m[2])) return null;
-  const n = Number(new URLSearchParams(search).get('most') ?? 2);
+  const q = new URLSearchParams(search);
+  const n = Number(q.get('most') ?? 2);
   const most = Number.isInteger(n) ? Math.min(Math.max(n, 2), MOST) : 2;
-  return { room: `${m[1]}/${m[2]}`, most };
+  return { room: `${m[1]}/${m[2]}`, most, screen: q.get('screen') === '1' };
 }
 
 /**
@@ -35,10 +41,13 @@ export class Room {
     this.rate = new Map();
     /** Each seat's last word (ms): a text, a ping or its arrival. */
     this.heard = new Map();
+    /** The screen's seat while it is here, and whether one has been (the room is a screen's). */
+    this.screen = null;
+    this.screened = false;
   }
 
   /** A socket arrives at `now` (ms); its seat, or null (the room is full: it was told so and should be closed). */
-  arrive(socket, most, now) {
+  arrive(socket, most, now, screen = false) {
     if (this.seats.size === 0) this.most = most;
     let seat = this.free();
     if (seat >= this.most) {
@@ -47,6 +56,7 @@ export class Room {
           this.seats.delete(s);
           this.rate.delete(s);
           this.heard.delete(s);
+          if (this.screen === s) this.screen = null;
           this.drop(ws);
         }
       }
@@ -58,9 +68,12 @@ export class Room {
     }
     this.seats.set(seat, socket);
     this.heard.set(seat, now);
-    const here = this.here();
-    this.send(socket, JSON.stringify({ you: seat, here }));
-    this.tell(seat, JSON.stringify({ here }));
+    if (screen && this.screen === null) {
+      this.screen = seat;
+      this.screened = true;
+    }
+    this.send(socket, JSON.stringify({ you: seat, ...this.who() }));
+    this.tell(seat, JSON.stringify(this.who()));
     return seat;
   }
 
@@ -76,7 +89,9 @@ export class Room {
     const second = Math.floor(now / 1000);
     if (!r || r.second !== second) this.rate.set(seat, { second, n: 1 });
     else if (++r.n > PER_SECOND) return;
-    this.tell(seat, JSON.stringify({ from: seat, m: text }));
+    const m = JSON.stringify({ from: seat, m: text });
+    if (!this.screened || seat === this.screen) this.tell(seat, m);
+    else if (this.screen !== null) this.send(this.seats.get(this.screen), m);
   }
 
   /** `seat` left (its socket `socket` closed; a socket that lost its seat for going quiet leaves nothing). */
@@ -85,7 +100,14 @@ export class Room {
     this.seats.delete(seat);
     this.rate.delete(seat);
     this.heard.delete(seat);
-    if (this.seats.size) this.tell(null, JSON.stringify({ here: this.here() }));
+    if (this.screen === seat) this.screen = null;
+    if (this.seats.size) this.tell(null, JSON.stringify(this.who()));
+  }
+
+  /** Who is here: `{here}`, and in a screen's room `{here, screen}`. */
+  who() {
+    const here = this.here();
+    return this.screened ? { here, screen: this.screen ?? -1 } : { here };
   }
 
   free() {

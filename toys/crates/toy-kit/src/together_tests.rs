@@ -247,3 +247,105 @@ fn game_ids_are_the_relays_lowercase() {
     assert_eq!(Together::new("Tides", 2).game, "tides");
     assert_eq!(path("Tides_x", "BKTW", 9), "/v1/tidesx/BKTW?most=8");
 }
+
+fn room_game() -> Together {
+    Together::room("howl", 12)
+}
+
+fn pump_room(relay: &mut Relay, lines: &mut [&mut Line], from: f64, to: f64) {
+    let mut t = from;
+    while t <= to {
+        for (p, l) in lines.iter_mut().enumerate() {
+            l.tick(t, Some(&room_game()));
+            for op in l.take_ops() {
+                relay.op(p as Phone, op, t);
+            }
+        }
+        for (p, a) in relay.due(t) {
+            lines[p].ask(a, Some(&room_game()));
+        }
+        t += 1.0 / 30.0;
+    }
+}
+
+#[test]
+fn a_screen_and_its_pads() {
+    let (mut s, mut a, mut b) = (Line::default(), Line::default(), Line::default());
+    let mut relay = Relay::new(0.08);
+    s.tick(1.0, Some(&room_game()));
+    s.ask(Ask::Start, Some(&room_game()));
+    assert_eq!(s.role(), Role::Screen);
+    let join = s.join().expect("the screen shows how to join");
+    assert!(join.url.ends_with(&format!("#howl/{}", join.code)));
+    assert!(join.side() >= 21 && join.qr.iter().all(|r| r.len() == join.side()));
+    assert!(
+        join.dark(0, 0) && !join.dark(-1, 0),
+        "a finder pattern's corner"
+    );
+    let code = s.code().unwrap().to_string();
+    a.ask(Ask::Join(code.clone()), Some(&room_game()));
+    b.ask(Ask::Join(code), Some(&room_game()));
+    pump_room(&mut relay, &mut [&mut s, &mut a, &mut b], 1.0, 2.0);
+    assert_eq!((a.role(), b.role()), (Role::Pad, Role::Pad));
+    assert!(s.keeper() && !a.keeper() && !b.keeper());
+    assert_eq!(a.screen(), s.me());
+    assert_eq!(s.pads().count(), 2);
+    assert!(a.join().is_none(), "a pad shows no code");
+    // a pad speaks to the screen only, the screen to every pad
+    a.send("left");
+    s.send("dawn");
+    pump_room(&mut relay, &mut [&mut s, &mut a, &mut b], 2.0, 2.5);
+    assert_eq!(
+        s.take().iter().map(|m| &m.text[..]).collect::<Vec<_>>(),
+        ["left"]
+    );
+    assert_eq!(a.take().len(), 1);
+    assert_eq!(
+        b.take().iter().map(|m| &m.text[..]).collect::<Vec<_>>(),
+        ["dawn"]
+    );
+    // the screen's line drops: the pads wait, and it comes back as the screen
+    relay.drop_phone(0, 2.6);
+    pump_room(&mut relay, &mut [&mut s, &mut a, &mut b], 2.6, 3.0);
+    assert_eq!(a.screen(), None);
+    assert_eq!(a.role(), Role::Pad);
+    pump_room(&mut relay, &mut [&mut s, &mut a, &mut b], 3.0, 9.0);
+    assert_eq!(s.state(), State::Open);
+    assert_eq!(s.role(), Role::Screen);
+    assert_eq!(a.screen(), s.me());
+    assert!(s.keeper());
+}
+
+#[test]
+fn a_second_screen_plays_as_a_pad() {
+    let (mut s, mut t) = (Line::default(), Line::default());
+    let mut relay = Relay::new(0.05);
+    s.tick(1.0, Some(&room_game()));
+    s.ask(Ask::Start, Some(&room_game()));
+    pump_room(&mut relay, &mut [&mut s, &mut t], 1.0, 1.5);
+    // (a second device asks to be the screen of the same room)
+    t.ask(Ask::Join(s.code().unwrap().to_string()), Some(&room_game()));
+    t.as_screen = true;
+    t.ops.clear();
+    t.ops.push(Op::Open {
+        path: screen::path("howl", s.code().unwrap(), 12, true),
+    });
+    pump_room(&mut relay, &mut [&mut s, &mut t], 1.5, 2.5);
+    assert_eq!(s.role(), Role::Screen);
+    assert_eq!(t.role(), Role::Pad);
+}
+
+#[test]
+fn friends_rooms_are_as_they_were() {
+    assert_eq!(
+        path("lighthouses", "BCDF", 99),
+        "/v1/lighthouses/BCDF?most=8"
+    );
+    let w: Wire = serde_json::from_str(r#"{"you":1,"here":[0,1]}"#).unwrap();
+    assert_eq!(w.screen, None);
+    let mut a = Line::default();
+    a.tick(1.0, Some(&game()));
+    a.ask(Ask::Start, Some(&game()));
+    assert_eq!(a.role(), Role::Alone);
+    assert!(a.join().is_none());
+}
