@@ -525,7 +525,7 @@ impl Synth for Band {
                 y += c.tick(sr, n);
             }
             y += self.wings(sr);
-            let y = rest(soft(self.track.tick(y, sr) * 1.1));
+            let y = rest(soft(self.track.tick(y, sr) * 1.8));
             toy_kit::voice::put(frame, y, y);
         }
     }

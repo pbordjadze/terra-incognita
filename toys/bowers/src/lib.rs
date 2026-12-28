@@ -460,19 +460,21 @@ impl Toy for Bowers {
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let near = info::Stroke {
-            start: 0.5,
-            seconds: 2.4,
-            path: vec![self.court_of(0), self.loose_in(0), self.court_of(0)],
-        };
-        let far = info::Stroke {
-            start: 0.7,
-            seconds: 2.4,
-            path: vec![self.court_of(1), self.loose_in(1), self.court_of(1)],
+        // a touch to start (a touch mid-round only nudges a bird), then after the count-in both fingers at
+        // once, each fetching a blue thing home
+        let go = 0.4 + self.m.rules().countdown + 0.3;
+        let fetch = |s: usize, start: f64| info::Stroke {
+            start,
+            seconds: 2.6,
+            path: vec![self.court_of(s), self.loose_in(s), self.court_of(s)],
         };
         Some(info::Demo::new(
             "Two of you. Drag your bird; bring the most blue home.",
-            vec![near, far],
+            vec![
+                info::Stroke::tap(0.4, self.court_of(0)),
+                fetch(0, go),
+                fetch(1, go + 0.15),
+            ],
         ))
     }
 

@@ -188,7 +188,7 @@ pub fn male(p: &mut Painter, pen: &Pen, pose: Pose, holding: Option<Kind>, ink: 
         f.line([3.0, y + 8.0], [4.0, y], 1.3, LEGS);
     }
     let tail_up = if pose.stunned { 6.0 } else { 0.0 };
-    f.line([-7.0, y + 13.0], [-21.0, y + 7.0 + tail_up], 3.6, BODY);
+    f.line([-7.0, y + 13.0], [-17.0, y + 8.0 + tail_up], 3.8, BODY);
     f.line([-6.0, y + 13.0], [6.0, y + 17.0], 8.0 + puff, BODY);
     let head = if pose.dance > 0.3 {
         [9.0, y + 27.0]
@@ -368,8 +368,8 @@ pub fn court(p: &mut Painter, g: &Game, s: usize, ppp: f64) {
     // at the rim
     let [cx, cy] = b.court;
     let [rx, ry] = b.reach;
-    let mut base = STRAW;
-    base[3] = 0.6;
+    let mut base = [0.76, 0.66, 0.40, 1.0];
+    base[3] = 0.72;
     p.line(
         px([cx - rx + ry, cy]),
         px([cx + rx - ry, cy]),
@@ -382,7 +382,7 @@ pub fn court(p: &mut Painter, g: &Game, s: usize, ppp: f64) {
         let u = r.signed();
         let v = r.signed() * (1.0 - u * u).sqrt();
         let c = [cx + u * rx * 1.02, cy + v * ry * 1.0];
-        let a = r.unit() * 3.14;
+        let a = 0.5 * r.signed();
         let l = 3.0 + 5.0 * r.unit();
         let d = [a.cos() * l, a.sin() * l * 0.6];
         let col = match n % 4 {
@@ -393,14 +393,15 @@ pub fn court(p: &mut Painter, g: &Game, s: usize, ppp: f64) {
         p.line(
             px([c[0] - d[0], c[1] - d[1]]),
             px([c[0] + d[0], c[1] + d[1]]),
-            1.05 * k,
+            0.8 * k,
             0.7,
             col,
         );
     }
 }
 
-/// The avenue's two walls: sticks pushed into the floor in two rows, leaning in, the inner faces painted.
+/// The avenue's two walls, seen from the side: sticks pushed upright into the floor in two parallel rows,
+/// the far wall in its own shade behind the near one, the dark avenue between them, the ends splaying.
 pub fn walls(p: &mut Painter, g: &Game, s: usize, ppp: f64, ink: f32) {
     let b = &g.bowers[s];
     let seat = &b.seat;
@@ -411,44 +412,45 @@ pub fn walls(p: &mut Painter, g: &Game, s: usize, ppp: f64, ink: f32) {
     let k = ppp as f32;
     let [bx, by] = b.bower;
     let mut r = crate::game::Rng::new(0xB0 ^ s as u64);
-    // a shadow along the foot of the walls
+    // the shadow it throws on the floor, and the avenue's dark floor between the walls
     p.line(
-        px([bx, by - 20.0]),
-        px([bx, by + 18.0]),
-        20.0 * k,
-        8.0 * k,
+        px([bx - 30.0, by - 4.0]),
+        px([bx + 30.0, by - 4.0]),
+        11.0 * k,
+        7.0 * k,
         SHADOW,
     );
-    // far sticks first: the rows run away from the player toward the court
-    // the avenue's floor between the walls
     p.line(
-        px([bx, by - 22.0]),
-        px([bx, by + 20.0]),
-        11.0 * k,
-        3.0 * k,
-        [0.80, 0.72, 0.45, 0.9],
+        px([bx - 24.0, by + 4.0]),
+        px([bx + 24.0, by + 4.0]),
+        5.0 * k,
+        2.0 * k,
+        [0.16, 0.12, 0.08, 0.85],
     );
-    for row in (0..20).rev() {
-        let d = row as f64 / 19.0;
-        let y0 = by - 22.0 + 44.0 * d;
-        let shrink = 1.0 - 0.2 * d;
-        for side in [-1.0, 1.0] {
-            let x0 = bx + side * (19.0 + 2.5 * r.signed()) * shrink;
-            let tall = (54.0 + 9.0 * r.signed()) * shrink;
-            let lean = -side * (4.0 + 4.0 * r.unit());
-            let a = px([x0 + 1.5 * r.signed(), y0]);
-            let top = px([x0 + lean, y0 + tall]);
-            let col = match row % 4 {
+    for (wall, base, shade) in [(0, by + 7.0, 0.72f32), (1, by - 1.0, 1.0)] {
+        for n in 0..36 {
+            let u = n as f64 / 35.0 * 2.0 - 1.0;
+            let x0 = bx + u * 27.0 + 1.2 * r.signed();
+            // the ends splay outward and stand lower, the middle tallest
+            let tall =
+                (52.0 - 14.0 * u * u + 6.0 * r.signed()) * if wall == 0 { 0.95 } else { 1.0 };
+            let lean = u * 9.0 + 2.5 * r.signed();
+            let a = px([x0, base + 0.8 * r.signed()]);
+            let top = px([x0 + lean, base + tall]);
+            let c = match n % 5 {
                 1 => STICK_DARK,
-                3 => [0.72, 0.62, 0.42, 1.0],
+                3 => [0.74, 0.64, 0.44, 1.0],
                 _ => STICK,
             };
-            let wide = (1.9 + 0.8 * r.unit()) as f32 * shrink as f32 * k;
+            let col = [c[0] * shade, c[1] * shade, c[2] * shade, 1.0];
+            let wide = (1.0 + 0.6 * r.unit()) as f32 * k;
             p.line(a, top, wide + ink * k, 0.8, INK);
             p.line(a, top, wide, 0.8, col);
-            // the inner face painted with chewed bark and saliva, darker
-            let mid = [a[0] * 0.55 + top[0] * 0.45, a[1] * 0.55 + top[1] * 0.45];
-            p.line(a, mid, wide * 0.55, 0.8, [0.30, 0.25, 0.20, 0.8]);
+            if wall == 1 {
+                // the inner face painted with chewed matter and saliva, dark toward the foot
+                let mid = [a[0] * 0.5 + top[0] * 0.5, a[1] * 0.5 + top[1] * 0.5];
+                p.line(a, mid, wide * 0.5, 0.8, [0.28, 0.22, 0.17, 0.75]);
+            }
         }
     }
 }
@@ -461,14 +463,25 @@ pub fn tallies(p: &mut Painter, g: &Game, scores: &[u32], first_to: u32, ppp: f6
         let score = scores.get(s).copied().unwrap_or(0);
         for m in toy_kit::rounds::tally(&seat, score, first_to, 24.0, 26.0) {
             let pen = Pen::new(m.at, &seat, ppp, 1.0, 1.0);
-            let a = pen.at([-6.0, -2.0]);
-            let b = pen.at([6.0, 2.0]);
+            let vane = [(-5.0, 1.5), (-1.0, 2.6), (3.0, 3.0), (6.5, 2.4)];
             if m.won {
-                p.line(a, b, 3.4 * k + 0.9 * k, 0.8, INK);
-                p.line(a, b, 3.4 * k, 0.8, OLIVE);
-                p.line(pen.at([-7.5, -2.5]), b, 0.6 * k, 0.6, SCALLOP);
+                for &(x, r) in &vane {
+                    p.disc(pen.at([x, 0.3 * x]), r * k + 0.9 * k, 0.8, INK);
+                }
+                for &(x, r) in &vane {
+                    p.disc(pen.at([x, 0.3 * x]), r * k, 0.8, OLIVE);
+                }
+                p.line(
+                    pen.at([-9.0, -2.7]),
+                    pen.at([7.0, 2.1]),
+                    0.5 * k,
+                    0.6,
+                    SCALLOP,
+                );
             } else {
-                p.line(a, b, 3.0 * k, 0.8, [0.86, 0.79, 0.5, 0.35]);
+                for &(x, r) in &vane {
+                    p.disc(pen.at([x, 0.3 * x]), r * k, 0.8, [0.9, 0.84, 0.6, 0.28]);
+                }
             }
         }
     }
