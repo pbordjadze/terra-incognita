@@ -17,7 +17,11 @@ pub fn sun(u: f64, top: f64) -> [f64; 2] {
     let x = -3.4 + 6.8 * u;
     let lo = scene::horizon(x) + 0.1;
     let hi = (top - 0.9).max(lo + 1.0);
-    [x, lo + (hi - lo) * (std::f64::consts::PI * u.clamp(0.0, 1.0)).sin()]
+    // up quickly off the dunes, then high over the crown
+    [
+        x,
+        lo + (hi - lo) * (std::f64::consts::PI * u.clamp(0.0, 1.0)).sin().powf(0.35),
+    ]
 }
 
 /// The night's hatching, top to bottom, leaving the moon, the stars, the nest and the crown.
@@ -35,7 +39,9 @@ pub fn hatching(play: &Play, bottom: f64) -> Vec<Stroke> {
             }
         }
         for k in scene::crown() {
-            if ((p[0] - k[0]) / (k[2] + 0.1)).powi(2) + ((p[1] - k[1]) / (k[2] * 0.5 + 0.1)).powi(2) < 1.0 {
+            if ((p[0] - k[0]) / (k[2] + 0.1)).powi(2) + ((p[1] - k[1]) / (k[2] * 0.5 + 0.1)).powi(2)
+                < 1.0
+            {
                 return true;
             }
         }
@@ -60,7 +66,9 @@ pub fn hatching(play: &Play, bottom: f64) -> Vec<Stroke> {
             let blank = solid(p)
                 || p[1] < scene::horizon(p[0]) + 0.03
                 || ((p[0] - mc[0]).powi(2) + (p[1] - mc[1]).powi(2)).sqrt() < mr + 0.12
-                || stars.iter().any(|s| (s[0] - p[0]).abs() < 0.06 && (s[1] - p[1]).abs() < 0.05)
+                || stars
+                    .iter()
+                    .any(|s| (s[0] - p[0]).abs() < 0.06 && (s[1] - p[1]).abs() < 0.05)
                 || r.unit() < 0.015;
             if blank || run.len() > 14 {
                 if run.len() > 1 {

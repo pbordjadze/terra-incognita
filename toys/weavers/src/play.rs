@@ -101,7 +101,6 @@ impl Play {
         pick(&self.base, &self.world.view(), p)
     }
 
-
     pub fn night(&self) -> bool {
         day::light(self.day.hour) < 0.3
     }
@@ -200,7 +199,9 @@ impl Play {
         self.people();
         self.night_and_day();
         let busy = day::busy(self.day.hour);
-        let gaps: Vec<usize> = (0..CELLS).filter(|&c| self.colony_now[c] < self.base[c]).collect();
+        let gaps: Vec<usize> = (0..CELLS)
+            .filter(|&c| self.colony_now[c] < self.base[c])
+            .collect();
         let tend: Vec<usize> = (0..CELLS)
             .filter(|&c| self.base[c] > 0 && c / nest::COLS >= ROWS / 3)
             .step_by(3)
@@ -227,23 +228,34 @@ impl Play {
         self.feel();
         self.ink_news(t);
         self.sound.0.light.set(day::light(self.day.hour) as f32);
-        self.sound.0.busy.set((busy * if self.on[0] { 1.0 } else { 0.2 }) as f32);
+        self.sound
+            .0
+            .busy
+            .set((busy * if self.on[0] { 1.0 } else { 0.2 }) as f32);
     }
 
     /// Who came and went; what the others wove.
     fn people(&mut self) {
         for seat in std::mem::take(&mut self.world.arrived) {
-            if self.others.len() >= MAX_DRAWN || self.others.iter().any(|b| b.who == Who::Seat(seat)) {
+            if self.others.len() >= MAX_DRAWN
+                || self.others.iter().any(|b| b.who == Who::Seat(seat))
+            {
                 continue;
             }
             let site = nest::site_of(seat);
-            let home = nest::site(site);
+            let mut home = nest::site(site);
+            // two or three can share a site: each its own perch along it
+            home[0] += ((seat * 37) % 9) as f64 * 0.04 - 0.16;
+            home[1] -= ((seat * 11) % 3) as f64 * 0.05;
             let mut b = Bird::new(Who::Seat(seat), home, 31 + seat as u64);
             b.straws = b.bunch();
             b.chamber = Some(site);
             // it flies in from far off over the dunes
             b.pos = [if home[0] > 0.0 { 4.6 } else { -4.6 }, 7.5];
-            b.push(Leg::Fly { to: home, ret: false });
+            b.push(Leg::Fly {
+                to: home,
+                ret: false,
+            });
             self.others.push(b);
             self.door(site);
         }
@@ -281,7 +293,10 @@ impl Play {
         for b in std::iter::once(&mut self.me).chain(self.others.iter_mut()) {
             if night && !b.inside && b.legs.is_empty() {
                 let home = b.home;
-                b.push(Leg::Fly { to: home, ret: true });
+                b.push(Leg::Fly {
+                    to: home,
+                    ret: true,
+                });
                 b.push(Leg::Enter);
             } else if !night && b.inside && b.legs.is_empty() {
                 b.push(Leg::Leave);
@@ -315,7 +330,11 @@ impl Play {
                     }
                     Who::Me => {
                         if self.world.weave(self.net.as_ref(), cell, t) {
-                            self.sound.hit(Hit::Straw { who: 0, x, pan: 0.0 });
+                            self.sound.hit(Hit::Straw {
+                                who: 0,
+                                x,
+                                pan: 0.0,
+                            });
                         }
                     }
                     Who::Seat(_) => {
@@ -339,7 +358,11 @@ impl Play {
         let out = self.day.outside();
         let counts = |c: usize| self.colony_now[c] + view[c];
         let judge = |at: [f64; 2], inside: bool| {
-            let d = if thatch { nest::depth(&counts, at) } else { 0.0 };
+            let d = if thatch {
+                nest::depth(&counts, at)
+            } else {
+                0.0
+            };
             let t = if inside || !day::light(self.day.hour).gt(&0.3) {
                 nest::chamber(out, d, true)
             } else {
@@ -384,7 +407,8 @@ impl Play {
             while self.inked[1][c] < view[c] {
                 let k = self.inked[1][c];
                 for j in 0..3 {
-                    self.orders.push(straw(c, 3 * k + j, Whose::People, edges[c]));
+                    self.orders
+                        .push(straw(c, 3 * k + j, Whose::People, edges[c]));
                 }
                 self.inked[1][c] += 1;
             }
@@ -455,7 +479,8 @@ impl Play {
                     [e[0] + r * a.cos(), e[1] + 0.05 + r * 0.8 * a.sin()]
                 })
                 .collect();
-            self.orders.push(Stroke::new(pts, 1.5, 0.95, 90_000 + site as u64 * 10 + k));
+            self.orders
+                .push(Stroke::new(pts, 1.5, 0.95, 90_000 + site as u64 * 10 + k));
         }
     }
 }
@@ -471,7 +496,8 @@ pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2]) -> Option<usize
         }
         let q = nest::centre(c);
         // a little preference for the nest's outside, where a straw makes it bigger
-        let d = ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt() + 0.04 * f64::from(counts(c));
+        let d =
+            ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt() + 0.04 * f64::from(counts(c));
         if d < bd {
             bd = d;
             best = Some(c);

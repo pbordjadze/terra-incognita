@@ -44,7 +44,10 @@ pub struct Sheet {
 
 impl Sheet {
     pub fn px(&self, p: [f64; 2]) -> [f64; 2] {
-        [self.origin[0] + p[0] * self.s, self.origin[1] - p[1] * self.s]
+        [
+            self.origin[0] + p[0] * self.s,
+            self.origin[1] - p[1] * self.s,
+        ]
     }
     pub fn world(&self, px: [f64; 2]) -> [f64; 2] {
         [
@@ -271,7 +274,8 @@ impl Pen {
                 let u1 = j.u + left / j.dur;
                 ink(painter, sheet, &j.stroke, j.u, u1);
                 j.u = u1;
-                let i = ((u1 * (j.stroke.pts.len() - 1) as f64) as usize).min(j.stroke.pts.len() - 1);
+                let i =
+                    ((u1 * (j.stroke.pts.len() - 1) as f64) as usize).min(j.stroke.pts.len() - 1);
                 self.nib = Some(j.stroke.pts[i]);
                 left = 0.0;
             }

@@ -29,8 +29,17 @@ fn junk_is_dropped_whole() {
     assert_eq!(decode(&long), None);
     let big = "x".repeat(MAX_TEXT + 1);
     assert_eq!(decode(&big), None);
-    let ok = encode(&Msg::Weave { s: 3, c: vec![5, 6] });
-    assert_eq!(decode(&ok), Some(Msg::Weave { s: 3, c: vec![5, 6] }));
+    let ok = encode(&Msg::Weave {
+        s: 3,
+        c: vec![5, 6],
+    });
+    assert_eq!(
+        decode(&ok),
+        Some(Msg::Weave {
+            s: 3,
+            c: vec![5, 6]
+        })
+    );
     let nest = encode(&Msg::Nest {
         g: "0".repeat(CELLS),
         a: vec![[2, 9]; MAX_ACKS],
@@ -66,14 +75,26 @@ fn rates_hold(log: &[(u32, f64, usize, u8)], seconds: f64) {
     seats.sort_unstable();
     seats.dedup();
     for s in seats {
-        for kind in [b'w', b'n'] {
-            let times: Vec<f64> = log.iter().filter(|l| l.0 == s && l.3 == kind).map(|l| l.1).collect();
+        for kind in *b"wn" {
+            let times: Vec<f64> = log
+                .iter()
+                .filter(|l| l.0 == s && l.3 == kind)
+                .map(|l| l.1)
+                .collect();
             for (i, t) in times.iter().enumerate() {
                 let in_second = times[i..].iter().take_while(|u| **u < t + 1.0).count();
-                assert!(in_second <= 2, "seat {s} sent {in_second} {} in a second", kind as char);
+                assert!(
+                    in_second <= 2,
+                    "seat {s} sent {in_second} {} in a second",
+                    kind as char
+                );
             }
             if kind == b'w' {
-                assert!((times.len() as f64) <= 2.0 + 0.3 * seconds, "seat {s}: {} weaves", times.len());
+                assert!(
+                    (times.len() as f64) <= 2.0 + 0.3 * seconds,
+                    "seat {s}: {} weaves",
+                    times.len()
+                );
             }
         }
         for l in log.iter().filter(|l| l.0 == s) {
@@ -166,7 +187,10 @@ fn forty_strangers_build_one_nest() {
     // all quiet: every seat sees the keeper's nest, and so does the toy
     let keeper = seats.iter().find(|s| s.net.keeper()).expect("a keeper");
     let truth = keeper.world.view();
-    assert!(truth.iter().map(|&v| v as u32).sum::<u32>() > 200, "the nest grew");
+    assert!(
+        truth.iter().map(|&v| v as u32).sum::<u32>() > 200,
+        "the nest grew"
+    );
     for s in &seats {
         assert_eq!(s.world.view(), truth, "seat {}", s.net.seat);
     }

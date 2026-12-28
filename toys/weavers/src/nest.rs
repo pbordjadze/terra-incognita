@@ -93,7 +93,9 @@ pub fn reachable(counts: &impl Fn(usize) -> u8, c: usize) -> bool {
     let (col, row) = ((c % COLS) as i64, (c / COLS) as i64);
     [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| {
         let (x, y) = (col + dx, row + dy);
-        (0..COLS as i64).contains(&x) && (0..ROWS as i64).contains(&y) && counts((y * COLS as i64 + x) as usize) > 0
+        (0..COLS as i64).contains(&x)
+            && (0..ROWS as i64).contains(&y)
+            && counts((y * COLS as i64 + x) as usize) > 0
     })
 }
 
@@ -111,10 +113,7 @@ pub fn straw(c: usize, k: u8, whose: Whose) -> [[f64; 2]; 3] {
     let salt = if whose == Whose::People { 0x5EED } else { 0 };
     let mut r = Rng::new((c as u64) * 131 + k as u64 * 7 + salt);
     let p = centre(c);
-    let at = [
-        p[0] + r.signed() * CW * 0.62,
-        p[1] + r.signed() * CH * 0.62,
-    ];
+    let at = [p[0] + r.signed() * CW * 0.62, p[1] + r.signed() * CH * 0.62];
     // lying out from the nest's middle, and down
     let mid = [0.0, (UNDER + CROWN) * 0.5 - 0.15];
     let out = (at[1] - mid[1]).atan2((at[0] - mid[0]) * 0.6);
@@ -122,7 +121,12 @@ pub fn straw(c: usize, k: u8, whose: Whose) -> [[f64; 2]; 3] {
     let w = 0.55 + 0.25 * r.unit();
     let a = if whose == Whose::People {
         // people's straws are pushed in every which way: a tangle, a lobe of thatch
-        r.signed() * 0.7 + if r.unit() < 0.5 { 0.0 } else { std::f64::consts::PI }
+        r.signed() * 0.7
+            + if r.unit() < 0.5 {
+                0.0
+            } else {
+                std::f64::consts::PI
+            }
     } else {
         out * (1.0 - w) + down * w + r.signed() * 0.45
     };
@@ -131,7 +135,11 @@ pub fn straw(c: usize, k: u8, whose: Whose) -> [[f64; 2]; 3] {
     } else {
         a
     };
-    let len = if whose == Whose::People { 0.07 + 0.09 * r.unit() } else { 0.1 + 0.13 * r.unit() };
+    let len = if whose == Whose::People {
+        0.07 + 0.09 * r.unit()
+    } else {
+        0.1 + 0.13 * r.unit()
+    };
     let bend = r.signed() * 0.04;
     let (s, co) = a.sin_cos();
     let b = [at[0] + co * len, at[1] + s * len];
@@ -147,7 +155,9 @@ pub fn edge(counts: &impl Fn(usize) -> u8, c: usize) -> bool {
     let (col, row) = ((c % COLS) as i64, (c / COLS) as i64);
     [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| {
         let (x, y) = (col + dx, row + dy);
-        !(0..COLS as i64).contains(&x) || !(0..ROWS as i64).contains(&y) || counts((y * COLS as i64 + x) as usize) == 0
+        !(0..COLS as i64).contains(&x)
+            || !(0..ROWS as i64).contains(&y)
+            || counts((y * COLS as i64 + x) as usize) == 0
     })
 }
 
@@ -175,7 +185,11 @@ pub fn site(i: usize) -> [f64; 2] {
     let order = [3, 11, 6, 14, 1, 9, 4, 12, 7, 15, 2, 10, 5, 13, 0, 8];
     let k = order[i] as f64 / (SITES - 1) as f64;
     let x = -2.05 + 4.1 * k;
-    let x = if x.abs() < 0.75 { x + 0.5 * x.signum() } else { x };
+    let x = if x.abs() < 0.75 {
+        x + 0.5 * x.signum()
+    } else {
+        x
+    };
     let floor = outline(x).map_or(UNDER, |o| o.0);
     [x, floor - 0.2 - 0.05 * (k * 9.0).sin().abs()]
 }
@@ -207,13 +221,13 @@ pub fn depth(counts: &impl Fn(usize) -> u8, at: [f64; 2]) -> f64 {
 
 /// A chamber's air from the outside's (°C), as deep as its thatch.
 pub fn chamber(outside: f64, depth: f64, warm_bodies: bool) -> f64 {
-    // the deepest chambers in the measurements kept about 10 °C off the hottest afternoons and 7 °C off the
-    // coldest nights; a bare perch keeps nothing
+    // the paper's models: the deepest chambers about 10 °C cooler than its hottest afternoon (45 °C), the
+    // central ones about 6.2 °C warmer than its coldest night (−3.1 °C); a bare perch keeps nothing
     let keep = depth.clamp(0.0, 1.0);
     let t = if outside > 24.0 {
         outside - (outside - 24.0).min(10.0 * keep)
     } else {
-        outside + (24.0 - outside).min(7.0 * keep)
+        outside + (24.0 - outside).min(6.2 * keep)
     };
     t + if warm_bodies { 2.0 * keep } else { 0.0 }
 }

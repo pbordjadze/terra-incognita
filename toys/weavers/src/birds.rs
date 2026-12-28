@@ -19,17 +19,26 @@ pub enum Who {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Leg {
     /// fly to a point (m); `ret` marks the way home, which a new tap may cut short
-    Fly { to: [f64; 2], ret: bool },
+    Fly {
+        to: [f64; 2],
+        ret: bool,
+    },
     /// poke a straw into a cell
-    Poke { cell: usize },
+    Poke {
+        cell: usize,
+    },
     /// pick a straw from the grass
     Pick,
-    Wait { s: f64 },
+    Wait {
+        s: f64,
+    },
     /// into the chamber, out of sight; and out again
     Enter,
     Leave,
     /// away out of the picture (someone left), then gone
-    Away { to: [f64; 2] },
+    Away {
+        to: [f64; 2],
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -152,11 +161,18 @@ impl Bird {
             });
             self.push(Leg::Pick);
         }
-        self.push(Leg::Fly { to: spot, ret: false });
+        self.push(Leg::Fly {
+            to: spot,
+            ret: false,
+        });
         self.push(Leg::Poke { cell });
         // with straws still in its bill it waits at home; with none, it goes for more on the way
         let _ = has;
-        let left = if self.straws > 0 { self.straws - 1 } else { self.bunch() - 1 };
+        let left = if self.straws > 0 {
+            self.straws - 1
+        } else {
+            self.bunch() - 1
+        };
         if left > 0 {
             self.push(Leg::Fly {
                 to: self.home,
@@ -190,7 +206,11 @@ impl Bird {
 
     /// A finger asked for a straw in `cell`: at once if it's on its way home, else next.
     pub fn ask(&mut self, cell: usize) {
-        let returning = self.legs.is_empty() || self.legs.iter().all(|l| matches!(l, Leg::Fly { ret: true, .. } | Leg::Pick));
+        let returning = self.legs.is_empty()
+            || self
+                .legs
+                .iter()
+                .all(|l| matches!(l, Leg::Fly { ret: true, .. } | Leg::Pick));
         if returning {
             // cut the way home short: off to the new spot from where it is
             let picking = matches!(self.legs.first(), Some(Leg::Pick));
@@ -253,7 +273,12 @@ impl Bird {
             self.legs.remove(0);
             self.u = 1.0;
             self.dur = 0.0;
-            if self.legs.iter().all(|l| matches!(l, Leg::Fly { ret: true, .. } | Leg::Pick)) && !self.next.is_empty() {
+            if self
+                .legs
+                .iter()
+                .all(|l| matches!(l, Leg::Fly { ret: true, .. } | Leg::Pick))
+                && !self.next.is_empty()
+            {
                 let c = self.next.remove(0);
                 let picking = matches!(self.legs.first(), Some(Leg::Pick));
                 self.legs.truncate(usize::from(picking));
@@ -316,7 +341,8 @@ pub fn arc(a: [f64; 2], b: [f64; 2], u: f64) -> [f64; 2] {
     let d = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
     let lift = (d * 0.28).min(1.1);
     let e = u * u * (3.0 - 2.0 * u);
-    let bound = 0.04 * (u * std::f64::consts::TAU * (d * 1.2).max(1.0)).sin() * (d > 0.6) as u8 as f64;
+    let bound =
+        0.04 * (u * std::f64::consts::TAU * (d * 1.2).max(1.0)).sin() * (d > 0.6) as u8 as f64;
     [
         a[0] + (b[0] - a[0]) * e,
         a[1] + (b[1] - a[1]) * e + lift * 4.0 * u * (1.0 - u) + bound,
@@ -381,7 +407,10 @@ impl Colony {
             if in_for {
                 if !b.inside {
                     let home = b.home;
-                    b.push(Leg::Fly { to: home, ret: false });
+                    b.push(Leg::Fly {
+                        to: home,
+                        ret: false,
+                    });
                     b.push(Leg::Enter);
                 }
                 b.push(Leg::Wait {

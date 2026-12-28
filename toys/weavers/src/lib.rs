@@ -53,6 +53,9 @@ pub struct Weavers {
     pen: Pen,
     paper_ink: Painter,
     cel_paint: Painter,
+    cel_sky: Painter,
+    /// a drawing's cels painted, not yet shot
+    posed: bool,
     paper: Layer,
     frame: Layer,
     camera: Backdrop,
@@ -73,7 +76,7 @@ fn layout(size: [u32; 2], ppp: f64) -> Sheet {
     let s = (w / 5.9).min(h / 9.0);
     Sheet {
         s,
-        origin: [w * 0.5 - 0.05 * s, h * 0.5 + 4.3 * s],
+        origin: [w * 0.5 - 0.05 * s, h * 0.5 + 3.5 * s],
         ppp,
         size: [w, h],
     }
@@ -95,6 +98,8 @@ impl Weavers {
             pen: Pen::new(),
             paper_ink: Painter::new(&ctx.gpu),
             cel_paint: Painter::new(&ctx.gpu),
+            cel_sky: Painter::new(&ctx.gpu),
+            posed: false,
             paper,
             frame,
             camera,
@@ -184,7 +189,10 @@ impl Toy for Weavers {
             Phase::Move => {
                 if let Some(f) = self.finger.as_mut().filter(|f| f.id == e.id) {
                     f.at = w;
-                    if !f.carrying && ((e.x - f.from[0]).powi(2) + (e.y - f.from[1]).powi(2)).sqrt() > 14.0 && !self.play.night() {
+                    if !f.carrying
+                        && ((e.x - f.from[0]).powi(2) + (e.y - f.from[1]).powi(2)).sqrt() > 14.0
+                        && !self.play.night()
+                    {
                         f.carrying = true;
                     }
                 }
@@ -207,7 +215,7 @@ impl Toy for Weavers {
         }
     }
 
-    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         if let Some(f) = self.finger.as_ref().filter(|f| f.carrying) {
             let at = f.at;
@@ -223,28 +231,32 @@ impl Toy for Weavers {
         for s in self.play.pencil.drain(..) {
             ink::ink(&mut self.paper_ink, &self.sheet, &s, 0.0, 1.0);
         }
-        self.pen.run(&mut self.paper_ink, &self.sheet, dt, self.still);
+        self.pen
+            .run(&mut self.paper_ink, &self.sheet, dt, self.still);
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         self.drawing = (t * rate).floor() as i64;
-        // each drawing is shot when it begins, from the scene then, however often the screen is drawn
         if self.drawn != Some(self.drawing) {
             self.drawn = Some(self.drawing);
-            self.ink_paper(ctx);
-            self.shoot(ctx);
+            self.pose();
         }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         if self.drawn != Some(self.drawing) {
-            // a new screen since the last update: shoot this drawing now
+            // a new screen since the last update: this drawing posed now
             self.drawn = Some(self.drawing);
-            self.ink_paper(ctx);
+            self.pose();
+        }
+        if self.posed {
             self.shoot(ctx);
         }
         let e = (self.t * FRAMES).floor();
         let k = if self.still { 0.0 } else { 1.0 };
         let mut r = ink::Rng::new(self.drawing as u64 ^ 0xA1FA);
-        let reg = [r.signed() * 0.8 * self.ppp * k, r.signed() * 0.6 * self.ppp * k];
+        let reg = [
+            r.signed() * 0.8 * self.ppp * k,
+            r.signed() * 0.6 * self.ppp * k,
+        ];
         let mut fl = ink::Rng::new(e as u64 ^ 0xF11C);
         let params = BackdropParams {
             time: self.t as f32,
@@ -293,7 +305,10 @@ impl Toy for Weavers {
             ("ground".to_string(), self.pt([1.2, -0.6])),
             ("sky".to_string(), self.pt([-1.5, 8.0])),
         ];
-        out.push(("beside".to_string(), self.pt([home[0] + 0.28, home[1] + 0.05])));
+        out.push((
+            "beside".to_string(),
+            self.pt([home[0] + 0.28, home[1] + 0.05]),
+        ));
         out
     }
 
@@ -306,15 +321,18 @@ impl Toy for Weavers {
                 info::Stroke::tap(0.4 + 1.2 * k as f64, p)
             })
             .collect();
-        Some(info::Demo::new("Weavers at one nest. Tap it to bring a straw.", taps))
+        Some(info::Demo::new(
+            "Weavers at one nest. Tap it to bring a straw.",
+            taps,
+        ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Sociable weavers in the Kalahari build one nest together, a chamber for each pair under one thatch.",
-            "Whose are the golden straws? People's. Everyone with this open builds the same nest, while anyone is here.",
+            "Sociable weavers in the Kalahari build one nest, a chamber for each pair.",
+            "Whose are the golden straws? People's: everyone with this open builds it with you.",
             "The rules are above.",
-            "Tap the nest to weave a straw in. Deep thatch keeps your chamber warm at night and cool at noon.",
+            "Tap the nest to bring a straw. Deep thatch keeps you warm by night, cool by noon.",
         ]))
     }
 
@@ -344,21 +362,15 @@ impl Toy for Weavers {
 
 impl Weavers {
     /// One exposure: the pen's new ink onto the paper, then a new cel over it.
-    fn ink_paper(&mut self, ctx: &mut Ctx) {
-        let clear = std::mem::take(&mut self.clear_paper).then_some([0.0, 0.0, 0.0, 0.0]);
-        if clear.is_some() || !self.paper_ink.is_empty() {
-            let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-            self.paper_ink
-                .render(&ctx.gpu, &mut enc, &self.paper.view, self.paper.size, clear);
-            ctx.gpu.queue.submit([enc.finish()]);
-        }
-    }
-
-    fn shoot(&mut self, ctx: &mut Ctx) {
-        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+    /// A drawing begins: its cels painted from the scene now (only the shapes; `shoot` puts them on film),
+    /// so what each drawing shows never hangs on how often the screen is drawn.
+    fn pose(&mut self) {
+        self.cel_sky.shapes_over.clear();
+        self.cel_paint.shapes_over.clear();
+        self.posed = true;
         // the sun or moon on a cel under the drawing
         let mut cel = cel::Cel {
-            p: &mut self.cel_paint,
+            p: &mut self.cel_sky,
             sheet: self.sheet,
             drawing: self.drawing,
         };
@@ -369,9 +381,6 @@ impl Weavers {
             let (m, r) = sky::moon(self.play.top);
             cel.sky_disc(m, r, [0.96, 0.95, 0.86, 1.0]);
         }
-        self.cel_paint
-            .render(&ctx.gpu, &mut enc, &self.frame.view, self.frame.size, Some([0.0, 0.0, 0.0, 0.0]));
-        self.paper.composite(&mut enc, &self.frame.view);
         let mut cel = cel::Cel {
             p: &mut self.cel_paint,
             sheet: self.sheet,
@@ -392,6 +401,25 @@ impl Weavers {
             cel.falcon(&play.falcon);
         }
         cel.weaver(&play.me);
+    }
+
+    /// One exposure: the pen's new ink onto the paper, the sky's cel, the paper, the birds' cel.
+    fn shoot(&mut self, ctx: &mut Ctx) {
+        self.posed = false;
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        let clear = std::mem::take(&mut self.clear_paper).then_some([0.0, 0.0, 0.0, 0.0]);
+        if clear.is_some() || !self.paper_ink.is_empty() {
+            self.paper_ink
+                .render(&ctx.gpu, &mut enc, &self.paper.view, self.paper.size, clear);
+        }
+        self.cel_sky.render(
+            &ctx.gpu,
+            &mut enc,
+            &self.frame.view,
+            self.frame.size,
+            Some([0.0, 0.0, 0.0, 0.0]),
+        );
+        self.paper.composite(&mut enc, &self.frame.view);
         self.cel_paint
             .render(&ctx.gpu, &mut enc, &self.frame.view, self.frame.size, None);
         ctx.gpu.queue.submit([enc.finish()]);

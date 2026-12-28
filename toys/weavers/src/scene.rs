@@ -83,7 +83,12 @@ pub fn ground(bottom: f64, seed: &mut u64) -> Vec<Stroke> {
     for _ in 0..240 {
         let yy = bottom + (0.3 - bottom) * r.unit().powf(1.6);
         let xx = -3.8 + 7.6 * r.unit();
-        out.push(path(vec![[xx, yy], [xx + 0.015, yy - 0.012]], 0.7, 0.75, seed));
+        out.push(path(
+            vec![[xx, yy], [xx + 0.015, yy - 0.012]],
+            0.7,
+            0.75,
+            seed,
+        ));
     }
     out
 }
@@ -133,7 +138,9 @@ fn limb(a: [f64; 2], mid: [f64; 2], b: [f64; 2], wa: f64, wb: f64, seed: &mut u6
         let d = [q[0] - p0[0], q[1] - p0[1]];
         let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
         // gnarled: the girth swells and pinches along it
-        let w = (wa + (wb - wa) * u) * 0.5 * (1.0 + 0.16 * (u * 17.0 + *seed as f64).sin() + 0.06 * r.signed());
+        let w = (wa + (wb - wa) * u)
+            * 0.5
+            * (1.0 + 0.16 * (u * 17.0 + *seed as f64).sin() + 0.06 * r.signed());
         let nrm = [-d[1] / len * w, d[0] / len * w];
         l.push([p[0] + nrm[0], p[1] + nrm[1]]);
         rt.push([p[0] - nrm[0], p[1] - nrm[1]]);
@@ -146,7 +153,10 @@ fn limb(a: [f64; 2], mid: [f64; 2], b: [f64; 2], wa: f64, wb: f64, seed: &mut u6
         let f = (i as f64 + 0.5 + 0.3 * r.signed()) / lines as f64;
         let mut run = Vec::new();
         for k in 0..=n {
-            let p = [l[k][0] * f + rt[k][0] * (1.0 - f), l[k][1] * f + rt[k][1] * (1.0 - f)];
+            let p = [
+                l[k][0] * f + rt[k][0] * (1.0 - f),
+                l[k][1] * f + rt[k][1] * (1.0 - f),
+            ];
             run.push([p[0] + 0.015 * r.signed(), p[1]]);
             if r.unit() < 0.22 && run.len() > 2 {
                 clipped(&std::mem::take(&mut run), 0.6, 0.75, seed, &mut out);
@@ -161,7 +171,14 @@ fn limb(a: [f64; 2], mid: [f64; 2], b: [f64; 2], wa: f64, wb: f64, seed: &mut u6
 /// nest into a broad flat crown of small leaves, its grey half-moon pods hanging.
 pub fn tree(seed: &mut u64) -> Vec<Stroke> {
     let mut out = Vec::new();
-    out.extend(limb([0.3, -0.05], [0.05, 1.5], [0.5, 2.95], 0.8, 0.55, seed));
+    out.extend(limb(
+        [0.3, -0.05],
+        [0.05, 1.5],
+        [0.5, 2.95],
+        0.8,
+        0.55,
+        seed,
+    ));
     // the limbs, from the fork, up into the nest and out beyond it
     let fork = [0.5, 2.9];
     for (mid, end, w) in [
@@ -205,23 +222,40 @@ pub fn tree(seed: &mut u64) -> Vec<Stroke> {
             let pts: Vec<[f64; 2]> = (0..4)
                 .map(|i| {
                     let t = ang + bend * i as f64 / 3.0;
-                    [p[0] + l * t.cos() * (i as f64 / 3.0 + 0.2), p[1] + l * 0.7 * t.sin() * (i as f64 / 3.0 + 0.2)]
+                    [
+                        p[0] + l * t.cos() * (i as f64 / 3.0 + 0.2),
+                        p[1] + l * 0.7 * t.sin() * (i as f64 / 3.0 + 0.2),
+                    ]
                 })
                 .collect();
-            out.push(path(pts, 0.5 + 0.3 * under.max(0.0), 0.7 + 0.25 * under.max(0.0), seed));
+            out.push(path(
+                pts,
+                0.5 + 0.3 * under.max(0.0),
+                0.7 + 0.25 * under.max(0.0),
+                seed,
+            ));
         }
         let n = 14;
         let pts: Vec<[f64; 2]> = (0..=n)
             .map(|i| {
                 let a = std::f64::consts::PI + i as f64 / n as f64 * std::f64::consts::PI;
                 let bump = 0.92 + 0.1 * (a * 11.0 + c[0]).sin().abs();
-                [c[0] + c[2] * bump * a.cos(), c[1] + c[2] * 0.4 * bump * a.sin()]
+                [
+                    c[0] + c[2] * bump * a.cos(),
+                    c[1] + c[2] * 0.4 * bump * a.sin(),
+                ]
             })
             .collect();
         clipped(&pts, 0.9, 0.85, seed, &mut out);
     }
     // pods
-    for p in [[-2.95, 4.3], [3.2, 4.45], [-1.35, 6.0], [1.75, 5.95], [2.9, 5.6]] {
+    for p in [
+        [-2.95, 4.3],
+        [3.2, 4.45],
+        [-1.35, 6.0],
+        [1.75, 5.95],
+        [2.9, 5.6],
+    ] {
         let pts: Vec<[f64; 2]> = (0..=6)
             .map(|k| {
                 let u = k as f64 / 6.0;
@@ -291,17 +325,36 @@ pub fn tuft(at: [f64; 2], size: f64, seed: &mut u64) -> Vec<Stroke> {
         let pts: Vec<[f64; 2]> = (0..=5)
             .map(|k| {
                 let u = k as f64 / 5.0;
-                [at[0] + lean * h * 0.45 * u * u, at[1] + h * u * (1.0 - 0.25 * u * lean.abs())]
+                [
+                    at[0] + lean * h * 0.45 * u * u,
+                    at[1] + h * u * (1.0 - 0.25 * u * lean.abs()),
+                ]
             })
             .collect();
         out.push(path(pts, 0.7, 0.9, seed));
         // the seed head's feathery tip
         if i % 4 == 1 {
-            let tip = *out.last().map(|s| s.pts.last().unwrap_or(&at)).unwrap_or(&at);
-            out.push(path(vec![tip, [tip[0] + 0.05 * lean, tip[1] + 0.08]], 0.5, 0.7, seed));
+            let tip = *out
+                .last()
+                .map(|s| s.pts.last().unwrap_or(&at))
+                .unwrap_or(&at);
+            out.push(path(
+                vec![tip, [tip[0] + 0.05 * lean, tip[1] + 0.08]],
+                0.5,
+                0.7,
+                seed,
+            ));
         }
     }
     // its shadow on the sand
-    out.push(path(vec![[at[0] - size * 0.4, at[1] - 0.02], [at[0] + size * 0.5, at[1] - 0.03]], 0.7, 0.7, seed));
+    out.push(path(
+        vec![
+            [at[0] - size * 0.4, at[1] - 0.02],
+            [at[0] + size * 0.5, at[1] - 0.03],
+        ],
+        0.7,
+        0.7,
+        seed,
+    ));
     out
 }

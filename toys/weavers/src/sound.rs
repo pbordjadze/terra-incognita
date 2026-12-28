@@ -20,9 +20,15 @@ use toy_kit::Synth;
 pub enum Hit {
     /// a straw woven: by whom (0 you, 1 someone else, 2 the colony), where along the nest (0..1), and
     /// where in the stereo picture
-    Straw { who: u8, x: f32, pan: f32 },
+    Straw {
+        who: u8,
+        x: f32,
+        pan: f32,
+    },
     /// a finger's tap: your bird's call, at once
-    Call { x: f32 },
+    Call {
+        x: f32,
+    },
     Falcon,
 }
 
@@ -59,7 +65,12 @@ const BPM: f32 = 112.0;
 const SWING: f32 = 0.64;
 
 /// The chords, a bar each, in G: I IV I V (SOURCES.md: I–IV–V–I and I–I–IV–V are kwela's commonest).
-const CHORDS: [[i32; 4]; 4] = [[0, 4, 7, 12], [5, 9, 12, 17], [0, 4, 7, 12], [7, 11, 14, 17]];
+const CHORDS: [[i32; 4]; 4] = [
+    [0, 4, 7, 12],
+    [5, 9, 12, 17],
+    [0, 4, 7, 12],
+    [7, 11, 14, 17],
+];
 const ROOT: f32 = 98.0; // G2
 
 fn hz(semis: i32) -> f32 {
@@ -261,7 +272,12 @@ impl Band {
                     let wait = self.to_eighth();
                     let (slot, len, vel, bend) = match who {
                         0 => (0, 0.32, 0.5, 1.8),
-                        1 => (1 + (self.noise.uniform() * 2.0) as usize % 2, 0.22, 0.26, 1.2),
+                        1 => (
+                            1 + (self.noise.uniform() * 2.0) as usize % 2,
+                            0.22,
+                            0.26,
+                            1.2,
+                        ),
                         _ => (3, 0.05, 0.07, 0.4),
                     };
                     let f = if who == 2 { f * 2.0 } else { f };
@@ -361,7 +377,8 @@ impl Band {
         let night = 1.0 - self.shared.light.get().clamp(0.0, 1.0);
         if night > 0.01 {
             let t = (self.beat * 60.0 / BPM as f64) as f32;
-            let chirp = ((t * 2.1).fract() < 0.18) as u8 as f32 * ((t * 32.0).fract() < 0.5) as u8 as f32;
+            let chirp =
+                ((t * 2.1).fract() < 0.18) as u8 as f32 * ((t * 32.0).fract() < 0.5) as u8 as f32;
             let c = sine(t * 4300.0) * chirp * 0.018 * night;
             let n = self.noise.white();
             let w = self.wind.tick(n, 420.0, 1.2, sr).band * 0.05 * night;
@@ -393,14 +410,19 @@ impl Synth for Band {
         if rate.is_finite() && rate > 1000.0 {
             self.rate = rate as f32;
         }
-        let gain = if self.shared.mute.get() > 0.5 { 0.0 } else { 1.0 };
-        let gain = gain * 1.55;
+        let gain = if self.shared.mute.get() > 0.5 {
+            0.0
+        } else {
+            1.0
+        };
+        let gain = gain * 2.3;
         self.take();
         let frames = out.len() / channels.max(1);
         let per = (BPM / 60.0 / self.rate) as f64;
         for f in 0..frames {
             self.beat += per;
-            let eighth = (self.beat.floor() as i64) * 2 + i64::from(self.beat.fract() as f32 >= SWING);
+            let eighth =
+                (self.beat.floor() as i64) * 2 + i64::from(self.beat.fract() as f32 >= SWING);
             if eighth != self.last_eighth {
                 self.last_eighth = eighth;
                 self.on_eighth(eighth);

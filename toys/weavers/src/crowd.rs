@@ -35,7 +35,7 @@ pub fn museum() -> Vec<info::Exhibit> {
         Exhibit::real(
             "The large communal nests of sociable weavers",
             "Lowney, Bolopo, Krochuk and Thomson, Frontiers in Ecology and Evolution, 2020",
-            "Loggers in 332 chambers at Tswalu, a year round: the deepest stayed about 10 °C cooler than a 45 °C afternoon.",
+            "Loggers in 332 chambers at Tswalu, round the year. On a 45 °C afternoon, the deepest were about 10 °C cooler.",
         )
         .see(
             "Read the paper",
@@ -84,7 +84,10 @@ impl Crowd {
             if t >= s.next {
                 s.next = t + 2.0 + 7.0 * self.rng.unit();
                 let home = nest::site(nest::site_of(s.net.me()));
-                let p = [home[0] + 0.4 * self.rng.signed(), home[1] + 0.6 * self.rng.unit()];
+                let p = [
+                    home[0] + 0.4 * self.rng.signed(),
+                    home[1] + 0.6 * self.rng.unit(),
+                ];
                 if let Some(c) = play::pick(&base, &s.world.view(), p) {
                     s.world.weave(&s.net, c, t);
                 }
