@@ -109,109 +109,114 @@ fn a_pacer_keeps_the_budget() {
     }
 }
 
-#[test]
-fn forty_strangers_share_one_sea() {
-    let sea = Sea::flat(0.15);
-    let hub = Rc::new(RefCell::new(Hub::default()));
-    let mut players: Vec<Player> = Vec::new();
-    let mut next_seat = 1u32;
-    let mut seed = 7u32;
-    let join = |players: &mut Vec<Player>, seat: u32, hub: &Rc<RefCell<Hub>>| {
-        hub.borrow_mut().here.push(seat);
-        players.push(Player {
+/// The room: the hub, who is in it, and the messages kept to be played back later.
+struct Room {
+    hub: Rc<RefCell<Hub>>,
+    players: Vec<Player>,
+    next_seat: u32,
+    seed: u32,
+    replay: Vec<(u32, String)>,
+}
+
+impl Room {
+    fn new(n: usize) -> Room {
+        let mut r = Room {
+            hub: Rc::new(RefCell::new(Hub::default())),
+            players: Vec::new(),
+            next_seat: 1,
+            seed: 7,
+            replay: Vec::new(),
+        };
+        for _ in 0..n {
+            r.join();
+        }
+        r
+    }
+
+    fn join(&mut self) {
+        let seat = self.next_seat;
+        self.next_seat += 1;
+        self.hub.borrow_mut().here.push(seat);
+        self.players.push(Player {
             net: Seat {
-                hub: hub.clone(),
+                hub: self.hub.clone(),
                 me: seat,
             },
             world: World::new(),
             spill: drift::Spill::new(),
             day: 0.0,
         });
-    };
-    for _ in 0..41 {
-        join(&mut players, next_seat, &hub);
-        next_seat += 1;
     }
-    let dt = 1.0 / 30.0;
-    let mut replay: Vec<(u32, String)> = Vec::new();
-    let steps = 30 * 400;
-    for step in 0..steps {
-        let now = step as f64 * dt;
-        hub.borrow_mut().now = now;
-        // random joins and leaves; at 150 s the keeper itself leaves
+
+    fn leave(&mut self, i: usize) {
+        let s = self.players.remove(i).net.me;
+        self.hub.borrow_mut().here.retain(|&h| h != s);
+    }
+
+    /// Random joins and leaves; at 150 s the keeper itself leaves.
+    fn churn(&mut self, step: usize) {
         if step % 90 == 45 {
-            if rng(&mut seed) < 0.5 && players.len() > 2 {
-                let i = 1
-                    + (rng(&mut seed) * (players.len() - 1) as f32) as usize % (players.len() - 1);
-                let s = players.remove(i).net.me;
-                hub.borrow_mut().here.retain(|&h| h != s);
-            } else if players.len() < 60 {
-                join(&mut players, next_seat, &hub);
-                next_seat += 1;
+            let n = self.players.len();
+            if rng(&mut self.seed) < 0.5 && n > 2 {
+                let i = 1 + (rng(&mut self.seed) * (n - 1) as f32) as usize % (n - 1);
+                self.leave(i);
+            } else if n < 60 {
+                self.join();
             }
         }
         if step == 30 * 150 {
-            let s = players.remove(0).net.me;
-            hub.borrow_mut().here.retain(|&h| h != s);
+            self.leave(0);
         }
-        // junk and replays, from strangers in the room
-        if step % 37 == 0 {
-            let from = players[players.len() / 2].net.me;
+    }
+
+    /// Junk and replays, from strangers in the room.
+    fn junk(&mut self, step: usize) {
+        if step.is_multiple_of(37) {
+            let from = self.players[self.players.len() / 2].net.me;
             let j = JUNK[step % JUNK.len()].to_string();
-            let mut h = hub.borrow_mut();
-            let all: Vec<u32> = h.here.clone();
-            for s in all {
-                h.boxes.entry(s).or_default().push((from, j.clone()));
-            }
-            if let Some(r) = replay.pop() {
-                for s in h.here.clone() {
-                    h.boxes.entry(s).or_default().push(r.clone());
+            let mut h = self.hub.borrow_mut();
+            let replay = self.replay.pop();
+            for s in h.here.clone() {
+                let b = h.boxes.entry(s).or_default();
+                b.push((from, j.clone()));
+                if let Some(r) = &replay {
+                    b.push(r.clone());
                 }
             }
         }
-        for (i, p) in players.iter_mut().enumerate() {
-            // people tap now and then: a few tap far too fast
+        if step.is_multiple_of(50) {
+            let h = self.hub.borrow();
+            if let Some(m) = h.boxes.values().next().and_then(|b| b.first()) {
+                self.replay.push(m.clone());
+            }
+        }
+    }
+
+    /// Everyone's frame: people tap now and then, a few far too fast.
+    fn play(&mut self, sea: &Sea, step: usize, now: f64, dt: f64) {
+        for (i, p) in self.players.iter_mut().enumerate() {
             let eager = i % 10 == 3;
-            if (eager && step % 3 == 0) || rng(&mut seed) < 0.002 {
-                let (lon, lat) = (
-                    -170.0 + 40.0 * rng(&mut seed),
-                    -40.0 + 80.0 * rng(&mut seed),
-                );
+            if (eager && step.is_multiple_of(3)) || rng(&mut self.seed) < 0.002 {
+                let lon = -170.0 + 40.0 * rng(&mut self.seed);
+                let lat = -40.0 + 80.0 * rng(&mut self.seed);
                 p.world.drop_mine(&p.net, lon, lat, now);
             }
             let days = (dt * 7.6) as f32;
             p.day += days as f64;
-            let spill = &p.spill;
             let mut among = |_s: u32| (-150.0, 10.0);
-            let _ = spill;
-            p.world.tick(
-                &mut p.net,
-                &sea,
-                now,
-                days,
-                1.0,
-                (0, p.day % drift::CYCLE),
-                &mut among,
-            );
+            let sync = (p.spill.cycle, p.day % drift::CYCLE);
+            p.world
+                .tick(&mut p.net, sea, now, days, 1.0, sync, &mut among);
             assert!(p.world.toys.len() <= MOST + 1);
             assert!(p.world.events.len() <= 64);
             p.world.events.clear();
         }
-        if step % 50 == 0 {
-            if let Some(m) = hub.borrow().log.last() {
-                let _ = m;
-            }
-            let h = hub.borrow();
-            if let Some(b) = h.boxes.values().next() {
-                if let Some(m) = b.first() {
-                    replay.push(m.clone());
-                }
-            }
-        }
     }
-    // rates: a person at most two a second in any window and 0.3 a second on average; a keeper's snapshots
-    // at most two a second, each within its bytes
-    let h = hub.borrow();
+}
+
+/// A person at most two a second in any window and 0.3 a second on average; a keeper's snapshots at most
+/// two a second, each within its bytes.
+fn check_rates(h: &Hub) {
     let mut by: HashMap<u32, Vec<(f64, usize, char)>> = HashMap::new();
     for &(s, t, n, k) in &h.log {
         by.entry(s).or_default().push((t, n, k));
@@ -238,7 +243,10 @@ fn forty_strangers_share_one_sea() {
             "seat {s}: a snapshot too big"
         );
     }
-    // everyone sees the same toys where the keeper has them
+}
+
+/// Everyone sees the same toys where the keeper has them.
+fn check_agreement(players: &[Player]) {
     let keeper = players.iter().min_by_key(|p| p.net.me).expect("someone");
     let live: Vec<&Floater> = keeper
         .world
@@ -252,15 +260,17 @@ fn forty_strangers_share_one_sea() {
         live.len(),
         players.len()
     );
-    for p in &players {
-        let mut near = 0;
-        for k in &live {
-            if let Some(o) = p.world.toys.iter().find(|t| t.seat == k.seat) {
-                if sea::km((o.lon, o.lat), (k.lon, k.lat)) < 60.0 {
-                    near += 1;
-                }
-            }
-        }
+    for p in players {
+        let near = live
+            .iter()
+            .filter(|k| {
+                p.world
+                    .toys
+                    .iter()
+                    .find(|t| t.seat == k.seat)
+                    .is_some_and(|o| sea::km((o.lon, o.lat), (k.lon, k.lat)) < 60.0)
+            })
+            .count();
         assert!(
             near * 10 >= live.len() * 9,
             "seat {}: {near} of {} agree",
@@ -268,4 +278,20 @@ fn forty_strangers_share_one_sea() {
             live.len()
         );
     }
+}
+
+#[test]
+fn forty_strangers_share_one_sea() {
+    let sea = Sea::flat(0.15);
+    let mut room = Room::new(41);
+    let dt = 1.0 / 30.0;
+    for step in 0..30 * 400 {
+        let now = step as f64 * dt;
+        room.hub.borrow_mut().now = now;
+        room.churn(step);
+        room.junk(step);
+        room.play(&sea, step, now, dt);
+    }
+    check_rates(&room.hub.borrow());
+    check_agreement(&room.players);
 }

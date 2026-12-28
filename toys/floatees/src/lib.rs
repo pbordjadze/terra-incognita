@@ -39,9 +39,9 @@ pub const DAYS_PER_S: f64 = 30.44 / 4.0;
 /// The toy opens this many days after the spill: the toys are nearing the coast of Alaska.
 pub const OPEN_DAY: f64 = 272.0;
 /// The opening eye: over the Gulf of Alaska, near enough to see the toys.
-const OPEN_DIST: f32 = 1.9;
+const OPEN_DIST: f32 = 1.75;
 /// The opening view: over the North Pacific, the Gulf of Alaska and the Aleutians.
-const HOME_AT: (f32, f32) = (-152.0, 52.0);
+const HOME_AT: (f32, f32) = (-149.0, 56.0);
 
 pub const RULES: [&str; 3] = [
     "The wind pushes them too",
@@ -90,7 +90,8 @@ impl Floatees {
         Ok(Floatees {
             made: Some(made),
             sea: None,
-            look: None,
+            // (its pipelines now, while the data decodes: the sheet is filled when it is ready)
+            look: Some(Look::new(&ctx.gpu, 2048, 1024)),
             spill: Spill::new(),
             sparks: Sparks::default(),
             world: World::new(),
@@ -127,16 +128,16 @@ impl Floatees {
         self.world.toys.iter().map(|t| (t.lon, t.lat)).collect()
     }
 
-    /// Runs the spill on by whole days until `day` (at most `most` steps now); true once there.
+    /// Runs the spill on, a part of its toys at a time, until `day` (at most `most` steps now); true once there.
     fn run_to(&mut self, day: f64, most: usize) -> bool {
         let Some(sea) = &self.sea else { return false };
         let toys = self.toy_places();
         for _ in 0..most {
             let left = day - self.spill.day();
-            if left < 0.5 {
+            if left < drift::STEP {
                 return true;
             }
-            self.spill.step(sea, left.min(1.0), self.rules(), &toys);
+            self.spill.step(sea, drift::STEP, self.rules(), &toys);
         }
         false
     }
@@ -155,7 +156,7 @@ impl Floatees {
             self.spill.restart(c);
         }
         if ahead > 3.0 || c != self.spill.cycle {
-            self.run_to(t, 6);
+            self.run_to(t, 8);
             return 1.0;
         }
         1.0 + (ahead / 10.0).clamp(-0.2, 0.2)
@@ -225,7 +226,7 @@ impl Floatees {
             .filter(|t| t.gone.is_none())
             .take(world::MOST + 1)
         {
-            if t.seat == me || drift::hash(t.seat, (self.t * 4.0) as u32) % 3 == 0 {
+            if t.seat == me || drift::hash(t.seat, (self.t * 4.0) as u32).is_multiple_of(3) {
                 self.sparks
                     .burst(t.lon, t.lat, Burst::wake(drift::KINDS[t.kind() as usize]));
             }
@@ -248,15 +249,20 @@ impl Toy for Floatees {
             let mut m = self.made.take().expect("made");
             // (the data is the toy's own, checked by its plans: a broken file is a broken build)
             let (sea, sheet) = m.take().expect("made").expect("floatees' data");
-            self.look = Some(Look::new(&ctx.gpu, &sheet, 2048, 1024));
+            if let Some(look) = &self.look {
+                look.fill(&ctx.gpu, &sheet);
+            }
             self.sea = Some(sea);
             return false;
         }
         if self.spill.day() < OPEN_DAY - 0.5 && self.spill.cycle == 0 {
-            let start = toy_kit::wall_clock();
-            while toy_kit::wall_clock() - start < 0.008 {
-                if self.run_to(OPEN_DAY, 1) {
-                    break;
+            // (a slice of a few milliseconds where there is a clock for it; all at once where there isn't)
+            let start = toy_kit::work_clock();
+            while !self.run_to(OPEN_DAY, 1) {
+                if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
+                    if b - a > 0.005 {
+                        break;
+                    }
                 }
             }
             return self.spill.day() >= OPEN_DAY - 0.5;
@@ -289,16 +295,14 @@ impl Toy for Floatees {
         };
         self.t = t;
         self.hand.coast(&mut self.cam, dt as f32);
-        if self.sea.is_none() {
-            if !self.warm(ctx) {
-                return;
-            }
+        if self.sea.is_none() && !self.warm(ctx) {
+            return;
         }
         let pace = if self.reduce { 0.5 } else { 1.0 } * self.follow();
         self.owed += dt * DAYS_PER_S * pace;
         let toys = self.toy_places();
         let mut stepped = 0;
-        while self.owed >= drift::STEP && stepped < 3 {
+        while self.owed >= drift::STEP && stepped < 2 {
             self.owed -= drift::STEP;
             stepped += 1;
             let sea = self.sea.as_ref().expect("sea");
@@ -310,7 +314,7 @@ impl Toy for Floatees {
             let view = self.cam.view();
             self.ears.landed(&self.sound, &self.spill, &view, t);
         }
-        self.owed = self.owed.min(drift::STEP * 3.0);
+        self.owed = self.owed.min(drift::STEP * 2.0);
         self.tick_world(dt * DAYS_PER_S * pace);
         self.wakes();
         self.sparks.step(dt as f32);
@@ -327,7 +331,8 @@ impl Toy for Floatees {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
-        let Some(look) = &self.look else {
+        let look = self.look.as_ref().filter(|_| self.sea.is_some());
+        let Some(look) = look else {
             // (not yet made: a black frame, as the shell's own would be)
             let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
             enc.begin_render_pass(&wgpu::RenderPassDescriptor {

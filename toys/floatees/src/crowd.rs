@@ -56,7 +56,7 @@ impl Net for Crowd {
         for s in seats {
             // each drops its toy once soon after it comes, and again about once a minute
             let first = self.frame == 2 + (s as u64 % 40);
-            if first || hash(s, self.frame as u32) % 3600 == 0 {
+            if first || hash(s, self.frame as u32).is_multiple_of(3600) {
                 let (x, y) = self.place();
                 out.push((s, encode(&Msg::Drop { x, y })));
             }

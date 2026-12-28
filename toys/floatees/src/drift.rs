@@ -193,86 +193,99 @@ impl Spill {
                 }
             }
         }
-        let today = self.day() as f32;
+        let pass = Pass {
+            sea,
+            month,
+            rules,
+            key,
+            sigma,
+            d,
+            today: self.day() as f32,
+            near,
+        };
         for i in 0..COUNT {
             if part.is_some_and(|q| (i >> 2) % PARTS != q) {
                 continue;
             }
-            let (lon, lat) = (self.lon[i], self.lat[i]);
-            self.plon[i] = lon;
-            self.plat[i] = lat;
-            match self.state[i] {
-                State::Ashore => {
-                    if rules.shores {
-                        continue;
-                    }
-                    // let go, the surf carries it back out past the breakers
-                    let out = 25.0 + 70.0 * (0.5 + 0.5 * unit(i as u32, 12));
-                    (self.lon[i], self.lat[i]) = sea.offshore(lon, lat, out);
-                    self.state[i] = State::Afloat;
-                    continue;
-                }
-                State::Raft { with, until } => {
-                    let w = with as usize;
-                    if rules.rafts && w < toys.len() && today < until {
-                        let (ol, oa) = toys[w];
-                        // round the toy it sits with, a few kilometres off, turning slowly
-                        let a = unit(i as u32, 9) * 3.14 + today * 0.4 * (1.0 + unit(i as u32, 10));
-                        let r = (5.0 + 9.0 * (0.5 + 0.5 * unit(i as u32, 11))) / 111.0;
-                        self.lon[i] = ol + r * a.cos() / oa.to_radians().cos().max(0.1);
-                        self.lat[i] = oa + r * a.sin();
-                        continue;
-                    }
-                    self.state[i] = State::Afloat;
-                }
-                State::Afloat => {}
-            }
-            let v = sea.drift(month, lon, lat, rules.wind);
-            let p = self.pace[i];
-            let k = i as u32;
-            let eddy = [
-                sigma * (unit(k, key ^ 0xA5) + unit(k, key ^ 0x5A)) * 0.87,
-                sigma * (unit(k, key ^ 0x3C) + unit(k, key ^ 0xC3)) * 0.87,
-            ];
-            let step = [
-                v[0] * p + eddy[0] / (d * 86_400.0),
-                v[1] * p + eddy[1] / (d * 86_400.0),
-            ];
-            let (nl, na) = sea::moved(lon, lat, step, d);
-            if !sea.is_sea(nl, na) {
-                // (it stays at the water's edge, where it was, so that let go it floats off from there)
-                if rules.shores && hash(k, key) % 100 < STRAND {
-                    self.state[i] = State::Ashore;
-                    if self.landed.len() < 64 {
-                        self.landed.push((nl, na));
-                    }
-                    continue;
-                }
-                // turned back: it goes the other way, off the shore
-                let (bl, ba) = sea::moved(lon, lat, [-step[0], -step[1]], d);
-                (self.lon[i], self.lat[i]) = if sea.is_sea(bl, ba) {
-                    (bl, ba)
-                } else {
-                    sea.offshore(lon, lat, 15.0)
-                };
-                continue;
-            }
-            self.lon[i] = nl;
-            self.lat[i] = na;
-            if rules.rafts && !near.cells.is_empty() && hash(k, key ^ 77) % 4 == 0 {
-                if let Some(w) = near.find(nl, na, &self.raft_n) {
-                    {
-                        self.raft_n[w] += 1;
-                        let stay = 20.0 + 50.0 * (0.5 + 0.5 * unit(k, key ^ 99));
-                        self.state[i] = State::Raft {
-                            with: w as u8,
-                            until: today + stay,
-                        };
-                    }
-                }
-            }
+            self.move_toy(i, &pass);
         }
         false
+    }
+
+    /// One toy's day (or the leap's days) on `p`'s sea.
+    fn move_toy(&mut self, i: usize, p: &Pass) {
+        let (lon, lat) = (self.lon[i], self.lat[i]);
+        self.plon[i] = lon;
+        self.plat[i] = lat;
+        match self.state[i] {
+            State::Ashore => {
+                if p.rules.shores {
+                    return;
+                }
+                // let go, the surf carries it back out past the breakers
+                let out = 25.0 + 70.0 * (0.5 + 0.5 * unit(i as u32, 12));
+                (self.lon[i], self.lat[i]) = p.sea.offshore(lon, lat, out);
+                self.state[i] = State::Afloat;
+                return;
+            }
+            State::Raft { with, until } => {
+                let w = with as usize;
+                if p.rules.rafts && w < p.near.toys.len() && p.today < until {
+                    let (ol, oa) = p.near.toys[w];
+                    // round the toy it sits with, a few kilometres off, turning slowly
+                    let a = unit(i as u32, 9) * std::f32::consts::PI
+                        + p.today * 0.4 * (1.0 + unit(i as u32, 10));
+                    let r = (5.0 + 9.0 * (0.5 + 0.5 * unit(i as u32, 11))) / 111.0;
+                    self.lon[i] = ol + r * a.cos() / oa.to_radians().cos().max(0.1);
+                    self.lat[i] = oa + r * a.sin();
+                    return;
+                }
+                self.state[i] = State::Afloat;
+            }
+            State::Afloat => {}
+        }
+        let v = p.sea.drift(p.month, lon, lat, p.rules.wind);
+        let pace = self.pace[i];
+        let k = i as u32;
+        let eddy = [
+            p.sigma * (unit(k, p.key ^ 0xA5) + unit(k, p.key ^ 0x5A)) * 0.87,
+            p.sigma * (unit(k, p.key ^ 0x3C) + unit(k, p.key ^ 0xC3)) * 0.87,
+        ];
+        let step = [
+            v[0] * pace + eddy[0] / (p.d * 86_400.0),
+            v[1] * pace + eddy[1] / (p.d * 86_400.0),
+        ];
+        let (nl, na) = sea::moved(lon, lat, step, p.d);
+        if !p.sea.is_sea(nl, na) {
+            // (it stays at the water's edge, where it was, so that let go it floats off from there)
+            if p.rules.shores && hash(k, p.key) % 100 < STRAND {
+                self.state[i] = State::Ashore;
+                if self.landed.len() < 64 {
+                    self.landed.push((nl, na));
+                }
+                return;
+            }
+            // turned back: it goes the other way, off the shore
+            let (bl, ba) = sea::moved(lon, lat, [-step[0], -step[1]], p.d);
+            (self.lon[i], self.lat[i]) = if p.sea.is_sea(bl, ba) {
+                (bl, ba)
+            } else {
+                p.sea.offshore(lon, lat, 15.0)
+            };
+            return;
+        }
+        self.lon[i] = nl;
+        self.lat[i] = na;
+        if p.rules.rafts && !p.near.cells.is_empty() && hash(k, p.key ^ 77).is_multiple_of(4) {
+            if let Some(w) = p.near.find(nl, na, &self.raft_n) {
+                self.raft_n[w] += 1;
+                let stay = 20.0 + 50.0 * (0.5 + 0.5 * unit(k, p.key ^ 99));
+                self.state[i] = State::Raft {
+                    with: w as u8,
+                    until: p.today + stay,
+                };
+            }
+        }
     }
 
     /// How far (0..1) toy `i` is between where it was and where it is, `frac` of the way to the next step.
@@ -303,6 +316,18 @@ impl Default for Spill {
 }
 
 /// The people's toys binned by two-degree cell, so each spill toy asks only its own cell.
+/// What one step shares with each toy it moves.
+struct Pass<'a> {
+    sea: &'a Sea,
+    month: f32,
+    rules: Rules,
+    key: u32,
+    sigma: f32,
+    d: f32,
+    today: f32,
+    near: Near<'a>,
+}
+
 struct Near<'a> {
     toys: &'a [(f32, f32)],
     cells: Vec<(u16, u8)>,

@@ -74,41 +74,7 @@ impl Hand {
                 }
                 Did::Nothing
             }
-            Phase::Move => {
-                let Some(i) = self.fingers.iter().position(|f| f.id == e.id) else {
-                    return Did::Nothing;
-                };
-                let f = &mut self.fingers[i];
-                let d = [p[0] - f.last[0], p[1] - f.last[1]];
-                let dt = (e.t - f.last_t).max(1e-3);
-                (f.last, f.last_t) = (p, e.t);
-                if !f.moved && (p[0] - f.at[0]).hypot(p[1] - f.at[1]) > TAP_PT {
-                    f.moved = true;
-                }
-                if self.fingers.len() >= 2 {
-                    if let (Some(s0), Some(s1)) = (self.span, self.spread()) {
-                        cam.dist = (cam.dist * (s0 / s1) as f32).clamp(NEAR, FAR);
-                        self.span = Some(s1);
-                    }
-                    return Did::Nothing;
-                }
-                if !self.fingers[0].moved {
-                    return Did::Nothing;
-                }
-                // the place under the finger stays under it, near enough: a point's worth of the globe's radius
-                let k = (180.0 / std::f32::consts::PI) / radius.max(20.0) * (cam.dist - 1.0)
-                    / (HOME - 1.0);
-                let dl = -d[0] as f32 * k / cam.lat.to_radians().cos().max(0.3);
-                let da = d[1] as f32 * k;
-                cam.lon = (cam.lon + dl + 540.0).rem_euclid(360.0) - 180.0;
-                cam.lat = (cam.lat + da).clamp(-75.0, 80.0);
-                let a = (dt / 0.06).min(1.0) as f32;
-                self.vel = [
-                    self.vel[0] + (dl / dt as f32 - self.vel[0]) * a,
-                    self.vel[1] + (da / dt as f32 - self.vel[1]) * a,
-                ];
-                Did::Nothing
-            }
+            Phase::Move => self.moved(cam, radius, e),
             _ => {
                 let Some(i) = self.fingers.iter().position(|f| f.id == e.id) else {
                     return Did::Nothing;
@@ -130,6 +96,43 @@ impl Hand {
                 Did::Nothing
             }
         }
+    }
+
+    /// A finger moving: a pinch sets the distance, one finger turns the globe under it.
+    fn moved(&mut self, cam: &mut Camera, radius: f32, e: PointerEvent) -> Did {
+        let p = [e.x, e.y];
+        let Some(i) = self.fingers.iter().position(|f| f.id == e.id) else {
+            return Did::Nothing;
+        };
+        let f = &mut self.fingers[i];
+        let d = [p[0] - f.last[0], p[1] - f.last[1]];
+        let dt = (e.t - f.last_t).max(1e-3);
+        (f.last, f.last_t) = (p, e.t);
+        if !f.moved && (p[0] - f.at[0]).hypot(p[1] - f.at[1]) > TAP_PT {
+            f.moved = true;
+        }
+        if self.fingers.len() >= 2 {
+            if let (Some(s0), Some(s1)) = (self.span, self.spread()) {
+                cam.dist = (cam.dist * (s0 / s1) as f32).clamp(NEAR, FAR);
+                self.span = Some(s1);
+            }
+            return Did::Nothing;
+        }
+        if !self.fingers[0].moved {
+            return Did::Nothing;
+        }
+        // the place under the finger stays under it, near enough: a point's worth of the globe's radius
+        let k = (180.0 / std::f32::consts::PI) / radius.max(20.0) * (cam.dist - 1.0) / (HOME - 1.0);
+        let dl = -d[0] as f32 * k / cam.lat.to_radians().cos().max(0.3);
+        let da = d[1] as f32 * k;
+        cam.lon = (cam.lon + dl + 540.0).rem_euclid(360.0) - 180.0;
+        cam.lat = (cam.lat + da).clamp(-75.0, 80.0);
+        let a = (dt / 0.06).min(1.0) as f32;
+        self.vel = [
+            self.vel[0] + (dl / dt as f32 - self.vel[0]) * a,
+            self.vel[1] + (da / dt as f32 - self.vel[1]) * a,
+        ];
+        Did::Nothing
     }
 
     /// The globe running on after a fling, slowing.

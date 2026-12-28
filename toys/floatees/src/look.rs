@@ -156,6 +156,7 @@ struct U {
 pub type Light = ([f32; 3], f32, [f32; 3]);
 
 pub struct Look {
+    tex: wgpu::Texture,
     uniform: wgpu::Buffer,
     bind: wgpu::BindGroup,
     planet: wgpu::RenderPipeline,
@@ -164,8 +165,8 @@ pub struct Look {
 }
 
 impl Look {
-    /// The pipelines and the sea's sheet (RGBA8, `w` x `h`).
-    pub fn new(gpu: &Gpu, sea: &[u8], w: u32, h: u32) -> Look {
+    /// The pipelines and an empty sheet for the sea (RGBA8, `w` x `h`), filled by `fill`.
+    pub fn new(gpu: &Gpu, w: u32, h: u32) -> Look {
         let dev = &gpu.device;
         let tex = gpu.texture(&wgpu::TextureDescriptor {
             label: Some("floatees sea"),
@@ -181,25 +182,6 @@ impl Look {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        gpu.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &tex,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            &sea[..(w * h * 4) as usize],
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(w * 4),
-                rows_per_image: Some(h),
-            },
-            wgpu::Extent3d {
-                width: w,
-                height: h,
-                depth_or_array_layers: 1,
-            },
-        );
         let view = tex.create_view(&Default::default());
         let sampler = dev.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("floatees sea"),
@@ -274,12 +256,37 @@ impl Look {
             mapped_at_creation: false,
         });
         Look {
+            tex,
             uniform,
             bind,
             planet,
             parts,
             buf,
         }
+    }
+
+    /// The sea's sheet (RGBA8, the size it was made).
+    pub fn fill(&self, gpu: &Gpu, sea: &[u8]) {
+        let (w, h) = (self.tex.width(), self.tex.height());
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &sea[..(w * h * 4) as usize],
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(w * 4),
+                rows_per_image: Some(h),
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 
     /// The frame: the planet under `view` (points; `ppp` pixels a point), then `parts`, lit by `lights`.

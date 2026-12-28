@@ -65,7 +65,9 @@ impl Sea {
             }
         }
         let wind = wind
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| [c[0] as i8, c[1] as i8])
             .collect();
         let mut coast = Vec::with_capacity(KW * KH);
