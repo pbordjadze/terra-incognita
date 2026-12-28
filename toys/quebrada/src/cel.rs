@@ -231,7 +231,7 @@ pub fn diver(ink: &mut Ink, p: &Pose, tint: f32) {
             ink.limb(hand, tip, 0.02 * f, mix([0.35, 0.22, 0.12]));
             if tint < 0.5 {
                 let flick = 0.8 + 0.2 * ink.rng.next();
-                ink.light(tip, 0.55 * f * flick, [1.0, 0.62, 0.22], 0.85);
+                ink.light(tip, 0.22 * f * flick, [1.0, 0.62, 0.22], 0.6);
                 ink.blob(tip, 0.06 * f * flick, [1.0, 0.86, 0.45]);
             }
         }

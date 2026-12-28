@@ -282,6 +282,14 @@ impl Toy for Quebrada {
             (r.next() - 0.5) * 1.2 * self.ppp * k,
         ];
         let flicker = 1.0 + 0.04 * (r.next() - 0.5) * k;
+        // a dive into white water: the picture blooms for a moment, as an overexposed frame does
+        let since = self.t - self.entered;
+        let bloom = if self.entry == Grade::White && (0.0..0.4).contains(&since) && !self.still {
+            0.14 * (1.0 - since / 0.4)
+        } else {
+            0.0
+        };
+        let flicker = flicker + bloom;
         let params = BackdropParams {
             time: self.t as f32,
             scale: 1.0,

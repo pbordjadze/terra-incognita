@@ -273,37 +273,56 @@ fn smooth(a: f64, b: f64, x: f64) -> f64 {
 /// slap and a puff of sand for the shallows.
 fn splash(ink: &mut Ink, m: &Moment) {
     let a = m.t - m.entered;
-    if !(0.0..2.2).contains(&a) {
+    if !(0.0..2.4).contains(&a) {
         return;
     }
-    let (n, v, spread) = match m.entry {
-        Grade::White => (46, 11.0, 2.4),
-        Grade::Clean => (22, 6.0, 1.6),
-        Grade::Shallow => (10, 3.0, 1.0),
+    let (n, v, spread, big) = match m.entry {
+        Grade::White => (90, 15.0, 2.2, 1.0),
+        Grade::Clean => (36, 8.0, 1.6, 0.6),
+        Grade::Shallow => (12, 3.5, 1.0, 0.3),
     };
     let mut rr = Rng::new((m.entered * 1000.0) as u64);
     let base = m.sea.level(m.entered);
+    // the column thrown up where he went in: a sheet of white first, then its drops coming down
+    if a < 0.5 {
+        let k = a / 0.5;
+        let top = base + v * 0.5 * (1.0 - (1.0 - k) * (1.0 - k)) * 0.9;
+        let w = 0.5 + 1.2 * big * k;
+        ink.limb([LAND - w * 0.3, base], [LAND, top], w * 0.5, WHITE);
+        ink.limb(
+            [LAND + w * 0.3, base],
+            [LAND + 0.2, top * 0.8 + base * 0.2],
+            w * 0.4,
+            WHITE,
+        );
+    }
     for _ in 0..n {
-        let vy = v * rr.range(0.4, 1.0);
+        let vy = v * rr.range(0.35, 1.0);
         let vx = rr.range(-spread, spread);
-        let y = base + vy * a - 0.5 * 9.81 * a * a;
-        let x = LAND + vx * a * 1.4;
+        let late = rr.range(0.0, 0.25);
+        let u = a - late;
+        if u < 0.0 {
+            continue;
+        }
+        let y = base + vy * u - 0.5 * 9.81 * u * u;
+        let x = LAND + vx * u * 1.4;
         if y > base - 0.2 {
-            let r = rr.range(0.12, 0.32) * (1.0 - a / 2.2);
+            let r = rr.range(0.14, 0.4) * big.max(0.5) * (1.0 - a / 2.4);
             ink.blob([x, y], r, WHITE);
         }
     }
-    // the ring of foam that spreads where he went in
-    let rad = 0.4 + 2.6 * a;
-    let fade = (1.0 - a / 2.2) as f32;
-    for i in 0..12 {
-        let x = LAND - rad + 2.0 * rad * i as f64 / 11.0;
+    // the crown of foam that spreads where he went in
+    let rad = 0.6 + (2.0 + 2.0 * big) * a.sqrt();
+    let fade = (1.0 - a / 2.4) as f32;
+    for i in 0..16 {
+        let x = LAND - rad + 2.0 * rad * i as f64 / 15.0;
+        let hump = 0.35 * big * (1.0 - ((x - LAND) / rad).powi(2)).max(0.0);
         ink.wash(
             [x, surface(m, x)],
-            [x, surface(m, x)],
-            0.22,
+            [x, surface(m, x) + hump],
+            0.3 + 0.15 * big,
             WHITE,
-            0.9 * fade,
+            0.95 * fade,
         );
     }
 }
@@ -376,8 +395,8 @@ fn string(ink: &mut Ink, flags: &[Option<Grade>; DIVES], up: f64, faded: bool, t
             }
         }
         match f {
-            Some(Grade::White) => flag(ink, top, 1.0, sway, c, !faded),
-            Some(Grade::Clean) => flag(ink, top, 0.55, sway, c, false),
+            Some(Grade::White) => flag(ink, top, 1.5, sway, c, !faded),
+            Some(Grade::Clean) => flag(ink, top, 0.85, sway, c, false),
             _ => ink.blob([top[0], top[1] - 0.1], 0.08, INK),
         }
     }
@@ -475,7 +494,14 @@ fn crowd(ink: &mut Ink, m: &Moment) {
             [0.45, 0.50, 0.70],
             [0.93, 0.70, 0.35],
         ][i % 5];
-        ink.limb([x - 0.1 * s, y - 1.05 * s], [x, y - 5.0], 0.58 * s, shirt);
+        ink.limb([x - 0.1 * s, y - 1.3 * s], [x, y - 5.0], 0.5 * s, shirt);
+        ink.limb(
+            [x - 0.42 * s, y - 0.95 * s],
+            [x + 0.42 * s, y - 0.95 * s],
+            0.3 * s,
+            shirt,
+        );
+        ink.paint([x - 0.1 * s, y - 1.3 * s], [x, y - 5.0], 0.5 * s, shirt);
         if roar > 0.05 && i % 2 == 0 {
             let side = if i % 4 == 0 { 1.0 } else { -1.0 };
             ink.limb(

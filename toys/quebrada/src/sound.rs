@@ -156,6 +156,7 @@ struct Voice {
     roll: Glide,
     roll_t: f32,
     whistle: (f32, f32, f32),
+    wphase: f32,
     splash: Strike,
     splash_size: f32,
     splash_lp: OnePole,
@@ -210,6 +211,7 @@ impl Voice {
             roll: Glide::default(),
             roll_t: 0.0,
             whistle: (0.0, 0.0, 0.0),
+            wphase: 0.0,
             splash: Strike::default(),
             splash_size: 0.0,
             splash_lp: OnePole::default(),
@@ -361,8 +363,9 @@ impl Voice {
             let u = (t / dur).min(1.0);
             let hz = 1500.0 * (1.0 - u) + 330.0 * u;
             self.whistle.0 = t + 1.0 / sr;
-            let ph = (self.roll_t * hz).fract();
-            x += sine(ph + 0.004 * sine(self.roll_t * 6.0)) * 0.07 * (u * 12.0).min(1.0);
+            let vib = 1.0 + 0.012 * sine(self.roll_t * 6.0);
+            self.wphase = (self.wphase + hz * vib / sr).fract();
+            x += sine(self.wphase) * 0.07 * (u * 12.0).min(1.0);
             if t > dur + 0.2 {
                 self.whistle.2 = 0.0;
             }
