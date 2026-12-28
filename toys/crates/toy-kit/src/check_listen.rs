@@ -321,7 +321,7 @@ fn hear<T: Toy>(gpu: &Gpu, name: &str, seed: u64, o: &Opts) -> anyhow::Result<He
     SEED.store(seed, std::sync::atomic::Ordering::Relaxed);
     beat();
     let mut m = Measures::default();
-    let host = open::<T>(gpu, name, (o.size, o.ppp), &mut m)?;
+    let (host, _) = open::<T>(gpu, name, (o.size, o.ppp), &mut m)?;
     let mut k = Monkey::new(
         host,
         Offscreen::new(gpu, o.size[0], o.size[1]),
