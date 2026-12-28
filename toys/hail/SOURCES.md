@@ -66,7 +66,18 @@ Every quotation below is from the page named, fetched on December 28, 2026.
   storm the winds move it.
 - The picture is 4.8 km across and 11 km high, from the estates to the anvil, stretched to the screen. The
   stone is drawn hundreds of times its size; the stones kept are all drawn at one scale, so they compare.
+- The stone's growth is doubled beyond the time pressed (`storm::GROW`), so a round's stone reaches the
+  sizes the chart below names; and once under the cloud and falling, its fall is pressed twice again:
+  nothing more happens to it there but melting.
 - Left alone, the storm steers its own stone (`storm::pilot`); its stones are not kept.
+
+## The size chart
+
+- National Weather Service, Lincoln, Illinois, "Hail size" (https://www.weather.gov/ilx/swophailsize),
+  the objects spotters size hail by: "1/4" : Pea", "3/4" : Penny", "1" : Quarter", "1 1/2" : Ping Pong
+  Ball", "1 3/4" : Golfball", "2" : Hen Egg", "2 1/2" : Tennis Ball", "2 3/4" : Baseball". A landed stone
+  is shown beside the biggest of these it is at least as big as, cut from paper at the stone's own scale
+  (`show::THINGS`; the chart's 1/2 in plain M&M, nickel, half dollar and the sizes past a baseball are left out).
 
 ## The look
 
@@ -88,6 +99,15 @@ Every quotation below is from the page named, fetched on December 28, 2026.
   into a crackle fixed in the cloth (most where wax lay longest), a thread's bleed under each wax edge, the
   unevenness of a bath, and the weave. The sky and cloud are one indigo series of baths; the tea is brushed
   greens. The cloth is dyed again four times a second, as the cloud moves: a new cloth under the camera.
+- **The air** (`src/air.rs`): thin strips of white paper cut in several lengths, laid on the cloth on twos
+  and carried by the storm's own wind, not a stone's fall: fastest up the core's middle, a longer strip cut
+  for a faster one (as a cut-out animator swaps in a longer piece), blown out under the anvil. The cloud's
+  billows are waxed a little higher on each new cloth, rising with the updraft.
+- **A new ring** is laid on the stone as a cut-out is: lifted, larger, its shadow further off, then
+  pressed down. A falling stone sheds slivers of paper above it and trembles; a rising one leaves a wake.
+- **The landing** (`src/show.rs`): the stone bounces on the tea, is lifted to the middle and enlarged, a
+  knife is drawn across it, and its face shows ring by ring from the embryo out, each ring plucked on the
+  lyre, beside its thing from the size chart; then it is laid in its player's place, or melts if no one played.
 - **The cut-outs** move on twos (twelve drawings a second), each laid a hair off where it was meant to go,
   with a small shadow on the cloth: the stone cut open on a card of its player's colour (clear ice dark
   and glassy, white ice paper-white), the drops, the stones kept. What *Shiku's Song*'s own cut-outs looked
@@ -115,7 +135,9 @@ Every quotation below is from the page named, fetched on December 28, 2026.
 
 ## Pass the phone
 
-Up to four players' stones are kept, one each, in madder, saffron, turquoise and plum: the next player's
-place is ringed in their colour on the tea, and a round becomes theirs when they first tilt or touch. A
+Up to four players' stones are kept, one each, in madder, saffron, turquoise and plum: until someone
+plays, the new pellet and the next player's empty place on the tea are ringed in that player's colour,
+breathing; a round becomes theirs when they first tilt or touch, and their place stays ringed while they
+play. A touch (once the stone is cut open) or a lean (once it has been shown) starts the next round. A
 player's new stone takes their old one's place. Kept while the toy is open (and in its save); a round no
 one steered is not kept.

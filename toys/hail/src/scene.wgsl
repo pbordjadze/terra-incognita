@@ -3,7 +3,7 @@
 // tower of cloud waxed early so it stays pale, lit from the left and dark at its base, its anvil spread
 // at the top, the rain shaft on its western side; the tea's ridges below, brushed in green, in rows, with
 // the estates' tall trees on the far ridge. u.p0 = (the core across, km; the updraft's strength 0..1;
-// the cloud's height, km; the picture's half width, km).
+// the cloud's height, km; the picture's half width, km); u.p1.x = how far its billows have risen, km.
 
 const GROUND: f32 = 2.1;
 const TOP: f32 = 13.2;
@@ -22,7 +22,9 @@ fn scallop(z: f32, step: f32, seed: f32) -> f32 {
 
 // The cloud's half width at height z (km), from its core: a tower in billows, then the anvil.
 fn half_width(z: f32, grown: f32) -> f32 {
-  let tower = 0.95 + 0.15 * sin(z * 0.9) + 0.32 * scallop(z, 0.8, 0.3);
+  // the billows ride up the tower with the updraft (u.p1.x, km risen), as each new cloth is dyed
+  let rise = z - u.p1.x;
+  let tower = 0.95 + 0.15 * sin(rise * 0.9) + 0.32 * scallop(rise, 0.8, 0.3);
   let a = smoothstep(10.4, 12.3, z);
   let anvil = mix(tower, 3.9 + 0.25 * scallop(z, 0.5, 0.1), a);
   return anvil * (0.75 + 0.25 * grown);
