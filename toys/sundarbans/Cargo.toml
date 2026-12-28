@@ -1,0 +1,26 @@
+[package]
+name = "sundarbans"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Sundarbans (a working title): a honey collectors' boat in the tidal creeks, painted as a Gazir pat scroll; drag to row to the combs and back before the ebb."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+image = { workspace = true }
+
+[[bin]]
+name = "sundarbans-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
