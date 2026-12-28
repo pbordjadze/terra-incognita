@@ -1,0 +1,380 @@
+//! The chant: a shared pulse, the timekeeper's "pung" on each beat, and the circle's six parts calling
+//! "cak" on their own counts (`SOURCES.md`). Most kecak choruses know the syncopated *cak telu*, three
+//! calls over two beats, sung in three voices that fill each other's gaps: *polos* on the beat, *sangsih*
+//! off it, *sanglot* in between. Here a cycle is two beats of four pulses, and each voice calls three
+//! times in it on its own rotation of the 3-3-2 figure, so the three together sound every pulse: one
+//! continuous shimmer. The circle's arcs take the voices in turn round it, so neighbours interlock.
+//!
+//! An arc a person keeps calls only when they tap: a tap near one of its own pulses is a true call (the
+//! fire grows, more when the arcs either side are kept true too); a tap on someone else's pulse is a clash;
+//! a count of its own left untapped is a gap, and the fire thins. Left untapped a cycle, the part is
+//! dropped and goes quiet; quiet two cycles more, the rest of the circle takes it back. Alone, every arc is
+//! chanted by the circle, steadily but without the push that grows the fire past a low burn.
+//! The pulse quickens through a passage (the placements and the numbers here are drawn, not measured).
+
+use crate::game::SEATS;
+
+/// Pulses in a cycle: two beats of four.
+pub const PULSES: i64 = 8;
+/// The three voices' calls in a cycle: each a rotation of 3-3-2, together every pulse (0 doubled).
+pub const VOICES: [[bool; 8]; 3] = [
+    // polos: 0, 3, 6
+    [true, false, false, true, false, false, true, false],
+    // sangsih: 1, 4, 7
+    [false, true, false, false, true, false, false, true],
+    // sanglot: 2, 5, 0
+    [true, false, true, false, false, true, false, false],
+];
+/// The pulse rate (a second) at a passage's start and end: the chant quickens.
+pub const RATE: [f64; 2] = [4.8, 7.2];
+/// How far from its pulse (in pulses) a tap is still that pulse's call.
+pub const WINDOW: f64 = 0.4;
+/// The fire the circle keeps up alone, and the most it gives.
+pub const CHORUS_FIRE: f64 = 0.32;
+
+/// The rules a switch turns off.
+pub const RULES: [&str; 2] = ["Parts interlock", "The circle fills a dropped part"];
+
+/// Who is keeping an arc's part.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Keeper {
+    /// the circle, chanting it steadily
+    Circle,
+    /// a person, who last tapped at pulse `last`
+    Person { last: f64 },
+    /// nobody since pulse `since`: it has gone quiet
+    Dropped { since: f64 },
+}
+
+/// One call heard: which arc, how true (0..1; 0 a clash), and whether a person made it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Call {
+    Cak {
+        seat: usize,
+        strength: f64,
+        person: bool,
+    },
+    Clash {
+        seat: usize,
+    },
+    Gap {
+        seat: usize,
+    },
+    /// the timekeeper's beat
+    Pung {
+        down: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Part {
+    pub keeper: Keeper,
+    /// how high the men's arms are now (0..1), and how they shiver
+    pub lift: f64,
+    /// how true the part has been kept lately (0..1)
+    pub true_: f64,
+    /// the last of its pulses settled (called, or a gap)
+    settled: i64,
+    /// the last of its pulses a tap has taken
+    taken: i64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Chant {
+    /// pulses since the passage began (fractional)
+    pub pos: f64,
+    pub parts: [Part; SEATS],
+    /// the fire (0..1); 1 is the top
+    pub fire: f64,
+    /// switches: the parts interlock; the circle takes a dropped part back
+    pub on: [bool; 2],
+    /// what was heard since the last take (the toy drains it each frame)
+    pub calls: Vec<Call>,
+    /// the fire reached the top this passage
+    pub topped: bool,
+    rng: u64,
+}
+
+impl Chant {
+    pub fn new() -> Chant {
+        let part = Part {
+            keeper: Keeper::Circle,
+            lift: 0.0,
+            true_: 0.0,
+            settled: -1,
+            taken: -1,
+        };
+        Chant {
+            pos: 0.0,
+            parts: [part; SEATS],
+            fire: CHORUS_FIRE,
+            on: [true, true],
+            calls: Vec::with_capacity(64),
+            topped: false,
+            rng: 0x9E37_79B9_7F4A_7C15,
+        }
+    }
+
+    /// A new passage: the pulse from its start, every part back with the circle, the fire as the circle
+    /// keeps it.
+    pub fn restart(&mut self) {
+        self.pos = 0.0;
+        for p in &mut self.parts {
+            p.keeper = Keeper::Circle;
+            p.settled = -1;
+            p.taken = -1;
+            p.true_ = 0.0;
+        }
+        self.fire = self.fire.min(CHORUS_FIRE + 0.05);
+        self.topped = false;
+    }
+
+    fn unit(&mut self) -> f64 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 7;
+        self.rng ^= self.rng << 17;
+        (self.rng >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// The voice an arc sings: round the circle in turn, or (interlocking off) all on the beat.
+    pub fn voice(&self, seat: usize) -> usize {
+        if self.on[0] {
+            seat % 3
+        } else {
+            0
+        }
+    }
+
+    /// Whether `seat` calls on pulse `n`.
+    pub fn calls_on(&self, seat: usize, n: i64) -> bool {
+        VOICES[self.voice(seat)][n.rem_euclid(PULSES) as usize]
+    }
+
+    /// The pulse rate `into` seconds into a passage.
+    pub fn rate(into: f64) -> f64 {
+        let u = (into / crate::game::PASSAGE).clamp(0.0, 1.0);
+        RATE[0] + (RATE[1] - RATE[0]) * u
+    }
+
+    fn push(&mut self, c: Call) {
+        if self.calls.len() < 64 {
+            self.calls.push(c);
+        }
+    }
+
+    /// How many of `seat`'s neighbours are kept true now.
+    fn locked(&self, seat: usize) -> f64 {
+        let l = &self.parts[(seat + SEATS - 1) % SEATS];
+        let r = &self.parts[(seat + 1) % SEATS];
+        let k = |p: &Part| {
+            if matches!(p.keeper, Keeper::Person { .. }) {
+                p.true_
+            } else {
+                0.0
+            }
+        };
+        k(l) + k(r)
+    }
+
+    /// A tap in `seat`: matched to the nearest pulse; its own and not yet taken, a true call; otherwise a
+    /// clash. Heard at once either way.
+    /// `ahead` is how far past the last step the tap came (s), at the pulse's rate `rate`.
+    pub fn tap(&mut self, seat: usize, ahead: f64, rate: f64) {
+        let seat = seat.min(SEATS - 1);
+        let pos = self.pos + (ahead.clamp(0.0, 0.1) * rate.clamp(0.0, 20.0));
+        let n = pos.round() as i64;
+        let err = (pos - n as f64).abs();
+        let own = self.calls_on(seat, n);
+        let locked = self.locked(seat);
+        let p = &mut self.parts[seat];
+        if !matches!(p.keeper, Keeper::Person { .. }) {
+            // taking the part over: its next count is theirs
+            p.taken = p.taken.min(n - 1);
+            p.settled = p.settled.min(n - 1);
+        }
+        p.keeper = Keeper::Person { last: pos };
+        if own && err < WINDOW && n > p.taken {
+            let q = 1.0 - (err / WINDOW) * 0.6;
+            p.taken = n;
+            p.lift = 1.0;
+            p.true_ = (p.true_ * 0.7 + 0.3 * q).min(1.0);
+            // parts locked together grow the fire faster
+            let g = 0.0034 * q * (1.0 + 0.45 * locked);
+            self.fire = (self.fire + g).min(1.0);
+            self.topped |= self.fire >= 1.0;
+            self.push(Call::Cak {
+                seat,
+                strength: q,
+                person: true,
+            });
+        } else {
+            p.lift = p.lift.max(0.55);
+            p.true_ *= 0.75;
+            self.fire = (self.fire - 0.008).max(0.0);
+            self.push(Call::Clash { seat });
+        }
+    }
+
+    /// Runs the pulse on by `dt` seconds of a passage `into` seconds in, while `playing`.
+    pub fn run(&mut self, dt: f64, into: f64, playing: bool) {
+        let dt = dt.clamp(0.0, 0.25);
+        let before = self.pos;
+        if playing {
+            self.pos += Chant::rate(into) * dt;
+        }
+        // every pulse passed: the beat, the circle's calls and the people's gaps
+        let (from, to) = (before.floor() as i64, self.pos.floor() as i64);
+        for n in (from + 1)..=to.min(from + 8) {
+            if n.rem_euclid(4) == 0 {
+                self.push(Call::Pung {
+                    down: n.rem_euclid(PULSES) == 0,
+                });
+            }
+            self.pulse(n);
+        }
+        // a person's pulse not tapped by the end of its window is a gap
+        let deadline = (self.pos - WINDOW).floor() as i64;
+        for s in 0..SEATS {
+            self.settle(s, deadline);
+        }
+        self.keepers();
+        // the fire: drawn down toward what the circle keeps alone, slowly
+        let rest = CHORUS_FIRE;
+        let pull = if self.fire > rest { 0.006 } else { 0.03 };
+        self.fire += (rest - self.fire) * pull * dt;
+        self.fire = self.fire.clamp(0.0, 1.0);
+        for p in &mut self.parts {
+            p.lift *= (-dt / 0.16).exp();
+            if matches!(p.keeper, Keeper::Circle) {
+                p.true_ *= (-dt / 2.0).exp();
+            }
+        }
+    }
+
+    /// Pulse `n` sounds: each part the circle keeps calls if it's its count.
+    fn pulse(&mut self, n: i64) {
+        for s in 0..SEATS {
+            if self.parts[s].keeper == Keeper::Circle && self.calls_on(s, n) {
+                let strength = 0.45 + 0.15 * self.unit();
+                self.parts[s].lift = self.parts[s].lift.max(0.6);
+                if self.fire < CHORUS_FIRE + 0.04 {
+                    self.fire += 0.0016;
+                }
+                self.push(Call::Cak {
+                    seat: s,
+                    strength,
+                    person: false,
+                });
+            }
+        }
+    }
+
+    /// `seat`'s own pulses up to `deadline` not taken by a tap: gaps (while a person keeps it or it has
+    /// been dropped).
+    fn settle(&mut self, s: usize, deadline: i64) {
+        let from = self.parts[s].settled.max(deadline - 8);
+        for n in (from + 1)..=deadline {
+            if !self.calls_on(s, n) {
+                continue;
+            }
+            let (keeper, taken) = (self.parts[s].keeper, self.parts[s].taken);
+            let gap = match keeper {
+                Keeper::Person { .. } | Keeper::Dropped { .. } => n > taken,
+                Keeper::Circle => false,
+            };
+            if gap {
+                self.parts[s].true_ *= 0.8;
+                let k = if matches!(keeper, Keeper::Dropped { .. }) {
+                    0.004
+                } else {
+                    0.006
+                };
+                self.fire = (self.fire - k).max(0.0);
+                self.push(Call::Gap { seat: s });
+            }
+        }
+        self.parts[s].settled = self.parts[s].settled.max(deadline);
+    }
+
+    /// A part untapped a cycle is dropped; quiet two more, the circle takes it back (if it fills them).
+    fn keepers(&mut self) {
+        let pos = self.pos;
+        let fills = self.on[1];
+        for p in &mut self.parts {
+            p.keeper = match p.keeper {
+                Keeper::Person { last } if pos - last > PULSES as f64 * 1.25 => {
+                    Keeper::Dropped { since: pos }
+                }
+                Keeper::Dropped { since } if fills && pos - since > PULSES as f64 * 2.0 => {
+                    Keeper::Circle
+                }
+                Keeper::Circle if !fills => Keeper::Dropped { since: pos },
+                k => k,
+            };
+            if p.keeper == Keeper::Circle {
+                p.taken = p.taken.max(pos.floor() as i64);
+            }
+        }
+    }
+
+    /// How many arcs a person keeps now.
+    pub fn people(&self) -> usize {
+        self.parts
+            .iter()
+            .filter(|p| matches!(p.keeper, Keeper::Person { .. }))
+            .count()
+    }
+}
+
+impl Default for Chant {
+    fn default() -> Self {
+        Chant::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_three_voices_sound_every_pulse() {
+        for n in 0..PULSES as usize {
+            assert!(VOICES.iter().any(|v| v[n]), "pulse {n} is silent");
+        }
+        for v in VOICES {
+            assert_eq!(v.iter().filter(|&&b| b).count(), 3);
+        }
+    }
+
+    /// Three people tapping true grow the fire to the top within a minute; one alone doesn't.
+    fn play(people: &[usize], seconds: f64) -> f64 {
+        let mut c = Chant::new();
+        let dt = 1.0 / 120.0;
+        let mut t = 0.0;
+        let mut last = [-1i64; SEATS];
+        while t < seconds && !c.topped {
+            c.run(dt, t, true);
+            for &s in people {
+                let n = c.pos.round() as i64;
+                if (c.pos - n as f64).abs() < 0.05 && c.calls_on(s, n) && n != last[s] {
+                    last[s] = n;
+                    c.tap(s, 0.0, 0.0);
+                }
+            }
+            c.calls.clear();
+            t += dt;
+        }
+        if c.topped {
+            1.0
+        } else {
+            c.fire
+        }
+    }
+
+    #[test]
+    fn together_the_fire_reaches_the_top() {
+        assert!(play(&[0, 1, 2], 60.0) >= 1.0);
+        assert!(play(&[0], 60.0) < 1.0);
+        assert!(play(&[], 60.0) < CHORUS_FIRE + 0.1);
+    }
+}
