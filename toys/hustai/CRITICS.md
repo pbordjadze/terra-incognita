@@ -45,7 +45,7 @@ batch's thread runs them and their verdicts are logged here.
   was empty. Also: takhi legs a touch long and heads light, a wolf standing up like a bear, wolves too dark
   near the lens; hooves thin clicks, half the sound's energy below 200 Hz.
 - Fixed: when the stallion breaks out the camera pushes in on its stand toward the clash and the focus racks
-  to it, then draws back; the depth of field is deeper; the wolves circle and feint nearer the ring. A tap
+  to it, then draws back (holding on the strike a moment first, so the clash isn't left at the screen's edge); the depth of field is deeper; the wolves circle and feint nearer the ring. A tap
   startles the herd: the ring closes at once, the foals tuck in, the stallion rears and wheels round to face
   it. The clay is lumpier in its silhouette, with lumps pressed on and thumb dents big enough to read at a
   phone's size, the dents darker. Low rounded hills without cut edges, three small round-crowned birch clumps,

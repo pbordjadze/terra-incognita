@@ -68,6 +68,8 @@ pub struct Hustai {
     focus_at: Option<[f64; 2]>,
     /// how far the camera is pushed in toward the focus (0..1)
     push: f64,
+    /// the last clash the camera was pushed in on, and until when (the herd's clock) it stays on it
+    clash: Option<([f64; 2], f64)>,
 }
 
 fn picture_size(size: [u32; 2]) -> [u32; 2] {
@@ -102,11 +104,18 @@ impl Hustai {
                 let wp = self.herd.pack.wolves[w].p;
                 [(s.p[0] + wp[0]) * 0.5, (s.p[1] + wp[1]) * 0.5]
             }
-            _ => self.herd.c,
+            // (the strike just landed: the camera stays on it a moment before it turns back to the ring)
+            _ => match self.clash {
+                Some((at, until)) if self.herd.t < until => at,
+                _ => self.herd.c,
+            },
         };
         // (pushed in once he has broken out of the ring, not while he turns to go)
         let charging =
             s.charge.is_some() && s.here() && herd::dist(s.p, self.herd.c) > herd::RING_R + 1.5;
+        if charging {
+            self.clash = Some((to, self.herd.t + 1.6));
+        }
         let k = 1.0 - (-dt * 2.5).exp();
         let at = self.focus_at.unwrap_or(to);
         let at = [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k];
@@ -192,6 +201,7 @@ impl Toy for Hustai {
             exposed: None,
             focus_at: None,
             push: 0.0,
+            clash: None,
             drawing: 0,
             t: 0.0,
             size,
