@@ -226,11 +226,24 @@ fn vole(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
     }
     if snow {
         // under the snow: only the snow over it trembles while it moves
+        // the run it has made just under the surface, the newest marks the most heaved
+        for (k, p) in v.trail[..v.trail_n].iter().enumerate() {
+            let age = (v.trail_n - k) as f64 / hunt::TRAIL as f64;
+            let n = (10.0 * (1.0 - age)) as usize + 2;
+            w.tuft(*p, 0.05 + 0.04 * (1.0 - age), SNOW, n, 200 + k as u64);
+        }
         if v.twitch > 0.02 {
             w.boil = 2.0 * v.twitch;
-            let n = (22.0 * v.twitch) as usize + 2;
-            w.tuft(v.p, 0.09 + 0.04 * v.twitch, SNOW, n, 77);
-            w.tuft(v.p, 0.07, DRIFT, (9.0 * v.twitch) as usize, 78);
+            let n = (30.0 * v.twitch) as usize + 2;
+            w.tuft(v.p, 0.11 + 0.05 * v.twitch, SNOW, n, 77);
+            w.tuft(v.p, 0.08, DRIFT, (12.0 * v.twitch) as usize, 78);
+            w.wash(
+                v.p,
+                [v.p[0], v.p[1] + 0.12],
+                0.2,
+                LEE,
+                0.18 * v.twitch as f32,
+            );
             w.boil = 0.0;
         }
     } else {
@@ -442,7 +455,7 @@ fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
             let lift = 4.0 * u * (1.0 - u) * (0.3 + 0.22 * len);
             shadow(w, f.p, f.heading, lift, 1.0, snow);
             // nearer the camera at the top of the arc; nose up rising, nose down coming in
-            let k = 1.0 + 0.45 * lift;
+            let k = 1.0 + 0.8 * lift;
             let pitch = -0.4 + 1.9 * u;
             let front = 0.5 * pitch.cos().max(0.15) + 0.0 * k;
             let b = Body::new(f.p, f.heading, k);

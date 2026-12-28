@@ -125,7 +125,14 @@ pub struct Vole {
     pub taken: bool,
     /// a new vole comes after a catch (s to wait)
     pub wait: f64,
+    /// where it has just been: the snow heaved along its run (newest last), and when the next is laid
+    pub trail: [[f64; 2]; TRAIL],
+    pub trail_n: usize,
+    trail_t: f64,
 }
+
+/// The marks of a vole's run kept in the snow.
+pub const TRAIL: usize = 10;
 
 /// What the hunt says to the sound and the picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -206,6 +213,9 @@ impl Hunt {
                 twitch: 0.0,
                 taken: false,
                 wait: 0.0,
+                trail: [[0.0; 2]; TRAIL],
+                trail_n: 0,
+                trail_t: 0.0,
             },
             on: [true, true],
             knots: 0,
@@ -267,6 +277,9 @@ impl Hunt {
             twitch: 0.0,
             taken: false,
             wait: 0.0,
+            trail: [[0.0; 2]; TRAIL],
+            trail_n: 0,
+            trail_t: 0.0,
         };
     }
 
@@ -454,6 +467,22 @@ impl Hunt {
         v.p = clamp_in(q, b);
         let target = if speed > 0.0 { 1.0 } else { 0.0 };
         v.twitch += (target - v.twitch) * (dt * 10.0).min(1.0);
+        // a moving vole heaves the snow along its run; a still one lets the marks go, oldest first
+        v.trail_t -= dt;
+        if v.trail_t <= 0.0 {
+            v.trail_t = 0.12;
+            if speed > 0.0 {
+                if v.trail_n == TRAIL {
+                    v.trail.rotate_left(1);
+                    v.trail_n -= 1;
+                }
+                v.trail[v.trail_n] = v.p;
+                v.trail_n += 1;
+            } else if v.trail_n > 0 {
+                v.trail.rotate_left(1);
+                v.trail_n -= 1;
+            }
+        }
     }
 
     fn run_fox(&mut self, dt: f64) {
