@@ -362,7 +362,7 @@ impl Toy for Goldpan {
                 r.signed() * 0.0015,
                 (card.rem_euclid(9973)) as f32,
                 flip as f32,
-                1.0 + 0.045 * r.signed(),
+                1.0 + 0.01 * r.signed(),
                 ppp,
                 if self.still { 1.0 } else { 0.0 },
             ],
@@ -416,18 +416,17 @@ impl Toy for Goldpan {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Bonanza Creek, the Klondike, August 1896. Gold is about seven times as heavy as the gravel it lies in.",
-            "Shaken under water, the gold sinks to the bottom. Tipped, the water carries the light gravel over the lip. Tip too far too soon and the gold goes too.",
-            "The rules are above.",
-            "Shake the phone to settle it; tip it away from you to wash. Or rub the pan, then drag. Each pan's gold is weighed into a poke for the next to beat.",
+            "Bonanza Creek, the Klondike, 1896. Why does the water take the gravel and leave the gold?",
+            "Gold is seven times as heavy. Shaken, it sinks; tipped, the water carries the gravel over the lip. Tip too soon and the gold goes too.",
+            "The rules are above. Shake the phone, then tip it away from you. Or rub, then drag. Pass it on: each pan's gold fills a poke.",
         ]))
     }
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
             name: "the Mutoscope",
-            maker: "the American Mutoscope Company",
-            place: "New York",
+            maker: "Herman Casler",
+            place: "Syracuse, New York",
             year: 1895,
         })
     }

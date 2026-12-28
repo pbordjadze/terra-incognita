@@ -170,6 +170,9 @@ impl Step {
         // what hasn't gone down yet is carried along by the moving top, whatever its weight
         if g.kind.gold() && g.key > 0.3 {
             push += self.run * g.bare * 0.45 * ((g.key - 0.3) / 0.7);
+        } else if g.kind.gold() && !self.lifts {
+            // (and with the water taking heavy and light alike, the gold goes as soon as it is bare)
+            push += self.run * g.bare * 0.6;
         }
         // too steep, and the loose bed slides over the lip as one, gold and all (not what lies on the steel)
         if g.key > 0.12 && !(g.kind.gold() && g.key < 0.2) {
@@ -447,15 +450,18 @@ mod tune {
     #[test]
     #[ignore = "a probe for tuning: prints how a pan goes under a few ways of panning"]
     fn probe() {
-        for (name, shake0, tip, shake1) in [
-            ("careful 0.4", 1.0, 0.4, 1.0),
-            ("careful 0.5", 1.0, 0.5, 1.0),
-            ("careful 0.6", 1.0, 0.6, 1.0),
-            ("bold 0.8", 1.0, 0.8, 1.0),
-            ("no shake 0.6", 0.0, 0.6, 0.0),
-            ("rash 1.0", 0.0, 1.0, 0.0),
+        for (name, on, shake0, tip, shake1) in [
+            ("sinks off", [false, true], 1.0, 0.5, 1.0),
+            ("lifts off", [true, false], 1.0, 0.5, 1.0),
+            ("careful 0.4", [true; 2], 1.0, 0.4, 1.0),
+            ("careful 0.5", [true; 2], 1.0, 0.5, 1.0),
+            ("careful 0.6", [true; 2], 1.0, 0.6, 1.0),
+            ("bold 0.8", [true; 2], 1.0, 0.8, 1.0),
+            ("no shake 0.6", [true; 2], 0.0, 0.6, 0.0),
+            ("rash 1.0", [true; 2], 0.0, 1.0, 0.0),
         ] {
             let mut p = Pan::new(3);
+            p.on = on;
             let g0 = p.gold();
             let mut t = 0.0;
             let mut line = String::new();
