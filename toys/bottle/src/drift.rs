@@ -19,6 +19,10 @@ pub const EAST: f64 = 20.0;
 pub const SOUTH: f64 = -5.0;
 pub const NORTH: f64 = 80.0;
 
+/// The coast is kept further east and north, for the background's far shore (Europe, Africa, the Arctic).
+const COAST_EAST: f64 = 70.0;
+const COAST_NORTH: f64 = 85.0;
+
 /// A step of the drift (seconds), and steps a day.
 pub const STEP: f64 = 3.0 * 3600.0;
 pub const PER_DAY: u32 = 8;
@@ -112,9 +116,9 @@ impl Sea {
             }
         }
         let gx0 = ((WEST + 180.0) / GEO_PX) as usize;
-        let gy0 = ((90.0 - NORTH) / GEO_PX) as usize;
-        let gw = ((EAST - WEST) / GEO_PX).ceil() as usize + 2;
-        let gh = ((NORTH - SOUTH) / GEO_PX).ceil() as usize + 2;
+        let gy0 = ((90.0 - COAST_NORTH) / GEO_PX) as usize;
+        let gw = ((COAST_EAST - WEST) / GEO_PX).ceil() as usize + 2;
+        let gh = ((COAST_NORTH - SOUTH) / GEO_PX).ceil() as usize + 2;
         let mut coast = Vec::with_capacity(gw * gh);
         for y in 0..gh {
             for x in 0..gw {
@@ -239,7 +243,7 @@ pub fn month_of(t: f64) -> f64 {
 pub struct Rng(pub u64);
 
 impl Rng {
-    pub fn next(&mut self) -> u64 {
+    pub fn draw(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -247,7 +251,7 @@ impl Rng {
         z ^ (z >> 31)
     }
     pub fn unit(&mut self) -> f64 {
-        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+        (self.draw() >> 11) as f64 / (1u64 << 53) as f64
     }
     /// Two independent normal numbers (Box-Muller).
     pub fn normal2(&mut self) -> [f64; 2] {
@@ -290,7 +294,7 @@ pub struct Drift {
 
 impl Drift {
     pub fn new(lon: f64, lat: f64, t0: f64, seed: u64, rules: Rules) -> Drift {
-        let mut rng = Rng(seed ^ 0x5EA_B077_1E);
+        let mut rng = Rng(seed ^ 0x0005_EAB0_771E);
         let [a, b] = rng.normal2();
         Drift {
             start: (lon, lat),
@@ -374,7 +378,7 @@ impl Drift {
         } else {
             self.at = next;
         }
-        if self.steps % PER_DAY == 0 || self.end != End::Afloat {
+        if self.steps.is_multiple_of(PER_DAY) || self.end != End::Afloat {
             self.track.push([self.at.0 as f32, self.at.1 as f32]);
         }
     }
