@@ -89,8 +89,8 @@ const SOUTH: f32 = 0.5;
 pub const GIVES: f32 = 0.165;
 /// How much one drill's worth of soil turns the tower toward its side (radians, about 0.55°), over
 /// `DRILL_S` seconds; on the soft south side half as much again.
-const DRILL: f32 = 0.0096;
-pub const DRILL_S: f32 = 0.7;
+const DRILL: f32 = 0.0125;
+pub const DRILL_S: f32 = 1.2;
 /// How fast the clay firms while building has stopped (of the whole, a second), and while it carries
 /// the tower any time (much slower).
 pub const FIRM_PAUSED: f32 = 0.36;
@@ -125,12 +125,16 @@ pub struct Tower {
     pub firm: f32,
     /// The drills under the north and the south side.
     pub drills: [Drill; 2],
+    /// The hollow each drill leaves under its side (0 none to 1 just drawn), closing gently after.
+    pub hollow: [f32; 2],
     /// Soil drawn out on each side so far (drills' worth).
     pub drawn: [u32; 2],
     /// Whether the rules hold (`RULES`).
     pub on: [bool; 2],
     /// The lean's rate just now (radians a second): the ground's groan.
     pub rate: f32,
+    /// How far the tower has sunk into the clay so far (metres), following its weight down slowly.
+    settled: f32,
     pub events: Vec<Event>,
     pub fall: Option<Fall>,
     seed: u32,
@@ -144,6 +148,16 @@ pub struct Placed {
     pub kind: Kind,
 }
 
+impl Default for Placed {
+    fn default() -> Placed {
+        Placed {
+            foot: [0.0; 2],
+            angle: 0.0,
+            kind: Kind::Loggia,
+        }
+    }
+}
+
 impl Placed {
     /// A point on the storey: `u` across (-1 north edge to 1 south), `v` up (0 foot to 1 top).
     pub fn at(&self, u: f32, v: f32) -> [f32; 2] {
@@ -153,6 +167,79 @@ impl Placed {
     }
 }
 
+/// How much steeper the tower is drawn than the ground turns it: the real lean of a few degrees, and a
+/// storey's bend of one or two, could not be seen from across the Piazza; the paper shows them 2.4 times
+/// as steep (as the dish in the clay is drawn three times deeper).
+pub const SHOW: f32 = 2.4;
+/// The most storeys a chain holds: all of them, and the one coming down.
+pub const CAP: usize = MAX_STOREYS + 1;
+
+/// One storey as drawn: where it stands, and the wedge of extra courses laid under its taller side
+/// where it was bent back (the builders' one side taller than the other), if it was.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Drawn {
+    pub p: Placed,
+    pub wedge: Option<[[f32; 2]; 3]>,
+}
+
+/// A tower as drawn, on the stack (no heap: it is made every drawing).
+#[derive(Clone, Copy, Debug)]
+pub struct Chain {
+    pub n: usize,
+    pub at: [Drawn; CAP],
+}
+
+impl Chain {
+    pub fn storeys(&self) -> &[Drawn] {
+        &self.at[..self.n]
+    }
+}
+
+/// The storeys laid one on another as a mason lays them: each sits on the top of the one under it, and
+/// where it is bent the storey turns on its corner on the side it bends toward, so the other side opens
+/// and is filled with a wedge of courses. Angles drawn `SHOW` times as steep.
+pub fn chain(storeys: impl Iterator<Item = (Kind, f32)>, lean: f32, foot: [f32; 2]) -> Chain {
+    let mut out = Chain {
+        n: 0,
+        at: [Drawn::default(); CAP],
+    };
+    let mut a = lean * SHOW;
+    let mut c = foot;
+    for (kind, bend) in storeys {
+        if out.n >= CAP {
+            break;
+        }
+        let b = bend * SHOW;
+        let na = a + b;
+        let r = kind.r();
+        let side = if b < 0.0 { -1.0 } else { 1.0 };
+        let along = |ang: f32, d: f32| [d * ang.cos(), -d * ang.sin()];
+        let o = along(a, side * r);
+        let hinge = [c[0] + o[0], c[1] + o[1]];
+        let o2 = along(na, side * r);
+        let f = [hinge[0] - o2[0], hinge[1] - o2[1]];
+        let wedge = (b.abs() > 0.004).then(|| {
+            let g = along(a, -side * r);
+            let g2 = along(na, -side * r);
+            [
+                hinge,
+                [c[0] + g[0], c[1] + g[1]],
+                [f[0] + g2[0], f[1] + g2[1]],
+            ]
+        });
+        let p = Placed {
+            foot: f,
+            angle: na,
+            kind,
+        };
+        out.at[out.n] = Drawn { p, wedge };
+        out.n += 1;
+        c = p.at(0.0, 1.0);
+        a = na;
+    }
+    out
+}
+
 impl Tower {
     pub fn new(seed: u32) -> Tower {
         Tower {
@@ -160,9 +247,11 @@ impl Tower {
             lean: 0.0,
             firm: 0.0,
             drills: [Drill::default(); 2],
+            hollow: [0.0; 2],
             drawn: [0; 2],
             on: [true; 2],
             rate: 0.0,
+            settled: 0.0,
             events: Vec::with_capacity(32),
             fall: None,
             seed,
@@ -205,22 +294,14 @@ impl Tower {
         true
     }
 
-    /// Each storey where it stands now (the foot of the first at the lawn, sunk as the ground has
-    /// settled).
-    pub fn placed(&self, out: &mut Vec<Placed>) {
-        out.clear();
-        let mut foot = [0.0, -self.sink()];
-        let mut a = self.lean;
-        for s in &self.storeys {
-            a += s.bend;
-            let p = Placed {
-                foot,
-                angle: a,
-                kind: s.kind,
-            };
-            foot = p.at(0.0, 1.0);
-            out.push(p);
-        }
+    /// Each storey as it is drawn (`chain`), the foot of the first at the lawn, sunk as the ground has
+    /// settled.
+    pub fn drawn(&self) -> Chain {
+        chain(
+            self.storeys.iter().map(|s| (s.kind, s.bend)),
+            self.lean,
+            [0.0, -self.sink()],
+        )
     }
 
     /// The angle of the top storey from the vertical (where the next storey's bend is measured from).
@@ -233,9 +314,10 @@ impl Tower {
         self.storeys.iter().map(|s| s.kind.w()).sum()
     }
 
-    /// How far the whole tower has sunk into the clay (metres): about 2.5 m for the eight storeys.
+    /// How far the whole tower has sunk into the clay (metres): about 2.5 m for the eight storeys, each
+    /// storey's weight pressing it down over a second or two after it is set.
     pub fn sink(&self) -> f32 {
-        0.2 * self.weight()
+        self.settled
     }
 
     /// The moment the weight puts on the foundation, and how much more for each radian it leans (the
@@ -312,6 +394,7 @@ impl Tower {
         if self.storeys.is_empty() {
             return;
         }
+        self.settled += (0.2 * self.weight() - self.settled) * (1.0 - (-dt / 1.2).exp());
         let firming = if paused { FIRM_PAUSED } else { FIRM_ALWAYS };
         self.firm = (self.firm + firming * dt).min(1.0);
         let (m, _) = self.moment();
@@ -321,11 +404,15 @@ impl Tower {
         let south = if self.on[0] { SOUTH * w } else { 0.0 };
         let stir = 0.04 * w * self.noise();
         let mut rate = (m - self.stiffness() * self.lean + south + stir) / ETA;
-        for d in &mut self.drills {
+        for (d, h) in self.drills.iter_mut().zip(&mut self.hollow) {
             if d.left > 0.0 {
                 let k = d.left.min(dt);
                 d.left -= dt;
                 rate += d.turn * k / dt.max(1e-6);
+                *h = (*h + dt / DRILL_S).min(1.0);
+            } else {
+                // the cavity "closes very gently" (Burland)
+                *h = (*h - dt * 0.45).max(0.0);
             }
         }
         let rate = rate.clamp(-0.6, 0.6);
@@ -348,11 +435,19 @@ impl Tower {
         if self.fall.is_some() {
             return;
         }
-        let mut placed = Vec::with_capacity(MAX_STOREYS);
-        self.placed(&mut placed);
         let side = if self.moment().0 >= 0.0 { 1.0 } else { -1.0 };
-        self.fall = Some(Fall::new(&placed, side, -self.sink()));
+        let drawn = self.drawn();
+        self.fall = Some(Fall::new(drawn.storeys(), side, -self.sink()));
         self.events.push(Event::Gives);
+    }
+
+    /// How fast the whole tower is turning over on its low edge, before it breaks (radians a second; 0
+    /// standing, or once broken).
+    pub fn toppling(&self) -> f32 {
+        self.fall
+            .as_ref()
+            .filter(|f| !f.broken)
+            .map_or(0.0, |f| f.turning.abs())
     }
 
     /// Whether everything that fell has come to rest.
@@ -370,7 +465,20 @@ pub struct Piece {
     pub angle: f32,
     pub spin: f32,
     pub resting: bool,
+    /// its wedge of courses, in the piece's own frame (metres from its middle, unturned)
+    pub wedge: Option<[[f32; 2]; 3]>,
     bounced: u8,
+}
+
+impl Piece {
+    /// A point of the piece's own frame where it is now.
+    pub fn world(&self, q: [f32; 2]) -> [f32; 2] {
+        let (s, c) = self.angle.sin_cos();
+        [
+            self.mid[0] + q[0] * c + q[1] * s,
+            self.mid[1] - q[0] * s + q[1] * c,
+        ]
+    }
 }
 
 /// The fall: first the whole tower turning about its low edge, then, as it breaks, each storey its own.
@@ -390,23 +498,35 @@ pub struct Fall {
 const G: f32 = 9.8;
 
 impl Fall {
-    fn new(placed: &[Placed], side: f32, lawn: f32) -> Fall {
-        let r = placed.first().map_or(7.7, |p| p.kind.r());
-        let pieces = placed
+    fn new(drawn: &[Drawn], side: f32, lawn: f32) -> Fall {
+        let pivot = drawn
+            .first()
+            .map_or([side * 7.7, lawn], |d| d.p.at(side, 0.0));
+        let pieces = drawn
             .iter()
-            .map(|p| Piece {
-                kind: p.kind,
-                mid: p.at(0.0, 0.5),
-                vel: [0.0; 2],
-                angle: p.angle,
-                spin: 0.0,
-                resting: false,
-                bounced: 0,
+            .map(|d| {
+                let p = d.p;
+                let mid = p.at(0.0, 0.5);
+                let (s, c) = p.angle.sin_cos();
+                let local = |w: [f32; 2]| {
+                    let (dx, dy) = (w[0] - mid[0], w[1] - mid[1]);
+                    [dx * c - dy * s, dx * s + dy * c]
+                };
+                Piece {
+                    kind: p.kind,
+                    mid,
+                    vel: [0.0; 2],
+                    angle: p.angle,
+                    spin: 0.0,
+                    resting: false,
+                    wedge: d.wedge.map(|w| w.map(local)),
+                    bounced: 0,
+                }
             })
             .collect();
         Fall {
             pieces,
-            pivot: [side * r, lawn],
+            pivot,
             turned: 0.0,
             turning: side * 0.12,
             side,
@@ -557,11 +677,11 @@ mod tests {
         let before = t.lean;
         assert!(t.drill(-1.0));
         assert!(!t.drill(-1.0), "one at a time");
-        for _ in 0..42 {
+        for _ in 0..72 {
             t.step(1.0 / 60.0, false);
         }
         let mut u = build(6, [true, true]).0;
-        for _ in 0..42 {
+        for _ in 0..72 {
             u.step(1.0 / 60.0, false);
         }
         assert!(t.lean < u.lean - 0.006, "{before} {} {}", t.lean, u.lean);

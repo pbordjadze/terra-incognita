@@ -30,11 +30,12 @@ pub fn sky(st: &mut Stand, at: Layout, night: f32) {
             q.push([x, y0 + (hash(k as f32, i as f32) - 0.5) * 6.0 * at.ppp]);
         }
         let rgb = mix3(day[k], dark[k], night);
-        st.piece(
+        st.torn(
             &q,
             [0.0, y0],
             0.0,
-            Look::inked(rgb, Ink::Crayon, 0.0, 0.0, 10.0 + k as f32),
+            Look::inked(rgb, Ink::Print, 0.0, 0.0, 10.0 + k as f32),
+            [0.0, -1.8 * at.ppp],
         );
     }
 }
@@ -100,11 +101,12 @@ pub fn cloud(st: &mut Stand, at: Layout, c: [f32; 2], size: f32, seed: f32) {
             [c[0] + rx * a.cos(), c[1] + ry * bump * a.sin()]
         })
         .collect();
-    st.piece(
+    st.torn(
         &q,
         c,
         0.0,
-        Look::inked([0.95, 0.93, 0.88], Ink::Dots, 7.0, 0.0, seed),
+        Look::inked([0.95, 0.93, 0.88], Ink::Print, 0.0, 0.0, seed),
+        [0.0, -1.5 * at.ppp],
     );
 }
 
@@ -185,10 +187,21 @@ pub fn cathedral(st: &mut Stand, at: Layout) {
     );
 }
 
-/// The lawn, and the ground cut open beneath it: sandy silts (the sand thinner and the ground softer to
-/// the south), then the soft blue-grey Pancone clay.
+/// The ground's beds, metres down from the lawn, each torn from its own painted sheet: about ten metres
+/// of estuarine silts (sandy, then clayey), the soft blue-grey Pancone clay, a thin sand, the lower clay.
+pub const BEDS: [(f32, [f32; 3], Ink); 5] = [
+    (0.0, [0.9, 0.64, 0.32], Ink::Sand),
+    (5.0, [0.78, 0.52, 0.28], Ink::Sand),
+    (10.0, [0.3, 0.34, 0.6], Ink::Clay),
+    (21.0, [0.86, 0.72, 0.46], Ink::Sand),
+    (24.0, [0.2, 0.24, 0.5], Ink::Clay),
+];
+/// The softer, clayey silt to the south, under the low side.
+pub const SOFT: [f32; 3] = [0.66, 0.42, 0.3];
+
+/// The lawn, and the ground cut open beneath it, its beds laid shallowest first, each deeper one torn
+/// along its top and laid over the one above (its white core showing along the tear); the sand thinner and the ground softer to the south.
 pub fn ground(st: &mut Stand, at: Layout, soft_south: bool) {
-    let silt_foot = at.lawn + 10.0 * at.s;
     let torn = |y: f32, k: f32| -> Vec<[f32; 2]> {
         (0..=14)
             .map(|i| {
@@ -199,54 +212,51 @@ pub fn ground(st: &mut Stand, at: Layout, soft_south: bool) {
             })
             .collect()
     };
-    let mut clay = torn(silt_foot, 3.0);
-    clay.extend([
-        [at.w + 10.0, at.deep + 6.0 * at.ppp],
-        [-10.0, at.deep + 6.0 * at.ppp],
-    ]);
-    st.piece(
-        &clay,
-        [0.0, silt_foot],
-        0.0,
-        Look::inked([0.3, 0.34, 0.6], Ink::Clay, 0.0, 0.0, 40.0),
-    );
-    let mut silt = torn(at.lawn, 2.0);
-    silt.extend([
-        [at.w + 10.0, silt_foot + 3.0 * at.ppp],
-        [-10.0, silt_foot + 3.0 * at.ppp],
-    ]);
-    st.piece(
-        &silt,
-        [0.0, at.lawn],
-        0.0,
-        Look::inked([0.9, 0.64, 0.32], Ink::Sand, 0.0, 0.0, 41.0),
-    );
-    if soft_south {
-        // to the south the sand gives out: a wedge of softer, clayey silt under the low side
-        let x = at.foot[0] - 2.0 * at.s;
-        let wedge = [
-            [x, at.lawn + 2.0 * at.s],
-            [at.w + 10.0, at.lawn + 1.5 * at.s],
-            [at.w + 10.0, silt_foot + 1.0],
-            [x - 6.0 * at.s, silt_foot + 1.0],
-        ];
-        st.piece(
-            &wedge,
-            wedge[0],
-            0.0,
-            Look::inked([0.66, 0.42, 0.3], Ink::Clay, 0.0, 0.0, 42.0),
-        );
+    let foot = at.deep + 6.0 * at.ppp;
+    for (k, &(d, rgb, ink)) in BEDS.iter().enumerate() {
+        let y = at.lawn + d * at.s;
+        let mut q = torn(y, 2.0 + k as f32);
+        q.extend([[at.w + 10.0, foot], [-10.0, foot]]);
+        if k == 0 {
+            st.piece(&q, [0.0, y], 0.0, Look::inked(rgb, ink, 0.0, 0.0, 40.0));
+        } else {
+            st.torn(
+                &q,
+                [0.0, y],
+                0.0,
+                Look::inked(rgb, ink, 0.0, 0.0, 40.0 + k as f32),
+                [0.0, -1.4 * at.ppp],
+            );
+        }
+        if k == 1 && soft_south {
+            // to the south the sand gives out: a wedge of softer, clayey silt under the low side
+            let x = at.foot[0] - 2.0 * at.s;
+            let wedge = [
+                [x, at.lawn + 2.0 * at.s],
+                [at.w + 10.0, at.lawn + 1.5 * at.s],
+                [at.w + 10.0, at.lawn + 10.5 * at.s],
+                [x - 6.0 * at.s, at.lawn + 10.5 * at.s],
+            ];
+            st.torn(
+                &wedge,
+                wedge[0],
+                0.0,
+                Look::inked(SOFT, Ink::Clay, 0.0, 0.0, 47.0),
+                [-1.2 * at.ppp, -1.0 * at.ppp],
+            );
+        }
     }
     let mut lawn = torn(at.lawn - 3.0 * at.ppp, 1.0);
     lawn.extend([
         [at.w + 10.0, at.lawn + 2.2 * at.s],
         [-10.0, at.lawn + 2.2 * at.s],
     ]);
-    st.piece(
+    st.torn(
         &lawn,
         [0.0, at.lawn],
         0.0,
         Look::inked([0.3, 0.62, 0.28], Ink::Grass, 0.0, 0.0, 43.0),
+        [0.0, 1.4 * at.ppp],
     );
 }
 

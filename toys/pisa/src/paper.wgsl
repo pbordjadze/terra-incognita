@@ -176,6 +176,26 @@ fn grain(c: vec3<f32>, q: vec2<f32>, aa: f32, seed: f32) -> vec3<f32> {
   return darker(c, line * 0.25 * vnoise(vec2<f32>(q.x * 0.05, floor(y / 3.0))));
 }
 
+// a monotype: ink rolled on a glass plate, a sheet laid on it and rubbed by hand, then peeled off. The
+// roller leaves broad bands of thicker and thinner ink; peeling pulls the ink into veins; where the hand
+// pressed lightly the paper shows through in a mottle. Printed once, so it moves with its piece.
+fn printed(c: vec3<f32>, q: vec2<f32>, seed: f32) -> vec3<f32> {
+  let roll = 0.5 + 0.5 * sin(q.y * 0.045 + 2.0 * vnoise(vec2<f32>(q.x * 0.004, q.y * 0.01) + seed));
+  let m1 = vnoise(q * 0.03 + seed * 1.7);
+  let m2 = vnoise(q * 0.11 + seed * 3.1);
+  let m3 = vnoise(q * 0.45 + seed * 0.7);
+  // veins: the ink pulled along where the sheet came away, the lines of a noise's middle
+  let vein = 1.0 - smoothstep(0.0, 0.035, abs(vnoise(q * vec2<f32>(0.02, 0.05) + seed * 4.3) - 0.5));
+  let press = m1 * 0.55 + m2 * 0.3 + m3 * 0.15 + 0.18 * roll;
+  let bare = smoothstep(0.6, 0.78, press);
+  let heavy = smoothstep(0.36, 0.2, press);
+  var o = mix(c, lighter(c, 0.5), bare * 0.85);
+  o = darker(o, heavy * 0.22 + vein * 0.2);
+  // the paper's tooth catching ink in specks where it is thin
+  let tooth = step(0.8, h2(floor(q * 1.2) + seed)) * bare;
+  return darker(o, tooth * 0.18);
+}
+
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
   let q = i.sheet / u.ppp;
   // derivatives first, outside any branch (Chrome's compiler refuses them in one)
@@ -199,6 +219,7 @@ fn grain(c: vec3<f32>, q: vec2<f32>, aa: f32, seed: f32) -> vec3<f32> {
   else if (kind == 9) { c = folds(c, q, a, b, aa); }
   else if (kind == 10) { c = grain(c, q, aa, seed); }
   else if (kind == 11) { c = belfry(c, q, a, b, aa); }
+  else if (kind == 12) { c = printed(c, q, seed); }
   let al = clamp(i.more.w, 0.0, 1.0);
   return vec4<f32>(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)) * al, al);
 }
