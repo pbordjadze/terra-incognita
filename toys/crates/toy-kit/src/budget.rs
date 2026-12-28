@@ -55,7 +55,20 @@ pub fn texture_bytes(desc: &wgpu::TextureDescriptor) -> u64 {
 
 /// Whether the check runs under the iPhone's limits (`KIT_IPHONE_LIMITS=1`).
 pub fn iphone() -> bool {
+    #[cfg(test)]
+    if IPHONE_HERE.get() {
+        return true;
+    }
     std::env::var("KIT_IPHONE_LIMITS").is_ok_and(|v| v == "1")
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's own `KIT_IPHONE_LIMITS=1`, on its thread alone: setting the variable itself raced the other
+    /// tests' Vulkan loader and Mesa reading the environment as they made their devices (glibc's `setenv`
+    /// against `getenv` can crash: a SIGSEGV on CI, walkthrough 3), and gave whichever device came next
+    /// the iPhone's limits.
+    pub(crate) static IPHONE_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The limits wgpu 30 gives an iPhone's GPU on Metal, for the Apple7 family (A14, A15: iPhone 12 and
@@ -246,7 +259,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "GPU validation error")]
     fn a_buffer_the_phone_refuses_fails_the_check() {
-        std::env::set_var("KIT_IPHONE_LIMITS", "1");
+        super::IPHONE_HERE.set(true);
         let gpu = crate::check::gpu().expect("a GPU");
         let _ = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("too big for a phone"),

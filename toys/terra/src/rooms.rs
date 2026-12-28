@@ -242,6 +242,9 @@ pub struct Warming {
     late: Option<f64>,
     /// The card was touched to go in before the toy was ready.
     pub go_in: bool,
+    /// Where the toy's work left to a `Later` (a pipeline compiled off the frame) says this GPU couldn't
+    /// make it, as `Gpu::checked` says for the toy's own making.
+    pub late_error: toy_kit::gpu::Late,
 }
 
 impl Warming {
@@ -265,12 +268,21 @@ impl crate::Terra {
             return;
         }
         let start = toy_kit::work_clock();
-        while !r.warm() {
+        let mut ready = false;
+        while !ready {
+            ready = r.warm();
             if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
                 if b - a >= WARM_BUDGET {
-                    return;
+                    break;
                 }
             }
+        }
+        if let Some(e) = self.warming.late_error.take() {
+            self.refuse_late(&e, t);
+            return;
+        }
+        if !ready {
+            return;
         }
         if !first {
             self.warming.late = Some(t);
@@ -278,6 +290,24 @@ impl crate::Terra {
         if std::mem::take(&mut self.warming.go_in) {
             self.open_card(t);
         }
+    }
+
+    /// The held toy's setup, finished off the frame, raised what this GPU can't make: it is let go and its
+    /// card goes with it (as one gone down does, `atlas_step`), said as a toy refused at its touch is
+    /// (`atlas::refusal`), rather than opened black.
+    fn refuse_late(&mut self, e: &str, t: f64) {
+        let door = &self.life.doors[self.door];
+        toy_kit::log(&format!(
+            "terra: {} did not open: this GPU can't make it: {e}",
+            door.id
+        ));
+        self.refused = Some((door.name, t));
+        self.warming.go_in = false;
+        self.card = None;
+        self.room = None;
+        self.room_sound.level(0.0);
+        self.room_sound.play(None);
+        self.veil.target = None;
     }
 
     /// The toy has opened and settled: until its demo has played once, it asks for it (`Ctx::show_info`); the

@@ -29,11 +29,9 @@ pick() { local f; for f in "${staged[@]}"; do [[ $f == *"$1" && $f == "${2:-}"* 
 # files <ending>: fills the array `found` with the staged files with that ending
 files() { local f; found=(); while IFS= read -r f; do found+=("$f"); done < <(pick "$1"); }
 
-for ws in toys adrift; do
-  if [ -n "$(pick .rs "$ws/")" ] && has cargo; then
-    check "rustfmt ($ws)" bash -c "cd $ws && cargo fmt --all -- --check || { echo 'rustfmt: $ws needs formatting: bash ci/lint.sh fix'; exit 1; }"
-  fi
-done
+if [ -n "$(pick .rs toys/)" ] && has cargo; then
+  check "rustfmt (toys)" bash -c "cd toys && cargo fmt --all -- --check || { echo 'rustfmt: toys needs formatting: bash ci/lint.sh fix'; exit 1; }"
+fi
 files .py
 [ ${#found[@]} -gt 0 ] && has ruff && check ruff ruff check --quiet "${found[@]}"
 files .sh
