@@ -16,6 +16,7 @@ const SNOW: Yarn = Yarn::new([1.0, 1.0, 1.0]).fuzz(1.0).alpha(0.8);
 const DRIFT: Yarn = Yarn::new([0.66, 0.74, 0.88]).fuzz(0.6).alpha(0.75);
 /// The lee and the shadows, washed on the card under the glass.
 const LEE: [f32; 3] = [0.4, 0.5, 0.82];
+const EARTH: [f32; 3] = [0.16, 0.12, 0.08];
 const GRASS: Yarn = Yarn::new([0.7, 0.58, 0.34]).fuzz(0.2);
 const BARK: Yarn = Yarn::new([0.28, 0.2, 0.16]).fuzz(0.3);
 const RED: Yarn = Yarn::new([0.74, 0.1, 0.1]).fuzz(0.4);
@@ -235,7 +236,7 @@ fn vole(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
     } else {
         let b = Body::new(v.p, v.dir, 1.0);
         w.boil = if v.twitch > 0.1 { 0.6 } else { 0.0 };
-        w.strand(&[b.at(-0.06, 0.0), b.at(0.07, 0.0)], 0.06, VOLE, 80);
+        w.strand(&[b.at(-0.08, 0.0), b.at(0.09, 0.0)], 0.09, VOLE, 80);
         w.strand(
             &[b.at(-0.06, 0.0), b.at(-0.11, 0.02 * (t * 9.0).sin())],
             0.012,
@@ -363,16 +364,17 @@ fn lay_head(w: &mut Wool, b: Body, long: f64, crouch: f64, ears: f64) {
 
 /// The fox's shadow on the snow, washed on the card: thrown north by the low sun, long and soft, further
 /// off and fainter the higher the fox is above the snow (`lift`, metres); `k` its length.
-fn shadow(w: &mut Wool, p: [f64; 2], heading: f64, lift: f64, k: f64) {
+fn shadow(w: &mut Wool, p: [f64; 2], heading: f64, lift: f64, k: f64, snow: bool) {
+    let tint = if snow { LEE } else { EARTH };
     let off = [p[0] + 0.05, p[1] + 0.25 + 1.3 * lift];
     let sharp = 1.0 / (1.0 + 1.2 * lift);
     let along = ahead(heading);
     // the body's shadow stretched north, and the tail's
     let a = [off[0] - along[0] * 0.3, off[1] - along[1] * 0.3 - 0.1];
     let b = [off[0] + along[0] * 0.3, off[1] + along[1] * 0.3 + 0.35 * k];
-    w.wash(a, b, 0.32, LEE, (0.42 * sharp) as f32);
+    w.wash(a, b, 0.32, tint, (0.42 * sharp) as f32);
     let t = [a[0] - along[0] * 0.45, a[1] - along[1] * 0.45];
-    w.wash(a, t, 0.18, LEE, (0.3 * sharp) as f32);
+    w.wash(a, t, 0.18, tint, (0.3 * sharp) as f32);
 }
 
 fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
@@ -380,7 +382,7 @@ fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
     let wag = (t * 2.3).sin() * 0.5;
     match f.pose {
         Pose::Idle => {
-            shadow(w, f.p, f.heading, 0.0, 1.0);
+            shadow(w, f.p, f.heading, 0.0, 1.0, snow);
             lay_fox(
                 w,
                 Body::new(f.p, f.heading, 1.0),
@@ -394,7 +396,7 @@ fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
         }
         Pose::Step { t: s, .. } => {
             w.boil = 0.5;
-            shadow(w, f.p, f.heading, 0.0, 1.0);
+            shadow(w, f.p, f.heading, 0.0, 1.0, snow);
             lay_fox(
                 w,
                 Body::new(f.p, f.heading, 1.0),
@@ -409,7 +411,7 @@ fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
         }
         Pose::Crouch { held } => {
             let c = (held / 0.35).min(1.0);
-            shadow(w, f.p, f.heading, 0.0, 0.85);
+            shadow(w, f.p, f.heading, 0.0, 0.85, snow);
             if let Some(len) = h.crouch_len() {
                 if h.shade(f.heading) {
                     // the shade the fox is thought to see along this line: where its leap will come down
@@ -438,7 +440,7 @@ fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
         Pose::Air { from, to, u, .. } => {
             let len = hunt::dist(from, to);
             let lift = 4.0 * u * (1.0 - u) * (0.3 + 0.22 * len);
-            shadow(w, f.p, f.heading, lift, 1.0);
+            shadow(w, f.p, f.heading, lift, 1.0, snow);
             // nearer the camera at the top of the arc; nose up rising, nose down coming in
             let k = 1.0 + 0.45 * lift;
             let pitch = -0.4 + 1.9 * u;
@@ -462,7 +464,7 @@ fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
                 (u * 26.0).sin() * 0.35 * (1.0 - u).max(0.0)
             };
             let b = Body::new(f.p, f.heading + shake, 1.0);
-            shadow(w, f.p, f.heading, 0.0, 1.0);
+            shadow(w, f.p, f.heading, 0.0, 1.0, snow);
             lay_fox(w, b, 0.0, 0.0, wag, 1.0, 1.0, 0.0);
             let nose = b.at(0.5, 0.0);
             if caught {

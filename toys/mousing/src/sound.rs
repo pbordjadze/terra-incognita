@@ -86,7 +86,8 @@ impl Sound {
     }
 }
 
-/// A double-reed's tone: a pulse rounded at its edges, brightened by blowing harder.
+/// A single reed on a cylindrical bore (the dudy's chanter and drone): odd harmonics, a square rounded
+/// at its edges, brightened by blowing harder.
 #[derive(Default, Clone, Copy)]
 struct Reed {
     phase: f32,
@@ -98,7 +99,7 @@ impl Reed {
         self.phase = (self.phase + hz / rate).fract();
         let s = (TAU * self.phase).sin();
         let k = 1.5 + 4.0 * press;
-        (k * s).tanh() * 0.8 + 0.25 * (2.0 * TAU * self.phase).sin()
+        (k * s).tanh() * 0.8
     }
 }
 
@@ -346,7 +347,7 @@ impl Voice {
         if self.level > 1e-4 {
             let hz = KEY * 2f32.powf(self.pitch / 12.0);
             let c = self.chanter.tick(hz, rate, 0.6 + 0.4 * self.level);
-            out += self.body[1].tick(c, 2600.0, 0.7, rate).low * 0.16 * self.level;
+            out += self.body[1].tick(c, 2600.0, 0.7, rate).low * 0.2 * self.level;
         }
         let mut l = out;
         let mut r = out;

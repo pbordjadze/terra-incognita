@@ -21,9 +21,9 @@ pub const AXIS: f64 = 20.0 * std::f64::consts::PI / 180.0;
 /// How near the line a leap must face to see the shade.
 pub const ON_AXIS: f64 = 16.0 * std::f64::consts::PI / 180.0;
 /// The shortest and longest leap (m), and how long a crouch takes to reach the longest (s).
-pub const LMIN: f64 = 0.6;
-pub const LMAX: f64 = 3.6;
-pub const RAMP: f64 = 1.25;
+pub const LMIN: f64 = 0.3;
+pub const LMAX: f64 = 3.4;
+pub const RAMP: f64 = 1.8;
 /// A crouch held this long springs by itself.
 pub const HOLD_MAX: f64 = 3.0;
 /// A touch let go sooner than this is a step, not a leap.
@@ -36,14 +36,15 @@ pub const MISSES: u32 = 3;
 
 /// The leap's length after a crouch held `h` seconds.
 pub fn leap_len(h: f64) -> f64 {
-    let u = (h / RAMP).clamp(0.0, 1.0);
-    LMIN + (LMAX - LMIN) * (u * (2.0 - u))
+    // the crouch deepens steadily: twice as long a hold, twice as much more leap
+    // (it starts once the touch is too long for a tap)
+    LMIN + (LMAX - LMIN) * ((h - TAP) / RAMP).clamp(0.0, 1.0)
 }
 
 /// The crouch that gives a leap of `len` (inverse of `leap_len`).
 pub fn hold_for(len: f64) -> f64 {
     let v = ((len - LMIN) / (LMAX - LMIN)).clamp(0.0, 1.0);
-    RAMP * (1.0 - (1.0 - v).sqrt())
+    TAP + RAMP * v
 }
 
 /// The flight's time for a leap of `len` m (s).
@@ -286,9 +287,16 @@ impl Hunt {
     pub fn down(&mut self, w: [f64; 2]) {
         self.idle = 0.0;
         if self.attract {
+            // the finger takes over the fox's hunt as it is: the same vole, a clean yarn
             self.attract = false;
-            self.new_round();
-            self.fox.pose = Pose::Idle;
+            self.knots = 0;
+            self.misses = 0;
+            if !matches!(self.fox.pose, Pose::Air { .. }) {
+                self.fox.pose = Pose::Idle;
+            }
+            if self.vole.taken {
+                self.spawn();
+            }
         }
         if self.night.is_some() {
             // a touch in the night brings the morning at once
@@ -449,7 +457,8 @@ impl Hunt {
         } else {
             9.0
         };
-        self.fox.heading += d * (dt * rate).min(1.0);
+        self.fox.heading =
+            (self.fox.heading + d * (dt * rate).min(1.0)).rem_euclid(std::f64::consts::TAU);
         // the ears follow the rustle
         let v = bearing(self.fox.p, self.vole.p);
         let ear = if self.vole.twitch > 0.1 {

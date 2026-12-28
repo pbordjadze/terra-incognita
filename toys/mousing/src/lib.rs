@@ -50,6 +50,8 @@ pub struct Mousing {
     still: bool,
     /// the lamp's brightening at a catch (s since)
     flash: f64,
+    /// the hunt's events printed as they happen, for tuning a plan (`MOUSING_LOG=1`, off the web)
+    log: bool,
 }
 
 impl Mousing {
@@ -84,6 +86,14 @@ impl Mousing {
 
     fn hear(&mut self, ctx: &mut Ctx) {
         let pan_of = |p: f64| p as f32;
+        if self.log && !self.hunt.events.is_empty() {
+            let d = hunt::dist(self.hunt.fox.p, self.hunt.vole.p);
+            let (f, v) = (&self.hunt.fox, &self.hunt.vole);
+            eprintln!(
+                "mousing t={:.2} vole at {d:.2} m {:?} fox {:.2?} {:.2} want {:.2} vole {:.2?}",
+                self.t, self.hunt.events, f.p, f.heading, f.want, v.p
+            );
+        }
         for i in 0..self.hunt.events.len() {
             match self.hunt.events[i] {
                 Event::Crouch => ctx.feel(Haptic::Tick),
@@ -212,6 +222,7 @@ impl Toy for Mousing {
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
             flash: 10.0,
+            log: cfg!(not(target_arch = "wasm32")) && std::env::var_os("MOUSING_LOG").is_some(),
         };
         m.hunt.set_bounds(m.view().half());
         Ok(m)
