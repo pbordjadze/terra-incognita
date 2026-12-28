@@ -1,0 +1,23 @@
+[package]
+name = "falaj"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Falaj (a working title): Falaj Daris at Nizwa, Oman, its water shared out by time, a half hour (an athar) read from a sundial's shadow by day and from stars rising over the ridge by night; open the gardens' gates so every garden drinks its share before its palms brown. Painted as the 1315 copy of al-Jazari's Book of Knowledge of Ingenious Mechanical Devices was: ink, opaque watercolour and gold on paper, moved as his water-driven automata move."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "falaj-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
