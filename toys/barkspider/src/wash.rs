@@ -96,14 +96,23 @@ impl Painting {
         let top = h * 0.105;
         let bottom = self.q([0.0, 2.0])[1];
         let rows = 30;
+        let step = (bottom - top) / rows as f32;
         for i in 0..rows {
             let u = i as f32 / (rows - 1) as f32;
-            let y = top + (bottom - top) * u + self.rng.signed() as f32 * 3.0;
+            let y = top + (bottom - top) * u + self.rng.signed() as f32 * step * 0.9;
             let (l, r) = self.margin(y);
-            let blue = 0.42 * (1.0 - u).powf(1.3);
+            // the brush is reloaded unevenly and wanders: rows of different widths, tilts and loads
+            let blue = 0.42 * (1.0 - u).powf(1.3) * (0.75 + 0.5 * self.rng.unit() as f32);
             let warm = 0.16 * u * u;
-            let rad = (bottom - top) / rows as f32 * 1.6;
-            self.dab([l, y], [r, y], rad, mix(U, blue, S, warm), 1.0);
+            let rad = step * (1.1 + 1.2 * self.rng.unit() as f32);
+            let tilt = self.rng.signed() as f32 * step * 0.8;
+            self.dab(
+                [l, y - tilt],
+                [r, y + tilt],
+                rad,
+                mix(U, blue, S, warm),
+                1.0,
+            );
         }
         // a few clouds lifted out: no paint, so instead a second blue round them makes them read
         for _ in 0..5 {
@@ -144,7 +153,7 @@ impl Painting {
                 self.dab(p, [p[0] + r * 0.4, p[1]], r, mix(G, 0.55, U, cool), 0.7);
             }
             let (f, tp) = (self.q(t.foot), self.q(top));
-            self.dab(f, tp, px * 0.22, mix(S, 0.7, U, 0.3), 0.8);
+            self.dab(f, tp, px * 0.16, mix(S, 0.7, U, 0.3), 0.6);
             for (pts, kind) in &t.branches {
                 for w in pts.windows(2) {
                     let (p, q) = (self.q(w[0]), self.q(w[1]));
@@ -250,8 +259,8 @@ impl Painting {
                 p,
                 [p[0] + r * 0.5, p[1] + r * 0.2],
                 r,
-                mix(G, 0.6, U, 0.28),
-                0.7,
+                mix(G, 0.5, S, 0.12),
+                0.42,
             );
         }
         // the near bank, ferns and red earth

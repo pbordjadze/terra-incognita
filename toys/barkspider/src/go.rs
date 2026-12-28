@@ -53,8 +53,6 @@ pub struct Wind {
     pub w: [f64; 4],
     pub ph: [f64; 4],
     pub travel: f64,
-    /// a lull at this time (s), for the opening's cast (or never)
-    pub lull: f64,
 }
 
 /// The longest go's river (m): the longest bridge line measured was 25.5 m.
@@ -80,12 +78,6 @@ impl Wind {
                 + 0.22 * (self.w[2] * tt + self.ph[2]).sin();
             u += self.amp * g;
             v = 0.18 * (self.w[3] * tt + self.ph[3]).sin();
-        }
-        // the opening's turn of the wind: it drops and blows back a moment, and the silk sinks
-        let l = (tt - self.lull) / 3.0;
-        if l.abs() < 1.0 {
-            let k = 0.5 + 0.5 * (std::f64::consts::PI * l).cos();
-            u -= k * (u + 0.5);
         }
         [u * h, v]
     }
@@ -190,7 +182,6 @@ impl Go {
                 r.unit() * std::f64::consts::TAU,
             ],
             travel: 6.0,
-            lull: if n == 0 { 2.5 } else { -100.0 },
         };
         let rain = n >= 3 && r.unit() < 0.45;
         let mut go = Go {

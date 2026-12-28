@@ -37,12 +37,12 @@ pub fn setting(p: &mut Pen, go: &Go) {
                 }
             }
         }
-        for _ in 0..3 {
+        for _ in 0..2 {
             let c = [
-                top[0] + t.crown * 0.7 * p.rng.signed(),
+                top[0] + t.crown * 0.6 * p.rng.signed(),
                 top[1] - t.crown * 0.4 * p.rng.unit(),
             ];
-            p.scribble(c, t.crown * 0.5, t.crown * 0.35, 2.2, 0.7, 0.55);
+            p.scribble(c, t.crown * 0.55, t.crown * 0.35, 1.3, 0.6, 0.5);
         }
     }
     p.touch = 0.9;
@@ -179,7 +179,7 @@ pub fn line(p: &mut Pen, l: &Line, t: f64, light: f64) {
     };
     let taut = matches!(l.state, State::Taut(_));
     let fade = lost.map_or(1.0, |s| (1.0 - s / 9.0).clamp(0.0, 1.0));
-    let weight = if taut { 0.9 } else { 0.75 };
+    let weight = if taut { 1.25 } else { 1.05 };
     let mut last: Option<[f64; 2]> = None;
     for (i, q) in l.p.iter().enumerate() {
         // on the water the current carries it off toward us: down the page, spreading as it comes
@@ -271,8 +271,9 @@ pub fn web(p: &mut Pen, w: &Web, t: f64) {
     for c in &w.caught {
         let q = [hub[0] + c.at[0], hub[1] + c.at[1]];
         if c.wrapped > 0.0 {
-            p.glint(q, 1.4 + 1.6 * c.wrapped, 0.9);
-            p.blot(q, 0.035 + 0.03 * c.wrapped, 0.35);
+            // wrapped in silk: a white bundle, outlined
+            p.blot(q, 0.045 + 0.025 * c.wrapped, 0.8);
+            p.glint(q, 1.6 + 1.6 * c.wrapped, 1.0);
         } else {
             insect(p, q, c.sort, 0.0, (t * 9.0 + c.age).sin() * 0.5);
         }
@@ -384,7 +385,7 @@ pub fn bugs(p: &mut Pen, b: &[Bug], t: f64) {
 /// trunk, hanging under a line elsewhere.
 pub fn spider(p: &mut Pen, at: [f64; 2], up: bool, t: f64) {
     // drawn large to be seen on the whole page, nearer her true size in a close-up
-    let s = 0.38 / p.cam.zoom.powf(0.75);
+    let s = 0.56 / p.cam.zoom.powf(0.75);
     let dir = if up { 1.0 } else { -1.0 };
     let abd = [at[0], at[1] - dir * s * 0.55];
     p.blot(abd, s * 0.5, 0.95);

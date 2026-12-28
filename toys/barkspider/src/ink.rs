@@ -47,10 +47,10 @@ impl Page {
     pub fn new(size: [f64; 2], ppp: f64, w: f64) -> Page {
         // the world from just behind the near tree to the far bank's trees, across the page
         let span = w + 6.0;
-        let s = (size[0] / span).min(size[1] / 26.0);
+        let s = (size[0] / span).min(size[1] / 28.0);
         Page {
             s,
-            origin: [size[0] * 0.5 - (w * 0.5 + 0.2) * s, size[1] * 0.72],
+            origin: [size[0] * 0.5 - (w * 0.5 + 0.2) * s, size[1] * 0.78],
             size,
             ppp,
         }
@@ -278,12 +278,12 @@ impl<'a> Pen<'a> {
 
     /// A quick loop of the pen round `c` (a crown's scribble, a leaf), radii in metres.
     pub fn scribble(&mut self, c: [f64; 2], rx: f64, ry: f64, turns: f64, weight: f64, dark: f64) {
-        let steps = (turns * 9.0).ceil().clamp(6.0, 60.0) as usize;
+        let steps = (turns * 20.0).ceil().clamp(10.0, 90.0) as usize;
         let mut last: Option<[f64; 2]> = None;
         let start = self.rng.unit() * std::f64::consts::TAU;
         for i in 0..=steps {
             let a = start + turns * std::f64::consts::TAU * i as f64 / steps as f64;
-            let k = 0.8 + 0.35 * self.rng.unit();
+            let k = 0.85 + 0.2 * self.rng.unit();
             let p = self.at([c[0] + rx * k * a.cos(), c[1] + ry * k * a.sin()]);
             if let Some(l) = last {
                 self.stroke_px(l, p, weight, dark);
