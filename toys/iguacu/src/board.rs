@@ -92,7 +92,6 @@ pub fn lay(st: &mut Stand, v: &View, f: &Falls) {
     st.clear();
     let (w, h) = (v.w, v.h);
     let lip = f.lip * w;
-    let base = f.base * w;
     // the brink's height across the screen (the horseshoe's far middle stands higher)
     let lip_at = |x: f32| f.lip_at(x / w) * w;
     sky(st, v, lip);
@@ -119,17 +118,21 @@ pub fn lay(st: &mut Stand, v: &View, f: &Falls) {
             [x, lip_at(x) - 0.016 * v.s]
         })
         .collect();
-    river.push([w + 4.0, lip + 0.012 * v.s]);
-    river.push([-4.0, lip + 0.012 * v.s]);
+    river.extend((0..=24).rev().map(|k| {
+        let x = w * k as f32 / 24.0;
+        [x, lip_at(x) + 0.012 * v.s]
+    }));
     let mut g = gouache(3.0);
     g.col = [0.5, 0.4, 0.27, 1.0];
     st.piece(&river, Edge::Brush, [0.0, 0.0], 0.0, g);
-    wall(st, v, f, lip, base);
+    wall(st, v, f);
     for (n, &(c, iw)) in ISLANDS.iter().enumerate() {
+        let base = f.base_at(c) * w;
         island(st, v, c * w, iw * w, lip_at(c * w), base, n as f32);
     }
-    steps(st, v, f);
-    pool(st, v, base, h);
+    let pool_top = pool_top(v, f);
+    chasm(st, v, f, pool_top);
+    pool(st, v, pool_top, h);
     banks(st, v, f);
 }
 
@@ -139,18 +142,19 @@ fn sky(st: &mut Stand, v: &View, lip: f32) {
     let o = [
         [-4.0, -4.0],
         [w + 4.0, -4.0],
-        [w + 4.0, lip + 4.0],
-        [-4.0, lip + 4.0],
+        [w + 4.0, lip + 0.25 * w],
+        [-4.0, lip + 0.25 * w],
     ];
     st.piece(&o, Edge::Brush, [0.0, 0.0], 0.0, gouache(1.0));
     st.blend_down(
         from,
         0.0,
-        [0.33, 0.52, 0.72, 1.0],
+        [0.3, 0.4, 0.58, 1.0],
         lip,
-        [0.98, 0.84, 0.6, 1.0],
+        [1.0, 0.76, 0.46, 1.0],
     );
-    // a few clouds brushed in, warm on their undersides from the low sun
+    sun(st, v, lip);
+    // a few clouds brushed in, gold on their undersides from the low sun
     for i in 0..4 {
         let fi = i as f32;
         let c = [
@@ -172,20 +176,38 @@ fn sky(st: &mut Stand, v: &View, lip: f32) {
         st.blend_down(
             from,
             c[1] - r[1] * 1.5,
-            [0.99, 0.95, 0.9, 1.0],
+            [0.98, 0.88, 0.78, 1.0],
             c[1] + r[1],
-            [0.96, 0.78, 0.66, 1.0],
+            [1.0, 0.66, 0.4, 1.0],
         );
     }
 }
 
+/// The low sun over the forest, behind the falls: a disc of gouache in an airbrushed glow.
+fn sun(st: &mut Stand, v: &View, lip: f32) {
+    let c = [v.w * 0.73, lip - v.s * 0.24];
+    let r = v.s * 0.36;
+    let o = [
+        [c[0] - r, c[1] - r],
+        [c[0] + r, c[1] - r],
+        [c[0] + r, c[1] + r],
+        [c[0] - r, c[1] + r],
+    ];
+    let glow = Look::of(Kind::Air, [1.0, 0.86, 0.55, 0.85], 7.0, [r, 1.0]);
+    st.fill_sheet(&o, c, 0.0, glow);
+    let disc = ellipse(c, [v.s * 0.045, v.s * 0.045], 32, 0.0);
+    let mut g = gouache(8.0);
+    g.col = [1.0, 0.95, 0.78, 1.0];
+    st.piece(&disc, Edge::Brush, c, 0.0, g);
+}
+
 /// The wet rock behind the curtain: newspaper photographs of dark rock, torn and overlapped, with a
 /// magazine's browner rock here and there, moss, and the ledges the swifts cling to.
-fn wall(st: &mut Stand, v: &View, f: &Falls, lip: f32, base: f32) {
+fn wall(st: &mut Stand, v: &View, f: &Falls) {
     let w = v.w;
     let lip_at = |x: f32| f.lip_at(x / w) * w;
+    let base_at = |x: f32| f.base_at(x / w) * w;
     let paper = [0.84, 0.81, 0.73];
-    let fall = base - lip;
     // the wall's own dark ground, brushed in first under the cuttings
     let mut under: Vec<[f32; 2]> = (0..=24)
         .map(|k| {
@@ -193,24 +215,26 @@ fn wall(st: &mut Stand, v: &View, f: &Falls, lip: f32, base: f32) {
             [x, lip_at(x)]
         })
         .collect();
-    under.push([w + 4.0, base + 0.02 * v.s]);
-    under.push([-4.0, base + 0.02 * v.s]);
+    under.extend((0..=24).rev().map(|k| {
+        let x = w * k as f32 / 24.0;
+        [x, base_at(x) + 0.02 * v.s]
+    }));
     let mut g = gouache(4.0);
     g.col = [0.2, 0.15, 0.11, 1.0];
     st.piece(&under, Edge::Brush, [0.0, 0.0], 0.0, g);
     for i in 0..16 {
         let fi = i as f32;
         let row = (i % 2) as f32;
+        let x0 = w * (0.03 + 0.065 * fi);
+        let (lip, base) = (lip_at(x0), base_at(x0));
+        let fall = base - lip;
         let half = [
             w * (0.09 + 0.03 * hash(fi, 3.0)),
             fall * (0.2 + 0.06 * hash(fi, 4.0)),
         ];
         let c = [
             w * (0.03 + 0.065 * fi + 0.03 * hash(fi, 1.0)),
-            (lip_at(w * (0.03 + 0.065 * fi))
-                + half[1]
-                + fall * (0.02 + 0.5 * row + 0.08 * hash(fi, 2.0)))
-            .min(base),
+            (lip + half[1] + fall * (0.02 + 0.5 * row + 0.08 * hash(fi, 2.0))).min(base),
         ];
         let o = sheet(c, half, (hash(fi, 5.0) - 0.5) * 0.1);
         let look = if i % 3 == 1 {
@@ -226,6 +250,7 @@ fn wall(st: &mut Stand, v: &View, f: &Falls, lip: f32, base: f32) {
         st.piece(&o, edge, c, 0.2 * (hash(fi, 6.0) - 0.5), look);
     }
     // a strip from a newspaper's page, its column of type turned sideways into a stratum of rock
+    let (lip, base) = (lip_at(w * 0.83), base_at(w * 0.83));
     let o = sheet(
         [w * 0.83, lip + (base - lip) * 0.92],
         [w * 0.09, v.s * 0.012],
@@ -243,7 +268,7 @@ fn wall(st: &mut Stand, v: &View, f: &Falls, lip: f32, base: f32) {
         let fr = r as f32;
         let row = |x: f32| {
             let l = lip_at(x);
-            l + (base - l) * (0.12 + 0.17 * fr) + v.s * 0.012
+            l + (base_at(x) - l) * (0.12 + 0.17 * fr) + v.s * 0.012
         };
         let mut x = -0.02 * w;
         while x < w {
@@ -256,6 +281,15 @@ fn wall(st: &mut Stand, v: &View, f: &Falls, lip: f32, base: f32) {
             );
             let rock = news(Photo::Rock, [0.5, 0.47, 0.42], 40.0 + fr, 1.0);
             st.piece(&o, Edge::Scissors, [x, row(x)], 0.0, rock);
+            // the wet top of the ledge catching the low sun
+            let near = crate::falls::near(x / w);
+            let sheen = bar(
+                [x + len * 0.05, row(x) - v.s * 0.006 * near],
+                [x + len * 0.9, row(x + len) - v.s * 0.006 * near],
+                v.s * 0.004 * near,
+                v.s * 0.0025 * near,
+            );
+            st.fill(&sheen, Look::paint([0.98, 0.78, 0.42, 1.0]));
             if hash(x, fr + 9.0) < 0.5 {
                 let (m0, m1) = (x + len * 0.2, x + len * 0.7);
                 let m = bar(
@@ -324,6 +358,34 @@ fn island(st: &mut Stand, v: &View, c: f32, iw: f32, lip: f32, base: f32, n: f32
     );
 }
 
+/// Where the river shows under the spray (pixels).
+pub fn pool_top(v: &View, f: &Falls) -> f32 {
+    (f.base * v.w + 0.12 * v.s).min(v.h * 0.9)
+}
+
+/// The throat under the falls, full of spray: a pale gouache mass the moving spray boils over.
+fn chasm(st: &mut Stand, v: &View, f: &Falls, pool_top: f32) {
+    let w = v.w;
+    let mut o: Vec<[f32; 2]> = (0..=32)
+        .map(|k| {
+            let x = k as f32 / 32.0;
+            let lump = 0.025 * v.s * (x * 37.0).sin().abs();
+            [x * w, f.base_at(x) * w - 0.05 * v.s - lump]
+        })
+        .collect();
+    o.push([w + 4.0, pool_top + 0.03 * v.s]);
+    o.push([-4.0, pool_top + 0.03 * v.s]);
+    let from = st.verts.len();
+    st.piece(&o, Edge::Brush, [0.0, 0.0], 0.0, gouache(11.0));
+    st.blend_down(
+        from,
+        f.base_at(0.5) * w,
+        [0.94, 0.9, 0.82, 1.0],
+        pool_top,
+        [0.42, 0.4, 0.36, 1.0],
+    );
+}
+
 fn pool(st: &mut Stand, v: &View, base: f32, h: f32) {
     let w = v.w;
     let from = st.verts.len();
@@ -334,13 +396,7 @@ fn pool(st: &mut Stand, v: &View, base: f32, h: f32) {
         [-4.0, h + 4.0],
     ];
     st.piece(&o, Edge::Brush, [0.0, 0.0], 0.0, gouache(9.0));
-    st.blend_down(
-        from,
-        base,
-        [0.6, 0.48, 0.33, 1.0],
-        h,
-        [0.33, 0.25, 0.16, 1.0],
-    );
+    st.blend_down(from, base, [0.5, 0.44, 0.3, 1.0], h, [0.24, 0.2, 0.13, 1.0]);
 }
 
 /// The forested banks at either side, cut from a magazine's jungle, down to the river.
@@ -382,32 +438,6 @@ fn banks(st: &mut Stand, v: &View, f: &Falls) {
             [0.0, top],
             0.0,
             mag(Photo::Leaves, tint, 120.0 + k as f32, 0.9),
-        );
-    }
-}
-
-/// Where a cascade breaks on a step halfway down: (its middle, its half width, the step's share of the
-/// fall). Iguaçu's main falls drop in two steps.
-pub const STEPS: [(f32, f32, f32); 2] = [(0.27, 0.12, 0.42), (0.79, 0.1, 0.5)];
-
-/// The rock step under a two-step cascade, cut from a magazine.
-fn steps(st: &mut Stand, v: &View, f: &Falls) {
-    let w = v.w;
-    for (k, &(c, half, at)) in STEPS.iter().enumerate() {
-        let l = f.lip_at(c) * w;
-        let y = l + (f.base * w - l) * at;
-        let o = bar(
-            [(c - half) * w, y],
-            [(c + half) * w, y + v.s * 0.006],
-            v.s * 0.02,
-            v.s * 0.024,
-        );
-        st.piece(
-            &o,
-            Edge::Scissors,
-            [c * w, y],
-            0.0,
-            mag(Photo::Rock, [0.9, 0.8, 0.7], 95.0 + k as f32, 1.0),
         );
     }
 }

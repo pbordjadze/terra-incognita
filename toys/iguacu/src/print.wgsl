@@ -27,7 +27,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the print's curve, per layer
   let s = c * c * (3.0 - 2.0 * c);
   c = mix(c, s, 0.45);
-  c = c * vec3<f32>(1.02, 0.99, 0.93) + vec3<f32>(0.012, 0.008, 0.02);
+  c = c * vec3<f32>(1.04, 0.985, 0.88) + vec3<f32>(0.016, 0.008, 0.012);
   c = c * (1.0 + u.p0.z);
   // the lamp's fall-off
   let r = (px / u.size - 0.5) * vec2<f32>(1.0, 0.7);

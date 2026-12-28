@@ -6,16 +6,21 @@
 //! it lets go. Behind the curtain is the wet rock with its ledges (`Slot`s), and on the islands' open
 //! faces a few more.
 //!
-//! The great dusky swifts: a flock wheeling over the falls in the afternoon (their fluttery flight), birds
-//! leaving it by ones and twos to dive at the curtain, go through the water where it is thinnest and cling
-//! to the wet rock behind; after a while one drops off the ledge and bursts out through the water again
-//! to rejoin the flock. Where the water is heavier than a swift can punch through it beats the bird
-//! down, and it tumbles out of the spray below and climbs back to the flock.
+//! The falls are the Garganta do Diabo's U seen from its open end: the far middle of the horseshoe high
+//! on the screen and short (far away), its arms coming forward down both sides and falling further
+//! (`lip_at`, `base_at`, `near`). The water is heavy sheets with a few thin places between them, where
+//! the rock shows through.
+//!
+//! The great dusky swifts: a flock wheeling in front of the falls in the afternoon (their fluttery
+//! flight), birds leaving it by ones and twos to dive at the curtain, go through the water and cling to
+//! the wet rock behind; after a while one drops off the ledge and bursts out through the water again to
+//! rejoin the flock. Where the water is heavier than this toy lets a swift punch through it beats the
+//! bird down, and it tumbles out of the spray below and climbs back to the flock.
 //!
 //! Real: they roost and nest on wet rock beside and behind waterfalls, flying through the falling water
 //! to reach it; they gather in flocks of hundreds; early morning and late afternoon are when they leave
-//! and return. Drawn: that they choose the thinnest water (the sources say only that they don't stay
-//! under the heaviest), the beating-down, and the cycle compressed to a minute (SOURCES.md).
+//! and return; they don't stay under the heaviest water. Drawn: how they pick their water, the
+//! beating-down, and the cycle compressed to a minute (SOURCES.md).
 
 use crate::stand::hash;
 
@@ -26,13 +31,17 @@ pub const N: usize = 56;
 /// The rules, as switches.
 pub const RULES: [&str; 3] = [
     "Roost behind the water",
-    "Go through the thinnest",
+    "Avoid the heaviest water",
     "Fly as one flock",
 ];
 
 /// Where the rock islands stand between the cascades (x) and how wide they are.
-pub const ISLANDS: [(f32, f32); 3] = [(0.15, 0.07), (0.42, 0.06), (0.68, 0.07)];
-/// Water heavier than this beats a swift down.
+pub const ISLANDS: [(f32, f32); 2] = [(0.2, 0.035), (0.81, 0.03)];
+/// The thin places in the curtain (x, half width), where the rock and its ledges show through.
+pub const THIN: [(f32, f32); 3] = [(0.33, 0.05), (0.6, 0.06), (0.92, 0.03)];
+/// Seconds a swift is in the water, going through.
+pub const THROUGH: f32 = 0.3;
+/// Water heavier than this beats a swift down (the toy's game, not the birds').
 pub const HEAVY: f32 = 1.55;
 /// Water thinner than this is a gap a swift flies straight into.
 pub const GAP: f32 = 0.08;
@@ -152,7 +161,14 @@ pub fn island(x: f32) -> f32 {
 pub const BANK: f32 = 0.045;
 
 /// How much higher (negative) or lower each cascade's brink stands than the falls' line, left to right.
-const CASCADE_LIP: [f32; 5] = [0.025, -0.02, 0.005, -0.03, 0.03];
+const CASCADE_LIP: [f32; 3] = [0.012, -0.006, 0.01];
+
+/// How near the falls are at `x`: 1 at the horseshoe's arms by the screen's sides, 0.55 at its far
+/// middle. Sizes on the falls (the drop, the strands, a clinging swift) go by it.
+pub fn near(x: f32) -> f32 {
+    let u = (2.0 * x.clamp(0.0, 1.0) - 1.0).abs();
+    0.55 + 0.45 * u.powf(1.5)
+}
 
 impl Falls {
     pub fn new(a: f32) -> Falls {
@@ -192,21 +208,25 @@ impl Falls {
         };
         let old = (self.lip, self.base);
         self.a = a;
-        self.lip = a * 0.33;
-        self.base = a * 0.76;
+        self.lip = a * 0.3;
+        self.base = self.base_at(0.0).max(self.base_at(1.0));
         for i in 0..NC {
             let x = col_x(i);
             let k = ISLANDS.iter().filter(|&&(c, _)| c < x).count();
-            let strength = [0.75, 1.15, 0.9, 1.05, 0.6][k];
-            let strands = 0.55 + 0.45 * (x * 61.0 + (x * 23.0).sin() * 2.0).sin().abs();
-            self.base_q[i] = strength * strands * (1.0 - island(x));
+            let strength = [1.15, 1.3, 1.1][k];
+            let strands = 0.85 + 0.15 * (x * 61.0 + (x * 23.0).sin() * 2.0).sin().abs();
+            let thin = THIN
+                .iter()
+                .map(|&(c, w)| 1.0 - 0.88 * (-((x - c) / w).powi(2)).exp())
+                .product::<f32>();
+            self.base_q[i] = strength * strands * thin * (1.0 - island(x));
         }
         self.slots.clear();
         for row in 0..5 {
             let mut x = 0.02 + 0.017 * (row % 2) as f32;
             while x < 0.99 {
                 let l = self.lip_at(x);
-                let y = l + (self.base - l) * (0.12 + 0.17 * row as f32);
+                let y = l + (self.base_at(x) - l) * (0.12 + 0.17 * row as f32);
                 let jy = (hash(x * 9.0, row as f32) - 0.5) * 0.012;
                 let on_island = island(x) > 0.5;
                 if x < BANK + 0.01 || x > 1.0 - BANK - 0.01 {
@@ -302,20 +322,25 @@ impl Falls {
         }
     }
 
-    /// The flock's middle as it drifts over the falls.
+    /// The flock's middle as it drifts in front of the falls.
     fn centre(&self, t: f32) -> [f32; 2] {
         [
-            0.5 + 0.2 * (t * 0.09).sin() + 0.06 * (t * 0.23).sin(),
-            self.lip * (0.72 + 0.18 * (t * 0.07 + 1.0).sin()),
+            0.5 + 0.18 * (t * 0.09).sin() + 0.06 * (t * 0.23).sin(),
+            self.lip + self.a * (0.07 + 0.04 * (t * 0.07 + 1.0).sin()),
         ]
     }
 
-    /// The brink's height at `x`: the horseshoe's far middle stands a little higher on the screen.
+    /// The brink's height at `x`: the horseshoe's far middle stands higher on the screen, its arms lower.
     pub fn lip_at(&self, x: f32) -> f32 {
         let x = x.clamp(0.0, 1.0);
-        let u = 2.0 * x - 1.0;
+        let u = (2.0 * x - 1.0).abs();
         let k = ISLANDS.iter().filter(|&&(c, _)| c < x).count();
-        self.lip - 0.05 * (1.0 - u * u) + CASCADE_LIP[k]
+        self.lip + 0.38 * u.powi(3) + CASCADE_LIP[k]
+    }
+
+    /// Where the water lands at `x`: the arms fall furthest, being nearest.
+    pub fn base_at(&self, x: f32) -> f32 {
+        self.lip_at(x) + 0.4 * self.a * near(x)
     }
 
     /// The water at `x` now.
@@ -341,8 +366,9 @@ impl Falls {
         best
     }
 
-    /// Where a swift leaving the flock aims: the thinnest of a few looks at the water (or any water at
-    /// all with that rule off), behind the curtain (or on an island's face with that rule off).
+    /// Where a swift leaving the flock aims: the lightest of a few looks at the water, keeping off the
+    /// heaviest (or any water at all with that rule off), behind the curtain (or on an island's face with
+    /// that rule off).
     fn choose(&mut self) -> Option<usize> {
         if !self.on[0] {
             let x = self.rand();
@@ -470,8 +496,8 @@ impl Falls {
                 continue;
             }
             for i in 0..NC {
-                let d = (col_x(i) - h.1) / 0.06;
-                self.swell[i] += 0.55 * dt * (-d * d).exp();
+                let d = (col_x(i) - h.1) / 0.07;
+                self.swell[i] += 1.2 * dt * (-d * d).exp();
             }
         }
         let mut sum = 0.0;
@@ -497,7 +523,7 @@ impl Falls {
         for s in &mut self.splashes {
             s.age += dt;
         }
-        self.splashes.retain(|s| s.age < 0.6);
+        self.splashes.retain(|s| s.age < 0.75);
         let c = self.centre(self.t);
         let mut flying = 0;
         let clinging = self.swifts.iter().filter(|s| s.act == Act::Cling).count();
@@ -523,7 +549,7 @@ impl Falls {
                 }
                 Act::Dive => self.dive(i, dt),
                 Act::Through => {
-                    if self.swifts[i].age > 0.2 {
+                    if self.swifts[i].age > THROUGH {
                         let r = self.rand();
                         let s = &mut self.swifts[i];
                         s.act = Act::Cling;
@@ -620,7 +646,7 @@ impl Falls {
         let s = &mut self.swifts[i];
         let d = [sl.p[0] - s.p[0], sl.p[1] - s.p[1]];
         let l = d[0].hypot(d[1]).max(1e-4);
-        let speed = 0.75;
+        let speed = 0.6;
         let want = [d[0] / l * speed, d[1] / l * speed];
         let k_turn = (dt * 6.0).min(1.0);
         s.v[0] += (want[0] - s.v[0]) * k_turn;
@@ -635,7 +661,7 @@ impl Falls {
         if sl.open || q < GAP {
             let s = &mut self.swifts[i];
             s.act = Act::Through;
-            s.age = 0.2;
+            s.age = THROUGH;
             s.p = p;
             return;
         }
@@ -665,7 +691,7 @@ impl Falls {
 
     /// A swift leaving a ledge, or beaten down: it drops, then climbs back to the flock.
     fn away(&mut self, i: usize, dt: f32) {
-        let base = self.base;
+        let base = self.base_at(self.swifts[i].p[0]);
         let s = &mut self.swifts[i];
         let drop = if s.act == Act::Tumble { 1.4 } else { 0.5 };
         if s.age < 0.5 {

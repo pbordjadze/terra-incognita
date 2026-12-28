@@ -32,11 +32,17 @@ toy was built (Dec 3, 2026); quotations are from those pages.
 
 **Drawn, not measured.** The swifts' numbers on screen (56), their speeds and how long each stays on its
 ledge are drawn, and the evening's coming and going is compressed into a minute's cycle: in life they come
-back in the late afternoon and leave in the morning. That they choose the *thinnest* water is drawn from
-"do not remain directly beneath the heaviest part of the cascade"; that water too heavy beats a swift down
-and it tumbles out of the spray is drawn (no source describes it). The cascades between rock islands,
-the islands' forest and the ledges are drawn after photographs of the falls in general, not a survey of one
-cascade. The flood a held finger pours is the river's real range in kind (a drought's 300 m³/s to a flood's
+back in the late afternoon and leave in the morning. The switch "Avoid the heaviest water" is the
+source's "do not remain directly beneath the heaviest part of the cascade"; how a swift in the toy picks its
+water (the lightest of a few looks) is drawn. That water too heavy beats a swift down and it tumbles out of
+the spray is this toy's game, not a fact about the birds: no source describes it, and the toy says so
+nowhere as fact. The view is the Garganta do Diabo's U from its open end, its far middle high and short and
+its arms coming forward down both sides, the throat full of spray; its heavy sheets, the few thin places
+where the rock shows through, two slim rock islands and the ledges are drawn after photographs of the falls
+in general, not a survey. The low sun is drawn behind the falls, so the spray is lit at its rim: the Brazilian
+walkways are on the river's east bank, looking west across to the Argentine side, where an afternoon sun
+would stand (reasoned from the map, not from a source that says it). No rainbow is drawn, since one stands
+opposite the sun. The flood a held finger pours is the river's real range in kind (a drought's 300 m³/s to a flood's
 tens of thousands), not in measure.
 
 ## The look: Ypê Nakashima's *Piconzé* (Telstar, São Paulo, 1966–72)
@@ -58,13 +64,16 @@ gouache (`Kind::Gouache`: opaque, matte, in strokes with ridges); the rock wall 
 from newspaper photographs (`Kind::News`: one coarse black screen at 45° on greyer paper; one strip shows its
 column of type turned on its side) and magazine photographs (`Kind::Magazine`: cyan, magenta, yellow and
 black screens at their usual angles on white coated paper); the forest, the forested banks, the rock islands
-between the cascades, the rock steps of the two-step cascades, moss and ferns cut from magazine
+between the cascades, moss and ferns cut from magazine
 photographs of leaves and rock, each cutting with its own magazine's colour cast. A torn piece shows the paper's white core along its edge;
 a cut piece has the short straight runs of scissors. The photographs themselves are made by the shader:
-leaves, wet rock, water, moss, type. Over the board, the cels (`cels.rs`), each colour from a numbered pot
+leaves, wet rock, water, moss, type. The low sun is a gouache disc in an airbrushed glow, the throat under
+the falls a pale gouache mass, and each ledge's wet top a gold stroke. Over the board, the cels (`cels.rs`), each colour from a numbered pot
 (`POTS`): the swifts traced in ink and painted flat in two browns; the water painted without a line, in a
-six-drawing cycle of strands and highlights; the mist airbrushed (`Kind::Air`), the foam dry-brushed;
-splashes in four drawings. A swift clinging on the dark rock is traced in a pale line instead of black, as
+six-drawing cycle of strands and highlights over each sheet, the brink a gold-backed band breaking white;
+the spray airbrushed (`Kind::Air`) in billows, each with a gold rim on its sun side, the foam dry-brushed;
+a swift going through tears a hole to the dark rock that closes in four drawings, with drops on arcs and a
+puff of spray. A swift clinging on the dark rock is traced in a pale line instead of black, as
 ink-and-paint traced a dark figure meant to read on a dark ground. The
 figures move on twos (12 drawings a second at 24 exposures). Each cel level tints what lies under it a little,
 as a cel's own film does. A magazine overlay of leaves lies over the cels at the bottom. Shot on 35 mm colour

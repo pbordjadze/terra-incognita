@@ -2,8 +2,8 @@
 //! Argentina, in the late afternoon. A flock wheels over the falls; by ones and twos they dive at the
 //! curtain, go through the falling water and cling to the wet rock behind it, where few predators can
 //! follow; after a while one drops off its ledge and bursts out through the water again (`falls.rs`). A
-//! tap on the falls sends swifts through there; a finger held pours more water, and they find thinner
-//! water elsewhere, or are beaten down by it.
+//! tap on the falls sends swifts through there; a finger held pours more water, and they keep off it, or
+//! are beaten down by it.
 //!
 //! Made as Ypê Nakashima made *Piconzé* (Telstar, São Paulo, 1966–72), Brazil's first colour animated
 //! feature: a background painting on board, its sky and ground in gouache and the rest collaged from
@@ -75,13 +75,18 @@ impl Iguacu {
         let st = &mut self.cels;
         st.clear();
         for s in &self.falls.swifts {
-            if matches!(s.act, Act::Cling | Act::Through) {
+            if s.act == Act::Cling {
                 cels::clinging(st, &v, s);
             }
         }
         cels::cel_tint(st, &v);
         cels::water(st, &v, &self.falls, d);
         cels::splashes(st, &v, &self.falls);
+        for s in &self.falls.swifts {
+            if s.act == Act::Through {
+                cels::entering(st, &v, s);
+            }
+        }
         cels::cel_tint(st, &v);
         cels::spray(st, &v, &self.falls, d);
         cels::cel_tint(st, &v);
@@ -161,10 +166,8 @@ impl Toy for Iguacu {
                 let p = self.at(&e, ctx.ppp);
                 if self.falls.release(e.id) {
                     let f = &self.falls;
-                    let y = p[1].clamp(
-                        f.lip + 0.05 * (f.base - f.lip),
-                        f.base - 0.05 * (f.base - f.lip),
-                    );
+                    let (l, b) = (f.lip_at(p[0]), f.base_at(p[0]));
+                    let y = p[1].clamp(l + 0.05 * (b - l), b - 0.05 * (b - l));
                     self.falls.call(p[0], y);
                 }
             }
@@ -245,14 +248,22 @@ impl Toy for Iguacu {
         let v = self.view;
         let k = v.k as f64;
         let f = &self.falls;
-        let mid = (f.lip + 0.45 * (f.base - f.lip)) * v.w;
-        let pt = |x: f32, y: f32| [x as f64 * v.w as f64 / k, y as f64 / k];
+        let pt = |x: f32| {
+            let (l, b) = (f.lip_at(x), f.base_at(x));
+            [
+                x as f64 * v.w as f64 / k,
+                ((l + 0.4 * (b - l)) * v.w) as f64 / k,
+            ]
+        };
         vec![
-            ("falls".into(), pt(0.3, mid)),
-            ("left".into(), pt(0.22, mid)),
-            ("right".into(), pt(0.78, mid)),
-            ("middle".into(), pt(0.55, mid)),
-            ("sky".into(), pt(0.5, f.lip * v.w * 0.5)),
+            ("falls".into(), pt(0.3)),
+            ("left".into(), pt(0.27)),
+            ("right".into(), pt(0.72)),
+            ("middle".into(), pt(0.5)),
+            (
+                "sky".into(),
+                [0.5 * v.w as f64 / k, (f.lip * v.w * 0.5) as f64 / k],
+            ),
         ]
     }
 
