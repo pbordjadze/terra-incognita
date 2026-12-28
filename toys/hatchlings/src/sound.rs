@@ -15,6 +15,7 @@
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
 use toy_kit::sound::pentatonic;
+use toy_kit::voice::{fall, rest};
 use toy_kit::Synth;
 
 /// The tune's root (D4) and its cycle, in pentatonic steps.
@@ -194,9 +195,10 @@ impl Voice {
             }
         }
         let touched = std::mem::take(&mut s.touch);
-        self.torch = s.torch;
+        // (levels the scene eases to zero come to rest there, never in slow subnormal numbers)
+        self.torch = rest(s.torch);
         self.torch_pitch = s.torch_pitch;
-        self.lit = s.lit;
+        self.lit = rest(s.lit);
         drop(s);
         if touched {
             // the finger's answer at once: a low key, off the beat
@@ -259,7 +261,7 @@ impl Voice {
                 v += (k.phase[n] * TAU).sin() * decay / nn.powf(1.3);
             }
             let attack = (k.t / 0.003).min(1.0);
-            v = v * attack + thump * (-k.t / 0.004).exp() * 0.25;
+            v = v * attack + thump * fall(k.t, 0.004) * 0.25;
             let a = k.amp * 0.16 * v;
             l += a * (1.0 - k.pan) * 0.5;
             r += a * (1.0 + k.pan) * 0.5;
