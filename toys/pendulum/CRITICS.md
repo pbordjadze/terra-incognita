@@ -13,3 +13,11 @@ by side.
 Code review (same round): a phone at rest started a round (compass jitter summed); with the plane held a
 begun round never ended; the haptic for a mark fired on the Earth's own clears too; shake asked for and
 unread; a steady turn of 6° a second never cleared the ring.
+Maker's answer: taken, all five. 1: a knocked peg throws up sand that streaks through the exposure and settles
+in a ring, the bob's lamp flares, the knock is about 10 dB over the air, and a fallen peg lies in shadow. 2:
+the pegs stand just beyond the swing's reach, so one falls only if the plane is on it as the bob arrives:
+bringing a peg under each swing clears the ring in about 10 swings, spinning takes 20 or more. 3: the floor
+(marble rings and square, compass rose, N, an hour tick every 11.3°) and the far colonnade drawn by a carried
+lamp. 4: the stylus's lines stay and pile into the round's rosette, which lifts onto the plate. 5: one place
+per colour, a tally of swings in fives under each plate, a second rim on the quickest, the next player's
+place waiting. Review: all five fixed.
