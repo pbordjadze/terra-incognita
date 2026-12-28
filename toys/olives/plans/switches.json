@@ -1,0 +1,8 @@
+{ "audio": true, "_": "The rules' switches: with every olive holding alike, a gentle shake brings the green ones down with the black; then with no net under the tree, they fall on the bare earth and stay there, and tipping the phone gathers nothing.", "size": [1170, 2532], "ppp": 3, "seconds": 30, "fps": 20,
+  "events": [ { "t": 0.0, "gravity": [0, -0.7, -0.71] }, { "t": 0.5, "tap": "switches" }, { "t": 0.8, "switch": [0, false] },
+    { "t": 1.5, "shaking": 1.1, "for": 4 },
+    { "t": 6.0, "gravity": [0.24, -0.68, -0.69], "for": 1.0 },
+    { "t": 12.0, "switch": [0, true] }, { "t": 12.2, "switch": [1, false] },
+    { "t": 21.0, "shaking": 1.6, "for": 4 },
+    { "t": 26.0, "gravity": [0.46, -0.6, -0.65], "for": 1.0 } ],
+  "shots": [ { "t": 0.7, "name": "open" }, { "t": 5.5, "name": "all-alike" }, { "t": 9.0, "name": "rolled" }, { "t": 25.5, "name": "no-net" }, { "t": 29.5, "name": "nothing-rolls" } ] }
