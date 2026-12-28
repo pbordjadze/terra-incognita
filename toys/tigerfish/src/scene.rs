@@ -337,7 +337,7 @@ fn drop(pen: &mut Pen, d: &Drop) {
 /// A barn swallow from the side: the steel-blue back and wings inked solid, the white belly left as paper,
 /// the rufous throat dark (the period's film saw red as black), the long forked tail.
 fn swallow(pen: &mut Pen, b: &Bird) {
-    let s = 0.11;
+    let s = 0.14;
     let d = b.dir;
     let tilt = b.climb * 0.45;
     let at = |u: f64, v: f64| {
@@ -346,7 +346,14 @@ fn swallow(pen: &mut Pen, b: &Bird) {
         let y = u * sn + v * c;
         [b.p[0] + d * x * s, b.p[1] + y * s]
     };
-    // the back and crown, solid; the belly an outline
+    // the white belly kept clean of the bank behind; the back and crown, solid; the belly an outline
+    pen.paper(&[
+        at(1.0, 0.0),
+        at(0.6, -0.24),
+        at(-0.6, -0.14),
+        at(-0.85, 0.03),
+        at(0.2, 0.2),
+    ]);
     pen.fill(&[
         at(1.0, 0.02),
         at(0.8, 0.2),
@@ -402,6 +409,14 @@ fn fish(pen: &mut Pen, pose: &Pose) {
         ]
     };
     let gape = pose.gape;
+    // the paper behind it left clean: nothing drawn behind the fish shows through
+    let body: Vec<[f64; 2]> = (0..=16)
+        .map(|k| {
+            let a = k as f64 / 16.0 * TAU;
+            at(0.47 * a.cos(), 0.125 * a.sin())
+        })
+        .collect();
+    pen.paper(&body);
     // the outline: the back, the head, the jaw open as it strikes, the belly
     let top: Vec<[f64; 2]> = (0..=10)
         .map(|k| {

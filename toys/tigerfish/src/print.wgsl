@@ -25,7 +25,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let cs = cos(r);
   let sn = sin(r);
   let qs = vec2<f32>(cs * q.x + sn * q.y, -sn * q.x + cs * q.y) + c - u.p0.xy;
-  let ink = textureSample(tex, samp, qs / size).a;
+  // ink where the sheet is dark, paper where it was laid white over ink (premultiplied: rgb is colour × alpha)
+  let s = textureSample(tex, samp, qs / size);
+  let ink = clamp((s.a - s.r) / 0.95, 0.0, 1.0);
 
   // the paper: smooth board, a faint mottle of its own on each sheet
   let sd = u.p1.x;

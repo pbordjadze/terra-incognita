@@ -61,6 +61,8 @@ pub struct Pen<'a> {
     pub weight: f64,
     /// how dark the mark is (ink 0.97; a pencil's grey less)
     pub tone: f64,
+    /// laying paper, not ink (`paper`)
+    white: bool,
 }
 
 impl<'a> Pen<'a> {
@@ -72,18 +74,31 @@ impl<'a> Pen<'a> {
             wobble: 0.5,
             weight: 1.0,
             tone: 0.97,
+            white: false,
         }
     }
 
     fn put(&mut self, a: [f64; 2], b: [f64; 2], r: f64, dark: f64) {
+        let c = if self.white { [1.0; 3] } else { INK };
         let soft = (0.45 * self.sheet.ppp.sqrt()) as f32;
         self.painter.line(
             [a[0] as f32, a[1] as f32],
             [b[0] as f32, b[1] as f32],
             r.max(0.35) as f32,
             soft,
-            pm([INK[0], INK[1], INK[2], dark.clamp(0.0, 1.0) as f32]),
+            pm([c[0], c[1], c[2], dark.clamp(0.0, 1.0) as f32]),
         );
+    }
+
+    /// Paper over what is drawn already: the polygon `poly` (world) left clean, as an inker leaves the
+    /// background out behind what stands in front of it (the print reads paper where the colour is white).
+    pub fn paper(&mut self, poly: &[[f64; 2]]) {
+        let (tone, white) = (self.tone, self.white);
+        self.tone = 1.0;
+        self.white = true;
+        self.fill(poly);
+        self.tone = tone;
+        self.white = white;
     }
 
     /// A nib stroke through points in pixels, `w` its widest (points): it starts on a point, swells where it
@@ -173,8 +188,8 @@ impl<'a> Pen<'a> {
             y0 = y0.min(p[1]);
             y1 = y1.max(p[1]);
         }
-        let gap = (1.6 * self.sheet.ppp).max(1.5);
-        let r = gap * 0.75;
+        let gap = (1.0 * self.sheet.ppp).max(1.0);
+        let r = gap * 0.8;
         let mut y = y0 + gap * 0.5;
         let mut xs: Vec<f64> = Vec::with_capacity(8);
         while y < y1 {
@@ -188,8 +203,8 @@ impl<'a> Pen<'a> {
             xs.sort_by(f64::total_cmp);
             for pair in xs.chunks(2) {
                 if let [a, b] = pair {
-                    let j = self.rng.signed() * r * 0.4;
-                    self.put([a + r * 0.3 + j, y], [b - r * 0.3 - j, y], r, 0.97);
+                    let j = self.rng.signed() * r * 0.25;
+                    self.put([a + r * 0.6 + j, y], [b - r * 0.6 - j, y], r, self.tone);
                 }
             }
             y += gap;

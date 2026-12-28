@@ -365,7 +365,7 @@ impl Voice {
                 w
             };
             let y = h.lp.low(x, if h.gravel { 3500.0 } else { 1400.0 }, rate);
-            let v = y * env * env * 0.35 * h.vel.max(0.3);
+            let v = y * env * env * 0.18 * h.vel.max(0.3);
             let (l, r) = pan(h.pan);
             out[0] += v * l;
             out[1] += v * r;
