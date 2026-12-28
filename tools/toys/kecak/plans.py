@@ -10,6 +10,7 @@ while (a dropped part). Keep RATE, PASSAGE and VOICES here as they are in the cr
 """
 
 import json
+import math
 import random
 from pathlib import Path
 
@@ -18,6 +19,8 @@ PASSAGE = 60.0
 VOICES = [{0, 3, 6}, {1, 4, 7}, {0, 2, 5}]
 # when the fire reaches the top for the three below (seen in the check, KECAK_LOG=1): they stop there
 TOP = 29.4
+# the outer row of men (toys/kecak/src/disc.rs ROWS)
+OUTER_ROW = 0.69
 PLANS = Path(__file__).resolve().parents[3] / "toys" / "kecak" / "plans"
 
 
@@ -35,6 +38,16 @@ def pulse_times(t0: float, until: float) -> list[tuple[int, float]]:
         n += 1
 
 
+def seat_point(seat: int, size: tuple[int, int], ppp: float) -> list[float]:
+    """Where a seat's arc is on the screen, in points: as the crate's `Seats` and `disc::seat_point` place it (the
+    outer row's radius along the arc's middle), written out so the check draws the fingers in a film."""
+    w, h = size[0] / ppp, size[1] / ppp
+    radius = 0.5 * w / 0.935 if h > w * 1.6 else 0.5 * min(w, h) * 0.97
+    a = math.tau * 0.25 + math.tau * seat / 6
+    r = OUTER_ROW * radius
+    return [round(w * 0.5 + math.cos(a) * r, 2), round(h * 0.5 + math.sin(a) * r, 2)]
+
+
 def taps(seat: int, t0: float, frm: float, to: float, rng: random.Random, sloppy: float,
          rests: tuple[tuple[float, float], ...] = ()) -> list[dict]:
     voice = VOICES[seat % 3]
@@ -50,6 +63,10 @@ def taps(seat: int, t0: float, frm: float, to: float, rng: random.Random, sloppy
 def plan(name: str, note: str, seconds: float, events: list[dict], shots: list, size=(1179, 2556), ppp=3,
          film=True) -> None:
     events.sort(key=lambda e: e["t"])
+    for e in events:
+        for k in ("tap", "down", "up"):
+            if isinstance(e.get(k), str):
+                e[k] = seat_point(int(e[k][4:]), size, ppp)
     p = {"_": note, "size": list(size), "ppp": ppp, "seconds": seconds, "fps": 24, "events": events}
     if film:
         p["film"] = {"from": 0.0, "to": seconds, "every": 0.041666667, "fingers": True}
@@ -73,6 +90,17 @@ def main() -> None:
          [{"t": 3.0, "name": "three"}, {"t": 15.0, "name": "climbing"}, {"t": 27.0, "name": "high"},
           {"t": TOP + 1.0, "name": "top"}, {"t": TOP + 3.4, "name": "lying"}, {"t": 39.0, "name": "again"}],
          size=(2064, 2752), ppp=2)
+    # the same three, close: each finger held a moment so a still shows all three down together
+    rng = random.Random(4)
+    held = []
+    ident = 10
+    for seat in (0, 1, 5):
+        for e in taps(seat, t0, t0, 7.0, rng, 0.015):
+            ident += 1
+            held.append({"t": e["t"], "down": e["tap"], "id": ident})
+            held.append({"t": round(e["t"] + 0.24, 3), "up": e["tap"], "id": ident})
+    plan("fingers", "Three people's fingers on their three arcs at once, each held a moment: a still of the game "
+         "being played.", 7.0, held, [{"t": 5.0, "name": "playing"}], size=(2064, 2752), ppp=2)
     # one person alone: the circle chants every other arc
     rng = random.Random(9)
     alone = taps(0, t0, t0, 14.0, rng, 0.03, rests=((8.0, 11.0),))

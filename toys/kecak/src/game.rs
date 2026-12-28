@@ -47,7 +47,13 @@ impl Seats {
     pub fn resize(&mut self, size: [f64; 2]) {
         let (w, h) = (size[0].max(1.0), size[1].max(1.0));
         self.centre = [w * 0.5, h * 0.5];
-        self.radius = 0.5 * w.min(h) * 0.97;
+        // on a tall phone the disc is as wide as the screen with its card margin just off the sides, so
+        // the circle itself is as large as it can be
+        self.radius = if h > w * 1.6 {
+            0.5 * w / 0.935
+        } else {
+            0.5 * w.min(h) * 0.97
+        };
     }
 
     /// The angle of a seat's middle (radians from the screen's right, clockwise as y runs down): seat 0

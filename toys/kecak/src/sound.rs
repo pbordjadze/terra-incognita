@@ -145,7 +145,7 @@ impl Machine {
         }
         // "sh": the lever's hiss first
         let sh_env = (t / 0.004).min(1.0) * (1.0 - ((t - 0.012) / 0.02).clamp(0.0, 1.0));
-        let sh = self.hiss.tick(noise, 3100.0, 0.55, sr).band * sh_env * 0.9;
+        let sh = self.hiss.tick(noise, 3100.0, 0.55, sr).band * sh_env * 0.45;
         // "a": the reed through the open mouth, then the hand closing it for "p"
         let open = ((t - 0.012) / 0.012).clamp(0.0, 1.0);
         let close = ((t - 0.062) / 0.026).clamp(0.0, 1.0);
@@ -273,6 +273,8 @@ impl Voice {
                 clash,
             } => {
                 let men = men.clamp(1, 8) as usize;
+                // more men, each a little softer: a fuller chorus, not a louder one
+                let each = (2.0 / men as f32).sqrt();
                 for k in 0..men {
                     let i = self.next;
                     self.next = (self.next + 1) % MACHINES;
@@ -289,7 +291,10 @@ impl Voice {
                             self.rng.uniform() * scatter
                         },
                         hz: 112.0 * (1.0 + 0.09 * (self.rng.uniform() - 0.5)),
-                        amp: strength.clamp(0.0, 1.0) * (0.75 + 0.25 * self.rng.uniform()) * 0.4,
+                        amp: strength.clamp(0.0, 1.0)
+                            * (0.75 + 0.25 * self.rng.uniform())
+                            * 0.5
+                            * each,
                         gl,
                         gr,
                         clash,
@@ -376,8 +381,8 @@ impl Synth for Voice {
             self.pump += 0.31 / sr;
             self.pump -= self.pump.floor();
             let breath = self.bellows.low(n, 520.0, sr)
-                * (0.02 + 0.015 * (std::f32::consts::TAU * self.pump).sin());
-            let roar = self.roar.low(n, 140.0, sr) * (0.05 + 0.22 * self.fire);
+                * (0.012 + 0.009 * (std::f32::consts::TAU * self.pump).sin());
+            let roar = self.roar.low(n, 140.0, sr) * (0.025 + 0.1 * self.fire);
             if self.rng.uniform() < (2.0 + 40.0 * self.fire * self.fire) / sr {
                 self.crack_env = 0.4 + 0.6 * self.rng.uniform();
             }
@@ -387,7 +392,7 @@ impl Synth for Voice {
             self.hush = rest(self.hush * (1.0 - 1.6 / sr));
             let hush = n * 0.04 * self.hush * self.hush;
             let mid = pung + sing + cry + breath + roar + crack + hush;
-            let gain = 0.78;
+            let gain = 1.25;
             put(frame, soft((l + mid) * gain), soft((r + mid) * gain));
         }
     }
