@@ -11,7 +11,7 @@
 const HOLLY = 0xeee3c8u;      // the ice: holly, the whitest wood
 const BOX = 0xd9b77au;        // the sea's light squares: boxwood
 const ROSE = 0x5a2a1cu;       // its dark squares: rosewood
-const HARE = 0x8f9a72u;       // green ground: harewood (sycamore dyed with iron, a silvered green)
+const HARE = 0x5f7448u;       // green ground: harewood (sycamore dyed with iron, a silvered green)
 const SATIN = 0xd9a441u;      // dry ground: satinwood
 const BURR = 0x6b3f22u;       // high ground: walnut burr
 const EBONY = 0x17110eu;
@@ -95,8 +95,15 @@ fn kerf(d: f32, w: f32) -> f32 {
     let tone = 0.9 + 0.2 * hash2(cell + 3.1);         // no two pieces cut from the same place in the log
     var sea = select(hex(BOX) * (0.86 + 0.2 * fig), hex(ROSE) * (0.75 + 0.45 * fig), dark) * tone;
     sea = mix(sea, hex(KERF), max(kerf(du, 1.2), kerf(dv, 1.2)) * 0.85 * (1.0 - in_medal));
-    let medal = mix(hex(EBONY) * (0.9 + 0.2 * fig), hex(HOLLY), kerf((abs(lat) - 76.6) / fwp, 2.4) + kerf((abs(lat) - 83.0) / fwp, 1.2));
-    sea = mix(sea, medal, in_medal);
+    // the medallion's own inlay: an eight-pointed compass star in holly and boxwood on the ebony, in a holly ring
+    let a8 = fract(G.lon / (PI / 4.0)) - 0.5;
+    let reach = 90.0 - abs(lat);                                  // degrees from the pole
+    let star_r = mix(13.0, 4.0, abs(a8) * 2.0);
+    let star = smoothstep(-0.5, 0.5, (star_r - reach) / fwp);
+    let half_ = select(hex(HOLLY), hex(BOX), a8 > 0.0);
+    var medal = mix(hex(EBONY) * (0.9 + 0.2 * fig), half_, star);
+    medal = mix(medal, hex(HOLLY), kerf((abs(lat) - 76.6) / fwp, 2.4));
+    medal = mix(medal, hex(KERF), max(kerf((star_r - reach) / fwp, 1.0), kerf(polar / fwp, 1.2)));
 
     // ---- the land: a third set of woods, each piece's edge scorched in hot sand before it was laid
     let zoom = U.disc.w;
@@ -104,9 +111,11 @@ fn kerf(d: f32, w: f32) -> f32 {
     let fwc = max(fwidth(dc), 1e-4);
     let dpx = dc / fwc;                                   // the coast as cut, in screen pixels, land positive
     let land = smoothstep(-0.5, 0.5, dpx);
-    let lp = vec2f(lon, lat) * 0.9;
+    // each land piece's leaf laid its own way: the grain's direction turns slowly across a continent
+    let turn = (vnoise(vec2f(lon, lat) * 0.025 + 11.0) - 0.5) * 2.2;
+    let lp = mat2x2f(cos(turn), sin(turn), -sin(turn), cos(turn)) * (vec2f(lon, lat) * 0.9);
     let fwl = fwu * 15.0 * 0.9;
-    let lg = grain(lp.x, lp.y * 1.2, 7.0, fwl * 1.2);
+    let lg = grain(lp.x, lp.y * (1.0 + 0.5 * vnoise(lp * 0.05)), 7.0, fwl * 1.5);
     var wood = mix(hex(HARE) * (0.85 + 0.25 * lg), hex(SATIN) * (0.85 + 0.25 * lg), smoothstep(0.35, 0.65, F.dry));
     // (the high ground cut as a piece of its own: the terrain read broadly, so its shape is one the saw can follow)
     let tb = textureSampleLevel(terrainTex, linearS, G.uv, 3.0).g * 255.0 - 128.0;
@@ -119,11 +128,15 @@ fn kerf(d: f32, w: f32) -> f32 {
     let ice = smoothstep(-0.5, 0.5, snd / fwsn);
     wood = mix(wood, hex(HOLLY) * (0.94 + 0.08 * lg), ice);
     // the sand's shading: darkest at the edge that sat deepest in the pan, fading inward over a few map pixels
-    let scorch = (1.0 - smoothstep(0.0, 7.0, dc)) * (1.0 - ice);
-    wood = mix(wood, wood * vec3f(0.5, 0.36, 0.26), scorch * scorch * 0.75);
+    // (only along the cut edge itself: a few map pixels in, fading fast)
+    let scorch = (1.0 - smoothstep(0.0, 2.6, dc)) * (1.0 - ice) * land;
+    wood = mix(wood, wood * vec3f(0.5, 0.36, 0.26), scorch * 0.8);
     var col = mix(sea, wood, land);
+    let in_medal_l = in_medal;
     col = mix(col, hex(KERF), kerf(dpx, 1.3) * 0.9);
     col = mix(col, hex(KERF), kerf(snd / fwsn, 1.0) * 0.7 * land);
+    // the medallion is one piece over everything: land and ice stop at its border
+    col = mix(col, medal, in_medal_l);
     col = mix(col, hex(KERF), kerf(hd / max(fwidth(hd), 1e-3), 1.0) * 0.6 * land);
 
     // ---- French polish: shellac rubbed on in many thin coats, a warm depth, and the lamp's gloss on the curve
@@ -131,7 +144,8 @@ fn kerf(d: f32, w: f32) -> f32 {
     let L = normalize(vec3f(-0.5, 0.6, 0.62));
     let diff = 0.55 + 0.55 * max(dot(n, L), 0.0);
     let Hh = normalize(L + vec3f(0.0, 0.0, 1.0));
-    let gloss = pow(max(dot(n, Hh), 0.0), 90.0) * 0.55 + pow(max(dot(n, Hh), 0.0), 12.0) * 0.08;
+    // (shellac's gloss is broad and soft, a sheen along the curve, with only a faint point of the lamp in it)
+    let gloss = pow(max(dot(n, Hh), 0.0), 220.0) * 0.16 + pow(max(dot(n, Hh), 0.0), 18.0) * 0.1;
     col = col * vec3f(1.0, 0.94, 0.84) * diff + vec3f(1.0, 0.95, 0.86) * gloss;
     col *= 0.7 + 0.3 * pow(max(n.z, 0.0), 0.4);
 
