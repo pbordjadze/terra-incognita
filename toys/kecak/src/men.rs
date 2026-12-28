@@ -198,8 +198,8 @@ fn colour(h: &mut Hand, f: Figure, b: &Body, w: &dyn Fn(f64) -> f32, tint: Tint,
     h.blot(glow, w(0.09), tint.rim, 0.55 * tint.lit);
     let hp = h.at(f, b.head[0], b.head[1] - 0.008 * toward);
     h.blot(hp, w(0.084), INK, 0.95);
-    if who % 3 == 0 {
-        let side = if who % 2 == 0 { 1.0 } else { -1.0 };
+    if who.is_multiple_of(3) {
+        let side = if who.is_multiple_of(2) { 1.0 } else { -1.0 };
         let fl = h.at(f, b.head[0] + side * 0.1, b.head[1] - 0.03);
         h.blot(fl, w(0.026), CARMINE, 0.8);
     }
