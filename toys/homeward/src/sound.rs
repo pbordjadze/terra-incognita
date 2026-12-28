@@ -5,8 +5,10 @@
 //! kettledrums, the two drums in turn, a walk out, a roll as it runs home. The pencil is the 'ud 'arbi, the
 //! four-stringed Tunisian lute: turned, it plucks a note for each few degrees, the note set by where it
 //! points (the whole way round is two octaves of one mode, so a direction always sounds the same). Its line
-//! is heard as graphite on the crust. The ant's finds and its homecoming are short phrases on the 'ud; each
-//! mark the tar, the frame drum. Under it all, quietly, the projector's motor and its gate at 18 frames a
+//! is heard as the plectrum's tremolo on the way's note, over the faint graphite. The ant's find is a short
+//! phrase; each mark lands on the tar, the frame drum; and the guess's answer, once the thread is laid,
+//! is a phrase as long as the guess was near (as good as the ant: up the mode to the fifth and a roll on
+//! the tar). Under it all, quietly, the projector's motor and its gate at 18 frames a
 //! second.
 
 use std::sync::Arc;
@@ -28,6 +30,10 @@ pub struct Ears {
     pub began: Ear,
     /// Running home (0/1): its strides come faster and louder.
     pub running: Ear,
+    /// The guess judged: its ring (1 within the first) and whether it was as good as the ant's.
+    pub judged: Ear,
+    pub verdict: Ear,
+    pub good: Ear,
 }
 
 /// The mode, as steps above its first: a Bayati-like scale with its second three quarters of a tone up
@@ -136,6 +142,19 @@ pub struct Sound {
     phrase_at: usize,
     phrase_wait: f32,
     run_lv: Glide,
+    /// The 'ud's tremolo while the line is drawn: the time to its next stroke.
+    trem_wait: f32,
+    trem_note: i32,
+    /// A roll on the tar under way: hits left and the time to the next.
+    roll: u32,
+    roll_wait: f32,
+}
+
+/// The mode step the pencil's way sounds at (the whole way round is two octaves).
+fn aim_note(a: f32) -> i32 {
+    let a = if a.is_finite() { a } else { 0.0 };
+    ((a.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 14.0).floor() as i32)
+        .clamp(0, 13)
 }
 
 impl Sound {
@@ -162,6 +181,10 @@ impl Sound {
             phrase_at: 0,
             phrase_wait: 0.0,
             run_lv: Glide::default(),
+            trem_wait: 0.0,
+            trem_note: 0,
+            roll: 0,
+            roll_wait: 0.0,
         }
     }
 
@@ -179,6 +202,26 @@ impl Sound {
         self.phrase_wait = 0.0;
     }
 
+    /// The answer to a guess, once the thread is laid: as good as the ant, the 'ud climbs the mode to its
+    /// octave and the tar rolls; nearer the ring, the more of the phrase it plays before coming home to
+    /// the first note (never a sour one: the farthest still rests on it).
+    fn answer(&mut self, ring: u32, good: bool) {
+        if good {
+            self.play(&[0, 2, 4, 5, 7]);
+            self.roll = 4;
+            self.roll_wait = 0.95;
+        } else {
+            let all = [4, 3, 1, 0];
+            let n = 4usize
+                .saturating_sub(ring.saturating_sub(1) as usize)
+                .max(1);
+            self.play(&all[4 - n..]);
+            self.roll = 1;
+            self.roll_wait = 0.2 + 0.17 * n as f32;
+        }
+        self.phrase_wait = 0.45;
+    }
+
     /// What the round did since the last block, taken once a block.
     fn hear(&mut self, sr: f32) {
         let e = self.ears.clone();
@@ -194,21 +237,24 @@ impl Sound {
         self.turned += e.turned.take().abs();
         if self.turned > 0.26 {
             self.turned = 0.0;
-            let a = e.aim.get().rem_euclid(std::f32::consts::TAU);
-            let k = (a / std::f32::consts::TAU * 14.0).floor() as i32;
+            let k = aim_note(e.aim.get());
             self.pluck(k, sr, 0.8);
         }
         if e.found.take() > 0.0 {
             self.play(&[4, 6]);
         }
         if e.committed.take() > 0.0 {
-            let a = e.aim.get().rem_euclid(std::f32::consts::TAU);
-            let k = (a / std::f32::consts::TAU * 14.0).floor() as i32;
+            let k = aim_note(e.aim.get());
             self.pluck(k - 7, sr, 0.9);
             self.pluck(k, sr, 0.7);
         }
+        self.trem_note = aim_note(e.aim.get());
         if e.home.take() > 0.0 {
-            self.play(&[9, 7, 5, 3, 0]);
+            // down the hole: a soft low drum
+            self.naq[0].hit(150.0, 0.25, 0.15);
+        }
+        if e.judged.take() > 0.0 {
+            self.answer(e.verdict.get().max(1.0) as u32, e.good.get() > 0.5);
         }
         if e.marked.take() > 0.0 {
             self.tar.hit(110.0, 0.25, 0.9);
@@ -238,6 +284,22 @@ impl Synth for Sound {
                     self.pluck(k, sr, 0.85);
                 }
             }
+            // the line drawn: a soft tremolo of the plectrum on the way's note
+            self.trem_wait -= 1.0 / sr;
+            if drawing > 0.5 && self.trem_wait <= 0.0 {
+                self.trem_wait = 0.115;
+                let k = self.trem_note;
+                self.pluck(k, sr, 0.3);
+            }
+            if self.roll > 0 {
+                self.roll_wait -= 1.0 / sr;
+                if self.roll_wait <= 0.0 {
+                    self.roll -= 1;
+                    self.roll_wait = 0.09;
+                    self.tar.hit(110.0, 0.2, 0.8);
+                    self.tar_env.start(0.001, 0.18);
+                }
+            }
             let n = self.noise.white();
             let mut ud = 0.0;
             for c in self.ud.iter_mut() {
@@ -263,8 +325,8 @@ impl Synth for Sound {
                 + 0.03 * n * self.gate_env.tick(sr);
             self.run_lv.to(running, g);
             let drums = naq * (0.3 - 0.1 * self.run_lv.v) + tar_skin * 0.3 + jingles * 0.35;
-            let l = ud * 0.7 + drums + scratch * 0.07 + proj;
-            let r = ud * 0.6 + drums * 0.9 + scratch * 0.07 + proj;
+            let l = ud * 0.7 + drums + scratch * 0.025 + proj;
+            let r = ud * 0.6 + drums * 0.9 + scratch * 0.025 + proj;
             put(frame, soft(l * 2.6), soft(r * 2.6));
         }
     }
@@ -287,6 +349,9 @@ mod tests {
             ears.drawing.set(if i % 50 < 25 { 1.0 } else { 0.0 });
             if i % 90 == 0 {
                 ears.home.add(1.0);
+                ears.judged.add(1.0);
+                ears.verdict.set((i / 90 % 6) as f32);
+                ears.good.set((i / 90 % 2) as f32);
                 ears.marked.add(1.0);
             }
             s.render(&mut out, 2, 48_000.0);

@@ -4,7 +4,7 @@
 //! the sky the whole way (path integration). Before it runs, the reader points the way home with a pencil,
 //! by turning the phone (its compass) or by dragging; the pencil draws its line the length of the true way
 //! home while the ant runs its own, and where the line ends is the reader's mark, beside the nest. Pass the
-//! phone: up to four players' marks stay, told apart by their signs. Left alone, a ghost hand guesses.
+//! phone: the guesses stay round the nest, each with its player's sign, ringed when as good as the ant's. Left alone, a ghost hand guesses.
 //!
 //! Shot a frame at a time as objects on a table (`camera.rs`, `stage.rs`), as Mongi Sancho made Tunisia's
 //! first animated film, *La rentrée des classes* (1965), with objects moved between frames.
@@ -13,13 +13,14 @@ mod camera;
 pub mod round;
 mod sound;
 mod stage;
+mod table;
 pub mod walk;
 
 use std::sync::Arc;
 
-use camera::{Camera, FRAMES_HZ, SHEET};
+use camera::{Camera, FRAMES_HZ, ON_TWOS, SHEET};
 use round::{wrap, Hands, Happened, Round, Stage, RULES};
-use stage::{AntPose, View};
+use stage::View;
 use toy_kit::backdrop::BackdropParams;
 use toy_kit::chrome::Haptic;
 use toy_kit::switches::Switch;
@@ -31,12 +32,8 @@ pub const SEED: u64 = 0xCA7A_6119;
 
 /// The screen's width close in, metres of salt.
 const SPAN: f64 = 5.0;
-/// The ant's model, metres long (the real ant is about a centimetre: SOURCES.md).
-const ANT: f64 = 0.5;
 /// Toward the lamp, on the table: the sun low in the south-west of the screen's upper left.
 const SUN: [f32; 2] = [-0.6, -0.8];
-/// The pencil's length, points.
-const PENCIL: f32 = 150.0;
 
 struct Finger {
     id: u64,
@@ -137,24 +134,24 @@ impl Homeward {
         };
         let (h0, a0) = *self.aim_from.get_or_insert((h, self.round.aim));
         let turned = wrap((h - h0).to_radians());
-        if turned.abs() > 0.07 {
-            self.aim_engaged = true;
-        }
-        let moved = self
-            .heading_last
-            .map_or(0.0, |l| wrap((h - l).to_radians()).abs());
-        self.heading_last = Some(h);
-        // (still: turning slower than about 6° a second)
-        self.held = if moved < 0.1 * dt {
-            self.held + dt
-        } else {
-            0.0
-        };
         if !self.aim_engaged {
-            return (None, false);
+            if turned.abs() <= 0.07 {
+                return (None, false);
+            }
+            // the stillness counts only from here: a slow, careful turn is not a choice made
+            self.aim_engaged = true;
+            self.heading_last = None;
+        }
+        // still: within 2.5° of where it came to rest (a compass's own jitter is not a turn)
+        let anchor = *self.heading_last.get_or_insert(h);
+        if wrap((h - anchor).to_radians()).abs() > 0.044 {
+            self.heading_last = Some(h);
+            self.held = 0.0;
+        } else {
+            self.held += dt;
         }
         // held still a moment, once turned: that is the way chosen
-        (Some(a0 + turned), self.held > 1.3)
+        (Some(a0 + turned), self.held > 1.2)
     }
 
     fn hands(&mut self, ctx: &Ctx, dt: f64) -> Hands {
@@ -208,6 +205,14 @@ impl Homeward {
             e.home.add(1.0);
             ctx.feel(Haptic::Soft);
         }
+        if let Some((ring, good)) = h.verdict {
+            e.verdict.set(ring as f32 + 1.0);
+            e.good.set(if good { 1.0 } else { 0.0 });
+            e.judged.add(1.0);
+            if good {
+                ctx.feel(Haptic::Firm);
+            }
+        }
         if h.began {
             e.began.add(1.0);
             self.next = false;
@@ -217,6 +222,7 @@ impl Homeward {
         if self.round.stage != Stage::Aim {
             self.aim_from = None;
             self.aim_engaged = false;
+            self.heading_last = None;
             self.held = 0.0;
         }
     }
@@ -230,8 +236,25 @@ impl Homeward {
                 let (s, c) = r.ant.dir.sin_cos();
                 ([r.ant.p[0] + c * 0.5, r.ant.p[1] + s * 0.5], SPAN)
             }
-            _ => self.fit(),
+            Stage::Run => self.fit(),
+            _ => self.board(),
         }
+    }
+
+    /// The board round the nest once the run is over: the hole in the middle, this round's guess, the ant
+    /// and the guesses kept (those within the rings), with a margin.
+    fn board(&self) -> ([f64; 2], f64) {
+        let r = &self.round;
+        let mut far = round::len(r.line_end()).max(round::len(r.ant.p)).max(2.5);
+        for (_, m) in r.kept() {
+            let d = round::len(m.at);
+            if d <= round::RINGS[round::RINGS.len() - 1] {
+                far = far.max(d);
+            }
+        }
+        let aspect = self.size_pt[0] / self.size_pt[1].max(1.0);
+        let span = (far * 2.5 * aspect.max(1.0) + 1.0).clamp(SPAN, 80.0);
+        ([0.0, 0.0], span)
     }
 
     /// The whole round in view: the nest, the way out, the ant, the pencil's line and the marks.
@@ -252,8 +275,8 @@ impl Homeward {
         take([r.pickup[0] + c * r.home_len, r.pickup[1] + s * r.home_len]);
         take(r.ant.p);
         take(r.est);
-        for m in r.marks.iter().flatten() {
-            take(*m);
+        for (_, m) in r.kept() {
+            take(m.at);
         }
         let aspect = self.size_pt[0] / self.size_pt[1].max(1.0);
         let w = (hi[0] - lo[0]).max((hi[1] - lo[1]) * aspect);
@@ -276,7 +299,7 @@ impl Homeward {
         }
     }
 
-    /// Sets the table for frame `n` and photographs it.
+    /// Sets the table for setup `n` and photographs it.
     fn shoot(&mut self, ctx: &Ctx, n: i64) {
         let ppp = ctx.ppp as f32;
         let Some(cam) = self.camera.as_mut() else {
@@ -296,13 +319,32 @@ impl Homeward {
             sun: SUN,
             n: frame_n,
         };
-        set_table(&mut cam.painter, &v, &self.round);
+        table::set_table(&mut cam.painter, &v, &self.round);
+        // the table itself is knocked a little between setups, not quite where it lay
+        let r = |k: u32| frame_n.map_or(0.5, |n| hash01(n, k + 10));
+        let knock = [
+            (r(1) - 0.5) as f64 * 1.6 * v.pt as f64 / v.scale,
+            (r(2) - 0.5) as f64 * 1.6 * v.pt as f64 / v.scale,
+        ];
         let salt = BackdropParams {
             time: 0.0,
             scale: v.scale as f32,
-            center: [v.center[0] as f32, v.center[1] as f32],
+            center: [
+                (v.center[0] + knock[0]) as f32,
+                (v.center[1] + knock[1]) as f32,
+            ],
             p: [SUN[0], SUN[1], v.pt, 0.0, 0.0, 0.0, 0.0, 0.0],
         };
+        cam.shoot(&ctx.gpu, &salt);
+    }
+
+    /// Projector frame `n`'s exposure, grain and weave (each setup is shown for two of them).
+    fn expose(&mut self, ppp: f32, n: i64) {
+        let still = self.still;
+        let Some(cam) = self.camera.as_mut() else {
+            return;
+        };
+        let frame_n = (!still).then_some(n.rem_euclid(1 << 30) as u32);
         let r = |k: u32| frame_n.map_or(0.5, |n| hash01(n, k));
         cam.exposure = camera::Exposure {
             exposure: 1.0 + (r(1) - 0.5) * 0.09,
@@ -314,7 +356,6 @@ impl Homeward {
                 0.02 + if r(4) < 0.08 { 0.1 } else { 0.0 }
             },
         };
-        cam.shoot(&ctx.gpu, &salt);
     }
 }
 
@@ -324,89 +365,6 @@ fn hash01(n: u32, k: u32) -> f32 {
     x = x.wrapping_mul(0x85EB_CA6B);
     x ^= x >> 13;
     (x & 0xFF_FFFF) as f32 / 16_777_216.0
-}
-
-/// Everything on the table for one frame, back to front.
-fn set_table(p: &mut toy_kit::paint::Painter, v: &View, r: &Round) {
-    let mark = 11.0 * v.pt;
-    stage::nest(p, v);
-    for (k, m) in r.ants.iter().enumerate() {
-        if let Some(m) = m {
-            let c = v.px(*m);
-            p.disc(
-                c,
-                1.3 * v.pt,
-                0.7,
-                [0.1, 0.1, 0.1, 0.55 + 0.1 * k as f32 / 4.0],
-            );
-        }
-    }
-    for (k, m) in r.marks.iter().enumerate() {
-        if let Some(m) = m {
-            stage::sign(p, k, v.px(*m), mark, [0.2, 0.2, 0.21, 0.9]);
-        }
-    }
-    let after = matches!(
-        r.stage,
-        Stage::Run | Stage::Search | Stage::Home | Stage::Rest
-    );
-    if after {
-        // the way out, traced whole once the ant has set off home
-        stage::trace(p, v, &r.trace, true, 1.0);
-        let end = if r.stage == Stage::Run {
-            r.ant.p
-        } else {
-            r.est
-        };
-        stage::trace(p, v, &[r.pickup, end], true, 1.0);
-        stage::trace(p, v, &r.search_path, true, 0.8);
-        stage::pencil_line(p, v, r.pickup, r.line_end(), r.rounds as u32);
-    } else {
-        // on the way out only its last steps are seen: the rest is the reader's to remember
-        let n = r.trace.len();
-        stage::trace(p, v, &r.trace[n.saturating_sub(14)..], true, 1.0);
-    }
-    if let Some(q) = r.prey {
-        stage::fly(p, v, v.px(q), 0.7, (ANT * v.scale) as f32 * 0.62);
-    }
-    let (j, jr) = v.jig(1);
-    let len = ((ANT * v.scale) as f32).max(7.0 * v.pt);
-    let c = v.px(r.ant.p);
-    stage::ant(
-        p,
-        v,
-        &AntPose {
-            c: [c[0] + j[0], c[1] + j[1]],
-            dir: r.ant.dir as f32 + jr,
-            len,
-            stride: r.ant.stride as f32,
-            up: r.ant.up as f32,
-            carrying: r.ant.carrying && r.stage != Stage::Home,
-        },
-    );
-    pencil(p, v, r, len);
-}
-
-fn pencil(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, ant_len: f32) {
-    let (j, jr) = v.jig(2);
-    let dir = r.aim as f32 + jr * 0.5;
-    let f = [dir.cos(), dir.sin()];
-    let len = PENCIL * v.pt;
-    let who = Some(r.player);
-    match r.stage {
-        Stage::Aim => {
-            let a = v.px(r.ant.p);
-            let d = len + ant_len * 0.7;
-            let tip = [a[0] + f[0] * d + j[0], a[1] + f[1] * d + j[1]];
-            stage::pencil(p, v, tip, dir, len, 0.6, who);
-        }
-        Stage::Run | Stage::Search | Stage::Home => {
-            let e = v.px(r.line_end());
-            let lift = if r.stage == Stage::Run { 0.25 } else { 0.0 };
-            stage::pencil(p, v, [e[0] + j[0], e[1] + j[1]], dir, len, lift, who);
-        }
-        _ => {}
-    }
 }
 
 impl Toy for Homeward {
@@ -520,9 +478,9 @@ impl Toy for Homeward {
             self.let_go = false;
         }
         if !self.round.sane() {
-            let (marks, ants, player) = (self.round.marks, self.round.ants, self.round.player);
+            let (marks, marked, player) = (self.round.marks, self.round.marked, self.round.player);
             self.round = Round::new(SEED ^ self.round.rounds);
-            (self.round.marks, self.round.ants, self.round.player) = (marks, ants, player);
+            (self.round.marks, self.round.marked, self.round.player) = (marks, marked, player);
         }
         self.react(ctx, &h);
         self.follow(dt);
@@ -533,11 +491,19 @@ impl Toy for Homeward {
         if self.camera.as_ref().is_none_or(|c| c.screen != screen) {
             self.camera = Some(Camera::new(&ctx.gpu, screen));
         }
+        // animated on twos: each setup is photographed twice, the projector's frames each their own
         let n = (self.t * FRAMES_HZ).floor() as i64;
-        if self.camera.as_ref().is_some_and(|c| c.shot != Some(n)) {
-            self.shoot(ctx, n);
+        let setup = n.div_euclid(ON_TWOS);
+        if self.camera.as_ref().is_some_and(|c| c.shot != Some(setup)) {
+            self.shoot(ctx, setup);
             if let Some(c) = self.camera.as_mut() {
-                c.shot = Some(n);
+                c.shot = Some(setup);
+            }
+        }
+        if self.camera.as_ref().is_some_and(|c| c.exposed != Some(n)) {
+            self.expose(ctx.ppp as f32, n);
+            if let Some(c) = self.camera.as_mut() {
+                c.exposed = Some(n);
             }
         }
         if let Some(c) = self.camera.as_mut() {

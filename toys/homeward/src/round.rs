@@ -11,8 +11,8 @@ use crate::walk::{self, Rng, Spiral};
 
 /// How fast the ant walks out, runs home and searches, metres a second of the toy's time (the real ant's
 /// walk is slower: SOURCES.md).
-pub const OUT_SPEED: f64 = 1.5;
-pub const RUN_SPEED: f64 = 2.8;
+pub const OUT_SPEED: f64 = 2.2;
+pub const RUN_SPEED: f64 = 3.4;
 pub const SEARCH_SPEED: f64 = 1.3;
 /// The distance a stride covers, metres of the toy's world: each is a step the ant counts.
 pub const STRIDE: f64 = 0.5;
@@ -25,6 +25,12 @@ pub const GHOST_GO: f64 = 5.4;
 pub const REST: f64 = 6.0;
 /// Players told apart by their mark.
 pub const PLAYERS: usize = 4;
+/// Guesses kept round the nest, the oldest let go first.
+pub const KEPT: usize = 12;
+/// The rings scratched round the nest after each run, metres: a guess's ring is its score.
+pub const RINGS: [f64; 5] = [1.0, 2.0, 4.0, 8.0, 16.0];
+/// How long the ant takes down the hole, seconds.
+const DOWN: f64 = 1.2;
 
 /// The rules, as switches: the step count (off, the ant misjudges how far it walked, as on stilts or
 /// stumps), the sun compass (off, it runs home the wrong way), the search in loops (off, an ant that
@@ -64,6 +70,9 @@ pub struct Happened {
     pub home: bool,
     pub marked: bool,
     pub began: bool,
+    /// The guess judged (once the ant is home or has given up): its ring, 0 within the first, and whether
+    /// it was as good as the ant's own.
+    pub verdict: Option<(usize, bool)>,
     /// The pencil turned this frame by so much (radians).
     pub turned: f64,
     /// The pencil is drawing its line.
@@ -79,6 +88,7 @@ impl Happened {
         self.home |= o.home;
         self.marked |= o.marked;
         self.began |= o.began;
+        self.verdict = self.verdict.or(o.verdict);
         self.turned += o.turned;
         self.drawing |= o.drawing;
     }
@@ -107,6 +117,17 @@ pub struct Ant {
     pub up: f64,
 }
 
+/// A guess kept: where its line ended (the nest at the origin), whose it was, and where that round's ant
+/// thought the nest was.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mark {
+    pub at: [f64; 2],
+    pub who: usize,
+    pub ant: [f64; 2],
+    /// As near as the ant's own (ringed on the board).
+    pub good: bool,
+}
+
 pub struct Round {
     pub stage: Stage,
     pub age: f64,
@@ -128,10 +149,13 @@ pub struct Round {
     pub search_path: Vec<[f64; 2]>,
     /// Whose round: 0..PLAYERS.
     pub player: usize,
-    /// Each player's latest mark, where their line ended (the nest at the origin).
-    pub marks: [Option<[f64; 2]>; PLAYERS],
-    /// The ants' own: where each of the last few home vectors ended.
-    pub ants: [Option<[f64; 2]>; PLAYERS],
+    /// The guesses so far, the newest at `marked - 1` (a ring of `KEPT`).
+    pub marks: [Option<Mark>; KEPT],
+    pub marked: usize,
+    /// Seconds since this round's guess was judged (the rings scratched, the thread laid), if it has been.
+    pub judged: Option<f64>,
+    /// This round's verdict: its ring and whether it was as good as the ant.
+    pub verdict: (usize, bool),
     pub on: [bool; 3],
     pub rounds: u64,
     wander: walk::Wander,
@@ -164,8 +188,10 @@ impl Round {
             search: Spiral::default(),
             search_path: Vec::with_capacity(256),
             player: 0,
-            marks: [None; PLAYERS],
-            ants: [None; PLAYERS],
+            marks: [None; KEPT],
+            marked: 0,
+            judged: None,
+            verdict: (0, false),
             on: [true; 3],
             rounds: 0,
             wander: walk::Wander::default(),
@@ -199,6 +225,7 @@ impl Round {
         self.ghost = false;
         self.drawn = 0.0;
         self.home_len = 0.0;
+        self.judged = None;
         self.next_step = STRIDE;
         self.wander = walk::Wander::new(dir, &mut self.rng);
     }
@@ -208,6 +235,9 @@ impl Round {
         let mut h = Happened::default();
         let dt = dt.clamp(0.0, 0.1);
         self.age += dt;
+        if let Some(j) = self.judged.as_mut() {
+            *j += dt;
+        }
         match self.stage {
             Stage::Emerge => self.emerge(dt),
             Stage::Out => self.out(dt, hands, &mut h),
@@ -264,7 +294,7 @@ impl Round {
         }
         // the dead insect lies ahead once it has come far enough (and always, given long enough)
         let ready =
-            (self.walked > 15.0 && far > 7.0) || (self.age > 15.0 && far > 5.0) || self.age > 20.0;
+            (self.walked > 11.0 && far > 6.5) || (self.age > 8.0 && far > 6.0) || self.age > 12.0;
         if ready && self.prey.is_none() {
             let (s, c) = self.ant.dir.sin_cos();
             self.prey = Some([self.ant.p[0] + c * 0.9, self.ant.p[1] + s * 0.9]);
@@ -351,13 +381,18 @@ impl Round {
         let left = dist(self.ant.p, self.est);
         self.walk(d.min(left), h);
         if left <= d && self.drawn >= self.home_len {
-            self.ants[(self.rounds as usize) % PLAYERS] = Some(self.est);
             self.search = Spiral::new(self.est, self.ant.dir, &mut self.rng);
             self.search_path.push(self.ant.p);
             if !self.ghost {
-                self.marks[self.player] = Some(self.line_end());
-                h.marked = true;
+                self.marks[self.marked % KEPT] = Some(Mark {
+                    at: self.line_end(),
+                    who: self.player,
+                    ant: self.est,
+                    good: false,
+                });
+                self.marked += 1;
             }
+            h.marked = true;
             self.to(Stage::Search);
         }
     }
@@ -366,6 +401,7 @@ impl Round {
         let nest_near = len(self.ant.p) < 0.25;
         if nest_near {
             h.home = true;
+            self.judge(h);
             self.to(Stage::Home);
             return;
         }
@@ -387,17 +423,47 @@ impl Round {
         // without its loops the ant may never find it, and far off it takes long: the round ends with it
         // still looking
         if (!looping && self.age > 9.0) || self.age > 12.0 {
+            self.judge(h);
             self.end_round();
         }
     }
 
     fn home(&mut self, dt: f64, h: &mut Happened) {
         let _ = h;
-        self.ant.up = (self.ant.up - dt / 0.5).max(0.0);
+        self.ant.up = (self.ant.up - dt / DOWN).max(0.0);
         self.ant.p = [self.ant.p[0] * 0.9, self.ant.p[1] * 0.9];
-        if self.age > 0.6 {
+        if self.age > DOWN + 0.2 {
             self.end_round();
         }
+    }
+
+    /// The guess is judged against the nest and against the ant's own: its ring, and whether it came as
+    /// near as the ant's vector did (or within the first ring).
+    fn judge(&mut self, h: &mut Happened) {
+        let err = len(self.line_end());
+        let ring = RINGS.iter().position(|r| err <= *r).unwrap_or(RINGS.len());
+        let good = err <= len(self.est).max(RINGS[0]);
+        self.verdict = (ring, good);
+        self.judged = Some(0.0);
+        if !self.ghost && self.marked > 0 {
+            if let Some(m) = self.marks[(self.marked - 1) % KEPT].as_mut() {
+                m.good = good;
+            }
+        }
+        h.verdict = Some(self.verdict);
+    }
+
+    /// Whose guess this round's was (the newest kept; the turn passes on once the round ends).
+    pub fn player_of_round(&self) -> usize {
+        self.kept().next().map_or(self.player, |(_, m)| m.who)
+    }
+
+    /// The marks newest first, with how many rounds old each is.
+    pub fn kept(&self) -> impl Iterator<Item = (usize, &Mark)> {
+        (0..KEPT.min(self.marked)).filter_map(move |k| {
+            let i = (self.marked - 1 - k) % KEPT;
+            self.marks[i].as_ref().map(|m| (k, m))
+        })
     }
 
     fn end_round(&mut self) {
@@ -426,11 +492,14 @@ impl Round {
 
     /// The marks and whose turn it is, as text to keep (the rest begins afresh).
     pub fn save(&self) -> String {
-        let mut s = format!("homeward 1 {} {}", self.player, self.rounds);
-        for m in self.marks.iter().chain(self.ants.iter()) {
+        let mut s = format!("homeward 2 {} {} {}", self.player, self.rounds, self.marked);
+        for m in &self.marks {
             match m {
-                Some(p) => s.push_str(&format!(" {:.3} {:.3}", p[0], p[1])),
-                None => s.push_str(" - -"),
+                Some(m) => s.push_str(&format!(
+                    " {} {:.3} {:.3} {:.3} {:.3} {}",
+                    m.who, m.at[0], m.at[1], m.ant[0], m.ant[1], m.good as u8
+                )),
+                None => s.push_str(" - - - - - -"),
             }
         }
         s
@@ -438,28 +507,42 @@ impl Round {
 
     pub fn restore(&mut self, saved: &str) {
         let w: Vec<&str> = saved.split_whitespace().collect();
-        if w.len() != 4 + 4 * PLAYERS || w[0] != "homeward" || w[1] != "1" {
+        if w.len() != 5 + 6 * KEPT || w[0] != "homeward" || w[1] != "2" {
             return;
         }
-        let Ok(player) = w[2].parse::<usize>() else {
+        let (Ok(player), Ok(rounds), Ok(marked)) = (
+            w[2].parse::<usize>(),
+            w[3].parse::<u64>(),
+            w[4].parse::<usize>(),
+        ) else {
             return;
         };
-        let Ok(rounds) = w[3].parse::<u64>() else {
-            return;
+        let near = |x: &str| {
+            x.parse::<f64>()
+                .ok()
+                .filter(|x| x.is_finite() && x.abs() < 500.0)
         };
-        let mut got = [None; 2 * PLAYERS];
+        let mut got = [None; KEPT];
         for (i, g) in got.iter_mut().enumerate() {
-            let (x, y) = (w[4 + 2 * i].parse::<f64>(), w[5 + 2 * i].parse::<f64>());
-            if let (Ok(x), Ok(y)) = (x, y) {
-                if x.is_finite() && y.is_finite() && x.abs() < 500.0 && y.abs() < 500.0 {
-                    *g = Some([x, y]);
-                }
+            let f = &w[5 + 6 * i..11 + 6 * i];
+            let Ok(who) = f[0].parse::<usize>() else {
+                continue;
+            };
+            if let (Some(x), Some(y), Some(ax), Some(ay)) =
+                (near(f[1]), near(f[2]), near(f[3]), near(f[4]))
+            {
+                *g = Some(Mark {
+                    at: [x, y],
+                    who: who % PLAYERS,
+                    ant: [ax, ay],
+                    good: f[5] == "1",
+                });
             }
         }
         self.player = player % PLAYERS;
         self.rounds = rounds % 1_000_000;
-        self.marks.copy_from_slice(&got[..PLAYERS]);
-        self.ants.copy_from_slice(&got[PLAYERS..]);
+        self.marked = marked % (KEPT * 1000);
+        self.marks = got;
     }
 }
 
@@ -531,20 +614,29 @@ mod tests {
         r.step(1.0 / 60.0, &hands);
         play(&mut r, 20.0, &Hands::default());
         let m = r.marks[0].expect("a mark");
-        assert!(len(m) < 0.1, "{m:?}");
+        assert!(len(m.at) < 0.1, "{m:?}");
         assert_eq!(r.player, 1);
+        assert_eq!(r.verdict, (0, true));
     }
 
     #[test]
     fn restore_takes_its_own_and_refuses_garbage() {
         let mut r = Round::new(5);
-        r.marks[2] = Some([1.5, -2.0]);
+        let m = Mark {
+            at: [1.5, -2.0],
+            who: 2,
+            ant: [0.25, 0.5],
+            good: true,
+        };
+        r.marks[2] = Some(m);
+        r.marked = 3;
         r.player = 3;
         let s = r.save();
         let mut q = Round::new(9);
         q.restore(&s);
         assert_eq!(q.player, 3);
-        assert_eq!(q.marks[2], Some([1.5, -2.0]));
+        assert_eq!(q.marks[2], Some(m));
+        assert_eq!(q.kept().next(), Some((0, &m)));
         for junk in [
             "",
             "homeward",

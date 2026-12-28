@@ -6,7 +6,7 @@
 
 use toy_kit::paint::Painter;
 
-/// Players' marks: a cross, a ring, a triangle, a square.
+/// Players' marks: a cross, a triangle, a square, a star (a ring is kept for a guess as good as the ant's).
 pub const SIGNS: usize = 4;
 
 const INK: [f32; 4] = [0.07, 0.065, 0.06, 1.0];
@@ -151,31 +151,48 @@ pub fn pencil_line(p: &mut Painter, v: &View, a: [f64; 2], b: [f64; 2], seed: u3
 pub fn sign(p: &mut Painter, k: usize, c: [f32; 2], s: f32, col: [f32; 4]) {
     let h = s * 0.5;
     let w = (s * 0.09).max(0.9);
+    let poly = |p: &mut Painter, q: &[[f32; 2]]| {
+        for i in 0..q.len() {
+            p.line(q[i], q[(i + 1) % q.len()], w, 0.7, col);
+        }
+    };
     match k % SIGNS {
         0 => {
             p.line([c[0] - h, c[1] - h], [c[0] + h, c[1] + h], w, 0.7, col);
             p.line([c[0] - h, c[1] + h], [c[0] + h, c[1] - h], w, 0.7, col);
         }
-        1 => p.ring(c, h * 0.9, w * 2.0, 0.7, col),
-        2 => {
-            let t = [
+        1 => poly(
+            p,
+            &[
                 [c[0], c[1] - h],
                 [c[0] + h, c[1] + h * 0.8],
                 [c[0] - h, c[1] + h * 0.8],
-            ];
-            for i in 0..3 {
-                p.line(t[i], t[(i + 1) % 3], w, 0.7, col);
-            }
+            ],
+        ),
+        2 => {
+            let q = h * 0.85;
+            poly(
+                p,
+                &[
+                    [c[0] - q, c[1] - q],
+                    [c[0] + q, c[1] - q],
+                    [c[0] + q, c[1] + q],
+                    [c[0] - q, c[1] + q],
+                ],
+            );
         }
         _ => {
-            let q = [
-                [c[0] - h, c[1] - h],
-                [c[0] + h, c[1] - h],
-                [c[0] + h, c[1] + h],
-                [c[0] - h, c[1] + h],
-            ];
-            for i in 0..4 {
-                p.line(q[i], q[(i + 1) % 4], w, 0.7, col);
+            // a star of three strokes
+            for i in 0..3 {
+                let a = std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 3.0;
+                let d = [a.cos() * h, a.sin() * h];
+                p.line(
+                    [c[0] - d[0], c[1] - d[1]],
+                    [c[0] + d[0], c[1] + d[1]],
+                    w,
+                    0.7,
+                    col,
+                );
             }
         }
     }
@@ -351,18 +368,37 @@ pub fn pencil(
         2.5 * v.pt,
         [0.0, 0.0, 0.0, 0.2],
     );
-    // the sharpened wood and its lead
-    let cone = len * 0.12;
-    for k in 0..8 {
-        let u = k as f32 / 7.0;
+    // the sharpened wood and its lead: a long pale cone, knife-cut, so the point is plain from across a
+    // room
+    let cone = len * 0.2;
+    for k in 0..12 {
+        let u = k as f32 / 11.0;
+        let cut = 0.9 + 0.1 * hash(k, 11);
         p.disc(
-            back(cone * (0.15 + 0.85 * u)),
-            w * (0.18 + 0.82 * u),
+            back(cone * (0.12 + 0.88 * u)),
+            w * (0.12 + 0.88 * u) * cut,
             0.6,
-            [0.86, 0.74, 0.56, 1.0],
+            [0.72 * cut, 0.58 * cut, 0.4 * cut, 1.0],
         );
     }
-    p.line(tip, back(cone * 0.25), w * 0.2, 0.5, [0.18, 0.18, 0.2, 1.0]);
+    // the knife's cuts edged dark against the salt, and the lead, long and black
+    for s in [-1.0f32, 1.0] {
+        p.line(
+            at(tip, f, -cone * 0.12, s * w * 0.1),
+            at(tip, f, -cone, s * w * 0.95),
+            0.35 * v.pt,
+            0.6,
+            [0.2, 0.15, 0.1, 0.9],
+        );
+    }
+    p.line(
+        tip,
+        back(cone * 0.38),
+        w * 0.26,
+        0.5,
+        [0.06, 0.06, 0.07, 1.0],
+    );
+    p.disc(tip, w * 0.2, 0.5, [0.03, 0.03, 0.04, 1.0]);
     // the painted, six-sided body: a darker facet and a lit one
     let (a, b) = (back(cone), back(len * 0.88));
     // (black lacquer with its edges lit, as a school pencil was)
@@ -398,5 +434,130 @@ pub fn pencil(
     );
     if let Some(k) = who {
         sign(p, k, back(len * 0.74), w * 1.1, [0.95, 0.94, 0.9, 1.0]);
+    }
+}
+
+/// A ring scratched in the crust round the nest with a stick, `rad` metres, `k` of it drawn (0..1): a
+/// groove in shadow with its far edge lit, wavering as a hand does.
+pub fn scratched_ring(p: &mut Painter, v: &View, rad: f64, k: f32, id: u32) {
+    if k <= 0.0 {
+        return;
+    }
+    let c = v.px([0.0, 0.0]);
+    let r = (rad * v.scale) as f32;
+    let n = ((r / (5.0 * v.pt)) as u32).clamp(24, 220);
+    let start = hash(id, 1) * std::f32::consts::TAU;
+    let drawn = (n as f32 * k).ceil() as u32;
+    let w = 1.1 * v.pt;
+    let wob = |i: u32| {
+        let a = start + i as f32 / n as f32 * std::f32::consts::TAU;
+        let q = r * (1.0 + 0.012 * (hash(id, i % n + 40) - 0.5)) + 0.6 * v.pt * (a * 3.0).sin();
+        [c[0] + a.cos() * q, c[1] + a.sin() * q]
+    };
+    let lit = [v.sun[0] * w * 0.9, v.sun[1] * w * 0.9];
+    for i in 0..drawn {
+        let (a, b) = (wob(i), wob(i + 1));
+        p.line(a, b, w, 0.7, [0.36, 0.35, 0.33, 0.75]);
+        p.line(
+            add(a, lit),
+            add(b, lit),
+            w * 0.5,
+            0.7,
+            [1.0, 0.99, 0.96, 0.6],
+        );
+    }
+}
+
+/// The red (on this film, dark) cotton thread the experimenters pulled from the hole to a mark, `k` of it laid (0..1), lying
+/// in a slight curve where it settled, pinned at the hole.
+pub fn thread(p: &mut Painter, v: &View, a: [f64; 2], b: [f64; 2], k: f32, seed: u32) {
+    if k <= 0.0 {
+        return;
+    }
+    let (pa, pb) = (v.px(a), v.px(b));
+    let d = [pb[0] - pa[0], pb[1] - pa[1]];
+    let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
+    if l < 1.0 {
+        return;
+    }
+    let side = [-d[1] / l, d[0] / l];
+    let bow = l * 0.04 * (hash(seed, 3) - 0.5) * 2.0;
+    let n = ((l / (4.0 * v.pt)) as u32).clamp(4, 200);
+    let at_u = |u: f32| {
+        let s = bow * 4.0 * u * (1.0 - u);
+        [
+            pa[0] + d[0] * u + side[0] * s,
+            pa[1] + d[1] * u + side[1] * s,
+        ]
+    };
+    let w = 1.5 * v.pt;
+    let shadow = [-v.sun[0] * w * 1.4, -v.sun[1] * w * 1.4];
+    let last = (n as f32 * k) as u32;
+    for i in 0..last {
+        let (u0, u1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+        let (q0, q1) = (at_u(u0), at_u(u1));
+        p.line(
+            add(q0, shadow),
+            add(q1, shadow),
+            w,
+            1.2,
+            [0.0, 0.0, 0.0, 0.18],
+        );
+        p.line(q0, q1, w, 0.6, [0.42, 0.08, 0.07, 1.0]);
+        // its twist: a lit strand every few pixels
+        if i % 2 == 0 {
+            let m = [(q0[0] + q1[0]) * 0.5, (q0[1] + q1[1]) * 0.5];
+            p.disc(
+                add(m, [v.sun[0] * w * 0.4, v.sun[1] * w * 0.4]),
+                w * 0.45,
+                0.7,
+                [0.85, 0.5, 0.45, 0.7],
+            );
+        }
+    }
+    // the pin at the hole, its head catching the lamp
+    p.disc(
+        add(pa, [w * 2.0, -w * 2.0]),
+        w * 2.2,
+        0.7,
+        [0.55, 0.12, 0.1, 1.0],
+    );
+    p.disc(
+        add(pa, [w * 2.0 + v.sun[0] * w, -w * 2.0 + v.sun[1] * w]),
+        w * 0.8,
+        0.7,
+        [1.0, 0.9, 0.85, 0.8],
+    );
+}
+
+/// A pencil ring drawn round a mark, as a teacher rings a right answer: `k` of it drawn, its ends
+/// overlapping a little.
+pub fn circled(p: &mut Painter, c: [f32; 2], r: f32, k: f32, pt: f32, seed: u32) {
+    if k <= 0.0 {
+        return;
+    }
+    let n = 40u32;
+    let start = hash(seed, 9) * std::f32::consts::TAU;
+    let sweep = std::f32::consts::TAU * 1.12 * k;
+    let at_a = |u: f32| {
+        let a = start + sweep * u;
+        let q = r * (1.0 + 0.08 * u + 0.03 * (a * 2.0).sin());
+        [c[0] + a.cos() * q, c[1] + a.sin() * q * 0.9]
+    };
+    for i in 0..n {
+        let (u0, u1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+        p.line(at_a(u0), at_a(u1), 1.2 * pt, 0.6, [0.2, 0.2, 0.21, 0.9]);
+    }
+}
+
+/// A faint ruled dash ahead of the pencil's point along `f`, `l` pixels: where its line will go.
+pub fn guide(p: &mut Painter, v: &View, tip: [f32; 2], f: [f32; 2], l: f32) {
+    let n = (l / (7.0 * v.pt)) as u32;
+    for i in 1..=n {
+        let u = i as f32 * 7.0 * v.pt;
+        let fade = 1.0 - i as f32 / (n as f32 + 1.0);
+        let a = [tip[0] + f[0] * u, tip[1] + f[1] * u];
+        let b = [a[0] + f[0] * 3.5 * v.pt, a[1] + f[1] * 3.5 * v.pt];
+        p.line(a, b, 0.7 * v.pt, 0.6, shade(GRAPHITE, 0.55 * fade));
     }
 }
