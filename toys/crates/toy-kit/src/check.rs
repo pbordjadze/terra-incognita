@@ -89,64 +89,14 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// A friend on a second phone (check_together.rs).
+#[path = "check_together.rs"]
+mod together;
+
 /// The plan's format (check_plan.rs).
 #[path = "check_plan.rs"]
 mod plan;
 pub use plan::*;
-
-/// Where each finger is down at `t` (points), from a plan's point events: a finger is down from its
-/// `down` (or a tap, hold or drag's start) to its `up`.
-pub fn fingers_at(pointers: &[(f64, Option<PointerEvent>)], t: f64) -> Vec<[f64; 2]> {
-    let mut down: BTreeMap<u64, [f64; 2]> = BTreeMap::new();
-    for (at, e) in pointers {
-        if *at > t + 1e-9 {
-            break;
-        }
-        let Some(e) = e else { continue };
-        match e.phase {
-            Phase::Down | Phase::Move => {
-                down.insert(e.id, [e.x, e.y]);
-            }
-            Phase::Up | Phase::Cancel => {
-                down.remove(&e.id);
-            }
-        }
-    }
-    down.into_values().collect()
-}
-
-/// A soft white ring a fingertip wide (44 pt) at each place, drawn over an RGBA frame.
-pub fn draw_fingers(px: &mut [u8], w: u32, h: u32, ppp: f64, at: &[[f64; 2]]) {
-    let r = 22.0 * ppp;
-    let lw = 2.5 * ppp;
-    for p in at {
-        let (cx, cy) = (p[0] * ppp, p[1] * ppp);
-        let (x0, x1) = (
-            ((cx - r - lw).floor().max(0.0)) as u32,
-            ((cx + r + lw).ceil().min(w as f64 - 1.0)) as u32,
-        );
-        let (y0, y1) = (
-            ((cy - r - lw).floor().max(0.0)) as u32,
-            ((cy + r + lw).ceil().min(h as f64 - 1.0)) as u32,
-        );
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let d = ((x as f64 + 0.5 - cx).powi(2) + (y as f64 + 0.5 - cy).powi(2)).sqrt();
-                // the ring, and a faint fill inside it
-                let ring = (1.0 - ((d - r).abs() / lw)).clamp(0.0, 1.0) * 0.85;
-                let fill = if d < r { 0.12 } else { 0.0 };
-                let a = ring.max(fill);
-                if a <= 0.0 {
-                    continue;
-                }
-                let i = ((y * w + x) * 4) as usize;
-                for c in 0..3 {
-                    px[i + c] = (px[i + c] as f64 * (1.0 - a) + 255.0 * a).round() as u8;
-                }
-            }
-        }
-    }
-}
 
 /// A plan's fingers as pointer events, in time order (the events whose places are all points; a
 /// named place needs the toy, which the player asks as it plays).
@@ -284,6 +234,8 @@ enum What {
     Show,
     /// The event's senses (`gravity`, `field`, `heading`), `k` of the way there from what the phone felt.
     Sense(f64),
+    /// The event's `together` (check_together.rs).
+    Together,
 }
 
 /// One thing that happens at `t`, from the plan's event `ev`.
@@ -373,6 +325,7 @@ fn schedule(events: &[Event]) -> Vec<Item> {
             e.open.as_ref().map(|_| What::Open),
             e.switch.map(|(i, on)| What::Switch(i, on)),
             e.show.as_ref().map(|_| What::Show),
+            e.together.as_ref().map(|_| What::Together),
         ];
         out.extend(
             others
@@ -430,7 +383,7 @@ pub fn assets_dir(toy: &str) -> PathBuf {
 // (the PNG, the WAV, its loudness and the stretch for looking: check_media.rs)
 #[path = "check_media.rs"]
 mod media;
-pub use media::{loudness, stretch, write_png, write_wav};
+pub use media::{draw_fingers, fingers_at, loudness, stretch, write_png, write_wav};
 
 /// How a plan is played (the command line's flags).
 #[derive(Clone, Debug)]
@@ -476,6 +429,8 @@ struct Run<T: Toy> {
     /// A `"switch"` with the panel shut fails the plan (not in the touch check's shadow runs, which
     /// may leave out the tap that opened it).
     strict: bool,
+    /// The plan's `together` events due, for the pair to act on (check_together.rs).
+    asks: Vec<String>,
 }
 
 impl<T: Toy> Run<T> {
@@ -507,6 +462,7 @@ impl<T: Toy> Run<T> {
             resolved: vec![None; plan.events.len()],
             sensed_from: vec![None; plan.events.len()],
             strict,
+            asks: Vec::new(),
         })
     }
 
@@ -573,6 +529,9 @@ impl<T: Toy> Run<T> {
                     self.host.set_switch(i, on);
                 }
                 What::Show => self.show(&events[it.ev], it.t)?,
+                What::Together => self
+                    .asks
+                    .push(events[it.ev].together.clone().unwrap_or_default()),
             }
             self.next += 1;
         }
@@ -712,6 +671,17 @@ fn touches(events: &[Event], fps: f64, last_frame: usize) -> Vec<Touch> {
 }
 
 /// Plays `plan` with toy `T` into `out`.
+/// The touches to check (none unless asked for; none with a friend, whose answers a touch's shadow, played
+/// without the friend, would lack).
+fn touch_checks(plan: &Plan, opts: &Options, fps: f64, frames: usize, paired: bool) -> Vec<Touch> {
+    let asked = opts.tap_check || opts.strict_taps || plan.strict_taps;
+    if asked && !paired {
+        touches(&plan.events, fps, frames)
+    } else {
+        Vec::new()
+    }
+}
+
 pub fn play<T: Toy>(
     name: &str,
     plan: &Plan,
@@ -741,6 +711,7 @@ pub fn play_with<T: Toy>(
     let ppp = opts.ppp.or(plan.ppp).unwrap_or(3.0);
     let target = Offscreen::new(gpu, w, h);
     let mut run = Run::<T>::new(gpu.clone(), name, plan, w, h, ppp, schedule(&plan.events))?;
+    let mut pair = together::Pair::<T>::new(gpu, name, plan, out, [w, h], ppp)?;
     let fps = plan.fps.unwrap_or(30.0);
     let mut shots: Vec<(f64, String)> = plan
         .shots
@@ -759,11 +730,7 @@ pub fn play_with<T: Toy>(
         .max(last_shot)
         .max(film_end);
     let frames = (seconds * fps).ceil() as usize;
-    let checks = if opts.tap_check || opts.strict_taps || plan.strict_taps {
-        touches(&plan.events, fps, frames)
-    } else {
-        Vec::new()
-    };
+    let checks = touch_checks(plan, opts, fps, frames, pair.is_some());
     let mut seen: BTreeMap<usize, Vec<u8>> = checks
         .iter()
         .flat_map(|c| c.frames.iter().map(|f| (*f, Vec::new())))
@@ -780,13 +747,14 @@ pub fn play_with<T: Toy>(
         // a frame's CPU cost: the fingers' events handed to the toy (where a push does its work) and the update
         let start = std::time::Instant::now();
         run.dispatch(&plan.events, t)?;
+        together::step(&mut pair, &mut run, t)?;
         let host = &mut run.host;
         host.update(t);
         let cost = start.elapsed().as_secs_f64() * 1000.0;
         if cost > worst.0 {
             worst = (cost, t);
         }
-        let _ = host.take_events();
+        together::events(&mut pair, host, t, log)?;
         // the sound up to the frame's end: what this update started sounds from t, as on the device
         // (rendered up to t, it sounded a frame early)
         if plan.audio {
@@ -850,20 +818,7 @@ pub fn play_with<T: Toy>(
         }
     }
     if plan.audio {
-        let p = out.join("audio.wav");
-        write_wav(&p, &sound, 2, rate as u32)?;
-        let peak = sound.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-        writeln!(
-            log,
-            "audio {} ({:.1} s, peak {peak:.2})",
-            p.display(),
-            sound.len() as f64 / 2.0 / rate
-        )?;
-        let (lufs, rms, peak) = loudness(&sound, rate);
-        writeln!(
-            log,
-            "loudness {lufs:.1} LUFS integrated, RMS {rms:.1} dBFS, peak {peak:.1} dBFS"
-        )?;
+        media::say_audio(&out.join("audio.wav"), &sound, rate, log)?;
     }
     if film_i > 0 {
         writeln!(

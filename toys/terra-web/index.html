@@ -88,6 +88,21 @@
     border-radius: 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
   #reacts button[aria-checked="true"] { background: rgba(255,255,255,.14); }
   #reacts hr { border: 0; border-top: 1px solid rgba(255,255,255,.16); margin: 3px 6px; }
+  /* playing together: a small glass pill left of the reaction, and its panel above it */
+  #tg { height: 36px; margin-top: -18px; border: 0; border-radius: 18px; padding: 0 14px; font: 500 .875rem var(--font);
+    line-height: 36px; cursor: pointer; pointer-events: none; white-space: nowrap; letter-spacing: .02em; }
+  #tg.on { pointer-events: auto; }
+  #tg b { font-weight: 600; letter-spacing: .14em; color: #cea458; }
+  #tgs { border-radius: 14px; padding: 12px; display: none; flex-direction: column; gap: 8px; width: 240px; box-sizing: border-box; }
+  #tgs.on { display: flex; }
+  #tgs p { margin: 0; font-size: .9375rem; line-height: 1.35; color: rgba(255,255,255,.8); }
+  #tgs .code { font: 600 2rem/1.1 var(--font); letter-spacing: .3em; color: #cea458; text-align: center; padding: 4px 0 2px; }
+  #tgs button { border: 0; border-radius: 10px; padding: 10px 12px; font: 1rem var(--font); cursor: pointer;
+    background: rgba(255,255,255,.12); color: #fff; }
+  #tgs button.quiet { background: none; color: #7dbfff; padding: 6px 12px; }
+  #tgs .row { display: flex; gap: 8px; }
+  #tgs input { flex: 1; min-width: 0; border: 0; border-radius: 10px; padding: 10px 12px; font: 600 1rem var(--font);
+    letter-spacing: .2em; text-transform: uppercase; background: rgba(0,0,0,.35); color: #fff; }
 </style>
 </head>
 <body>
@@ -100,6 +115,8 @@
 <div id="label" aria-live="polite"></div>
 <button id="react" hidden class="glass" aria-label="Your reaction" aria-haspopup="menu" aria-expanded="false">♡</button>
 <div id="reacts" class="glass" role="menu" aria-label="Your reaction"></div>
+<button id="tg" hidden class="glass" aria-haspopup="dialog" aria-expanded="false">Play together</button>
+<div id="tgs" class="glass" role="dialog" aria-label="Play together"></div>
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
 <script type="module">
@@ -158,10 +175,13 @@ async function main() {
   // (a page can't tell whether a screen reader runs: the lights come as buttons always)
   shell.send(JSON.stringify({ reader: { on: true } }));
   try { const s = localStorage.getItem(KEY); if (s) shell.restore(s); } catch (e) { /* no storage: start fresh */ }
-  // a link's #<toy id> (e.g. #bats) opens that toy a second in, as a touch on its light would
+  // a link's #<toy id> (e.g. #bats) opens that toy a second in, as a touch on its light would; #<toy id>/<code>
+  // joins a friend's game of it too (playing together, below)
   let link = location.hash.slice(1);
   try { link = decodeURIComponent(link); } catch (_) { /* a malformed escape: the hash as it is */ }
-  if (link && !shell.open_toy(link)) console.log(`no toy "${link}" in Terra`);
+  const [toyId, joinCode] = link.split('/');
+  if (toyId && !shell.open_toy(toyId)) console.log(`no toy "${toyId}" in Terra`);
+  else if (toyId && joinCode) send({ together: { join: joinCode } });
   tellTextScale();
   dark.addEventListener('change', e => { if (!stopped) shell.set_night(e.matches); });
   still.addEventListener('change', e => { if (!stopped) shell.set_reduce_motion(e.matches); });
@@ -181,7 +201,7 @@ function wire() {
     canvas.addEventListener(name, e => {
       if (stopped) return; // (the library has stopped: nothing more to tell it)
       const r = canvas.getBoundingClientRect();
-      if (phase === 0) { try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } startSound(); closeReacts(); }
+      if (phase === 0) { try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } startSound(); closeReacts(); closeTogether(); }
       // (a touch's lift too: a browser lets sound start from a touch's pointerup, not its pointerdown, so the
       // first touch would be silent; a mouse's press is enough)
       if (phase === 2) { askMotion(); startSound(); }
@@ -249,7 +269,7 @@ const C = 4000000003, STEP = 24;
 const ARROWS = { ArrowLeft: [STEP, 0], ArrowRight: [-STEP, 0], ArrowUp: [0, STEP], ArrowDown: [0, -STEP] };
 function onEarth(e) {
   if (!shell || stopped || inToy || card !== null || e.altKey || e.ctrlKey || e.metaKey) return false;
-  if ($('reacts').classList.contains('on')) return false;
+  if ($('reacts').classList.contains('on') || $('tgs').classList.contains('on')) return false;
   const f = document.activeElement;
   return !f || f === document.body || f === canvas || f.parentElement === $('marks');
 }
@@ -435,6 +455,7 @@ function frame() {
   showLabel(chrome.label ?? null);
   marks();
   showReaction(chrome.reaction ?? null);
+  showTogether(chrome.together ?? null);
   history_(chrome.back !== null && chrome.back !== undefined && chrome.back_shown);
 }
 
@@ -462,7 +483,7 @@ addEventListener('popstate', () => {
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !shell) return;
   // (the reaction menu open: Escape closes it alone, below)
-  if ($('reacts').classList.contains('on')) return;
+  if ($('reacts').classList.contains('on') || $('tgs').classList.contains('on')) return;
   if (card !== null) send('close');
   else send({ back: { t: now() } });
 });
@@ -472,6 +493,7 @@ function events(ev) {
   for (const e of JSON.parse(ev)) {
     if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
     if (e.event === 'visit') sendVisit(e.visit);
+    if (e.event === 'together') socket(e.together);
   }
 }
 
@@ -537,6 +559,93 @@ $('react').addEventListener('click', () => {
   requestAnimationFrame(() => { m.classList.add('on'); m.firstChild?.focus(); });
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeReacts(); });
+
+// ---- playing together (toy-kit's together.rs; Dec 28 2026): a toy that friends can play at once, each on their
+// own phone or browser. "Play together" opens a room with a new code; a friend joins it by the code or by the link
+// (#<toy id>/<code>). The page holds the one WebSocket to the relay (tools/together/) and passes what it hears to
+// the kit as it is; the relay keeps nothing and nothing names anyone. `?relay=ws://127.0.0.1:8787` uses a relay on
+// this machine (tools/together/relay.mjs), for trying it before the Worker is up; no other address is taken.
+const RELAY = (() => {
+  const r = new URLSearchParams(location.search).get('relay');
+  return r && /^ws:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(r) ? r : 'wss://terra-together.paul-bordjadze.workers.dev';
+})();
+let sock = null;
+function socket(op) {
+  if (!op) return;
+  if (op.op === 'close' || op.op === 'open') {
+    const s = sock; sock = null;
+    if (s) { s.onclose = null; s.onmessage = null; try { s.close(); } catch (_) { /* closed */ } }
+  }
+  if (op.op === 'open') {
+    let s;
+    try { s = new WebSocket(RELAY + op.path); } catch (_) { send({ together: 'closed' }); return; }
+    sock = s;
+    s.onopen = () => { if (sock === s) send({ together: 'opened' }); };
+    s.onmessage = e => { if (sock === s && typeof e.data === 'string') send({ together: { got: e.data } }); };
+    s.onclose = () => { if (sock === s) { sock = null; send({ together: 'closed' }); } };
+  } else if (op.op === 'send' && sock && sock.readyState === 1) sock.send(op.text);
+}
+let tg = null, tgKey = '';
+function showTogether(t) {
+  const b = $('tg'), at = chrome.mark.at;
+  const key = JSON.stringify([t, at]);
+  if (key === tgKey) return;
+  tgKey = key; tg = t;
+  if (!t || !at) { b.classList.remove('on'); b.hidden = true; closeTogether(); return; }
+  b.hidden = false;
+  // (left of the reaction, which stands 52 points left of the mark)
+  b.style.right = (innerWidth - (at[0] - 52 - 26)) + 'px'; b.style.top = at[1] + 'px';
+  const open = t.state === 'open', lost = t.state === 'lost' || t.state === 'opening';
+  b.replaceChildren();
+  if (open || lost) {
+    const c = document.createElement('b'); c.textContent = t.code ?? '';
+    b.append(c, open ? `  ·  ${t.here}` : '  …');
+    b.setAttribute('aria-label', open ? `Playing together, code ${(t.code ?? '').split('').join(' ')}, ${t.here} here` : 'Finding the room');
+  } else { b.append('Play together'); b.removeAttribute('aria-label'); }
+  b.classList.add('on');
+  if ($('tgs').classList.contains('on')) fillTogether();
+}
+function shareLink() {
+  const url = `${location.origin}${location.pathname}#${tg.game}/${tg.code}`;
+  if (navigator.share) navigator.share({ url }).catch(() => { /* put away */ });
+  else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => showCaption('The link is copied.'), () => { /* refused */ });
+}
+function fillTogether() {
+  const t = tg, m = $('tgs');
+  if (!t) { closeTogether(); return; }
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  const button = (text, act, cls) => { const e = el('button', text, cls); e.addEventListener('click', act); return e; };
+  const friends = Math.max(0, t.here - 1);
+  if (t.state === 'open' || t.state === 'opening' || t.state === 'lost') {
+    const says = t.state === 'open'
+      ? (friends ? `Playing with ${friends === 1 ? 'a friend' : `${friends} friends`}. Up to ${t.most} can play.` : 'Waiting for a friend. Give them the code, or send the link.')
+      : 'Finding the room…';
+    m.replaceChildren(el('div', t.code, 'code'), el('p', says),
+      button('Send the link', shareLink), button('Leave', () => { send({ together: 'leave' }); closeTogether(); }, 'quiet'));
+  } else {
+    const code = el('input'); code.maxLength = 4; code.placeholder = 'Code'; code.setAttribute('aria-label', 'A friend\'s code');
+    code.autocapitalize = 'characters'; code.autocomplete = 'off'; code.spellcheck = false;
+    const join = () => { if (code.value.trim()) send({ together: { join: code.value } }); };
+    code.addEventListener('keydown', e => { if (e.key === 'Enter') join(); e.stopPropagation(); });
+    const row = el('div', '', 'row');
+    row.append(code, button('Join', join));
+    m.replaceChildren(
+      ...(t.state === 'full' ? [el('p', 'That game is full, or its code is wrong.')] : []),
+      button('Start a game', () => send({ together: 'start' })),
+      el('p', 'Or join a friend\'s:'),
+      row);
+  }
+  const b = $('tg').getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(b.left, innerWidth - 248)) + 'px';
+  m.style.bottom = (innerHeight - b.top + 8) + 'px';
+}
+function closeTogether() { $('tgs').classList.remove('on'); $('tg').setAttribute('aria-expanded', 'false'); }
+$('tg').addEventListener('click', () => {
+  const m = $('tgs');
+  if (m.classList.contains('on') || !tg) { closeTogether(); return; }
+  closeReacts(); fillTogether(); m.classList.add('on'); $('tg').setAttribute('aria-expanded', 'true');
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') closeTogether(); });
 
 let titleText = null;
 function showTitle(text) {

@@ -20,7 +20,12 @@ data class Chrome(
     val senses: Senses,
     /** The reader's reaction to the open toy, while it takes one. */
     val reaction: Reaction?,
+    /** Friends can play the open toy together, each on their own phone (Together.kt). */
+    val together: Together?,
 ) {
+    /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. */
+    data class Together(val game: String, val most: Int, val state: String, val code: String?, val here: Int)
+
     /** `feel`: "love", "meh" or null; `laggy` apart from it. */
     data class Reaction(val feel: String?, val laggy: Boolean)
 
@@ -92,6 +97,9 @@ data class Chrome(
                 music = o.getBoolean("music"),
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
                 reaction = o.obj("reaction")?.let { Reaction(it.text("feel"), it.getBoolean("laggy")) },
+                together = o.obj("together")?.let {
+                    Together(it.getString("game"), it.getInt("most"), it.getString("state"), it.text("code"), it.getInt("here"))
+                },
             )
         }
 
@@ -137,6 +145,12 @@ object Say {
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
     fun react(feel: String?, laggy: Boolean) = """{"react":{"feel":${feel?.let { "\"$it\"" } ?: "null"},"laggy":$laggy}}"""
     fun text(scale: Float) = """{"text":{"scale":$scale}}"""
+    fun join(code: String) = """{"together":{"join":${JSONObject.quote(code)}}}"""
+    fun got(text: String) = """{"together":{"got":${JSONObject.quote(text)}}}"""
+    const val START = """{"together":"start"}"""
+    const val LEAVE = """{"together":"leave"}"""
+    const val OPENED = """{"together":"opened"}"""
+    const val CLOSED = """{"together":"closed"}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""
     const val CLOSE = "\"close\""

@@ -47,6 +47,9 @@ pub struct Chrome {
     /// The reader's reaction to what is open, while one can be given (`Toy::reaction`): a small control of the
     /// frame's own, by the mark, and `In::React` when it changes. None: no such control now.
     pub reaction: Option<Reaction>,
+    /// Friends can play what is open with you, each on their own phone (`Toy::together`): the frame offers
+    /// "Play together" (a new code), "Join" (a code typed) and, in a room, its code to share and "Leave".
+    pub together: Option<crate::together::Shown>,
 }
 
 /// The reader's own word on a toy, for deciding which toys stay (Nov 30 2026: little reaction buttons in
@@ -229,6 +232,8 @@ pub enum Out {
     File,
     /// A time in a toy ended (`Toy::take_visits`).
     Visit { visit: Visit },
+    /// What the socket to friends should do (`together::Op`).
+    Together { together: crate::together::Op },
 }
 
 /// The wings a museum has labels in, in `Kind::ALL`'s order.
@@ -273,6 +278,8 @@ pub enum In {
     Reader { on: bool },
     /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
     React(Reaction),
+    /// "Play together", "Join", "Leave", or the socket's word (`together::Ask`).
+    Together(crate::together::Ask),
 }
 
 impl In {
@@ -288,7 +295,8 @@ impl In {
             | In::Reader { .. }
             | In::Text { .. }
             | In::Wing { .. }
-            | In::React(_) => None,
+            | In::React(_)
+            | In::Together(_) => None,
         }
     }
 }
@@ -389,6 +397,7 @@ impl<T: Toy> Host<T> {
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
             reaction: self.toy.reaction(),
+            together: self.toy.together().map(|t| self.ctx.together.shown(&t)),
         }
     }
 
@@ -452,6 +461,7 @@ impl<T: Toy> Host<T> {
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
             In::React(r) => self.toy.react(r),
+            In::Together(a) => self.ctx.together.ask(a, self.toy.together().as_ref()),
         }
     }
 
@@ -494,6 +504,13 @@ impl<T: Toy> Host<T> {
                 .take_visits()
                 .into_iter()
                 .map(|visit| Out::Visit { visit }),
+        );
+        out.extend(
+            self.ctx
+                .together
+                .take_ops()
+                .into_iter()
+                .map(|together| Out::Together { together }),
         );
         out
     }

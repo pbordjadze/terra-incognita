@@ -179,7 +179,11 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         if (away) sensors?.unregisterListener(this) else chrome?.senses?.let { sensing = null; sense(it) }
     }
 
+    /** The socket to friends playing together (Together.kt). */
+    val socket = Socket(this)
+
     fun release() {
+        socket.close()
         sensors?.unregisterListener(this)
         if (handle != 0L) TerraNative.free(handle)
         handle = 0L
@@ -217,6 +221,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
                 // (Terra holds no toy that asks for a file: Screw's song is the iPhone's alone for now)
                 "file" -> android.util.Log.i("terra", "a file was asked for; not on Android yet")
                 "visit" -> e.optJSONObject("visit")?.let { Visits.send(context, it) }
+                "together" -> e.optJSONObject("together")?.let { socket.op(it) }
             }
         }
     }
