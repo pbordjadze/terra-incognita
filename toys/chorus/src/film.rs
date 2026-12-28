@@ -9,7 +9,7 @@
 
 use crate::sky::View;
 use bytemuck::{Pod, Zeroable};
-use toy_kit::gpu::textures::{decode, Texture};
+use toy_kit::gpu::textures::{decode, Pixels, Texture};
 use toy_kit::gpu::Gpu;
 use toy_kit::paint::Painter;
 use toy_kit::Assets;
@@ -48,10 +48,11 @@ struct Record {
 }
 
 pub struct Film {
-    scene: wgpu::RenderPipeline,
-    print: wgpu::RenderPipeline,
+    scene: Option<wgpu::RenderPipeline>,
+    print: Option<wgpu::RenderPipeline>,
+    scene_layout: wgpu::BindGroupLayout,
     print_layout: wgpu::BindGroupLayout,
-    scene_bind: wgpu::BindGroup,
+    scene_bind: Option<wgpu::BindGroup>,
     print_bind: wgpu::BindGroup,
     scene_buf: wgpu::Buffer,
     print_buf: wgpu::Buffer,
@@ -60,6 +61,9 @@ pub struct Film {
     size: [u32; 2],
     pub painter: Painter,
     last: Option<i64>,
+    month: u32,
+    day: Option<Pixels>,
+    lights: Option<Pixels>,
 }
 
 fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
@@ -175,22 +179,25 @@ fn buffer(gpu: &Gpu, label: &str, size: usize) -> wgpu::Buffer {
     })
 }
 
-/// The Earth's picture for a month (one of the four the toy carries), the cities' lights in its alpha.
-fn earth(gpu: &Gpu, assets: &dyn Assets, month: u32) -> anyhow::Result<Texture> {
+/// The Earth's picture for a month (one of the four the toy carries), decoded.
+fn day(assets: &dyn Assets, month: u32) -> anyhow::Result<Pixels> {
     let m = [1, 4, 7, 10][(((month + 1) % 12) / 3) as usize % 4];
-    let mut day = decode(&assets.read(&format!("chorus-earth-{m:02}.jpg"))?, 4)?;
-    let lights = decode(&assets.read("chorus-lights.png")?, 1)?;
+    decode(&assets.read(&format!("chorus-earth-{m:02}.jpg"))?, 4)
+}
+
+/// The picture with the cities' lights in its alpha, on the GPU.
+fn earth(gpu: &Gpu, mut day: Pixels, lights: &Pixels) -> Texture {
     if lights.width == day.width && lights.height == day.height {
         for (px, l) in day.data.as_chunks_mut::<4>().0.iter_mut().zip(&lights.data) {
             px[3] = *l;
         }
     }
-    Ok(Texture::from_pixels(gpu, "chorus earth", &day, false))
+    Texture::from_pixels(gpu, "chorus earth", &day, false)
 }
 
 impl Film {
-    pub fn new(gpu: &Gpu, assets: &dyn Assets, month: u32, size: [u32; 2]) -> anyhow::Result<Film> {
-        let earth = earth(gpu, assets, month)?;
+    /// The film's targets now; its picture of the Earth and its pipelines in [`Film::warm`]'s slices.
+    pub fn new(gpu: &Gpu, month: u32, size: [u32; 2]) -> Film {
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("chorus"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -218,44 +225,6 @@ impl Film {
             });
         let scene_buf = buffer(gpu, "chorus scene", std::mem::size_of::<SceneU>());
         let print_buf = buffer(gpu, "chorus print", std::mem::size_of::<PrintU>());
-        // the picture is sampled at its own full level: the records are about as fine as it is
-        let earth_view = earth.texture.create_view(&wgpu::TextureViewDescriptor {
-            base_mip_level: 0,
-            mip_level_count: None,
-            ..Default::default()
-        });
-        let scene_bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("chorus scene"),
-            layout: &scene_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: scene_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&earth_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
-        let scene = pipeline(
-            gpu,
-            "chorus scene",
-            include_str!("scene.wgsl"),
-            &scene_layout,
-            RECORD,
-        );
-        let print = pipeline(
-            gpu,
-            "chorus print",
-            include_str!("print.wgsl"),
-            &print_layout,
-            gpu.format,
-        );
         let records = [0, 1].map(|i| Record {
             view: record_view(gpu, size),
             weave: [0.0; 2],
@@ -263,11 +232,12 @@ impl Film {
             seed: i as f32,
         });
         let print_bind = Self::print_bind(gpu, &print_layout, &print_buf, &records, &sampler);
-        Ok(Film {
-            scene,
-            print,
+        Film {
+            scene: None,
+            print: None,
+            scene_layout,
             print_layout,
-            scene_bind,
+            scene_bind: None,
             print_bind,
             scene_buf,
             print_buf,
@@ -276,6 +246,69 @@ impl Film {
             size,
             painter: Painter::with_format(gpu, RECORD),
             last: None,
+            month,
+            day: None,
+            lights: None,
+        }
+    }
+
+    /// One slice of the setup left from `new` (the picture decoded, then uploaded, then each pipeline);
+    /// true once all is done.
+    pub fn warm(&mut self, gpu: &Gpu, assets: &dyn Assets) -> anyhow::Result<bool> {
+        if self.scene_bind.is_none() {
+            if self.day.is_none() {
+                self.day = Some(day(assets, self.month)?);
+            } else if self.lights.is_none() {
+                self.lights = Some(decode(&assets.read("chorus-lights.png")?, 1)?);
+            } else if let (Some(d), Some(l)) = (self.day.take(), self.lights.take()) {
+                let earth = earth(gpu, d, &l);
+                self.scene_bind = Some(self.scene_bind(gpu, &earth));
+            }
+            return Ok(false);
+        }
+        if self.scene.is_none() {
+            let wgsl = include_str!("scene.wgsl");
+            self.scene = Some(pipeline(
+                gpu,
+                "chorus scene",
+                wgsl,
+                &self.scene_layout,
+                RECORD,
+            ));
+            return Ok(false);
+        }
+        if self.print.is_none() {
+            let wgsl = include_str!("print.wgsl");
+            self.print = Some(pipeline(
+                gpu,
+                "chorus print",
+                wgsl,
+                &self.print_layout,
+                gpu.format,
+            ));
+        }
+        Ok(true)
+    }
+
+    fn scene_bind(&self, gpu: &Gpu, earth: &Texture) -> wgpu::BindGroup {
+        let view = earth.texture.create_view(&Default::default());
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("chorus scene"),
+            layout: &self.scene_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.scene_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
         })
     }
 
@@ -328,6 +361,11 @@ impl Film {
         self.last = None;
     }
 
+    /// Whether `warm` is done.
+    pub fn ready(&self) -> bool {
+        self.scene.is_some() && self.scene_bind.is_some() && self.print.is_some()
+    }
+
     /// The exposures due by `t` (their numbers: even red, odd green), at most one of each colour.
     pub fn due(&self, t: f64) -> Vec<i64> {
         let k = (t * EXPOSURES).floor() as i64;
@@ -353,6 +391,9 @@ impl Film {
     /// direction), then whatever the toy has put in `painter` (in record pixels: points times
     /// [`Film::px`]).
     pub fn expose(&mut self, gpu: &Gpu, k: i64, view: &View, sun: [f64; 3], t: f64, ppp: f32) {
+        let (Some(scene), Some(bind)) = (&self.scene, &self.scene_bind) else {
+            return;
+        };
         let px = ppp * SCALE;
         let v = |a: [f64; 3]| [a[0] as f32, a[1] as f32, a[2] as f32, 0.0];
         let u = SceneU {
@@ -393,8 +434,8 @@ impl Film {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.scene);
-            pass.set_bind_group(0, &self.scene_bind, &[]);
+            pass.set_pipeline(scene);
+            pass.set_bind_group(0, bind, &[]);
             pass.draw(0..3, 0..1);
         }
         let rs = record_size(self.size);
@@ -410,6 +451,7 @@ impl Film {
 
     /// The screen: the two last records each through its filter, added.
     pub fn print(&mut self, gpu: &Gpu, out: &wgpu::TextureView, t: f64) {
+        let Some(pipe) = &self.print else { return };
         let [r, g] = &self.records;
         let srgb = gpu.format.is_srgb() as u32 as f32;
         // the shutter's flicker, softened: the eye sees 16 colour pictures a second at a small fraction
@@ -445,7 +487,7 @@ impl Film {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.print);
+            pass.set_pipeline(pipe);
             pass.set_bind_group(0, &self.print_bind, &[]);
             pass.draw(0..3, 0..1);
         }

@@ -284,12 +284,7 @@ impl Toy for Chorus {
         let days = opening(now);
         let doy = day_of_year(days);
         let month = ((doy / 30.44) as u32).min(11);
-        let film = Film::new(
-            &ctx.gpu,
-            ctx.assets.as_ref(),
-            month,
-            [ctx.width, ctx.height],
-        )?;
+        let film = Film::new(&ctx.gpu, month, [ctx.width, ctx.height]);
         let size = ctx.points();
         let mut toy = Chorus {
             film,
@@ -331,6 +326,17 @@ impl Toy for Chorus {
             toy.crowd = Some(c);
         }
         Ok(toy)
+    }
+
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        match self.film.warm(&ctx.gpu, ctx.assets.as_ref()) {
+            Ok(done) => done,
+            Err(e) => {
+                // a missing picture leaves the Earth black rather than the toy stuck warming
+                toy_kit::log(&format!("chorus: {e}"));
+                true
+            }
+        }
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -420,6 +426,9 @@ impl Toy for Chorus {
     fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
         let (view, sun, t) = (self.view(), self.sun(), self.t);
         let px = Film::px(self.ppp);
+        if !self.film.ready() {
+            return;
+        }
         for k in self.film.due(t) {
             marks::wild(&mut self.film.painter, &self.wild, &view, t, px);
             for o in &self.others {
