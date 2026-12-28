@@ -29,7 +29,8 @@ struct SO {
 @vertex fn vs_stone(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SO {
   let s = st.s[ii];
   let c = array<vec2<f32>, 6>(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, 1.0))[vi];
-  let reach = s.a.w + 0.02;
+  // (and room to windward for rime grown out from it)
+  let reach = s.a.w + 0.02 + u.weather.y * 1.3;
   let w = s.a.xy + c * reach;
   var o: SO;
   o.pos = clip_of(w);

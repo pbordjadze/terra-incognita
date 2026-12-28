@@ -102,7 +102,7 @@ impl Cairn {
 
     /// The hill's walkers' stones, dropped one by one, each given its moment to settle. True when all are.
     fn build(&mut self, budget: std::time::Duration) -> bool {
-        let start = toy_kit::wall_clock();
+        let start = toy_kit::work_clock();
         while self.built < stones::walkers().len() || self.settling > 0 {
             if self.settling == 0 {
                 self.heap.walker(self.built);
@@ -117,7 +117,8 @@ impl Cairn {
             {
                 self.settling = 60;
             }
-            if toy_kit::wall_clock() - start > budget.as_secs_f64() {
+            let spent = start.zip(toy_kit::work_clock()).map(|(a, now)| now - a);
+            if spent.is_some_and(|s| s > budget.as_secs_f64()) {
                 return false;
             }
         }
@@ -322,7 +323,7 @@ impl Cairn {
                     0.0
                 },
                 if snow_on {
-                    (lying.rime / 100.0 * 0.3).min(0.03) as f32
+                    (lying.rime / 100.0).min(0.12) as f32
                 } else {
                     0.0
                 },

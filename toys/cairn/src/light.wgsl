@@ -100,6 +100,14 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   return vec4<f32>(e, e, e, 1.0);
 }
 
+// rime's feathers along a stone's windward side, level with the wind: long and short needles, each its own
+// length (w: the world point)
+fn needles(q: vec2<f32>, seed: f32) -> f32 {
+  let n = noise(vec2<f32>(q.y * 70.0 + seed * 50.0, seed * 9.0));
+  let m = noise(vec2<f32>(q.y * 210.0 + seed * 20.0, 3.0));
+  return 0.25 + 0.75 * n * n + 0.25 * m;
+}
+
 @fragment fn fs_stone(i: SO) -> @location(0) vec4<f32> {
   let s = st.s[i.k];
   let o = outline(s, i.w);
@@ -108,7 +116,14 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   let q = o.q;
   let r = s.a.w;
   let px = 1.0 / u.view.z;
-  if (d > px) { discard; }
+  if (d > px) {
+    // rime: feathers of ice grown out into the wind from the windward faces, in freezing fog
+    let far = u.weather.y * needles(i.w, s.b.y) * smoothstep(0.15, 0.7, o.fw.x);
+    if (d > far || far < px) { discard; }
+    let k = smoothstep(far, far * 0.3, d);
+    let ice = 0.95 * (1.0 - 0.35 * shade(i.pos.xy, f32(i.k) + 1.0));
+    return vec4<f32>(ice * k, ice * k, ice * k, k);
+  }
   let depth = max(-d, 0.0);
   let grain = q * 55.0 + s.b.y * 91.0;
   let dark = shade(i.pos.xy, f32(i.k) + 1.0);
@@ -153,7 +168,7 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
     e = mix(e, (1.12 + 0.1 * fw.y) * (1.0 - 0.45 * dark) * mix(0.82, 1.0, k), k);
   }
   let feather = 0.5 + 0.5 * noise(vec2<f32>(q.y * 160.0, q.x * 12.0 + s.b.y * 50.0));
-  let rime = u.weather.y * smoothstep(0.2, 0.8, fw.x) * feather;
+  let rime = min(u.weather.y, 0.02) * smoothstep(0.2, 0.8, fw.x) * feather;
   if (rime > 0.002) {
     e = mix(e, 1.02 * (1.0 - 0.3 * dark), smoothstep(rime, rime * 0.4, depth) * 0.85);
   }
