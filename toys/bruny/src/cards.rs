@@ -231,8 +231,8 @@ impl Cards {
     fn landed(&mut self, v: &View, t: f64, b: &Bird) {
         let wob = (t * 9.0 + b.p[0] * 3.0).sin() * 0.025;
         let (q, s) = v.px([b.p[0], b.p[1], b.p[2] + 0.07]);
-        // a little larger than life, as the penguins are, to read in the dune
-        let s = s * 1.4;
+        // a little larger than life, as the penguins are, to read in the dune, but never a log across it
+        let s = (s * 1.4).min(0.1 * v.h);
         // which way it faces, its own
         let f = if (b.p[0] * 7.3).sin() > 0.0 {
             1.0
