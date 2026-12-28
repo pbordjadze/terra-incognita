@@ -23,3 +23,26 @@ Maker's answer: taken, all of it.
 - Sound: knee clicks four times louder, grunts three times, the river and lapping halved; a touch's grunt is loud.
   Measured in `lead` by band: each touch lifts the 160–500 Hz band (the grunt's formant) about 10 dB above the herd.
   `lead.mp4` films a drag with the finger shown.
+
+## Round 2 · 2026-12-03 ET · build deb20e40
+The deer, the whole subject, still read as clip-art icons. Ranked: draw them in the hillside's own hand (cut white
+lines, varied engraved silhouettes, several drawings per state; swimmers only head, neck and antlers, each its own
+head angle and V wake); the landing still jumps in scale, a climber reads as a flat torso on pegs with a doubled antler;
+mark the front cow in the world, not with a halo; break the stair-step spacing on the far bank; give the empty lower
+third shingle, willow scrub and large foreground deer. Sound: the river still dominates; clicks and grunts should
+carry; the finger ring should show in `lead.mp4`.
+
+Maker's answer: taken, all of it.
+- The deer are engraved now (`pose.rs`): a black figure known by the white line cut round it, with cuts that follow
+  its form (spine, shoulder and haunch curves, broken fur lines along the flank, the pale mane and rump). Each animal
+  has its own length, neck, hump, antler beam and tine count, and its drawing is offset by its seed. Trot 8, swim 4,
+  climb 3, shake 3 drawings, and a wade. The doubled far antler is gone.
+- Swimmers show head, neck and antlers only, each at its own angle, each with a broken V wake of three cut lines a
+  side. In the last six metres the river shallows: the whole figure stands up out of it, so there is no swap of size.
+- A figure's size is now one smooth function of depth, the bank's perspective included; the near bank is wider and
+  flatter, so the landing and the trot away fill the lower quarter at full size, among shingle and willow scrub.
+- Climbing out: bent foreleg up on the bank, chest raised, hind legs thrusting, broken lines of water falling off the
+  belly; the shake comes after, still giving room so those landing together don't heap.
+- The front cow: head raised highest, wake 1.6 times as long, a bow wave. No outline.
+- Each follower keeps its own gap and a wider side offset; groups spawn at uneven spacing.
+- Sound: river 6 dB lower, lapping lower; clicks about 4 dB up; grunts louder and brighter (second formant raised).

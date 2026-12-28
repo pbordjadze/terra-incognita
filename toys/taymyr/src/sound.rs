@@ -136,7 +136,7 @@ impl Voice {
         g.hz = base * (0.85 + 0.3 * self.n.uniform());
         g.age = 0.0;
         g.len = 0.22 + 0.28 * self.n.uniform();
-        g.loud = 0.35 + 0.65 * close.clamp(0.0, 1.0);
+        g.loud = 0.55 + 0.45 * close.clamp(0.0, 1.0);
         g.pan = pan_at;
     }
 
@@ -160,7 +160,7 @@ impl Voice {
         let src = pulse * 1.4 + self.n.white() * 0.5;
         let f1 = g.f[0].tick(src, 380.0, 0.35, sr).band;
         let f2 = g.f[1].tick(src, 1150.0, 0.45, sr).band;
-        (f1 * 0.9 + f2 * 0.5) * g.env * 3.2
+        (f1 * 0.9 + f2 * 0.8) * g.env * 5.0
     }
 
     fn splash(&mut self, sr: f32) -> f32 {
@@ -176,7 +176,7 @@ impl Voice {
     fn clicks(&mut self, sr: f32) -> (f32, f32) {
         let far = self.now.far / sr;
         let near = self.now.near / sr;
-        for (i, (rate, loud)) in [(far, 0.9f32), (near, 2.2)].into_iter().enumerate() {
+        for (i, (rate, loud)) in [(far, 1.5f32), (near, 3.5)].into_iter().enumerate() {
             if self.n.uniform() < rate {
                 self.click_kick[i] = loud * (0.6 + 0.4 * self.n.uniform());
                 self.click_hz[i] = 1700.0 + 1600.0 * self.n.uniform();
@@ -224,12 +224,12 @@ impl Voice {
             self.start_grunt(kind, close, p);
         }
         let w = self.n.white();
-        let river = self.river.low(self.pink.tick(w), 260.0, sr) * 0.22;
+        let river = self.river.low(self.pink.tick(w), 260.0, sr) * 0.11;
         // the lapping: water noise, its loudness wandering as strokes come and go
         let wob = self.lapenv.low(self.n.white().abs(), 6.0, sr);
         let lap = self.lapf.tick(w, 650.0 + 500.0 * wob, 0.9, sr).band
             * self.now.lap
-            * (0.25 + 1.3 * wob);
+            * (0.15 + 0.8 * wob);
         let (cl, cr) = self.clicks(sr);
         let g = self.grunt(sr);
         let (gl, gr) = pan(self.gr.pan.clamp(-1.0, 1.0));

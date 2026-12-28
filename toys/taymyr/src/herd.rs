@@ -27,6 +27,9 @@ const GAP: f32 = 3.4;
 const ROOM: f32 = 1.6;
 /// How much a gap in depth counts against a gap across, in keeping room.
 const DEPTH: f32 = 0.4;
+/// How far up the near bank a reindeer climbs out (m), and how fast (m/s), before it shakes.
+pub const CLIMB: f32 = 2.5;
+const CLIMBING: f32 = 0.9;
 
 /// The rules, as the sheet's switches.
 pub const RULES: [&str; 3] = [
@@ -219,6 +222,7 @@ impl Herd {
         let land = (self.rand() - 0.4) * 6.0;
         let mut prev: Option<u16> = None;
         let mut slot = 0;
+        let mut back = 0.0;
         for k in 0..n {
             while self.deer[slot].state != State::Gone {
                 slot += 1;
@@ -232,8 +236,12 @@ impl Herd {
                     _ => Kind::Bull,
                 }
             };
-            let back = k as f32 * 2.2;
-            let jx = (self.rand() - 0.5) * 3.0;
+            back += if k == 0 {
+                0.0
+            } else {
+                2.2 * (0.5 + self.rand())
+            };
+            let jx = (self.rand() - 0.5) * 5.0;
             let seed = self.rand();
             let ldx = (self.rand() - 0.5) * 7.0;
             self.deer[slot] = Deer {
@@ -348,6 +356,7 @@ impl Herd {
             State::Bank => WALK,
             State::Swim if self.on[HAIR] => SWIM,
             State::Swim => SWIM_LOW,
+            State::Ashore if d.shake < 0.0 => CLIMBING,
             _ => TROT,
         };
         let follow = self.on[FOLLOW] && d.state != State::Ashore;
@@ -358,9 +367,11 @@ impl Herd {
         let (tx, tz, k) = match lead {
             Some(l) => {
                 // a little to one side of the one in front, so the line is a ragged file, not a rope
-                let side = (d.seed - 0.5) * 2.6;
+                // and each keeps a gap of its own, so the file is not spaced like a stair
+                let side = (d.seed - 0.5) * 4.5;
+                let gap = GAP * (0.35 + 0.6 * (d.seed * 13.7).fract());
                 let dist = (l.x + side - d.x).hypot(l.z - d.z);
-                (l.x + side, l.z, ((dist - GAP * 0.6) / 1.5).clamp(0.0, 1.3))
+                (l.x + side, l.z, ((dist - gap) / 1.5).clamp(0.0, 1.3))
             }
             None => {
                 let (tx, tz) = self.own_target(i);
@@ -484,6 +495,9 @@ impl Herd {
             d.vx *= 0.8;
             d.vz *= 0.8;
             d.phase = (d.phase + dt * 3.0).fract();
+            // still giving room, so those landing together do not stand in one heap
+            d.x += rx * 0.6 * dt;
+            d.z += rz * 0.6 * dt;
             return;
         }
         let k = 1.0 - (-dt * 2.5).exp();
@@ -521,8 +535,12 @@ impl Herd {
                         self.hand_on(i);
                     }
                     self.deer[i].state = State::Ashore;
-                    self.deer[i].shake = 0.9 + d.seed * 0.6;
+                    // a shake still to come, once it is up the bank
+                    self.deer[i].shake = -1.0;
                     self.heard.climbed += 1;
+                }
+                State::Ashore if d.shake < 0.0 && d.z < NEAR_EDGE - CLIMB => {
+                    self.deer[i].shake = 0.9 + d.seed * 0.6;
                 }
                 _ => {}
             }

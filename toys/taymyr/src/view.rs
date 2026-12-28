@@ -11,7 +11,7 @@ pub const CAM_H: f32 = 12.0;
 /// The ground at the bottom of the glass (m north of the camera).
 pub const Z_BOTTOM: f32 = 16.0;
 /// The water's near edge and far edge (m north).
-pub const NEAR_EDGE: f32 = 22.0;
+pub const NEAR_EDGE: f32 = 28.0;
 pub const FAR_EDGE: f32 = 120.0;
 /// The ridge the herd comes over, and its height (m).
 pub const RIDGE: f32 = 190.0;
@@ -30,7 +30,7 @@ pub struct View {
 /// The ground's height at `z` (m): the near bank rising toward the camera, the water, the far slope.
 pub fn elevation(z: f32) -> f32 {
     if z < NEAR_EDGE {
-        (NEAR_EDGE - z) * 0.32
+        (NEAR_EDGE - z) * 0.15
     } else if z <= FAR_EDGE {
         0.0
     } else {
@@ -71,10 +71,10 @@ impl View {
         self.f / z * exag(z) * (self.w / self.h).clamp(0.4, 0.62) / 0.46
     }
 
-    /// A figure's pixels a metre: as `scale`, but held at the river's near edge on the bank below it,
-    /// so a reindeer climbing out keeps the size it swam at.
+    /// A figure's pixels a metre: `scale`, one smooth function of depth from the ridge to the glass's
+    /// foot, so a reindeer swimming in, climbing out and trotting past grows without a step.
     pub fn figure(&self, z: f32) -> f32 {
-        self.scale(z.max(26.0))
+        self.scale(z)
     }
 
     /// The half width of the view at `z` (m).

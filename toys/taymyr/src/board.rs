@@ -173,11 +173,12 @@ fn ridge_line(p: &mut Painter, v: &View) {
     }
 }
 
-/// The near bank under the camera: big sedge tussocks, cut large.
+/// The near bank under the camera: shingle at the water, sedge tussocks and willow scrub up the bank.
 fn near_bank(p: &mut Painter, v: &View) {
+    shingle(p, v);
     let k = v.ppp;
     for i in 0..170u32 {
-        let z = Z_BOTTOM - 1.0 + (NEAR_EDGE - Z_BOTTOM) * h(i, 31).powf(1.4);
+        let z = Z_BOTTOM - 1.0 + (NEAR_EDGE - 4.0 - Z_BOTTOM) * h(i, 31).powf(1.4);
         let hw = v.half_width(z) * 1.1;
         let x = (h(i, 32) * 2.0 - 1.0) * hw;
         let b = v.px(x, z, elevation(z));
@@ -196,6 +197,87 @@ fn near_bank(p: &mut Painter, v: &View) {
                 5,
                 WHITE,
             );
+        }
+    }
+    for i in 0..14u32 {
+        willow(p, v, i);
+    }
+}
+
+/// The shingle the river leaves along its edge: each stone cut round in white, a nick of light on it.
+fn shingle(p: &mut Painter, v: &View) {
+    let k = v.ppp;
+    for i in 0..420u32 {
+        let z = NEAR_EDGE - 0.2 - 5.5 * h(i, 61).powf(1.6);
+        let hw = v.half_width(z) * 1.1;
+        let x = (h(i, 62) * 2.0 - 1.0) * hw;
+        let s = v.scale(z);
+        let c = v.px(x, z, elevation(z));
+        let r = (0.05 + 0.1 * h(i, 63) * h(i, 63)) * s;
+        if r < 0.8 * k {
+            continue;
+        }
+        let long = r * (0.6 + 1.2 * h(i, 64));
+        let tilt = (h(i, 65) - 0.5) * 0.3 * long;
+        let (a, b) = ([c[0] - long, c[1] + tilt], [c[0] + long, c[1] - tilt]);
+        let w = (0.012 * s).clamp(0.5 * k, 1.6 * k);
+        p.line(a, b, r + w, 0.6, WHITE);
+        p.line(a, b, r, 0.6, INK);
+        if h(i, 66) < 0.6 {
+            let y = c[1] - r * 0.45;
+            p.line(
+                [c[0] - long * 0.4, y],
+                [c[0] + long * 0.1, y - r * 0.1],
+                w * 0.8,
+                0.6,
+                WHITE,
+            );
+        }
+    }
+}
+
+/// A clump of willow scrub off to the side of the herd's way: stems leaning out, twigs, and leaves cut
+/// as short ticks.
+fn willow(p: &mut Painter, v: &View, i: u32) {
+    let k = v.ppp;
+    let z = Z_BOTTOM + (NEAR_EDGE - 3.0 - Z_BOTTOM) * h(i, 71);
+    let hw = v.half_width(z);
+    let side = if h(i, 72) < 0.5 { -1.0 } else { 1.0 };
+    let x = side * hw * (0.45 + 0.6 * h(i, 73));
+    let s = v.scale(z);
+    let base = v.px(x, z, elevation(z));
+    let stems = 4 + (h(i, 74) * 4.0) as u32;
+    let w = (0.02 * s).max(0.6 * k);
+    for j in 0..stems {
+        let u = j * 13 + i * 101;
+        let a = (j as f32 / stems as f32 - 0.5) * 1.1 + (h(u, 75) - 0.5) * 0.3;
+        let tall = (0.8 + 1.0 * h(u, 76)) * s;
+        let tip = [base[0] + a.sin() * tall, base[1] - a.cos() * tall];
+        cut(p, base, tip, 0.08 * a.signum(), w, 6, WHITE);
+        for t in 1..4u32 {
+            let f = 0.3 + 0.2 * t as f32 + 0.08 * h(u + t, 77);
+            let o = [
+                base[0] + (tip[0] - base[0]) * f,
+                base[1] + (tip[1] - base[1]) * f,
+            ];
+            let b = a + if (t + j) % 2 == 0 { 0.6 } else { -0.6 };
+            let len = (0.18 + 0.2 * h(u + t, 78)) * s;
+            let end = [o[0] + b.sin() * len, o[1] - b.cos() * len];
+            p.line(o, end, w * 0.6, 0.6, WHITE);
+            // leaves: narrow ticks along the twig
+            for q in 0..3u32 {
+                let g = (q as f32 + 0.5) / 3.0;
+                let l0 = [o[0] + (end[0] - o[0]) * g, o[1] + (end[1] - o[1]) * g];
+                let la = b + if q % 2 == 0 { 0.7 } else { -0.7 };
+                let ll = 0.09 * s;
+                p.line(
+                    l0,
+                    [l0[0] + la.sin() * ll, l0[1] - la.cos() * ll],
+                    w * 0.5,
+                    0.6,
+                    WHITE,
+                );
+            }
         }
     }
 }
