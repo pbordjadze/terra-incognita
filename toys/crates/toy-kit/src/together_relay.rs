@@ -2,7 +2,7 @@
 //! if each were on its own phone, their sockets to one relay that does what `tools/together/room.mjs` does,
 //! each word arriving `lag` seconds after it was sent.
 
-use super::{Ask, Op, MOST, MOST_TEXT};
+use super::{Ask, Op, MOST, MOST_TEXT, PING_TEXT};
 use std::collections::BTreeMap;
 
 /// One phone's socket.
@@ -12,7 +12,12 @@ pub type Phone = usize;
 struct Room {
     most: u8,
     seats: BTreeMap<u8, Phone>,
+    /// Each seat's last word (a text, a ping, its arrival).
+    heard: BTreeMap<u8, f64>,
 }
+
+/// A seat not heard from for this long goes to a newcomer the room has no other seat for (room.mjs, STALE).
+pub const STALE: f64 = 30.0;
 
 /// A relay and the words on their way.
 pub struct Relay {
@@ -64,6 +69,16 @@ impl Relay {
         }
     }
 
+    /// Phone `p`'s socket dies without a close reaching the relay (a tunnel, a phone asleep): its frame says
+    /// closed, but the relay keeps its seat until it has gone quiet for `STALE`.
+    pub fn vanish(&mut self, p: Phone, now: f64) {
+        if self.on.remove(&p).is_some() {
+            self.going
+                .retain(|(_, g)| !matches!(g, Going::Arrive(q, _) | Going::Text(q, _) if *q == p));
+            self.going.push((now, Going::To(p, Ask::Closed)));
+        }
+    }
+
     /// What reaches each phone by `now`.
     pub fn due(&mut self, now: f64) -> Vec<(Phone, Ask)> {
         let mut out = Vec::new();
@@ -88,12 +103,25 @@ impl Relay {
             most,
             ..Room::default()
         });
+        if r.seats.len() >= r.most as usize {
+            let quiet: Vec<u8> = r
+                .seats
+                .keys()
+                .copied()
+                .filter(|s| now - r.heard.get(s).copied().unwrap_or(now) > STALE)
+                .collect();
+            for s in quiet {
+                r.seats.remove(&s);
+                r.heard.remove(&s);
+            }
+        }
         let Some(seat) = (0..r.most).find(|s| !r.seats.contains_key(s)) else {
             out.push((p, Ask::Got(r#"{"full":true}"#.into())));
             out.push((p, Ask::Closed));
             return;
         };
         r.seats.insert(seat, p);
+        r.heard.insert(seat, now);
         self.on.insert(p, (room.clone(), Some(seat)));
         let here = self.here(&room);
         out.push((p, Ask::Got(format!(r#"{{"you":{seat},"here":{here}}}"#))));
@@ -104,7 +132,15 @@ impl Relay {
         let Some((room, Some(seat))) = self.on.get(&p).cloned() else {
             return;
         };
-        if text.len() > MOST_TEXT {
+        if text.len() > MOST_TEXT || text.is_empty() {
+            return;
+        }
+        if let Some(r) = self.rooms.get_mut(&room) {
+            r.heard.insert(seat, now);
+        }
+        if text == PING_TEXT {
+            self.going
+                .push((now + self.lag, Going::To(p, Ask::Got("pong".into()))));
             return;
         }
         let m = serde_json::json!({ "from": seat, "m": text }).to_string();
@@ -119,8 +155,9 @@ impl Relay {
         self.going
             .retain(|(_, g)| !matches!(g, Going::Arrive(q, _) | Going::Text(q, _) if *q == p));
         if let Some(r) = self.rooms.get_mut(&room) {
-            if let Some(s) = seat {
+            if let Some(s) = seat.filter(|s| r.seats.get(s) == Some(&p)) {
                 r.seats.remove(&s);
+                r.heard.remove(&s);
             }
             if r.seats.is_empty() {
                 self.rooms.remove(&room);

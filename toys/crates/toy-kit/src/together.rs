@@ -34,7 +34,13 @@ const INBOX: usize = 256;
 const OUTBOX: usize = 64;
 /// How long a lost line waits before it tries the room again (seconds), and how many times.
 const RETRY: f64 = 2.0;
-const TRIES: u32 = 5;
+const TRIES: u32 = 7;
+/// How often an open line pings the relay (seconds): a seat not heard from for 30 s is given to the next
+/// phone that finds the room full (`tools/together/room.mjs`, STALE), so a phone that lost its socket without
+/// a close (a tunnel, a phone asleep) gets back in when it tries again.
+pub const PING: f64 = 10.0;
+/// What a ping says, and the relay's answer (never passed on, never a toy's text).
+pub const PING_TEXT: &str = "ping";
 /// How long a join from a link waits for its toy to open (seconds).
 const PENDING: f64 = 30.0;
 /// The most a toy can be played by at once.
@@ -49,9 +55,10 @@ pub struct Together {
 }
 
 impl Together {
+    /// `game` must be the toy's own id: a shared link (`#<game>/<code>`) opens the toy by it.
     pub fn new(game: &str, most: u8) -> Together {
         Together {
-            game: game.to_string(),
+            game: game.to_ascii_lowercase(),
             most: most.clamp(2, MOST),
         }
     }
@@ -169,8 +176,11 @@ pub struct Line {
     now: f64,
     /// How many the room takes (the toy's `most`, sent with the room's path).
     most: u8,
-    /// Codes made here: a seed for the next (the host's clock mixes in).
+    /// Codes made here: a seed for the next, the bits of every frame's time added in (a device's frame times
+    /// vary in their low bits, so two phones don't make the same code).
     made: u64,
+    /// When this line last spoke to the relay (a ping is due `PING` after).
+    spoke: f64,
 }
 
 impl Line {
@@ -263,7 +273,15 @@ impl Line {
                 self.open(t, code);
             }
             (Ask::Join(code), t) => {
-                let Some(code) = clean(&code) else { return };
+                let Some(code) = clean(&code) else {
+                    // (a code no game can have: said as a full room's is, "full, or its code is wrong")
+                    if t.is_some() && matches!(self.state, State::Alone | State::Lost | State::Full)
+                    {
+                        self.leave();
+                        self.state = State::Full;
+                    }
+                    return;
+                };
                 match t {
                     Some(t) => self.open(t, code),
                     None => self.pending = Some((code, self.now)),
@@ -321,12 +339,21 @@ impl Line {
                 }
             }
         }
+        if self.state == State::Open && (self.now - self.spoke > PING || self.now < self.spoke) {
+            self.spoke = self.now;
+            self.ops.push(Op::Send {
+                text: PING_TEXT.into(),
+            });
+        }
     }
 
     /// What the frame's socket should do since the last call: the toy's sends last.
     pub fn take_ops(&mut self) -> Vec<Op> {
         let mut ops = std::mem::take(&mut self.ops);
         if self.state == State::Open {
+            if !self.sent.is_empty() {
+                self.spoke = self.now;
+            }
             ops.extend(self.sent.drain(..).map(|text| Op::Send { text }));
         } else {
             self.sent.clear();
@@ -350,6 +377,9 @@ impl Line {
             inner.inbox.pop_front();
         }
         inner.news.append(&mut self.news);
+        if inner.news.len() > INBOX {
+            inner.news.drain(..inner.news.len() - INBOX);
+        }
     }
 
     fn open(&mut self, t: &Together, code: String) {
@@ -411,9 +441,7 @@ impl Line {
             return;
         };
         if w.full {
-            self.ops.push(Op::Close);
-            self.part();
-            self.state = State::Full;
+            self.refused();
             return;
         }
         if let Some(you) = w.you.filter(|s| *s < MOST) {
@@ -421,31 +449,13 @@ impl Line {
             self.me = Some(you);
             self.state = State::Open;
             self.tries = 0;
+            self.spoke = self.now;
             if !was {
                 self.news.push(News::Joined(you));
             }
         }
-        if let Some(mut here) = w.here.filter(|_| self.state == State::Open) {
-            here.retain(|s| *s < MOST);
-            here.sort_unstable();
-            here.dedup();
-            if let Some(me) = self.me {
-                if !here.contains(&me) {
-                    here.push(me);
-                    here.sort_unstable();
-                }
-            }
-            for s in &here {
-                if !self.here.contains(s) && Some(*s) != self.me {
-                    self.news.push(News::Came(*s));
-                }
-            }
-            for s in &self.here {
-                if !here.contains(s) {
-                    self.news.push(News::Went(*s));
-                }
-            }
-            self.here = here;
+        if let Some(here) = w.here.filter(|_| self.state == State::Open) {
+            self.seen(here);
         }
         if let (Some(from), Some(text)) = (w.from, w.m) {
             if self.state == State::Open && Some(from) != self.me && text.len() <= MOST_TEXT {
@@ -460,6 +470,43 @@ impl Line {
         }
     }
 
+    /// The room said it is full: a refusal while coming back after a drop is tried again, since the old
+    /// socket may hold the seat until the relay finds it quiet.
+    fn refused(&mut self) {
+        self.ops.push(Op::Close);
+        self.part();
+        if self.tries > 0 && self.tries <= TRIES {
+            self.state = State::Lost;
+            self.lost_at = Some(self.now);
+        } else {
+            self.state = State::Full;
+        }
+    }
+
+    /// Who the room says is here: the news of who came and went.
+    fn seen(&mut self, mut here: Vec<u8>) {
+        here.retain(|s| *s < MOST);
+        here.sort_unstable();
+        here.dedup();
+        if let Some(me) = self.me {
+            if !here.contains(&me) {
+                here.push(me);
+                here.sort_unstable();
+            }
+        }
+        for s in &here {
+            if !self.here.contains(s) && Some(*s) != self.me {
+                self.news.push(News::Came(*s));
+            }
+        }
+        for s in &self.here {
+            if !here.contains(s) {
+                self.news.push(News::Went(*s));
+            }
+        }
+        self.here = here;
+    }
+
     /// A code nobody chose: four of `ALPHABET`, from this line's clock and count (a splitmix64 step).
     fn make_code(&mut self) -> String {
         self.made = self.made.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -470,11 +517,6 @@ impl Line {
         (0..CODE_LEN)
             .map(|i| ALPHABET[((z >> (i * 8)) % ALPHABET.len() as u64) as usize] as char)
             .collect()
-    }
-
-    /// Seeds the codes this line makes (a frame may hand it a random number; the clock is mixed in anyway).
-    pub fn seed(&mut self, s: u64) {
-        self.made ^= s;
     }
 }
 
@@ -493,7 +535,8 @@ pub fn clean(code: &str) -> Option<String> {
 pub fn path(game: &str, code: &str, most: u8) -> String {
     let game: String = game
         .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .map(|c| c.to_ascii_lowercase())
+        .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
         .take(32)
         .collect();
     format!("/v1/{game}/{code}?most={}", most.clamp(2, MOST))
