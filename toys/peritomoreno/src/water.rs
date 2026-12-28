@@ -3,7 +3,7 @@
 //! the Canal de los Témpanos in front, the blocks and their splashes.
 
 use crate::dam::ARCH_X;
-use crate::needle::{Hand, ICE as BLUE, LENGA, MILK};
+use crate::needle::{Hand, ICE as BLUE, MILK};
 use crate::scene::{hash, Look, K, SHORE_X, WATER_Y};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -15,7 +15,7 @@ pub fn seep(h: &mut Hand, l: &Look) {
         return;
     }
     let ax = SHORE_X + ARCH_X * K;
-    let k = (hole - 8.0) / 14.0;
+    let k = (hole - 10.0) / 18.0;
     let frame = (l.p.t * 24.0).floor();
     // the dark mouth at the foot of the ice, its rim scratched afresh each frame
     let mouth = |q: [f64; 2]| {
@@ -325,107 +325,96 @@ pub fn canal(h: &mut Hand, l: &Look, lo: [f64; 2], hi: [f64; 2]) {
     }
 }
 
-/// The blocks, falling and afloat: bleached, inked, outlined by the needle.
+/// The blocks, falling and afloat: slabs of broken ice washed white, blue laid on their shaded side, their
+/// jagged edges scratched; a falling one has cut its place out of the ice behind it (`Look::behind_slab`).
 pub fn blocks(h: &mut Hand, l: &Look) {
-    for b in &l.p.blocks {
-        let c = [
-            SHORE_X + b.x * K,
-            if b.wet < 0.0 {
-                WATER_Y - b.y * K
-            } else {
-                l.water + 4.0 - b.vy * b.wet * 3.0
-            },
-        ];
-        let r = 1.6
-            * b.size
-            * K
-            * if b.wet < 0.0 {
-                0.5
-            } else {
-                0.5 / (1.0 + 0.4 * b.wet)
-            };
-        let (s, co) = b.turn.sin_cos();
-        let corner = |i: usize| {
-            let a = i as f64 * FRAC_PI_2 + 0.2 * hash(b.seed as f64 + i as f64);
-            let rr = r * (0.8 + 0.35 * hash(b.seed as f64 * 0.7 + i as f64));
-            let (x, y) = (
-                rr * a.cos(),
-                rr * a.sin() * if b.wet < 0.0 { 1.0 } else { 0.55 },
-            );
-            [c[0] + x * co - y * s, c[1] + x * s + y * co]
-        };
-        let pts: Vec<[f64; 2]> = (0..=4).map(|i| corner(i % 4)).collect();
-        let inside = |q: [f64; 2]| {
-            (0..4).all(|i| {
-                let (a, bq) = (pts[i], pts[i + 1]);
-                (bq[0] - a[0]) * (q[1] - a[1]) - (bq[1] - a[1]) * (q[0] - a[0]) >= 0.0
-            })
-        };
-        let (lo, hi) = (
-            [c[0] - r * 1.5, c[1] - r * 1.5],
-            [c[0] + r * 1.5, c[1] + r * 1.5],
-        );
-        // the crack round it, inked dark so it shows against the ice it is breaking from
-        let rim = |q: [f64; 2]| {
-            let inner = [c[0] + (q[0] - c[0]) / 0.72, c[1] + (q[1] - c[1]) / 0.72];
-            inside(q) && !inside(inner)
-        };
-        h.ink(lo, hi, 0.0, 1.6, LENGA, 1.0, &rim);
-        h.ink(lo, hi, FRAC_PI_2, 1.6, BLUE, 1.0, &rim);
-        // washed clean through, a pale blue laid only along one side, outlined hard
-        h.bleach(lo, hi, 0.7, 2.0, 1.0, &inside);
-        h.bleach(lo, hi, -0.7, 2.4, 0.6, &inside);
-        let shade = |q: [f64; 2]| inside(q) && (q[0] - c[0]) * co + (q[1] - c[1]) * s > 0.0;
-        h.ink(lo, hi, 0.7, 3.0, BLUE, 0.45, &shade);
-        h.scratch(&pts, 2.0);
-        // falling: a trail of chips torn off with it, and the air scratched behind it
-        if b.wet < 0.0 && b.vy < -2.0 {
+    for (sl, b) in l.slabs.iter().zip(&l.p.blocks) {
+        let inside = |q: [f64; 2]| sl.holds(q, 1.0);
+        let r = sl.r;
+        let (lo, hi) = ([sl.c[0] - r, sl.c[1] - r], [sl.c[0] + r, sl.c[1] + r]);
+        h.bleach(lo, hi, 0.7, 1.8, 1.0, &inside);
+        h.bleach(lo, hi, -0.7, 2.2, 0.7, &inside);
+        let (s, co) = (b.turn * 0.7).sin_cos();
+        let shade = |q: [f64; 2]| inside(q) && (q[0] - sl.c[0]) * co + (q[1] - sl.c[1]) * s > 0.0;
+        h.ink(lo, hi, 0.7, 2.5, BLUE, 0.4, &shade);
+        h.ink(lo, hi, -0.7, 3.0, BLUE, 0.12, &inside);
+        // its broken faces: the outline and a fracture or two across it
+        let mut pts = sl.pts.clone();
+        pts.push(sl.pts[0]);
+        h.scratch(&pts, 1.1);
+        let n = sl.pts.len();
+        let k = (b.seed % n as u64) as usize;
+        h.scratch(&[sl.pts[k], sl.c, sl.pts[(k + n / 2) % n]], 0.6);
+        // falling: chips torn off with it
+        if sl.falling && b.vy < -2.0 {
             let v = (-b.vy).min(40.0);
-            for i in 0..5 {
+            for i in 0..6 {
                 let u = hash(b.seed as f64 * 0.13 + i as f64);
                 let q = [
-                    c[0] + (u - 0.5) * r * 1.6,
-                    c[1] - r - v * (0.4 + 1.2 * hash(u * 9.0)),
+                    sl.c[0] + (u - 0.5) * r * 1.6,
+                    sl.c[1] - r - v * (0.3 + 1.0 * hash(u * 9.0)),
                 ];
-                h.prick(q, 1.0 + 1.2 * u);
+                h.prick(q, 0.8 + 1.0 * u);
             }
-            h.scratch(
-                &[
-                    [c[0] - r * 0.6, c[1] - r * 1.2],
-                    [c[0] - r * 0.6, c[1] - r - v * 1.4],
-                ],
-                0.7,
-            );
-            h.scratch(
-                &[
-                    [c[0] + r * 0.5, c[1] - r * 1.2],
-                    [c[0] + r * 0.5, c[1] - r - v * 1.1],
-                ],
-                0.6,
-            );
         }
     }
 }
 
-/// Splashes where blocks hit the water: spray pricked into the film and rings scratched round.
+/// Splashes where blocks hit the water: a column of spray pricked into the film, foam heaped where it
+/// went in, and a wave running out from it both ways.
 pub fn splashes(h: &mut Hand, l: &Look) {
     for s in &l.p.splashes {
         let (x, size, age) = (s[0], s[1], s[2]);
-        let k = (size / 10.0).clamp(0.4, 2.5);
-        if age < 1.2 {
-            let n = (18.0 * k) as usize;
+        let k = (size / 10.0).clamp(0.5, 4.0);
+        if age < 1.4 {
+            let n = (22.0 * k) as usize;
             for i in 0..n {
                 let u = hash(x + i as f64 * 1.9);
                 let v = hash(x * 0.3 + i as f64 * 4.1);
-                let vx = (u - 0.5) * 60.0 * k;
-                let vy = (70.0 + 90.0 * v) * k;
-                let y = l.water - vy * age + 0.5 * 160.0 * age * age;
+                let vx = (u - 0.5) * 80.0 * k;
+                let vy = (80.0 + 110.0 * v) * k.sqrt();
+                let y = l.water - vy * age + 0.5 * 220.0 * age * age;
                 if y < l.water {
-                    h.prick([x + vx * age, y], 1.4 + 2.2 * v);
+                    h.prick([x + vx * age, y], 1.2 + 2.0 * v);
                 }
             }
+            // the sheet thrown up, scratched in streaks
+            for i in 0..(6.0 * k) as usize {
+                let u = hash(x * 0.7 + i as f64 * 2.3) - 0.5;
+                let tall = (30.0 + 40.0 * hash(i as f64 + x))
+                    * k.sqrt()
+                    * (age * 3.0).min(1.0)
+                    * (1.0 - age / 1.4);
+                let b = [x + u * 18.0 * k, l.water];
+                h.scratch(&[b, [b[0] + u * 26.0 * k, b[1] - tall]], 0.8);
+            }
+        }
+        if age < 0.8 {
+            let fr = 8.0 * k * (1.0 - age / 0.8);
+            h.bleach(
+                [x - fr * 2.0, l.water - fr],
+                [x + fr * 2.0, l.water + fr],
+                0.0,
+                2.0,
+                0.8,
+                &|q| ((q[0] - x) / (fr * 2.0)).powi(2) + ((q[1] - l.water) / fr).powi(2) < 1.0,
+            );
         }
         if age < 3.0 {
+            // the wave: a hump of water running out each way, foam on its crest, lower as it goes
+            let run = (14.0 + 55.0 * age) * k;
+            let tall = 7.0 * k.sqrt() * (1.0 - age / 3.0);
+            for dir in [-1.0, 1.0] {
+                let crest: Vec<[f64; 2]> = (0..=10)
+                    .map(|i| {
+                        let u = i as f64 / 10.0;
+                        let wx = x + dir * (run - 14.0 + 28.0 * u);
+                        [wx, l.water + 2.0 - tall * (u * std::f64::consts::PI).sin()]
+                    })
+                    .collect();
+                h.scratch(&crest, 1.3 * (1.0 - age / 3.0) + 0.3);
+                h.prick([x + dir * run, l.water + 1.0 - tall], 1.2);
+            }
             let rr = (12.0 + 50.0 * age) * k;
             let pts: Vec<[f64; 2]> = (0..=18)
                 .map(|i| {
@@ -433,7 +422,7 @@ pub fn splashes(h: &mut Hand, l: &Look) {
                     [x - rr * a.cos(), l.water + 3.0 + rr * 0.22 * a.sin()]
                 })
                 .collect();
-            h.scratch(&pts, 0.9 * (1.0 - age / 3.0) + 0.2);
+            h.scratch(&pts, 0.7 * (1.0 - age / 3.0) + 0.2);
         }
     }
 }

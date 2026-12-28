@@ -26,9 +26,9 @@ pub const HEAD_MAX: f64 = 30.0;
 /// The ice's furthest reach up the shore (m right of the contact).
 pub const FRONT_MAX: f64 = 6.0;
 /// The water from the mountains filling the closed arm (m/s, shortened).
-const INFLOW: f64 = 1.5;
+const INFLOW: f64 = 2.2;
 /// How fast moving water melts the walls of a conduit (per m/s of flow).
-const MELT: f64 = 0.032;
+const MELT: f64 = 0.045;
 /// How fast the ice closes a conduit (per metre of ice pressure not held off by the water).
 const CREEP: f64 = 0.04;
 /// The head at which the water holds the conduit open against the ice's weight (m).
@@ -38,7 +38,7 @@ const SEEP: f64 = 0.3;
 /// The glacier's advance (m/s, shortened from about two metres a day).
 const ADVANCE: f64 = 5.0;
 /// How fast the arm falls for a given discharge (m/s per m³/s, shortened).
-const DRAIN: f64 = 2.2e-4;
+const DRAIN: f64 = 3.0e-4;
 /// The roof breaks when it is thinner than this (m).
 const ROOF_MIN: f64 = 9.0;
 
@@ -243,9 +243,14 @@ impl Dam {
             if !was && self.closed() {
                 self.close();
             }
-            // the front calves now and then on its own
-            if self.rand() < 0.35 * dt {
-                let x = -60.0 - 160.0 * self.rand();
+            // the front calves now and then on its own, more while the arm presses on a shut dam
+            let rate = if self.closed() && self.arch < 3.0 {
+                0.9
+            } else {
+                0.35
+            };
+            if self.rand() < rate * dt {
+                let x = -16.0 - 70.0 * self.rand();
                 let y = ICE * (0.4 + 0.5 * self.rand());
                 let size = 5.0 + 9.0 * self.rand();
                 self.drop_block(x, y, size);
@@ -274,7 +279,7 @@ impl Dam {
     fn tunnel(&mut self, dt: f64, speed: f64, melts: bool, creeps: bool) {
         // (bounded: a tunnel grows over hours, not in a moment)
         let melt = if melts {
-            (MELT * speed * (self.arch + SEEP)).min(3.0)
+            (MELT * speed * (self.arch + SEEP)).min(3.6)
         } else {
             0.0
         };
@@ -330,11 +335,12 @@ impl Dam {
     fn collapse(&mut self) {
         let span = (self.half * 2.0).max(16.0);
         let left = ARCH_X - span * 0.5;
-        let n = ((span / 9.0) as usize).clamp(3, 10);
+        // the roof breaks up as it comes down: big pieces and small, at every height of it
+        let n = ((span / 4.5) as usize).clamp(6, 16);
         for k in 0..n {
-            let x = left + span * (k as f64 + 0.5) / n as f64;
-            let size = 7.0 + 8.0 * self.rand();
-            let y = self.arch + (ICE - self.arch) * (0.3 + 0.5 * self.rand());
+            let x = left + span * (k as f64 + self.rand()) / n as f64;
+            let size = 4.0 + 13.0 * self.rand() * self.rand();
+            let y = self.arch + (ICE - self.arch) * (0.1 + 0.8 * self.rand());
             self.drop_block(x, y, size);
         }
         self.pillar = (-(ARCH_X + span * 0.5)).max(4.0) + self.front.max(0.0);

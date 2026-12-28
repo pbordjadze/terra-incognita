@@ -271,9 +271,9 @@ impl Synth for Voice {
             // the arm pressing on the shut dam: a low groan in the ice that swells as the head builds,
             // throbbing at a frame's rate where the track was drawn heavier
             let pg = self.press_gain.to(press_to, slow);
-            let g1 = self.press[0].tick(n, 55.0 + 40.0 * pg, 3.0, sr).band;
-            let g2 = self.press[1].tick(n, 180.0 + 120.0 * pg, 2.0, sr).band;
-            let press = (g1 * 2.2 + g2 * 0.6) * pg * (0.6 + 0.4 * self.flutter);
+            let g1 = self.press[0].tick(n, 110.0 + 60.0 * pg, 3.0, sr).band;
+            let g2 = self.press[1].tick(n, 320.0 + 200.0 * pg, 2.5, sr).band;
+            let press = (g1 * 2.2 + g2 * 1.4) * pg * (0.6 + 0.4 * self.flutter);
             // knocks
             let mut knock = 0.0;
             for k in &mut self.knocks {

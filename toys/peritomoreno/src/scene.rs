@@ -17,6 +17,8 @@ pub const SHORE_X: f64 = 292.0;
 pub const WATER_Y: f64 = 600.0;
 /// Design points a metre.
 pub const K: f64 = 3.2;
+/// The seracs' spacing along the crest (design points).
+pub const SERAC: f64 = 8.0;
 
 /// What a frame shows: the dam's state when this frame was made, and the time.
 #[derive(Clone, Debug, Default)]
@@ -51,6 +53,64 @@ pub(crate) fn bumps(x: f64, gap: f64, seed: f64) -> f64 {
     a + (b - a) * w
 }
 
+/// A slab of ice: a jagged outline (design points) and its middle, how far it reaches, and whether it is
+/// still falling (then it cuts its own place out of the ice behind it, a dark crack round it).
+pub struct Slab {
+    pub c: [f64; 2],
+    pub r: f64,
+    pub pts: Vec<[f64; 2]>,
+    pub falling: bool,
+}
+
+impl Slab {
+    pub fn of(b: &Block, water: f64) -> Slab {
+        let falling = b.wet < 0.0;
+        let c = [
+            SHORE_X + b.x * K,
+            if falling {
+                WATER_Y - b.y * K
+            } else {
+                water + 4.0 - b.vy * b.wet * 3.0
+            },
+        ];
+        let r = 0.85 * b.size * K / if falling { 1.0 } else { 1.0 + 0.4 * b.wet };
+        let (s, co) = b.turn.sin_cos();
+        let seed = b.seed as f64 * 0.37;
+        let n = 7;
+        let pts = (0..n)
+            .map(|i| {
+                let a = TAU * (i as f64 + 0.4 * hash(seed + i as f64)) / n as f64;
+                let rr = r * (0.55 + 0.5 * hash(seed * 1.9 + i as f64 * 3.1));
+                let (x, y) = (rr * a.cos(), rr * a.sin() * if falling { 1.0 } else { 0.5 });
+                [c[0] + x * co - y * s, c[1] + x * s + y * co]
+            })
+            .collect();
+        Slab { c, r, pts, falling }
+    }
+    /// Inside its outline, grown by `grow` (1: as drawn).
+    pub fn holds(&self, q: [f64; 2], grow: f64) -> bool {
+        let rr = self.r * grow;
+        if (q[0] - self.c[0]).abs() > rr || (q[1] - self.c[1]).abs() > rr {
+            return false;
+        }
+        let q = [
+            self.c[0] + (q[0] - self.c[0]) / grow,
+            self.c[1] + (q[1] - self.c[1]) / grow,
+        ];
+        let mut inside = false;
+        let n = self.pts.len();
+        for i in 0..n {
+            let (a, b) = (self.pts[i], self.pts[(i + 1) % n]);
+            if (a[1] > q[1]) != (b[1] > q[1])
+                && q[0] < a[0] + (q[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+            {
+                inside = !inside;
+            }
+        }
+        inside
+    }
+}
+
 /// Points the far water climbs for each metre of the dammed arm's rise.
 pub const LIFT: f64 = 3.6;
 
@@ -59,22 +119,29 @@ pub struct Look<'a> {
     pub p: &'a Pose,
     pub water: f64,
     pub lake: f64,
+    pub slabs: Vec<Slab>,
 }
 
 impl<'a> Look<'a> {
     pub fn new(p: &'a Pose) -> Look<'a> {
+        let water = WATER_Y - p.surge * K * 0.7;
         Look {
             p,
-            water: WATER_Y - p.surge * K * 0.7,
-            lake: 404.0 - p.head * LIFT,
+            water,
+            lake: 398.0 - p.head * LIFT,
+            slabs: p.blocks.iter().map(|b| Slab::of(b, water)).collect(),
         }
     }
     /// The ice front's top: seracs moving right with the ice.
     pub fn ice_top(&self, x: f64) -> f64 {
         let u = x - self.p.moved * K * 0.25;
         let base = WATER_Y - ICE * K + 6.0;
-        base - 16.0 * bumps(u, 13.0, 1.0) - 8.0 * bumps(u, 4.5, 2.0)
-            + 10.0 * ((x - SHORE_X) / 60.0).max(0.0)
+        // seracs: towers broken apart by the crevasses, sharp-topped, each its own height
+        let i = (u / SERAC).floor();
+        let f = u / SERAC - i;
+        let tall = 5.0 + 20.0 * hash(i * 1.31 + 7.0);
+        let spike = tall * (1.0 - (2.0 * f - 1.0).abs()).powf(0.5);
+        base + 8.0 - 10.0 * bumps(u, 26.0, 1.0) - spike + 10.0 * ((x - SHORE_X) / 60.0).max(0.0)
     }
     /// The peninsula's slope (its surface, design y) at x.
     pub fn slope(&self, x: f64) -> f64 {
@@ -109,7 +176,7 @@ impl<'a> Look<'a> {
             return 0.0;
         }
         let k = (self.p.head / 18.0).min(1.4) + self.p.arch * 0.35;
-        8.0 + 14.0 * k
+        10.0 + 18.0 * k
     }
     /// The tunnel's mouth: in the ice, by the shore (a half ellipse on the water), or the seep's.
     pub fn in_tunnel(&self, q: [f64; 2]) -> bool {
@@ -143,7 +210,11 @@ impl<'a> Look<'a> {
             && q[0] < SHORE_X + 60.0
             && q[1] > self.ice_top(q[0]) + 34.0;
         let body = q[0] < edge && q[1] > self.ice_top(q[0]);
-        (body || pillar) && q[1] < floor && !self.in_tunnel(q)
+        (body || pillar) && q[1] < floor && !self.in_tunnel(q) && !self.behind_slab(q)
+    }
+    /// Where a falling slab is, with the crack round it: the ice behind is left dark.
+    pub fn behind_slab(&self, q: [f64; 2]) -> bool {
+        self.slabs.iter().any(|s| s.falling && s.holds(q, 1.2))
     }
     /// The ice's right edge: against the peninsula's slope while the dam stands, the front's cliff when
     /// there is a gap.
@@ -175,6 +246,7 @@ impl<'a> Look<'a> {
             || self.in_pen(q)
             || self.in_tunnel(q)
             || self.in_gap(q)
+            || self.behind_slab(q)
             || q[1] > self.water
     }
     pub fn in_lake(&self, q: [f64; 2]) -> bool {
@@ -315,6 +387,23 @@ fn far_side(h: &mut Hand, l: &Look, x0: f64, x1: f64) {
     for w in edge.windows(2) {
         let j = hash(w[0][0] * 0.37 + frame * 0.11) - 0.5;
         h.scratch(&[w[0], [w[1][0], w[1][1] + j]], 1.4);
+    }
+    // what the rising water lifts off the shore: drift and broken ice riding its edge
+    for k in 0..28 {
+        let kf = k as f64;
+        let x = x0 + (x1 - x0) * hash(kf * 2.17) + l.p.t * 2.0 * (hash(kf * 0.3) - 0.5);
+        if l.in_lake([x, l.lake + 2.0]) {
+            let y = l.lake + 1.0 + 2.0 * hash(kf * 5.0);
+            h.tick(
+                [x, y],
+                0.2 * (hash(kf) - 0.5),
+                3.0 + 6.0 * hash(kf * 1.1),
+                1.0,
+            );
+            if hash(kf * 3.3) > 0.6 {
+                h.prick([x + 4.0, y - 1.0], 1.3);
+            }
+        }
     }
     // the band just under it, the water's newest strip, bleached brighter
     let fresh = |q: [f64; 2]| lake(q) && q[1] < l.lake + 7.0;
@@ -493,18 +582,46 @@ fn front(h: &mut Hand, l: &Look, x0: f64) {
         }
         x += 9.0;
     }
-    // the seracs along the top
-    let tops: Vec<[f64; 2]> = (0..=((edge - x0) / 4.0).max(0.0) as usize)
-        .map(|i| {
-            let x = x0 + i as f64 * 4.0;
-            [x, l.ice_top(x)]
-        })
-        .collect();
-    h.scratch(&tops, 1.0);
+    seracs(h, l, x0, edge);
     // the face's foot at the water, cut by the waves
     let foot: Vec<[f64; 2]> = (0..=((edge - x0) / 6.0).max(0.0) as usize)
         .map(|i| [x0 + i as f64 * 6.0, l.water - 1.5])
         .filter(|q| l.in_ice([q[0], q[1] - 2.0]))
         .collect();
     h.scratch(&foot, 0.8);
+}
+
+/// The crest broken into seracs: a deep crevasse inked dark down from each notch between two towers, and
+/// the towers' sharp tops scratched.
+fn seracs(h: &mut Hand, l: &Look, x0: f64, edge: f64) {
+    let u0 = l.p.moved * K * 0.25;
+    let first = ((x0 - u0) / SERAC).floor();
+    let last = ((edge - u0) / SERAC).ceil();
+    let mut i = first;
+    while i <= last {
+        let xn = u0 + i * SERAC;
+        // a crevasse in some notches only, each its own depth
+        if hash(i * 4.3 + 1.0) < 0.4 {
+            i += 1.0;
+            continue;
+        }
+        let top = l.ice_top(xn);
+        let deep = 12.0 + 40.0 * hash(i * 2.7 + 3.0);
+        let w = 1.6 + 1.6 * hash(i * 0.9);
+        let crack = |q: [f64; 2]| {
+            let d = (q[1] - top) / deep;
+            d > -0.2 && d < 1.0 && (q[0] - xn).abs() < w * (1.0 - d) && l.in_ice(q)
+        };
+        let (lo, hi) = ([xn - w - 1.0, top - 6.0], [xn + w + 1.0, top + deep]);
+        h.ink(lo, hi, FRAC_PI_2, 1.5, LENGA, 0.9, &crack);
+        h.ink(lo, hi, FRAC_PI_2, 1.5, BLUE, 0.9, &crack);
+        i += 1.0;
+    }
+    let tops: Vec<[f64; 2]> = (0..=((edge - x0) / 1.5).max(0.0) as usize)
+        .map(|i| {
+            let x = x0 + i as f64 * 1.5;
+            [x, l.ice_top(x)]
+        })
+        .collect();
+    h.scratch(&tops, 1.1);
 }

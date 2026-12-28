@@ -31,6 +31,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var clear = half_gone * (0.78 + 0.34 * mottle * (1.0 - half_gone * 0.5));
   clear = clamp(clear, 0.0, 1.0);
 
+  // the grain of what emulsion is left, different on every frame
+  let grain = hash2(floor(tp * 0.9) + vec2<f32>(fe * 0.13, fe * 0.29)) - 0.5;
+  clear = clamp(clear * (1.0 + 0.22 * grain * (1.0 - still)), 0.0, 1.0);
+
   // the inks: subtractive, layered
   let through = exp(-2.4 * ink);
 
@@ -49,13 +53,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   }
   // the wear: white flecks where the black has been scraped in the gate
   let cell = floor(px / (2.2 * ppp));
-  let fleck = select(0.0, 1.0, hash2(cell + vec2<f32>(fe * 3.1, fe * 1.7)) > 0.9993) * (1.0 - still);
+  let fleck = select(0.0, 1.0, hash2(cell + vec2<f32>(fe * 3.1, fe * 1.7)) > 0.998) * (1.0 - still);
   light = light + vec3<f32>(0.55, 0.52, 0.45) * fleck;
   // a scratch run into a few frames of the strip, now and then: a short stretch of it, in a different place
   // on each frame it crosses, flickering as the gate catches it
   let rk = floor(e / 7.0);
   let flick = select(0.0, 1.0, hash2(vec2<f32>(e, 5.7)) > 0.35);
-  let run_on = select(0.0, 1.0, hash2(vec2<f32>(rk, 9.3)) > 0.7) * flick * (1.0 - still);
+  let run_on = select(0.0, 1.0, hash2(vec2<f32>(rk, 9.3)) > 0.4) * flick * (1.0 - still);
   let rx = (0.1 + 0.8 * hash2(vec2<f32>(rk, 1.1))) * size.x + 3.0 * ppp * sin(e * 0.4 + uv.y * 3.0);
   let ry = hash2(vec2<f32>(e, 3.3));
   let along = clamp(1.0 - abs(uv.y - ry) / 0.07, 0.0, 1.0);

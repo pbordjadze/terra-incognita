@@ -46,3 +46,12 @@ running scratch is now a short stretch on a few frames, in a new place on each, 
 dark inked crack round them, so they show against the ice, a harder outline, a trail of chips while they fall,
 and bigger splashes; (sound) while the dam is shut a low groan swells with the head, the knocks quicken and
 every third cracks; the wait measures -16 LUFS (was -24), the film -15.5.
+
+**Maker, after looking again at its own frames:** the crest is broken into seracs, sharp towers of their own
+heights with a crevasse inked down from some of the notches between them; a falling block is a jagged slab
+of washed ice that has cut its place out of the face behind it, the hole left dark round it (it once let the
+far lake's green show through); the roof breaks into more pieces, big and small, from every height of it, and
+its fall throws one surge into the canal; a splash throws a sheet of spray, heaps foam where the block went in
+and sends a wave running out both ways; the film's grain, flecks and running scratches come more often and the
+gate weaves more; the far water stands a little higher with drift and broken ice riding its edge; the arm
+fills faster again, and the groan sits higher, where a phone's speaker plays it.

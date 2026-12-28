@@ -157,9 +157,14 @@ impl PeritoMoreno {
                     }
                     self.splashes.push([SHORE_X + x * K, size, 0.0]);
                 }
-                Event::Collapse { .. } => {
+                Event::Collapse { span } => {
                     self.sound.hit(Hit::Fall);
                     ctx.haptic();
+                    // the surge: the roof's whole weight in the water at once
+                    if self.splashes.len() >= 24 {
+                        self.splashes.remove(0);
+                    }
+                    self.splashes.push([SHORE_X + ARCH_X * K, span * 0.7, 0.0]);
                 }
                 Event::Closed | Event::Breakthrough => self.sound.hit(Hit::Knock {
                     point: false,
@@ -344,7 +349,7 @@ impl Toy for PeritoMoreno {
             0.15
         };
         let press = if self.dam.closed() && self.dam.arch < 3.0 {
-            0.35 + 0.65 * (self.dam.head / 24.0).min(1.0)
+            0.65 + 0.35 * (self.dam.head / 24.0).min(1.0)
         } else {
             0.0
         };
@@ -367,10 +372,10 @@ impl Toy for PeritoMoreno {
         let k = if self.still { 0.0 } else { 1.0 };
         let mut r = needle::Rng::new(e as u64 ^ 0x5EED);
         let weave = [
-            r.signed() * 0.7 * self.ppp * k,
-            r.signed() * 0.5 * self.ppp * k,
+            r.signed() * 1.6 * self.ppp * k,
+            r.signed() * 1.2 * self.ppp * k,
         ];
-        let flicker = 1.0 + 0.04 * r.signed() * k;
+        let flicker = 1.0 + 0.09 * r.signed() * k;
         let params = BackdropParams {
             time: self.t as f32,
             scale: 1.0,
